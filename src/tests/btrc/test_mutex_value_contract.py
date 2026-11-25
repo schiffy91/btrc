@@ -26,6 +26,75 @@ STRING_RUNTIME = FIXTURES / "MutexStringOwnershipRuntime.btrc"
 CONCURRENT_RUNTIME = FIXTURES / "MutexConcurrentSnapshotRuntime.btrc"
 MANAGED_CONCURRENT_RUNTIME = FIXTURES / "MutexManagedConcurrentRuntime.btrc"
 
+DAG_CONCURRENT_SOURCE = """#include <assert.h>
+
+class Child {
+	public int value;
+	public Child(int value) { self.value = value; }
+}
+
+class Parent {
+	public Child child;
+	public Parent(Child child) { self.child = child; }
+}
+
+int main() {
+	Child c0 = new Child(0);
+	Parent p0 = new Parent(c0);
+	release c0;
+	Mutex<Parent> shared = Mutex(p0);
+	release p0;
+
+	Thread<int> firstWriter = spawn(() => {
+			for (int i = 1; i <= 500; i++) {
+				Child c = new Child(i);
+				Parent next = new Parent(c);
+				release c;
+				shared.set(next);
+				release next;
+			}
+			return 0;
+		});
+	Thread<int> secondWriter = spawn(() => {
+			for (int i = 1; i <= 500; i++) {
+				Child c = new Child(i + 10000);
+				Parent next = new Parent(c);
+				release c;
+				shared.set(next);
+				release next;
+			}
+			return 0;
+		});
+	Thread<int> firstReader = spawn(() => {
+			for (int i = 0; i < 1000; i++) {
+				Parent snapshot = shared.get();
+				assert(snapshot.child.value >= 0);
+				release snapshot;
+			}
+			return 0;
+		});
+	Thread<int> secondReader = spawn(() => {
+			for (int i = 0; i < 1000; i++) {
+				Parent snapshot = shared.get();
+				assert(snapshot.child.value >= 0);
+				release snapshot;
+			}
+			return 0;
+		});
+
+	firstWriter.join();
+	secondWriter.join();
+	firstReader.join();
+	secondReader.join();
+
+	Parent final = shared.get();
+	assert(final.child.value > 0);
+	shared.destroy();
+	release final;
+	return 0;
+}
+"""
+
 pytestmark = pytest.mark.skipif(
     not HOST_C_COMPILERS,
     reason="requires a pthread C11 compiler",
@@ -105,6 +174,26 @@ def test_mutex_contracts_are_sanitizer_clean(
         sanitized_build_and_run(
             generated,
             tmp_path / f"{compiler_name}-{name}",
+        )
+
+
+def test_mutex_dag_concurrent_is_strict_c11_and_sanitizer_clean(
+    semantic_btrcc: Path,
+    tmp_path: Path,
+) -> None:
+    require_sanitizers(tmp_path)
+    compiled = compile_snippet_pair(
+        semantic_btrcc,
+        tmp_path,
+        DAG_CONCURRENT_SOURCE,
+        "mutex-dag-concurrent",
+    )
+    for artifact in compiled:
+        strict_c11_matrix(artifact, tmp_path)
+    for compiler_name, generated in compiled:
+        sanitized_build_and_run(
+            generated,
+            tmp_path / f"{compiler_name}-mutex-dag-concurrent-san",
         )
 
 

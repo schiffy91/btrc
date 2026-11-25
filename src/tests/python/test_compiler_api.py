@@ -231,6 +231,40 @@ def test_pipeline_exposes_each_terminal_representation(tmp_path):
     assert optimized.ir_module is not None and optimized.c_source is None
 
 
+def test_tokens_output_skips_native_pkg_config_resolution(tmp_path):
+    (tmp_path / "probe.h").write_text("int probeSymbol(void);\n", encoding="utf-8")
+    (tmp_path / "btrc.toml").write_text(
+        "manifest-version = 1\n\n"
+        "[package]\n"
+        'name = "tokenProbe"\n\n'
+        "[[native.pkg-config]]\n"
+        'name = "missing-pkg-config-dependency"\n'
+        'modules = ["Main"]\n\n'
+        "[[native.bindings]]\n"
+        'module = "Main"\n'
+        'header = "probe.h"\n'
+        'language = "c"\n'
+        'standard = "c11"\n'
+        'symbols = ["probeSymbol"]\n',
+        encoding="utf-8",
+    )
+    source_path = tmp_path / "Main.btrc"
+    source_path.write_text(SOURCE, encoding="utf-8")
+
+    result = Compiler(CompilationPipeline()).compile(
+        SOURCE,
+        str(source_path),
+        CompilerOptions(
+            output=CompilerOutput.TOKENS,
+            include_stdlib=False,
+            use_cache=False,
+        ),
+    )
+
+    assert result.successful, result.failure
+    assert result.tokens and result.program is None
+
+
 def test_compiler_uses_injected_cache_without_reentering_pipeline(tmp_path):
     source_path = tmp_path / "Main.btrc"
     source_path.write_text(SOURCE)

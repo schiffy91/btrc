@@ -304,6 +304,41 @@ def test_unknown_runtime_source_types_fail_closed(tmp_path: Path) -> None:
         )
 
 
+def test_txt_license_files_bundle_into_stdlib_and_manifest(tmp_path: Path) -> None:
+    source_root, binary = bundle_fixture(tmp_path / "source")
+    wayland = source_root / "src/stdlib/GUI/Linux/Wayland"
+    wayland.mkdir(parents=True)
+    keysym_license = wayland / "KEYSYM-LICENSE.txt"
+    keysym_license.write_text("MIT License\n", encoding="utf-8")
+    text_dir = source_root / "src/stdlib/GUI/Text"
+    text_dir.mkdir(parents=True)
+    unicode_license = text_dir / "UNICODE-LICENSE.txt"
+    unicode_license.write_text("Unicode License\n", encoding="utf-8")
+
+    result = SelfhostBundleBuilder().build(
+        binary=binary,
+        target="linux-x64",
+        output_dir=tmp_path / "dist",
+        source_root=source_root,
+        epoch=123456789,
+    )
+
+    bundled_keysym = result.bundle / "share/btrc/stdlib/GUI/Linux/Wayland/KEYSYM-LICENSE.txt"
+    bundled_unicode = result.bundle / "share/btrc/stdlib/GUI/Text/UNICODE-LICENSE.txt"
+    assert bundled_keysym.read_text(encoding="utf-8") == "MIT License\n"
+    assert bundled_unicode.read_text(encoding="utf-8") == "Unicode License\n"
+    assert stat.S_IMODE(bundled_keysym.stat().st_mode) == 0o644
+    assert stat.S_IMODE(bundled_unicode.stat().st_mode) == 0o644
+
+    entries = {entry["path"]: entry for entry in bundle_manifest(result.bundle)["files"]}
+    for rel, payload in (
+        ("share/btrc/stdlib/GUI/Linux/Wayland/KEYSYM-LICENSE.txt", b"MIT License\n"),
+        ("share/btrc/stdlib/GUI/Text/UNICODE-LICENSE.txt", b"Unicode License\n"),
+    ):
+        assert entries[rel]["size"] == len(payload)
+        assert entries[rel]["sha256"] == hashlib.sha256(payload).hexdigest()
+
+
 def test_incomplete_stdlib_is_rejected_before_packaging(tmp_path: Path) -> None:
     source_root, binary = bundle_fixture(tmp_path / "source")
     (source_root / "src/stdlib/Strings.btrc").unlink()

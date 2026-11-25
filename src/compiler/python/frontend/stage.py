@@ -76,6 +76,7 @@ class FrontendStage:
         map_stdlib_positions: bool = False,
         refresh_packages: bool = False,
         use_cache: bool = True,
+        resolve_natives: bool = True,
         target: str | None = None,
         profile: dict[str, float] | None = None,
     ) -> ResolvedSource:
@@ -87,6 +88,7 @@ class FrontendStage:
             map_stdlib_positions=map_stdlib_positions,
             refresh_packages=refresh_packages,
             use_cache=use_cache,
+            resolve_natives=resolve_natives,
             target=target,
             profile=profile,
         )

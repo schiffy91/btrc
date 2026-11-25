@@ -2718,6 +2718,7 @@ class SourceResolver:
         map_stdlib_positions: bool = False,
         refresh_packages: bool = False,
         use_cache: bool = True,
+        resolve_natives: bool = True,
         target: str | None = None,
         profile: dict[str, float] | None = None,
     ) -> ResolvedSource:
@@ -2755,8 +2756,14 @@ class SourceResolver:
         full_source = f"{stdlib_source}\n{user_source}" if stdlib_source else user_source
         sources = graph.source_paths()
         native_plan = packages.native_plan.for_sources(sources).with_stdlib(self.stdlib.directory(), sources)
-        native = NativeDeclarationImporter().resolve(native_plan, use_cache=use_cache)
-        native_plan = native_plan.with_sysroot_identity(native.sysroot_identity)
+        if resolve_natives:
+            native = NativeDeclarationImporter().resolve(native_plan, use_cache=use_cache)
+            native_plan = native_plan.with_sysroot_identity(native.sysroot_identity)
+            native_declarations = native.declarations
+            native_cache_identity = native.cache_identity
+        else:
+            native_declarations = ()
+            native_cache_identity = None
         return ResolvedSource(
             user_source=user_source,
             source=full_source,
@@ -2767,8 +2774,8 @@ class SourceResolver:
             strict_imports=strict_imports,
             root_source_path=os.path.realpath(source_path),
             native_plan=native_plan,
-            native_declarations=native.declarations,
-            native_cache_identity=native.cache_identity,
+            native_declarations=native_declarations,
+            native_cache_identity=native_cache_identity,
             input_identities=graph.read_identities() + stdlib_identities,
             conditional_tests=graph.conditional_tests(),
         )

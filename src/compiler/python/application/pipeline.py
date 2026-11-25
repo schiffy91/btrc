@@ -828,6 +828,7 @@ class CompilationPipeline:
             map_stdlib_positions=options.map_stdlib_positions,
             refresh_packages=options.refresh_packages,
             use_cache=options.use_cache,
+            resolve_natives=options.parses_program,
             target=options.target,
             profile=profile,
         )

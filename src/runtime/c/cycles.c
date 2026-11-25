@@ -1073,12 +1073,48 @@ static inline int __btrc_arc_adopt_edge(
     if (!object) return 0;
     size_t stripe = __btrc_arc_my_stripe();
     __btrc_arc_mutator_enter(stripe);
+    __btrc_arc_header* header = __btrc_arc_header_of(object);
+    if (header->type && !header->type->visit) {
+        int lock_owner = owner && owner != object
+            && (!__btrc_arc_header_of(owner)->type
+                || __btrc_arc_header_of(owner)->type->visit != NULL);
+        if (lock_owner) __btrc_arc_obj_lock(owner);
+        __btrc_arc_validate_unlocked(object);
+        if (owner) {
+            if (lock_owner) __btrc_arc_validate(owner);
+            else __btrc_arc_validate_unlocked(owner);
+        }
+        const __btrc_arc_type* error_type = header->type;
+        int obj_state = atomic_load_explicit(&header->state, memory_order_acquire);
+        int owner_bad = owner && atomic_load_explicit(
+            &__btrc_arc_header_of(owner)->state, memory_order_acquire) != __BTRC_ARC_LIVE;
+        if (obj_state != __BTRC_ARC_LIVE || owner_bad) {
+            if (owner_bad) error_type = __btrc_arc_header_of(owner)->type;
+            if (lock_owner) __btrc_arc_obj_unlock(owner);
+            __btrc_arc_mutator_leave(stripe);
+            __btrc_arc_raise_unlocked(
+                error_type, "cannot retain destroying managed object");
+        }
+        if (!owner) {
+            if (lock_owner) __btrc_arc_obj_unlock(owner);
+            fprintf(stderr, "btrc: managed edge requires an owner\n");
+            exit(1);
+        }
+        int prev_erc = atomic_fetch_add_explicit(&header->edge_rc, 1, memory_order_acq_rel);
+        if (prev_erc < 0 || prev_erc == INT_MAX) {
+            fprintf(stderr, "btrc: invalid owned-edge adoption\n");
+            exit(1);
+        }
+        __btrc_arc_validate_unlocked(object);
+        if (lock_owner) __btrc_arc_obj_unlock(owner);
+        __btrc_arc_mutator_leave(stripe);
+        return 0;
+    }
     void* locks[3];
     int lock_count = 0;
     __btrc_arc_lock_objs(object, owner, NULL, locks, lock_count);
     __btrc_arc_validate(object);
     if (owner) __btrc_arc_validate(owner);
-    __btrc_arc_header* header = __btrc_arc_header_of(object);
     const __btrc_arc_type* error_type = header->type;
     int obj_state = atomic_load_explicit(&header->state, memory_order_acquire);
     int owner_bad = owner && atomic_load_explicit(
@@ -1097,7 +1133,7 @@ static inline int __btrc_arc_adopt_edge(
         exit(1);
     }
     __btrc_arc_register_incoming(object, owner);
-    atomic_store_explicit(&header->edge_rc, cur_erc + 1, memory_order_release);
+    atomic_fetch_add_explicit(&header->edge_rc, 1, memory_order_release);
     __btrc_arc_validate(object);
     __btrc_arc_unlock_objs(locks, lock_count);
     __btrc_arc_mutator_leave(stripe);
@@ -1110,12 +1146,42 @@ static inline int __btrc_arc_unlink_edge(
     if (!object) return 0;
     size_t stripe = __btrc_arc_my_stripe();
     __btrc_arc_mutator_enter(stripe);
+    __btrc_arc_header* header = __btrc_arc_header_of(object);
+    if (header->type && !header->type->visit) {
+        int lock_owner = owner && owner != object
+            && (!__btrc_arc_header_of(owner)->type
+                || __btrc_arc_header_of(owner)->type->visit != NULL);
+        if (lock_owner) __btrc_arc_obj_lock(owner);
+        __btrc_arc_validate_unlocked(object);
+        if (owner) {
+            if (lock_owner) __btrc_arc_validate(owner);
+            else __btrc_arc_validate_unlocked(owner);
+        }
+        int obj_state = atomic_load_explicit(&header->state, memory_order_acquire);
+        int owner_state = owner
+            ? atomic_load_explicit(&__btrc_arc_header_of(owner)->state, memory_order_acquire)
+            : __BTRC_ARC_LIVE;
+        if (obj_state != __BTRC_ARC_LIVE
+                || (owner && owner_state != __BTRC_ARC_LIVE
+                    && owner_state != __BTRC_ARC_DESTROYING)) {
+            const __btrc_arc_type* type = header->type;
+            if (owner && owner_state != __BTRC_ARC_LIVE
+                    && owner_state != __BTRC_ARC_DESTROYING)
+                type = __btrc_arc_header_of(owner)->type;
+            if (lock_owner) __btrc_arc_obj_unlock(owner);
+            __btrc_arc_mutator_leave(stripe);
+            __btrc_arc_raise_unlocked(
+                type, "cannot retain destroying managed object");
+        }
+        if (lock_owner) __btrc_arc_obj_unlock(owner);
+        __btrc_arc_mutator_leave(stripe);
+        return 0;
+    }
     void* locks[3];
     int lock_count = 0;
     __btrc_arc_lock_objs(object, owner, NULL, locks, lock_count);
     __btrc_arc_validate(object);
     if (owner) __btrc_arc_validate(owner);
-    __btrc_arc_header* header = __btrc_arc_header_of(object);
     int obj_state = atomic_load_explicit(&header->state, memory_order_acquire);
     int owner_state = owner
         ? atomic_load_explicit(&__btrc_arc_header_of(owner)->state, memory_order_acquire)
@@ -1218,8 +1284,8 @@ static void __btrc_arc_maybe_suspect_pinned(
     int root_erc = atomic_load_explicit(&root_hdr->edge_rc, memory_order_acquire);
     if (root_state != __BTRC_ARC_LIVE || root_rc == 0 || root_rc > root_erc
             || __btrc_arc_incoming_teardown_pending(object)) {
-        atomic_fetch_sub_explicit(&root_hdr->pin_lock, 1u, memory_order_release);
         __btrc_arc_obj_unlock(object);
+        atomic_fetch_sub_explicit(&root_hdr->pin_lock, 1u, memory_order_release);
         return;
     }
     void* cur = object;
@@ -1315,8 +1381,44 @@ static void __btrc_arc_maybe_suspect_pinned(
                 &__btrc_arc_topology_flush_pending, 1, memory_order_release);
         }
     }
-    atomic_fetch_sub_explicit(&root_hdr->pin_lock, 1u, memory_order_release);
     __btrc_arc_obj_unlock(object);
+    atomic_fetch_sub_explicit(&root_hdr->pin_lock, 1u, memory_order_release);
+}
+
+static inline void __btrc_arc_release_leaf_obj(void* object, int edge) {
+    if (!object) return;
+    __btrc_arc_validate_unlocked(object);
+    __btrc_arc_header* header = __btrc_arc_header_of(object);
+    if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {
+        fprintf(stderr, "btrc: release of non-live managed object\n");
+        exit(1);
+    }
+    if (edge) {
+        int prev_erc = atomic_fetch_sub_explicit(
+            &header->edge_rc, 1, memory_order_acq_rel);
+        if (prev_erc <= 0) {
+            fprintf(stderr, "btrc: reference count underflow\n");
+            exit(1);
+        }
+    }
+    int prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_acq_rel);
+    if (prev_rc <= 0) {
+        fprintf(stderr, "btrc: reference count underflow\n");
+        exit(1);
+    }
+    if (prev_rc == 1) {
+        if (atomic_load_explicit(&header->edge_rc, memory_order_acquire) != 0
+                || header->incoming != NULL) {
+            fprintf(stderr, "btrc: terminal object retained an incoming edge\n");
+            exit(1);
+        }
+        if (atomic_load_explicit(&header->in_suspects, memory_order_acquire)) {
+            __btrc_arc_suspect_lock();
+            __btrc_forget_suspect(object);
+            __btrc_arc_suspect_unlock();
+        }
+        __btrc_arc_enqueue_locked(object);
+    }
 }
 
 static inline int __btrc_arc_release_locked_obj(
@@ -1334,9 +1436,10 @@ static inline int __btrc_arc_release_locked_obj(
     }
     int cur_erc = atomic_load_explicit(&header->edge_rc, memory_order_relaxed);
     if (edge) {
-        if (cur_erc <= 0) { fprintf(stderr, "btrc: reference count underflow\n"); exit(1); }
-        cur_erc--;
-        atomic_store_explicit(&header->edge_rc, cur_erc, memory_order_release);
+        int prev_erc = atomic_fetch_sub_explicit(
+            &header->edge_rc, 1, memory_order_acq_rel);
+        if (prev_erc <= 0) { fprintf(stderr, "btrc: reference count underflow\n"); exit(1); }
+        cur_erc = prev_erc - 1;
     }
     int prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_acq_rel);
     if (prev_rc <= 0) { fprintf(stderr, "btrc: reference count underflow\n"); exit(1); }
@@ -1379,14 +1482,28 @@ static inline int __btrc_arc_replace_edge(
     void* object = access(slot_storage, NULL, NULL, 0);
     void* locks[3];
     int lock_count = 0;
-    __btrc_arc_lock_objs(owner, object, replacement, locks, lock_count);
-    __btrc_arc_validate(owner);
+    int owner_locked = !__btrc_arc_header_of(owner)->type
+        || __btrc_arc_header_of(owner)->type->visit != NULL;
+    int object_locked = object
+        && (!__btrc_arc_header_of(object)->type
+            || __btrc_arc_header_of(object)->type->visit != NULL);
+    int replacement_locked = replacement
+        && (!__btrc_arc_header_of(replacement)->type
+            || __btrc_arc_header_of(replacement)->type->visit != NULL);
+    __btrc_arc_lock_objs(
+        owner_locked ? owner : NULL,
+        object_locked ? object : NULL,
+        replacement_locked ? replacement : NULL,
+        locks, lock_count);
+    if (owner_locked) __btrc_arc_validate(owner);
+    else __btrc_arc_validate_unlocked(owner);
     __btrc_arc_header* owner_header = __btrc_arc_header_of(owner);
     const __btrc_arc_type* error_type = owner_header->type;
     int owner_state = atomic_load_explicit(&owner_header->state, memory_order_acquire);
     int invalid_publication = replacement && owner_state != __BTRC_ARC_LIVE;
     if (replacement) {
-        __btrc_arc_validate(replacement);
+        if (replacement_locked) __btrc_arc_validate(replacement);
+        else __btrc_arc_validate_unlocked(replacement);
         if (atomic_load_explicit(
                 &__btrc_arc_header_of(replacement)->state, memory_order_acquire)
                 != __BTRC_ARC_LIVE) {
@@ -1415,8 +1532,12 @@ static inline int __btrc_arc_replace_edge(
     void* suspect_obj = NULL;
     if (object == replacement) {
         if (replacement && adopt) {
-            __btrc_arc_release_locked_obj(replacement, fallback, 0, &suspect_type);
-            if (suspect_type) suspect_obj = replacement;
+            if (replacement_locked) {
+                __btrc_arc_release_locked_obj(replacement, fallback, 0, &suspect_type);
+                if (suspect_type) suspect_obj = replacement;
+            } else {
+                __btrc_arc_release_leaf_obj(replacement, 0);
+            }
         }
         __btrc_arc_unlock_objs(locks, lock_count);
         __btrc_arc_slot_unlock(slot_s);
@@ -1434,20 +1555,30 @@ static inline int __btrc_arc_replace_edge(
         exit(1);
     }
     if (object) {
-        __btrc_arc_validate(object);
+        if (object_locked) __btrc_arc_validate(object);
+        else __btrc_arc_validate_unlocked(object);
         __btrc_arc_unregister_incoming(object, owner);
     }
     if (replacement) {
         __btrc_arc_header* next = __btrc_arc_header_of(replacement);
         if (adopt) {
-            int cur_erc = atomic_load_explicit(&next->edge_rc, memory_order_relaxed);
-            int cur_rc = atomic_load_explicit(&next->rc, memory_order_acquire);
-            if (cur_erc == INT_MAX || cur_erc >= cur_rc) {
-                fprintf(stderr, "btrc: invalid owned-edge adoption\n");
-                exit(1);
+            if (replacement_locked) {
+                int cur_erc = atomic_load_explicit(&next->edge_rc, memory_order_relaxed);
+                int cur_rc = atomic_load_explicit(&next->rc, memory_order_acquire);
+                if (cur_erc == INT_MAX || cur_erc >= cur_rc) {
+                    fprintf(stderr, "btrc: invalid owned-edge adoption\n");
+                    exit(1);
+                }
+                __btrc_arc_register_incoming(replacement, owner);
+                atomic_fetch_add_explicit(&next->edge_rc, 1, memory_order_release);
+            } else {
+                int prev_erc = atomic_fetch_add_explicit(
+                    &next->edge_rc, 1, memory_order_acq_rel);
+                if (prev_erc < 0 || prev_erc == INT_MAX) {
+                    fprintf(stderr, "btrc: invalid owned-edge adoption\n");
+                    exit(1);
+                }
             }
-            __btrc_arc_register_incoming(replacement, owner);
-            atomic_store_explicit(&next->edge_rc, cur_erc + 1, memory_order_release);
         } else {
             int prev_rc = atomic_fetch_add_explicit(&next->rc, 1, memory_order_relaxed);
             if (prev_rc == INT_MAX) { fprintf(stderr, "btrc: reference count overflow\n"); exit(1); }
@@ -1455,11 +1586,16 @@ static inline int __btrc_arc_replace_edge(
             if (prev_erc == INT_MAX) { fprintf(stderr, "btrc: reference count overflow\n"); exit(1); }
             __btrc_arc_register_incoming(replacement, owner);
         }
-        __btrc_arc_validate(replacement);
+        if (replacement_locked) __btrc_arc_validate(replacement);
+        else __btrc_arc_validate_unlocked(replacement);
     }
     if (object) {
-        __btrc_arc_release_locked_obj(object, fallback, 1, &suspect_type);
-        if (suspect_type) suspect_obj = object;
+        if (object_locked) {
+            __btrc_arc_release_locked_obj(object, fallback, 1, &suspect_type);
+            if (suspect_type) suspect_obj = object;
+        } else {
+            __btrc_arc_release_leaf_obj(object, 1);
+        }
     }
     __btrc_arc_unlock_objs(locks, lock_count);
     __btrc_arc_slot_unlock(slot_s);
@@ -1476,33 +1612,13 @@ static inline int __btrc_arc_release(
     if (!object) return 0;
     size_t stripe = __btrc_arc_my_stripe();
     __btrc_arc_mutator_enter(stripe);
-    __btrc_arc_header* header = __btrc_arc_header_of(object);
     const __btrc_arc_type* runtime_type = __btrc_arc_type_of(object, type);
     if (!runtime_type || !runtime_type->destroy) {
         fprintf(stderr, "btrc: untyped managed release\n");
         exit(1);
     }
     if (!runtime_type->visit) {
-        __btrc_arc_validate_unlocked(object);
-        if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {
-            fprintf(stderr, "btrc: release of non-live managed object\n");
-            exit(1);
-        }
-        int prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_acq_rel);
-        if (prev_rc <= 0) { fprintf(stderr, "btrc: reference count underflow\n"); exit(1); }
-        if (prev_rc == 1) {
-            if (atomic_load_explicit(&header->edge_rc, memory_order_acquire) != 0
-                    || header->incoming != NULL) {
-                fprintf(stderr, "btrc: terminal object retained an incoming edge\n");
-                exit(1);
-            }
-            if (atomic_load_explicit(&header->in_suspects, memory_order_acquire)) {
-                __btrc_arc_suspect_lock();
-                __btrc_forget_suspect(object);
-                __btrc_arc_suspect_unlock();
-            }
-            __btrc_arc_enqueue_locked(object);
-        }
+        __btrc_arc_release_leaf_obj(object, 0);
         __btrc_arc_mutator_leave(stripe);
         if (__btrc_tls.arc_deferred_head) __btrc_arc_drain_deferred(0);
         return 0;
@@ -1525,6 +1641,17 @@ static inline int __btrc_arc_release_edge(
     if (!object) return 0;
     size_t stripe = __btrc_arc_my_stripe();
     __btrc_arc_mutator_enter(stripe);
+    const __btrc_arc_type* runtime_type = __btrc_arc_type_of(object, type);
+    if (!runtime_type || !runtime_type->destroy) {
+        fprintf(stderr, "btrc: untyped managed release\n");
+        exit(1);
+    }
+    if (!runtime_type->visit) {
+        __btrc_arc_release_leaf_obj(object, 1);
+        __btrc_arc_mutator_leave(stripe);
+        if (__btrc_tls.arc_deferred_head) __btrc_arc_drain_deferred(0);
+        return 0;
+    }
     __btrc_arc_obj_lock(object);
     const __btrc_arc_type* suspect_type = NULL;
     __btrc_arc_release_locked_obj(object, type, 1, &suspect_type);
@@ -1542,24 +1669,23 @@ static inline int __btrc_arc_release_acyclic(
     if (!object) return 0;
     size_t stripe = __btrc_arc_my_stripe();
     __btrc_arc_mutator_enter(stripe);
-    __btrc_arc_validate_unlocked(object);
-    __btrc_arc_header* header = __btrc_arc_header_of(object);
     const __btrc_arc_type* runtime_type = __btrc_arc_type_of(object, type);
-    if (!runtime_type || !runtime_type->destroy) { fprintf(stderr, "btrc: untyped managed release\n"); exit(1); }
-    if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {
-        fprintf(stderr, "btrc: reference count underflow\n");
+    if (!runtime_type || !runtime_type->destroy) {
+        fprintf(stderr, "btrc: untyped managed release\n");
         exit(1);
     }
-    int prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_acq_rel);
-    if (prev_rc <= 0) { fprintf(stderr, "btrc: reference count underflow\n"); exit(1); }
-    if (prev_rc == 1) {
-        if (atomic_load_explicit(&header->edge_rc, memory_order_acquire) != 0
-                || header->incoming != NULL) {
-            fprintf(stderr, "btrc: terminal object retained an incoming edge\n");
-            exit(1);
-        }
-        __btrc_arc_enqueue_locked(object);
+    if (!runtime_type->visit) {
+        __btrc_arc_release_leaf_obj(object, 0);
+        __btrc_arc_mutator_leave(stripe);
+        if (__btrc_tls.arc_deferred_head) __btrc_arc_drain_deferred(0);
+        return 0;
     }
+    __btrc_arc_obj_lock(object);
+    const __btrc_arc_type* suspect_type = NULL;
+    __btrc_arc_release_locked_obj(object, type, 0, &suspect_type);
+    __btrc_arc_obj_unlock(object);
+    if (suspect_type)
+        __btrc_arc_maybe_suspect_pinned(object, suspect_type, stripe);
     __btrc_arc_mutator_leave(stripe);
     if (__btrc_tls.arc_deferred_head) __btrc_arc_drain_deferred(0);
     return 0;
@@ -2527,8 +2653,7 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
             header->suppress_hook = 0;
             atomic_store_explicit(&header->state, __BTRC_ARC_DESTROYING, memory_order_release);
             const __btrc_arc_type* type = header->type;
-            while ((atomic_load_explicit(&header->pin_lock, memory_order_acquire)
-                    & __BTRC_ARC_PIN_MASK) != 0u)
+            while (atomic_load_explicit(&header->pin_lock, memory_order_acquire) != 0u)
                 __btrc_arc_lock_relax();
 
             if (type->visit || type->hook) cascade = 1;

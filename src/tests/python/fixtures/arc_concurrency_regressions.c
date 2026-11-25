@@ -691,6 +691,102 @@ static void test_snapshot_during_terminal_cycle_drain(void) {
             || count_for(destroy_counts, 1002) != 1) abort();
 }
 
+typedef struct LeafObj {
+    __btrc_arc_header arc;
+    int id;
+} LeafObj;
+
+static _Atomic int leaf_destroyed[64];
+
+static void leaf_destroy(void* raw) {
+    LeafObj* leaf = (LeafObj*)raw;
+    if (leaf->id < 0 || leaf->id >= 64) abort();
+    if (atomic_fetch_add_explicit(&leaf_destroyed[leaf->id], 1, memory_order_relaxed) != 0)
+        abort();
+    free(leaf);
+}
+
+static const __btrc_arc_type leaf_type = {
+    .visit = NULL,
+    .destroy = leaf_destroy,
+    .hook = NULL,
+    .guard = NULL,
+    .raise = NULL,
+};
+
+typedef struct AcyclicEdgeRaceArgs {
+    pthread_mutex_t* lock;
+    LeafObj* slot;
+    Node* owner;
+} AcyclicEdgeRaceArgs;
+
+static void* acyclic_edge_writer(void* raw) {
+    AcyclicEdgeRaceArgs* args = (AcyclicEdgeRaceArgs*)raw;
+    for (int i = 1; i < 64; i++) {
+        LeafObj* next = (LeafObj*)__btrc_safe_calloc(1, sizeof(LeafObj));
+        next->arc.rc = 1;
+        next->arc.type = &leaf_type;
+        next->arc.state = __BTRC_ARC_LIVE;
+        next->id = i;
+        if (pthread_mutex_lock(args->lock)) abort();
+        __btrc_arc_retain_edge(next, args->owner);
+        LeafObj* old = args->slot;
+        args->slot = next;
+        if (pthread_mutex_unlock(args->lock)) abort();
+        __btrc_arc_release_edge(old, &leaf_type, NULL);
+        __btrc_arc_release_acyclic(next, &leaf_type);
+    }
+    return NULL;
+}
+
+static void* acyclic_edge_reader(void* raw) {
+    AcyclicEdgeRaceArgs* args = (AcyclicEdgeRaceArgs*)raw;
+    for (int i = 0; i < 2000; i++) {
+        if (pthread_mutex_lock(args->lock)) abort();
+        LeafObj* snap = args->slot;
+        __btrc_arc_retain(snap);
+        if (pthread_mutex_unlock(args->lock)) abort();
+        if (snap->id < 0 || snap->id >= 64) abort();
+        __btrc_arc_release_acyclic(snap, &leaf_type);
+    }
+    return NULL;
+}
+
+static void test_acyclic_leaf_edge_vs_root_release(void) {
+    Node* owner = new_node(1100);
+    LeafObj* initial = (LeafObj*)__btrc_safe_calloc(1, sizeof(LeafObj));
+    initial->arc.rc = 1;
+    initial->arc.type = &leaf_type;
+    initial->arc.state = __BTRC_ARC_LIVE;
+    initial->id = 0;
+    __btrc_arc_retain_edge(initial, owner);
+    __btrc_arc_release_acyclic(initial, &leaf_type);
+
+    pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    AcyclicEdgeRaceArgs args = {
+        .lock = &lock,
+        .slot = initial,
+        .owner = owner,
+    };
+    pthread_t writer;
+    pthread_t reader1;
+    pthread_t reader2;
+    if (pthread_create(&writer, NULL, acyclic_edge_writer, &args)) abort();
+    if (pthread_create(&reader1, NULL, acyclic_edge_reader, &args)) abort();
+    if (pthread_create(&reader2, NULL, acyclic_edge_reader, &args)) abort();
+    if (pthread_join(writer, NULL)) abort();
+    if (pthread_join(reader1, NULL)) abort();
+    if (pthread_join(reader2, NULL)) abort();
+    __btrc_arc_release_edge(args.slot, &leaf_type, NULL);
+    __btrc_arc_release(owner, &node_type);
+    for (int i = 0; i < 64; i++) {
+        if (atomic_load_explicit(&leaf_destroyed[i], memory_order_relaxed) != 1)
+            abort();
+    }
+    if (count_for(destroy_counts, 1100) != 1) abort();
+    if (pthread_mutex_destroy(&lock)) abort();
+}
+
 int main(void) {
     test_simultaneous_final_release();
     test_independent_fifo_cascades();
@@ -699,6 +795,7 @@ int main(void) {
     test_replace_vs_persistent_delete_transaction();
     test_collector_vs_final_release();
     test_snapshot_during_terminal_cycle_drain();
+    test_acyclic_leaf_edge_vs_root_release();
     __btrc_cycle_state_cleanup();
     return 0;
 }

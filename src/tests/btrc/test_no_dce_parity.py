@@ -26,7 +26,10 @@ from pathlib import Path
 
 import pytest
 
+from src.compiler.python.frontend.packages import PackageTarget
+from src.tests.native_targets import stub_sysroot
 from src.tests.process_limits import TRANSPILE_TIMEOUT
+from tools.native_plan import NativePlanError, TargetToolchain
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="requires the POSIX self-host driver")
 
@@ -119,9 +122,40 @@ class Outcome:
         return set(SPECIALIZED_DEFINITION.findall(self.output.read_text()))
 
 
+JNI_STUB = """typedef int jint;
+typedef jint jsize;
+typedef unsigned short jchar;
+typedef void *jobject;
+typedef jobject jclass;
+typedef jobject jstring;
+typedef struct _jmethodID *jmethodID;
+typedef struct _jfieldID *jfieldID;
+typedef struct JNIEnv_ JNIEnv;
+typedef struct JavaVM_ JavaVM;
+typedef struct { char *name; char *signature; void *fnPtr; } JNINativeMethod;
+"""
+
+
+def _target_environment(root: Path, target: str) -> dict[str, str]:
+    env = {**os.environ, "BTRC_HOME": str(REPO / "src")}
+    if target == "host":
+        return env
+    row = PackageTarget.parse(target).row
+    try:
+        sysroot = TargetToolchain(row).sysroot()
+    except NativePlanError:
+        sysroot = root / f"sysroot-{target}"
+        stub_sysroot(sysroot, target)
+        (sysroot / "usr" / "include" / "jni.h").write_text(JNI_STUB, encoding="utf-8")
+    env["BTRC_NATIVE_TARGET"] = row.triple
+    env["BTRC_NATIVE_SYSROOT"] = str(sysroot)
+    return env
+
+
 def compile_both(btrcc: Path, root: Path, source: str, target: str, *flags: str) -> dict[str, Outcome]:
     """Compile Main.btrc through each compiler, with --no-dce, in its own directory."""
 
+    env = _target_environment(root, target)
     outcomes = {}
     for frontend in ("reference", "selfhost"):
         directory = root / frontend
@@ -141,7 +175,7 @@ def compile_both(btrcc: Path, root: Path, source: str, target: str, *flags: str)
         result = subprocess.run(
             command,
             cwd=REPO,
-            env={**os.environ, "BTRC_HOME": str(REPO / "src")},
+            env=env,
             capture_output=True,
             text=True,
             timeout=TRANSPILE_TIMEOUT,
