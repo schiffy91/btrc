@@ -6,7 +6,7 @@ from pathlib import Path
 
 from src.compiler.codegen.unicode.properties import SOURCE, VERSION, interval, records
 
-OUTPUT = Path(__file__).resolve().parents[4] / "src/stdlib/GUI/Text/GraphemeData.h"
+OUTPUT = Path(__file__).resolve().parents[4] / "src/stdlib/Core/Text/Unicode/GraphemeData.h"
 BREAKS = (
     "Other",
     "CR",

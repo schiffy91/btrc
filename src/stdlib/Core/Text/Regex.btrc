@@ -1,0 +1,180 @@
+/* btrc standard library — Regular expressions (POSIX)
+ *
+ * A thin, idiomatic wrapper over the C library's POSIX regex engine
+ * (regcomp/regexec/regfree). All patterns use POSIX Extended Regular
+ * Expression syntax (REG_EXTENDED), i.e. `+`, `?`, `|`, `()`, `[...]`,
+ * `{m,n}` work without backslash-escaping.
+ *
+ * Inspiration: Python's `re` module.
+ *
+ * MATCH SEMANTICS:
+ *   - `matches(p, t)` is a SEARCH (like Python re.search): it returns true
+ *     if the pattern occurs ANYWHERE in the text. It is NOT anchored.
+ *   - `fullMatch(p, t)` is anchored start-to-end: the pattern must match
+ *     the WHOLE string.
+ *   - `find`/`findAll`/`replaceAll` walk NON-OVERLAPPING matches.
+ *
+ * ERROR HANDLING:
+ *   An invalid pattern never crashes. Calls return a safe default:
+ *   false / -1 / "" / [].
+ *
+ * REPLACEMENT TEXT:
+ *   `replace`/`replaceAll` insert the replacement LITERALLY. Backreferences
+ *   like \1 are NOT expanded — they are emitted verbatim.
+ *
+ * LIFETIME:
+ *   `CompiledRegex` caches the compiled program in an opaque unique native
+ *   handle freed automatically when the object is released.
+ */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+
+class Regex {
+	/* Search: true if `pattern` occurs anywhere in `text` (like re.search). */
+	class bool matches(string pattern, string text) {
+		if (pattern == null || text == null) { return false; }
+		var handle = btrcCoreRegexCompile(pattern);
+		if (handle == null) { return false; }
+		return btrcCoreRegexTest(handle, text);
+	}
+
+	/* Anchored: true only if `pattern` matches the WHOLE of `text`. */
+	class bool fullMatch(string pattern, string text) {
+		if (pattern == null || text == null) { return false; }
+		var handle = btrcCoreRegexCompile(pattern);
+		if (handle == null) { return false; }
+		return btrcCoreRegexMatchFull(handle, text, Strings.checkedLength(text));
+	}
+
+	/* Index of the first match, or -1 if none / invalid pattern. */
+	class int find(string pattern, string text) {
+		if (pattern == null || text == null) { return -1; }
+		var handle = btrcCoreRegexCompile(pattern);
+		if (handle == null) { return -1; }
+		return btrcCoreRegexFindFirst(handle, text, Strings.checkedLength(text));
+	}
+
+	/* The first matched substring, or "" if none / invalid pattern. */
+	class string first(string pattern, string text) {
+		if (pattern == null || text == null) { return ""; }
+		var handle = btrcCoreRegexCompile(pattern);
+		if (handle == null) { return ""; }
+		int textLength = Strings.checkedLength(text);
+		if (!btrcCoreRegexSearch(handle, text, 0, false)) { return ""; }
+		int so = btrcCoreRegexMatchStart(handle);
+		int eo = btrcCoreRegexMatchEnd(handle);
+		if (so >= 0 && eo >= so && eo <= textLength) {
+			return text.substring(so, eo - so);
+		}
+		return "";
+	}
+
+	/* All non-overlapping matched substrings, left to right. */
+	class Vector<string> findAll(string pattern, string text) {
+		Vector<string> result = [];
+		if (pattern == null || text == null) { return result; }
+		var handle = btrcCoreRegexCompile(pattern);
+		if (handle == null) { return result; }
+		int tlen = Strings.checkedLength(text);
+		int offset = 0;
+		while (offset <= tlen) {
+			if (!btrcCoreRegexSearch(handle, text, offset, offset > 0)) { break; }
+			int so = btrcCoreRegexMatchStart(handle);
+			int eo = btrcCoreRegexMatchEnd(handle);
+			result.push(text.substring(offset + so, eo - so));
+			/* Advance past this match; force progress on zero-width matches. */
+			int adv = eo;
+			if (eo == so) {
+				if (offset + eo >= tlen) { break; }
+				adv = eo + 1;
+			}
+			offset = offset + adv;
+		}
+		return result;
+	}
+
+	/* Replace the first match with `replacement` (literal text). */
+	class string replace(string pattern, string text, string replacement) { return Regex.subst(pattern, text, replacement, false); }
+
+	/* Replace all non-overlapping matches with `replacement` (literal text). */
+	class string replaceAll(string pattern, string text, string replacement) { return Regex.subst(pattern, text, replacement, true); }
+
+	/* Shared substitution engine. Builds the result by copying the spans
+     * between matches and inserting `replacement` at each match. */
+	class string subst(string pattern, string text, string replacement, bool all) {
+		if (text == null) { return ""; }
+		if (pattern == null) { return Strings.copy(text); }
+		if (replacement == null) { replacement = ""; }
+		var handle = btrcCoreRegexCompile(pattern);
+		if (handle == null) { return Strings.copy(text); }
+		int tlen = Strings.checkedLength(text);
+		StringBuilder output = StringBuilder();
+		int offset = 0;
+		bool replacedAny = false;
+		while (offset <= tlen) {
+			if (!btrcCoreRegexSearch(handle, text, offset, offset > 0)) { break; }
+			int so = offset + btrcCoreRegexMatchStart(handle);
+			int eo = offset + btrcCoreRegexMatchEnd(handle);
+			/* Copy the unmatched run [offset, so) verbatim. */
+			if (so > offset) {
+				output.append(text.substring(offset, so - offset));
+			}
+			/* Insert the replacement (literal). */
+			output.append(replacement);
+			replacedAny = true;
+			/* Advance; force progress on zero-width matches by emitting one byte. */
+			if (eo == so) {
+				if (eo < tlen) {
+					output.appendChar(text[eo]);
+				} else {
+					offset = tlen;
+					break;
+				}
+				offset = eo + 1;
+			} else {
+				offset = eo;
+			}
+			if (!all) { break; }
+		}
+		if (!replacedAny) {
+			return Strings.copy(text);
+		}
+		if (offset < tlen) {
+			output.append(text.substring(offset, tlen - offset));
+		}
+		return output.toString();
+	}
+}
+
+/* A pre-compiled pattern for repeated matching. */
+class CompiledRegex {
+	private BtrcRegexHandle? handle;
+
+	public CompiledRegex(string pattern) { self.handle = pattern == null ? null : btrcCoreRegexCompile(pattern); }
+
+	/* False when the pattern failed to compile; every match then fails. */
+	public bool isValid() { return self.handle != null; }
+
+	/* Search: true if the compiled pattern occurs anywhere in `text`. */
+	public bool test(string text) {
+		var h = self.handle;
+		if (h == null || text == null) { return false; }
+		return btrcCoreRegexTest(h, text);
+	}
+
+	/* Anchored: true only if the compiled pattern matches the whole `text`. */
+	public bool fullMatch(string text) {
+		var h = self.handle;
+		if (h == null || text == null) { return false; }
+		return btrcCoreRegexMatchFull(h, text, Strings.checkedLength(text));
+	}
+
+	/* Index of the first match, or -1. */
+	public int find(string text) {
+		var h = self.handle;
+		if (h == null || text == null) { return -1; }
+		return btrcCoreRegexFindFirst(h, text, Strings.checkedLength(text));
+	}
+}

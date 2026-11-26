@@ -1,0 +1,259 @@
+/* btrc standard library — List<T>
+ * Singly-linked ownership chain. List owns head/tail; each node owns next.
+ * Managed stores provide the retain/release operations, so node removal never
+ * leaves an ARC field pointing at manually freed storage.
+ */
+
+import Library.Core.Collections.Iterable;
+import Library.Core.Collections.Vector;
+
+class ListNode<T> {
+	public T value;
+	public ListNode<T>? next;
+
+	public ListNode(T val) {
+		self.value = val;
+		self.next = null;
+	}
+
+	public T copiedValue() { return self.value; }
+}
+
+class List<T> implements Iterable {
+	private ListNode<T>? head;
+	private ListNode<T>? tail;
+	private int len;
+
+	public List() {
+		self.head = null;
+		self.tail = null;
+		self.len = 0;
+	}
+
+	/* Bounds-checked callers only ask for an index below len; a missing node
+	 * means the chain disagrees with len, which is a fatal invariant break. */
+	private ListNode<T> nodeAt(int idx) {
+		ListNode<T>? cur = self.head;
+		int i = 0;
+		while (i < idx && cur != null) {
+			cur = cur.next;
+			i++;
+		}
+		if (cur == null) {
+			throw f"List node {idx} missing (length={self.len})";
+		}
+		return cur;
+	}
+
+	private void ensureCanGrow() {
+		if (self.len == 2147483647) {
+			throw "List length overflow";
+		}
+	}
+
+	public void pushBack(T val) {
+		self.ensureCanGrow();
+		ListNode<T> node = ListNode(val);
+		ListNode<T>? tail = self.tail;
+		if (tail == null) {
+			self.head = node;
+			self.tail = node;
+		} else {
+			tail.next = node;
+			self.tail = node;
+		}
+		self.len++;
+	}
+
+	public void pushFront(T val) {
+		self.ensureCanGrow();
+		ListNode<T> node = ListNode(val);
+		node.next = self.head;
+		self.head = node;
+		if (self.tail == null) {
+			self.tail = node;
+		}
+		self.len++;
+	}
+
+	public void push(T val) { self.pushBack(val); }
+
+	public T popBack() {
+		ListNode<T>? head = self.head;
+		if (head == null) {
+			throw "List popBack from empty list";
+		}
+		ListNode<T>? prev = null;
+		ListNode<T> cur = head;
+		ListNode<T>? next = cur.next;
+		while (next != null) {
+			prev = cur;
+			cur = next;
+			next = cur.next;
+		}
+		T val = cur.copiedValue();
+		if (prev == null) {
+			self.tail = null;
+			self.head = null;
+		} else {
+			self.tail = prev;
+			prev.next = null;
+		}
+		self.len--;
+		return val;
+	}
+
+	public T popFront() {
+		ListNode<T>? head = self.head;
+		if (head == null) {
+			throw "List popFront from empty list";
+		}
+		T val = head.copiedValue();
+		if (self.len == 1) {
+			self.tail = null;
+		}
+		self.head = head.next;
+		self.len--;
+		return val;
+	}
+
+	public T pop() { return self.popBack(); }
+
+	public T front() {
+		ListNode<T>? head = self.head;
+		if (head == null) {
+			throw "List.front() on empty list";
+		}
+		return head.value;
+	}
+
+	public T back() {
+		ListNode<T>? tail = self.tail;
+		if (tail == null) {
+			throw "List.back() on empty list";
+		}
+		return tail.value;
+	}
+
+	public T get(int idx) {
+		if (idx < 0 || idx >= self.len) {
+			throw f"List index out of bounds: {idx} (length={self.len})";
+		}
+		return self.nodeAt(idx).value;
+	}
+
+	public void set(int idx, T val) {
+		if (idx < 0 || idx >= self.len) {
+			throw f"List index out of bounds: {idx} (length={self.len})";
+		}
+		ListNode<T> cur = self.nodeAt(idx);
+		cur.value = val;
+	}
+
+	public bool isEmpty() { return self.len == 0; }
+
+	public bool contains(T val) {
+		ListNode<T>? cur = self.head;
+		while (cur != null) {
+			if (__btrc_eq(cur.value, val)) { return true; }
+			cur = cur.next;
+		}
+		return false;
+	}
+
+	public int indexOf(T val) {
+		ListNode<T>? cur = self.head;
+		int i = 0;
+		while (cur != null) {
+			if (__btrc_eq(cur.value, val)) { return i; }
+			cur = cur.next;
+			i++;
+		}
+		return -1;
+	}
+
+	public void insert(int idx, T val) {
+		if (idx < 0 || idx > self.len) {
+			throw f"List insert index out of bounds: {idx} (length={self.len})";
+		}
+		if (idx == 0) { self.pushFront(val); return; }
+		if (idx == self.len) { self.pushBack(val); return; }
+		self.ensureCanGrow();
+		ListNode<T> prev = self.nodeAt(idx - 1);
+		ListNode<T> node = ListNode(val);
+		node.next = prev.next;
+		prev.next = node;
+		self.len++;
+	}
+
+	public void remove(int idx) {
+		if (idx < 0 || idx >= self.len) {
+			throw f"List remove index out of bounds: {idx} (length={self.len})";
+		}
+		if (idx == 0) {
+			ListNode<T> head = self.nodeAt(0);
+			if (self.len == 1) {
+				self.tail = null;
+			}
+			self.head = head.next;
+		} else {
+			ListNode<T> prev = self.nodeAt(idx - 1);
+			if (idx == self.len - 1) {
+				self.tail = prev;
+				prev.next = null;
+			} else {
+				ListNode<T>? removed = prev.next;
+				if (removed == null) {
+					throw f"List node {idx} missing (length={self.len})";
+				}
+				prev.next = removed.next;
+			}
+		}
+		self.len--;
+	}
+
+	public void reverse() {
+		List<T> reversed = List();
+		ListNode<T>? cur = self.head;
+		while (cur != null) {
+			reversed.pushFront(cur.value);
+			cur = cur.next;
+		}
+		self.clear();
+		self.head = reversed.head;
+		self.tail = reversed.tail;
+		self.len = reversed.len;
+		reversed.tail = null;
+		reversed.head = null;
+		reversed.len = 0;
+	}
+
+	public void clear() {
+		/* The field store retains next before releasing the old head. The old
+         * node destructor then drops its next edge, leaving exactly the new
+         * head owner and avoiding recursive destruction or stale aliases. */
+		self.tail = null;
+		while (self.head != null) {
+			self.head = self.head.next;
+		}
+		self.len = 0;
+	}
+
+	public void free() { self.clear(); }
+
+	public Vector<T> toVector() {
+		Vector<T> result = [];
+		ListNode<T>? cur = self.head;
+		while (cur != null) {
+			result.push(cur.value);
+			cur = cur.next;
+		}
+		return result;
+	}
+
+	/* Iterable<T> protocol — O(n) per iterGet call, O(n^2) total. */
+
+	public int iterLen() { return self.len; }
+
+	public T iterGet(int n) { return self.nodeAt(n).value; }
+}

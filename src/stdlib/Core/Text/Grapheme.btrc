@@ -1,0 +1,31 @@
+/* btrc standard library — Unicode extended grapheme cluster boundaries (UAX #29). */
+
+import Library.Core.Collections.Vector;
+
+class Grapheme {
+	private BtrcCoreGraphemeHandle handle;
+
+	private Grapheme(BtrcCoreGraphemeHandle handle) { self.handle = handle; }
+
+	class Grapheme analyze(string text) {
+		if (text == null) { throw "Grapheme text cannot be null"; }
+		var handle = btrcCoreGraphemeCompute(text);
+		if (handle == null) { throw "Failed to compute grapheme boundaries"; }
+		return Grapheme(handle);
+	}
+
+	public int length { get { return btrcCoreGraphemeCount(self.handle); } }
+
+	public Vector<int> boundaries() {
+		int n = btrcCoreGraphemeCount(self.handle);
+		Vector<int> result = [];
+		for (int i = 0; i <= n; i++) {
+			result.push(btrcCoreGraphemeBoundaryAt(self.handle, i));
+		}
+		return result;
+	}
+
+	public int floor(int byteOffset) { return btrcCoreGraphemeFloorOffset(self.handle, byteOffset); }
+
+	public int ceil(int byteOffset) { return btrcCoreGraphemeCeilOffset(self.handle, byteOffset); }
+}

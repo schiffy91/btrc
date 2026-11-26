@@ -1,0 +1,70 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+
+import ./DeflateStream.btrc;
+
+/* An RFC 1950 stream over the specified half-open byte ranges.
+ * Reads exactly the caller's requested output, retaining 32 KiB history. */
+class ZlibReader {
+	private DeflateStream stream;
+	private unsigned int low = 1u;
+	private unsigned int high = 0u;
+
+	public ZlibReader(Bytes input, Vector<int> ranges) {
+		self.stream = DeflateStream(input, ranges);
+		var method = self.stream.byte();
+		var flags = self.stream.byte();
+		if ((method & 15) != 8 || (method >> 4) > 7 || ((method << 8) | flags) % 31 != 0 || (flags & 32) != 0) { throw "Invalid zlib header"; }
+		self.stream.reset(1 << ((method >> 4) + 8));
+	}
+
+	private void updateAdlerByte(int value) {
+		self.low = (self.low + (unsigned int)value) % 65521u;
+		self.high = (self.high + self.low) % 65521u;
+	}
+
+	public void readInto(Bytes target, int offset, int count) {
+		if (self.stream.readInto(target, offset, count) != count) { throw "zlib stream is too short"; }
+		int i = 0;
+		while (i < count) {
+			// 5552 additions cannot overflow 32 bits before the next reduction.
+			var stop = count - i > 5552 ? i + 5552 : count;
+			for (; i < stop; i++) {
+				self.low += (unsigned int)target.get(offset + i);
+				self.high += self.low;
+			}
+			self.low %= 65521u;
+			self.high %= 65521u;
+		}
+	}
+
+	public Bytes readBytes(int count) {
+		if (count < 0) { throw "Invalid zlib read count"; }
+		Bytes out = Bytes.zeros(count);
+		self.readInto(out, 0, count);
+		return out;
+	}
+
+	public void read(unsigned char* target, int count) {
+		if (self.stream.readSome(target, count) != count) { throw "zlib stream is too short"; }
+		int i = 0;
+		while (i < count) {
+			// 5552 additions cannot overflow 32 bits before the next reduction.
+			var stop = count - i > 5552 ? i + 5552 : count;
+			for (; i < stop; i++) {
+				self.low += (unsigned int)target[i];
+				self.high += self.low;
+			}
+			self.low %= 65521u;
+			self.high %= 65521u;
+		}
+	}
+
+	public void finish(bool exact = true) {
+		if (!self.stream.finish(exact)) { return; }
+		unsigned int check = 0u;
+		for (int i = 0; i < 4; i++) { check = (check << 8) | (unsigned int)self.stream.byte(); }
+		if (check != ((self.high << 16) | self.low)) { throw "zlib stream fails its Adler-32 check"; }
+		if (exact && self.stream.more()) { throw "Trailing zlib input"; }
+	}
+}

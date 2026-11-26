@@ -1,0 +1,27 @@
+/* btrc standard library — Unicode line breaking opportunities (UAX #14). */
+
+import Library.Core.Collections.Vector;
+
+class LineBreakOpportunity {
+	public int byteOffset;
+	public bool mandatory;
+
+	public LineBreakOpportunity(int byteOffset, bool mandatory) {
+		self.byteOffset = byteOffset;
+		self.mandatory = mandatory;
+	}
+}
+
+class LineBreak {
+	class Vector<LineBreakOpportunity> opportunities(string text) {
+		if (text == null) { throw "LineBreak text cannot be null"; }
+		var handle = btrcCoreLineBreakCompute(text);
+		if (handle == null) { throw "Failed to compute line break opportunities"; }
+		int n = btrcCoreLineBreakCount(handle);
+		Vector<LineBreakOpportunity> result = [];
+		for (int i = 0; i < n; i++) {
+			result.push(LineBreakOpportunity(btrcCoreLineBreakOffsetAt(handle, i), btrcCoreLineBreakMandatoryAt(handle, i)));
+		}
+		return result;
+	}
+}

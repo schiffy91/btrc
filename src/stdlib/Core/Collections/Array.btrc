@@ -1,0 +1,134 @@
+/* btrc standard library — Array<T>
+ * Fixed-size array with bounds checking.
+ * Unlike List<T>, the size is set at construction and does not change.
+ * Uses raw C for memory management (malloc/free).
+ */
+
+import Library.Core.Collections.Iterable;
+
+class Array<T> implements Iterable {
+	private T* data;
+	private int len;
+
+	public Array(int size) {
+		if (size < 0) {
+			throw "Array size must be non-negative";
+		}
+		if ((size_t)size > (size_t)(-1) / sizeof(T)) {
+			throw "Array allocation size overflow";
+		}
+		self.len = size;
+		self.data = (T*)__btrc_safe_calloc((size_t)size, sizeof(T));
+	}
+
+	public T get(int i) {
+		if (i < 0 || i >= self.len) { throw f"Array index out of bounds: {i} (length={self.len})"; }
+		return self.data[i];
+	}
+
+	public void set(int i, T val) {
+		if (i < 0 || i >= self.len) { throw f"Array index out of bounds: {i} (length={self.len})"; }
+		keep val;
+		release self.data[i];
+		self.data[i] = val;
+	}
+
+	public void fill(T val) {
+		for (int i = 0; i < self.len; i++) {
+			keep val;
+			release self.data[i];
+			self.data[i] = val;
+		}
+	}
+
+	public bool contains(T val) {
+		for (int i = 0; i < self.len; i++) {
+			if (__btrc_eq(self.data[i], val)) { return true; }
+		}
+		return false;
+	}
+
+	public int indexOf(T val) {
+		for (int i = 0; i < self.len; i++) {
+			if (__btrc_eq(self.data[i], val)) { return i; }
+		}
+		return -1;
+	}
+
+	public void swap(int i, int j) {
+		if (i < 0 || i >= self.len || j < 0 || j >= self.len) { throw "Array swap index out of bounds"; }
+		T tmp = self.data[i];
+		self.data[i] = self.data[j];
+		self.data[j] = tmp;
+	}
+
+	public void reverse() {
+		for (int i = 0; i < self.len / 2; i++) {
+			T tmp = self.data[i];
+			self.data[i] = self.data[self.len - 1 - i];
+			self.data[self.len - 1 - i] = tmp;
+		}
+	}
+
+	public Array<T> copy() {
+		Array<T> result = Array(self.len);
+		for (int i = 0; i < self.len; i++) {
+			result.set(i, self.data[i]);
+		}
+		return result;
+	}
+
+	public Array<T> slice(int start, int end) {
+		if (start < 0) { start = self.len + start; }
+		if (end < 0) { end = self.len + end; }
+		if (start < 0) { start = 0; }
+		if (end > self.len) { end = self.len; }
+		int count = end > start ? end - start : 0;
+		Array<T> result = Array(count);
+		for (int i = 0; i < count; i++) {
+			result.set(i, self.data[start + i]);
+		}
+		return result;
+	}
+
+	public void copyFrom(int dstOffset, Array<T> src, int srcOffset, int count) {
+		if (src == null || count <= 0) { return; }
+		if (dstOffset < 0 || srcOffset < 0 || count > self.len - dstOffset || count > src.len - srcOffset) {
+			throw "Array copyFrom out of bounds";
+		}
+		if (self == src && dstOffset > srcOffset && dstOffset < srcOffset + count) {
+			for (int i = count - 1; i >= 0; i--) {
+				T val = src.data[srcOffset + i];
+				keep val;
+				release self.data[dstOffset + i];
+				self.data[dstOffset + i] = val;
+			}
+			return;
+		}
+		for (int i = 0; i < count; i++) {
+			T val = src.data[srcOffset + i];
+			keep val;
+			release self.data[dstOffset + i];
+			self.data[dstOffset + i] = val;
+		}
+	}
+
+	public bool isEmpty() { return self.len == 0; }
+
+	public void free() {
+		for (int i = 0; i < self.len; i++) {
+			release self.data[i];
+		}
+		free(self.data);
+		self.data = null;
+		self.len = 0;
+	}
+
+	public void __del__() { self.free(); }
+
+	/* Iterable<T> protocol */
+
+	public int iterLen() { return self.len; }
+
+	public T iterGet(int i) { return self.data[i]; }
+}

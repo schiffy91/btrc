@@ -1,0 +1,18 @@
+/* btrc standard library — Glob matching */
+
+import Library.Core.Collections.Vector;
+
+class Glob {
+	class bool matches(string pattern, string text) {
+		if (pattern == null || text == null) { return false; }
+		return btrcCoreGlobMatch(pattern, text) == 0;
+	}
+
+	class bool anyMatches(Vector<string> patterns, string text) {
+		if (patterns == null || text == null) { return false; }
+		for pattern in patterns {
+			if (Glob.matches(pattern, text)) { return true; }
+		}
+		return false;
+	}
+}
