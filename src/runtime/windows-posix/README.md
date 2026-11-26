@@ -27,18 +27,16 @@ fills exactly those gaps — nothing more.
   the including translation unit, so the hosted-ABI names
   (`regcomp`, `regexec`, `regerror`, `regfree`, `fnmatch`, `glob`, `globfree`
   and their `REG_`/`FNM_`/`GLOB_` constants) are available on the
-  `windows-x86_64` and `windows-aarch64` rows and `Library.Regex`,
-  `Library.Pattern` and glob(3) programs build unchanged. The MSVC row has no
+  `windows-x86_64` and `windows-aarch64` rows and `Library.Core.Text.Regex`
+  and `Library.Core.Text.Glob` programs build unchanged. The MSVC row has no
   overlay and keeps refusing them.
-* **Missing-*file* shims** (resolved via `-I`): minimal guarded headers for the
-  POSIX headers MinGW-w64 lacks but that survive as orphan `#include`s —
-  `grp.h`, `poll.h`, `pwd.h`, `termios.h`,
-  `sys/resource.h`, `sys/wait.h`, `sys/socket.h`, `sys/select.h`,
-  `netinet/in.h`, `arpa/inet.h`. They are empty
-  by design: where a program doesn't call into the module, the include only needs
-  to *resolve*. If dead-code elimination retains an operation that needs one of
-  those APIs, the program remains unsupported rather than linking to a fake
-  implementation.
+* **Advisory file lock stub** (`sys/file.h`, resolved via `-I`): defines
+  `LOCK_EX`, `LOCK_NB`, `LOCK_UN`, and `flock` returning `-1` with `errno = ENOTSUP`
+  for translation units referencing POSIX file locking declarations.
+  (Empty tombstone headers for `arpa/inet.h`, `grp.h`, `netinet/in.h`,
+  `poll.h`, `pwd.h`, `sys/resource.h`, `sys/select.h`, `sys/socket.h`,
+  `sys/wait.h`, and `termios.h` were pruned once OS-scoped `[[native.bindings]]`
+  replaced inline `#include`s.)
 * **Missing-*symbol* compat** (`btrc_win_compat.h`, force-included): POSIX
   functions/macros MinGW omits but that the emitted C references. The supported
   adapters have explicit Windows semantics; unsupported descriptor operations

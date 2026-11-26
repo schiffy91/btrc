@@ -61,25 +61,41 @@ def test_windows_filesystem_shims_never_follow_reparse_points() -> None:
     assert "#define fsync btrc_win_fsync" in source
 
 
-def test_windows_orphan_header_shims_cover_emitted_stdlib_includes() -> None:
-    """Every intentionally orphanable POSIX include must resolve under MinGW."""
+def test_windows_posix_overlays_keep_real_shims_and_prune_empty_stubs() -> None:
+    """Real Windows POSIX overlays stay present; empty tombstone stubs stay pruned."""
     for header in (
+        "btrc_win_compat.h",
+        "btrc_win_errors.h",
+        "btrc_win_match_bytes.h",
+        "btrc_win_realpath.h",
+        "btrc_win_regex_atom.h",
+        "btrc_win_regex_compile.h",
+        "btrc_win_regex_exec.h",
+        "btrc_win_regex_literal.h",
         "fnmatch.h",
         "glob.h",
+        "regex.h",
+        "sys/file.h",
+    ):
+        assert (WIN / header).is_file(), header
+    for pruned in (
+        "arpa/inet.h",
         "grp.h",
+        "netinet/in.h",
         "poll.h",
         "pwd.h",
-        "regex.h",
-        "termios.h",
         "sys/resource.h",
         "sys/select.h",
         "sys/socket.h",
         "sys/wait.h",
+        "termios.h",
     ):
-        assert (WIN / header).is_file(), header
+        assert not (WIN / pruned).exists(), pruned
 
 
-@pytest.mark.parametrize("declared_mkdtemp", [False, True], ids=["legacy-crt", "declared-crt"])
+@pytest.mark.parametrize(
+    "declared_mkdtemp", [False, True], ids=["legacy-crt", "declared-crt"]
+)
 def test_windows_compat_header_is_safe_across_translation_units(
     tmp_path: Path,
     declared_mkdtemp: bool,
@@ -92,7 +108,9 @@ def test_windows_compat_header_is_safe_across_translation_units(
         # Newer MinGW declares mkdtemp before our forced compatibility include.
         # Keep that boundary exercised even when CI uses older CRT headers.
         header = tmp_path / "crt-declarations.h"
-        header.write_text("#include <stdlib.h>\nchar *__cdecl mkdtemp(char *template_path);\n")
+        header.write_text(
+            "#include <stdlib.h>\nchar *__cdecl mkdtemp(char *template_path);\n"
+        )
         declarations = ["-include", str(header)]
     executable = tmp_path / "win-compat.exe"
     subprocess.run(
