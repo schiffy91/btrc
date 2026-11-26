@@ -1,6 +1,6 @@
 name: Host Windows
 
-# CX-P1-06's native Windows test host (tools/target_hosts/windows). A Linux job
+# CX-P1-06's native Windows test host (tests/targets/windows). A Linux job
 # cross-builds two bundles, x64 and ARM64, from the pinned dev shell: six PE
 # executables each (two C fixtures, and two corpus programs through both
 # compilers) and the 16 execution cases. Each bundle then runs natively on a
@@ -12,12 +12,12 @@ on:
     branches: [main]
     paths:
       - .github/workflows/host-windows.yml
-      - tools/target_hosts/windows/**
+      - tests/targets/windows/**
   pull_request:
     branches: [main]
     paths:
       - .github/workflows/host-windows.yml
-      - tools/target_hosts/windows/**
+      - tests/targets/windows/**
   workflow_dispatch:
 
 permissions:
@@ -45,18 +45,18 @@ jobs:
           use-flakehub: false
       - name: Portable host tests
         run: |
-          nix develop --command python3 -m pytest -p src.tests.conftest tools/target_hosts/windows/test_executor.py -q -rs --skip-report=build/skip-report-host-windows.json
-          nix develop --command python3 -m src.tests.skips skip-gate build/skip-report-host-windows.json
+          nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -p tests.conftest tests/targets/windows/test_executor.py -q -rs --skip-report=build/skip-report-host-windows.json
+          nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-host-windows.json
       - name: Build btrcc and record its provenance
         # The receipt binds the binary just built to this checkout, so record it
         # before anything else can touch bin/.
         run: |
           nix develop --command make NIX= btrcc
-          nix develop --command python3 -m tools.target_hosts.windows.bundle --record-compiler-provenance bin/btrcc.provenance.json
+          nix develop --command python3 -m tests.targets.windows.bundle --record-compiler-provenance bin/btrcc.provenance.json
       - name: Cross-build the x64 and ARM64 bundles
         run: |
-          nix develop --command python3 -m tools.target_hosts.windows.bundle --target windows-x86_64 --output build/windows-host-x64
-          nix develop --command python3 -m tools.target_hosts.windows.bundle --target windows-aarch64 --output build/windows-host-arm64
+          nix develop --command python3 -m tests.targets.windows.bundle --target windows-x86_64 --output build/windows-host-x64
+          nix develop --command python3 -m tests.targets.windows.bundle --target windows-aarch64 --output build/windows-host-arm64
       - name: Upload the x64 bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -98,13 +98,13 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: windows-host-${{ matrix.arch }}
           path: build/windows-host-${{ matrix.arch }}
       - name: Run the 16 cases natively
-        run: python -m tools.target_hosts.windows.check --bundle build/windows-host-${{ matrix.arch }} --report build/windows-host-${{ matrix.arch }}-results.json --runner ${{ matrix.runner }}
+        run: python -m tests.targets.windows.check --bundle build/windows-host-${{ matrix.arch }} --report build/windows-host-${{ matrix.arch }}-results.json --runner ${{ matrix.runner }}
       - name: Retain the results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

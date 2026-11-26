@@ -218,7 +218,7 @@
     "esbuild-test-modules": "esbuild ./src/language_server/launcher.ts ./src/language_server/session.ts ./src/language_server/target.ts ./src/debugger/launcher.ts ./src/runtime/process.ts ./src/runtime/python.ts --bundle --outbase=src --outdir=out --external:vscode --format=cjs --platform=node",
     "compile": "node -e \"require('node:fs').rmSync('out',{recursive:true,force:true})\" && npm run esbuild-base",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run compile && npm run esbuild-test-modules && node --test ../../../src/tests/vscode/*.test.js",
+    "test": "npm run typecheck && npm run compile && npm run esbuild-test-modules && node --test ../../../tests/unit/vscode/*.test.js",
     "watch": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --watch",
     "package": "node -e \"require('node:fs').mkdirSync('../../../dist',{recursive:true})\" && vsce package --out ../../../dist/btrc.vsix --allow-missing-repository",
     "install-ext": "npm run package && code --install-extension ../../../dist/btrc.vsix --force"

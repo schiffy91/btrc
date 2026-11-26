@@ -66,7 +66,7 @@ class FileUnitCacheCodec:
                 dependencies=self._decode_dependencies(payload["dependencies"]),
                 defined_names=frozenset(payload["defined_names"]),
             )
-        except (ValueError, TypeError, RecursionError):
+        except ValueError, TypeError, RecursionError:
             return None
 
     @classmethod
@@ -195,7 +195,7 @@ class UnitCache:
             return None
         try:
             self._file_store.write_json(path, self._codec.encode(unit))
-        except (OSError, TypeError, ValueError):
+        except OSError, TypeError, ValueError:
             return None
         return path
 

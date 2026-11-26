@@ -6,7 +6,9 @@ on:
     paths:
       - src/**
       - .github/ci/**
-      - tools/**
+      - src/compiler/codegen/**
+      - src/compiler/build.py
+      - src/runtime/link_plan/**
       - nix/**
       - flake.*
       - Makefile
@@ -16,7 +18,9 @@ on:
     paths:
       - src/**
       - .github/ci/**
-      - tools/**
+      - src/compiler/codegen/**
+      - src/compiler/build.py
+      - src/runtime/link_plan/**
       - nix/**
       - flake.*
       - Makefile

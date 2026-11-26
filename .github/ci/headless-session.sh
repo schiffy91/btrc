@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run a command inside a private headless GUI session on Linux:
 #
-#   .github/ci/headless-session.sh --x11 -- python -m pytest src/tests/python/test_native_linux_providers.py -k gui
+#   .github/ci/headless-session.sh --x11 -- python -m pytest -c src/compiler/python/pyproject.toml --rootdir=. tests/unit/python/test_native_linux_providers.py -k gui
 #   .github/ci/headless-session.sh --wayland -- ./hello-gtk4
 #
 # The session is a private D-Bus session bus carrying the AT-SPI accessibility

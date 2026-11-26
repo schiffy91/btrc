@@ -29,6 +29,6 @@ in pkgs.runCommand "${name}-with-testkit" { } ''
   cp -r ${src}/. "$out/"
   chmod -R u+w "$out"
   mkdir -p "$(dirname "$out/${at}")"
-  cp -r ${./testkit} "$out/${at}"
+  cp -r ${../../src/devex/testkit} "$out/${at}"
   test -e "$out/btrc.toml" || cp ${manifest} "$out/btrc.toml"
 ''

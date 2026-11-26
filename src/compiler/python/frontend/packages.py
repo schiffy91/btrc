@@ -131,7 +131,7 @@ class PackageFileStore:
             with file:
                 encoded = file.read()
             return json.loads(encoded.decode("utf-8"), parse_constant=self._reject_json_constant)
-        except (OSError, MemoryError, UnicodeError, ValueError, TypeError, RecursionError):
+        except OSError, MemoryError, UnicodeError, ValueError, TypeError, RecursionError:
             return None
 
     def write_json(self, path: str, payload, *, file_mode: int | None = None) -> None:
@@ -962,7 +962,7 @@ class NativeLinkPlan:
         """
         try:
             document = json.loads(serialized)
-        except (ValueError, RecursionError):
+        except ValueError, RecursionError:
             return None
         paths = document.get("emitted-units", []) if isinstance(document, dict) else None
         if not isinstance(paths, list) or len(paths) != count:
@@ -1041,7 +1041,7 @@ class NativeLinkPlan:
             # Canonical equality rejects unknown/duplicate fields, wrong unit
             # count, stale package roots/flags/target, and changed schema/order.
             return restored if restored.canonical_json() == serialized else None
-        except (ValueError, RecursionError):
+        except ValueError, RecursionError:
             return None
 
     @staticmethod
@@ -4446,7 +4446,7 @@ class GitDependencyCache:
             return False
         try:
             return self.resolved_commit(path) == commit
-        except (OSError, ValueError, subprocess.CalledProcessError):
+        except OSError, ValueError, subprocess.CalledProcessError:
             return False
 
     def _remove_cache_entry(self, path: str) -> None:

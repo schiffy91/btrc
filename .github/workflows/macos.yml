@@ -94,7 +94,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - name: Classify the change
         id: classify
         env:
@@ -104,7 +104,7 @@ jobs:
           FOCUS: ${{ inputs.focus }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
-          FULL_PATHS: '^(src/(compiler|language|runtime)/|tools/compiler_codegen/|src/stdlib/[A-Za-z0-9]+\.btrc$|src/stdlib/(BackgroundJobs|Digest|FileSystem)/|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/tiers\.toml$|Makefile$|flake\.(nix|lock)$|nix/|src/tests/(conftest|runner_capabilities)\.py$|tools/(native_plan|budget_bench)\.py$)'
+          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/[A-Za-z0-9]+\.btrc$|src/stdlib/(BackgroundJobs|Digest|FileSystem)/|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/tiers\.toml$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
           TEST_READ_MARKDOWN: '^AGENTS\.md$|(^|/)README\.md$|^docs/design/(native-ui-parity|platform-parity|native-ui-api-inventory|compiler-structure|platform-toolchain-matrix|platform-adaptations|stdlib-dependencies)\.md$'
         run: |
           set -euo pipefail
@@ -242,8 +242,8 @@ jobs:
             test "$(uname -m)" = arm64
             unset BTRC_HOME
             (cd dist && shasum -a 256 -c "btrcc-${{ matrix.target }}.tar.gz.sha256")
-            source="$GITHUB_WORKSPACE/src/tests/strings/BracesInCodeGen.btrc"
-            expected="$GITHUB_WORKSPACE/src/tests/strings/expected/BracesInCodeGen.stdout"
+            source="$GITHUB_WORKSPACE/tests/corpus/strings/BracesInCodeGen.btrc"
+            expected="$GITHUB_WORKSPACE/tests/corpus/strings/expected/BracesInCodeGen.stdout"
             work=$(mktemp -d "$RUNNER_TEMP/btrcc-macos-smoke.XXXXXX")
             trap '\''rm -rf "$work"'\'' EXIT
             tar -xzf "dist/btrcc-${{ matrix.target }}.tar.gz" -C "$work"
@@ -329,10 +329,10 @@ jobs:
       - name: Require clang from default_c_compiler()
         run: |
           nix develop --command clang --version
-          selected=$(nix develop --command python3 -c 'from src.tests.runner import default_c_compiler; print(default_c_compiler())')
+          selected=$(nix develop --command python3 -c 'from tests.harness.runner import default_c_compiler; print(default_c_compiler())')
           test "$selected" = clang
 
-      # The unit shard runs src/tests/debug, whose DAP session launches an
+      # The unit shard runs tests/unit/debug, whose DAP session launches an
       # inferior under lldb. macOS refuses that without developer mode.
       - name: Allow lldb to debug test inferiors
         if: matrix.shard == 'unit'
@@ -349,8 +349,8 @@ jobs:
         run: |
           nix develop --command bash -euc '
             if pkg-config --exists btrc-jni; then echo "default shell selected JavaHost"; exit 1; fi
-            python3 -m pytest -q src/tests/python/test_native_jni_host.py -k "without_jdk and reference" --skip-report=build/default-shell-jvm.json
-            python3 -m src.tests.skips skip-gate build/default-shell-jvm.json
+            python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q tests/unit/python/test_native_jni_host.py -k "without_jdk and reference" --skip-report=build/default-shell-jvm.json
+            python3 -m tests.harness.skips skip-gate build/default-shell-jvm.json
           '
       - run: |
           shell=.
@@ -562,14 +562,14 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           pattern: gui-partition-macos-native-gui-macos-*
           path: build/gui-partitions/macos
       - name: Prove the complete disjoint session coverage
         if: always()
-        run: python3 -m tools.ui.gui_shards aggregate --session macos --count 4 --revision "$GITHUB_SHA" --input build/gui-partitions/macos --output build/gui-union-macos.json
+        run: python3 -m tests.harness.gui_shards aggregate --session macos --count 4 --revision "$GITHUB_SHA" --input build/gui-partitions/macos --output build/gui-union-macos.json
       - name: Retain the session coverage proof
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -690,7 +690,7 @@ jobs:
       - name: Check lifetimes and measure collection release policies
         run: |
           nix develop --profile "$RUNNER_TEMP/btrc-dev-shell-root" --command \
-            python3 -m tools.bench.collection_release --output build/collection-release-diagnostic
+            python3 -m tests.benchmarks.collection_release --output build/collection-release-diagnostic
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.0
         if: always()
         with:
@@ -764,11 +764,11 @@ jobs:
             *) echo "Unsupported E40 diagnostic trial" >&2; exit 2 ;;
           esac
           nodes=(
-            "src/tests/python/test_native_ui2_macos_e40.py::test_macos_ui2_e40[sanitized-selfhost-desktop-${BTRC_UI2_E40_TRIAL}]"
-            "src/tests/python/test_native_ui2_macos_e40.py::test_macos_ui2_e40[sanitized-selfhost-host-${BTRC_UI2_E40_TRIAL}]"
+            "tests/unit/python/test_native_ui2_macos_e40.py::test_macos_ui2_e40[sanitized-selfhost-desktop-${BTRC_UI2_E40_TRIAL}]"
+            "tests/unit/python/test_native_ui2_macos_e40.py::test_macos_ui2_e40[sanitized-selfhost-host-${BTRC_UI2_E40_TRIAL}]"
           )
           printf '%s\n' "${nodes[@]}" > build/e40-diagnostic/expected-nodes.txt
-          nix develop --command python3 -m pytest --collect-only -q -n 0 -m e40_qualification \
+          nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. --collect-only -q -n 0 -m e40_qualification \
             --skip-report=build/skip-report-e40-diagnostic-collection.json "${nodes[@]}" \
             | tee build/e40-diagnostic/collection.txt
           python3 - <<'PYCODE'
@@ -779,7 +779,7 @@ jobs:
           assert actual == expected, (actual, expected)
           PYCODE
           set +e
-          nix develop --command python3 -m pytest -vv -rs -n 0 -m e40_qualification \
+          nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -vv -rs -n 0 -m e40_qualification \
             --junitxml=build/e40-diagnostic/junit.xml --basetemp=build/e40-diagnostic/pytest \
             --skip-report=build/skip-report-e40-diagnostic.json "${nodes[@]}"
           native_status=$?
@@ -797,7 +797,7 @@ jobs:
                      "nodes": expected, "failures": sum(case.find("failure") is not None or case.find("error") is not None for case in cases)}
           (root / "diagnostic-summary.json").write_text(json.dumps(receipt, indent=2))
           PYCODE
-          nix develop --command python3 -m src.tests.skips skip-gate build/skip-report-e40-diagnostic.json
+          nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-e40-diagnostic.json
           exit "$native_status"
 
       - name: Recheck native reader prerequisites
@@ -846,9 +846,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - name: Install the existing native-control driver dependencies
-        run: python -m pip install '.[dev]'
+        run: python -m src.compiler.build stage-package build/python-package && python -m pip install './build/python-package[dev]'
       - name: Observe native presentation and resize without a compiler build
         env:
           BTRC_CONTROL_RUNNER: ${{ matrix.runner }}
@@ -859,7 +859,7 @@ jobs:
           import platform
           import subprocess
           from pathlib import Path
-          from src.tests.python.test_native_ui2_macos_e40 import E40NativeControl, apple_environment
+          from tests.unit.python.test_native_ui2_macos_e40 import E40NativeControl, apple_environment
 
           assert platform.system() == "Darwin" and os.environ["GITHUB_ACTIONS"] == "true"
           root = Path("build/macos-host-controls").resolve()

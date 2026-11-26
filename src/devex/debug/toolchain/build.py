@@ -276,7 +276,7 @@ class ProgramBuilder:
         try:
             process.communicate(timeout=self.termination_timeout_seconds)
             return
-        except (OSError, subprocess.TimeoutExpired):
+        except OSError, subprocess.TimeoutExpired:
             pass
         for stream in (process.stdout, process.stderr):
             if stream is not None:

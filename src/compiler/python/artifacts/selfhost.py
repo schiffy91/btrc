@@ -717,37 +717,36 @@ class SelfhostBundleBuilder:
             raise ValueError(f"archive epoch must be between 0 and {MAX_ARCHIVE_EPOCH}")
         try:
             self._storage.require_real_regular(binary, "compiler binary")
-        except (FileNotFoundError, ValueError):
+        except FileNotFoundError, ValueError:
             raise ValueError(f"compiler binary is not a regular file: {binary}") from None
         self._storage.require_real_directory(source_root, "bundle source root")
         grammar = source_root / "src" / "language" / "grammar.ebnf"
         stdlib = source_root / "src" / "stdlib"
-        runtime = source_root / "src" / "runtime" / "c"
+        runtime_core = source_root / "src" / "runtime" / "core"
+        runtime_win32 = source_root / "src" / "runtime" / "windows-win32"
         license_file = source_root / "LICENSE"
         try:
             self._storage.require_real_regular(grammar, "required grammar")
-        except (FileNotFoundError, ValueError):
+        except FileNotFoundError, ValueError:
             raise ValueError(
                 f"required grammar is missing or not a regular file: {grammar}",
             ) from None
         try:
             self._storage.require_real_directory(stdlib, "required stdlib directory")
-        except (FileNotFoundError, ValueError):
+        except FileNotFoundError, ValueError:
             raise ValueError(
                 f"required stdlib directory is missing or invalid: {stdlib}",
             ) from None
         try:
             self._storage.require_real_regular(license_file, "required license")
-        except (FileNotFoundError, ValueError):
+        except FileNotFoundError, ValueError:
             raise ValueError(
                 f"required license is missing or not a regular file: {license_file}",
             ) from None
         stdlib_sources = self._source_files(stdlib)
-        runtime_sources = self._source_files(runtime, subject="C runtime", required=("btrc_rt.h", "manifest.toml"))
-        optional = source_root / "src/optional"
-        optional_sources = (
-            self._source_files(optional, subject="optional package", required=()) if optional.exists() else []
-        )
+        runtime_sources = self._source_files(runtime_core, subject="C runtime", required=("btrc_rt.h", "manifest.toml"))
+        if runtime_win32.exists():
+            runtime_sources.extend(self._source_files(runtime_win32, subject="Windows C runtime", required=()))
         bundle_name = f"btrcc-{target}"
         output_dir.mkdir(parents=True, exist_ok=True)
         self._storage.require_real_directory(output_dir, "bundle output directory")
@@ -783,7 +782,7 @@ class SelfhostBundleBuilder:
                 0o644,
                 epoch,
             )
-            for source in (*stdlib_sources, *runtime_sources, *optional_sources):
+            for source in (*stdlib_sources, *runtime_sources):
                 self._copier.copy(
                     source,
                     staged / "share" / "btrc" / source.relative_to(source_root / "src"),
@@ -815,7 +814,7 @@ class SelfhostBundleBuilder:
         return SelfhostBundleResult(bundle, archive, checksum)
 
     def _project_version(self, source_root: Path) -> str:
-        pyproject = source_root / "pyproject.toml"
+        pyproject = source_root / "src" / "compiler" / "python" / "pyproject.toml"
         descriptor = -1
         try:
             descriptor = self._storage.open_regular(pyproject)
@@ -842,7 +841,7 @@ class SelfhostBundleBuilder:
     ) -> list[Path]:
         try:
             self._storage.require_real_directory(root, f"required {subject} directory")
-        except (FileNotFoundError, ValueError):
+        except FileNotFoundError, ValueError:
             raise ValueError(f"required {subject} directory is missing or invalid: {root}") from None
         files: list[Path] = []
 

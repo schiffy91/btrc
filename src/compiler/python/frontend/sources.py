@@ -686,7 +686,7 @@ class StdlibAstCache:
             return None
         try:
             declarations = [self.codec.decode(value) for value in payload["declarations"]]
-        except (ValueError, TypeError, RecursionError):
+        except ValueError, TypeError, RecursionError:
             return None
         return declarations if all(hasattr(declaration, "source_file") for declaration in declarations) else None
 
@@ -742,7 +742,7 @@ class StdlibAstCache:
                 chunks.append(chunk)
             encoded = b"".join(chunks)
             return json.loads(encoded.decode("utf-8"), parse_constant=self._reject_json_constant)
-        except (OSError, UnicodeError, ValueError, TypeError, RecursionError, MemoryError):
+        except OSError, UnicodeError, ValueError, TypeError, RecursionError, MemoryError:
             return None
         finally:
             with suppress(OSError):

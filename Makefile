@@ -1,13 +1,13 @@
 .PHONY: all help build package wheel btrcc btrcc-release-c btrcc-release-c-linux btrcc-release-c-macos btrcc-macos-arm64 btrcc-macos-x64 btrcc-linux-x64 btrcc-linux-arm64 \
         btrcc-windows-x64 btrcc-dist test-windows gpu gpu-required \
-        test test-suite test-fast test-nightly btrcc-test test-unit test-lsp test-debug test-btrc test-btrc-selfhost test-selfhost test-boundaries test-boundaries-observed bootstrap test-c11 test-generate-goldens \
+        test test-suite test-fast test-nightly btrcc-test test-unit test-btrc test-btrc-selfhost test-boundaries test-boundaries-observed bootstrap test-c11 test-generate-goldens \
         skip-gate coverage \
         generated-check compiler-codegen-generate compiler-codegen-check lint stdlib-dependencies format format-check format-btrc format-btrc-check \
         bench \
-        extension extension-install \
+        extension \
         devcontainer linux-ci clean \
-	test-e40 test-e40-linux test-e40-macos test-shard-unit test-native-gui test-shard-gui test-shard-gui-macos test-shard-btrc test-shard-corpus-python test-shard-corpus-btrc test-shard-bootstrap test-c11-one test-c11-compiler bench-check bench-baseline bench-peak perf-budget perf-btrsmith perf-self \
-	cache cache-all cache-serve
+	test-e40 test-e40-linux test-e40-macos test-shard-unit test-native-gui test-shard-gui test-shard-gui-macos test-shard-btrc test-shard-corpus-python test-shard-corpus-btrc test-shard-bootstrap test-c11-one test-c11-compiler bench-check bench-baseline perf-budget perf-self \
+	cache cache-serve
 
 CACHE_DIR ?= $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/nix-cache
 PORT ?= 8080
@@ -19,14 +19,15 @@ HOST_AR     := $(if $(filter Darwin,$(shell uname -s)),/usr/bin/ar,ar)
 # btrc program, the self-hosted compiler included. Apple's clang uses native TLS.
 HOST_CC     := $(if $(filter Darwin,$(shell uname -s)),clang,cc)
 # The C++ driver from the same toolchain, so a native build never links clang's
-# objects with GCC's runtime (tools.host_c_compiler's default_cxx agrees).
+# objects with GCC's runtime (src.compiler.build.HostCCompiler.default_cxx agrees).
 HOST_CXX    := $(if $(filter Darwin,$(shell uname -s)),clang++,c++)
 # The repository links wgpu-native, whose WaitAny entry point aborts. Override
 # this only when linking a conforming webgpu.h implementation such as Dawn.
 GPU_BACKEND_CFLAGS ?= -DBTRC_GPU_WGPU_NATIVE
 GPU_THREAD_FLAGS ?= $(if $(filter Windows_NT,$(OS)),,-pthread)
 NATIVE_CFLAGS := -std=c11 -Wall -Wextra -Werror -pedantic
-PYTEST      := python3 -m pytest
+PYPROJECT   := src/compiler/python/pyproject.toml
+PYTEST      := python3 -m pytest -c $(PYPROJECT) --rootdir=.
 # The self-host compiler is content-addressed and built at most once per
 # source revision, so workers no longer each pay for it. Bounded rather than
 # `auto` because every worker also spawns its own C compiler; override freely.
@@ -40,23 +41,23 @@ PYTEST_WORKERS ?= 8
 PYTEST_DURATIONS ?= --durations=25 --durations-min=1.0
 PYTEST_ARGS ?= -q -rs $(PYTEST_DURATIONS) -n $(PYTEST_WORKERS)
 PYTEST_SERIAL_ARGS ?= -q -rs $(PYTEST_DURATIONS)
-BTRC_FORMAT_PATHS := src
-# Every tracked Python source: the compilers, tests and editor support under
-# src/, and the generators, gates and measurement tools under tools/.
-PYTHON_PATHS := src/ tools/ .github/ci/
-# Every gate's pytest session writes a skip report (src/tests/skip_ledger.py)
+BTRC_FORMAT_PATHS := src tests
+# Every tracked Python source: compilers and editor support under src/,
+# tests/harness/targets/benchmarks under tests/, and CI scripts under .github/ci/.
+PYTHON_PATHS := src/ tests/ .github/ci/
+# Every gate's pytest session writes a skip report (tests/harness/skip_ledger.py)
 # naming each skip, its gating environment and the runners that cover it, and
 # the skip gate fails on any skip the runner's manifest under
 # .github/ci/expected-skips/ does not expect. CI uploads
 # build/skip-report*.json.
-SKIP_GATE := python3 -m src.tests.skips skip-gate
+SKIP_GATE := python3 -m tests.harness.skips skip-gate
 SKIP_REPORTS ?= build/skip-report.json
 # What `make linux-ci` runs inside the container. Override to reproduce a
 # single CI step, e.g. LINUX_CI_TARGETS="lint format-check".
 LINUX_CI_TARGETS ?= gpu-required test
 # This fixture is deliberately noncanonical input for formatter grouping tests.
 # Keep exclusions exact: btrc-format rejects missing or undiscovered paths.
-BTRC_FORMAT_EXCLUDES := --exclude src/tests/formatter/fixtures/ImportGroups.btrc
+BTRC_FORMAT_EXCLUDES := --exclude tests/unit/formatter/fixtures/ImportGroups.btrc
 
 all: generated-check build gpu test lint extension ## Build and verify everything
 
@@ -79,16 +80,18 @@ WHEEL_CHECK := python3 -c 'import sys, zipfile; names = set(zipfile.ZipFile(sys.
 	missing = [path for path in sys.argv[2:] if path not in names]; \
 	sys.exit(f"{sys.argv[1]} lacks {missing}" if missing else 0)'
 
-package: generated-check ## Build the Python sdist, then verify it by building its wheel -> dist/
-	rm -rf build/lib/ build/bdist.*/ btrc.egg-info/ src/btrc.egg-info/
+package: generated-check ## Build the Python sdist and wheel -> dist/
+	rm -rf build/lib/ build/bdist.*/ build/python-package/ btrc.egg-info/ src/btrc.egg-info/
 	rm -f dist/btrc-*.whl dist/btrc-*.tar.gz
-	$(NIX) python3 -m build --no-isolation
+	$(NIX) python3 -m src.compiler.build stage-package build/python-package
+	$(NIX) python3 -m build --no-isolation --outdir dist build/python-package
 	$(NIX) $(WHEEL_CHECK) dist/btrc-*.whl $(WHEEL_REQUIRED)
 
 wheel: generated-check ## Build the installable Python wheel -> dist/
-	rm -rf build/lib/ build/bdist.*/ btrc.egg-info/ src/btrc.egg-info/
+	rm -rf build/lib/ build/bdist.*/ build/python-package/ btrc.egg-info/ src/btrc.egg-info/
 	rm -f dist/btrc-*.whl dist/btrc-*.tar.gz
-	$(NIX) python3 -m build --wheel --no-isolation
+	$(NIX) python3 -m src.compiler.build stage-package build/python-package
+	$(NIX) python3 -m build --wheel --no-isolation --outdir dist build/python-package
 	$(NIX) $(WHEEL_CHECK) dist/btrc-*.whl $(WHEEL_REQUIRED)
 
 # --- Self-hosted compiler (btrcc) native + cross builds ----------------------
@@ -111,7 +114,7 @@ BTRCC_BUILD_ROOT := build/btrcc
 BTRCC_MACOS_LDFLAGS := -Wl,-stack_size,0x20000000
 BTRCC_NATIVE_LDFLAGS := $(if $(filter Darwin,$(shell uname -s)),$(BTRCC_MACOS_LDFLAGS))
 BTRCC_BUNDLER := $(NIX) python3 -m src.compiler.python.main bundle
-BTRCC_BUILDER := $(NIX) python3 -m tools.compiler_build
+BTRCC_BUILDER := $(NIX) python3 -m src.compiler.build
 # dist/btrcc.c is generated by the Python compiler from the self-hosted
 # compiler plus imported stdlib/spec inputs. Keep each source category explicit
 # so a change cannot silently reuse stale generated C.
@@ -122,18 +125,18 @@ BTRCC_BOOTSTRAP_SOURCES := $(filter-out src/compiler/python/syntax/ast/generated
 BTRCC_SELFHOST_SOURCES := $(filter-out src/compiler/btrc/generated/ast/Node.btrc,$(shell find src/compiler/btrc -type f -name '*.btrc' -print | LC_ALL=C sort))
 BTRCC_STDLIB_SOURCES := $(shell find src/stdlib -type f \( -name '*.btrc' -o -name '*.toml' -o -name '*.h' \) -print | LC_ALL=C sort)
 BTRCC_LANGUAGE_SPECS := $(shell find src/language -type f \( -name '*.ebnf' -o -name '*.asdl' -o -name '*.toml' \) -print | LC_ALL=C sort)
-BTRCC_RUNTIME_SPECS := $(shell find src/runtime/c -type f \( -name '*.c' -o -name '*.h' -o -name '*.toml' \) -print | LC_ALL=C sort)
-BTRCC_CODEGEN_SOURCES := $(shell find tools/compiler_codegen -type f -name '*.py' -print | LC_ALL=C sort)
-BTRCC_WINDOWS_HEADERS := $(shell find src/runtime/windows -type f \( -name '*.c' -o -name '*.h' \) -print | LC_ALL=C sort)
+BTRCC_RUNTIME_SPECS := $(shell find src/runtime/core src/runtime/windows-win32 -type f \( -name '*.c' -o -name '*.h' -o -name '*.toml' \) -print | LC_ALL=C sort)
+BTRCC_CODEGEN_SOURCES := $(shell find src/compiler/codegen -type f -name '*.py' -print | LC_ALL=C sort)
+BTRCC_WINDOWS_HEADERS := $(shell find src/runtime/windows-posix -type f \( -name '*.c' -o -name '*.h' \) -print | LC_ALL=C sort)
 BTRCC_INPUTS := $(BTRCC_BOOTSTRAP_SOURCES) $(BTRCC_SELFHOST_SOURCES) \
 	$(BTRCC_STDLIB_SOURCES) $(BTRCC_LANGUAGE_SPECS) $(BTRCC_RUNTIME_SPECS) \
-	$(BTRCC_CODEGEN_SOURCES) $(BTRCC_GENERATED_AST) $(BTRCC_WINDOWS_HEADERS) tools/compiler_build.py
+	$(BTRCC_CODEGEN_SOURCES) $(BTRCC_GENERATED_AST) $(BTRCC_WINDOWS_HEADERS) src/compiler/build.py
 # Windows-only compat layer (POSIX builds never see it): shim headers for the
 # handful of POSIX includes MinGW-w64 omits (found via -I) plus a force-included
 # header that supplies the few missing symbols and safe filesystem seams. See
-# src/runtime/windows/README.md. Terminal, process and socket APIs have no Win32
+# src/runtime/windows-posix/README.md. Terminal, process and socket APIs have no Win32
 # backend yet; the optimizer removes them from btrcc as unreachable.
-WIN_COMPAT := -I src/runtime/windows -include src/runtime/windows/btrc_win_compat.h
+WIN_COMPAT := -I src/runtime/windows-posix -include src/runtime/windows-posix/btrc_win_compat.h
 
 $(BTRCC_C): $(BTRCC_INPUTS) | generated-check
 	@mkdir -p dist
@@ -151,7 +154,7 @@ $(BTRCC_WINDOWS_C): $(BTRCC_INPUTS) | generated-check
 # keep the portable Unix C above and do not acquire a macOS SDK dependency.
 $(BTRCC_MACOS_C): $(BTRCC_INPUTS) | generated-check
 	@mkdir -p dist
-	$(NIX) sh -eu -c 'target=$$(python3 -c "from src.compiler.python.artifacts.archive import TargetCatalog; print(TargetCatalog().host_target())"); python3 -m tools.compiler_build transpile --entry src/compiler/btrc/cli/MacOSMain.btrc --target "$$target" --output "$(BTRCC_MACOS_C)"'
+	$(NIX) sh -eu -c 'target=$$(python3 -c "from src.compiler.python.artifacts.archive import TargetCatalog; print(TargetCatalog().host_target())"); python3 -m src.compiler.build transpile --entry src/compiler/btrc/cli/MacOSMain.btrc --target "$$target" --output "$(BTRCC_MACOS_C)"'
 
 # A missing receipt requires regeneration, never stamping an existing C file
 # with whatever sources happen to be present now.
@@ -165,7 +168,7 @@ $(BTRCC_WINDOWS_C).compiler-build: $(BTRCC_WINDOWS_C)
 	@test -f $@ || $(BTRCC_BUILDER) transpile --entry src/compiler/btrc/cli/WindowsMain.btrc --target windows-x86_64 --output $(BTRCC_WINDOWS_C)
 
 $(BTRCC_MACOS_C).compiler-build: $(BTRCC_MACOS_C)
-	@test -f $@ || $(NIX) sh -eu -c 'target=$$(python3 -c "from src.compiler.python.artifacts.archive import TargetCatalog; print(TargetCatalog().host_target())"); python3 -m tools.compiler_build transpile --entry src/compiler/btrc/cli/MacOSMain.btrc --target "$$target" --output "$(BTRCC_MACOS_C)"'
+	@test -f $@ || $(NIX) sh -eu -c 'target=$$(python3 -c "from src.compiler.python.artifacts.archive import TargetCatalog; print(TargetCatalog().host_target())"); python3 -m src.compiler.build transpile --entry src/compiler/btrc/cli/MacOSMain.btrc --target "$$target" --output "$(BTRCC_MACOS_C)"'
 
 # Each portable C file is generated for one LP64 desktop row and
 # cross-compiled for every architecture of its operating system, so the
@@ -189,11 +192,11 @@ $(BTRCC_RELEASE_C_ROOT)/linux-aarch64.ok: $(BTRCC_C) $(BTRCC_INPUTS) | generated
 $(BTRCC_RELEASE_C_ROOT)/macos-aarch64.ok: $(BTRCC_MACOS_PORTABLE_C) $(BTRCC_INPUTS) | generated-check
 	$(call btrcc_row_identity,$(BTRCC_MACOS_PORTABLE_C),macos-aarch64)
 
-btrcc-release-c: btrcc-release-c-linux btrcc-release-c-macos ## Generate and row-check every portable release C file
+btrcc-release-c: btrcc-release-c-linux btrcc-release-c-macos
 
-btrcc-release-c-linux: $(BTRCC_RELEASE_C_ROOT)/linux-aarch64.ok ## Generate dist/btrcc.c (linux-x86_64) and prove it for linux-aarch64
+btrcc-release-c-linux: $(BTRCC_RELEASE_C_ROOT)/linux-aarch64.ok
 
-btrcc-release-c-macos: $(BTRCC_RELEASE_C_ROOT)/macos-aarch64.ok ## Generate dist/btrcc-macos.c (macos-x86_64) and prove it for macos-aarch64
+btrcc-release-c-macos: $(BTRCC_RELEASE_C_ROOT)/macos-aarch64.ok
 
 btrcc: $(BTRCC_NATIVE) ## Build the self-hosted compiler for THIS machine -> bin/btrcc
 
@@ -202,13 +205,13 @@ $(BTRCC_NATIVE): $(BTRCC_NATIVE_C) $(BTRCC_NATIVE_C).compiler-build Makefile
 	$(BTRCC_BUILDER) compile --input $(BTRCC_NATIVE_C) --output $(BTRCC_NATIVE) -- $(HOST_CC) $(NATIVE_CFLAGS) -O2 {input} -o {output} $(BTRCC_NATIVE_LDFLAGS) -lm -lpthread
 	@echo "Built bin/btrcc (native $$(uname -s) $$(uname -m))"
 
-btrcc-macos-arm64: btrcc-release-c-macos $(BTRCC_MACOS_PORTABLE_C).compiler-build ## Build relocatable btrcc bundle for macOS arm64 -> dist/
+btrcc-macos-arm64: btrcc-release-c-macos $(BTRCC_MACOS_PORTABLE_C).compiler-build
 	@mkdir -p $(BTRCC_BUILD_ROOT)/macos-arm64 dist
 	@if [ -e dist/btrcc-macos-arm64 ] && [ ! -d dist/btrcc-macos-arm64 ]; then rm -f dist/btrcc-macos-arm64; fi
 	$(BTRCC_BUILDER) compile --input $(BTRCC_MACOS_PORTABLE_C) --output $(BTRCC_BUILD_ROOT)/macos-arm64/btrcc -- $(ZIG) cc -target aarch64-macos $(NATIVE_CFLAGS) -O2 {input} -o {output} $(BTRCC_MACOS_LDFLAGS) -lm
 	$(BTRCC_BUNDLER) --binary $(BTRCC_BUILD_ROOT)/macos-arm64/btrcc --target macos-arm64 --output-dir dist --source-root .
 
-btrcc-macos-x64: btrcc-release-c-macos $(BTRCC_MACOS_PORTABLE_C).compiler-build ## Build relocatable btrcc bundle for macOS x86_64 -> dist/
+btrcc-macos-x64: btrcc-release-c-macos $(BTRCC_MACOS_PORTABLE_C).compiler-build
 	@mkdir -p $(BTRCC_BUILD_ROOT)/macos-x64 dist
 	@if [ -e dist/btrcc-macos-x64 ] && [ ! -d dist/btrcc-macos-x64 ]; then rm -f dist/btrcc-macos-x64; fi
 	$(BTRCC_BUILDER) compile --input $(BTRCC_MACOS_PORTABLE_C) --output $(BTRCC_BUILD_ROOT)/macos-x64/btrcc -- $(ZIG) cc -target x86_64-macos $(NATIVE_CFLAGS) -O2 {input} -o {output} $(BTRCC_MACOS_LDFLAGS) -lm
@@ -220,13 +223,13 @@ btrcc-linux-x64: btrcc-release-c-linux $(BTRCC_C).compiler-build ## Build reloca
 	$(BTRCC_BUILDER) compile --input $(BTRCC_C) --output $(BTRCC_BUILD_ROOT)/linux-x64/btrcc -- $(ZIG) cc -target x86_64-linux-gnu $(NATIVE_CFLAGS) -O2 {input} -o {output} -lm
 	$(BTRCC_BUNDLER) --binary $(BTRCC_BUILD_ROOT)/linux-x64/btrcc --target linux-x64 --output-dir dist --source-root .
 
-btrcc-linux-arm64: btrcc-release-c-linux $(BTRCC_C).compiler-build ## Build relocatable btrcc bundle for Linux arm64 -> dist/
+btrcc-linux-arm64: btrcc-release-c-linux $(BTRCC_C).compiler-build
 	@mkdir -p $(BTRCC_BUILD_ROOT)/linux-arm64 dist
 	@if [ -e dist/btrcc-linux-arm64 ] && [ ! -d dist/btrcc-linux-arm64 ]; then rm -f dist/btrcc-linux-arm64; fi
 	$(BTRCC_BUILDER) compile --input $(BTRCC_C) --output $(BTRCC_BUILD_ROOT)/linux-arm64/btrcc -- $(ZIG) cc -target aarch64-linux-gnu $(NATIVE_CFLAGS) -O2 {input} -o {output} -lm
 	$(BTRCC_BUNDLER) --binary $(BTRCC_BUILD_ROOT)/linux-arm64/btrcc --target linux-arm64 --output-dir dist --source-root .
 
-btrcc-windows-x64: $(BTRCC_WINDOWS_C) $(BTRCC_WINDOWS_C).compiler-build ## Build relocatable btrcc bundle for Windows x86_64 -> dist/
+btrcc-windows-x64: $(BTRCC_WINDOWS_C) $(BTRCC_WINDOWS_C).compiler-build
 	@mkdir -p $(BTRCC_BUILD_ROOT)/windows-x64 dist
 	@rm -f dist/btrcc-windows-x64.exe
 	@if [ -e dist/btrcc-windows-x64 ] && [ ! -d dist/btrcc-windows-x64 ]; then rm -f dist/btrcc-windows-x64; fi
@@ -240,9 +243,9 @@ btrcc-dist: btrcc-macos-arm64 btrcc-macos-x64 btrcc-linux-x64 btrcc-linux-arm64 
 # to .exe (proves the whole Windows toolchain path end-to-end on ANY host), then run
 # the sample under wine if available (Linux/CI), skipping execution gracefully
 # elsewhere (e.g. Apple Silicon, where x86_64 wine isn't readily available).
-WIN_SAMPLE := src/tests/strings/BracesInCodeGen.btrc
-WIN_PATH_SAMPLE := src/tests/stdlib/PathWindowsLexical.btrc
-test-windows: btrcc-windows-x64 ## Build Windows btrcc bundle + sample; run sample under wine if present
+WIN_SAMPLE := tests/corpus/strings/BracesInCodeGen.btrc
+WIN_PATH_SAMPLE := tests/corpus/stdlib/PathWindowsLexical.btrc
+test-windows: btrcc-windows-x64
 	@mkdir -p dist
 	@echo "==> cross-compiling sample btrc program to a Windows .exe"
 	$(NIX) python3 -m src.compiler.python.main $(WIN_SAMPLE) --no-cache --target windows-x86_64 -o dist/win_sample.c
@@ -282,7 +285,7 @@ gpu: ## Build the compiler's headless @gpu compute runtime (skips if WebGPU is m
 		$(HOST_AR) t "$$archive" | grep -q "btrc_gpu_async\\.o$$" && \
 		trap - EXIT && echo "Built: $$archive"'
 
-gpu-required: gpu ## Require the compiler's WebGPU compute runtime
+gpu-required: gpu
 	@$(NIX) bash -c 'archive=build/stdlib/GPU/libbtrc_gpu.a; \
 		test -f "$$archive" || { \
 			echo "Compute runtime is required; install WebGPU development dependencies." >&2; \
@@ -291,7 +294,7 @@ gpu-required: gpu ## Require the compiler's WebGPU compute runtime
 		$(HOST_AR) t "$$archive" | grep -q "btrc_gpu_async\\.o$$"'
 
 # ─── The suite's self-hosted compiler ───────────────────────────────────────
-# One content-addressed cache serves every gate (src/tests/selfhost_cache.py):
+# One content-addressed cache serves every gate (tests/harness/selfhost_cache.py):
 # `make test` takes its compiler from it through the fixture, and the shard,
 # strict-C11 and E40 targets through `btrcc-test`, which builds or reuses the
 # tree's compiler there and points build/btrcc-test at it. So `make test`,
@@ -308,8 +311,8 @@ gpu-required: gpu ## Require the compiler's WebGPU compute runtime
 # qualify, where the cache holds the portable entry point `make test` uses.
 TEST_BTRCC_BUILD := $(if $(filter Darwin,$(shell uname -s)),btrcc,btrcc-test)
 TEST_BTRCC := $(if $(filter Darwin,$(shell uname -s)),$(BTRCC_NATIVE),build/btrcc-test/btrcc)
-btrcc-test: generated-check ## Build or reuse the suite's self-hosted compiler in its cache -> build/btrcc-test
-	$(NIX) python3 -m src.tests.selfhost_cache ensure
+btrcc-test: generated-check
+	$(NIX) python3 -m tests.harness.selfhost_cache ensure
 
 # ─── Test ────────────────────────────────────────────────────────────────────
 
@@ -338,14 +341,14 @@ SUITE_DISTRIBUTION ?= --dist worksteal
 ifeq ($(shell uname -s),Linux)
 test-suite test-unit test-shard-unit test-native-gui test-shard-gui: private NIX := nix develop .\#embedded-web --command
 endif
-test-suite: generated-check gpu-required ## The parallel suite: everything but the E40 qualification and the bootstrap
-	$(NIX) $(PYTEST) src/tests/ \
-		--ignore=src/tests/btrc/test_bootstrap.py --skip-report=build/skip-report.json $(PYTEST_ARGS) $(SUITE_DISTRIBUTION) -m "not e40_qualification"
+test-suite: generated-check gpu-required
+	$(NIX) $(PYTEST) tests/ \
+		--ignore=tests/unit/btrc/test_bootstrap.py --ignore=tests/targets --skip-report=build/skip-report.json $(PYTEST_ARGS) $(SUITE_DISTRIBUTION) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report.json
 
-# The fast tier, for the edit loop: every test under src/tests/python, the LSP
-# and the formatter that needs neither the self-hosted compiler nor a display
-# (`--fast`, src/tests/conftest.py), and one pass of the language corpus through
+# The fast tier, for the edit loop: every test under tests/unit/python, LSP
+# and formatter that needs neither the self-hosted compiler nor a display
+# (`--fast`, tests/conftest.py), and one pass of the language corpus through
 # the reference compiler. It never builds btrcc or a helper driver, so a stdlib
 # edit costs it nothing, and it runs without the session's display, so the GUI
 # suites it leaves out cannot reach a desktop. It is not a gate: `make test`
@@ -355,11 +358,11 @@ test-suite: generated-check gpu-required ## The parallel suite: everything but t
 FAST_WORKERS ?= auto
 PYTEST_FAST_ARGS ?= -q -rs $(PYTEST_DURATIONS) -n $(FAST_WORKERS) --dist worksteal
 test-fast: generated-check ## Fast tier: in-process tests, LSP, formatter and one reference-compiler corpus pass
-	$(NIX) env -u DISPLAY -u WAYLAND_DISPLAY $(PYTEST) src/tests/python/ src/tests/lsp/ src/tests/formatter/ src/tests/runner.py \
+	$(NIX) env -u DISPLAY -u WAYLAND_DISPLAY $(PYTEST) tests/unit/python/ tests/unit/lsp/ tests/unit/formatter/ tests/harness/runner.py \
 		--fast --compilers=python $(addprefix --ignore=,$(NATIVE_GUI_TESTS)) --skip-report=build/skip-report-fast.json $(PYTEST_FAST_ARGS)
 
-test-unit: generated-check ## Run Python reference-compiler unit tests (lexer, parser, analyzer, codegen)
-	$(NIX) $(PYTEST) src/tests/python/ $(PYTEST_ARGS) -m "not e40_qualification"
+test-unit: generated-check ## Run unit tests (Python compiler, LSP, formatter, debugger)
+	$(NIX) $(PYTEST) tests/unit/ --ignore=tests/unit/btrc $(PYTEST_ARGS) -m "not e40_qualification"
 
 # E40 qualifying loads own one serial process. Native macOS runtime still
 # requires its explicit hosted opt-in; this target never supplies it. The
@@ -373,8 +376,8 @@ test-unit: generated-check ## Run Python reference-compiler unit tests (lexer, p
 # quarter of the serial wall clock.
 E40_BURST_REPETITIONS ?= 100
 E40_GATE_BURST_REPETITIONS ?= 25
-test-e40: generated-check gpu-required ## Run platform-admitted E40 qualification serially (bursts; the 600-second loads are nightly)
-	$(NIX) env BTRC_E40_BURST_REPETITIONS=$(E40_BURST_REPETITIONS) .github/ci/virtual-display.sh $(PYTEST) src/tests/ -m "e40_qualification and not nightly" \
+test-e40: generated-check gpu-required
+	$(NIX) env BTRC_E40_BURST_REPETITIONS=$(E40_BURST_REPETITIONS) .github/ci/virtual-display.sh $(PYTEST) tests/unit/ -m "e40_qualification and not nightly" \
 		--skip-report=build/skip-report-e40.json $(PYTEST_SERIAL_ARGS) -n 0
 	$(NIX) $(SKIP_GATE) build/skip-report-e40.json
 
@@ -382,21 +385,21 @@ test-e40: generated-check gpu-required ## Run platform-admitted E40 qualificatio
 # one report (build/coverage/report.md, and report.json beside it). It is the
 # fast tier run once more with every corpus program built for gcov and
 # coverage.py watching the reference compiler, then the corpus through a
-# self-hosted compiler built for gcov (tools/line_coverage.py says what each
+# self-hosted compiler built for gcov (tests/harness/line_coverage.py says what each
 # number is and what it leaves out). It needs gcc and its gcov, and is not a
 # gate: a test that fails under instrumentation stops it before the report.
 COVERAGE_DIR := build/coverage
 coverage: generated-check gpu-required ## Line coverage of the stdlib and both compilers -> build/coverage/report.md
-	$(NIX) python3 -m tools.line_coverage census --output $(COVERAGE_DIR) --workers $(PYTEST_WORKERS)
+	$(NIX) python3 -m tests.harness.line_coverage census --output $(COVERAGE_DIR) --workers $(PYTEST_WORKERS)
 	$(NIX) env -u DISPLAY -u WAYLAND_DISPLAY BTRC_TEST_LINE_COVERAGE="$(abspath $(COVERAGE_DIR))/lines" \
-		$(PYTEST) src/tests/python/ src/tests/lsp/ src/tests/formatter/ src/tests/runner.py \
+		$(PYTEST) tests/unit/python/ tests/unit/lsp/ tests/unit/formatter/ tests/harness/runner.py \
 		--fast --compilers=python $(addprefix --ignore=,$(NATIVE_GUI_TESTS)) \
 		--cov=src/compiler/python --cov-report=json:$(COVERAGE_DIR)/reference.json --cov-report= \
 		-q -n $(PYTEST_WORKERS) --dist worksteal
-	$(NIX) python3 -m tools.line_coverage selfhost-build --output $(COVERAGE_DIR)
+	$(NIX) python3 -m tests.harness.line_coverage selfhost-build --output $(COVERAGE_DIR)
 	$(NIX) env BTRC_TEST_BTRCC="$(abspath $(COVERAGE_DIR))/btrcc/btrcc" \
-		$(PYTEST) src/tests/runner.py --compilers=btrc -q -n $(PYTEST_WORKERS) --dist worksteal
-	$(NIX) python3 -m tools.line_coverage report --output $(COVERAGE_DIR)
+		$(PYTEST) tests/harness/runner.py --compilers=btrc -q -n $(PYTEST_WORKERS) --dist worksteal
+	$(NIX) python3 -m tests.harness.line_coverage report --output $(COVERAGE_DIR)
 
 # The nightly set: what is required but too long for every gate. It is a named
 # set, not a schedule; nothing runs it on a timer. It holds
@@ -410,8 +413,8 @@ coverage: generated-check gpu-required ## Line coverage of the stdlib and both c
 #     test-c11` used to run beside -O0 and -O2.
 # CI's nightly is the `extended` tier (.github/ci/tiers.toml), which adds the same C11
 # cells to what every push runs.
-test-nightly: generated-check gpu-required ## Nightly set: the 600-second E40 loads, the bursts at 100 repetitions, strict C11 at -O1 and -O3
-	$(NIX) .github/ci/virtual-display.sh $(PYTEST) src/tests/ -m "e40_qualification and nightly" \
+test-nightly: generated-check gpu-required
+	$(NIX) .github/ci/virtual-display.sh $(PYTEST) tests/unit/ -m "e40_qualification and nightly" \
 		--skip-report=build/skip-report-nightly-e40.json $(PYTEST_SERIAL_ARGS) -n 0
 	$(NIX) $(SKIP_GATE) build/skip-report-nightly-e40.json
 	$(MAKE) --no-print-directory test-e40 E40_BURST_REPETITIONS=100
@@ -424,25 +427,16 @@ E40_CELL := $(E40_SESSION)-$(E40_FRONTEND)-$(E40_VARIANT)
 E40_BTRCC = $(if $(filter selfhost,$(E40_FRONTEND)),BTRC_TEST_BTRCC="$(abspath $(TEST_BTRCC))")
 E40_BTRCC_BUILD = $(if $(filter selfhost,$(E40_FRONTEND)),$(TEST_BTRCC_BUILD))
 
-test-e40-linux: generated-check gpu-required $(E40_BTRCC_BUILD) ## Qualify one serial Linux E40 cell with exact collection and evidence checks
+test-e40-linux: generated-check gpu-required $(E40_BTRCC_BUILD)
 	$(NIX) env $(E40_BTRCC) BTRC_VIRTUAL_DISPLAY=$(E40_SESSION) .github/ci/virtual-display.sh \
-		python3 -m tools.ui.e40 --frontend $(E40_FRONTEND) --variant $(E40_VARIANT) --session $(E40_SESSION)
+		python3 -m tests.harness.e40 --frontend $(E40_FRONTEND) --variant $(E40_VARIANT) --session $(E40_SESSION)
 	$(NIX) $(SKIP_GATE) build/skip-report-e40-$(E40_CELL).json
 
 # The hosted workflow supplies both admission variables. A local invocation
 # never acquires visibility merely by choosing this target.
-test-e40-macos: generated-check gpu-required $(E40_BTRCC_BUILD) ## Qualify one hosted AppKit E40 cell (E40_FRONTEND=reference|selfhost)
-	$(NIX) env $(E40_BTRCC) python3 -m tools.ui.e40 --provider macos --frontend $(E40_FRONTEND) --variant $(E40_VARIANT)
+test-e40-macos: generated-check gpu-required $(E40_BTRCC_BUILD)
+	$(NIX) env $(E40_BTRCC) python3 -m tests.harness.e40 --provider macos --frontend $(E40_FRONTEND) --variant $(E40_VARIANT)
 	$(NIX) $(SKIP_GATE) build/skip-report-e40-macos-$(E40_FRONTEND)-$(E40_VARIANT).json
-
-test-lsp: generated-check ## Run the editor/LSP server tests (reuses the compiler)
-	$(NIX) $(PYTEST) src/tests/lsp/ $(PYTEST_ARGS)
-
-test-debug: generated-check ## Run the debugger (DAP adapter) tests (needs lldb + a C compiler)
-	$(NIX) $(PYTEST) src/tests/debug/ $(PYTEST_ARGS)
-
-test-selfhost: generated-check ## Verify the self-hosted lexer is byte-identical to btrcpy
-	$(NIX) python3 -m tools.compiler_codegen.main verify-lexer
 
 # The check's self-hosted "c" and "diagnostics" boundaries run the compiler the
 # reference compiler builds from this tree. On Linux that is the suite's cached
@@ -451,20 +445,20 @@ test-selfhost: generated-check ## Verify the self-hosted lexer is byte-identical
 BOUNDARY_BTRCC_BUILD := $(if $(filter Darwin,$(shell uname -s)),,btrcc-test)
 BOUNDARY_BTRCC := $(if $(filter Darwin,$(shell uname -s)),,--selfhost-compiler $(TEST_BTRCC))
 test-boundaries: generated-check $(BOUNDARY_BTRCC_BUILD) ## Check frozen compiler boundaries with portable host gating
-	$(NIX) python3 -m tools.compiler_codegen.main boundary-check --report build/boundary-report.json $(BOUNDARY_BTRCC)
+	$(NIX) python3 -m src.compiler.codegen.main boundary-check --report build/boundary-report.json $(BOUNDARY_BTRCC)
 
 test-boundaries-observed: generated-check ## Require the recorded local GCC/Clang behavior envelope
-	$(NIX) python3 -m tools.compiler_codegen.main boundary-check --require-observed
+	$(NIX) python3 -m src.compiler.codegen.main boundary-check --require-observed
 
 test-btrc: generated-check ## Language corpus through the Python reference compiler (fast)
-	$(NIX) $(PYTEST) src/tests/runner.py --compilers=python $(PYTEST_ARGS)
+	$(NIX) $(PYTEST) tests/harness/runner.py --compilers=python $(PYTEST_ARGS)
 
 test-btrc-selfhost: generated-check ## Language corpus through the self-hosted compiler (btrcc) + btrc-specific tests
-	$(NIX) $(PYTEST) src/tests/runner.py --compilers=btrc src/tests/btrc/ \
-		--ignore=src/tests/btrc/test_bootstrap.py $(PYTEST_ARGS)
+	$(NIX) $(PYTEST) tests/harness/runner.py --compilers=btrc tests/unit/btrc/ \
+		--ignore=tests/unit/btrc/test_bootstrap.py $(PYTEST_ARGS)
 
 bootstrap: generated-check ## Prove the self-hosted compiler reproduces itself bit-for-bit (fixed point)
-	$(NIX) $(PYTEST) src/tests/btrc/test_bootstrap.py -v --skip-report=build/skip-report-bootstrap.json $(PYTEST_SERIAL_ARGS)
+	$(NIX) $(PYTEST) tests/unit/btrc/test_bootstrap.py -v --skip-report=build/skip-report-bootstrap.json $(PYTEST_SERIAL_ARGS)
 	$(NIX) $(SKIP_GATE) build/skip-report-bootstrap.json
 
 # The strict-C11 cells: the corpus through both compilers, compiled by one C
@@ -472,7 +466,7 @@ bootstrap: generated-check ## Prove the self-hosted compiler reproduces itself b
 # clang; -O1 and -O3 are in the nightly set (`make test-nightly`).
 #
 # The cells of one `test-c11` or `test-c11-compiler` run share their generated
-# C (src/tests/corpus_c_cache.py): it does not depend on the C compiler or its
+# C (tests/harness/corpus_c_cache.py): it does not depend on the C compiler or its
 # flags, so each program is transpiled once per frontend and every further
 # cell compiles and runs what the first one generated. A cell run on its own
 # (`make test-c11-one`) shares nothing.
@@ -493,7 +487,7 @@ test-c11: generated-check gpu-required $(TEST_BTRCC_BUILD) ## Strict C11: both c
 	@echo "All C11 compliance tests passed (gcc + clang, $(C11_LEVELS))."
 
 # One C compiler's cells in sequence, sharing their generated C: a CI row.
-test-c11-compiler: generated-check gpu-required $(TEST_BTRCC_BUILD) ## CI shard: one C compiler's strict-C11 cells (C11_CC=gcc|clang C11_SET=gate|nightly)
+test-c11-compiler: generated-check gpu-required $(TEST_BTRCC_BUILD)
 	@for opt in $(C11_LEVELS); do \
 		$(MAKE) --no-print-directory test-c11-one C11_CC=$(C11_CC) C11_OPT=$$opt || exit 1; \
 	done
@@ -509,9 +503,9 @@ test-c11-compiler: generated-check gpu-required $(TEST_BTRCC_BUILD) ## CI shard:
 # a harmless no-op.
 SHARD_BTRCC := env BTRC_TEST_BTRCC="$(abspath $(TEST_BTRCC))"
 
-test-shard-unit: generated-check gpu-required $(TEST_BTRCC_BUILD) ## CI shard: everything but the self-host and corpus suites
-	$(NIX) $(SHARD_BTRCC) $(PYTEST) src/tests/ \
-		--ignore=src/tests/btrc --ignore=src/tests/runner.py --skip-report=build/skip-report-unit.json $(UNIT_GUI_ARGS) $(PYTEST_ARGS) -m "not e40_qualification"
+test-shard-unit: generated-check gpu-required $(TEST_BTRCC_BUILD)
+	$(NIX) $(SHARD_BTRCC) $(PYTEST) tests/ \
+		--ignore=tests/unit/btrc --ignore=tests/harness/runner.py --ignore=tests/targets --skip-report=build/skip-report-unit.json $(UNIT_GUI_ARGS) $(PYTEST_ARGS) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report-unit.json
 
 # The focused native-GUI gate (ui-0-focused-gate): the GUI,
@@ -519,25 +513,25 @@ test-shard-unit: generated-check gpu-required $(TEST_BTRCC_BUILD) ## CI shard: e
 # dispatch. UI and UI2 suites join through the filename globs below, so new
 # fixtures do not need individual entries. On Linux it runs under .github/ci/virtual-display.sh, which
 # keeps an existing display.
-NATIVE_GUI_TESTS := $(addprefix src/tests/python/,test_native_gui_runtime.py test_native_gui_appkit.py \
+NATIVE_GUI_TESTS := $(addprefix tests/unit/python/,test_native_gui_runtime.py test_native_gui_appkit.py \
 	test_native_pointer_runtime.py test_native_control_sizing_runtime.py test_native_font_runtime.py \
 	test_native_app_runtime.py test_native_tray_runtime.py test_native_linux_providers.py \
-	test_native_linux_call_shapes.py test_native_webgpu_imports.py) $(sort $(wildcard src/tests/python/test_native_ui_*.py src/tests/python/test_native_ui2_*.py))
+	test_native_linux_call_shapes.py test_native_webgpu_imports.py) $(sort $(wildcard tests/unit/python/test_native_ui_*.py tests/unit/python/test_native_ui2_*.py))
 
 # The planner delegates only to complete required platform partitions and
 # their union check. Standalone unit runs keep the full selection.
 UNIT_GUI_DELEGATED ?= 0
 UNIT_GUI_ARGS = $(if $(filter 1,$(UNIT_GUI_DELEGATED)),$(addprefix --ignore=,$(NATIVE_GUI_TESTS)))
 
-test-native-gui: generated-check $(TEST_BTRCC_BUILD) ## Focused gate: the native GUI, tray and provider suites only
+test-native-gui: generated-check $(TEST_BTRCC_BUILD)
 	$(NIX) $(SHARD_BTRCC) .github/ci/virtual-display.sh $(PYTEST) $(NATIVE_GUI_TESTS) --skip-report=build/skip-report-native-gui.json $(PYTEST_ARGS) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report-native-gui.json
 
 # Hosted macOS splits the same complete selection across isolated runners.
 # The standalone test-native-gui target above still executes every selected test.
 MACOS_GUI_DIR = build/macos-gui/macos-$(GUI_PARTITION)
-test-shard-gui-macos: generated-check $(TEST_BTRCC_BUILD) ## CI shard: one exact partition of the hosted macOS GUI selection
-	$(NIX) $(SHARD_BTRCC) python3 -m tools.ui.gui_shards run --session macos --index $(GUI_PARTITION) --count $(GUI_PARTITIONS) \
+test-shard-gui-macos: generated-check $(TEST_BTRCC_BUILD)
+	$(NIX) $(SHARD_BTRCC) python3 -m tests.harness.gui_shards run --session macos --index $(GUI_PARTITION) --count $(GUI_PARTITIONS) \
 		--output $(MACOS_GUI_DIR) --skip-report build/skip-report-native-gui-macos-$(GUI_PARTITION).json \
 		--selectors $(NATIVE_GUI_TESTS) -- $(PYTEST_ARGS) -n $(PYTEST_WORKERS) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report-native-gui-macos-$(GUI_PARTITION).json
@@ -546,9 +540,9 @@ test-shard-gui-macos: generated-check $(TEST_BTRCC_BUILD) ## CI shard: one exact
 # the focused gate runs inside one private headless session per display
 # protocol (GUI_SESSION=x11|wayland), with Mesa's lavapipe as the GPU adapter.
 # The audio suite supplies its own PCM and Pulse peers. The session's bus also carries
-# tools/ui/status_notifier_watcher.py, a stand-in StatusNotifierWatcher, so the
+# tests/harness/status_notifier_watcher.py, a stand-in StatusNotifierWatcher, so the
 # Linux tray provider registers its item here instead of skipping.
-# tools/ui/session_evidence.py dumps the session's AT-SPI tree to
+# tests/harness/session_evidence.py dumps the session's AT-SPI tree to
 # build/linux-gui/<session>/atspi.json, and pytest's working directories stay
 # under build/linux-gui for CI to keep.
 GUI_SESSION ?= wayland
@@ -561,116 +555,99 @@ GUI_CELL := $(GUI_SESSION)-$(GUI_PARTITION)
 GUI_SHARD_DIR := build/linux-gui/$(GUI_CELL)
 GUI_SHARD_TESTS := $(NATIVE_GUI_TESTS)
 
-test-shard-gui: generated-check gpu-required $(TEST_BTRCC_BUILD) ## CI shard: native GUI and Linux audio under one headless session (GUI_SESSION=x11|wayland)
+test-shard-gui: generated-check gpu-required $(TEST_BTRCC_BUILD)
 	$(NIX) $(SHARD_BTRCC) BTRC_TEST_RUNNER=linux-devcontainer .github/ci/headless-session.sh --$(GUI_SESSION) -- \
-		python3 tools/ui/status_notifier_watcher.py -- python3 tools/ui/session_evidence.py --output $(GUI_SHARD_DIR) -- \
-		python3 -m tools.ui.gui_shards run --session $(GUI_SESSION) --index $(GUI_PARTITION) --count $(GUI_PARTITIONS) \
+		python3 tests/harness/status_notifier_watcher.py -- python3 tests/harness/session_evidence.py --output $(GUI_SHARD_DIR) -- \
+		python3 -m tests.harness.gui_shards run --session $(GUI_SESSION) --index $(GUI_PARTITION) --count $(GUI_PARTITIONS) \
 		--output $(GUI_SHARD_DIR) --skip-report build/skip-report-gui-$(GUI_CELL).json \
 		--selectors $(GUI_SHARD_TESTS) -- $(PYTEST_ARGS) -n $(GUI_PYTEST_WORKERS) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report-gui-$(GUI_CELL).json
 
-test-shard-btrc: generated-check gpu-required $(TEST_BTRCC_BUILD) ## CI shard: self-host contract tests
-	$(NIX) $(SHARD_BTRCC) $(PYTEST) src/tests/btrc/ \
-		--ignore=src/tests/btrc/test_bootstrap.py --skip-report=build/skip-report-btrc.json $(PYTEST_ARGS)
+test-shard-btrc: generated-check gpu-required $(TEST_BTRCC_BUILD)
+	$(NIX) $(SHARD_BTRCC) $(PYTEST) tests/unit/btrc/ \
+		--ignore=tests/unit/btrc/test_bootstrap.py --skip-report=build/skip-report-btrc.json $(PYTEST_ARGS)
 	$(NIX) $(SKIP_GATE) build/skip-report-btrc.json
 
-test-shard-corpus-python: generated-check gpu-required ## CI shard: language corpus through the reference compiler
-	$(NIX) $(PYTEST) src/tests/runner.py --compilers=python --skip-report=build/skip-report-corpus-python.json $(PYTEST_ARGS)
+test-shard-corpus-python: generated-check gpu-required
+	$(NIX) $(PYTEST) tests/harness/runner.py --compilers=python --skip-report=build/skip-report-corpus-python.json $(PYTEST_ARGS)
 	$(NIX) $(SKIP_GATE) build/skip-report-corpus-python.json
 
-test-shard-corpus-btrc: generated-check gpu-required $(TEST_BTRCC_BUILD) ## CI shard: language corpus through the self-hosted compiler
-	$(NIX) $(SHARD_BTRCC) $(PYTEST) src/tests/runner.py --compilers=btrc \
+test-shard-corpus-btrc: generated-check gpu-required $(TEST_BTRCC_BUILD)
+	$(NIX) $(SHARD_BTRCC) $(PYTEST) tests/harness/runner.py --compilers=btrc \
 		--skip-report=build/skip-report-corpus-btrc.json $(PYTEST_ARGS)
 	$(NIX) $(SKIP_GATE) build/skip-report-corpus-btrc.json
 
-test-shard-bootstrap: generated-check test-boundaries gpu-required bootstrap ## CI shard: frozen boundaries + self-host fixed point
+test-shard-bootstrap: generated-check test-boundaries gpu-required bootstrap
 
 C11_CC ?= gcc
 C11_OPT ?= O2
-test-c11-one: generated-check gpu-required $(TEST_BTRCC_BUILD) ## One strict-C11 configuration: C11_CC=gcc|clang C11_OPT=O0..O3
+test-c11-one: generated-check gpu-required $(TEST_BTRCC_BUILD)
 	$(NIX) bash -c '\
 		echo "=== $(C11_CC) -std=c11 -$(C11_OPT) ===" && \
 		$(SHARD_BTRCC) BTRC_CC=$(C11_CC) $(if $(C11_CORPUS_C),BTRC_TEST_CORPUS_C="$(C11_CORPUS_C)") \
 			BTRC_CFLAGS="-std=c11 -pedantic-errors -Wall -Wextra -Werror -$(C11_OPT)" \
-			$(PYTEST) src/tests/runner.py --compilers=python,btrc \
+			$(PYTEST) tests/harness/runner.py --compilers=python,btrc \
 			--skip-report=build/skip-report-c11-$(C11_CC)-$(C11_OPT).json $(PYTEST_ARGS)'
 	$(NIX) $(SKIP_GATE) build/skip-report-c11-$(C11_CC)-$(C11_OPT).json
 
-skip-gate: ## Fail on a skip the runner's expected-skip manifest does not explain (SKIP_REPORTS=...)
+skip-gate:
 	$(NIX) $(SKIP_GATE) --list $(SKIP_REPORTS)
 
-test-generate-goldens: generated-check ## Regenerate golden .stdout files
-	$(NIX) python3 src/tests/generate_expected.py
+test-generate-goldens: generated-check
+	$(NIX) python3 tests/harness/generate_expected.py
 
-compiler-codegen-generate: ## Regenerate compiler sources from shared specifications
-	$(NIX) python3 -m tools.compiler_codegen.main generate
+compiler-codegen-generate:
+	$(NIX) python3 -m src.compiler.codegen.main generate
 
-compiler-codegen-check: ## Check shared-spec generated compiler sources
-	$(NIX) python3 -m tools.compiler_codegen.main check
+compiler-codegen-check:
+	$(NIX) python3 -m src.compiler.codegen.main check
 
 generated-check: compiler-codegen-check ## Check every committed generated source without modifying it
 
 lint: generated-check stdlib-dependencies ## Run generated-policy checks, the stdlib dependency rule and ruff linter
-	$(NIX) ruff check $(PYTHON_PATHS)
+	$(NIX) ruff check --config $(PYPROJECT) $(PYTHON_PATHS)
 
-stdlib-dependencies: ## Fail on any third-party stdlib requirement but wgpu-native, naming module, target and dependency
-	$(NIX) python3 -m src.tests.dependencies check
-	$(NIX) python3 -m src.tests.dependencies report --check
+stdlib-dependencies:
+	$(NIX) python3 -m tests.harness.dependencies check
+	$(NIX) python3 -m tests.harness.dependencies report --check
 
 format: format-btrc ## Format Python and BTRC sources
-	$(NIX) ruff format $(PYTHON_PATHS)
+	$(NIX) ruff format --config $(PYPROJECT) $(PYTHON_PATHS)
 
 format-check: format-btrc-check ## Check Python and BTRC formatting (CI)
-	$(NIX) ruff format --check $(PYTHON_PATHS)
+	$(NIX) ruff format --check --config $(PYPROJECT) $(PYTHON_PATHS)
 
-format-btrc: ## Format canonical BTRC source while preserving intentional fixtures
+format-btrc:
 	$(NIX) btrc-format write $(BTRC_FORMAT_EXCLUDES) $(BTRC_FORMAT_PATHS)
 
-format-btrc-check: ## Check canonical BTRC source while preserving intentional fixtures
+format-btrc-check:
 	$(NIX) btrc-format check $(BTRC_FORMAT_EXCLUDES) $(BTRC_FORMAT_PATHS)
 
 BENCH_ARGS ?=
-BENCH := python3 -m tools.bench
+BENCH := python3 -m tests.benchmarks
 BENCH_OPTIONS := --btrcc "$(abspath $(BTRCC_NATIVE))" --cc "$(HOST_CC)" --json build/bench/results.json $(BENCH_ARGS)
 bench: generated-check btrcc ## Measure compile time, startup, emitted-C size, cc time and generated-code speed
 	$(NIX) $(BENCH) run $(BENCH_OPTIONS)
 
-bench-check: generated-check btrcc ## Measure, then fail on regressions against the tracked per-platform baseline
+bench-check: generated-check btrcc
 	$(NIX) $(BENCH) check $(BENCH_OPTIONS)
 
-bench-baseline: generated-check btrcc ## Measure and record this platform's baseline (src/tests/fixtures/benchmarks)
+bench-baseline: generated-check btrcc
 	$(NIX) $(BENCH) baseline $(BENCH_OPTIONS)
 
-# The M11 peak guard against the tracked baseline: the cold --jobs 1
-# module-unit compile of a pinned BTRSmith copy, budget_bench's memory command.
-# The workload needs BTRSmith's packages and native header reader, so run it
-# from that checkout's dev shell, like perf-budget, and never beside a gate.
-BTRSMITH_MEASURE ?= $(HOME)/.cache/btrc/bsm-measure
-bench-peak: generated-check btrcc ## Fail if the cold --jobs 1 BTRSmith compile peak rises >2% over its baseline or passes 3 GiB
-	$(NIX) $(BENCH) check --peak-only --no-peaks --peak-budget-gib 3 --peak-workload "$(BTRSMITH_MEASURE)" --btrcc "$(abspath $(BTRCC_NATIVE))" --json build/bench/peak.json $(BENCH_ARGS)
-
-# BTRSmith's bucket-1 budgets (PLAN.md "Numeric acceptance budgets") on either
-# frontend: cold, edit, instance-edit, interface-edit, noop, touch, memory,
-# release, batch, workers, self-compile and corpus. It needs BTRSmith's packages
-# and native header reader, so run it from that checkout's dev shell:
-#   nix develop ../btrsmith -c make NIX= perf-budget BUDGET_BENCH_ARGS="--scenarios all --frontend reference"
-# A measurement clone runs it through tools/bench/scripts/bench.sh instead.
-BUDGET_BENCH := python3 -m tools.budget_bench
+BUDGET_BENCH := python3 -m tests.benchmarks.budget_bench
 BUDGET_BENCH_ARGS ?=
 BUDGET_BENCH_OUT ?= build/perf/budget
 BTRSMITH ?= ../btrsmith
 BUDGET_BENCH_OPTIONS = --btrcc "$(abspath $(BTRCC_NATIVE))" --workspace "$(BTRSMITH)"
-perf-budget: btrcc ## Measure BTRSmith's bucket-1 budgets (choose scenarios/frontend/mode in BUDGET_BENCH_ARGS)
+perf-budget: btrcc
 	$(NIX) $(BUDGET_BENCH) $(BUDGET_BENCH_OPTIONS) --out "$(BUDGET_BENCH_OUT)" $(BUDGET_BENCH_ARGS)
 
 # One program's cold build through both compilers, by phase and peak memory,
-# then the native build of the result (tools/perf.py; used by perf-self).
-PERF := python3 -m tools.perf
+# then the native build of the result (tests/benchmarks/perf.py; used by perf-self).
+PERF := python3 -m tests.benchmarks.perf
 PERF_ARGS ?=
 PERF_OPTIONS := --btrcc "$(abspath $(BTRCC_NATIVE))" --cc "$(HOST_CC)" --cxx "$(HOST_CXX)" $(PERF_ARGS)
-perf-btrsmith: btrcc ## BTRSmith cold dev and release builds on both frontends (tools/budget_bench.py)
-	$(NIX) $(BUDGET_BENCH) $(BUDGET_BENCH_OPTIONS) --frontend selfhost --scenarios cold,release --out build/perf/btrsmith-selfhost $(BUDGET_BENCH_ARGS)
-	$(NIX) $(BUDGET_BENCH) $(BUDGET_BENCH_OPTIONS) --frontend reference --scenarios cold,release --out build/perf/btrsmith-reference $(BUDGET_BENCH_ARGS)
 
 perf-self: btrcc ## Profile the self-hosted compiler's own cold build through both compilers, by phase and peak memory
 	$(NIX) $(PERF) src/compiler/btrc/BtrccMain.btrc --json build/perf/self.json $(PERF_OPTIONS)
@@ -682,10 +659,6 @@ extension: generated-check ## Package VSCode extension (.vsix)
 		export BTRC_PACKAGING_PYTHON="$$(command -v python3)"; \
 		node src/devex/vscode/packaging/prepare.js; \
 		cd build/devex/vscode && npm ci && npm test && npm run package'
-
-extension-install: extension ## Install VSCode extension (dev)
-	$(NIX) bash -c 'set -euo pipefail; \
-		code --install-extension dist/btrc.vsix --force'
 
 # ─── Infrastructure ─────────────────────────────────────────────────────────
 
@@ -709,19 +682,16 @@ devcontainer: ## Generate .devcontainer/ and build image (DEVCONTAINER_OUTPUT=de
 clean: ## Remove all build artifacts
 	rm -rf bin/ dist/ .btrc-cache/ .devcontainer/
 	rm -rf .pytest_cache/ .ruff_cache/ htmlcov/ .coverage .coverage.* coverage.json coverage.xml
-	rm -rf build/generated/ build/devex/vscode/ build/stdlib/ build/out/ build/lib/ build/bdist.*/ build/btrcc/ build/test-btrcc/ build/btrcc-test build/corpus-c/ build/temp.*/
+	rm -rf build/generated/ build/devex/vscode/ build/stdlib/ build/out/ build/lib/ build/bdist.*/ build/btrcc/ build/test-btrcc/ build/btrcc-test build/corpus-c/ build/python-package/ build/temp.*/
 	rm -rf btrc.egg-info/ src/btrc.egg-info/
-	find src tools -type d \( -name __pycache__ -o -name .pytest_cache \) -prune -exec rm -rf {} +
-	find src tools -type d -name '*.dSYM' -prune -exec rm -rf {} +
-	find src tools -type f \( -name '*.pyc' -o -name '*.o' \) -delete
+	find src tests -type d \( -name __pycache__ -o -name .pytest_cache \) -prune -exec rm -rf {} +
+	find src tests -type d -name '*.dSYM' -prune -exec rm -rf {} +
+	find src tests -type f \( -name '*.pyc' -o -name '*.o' \) -delete
 
-cache: ## Build this host's .github/ci/targets.nix attrs, sign them, and add them to the shared cache
+cache:
 	sh .github/ci/cache-publish.sh
 
-cache-all: ## The same for every attribute in .github/ci/targets.nix `local`
-	sh .github/ci/cache-publish.sh --all
-
-cache-serve: ## Serve the shared cache over HTTP for the other machines (PORT=8080)
+cache-serve:
 	@printf 'serving %s on port %s; substituter: http://%s.local:%s\n' "$(CACHE_DIR)" "$(PORT)" "$$(hostname)" "$(PORT)"
 	@python3 -m http.server "$(PORT)" --directory "$(CACHE_DIR)"
 

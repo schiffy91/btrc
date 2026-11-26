@@ -78,6 +78,6 @@ class StdlibSymbolIndex:
         try:
             with open(os.path.join(root, cls.INDEX_FILE_NAME), "rb") as index_file:
                 text = index_file.read().decode("utf-8")
-        except (OSError, UnicodeDecodeError):
+        except OSError, UnicodeDecodeError:
             return None
         return cls.parse(text, digest)

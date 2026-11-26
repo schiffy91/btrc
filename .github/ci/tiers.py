@@ -350,7 +350,7 @@ class TierManifest:
         return [shard for shard in self.shards if shard.job == job.reference]
 
     def corpus_directories(self) -> set[str]:
-        tests = self.root / "src" / "tests"
+        tests = self.root / "tests" / "corpus"
         return {path.parent.name for path in tests.glob("*/expected") if path.is_dir()}
 
     def corpus_selection(self, changed: Iterable[str]) -> set[str]:
@@ -363,7 +363,7 @@ class TierManifest:
                 if GitHubPaths.selects(rule.paths, path):
                     selected.update(rule.directories)
             parts = path.split("/")
-            if len(parts) > 3 and parts[:2] == ["src", "tests"] and parts[2] in known:
+            if len(parts) > 3 and parts[:2] == ["tests", "corpus"] and parts[2] in known:
                 selected.add(parts[2])
         return {WHOLE_CORPUS} if WHOLE_CORPUS in selected else selected
 

@@ -130,7 +130,7 @@ class LldbBootstrap:
                 text=True,
                 timeout=self.PROBE_TIMEOUT_SECONDS,
             )
-        except (OSError, subprocess.TimeoutExpired):
+        except OSError, subprocess.TimeoutExpired:
             return False
         return status.returncode == 0 and "currently enabled" in status.stdout.lower()
 
@@ -160,7 +160,7 @@ class LldbBootstrap:
                 capture_output=True,
                 timeout=self.PROBE_TIMEOUT_SECONDS,
             )
-        except (OSError, subprocess.TimeoutExpired):
+        except OSError, subprocess.TimeoutExpired:
             return False
         return probe.returncode == 0
 

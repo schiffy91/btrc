@@ -1980,7 +1980,7 @@ class ExpressionAnalyzer:
         }
         try:
             value = operations[operator]()
-        except (KeyError, OverflowError):
+        except KeyError, OverflowError:
             return (False, None)
         if not cls._LLONG_MIN <= value <= cls._LLONG_MAX:
             return (False, None)

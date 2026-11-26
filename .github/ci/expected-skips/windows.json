@@ -7,7 +7,7 @@
     {
       "id": "posix-process-group",
       "files": [
-        "src/tests/btrc/test_bootstrap_harness.py"
+        "tests/unit/btrc/test_bootstrap_harness.py"
       ],
       "reason": "^POSIX process-group contract$",
       "category": "platform",
@@ -20,7 +20,7 @@
     {
       "id": "posix-no-follow-utime",
       "files": [
-        "src/tests/python/test_artifact_storage.py"
+        "tests/unit/python/test_artifact_storage.py"
       ],
       "reason": "^requires POSIX no-follow utime$",
       "category": "platform",
@@ -33,7 +33,7 @@
     {
       "id": "posix-fifo",
       "files": [
-        "src/tests/python/test_artifact_storage.py"
+        "tests/unit/python/test_artifact_storage.py"
       ],
       "reason": "^FIFOs are unavailable$",
       "category": "platform",
@@ -46,7 +46,7 @@
     {
       "id": "ui-shell-macos-only",
       "files": [
-        "src/tests/python/test_native_ui_shell_macos.py"
+        "tests/unit/python/test_native_ui_shell_macos.py"
       ],
       "reason": "^requires macOS AppKit native shell$",
       "category": "platform",
@@ -58,7 +58,7 @@
     {
       "id": "ui-shell-linux-only",
       "files": [
-        "src/tests/python/test_native_ui_shell_linux.py"
+        "tests/unit/python/test_native_ui_shell_linux.py"
       ],
       "reason": "^requires the Linux native shell$",
       "category": "platform",
@@ -70,7 +70,7 @@
     {
       "id": "ui-conformance-linux-only",
       "files": [
-        "src/tests/python/test_native_ui_conformance.py"
+        "tests/unit/python/test_native_ui_conformance.py"
       ],
       "reason": "^requires Linux: the GUI conformance suite's Linux rows$",
       "category": "platform",
@@ -82,7 +82,7 @@
     {
       "id": "ui-conformance-macos-only",
       "files": [
-        "src/tests/python/test_native_ui_conformance_macos.py"
+        "tests/unit/python/test_native_ui_conformance_macos.py"
       ],
       "reason": "^requires macOS: the GUI conformance suite's macOS rows$",
       "category": "platform",
@@ -94,7 +94,7 @@
     {
       "id": "android-activity-lifecycle-posix",
       "files": [
-        "src/tests/python/test_android_host_versions.py"
+        "tests/unit/python/test_android_host_versions.py"
       ],
       "nodes": [
         "*::test_recreated_native_activity_does_not_restart_or_outlive_the_fixture"
@@ -110,7 +110,7 @@
     {
       "id": "linux-process-thread-read-errors",
       "files": [
-        "src/tests/python/test_linux_process_threads.py"
+        "tests/unit/python/test_linux_process_threads.py"
       ],
       "nodes": [
         "*::test_linux_process_thread_count_read_errors*"
@@ -125,7 +125,7 @@
     {
       "id": "network-posix-providers",
       "files": [
-        "src/tests/python/test_network_runtime.py"
+        "tests/unit/python/test_network_runtime.py"
       ],
       "reason": "^Library\\.Network has providers for Linux and macOS only$",
       "category": "platform",
@@ -138,7 +138,7 @@
     {
       "id": "usb-posix-transport",
       "files": [
-        "src/tests/python/test_usb_runtime.py"
+        "tests/unit/python/test_usb_runtime.py"
       ],
       "reason": "^Library\\.USB carries transfers over Library\\.Network, which has Linux and macOS rows only$",
       "category": "platform",
@@ -151,7 +151,7 @@
     {
       "id": "crypto-conformance-posix-only",
       "files": [
-        "src/tests/python/test_crypto_runtime.py"
+        "tests/unit/python/test_crypto_runtime.py"
       ],
       "reason": "^Library\\.Crypto's conformance programs fork their peers and read ssh-keygen's files$",
       "category": "platform",
@@ -164,7 +164,7 @@
     {
       "id": "bluetooth-bluez-linux-only",
       "files": [
-        "src/tests/python/test_bluetooth_runtime.py"
+        "tests/unit/python/test_bluetooth_runtime.py"
       ],
       "reason": "^requires Linux: Library\\.Bluetooth's BlueZ and L2CAP providers have Linux rows only$",
       "category": "platform",
@@ -176,7 +176,7 @@
     {
       "id": "dbus-client-linux-only",
       "files": [
-        "src/tests/python/test_dbus_runtime.py"
+        "tests/unit/python/test_dbus_runtime.py"
       ],
       "reason": "^requires Linux: Library\\.DBus's transport has a Linux row only$",
       "category": "platform",
@@ -188,7 +188,7 @@
     {
       "id": "userspace-filesystem-linux-only",
       "files": [
-        "src/tests/python/test_userspace_filesystem_runtime.py"
+        "tests/unit/python/test_userspace_filesystem_runtime.py"
       ],
       "reason": "^requires Linux: Library\\.FileSystem\\.Userspace speaks the Linux kernel's FUSE protocol$",
       "category": "platform",
@@ -200,9 +200,9 @@
     {
       "id": "ios-simulator-bound",
       "files": [
-        "src/tests/python/test_native_ui_conformance_ios.py",
-        "src/tests/python/test_native_ui_ios_programs.py",
-        "src/tests/python/test_stdlib_ios_programs.py"
+        "tests/unit/python/test_native_ui_conformance_ios.py",
+        "tests/unit/python/test_native_ui_ios_programs.py",
+        "tests/unit/python/test_stdlib_ios_programs.py"
       ],
       "reason": "^requires a Mac with Xcode and iOS simulators: ",
       "category": "platform",

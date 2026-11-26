@@ -1,6 +1,6 @@
 name: Host Android
 
-# CX-P1-05's Android test host (tools/target_hosts/android) on hosted
+# CX-P1-05's Android test host (tests/targets/android) on hosted
 # ubuntu-latest runners with KVM: the x86_64 shell fixtures and NativeActivity
 # app run on API 29 and API 36 google_apis x86_64 emulators, and the arm64 pair
 # is built for compile-only coverage. Emulator results are stand-in evidence;
@@ -15,7 +15,7 @@ name: Host Android
 # also carries step 7's Java -> BTRC natives round trip (RegisterNatives),
 # primitive arrays and spans, JavaWeak and the main Looper's executor.
 # The GUI conformance suite then runs there as an app, through both compilers
-# (src/tests/python/test_native_ui_conformance_android.py).
+# (tests/unit/python/test_native_ui_conformance_android.py).
 #
 # The whole language and stdlib corpus runs here too, through both compilers
 # (CX-P1-09): the scope job plans those jobs from .github/ci/tiers.toml, and they run
@@ -27,47 +27,47 @@ on:
     branches: [main]
     paths:
       - .github/workflows/host-android.yml
-      - tools/target_hosts/android/**
-      - tools/target_hosts/summary.py
+      - tests/targets/android/**
+      - tests/targets/summary.py
       - nix/platforms.nix
       - nix/android-repo-overlay.json
-      - src/tests/python/test_android_host_versions.py
-      - src/tests/python/test_android_executor.py
+      - tests/unit/python/test_android_host_versions.py
+      - tests/unit/python/test_android_executor.py
       - src/stdlib/Java/**
-      - src/tests/python/jni_adoption_fixtures.py
-      - src/tests/python/test_native_jni_android.py
+      - tests/unit/python/jni_adoption_fixtures.py
+      - tests/unit/python/test_native_jni_android.py
       - src/stdlib/GUI/**
       - src/stdlib/GPU/**
       - src/stdlib/HTTP/**
-      - src/tests/native/http/**
-      - src/tests/native/gui/conformance/**
-      - src/tests/python/test_native_ui_conformance_android.py
+      - tests/native/http/**
+      - tests/native/gui/conformance/**
+      - tests/unit/python/test_native_ui_conformance_android.py
       - nix/wgpu-native-prebuilt.nix
       - "**/Android/**"
-      - src/tests/target_runner.py
+      - tests/harness/target_runner.py
       - .github/ci/target-applicability.toml
   pull_request:
     branches: [main]
     paths:
       - .github/workflows/host-android.yml
-      - tools/target_hosts/android/**
-      - tools/target_hosts/summary.py
+      - tests/targets/android/**
+      - tests/targets/summary.py
       - nix/platforms.nix
       - nix/android-repo-overlay.json
-      - src/tests/python/test_android_host_versions.py
-      - src/tests/python/test_android_executor.py
+      - tests/unit/python/test_android_host_versions.py
+      - tests/unit/python/test_android_executor.py
       - src/stdlib/Java/**
-      - src/tests/python/jni_adoption_fixtures.py
-      - src/tests/python/test_native_jni_android.py
+      - tests/unit/python/jni_adoption_fixtures.py
+      - tests/unit/python/test_native_jni_android.py
       - src/stdlib/GUI/**
       - src/stdlib/GPU/**
       - src/stdlib/HTTP/**
-      - src/tests/native/http/**
-      - src/tests/native/gui/conformance/**
-      - src/tests/python/test_native_ui_conformance_android.py
+      - tests/native/http/**
+      - tests/native/gui/conformance/**
+      - tests/unit/python/test_native_ui_conformance_android.py
       - nix/wgpu-native-prebuilt.nix
       - "**/Android/**"
-      - src/tests/target_runner.py
+      - tests/harness/target_runner.py
       - .github/ci/target-applicability.toml
   workflow_dispatch:
 
@@ -96,11 +96,11 @@ jobs:
           persist-credentials: false
       - id: check
         run: |
-          if [ -f tools/target_hosts/android/check.py ]; then
+          if [ -f tests/targets/android/check.py ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::tools/target_hosts/android is not on this revision; the emulator jobs are skipped."
+            echo "::notice::tests/targets/android is not on this revision; the emulator jobs are skipped."
           fi
 
   emulator:
@@ -123,7 +123,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
@@ -138,7 +138,7 @@ jobs:
       - name: Install the pinned SDK packages for API ${{ matrix.api }}
         run: |
           mkdir -p build
-          python3 -m tools.target_hosts.android.sdk packages --api ${{ matrix.api }} --all-platforms | tee build/android-sdk-packages.txt
+          python3 -m tests.targets.android.sdk packages --api ${{ matrix.api }} --all-platforms | tee build/android-sdk-packages.txt
           sdkmanager="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           # Keep sdkmanager’s status when its closed input makes yes exit on SIGPIPE.
           "$sdkmanager" --licenses < <(yes) > /dev/null
@@ -147,19 +147,19 @@ jobs:
       - name: Install the pinned emulator and platform-tools archives
         id: sdk
         run: |
-          python3 -m tools.target_hosts.android.sdk install-archives --sdk "$ANDROID_SDK_ROOT"
-          python3 -m tools.target_hosts.android.sdk verify --sdk "$ANDROID_SDK_ROOT" --api ${{ matrix.api }} --all-platforms
-          python3 -m tools.target_hosts.android.sdk cache-key | tee build/android-sdk-cache-key.txt
+          python3 -m tests.targets.android.sdk install-archives --sdk "$ANDROID_SDK_ROOT"
+          python3 -m tests.targets.android.sdk verify --sdk "$ANDROID_SDK_ROOT" --api ${{ matrix.api }} --all-platforms
+          python3 -m tests.targets.android.sdk cache-key | tee build/android-sdk-cache-key.txt
       - name: Build the x86_64 app and the arm64 compile-only pair
         run: |
           ndk=$(sed -n 's/^ndk;//p' build/android-sdk-packages.txt)
           export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/$ndk"
           # The fixture check builds the shell executor's supervisor with it too.
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
-          python3 -m tools.target_hosts.android.build --output build/android-host-x64 --app
-          python3 -m tools.target_hosts.android.build --output build/android-host-arm64 --abi arm64-v8a --native-only
+          python3 -m tests.targets.android.build --output build/android-host-x64 --app
+          python3 -m tests.targets.android.build --output build/android-host-arm64 --abi arm64-v8a --native-only
       - name: Run the fixtures on API ${{ matrix.api }}
-        run: python3 -m tools.target_hosts.android.check --boot --state build/android-avds --api ${{ matrix.api }} --bundle build/android-host-x64 --output build/android-api${{ matrix.api }}.json
+        run: python3 -m tests.targets.android.check --boot --state build/android-avds --api ${{ matrix.api }} --bundle build/android-host-x64 --output build/android-api${{ matrix.api }}.json
       - name: Retain the results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -177,7 +177,7 @@ jobs:
           retention-days: 30
       # Interop step 4's exit (CL-P2-09): a checked JNI call round trip under
       # app_process on this API's emulator, through each compiler
-      # (src/tests/python/test_native_jni_android.py). The same run registers
+      # (tests/unit/python/test_native_jni_android.py). The same run registers
       # BTRC receivers for Java natives (interop step 7, slice A) and Java
       # calls them back, nested and on a BTRC thread; copies primitive arrays
       # and borrows them as natives' spans, clears a JavaWeak under the
@@ -214,25 +214,25 @@ jobs:
       - name: Round-trip checked JNI calls and Java natives on API ${{ matrix.api }} (reference compiler)
         if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
         run: |
-          python3 -m pytest -q -rA -p no:cacheprovider --compilers python \
-            src/tests/python/test_native_jni_android.py --skip-report=build/skip-report-android-jni-python.json
-          python3 -m src.tests.skips skip-gate build/skip-report-android-jni-python.json
+          python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rA -p no:cacheprovider --compilers python \
+            tests/unit/python/test_native_jni_android.py --skip-report=build/skip-report-android-jni-python.json
+          python3 -m tests.harness.skips skip-gate build/skip-report-android-jni-python.json
       - name: Build the self-hosted compiler
         if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
         run: nix build .#btrcc --out-link build/btrcc
       - name: Round-trip checked JNI calls and Java natives on API ${{ matrix.api }} (self-hosted compiler)
         if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
         run: |
-          BTRC_TEST_BTRCC="$PWD/build/btrcc/bin/btrcc" python3 -m pytest -q -rA -p no:cacheprovider --compilers btrc \
-            src/tests/python/test_native_jni_android.py --skip-report=build/skip-report-android-jni-btrc.json
-          python3 -m src.tests.skips skip-gate build/skip-report-android-jni-btrc.json
+          BTRC_TEST_BTRCC="$PWD/build/btrcc/bin/btrcc" python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rA -p no:cacheprovider --compilers btrc \
+            tests/unit/python/test_native_jni_android.py --skip-report=build/skip-report-android-jni-btrc.json
+          python3 -m tests.harness.skips skip-gate build/skip-report-android-jni-btrc.json
       - name: Run the GUI conformance suite on API ${{ matrix.api }} through both compilers
         if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
         run: |
           BTRC_TEST_BTRCC="$PWD/build/btrcc/bin/btrcc" BTRC_ANDROID_UI_EVIDENCE="$PWD/build/android-ui-api${{ matrix.api }}" \
-            python3 -m pytest -q -rA -p no:cacheprovider src/tests/python/test_native_ui_conformance_android.py \
+            python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rA -p no:cacheprovider tests/unit/python/test_native_ui_conformance_android.py \
             --skip-report=build/skip-report-android-ui.json
-          python3 -m src.tests.skips skip-gate build/skip-report-android-ui.json
+          python3 -m tests.harness.skips skip-gate build/skip-report-android-ui.json
       - name: Retain the GUI conformance run
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -275,7 +275,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - name: Classify the change
         id: classify
         env:
@@ -285,7 +285,7 @@ jobs:
           FOCUS: ${{ inputs.focus }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
-          FULL_PATHS: '^(src/(compiler|language|runtime)/|tools/compiler_codegen/|src/stdlib/[A-Za-z0-9]+\.btrc$|src/stdlib/(BackgroundJobs|Digest|FileSystem)/|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/tiers\.toml$|Makefile$|flake\.(nix|lock)$|nix/|src/tests/(conftest|runner_capabilities)\.py$|tools/(native_plan|budget_bench)\.py$)'
+          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/[A-Za-z0-9]+\.btrc$|src/stdlib/(BackgroundJobs|Digest|FileSystem)/|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/tiers\.toml$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
           TEST_READ_MARKDOWN: '^AGENTS\.md$|(^|/)README\.md$|^docs/design/(native-ui-parity|platform-parity|native-ui-api-inventory|compiler-structure|platform-toolchain-matrix|platform-adaptations|stdlib-dependencies)\.md$'
         run: |
           set -euo pipefail
@@ -381,9 +381,9 @@ jobs:
   # The whole language and stdlib corpus on a hosted Android emulator through
   # both compilers (CX-P1-09). target-corpus-build cross-builds every
   # applicable corpus program for android-x86_64 with the pinned NDK
-  # (src/tests/target_runner.py --compile-only) into a bundle, and
+  # (tests/harness/target_runner.py --compile-only) into a bundle, and
   # target-corpus runs that bundle on a KVM x86_64 emulator through the
-  # android-emulator executor (tools/target_hosts/android/executor.py), whose
+  # android-emulator executor (tests/targets/android/executor.py), whose
   # on-device supervisor takes every outcome from waitpid.
   # target-corpus-compile builds android-aarch64 the same way, compile-only: no
   # hosted runner executes it natively (GitHub's arm64 Linux runners expose no
@@ -409,7 +409,7 @@ jobs:
       - name: Install the pinned NDK
         run: |
           mkdir -p build
-          ndk=$(python3 -m tools.target_hosts.android.sdk packages | sed -n 's/^ndk;//p')
+          ndk=$(python3 -m tests.targets.android.sdk packages | sed -n 's/^ndk;//p')
           sdkmanager="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           # Keep sdkmanager's status when its closed input makes yes exit on SIGPIPE.
           "$sdkmanager" --licenses < <(yes) > /dev/null
@@ -423,7 +423,7 @@ jobs:
         run: |
           set -uo pipefail
           status=0
-          nix develop --command python3 -m src.tests.target_runner --target android-x86_64 --frontend both \
+          nix develop --command python3 -m tests.harness.target_runner --target android-x86_64 --frontend both \
             --compile-only --btrcc bin/btrcc --jobs 4 --output build/target-corpus/android-x86_64 || status=$?
           if [ "$status" -gt 1 ]; then
             echo "::error::the target runner could not build the android-x86_64 bundle (exit $status)"
@@ -433,7 +433,7 @@ jobs:
         if: always()
         run: |
           test -f build/target-corpus/android-x86_64/target-run.json || exit 0
-          python3 -m tools.target_hosts.summary build/target-corpus/android-x86_64/target-run.json >> "$GITHUB_STEP_SUMMARY"
+          python3 -m tests.targets.summary build/target-corpus/android-x86_64/target-run.json >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the android-x86_64 bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -471,7 +471,7 @@ jobs:
       - name: Install the pinned NDK
         run: |
           mkdir -p build
-          ndk=$(python3 -m tools.target_hosts.android.sdk packages | sed -n 's/^ndk;//p')
+          ndk=$(python3 -m tests.targets.android.sdk packages | sed -n 's/^ndk;//p')
           sdkmanager="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           # Keep sdkmanager's status when its closed input makes yes exit on SIGPIPE.
           "$sdkmanager" --licenses < <(yes) > /dev/null
@@ -483,7 +483,7 @@ jobs:
         run: |
           set -uo pipefail
           status=0
-          nix develop --command python3 -m src.tests.target_runner --target android-aarch64 --frontend both \
+          nix develop --command python3 -m tests.harness.target_runner --target android-aarch64 --frontend both \
             --compile-only --btrcc bin/btrcc --jobs 4 --output build/target-corpus/android-aarch64 || status=$?
           if [ "$status" -gt 1 ]; then
             echo "::error::the target runner could not build the android-aarch64 bundle (exit $status)"
@@ -495,7 +495,7 @@ jobs:
         if: always()
         run: |
           test -f build/target-corpus/android-aarch64/target-run.json || exit 0
-          python3 -m tools.target_hosts.summary build/target-corpus/android-aarch64/target-run.json >> "$GITHUB_STEP_SUMMARY"
+          python3 -m tests.targets.summary build/target-corpus/android-aarch64/target-run.json >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the build reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -529,7 +529,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
@@ -545,18 +545,18 @@ jobs:
       - name: Install the pinned SDK packages for API ${{ matrix.api }}
         run: |
           mkdir -p build
-          python3 -m tools.target_hosts.android.sdk packages --api ${{ matrix.api }} | tee build/android-sdk-packages.txt
+          python3 -m tests.targets.android.sdk packages --api ${{ matrix.api }} | tee build/android-sdk-packages.txt
           sdkmanager="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           # Keep sdkmanager's status when its closed input makes yes exit on SIGPIPE.
           "$sdkmanager" --licenses < <(yes) > /dev/null
           mapfile -t packages < build/android-sdk-packages.txt
           "$sdkmanager" --install "${packages[@]}" > build/android-sdkmanager.log
-          python3 -m tools.target_hosts.android.sdk install-archives --sdk "$ANDROID_SDK_ROOT"
-          python3 -m tools.target_hosts.android.sdk verify --sdk "$ANDROID_SDK_ROOT" --api ${{ matrix.api }}
+          python3 -m tests.targets.android.sdk install-archives --sdk "$ANDROID_SDK_ROOT"
+          python3 -m tests.targets.android.sdk verify --sdk "$ANDROID_SDK_ROOT" --api ${{ matrix.api }}
           ndk=$(sed -n 's/^ndk;//p' build/android-sdk-packages.txt)
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$ndk" >> "$GITHUB_ENV"
       - name: Install the test dependencies
-        run: python -m pip install '.[dev]'
+        run: python -m src.compiler.build stage-package build/python-package && python -m pip install './build/python-package[dev]'
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: target-corpus-bundle-${{ matrix.label }}
@@ -567,14 +567,14 @@ jobs:
       # supervisor's waitpid.
       - name: Run every program on the API ${{ matrix.api }} emulator through both compilers
         run: |
-          python -m src.tests.target_runner --execute-bundle build/target-corpus/bundle --executor android-emulator \
+          python -m tests.harness.target_runner --execute-bundle build/target-corpus/bundle --executor android-emulator \
             --executor-option boot=true --executor-option state=build/android-avds \
             --executor-option api=${{ matrix.api }} --output build/target-corpus/run
       - name: Publish the counts
         if: always()
         run: |
           test -f build/target-corpus/run/target-run.json || exit 0
-          python -m tools.target_hosts.summary build/target-corpus/run/target-run.json >> "$GITHUB_STEP_SUMMARY"
+          python -m tests.targets.summary build/target-corpus/run/target-run.json >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the run
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

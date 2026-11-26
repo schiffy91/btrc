@@ -2,11 +2,11 @@ name: Host iOS
 
 # The iOS simulator lane (CX-P1-04, CX-P1-08) on one hosted macOS runner,
 # which are scarce. Its simulator job first qualifies the ios-simulator
-# executor (tools/target_hosts/ios, executor protocol 1): twelve strict-C11
+# executor (tests/targets/ios, executor protocol 1): twelve strict-C11
 # fixtures, plus the cwd fixture again from the staged program's directory,
 # on an iPhone and an iPad simulator (26 executions), each through simctl
 # spawn and the executor's in-simulator supervisor. It then runs the whole
-# language and stdlib corpus through both compilers: src/tests/target_runner.py
+# language and stdlib corpus through both compilers: tests/harness/target_runner.py
 # --compile-only cross-builds every applicable program for
 # ios-aarch64-simulator with Xcode's clang and the nix-built native header
 # reader, and --execute-bundle runs the bundle on a booted iPhone simulator
@@ -29,15 +29,15 @@ on:
     branches: [main]
     paths:
       - .github/workflows/host-ios.yml
-      - tools/target_hosts/ios/**
-      - src/tests/target_runner.py
+      - tests/targets/ios/**
+      - tests/harness/target_runner.py
       - .github/ci/target-applicability.toml
   pull_request:
     branches: [main]
     paths:
       - .github/workflows/host-ios.yml
-      - tools/target_hosts/ios/**
-      - src/tests/target_runner.py
+      - tests/targets/ios/**
+      - tests/harness/target_runner.py
       - .github/ci/target-applicability.toml
   workflow_dispatch:
 
@@ -62,11 +62,11 @@ jobs:
           persist-credentials: false
       - id: check
         run: |
-          if [ -f tools/target_hosts/ios/executor.py ]; then
+          if [ -f tests/targets/ios/executor.py ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::tools/target_hosts/ios is not on this revision; the simulator job is skipped."
+            echo "::notice::tests/targets/ios is not on this revision; the simulator job is skipped."
           fi
 
   simulator:
@@ -91,7 +91,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       # Before any guest boots: CoreSimulator's first answer is slow on a cold
       # three-core runner, and these are the toolchain the results record.
       - name: Record the Xcode and simulator inventory
@@ -135,7 +135,7 @@ jobs:
         run: |
           set -uo pipefail
           status=0
-          nix develop --command python3 -m src.tests.target_runner --target ios-aarch64-simulator --frontend both \
+          nix develop --command python3 -m tests.harness.target_runner --target ios-aarch64-simulator --frontend both \
             --compile-only --btrcc bin/btrcc --jobs 3 --output build/target-corpus/build || status=$?
           if [ "$status" -gt 1 ]; then
             echo "::error::the target runner could not build the ios-aarch64-simulator bundle (exit $status)"
@@ -148,7 +148,7 @@ jobs:
         if: ${{ !cancelled() && steps.corpus-build.outcome == 'success' }}
         continue-on-error: true
         run: |
-          nix develop --command python3 -m src.tests.target_runner --execute-bundle build/target-corpus/build/bundle \
+          nix develop --command python3 -m tests.harness.target_runner --execute-bundle build/target-corpus/build/bundle \
             --executor ios-simulator --executor-option device_class=iphone \
             --executor-option diagnostics=build/target-corpus/diagnostics --output build/target-corpus/run
       - name: Publish the corpus counts
@@ -223,8 +223,8 @@ jobs:
           use-flakehub: false
       - name: Portable host tests
         run: |
-          nix develop --command python3 -m pytest -p src.tests.conftest tools/target_hosts/ios/test_executor.py -q -rs --skip-report=build/skip-report-host-ios-portable.json
-          nix develop --command python3 -m src.tests.skips skip-gate build/skip-report-host-ios-portable.json
+          nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -p tests.conftest tests/targets/ios/test_executor.py -q -rs --skip-report=build/skip-report-host-ios-portable.json
+          nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-host-ios-portable.json
       - name: Retain the skip report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

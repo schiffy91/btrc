@@ -15,7 +15,7 @@
 # does (.github/ci/ci-local-job.sh; that script keeps compilers between clones
 # itself). It then unpacks the compilers into build/test-btrcc. A compiler is
 # used only when its key matches the tree and the toolchain that would build
-# it (src/tests/selfhost_cache.py), so an archive from another commit costs a
+# it (tests/harness/selfhost_cache.py), so an archive from another commit costs a
 # rebuild and can never supply a wrong compiler.
 set -euo pipefail
 

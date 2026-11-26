@@ -61,7 +61,7 @@ class AtomicFileStore:
                 encoded.decode("utf-8"),
                 parse_constant=self._reject_json_constant,
             )
-        except (OSError, UnicodeError, ValueError, TypeError, RecursionError):
+        except OSError, UnicodeError, ValueError, TypeError, RecursionError:
             return None
 
     def open_regular_binary(self, path: str, *, follow_symlinks: bool = False):
@@ -694,8 +694,9 @@ class ToolchainSourceInventory:
             paths.extend(self._python_files_under(""))
             # Cover runtime source inputs as well as their generated catalogs;
             # source-tree toolchain changes must invalidate emitted generations.
-            runtime = Path(self.source_directory) / "runtime" / "c"
-            paths.extend(str(path) for path in runtime.rglob("*") if path.is_file())
+            for directory in ("core", "windows-win32"):
+                runtime = Path(self.source_directory) / "runtime" / directory
+                paths.extend(str(path) for path in runtime.rglob("*") if path.is_file())
         return tuple(sorted(set(paths)))
 
     def _python_files_under(self, *relative_directories: str) -> list[str]:
@@ -713,12 +714,13 @@ class ToolchainSourceInventory:
             ("src/compiler/python", {".py"}),
             ("src/compiler/btrc", {".btrc"}),
             ("src/language", {".ebnf", ".asdl", ".toml"}),
-            ("src/runtime/c", {".c", ".h", ".toml"}),
-            ("src/runtime/windows", {".c", ".h"}),
+            ("src/runtime/core", {".c", ".h", ".toml"}),
+            ("src/runtime/windows-win32", {".c", ".h"}),
+            ("src/runtime/windows-posix", {".c", ".h"}),
             ("src/stdlib", {".btrc", ".toml", ".h", ".c", ".cpp", ".m", ".mm", ".hpp", ".lock", ".symbols"}),
-            ("tools/compiler_codegen", {".py"}),
+            ("src/compiler/codegen", {".py"}),
         )
-        paths = [root / "tools/compiler_build.py"]
+        paths = [root / "src/compiler/build.py"]
         for relative, extensions in categories:
             directory = root / relative
             entries = [path for path in directory.rglob("*") if path.is_file() and path.suffix in extensions]
@@ -868,7 +870,7 @@ class ToolchainFingerprint:
             if "compiler" not in self._digests:
                 try:
                     self._digests["compiler"] = "source:" + CompilerBuildIdentity.snapshot(self.inventory)
-                except (OSError, ValueError):
+                except OSError, ValueError:
                     self._digests["compiler"] = ""
             identity = self._digests["compiler"]
         return identity or "reference:" + self.digest("full")
@@ -1220,7 +1222,7 @@ class CompilerCache:
                     tuple(diagnostics),
                     metadata["split-source-spaces"],
                 )
-        except (OSError, UnicodeError, ValueError, RecursionError):
+        except OSError, UnicodeError, ValueError, RecursionError:
             return None
 
     def store_artifacts(
@@ -1296,7 +1298,7 @@ class CompilerCache:
             return ModuleUnitStore(self._files, self._max_entry_bytes).load_artifacts(
                 self._module_directory(input_path), self.module_key_for(identity)
             )
-        except (OSError, UnicodeError, ValueError, RecursionError):
+        except OSError, UnicodeError, ValueError, RecursionError:
             return None
 
     def store_module_unit(
@@ -1319,7 +1321,7 @@ class CompilerCache:
                 interface_header=interface_header,
                 link_plan_fragment=link_plan_fragment,
             )
-        except (OSError, UnicodeError, ValueError, RecursionError):
+        except OSError, UnicodeError, ValueError, RecursionError:
             return
 
     def module_key_for(self, identity: str) -> str:
@@ -1348,7 +1350,7 @@ class CompilerCache:
             if hashlib.sha256(encoded).hexdigest() != payload["sha256"]:
                 return None
             return tuple(tuple(row) for row in ranges)
-        except (OSError, UnicodeError, ValueError, RecursionError):
+        except OSError, UnicodeError, ValueError, RecursionError:
             return None
 
     def store_directives(self, source: str, ranges: tuple[tuple[int, int], ...], input_path: str) -> None:
@@ -1361,5 +1363,5 @@ class CompilerCache:
                 return
             path = Path(self._directory.resolve(input_path)) / f"{key}.directives.json"
             self._files.write_json(str(path), payload)
-        except (OSError, UnicodeError, ValueError, RecursionError):
+        except OSError, UnicodeError, ValueError, RecursionError:
             return

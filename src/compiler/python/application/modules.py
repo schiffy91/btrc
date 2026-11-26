@@ -382,7 +382,7 @@ class ModuleUnitRecord:
                 declaration_roots=declaration_roots,
                 declaration_digest=declaration_digest,
             )
-        except (ValueError, IndexError, RecursionError):
+        except ValueError, IndexError, RecursionError:
             return None
 
 
@@ -495,7 +495,7 @@ class ForkedModuleUnitWorkers:
         own memory."""
         try:
             online = os.sysconf("SC_NPROCESSORS_ONLN")
-        except (AttributeError, ValueError, OSError):
+        except AttributeError, ValueError, OSError:
             online = os.cpu_count() or 1
         return max(1, min(online, 4))
 
@@ -558,9 +558,9 @@ class ForkedModuleUnitWorkers:
                     reply = ("raised", error)
                 try:
                     connection.send(reply)
-                except (pickle.PicklingError, TypeError, AttributeError):
+                except pickle.PicklingError, TypeError, AttributeError:
                     connection.send(("raised", CodegenError(str(reply[1]))))
-        except (BrokenPipeError, ConnectionResetError, KeyboardInterrupt):
+        except BrokenPipeError, ConnectionResetError, KeyboardInterrupt:
             # The owner is gone or the compile was interrupted: nothing to report.
             status = 130
         except BaseException:  # a worker never returns into the owner's code
@@ -589,7 +589,7 @@ class ForkedModuleUnitWorkers:
         index = busy[ready[0]]
         try:
             kind, payload = self._workers[index][1].recv()
-        except (EOFError, OSError):
+        except EOFError, OSError:
             reason = self._exit_reason(index)
             self.terminate()
             raise CodegenError(f"module-unit worker failed: {reason}") from None
@@ -693,7 +693,7 @@ class ProgramInterface:
                 declaration.decode("utf-8")
                 digest.update(hashlib.sha256(declaration).hexdigest().encode("ascii"))
                 offset += size
-        except (ValueError, UnicodeError):
+        except ValueError, UnicodeError:
             return None
         return digest.hexdigest()
 

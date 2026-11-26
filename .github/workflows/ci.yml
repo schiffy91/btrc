@@ -77,7 +77,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - name: Classify the change
         id: classify
         env:
@@ -87,7 +87,7 @@ jobs:
           FOCUS: ${{ inputs.focus }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
-          FULL_PATHS: '^(src/(compiler|language|runtime)/|tools/compiler_codegen/|src/stdlib/[A-Za-z0-9]+\.btrc$|src/stdlib/(BackgroundJobs|Digest|FileSystem)/|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/tiers\.toml$|Makefile$|flake\.(nix|lock)$|nix/|src/tests/(conftest|runner_capabilities)\.py$|tools/(native_plan|budget_bench)\.py$)'
+          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/[A-Za-z0-9]+\.btrc$|src/stdlib/(BackgroundJobs|Digest|FileSystem)/|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/tiers\.toml$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
           TEST_READ_MARKDOWN: '^AGENTS\.md$|(^|/)README\.md$|^docs/design/(native-ui-parity|platform-parity|native-ui-api-inventory|compiler-structure|platform-toolchain-matrix|platform-adaptations|stdlib-dependencies)\.md$'
         run: |
           set -euo pipefail
@@ -197,7 +197,7 @@ jobs:
         with:
           use-flakehub: false
       - run: nix develop --command make NIX= generated-check lint format-check
-      - run: nix develop --command python3 -m pytest -q -rs src/tests/btrc/test_naming_convention_contract.py --skip-report=build/skip-report-static.json
+      - run: nix develop --command python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs tests/unit/btrc/test_naming_convention_contract.py --skip-report=build/skip-report-static.json
       - name: Retain the skip report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -233,8 +233,8 @@ jobs:
           test "$(uname -m)" = x86_64
           unset BTRC_HOME
           (cd dist && sha256sum -c btrcc-linux-x64.tar.gz.sha256)
-          source="$GITHUB_WORKSPACE/src/tests/strings/BracesInCodeGen.btrc"
-          expected="$GITHUB_WORKSPACE/src/tests/strings/expected/BracesInCodeGen.stdout"
+          source="$GITHUB_WORKSPACE/tests/corpus/strings/BracesInCodeGen.btrc"
+          expected="$GITHUB_WORKSPACE/tests/corpus/strings/expected/BracesInCodeGen.stdout"
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
           tar -xzf dist/btrcc-linux-x64.tar.gz -C "$work"
@@ -298,7 +298,7 @@ jobs:
   # .github/ci/ci-prepared.sh saves them in one artifact; the jobs that need them
   # restore it where they used to run `make devcontainer`, and `make
   # btrcc-test` there finds the compiler in its cache by fingerprint
-  # (src/tests/selfhost_cache.py), so an artifact from another tree could
+  # (tests/harness/selfhost_cache.py), so an artifact from another tree could
   # only cost a rebuild. It runs whenever one of those jobs does.
   prepare:
     needs: scope
@@ -459,7 +459,7 @@ jobs:
           mkdir -p build/bench-diagnostic
           podman image inspect btrc-devcontainer:latest > build/bench-diagnostic/image.json
           chmod -R a+w .
-          podman run --rm --init -v "$PWD:/workspace" btrc-devcontainer:latest python3 -m tools.bench.diagnostic --candidate "$CANDIDATE"
+          podman run --rm --init -v "$PWD:/workspace" btrc-devcontainer:latest python3 -m tests.benchmarks.diagnostic --candidate "$CANDIDATE"
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -535,7 +535,7 @@ jobs:
       # The suite measures compile time, startup, emitted-C size, cc time,
       # generated-code speed and compile peaks against the tracked
       # linux-x86_64 baseline, which is the median of this job's own
-      # results.json over several runs (`python3 -m tools.bench baseline
+      # results.json over several runs (`python3 -m tests.benchmarks baseline
       # --results <oldest> ... --results <newest>`); re-record it the same
       # way from recent runs' artifacts when an intended change moves a size
       # or a peak. --strict fails if that baseline is missing. ubuntu-latest
@@ -572,8 +572,8 @@ jobs:
             test "$(uname -m)" = aarch64
             unset BTRC_HOME
             (cd dist && sha256sum -c btrcc-linux-arm64.tar.gz.sha256)
-            source="$GITHUB_WORKSPACE/src/tests/strings/BracesInCodeGen.btrc"
-            expected="$GITHUB_WORKSPACE/src/tests/strings/expected/BracesInCodeGen.stdout"
+            source="$GITHUB_WORKSPACE/tests/corpus/strings/BracesInCodeGen.btrc"
+            expected="$GITHUB_WORKSPACE/tests/corpus/strings/expected/BracesInCodeGen.stdout"
             work=$(mktemp -d)
             trap '\''rm -rf "$work"'\'' EXIT
             tar -xzf dist/btrcc-linux-arm64.tar.gz -C "$work"
@@ -735,14 +735,14 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           pattern: gui-partition-ci-linux-gui-${{ matrix.session }}-*
           path: build/gui-partitions/${{ matrix.session }}
       - name: Prove the complete disjoint session coverage
         if: always()
-        run: python3 -m tools.ui.gui_shards aggregate --session ${{ matrix.session }} --count 4 --revision "$GITHUB_SHA" --input build/gui-partitions/${{ matrix.session }} --output build/gui-union-${{ matrix.session }}.json
+        run: python3 -m tests.harness.gui_shards aggregate --session ${{ matrix.session }} --count 4 --revision "$GITHUB_SHA" --input build/gui-partitions/${{ matrix.session }} --output build/gui-union-${{ matrix.session }}.json
       - name: Retain the session coverage proof
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

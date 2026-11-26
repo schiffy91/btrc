@@ -229,7 +229,7 @@
           packages = defaultShell.packages ++ [ self.packages.${system}.btrc-jni pkgs.jdk17_headless ];
         });
       } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-        embedded-web = import ./packages/embedded-web/shell.nix { inherit pkgs defaultShell; };
+        embedded-web = import ./nix/embedded-web-shell.nix { inherit pkgs defaultShell; };
       } // lib.optionalAttrs isDarwin {
         # The portable compiler, generator and bundle writer use Python's
         # standard library. Keep their toolchain and the native smoke-test CC,
@@ -262,7 +262,8 @@
         compilerPrefixes = [
           "src/compiler/python/"
           "src/language/"
-          "src/runtime/c/"
+          "src/runtime/core/"
+          "src/runtime/windows-win32/"
           "src/stdlib/"
         ];
         runtimePrefixes = compilerPrefixes ++ [ "src/devex/lsp/" ];
@@ -302,7 +303,8 @@
           prefixes = [
             "src/compiler/btrc/"
             "src/language/"
-            "src/runtime/c/"
+            "src/runtime/core/"
+            "src/runtime/windows-win32/"
             "src/stdlib/"
           ];
           excludedPrefixes = [ ];
@@ -310,8 +312,8 @@
         selfhostBundleSource = sourceSubset {
           prefixes = [
             "src/language/"
-            "src/optional/"
-            "src/runtime/c/"
+            "src/runtime/core/"
+            "src/runtime/windows-win32/"
             "src/stdlib/"
           ];
           files = [ "LICENSE" ];
@@ -323,20 +325,20 @@
           ];
           excludedPrefixes = [ ];
         };
-        # Exactly the import closure of tools/native_plan.py, its lazy imports
-        # and the package initializers they execute included. The adapter
-        # imports the header reader's owner while it keys cached objects, so a
-        # missing module fails only builds that pass --object-cache.
+        # Exactly the import closure of src/runtime/link_plan/native_plan.py,
+        # its lazy imports and the package initializers they execute included.
+        # The adapter imports the header reader's owner while it keys cached
+        # objects, so a missing module fails only builds that pass --object-cache.
         # test_flake_installs_adapter_and_runs_native_plan_check recomputes it.
         nativePlanSource = sourceSubset {
           # TargetToolchain force-includes the Windows compatibility overlay
           # into every windows-gnu unit it cross-builds, and RuntimeObjects
           # reads the runtime manifest's separately compiled objects and
           # builds their C sources.
-          prefixes = [ "src/runtime/c/" "src/runtime/windows/" ];
+          prefixes = [ "src/runtime/core/" "src/runtime/windows-win32/" "src/runtime/windows-posix/" ];
           files = [
-            "tools/native_plan.py"
-            "tools/daemon_supervisor.py"
+            "src/runtime/link_plan/native_plan.py"
+            "src/runtime/link_plan/daemon_supervisor.py"
             "src/compiler/python/__init__.py"
             "src/compiler/python/abi/__init__.py"
             "src/compiler/python/abi/declarations.py"
@@ -434,9 +436,9 @@
             install -m 0644 src/language/grammar.ebnf \
               "$out/share/btrc/language/grammar.ebnf"
             cp -R src/stdlib "$out/share/btrc/stdlib"
-            cp -R src/optional "$out/share/btrc/optional"
             mkdir -p "$out/share/btrc/runtime"
-            cp -R src/runtime/c "$out/share/btrc/runtime/c"
+            cp -R src/runtime/core "$out/share/btrc/runtime/core"
+            cp -R src/runtime/windows-win32 "$out/share/btrc/runtime/windows-win32"
             wrapProgram "$out/bin/btrcc" \
               --set-default BTRC_HOME "$out/share/btrc" \
               ${lib.concatStringsSep " " (lib.mapAttrsToList (name: value:
@@ -526,13 +528,13 @@
           runtimeInputs = [ pkgs.python314 pkgs.stdenv.cc pkgs.pkg-config ];
           text = ''
             export PYTHONPATH="${nativePlanSource}"
-            exec ${pkgs.python314}/bin/python3 -P -m tools.native_plan "$@"
+            exec ${pkgs.python314}/bin/python3 -P -m src.runtime.link_plan.native_plan "$@"
           '';
         };
         nativeHeaderReader = pkgs.llvmPackages_21.stdenv.mkDerivation {
           pname = "btrc-native-header";
           version = "0";
-          src = ./tools/NativeHeaderReader.cpp;
+          src = ./src/compiler/native_readers/NativeHeaderReader.cpp;
           dontUnpack = true;
           nativeBuildInputs = [ pkgs.makeWrapper ];
           buildInputs = with pkgs.llvmPackages_21; [ libclang llvm ];
@@ -559,7 +561,7 @@
         javaClassReader = pkgs.stdenv.mkDerivation {
           pname = "btrc-java-class-reader";
           version = "0";
-          src = ./tools/JavaClassReader.c;
+          src = ./src/compiler/native_readers/JavaClassReader.c;
           dontUnpack = true;
           buildInputs = [ pkgs.zlib ];
           buildPhase = ''
@@ -695,7 +697,7 @@
         sources = import ./nix/lib/sources.nix;
         # The test library as a package directory, and a source tree with it inside:
         # withTestkit pkgs { name; src; at ? "testkit"; }
-        testkit = ./nix/lib/testkit;
+        testkit = ./src/devex/testkit;
         withTestkit = pkgs: import ./nix/lib/with-testkit.nix { inherit pkgs; };
         # vmTest pkgs { name; nodes; scenario; extraFiles; settings; graphical; }
         vmTest = pkgs: import ./nix/lib/vm-test.nix {
@@ -757,7 +759,7 @@
           export BTRC_STATE_DIR="$TMPDIR/btrc-state"
           export BTRC_CACHE_DIR="$TMPDIR/btrc-cache"
           mkdir source
-          cp -R ${./src/tests/fixtures/native-package}/. source/
+          cp -R ${./tests/fixtures/native-package}/. source/
           chmod -R u+w source
           make -C source run \
             TARGET=${nativeTarget} \
@@ -805,8 +807,8 @@
           program = self.lib.buildPackage pkgs {
             name = "btrc-build-package-check";
             src = lib.fileset.toSource {
-              root = ./src/tests/native/build_package;
-              fileset = self.lib.sources { inherit lib; } ./src/tests/native/build_package "Main.btrc";
+              root = ./tests/native/build_package;
+              fileset = self.lib.sources { inherit lib; } ./tests/native/build_package "Main.btrc";
             };
             programs.checksum = "Main.btrc";
             buildInputs = [ pkgs.zlib ];
@@ -829,32 +831,32 @@
         vm-test = self.lib.vmTest pkgs {
           name = "btrc-vm-test";
           nodes.machine = { };
-          scenario = ./src/tests/native/vm_test/Reboot.btrc;
+          scenario = ./tests/native/vm_test/Reboot.btrc;
           settings.marker = "kept-across-the-reboot";
         };
         # The kernel as the host of an emulated USB device; it boots a VM.
-        usb-kernel-host = import ./src/tests/native/usb/usb-kernel-host.nix {
+        usb-kernel-host = import ./tests/native/usb/usb-kernel-host.nix {
           inherit pkgs;
           btrcpy = self.packages.${system}.btrcpy;
-          source = ./src/tests/native/usb;
+          source = ./tests/native/usb;
         };
         # This machine as a USB device on a loopback controller; it boots VMs.
-        usb-gadget-loopback = import ./src/tests/native/usb/usb-gadget-loopback.nix {
+        usb-gadget-loopback = import ./tests/native/usb/usb-gadget-loopback.nix {
           inherit pkgs;
           btrcpy = self.packages.${system}.btrcpy;
-          source = ./src/tests/native/usb;
+          source = ./tests/native/usb;
         };
         # Filesystems served by a program, used through the kernel; it boots a VM.
-        userspace-filesystem = import ./src/tests/native/userspace/userspace-filesystem.nix {
+        userspace-filesystem = import ./tests/native/userspace/userspace-filesystem.nix {
           inherit pkgs;
           btrcpy = self.packages.${system}.btrcpy;
-          source = ./src/tests/native/userspace;
+          source = ./tests/native/userspace;
         };
         # A Bluetooth HID device and its host on emulated controllers; it boots a VM.
-        bluetooth-hid-loopback = import ./src/tests/native/bluetooth/bluetooth-hid-loopback.nix {
+        bluetooth-hid-loopback = import ./tests/native/bluetooth/bluetooth-hid-loopback.nix {
           inherit pkgs;
           btrcpy = self.packages.${system}.btrcpy;
-          source = ./src/tests/native/bluetooth;
+          source = ./tests/native/bluetooth;
         };
       });
     };

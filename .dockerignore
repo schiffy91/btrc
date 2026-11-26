@@ -3,14 +3,14 @@
 !.devcontainer/bashrc
 !nix/
 !nix/*.nix
-!packages/
-!packages/embedded-web/
-!packages/embedded-web/shell.nix
 !flake.lock
 !flake.nix
 !LICENSE
 !src/
 !src/compiler/
+!src/compiler/native_readers/
+!src/compiler/native_readers/NativeHeaderReader.cpp
+!src/compiler/native_readers/JavaClassReader.c
 !src/compiler/python/
 !src/compiler/python/**
 !src/devex/
@@ -24,18 +24,23 @@
 !src/language/
 !src/language/**
 !src/runtime/
+!src/runtime/core/
+!src/runtime/core/**
 !src/runtime/gpu/
 !src/runtime/gpu/**
+!src/runtime/link_plan/
+!src/runtime/link_plan/native_plan.py
+!src/runtime/link_plan/daemon_supervisor.py
+!src/runtime/windows-posix/
+!src/runtime/windows-posix/**
+!src/runtime/windows-win32/
+!src/runtime/windows-win32/**
 !src/stdlib/
 !src/stdlib/**
-!src/tests/
-!src/tests/fixtures/
-!src/tests/fixtures/native-package/
-!src/tests/fixtures/native-package/**
-!tools/
-!tools/native_plan.py
-!tools/NativeHeaderReader.cpp
-!tools/JavaClassReader.c
+!tests/
+!tests/fixtures/
+!tests/fixtures/native-package/
+!tests/fixtures/native-package/**
 
 # Runtime/build output inside otherwise admitted source trees never belongs in
 # the container context. The deny-all rule keeps build/ out entirely; the

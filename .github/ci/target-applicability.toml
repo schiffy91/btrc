@@ -1,6 +1,6 @@
 # Which corpus programs each compilation target builds and runs.
 #
-# src/tests/target_runner.py reads this manifest. A program the target cannot
+# tests/harness/target_runner.py reads this manifest. A program the target cannot
 # build or run is reported, never dropped:
 #   restricted  deliberately excluded on that target (an OS restriction or an
 #               adaptation contract says so)
@@ -25,12 +25,12 @@ schema = "btrc.target-applicability/1"
 name = "loopback-listener"
 executors = []
 reason = "no target executor without its own probe has proven an IPv4 loopback listener inside its sandbox yet (the local and windows-native executors probe their host)"
-cites = "src/tests/runner_capabilities.py#loopback_listener_error"
+cites = "tests/harness/runner_capabilities.py#loopback_listener_error"
 
 # The @gpu compute runtime: emitted C that includes btrc_gpu_compute_internal.h
 # links libbtrc_gpu over wgpu-native. The host links build/stdlib/GPU when
 # `make gpu` built it. The iOS simulator row links the one
-# tools/target_hosts/ios/compute.py builds over wgpu-native's pinned static
+# tests/targets/ios/compute.py builds over wgpu-native's pinned static
 # library (Metal), when a run is given its flags in
 # BTRC_TARGET_COMPUTE_CFLAGS and BTRC_TARGET_COMPUTE_LDFLAGS; without them,
 # and on every other cross row until Stage 28 (tooling-cross-gpu-deps),
@@ -41,7 +41,7 @@ header = "btrc_gpu_compute_internal.h"
 targets = ["ios-aarch64-simulator"]
 status = "missing"
 reason = "dispatching @gpu programs need libbtrc_gpu over wgpu-native, which is not built for this row (Stage 28, tooling-cross-gpu-deps)"
-cites = "src/tests/target_runner.py#ComputeRuntime"
+cites = "tests/harness/target_runner.py#ComputeRuntime"
 
 # The iOS simulator row. Established by the hosted ios-simulator corpus run
 # (CX-P1-08, Host iOS run 39260417889: Xcode 27A266a, iOS 27.0 24A434): with
@@ -137,7 +137,7 @@ paths = ["stdlib/HttpBytesResponse.btrc", "stdlib/HttpSocketIo.btrc"]
 targets = ["windows-x86_64", "windows-aarch64"]
 status = "restricted"
 scope = "build"
-reason = "POSIX fixtures: their peers are socketpair(AF_UNIX) ends, forked writers and a SIGPIPE handler, none of which Windows has; their split-read, deadline, backpressure, short-write, response-framing and binary-body checks run against real Winsock loopback peers in src/tests/native/http_windows/WindowsHttpCases.btrc (test_windows_http.py, windows.yml win32-native) on x64 and ARM64"
+reason = "POSIX fixtures: their peers are socketpair(AF_UNIX) ends, forked writers and a SIGPIPE handler, none of which Windows has; their split-read, deadline, backpressure, short-write, response-framing and binary-body checks run against real Winsock loopback peers in tests/native/http_windows/WindowsHttpCases.btrc (test_windows_http.py, windows.yml win32-native) on x64 and ARM64"
 cites = "docs/design/http-transport.md#winsock-server-and-socket-ownership"
 
 [[programs]]

@@ -128,7 +128,7 @@ class FrontendStage:
         try:
             if os.path.commonpath((canonical, stdlib_root)) != stdlib_root:
                 return False
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return False
         return source.graph.has_target(canonical)
 

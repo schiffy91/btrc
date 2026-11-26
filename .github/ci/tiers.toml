@@ -27,10 +27,10 @@ native-gui = "A dispatch with focus=native-gui: the native-GUI jobs, Linux GUI s
 hardware = "Self-hosted runners and devices: never scheduled here; the ledger bundle records them as awaiting."
 
 # A changed path selects corpus directories for a shard's `corpus_tiers`. A
-# change under src/tests/<directory>/, where that directory has expected/
+# change under tests/corpus/<directory>/, where that directory has expected/
 # goldens, selects that directory as well. "*" selects the whole corpus.
 [[corpus]]
-paths = ["src/tests/runner.py", "src/tests/corpus_files.py", "src/tests/runner_capabilities.py", "src/tests/conftest.py", "src/tests/fixtures/**"]
+paths = ["tests/harness/runner.py", "tests/harness/corpus_files.py", "tests/harness/runner_capabilities.py", "tests/conftest.py", "tests/fixtures/**"]
 directories = ["*"]
 
 [[corpus]]
@@ -48,20 +48,29 @@ directories = ["gpu"]
 # gates, the release job and the unit shard.
 [paths]
 # The Linux heavy jobs: C11, bootstrap, both corpora, btrc, bench and the
-# arm64 bundle. The unit shard already runs every src/tests/python/test_*.py,
+# arm64 bundle. The unit shard already runs every tests/unit/python/test_*.py,
 # except the one a btrc-shard test imports. Every Linux test shard runs inside
 # .github/ci/virtual-display.sh, which sources .github/ci/headless-session.sh.
 # The root files configure pytest, the dev container and checkout line endings.
 lane-linux = [
   "src/stdlib/**",
-  "src/tests/**",
-  "!src/tests/python/test_*.py",
-  "src/tests/python/test_exception_codegen_contracts.py",
+  "tests/**",
+  "!tests/unit/python/test_*.py",
+  "tests/unit/python/test_exception_codegen_contracts.py",
   ".github/ci/**",
-  "tools/**",
-  "!tools/ui/**",
-  "!tools/target_hosts/**",
-  "pyproject.toml",
+  "src/compiler/codegen/**",
+  "src/compiler/build.py",
+  "src/compiler/native_readers/**",
+  "src/runtime/link_plan/**",
+  "src/compiler/python/pyproject.toml",
+  "!tests/targets/**",
+  "tests/targets/windows_toolchain/**",
+  "!tests/harness/e40.py",
+  "!tests/harness/gui_collection.py",
+  "!tests/harness/gui_shards.py",
+  "!tests/harness/session_evidence.py",
+  "!tests/harness/status_notifier_watcher.py",
+  "!tests/harness/build_wayland_preview.py",
   ".gitattributes",
   ".dockerignore",
 ]
@@ -70,49 +79,59 @@ lane-linux = [
 # and the Linux audio peers. A macOS-only change does not select it.
 lane-linux-gui = [
   "src/stdlib/GUI/**",
-  "packages/embedded-web/**",
+  "src/stdlib/UI/Native/WebView/**",
   "src/stdlib/UI/**",
   "src/stdlib/App/**",
   "src/stdlib/Tray/**",
   "src/stdlib/Audio/**",
   "src/stdlib/GPU/**",
-  "src/tests/native/**",
-  "src/tests/python/test_native_*.py",
-  "src/tests/python/test_headless_session.py",
-  "src/tests/python/test_build_safety.py",
+  "tests/native/**",
+  "tests/unit/python/test_native_*.py",
+  "tests/unit/python/test_headless_session.py",
+  "tests/unit/python/test_build_safety.py",
   "src/stdlib/Image/**",
-  "src/tests/python/native_ui_shell_fixtures.py",
-  "src/tests/python/linux_provider_fixtures.py",
-  "tools/ui/**",
-  "tools/NativeHeaderReader.cpp",
+  "tests/unit/python/native_ui_shell_fixtures.py",
+  "tests/unit/python/linux_provider_fixtures.py",
+  "tests/harness/build_wayland_preview.py",
+  "tests/harness/e40.py",
+  "tests/harness/gui_collection.py",
+  "tests/harness/gui_shards.py",
+  "tests/harness/session_evidence.py",
+  "tests/harness/status_notifier_watcher.py",
+  "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/headless-session.sh",
   ".github/ci/virtual-display.sh",
-  "src/tests/python/pulse_audio_peer.py",
+  "tests/unit/python/pulse_audio_peer.py",
   ".github/ci/expected-skips/linux-devcontainer.json",
   "!**/MacOS/**",
   "!**/*MacOS*",
   "!**/CoreAudio*",
   "!**/*.m",
-  "!src/tests/python/test_native_gui_appkit.py",
-  "!src/tests/python/test_native_ui_shell_macos.py",
-  "!src/tests/python/test_native_objective_c_*.py",
+  "!tests/unit/python/test_native_gui_appkit.py",
+  "!tests/unit/python/test_native_ui_shell_macos.py",
+  "!tests/unit/python/test_native_objective_c_*.py",
 ]
 # The macOS arm64 bundle and native-GUI job.
 lane-macos = [
   "**/MacOS/**",
   "**/*.m",
   "src/stdlib/GUI/**",
-  "packages/embedded-web/**",
+  "src/stdlib/UI/Native/WebView/**",
   "src/stdlib/UI/**",
   "src/stdlib/App/**",
   "src/stdlib/Tray/**",
   "src/stdlib/Audio/**",
   "src/stdlib/GPU/**",
-  "src/tests/native/**",
-  "src/tests/python/test_native_*.py",
+  "tests/native/**",
+  "tests/unit/python/test_native_*.py",
   ".github/ci/headless-session.sh",
-  "tools/ui/**",
-  "tools/NativeHeaderReader.cpp",
+  "tests/harness/build_wayland_preview.py",
+  "tests/harness/e40.py",
+  "tests/harness/gui_collection.py",
+  "tests/harness/gui_shards.py",
+  "tests/harness/session_evidence.py",
+  "tests/harness/status_notifier_watcher.py",
+  "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/expected-skips/macos-hosted.json",
 ]
 
@@ -129,7 +148,7 @@ workflow = "ci.yml"
 job = "release"
 tiers = ["lane", "main", "extended", "release"]
 changed_tiers = ["pr"]
-changed_paths = ["src/devex/**", "pyproject.toml", ".github/ci/linux-ci.sh"]
+changed_paths = ["src/devex/**", "src/compiler/python/pyproject.toml", ".github/ci/linux-ci.sh"]
 
 # The flake's VM check of lib.vmTest needs KVM: a hosted runner has it, and so
 # does a machine of the owner's, whose pass stands in for the job.
@@ -139,7 +158,7 @@ job = "vm-test"
 local = "linux-x86_64"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
-changed_paths = ["nix/lib/**", "src/tests/native/vm_test/**", "src/stdlib/Process.btrc", "flake.nix", "flake.lock"]
+changed_paths = ["nix/lib/**", "src/devex/testkit/**", "tests/native/vm_test/**", "src/stdlib/Process.btrc", "flake.nix", "flake.lock"]
 
 [[jobs]]
 workflow = "ci.yml"
@@ -154,7 +173,7 @@ job = "bench"
 tiers = ["main", "extended", "release"]
 selected_tiers = { lane = "lane-linux" }
 changed_tiers = ["pr"]
-changed_paths = ["tools/bench/**", "src/tests/benchmarks/**", "src/tests/fixtures/benchmarks/**"]
+changed_paths = ["tests/benchmarks/**", "tests/fixtures/benchmarks/**"]
 reports = ["bench"]
 
 [[jobs]]
@@ -191,31 +210,36 @@ selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
 changed_paths = [
   "src/stdlib/GUI/**",
-  "packages/embedded-web/**",
+  "src/stdlib/UI/Native/WebView/**",
   "src/stdlib/UI/**",
   "src/stdlib/App/**",
   "src/stdlib/Tray/**",
   "src/stdlib/Audio/**",
   "src/stdlib/GPU/**",
-  "src/tests/native/**",
-  "src/tests/python/test_native_*.py",
-  "src/tests/python/test_headless_session.py",
-  "src/tests/python/test_build_safety.py",
+  "tests/native/**",
+  "tests/unit/python/test_native_*.py",
+  "tests/unit/python/test_headless_session.py",
+  "tests/unit/python/test_build_safety.py",
   "src/stdlib/Image/**",
-  "src/tests/python/native_ui_shell_fixtures.py",
-  "src/tests/python/linux_provider_fixtures.py",
-  "tools/ui/**",
-  "tools/NativeHeaderReader.cpp",
+  "tests/unit/python/native_ui_shell_fixtures.py",
+  "tests/unit/python/linux_provider_fixtures.py",
+  "tests/harness/build_wayland_preview.py",
+  "tests/harness/e40.py",
+  "tests/harness/gui_collection.py",
+  "tests/harness/gui_shards.py",
+  "tests/harness/session_evidence.py",
+  "tests/harness/status_notifier_watcher.py",
+  "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/virtual-display.sh",
-  "src/tests/python/pulse_audio_peer.py",
+  "tests/unit/python/pulse_audio_peer.py",
   ".github/ci/expected-skips/linux-devcontainer.json",
   "!**/MacOS/**",
   "!**/*MacOS*",
   "!**/CoreAudio*",
   "!**/*.m",
-  "!src/tests/python/test_native_gui_appkit.py",
-  "!src/tests/python/test_native_ui_shell_macos.py",
-  "!src/tests/python/test_native_objective_c_*.py",
+  "!tests/unit/python/test_native_gui_appkit.py",
+  "!tests/unit/python/test_native_ui_shell_macos.py",
+  "!tests/unit/python/test_native_objective_c_*.py",
   ]
 
 [[shards]]
@@ -230,31 +254,36 @@ selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
 changed_paths = [
   "src/stdlib/GUI/**",
-  "packages/embedded-web/**",
+  "src/stdlib/UI/Native/WebView/**",
   "src/stdlib/UI/**",
   "src/stdlib/App/**",
   "src/stdlib/Tray/**",
   "src/stdlib/Audio/**",
   "src/stdlib/GPU/**",
-  "src/tests/native/**",
-  "src/tests/python/test_native_*.py",
-  "src/tests/python/test_headless_session.py",
-  "src/tests/python/test_build_safety.py",
+  "tests/native/**",
+  "tests/unit/python/test_native_*.py",
+  "tests/unit/python/test_headless_session.py",
+  "tests/unit/python/test_build_safety.py",
   "src/stdlib/Image/**",
-  "src/tests/python/native_ui_shell_fixtures.py",
-  "src/tests/python/linux_provider_fixtures.py",
-  "tools/ui/**",
-  "tools/NativeHeaderReader.cpp",
+  "tests/unit/python/native_ui_shell_fixtures.py",
+  "tests/unit/python/linux_provider_fixtures.py",
+  "tests/harness/build_wayland_preview.py",
+  "tests/harness/e40.py",
+  "tests/harness/gui_collection.py",
+  "tests/harness/gui_shards.py",
+  "tests/harness/session_evidence.py",
+  "tests/harness/status_notifier_watcher.py",
+  "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/virtual-display.sh",
-  "src/tests/python/pulse_audio_peer.py",
+  "tests/unit/python/pulse_audio_peer.py",
   ".github/ci/expected-skips/linux-devcontainer.json",
   "!**/MacOS/**",
   "!**/*MacOS*",
   "!**/CoreAudio*",
   "!**/*.m",
-  "!src/tests/python/test_native_gui_appkit.py",
-  "!src/tests/python/test_native_ui_shell_macos.py",
-  "!src/tests/python/test_native_objective_c_*.py",
+  "!tests/unit/python/test_native_gui_appkit.py",
+  "!tests/unit/python/test_native_ui_shell_macos.py",
+  "!tests/unit/python/test_native_objective_c_*.py",
   ]
 
 [[shards]]
@@ -269,31 +298,36 @@ selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
 changed_paths = [
   "src/stdlib/GUI/**",
-  "packages/embedded-web/**",
+  "src/stdlib/UI/Native/WebView/**",
   "src/stdlib/UI/**",
   "src/stdlib/App/**",
   "src/stdlib/Tray/**",
   "src/stdlib/Audio/**",
   "src/stdlib/GPU/**",
-  "src/tests/native/**",
-  "src/tests/python/test_native_*.py",
-  "src/tests/python/test_headless_session.py",
-  "src/tests/python/test_build_safety.py",
+  "tests/native/**",
+  "tests/unit/python/test_native_*.py",
+  "tests/unit/python/test_headless_session.py",
+  "tests/unit/python/test_build_safety.py",
   "src/stdlib/Image/**",
-  "src/tests/python/native_ui_shell_fixtures.py",
-  "src/tests/python/linux_provider_fixtures.py",
-  "tools/ui/**",
-  "tools/NativeHeaderReader.cpp",
+  "tests/unit/python/native_ui_shell_fixtures.py",
+  "tests/unit/python/linux_provider_fixtures.py",
+  "tests/harness/build_wayland_preview.py",
+  "tests/harness/e40.py",
+  "tests/harness/gui_collection.py",
+  "tests/harness/gui_shards.py",
+  "tests/harness/session_evidence.py",
+  "tests/harness/status_notifier_watcher.py",
+  "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/virtual-display.sh",
-  "src/tests/python/pulse_audio_peer.py",
+  "tests/unit/python/pulse_audio_peer.py",
   ".github/ci/expected-skips/linux-devcontainer.json",
   "!**/MacOS/**",
   "!**/*MacOS*",
   "!**/CoreAudio*",
   "!**/*.m",
-  "!src/tests/python/test_native_gui_appkit.py",
-  "!src/tests/python/test_native_ui_shell_macos.py",
-  "!src/tests/python/test_native_objective_c_*.py",
+  "!tests/unit/python/test_native_gui_appkit.py",
+  "!tests/unit/python/test_native_ui_shell_macos.py",
+  "!tests/unit/python/test_native_objective_c_*.py",
   ]
 
 [[shards]]
@@ -308,31 +342,36 @@ selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
 changed_paths = [
   "src/stdlib/GUI/**",
-  "packages/embedded-web/**",
+  "src/stdlib/UI/Native/WebView/**",
   "src/stdlib/UI/**",
   "src/stdlib/App/**",
   "src/stdlib/Tray/**",
   "src/stdlib/Audio/**",
   "src/stdlib/GPU/**",
-  "src/tests/native/**",
-  "src/tests/python/test_native_*.py",
-  "src/tests/python/test_headless_session.py",
-  "src/tests/python/test_build_safety.py",
+  "tests/native/**",
+  "tests/unit/python/test_native_*.py",
+  "tests/unit/python/test_headless_session.py",
+  "tests/unit/python/test_build_safety.py",
   "src/stdlib/Image/**",
-  "src/tests/python/native_ui_shell_fixtures.py",
-  "src/tests/python/linux_provider_fixtures.py",
-  "tools/ui/**",
-  "tools/NativeHeaderReader.cpp",
+  "tests/unit/python/native_ui_shell_fixtures.py",
+  "tests/unit/python/linux_provider_fixtures.py",
+  "tests/harness/build_wayland_preview.py",
+  "tests/harness/e40.py",
+  "tests/harness/gui_collection.py",
+  "tests/harness/gui_shards.py",
+  "tests/harness/session_evidence.py",
+  "tests/harness/status_notifier_watcher.py",
+  "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/virtual-display.sh",
-  "src/tests/python/pulse_audio_peer.py",
+  "tests/unit/python/pulse_audio_peer.py",
   ".github/ci/expected-skips/linux-devcontainer.json",
   "!**/MacOS/**",
   "!**/*MacOS*",
   "!**/CoreAudio*",
   "!**/*.m",
-  "!src/tests/python/test_native_gui_appkit.py",
-  "!src/tests/python/test_native_ui_shell_macos.py",
-  "!src/tests/python/test_native_objective_c_*.py",
+  "!tests/unit/python/test_native_gui_appkit.py",
+  "!tests/unit/python/test_native_ui_shell_macos.py",
+  "!tests/unit/python/test_native_objective_c_*.py",
   ]
 
 [[jobs]]
@@ -349,31 +388,36 @@ selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
 changed_paths = [
   "src/stdlib/GUI/**",
-  "packages/embedded-web/**",
+  "src/stdlib/UI/Native/WebView/**",
   "src/stdlib/UI/**",
   "src/stdlib/App/**",
   "src/stdlib/Tray/**",
   "src/stdlib/Audio/**",
   "src/stdlib/GPU/**",
-  "src/tests/native/**",
-  "src/tests/python/test_native_*.py",
-  "src/tests/python/test_headless_session.py",
-  "src/tests/python/test_build_safety.py",
+  "tests/native/**",
+  "tests/unit/python/test_native_*.py",
+  "tests/unit/python/test_headless_session.py",
+  "tests/unit/python/test_build_safety.py",
   "src/stdlib/Image/**",
-  "src/tests/python/native_ui_shell_fixtures.py",
-  "src/tests/python/linux_provider_fixtures.py",
-  "tools/ui/**",
-  "tools/NativeHeaderReader.cpp",
+  "tests/unit/python/native_ui_shell_fixtures.py",
+  "tests/unit/python/linux_provider_fixtures.py",
+  "tests/harness/build_wayland_preview.py",
+  "tests/harness/e40.py",
+  "tests/harness/gui_collection.py",
+  "tests/harness/gui_shards.py",
+  "tests/harness/session_evidence.py",
+  "tests/harness/status_notifier_watcher.py",
+  "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/virtual-display.sh",
-  "src/tests/python/pulse_audio_peer.py",
+  "tests/unit/python/pulse_audio_peer.py",
   ".github/ci/expected-skips/linux-devcontainer.json",
   "!**/MacOS/**",
   "!**/*MacOS*",
   "!**/CoreAudio*",
   "!**/*.m",
-  "!src/tests/python/test_native_gui_appkit.py",
-  "!src/tests/python/test_native_ui_shell_macos.py",
-  "!src/tests/python/test_native_objective_c_*.py",
+  "!tests/unit/python/test_native_gui_appkit.py",
+  "!tests/unit/python/test_native_ui_shell_macos.py",
+  "!tests/unit/python/test_native_objective_c_*.py",
   ]
 
 # E40 retains all 100-repetition bursts and the 600-second load in each row.
@@ -438,7 +482,7 @@ target = "test-shard-btrc"
 tiers = ["main", "extended", "release"]
 selected_tiers = { lane = "lane-linux" }
 changed_tiers = ["pr"]
-changed_paths = ["src/tests/btrc/**", "src/stdlib/**"]
+changed_paths = ["tests/unit/btrc/**", "src/stdlib/**"]
 
 [[shards]]
 job = "ci.yml/tests"
@@ -599,7 +643,7 @@ target = "macos-arm64"
 tiers = ["main", "extended", "release"]
 selected_tiers = { lane = "lane-macos" }
 changed_tiers = ["pr"]
-changed_paths = ["**/MacOS/**", "**/*.m", "tools/NativeHeaderReader.cpp", "src/tests/native/**", ".github/ci/expected-skips/macos-hosted.json"]
+changed_paths = ["**/MacOS/**", "**/*.m", "src/compiler/native_readers/NativeHeaderReader.cpp", "tests/native/**", ".github/ci/expected-skips/macos-hosted.json"]
 
 [[shards]]
 job = "macos.yml/native-bundle"
@@ -612,7 +656,7 @@ shard = "unit"
 target = "test-shard-unit"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr"]
-changed_paths = ["**/MacOS/**", "**/*.m", "tools/NativeHeaderReader.cpp", "src/tests/native/**", ".github/ci/expected-skips/macos-hosted.json"]
+changed_paths = ["**/MacOS/**", "**/*.m", "src/compiler/native_readers/NativeHeaderReader.cpp", "tests/native/**", ".github/ci/expected-skips/macos-hosted.json"]
 
 [[shards]]
 job = "macos.yml/tests"
@@ -674,13 +718,13 @@ changed_paths = [
   "**/Windows/**",
   "**/*.ps1",
   "src/devex/vscode/**",
-  "src/tests/native/win_compat*",
-  "src/tests/python/test_native_win_compat.py",
-  "src/tests/python/test_artifact_storage.py",
-  "src/tests/python/test_artifact_reparse.py",
-  "src/tests/python/test_btrcc_bundle_publication.py",
+  "tests/native/win_compat*",
+  "tests/unit/python/test_native_win_compat.py",
+  "tests/unit/python/test_artifact_storage.py",
+  "tests/unit/python/test_artifact_reparse.py",
+  "tests/unit/python/test_btrcc_bundle_publication.py",
   ".github/ci/expected-skips/windows.json",
-  "pyproject.toml",
+  "src/compiler/python/pyproject.toml",
 ]
 reports = ["skip-report"]
 
@@ -701,26 +745,26 @@ job = "win32-native-build"
 tiers = ["main", "extended", "release", "native-gui"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
-  "src/tests/python/test_native_win32_subclass.py",
-  "src/tests/python/test_native_com_windows.py",
-  "src/tests/python/test_regex_parity.py",
-  "src/tests/python/test_windows_posix_overlay.py",
-  "src/tests/python/test_windows_terminal.py",
-  "src/tests/python/windows_evidence_fixtures.py",
-  "src/tests/native/posix_matching/**",
-  "src/tests/native/terminal_windows/**",
-  "src/tests/strings/Regex*.btrc",
-  "src/tests/stdlib/PatternAny.btrc",
-  "src/tests/stdlib/Glob.btrc",
-  "src/tests/stdlib/Terminal.btrc",
-  "src/tests/python/test_windows_launch_seam.py",
-  "src/tests/python/test_windows_process.py",
-  "src/tests/native/windows_launch/**",
-  "src/tests/native/process_windows/**",
+  "tests/unit/python/test_native_win32_subclass.py",
+  "tests/unit/python/test_native_com_windows.py",
+  "tests/unit/python/test_regex_parity.py",
+  "tests/unit/python/test_windows_posix_overlay.py",
+  "tests/unit/python/test_windows_terminal.py",
+  "tests/unit/python/windows_evidence_fixtures.py",
+  "tests/native/posix_matching/**",
+  "tests/native/terminal_windows/**",
+  "tests/corpus/strings/Regex*.btrc",
+  "tests/corpus/stdlib/PatternAny.btrc",
+  "tests/corpus/stdlib/Glob.btrc",
+  "tests/corpus/stdlib/Terminal.btrc",
+  "tests/unit/python/test_windows_launch_seam.py",
+  "tests/unit/python/test_windows_process.py",
+  "tests/native/windows_launch/**",
+  "tests/native/process_windows/**",
   ".github/ci/target-applicability.toml",
   "src/compiler/**/native_imports.py",
   "src/compiler/**/NativeImports.btrc",
-  "src/runtime/windows/**",
+  "src/runtime/windows-posix/**",
   "src/stdlib/Callback.btrc",
   "src/stdlib/COM/**",
   "src/stdlib/Pattern.btrc",
@@ -728,26 +772,26 @@ changed_paths = [
   "src/stdlib/Terminal/**",
   "src/stdlib/Process.btrc",
   "src/stdlib/Windows/**",
-  "src/tests/stdlib/ChildProcess*.btrc",
-  "src/tests/stdlib/Process*.btrc",
-  "src/tests/stdlib/Shell*.btrc",
+  "tests/corpus/stdlib/ChildProcess*.btrc",
+  "tests/corpus/stdlib/Process*.btrc",
+  "tests/corpus/stdlib/Shell*.btrc",
   "src/stdlib/FileSystem/**",
   "src/stdlib/IO.btrc",
-  "src/tests/native/filesystem_windows/**",
-  "src/tests/python/test_windows_filesystem_handles.py",
+  "tests/native/filesystem_windows/**",
+  "tests/unit/python/test_windows_filesystem_handles.py",
   "src/stdlib/HTTP/**",
-  "src/tests/stdlib/Http*.btrc",
-  "src/tests/native/http_windows/**",
-  "src/tests/python/test_windows_http.py",
-  "src/tests/target_runner.py",
-  "tools/target_hosts/windows/**",
-  "src/tests/python/test_native_ui_shell_windows.py",
-  "src/tests/python/test_native_ui_conformance_windows.py",
-  "src/tests/native/gui/conformance/**",
+  "tests/corpus/stdlib/Http*.btrc",
+  "tests/native/http_windows/**",
+  "tests/unit/python/test_windows_http.py",
+  "tests/harness/target_runner.py",
+  "tests/targets/windows/**",
+  "tests/unit/python/test_native_ui_shell_windows.py",
+  "tests/unit/python/test_native_ui_conformance_windows.py",
+  "tests/native/gui/conformance/**",
   "src/stdlib/GUI/Shim/**",
-  "src/tests/python/native_ui_shell_fixtures.py",
-  "src/tests/native/gui/shell/*",
-  "src/tests/native/gui/shell/probes/windows/**",
+  "tests/unit/python/native_ui_shell_fixtures.py",
+  "tests/native/gui/shell/*",
+  "tests/native/gui/shell/probes/windows/**",
   "src/stdlib/GUI/*.btrc",
   "src/stdlib/GUI/btrc.toml",
   "src/stdlib/GUI/Windows/**",
@@ -769,26 +813,26 @@ runner = "windows-latest"
 tiers = ["main", "extended", "release", "native-gui"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
-  "src/tests/python/test_native_win32_subclass.py",
-  "src/tests/python/test_native_com_windows.py",
-  "src/tests/python/test_regex_parity.py",
-  "src/tests/python/test_windows_posix_overlay.py",
-  "src/tests/python/test_windows_terminal.py",
-  "src/tests/python/windows_evidence_fixtures.py",
-  "src/tests/native/posix_matching/**",
-  "src/tests/native/terminal_windows/**",
-  "src/tests/strings/Regex*.btrc",
-  "src/tests/stdlib/PatternAny.btrc",
-  "src/tests/stdlib/Glob.btrc",
-  "src/tests/stdlib/Terminal.btrc",
-  "src/tests/python/test_windows_launch_seam.py",
-  "src/tests/python/test_windows_process.py",
-  "src/tests/native/windows_launch/**",
-  "src/tests/native/process_windows/**",
+  "tests/unit/python/test_native_win32_subclass.py",
+  "tests/unit/python/test_native_com_windows.py",
+  "tests/unit/python/test_regex_parity.py",
+  "tests/unit/python/test_windows_posix_overlay.py",
+  "tests/unit/python/test_windows_terminal.py",
+  "tests/unit/python/windows_evidence_fixtures.py",
+  "tests/native/posix_matching/**",
+  "tests/native/terminal_windows/**",
+  "tests/corpus/strings/Regex*.btrc",
+  "tests/corpus/stdlib/PatternAny.btrc",
+  "tests/corpus/stdlib/Glob.btrc",
+  "tests/corpus/stdlib/Terminal.btrc",
+  "tests/unit/python/test_windows_launch_seam.py",
+  "tests/unit/python/test_windows_process.py",
+  "tests/native/windows_launch/**",
+  "tests/native/process_windows/**",
   ".github/ci/target-applicability.toml",
   "src/compiler/**/native_imports.py",
   "src/compiler/**/NativeImports.btrc",
-  "src/runtime/windows/**",
+  "src/runtime/windows-posix/**",
   "src/stdlib/Callback.btrc",
   "src/stdlib/COM/**",
   "src/stdlib/Pattern.btrc",
@@ -796,26 +840,26 @@ changed_paths = [
   "src/stdlib/Terminal/**",
   "src/stdlib/Process.btrc",
   "src/stdlib/Windows/**",
-  "src/tests/stdlib/ChildProcess*.btrc",
-  "src/tests/stdlib/Process*.btrc",
-  "src/tests/stdlib/Shell*.btrc",
+  "tests/corpus/stdlib/ChildProcess*.btrc",
+  "tests/corpus/stdlib/Process*.btrc",
+  "tests/corpus/stdlib/Shell*.btrc",
   "src/stdlib/FileSystem/**",
   "src/stdlib/IO.btrc",
-  "src/tests/native/filesystem_windows/**",
-  "src/tests/python/test_windows_filesystem_handles.py",
+  "tests/native/filesystem_windows/**",
+  "tests/unit/python/test_windows_filesystem_handles.py",
   "src/stdlib/HTTP/**",
-  "src/tests/stdlib/Http*.btrc",
-  "src/tests/native/http_windows/**",
-  "src/tests/python/test_windows_http.py",
-  "src/tests/target_runner.py",
-  "tools/target_hosts/windows/**",
-  "src/tests/python/test_native_ui_shell_windows.py",
-  "src/tests/python/test_native_ui_conformance_windows.py",
-  "src/tests/native/gui/conformance/**",
+  "tests/corpus/stdlib/Http*.btrc",
+  "tests/native/http_windows/**",
+  "tests/unit/python/test_windows_http.py",
+  "tests/harness/target_runner.py",
+  "tests/targets/windows/**",
+  "tests/unit/python/test_native_ui_shell_windows.py",
+  "tests/unit/python/test_native_ui_conformance_windows.py",
+  "tests/native/gui/conformance/**",
   "src/stdlib/GUI/Shim/**",
-  "src/tests/python/native_ui_shell_fixtures.py",
-  "src/tests/native/gui/shell/*",
-  "src/tests/native/gui/shell/probes/windows/**",
+  "tests/unit/python/native_ui_shell_fixtures.py",
+  "tests/native/gui/shell/*",
+  "tests/native/gui/shell/probes/windows/**",
   "src/stdlib/GUI/*.btrc",
   "src/stdlib/GUI/btrc.toml",
   "src/stdlib/GUI/Windows/**",
@@ -830,26 +874,26 @@ runner = "windows-11-arm"
 tiers = ["main", "extended", "release", "native-gui"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
-  "src/tests/python/test_native_win32_subclass.py",
-  "src/tests/python/test_native_com_windows.py",
-  "src/tests/python/test_regex_parity.py",
-  "src/tests/python/test_windows_posix_overlay.py",
-  "src/tests/python/test_windows_terminal.py",
-  "src/tests/python/windows_evidence_fixtures.py",
-  "src/tests/native/posix_matching/**",
-  "src/tests/native/terminal_windows/**",
-  "src/tests/strings/Regex*.btrc",
-  "src/tests/stdlib/PatternAny.btrc",
-  "src/tests/stdlib/Glob.btrc",
-  "src/tests/stdlib/Terminal.btrc",
-  "src/tests/python/test_windows_launch_seam.py",
-  "src/tests/python/test_windows_process.py",
-  "src/tests/native/windows_launch/**",
-  "src/tests/native/process_windows/**",
+  "tests/unit/python/test_native_win32_subclass.py",
+  "tests/unit/python/test_native_com_windows.py",
+  "tests/unit/python/test_regex_parity.py",
+  "tests/unit/python/test_windows_posix_overlay.py",
+  "tests/unit/python/test_windows_terminal.py",
+  "tests/unit/python/windows_evidence_fixtures.py",
+  "tests/native/posix_matching/**",
+  "tests/native/terminal_windows/**",
+  "tests/corpus/strings/Regex*.btrc",
+  "tests/corpus/stdlib/PatternAny.btrc",
+  "tests/corpus/stdlib/Glob.btrc",
+  "tests/corpus/stdlib/Terminal.btrc",
+  "tests/unit/python/test_windows_launch_seam.py",
+  "tests/unit/python/test_windows_process.py",
+  "tests/native/windows_launch/**",
+  "tests/native/process_windows/**",
   ".github/ci/target-applicability.toml",
   "src/compiler/**/native_imports.py",
   "src/compiler/**/NativeImports.btrc",
-  "src/runtime/windows/**",
+  "src/runtime/windows-posix/**",
   "src/stdlib/Callback.btrc",
   "src/stdlib/COM/**",
   "src/stdlib/Pattern.btrc",
@@ -857,26 +901,26 @@ changed_paths = [
   "src/stdlib/Terminal/**",
   "src/stdlib/Process.btrc",
   "src/stdlib/Windows/**",
-  "src/tests/stdlib/ChildProcess*.btrc",
-  "src/tests/stdlib/Process*.btrc",
-  "src/tests/stdlib/Shell*.btrc",
+  "tests/corpus/stdlib/ChildProcess*.btrc",
+  "tests/corpus/stdlib/Process*.btrc",
+  "tests/corpus/stdlib/Shell*.btrc",
   "src/stdlib/FileSystem/**",
   "src/stdlib/IO.btrc",
-  "src/tests/native/filesystem_windows/**",
-  "src/tests/python/test_windows_filesystem_handles.py",
+  "tests/native/filesystem_windows/**",
+  "tests/unit/python/test_windows_filesystem_handles.py",
   "src/stdlib/HTTP/**",
-  "src/tests/stdlib/Http*.btrc",
-  "src/tests/native/http_windows/**",
-  "src/tests/python/test_windows_http.py",
-  "src/tests/target_runner.py",
-  "tools/target_hosts/windows/**",
-  "src/tests/python/test_native_ui_shell_windows.py",
-  "src/tests/python/test_native_ui_conformance_windows.py",
-  "src/tests/native/gui/conformance/**",
+  "tests/corpus/stdlib/Http*.btrc",
+  "tests/native/http_windows/**",
+  "tests/unit/python/test_windows_http.py",
+  "tests/harness/target_runner.py",
+  "tests/targets/windows/**",
+  "tests/unit/python/test_native_ui_shell_windows.py",
+  "tests/unit/python/test_native_ui_conformance_windows.py",
+  "tests/native/gui/conformance/**",
   "src/stdlib/GUI/Shim/**",
-  "src/tests/python/native_ui_shell_fixtures.py",
-  "src/tests/native/gui/shell/*",
-  "src/tests/native/gui/shell/probes/windows/**",
+  "tests/unit/python/native_ui_shell_fixtures.py",
+  "tests/native/gui/shell/*",
+  "tests/native/gui/shell/probes/windows/**",
   "src/stdlib/GUI/*.btrc",
   "src/stdlib/GUI/btrc.toml",
   "src/stdlib/GUI/Windows/**",
@@ -886,7 +930,7 @@ changed_paths = [
 
 # The whole language and stdlib corpus on real Windows through both compilers
 # (CX-P1-07): a Linux runner cross-builds every applicable program for both
-# Windows rows (target-corpus-build, src/tests/target_runner.py
+# Windows rows (target-corpus-build, tests/harness/target_runner.py
 # --compile-only), then each Windows runner executes its own row's bundle
 # through the windows-native executor (target-corpus) and publishes the
 # per-frontend passed/failed/restricted/missing counts, its JUnit file and
@@ -901,8 +945,8 @@ tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
   "**/Windows/**",
-  "tools/target_hosts/windows/**",
-  "src/tests/target_runner.py",
+  "tests/targets/windows/**",
+  "tests/harness/target_runner.py",
   ".github/ci/target-applicability.toml",
 ]
 
@@ -922,8 +966,8 @@ tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
   "**/Windows/**",
-  "tools/target_hosts/windows/**",
-  "src/tests/target_runner.py",
+  "tests/targets/windows/**",
+  "tests/harness/target_runner.py",
   ".github/ci/target-applicability.toml",
 ]
 
@@ -938,8 +982,8 @@ tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
   "**/Windows/**",
-  "tools/target_hosts/windows/**",
-  "src/tests/target_runner.py",
+  "tests/targets/windows/**",
+  "tests/harness/target_runner.py",
   ".github/ci/target-applicability.toml",
 ]
 
@@ -954,7 +998,7 @@ reports = ["skip-report"]
 # JNI jobs run on the workflow's paths alone, and its scope job plans just
 # these. The whole language and stdlib corpus through both compilers
 # (CX-P1-09): target-corpus-build cross-builds every applicable program for
-# android-x86_64 with the pinned NDK (src/tests/target_runner.py
+# android-x86_64 with the pinned NDK (tests/harness/target_runner.py
 # --compile-only), target-corpus runs that bundle on a KVM x86_64 emulator of
 # the row's API through the android-emulator executor and publishes the
 # per-frontend passed/failed/restricted/missing counts, its JUnit file and its
@@ -972,9 +1016,9 @@ tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
   "**/Android/**",
-  "tools/target_hosts/android/**",
-  "tools/target_hosts/summary.py",
-  "src/tests/target_runner.py",
+  "tests/targets/android/**",
+  "tests/targets/summary.py",
+  "tests/harness/target_runner.py",
   ".github/ci/target-applicability.toml",
   ".github/workflows/host-android.yml",
 ]
@@ -986,9 +1030,9 @@ tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
   "**/Android/**",
-  "tools/target_hosts/android/**",
-  "tools/target_hosts/summary.py",
-  "src/tests/target_runner.py",
+  "tests/targets/android/**",
+  "tests/targets/summary.py",
+  "tests/harness/target_runner.py",
   ".github/ci/target-applicability.toml",
   ".github/workflows/host-android.yml",
 ]
@@ -1009,9 +1053,9 @@ tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
   "**/Android/**",
-  "tools/target_hosts/android/**",
-  "tools/target_hosts/summary.py",
-  "src/tests/target_runner.py",
+  "tests/targets/android/**",
+  "tests/targets/summary.py",
+  "tests/harness/target_runner.py",
   ".github/ci/target-applicability.toml",
   ".github/workflows/host-android.yml",
 ]
@@ -1028,9 +1072,9 @@ tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [
   "**/Android/**",
-  "tools/target_hosts/android/**",
-  "tools/target_hosts/summary.py",
-  "src/tests/target_runner.py",
+  "tests/targets/android/**",
+  "tests/targets/summary.py",
+  "tests/harness/target_runner.py",
   ".github/ci/target-applicability.toml",
   ".github/workflows/host-android.yml",
 ]

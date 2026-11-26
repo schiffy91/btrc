@@ -359,7 +359,7 @@ class NativeHeaderSession:
                     cached_response=group.get("response") if group.get("cache_hit") is True else None,
                 )
             return prepared
-        except (OSError, UnicodeError, ValueError, subprocess.TimeoutExpired):
+        except OSError, UnicodeError, ValueError, subprocess.TimeoutExpired:
             return {}
 
     @staticmethod
@@ -423,7 +423,7 @@ class NativeHeaderSession:
                 len(request.members) * request.STREAM_BYTES,
             )
             return output if output is not None and "\0" not in output else None
-        except (OSError, UnicodeError, ValueError):
+        except OSError, UnicodeError, ValueError:
             return None
 
 
