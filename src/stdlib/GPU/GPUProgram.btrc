@@ -1,12 +1,12 @@
-import Library.Callback;
 import Library.GPU.GPUCompletionPump;
 import Library.GPU.GPUComputeProgram;
 import Library.GPU.GPUDevice;
+import Library.GPU.GPUImageTexture;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.GPUUniformBuffer;
-import Library.GPU.GPUImageTexture;
 import Library.GPU.WebGPU;
-import Library.OwnedBuffer;
+import Library.Interop.Callback;
+import Library.Media.Realtime.OwnedBuffer;
 
 enum GPUProgramState {
 	GPU_PROGRAM_SHADER,
@@ -117,7 +117,7 @@ class GPUProgram implements ICallbackRegistration {
 		memset(&wgsl, 0, sizeof(WGPUShaderSourceWGSL));
 		wgsl.chain.sType = WGPUSType_ShaderSourceWGSL;
 		wgsl.code.data = sourceBytes.borrow();
-		wgsl.code.length = (size_t)source.len();
+		wgsl.code.length = (size_t)source.length;
 		WGPUShaderModuleDescriptor descriptor = {null};
 		descriptor.nextInChain = &wgsl.chain;
 		self._shader = wgpuDeviceCreateShaderModule(device, &descriptor);
@@ -178,14 +178,14 @@ class GPUProgram implements ICallbackRegistration {
 		WGPUFragmentState fragment = {null};
 		fragment.module = self._shader;
 		fragment.entryPoint.data = fragmentBytes.borrow();
-		fragment.entryPoint.length = (size_t)self._fragmentEntry.len();
+		fragment.entryPoint.length = (size_t)self._fragmentEntry.length;
 		fragment.targetCount = (size_t)1;
 		fragment.targets = &target;
 		WGPURenderPipelineDescriptor descriptor = {null};
 		descriptor.layout = self._pipelineLayout;
 		descriptor.vertex.module = self._shader;
 		descriptor.vertex.entryPoint.data = vertexBytes.borrow();
-		descriptor.vertex.entryPoint.length = (size_t)self._vertexEntry.len();
+		descriptor.vertex.entryPoint.length = (size_t)self._vertexEntry.length;
 		descriptor.fragment = &fragment;
 		descriptor.primitive.topology = WGPUPrimitiveTopology_TriangleList;
 		descriptor.primitive.frontFace = WGPUFrontFace_CCW;
@@ -210,7 +210,7 @@ class GPUProgram implements ICallbackRegistration {
 	}
 
 	class OwnedBuffer<char> nativeText(string value) {
-		var bytes = new OwnedBuffer<char>((size_t)value.len() + (size_t)1);
+		var bytes = new OwnedBuffer<char>((size_t)value.length + (size_t)1);
 		if (!bytes.opened()) { throw "Cannot allocate GPU shader text"; }
 		strcpy(bytes.borrow(), value);
 		return bytes;

@@ -1,9 +1,9 @@
-import Library.Callback;
 import Library.GPU.GPUCompletionPump;
-import Library.Image;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.WebGPU;
+import Library.Interop.Callback;
+import Library.Media.Image;
 
 enum GPUReadbackState {
 	GPU_READBACK_ENCODED,

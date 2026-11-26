@@ -1,5 +1,0 @@
-import Library.Image.EncodedImage;
-
-class SystemImageDecoder implements IEncodedImageDecoder {
-	public EncodedImageDecodeOutcome decode(Bytes encoded, EncodedImageDecodeLimits limits) { return SystemImageDecoderProvider.decode(encoded, limits); }
-}

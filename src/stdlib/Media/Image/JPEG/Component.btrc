@@ -1,0 +1,130 @@
+import ./Huffman.btrc;
+import ./Transform.btrc;
+
+class JPEGComponent {
+	public int id;
+	public int h;
+	public int v;
+	public int table;
+	public int columns;
+	public int rows;
+	public int predictor = 0;
+	public int dcTable;
+	public int acTable;
+	public int dcContext;
+	public Array<int> coefficients;
+	public Array<int> precision;
+	public Array<int> quant;
+	public JPEGHuffman dc;
+	public JPEGHuffman ac;
+	private Bytes samples;
+	private Array<unsigned short>? samples16 = null;
+	private bool lossless;
+	private bool wideLossless = false;
+	private int visibleWidth;
+	private int visibleHeight;
+	private int maxH;
+	private int maxV;
+
+	public void setRaster(int width, int height, int maxH, int maxV) {
+		self.visibleWidth = (width * self.h + maxH - 1) / maxH;
+		self.visibleHeight = (height * self.v + maxV - 1) / maxV;
+		self.maxH = maxH;
+		self.maxV = maxV;
+	}
+
+	// JPEG chroma samples are centered over their corresponding luma area.
+	// Two-fold expansion interpolates at quarter-sample offsets and extends
+	// the visible edges. Apply both dimensions before rounding.
+	public int expanded(int x, int y) {
+		var sx = x * self.h / self.maxH;
+		var sy = y * self.v / self.maxV;
+		var center = self.sample(sx, sy);
+		var horizontal = self.h * 2 == self.maxH && self.visibleWidth > 2;
+		var vertical = self.v * 2 == self.maxV;
+		if (!horizontal && !vertical) { return center; }
+		if ((self.h != self.maxH && !horizontal) || (self.v != self.maxV && !vertical)) { return center; }
+		var nx = sx + ((x & 1) == 0 ? -1 : 1);
+		var ny = sy + ((y & 1) == 0 ? -1 : 1);
+		nx = nx < 0 || nx >= self.visibleWidth ? sx : nx;
+		ny = ny < 0 || ny >= self.visibleHeight ? sy : ny;
+		if (!vertical) { return (3 * center + self.sample(nx, sy) + 1 + (x & 1)) >> 2; }
+		if (!horizontal) { return (3 * center + self.sample(sx, ny) + 1 + (y & 1)) >> 2; }
+		var column = 3 * center + self.sample(sx, ny);
+		var adjacent = 3 * self.sample(nx, sy) + self.sample(nx, ny);
+		return (3 * column + adjacent + 8 - (x & 1)) >> 4;
+	}
+
+	public JPEGComponent(int id, int h, int v, int table, int columns, int rows, bool lossless = false, bool wideLossless = false) {
+		self.id = id; self.h = h; self.v = v; self.table = table;
+		self.columns = columns; self.rows = rows;
+		self.lossless = lossless;
+		self.wideLossless = lossless && wideLossless;
+		if (self.wideLossless) { self.samples16 = JPEGComponent.sampleStore16(columns * rows); }
+		else if (lossless) { self.samples = JPEGComponent.sampleStore(columns * rows); }
+		else { self.coefficients = JPEGComponent.coefficientStore(columns * rows * 64); }
+		Array<int> precision = Array(64);
+		precision.fill(-1);
+		self.precision = precision;
+	}
+
+	class Array<unsigned short> sampleStore16(int count) {
+		Array<unsigned short> store = Array(count);
+		return store;
+	}
+
+	// Both planes grow with the image, so a failed allocation is thrown, not fatal.
+	class Array<int> coefficientStore(int count) {
+		Array<int> store = Array(count);
+		return store;
+	}
+
+	class Bytes sampleStore(int count) { return Bytes.zeros(count); }
+
+	public void reconstruct(JPEGTransform transform) {
+		self.samples = JPEGComponent.sampleStore(self.columns * self.rows * 64);
+		int qsteps[64];
+		for (int i = 0; i < 64; i++) { qsteps[i] = self.quant.get(i); }
+		int blockCoef[64];
+		unsigned char blockOut[64];
+		for (int block = 0; block < self.columns * self.rows; block++) {
+			var base = block * 64;
+			int last = 63;
+			while (last > 0 && self.coefficients.get(base + last) == 0) { last--; }
+			if (last == 0) {
+				// Only the DC term: every sample is the value both passes of
+				// the transform would give it.
+				var flat = ((long long)self.coefficients.get(base) * qsteps[0] + 4LL) >> 3;
+				int clamped = flat < -128 ? 0 : flat > 127 ? 255 : (int)flat + 128;
+				for (int i = 0; i < 64; i++) { self.samples.set(base + i, clamped); }
+				continue;
+			}
+			for (int i = 0; i < 64; i++) { blockCoef[i] = self.coefficients.get(base + i); }
+			transform.inverseBlock(blockOut, blockCoef, qsteps);
+			for (int i = 0; i < 64; i++) { self.samples.set(base + i, (int)blockOut[i]); }
+		}
+		Array<int> empty = Array(0);
+		self.coefficients = empty;
+	}
+
+	public void setLossless(int x, int y, int value) {
+		if (self.wideLossless) {
+			var s16 = self.samples16;
+			if (s16 == null) { throw "Missing 16-bit JPEG sample store"; }
+			s16.set(y * self.columns + x, (unsigned short)value);
+			return;
+		}
+		self.samples.set(y * self.columns + x, value);
+	}
+
+	public int sample(int x, int y) {
+		if (self.wideLossless) {
+			var s16 = self.samples16;
+			if (s16 == null) { throw "Missing 16-bit JPEG sample store"; }
+			return (int)s16.get(y * self.columns + x);
+		}
+		if (self.lossless) { return self.samples.get(y * self.columns + x); }
+		var base = ((y / 8) * self.columns + x / 8) * 64;
+		return self.samples.get(base + (y % 8) * 8 + x % 8);
+	}
+}

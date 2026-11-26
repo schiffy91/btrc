@@ -1,0 +1,188 @@
+/* Apple ImageIO provider for ImageCodec (macOS and iOS). */
+
+import Library.Media.Image.FloatImage;
+import Library.Media.Image.ImageCodec;
+import Library.Media.Image.Pixels;
+
+class ImageCodecProvider {
+	class bool supportsHEIC() { return true; }
+
+	class BtrcAppleBuffer copyBytesToBuffer(Bytes encoded) {
+		int total = encoded.length;
+		var buf = btrcAppleBufferAlloc((size_t)total);
+		if (buf == null) { throw "Apple ImageIO failed to allocate input buffer"; }
+		unsigned char chunk[4096];
+		for (int offset = 0; offset < total; offset += 4096) {
+			int count = total - offset;
+			if (count > 4096) { count = 4096; }
+			for (int i = 0; i < count; i++) { chunk[i] = (unsigned char)encoded.get(offset + i); }
+			if (btrcAppleBufferWriteRange(buf, (size_t)offset, chunk, (size_t)count) == 0) {
+				throw "Apple ImageIO failed to populate input buffer";
+			}
+		}
+		return buf;
+	}
+
+	class Bytes copyBufferToBytes(BtrcAppleBuffer buf) {
+		int len = (int)btrcAppleBufferLength(buf);
+		Bytes out = Bytes();
+		char chunk[4096];
+		for (int offset = 0; offset < len; offset += 4096) {
+			int count = len - offset;
+			if (count > 4096) { count = 4096; }
+			if (btrcAppleBufferReadRange(buf, (size_t)offset, (unsigned char*)chunk, (size_t)count) == 0) {
+				throw "Apple ImageIO failed to copy encoded bytes";
+			}
+			out.appendRaw(chunk, count);
+		}
+		return out;
+	}
+
+	class DecodedPhoto decodeLinear(Bytes encoded, int maxEdge, bool linearRec2020) {
+		if (encoded == null || encoded.length == 0) { throw "ImageCodec.decodeLinear received empty input"; }
+		var encodedBuf = ImageCodecProvider.copyBytesToBuffer(encoded);
+		var photo = btrcApplePhotoDecodeLinearBuffer(encodedBuf, maxEdge, linearRec2020 ? 1 : 0);
+		if (photo == null) { throw "Apple ImageIO failed to decode linear image"; }
+		int w = btrcApplePhotoWidth(photo);
+		int h = btrcApplePhotoHeight(photo);
+		if (w <= 0 || h <= 0) { throw "Apple ImageIO returned empty image dimensions"; }
+		FloatImage out = FloatImage(w, h);
+		int floatCount = w * h * 4;
+		float floatChunk[1024];
+		for (int offset = 0; offset < floatCount; offset += 1024) {
+			int count = floatCount - offset;
+			if (count > 1024) { count = 1024; }
+			if (btrcApplePhotoCopyFloatRange(photo, (size_t)offset, floatChunk, (size_t)count) == 0) {
+				throw "Apple ImageIO failed to copy decoded float pixels";
+			}
+			for (int i = 0; i < count; i++) { out.pixels.set(offset + i, floatChunk[i]); }
+		}
+		HDRGainMap? gainMap = null;
+		if (btrcApplePhotoHasGainMap(photo) != 0) {
+			int gw = btrcApplePhotoGainMapWidth(photo);
+			int gh = btrcApplePhotoGainMapHeight(photo);
+			double headroom = btrcApplePhotoGainMapHeadroom(photo);
+			int gmTotal = gw * gh;
+			Bytes gmBytes = Bytes();
+			char gmChunk[4096];
+			bool gmOk = true;
+			for (int offset = 0; offset < gmTotal; offset += 4096) {
+				int count = gmTotal - offset;
+				if (count > 4096) { count = 4096; }
+				if (btrcApplePhotoCopyGainMapRange(photo, (size_t)offset, (unsigned char*)gmChunk, (size_t)count) == 0) {
+					gmOk = false;
+					break;
+				}
+				gmBytes.appendRaw(gmChunk, count);
+			}
+			if (gmOk && gmBytes.length == gmTotal) {
+				gainMap = HDRGainMap(gw, gh, headroom, gmBytes);
+			}
+		}
+		return DecodedPhoto(out, btrcApplePhotoOriginalWidth(photo), btrcApplePhotoOriginalHeight(photo), btrcApplePhotoOrientation(photo), btrcApplePhotoIsWideGamut(photo) != 0, gainMap);
+	}
+
+	class Image decodeRGBA8(Bytes encoded, int maxEdge) {
+		if (encoded == null || encoded.length == 0) { throw "ImageCodec.decodeRGBA8 received empty input"; }
+		var encodedBuf = ImageCodecProvider.copyBytesToBuffer(encoded);
+		var photo = btrcApplePhotoDecodeRGBA8Buffer(encodedBuf, maxEdge);
+		if (photo == null) { throw "Apple ImageIO failed to decode RGBA8 image"; }
+		int w = btrcApplePhotoWidth(photo);
+		int h = btrcApplePhotoHeight(photo);
+		Image out = Image(w, h);
+		if (btrcApplePhotoCopyRGBA8(photo, out.data, (size_t)(w * h * 4)) == 0) {
+			throw "Apple ImageIO failed to copy decoded RGBA8 pixels";
+		}
+		return out;
+	}
+
+	class Bytes encode(FloatImage image, ImageExportFormat format, int quality) {
+		if (image == null || image.isEmpty()) { throw "ImageCodec.encode requires a non-empty FloatImage"; }
+		int formatCode = 0;
+		if (format == IMAGE_EXPORT_JPEG) { formatCode = 0; }
+		else if (format == IMAGE_EXPORT_HEIC) { formatCode = 1; }
+		else if (format == IMAGE_EXPORT_PNG) { formatCode = 2; }
+		else if (format == IMAGE_EXPORT_TIFF16) { formatCode = 3; }
+		else { throw "Unsupported ImageExportFormat"; }
+		double q = (double)quality / 100.0;
+		if (q < 0.01) { q = 0.01; }
+		if (q > 1.0) { q = 1.0; }
+		int floatCount = image.width * image.height * 4;
+		var floatBuf = btrcAppleFloatBufferAlloc((size_t)floatCount);
+		if (floatBuf == null) { throw "Apple ImageIO failed to allocate float buffer"; }
+		float floatChunk[1024];
+		for (int offset = 0; offset < floatCount; offset += 1024) {
+			int count = floatCount - offset;
+			if (count > 1024) { count = 1024; }
+			for (int i = 0; i < count; i++) { floatChunk[i] = image.pixels.get(offset + i); }
+			if (btrcAppleFloatBufferWriteRange(floatBuf, (size_t)offset, floatChunk, (size_t)count) == 0) {
+				throw "Apple ImageIO failed to populate float buffer";
+			}
+		}
+		var encoded = btrcAppleEncodeLinearBuffer(floatBuf, image.width, image.height, formatCode, q);
+		if (encoded == null) { throw "Apple ImageIO failed to encode image"; }
+		return ImageCodecProvider.copyBufferToBytes(encoded);
+	}
+
+	class Bytes fallbackSaliencyMask(Image image, int dstW, int dstH) {
+		Bytes out = Bytes.zeros(dstW * dstH);
+		if (image == null || image.isEmpty() || dstW <= 0 || dstH <= 0) { return out; }
+		/* Border-color contrast + center-weighted foreground saliency fallback. */
+		double br = 0.0;
+		double bg = 0.0;
+		double bb = 0.0;
+		int bCount = 0;
+		int stepX = image.width > 16 ? image.width / 16 : 1;
+		int stepY = image.height > 16 ? image.height / 16 : 1;
+		for (int x = 0; x < image.width; x += stepX) {
+			var t = image.pixel(x, 0);
+			var b = image.pixel(x, image.height - 1);
+			br += (double)t.red + (double)b.red;
+			bg += (double)t.green + (double)b.green;
+			bb += (double)t.blue + (double)b.blue;
+			bCount += 2;
+		}
+		for (int y = 0; y < image.height; y += stepY) {
+			var l = image.pixel(0, y);
+			var r = image.pixel(image.width - 1, y);
+			br += (double)l.red + (double)r.red;
+			bg += (double)l.green + (double)r.green;
+			bb += (double)l.blue + (double)r.blue;
+			bCount += 2;
+		}
+		if (bCount > 0) { br /= (double)bCount; bg /= (double)bCount; bb /= (double)bCount; }
+		for (int y = 0; y < dstH; y++) {
+			int sy = (int)((long long)y * (long long)image.height / (long long)dstH);
+			double ny = ((double)y + 0.5) / (double)dstH - 0.5;
+			for (int x = 0; x < dstW; x++) {
+				int sx = (int)((long long)x * (long long)image.width / (long long)dstW);
+				double nx = ((double)x + 0.5) / (double)dstW - 0.5;
+				var p = image.pixel(sx, sy);
+				double dr = ((double)p.red - br) / 255.0;
+				double dg = ((double)p.green - bg) / 255.0;
+				double db = ((double)p.blue - bb) / 255.0;
+				double dist = dr * dr + dg * dg + db * db;
+				double center = 1.0 - (nx * nx * 2.2 + ny * ny * 2.2);
+				if (center < 0.0) { center = 0.0; }
+				double score = (dist * 3.8 + center * 0.45);
+				double m = (score - 0.25) * 2.4;
+				if (m < 0.0) { m = 0.0; }
+				if (m > 1.0) { m = 1.0; }
+				out.set(y * dstW + x, (int)(m * 255.0 + 0.5));
+			}
+		}
+		return out;
+	}
+
+	class Bytes segmentForegroundMask(Image image, int dstW, int dstH) {
+		if (image == null || image.isEmpty() || dstW <= 0 || dstH <= 0) { return Bytes.zeros(0); }
+		var buf = btrcAppleSegmentForegroundMask(image.data, image.width, image.height, dstW, dstH);
+		if (buf != null) {
+			int len = (int)btrcAppleBufferLength(buf);
+			if (len == dstW * dstH) {
+				return ImageCodecProvider.copyBufferToBytes(buf);
+			}
+		}
+		return ImageCodecProvider.fallbackSaliencyMask(image, dstW, dstH);
+	}
+}

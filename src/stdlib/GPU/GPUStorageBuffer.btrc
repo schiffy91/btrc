@@ -1,9 +1,9 @@
-import Library.Array;
-import Library.Callback;
 import Library.GPU.GPUCompletionPump;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUReadback;
 import Library.GPU.WebGPU;
+import Library.Interop.Callback;
+import Library.Media.Realtime.OwnedBuffer;
 
 /* General-purpose GPU storage buffer (optionally copyable and uniform-bindable)
  * with typed host writes, zero-clear, and synchronous readbacks. */
@@ -49,7 +49,10 @@ class GPUStorageBuffer {
 		self.requireOpen();
 		if (dstByteOffset < 0 || (dstByteOffset % 4) != 0 || (data.length % 4) != 0 || (unsigned long long)dstByteOffset + (unsigned long long)data.length > self._byteCount) { throw "GPU storage buffer writeBytes offset or length is invalid"; }
 		if (data.length == 0) { return; }
-		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, (unsigned long long)dstByteOffset, data.data, (size_t)data.length);
+		OwnedBuffer<unsigned char> staging = OwnedBuffer((size_t)data.length);
+		if (!staging.opened()) { throw "Cannot allocate GPU storage staging buffer"; }
+		for (int i = 0; i < data.length; i++) { staging.set((size_t)i, data.get(i)); }
+		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, (unsigned long long)dstByteOffset, staging.borrow(), (size_t)data.length);
 	}
 
 	public void writeFloats(Array<float> data, int dstFloatOffset = 0) {
@@ -58,7 +61,10 @@ class GPUStorageBuffer {
 		unsigned long long byteSize = (unsigned long long)data.length * 4ULL;
 		if (dstFloatOffset < 0 || byteOffset + byteSize > self._byteCount) { throw "GPU storage buffer writeFloats exceeds buffer bounds"; }
 		if (data.length == 0) { return; }
-		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, byteOffset, data.data, (size_t)byteSize);
+		OwnedBuffer<float> staging = OwnedBuffer((size_t)data.length);
+		if (!staging.opened()) { throw "Cannot allocate GPU storage staging buffer"; }
+		for (int i = 0; i < data.length; i++) { staging.set((size_t)i, data.get(i)); }
+		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, byteOffset, staging.borrow(), (size_t)byteSize);
 	}
 
 	public void writeUints(Array<unsigned int> data, int dstUintOffset = 0) {
@@ -67,7 +73,10 @@ class GPUStorageBuffer {
 		unsigned long long byteSize = (unsigned long long)data.length * 4ULL;
 		if (dstUintOffset < 0 || byteOffset + byteSize > self._byteCount) { throw "GPU storage buffer writeUints exceeds buffer bounds"; }
 		if (data.length == 0) { return; }
-		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, byteOffset, data.data, (size_t)byteSize);
+		OwnedBuffer<unsigned int> staging = OwnedBuffer((size_t)data.length);
+		if (!staging.opened()) { throw "Cannot allocate GPU storage staging buffer"; }
+		for (int i = 0; i < data.length; i++) { staging.set((size_t)i, data.get(i)); }
+		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, byteOffset, staging.borrow(), (size_t)byteSize);
 	}
 
 	public void writeInts(Array<int> data, int dstIntOffset = 0) {
@@ -76,13 +85,17 @@ class GPUStorageBuffer {
 		unsigned long long byteSize = (unsigned long long)data.length * 4ULL;
 		if (dstIntOffset < 0 || byteOffset + byteSize > self._byteCount) { throw "GPU storage buffer writeInts exceeds buffer bounds"; }
 		if (data.length == 0) { return; }
-		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, byteOffset, data.data, (size_t)byteSize);
+		OwnedBuffer<int> staging = OwnedBuffer((size_t)data.length);
+		if (!staging.opened()) { throw "Cannot allocate GPU storage staging buffer"; }
+		for (int i = 0; i < data.length; i++) { staging.set((size_t)i, data.get(i)); }
+		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, byteOffset, staging.borrow(), (size_t)byteSize);
 	}
 
 	public void clearZero() {
 		self.requireOpen();
-		Array<unsigned char> zeros = Array((int)self._byteCount);
-		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, 0ULL, zeros.data, (size_t)self._byteCount);
+		OwnedBuffer<unsigned char> zeros = OwnedBuffer((size_t)self._byteCount);
+		if (!zeros.opened()) { throw "Cannot allocate GPU storage zero staging buffer"; }
+		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, 0ULL, zeros.borrow(), (size_t)self._byteCount);
 	}
 
 	private WGPUBuffer submitReadbackStaging() {
@@ -124,7 +137,7 @@ class GPUStorageBuffer {
 			const unsigned char* ptr = (const unsigned char*)wgpuBufferGetConstMappedRange(staging, (size_t)0, (size_t)self._byteCount);
 			if (ptr == null) { throw "GPU storage readback returned null mapped pointer"; }
 			Array<unsigned char> out = Array((int)self._byteCount);
-			memcpy(out.data, ptr, (size_t)self._byteCount);
+			for (int i = 0; i < (int)self._byteCount; i++) { out.set(i, ptr[i]); }
 			return out;
 		} finally {
 			if (mapped) { wgpuBufferUnmap(staging); }
@@ -138,7 +151,14 @@ class GPUStorageBuffer {
 		Array<unsigned char> raw = self.readbackBytes();
 		int count = raw.length / 4;
 		Array<float> out = Array(count);
-		memcpy(out.data, raw.data, (size_t)count * (size_t)4);
+		unsigned char buf[4];
+		for (int i = 0; i < count; i++) {
+			int base = i * 4;
+			buf[0] = raw.get(base); buf[1] = raw.get(base + 1); buf[2] = raw.get(base + 2); buf[3] = raw.get(base + 3);
+			float val = 0.0f;
+			memcpy(&val, buf, (size_t)4);
+			out.set(i, val);
+		}
 		return out;
 	}
 
@@ -146,7 +166,14 @@ class GPUStorageBuffer {
 		Array<unsigned char> raw = self.readbackBytes();
 		int count = raw.length / 4;
 		Array<unsigned int> out = Array(count);
-		memcpy(out.data, raw.data, (size_t)count * (size_t)4);
+		unsigned char buf[4];
+		for (int i = 0; i < count; i++) {
+			int base = i * 4;
+			buf[0] = raw.get(base); buf[1] = raw.get(base + 1); buf[2] = raw.get(base + 2); buf[3] = raw.get(base + 3);
+			unsigned int val = 0u;
+			memcpy(&val, buf, (size_t)4);
+			out.set(i, val);
+		}
 		return out;
 	}
 
@@ -154,7 +181,14 @@ class GPUStorageBuffer {
 		Array<unsigned char> raw = self.readbackBytes();
 		int count = raw.length / 4;
 		Array<int> out = Array(count);
-		memcpy(out.data, raw.data, (size_t)count * (size_t)4);
+		unsigned char buf[4];
+		for (int i = 0; i < count; i++) {
+			int base = i * 4;
+			buf[0] = raw.get(base); buf[1] = raw.get(base + 1); buf[2] = raw.get(base + 2); buf[3] = raw.get(base + 3);
+			int val = 0;
+			memcpy(&val, buf, (size_t)4);
+			out.set(i, val);
+		}
 		return out;
 	}
 

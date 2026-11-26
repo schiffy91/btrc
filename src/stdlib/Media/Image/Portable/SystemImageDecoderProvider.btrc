@@ -1,0 +1,5 @@
+import Library.Media.Image.PortableEncodedImageDecoder;
+
+class SystemImageDecoderProvider {
+	class EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits) { return PortableEncodedImageDecoder().decode(encoded, limits); }
+}

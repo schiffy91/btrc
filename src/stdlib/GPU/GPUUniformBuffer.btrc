@@ -1,13 +1,13 @@
-import Library.Array;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.WebGPU;
+import Library.Media.Realtime.OwnedBuffer;
 
 /* Mutable CPU parameters, immutable to each submitted frame. Separate draws
  * with different values need separate buffers; queue writes are not snapshots. */
 class GPUUniformBuffer {
 	private GPUDevice _device;
-	private Array<float>? _values = null;
+	private OwnedBuffer<float>? _values = null;
 	private int _count;
 	private unsigned long long _byteCount;
 	private WGPUBuffer _buffer = null;
@@ -21,7 +21,8 @@ class GPUUniformBuffer {
 		self._byteCount = ((unsigned long long)floatCount + 3ULL) / 4ULL * 16ULL;
 		WGPULimits limits = {null};
 		if (wgpuDeviceGetLimits(device.nativeDevice(), &limits) != WGPUStatus_Success || self._byteCount > limits.maxUniformBufferBindingSize || self._byteCount / 4ULL > (unsigned long long)INT_MAX) { throw "GPU uniform exceeds device limits"; }
-		Array<float> values = Array((int)(self._byteCount / 4ULL));
+		OwnedBuffer<float> values = OwnedBuffer((size_t)(self._byteCount / 4ULL));
+		if (!values.opened()) { throw "Cannot allocate GPU uniform staging"; }
 		self._values = values;
 		WGPUBufferDescriptor descriptor = {null};
 		descriptor.size = self._byteCount;
@@ -43,8 +44,8 @@ class GPUUniformBuffer {
 		if (index < 0 || index >= self._count) { throw "GPU uniform index is out of bounds"; }
 		if (self.recorded()) { throw "GPU uniform is referenced by an active frame"; }
 		var values = self._values;
-		if (values == null) { throw "GPU uniform is closed"; }
-		values.set(index, value);
+		if (values == null || !values.opened()) { throw "GPU uniform is closed"; }
+		values.set((size_t)index, value);
 	}
 
 	public void setAll(Array<float> source) {
@@ -52,15 +53,15 @@ class GPUUniformBuffer {
 		if (source.length > self._count) { throw "GPU uniform source exceeds capacity"; }
 		if (self.recorded()) { throw "GPU uniform is referenced by an active frame"; }
 		var values = self._values;
-		if (values == null) { throw "GPU uniform is closed"; }
-		for (int i = 0; i < source.length; i++) { values.set(i, source.get(i)); }
+		if (values == null || !values.opened()) { throw "GPU uniform is closed"; }
+		for (int i = 0; i < source.length; i++) { values.set((size_t)i, source.get(i)); }
 	}
 
 	public WGPUBuffer uploadNow() {
 		self.requireOpen();
 		var values = self._values;
-		if (values == null) { throw "GPU uniform is closed"; }
-		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, 0ULL, values.data, (size_t)self._byteCount);
+		if (values == null || !values.opened()) { throw "GPU uniform is closed"; }
+		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, 0ULL, values.borrow(), (size_t)self._byteCount);
 		return self._buffer;
 	}
 
@@ -75,8 +76,8 @@ class GPUUniformBuffer {
 			return self._buffer;
 		}
 		var values = self._values;
-		if (values == null) { throw "GPU uniform is closed"; }
-		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, 0ULL, values.data, (size_t)self._byteCount);
+		if (values == null || !values.opened()) { throw "GPU uniform is closed"; }
+		wgpuQueueWriteBuffer(self._device.nativeQueue(), self._buffer, 0ULL, values.borrow(), (size_t)self._byteCount);
 		self._recordedSurface = surface;
 		self._recordedFrame = surface.frameNumber();
 		return self._buffer;
@@ -84,7 +85,7 @@ class GPUUniformBuffer {
 
 	public void close() {
 		if (self._buffer != null) { wgpuBufferRelease(self._buffer); self._buffer = null; }
-		self._values = null;
+		if (self._values != null) { self._values.close(); self._values = null; }
 		self._recordedSurface = null;
 	}
 

@@ -1,0 +1,12 @@
+/* btrc standard library — Image
+ *
+ * Importing Library.Image provides deterministic RGBA pixels and the fixture
+ * codecs (Pixels), the provider-neutral encoded-image contract
+ * (EncodedImage), and BTRC's own DDS decoder. The system decoder,
+ * SystemImageDecoder, is imported on its own: on Apple systems it links
+ * ImageIO, and elsewhere it brings in BTRC's PNG and JPEG codecs, which are
+ * also importable directly as Library.Image.PNG and Library.Image.JPEG.
+ */
+import Library.Media.Image.DDSEncodedImageDecoder;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.Pixels;

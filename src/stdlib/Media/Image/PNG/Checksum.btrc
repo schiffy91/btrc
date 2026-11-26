@@ -1,0 +1,19 @@
+class PNGChecksum {
+	class unsigned int adler(Bytes bytes) {
+		unsigned int low = 1u;
+		unsigned int high = 0u;
+		int i = 0;
+		int len = bytes.length;
+		while (i < len) {
+			// 5552 additions cannot overflow 32 bits before the next reduction.
+			int stop = len - i > 5552 ? i + 5552 : len;
+			for (; i < stop; i++) {
+				low += (unsigned int)bytes.get(i);
+				high += low;
+			}
+			low %= 65521u;
+			high %= 65521u;
+		}
+		return (high << 16) | low;
+	}
+}

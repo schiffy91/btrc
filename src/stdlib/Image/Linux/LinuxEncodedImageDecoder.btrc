@@ -1,8 +1,0 @@
-import Library.Image.PortableEncodedImageDecoder;
-
-/* The Linux decoder under its earlier name. Linux decodes through BTRC's own
- * PNG and JPEG codecs, as every target without an operating-system image
- * codec does. */
-class LinuxEncodedImageDecoder extends PortableEncodedImageDecoder {
-	public LinuxEncodedImageDecoder() {}
-}

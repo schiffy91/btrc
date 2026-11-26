@@ -4,6 +4,12 @@ manifest-version = 1
 name = "btrc_stdlib_gpu"
 exports = ["GPUCommandBatch", "GPUCompletionPump", "GPUComputeProgram", "GPUDevice", "GPUImageTexture", "GPUOffscreenTarget", "GPUProgram", "GPUReadback", "GPUStorageBuffer", "GPUSurfaceRenderer", "GPUTexture", "GPUUniformBuffer", "WebGPU"]
 
+[dependencies]
+core = { path = "../Core" }
+media_image = { path = "../Media/Image" }
+media_realtime = { path = "../Media/Realtime" }
+interop_callback = { path = "../Interop/Callback" }
+
 [[native.pkg-config]]
 name = "wgpu-native"
 modules = ["WebGPU"]

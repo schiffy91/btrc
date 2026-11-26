@@ -1,0 +1,295 @@
+import Library.Media.Image.Pixels;
+
+import ./Scan.btrc;
+import ./Lossless.btrc;
+import ./ArithmeticScan.btrc;
+
+class JPEGLosslessPlane {
+	public int width;
+	public int height;
+	public int components;
+	public int precision;
+	/* Interleaved 16-bit samples: samples[(y * width + x) * components + c]. */
+	public Array<unsigned short> samples;
+
+	public JPEGLosslessPlane(int width, int height, int components, int precision, Array<unsigned short> samples) {
+		self.width = width;
+		self.height = height;
+		self.components = components;
+		self.precision = precision;
+		self.samples = samples;
+	}
+}
+
+class JPEGReader {
+	private Bytes bytes;
+	private JPEGBits input;
+	private Vector<JPEGComponent> planes = [];
+	private Array<Array<int>> quant;
+	private Array<JPEGHuffman> huffman;
+	private int width = 0;
+	private int height = 0;
+	private int maxH = 1;
+	private int maxV = 1;
+	private int columns = 0;
+	private int rows = 0;
+	private int restart = 0;
+	private int adobe = -1;
+	private JPEGConditioning conditioning;
+	private bool arithmetic = false;
+	private bool jfif = false;
+	private bool progressive = false;
+	private bool lossless = false;
+	private bool allowWideLossless = false;
+	private int samplePrecision = 8;
+	private int maxPixels;
+
+	public JPEGReader(Bytes bytes, int maxPixels) {
+		if (bytes == null || maxPixels <= 0) { throw "Invalid JPEG decode request"; }
+		self.bytes = bytes;
+		self.input = JPEGBits(bytes, 0);
+		self.maxPixels = maxPixels;
+		self.conditioning = JPEGConditioning();
+		Array<Array<int>> quant = Array(4);
+		Array<JPEGHuffman> huffman = Array(8);
+		self.quant = quant;
+		self.huffman = huffman;
+	}
+
+	private void frame(int p, int end, int marker) {
+		if (self.width != 0 || end - p < 6) { throw "Expected one JPEG frame"; }
+		self.lossless = marker == 0xc3;
+		self.samplePrecision = self.bytes.get(p);
+		int maxPrec = (self.allowWideLossless && self.lossless) ? 16 : 8;
+		if (self.samplePrecision > maxPrec || self.samplePrecision < (self.lossless ? 2 : 8)) { throw "Unsupported JPEG sample precision"; }
+		self.arithmetic = marker == 0xc9 || marker == 0xca;
+		self.progressive = marker == 0xc2 || marker == 0xca;
+		self.height = self.bytes.readU16BE(p + 1);
+		self.width = self.bytes.readU16BE(p + 3);
+		var count = self.bytes.get(p + 5);
+		bool validCount = false;
+		if (self.allowWideLossless && self.lossless) {
+			validCount = count >= 1 && count <= 4;
+		} else {
+			validCount = count == 1 || count == 3 || count == 4;
+		}
+		if (!validCount || end - p != 6 + count * 3) { throw "Unsupported JPEG component layout"; }
+		if (!Image.validDimensions(self.width, self.height) || self.width > self.maxPixels / self.height) { throw "JPEG exceeds pixel limit"; }
+		p += 6;
+		int blocks = 0;
+		for (int i = p; i < end; i += 3) {
+			var sampling = self.bytes.get(i + 1);
+			var h = sampling >> 4;
+			var v = sampling & 15;
+			if (h < 1 || h > 4 || v < 1 || v > 4 || self.bytes.get(i + 2) > 3) { throw "Invalid JPEG sampling factors or quantizer"; }
+			self.maxH = h > self.maxH ? h : self.maxH;
+			self.maxV = v > self.maxV ? v : self.maxV;
+			blocks += h * v;
+		}
+		var unit = self.lossless ? 1 : 8;
+		self.columns = (self.width + self.maxH * unit - 1) / (self.maxH * unit);
+		self.rows = (self.height + self.maxV * unit - 1) / (self.maxV * unit);
+		// Guard padded coefficient storage separately from the visible raster.
+		if (blocks > 10 || (long long)self.columns * self.rows * blocks * unit * unit > (self.lossless ? 1073741820LL : 134217728LL)) { throw "JPEG coefficient storage exceeds limit"; }
+		bool wide = self.lossless && self.samplePrecision > 8;
+		for (int i = p; i < end; i += 3) {
+			var id = self.bytes.get(i);
+			for other in self.planes { if (id == other.id) { throw "Duplicate JPEG component"; } }
+			var sampling = self.bytes.get(i + 1);
+			var h = sampling >> 4;
+			var v = sampling & 15;
+			self.planes.push(JPEGComponent(id, h, v, self.bytes.get(i + 2), self.columns * h, self.rows * v, self.lossless, wide));
+		}
+	}
+
+	private void quantizers(int p, int end) {
+		while (p < end) {
+			var spec = self.bytes.get(p);
+			p++;
+			var octets = 1 + (spec >> 4);
+			if ((spec & 15) > 3 || octets > 2 || end - p < 64 * octets) { throw "Invalid JPEG quantization table"; }
+			Array<int> steps = Array(64);
+			for (int i = 0; i < 64; i++) {
+				var value = octets == 1 ? self.bytes.get(p) : self.bytes.readU16BE(p);
+				if (value == 0) { throw "Zero JPEG quantization step"; }
+				steps.set(i, value);
+				p += octets;
+			}
+			self.quant.set(spec & 15, steps);
+		}
+	}
+
+	private void tables(int p, int end) {
+		while (p < end) {
+			if (end - p < 17) { throw "Truncated JPEG Huffman table"; }
+			var spec = self.bytes.get(p);
+			if ((spec & 0xec) != 0) { throw "Invalid JPEG Huffman table id"; }
+			var counts = self.bytes.slice(p + 1, p + 17);
+			int n = 0;
+			for (int i = 0; i < 16; i++) { n += counts.get(i); }
+			p += 17;
+			if (n > 256 || end - p < n) { throw "Invalid JPEG Huffman symbols"; }
+			self.huffman.set((spec >> 4) * 4 + (spec & 3), JPEGHuffman(counts, self.bytes.slice(p, p + n)));
+			p += n;
+		}
+	}
+
+	private void scan(int p, int end) {
+		if (self.width == 0 || end - p < 4) { throw "Missing JPEG frame"; }
+		var count = self.bytes.get(p);
+		if (count < 1 || count > self.planes.length || end - p != 4 + 2 * count) { throw "Invalid JPEG scan header"; }
+		var start = self.bytes.get(end - 3);
+		var last = self.bytes.get(end - 2);
+		var approx = self.bytes.get(end - 1);
+		var high = approx >> 4;
+		var low = approx & 15;
+		if (self.lossless) {
+			if (start < 1 || start > 7 || last != 0 || high != 0 || low >= self.samplePrecision) { throw "Invalid lossless JPEG scan"; }
+		} else if (self.progressive) {
+			if (start > last || last > 63 || (start == 0 && last != 0) || (start != 0 && count != 1) || low > 13 || (high != 0 && high != low + 1)) { throw "Invalid progressive JPEG scan"; }
+		} else if (start != 0 || last != 63 || approx != 0) { throw "Invalid sequential JPEG scan"; }
+		Vector<JPEGComponent> scan = [];
+		for (int i = 0; i < count; i++) {
+			var id = self.bytes.get(p + 1 + 2 * i);
+			var spec = self.bytes.get(p + 2 + 2 * i);
+			if ((spec & 0xcc) != 0) { throw "Invalid JPEG scan table"; }
+			for plane in self.planes {
+				if (plane.id != id) { continue; }
+				if (self.lossless) {
+					if (plane.precision.get(0) >= 0 || (spec & 15) != 0) { throw "Invalid lossless JPEG component"; }
+					plane.dc = self.huffman.get(spec >> 4);
+					if (plane.dc == null) { throw "Missing JPEG difference table"; }
+					plane.precision.set(0, low);
+					scan.push(plane);
+					continue;
+				}
+				for (int k = start; k <= last; k++) {
+					if (plane.precision.get(k) != (high == 0 ? -1 : high)) { throw "Out-of-order JPEG scan"; }
+					plane.precision.set(k, low);
+				}
+				plane.dcTable = spec >> 4;
+				plane.acTable = spec & 15;
+				plane.dc = self.huffman.get(plane.dcTable);
+				plane.ac = self.huffman.get(4 + plane.acTable);
+				if (plane.quant == null) { plane.quant = self.quant.get(plane.table); }
+				if (plane.quant == null || (!self.arithmetic && ((start == 0 && high == 0 && plane.dc == null) || (last > 0 && plane.ac == null)))) { throw "Missing JPEG coding table"; }
+				scan.push(plane);
+			}
+		}
+		if (scan.length != count) { throw "Unknown JPEG scan component"; }
+		var first = scan.get(0);
+		if (self.lossless) {
+			var columns = count == 1 ? (self.width * first.h + self.maxH - 1) / self.maxH : self.columns;
+			var rows = count == 1 ? (self.height * first.v + self.maxV - 1) / self.maxV : self.rows;
+			JPEGLossless(self.input, self.samplePrecision, start, low).decode(scan, columns, rows, self.restart);
+			return;
+		}
+		var columns = count == 1 ? (self.width * first.h + self.maxH * 8 - 1) / (self.maxH * 8) : self.columns;
+		var rows = count == 1 ? (self.height * first.v + self.maxV * 8 - 1) / (self.maxV * 8) : self.rows;
+		JPEGArithmeticScan? arithmetic = null;
+		if (self.arithmetic) { arithmetic = JPEGArithmeticScan(self.input, self.conditioning); }
+		JPEGScan(self.input, start, last, high, low).decode(scan, columns, rows, self.restart, arithmetic);
+	}
+
+	private Image raster() {
+		if (self.planes.isEmpty()) { throw "Missing JPEG frame"; }
+		var transform = JPEGTransform();
+		for plane in self.planes {
+			if (plane.precision.get(0) < 0 || (!self.lossless && plane.quant == null)) { throw "Missing JPEG component scan"; }
+			if (!self.lossless) { plane.reconstruct(transform); }
+			plane.setRaster(self.width, self.height, self.maxH, self.maxV);
+		}
+		var image = Image.tryCreate(self.width, self.height);
+		if (image == null) { throw "Could not allocate JPEG raster"; }
+		var count = self.planes.length;
+		var rgb = count == 3 && !self.jfif && (self.adobe == 0 || (self.adobe < 0 && self.planes.get(0).id == 82 && self.planes.get(1).id == 71 && self.planes.get(2).id == 66));
+		// The planes are looked up once: a lookup per sample costs more than the sample.
+		var one = self.planes.get(0);
+		var two = count > 1 ? self.planes.get(1) : one;
+		var three = count > 1 ? self.planes.get(2) : one;
+		var four = count == 4 ? self.planes.get(3) : one;
+		for (int y = 0; y < self.height; y++) {
+			for (int x = 0; x < self.width; x++) {
+				var r = one.expanded(x, y);
+				var g = r;
+				var b = r;
+				if (count > 1) {
+					var second = two.expanded(x, y);
+					var third = three.expanded(x, y);
+					if (rgb || (count == 4 && self.adobe != 2)) { g = second; b = third; }
+					else {
+						var luminance = r;
+						r = JPEGTransform.clipped(luminance + ((91881 * (third - 128) + 32768) >> 16));
+						g = JPEGTransform.clipped(luminance + ((-22554 * (second - 128) - 46802 * (third - 128) + 32768) >> 16));
+						b = JPEGTransform.clipped(luminance + ((116130 * (second - 128) + 32768) >> 16));
+					}
+					if (count == 4) {
+						var black = four.expanded(x, y);
+						if (self.adobe == 2 || self.adobe < 0) { r = 255-r; g = 255-g; b = 255-b; }
+						if (self.adobe < 0) { black = 255-black; }
+						r = (r * black + 127) / 255;
+						g = (g * black + 127) / 255;
+						b = (b * black + 127) / 255;
+					}
+				}
+				image.setRGBA(x, y, r, g, b);
+			}
+		}
+		return image;
+	}
+
+	private JPEGLosslessPlane losslessPlane() {
+		if (self.planes.isEmpty() || !self.lossless) { throw "Expected lossless JPEG frame"; }
+		int count = self.planes.length;
+		for plane in self.planes {
+			if (plane.precision.get(0) < 0) { throw "Missing lossless JPEG component scan"; }
+		}
+		Array<unsigned short> out = Array(self.width * self.height * count);
+		for (int y = 0; y < self.height; y++) {
+			for (int x = 0; x < self.width; x++) {
+				int base = (y * self.width + x) * count;
+				for (int c = 0; c < count; c++) {
+					var plane = self.planes.get(c);
+					out.set(base + c, (unsigned short)plane.sample(x, y));
+				}
+			}
+		}
+		return JPEGLosslessPlane(self.width, self.height, count, self.samplePrecision, out);
+	}
+
+	private void parseStream() {
+		if (self.input.marker() != 0xd8) { throw "Invalid JPEG signature"; }
+		while (self.input.pos < self.bytes.length) {
+			var marker = self.input.marker();
+			if (marker == 0xd9) { return; }
+			var pos = self.input.pos;
+			if (self.bytes.length - pos < 2) { throw "Truncated JPEG segment"; }
+			var size = self.bytes.readU16BE(pos);
+			if (size < 2 || size > self.bytes.length - pos) { throw "Invalid JPEG segment length"; }
+			var p = pos + 2;
+			var end = pos + size;
+			self.input.pos = end;
+			if (marker == 0xc0 || marker == 0xc1 || marker == 0xc2 || marker == 0xc3 || marker == 0xc9 || marker == 0xca) { self.frame(p, end, marker); }
+			else if (marker == 0xdb) { self.quantizers(p, end); }
+			else if (marker == 0xcc) { self.conditioning.define(self.bytes, p, end); }
+			else if (marker == 0xc4) { self.tables(p, end); }
+			else if (marker == 0xda) { self.scan(p, end); }
+			else if (marker == 0xdd && size == 4) { self.restart = self.bytes.readU16BE(p); }
+			else if (marker == 0xe0 && end - p >= 14 && self.bytes.readU32BE(p) == 0x4a464946u && self.bytes.get(p + 4) == 0) { self.jfif = true; }
+			else if (marker == 0xee && end - p >= 12 && self.bytes.readU32BE(p) == 0x41646f62 && self.bytes.get(p + 4) == 101) { self.adobe = self.bytes.get(p + 11); }
+			else if (marker != 0xfe && (marker < 0xe0 || marker > 0xef)) { throw "Unsupported JPEG coding process"; }
+		}
+		throw "Missing JPEG end marker";
+	}
+
+	public Image decode() {
+		self.parseStream();
+		return self.raster();
+	}
+
+	public JPEGLosslessPlane decodeLossless16() {
+		self.allowWideLossless = true;
+		self.parseStream();
+		return self.losslessPlane();
+	}
+}

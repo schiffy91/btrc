@@ -1,0 +1,11 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_media_transport"
+exports = ["RealtimeClipPractice", "RealtimeClipTransport"]
+
+[dependencies]
+core = { path = "../../Core" }
+media_realtime = { path = "../Realtime" }
+media_audio = { path = "../Audio" }
+interop_callback = { path = "../../Interop/Callback" }

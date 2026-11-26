@@ -1,10 +1,7 @@
 /* btrc standard library: structured assertions, isolated test directories, and test suites. */
 
-import Library.Bytes;
-import Library.Console;
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Terminal.Console;
 
 class Expect {
 	public Expect() {}
@@ -68,8 +65,8 @@ class Expect {
 			}
 			return;
 		}
-		if (!actual.equals(expected)) {
-			string detail = f"expected {expected.len} bytes ({expected.toHex()}), got {actual.len} bytes ({actual.toHex()})";
+		if (actual != expected) {
+			string detail = f"expected {expected.length} bytes ({expected.toHex()}), got {actual.length} bytes ({actual.toHex()})";
 			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
 		}
 	}
@@ -267,10 +264,10 @@ class TestSuite {
 			}
 		}
 		if (failures > 0) {
-			Console.error(f"FAILED: {self.name} ({failures} of {self.cases.len} failed)");
+			Console.error(f"FAILED: {self.name} ({failures} of {self.cases.length} failed)");
 			return 1;
 		}
-		Console.log(f"PASS: {self.name} ({self.cases.len} cases)");
+		Console.log(f"PASS: {self.name} ({self.cases.length} cases)");
 		return 0;
 	}
 }
