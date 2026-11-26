@@ -1,6 +1,5 @@
 // Vector.reduce edge cases with arrow-lambda reducers:
 // empty vector returns the init unchanged; single element folds once.
-import Library.Vector;
 
 #include <assert.h>
 

@@ -10,7 +10,7 @@
  * redirect. A 1xx interim response is skipped. The body is whatever
  * Content-Length or chunked framing delimits, or everything up to the end of
  * the stream when the response names neither. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Net.HTTP.HTTPFraming;

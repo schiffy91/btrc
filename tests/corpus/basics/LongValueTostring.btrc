@@ -7,13 +7,13 @@ int main() {
 
 	// long long.toString()
 	string s = big.toString();
-	assert(s.len() == 10);
+	assert(s.length == 10);
 	assert(s[0] == '9');
 
 	// a smaller long round-trips through toString
 	long mid = 1234567890;
 	string ms = mid.toString();
-	assert(ms.len() == 10);
+	assert(ms.length == 10);
 	assert(ms[0] == '1');
 
 	print("PASS: test_long_value_tostring");

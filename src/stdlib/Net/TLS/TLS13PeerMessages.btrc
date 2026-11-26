@@ -1,7 +1,7 @@
 /* The record layer can split a handshake message over records or coalesce
  * several messages in a record. Preserve its exact handshake encoding for
  * the transcript. The 1 MiB limit accommodates the supported bounded chain. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 
 import ./X509Certificate.btrc;

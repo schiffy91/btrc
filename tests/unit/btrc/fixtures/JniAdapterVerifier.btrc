@@ -2,7 +2,6 @@
  * compiler's JavaAdapterValidator. Each case breaks one clause of a
  * well-formed adapter; tests/unit/python/test_jni_adapter_verifier.py builds
  * the same cases for the reference compiler and expects the same messages. */
-import Library.Vector;
 
 import ../../../../src/compiler/btrc/ir/Model.btrc;
 import ../../../../src/compiler/btrc/ir/optimization/Cleanup.btrc;

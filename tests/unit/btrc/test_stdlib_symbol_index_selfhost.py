@@ -9,7 +9,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 STDLIB = REPO / "src/stdlib"
-PROGRAM = "int main() { Vector<int> values = [1, 2]; return values.len == 2 ? 0 : 1; }\n"
+PROGRAM = 'int main() { return Glob.matches("a*", "abc") ? 0 : 1; }\n'
 
 
 def _stdlib_copy(home: Path) -> Path:
@@ -42,20 +42,21 @@ def test_selfhost_consults_the_index_when_current_and_parses_when_stale(immutabl
     index = root / "btrc.symbols"
     lines = index.read_text(encoding="utf-8").split("\n")
     assert lines[0].startswith("btrc-symbols 1 ")
-    assert any(line.startswith("Vector\t") for line in lines)
+    assert any(line.startswith("Glob\t") for line in lines)
 
-    # Strict imports reject an unimported stdlib symbol the index attributes to Vector.btrc.
+    # Strict imports reject an unimported stdlib symbol the index attributes to Glob.btrc.
     pristine = _visibility_failure(immutable_btrcc, home, tmp_path)
-    assert "Vector" in pristine and "Vector.btrc" in pristine
+    assert "Glob" in pristine and "Glob.btrc" in pristine
 
     # Dropping that attribution from a current index changes the verdict: the index was consulted.
-    index.write_text("\n".join(line for line in lines if not line.startswith("Vector\t")), encoding="utf-8")
-    assert _visibility_failure(immutable_btrcc, home, tmp_path) == ""
+    index.write_text("\n".join(line for line in lines if not line.startswith("Glob\t")), encoding="utf-8")
+    without_attribution = _visibility_failure(immutable_btrcc, home, tmp_path)
+    assert without_attribution != pristine and "Glob.btrc" not in without_attribution
 
     # A stale digest is ignored: the compiler parses the modules and finds the owner again.
     stale = lines[0].replace(lines[0].split(" ")[2][:8], "00000000")
     index.write_text(
-        "\n".join([stale, *[line for line in lines[1:] if not line.startswith("Vector\t")]]), encoding="utf-8"
+        "\n".join([stale, *[line for line in lines[1:] if not line.startswith("Glob\t")]]), encoding="utf-8"
     )
     assert _visibility_failure(immutable_btrcc, home, tmp_path) == pristine
 

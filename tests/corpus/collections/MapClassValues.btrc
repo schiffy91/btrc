@@ -1,6 +1,5 @@
 /* Map whose VALUES are class instances: store, look up, and method-call the
  * retrieved object. Exercises has() on present and absent keys. */
-import Library.Map;
 
 #include <assert.h>
 #include <stdio.h>
@@ -24,12 +23,12 @@ int main() {
 	assert(m.has("a"));
 	assert(m.has("b"));
 	assert(!m.has("c"));
-	assert(m.size() == 2);
+	assert(m.length == 2);
 
 	/* overwriting a key replaces the stored instance */
 	m.put("a", new Box(11));
 	assert(m.get("a").v == 11);
-	assert(m.size() == 2);
+	assert(m.length == 2);
 
 	m.free();
 	printf("PASS: test_map_class_values\n");

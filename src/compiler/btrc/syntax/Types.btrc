@@ -1,7 +1,5 @@
 /* TypeExpr shape transformations and callable signature construction. */
 
-import Library.Vector;
-
 import ../generated/ast/Node.btrc;
 
 class TypeShape {
@@ -66,7 +64,7 @@ class TypeShape {
 	class Node copyTree(Node typeExpr) {
 		Vector<Node> genericArgs = [];
 		int index = 0;
-		while (index < typeExpr.genericArgs().len) {
+		while (index < typeExpr.genericArgs().length) {
 			genericArgs.push(TypeShape.copyTree(typeExpr.genericArgs().get(index)));
 			index++;
 		}
@@ -185,7 +183,7 @@ class TypeComposition {
 	}
 
 	class bool isSemanticScalarString(Node? typeExpr) {
-		if (typeExpr == null || typeExpr.base != "string" || typeExpr.genericArgs().len > 0 || typeExpr.isArray) {
+		if (typeExpr == null || typeExpr.base != "string" || typeExpr.genericArgs().length > 0 || typeExpr.isArray) {
 			return false;
 		}
 		int depth = typeExpr.pointerDepth;
@@ -205,7 +203,7 @@ class CallableSignature {
 		callable.base = "__fn_ptr";
 		callable.genericArgsMut().push(CallableSignature.component(declaration.returnType));
 		int index = 0;
-		while (index < declaration.params().len) {
+		while (index < declaration.params().length) {
 			callable.genericArgsMut().push(CallableSignature.component(declaration.params().get(index).type));
 			index++;
 		}

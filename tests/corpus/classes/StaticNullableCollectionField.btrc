@@ -1,4 +1,3 @@
-import Library.Vector;
 
 /* A static managed field may start as null: the reference and self-hosted
  * compilers both treat a null initializer as C static storage, while a
@@ -16,7 +15,7 @@ class Registry {
 
 	class int count() {
 		Vector<string>? current = Registry.names;
-		return current == null ? 0 : current.len;
+		return current == null ? 0 : current.length;
 	}
 
 	class string at(int index) {

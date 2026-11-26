@@ -10,10 +10,10 @@
  * nodes, attaching needs root). Other rows report `USBHost.supported()` false
  * and fail every operation. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBIP;
-import Library.Net.Sockets.Sockets;
+import Library.Net.Sockets;
 
 class USBHost {
 	/* Whether this target can open devices and attach USB/IP ones. */

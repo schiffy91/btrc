@@ -2,12 +2,14 @@
  * client. Every connected descriptor is nonblocking and close-on-exec.
  * MSG_NOSIGNAL keeps a write to a closed peer from signalling the process. */
 
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
 import Library.Interop.DBus.DBusAddress;
 import Library.Interop.DBus.DBusMessage;
 import Library.System.FileSystem.IO;
 import Library.System.Platform;
-import Library.System.Process;
 
 /* Construction unwinding can detach managed child objects before cleanup
  * hooks run. Keep the kernel descriptors with the hook that closes them. */
@@ -31,6 +33,86 @@ class DBusReceivedDescriptors implements IDBusDescriptors {
 	}
 
 	public void __del__() { self.clear(); }
+}
+
+class DBusHelperProcess {
+	class char* copyEntry(string value) {
+		if (value == null) { return NULL; }
+		size_t length = strlen(value);
+		char* result = (char*)malloc(length + (size_t)1);
+		if (result == NULL) { return NULL; }
+		memcpy(result, value, length + (size_t)1);
+		return result;
+	}
+
+	class void freeStrings(char** entries) {
+		if (entries == NULL) { return; }
+		int index = 0;
+		while (entries[index] != NULL) {
+			free(entries[index]);
+			index++;
+		}
+		free(entries);
+	}
+
+	class char** buildArguments(string executable, Vector<string> arguments) {
+		if (executable == null || arguments == null || arguments.length < 0) { return NULL; }
+		size_t length = (size_t)arguments.length;
+		size_t maximumCount = (size_t)(-1) / sizeof(char*);
+		if (maximumCount < (size_t)2 || length > maximumCount - (size_t)2) { return NULL; }
+		char** result = (char**)calloc(length + (size_t)2, sizeof(char*));
+		if (result == NULL) { return NULL; }
+		result[0] = DBusHelperProcess.copyEntry(executable);
+		if (result[0] == NULL) { DBusHelperProcess.freeStrings(result); return NULL; }
+		for (int index = 0; index < arguments.length; index++) {
+			result[index + 1] = DBusHelperProcess.copyEntry(arguments.get(index));
+			if (result[index + 1] == NULL) { DBusHelperProcess.freeStrings(result); return NULL; }
+		}
+		result[arguments.length + 1] = NULL;
+		return result;
+	}
+
+	class char** buildEnvironment() {
+		char** env = btrcDBusEnviron();
+		if (env == NULL) { return NULL; }
+		int count = 0;
+		while (env[count] != NULL) {
+			if (count == 2147483646) { return NULL; }
+			count++;
+		}
+		char** result = (char**)calloc((size_t)count + (size_t)1, sizeof(char*));
+		if (result == NULL) { return NULL; }
+		for (int i = 0; i < count; i++) {
+			result[i] = DBusHelperProcess.copyEntry(env[i]);
+			if (result[i] == NULL) { DBusHelperProcess.freeStrings(result); return NULL; }
+		}
+		result[count] = NULL;
+		return result;
+	}
+
+	class string joinPath(string left, string right) {
+		if (left.isEmpty()) { return Strings.copy(right); }
+		if (left.endsWith("/")) { return left + right; }
+		return left + "/" + right;
+	}
+
+	class string resolveExecutable(string executable) {
+		if (executable.isEmpty()) { return ""; }
+		string working = Platform.currentDirectory();
+		if (working.isEmpty()) { return ""; }
+		if (executable.contains("/")) {
+			return executable[0] == '/' ? Strings.copy(executable) : DBusHelperProcess.joinPath(working, executable);
+		}
+		string pathValue = Environment.get("PATH", "/usr/bin:/bin");
+		if (pathValue.isEmpty()) { pathValue = "/usr/bin:/bin"; }
+		for directory in Strings.split(pathValue, ":") {
+			string base = directory.isEmpty() ? working : directory;
+			if (base[0] != '/') { base = DBusHelperProcess.joinPath(working, base); }
+			string candidate = DBusHelperProcess.joinPath(base, executable);
+			if (access(candidate, X_OK) == 0) { return candidate; }
+		}
+		return "";
+	}
 }
 
 class DBusTransportProvider {
@@ -67,9 +149,9 @@ class DBusTransportProvider {
 	class bool userBusAvailable() {
 		string directory = Environment.get("XDG_RUNTIME_DIR", "");
 		struct stat status;
-		if (directory.isEmpty() || stat(directory, &status) != 0 || !S_ISDIR(status.st_mode) || (unsigned long long)status.st_uid != (unsigned long long)geteuid()) { return false; }
+		if (directory.isEmpty() || stat(directory, &status) != 0 || btrcDBusStatIsDir(&status) == 0 || btrcDBusStatUid(&status) != (unsigned long long)geteuid()) { return false; }
 		string socketPath = directory + "/bus";
-		return stat(socketPath, &status) == 0 && S_ISSOCK(status.st_mode) && (unsigned long long)status.st_uid == (unsigned long long)geteuid();
+		return stat(socketPath, &status) == 0 && btrcDBusStatIsSock(&status) != 0 && btrcDBusStatUid(&status) == (unsigned long long)geteuid();
 	}
 
 	class bool canDiscover() { return (unsigned long long)getuid() == (unsigned long long)geteuid() && (unsigned long long)getgid() == (unsigned long long)getegid() && !Environment.get("DISPLAY", "").isEmpty(); }
@@ -100,13 +182,13 @@ class DBusTransportProvider {
 		struct stat status;
 		mode_t disallowed = secret ? (mode_t)0o77 : (mode_t)0o22;
 		int fd = -1;
-		if (fstat(parent, &status) == 0 && (unsigned long long)status.st_uid == (unsigned long long)geteuid() && (status.st_mode & disallowed) == (mode_t)0) {
+		if (fstat(parent, &status) == 0 && btrcDBusStatUid(&status) == (unsigned long long)geteuid() && btrcDBusStatModeDisallowed(&status, disallowed) == 0) {
 			fd = openat(parent, name, flags);
 		}
 		close(parent);
 		if (fd < 0) { return ""; }
 		string result = "";
-		if (fstat(fd, &status) == 0 && S_ISREG(status.st_mode) && (unsigned long long)status.st_uid == (unsigned long long)geteuid() && (status.st_mode & disallowed) == (mode_t)0) {
+		if (fstat(fd, &status) == 0 && btrcDBusStatIsReg(&status) != 0 && btrcDBusStatUid(&status) == (unsigned long long)geteuid() && btrcDBusStatModeDisallowed(&status, disallowed) == 0) {
 			Bytes text = Bytes();
 			char buffer[4096];
 			while (text.length <= 1048576) {
@@ -174,15 +256,15 @@ class DBusTransportProvider {
 		Vector<string> arguments = [];
 		for (int i = 1; address.hasOption("argv" + Strings.fromInt(i)); i++) { arguments.push(address.option("argv" + Strings.fromInt(i))); }
 		string name = address.hasOption("argv0") ? address.option("argv0") : address.path();
-		string program = ChildProcessExecutable.resolve(address.path(), "", [], []);
-		int bound = ChildProcess.descriptorCloseBound();
+		string program = DBusHelperProcess.resolveExecutable(address.path());
+		int bound = __btrc_descriptor_close_bound();
 		if (program.isEmpty() || bound < 3) { return -1; }
-		char** argv = ChildProcessArguments.build(name, arguments);
-		char** env = ChildProcessEnvironment.build([], []);
+		char** argv = DBusHelperProcess.buildArguments(name, arguments);
+		char** env = DBusHelperProcess.buildEnvironment();
 		int pair[2];
 		if (argv == NULL || env == NULL || socketpair((int)AF_UNIX, (int)SOCK_STREAM | (int)SOCK_CLOEXEC, 0, pair) != 0) {
-			CStringArray.freeAll(argv);
-			CStringArray.freeAll(env);
+			DBusHelperProcess.freeStrings(argv);
+			DBusHelperProcess.freeStrings(env);
 			return -1;
 		}
 		int peer = fcntl(pair[1], F_DUPFD_CLOEXEC, 3);
@@ -191,8 +273,8 @@ class DBusTransportProvider {
 		if (peer < 0 || __btrc_exec_signal_guard_begin(&previous) != 0) {
 			if (peer >= 0) { close(peer); }
 			close(pair[0]);
-			CStringArray.freeAll(argv);
-			CStringArray.freeAll(env);
+			DBusHelperProcess.freeStrings(argv);
+			DBusHelperProcess.freeStrings(env);
 			return -1;
 		}
 		pid_t child = fork();
@@ -201,14 +283,14 @@ class DBusTransportProvider {
 			if (helper < (pid_t)0) { _exit(127); }
 			if (helper > (pid_t)0) { _exit(0); }
 			close(pair[0]);
-			if (dup2(peer, STDIN_FILENO) < 0 || dup2(peer, STDOUT_FILENO) < 0 || ChildProcess.closeDescriptorsForExec(bound) != 0 || __btrc_exec_signal_guard_child_end(&previous) != 0) { _exit(127); }
+			if (dup2(peer, STDIN_FILENO) < 0 || dup2(peer, STDOUT_FILENO) < 0 || __btrc_close_descriptors_from(bound) != 0 || __btrc_exec_signal_guard_child_end(&previous) != 0) { _exit(127); }
 			execve(program, argv, env);
 			_exit(127);
 		}
 		int restored = __btrc_exec_signal_guard_parent_end(&previous);
 		close(peer);
-		CStringArray.freeAll(argv);
-		CStringArray.freeAll(env);
+		DBusHelperProcess.freeStrings(argv);
+		DBusHelperProcess.freeStrings(env);
 		int status = 0;
 		pid_t waited = (pid_t)0 - (pid_t)1;
 		if (child > (pid_t)0) { waited = waitpid(child, &status, 0); }

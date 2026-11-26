@@ -1,5 +1,5 @@
 // A non-block body of if, else, while, do and the C-style for is one statement.
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 #include <assert.h>
 
@@ -77,10 +77,10 @@ int main() {
 	Vector<int> items = [];
 	int i = 0;
 	while (i < n) items.push(i++);
-	assert(items.len == 3);
+	assert(items.length == 3);
 	assert(items[2] == 2);
 	for (int k = 0; k < 2; k++) items.push(k * 10);
-	assert(items.len == 5);
+	assert(items.length == 5);
 	assert(items[4] == 10);
 	print("PASS: braceless bodies with managed values");
 	return 0;

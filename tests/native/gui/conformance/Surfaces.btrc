@@ -1,16 +1,14 @@
-import Library.Callback;
+import Library.Interop.Callback;
 import Library.GPU.GPUImageTexture;
 import Library.GPU.GPUProgram;
 import Library.GPU.GPUReadback;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.GPUUniformBuffer;
-import Library.GUI;
-import Library.GUI.GUICaptureLayer;
-import Library.GUI.IGPUView;
-import Library.Image;
+import Library.UI.Native;
+import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.IGPUView;
+import Library.Media.Image;
 import Library.Testing;
-import Library.Timer;
-import Library.Vector;
 
 import ./Layout.btrc;
 import ./Picture.btrc;

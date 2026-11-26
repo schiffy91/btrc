@@ -1,8 +1,7 @@
 /* File failure paths: opening an unwritable location leaves ok()==false and the
  * write/writeLine/read/readLine methods all return their not-open sentinels
  * (false / "") rather than crashing. */
-import Library.IO;
-import Library.Vector;
+import Library.System.FileSystem.IO;
 
 #include <assert.h>
 
@@ -21,10 +20,10 @@ int main() {
 	// Opening a missing file for reading: ok()==false and reads are empty.
 	File missing = File("/nonexistent_dir_btrc/y.txt", "r");
 	assert(!missing.ok());
-	assert(missing.read().equals(""));
-	assert(missing.readLine().equals(""));
+	assert(missing.read() == "");
+	assert(missing.readLine() == "");
 	Vector<string> none = missing.readLines();
-	assert(none.len == 0);
+	assert(none.length == 0);
 	assert(missing.eof());      // eof() reports true on a closed/unopened handle
 	assert(missing.failed());
 	assert(missing.close());

@@ -1,8 +1,6 @@
 /* Top-level, class, interface, hosted-ABI, and static declaration contracts. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
@@ -93,11 +91,11 @@ class DeclarationValidator {
 		Node? optionalCanonical = self.types.resolveAliases(typeNode);
 		if (optionalCanonical == null) { return false; }
 		Node canonical = optionalCanonical;
-		if (self.hostedNormalizedBase(canonical.base) != shape.base || self.hostedPointerDepth(canonical) != shape.pointerDepth || canonical.isConst != shape.isConst || canonical.genericArgs().len != shape.genericArgs.len) {
+		if (self.hostedNormalizedBase(canonical.base) != shape.base || self.hostedPointerDepth(canonical) != shape.pointerDepth || canonical.isConst != shape.isConst || canonical.genericArgs().length != shape.genericArgs.length) {
 			return false;
 		}
 		int index = 0;
-		while (index < canonical.genericArgs().len) {
+		while (index < canonical.genericArgs().length) {
 			if (!self.hostedTypeMatchesShape(canonical.genericArgs().get(index), shape.genericArgs.get(index))) {
 				return false;
 			}
@@ -111,7 +109,7 @@ class DeclarationValidator {
 			return false;
 		}
 		int index = 0;
-		while (index < declaration.params().len) {
+		while (index < declaration.params().length) {
 			Node parameter = declaration.params().get(index);
 			if (parameter.keep_ || parameter.default_ != null || parameter.type.isStatic || parameter.type.isExtern || parameter.type.isVolatile) {
 				return false;
@@ -127,7 +125,7 @@ class DeclarationValidator {
 		string result = self.hostedExpectedType(row.result);
 		string parameters = "";
 		int index = 0;
-		while (index < row.parameters.len) {
+		while (index < row.parameters.length) {
 			if (index > 0) { parameters = parameters + ", "; }
 			parameters = parameters + self.hostedExpectedType(row.parameters.get(index).typeShape);
 			index = index + 1;
@@ -138,10 +136,10 @@ class DeclarationValidator {
 
 	public string hostedExpectedType(GeneratedAbiTypeRow shape) {
 		string result = shape.base;
-		if (shape.genericArgs.len > 0) {
+		if (shape.genericArgs.length > 0) {
 			result = result + "<";
 			int index = 0;
-			while (index < shape.genericArgs.len) {
+			while (index < shape.genericArgs.length) {
 				if (index > 0) { result = result + ", "; }
 				result = result + self.hostedExpectedType(shape.genericArgs.get(index));
 				index = index + 1;
@@ -174,9 +172,9 @@ class DeclarationValidator {
 			TypeValidator.fail("Hosted function '" + name + "' has an ABI that btrc prototypes cannot represent; include " + "its standard header and call it directly", declaration);
 			return;
 		}
-		bool valid = self.hostedDeclarationModifiersValid(declaration) && declaration.params().len == self.hostedAbi.parameterCount(name) && self.hostedTypeMatchesResult(declaration.returnType, name);
+		bool valid = self.hostedDeclarationModifiersValid(declaration) && declaration.params().length == self.hostedAbi.parameterCount(name) && self.hostedTypeMatchesResult(declaration.returnType, name);
 		int index = 0;
-		while (valid && index < declaration.params().len) {
+		while (valid && index < declaration.params().length) {
 			valid = self.hostedTypeMatchesParameter(declaration.params().get(index).type, name, index);
 			index = index + 1;
 		}
@@ -187,7 +185,7 @@ class DeclarationValidator {
 
 	public bool plainType(Node? typeExpr, string base) {
 		Node? resolvedType = self.types.resolveAliases(typeExpr);
-		return resolvedType != null && resolvedType.base == base && resolvedType.pointerDepth == 0 && !resolvedType.isArray && resolvedType.genericArgs().len == 0;
+		return resolvedType != null && resolvedType.base == base && resolvedType.pointerDepth == 0 && !resolvedType.isArray && resolvedType.genericArgs().length == 0;
 	}
 
 	public int magicArity(string name) {
@@ -218,19 +216,19 @@ class DeclarationValidator {
 	public void validateMainShape(Node functionDecl) {
 		if (functionDecl.name != "main") { return; }
 		bool resultValid = self.plainType(functionDecl.returnType, "int") || self.plainType(functionDecl.returnType, "void");
-		bool paramsValid = functionDecl.params().len == 0;
-		if (resultValid && functionDecl.params().len == 1) {
+		bool paramsValid = functionDecl.params().length == 0;
+		if (resultValid && functionDecl.params().length == 1) {
 			Node param = functionDecl.params().get(0);
 			Node? vecType = self.types.resolveAliases(param.type);
-			Node? elemType = (vecType != null && vecType.genericArgs().len == 1) ? self.types.resolveAliases(vecType.genericArgs().get(0)) : null;
-			paramsValid = !param.keep_ && param.default_ == null && vecType != null && vecType.base == "Vector" && !vecType.isArray && vecType.pointerDepth <= 1 && !vecType.isNullable && vecType.nullableOuterDepth == 0 && self.state.analyzed.isGenericClass("Vector") && self.state.analyzed.genericClassMethod("Vector", "push") != null && elemType != null && elemType.base == "string" && elemType.pointerDepth == 0 && !elemType.isArray && elemType.genericArgs().len == 0 && !elemType.isNullable && elemType.nullableOuterDepth == 0;
+			Node? elemType = (vecType != null && vecType.genericArgs().length == 1) ? self.types.resolveAliases(vecType.genericArgs().get(0)) : null;
+			paramsValid = !param.keep_ && param.default_ == null && vecType != null && vecType.base == "Vector" && !vecType.isArray && vecType.pointerDepth <= 1 && !vecType.isNullable && vecType.nullableOuterDepth == 0 && self.state.analyzed.isGenericClass("Vector") && self.state.analyzed.genericClassMethod("Vector", "push") != null && elemType != null && elemType.base == "string" && elemType.pointerDepth == 0 && !elemType.isArray && elemType.genericArgs().length == 0 && !elemType.isNullable && elemType.nullableOuterDepth == 0;
 		}
-		if (self.plainType(functionDecl.returnType, "int") && functionDecl.params().len == 2) {
+		if (self.plainType(functionDecl.returnType, "int") && functionDecl.params().length == 2) {
 			Node? argc = self.types.resolveAliases(functionDecl.params().get(0).type);
 			Node? argv = self.types.resolveAliases(functionDecl.params().get(1).type);
 			int argvDepth = argv != null ? argv.pointerDepth : 0;
 			if (argv != null && argv.isArray) { argvDepth = argvDepth + 1; }
-			paramsValid = argc != null && argv != null && argc.base == "int" && argc.pointerDepth == 0 && !argc.isArray && argc.genericArgs().len == 0 && argv.base == "char" && argvDepth == 2 && argv.genericArgs().len == 0;
+			paramsValid = argc != null && argv != null && argc.base == "int" && argc.pointerDepth == 0 && !argc.isArray && argc.genericArgs().length == 0 && argv.base == "char" && argvDepth == 2 && argv.genericArgs().length == 0;
 		}
 		if (!resultValid || !paramsValid || functionDecl.isGpu) {
 			TypeValidator.fail("main must be 'int main()', 'int main(int, char**)', 'int main(Vector<string>)', 'void main()', or 'void main(Vector<string>)'", functionDecl);
@@ -257,7 +255,7 @@ class DeclarationValidator {
 		if (method.bodyNode == null) {
 			TypeValidator.fail(label + " requires a concrete body", method);
 		}
-		if (method.genericParams().len > 0) {
+		if (method.genericParams().length > 0) {
 			TypeValidator.fail(label + " cannot be generic", method);
 		}
 	}
@@ -272,11 +270,11 @@ class DeclarationValidator {
 		if (method.isAbstract || method.bodyNode == null) {
 			TypeValidator.fail(label + " requires a concrete body", method);
 		}
-		if (method.genericParams().len > 0) {
+		if (method.genericParams().length > 0) {
 			TypeValidator.fail(label + " cannot be generic", method);
 		}
-		if (method.params().len != arity) {
-			TypeValidator.fail(label + " expects " + Strings.fromInt(arity) + " explicit parameter(s) but got " + Strings.fromInt(method.params().len), method);
+		if (method.params().length != arity) {
+			TypeValidator.fail(label + " expects " + Strings.fromInt(arity) + " explicit parameter(s) but got " + Strings.fromInt(method.params().length), method);
 		}
 		string requiredReturn = self.magicReturn(method.name);
 		if (requiredReturn != "" && !self.plainType(method.returnType, requiredReturn)) {
@@ -286,7 +284,7 @@ class DeclarationValidator {
 
 	public void validateClassCallableShapes(Node classDeclaration) {
 		int index = 0;
-		while (index < classDeclaration.members().len) {
+		while (index < classDeclaration.members().length) {
 			Node member = classDeclaration.members().get(index);
 			if (member.kind == NK_METHOD_DECL) {
 				string label = "Method '" + classDeclaration.name + "." + member.name + "'";
@@ -315,7 +313,7 @@ class DeclarationValidator {
 
 	public void validateCallableShapes(Node program) {
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (declaration.kind == NK_FUNCTION_DECL) {
 				self.validateArrayReturn(declaration, "Function '" + declaration.name + "'");
@@ -349,7 +347,7 @@ class DeclarationValidator {
 			if (!self.state.interfaces.has(current)) { return null; }
 			Node declaration = self.state.interfaces.get(current);
 			int index = 0;
-			while (index < declaration.methods().len) {
+			while (index < declaration.methods().length) {
 				Node method = declaration.methods().get(index);
 				if (method.name == methodName) { return method; }
 				index = index + 1;
@@ -363,21 +361,21 @@ class DeclarationValidator {
 	public bool methodSignatureMatches(Node requirement, Node implementation, Map<string, Node> substitutions) {
 		Map<int, bool> expectedTransfers = DeclarationRegistry.ownedTransferParameters(requirement);
 		Map<int, bool> actualTransfers = DeclarationRegistry.ownedTransferParameters(implementation);
-		if (expectedTransfers.len != actualTransfers.len) { return false; }
+		if (expectedTransfers.length != actualTransfers.length) { return false; }
 		for index in expectedTransfers.keys() { if (!actualTransfers.has(index)) { return false; } }
 		Node? expectedReturn = requirement.returnType;
-		if (expectedReturn != null && substitutions.len > 0) {
+		if (expectedReturn != null && substitutions.length > 0) {
 			expectedReturn = SemanticTypeSystem.resolveGenericType(expectedReturn, substitutions, self.state.analyzed);
 		}
-		if (implementation.kind != NK_METHOD_DECL || implementation.isAbstract || expectedReturn == null || implementation.returnType == null || !self.types.aliasTypesSame(expectedReturn, implementation.returnType) || requirement.params().len != implementation.params().len || requirement.keepReturn != implementation.keepReturn) {
+		if (implementation.kind != NK_METHOD_DECL || implementation.isAbstract || expectedReturn == null || implementation.returnType == null || !self.types.aliasTypesSame(expectedReturn, implementation.returnType) || requirement.params().length != implementation.params().length || requirement.keepReturn != implementation.keepReturn) {
 			return false;
 		}
 		int index = 0;
-		while (index < requirement.params().len) {
+		while (index < requirement.params().length) {
 			Node expected = requirement.params().get(index);
 			Node actual = implementation.params().get(index);
 			Node expectedType = expected.type;
-			if (substitutions.len > 0) {
+			if (substitutions.length > 0) {
 				expectedType = SemanticTypeSystem.resolveGenericType(expectedType, substitutions, self.state.analyzed);
 			}
 			if (!self.types.aliasTypesSame(CallableSignature.component(expectedType), CallableSignature.component(actual.type)) || expected.keep_ != actual.keep_) {
@@ -397,7 +395,7 @@ class DeclarationValidator {
 		Node interfaceDeclaration = self.state.interfaces.get(interfaceName);
 		Map<string, Node> substitutions = {};
 		int typeIndex = 0;
-		while (typeIndex < interfaceDeclaration.genericParams().len && typeIndex < classDeclaration.genericParams().len) {
+		while (typeIndex < interfaceDeclaration.genericParams().length && typeIndex < classDeclaration.genericParams().length) {
 			substitutions.put(interfaceDeclaration.genericParams().get(typeIndex), SemanticTypeSystem.primitive(classDeclaration.genericParams().get(typeIndex)));
 			typeIndex = typeIndex + 1;
 		}
@@ -405,7 +403,7 @@ class DeclarationValidator {
 			self.validateInterfaceRequirements(classDeclaration, interfaceDeclaration.parent, visited);
 		}
 		int index = 0;
-		while (index < interfaceDeclaration.methods().len) {
+		while (index < interfaceDeclaration.methods().length) {
 			Node requirement = interfaceDeclaration.methods().get(index);
 			Node? implementation = null;
 			if (self.state.analyzed.isGenericClass(classDeclaration.name)) {
@@ -431,7 +429,7 @@ class DeclarationValidator {
 		if (declaration.isAbstract) { return; }
 		Vector<MethodEntry> methods = self.state.analyzed.mergedMethods(declaration.name);
 		int index = 0;
-		while (index < methods.len) {
+		while (index < methods.length) {
 			MethodEntry entry = methods.get(index);
 			if (entry.sig.isAbstract) {
 				TypeValidator.fail("Concrete class '" + declaration.name + "' does not implement abstract method '" + entry.name + "'", declaration);
@@ -464,7 +462,7 @@ class DeclarationValidator {
 		if (parent != "" && !self.state.analyzed.isClass(parent) && !self.state.analyzed.isGenericClass(parent)) {
 			TypeValidator.fail("Class '" + declaration.name + "' extends unknown class '" + parent + "'", declaration);
 		}
-		if (parent != "" && (declaration.genericParams().len > 0 || self.state.analyzed.isGenericClass(parent))) {
+		if (parent != "" && (declaration.genericParams().length > 0 || self.state.analyzed.isGenericClass(parent))) {
 			TypeValidator.fail("Generic class inheritance is not supported: " + "class '" + declaration.name + "' extends '" + parent + "'", declaration);
 		}
 		self.validateClassInheritanceCycle(declaration);
@@ -475,7 +473,7 @@ class DeclarationValidator {
 		self.validateConcreteAbstractMethods(declaration);
 		Map<string, bool> visited = {};
 		int index = 0;
-		while (index < declaration.interfaces().len) {
+		while (index < declaration.interfaces().length) {
 			self.validateInterfaceRequirements(declaration, declaration.interfaces().get(index), visited);
 			index = index + 1;
 		}
@@ -483,7 +481,7 @@ class DeclarationValidator {
 
 	public void validateInterfaceDeclarations(Node program) {
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (declaration.kind == NK_INTERFACE_DECL) {
 				if (self.state.interfaces.has(declaration.name)) {
@@ -495,7 +493,7 @@ class DeclarationValidator {
 		}
 		Vector<string> names = self.state.interfaces.keys();
 		int interfaceIndex = 0;
-		while (interfaceIndex < names.len) {
+		while (interfaceIndex < names.length) {
 			Node declaration = self.state.interfaces.get(names.get(interfaceIndex));
 			string? declaredParent = declaration.parent;
 			if (declaredParent != null) {
@@ -509,11 +507,11 @@ class DeclarationValidator {
 			}
 			Map<string, bool> methodNames = {};
 			int methodIndex = 0;
-			while (methodIndex < declaration.methods().len) {
+			while (methodIndex < declaration.methods().length) {
 				Node method = declaration.methods().get(methodIndex);
 				bool exposesRealtimeFunction = self.types.containsRealtimeFunctionStorage(method.returnType);
 				int realtimeParameter = 0;
-				while (realtimeParameter < method.params().len) {
+				while (realtimeParameter < method.params().length) {
 					exposesRealtimeFunction = exposesRealtimeFunction || self.types.containsRealtimeFunctionStorage(method.params().get(realtimeParameter).type);
 					realtimeParameter = realtimeParameter + 1;
 				}
@@ -656,7 +654,7 @@ class DeclarationValidator {
 		Map<string, bool> previousParams = self.types.cloneFlags(self.state.typeParams);
 		self.state.typeParams = self.types.typeParamSet(declaration.genericParams());
 		int index = 0;
-		while (index < declaration.members().len) {
+		while (index < declaration.members().length) {
 			Node member = declaration.members().get(index);
 			if (member.kind == NK_FIELD_DECL) {
 				self.types.validateDeclaredType(member.type, "Field '" + declaration.name + "." + member.name + "'", "stable_field", member);
@@ -747,7 +745,7 @@ class DeclarationValidator {
 	public void validateParameterDefaults(Vector<Node> params, Map<string, Node> vars, Node owner) {
 		bool sawDefault = false;
 		int index = 0;
-		while (index < params.len) {
+		while (index < params.length) {
 			Node parameter = params.get(index);
 			Node? parameterValueType = self.storage.arrayParameterValueType(parameter.type);
 			self.types.rejectRuntimeInterfaceType(parameter.type, parameter);
@@ -788,7 +786,7 @@ class DeclarationValidator {
 		Node selfType = SemanticTypeSystem.namedClass(classDeclaration.name);
 		selfType.pointerDepth = 1;
 		int index = 0;
-		while (index < classDeclaration.genericParams().len) {
+		while (index < classDeclaration.genericParams().length) {
 			selfType.genericArgsMut().push(SemanticTypeSystem.primitive(classDeclaration.genericParams().get(index)));
 			index = index + 1;
 		}
@@ -796,12 +794,12 @@ class DeclarationValidator {
 	}
 
 	private Node declaredCallableReturnType(Node? classDeclaration, Node callable) {
-		if (classDeclaration == null || !callable.isConstructor || callable.returnType.genericArgs().len > 0 || classDeclaration.genericParams().len == 0) {
+		if (classDeclaration == null || !callable.isConstructor || callable.returnType.genericArgs().length > 0 || classDeclaration.genericParams().length == 0) {
 			return callable.returnType;
 		}
 		Vector<Node> ownerArguments = [];
 		int index = 0;
-		while (index < classDeclaration.genericParams().len) {
+		while (index < classDeclaration.genericParams().length) {
 			ownerArguments.push(SemanticTypeSystem.primitive(classDeclaration.genericParams().get(index)));
 			index = index + 1;
 		}
@@ -818,7 +816,7 @@ class DeclarationValidator {
 		Vector<string> signatureClassParams = [];
 		if (classDeclaration != null) {
 			int signatureClassIndex = 0;
-			while (signatureClassIndex < classDeclaration.genericParams().len) {
+			while (signatureClassIndex < classDeclaration.genericParams().length) {
 				signatureClassParams.push(classDeclaration.genericParams().get(signatureClassIndex));
 				signatureClassIndex = signatureClassIndex + 1;
 			}
@@ -828,7 +826,7 @@ class DeclarationValidator {
 		if (callable.bodyNode == null) {
 			bool exposesRealtimeFunction = self.types.containsRealtimeFunctionStorage(declaredReturnType);
 			int realtimeParameter = 0;
-			while (realtimeParameter < callable.params().len) {
+			while (realtimeParameter < callable.params().length) {
 				exposesRealtimeFunction = exposesRealtimeFunction || self.types.containsRealtimeFunctionStorage(callable.params().get(realtimeParameter).type);
 				realtimeParameter = realtimeParameter + 1;
 			}
@@ -844,7 +842,7 @@ class DeclarationValidator {
 		self.types.validateDeclaredType(declaredReturnType, returnSubject, "return", callable);
 		self.types.rejectRuntimeInterfaceType(declaredReturnType, callable);
 		int typeIndex = 0;
-		while (typeIndex < callable.params().len) {
+		while (typeIndex < callable.params().length) {
 			Node parameter = callable.params().get(typeIndex);
 			if (!self.state.analyzed.isNativeDeclaration(callable)) { self.names.validateGeneratedLexicalBindingName(parameter.name, "Parameter", parameter); }
 			string parameterOwner = classDeclaration == null ? callable.name : classDeclaration.name + "." + callable.name;
@@ -873,7 +871,7 @@ class DeclarationValidator {
 		Vector<string> classParams = [];
 		if (classDeclaration != null) {
 			int classParamIndex = 0;
-			while (classParamIndex < classDeclaration.genericParams().len) {
+			while (classParamIndex < classDeclaration.genericParams().length) {
 				classParams.push(classDeclaration.genericParams().get(classParamIndex));
 				classParamIndex = classParamIndex + 1;
 			}
@@ -902,7 +900,7 @@ class DeclarationValidator {
 		self.state.parameterNames = self.types.cloneFlags(parameterNames);
 		self.state.borrowedBindings = self.types.cloneFlags(parameterNames);
 		self.state.localBindings = self.types.cloneFlags(parameterNames);
-		if (classDeclaration == null && callable.name == "main" && callable.params().len == 1) {
+		if (classDeclaration == null && callable.name == "main" && callable.params().length == 1) {
 			self.state.borrowedBindings.remove(callable.params().get(0).name);
 		}
 		if (classDeclaration != null && callable.access != "class") {
@@ -949,7 +947,7 @@ class DeclarationValidator {
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
 		int variantIndex = 0;
-		while (variantIndex < declaration.variants().len) {
+		while (variantIndex < declaration.variants().length) {
 			Node variant = declaration.variants().get(variantIndex);
 			Map<string, bool> parameterNames = self.names.parameterNames(variant.params(), "rich-enum variant '" + declaration.name + "." + variant.name + "'");
 			self.state.owner = declaration.name + "." + variant.name;
@@ -989,7 +987,7 @@ class DeclarationValidator {
 		states.put(name, 1);
 		Vector<Node> declarationFields = SemanticTypeSystem.recordFields(declaration);
 		int fieldIndex = 0;
-		while (fieldIndex < declarationFields.len) {
+		while (fieldIndex < declarationFields.length) {
 			Node field = declarationFields.get(fieldIndex);
 			string target = DeclarationValidator.structFieldTarget(field.type, declarations, registrations);
 			if (target != "") {
@@ -1011,7 +1009,7 @@ class DeclarationValidator {
 		Map<string, Node> declarations = {};
 		Vector<string> sourceOrder = [];
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (declaration.kind == NK_STRUCT_DECL && !declaration.isForward) {
 				declarations.put(declaration.name, declaration);
@@ -1022,7 +1020,7 @@ class DeclarationValidator {
 		Map<string, int> states = {};
 		Vector<Node> ordered = [];
 		index = 0;
-		while (index < sourceOrder.len) {
+		while (index < sourceOrder.length) {
 			DeclarationValidator.visitStructDefinition(sourceOrder.get(index), declarations, registrations, states, ordered);
 			index = index + 1;
 		}
@@ -1037,7 +1035,7 @@ class DeclarationValidator {
 		Vector<Node> members = SemanticTypeSystem.recordMembers(declaration);
 		Vector<Node> declarators = SemanticTypeSystem.recordDeclarators(declaration);
 		int index = 0;
-		while (index < members.len) {
+		while (index < members.length) {
 			Node member = members.get(index);
 			if (member.kind == NK_ANONYMOUS_MEMBER) {
 				Node? nested = SemanticTypeSystem.flexibleArrayField(member);
@@ -1046,7 +1044,7 @@ class DeclarationValidator {
 				}
 			} else if (SemanticTypeSystem.flexibleArrayMember(member)) {
 				string label = "'" + declaration.name + "." + member.name + "'";
-				if (!SemanticTypeSystem.sameNode(member, declarators.get(declarators.len - 1))) {
+				if (!SemanticTypeSystem.sameNode(member, declarators.get(declarators.length - 1))) {
 					TypeValidator.fail("Flexible array member " + label + " must be the last field of struct '" + declaration.name + "'", member);
 				}
 				if (index == 0) {
@@ -1056,7 +1054,7 @@ class DeclarationValidator {
 				if (!self.types.flexibleArrayElement(element)) {
 					// Name the managed type, not its reference or pointer.
 					string spelling = self.types.formatType(element);
-					while (spelling.endsWith("*") || spelling.endsWith("?")) { spelling = spelling.substring(0, spelling.length() - 1); }
+					while (spelling.endsWith("*") || spelling.endsWith("?")) { spelling = spelling.substring(0, spelling.length - 1); }
 					TypeValidator.fail("Flexible array member " + label + " cannot hold managed type '" + spelling + "'", member);
 				}
 			}

@@ -1,10 +1,8 @@
 /* Library.Graph: graph JSON parsing, CLI args, and dependency traversal. */
-import Library.CLI;
-import Library.FileSystem;
-import Library.Graph;
-import Library.IO;
-import Library.Map;
-import Library.Vector;
+import Library.System.CLI;
+import Library.System.FileSystem;
+import Library.System.Graph;
+import Library.System.FileSystem.IO;
 
 #include <assert.h>
 #include <string.h>
@@ -36,15 +34,15 @@ int main() {
 	ExecutionGraph graph = GraphParser.readFile(graphPath);
 	assert(graph.valid());
 	assert(graph.validationError().isEmpty());
-	assert(graph.name.equals("demo"));
-	assert(graph.nodes.len == 3);
-	assert(graph.defaultTargets().len == 1);
-	assert(graph.defaultTargets().get(0).equals("final"));
-	assert(graph.required.len == 2);
-	assert(graph.required.get(0).equals("seed"));
-	assert(graph.required.get(1).equals("final"));
-	assert(graph.node("build").after.get(0).equals("seed"));
-	assert(graph.node("build").args.get("arch").equals("x86_64"));
+	assert(graph.name == "demo");
+	assert(graph.nodes.length == 3);
+	assert(graph.defaultTargets().length == 1);
+	assert(graph.defaultTargets().get(0) == "final");
+	assert(graph.required.length == 2);
+	assert(graph.required.get(0) == "seed");
+	assert(graph.required.get(1) == "final");
+	assert(graph.node("build").after.get(0) == "seed");
+	assert(graph.node("build").args.get("arch") == "x86_64");
 	assert(graph.resolvedSpecPath(graph.node("seed")).endsWith("seed.json"));
 
 	CLIArgs cli = CLIArgs(0, null);
@@ -56,11 +54,11 @@ int main() {
 
 	Map<string, string> parsedArgs = GraphCLI.args(cli, 0);
 	Vector<string> targets = GraphCLI.targets(cli, 0);
-	assert(parsedArgs.get("force").equals("true"));
-	assert(parsedArgs.get("arch").equals("aarch64"));
-	assert(targets.len == 2);
-	assert(targets.get(0).equals("final"));
-	assert(targets.get(1).equals("ignored"));
+	assert(parsedArgs.get("force") == "true");
+	assert(parsedArgs.get("arch") == "aarch64");
+	assert(targets.length == 2);
+	assert(targets.get(0) == "final");
+	assert(targets.get(1) == "ignored");
 
 	CLIArgs badArg = CLIArgs(0, null);
 	badArg.values.push("--arg");
@@ -87,9 +85,9 @@ int main() {
 	string nestedPath = PathTools.join(dir, "nested.json");
 	Path.writeAll(nestedPath, "{\"meta\":{\"name\":\"inner\"},\"nodes\":[{\"id\":\"a\",\"spec\":\"a.json\",\"args\":{\"n\":3,\"s\":\"x\\\"y\"}}]}");
 	ExecutionGraph nested = GraphParser.readFile(nestedPath);
-	assert(nested.name.equals("graph"));
-	assert(nested.node("a").args.get("n").equals("3"));
-	assert(nested.node("a").args.get("s").equals("x\"y"));
+	assert(nested.name == "graph");
+	assert(nested.node("a").args.get("n") == "3");
+	assert(nested.node("a").args.get("s") == "x\"y");
 	string wrongTypePath = PathTools.join(dir, "wrong-type.json");
 	Path.writeAll(wrongTypePath, "{\"nodes\":[{\"id\":7,\"spec\":\"a.json\"}]}");
 	bool wrongTypeRejected = false;
@@ -103,28 +101,28 @@ int main() {
 	GraphTraversal traversal = GraphTraversal(graph);
 	Vector<string> order = traversal.order(["final"]);
 	assert(traversal.ok());
-	assert(order.len == 3);
-	assert(order.get(0).equals("seed"));
-	assert(order.get(1).equals("build"));
-	assert(order.get(2).equals("final"));
+	assert(order.length == 3);
+	assert(order.get(0) == "seed");
+	assert(order.get(1) == "build");
+	assert(order.get(2) == "final");
 	assert(traversal.done.contains("seed"));
 	assert(traversal.done.contains("build"));
 	assert(traversal.done.contains("final"));
 	Vector<string> secondOrder = traversal.order(["build"]);
-	assert(secondOrder.len == 2);
-	assert(secondOrder.get(0).equals("seed"));
-	assert(secondOrder.get(1).equals("build"));
+	assert(secondOrder.length == 2);
+	assert(secondOrder.get(0) == "seed");
+	assert(secondOrder.get(1) == "build");
 
 	// visit() on a fresh traversal indexes the graph itself; it does not
 	// depend on an earlier order() call.
 	GraphTraversal visited = GraphTraversal(graph);
 	assert(visited.visit("build") == 0);
 	assert(visited.ok());
-	assert(visited.ordered.len == 2);
-	assert(visited.ordered.get(0).equals("seed"));
-	assert(visited.ordered.get(1).equals("build"));
+	assert(visited.ordered.length == 2);
+	assert(visited.ordered.get(0) == "seed");
+	assert(visited.ordered.get(1) == "build");
 	assert(visited.visit("final") == 0);
-	assert(visited.ordered.len == 3 && visited.ordered.get(2).equals("final"));
+	assert(visited.ordered.length == 3 && visited.ordered.get(2) == "final");
 	assert(visited.visit("missing") == 1);
 	assert(visited.error.contains("Unknown graph node: missing"));
 
@@ -142,10 +140,10 @@ int main() {
 	ExecutionGraph off = GraphParser.readFile(offPath);
 	assert(off.node("seed").enabled());
 	assert(!off.node("old").enabled());
-	assert(off.node("old").disabled.equals("the host no longer does this"));
-	assert(off.required.len == 3);
+	assert(off.node("old").disabled == "the host no longer does this");
+	assert(off.required.length == 3);
 	Vector<string> stillRun = off.enabledTargets(off.required);
-	assert(stillRun.len == 1 && stillRun.get(0).equals("seed"));
+	assert(stillRun.length == 1 && stillRun.get(0) == "seed");
 
 	var dependsOnDisabled = graphWith([graphNode("a", "a.json"), graphNodeAfter("b", "b.json", ["a"])]);
 	dependsOnDisabled.nodes.get(0).disabled = "switched off";
@@ -202,9 +200,9 @@ int main() {
 	GraphTraversal deep = GraphTraversal(deepGraph);
 	Vector<string> deepOrder = deep.order(["node-1499"]);
 	assert(deep.ok());
-	assert(deepOrder.len == 1500);
-	assert(deepOrder.first().equals("node-0"));
-	assert(deepOrder.last().equals("node-1499"));
+	assert(deepOrder.length == 1500);
+	assert(deepOrder.first() == "node-0");
+	assert(deepOrder.last() == "node-1499");
 
 	print("PASS: test_stdlib_graph");
 	return 0;

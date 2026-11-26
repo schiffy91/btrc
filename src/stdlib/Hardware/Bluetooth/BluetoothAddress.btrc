@@ -1,7 +1,7 @@
 /* A Bluetooth device address as a value: six bytes, written
  * "AA:BB:CC:DD:EE:FF". No I/O, so it is the same on every target. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 class BluetoothAddress {
 	private Bytes octets;

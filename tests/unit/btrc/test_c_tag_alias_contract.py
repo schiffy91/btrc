@@ -124,8 +124,8 @@ def test_one_owner_per_compiler_writes_tag_rows() -> None:
 
 # Strict-import visibility is transitive through a program's own imports, so
 # the declaring module is a stdlib one the program does not import.
-SPSC = "import Library.SPSC;\n"
-JSON = "import Library.JSON;\n"
+SPSC = "import Library.Media.Realtime.SPSC;\n"
+FILESYSTEM_TYPES = "import Library.System.FileSystem.FileSystemTypes;\n"
 
 
 def _compile_pair(semantic_btrcc: Path, directory: Path, head: str, body: str, owner_import: str):
@@ -165,7 +165,13 @@ def _compile_pair(semantic_btrcc: Path, directory: Path, head: str, body: str, o
     [
         ("struct SPSCQueueStorage* storage = null;", "SPSCQueueStorage", "SPSC.btrc", SPSC, True),
         ("int size = (int)sizeof(struct SPSCQueueStorage);", "SPSCQueueStorage", "SPSC.btrc", SPSC, True),
-        ("enum JSONKind* kind = null;", "JSONKind", "JSON.btrc", JSON, False),
+        (
+            "enum FileSystemErrorKind* kind = null;",
+            "FileSystemErrorKind",
+            "FileSystemTypes.btrc",
+            FILESYSTEM_TYPES,
+            False,
+        ),
     ],
 )
 def test_a_tag_needs_its_declarations_import(
@@ -204,8 +210,8 @@ def test_a_tag_never_names_a_function(semantic_btrcc: Path, tmp_path: Path) -> N
         assert result.returncode == 0, result.stderr
 
 
-LIST = "import Library.List;\n"
-MAP = "import Library.Map;\n"
+LIST = "import Library.Core.Collections.List;\n"
+MAP = "import Library.Core.Collections.Map;\n"
 LIST_NODE = "struct ListNode { int value; struct ListNode* next; };"
 MAP_ENUM = "enum Map { MAP_OK = 7, MAP_FAIL = 8 };"
 NODE_CLASS = "class Node<T> { public T value; public Node(T value) { self.value = value; } }\n"
@@ -215,11 +221,11 @@ LIST_USE = "List<int> numbers = new List<int>(); numbers.push(1); "
 @pytest.mark.parametrize(
     ("head", "header", "declarations", "body"),
     [
-        ("", "struct Timer { long ticks; };", "", "struct Timer timer; timer.ticks = 3; return (int)timer.ticks - 3;"),
+        ("", "struct Regex { long ticks; };", "", "struct Regex r; r.ticks = 3; return (int)r.ticks - 3;"),
         ("", LIST_NODE, "", "struct ListNode node; node.value = 2; node.next = NULL; return node.value - 2;"),
         ("", MAP_ENUM, "", "enum Map result = MAP_OK; return (int)result - 7;"),
         ("", "union Path { int i; float f; };", "", "union Path path; path.i = 5; return path.i - 5;"),
-        (LIST, LIST_NODE, "", LIST_USE + "struct ListNode tail = {3, null}; return tail.value + numbers.len - 4;"),
+        (LIST, LIST_NODE, "", LIST_USE + "struct ListNode tail = {3, null}; return tail.value + numbers.length - 4;"),
         (MAP, MAP_ENUM, "", "enum Map result = MAP_OK; return (int)result - 7;"),
         (
             "",
@@ -229,7 +235,7 @@ LIST_USE = "List<int> numbers = new List<int>(); numbers.push(1); "
         ),
     ],
     ids=[
-        "struct-Timer",
+        "struct-Regex",
         "struct-ListNode",
         "enum-Map",
         "union-Path",
@@ -263,7 +269,7 @@ def test_a_leaf_spells_a_header_tag_beside_an_imported_generic(semantic_btrcc: P
         encoding="utf-8",
     )
     main = tmp_path / "Main.btrc"
-    main.write_text(f"{LIST}import ./Leaf.btrc;\nint main() {{ {LIST_USE}return leafValue() + numbers.len - 7; }}\n")
+    main.write_text(f"{LIST}import ./Leaf.btrc;\nint main() {{ {LIST_USE}return leafValue() + numbers.length - 7; }}\n")
     _run_strict_pair(semantic_btrcc, tmp_path, main)
 
 

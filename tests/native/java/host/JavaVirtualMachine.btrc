@@ -10,7 +10,6 @@
  * a thread runs, terminates; an adopted VM belongs to its host and is never
  * destroyed.
  */
-import Library.Vector;
 
 class JavaVirtualMachine {
 	/* Starts the host VM with `options`, such as "-Xcheck:jni" or

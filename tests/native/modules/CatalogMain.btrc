@@ -1,5 +1,4 @@
 // Entry point two: uses both consumers and the library directly.
-import Library.Vector;
 
 import ./Catalog/Catalog.btrc;
 import ./Gallery/Gallery.btrc;

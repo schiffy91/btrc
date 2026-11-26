@@ -4,9 +4,8 @@
  * takes code pairs of the host seam and prints the label each selects, or
  * "none". `labels` prints the canonical labels, one per line. */
 
-import Library.Console;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/frontend/Packages.btrc;
 
@@ -32,15 +31,15 @@ int main(int argc, char** argv) {
 	if (argc < 2) { return 2; }
 	TargetContractDriver driver = TargetContractDriver();
 	string mode = Strings.copy(argv[1]);
-	if (mode.equals("labels")) {
+	if (mode == "labels") {
 		for label in FePackageTarget.labels() { Console.log(label); }
 		return 0;
 	}
-	if (mode.equals("parse")) {
+	if (mode == "parse") {
 		for (int index = 2; index < argc; index++) { Console.log(driver.parsed(Strings.copy(argv[index]))); }
 		return 0;
 	}
-	if (mode.equals("host")) {
+	if (mode == "host") {
 		for (int index = 2; index + 1 < argc; index += 2) { Console.log(driver.host(Strings.toInt(Strings.copy(argv[index])), Strings.toInt(Strings.copy(argv[index + 1])))); }
 		return 0;
 	}

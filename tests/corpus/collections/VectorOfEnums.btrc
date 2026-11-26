@@ -1,8 +1,6 @@
 /* Collection of ENUM elements: contains / indexOf on a Vector, and dedup on
  * a Set. An enum compiles to an int, but __btrc_eq / __btrc_hash for an
  * enum-typed collection element is untested. */
-import Library.Set;
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>
@@ -14,7 +12,7 @@ int main() {
 	v.push(RED);
 	v.push(BLUE);
 
-	assert(v.size() == 2);
+	assert(v.length == 2);
 	assert(v.contains(BLUE));
 	assert(v.contains(RED));
 	assert(!v.contains(GREEN));
@@ -28,7 +26,7 @@ int main() {
 	s.add(GREEN);
 	s.add(GREEN);
 	s.add(RED);
-	assert(s.size() == 2);
+	assert(s.length == 2);
 	assert(s.contains(GREEN));
 	assert(s.contains(RED));
 	assert(!s.contains(BLUE));

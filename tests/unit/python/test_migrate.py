@@ -76,6 +76,7 @@ def test_import_rewrites_cover_all_domains_and_are_idempotent() -> None:
         "import Library.Crypto.SecureChannel;\n"
         "import Library.OwnedBuffer;\n"
         "import Library.SPSC;\n"
+        "import Library.TLS.Linux.ClientStream;\n"
         "import Library.Realtime.RealtimeClock;\n"
         "import Library.Realtime.RealtimeClipTransport;\n"
         "import Library.Audio.AudioDevice;\n"
@@ -127,7 +128,9 @@ def test_import_rewrites_cover_all_domains_and_are_idempotent() -> None:
         "import Library.Crypto.Keys;\n"
         "import Library.Crypto.Keys.TrustedKeys;\n"
         "import Library.Crypto.Channel;\n"
-        "import Library.Media.Realtime;\n"
+        "import Library.Media.Realtime.OwnedBuffer;\n"
+        "import Library.Media.Realtime.SPSC;\n"
+        "import Library.Net.TLS.ClientStream;\n"
         "import Library.Media.Realtime.RealtimeClock;\n"
         "import Library.Media.Transport.RealtimeClipTransport;\n"
         "import Library.Media.Audio.AudioDevice;\n"
@@ -160,8 +163,7 @@ def test_prelude_stripping_braced_imports_and_strings_retention() -> None:
     assert migrated_builder == "void main() { StringBuilder sb = StringBuilder(); }\n"
 
     uses_strings = (
-        "import Library.{Vector, Strings, FileSystem};\n"
-        'int main() { return Strings.startsWith("abc", "a") ? 0 : 1; }\n'
+        'import Library.{Vector, Strings, FileSystem};\nint main() { return Strings.startsWith("abc", "a") ? 0 : 1; }\n'
     )
     migrated_strings, _ = _migrate(uses_strings)
     assert migrated_strings == (
@@ -169,23 +171,13 @@ def test_prelude_stripping_braced_imports_and_strings_retention() -> None:
         'int main() { return Strings.startsWith("abc", "a") ? 0 : 1; }\n'
     )
 
-    uses_utf8 = (
-        "import Library.{Map, Strings};\nint main() { return UTF8.runeLength(65); }\n"
-    )
+    uses_utf8 = "import Library.{Map, Strings};\nint main() { return UTF8.runeLength(65); }\n"
     migrated_utf8, _ = _migrate(uses_utf8)
-    assert migrated_utf8 == (
-        "import Library.Core.Text.Strings;\n"
-        "int main() { return UTF8.runeLength(65); }\n"
-    )
+    assert migrated_utf8 == ("import Library.Core.Text.Strings;\nint main() { return UTF8.runeLength(65); }\n")
 
 
 def test_removed_modules_emit_warnings_and_stay_flagged() -> None:
-    source = (
-        "import Library.Steam;\n"
-        "import Library.Result;\n"
-        "import Library.Crypto.Sodium;\n"
-        "void main() {}\n"
-    )
+    source = "import Library.Steam;\nimport Library.Result;\nimport Library.Crypto.Sodium;\nvoid main() {}\n"
     result = BtrcMigrator().migrate_source(source, filename="Removed.btrc")
     assert len(result.unmigrated_issues) == 3
     assert all(diag.code == "BTRC-MIG001" for diag in result.unmigrated_issues)
@@ -232,9 +224,7 @@ def test_equals_rewrites_handle_negation_precedence_and_nested_calls() -> None:
         "}\n"
     )
     migrated, _ = _migrate(source)
-    assert (
-        "public bool equals(Tag other) { return self.name == other.name; }" in migrated
-    )
+    assert "public bool equals(Tag other) { return self.name == other.name; }" in migrated
     assert 'bool same = a.get(b.length) == "ok";' in migrated
     assert "bool diff = a.get(0) != b.get(0);" in migrated
     assert "bool rhsParen = x == (flag ? a.get(0) : b.get(0));" in migrated
@@ -335,9 +325,7 @@ def test_btrc_toml_manifest_updates_and_warnings(tmp_path: Path) -> None:
     assert not second.changed
 
 
-def test_cli_modes_c_compat_skip_diff_check_and_in_place(
-    tmp_path: Path, capsys
-) -> None:
+def test_cli_modes_c_compat_skip_diff_check_and_in_place(tmp_path: Path, capsys) -> None:
     c_compat_dir = tmp_path / "tests" / "corpus" / "c_compat"
     c_compat_dir.mkdir(parents=True)
     c_compat_file = c_compat_dir / "LegacyC.btrc"
@@ -346,9 +334,7 @@ def test_cli_modes_c_compat_skip_diff_check_and_in_place(
 
     app_file = tmp_path / "App.btrc"
     app_file.write_text(
-        "import Library.Vector;\n"
-        "import Library.Platform;\n"
-        "bool main() { return Platform.isMac(); }\n",
+        "import Library.Vector;\nimport Library.Platform;\nbool main() { return Platform.isMac(); }\n",
         encoding="utf-8",
     )
 

@@ -1,8 +1,5 @@
-import Library.Bytes;
-import Library.Console;
-import Library.Strings;
-import Library.Timer;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.Core.Text.Strings;
 
 import ./Linux/TrustFiles.btrc;
 import ./Linux/PeerIdentity.btrc;
@@ -31,9 +28,9 @@ int main(int argc, char** argv) {
 	Vector<X509Certificate> intermediates = [];
 	for (int i = 6; i < argc; i++) {
 		var certificates = LinuxTrustFiles.bundle(Strings.copy(argv[i]), deadline);
-		if (certificates == null || certificates.entries.len != 1) { return 1; }
+		if (certificates == null || certificates.entries.length != 1) { return 1; }
 		var raw = certificates.entries.get(0).certificate;
-		var peer = X509Certificate.parse((unsigned char*)raw.bytes(), raw.length());
+		var peer = X509Certificate.parse((unsigned char*)raw.bytes(), raw.length);
 		if (peer == null) { return 1; }
 		peers.push(peer); if (i > 6) { intermediates.push(peer); }
 	}

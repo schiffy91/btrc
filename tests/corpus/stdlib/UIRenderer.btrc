@@ -1,7 +1,6 @@
-import Library.Image;
-import Library.UI;
-import Library.Strings;
-import Library.Vector;
+import Library.Media.Image;
+import Library.UI.Canvas;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 
@@ -242,8 +241,8 @@ void assertControlColors() {
 	int center = (10 * frame.image.width + 10) * 4;
 	assert(frame.image.data[center] == 0 && frame.image.data[center + 2] == 255);
 	UIResolvedStyle style = UIResolvedStyle.from(UIElement.textInput("colored-input", "").style("border-color: #123456; marker-color: #abcdef"), UIStyleSheet());
-	assert(style.hasBorder() && style.border().equals(UIColor(18, 52, 86, 255)));
-	assert(style.hasMarker() && style.marker().equals(UIColor(171, 205, 239, 255)));
+	assert(style.hasBorder() && style.border() == UIColor(18, 52, 86, 255));
+	assert(style.hasMarker() && style.marker() == UIColor(171, 205, 239, 255));
 }
 
 void assertIntrinsicWidth() {
@@ -313,14 +312,14 @@ void assertTextRaster() {
 	string longRun = "";
 	for (int i = 0; i < 1400; i++) { longRun = longRun + "\xc3\xa9" + "a"; }
 	string bounded = UITextRaster.bounded(longRun);
-	assert(bounded.len() == 4095);
+	assert(bounded.length == 4095);
 	assert(UIText.valid(bounded));
 	assert(UITextRaster.bounded("short") == "short");
 	string malformed = "";
 	for (int i = 0; i < 4000; i++) { malformed = malformed + "a"; }
 	malformed = malformed + "\xff";
 	for (int i = 0; i < 200; i++) { malformed = malformed + "a"; }
-	assert(UITextRaster.bounded(malformed).len() == 4000);
+	assert(UITextRaster.bounded(malformed).length == 4000);
 	Image wide = UITextRaster.rasterize(typography, "Verse", 14, 20, 400, ink, 1.0f);
 	assert(wide.width == 5 * typography.advance(14) && wide.height == 20);
 }
@@ -399,10 +398,10 @@ void assertLayoutStyleReuse() {
 	assert(copied.width() == 0 && copied.fitWidth() && copied.height() == 31 && copied.fontSize() == 18 && copied.lineHeight() == 22 && copied.fontWeight() == 600);
 	assert(copied.textAlignment() == UI_TEXT_ALIGN_RIGHT && copied.crossAlignment() == UI_ALIGN_END);
 	assert(copied.hasBackground() && copied.hasForeground() && copied.hasBorder() && copied.hasMarker());
-	assert(copied.background() != original.background() && copied.background().equals(original.background()));
-	assert(copied.foreground() != original.foreground() && copied.foreground().equals(original.foreground()));
-	assert(copied.border() != original.border() && copied.border().equals(original.border()));
-	assert(copied.marker() != original.marker() && copied.marker().equals(original.marker()));
+	assert(copied.background() != original.background() && copied.background() == original.background());
+	assert(copied.foreground() != original.foreground() && copied.foreground() == original.foreground());
+	assert(copied.border() != original.border() && copied.border() == original.border());
+	assert(copied.marker() != original.marker() && copied.marker() == original.marker());
 	copied.background().red = 255;
 	copied.foreground().green = 255;
 	copied.border().blue = 255;
@@ -610,15 +609,15 @@ void assertTransparentButtonFeedback() {
 		assert(theme.buttonFill(style, false).alpha == 0);
 		UIColor hover = theme.buttonFill(style, true);
 		UIColor pressed = theme.buttonFill(style, true, true);
-		assert(hover.equals(UIColor(255, 255, 255, 15)));
-		assert(pressed.equals(UIColor(255, 255, 255, 30)));
+		assert(hover == UIColor(255, 255, 255, 15));
+		assert(pressed == UIColor(255, 255, 255, 30));
 		UIElement root = UIElement.column("material").style("padding: 0px; width: 60px; height: 60px; background-color: #202020").child(button);
 		UIRenderer renderer = UIRenderer(theme);
 		UIFrame idle = renderer.render(root, 60, 60);
 		renderer.pointerMoved(20, 20);
 		UIFrame highlighted = renderer.render(root, 60, 60);
 		assert(highlighted.image.pixel(20, 3).red > idle.image.pixel(20, 3).red);
-		assert(highlighted.image.pixel(1, 1).equals(idle.image.pixel(1, 1)));
+		assert(highlighted.image.pixel(1, 1) == idle.image.pixel(1, 1));
 		renderer.pointerMoved(50, 50);
 		assert(renderer.render(root, 60, 60).image.diff(idle.image).exact());
 	}
@@ -632,8 +631,8 @@ void assertDisabledButtonText() {
 			UIRenderer renderer = UIRenderer(theme);
 			UIFrame disabled = renderer.render(button, 200, 60);
 			UILayoutBox box = requireBox(disabled, "disabled-button");
-			assert(theme.buttonText(box.style, false, false).equals(theme.mutedText));
-			assert(theme.buttonText(box.style, false, true).equals(theme.mutedText));
+			assert(theme.buttonText(box.style, false, false) == theme.mutedText);
+			assert(theme.buttonText(box.style, false, true) == theme.mutedText);
 			renderer.pointerMoved(20, 20);
 			renderer.pointerPressed(20, 20);
 			assert(renderer.pointerReleased(20, 20).eventCount() == 0);
@@ -658,7 +657,7 @@ void assertGradients() {
 	UILinearGradient gradient = UILinearGradient(top, UIColor(0, 0, 255, 0));
 	top.red = 0;
 	gradient.top().red = 0;
-	assert(gradient.sample(0.5).equals(UIColor(255, 0, 0, 128)));
+	assert(gradient.sample(0.5) == UIColor(255, 0, 0, 128));
 	UIResolvedStyle style = UIResolvedStyle(UI_COLUMN);
 	style.apply("background-color: #0000ff; background-image: linear-gradient(#ff0000, #0000ff00)");
 	style.freeze();
@@ -681,7 +680,7 @@ void assertGradients() {
 	assert(last.red < 10 && last.blue > 245 && last.green == 0);
 	assert(frame.image.pixel(10, 10).red >= 120 && frame.image.pixel(10, 10).red <= 122);
 	UIFrame clipped = UIRenderer().render(UIElement.column("gradient-clip").style("padding: 0px").child(panel.floating(0, -10)), 20, 20);
-	assert(clipped.ok() && clipped.image.pixel(10, 0).equals(frame.image.pixel(10, 10)));
+	assert(clipped.ok() && clipped.image.pixel(10, 0) == frame.image.pixel(10, 10));
 }
 
 /* The deterministic font advances 12 pixels per scalar at 14px, and the
@@ -703,7 +702,7 @@ void assertEllipsis() {
 	string longText = "";
 	for (int index = 0; index < 4096; index++) { longText += "W"; }
 	UITextLayout bounded = typography.ellipsize(longText, 14, 20, 400, 49151);
-	assert(bounded.lineAt(0).text().len() <= 4096 && bounded.width() <= 49151 && bounded.lineAt(0).text().endsWith("…"));
+	assert(bounded.lineAt(0).text().length <= 4096 && bounded.width() <= 49151 && bounded.lineAt(0).text().endsWith("…"));
 	assert(UIStyle.validate("text-overflow: ellipsis").ok() && UIStyle.validate("text-overflow: clip").ok());
 	assert(!UIStyle.validate("text-overflow: fade").ok());
 	UIResolvedStyle style = UIResolvedStyle(UI_BUTTON);
@@ -790,7 +789,7 @@ void assertVerticalScrollbar() {
 	assert(menus.highlightedSelectIndex() == 1);
 	RGBA left = highlighted.frame.image.pixel(row.x + 4, row.y + 4);
 	RGBA right = highlighted.frame.image.pixel(row.x + row.width - 4, row.y + 4);
-	assert(left.equals(right) && left.red == UITheme.standard().accent.red);
+	assert(left == right && left.red == UITheme.standard().accent.red);
 	menus.dismiss();
 	narrow.style("padding: 24px; width: 62px; height: 108px; border-radius: 0px; font-size: 17px; line-height: 60px");
 	menus.render(narrow, 400, 300);
@@ -889,7 +888,7 @@ void assertPinnedScrollbar() {
 	assert(bar.track().y == 64 && bar.track().height == 132 && bar.thumb().height == 28);
 	UIFrame moved = renderer.scrollBy(0, 50).frame;
 	assert(moved.boxFor("header-action").bounds.y - moved.viewport.scrollY() == 0);
-	assert(moved.image.pixel(150, 25).equals(headerPixel));
+	assert(moved.image.pixel(150, 25) == headerPixel);
 	assert(moved.hitId(20, 15, true) == "header-action");
 	assert(moved.clickableId(150, 15).isEmpty());
 	renderer.pointerMoved(150, 15);
@@ -977,13 +976,13 @@ void assertTextUndoHistory() {
 	assert(renderer.undoText().eventCount() == 0);
 	for (int index = 0; index < 140; index++) { renderer.textEntered("x"); }
 	for (int index = 0; index < 128; index++) { assert(renderer.undoText().eventCount() == 1); }
-	assert(renderer.focusedValue().len() == 12 && renderer.undoText().eventCount() == 0);
-	assert(renderer.undoText(true).eventAt(0).value().len() == 13);
+	assert(renderer.focusedValue().length == 12 && renderer.undoText().eventCount() == 0);
+	assert(renderer.undoText(true).eventAt(0).value().length == 13);
 	renderer.textEntered("y");
 	assert(renderer.undoText(true).eventCount() == 0);
 	string edited = renderer.focusedValue();
 	renderer.layout(UIElement.textInput("undo", edited, "", 4096), 240, 48);
-	assert(renderer.undoText().eventAt(0).value().len() == 13);
+	assert(renderer.undoText().eventAt(0).value().length == 13);
 	renderer.layout(UIElement.textInput("undo", "replacement", "", 4096), 240, 48);
 	assert(renderer.undoText().eventCount() == 0 && renderer.undoText(true).eventCount() == 0);
 	renderer.textEntered("!");

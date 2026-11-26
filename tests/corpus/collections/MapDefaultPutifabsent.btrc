@@ -1,7 +1,6 @@
 /* Map.getOrDefault on a MISSING key returns the fallback (vs the stored value
  * for a present key). putIfAbsent must NOT overwrite an existing key but DOES
  * insert a new one. The miss / no-op paths were not explicitly asserted. */
-import Library.Map;
 
 #include <assert.h>
 #include <stdio.h>
@@ -14,17 +13,17 @@ int main() {
 	assert(m.getOrDefault("zzz", 99) == 99);
 	/* getOrDefault must not insert the missing key */
 	assert(!m.has("zzz"));
-	assert(m.size() == 1);
+	assert(m.length == 1);
 
 	/* putIfAbsent on an existing key is a no-op */
 	m.putIfAbsent("a", 100);
 	assert(m.get("a") == 1);
-	assert(m.size() == 1);
+	assert(m.length == 1);
 
 	/* putIfAbsent on a new key inserts it */
 	m.putIfAbsent("b", 2);
 	assert(m.get("b") == 2);
-	assert(m.size() == 2);
+	assert(m.length == 2);
 
 	m.free();
 	printf("PASS: test_map_default_putifabsent\n");

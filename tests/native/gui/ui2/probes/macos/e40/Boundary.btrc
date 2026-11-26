@@ -1,12 +1,12 @@
-import Library.App;
-import Library.Callback;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.ITextField;
-import Library.GUI.ControlEvents;
-import Library.GUI.MacOS.MacOSApplication;
-import Library.GUI.MacOS.MacOSRunLoop;
-import Library.GUI.MacOS.AppKitText;
+import Library.UI.Native;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSRunLoop;
+import Library.UI.Native.MacOS.AppKitText;
 
 import ./Host.btrc;
 #include <assert.h>
@@ -20,7 +20,7 @@ class E40BoundaryReceiver implements IWindowKeyHandler, ITextControlEventHandler
 	}
 
 	public void closeRequested(IWindowCloseTransaction transaction) {
-		BTRCE40Boundary.close(); assert(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 1LL).state == WINDOW_CLOSE_CANCELLED);
+		BTRCE40Boundary.close(); assert(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 1LL).data.Applied.state == WINDOW_CLOSE_CANCELLED);
 	}
 }
 
@@ -50,7 +50,7 @@ class E40BoundaryRun implements IApplicationWork {
 				self._active = true; self._deadline = MacOSRunLoopSignal.now() + 20000000000ULL;
 			}
 		}
-		assert(self._application.schedule(self, 0.001, WORK_SUSPENSION_DEFER, 0LL).kind == SCHEDULE_ACCEPTED);
+		assert(self._application.schedule(self, 0.001, WORK_SUSPENSION_DEFER, 0LL) != null);
 	}
 }
 
@@ -67,8 +67,8 @@ int main(int argc, char** argv) {
 	first.onKey(receiver, owner); first.onCloseRequested(receiver, owner); field.onCommit(receiver, owner);
 	var run = E40BoundaryRun(application, field); application.post(run);
 	if (hosted) {
-		var host = E40ApplicationHost(); var hostOwner = CallbackScope(); var attached = application.attachHost(host, hostOwner);
-		assert(attached.kind == APPLICATION_HOST_ATTACHED && attached.attachment != null); host.attachment = attached.attachment;
+		var host = E40ApplicationHost(); var hostOwner = CallbackScope(); var attachment = application.attachHost(host, hostOwner);
+		host.attachment = attachment;
 		BTRCE40Boundary.runHost(); assert(application.close() == CALLBACK_CANCELLATION_COMPLETE);
 		assert(hostOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE); host.close();
 	} else { application.run(); }

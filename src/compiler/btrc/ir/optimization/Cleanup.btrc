@@ -1,8 +1,6 @@
 /* Function-local invariants for typed exception cleanup registrations. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../Model.btrc;
 
@@ -78,22 +76,22 @@ class CleanupSlotValidator {
 		self.collect((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), state);
 		self.collect((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), state);
 		int index = 0;
-		while (index < node.args().len) {
+		while (index < node.args().length) {
 			self.collect(node.args().get(index), state);
 			index = index + 1;
 		}
 		index = 0;
-		while (index < node.stmts().len) {
+		while (index < node.stmts().length) {
 			self.collect(node.stmts().get(index), state);
 			index = index + 1;
 		}
 	}
 
 	private IRFunction? adapterDefinition(string name) {
-		if (self.functionsByName.len != self.module.functions.len) {  /* index the module once per shape */
+		if (self.functionsByName.length != self.module.functions.length) {  /* index the module once per shape */
 			self.functionsByName = {};
 			int index = 0;
-			while (index < self.module.functions.len) {
+			while (index < self.module.functions.length) {
 				IRFunction definition = self.module.functions.get(index);
 				self.functionsByName.put(definition.name, definition);
 				index = index + 1;
@@ -108,7 +106,7 @@ class CleanupSlotValidator {
 		if (((IRCallPayload)call.payload).callee == "__btrc_register_direct_cleanup") {
 			arity = 3;
 		}
-		if (((IRCallPayload)call.payload).helperRef != ((IRCallPayload)call.payload).callee || call.args().len != arity || ((IRCallPayload)call.payload).cleanupSlot == null) {
+		if (((IRCallPayload)call.payload).helperRef != ((IRCallPayload)call.payload).callee || call.args().length != arity || ((IRCallPayload)call.payload).cleanupSlot == null) {
 			self.fail("malformed typed cleanup registration");
 		}
 		IRCleanupSlot metadata = ((IRCallPayload)call.payload).cleanupSlot;
@@ -136,7 +134,7 @@ class CleanupSlotValidator {
 		self.collect(body, state);
 		Map<int, bool> used = {};
 		int registrationIndex = 0;
-		while (registrationIndex < state.registrations.len) {
+		while (registrationIndex < state.registrations.length) {
 			IRCleanupSlot metadata = self.validateRegistration(state.registrations.get(registrationIndex));
 			if (!state.declarations.has(metadata.site)) {
 				self.fail("cleanup registration has no declaration " + "in function " + name + ": " + metadata.name);
@@ -156,7 +154,7 @@ class CleanupSlotValidator {
 		}
 		Vector<int> sites = state.declarations.keys();
 		int siteIndex = 0;
-		while (siteIndex < sites.len) {
+		while (siteIndex < sites.length) {
 			int site = sites.get(siteIndex);
 			if (!used.has(site)) {
 				self.fail("cleanup slot metadata has no registration: " + state.declarations.get(site).name);
@@ -324,7 +322,7 @@ class JavaAdapterValidator {
 	/* Walk one statement list: the state where it falls through, or null when it never does. */
 	private JavaFrameState? walk(Vector<IRNode> statements, JavaFrameState entry) {
 		JavaFrameState state = entry.copy();
-		for index in range(statements.len) {
+		for index in range(statements.length) {
 			IRNode statement = statements.get(index);
 			Vector<IRNode> calls = [];
 			for expression in self.expressions(statement) { self.gather(expression, calls); }
@@ -342,11 +340,11 @@ class JavaAdapterValidator {
 				string entered = self.slot(call);
 				if (critical.contains(entered)) { throw f"Java adapter {self.name}: {entered} is rejected; a critical region forbids the adapter's other JNI calls"; }
 			}
-			if (throwing.len > 1) { throw f"Java adapter {self.name}: {throwing.get(0)} and {throwing.get(1)} share one statement"; }
-			if (throwing.len == 1) {
+			if (throwing.length > 1) { throw f"Java adapter {self.name}: {throwing.get(0)} and {throwing.get(1)} share one statement"; }
+			if (throwing.length == 1) {
 				if (!state.pushed) { throw f"Java adapter {self.name}: {throwing.get(0)} runs outside its local frame"; }
-				if (state.pending.len > 0) { throw f"Java adapter {self.name}: owner {self.firstName(state.pending)} is not registered before {throwing.get(0)}"; }
-				IRNode? following = index + 1 < statements.len ? statements.get(index + 1) : null;
+				if (state.pending.length > 0) { throw f"Java adapter {self.name}: owner {self.firstName(state.pending)} is not registered before {throwing.get(0)}"; }
+				IRNode? following = index + 1 < statements.length ? statements.get(index + 1) : null;
 				if (!self.exceptionCheck(following)) { throw f"Java adapter {self.name}: {throwing.get(0)} is not followed by its ExceptionCheck branch"; }
 			}
 			if (pushes) {
@@ -376,7 +374,7 @@ class JavaAdapterValidator {
 					if (state.pending.has(registered.name)) { state.pending.remove(registered.name); }
 				}
 				if (callee == "btrcJavaTakeException") {
-					bool popping = call.args().len > 1 && call.args().get(1).kind == IRK_LITERAL && call.args().get(1).text != "0";
+					bool popping = call.args().length > 1 && call.args().get(1).kind == IRK_LITERAL && call.args().get(1).text != "0";
 					if (popping != state.pushed) { throw f"Java adapter {self.name}: an exception translation " + (popping ? "pops a frame it did not push" : "keeps its frame pushed"); }
 					state.pushed = false;
 				}

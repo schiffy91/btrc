@@ -1,7 +1,5 @@
-import Library.Image;
-import Library.UI;
-import Library.Strings;
-import Library.Vector;
+import Library.Media.Image;
+import Library.UI.Canvas;
 
 #include <assert.h>
 

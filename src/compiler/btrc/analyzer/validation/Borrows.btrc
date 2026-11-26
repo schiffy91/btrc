@@ -1,8 +1,6 @@
 /* Opaque borrow effects and raw projection-carrier contracts. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
@@ -48,10 +46,10 @@ class BorrowValidator {
 				else if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_IDENTIFIER) { target = self.state.analyzed.classMethod(callee.obj.name, callee.field); }
 				if (target == null || !target.isRealtime || target.bodyNode == null || visiting.contains(target)) { return false; }
 				var nested = visiting.copy(); nested.push(target);
-				for index in range(node.args().len) {
+				for index in range(node.args().length) {
 					Node value = node.args().get(index); if (!self.rawExpressionMentionsParam(value, name)) { continue; }
 					int slot = self.rawBorrowArgumentParameter(target, node, index);
-					if (value.kind != NK_IDENTIFIER || value.name != name || slot < 0 || slot >= target.params().len) { return false; }
+					if (value.kind != NK_IDENTIFIER || value.name != name || slot < 0 || slot >= target.params().length) { return false; }
 					Node parameter = target.params().get(slot); Node? canonical = self.types.resolveAliases(parameter.type);
 					if (canonical == null || canonical.base != capability || canonical.pointerDepth != 0 || canonical.isNullable || !self.invocationUsesAreLocal(target.bodyNode, parameter.name, capability, nested)) { return false; }
 				}
@@ -72,7 +70,7 @@ class BorrowValidator {
 	private void validateInvocationTypes(Node declaration, Vector<Node> allowed) {
 		Vector<Node> pending = [declaration];
 		Vector<Node> children = [];
-		while (pending.len > 0) {
+		while (pending.length > 0) {
 			Node node = pending.pop();
 			if (!self.state.analyzed.bodyReached(node)) { continue; }
 			if (node.kind == NK_TYPE_EXPR && !allowed.contains(node)) {
@@ -86,7 +84,7 @@ class BorrowValidator {
 			/* Children are pushed last-first so they are checked in field order. */
 			children.clear();
 			AstStructure.children(node, children);
-			int index = children.len - 1;
+			int index = children.length - 1;
 			while (index >= 0) {
 				pending.push(children.get(index));
 				index = index - 1;
@@ -106,7 +104,7 @@ class BorrowValidator {
 			for callable in callables {
 				for parameter in callable.params() {
 					Node? canonical = self.types.resolveAliases(parameter.type);
-					if (canonical == null || !self.state.analyzed.nativeInvocation(canonical.base) || canonical.pointerDepth != 0 || canonical.isNullable || canonical.isArray || canonical.genericArgs().len > 0) { continue; }
+					if (canonical == null || !self.state.analyzed.nativeInvocation(canonical.base) || canonical.pointerDepth != 0 || canonical.isNullable || canonical.isArray || canonical.genericArgs().length > 0) { continue; }
 					allowed.push(parameter.type);
 					if (!callable.isRealtime) { TypeValidator.fail("Native invocation parameters require @realtime", parameter); }
 					Vector<Node> visiting = [];
@@ -123,7 +121,7 @@ class BorrowValidator {
 
 	private int parameterIndex(Vector<Node> parameters, string name) {
 		int index = 0;
-		while (index < parameters.len) {
+		while (index < parameters.length) {
 			if (parameters.get(index).name == name) { return index; }
 			index = index + 1;
 		}
@@ -135,7 +133,7 @@ class BorrowValidator {
 		string name = expression.callee.name;
 		if (!self.ownership.hostedCallUsesOwnedSymbol(name, vars)) { return null; }
 		int parameter = self.hostedAbi.returnAliasParameter(name);
-		if (parameter < 0 || parameter >= expression.args().len) { return null; }
+		if (parameter < 0 || parameter >= expression.args().length) { return null; }
 		return expression.args().get(parameter);
 	}
 
@@ -301,11 +299,11 @@ class BorrowValidator {
 		string declarationKey = AstIdentity.key(declaration);
 		Vector<string> classes = self.state.analyzed.classTable.keys();
 		int classIndex = 0;
-		while (classIndex < classes.len) {
+		while (classIndex < classes.length) {
 			string className = classes.get(classIndex);
 			Node classDeclaration = self.state.analyzed.classTable.get(className);
 			int memberIndex = 0;
-			while (memberIndex < classDeclaration.members().len) {
+			while (memberIndex < classDeclaration.members().length) {
 				Node member = classDeclaration.members().get(memberIndex);
 				if (member.kind == NK_METHOD_DECL && AstIdentity.key(member) == declarationKey) {
 					return className;
@@ -321,7 +319,7 @@ class BorrowValidator {
 		if (node == null) { return; }
 		if (node.kind == NK_BLOCK) {
 			int index = 0;
-			while (index < node.statements().len) {
+			while (index < node.statements().length) {
 				self.rawCollectLocalNames(node.statements().get(index), names);
 				index = index + 1;
 			}
@@ -350,7 +348,7 @@ class BorrowValidator {
 		if (expression.kind == NK_IDENTIFIER) { return expression.name == name; }
 		if (expression.kind == NK_LAMBDA_EXPR) {
 			int parameter = 0;
-			while (parameter < expression.params().len) {
+			while (parameter < expression.params().length) {
 				if (expression.params().get(parameter).name == name) { return false; }
 				parameter = parameter + 1;
 			}
@@ -384,7 +382,7 @@ class BorrowValidator {
 		}
 		if (expression.kind == NK_CALL_EXPR || expression.kind == NK_NEW_EXPR) {
 			int index = 0;
-			while (index < expression.args().len) {
+			while (index < expression.args().length) {
 				if (self.rawExpressionMentionsParam(expression.args().get(index), name)) { return true; }
 				index = index + 1;
 			}
@@ -392,14 +390,14 @@ class BorrowValidator {
 		}
 		if (expression.kind == NK_LIST_LITERAL || expression.kind == NK_BRACE_INITIALIZER || expression.kind == NK_TUPLE_LITERAL) {
 			int index = 0;
-			while (index < expression.elements().len) {
+			while (index < expression.elements().length) {
 				if (self.rawExpressionMentionsParam(expression.elements().get(index), name)) { return true; }
 				index = index + 1;
 			}
 		}
 		if (expression.kind == NK_MAP_LITERAL) {
 			int index = 0;
-			while (index < expression.entries().len) {
+			while (index < expression.entries().length) {
 				Node entry = expression.entries().get(index);
 				if (self.rawExpressionMentionsParam(entry.key, name) || self.rawExpressionMentionsParam(entry.valueNode, name)) { return true; }
 				index = index + 1;
@@ -440,13 +438,13 @@ class BorrowValidator {
 					return false;
 				}
 				int parameter = self.hostedAbi.returnAliasParameter(expression.callee.name);
-				return parameter >= 0 && parameter < expression.args().len && self.rawExpressionCarriesParam(expression.args().get(parameter), name, vars);
+				return parameter >= 0 && parameter < expression.args().length && self.rawExpressionCarriesParam(expression.args().get(parameter), name, vars);
 			}
 			return false;
 		}
 		if (expression.kind == NK_NEW_EXPR) {
 			int index = 0;
-			while (index < expression.args().len) {
+			while (index < expression.args().length) {
 				if (self.rawExpressionCarriesParam(expression.args().get(index), name, vars)) { return true; }
 				index = index + 1;
 			}
@@ -454,14 +452,14 @@ class BorrowValidator {
 		}
 		if (expression.kind == NK_LIST_LITERAL || expression.kind == NK_BRACE_INITIALIZER || expression.kind == NK_TUPLE_LITERAL) {
 			int index = 0;
-			while (index < expression.elements().len) {
+			while (index < expression.elements().length) {
 				if (self.rawExpressionCarriesParam(expression.elements().get(index), name, vars)) { return true; }
 				index = index + 1;
 			}
 		}
 		if (expression.kind == NK_MAP_LITERAL) {
 			int index = 0;
-			while (index < expression.entries().len) {
+			while (index < expression.entries().length) {
 				Node entry = expression.entries().get(index);
 				if (self.rawExpressionCarriesParam(entry.key, name, vars) || self.rawExpressionCarriesParam(entry.valueNode, name, vars)) { return true; }
 				index = index + 1;
@@ -471,7 +469,7 @@ class BorrowValidator {
 	}
 
 	public int rawBorrowArgumentParameter(Node declaration, Node call, int argumentIndex) {
-		if (argumentIndex < call.argNames().len && call.argNames().get(argumentIndex) != "") {
+		if (argumentIndex < call.argNames().length && call.argNames().get(argumentIndex) != "") {
 			return self.parameterIndex(declaration.params(), call.argNames().get(argumentIndex));
 		}
 		return argumentIndex;
@@ -503,7 +501,7 @@ class BorrowValidator {
 			target = self.state.analyzed.classMethod(callee.obj.name, callee.field);
 		}
 		int argumentIndex = 0;
-		while (argumentIndex < call.args().len) {
+		while (argumentIndex < call.args().length) {
 			Node argument = call.args().get(argumentIndex);
 			if (self.rawExpressionCarriesParam(argument, parameterName, vars)) {
 				if (callee != null && callee.kind == NK_IDENTIFIER && self.ownership.rawLifetimeCall(call, vars) && argumentIndex == 0) { return false; }
@@ -543,7 +541,7 @@ class BorrowValidator {
 		}
 		if (expression.kind == NK_CALL_EXPR || expression.kind == NK_NEW_EXPR) {
 			int index = 0;
-			while (index < expression.args().len) {
+			while (index < expression.args().length) {
 				if (!self.rawParamExprSafe(expression.args().get(index), parameterName, owner, locals, vars)) { return false; }
 				index = index + 1;
 			}
@@ -594,11 +592,11 @@ class BorrowValidator {
 		if (statement.kind == NK_SWITCH_STMT) {
 			if (!self.rawParamExprSafe(statement.valueNode, parameterName, owner, locals, vars)) { return false; }
 			int caseIndex = 0;
-			while (caseIndex < statement.cases().len) {
+			while (caseIndex < statement.cases().length) {
 				Node caseClause = statement.cases().get(caseIndex);
 				if (!self.rawParamExprSafe(caseClause.valueNode, parameterName, owner, locals, vars)) { return false; }
 				int bodyIndex = 0;
-				while (bodyIndex < caseClause.bodyNodeList().len) {
+				while (bodyIndex < caseClause.bodyNodeList().length) {
 					if (!self.rawParamStmtSafe(caseClause.bodyNodeList().get(bodyIndex), parameterName, owner, locals, vars)) { return false; }
 					bodyIndex = bodyIndex + 1;
 				}
@@ -619,7 +617,7 @@ class BorrowValidator {
 	public bool rawParamBlockSafe(Node? block, string parameterName, string owner, Map<string, bool> locals, Map<string, Node> vars) {
 		if (block == null) { return false; }
 		int index = 0;
-		while (index < block.statements().len) {
+		while (index < block.statements().length) {
 			if (!self.rawParamStmtSafe(block.statements().get(index), parameterName, owner, locals, vars)) { return false; }
 			index = index + 1;
 		}
@@ -628,8 +626,8 @@ class BorrowValidator {
 
 	public bool rawParameterBorrowOnly(Node declaration, int parameterIndex) {
 		var nativeContract = self.state.analyzed.nativeCallContract(declaration);
-		if (nativeContract != null) { return parameterIndex >= 0 && parameterIndex < nativeContract.readOnlyBorrows.len && nativeContract.readOnlyBorrows.get(parameterIndex); }
-		if (declaration.bodyNode == null || parameterIndex < 0 || parameterIndex >= declaration.params().len) { return false; }
+		if (nativeContract != null) { return parameterIndex >= 0 && parameterIndex < nativeContract.readOnlyBorrows.length && nativeContract.readOnlyBorrows.get(parameterIndex); }
+		if (declaration.bodyNode == null || parameterIndex < 0 || parameterIndex >= declaration.params().length) { return false; }
 		string provenance = declaration.sourceFile == null ? "none" : declaration.sourceFile;
 		string key = AstIdentity.key(declaration) + "#" + Strings.fromInt(parameterIndex) + "#" + provenance;
 		if (self.state.rawBorrowEffectKnown.has(key)) {
@@ -640,7 +638,7 @@ class BorrowValidator {
 		Map<string, bool> locals = {};
 		Map<string, Node> vars = {};
 		int paramIndex = 0;
-		while (paramIndex < declaration.params().len) {
+		while (paramIndex < declaration.params().length) {
 			locals.put(declaration.params().get(paramIndex).name, true);
 			vars.put(declaration.params().get(paramIndex).name, declaration.params().get(paramIndex).type);
 			paramIndex = paramIndex + 1;
@@ -689,14 +687,14 @@ class BorrowValidator {
 
 	public void validateOpaqueCallArguments(Node? declaration, Vector<Node> params, Node call, string label, Map<string, Node> substitutions, bool bodylessFfi, Map<string, Node> vars) {
 		int argumentIndex = 0;
-		while (argumentIndex < call.args().len) {
+		while (argumentIndex < call.args().length) {
 			int parameterIndex = argumentIndex;
-			if (argumentIndex < call.argNames().len && call.argNames().get(argumentIndex) != "") {
+			if (argumentIndex < call.argNames().length && call.argNames().get(argumentIndex) != "") {
 				parameterIndex = self.parameterIndex(params, call.argNames().get(argumentIndex));
 			}
-			if (parameterIndex >= 0 && parameterIndex < params.len) {
+			if (parameterIndex >= 0 && parameterIndex < params.length) {
 				Node expected = params.get(parameterIndex).type;
-				if (substitutions.len > 0) {
+				if (substitutions.length > 0) {
 					expected = SemanticTypeSystem.resolveGenericType(expected, substitutions, self.state.analyzed);
 				}
 				self.validateOpaqueCallArgument(declaration, parameterIndex, expected, call.args().get(argumentIndex), label, bodylessFfi, vars);
@@ -724,7 +722,7 @@ class BorrowValidator {
 		self.prepareRawProjectionExpression(context, expression.falseExpr, vars);
 		self.prepareRawProjectionExpression(context, expression.obj, vars);
 		int argument = 0;
-		while (argument < expression.args().len) {
+		while (argument < expression.args().length) {
 			self.prepareRawProjectionExpression(context, expression.args().get(argument), vars);
 			argument++;
 		}
@@ -738,7 +736,7 @@ class BorrowValidator {
 
 	public void validateConditionalRawProjectionCall(Node call, Map<string, Node> vars) {
 		int index = 0;
-		while (index < call.args().len) {
+		while (index < call.args().length) {
 			RawProjectionCarrierContext context = self.rawProjectionContext(call.args().get(index), vars);
 			RawProjectionCarrier? carrier = ExpressionTypeResolver.rawProjectionCarrier(call.args().get(index), context);
 			Node? choice = ExpressionTypeResolver.rawProjectionFirstBranchStorageChoice(carrier, context);

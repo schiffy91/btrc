@@ -1,6 +1,5 @@
 // A `var` bound to a map literal of class values infers Map<K, V> with the
 // class held by reference, as a declared Map<string, Point> would.
-import Library.Map;
 
 class Point {
 	public int x;
@@ -14,7 +13,7 @@ class Point {
 int main() {
 	var points = {"origin": Point(0, 0), "unit": Point(1, 1)};
 	Point unit = points.get("unit");
-	print(unit.x + unit.y + points.len);
+	print(unit.x + unit.y + points.length);
 	points.put("far", Point(10, 20));
 	Point far = points.get("far");
 	print(far.x + far.y);

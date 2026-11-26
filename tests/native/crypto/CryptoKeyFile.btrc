@@ -3,17 +3,16 @@
  * one for ssh-keygen to read: `CryptoKeyFile write PATH` prints its public
  * key line. */
 
-import Library.Bytes;
-import Library.Crypto;
-import Library.FileSystem;
-import Library.IO;
-import Library.Strings;
+import Library.Crypto.Keys.SigningKey;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 int main(int argc, char** argv) {
 	/* `CryptoKeyFile write PATH` writes a new key for ssh-keygen to read. */
-	if (argc == 3 && Strings.copy(argv[1]).equals("write")) {
+	if (argc == 3 && Strings.copy(argv[1]) == "write") {
 		SigningKey fresh = SigningKey.generate();
-		if (!Path.writeAll(argv[2], fresh.toOpenSSH("written by btrc")) || FileSystem.chmod(argv[2], 384) != 0) { return 6; }
+		if (!Path.writeAll(argv[2], fresh.toOpenSSH("written by btrc")) || FileSystem.chmod(argv[2], 0o600) != 0) { return 6; }
 		print(fresh.publicKey().toOpenSSH());
 		return 0;
 	}
@@ -22,7 +21,7 @@ int main(int argc, char** argv) {
 	PublicKey? published = PublicKey.fromOpenSSH(Path.readAll(argv[2]));
 	if (loaded == null || published == null) { return 3; }
 	SigningKey key = loaded;
-	if (!key.publicKey().equals(published)) { return 4; }
+	if (key.publicKey() != published) { return 4; }
 	Bytes message = Bytes.fromString("a message the loaded key signs");
 	if (!published.verify(message, key.sign(message))) { return 5; }
 	print(published.fingerprint());

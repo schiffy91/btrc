@@ -4,7 +4,7 @@
  * operations for every scalar and chooses with masked swaps, so neither its
  * timing nor its memory accesses depend on the scalar. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.Field25519;
 

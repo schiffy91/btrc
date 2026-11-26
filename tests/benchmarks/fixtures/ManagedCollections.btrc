@@ -1,6 +1,3 @@
-import Library.Vector;
-import Library.Map;
-import Library.List;
 
 int alive = 0;
 int destroyed = 0;
@@ -27,7 +24,7 @@ long long fillVector(Vector<CycleNode> values, int size, bool cyclic) {
 long long exerciseVector(int size, bool cyclic, bool readValues) {
 	Vector<CycleNode> values = [];
 	long long checksum = fillVector(values, size, cyclic);
-	assert(values.len == size && alive == size);
+	assert(values.length == size && alive == size);
 	if (readValues) {
 		checksum = 0LL;
 		for (int pass = 0; pass < 4; pass++) {
@@ -39,7 +36,7 @@ long long exerciseVector(int size, bool cyclic, bool readValues) {
 		assert(alive == size);
 	}
 	values.free();
-	assert(values.len == 0 && alive == 0);
+	assert(values.length == 0 && alive == 0);
 	return checksum;
 }
 
@@ -57,9 +54,9 @@ long long fillMap(Map<int, CycleNode> values, int size, bool cyclic) {
 long long exerciseMap(int size, bool cyclic) {
 	Map<int, CycleNode> values = {};
 	long long checksum = fillMap(values, size, cyclic);
-	assert(values.len == size && alive == size);
+	assert(values.length == size && alive == size);
 	values.clear();
-	assert(values.len == 0 && alive == 0);
+	assert(values.length == 0 && alive == 0);
 	return checksum;
 }
 
@@ -77,9 +74,9 @@ long long fillList(List<CycleNode> values, int size, bool cyclic) {
 long long exerciseList(int size, bool cyclic) {
 	List<CycleNode> values = new List<CycleNode>();
 	long long checksum = fillList(values, size, cyclic);
-	assert(values.len == size && alive == size);
+	assert(values.length == size && alive == size);
 	values.clear();
-	assert(values.len == 0 && alive == 0);
+	assert(values.length == 0 && alive == 0);
 	return checksum;
 }
 

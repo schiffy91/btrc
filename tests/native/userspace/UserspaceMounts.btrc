@@ -8,14 +8,12 @@
  * prints what it counted. Mounting needs root, so a VM runs it (the
  * userspace-filesystem check); the check's script does the file operations. */
 
-import Library.Bytes;
-import Library.FileSystem.IUserspaceFileSystem;
-import Library.FileSystem.Userspace;
-import Library.FileSystem.UserspaceForwarding;
-import Library.FileSystem.UserspaceMemory;
-import Library.FileSystem.UserspaceRequest;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FUSE.IUserspaceFileSystem;
+import Library.System.FUSE.Userspace;
+import Library.System.FUSE.UserspaceForwarding;
+import Library.System.FUSE.UserspaceMemory;
+import Library.System.FUSE.UserspaceRequest;
+import Library.Core.Text.Strings;
 
 #include <stdio.h>
 #include <string.h>
@@ -149,7 +147,7 @@ class HeldFiles implements IUserspaceFileSystem {
 
 	public void list(UserspaceListReply reply, long node, long handle, long offset) {
 		Vector<string> names = ["quick", "slow", "go", "dropped"];
-		for (int index = (int)offset; index < names.len; index++) {
+		for (int index = (int)offset; index < names.length; index++) {
 			if (!reply.add(UserspaceListed(names.get(index), (long)index + 2L, USERSPACE_FILE, (long)index + 1L))) { break; }
 		}
 		reply.done();

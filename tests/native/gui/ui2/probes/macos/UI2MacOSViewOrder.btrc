@@ -1,4 +1,4 @@
-import Library.GUI.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSView;
 
 #include <assert.h>
 

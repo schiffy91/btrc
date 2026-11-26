@@ -1,7 +1,6 @@
 /* Binary PPM P6 round-trips, comments/CRLF, and adversarial header bounds. */
-import Library.Bytes;
-import Library.Image;
-import Library.FileSystem;
+import Library.Media.Image;
+import Library.System.FileSystem;
 
 #include <assert.h>
 #include <signal.h>
@@ -14,7 +13,7 @@ int main() {
 	source.setRGBA(1, 0, 35, 10, 13, 255);
 
 	Bytes encoded = ImageIO.encodePpm(source);
-	assert(encoded.length() == 17);
+	assert(encoded.length == 17);
 	assert(encoded.get(0) == 80 && encoded.get(1) == 54);
 	assert(encoded.get(11) == 32);
 	ImageLoad decoded = ImageIO.decodePpm(encoded);
@@ -28,12 +27,12 @@ int main() {
 	commented.append(10);
 	ImageLoad commentDecoded = ImageIO.decodePpm(commented);
 	assert(commentDecoded.ok());
-	assert(commentDecoded.image.pixel(0, 0).equals(RGBA(35, 9, 10, 255)));
+	assert(commentDecoded.image.pixel(0, 0) == RGBA(35, 9, 10, 255));
 
-	Bytes truncated = encoded.slice(0, encoded.length() - 1);
+	Bytes truncated = encoded.slice(0, encoded.length - 1);
 	ImageLoad shortRead = ImageIO.decodePpm(truncated);
 	assert(!shortRead.ok());
-	assert(shortRead.error.equals("PPM raster is truncated"));
+	assert(shortRead.error == "PPM raster is truncated");
 
 	assert(!ImageIO.decodePpm(Bytes.fromString("P3\n1 1\n255\n0 0 0")).ok());
 	assert(!ImageIO.decodePpm(Bytes.fromString("P61 1\n255\nabc")).ok());

@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -9,7 +7,7 @@ int main() {
 	m.put("a", 1);
 	(Vector<int>, Map<string, int>) t = (xs, m);
 	Vector<int> v = t._0;
-	assert(v.size() == 2);
+	assert(v.length == 2);
 	Map<string, int> mm = t._1;
 	assert(mm.get("a") == 1);
 	print("PASS: test_tuple_of_generics");

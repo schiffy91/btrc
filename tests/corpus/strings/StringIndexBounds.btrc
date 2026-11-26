@@ -5,17 +5,17 @@ int main() {
 	string s = "abc";
 
 	// zero-length substring at the start
-	assert(s.substring(0, 0).equals(""));
+	assert(s.substring(0, 0) == "");
 
 	// substring at exactly len with zero length is empty
-	assert(s.substring(3, 1).equals(""));
+	assert(s.substring(3, 1) == "");
 
 	// whole string
-	assert(s.substring(0, 3).equals("abc"));
+	assert(s.substring(0, 3) == "abc");
 
 	// single char at the last valid index
-	assert(s.charAt(s.len() - 1) == 'c');
-	assert(s.substring(2, 1).equals("c"));
+	assert(s.charAt(s.length - 1) == 'c');
+	assert(s.substring(2, 1) == "c");
 
 	print("PASS: test_string_index_bounds");
 	return 0;

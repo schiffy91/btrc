@@ -1,6 +1,5 @@
-import Library.Bytes;
 import Library.Testing;
-import Library.TLS.TLS13Records;
+import Library.Net.TLS.TLS13Records;
 
 class RecordFixture {
 	class Bytes hex(string raw) {
@@ -29,18 +28,18 @@ class RecordFixture {
 		var one = writer.seal(23, input, 3);
 		var two = writer.seal(23, input, 3);
 		if (one == null || two == null) { throw "failed to seal"; }
-		Expect.isTrue(one.equals(RecordFixture.hex(first)) && two.equals(RecordFixture.hex(second)));
+		Expect.isTrue(one == RecordFixture.hex(first) && two == RecordFixture.hex(second));
 		var p = reader.open(one);
 		var q = reader.open(two);
 		if (p == null || q == null) { throw "failed to open"; }
-		Expect.isTrue(p.contentType == 23 && p.content.equals(input) && q.content.equals(input));
+		Expect.isTrue(p.contentType == 23 && p.content == input && q.content == input);
 		Expect.isTrue(writer.updateKey() && reader.updateKey());
 		var three = writer.seal(22, input);
 		if (three == null) { throw "updated seal failed"; }
-		Expect.isTrue(three.equals(RecordFixture.hex(updated)));
+		Expect.isTrue(three == RecordFixture.hex(updated));
 		var r = reader.open(three);
 		if (r == null) { throw "failed to open updated record"; }
-		Expect.isTrue(r.contentType == 22 && r.content.equals(input));
+		Expect.isTrue(r.contentType == 22 && r.content == input);
 		Expect.isTrue(reader.open(three) == null);
 		Expect.isFalse(reader.updateKey());
 		Expect.isTrue(writer.seal(22, Bytes()) == null && writer.seal(20, input) == null);

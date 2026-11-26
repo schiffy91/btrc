@@ -34,6 +34,7 @@ symbols = [
 	"btrcPosixSetEnv",
 	"btrcPosixUnsetEnv",
 ]
+read-only-borrows = ["btrcPosixSetEnv.name", "btrcPosixSetEnv.value", "btrcPosixUnsetEnv.name"]
 os = ["android", "ios", "linux", "macos"]
 
 [[native.bindings]]
@@ -49,4 +50,5 @@ symbols = [
 	"btrcWinSetEnv",
 	"btrcWinUnsetEnv",
 ]
+read-only-borrows = ["btrcWinSetEnv.name", "btrcWinSetEnv.value", "btrcWinUnsetEnv.name"]
 os = ["windows"]

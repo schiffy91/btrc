@@ -16,18 +16,18 @@ int main() {
 	try {
 		descendAndThrow(80);
 	} catch (string outer) {
-		assert(outer.equals("grown-frame"));
+		assert(outer == "grown-frame");
 		try {
 			throw "nested-message";
 		} catch (string inner) {
-			assert(inner.equals("nested-message"));
+			assert(inner == "nested-message");
 		}
-		assert(outer.equals("grown-frame"));
+		assert(outer == "grown-frame");
 		escaped = outer;
 	}
 
 	assert(unwindCount == 80);
-	assert(escaped.equals("grown-frame"));
+	assert(escaped == "grown-frame");
 	print("PASS: test_exception_runtime_frames");
 	return 0;
 }

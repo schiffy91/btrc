@@ -1,4 +1,5 @@
 /* Stateless HTTP URL percent-encoding codecs. */
+import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 import Library.Net.HTTP.HTTPFraming;
 

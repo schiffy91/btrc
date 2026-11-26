@@ -1,8 +1,6 @@
 // for-in over a user-defined class implementing the Iterable protocol
 // (iterLen + iterGet). All other for-in tests use built-in collections; the
 // custom-class iterable path is never exercised in the control-flow suite.
-import Library.Iterable;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -11,7 +9,7 @@ class Squares<T> implements Iterable {
 
 	public Squares(Vector<T> data) { self.data = data; }
 
-	public int iterLen() { return self.data.size(); }
+	public int iterLen() { return self.data.length; }
 
 	public T iterGet(int i) { return self.data.get(i); }
 }

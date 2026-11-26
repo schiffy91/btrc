@@ -2,7 +2,6 @@
  * Vector<Pair<int, string>>. The existing collection-of-user-generic tests all
  * use a single-param Box<int>; this verifies multi-param mangling of a generic
  * element inside the push/get path. */
-import Library.Vector;
 
 #include <assert.h>
 #include <string.h>
@@ -22,7 +21,7 @@ int main() {
 	v.push(new Pair<int, string>(1, "one"));
 	v.push(new Pair<int, string>(2, "two"));
 
-	assert(v.len == 2);
+	assert(v.length == 2);
 	assert(v.get(0).getA() == 1);
 	assert(strcmp(v.get(0).getB(), "one") == 0);
 	assert(v.get(1).getA() == 2);

@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../analyzer/Declarations.btrc;
 import ../../analyzer/Expressions.btrc;
@@ -217,7 +215,7 @@ class CallTargetResolver {
 	private Vector<Node> resolvedParameters(Vector<Node> sources, Map<string, Node> substitutions) {
 		Vector<Node> parameters = [];
 		int index = 0;
-		while (index < sources.len) {
+		while (index < sources.length) {
 			parameters.push(self.resolvedParameter(sources.get(index), substitutions));
 			index = index + 1;
 		}
@@ -245,11 +243,11 @@ class CallTargetResolver {
 
 	private CallSignature callableSignature(Node callableType) {
 		CallSignature signature = CallSignature();
-		if (callableType.genericArgs().len > 0) {
+		if (callableType.genericArgs().length > 0) {
 			signature.returnType = self.bodyType(callableType.genericArgs().get(0));
 		}
 		int index = 1;
-		while (index < callableType.genericArgs().len) {
+		while (index < callableType.genericArgs().length) {
 			signature.parameters.push(self.syntheticParameter(Strings.fromInt(index - 1), self.bodyType(callableType.genericArgs().get(index))));
 			index = index + 1;
 		}
@@ -282,14 +280,14 @@ class CallTargetResolver {
 		} else if (self.analyzed.isGenericClass(sourceType.base)) {
 			method = self.analyzed.genericClassMethod(sourceType.base, "toString");
 		}
-		return method != null && method.kind == NK_METHOD_DECL && method.params().len == 0 && method.returnType != null && TypeComposition.isSemanticScalarString(method.returnType);
+		return method != null && method.kind == NK_METHOD_DECL && method.params().length == 0 && method.returnType != null && TypeComposition.isSemanticScalarString(method.returnType);
 	}
 
 	private Node? richEnumVariant(string enumName, string variantName) {
 		if (!self.analyzed.richEnumTable.has(enumName)) { return null; }
 		Node declaration = self.analyzed.richEnumTable.get(enumName);
 		int index = 0;
-		while (index < declaration.variants().len) {
+		while (index < declaration.variants().length) {
 			Node variant = declaration.variants().get(index);
 			if (variant.name == variantName) { return variant; }
 			index = index + 1;
@@ -303,7 +301,7 @@ class CallTargetResolver {
 		while (current != "" && self.analyzed.classTable.has(current)) {
 			Node declaration = self.analyzed.classTable.get(current);
 			int index = 0;
-			while (index < declaration.members().len) {
+			while (index < declaration.members().length) {
 				if (AstIdentity.key(declaration.members().get(index)) == key) {
 					return current;
 				}
@@ -341,18 +339,18 @@ class CallTargetResolver {
 
 	private void configureDefaultMethodTarget(CallTarget target, string receiverClass, Node receiverType, Node method) {
 		string owner = self.methodOwner(receiverClass, method);
-		string prefix = receiverType.genericArgs().len > 0 ? TypeIdentity.mangleGenericType(owner, receiverType.genericArgs()) : owner;
+		string prefix = receiverType.genericArgs().length > 0 ? TypeIdentity.mangleGenericType(owner, receiverType.genericArgs()) : owner;
 		target.ownerName = owner;
 		target.classPrefix = prefix;
 		target.defaultCName = self.methodSymbol(owner, method.name, prefix);
-		Vector<Node>? methodArguments = method.genericParams().len > 0 ? self.analyzed.methodCallArguments(target.call) : null;
+		Vector<Node>? methodArguments = method.genericParams().length > 0 ? self.analyzed.methodCallArguments(target.call) : null;
 		if (methodArguments != null) {
 			target.defaultCName = GenericSpecializer.genericMethodInstanceName(owner, receiverType.genericArgs(), method.name, methodArguments);
 		}
 		if (method.access != "class") {
 			Node selfType = SemanticTypeSystem.namedClass(owner);
 			int argumentIndex = 0;
-			while (argumentIndex < receiverType.genericArgs().len) {
+			while (argumentIndex < receiverType.genericArgs().length) {
 				selfType.genericArgsMut().push(receiverType.genericArgs().get(argumentIndex));
 				argumentIndex = argumentIndex + 1;
 			}
@@ -413,13 +411,13 @@ class CallTargetResolver {
 		}
 		if (callee != null && callee.kind == NK_IDENTIFIER && callee.name == "Span" && !variableTypes.has(callee.name) && !self.analyzed.funcNames.has(callee.name) && !self.analyzed.isClass(callee.name)) {
 			Node? spanType = signature.returnType;
-			if (spanType != null && spanType.base == "Span" && spanType.genericArgs().len == 1) {
+			if (spanType != null && spanType.base == "Span" && spanType.genericArgs().length == 1) {
 				signature.parameters.push(self.syntheticParameter("data", TypeShape.withOuterPointer(spanType.genericArgs().get(0))));
-				if (call.args().len == 2) { signature.parameters.push(self.syntheticParameter("length", SemanticTypeSystem.primitive("size_t"))); }
+				if (call.args().length == 2) { signature.parameters.push(self.syntheticParameter("length", SemanticTypeSystem.primitive("size_t"))); }
 			}
 			return signature;
 		}
-		if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && receiverType != null && receiverType.base == "Span" && receiverType.genericArgs().len == 1) {
+		if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && receiverType != null && receiverType.base == "Span" && receiverType.genericArgs().length == 1) {
 			Node element = receiverType.genericArgs().get(0);
 			if (callee.field == "tryGet" || callee.field == "trySet") {
 				signature.parameters.push(self.syntheticParameter("index", SemanticTypeSystem.primitive("size_t")));
@@ -456,7 +454,7 @@ class CallTargetResolver {
 		}
 		if (callee != null && callee.kind == NK_IDENTIFIER && callee.name == "print" && !variableTypes.has(callee.name) && !self.analyzed.funcNames.has(callee.name) && !self.analyzed.isClass(callee.name)) {
 			int index = 0;
-			while (index < call.args().len) {
+			while (index < call.args().length) {
 				Node? sourceType = self.expressionType(call.args().get(index), variableTypes);
 				Node? targetType = sourceType;
 				if (self.sourceHasToString(sourceType)) {
@@ -488,7 +486,7 @@ class CallTargetResolver {
 		} else {
 			target.signature.substitutions = substitutions;
 		}
-		string prefix = instance.genericArgs().len > 0 ? TypeIdentity.mangleGenericType(base, instance.genericArgs()) : base;
+		string prefix = instance.genericArgs().length > 0 ? TypeIdentity.mangleGenericType(base, instance.genericArgs()) : base;
 		target.symbol = prefix + "_new";
 		target.defaultCName = target.symbol;
 		target.ownerName = base;
@@ -506,9 +504,9 @@ class CallTargetResolver {
 		target.languageCall = true;
 		Map<string, Node> substitutions = self.targetTypeMap(call, receiverType, method, variableTypes);
 		target.signature = self.declarationSignature(method, substitutions);
-		string prefix = receiverType.genericArgs().len > 0 ? TypeIdentity.mangleGenericType(receiverType.base, receiverType.genericArgs()) : receiverType.base;
+		string prefix = receiverType.genericArgs().length > 0 ? TypeIdentity.mangleGenericType(receiverType.base, receiverType.genericArgs()) : receiverType.base;
 		target.symbol = self.methodSymbol(receiverType.base, method.name, prefix);
-		Vector<Node>? methodArguments = method.genericParams().len > 0 ? self.analyzed.methodCallArguments(call) : null;
+		Vector<Node>? methodArguments = method.genericParams().length > 0 ? self.analyzed.methodCallArguments(call) : null;
 		if (methodArguments != null) {
 			target.symbol = GenericSpecializer.genericMethodInstanceName(receiverType.base, receiverType.genericArgs(), method.name, methodArguments);
 		}
@@ -567,7 +565,7 @@ class CallTargetResolver {
 		}
 		if (self.analyzed.isGenericClass(name)) {
 			Node? instance = self.expressionType(call, variableTypes);
-			if (instance != null && instance.base == name && instance.genericArgs().len == self.analyzed.genericClassTable.get(name).genericParams().len) {
+			if (instance != null && instance.base == name && instance.genericArgs().length == self.analyzed.genericClassTable.get(name).genericParams().length) {
 				return self.constructorTarget(call, instance, variableTypes);
 			}
 			self.fail("cannot resolve generic constructor instance '" + name + "'");
@@ -677,14 +675,14 @@ class CallTargetResolver {
 		Map<string, Node> combined = {};
 		Vector<string> names = saved.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			combined.put(name, saved.get(name));
 			index = index + 1;
 		}
 		names = substitutions.keys();
 		index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			combined.put(name, substitutions.get(name));
 			index = index + 1;
@@ -730,28 +728,28 @@ class CallLowerer {
 	public CallArgumentPlan planArguments(CallTarget target, Node call) {
 		CallArgumentPlan plan = CallArgumentPlan(target);
 		Vector<Node> parameters = target.signature.parameters;
-		if (parameters.len == 0) {
+		if (parameters.length == 0) {
 			int sourceIndex = 0;
-			while (sourceIndex < call.args().len) {
+			while (sourceIndex < call.args().length) {
 				Node parameter = self.passthroughParameter(sourceIndex, null);
 				plan.evaluations.push(CallArgumentSlot(parameter, call.args().get(sourceIndex), sourceIndex, sourceIndex, false));
 				sourceIndex = sourceIndex + 1;
 			}
-			plan.resultCount = call.args().len;
+			plan.resultCount = call.args().length;
 			return plan;
 		}
 		Map<string, int> parameterIndices = {};
 		Vector<int> sourceForParameter = [];
 		int index = 0;
-		while (index < parameters.len) {
+		while (index < parameters.length) {
 			parameterIndices.put(parameters.get(index).name, index);
 			sourceForParameter.push(-1);
 			index = index + 1;
 		}
 		int positional = 0;
 		index = 0;
-		while (index < call.args().len) {
-			string name = index < call.argNames().len ? call.argNames().get(index) : "";
+		while (index < call.args().length) {
+			string name = index < call.argNames().length ? call.argNames().get(index) : "";
 			int parameterIndex = positional;
 			if (name != "") {
 				if (!parameterIndices.has(name)) {
@@ -760,7 +758,7 @@ class CallLowerer {
 				parameterIndex = parameterIndices.get(name);
 			} else {
 				positional = positional + 1;
-				if (parameterIndex >= parameters.len) {
+				if (parameterIndex >= parameters.length) {
 					if (!target.signature.variadic) {
 						self.fail("too many positional arguments");
 					}
@@ -778,7 +776,7 @@ class CallLowerer {
 			index = index + 1;
 		}
 		int parameterIndex = 0;
-		while (parameterIndex < parameters.len) {
+		while (parameterIndex < parameters.length) {
 			if (sourceForParameter.get(parameterIndex) < 0) {
 				Node parameter = parameters.get(parameterIndex);
 				if (parameter.default_ == null) {
@@ -788,15 +786,15 @@ class CallLowerer {
 			}
 			parameterIndex = parameterIndex + 1;
 		}
-		plan.resultCount = parameters.len;
-		if (target.signature.variadic && call.args().len > plan.resultCount) {
-			plan.resultCount = call.args().len;
+		plan.resultCount = parameters.length;
+		if (target.signature.variadic && call.args().length > plan.resultCount) {
+			plan.resultCount = call.args().length;
 		}
 		return plan;
 	}
 
 	public Vector<IRNode> materializeArguments(CallArgumentPlan plan, Vector<IRNode> loweredValues) {
-		if (plan.evaluations.len != loweredValues.len) {
+		if (plan.evaluations.length != loweredValues.length) {
 			self.fail("internal call-plan materialization mismatch");
 		}
 		Vector<IRNode> result = [];
@@ -806,7 +804,7 @@ class CallLowerer {
 			index = index + 1;
 		}
 		index = 0;
-		while (index < plan.evaluations.len) {
+		while (index < plan.evaluations.length) {
 			CallArgumentSlot slot = plan.evaluations.get(index);
 			result.set(slot.parameterIndex, loweredValues.get(index));
 			index = index + 1;
@@ -843,14 +841,14 @@ class CallLowerer {
 		Map<string, Node> combined = {};
 		Vector<string> names = saved.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			combined.put(name, saved.get(name));
 			index = index + 1;
 		}
 		names = substitutions.keys();
 		index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			combined.put(name, substitutions.get(name));
 			index = index + 1;
@@ -882,7 +880,7 @@ class CallLowerer {
 	}
 
 	public string ensureDefaultHelper(CallTarget target, int parameterIndex) {
-		if (parameterIndex < 0 || parameterIndex >= target.signature.parameters.len) {
+		if (parameterIndex < 0 || parameterIndex >= target.signature.parameters.length) {
 			self.fail("internal default-helper parameter index is out of range");
 		}
 		string symbol = self.defaultHelperSymbol(target, parameterIndex);
@@ -895,7 +893,7 @@ class CallLowerer {
 		Vector<IRParam> helperParameters = self.defaultHelperParameters(target, parameterIndex);
 		IRFunctionDecl declaration = IRFunctionDecl(symbol, self.cTypes.lower(parameter.type), true);
 		int helperIndex = 0;
-		while (helperIndex < helperParameters.len) {
+		while (helperIndex < helperParameters.length) {
 			declaration.params.push(self.cTypes.copyParameter(helperParameters.get(helperIndex)));
 			helperIndex = helperIndex + 1;
 		}
@@ -903,7 +901,7 @@ class CallLowerer {
 
 		Vector<Node> parameters = [];
 		int parameterCopy = 0;
-		while (parameterCopy < target.signature.parameters.len) {
+		while (parameterCopy < target.signature.parameters.length) {
 			parameters.push(target.signature.parameters.get(parameterCopy));
 			parameterCopy = parameterCopy + 1;
 		}
@@ -914,11 +912,11 @@ class CallLowerer {
 	public Vector<DefaultHelperPlan> takePendingDefaultHelpers() {
 		Vector<DefaultHelperPlan> pending = [];
 		int index = 0;
-		while (index < self.pendingDefaultHelpers.len) {
+		while (index < self.pendingDefaultHelpers.length) {
 			pending.push(self.pendingDefaultHelpers.get(index));
 			index = index + 1;
 		}
-		while (self.pendingDefaultHelpers.len > 0) {
+		while (self.pendingDefaultHelpers.length > 0) {
 			self.pendingDefaultHelpers.pop();
 		}
 		return pending;
@@ -939,7 +937,7 @@ class CallLowerer {
 		for argument in arguments {
 			if (!self.effectFree(argument)) { effectFreeArguments = false; }
 		}
-		if (arguments.len == 0 || effectFreeArguments) {
+		if (arguments.length == 0 || effectFreeArguments) {
 			return self.indirectCallableCall(target, callee, arguments);
 		}
 		Node concreteCallableType = self.cTypes.resolveBodyType(target.callableType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
@@ -1002,7 +1000,7 @@ class CallLowerer {
 				callArguments.push(receiver);
 			}
 			int index = 0;
-			while (index < arguments.len) {
+			while (index < arguments.length) {
 				callArguments.push(arguments.get(index));
 				index = index + 1;
 			}

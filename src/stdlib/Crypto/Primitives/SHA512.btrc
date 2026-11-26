@@ -4,7 +4,7 @@
  * and clears the state, so one instance hashes one message. Ed25519 hashes
  * secret material with it, which is why nothing here branches on the data. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Hash.SHA256;
 

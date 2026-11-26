@@ -46,7 +46,7 @@ void exerciseOrdinary(int id) {
 		OrdinaryFailure failure = new OrdinaryFailure(id);
 		assert(failure == null);
 	} catch (string error) {
-		assert(error.equals("ordinary constructor failure"));
+		assert(error == "ordinary constructor failure");
 	}
 }
 
@@ -55,7 +55,7 @@ void exerciseGeneric(int id) {
 		GenericFailure<Item> failure = new GenericFailure<Item> (new Item(id), id + 1);
 		assert(failure == null);
 	} catch (string error) {
-		assert(error.equals("generic constructor failure"));
+		assert(error == "generic constructor failure");
 	}
 }
 

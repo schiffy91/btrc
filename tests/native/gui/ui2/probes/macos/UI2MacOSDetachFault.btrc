@@ -1,5 +1,5 @@
-import Library.Callback;
-import Library.GUI.MacOS.MacOSView;
+import Library.Interop.Callback;
+import Library.UI.Native.MacOS.MacOSView;
 
 #include <assert.h>
 

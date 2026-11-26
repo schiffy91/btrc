@@ -14,11 +14,11 @@ class Pt {
 
 int main() {
 	Pt p = new Pt(1, 2);
-	assert(f"p={p}".equals("p=(1,2)"));
+	assert(f"p={p}" == "p=(1,2)");
 
 	// two instances in one f-string
 	Pt q = new Pt(3, 4);
-	assert(f"{p}-{q}".equals("(1,2)-(3,4)"));
+	assert(f"{p}-{q}" == "(1,2)-(3,4)");
 
 	delete p;
 	delete q;

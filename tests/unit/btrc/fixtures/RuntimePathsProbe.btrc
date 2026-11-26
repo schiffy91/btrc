@@ -1,4 +1,4 @@
-import Library.Strings;
+import Library.Core.Text.Strings;
 
 #include "../../../../src/compiler/btrc/cli/Driver.btrc"
 

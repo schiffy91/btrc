@@ -1,5 +1,5 @@
 /* A connected byte stream underneath a TLS client session. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 interface ITLSByteStream {
 	/* Appends up to `maximum` bytes to `into` before the deadline: the count,

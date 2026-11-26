@@ -1,4 +1,4 @@
-import Library.Callback;
+import Library.Interop.Callback;
 
 import ./Foundation.btrc;
 #include <assert.h>

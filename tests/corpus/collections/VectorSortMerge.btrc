@@ -1,7 +1,6 @@
 /* sort and sortBy past one sixteen-element run: merged runs stay sorted and
  * stable across every width, for odd sizes, reversed and repeated input. */
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 #include <stdio.h>
@@ -19,7 +18,7 @@ void checkInts(int count, int stride) {
 	Vector<int> values = [];
 	for (int i = 0; i < count; i++) { values.push((i * stride + 7) % 97 - 40); }
 	values.sort();
-	assert(values.len == count);
+	assert(values.length == count);
 	for (int i = 1; i < count; i++) { assert(values.get(i - 1) <= values.get(i)); }
 	values.free();
 }

@@ -10,6 +10,7 @@
  */
 
 import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
 import Library.Interop.Callback;
 import Library.Media.Audio.AudioDevice;
 import Library.Media.Audio.RealtimeAudio;
@@ -1012,7 +1013,7 @@ class CoreAudioPlatform implements IAudioDevicePlatform {
 		var status = resources.prepare(input, output, request, program);
 		if (status != AUDIO_DEVICE_OK) { return AudioSessionSetup.failed(status, resources); }
 		var refreshed = self._inventory.refresh();
-		if (refreshed.tag == AudioDeviceInventoryResult.Failed) { return AudioSessionSetup.failed(refreshed.data.Failed.status, resources, refreshed.data.Failed.message); }
+		if (!refreshed.succeeded()) { return AudioSessionSetup.failed(refreshed.status(), resources, refreshed.message()); }
 		return AudioSessionSetup.prepared(resources, refreshed.data.Available.inventory.generation());
 	}
 }

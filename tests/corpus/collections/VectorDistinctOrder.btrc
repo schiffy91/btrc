@@ -1,6 +1,5 @@
 /* Vector.distinct() must preserve FIRST-occurrence order, not just dedup
  * the count. Asserts the exact resulting order. */
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>
@@ -10,19 +9,19 @@ int main() {
 	Vector<int> d = v.distinct();
 
 	/* first occurrences in order: 3, 1, 2 */
-	assert(d.size() == 3);
+	assert(d.length == 3);
 	assert(d.get(0) == 3);
 	assert(d.get(1) == 1);
 	assert(d.get(2) == 2);
 
 	/* original is unchanged */
-	assert(v.size() == 6);
+	assert(v.length == 6);
 	assert(v.get(0) == 3);
 
 	/* distinct of an already-unique vector is identical in order */
 	Vector<int> u = [5, 4, 6];
 	Vector<int> du = u.distinct();
-	assert(du.size() == 3);
+	assert(du.length == 3);
 	assert(du.get(0) == 5);
 	assert(du.get(1) == 4);
 	assert(du.get(2) == 6);

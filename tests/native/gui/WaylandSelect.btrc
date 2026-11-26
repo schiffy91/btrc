@@ -1,9 +1,9 @@
-import Library.Callback;
-import Library.Console;
-import Library.GUI;
-import Library.GUI.ISelect;
-import Library.GUI.ControlEvents;
-import Library.Image;
+import Library.Interop.Callback;
+import Library.System.Terminal.Console;
+import Library.UI.Native;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ControlEvents;
+import Library.Media.Image;
 
 #include <assert.h>
 

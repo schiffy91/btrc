@@ -1,6 +1,4 @@
 /* Test stdlib math: Math static methods */
-import Library.Math;
-import Library.Vector;
 
 #include <assert.h>
 #include "../../../src/stdlib/Math.btrc"

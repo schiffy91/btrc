@@ -1,7 +1,5 @@
 /* Immutable analyzer view of C preprocessor namespace mutations. */
 
-import Library.Map;
-import Library.Vector;
 
 import ../frontend/Models.btrc;
 import ../generated/ast/Node.btrc;
@@ -42,7 +40,7 @@ class SourceMacroNamespace {
 	 * directive is emitted before the program, so code sees each macro's
 	 * final state, never the one at its own position. */
 	public string codeUseViolation(string name) {
-		if (self.undefinedNames.len == 0 || !self.declaredNames.has(name)) { return ""; }
+		if (self.undefinedNames.length == 0 || !self.declaredNames.has(name)) { return ""; }
 		string suffix = "btrc emits every #define and #undef before the program";
 		if (self.undefined(name)) { return f"Source macro '{name}' cannot be used in code because it is #undef'd; {suffix}"; }
 		if (self.active(name) == null) { return ""; }
@@ -65,7 +63,7 @@ class SourceMacroNamespace {
 		Vector<string> pending = [name];
 		Map<string, bool> visiting = {};
 		int cursor = 0;
-		while (cursor < pending.len) {
+		while (cursor < pending.length) {
 			string current = pending.get(cursor);
 			cursor++;
 			if (visiting.has(current)) { continue; }
@@ -106,13 +104,13 @@ class SourceMacroNamespace {
 		Vector<string> pieces = StringConstant.pieces(definition.replacement());
 		visiting.put(name, true);
 		int index = 0;
-		while (index < pieces.len) {
+		while (index < pieces.length) {
 			string piece = pieces.get(index);
 			if (piece[0] == '"') {
 				spellings.push(piece);
 			} else {
 				Vector<string> nested = self.stringSpellingsImpl(piece, visiting);
-				if (nested.len == 0) {
+				if (nested.length == 0) {
 					visiting.remove(name);
 					return nested;
 				}
@@ -128,9 +126,9 @@ class SourceMacroNamespace {
 	public Node? unresolvedStringPiece(Node expression) {
 		if (expression.kind != NK_STRING_CONCAT) { return null; }
 		int index = 0;
-		while (index < expression.parts().len) {
+		while (index < expression.parts().length) {
 			Node part = expression.parts().get(index);
-			if (part.kind == NK_IDENTIFIER && self.stringSpellings(part.name).len == 0) { return part; }
+			if (part.kind == NK_IDENTIFIER && self.stringSpellings(part.name).length == 0) { return part; }
 			index++;
 		}
 		return null;
@@ -146,16 +144,16 @@ class SourceMacroNamespace {
 		if (expression.kind != NK_STRING_CONCAT) { return -1; }
 		int length = 0;
 		int index = 0;
-		while (index < expression.parts().len) {
+		while (index < expression.parts().length) {
 			Node part = expression.parts().get(index);
 			if (part.kind == NK_STRING_LITERAL) {
 				length = length + StringConstant.decodedLength(part.valueString);
 			} else {
 				if (part.kind != NK_IDENTIFIER) { return -1; }
 				Vector<string> spellings = self.stringSpellings(part.name);
-				if (spellings.len == 0) { return -1; }
+				if (spellings.length == 0) { return -1; }
 				int spelling = 0;
-				while (spelling < spellings.len) {
+				while (spelling < spellings.length) {
 					length = length + StringConstant.decodedLength(spellings.get(spelling));
 					spelling++;
 				}
@@ -177,7 +175,7 @@ class SourceMacroNamespace {
 		visiting.put(name, true);
 		Vector<string> referenced = definition.replacementIdentifiers();
 		int index = 0;
-		while (index < referenced.len) {
+		while (index < referenced.length) {
 			string identifier = referenced.get(index);
 			if (identifiers.has(identifier) || self.expandsToAnyImpl(identifier, identifiers, visiting)) {
 				return true;
@@ -201,7 +199,7 @@ class SourceMacroNamespace {
 			definitions.push(definition);
 			if (definition.isDefinition() && !self.stdlibDirective(declaration)) { ownDefinitions.put(definition.name(), true); }
 		}
-		for (int index = 0; index < definitions.len; index++) {
+		for (int index = 0; index < definitions.length; index++) {
 			SourceMacroDefinition definition = definitions.get(index);
 			Node declaration = sites.get(index);
 			string name = definition.name();
@@ -225,7 +223,7 @@ class SourceMacroNamespace {
 		if (name != "") { visiting.put(name, true); }
 		Vector<string> identifiers = definition.replacementIdentifiers();
 		int index = 0;
-		while (index < identifiers.len) {
+		while (index < identifiers.length) {
 			string identifier = identifiers.get(index);
 			SourceMacroDefinition? nested = self.active(identifier);
 			if (nested != null) {

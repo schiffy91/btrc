@@ -3,7 +3,6 @@
  * corpus only nests 2 levels and always catches the inner throw. This pins the
  * try-stack pop discipline across multiple frames and the finally ordering:
  * innermost finally runs first, then the next, then the outer catch. */
-import Library.Vector;
 
 #include <assert.h>
 
@@ -20,13 +19,13 @@ int main() {
 			log.push("f2");       // next finally
 		}
 	} catch (string e) {
-		assert(e.equals("deep")); // exact value survives 2 finally frames
+		assert(e == "deep"); // exact value survives 2 finally frames
 		log.push("catch");        // outer catch runs last
 	}
-	assert(log.len == 3);
-	assert(log[0].equals("f3"));
-	assert(log[1].equals("f2"));
-	assert(log[2].equals("catch"));
+	assert(log.length == 3);
+	assert(log[0] == "f3");
+	assert(log[1] == "f2");
+	assert(log[2] == "catch");
 	log.free();
 
 	print("PASS: test_exceptions_deep_propagation");

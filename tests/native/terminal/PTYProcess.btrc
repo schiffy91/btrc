@@ -1,8 +1,5 @@
-import Library.Bytes;
-import Library.Strings;
-import Library.Terminal.PTYProcess;
-import Library.Timer;
-import Library.Vector;
+import Library.Core.Text.Strings;
+import Library.System.Terminal.PTYProcess;
 
 #include <assert.h>
 #include <errno.h>
@@ -18,7 +15,7 @@ PTYProcess shell(string script) {
 
 Bytes receive(PTYProcess child, int length, long long deadline) {
 	var output = Bytes();
-	while (output.length() < length && MonotonicClock.before(deadline)) {
+	while (output.length < length && MonotonicClock.before(deadline)) {
 		var chunk = child.readUntil(deadline);
 		if (chunk == null) { break; }
 		output.appendBytes(chunk);
@@ -64,7 +61,7 @@ int main() {
 
 	var binary = shell("stty raw -echo; printf 'a\\000b'; read ignored; printf c; exit 0");
 	var first = receive(binary, 3, MonotonicClock.deadlineAfter(3000));
-	assert(first.length() == 3 && first.get(0) == 97 && first.get(1) == 0 && first.get(2) == 98);
+	assert(first.length == 3 && first.get(0) == 97 && first.get(1) == 0 && first.get(2) == 98);
 	assert(binary.writeUntil(Bytes.fromString("go\n"), MonotonicClock.deadlineAfter(3000)));
 	assert(receive(binary, 1, MonotonicClock.deadlineAfter(3000)).get(0) == 99);
 	assert(first.get(0) == 97 && first.get(2) == 98);

@@ -2,9 +2,7 @@
  * compare a whole body with one string, and walking a body this way reads
  * every value in it. */
 
-import Library.Bytes;
-import Library.DBus.DBusMessage;
-import Library.Strings;
+import Library.Interop.DBus.DBusMessage;
 
 class DBusDump {
 	class string wide(unsigned long long value) {

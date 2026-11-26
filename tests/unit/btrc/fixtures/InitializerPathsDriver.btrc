@@ -1,7 +1,5 @@
-import Library.IO;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/analyzer/Analyzer.btrc;
 import ../../../../src/compiler/btrc/analyzer/HostedAbi.btrc;
@@ -45,7 +43,7 @@ class InitializerPathFixture {
 			reversed.push(part);
 			expression = expression.obj;
 		}
-		for (int index = reversed.len - 1; index >= 0; index--) { result.partsMut().push(reversed.get(index)); }
+		for (int index = reversed.length - 1; index >= 0; index--) { result.partsMut().push(reversed.get(index)); }
 		return result;
 	}
 }
@@ -56,9 +54,9 @@ int main(int argc, char** argv) {
 	var parser = Parser(Lexer(Path.readAll(Strings.copy(argv[2])), grammar).tokenize(), grammar);
 	Node program = parser.parseProgram();
 	assert(!parser.failed);
-	Node brace = program.declarations().get(program.declarations().len - 1).bodyNode.statements().get(0).initializer;
+	Node brace = program.declarations().get(program.declarations().length - 1).bodyNode.statements().get(0).initializer;
 	Vector<string> paths = Strings.split(Strings.copy(argv[3]), "\n");
-	for (int index = 0; index < paths.len; index++) {
+	for (int index = 0; index < paths.length; index++) {
 		brace.entriesMut().push(InitializerPathFixture.designation(grammar, paths.get(index), index));
 	}
 	var tables = GeneratedHostedAbiData();

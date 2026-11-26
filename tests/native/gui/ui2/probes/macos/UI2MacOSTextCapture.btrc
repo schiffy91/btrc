@@ -1,11 +1,10 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.ControlEvents;
-import Library.GUI.ITextField;
-import Library.GUI.MacOS.MacOSTextField;
-import Library.GUI.MacOS.AppKitText;
-import Library.GUI.MacOS.MacOSViewState;
-import Library.GUI.MacOS.MacOSRunLoop;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.MacOS.MacOSTextField;
+import Library.UI.Native.MacOS.AppKitText;
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.UI.Native.MacOS.MacOSRunLoop;
 
 #include <assert.h>
 
@@ -90,15 +89,15 @@ int main() {
 	assert(BTRCUI2TextCaptureProbe.focus(a, 2L)); BTRCUI2TextProbe.replace(a, AppKitText.nativeValue("A1")); BTRCUI2TextProbe.replace(a, AppKitText.nativeValue("A2"));
 	assert(BTRCUI2TextCaptureProbe.focus(b, 1L)); BTRCUI2TextProbe.replace(b, AppKitText.nativeValue("B1"));
 	assert(queue.pendingCount() == 3 && observed.events.isEmpty()); TextCaptureChecks.drain(context);
-	assert(observed.events.len == 3);
+	assert(observed.events.length == 3);
 	assert(observed.events.get(0).phase == CONTROL_PHASE_DRAFT && observed.events.get(0).text == "A2");
 	assert(observed.events.get(1).phase == CONTROL_PHASE_COMMIT && observed.events.get(1).text == "A2");
 	assert(observed.events.get(2).phase == CONTROL_PHASE_DRAFT && observed.events.get(2).text == "B1");
 	observed.events.clear(); second.setEnabled(false); second.setEnabled(true); TextCaptureChecks.drain(context);
-	assert(observed.events.len == 1 && observed.events.get(0).phase == CONTROL_PHASE_CANCEL && observed.events.get(0).text == "B1");
+	assert(observed.events.length == 1 && observed.events.get(0).phase == CONTROL_PHASE_CANCEL && observed.events.get(0).text == "B1");
 	long long cancelled = observed.events.get(0).context.interaction;
 	observed.events.clear(); assert(BTRCUI2TextCaptureProbe.focus(b, 2L)); BTRCUI2TextProbe.blur(b); TextCaptureChecks.drain(context);
-	assert(observed.events.len == 1 && observed.events.get(0).phase == CONTROL_PHASE_COMMIT && observed.events.get(0).text == "B1" && observed.events.get(0).context.interaction > cancelled);
+	assert(observed.events.length == 1 && observed.events.get(0).phase == CONTROL_PHASE_COMMIT && observed.events.get(0).text == "B1" && observed.events.get(0).context.interaction > cancelled);
 	assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE); first.stateNode().detachWindow(); second.stateNode().detachWindow(); BTRCUI2TextProbe.finish(window);
 	assert(first.close() == CALLBACK_CANCELLATION_COMPLETE && second.close() == CALLBACK_CANCELLATION_COMPLETE); context.close(); assert(signal.close());
 	for (int route = 0; route < 3; route++) { TextCaptureChecks.pressure(route, false); TextCaptureChecks.pressure(route, true); }

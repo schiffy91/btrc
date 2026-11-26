@@ -1,4 +1,3 @@
-import Library.Set;
 
 #include <assert.h>
 
@@ -34,13 +33,13 @@ int main() {
 		try {
 			values.free();
 		} catch (string error) {
-			caughtFailure = error.equals("set-failure");
+			caughtFailure = error == "set-failure";
 		}
 
 		assert(caughtFailure);
 		assert(values.keys == null);
 		assert(values.occupied == null);
-		assert(values.len == 0 && values.cap == 0);
+		assert(values.length == 0 && values.cap == 0);
 		assert(destroyed == 3);
 		assert(firstCalls == 1 && secondCalls == 1 && thirdCalls == 1);
 

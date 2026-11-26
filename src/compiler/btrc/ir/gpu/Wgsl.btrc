@@ -1,8 +1,6 @@
 /* Stateful WGSL emission for one GPU kernel. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../analyzer/GPU.btrc;
 import ../../generated/ast/Node.btrc;
@@ -95,12 +93,12 @@ class GpuWgslEmitter {
 		return value;
 	}
 
-	private void pushScope() { self.scopeStarts.push(self.bindings.len); }
+	private void pushScope() { self.scopeStarts.push(self.bindings.length); }
 
 	private void popScope() {
-		if (self.scopeStarts.len == 0) { return; }
+		if (self.scopeStarts.length == 0) { return; }
 		int start = self.scopeStarts.pop();
-		while (self.bindings.len > start) {
+		while (self.bindings.length > start) {
 			GpuScopeBinding binding = self.bindings.pop();
 			if (binding.hadName) {
 				self.names.put(binding.source, binding.previousName);
@@ -132,7 +130,7 @@ class GpuWgslEmitter {
 	private string finish() {
 		string result = "";
 		int index = 0;
-		while (index < self.lines.len) {
+		while (index < self.lines.length) {
 			if (index > 0) { result = result + "\n"; }
 			result = result + self.lines.get(index);
 			index = index + 1;
@@ -165,7 +163,7 @@ class GpuWgslEmitter {
 		string raw = expression.raw;
 		if (raw == "") { raw = Strings.fromFloat((float)expression.valueDouble); }
 		if (raw.endsWith("f") || raw.endsWith("F")) {
-			raw = raw.substring(0, raw.length() - 1);
+			raw = raw.substring(0, raw.length - 1);
 		}
 		if (raw.indexOf(".") < 0 && raw.indexOf("e") < 0 && raw.indexOf("E") < 0) {
 			raw = raw + ".0";
@@ -328,7 +326,7 @@ class GpuWgslEmitter {
 		}
 		string arguments = "";
 		int index = 0;
-		while (index < expression.args().len) {
+		while (index < expression.args().length) {
 			if (index > 0) { arguments = arguments + ", "; }
 			arguments = arguments + self.expr(expression.args().get(index));
 			index = index + 1;
@@ -602,13 +600,13 @@ class GpuWgslEmitter {
 		self.lines.push("");
 		self.lines.push("struct Uniforms {");
 		int uniformIndex = 0;
-		while (uniformIndex < self.kernel.uniformParams.len) {
+		while (uniformIndex < self.kernel.uniformParams.length) {
 			IRGpuUniform uniform = self.kernel.uniformParams.get(uniformIndex);
 			self.lines.push("    " + self.names.get(uniform.name) + ": " + uniform.storageType + ",");
 			uniformIndex = uniformIndex + 1;
 		}
 		int arrayIndex = 0;
-		while (arrayIndex < self.kernel.paramBuffers.len) {
+		while (arrayIndex < self.kernel.paramBuffers.length) {
 			IRGpuBuffer buffer = self.kernel.paramBuffers.get(arrayIndex);
 			self.lines.push("    " + self.arrayLengths.get(buffer.name) + ": i32,");
 			arrayIndex = arrayIndex + 1;

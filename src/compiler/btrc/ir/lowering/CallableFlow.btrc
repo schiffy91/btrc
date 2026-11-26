@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 import ../../analyzer/Types.btrc;
 import ../../generated/ast/Node.btrc;
@@ -154,7 +152,7 @@ class CallableFlowState {
 
 	private void recordMutation(string name) {
 		int captureIndex = 0;
-		while (captureIndex < self.mutationCaptures.len) {
+		while (captureIndex < self.mutationCaptures.length) {
 			CallableMutationCapture capture = self.mutationCaptures.get(captureIndex);
 			if (self.contains(capture.tracked, name) && !self.declaredAfterScopeDepth(capture.scopeDepth, name) && !self.contains(capture.mutated, name)) {
 				capture.mutated.push(name);
@@ -166,7 +164,7 @@ class CallableFlowState {
 	private void appendOwnedBindings(Vector<string> names) {
 		Vector<string> keys = self.ownedBindings.keys();
 		int index = 0;
-		while (index < keys.len) {
+		while (index < keys.length) {
 			string name = keys.get(index);
 			if (self.ownedBindings.get(name)) { names.push(name); }
 			index = index + 1;
@@ -176,7 +174,7 @@ class CallableFlowState {
 	private void appendAmbiguousBindings(Vector<string> names) {
 		Vector<string> keys = self.ambiguousBindings.keys();
 		int index = 0;
-		while (index < keys.len) {
+		while (index < keys.length) {
 			string name = keys.get(index);
 			if (self.ambiguousBindings.get(name)) { names.push(name); }
 			index = index + 1;
@@ -186,12 +184,12 @@ class CallableFlowState {
 	private void restoreOwnedBindings(Vector<string> names) {
 		Vector<string> keys = self.ownedBindings.keys();
 		int index = 0;
-		while (index < keys.len) {
+		while (index < keys.length) {
 			self.ownedBindings.remove(keys.get(index));
 			index = index + 1;
 		}
 		index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			self.ownedBindings.put(names.get(index), true);
 			index = index + 1;
 		}
@@ -200,12 +198,12 @@ class CallableFlowState {
 	private void restoreAmbiguousBindings(Vector<string> names) {
 		Vector<string> keys = self.ambiguousBindings.keys();
 		int index = 0;
-		while (index < keys.len) {
+		while (index < keys.length) {
 			self.ambiguousBindings.remove(keys.get(index));
 			index = index + 1;
 		}
 		index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			self.ambiguousBindings.put(names.get(index), true);
 			index = index + 1;
 		}
@@ -214,7 +212,7 @@ class CallableFlowState {
 	private void appendEnvironments(CallableFlowSnapshot flow) {
 		Vector<string> names = self.environmentFunctions.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			if (self.hasEnvironment(name)) {
 				flow.environmentNames.push(name);
@@ -228,13 +226,13 @@ class CallableFlowState {
 	private void restoreEnvironments(CallableFlowSnapshot flow) {
 		Vector<string> names = self.environmentFunctions.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			self.environmentFunctions.remove(names.get(index));
 			self.environmentStorage.remove(names.get(index));
 			index = index + 1;
 		}
 		index = 0;
-		while (index < flow.environmentNames.len) {
+		while (index < flow.environmentNames.length) {
 			self.setEnvironment(flow.environmentNames.get(index), flow.environmentFunctions.get(index), flow.environmentStorage.get(index));
 			index = index + 1;
 		}
@@ -256,7 +254,7 @@ class CallableFlowState {
 
 	private bool contains(Vector<string> names, string name) {
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			if (names.get(index) == name) { return true; }
 			index = index + 1;
 		}
@@ -271,7 +269,7 @@ class CallableFlowState {
 
 	private int snapshotEnvironmentIndex(CallableFlowSnapshot flow, string name) {
 		int index = 0;
-		while (index < flow.environmentNames.len) {
+		while (index < flow.environmentNames.length) {
 			if (flow.environmentNames.get(index) == name) {
 				return index;
 			}
@@ -291,19 +289,19 @@ class CallableFlowState {
 
 	private void appendSnapshotNames(CallableFlowSnapshot flow, Vector<string> names) {
 		int index = 0;
-		while (index < flow.owned.len) {
+		while (index < flow.owned.length) {
 			string name = flow.owned.get(index);
 			if (!self.contains(names, name)) { names.push(name); }
 			index = index + 1;
 		}
 		index = 0;
-		while (index < flow.ambiguous.len) {
+		while (index < flow.ambiguous.length) {
 			string name = flow.ambiguous.get(index);
 			if (!self.contains(names, name)) { names.push(name); }
 			index = index + 1;
 		}
 		index = 0;
-		while (index < flow.environmentNames.len) {
+		while (index < flow.environmentNames.length) {
 			string name = flow.environmentNames.get(index);
 			if (!self.contains(names, name)) { names.push(name); }
 			index = index + 1;
@@ -311,21 +309,21 @@ class CallableFlowState {
 	}
 
 	public void join(Vector<CallableFlowSnapshot> flows) {
-		if (flows.len == 0) { return; }
+		if (flows.length == 0) { return; }
 		Vector<string> names = [];
 		int index = 0;
-		while (index < flows.len) {
+		while (index < flows.length) {
 			self.appendSnapshotNames(flows.get(index), names);
 			index = index + 1;
 		}
 
 		CallableFlowSnapshot joined = CallableFlowSnapshot();
 		index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			int abi = self.snapshotAbi(flows.get(0), name);
 			int path = 1;
-			while (path < flows.len) {
+			while (path < flows.length) {
 				if (self.snapshotAbi(flows.get(path), name) != abi) {
 					abi = 2;
 				}
@@ -336,7 +334,7 @@ class CallableFlowState {
 			int environmentIndex = self.snapshotEnvironmentIndex(flows.get(0), name);
 			bool environmentMatches = true;
 			path = 1;
-			while (path < flows.len) {
+			while (path < flows.length) {
 				if (!self.sameEnvironment(flows.get(0), flows.get(path), name)) {
 					environmentMatches = false;
 				}
@@ -369,8 +367,8 @@ class CallableFlowState {
 
 	private bool declaredInScope(int scopeIndex, string name) {
 		int start = self.scopeStarts.get(scopeIndex);
-		int end = self.declarations.len;
-		if (scopeIndex + 1 < self.scopeStarts.len) {
+		int end = self.declarations.length;
+		if (scopeIndex + 1 < self.scopeStarts.length) {
 			end = self.scopeStarts.get(scopeIndex + 1);
 		}
 		int index = start;
@@ -383,7 +381,7 @@ class CallableFlowState {
 
 	private bool declaredAfterScopeDepth(int scopeDepth, string name) {
 		int scopeIndex = scopeDepth;
-		while (scopeIndex < self.scopeStarts.len) {
+		while (scopeIndex < self.scopeStarts.length) {
 			if (self.declaredInScope(scopeIndex, name)) { return true; }
 			scopeIndex = scopeIndex + 1;
 		}
@@ -397,10 +395,10 @@ class CallableFlowState {
 		CallableFlowSnapshot flow = CallableFlowSnapshot();
 		CallableFlowSnapshot current = self.snapshot();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			CallableFlowSnapshot visible = current;
-			int scopeIndex = self.scopeStarts.len - 1;
+			int scopeIndex = self.scopeStarts.length - 1;
 			while (scopeIndex >= scopeDepth) {
 				if (self.declaredInScope(scopeIndex, name)) {
 					visible = self.scopeEnclosings.get(scopeIndex);
@@ -415,10 +413,10 @@ class CallableFlowState {
 
 	public CallableExceptionalCapture beginExceptionalCapture(Map<string, Node> variableTypes, Map<string, Node> typedefTable) {
 		CallableExceptionalCapture capture = CallableExceptionalCapture();
-		capture.scopeDepth = self.scopeStarts.len;
+		capture.scopeDepth = self.scopeStarts.length;
 		Vector<string> names = variableTypes.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			Node? type = SemanticTypeSystem.resolveTypedefType(variableTypes.get(name), typedefTable);
 			if (type != null && (type.base == "__fn_ptr" || type.base == "__realtime_fn_ptr")) {
@@ -432,7 +430,7 @@ class CallableFlowState {
 	}
 
 	public void finishExceptionalCapture(CallableExceptionalCapture capture) {
-		if (self.exceptionCaptures.len == 0) {
+		if (self.exceptionCaptures.length == 0) {
 			print("internal compiler error: unmatched callable exception capture");
 			exit(1);
 		}
@@ -445,7 +443,7 @@ class CallableFlowState {
 
 	public void recordExceptional() {
 		int index = 0;
-		while (index < self.exceptionCaptures.len) {
+		while (index < self.exceptionCaptures.length) {
 			CallableExceptionalCapture capture = self.exceptionCaptures.get(index);
 			capture.states.push(self.restrictedSnapshot(capture.names, capture.scopeDepth));
 			index = index + 1;
@@ -454,7 +452,7 @@ class CallableFlowState {
 
 	public CallableLoopCapture beginLoopCapture() {
 		CallableLoopCapture capture = CallableLoopCapture();
-		capture.scopeDepth = self.scopeStarts.len;
+		capture.scopeDepth = self.scopeStarts.length;
 		self.loopCaptures.push(capture);
 		return capture;
 	}
@@ -466,7 +464,7 @@ class CallableFlowState {
 	}
 
 	public void finishLoopCapture(CallableLoopCapture capture) {
-		if (self.loopCaptures.len == 0) {
+		if (self.loopCaptures.length == 0) {
 			print("internal compiler error: unmatched callable loop capture");
 			exit(1);
 		}
@@ -479,14 +477,14 @@ class CallableFlowState {
 
 	public CallableSwitchCapture beginSwitchCapture(Map<string, Node> variableTypes, Map<string, Node> typedefTable) {
 		CallableSwitchCapture capture = CallableSwitchCapture();
-		capture.scopeDepth = self.scopeStarts.len;
+		capture.scopeDepth = self.scopeStarts.length;
 		self.appendCallableNames(variableTypes, typedefTable, capture.names);
 		self.switchCaptures.push(capture);
 		return capture;
 	}
 
 	public void finishSwitchCapture(CallableSwitchCapture capture) {
-		if (self.switchCaptures.len == 0) {
+		if (self.switchCaptures.length == 0) {
 			print("internal compiler error: unmatched callable switch capture");
 			exit(1);
 		}
@@ -500,7 +498,7 @@ class CallableFlowState {
 	private void appendCallableNames(Map<string, Node> variableTypes, Map<string, Node> typedefTable, Vector<string> names) {
 		Vector<string> variables = variableTypes.keys();
 		int index = 0;
-		while (index < variables.len) {
+		while (index < variables.length) {
 			string name = variables.get(index);
 			Node? type = SemanticTypeSystem.resolveTypedefType(variableTypes.get(name), typedefTable);
 			if (type != null && (type.base == "__fn_ptr" || type.base == "__realtime_fn_ptr")) {
@@ -511,12 +509,12 @@ class CallableFlowState {
 	}
 
 	public void recordControlExit(bool isBreak, Vector<string> controlContext) {
-		int context = controlContext.len - 1;
+		int context = controlContext.length - 1;
 		while (context >= 0) {
 			string target = controlContext.get(context);
 			if (target == "loop") {
-				if (self.loopCaptures.len == 0) { return; }
-				CallableLoopCapture loop = self.loopCaptures.get(self.loopCaptures.len - 1);
+				if (self.loopCaptures.length == 0) { return; }
+				CallableLoopCapture loop = self.loopCaptures.get(self.loopCaptures.length - 1);
 				CallableFlowSnapshot flow = self.restrictedSnapshot(loop.names, loop.scopeDepth);
 				if (isBreak) {
 					loop.breaks.push(flow);
@@ -526,8 +524,8 @@ class CallableFlowState {
 				return;
 			}
 			if (isBreak && target == "switch") {
-				if (self.switchCaptures.len == 0) { return; }
-				CallableSwitchCapture switchCapture = self.switchCaptures.get(self.switchCaptures.len - 1);
+				if (self.switchCaptures.length == 0) { return; }
+				CallableSwitchCapture switchCapture = self.switchCaptures.get(self.switchCaptures.length - 1);
 				switchCapture.breaks.push(self.restrictedSnapshot(switchCapture.names, switchCapture.scopeDepth));
 				return;
 			}
@@ -537,10 +535,10 @@ class CallableFlowState {
 
 	public void requireInvariant(CallableFlowSnapshot expected, CallableFlowSnapshot actual, string edge) {
 		Vector<string> changed = self.changedBindings(expected, actual);
-		if (changed.len == 0) { return; }
+		if (changed.length == 0) { return; }
 		string labels = "";
 		int index = 0;
-		while (index < changed.len) {
+		while (index < changed.length) {
 			if (index > 0) { labels = labels + ", "; }
 			labels = labels + changed.get(index);
 			index = index + 1;
@@ -555,7 +553,7 @@ class CallableFlowState {
 		self.appendSnapshotNames(actual, names);
 		Vector<string> changed = [];
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			if (self.snapshotAbi(expected, name) != self.snapshotAbi(actual, name) || !self.sameEnvironment(expected, actual, name)) {
 				changed.push(name);
@@ -655,7 +653,7 @@ class CallableFlowState {
 		if (expression.kind == NK_CALL_EXPR) {
 			self.evaluateExpression(expression.callee, values, currentContext);
 			int argument = 0;
-			while (argument < expression.args().len) {
+			while (argument < expression.args().length) {
 				self.evaluateExpression(expression.args().get(argument), values, currentContext);
 				argument = argument + 1;
 			}
@@ -672,7 +670,7 @@ class CallableFlowState {
 		}
 		if (expression.kind == NK_LIST_LITERAL || expression.kind == NK_BRACE_INITIALIZER || expression.kind == NK_TUPLE_LITERAL) {
 			int element = 0;
-			while (element < expression.elements().len) {
+			while (element < expression.elements().length) {
 				self.evaluateExpression(expression.elements().get(element), values, currentContext);
 				element = element + 1;
 			}
@@ -680,7 +678,7 @@ class CallableFlowState {
 		}
 		if (expression.kind == NK_MAP_LITERAL) {
 			int entryIndex = 0;
-			while (entryIndex < expression.entries().len) {
+			while (entryIndex < expression.entries().length) {
 				Node entry = expression.entries().get(entryIndex);
 				self.evaluateExpression(entry.key, values, currentContext);
 				self.evaluateExpression(entry.valueNode, values, currentContext);
@@ -690,7 +688,7 @@ class CallableFlowState {
 		}
 		if (expression.kind == NK_F_STRING_LITERAL) {
 			int partIndex = 0;
-			while (partIndex < expression.parts().len) {
+			while (partIndex < expression.parts().length) {
 				Node part = expression.parts().get(partIndex);
 				if (part.kind == NK_F_STRING_EXPR) {
 					self.evaluateExpression(part.expression, values, currentContext);
@@ -701,7 +699,7 @@ class CallableFlowState {
 		}
 		if (expression.kind == NK_NEW_EXPR) {
 			int argument = 0;
-			while (argument < expression.args().len) {
+			while (argument < expression.args().length) {
 				self.evaluateExpression(expression.args().get(argument), values, currentContext);
 				argument = argument + 1;
 			}
@@ -751,12 +749,12 @@ class CallableFlowState {
 			Node? elementType = null;
 			if (canonical.isArray) {
 				elementType = values.arrayElement(canonical);
-			} else if ((canonical.base == "Array" || canonical.base == "List" || canonical.base == "Set" || canonical.base == "Vector") && canonical.genericArgs().len == 1) {
+			} else if ((canonical.base == "Array" || canonical.base == "List" || canonical.base == "Set" || canonical.base == "Vector") && canonical.genericArgs().length == 1) {
 				elementType = canonical.genericArgs().get(0);
 			}
 			if (elementType != null) {
 				int index = 0;
-				while (index < value.elements().len) {
+				while (index < value.elements().length) {
 					if (self.unsafePersistentValue(elementType, value.elements().get(index), values, currentContext)) {
 						unsafe = true;
 					}
@@ -766,7 +764,7 @@ class CallableFlowState {
 			}
 			if (canonical.base == "Tuple") {
 				int index = 0;
-				while (index < value.elements().len && index < canonical.genericArgs().len) {
+				while (index < value.elements().length && index < canonical.genericArgs().length) {
 					if (self.unsafePersistentValue(canonical.genericArgs().get(index), value.elements().get(index), values, currentContext)) {
 						unsafe = true;
 					}
@@ -786,7 +784,7 @@ class CallableFlowState {
 		}
 		if (value.kind == NK_TUPLE_LITERAL && canonical.base == "Tuple") {
 			int index = 0;
-			while (index < value.elements().len && index < canonical.genericArgs().len) {
+			while (index < value.elements().length && index < canonical.genericArgs().length) {
 				if (self.unsafePersistentValue(canonical.genericArgs().get(index), value.elements().get(index), values, currentContext)) {
 					unsafe = true;
 				}
@@ -794,9 +792,9 @@ class CallableFlowState {
 			}
 			return unsafe;
 		}
-		if (value.kind == NK_MAP_LITERAL && canonical.base == "Map" && canonical.genericArgs().len == 2) {
+		if (value.kind == NK_MAP_LITERAL && canonical.base == "Map" && canonical.genericArgs().length == 2) {
 			int index = 0;
-			while (index < value.entries().len) {
+			while (index < value.entries().length) {
 				Node entry = value.entries().get(index);
 				if (self.unsafePersistentValue(canonical.genericArgs().get(0), entry.key, values, currentContext)) {
 					unsafe = true;
@@ -859,14 +857,14 @@ class CallableFlowState {
 
 	public CallableMutationCapture beginMutationCapture(Map<string, Node> variableTypes, Map<string, Node> typedefTable) {
 		CallableMutationCapture capture = CallableMutationCapture();
-		capture.scopeDepth = self.scopeStarts.len;
+		capture.scopeDepth = self.scopeStarts.length;
 		self.appendCallableNames(variableTypes, typedefTable, capture.tracked);
 		self.mutationCaptures.push(capture);
 		return capture;
 	}
 
 	public Vector<string> finishMutationCapture(CallableMutationCapture capture) {
-		if (self.mutationCaptures.len == 0) {
+		if (self.mutationCaptures.length == 0) {
 			print("internal compiler error: unmatched callable mutation capture");
 			exit(1);
 		}
@@ -882,7 +880,7 @@ class CallableFlowState {
 		CallableFlowSnapshot saved = self.snapshot();
 		self.restore(continuation);
 		int index = 0;
-		while (index < mutated.len) {
+		while (index < mutated.length) {
 			string name = mutated.get(index);
 			self.setBindingAbi(name, self.snapshotAbi(allResult, name));
 			int environmentIndex = self.snapshotEnvironmentIndex(allResult, name);
@@ -900,16 +898,16 @@ class CallableFlowState {
 
 	public CallableFlowSnapshot beginScope() {
 		CallableFlowSnapshot enclosing = self.snapshot();
-		self.scopeStarts.push(self.declarations.len);
+		self.scopeStarts.push(self.declarations.length);
 		self.scopeEnclosings.push(enclosing);
 		return enclosing;
 	}
 
-	public int scopeDepth() { return self.scopeStarts.len; }
+	public int scopeDepth() { return self.scopeStarts.length; }
 
 	public Vector<string> declaredNames(int depth) {
 		Vector<string> result = [];
-		int end = depth < self.scopeStarts.len ? self.scopeStarts.get(depth) : self.declarations.len;
+		int end = depth < self.scopeStarts.length ? self.scopeStarts.get(depth) : self.declarations.length;
 		int index = self.scopeStarts.get(depth - 1);
 		while (index < end) { result.push(self.declarations.get(index)); index++; }
 		return result;
@@ -920,7 +918,7 @@ class CallableFlowState {
 		Vector<string> names = [];
 		self.appendSnapshotNames(current, names);
 		int scope = depth - 1;
-		while (scope < self.scopeEnclosings.len) {
+		while (scope < self.scopeEnclosings.length) {
 			self.appendSnapshotNames(self.scopeEnclosings.get(scope), names);
 			scope++;
 		}
@@ -928,7 +926,7 @@ class CallableFlowState {
 		for name in names {
 			if (self.contains(entered, name)) { continue; }
 			CallableFlowSnapshot visible = current;
-			scope = self.scopeStarts.len - 1;
+			scope = self.scopeStarts.length - 1;
 			while (scope >= depth) {
 				if (self.declaredInScope(scope, name)) { visible = self.scopeEnclosings.get(scope); }
 				scope--;
@@ -945,14 +943,14 @@ class CallableFlowState {
 		Vector<CallableFlowSnapshot> states = [];
 		if (fallsIn) { states.push(self.snapshot()); }
 		for state in pending { states.push(state); }
-		if (states.len > 0) { self.join(states); }
+		if (states.length > 0) { self.join(states); }
 		return self.snapshot();
 	}
 
 	public void requireGotoBackEdge(string name, CallableFlowSnapshot entry, CallableFlowSnapshot incoming) { self.requireInvariant(entry, incoming, "back-edge from goto '" + name + "'"); }
 
 	public void declare(string name) {
-		if (self.scopeStarts.len > 0) {
+		if (self.scopeStarts.length > 0) {
 			self.declarations.push(name);
 		}
 		self.ownedBindings.remove(name);
@@ -963,7 +961,7 @@ class CallableFlowState {
 
 	private bool declaredSince(int start, string name) {
 		int index = start;
-		while (index < self.declarations.len) {
+		while (index < self.declarations.length) {
 			if (self.declarations.get(index) == name) { return true; }
 			index = index + 1;
 		}
@@ -971,9 +969,9 @@ class CallableFlowState {
 	}
 
 	public void finishScope(CallableFlowSnapshot enclosing) {
-		int start = self.declarations.len;
+		int start = self.declarations.length;
 		CallableFlowSnapshot recordedEnclosing = enclosing;
-		if (self.scopeStarts.len > 0) {
+		if (self.scopeStarts.length > 0) {
 			start = self.scopeStarts.pop();
 			recordedEnclosing = self.scopeEnclosings.pop();
 			if (recordedEnclosing != enclosing) {
@@ -987,7 +985,7 @@ class CallableFlowState {
 		self.appendSnapshotNames(current, names);
 		self.restore(recordedEnclosing);
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			if (!self.declaredSince(start, name)) {
 				self.initializeBindingAbi(name, self.snapshotAbi(current, name));
@@ -1000,7 +998,7 @@ class CallableFlowState {
 			}
 			index = index + 1;
 		}
-		while (self.declarations.len > start) {
+		while (self.declarations.length > start) {
 			self.declarations.pop();
 		}
 	}

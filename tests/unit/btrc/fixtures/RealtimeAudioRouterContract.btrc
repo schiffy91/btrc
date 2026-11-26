@@ -1,5 +1,5 @@
-import Library.Audio.RealtimeAudioRouter;
-import Library.Audio.RealtimeAudio;
+import Library.Media.Audio.RealtimeAudioRouter;
+import Library.Media.Audio.RealtimeAudio;
 
 #include <assert.h>
 
@@ -13,7 +13,7 @@ struct ConstantRouteContext {
 @realtime void renderConstantRoute(void* raw, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
 	struct ConstantRouteContext* context = (struct ConstantRouteContext*)raw;
 	if (context == null || !inputs.isValid() || !outputs.isValid()) { return; }
-	size_t sampleCount = outputs.length();
+	size_t sampleCount = outputs.length;
 	for (size_t sample = 0u; sample < sampleCount; sample++) { outputs.trySet(sample, context->value); }
 	context->calls++;
 	context->lastFlags = block.flags;

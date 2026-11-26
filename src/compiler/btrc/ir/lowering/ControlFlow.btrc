@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 import ../../analyzer/validation/ControlFlow.btrc;
 import ../../generated/ast/Node.btrc;
@@ -18,8 +16,8 @@ class IRStatementSequence {
 	/* Detach trailing cleanup transfers without moving try-frame exits. */
 	public Vector<IRNode> takeCleanupExits() {
 		Vector<IRNode> exits = [];
-		while (self.statements.len > 0) {
-			IRNode statement = self.statements.get(self.statements.len - 1);
+		while (self.statements.length > 0) {
+			IRNode statement = self.statements.get(self.statements.length - 1);
 			if (statement.kind != IRK_EXPR_STMT || statement.expr.kind != IRK_CALL || ((IRCallPayload)statement.expr.payload).callee != "__btrc_discard_cleanups_to") { break; }
 			exits.push(self.statements.pop());
 		}
@@ -55,7 +53,7 @@ class IRStatementSequence {
 		}
 		if (expression.kind == IRK_COMMA_EXPR) {
 			int index = 0;
-			while (index < expression.args().len) {
+			while (index < expression.args().length) {
 				if (!self.expressionMayComplete(expression.args().get(index))) {
 					return false;
 				}
@@ -112,14 +110,14 @@ class IRStatementSequence {
 			return true;
 		}
 		int argument = 0;
-		while (argument < node.args().len) {
+		while (argument < node.args().length) {
 			if (self.nodeReferencesVariable(node.args().get(argument), name)) {
 				return true;
 			}
 			argument = argument + 1;
 		}
 		int statement = 0;
-		while (statement < node.stmts().len) {
+		while (statement < node.stmts().length) {
 			if (self.nodeReferencesVariable(node.stmts().get(statement), name)) {
 				return true;
 			}
@@ -130,7 +128,7 @@ class IRStatementSequence {
 
 	public bool referencesVariable(string name) {
 		int index = 0;
-		while (index < self.statements.len) {
+		while (index < self.statements.length) {
 			if (self.nodeReferencesVariable(self.statements.get(index), name)) {
 				return true;
 			}
@@ -268,8 +266,8 @@ class ControlFlowLowerer {
 		for frame in self.jumpState.frames { saved.frames.push(frame); }
 		for declaration in self.jumpState.variableLengthDeclarations { saved.variableLengthDeclarations.push(declaration); }
 		self.jumpState.index = null;
-		while (self.jumpState.frames.len > 0) { self.jumpState.frames.pop(); }
-		while (self.jumpState.variableLengthDeclarations.len > 0) { self.jumpState.variableLengthDeclarations.pop(); }
+		while (self.jumpState.frames.length > 0) { self.jumpState.frames.pop(); }
+		while (self.jumpState.variableLengthDeclarations.length > 0) { self.jumpState.variableLengthDeclarations.pop(); }
 		return saved;
 	}
 
@@ -300,15 +298,15 @@ class ControlFlowLowerer {
 		if (self.jumpState.frames.pop() != frame) { self.fail("jump lowering frames must be nested"); }
 		if (frame.root) {
 			self.jumpState.index = null;
-			while (self.jumpState.variableLengthDeclarations.len > 0) { self.jumpState.variableLengthDeclarations.pop(); }
+			while (self.jumpState.variableLengthDeclarations.length > 0) { self.jumpState.variableLengthDeclarations.pop(); }
 		}
 	}
 
 	public JumpLoweringFrame? beginJumpStatement(ManagedLifetimeLowerer lifetime) {
-		if (self.jumpState.frames.len == 0) { return null; }
-		JumpLoweringFrame frame = self.jumpState.frames.get(self.jumpState.frames.len - 1);
+		if (self.jumpState.frames.length == 0) { return null; }
+		JumpLoweringFrame frame = self.jumpState.frames.get(self.jumpState.frames.length - 1);
 		frame.statementStart = lifetime.managedCount();
-		frame.statementIRStart = frame.statements.len;
+		frame.statementIRStart = frame.statements.length;
 		return frame;
 	}
 
@@ -325,7 +323,7 @@ class ControlFlowLowerer {
 		if (index == null) { self.fail("goto has no active jump index"); }
 		JumpSite? target = index.target(source);
 		if (target == null) { self.fail("goto has no target"); }
-		Node targetList = target.path.get(target.path.len - 1).scope.node;
+		Node targetList = target.path.get(target.path.length - 1).scope.node;
 		JumpLoweringFrame? frame = null;
 		for candidate in self.jumpState.frames { if (candidate.source == targetList) { frame = candidate; } }
 		if (frame == null) { self.fail("goto target has no active lowering frame"); }
@@ -366,11 +364,11 @@ class ControlFlowLowerer {
 		JumpScopeIndex? index = self.jumpState.index;
 		if (index == null) { self.fail("label has no active jump index"); }
 		if (!index.targeted(source.name)) { return; }
-		JumpLoweringFrame frame = self.jumpState.frames.get(self.jumpState.frames.len - 1);
+		JumpLoweringFrame frame = self.jumpState.frames.get(self.jumpState.frames.length - 1);
 		Vector<CallableFlowSnapshot> pending = [];
 		if (frame.pending.has(source.name)) { pending = frame.pending.get(source.name); }
 		CallableFlowSnapshot entry = flow.enterLabel(pending, IRStatementSequence(frame.statements).mayFallThrough());
-		frame.labels.put(source.name, LoweredLabel(lifetime.managedCount(), flow.declaredNames(frame.callableDepth), entry, out.len));
+		frame.labels.put(source.name, LoweredLabel(lifetime.managedCount(), flow.declaredNames(frame.callableDepth), entry, out.length));
 		out.push(IRNode.labelStatement(cName, false));
 	}
 
@@ -378,13 +376,13 @@ class ControlFlowLowerer {
 		Map<string, bool> owners = {};
 		for owner in lifetime.managedRange(frame.managedStart, lifetime.managedCount()) { owners.put(owner.cName, true); }
 		int forward = 0;
-		while (forward < frame.forwardNames.len) {
+		while (forward < frame.forwardNames.length) {
 			string name = frame.forwardNames.get(forward);
 			if (!frame.labels.has(name)) { self.fail("forward goto target has not been lowered"); }
 			int end = frame.labels.get(name).irIndex;
 			Vector<IRNode> suffix = [];
 			int cursor = end;
-			while (cursor < frame.statements.len) { suffix.push(frame.statements.get(cursor)); cursor++; }
+			while (cursor < frame.statements.length) { suffix.push(frame.statements.get(cursor)); cursor++; }
 			IRStatementSequence continuation = IRStatementSequence(suffix);
 			cursor = frame.forwardStarts.get(forward);
 			while (cursor < end) {
@@ -405,7 +403,7 @@ class ControlFlowLowerer {
 	}
 
 	public void markTailLabels(Vector<IRNode> statements) {
-		int index = statements.len - 1;
+		int index = statements.length - 1;
 		while (index >= 0 && statements.get(index).kind == IRK_LINE_MARKER) { index--; }
 		if (index < 0) { return; }
 		IRNode last = statements.get(index);

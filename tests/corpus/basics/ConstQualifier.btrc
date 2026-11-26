@@ -9,7 +9,7 @@ int main() {
 	assert(PI > 3.14 && PI < 3.15);
 
 	const string greeting = "hi";
-	assert(greeting.len() == 2);
+	assert(greeting.length == 2);
 
 	// const value used in an expression
 	int doubled = MAX * 2;

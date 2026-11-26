@@ -1,4 +1,4 @@
-import Library.Math
+import Library.Core.Math
 
 #include <assert.h>
 

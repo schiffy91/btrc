@@ -77,7 +77,7 @@ void pointerDeclarators() {
 	{
 		string *slot, value = f"value {created}", *view, other = value;
 		assert(sizeof(slot) == sizeof(string*) && sizeof(view) == sizeof(string*) && sizeof(*slot) == sizeof(value));
-		assert(value.equals("value 0") && other.equals("value 0"));
+		assert(value == "value 0" && other == "value 0");
 		assert((int)__btrc_string_live_count() == strings + 1);
 	}
 	assert((int)__btrc_string_live_count() == strings);
@@ -101,7 +101,7 @@ void throwingDeclarator() {
 		Tracker before = make(8), failed = boom(9), after = make(10);
 		assert(before.id + failed.id + after.id < 0);
 	} catch (string error) {
-		assert(error.equals("boom"));
+		assert(error == "boom");
 	}
 }
 

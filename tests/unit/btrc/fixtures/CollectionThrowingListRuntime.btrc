@@ -1,4 +1,3 @@
-import Library.List;
 
 #include <assert.h>
 
@@ -39,13 +38,13 @@ int main() {
 		try {
 			values.free();
 		} catch (string error) {
-			caughtFirst = error.equals("list-first");
+			caughtFirst = error == "list-first";
 		}
 
 		assert(caughtFirst);
 		assert(values.head == null);
 		assert(values.tail == null);
-		assert(values.len == 0);
+		assert(values.length == 0);
 		assert(destroyed == 3);
 		assert(firstCalls == 1 && secondCalls == 1 && thirdCalls == 1);
 		assert(trace == 123);

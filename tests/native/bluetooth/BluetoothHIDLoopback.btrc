@@ -11,10 +11,8 @@
  * bluetooth-hid-loopback check). `BluetoothHIDLoopback DEVICE HOST` names
  * the two adapters. */
 
-import Library.Bluetooth;
-import Library.Bytes;
-import Library.HID;
-import Library.Timer;
+import Library.Hardware.Bluetooth;
+import Library.Hardware.HID;
 
 import ./CounterPad.btrc;
 #include <assert.h>
@@ -117,12 +115,12 @@ class BluetoothHIDLoopback {
 	/* The HID protocol from the host's side, on a connected pair of channels. */
 	class void exchange(L2CAPChannel control, L2CAPChannel interrupt, int rounds) {
 		Bytes feature = BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0x43, 2, -1));
-		assert(feature.length() == 6 && feature.get(0) == 0xA3 && feature.get(1) == 2);
+		assert(feature.length == 6 && feature.get(0) == 0xA3 && feature.get(1) == 2);
 		Bytes set = BluetoothHIDLoopback.of(0x53, 2, -1);
 		set.appendBytes(Bytes.fromString("keep"));
 		assert(BluetoothHIDLoopback.ask(control, set).get(0) == HIDP_SUCCESSFUL);
 		Bytes kept = BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0x43, 2, -1));
-		assert(kept.length() == 6 && kept.slice(2, 6).toString().equals("keep"));
+		assert(kept.length == 6 && kept.slice(2, 6).toString() == "keep");
 		assert(BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0x43, 9, -1)).get(0) == HIDP_INVALID_REPORT_ID);
 		assert(BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0xB0, -1, -1)).get(0) == HIDP_UNSUPPORTED_REQUEST);
 
@@ -147,7 +145,7 @@ class BluetoothHIDLoopback {
 		BluetoothAddress deviceAddress = probe.address();
 		BluetoothAddress hostAddress = host.address();
 		probe.close();
-		assert(host.setPowered(true) && !deviceAddress.equals(hostAddress) && !deviceAddress.isAny());
+		assert(host.setPowered(true) && deviceAddress != hostAddress && !deviceAddress.isAny());
 
 		/* Both controllers share one daemon here, and the daemon lets every
 		 * adapter pair while any program is its pairing agent. So the host
@@ -183,7 +181,7 @@ class BluetoothHIDLoopback {
 		pid_t child = BluetoothHIDLoopback.start(deviceName, hostAddress, 120);
 		L2CAPChannel control = L2CAPChannel.connect(hostAddress, deviceAddress, BLUETOOTH_HID_CONTROL, L2CAP_SECURITY_ENCRYPTED, 30000);
 		L2CAPChannel interrupt = L2CAPChannel.connect(hostAddress, deviceAddress, BLUETOOTH_HID_INTERRUPT, L2CAP_SECURITY_ENCRYPTED, 30000);
-		assert(control.peer().equals(deviceAddress));
+		assert(control.peer() == deviceAddress);
 		BluetoothHIDLoopback.exchange(control, interrupt, 40);
 
 		/* The host drops the link; the device comes back by itself. */
@@ -195,7 +193,7 @@ class BluetoothHIDLoopback {
 		if (returned == null) { throw "the device did not reconnect its control channel"; }
 		L2CAPChannel? reports = interruptListener.accept(30000);
 		if (reports == null) { throw "the device did not reconnect its interrupt channel"; }
-		assert(returned.peer().equals(deviceAddress) && reports.peer().equals(deviceAddress));
+		assert(returned.peer() == deviceAddress && reports.peer() == deviceAddress);
 		BluetoothHIDLoopback.exchange(returned, reports, 20);
 
 		/* The host unplugs the virtual cable: the device stops for good. */

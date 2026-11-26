@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -8,7 +6,7 @@ class Bag {
 
 	public void add(int x) { self.items.push(x); }
 
-	public int count() { return self.items.len; }
+	public int count() { return self.items.length; }
 }
 
 class Point {
@@ -44,7 +42,7 @@ int main() {
 	Store s = new Store();
 	s.stock("apples", 50);
 	s.stock("bananas", 30);
-	assert(s.inventory.len == 2);
+	assert(s.inventory.length == 2);
 
 	print("PASS: test_pointer_methods");
 	return 0;

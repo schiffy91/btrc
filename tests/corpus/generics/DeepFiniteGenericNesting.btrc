@@ -3,8 +3,6 @@
 // fixed one, and a written type nested 8 levels deep (a type the program
 // writes out is not limited). Only a use that grows its own arguments is
 // refused (docs/language/translation-limits.md).
-import Library.Map;
-import Library.Vector;
 
 class Tree<T> {
 	public T value;
@@ -21,16 +19,16 @@ class Box<T> {
 }
 
 int main() {
-	Vector<Vector<Vector<int>>> cube = new Vector<Vector<Vector<int>>>();
-	Vector<Vector<int>> plane = new Vector<Vector<int>>();
-	Vector<int> row = new Vector<int>();
+	Vector<Vector<Vector<int>>> cube = [];
+	Vector<Vector<int>> plane = [];
+	Vector<int> row = [];
 	row.push(7);
 	plane.push(row);
 	cube.push(plane);
 	print(cube[0][0][0]);
 
-	Map<string, Vector<(int, string)>> index = new Map<string, Vector<(int, string)>>();
-	Vector<(int, string)> entries = new Vector<(int, string)>();
+	Map<string, Vector<(int, string)>> index = {};
+	Vector<(int, string)> entries = [];
 	entries.push((3, "three"));
 	index.put("k", entries);
 	print(index.get("k")[0]._1);

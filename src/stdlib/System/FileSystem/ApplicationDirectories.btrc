@@ -16,9 +16,32 @@ import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.Platform;
 
-enum class ApplicationDirectoryResolve {
-	Ok(ApplicationDirectoryRoots value),
-	Err(FileSystemError error)
+class ApplicationDirectoryResolve {
+	private ApplicationDirectoryRoots? _value;
+	private FileSystemError? _error;
+
+	private ApplicationDirectoryResolve(ApplicationDirectoryRoots? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class ApplicationDirectoryResolve Ok(ApplicationDirectoryRoots value) { return ApplicationDirectoryResolve(value, null); }
+
+	class ApplicationDirectoryResolve Err(FileSystemError error) { return ApplicationDirectoryResolve(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public ApplicationDirectoryRoots value() {
+		ApplicationDirectoryRoots? v = self._value;
+		if (v == null) { throw "ApplicationDirectoryResolve failed"; }
+		return v;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "ApplicationDirectoryResolve succeeded"; }
+		return e;
+	}
 }
 
 class ApplicationDirectoryLimits {
@@ -156,10 +179,10 @@ class ApplicationDirectoryResolver {
 
 	private ApplicationDirectoryResolve resolveWindows(int maximumBytes) {
 		NativeAppDirResolve resolved = FileSystemHostProvider.resolveWindowsApplicationDirectories(maximumBytes);
-		if (resolved.tag == NativeAppDirResolve.Err) {
-			return ApplicationDirectoryResolve.Err(resolved.data.Err.error);
+		if (!resolved.ok()) {
+			return ApplicationDirectoryResolve.Err(resolved.error());
 		}
-		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(resolved.data.Ok.localData, resolved.data.Ok.roamingData, resolved.data.Ok.cacheRoot));
+		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(resolved.localData(), resolved.roamingData(), resolved.cacheRoot()));
 	}
 
 	public ApplicationDirectoryResolve resolve(ApplicationDirectoryLimits limits) {

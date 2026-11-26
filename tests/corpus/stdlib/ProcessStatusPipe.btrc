@@ -7,8 +7,8 @@
  * Windows has no wait status, /bin/sh or signals: a status is the child's own
  * exit code, an NTSTATUS exit keeps all 32 bits in the signed code, and this
  * program is its own child. */
-import Library.Process;
-import Library.Strings;
+import Library.System.Process;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 
@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
 	assert(large.ok());
 	assert((int)strlen(large.stdout()) == 9000);
 	assert(large.capturedStdoutBytes == 9000);
-	assert(ChildProcess.run(program,["--hello"]).stdout().equals("hello"));
+	assert(ChildProcess.run(program,["--hello"]).stdout() == "hello");
 #else
 	// raw == -1 -> 127 (the documented failure code).
 	assert(ProcessStatus(-1).code() == 127);
@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
 	assert(large.capturedStdoutBytes == 9000);
 
 	// A tiny capture still works (baseline for the same path).
-	assert(ChildProcess.run("printf", ["hello"]).stdout().equals("hello"));
+	assert(ChildProcess.run("printf", ["hello"]).stdout() == "hello");
 #endif
 
 	print("PASS: test_stdlib_process_status_pipe");
@@ -55,13 +55,13 @@ int main(int argc, char** argv) {
 
 /* The modes of this program as its own child, which the Windows checks use. */
 int childProbe(string mode) {
-	if (mode.equals("--exit-5")) { return 5; }
-	if (mode.equals("--ntstatus")) { return -1073741510; }
-	if (mode.equals("--large")) {
+	if (mode == "--exit-5") { return 5; }
+	if (mode == "--ntstatus") { return -1073741510; }
+	if (mode == "--large") {
 		for (int i = 0; i < 9000; i++) { fputc('x', stdout); }
 		return 0;
 	}
-	if (mode.equals("--hello")) {
+	if (mode == "--hello") {
 		fputs("hello", stdout);
 		return 0;
 	}

@@ -1,6 +1,6 @@
-import Library.GUI.Font;
-import Library.GUI.FreeType;
-import Library.GUI.IFontFace;
+import Library.UI.Fonts.Font;
+import Library.UI.Fonts;
+import Library.UI.Fonts.IFontFace;
 
 /* The authored two-glyph font has a transparent missing glyph and a single
  * 2x2 RGBA PNG in CBDT image format 17, mapped to U+0049 at 16 ppem. */

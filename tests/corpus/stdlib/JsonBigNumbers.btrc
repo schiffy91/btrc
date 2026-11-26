@@ -1,7 +1,6 @@
 /* JSONValue numeric edges: integers near 2^53 round-trip through parse/asInt,
  * makeInt stringify has no decimal point, negative zero parses to 0, and a large
  * integer stringifies back to its source text (JSONNum.format double->%lld). */
-import Library.JSON;
 
 #include <assert.h>
 
@@ -10,16 +9,16 @@ int main() {
 	JSONValue big = JSONValue.parse("9007199254740992");
 	assert(big.isNumber());
 	assert(big.isInt());
-	assert(big.stringify().equals("9007199254740992"));
+	assert(big.stringify() == "9007199254740992");
 
 	// makeInt stringifies without a decimal point.
 	JSONValue mi = JSONValue.makeInt(1000000);
-	assert(mi.stringify().equals("1000000"));
+	assert(mi.stringify() == "1000000");
 	assert(mi.isInt());
 
 	// 10^11 round-trips through parse -> stringify.
 	JSONValue eleven = JSONValue.parse("100000000000");
-	assert(eleven.stringify().equals("100000000000"));
+	assert(eleven.stringify() == "100000000000");
 
 	// Negative zero parses as the integer 0.
 	JSONValue negZero = JSONValue.parse("-0");
@@ -28,7 +27,7 @@ int main() {
 
 	// A negative large integer.
 	JSONValue negBig = JSONValue.parse("-2147483648");
-	assert(negBig.stringify().equals("-2147483648"));
+	assert(negBig.stringify() == "-2147483648");
 
 	// A float keeps a fractional representation and is NOT isInt.
 	JSONValue f = JSONValue.parse("1.5");

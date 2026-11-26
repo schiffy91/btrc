@@ -1,3 +1,4 @@
+import Library.Core.Collections.Array;
 import Library.GPU.GPUCompletionPump;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUReadback;

@@ -16,7 +16,7 @@ REPOSITORY = Path(__file__).resolve().parents[3]
 FIXTURES = Path(__file__).with_name("fixtures")
 CONTRACT_FIXTURE = FIXTURES / "RealtimeAudioRouterContract.btrc"
 BARRIER_FIXTURE = FIXTURES / "RealtimeAudioRouterBarrier.btrc"
-API = REPOSITORY / "src" / "stdlib" / "Audio" / "RealtimeAudioRouter.btrc"
+API = REPOSITORY / "src" / "stdlib" / "Media" / "Audio" / "RealtimeAudioRouter.btrc"
 
 
 def _reference(source: Path, output: Path, cache: Path) -> subprocess.CompletedProcess[str]:
@@ -113,11 +113,11 @@ def test_router_contract_is_product_neutral_and_exposes_explicit_generation_barr
     source = API.read_text()
     assert "class RealtimeAudioRouter" in source
     assert "RealtimeAudioProgram providerProgram()" in source
-    assert "RealtimeAudioRouteAttachOutcome attach(RealtimeAudioProgram? program)" in source
-    assert "RealtimeAudioRouteActivateOutcome activate(RealtimeAudioRouteAttachment? attachment)" in source
-    assert "RealtimeAudioRouteOperationOutcome deactivate(RealtimeAudioRouteActivation? activation)" in source
-    assert "RealtimeAudioRouteOperationOutcome detach(RealtimeAudioRouteAttachment? attachment)" in source
-    assert "RealtimeAudioRouteOperationOutcome closeAfterProviderDrain()" in source
+    assert "RealtimeAudioRouteAttachResult attach(RealtimeAudioProgram? program)" in source
+    assert "RealtimeAudioRouteActivateResult activate(RealtimeAudioRouteAttachment? attachment)" in source
+    assert "RealtimeAudioRouteStatus deactivate(RealtimeAudioRouteActivation? activation)" in source
+    assert "RealtimeAudioRouteStatus detach(RealtimeAudioRouteAttachment? attachment)" in source
+    assert "RealtimeAudioRouteStatus closeAfterProviderDrain()" in source
     assert "callbackGateCloseAdmission(gate);" in source
     assert "callbackGateDrain(gate);" in source
     assert source.index("callbackGateDrain(gate);") < source.index("slot->occupied = 0;")

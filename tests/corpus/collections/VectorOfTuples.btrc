@@ -1,6 +1,5 @@
 /* Tuple as a collection element: push / get / iterate a Vector<(int,string)>.
  * No test stores tuples in a collection. */
-import Library.Vector;
 
 #include <assert.h>
 #include <string.h>
@@ -12,7 +11,7 @@ int main() {
 	v.push((2, "b"));
 	v.push((3, "c"));
 
-	assert(v.size() == 3);
+	assert(v.length == 3);
 
 	/* indexed access of a stored tuple */
 	var t = v.get(1);

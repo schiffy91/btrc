@@ -3,10 +3,6 @@
  * List of objects, scope-exit, early-return, nested collections, and aliasing
  * (which must NOT double-free).
  */
-import Library.List;
-import Library.Map;
-import Library.Set;
-import Library.Vector;
 
 #include <assert.h>
 

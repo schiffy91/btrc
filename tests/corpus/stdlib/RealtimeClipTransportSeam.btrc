@@ -3,10 +3,10 @@
  * block clock a composing @realtime program reads back. Every captured frame
  * is printed, so the golden pins the exact mapping. */
 
-import Library.Audio.RealtimeAudio;
-import Library.Realtime.RealtimeClipPractice;
-import Library.Realtime.RealtimeClipTransport;
-import Library.Realtime.RealtimeClock;
+import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipPractice;
+import Library.Media.Transport.RealtimeClipTransport;
+import Library.Media.Realtime.RealtimeClock;
 
 class SeamRig {
 	public RealtimeClipTransport transport;

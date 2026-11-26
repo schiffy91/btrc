@@ -1,4 +1,4 @@
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Array;
 
 // Reflected CRC-32 (ISO 3309) used by PNG and gzip.

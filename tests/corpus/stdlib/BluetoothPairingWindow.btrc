@@ -1,10 +1,9 @@
 /* The pairing window: a device may pair only for a while after someone asks
  * for it. No I/O, so every target runs it. */
 
-import Library.Bluetooth.BluetoothAddress;
-import Library.Bluetooth.BluetoothPairing;
+import Library.Hardware.Bluetooth.BluetoothAddress;
+import Library.Hardware.Bluetooth.BluetoothPairing;
 import Library.Testing;
-import Library.Timer;
 
 void testOpenAndClose() {
 	var window = BluetoothPairingWindow();

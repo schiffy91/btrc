@@ -59,14 +59,52 @@ class RealtimeAudioRouteActivation {
 	public unsigned long long generation() { return self._generation; }
 }
 
-enum class RealtimeAudioRouteAttachResult {
-	Attached(RealtimeAudioRouteAttachment attachment),
-	Failed(RealtimeAudioRouteStatus status)
+class RealtimeAudioRouteAttachResult {
+	private RealtimeAudioRouteStatus _status;
+	private RealtimeAudioRouteAttachment? _attachment;
+
+	private RealtimeAudioRouteAttachResult(RealtimeAudioRouteStatus status, RealtimeAudioRouteAttachment? attachment) {
+		self._status = status;
+		self._attachment = attachment;
+	}
+
+	class RealtimeAudioRouteAttachResult Attached(RealtimeAudioRouteAttachment attachment) { return RealtimeAudioRouteAttachResult(REALTIME_AUDIO_ROUTE_OK, attachment); }
+
+	class RealtimeAudioRouteAttachResult Failed(RealtimeAudioRouteStatus status) { return RealtimeAudioRouteAttachResult(status, null); }
+
+	public bool succeeded() { return self._status == REALTIME_AUDIO_ROUTE_OK; }
+
+	public RealtimeAudioRouteStatus status() { return self._status; }
+
+	public RealtimeAudioRouteAttachment attachment() {
+		RealtimeAudioRouteAttachment? a = self._attachment;
+		if (a == null) { throw "realtime audio route attach failed"; }
+		return a;
+	}
 }
 
-enum class RealtimeAudioRouteActivateResult {
-	Activated(RealtimeAudioRouteActivation activation),
-	Failed(RealtimeAudioRouteStatus status)
+class RealtimeAudioRouteActivateResult {
+	private RealtimeAudioRouteStatus _status;
+	private RealtimeAudioRouteActivation? _activation;
+
+	private RealtimeAudioRouteActivateResult(RealtimeAudioRouteStatus status, RealtimeAudioRouteActivation? activation) {
+		self._status = status;
+		self._activation = activation;
+	}
+
+	class RealtimeAudioRouteActivateResult Activated(RealtimeAudioRouteActivation activation) { return RealtimeAudioRouteActivateResult(REALTIME_AUDIO_ROUTE_OK, activation); }
+
+	class RealtimeAudioRouteActivateResult Failed(RealtimeAudioRouteStatus status) { return RealtimeAudioRouteActivateResult(status, null); }
+
+	public bool succeeded() { return self._status == REALTIME_AUDIO_ROUTE_OK; }
+
+	public RealtimeAudioRouteStatus status() { return self._status; }
+
+	public RealtimeAudioRouteActivation activation() {
+		RealtimeAudioRouteActivation? a = self._activation;
+		if (a == null) { throw "realtime audio route activate failed"; }
+		return a;
+	}
 }
 
 struct BtrcRealtimeAudioRouteSlot {

@@ -1,7 +1,5 @@
 /* Per-program semantic-validation composition and ordered validation cascade. */
 
-import Library.Map;
-
 import ../../frontend/Timing.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../parser/SourceMacros.btrc;
@@ -67,7 +65,7 @@ class SemanticValidator {
 		self.types.validateTypedefs(self.program);
 		self.declarations.validateInterfaceDeclarations(self.program);
 		int index = 0;
-		while (index < self.program.declarations().len) {
+		while (index < self.program.declarations().length) {
 			Node declaration = self.program.declarations().get(index);
 			if (declaration.kind == NK_CLASS_DECL) {
 				self.declarations.validateClassInheritanceCycle(declaration);
@@ -90,7 +88,7 @@ class SemanticValidator {
 
 		BtrccPhaseTimer.mark("v-shapes");
 		index = 0;
-		while (index < self.program.declarations().len) {
+		while (index < self.program.declarations().length) {
 			Node declaration = self.program.declarations().get(index);
 			if (declaration.kind == NK_CLASS_DECL) {
 				self.declarations.validateClassContracts(declaration);
@@ -101,7 +99,7 @@ class SemanticValidator {
 		self.declarations.validateFlexibleArrayDeclarations(self.program);
 
 		index = 0;
-		while (index < self.program.declarations().len) {
+		while (index < self.program.declarations().length) {
 			Node declaration = self.program.declarations().get(index);
 			if (declaration.kind == NK_RICH_ENUM_DECL) {
 				int literals = self.expressions.inferredLiteralMark();
@@ -140,7 +138,7 @@ class SemanticValidator {
 			}
 		}
 		index = 0;
-		while (index < self.program.declarations().len) {
+		while (index < self.program.declarations().length) {
 			Node declaration = self.program.declarations().get(index);
 			/* Each declaration's bodies start reachable and know no non-null facts. */
 			self.controlFlow.flow.enterBody();

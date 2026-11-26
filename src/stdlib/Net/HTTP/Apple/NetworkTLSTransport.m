@@ -440,9 +440,9 @@ static nw_protocol_options_t makeTlsOptions(const char *host, BTRCAppleAnchors *
     return tls;
 }
 
-int btrcAppleTLSOpen(char *connectHost, int connectPort,
-                     char *outerTlsHost, char *innerTlsHost,
-                     char *bundlePath, char *certDirPath,
+int btrcAppleTLSOpen(const char *connectHost, int connectPort,
+                     const char *outerTlsHost, const char *innerTlsHost,
+                     const char *bundlePath, const char *certDirPath,
                      int tunnelKind,
                      char *step1, int step1Length,
                      char *step2, int step2Length,
@@ -666,9 +666,9 @@ int btrcAppleTLSReceive(void *rawStream, char *buffer, int maximum, long long re
     }
 }
 
-extern int btrcHttpSocksAddress(char *host, int local, int onlyIPv4, long long deadline, char *output);
+extern int btrcHttpSocksAddress(const char *host, int local, int onlyIPv4, long long deadline, char *output);
 
-int btrcAppleSocksAddress(char *host, int local, int onlyIPv4, long long deadline, char *output) {
+int btrcAppleSocksAddress(const char *host, int local, int onlyIPv4, long long deadline, char *output) {
     return btrcHttpSocksAddress(host, local, onlyIPv4, deadline, output);
 }
 

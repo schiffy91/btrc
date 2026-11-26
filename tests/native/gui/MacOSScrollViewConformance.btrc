@@ -1,9 +1,9 @@
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.IContainer;
-import Library.GUI.IWindow;
-import Library.GUI.ITextField;
-import Library.GUI.IScrollView;
+import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IScrollView;
 
 import ./ControlProbe.btrc;
 #include <assert.h>
@@ -63,13 +63,13 @@ int main() {
 	assert(scroll.scrollOffset() > 0.0);
 	assert(fabs(nested.scrollOffset() - 80.0) < 0.01);
 	bool rejected = false;
-	try { scroll.setContentSize(480.0, -1.0); } catch (string error) { rejected = error.equals("Invalid scroll content size"); }
+	try { scroll.setContentSize(480.0, -1.0); } catch (string error) { rejected = error == "Invalid scroll content size"; }
 	assert(rejected);
 	rejected = false;
-	try { scroll.scrollTo(NAN); } catch (string error) { rejected = error.equals("Invalid scroll offset"); }
+	try { scroll.scrollTo(NAN); } catch (string error) { rejected = error == "Invalid scroll offset"; }
 	assert(rejected);
 	rejected = false;
-	try { scroll.arrange(0.0, 180.0, INFINITY, 300.0); } catch (string error) { rejected = error.equals("Invalid native view frame"); }
+	try { scroll.arrange(0.0, 180.0, INFINITY, 300.0); } catch (string error) { rejected = error == "Invalid native view frame"; }
 	assert(rejected);
 	root.detach(scroll);
 	assert(scroll.close() == CALLBACK_CANCELLATION_COMPLETE);
@@ -83,7 +83,7 @@ int main() {
 	try { scroll.scrollTo(0.0); } catch (string error) { closed = true; }
 	assert(closed);
 	Thread<int> worker = spawn(() => {
-			try { var invalid = GUI.createScrollView(); } catch (string error) { return error.equals("GUI requires the main thread") ? 0 : 1; }
+			try { var invalid = GUI.createScrollView(); } catch (string error) { return error == "GUI requires the main thread" ? 0 : 1; }
 			return 2;
 		});
 	assert(worker.join() == 0);

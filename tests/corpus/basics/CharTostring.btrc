@@ -6,7 +6,7 @@ int main() {
 	char c = 'A';
 	string s = c.toString();
 	assert(strcmp(s, "A") == 0);
-	assert(s.len() == 1);
+	assert(s.length == 1);
 
 	// a different char
 	char d = 'z';

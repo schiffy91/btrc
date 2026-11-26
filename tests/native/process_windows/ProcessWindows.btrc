@@ -8,11 +8,10 @@
  * reads its arguments with CommandLineToArgvW, so non-ASCII arguments are
  * checked exactly. It prints one line per failed check and, when every
  * check passes, exactly "process-windows PASS checks=<n>". */
-import Library.FileSystem;
-import Library.Platform;
-import Library.Process;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.System.Process;
+import Library.Core.Text.Strings;
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,7 +31,7 @@ void check(string name, bool passed) {
 string hexOf(string text) {
 	string result = "";
 	char pair[3];
-	for (int index = 0; index < text.len(); index++) {
+	for (int index = 0; index < text.length; index++) {
 		snprintf(pair, 3, "%02x", (int)text[index] & 255);
 		result = result + Strings.copy(pair);
 	}
@@ -45,10 +44,10 @@ void checkArguments(string harness) {
 	Vector<string> arguments = ["--echo", "a b", "q\"x", "", "tail\\", "a\\\\\"b", "tab\there", "\xc3\xa9", "\xe4\xb8\xad\xe6\x96\x87", "\xf0\x9f\x98\x80"];
 	ExecResult echoed = ChildProcess.run(harness, arguments, timeoutMilliseconds=10000);
 	string expected = "";
-	for (int index = 1; index < arguments.len; index++) {
+	for (int index = 1; index < arguments.length; index++) {
 		expected = expected + "arg=" + hexOf(arguments.get(index)) + "\n";
 	}
-	check("argv reaches the child exactly", echoed.ok() && echoed.stdout().equals(expected));
+	check("argv reaches the child exactly", echoed.ok() && echoed.stdout() == expected);
 }
 
 void checkStatus(string harness) {
@@ -56,7 +55,7 @@ void checkStatus(string harness) {
 	check("an NTSTATUS exit keeps its bits", ChildProcess.run(harness, ["--exit", "C0000005"]).code == -1073741819);
 	check("a Windows ProcessStatus decodes nothing", ProcessStatus(-1).code() == -1 && ProcessStatus(3).code() == 3);
 	ExecResult missing = ChildProcess.run("C:\\btrc-nonexistent-directory\\nothing.exe", ["--exit", "0"]);
-	check("a missing executable is 127", missing.code == 127 && missing.stderr().equals("failed to execute child process\n"));
+	check("a missing executable is 127", missing.code == 127 && missing.stderr() == "failed to execute child process\n");
 }
 
 void checkTimeout(string harness, string temporary) {
@@ -75,15 +74,15 @@ void checkTimeout(string harness, string temporary) {
 void checkRefusals(string harness, string temporary) {
 	string shellRefusal = "UnixShell.run is unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run with an argument vector\n";
 	ExecResult shell = UnixShell().run("echo hi", logFailure=false);
-	check("UnixShell is refused", shell.code == 127 && shell.stderr().equals(shellRefusal));
+	check("UnixShell is refused", shell.code == 127 && shell.stderr() == shellRefusal);
 	string descriptorRefusal = "ChildProcess.run is unavailable on Windows: exact executable/cwd descriptors and arbitrary descriptor mappings need a native handle contract; use path-based launch with explicit stdio handles\n";
 	Vector<string> noArguments = [];
-	check("an executable descriptor is refused", ChildProcess.run(harness, noArguments, executableDescriptor=3).stderr().equals(descriptorRefusal));
-	check("a cwd descriptor is refused", ChildProcess.run(harness, noArguments, workingDirectoryDescriptor=3).stderr().equals(descriptorRefusal));
+	check("an executable descriptor is refused", ChildProcess.run(harness, noArguments, executableDescriptor=3).stderr() == descriptorRefusal);
+	check("a cwd descriptor is refused", ChildProcess.run(harness, noArguments, workingDirectoryDescriptor=3).stderr() == descriptorRefusal);
 	Vector<ChildDescriptorMapping> mappings = [ChildDescriptorMapping(3, 4)];
-	check("a descriptor mapping is refused", ChildProcess.run(harness, noArguments, descriptorMappings=mappings).stderr().equals(descriptorRefusal));
+	check("a descriptor mapping is refused", ChildProcess.run(harness, noArguments, descriptorMappings=mappings).stderr() == descriptorRefusal);
 	ExecResult foreground = ChildProcess.run(harness, ["--exit", "0"], foreground=true);
-	check("a foreground handoff is refused", foreground.code == 127 && foreground.stderr().equals("ChildProcess.run is unavailable on Windows: a console has no controlling-terminal foreground handoff; use a background child\n"));
+	check("a foreground handoff is refused", foreground.code == 127 && foreground.stderr() == "ChildProcess.run is unavailable on Windows: a console has no controlling-terminal foreground handoff; use a background child\n");
 	string batch = PathTools.join(temporary, "btrc-process-refused.bat");
 	FILE* file = fopen(batch, "w");
 	if (file != NULL) {
@@ -97,7 +96,7 @@ void checkRefusals(string harness, string temporary) {
 
 void checkEnvironment(string harness, string temporary) {
 	ExecResult windowsName = ChildProcess.run(harness, ["--env", "BTRC_PROGRAM(X86)"], environment=["BTRC_PROGRAM(X86)=C:\\Tools"]);
-	check("a Windows variable name may hold parentheses", windowsName.ok() && windowsName.stdout().equals("C:\\Tools"));
+	check("a Windows variable name may hold parentheses", windowsName.ok() && windowsName.stdout() == "C:\\Tools");
 	bool duplicate = false;
 	try {
 		ChildProcess.run(harness, ["--exit", "0"], environment=["BTRC_DUP=1", "btrc_dup=2"]);
@@ -106,10 +105,10 @@ void checkEnvironment(string harness, string temporary) {
 	}
 	check("names differing only in case are one variable", duplicate);
 	ExecResult input = ChildProcess.run(harness, ["--cat"], stdinData="hello stdin");
-	check("stdinData reaches the child", input.ok() && input.stdout().equals("hello stdin"));
+	check("stdinData reaches the child", input.ok() && input.stdout() == "hello stdin");
 	ExecResult directory = ChildProcess.run(harness, ["--cwd"], cwd=temporary);
-	string wanted = temporary.endsWith("\\") ? temporary.substring(0, temporary.len() - 1) : temporary;
-	check("cwd reaches the child", directory.ok() && directory.stdout().toLower().equals(wanted.toLower()));
+	string wanted = temporary.endsWith("\\") ? temporary.substring(0, temporary.length - 1) : temporary;
+	check("cwd reaches the child", directory.ok() && directory.stdout().toLower() == wanted.toLower());
 }
 
 void checkCapture(string harness) {
@@ -122,7 +121,7 @@ void checkCapture(string harness) {
 }
 
 int main(int argc, char** argv) {
-	if (argc != 3 || !Strings.copy(argv[1]).equals("--parent")) {
+	if (argc != 3 || Strings.copy(argv[1]) != "--parent") {
 		printf("usage: ProcessWindows --parent <launch harness>\n");
 		return 2;
 	}

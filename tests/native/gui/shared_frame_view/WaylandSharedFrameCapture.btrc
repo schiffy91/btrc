@@ -1,10 +1,8 @@
-import Library.Console;
-import Library.FileSystem;
-import Library.GUI;
-import Library.GUI.SharedFrameView;
-import Library.Image;
-import Library.Timer;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.UI.Native;
+import Library.UI.Native.SharedFrameView;
+import Library.Media.Image;
 
 class SharedFrameCaptureWork implements IApplicationWork {
 	private IWindow window;

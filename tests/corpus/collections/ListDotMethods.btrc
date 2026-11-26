@@ -1,4 +1,3 @@
-import Library.Vector;
 
 #include <stdio.h>
 int main() {
@@ -10,7 +9,7 @@ int main() {
 	for x in nums {
 		sum += x;
 	}
-	printf("%d %d\n", nums.len, sum);
+	printf("%d %d\n", nums.length, sum);
 	nums.free();
 	printf("PASS: test_list_dot_methods\n");
 	return 0;

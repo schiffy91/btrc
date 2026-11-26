@@ -1,9 +1,7 @@
 /* Directive scanning, import resolution, and frontend composition. */
 
-import Library.FileSystem;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 
 import ../generated/hosted_abi/Tables.btrc;
 import ../lexer/Lexer.btrc;
@@ -41,9 +39,9 @@ class FeDependencyGraphBuilder {
 
 	private bool containsEdge(Vector<FeDependencyEdge> edges, string target, int kind) {
 		int index = 0;
-		while (index < edges.len) {
+		while (index < edges.length) {
 			FeDependencyEdge edge = edges.get(index);
-			if (edge.kind == kind && edge.target.equals(target)) { return true; }
+			if (edge.kind == kind && edge.target == target) { return true; }
 			index++;
 		}
 		return false;
@@ -51,8 +49,8 @@ class FeDependencyGraphBuilder {
 
 	private bool containsPath(Vector<string> paths, string target) {
 		int index = 0;
-		while (index < paths.len) {
-			if (paths.get(index).equals(target)) { return true; }
+		while (index < paths.length) {
+			if (paths.get(index) == target) { return true; }
 			index++;
 		}
 		return false;
@@ -120,13 +118,13 @@ class FeDirectiveScanner {
 		Vector<FeDirective> directives = [];
 		int previous = 0;
 		for range in ranges {
-			if (range.start <= previous || range.end < range.start || range.end > lines.len) { return null; }
+			if (range.start <= previous || range.end < range.start || range.end > lines.length) { return null; }
 			Vector<string> fragmentLines = [];
 			for (int index = range.start - 1; index < range.end; index++) { fragmentLines.push(lines.get(index)); }
 			var fragment = self.scanSource(Strings.join(fragmentLines, "\n"), true);
-			if (fragment == null || fragment.len != 1) { return null; }
+			if (fragment == null || fragment.length != 1) { return null; }
 			var directive = fragment.get(0);
-			if (directive.start != 1 || directive.end != fragmentLines.len) { return null; }
+			if (directive.start != 1 || directive.end != fragmentLines.length) { return null; }
 			directives.push(FeDirective(directive.kind, directive.payload, range.start, range.end));
 			previous = range.end;
 		}
@@ -139,7 +137,7 @@ class FeDirectiveScanner {
 		string s = tokenValue.trim();
 		if (!FeSourceText(s).startsWithAt(0, "#include")) { return ""; }
 		int i = 8;
-		int n = s.length();
+		int n = s.length;
 		if (i >= n || (s[i] != ' ' && s[i] != '\t')) { return ""; }
 		while (i < n && (s[i] == ' ' || s[i] == '\t')) { i++; }
 		if (i >= n) { return ""; }
@@ -158,65 +156,65 @@ class FeDirectiveScanner {
 	}
 
 	private int moduleTokenEnd(Vector<Token> tokens, int start) {
-		if (start >= tokens.len || !tokens.get(start).type.equals("IDENT")) { return -1; }
+		if (start >= tokens.length || tokens.get(start).type != "IDENT") { return -1; }
 		int index = start + 1;
-		while (index < tokens.len && tokens.get(index).type.equals("DOT")) {
-			if (index + 1 >= tokens.len || !tokens.get(index + 1).type.equals("IDENT")) { return -1; }
+		while (index < tokens.length && tokens.get(index).type == "DOT") {
+			if (index + 1 >= tokens.length || tokens.get(index + 1).type != "IDENT") { return -1; }
 			index = index + 2;
 		}
 		return index;
 	}
 
 	private int importTokenEnd(Vector<Token> tokens, int start) {
-		if (start >= tokens.len || tokens.get(start).type.equals("EOF")) {
+		if (start >= tokens.length || tokens.get(start).type == "EOF") {
 			return -1;
 		}
 		Token first = tokens.get(start);
-		if (first.type.equals("STRING_LIT") || first.type.equals("PATH_SPEC")) {
+		if (first.type == "STRING_LIT" || first.type == "PATH_SPEC") {
 			return start + 1;
 		}
-		if (!first.type.equals("IDENT")) { return -1; }
+		if (first.type != "IDENT") { return -1; }
 		int index = start + 1;
-		if (!first.value.equals("Library")) {
+		if (first.value != "Library") {
 			return self.moduleTokenEnd(tokens, start);
 		}
-		if (index >= tokens.len || !tokens.get(index).type.equals("DOT")) {
+		if (index >= tokens.length || tokens.get(index).type != "DOT") {
 			return index;
 		}
 		index++;
-		if (index >= tokens.len) { return -1; }
+		if (index >= tokens.length) { return -1; }
 		Token spec = tokens.get(index);
-		if (spec.type.equals("IDENT")) { return self.moduleTokenEnd(tokens, index); }
-		if (spec.type.equals("STAR")) {
+		if (spec.type == "IDENT") { return self.moduleTokenEnd(tokens, index); }
+		if (spec.type == "STAR") {
 			index++;
-			if (index < tokens.len && tokens.get(index).type.equals("STAR")) {
+			if (index < tokens.length && tokens.get(index).type == "STAR") {
 				index++;
 			}
 			return index;
 		}
-		if (!spec.type.equals("LBRACE")) { return -1; }
+		if (spec.type != "LBRACE") { return -1; }
 		index = self.moduleTokenEnd(tokens, index + 1);
 		if (index < 0) { return -1; }
-		while (index < tokens.len && tokens.get(index).type.equals("COMMA")) {
+		while (index < tokens.length && tokens.get(index).type == "COMMA") {
 			index++;
-			if (index < tokens.len && tokens.get(index).type.equals("RBRACE")) {
+			if (index < tokens.length && tokens.get(index).type == "RBRACE") {
 				break;
 			}
 			index = self.moduleTokenEnd(tokens, index);
 			if (index < 0) { return -1; }
 		}
-		if (index >= tokens.len || !tokens.get(index).type.equals("RBRACE")) {
+		if (index >= tokens.length || tokens.get(index).type != "RBRACE") {
 			return -1;
 		}
 		return index + 1;
 	}
 
 	private string canonicalImportSpec(Vector<Token> tokens, int start, int end) {
-		if (end > start && tokens.get(end - 1).type.equals("SEMICOLON")) {
+		if (end > start && tokens.get(end - 1).type == "SEMICOLON") {
 			end--;
 		}
 		Token first = tokens.get(start);
-		if (first.type.equals("STRING_LIT") || first.type.equals("PATH_SPEC")) {
+		if (first.type == "STRING_LIT" || first.type == "PATH_SPEC") {
 			return first.value;
 		}
 		string canonical = "";
@@ -239,9 +237,9 @@ class FeDirectiveScanner {
 		Map<int, int> firstCol = {};
 		Map<int, int> lastCol = {};
 		int tokenIndex = 0;
-		while (tokenIndex < tokens.len) {
+		while (tokenIndex < tokens.length) {
 			Token token = tokens.get(tokenIndex);
-			if (!token.type.equals("EOF")) {
+			if (token.type != "EOF") {
 				if (!firstCol.has(token.line)) {
 					firstCol.put(token.line, token.col);
 				}
@@ -251,10 +249,10 @@ class FeDirectiveScanner {
 		}
 
 		int index = 0;
-		while (index < tokens.len) {
+		while (index < tokens.length) {
 			Token token = tokens.get(index);
 			bool isFirst = firstCol.has(token.line) && firstCol.get(token.line) == token.col;
-			bool isImport = token.type.equals("IMPORT") || (token.type.equals("IDENT") && token.value.equals("import"));
+			bool isImport = token.type == "IMPORT" || (token.type == "IDENT" && token.value == "import");
 			if (isFirst && isImport) {
 				int specEnd = self.importTokenEnd(tokens, index + 1);
 				if (specEnd < 0) {
@@ -263,7 +261,7 @@ class FeDirectiveScanner {
 					exit(1);
 				}
 				int afterDirective = specEnd;
-				if (afterDirective < tokens.len && tokens.get(afterDirective).type.equals("SEMICOLON")) {
+				if (afterDirective < tokens.length && tokens.get(afterDirective).type == "SEMICOLON") {
 					afterDirective++;
 				}
 				Token endToken = tokens.get(afterDirective - 1);
@@ -275,10 +273,10 @@ class FeDirectiveScanner {
 				index = afterDirective;
 				continue;
 			}
-			if (isFirst && token.type.equals("PREPROCESSOR")) {
+			if (isFirst && token.type == "PREPROCESSOR") {
 				string path = self.cIncludeBtrcPath(token.value);
 				bool isLast = lastCol.has(token.line) && lastCol.get(token.line) == token.col;
-				if (path.length() > 0 && isLast) {
+				if (path.length > 0 && isLast) {
 					directives.push(FeDirective("btrc_include", path, token.line, token.line));
 				}
 			}
@@ -301,12 +299,12 @@ class FeLexFailure {
 		self.col = 0;
 		int at = Strings.rfind(diagnostic, " at ");
 		if (at < 0) { return; }
-		string position = diagnostic.substring(at + 4, diagnostic.length() - at - 4);
+		string position = diagnostic.substring(at + 4, diagnostic.length - at - 4);
 		int colon = position.indexOf(":");
 		if (colon < 1) { return; }
 		self.message = diagnostic.substring(0, at);
 		self.line = Strings.toInt(position.substring(0, colon));
-		self.col = Strings.toInt(position.substring(colon + 1, position.length() - colon - 1));
+		self.col = Strings.toInt(position.substring(colon + 1, position.length - colon - 1));
 	}
 }
 
@@ -377,11 +375,11 @@ class FeConditionalEnvironment {
 	}
 
 	class int compareNames(Vector<string> left, Vector<string> right) {
-		for (int index = 0; index < left.len && index < right.len; index++) {
+		for (int index = 0; index < left.length && index < right.length; index++) {
 			int order = Strings.compare(left.get(index), right.get(index));
 			if (order != 0) { return order; }
 		}
-		return left.len - right.len;
+		return left.length - right.length;
 	}
 
 	/* Whether `left` comes first in the reference's plan order: by package,
@@ -421,7 +419,7 @@ class FeConditionalEnvironment {
 
 	public string label() { return self.hasTarget() ? FePackageTarget(self.operatingSystem, self.architecture, self.environment).label() : ""; }
 
-	private bool rowSelects(Vector<string> values, string value) { return values.len == 0 || values.contains(value); }
+	private bool rowSelects(Vector<string> values, string value) { return values.length == 0 || values.contains(value); }
 
 	private Map<string, long long> selected() {
 		Map<string, long long>? existing = self.selectedValues;
@@ -532,7 +530,7 @@ class FeConditionalOrigin {
 			cursor = cursor.parent;
 		}
 		Vector<FeConditionalTest> records = [];
-		for (int index = path.len - 1; index >= 0; index--) { records.push(path.get(index)); }
+		for (int index = path.length - 1; index >= 0; index--) { records.push(path.get(index)); }
 		return records;
 	}
 }
@@ -604,7 +602,7 @@ class FeConditionalExpression {
 		self.lines = lines;
 	}
 
-	public string lineText(int line) { return line >= 1 && line <= self.lines.len ? self.lines.get(line - 1) : ""; }
+	public string lineText(int line) { return line >= 1 && line <= self.lines.length ? self.lines.get(line - 1) : ""; }
 
 	public void fail(string message, int line, int col) {
 		if (self.failure != null) { return; }
@@ -633,7 +631,7 @@ class FeConditionalExpression {
 	/* The offset of the first `#`, `##` or `%:` outside literals and
 	 * comments, or -1. */
 	class int preScan(string text) {
-		int length = text.length();
+		int length = text.length;
 		int index = 0;
 		while (index < length) {
 			char value = text[index];
@@ -658,7 +656,7 @@ class FeConditionalExpression {
 	/* The spelling found by preScan at `offset`. */
 	class string preScanSpelling(string text, int offset) {
 		if (text[offset] == '%') { return "%:"; }
-		return offset + 1 < text.length() && text[offset + 1] == '#' ? "##" : "#";
+		return offset + 1 < text.length && text[offset + 1] == '#' ? "##" : "#";
 	}
 
 	/* Lex a payload or replacement in place; a lexer failure is E0 at its
@@ -729,7 +727,7 @@ class FeConditionalExpression {
 	private Vector<FeConditionalItem> resolveDefined(Vector<Token> tokens) {
 		Vector<FeConditionalItem> resolved = [];
 		int index = 0;
-		while (index < tokens.len) {
+		while (index < tokens.length) {
 			Token token = tokens.get(index);
 			if (!(token.type == "IDENT" && token.value == "defined")) {
 				Vector<FeConditionalTest> none = [];
@@ -738,9 +736,9 @@ class FeConditionalExpression {
 				continue;
 			}
 			index++;
-			bool parenthesized = index < tokens.len && tokens.get(index).type == "LPAREN";
+			bool parenthesized = index < tokens.length && tokens.get(index).type == "LPAREN";
 			if (parenthesized) { index++; }
-			if (index >= tokens.len) {
+			if (index >= tokens.length) {
 				self.fail("'defined' needs a macro name", token.line, token.col);
 				return resolved;
 			}
@@ -751,7 +749,7 @@ class FeConditionalExpression {
 			}
 			index++;
 			if (parenthesized) {
-				if (index >= tokens.len || tokens.get(index).type != "RPAREN") {
+				if (index >= tokens.length || tokens.get(index).type != "RPAREN") {
 					self.fail("'defined(' needs a closing ')'", token.line, token.col);
 					return resolved;
 				}
@@ -807,10 +805,10 @@ class FeConditionalExpression {
 	 * reads `0x1e+1` as one preprocessing number (C11 6.4.8), which is no
 	 * valid constant; btrc's lexer splits it, so #if refuses it (E11). */
 	public bool splitNumber(Token token, Token? following) {
-		if (following == null || token.type != "INT_LIT" || token.value.length() < 3) { return false; }
-		char last = token.value[token.value.length() - 1];
+		if (following == null || token.type != "INT_LIT" || token.value.length < 3) { return false; }
+		char last = token.value[token.value.length - 1];
 		bool hex = token.value[0] == '0' && (token.value[1] == 'x' || token.value[1] == 'X');
-		return hex && (last == 'e' || last == 'E') && (following.value == "+" || following.value == "-") && following.line == token.line && following.col == token.col + token.value.length();
+		return hex && (last == 'e' || last == 'E') && (following.value == "+" || following.value == "-") && following.line == token.line && following.col == token.col + token.value.length;
 	}
 
 	private bool widePrefix(string value) { return value == "L" || value == "u" || value == "U"; }
@@ -844,11 +842,11 @@ class FeConditionalExpression {
 		for each in lexed {
 			if (each.type != "EOF") { tokens.push(each); }
 		}
-		if (tokens.len == 0) {
+		if (tokens.length == 0) {
 			self.fail(f"Macro '{name}' expands to nothing in #if; test it with defined({name})", anchor.line, anchor.col);
 			return tokens;
 		}
-		for (int index = 0; index + 1 < tokens.len; index++) {
+		for (int index = 0; index + 1 < tokens.length; index++) {
 			/* E11 and E15, while the replacement's own columns still show
 			 * adjacency. */
 			Token prefix = tokens.get(index);
@@ -857,7 +855,7 @@ class FeConditionalExpression {
 				self.fail(f"Invalid integer literal '{prefix.value}{following.value}'", anchor.line, anchor.col);
 				return tokens;
 			}
-			if (self.widePrefix(prefix.value) && following.type == "CHAR_LIT" && following.line == prefix.line && following.col == prefix.col + prefix.value.length()) {
+			if (self.widePrefix(prefix.value) && following.type == "CHAR_LIT" && following.line == prefix.line && following.col == prefix.col + prefix.value.length) {
 				self.fail(f"Wide character constant {prefix.value}{following.value} in #if; write its integer value", anchor.line, anchor.col);
 				return tokens;
 			}
@@ -883,9 +881,9 @@ class FeConditionalExpression {
 		Map<string, bool> active = {};
 		Vector<FeConditionalFrame> stack = [];
 		self.enter(name, anchor, null, active, stack);
-		while (!self.failed() && stack.len > 0) {
-			FeConditionalFrame frame = stack.get(stack.len - 1);
-			if (frame.index == frame.tokens.len) {
+		while (!self.failed() && stack.length > 0) {
+			FeConditionalFrame frame = stack.get(stack.length - 1);
+			if (frame.index == frame.tokens.length) {
 				stack.pop();
 				active.remove(frame.name);
 				continue;
@@ -920,9 +918,9 @@ class FeConditionalExpression {
 
 	/* A narrow character constant's value when it is 0-127, else -1. */
 	private int characterValue(string raw) {
-		if (raw.length() < 3 || raw[0] != '\'' || raw[raw.length() - 1] != '\'') { return -1; }
+		if (raw.length < 3 || raw[0] != '\'' || raw[raw.length - 1] != '\'') { return -1; }
 		if (raw[1] != '\\') {
-			if (raw.length() != 3 || raw[1] < ' ' || raw[1] > '~') { return -1; }
+			if (raw.length != 3 || raw[1] < ' ' || raw[1] > '~') { return -1; }
 			return (int)raw[1];
 		}
 		CharacterLiteralInfo info = CharacterLiteral(raw).details();
@@ -932,7 +930,7 @@ class FeConditionalExpression {
 
 	private Vector<FeConditionalAtom> classify(Vector<FeConditionalItem> expanded) {
 		Vector<FeConditionalAtom> atoms = [];
-		for (int index = 0; index < expanded.len; index++) {
+		for (int index = 0; index < expanded.length; index++) {
 			FeConditionalItem item = expanded.get(index);
 			FeConditionalAtom? resolved = item.atom;
 			if (resolved != null) {
@@ -945,7 +943,7 @@ class FeConditionalExpression {
 			string kind = token.type;
 			if (kind == "INT_LIT") {
 				Token? next = null;
-				if (index + 1 < expanded.len) { next = expanded.get(index + 1).token; }
+				if (index + 1 < expanded.length) { next = expanded.get(index + 1).token; }
 				if (next != null && self.splitNumber(token, next)) {
 					self.fail(f"Invalid integer literal '{token.value}{next.value}'", token.line, token.col);
 					return atoms;
@@ -977,9 +975,9 @@ class FeConditionalExpression {
 			} else if (self.booleanToken(token)) {
 				atoms.push(self.number(token.value, token.line, token.col, token.value == "true" ? 1ULL : 0ULL, false, item.origin));
 			} else if (self.nameToken(token)) {
-				if (index + 1 < expanded.len && self.widePrefix(token.value)) {
+				if (index + 1 < expanded.length && self.widePrefix(token.value)) {
 					Token? following = expanded.get(index + 1).token;
-					if (following != null && following.type == "CHAR_LIT" && following.line == token.line && following.col == token.col + token.value.length()) {
+					if (following != null && following.type == "CHAR_LIT" && following.line == token.line && following.col == token.col + token.value.length) {
 						self.fail(f"Wide character constant {token.value}{following.value} in #if; write its integer value", token.line, token.col);
 						return atoms;
 					}
@@ -1012,7 +1010,7 @@ class FeConditionalExpression {
 		FeConditionalParser parser = FeConditionalParser(self, atoms);
 		FeConditionalNode? node = parser.expression();
 		if (self.failed() || node == null) { return null; }
-		if (parser.index < atoms.len) {
+		if (parser.index < atoms.length) {
 			FeConditionalAtom atom = atoms.get(parser.index);
 			if (atom.kind == "op" && atom.text == ")") {
 				self.fail("Unmatched ')' in #if expression", atom.line, atom.col);
@@ -1240,7 +1238,7 @@ class FeConditionalParser {
 		self.index = 0;
 	}
 
-	private FeConditionalAtom? peek() { return self.index < self.atoms.len ? self.atoms.get(self.index) : null; }
+	private FeConditionalAtom? peek() { return self.index < self.atoms.length ? self.atoms.get(self.index) : null; }
 
 	private bool isOp(FeConditionalAtom? atom, string spelling) { return atom != null && atom.kind == "op" && atom.text == spelling; }
 
@@ -1394,7 +1392,7 @@ class FeSourceConditionals {
 	 * scan indexes the text and never copies it. */
 	class bool candidate(string text) {
 		FeSourceText source = FeSourceText(text);
-		int length = text.length();
+		int length = text.length;
 		int index = 0;
 		while (index < length) {
 			int cursor = index;
@@ -1418,7 +1416,7 @@ class FeSourceConditionals {
 	/* The offset of a `/*` that does not close on the directive's line
 	 * (D15), or -1. */
 	class int unclosedComment(string text) {
-		int length = text.length();
+		int length = text.length;
 		int index = 0;
 		while (index < length) {
 			char value = text[index];
@@ -1440,7 +1438,7 @@ class FeSourceConditionals {
 
 	/* The offset of a `\f` or `\v` after a directive's `#` (D17), or -1. */
 	class int directiveWhitespace(string text) {
-		for (int offset = 1; offset < text.length(); offset++) {
+		for (int offset = 1; offset < text.length; offset++) {
 			if (text[offset] == '\f' || text[offset] == '\v') { return offset; }
 		}
 		return -1;
@@ -1488,16 +1486,16 @@ class FeConditionalWalk {
 	/* The start of a directive's name, after `#` and spaces. */
 	class int nameStart(string text) {
 		int start = 1;
-		while (start < text.length() && FeSourceConditionals.directiveSpace(text[start])) { start++; }
+		while (start < text.length && FeSourceConditionals.directiveSpace(text[start])) { start++; }
 		return start;
 	}
 
 	/* The end of the name: the longest identifier at its start. */
 	class int nameEnd(string text) {
 		int end = FeConditionalWalk.nameStart(text);
-		if (end < text.length() && (text[end] == '_' || Strings.isAlpha(text[end]))) {
+		if (end < text.length && (text[end] == '_' || Strings.isAlpha(text[end]))) {
 			end++;
-			while (end < text.length() && (text[end] == '_' || Strings.isAlnum(text[end]))) { end++; }
+			while (end < text.length && (text[end] == '_' || Strings.isAlnum(text[end]))) { end++; }
 		}
 		return end;
 	}
@@ -1521,7 +1519,7 @@ class FeConditionalWalk {
 	/* The offset of a `\` or `??/` that ends `line` but for spaces and
 	 * tabs, or -1: C splices such a line onto the next. */
 	class int trailingSplice(string line) {
-		int end = line.length();
+		int end = line.length;
 		while (end > 0 && (line[end - 1] == ' ' || line[end - 1] == '\t')) { end--; }
 		if (end >= 3 && line[end - 3] == '?' && line[end - 2] == '?' && line[end - 1] == '/') { return end - 3; }
 		if (end >= 1 && line[end - 1] == '\\') { return end - 1; }
@@ -1531,7 +1529,7 @@ class FeConditionalWalk {
 	class bool conditionalName(string name) { return name == "if" || name == "ifdef" || name == "ifndef" || name == "elif" || name == "else" || name == "endif" || name == "elifdef" || name == "elifndef"; }
 
 	class int trigraphOffset(string text) {
-		for (int index = 0; index + 2 < text.length(); index++) {
+		for (int index = 0; index + 2 < text.length; index++) {
 			if (text[index] == '?' && text[index + 1] == '?') {
 				char last = text[index + 2];
 				if (last == '=' || last == '/' || last == '\'' || last == '(' || last == ')' || last == '!' || last == '<' || last == '>' || last == '-') { return index; }
@@ -1546,7 +1544,7 @@ class FeConditionalWalk {
 	private void shapeError(string message, Token token, int offset) {
 		int line = token.line;
 		int col = token.col;
-		for (int index = 0; index < offset && index < token.value.length(); index++) {
+		for (int index = 0; index < offset && index < token.value.length; index++) {
 			if (token.value[index] == '\n') {
 				line++;
 				col = 1;
@@ -1605,7 +1603,7 @@ class FeConditionalWalk {
 			lastLine = token.line;
 			string line = self.lines.get(token.line - 1);
 			int indent = 0;
-			while (indent < line.length() && FeSourceConditionals.directiveSpace(line[indent])) { indent++; }
+			while (indent < line.length && FeSourceConditionals.directiveSpace(line[indent])) { indent++; }
 			if (token.col != indent + 1) { continue; }
 			FeSourceText lineText = FeSourceText(line);
 			for spelling in ["%:", "??="] {
@@ -1648,7 +1646,7 @@ class FeConditionalWalk {
 
 	private string payload(Token token) {
 		int end = FeConditionalWalk.nameEnd(token.value);
-		return token.value.substring(end, token.value.length() - end);
+		return token.value.substring(end, token.value.length - end);
 	}
 
 	private int payloadCol(Token token) { return token.col + FeConditionalWalk.nameEnd(token.value); }
@@ -1667,7 +1665,7 @@ class FeConditionalWalk {
 	private bool ifdef(Token token, string name) {
 		Vector<Token> lexed = self.structuralTokens(token);
 		if (self.failed()) { return false; }
-		if (lexed.len == 0) {
+		if (lexed.length == 0) {
 			self.fail(f"'#{name}' needs a macro name", token.line, token.col);
 			return false;
 		}
@@ -1676,7 +1674,7 @@ class FeConditionalWalk {
 			self.fail(f"'#{name}' needs a macro name, got '{operand.value}'", operand.line, operand.col);
 			return false;
 		}
-		if (lexed.len > 1) {
+		if (lexed.length > 1) {
 			Token extra = lexed.get(1);
 			self.fail(f"'#{name}' takes one macro name; unexpected '{extra.value}'", extra.line, extra.col);
 			return false;
@@ -1690,7 +1688,7 @@ class FeConditionalWalk {
 	private bool evaluate(Token token, string name) {
 		Vector<Token> tokens = self.expression.payloadTokens(self.payload(token), token.line, self.payloadCol(token));
 		if (self.failed()) { return false; }
-		if (tokens.len == 0) {
+		if (tokens.length == 0) {
 			self.fail(f"'#{name}' needs an expression", token.line, token.col);
 			return false;
 		}
@@ -1699,7 +1697,7 @@ class FeConditionalWalk {
 
 	private void noOperands(Token token, string name) {
 		Vector<Token> tokens = self.structuralTokens(token);
-		if (!self.failed() && tokens.len > 0) {
+		if (!self.failed() && tokens.length > 0) {
 			Token first = tokens.get(0);
 			self.fail(f"'#{name}' takes no operands; unexpected '{first.value}'", first.line, first.col);
 		}
@@ -1751,7 +1749,7 @@ class FeConditionalWalk {
 		for token in tokens {
 			if (token.type != "PREPROCESSOR") { continue; }
 			string name = FeConditionalWalk.directiveName(token.value);
-			bool enclosingLive = self.live(stack, stack.len);
+			bool enclosingLive = self.live(stack, stack.length);
 			if (!FeConditionalWalk.conditionalName(name)) {
 				if (!enclosingLive) {
 					self.checkDeadDirectiveShape(token);
@@ -1782,12 +1780,12 @@ class FeConditionalWalk {
 					stack.push(FeConditionalEntry(token, name, "done"));
 				}
 			} else {
-				if (stack.len == 0) {
+				if (stack.length == 0) {
 					self.fail(f"'#{name}' without '#if'", token.line, token.col);
 					return self.result(self.text);
 				}
-				FeConditionalEntry entry = stack.get(stack.len - 1);
-				bool levelLive = self.live(stack, stack.len - 1);
+				FeConditionalEntry entry = stack.get(stack.length - 1);
+				bool levelLive = self.live(stack, stack.length - 1);
 				if (name == "elif") {
 					if (entry.elseSeen) {
 						self.fail("'#elif' after '#else'", token.line, token.col);
@@ -1822,7 +1820,7 @@ class FeConditionalWalk {
 				}
 			}
 			blank.put(token.line, true);
-			bool liveNow = self.live(stack, stack.len);
+			bool liveNow = self.live(stack, stack.length);
 			if (!liveNow && deadFrom == 0) {
 				deadFrom = token.line + 1;
 			} else if (deadFrom != 0) {
@@ -1830,14 +1828,14 @@ class FeConditionalWalk {
 				deadFrom = liveNow ? 0 : token.line + 1;
 			}
 		}
-		if (stack.len > 0) {
-			FeConditionalEntry opened = stack.get(stack.len - 1);
+		if (stack.length > 0) {
+			FeConditionalEntry opened = stack.get(stack.length - 1);
 			self.fail(f"'#{opened.name}' without '#endif'", opened.token.line, opened.token.col);
 			return self.result(self.text);
 		}
-		if (blank.len == 0) { return self.result(self.text); }
+		if (blank.length == 0) { return self.result(self.text); }
 		Vector<string> kept = [];
-		for (int index = 0; index < self.lines.len; index++) { kept.push(blank.has(index + 1) ? "" : self.lines.get(index)); }
+		for (int index = 0; index < self.lines.length; index++) { kept.push(blank.has(index + 1) ? "" : self.lines.get(index)); }
 		return self.result(FeSourceText.joinLines(kept));
 	}
 }
@@ -1878,12 +1876,12 @@ class FeImportResolver {
 		Vector<string> suffixes = self.compilableSuffixes();
 		Vector<string> pending = [];
 		pending.push(root);
-		while (pending.len > 0) {
+		while (pending.length > 0) {
 			string current = pending.pop();
 			Vector<string> children = [];
 			self.sourceDirectories.partition(current, children, out, suffixes, true);
 			self.sortPaths(children);
-			int child = children.len - 1;
+			int child = children.length - 1;
 			while (child >= 0) {
 				pending.push(children.get(child));
 				child--;
@@ -1905,7 +1903,7 @@ class FeImportResolver {
 		bool directGlob = spec.endsWith("/*");
 		if (recursive || directGlob) {
 			int suffixLength = recursive ? 3 : 2;
-			string base = spec.substring(0, spec.length() - suffixLength);
+			string base = spec.substring(0, spec.length - suffixLength);
 			string root = PathTools.isAbsolute(base) ? base : self.sourcePaths.join(sourceDir, base);
 			if (!FileSystem.isDir(root)) {
 				if (!exitOnError) { return paths; }
@@ -1947,7 +1945,7 @@ class FeImportResolver {
 			return false;
 		}
 		int index = 1;
-		while (index < value.length()) {
+		while (index < value.length) {
 			if (!Strings.isAlnum(value[index]) && value[index] != '_') {
 				return false;
 			}
@@ -1958,9 +1956,9 @@ class FeImportResolver {
 
 	private bool packageImportSpec(string spec) {
 		Vector<string> segments = Strings.split(spec, ".");
-		if (segments.len == 0) { return false; }
+		if (segments.length == 0) { return false; }
 		int index = 0;
-		while (index < segments.len) {
+		while (index < segments.length) {
 			if (!self.validIdentifier(segments.get(index))) { return false; }
 			index++;
 		}
@@ -1973,15 +1971,15 @@ class FeImportResolver {
 			names.push(rest);
 			return names;
 		}
-		int length = rest.length();
+		int length = rest.length;
 		if (length < 3 || rest[0] != '{' || rest[length - 1] != '}') {
 			return names;
 		}
 		Vector<string> rawNames = Strings.split(rest.substring(1, length - 2), ",");
 		int index = 0;
-		while (index < rawNames.len) {
+		while (index < rawNames.length) {
 			string name = rawNames.get(index).trim();
-			bool trailing = index == rawNames.len - 1 && name.isEmpty();
+			bool trailing = index == rawNames.length - 1 && name.isEmpty();
 			if (!trailing && !self.packageImportSpec(name)) {
 				names.clear();
 				return names;
@@ -2000,7 +1998,7 @@ class FeImportResolver {
 	/* Resolve the exact raw import form captured by FeDirectiveScanner. */
 	public Vector<string> resolveSpec(string spec, string sourceDir, bool exitOnError = true) {
 		Vector<string> empty = [];
-		int length = spec.length();
+		int length = spec.length;
 		if (length >= 2 && spec[0] == '"' && spec[length - 1] == '"') {
 			return self.resolveRelative(spec.substring(1, length - 2), sourceDir, exitOnError);
 		}
@@ -2008,22 +2006,22 @@ class FeImportResolver {
 		if (FeSourceText(spec).startsWithAt(0, libraryPrefix)) {
 			/* Measure the prefix rather than restating its length: the two
 			 * drifted apart when the namespace was renamed from `std`. */
-			int prefixLength = libraryPrefix.length();
-			string rest = spec.substring(prefixLength, spec.length() - prefixLength);
-			if (rest.equals("*")) {
+			int prefixLength = libraryPrefix.length;
+			string rest = spec.substring(prefixLength, spec.length - prefixLength);
+			if (rest == "*") {
 				return self.stdlib.relaxedRootPaths(self.stdlibSnapshot);
 			}
-			if (rest.equals("**")) {
+			if (rest == "**") {
 				return self.stdlib.allSnapshotPaths(self.stdlibSnapshot);
 			}
 			Vector<string> names = self.stdlibModuleNames(rest);
-			if (names.len == 0) {
+			if (names.length == 0) {
 				if (!exitOnError) { return empty; }
 				self.rejectInvalidSpec(spec);
 			}
 			Vector<string> paths = [];
 			int index = 0;
-			while (index < names.len) {
+			while (index < names.length) {
 				FeStdlibLookup lookup = self.stdlib.requiredModuleForCompilation(names.get(index), self.stdlibSnapshot);
 				if (!lookup.found) {
 					if (!exitOnError) { return empty; }
@@ -2046,7 +2044,7 @@ class FeImportResolver {
 				exit(1);
 			}
 			Vector<string> packagePaths = packages.pathsForImport(spec, sourceDir);
-			if (packagePaths.len > 0) { return packagePaths; }
+			if (packagePaths.length > 0) { return packagePaths; }
 			if (!exitOnError) { return empty; }
 			if (!packages.versioned) {
 				fprintf(stderr, "error: package import '%s' is unsupported by btrcc without a version-1 btrc.toml; use an explicit local path beginning with './'\n", spec);
@@ -2066,13 +2064,13 @@ class FeImportResolver {
      * trigraph replacement runs before preprocessing. */
 	public string renderCInclude(string path) {
 		int index = 0;
-		while (index < path.length()) {
+		while (index < path.length) {
 			int code = (int)(byte)path[index];
 			if (path[index] == '"' || code < 32 || code == 127) {
 				fprintf(stderr, "error: cannot import C file with a quote or control character in its path: %s\n", path);
 				exit(1);
 			}
-			if (index + 2 < path.length() && path[index] == '?' && path[index + 1] == '?' && self.cTrigraphSuffix(path[index + 2])) {
+			if (index + 2 < path.length && path[index] == '?' && path[index + 1] == '?' && self.cTrigraphSuffix(path[index + 2])) {
 				fprintf(stderr, "error: cannot import C file whose path contains a C trigraph: %s\n", path);
 				exit(1);
 			}
@@ -2120,7 +2118,7 @@ class FeResolutionFrame {
 		self.pendingCursor = 0;
 	}
 
-	public bool hasPending() { return self.pendingCursor < self.pending.len; }
+	public bool hasPending() { return self.pendingCursor < self.pending.length; }
 
 	public FePendingSource takePending() {
 		FePendingSource next = self.pending.get(self.pendingCursor);
@@ -2138,7 +2136,7 @@ class FeResolutionFrame {
 		self.pending.push(dependency);
 	}
 
-	public bool exhausted() { return self.cursor >= self.lines.len; }
+	public bool exhausted() { return self.cursor >= self.lines.length; }
 
 	/* Advance one line and return its 1-based number. */
 	public int takeLineNumber() {
@@ -2231,7 +2229,7 @@ class FeFrontendResolver {
 		Map<int, int> byStart = {};
 		Map<int, bool> covered = {};
 		int directiveIndex = 0;
-		while (directiveIndex < directives.len) {
+		while (directiveIndex < directives.length) {
 			FeDirective directive = directives.get(directiveIndex);
 			byStart.put(directive.start, directiveIndex);
 			int line = directive.start;
@@ -2248,9 +2246,9 @@ class FeFrontendResolver {
 
 	/* Queue every source one directive contributes, in resolution order. */
 	private void splice(FeResolutionFrame frame, FeDirective directive, int lineNumber) {
-		if (directive.kind.equals("btrc_include")) {
+		if (directive.kind == "btrc_include") {
 			string resolved = self.importResolver.resolveIncludePath(directive.payload, frame.sourceDir);
-			if (resolved.length() == 0) {
+			if (resolved.length == 0) {
 				fprintf(stderr, "error: include file '%s' not found\n  searched: %s\n  searched: %s\n", directive.payload, frame.sourceDir, self.stdlib.directory());
 				exit(1);
 			}
@@ -2260,7 +2258,7 @@ class FeFrontendResolver {
 		}
 		Vector<string> paths = self.importResolver.resolveSpec(directive.payload, frame.sourceDir);
 		int index = 0;
-		while (index < paths.len) {
+		while (index < paths.length) {
 			frame.queue(FePendingSource(paths.get(index), lineNumber, false), index == 0);
 			index++;
 		}
@@ -2296,8 +2294,8 @@ class FeFrontendResolver {
 		if (!self.beginSource(rootPath)) { return; }
 		Vector<FeResolutionFrame> stack = [];
 		stack.push(self.openFrame(source, rootPath));
-		while (stack.len > 0) {
-			FeResolutionFrame frame = stack.get(stack.len - 1);
+		while (stack.length > 0) {
+			FeResolutionFrame frame = stack.get(stack.length - 1);
 			if (frame.hasPending()) {
 				self.enter(frame, frame.takePending(), out, stack);
 			} else if (frame.exhausted()) {
@@ -2335,7 +2333,7 @@ class FeFrontendResolver {
 
 		Vector<string> userTexts = [];
 		int lineIndex = 0;
-		while (lineIndex < userLines.len) {
+		while (lineIndex < userLines.length) {
 			userTexts.push(userLines.get(lineIndex).text);
 			lineIndex++;
 		}
@@ -2345,8 +2343,8 @@ class FeFrontendResolver {
 			stdlibSource = self.sourceAtSnapshot(userSource, self.stdlibSnapshot);
 		}
 		BtrccPhaseTimer.mark("r-stdlib-source");
-		string combined = stdlibSource.length() > 0 ? stdlibSource + "\n" + userSource : userSource;
-		int stdlibLineCount = stdlibSource.length() > 0 ? FeSourceText(stdlibSource).lineCount() : 0;
+		string combined = stdlibSource.length > 0 ? stdlibSource + "\n" + userSource : userSource;
+		int stdlibLineCount = stdlibSource.length > 0 ? FeSourceText(stdlibSource).lineCount() : 0;
 		FeResolvedSource resolved = FeResolvedSource(userSource, combined, stdlibSource, userLines, self.dependencies.build(), self.strictImports, stdlibLineCount, self.sourcePaths.absolute(sourcePath), self.stdlibSnapshot);
 		resolved.conditionalTests = self.conditionalTests;
 		return resolved;
@@ -2355,7 +2353,7 @@ class FeFrontendResolver {
 	private bool wordCharacter(char value) { return Strings.isAlnum(value) || value == '_'; }
 
 	private int skipWhitespace(string line, int index) {
-		while (index < line.length() && (line[index] == ' ' || line[index] == '\t')) {
+		while (index < line.length && (line[index] == ' ' || line[index] == '\t')) {
 			index++;
 		}
 		return index;
@@ -2363,19 +2361,19 @@ class FeFrontendResolver {
 
 	private int matchGenerics(string line, int index) {
 		int next = self.skipWhitespace(line, index);
-		if (next >= line.length() || line[next] != '<') { return index; }
+		if (next >= line.length || line[next] != '<') { return index; }
 		int cursor = next + 1;
 		int count = 0;
-		while (cursor < line.length() && line[cursor] != '>') {
+		while (cursor < line.length && line[cursor] != '>') {
 			cursor++;
 			count++;
 		}
-		return cursor < line.length() && count > 0 ? cursor + 1 : index;
+		return cursor < line.length && count > 0 ? cursor + 1 : index;
 	}
 
 	private string declarationName(string line, string keyword) {
-		bool isClass = keyword.equals("class");
-		int length = line.length();
+		bool isClass = keyword == "class";
+		int length = line.length;
 		int index = self.skipWhitespace(line, 0);
 		FeSourceText sourceLine = FeSourceText(line);
 		if (isClass && sourceLine.startsWithAt(index, "abstract")) {
@@ -2385,7 +2383,7 @@ class FeFrontendResolver {
 			}
 		}
 		if (!sourceLine.startsWithAt(index, keyword)) { return ""; }
-		int cursor = index + keyword.length();
+		int cursor = index + keyword.length;
 		if (cursor >= length || (line[cursor] != ' ' && line[cursor] != '\t')) {
 			return "";
 		}
@@ -2442,7 +2440,7 @@ class FeFrontendResolver {
 		Map<string, bool> names = {};
 		Vector<string> lines = FeSourceText(source).lines();
 		int index = 0;
-		while (index < lines.len) {
+		while (index < lines.length) {
 			string line = lines.get(index);
 			string className = self.declarationName(line, "class");
 			if (!className.isEmpty()) { names.put(className, true); }
@@ -2456,7 +2454,7 @@ class FeFrontendResolver {
 	private bool namesIntersect(Map<string, bool> left, Map<string, bool> right) {
 		Vector<string> names = left.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			if (right.has(names.get(index))) { return true; }
 			index++;
 		}
@@ -2469,9 +2467,9 @@ class FeFrontendResolver {
 		Map<int, bool> covered = {};
 		Map<int, string> native = {};
 		int directiveIndex = 0;
-		while (directiveIndex < directives.len) {
+		while (directiveIndex < directives.length) {
 			FeDirective directive = directives.get(directiveIndex);
-			if (directive.kind.equals("import")) {
+			if (directive.kind == "import") {
 				int line = directive.start;
 				while (line <= directive.end) { covered.put(line, true); line++; }
 				for imported in self.importResolver.resolveSpec(directive.payload, self.sourcePaths.directoryName(path)) {
@@ -2489,7 +2487,7 @@ class FeFrontendResolver {
 		}
 		Vector<string> kept = [];
 		int index = 0;
-		while (index < lines.len) {
+		while (index < lines.length) {
 			if (native.has(index + 1)) { kept.push(native.get(index + 1)); }
 			else if (!covered.has(index + 1)) { kept.push(lines.get(index)); }
 			index++;
@@ -2500,7 +2498,7 @@ class FeFrontendResolver {
 	private bool isStdlibPath(string path) {
 		string rootId = self.sourcePaths.identity(self.stdlib.directory());
 		string pathId = self.sourcePaths.identity(path);
-		return pathId.equals(rootId) || pathId.startsWith(rootId + "/");
+		return pathId == rootId || pathId.startsWith(rootId + "/");
 	}
 
 	private void collectUserFilesAndNames(string source, string sourcePath, Vector<string> userFiles, Map<string, bool> userNames) {
@@ -2511,7 +2509,7 @@ class FeFrontendResolver {
 		Vector<string> pendingTexts = [source];
 		Vector<bool> hasExplicitText = [true];
 		int cursor = 0;
-		while (cursor < pendingPaths.len) {
+		while (cursor < pendingPaths.length) {
 			string path = pendingPaths.get(cursor);
 			string explicitText = pendingTexts.get(cursor);
 			bool hasText = hasExplicitText.get(cursor);
@@ -2528,7 +2526,7 @@ class FeFrontendResolver {
 			for name in defined.keys() { userNames.put(name, true); }
 			string dir = self.sourcePaths.directoryName(path);
 			for directive in self.directiveScanner.scan(conditioned.text) {
-				if (directive.kind.equals("btrc_include")) {
+				if (directive.kind == "btrc_include") {
 					string target = self.importResolver.resolveIncludePath(directive.payload, dir);
 					if (!target.isEmpty() && !target.endsWith(".c") && !self.isStdlibPath(target)) {
 						pendingPaths.push(self.sourcePaths.absolute(target));
@@ -2549,10 +2547,10 @@ class FeFrontendResolver {
 	}
 
 	private bool preludeClosureShadowed(string preludePath, Map<string, bool> userNames) {
-		if (userNames.keys().len == 0) { return false; }
+		if (userNames.keys().length == 0) { return false; }
 		Map<string, bool> seen = {};
 		Vector<string> pending = [preludePath];
-		while (pending.len > 0) {
+		while (pending.length > 0) {
 			string path = pending.pop();
 			string identity = self.sourcePaths.identity(path);
 			if (seen.has(identity) || self.included.has(identity) || path.endsWith(".c")) { continue; }
@@ -2564,7 +2562,7 @@ class FeFrontendResolver {
 			for implementation in self.importPolicy.providersFor(path) { pending.push(implementation); }
 			string dir = self.sourcePaths.directoryName(path);
 			for directive in self.directiveScanner.scan(content) {
-				if (directive.kind.equals("btrc_include")) {
+				if (directive.kind == "btrc_include") {
 					string target = self.importResolver.resolveIncludePath(directive.payload, dir);
 					if (!target.isEmpty()) { pending.push(target); }
 				} else {
@@ -2577,11 +2575,11 @@ class FeFrontendResolver {
 
 	private void resolvePrelude(string source, string sourcePath, Vector<FeLine> out) {
 		Vector<string> prelude = self.stdlib.preludeFiles();
-		if (prelude.len == 0) { return; }
+		if (prelude.length == 0) { return; }
 		Vector<string> userFiles = [];
 		Map<string, bool> userNames = {};
 		self.collectUserFilesAndNames(source, sourcePath, userFiles, userNames);
-		if (userFiles.len == 0) { return; }
+		if (userFiles.length == 0) { return; }
 		for preludePath in prelude {
 			if (self.preludeClosureShadowed(preludePath, userNames)) { continue; }
 			string canonicalPrelude = self.sourcePaths.absolute(preludePath);
@@ -2618,7 +2616,7 @@ class FeFrontendResolver {
 		if (self.namesIntersect(self.definedTypeNames(content), userNames)) { return; }
 		Vector<string> fileLines = self.sourceWithoutImports(content, path);
 		int lineIndex = 0;
-		while (lineIndex < fileLines.len) {
+		while (lineIndex < fileLines.length) {
 			lines.push(fileLines.get(lineIndex));
 			lineIndex++;
 		}

@@ -1,4 +1,3 @@
-import Library.Map;
 
 #include <assert.h>
 #include <stdio.h>
@@ -8,7 +7,7 @@ int main() {
 	for (int i = 1; i < 100; i++) {
 		m.put(i, i * i);
 	}
-	assert(m.len == 100);
+	assert(m.length == 100);
 	int ok = 1;
 	for (int i = 0; i < 100; i++) {
 		if (m.get(i) != i * i) {

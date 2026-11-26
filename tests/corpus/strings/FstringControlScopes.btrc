@@ -9,20 +9,20 @@ int main() {
 	int loops = 0;
 	do {
 		loops++;
-	} while (loops < 2 && f"{tick()}".len() > 0);
+	} while (loops < 2 && f"{tick()}".length > 0);
 	assert(loops == 2);
 	assert(calls == 1);
 
 	if (true) {
 		// The following else-if condition must remain unevaluated.
-	} else if (f"{tick()}".len() > 0) {
+	} else if (f"{tick()}".length > 0) {
 		assert(false);
 	}
 	assert(calls == 1);
 
 	if (false) {
 		assert(false);
-	} else if (f"{tick()}".len() > 0) {
+	} else if (f"{tick()}".length > 0) {
 		assert(calls == 2);
 	}
 	assert(calls == 2);

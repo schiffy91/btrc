@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 import ../../../analyzer/Declarations.btrc;
 import ../../../analyzer/Expressions.btrc;
@@ -34,7 +32,7 @@ class OwnershipProjectionPlan {
 
 	public bool requiresBoundary() {
 		int index = 0;
-		while (index < self.owned.len) {
+		while (index < self.owned.length) {
 			if (self.owned.get(index) || self.retained.get(index)) {
 				return true;
 			}
@@ -45,7 +43,7 @@ class OwnershipProjectionPlan {
 
 	public bool hasRetainedOperand() {
 		int index = 0;
-		while (index < self.retained.len) {
+		while (index < self.retained.length) {
 			if (self.retained.get(index)) { return true; }
 			index = index + 1;
 		}
@@ -135,7 +133,7 @@ class OwnershipSemantics {
 		}
 		if (expression.kind == NK_F_STRING_LITERAL) {
 			int part = 0;
-			while (part < expression.parts().len) {
+			while (part < expression.parts().length) {
 				if (expression.parts().get(part).kind == NK_F_STRING_EXPR) {
 					return true;
 				}
@@ -225,7 +223,7 @@ class OwnershipSemantics {
 		}
 		if (expression.kind == NK_F_STRING_LITERAL && self.managedValues.isString(self.resolveType(expectedType, environment))) {
 			int part = 0;
-			while (part < expression.parts().len) {
+			while (part < expression.parts().length) {
 				if (expression.parts().get(part).kind == NK_F_STRING_EXPR) {
 					return true;
 				}
@@ -406,7 +404,7 @@ class OwnershipSemantics {
 
 	public bool managedCompoundKeepsRhs(Node targetType, string op) {
 		Node? method = self.binaryMethod(targetType, op);
-		return method != null && method.params().len > 0 && method.params().get(0).keep_;
+		return method != null && method.params().length > 0 && method.params().get(0).keep_;
 	}
 
 	private void prepareRawProjection(RawProjectionCarrierContext projection, Node? expression, OwnershipOperandEnvironment environment) {
@@ -417,7 +415,7 @@ class OwnershipSemantics {
 		projection.recordExpression(expression, typeExpr, self.isManaged(typeExpr, environment), self.context.hasExpressionOverride(expression));
 		if (expression.kind == NK_CALL_EXPR && expression.callee != null && expression.callee.kind == NK_IDENTIFIER && self.analyzed.hostedCallKeys.has(AstIdentity.key(expression))) {
 			int parameter = self.hostedAbi.returnAliasParameter(expression.callee.name);
-			if (parameter >= 0 && parameter < expression.args().len) {
+			if (parameter >= 0 && parameter < expression.args().length) {
 				Node alias = expression.args().get(parameter);
 				projection.recordAlias(expression, alias);
 				self.prepareRawProjection(projection, alias, environment);
@@ -431,7 +429,7 @@ class OwnershipSemantics {
 		self.prepareRawProjection(projection, expression.falseExpr, environment);
 		self.prepareRawProjection(projection, expression.obj, environment);
 		int argument = 0;
-		while (argument < expression.args().len) {
+		while (argument < expression.args().length) {
 			self.prepareRawProjection(projection, expression.args().get(argument), environment);
 			argument = argument + 1;
 		}

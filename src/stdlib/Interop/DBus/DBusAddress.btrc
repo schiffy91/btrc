@@ -5,6 +5,10 @@
  * The client tries supported transports in order. An explicit GUID pins the
  * authenticated server. Parsing an address opens no sockets or processes. */
 
+import Library.Core.Bytes;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 import Library.System.Platform;
 

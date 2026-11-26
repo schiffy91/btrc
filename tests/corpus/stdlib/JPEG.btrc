@@ -1,9 +1,6 @@
-import Library.Bytes;
-import Library.Image.JPEG;
-import Library.Image.Pixels;
-import Library.Math;
+import Library.Media.Image.JPEG;
+import Library.Media.Image.Pixels;
 import Library.Testing;
-import Library.Vector;
 
 Bytes oriented(Bytes bytes, int orientation) {
 	var prefix = Bytes.fromHex("ffd8ffe1002245786966000049492a000800000001001201030001000000");
@@ -55,7 +52,7 @@ void subsampledJPEG() {
 	if (encoded == null || expected == null) { throw "Bad subsampled JPEG fixture"; }
 	var image = JPEG.decode(encoded);
 	Expect.isTrue(image.width == 7 && image.height == 5);
-	Expect.isTrue(Bytes.fromRaw((char*)image.data, 140).equals(expected));
+	Expect.isTrue(Bytes.fromRaw((char*)image.data, 140) == expected);
 
 	// JFIF explicitly selects YCbCr even with component identifiers "RGB".
 	for (int i = 2; i < encoded.length - 19; i++) {
@@ -64,7 +61,7 @@ void subsampledJPEG() {
 		if (marker == 0xffda) { encoded.set(i + 5, 82); encoded.set(i + 7, 71); encoded.set(i + 9, 66); break; }
 	}
 	var jfif = JPEG.decode(encoded);
-	Expect.isTrue(Bytes.fromRaw((char*)jfif.data, 140).equals(expected));
+	Expect.isTrue(Bytes.fromRaw((char*)jfif.data, 140) == expected);
 }
 
 // The same 19x9 grayscale raster in the two arithmetic DCT modes, with a

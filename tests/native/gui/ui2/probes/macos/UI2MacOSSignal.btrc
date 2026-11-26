@@ -1,6 +1,6 @@
-import Library.Callback;
-import Library.BackgroundJobs.NativeWorker;
-import Library.GUI.MacOS.MacOSRunLoop;
+import Library.Interop.Callback;
+import Library.System.Concurrency.NativeWorker;
+import Library.UI.Native.MacOS.MacOSRunLoop;
 
 import ./Foundation.btrc;
 #include <assert.h>

@@ -1,10 +1,7 @@
-import Library.FileSystem;
-import Library.Map;
-import Library.Process;
-import Library.JSON;
-import Library.IO;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Process;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ./TestDirectory.btrc;
 
@@ -17,7 +14,7 @@ class HTTPObservation {
 		self._status = status; self._body = body;
 		for line in Strings.split(headers, "\n") {
 			var colon = line.find(":", 0);
-			if (colon > 0) { self.headers.put(line.substring(0, colon).trim().toLower(), line.substring(colon + 1, line.len() - colon - 1).trim()); }
+			if (colon > 0) { self.headers.put(line.substring(0, colon).trim().toLower(), line.substring(colon + 1, line.length - colon - 1).trim()); }
 		}
 	}
 	public int status { get { return self._status; } }

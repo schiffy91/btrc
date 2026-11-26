@@ -9,7 +9,7 @@ import ../parenthelper/Up.btrc
 // dir exercises the `..` segment hermetically.
 int main() {
 	assert(ParentHelper.value() == 42);
-	assert(ParentHelper.label().equals("from-parent-dir"));
+	assert(ParentHelper.label() == "from-parent-dir");
 
 	print("PASS: test_import_parent");
 	return 0;

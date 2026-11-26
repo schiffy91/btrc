@@ -1,4 +1,3 @@
-import Library.Vector;
 
 #include <stdio.h>
 int main() {
@@ -6,7 +5,7 @@ int main() {
 	a.reverse();
 	a.remove(0);
 	print(a.get(0));
-	print(a.len);
+	print(a.length);
 	printf("PASS: test_nested_collection_operations\n");
 	return 0;
 }

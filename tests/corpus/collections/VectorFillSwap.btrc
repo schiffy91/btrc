@@ -1,6 +1,5 @@
 /* Vector.fill() over an already-populated vector overwrites every slot;
  * verify every element afterward. Then swap() boundary (first <-> last). */
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>
@@ -10,7 +9,7 @@ int main() {
 
 	/* fill overwrites every slot with 0 */
 	v.fill(0);
-	assert(v.size() == 4);
+	assert(v.length == 4);
 	for x in v {
 		assert(x == 0);
 	}

@@ -10,8 +10,7 @@
  * first: `Node v = self.parseX(); node.field = v;`.
  */
 
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ../syntax/Grammar.btrc;
@@ -51,10 +50,10 @@ class Parser {
 
 	public Token peekAt(int offset) {
 		int p = self.pos + offset;
-		if (p < self.tokens.len) {
+		if (p < self.tokens.length) {
 			return self.tokens.get(p);
 		}
-		return self.tokens.get(self.tokens.len - 1);  // EOF
+		return self.tokens.get(self.tokens.length - 1);  // EOF
 	}
 
 	public Token peek() { return self.peekAt(0); }
@@ -69,7 +68,7 @@ class Parser {
 			self.failDirectivePlacement(t);
 			return t;
 		}
-		if (self.pos < self.tokens.len - 1) {
+		if (self.pos < self.tokens.length - 1) {
 			self.pos = self.pos + 1;
 		}
 		return t;
@@ -87,7 +86,7 @@ class Parser {
 
 	/* A grammar keyword sitting where a declarator name belongs. */
 	public bool isReservedName(int p) {
-		if (p < 0 || p >= self.tokens.len) { return false; }
+		if (p < 0 || p >= self.tokens.length) { return false; }
 		Token token = self.tokens.get(p);
 		if (self.grammar.vocabulary.keywordToken(token.value) != token.type) { return false; }
 		string follower = self.tokenTypeAt(p + 1);
@@ -123,16 +122,16 @@ class Parser {
 		if (self.failed) { return; }
 		string text = directive.value;
 		int start = 1;
-		while (start < text.length() && (text[start] == ' ' || text[start] == '\t' || text[start] == '\f' || text[start] == '\v')) { start++; }
+		while (start < text.length && (text[start] == ' ' || text[start] == '\t' || text[start] == '\f' || text[start] == '\v')) { start++; }
 		int end = start;
-		if (end < text.length() && (text[end] == '_' || Strings.isAlpha(text[end]))) {
+		if (end < text.length && (text[end] == '_' || Strings.isAlpha(text[end]))) {
 			end++;
-			while (end < text.length() && (text[end] == '_' || Strings.isAlnum(text[end]))) { end++; }
+			while (end < text.length && (text[end] == '_' || Strings.isAlnum(text[end]))) { end++; }
 		}
 		string name = text.substring(start, end - start);
 		self.failed = true;
 		self.diagnostic = f"Preprocessor directive '#{name}' must be at file scope at {directive.line}:{directive.col}";
-		self.pos = self.tokens.len - 1;
+		self.pos = self.tokens.length - 1;
 	}
 
 	public void failExpected(string expected, Token actual) {
@@ -148,7 +147,7 @@ class Parser {
 		self.failed = true;
 		string message = f"Expected {expected}, got {actual.type} {actual.valueRepr()} at {actual.line}:{actual.col}";
 		self.diagnostic = message;
-		self.pos = self.tokens.len - 1;
+		self.pos = self.tokens.length - 1;
 	}
 
 	public void failAt(string message, Token actual) {
@@ -159,7 +158,7 @@ class Parser {
 		}
 		self.failed = true;
 		self.diagnostic = message + f" at {actual.line}:{actual.col}";
-		self.pos = self.tokens.len - 1;
+		self.pos = self.tokens.length - 1;
 	}
 
 	public bool matchTok(string ty) {
@@ -338,7 +337,7 @@ class Parser {
 		}
 		if (self.check("STRING_LIT")) {
 			string raw = self.advance().value;
-			int rn = raw.length();
+			int rn = raw.length;
 			if (rn >= 2) {
 				char q = raw[0];
 				if ((q == '"' || q == '\'') && raw[rn - 1] == q) {
@@ -538,11 +537,11 @@ class Parser {
 	/* `public int x, y;` declares one field per declarator, each with its own
 	 * initializer; the access specifier is copied to every one. */
 	public void parseFieldDeclsInto(Vector<Node> members, string access, Node typeExpr, Token nameTok, Token tok, Node specifier) {
-		int first = members.len;
+		int first = members.length;
 		self.parseDeclarators(members, typeExpr, nameTok, tok, specifier, true, true);
 		self.expect("SEMICOLON");
 		int index = first;
-		while (index < members.len) {
+		while (index < members.length) {
 			Node field = members.get(index);
 			field.kind = NK_FIELD_DECL;
 			field.access = access;
@@ -768,12 +767,12 @@ class Parser {
 			Token nameTok = Parser.declaratorNameToken(declarator);
 			self.failAt(f"Struct field '{nameTok.value}' cannot use the 'T[] name' spelling; declare a flexible array member as 'T {nameTok.value}[]' or a pointer as 'T* {nameTok.value}'", nameTok);
 		}
-		int first = fields.len;
+		int first = fields.length;
 		self.parseDeclarators(fields, declarator.type, Parser.declaratorNameToken(declarator), start, specifier, false, true);
 		// A struct field is positioned at its name.
 		Node? flexible = null;
 		int index = first;
-		while (index < fields.len) {
+		while (index < fields.length) {
 			Node field = fields.get(index);
 			field.kind = NK_FIELD_DEF;
 			field.line = field.nameLine;
@@ -834,8 +833,8 @@ class Parser {
 		if (self.failed) { return; }
 		if (!tagged) {
 			int naming = 0;
-			while (naming < declarators.len && declarators.get(naming).type.pointerDepth != 0) { naming++; }
-			if (naming == declarators.len) {
+			while (naming < declarators.length && declarators.get(naming).type.pointerDepth != 0) { naming++; }
+			if (naming == declarators.length) {
 				self.failAt(f"An untagged {keywordTok.value} in a typedef needs a plain declarator to name it; add a tag (typedef {keywordTok.value} Name {{ ... }} *Alias;)", keywordTok);
 				return;
 			}
@@ -1027,11 +1026,11 @@ class Parser {
 				self.failAt("A function type typedef is not supported: write 'typedef R (*Name)(...);' for the pointer", self.peek());
 			}
 		}
-		int first = declarations.len;
+		int first = declarations.length;
 		self.parseDeclarators(declarations, firstType, aliasTok, tok, specifier, false, false);
 		self.expect("SEMICOLON");
 		int index = first;
-		while (index < declarations.len) {
+		while (index < declarations.length) {
 			// Each declarator record becomes a fresh typedef node: the alias
 			// takes its name, `original` its type, and no variable field stays.
 			Node declarator = declarations.get(index);
@@ -1051,7 +1050,7 @@ class Parser {
 	public Node parsePreprocessor() {
 		/* The one consumer of a directive token: advance() refuses it (B1). */
 		Token tok = self.peek();
-		if (self.pos < self.tokens.len - 1) { self.pos = self.pos + 1; }
+		if (self.pos < self.tokens.length - 1) { self.pos = self.pos + 1; }
 		Node n = Node();
 		n.kind = NK_PREPROCESSOR_DIRECTIVE;
 		n.text = tok.value;
@@ -1140,7 +1139,7 @@ class Parser {
 	}
 
 	public string tokenTypeAt(int p) {
-		if (p < 0 || p >= self.tokens.len) { return "EOF"; }
+		if (p < 0 || p >= self.tokens.length) { return "EOF"; }
 		return self.tokens.get(p).type;
 	}
 
@@ -1155,7 +1154,7 @@ class Parser {
 		if (self.tokenTypeAt(p) != "LT") { return -1; }
 		int depth = 1;
 		p = p + 1;
-		while (p < self.tokens.len) {
+		while (p < self.tokens.length) {
 			string tt = self.tokenTypeAt(p);
 			if (tt == "LT") { depth = depth + 1; }
 			else if (tt == "GT") { depth = depth - 1; }
@@ -1457,7 +1456,7 @@ class Parser {
 	/* Return the position after the balanced bracket group at p, or -1. */
 	public int scanGroup(int p) {
 		int depth = 0;
-		while (p < self.tokens.len) {
+		while (p < self.tokens.length) {
 			string tt = self.tokenTypeAt(p);
 			if (tt == "LPAREN" || tt == "LBRACKET" || tt == "LBRACE") {
 				depth = depth + 1;
@@ -1612,7 +1611,7 @@ class Parser {
 	}
 
 	/* A void parameter type; `void (*f)(...)` is a function pointer's result. */
-	class bool isPlainVoid(Node typeExpr) { return typeExpr.base == "void" && typeExpr.pointerDepth == 0 && typeExpr.genericArgs().len == 0; }
+	class bool isPlainVoid(Node typeExpr) { return typeExpr.base == "void" && typeExpr.pointerDepth == 0 && typeExpr.genericArgs().length == 0; }
 
 	/* Decide a statement `T (*name)(...)` per D20. The rule is syntactic,
 	 * so every parse of a file agrees, whatever else was parsed with it. It
@@ -1667,7 +1666,7 @@ class Parser {
 			string tt = self.tokenTypeAt(p);
 			if (tt == "LPAREN" || tt == "LBRACKET" || tt == "LBRACE") {
 				int groupEnd = self.scanGroup(p);
-				if (groupEnd < 0) { return self.tokens.len; }
+				if (groupEnd < 0) { return self.tokens.length; }
 				p = groupEnd;
 			} else {
 				p = p + 1;
@@ -1939,8 +1938,8 @@ class Parser {
 			blk.statementsMut().push(self.parseStatement());
 		}
 		if (self.matchTok("SEMICOLON")) { return blk; }
-		if (blk.statements().len > 0 && (self.check("RBRACE") || self.atEnd())) {
-			string label = blk.statements().get(blk.statements().len - 1).name;
+		if (blk.statements().length > 0 && (self.check("RBRACE") || self.atEnd())) {
+			string label = blk.statements().get(blk.statements().length - 1).name;
 			self.failAt(f"Expected a statement after label '{label}'", self.peek());
 			return blk;
 		}
@@ -2097,7 +2096,7 @@ class Parser {
 
 	public bool lookaheadIsVarDecl() {
 		int typeEnd = self.scanTypeEnd(self.pos);
-		if (typeEnd < 0 || typeEnd >= self.tokens.len) {
+		if (typeEnd < 0 || typeEnd >= self.tokens.length) {
 			return false;
 		}
 		if (self.isFunctionPointerDeclarator(typeEnd)) {
@@ -2775,9 +2774,9 @@ class Parser {
 	/* Whether a floating token is a plain `.N`, the spelling of a tuple
 	 * field: after `)` or `}` the lexer reads `.0` as one floating token. */
 	public bool tupleFieldToken(Token token) {
-		if (token.type != "FLOAT_LIT" || token.value.length() < 2 || token.value[0] != '.') { return false; }
+		if (token.type != "FLOAT_LIT" || token.value.length < 2 || token.value[0] != '.') { return false; }
 		int index = 1;
-		while (index < token.value.length()) {
+		while (index < token.value.length) {
 			if (!Strings.isDigit(token.value[index])) { return false; }
 			index++;
 		}
@@ -2794,11 +2793,11 @@ class Parser {
 
 	public Node postfixTupleField(Node expr) {
 		Token field = self.advance();
-		self.refuseNumericMember(expr, field.value.substring(1, field.value.length() - 1), field);
+		self.refuseNumericMember(expr, field.value.substring(1, field.value.length - 1), field);
 		Node fa = Node();
 		fa.kind = NK_FIELD_ACCESS_EXPR;
 		fa.obj = expr;
-		fa.field = "_" + field.value.substring(1, field.value.length() - 1);
+		fa.field = "_" + field.value.substring(1, field.value.length - 1);
 		fa.arrow = false;
 		fa.line = expr.line;
 		fa.col = expr.col;
@@ -3034,7 +3033,7 @@ class Parser {
 	 * any other name is a piece. */
 	class bool isEncodingPrefix(Token name, Token following) {
 		bool prefix = name.value == "L" || name.value == "u" || name.value == "U" || name.value == "u8";
-		return prefix && following.type == "STRING_LIT" && following.line == name.line && following.col == name.col + name.value.length();
+		return prefix && following.type == "STRING_LIT" && following.line == name.line && following.col == name.col + name.value.length;
 	}
 
 	/* Whether the consumed name starts a concatenation: string_concat may
@@ -3085,7 +3084,7 @@ class Parser {
 				break;
 			}
 		}
-		if (parts.len == 1) { return first; }
+		if (parts.length == 1) { return first; }
 		Node concat = Node();
 		concat.kind = NK_STRING_CONCAT;
 		concat.partsMut().extend(parts);
@@ -3209,7 +3208,7 @@ class Parser {
 		designation.kind = NK_DESIGNATION;
 		if (self.startsDesignation()) { designation = self.parseDesignation(); }
 		Node first = self.parseExpression();
-		if (designation.parts().len == 0 && self.matchTok("COLON")) {
+		if (designation.parts().length == 0 && self.matchTok("COLON")) {
 			Node map = Node();
 			map.kind = NK_MAP_LITERAL;
 			map.line = tok.line;
@@ -3224,14 +3223,14 @@ class Parser {
 			return map;
 		}
 		Vector<Node> entries = [designation];
-		bool designated = designation.parts().len > 0;
+		bool designated = designation.parts().length > 0;
 		brace.elementsMut().push(first);
 		while (self.matchTok("COMMA")) {
 			if (self.check("RBRACE")) { break; }
 			Node entry = Node();
 			entry.kind = NK_DESIGNATION;
 			if (self.startsDesignation()) { entry = self.parseDesignation(); }
-			if (entry.parts().len > 0) { designated = true; }
+			if (entry.parts().length > 0) { designated = true; }
 			entries.push(entry);
 			brace.elementsMut().push(self.parseExpression());
 		}
@@ -3287,7 +3286,7 @@ class Parser {
 		if (!self.check("LPAREN")) { return false; }
 		int depth = 0;
 		int p = self.pos;
-		while (p < self.tokens.len) {
+		while (p < self.tokens.length) {
 			string tt = self.tokenTypeAt(p);
 			if (tt == "LPAREN") {
 				depth = depth + 1;
@@ -3341,7 +3340,7 @@ class Parser {
 		n.col = tok.col;
 
 		int i = 0;
-		int rn = raw.length();
+		int rn = raw.length;
 		string textBuf = "";
 		bool hasText = false;
 		while (i < rn) {
@@ -3424,7 +3423,7 @@ class Parser {
 	public string replaceEscQuote(string s) {
 		string out = "";
 		int i = 0;
-		int sn = s.length();
+		int sn = s.length;
 		while (i < sn) {
 			char c = s[i];
 			if (c == '\\' && i + 1 < sn && s[i + 1] == '"') {
@@ -3467,7 +3466,7 @@ class Parser {
 			if (!self.failed) {
 				self.failed = true;
 				self.diagnostic = lx.diagnostic;
-				self.pos = self.tokens.len - 1;
+				self.pos = self.tokens.length - 1;
 			}
 			return Node();
 		}
@@ -3484,7 +3483,7 @@ class Parser {
 			}
 			self.failed = true;
 			self.diagnostic = sub.diagnostic;
-			self.pos = self.tokens.len - 1;
+			self.pos = self.tokens.length - 1;
 		}
 		return expr;
 	}

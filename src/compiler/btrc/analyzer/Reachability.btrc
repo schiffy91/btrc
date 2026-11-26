@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ./HostedAbi.btrc;
 import ../generated/ast/Node.btrc;
@@ -208,7 +206,7 @@ class StdlibReachability {
 		return implied.has(name);
 	}
 
-	class bool alwaysReached(Node member) { return member.isConstructor || member.name.startsWith("__") || StdlibReachability.impliedMethodName(member.name) || member.genericParams().len > 0; }
+	class bool alwaysReached(Node member) { return member.isConstructor || member.name.startsWith("__") || StdlibReachability.impliedMethodName(member.name) || member.genericParams().length > 0; }
 
 	class string declarationKey(Node declaration) { return Strings.fromInt((int)declaration.kind) + ":" + declaration.name + ":" + Strings.fromInt(declaration.line) + ":" + Strings.fromInt(declaration.col); }
 
@@ -234,7 +232,7 @@ class StdlibReachability {
 		self.implementers = {};
 		Vector<Node> worklist = [];
 		int index = 0;
-		while (index < declarations.len) {
+		while (index < declarations.length) {
 			Node declaration = declarations.get(index);
 			index = index + 1;
 			if (!stdlibKeys.has(StdlibReachability.declarationKey(declaration))) {
@@ -259,7 +257,7 @@ class StdlibReachability {
 		/* A specialization's type arguments name classes the instance's fields
 		 * and helpers need even when no lowered body spells them. */
 		for typeArgument in instantiatedTypes { worklist.push(typeArgument); }
-		while (worklist.len > 0) {
+		while (worklist.length > 0) {
 			Node node = worklist.pop();
 			Map<string, bool> mentioned = {};
 			StdlibReachability.mentionedNames(node, mentioned);
@@ -267,7 +265,7 @@ class StdlibReachability {
 			for name in mentioned.keys() {
 				if (!self.names.has(name)) { self.names.put(name, true); fresh.push(name); }
 			}
-			if (fresh.len == 0) { continue; }
+			if (fresh.length == 0) { continue; }
 			for name in fresh {
 				if (self.stdlibByName.has(name)) {
 					for declaration in self.stdlibByName.get(name) { self.reach(declaration, worklist); }
@@ -318,7 +316,7 @@ class StdlibReachability {
 			if (member.kind != NK_METHOD_DECL) { continue; }
 			if (!self.methodClasses.has(member.name)) { Vector<Node> none = []; self.methodClasses.put(member.name, none); }
 			Vector<Node> classes = self.methodClasses.get(member.name);
-			if (classes.len == 0 || classes.get(classes.len - 1) != declaration) { classes.push(declaration); }
+			if (classes.length == 0 || classes.get(classes.length - 1) != declaration) { classes.push(declaration); }
 		}
 		if (declaration.parent != null) { self.mentionName(declaration.parent, worklist); }
 		for iface in declaration.interfaces() { self.mentionName(iface, worklist); }
@@ -391,7 +389,7 @@ class StdlibReachability {
 	class void mentionedNames(Node? root, Map<string, bool> out) {
 		if (root == null) { return; }
 		Vector<Node> stack = [root];
-		while (stack.len > 0) {
+		while (stack.length > 0) {
 			Node node = stack.pop();
 			if (node.kind == NK_IDENTIFIER) { out.put(node.name, true); }
 			else if (node.kind == NK_FIELD_ACCESS_EXPR) { out.put(node.field, true); }
@@ -399,7 +397,7 @@ class StdlibReachability {
 				out.put(node.base, true);
 				/* `struct S*` / `enum E` spell a tagged declaration by its bare name. */
 				int space = node.base.indexOf(" ");
-				if (space >= 0) { out.put(node.base.substring(space + 1, node.base.len() - space - 1), true); }
+				if (space >= 0) { out.put(node.base.substring(space + 1, node.base.length - space - 1), true); }
 			}
 			else if (node.kind == NK_METHOD_SIG) { out.put(node.name, true); }
 			else if (node.kind == NK_CLASS_DECL) {

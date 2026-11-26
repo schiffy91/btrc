@@ -6,6 +6,7 @@
  * successful drain is the hard barrier after which no callback can touch it.
  */
 
+import Library.Core.Bytes;
 import Library.Media.Audio.RealtimeAudio;
 
 enum AudioDeviceStatus {
@@ -242,9 +243,32 @@ class AudioDeviceInventory {
 	}
 }
 
-enum class AudioDeviceInventoryResult {
-	Available(AudioDeviceInventory inventory),
-	Failed(AudioDeviceStatus status, string message)
+class AudioDeviceInventoryResult {
+	private AudioDeviceStatus _status;
+	private string _message;
+	private AudioDeviceInventory? _inventory;
+
+	private AudioDeviceInventoryResult(AudioDeviceStatus status, string message, AudioDeviceInventory? inventory) {
+		self._status = status;
+		self._message = message;
+		self._inventory = inventory;
+	}
+
+	class AudioDeviceInventoryResult Available(AudioDeviceInventory inventory) { return AudioDeviceInventoryResult(AUDIO_DEVICE_OK, "", inventory); }
+
+	class AudioDeviceInventoryResult Failed(AudioDeviceStatus status, string message = "") { return AudioDeviceInventoryResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null); }
+
+	public bool succeeded() { return self._status == AUDIO_DEVICE_OK; }
+
+	public AudioDeviceStatus status() { return self._status; }
+
+	public string message() { return self._message; }
+
+	public AudioDeviceInventory inventory() {
+		AudioDeviceInventory? inv = self._inventory;
+		if (inv == null) { throw "audio device inventory failed"; }
+		return inv;
+	}
 }
 
 class AudioChannelSelection {
@@ -492,9 +516,32 @@ class DuplexAudioSession {
 	}
 }
 
-enum class DuplexAudioSessionOpenResult {
-	Opened(DuplexAudioSession session),
-	Failed(AudioDeviceStatus status, string message)
+class DuplexAudioSessionOpenResult {
+	private AudioDeviceStatus _status;
+	private string _message;
+	private DuplexAudioSession? _session;
+
+	private DuplexAudioSessionOpenResult(AudioDeviceStatus status, string message, DuplexAudioSession? session) {
+		self._status = status;
+		self._message = message;
+		self._session = session;
+	}
+
+	class DuplexAudioSessionOpenResult Opened(DuplexAudioSession session) { return DuplexAudioSessionOpenResult(AUDIO_DEVICE_OK, "", session); }
+
+	class DuplexAudioSessionOpenResult Failed(AudioDeviceStatus status, string message = "") { return DuplexAudioSessionOpenResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null); }
+
+	public bool succeeded() { return self._status == AUDIO_DEVICE_OK; }
+
+	public AudioDeviceStatus status() { return self._status; }
+
+	public string message() { return self._message; }
+
+	public DuplexAudioSession session() {
+		DuplexAudioSession? s = self._session;
+		if (s == null) { throw "duplex audio session open failed"; }
+		return s;
+	}
 }
 
 /* inventory() is a fresh immutable snapshot. openDuplex() rejects a stale
@@ -506,9 +553,32 @@ interface IAudioDeviceProvider {
 	AudioDeviceStatus close();
 }
 
-enum class AudioDeviceProviderOpenResult {
-	Opened(IAudioDeviceProvider provider),
-	Failed(AudioDeviceStatus status, string message)
+class AudioDeviceProviderOpenResult {
+	private AudioDeviceStatus _status;
+	private string _message;
+	private IAudioDeviceProvider? _provider;
+
+	private AudioDeviceProviderOpenResult(AudioDeviceStatus status, string message, IAudioDeviceProvider? provider) {
+		self._status = status;
+		self._message = message;
+		self._provider = provider;
+	}
+
+	class AudioDeviceProviderOpenResult Opened(IAudioDeviceProvider provider) { return AudioDeviceProviderOpenResult(AUDIO_DEVICE_OK, "", provider); }
+
+	class AudioDeviceProviderOpenResult Failed(AudioDeviceStatus status, string message = "") { return AudioDeviceProviderOpenResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null); }
+
+	public bool succeeded() { return self._status == AUDIO_DEVICE_OK; }
+
+	public AudioDeviceStatus status() { return self._status; }
+
+	public string message() { return self._message; }
+
+	public IAudioDeviceProvider provider() {
+		IAudioDeviceProvider? p = self._provider;
+		if (p == null) { throw "audio device provider open failed"; }
+		return p;
+	}
 }
 
 /* A provider publishes at most one session at a time; the session's backend
@@ -601,7 +671,7 @@ class PlatformAudioDeviceProvider implements IAudioDeviceProvider {
 		if (platform == null) { return AudioDeviceProviderOpenResult.Failed(AUDIO_DEVICE_INVALID_ARGUMENT, audioDeviceStatusMessage(AUDIO_DEVICE_INVALID_ARGUMENT)); }
 		var provider = PlatformAudioDeviceProvider(platform);
 		var inventoryResult = provider.inventory();
-		if (inventoryResult.tag == AudioDeviceInventoryResult.Failed) { return AudioDeviceProviderOpenResult.Failed(inventoryResult.data.Failed.status, inventoryResult.data.Failed.message); }
+		if (!inventoryResult.succeeded()) { return AudioDeviceProviderOpenResult.Failed(inventoryResult.status(), inventoryResult.message()); }
 		return AudioDeviceProviderOpenResult.Opened(provider);
 	}
 
@@ -621,8 +691,8 @@ class PlatformAudioDeviceProvider implements IAudioDeviceProvider {
 			self._pending = null;
 		}
 		var inventoried = self.inventory();
-		if (inventoried.tag == AudioDeviceInventoryResult.Failed) { return DuplexAudioSessionOpenResult.Failed(inventoried.data.Failed.status, inventoried.data.Failed.message); }
-		var inventory = inventoried.data.Available.inventory;
+		if (!inventoried.succeeded()) { return DuplexAudioSessionOpenResult.Failed(inventoried.status(), inventoried.message()); }
+		var inventory = inventoried.inventory();
 		AudioDeviceStatus validation = request.validate(inventory);
 		if (validation != AUDIO_DEVICE_OK) { return DuplexAudioSessionOpenResult.Failed(validation, audioDeviceStatusMessage(validation)); }
 		var setup = self._platform.prepare(request, program, inventory);

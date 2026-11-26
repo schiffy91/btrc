@@ -1,11 +1,10 @@
 /* A HID device presented as a USB interface: the report descriptor walk, the
  * HID class requests, and reports on the interrupt endpoints. Pure btrc, so
  * every target runs it. */
-import Library.Bytes;
-import Library.HID;
-import Library.USB.USBDescriptors;
-import Library.USB.USBHID;
-import Library.USB.USBVirtualDevice;
+import Library.Hardware.HID;
+import Library.Hardware.USB.USBDescriptors;
+import Library.Hardware.USB.USBHID;
+import Library.Hardware.USB.USBVirtualDevice;
 
 #include <assert.h>
 
@@ -35,11 +34,11 @@ class Counter implements IHIDDevice {
 	}
 
 	public bool setReport(int kind, int id, Bytes report) {
-		if (kind == HID_REPORT_FEATURE && id == 2 && report.length() == 5) {
+		if (kind == HID_REPORT_FEATURE && id == 2 && report.length == 5) {
 			self.kept = report.slice(1, 5);
 			return true;
 		}
-		if (kind == HID_REPORT_OUTPUT && id == 3 && report.length() == 2) {
+		if (kind == HID_REPORT_OUTPUT && id == 3 && report.length == 2) {
 			self.count = report.get(1);
 			self.due++;
 			return true;
@@ -79,13 +78,13 @@ int main() {
 	Counter counter = Counter();
 	USBHIDFunction behavior = USBHIDFunction(counter, 0x81, 0x01);
 	USBInterface entry = behavior.describe(0, 64, 4);
-	assert(entry.deviceClass == 3 && entry.endpoints.len == 2 && entry.endpoints.get(0).isIn() && !entry.endpoints.get(1).isIn() && entry.endpoints.get(0).interval == 4);
-	assert(USBHIDFunction(counter).describe(1).endpoints.len == 1);
+	assert(entry.deviceClass == 3 && entry.endpoints.length == 2 && entry.endpoints.get(0).isIn() && !entry.endpoints.get(1).isIn() && entry.endpoints.get(0).interval == 4);
+	assert(USBHIDFunction(counter).describe(1).endpoints.length == 1);
 	USBVirtualDevice device = USBVirtualDevice(USBDeviceDescription(0x1209, 0x0002, 0x0100).named("btrc", "Counter", "COUNT001").add(entry), behavior);
 
 	/* The class descriptors come from the device's report descriptor. */
 	Bytes report = Bytes();
-	assert(device.control(USBSetup(0x81, USB_REQUEST_GET_DESCRIPTOR, 0x2200, 0, 255), report) == 34 && report.equals(Counter.descriptor()));
+	assert(device.control(USBSetup(0x81, USB_REQUEST_GET_DESCRIPTOR, 0x2200, 0, 255), report) == 34 && report == Counter.descriptor());
 	Bytes classDescriptor = Bytes();
 	assert(device.control(USBSetup(0x81, USB_REQUEST_GET_DESCRIPTOR, 0x2100, 0, 9), classDescriptor) == 9 && classDescriptor.get(1) == 0x21 && classDescriptor.get(7) == 34);
 	assert(device.control(USBSetup(0x81, USB_REQUEST_GET_DESCRIPTOR, 0x2300, 0, 9), Bytes()) == USB_CONTROL_STALL);
@@ -96,9 +95,9 @@ int main() {
 	Bytes feature = Bytes();
 	feature.append(2);
 	feature.appendBytes(Bytes.fromString("keep"));
-	assert(device.control(USBSetup(0x21, USB_HID_SET_REPORT, 0x0302, 0, 5), feature) == 5 && counter.kept.toString().equals("keep"));
+	assert(device.control(USBSetup(0x21, USB_HID_SET_REPORT, 0x0302, 0, 5), feature) == 5 && counter.kept.toString() == "keep");
 	Bytes read = Bytes();
-	assert(device.control(USBSetup(0xA1, USB_HID_GET_REPORT, 0x0302, 0, 64), read) == 5 && read.equals(feature));
+	assert(device.control(USBSetup(0xA1, USB_HID_GET_REPORT, 0x0302, 0, 64), read) == 5 && read == feature);
 	Bytes cut = Bytes();
 	assert(device.control(USBSetup(0xA1, USB_HID_GET_REPORT, 0x0302, 0, 3), cut) == 3);
 	assert(device.control(USBSetup(0xA1, USB_HID_GET_REPORT, 0x0309, 0, 64), Bytes()) == USB_CONTROL_STALL);
@@ -122,7 +121,7 @@ int main() {
 	device.consume(0x01, output);
 	device.consume(0x02, output);
 	Bytes input = Bytes();
-	assert(!device.produce(0x82, input) && device.produce(0x81, input) && input.length() == 2 && input.get(0) == 1 && input.get(1) == 41);
+	assert(!device.produce(0x82, input) && device.produce(0x81, input) && input.length == 2 && input.get(0) == 1 && input.get(1) == 41);
 	output.set(1, 42);
 	assert(device.control(USBSetup(0x21, USB_HID_SET_REPORT, 0x0203, 0, 2), output) == 2);
 	Bytes second = Bytes();

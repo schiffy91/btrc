@@ -2,7 +2,7 @@
  * Each declarator binds its own `*`, array suffix and initializer to a copy
  * of the specifier, its scope starts at its own declarator, and initializers
  * run left to right. Managed declarators each own one reference. */
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 #include <assert.h>
 #include <string.h>
@@ -69,7 +69,7 @@ void checkLocals() {
 	int[] prefixed = {4, 5}, alsoArray = {6};
 	assert(prefixed[1] + alsoArray[0] == 11);
 	Vector<int> left = [1], right = [2, 3];
-	assert(left.len + right.len == 3);
+	assert(left.length + right.length == 3);
 	print("PASS: local declarators");
 }
 

@@ -9,8 +9,8 @@ int main() {
 		throw "";
 	} catch (string e) {
 		caught = true;
-		assert(e.length() == 0);
-		assert(e.equals(""));
+		assert(e.length == 0);
+		assert(e == "");
 	}
 	assert(caught);
 

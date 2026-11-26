@@ -1,7 +1,6 @@
-import Library.Image.EncodedImage;
-import Library.Image.EncodedImageDispatch;
-import Library.Bytes;
-import Library.Image;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.EncodedImageDispatch;
+import Library.Media.Image;
 
 #include <assert.h>
 
@@ -9,7 +8,7 @@ class FakeEncodedImageDecoder implements IEncodedImageDecoder {
 	public FakeEncodedImageDecoder() {}
 
 	public EncodedImageDecodeOutcome decode(Bytes encoded, EncodedImageDecodeLimits limits) {
-		int inputBytes = encoded == null ? 0 : encoded.length();
+		int inputBytes = encoded == null ? 0 : encoded.length;
 		if (encoded == null || encoded.isEmpty() || limits == null) { return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_INVALID_ARGUMENT, inputBytes); }
 		if (!limits.allowsInput(inputBytes)) { return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED, inputBytes); }
 		if (encoded.get(0) != 42) { return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_UNSUPPORTED, inputBytes); }
@@ -31,7 +30,7 @@ class RecordingFormatDecoder implements IEncodedImageFormatDecoder {
 	public EncodedImageDecodeOutcome decodeFormat(EncodedImageFormat format, Bytes encoded, EncodedImageDecodeLimits limits) {
 		self.calls++;
 		self.format = format;
-		return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_CORRUPT, encoded.length());
+		return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_CORRUPT, encoded.length);
 	}
 }
 
@@ -55,8 +54,8 @@ int main() {
 	assert(decoded.succeeded() && decoded.status() == ENCODED_IMAGE_DECODE_OK && decoded.message().isEmpty());
 	assert(decoded.inputBytes() == 2 && decoded.decodedBytes() == 8ULL);
 	assert(decoded.image().width == 2 && decoded.image().height == 1);
-	assert(decoded.image().pixel(0, 0).equals(RGBA(10, 20, 30, 40)));
-	assert(decoded.image().pixel(1, 0).equals(RGBA(200, 150, 100, 50)));
+	assert(decoded.image().pixel(0, 0) == RGBA(10, 20, 30, 40));
+	assert(decoded.image().pixel(1, 0) == RGBA(200, 150, 100, 50));
 
 	EncodedImageDecodeOutcome unsupported = decoder.decode(encoded(11, 7), limits);
 	assert(!unsupported.succeeded() && unsupported.status() == ENCODED_IMAGE_DECODE_UNSUPPORTED && unsupported.inputBytes() == 2 && unsupported.decodedBytes() == 0ULL);

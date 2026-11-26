@@ -6,7 +6,7 @@ int tick() {
 }
 
 int main() {
-	bool skipped = false && f"{tick()}".len() > 0;
+	bool skipped = false && f"{tick()}".length > 0;
 	assert(!skipped);
 	assert(calls == 0);
 
@@ -15,7 +15,7 @@ int main() {
 	assert(calls == 0);
 
 	int loops = 0;
-	while (loops < 3 && f"{tick()}".len() > 0) {
+	while (loops < 3 && f"{tick()}".length > 0) {
 		loops++;
 	}
 	assert(loops == 3);

@@ -9,7 +9,7 @@ int mutateParameter(int value) {
 		value = 41;
 		throw "parameter";
 	} catch (string message) {
-		assert(message.equals("parameter"));
+		assert(message == "parameter");
 		value++;
 	}
 	return value;
@@ -24,7 +24,7 @@ int main() {
 			i = 7;
 			throw "loop";
 		} catch (string loopMessage) {
-			assert(loopMessage.equals("loop"));
+			assert(loopMessage == "loop");
 			loopValue = i;
 		}
 	}
@@ -36,7 +36,7 @@ int main() {
 			captured = 8;
 			throw "lambda";
 		} catch (string lambdaMessage) {
-			assert(lambdaMessage.equals("lambda"));
+			assert(lambdaMessage == "lambda");
 		}
 		return captured;
 	};
@@ -48,7 +48,7 @@ int main() {
 				threadCapture = 9;
 				throw "thread";
 			} catch (string threadMessage) {
-				assert(threadMessage.equals("thread"));
+				assert(threadMessage == "thread");
 			}
 			return threadCapture;
 		});
@@ -59,7 +59,7 @@ int main() {
 		fillVisibilityProbe(&probe);
 		assert(probe.value == 42);
 	} catch (string probeMessage) {
-		assert(!probeMessage.equals(""));
+		assert(probeMessage != "");
 		assert(false);
 	}
 

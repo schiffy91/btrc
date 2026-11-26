@@ -1,6 +1,5 @@
 /* Typed pixels, crop/region geometry, and exact/tolerant diff statistics. */
-import Library.Image;
-import Library.Vector;
+import Library.Media.Image;
 
 #include <assert.h>
 
@@ -101,7 +100,7 @@ void assertPixelComposition() {
 			int back = backgroundAlpha * (255 - foregroundAlpha);
 			int alpha = front + back;
 			RGBA expected = alpha == 0 ? RGBA(0, 0, 0, 0) : RGBA((203 * front + 19 * back) / alpha, (51 * front + 143 * back) / alpha, (117 * front + 239 * back) / alpha, alpha / 255);
-			assert(image.pixel(0, 0).equals(expected));
+			assert(image.pixel(0, 0) == expected);
 		}
 	}
 	for alpha in alphas {
@@ -114,7 +113,7 @@ void assertPixelComposition() {
 			int front = covered * 255;
 			int back = 83 * (255 - covered);
 			RGBA expected = RGBA((230 * front + 31 * back) / (front + back), (17 * front + 98 * back) / (front + back), (93 * front + 182 * back) / (front + back), (front + back) / 255);
-			assert(image.pixel(0, 0).equals(expected));
+			assert(image.pixel(0, 0) == expected);
 		}
 	}
 	for frontAlpha in alphas {
@@ -126,7 +125,7 @@ void assertPixelComposition() {
 				double back = (double)backAlpha * (1.0 - weight);
 				double alpha = front + back;
 				RGBA expected = alpha == 0.0 ? RGBA(0, 0, 0, 0) : RGBA((int)((203.0 * front + 19.0 * back) / alpha + 0.5), (int)((51.0 * front + 143.0 * back) / alpha + 0.5), (int)((117.0 * front + 239.0 * back) / alpha + 0.5), (int)(alpha + 0.5));
-				assert(image.pixel(0, 0).equals(expected));
+				assert(image.pixel(0, 0) == expected);
 			}
 		}
 	}
@@ -135,10 +134,10 @@ void assertPixelComposition() {
 	mutated.green = -9;
 	mutated.alpha = 512;
 	image.compositePixel(0, 0, mutated);
-	assert(image.pixel(0, 0).equals(RGBA(255, 0, 0)));
+	assert(image.pixel(0, 0) == RGBA(255, 0, 0));
 	image.mixPixel(0, 0, mutated, 1.0);
-	assert(image.pixel(0, 0).equals(RGBA(255, 0, 0)));
-	assert(image.pixel(1, 0).equals(sentinel));
+	assert(image.pixel(0, 0) == RGBA(255, 0, 0));
+	assert(image.pixel(1, 0) == sentinel);
 }
 
 void assertRegionFades() {
@@ -193,7 +192,7 @@ int main() {
 	assert(Image.tryCreate(2147483647, 2147483647) == null);
 	var allocated = Image.tryCreate(2, 3);
 	assert(allocated != null);
-	assert(allocated.width == 2 && allocated.height == 3 && allocated.pixel(1, 2).equals(RGBA(0, 0, 0, 0)));
+	assert(allocated.width == 2 && allocated.height == 3 && allocated.pixel(1, 2) == RGBA(0, 0, 0, 0));
 	assertRegionFades();
 	assertPixelComposition();
 	assertBulkPainting();
@@ -205,7 +204,7 @@ int main() {
 			assert(padded.width == source.width + left + 2 && padded.height == source.height + top + 3);
 			for (int row = 0; row < padded.height; row++) { for (int column = 0; column < padded.width; column++) {
 					bool inside = column >= left && column < left + source.width && row >= top && row < top + source.height;
-					assert(padded.pixel(column, row).equals(inside ? source.pixel(column - left, row - top) : border));
+					assert(padded.pixel(column, row) == (inside ? source.pixel(column - left, row - top) : border));
 				} }
 		} }
 	Image independent = source.padded(0, 0, 0, 0, border);
@@ -230,10 +229,10 @@ int main() {
 	unsigned char packed[8] = {10, 20, 30, 40, 50, 60, 70, 80};
 	assert(actual.tryCopyPackedRgba(packed, 8ULL));
 	assert(!actual.tryCopyPackedRgba(packed, 7ULL));
-	assert(actual.pixel(0, 0).equals(RGBA(10, 20, 30, 40)));
+	assert(actual.pixel(0, 0) == RGBA(10, 20, 30, 40));
 	fillPair(actual, expected);
 	assert(actual.width == 2 && actual.height == 1 && actual.area() == 2);
-	assert(actual.pixel(1, 0).equals(RGBA(50, 60, 70, 80)));
+	assert(actual.pixel(1, 0) == RGBA(50, 60, 70, 80));
 
 	ImageDiff exact = actual.diff(expected);
 	assert(exact.comparable);
@@ -264,7 +263,7 @@ int main() {
 	Image crop = actual.crop(1, 0, 1, 1);
 	assert(!crop.isEmpty());
 	assert(crop.width == 1 && crop.height == 1);
-	assert(crop.pixel(0, 0).equals(actual.pixel(1, 0)));
+	assert(crop.pixel(0, 0) == actual.pixel(1, 0));
 	assert(actual.crop(2, 0, 1, 1).isEmpty());
 
 	Image strip = Image(3, 1);

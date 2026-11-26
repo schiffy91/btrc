@@ -6,14 +6,14 @@ int main() {
 	for c in "abc" {
 		out = out + f"{c}";
 	}
-	assert(out.equals("abc"));
+	assert(out == "abc");
 
 	// reverse via prepend, exercising the same concat path
 	string rev = "";
 	for c in "xyz" {
 		rev = f"{c}" + rev;
 	}
-	assert(rev.equals("zyx"));
+	assert(rev == "zyx");
 
 	print("PASS: test_fstring_char_iter_rebuild");
 	return 0;

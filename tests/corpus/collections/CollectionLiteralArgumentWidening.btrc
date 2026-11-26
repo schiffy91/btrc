@@ -2,8 +2,6 @@
 // parameter names, as a declared initializer does: [1, 2] passed as
 // Vector<double> is a Vector<double>, and {"a": 1} passed as
 // Map<string, double> is a Map<string, double>.
-import Library.Map;
-import Library.Vector;
 
 typedef Vector<double> Doubles;
 typedef Map<string, double> Weights;

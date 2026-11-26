@@ -1,7 +1,6 @@
 /* Emit N authentic encrypted empty TLS 1.3 application_data records for H3 flood testing. */
-import Library.Bytes;
-import Library.Strings;
-import Library.TLS.TLS13Records;
+import Library.Core.Text.Strings;
+import Library.Net.TLS.TLS13Records;
 
 int main(int argc, char** argv) {
 	if (argc != 4) { return 2; }

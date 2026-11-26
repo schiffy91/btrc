@@ -1,5 +1,7 @@
 /* Raw sensor CFA mosaic plane and colorimetry metadata ready for GPU upload. */
 
+import Library.Core.Collections.Array;
+
 enum BayerPattern {
 	BAYER_RGGB = 0,
 	BAYER_BGGR = 1,

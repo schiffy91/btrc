@@ -1,7 +1,6 @@
 /* Strict-C11 boundary coverage for the shared saturating monotonic clock
  * that every library timeout (child processes, daemon control, HTTP sockets,
  * local channels) derives its deadlines from. */
-import Library.Timer;
 
 #include <assert.h>
 

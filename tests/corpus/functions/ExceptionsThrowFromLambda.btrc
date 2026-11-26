@@ -19,7 +19,7 @@ int main() {
 		assert(b == 0);   // unreachable
 	} catch (string e) {
 		caught = 1;
-		assert(e.equals("neg"));
+		assert(e == "neg");
 	}
 	assert(caught == 1);
 
@@ -37,7 +37,7 @@ int main() {
 		assert(c == 0);   // unreachable
 	} catch (string e) {
 		caught2 = 1;
-		assert(e.equals("over 7: 20"));
+		assert(e == "over 7: 20");
 	}
 	assert(caught2 == 1);
 

@@ -1,4 +1,3 @@
-import Library.Vector;
 
 #include <assert.h>
 
@@ -39,12 +38,12 @@ int main() {
 		try {
 			values.free();
 		} catch (string error) {
-			caughtFirst = error.equals("vector-first");
+			caughtFirst = error == "vector-first";
 		}
 
 		assert(caughtFirst);
 		assert(values.data == null);
-		assert(values.len == 0);
+		assert(values.length == 0);
 		assert(values.cap == 0);
 		assert(destroyed == 3);
 		assert(firstCalls == 1 && secondCalls == 1 && thirdCalls == 1);

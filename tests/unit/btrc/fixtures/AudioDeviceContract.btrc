@@ -1,6 +1,5 @@
-import Library.Audio.AudioDevice;
-import Library.Audio.RealtimeAudio;
-import Library.Vector;
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
 
 #include <assert.h>
 
@@ -72,7 +71,7 @@ class FakeAudioSessionBackend implements IAudioSessionBackend {
 	(void*)context;
 	(void)block;
 	(void)inputs;
-	size_t outputSampleCount = outputs.length();
+	size_t outputSampleCount = outputs.length;
 	for (size_t index = 0u; index < outputSampleCount; index++) { outputs.trySet(index, 0.0f); }
 }
 

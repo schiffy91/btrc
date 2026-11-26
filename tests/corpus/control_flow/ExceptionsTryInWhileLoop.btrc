@@ -37,7 +37,7 @@ int main() {
 			doBody = doBody + 1;
 		} catch (string e) {
 			doCaught = doCaught + 1;
-			assert(e.equals("boom"));
+			assert(e == "boom");
 		}
 		j = j + 1;
 	} while (j < 5);

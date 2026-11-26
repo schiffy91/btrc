@@ -1,5 +1,4 @@
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/frontend/Models.btrc;
 import ../../../../src/compiler/btrc/frontend/NativeHeaderProcess.btrc;
@@ -23,7 +22,7 @@ int main(int argc, char** argv) {
 		var result = batch.get(index).result();
 		if (index == 1) {
 			if (!result.isErr()) { return 4; }
-		} else if (result.isErr() || !result.unwrap().equals(f"response {index}\n")) { return 5; }
+		} else if (result.isErr() || result.unwrap() != f"response {index}\n") { return 5; }
 	}
 	var large = FeNativeHeaderBatch();
 	var request = FeNativeHeaderRead(executable, empty);

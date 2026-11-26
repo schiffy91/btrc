@@ -2,8 +2,7 @@
  * Directory class is tested directly elsewhere, but the FileSystem.listDir entry
  * point most callers use is never invoked. Hermetic: a fresh temp dir with two
  * known files, removed at the end. ('.' and '..' are filtered by entries().) */
-import Library.FileSystem;
-import Library.Vector;
+import Library.System.FileSystem;
 
 #include <assert.h>
 
@@ -20,16 +19,16 @@ int main() {
      * matches rather than position). '.' / '..' are excluded by entries(). */
 	int matched = 0;
 	for name in entries {
-		if (name.equals("a.txt") || name.equals("b.txt")) { matched++; }
-		assert(!name.equals("."));
-		assert(!name.equals(".."));
+		if (name == "a.txt" || name == "b.txt") { matched++; }
+		assert(name != ".");
+		assert(name != "..");
 	}
 	assert(matched == 2);
-	assert(entries.len == 2);
+	assert(entries.length == 2);
 
 	/* listDir of a non-existent path is empty (opendir fails -> empty Vector). */
 	Vector<string> missing = FileSystem.listDir(PathTools.join(dir, "nope"));
-	assert(missing.len == 0);
+	assert(missing.length == 0);
 
 	FileSystem.removeRecursive(dir);
 	assert(!FileSystem.exists(dir));

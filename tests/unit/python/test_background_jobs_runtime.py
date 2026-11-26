@@ -79,14 +79,14 @@ BINDINGS = {
 PLANNED_CONSUMER = """\
 #include <assert.h>
 
-import Library.BackgroundJobs;
+import Library.System.Concurrency;
 
 int main() {
-    BackgroundJobsOpenOutcome opened = BackgroundJobExecutor.open(1, 1);
+    BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 1);
     assert(opened.kind == BACKGROUND_JOBS_OPENED);
     assert(opened.executor != null);
     BackgroundJobExecutor executor = opened.executor;
-    BackgroundJobsCloseOutcome closed = executor.close(BACKGROUND_JOBS_DRAIN);
+    BackgroundJobsClose closed = executor.close(BACKGROUND_JOBS_DRAIN);
     assert(closed.kind == BACKGROUND_JOBS_CLOSED);
     print("PASS: planned background jobs runtime");
     return 0;

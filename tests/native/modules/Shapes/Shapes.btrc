@@ -1,6 +1,5 @@
 // Library module for the separate-compilation fixture: a generic, an
 // inherited managed hierarchy, a native header and calls with effects.
-import Library.Vector;
 
 #include "ShapeScale.h"
 

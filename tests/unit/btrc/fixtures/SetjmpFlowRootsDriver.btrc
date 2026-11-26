@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 import ../../../../src/compiler/btrc/ir/Model.btrc;
 import ../../../../src/compiler/btrc/analyzer/HostedAbi.btrc;
@@ -65,7 +63,7 @@ class FlowFixture {
 				if (origin.depth == 0) { written.put(origin.storage.name, true); }
 			}
 			assert(written.has("first"));
-			assert(written.len == (mode == 1 ? 1 : 2));
+			assert(written.length == (mode == 1 ? 1 : 2));
 			assert(written.has("second") == (mode != 1));
 		}
 	}
@@ -87,7 +85,7 @@ class FlowFixture {
 		for origin in FlowFixture.jumpFlow(statements).writesFor(write) {
 			if (origin.depth == 0) { written.put(origin.storage.name, true); }
 		}
-		assert(written.len == 22 && written.has("value21"));
+		assert(written.length == 22 && written.has("value21"));
 	}
 
 	class void checkJumpContinuation() {
@@ -140,7 +138,7 @@ class FlowFixture {
 		arrayOnly.body = IRNode.block([IRNode.arrayDeclaration("int", "values", IRNode.call("setjmp", []), null)]);
 		unit.functions = [direct, argument, arrayOnly, FlowFixture.makeFunction("ordinary", [])];
 		Map<string, bool> roots = compiler.setjmpFlowFunctions(unit);
-		assert(roots.len == 3 && roots.has("direct") && roots.has("argument") && roots.has("arrayOnly"));
+		assert(roots.length == 3 && roots.has("direct") && roots.has("argument") && roots.has("arrayOnly"));
 		assert(!roots.has("ordinary"));
 	}
 
@@ -191,21 +189,21 @@ int main() {
 		Map<string, SetjmpCallEffects> all = reference.analyzeIncrementally(unit, solved);
 		Map<string, SetjmpCallEffects> retained = candidate.analyzeIncrementally(unit, solved);
 		Map<string, SetjmpCallEffects> none = summariesOnly.analyzeIncrementally(unit, solved);
-		assert(all.len == 3);
-		assert(retained.len == 1 && retained.has("entry"));
-		assert(none.len == 0);
+		assert(all.length == 3);
+		assert(retained.length == 1 && retained.has("entry"));
+		assert(none.length == 0);
 		assert(candidate.consultedSolvedNames().has("foreignWrite"));
 		assert(summariesOnly.consultedSolvedNames().has("foreignWrite"));
 		Map<string, SetjmpFunctionEffect> expected = reference.definitionSummaries();
 		Map<string, SetjmpFunctionEffect> actual = candidate.definitionSummaries();
 		Map<string, SetjmpFunctionEffect> onlySummaries = summariesOnly.definitionSummaries();
-		assert(expected.len == 3 && actual.len == 3 && onlySummaries.len == 3);
+		assert(expected.length == 3 && actual.length == 3 && onlySummaries.length == 3);
 		for name in expected.keys() {
 			assert(actual.get(name).same(expected.get(name)));
 			assert(onlySummaries.get(name).same(expected.get(name)));
-			assert(actual.get(name).writes.len == round);
+			assert(actual.get(name).writes.length == round);
 		}
-		assert(retained.get("entry").flow.writes.len == all.get("entry").flow.writes.len);
+		assert(retained.get("entry").flow.writes.length == all.get("entry").flow.writes.length);
 	}
 	printf("ok\n");
 	return 0;

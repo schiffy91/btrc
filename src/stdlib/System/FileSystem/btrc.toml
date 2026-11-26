@@ -29,6 +29,7 @@ symbols = [
 	"btrcPosixPathExists",
 	"btrcPosixDescribeStream",
 ]
+read-only-borrows = ["btrcPosixPathExists.path"]
 os = ["android", "ios", "linux", "macos"]
 
 [[native.bindings]]
@@ -40,6 +41,7 @@ symbols = [
 	"btrcWinPathExists",
 	"btrcWinDescribeStream",
 ]
+read-only-borrows = ["btrcWinPathExists.path"]
 os = ["windows"]
 
 [[package.providers]]
@@ -62,7 +64,17 @@ symbols = [
 	"btrcPosixSnapshotFromStat",
 	"btrcPosixStatPair",
 	"btrcPosixMonotonicSeed",
+	"btrcPosixStatIsLink",
+	"btrcPosixStatIsReg",
+	"btrcPosixStatIsDir",
+	"btrcPosixStatModePerm",
+	"btrcPosixStatMode",
+	"btrcPosixStatUid",
+	"btrcPosixStatSize",
+	"btrcPosixStatNlink",
+	"btrcPosixStatSameIdentity",
 ]
+read-only-borrows = ["btrcPosixStatPair.path"]
 os = ["android", "ios", "linux", "macos"]
 
 [[native.bindings]]

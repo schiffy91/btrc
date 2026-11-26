@@ -1,6 +1,5 @@
-import Library.IO;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/syntax/Tokens.btrc;
 import ../../../../src/compiler/btrc/syntax/Grammar.btrc;
@@ -14,35 +13,35 @@ int main(int argc, char** argv) {
 		vocabulary.addOperator("<", "SHORT");
 		var grammar = GrammarInfo(vocabulary);
 		var first = Lexer("<=<", grammar).tokenize();
-		assert(first.len == 3);
-		assert(first.get(0).type.equals("FIRST"));
-		assert(first.get(1).type.equals("SHORT"));
+		assert(first.length == 3);
+		assert(first.get(0).type == "FIRST");
+		assert(first.get(1).type == "SHORT");
 		string identity = vocabulary.cacheIdentity();
 		vocabulary.addOperator("<=", "REPLACED");
 		vocabulary.addOperator("<<<", "LATER");
-		assert(!identity.equals(vocabulary.cacheIdentity()));
+		assert(identity != vocabulary.cacheIdentity());
 		var second = Lexer("<= <<<", grammar).tokenize();
-		assert(second.len == 5);
-		assert(second.get(0).type.equals("REPLACED"));
+		assert(second.length == 5);
+		assert(second.get(0).type == "REPLACED");
 		for (int index = 1; index < 4; index++) {
-			assert(second.get(index).type.equals("SHORT"));
+			assert(second.get(index).type == "SHORT");
 		}
 		var other = TokenVocabulary();
 		other.addOperator("<<<", "INDEPENDENT");
 		var third = Lexer("<<<", GrammarInfo(other)).tokenize();
-		assert(third.len == 2);
-		assert(third.get(0).type.equals("INDEPENDENT"));
+		assert(third.length == 2);
+		assert(third.get(0).type == "INDEPENDENT");
 		/* Returned identities remain valid across mutations and owner teardown. */
 		string oldIdentity = vocabulary.cacheIdentity();
-		assert(oldIdentity.equals(vocabulary.cacheIdentity()));
+		assert(oldIdentity == vocabulary.cacheIdentity());
 		vocabulary.addKeyword("word", "KEYWORD");
 		string keywordIdentity = vocabulary.cacheIdentity();
-		assert(!oldIdentity.equals(keywordIdentity));
+		assert(oldIdentity != keywordIdentity);
 		vocabulary.addAnnotation("tag", "ANNOTATION");
 		string annotationIdentity = vocabulary.cacheIdentity();
-		assert(!keywordIdentity.equals(annotationIdentity));
+		assert(keywordIdentity != annotationIdentity);
 		vocabulary.addAnnotation("tag", "REPLACED");
-		assert(!annotationIdentity.equals(vocabulary.cacheIdentity()));
+		assert(annotationIdentity != vocabulary.cacheIdentity());
 		string retainedIdentity = "";
 		{
 			var temporary = TokenVocabulary();
@@ -52,7 +51,7 @@ int main(int argc, char** argv) {
 		}
 		var equivalent = TokenVocabulary();
 		equivalent.addKeyword("word", "KEYWORD");
-		assert(retainedIdentity.equals(equivalent.cacheIdentity()));
+		assert(retainedIdentity == equivalent.cacheIdentity());
 		print("PASS: mutable vocabulary preserves priority and isolation");
 		return 0;
 	}

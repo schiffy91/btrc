@@ -1,4 +1,4 @@
-import Library.GUI.SliderValue;
+import Library.UI.Native.SliderValue;
 
 #include <assert.h>
 #include <math.h>

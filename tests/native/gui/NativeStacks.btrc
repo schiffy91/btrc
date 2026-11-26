@@ -1,8 +1,7 @@
-import Library.GUI;
-import Library.GUI.IStack;
-import Library.GUI.IView;
-import Library.GUI.GUICaptureLayer;
-import Library.Vector;
+import Library.UI.Native;
+import Library.UI.Native.IStack;
+import Library.UI.Native.IView;
+import Library.UI.Native.GUICaptureLayer;
 
 #include <assert.h>
 

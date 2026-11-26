@@ -46,7 +46,7 @@ int main() {
 	// Managed strings use the same owned-slot storage.
 	string s;
 	s = "hello";
-	assert(s.len() == 5);
+	assert(s.length == 5);
 
 	print("PASS: test_empty_managed_local");
 	return 0;

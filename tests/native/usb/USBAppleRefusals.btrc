@@ -2,14 +2,14 @@
  * drive nor a USB device it may define: the Apple providers say so through
  * `supported()` and refuse every operation with the facade's own reasons. */
 
-import Library.USB;
+import Library.Hardware.USB;
 
 import ./EchoPad.btrc;
 #include <assert.h>
 
 int main() {
 	assert(!USBHost.supported() && !USBGadget.supported());
-	assert(!USBHost.present(0x1209, 0x0001) && USBGadget.controllers().len == 0);
+	assert(!USBHost.present(0x1209, 0x0001) && USBGadget.controllers().length == 0);
 	string host = "";
 	try { USBHostDevice.open(0x1209, 0x0001); } catch (string error) { host = error; }
 	assert(host == "No such USB device");

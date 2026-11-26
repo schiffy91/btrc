@@ -1,6 +1,4 @@
 /* Date/time values fail closed before C narrowing or floating/integer UB. */
-import Library.DateTime;
-import Library.Timer;
 
 #include <assert.h>
 #include <float.h>

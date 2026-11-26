@@ -1,9 +1,8 @@
 /* What a daemon may be called, where its control files lie, and which control
  * records are believed. Text only, so every target runs it. */
 
-import Library.Daemon.DaemonControl;
+import Library.System.Daemon.DaemonControl;
 import Library.Testing;
-import Library.Vector;
 
 void testNames() {
 	Vector<string> allowed = ["drive", "drive-2", "a_b.c", "X9", "..."];

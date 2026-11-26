@@ -1,6 +1,5 @@
 /* Strings: built-in string methods + the Strings static helper surface. */
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 #include <string.h>
@@ -8,29 +7,29 @@ import Library.Vector;
 int main() {
 	/* built-in string methods */
 	string s = "Hello, World";
-	assert(s.len() == 12);
-	assert(s.substring(0, 5).equals("Hello"));
+	assert(s.length == 12);
+	assert(s.substring(0, 5) == "Hello");
 	assert(s.indexOf("World") == 7);
 	assert(s.startsWith("Hello"));
 	assert(s.endsWith("World"));
 	assert(s.contains("o, W"));
-	assert(s.toUpper().equals("HELLO, WORLD"));
-	assert(s.toLower().equals("hello, world"));
-	assert("  hi  ".trim().equals("hi"));
+	assert(s.toUpper() == "HELLO, WORLD");
+	assert(s.toLower() == "hello, world");
+	assert("  hi  ".trim() == "hi");
 	assert("".isEmpty());
 	assert(!s.isEmpty());
 
 	/* built-in transforms (the Strings class keeps only repeat/replace delegates) */
-	assert(Strings.repeat("ab", 3).equals("ababab"));
-	assert(Strings.replace("a.b.c", ".", "-").equals("a-b-c"));
-	assert("hello".capitalize().equals("Hello"));
-	assert("hello world".title().equals("Hello World"));
-	assert("Hello".swapCase().equals("hELLO"));
-	assert("7".padLeft(3, '0').equals("007"));
-	assert("7".padRight(3, '.').equals("7.."));
-	assert("  x".lstrip().equals("x"));
-	assert("x  ".rstrip().equals("x"));
-	assert("foobar".removePrefix("foo").equals("bar"));
+	assert(Strings.repeat("ab", 3) == "ababab");
+	assert(Strings.replace("a.b.c", ".", "-") == "a-b-c");
+	assert("hello".capitalize() == "Hello");
+	assert("hello world".title() == "Hello World");
+	assert("Hello".swapCase() == "hELLO");
+	assert("7".padLeft(3, '0') == "007");
+	assert("7".padRight(3, '.') == "7..");
+	assert("  x".lstrip() == "x");
+	assert("x  ".rstrip() == "x");
+	assert("foobar".removePrefix("foo") == "bar");
 
 	/* analysis */
 	assert(Strings.count("aXbXc", "X") == 2);
@@ -48,7 +47,7 @@ int main() {
 	assert(Strings.toInt("  -42 ") == -42);
 	assert(Strings.toInt("999999999999999999") == 2147483647);
 	assert(Strings.toInt("-999999999999999999") == -2147483647 - 1);
-	assert(Strings.fromInt(123).equals("123"));
+	assert(Strings.fromInt(123) == "123");
 
 	/* char classifiers */
 	assert(Strings.isDigit('5') && !Strings.isDigit('x'));
@@ -59,19 +58,19 @@ int main() {
 
 	/* the delegates and built-ins share one null and whitespace contract */
 	string missing = null;
-	assert(Strings.replace("a.b", ".", missing).equals("ab"));
-	assert(Strings.replace("a.b", ".", missing).equals("a.b".replace(".", missing)));
-	assert(missing.padLeft(3, '0').equals(""));
+	assert(Strings.replace("a.b", ".", missing) == "ab");
+	assert(Strings.replace("a.b", ".", missing) == "a.b".replace(".", missing));
+	assert(missing.padLeft(3, '0') == "");
 	assert(" \v\f\t".isBlank());
-	assert("\v\fx".lstrip().equals("x"));
-	assert("x\v\f".rstrip().equals("x"));
-	assert("a\vb".title().equals("A\vB"));
+	assert("\v\fx".lstrip() == "x");
+	assert("x\v\f".rstrip() == "x");
+	assert("a\vb".title() == "A\vB");
 
 	/* split + join round-trip */
 	Vector<string> parts = Strings.split("a,b,c", ",");
-	assert(parts.len == 3);
-	assert(parts.get(1).equals("b"));
-	assert(Strings.join(parts, "-").equals("a-b-c"));
+	assert(parts.length == 3);
+	assert(parts.get(1) == "b");
+	assert(Strings.join(parts, "-") == "a-b-c");
 
 	print("PASS: test_stdlib_strings");
 	return 0;

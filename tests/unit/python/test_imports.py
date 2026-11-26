@@ -225,7 +225,7 @@ def test_core_prelude_auto_imports_under_strict_imports_with_shadow_and_opt_out(
         "class Math { class int abs(int x) { return x < 0 ? -x : x; } }\n"
     )
     (library / "Core" / "Data" / "JSON.btrc").write_text(
-        "import Library.Core.Math.Math;\nclass JSONValue { class int check() { return Math.abs(-1); } }\n"
+        "import Library.Core.Math;\nclass JSONValue { class int check() { return Math.abs(-1); } }\n"
     )
     (library / "System" / "Secret.btrc").write_text("class Secret {}\n")
 

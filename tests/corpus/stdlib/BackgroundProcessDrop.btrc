@@ -2,7 +2,7 @@
  * the handle is dropped, also while the child is still running: the program
  * goes on, nothing is written to stderr, and no child is left. */
 
-import Library.Process;
+import Library.System.Process;
 import Library.Testing;
 
 class Server {

@@ -1,4 +1,4 @@
-import Library.SPSC;
+import Library.Media.Realtime.SPSC;
 
 int main() {
 	SPSCQueue<int> queue = new SPSCQueue<int>(3u);

@@ -1,14 +1,13 @@
 /* POSIX daemon contracts: shell rendering, Unix permissions, signals,
  * process groups and protected control-file operations. */
-import Library.Daemon;
-import Library.Daemon.DaemonControl;
-import Library.Daemon.DaemonControlFiles;
-import Library.Daemon.DaemonControlProtocol;
-import Library.Timer;
-import Library.FileSystem;
-import Library.IO;
-import Library.Platform;
-import Library.Process;
+import Library.System.Daemon;
+import Library.System.Daemon.DaemonControl;
+import Library.System.Daemon.DaemonControlFiles;
+import Library.System.Daemon.DaemonControlProtocol;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
+import Library.System.Process;
 
 #include <assert.h>
 #include <errno.h>
@@ -18,7 +17,7 @@ import Library.Process;
 bool waitForTextLength(string path, int length, int timeoutMilliseconds) {
 	int attempts = timeoutMilliseconds / 20;
 	while (attempts > 0) {
-		if (Path.readAll(path).len() >= length) { return true; }
+		if (Path.readAll(path).length >= length) { return true; }
 		Timer.sleepMillis(20);
 		attempts--;
 	}
@@ -36,7 +35,7 @@ bool processTerminated(int pid) {
 
 void writeControlRecord(string path, string token, int pid) {
 	assert(Path.writeAll(path, f"btrc-daemon-v1\n{token}\n{pid}\n"));
-	assert(FileSystem.chmod(path, 384) == 0); // 0600
+	assert(FileSystem.chmod(path, 0o600) == 0); // 0600
 }
 
 void removeFlatDirectory(string path) {
@@ -50,7 +49,7 @@ void removeFlatDirectory(string path) {
 int main() {
 	string dir = FileSystem.tempDir("btrc_daemon");
 	assert(FileSystem.isDir(dir));
-	assert(FileSystem.chmod(dir, 448) == 0); // 0700
+	assert(FileSystem.chmod(dir, 0o700) == 0); // 0700
 
 	// Timeout zero observes current state exactly once; negative timeouts do
 	// not turn favorable filesystem state into a successful operation.
@@ -76,14 +75,14 @@ int main() {
 	assert(!canonicalControl.isEmpty() && !canonicalLog.isEmpty());
 	string command = rendered.renderStartCommand(canonicalControl, canonicalLog);
 	// Rendering consumes the prepared paths and leaves the spec as written.
-	assert(rendered.controlFile.equals(controlFile));
-	assert(rendered.logFile.equals(logFile));
+	assert(rendered.controlFile == controlFile);
+	assert(rendered.logFile == logFile);
 	assert(command.contains(ShellWords.quote(canonicalControl)));
 	assert(command.contains(ShellWords.quote(canonicalLog)));
 	// Only prepared canonical, distinct paths render a launch.
-	assert(rendered.renderStartCommand(dir + "/./live.control", canonicalLog).equals("exit 125"));
-	assert(rendered.renderStartCommand(canonicalControl, canonicalControl).equals("exit 125"));
-	assert(rendered.renderStartCommand(canonicalControl, "").equals("exit 125"));
+	assert(rendered.renderStartCommand(dir + "/./live.control", canonicalLog) == "exit 125");
+	assert(rendered.renderStartCommand(canonicalControl, canonicalControl) == "exit 125");
+	assert(rendered.renderStartCommand(canonicalControl, "") == "exit 125");
 	assert(command.contains("btrc-daemon-supervisor"));
 	assert(command.contains("hello world"));
 	assert(command.contains("set -C"));
@@ -98,7 +97,7 @@ int main() {
 	// placing predictable control and log files directly in /tmp.
 	string previousHome = Environment.get("HOME", "");
 	string privateHome = FileSystem.tempDir("btrc_daemon_home");
-	assert(FileSystem.chmod(privateHome, 448) == 0);
+	assert(FileSystem.chmod(privateHome, 0o700) == 0);
 	assert(setenv("HOME", privateHome, 1) == 0);
 	// status and stop only inspect: they create no state hierarchy and leave
 	// the caller's spec as written.
@@ -106,7 +105,7 @@ int main() {
 	string inspectOnlyControl = inspectOnly.controlFile;
 	assert(controller.status(inspectOnly).code == 1);
 	assert(controller.stop(inspectOnly).code == 1);
-	assert(inspectOnly.controlFile.equals(inspectOnlyControl));
+	assert(inspectOnly.controlFile == inspectOnlyControl);
 	assert(!FileSystem.exists(PathTools.join(privateHome, ".btrc")));
 	DaemonSpec defaultLive = DaemonSpec("default-live", Command("sleep").arg("60"));
 	ExecResult defaultStart = controller.start(defaultLive);
@@ -232,12 +231,12 @@ int main() {
 	string target = PathTools.join(dir, "target");
 	string linkedControl = PathTools.join(dir, "linked.control");
 	assert(Path.writeAll(target, "do-not-change"));
-	assert(FileSystem.chmod(target, 384) == 0);
+	assert(FileSystem.chmod(target, 0o600) == 0);
 	assert(FileSystem.symlink(target, linkedControl) == 0);
 	DaemonSpec linked = DaemonSpec("linked", Command("true")).control(linkedControl).log(PathTools.join(dir, "linked.log"));
 	assert(!controller.status(linked).ok());
 	assert(!controller.stop(linked).ok());
-	assert(Path.readAll(target).equals("do-not-change"));
+	assert(Path.readAll(target) == "do-not-change");
 	assert(FileSystem.isSymlink(linkedControl));
 	assert(unlink(linkedControl) == 0);
 
@@ -245,7 +244,7 @@ int main() {
 	assert(FileSystem.symlink(target, linkedLog) == 0);
 	DaemonSpec unsafeLog = DaemonSpec("unsafe-log", Command("true")).control(PathTools.join(dir, "unsafe-log.control")).log(linkedLog);
 	assert(!controller.start(unsafeLog).ok());
-	assert(Path.readAll(target).equals("do-not-change"));
+	assert(Path.readAll(target) == "do-not-change");
 	assert(FileSystem.isSymlink(linkedLog));
 	assert(unlink(linkedLog) == 0);
 
@@ -257,7 +256,7 @@ int main() {
 	DaemonSpec unsafe = DaemonSpec("unsafe", Command("touch").arg(launchedMarker)).control(PathTools.join(insecure, "unsafe.control")).log(PathTools.join(insecure, "unsafe.log"));
 	assert(!controller.start(unsafe).ok());
 	assert(!FileSystem.exists(launchedMarker));
-	assert(FileSystem.chmod(insecure, 448) == 0);
+	assert(FileSystem.chmod(insecure, 0o700) == 0);
 	removeFlatDirectory(insecure);
 
 	// Predictable files in a public directory are rejected even when they
@@ -268,9 +267,9 @@ int main() {
 	assert(FileSystem.symlink(target, publicControl) == 0);
 	DaemonSpec publicState = DaemonSpec("public", Command("true")).control(publicControl).log(PathTools.join(publicDirectory, f"btrc-daemon-{Platform.pid()}.log"));
 	assert(!controller.start(publicState).ok());
-	assert(Path.readAll(target).equals("do-not-change"));
+	assert(Path.readAll(target) == "do-not-change");
 	assert(unlink(publicControl) == 0);
-	assert(FileSystem.chmod(publicDirectory, 448) == 0);
+	assert(FileSystem.chmod(publicDirectory, 0o700) == 0);
 	assert(rmdir(publicDirectory) == 0);
 
 	removeFlatDirectory(dir);

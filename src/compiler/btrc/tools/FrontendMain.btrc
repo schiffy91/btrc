@@ -7,7 +7,7 @@
  * without affecting explicit includes/imports.
  */
 
-import Library.Console;
+import Library.System.Terminal.Console;
 
 import ../cli/Driver.btrc;
 import ../frontend/Models.btrc;
@@ -43,13 +43,13 @@ class FrontendInspectionCommand {
 		int argumentIndex = 1;
 		while (argumentIndex < argc) {
 			string option = Strings.copy(argv[argumentIndex]);
-			if (option.equals("--no-stdlib")) {
+			if (option == "--no-stdlib") {
 				includeStdlib = false;
-			} else if (option.equals("--strict-imports")) {
+			} else if (option == "--strict-imports") {
 				strictImports = true;
-			} else if (option.equals("--relaxed-imports")) {
+			} else if (option == "--relaxed-imports") {
 				strictImports = false;
-			} else if (option.equals("--target")) {
+			} else if (option == "--target") {
 				argumentIndex++;
 				if (argumentIndex >= argc) {
 					Console.error("--target requires OS-ARCH[-ENV]");

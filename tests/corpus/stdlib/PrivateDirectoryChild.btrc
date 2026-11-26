@@ -1,9 +1,8 @@
 /* A private child directory opened relative to an open private directory:
  * created 0700, reopened, never a symlink or a shared mode, and never at
  * the cost of the parent's descriptor. POSIX calls are test setup only. */
-import Library.Bytes;
-import Library.FileSystem;
-import Library.FileSystem.FileSystemHandles;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
 
 #include <assert.h>
 #include <errno.h>
@@ -43,41 +42,41 @@ int exactMode(string path) {
 #else
 	struct stat status;
 	if (lstat(path, &status) != 0) { return -1; }
-	return (int)(status.st_mode & (mode_t)0777);
+	return (int)(status.st_mode & (mode_t)0o777);
 #endif
 }
 
 int main() {
-	FileSystemOutcome<TemporaryDirectory> temporaryOpen = FileSystem.createTemporaryDirectory("btrc_private_directory_child");
+	TemporaryDirectoryOpen temporaryOpen = FileSystem.createTemporaryDirectory("btrc_private_directory_child");
 	assert(temporaryOpen.ok());
 	TemporaryDirectory temporary = temporaryOpen.value();
 	string rootPath = PathTools.join(temporary.path(), "root");
-	FileSystemOutcome<PrivateDirectory> rootOpen = FileSystem.openPrivateDirectory(rootPath);
+	PrivateDirectoryOpen rootOpen = FileSystem.openPrivateDirectory(rootPath);
 	assert(rootOpen.ok());
 	PrivateDirectory root = rootOpen.value();
 	int baseline = descriptorCount();
 
-	FileSystemOutcome<PrivateDirectory> created = root.openChildDirectory("entry");
+	PrivateDirectoryOpen created = root.openChildDirectory("entry");
 	assert(created.ok());
 	PrivateDirectory entry = created.value();
-	assert(entry.path().equals(PathTools.join(rootPath, "entry")));
+	assert(entry.path() == PathTools.join(rootPath, "entry"));
 	assert(exactMode(entry.path()) == 448);
 	assert(entry.validatePath().ok());
-	FileSystemOutcome<ExclusiveFileLease> leaseOpen = entry.acquireExclusiveLease(".lock", true);
+	ExclusiveLeaseOpen leaseOpen = entry.acquireExclusiveLease(".lock", true);
 	assert(leaseOpen.ok());
 	ExclusiveFileLease lease = leaseOpen.value();
-	assert(lease.replaceRegularChildDurably("data.bin", Bytes.fromString("kept")).committed());
+	assert(lease.replaceRegularChildDurably("data.bin", Bytes.fromString("kept")).ok());
 	assert(lease.close().ok());
 	assert(entry.close().ok());
 	assert(descriptorCount() == baseline);
 
-	FileSystemOutcome<PrivateDirectory> reopened = root.openChildDirectory("entry");
+	PrivateDirectoryOpen reopened = root.openChildDirectory("entry");
 	assert(reopened.ok());
 	PrivateDirectory again = reopened.value();
-	FileSystemOutcome<ExclusiveFileLease> againLease = again.acquireExclusiveLease(".lock", true);
+	ExclusiveLeaseOpen againLease = again.acquireExclusiveLease(".lock", true);
 	assert(againLease.ok());
-	PrivateFileReadOutcome read = againLease.value().readRegularChild("data.bin", 64);
-	assert(read.ok() && read.found() && read.bytes().toString().equals("kept"));
+	PrivateFileReadResult read = againLease.value().readRegularChild("data.bin", 64);
+	assert(read.ok() && read.bytes().toString() == "kept");
 	assert(againLease.value().close().ok());
 	assert(again.close().ok());
 
@@ -87,7 +86,7 @@ int main() {
 	assert(root.openChildDirectory("a/b").error().kind() == FS_INVALID_ARGUMENT);
 
 	string target = PathTools.join(temporary.path(), "elsewhere");
-	assert(mkdir(target, (mode_t)0700) == 0);
+	assert(mkdir(target, (mode_t)0o700) == 0);
 #if defined(_WIN32)
 	assert(FileSystem.symlink(target, PathTools.join(rootPath, "linked")) == 0);
 #else
@@ -95,11 +94,11 @@ int main() {
 #endif
 	assert(!root.openChildDirectory("linked").ok());
 
-	assert(mkdir(PathTools.join(rootPath, "shared"), (mode_t)0755) == 0);
+	assert(mkdir(PathTools.join(rootPath, "shared"), (mode_t)0o755) == 0);
 #if defined(_WIN32)
 	assert(btrcTestWidenAccess(PathTools.join(rootPath, "shared")) == 0);
 #else
-	assert(chmod(PathTools.join(rootPath, "shared"), (mode_t)0755) == 0);
+	assert(chmod(PathTools.join(rootPath, "shared"), (mode_t)0o755) == 0);
 #endif
 	assert(root.openChildDirectory("shared").error().kind() == FS_ACCESS_DENIED);
 	assert(descriptorCount() == baseline);

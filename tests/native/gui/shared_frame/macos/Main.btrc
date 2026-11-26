@@ -1,5 +1,4 @@
-import Library.GUI;
-import Library.Vector;
+import Library.UI.Native;
 
 class SharedFrameVisit implements IApplicationWork {
 	private IWindow window;

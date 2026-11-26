@@ -1,6 +1,5 @@
-import Library.Bytes;
-import Library.Image.PNG;
-import Library.Image.Pixels;
+import Library.Media.Image.PNG;
+import Library.Media.Image.Pixels;
 import Library.Testing;
 
 // The fixtures were written with Python's zlib and struct, one per case. A
@@ -82,9 +81,9 @@ void transparency() {
 	Expect.intEq(keyed.pixel(3, 3).alpha, 255);
 	Expect.intEq(keyed.pixel(3, 3).red, keyed.pixel(2, 2).red);
 	var palette = PNG.decode(fixture("89504e470d0a1a0a0000000d494844520000000400000002020300000002c695f000000006504c5445c80a141ed2285d147c620000000174524e5340363a99f60000000c4944415478da639066c8010000c10088246b00670000000049454e44ae426082"));
-	Expect.isTrue(palette.pixel(0, 0).equals(RGBA(200, 10, 20, 64)));
-	Expect.isTrue(palette.pixel(1, 0).equals(RGBA(30, 210, 40, 255)));
-	Expect.isTrue(palette.pixel(2, 0).equals(RGBA(0, 0, 0, 255)));
+	Expect.isTrue(palette.pixel(0, 0) == RGBA(200, 10, 20, 64));
+	Expect.isTrue(palette.pixel(1, 0) == RGBA(30, 210, 40, 255));
+	Expect.isTrue(palette.pixel(2, 0) == RGBA(0, 0, 0, 255));
 }
 
 // Stored, fixed and dynamic blocks, IDAT chunks split mid-code, ancillary
@@ -148,7 +147,7 @@ void refusals() {
 	var whole = picture();
 	Expect.strEq(refusal(whole), "");
 	// No prefix of a file decodes.
-	for (int length = 0; length < whole.length(); length++) {
+	for (int length = 0; length < whole.length; length++) {
 		Expect.isFalse(refusal(whole.slice(0, length)).isEmpty(), f"prefix of {length} bytes");
 	}
 }
@@ -203,11 +202,11 @@ void encoding() {
 	var flat = Image(300, 200);
 	flat.fill(RGBA(12, 34, 56, 78));
 	var packed = PNG.encode(flat);
-	Expect.isTrue(packed.length() < 3000);
+	Expect.isTrue(packed.length < 3000);
 	Expect.isTrue(PNG.decode(packed).diff(flat).exact());
 	var single = Image(1, 1);
 	single.setRGBA(0, 0, 255, 0, 128, 255);
-	Expect.isTrue(PNG.decode(PNG.encode(single)).pixel(0, 0).equals(RGBA(255, 0, 128, 255)));
+	Expect.isTrue(PNG.decode(PNG.encode(single)).pixel(0, 0) == RGBA(255, 0, 128, 255));
 	var refused = false;
 	try { PNG.encode(Image.empty()); }
 	catch (string error) { refused = true; }

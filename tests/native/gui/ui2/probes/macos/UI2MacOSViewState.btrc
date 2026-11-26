@@ -1,10 +1,9 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.IView;
-import Library.GUI.ControlEventQueue;
-import Library.GUI.MacOS.MacOSView;
-import Library.GUI.MacOS.MacOSViewState;
-import Library.GUI.MacOS.MacOSRunLoop;
+import Library.Interop.Callback;
+import Library.UI.Native.IView;
+import Library.UI.Native.ControlEventQueue;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.UI.Native.MacOS.MacOSRunLoop;
 
 #include <assert.h>
 
@@ -105,7 +104,7 @@ int main() {
 	assert(root.nativeView().isHidden() && !child.interactionState().effectiveEligible && child.interactionState().localVisible);
 	assert(rootObserver.states.isEmpty() && childObserver.states.isEmpty());
 	while (context.dispatchOne()) {}
-	assert(rootObserver.states.len == 1 && childObserver.states.len == 1);
+	assert(rootObserver.states.length == 1 && childObserver.states.length == 1);
 	assert(!rootObserver.states.get(0).effectiveEligible && !childObserver.states.get(0).inheritedEligible);
 	var alias = child.interactionState(); alias.localVisible = false; alias.stateRevision = 0LL;
 	assert(child.interactionState().localVisible && child.interactionState().stateRevision > 0LL);
@@ -118,8 +117,8 @@ int main() {
 	assert(!root.interactionState().effectiveEligible && !child.interactionState().effectiveEligible);
 	root.stateNode().detachWindow(); root.stateNode().attachWindow(windowEvents, true, WINDOW_EXPOSURE_EXPOSED);
 	while (context.dispatchOne()) {}
-	assert(rootObserver.states.get(rootObserver.states.len - 1).stateRevision == root.interactionState().stateRevision);
-	assert(childObserver.states.get(childObserver.states.len - 1).stateRevision == child.interactionState().stateRevision);
+	assert(rootObserver.states.get(rootObserver.states.length - 1).stateRevision == root.interactionState().stateRevision);
+	assert(childObserver.states.get(childObserver.states.length - 1).stateRevision == child.interactionState().stateRevision);
 	assert(rootRegistration.cancel() == CALLBACK_CANCELLATION_COMPLETE && childRegistration.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	root.stateNode().detachWindow(); root.stateNode().removeChild(child.stateNode()); child.detachFrom(root.nativeView());
 	assert(child.close() == CALLBACK_CANCELLATION_COMPLETE && root.close() == CALLBACK_CANCELLATION_COMPLETE);
@@ -157,11 +156,11 @@ int main() {
 	context.beginTreeMutation(); assert(context.treeMutationActive()); held.setVisible(false);
 	bool nested = false; try { context.beginTreeMutation(); } catch (string error) { nested = true; } assert(nested);
 	assert(context.pending() && !context.dispatchOne() && heldObserver.states.isEmpty());
-	context.endTreeMutation(); assert(!context.treeMutationActive() && context.dispatchOne() && heldObserver.states.len == 1);
+	context.endTreeMutation(); assert(!context.treeMutationActive() && context.dispatchOne() && heldObserver.states.length == 1);
 	long long beforeTreeRevision = held.interactionState().stateRevision;
 	context.beginTreeMutation(); held.stateNode().treeChanged();
-	assert(held.interactionState().stateRevision == beforeTreeRevision + 1LL && heldObserver.states.len == 1 && !context.dispatchOne());
-	context.endTreeMutation(); assert(context.dispatchOne() && heldObserver.states.len == 2 && !context.pending());
+	assert(held.interactionState().stateRevision == beforeTreeRevision + 1LL && heldObserver.states.length == 1 && !context.dispatchOne());
+	context.endTreeMutation(); assert(context.dispatchOne() && heldObserver.states.length == 2 && !context.pending());
 	assert(heldObserver.states.get(1).stateRevision == beforeTreeRevision + 1LL);
 	assert(heldRegistration.cancel() == CALLBACK_CANCELLATION_COMPLETE && heldOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && held.close() == CALLBACK_CANCELLATION_COMPLETE);
 	verifyFailedSourceCleanup(MacOSSemanticWake(signal)); verifyFailedForestCleanup(MacOSSemanticWake(signal));

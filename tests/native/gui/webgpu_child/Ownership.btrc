@@ -1,12 +1,11 @@
 /* Real SDK resources, no window or presentation. Retain closed public aliases
  * while counting their native claims independently in the test interposer. */
-import Library.GUI.MacOS.MacOSGPUSurface;
+import Library.UI.Native.MacOS.MacOSGPUSurface;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.GPUOffscreenTarget;
 import Library.GPU.GPUReadback;
-import Library.Timer;
-import Library.Callback;
+import Library.Interop.Callback;
 
 import ./CompletionProbe.btrc;
 #include <assert.h>

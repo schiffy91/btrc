@@ -1,5 +1,4 @@
 /* Canonical pretty JSON: exact layout, insertion order, and escaping. */
-import Library.JSON;
 
 #include <assert.h>
 
@@ -27,21 +26,21 @@ int main() {
 
 	string pretty = value.stringifyPretty();
 	string document = value.document();
-	assert(pretty.equals(expected));
-	assert(document.equals(expected + "\n"));
-	assert(value.stringify().equals(compact));
-	assert(value.stringifyPretty(-1).equals(value.stringifyPretty(0)));
+	assert(pretty == expected);
+	assert(document == expected + "\n");
+	assert(value.stringify() == compact);
+	assert(value.stringifyPretty(-1) == value.stringifyPretty(0));
 	assert(value.stringifyPretty(4).contains("\n    \"alpha\": {\n        \"array\": [\n"));
-	assert(JSONValue.makeInt(7).stringifyPretty().equals("7"));
-	assert(JSONValue.makeInt(7).document().equals("7\n"));
-	assert(JSONValue.makeArray().document().equals("[]\n"));
+	assert(JSONValue.makeInt(7).stringifyPretty() == "7");
+	assert(JSONValue.makeInt(7).document() == "7\n");
+	assert(JSONValue.makeArray().document() == "[]\n");
 
 	JSONValue parsed = JSONValue.parse(document);
 	assert(!parsed.isError());
-	assert(parsed.stringify().equals(compact));
-	assert(parsed.document().equals(document));
+	assert(parsed.stringify() == compact);
+	assert(parsed.document() == document);
 	assert(parsed.has(escapedKey));
-	assert(parsed.get("zeta").asString().equals(escapedValue));
+	assert(parsed.get("zeta").asString() == escapedValue);
 
 	print("pretty:");
 	print(pretty);

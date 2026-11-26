@@ -3,7 +3,6 @@
  * the exception resumes propagating to the outer catch. test_try_finally uses an
  * outer catch but never asserts the finally-side-effect ordering relative to the
  * rethrow. Here a log Vector pins the exact try -> fin -> catch sequence. */
-import Library.Vector;
 
 #include <assert.h>
 
@@ -17,13 +16,13 @@ int main() {
 			log.push("fin");   // runs while unwinding, before the outer catch
 		}
 	} catch (string e) {
-		assert(e.equals("e"));
+		assert(e == "e");
 		log.push("catch");
 	}
-	assert(log.len == 3);
-	assert(log[0].equals("try"));
-	assert(log[1].equals("fin"));
-	assert(log[2].equals("catch"));
+	assert(log.length == 3);
+	assert(log[0] == "try");
+	assert(log[1] == "fin");
+	assert(log[2] == "catch");
 	log.free();
 
 	print("PASS: test_exceptions_finally_rethrow_ordering");

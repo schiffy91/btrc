@@ -1,13 +1,12 @@
-import Library.App;
-import Library.Callback;
-import Library.BackgroundJobs.NativeWorker;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.ILabel;
-import Library.GUI.Shim.ShimApplication;
-import Library.GUI.Shim.ShimWindow;
-import Library.GUI.Shim;
-import Library.Timer;
+import Library.UI.Native;
+import Library.Interop.Callback;
+import Library.System.Concurrency.NativeWorker;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ILabel;
+import Library.UI.Native.Shim.ShimApplication;
+import Library.UI.Native.Shim.ShimWindow;
+import Library.UI.Native.Shim;
 
 #include <assert.h>
 #include <stdlib.h>
@@ -63,7 +62,7 @@ class FairnessReceiver implements IApplicationPublicationHandler, IWindowKeyHand
 	public void closeRequested(IWindowCloseTransaction transaction) {
 		unsigned long long began = btrcShimTicksNS(); assert(btrcShimIsMainThread());
 		e40Deliver(7, 1LL); self.closes++;
-		assert(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 1LL).state == WINDOW_CLOSE_CANCELLED);
+		assert(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 1LL).data.Applied.state == WINDOW_CLOSE_CANCELLED);
 		e40Handler(7, began);
 	}
 }
@@ -81,7 +80,7 @@ class FairnessWork implements IApplicationWork {
 		try {
 			if (self._kind == 3) { self._application.post(self); }
 			else if (self._kind == 4) { self._application.postAfter(delay, self); }
-			else { assert(self._application.schedule(self, delay, WORK_SUSPENSION_DEFER, 0LL).kind == SCHEDULE_ACCEPTED); }
+			else { assert(self._application.schedule(self, delay, WORK_SUSPENSION_DEFER, 0LL) != null); }
 		} catch (string error) { e40Reject(self._kind, next); throw error; }
 		self._sequence = next;
 	}
@@ -168,8 +167,7 @@ int main(int argc, char** argv) {
 	e40Phase("measurement-start-end", -1);
 	var receiver = FairnessReceiver(); var scope = CallbackScope();
 	first.onKey(receiver, scope); second.onKey(receiver, scope); first.onCloseRequested(receiver, scope);
-	var created = application.createPublisher(64, receiver, scope); var publisher = created.publisher;
-	assert(created.kind == APPLICATION_PUBLISHER_CREATED && publisher != null);
+	var publisher = application.createPublisher(64, receiver, scope);
 	var producer = FairnessProducer(publisher); receiver.producer = producer; var worker = NativeWorker();
 	var timer = FairnessWork(application, 2); var immediate = FairnessWork(application, 3); var delayed = FairnessWork(application, 4);
 	unsigned long long began = e40LoadBegin(seconds); unsigned long long until = began + (unsigned long long)seconds * 1000000000ULL;

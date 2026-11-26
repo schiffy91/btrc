@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../analyzer/Declarations.btrc;
 import ../../analyzer/Expressions.btrc;
@@ -57,19 +55,19 @@ class TupleShapeScan {
 	 * set, which the caller restores afterwards. */
 	public Vector<string> bindUnbound(Vector<string> parameters) {
 		Vector<string> previous = self.unbound;
-		if (parameters.len == 0) { return previous; }
+		if (parameters.length == 0) { return previous; }
 		Vector<string> next = [];
-		for (int index = 0; index < previous.len; index++) { next.push(previous.get(index)); }
-		for (int index = 0; index < parameters.len; index++) { next.push(parameters.get(index)); }
+		for (int index = 0; index < previous.length; index++) { next.push(previous.get(index)); }
+		for (int index = 0; index < parameters.length; index++) { next.push(parameters.get(index)); }
 		self.unbound = next;
 		return previous;
 	}
 
 	/* Whether a type still names an unbound type parameter anywhere. */
 	public bool namesUnbound(Node t) {
-		if (self.unbound.len == 0) { return false; }
+		if (self.unbound.length == 0) { return false; }
 		if (self.unbound.contains(t.base)) { return true; }
-		for (int index = 0; index < t.genericArgs().len; index++) {
+		for (int index = 0; index < t.genericArgs().length; index++) {
 			if (self.namesUnbound(t.genericArgs().get(index))) { return true; }
 		}
 		return false;
@@ -142,11 +140,11 @@ class DeclarationLowerer {
 		if (!compact.startsWith(prefix) || !compact.endsWith(")")) {
 			return -1;
 		}
-		int length = compact.length() - prefix.length() - 1;
+		int length = compact.length - prefix.length - 1;
 		if (length <= 0) { return -1; }
-		string valueText = compact.substring(prefix.length(), length);
+		string valueText = compact.substring(prefix.length, length);
 		int index = 0;
-		while (index < valueText.length()) {
+		while (index < valueText.length) {
 			if (!TypeIdentity.asciiDigit(valueText[index])) { return -1; }
 			index = index + 1;
 		}
@@ -164,7 +162,7 @@ class DeclarationLowerer {
 		Vector<int> stack = [];
 		int current = 0;
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			bool directive = false;
 			if (declaration.kind == NK_PREPROCESSOR_DIRECTIVE) {
@@ -179,7 +177,7 @@ class DeclarationLowerer {
 					}
 					directive = true;
 				} else if (self.packPop(declaration.text)) {
-					if (stack.len == 0) {
+					if (stack.length == 0) {
 						self.preprocessorFail("#pragma pack(pop) has no matching push");
 					}
 					current = stack.pop();
@@ -191,7 +189,7 @@ class DeclarationLowerer {
 			}
 			index = index + 1;
 		}
-		if (stack.len > 0) {
+		if (stack.length > 0) {
 			self.preprocessorFail("#pragma pack(push) has no matching pop");
 		}
 		return alignments;
@@ -212,10 +210,10 @@ class DeclarationLowerer {
 
 	private void emitNativeAdapter(Node declaration, FeNativeCallContract contract, IRModule module) {
 		string name = contract.adapterSymbol(declaration.name);
-		if (name.equals(declaration.name)) { return; }
+		if (name == declaration.name) { return; }
 		for callback in contract.callbacks { if (callback.realtime != null) { self.emitRealtimeCAdapter(declaration, contract, module); return; } }
 		for callback in contract.callbacks { if (callback.oneShot) { self.emitOneShotCAdapter(declaration, contract, module); return; } }
-		for callback in contract.callbacks { if (callback.registrationContexts.len > 0) { self.emitStoredCAdapter(declaration, contract, module); return; } }
+		for callback in contract.callbacks { if (callback.registrationContexts.length > 0) { self.emitStoredCAdapter(declaration, contract, module); return; } }
 		if (contract.callbackTable != null) { self.emitCallbackTableAdapter(declaration, contract, module); return; }
 		if (contract.comSink != null) { self.emitComSinkAdapter(declaration, contract, module); return; }
 		if (contract.javaNatives != null) { self.emitJavaNativesAdapter(declaration, contract, module); return; }
@@ -226,7 +224,7 @@ class DeclarationLowerer {
 		Vector<IRNode> arguments = [];
 		Vector<IRNode> statements = [];
 		Map<string, bool> parameterNames = {};
-		for index in range(declaration.params().len) {
+		for index in range(declaration.params().length) {
 			/* The lowered name is the C binding name: a source parameter that shadows a
 			 * hosted macro or a program type (an Objective-C `id`) is renamed once here
 			 * and referenced by that name everywhere below, as the reference does. */
@@ -243,17 +241,17 @@ class DeclarationLowerer {
 		for callback in contract.callbacks { contexts.put(callback.contextIndex, true); }
 		Map<int, int> visible = {};
 		int argumentIndex = 0;
-		for index in range(arguments.len + contexts.len) {
+		for index in range(arguments.length + contexts.length) {
 			if (!contexts.has(index)) { visible.put(index, argumentIndex); argumentIndex++; }
 		}
 		Map<int, bool> leases = {};
-		for index in range(contract.resourceParameters.len) {
+		for index in range(contract.resourceParameters.length) {
 			if (!contract.resourceParameters.get(index).isEmpty()) { leases.put(index, true); }
 		}
 		for callback in contract.callbacks { leases.put(visible.get(callback.parameterIndex), true); }
 		bool recordLeases = false;
 		for name in contract.recordTypes.keys() { for field in contract.recordTypes.get(name).fields { if (field.managed()) { recordLeases = true; } } }
-		if (leases.len > 0 || recordLeases || contract.recordOutput != null || contract.ownedOutput != null || contract.copiedResult != null || contract.recordSnapshot != null) {
+		if (leases.length > 0 || recordLeases || contract.recordOutput != null || contract.ownedOutput != null || contract.copiedResult != null || contract.recordSnapshot != null) {
 			IRNode discard = self.nativeCleanupScope(parameterNames, statements);
 			/* Releasing the leases can enqueue a cycle candidate only when one
 			 * leased type may cycle, as Python's flush_release_batch decides. */
@@ -264,18 +262,18 @@ class DeclarationLowerer {
 			}
 			if (leasesMayCycle) { cleanup.push(IRNode.expressionStatement(self.managedLifetime.flushCycles())); }
 			cleanup.push(discard);
-			for index in range(arguments.len) {
+			for index in range(arguments.length) {
 				if (leases.has(index)) { arguments.set(index, self.emitNativeLease(index, declaration.params().get(index).type, arguments.get(index), parameterNames, statements, releases, false, null, contract.copiedInput != null && index == contract.copiedInput.ownerIndex)); }
 			}
 		}
 		Vector<IRNode> locals = [];
-		for index in range(contract.recordInputs.len) {
+		for index in range(contract.recordInputs.length) {
 			var projection = contract.recordInputs.get(index);
 			if (projection != null) { arguments.set(index, self.nativeRecordInput(projection, arguments.get(index), locals, statements, declaration.name, declaration.params().get(index).name, parameterNames, contract.recordTypes, releases)); }
 		}
 		locals.extend(statements);
 		statements = locals;
-		for index in range(contract.resourceParameters.len) {
+		for index in range(contract.resourceParameters.length) {
 			string resource = contract.resourceParameters.get(index);
 			if (!resource.isEmpty()) {
 				if (contract.copiedInput != null && index == contract.copiedInput.ownerIndex) { continue; }
@@ -283,9 +281,9 @@ class DeclarationLowerer {
 				arguments.set(index, self.uniqueResource(resource) ? IRNode.ternary(IRNode.binary(owner, "==", IRNode.literal("NULL")), IRNode.literal("NULL"), IRNode.fieldAccess(owner, "value", true)) : IRNode.cast(self.nativeSpellings.get(resource), owner));
 			}
 		}
-		if (contract.callbacks.len > 0) {
+		if (contract.callbacks.length > 0) {
 			Vector<IRNode> nativeArguments = [];
-			for index in range(arguments.len + contexts.len) {
+			for index in range(arguments.length + contexts.length) {
 				if (contexts.has(index)) { nativeArguments.push(IRNode.literal("NULL")); }
 				else { nativeArguments.push(arguments.get(visible.get(index))); }
 			}
@@ -299,7 +297,7 @@ class DeclarationLowerer {
 		}
 		if (contract.boundParameter >= 0) {
 			Vector<IRNode> selectedArguments = [];
-			for index in range(arguments.len + 1) {
+			for index in range(arguments.length + 1) {
 				if (index == contract.boundParameter) { selectedArguments.push(IRNode.variable(contract.boundConstant)); }
 				else { selectedArguments.push(arguments.get(index < contract.boundParameter ? index : index - 1)); }
 			}
@@ -321,19 +319,19 @@ class DeclarationLowerer {
 			self.nativeUniqueResult(declaration, IRNode.call(declaration.name, arguments), parameterNames, statements, releases, cleanup);
 		} else if (contract.recordOutput != null) {
 			self.nativeRecordOutput(declaration, contract.recordOutput, arguments, parameterNames, statements, releases, cleanup);
-		} else if (adapter.returnType.equals("void")) {
+		} else if (adapter.returnType == "void") {
 			statements.push(IRNode.expressionStatement(call));
-			for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+			for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 			statements.extend(cleanup);
-		} else if (contract.nonnullReturn || cleanup.len > 0) {
+		} else if (contract.nonnullReturn || cleanup.length > 0) {
 			string result = "__btrc_native_result";
 			while (parameterNames.has(result)) { result = result + "_"; }
 			IRNode resultSlot = IRNode.variableDeclaration(adapter.returnType, result, call);
 			statements.push(resultSlot);
 			/* Retain the promised result before ending any native argument lease. */
 			if (contract.borrowedResultOwner >= 0) { statements.push(IRNode.expressionStatement(self.managedLifetime.retainValue(IRNode.variable(result), declaration.returnType))); }
-			if (cleanup.len > 0 && !contract.resourceResult.isEmpty()) { statements.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(resultSlot, self.managedValues.runtimeType(declaration.returnType)))); }
-			for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+			if (cleanup.length > 0 && !contract.resourceResult.isEmpty()) { statements.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(resultSlot, self.managedValues.runtimeType(declaration.returnType)))); }
+			for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 			if (contract.nonnullReturn) { statements.push(self.nativeNullGuard(IRNode.variable(result), f"Native call {declaration.name}: null result", contract.realtimeSafe)); }
 			statements.extend(cleanup);
 			statements.push(IRNode.returnStatement(IRNode.variable(result)));
@@ -374,7 +372,7 @@ class DeclarationLowerer {
 			((IRControlPayload)guard.payload).condition = IRNode.binary(IRNode.fieldAccess(IRNode.variable(nativeName), field, false), "!=", IRNode.literal("NULL"));
 			statements.push(guard);
 		}
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.extend(cleanup);
 		statements.push(IRNode.returnStatement(IRNode.variable(ownerName)));
 	}
@@ -448,13 +446,13 @@ class DeclarationLowerer {
 				}
 				if (found) { break; }
 			}
-			if (!found || parameters.len != callback.nativeParameters.len) { throw "Missing analyzed native signature for payload-free admission"; }
+			if (!found || parameters.length != callback.nativeParameters.length) { throw "Missing analyzed native signature for payload-free admission"; }
 		} else {
 			for method in self.analyzed.interfaceTable.get(callback.interfaceName).methods() { if (method.name == callback.methodName) { parameters = method.params(); break; } }
 		}
 		Vector<Node> types = [];
 		int position = 0;
-		for index in range(callback.parameters.len) {
+		for index in range(callback.parameters.length) {
 			if (callback.isContext(index)) { types.push(callback.parameters.get(index)); }
 			else { types.push(parameters.get(position).type); position++; }
 		}
@@ -480,7 +478,7 @@ class DeclarationLowerer {
 		Vector<Vector<IRNode>> releases = [];
 		Vector<IRNode> cleanup = [];
 		Map<string, bool> parameterNames = {};
-		for index in range(callback.parameters.len) {
+		for index in range(callback.parameters.length) {
 			string name = f"argument{index}";
 			Node valueType = valueTypes.get(index);
 			adapter.params.push(IRParam(self.cTypes.lower(valueType), name));
@@ -488,7 +486,7 @@ class DeclarationLowerer {
 			IRNode value = IRNode.variable(name);
 			if (self.managedValues.isNative(valueType)) {
 				if (!valueType.isNullable) { body.push(self.objectiveCNullGuard(value, f"Native callback {functionName}: null argument {index}")); }
-				if (cleanup.len == 0) { cleanup.push(self.nativeCleanupScope(parameterNames, body)); }
+				if (cleanup.length == 0) { cleanup.push(self.nativeCleanupScope(parameterNames, body)); }
 				value = self.emitNativeLease(index, valueType, value, parameterNames, body, releases);
 			}
 			if (index != callback.callbackContextIndex) { arguments.push(value); }
@@ -496,7 +494,7 @@ class DeclarationLowerer {
 		IRNode call = IRNode.call(callback.interfaceName + "_invoke", arguments);
 		if (adapter.returnType == "void") { body.push(IRNode.expressionStatement(call)); }
 		else { body.push(IRNode.variableDeclaration(adapter.returnType, "__btrc_callback_result", call)); }
-		for (int index = releases.len - 1; index >= 0; index--) { body.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
 		body.extend(cleanup);
 		body.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
 		body.push(IRNode.returnStatement(adapter.returnType == "void" ? null : IRNode.variable("__btrc_callback_result")));
@@ -596,7 +594,7 @@ class DeclarationLowerer {
 		statements.push(slot);
 		statements.push(IRNode.expressionStatement(self.managedLifetime.retainValue(result, targetType)));
 		statements.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(slot, self.managedValues.runtimeType(targetType))));
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.push(cleanup); statements.push(IRNode.returnStatement(result));
 		self.nativeUniqueFunction(module, "__btrc_native_" + resource.name + "_try_cast", self.cTypes.lower(targetType), parameters, statements);
 	}
@@ -610,12 +608,12 @@ class DeclarationLowerer {
 		string uniquePrefix = "__btrc_unique_" + shape.resource;
 		IRNode context = IRNode.variable("context"); IRNode owner = IRNode.fieldAccess(context, "owner", true); IRNode receiver = IRNode.fieldAccess(context, "receiver", true); IRNode gate = IRNode.fieldAccess(context, "gate", true); IRNode unit = IRNode.fieldAccess(owner, "value", true);
 		Vector<IRParam> parameters = []; Vector<IRParam> payload = []; Vector<IRNode> payloadValues = [];
-		for index in range(callback.parameters.len) {
+		for index in range(callback.parameters.length) {
 			var parameter = IRParam(self.cTypes.lower(callback.parameters.get(index)), f"argument{index}"); parameters.push(parameter);
 			if (!callback.isContext(index)) { payload.push(parameter); payloadValues.push(IRNode.variable(parameter.name)); }
 		}
 		string resultType = self.cTypes.lower(callback.returnType); string fallbackName = prefix + "_fallback";
-		string interfaceTable = f"__btrc_interface_{callback.interfaceName.length()}_{callback.interfaceName}";
+		string interfaceTable = f"__btrc_interface_{callback.interfaceName.length}_{callback.interfaceName}";
 		var fallback = IRFunctionPointerTypedef(fallbackName, resultType); for parameter in payload { fallback.paramTypes.push(parameter.cType); } module.functionPointerTypedefs.push(fallback);
 		var contextDefinition = IRStructDef(); contextDefinition.name = contextName;
 		Node atomic = Node(); atomic.kind = NK_TYPE_EXPR; atomic.base = "Atomic"; atomic.pointerDepth = 1; Node unsignedType = Node(); unsignedType.kind = NK_TYPE_EXPR; unsignedType.base = "uint"; atomic.genericArgsMut().push(unsignedType);
@@ -637,11 +635,11 @@ class DeclarationLowerer {
 			IRNode.variableDeclaration(resultType, "result", invoke),
 			IRNode.expressionStatement(IRNode.call("callbackGateLeave", [gate])), IRNode.returnStatement(IRNode.variable("result"))
 		];
-		self.nativeUniqueFunction(module, prefix + "_invoke", resultType, parameters, body); module.functions.get(module.functions.len - 1).isRealtime = true;
+		self.nativeUniqueFunction(module, prefix + "_invoke", resultType, parameters, body); module.functions.get(module.functions.length - 1).isRealtime = true;
 		for operation in shape.operations {
 			Vector<IRParam> operationParameters = [IRParam("struct " + shape.invocation + "*", "self")];
 			Vector<IRNode> arguments = [];
-			for position in range(operation.parameters.len + 1) {
+			for position in range(operation.parameters.length + 1) {
 				if (position == operation.ownerIndex) { arguments.push(unit); }
 				else { Node parameter = operation.parameters.get(position < operation.ownerIndex ? position : position - 1); var lowered = self.cTypes.lowerParameter(parameter); operationParameters.push(lowered); arguments.push(IRNode.variable(lowered.name)); }
 			}
@@ -651,9 +649,9 @@ class DeclarationLowerer {
 			definition.isRealtime = true; module.functions.push(definition); module.realtimeSafeExternals.put(operation.nativeFunction, true);
 		}
 		Vector<IRParam> adapterParameters = []; for parameter in declaration.params() { adapterParameters.push(self.cTypes.lowerParameter(parameter)); }
-		Vector<int> visible = []; for index in range(shape.nativeParameters.len) { if (index != callback.parameterIndex && index != shape.sizeIndex) { visible.push(index); } }
+		Vector<int> visible = []; for index in range(shape.nativeParameters.length) { if (index != callback.parameterIndex && index != shape.sizeIndex) { visible.push(index); } }
 		IRNode ownerArgument = IRNode.variable(adapterParameters.get(visible.indexOf(shape.ownerIndex)).name);
-		IRNode receiverArgument = IRNode.variable(adapterParameters.get(adapterParameters.len - 3).name); IRNode deniedArgument = IRNode.variable(adapterParameters.get(adapterParameters.len - 2).name); IRNode scopeArgument = IRNode.variable(adapterParameters.get(adapterParameters.len - 1).name);
+		IRNode receiverArgument = IRNode.variable(adapterParameters.get(adapterParameters.length - 3).name); IRNode deniedArgument = IRNode.variable(adapterParameters.get(adapterParameters.length - 2).name); IRNode scopeArgument = IRNode.variable(adapterParameters.get(adapterParameters.length - 1).name);
 		IRNode lookup = IRNode.call("__btrc_interface_methods", [receiver, IRNode.literal(StringLiteral(callback.interfaceName).cSource())]);
 		Vector<IRNode> statements = [
 			self.nativeNullGuard(ownerArgument, "Realtime registration requires an owner"), self.nativeNullGuard(receiverArgument, "Realtime registration requires a receiver"), self.nativeNullGuard(deniedArgument, "Realtime registration requires a denied-admission fallback"), self.nativeNullGuard(scopeArgument, "Realtime registration requires a scope"),
@@ -667,7 +665,7 @@ class DeclarationLowerer {
 			IRNode.assignment(IRNode.fieldAccess(IRNode.variable("record"), callback.field, false), IRNode.functionReference(prefix + "_invoke")), IRNode.assignment(IRNode.fieldAccess(IRNode.variable("record"), callback.contextFields.get(0), false), context)
 		];
 		Vector<IRNode> nativeArguments = [];
-		for index in range(shape.nativeParameters.len) {
+		for index in range(shape.nativeParameters.length) {
 			if (index == shape.ownerIndex) { nativeArguments.push(unit); }
 			else if (index == callback.parameterIndex) { nativeArguments.push(IRNode.addressOf(IRNode.variable("record"))); }
 			else if (index == shape.sizeIndex) { nativeArguments.push(IRNode.sizeofType(callback.record)); }
@@ -707,7 +705,7 @@ class DeclarationLowerer {
 		Vector<string> assignedFields = []; Vector<string> assignedFunctions = [];
 		for method in table.methods {
 			Vector<IRParam> parameters = []; Vector<IRNode> arguments = [receiver];
-			for index in range(method.nativeParameters.len) {
+			for index in range(method.nativeParameters.length) {
 				var parameter = IRParam(method.nativeParameters.get(index), f"argument{index}"); parameters.push(parameter);
 				if (index != table.contextIndex) { arguments.push(IRNode.variable(parameter.name)); }
 			}
@@ -730,7 +728,7 @@ class DeclarationLowerer {
 			IRNode.variableDeclaration(tableType, "table", IRNode.cast(tableType, IRNode.call("__btrc_safe_calloc", [IRNode.literal("1"), IRNode.sizeofType(table.nativeType)]))),
 			IRNode.assignment(IRNode.fieldAccess(nativeTable, table.context, true), IRNode.cast("void*", holder))
 		];
-		for index in range(assignedFields.len) { allocation.push(IRNode.assignment(IRNode.fieldAccess(nativeTable, assignedFields.get(index), true), IRNode.functionReference(assignedFunctions.get(index)))); }
+		for index in range(assignedFields.length) { allocation.push(IRNode.assignment(IRNode.fieldAccess(nativeTable, assignedFields.get(index), true), IRNode.functionReference(assignedFunctions.get(index)))); }
 		allocation.push(IRNode.assignment(claims, IRNode.binary(claims, "+", IRNode.literal("1"))));
 		allocation.push(IRNode.returnStatement(nativeTable));
 		self.nativeUniqueFunction(module, prefix + "_table", tableType, [IRParam(holderType, "holder")], allocation);
@@ -923,7 +921,7 @@ class DeclarationLowerer {
 		else if (returnsScalar) { outputs.push(IRParam(resultType + "*", "outValue")); }
 		cxxParameters.extend(outputs);
 		Vector<IRNode> nativeArguments = [];
-		for index in range(parameters.len) {
+		for index in range(parameters.length) {
 			NativeNode unqualified = sdkMethod.signature.parameters.get(index);
 			while (unqualified.kind == NNK_NATIVE_ALIAS || unqualified.kind == NNK_NATIVE_QUALIFIED_TYPE) { unqualified = unqualified.underlying; }
 			IRNode value = IRNode.variable(parameters.get(index).name);
@@ -1153,7 +1151,7 @@ class DeclarationLowerer {
 			statements.push(self.nativeNullGuard(IRNode.variable(parameters.get(0).name), what + ": null referent"));
 			referent = self.emitNativeLease(1, member.params().get(0).type, IRNode.variable(parameters.get(0).name), parameterNames, statements, releases);
 		}
-		string letter = java.descriptor.startsWith("[") ? java.descriptor.substring(1, java.descriptor.length() - 1) : "";
+		string letter = java.descriptor.startsWith("[") ? java.descriptor.substring(1, java.descriptor.length - 1) : "";
 		string family = letter.isEmpty() ? "" : self.javaFamily(letter);
 		string element = letter.isEmpty() ? "" : self.javaCType(letter);
 		statements.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", noArguments)));
@@ -1209,7 +1207,7 @@ class DeclarationLowerer {
 			]), null));
 		}
 		statements.push(IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])));
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.push(cleanup);
 		if (java.kind == "weak-create" || java.kind == "array-create") { statements.push(self.nativeNullGuard(returned, what + ": null result")); }
 		if (returns) { statements.push(IRNode.returnStatement(returned)); }
@@ -1219,7 +1217,7 @@ class DeclarationLowerer {
 	/* Each borrowed span's release: a writable one copies back once the receiver ran. */
 	private Vector<IRNode> javaReleaseSpans(Vector<IRNode> arrays, Vector<IRNode> elements, Vector<string> families, Vector<bool> writable, IRNode committed) {
 		Vector<IRNode> statements = [];
-		for index in range(arrays.len) {
+		for index in range(arrays.length) {
 			IRNode mode = writable.get(index) ? IRNode.ternary(committed, IRNode.literal("0"), IRNode.literal("JNI_ABORT")) : IRNode.literal("JNI_ABORT");
 			statements.push(IRNode.expressionStatement(self.javaEnvCall("Release" + families.get(index) + "ArrayElements", [arrays.get(index), elements.get(index), mode])));
 		}
@@ -1264,7 +1262,7 @@ class DeclarationLowerer {
 		}
 		Map<int, IRNode> leases = {};
 		int strings = 0;
-		for index in range(member.params().len) {
+		for index in range(member.params().length) {
 			string kind = java.parameters.get(index);
 			if (kind == "object") { leases.put(index, self.emitNativeLease(index + 1, member.params().get(index).type, IRNode.variable(member.params().get(index).name), parameterNames, statements, releases)); }
 			if (kind == "string") { strings++; }
@@ -1279,11 +1277,11 @@ class DeclarationLowerer {
 		statements.push(self.javaCheck(nothing));
 		IRNode arguments = IRNode.variable("__btrc_java_arguments");
 		if (java.kind != "getter") {
-			int count = member.params().len > 0 ? member.params().len : 1;
+			int count = member.params().length > 0 ? member.params().length : 1;
 			statements.push(IRNode.arrayDeclaration("jvalue", "__btrc_java_arguments", IRNode.literal(Strings.fromInt(count)), null));
-			if (member.params().len == 0) { statements.push(IRNode.assignment(IRNode.fieldAccess(IRNode.indexAccess(arguments, IRNode.literal("0")), "j", false), IRNode.literal("0"))); }
+			if (member.params().length == 0) { statements.push(IRNode.assignment(IRNode.fieldAccess(IRNode.indexAccess(arguments, IRNode.literal("0")), "j", false), IRNode.literal("0"))); }
 		}
-		for index in range(member.params().len) {
+		for index in range(member.params().length) {
 			string kind = java.parameters.get(index);
 			IRNode slot = IRNode.fieldAccess(IRNode.indexAccess(arguments, IRNode.literal(Strings.fromInt(index))), self.javaValueMember(kind), false);
 			IRNode value = IRNode.variable(member.params().get(index).name);
@@ -1321,7 +1319,7 @@ class DeclarationLowerer {
 		else if (java.result == "string") { returned = self.javaStringResult(outcome, resultType, statements); }
 		else if (java.result != "V") { returned = IRNode.cast(resultType, outcome); }
 		statements.push(IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])));
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.push(cleanup);
 		if (java.result != "V") {
 			if (java.kind == "constructor") { statements.push(self.nativeNullGuard(returned, what + ": null result")); }
@@ -1425,11 +1423,11 @@ class DeclarationLowerer {
 		IRNode slot = IRNode.fieldAccess(table, method.slot, true);
 		IRNode context = dispatch.context.isEmpty() ? native : IRNode.fieldAccess(native, dispatch.context, true);
 		Vector<IRNode> callArguments = [];
-		for index in range(arguments.len) {
+		for index in range(arguments.length) {
 			if (index == dispatch.contextIndex) { callArguments.push(context); }
 			callArguments.push(arguments.get(index));
 		}
-		if (dispatch.contextIndex >= arguments.len) { callArguments.push(context); }
+		if (dispatch.contextIndex >= arguments.length) { callArguments.push(context); }
 		statements.push(IRNode.variableDeclaration(method.tableType, "table", IRNode.fieldAccess(native, dispatch.table, true)));
 		statements.push(self.nativeNullGuard(table, f"Native dispatch {what}: null function table"));
 		statements.push(self.nativeNullGuard(slot, f"Native dispatch {what}: null table slot {method.slot}"));
@@ -1463,7 +1461,7 @@ class DeclarationLowerer {
 		for parameter in member.params() { parameters.push(self.cTypes.lowerParameter(parameter)); }
 		string resultType = self.cTypes.lower(member.returnType);
 		Vector<IRNode> arguments = [];
-		for index in range(parameters.len) { arguments.push(IRNode.cast(method.nativeParameters.get(index), IRNode.variable(parameters.get(index).name))); }
+		for index in range(parameters.length) { arguments.push(IRNode.cast(method.nativeParameters.get(index), IRNode.variable(parameters.get(index).name))); }
 		Vector<IRNode> statements = [
 			self.nativeNullGuard(owner, f"Native dispatch {symbol}.{method.name}: null receiver"),
 			IRNode.expressionStatement(IRNode.call("__btrc_native_" + symbol + "_retain", [owner])),
@@ -1618,12 +1616,12 @@ class DeclarationLowerer {
 		for parameter in member.params() { parameters.push(self.cTypes.lowerParameter(parameter)); }
 		string resultType = self.cTypes.lower(member.returnType);
 		Vector<IRNode> arguments = [];
-		for index in range(parameters.len) { arguments.push(IRNode.cast(method.nativeParameters.get(index), IRNode.variable(parameters.get(index).name))); }
+		for index in range(parameters.length) { arguments.push(IRNode.cast(method.nativeParameters.get(index), IRNode.variable(parameters.get(index).name))); }
 		/* The slot's argument list puts This first; the output keeps its own position. */
 		if (method.outputPosition >= 0) { arguments.insert(method.outputPosition - 1, IRNode.addressOf(output)); }
 		Vector<IRNode> noArguments = [];
 		Vector<IRNode> body = [self.nativeNullGuard(owner, what + ": null receiver"), IRNode.expressionStatement(IRNode.call("__btrc_native_" + symbol + "_retain", [owner]))];
-		for index in range(parameters.len) {
+		for index in range(parameters.length) {
 			if (!method.resources.get(index).isEmpty()) { body.push(IRNode.expressionStatement(IRNode.call("__btrc_native_" + method.resources.get(index) + "_retain", [IRNode.variable(parameters.get(index).name)]))); }
 		}
 		body.push(IRNode.variableDeclaration(comInterface.nativeType, "__btrc_native", IRNode.cast(comInterface.nativeType, owner)));
@@ -1634,7 +1632,7 @@ class DeclarationLowerer {
 		if (returns) { body.push(IRNode.variableDeclaration(method.nativeReturn, "__btrc_status", call)); }
 		else { body.push(IRNode.expressionStatement(call)); }
 		if (!method.outputResource.isEmpty()) { body.push(IRNode.expressionStatement(IRNode.call("__btrc_com_" + method.outputResource + "_adopt", [output]))); }
-		for (int index = parameters.len - 1; index >= 0; index--) {
+		for (int index = parameters.length - 1; index >= 0; index--) {
 			if (!method.resources.get(index).isEmpty()) { body.push(IRNode.expressionStatement(IRNode.call("__btrc_native_" + method.resources.get(index) + "_release", [IRNode.variable(parameters.get(index).name)]))); }
 		}
 		body.push(IRNode.expressionStatement(IRNode.call("__btrc_native_" + symbol + "_release", [owner])));
@@ -1762,7 +1760,7 @@ class DeclarationLowerer {
 		IRNode riid = IRNode.variable("riid");
 		IRNode out = IRNode.variable("ppvObject");
 		IRNode matches = self.comIidTest(riid, sink.iids.get(0));
-		for index in range(1, sink.iids.len) { matches = IRNode.binary(matches, "||", self.comIidTest(riid, sink.iids.get(index))); }
+		for index in range(1, sink.iids.length) { matches = IRNode.binary(matches, "||", self.comIidTest(riid, sink.iids.get(index))); }
 		self.nativeUniqueFunction(module, prefix + "_slot_QueryInterface", sink.statusType, queryParameters, [
 			self.comSinkHolder(holderType),
 			self.nativeAbortIf(onThread, what + ".QueryInterface: called off its apartment thread"),
@@ -1808,7 +1806,7 @@ class DeclarationLowerer {
 			Vector<IRParam> eventParameters = [];
 			Map<string, bool> eventNames = {};
 			Vector<IRNode> callArguments = [IRNode.variable("receiver")];
-			for index in range(method.nativeParameters.len) {
+			for index in range(method.nativeParameters.length) {
 				string parameterName = index == 0 ? "This" : f"argument{index}";
 				eventParameters.push(IRParam(method.nativeParameters.get(index), parameterName));
 				eventNames.put(parameterName, true);
@@ -2118,12 +2116,12 @@ class DeclarationLowerer {
 		body.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal("2")]), "!=", IRNode.literal("0")), self.javaTranslate(false, nothing), null));
 		body.push(IRNode.variableDeclaration("jclass", "__btrc_java_owner", IRNode.call("btrcJavaClass", [environment, IRNode.addressOf(IRNode.variable("__btrc_java_class")), IRNode.literal("\"" + natives.binaryName + "\"")])));
 		body.push(self.javaCheck(nothing));
-		body.push(IRNode.arrayDeclaration("JNINativeMethod", "__btrc_java_methods", IRNode.literal(Strings.fromInt(thunks.len)), null));
-		for index in range(thunks.len) {
+		body.push(IRNode.arrayDeclaration("JNINativeMethod", "__btrc_java_methods", IRNode.literal(Strings.fromInt(thunks.length)), null));
+		for index in range(thunks.length) {
 			FeNativeJavaNative method = natives.methods.get(index);
 			body.push(IRNode.expressionStatement(IRNode.call("btrcJavaNativeMethod", [IRNode.addressOf(IRNode.indexAccess(methods, IRNode.literal(Strings.fromInt(index)))), IRNode.literal("\"" + method.name + "\""), IRNode.literal("\"" + method.descriptor + "\""), IRNode.cast("void (*)(void)", IRNode.functionReference(thunks.get(index)))])));
 		}
-		body.push(IRNode.expressionStatement(IRNode.call("btrcJavaRegisterNatives", [environment, IRNode.variable("__btrc_java_owner"), methods, IRNode.literal(Strings.fromInt(thunks.len)), IRNode.literal("\"" + natives.binaryName + "\"")])));
+		body.push(IRNode.expressionStatement(IRNode.call("btrcJavaRegisterNatives", [environment, IRNode.variable("__btrc_java_owner"), methods, IRNode.literal(Strings.fromInt(thunks.length)), IRNode.literal("\"" + natives.binaryName + "\"")])));
 		body.push(self.javaCheck(nothing));
 		body.push(IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])));
 		self.context.referenceHelper("__btrc_safe_calloc");
@@ -2186,7 +2184,7 @@ class DeclarationLowerer {
 		Vector<string> kinds = [];
 		Vector<IRNode> values = [];
 		if (!method.staticMember) { kinds.push("object"); values.push(target); }
-		for index in range(method.parameters.len) {
+		for index in range(method.parameters.length) {
 			string parameterKind = method.parameters.get(index);
 			kinds.push(parameterKind);
 			params.push(IRParam(parameterKind.startsWith("[") ? self.javaCType(parameterKind.substring(1, 1)) + "Array" : self.javaCType(parameterKind), f"argument{index}"));
@@ -2220,7 +2218,7 @@ class DeclarationLowerer {
 		Vector<bool> spanWritable = [];
 		Node stringType = Node();
 		stringType.kind = NK_TYPE_EXPR; stringType.base = "string"; stringType.isNullable = true; stringType.pointerDepth = 1;
-		for position in range(kinds.len) {
+		for position in range(kinds.length) {
 			string kind = kinds.get(position);
 			IRNode value = values.get(position);
 			Vector<IRNode> exit = [];
@@ -2305,7 +2303,7 @@ class DeclarationLowerer {
 		Vector<IRNode> arguments = [IRNode.variable("receiver")];
 		Vector<IRNode> managedValues = [];
 		Vector<Node> managedTypes = [];
-		for position in range(kinds.len) {
+		for position in range(kinds.length) {
 			string kind = kinds.get(position);
 			Node valueType = valueTypes.get(position).type;
 			IRNode value = converted.get(position);
@@ -2359,7 +2357,7 @@ class DeclarationLowerer {
 		inner.push(IRNode.ifStatement(entered, IRNode.block(enteredBody), null));
 		inner.extend(self.javaReleaseSpans(spanArrays, spanElements, spanFamilies, spanWritable, entered));
 		Vector<IRNode> releaseExpressions = self.managedLifetime.releaseAndClear(receiver, receiverType, self.cTypes.lower(receiverType), inner);
-		for index in range(managedValues.len) {
+		for index in range(managedValues.length) {
 			Node valueType = managedTypes.get(index);
 			releaseExpressions.extend(self.managedLifetime.releaseAndClear(managedValues.get(index), valueType, self.cTypes.lower(valueType), inner));
 		}
@@ -2576,7 +2574,7 @@ class DeclarationLowerer {
 
 	private IRNode nativeSnapshotPath(FeNativeRecordPath path, IRNode root, Vector<IRNode> statements, Vector<IRNode> failure) {
 		IRNode value = root;
-		for index in range(path.fields.len) {
+		for index in range(path.fields.length) {
 			bool pointer = path.pointers.get(index);
 			if (pointer) { statements.push(IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block(failure), null)); }
 			value = IRNode.fieldAccess(value, path.fields.get(index), pointer);
@@ -2590,7 +2588,7 @@ class DeclarationLowerer {
 		IRNode span = IRNode.variable("__btrc_snapshot_span"); IRNode stride = IRNode.variable("__btrc_snapshot_stride");
 		IRNode offset = IRNode.variable("__btrc_snapshot_offset"); IRNode address = IRNode.variable("__btrc_snapshot_address");
 		Vector<IRNode> dimensions = [width, rows];
-		for index in range(dimensions.len) {
+		for index in range(dimensions.length) {
 			FeNativeRecordPath path = paths.get(index + 1); IRNode dimension = dimensions.get(index);
 			IRNode value = self.nativeSnapshotPath(path, arguments.get(0), statements, failure);
 			statements.push(IRNode.variableDeclaration(self.cTypes.lower(path.valueType), dimension.name, value));
@@ -2646,15 +2644,15 @@ class DeclarationLowerer {
 
 	private void nativeRecordSnapshot(Node declaration, FeNativeRecordSnapshot snapshot, Vector<IRNode> arguments, Vector<IRNode> statements, Vector<Vector<IRNode>> releases, Vector<IRNode> cleanup) {
 		Vector<IRNode> failure = [];
-		for (int index = releases.len - 1; index >= 0; index--) { failure.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { failure.extend(releases.get(index)); }
 		failure.extend(cleanup); failure.push(IRNode.returnStatement(IRNode.literal("NULL")));
-		if (!snapshot.byteField.isEmpty() || snapshot.strings.len > 0) { statements.push(IRNode.ifStatement(IRNode.binary(arguments.get(1), "<", IRNode.literal("0")), IRNode.block(failure), null)); }
+		if (!snapshot.byteField.isEmpty() || snapshot.strings.length > 0) { statements.push(IRNode.ifStatement(IRNode.binary(arguments.get(1), "<", IRNode.literal("0")), IRNode.block(failure), null)); }
 		if (snapshot.guardPath != null) {
 			IRNode guard = self.nativeSnapshotPath(snapshot.guardPath, arguments.get(0), statements, failure);
 			statements.push(IRNode.ifStatement(IRNode.binary(guard, "!=", IRNode.variable(snapshot.guardConstant)), IRNode.block(failure), null));
 		}
 		Vector<IRNode> values = [];
-		for index in range(snapshot.paths.len) {
+		for index in range(snapshot.paths.length) {
 			FeNativeRecordPath path = snapshot.paths.get(index);
 			IRNode value = self.nativeSnapshotPath(path, arguments.get(0), statements, failure);
 			string name = f"__btrc_snapshot_field_{index}";
@@ -2664,7 +2662,7 @@ class DeclarationLowerer {
 		if (!snapshot.byteField.isEmpty()) { plane = snapshot.byteSpan ? self.nativeSnapshotSpan(snapshot.bytePaths, arguments, statements, failure) : self.nativeSnapshotPlane(snapshot.bytePaths, arguments, statements, failure); }
 		var stringNames = snapshot.strings.keys(); stringNames.sortBy((string left, string right) => Strings.lessThan(left, right));
 		Vector<IRNode> pointers = []; Vector<IRNode> lengths = [];
-		for index in range(stringNames.len) {
+		for index in range(stringNames.length) {
 			IRNode value = self.nativeSnapshotPath(snapshot.strings.get(stringNames.get(index)), arguments.get(0), statements, failure);
 			IRNode pointer = IRNode.variable(f"__btrc_snapshot_string_{index}"); IRNode length = IRNode.variable(f"__btrc_snapshot_length_{index}");
 			pointers.push(pointer); lengths.push(length);
@@ -2681,9 +2679,9 @@ class DeclarationLowerer {
 		IRNode owner = IRNode.variable("__btrc_snapshot_result");
 		IRNode slot = IRNode.variableDeclaration(self.cTypes.lower(declaration.returnType), owner.name, IRNode.call(snapshot.resultName + "_new", noArguments));
 		statements.extend([slot, IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(slot, self.managedValues.runtimeType(declaration.returnType)))]);
-		for index in range(snapshot.fields.len) { statements.push(IRNode.assignment(IRNode.fieldAccess(owner, snapshot.fields.get(index).name, true), values.get(index))); }
+		for index in range(snapshot.fields.length) { statements.push(IRNode.assignment(IRNode.fieldAccess(owner, snapshot.fields.get(index).name, true), values.get(index))); }
 
-		for index in range(stringNames.len) {
+		for index in range(stringNames.length) {
 			IRNode field = IRNode.fieldAccess(owner, stringNames.get(index), true); IRNode pointer = pointers.get(index); IRNode length = lengths.get(index);
 			statements.push(IRNode.ifStatement(IRNode.binary(pointer, "!=", IRNode.literal("NULL")), IRNode.block([
 				IRNode.assignment(field, IRNode.call("__btrc_string_alloc", [IRNode.cast("int", length)])),
@@ -2694,7 +2692,7 @@ class DeclarationLowerer {
 			var bytesType = Node(); bytesType.kind = NK_TYPE_EXPR; bytesType.base = "Bytes"; bytesType.pointerDepth = 1;
 			statements.push(IRNode.expressionStatement(self.managedLifetime.replaceEdge(IRNode.fieldAccess(owner, snapshot.byteField, true), IRNode.call("Bytes_fromRaw", [IRNode.cast("char*", plane.get(0)), IRNode.cast("int", plane.get(1))]), bytesType, owner, true)));
 		}
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.extend(cleanup); statements.push(IRNode.returnStatement(owner));
 	}
 
@@ -2721,7 +2719,7 @@ class DeclarationLowerer {
 			IRNode validPointer = IRNode.binary(IRNode.binary(pointer, "!=", IRNode.literal("NULL")), "||", IRNode.binary(length, "==", IRNode.literal("0")));
 			statements.push(IRNode.ifStatement(IRNode.binary(bounded, "&&", validPointer), IRNode.block([IRNode.assignment(result, IRNode.call("Bytes_fromRaw", [IRNode.cast("char*", pointer), length]))]), null));
 		}
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.extend(cleanup); statements.push(IRNode.returnStatement(result));
 	}
 
@@ -2743,7 +2741,7 @@ class DeclarationLowerer {
 			callArguments.insert(output.parameterIndex, IRNode.addressOf(interfaceSlot));
 			statements.push(IRNode.assignment(IRNode.fieldAccess(owner, "status", true), IRNode.call(declaration.name, callArguments)));
 			statements.push(IRNode.assignment(child, IRNode.cast("struct __btrc_native_" + output.resource + "*", IRNode.call("__btrc_com_" + output.resource + "_adopt", [interfaceSlot]))));
-			for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+			for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 			statements.extend(cleanup); statements.push(IRNode.returnStatement(owner));
 			return;
 		}
@@ -2761,7 +2759,7 @@ class DeclarationLowerer {
 			tail = IRNode.variable(offsetNames.get(0));
 			Vector<IRNode> nativeArguments = [];
 			int visible = 0;
-			for index in range(arguments.len + 2) {
+			for index in range(arguments.length + 2) {
 				if (index == output.parameterIndex) { nativeArguments.push(IRNode.addressOf(native)); }
 				else if (index == offset.parameterIndex) { nativeArguments.push(IRNode.addressOf(tail)); }
 				else {
@@ -2791,7 +2789,7 @@ class DeclarationLowerer {
 		statements.push(IRNode.ifStatement(IRNode.binary(native, "==", IRNode.literal("NULL")), IRNode.block([
 			IRNode.expressionStatement(IRNode.call("__btrc_native_" + output.resource + "_release", [child])), IRNode.assignment(child, IRNode.literal("NULL"))
 		]), null));
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.extend(cleanup); statements.push(IRNode.returnStatement(owner));
 	}
 
@@ -2804,7 +2802,7 @@ class DeclarationLowerer {
 		IRNode invalid = self.nativeNullGuard(IRNode.literal("NULL"), f"Native call {declaration.name}: invalid copied input span");
 		((IRControlPayload)invalid.payload).condition = IRNode.binary(IRNode.binary(IRNode.cast("uintmax_t", length), ">", IRNode.cast("uintmax_t", IRNode.variable("SIZE_MAX"))), "||", IRNode.binary(IRNode.binary(length, "!=", IRNode.literal("0")), "&&", IRNode.binary(source, "==", IRNode.literal("NULL"))));
 		Vector<IRNode> nativeArguments = [];
-		for index in range(arguments.len) { nativeArguments.push(index == shape.ownerIndex ? IRNode.fieldAccess(owner, "value", true) : index == shape.inputIndex ? backing : arguments.get(index)); }
+		for index in range(arguments.length) { nativeArguments.push(index == shape.ownerIndex ? IRNode.fieldAccess(owner, "value", true) : index == shape.inputIndex ? backing : arguments.get(index)); }
 		statements.extend([
 			IRNode.variableDeclaration("bool", calledName, IRNode.literal("false")), invalid,
 			IRNode.assignment(backing, IRNode.call("calloc", [IRNode.literal("1"), IRNode.ternary(IRNode.binary(length, "==", IRNode.literal("0")), IRNode.literal("1"), length)])),
@@ -2813,7 +2811,7 @@ class DeclarationLowerer {
 			IRNode.expressionStatement(IRNode.call(declaration.name, nativeArguments)), IRNode.assignment(IRNode.fieldAccess(owner, "inputAttached", true), IRNode.literal("true")), IRNode.assignment(called, IRNode.literal("true"))
 		]), null)
 		]);
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.extend(cleanup); statements.push(IRNode.returnStatement(called));
 	}
 
@@ -2836,7 +2834,7 @@ class DeclarationLowerer {
 		]);
 		Vector<IRNode> nativeArguments = [];
 		int visible = 0;
-		for index in range(arguments.len + 1) {
+		for index in range(arguments.length + 1) {
 			if (index == output.parameterIndex) { nativeArguments.push(storage); }
 			else { nativeArguments.push(arguments.get(visible)); visible++; }
 		}
@@ -2884,7 +2882,7 @@ class DeclarationLowerer {
 		]);
 		Vector<IRNode> nativeArguments = [];
 		int visible = 0;
-		for index in range(arguments.len + 2) {
+		for index in range(arguments.length + 2) {
 			if (index == output.parameterIndex) { nativeArguments.push(IRNode.cast("void*", IRNode.addressOf(value))); }
 			else if (index == sized.sizeIndex) { nativeArguments.push(IRNode.cast(self.cTypes.lower(sized.sizeType) + "*", IRNode.addressOf(size))); }
 			else { nativeArguments.push(arguments.get(visible)); visible++; }
@@ -2896,7 +2894,7 @@ class DeclarationLowerer {
 			IRNode.assignment(IRNode.fieldAccess(owner, "value", true), IRNode.cast(self.cTypes.lower(valueType), value)),
 			IRNode.assignment(value, IRNode.literal("NULL"))
 		]);
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.extend(cleanup); statements.push(IRNode.returnStatement(owner));
 	}
 
@@ -2904,7 +2902,7 @@ class DeclarationLowerer {
 		string prefix = "__btrc_unique_" + declaration.returnType.base;
 		string name = "__btrc_unique_result";
 		while (parameterNames.has(name)) { name = name + "_"; }
-		if (cleanup.len == 0) { cleanup.push(self.nativeCleanupScope(parameterNames, statements)); }
+		if (cleanup.length == 0) { cleanup.push(self.nativeCleanupScope(parameterNames, statements)); }
 		Vector<IRNode> noArguments = [];
 		IRNode slot = IRNode.variableDeclaration(self.cTypes.lower(declaration.returnType), name, IRNode.call(prefix + "_new", noArguments));
 		IRNode result = IRNode.variable(name);
@@ -2915,14 +2913,14 @@ class DeclarationLowerer {
 		statements.push(IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block([
 			IRNode.expressionStatement(IRNode.call("__btrc_native_" + declaration.returnType.base + "_release", [result])), IRNode.assignment(result, IRNode.literal("NULL"))
 		]), null));
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		if (!declaration.returnType.isNullable) { statements.push(self.nativeNullGuard(result, f"Native call {declaration.name}: null result")); }
 		statements.extend(cleanup); statements.push(IRNode.returnStatement(result));
 	}
 
 	private IRNode nativeRecordInput(FeNativeRecordInput projection, IRNode value, Vector<IRNode> locals, Vector<IRNode> statements, string callName, string path, Map<string, bool> parameterNames, Map<string, FeNativeRecordInput> recordTypes, Vector<Vector<IRNode>> releases, string prefix = "", bool byValue = false) {
 		/* Declare nested SDK storage at adapter scope, outside conditional initialization. */
-		string name = f"__btrc_record_input_{locals.len}";
+		string name = f"__btrc_record_input_{locals.length}";
 		while (parameterNames.has(name)) { name = name + "_"; }
 		IRNode native = IRNode.variable(name);
 		locals.push(IRNode.variableDeclaration(projection.nativeSpelling, name, IRNode.initializerList([IRNode.literal("0")])));
@@ -2934,7 +2932,7 @@ class DeclarationLowerer {
 			string fieldPath = path + "." + field.name;
 			if ((!field.record.isEmpty() || field.managed()) && !field.valueType.isNullable) { assignments.push(self.nativeNullGuard(source, f"Native call {callName}: null input {fieldPath}", false)); }
 			if (!field.record.isEmpty()) { source = self.nativeRecordInput(recordTypes.get(field.record), source, locals, assignments, callName, fieldPath, parameterNames, recordTypes, releases, field.prefix, field.byValue); }
-			else if (field.managed()) { source = self.emitNativeLease(parameterNames.len + locals.len, self.nativeInputMemberType(projection.inputName(), field.name), source, parameterNames, assignments, releases, false, locals); source = IRNode.cast(field.resourceType.isEmpty() ? "void*" : field.resourceType, source); }
+			else if (field.managed()) { source = self.emitNativeLease(parameterNames.length + locals.length, self.nativeInputMemberType(projection.inputName(), field.name), source, parameterNames, assignments, releases, false, locals); source = IRNode.cast(field.resourceType.isEmpty() ? "void*" : field.resourceType, source); }
 			assignments.push(IRNode.assignment(target, source));
 		}
 		statements.push(IRNode.ifStatement(IRNode.binary(value, "!=", IRNode.literal("NULL")), IRNode.block(assignments), null));
@@ -3082,19 +3080,19 @@ class DeclarationLowerer {
 		self.emitObjectiveCDowncast(imported, module, native);
 		for method in imported.declaration.members() {
 			var contract = imported.methods.get(method.name);
-			if (contract.callbacks.len > 0 && contract.callbacks.get(0).oneShot) {
+			if (contract.callbacks.length > 0 && contract.callbacks.get(0).oneShot) {
 				self.emitOneShotObjectiveCAdapter(imported, method, contract, module, native);
 				continue;
 			}
-			if (contract.callbacks.len > 0 && contract.callbacks.get(0).scopedSuper) {
+			if (contract.callbacks.length > 0 && contract.callbacks.get(0).scopedSuper) {
 				self.emitScopedSuperAdapter(imported, method, contract, module, native);
 				continue;
 			}
-			if (contract.callbacks.len > 0 && !contract.callbacks.get(0).instantiatedScope.isEmpty()) {
+			if (contract.callbacks.length > 0 && !contract.callbacks.get(0).instantiatedScope.isEmpty()) {
 				self.emitInstanceInstantiatedAdapter(imported, method, contract, module, native);
 				continue;
 			}
-			if (contract.callbacks.len > 0 && contract.callbacks.get(0).unregister != null) {
+			if (contract.callbacks.length > 0 && contract.callbacks.get(0).unregister != null) {
 				self.emitStoredObjectiveCAdapter(imported, method, contract, module, native);
 				continue;
 			}
@@ -3123,7 +3121,7 @@ class DeclarationLowerer {
 				arguments.push(IRNode.variable("self"));
 				receiver = IRNode.cast(self.objectiveCObjectType(imported.declaration.name), IRNode.variable("self"), "borrow");
 			}
-			for index in range(method.params().len) {
+			for index in range(method.params().length) {
 				Node parameter = method.params().get(index);
 				var lowered = self.cTypes.lowerParameter(parameter);
 				wrapper.params.push(lowered);
@@ -3141,7 +3139,7 @@ class DeclarationLowerer {
 					((IRNativePayload)block.payload).targetType = callback.nativeReturn;
 					((IRNativePayload)block.payload).params = [];
 					Vector<IRNode> forwarded = [];
-					for position in range(callback.nativeParameters.len) {
+					for position in range(callback.nativeParameters.length) {
 						string localName = f"__btrc_block_value{position}";
 						((IRNativePayload)block.payload).params.push(IRParam(callback.nativeParameters.get(position), localName));
 						Node valueType = valueTypes.get(position);
@@ -3171,9 +3169,9 @@ class DeclarationLowerer {
 				string outputType = self.managedValues.isNative(method.returnType) ? wrapper.returnType + " volatile" : wrapper.returnType;
 				adapter.params.push(IRParam(outputType + "*", "nativeResult"));
 			}
-			if (contract.errorOutputs.len > 0) { adapter.params.push(IRParam("char*", "nativeMessage")); }
+			if (contract.errorOutputs.length > 0) { adapter.params.push(IRParam("char*", "nativeMessage")); }
 			Vector<IRNode> body = [];
-			if (contract.errorOutputs.len > 0) { body = self.objectiveCErrorCall(native, message, method, wrapper.returnType, recordReturn, returnsValue); }
+			if (contract.errorOutputs.length > 0) { body = self.objectiveCErrorCall(native, message, method, wrapper.returnType, recordReturn, returnsValue); }
 			else {
 				if (self.managedValues.isNative(method.returnType)) { message = IRNode.cast(wrapper.returnType, message, "retain"); }
 				if (recordReturn) {
@@ -3199,10 +3197,10 @@ class DeclarationLowerer {
 				callArguments.push(IRNode.addressOf(result));
 			}
 			IRNode errorMessage = IRNode.variable("nativeMessage");
-			if (contract.errorOutputs.len > 0) { statements.push(IRNode.arrayDeclaration("char", "nativeMessage", IRNode.literal("1024"), null)); }
+			if (contract.errorOutputs.length > 0) { statements.push(IRNode.arrayDeclaration("char", "nativeMessage", IRNode.literal("1024"), null)); }
 			self.context.referenceHelper("__btrc_throw");
 			if (!classFactory) { statements.push(self.objectiveCNullGuard(IRNode.variable("self"), "Objective-C call " + descriptor.name + ": null argument self")); }
-			for index in range(method.params().len) {
+			for index in range(method.params().length) {
 				Node parameter = method.params().get(index);
 				if (callbacks.has(index) || ((parameter.type.pointerDepth > 0 || self.managedValues.isNative(parameter.type)) && !parameter.type.isNullable)) { statements.push(self.objectiveCNullGuard(IRNode.variable(parameter.name), "Objective-C call " + descriptor.name + ": null argument " + parameter.name)); }
 			}
@@ -3219,14 +3217,14 @@ class DeclarationLowerer {
 			for parameter in wrapper.params { parameterNames.put(parameter.name, true); }
 			Vector<Vector<IRNode>> releases = [];
 			Vector<IRNode> cleanup = [];
-			for index in range(argumentTypes.len) {
+			for index in range(argumentTypes.length) {
 				Node valueType = argumentTypes.get(index);
 				if (!self.managedValues.isNative(valueType) && !callbacks.has(index - offset)) { continue; }
-				if (cleanup.len == 0) { cleanup.push(self.nativeCleanupScope(parameterNames, statements)); }
+				if (cleanup.length == 0) { cleanup.push(self.nativeCleanupScope(parameterNames, statements)); }
 				callArguments.set(index, self.emitNativeLease(index, valueType, callArguments.get(index), parameterNames, statements, releases));
 			}
 			Vector<IRNode> expanded = [];
-			for index in range(arguments.len) {
+			for index in range(arguments.length) {
 				if (callbacks.has(index - offset)) { expanded.extend(self.emitNativeCallbackContext(name, callbacks.get(index - offset), callArguments.get(index), parameterNames, statements, module)); }
 				else { expanded.push(callArguments.get(index)); }
 			}
@@ -3234,7 +3232,7 @@ class DeclarationLowerer {
 			IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal("\"Objective-C exception in " + descriptor.name + "\"")]);
 			((IRCallPayload)failure.payload).neverReturns = true;
 			IRNode adapterCall = IRNode.call(adapter.name, expanded);
-			if (contract.errorOutputs.len > 0) {
+			if (contract.errorOutputs.length > 0) {
 				/* A non-nil NSError is a BTRC exception, thrown after the
 				 * adapter's pool has drained; leases unwind as the throw runs. */
 				expanded.push(errorMessage);
@@ -3246,9 +3244,9 @@ class DeclarationLowerer {
 				adapterCall = IRNode.variable("nativeStatus");
 			}
 			statements.push(IRNode.ifStatement(adapterCall, IRNode.block([IRNode.expressionStatement(failure)]), null));
-			if (releases.len > 0 && self.managedValues.isNative(method.returnType)) { statements.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(statements.get(0), self.managedValues.runtimeType(method.returnType)))); }
-			for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
-			if (contract.callbacks.len > 0) { statements.push(IRNode.expressionStatement(self.managedLifetime.flushCycles())); }
+			if (releases.length > 0 && self.managedValues.isNative(method.returnType)) { statements.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(statements.get(0), self.managedValues.runtimeType(method.returnType)))); }
+			for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+			if (contract.callbacks.length > 0) { statements.push(IRNode.expressionStatement(self.managedLifetime.flushCycles())); }
 			statements.extend(cleanup);
 			if (returnsValue) {
 				if (self.managedValues.isNative(method.returnType) && !method.returnType.isNullable) { statements.push(self.objectiveCNullGuard(result, "Objective-C call " + descriptor.name + ": null result")); }
@@ -3326,7 +3324,7 @@ class DeclarationLowerer {
 		];
 		Vector<string> messages = ["null data with nonempty length", "byte length exceeds BTRC string range", "embedded NUL cannot be represented as a BTRC string"];
 		Vector<IRNode> body = [];
-		for position in range(conditions.len) {
+		for position in range(conditions.length) {
 			IRNode guard = self.nativeNullGuard(data, "Native string view: " + messages.get(position));
 			((IRControlPayload)guard.payload).condition = conditions.get(position);
 			body.push(guard);
@@ -3345,7 +3343,7 @@ class DeclarationLowerer {
 		bool returnsValue = thunk.returnType != "void";
 		thunk.isStatic = true;
 		Map<string, bool> parameterNames = {};
-		for index in range(valueTypes.len) {
+		for index in range(valueTypes.length) {
 			string name = f"argument{index}";
 			string parameterType = callback.stringArguments.has(index) ? callback.stringArguments.get(index).nativeSpelling : callback.ownedArguments.contains(index) ? callback.parameters.get(index).base : self.cTypes.lower(valueTypes.get(index));
 			thunk.params.push(IRParam(parameterType, name));
@@ -3377,9 +3375,9 @@ class DeclarationLowerer {
 		}
 		Vector<IRNode> arguments = [receiver];
 		Vector<Vector<IRNode>> releases = [];
-		for index in range(valueTypes.len) {
+		for index in range(valueTypes.length) {
 			if (callback.isContext(index)) { continue; }
-			int argumentIndex = arguments.len - 1;
+			int argumentIndex = arguments.length - 1;
 			Node valueType = valueTypes.get(index);
 			IRNode value = IRNode.variable(thunk.params.get(index).name);
 			if (callback.stringArguments.has(index)) {
@@ -3399,7 +3397,7 @@ class DeclarationLowerer {
 			returnsValue ? IRNode.assignment(IRNode.variable("result"), invocation) : IRNode.expressionStatement(invocation),
 			IRNode.expressionStatement(IRNode.call(contextSymbol + "_leave", [context]))
 		]), null));
-		for (int index = releases.len - 1; index >= 0; index--) { body.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
 		self.releaseStoredLocal(receiver, receiverType, body);
 		if (callback.oneShot) { body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_complete", [context]))); }
 		if (consumeNativeClaim) { body.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType))); }
@@ -3427,7 +3425,7 @@ class DeclarationLowerer {
 		Vector<IRNode> body = [];
 		IRNode cleanup = self.nativeCleanupScope(parameterNames, body);
 		Vector<Vector<IRNode>> releases = [];
-		for index in range(declaration.params().len) {
+		for index in range(declaration.params().length) {
 			Node parameter = declaration.params().get(index);
 			if (contract.nonnullParameters.get(index)) { body.push(self.nativeNullGuard(arguments.get(index), f"Native call {declaration.name}: null {parameter.name}", false)); }
 			if (self.analyzed.classTable.has(parameter.type.base) || self.analyzed.interfaceTable.has(parameter.type.base) || self.analyzed.genericClassTable.has(parameter.type.base)) { arguments.set(index, self.emitNativeLease(index, parameter.type, arguments.get(index), parameterNames, body, releases)); }
@@ -3438,19 +3436,19 @@ class DeclarationLowerer {
 			receiver = IRNode.fieldAccess(receiver, callback.field, true);
 			body.push(self.nativeNullGuard(receiver, f"Native call {declaration.name}: null callback {callback.field}", false));
 			Node inputType = declaration.params().get(receiverIndex).type;
-			receiver = self.emitNativeLease(arguments.len, self.nativeInputMemberType(inputType.base, callback.field), receiver, parameterNames, body, releases);
+			receiver = self.emitNativeLease(arguments.length, self.nativeInputMemberType(inputType.base, callback.field), receiver, parameterNames, body, releases);
 		}
 		Vector<IRNode> locals = [];
-		for index in range(contract.recordInputs.len) {
+		for index in range(contract.recordInputs.length) {
 			var projection = contract.recordInputs.get(index);
 			if (projection != null) { arguments.set(index, self.nativeRecordInput(projection, arguments.get(index), locals, body, declaration.name, declaration.params().get(index).name, parameterNames, contract.recordTypes, releases)); }
 		}
 		locals.extend(body);
 		body = locals;
-		for index in range(contract.resourceParameters.len) { if (!contract.resourceParameters.get(index).isEmpty()) { arguments.set(index, IRNode.cast(contract.resourceParameters.get(index), arguments.get(index))); } }
+		for index in range(contract.resourceParameters.length) { if (!contract.resourceParameters.get(index).isEmpty()) { arguments.set(index, IRNode.cast(contract.resourceParameters.get(index), arguments.get(index))); } }
 		Vector<IRNode> nativeArguments = [];
 		int visible = 0;
-		for index in range(arguments.len - 1 + (callback.contextIndex >= 0 ? 1 : 0)) {
+		for index in range(arguments.length - 1 + (callback.contextIndex >= 0 ? 1 : 0)) {
 			if (index == callback.contextIndex) { nativeArguments.push(IRNode.literal("NULL")); }
 			else { nativeArguments.push(arguments.get(visible)); visible++; }
 		}
@@ -3470,7 +3468,7 @@ class DeclarationLowerer {
 			body.push(resultSlot);
 			body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(resultSlot, self.managedValues.runtimeType(declaration.returnType))));
 		}
-		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_activate", [context, arguments.get(arguments.len - 1)])));
+		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_activate", [context, arguments.get(arguments.length - 1)])));
 		body.push(IRNode.expressionStatement(self.managedLifetime.retainValue(context, contextType)));
 		if (!callback.field.isEmpty()) {
 			IRNode descriptor = nativeArguments.get(callback.parameterIndex);
@@ -3486,7 +3484,7 @@ class DeclarationLowerer {
 		} else { body.push(IRNode.expressionStatement(nativeCall)); }
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [context])));
 		if (returnsValue) { self.releaseStoredLocal(context, contextType, body); }
-		for (int index = releases.len - 1; index >= 0; index--) { body.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
 		body.push(cleanup);
 		body.push(IRNode.returnStatement(result));
 		adapter.body = IRNode.block(body);
@@ -3533,7 +3531,7 @@ class DeclarationLowerer {
 			parameters.push(lowered);
 			parameterNames.put(lowered.name, true);
 		}
-		int nativeCount = parameters.len - 1 + callback.registrationContexts.len;
+		int nativeCount = parameters.length - 1 + callback.registrationContexts.length;
 		Vector<int> visible = [];
 		for index in range(nativeCount) { if (!callback.registrationContexts.contains(index)) { visible.push(index); } }
 		string holderName = prefix + "_holder";
@@ -3541,7 +3539,7 @@ class DeclarationLowerer {
 		Vector<int> captured = [];
 		for argument in callback.unregisterArguments {
 			if (!argument.startsWith("captured:")) { continue; }
-			int source = Strings.toInt(argument.substring(9, argument.length() - 9));
+			int source = Strings.toInt(argument.substring(9, argument.length - 9));
 			if (!captured.contains(source)) { captured.push(source); }
 		}
 		var holderDefinition = IRStructDef();
@@ -3572,7 +3570,7 @@ class DeclarationLowerer {
 		for argument in callback.unregisterArguments {
 			if (argument == "callback") { unregisterArguments.push(IRNode.functionReference(invoke)); }
 			else if (argument == "context") { unregisterArguments.push(self.storedContextArgument(callback, IRNode.fieldAccess(holder, "context", true))); }
-			else { unregisterArguments.push(IRNode.fieldAccess(holder, "captured" + argument.substring(9, argument.length() - 9), true)); }
+			else { unregisterArguments.push(IRNode.fieldAccess(holder, "captured" + argument.substring(9, argument.length - 9), true)); }
 		}
 		IRNode unregisterCall = IRNode.call(nativeUnregister.name, unregisterArguments);
 		var unregister = IRFunction();
@@ -3608,12 +3606,12 @@ class DeclarationLowerer {
 		Vector<IRNode> arguments = [];
 		for parameter in parameters { arguments.push(IRNode.variable(parameter.name)); }
 		Vector<Vector<IRNode>> releases = [];
-		for index in range(declaration.params().len) {
+		for index in range(declaration.params().length) {
 			Node parameter = declaration.params().get(index);
 			if (contract.nonnullParameters.get(index)) { body.push(self.nativeNullGuard(arguments.get(index), f"Native call {declaration.name}: null {parameter.name}", false)); }
 			if (self.analyzed.classTable.has(parameter.type.base) || self.analyzed.interfaceTable.has(parameter.type.base) || self.analyzed.genericClassTable.has(parameter.type.base)) { arguments.set(index, self.emitNativeLease(index, parameter.type, arguments.get(index), parameterNames, body, releases)); }
 		}
-		IRNode scope = arguments.get(arguments.len - 1);
+		IRNode scope = arguments.get(arguments.length - 1);
 		IRNode receiver = arguments.get(visible.indexOf(callback.parameterIndex));
 		self.context.referenceHelper("__btrc_safe_calloc");
 		body.push(IRNode.variableDeclaration(holderType, "holder", IRNode.cast(holderType, IRNode.call("__btrc_safe_calloc", [IRNode.literal("1"), IRNode.sizeofType("struct " + holderName)]))));
@@ -3644,7 +3642,7 @@ class DeclarationLowerer {
 		} else { body.push(IRNode.expressionStatement(registration)); }
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [context, token])));
 		self.releaseStoredLocal(token, tokenType, body);
-		for (int index = releases.len - 1; index >= 0; index--) { body.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
 		body.push(cleanup);
 		body.push(IRNode.returnStatement(context));
 		adapter.body = IRNode.block(body);
@@ -3701,7 +3699,7 @@ class DeclarationLowerer {
 		adapter.returnType = "int";
 		if (offset != 0) { adapter.params.push(wrapper.params.get(0)); }
 		Vector<IRNode> nativeArguments = [];
-		for index in range(method.params().len - 1) {
+		for index in range(method.params().length - 1) {
 			IRParam parameter = wrapper.params.get(index + offset);
 			if (index == callback.parameterIndex) {
 				adapter.params.extend([IRParam(invocation.name, "invoke"), IRParam("void*", "context"), IRParam(lifetime.name, "retainContext"), IRParam(lifetime.name, "releaseContext")]);
@@ -3709,7 +3707,7 @@ class DeclarationLowerer {
 				((IRNativePayload)block.payload).targetType = "void";
 				((IRNativePayload)block.payload).params = [];
 				Vector<IRNode> arguments = [];
-				for position in range(callback.nativeParameters.len) {
+				for position in range(callback.nativeParameters.length) {
 					string localName = f"value{position}";
 					((IRNativePayload)block.payload).params.push(IRParam(callback.nativeParameters.get(position), localName));
 					Node valueType = values.get(position);
@@ -3748,7 +3746,7 @@ class DeclarationLowerer {
 		IRNode cleanup = self.nativeCleanupScope(parameterNames, body);
 		Vector<IRNode> arguments = [];
 		Vector<Vector<IRNode>> releases = [];
-		for index in range(wrapper.params.len) {
+		for index in range(wrapper.params.length) {
 			IRParam parameter = wrapper.params.get(index);
 			Node valueType = parameterTypes.get(index);
 			IRNode value = IRNode.variable(parameter.name);
@@ -3762,9 +3760,9 @@ class DeclarationLowerer {
 		IRNode contextSlot = IRNode.variableDeclaration(contextC, "context", IRNode.call(contextSymbol + "_new", [arguments.get(callback.parameterIndex + offset)]));
 		body.push(contextSlot);
 		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(contextSlot, self.managedValues.runtimeType(contextType))));
-		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_activate", [context, arguments.get(arguments.len - 1)])));
+		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_activate", [context, arguments.get(arguments.length - 1)])));
 		Vector<IRNode> adapterArguments = [];
-		for index in range(arguments.len - 1) {
+		for index in range(arguments.length - 1) {
 			if (index == callback.parameterIndex + offset) {
 				adapterArguments.extend([IRNode.functionReference(invoke), IRNode.cast("void*", context), IRNode.functionReference(prefix + "_retain"), IRNode.functionReference(prefix + "_release")]);
 			} else { adapterArguments.push(arguments.get(index)); }
@@ -3772,7 +3770,7 @@ class DeclarationLowerer {
 		body.push(IRNode.variableDeclaration("int", "activationStatus", IRNode.call(prefix, adapterArguments)));
 		body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable("activationStatus"), "!=", IRNode.literal("0")), self.storedActivationFailure(callback, contextSymbol, context, f"One-shot {descriptor.name}: activation failed before publication"), null));
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [context])));
-		for (int index = releases.len - 1; index >= 0; index--) { body.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
 		body.push(cleanup);
 		body.push(IRNode.returnStatement(context));
 		wrapper.body = IRNode.block(body);
@@ -3780,10 +3778,10 @@ class DeclarationLowerer {
 	}
 
 	private string emitStoredDelegateHolder(FeNativeCallbackProjection callback, IRModule native, Vector<IRFunctionPointerTypedef> invocations, Vector<Vector<Node>> callbackTypes) {
-		var holder = native.objectiveCClasses.get(native.objectiveCClasses.len - 1);
+		var holder = native.objectiveCClasses.get(native.objectiveCClasses.length - 1);
 		holder.protocols = [callback.delegateProtocol];
 		var configure = holder.methods.get(0);
-		for index in range(callback.delegateMethods.len) {
+		for index in range(callback.delegateMethods.length) {
 			var method = callback.delegateMethods.get(index);
 			var invocation = invocations.get(index);
 			var valueTypes = callbackTypes.get(index);
@@ -3794,7 +3792,7 @@ class DeclarationLowerer {
 			holder.fields.push(IRStructField(invocation.name, field));
 			Vector<IRParam> parameters = [];
 			Vector<IRNode> arguments = [];
-			for position in range(method.nativeParameters.len) {
+			for position in range(method.nativeParameters.length) {
 				string name = f"argument{position}";
 				parameters.push(IRParam(method.nativeParameters.get(position), name));
 				Node valueType = valueTypes.get(position);
@@ -3816,7 +3814,7 @@ class DeclarationLowerer {
 	 * action's holder also keeps the registration values its remove call
 	 * repeats, read back through btrcCaptured<i>. */
 	private string emitStoredActionHolder(IRModule native, string invocationType, Vector<string> capturedTypes) {
-		var holder = native.objectiveCClasses.get(native.objectiveCClasses.len - 1);
+		var holder = native.objectiveCClasses.get(native.objectiveCClasses.length - 1);
 		var configure = holder.methods.get(0);
 		configure.selector = configure.selector + "invoke:source:";
 		configure.params.extend([IRParam(invocationType, "invoke"), IRParam("id", "source")]);
@@ -3825,7 +3823,7 @@ class DeclarationLowerer {
 			IRNode.assignment(IRNode.variable("_invoke"), IRNode.variable("invoke")),
 			IRNode.assignment(IRNode.variable("_source"), IRNode.variable("source"))
 		]);
-		for index in range(capturedTypes.len) {
+		for index in range(capturedTypes.length) {
 			string capturedType = capturedTypes.get(index);
 			configure.selector = configure.selector + f"captured{index}:";
 			configure.params.push(IRParam(capturedType, f"captured{index}"));
@@ -3883,7 +3881,7 @@ class DeclarationLowerer {
 		Node contextType = method.returnType;
 		string contextSymbol = TypeIdentity.mangleGenericSymbol(contextType.base, contextType.genericArgs());
 		Node tokenType = contextType.genericArgs().get(1);
-		bool paired = cancellation.signature.parameters.len > 0 && !cancellation.classMethod;
+		bool paired = cancellation.signature.parameters.length > 0 && !cancellation.classMethod;
 		Node nativeTokenType = paired ? tokenType.genericArgs().get(1) : tokenType;
 		string nativeTokenC = self.cTypes.lower(nativeTokenType);
 		string tokenSymbol = TypeIdentity.mangleGenericSymbol(tokenType.base, tokenType.genericArgs());
@@ -3898,7 +3896,7 @@ class DeclarationLowerer {
 		Vector<string> invokers = [];
 		Vector<Vector<Node>> callbackTypes = [];
 		Vector<IRFunctionPointerTypedef> definitions = [lifetime];
-		for index in range(projections.len) {
+		for index in range(projections.length) {
 			var projection = projections.get(index);
 			invokers.push(self.emitStoredContextInvoker(f"{prefix}_{index}", projection, contextType, contextSymbol, module));
 			var values = self.nativeCallbackTypes(projection);
@@ -3949,7 +3947,7 @@ class DeclarationLowerer {
 		if (control) {
 			IRNode storedHolder = IRNode.cast(holderName + "*", token, "borrow");
 			unregisterArguments = [];
-			for position in range(cancellation.signature.parameters.len) {
+			for position in range(cancellation.signature.parameters.length) {
 				if (position == callback.parameterIndex) { unregisterArguments.push(IRNode.cast("id", token, "borrow")); }
 				else if (position == callback.controlActionIndex) { unregisterArguments.push(IRNode.objectiveCSelector("btrcInvoke:")); }
 				else {
@@ -3982,7 +3980,7 @@ class DeclarationLowerer {
 			unregisterValues = [];
 			Vector<string> accessors = ["source", "value"];
 			Vector<Node> accessorTypes = [sourceType, nativeTokenType];
-			for index in range(accessors.len) {
+			for index in range(accessors.length) {
 				string accessor = accessors.get(index);
 				Node valueType = accessorTypes.get(index);
 				IRNode slot = IRNode.variableDeclaration(self.cTypes.lower(valueType), accessor, IRNode.call(tokenSymbol + "_" + accessor, [token]));
@@ -3995,7 +3993,7 @@ class DeclarationLowerer {
 			}
 		}
 		unregisterBody.push(IRNode.expressionStatement(IRNode.call(unregisterAdapter.name, unregisterValues)));
-		for (int index = unregisterReleases.len - 1; index >= 0; index--) { unregisterBody.extend(unregisterReleases.get(index)); }
+		for (int index = unregisterReleases.length - 1; index >= 0; index--) { unregisterBody.extend(unregisterReleases.get(index)); }
 		unregisterBody.extend([unregisterCleanup, IRNode.returnStatement(IRNode.literal("true"))]);
 		unregister.body = IRNode.block(unregisterBody);
 		self.appendFunction(unregister, module);
@@ -4020,10 +4018,10 @@ class DeclarationLowerer {
 			nativeReceiver = IRNode.cast(self.objectiveCObjectType(sourceType.base), IRNode.variable("self"), "borrow");
 		}
 		Vector<IRNode> nativeArguments = [];
-		for index in range(method.params().len - 1) {
+		for index in range(method.params().length - 1) {
 			IRParam parameter = wrapper.params.get(index + receiverOffset);
 			if (index == targetPosition) {
-				for position in range(invocations.len) { adapter.params.push(IRParam(invocations.get(position).name, f"invoke{position}")); }
+				for position in range(invocations.length) { adapter.params.push(IRParam(invocations.get(position).name, f"invoke{position}")); }
 				adapter.params.extend([IRParam("void*", "context"), IRParam(lifetime.name, "retainContext"), IRParam(lifetime.name, "releaseContext")]);
 				if (holderCallback) { nativeArguments.push(IRNode.variable("holder")); continue; }
 				var invocation = invocations.get(0);
@@ -4032,7 +4030,7 @@ class DeclarationLowerer {
 				((IRNativePayload)block.payload).targetType = callback.nativeReturn;
 				((IRNativePayload)block.payload).params = [];
 				Vector<IRNode> arguments = [];
-				for position in range(callback.nativeParameters.len) {
+				for position in range(callback.nativeParameters.length) {
 					string localName = f"value{position}";
 					((IRNativePayload)block.payload).params.push(IRParam(callback.nativeParameters.get(position), localName));
 					Node valueType = valueTypes.get(position);
@@ -4055,7 +4053,7 @@ class DeclarationLowerer {
 		adapter.params.push(IRParam(nativeTokenC + " volatile*", "nativeResult"));
 		IRNode holder = IRNode.variable("holder");
 		Vector<IRNode> configureArguments = [IRNode.variable("context"), IRNode.variable("retainContext"), IRNode.variable("releaseContext")];
-		if (holderCallback) { for index in range(invokers.len) { configureArguments.push(IRNode.variable(f"invoke{index}")); } }
+		if (holderCallback) { for index in range(invokers.length) { configureArguments.push(IRNode.variable(f"invoke{index}")); } }
 		if (action || control) { configureArguments.push(nativeReceiver); }
 		for position in callback.capturedPositions { configureArguments.push(IRNode.variable(wrapper.params.get(receiverOffset + position - (position > callback.controlActionIndex ? 1 : 0)).name)); }
 		Vector<IRNode> nativeBody = [];
@@ -4100,7 +4098,7 @@ class DeclarationLowerer {
 		}
 		Vector<IRNode> arguments = [];
 		Vector<Vector<IRNode>> releases = [];
-		for index in range(wrapper.params.len) {
+		for index in range(wrapper.params.length) {
 			IRParam parameter = wrapper.params.get(index);
 			Node valueType = parameterTypes.get(index);
 			IRNode value = IRNode.variable(parameter.name);
@@ -4120,13 +4118,13 @@ class DeclarationLowerer {
 		IRNode contextSlot = IRNode.variableDeclaration(contextC, "context", IRNode.call(contextSymbol + "_new", [arguments.get(targetPosition + receiverOffset), IRNode.functionReference(unregister.name)]));
 		body.push(contextSlot);
 		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(contextSlot, self.managedValues.runtimeType(contextType))));
-		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_activate", [context, arguments.get(arguments.len - 1)])));
+		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_activate", [context, arguments.get(arguments.length - 1)])));
 		IRNode result = IRNode.variable("nativeResult");
 		IRNode tokenSlot = IRNode.variableDeclaration(nativeTokenC, "nativeResult", IRNode.literal("NULL"));
 		body.push(tokenSlot);
 		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(tokenSlot, self.managedValues.runtimeType(nativeTokenType))));
 		Vector<IRNode> adapterArguments = [];
-		for index in range(arguments.len - 1) {
+		for index in range(arguments.length - 1) {
 			if (index == targetPosition + receiverOffset) {
 				for invoke in invokers { adapterArguments.push(IRNode.functionReference(invoke)); }
 				adapterArguments.extend([IRNode.cast("void*", context), IRNode.functionReference(prefix + "_retain"), IRNode.functionReference(prefix + "_release")]);
@@ -4148,7 +4146,7 @@ class DeclarationLowerer {
 		Vector<IRNode> releaseExpressions = self.managedLifetime.releaseAndClear(result, nativeTokenType, self.cTypes.lower(nativeTokenType), body);
 		if (paired) { releaseExpressions.extend(self.managedLifetime.releaseAndClear(pair, tokenType, self.cTypes.lower(tokenType), body)); }
 		for expression in releaseExpressions { body.push(IRNode.expressionStatement(expression)); }
-		for (int index = releases.len - 1; index >= 0; index--) { body.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
 		body.push(cleanup);
 		body.push(IRNode.returnStatement(context));
 		wrapper.body = IRNode.block(body);
@@ -4199,7 +4197,7 @@ class DeclarationLowerer {
 		Vector<IRFunctionPointerTypedef> invocations = [];
 		Vector<string> invokers = [];
 		Vector<Vector<Node>> callbackTypes = [];
-		for index in range(callback.delegateMethods.len) {
+		for index in range(callback.delegateMethods.length) {
 			var projection = callback.delegateMethods.get(index);
 			invokers.push(self.emitStoredContextInvoker(f"{prefix}_{index}", projection, rootType, rootSymbol, module));
 			var values = self.nativeCallbackTypes(projection);
@@ -4221,7 +4219,7 @@ class DeclarationLowerer {
 		instancesGlobal.init = IRNode.literal("0");
 		native.globalDecls.push(contextGlobal);
 		native.globalDecls.push(instancesGlobal);
-		for index in range(invocations.len) {
+		for index in range(invocations.length) {
 			var invokeGlobal = IRGlobalDecl(invocations.get(index).name, f"{prefix}_invoke{index}");
 			invokeGlobal.init = IRNode.literal("NULL");
 			native.globalDecls.push(invokeGlobal);
@@ -4236,7 +4234,7 @@ class DeclarationLowerer {
 			IRNode.assignment(instances, IRNode.literal("1")),
 			IRNode.returnStatement(IRNode.variable("self"))
 		]))];
-		for index in range(callback.delegateMethods.len) {
+		for index in range(callback.delegateMethods.length) {
 			var method = callback.delegateMethods.get(index);
 			Vector<IRParam> parameters = [];
 			Vector<IRNode> arguments = self.instantiatedArguments(method, callbackTypes.get(index), parameters);
@@ -4265,7 +4263,7 @@ class DeclarationLowerer {
 		adapter.name = prefix;
 		adapter.returnType = resultType;
 		Vector<IRNode> nativeArguments = [];
-		for index in range(parameters.len) {
+		for index in range(parameters.length) {
 			if (index == callback.parameterIndex) {
 				nativeArguments.push(IRNode.variable("className"));
 				continue;
@@ -4277,7 +4275,7 @@ class DeclarationLowerer {
 			nativeArguments.push(self.managedValues.isNative(valueType) ? IRNode.cast(self.objectiveCObjectType(valueType.base), value, "borrow") : value);
 		}
 
-		for index in range(invocations.len) { adapter.params.push(IRParam(invocations.get(index).name, f"invoke{index}")); }
+		for index in range(invocations.length) { adapter.params.push(IRParam(invocations.get(index).name, f"invoke{index}")); }
 		adapter.params.extend([IRParam("void*", "context"), IRParam(lifetime.name, "retainContext")]);
 		IRNode call = IRNode.call(declaration.name, nativeArguments);
 		Vector<IRNode> nativeBody = [
@@ -4285,7 +4283,7 @@ class DeclarationLowerer {
 			IRNode.expressionStatement(IRNode.indirectCall(IRNode.variable("retainContext"), [IRNode.variable("context")])),
 			IRNode.assignment(context, IRNode.variable("context"))
 		];
-		for index in range(invokers.len) { nativeBody.push(IRNode.assignment(IRNode.variable(f"{prefix}_invoke{index}"), IRNode.variable(f"invoke{index}"))); }
+		for index in range(invokers.length) { nativeBody.push(IRNode.assignment(IRNode.variable(f"{prefix}_invoke{index}"), IRNode.variable(f"invoke{index}"))); }
 		nativeBody.push(IRNode.variableDeclaration("NSString*", "className", IRNode.call("NSStringFromClass", [IRNode.objectiveCMessage(IRNode.variable(holderName), "class", noArguments)])));
 		nativeBody.push(returns ? IRNode.returnStatement(call) : IRNode.expressionStatement(call));
 		adapter.body = IRNode.block([IRNode.objectiveCAutoreleasePool(IRNode.block([
@@ -4305,7 +4303,7 @@ class DeclarationLowerer {
 		Vector<IRNode> body = [];
 		IRNode cleanup = self.nativeCleanupScope(parameterNames, body);
 		Vector<IRNode> arguments = [];
-		for index in range(parameters.len) {
+		for index in range(parameters.length) {
 			IRNode argument = IRNode.variable(parameters.get(index).name);
 			arguments.push(argument);
 			if (contract.nonnullParameters.get(index)) { body.push(self.nativeNullGuard(argument, f"Native call {declaration.name}: null argument {parameters.get(index).name}")); }
@@ -4314,7 +4312,7 @@ class DeclarationLowerer {
 		body.push(rootSlot);
 		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(rootSlot, self.managedValues.runtimeType(rootType))));
 		Vector<IRNode> adapterArguments = [];
-		for index in range(arguments.len) { if (index != callback.parameterIndex) { adapterArguments.push(arguments.get(index)); } }
+		for index in range(arguments.length) { if (index != callback.parameterIndex) { adapterArguments.push(arguments.get(index)); } }
 		for invoke in invokers { adapterArguments.push(IRNode.functionReference(invoke)); }
 		adapterArguments.extend([IRNode.cast("void*", IRNode.variable("root")), IRNode.functionReference(prefix + "_retain")]);
 		IRNode nativeCall = IRNode.call(prefix, adapterArguments);
@@ -4334,7 +4332,7 @@ class DeclarationLowerer {
 	 * arguments they become. */
 	private Vector<IRNode> instantiatedArguments(FeNativeCallbackProjection method, Vector<Node> valueTypes, Vector<IRParam> parameters) {
 		Vector<IRNode> arguments = [];
-		for position in range(method.nativeParameters.len) {
+		for position in range(method.nativeParameters.length) {
 			string name = f"argument{position}";
 			parameters.push(IRParam(method.nativeParameters.get(position), name));
 			Node valueType = valueTypes.get(position);
@@ -4423,18 +4421,18 @@ class DeclarationLowerer {
 		IRNode rawReceiver = IRNode.fieldAccess(entry, "receiver", true);
 		IRNode receiver = IRNode.cast(receiverC, rawReceiver);
 		Vector<IRParam> common = [IRParam("void*", "rawContext"), IRParam(entryType, "entry")];
-		for index in range(callback.delegateMethods.len) {
+		for index in range(callback.delegateMethods.length) {
 			var projection = callback.delegateMethods.get(index);
 			Vector<Node> values = self.nativeCallbackTypes(projection);
 			var before = IRFunction(); before.name = f"{prefix}_before{index}"; before.returnType = "bool"; before.isStatic = true;
 			before.params = [IRParam("void*", "rawContext"), IRParam(entryType, "entry")];
-			for position in range(values.len - 1) { before.params.push(IRParam(self.cTypes.lower(values.get(position)), f"argument{position}")); }
+			for position in range(values.length - 1) { before.params.push(IRParam(self.cTypes.lower(values.get(position)), f"argument{position}")); }
 			Map<string, bool> names = {}; for parameter in before.params { names.put(parameter.name, true); }
 			Vector<IRNode> invokeBody = [];
 			IRNode cleanup = self.nativeCleanupScope(names, invokeBody);
 			Vector<IRNode> arguments = [receiver];
 			Vector<Vector<IRNode>> releases = [];
-			for position in range(values.len - 1) {
+			for position in range(values.length - 1) {
 				if (!projection.superBeforeArguments) { continue; }
 				Node value = values.get(position);
 				IRNode argument = IRNode.variable(f"argument{position}");
@@ -4445,7 +4443,7 @@ class DeclarationLowerer {
 				arguments.push(argument);
 			}
 			invokeBody.push(IRNode.assignment(IRNode.variable("admitted"), IRNode.call(callback.interfaceName + "_" + projection.methodName, arguments)));
-			for (int releaseIndex = releases.len - 1; releaseIndex >= 0; releaseIndex--) { invokeBody.extend(releases.get(releaseIndex)); } invokeBody.push(cleanup);
+			for (int releaseIndex = releases.length - 1; releaseIndex >= 0; releaseIndex--) { invokeBody.extend(releases.get(releaseIndex)); } invokeBody.push(cleanup);
 			before.body = IRNode.block([
 				IRNode.variableDeclaration("bool", "admitted", IRNode.literal("false")),
 				self.superAdmissionBoundary([
@@ -4519,10 +4517,10 @@ class DeclarationLowerer {
 		var afterType = IRFunctionPointerTypedef(prefix + "After", "void"); afterType.paramTypes = ["void*", entryPointer, "bool", "bool"];
 		Vector<IRFunctionPointerTypedef> definitions = [lifetime, finish, failure, afterType];
 		Vector<Vector<Node>> values = [];
-		for index in range(callback.delegateMethods.len) {
+		for index in range(callback.delegateMethods.length) {
 			var arguments = self.nativeCallbackTypes(callback.delegateMethods.get(index)); values.push(arguments);
 			var before = IRFunctionPointerTypedef(f"{prefix}Before{index}", "bool"); before.paramTypes = ["void*", entryPointer];
-			for position in range(arguments.len - 1) { before.paramTypes.push(self.cTypes.lower(arguments.get(position))); }
+			for position in range(arguments.length - 1) { before.paramTypes.push(self.cTypes.lower(arguments.get(position))); }
 			definitions.push(before);
 			transportNames.push(f"before{index}"); transportNames.push(f"after{index}");
 			transportTypes.push(before.name); transportTypes.push(afterType.name);
@@ -4538,7 +4536,7 @@ class DeclarationLowerer {
 		Vector<IRParam> configureParameters = [IRParam("void*", "context")];
 		Vector<IRNode> configureBody = [IRNode.assignment(IRNode.variable("_executor"), IRNode.call("pthread_self", noArguments))];
 		string configureSelector = "btrcConfigure:";
-		for index in range(transportNames.len) {
+		for index in range(transportNames.length) {
 			string name = transportNames.get(index); string valueType = transportTypes.get(index);
 			holder.fields.push(IRStructField(valueType, "_" + name)); configureParameters.push(IRParam(valueType, name));
 			configureSelector = configureSelector + name + ":";
@@ -4553,7 +4551,7 @@ class DeclarationLowerer {
 			wrongThread, IRNode.variableDeclaration("void*", "context", held), IRNode.assignment(held, IRNode.literal("NULL")),
 			IRNode.ifStatement(raw, IRNode.block([IRNode.expressionStatement(IRNode.indirectCall(IRNode.variable("_release"), [raw]))]), null), IRNode.returnStatement(IRNode.literal("YES"))
 		])));
-		for index in range(callback.delegateMethods.len) {
+		for index in range(callback.delegateMethods.length) {
 			var projection = callback.delegateMethods.get(index);
 			var nativeMethod = projection.nativeMethod;
 			if (nativeMethod == null) { throw "super-admission requires a native method"; }
@@ -4572,7 +4570,7 @@ class DeclarationLowerer {
 				IRNode.variableDeclaration("bool", "invokedSuper", IRNode.literal("false")), IRNode.variableDeclaration("bool", "nativeFailed", IRNode.literal("false"))
 			];
 			Vector<IRNode> argumentReleases = [];
-			for position in range(parameters.len) {
+			for position in range(parameters.length) {
 				Node value = values.get(index).get(position);
 				if (!self.managedValues.isNative(value)) { continue; }
 				/* The explicit pin ends before failure reporting; an implicit ARC
@@ -4597,7 +4595,7 @@ class DeclarationLowerer {
 				IRNode.expressionStatement(IRNode.indirectCall(IRNode.variable(f"_after{index}"), [raw, entry, IRNode.variable("invokedSuper"), IRNode.variable("nativeFailed")])),
 				IRNode.expressionStatement(IRNode.indirectCall(IRNode.variable("_finish"), [raw, entry]))
 			]);
-			for (int releaseIndex = argumentReleases.len - 1; releaseIndex >= 0; releaseIndex--) { body.push(argumentReleases.get(releaseIndex)); }
+			for (int releaseIndex = argumentReleases.length - 1; releaseIndex >= 0; releaseIndex--) { body.push(argumentReleases.get(releaseIndex)); }
 			body.extend([
 				IRNode.variableDeclaration(prefix + "Failure", "failed", IRNode.variable("_failed")),
 				IRNode.expressionStatement(IRNode.indirectCall(IRNode.variable("_release"), [raw])),
@@ -4626,9 +4624,9 @@ class DeclarationLowerer {
 		string resultC = self.cTypes.lower(method.returnType);
 		var adapter = IRFunction(); adapter.name = prefix; adapter.returnType = "int";
 		adapter.params = [IRParam("void*", "context")];
-		for index in range(transportNames.len) { adapter.params.push(IRParam(transportTypes.get(index), transportNames.get(index))); }
+		for index in range(transportNames.length) { adapter.params.push(IRParam(transportTypes.get(index), transportNames.get(index))); }
 		Vector<IRNode> initArguments = [];
-		for index in range(2, sourceParameters.len) {
+		for index in range(2, sourceParameters.length) {
 			adapter.params.push(sourceParameters.get(index));
 			Node valueType = method.params().get(index).type; IRNode value = IRNode.variable(sourceParameters.get(index).name);
 			initArguments.push(self.managedValues.isNative(valueType) ? IRNode.cast(self.objectiveCObjectType(valueType.base), value, "borrow") : self.objectiveCValue(valueType, value, true));
@@ -4653,10 +4651,10 @@ class DeclarationLowerer {
 		IRNode contextSlot = IRNode.variableDeclaration(contextC, "context", IRNode.call(contextSymbol + "_new", [IRNode.variable("receiver"), IRNode.functionReference(unregister.name)]));
 		body.extend([contextSlot, IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(contextSlot, self.managedValues.runtimeType(contextType)))]);
 		Vector<string> thunks = [prefix + "_retain", prefix + "_release", prefix + "_cancelContext", prefix + "_finish", prefix + "_failed"];
-		for index in range(values.len) { thunks.push(f"{prefix}_before{index}"); thunks.push(f"{prefix}_after{index}"); }
+		for index in range(values.length) { thunks.push(f"{prefix}_before{index}"); thunks.push(f"{prefix}_after{index}"); }
 		Vector<IRNode> arguments = [IRNode.cast("void*", context)]; for thunk in thunks { arguments.push(IRNode.functionReference(thunk)); }
 		Vector<Vector<IRNode>> releases = [];
-		for index in range(2, sourceParameters.len) {
+		for index in range(2, sourceParameters.length) {
 			Node valueType = method.params().get(index).type; IRNode argument = IRNode.variable(sourceParameters.get(index).name);
 			if (self.managedValues.isNative(valueType)) {
 				if (!valueType.isNullable) { body.push(self.objectiveCNullGuard(argument, "super-admission: null initializer argument")); }
@@ -4674,7 +4672,7 @@ class DeclarationLowerer {
 			IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [context, IRNode.cast("void*", IRNode.variable("nativeResult"))]))
 		]);
 		self.releaseStoredLocal(context, contextType, body);
-		for (int releaseIndex = releases.len - 1; releaseIndex >= 0; releaseIndex--) { body.extend(releases.get(releaseIndex)); } body.push(cleanup); body.push(IRNode.returnStatement(IRNode.variable("nativeResult")));
+		for (int releaseIndex = releases.length - 1; releaseIndex >= 0; releaseIndex--) { body.extend(releases.get(releaseIndex)); } body.push(cleanup); body.push(IRNode.returnStatement(IRNode.variable("nativeResult")));
 		wrapper.body = IRNode.block(body); self.appendFunction(wrapper, module);
 	}
 
@@ -4734,7 +4732,7 @@ class DeclarationLowerer {
 		Vector<IRFunctionPointerTypedef> definitions = [lifetime, creatorType];
 		Vector<string> invokers = [];
 		Vector<Vector<Node>> callbackTypes = [];
-		for index in range(callback.delegateMethods.len) {
+		for index in range(callback.delegateMethods.length) {
 			var projection = callback.delegateMethods.get(index);
 			invokers.push(self.emitStoredContextInvoker(f"{prefix}_{index}", projection, receiverRoot, receiverSymbol, module));
 			var values = self.nativeCallbackTypes(projection);
@@ -4750,14 +4748,14 @@ class DeclarationLowerer {
 		string creator = self.emitInstantiatedReceiverCreator(prefix, callback, factoryRoot, receiverRoot, module);
 		/* Each class override's C thunk has the creator's shape: factory in, class out. */
 		Vector<string> classInvokers = [];
-		for index in range(callback.classMethods.len) { classInvokers.push(self.emitSubclassClassInvoker(prefix, index, callback.classMethods.get(index), factoryRoot, module, native)); }
+		for index in range(callback.classMethods.length) { classInvokers.push(self.emitSubclassClassInvoker(prefix, index, callback.classMethods.get(index), factoryRoot, module, native)); }
 		Vector<string> staticNames = ["factory", "retainFactory", "releaseFactory", "createReceiver", "retainReceiver", "releaseReceiver"];
 		Vector<string> staticTypes = ["void*", lifetime.name, lifetime.name, creatorType.name, lifetime.name, lifetime.name];
-		for index in range(invokers.len) { staticNames.push(f"invoke{index}"); staticTypes.push(f"{prefix}_callback{index}"); }
+		for index in range(invokers.length) { staticNames.push(f"invoke{index}"); staticTypes.push(f"{prefix}_callback{index}"); }
 
-		for index in range(classInvokers.len) { staticNames.push(f"classInvoke{index}"); staticTypes.push(creatorType.name); }
+		for index in range(classInvokers.length) { staticNames.push(f"classInvoke{index}"); staticTypes.push(creatorType.name); }
 
-		for index in range(staticNames.len) {
+		for index in range(staticNames.length) {
 			var global = IRGlobalDecl(staticTypes.get(index), prefix + "_" + staticNames.get(index));
 			global.init = IRNode.literal("NULL");
 			native.globalDecls.push(global);
@@ -4775,7 +4773,7 @@ class DeclarationLowerer {
 		Vector<IRNode> initArguments = [];
 		if (initializer != null) {
 			initSelector = initializer.selector;
-			for position in range(callback.initializerParameters.len) {
+			for position in range(callback.initializerParameters.length) {
 				initParameters.push(IRParam(callback.initializerParameters.get(position), f"argument{position}"));
 				initArguments.push(IRNode.variable(f"argument{position}"));
 			}
@@ -4790,7 +4788,7 @@ class DeclarationLowerer {
 			IRNode.expressionStatement(IRNode.indirectCall(IRNode.variable(prefix + "_releaseFactory"), [factory])),
 			IRNode.returnStatement(IRNode.variable("self"))
 		]))];
-		for index in range(callback.delegateMethods.len) {
+		for index in range(callback.delegateMethods.length) {
 			var projection = callback.delegateMethods.get(index);
 			Vector<IRParam> parameters = [];
 			Vector<IRNode> arguments = self.instantiatedArguments(projection, callbackTypes.get(index), parameters);
@@ -4820,7 +4818,7 @@ class DeclarationLowerer {
 			holder.methods.push(IRObjectiveCMethod(nativeMethod.selector, projection.nativeReturn, parameters, IRNode.block(body)));
 		}
 
-		for index in range(callback.classMethods.len) {
+		for index in range(callback.classMethods.length) {
 			var projection = callback.classMethods.get(index);
 			var nativeMethod = projection.nativeMethod;
 			if (nativeMethod == null) { throw "class-method override requires its native method"; }
@@ -4851,13 +4849,13 @@ class DeclarationLowerer {
 		adapter.name = prefix;
 		adapter.returnType = "void";
 		if (!subclass) { adapter.params.push(receiverParameter); }
-		for index in range(invokers.len) { adapter.params.push(IRParam(f"{prefix}_callback{index}", f"invoke{index}")); }
+		for index in range(invokers.length) { adapter.params.push(IRParam(f"{prefix}_callback{index}", f"invoke{index}")); }
 		adapter.params.push(IRParam(creatorType.name, "create"));
-		for index in range(classInvokers.len) { adapter.params.push(IRParam(creatorType.name, f"classInvoke{index}")); }
+		for index in range(classInvokers.length) { adapter.params.push(IRParam(creatorType.name, f"classInvoke{index}")); }
 		adapter.params.push(IRParam("void*", "context"));
 		for name in ["retainContext", "releaseContext", "retainReceiver", "releaseReceiver"] { adapter.params.push(IRParam(lifetime.name, name)); }
 		if (subclass) {
-			for index in range(1, sourceParameters.len) { adapter.params.push(sourceParameters.get(index)); }
+			for index in range(1, sourceParameters.length) { adapter.params.push(sourceParameters.get(index)); }
 			adapter.params.push(IRParam(resultType + " volatile*", "nativeResult"));
 		}
 		Vector<IRNode> registration = [
@@ -4870,13 +4868,13 @@ class DeclarationLowerer {
 			IRNode.assignment(IRNode.variable(prefix + "_retainReceiver"), IRNode.variable("retainReceiver")),
 			IRNode.assignment(IRNode.variable(prefix + "_releaseReceiver"), IRNode.variable("releaseReceiver"))
 		];
-		for index in range(invokers.len) { registration.push(IRNode.assignment(IRNode.variable(f"{prefix}_invoke{index}"), IRNode.variable(f"invoke{index}"))); }
+		for index in range(invokers.length) { registration.push(IRNode.assignment(IRNode.variable(f"{prefix}_invoke{index}"), IRNode.variable(f"invoke{index}"))); }
 
-		for index in range(classInvokers.len) { registration.push(IRNode.assignment(IRNode.variable(f"{prefix}_classInvoke{index}"), IRNode.variable(f"classInvoke{index}"))); }
+		for index in range(classInvokers.length) { registration.push(IRNode.assignment(IRNode.variable(f"{prefix}_classInvoke{index}"), IRNode.variable(f"classInvoke{index}"))); }
 		if (initializer != null) {
 			/* The new instance, through the designated initializer BTRC called. */
 			Vector<IRNode> values = [];
-			for index in range(1, sourceParameters.len) {
+			for index in range(1, sourceParameters.length) {
 				Node valueType = method.params().get(index).type;
 				IRNode value = IRNode.variable(sourceParameters.get(index).name);
 				if (self.managedValues.isNative(valueType)) { value = IRNode.cast(self.objectiveCObjectType(valueType.base), value, "borrow"); }
@@ -4914,7 +4912,7 @@ class DeclarationLowerer {
 		if (!subclass) { argumentTypes.push(selfType); }
 		for parameter in method.params() { argumentTypes.push(parameter.type); }
 		int factoryPosition = callback.parameterIndex + (subclass ? 0 : 1);
-		for index in range(wrapper.params.len) {
+		for index in range(wrapper.params.length) {
 			Node valueType = argumentTypes.get(index);
 			if (!subclass || index == factoryPosition || ((valueType.pointerDepth > 0 || self.managedValues.isNative(valueType)) && !valueType.isNullable)) { statements.push(self.objectiveCNullGuard(IRNode.variable(wrapper.params.get(index).name), "Objective-C call " + descriptor.name + ": null argument " + wrapper.params.get(index).name)); }
 		}
@@ -4924,7 +4922,7 @@ class DeclarationLowerer {
 		IRNode cleanup = self.nativeCleanupScope(parameterNames, statements);
 		Vector<IRNode> arguments = [];
 		for parameter in wrapper.params { arguments.push(IRNode.variable(parameter.name)); }
-		for index in range(argumentTypes.len) {
+		for index in range(argumentTypes.length) {
 			if (subclass && index == factoryPosition) { continue; }
 			if (self.managedValues.isNative(argumentTypes.get(index))) { arguments.set(index, self.emitNativeLease(index, argumentTypes.get(index), arguments.get(index), parameterNames, statements, releases)); }
 		}
@@ -4939,13 +4937,13 @@ class DeclarationLowerer {
 		adapterArguments.push(IRNode.cast("void*", IRNode.variable("root")));
 		for name in ["_retain", "_release", "_receiver_retain", "_receiver_release"] { adapterArguments.push(IRNode.functionReference(prefix + name)); }
 		if (subclass) {
-			for index in range(1, arguments.len) { adapterArguments.push(arguments.get(index)); }
+			for index in range(1, arguments.length) { adapterArguments.push(arguments.get(index)); }
 			adapterArguments.push(IRNode.addressOf(IRNode.variable("nativeResult")));
 		}
 		statements.push(IRNode.expressionStatement(IRNode.call(prefix, adapterArguments)));
 		if (subclass) { statements.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(statements.get(0), self.managedValues.runtimeType(method.returnType)))); }
 		self.releaseStoredLocal(IRNode.variable("root"), factoryRoot, statements);
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.push(cleanup);
 		if (subclass) {
 			if (!method.returnType.isNullable) { statements.push(self.objectiveCNullGuard(IRNode.variable("nativeResult"), "Objective-C call " + descriptor.name + ": null result")); }
@@ -5105,7 +5103,7 @@ class DeclarationLowerer {
 		statements.push(slot);
 		statements.push(IRNode.expressionStatement(self.managedLifetime.retainValue(result, targetType)));
 		statements.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(slot, self.managedValues.runtimeType(targetType))));
-		for (int index = releases.len - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
 		statements.push(cleanup); statements.push(IRNode.returnStatement(result));
 		self.nativeUniqueFunction(module, "__btrc_objc_" + name + "_try_cast", resultType, parameters, statements);
 	}
@@ -5149,7 +5147,7 @@ class DeclarationLowerer {
 		for existing in native.functions { if (existing.name == name) { return name; } }
 		self.appendPreprocessorDecl(native, IRPreprocessorDecl.include("string.h", true));
 		string prefix = "NSError: ";
-		string length = f"{prefix.length()}";
+		string length = f"{prefix.length}";
 		IRNode messageBuffer = IRNode.variable("message");
 		IRNode text = IRNode.variable("text");
 		IRNode used = IRNode.variable("used");
@@ -5164,7 +5162,7 @@ class DeclarationLowerer {
 			IRNode.expressionStatement(IRNode.call("memcpy", [messageBuffer, IRNode.literal("\"" + prefix + "\""), IRNode.literal(length)])),
 			IRNode.variableDeclaration("NSString*", "text", IRNode.objectiveCMessage(IRNode.variable("error"), "localizedDescription", noArguments)),
 			IRNode.variableDeclaration("NSUInteger", "used", IRNode.literal("0")),
-			IRNode.expressionStatement(IRNode.objectiveCMessage(text, "getBytes:maxLength:usedLength:encoding:options:range:remainingRange:", [IRNode.binary(messageBuffer, "+", IRNode.literal(length)), IRNode.literal(f"{1023 - prefix.length()}"), IRNode.addressOf(used), IRNode.variable("NSUTF8StringEncoding"), IRNode.literal("0"), range, IRNode.literal("NULL")])),
+			IRNode.expressionStatement(IRNode.objectiveCMessage(text, "getBytes:maxLength:usedLength:encoding:options:range:remainingRange:", [IRNode.binary(messageBuffer, "+", IRNode.literal(length)), IRNode.literal(f"{1023 - prefix.length}"), IRNode.addressOf(used), IRNode.variable("NSUTF8StringEncoding"), IRNode.literal("0"), range, IRNode.literal("NULL")])),
 			IRNode.assignment(IRNode.indexAccess(messageBuffer, IRNode.binary(IRNode.literal(length), "+", used)), IRNode.literal("'\\0'"))
 		]);
 		native.functions.push(writer);
@@ -5235,7 +5233,7 @@ class DeclarationLowerer {
 			nativeConstants.put(imported.declaration.name, true);
 		}
 		FeNativeCallContract? callContract = imported.callContract;
-		if (imported.declaration.kind == NK_FUNCTION_DECL && callContract != null && !nativeAdapters.has(imported.declaration.name) && callContract.callbacks.len > 0 && !callContract.callbacks.get(0).instantiatedScope.isEmpty()) {
+		if (imported.declaration.kind == NK_FUNCTION_DECL && callContract != null && !nativeAdapters.has(imported.declaration.name) && callContract.callbacks.length > 0 && !callContract.callbacks.get(0).instantiatedScope.isEmpty()) {
 			self.emitInstantiatedAdapter(imported, callContract, m);
 			nativeAdapters.put(imported.declaration.name, true);
 		} else if (imported.declaration.kind == NK_FUNCTION_DECL && callContract != null && !nativeAdapters.has(imported.declaration.name)) {
@@ -5247,7 +5245,7 @@ class DeclarationLowerer {
 	/* Lower one top-level source declaration (not native, already reachable). */
 	private void emitDeclaration(Node d, IRModule m, Map<string, bool> externallyDefinedGlobals) {
 		if (d.kind == NK_CLASS_DECL) {
-			if (d.genericParams().len == 0) { self.emitClassDecl(d, m); }
+			if (d.genericParams().length == 0) { self.emitClassDecl(d, m); }
 		} else if (d.kind == NK_FUNCTION_DECL) {
 			if (d.isGpu) {
 				self.functions.emitGpuCpuFallback(d, m);
@@ -5263,7 +5261,7 @@ class DeclarationLowerer {
 				if (fret == "") { fret = "void"; }
 				IRFunctionDecl declaration = IRFunctionDecl(self.semanticDeclarations.sourceFunctionSymbol(d.name), fret, d.returnType != null && d.returnType.isStatic);
 				int fp = 0;
-				while (fp < d.params().len) {
+				while (fp < d.params().length) {
 					Node pp = d.params().get(fp);
 					declaration.params.push(self.cTypes.lowerParameter(pp));
 					fp = fp + 1;
@@ -5305,8 +5303,8 @@ class DeclarationLowerer {
 			if (self.analyzed.isNativeDeclaration(d)) { continue; }
 			if (reachability != null && d.kind == NK_RICH_ENUM_DECL && !reachability.reaches(d)) { continue; }
 			string owner = self.context.groupOfLine(d.line);
-			if (self.context.declarationsElsewhere && !owner.equals(self.context.ownedGroup)) { continue; }
-			int stampedFrom = m.functions.len;
+			if (self.context.declarationsElsewhere && owner != self.context.ownedGroup) { continue; }
+			int stampedFrom = m.functions.length;
 			DeclarationOwnershipScope scope = self.context.beginOwnership(m, owner);
 			if (d.kind == NK_ENUM_DECL) {
 				self.emitEnumDecl(d, m);
@@ -5347,7 +5345,7 @@ class DeclarationLowerer {
 		}
 		Map<string, bool> externallyDefinedGlobals = {};
 		int globalDeclarationIndex = 0;
-		while (globalDeclarationIndex < prog.declarations().len) {
+		while (globalDeclarationIndex < prog.declarations().length) {
 			Node declaration = prog.declarations().get(globalDeclarationIndex);
 			if (declaration.kind == NK_VAR_DECL_STMT && declaration.type != null && declaration.type.isExtern && self.analyzed.globalHasDefinition.has(declaration.name)) {
 				externallyDefinedGlobals.put(declaration.name, true);
@@ -5355,13 +5353,13 @@ class DeclarationLowerer {
 			globalDeclarationIndex = globalDeclarationIndex + 1;
 		}
 		StdlibReachability? reachability = self.context.reachability;
-		int stampedFrom = m.functions.len;
+		int stampedFrom = m.functions.length;
 		int stampedLine = 0;
 		int i = 0;
-		while (i < prog.declarations().len) {
+		while (i < prog.declarations().length) {
 			Node d = prog.declarations().get(i);
 			self.context.stampFunctionSources(m, stampedFrom, stampedLine);
-			stampedFrom = m.functions.len;
+			stampedFrom = m.functions.length;
 			stampedLine = d.line;
 			if (self.analyzed.isNativeDeclaration(d)) {
 				i++;
@@ -5374,7 +5372,7 @@ class DeclarationLowerer {
 			string owner = self.context.groupOfLine(d.line);
 			/* Every unit lowers the whole directive list in source order; an
 			 * imported C source is still included only by its own group. */
-			if (self.context.declarationsElsewhere && !owner.equals(self.context.ownedGroup) && d.kind != NK_PREPROCESSOR_DIRECTIVE) {
+			if (self.context.declarationsElsewhere && owner != self.context.ownedGroup && d.kind != NK_PREPROCESSOR_DIRECTIVE) {
 				i++;
 				continue;
 			}
@@ -5393,7 +5391,7 @@ class DeclarationLowerer {
 	public void emitStructDefinitions(Node prog, IRModule m) {
 		Vector<Node> ordered = DeclarationValidator.orderedStructDefinitions(prog, self.analyzed.structTable);
 		int index = 0;
-		while (index < ordered.len) {
+		while (index < ordered.length) {
 			if (!self.analyzed.isNativeDeclaration(ordered.get(index))) { self.emitStructDecl(ordered.get(index), m); }
 			index = index + 1;
 		}
@@ -5407,7 +5405,7 @@ class DeclarationLowerer {
 		IREnumDef definition = IREnumDef(name);
 		Map<string, bool> priorMembers = {};
 		int i = 0;
-		while (i < d.values().len) {
+		while (i < d.values().length) {
 			Node v = d.values().get(i);
 			IRNode? value = null;
 			if (v.valueNode != null) {
@@ -5444,7 +5442,7 @@ class DeclarationLowerer {
 		string name = d.name;
 		IREnumDef tagDefinition = IREnumDef(name + "_Tag");
 		int i = 0;
-		while (i < d.variants().len) {
+		while (i < d.variants().length) {
 			Node v = d.variants().get(i);
 			tagDefinition.values.push(IREnumValue(name + "_" + v.name + "_TAG", IRNode.literal(Strings.fromInt(i))));
 			i = i + 1;
@@ -5452,11 +5450,11 @@ class DeclarationLowerer {
 		m.enumDefs.push(tagDefinition);
 		IRTaggedUnionDef tagged = IRTaggedUnionDef(name, name + "_Tag");
 		int v2 = 0;
-		while (v2 < d.variants().len) {
+		while (v2 < d.variants().length) {
 			Node v = d.variants().get(v2);
 			IRTaggedUnionVariant variant = IRTaggedUnionVariant(v.name);
 			int p = 0;
-			while (p < v.params().len) {
+			while (p < v.params().length) {
 				Node par = v.params().get(p);
 				IRStructField variantField = IRStructField(self.cTypes.lower(par.type), self.hostedAbi.lexicalBindingCName(par.name, false));
 				variantField.isVolatile = par.type != null && par.type.isVolatile;
@@ -5471,7 +5469,7 @@ class DeclarationLowerer {
 		/* Variant constructors are ordinary IR functions so their field stores
          * participate in reachability and helper analysis. */
 		int v4 = 0;
-		while (v4 < d.variants().len) {
+		while (v4 < d.variants().length) {
 			Node v = d.variants().get(v4);
 			IRFunction constructor = IRFunction();
 			constructor.name = name + "_" + v.name;
@@ -5481,7 +5479,7 @@ class DeclarationLowerer {
 			constructorBody.push(IRNode.variableDeclaration(name, "__result", null));
 			constructorBody.push(IRNode.assignment(IRNode.fieldAccess(IRNode.variable("__result"), "tag", false), IRNode.variable(name + "_" + v.name + "_TAG")));
 			int p2 = 0;
-			while (p2 < v.params().len) {
+			while (p2 < v.params().length) {
 				Node par = v.params().get(p2);
 				constructor.params.push(self.cTypes.lowerParameter(par));
 				IRNode payload = IRNode.fieldAccess(IRNode.fieldAccess(IRNode.variable("__result"), "data", false), v.name, false);
@@ -5505,7 +5503,7 @@ class DeclarationLowerer {
 		if (rich) { switchExpr = IRNode.fieldAccess(IRNode.variable("val"), "tag", false); }
 		Vector<IRNode> bodyStmts = [];
 		int i = 0;
-		while (i < items.len) {
+		while (i < items.length) {
 			Node it = items.get(i);
 			string caseLabel = name + "_" + it.name;
 			if (rich) { caseLabel = caseLabel + "_TAG"; }
@@ -5546,7 +5544,7 @@ class DeclarationLowerer {
 		Vector<IRStructField> fields = [];
 		Vector<Node> declarators = SemanticTypeSystem.recordDeclarators(record);
 		int i = 0;
-		while (i < declarators.len) {
+		while (i < declarators.length) {
 			Node f = declarators.get(i);
 			if (f.kind == NK_ANONYMOUS_MEMBER) {
 				IRStructField field = IRStructField(SemanticTypeSystem.recordKeyword(f), "");
@@ -5660,7 +5658,7 @@ class DeclarationLowerer {
 		string mangled = inst.mangled;
 		Map<string, Node> typeMap = {};
 		int g = 0;
-		while (g < decl.genericParams().len && g < inst.args.len) {
+		while (g < decl.genericParams().length && g < inst.args.length) {
 			typeMap.put(decl.genericParams().get(g), inst.args.get(g));
 			g = g + 1;
 		}
@@ -5670,7 +5668,7 @@ class DeclarationLowerer {
 		sd.name = mangled;
 		self.managedTypes.appendHeaderField(sd);
 		int fi = 0;
-		while (fi < decl.members().len) {
+		while (fi < decl.members().length) {
 			Node mem = decl.members().get(fi);
 			string storage = DeclarationRegistry.instanceStorageName(mem);
 			if (storage != "") {
@@ -5685,7 +5683,7 @@ class DeclarationLowerer {
 		Vector<IRParam> ctorParams = [];
 		if (ctor != null) {
 			int p = 0;
-			while (p < ctor.params().len) {
+			while (p < ctor.params().length) {
 				Node pp = ctor.params().get(p);
 				ctorParams.push(self.cTypes.lowerResolvedParameter(pp, SemanticTypeSystem.resolveGenericType(pp.type, typeMap, self.analyzed), self.cTypes.lowerGeneric(pp.type, typeMap)));
 				p = p + 1;
@@ -5699,7 +5697,7 @@ class DeclarationLowerer {
 		IRFunctionDecl initDeclaration = IRFunctionDecl(mangled + "_init", "void", true);
 		initDeclaration.params.push(IRParam(mangled + "*", "self"));
 		int cp = 0;
-		while (cp < ctorParams.len) {
+		while (cp < ctorParams.length) {
 			initDeclaration.params.push(self.cTypes.copyParameter(ctorParams.get(cp)));
 			cp = cp + 1;
 		}
@@ -5707,7 +5705,7 @@ class DeclarationLowerer {
 
 		IRFunctionDecl newDeclaration = IRFunctionDecl(mangled + "_new", mangled + "*", true);
 		int q = 0;
-		while (q < ctorParams.len) {
+		while (q < ctorParams.length) {
 			newDeclaration.params.push(self.cTypes.copyParameter(ctorParams.get(q)));
 			q = q + 1;
 		}
@@ -5715,15 +5713,15 @@ class DeclarationLowerer {
 
 		StdlibReachability? reachability = self.context.reachability;
 		int mi = 0;
-		while (mi < decl.members().len) {
+		while (mi < decl.members().length) {
 			Node mem = decl.members().get(mi);
 			bool lowered = reachability == null || mem.kind != NK_METHOD_DECL || reachability.reachesMethod(decl, mem);
-			if (lowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().len == 0 && GenericLowerer.selects(self.analyzed, inst, "method", mem.name)) {
+			if (lowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().length == 0 && GenericLowerer.selects(self.analyzed, inst, "method", mem.name)) {
 				string retC = self.cTypes.lowerGeneric(mem.returnType, typeMap);
 				IRFunctionDecl methodDeclaration = IRFunctionDecl(mangled + "_" + mem.name, retC, true);
 				methodDeclaration.params.push(IRParam(mangled + "*", "self"));
 				int k = 0;
-				while (k < mem.params().len) {
+				while (k < mem.params().length) {
 					Node pp = mem.params().get(k);
 					methodDeclaration.params.push(self.cTypes.lowerResolvedParameter(pp, SemanticTypeSystem.resolveGenericType(pp.type, typeMap, self.analyzed), self.cTypes.lowerGeneric(pp.type, typeMap)));
 					k = k + 1;
@@ -5757,7 +5755,7 @@ class DeclarationLowerer {
 		initFn.isStatic = true;
 		initFn.params.push(IRParam(mangled + "*", "self"));
 		int ip = 0;
-		while (ip < ctorParams.len) { initFn.params.push(self.cTypes.copyParameter(ctorParams.get(ip))); ip = ip + 1; }
+		while (ip < ctorParams.length) { initFn.params.push(self.cTypes.copyParameter(ctorParams.get(ip))); ip = ip + 1; }
 		Vector<IRNode> ibody = [];
 		/* An instance whose class another group defines shares only its
 		 * signatures here; that group's unit lowers the bodies. */
@@ -5767,7 +5765,7 @@ class DeclarationLowerer {
 		self.context.currentReturnType = null;
 		self.context.currentReturnOwned = true;
 		self.functions.resetFuncVarDecls();
-		Map<string, Node> genericCtorVars = foreign ? new Map<string, Node>() : self.genericInitializerVarTypes(inst, ctor);
+		Map<string, Node> genericCtorVars = foreign ? {} : self.genericInitializerVarTypes(inst, ctor);
 		Vector<string> constructorSourceBindings = self.context.snapshotSourceBindings();
 		Vector<string> noConstructorSourceBindings = [];
 		self.context.restoreSourceBindings(noConstructorSourceBindings);
@@ -5788,13 +5786,13 @@ class DeclarationLowerer {
 		if (!foreign && ctor != null && ctor.bodyNode != null) {
 			IRNode blk = self.functions.lowerBody(ctor.bodyNode, genericCtorVars);
 			int b = 0;
-			while (b < blk.stmts().len) { ctorBodyStmts.push(blk.stmts().get(b)); b = b + 1; }
+			while (b < blk.stmts().length) { ctorBodyStmts.push(blk.stmts().get(b)); b = b + 1; }
 		}
 		self.context.restoreSourceBindings(constructorSourceBindings);
 		/* An initializer whose body never names self still initializes its
 		 * ARC header; the optimizer normalizes any parameter left unused. */
 		int cb = 0;
-		while (cb < ctorBodyStmts.len) { ibody.push(ctorBodyStmts.get(cb)); cb = cb + 1; }
+		while (cb < ctorBodyStmts.length) { ibody.push(ctorBodyStmts.get(cb)); cb = cb + 1; }
 		initFn.body = IRNode.block(ibody);
 		m.functions.push(initFn);
 
@@ -5804,7 +5802,7 @@ class DeclarationLowerer {
 		newFn.returnType = mangled + "*";
 		newFn.isStatic = true;
 		int np = 0;
-		while (np < ctorParams.len) { newFn.params.push(self.cTypes.copyParameter(ctorParams.get(np))); np = np + 1; }
+		while (np < ctorParams.length) { newFn.params.push(self.cTypes.copyParameter(ctorParams.get(np))); np = np + 1; }
 		Vector<IRNode> nbody = [];
 		if (!foreign) {
 			self.context.referenceHelper("__btrc_safe_calloc");
@@ -5816,7 +5814,7 @@ class DeclarationLowerer {
 			Vector<IRNode> initArgs = [];
 			initArgs.push(IRNode.variable("self"));
 			int ia = 0;
-			while (ia < ctorParams.len) { initArgs.push(IRNode.variable(ctorParams.get(ia).name)); ia = ia + 1; }
+			while (ia < ctorParams.length) { initArgs.push(IRNode.variable(ctorParams.get(ia).name)); ia = ia + 1; }
 			nbody.push(IRNode.expressionStatement(IRNode.call(mangled + "_init", initArgs)));
 			self.endConstructorCleanup(cleanupMark, nbody);
 			nbody.push(IRNode.returnStatement(IRNode.variable("self")));
@@ -5838,7 +5836,7 @@ class DeclarationLowerer {
 			IRNode destructorBlock = self.functions.lowerBody(genericDestructor.bodyNode, destructorTypes);
 			Vector<IRNode> hookBody = [];
 			int hookStatement = 0;
-			while (hookStatement < destructorBlock.stmts().len) {
+			while (hookStatement < destructorBlock.stmts().length) {
 				hookBody.push(destructorBlock.stmts().get(hookStatement));
 				hookStatement = hookStatement + 1;
 			}
@@ -5873,12 +5871,12 @@ class DeclarationLowerer {
 		self.managedTypes.emitDescriptor(m, mangled, self.cycles.genericInstanceNeedsVisitor(inst), hasDestructorHook, interfaceCount);
 
 		/* --- methods --- */
-		int onDemandStart = m.functions.len;
+		int onDemandStart = m.functions.length;
 		int m2 = 0;
-		while (m2 < decl.members().len) {
+		while (m2 < decl.members().length) {
 			Node mem = decl.members().get(m2);
 			bool bodyLowered = reachability == null || mem.kind != NK_METHOD_DECL || reachability.reachesMethod(decl, mem);
-			if (bodyLowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().len == 0 && GenericLowerer.selects(self.analyzed, inst, "method", mem.name)) {
+			if (bodyLowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().length == 0 && GenericLowerer.selects(self.analyzed, inst, "method", mem.name)) {
 				IRFunction fn = IRFunction();
 				fn.name = mangled + "_" + mem.name;
 				Node rrt = SemanticTypeSystem.resolveGenericType(mem.returnType, typeMap, self.analyzed);
@@ -5887,7 +5885,7 @@ class DeclarationLowerer {
 				fn.isStatic = true;
 				fn.params.push(IRParam(mangled + "*", "self"));
 				int mp2 = 0;
-				while (mp2 < mem.params().len) {
+				while (mp2 < mem.params().length) {
 					Node pp = mem.params().get(mp2);
 					fn.params.push(self.cTypes.lowerResolvedParameter(pp, SemanticTypeSystem.resolveGenericType(pp.type, typeMap, self.analyzed), self.cTypes.lowerGeneric(pp.type, typeMap)));
 					mp2 = mp2 + 1;
@@ -5906,7 +5904,7 @@ class DeclarationLowerer {
 					Map<string, Node> vt = self.functions.genericMethodVarTypes(inst, mem);
 					IRNode blk = self.functions.lowerBody(mem.bodyNode, vt);
 					int b = 0;
-					while (b < blk.stmts().len) { mbody.push(blk.stmts().get(b)); b = b + 1; }
+					while (b < blk.stmts().length) { mbody.push(blk.stmts().get(b)); b = b + 1; }
 					self.context.restoreSourceBindings(methodSourceBindings);
 				}
 				fn.body = IRNode.block(mbody);
@@ -5923,7 +5921,7 @@ class DeclarationLowerer {
 		self.emitGenericProperties(inst, decl, typeMap, m);
 		/* The reference lowers these methods and accessors, and whatever their
 		 * bodies create, only on demand (IRFunction.onDemand). */
-		for (int demandIndex = onDemandStart; demandIndex < m.functions.len; demandIndex++) { m.functions.get(demandIndex).onDemand = true; }
+		for (int demandIndex = onDemandStart; demandIndex < m.functions.length; demandIndex++) { m.functions.get(demandIndex).onDemand = true; }
 		self.context.currentClass = savedClass;
 		self.context.currentReturnCType = savedReturnC;
 		self.context.currentReturnType = savedReturnType;
@@ -5998,8 +5996,8 @@ class DeclarationLowerer {
 	}
 
 	private void emitInterface(string name, IRModule module) {
-		if (self.analyzed.interfaceTable.get(name).genericParams().len > 0) { return; }
-		string tableName = f"__btrc_interface_{name.length()}_{name}";
+		if (self.analyzed.interfaceTable.get(name).genericParams().length > 0) { return; }
+		string tableName = f"__btrc_interface_{name.length}_{name}";
 		var table = IRStructDef();
 		table.name = tableName;
 		for method in self.analyzed.interfaceMethods(name) {
@@ -6027,7 +6025,7 @@ class DeclarationLowerer {
 			dispatch.body = IRNode.block([methods, dispatch.returnType == "void" ? IRNode.expressionStatement(call) : IRNode.returnStatement(call)]);
 			self.appendFunction(dispatch, module);
 		}
-		if (table.fields.len > 0) { module.structDefs.push(table); }
+		if (table.fields.length > 0) { module.structDefs.push(table); }
 	}
 
 	private int emitInterfaceBindings(string emittedName, Node declaration, IRModule module) {
@@ -6035,12 +6033,12 @@ class DeclarationLowerer {
 		Vector<IRNode> entries = [];
 		Vector<string> names = self.analyzed.interfaceTable.keys().sorted();
 		for name in names {
-			if (self.analyzed.interfaceTable.get(name).genericParams().len > 0 || !self.analyzed.isSubclass(declaration.name, name)) { continue; }
+			if (self.analyzed.interfaceTable.get(name).genericParams().length > 0 || !self.analyzed.isSubclass(declaration.name, name)) { continue; }
 			Vector<Node> requirements = self.analyzed.interfaceMethods(name);
 			Vector<IRNode> methods = [];
 			for requirement in requirements {
 				var thunk = IRFunction();
-				thunk.name = f"__btrc_interface_impl_{emittedName.length()}_{emittedName}_{name.length()}_{name}_{requirement.name}";
+				thunk.name = f"__btrc_interface_impl_{emittedName.length}_{emittedName}_{name.length}_{name}_{requirement.name}";
 				thunk.returnType = self.cTypes.lower(requirement.returnType);
 				thunk.isStatic = true;
 				thunk.params.push(IRParam("void*", "__btrc_receiver"));
@@ -6055,18 +6053,18 @@ class DeclarationLowerer {
 				self.appendFunction(thunk, module);
 				methods.push(IRNode.functionReference(thunk.name));
 			}
-			var table = IRGlobalDecl(methods.len > 0 ? f"const struct __btrc_interface_{name.length()}_{name}" : "const unsigned char", f"__btrc_interface_table_{emittedName.length()}_{emittedName}_{name}");
-			table.init = methods.len > 0 ? IRNode.initializerList(methods) : IRNode.literal("0");
+			var table = IRGlobalDecl(methods.length > 0 ? f"const struct __btrc_interface_{name.length}_{name}" : "const unsigned char", f"__btrc_interface_table_{emittedName.length}_{emittedName}_{name}");
+			table.init = methods.length > 0 ? IRNode.initializerList(methods) : IRNode.literal("0");
 			module.globalDecls.push(table);
 			entries.push(IRNode.initializerList([IRNode.literal("\"" + name + "\""), IRNode.addressOf(IRNode.variable(table.name))]));
 		}
-		if (entries.len > 0) {
+		if (entries.length > 0) {
 			var directory = IRGlobalDecl("const __btrc_interface_entry", "__btrc_interfaces_" + emittedName);
 			directory.isUnsizedArray = true;
 			directory.init = IRNode.initializerList(entries);
 			module.globalDecls.push(directory);
 		}
-		return entries.len;
+		return entries.length;
 	}
 
 	public void emitClassDecl(Node decl, IRModule m) {
@@ -6084,12 +6082,12 @@ class DeclarationLowerer {
 		Map<string, bool> ownProperties = {};
 		StdlibReachability? reachability = self.context.reachability;
 		int i = 0;
-		while (i < decl.members().len) {
+		while (i < decl.members().length) {
 			Node mem = decl.members().get(i);
 			if (mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__") {
 				ownMethods.put(mem.name, true);
 				bool lowered = reachability == null || reachability.reachesMethod(decl, mem);
-				if (lowered && mem.genericParams().len == 0 && !mem.isAbstract && mem.bodyNode != null) {
+				if (lowered && mem.genericParams().length == 0 && !mem.isAbstract && mem.bodyNode != null) {
 					m.functions.push(self.lowerMethod(decl, mem));
 				}
 			} else if (mem.kind == NK_PROPERTY_DECL) {
@@ -6124,7 +6122,7 @@ class DeclarationLowerer {
 			self.appendParentFields(par, sd);
 		}
 		int i = 0;
-		while (i < decl.members().len) {
+		while (i < decl.members().length) {
 			Node mem = decl.members().get(i);
 			string storage = DeclarationRegistry.instanceStorageName(mem);
 			if (storage != "") {
@@ -6146,7 +6144,7 @@ class DeclarationLowerer {
 			self.appendParentFields(par, sd);
 		}
 		int i = 0;
-		while (i < decl.members().len) {
+		while (i < decl.members().length) {
 			Node mem = decl.members().get(i);
 			string storage = DeclarationRegistry.instanceStorageName(mem);
 			if (storage != "") {
@@ -6166,7 +6164,7 @@ class DeclarationLowerer {
 		IRFunctionDecl newDeclaration = IRFunctionDecl(name + "_new", name + "*", false);
 		if (ctor != null) {
 			int constructorParam = 0;
-			while (constructorParam < ctor.params().len) {
+			while (constructorParam < ctor.params().length) {
 				Node parameter = ctor.params().get(constructorParam);
 				IRParam irParameter = self.cTypes.lowerParameter(parameter);
 				initDeclaration.params.push(irParameter);
@@ -6181,11 +6179,11 @@ class DeclarationLowerer {
 		Map<string, bool> ownProperties = {};
 		StdlibReachability? reachability = self.context.reachability;
 		int i = 0;
-		while (i < decl.members().len) {
+		while (i < decl.members().length) {
 			Node mem = decl.members().get(i);
 			if (mem.kind == NK_METHOD_DECL) { own.put(mem.name, true); }
 			bool lowered = reachability == null || mem.kind != NK_METHOD_DECL || reachability.reachesMethod(decl, mem);
-			if (lowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().len == 0) {
+			if (lowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().length == 0) {
 				bool isStatic = mem.access == "class";
 				string ret = self.cTypes.lower(mem.returnType);
 				IRFunctionDecl methodDeclaration = IRFunctionDecl(name + "_" + mem.name, ret, false);
@@ -6193,7 +6191,7 @@ class DeclarationLowerer {
 					methodDeclaration.params.push(IRParam(name + "*", "self"));
 				}
 				int methodParam = 0;
-				while (methodParam < mem.params().len) {
+				while (methodParam < mem.params().length) {
 					Node parameter = mem.params().get(methodParam);
 					methodDeclaration.params.push(self.cTypes.lowerParameter(parameter));
 					methodParam = methodParam + 1;
@@ -6222,16 +6220,16 @@ class DeclarationLowerer {
 		if (par != "" && self.analyzed.isClass(par)) {
 			Vector<MethodEntry> pm = self.analyzed.mergedMethods(par);
 			int k = 0;
-			while (k < pm.len) {
+			while (k < pm.length) {
 				MethodEntry e = pm.get(k);
-				if (!own.has(e.name) && e.sig.genericParams().len == 0) {
+				if (!own.has(e.name) && e.sig.genericParams().length == 0) {
 					string ret = self.cTypes.lower(e.sig.returnType);
 					IRFunctionDecl wrapper = IRFunctionDecl(name + "_" + e.name, ret, false);
 					if (e.sig.access != "class") {
 						wrapper.params.push(IRParam(name + "*", "self"));
 					}
 					int wrapperParam = 0;
-					while (wrapperParam < e.sig.params().len) {
+					while (wrapperParam < e.sig.params().length) {
 						Node parameter = e.sig.params().get(wrapperParam);
 						wrapper.params.push(self.cTypes.lowerParameter(parameter));
 						wrapperParam = wrapperParam + 1;
@@ -6258,7 +6256,7 @@ class DeclarationLowerer {
 		initFn.params.push(IRParam(name + "*", "self"));
 		if (ctor != null) {
 			int i = 0;
-			while (i < ctor.params().len) {
+			while (i < ctor.params().length) {
 				Node p = ctor.params().get(i);
 				initFn.params.push(self.cTypes.lowerParameter(p));
 				i = i + 1;
@@ -6302,7 +6300,7 @@ class DeclarationLowerer {
 		if (ctor != null && ctor.bodyNode != null) {
 			IRNode blk = self.functions.lowerBody(ctor.bodyNode, ctorVars);
 			int k = 0;
-			while (k < blk.stmts().len) { body.push(blk.stmts().get(k)); k = k + 1; }
+			while (k < blk.stmts().length) { body.push(blk.stmts().get(k)); k = k + 1; }
 		}
 		self.context.restoreSourceBindings(sourceBindings);
 		initFn.body = IRNode.block(body);
@@ -6334,7 +6332,7 @@ class DeclarationLowerer {
 		initArgs.push(IRNode.variable("self"));
 		if (ctor != null) {
 			int p = 0;
-			while (p < ctor.params().len) {
+			while (p < ctor.params().length) {
 				newFn.params.push(self.cTypes.lowerParameter(ctor.params().get(p)));
 				initArgs.push(IRNode.variable(self.lexicalBindingCName(ctor.params().get(p).name)));
 				p = p + 1;
@@ -6354,7 +6352,7 @@ class DeclarationLowerer {
 		vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(decl.name)));
 		if (ctor != null) {
 			int i = 0;
-			while (i < ctor.params().len) {
+			while (i < ctor.params().length) {
 				Node p = ctor.params().get(i);
 				vt.put(p.name, p.type);
 				i = i + 1;
@@ -6387,7 +6385,7 @@ class DeclarationLowerer {
 			IRNode blk = self.functions.lowerBody(dtor.bodyNode, vt);
 			Vector<IRNode> hookBody = [];
 			int k = 0;
-			while (k < blk.stmts().len) {
+			while (k < blk.stmts().length) {
 				hookBody.push(blk.stmts().get(k));
 				k = k + 1;
 			}
@@ -6446,7 +6444,7 @@ class DeclarationLowerer {
 		self.cycles.collectClassFields(name, fields);
 		bool visited = false;
 		int i = 0;
-		while (i < fields.len) {
+		while (i < fields.length) {
 			Node fd = fields.get(i);
 			Node ft = fd.type;
 			if (ft != null) {
@@ -6476,7 +6474,7 @@ class DeclarationLowerer {
 		self.cycles.collectClassFields(cls, fields);
 		bool any = false;
 		int i = 0;
-		while (i < fields.len) {
+		while (i < fields.length) {
 			Node fd = fields.get(i);
 			Node ft = fd.type;
 			if (self.managedValues.isManaged(self.cTypes.resolveBodyType(ft, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
@@ -6505,7 +6503,7 @@ class DeclarationLowerer {
 			vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
 		}
 		int i = 0;
-		while (i < method.params().len) {
+		while (i < method.params().length) {
 			Node p = method.params().get(i);
 			fn.params.push(self.cTypes.lowerParameter(p));
 			vt.put(p.name, p.type);
@@ -6590,7 +6588,7 @@ class DeclarationLowerer {
 				IRNode blk = self.functions.lowerBody(prop.getterBody, vt);
 				self.context.currentPropertyBacking = savedPropertyBacking;
 				int k = 0;
-				while (k < blk.stmts().len) { gb.push(blk.stmts().get(k)); k = k + 1; }
+				while (k < blk.stmts().length) { gb.push(blk.stmts().get(k)); k = k + 1; }
 			} else {
 				gb.push(IRNode.returnStatement(IRNode.fieldAccess(IRNode.variable("self"), backing, true)));
 			}
@@ -6626,7 +6624,7 @@ class DeclarationLowerer {
 				self.context.currentPropertyBacking = savedPropertyBacking;
 				self.context.restoreSourceBindings(sourceBindings);
 				int k = 0;
-				while (k < blk.stmts().len) { sb.push(blk.stmts().get(k)); k = k + 1; }
+				while (k < blk.stmts().length) { sb.push(blk.stmts().get(k)); k = k + 1; }
 			} else {
 				self.emitAutoPropertyStore(prop.type, IRNode.fieldAccess(IRNode.variable("self"), backing, true), IRNode.variable(valueCName), sb);
 			}
@@ -6649,9 +6647,9 @@ class DeclarationLowerer {
 		if (par == "" || !self.analyzed.isClass(par)) { return; }
 		Vector<MethodEntry> pm = self.analyzed.mergedMethods(par);
 		int i = 0;
-		while (i < pm.len) {
+		while (i < pm.length) {
 			MethodEntry e = pm.get(i);
-			if (!ownMethods.has(e.name) && e.sig.genericParams().len == 0) {
+			if (!ownMethods.has(e.name) && e.sig.genericParams().length == 0) {
 				ownMethods.put(e.name, true);
 				Node mem = e.sig;
 				IRFunction fn = IRFunction();
@@ -6664,7 +6662,7 @@ class DeclarationLowerer {
 					callArgs.push(IRNode.cast(par + "*", IRNode.variable("self")));
 				}
 				int j = 0;
-				while (j < mem.params().len) {
+				while (j < mem.params().length) {
 					Node p = mem.params().get(j);
 					fn.params.push(self.cTypes.lowerParameter(p));
 					callArgs.push(IRNode.variable(self.lexicalBindingCName(p.name)));
@@ -6694,11 +6692,11 @@ class DeclarationLowerer {
 
 	public void appendRichEnumForwardDecls(Node declaration, Vector<IRFunctionDecl> destination) {
 		int variantIndex = 0;
-		while (variantIndex < declaration.variants().len) {
+		while (variantIndex < declaration.variants().length) {
 			Node variant = declaration.variants().get(variantIndex);
 			IRFunctionDecl constructor = IRFunctionDecl(declaration.name + "_" + variant.name, declaration.name, true);
 			int parameterIndex = 0;
-			while (parameterIndex < variant.params().len) {
+			while (parameterIndex < variant.params().length) {
 				Node parameter = variant.params().get(parameterIndex);
 				constructor.params.push(self.cTypes.lowerParameter(parameter));
 				parameterIndex = parameterIndex + 1;
@@ -6714,7 +6712,7 @@ class DeclarationLowerer {
 		/* One typedef per record: a forward and its definition share it. */
 		Map<string, bool> forwardedRecords = {};
 		int i = 0;
-		while (i < prog.declarations().len) {
+		while (i < prog.declarations().length) {
 			Node d = prog.declarations().get(i);
 			if (self.analyzed.isNativeDeclaration(d) && d.kind != NK_INTERFACE_DECL) {
 				i++;
@@ -6727,7 +6725,7 @@ class DeclarationLowerer {
 				i++;
 				continue;
 			}
-			if (((d.kind == NK_CLASS_DECL || d.kind == NK_INTERFACE_DECL) && d.genericParams().len == 0) || d.kind == NK_STRUCT_DECL || d.kind == NK_RICH_ENUM_DECL) {
+			if (((d.kind == NK_CLASS_DECL || d.kind == NK_INTERFACE_DECL) && d.genericParams().length == 0) || d.kind == NK_STRUCT_DECL || d.kind == NK_RICH_ENUM_DECL) {
 				/* Both non-generic classes and raw structs get a typed forward
                  * so a function prototype can name `struct X*` before X is
                  * defined (mirrors legacy forward-declaration phase-1, which
@@ -6736,7 +6734,7 @@ class DeclarationLowerer {
 				forward.isUnion = d.kind == NK_STRUCT_DECL && d.isUnion;
 				if (d.kind != NK_STRUCT_DECL || !forwardedRecords.has(d.name)) { m.structForwards.push(forward); }
 				if (d.kind == NK_STRUCT_DECL) { forwardedRecords.put(d.name, true); }
-				if (d.kind == NK_CLASS_DECL && d.genericParams().len == 0) {
+				if (d.kind == NK_CLASS_DECL && d.genericParams().length == 0) {
 					IRFunctionDecl destroyDeclaration = IRFunctionDecl(d.name + "_destroy", "void", false);
 					destroyDeclaration.params.push(IRParam("void*", "object"));
 					functionDeclarations.push(destroyDeclaration);
@@ -6752,7 +6750,7 @@ class DeclarationLowerer {
 				string ret = self.cTypes.lower(d.returnType);
 				IRFunctionDecl functionDeclaration = IRFunctionDecl(self.semanticDeclarations.sourceFunctionSymbol(d.name), ret, d.returnType != null && d.returnType.isStatic);
 				int parameter = 0;
-				while (parameter < d.params().len) {
+				while (parameter < d.params().length) {
 					Node sourceParameter = d.params().get(parameter);
 					functionDeclaration.params.push(self.cTypes.lowerParameter(sourceParameter));
 					parameter = parameter + 1;
@@ -6773,7 +6771,7 @@ class DeclarationLowerer {
          * tuple's typedef. */
 		self.emitTupleStructs(prog, m);
 		int j = 0;
-		while (j < functionDeclarations.len) {
+		while (j < functionDeclarations.length) {
 			m.functionDecls.push(functionDeclarations.get(j));
 			j = j + 1;
 		}
@@ -6788,13 +6786,13 @@ class DeclarationLowerer {
 	public void emitTupleStructs(Node prog, IRModule m) {
 		TupleShapeScan scan = TupleShapeScan();
 		int i = 0;
-		while (i < prog.declarations().len) {
+		while (i < prog.declarations().length) {
 			Node d = prog.declarations().get(i);
 			if (d.kind == NK_FUNCTION_DECL) {
 				self.collectSignatureTupleTypes(d, scan);
 				self.collectTupleTypesBody(d, scan);
 			} else if (d.kind == NK_CLASS_DECL) {
-				if (d.genericParams().len == 0) { self.collectClassTupleTypes(d, scan); }
+				if (d.genericParams().length == 0) { self.collectClassTupleTypes(d, scan); }
 			} else if (d.kind == NK_INTERFACE_DECL) {
 				Vector<string> unbound = scan.bindUnbound(d.genericParams());
 				self.collectTupleTypesBody(d, scan);
@@ -6823,8 +6821,8 @@ class DeclarationLowerer {
 		for methodPlan in generics.methodPlans() {
 			scan.substitutions = methodPlan.substitutions;
 			Vector<string> parameters = [];
-			for (int index = 0; index < methodPlan.owner.genericParams().len; index++) { parameters.push(methodPlan.owner.genericParams().get(index)); }
-			for (int index = 0; index < methodPlan.method.genericParams().len; index++) { parameters.push(methodPlan.method.genericParams().get(index)); }
+			for (int index = 0; index < methodPlan.owner.genericParams().length; index++) { parameters.push(methodPlan.owner.genericParams().get(index)); }
+			for (int index = 0; index < methodPlan.method.genericParams().length; index++) { parameters.push(methodPlan.method.genericParams().get(index)); }
 			Vector<string> unbound = scan.bindUnbound(parameters);
 			string previousInstance = self.analyzed.beginInstance(GenericSpecializer.methodInstanceContext(methodPlan.instance));
 			self.collectTupleTypesBody(methodPlan.method, scan);
@@ -6834,13 +6832,13 @@ class DeclarationLowerer {
 		scan.substitutions = {};
 		scan = self.canonicalTupleShapes(scan);
 		int s = 0;
-		while (s < scan.order.len) {
+		while (s < scan.order.length) {
 			string mangled = scan.order.get(s);
 			Node tt = scan.tupleTypes.get(s);
 			IRStructDef sd = IRStructDef();
 			sd.name = mangled;
 			int f = 0;
-			while (f < tt.genericArgs().len) {
+			while (f < tt.genericArgs().length) {
 				Node argument = tt.genericArgs().get(f);
 				IRStructField tupleField = IRStructField(self.cTypes.lower(argument), f"_{f}");
 				tupleField.isVolatile = argument.isVolatile;
@@ -6859,7 +6857,7 @@ class DeclarationLowerer {
 	 * keeping nested by-value fields complete before their containing struct. */
 	private TupleShapeScan canonicalTupleShapes(TupleShapeScan discovered) {
 		Map<string, Node> shapes = {};
-		for (int index = 0; index < discovered.order.len; index++) {
+		for (int index = 0; index < discovered.order.length; index++) {
 			shapes.put(discovered.order.get(index), discovered.tupleTypes.get(index));
 		}
 		Vector<string> symbols = shapes.keys();
@@ -6874,7 +6872,7 @@ class DeclarationLowerer {
      * do not name its own type parameters; its body is walked through each
      * method instance. */
 	private void collectClassTupleTypes(Node declaration, TupleShapeScan scan) {
-		for (int index = 0; index < declaration.members().len; index++) {
+		for (int index = 0; index < declaration.members().length; index++) {
 			Node member = declaration.members().get(index);
 			if (member.kind == NK_METHOD_DECL) {
 				Vector<string> unbound = scan.bindUnbound(member.genericParams());
@@ -6884,9 +6882,9 @@ class DeclarationLowerer {
 				self.collectTupleTypes(member.type, scan);
 			}
 		}
-		for (int index = 0; index < declaration.members().len; index++) {
+		for (int index = 0; index < declaration.members().length; index++) {
 			Node member = declaration.members().get(index);
-			if (member.kind != NK_METHOD_DECL || member.genericParams().len == 0) {
+			if (member.kind != NK_METHOD_DECL || member.genericParams().length == 0) {
 				self.collectTupleTypesBody(member, scan);
 			}
 		}
@@ -6897,7 +6895,7 @@ class DeclarationLowerer {
 	public void collectTupleTypes(Node? t, TupleShapeScan scan) {
 		if (t == null) { return; }
 		Node resolved = t;
-		if (scan.substitutions.len > 0) {
+		if (scan.substitutions.length > 0) {
 			resolved = SemanticTypeSystem.resolveGenericType(t, scan.substitutions, self.analyzed);
 		}
 		self.recordTupleShapes(resolved, scan);
@@ -6912,14 +6910,14 @@ class DeclarationLowerer {
          * before the enclosing struct that contains it — otherwise the outer
          * struct references an incomplete type. */
 		int i = 0;
-		while (i < t.genericArgs().len) {
+		while (i < t.genericArgs().length) {
 			self.recordTupleShapes(t.genericArgs().get(i), scan);
 			i = i + 1;
 		}
-		if (t.base == "Span" && t.genericArgs().len == 1 && !scan.namesUnbound(t)) {
+		if (t.base == "Span" && t.genericArgs().length == 1 && !scan.namesUnbound(t)) {
 			self.cTypes.lower(t);
 		}
-		if (t.base == "Tuple" && t.genericArgs().len > 0 && !scan.namesUnbound(t)) {
+		if (t.base == "Tuple" && t.genericArgs().length > 0 && !scan.namesUnbound(t)) {
 			string mangled = TypeIdentity.mangleGenericSymbol("Tuple", t.genericArgs());
 			if (!scan.seen.has(mangled)) {
 				scan.seen.put(mangled, true);
@@ -7016,13 +7014,13 @@ class DeclarationLowerer {
 	/* A function's or method's return and parameter types. */
 	private void collectSignatureTupleTypes(Node callable, TupleShapeScan scan) {
 		self.collectTupleTypes(callable.returnType, scan);
-		for (int index = 0; index < callable.params().len; index++) {
+		for (int index = 0; index < callable.params().length; index++) {
 			self.collectTupleTypes(callable.params().get(index).type, scan);
 		}
 	}
 
 	private void collectTupleTypesList(Vector<Node> nodes, TupleShapeScan scan) {
-		for (int index = 0; index < nodes.len; index++) {
+		for (int index = 0; index < nodes.length; index++) {
 			self.collectTupleTypesBody(nodes.get(index), scan);
 		}
 	}
@@ -7040,7 +7038,7 @@ class DeclarationLowerer {
 		if (parent == "" || !self.analyzed.isClass(parent)) { return; }
 		Vector<Node> properties = DeclarationRegistry.mergedClassProperties(self.analyzed, parent);
 		int index = 0;
-		while (index < properties.len) {
+		while (index < properties.length) {
 			Node property = properties.get(index);
 			if (!ownProperties.has(property.name)) {
 				string propertyType = self.cTypes.lower(property.type);
@@ -7065,7 +7063,7 @@ class DeclarationLowerer {
 		if (parent == "" || !self.analyzed.isClass(parent)) { return; }
 		Vector<Node> properties = DeclarationRegistry.mergedClassProperties(self.analyzed, parent);
 		int index = 0;
-		while (index < properties.len) {
+		while (index < properties.length) {
 			Node property = properties.get(index);
 			if (!ownProperties.has(property.name)) {
 				string propertyType = self.cTypes.lower(property.type);
@@ -7117,7 +7115,7 @@ class DeclarationLowerer {
 
 	private void emitGenericPropertyForwardDecls(GenInstance instance, Node declaration, Map<string, Node> typeMap, IRModule module) {
 		int index = 0;
-		while (index < declaration.members().len) {
+		while (index < declaration.members().length) {
 			Node property = declaration.members().get(index);
 			if (property.kind == NK_PROPERTY_DECL) {
 				Node resolvedType = SemanticTypeSystem.resolveGenericType(property.type, typeMap, self.analyzed);
@@ -7144,7 +7142,7 @@ class DeclarationLowerer {
 		bool savedReturnOwned = self.context.currentReturnOwned;
 		string savedPropertyBacking = self.context.currentPropertyBacking;
 		int index = 0;
-		while (index < declaration.members().len) {
+		while (index < declaration.members().length) {
 			Node property = declaration.members().get(index);
 			if (property.kind == NK_PROPERTY_DECL) {
 				Node resolvedType = SemanticTypeSystem.resolveGenericType(property.type, typeMap, self.analyzed);
@@ -7174,7 +7172,7 @@ class DeclarationLowerer {
 						IRNode block = self.functions.lowerBody(property.getterBody, variables);
 						self.context.currentPropertyBacking = savedPropertyBacking;
 						int statement = 0;
-						while (statement < block.stmts().len) {
+						while (statement < block.stmts().length) {
 							body.push(block.stmts().get(statement));
 							statement = statement + 1;
 						}
@@ -7212,7 +7210,7 @@ class DeclarationLowerer {
 						self.context.currentPropertyBacking = savedPropertyBacking;
 						self.context.restoreSourceBindings(sourceBindings);
 						int statement = 0;
-						while (statement < block.stmts().len) {
+						while (statement < block.stmts().length) {
 							body.push(block.stmts().get(statement));
 							statement = statement + 1;
 						}
@@ -7271,7 +7269,7 @@ class DeclarationLowerer {
 		hookBody.push(IRNode.variableDeclaration(ownerName + "*", "self", IRNode.cast(ownerName + "*", IRNode.variable("object"))));
 		hookBody.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable("self"))));
 		int statement = 0;
-		while (statement < body.len) {
+		while (statement < body.length) {
 			hookBody.push(body.get(statement));
 			statement = statement + 1;
 		}
@@ -7293,7 +7291,7 @@ class DeclarationLowerer {
 		variables.put("self", selfType);
 		if (constructor != null) {
 			int index = 0;
-			while (index < constructor.params().len) {
+			while (index < constructor.params().length) {
 				Node parameter = constructor.params().get(index);
 				variables.put(parameter.name, parameter.type);
 				index = index + 1;
@@ -7320,7 +7318,7 @@ class DeclarationLowerer {
 	 * constructor parameter would shadow the name it means. Run the
 	 * initializers in a function that has no such parameter. */
 	private void appendFieldInitialization(string owner, Node declaration, Node? constructor, Vector<IRNode> fieldStatements, bool isStatic, IRModule m, Vector<IRNode> body) {
-		if (fieldStatements.len > 0 && self.parametersShadowFieldInitializers(declaration, constructor)) {
+		if (fieldStatements.length > 0 && self.parametersShadowFieldInitializers(declaration, constructor)) {
 			IRFunction helper = IRFunction();
 			helper.name = "__btrc_" + owner + "_field_initializers";
 			helper.returnType = "void";
@@ -7369,7 +7367,7 @@ class DeclarationLowerer {
 			ancestors.push(current);
 		}
 		Map<string, Node> noTypeMap = {};
-		int index = ancestors.len - 1;
+		int index = ancestors.length - 1;
 		while (index >= 0) {
 			self.appendInstanceFieldInitializers(ancestors.get(index), variables, false, noTypeMap, body);
 			index = index - 1;
@@ -7379,7 +7377,7 @@ class DeclarationLowerer {
 	private void appendInstanceFieldInitializers(Node declaration, Map<string, Node> variables, bool generic, Map<string, Node> typeMap, Vector<IRNode> body) {
 		CallableFlowState callableFlow = CallableFlowState();
 		int index = 0;
-		while (index < declaration.members().len) {
+		while (index < declaration.members().length) {
 			Node field = declaration.members().get(index);
 			string storage = DeclarationRegistry.instanceStorageName(field);
 			if (field.kind == NK_FIELD_DECL && field.access != "class" && storage != "" && field.initializer != null) {
@@ -7423,7 +7421,7 @@ class DeclarationLowerer {
 
 	private bool containsPreprocessorTrigraph(string value) {
 		int index = 0;
-		while (index + 2 < value.length()) {
+		while (index + 2 < value.length) {
 			if (value[index] == '?' && value[index + 1] == '?' && self.preprocessorTrigraphSuffix(value[index + 2])) {
 				return true;
 			}
@@ -7434,15 +7432,15 @@ class DeclarationLowerer {
 
 	private string preprocessorTrimLeft(string value) {
 		int start = 0;
-		while (start < value.length() && self.preprocessorSpace(value[start])) {
+		while (start < value.length && self.preprocessorSpace(value[start])) {
 			start = start + 1;
 		}
-		return value.substring(start, value.length() - start);
+		return value.substring(start, value.length - start);
 	}
 
 	private string preprocessorTrim(string value) {
 		int start = 0;
-		int end = value.length();
+		int end = value.length;
 		while (start < end && self.preprocessorSpace(value[start])) {
 			start = start + 1;
 		}
@@ -7458,11 +7456,11 @@ class DeclarationLowerer {
 	}
 
 	private bool validPreprocessorIdentifier(string value) {
-		if (value.length() == 0 || !self.preprocessorIdentifierStart(value[0])) {
+		if (value.length == 0 || !self.preprocessorIdentifierStart(value[0])) {
 			return false;
 		}
 		int index = 1;
-		while (index < value.length()) {
+		while (index < value.length) {
 			if (!self.preprocessorIdentifierPart(value[index])) {
 				return false;
 			}
@@ -7472,9 +7470,9 @@ class DeclarationLowerer {
 	}
 
 	private bool validIncludeHeader(string header) {
-		if (header.length() == 0) { return false; }
+		if (header.length == 0) { return false; }
 		int index = 0;
-		while (index < header.length()) {
+		while (index < header.length) {
 			char value = header[index];
 			int code = (int)(byte)value;
 			if (code < 32 || code == 127 || value == '<' || value == '>' || value == '"') {
@@ -7492,7 +7490,7 @@ class DeclarationLowerer {
 	private void appendPreprocessorDecl(IRModule module, IRPreprocessorDecl declaration) {
 		if (declaration.kind == IR_PREPROCESSOR_INCLUDE) {
 			int index = 0;
-			while (index < module.preprocessorDecls.len) {
+			while (index < module.preprocessorDecls.length) {
 				if (self.sameStructuredInclude(module.preprocessorDecls.get(index), declaration)) {
 					return;
 				}
@@ -7527,7 +7525,7 @@ class DeclarationLowerer {
 			"ctype.h", "math.h", "assert.h", "limits.h"
 		];
 		int index = 0;
-		while (index < headers.len) {
+		while (index < headers.length) {
 			self.requireSystemInclude(module, headers.get(index));
 			index = index + 1;
 		}
@@ -7535,16 +7533,16 @@ class DeclarationLowerer {
 
 	private IRPreprocessorDecl parseIncludeDirective(string payload, string source) {
 		string value = self.preprocessorTrim(payload);
-		if (value.length() < 3) {
+		if (value.length < 3) {
 			self.preprocessorFail("malformed #include directive: " + source);
 		}
 		char opening = value[0];
-		char closing = value[value.length() - 1];
+		char closing = value[value.length - 1];
 		bool isSystem = opening == '<';
 		if ((!isSystem && opening != '"') || (isSystem && closing != '>') || (!isSystem && closing != '"')) {
 			self.preprocessorFail("malformed #include directive: " + source);
 		}
-		string header = value.substring(1, value.length() - 2);
+		string header = value.substring(1, value.length - 2);
 		if (!self.validIncludeHeader(header)) {
 			self.preprocessorFail("malformed #include directive: " + source);
 		}
@@ -7557,10 +7555,10 @@ class DeclarationLowerer {
 		if (parameterText == "") { return params; }
 		int start = 0;
 		int index = 0;
-		while (index <= parameterText.length()) {
-			if (index == parameterText.length() || parameterText[index] == ',') {
+		while (index <= parameterText.length) {
+			if (index == parameterText.length || parameterText[index] == ',') {
 				string parameter = self.preprocessorTrim(parameterText.substring(start, index - start));
-				bool finalVariadic = parameter == "..." && index == parameterText.length();
+				bool finalVariadic = parameter == "..." && index == parameterText.length;
 				if (!self.validPreprocessorIdentifier(parameter) && !finalVariadic) {
 					self.preprocessorFail("invalid function-like macro parameters: " + source);
 				}
@@ -7576,37 +7574,37 @@ class DeclarationLowerer {
 	}
 
 	private IRPreprocessorDecl parseMacroDirective(string payload, string source) {
-		if (payload.length() == 0 || !self.preprocessorSpace(payload[0])) {
+		if (payload.length == 0 || !self.preprocessorSpace(payload[0])) {
 			self.preprocessorFail("malformed #define directive: " + source);
 		}
 		int index = 0;
-		while (index < payload.length() && self.preprocessorSpace(payload[index])) {
+		while (index < payload.length && self.preprocessorSpace(payload[index])) {
 			index = index + 1;
 		}
 		int nameStart = index;
-		if (index >= payload.length() || !self.preprocessorIdentifierStart(payload[index])) {
+		if (index >= payload.length || !self.preprocessorIdentifierStart(payload[index])) {
 			self.preprocessorFail("malformed #define directive: " + source);
 		}
 		index = index + 1;
-		while (index < payload.length() && self.preprocessorIdentifierPart(payload[index])) {
+		while (index < payload.length && self.preprocessorIdentifierPart(payload[index])) {
 			index = index + 1;
 		}
 		string name = payload.substring(nameStart, index - nameStart);
-		if (index >= payload.length() || payload[index] != '(') {
-			string replacement = self.preprocessorTrimLeft(payload.substring(index, payload.length() - index));
+		if (index >= payload.length || payload[index] != '(') {
+			string replacement = self.preprocessorTrimLeft(payload.substring(index, payload.length - index));
 			Vector<string> noParams = [];
 			return IRPreprocessorDecl.macro(name, false, noParams, replacement);
 		}
 
 		int close = index + 1;
-		while (close < payload.length() && payload[close] != ')') {
+		while (close < payload.length && payload[close] != ')') {
 			close = close + 1;
 		}
-		if (close >= payload.length()) {
+		if (close >= payload.length) {
 			self.preprocessorFail("malformed function-like #define: " + source);
 		}
 		Vector<string> params = self.parseMacroParameters(payload.substring(index + 1, close - index - 1), source);
-		string replacement = self.preprocessorTrimLeft(payload.substring(close + 1, payload.length() - close - 1));
+		string replacement = self.preprocessorTrimLeft(payload.substring(close + 1, payload.length - close - 1));
 		return IRPreprocessorDecl.macro(name, true, params, replacement);
 	}
 
@@ -7614,14 +7612,14 @@ class DeclarationLowerer {
 	private string undefName(string payload, string source) {
 		string text = SourceMacroRules.withoutComments(payload);
 		int index = 0;
-		while (index < text.length() && (text[index] == ' ' || text[index] == '\t')) { index = index + 1; }
+		while (index < text.length && (text[index] == ' ' || text[index] == '\t')) { index = index + 1; }
 		int start = index;
-		if (index == 0 || index >= text.length() || !self.preprocessorIdentifierStart(text[index])) { self.preprocessorFail("malformed #undef directive: " + source); }
+		if (index == 0 || index >= text.length || !self.preprocessorIdentifierStart(text[index])) { self.preprocessorFail("malformed #undef directive: " + source); }
 		index = index + 1;
-		while (index < text.length() && self.preprocessorIdentifierPart(text[index])) { index = index + 1; }
+		while (index < text.length && self.preprocessorIdentifierPart(text[index])) { index = index + 1; }
 		string name = text.substring(start, index - start);
-		while (index < text.length() && (text[index] == ' ' || text[index] == '\t')) { index = index + 1; }
-		if (index != text.length()) { self.preprocessorFail("malformed #undef directive: " + source); }
+		while (index < text.length && (text[index] == ' ' || text[index] == '\t')) { index = index + 1; }
+		if (index != text.length) { self.preprocessorFail("malformed #undef directive: " + source); }
 		return name;
 	}
 
@@ -7630,14 +7628,14 @@ class DeclarationLowerer {
 			self.preprocessorFail("C11 trigraphs in preprocessor directives are unsupported");
 		}
 		int rawIndex = 0;
-		while (rawIndex < sourceText.length()) {
+		while (rawIndex < sourceText.length) {
 			if (sourceText[rawIndex] == '\n' || sourceText[rawIndex] == '\r') {
 				self.preprocessorFail("multi-line preprocessor directives are unsupported");
 			}
 			rawIndex = rawIndex + 1;
 		}
 		string source = self.preprocessorTrim(sourceText);
-		if (source.length() == 0 || source[source.length() - 1] == '\\') {
+		if (source.length == 0 || source[source.length - 1] == '\\') {
 			self.preprocessorFail("multi-line preprocessor directives are unsupported");
 		}
 		if (FeSourceConditionals.directiveWhitespace(source) >= 0) {
@@ -7650,19 +7648,19 @@ class DeclarationLowerer {
 			self.preprocessorFail("malformed preprocessor directive: " + source);
 		}
 		int index = 1;
-		while (index < source.length() && self.preprocessorSpace(source[index])) {
+		while (index < source.length && self.preprocessorSpace(source[index])) {
 			index = index + 1;
 		}
 		int nameStart = index;
-		if (index >= source.length() || !self.preprocessorIdentifierStart(source[index])) {
+		if (index >= source.length || !self.preprocessorIdentifierStart(source[index])) {
 			self.preprocessorFail("malformed preprocessor directive: " + source);
 		}
 		index = index + 1;
-		while (index < source.length() && self.preprocessorIdentifierPart(source[index])) {
+		while (index < source.length && self.preprocessorIdentifierPart(source[index])) {
 			index = index + 1;
 		}
 		string directive = source.substring(nameStart, index - nameStart);
-		string payload = source.substring(index, source.length() - index);
+		string payload = source.substring(index, source.length - index);
 		if (directive == "include") {
 			IRPreprocessorDecl include = self.parseIncludeDirective(payload, source);
 			/* An imported C source defines symbols: only its importing group's
@@ -7690,7 +7688,7 @@ class DeclarationLowerer {
 	private void emitClassStaticFields(Node declaration, IRModule module) {
 		CallableFlowState callableFlow = CallableFlowState();
 		int index = 0;
-		while (index < declaration.members().len) {
+		while (index < declaration.members().length) {
 			Node field = declaration.members().get(index);
 			if (field.kind == NK_FIELD_DECL && field.access == "class") {
 				Node storageType = field.type;

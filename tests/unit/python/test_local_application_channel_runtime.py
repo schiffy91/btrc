@@ -23,7 +23,7 @@ import Library.LocalApplicationChannel;
 
 int main() {
     LocalApplicationChannelConfiguration configuration = LocalApplicationChannelConfiguration.standard();
-    LocalApplicationChannelClientOutcome rejected = LocalApplicationChannelClient.request("", Bytes(), configuration, 100);
+    LocalApplicationChannelClientResult rejected = LocalApplicationChannelClient.request("", Bytes(), configuration, 100);
     if (rejected.kind != LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID) { return 2; }
     print("PASS: planned local application channel runtime");
     return 0;

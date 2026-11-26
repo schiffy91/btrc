@@ -1,5 +1,4 @@
 /* Vector<T> owns class elements it stores. */
-import Library.Vector;
 
 #include <assert.h>
 
@@ -26,7 +25,7 @@ Vector<OwnedItem> makeItems() {
 
 int main() {
 	Vector<OwnedItem> items = makeItems();
-	assert(items.len == 1);
+	assert(items.length == 1);
 	assert(items.get(0).id == 7);
 	assert(liveItems == 1);
 	items.free();

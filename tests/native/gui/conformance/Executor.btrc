@@ -1,12 +1,10 @@
-import Library.Callback;
+import Library.Interop.Callback;
 import Library.GPU.GPUProgram;
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IGPUView;
-import Library.GUI.IWindow;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IWindow;
 import Library.Testing;
-import Library.Timer;
-import Library.Vector;
 
 import ./Suite.btrc;
 
@@ -83,9 +81,10 @@ class AppSchedule implements IConformanceCase {
 		var plain = Step(order, 1);
 		var stale = Step(order, 2);
 		var latest = Step(order, 3);
-		Expect.isTrue(GUI.schedule(plain, 0.0, WORK_SUSPENSION_DEFER, 0LL).kind == SCHEDULE_ACCEPTED);
-		Expect.isTrue(GUI.schedule(stale, 0.0, WORK_SUSPENSION_REPLACE, 7LL).kind == SCHEDULE_ACCEPTED);
-		Expect.isTrue(GUI.schedule(latest, 0.0, WORK_SUSPENSION_REPLACE, 7LL).kind == SCHEDULE_REPLACED, "the same key replaces the waiting work");
+		Expect.isTrue(GUI.schedule(plain, 0.0, WORK_SUSPENSION_DEFER, 0LL) != null);
+		var staleReg = GUI.schedule(stale, 0.0, WORK_SUSPENSION_REPLACE, 7LL);
+		Expect.isTrue(staleReg != null);
+		Expect.isTrue(GUI.schedule(latest, 0.0, WORK_SUSPENSION_REPLACE, 7LL) != null && staleReg != null && !staleReg.isOpen(), "the same key replaces the waiting work");
 		Expect.intEq((long long)order.length, 0LL, "scheduling never runs the work inline");
 		turns.settle();
 		Expect.isTrue(plain.calls == 1 && stale.calls == 0 && latest.calls == 1, "replaced work never runs");
@@ -99,7 +98,9 @@ class AppHost implements IConformanceCase {
 
 	public void run(Turns turns) {
 		var other = CallbackScope();
-		Expect.isTrue(GUI.attachHost(SuiteHost(), other).kind == APPLICATION_HOST_ALREADY_ATTACHED, "an application has one host");
+		bool secondHostThrew = false;
+		try { GUI.attachHost(SuiteHost(), other); } catch (string error) { secondHostThrew = !error.isEmpty(); }
+		Expect.isTrue(secondHostThrew, "an application has one host");
 		Expect.isTrue(other.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		Vector<int> order = [];
 		var cancelled = Step(order, 1);
@@ -107,10 +108,11 @@ class AppHost implements IConformanceCase {
 		var stale = Step(order, 3);
 		var latest = Step(order, 4);
 		turns.transition(APPLICATION_ACTIVITY_SUSPENDED);
-		Expect.isTrue(GUI.schedule(cancelled, 0.0, WORK_SUSPENSION_CANCEL, 0LL).kind == SCHEDULE_CANCELLED);
-		Expect.isTrue(GUI.schedule(deferred, 0.0, WORK_SUSPENSION_DEFER, 0LL).kind == SCHEDULE_ACCEPTED);
-		Expect.isTrue(GUI.schedule(stale, 0.0, WORK_SUSPENSION_REPLACE, 1LL).kind == SCHEDULE_ACCEPTED);
-		Expect.isTrue(GUI.schedule(latest, 0.0, WORK_SUSPENSION_REPLACE, 1LL).kind == SCHEDULE_REPLACED);
+		Expect.isTrue(GUI.schedule(cancelled, 0.0, WORK_SUSPENSION_CANCEL, 0LL) == null);
+		Expect.isTrue(GUI.schedule(deferred, 0.0, WORK_SUSPENSION_DEFER, 0LL) != null);
+		var staleReg = GUI.schedule(stale, 0.0, WORK_SUSPENSION_REPLACE, 1LL);
+		Expect.isTrue(staleReg != null);
+		Expect.isTrue(GUI.schedule(latest, 0.0, WORK_SUSPENSION_REPLACE, 1LL) != null && staleReg != null && !staleReg.isOpen());
 		turns.settle();
 		Expect.intEq((long long)order.length, 0LL, "a suspended application runs no work");
 		turns.transition(APPLICATION_ACTIVITY_ACTIVE);
@@ -137,9 +139,7 @@ class AppPublisher implements IConformanceCase {
 	public void run(Turns turns) {
 		var deliveries = Deliveries();
 		var scope = CallbackScope();
-		var created = GUI.createPublisher(16, deliveries, scope);
-		var publisher = created.publisher;
-		if (created.kind != APPLICATION_PUBLISHER_CREATED || publisher == null) { throw "the publisher was not created"; }
+		var publisher = GUI.createPublisher(16, deliveries, scope);
 		int burst = 4097;
 		bool full = false;
 		for (int index = 1; index <= burst; index++) {

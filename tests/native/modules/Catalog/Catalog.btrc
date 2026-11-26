@@ -1,5 +1,4 @@
 // Second consumer: its own generic instance and a caught cross-module throw.
-import Library.Vector;
 
 import ../Shapes/Shapes.btrc;
 
@@ -13,7 +12,7 @@ int catalogArea(Measured shape) {
 }
 
 int catalogTotal(Vector<Measured> shapes) {
-	Box<int> count = Box(shapes.len);
+	Box<int> count = Box(shapes.length);
 	int sum = 0;
 	for shape in shapes {
 		int area = catalogArea(shape);

@@ -20,13 +20,13 @@ failure names the module, the target and the dependency.
 ## Standards data used by first-party implementations
 
 - Unicode Character Database 17.0.0. The line-break, grapheme and keyboard case tables contain character properties. First-party code implements the algorithms. The audit checks the tables and their license by SHA-256. [Upstream data](https://github.com/unicode-org/unicodetools/tree/725fb6055cd42915c74bcf77b91aa8fb8ef18669/unicodetools/data/ucd/17.0.0)
-  - `src/stdlib/GUI/Linux/Wayland/KeysymCaseData.h`
-  - `src/stdlib/GUI/Text/GraphemeData.h`
-  - `src/stdlib/GUI/Text/LineBreakData.h`
-  - `src/stdlib/GUI/Text/UNICODE-LICENSE.txt`
+  - `src/stdlib/Core/Text/Unicode/GraphemeData.h`
+  - `src/stdlib/Core/Text/Unicode/LineBreakData.h`
+  - `src/stdlib/Core/Text/Unicode/UNICODE-LICENSE.txt`
+  - `src/stdlib/UI/Native/Linux/Wayland/KeysymCaseData.h`
 - X.Org protocol keysym registry 2024.1. Native Wayland keyboards use XKB protocol names, numeric symbols and Unicode assignments. The audit checks literal data declarations and the upstream permission notice by SHA-256. [Upstream data](https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/blob/xorgproto-2024.1/include/X11/keysymdef.h)
-  - `src/stdlib/GUI/Linux/Wayland/KEYSYM-LICENSE.txt`
-  - `src/stdlib/GUI/Linux/Wayland/KeysymData.h`
+  - `src/stdlib/UI/Native/Linux/Wayland/KEYSYM-LICENSE.txt`
+  - `src/stdlib/UI/Native/Linux/Wayland/KeysymData.h`
 
 ## Owner decisions
 
@@ -63,8 +63,8 @@ DoS bounds are hardened per independent security review (docs/design/linux-tls-s
 | Dependency | Module | Targets | How it is required |
 | --- | --- | --- | --- |
 | wgpu-native | `GPU/WebGPU` | android, ios, linux, macos, windows | headers `webgpu.h`; libraries `wgpu_native`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
-| wgpu-native | `GUI/MacOS/WebGPUSurface` | macos | headers `webgpu.h`; pkg-config `wgpu-native` |
-| wgpu-native | `GUI/Shim/ShimSurface` | android, ios, linux, windows | headers `webgpu.h`; headers `wgpu.h`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
+| wgpu-native | `UI/Native/MacOS/WebGPUSurface` | macos | headers `webgpu.h`; pkg-config `wgpu-native` |
+| wgpu-native | `UI/Native/Shim/ShimSurface` | android, ios, linux, windows | headers `webgpu.h`; headers `wgpu.h`; pkg-config `wgpu-native-windows-aarch64`; pkg-config `wgpu-native-windows-x86_64`; pkg-config `wgpu-native` |
 | wgpu-native | `runtime/gpu/btrc_gpu.c` | android, ios, linux, macos, windows | headers `webgpu.h` |
 | wgpu-native | `runtime/gpu/btrc_gpu_async.c` | android, ios, linux, macos, windows | headers `webgpu.h` |
 
@@ -72,7 +72,7 @@ DoS bounds are hardened per independent security review (docs/design/linux-tls-s
 
 | Dependency | Module | Targets | How it is required |
 | --- | --- | --- | --- |
-| libwayland-client | `GUI/Shim/Shim` | linux | loads `libwayland-client.so.0` |
+| libwayland-client | `UI/Native/Shim/Shim` | linux | loads `libwayland-client.so.0` |
 
 ## What each operating system supplies, as the stdlib uses it
 

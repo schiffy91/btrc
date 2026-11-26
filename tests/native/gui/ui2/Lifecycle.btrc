@@ -1,11 +1,10 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IView;
-import Library.GUI.IContainer;
-import Library.GUI.IScrollView;
-import Library.GUI.ControlEvents;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IView;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.ControlEvents;
 
 #include "UI2Probe.btrc"
 #include "UI2Events.btrc"
@@ -28,7 +27,7 @@ class UI2LifecycleChecks {
 		container.move(first, 1); probe.drain();
 		assert(container.childAt(1) == first && container.childAt(0) == second);
 		assert(container.treeRevision() > revision);
-		assert(probe.isComposing(first) && events.text.len == 0);
+		assert(probe.isComposing(first) && events.text.length == 0);
 		var edit = ContainerEdit(); edit.kind = CONTAINER_EDIT_MOVE; edit.child = first; edit.index = 0;
 		Vector<ContainerEdit> edits = [edit];
 		var stale = container.applyBatch(revision, edits);
@@ -54,7 +53,7 @@ class UI2LifecycleChecks {
 		window.close(); probe.drain();
 		assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 		assert(!window.isOpen() && !root.isOpen() && !field.isOpen());
-		int delivered = events.text.len; probe.drain(); assert(events.text.len == delivered);
+		int delivered = events.text.length; probe.drain(); assert(events.text.length == delivered);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 
@@ -94,22 +93,20 @@ class UI2LifecycleChecks {
 	class void closeTransaction(IApplication application, IUI2Probe probe) {
 		var window = application.createWindow("UI2 close", 240.0, 120.0); window.show();
 		var events = UI2Events(); var scope = CallbackScope(); window.onCloseRequested(events, scope);
-		var requested = window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST); probe.drain();
-		assert(requested.kind == WINDOW_CLOSE_REQUEST_PENDING && requested.transaction != null);
-		var transaction = requested.transaction;
-		assert(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST).transaction == transaction);
+		var transaction = window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST); probe.drain();
+		assert(transaction != null);
+		assert(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST) == transaction);
 		var saving = transaction.decide(WINDOW_CLOSE_DECISION_SAVE, 1LL);
-		assert(saving.state == WINDOW_CLOSE_SAVING && saving.attempt > 0LL);
+		assert(saving.tag == WindowCloseResult.Applied && saving.data.Applied.state == WINDOW_CLOSE_SAVING && saving.data.Applied.attempt > 0LL);
 		transaction.decide(WINDOW_CLOSE_DECISION_SAVE, 2LL);
-		assert(transaction.completeSave(saving.attempt + 1LL, 2LL, true, "").kind == WINDOW_CLOSE_OUTCOME_STALE_ATTEMPT);
-		assert(transaction.completeSave(saving.attempt, 1LL, true, "").kind == WINDOW_CLOSE_OUTCOME_STALE_REVISION);
+		assert(transaction.completeSave(saving.data.Applied.attempt + 1LL, 2LL, true, "").tag == WindowCloseResult.StaleAttempt);
+		assert(transaction.completeSave(saving.data.Applied.attempt, 1LL, true, "").tag == WindowCloseResult.StaleRevision);
 		assert(transaction.state() == WINDOW_CLOSE_AWAITING_DECISION && window.isOpen());
-		assert(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 2LL).state == WINDOW_CLOSE_CANCELLED);
-		assert(transaction.completeSave(saving.attempt, 2LL, true, "").kind == WINDOW_CLOSE_OUTCOME_NOT_PENDING);
+		assert(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 2LL).data.Applied.state == WINDOW_CLOSE_CANCELLED);
+		assert(transaction.completeSave(saving.data.Applied.attempt, 2LL, true, "").tag == WindowCloseResult.NotPending);
 		assert(window.isOpen());
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		var unhandled = window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST);
-		assert(unhandled.kind == WINDOW_CLOSE_REQUEST_AUTHORIZED_NO_HANDLER);
+		assert(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST) == null);
 		probe.drain(); assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 }

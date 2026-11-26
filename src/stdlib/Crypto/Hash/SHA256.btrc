@@ -6,7 +6,7 @@
  * Static digest/digestBytes preserve the one-shot API and null-as-empty rule.
  * Digests are 64-character lowercase hexadecimal strings. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 /* One-shot SHA-256 providers return owned lowercase hexadecimal text and
  * borrow their input only for the call. Null inputs denote empty messages. */

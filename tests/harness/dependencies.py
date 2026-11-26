@@ -65,9 +65,9 @@ UNICODE_PROPERTY_TABLE = re.compile(
 )
 # Protocol registries contain only literal names, codes and Unicode scalars.
 # Constrain each data declaration separately, including when a pin is updated.
-WAYLAND_DATA = "src/stdlib/GUI/Linux/Wayland/"
+WAYLAND_DATA = "src/stdlib/UI/Native/Linux/Wayland/"
 DATA_LICENSE_PREFIXES = {
-    "src/stdlib/GUI/Text/UNICODE-LICENSE.txt": b"UNICODE LICENSE V3\n",
+    "src/stdlib/Core/Text/Unicode/UNICODE-LICENSE.txt": b"UNICODE LICENSE V3\n",
     WAYLAND_DATA + "KEYSYM-LICENSE.txt": b"Copyright 1987, 1994, 1998  The Open Group\n",
 }
 REGISTRY_COMMENT = rb"/\*[^*]*\*+(?:[^/*][^*]*\*+)*/\s+"

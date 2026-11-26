@@ -1,10 +1,9 @@
-import Library.Callback;
-import Library.Console;
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IView;
-import Library.GUI.IWindow;
-import Library.Vector;
+import Library.Interop.Callback;
+import Library.System.Terminal.Console;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
 
 import ./Probe.btrc;
 
@@ -106,12 +105,7 @@ class Suite {
 		GUI.initialize();
 		var scope = CallbackScope();
 		var host = SuiteHost();
-		var attached = GUI.attachHost(host, scope);
-		if (attached.kind != APPLICATION_HOST_ATTACHED || attached.attachment == null) {
-			GUI.close();
-			throw f"the host could not attach: {attached.error}";
-		}
-		var attachment = attached.attachment;
+		var attachment = GUI.attachHost(host, scope);
 		string failure = "";
 		try { check.run(Turns(attachment, host)); } catch (string error) { failure = error; }
 		attachment.cancel();

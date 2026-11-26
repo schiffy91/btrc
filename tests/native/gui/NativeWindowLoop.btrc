@@ -1,11 +1,11 @@
-import Library.Callback;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IView;
-import Library.GUI.IButton;
-import Library.GUI.MacOS.MacOSApplication;
-import Library.GUI.MacOS.MacOSView;
-import Library.GUI.MacOS.AppKitText;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IView;
+import Library.UI.Native.IButton;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.AppKitText;
 
 #include <assert.h>
 

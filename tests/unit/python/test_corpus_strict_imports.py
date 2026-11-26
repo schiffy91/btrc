@@ -48,8 +48,8 @@ SUPPORTING_CONSUMERS = frozenset(
         "src/compiler/btrc/cli/Driver.btrc",
         "src/compiler/btrc/syntax/Identity.btrc",
         "src/compiler/btrc/syntax/Types.btrc",
-        "src/stdlib/Daemon/Daemon.btrc",
-        "src/stdlib/Graph/Graph.btrc",
+        "src/stdlib/System/Daemon/Daemon.btrc",
+        "src/stdlib/System/Graph/Graph.btrc",
     }
 )
 

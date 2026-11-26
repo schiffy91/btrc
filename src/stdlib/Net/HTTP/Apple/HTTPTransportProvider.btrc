@@ -6,7 +6,7 @@ import Library.Net.HTTP.HTTPExchange;
 import Library.Net.HTTP.Unix.HTTPPlainTransport;
 import Library.Net.HTTP.Unix.HTTPProxy;
 import Library.Net.HTTP.Unix.HTTPSocks;
-import Library.System.Platform.Platform;
+import Library.System.Platform;
 
 class HTTPTransportProvider {
 	class HTTPExchangeResult request(string method, string url, Vector<string> headers, string body, int timeoutSecs, int maxResponseBytes) {

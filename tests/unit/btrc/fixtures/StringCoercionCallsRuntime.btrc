@@ -99,7 +99,7 @@ void exerciseFStringProjectionLifetime(int base) {
 		FStringProjectionOwner owner = new FStringProjectionOwner(base.toString());
 		string rendered = renderFStringProjection(owner, base + 1);
 		string expected = f"{base}:{base + 1}";
-		assert(rendered.equals(expected));
+		assert(rendered == expected);
 		assert(owner.text.toInt() == base + 1);
 	}
 	{
@@ -107,7 +107,7 @@ void exerciseFStringProjectionLifetime(int base) {
 		GenericCallHarness<int> harness = new GenericCallHarness<int> (17);
 		string rendered = harness.renderProjection(owner, base + 3);
 		string expected = f"{base + 2}:{base + 3}";
-		assert(rendered.equals(expected));
+		assert(rendered == expected);
 		assert(owner.text.toInt() == base + 3);
 	}
 }
@@ -163,7 +163,7 @@ void exerciseCallTargets(int base) {
 		assert(operatorResult == base + 24);
 	}
 
-	assert((base + 13).toString().equals(new CallToken(base + 13)));
+	assert((base + 13).toString() == new CallToken(base + 13));
 
 	{
 		GenericCallHarness<int> generic = new GenericCallHarness<int>(14);
@@ -174,7 +174,7 @@ void exerciseCallTargets(int base) {
 	print(new CallToken(base + 15));
 	string rendered = f"<{new CallToken(base + 16)}>";
 	string expected = f"<{base + 16}>";
-	assert(rendered.equals(expected));
+	assert(rendered == expected);
 
 	assert(callRenderCalls == calls + 17);
 	assert(callTokensAlive == 0);

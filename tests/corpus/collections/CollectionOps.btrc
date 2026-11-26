@@ -1,7 +1,4 @@
 // Test List.map(), List.extend(), Set.unite/intersect/subtract
-import Library.Map;
-import Library.Set;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -13,7 +10,7 @@ int main() {
 	// ---- List.map() ----
 	Vector<int> nums = [1, 2, 3, 4, 5];
 	Vector<int> doubled = nums.map(doubleIt);
-	assert(doubled.size() == 5);
+	assert(doubled.length == 5);
 	assert(doubled.get(0) == 2);
 	assert(doubled.get(1) == 4);
 	assert(doubled.get(2) == 6);
@@ -24,7 +21,7 @@ int main() {
 	Vector<int> a = [1, 2, 3];
 	Vector<int> b = [4, 5, 6];
 	a.extend(b);
-	assert(a.size() == 6);
+	assert(a.length == 6);
 	assert(a.get(3) == 4);
 	assert(a.get(4) == 5);
 	assert(a.get(5) == 6);
@@ -41,19 +38,19 @@ int main() {
 	s2.add(5);
 
 	Set<int> u = s1.unite(s2);
-	assert(u.size() == 5);
+	assert(u.length == 5);
 	assert(u.contains(1) == true);
 	assert(u.contains(5) == true);
 
 	// ---- Set.intersect() ----
 	Set<int> inter = s1.intersect(s2);
-	assert(inter.size() == 1);
+	assert(inter.length == 1);
 	assert(inter.contains(3) == true);
 	assert(inter.contains(1) == false);
 
 	// ---- Set.subtract() ----
 	Set<int> diff = s1.subtract(s2);
-	assert(diff.size() == 2);
+	assert(diff.length == 2);
 	assert(diff.contains(1) == true);
 	assert(diff.contains(2) == true);
 	assert(diff.contains(3) == false);

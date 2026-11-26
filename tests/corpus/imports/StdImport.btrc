@@ -1,10 +1,10 @@
-import Library.{JSON, TOML}
+import Library.{Core.Data.JSON, Core.Data.TOML}
 
 int main() {
 	var json = JSONValue.makeObject();
 	json.set("format", JSONValue.makeString("json"));
-	assert(json.get("format").asString().equals("json"));
-	assert(TOML.value("name = \"btrc\"").equals("btrc"));
+	assert(json.get("format").asString() == "json");
+	assert(TOML.value("name = \"btrc\"") == "btrc");
 	print("PASS: test_std_import");
 	return 0;
 }

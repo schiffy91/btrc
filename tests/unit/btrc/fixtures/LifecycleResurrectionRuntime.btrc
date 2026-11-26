@@ -49,7 +49,7 @@ void rejectRootRetain() {
 		delete value;
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("cannot retain destroying managed object");
+		caught = error == "cannot retain destroying managed object";
 	}
 	assert(caught && retainHookCalls == 1);
 	assert(resurrectionChildrenAlive == 0);
@@ -64,7 +64,7 @@ void rejectNewPersistentEdge() {
 		delete value;
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("cannot retain destroying managed object");
+		caught = error == "cannot retain destroying managed object";
 	}
 	assert(caught && edgeHookCalls == 1);
 	assert(resurrectionSinks[0].stored == null);

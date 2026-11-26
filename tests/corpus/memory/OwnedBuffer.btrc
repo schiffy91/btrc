@@ -1,4 +1,4 @@
-import Library.OwnedBuffer;
+import Library.Media.Realtime.OwnedBuffer;
 
 struct OwnedBufferPoint {
 	int x;
@@ -35,7 +35,7 @@ int main() {
 	}
 
 	OwnedBuffer<float> samples = OwnedBuffer((size_t)4);
-	if (!samples.opened() || samples.status() != OWNED_BUFFER_OPENED || samples.count() != (size_t)4) {
+	if (!samples.opened() || samples.status() != OWNED_BUFFER_OPENED || samples.length != (size_t)4) {
 		return 5;
 	}
 	float source[4] = {1.0f, 2.0f, 3.0f, 4.0f};
@@ -102,7 +102,7 @@ int main() {
 
 	samples.close();
 	samples.close();
-	if (samples.opened() || samples.count() != (size_t)0 || samples.borrow() != null) {
+	if (samples.opened() || samples.length != (size_t)0 || samples.borrow() != null) {
 		return 16;
 	}
 	points.close();

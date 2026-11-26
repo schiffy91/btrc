@@ -2,7 +2,6 @@
  * (msgs[i]) and an object field (obj.message). These involve a heap read to
  * produce the thrown value, exercising temp lifetime on the throw path. The
  * corpus only throws literals and simple variables. */
-import Library.Vector;
 
 #include <assert.h>
 
@@ -17,7 +16,7 @@ int main() {
 	try {
 		throw msgs[1];
 	} catch (string e) {
-		assert(e.equals("beta"));
+		assert(e == "beta");
 	}
 	msgs.free();
 
@@ -26,7 +25,7 @@ int main() {
 	try {
 		throw box.message;
 	} catch (string e) {
-		assert(e.equals("field error"));
+		assert(e == "field error");
 	}
 	delete box;
 

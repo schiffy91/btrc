@@ -1,8 +1,5 @@
 /* Token data and the grammar-derived lexical vocabulary. */
 
-import Library.Map;
-import Library.JSON;
-import Library.Vector;
 
 class TokenVocabulary {
 	public string cacheIdentity() {
@@ -44,7 +41,7 @@ class TokenVocabulary {
 	}
 
 	private int addOperatorNode() {
-		int offset = self.operatorTransitions.len;
+		int offset = self.operatorTransitions.length;
 		for (int byte = 0; byte < 256; byte++) { self.operatorTransitions.push(0); }
 		self.operatorTerminals.push(-1);
 		return offset;
@@ -57,11 +54,11 @@ class TokenVocabulary {
 
 	public void addOperator(string spelling, string tokenName) {
 		self.cachedIdentity = "";
-		int ordinal = self.orderedOperators.len;
+		int ordinal = self.orderedOperators.length;
 		self.orderedOperators.push(spelling);
 		self.operatorTokens.put(spelling, tokenName);
 		int node = 0;
-		int length = spelling.length();
+		int length = spelling.length;
 		for (int index = 0; index < length; index++) {
 			int edge = node + (int)(unsigned char)spelling[index];
 			int next = self.operatorTransitions.get(edge);
@@ -136,7 +133,7 @@ class Token {
 		string quote = f"{quoteCharacter}";
 		string result = quote;
 		int index = 0;
-		while (index < self.value.length()) {
+		while (index < self.value.length) {
 			char valueCharacter = self.value[index];
 			if (valueCharacter == '\\') {
 				result = result + "\\\\";

@@ -1,5 +1,5 @@
-import Library.GUI.MacOS.MacOSApplication;
-import Library.GUI.MacOS.MacOSButton;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSButton;
 
 #include <assert.h>
 

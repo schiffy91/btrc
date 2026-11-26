@@ -1,7 +1,7 @@
 /* Dirty tracking for retained rasters: off by default, every typed write
  * widens one box while on, and copyRegionFrom restores from a same-sized
  * image. Writes straight to `data` are reported through markDirty. */
-import Library.Image;
+import Library.Media.Image;
 
 #include <assert.h>
 

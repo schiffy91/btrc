@@ -479,7 +479,8 @@ def test_windows_recursive_delete_is_handle_relative_and_never_follows_reparse_p
     removal = removal.split("\n\t}\n", 1)[0]
     assert "btrcWinOpenAt(parent, name, WINDOWS_OPEN_REMOVE" in removal
     assert "WindowsFileSystem.removeTreeAt(owner.value(), childName, null)" in removal
-    parent = handles.split("class FileSystemOutcome<WindowsNativeHandle> openParent(", 1)[1].split("\n\t}\n", 1)[0]
+    handles = (ROOT / "src/stdlib/System/FileSystem/Windows/Win32FileSystemProvider.btrc").read_text()
+    parent = handles.split("class WindowsNativeHandleOpen openParent(", 1)[1].split("\n\t}\n", 1)[0]
     assert "btrcWinOpenRoot(" in parent and "btrcWinOpenAt(parent.value(), component" in parent
     assert 'component.equals("..")' in parent and "FileSystemError.symlink(" in parent
 

@@ -1,8 +1,6 @@
 /* Whole-module reachability and parameter normalization. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../frontend/Timing.btrc;
 import ../gpu/Pipeline.btrc;
@@ -173,7 +171,7 @@ class IROptimizer {
 	 * Mirrors IROptimizer.unavailable_hosted_references. */
 	public Vector<string> unavailableHostedReferences(IRModule module, Map<string, bool> unavailable) {
 		Vector<string> references = [];
-		if (unavailable.len == 0) { return references; }
+		if (unavailable.length == 0) { return references; }
 		Map<string, bool> found = {};
 		/* Type texts known to spell no unavailable name, and one owner's
 		 * names: nearly every owner has none, so the maps are reused. */
@@ -214,12 +212,12 @@ class IROptimizer {
 	 * before every identifier character. Mirrors
 	 * IROptimizer.refuse_unavailable_references. */
 	class string unavailableHostedDiagnostic(Vector<string> references, string label) {
-		if (references.len == 0) { return ""; }
+		if (references.length == 0) { return ""; }
 		Vector<string> ordered = references.sorted();
 		string first = ordered.get(0);
 		int tab = first.indexOf("\t");
 		string owner = first.substring(0, tab);
-		string name = first.substring(tab + 1, first.length() - tab - 1);
+		string name = first.substring(tab + 1, first.length - tab - 1);
 		return "'" + name + "' is not available on target " + label + " (hosted ABI); referenced from " + owner;
 	}
 
@@ -230,9 +228,9 @@ class IROptimizer {
 		for name in named.keys() {
 			if (!declared.has(name)) { found.put(owner + "\t" + name, true); }
 		}
-		if (named.len > 0) { named.clear(); }
-		if (referenced.len > 0) { referenced.clear(); }
-		if (declared.len > 0) { declared.clear(); }
+		if (named.length > 0) { named.clear(); }
+		if (referenced.length > 0) { referenced.clear(); }
+		if (declared.length > 0) { declared.clear(); }
 	}
 
 	/* The unavailable names one C type text spells, into `referenced`; a text
@@ -241,7 +239,7 @@ class IROptimizer {
 		if (text.isEmpty() || clean.has(text)) { return; }
 		Map<string, bool> spelled = {};
 		self.scanTextForKnownNames(text, unavailable, spelled);
-		if (spelled.len == 0) {
+		if (spelled.length == 0) {
 			clean.put(text, true);
 			return;
 		}
@@ -308,7 +306,7 @@ class IROptimizer {
 		for declaration in m.functionDecls {
 			if (!defined.has(declaration.name)) { names.put(declaration.name, true); }
 		}
-		if (names.len == 0) { return; }
+		if (names.length == 0) { return; }
 		Map<string, bool> referenced = {};
 		for definition in m.functions { self.collectFuncRefs(definition.body, names, referenced); }
 		for global in m.globalDecls { self.collectFuncRefs(global.init, names, referenced); }
@@ -322,7 +320,7 @@ class IROptimizer {
 		for declaration in m.functionDecls {
 			if (!names.has(declaration.name) || referenced.has(declaration.name)) { kept.push(declaration); }
 		}
-		if (kept.len == m.functionDecls.len) { return; }
+		if (kept.length == m.functionDecls.length) { return; }
 		Vector<IRFunctionDecl> previous = m.functionDecls;
 		if (self.moduleUnit) { keep previous; }
 		m.functionDecls = kept;
@@ -345,7 +343,7 @@ class IROptimizer {
 			return true;
 		}
 		int argument = 0;
-		while (argument < node.args().len) {
+		while (argument < node.args().length) {
 			if (self.globalInitializerHasEffects(node.args().get(argument))) {
 				return true;
 			}
@@ -382,12 +380,12 @@ class IROptimizer {
 		self.collectGlobalRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), names, out);
 		self.collectGlobalRefs((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), names, out);
 		int argument = 0;
-		while (argument < node.args().len) {
+		while (argument < node.args().length) {
 			self.collectGlobalRefs(node.args().get(argument), names, out);
 			argument = argument + 1;
 		}
 		int statement = 0;
-		while (statement < node.stmts().len) {
+		while (statement < node.stmts().length) {
 			self.collectGlobalRefs(node.stmts().get(statement), names, out);
 			statement = statement + 1;
 		}
@@ -396,7 +394,7 @@ class IROptimizer {
 	private void enqueueGlobalFunctionRefs(Map<string, bool> references, Map<string, bool> live, Vector<string> worklist) {
 		Vector<string> names = references.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			if (!live.has(name)) {
 				live.put(name, true);
@@ -407,7 +405,7 @@ class IROptimizer {
 	}
 
 	private void eliminateDeadGlobals(IRModule module) {
-		if (module.globalDecls.len == 0) { return; }
+		if (module.globalDecls.length == 0) { return; }
 
 		Vector<string> functionNames = [];
 		Map<string, bool> knownFunctions = {};
@@ -415,7 +413,7 @@ class IROptimizer {
 		Map<string, bool> liveFunctions = {};
 		Vector<string> functionWorklist = [];
 		int functionIndex = 0;
-		while (functionIndex < module.functions.len) {
+		while (functionIndex < module.functions.length) {
 			IRFunction fn = module.functions.get(functionIndex);
 			functionNames.push(fn.name);
 			knownFunctions.put(fn.name, true);
@@ -432,7 +430,7 @@ class IROptimizer {
 		Map<string, bool> liveGlobals = {};
 		Vector<string> globalWorklist = [];
 		int globalIndex = 0;
-		while (globalIndex < module.globalDecls.len) {
+		while (globalIndex < module.globalDecls.length) {
 			IRGlobalDecl global = module.globalDecls.get(globalIndex);
 			if (!knownGlobals.has(global.name)) {
 				knownGlobals.put(global.name, true);
@@ -451,7 +449,7 @@ class IROptimizer {
 		}
 
 		int preprocessorIndex = 0;
-		while (preprocessorIndex < module.preprocessorDecls.len) {
+		while (preprocessorIndex < module.preprocessorDecls.length) {
 			IRPreprocessorDecl declaration = module.preprocessorDecls.get(preprocessorIndex);
 			if (declaration.kind == IR_PREPROCESSOR_MACRO) {
 				Map<string, bool> functionRoots = {};
@@ -474,10 +472,10 @@ class IROptimizer {
 			self.enqueueGlobalFunctionRefs(functionRoots, liveFunctions, functionWorklist);
 			self.enqueueGlobalFunctionRefs(globalRoots, liveGlobals, globalWorklist);
 		}
-		while (functionWorklist.len > 0 || globalWorklist.len > 0) {
+		while (functionWorklist.length > 0 || globalWorklist.length > 0) {
 			Map<string, bool> functionRefs = {};
 			Map<string, bool> globalRefs = {};
-			if (functionWorklist.len > 0) {
+			if (functionWorklist.length > 0) {
 				string functionName = functionWorklist.pop();
 				IRFunction fn = module.functions.get(functionByName.get(functionName));
 				self.collectFuncRefs(fn.body, knownFunctions, functionRefs);
@@ -485,7 +483,7 @@ class IROptimizer {
 			} else {
 				string globalName = globalWorklist.pop();
 				int declarationIndex = 0;
-				while (declarationIndex < module.globalDecls.len) {
+				while (declarationIndex < module.globalDecls.length) {
 					IRGlobalDecl global = module.globalDecls.get(declarationIndex);
 					if (global.name == globalName) {
 						self.collectFuncRefs(global.init, knownFunctions, functionRefs);
@@ -502,7 +500,7 @@ class IROptimizer {
 
 		Vector<IRGlobalDecl> kept = [];
 		globalIndex = 0;
-		while (globalIndex < module.globalDecls.len) {
+		while (globalIndex < module.globalDecls.length) {
 			IRGlobalDecl global = module.globalDecls.get(globalIndex);
 			if (liveGlobals.has(global.name)) { kept.push(global); }
 			globalIndex = globalIndex + 1;
@@ -516,7 +514,7 @@ class IROptimizer {
 	/* Index of `needle` in `hay` at or after `from` (-1 if absent). btrc's string
      * indexOf has no start-offset overload, so search the suffix and re-offset. */
 	private int indexOfFrom(string hay, string needle, int startAt) {
-		int hlen = hay.length();
+		int hlen = hay.length;
 		if (startAt < 0) { startAt = 0; }
 		if (startAt > hlen) { return -1; }
 		string suffix = hay.substring(startAt, hlen - startAt);
@@ -528,13 +526,13 @@ class IROptimizer {
 	/* Add every name in `names` that occurs as a whole identifier in `text` to
      * `out` (mirrors _scan_text_for_names: word-boundary, not substring). */
 	private void scanTextForNames(string text, Vector<string> names, Map<string, bool> out) {
-		int n = names.len;
-		int tlen = text.length();
+		int n = names.length;
+		int tlen = text.length;
 		int i = 0;
 		while (i < n) {
 			string name = names.get(i);
 			if (!out.has(name)) {
-				int nlen = name.length();
+				int nlen = name.length;
 				int startAt = 0;
 				bool found = false;
 				while (!found && startAt <= tlen - nlen) {
@@ -559,7 +557,7 @@ class IROptimizer {
      * every surviving IR node, so probing the complete declaration-name vector at
      * every leaf would make the pass O(IR nodes * declarations). */
 	private void scanTextForKnownNames(string text, Map<string, bool> names, Map<string, bool> out) {
-		int length = text.length();
+		int length = text.length;
 		int index = 0;
 		while (index < length) {
 			while (index < length && !self.isIdentChar(text[index])) {
@@ -608,20 +606,20 @@ class IROptimizer {
 		self.collectFuncRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), names, out);
 		self.collectFuncRefs((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), names, out);
 		int i = 0;
-		while (i < node.args().len) { self.collectFuncRefs(node.args().get(i), names, out); i = i + 1; }
+		while (i < node.args().length) { self.collectFuncRefs(node.args().get(i), names, out); i = i + 1; }
 		int j = 0;
-		while (j < node.stmts().len) { self.collectFuncRefs(node.stmts().get(j), names, out); j = j + 1; }
+		while (j < node.stmts().length) { self.collectFuncRefs(node.stmts().get(j), names, out); j = j + 1; }
 	}
 
 	private void eliminateDeadFunctions(IRModule m) {
-		if (m.functions.len == 0) { return; }
+		if (m.functions.length == 0) { return; }
 		Vector<string> names = [];
 		Map<string, bool> knownNames = {};
 		Map<string, int> byName = {};
 		Map<string, bool> keepSet = {};
 		Vector<string> worklist = [];
 		int i = 0;
-		while (i < m.functions.len) {
+		while (i < m.functions.length) {
 			names.push(m.functions.get(i).name);
 			knownNames.put(m.functions.get(i).name, true);
 			byName.put(m.functions.get(i).name, i);
@@ -631,7 +629,7 @@ class IROptimizer {
 		Map<string, bool> knownDescriptorNames = {};
 		Map<string, int> descriptorByName = {};
 		int descriptorIndex = 0;
-		while (descriptorIndex < m.globalDecls.len) {
+		while (descriptorIndex < m.globalDecls.length) {
 			IRGlobalDecl descriptor = m.globalDecls.get(descriptorIndex);
 			if (descriptor.cType == "const __btrc_arc_type") {
 				descriptorNames.push(descriptor.name);
@@ -642,7 +640,7 @@ class IROptimizer {
 		}
 		/* Roots: the entry points main / btrc_main. */
 		int r = 0;
-		while (r < names.len) {
+		while (r < names.length) {
 			string nm = names.get(r);
 			if (nm == "main" || nm == "btrc_main" || (self.moduleUnit && !m.functions.get(r).isStatic && !self.droppedInvalid.has(nm) && !self.unneededInstances.has(nm))) {
 				if (!keepSet.has(nm)) { keepSet.put(nm, true); worklist.push(nm); }
@@ -654,7 +652,7 @@ class IROptimizer {
 		Map<string, bool> rootRefs = {};
 		Map<string, bool> descriptorRootRefs = {};
 		int preprocessorIndex = 0;
-		while (preprocessorIndex < m.preprocessorDecls.len) {
+		while (preprocessorIndex < m.preprocessorDecls.length) {
 			IRPreprocessorDecl declaration = m.preprocessorDecls.get(preprocessorIndex);
 			if (declaration.kind == IR_PREPROCESSOR_MACRO) {
 				self.scanTextForNames(declaration.replacement, names, rootRefs);
@@ -663,7 +661,7 @@ class IROptimizer {
 			preprocessorIndex = preprocessorIndex + 1;
 		}
 		int globalIndex = 0;
-		while (globalIndex < m.globalDecls.len) {
+		while (globalIndex < m.globalDecls.length) {
 			IRGlobalDecl global = m.globalDecls.get(globalIndex);
 			if (!descriptorByName.has(global.name)) {
 				self.collectFuncRefs(global.init, knownNames, rootRefs);
@@ -681,7 +679,7 @@ class IROptimizer {
 		}
 		Vector<string> rootNames = rootRefs.keys();
 		int rootIndex = 0;
-		while (rootIndex < rootNames.len) {
+		while (rootIndex < rootNames.length) {
 			string rootName = rootNames.get(rootIndex);
 			if (!keepSet.has(rootName)) {
 				keepSet.put(rootName, true);
@@ -692,9 +690,9 @@ class IROptimizer {
 		Map<string, bool> keptDescriptors = {};
 		Vector<string> descriptorWorklist = descriptorRootRefs.keys();
 		/* Transitive reachability. */
-		while (worklist.len > 0 || descriptorWorklist.len > 0) {
+		while (worklist.length > 0 || descriptorWorklist.length > 0) {
 			Map<string, bool> refs = {};
-			if (descriptorWorklist.len > 0) {
+			if (descriptorWorklist.length > 0) {
 				string descriptorName = descriptorWorklist.pop();
 				if (keptDescriptors.has(descriptorName)) { continue; }
 				keptDescriptors.put(descriptorName, true);
@@ -712,7 +710,7 @@ class IROptimizer {
 						self.collectGlobalRefs(fn.body, knownDescriptorNames, foundDescriptors);
 						Vector<string> foundNames = foundDescriptors.keys();
 						int foundIndex = 0;
-						while (foundIndex < foundNames.len) {
+						while (foundIndex < foundNames.length) {
 							string foundName = foundNames.get(foundIndex);
 							if (!keptDescriptors.has(foundName)) {
 								descriptorWorklist.push(foundName);
@@ -724,16 +722,16 @@ class IROptimizer {
 			}
 			Vector<string> rk = refs.keys();
 			int k = 0;
-			while (k < rk.len) {
+			while (k < rk.length) {
 				string rn = rk.get(k);
 				if (!keepSet.has(rn)) { keepSet.put(rn, true); worklist.push(rn); }
 				k = k + 1;
 			}
 		}
-		if (descriptorNames.len > keptDescriptors.len) {
+		if (descriptorNames.length > keptDescriptors.length) {
 			Vector<IRGlobalDecl> keptGlobals = [];
 			int keptGlobalIndex = 0;
-			while (keptGlobalIndex < m.globalDecls.len) {
+			while (keptGlobalIndex < m.globalDecls.length) {
 				IRGlobalDecl global = m.globalDecls.get(keptGlobalIndex);
 				if (!descriptorByName.has(global.name) || keptDescriptors.has(global.name)) {
 					keptGlobals.push(global);
@@ -746,7 +744,7 @@ class IROptimizer {
 		Vector<IRFunction> kept = [];
 		Map<string, bool> removed = {};
 		int f = 0;
-		while (f < m.functions.len) {
+		while (f < m.functions.length) {
 			IRFunction fn = m.functions.get(f);
 			if (keepSet.has(fn.name)) { kept.push(fn); }
 			else { removed.put(fn.name, true); }
@@ -754,10 +752,10 @@ class IROptimizer {
 		}
 		m.functions = kept;
 		/* Typed declarations are pruned by their explicit function name. */
-		if (removed.len > 0) {
+		if (removed.length > 0) {
 			Vector<IRFunctionDecl> declarations = [];
 			int d = 0;
-			while (d < m.functionDecls.len) {
+			while (d < m.functionDecls.length) {
 				IRFunctionDecl declaration = m.functionDecls.get(d);
 				if (!removed.has(declaration.name)) {
 					declarations.push(declaration);
@@ -784,7 +782,7 @@ class IROptimizer {
 				byName.put(definition.name, definition);
 			}
 		}
-		if (names.len == 0) { return; }
+		if (names.length == 0) { return; }
 		Map<string, bool> demanded = {};
 		for definition in m.functions {
 			if (!names.has(definition.name)) { self.collectFuncRefs(definition.body, names, demanded); }
@@ -800,7 +798,7 @@ class IROptimizer {
 			if (declaration.kind == IR_PREPROCESSOR_MACRO) { self.scanTextForKnownNames(declaration.replacement, names, demanded); }
 		}
 		Vector<string> worklist = demanded.keys();
-		while (worklist.len > 0) {
+		while (worklist.length > 0) {
 			Map<string, bool> references = {};
 			self.collectFuncRefs(byName.get(worklist.pop()).body, names, references);
 			for reference in references.keys() {
@@ -810,7 +808,7 @@ class IROptimizer {
 				}
 			}
 		}
-		if (demanded.len == names.len) { return; }
+		if (demanded.length == names.length) { return; }
 		Vector<IRFunction> kept = [];
 		for definition in m.functions {
 			if (!names.has(definition.name) || demanded.has(definition.name)) { kept.push(definition); }
@@ -843,7 +841,7 @@ class IROptimizer {
 	private void collectStructRefsFn(IRFunction fn, Map<string, bool> names, Map<string, bool> out) {
 		self.scanTextForKnownNames(fn.returnType, names, out);
 		int i = 0;
-		while (i < fn.params.len) {
+		while (i < fn.params.length) {
 			self.scanTextForKnownNames(fn.params.get(i).cType, names, out);
 			i = i + 1;
 		}
@@ -864,7 +862,7 @@ class IROptimizer {
 		}
 		var parameters = (domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).params : null);
 		if (parameters != null) {
-			for (int index = 0; index < parameters.len; index++) { self.scanTextForKnownNames(parameters.get(index).cType, names, out); }
+			for (int index = 0; index < parameters.length; index++) { self.scanTextForKnownNames(parameters.get(index).cType, names, out); }
 		}
 		self.collectStructRefsNode(node.left, names, out);
 		self.collectStructRefsNode(node.right, names, out);
@@ -885,9 +883,9 @@ class IROptimizer {
 		self.collectStructRefsNode((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), names, out);
 		self.collectStructRefsNode((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), names, out);
 		int i = 0;
-		while (i < node.args().len) { self.collectStructRefsNode(node.args().get(i), names, out); i = i + 1; }
+		while (i < node.args().length) { self.collectStructRefsNode(node.args().get(i), names, out); i = i + 1; }
 		int j = 0;
-		while (j < node.stmts().len) { self.collectStructRefsNode(node.stmts().get(j), names, out); j = j + 1; }
+		while (j < node.stmts().length) { self.collectStructRefsNode(node.stmts().get(j), names, out); j = j + 1; }
 	}
 
 	/* Typed C declarations survive only when live code reaches them.  Mirrors
@@ -955,7 +953,7 @@ class IROptimizer {
 
 	private void collectDeclarationRefs(IRModule m, string key, Map<string, bool> typeNames, Map<string, bool> valueNames, Map<string, bool> types, Map<string, bool> values) {
 		string group = key.substring(0, 1);
-		int index = Strings.toInt(key.substring(2, key.length() - 2));
+		int index = Strings.toInt(key.substring(2, key.length - 2));
 		if (group == "e") {
 			for value in m.enumDefs.get(index).values {
 				self.collectStructRefsNode(value.value, typeNames, types);
@@ -982,7 +980,7 @@ class IROptimizer {
 		Map<string, bool> keepSet = {};
 		Vector<string> worklist = [];
 		int declarationCount = 0;
-		for (int index = 0; index < m.enumDefs.len; index++) {
+		for (int index = 0; index < m.enumDefs.length; index++) {
 			IREnumDef definition = m.enumDefs.get(index);
 			string key = "e:" + Strings.fromInt(index);
 			self.provideDeclarationName(typeProviders, definition.name, key);
@@ -995,28 +993,28 @@ class IROptimizer {
 			}
 			declarationCount = declarationCount + 1;
 		}
-		for (int index = 0; index < m.structForwards.len; index++) {
+		for (int index = 0; index < m.structForwards.length; index++) {
 			self.provideDeclarationName(typeProviders, m.structForwards.get(index).name, "f:" + Strings.fromInt(index));
 			declarationCount = declarationCount + 1;
 		}
-		for (int index = 0; index < m.functionPointerTypedefs.len; index++) {
+		for (int index = 0; index < m.functionPointerTypedefs.length; index++) {
 			self.provideDeclarationName(typeProviders, m.functionPointerTypedefs.get(index).name, "p:" + Strings.fromInt(index));
 			declarationCount = declarationCount + 1;
 		}
-		for (int index = 0; index < m.typedefDefs.len; index++) {
+		for (int index = 0; index < m.typedefDefs.length; index++) {
 			self.provideDeclarationName(typeProviders, m.typedefDefs.get(index).name, "t:" + Strings.fromInt(index));
 			declarationCount = declarationCount + 1;
 		}
-		for (int index = 0; index < m.taggedUnionDefs.len; index++) {
+		for (int index = 0; index < m.taggedUnionDefs.length; index++) {
 			IRTaggedUnionDef tagged = m.taggedUnionDefs.get(index);
 			string key = "u:" + Strings.fromInt(index);
 			self.provideDeclarationName(typeProviders, tagged.name, key);
 			for variant in tagged.variants {
-				if (variant.fields.len > 0) { self.provideDeclarationName(typeProviders, tagged.name + "_" + variant.name + "_Data", key); }
+				if (variant.fields.length > 0) { self.provideDeclarationName(typeProviders, tagged.name + "_" + variant.name + "_Data", key); }
 			}
 			declarationCount = declarationCount + 1;
 		}
-		for (int index = 0; index < m.structDefs.len; index++) {
+		for (int index = 0; index < m.structDefs.length; index++) {
 			self.provideDeclarationName(typeProviders, m.structDefs.get(index).name, "s:" + Strings.fromInt(index));
 			declarationCount = declarationCount + 1;
 		}
@@ -1060,30 +1058,30 @@ class IROptimizer {
 		}
 		self.keepProviders(types, typeProviders, keepSet, worklist);
 		self.keepProviders(values, valueProviders, keepSet, worklist);
-		while (worklist.len > 0) {
+		while (worklist.length > 0) {
 			Map<string, bool> dependencyTypes = {};
 			Map<string, bool> dependencyValues = {};
 			self.collectDeclarationRefs(m, worklist.pop(), typeNames, valueNames, dependencyTypes, dependencyValues);
 			self.keepProviders(dependencyTypes, typeProviders, keepSet, worklist);
 			self.keepProviders(dependencyValues, valueProviders, keepSet, worklist);
 		}
-		if (keepSet.len == declarationCount) { return; }
+		if (keepSet.length == declarationCount) { return; }
 
 		/* A module unit's dropped declarations are the program's shared
 		 * declaration IR, alive in other units: releasing this unit's lists
 		 * would only prove each one still reachable. */
 		Vector<IREnumDef> enums = [];
-		for (int index = 0; index < m.enumDefs.len; index++) { if (keepSet.has("e:" + Strings.fromInt(index))) { enums.push(m.enumDefs.get(index)); } }
+		for (int index = 0; index < m.enumDefs.length; index++) { if (keepSet.has("e:" + Strings.fromInt(index))) { enums.push(m.enumDefs.get(index)); } }
 		Vector<IRStructForward> forwards = [];
-		for (int index = 0; index < m.structForwards.len; index++) { if (keepSet.has("f:" + Strings.fromInt(index))) { forwards.push(m.structForwards.get(index)); } }
+		for (int index = 0; index < m.structForwards.length; index++) { if (keepSet.has("f:" + Strings.fromInt(index))) { forwards.push(m.structForwards.get(index)); } }
 		Vector<IRFunctionPointerTypedef> pointers = [];
-		for (int index = 0; index < m.functionPointerTypedefs.len; index++) { if (keepSet.has("p:" + Strings.fromInt(index))) { pointers.push(m.functionPointerTypedefs.get(index)); } }
+		for (int index = 0; index < m.functionPointerTypedefs.length; index++) { if (keepSet.has("p:" + Strings.fromInt(index))) { pointers.push(m.functionPointerTypedefs.get(index)); } }
 		Vector<IRTypedefDef> typedefs = [];
-		for (int index = 0; index < m.typedefDefs.len; index++) { if (keepSet.has("t:" + Strings.fromInt(index))) { typedefs.push(m.typedefDefs.get(index)); } }
+		for (int index = 0; index < m.typedefDefs.length; index++) { if (keepSet.has("t:" + Strings.fromInt(index))) { typedefs.push(m.typedefDefs.get(index)); } }
 		Vector<IRTaggedUnionDef> tagged = [];
-		for (int index = 0; index < m.taggedUnionDefs.len; index++) { if (keepSet.has("u:" + Strings.fromInt(index))) { tagged.push(m.taggedUnionDefs.get(index)); } }
+		for (int index = 0; index < m.taggedUnionDefs.length; index++) { if (keepSet.has("u:" + Strings.fromInt(index))) { tagged.push(m.taggedUnionDefs.get(index)); } }
 		Vector<IRStructDef> structs = [];
-		for (int index = 0; index < m.structDefs.len; index++) { if (keepSet.has("s:" + Strings.fromInt(index))) { structs.push(m.structDefs.get(index)); } }
+		for (int index = 0; index < m.structDefs.length; index++) { if (keepSet.has("s:" + Strings.fromInt(index))) { structs.push(m.structDefs.get(index)); } }
 		if (self.moduleUnit) {
 			Vector<IREnumDef> previousEnums = m.enumDefs;
 			Vector<IRStructForward> previousForwards = m.structForwards;
@@ -1108,9 +1106,9 @@ class IROptimizer {
 
 	/* Recognize generated adapter names by their numeric family suffix. */
 	private bool adapterMember(string name, string prefix) {
-		if (!name.startsWith(prefix) || name.length() == prefix.length()) { return false; }
-		int index = prefix.length();
-		while (index < name.length()) {
+		if (!name.startsWith(prefix) || name.length == prefix.length) { return false; }
+		int index = prefix.length;
+		while (index < name.length) {
 			if (name[index] < '0' || name[index] > '9') { return false; }
 			index = index + 1;
 		}
@@ -1176,12 +1174,12 @@ class IROptimizer {
 				if (self.adapterMember(definition.name, prefix)) { members.put(definition.name, true); }
 			}
 		}
-		if (members.len == 0) { return; }
+		if (members.length == 0) { return; }
 		Map<string, int> firstUse = {};
 		for definition in module.functions {
 			if (!members.has(definition.name)) { self.collectAdapterUses(definition.body, members, firstUse); }
 		}
-		int unused = module.functions.len;
+		int unused = module.functions.length;
 		Map<string, string> placeholders = {};
 		Map<string, string> finals = {};
 		bool changed = false;
@@ -1194,7 +1192,7 @@ class IROptimizer {
 				if (self.adapterMember(definition.name, prefix)) {
 					positions.push(index);
 					int rank = firstUse.has(definition.name) ? firstUse.get(definition.name) : unused;
-					int at = ranked.len;
+					int at = ranked.length;
 					while (at > 0) {
 						string previous = module.functions.get(ranked.get(at - 1)).name;
 						int previousRank = firstUse.has(previous) ? firstUse.get(previous) : unused;
@@ -1222,7 +1220,7 @@ class IROptimizer {
 		Vector<IRFunction> reordered = [];
 		for definition in module.functions { reordered.push(definition); }
 		int slot = 0;
-		while (slot < positions.len) {
+		while (slot < positions.length) {
 			if (positions.get(slot) != ordered.get(slot)) { changed = true; }
 			reordered.set(positions.get(slot), module.functions.get(ordered.get(slot)));
 			slot = slot + 1;
@@ -1236,10 +1234,10 @@ class IROptimizer {
 	private void collectAdapterUses(IRNode? node, Map<string, bool> members, Map<string, int> firstUse) {
 		if (node == null) { return; }
 		int domain = node.payloadDomain();
-		if (node.kind == IRK_FUNCTION_REF && members.has(node.name) && !firstUse.has(node.name)) { firstUse.put(node.name, firstUse.len); }
-		if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") != "" && members.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "")) && !firstUse.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))) { firstUse.put((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""), firstUse.len); }
+		if (node.kind == IRK_FUNCTION_REF && members.has(node.name) && !firstUse.has(node.name)) { firstUse.put(node.name, firstUse.length); }
+		if ((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") != "" && members.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "")) && !firstUse.has((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))) { firstUse.put((domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""), firstUse.length); }
 		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
-		if (slot != null && members.has(slot.takeFunction) && !firstUse.has(slot.takeFunction)) { firstUse.put(slot.takeFunction, firstUse.len); }
+		if (slot != null && members.has(slot.takeFunction) && !firstUse.has(slot.takeFunction)) { firstUse.put(slot.takeFunction, firstUse.length); }
 		/* Match the Python IR's field order where the tagged payload's generic
 		 * walk would visit children in a different sequence. */
 		if (node.kind == IRK_VAR_DECL) {
@@ -1302,10 +1300,10 @@ class IROptimizer {
 	 * including functions DCE later removed. Mirrors
 	 * IROptimizer._renumber_temporaries in the Python owner. */
 	private int temporaryNumber(string name) {
-		int index = name.length() - 1;
+		int index = name.length - 1;
 		while (index >= 0 && name[index] >= '0' && name[index] <= '9') { index = index - 1; }
-		if (index <= 0 || index == name.length() - 1 || name[index] != '_') { return 0; }
-		return Strings.toInt(name.substring(index + 1, name.length() - index - 1));
+		if (index <= 0 || index == name.length - 1 || name[index] != '_') { return 0; }
+		return Strings.toInt(name.substring(index + 1, name.length - index - 1));
 	}
 
 	private void collectTemporaryNames(IRNode? node, Map<string, bool> generated, Map<string, int> temporaries, Vector<string> order, Map<string, bool> occupied) {
@@ -1379,11 +1377,11 @@ class IROptimizer {
 		Map<string, bool> occupied = {};
 		for parameter in params { occupied.put(parameter.name, true); }
 		self.collectTemporaryNames(body, generated, temporaries, order, occupied);
-		if (order.len == 0) { return; }
+		if (order.length == 0) { return; }
 		/* Stable insertion sort by the allocation counter. */
 		Vector<string> sorted = [];
 		for name in order {
-			int position = sorted.len;
+			int position = sorted.length;
 			while (position > 0 && temporaries.get(sorted.get(position - 1)) > temporaries.get(name)) { position = position - 1; }
 			sorted.insert(position, name);
 		}
@@ -1394,7 +1392,7 @@ class IROptimizer {
 		int counter = 0;
 		for name in sorted {
 			if (temporaries.get(name) == 0) { continue; }
-			string prefix = name.substring(0, name.length() - Strings.fromInt(temporaries.get(name)).length() - 1);
+			string prefix = name.substring(0, name.length - Strings.fromInt(temporaries.get(name)).length - 1);
 			string candidate = "";
 			while (true) {
 				counter = counter + 1;
@@ -1411,7 +1409,7 @@ class IROptimizer {
 
 	private void renumberTemporaries(IRModule module) {
 		Map<string, bool> generated = module.temporaryNames.generated;
-		if (generated.len == 0) { return; }
+		if (generated.length == 0) { return; }
 		for definition in module.functions { self.renumberBody(definition.params, definition.body, generated); }
 		for declaration in module.objectiveCClasses {
 			for method in declaration.methods { self.renumberBody(method.params, method.body, generated); }
@@ -1479,12 +1477,12 @@ class IROptimizer {
 		self.collectParameterUses((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), names, references, declarations);
 		self.collectParameterUses((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), names, references, declarations);
 		int i = 0;
-		while (i < node.args().len) {
+		while (i < node.args().length) {
 			self.collectParameterUses(node.args().get(i), names, references, declarations);
 			i = i + 1;
 		}
 		int s = 0;
-		while (s < node.stmts().len) {
+		while (s < node.stmts().length) {
 			self.collectParameterUses(node.stmts().get(s), names, references, declarations);
 			s = s + 1;
 		}
@@ -1492,12 +1490,12 @@ class IROptimizer {
 
 	private void normalizeUnusedParameters(IRModule module) {
 		int f = 0;
-		while (f < module.functions.len) {
+		while (f < module.functions.length) {
 			IRFunction fn = module.functions.get(f);
-			if (fn.body != null && fn.params.len > 0) {
+			if (fn.body != null && fn.params.length > 0) {
 				Map<string, bool> names = {};
 				int p = 0;
-				while (p < fn.params.len) {
+				while (p < fn.params.length) {
 					names.put(fn.params.get(p).name, true);
 					p = p + 1;
 				}
@@ -1508,7 +1506,7 @@ class IROptimizer {
 
 				Map<string, bool> existingDiscards = {};
 				int s = 0;
-				while (s < fn.body.stmts().len) {
+				while (s < fn.body.stmts().length) {
 					IRNode statement = fn.body.stmts().get(s);
 					if (statement.kind == IRK_EXPR_STMT && statement.expr != null && statement.expr.kind == IRK_VAR) {
 						existingDiscards.put(statement.expr.name, true);
@@ -1518,7 +1516,7 @@ class IROptimizer {
 
 				Vector<IRNode> prefix = [];
 				p = 0;
-				while (p < fn.params.len) {
+				while (p < fn.params.length) {
 					string name = fn.params.get(p).name;
 					bool unused = !references.has(name) || declarations.has(name);
 					if (unused && !existingDiscards.has(name)) {
@@ -1527,7 +1525,7 @@ class IROptimizer {
 					p = p + 1;
 				}
 				s = 0;
-				while (s < fn.body.stmts().len) {
+				while (s < fn.body.stmts().length) {
 					prefix.push(fn.body.stmts().get(s));
 					s = s + 1;
 				}
@@ -1571,10 +1569,10 @@ class IRTypeDeclarationRef {
 class IRTypeDeclarationPlanner {
 	class Vector<IRTypeDeclarationRef> plan(IRModule module) {
 		Vector<IRTypeDeclarationRef> declarations = [];
-		for (int index = 0; index < module.enumDefs.len; index++) { declarations.push(IRTypeDeclarationRef(IR_TYPE_DECLARATION_ENUM, index)); }
+		for (int index = 0; index < module.enumDefs.length; index++) { declarations.push(IRTypeDeclarationRef(IR_TYPE_DECLARATION_ENUM, index)); }
 		Vector<string> callbackNames = [];
 		Map<string, Vector<int>> callbackIndices = {};
-		for (int index = 0; index < module.functionPointerTypedefs.len; index++) {
+		for (int index = 0; index < module.functionPointerTypedefs.length; index++) {
 			string name = module.functionPointerTypedefs.get(index).name;
 			if (!callbackIndices.has(name)) { callbackNames.push(name); callbackIndices.put(name, []); }
 			callbackIndices.get(name).push(index);
@@ -1584,15 +1582,15 @@ class IRTypeDeclarationPlanner {
 			/* Retain duplicates for the common provider validation below. */
 			for index in callbackIndices.get(name) { declarations.push(IRTypeDeclarationRef(IR_TYPE_DECLARATION_FUNCTION_POINTER, index)); }
 		}
-		for (int index = 0; index < module.typedefDefs.len; index++) { declarations.push(IRTypeDeclarationRef(IR_TYPE_DECLARATION_TYPEDEF, index)); }
-		for (int index = 0; index < module.taggedUnionDefs.len; index++) { declarations.push(IRTypeDeclarationRef(IR_TYPE_DECLARATION_TAGGED_UNION, index)); }
-		for (int index = 0; index < module.structDefs.len; index++) { declarations.push(IRTypeDeclarationRef(IR_TYPE_DECLARATION_STRUCT, index)); }
-		if (declarations.len == 0) { return declarations; }
+		for (int index = 0; index < module.typedefDefs.length; index++) { declarations.push(IRTypeDeclarationRef(IR_TYPE_DECLARATION_TYPEDEF, index)); }
+		for (int index = 0; index < module.taggedUnionDefs.length; index++) { declarations.push(IRTypeDeclarationRef(IR_TYPE_DECLARATION_TAGGED_UNION, index)); }
+		for (int index = 0; index < module.structDefs.length; index++) { declarations.push(IRTypeDeclarationRef(IR_TYPE_DECLARATION_STRUCT, index)); }
+		if (declarations.length == 0) { return declarations; }
 		Map<string, int> providers = IRTypeDeclarationPlanner.typeProviders(module, declarations);
 		Map<string, int> valueProviders = IRTypeDeclarationPlanner.enumValueProviders(module, declarations);
 		Vector<Vector<int>> aliasTargets = IRTypeDeclarationPlanner.aliasCompleteTargets(module, declarations, providers);
 		Vector<Vector<int>> dependencies = [];
-		for (int index = 0; index < declarations.len; index++) {
+		for (int index = 0; index < declarations.length; index++) {
 			dependencies.push(IRTypeDeclarationPlanner.typeDependencies(module, index, declarations, providers, valueProviders, aliasTargets));
 		}
 		return IRTypeDeclarationPlanner.stableOrder(module, declarations, dependencies);
@@ -1615,14 +1613,14 @@ class IRTypeDeclarationPlanner {
 
 	class Map<string, int> typeProviders(IRModule module, Vector<IRTypeDeclarationRef> declarations) {
 		Map<string, int> providers = {};
-		for (int index = 0; index < declarations.len; index++) {
+		for (int index = 0; index < declarations.length; index++) {
 			IRTypeDeclarationRef declaration = declarations.get(index);
 			string name = IRTypeDeclarationPlanner.declarationName(module, declaration);
 			if (declaration.group == IR_TYPE_DECLARATION_ENUM && name.isEmpty()) { continue; }
 			IRTypeDeclarationPlanner.provide(providers, name, index, "declaration");
 			if (declaration.group == IR_TYPE_DECLARATION_TAGGED_UNION) {
 				for variant in module.taggedUnionDefs.get(declaration.index).variants {
-					if (variant.fields.len > 0) { IRTypeDeclarationPlanner.provide(providers, name + "_" + variant.name + "_Data", index, "declaration"); }
+					if (variant.fields.length > 0) { IRTypeDeclarationPlanner.provide(providers, name + "_" + variant.name + "_Data", index, "declaration"); }
 				}
 			}
 		}
@@ -1631,7 +1629,7 @@ class IRTypeDeclarationPlanner {
 
 	class Map<string, int> enumValueProviders(IRModule module, Vector<IRTypeDeclarationRef> declarations) {
 		Map<string, int> providers = {};
-		for (int index = 0; index < declarations.len; index++) {
+		for (int index = 0; index < declarations.length; index++) {
 			IRTypeDeclarationRef declaration = declarations.get(index);
 			if (declaration.group != IR_TYPE_DECLARATION_ENUM) { continue; }
 			for value in module.enumDefs.get(declaration.index).values { IRTypeDeclarationPlanner.provide(providers, value.name, index, "enum-value"); }
@@ -1642,7 +1640,7 @@ class IRTypeDeclarationPlanner {
 	/* The providers each whole identifier of C type text names. */
 	class Vector<int> typeReferences(string text, Map<string, int> providers) {
 		Vector<int> references = [];
-		int length = text.length();
+		int length = text.length;
 		int index = 0;
 		while (index < length) {
 			while (index < length && !IRTypeDeclarationPlanner.isIdentifierChar(text[index])) { index = index + 1; }
@@ -1726,12 +1724,12 @@ class IRTypeDeclarationPlanner {
 	class Vector<Vector<int>> aliasCompleteTargets(IRModule module, Vector<IRTypeDeclarationRef> declarations, Map<string, int> providers) {
 		Vector<Vector<int>> memo = [];
 		Vector<int> state = [];
-		for (int index = 0; index < declarations.len; index++) {
+		for (int index = 0; index < declarations.length; index++) {
 			Vector<int> empty = [];
 			memo.push(empty);
 			state.push(0);
 		}
-		for (int index = 0; index < declarations.len; index++) {
+		for (int index = 0; index < declarations.length; index++) {
 			IRTypeDeclarationPlanner.resolveAliasTargets(module, index, declarations, providers, memo, state);
 		}
 		return memo;
@@ -1808,7 +1806,7 @@ class IRTypeDeclarationPlanner {
 				}
 			}
 		}
-		if (declaration.group == IR_TYPE_DECLARATION_ENUM && valueProviders.len > 0) {
+		if (declaration.group == IR_TYPE_DECLARATION_ENUM && valueProviders.length > 0) {
 			Vector<string> references = [];
 			for value in module.enumDefs.get(declaration.index).values { IRTypeDeclarationPlanner.enumValueReferences(value.value, valueProviders, references); }
 			for name in references {
@@ -1822,10 +1820,10 @@ class IRTypeDeclarationPlanner {
 	class Vector<IRTypeDeclarationRef> stableOrder(IRModule module, Vector<IRTypeDeclarationRef> declarations, Vector<Vector<int>> dependencies) {
 		Vector<IRTypeDeclarationRef> ordered = [];
 		Vector<bool> completed = [];
-		for (int index = 0; index < declarations.len; index++) { completed.push(false); }
-		while (ordered.len < declarations.len) {
+		for (int index = 0; index < declarations.length; index++) { completed.push(false); }
+		while (ordered.length < declarations.length) {
 			bool progressed = false;
-			for (int index = 0; index < declarations.len; index++) {
+			for (int index = 0; index < declarations.length; index++) {
 				if (completed.get(index)) { continue; }
 				bool ready = true;
 				for dependency in dependencies.get(index) {
@@ -1838,7 +1836,7 @@ class IRTypeDeclarationPlanner {
 			}
 			if (!progressed) {
 				Vector<string> names = [];
-				for (int index = 0; index < declarations.len; index++) {
+				for (int index = 0; index < declarations.length; index++) {
 					if (completed.get(index)) { continue; }
 					string name = IRTypeDeclarationPlanner.declarationName(module, declarations.get(index));
 					names.push(name.isEmpty() ? "<anonymous enum>" : name);

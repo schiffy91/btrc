@@ -6,8 +6,7 @@
  * defines every helper function and object with external linkage, and each
  * group's unit declares them, so the runtime is compiled once per build. */
 
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 class RuntimeUnitState {
 	/* Top-level C units: one declaration, definition or directive each. Blank
@@ -19,22 +18,22 @@ class RuntimeUnitState {
 		bool directive = false;
 		Vector<string> lines = Strings.split(source, "\n");
 		int index = 0;
-		while (index < lines.len) {
+		while (index < lines.length) {
 			string line = lines.get(index);
 			string stripped = line.trim();
 			index = index + 1;
-			if (directive || (current.len == 0 && stripped.startsWith("#"))) {
+			if (directive || (current.length == 0 && stripped.startsWith("#"))) {
 				current.push(line);
 				directive = stripped.endsWith("\\");
 				if (!directive) { units.push(Strings.join(current, "\n")); current = []; }
 				continue;
 			}
-			if (current.len == 0 && (stripped.isEmpty() || stripped.startsWith("/*") || stripped.startsWith("*") || stripped.startsWith("//"))) { continue; }
+			if (current.length == 0 && (stripped.isEmpty() || stripped.startsWith("/*") || stripped.startsWith("*") || stripped.startsWith("//"))) { continue; }
 			current.push(line);
 			depth = depth + line.count("{") - line.count("}");
 			if (depth == 0 && (stripped.endsWith(";") || stripped.endsWith("}"))) { units.push(Strings.join(current, "\n")); current = []; }
 		}
-		if (current.len > 0) { units.push(Strings.join(current, "\n")); }
+		if (current.length > 0) { units.push(Strings.join(current, "\n")); }
 		return units;
 	}
 
@@ -59,9 +58,9 @@ class RuntimeUnitState {
 	class string external(string text) {
 		Vector<string> words = Strings.split(text.lstrip(), " ");
 		int kept = 0;
-		while (kept < words.len && (words.get(kept) == "static" || words.get(kept) == "inline")) { kept = kept + 1; }
+		while (kept < words.length && (words.get(kept) == "static" || words.get(kept) == "inline")) { kept = kept + 1; }
 		Vector<string> rest = [];
-		while (kept < words.len) { rest.push(words.get(kept)); kept = kept + 1; }
+		while (kept < words.length) { rest.push(words.get(kept)); kept = kept + 1; }
 		return Strings.join(rest, " ");
 	}
 
@@ -83,7 +82,7 @@ class RuntimeUnitState {
 			string definition = RuntimeUnitState.external(unit);
 			if (define) { output.push(definition); continue; }
 			string declaration = definition.rstrip();
-			if (declaration.endsWith(";")) { declaration = declaration.substring(0, declaration.length() - 1); }
+			if (declaration.endsWith(";")) { declaration = declaration.substring(0, declaration.length - 1); }
 			int initializer = declaration.find("=", 0);
 			if (initializer >= 0) { declaration = declaration.substring(0, initializer).rstrip(); }
 			output.push("extern " + declaration + ";");
@@ -98,10 +97,10 @@ class RuntimeUnitState {
 		for unit in RuntimeUnitState.splitToplevelUnits(source) {
 			if (!RuntimeUnitState.isMutableState(unit)) { output.push(unit); continue; }
 			string head = unit.lstrip();
-			string definition = head.substring(7, head.length() - 7);
+			string definition = head.substring(7, head.length - 7);
 			if (primary) { output.push(definition); continue; }
 			string declaration = definition.rstrip();
-			if (declaration.endsWith(";")) { declaration = declaration.substring(0, declaration.length() - 1); }
+			if (declaration.endsWith(";")) { declaration = declaration.substring(0, declaration.length - 1); }
 			int initializer = declaration.find("=", 0);
 			if (initializer >= 0) { declaration = declaration.substring(0, initializer).rstrip(); }
 			output.push("extern " + declaration + ";");

@@ -1,5 +1,6 @@
 /* Scene-referred linear RGBA32F image buffer and floating-point comparison oracle. */
 
+import Library.Core.Collections.Array;
 import Library.Media.Image.Pixels;
 
 class FloatImageDiff {

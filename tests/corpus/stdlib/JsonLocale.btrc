@@ -1,6 +1,5 @@
 /* JSON numbers use their grammar's '.' radix even when LC_NUMERIC uses ','. */
-import Library.JSON;
-import Library.Strings;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 #include <locale.h>
@@ -46,15 +45,15 @@ int main() {
 		assert(JSONValue.parse("1,25").isError());
 
 		string compact = JSONValue.makeFloat(1234.5).stringify();
-		assert(compact.equals("1234.5"));
-		assert(JSONValue.makeFloat(1234.5).stringifyPretty().equals(compact));
-		assert(JSONValue.makeFloat(1234.5).document().equals("1234.5\n"));
-		assert(JSONValue.parse(compact).stringify().equals(compact));
+		assert(compact == "1234.5");
+		assert(JSONValue.makeFloat(1234.5).stringifyPretty() == compact);
+		assert(JSONValue.makeFloat(1234.5).document() == "1234.5\n");
+		assert(JSONValue.parse(compact).stringify() == compact);
 
 		assert(strcmp(setlocale(LC_NUMERIC, NULL), active) == 0);
 	} else {
 		assert(setlocale(LC_NUMERIC, "C") != NULL);
-		assert(JSONValue.parse("1.25").stringify().equals("1.25"));
+		assert(JSONValue.parse("1.25").stringify() == "1.25");
 	}
 
 	assert(setlocale(LC_NUMERIC, original) != NULL);

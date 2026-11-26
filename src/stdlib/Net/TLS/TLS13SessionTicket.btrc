@@ -1,6 +1,6 @@
 /* RFC 8446 section 4.6.1. This client does not resume sessions or send
  * early data. Validate the complete ticket before discarding it. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 class TLS13SessionTicket {
 	class bool valid(Bytes message) {

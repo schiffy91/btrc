@@ -9,7 +9,7 @@
  * syntax/Identity.btrc.
  */
 
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 enum NodeKind {
 	NK_NONE = 0,
@@ -347,7 +347,7 @@ class Node {
 	public Vector<Node> declarations() {
 		if (self.declarationsStorage != null) { return self.declarationsStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -363,7 +363,7 @@ class Node {
 	public Vector<string> genericParams() {
 		if (self.genericParamsStorage != null) { return self.genericParamsStorage; }
 		if (Node.sharedEmptyStrings == null) { Vector<string> fresh = []; Node.sharedEmptyStrings = fresh; return fresh; }
-		if ((Node.sharedEmptyStrings?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyStrings;
 	}
 
@@ -379,7 +379,7 @@ class Node {
 	public Vector<Node> members() {
 		if (self.membersStorage != null) { return self.membersStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -395,7 +395,7 @@ class Node {
 	public Vector<string> interfaces() {
 		if (self.interfacesStorage != null) { return self.interfacesStorage; }
 		if (Node.sharedEmptyStrings == null) { Vector<string> fresh = []; Node.sharedEmptyStrings = fresh; return fresh; }
-		if ((Node.sharedEmptyStrings?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyStrings;
 	}
 
@@ -411,7 +411,7 @@ class Node {
 	public Vector<Node> methods() {
 		if (self.methodsStorage != null) { return self.methodsStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -427,7 +427,7 @@ class Node {
 	public Vector<Node> params() {
 		if (self.paramsStorage != null) { return self.paramsStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -443,7 +443,7 @@ class Node {
 	public Vector<Node> fields() {
 		if (self.fieldsStorage != null) { return self.fieldsStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -459,7 +459,7 @@ class Node {
 	public Vector<Node> values() {
 		if (self.valuesStorage != null) { return self.valuesStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -475,7 +475,7 @@ class Node {
 	public Vector<Node> variants() {
 		if (self.variantsStorage != null) { return self.variantsStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -491,7 +491,7 @@ class Node {
 	public Vector<string> names() {
 		if (self.namesStorage != null) { return self.namesStorage; }
 		if (Node.sharedEmptyStrings == null) { Vector<string> fresh = []; Node.sharedEmptyStrings = fresh; return fresh; }
-		if ((Node.sharedEmptyStrings?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyStrings;
 	}
 
@@ -507,7 +507,7 @@ class Node {
 	public Vector<string> segments() {
 		if (self.segmentsStorage != null) { return self.segmentsStorage; }
 		if (Node.sharedEmptyStrings == null) { Vector<string> fresh = []; Node.sharedEmptyStrings = fresh; return fresh; }
-		if ((Node.sharedEmptyStrings?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyStrings;
 	}
 
@@ -523,7 +523,7 @@ class Node {
 	public Vector<Node> genericArgs() {
 		if (self.genericArgsStorage != null) { return self.genericArgsStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -539,7 +539,7 @@ class Node {
 	public Vector<Node> elements() {
 		if (self.elementsStorage != null) { return self.elementsStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -555,7 +555,7 @@ class Node {
 	public Vector<Node> statements() {
 		if (self.statementsStorage != null) { return self.statementsStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -571,7 +571,7 @@ class Node {
 	public Vector<Node> cases() {
 		if (self.casesStorage != null) { return self.casesStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -587,7 +587,7 @@ class Node {
 	public Vector<Node> bodyNodeList() {
 		if (self.bodyNodeListStorage != null) { return self.bodyNodeListStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -603,7 +603,7 @@ class Node {
 	public Vector<Node> args() {
 		if (self.argsStorage != null) { return self.argsStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -619,7 +619,7 @@ class Node {
 	public Vector<string> argNames() {
 		if (self.argNamesStorage != null) { return self.argNamesStorage; }
 		if (Node.sharedEmptyStrings == null) { Vector<string> fresh = []; Node.sharedEmptyStrings = fresh; return fresh; }
-		if ((Node.sharedEmptyStrings?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyStrings;
 	}
 
@@ -635,7 +635,7 @@ class Node {
 	public Vector<Node> entries() {
 		if (self.entriesStorage != null) { return self.entriesStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -651,7 +651,7 @@ class Node {
 	public Vector<Node> parts() {
 		if (self.partsStorage != null) { return self.partsStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 
@@ -667,7 +667,7 @@ class Node {
 	public Vector<Node> captures() {
 		if (self.capturesStorage != null) { return self.capturesStorage; }
 		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return Node.sharedEmptyNodes;
 	}
 }

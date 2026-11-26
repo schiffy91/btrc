@@ -1,5 +1,4 @@
 // Test that lambdas can access global variables
-import Library.Vector;
 
 #include <assert.h>
 
@@ -15,7 +14,7 @@ int main() {
 	// Lambda accessing global in filter
 	counter = 3;
 	Vector<int> filtered = nums.filter(bool function(int x) { return x > counter; });
-	assert(filtered.len == 2);
+	assert(filtered.length == 2);
 	assert(filtered.get(0) == 4);
 	assert(filtered.get(1) == 5);
 

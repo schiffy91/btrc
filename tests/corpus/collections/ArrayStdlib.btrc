@@ -1,7 +1,5 @@
 /* Test Array<T> stdlib */
 
-import Library.Array;
-
 int main() {
 	// Create and fill
 	Array<int> a = new Array<int>(5);
@@ -10,7 +8,7 @@ int main() {
 	}
 
 	// get / size / isEmpty
-	print(f"size={a.size()}");
+	print(f"size={a.length}");
 	print(f"isEmpty={a.isEmpty()}");
 	print(f"get(0)={a.get(0)}");
 	print(f"get(4)={a.get(4)}");

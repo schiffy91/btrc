@@ -12,7 +12,7 @@
 import Library.Core.Time.Timer;
 import Library.Hardware.Bluetooth.BluetoothAddress;
 import Library.Hardware.Bluetooth.BluetoothPairing;
-import Library.Net.Sockets.Sockets;
+import Library.Net.Sockets;
 
 class BluetoothAdapter {
 	private BluetoothAdapterProvider daemon;

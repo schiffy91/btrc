@@ -57,7 +57,7 @@ int main() {
 		delete owner;
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("owner hook failure");
+		caught = error == "owner hook failure";
 	}
 
 	/* The owner error is rethrown only after both children and both nested

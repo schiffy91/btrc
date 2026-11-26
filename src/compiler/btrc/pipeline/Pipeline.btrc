@@ -1,10 +1,8 @@
 /* Instance-owned orchestration for the self-hosted compiler pipeline. */
 
-import Library.BackgroundJobs.WorkerPools;
-import Library.FileSystem;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Concurrency.WorkerPools;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 
 import ../frontend/Models.btrc;
 import ../frontend/Packages.btrc;
@@ -64,7 +62,7 @@ class CompilerPipeline {
 	private string visibilityDiagnostic(Vector<FeVisibilityDiagnostic> diagnostics) {
 		Vector<string> rendered = [];
 		int index = 0;
-		while (index < diagnostics.len) {
+		while (index < diagnostics.length) {
 			rendered.push(diagnostics.get(index).render());
 			index++;
 		}
@@ -84,9 +82,9 @@ class CompilerPipeline {
 				rendered.push(f"warning: {warning.message}\n --> {PathTools.basename(sourcePath)}:{line}:{col}");
 				continue;
 			}
-			string display = source.sourceFile.equals(resolved.rootSourcePath) ? sourcePath : source.sourceFile;
+			string display = source.sourceFile == resolved.rootSourcePath ? sourcePath : source.sourceFile;
 			string lineText = f"{source.lineNumber}";
-			string pad = " ".repeat(lineText.length());
+			string pad = " ".repeat(lineText.length);
 			string caret = " ".repeat(col > 0 ? col - 1 : 0) + "^";
 			rendered.push(f"warning: {warning.message}\n {pad}--> {display}:{source.lineNumber}:{col}\n {pad} |\n {lineText} | {source.text}\n {pad} | {caret}");
 		}
@@ -201,7 +199,7 @@ class CompilerPipeline {
 			if (!checked.success) {
 				return self.failure("error: " + checked.diagnostic);
 			}
-			if (checked.diagnostics.len > 0) {
+			if (checked.diagnostics.length > 0) {
 				return self.failure(self.visibilityDiagnostic(checked.diagnostics));
 			}
 			visibleTypeParameters = checked.visibleTypeParameters;
@@ -273,12 +271,12 @@ class CompilerPipeline {
 				packages.linkPlan.retainedRuntimeHelpers = programModule.runtimeHelperNames;
 				for name in programModule.nativeUnits.keys() {
 					IRModule unit = programModule.nativeUnits.get(name);
-					if ((unit.language != "objective-c" && unit.language != "c++") || unit.nativeUnits.len > 0) { throw "native adapter must be a standalone Objective-C or C++ unit"; }
+					if ((unit.language != "objective-c" && unit.language != "c++") || unit.nativeUnits.length > 0) { throw "native adapter must be a standalone Objective-C or C++ unit"; }
 					packages.linkPlan.generatedUnits.push(FeNativeGeneratedUnit(name, unit.language, unit.language == "c++" ? "c++17" : "c11", unit.language == "c++" ? "raii" : "arc", CEmitter().emit(unit)));
 				}
 			}
 			string modulePrefix = FeNativeLinkPlan.outputPrefix(options.unitsPrefix);
-			for (int unitIndex = 0; unitIndex < build.unitNames.len; unitIndex++) { packages.linkPlan.addEmittedUnit(modulePrefix + "." + build.unitNames.get(unitIndex) + ".c", build.units.get(unitIndex)); }
+			for (int unitIndex = 0; unitIndex < build.unitNames.length; unitIndex++) { packages.linkPlan.addEmittedUnit(modulePrefix + "." + build.unitNames.get(unitIndex) + ".c", build.units.get(unitIndex)); }
 			keep program;
 			keep resolved;
 			keep analyzer;
@@ -313,7 +311,7 @@ class CompilerPipeline {
 		}
 		bool hasRealtimeRoot = false;
 		int realtimeIndex = 0;
-		while (realtimeIndex < module.functions.len) {
+		while (realtimeIndex < module.functions.length) {
 			if (module.functions.get(realtimeIndex).isRealtime) {
 				hasRealtimeRoot = true;
 			}
@@ -325,14 +323,14 @@ class CompilerPipeline {
 			Map<string, bool> hostedRealtimeSafe = self.hostedAbi.realtimeSafeFunctions();
 			Vector<string> hostedSafeNames = hostedRealtimeSafe.keys();
 			int hostedSafeIndex = 0;
-			while (hostedSafeIndex < hostedSafeNames.len) {
+			while (hostedSafeIndex < hostedSafeNames.length) {
 				module.realtimeSafeExternals.put(hostedSafeNames.get(hostedSafeIndex), true);
 				hostedSafeIndex = hostedSafeIndex + 1;
 			}
 			Map<string, bool> runtimeRealtimeSafe = runtimeHelpers.realtimeSafeFunctions();
 			Vector<string> runtimeSafeNames = runtimeRealtimeSafe.keys();
 			int runtimeSafeIndex = 0;
-			while (runtimeSafeIndex < runtimeSafeNames.len) {
+			while (runtimeSafeIndex < runtimeSafeNames.length) {
 				module.realtimeSafeExternals.put(runtimeSafeNames.get(runtimeSafeIndex), true);
 				runtimeSafeIndex = runtimeSafeIndex + 1;
 			}
@@ -342,7 +340,7 @@ class CompilerPipeline {
 			var contract = imported.callContract;
 			if (contract != null && contract.realtimeSafe) {
 				module.realtimeSafeExternals.put(imported.declaration.name, true);
-				if (!contract.adapterSymbol(imported.declaration.name).equals(imported.declaration.name)) { module.realtimeSafeExternals.put("__builtin_trap", true); }
+				if (contract.adapterSymbol(imported.declaration.name) != imported.declaration.name) { module.realtimeSafeExternals.put("__builtin_trap", true); }
 			}
 		}
 		BtrccPhaseTimer.mark("setjmp-analysis");
@@ -376,7 +374,7 @@ class CompilerPipeline {
 		CEmitter emitter = CEmitter();
 		for name in module.nativeUnits.keys() {
 			IRModule unit = module.nativeUnits.get(name);
-			if ((unit.language != "objective-c" && unit.language != "c++") || unit.nativeUnits.len > 0) { throw "native adapter must be a standalone Objective-C or C++ unit"; }
+			if ((unit.language != "objective-c" && unit.language != "c++") || unit.nativeUnits.length > 0) { throw "native adapter must be a standalone Objective-C or C++ unit"; }
 			packages.linkPlan.generatedUnits.push(FeNativeGeneratedUnit(name, unit.language, unit.language == "c++" ? "c++17" : "c11", unit.language == "c++" ? "raii" : "arc", CEmitter().emit(unit)));
 		}
 		Vector<string> units = [];
@@ -388,7 +386,7 @@ class CompilerPipeline {
 			units = emitter.emitUnits(module, configuredUnitLines == null ? 40000 : atoi(configuredUnitLines), unitsPrefix);
 			emitted = units.get(0);
 			units.remove(0);
-			for (int index = 0; index < units.len; index++) {
+			for (int index = 0; index < units.length; index++) {
 				packages.linkPlan.addEmittedUnit(unitsPrefix + ".unit-" + Strings.fromInt(index + 1) + ".c", units.get(index));
 			}
 		}

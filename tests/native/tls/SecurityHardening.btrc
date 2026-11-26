@@ -1,14 +1,13 @@
 /* Portable regression tests for TLS alert-level validation (M2), TLS 1.3
  * padded record acceptance and record_overflow reporting (M3), TLS 1.3
  * mid-fragment user_canceled rejection (H4), and bounded RSA exponent (L1). */
-import Library.Bytes;
 import Library.Crypto.Primitives.AESGCM;
 import Library.Crypto.Primitives.HKDF;
 import Library.Crypto.Primitives.RSA;
 import Library.Crypto.Primitives.X25519;
 import Library.Testing;
-import Library.TLS.TLS13Keys;
-import Library.TLS.TLS13Records;
+import Library.Net.TLS.TLS13Keys;
+import Library.Net.TLS.TLS13Records;
 
 import ./TLSAlert.btrc;
 import ./TLS12Records.btrc;
@@ -36,7 +35,7 @@ class SecurityProbe {
 		for (int index = 0; index < 8; index++) {
 			iv[11 - index] ^= (unsigned char)((seq >> (8 * index)) & 255ULL);
 		}
-		int length = inner.length();
+		int length = inner.length;
 		Bytes wire = Bytes.zeros(5 + length + 16);
 		wire.set(0, 23);
 		wire.set(1, 3);
@@ -75,10 +74,10 @@ class SecurityProbe {
 		for (int i = 0; i < 16384; i++) { paddedInner.set(i, (i & 127) | 1); }
 		paddedInner.set(16384, 23);
 		Bytes paddedWire = SecurityProbe.sealRawTLS13(secret, 0ULL, paddedInner);
-		Expect.isTrue(paddedWire.length() == 5 + 16433);
+		Expect.isTrue(paddedWire.length == 5 + 16433);
 		var opened = reader.open(paddedWire);
 		if (opened == null) { throw "padded 16384-byte TLS 1.3 record rejected"; }
-		Expect.isTrue(opened.contentType == 23 && opened.content.length() == 16384);
+		Expect.isTrue(opened.contentType == 23 && opened.content.length == 16384);
 		Expect.isFalse(reader.recordOverflowed());
 
 		/* 2. Authentic record whose unpadded plaintext exceeds 16384 (16385 content + 1 type + 16 tag = 16402 <= 16640) must report recordOverflowed(). */
@@ -126,10 +125,10 @@ class SecurityProbe {
 		var state = TLS13ClientHandshake(hello, name, true, 0LL);
 		var chRecord = TLS13ClientHandshake.clientHelloRecord(hello);
 		if (chRecord == null) { throw "missing ClientHello"; }
-		Bytes chMsg = chRecord.slice(5, chRecord.length());
+		Bytes chMsg = chRecord.slice(5, chRecord.length);
 		Bytes sessionId = chMsg.slice(39, 71);
 		/* Extract client's X25519 public share (last 32 bytes of ClientHello). */
-		Bytes clientPub = chMsg.slice(chMsg.length() - 32, chMsg.length());
+		Bytes clientPub = chMsg.slice(chMsg.length - 32, chMsg.length);
 		unsigned char serverScalar[32];
 		unsigned char serverPub[32];
 		unsigned char sharedBytes[32];
@@ -150,12 +149,12 @@ class SecurityProbe {
 		shBody.appendBytes(sessionId);
 		shBody.appendU16BE(0x1301);
 		shBody.append(0);
-		shBody.appendU16BE(exts.length());
+		shBody.appendU16BE(exts.length);
 		shBody.appendBytes(exts);
 		Bytes shMsg = TLS13Hello.message(2, shBody);
 		Bytes shWire = Bytes();
-		shWire.append(22); shWire.appendU16BE(0x0303); shWire.appendU16BE(shMsg.length()); shWire.appendBytes(shMsg);
-		Bytes transcript = chMsg.slice(0, chMsg.length());
+		shWire.append(22); shWire.appendU16BE(0x0303); shWire.appendU16BE(shMsg.length); shWire.appendBytes(shMsg);
+		Bytes transcript = chMsg.slice(0, chMsg.length);
 		transcript.appendBytes(shMsg);
 		var serverKeys = TLS13HandshakeKeys.derive(0x1301, Bytes.fromRaw((char*)sharedBytes, 32), transcript);
 		if (serverKeys == null) { throw "missing server handshake keys"; }

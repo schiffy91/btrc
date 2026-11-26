@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 import ../../frontend/Timing.btrc;
 import ../../analyzer/Declarations.btrc;
@@ -69,7 +67,7 @@ class IRLowerer {
 		Map<string, bool> sourceVisibleHelpers = {};
 		Vector<string> runtimeNames = runtimeHelpers.order();
 		int runtimeIndex = 0;
-		while (runtimeIndex < runtimeNames.len) {
+		while (runtimeIndex < runtimeNames.length) {
 			string runtimeName = runtimeNames.get(runtimeIndex);
 			if (runtimeHelpers.sourceVisible(runtimeName)) {
 				sourceVisibleHelpers.put(runtimeName, true);
@@ -154,7 +152,7 @@ class IRLowerer {
 			}
 			self.context.reachability = StdlibReachability(program.declarations(), stdlibKeys, instantiated, instantiatedTypes);
 		}
-		if (self.analyzed.unreachedStdlibBodies.len > 0) {
+		if (self.analyzed.unreachedStdlibBodies.length > 0) {
 			StdlibReachability? reachability = self.context.reachability;
 			if (reachability == null) { throw "Stdlib lowering requires semantic body coverage"; }
 			Map<Node, bool> excluded = reachability.unreachedBodies(program.declarations());
@@ -196,8 +194,8 @@ class IRLowerer {
 		if (!shared) { self.declarations.emitForwardDecls(program, module); }
 		/* Span shapes are registered throughout lowering. Preserve their
 		 * declaration phase after tuples and before ordinary class layouts. */
-		int spanForwardPosition = module.structForwards.len;
-		int spanLayoutPosition = module.structDefs.len;
+		int spanForwardPosition = module.structForwards.length;
+		int spanLayoutPosition = module.structDefs.length;
 		self.gpuPipeline.registerKernels(program, module);
 		if (!shared) {
 			self.cTypes.appendTypedefs(program, module, self.context.reachability);
@@ -207,11 +205,11 @@ class IRLowerer {
 
 		Vector<GenericClassLoweringPlan> classPlans = self.genericPlans.classPlans();
 		int classIndex = 0;
-		while (classIndex < classPlans.len) {
+		while (classIndex < classPlans.length) {
 			GenericClassLoweringPlan classPlan = classPlans.get(classIndex);
 			string classOwner = self.context.groupOfLine(classPlan.declaration.line);
-			if (!shared || classOwner.equals(self.context.ownedGroup)) {
-				int before = module.functions.len;
+			if (!shared || classOwner == self.context.ownedGroup) {
+				int before = module.functions.length;
 				DeclarationOwnershipScope classScope = self.context.beginOwnership(module, classOwner);
 				classScope.instance = true;
 				string previousInstance = self.analyzed.beginInstance(GenericSpecializer.classInstanceContext(classPlan.instance));
@@ -225,11 +223,11 @@ class IRLowerer {
 		BtrccPhaseTimer.mark("l-generic-classes");
 		Vector<GenericMethodLoweringPlan> methodPlans = self.genericPlans.methodPlans();
 		int methodIndex = 0;
-		while (methodIndex < methodPlans.len) {
+		while (methodIndex < methodPlans.length) {
 			GenericMethodLoweringPlan methodPlan = methodPlans.get(methodIndex);
 			string methodOwner = self.context.groupOfLine(methodPlan.method.line);
-			if (!shared || methodOwner.equals(self.context.ownedGroup)) {
-				int before = module.functions.len;
+			if (!shared || methodOwner == self.context.ownedGroup) {
+				int before = module.functions.length;
 				DeclarationOwnershipScope methodScope = self.context.beginOwnership(module, methodOwner);
 				methodScope.instance = true;
 				string previousInstance = self.analyzed.beginInstance(GenericSpecializer.methodInstanceContext(methodPlan.instance));
@@ -275,7 +273,7 @@ class IRLowerer {
 		for definition in module.functions {
 			if (!owners.has(definition.name)) {
 				definitions.push(definition);
-			} else if (owners.get(definition.name).equals(owned)) {
+			} else if (owners.get(definition.name) == owned) {
 				definition.isStatic = false;
 				definitions.push(definition);
 			} else if (!declared.has(definition.name)) {
@@ -290,7 +288,7 @@ class IRLowerer {
 		for global in module.globalDecls {
 			if (!owners.has(global.name) || global.isExtern) { continue; }
 			global.isStatic = false;
-			if (!owners.get(global.name).equals(owned)) {
+			if (owners.get(global.name) != owned) {
 				global.isExtern = true;
 				global.init = null;
 			}

@@ -50,7 +50,7 @@ bool replaceMutexSetCycle(bool shouldThrow) {
 	try {
 		owner.set(replacement);
 	} catch (string error) {
-		caughtFirst = error.equals("first mutex set failure");
+		caughtFirst = error == "first mutex set failure";
 	}
 
 	/* set() commits the replacement, then synchronously forces the old SCC.

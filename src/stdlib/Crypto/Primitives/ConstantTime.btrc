@@ -2,7 +2,7 @@
  * bytes: comparison without an early exit, and zeroing the C compiler cannot
  * remove as a dead store. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 class ConstantTime {
 	/* Overwrite `length` bytes with zeros. Every store goes through a

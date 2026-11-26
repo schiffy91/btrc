@@ -1,8 +1,6 @@
 // Generated-code speed: Vector and Map churn with integer and string keys,
 // the shapes every analyzer table and every application model uses.
-import Library.Vector;
-import Library.Map;
-import Library.Strings;
+import Library.Core.Text.Strings;
 
 int main() {
 	long long checksum = 0LL;
@@ -19,7 +17,7 @@ int main() {
 			named.put(key, named.getOrDefault(key, 0) + i);
 		}
 		Vector<int> evens = numbers.filter((int x) => x % 2 == 0);
-		checksum += (long long)histogram.size() + (long long)named.size() + (long long)evens.size();
+		checksum += (long long)histogram.length + (long long)named.length + (long long)evens.length;
 		checksum += (long long)numbers.reduce(0, (int a, int b) => (a + b) % 1000003);
 	}
 	print(checksum);

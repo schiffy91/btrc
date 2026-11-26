@@ -2,7 +2,6 @@
  * reinserting each entry. The copy must hold its own references to managed
  * keys and values, stay independent of the source afterwards, and keep
  * working through removals (backward-shift) and growth. */
-import Library.Map;
 
 #include <assert.h>
 #include <stdio.h>
@@ -19,7 +18,7 @@ int main() {
 
 	Map<string, Box> copy = {};
 	copy.merge(source);
-	assert(copy.size() == 99);
+	assert(copy.length == 99);
 	assert(!copy.has("k7"));
 	assert(copy.get("k42").v == 42);
 
@@ -28,11 +27,11 @@ int main() {
 	copy.put("extra", Box(1000));
 	source.put("k3", Box(-3));
 	source.remove("k50");
-	assert(copy.size() == 99);
+	assert(copy.length == 99);
 	assert(!copy.has("k3"));
 	assert(copy.has("k50"));
 	assert(source.get("k3").v == -3);
-	assert(source.size() == 98);
+	assert(source.length == 98);
 
 	/* values survive the source going away */
 	source.free();
@@ -45,7 +44,7 @@ int main() {
 
 	/* the adopted layout keeps growing correctly */
 	for (int i = 100; i < 400; i++) { copy.put(f"k{i}", Box(i)); }
-	assert(copy.size() == 399);
+	assert(copy.length == 399);
 	assert(copy.get("k399").v == 399);
 	assert(copy.get("extra").v == 1000);
 
@@ -56,13 +55,13 @@ int main() {
 	into.merge(copy);
 	assert(into.get("k1").v == 1);
 	assert(into.get("own").v == 7);
-	assert(into.size() == 400);
+	assert(into.length == 400);
 
 	/* merging an empty map changes nothing */
 	Map<string, bool> empty = {};
 	Map<string, bool> none = {};
 	none.merge(empty);
-	assert(none.size() == 0);
+	assert(none.length == 0);
 
 	copy.free();
 	into.free();

@@ -12,7 +12,7 @@ from tests.harness.c_toolchains import HOST_C_COMPILERS
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 FIXTURE = Path(__file__).with_name("fixtures") / "DdsEncodedImageDecoderContract.btrc"
-API = REPOSITORY / "src" / "stdlib" / "Image" / "DDSEncodedImageDecoder.btrc"
+API = REPOSITORY / "src" / "stdlib" / "Media" / "Image" / "DDSEncodedImageDecoder.btrc"
 
 
 def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -74,7 +74,7 @@ def test_dds_decoder_is_bounded_and_content_driven() -> None:
     assert "implements IEncodedImageDecoder" in source
     assert "68, 88, 84, 49" in source
     assert "68, 88, 84, 53" in source
-    assert "EncodedImageDecodeOutcome.admit(encoded, limits)" in source
+    assert "EncodedImageSignature.admit(encoded, limits)" in source
     assert "limits.allowsDimensions(header.width(), header.height())" in source
     assert "Image? decoded = Image.tryCreate(header.width(), header.height());" in source
     assert "filename" not in source.lower()

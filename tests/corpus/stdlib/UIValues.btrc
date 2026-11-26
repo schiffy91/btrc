@@ -1,6 +1,5 @@
-import Library.Image;
-import Library.UI;
-import Library.Vector;
+import Library.Media.Image;
+import Library.UI.Canvas;
 
 #include <assert.h>
 
@@ -86,17 +85,17 @@ int main() {
 	UIColor teal = UIColor.hex("#1a2b3c");
 	assert(teal.css() == "#1a2b3cff");
 	assert(teal.withAlpha(16).css() == "#1a2b3c10");
-	assert(teal.equals(UIColor(26, 43, 60)));
-	assert(!teal.equals(teal.withAlpha(16)));
+	assert(teal == UIColor(26, 43, 60));
+	assert(teal != teal.withAlpha(16));
 	assert(UIColor.fromRgba(RGBA(1, 2, 3, 4)).css() == "#01020304");
 	RGBA bridged = teal.rgba();
 	assert(bridged.red == 26 && bridged.green == 43 && bridged.blue == 60 && bridged.alpha == 255);
 	assert(UIStyle.validate("color: " + teal.css()).ok());
-	assert(UITheme.dark().equals(UITheme.dark()));
-	assert(!UITheme.dark().equals(UITheme.light()));
-	assert(!UITheme.light().equals(UITheme.standard()));
-	assert(UITheme.light().background.equals(UIColor(242, 242, 244)));
-	assert(UITheme.dark().text.equals(UIColor(236, 236, 238)));
+	assert(UITheme.dark() == UITheme.dark());
+	assert(UITheme.dark() != UITheme.light());
+	assert(UITheme.light() != UITheme.standard());
+	assert(UITheme.light().background == UIColor(242, 242, 244));
+	assert(UITheme.dark().text == UIColor(236, 236, 238));
 	assert(!UIElement.text("small-type", "bad").style("font-size: 7px").styleError().ok());
 	assert(!UIElement.text("tall-type", "bad").style("line-height: 513px").styleError().ok());
 	assert(!UIElement.text("bad-weight", "bad").style("font-weight: 800").styleError().ok());

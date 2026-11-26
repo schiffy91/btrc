@@ -1,10 +1,9 @@
 /* Real POSIX lifecycle, bounded-step, and replacement-race coverage for the
  * typed filesystem handles. Test setup may use legacy helpers; assertions use
  * only the generic handle surface under test. */
-import Library.Bytes;
-import Library.FileSystem;
-import Library.FileSystem.FileSystemHandles;
-import Library.IO;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.IO;
 
 #include <assert.h>
 #include <errno.h>
@@ -40,7 +39,7 @@ int main() {
 	assert(!FileSystem.inspectExact("/definitely/missing/btrc-entry").ok());
 	assert(FileSystem.inspectExact("/definitely/missing/btrc-entry").error().kind() == FS_NOT_FOUND);
 
-	FileSystemOutcome<TemporaryDirectory> temporaryOpen = FileSystem.createTemporaryDirectory("btrc_fs_handles_real");
+	TemporaryDirectoryOpen temporaryOpen = FileSystem.createTemporaryDirectory("btrc_fs_handles_real");
 	assert(temporaryOpen.ok());
 	TemporaryDirectory temporary = temporaryOpen.value();
 	string rootPath = temporary.path();
@@ -82,7 +81,7 @@ int main() {
 	assert(streamAfter.snapshot().sameObject(streamBefore.snapshot()));
 	assert(!streamAfter.snapshot().sameObject(FileSystem.inspectExact(streamPath).value()));
 #endif
-	assert(stream.read().equals("original stream"));
+	assert(stream.read() == "original stream");
 	assert(stream.close());
 	assert(!stream.snapshot().ok());
 	assert(stream.snapshot().kind() == FILE_SNAPSHOT_CLOSED);
@@ -90,17 +89,17 @@ int main() {
 	assert(unlink(savedStream) == 0);
 
 	string childPath = PathTools.join(rootPath, "child");
-	assert(FileSystem.mkdir(childPath, 448) == 0);
+	assert(FileSystem.mkdir(childPath, 0o700) == 0);
 	assert(FileSystem.writeText(PathTools.join(childPath, "nested.txt"), "nested"));
 	string linkPath = PathTools.join(rootPath, "blob-link");
 	assert(FileSystem.symlink(filePath, linkPath) == 0);
 	string racePath = PathTools.join(rootPath, "race.txt");
 	assert(FileSystem.writeText(racePath, "old race value"));
 
-	FileSystemOutcome<FileSnapshot> fileStatus = FileSystem.inspectExact(filePath);
+	FileSnapshotResult fileStatus = FileSystem.inspectExact(filePath);
 	assert(fileStatus.ok());
 	assert(fileStatus.value().kind() == FILE_REGULAR);
-	FileSystemOutcome<FileSnapshot> linkStatus = FileSystem.inspectExact(linkPath);
+	FileSnapshotResult linkStatus = FileSystem.inspectExact(linkPath);
 	assert(linkStatus.ok());
 	assert(linkStatus.value().kind() == FILE_SYMLINK);
 	assert(!FileSystem.openFileExact(linkPath).ok());
@@ -108,7 +107,7 @@ int main() {
 	assert(!FileSystem.openDirectoryExact(filePath).ok());
 	assert(FileSystem.openDirectoryExact(filePath).error().kind() == FS_WRONG_TYPE);
 
-	FileSystemOutcome<DirectoryHandle> rootOpen = FileSystem.openDirectoryExact(rootPath);
+	DirectoryHandleOpen rootOpen = FileSystem.openDirectoryExact(rootPath);
 	assert(rootOpen.ok());
 	DirectoryHandle root = rootOpen.value();
 	assert(root.isOpen());
@@ -121,18 +120,18 @@ int main() {
 	DirectoryEntry? raceEntry = null;
 	int entries = 0;
 	while (true) {
-		DirectoryStepOutcome step = root.next();
-		assert(step.ok());
-		if (step.kind() == DIRECTORY_STEP_END) { break; }
+		DirectoryStep step = root.next();
+		assert(!step.isFailed());
+		if (step.kind() == DIRECTORY_STEP_DONE) { break; }
 		assert(step.kind() == DIRECTORY_STEP_ENTRY);
 		DirectoryEntry entry = step.entry();
 		assert(entry.belongsTo(root));
-		assert(!entry.name().equals("."));
-		assert(!entry.name().equals(".."));
-		if (entry.name().equals("blob.bin")) { fileEntry = entry; }
-		if (entry.name().equals("child")) { childEntry = entry; }
-		if (entry.name().equals("blob-link")) { linkEntry = entry; }
-		if (entry.name().equals("race.txt")) { raceEntry = entry; }
+		assert(entry.name() != ".");
+		assert(entry.name() != "..");
+		if (entry.name() == "blob.bin") { fileEntry = entry; }
+		if (entry.name() == "child") { childEntry = entry; }
+		if (entry.name() == "blob-link") { linkEntry = entry; }
+		if (entry.name() == "race.txt") { raceEntry = entry; }
 		entries++;
 	}
 	assert(entries == 4);
@@ -140,37 +139,37 @@ int main() {
 	assert(childEntry != null);
 	assert(linkEntry != null);
 	assert(raceEntry != null);
-	assert(root.next().kind() == DIRECTORY_STEP_END);
+	assert(root.next().kind() == DIRECTORY_STEP_DONE);
 
 	DirectoryEntry regular = requireEntry(fileEntry, "blob.bin");
-	FileSystemOutcome<FileHandle> heldOpen = root.openFile(regular);
+	FileHandleOpen heldOpen = root.openFile(regular);
 	assert(heldOpen.ok());
 	FileHandle held = heldOpen.value();
 	assert(held.isOpen());
 	assert(held.snapshot().ok());
 	assert(held.snapshot().value().sameVersion(held.openedSnapshot()));
-	FileReadOutcome first = held.readAt(0LL, 2);
+	FileReadResult first = held.readAt(0LL, 2);
 	assert(first.kind() == FILE_READ_DATA);
-	assert(first.bytes().length() == 2);
+	assert(first.bytes().length == 2);
 	assert(first.bytes().get(0) == 65);
 	assert(first.bytes().get(1) == 0);
-	FileReadOutcome second = held.readAt(2LL, 64);
+	FileReadResult second = held.readAt(2LL, 64);
 	assert(second.kind() == FILE_READ_DATA);
-	assert(second.bytes().length() == 2);
+	assert(second.bytes().length == 2);
 	assert(second.bytes().get(0) == 66);
 	assert(second.bytes().get(1) == 67);
-	assert(held.readAt(4LL, 1).kind() == FILE_READ_END);
+	assert(held.readAt(4LL, 1).kind() == FS_READ_END);
 	assert(!held.readAt(-1LL, 1).ok());
 	assert(held.readAt(-1LL, 1).error().kind() == FS_INVALID_ARGUMENT);
 
 	DirectoryEntry child = requireEntry(childEntry, "child");
-	FileSystemOutcome<DirectoryHandle> childOpen = root.openDirectory(child);
+	DirectoryHandleOpen childOpen = root.openDirectory(child);
 	assert(childOpen.ok());
 	DirectoryHandle childDirectory = childOpen.value();
-	DirectoryStepOutcome nestedStep = childDirectory.next();
+	DirectoryStep nestedStep = childDirectory.next();
 	assert(nestedStep.kind() == DIRECTORY_STEP_ENTRY);
-	assert(nestedStep.entry().name().equals("nested.txt"));
-	assert(childDirectory.next().kind() == DIRECTORY_STEP_END);
+	assert(nestedStep.entry().name() == "nested.txt");
+	assert(childDirectory.next().kind() == DIRECTORY_STEP_DONE);
 	assert(childDirectory.close().kind() == FS_CLOSED_NOW);
 	assert(childDirectory.close().kind() == FS_ALREADY_CLOSED);
 
@@ -182,7 +181,7 @@ int main() {
 	assert(rename(racePath, racedOriginal) == 0);
 	assert(FileSystem.symlink(filePath, racePath) == 0);
 	DirectoryEntry raced = requireEntry(raceEntry, "race.txt");
-	FileSystemOutcome<FileHandle> racedOpen = root.openFile(raced);
+	FileHandleOpen racedOpen = root.openFile(raced);
 	assert(!racedOpen.ok());
 	assert(racedOpen.error().kind() == FS_CHANGED);
 	assert(!root.inspect(raced).ok());
@@ -193,9 +192,9 @@ int main() {
 	assert(FileSystem.writeText(filePath, "replacement"));
 	assert(!root.inspect(regular).ok());
 	assert(root.inspect(regular).error().kind() == FS_CHANGED);
-	FileReadOutcome pinned = held.readAt(0LL, 4);
+	FileReadResult pinned = held.readAt(0LL, 4);
 	assert(pinned.kind() == FILE_READ_DATA);
-	assert(pinned.bytes().length() == 4);
+	assert(pinned.bytes().length == 4);
 	assert(pinned.bytes().get(0) == 65);
 	assert(pinned.bytes().get(1) == 0);
 	assert(pinned.bytes().get(2) == 66);
@@ -207,19 +206,19 @@ int main() {
 
 	int descriptorBaseline = openDescriptorCount();
 	for i in range(32) {
-		FileSystemOutcome<FileHandle> repeatFile = FileSystem.openFileExact(originalFile);
+		FileHandleOpen repeatFile = FileSystem.openFileExact(originalFile);
 		assert(repeatFile.ok());
 		assert(repeatFile.value().close().kind() == FS_CLOSED_NOW);
-		FileSystemOutcome<DirectoryHandle> repeatDirectory = FileSystem.openDirectoryExact(rootPath);
+		DirectoryHandleOpen repeatDirectory = FileSystem.openDirectoryExact(rootPath);
 		assert(repeatDirectory.ok());
 		assert(repeatDirectory.value().close().kind() == FS_CLOSED_NOW);
 	}
 	assert(openDescriptorCount() == descriptorBaseline);
 
-	FileSystemOutcome<DirectoryHandle> cancelledOpen = FileSystem.openDirectoryExact(rootPath);
+	DirectoryHandleOpen cancelledOpen = FileSystem.openDirectoryExact(rootPath);
 	assert(cancelledOpen.ok());
 	DirectoryHandle cancelled = cancelledOpen.value();
-	DirectoryStepOutcome oneStep = cancelled.next();
+	DirectoryStep oneStep = cancelled.next();
 	assert(oneStep.kind() == DIRECTORY_STEP_ENTRY);
 	assert(cancelled.close().kind() == FS_CLOSED_NOW);
 	assert(openDescriptorCount() == descriptorBaseline);
@@ -232,14 +231,14 @@ int main() {
 	assert(held.readAt(0LL, 1).error().kind() == FS_CLOSED);
 	assert(root.close().kind() == FS_CLOSED_NOW);
 	assert(root.close().kind() == FS_ALREADY_CLOSED);
-	assert(root.next().kind() == DIRECTORY_STEP_FAILED);
+	assert(root.next().kind() == DIRECTORY_STEP_ERR);
 	assert(root.next().error().kind() == FS_CLOSED);
 
 	assert(temporary.close().kind() == FS_CLOSED_NOW);
 	assert(!FileSystem.exists(rootPath));
 	assert(temporary.close().kind() == FS_ALREADY_CLOSED);
 
-	FileSystemOutcome<TemporaryDirectory> replacedOpen = FileSystem.createTemporaryDirectory("btrc_fs_handles_replaced");
+	TemporaryDirectoryOpen replacedOpen = FileSystem.createTemporaryDirectory("btrc_fs_handles_replaced");
 	assert(replacedOpen.ok());
 	TemporaryDirectory replaced = replacedOpen.value();
 	string replacedPath = replaced.path();
@@ -249,11 +248,11 @@ int main() {
 	assert(FileSystem.writeText(outsideMarker, "safe"));
 	assert(rename(replacedPath, movedPath) == 0);
 	assert(FileSystem.symlink(outside, replacedPath) == 0);
-	FileSystemCloseOutcome replacedClose = replaced.close();
+	FileSystemCloseResult replacedClose = replaced.close();
 	assert(replacedClose.kind() == FS_CLOSE_FAILED);
 	assert(replacedClose.error().kind() == FS_CHANGED);
 	assert(FileSystem.isSymlink(replacedPath));
-	assert(FileSystem.readText(outsideMarker).equals("safe"));
+	assert(FileSystem.readText(outsideMarker) == "safe");
 	assert(replaced.close().kind() == FS_ALREADY_CLOSED);
 	assert(FileSystem.removeRecursive(replacedPath) == 0);
 	assert(FileSystem.removeRecursive(movedPath) == 0);

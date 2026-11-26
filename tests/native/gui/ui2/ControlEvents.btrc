@@ -1,12 +1,11 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.ControlEvents;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IContainer;
-import Library.GUI.ITextField;
-import Library.GUI.ISelect;
-import Library.GUI.ISlider;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ISlider;
 
 #include "UI2Probe.btrc"
 #include "UI2Events.btrc"
@@ -27,29 +26,29 @@ class UI2ControlChecks {
 		field.onCancel(events, scope);
 		field.onInteractionStateChanged(events, scope);
 		probe.drain();
-		assert(events.text.len == 0 && events.interaction.len == 0);
+		assert(events.text.length == 0 && events.interaction.length == 0);
 		field.setText("baseline");
 		probe.drain();
-		assert(events.text.len == 0);
+		assert(events.text.length == 0);
 		probe.editText(field, "draft", false);
 		probe.drain();
-		assert(field.text().equals("draft"));
+		assert(field.text() == "draft");
 		assert(events.textCount(CONTROL_PHASE_DRAFT) > 0);
 		probe.commitText(field);
 		probe.drain();
 		assert(events.textCount(CONTROL_PHASE_COMMIT) == 1);
-		assert(events.text.get(events.text.len - 1).context.origin == CONTROL_ORIGIN_USER);
+		assert(events.text.get(events.text.length - 1).context.origin == CONTROL_ORIGIN_USER);
 		probe.editText(field, "replacement draft", false);
 		field.setText("model");
 		probe.drain();
 		assert(events.textCount(CONTROL_PHASE_CANCEL) == 1);
-		assert(events.text.get(events.text.len - 1).context.origin == CONTROL_ORIGIN_MODEL);
-		assert(field.text().equals("model"));
+		assert(events.text.get(events.text.length - 1).context.origin == CONTROL_ORIGIN_MODEL);
+		assert(field.text() == "model");
 		probe.editText(field, "retained draft", false);
 		probe.drain();
 		field.setEnabled(false);
 		probe.drain();
-		assert(field.text().equals("retained draft"));
+		assert(field.text() == "retained draft");
 		assert(!field.interactionState().effectiveEligible);
 		/* The terminal snapshot may be disposed as ineligible; provider trace
 		 * must account for that disposition rather than report a lost event. */
@@ -76,11 +75,11 @@ class UI2ControlChecks {
 		select.setOptions(model);
 		var events = UI2Events(); var scope = CallbackScope();
 		select.onChanged(events, scope); select.onCommit(events, scope); select.onCancel(events, scope);
-		probe.drain(); assert(events.selection.len == 0);
+		probe.drain(); assert(events.selection.length == 0);
 		probe.chooseKey(select, "second"); probe.drain();
 		assert(select.selectedKey() == "second"); assert(select.selectedIndex() == 1);
-		assert(events.selection.len > 0);
-		assert(events.selection.get(events.selection.len - 1).phase == CONTROL_PHASE_COMMIT);
+		assert(events.selection.length > 0);
+		assert(events.selection.get(events.selection.length - 1).phase == CONTROL_PHASE_COMMIT);
 		var reordered = SelectModel(); reordered.options = [second, first]; reordered.selectedKey = "second";
 		reordered.availability = SELECT_AVAILABILITY_READY; reordered.statusText = "";
 		select.setOptions(reordered); probe.drain();
@@ -96,7 +95,7 @@ class UI2ControlChecks {
 		window.attachRoot(slider); window.show(); slider.setValue(5.0);
 		var events = UI2Events(); var scope = CallbackScope();
 		slider.onPreview(events, scope); slider.onCommit(events, scope); slider.onCancel(events, scope);
-		probe.drain(); assert(events.slider.len == 0);
+		probe.drain(); assert(events.slider.length == 0);
 		probe.sliderPreview(slider, 7.0); probe.sliderCommit(slider); probe.drain();
 		assert(slider.value() == 7.0);
 		int commits = 0; int cancels = 0;

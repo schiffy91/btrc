@@ -1614,8 +1614,8 @@ class HostedAbiCatalogGenerator:
         lines = [
             "/* Generated hosted-ABI data. Do not edit by hand. */",
             "",
-            "import Library.Map;",
-            "import Library.Vector;",
+            "import Library.Core.Collections.Map;",
+            "import Library.Core.Collections.Vector;",
             "",
             "class GeneratedAbiTypeRow {",
             "    public string base;",

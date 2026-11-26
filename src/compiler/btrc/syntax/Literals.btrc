@@ -1,7 +1,6 @@
 /* Source literal semantics and strict-C11 spelling. */
 
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 #include <float.h>
@@ -43,11 +42,11 @@ class IntegerLiteral {
 	}
 
 	private IntegerLiteralInfo parseInfo() {
-		int bodyEnd = self.raw.length();
+		int bodyEnd = self.raw.length;
 		while (bodyEnd > 0 && self.suffixCharacter(self.raw[bodyEnd - 1])) {
 			bodyEnd--;
 		}
-		string suffix = self.raw.substring(bodyEnd, self.raw.length() - bodyEnd).toLower();
+		string suffix = self.raw.substring(bodyEnd, self.raw.length - bodyEnd).toLower();
 		if (bodyEnd == 0) {
 			return IntegerLiteralInfo(false, 0ULL, suffix, true);
 		}
@@ -174,13 +173,13 @@ class IntegerLiteral {
 	private string binaryDigitsAsHex(string digits) {
 		string alphabet = "0123456789abcdef";
 		string result = "";
-		int groupLength = digits.length() % 4;
+		int groupLength = digits.length % 4;
 		if (groupLength == 0) { groupLength = 4; }
 		int index = 0;
-		while (index < digits.length()) {
+		while (index < digits.length) {
 			int nibble = 0;
 			int consumed = 0;
-			while (consumed < groupLength && index < digits.length()) {
+			while (consumed < groupLength && index < digits.length) {
 				nibble *= 2;
 				if (digits[index] == '1') { nibble++; }
 				consumed++;
@@ -189,8 +188,8 @@ class IntegerLiteral {
 			result = result + alphabet.substring(nibble, 1);
 			groupLength = 4;
 		}
-		while (result.length() > 1 && result[0] == '0') {
-			result = result.substring(1, result.length() - 1);
+		while (result.length > 1 && result[0] == '0') {
+			result = result.substring(1, result.length - 1);
 		}
 		if (result == "") { return "0"; }
 		return result;
@@ -199,20 +198,20 @@ class IntegerLiteral {
 	public string cSource(int storedValue) {
 		if (self.raw == "") { return Strings.fromInt(storedValue); }
 
-		int bodyEnd = self.raw.length();
+		int bodyEnd = self.raw.length;
 		while (bodyEnd > 0 && self.suffixCharacter(self.raw[bodyEnd - 1])) {
 			bodyEnd--;
 		}
 		string body = self.raw.substring(0, bodyEnd);
-		string suffix = self.raw.substring(bodyEnd, self.raw.length() - bodyEnd);
-		if (body.length() >= 2) {
+		string suffix = self.raw.substring(bodyEnd, self.raw.length - bodyEnd);
+		if (body.length >= 2) {
 			string prefix = body.substring(0, 2);
 			if (prefix == "0b" || prefix == "0B") {
-				string digits = body.substring(2, body.length() - 2);
+				string digits = body.substring(2, body.length - 2);
 				return "0x" + self.binaryDigitsAsHex(digits) + suffix;
 			}
 			if (prefix == "0o" || prefix == "0O") {
-				return "0" + body.substring(2, body.length() - 2) + suffix;
+				return "0" + body.substring(2, body.length - 2) + suffix;
 			}
 		}
 		return self.raw;
@@ -225,7 +224,7 @@ class FloatLiteral {
 	public FloatLiteral(string raw) { self.raw = raw; }
 
 	public string numericBody() {
-		int length = self.raw.length();
+		int length = self.raw.length;
 		if (length > 0 && (self.raw[length - 1] == 'f' || self.raw[length - 1] == 'F')) {
 			return self.raw.substring(0, length - 1);
 		}
@@ -243,7 +242,7 @@ class FloatLiteral {
 
 	private bool hasNonzeroSignificand() {
 		int index = 0;
-		while (index < self.raw.length() && self.raw[index] != 'e' && self.raw[index] != 'E') {
+		while (index < self.raw.length && self.raw[index] != 'e' && self.raw[index] != 'E') {
 			if (self.raw[index] >= '1' && self.raw[index] <= '9') {
 				return true;
 			}
@@ -253,7 +252,7 @@ class FloatLiteral {
 	}
 
 	private bool narrow() {
-		int length = self.raw.length();
+		int length = self.raw.length;
 		return length > 0 && (self.raw[length - 1] == 'f' || self.raw[length - 1] == 'F');
 	}
 
@@ -265,13 +264,13 @@ class FloatLiteral {
 		long long integerDigits = 0;
 		bool seenPoint = false;
 		int index = 0;
-		int length = self.numericBody().length();
+		int length = self.numericBody().length;
 		string body = self.numericBody();
 		while (index < length && body[index] != 'e' && body[index] != 'E') {
 			char value = body[index];
 			if (value == '.') {
 				seenPoint = true;
-			} else if (significand.length() > 0 || value != '0') {
+			} else if (significand.length > 0 || value != '0') {
 				significand = significand + f"{value}";
 				if (!seenPoint) { integerDigits++; }
 			} else if (seenPoint) {
@@ -294,9 +293,9 @@ class FloatLiteral {
 		long long magnitude = integerDigits + scale;
 		if (magnitude != exponent) { return magnitude < exponent ? -1 : 1; }
 		int position = 0;
-		while (position < significand.length() || position < digits.length()) {
-			char mine = position < significand.length() ? significand[position] : '0';
-			char theirs = position < digits.length() ? digits[position] : '0';
+		while (position < significand.length || position < digits.length) {
+			char mine = position < significand.length ? significand[position] : '0';
+			char theirs = position < digits.length ? digits[position] : '0';
 			if (mine != theirs) { return mine < theirs ? -1 : 1; }
 			position++;
 		}
@@ -373,7 +372,7 @@ class CharacterLiteral {
 	}
 
 	public CharacterLiteralInfo details() {
-		int length = self.raw.length();
+		int length = self.raw.length;
 		if (length < 3) { return CharacterLiteralInfo(false, 0); }
 		if (self.raw[1] != '\\') {
 			return CharacterLiteralInfo(true, (int)self.raw[1]);
@@ -461,7 +460,7 @@ class StringConstant {
 	 * runs before phase 6 concatenates: "\x4" "1" is two characters. */
 	class int decodedLength(string raw) {
 		int start = 0;
-		int end = raw.length();
+		int end = raw.length;
 		if (end >= 2 && raw[0] == '"' && raw[end - 1] == '"') {
 			start = 1;
 			end = end - 1;
@@ -514,24 +513,24 @@ class StringConstant {
 	class Vector<string> pieces(string text) {
 		Vector<string> pieces = [];
 		int index = 0;
-		while (index < text.length()) {
+		while (index < text.length) {
 			char current = text[index];
-			bool slash = current == '/' && index + 1 < text.length();
+			bool slash = current == '/' && index + 1 < text.length;
 			if (current == ' ' || current == '\t' || current == '\r' || current == '\n') {
 				index++;
 			} else if (slash && text[index + 1] == '/') {
 				break;
 			} else if (slash && text[index + 1] == '*') {
 				int close = index + 2;
-				while (close + 1 < text.length() && !(text[close] == '*' && text[close + 1] == '/')) { close++; }
-				if (close + 1 >= text.length()) { break; }
+				while (close + 1 < text.length && !(text[close] == '*' && text[close + 1] == '/')) { close++; }
+				if (close + 1 >= text.length) { break; }
 				index = close + 2;
 			} else if (current == '"') {
 				int end = index + 1;
-				while (end < text.length() && text[end] != '"') {
+				while (end < text.length && text[end] != '"') {
 					end = end + (text[end] == '\\' ? 2 : 1);
 				}
-				if (end >= text.length()) {
+				if (end >= text.length) {
 					Vector<string> none = [];
 					return none;
 				}
@@ -539,7 +538,7 @@ class StringConstant {
 				index = end + 1;
 			} else if (current == '_' || (current >= 'a' && current <= 'z') || (current >= 'A' && current <= 'Z')) {
 				int end = index + 1;
-				while (end < text.length() && (text[end] == '_' || (text[end] >= 'a' && text[end] <= 'z') || (text[end] >= 'A' && text[end] <= 'Z') || (text[end] >= '0' && text[end] <= '9'))) {
+				while (end < text.length && (text[end] == '_' || (text[end] >= 'a' && text[end] <= 'z') || (text[end] >= 'A' && text[end] <= 'Z') || (text[end] >= '0' && text[end] <= '9'))) {
 					end++;
 				}
 				pieces.push(text.substring(index, end - index));

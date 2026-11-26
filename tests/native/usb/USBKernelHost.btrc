@@ -5,12 +5,10 @@
  *
  * It needs vhci_hcd and root, so a VM runs it (the usb-kernel-host check). */
 
-import Library.Bytes;
-import Library.Network.IPv4Address;
-import Library.Network.TCPListener;
-import Library.Network.TCPStream;
-import Library.Timer;
-import Library.USB;
+import Library.Net.Sockets.IPv4Address;
+import Library.Net.Sockets.TCPListener;
+import Library.Net.Sockets.TCPStream;
+import Library.Hardware.USB;
 
 import ./EchoPad.btrc;
 #include <assert.h>
@@ -66,7 +64,7 @@ class USBKernelHost {
 		assert(device.claim(0));
 		assert(device.controlOut(USBSetup(0x21, 0x09, 0x0300, 0, 8), Bytes.fromString("feature!"), 2000) == 8);
 		Bytes kept = Bytes();
-		assert(device.controlIn(USBSetup(0xA1, 0x01, 0x0300, 0, 64), kept, 2000) == 8 && kept.toString().equals("feature!"));
+		assert(device.controlIn(USBSetup(0xA1, 0x01, 0x0300, 0, 64), kept, 2000) == 8 && kept.toString() == "feature!");
 		assert(device.transferIn(1, 64, Bytes(), 300) == -ETIMEDOUT);
 		assert(device.transferOut(1, Bytes.fromString("ab"), 2000) == 2);
 		Bytes echoed = Bytes();

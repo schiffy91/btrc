@@ -1,6 +1,4 @@
-import Library.Timer;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 /* Opt-in phase timing for the self-hosted compiler: with BTRC_TIMING set,
  * one line per compile reports each phase's wall time in microseconds on

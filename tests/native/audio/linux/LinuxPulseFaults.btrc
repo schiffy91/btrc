@@ -1,9 +1,8 @@
-import Library.Audio;
-import Library.Audio.AudioDevice;
-import Library.Audio.RealtimeAudio;
-import Library.Console;
-import Library.Strings;
-import Library.Timer;
+import Library.Media.Audio;
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+import Library.System.Terminal.Console;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 

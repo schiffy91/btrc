@@ -1,3 +1,4 @@
+import Library.Core.Math;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUOffscreenTarget;
 import Library.GPU.WebGPU;

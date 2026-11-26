@@ -1,11 +1,10 @@
 /* Application composition root for the production self-hosted compiler. */
 
-import Library.BackgroundJobs.WorkerPools;
-import Library.Digest.SHA256;
-import Library.FileSystem;
-import Library.Platform;
-import Library.Process;
-import Library.Strings;
+import Library.System.Concurrency.WorkerPools;
+import Library.Crypto.Hash.SHA256;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.System.Process;
 
 import ./pipeline/Stage.btrc;
 import ./frontend/Timing.btrc;
@@ -53,7 +52,7 @@ class Compiler {
 		 * a stored generation. */
 		var cached = getenv("BTRC_VERIFY_VALIDATION_RECORDS") == null ? cache.load(identity) : null;
 		if (cached != null && cached.success) {
-			var restored = input.packages.linkPlan.withCachedArtifacts(cached.linkPlan, cached.units.len, options.unitsPrefix, cached.units);
+			var restored = input.packages.linkPlan.withCachedArtifacts(cached.linkPlan, cached.units.length, options.unitsPrefix, cached.units);
 			/* A no-op build reuses every unit of the stored generation. */
 			if (restored != null) {
 				cached.inputPaths = input.inputPaths;

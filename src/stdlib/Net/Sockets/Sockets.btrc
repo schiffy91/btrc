@@ -4,7 +4,7 @@
  * handles addresses imports `Library.Net.Sockets.IPv4Address`, which has no
  * socket code and builds on every target. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Net.Sockets.IPv4Address;
 import Library.Net.Sockets.TCPListener;
 import Library.Net.Sockets.TCPStream;

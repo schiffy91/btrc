@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../analyzer/HostedAbi.btrc;
 import ../../analyzer/Models.btrc;
@@ -132,7 +130,7 @@ class StatementLowerer {
 	}
 
 	public void clearTryJumps() {
-		while (self.tryJumpStack.len > 0) { self.tryJumpStack.pop(); }
+		while (self.tryJumpStack.length > 0) { self.tryJumpStack.pop(); }
 	}
 
 	public TryJumpState isolateTryJumps() {
@@ -177,12 +175,12 @@ class StatementLowerer {
 		Vector<IRNode> stmts = [];
 		string cleanupMarker = self.managedLifetime.pushCleanupScope();
 		self.managedLifetime.pushManagedScope();
-		if (declarations.len != sourceNames.len || declarations.len != types.len || declarations.len != owned.len) {
+		if (declarations.length != sourceNames.length || declarations.length != types.length || declarations.length != owned.length) {
 			print("internal compiler error: incomplete synthetic binding metadata");
 			exit(1);
 		}
 		int binding = 0;
-		while (binding < declarations.len) {
+		while (binding < declarations.length) {
 			IRNode declaration = declarations.get(binding);
 			string sourceName = sourceNames.get(binding);
 			Node bindingType = types.get(binding);
@@ -198,7 +196,7 @@ class StatementLowerer {
 				self.context.recordLocal(declaration);
 				Node resolvedBindingType = self.cTypes.resolveBodyType(bindingType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 				if (owned.get(binding) && self.managedValues.isManaged(resolvedBindingType)) {
-					if (retainOnBind != null && binding < retainOnBind.len && retainOnBind.get(binding)) {
+					if (retainOnBind != null && binding < retainOnBind.length && retainOnBind.get(binding)) {
 						stmts.push(IRNode.expressionStatement(self.managedLifetime.retainValue(IRNode.variable(declaration.name), resolvedBindingType)));
 					}
 					self.context.borrowedLocalBindings.remove(sourceName);
@@ -213,16 +211,16 @@ class StatementLowerer {
 		}
 		if (bodyPrologue != null) {
 			int pi = 0;
-			while (pi < bodyPrologue.len) {
+			while (pi < bodyPrologue.length) {
 				stmts.push(bodyPrologue.get(pi));
 				pi = pi + 1;
 			}
 		}
 		if (block != null) {
-			bool jumpRoot = self.analyzed.jumpBodyKeys.len > 0 && self.analyzed.jumpBodyKeys.has(AstIdentity.key(block));
+			bool jumpRoot = self.analyzed.jumpBodyKeys.length > 0 && self.analyzed.jumpBodyKeys.has(AstIdentity.key(block));
 			JumpLoweringFrame? frame = self.controlFlow.beginJumpFrame(block, jumpRoot, stmts, cleanupMarker, self.context.tryCatchDepth, self.managedLifetime, callableFlow);
 			int i = 0;
-			while (i < block.statements().len) {
+			while (i < block.statements().length) {
 				Node s = block.statements().get(i);
 				self.lowerItemInto(s, scopedVarTypes, stmts, callableFlow);
 				i = i + 1;
@@ -301,7 +299,7 @@ class StatementLowerer {
 
 	private void appendLoopBreaks(CallableLoopCapture capture, Vector<CallableFlowSnapshot> flows) {
 		int index = 0;
-		while (index < capture.breaks.len) {
+		while (index < capture.breaks.length) {
 			flows.push(capture.breaks.get(index));
 			index = index + 1;
 		}
@@ -313,7 +311,7 @@ class StatementLowerer {
 			edges.push(lowered.fallthrough);
 		}
 		int index = 0;
-		while (index < lowered.exits.continues.len) {
+		while (index < lowered.exits.continues.length) {
 			edges.push(lowered.exits.continues.get(index));
 			index = index + 1;
 		}
@@ -323,7 +321,7 @@ class StatementLowerer {
 	private void requireDirectLoopBackedges(LoweredCallableLoopBody lowered, CallableFlowState callableFlow) {
 		Vector<CallableFlowSnapshot> edges = self.repeatedLoopEdges(lowered);
 		int index = 0;
-		while (index < edges.len) {
+		while (index < edges.length) {
 			callableFlow.requireInvariant(lowered.head, edges.get(index), "back-edge");
 			index = index + 1;
 		}
@@ -361,7 +359,7 @@ class StatementLowerer {
 			callableFlow.requireInvariant(head, bodyFlow, "back-edge");
 		}
 		int continueIndex = 0;
-		while (continueIndex < capture.continues.len) {
+		while (continueIndex < capture.continues.length) {
 			callableFlow.requireInvariant(head, capture.continues.get(continueIndex), "continue edge");
 			continueIndex = continueIndex + 1;
 		}
@@ -375,8 +373,8 @@ class StatementLowerer {
 
 	/* Release every owner; flush only if a release can enqueue a cycle root. */
 	public void emitScopeRelease(Vector<Managed> managed, Vector<IRNode> out) {
-		if (managed.len == 0) { return; }
-		int i = managed.len - 1;
+		if (managed.length == 0) { return; }
+		int i = managed.length - 1;
 		while (i >= 0) {
 			Managed mv = managed.get(i);
 			if (mv.cleanupKind == "thread") {
@@ -409,7 +407,7 @@ class StatementLowerer {
 			keepCName = self.context.sourceCName(keepVar);
 		}
 		int i = 0;
-		while (i < all.len) {
+		while (i < all.length) {
 			Managed mv = all.get(i);
 			if (mv.cName != keepCName) {
 				released.push(mv);
@@ -476,7 +474,7 @@ class StatementLowerer {
 			}
 			GpuStatementResult gpuResult = self.gpuPipeline.materializeStatement(gpuPlan, gpuOperands, self.context.activeModule(), varTypes);
 			int gpuStatementIndex = 0;
-			while (gpuStatementIndex < gpuResult.statements.len) {
+			while (gpuStatementIndex < gpuResult.statements.length) {
 				out.push(gpuResult.statements.get(gpuStatementIndex));
 				gpuStatementIndex = gpuStatementIndex + 1;
 			}
@@ -676,7 +674,7 @@ class StatementLowerer {
 					out.pop();
 					self.context.forgetLastLocal();
 					int bindingIndex = 0;
-					while (bindingIndex < binding.statements.len) {
+					while (bindingIndex < binding.statements.length) {
 						out.push(binding.statements.get(bindingIndex));
 						bindingIndex = bindingIndex + 1;
 					}
@@ -726,7 +724,7 @@ class StatementLowerer {
              * not create an overlength string literal.  The explicit discard
              * preserves btrc's eager call semantics under NDEBUG while keeping
              * strict unused-variable builds clean. */
-			if (e.kind == NK_CALL_EXPR && e.callee != null && e.callee.kind == NK_IDENTIFIER && e.callee.name == "assert" && e.args().len == 1 && (e.argNames().len == 0 || (e.argNames().len == 1 && e.argNames().get(0) == ""))) {
+			if (e.kind == NK_CALL_EXPR && e.callee != null && e.callee.kind == NK_IDENTIFIER && e.callee.name == "assert" && e.args().length == 1 && (e.argNames().length == 0 || (e.argNames().length == 1 && e.argNames().get(0) == ""))) {
 				string conditionName = self.context.freshTemporary("__btrc_assert_condition");
 				IRNode conditionDeclaration = IRNode.variableDeclaration("bool", conditionName, self.expressions.lowerExpr(e.args().get(0), varTypes, callableFlow));
 				self.context.recordLocal(conditionDeclaration);
@@ -799,7 +797,7 @@ class StatementLowerer {
 		if (node.kind == NK_DO_WHILE_STMT) {
 			LoweredCallableLoopBody lowered = self.lowerLoopBodyRaw(node.bodyNode, varTypes, callableFlow);
 			Vector<CallableFlowSnapshot> repeated = self.repeatedLoopEdges(lowered);
-			if (repeated.len > 0) {
+			if (repeated.length > 0) {
 				CallableFlowSnapshot repeatedEntry = callableFlow.merged(repeated);
 				callableFlow.restore(repeatedEntry);
 			} else {
@@ -809,16 +807,16 @@ class StatementLowerer {
 			CallableFlowSnapshot conditionExit = callableFlow.snapshot();
 			bool conditionCanRepeat = self.loopConditionCanRepeat(node.condition);
 			bool conditionCanExit = self.loopConditionCanExit(node.condition);
-			if (repeated.len > 0 && conditionCanRepeat) {
+			if (repeated.length > 0 && conditionCanRepeat) {
 				callableFlow.requireInvariant(lowered.head, conditionExit, "condition edge");
 			}
 			Vector<CallableFlowSnapshot> exits = [];
 			self.appendLoopBreaks(lowered.exits, exits);
-			if (repeated.len > 0 && conditionCanExit) {
+			if (repeated.length > 0 && conditionCanExit) {
 				exits.push(conditionExit);
 			}
 			callableFlow.restore(lowered.head);
-			if (exits.len > 0) {
+			if (exits.length > 0) {
 				callableFlow.join(exits);
 			}
 			out.push(IRNode.doWhileStatement(lowered.body, cond));
@@ -1088,22 +1086,22 @@ class StatementLowerer {
 	}
 
 	private TryJumpFrame? activeReturnFrame() {
-		if (self.tryJumpStack.len == 0) { return null; }
-		TryJumpFrame frame = self.tryJumpStack.get(self.tryJumpStack.len - 1);
+		if (self.tryJumpStack.length == 0) { return null; }
+		TryJumpFrame frame = self.tryJumpStack.get(self.tryJumpStack.length - 1);
 		return frame.interceptReturn ? frame : null;
 	}
 
 	private TryJumpFrame? activeBreakFrame() {
-		if (self.tryJumpStack.len == 0) { return null; }
-		TryJumpFrame frame = self.tryJumpStack.get(self.tryJumpStack.len - 1);
+		if (self.tryJumpStack.length == 0) { return null; }
+		TryJumpFrame frame = self.tryJumpStack.get(self.tryJumpStack.length - 1);
 		if (!frame.interceptBreak) { return null; }
 		int target = self.managedLifetime.nearestControlIndex(true);
 		return target >= 0 && target < frame.controlDepth ? frame : null;
 	}
 
 	private TryJumpFrame? activeContinueFrame() {
-		if (self.tryJumpStack.len == 0) { return null; }
-		TryJumpFrame frame = self.tryJumpStack.get(self.tryJumpStack.len - 1);
+		if (self.tryJumpStack.length == 0) { return null; }
+		TryJumpFrame frame = self.tryJumpStack.get(self.tryJumpStack.length - 1);
 		if (!frame.interceptContinue) { return null; }
 		int target = self.managedLifetime.nearestControlIndex(false);
 		return target >= 0 && target < frame.controlDepth ? frame : null;
@@ -1241,7 +1239,7 @@ class StatementLowerer {
 		bool promoteBorrowed = managedReturn && !ownedValue;
 		Vector<IRNode> releases = [];
 		self.emitReturnRelease(returnedLocal, releases);
-		bool needsTemporary = releases.len > 0 || self.context.tryDepth > 0 || self.managedLifetime.returnCleanupMarker() != "" || promoteBorrowed;
+		bool needsTemporary = releases.length > 0 || self.context.tryDepth > 0 || self.managedLifetime.returnCleanupMarker() != "" || promoteBorrowed;
 		if (!needsTemporary) {
 			output.push(IRNode.returnStatement(self.maybeLaunderReturn(value)));
 			return;
@@ -1257,13 +1255,13 @@ class StatementLowerer {
 		}
 		/* The returned reference needs an unwind cleanup only while a local's
 		 * release, whose destructor may throw, runs before the return. */
-		if (managedReturn && returnedLocal == "" && releases.len > 0) {
+		if (managedReturn && returnedLocal == "" && releases.length > 0) {
 			string runtimeType = self.managedValues.runtimeType(resolvedBodyReturn);
 			IRNode? registration = self.managedLifetime.cleanupRegistration(declaration, runtimeType);
 			if (registration != null) { output.push(IRNode.expressionStatement(registration)); }
 		}
 		int releaseIndex = 0;
-		while (releaseIndex < releases.len) {
+		while (releaseIndex < releases.length) {
 			output.push(releases.get(releaseIndex));
 			releaseIndex = releaseIndex + 1;
 		}
@@ -1322,7 +1320,7 @@ class StatementLowerer {
 			output.push(IRNode.expressionStatement(self.managedLifetime.retainValue(IRNode.variable(frame.returnName), resolvedBodyReturn)));
 		}
 		IRNode? maybeRetDecl = frame.returnDecl;
-		if ((managedReturn || isThreadReturn) && movedBranchCName == "" && releases.len > 0 && maybeRetDecl != null && self.context.exceptionsAreEnabled()) {
+		if ((managedReturn || isThreadReturn) && movedBranchCName == "" && releases.length > 0 && maybeRetDecl != null && self.context.exceptionsAreEnabled()) {
 			IRNode retDecl = maybeRetDecl;
 			self.managedLifetime.markCleanupRegistration();
 			CleanupRegistration? recipe = null;
@@ -1377,7 +1375,7 @@ class StatementLowerer {
 		bool managedReturn = self.managedValues.isManaged(resolvedBodyReturn) && self.context.currentReturnOwned;
 		Vector<IRNode> releases = [];
 		self.emitReturnRelease("", releases);
-		bool needsTemporary = releases.len > 0 || self.context.tryDepth > 0 || self.managedLifetime.returnCleanupMarker() != "";
+		bool needsTemporary = releases.length > 0 || self.context.tryDepth > 0 || self.managedLifetime.returnCleanupMarker() != "";
 		if (!needsTemporary) {
 			output.push(IRNode.returnStatement(self.maybeLaunderReturn(value)));
 			return;
@@ -1387,7 +1385,7 @@ class StatementLowerer {
 		self.context.recordLocal(declaration);
 		output.push(declaration);
 		IRNode result = IRNode.variable(temporaryName);
-		if (managedReturn && releases.len > 0 && resolvedBodyReturn != null) {
+		if (managedReturn && releases.length > 0 && resolvedBodyReturn != null) {
 			string runtimeType = self.managedValues.runtimeType(resolvedBodyReturn);
 			IRNode? registration = self.managedLifetime.cleanupRegistration(declaration, runtimeType);
 			if (registration != null) { output.push(IRNode.expressionStatement(registration)); }
@@ -1499,8 +1497,8 @@ class StatementLowerer {
 			interceptReturn = rawReturn;
 			interceptBreak = rawBreak && self.managedLifetime.nearestControlIndex(true) >= 0;
 			interceptContinue = rawContinue && self.managedLifetime.nearestControlIndex(false) >= 0;
-		} else if (self.tryJumpStack.len > 0) {
-			TryJumpFrame enclosing = self.tryJumpStack.get(self.tryJumpStack.len - 1);
+		} else if (self.tryJumpStack.length > 0) {
+			TryJumpFrame enclosing = self.tryJumpStack.get(self.tryJumpStack.length - 1);
 			int breakTarget = self.managedLifetime.nearestControlIndex(true);
 			int continueTarget = self.managedLifetime.nearestControlIndex(false);
 			interceptReturn = enclosing.interceptReturn && rawReturn;
@@ -1583,7 +1581,7 @@ class StatementLowerer {
 
 		Vector<CallableFlowSnapshot> exceptionalFlows = [];
 		int exceptionalFlow = 0;
-		while (exceptionalFlow < exceptionalCapture.states.len) {
+		while (exceptionalFlow < exceptionalCapture.states.length) {
 			exceptionalFlows.push(exceptionalCapture.states.get(exceptionalFlow));
 			exceptionalFlow = exceptionalFlow + 1;
 		}
@@ -1675,13 +1673,13 @@ class StatementLowerer {
 				for esc in jumpFrame.escapeFlows { finallyEntries.push(esc); }
 			}
 			callableFlow.restore(incoming);
-			if (finallyEntries.len > 0) {
+			if (finallyEntries.length > 0) {
 				callableFlow.join(finallyEntries);
 			} else {
 				Vector<CallableFlowSnapshot> both = [tryFlow, catchFlow];
 				callableFlow.join(both);
 			}
-		} else if (continuationFlows.len > 0) {
+		} else if (continuationFlows.length > 0) {
 			callableFlow.restore(incoming);
 			callableFlow.join(continuationFlows);
 		} else {
@@ -1710,7 +1708,7 @@ class StatementLowerer {
 							Vector<IRNode> scratch = [active.returnDecl];
 							self.managedLifetime.maybeRegisterCleanup(active.returnName, runtimeType, scratch);
 							int ri = 1;
-							while (ri < scratch.len) { regStmts.push(scratch.get(ri)); ri++; }
+							while (ri < scratch.length) { regStmts.push(scratch.get(ri)); ri++; }
 						}
 					}
 				} else {
@@ -1720,7 +1718,7 @@ class StatementLowerer {
 						Vector<IRNode> scratch = [active.returnDecl];
 						self.managedLifetime.maybeRegisterDirectCleanup(active.returnName, "__btrc_thread_free", scratch);
 						int ri = 1;
-						while (ri < scratch.len) { regStmts.push(scratch.get(ri)); ri++; }
+						while (ri < scratch.length) { regStmts.push(scratch.get(ri)); ri++; }
 					}
 				}
 			}
@@ -1751,7 +1749,7 @@ class StatementLowerer {
 		if (jumpFrame != null && (node.finallyBlock == null || finallyFallsThrough)) {
 			TryJumpFrame active = jumpFrame;
 			CallableFlowSnapshot savedDispatch = callableFlow.snapshot();
-			if (active.returnFlows.len > 0) {
+			if (active.returnFlows.length > 0) {
 				CallableFlowSnapshot base = callableFlow.merged(active.returnFlows);
 				if (finallyExit != null) {
 					base = callableFlow.projectMutations(finallyExit, base, mutatedBindings);
@@ -1762,7 +1760,7 @@ class StatementLowerer {
 				self.lowerPreparedReturn(retVal, retStmts, callableFlow);
 				dispatchStmts.push(self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.variable(active.actionName), "==", IRNode.literal("1")), IRNode.block(retStmts), null)));
 			}
-			if (active.breakFlows.len > 0) {
+			if (active.breakFlows.length > 0) {
 				CallableFlowSnapshot base = callableFlow.merged(active.breakFlows);
 				if (finallyExit != null) {
 					base = callableFlow.projectMutations(finallyExit, base, mutatedBindings);
@@ -1772,7 +1770,7 @@ class StatementLowerer {
 				self.lowerBreakInto(brkStmts, callableFlow);
 				dispatchStmts.push(self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.variable(active.actionName), "==", IRNode.literal("2")), IRNode.block(brkStmts), null)));
 			}
-			if (active.continueFlows.len > 0) {
+			if (active.continueFlows.length > 0) {
 				CallableFlowSnapshot base = callableFlow.merged(active.continueFlows);
 				if (finallyExit != null) {
 					base = callableFlow.projectMutations(finallyExit, base, mutatedBindings);
@@ -1785,7 +1783,7 @@ class StatementLowerer {
 			callableFlow.restore(savedDispatch);
 		}
 
-		bool anyEscape = jumpFrame != null && (jumpFrame.returnFlows.len > 0 || jumpFrame.breakFlows.len > 0 || jumpFrame.continueFlows.len > 0);
+		bool anyEscape = jumpFrame != null && (jumpFrame.returnFlows.length > 0 || jumpFrame.breakFlows.length > 0 || jumpFrame.continueFlows.length > 0);
 		if (node.finallyBlock != null && finBody != null) {
 			if (jumpFrame != null && (!finallyFallsThrough || !anyEscape)) {
 				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
@@ -1816,7 +1814,7 @@ class StatementLowerer {
 						}
 					}
 					for ds in dispatchStmts { txStmts.push(ds); }
-					if (continuationFlows.len == 0) {
+					if (continuationFlows.length == 0) {
 						Vector<IRNode> abortArgs = [];
 						IRNode abortCall = IRNode.call("abort", abortArgs);
 						((IRCallPayload)abortCall.payload).neverReturns = true;
@@ -1826,7 +1824,7 @@ class StatementLowerer {
 			} else if (finallyOnly && pendingName != "") {
 				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(pendingName))));
 			}
-			if (continuationFlows.len > 0 && IRStatementSequence(txStmts).mayFallThrough() && finallyExit != null) {
+			if (continuationFlows.length > 0 && IRStatementSequence(txStmts).mayFallThrough() && finallyExit != null) {
 				CallableFlowSnapshot continuationEntry = callableFlow.merged(continuationFlows);
 				CallableFlowSnapshot projected = callableFlow.projectMutations(finallyExit, continuationEntry, mutatedBindings);
 				callableFlow.restore(projected);
@@ -1847,7 +1845,7 @@ class StatementLowerer {
 				for ds in dispatchStmts { txStmts.push(ds); }
 			}
 		}
-		if (continuationFlows.len == 0) {
+		if (continuationFlows.length == 0) {
 			Vector<IRNode> abortArgs = [];
 			IRNode abortCall = IRNode.call("abort", abortArgs);
 			((IRCallPayload)abortCall.payload).neverReturns = true;
@@ -1868,7 +1866,7 @@ class StatementLowerer {
 		bool hasFallthroughFlow = false;
 		self.managedLifetime.pushControl("switch");
 		int i = 0;
-		while (i < node.cases().len) {
+		while (i < node.cases().length) {
 			Node c = node.cases().get(i);
 			callableFlow.restore(incoming);
 			if (hasFallthroughFlow) {
@@ -1892,7 +1890,7 @@ class StatementLowerer {
 			self.managedLifetime.pushManagedScope();
 			JumpLoweringFrame? frame = self.controlFlow.beginJumpFrame(c, false, body, cleanupMarker, self.context.tryCatchDepth, self.managedLifetime, callableFlow);
 			int j = 0;
-			while (j < c.bodyNodeList().len) {
+			while (j < c.bodyNodeList().length) {
 				self.lowerItemInto(c.bodyNodeList().get(j), caseTypes, body, callableFlow);
 				j = j + 1;
 			}
@@ -1926,7 +1924,7 @@ class StatementLowerer {
 		callableFlow.restore(incoming);
 		Vector<CallableFlowSnapshot> caseFlows = [];
 		int breakIndex = 0;
-		while (breakIndex < switchCapture.breaks.len) {
+		while (breakIndex < switchCapture.breaks.length) {
 			caseFlows.push(switchCapture.breaks.get(breakIndex));
 			breakIndex = breakIndex + 1;
 		}
@@ -1934,10 +1932,10 @@ class StatementLowerer {
 			caseFlows.push(fallthroughFlow);
 		}
 		if (!hasDefault) { caseFlows.push(incoming); }
-		if (caseFlows.len > 0) {
+		if (caseFlows.length > 0) {
 			callableFlow.join(caseFlows);
 		}
-		return self.controlFlow.materializeSwitch(SwitchPlan(val, cases, caseFlows.len > 0));
+		return self.controlFlow.materializeSwitch(SwitchPlan(val, cases, caseFlows.length > 0));
 	}
 
 	public IRNode lowerIf(Node node, Map<string, Node> varTypes, CallableFlowState callableFlow) {
@@ -1960,7 +1958,7 @@ class StatementLowerer {
 		if (elseB == null || IRStatementSequence(elseB.stmts()).mayFallThrough()) {
 			flows.push(elseFlow);
 		}
-		if (flows.len > 0) {
+		if (flows.length > 0) {
 			callableFlow.join(flows);
 		}
 		return self.controlFlow.materializeConditional(ConditionalPlan(cond, thenB, elseB));
@@ -2016,14 +2014,14 @@ class StatementLowerer {
 		if (node.update != null) {
 			Vector<CallableFlowSnapshot> repeated = self.repeatedLoopEdges(loweredBody);
 			CallableFlowSnapshot beforeUpdate = loweredBody.head;
-			if (repeated.len > 0) {
+			if (repeated.length > 0) {
 				beforeUpdate = callableFlow.merged(repeated);
 			}
 			callableFlow.restore(beforeUpdate);
 			/* The update's value is discarded, as Python's materialize_c_for spells it. */
 			update = IRNode.cast("void", self.expressions.lowerExpr(node.update, loopTypes, callableFlow));
 			CallableFlowSnapshot updateFlow = callableFlow.snapshot();
-			if (repeated.len > 0 && conditionCanRepeat) {
+			if (repeated.length > 0 && conditionCanRepeat) {
 				callableFlow.requireInvariant(loweredBody.head, updateFlow, "back-edge");
 			}
 		} else if (conditionCanRepeat) {
@@ -2035,7 +2033,7 @@ class StatementLowerer {
 		}
 		self.appendLoopBreaks(loweredBody.exits, loopExits);
 		callableFlow.restore(loweredBody.head);
-		if (loopExits.len > 0) {
+		if (loopExits.length > 0) {
 			callableFlow.join(loopExits);
 		}
 		IRNode lowered = self.controlFlow.materializeFor(ForPlan(init, cond, update, loweredBody.body));
@@ -2073,17 +2071,17 @@ class StatementLowerer {
 		if (iterType == null || iterType.isArray || iterType.pointerDepth > 1 || !self.analyzed.isGenericClass(iterType.base)) {
 			return false;
 		}
-		if (iterType.base == "Map" && iterType.genericArgs().len == 2) {
+		if (iterType.base == "Map" && iterType.genericArgs().length == 2) {
 			return SemanticTypeSystem.genericMember(self.analyzed, "Map", "cap") != null && SemanticTypeSystem.genericMember(self.analyzed, "Map", "occupied") != null && SemanticTypeSystem.genericMember(self.analyzed, "Map", "keys") != null && SemanticTypeSystem.genericMember(self.analyzed, "Map", "values") != null;
 		}
-		if (iterType.base == "Set" && iterType.genericArgs().len == 1) {
+		if (iterType.base == "Set" && iterType.genericArgs().length == 1) {
 			return SemanticTypeSystem.genericMember(self.analyzed, "Set", "cap") != null && SemanticTypeSystem.genericMember(self.analyzed, "Set", "occupied") != null && SemanticTypeSystem.genericMember(self.analyzed, "Set", "keys") != null;
 		}
 		return false;
 	}
 
 	private bool isDirectLinkedListIterable(Node? iterType) {
-		if (iterType == null || iterType.base != "List" || iterType.isArray || iterType.pointerDepth > 1 || iterType.genericArgs().len != 1 || !self.analyzed.isGenericClass("List")) {
+		if (iterType == null || iterType.base != "List" || iterType.isArray || iterType.pointerDepth > 1 || iterType.genericArgs().length != 1 || !self.analyzed.isGenericClass("List")) {
 			return false;
 		}
 		return SemanticTypeSystem.genericMember(self.analyzed, "List", "head") != null && self.analyzed.isGenericClass("ListNode") && SemanticTypeSystem.genericMember(self.analyzed, "ListNode", "value") != null && SemanticTypeSystem.genericMember(self.analyzed, "ListNode", "next") != null;
@@ -2092,7 +2090,7 @@ class StatementLowerer {
 	private void lowerHashTableForIn(Node node, IRNode irIter, Node iterType, string varName, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow) {
 		string iterVar = self.context.freshTemporary("__iter");
 		string iterCType = self.cTypes.lower(iterType);
-		if (iterCType.length() < 1 || iterCType.substring(iterCType.length() - 1, 1) != "*") {
+		if (iterCType.length < 1 || iterCType.substring(iterCType.length - 1, 1) != "*") {
 			iterCType = iterCType + "*";
 		}
 		out.push(IRNode.variableDeclaration(iterCType, iterVar, irIter));
@@ -2116,7 +2114,7 @@ class StatementLowerer {
 		retainOnBind.push(true);
 		string vn2 = "";
 		if (node.varName2 != null) { vn2 = node.varName2; }
-		if (vn2 != "" && iterType.base == "Map" && iterType.genericArgs().len == 2) {
+		if (vn2 != "" && iterType.base == "Map" && iterType.genericArgs().length == 2) {
 			Node v2T = iterType.genericArgs().get(1);
 			string vC = self.iterValueC(v2T);
 			varTypes.put(vn2, v2T);
@@ -2143,7 +2141,7 @@ class StatementLowerer {
 	private void lowerLinkedListForIn(Node node, IRNode irIter, Node iterType, string varName, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow) {
 		string iterVar = self.context.freshTemporary("__iter");
 		string iterCType = self.cTypes.lower(iterType);
-		if (iterCType.length() < 1 || iterCType.substring(iterCType.length() - 1, 1) != "*") {
+		if (iterCType.length < 1 || iterCType.substring(iterCType.length - 1, 1) != "*") {
 			iterCType = iterCType + "*";
 		}
 		out.push(IRNode.variableDeclaration(iterCType, iterVar, irIter));
@@ -2190,7 +2188,7 @@ class StatementLowerer {
 	public string iterValueC(Node t) {
 		string c = self.cTypes.lower(t);
 		bool isPtr = false;
-		if (c.length() >= 1 && c.substring(c.length() - 1, 1) == "*") { isPtr = true; }
+		if (c.length >= 1 && c.substring(c.length - 1, 1) == "*") { isPtr = true; }
 		if (t != null && self.analyzed.isClass(t.base) && !isPtr) {
 			return c + "*";
 		}
@@ -2223,7 +2221,7 @@ class StatementLowerer {
 		}
 		IRNode irIter = self.expressions.lowerExpr(iterable, loopTypes, callableFlow);
 
-		if (iterType != null && iterType.base == "Span" && iterType.genericArgs().len == 1) {
+		if (iterType != null && iterType.base == "Span" && iterType.genericArgs().length == 1) {
 			self.lowerSpanForIn(node, irIter, iterType, varName, loopTypes, out, callableFlow);
 			self.context.restoreSourceBindings(sourceBindings);
 			return;
@@ -2251,7 +2249,7 @@ class StatementLowerer {
 		}
 
 		/* String iteration: for c in str. */
-		if (iterType != null && iterType.base == "string" && iterType.pointerDepth == 0 && iterType.genericArgs().len == 0) {
+		if (TypeComposition.isSemanticScalarString(iterType)) {
 			self.lowerStringForIn(node, irIter, varName, loopTypes, out, callableFlow);
 			self.context.restoreSourceBindings(sourceBindings);
 			return;
@@ -2403,19 +2401,19 @@ class StatementLowerer {
 	public void lowerRangeFor(string varName, Vector<Node> args, Node bodyNode, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow) {
 		IRNode start = IRNode.literal("0");
 		IRNode step = IRNode.literal("1");
-		if (args.len < 1 || args.len > 3) {
-			print(f"irgen: range expects 1 to 3 arguments, got {args.len}");
+		if (args.length < 1 || args.length > 3) {
+			print(f"irgen: range expects 1 to 3 arguments, got {args.length}");
 			exit(1);
 		}
 		Vector<IRNode> lowered = [];
 		for argument in args { lowered.push(self.expressions.lowerExpr(argument, varTypes, callableFlow)); }
 		IRNode end = IRNode.literal("0");
-		if (args.len == 1) {
+		if (args.length == 1) {
 			end = self.rangeOperand(lowered.get(0), "__range_end", out);
 		} else {
 			start = self.rangeOperand(lowered.get(0), "__range_start", out);
 			end = self.rangeOperand(lowered.get(1), "__range_end", out);
-			if (args.len == 3) {
+			if (args.length == 3) {
 				step = self.rangeOperand(lowered.get(2), "__range_step", out);
 				if (!(self.integerLiteral(step) && step.text != "0")) {
 					Vector<IRNode> zeroStep = [];
@@ -2437,7 +2435,7 @@ class StatementLowerer {
 		IRNode forInit = IRNode.variableDeclaration("int", varCName, start);
 		IRNode cond = IRNode.binary(IRNode.variable(varCName), "<", end);
 		IRNode update = IRNode.unary("++", IRNode.variable(varCName), false);
-		if (args.len == 3) {
+		if (args.length == 3) {
 			IRNode posCond = IRNode.binary(IRNode.variable(varCName), "<", end);
 			IRNode negCond = IRNode.binary(IRNode.variable(varCName), ">", end);
 			cond = IRNode.ternary(IRNode.binary(step, ">", IRNode.literal("0")), posCond, negCond);
@@ -2464,7 +2462,7 @@ class StatementLowerer {
 		Vector<int> overrideHadValues = [];
 		Vector<ExpressionOverride> overridePreviousValues = [];
 		int rootIndex = 0;
-		while (rootIndex < roots.len) {
+		while (rootIndex < roots.length) {
 			Node root = roots.get(rootIndex);
 			Node? rootType = self.expressions.resolvedExpressionType(root, varTypes);
 			Node concreteRootType = self.operandPlanner.requireType(rootType, root);
@@ -2489,7 +2487,7 @@ class StatementLowerer {
 		}
 
 		IRNode projected = self.expressions.lowerExpr(statement.iterable, varTypes, callableFlow);
-		int overrideIndex = overrideKeys.len - 1;
+		int overrideIndex = overrideKeys.length - 1;
 		while (overrideIndex >= 0) {
 			string key = overrideKeys.get(overrideIndex);
 			if (overrideHadValues.get(overrideIndex) != 0) {
@@ -2526,7 +2524,7 @@ class StatementLowerer {
 		IRNode body = self.loopBodyWithPrefix(statement.bodyNode, varTypes, bindings, bindingSourceNames, bindingTypes, bindingOwned, callableFlow);
 		output.push(self.controlFlow.materializeFor(ForPlan(IRNode.variableDeclaration("size_t", index, IRNode.literal("0")), IRNode.binary(IRNode.variable(index), "<", IRNode.variable(length)), IRNode.unary("++", IRNode.variable(index), false), body)));
 
-		int cleanupIndex = rootNames.len - 1;
+		int cleanupIndex = rootNames.length - 1;
 		while (cleanupIndex >= 0) {
 			self.expressions.endOwnedIteration(rootNames.get(cleanupIndex), runtimeTypes.get(cleanupIndex), output);
 			cleanupIndex = cleanupIndex - 1;
@@ -2537,7 +2535,7 @@ class StatementLowerer {
      * feature_scan.program_uses_trycatch). */
 	public bool programUsesTrycatch(Node prog) {
 		int i = 0;
-		while (i < prog.declarations().len) {
+		while (i < prog.declarations().length) {
 			if (self.nodeUsesTrycatch(prog.declarations().get(i))) {
 				return true;
 			}
@@ -2548,7 +2546,7 @@ class StatementLowerer {
 
 	private bool nodeVectorUsesTrycatch(Vector<Node> nodes) {
 		int i = 0;
-		while (i < nodes.len) {
+		while (i < nodes.length) {
 			if (self.nodeUsesTrycatch(nodes.get(i))) { return true; }
 			i = i + 1;
 		}

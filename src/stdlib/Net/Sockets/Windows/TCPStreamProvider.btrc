@@ -1,6 +1,6 @@
 /* Winsock provider for TCPStream and PollSet. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Core.Time.Timer;
@@ -66,7 +66,7 @@ class TCPStreamProvider {
 		int bounded = timeoutMilliseconds > 0 ? (timeoutMilliseconds > 86400000 ? 86400000 : timeoutMilliseconds) : 0;
 		if (btrcWinSocketConnect(btrcWinSocketDefaultRegistry(), addressHostOrder, port, bounded, &token) != 0) {
 			int failure = btrcWinSocketLastErrno();
-			throw f"Cannot connect to {addressText}:{port}: {Strings.copy(btrcWinSocketErrorText(failure))}";
+			throw f"Cannot connect to {addressText}:{port}: {Strings.copy(strerror(failure))}";
 		}
 		return token;
 	}

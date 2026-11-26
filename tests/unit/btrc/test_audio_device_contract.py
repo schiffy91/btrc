@@ -13,7 +13,7 @@ from tests.harness.c_toolchains import HOST_C_COMPILERS
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 FIXTURE = Path(__file__).with_name("fixtures") / "AudioDeviceContract.btrc"
-API = REPOSITORY / "src" / "stdlib" / "Audio" / "AudioDevice.btrc"
+API = REPOSITORY / "src" / "stdlib" / "Media" / "Audio" / "AudioDevice.btrc"
 
 
 def _compile(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -91,8 +91,8 @@ def test_audio_device_contract_keeps_negotiation_and_barrier_explicit() -> None:
     assert "unsigned long long _inventoryGeneration" in source
     assert "RealtimeAudioFormat? _inputFormat" in source
     assert "RealtimeAudioFormat _outputFormat" in source
-    assert "public AudioDeviceOperationOutcome suspend()" in source
-    assert "public AudioDeviceOperationOutcome drain()" in source
+    assert "public AudioDeviceStatus suspend()" in source
+    assert "public AudioDeviceStatus drain()" in source
     assert "interface IAudioSessionBackend" in source
     assert "private IAudioSessionBackend? _backend;" in source
     assert "AudioDeviceSessionDispose" not in source

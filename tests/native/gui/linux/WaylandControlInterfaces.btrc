@@ -1,11 +1,11 @@
-import Library.GUI.ControlEvents;
-import Library.GUI.ILevelIndicator;
-import Library.GUI.IProgressIndicator;
-import Library.GUI.IScrollView;
-import Library.GUI.Shim;
-import Library.GUI.Shim.ShimContext;
-import Library.GUI.Shim.ShimIndicators;
-import Library.GUI.Shim.ShimScrollView;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ILevelIndicator;
+import Library.UI.Native.IProgressIndicator;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.ShimContext;
+import Library.UI.Native.Shim.ShimIndicators;
+import Library.UI.Native.Shim.ShimScrollView;
 import Library.Testing;
 
 int main() {

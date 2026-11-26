@@ -1,6 +1,6 @@
-import Library.Callback;
-import Library.GUI.IApplication;
-import Library.GUI.MacOS.MacOSRunLoop;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.MacOS.MacOSRunLoop;
 
 #include <assert.h>
 

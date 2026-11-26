@@ -1,13 +1,12 @@
-import Library.FileSystem;
-import Library.Process;
-import Library.IO;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Process;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 
 int childProbe(int argc, char** argv) {
-	if (argc != 3 || !Strings.copy(argv[1]).equals("--leased-child")) {
+	if (argc != 3 || Strings.copy(argv[1]) != "--leased-child") {
 		return 64;
 	}
 	int unrelatedDescriptor = atoi(argv[2]);
@@ -27,7 +26,7 @@ int main(int argc, char** argv) {
 	assert(!root.isEmpty());
 	string replacement = PathTools.join(root, "replacement executable");
 	assert(FileSystem.writeText(replacement, "#!/bin/sh\nprintf replacement\n"));
-	assert(FileSystem.chmod(replacement, 0700) == 0);
+	assert(FileSystem.chmod(replacement, 0o700) == 0);
 
 	int leasedDescriptor = open(argv[0], (int)O_RDONLY | (int)O_CLOEXEC);
 	assert(leasedDescriptor >= 3);
@@ -46,7 +45,7 @@ int main(int argc, char** argv) {
 
 	if (FileSystem.exists("/proc/self/exe")) {
 		assert(result.ok());
-		assert(result.stdout().equals("leased"));
+		assert(result.stdout() == "leased");
 		assert(!result.stdout().contains("replacement"));
 
 		Vector<string> noArguments = [];

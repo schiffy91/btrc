@@ -1,4 +1,5 @@
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
+import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 
 /* The SDK borrows this call's input and writes into our fixed result buffer.

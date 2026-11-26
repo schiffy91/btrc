@@ -6,7 +6,7 @@
  * bits and a parameter in the low four. The host asks on the control channel
  * and the device answers there; reports flow on the interrupt channel. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Hardware.HID.HIDDevice;
 
 enum HIDPMessage {

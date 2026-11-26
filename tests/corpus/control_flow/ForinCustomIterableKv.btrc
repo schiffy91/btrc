@@ -5,8 +5,6 @@
 // generic_args[0] -> key var, generic_args[1] -> value var; IR gen emits the
 // {mangled}_iterValueAt call for the second loop variable) is otherwise
 // untested. Also exercises break and continue over that path.
-import Library.Iterable;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -24,7 +22,7 @@ class Pairs<K, V> implements Iterable {
 		self.vals.push(v);
 	}
 
-	public int iterLen() { return self.keys.size(); }
+	public int iterLen() { return self.keys.length; }
 
 	public K iterGet(int i) { return self.keys.get(i); }
 

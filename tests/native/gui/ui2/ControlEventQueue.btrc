@@ -1,6 +1,5 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.ControlEventQueue;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEventQueue;
 
 #include <assert.h>
 #include <stdio.h>
@@ -59,7 +58,7 @@ class QueueFailureChecks {
 		assert(channel.publish(QueueSnapshot(96), 1LL, 1LL, 0LL)); channel.publishTerminal(QueueSnapshot(97), 1LL, 1LL, accepted);
 		queue.sealNativeSource(); queue.sealNativeSource();
 		assert(queue.pendingCount() == 2 && !queue.canCapture(0) && channel.beginInteraction() == null);
-		assert(!channel.publish(QueueSnapshot(98), 1LL, 1LL, 0LL) && receiver.values.len == 0);
+		assert(!channel.publish(QueueSnapshot(98), 1LL, 1LL, 0LL) && receiver.values.length == 0);
 		bool refused = false;
 		try { var other = new ControlEventChannel<IQueueReceiver, QueueSnapshot>(queue, target, receiver, QueueReceiver.deliver, scope); } catch (string error) { refused = true; }
 		assert(refused && pool.available() == 1);
@@ -67,7 +66,7 @@ class QueueFailureChecks {
 		assert(refused && !unqueued.isOpen() && pool.available() == 2 && queue.pendingCount() == 2);
 		if (cancel) { assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); assert(queue.retired(CONTROL_EVENT_CANCELLED) == 2LL); }
 		else { queue.close(); assert(queue.retired(CONTROL_EVENT_CLOSED) == 2LL); assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); }
-		assert(queue.pendingCount() == 0 && !accepted.isOpen() && pool.available() == 3 && receiver.values.len == 0); queue.close();
+		assert(queue.pendingCount() == 0 && !accepted.isOpen() && pool.available() == 3 && receiver.values.length == 0); queue.close();
 	}
 
 	class void ineligibleTerminal() {
@@ -81,10 +80,10 @@ class QueueFailureChecks {
 		channel.publishTerminal(QueueSnapshot(95), 1LL, 1LL, ticket);
 		assert(queue.pendingCount() == 1 && pool.available() == 0);
 		assert(queue.dispatchOne() && !queue.dispatchOne());
-		assert(receiver.values.len == 0 && !ticket.isOpen());
+		assert(receiver.values.length == 0 && !ticket.isOpen());
 		assert(queue.retired(CONTROL_EVENT_INELIGIBLE) == 1LL && pool.available() == 0);
 		target.eligible = true;
-		assert(!queue.dispatchOne() && receiver.values.len == 0);
+		assert(!queue.dispatchOne() && receiver.values.length == 0);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && pool.available() == 1);
 		queue.close();
 	}
@@ -97,18 +96,18 @@ class QueueFailureChecks {
 		if (replacement) { assert(channel.publish(QueueSnapshot(60), 1LL, 1LL, 1LL)); }
 		wake.raises = raises; wake.fail = true;
 		assert(channel.publish(QueueSnapshot(61), 1LL, 1LL, 1LL));
-		assert(queue.pendingCount() == 1 && receiver.values.len == 0);
+		assert(queue.pendingCount() == 1 && receiver.values.length == 0);
 		assert(queue.retired(CONTROL_EVENT_SUPERSEDED) == (replacement ? 1LL : 0LL));
 		assert(!channel.publish(QueueSnapshot(62), 1LL, 1LL, 1LL));
 		assert(wake.calls == (replacement ? 2 : 1));
 		bool failed = false;
 		try { queue.dispatchOne(); } catch (string error) { failed = true; }
-		assert(failed && queue.pendingCount() == 1 && receiver.values.len == 0);
+		assert(failed && queue.pendingCount() == 1 && receiver.values.length == 0);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		assert(channel.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
 		assert(queue.pendingCount() == 0 && queue.retired(CONTROL_EVENT_CANCELLED) == 1LL && pool.available() == 1);
 		assert(!channel.publish(QueueSnapshot(63), 1LL, 1LL, 1LL));
-		queue.close(); assert(receiver.values.len == 0 && wake.calls == (replacement ? 2 : 1));
+		queue.close(); assert(receiver.values.length == 0 && wake.calls == (replacement ? 2 : 1));
 	}
 
 	class void foreignQueueTicket(bool distinctPool) {
@@ -124,7 +123,7 @@ class QueueFailureChecks {
 		try { first.publishTerminal(QueueSnapshot(80), 1LL, 1LL, extra); } catch (string error) { refused = true; }
 		assert(refused && extra.isOpen() && secondPool.available() == available);
 		second.publishTerminal(QueueSnapshot(81), 1LL, 1LL, extra);
-		assert(secondQueue.dispatchOne() && receiver.values.len == 1 && receiver.values.get(0) == 81);
+		assert(secondQueue.dispatchOne() && receiver.values.length == 1 && receiver.values.get(0) == 81);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		assert(firstPool.available() == 4 && secondPool.available() == (distinctPool ? 2 : 4));
 		firstQueue.close(); secondQueue.close();
@@ -157,7 +156,7 @@ class QueueFailureChecks {
 		bool failed = false;
 		try { var channel = new ControlEventChannel<IQueueReceiver, QueueSnapshot>(queue, target, receiver, QueueReceiver.deliver, scope); }
 		catch (string error) { failed = true; }
-		assert(failed && pool.available() == 1 && queue.pendingCount() == 0 && receiver.values.len == 0);
+		assert(failed && pool.available() == 1 && queue.pendingCount() == 0 && receiver.values.length == 0);
 		queue.close();
 	}
 }
@@ -174,7 +173,7 @@ int main() {
 	var target = QueueTarget(); var receiver = QueueReceiver(); var scope = CallbackScope();
 	var first = new ControlEventChannel<IQueueReceiver, QueueSnapshot>(queue, target, receiver, QueueReceiver.deliver, scope);
 	var second = new ControlEventChannel<IQueueReceiver, QueueSnapshot>(queue, target, receiver, QueueReceiver.deliver, scope);
-	assert(pool.available() == 0 && receiver.values.len == 0);
+	assert(pool.available() == 0 && receiver.values.length == 0);
 	/* Replacement stays in place only in a replaceable suffix. */
 	assert(first.publish(QueueSnapshot(1), 1LL, 1LL, 1LL));
 	assert(first.publish(QueueSnapshot(2), 1LL, 1LL, 1LL));
@@ -183,7 +182,7 @@ int main() {
 	assert(first.publish(QueueSnapshot(4), 1LL, 1LL, 1LL));
 	assert(second.beginInteraction() == null); // no spare overlapping terminal reservation
 	while (queue.dispatchOne()) {}
-	assert(receiver.values.len == 3 && receiver.values.get(0) == 2 && receiver.values.get(1) == 3 && receiver.values.get(2) == 4);
+	assert(receiver.values.length == 3 && receiver.values.get(0) == 2 && receiver.values.get(1) == 3 && receiver.values.get(2) == 4);
 	assert(queue.retired(CONTROL_EVENT_SUPERSEDED) == 1LL);
 	/* Ordinary pressure cannot spend a reserved terminal credit. */
 	for (int index = 0; index < 4; index++) { assert(first.publish(QueueSnapshot(10 + index), 1LL, (long long)index + 2LL, 1LL)); }
@@ -191,7 +190,7 @@ int main() {
 	terminal = second.beginInteraction(); assert(terminal != null);
 	second.publishTerminal(QueueSnapshot(20), 1LL, 2LL, terminal);
 	while (queue.dispatchOne()) {}
-	assert(receiver.values.get(receiver.values.len - 1) == 20);
+	assert(receiver.values.get(receiver.values.length - 1) == 20);
 	/* Generation and eligibility are checked at invocation, not capture. */
 	assert(first.publish(QueueSnapshot(30), 1LL, 10LL, 1LL)); target.eligible = false;
 	assert(queue.dispatchOne()); assert(queue.retired(CONTROL_EVENT_INELIGIBLE) == 1LL);
@@ -206,8 +205,8 @@ int main() {
 	assert(first.publish(QueueSnapshot(41), 2LL, 12LL, 1LL));
 	assert(second.publish(QueueSnapshot(42), 2LL, 12LL, 1LL));
 	assert(queue.dispatchOne()); assert(first.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(receiver.values.get(receiver.values.len - 1) == 40);
-	assert(queue.dispatchOne() && receiver.values.get(receiver.values.len - 1) == 42);
+	assert(receiver.values.get(receiver.values.length - 1) == 40);
+	assert(queue.dispatchOne() && receiver.values.get(receiver.values.length - 1) == 42);
 	assert(!queue.dispatchOne() && queue.retired(CONTROL_EVENT_CANCELLED) == 1LL);
 	receiver.cancelDuring = null;
 	/* A retained subscription can cross window/detached domains; old queued
@@ -219,7 +218,7 @@ int main() {
 	terminal = second.beginInteraction(); assert(terminal != null);
 	second.rebind(destination);
 	second.publishTerminal(QueueSnapshot(51), 2LL, 14LL, terminal);
-	assert(destination.dispatchOne() && receiver.values.get(receiver.values.len - 1) == 51);
+	assert(destination.dispatchOne() && receiver.values.get(receiver.values.length - 1) == 51);
 	receiver.fail = true;
 	assert(second.publish(QueueSnapshot(52), 2LL, 15LL, 1LL));
 	bool failed = false;

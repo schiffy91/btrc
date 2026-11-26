@@ -54,7 +54,7 @@ int main() {
 		}
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("thread cycle hook failure");
+		caught = error == "thread cycle hook failure";
 	}
 
 	assert(caught);

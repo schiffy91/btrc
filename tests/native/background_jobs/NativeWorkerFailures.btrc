@@ -2,7 +2,7 @@
  * ALSA stream. The context retains the body exactly while the thread lives,
  * a body failure or exception marks the worker failed, and SDK create/join
  * failures leave nothing retained or allow a join retry. */
-import Library.BackgroundJobs.NativeWorker;
+import Library.System.Concurrency.NativeWorker;
 
 #include <assert.h>
 

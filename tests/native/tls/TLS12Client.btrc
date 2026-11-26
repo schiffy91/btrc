@@ -1,8 +1,6 @@
 /* Relay real TLS records between a full first-party client and an independent
  * server. The driver chooses the local CA and supplies the offered ClientHello. */
-import Library.Bytes;
-import Library.Strings;
-import Library.Timer;
+import Library.Core.Text.Strings;
 
 import ./TLS12Handshake.btrc;
 import ./X509TrustBundle.btrc;
@@ -19,7 +17,7 @@ class TLS12TestClient {
 		return wire;
 	}
 
-	class bool send(Bytes wire) { return fwrite(wire.data, (size_t)1, (size_t)wire.length(), stdout) == (size_t)wire.length() && fflush(stdout) == 0; }
+	class bool send(Bytes wire) { return fwrite(wire.data, (size_t)1, (size_t)wire.length, stdout) == (size_t)wire.length && fflush(stdout) == 0; }
 }
 
 int main(int argc, char** argv) {
@@ -36,10 +34,10 @@ int main(int argc, char** argv) {
 		var frame = TLS12TestClient.readRecord();
 		if (frame == null || !client.feed(frame)) { return 5; }
 	}
-	var root = X509Certificate.parseTrustAnchor((unsigned char*)ca.data, ca.length());
+	var root = X509Certificate.parseTrustAnchor((unsigned char*)ca.data, ca.length);
 	if (root == null) { return 6; }
 	var trust = X509TrustBundle(); trust.entries.push(X509AnchorEntry(root, true));
-	if (client.peerChain().len == 0) { return 7; }
+	if (client.peerChain().length == 0) { return 7; }
 	var flight = client.clientFlight(trust);
 	if (flight == null || !TLS12TestClient.send(flight)) { return 8; }
 	while (!client.established()) {

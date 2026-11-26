@@ -1,6 +1,5 @@
 // Vector.mapTo<U> projecting elements to a tuple element type, accessed via
 // the ._0 / ._1 / ._2 tuple fields.
-import Library.Vector;
 
 #include <assert.h>
 
@@ -12,7 +11,7 @@ int main() {
 	Vector<int> xs = [1, 2, 3];
 
 	Vector<(int, int)> ps = xs.mapTo(withSquare);
-	assert(ps.len == 3);
+	assert(ps.length == 3);
 	assert(ps.get(0)._0 == 1);
 	assert(ps.get(0)._1 == 1);
 	assert(ps.get(1)._0 == 2);

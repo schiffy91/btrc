@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 import ../../../analyzer/Declarations.btrc;
 import ../../../analyzer/Generics.btrc;
@@ -213,17 +211,17 @@ class ManagedReleaseSlot {
 
 	public void emitBefore(Vector<IRNode> statements) {
 		int declarationIndex = 0;
-		while (declarationIndex < self.boundary.declarations.len) {
+		while (declarationIndex < self.boundary.declarations.length) {
 			statements.push(self.boundary.declarations.get(declarationIndex));
 			declarationIndex = declarationIndex + 1;
 		}
 		int prefixIndex = 0;
-		while (prefixIndex < self.boundary.prefix.len) {
+		while (prefixIndex < self.boundary.prefix.length) {
 			statements.push(IRNode.expressionStatement(self.boundary.prefix.get(prefixIndex)));
 			prefixIndex = prefixIndex + 1;
 		}
 		int handoffIndex = 0;
-		while (handoffIndex < self.boundary.handoffs.len) {
+		while (handoffIndex < self.boundary.handoffs.length) {
 			statements.push(IRNode.expressionStatement(self.boundary.handoffs.get(handoffIndex)));
 			handoffIndex = handoffIndex + 1;
 		}
@@ -231,7 +229,7 @@ class ManagedReleaseSlot {
 
 	public void emitAfter(Vector<IRNode> statements) {
 		int suffixIndex = 0;
-		while (suffixIndex < self.boundary.suffix.len) {
+		while (suffixIndex < self.boundary.suffix.length) {
 			statements.push(IRNode.expressionStatement(self.boundary.suffix.get(suffixIndex)));
 			suffixIndex = suffixIndex + 1;
 		}
@@ -424,7 +422,7 @@ class ManagedTypeLowerer {
      * domains used by simple stores; virtual properties and indexed setters
      * cannot enter this transaction. */
 	public ManagedCompoundStorePlan? planCompoundStore(Node assignment, Node? targetType, Node? receiverType, Map<string, Node> variableTypes) {
-		if (assignment.op == "=" || assignment.op.length() <= 1) {
+		if (assignment.op == "=" || assignment.op.length <= 1) {
 			return null;
 		}
 		ManagedIdentifierStorePlan? identifier = self.identifierStorePlan(assignment.target, targetType);
@@ -450,7 +448,7 @@ class ManagedTypeLowerer {
      * and shallow aggregate projections that would otherwise fall through to
      * a raw C compound assignment after resolving to a managed value. */
 	public bool requiresManagedCompoundStore(Node assignment, Node? targetType) {
-		if (assignment.op == "=" || assignment.op.length() <= 1 || targetType == null) {
+		if (assignment.op == "=" || assignment.op.length <= 1 || targetType == null) {
 			return false;
 		}
 		return self.managedValues.isManaged(self.canonicalStorageType(targetType));

@@ -1,14 +1,10 @@
 /* Checked SDK projections and managed C/Objective-C imports. Unknown ownership
  * and unsupported native shapes fail before structured adapter lowering. */
 
-import Library.Bytes;
-import Library.JSON;
-import Library.Digest.SHA256;
-import Library.FileSystem;
-import Library.Map;
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+import Library.Crypto.Hash.SHA256;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.Core.Text.Strings;
 
 import ../generated/hosted_abi/Tables.btrc;
 import ../generated/native_abi/Models.btrc;
@@ -47,17 +43,17 @@ class FeNativeSysroot {
 		Vector<int> components = [];
 		for part in Strings.split(text, ".") {
 			if (part.isEmpty()) { return []; }
-			for index in range(part.length()) { if (!Strings.isDigit(part[index])) { return []; } }
+			for index in range(part.length) { if (!Strings.isDigit(part[index])) { return []; } }
 			components.push(Strings.toInt(part));
 		}
 		return components;
 	}
 
 	private bool older(Vector<int> found, Vector<int> minimum) {
-		for index in range(found.len < minimum.len ? found.len : minimum.len) {
+		for index in range(found.length < minimum.length ? found.length : minimum.length) {
 			if (found.get(index) != minimum.get(index)) { return found.get(index) < minimum.get(index); }
 		}
-		return found.len < minimum.len;
+		return found.length < minimum.length;
 	}
 
 	/* The sysroot's 64-hex identity, or an error naming what is wrong. */
@@ -77,7 +73,7 @@ class FeNativeSysroot {
 			JSONValue version = settings.get("Version");
 			Vector<int> found = version.isString() ? self.version(version.asString()) : [];
 			Vector<int> minimum = self.version(self.row.minimumVersion);
-			if (found.len == 0 || minimum.len == 0 || self.older(found, minimum)) { self.fail("its Version is older than " + self.row.minimumVersion); }
+			if (found.length == 0 || minimum.length == 0 || self.older(found, minimum)) { self.fail("its Version is older than " + self.row.minimumVersion); }
 		} else if (kind == "ndk") {
 			identityFile = "usr/include/android/api-level.h";
 			content = self.read(identityFile);
@@ -215,7 +211,7 @@ class FeNativeDeclarationImporter {
 	private string typeIdentity(NativeNode native) {
 		/* Transparent typedef/spelling layers are not distinct C types. Keep
 		 * qualifier changes and nominal pointer/record identities intact. */
-		while ((native.kind == NNK_NATIVE_ALIAS || native.kind == NNK_NATIVE_QUALIFIED_TYPE) && self.qualifierIdentity(native.qualifiers).equals(self.qualifierIdentity(native.underlying.qualifiers))) { native = native.underlying; }
+		while ((native.kind == NNK_NATIVE_ALIAS || native.kind == NNK_NATIVE_QUALIFIED_TYPE) && self.qualifierIdentity(native.qualifiers) == self.qualifierIdentity(native.underlying.qualifiers)) { native = native.underlying; }
 		string identity = f"{native.kind}:{self.qualifierIdentity(native.qualifiers)}:";
 		if (native.kind == NNK_NATIVE_QUALIFIED_TYPE) { return identity + self.typeIdentity(native.underlying); }
 		if (native.kind == NNK_NATIVE_BUILTIN) { return identity + f"{native.name}:{native.bits}:{native.alignmentBitsInt}:{native.signedness}"; }
@@ -244,12 +240,12 @@ class FeNativeDeclarationImporter {
 	private void add(string name, Node declaration, string identity, string typeSpelling = "", bool readOnly = false, FeNativeCallContract? callContract = null, FeNativeResourceBinding? resource = null, bool valueOnly = false) {
 		string key = self.module + "\x1f" + name;
 		if (self.typeIdentities.has(key)) {
-			if (identity.isEmpty() || !self.typeIdentities.get(key).equals(identity)) { self.fail(f"conflicting native declaration '{name}'"); }
+			if (identity.isEmpty() || self.typeIdentities.get(key) != identity) { self.fail(f"conflicting native declaration '{name}'"); }
 			for previous in self.declarations {
 				Node prior = previous.declaration;
 				string priorName = prior.kind == NK_TYPEDEF_DECL ? prior.alias : prior.name;
 				if (previous.module == self.module && priorName == name && !self.sameResource(previous.resource, resource)) { self.fail(f"conflicting native resource '{name}'"); }
-				if (previous.module.equals(self.module) && priorName.equals(name) && (prior.kind != declaration.kind || !previous.typeSpelling.equals(typeSpelling) || previous.readOnly != readOnly || previous.valueOnly != valueOnly || !self.sameCallContract(previous.callContract, callContract))) { self.fail(f"conflicting native declaration '{name}'"); }
+				if (previous.module == self.module && priorName == name && (prior.kind != declaration.kind || previous.typeSpelling != typeSpelling || previous.readOnly != readOnly || previous.valueOnly != valueOnly || !self.sameCallContract(previous.callContract, callContract))) { self.fail(f"conflicting native declaration '{name}'"); }
 			}
 			return;
 		}
@@ -321,7 +317,7 @@ class FeNativeDeclarationImporter {
 			if (!self.callbackExports.has(parts.get(0))) { self.fail("callback field requires a selected native function"); }
 			NativeNode declaration = self.callbackExports.get(parts.get(0));
 			if (declaration.kind != NNK_NATIVE_FUNCTION) { self.fail("callback field requires a selected native function"); }
-			for index in range(declaration.parameterSemantics.len) {
+			for index in range(declaration.parameterSemantics.length) {
 				if (declaration.parameterSemantics.get(index).name != parts.get(1)) { continue; }
 				NativeNode record = self.unqualifiedNative(declaration.signature.parameters.get(index));
 				if (record.kind != NNK_NATIVE_RECORD_TYPE) { continue; }
@@ -333,7 +329,7 @@ class FeNativeDeclarationImporter {
 			NativeNode declaration = self.callbackExports.get(name);
 			if (declaration.kind != NNK_NATIVE_FUNCTION) { continue; }
 			if (self.recordContainsResources(declaration.signature.returnType)) { self.fail("resource-bearing record results require a checked output ownership mapping"); }
-			for index in range(declaration.signature.parameters.len) {
+			for index in range(declaration.signature.parameters.length) {
 				string key = declaration.name + "." + declaration.parameterSemantics.get(index).name;
 				if (self.recordContainsResources(declaration.signature.parameters.get(index)) && !binding.recordInputs.contains(key) && !binding.recordOutputs.contains(key) && !binding.ownedOutputs.has(key)) { self.fail("resource-bearing record parameters require record-inputs or record-outputs"); }
 			}
@@ -361,7 +357,7 @@ class FeNativeDeclarationImporter {
 			NativeNode record = self.unqualifiedNative(declaration.kind == NNK_NATIVE_TYPEDEF ? declaration.underlying : declaration.recordType);
 			if (record.kind != NNK_NATIVE_RECORD_TYPE || !self.layouts.has(record.identity)) { self.fail("string-views requires a complete selected struct"); }
 			NativeNode layout = self.layouts.get(record.identity);
-			if (layout.recordKind != "struct" || layout.fields.len != 2) { self.fail("string-views requires a complete two-field struct"); }
+			if (layout.recordKind != "struct" || layout.fields.length != 2) { self.fail("string-views requires a complete two-field struct"); }
 			Map<string, NativeNode> fields = {};
 			for field in layout.fields {
 				if (field.isAnonymous || field.isBitfield) { self.fail("string-view data/length must name its two ordinary fields"); }
@@ -411,7 +407,7 @@ class FeNativeDeclarationImporter {
 			 * string as a string, which no char literal compares against. */
 			string digits = count;
 			bool positive = false;
-			for index in range(digits.length()) { if (!Strings.isDigit(digits[index])) { return false; } if (digits[index] != '0') { positive = true; } }
+			for index in range(digits.length) { if (!Strings.isDigit(digits[index])) { return false; } if (digits[index] != '0') { positive = true; } }
 			return positive && self.realtimePod(value.element, seen);
 		}
 		if (value.kind != NNK_NATIVE_RECORD_TYPE) { return false; }
@@ -460,18 +456,18 @@ class FeNativeDeclarationImporter {
 			if (size.kind != NNK_NATIVE_BUILTIN || size.signedness != "unsigned" || !self.realtimeScalar(size)) { self.fail("realtime callback record requires an unsigned SDK size parameter"); }
 			string resource = self.resourceName(native.signature.parameters.get(ownerIndex));
 			if (resource.isEmpty() || self.resources.get(resource).ownership != "unique") { self.fail("realtime callback owner requires a declared unique resource"); }
-			if (selected.contexts.len != 1 || selected.contextIndices.len != 1) { self.fail("realtime callback requires one compiler-owned context slot"); }
+			if (selected.contexts.length != 1 || selected.contextIndices.length != 1) { self.fail("realtime callback requires one compiler-owned context slot"); }
 			NativeNode record = self.unqualifiedNative(self.callbackExports.get(shape.record).underlying);
 			Map<string, NativeNode> fields = {};
 			for field in self.layouts.get(record.identity).fields { fields.put(field.name, field.fieldType); }
-			if (fields.len != 2 || !fields.has(selected.field) || !fields.has(selected.contexts.get(0)) || selected.field == selected.contexts.get(0)) { self.fail("realtime callback field/context must identify distinct SDK fields"); }
+			if (fields.length != 2 || !fields.has(selected.field) || !fields.has(selected.contexts.get(0)) || selected.field == selected.contexts.get(0)) { self.fail("realtime callback field/context must identify distinct SDK fields"); }
 			NativeNode callbackPointer = self.unqualifiedNative(fields.get(selected.field));
 			NativeNode? signature = callbackPointer.kind == NNK_NATIVE_POINTER ? self.unqualifiedNative(callbackPointer.pointee) : null;
 			if (signature == null || signature.kind != NNK_NATIVE_FUNCTION_TYPE || signature.variadic || !self.realtimeScalar(signature.returnType)) { self.fail("realtime callback requires a fixed-arity scalar-result function pointer"); }
 			int contextIndex = selected.contextIndices.get(0);
 			NativeNode context = self.unqualifiedNative(fields.get(selected.contexts.get(0)));
 			NativeNode? contextType = context.kind == NNK_NATIVE_POINTER ? self.unqualifiedNative(context.pointee) : null;
-			if (contextIndex >= signature.parameters.len || contextType == null || contextType.kind != NNK_NATIVE_BUILTIN || contextType.name != "void" || contextType.qualifiers.isConst) { self.fail("realtime callback context requires unqualified void* SDK storage"); }
+			if (contextIndex >= signature.parameters.length || contextType == null || contextType.kind != NNK_NATIVE_BUILTIN || contextType.name != "void" || contextType.qualifiers.isConst) { self.fail("realtime callback context requires unqualified void* SDK storage"); }
 			NativeNode callbackContext = self.unqualifiedNative(signature.parameters.get(contextIndex));
 			NativeNode? callbackPointee = callbackContext.kind == NNK_NATIVE_POINTER ? self.unqualifiedNative(callbackContext.pointee) : null;
 			if (callbackPointee == null || callbackPointee.kind != NNK_NATIVE_BUILTIN || callbackPointee.name != "void" || callbackPointee.qualifiers.isConst) { self.fail("realtime callback context-index must identify an unqualified void* argument"); }
@@ -488,12 +484,12 @@ class FeNativeDeclarationImporter {
 				if (!self.realtimeScalar(operation.signature.returnType)) { self.fail("callback operations require non-consuming scalar-result calls"); }
 				for parameter in operation.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.fail("callback operations require non-consuming scalar-result calls"); } }
 				var projected = FeNativeRealtimeOperation(method, operation.name, position, self.callType(operation.signature.returnType));
-				for slot in range(operation.signature.parameters.len) { if (slot != position) { Node parameter = self.node(NK_PARAM); parameter.name = operationNames.get(slot); parameter.type = self.realtimeParameter(operation.signature.parameters.get(slot)); projected.parameters.push(parameter); } }
+				for slot in range(operation.signature.parameters.length) { if (slot != position) { Node parameter = self.node(NK_PARAM); parameter.name = operationNames.get(slot); parameter.type = self.realtimeParameter(operation.signature.parameters.get(slot)); projected.parameters.push(parameter); } }
 				invocation.operations.push(projected); self.resourceBorrows.remove(key); self.realtime.remove(operation.name);
 			}
 			if (!self.callbackExports.has(selected.unregister)) { self.fail("realtime unregister requires one borrowed owner and a scalar status"); }
 			NativeNode unregister = self.callbackExports.get(selected.unregister);
-			if (unregister.kind != NNK_NATIVE_FUNCTION || unregister.signature.variadic || unregister.signature.parameters.len != 1 || !self.realtimeScalar(unregister.signature.returnType)) { self.fail("realtime unregister requires one borrowed owner and a scalar status"); }
+			if (unregister.kind != NNK_NATIVE_FUNCTION || unregister.signature.variadic || unregister.signature.parameters.length != 1 || !self.realtimeScalar(unregister.signature.returnType)) { self.fail("realtime unregister requires one borrowed owner and a scalar status"); }
 			string unregisterKey = unregister.name + "." + self.parameterNames(unregister).get(0);
 			if (self.resourceName(unregister.signature.parameters.get(0)) != resource || !self.resourceBorrows.has(unregisterKey) || !self.resourcePointerAccepts(unregister.signature.parameters.get(0), self.resourceTypes.get(resource))) { self.fail("realtime unregister must borrow its registration owner without consumption"); }
 			for parameter in unregister.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.fail("realtime unregister must borrow its registration owner without consumption"); } }
@@ -504,7 +500,7 @@ class FeNativeDeclarationImporter {
 			Node callbackMethod = self.node(NK_METHOD_SIG); callbackMethod.name = "invoke"; callbackMethod.returnType = result;
 			Node capability = self.node(NK_PARAM); capability.name = "invocation"; capability.type = self.node(NK_TYPE_EXPR); capability.type.base = shape.invocation; callbackMethod.paramsMut().push(capability);
 			Node fallback = self.node(NK_TYPE_EXPR); fallback.base = "__realtime_fn_ptr"; fallback.genericArgsMut().push(result);
-			for slot in range(signature.parameters.len) {
+			for slot in range(signature.parameters.length) {
 				Node value = slot == contextIndex ? self.node(NK_TYPE_EXPR) : self.realtimeParameter(signature.parameters.get(slot));
 				if (slot == contextIndex) { value.base = "void"; value.pointerDepth = 1; }
 				projection.parameters.push(value);
@@ -521,7 +517,7 @@ class FeNativeDeclarationImporter {
 			}
 			self.inputClasses.push(generated);
 			Node alias = self.node(NK_FUNCTION_DECL); alias.name = shape.name; alias.returnType = self.node(NK_TYPE_EXPR); alias.returnType.base = "CallbackState";
-			for slot in range(names.len) {
+			for slot in range(names.length) {
 				if (slot == index || slot == sizeIndex) { continue; }
 				Node parameter = self.node(NK_PARAM); parameter.name = names.get(slot); parameter.type = slot == ownerIndex ? self.resourceCallType(native.signature.parameters.get(slot)) : self.callType(native.signature.parameters.get(slot), true); alias.paramsMut().push(parameter);
 			}
@@ -601,7 +597,7 @@ class FeNativeDeclarationImporter {
 				if (!fields.has(mappedName) || seen.has(mappedName)) { self.fail("callback table must map every SDK field exactly once"); }
 				seen.put(mappedName, true);
 			}
-			if (mapped.len != layout.fields.len) { self.fail("callback table must map every SDK field exactly once"); }
+			if (mapped.length != layout.fields.length) { self.fail("callback table must map every SDK field exactly once"); }
 			for mappedName in mapped {
 				NativeNode storage = fields.get(mappedName);
 				while (true) {
@@ -616,10 +612,10 @@ class FeNativeDeclarationImporter {
 			var projection = FeNativeCallbackTableProjection(name, table.interfaceName, nativeType, table.context, table.contextIndex);
 			projection.label = table.label; projection.reopen = table.reopen; projection.releaseField = table.releaseField;
 			Node projectedInterface = self.node(NK_INTERFACE_DECL); projectedInterface.name = table.interfaceName;
-			for index in range(table.methodNames.len) {
+			for index in range(table.methodNames.length) {
 				string method = table.methodNames.get(index); string field = table.methodFields.get(index);
 				NativeNode signature = self.tableFunctionType(fields.get(field), "method " + method);
-				if (table.contextIndex >= signature.parameters.len) { self.fail("callback table context-index is outside a method signature"); }
+				if (table.contextIndex >= signature.parameters.length) { self.fail("callback table context-index is outside a method signature"); }
 				self.tableContextArgument(signature.parameters.get(table.contextIndex), "method " + method);
 				NativeNode result = self.unqualifiedNative(signature.returnType);
 				bool voidResult = result.kind == NNK_NATIVE_BUILTIN && result.name == "void";
@@ -627,7 +623,7 @@ class FeNativeDeclarationImporter {
 				var projected = FeNativeCallbackTableMethod(method, field, self.callType(signature.returnType), self.realtimeNativeSpelling(signature.returnType));
 				Node callbackMethod = self.node(NK_METHOD_SIG); callbackMethod.name = method; callbackMethod.returnType = projected.returnType;
 				int position = 0;
-				for slot in range(signature.parameters.len) {
+				for slot in range(signature.parameters.length) {
 					projected.nativeParameters.push(self.realtimeNativeSpelling(signature.parameters.get(slot)));
 					if (slot == table.contextIndex) { continue; }
 					Node value = self.tableParameter(signature.parameters.get(slot));
@@ -639,13 +635,13 @@ class FeNativeDeclarationImporter {
 			}
 			if (!table.label.isEmpty()) {
 				NativeNode signature = self.tableFunctionType(fields.get(table.label), "label");
-				if (signature.parameters.len != 1) { self.fail("callback table label requires exactly the context argument"); }
+				if (signature.parameters.length != 1) { self.fail("callback table label requires exactly the context argument"); }
 				self.tableContextArgument(signature.parameters.get(0), "label");
 				self.tableTextPointer(signature.returnType, "label result");
 			}
 			if (!table.reopen.isEmpty()) {
 				NativeNode signature = self.tableFunctionType(fields.get(table.reopen), "reopen");
-				if (signature.parameters.len != 2) { self.fail("callback table reopen requires context and name arguments"); }
+				if (signature.parameters.length != 2) { self.fail("callback table reopen requires context and name arguments"); }
 				self.tableContextArgument(signature.parameters.get(0), "reopen");
 				self.tableTextPointer(signature.parameters.get(1), "reopen name");
 				self.tableRecordPointer(signature.returnType, record.identity, "reopen result");
@@ -653,7 +649,7 @@ class FeNativeDeclarationImporter {
 			if (!table.releaseField.isEmpty()) {
 				NativeNode signature = self.tableFunctionType(fields.get(table.releaseField), "release");
 				NativeNode result = self.unqualifiedNative(signature.returnType);
-				if (signature.parameters.len != 1 || result.kind != NNK_NATIVE_BUILTIN || result.name != "void") { self.fail("callback table release requires one table argument and void result"); }
+				if (signature.parameters.length != 1 || result.kind != NNK_NATIVE_BUILTIN || result.name != "void") { self.fail("callback table release requires one table argument and void result"); }
 				self.tableRecordPointer(signature.parameters.get(0), record.identity, "release");
 			}
 			self.add(table.interfaceName, projectedInterface, "callback-table:" + name + ":" + self.typeIdentity(pointer));
@@ -694,7 +690,7 @@ class FeNativeDeclarationImporter {
 
 	/* Whether slot `index` of a COM table is the named fixed-arity function-pointer field. */
 	private bool comSlotShaped(NativeNode table, int index, string name) {
-		if (index >= table.fields.len) { return false; }
+		if (index >= table.fields.length) { return false; }
 		NativeNode field = table.fields.get(index);
 		if (field.name != name || field.isBitfield) { return false; }
 		NativeNode pointer = self.unqualifiedNative(field.fieldType);
@@ -730,10 +726,10 @@ class FeNativeDeclarationImporter {
 		if (!self.comSlotShaped(table, index, name) || !self.comSlotShaped(baseTable, index, name)) { return false; }
 		NativeNode mine = self.comSlotSignature(table, index);
 		NativeNode theirs = self.comSlotSignature(baseTable, index);
-		if (mine.parameters.len != theirs.parameters.len || theirs.parameters.len < 1 || mine.callingConvention != theirs.callingConvention) { return false; }
+		if (mine.parameters.length != theirs.parameters.length || theirs.parameters.length < 1 || mine.callingConvention != theirs.callingConvention) { return false; }
 		if (!self.dispatchReceiver(mine.parameters.get(0), record) || !self.dispatchReceiver(theirs.parameters.get(0), baseRecord)) { return false; }
 		if (self.typeIdentity(mine.returnType) != self.typeIdentity(theirs.returnType)) { return false; }
-		for position in range(1, mine.parameters.len) { if (self.typeIdentity(mine.parameters.get(position)) != self.typeIdentity(theirs.parameters.get(position))) { return false; } }
+		for position in range(1, mine.parameters.length) { if (self.typeIdentity(mine.parameters.get(position)) != self.typeIdentity(theirs.parameters.get(position))) { return false; } }
 		return true;
 	}
 
@@ -761,7 +757,7 @@ class FeNativeDeclarationImporter {
 		Map<string, NativeNode> firsts = {};
 		for name in interfaces {
 			NativeNode record = self.unqualifiedNative(self.resourceTypes.get(name).pointee);
-			if (self.layouts.has(record.identity) && self.layouts.get(record.identity).recordKind == "struct" && self.layouts.get(record.identity).fields.len > 0) {
+			if (self.layouts.has(record.identity) && self.layouts.get(record.identity).recordKind == "struct" && self.layouts.get(record.identity).fields.length > 0) {
 				NativeNode first = self.layouts.get(record.identity).fields.get(0);
 				NativeNode pointer = self.unqualifiedNative(first.fieldType);
 				if (first.name == "lpVtbl" && pointer.kind == NNK_NATIVE_POINTER) {
@@ -784,7 +780,7 @@ class FeNativeDeclarationImporter {
 				NativeNode slotQuery = self.comSlotSignature(table, 0);
 				NativeNode slotAddRef = self.comSlotSignature(table, 1);
 				NativeNode slotRelease = self.comSlotSignature(table, 2);
-				shaped = slotQuery.parameters.len == 3 && slotAddRef.parameters.len == 1 && slotRelease.parameters.len == 1 && self.comIidShaped(slotQuery.parameters.get(1)) && self.comVoidOutput(slotQuery.parameters.get(2)) && self.dispatchReceiver(slotQuery.parameters.get(0), record) && self.dispatchReceiver(slotAddRef.parameters.get(0), record) && self.dispatchReceiver(slotRelease.parameters.get(0), record) && self.comInteger(slotQuery.returnType, "signed") && self.comInteger(slotAddRef.returnType, "unsigned") && self.comInteger(slotRelease.returnType, "unsigned");
+				shaped = slotQuery.parameters.length == 3 && slotAddRef.parameters.length == 1 && slotRelease.parameters.length == 1 && self.comIidShaped(slotQuery.parameters.get(1)) && self.comVoidOutput(slotQuery.parameters.get(2)) && self.dispatchReceiver(slotQuery.parameters.get(0), record) && self.dispatchReceiver(slotAddRef.parameters.get(0), record) && self.dispatchReceiver(slotRelease.parameters.get(0), record) && self.comInteger(slotQuery.returnType, "signed") && self.comInteger(slotAddRef.returnType, "unsigned") && self.comInteger(slotRelease.returnType, "unsigned");
 			}
 			if (!shaped) { self.fail(f"resource {name}: lpVtbl slots 0-2 are not IUnknown-shaped (QueryInterface, AddRef, Release)"); }
 			NativeNode query = self.comSlotSignature(table, 0);
@@ -793,8 +789,8 @@ class FeNativeDeclarationImporter {
 			if (!self.guidGlobal(resource.iid, iidIdentity)) { self.fail(f"resource {name}: iid {resource.iid} is not a read-only GUID global"); }
 			if (!resource.base.isEmpty()) {
 				NativeNode baseTable = tables.get(resource.base);
-				bool prefix = baseTable.fields.len <= table.fields.len;
-				for index in range(baseTable.fields.len) { if (prefix && !self.comSlotMatches(table, baseTable, index, record, records.get(resource.base))) { prefix = false; } }
+				bool prefix = baseTable.fields.length <= table.fields.length;
+				for index in range(baseTable.fields.length) { if (prefix && !self.comSlotMatches(table, baseTable, index, record, records.get(resource.base))) { prefix = false; } }
 				if (!prefix) { self.fail(f"resource {name}: base {resource.base} is not a slot-by-slot prefix of its lpVtbl table"); }
 			}
 			var owner = self.resourceDeclaration(name);
@@ -829,20 +825,20 @@ class FeNativeDeclarationImporter {
 		string key = resourceName + "." + method.name;
 		bool throws = self.statusResults.has(key) && self.statusResults.get(key) == "hresult";
 		if (self.statusResults.has(key)) { self.statusResults.remove(key); }
-		if (outputs.len > 1) { self.fail(f"dispatch method {key} adopts at most one [out] interface"); }
+		if (outputs.length > 1) { self.fail(f"dispatch method {key} adopts at most one [out] interface"); }
 		string outputKey = "";
 		string resultClass = "";
-		if (outputs.len > 0) {
-			outputKey = key + "." + (names.len > 0 ? names.get(outputs.get(0)) : f"argument{outputs.get(0)}");
+		if (outputs.length > 0) {
+			outputKey = key + "." + (names.length > 0 ? names.get(outputs.get(0)) : f"argument{outputs.get(0)}");
 			if (self.ownedOutputs.has(outputKey)) { resultClass = self.ownedOutputs.get(outputKey); self.ownedOutputs.remove(outputKey); }
 		}
 		if ((throws || !resultClass.isEmpty()) && !self.comInteger(signature.returnType, "signed")) { self.fail(f"dispatch method {key}: status = hresult and status-results require a 32-bit signed result"); }
-		if (copies.len > 0) {
-			if (outputs.len > 0 || copies.len > 1) { self.fail(f"dispatch method {key} adopts at most one [out] value"); }
+		if (copies.length > 0) {
+			if (outputs.length > 0 || copies.length > 1) { self.fail(f"dispatch method {key} adopts at most one [out] value"); }
 			self.comCopiedOutput(key, method, signature, copies.get(0), names, throws);
 			return;
 		}
-		if (outputs.len == 0) {
+		if (outputs.length == 0) {
 			if (throws) { method.status = "throw"; }
 			return;
 		}
@@ -872,7 +868,7 @@ class FeNativeDeclarationImporter {
 	 * null), and the declared free function, which must take that pointer and
 	 * return void, releases it inside the adapter on every HRESULT. */
 	private void comCopiedOutput(string key, FeNativeDispatchMethod method, NativeNode signature, int index, Vector<string> names, bool throws) {
-		string parameter = names.len > 0 ? names.get(index) : f"argument{index}";
+		string parameter = names.length > 0 ? names.get(index) : f"argument{index}";
 		string free = self.copiedOutputs.get(key + "." + parameter);
 		self.copiedOutputs.remove(key + "." + parameter);
 		if (!throws) { self.fail(f"dispatch method {key}: a copied output requires status-results"); }
@@ -894,7 +890,7 @@ class FeNativeDeclarationImporter {
 			NativeNode exported = self.callbackExports.get(free);
 			freeSignature = exported.signature;
 		}
-		if (freeSignature != null && !freeSignature.variadic && freeSignature.parameters.len == 1) {
+		if (freeSignature != null && !freeSignature.variadic && freeSignature.parameters.length == 1) {
 			NativeNode accepted = freeSignature.parameters.get(0);
 			NativeNode argument = self.unqualifiedNative(accepted);
 			NativeNode result = self.unqualifiedNative(freeSignature.returnType);
@@ -932,7 +928,7 @@ class FeNativeDeclarationImporter {
 
 	/* The argument at context-index takes the context field, or the object itself. */
 	private void dispatchContext(string resourceName, FeNativeDispatchTable dispatch, NativeNode record, NativeNode signature, string what) {
-		if (dispatch.contextIndex >= signature.parameters.len) { self.fail(f"resource {resourceName}: dispatch context-index is outside {what}"); }
+		if (dispatch.contextIndex >= signature.parameters.length) { self.fail(f"resource {resourceName}: dispatch context-index is outside {what}"); }
 		NativeNode argument = signature.parameters.get(dispatch.contextIndex);
 		if (!dispatch.context.isEmpty()) { self.tableContextArgument(argument, what); return; }
 		NativeNode pointer = self.unqualifiedNative(argument);
@@ -972,7 +968,7 @@ class FeNativeDeclarationImporter {
 			Map<string, NativeNode> slots = {};
 			for field in tableLayout.fields { slots.put(field.name, field); }
 			var owner = self.resourceDeclaration(name);
-			for index in range(dispatch.methodNames.len) {
+			for index in range(dispatch.methodNames.length) {
 				string method = dispatch.methodNames.get(index); string slot = dispatch.methodSlots.get(index);
 				if (!slots.has(slot)) { self.fail(f"resource {name}: dispatch slot {slot} is not a table field"); }
 				NativeNode field = slots.get(slot);
@@ -982,17 +978,17 @@ class FeNativeDeclarationImporter {
 				NativeNode result = self.unqualifiedNative(signature.returnType);
 				bool voidResult = result.kind == NNK_NATIVE_BUILTIN && result.name == "void";
 				if (!voidResult && !self.realtimeScalar(signature.returnType)) { self.fail("dispatch methods require scalar or void results"); }
-				Vector<string> names = field.callbackParameters.len > 0 ? self.semanticNames(field.callbackParameters) : [];
+				Vector<string> names = field.callbackParameters.length > 0 ? self.semanticNames(field.callbackParameters) : [];
 				var projected = FeNativeDispatchMethod(method, slot, self.callType(signature.returnType), self.realtimeNativeSpelling(signature.returnType), tableType);
 				Vector<int> outputs = [];
 				Vector<int> copies = [];
-				for position in range(signature.parameters.len) {
+				for position in range(signature.parameters.length) {
 					if (position == dispatch.contextIndex) { continue; }
 					NativeNode native = signature.parameters.get(position);
 					string borrowed = "";
 					if (resource.ownership == "com") {
 						/* Aggregation is never supported, so no call passes an outer IUnknown. */
-						string parameterName = names.len > 0 ? names.get(position) : f"argument{position}";
+						string parameterName = names.length > 0 ? names.get(position) : f"argument{position}";
 						if (parameterName == "pUnkOuter") { self.fail(f"dispatch method {name}.{method}: COM aggregation is not supported; pUnkOuter must be hidden or null"); }
 						/* A copied [out] string is hidden and returned as a BTRC string. */
 						if (self.copiedOutputs.has(name + "." + method + "." + parameterName)) { copies.push(position); continue; }
@@ -1004,13 +1000,13 @@ class FeNativeDeclarationImporter {
 					}
 					Node value = borrowed.isEmpty() ? self.tableParameter(native, "dispatch method") : self.resourceCallType(native, borrowed);
 					if (resource.ownership == "com") { projected.resources.push(borrowed); }
-					projected.names.push(names.len > 0 ? names.get(position) : f"argument{position}");
+					projected.names.push(names.length > 0 ? names.get(position) : f"argument{position}");
 					projected.parameters.push(value);
 					projected.nativeParameters.push(self.realtimeNativeSpelling(native));
 				}
 				if (resource.ownership == "com") { self.comMethodStatus(name, projected, signature, names, outputs, copies); }
 				Node member = self.node(NK_METHOD_DECL); member.access = "public"; member.name = method; member.returnType = projected.returnType;
-				for index in range(projected.names.len) {
+				for index in range(projected.names.length) {
 					Node parameter = self.node(NK_PARAM); parameter.name = projected.names.get(index); parameter.type = projected.parameters.get(index); member.paramsMut().push(parameter);
 				}
 				var contract = FeNativeCallContract(); contract.dispatchMethod = projected;
@@ -1022,7 +1018,7 @@ class FeNativeDeclarationImporter {
 				NativeNode signature = self.tableFunctionType(slots.get(dispatch.releaseSlot).fieldType, "dispatch release");
 				self.requireQualifiedConvention(signature);
 				NativeNode result = self.unqualifiedNative(signature.returnType);
-				if (signature.parameters.len != 1 || result.kind != NNK_NATIVE_BUILTIN || result.name != "void") { self.fail("dispatch release requires one object argument and a void result"); }
+				if (signature.parameters.length != 1 || result.kind != NNK_NATIVE_BUILTIN || result.name != "void") { self.fail("dispatch release requires one object argument and a void result"); }
 				self.dispatchContext(name, dispatch, record, signature, "dispatch release");
 				Node voidType = self.node(NK_TYPE_EXPR); voidType.base = "void";
 				var contract = FeNativeCallContract(); contract.dispatchMethod = FeNativeDispatchMethod("", dispatch.releaseSlot, voidType, "void", tableType);
@@ -1034,7 +1030,7 @@ class FeNativeDeclarationImporter {
 	/* The signature of a named slot of a COM resource's lpVtbl table. */
 	private NativeNode comNamedSlot(string resource, string slot, string what) {
 		NativeNode table = self.comTables.get(resource);
-		for index in range(table.fields.len) {
+		for index in range(table.fields.length) {
 			if (table.fields.get(index).name == slot && self.comSlotShaped(table, index, slot)) { return self.comSlotSignature(table, index); }
 		}
 		self.fail(f"{what}: slot {slot} is not a function pointer of {resource}'s table");
@@ -1065,22 +1061,22 @@ class FeNativeDeclarationImporter {
 			NativeNode addRef = self.comSlotSignature(table, 1);
 			var projection = FeNativeComSink(sink.resource, sink.handler);
 			Node handler = self.node(NK_INTERFACE_DECL); handler.name = sink.handler;
-			for index in range(3, table.fields.len) {
+			for index in range(3, table.fields.length) {
 				NativeNode field = table.fields.get(index);
 				if (!self.comSlotShaped(table, index, field.name)) { self.fail(f"{what}: sink slot {field.name} is not a fixed-arity function pointer"); }
 				NativeNode signature = self.comSlotSignature(table, index);
 				self.requireQualifiedConvention(signature);
-				string name = field.name.substring(0, 1).toLower() + field.name.substring(1, field.name.length() - 1);
+				string name = field.name.substring(0, 1).toLower() + field.name.substring(1, field.name.length - 1);
 				if (name == "queryInterface" || name == "addRef" || name == "release") { self.fail(f"{what}: sink method {field.name} collides with IUnknown"); }
 				for existing in projection.methods { if (existing.name == name) { self.fail(f"{what}: sink methods {name} must have distinct names"); } }
-				if (signature.parameters.len == 0 || !self.dispatchReceiver(signature.parameters.get(0), record)) { self.fail(f"{what}: sink method {field.name} must take the sink first"); }
+				if (signature.parameters.length == 0 || !self.dispatchReceiver(signature.parameters.get(0), record)) { self.fail(f"{what}: sink method {field.name} must take the sink first"); }
 				if (!self.comInteger(signature.returnType, "signed")) { self.fail(f"{what}: sink method {field.name} must return a 32-bit signed HRESULT"); }
-				Vector<string> names = field.callbackParameters.len > 0 ? self.semanticNames(field.callbackParameters) : [];
+				Vector<string> names = field.callbackParameters.length > 0 ? self.semanticNames(field.callbackParameters) : [];
 				Node member = self.node(NK_METHOD_SIG); member.name = name;
-				for position in range(1, signature.parameters.len) {
+				for position in range(1, signature.parameters.length) {
 					Node parameter = self.node(NK_PARAM);
 					parameter.type = self.tableParameter(signature.parameters.get(position), f"{what}: sink method {field.name}");
-					parameter.name = names.len > 0 ? names.get(position) : f"argument{position}";
+					parameter.name = names.length > 0 ? names.get(position) : f"argument{position}";
 					member.paramsMut().push(parameter);
 				}
 				var method = FeNativeComSinkMethod(name, field.name, self.realtimeNativeSpelling(signature.returnType));
@@ -1112,9 +1108,9 @@ class FeNativeDeclarationImporter {
 			FeNativeDispatchMethod registerMethod = registerSelected;
 			FeNativeDispatchMethod unregisterMethod = unregisterSelected;
 			Vector<int> sinks = [];
-			for position in range(registerMethod.resources.len) { if (!registerMethod.resources.get(position).isEmpty()) { sinks.push(position); } }
+			for position in range(registerMethod.resources.length) { if (!registerMethod.resources.get(position).isEmpty()) { sinks.push(position); } }
 			NativeNode advise = self.comNamedSlot(sourceName, registerMethod.slot, what);
-			int cookieIndex = registerMethod.parameters.len == 2 && sinks.len == 1 ? 1 - sinks.get(0) : -1;
+			int cookieIndex = registerMethod.parameters.length == 2 && sinks.length == 1 ? 1 - sinks.get(0) : -1;
 			bool registerShaped = registerMethod.outputPosition < 0 && cookieIndex >= 0;
 			NativeNode cookieValue = advise.returnType;
 			if (registerShaped) {
@@ -1128,7 +1124,7 @@ class FeNativeDeclarationImporter {
 			}
 			if (!registerShaped || !self.comInteger(advise.returnType, "signed")) { self.fail(f"{what}: register {sink.registerMethod} must take the sink and a cookie pointer and return an HRESULT"); }
 			NativeNode unadvise = self.comNamedSlot(sourceName, unregisterMethod.slot, what);
-			bool unregisterShaped = unregisterMethod.parameters.len == 1 && unregisterMethod.outputPosition < 0 && unadvise.parameters.len == 2;
+			bool unregisterShaped = unregisterMethod.parameters.length == 1 && unregisterMethod.outputPosition < 0 && unadvise.parameters.length == 2;
 			for value in unregisterMethod.resources { if (!value.isEmpty()) { unregisterShaped = false; } }
 			if (!unregisterShaped || self.typeIdentity(cookieValue) != self.typeIdentity(unadvise.parameters.get(1)) || !self.comInteger(unadvise.returnType, "signed")) { self.fail(f"{what}: unregister {sink.unregisterMethod} must take the register's cookie and return an HRESULT"); }
 			FeNativeComInterface? sourceSelected = source.methods.get("").comInterface;
@@ -1184,7 +1180,7 @@ class FeNativeDeclarationImporter {
 		for key in self.callbacks.keys() {
 			if (key.startsWith(prefix) && !known.has(key)) { self.fail(f"callbacks names an unknown function parameter: {key}"); }
 		}
-		for index in range(declaration.parameterSemantics.len) {
+		for index in range(declaration.parameterSemantics.length) {
 			string key = declaration.name + "." + declaration.parameterSemantics.get(index).name;
 			if (!self.callbacks.has(key)) { continue; }
 			var binding = self.callbacks.get(key);
@@ -1208,7 +1204,7 @@ class FeNativeDeclarationImporter {
 				projections.push(self.projectInstantiated(declaration, binding, index));
 				continue;
 			}
-			if (binding.methods.len > 0) {
+			if (binding.methods.length > 0) {
 				if (occupied.has(index)) { self.fail("callback parameters must be distinct"); }
 				occupied.put(index, true);
 				projections.push(self.projectDelegate(declaration, binding, index));
@@ -1245,7 +1241,7 @@ class FeNativeDeclarationImporter {
 			if (isBlock != (declaration.kind == NNK_NATIVE_OBJECTIVE_C_METHOD)) { self.fail("Objective-C method callbacks require block parameters"); }
 			int contextIndex = -1;
 			Vector<int> callbackContextIndices = binding.contextIndices;
-			int callbackContextIndex = callbackContextIndices.len > 0 ? callbackContextIndices.get(0) : -1;
+			int callbackContextIndex = callbackContextIndices.length > 0 ? callbackContextIndices.get(0) : -1;
 			NativeNode? signature = null;
 			if (isBlock) {
 				NativeNode qualified = declaration.signature.parameters.get(index);
@@ -1256,10 +1252,10 @@ class FeNativeDeclarationImporter {
 					if (qualified.kind != NNK_NATIVE_ALIAS && qualified.kind != NNK_NATIVE_QUALIFIED_TYPE) { break; }
 					qualified = qualified.underlying;
 				}
-				if (binding.contexts.len > 0 || binding.contextIndices.len > 0) { self.fail("block context is compiler-owned; omit context/context-index"); }
+				if (binding.contexts.length > 0 || binding.contextIndices.length > 0) { self.fail("block context is compiler-owned; omit context/context-index"); }
 				signature = self.unqualifiedNative(native.signature);
 			} else {
-				for position in range(binding.field.isEmpty() ? declaration.parameterSemantics.len : 0) {
+				for position in range(binding.field.isEmpty() ? declaration.parameterSemantics.length : 0) {
 					if (declaration.parameterSemantics.get(position).name != binding.contexts.get(0)) { continue; }
 					if (contextIndex >= 0) { self.fail("callback context must identify one native parameter"); }
 					contextIndex = position;
@@ -1274,7 +1270,7 @@ class FeNativeDeclarationImporter {
 				Vector<string> registrationNames = self.parameterNames(declaration);
 				for context in binding.contexts {
 					int found = -1;
-					for position in range(registrationNames.len) {
+					for position in range(registrationNames.length) {
 						if (registrationNames.get(position) != context) { continue; }
 						if (found >= 0) { self.fail("callback context must identify one native parameter"); }
 						found = position;
@@ -1291,7 +1287,7 @@ class FeNativeDeclarationImporter {
 				occupied.put(position, true);
 			}
 			if (signature.kind != NNK_NATIVE_FUNCTION_TYPE || signature.variadic) { self.fail("callback expected a nonvariadic function pointer"); }
-			if (isBlock) { callbackContextIndex = signature.parameters.len; callbackContextIndices = [callbackContextIndex]; }
+			if (isBlock) { callbackContextIndex = signature.parameters.length; callbackContextIndices = [callbackContextIndex]; }
 			string contextSpelling = "";
 			if (!isBlock) {
 				Vector<NativeNode> contexts = [];
@@ -1299,7 +1295,7 @@ class FeNativeDeclarationImporter {
 				else if (storedC) { for position in registrationContexts { contexts.push(declaration.signature.parameters.get(position)); } }
 				else { contexts.push(declaration.signature.parameters.get(contextIndex)); }
 				for position in callbackContextIndices {
-					if (position < 0 || position >= signature.parameters.len) { self.fail("callback context-index is outside the native signature"); }
+					if (position < 0 || position >= signature.parameters.length) { self.fail("callback context-index is outside the native signature"); }
 					contexts.push(signature.parameters.get(position));
 				}
 				string slotMessage = storedC ? "callback context must be an unqualified void pointer or a pointer-width integer" : "callback context must be an unqualified void pointer";
@@ -1349,17 +1345,17 @@ class FeNativeDeclarationImporter {
 				if (!isBlock || declaration.parameterSemantics.get(index).noEscape) { self.fail("stored callbacks require an escaping Objective-C block"); }
 				if (!self.callbackExports.has(binding.unregister)) { self.fail("stored callback unregister must be a selected instance method"); }
 				NativeNode unregister = self.callbackExports.get(binding.unregister);
-				if (unregister.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || unregister.signature.variadic || unregister.signature.parameters.len > 1) { self.fail("stored callback unregister must be a method with at most one token argument"); }
+				if (unregister.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || unregister.signature.variadic || unregister.signature.parameters.length > 1) { self.fail("stored callback unregister must be a method with at most one token argument"); }
 				NativeNode cancelled = self.unqualifiedNative(unregister.signature.returnType);
 				if (cancelled.kind != NNK_NATIVE_BUILTIN || cancelled.name != "void" || unregister.consumesSelf) { self.fail("stored callback unregister must return void without consuming its receiver"); }
 				for parameter in unregister.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.fail("stored callback unregister requires a non-consuming token"); } }
 				NativeNode token = self.unqualifiedNative(declaration.signature.returnType);
 				string owner = declaration.relatedResult ? declaration.receiver : token.name;
 				if (token.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT) { self.fail("stored callback requires a native object cancellation token"); }
-				if (unregister.signature.parameters.len == 1) {
+				if (unregister.signature.parameters.length == 1) {
 					self.objectiveCType(unregister.signature.parameters.get(0), true);
 					NativeNode argument = self.unqualifiedNative(unregister.signature.parameters.get(0));
-					if (declaration.classMethod != unregister.classMethod || declaration.receiver != unregister.receiver || argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || argument.classObject || argument.protocols.len > 0 || argument.typeArguments.len > 0 || (argument.name != owner && argument.name != "id" && !argument.name.isEmpty())) { self.fail("stored callback unregister must accept the token on its registration receiver"); }
+					if (declaration.classMethod != unregister.classMethod || declaration.receiver != unregister.receiver || argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || argument.classObject || argument.protocols.length > 0 || argument.typeArguments.length > 0 || (argument.name != owner && argument.name != "id" && !argument.name.isEmpty())) { self.fail("stored callback unregister must accept the token on its registration receiver"); }
 				} else if (unregister.classMethod || !declaration.classMethod || owner != unregister.receiver) { self.fail("stored callback factory must return the unregister receiver type"); }
 				projection.unregister = unregister;
 				projection.activationFailure = binding.activationFailure;
@@ -1370,14 +1366,14 @@ class FeNativeDeclarationImporter {
 			method.name = "invoke";
 			method.returnType = projection.returnType;
 			for position in binding.ownedArguments {
-				if (position >= signature.parameters.len || callbackContextIndices.contains(position)) { self.fail("callback owned-arguments must identify resource payload parameters"); }
+				if (position >= signature.parameters.length || callbackContextIndices.contains(position)) { self.fail("callback owned-arguments must identify resource payload parameters"); }
 				if (self.resourceName(signature.parameters.get(position)).isEmpty()) { self.fail("callback owned-arguments requires a declared native resource"); }
 			}
 			projection.ownedArguments = binding.ownedArguments;
 			string identity = "callback-interface:" + self.typeIdentity(signature.returnType);
-			for position in range(signature.parameters.len) {
+			for position in range(signature.parameters.length) {
 				Node parameter = self.node(NK_PARAM);
-				parameter.name = f"argument{method.params().len}";
+				parameter.name = f"argument{method.params().length}";
 				if (callbackContextIndices.contains(position)) {
 					if (!contextSpelling.isEmpty() && contextSpelling != "pointer") { parameter.type = self.callType(signature.parameters.get(position), true); }
 					else {
@@ -1468,10 +1464,10 @@ class FeNativeDeclarationImporter {
 		Vector<string> names = self.parameterNames(declaration);
 		Vector<string> unregisterNames = self.parameterNames(unregister);
 		Map<string, bool> captured = {};
-		for position in range(unregisterNames.len) {
+		for position in range(unregisterNames.length) {
 			string name = unregisterNames.get(position);
 			int source = -1;
-			for candidate in range(names.len) { if (names.get(candidate) == name) { source = candidate; } }
+			for candidate in range(names.length) { if (names.get(candidate) == name) { source = candidate; } }
 			if (source < 0) { self.fail(f"unregister parameter {name} must repeat a registration parameter"); }
 			if (self.typeIdentity(unregister.signature.parameters.get(position)) != self.typeIdentity(declaration.signature.parameters.get(source))) { self.fail(f"unregister parameter {name} must have its registration parameter's type"); }
 			if (source == index) { projection.unregisterArguments.push("callback"); }
@@ -1499,16 +1495,16 @@ class FeNativeDeclarationImporter {
 		Vector<NativeNode> operations = [declaration, getter, setter, actionGetter];
 		Vector<int> arities = [1, 0, 1, 0];
 		Map<string, bool> names = {};
-		for position in range(operations.len) {
+		for position in range(operations.length) {
 			NativeNode operation = operations.get(position);
-			if (index != 0 || operation.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || operation.classMethod || operation.protocolOwner || operation.optional || operation.receiver != declaration.receiver || operation.signature.variadic || operation.signature.parameters.len != arities.get(position) || operation.consumesSelf || operation.returnsInnerPointer || operation.returnedOwnership != "unspecified" || names.has(operation.name)) { self.fail("action binding requires distinct non-consuming instance target/action accessors"); }
+			if (index != 0 || operation.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || operation.classMethod || operation.protocolOwner || operation.optional || operation.receiver != declaration.receiver || operation.signature.variadic || operation.signature.parameters.length != arities.get(position) || operation.consumesSelf || operation.returnsInnerPointer || operation.returnedOwnership != "unspecified" || names.has(operation.name)) { self.fail("action binding requires distinct non-consuming instance target/action accessors"); }
 			names.put(operation.name, true);
 			for parameter in operation.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.fail("action accessors must not consume their parameters"); } }
 		}
 		if (self.objectiveCScalar(declaration.signature.returnType).base != "void" || self.objectiveCScalar(setter.signature.returnType).base != "void") { self.fail("action setters must return void"); }
 		for native in [declaration.signature.parameters.get(0), getter.signature.returnType] {
 			NativeNode value = self.unqualifiedNative(native);
-			if (value.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || (!value.name.isEmpty() && value.name != "id") || value.protocols.len > 0 || value.classObject || value.typeArguments.len > 0 || self.callNullability(native) != "nullable") { self.fail("action target requires nullable id setter and getter"); }
+			if (value.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || (!value.name.isEmpty() && value.name != "id") || value.protocols.length > 0 || value.classObject || value.typeArguments.length > 0 || self.callNullability(native) != "nullable") { self.fail("action target requires nullable id setter and getter"); }
 			self.objectiveCType(native, false, "", false, true);
 		}
 		for native in [setter.signature.parameters.get(0), actionGetter.signature.returnType] {
@@ -1548,26 +1544,26 @@ class FeNativeDeclarationImporter {
 		NativeNode unregister = self.callbackExports.get(binding.unregister);
 		Vector<string> names = [];
 		for parameter in declaration.parameterSemantics { names.push(parameter.name); }
-		bool valid = declaration.kind == NNK_NATIVE_OBJECTIVE_C_METHOD && unregister.kind == NNK_NATIVE_OBJECTIVE_C_METHOD && unregister.receiver == declaration.receiver && unregister.name != declaration.name && unregister.parameterSemantics.len == names.len;
+		bool valid = declaration.kind == NNK_NATIVE_OBJECTIVE_C_METHOD && unregister.kind == NNK_NATIVE_OBJECTIVE_C_METHOD && unregister.receiver == declaration.receiver && unregister.name != declaration.name && unregister.parameterSemantics.length == names.length;
 		for operation in [declaration, unregister] {
 			if (!valid) { break; }
 			if (operation.classMethod || operation.protocolOwner || operation.optional || operation.signature.variadic || operation.consumesSelf || operation.returnsInnerPointer || operation.returnedOwnership != "unspecified" || self.objectiveCScalar(operation.signature.returnType).base != "void") { valid = false; }
 			for parameter in operation.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { valid = false; } }
 		}
-		if (valid) { for position in range(names.len) { if (unregister.parameterSemantics.get(position).name != names.get(position)) { valid = false; } } }
+		if (valid) { for position in range(names.length) { if (unregister.parameterSemantics.get(position).name != names.get(position)) { valid = false; } } }
 		if (!valid) { self.fail("control action requires void instance add and remove methods with the same parameters"); }
 		int actionIndex = names.indexOf(binding.actionParameter);
 		if (actionIndex < 0 || actionIndex == index) { self.fail("control action-parameter must name the registration's selector parameter"); }
 		for operation in [declaration, unregister] {
 			NativeNode target = self.unqualifiedNative(operation.signature.parameters.get(index));
-			if (target.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || (!target.name.isEmpty() && target.name != "id") || target.protocols.len > 0 || target.classObject || target.typeArguments.len > 0 || self.callNullability(operation.signature.parameters.get(index)) != "nullable") { self.fail("control action target requires nullable id"); }
+			if (target.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || (!target.name.isEmpty() && target.name != "id") || target.protocols.length > 0 || target.classObject || target.typeArguments.length > 0 || self.callNullability(operation.signature.parameters.get(index)) != "nullable") { self.fail("control action target requires nullable id"); }
 			self.objectiveCType(operation.signature.parameters.get(index), false, "", false, true);
 			NativeNode action = self.unqualifiedNative(operation.signature.parameters.get(actionIndex));
 			if (action.kind != NNK_NATIVE_POINTER || action.pointee.kind != NNK_NATIVE_BUILTIN || action.pointee.name != "SEL") { self.fail("control action-parameter requires SEL"); }
 		}
 		Vector<int> captured = [];
 		Map<string, bool> capturedNames = {};
-		for position in range(names.len) {
+		for position in range(names.length) {
 			if (position == index || position == actionIndex) { continue; }
 			string name = names.get(position);
 			if (!binding.capturedHandles.contains(name)) { self.fail(f"control action parameter {name} must be listed in captured-handles"); }
@@ -1606,10 +1602,10 @@ class FeNativeDeclarationImporter {
 	private FeNativeCallbackProjection projectDelegate(NativeNode declaration, FeNativeCallbackBinding binding, int index) {
 		if (!self.callbackExports.has(binding.slotGetter)) { self.fail("delegate slot requires a selected getter"); }
 		NativeNode getter = self.callbackExports.get(binding.slotGetter);
-		if (declaration.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || declaration.classMethod || index != 0 || declaration.signature.parameters.len != 1 || self.objectiveCScalar(declaration.signature.returnType).base != "void" || getter.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || getter.classMethod || getter.optional || getter.signature.parameters.len != 0 || getter.signature.variadic || getter.receiver != declaration.receiver || getter.consumesSelf || getter.returnsInnerPointer || getter.returnedOwnership != "unspecified") { self.fail("delegate slot requires an instance void setter and matching non-consuming getter"); }
+		if (declaration.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || declaration.classMethod || index != 0 || declaration.signature.parameters.length != 1 || self.objectiveCScalar(declaration.signature.returnType).base != "void" || getter.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || getter.classMethod || getter.optional || getter.signature.parameters.length != 0 || getter.signature.variadic || getter.receiver != declaration.receiver || getter.consumesSelf || getter.returnsInnerPointer || getter.returnedOwnership != "unspecified") { self.fail("delegate slot requires an instance void setter and matching non-consuming getter"); }
 		NativeNode argument = self.unqualifiedNative(declaration.signature.parameters.get(0));
 		NativeNode result = self.unqualifiedNative(getter.signature.returnType);
-		if (argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || (!argument.name.isEmpty() && argument.name != "id") || argument.classObject || argument.typeArguments.len > 0 || argument.protocols.len != 1 || result.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || self.typeIdentity(argument) != self.typeIdentity(result) || !self.objectiveCType(declaration.signature.parameters.get(0), false, "", false, true).isNullable || !self.objectiveCType(getter.signature.returnType, false, "", false, true).isNullable) { self.fail("delegate slot requires matching nullable id<Protocol> setter and getter"); }
+		if (argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || (!argument.name.isEmpty() && argument.name != "id") || argument.classObject || argument.typeArguments.length > 0 || argument.protocols.length != 1 || result.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || self.typeIdentity(argument) != self.typeIdentity(result) || !self.objectiveCType(declaration.signature.parameters.get(0), false, "", false, true).isNullable || !self.objectiveCType(getter.signature.returnType, false, "", false, true).isNullable) { self.fail("delegate slot requires matching nullable id<Protocol> setter and getter"); }
 		var projection = FeNativeCallbackProjection(binding.interfaceName, index, -1, -1, self.objectiveCScalar(declaration.signature.returnType));
 		projection.unregister = declaration;
 		projection.activationFailure = binding.activationFailure;
@@ -1640,7 +1636,7 @@ class FeNativeDeclarationImporter {
 		Vector<NativeNode> classOverrides = [];
 		if (binding.scope == "instance") {
 			NativeNode result = self.unqualifiedNative(declaration.signature.returnType);
-			if (declaration.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || declaration.classMethod || declaration.signature.parameters.len != 1 || result.kind != NNK_NATIVE_BUILTIN || result.name != "void" || argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || !argument.classObject || argument.protocols.len > 0 || argument.typeArguments.len > 0) { self.fail("instance-scoped instantiated adapters require a Class parameter of a void Objective-C instance method"); }
+			if (declaration.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || declaration.classMethod || declaration.signature.parameters.length != 1 || result.kind != NNK_NATIVE_BUILTIN || result.name != "void" || argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || !argument.classObject || argument.protocols.length > 0 || argument.typeArguments.length > 0) { self.fail("instance-scoped instantiated adapters require a Class parameter of a void Objective-C instance method"); }
 			if (!binding.superclass.isEmpty()) { self.superclassOverrides(binding, instanceOverrides, classOverrides); }
 			var instance = FeNativeCallbackProjection(binding.interfaceName, index, -1, -1, voidType);
 			instance.instantiatedScope = binding.scope;
@@ -1650,10 +1646,10 @@ class FeNativeDeclarationImporter {
 			instance.superclass = binding.superclass;
 			return instance;
 		}
-		if (declaration.kind != NNK_NATIVE_FUNCTION || argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || argument.name != "NSString" || argument.protocols.len > 0 || argument.classObject || argument.typeArguments.len > 0) { self.fail("instantiated adapters require an NSString class-name parameter of a C function"); }
+		if (declaration.kind != NNK_NATIVE_FUNCTION || argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || argument.name != "NSString" || argument.protocols.length > 0 || argument.classObject || argument.typeArguments.length > 0) { self.fail("instantiated adapters require an NSString class-name parameter of a C function"); }
 		if (!binding.superclass.isEmpty()) { self.superclassOverrides(binding, instanceOverrides, classOverrides); }
 		/* The process form has no factory to answer a class method. */
-		if (classOverrides.len > 0) { self.fail(f"class-method overrides require an instance-scoped adapter: {classOverrides.get(0).name}"); }
+		if (classOverrides.length > 0) { self.fail(f"class-method overrides require an instance-scoped adapter: {classOverrides.get(0).name}"); }
 		var projection = FeNativeCallbackProjection(binding.interfaceName, index, -1, -1, voidType);
 		projection.instantiatedScope = binding.scope;
 		self.protocolMethods(binding, index, projection, true, instanceOverrides);
@@ -1664,7 +1660,7 @@ class FeNativeDeclarationImporter {
 	private string callbackMethodName(FeNativeCallbackBinding binding, NativeNode method) {
 		if (!binding.methodNames.has(method.name)) { return Strings.split(method.selector, ":").get(0); }
 		string name = binding.methodNames.get(method.name);
-		if (!self.grammar.vocabulary.keywordToken(name).isEmpty() || name.startsWith("__") || (name.length() > 1 && name[0] == '_' && name[1] >= 'A' && name[1] <= 'Z')) { self.fail(f"callback method-names requires a nonreserved BTRC identifier: {name}"); }
+		if (!self.grammar.vocabulary.keywordToken(name).isEmpty() || name.startsWith("__") || (name.length > 1 && name[0] == '_' && name[1] >= 'A' && name[1] <= 'Z')) { self.fail(f"callback method-names requires a nonreserved BTRC identifier: {name}"); }
 		return name;
 	}
 
@@ -1694,14 +1690,14 @@ class FeNativeDeclarationImporter {
 			if (names.has(name)) { self.fail(f"ambiguous delegate method projection: {name}"); }
 			names.put(name, true);
 			Node returnType = objectResults && self.unqualifiedNative(method.signature.returnType).kind == NNK_NATIVE_OBJECTIVE_C_OBJECT ? self.objectiveCType(method.signature.returnType) : self.objectiveCScalar(method.signature.returnType);
-			var callback = FeNativeCallbackProjection(binding.interfaceName, index, -1, method.signature.parameters.len, returnType);
+			var callback = FeNativeCallbackProjection(binding.interfaceName, index, -1, method.signature.parameters.length, returnType);
 			callback.methodName = name;
 			callback.nativeMethod = method;
 			callback.nativeReturn = self.blockTypeSpelling(method.signature.returnType);
 			Node signature = self.node(NK_METHOD_SIG);
 			signature.name = name;
 			signature.returnType = returnType;
-			for position in range(method.signature.parameters.len) {
+			for position in range(method.signature.parameters.length) {
 				NativeNode parameter = method.signature.parameters.get(position);
 				Node value = self.objectiveCType(parameter, true);
 				callback.parameters.push(value);
@@ -1729,7 +1725,7 @@ class FeNativeDeclarationImporter {
 			/* The SDK's own type arguments, so a generated implementation
 			 * matches its declaration although BTRC erases them. */
 			string arguments = "";
-			if (native.typeArguments.len > 0) {
+			if (native.typeArguments.length > 0) {
 				Vector<string> spelled = [];
 				for value in native.typeArguments { spelled.push(self.blockTypeSpelling(value)); }
 				arguments = "<" + Strings.join(spelled, ", ") + ">";
@@ -1747,12 +1743,12 @@ class FeNativeDeclarationImporter {
 	private Vector<string> cxxToolchainIncludes(string standard, string target, string sysroot) {
 		Vector<string> compiler = [];
 		for part in Strings.split(Environment.get("BTRC_NATIVE_CXX", ""), " ") { if (!part.isEmpty()) { compiler.push(part); } }
-		if (compiler.len == 0) { compiler.push("clang++"); }
+		if (compiler.length == 0) { compiler.push("clang++"); }
 		string spelled = Strings.join(compiler, " ");
 		string key = spelled + "\x1f" + standard + "\x1f" + target + "\x1f" + sysroot;
 		if (self.cxxToolchainIncludeCache.has(key)) { return self.cxxToolchainIncludeCache.get(key); }
 		Vector<string> arguments = [];
-		for index in range(1, compiler.len) { arguments.push(compiler.get(index)); }
+		for index in range(1, compiler.length) { arguments.push(compiler.get(index)); }
 		arguments.extend(["-x", "c++", "-std=" + standard, "--target=" + target, "-isysroot", sysroot, "-E", "-v", "/dev/null"]);
 		var request = FeNativeHeaderRead(compiler.get(0), arguments);
 		request.captureStderr = true;
@@ -1772,20 +1768,20 @@ class FeNativeDeclarationImporter {
 				if (listing && line.startsWith(" ") && !line.contains("(framework directory)")) { directories.push(line.trim()); }
 			}
 		}
-		if (outputText == null || directories.len == 0) { self.fail(f"C++ bindings require a Clang C++ driver reporting its include search list (BTRC_NATIVE_CXX={spelled})"); }
+		if (outputText == null || directories.length == 0) { self.fail(f"C++ bindings require a Clang C++ driver reporting its include search list (BTRC_NATIVE_CXX={spelled})"); }
 		self.cxxToolchainIncludeCache.put(key, directories);
 		return directories;
 	}
 
 	/* C++ bindings publish opaque owners, owner-bound views and scoped constants only. */
 	private void importCxxBinding(FeNativeBinding binding, NativeNode header) {
-		if (binding.callbacks.len > 0 || binding.recordSnapshots.len > 0 || binding.stringViews.len > 0 || binding.variadicCalls.len > 0) { self.fail("C++ bindings support resources, initializers, copied strings and constants"); }
+		if (binding.callbacks.length > 0 || binding.recordSnapshots.length > 0 || binding.stringViews.length > 0 || binding.variadicCalls.length > 0) { self.fail("C++ bindings support resources, initializers, copied strings and constants"); }
 		self.prepareCxxResources(binding, header);
 		for declaration in header.exports {
 			if (declaration.kind == NNK_NATIVE_CONSTANT) { self.importCxxConstant(declaration); }
 			else if (declaration.kind != NNK_NATIVE_CXX_CLASS && declaration.kind != NNK_NATIVE_CXX_METHOD && declaration.kind != NNK_NATIVE_RECORD_DECLARATION) { self.fail("C++ header declarations require opaque class, method or constant lowering"); }
 		}
-		if (self.borrows.len > 0) {
+		if (self.borrows.length > 0) {
 			Vector<string> paths = [];
 			for path in self.borrows.keys() { paths.push(path); }
 			paths.sortBy((string left, string right) => Strings.lessThan(left, right));
@@ -1887,8 +1883,8 @@ class FeNativeDeclarationImporter {
 			Vector<Node> parameters = [];
 			Vector<bool> borrows = [];
 			Vector<string> names = self.parameterNames(method);
-			string bareName = name.endsWith("()") ? name.substring(0, name.length() - 2) : name;
-			for index in range(method.signature.parameters.len) {
+			string bareName = name.endsWith("()") ? name.substring(0, name.length - 2) : name;
+			for index in range(method.signature.parameters.length) {
 				NativeNode native = method.signature.parameters.get(index);
 				string path = bareName + "." + names.get(index);
 				NativeNode pointer = self.unqualifiedNative(native);
@@ -1987,7 +1983,7 @@ class FeNativeDeclarationImporter {
 			member.paramsStorage = parameters;
 			owner.declaration.membersMut().push(member);
 		}
-		if (copies.len > 0) { self.fail("C++ copied-results names a method without a copied pointer result"); }
+		if (copies.length > 0) { self.fail("C++ copied-results names a method without a copied pointer result"); }
 	}
 
 	private void cxxValueClass(string name, Vector<FeNativeRecordInputField> fields) {
@@ -2023,7 +2019,7 @@ class FeNativeDeclarationImporter {
 		}
 		if (!selectedFound || !selected.triviallyCopyable || !selected.triviallyDestructible) { self.fail("C++ factory result requires a trivial selected scalar SDK record"); }
 		NativeNode layout = self.layouts.get(native.identity);
-		if (layout.fields.len == 0) { self.fail("C++ factory result requires nonempty public scalar fields"); }
+		if (layout.fields.length == 0) { self.fail("C++ factory result requires nonempty public scalar fields"); }
 		Vector<FeNativeRecordInputField> fields = [];
 		for field in layout.fields {
 			Node valueType = self.objectiveCScalar(field.fieldType);
@@ -2057,7 +2053,7 @@ class FeNativeDeclarationImporter {
 			bool valid = false;
 			if (self.callbackExports.has(releaseName)) {
 				NativeNode releaser = self.callbackExports.get(releaseName);
-				if (releaser.kind == NNK_NATIVE_FUNCTION && releaser.signature.parameters.len == 1 && !releaser.signature.variadic && self.unqualifiedNative(releaser.signature.parameters.get(0)).kind == NNK_NATIVE_POINTER && releaser.returnedOwnership == "unspecified") {
+				if (releaser.kind == NNK_NATIVE_FUNCTION && releaser.signature.parameters.length == 1 && !releaser.signature.variadic && self.unqualifiedNative(releaser.signature.parameters.get(0)).kind == NNK_NATIVE_POINTER && releaser.returnedOwnership == "unspecified") {
 					NativeNode result = self.unqualifiedNative(releaser.signature.returnType);
 					valid = result.kind == NNK_NATIVE_BUILTIN && result.name == "void";
 					for parameter in releaser.parameterSemantics { if (parameter.nsConsumed) { valid = false; } }
@@ -2146,8 +2142,8 @@ class FeNativeDeclarationImporter {
 				if (self.nativeIsConst(pointer.pointee) || !complete) { self.fail("inline resource storage requires a complete mutable SDK record"); }
 			}
 			if (resource.ownership == "unique") {
-				if (binding.ownedRecords.len > 0 || binding.recordInputs.len > 0 || binding.recordOutputs.len > 0) { self.fail("unique resource records and completion payloads require owning projections"); }
-				for callbackName in binding.callbacks.keys() { if (binding.callbacks.get(callbackName).realtime == null && (binding.callbacks.get(callbackName).ownedArguments.len > 0 || binding.callbacks.get(callbackName).lifetime != "call")) { self.fail("unique resource records and completion payloads require owning projections"); } }
+				if (binding.ownedRecords.length > 0 || binding.recordInputs.length > 0 || binding.recordOutputs.length > 0) { self.fail("unique resource records and completion payloads require owning projections"); }
+				for callbackName in binding.callbacks.keys() { if (binding.callbacks.get(callbackName).realtime == null && (binding.callbacks.get(callbackName).ownedArguments.length > 0 || binding.callbacks.get(callbackName).lifetime != "call")) { self.fail("unique resource records and completion payloads require owning projections"); } }
 			}
 			Node closeType = self.node(NK_TYPE_EXPR); closeType.base = "void";
 			string resourceIdentity = self.typeIdentity(pointer);
@@ -2157,7 +2153,7 @@ class FeNativeDeclarationImporter {
 				if ((resource.ownership == "unique" || resource.ownership == "com") && operation.isEmpty()) { continue; }
 				if (!exports.has(operation) || exports.get(operation).kind != NNK_NATIVE_FUNCTION) { self.fail(f"resource {name}: lifetime operation {operation} requires one pointer parameter"); }
 				NativeNode nativeFunction = exports.get(operation);
-				if (nativeFunction.signature.variadic || nativeFunction.signature.parameters.len != 1) { self.fail(f"resource {name}: lifetime operation {operation} requires one pointer parameter"); }
+				if (nativeFunction.signature.variadic || nativeFunction.signature.parameters.length != 1) { self.fail(f"resource {name}: lifetime operation {operation} requires one pointer parameter"); }
 				if (!self.resourcePointerAccepts(nativeFunction.signature.parameters.get(0), pointer)) { self.fail(f"resource {name}: incompatible lifetime parameter in {operation}"); }
 				NativeNode result = self.unqualifiedNative(nativeFunction.signature.returnType);
 				bool returnsVoid = result.kind == NNK_NATIVE_BUILTIN && result.name == "void";
@@ -2219,7 +2215,7 @@ class FeNativeDeclarationImporter {
 			if (resource.typeQuery.isEmpty()) { continue; }
 			if (!exports.has(resource.typeQuery) || !exports.has(resource.typeTag)) { self.fail("resource type-query/type-tag require selected functions"); }
 			NativeNode query = exports.get(resource.typeQuery); NativeNode tag = exports.get(resource.typeTag);
-			if (query.kind != NNK_NATIVE_FUNCTION || tag.kind != NNK_NATIVE_FUNCTION || query.signature.variadic || tag.signature.variadic || query.signature.parameters.len != 1 || tag.signature.parameters.len != 0 || self.typeIdentity(query.signature.returnType) != self.typeIdentity(tag.signature.returnType)) { self.fail("resource type-query/type-tag require one-parameter/zero-parameter functions with the same scalar result"); }
+			if (query.kind != NNK_NATIVE_FUNCTION || tag.kind != NNK_NATIVE_FUNCTION || query.signature.variadic || tag.signature.variadic || query.signature.parameters.length != 1 || tag.signature.parameters.length != 0 || self.typeIdentity(query.signature.returnType) != self.typeIdentity(tag.signature.returnType)) { self.fail("resource type-query/type-tag require one-parameter/zero-parameter functions with the same scalar result"); }
 			NativeNode result = self.unqualifiedNative(query.signature.returnType);
 			if (result.kind == NNK_NATIVE_ENUM_TYPE) { result = self.unqualifiedNative(result.underlying); }
 			if (result.kind != NNK_NATIVE_BUILTIN || !["bool", "_Bool", "char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned int", "long", "unsigned long", "long long", "unsigned long long"].contains(result.name)) { self.fail("resource type discriminator must return an integral SDK type"); }
@@ -2258,7 +2254,7 @@ class FeNativeDeclarationImporter {
 		if (value.kind == NNK_NATIVE_BUILTIN || value.kind == NNK_NATIVE_ENUM_TYPE) { return; }
 		if (value.kind == NNK_NATIVE_RECORD_TYPE && value.complete && !value.opaque) {
 			NativeNode layout = self.layouts.get(value.identity);
-			if (layout.recordKind == "struct" && layout.fields.len > 0) {
+			if (layout.recordKind == "struct" && layout.fields.length > 0) {
 				for field in layout.fields { self.requireCompletionValue(field.fieldType); }
 				return;
 			}
@@ -2283,7 +2279,7 @@ class FeNativeDeclarationImporter {
 
 	private Node qualify(Node projected, NativeNode native, bool callBoundary = false) {
 		NativeNode qualifiers = native.qualifiers;
-		if (qualifiers.isRestrict || qualifiers.isVolatile || (!callBoundary && !qualifiers.nullability.equals("unannotated"))) { self.fail("native qualifier requires native-type lowering; refusing a lossy projection"); }
+		if (qualifiers.isRestrict || qualifiers.isVolatile || (!callBoundary && qualifiers.nullability != "unannotated")) { self.fail("native qualifier requires native-type lowering; refusing a lossy projection"); }
 		NativeNode qualifiedType = native;
 		while (qualifiedType.kind == NNK_NATIVE_ALIAS || qualifiedType.kind == NNK_NATIVE_QUALIFIED_TYPE) { qualifiedType = qualifiedType.underlying; }
 		NativeNode? handleRecord = qualifiedType.kind == NNK_NATIVE_POINTER ? self.withoutSpellingWrappers(qualifiedType.pointee) : null;
@@ -2311,7 +2307,7 @@ class FeNativeDeclarationImporter {
 		if (!native.opaque && !self.expandedRecords.has(key)) {
 			NativeNode layout = self.layouts.get(native.identity);
 			self.recordLayouts.put(self.module + "\x1f" + declaration.name, layout);
-			if (!layout.recordKind.equals("struct") || !layout.recordKind.equals(native.recordKind)) { self.fail("native union values require native-type lowering"); }
+			if (layout.recordKind != "struct" || layout.recordKind != native.recordKind) { self.fail("native union values require native-type lowering"); }
 			/* Register before walking fields: recursive pointers share this owner. */
 			declaration.isForward = false;
 			self.expandedRecords.put(key, true);
@@ -2344,7 +2340,7 @@ class FeNativeDeclarationImporter {
 		NativeNode native = self.withoutSpellingWrappers(self.withoutNestedNullable(input));
 		if (native.kind == NNK_NATIVE_ARRAY_TYPE) {
 			string? count = native.count;
-			if (count == null || count == "0" || count.len() > 10 || (count.len() == 10 && count > "2147483647")) { self.fail("native array field requires a positive representable fixed bound"); }
+			if (count == null || count == "0" || count.length > 10 || (count.length == 10 && count > "2147483647")) { self.fail("native array field requires a positive representable fixed bound"); }
 			Node element = self.fieldType(native.element);
 			if (element.isArray) { self.fail("multidimensional native array fields require native-type lowering"); }
 			element.isArray = true;
@@ -2372,16 +2368,16 @@ class FeNativeDeclarationImporter {
 		while (signature.kind == NNK_NATIVE_ALIAS || signature.kind == NNK_NATIVE_QUALIFIED_TYPE) { signature = signature.underlying; }
 		if (signature.kind != NNK_NATIVE_FUNCTION_TYPE) { return null; }
 		self.requireQualifiedConvention(signature);
-		if (self.callNullability(input).equals("nonnull")) { self.fail("nested native non-null contracts require native-type lowering"); }
+		if (self.callNullability(input) == "nonnull") { self.fail("nested native non-null contracts require native-type lowering"); }
 		if (signature.variadic) { self.fail("variadic native callbacks require adapter lowering"); }
-		if (self.callNullability(signature.returnType).equals("nonnull")) { self.fail("native callback non-null results require adapter lowering"); }
+		if (self.callNullability(signature.returnType) == "nonnull") { self.fail("native callback non-null results require adapter lowering"); }
 		var contract = FeNativeCallContract();
 		Node projected = self.node(NK_TYPE_EXPR);
 		projected.base = "__fn_ptr";
 		projected.genericArgsMut().push(self.type(self.withoutCallNullability(signature.returnType, false)));
 		bool checked = false;
 		for parameter in signature.parameters {
-			bool nonnull = self.callNullability(parameter).equals("nonnull");
+			bool nonnull = self.callNullability(parameter) == "nonnull";
 			contract.nonnullParameters.push(nonnull);
 			checked = checked || nonnull;
 			projected.genericArgsMut().push(self.type(self.withoutCallNullability(parameter, true)));
@@ -2402,7 +2398,7 @@ class FeNativeDeclarationImporter {
 
 	private Node alias(string name, NativeNode underlying) {
 		Node original = underlying.kind == NNK_NATIVE_RECORD_TYPE ? self.qualify(self.record(underlying, name), underlying) : underlying.kind == NNK_NATIVE_ENUM_TYPE ? self.enumeration(underlying, name) : self.type(underlying);
-		if (!original.base.equals(name)) {
+		if (original.base != name) {
 			Node declaration = self.node(NK_TYPEDEF_DECL);
 			declaration.alias = name;
 			declaration.original = original;
@@ -2416,7 +2412,7 @@ class FeNativeDeclarationImporter {
 	private NativeNode withoutSpellingWrappers(NativeNode input) {
 		NativeNode native = input;
 		while (native.kind == NNK_NATIVE_QUALIFIED_TYPE) {
-			if (!self.qualifierIdentity(native.qualifiers).equals(self.qualifierIdentity(native.underlying.qualifiers))) { self.fail("qualified native wrapper requires native-type lowering"); }
+			if (self.qualifierIdentity(native.qualifiers) != self.qualifierIdentity(native.underlying.qualifiers)) { self.fail("qualified native wrapper requires native-type lowering"); }
 			native = native.underlying;
 		}
 		return native;
@@ -2469,7 +2465,7 @@ class FeNativeDeclarationImporter {
 
 	private Node integer(string decimal, string suffix = "") {
 		bool negative = decimal.startsWith("-");
-		string magnitude = negative ? decimal.substring(1, decimal.length() - 1) : decimal;
+		string magnitude = negative ? decimal.substring(1, decimal.length - 1) : decimal;
 		var literal = IntegerLiteral(magnitude + suffix);
 		if (!literal.representable()) { self.fail("native constant exceeds supported integer storage"); }
 		Node result = self.node(NK_INT_LITERAL);
@@ -2504,7 +2500,7 @@ class FeNativeDeclarationImporter {
 		if (element.kind != NNK_NATIVE_BUILTIN || !accepted.contains(element.name) || !self.nativeIsConst(pointer.pointee)) { self.fail("copied-results requires a const character/byte pointer result"); }
 		int ownerIndex = -1;
 		if (!binding.owner.isEmpty()) {
-			for index in range(parameterNames.len) { if (parameterNames.get(index) == binding.owner) { ownerIndex = index; } }
+			for index in range(parameterNames.length) { if (parameterNames.get(index) == binding.owner) { ownerIndex = index; } }
 			if (ownerIndex < 0) { self.fail("copied-results names an unknown owner parameter"); }
 			string key = declaration.name + "." + binding.owner;
 			if (!self.resourceBorrows.has(key) || self.projectResourcePosition(key, declaration.signature.parameters.get(ownerIndex), false, false).isEmpty()) { self.fail("copied-results owner requires a borrowed native resource"); }
@@ -2517,10 +2513,10 @@ class FeNativeDeclarationImporter {
 			for parameter in lengthFunction.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.fail("copied-results length-function requires a selected non-consuming C function"); } }
 			NativeNode result = self.unqualifiedNative(lengthFunction.signature.returnType);
 			if (result.kind != NNK_NATIVE_BUILTIN || result.name != "int") { self.fail("copied-results length-function requires a signed int byte count"); }
-			if (binding.lengthArguments.len != lengthFunction.signature.parameters.len) { self.fail("copied-results length-arguments must match the length-function arity and parameters"); }
-			for index in range(binding.lengthArguments.len) {
+			if (binding.lengthArguments.length != lengthFunction.signature.parameters.length) { self.fail("copied-results length-arguments must match the length-function arity and parameters"); }
+			for index in range(binding.lengthArguments.length) {
 				int sourceIndex = -1;
-				for position in range(parameterNames.len) { if (parameterNames.get(position) == binding.lengthArguments.get(index)) { sourceIndex = position; } }
+				for position in range(parameterNames.length) { if (parameterNames.get(position) == binding.lengthArguments.get(index)) { sourceIndex = position; } }
 				if (sourceIndex < 0) { self.fail("copied-results length-arguments must match the length-function arity and parameters"); }
 				if (self.typeIdentity(lengthFunction.signature.parameters.get(index)) != self.typeIdentity(declaration.signature.parameters.get(sourceIndex))) { self.fail("copied-results length argument has incompatible SDK type"); }
 				indices.push(sourceIndex);
@@ -2536,9 +2532,9 @@ class FeNativeDeclarationImporter {
 		for key in self.outputOffsets.keys() { if (key.startsWith(declaration.name + ".")) { selected = key; break; } }
 		if (selected.isEmpty()) { return null; }
 		FeNativeOutputOffsetBinding binding = self.outputOffsets.get(selected);
-		string outputName = selected.substring(declaration.name.length() + 1, selected.length() - declaration.name.length() - 1);
+		string outputName = selected.substring(declaration.name.length + 1, selected.length - declaration.name.length - 1);
 		int outputIndex = -1; int inputIndex = -1; int lengthIndex = -1;
-		for index in range(parameterNames.len) {
+		for index in range(parameterNames.length) {
 			string name = parameterNames.get(index);
 			if (name == outputName) { outputIndex = index; }
 			if (name == binding.input) { inputIndex = index; }
@@ -2569,12 +2565,12 @@ class FeNativeDeclarationImporter {
 		/* A dispatched COM method's "<R>.<method>.<parameter>" output is projected
 		 * with its table, not by a function of the same name. */
 		for key in self.ownedOutputs.keys() {
-			if (key.startsWith(declaration.name + ".") && Strings.split(key, ".").len == 2) { selected = key; resultName = self.ownedOutputs.get(key); break; }
+			if (key.startsWith(declaration.name + ".") && Strings.split(key, ".").length == 2) { selected = key; resultName = self.ownedOutputs.get(key); break; }
 		}
 		if (selected.isEmpty() || self.ownedOutputResources.has(selected)) { return null; }
-		string parameterName = selected.substring(declaration.name.length() + 1, selected.length() - declaration.name.length() - 1);
+		string parameterName = selected.substring(declaration.name.length + 1, selected.length - declaration.name.length - 1);
 		int position = -1;
-		for index in range(parameterNames.len) { if (parameterNames.get(index) == parameterName) { position = index; } }
+		for index in range(parameterNames.length) { if (parameterNames.get(index) == parameterName) { position = index; } }
 		if (position < 0) { self.fail("owned-outputs names an unknown parameter"); }
 		NativeNode pointer = self.unqualifiedNative(declaration.signature.parameters.get(position));
 		if (pointer.kind != NNK_NATIVE_POINTER || self.unqualifiedNative(pointer.pointee).kind != NNK_NATIVE_POINTER || self.nativeIsConst(pointer.pointee)) { self.fail("owned-outputs requires a mutable resource pointer output slot"); }
@@ -2604,13 +2600,13 @@ class FeNativeDeclarationImporter {
 		FeNativeCopiedInputBinding binding = self.copiedInputs.get(selected);
 		string input = Strings.split(selected, ".").get(1);
 		int ownerIndex = -1; int inputIndex = -1; int lengthIndex = -1;
-		for index in range(names.len) {
+		for index in range(names.length) {
 			if (names.get(index) == binding.owner) { ownerIndex = index; }
 			if (names.get(index) == input) { inputIndex = index; }
 			if (names.get(index) == binding.length) { lengthIndex = index; }
 		}
 		NativeNode nativeReturn = self.unqualifiedNative(declaration.signature.returnType);
-		if (declaration.signature.variadic || names.len != 3 || ownerIndex < 0 || inputIndex < 0 || lengthIndex < 0 || nativeReturn.kind != NNK_NATIVE_BUILTIN || nativeReturn.name != "void") { self.fail("copied-inputs requires a void SDK setter with exactly owner, byte pointer and length"); }
+		if (declaration.signature.variadic || names.length != 3 || ownerIndex < 0 || inputIndex < 0 || lengthIndex < 0 || nativeReturn.kind != NNK_NATIVE_BUILTIN || nativeReturn.name != "void") { self.fail("copied-inputs requires a void SDK setter with exactly owner, byte pointer and length"); }
 		string resource = self.resourceName(declaration.signature.parameters.get(ownerIndex));
 		if (resource.isEmpty() || self.resources.get(resource).storage != "inline" || !self.resourceInitializers.has(resource)) { self.fail("copied-inputs requires an initialized inline resource owner"); }
 		if (!self.resourceInitializers.get(resource).copiedInput.isEmpty() || self.attachedResources.has(resource)) { self.fail("copied-inputs requires one write-once attachment per resource without initializer input"); }
@@ -2628,7 +2624,7 @@ class FeNativeDeclarationImporter {
 	private FeNativeOwnedOutput projectInitializer(NativeNode declaration, Vector<string> names) {
 		FeNativeInitializerBinding binding = self.initializers.get(declaration.name);
 		int position = -1; int copiedInput = -1; int length = -1;
-		for index in range(names.len) {
+		for index in range(names.length) {
 			if (names.get(index) == binding.parameter) { position = index; }
 			if (names.get(index) == binding.copiedInput) { copiedInput = index; }
 			if (names.get(index) == binding.length) { length = index; }
@@ -2663,7 +2659,7 @@ class FeNativeDeclarationImporter {
 			if (nativeLength.kind != NNK_NATIVE_BUILTIN || !["unsigned int", "unsigned long", "unsigned long long"].contains(nativeLength.name)) { self.fail("initializer copied input requires an unsigned byte length"); }
 			if (!self.borrows.has(declaration.name + "." + binding.copiedInput)) { self.fail("initializer copied input requires read-only-borrows"); }
 		}
-		for index in range(declaration.signature.parameters.len) {
+		for index in range(declaration.signature.parameters.length) {
 			if (index == position || index == copiedInput) { continue; }
 			NativeNode parameter = self.unqualifiedNative(declaration.signature.parameters.get(index));
 			string resource = self.resourceName(declaration.signature.parameters.get(index));
@@ -2704,9 +2700,9 @@ class FeNativeDeclarationImporter {
 		/* A whole-function shape keeps every fixed parameter visible and
 		 * fixes the tail for every call, whatever the fixed arguments say. */
 		if (selected != declaration.name) {
-			string name = selected.substring(declaration.name.length() + 1, selected.length() - declaration.name.length() - 1);
+			string name = selected.substring(declaration.name.length + 1, selected.length - declaration.name.length - 1);
 			int position = -1;
-			for index in range(parameterNames.len) { if (parameterNames.get(index) == name) { position = index; } }
+			for index in range(parameterNames.length) { if (parameterNames.get(index) == name) { position = index; } }
 			if (position < 0) { self.fail("variadic-calls names an unknown selector parameter"); }
 			if (!self.callbackExports.has(binding.value)) { self.fail("variadic-calls value must be a selected read-only SDK integer constant"); }
 			NativeNode constant = self.callbackExports.get(binding.value);
@@ -2718,16 +2714,16 @@ class FeNativeDeclarationImporter {
 		Vector<Node> parameters = [];
 		Map<string, bool> occupied = {};
 		for parameterName in parameterNames { occupied.put(parameterName, true); }
-		for index in range(binding.arguments.len) {
+		for index in range(binding.arguments.length) {
 			string spelling = binding.arguments.get(index);
 			bool pointer = spelling.endsWith("*");
-			string scalar = pointer ? spelling.substring(0, spelling.length() - 1).trim() : spelling;
+			string scalar = pointer ? spelling.substring(0, spelling.length - 1).trim() : spelling;
 			bool constantScalar = scalar.startsWith("const ");
 			Node parameter = self.node(NK_PARAM); parameter.name = f"variadicArgument{index}";
 			while (occupied.has(parameter.name)) { parameter.name = parameter.name + "_"; }
 			occupied.put(parameter.name, true);
 			parameter.type = self.node(NK_TYPE_EXPR);
-			parameter.type.base = constantScalar ? scalar.substring(6, scalar.length() - 6) : scalar;
+			parameter.type.base = constantScalar ? scalar.substring(6, scalar.length - 6) : scalar;
 			parameter.type.isConst = constantScalar; parameter.type.pointerDepth = pointer ? 1 : 0;
 			parameters.push(parameter);
 		}
@@ -2756,7 +2752,7 @@ class FeNativeDeclarationImporter {
 		Map<string, bool> occupied = {};
 		for parameter in semantics { if (!parameter.name.isEmpty()) { occupied.put(parameter.name, true); } }
 		Vector<string> names = [];
-		for index in range(semantics.len) {
+		for index in range(semantics.length) {
 			string name = semantics.get(index).name;
 			if (name.isEmpty()) {
 				name = f"argument{index}";
@@ -2776,7 +2772,7 @@ class FeNativeDeclarationImporter {
 		Vector<string> names = self.parameterNames(declaration);
 		string outputName = Strings.split(selected, ".").get(1);
 		int position = -1; int sizeIndex = -1;
-		for index in range(names.len) { if (names.get(index) == outputName) { position = index; } if (names.get(index) == projection.sizeParameter) { sizeIndex = index; } }
+		for index in range(names.length) { if (names.get(index) == outputName) { position = index; } if (names.get(index) == projection.sizeParameter) { sizeIndex = index; } }
 		if (position < 0 || sizeIndex < 0) { self.fail("erased owned-outputs names an unknown output or size parameter"); }
 		NativeNode outputPointer = self.unqualifiedNative(declaration.signature.parameters.get(position));
 		NativeNode sizePointer = self.unqualifiedNative(declaration.signature.parameters.get(sizeIndex));
@@ -2787,7 +2783,7 @@ class FeNativeDeclarationImporter {
 		NativeNode status = self.unqualifiedNative(declaration.signature.returnType);
 		if (status.kind == NNK_NATIVE_ENUM_TYPE) { status = self.unqualifiedNative(status.underlying); }
 		if (status.kind != NNK_NATIVE_BUILTIN || !["bool", "_Bool", "char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned int", "long", "unsigned long", "long long", "unsigned long long"].contains(status.name)) { self.fail("owned-outputs requires an integral or enum status result"); }
-		if (contract.callbacks.len > 0 || contract.realtimeSafe || contract.ownedOutput != null || contract.recordOutput != null) { self.fail("erased owned-outputs cannot combine callbacks, realtime, record outputs or output-offsets"); }
+		if (contract.callbacks.length > 0 || contract.realtimeSafe || contract.ownedOutput != null || contract.recordOutput != null) { self.fail("erased owned-outputs cannot combine callbacks, realtime, record outputs or output-offsets"); }
 		for input in contract.recordInputs { if (input != null) { self.fail("erased owned-outputs cannot combine record inputs"); } }
 		for offset in self.outputOffsets.keys() { if (offset.startsWith(declaration.name + ".")) { self.fail("erased owned-outputs cannot combine output-offsets"); } }
 		string resource = projection.resource;
@@ -2801,14 +2797,14 @@ class FeNativeDeclarationImporter {
 		Node boolType = self.node(NK_TYPE_EXPR); boolType.base = "bool";
 		Vector<string> fields = ["status", "size", "sizeValid", "value"];
 		Vector<Node> fieldTypes = [imported.returnType, sizeType, boolType, valueType];
-		for index in range(fields.len) { Node field = self.node(NK_FIELD_DECL); field.access = "public"; field.name = fields.get(index); field.type = fieldTypes.get(index); owner.membersMut().push(field); }
+		for index in range(fields.length) { Node field = self.node(NK_FIELD_DECL); field.access = "public"; field.name = fields.get(index); field.type = fieldTypes.get(index); owner.membersMut().push(field); }
 		var generated = FeNativeImportedDeclaration(owner, self.module, self.header); generated.generatedInput = true;
 		self.inputClasses.push(generated);
 		var output = FeNativeOwnedOutput(position, resultName, resource, imported.returnType);
 		output.sizedResource = FeNativeSizedResourceOutput(sizeIndex, sizeType, declaration.name);
 		var aliasContract = FeNativeCallContract(); aliasContract.ownedOutput = output;
 		Node alias = self.node(NK_FUNCTION_DECL); alias.name = projection.alias; alias.returnType = self.node(NK_TYPE_EXPR); alias.returnType.base = resultName;
-		for index in range(names.len) {
+		for index in range(names.length) {
 			if (output.hides(index)) { continue; }
 			alias.paramsMut().push(imported.params().get(index));
 			aliasContract.nonnullParameters.push(contract.nonnullParameters.get(index));
@@ -2832,12 +2828,12 @@ class FeNativeDeclarationImporter {
 		if (signature.variadic || declaration.returnedOwnership != "unspecified" || consuming) { self.fail("instantiated entry functions require a non-variadic, non-consuming signature"); }
 		var contract = FeNativeCallContract();
 		contract.callbacks = self.projectCallbacks(declaration);
-		if (contract.callbacks.len != 1 || contract.callbacks.get(0).instantiatedScope.isEmpty()) { self.fail("an instantiated entry function takes exactly one instantiated adapter"); }
+		if (contract.callbacks.length != 1 || contract.callbacks.get(0).instantiatedScope.isEmpty()) { self.fail("an instantiated entry function takes exactly one instantiated adapter"); }
 		FeNativeCallbackProjection callback = contract.callbacks.get(0);
 		Vector<string> parameterNames = self.parameterNames(declaration);
 		Node imported = self.node(NK_FUNCTION_DECL);
 		imported.name = declaration.name;
-		for index in range(signature.parameters.len) {
+		for index in range(signature.parameters.length) {
 			Node parameter = self.node(NK_PARAM);
 			parameter.name = parameterNames.get(index);
 			NativeNode native = signature.parameters.get(index);
@@ -2847,7 +2843,7 @@ class FeNativeDeclarationImporter {
 				contract.nonnullParameters.push(true);
 			} else {
 				parameter.type = self.unqualifiedNative(native).kind == NNK_NATIVE_OBJECTIVE_C_OBJECT ? self.objectiveCType(native, true) : self.callType(native, true);
-				contract.nonnullParameters.push(self.callNullability(native).equals("nonnull"));
+				contract.nonnullParameters.push(self.callNullability(native) == "nonnull");
 			}
 			contract.readOnlyBorrows.push(false);
 			contract.resourceParameters.push("");
@@ -2906,7 +2902,7 @@ class FeNativeDeclarationImporter {
 			if (!borrowedOwner.isEmpty()) {
 				if (callContract.resourceResult.isEmpty() || self.resources.get(callContract.resourceResult).ownership != "reference-counted") { self.fail("borrowed-results requires a reference-counted result"); }
 				if (declaration.returnedOwnership != "unspecified" && declaration.returnedOwnership != "cf_not_retained") { self.fail("borrowed-results contradicts SDK retained ownership"); }
-				for index in range(declaration.parameterSemantics.len) {
+				for index in range(declaration.parameterSemantics.length) {
 					if (parameterNames.get(index) != borrowedOwner) { continue; }
 					string ownerResource = self.projectResourcePosition(declaration.name + "." + parameterNames.get(index), signature.parameters.get(index), false, false);
 					if (ownerResource.isEmpty() || self.resources.get(ownerResource).ownership != "reference-counted") { self.fail("borrowed-results owner must be a borrowed reference-counted parameter"); }
@@ -2929,10 +2925,10 @@ class FeNativeDeclarationImporter {
 			imported = self.node(NK_FUNCTION_DECL);
 			imported.name = declaration.name;
 			callContract.callbacks = self.projectCallbacks(declaration);
-			if (callContract.copiedInput != null && (callContract.callbacks.len > 0 || callContract.ownedOutput != null || callContract.copiedResult != null || !callContract.resourceResult.isEmpty() || callContract.realtimeSafe || callContract.variadicArguments.len > 0)) { self.fail("copied-inputs cannot combine callbacks, other result mappings or realtime calls"); }
-			if (callContract.copiedResult != null && (callContract.callbacks.len > 0 || callContract.ownedOutput != null || !callContract.resourceResult.isEmpty() || callContract.realtimeSafe || callContract.variadicArguments.len > 0)) { self.fail("copied-results does not support callbacks, other owned results, variadic, or realtime calls"); }
-			if (callContract.variadicArguments.len > 0 && (callContract.callbacks.len > 0 || callContract.ownedOutput != null || !callContract.resourceResult.isEmpty() || callContract.realtimeSafe)) { self.fail("variadic-calls does not support callbacks, owned outputs/results, or realtime calls"); }
-			if (callContract.ownedOutput != null && (callContract.callbacks.len > 0 || callContract.realtimeSafe)) { self.fail("owned-outputs does not support callbacks or realtime calls"); }
+			if (callContract.copiedInput != null && (callContract.callbacks.length > 0 || callContract.ownedOutput != null || callContract.copiedResult != null || !callContract.resourceResult.isEmpty() || callContract.realtimeSafe || callContract.variadicArguments.length > 0)) { self.fail("copied-inputs cannot combine callbacks, other result mappings or realtime calls"); }
+			if (callContract.copiedResult != null && (callContract.callbacks.length > 0 || callContract.ownedOutput != null || !callContract.resourceResult.isEmpty() || callContract.realtimeSafe || callContract.variadicArguments.length > 0)) { self.fail("copied-results does not support callbacks, other owned results, variadic, or realtime calls"); }
+			if (callContract.variadicArguments.length > 0 && (callContract.callbacks.length > 0 || callContract.ownedOutput != null || !callContract.resourceResult.isEmpty() || callContract.realtimeSafe)) { self.fail("variadic-calls does not support callbacks, owned outputs/results, or realtime calls"); }
+			if (callContract.ownedOutput != null && (callContract.callbacks.length > 0 || callContract.realtimeSafe)) { self.fail("owned-outputs does not support callbacks or realtime calls"); }
 			Map<int, FeNativeCallbackProjection> callbackParameters = {};
 			Map<int, bool> callbackContexts = {};
 			for callback in callContract.callbacks {
@@ -2940,7 +2936,7 @@ class FeNativeDeclarationImporter {
 				if (callback.contextIndex >= 0) { callbackContexts.put(callback.contextIndex, true); }
 				for position in callback.registrationContexts { callbackContexts.put(position, true); }
 			}
-			for index in range(signature.parameters.len) {
+			for index in range(signature.parameters.length) {
 				if (callContract.ownedOutput != null && callContract.ownedOutput.hides(index)) { continue; }
 				string name = parameterNames.get(index);
 				Node parameter = self.node(NK_PARAM);
@@ -2961,7 +2957,7 @@ class FeNativeDeclarationImporter {
 					self.resourceBorrows.remove(key);
 				}
 				callContract.resourceParameters.push(resourceParameter);
-				if (index == borrowedOwnerIndex) { callContract.borrowedResultOwner = imported.params().len; }
+				if (index == borrowedOwnerIndex) { callContract.borrowedResultOwner = imported.params().length; }
 				NativeNode? member = self.transparentUnionMember(signature.parameters.get(index));
 				callContract.transparentParameters.push(member != null);
 				if (callbackParameters.has(index) && callbackParameters.get(index).field.isEmpty()) {
@@ -2980,14 +2976,14 @@ class FeNativeDeclarationImporter {
 					self.borrows.remove(key);
 				}
 				callContract.readOnlyBorrows.push(borrowed);
-				callContract.nonnullParameters.push(callbackParameters.has(index) || (!(callContract.copiedInput != null && index == callContract.copiedInput.inputIndex) && self.callNullability(signature.parameters.get(index)).equals("nonnull")));
+				callContract.nonnullParameters.push(callbackParameters.has(index) || (!(callContract.copiedInput != null && index == callContract.copiedInput.inputIndex) && self.callNullability(signature.parameters.get(index)) == "nonnull"));
 				imported.paramsMut().push(parameter);
 			}
 			if (callContract.transparentParameters.contains(true)) {
 				bool borrowed = callContract.readOnlyBorrows.contains(true);
 				bool resource = false;
 				for value in callContract.resourceParameters { if (!value.isEmpty()) { resource = true; } }
-				if (callContract.callbacks.len > 0 || callContract.ownedOutput != null || callContract.copiedInput != null || callContract.copiedResult != null || !callContract.resourceResult.isEmpty() || borrowed || resource || callContract.realtimeSafe) { self.fail("transparent-union parameters do not support callbacks, borrows, resources, owned or copied results, or realtime calls"); }
+				if (callContract.callbacks.length > 0 || callContract.ownedOutput != null || callContract.copiedInput != null || callContract.copiedResult != null || !callContract.resourceResult.isEmpty() || borrowed || resource || callContract.realtimeSafe) { self.fail("transparent-union parameters do not support callbacks, borrows, resources, owned or copied results, or realtime calls"); }
 			}
 			for parameter in variadicParameters {
 				imported.paramsMut().push(parameter); callContract.resourceParameters.push(""); callContract.readOnlyBorrows.push(false); callContract.nonnullParameters.push(false); callContract.transparentParameters.push(false);
@@ -2999,10 +2995,10 @@ class FeNativeDeclarationImporter {
 			var copiedResult = callContract.copiedResult;
 			if (copiedResult != null) { imported.returnType = self.node(NK_TYPE_EXPR); imported.returnType.base = copiedResult.kind == "string" ? "string" : "Bytes"; imported.returnType.isNullable = true; }
 			for callback in callContract.callbacks {
-				if (callback.registrationContexts.len == 0) { continue; }
+				if (callback.registrationContexts.length == 0) { continue; }
 				/* A stored C registration returns its managed registration; the
 				 * native status is consumed by the generated adapter. */
-				if (!borrowedOwner.isEmpty() || !callContract.resourceResult.isEmpty() || callContract.callbacks.len != 1) { self.fail("a stored C registration takes exactly one callback and no result mapping"); }
+				if (!borrowedOwner.isEmpty() || !callContract.resourceResult.isEmpty() || callContract.callbacks.length != 1) { self.fail("a stored C registration takes exactly one callback and no result mapping"); }
 				Node receiver = self.node(NK_TYPE_EXPR);
 				receiver.base = callback.interfaceName;
 				Node voidResult = self.node(NK_TYPE_EXPR);
@@ -3033,7 +3029,7 @@ class FeNativeDeclarationImporter {
 			for callback in callContract.callbacks {
 				if (!callback.oneShot) { continue; }
 				if (!borrowedOwner.isEmpty()) { self.fail("borrowed-results does not support one-shot callback registration"); }
-				if (callContract.callbacks.len != 1) { self.fail("one-shot currently requires exactly one callback"); }
+				if (callContract.callbacks.length != 1) { self.fail("one-shot currently requires exactly one callback"); }
 				Node receiver = self.node(NK_TYPE_EXPR);
 				receiver.base = callback.interfaceName;
 				Node requestType = self.node(NK_TYPE_EXPR);
@@ -3057,11 +3053,11 @@ class FeNativeDeclarationImporter {
 				callContract.resourceParameters.push("");
 			}
 			if (callContract.realtimeSafe) {
-				if (callContract.callbacks.len > 0) { self.fail("managed callback adapters are not realtime-safe"); }
+				if (callContract.callbacks.length > 0) { self.fail("managed callback adapters are not realtime-safe"); }
 				if (!callContract.resourceResult.isEmpty()) { self.fail("managed resource adapters are not realtime-safe"); }
 				for resource in callContract.resourceParameters { if (!resource.isEmpty()) { self.fail("managed resource adapters are not realtime-safe"); } }
 			}
-			callContract.nonnullReturn = self.callNullability(signature.returnType).equals("nonnull");
+			callContract.nonnullReturn = self.callNullability(signature.returnType) == "nonnull";
 			contract = callContract;
 		} else if (declaration.kind == NNK_NATIVE_GLOBAL) {
 			string resourceGlobal = "";
@@ -3179,7 +3175,7 @@ class FeNativeDeclarationImporter {
 			native = native.underlying;
 		}
 		if (native.kind != NNK_NATIVE_RECORD_TYPE) { return self.objectiveCScalar(original); }
-		if (!native.complete || native.opaque || self.layouts.get(native.identity).fields.len == 0) { self.fail("Objective-C record values require complete nonempty fields"); }
+		if (!native.complete || native.opaque || self.layouts.get(native.identity).fields.length == 0) { self.fail("Objective-C record values require complete nonempty fields"); }
 		Node projected = self.qualify(self.record(native), native);
 		projected.isConst = constant || projected.isConst;
 		return projected;
@@ -3266,7 +3262,7 @@ class FeNativeDeclarationImporter {
 		for value in native.typeArguments {
 			if (self.unqualifiedNative(value).kind != NNK_NATIVE_OBJECTIVE_C_OBJECT) { self.fail("Objective-C protocol/generic/dynamic objects require managed native lowering"); }
 		}
-		if (native.classObject || (native.protocols.len > 0 && !opaqueToken) || name == "Class") { self.fail("Objective-C protocol/generic/dynamic objects require managed native lowering"); }
+		if (native.classObject || (native.protocols.length > 0 && !opaqueToken) || name == "Class") { self.fail("Objective-C protocol/generic/dynamic objects require managed native lowering"); }
 		if (name.isEmpty()) { name = "id"; }
 		if ((nullability != "unannotated" && nullability != "nullable" && nullability != "nonnull") || qualified) { self.fail("unsupported Objective-C object qualifiers"); }
 		if (relatedOwner.isEmpty() && self.nativeInterfaces.has(name) && self.nativeInterfaces.get(name).identity != native.identity) { self.fail(f"conflicting Objective-C object identity '{name}'"); }
@@ -3305,12 +3301,12 @@ class FeNativeDeclarationImporter {
 		contract.objectiveCMethod = declaration;
 		contract.errorOutputs = self.objectiveCErrorOutputs(declaration);
 		contract.callbacks = self.projectCallbacks(declaration);
-		if (initializer && contract.callbacks.len > 0) { self.fail("Objective-C initializer callbacks require an explicit publication contract"); }
-		if (contract.errorOutputs.len > 0 && contract.callbacks.len > 0) { self.fail(f"error-outputs require a method without callback parameters: {declaration.name}"); }
-		if (protocolHandle && contract.callbacks.len > 0) { self.fail(f"Objective-C protocol handle methods take no callbacks: {declaration.name}"); }
+		if (initializer && contract.callbacks.length > 0) { self.fail("Objective-C initializer callbacks require an explicit publication contract"); }
+		if (contract.errorOutputs.length > 0 && contract.callbacks.length > 0) { self.fail(f"error-outputs require a method without callback parameters: {declaration.name}"); }
+		if (protocolHandle && contract.callbacks.length > 0) { self.fail(f"Objective-C protocol handle methods take no callbacks: {declaration.name}"); }
 		bool opaqueToken = false;
 		for callback in contract.callbacks {
-			if (callback.unregister != null && callback.unregister.signature.parameters.len > 0) {
+			if (callback.unregister != null && callback.unregister.signature.parameters.length > 0) {
 				string tokenName = self.unqualifiedNative(callback.unregister.signature.parameters.get(0)).name;
 				opaqueToken = tokenName.isEmpty() || tokenName == "id";
 			}
@@ -3329,7 +3325,7 @@ class FeNativeDeclarationImporter {
 		method.name = Strings.split(declaration.selector, ":").get(0);
 		/* A protocol's instancetype is any conforming class: its result stays id. */
 		method.returnType = self.objectiveCType(declaration.signature.returnType, false, declaration.relatedResult && !protocolHandle ? declaration.receiver : "", false, opaqueToken);
-		for index in range(declaration.signature.parameters.len) {
+		for index in range(declaration.signature.parameters.length) {
 			if (hidden.has(index)) { continue; }
 			var parameter = self.node(NK_PARAM);
 			parameter.name = f"argument{index}";
@@ -3342,7 +3338,7 @@ class FeNativeDeclarationImporter {
 		}
 		for callback in contract.callbacks {
 			if (callback.oneShot) {
-				if (contract.callbacks.len != 1) { self.fail("one-shot currently requires exactly one callback"); }
+				if (contract.callbacks.length != 1) { self.fail("one-shot currently requires exactly one callback"); }
 				Node receiver = self.node(NK_TYPE_EXPR);
 				receiver.base = callback.interfaceName;
 				method.returnType = self.node(NK_TYPE_EXPR);
@@ -3357,12 +3353,12 @@ class FeNativeDeclarationImporter {
 			}
 			NativeNode? cancellation = callback.unregister;
 			if (cancellation == null) { continue; }
-			if (contract.callbacks.len != 1) { self.fail("stored callback factory currently requires exactly one callback"); }
+			if (contract.callbacks.length != 1) { self.fail("stored callback factory currently requires exactly one callback"); }
 			Node token = method.returnType;
 			if (callback.slotGetter != null || callback.controlActionIndex >= 0) { token = self.node(NK_TYPE_EXPR); token.base = "id"; }
 			token.isNullable = false;
 			token.pointerDepth = 0;
-			if (cancellation.signature.parameters.len > 0 && !cancellation.classMethod) {
+			if (cancellation.signature.parameters.length > 0 && !cancellation.classMethod) {
 				self.objectiveCClass(declaration.receiver);
 				Node source = self.node(NK_TYPE_EXPR);
 				source.base = declaration.receiver;
@@ -3400,10 +3396,10 @@ class FeNativeDeclarationImporter {
 		Map<string, bool> names = {};
 		for parameter in declaration.parameterSemantics { names.put(parameter.name, true); }
 		for key in self.errorOutputs.keys() {
-			if (key.startsWith(prefix) && !names.has(key.substring(prefix.length(), key.length() - prefix.length()))) { self.fail(f"error-outputs names an unknown Objective-C method parameter: {key}"); }
+			if (key.startsWith(prefix) && !names.has(key.substring(prefix.length, key.length - prefix.length))) { self.fail(f"error-outputs names an unknown Objective-C method parameter: {key}"); }
 		}
 		Vector<int> positions = [];
-		for position in range(declaration.parameterSemantics.len) {
+		for position in range(declaration.parameterSemantics.length) {
 			string key = prefix + declaration.parameterSemantics.get(position).name;
 			bool mapped = self.errorOutputs.has(key);
 			if (mapped) { self.errorOutputs.remove(key); }
@@ -3412,7 +3408,7 @@ class FeNativeDeclarationImporter {
 			if (!shape.isEmpty() && !mapped) { self.fail(f"NSError** parameters require error-outputs: {declaration.name}"); }
 			if (mapped) { positions.push(position); }
 		}
-		if (positions.len > 1) { self.fail(f"error-outputs take one NSError** parameter per method: {declaration.name}"); }
+		if (positions.length > 1) { self.fail(f"error-outputs take one NSError** parameter per method: {declaration.name}"); }
 		return positions;
 	}
 
@@ -3436,7 +3432,7 @@ class FeNativeDeclarationImporter {
 		if (error.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || error.name != "NSError") { return ""; }
 		if (error.qualifiers.nullability != "unannotated") { nullability = error.qualifiers.nullability; }
 		string pointer = native.qualifiers.nullability;
-		if (qualified || error.classObject || error.protocols.len > 0 || error.typeArguments.len > 0 || (nullability != "unannotated" && nullability != "nullable") || (pointer != "unannotated" && pointer != "nullable")) { return "other"; }
+		if (qualified || error.classObject || error.protocols.length > 0 || error.typeArguments.length > 0 || (nullability != "unannotated" && nullability != "nullable") || (pointer != "unannotated" && pointer != "nullable")) { return "other"; }
 		return "output";
 	}
 
@@ -3462,11 +3458,11 @@ class FeNativeDeclarationImporter {
 		voidType.base = "void";
 		var projection = FeNativeCallbackProjection(binding.interfaceName, 0, -1, -1, voidType);
 		projection.instantiatedScope = binding.scope;
-		if (binding.methods.len > 0 && self.callbackExports.has(binding.methods.get(0))) {
+		if (binding.methods.length > 0 && self.callbackExports.has(binding.methods.get(0))) {
 			NativeNode first = self.callbackExports.get(binding.methods.get(0));
 			if (first.kind == NNK_NATIVE_OBJECTIVE_C_METHOD && first.protocolOwner) { projection.delegateProtocol = first.receiver; }
 		}
-		if (binding.superBefore.len > 0) { self.superAdmissionMethods(binding, projection, instanceOverrides, classOverrides); }
+		if (binding.superBefore.length > 0) { self.superAdmissionMethods(binding, projection, instanceOverrides, classOverrides); }
 		else {
 			self.protocolMethods(binding, 0, projection, true, instanceOverrides);
 			self.instantiatedTerminal(binding, projection);
@@ -3489,7 +3485,7 @@ class FeNativeDeclarationImporter {
 			scope.type = self.node(NK_TYPE_EXPR); scope.type.base = "CallbackScope";
 			method.paramsMut().push(scope);
 		}
-		for index in range(declaration.signature.parameters.len) {
+		for index in range(declaration.signature.parameters.length) {
 			var parameter = self.node(NK_PARAM);
 			parameter.name = f"argument{index}";
 			parameter.type = self.objectiveCType(declaration.signature.parameters.get(index), true);
@@ -3505,7 +3501,7 @@ class FeNativeDeclarationImporter {
 	}
 
 	private void superAdmissionMethods(FeNativeCallbackBinding binding, FeNativeCallbackProjection projection, Vector<NativeNode> methods, Vector<NativeNode> classMethods) {
-		if (classMethods.len > 0) { self.fail("super-admission requires instance overrides"); }
+		if (classMethods.length > 0) { self.fail("super-admission requires instance overrides"); }
 		projection.scopedSuper = true;
 		Node projectedInterface = self.node(NK_INTERFACE_DECL); projectedInterface.name = binding.interfaceName;
 		string identity = "super-admission-interface";
@@ -3526,15 +3522,15 @@ class FeNativeDeclarationImporter {
 			bool refusedResult = binding.superRefusedResult.has(method.name) && binding.superRefusedResult.get(method.name);
 			bool beforeArguments = !binding.superBeforeArguments.has(method.name) || binding.superBeforeArguments.get(method.name);
 			for name in [before, after] {
-				if (!self.grammar.vocabulary.keywordToken(name).isEmpty() || name.startsWith("__") || (name.length() > 1 && name[0] == '_' && name[1] >= 'A' && name[1] <= 'Z')) { self.fail(f"super-admission requires a nonreserved BTRC identifier: {name}"); }
+				if (!self.grammar.vocabulary.keywordToken(name).isEmpty() || name.startsWith("__") || (name.length > 1 && name[0] == '_' && name[1] >= 'A' && name[1] <= 'Z')) { self.fail(f"super-admission requires a nonreserved BTRC identifier: {name}"); }
 			}
-			var callback = FeNativeCallbackProjection(binding.interfaceName, 0, -1, method.signature.parameters.len, result);
+			var callback = FeNativeCallbackProjection(binding.interfaceName, 0, -1, method.signature.parameters.length, result);
 			callback.methodName = before; callback.superAfter = after; callback.nativeMethod = method;
 			callback.superRefusedResult = refusedResult; callback.superBeforeArguments = beforeArguments;
 			callback.nativeReturn = self.blockTypeSpelling(method.signature.returnType);
 			Node signature = self.node(NK_METHOD_SIG); signature.name = before;
 			signature.returnType = self.node(NK_TYPE_EXPR); signature.returnType.base = "bool";
-			for position in range(method.signature.parameters.len) {
+			for position in range(method.signature.parameters.length) {
 				NativeNode parameter = method.signature.parameters.get(position);
 				Node value = self.objectiveCType(parameter, true);
 				callback.parameters.push(value); callback.nativeParameters.push(self.blockTypeSpelling(parameter));
@@ -3578,7 +3574,7 @@ class FeNativeDeclarationImporter {
 			if (consuming) { self.fail(f"overrides require a non-consuming, non-variadic method: {symbol}"); }
 			NativeNode result = self.unqualifiedNative(method.signature.returnType);
 			if (method.classMethod) {
-				if (method.signature.parameters.len > 0 || result.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || !result.classObject || result.protocols.len > 0) { self.fail(f"class-method overrides require a Class result and no parameters: {symbol}"); }
+				if (method.signature.parameters.length > 0 || result.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || !result.classObject || result.protocols.length > 0) { self.fail(f"class-method overrides require a Class result and no parameters: {symbol}"); }
 				if (method.requiresSuper) { self.fail(f"overrides that require super must return void: {symbol}"); }
 				classOverrides.push(method);
 			} else {
@@ -3592,7 +3588,7 @@ class FeNativeDeclarationImporter {
 	 * methods, which an instance releases its receiver after. */
 	private void instantiatedTerminal(FeNativeCallbackBinding binding, FeNativeCallbackProjection projection) {
 		if (binding.terminal.isEmpty()) { return; }
-		for position in range(projection.delegateMethods.len) {
+		for position in range(projection.delegateMethods.length) {
 			var nativeMethod = projection.delegateMethods.get(position).nativeMethod;
 			if (nativeMethod != null && nativeMethod.name == binding.terminal) { projection.terminalIndex = position; }
 		}
@@ -3666,8 +3662,8 @@ class FeNativeDeclarationImporter {
 		if (left.copiedResult == null || right.copiedResult == null) { if (left.copiedResult != right.copiedResult) { return false; } }
 		else {
 			FeNativeCopiedResult first = left.copiedResult; FeNativeCopiedResult second = right.copiedResult;
-			if (first.kind != second.kind || first.ownerIndex != second.ownerIndex || first.lengthFunction != second.lengthFunction || first.lengthArguments.len != second.lengthArguments.len) { return false; }
-			for index in range(first.lengthArguments.len) { if (first.lengthArguments.get(index) != second.lengthArguments.get(index)) { return false; } }
+			if (first.kind != second.kind || first.ownerIndex != second.ownerIndex || first.lengthFunction != second.lengthFunction || first.lengthArguments.length != second.lengthArguments.length) { return false; }
+			for index in range(first.lengthArguments.length) { if (first.lengthArguments.get(index) != second.lengthArguments.get(index)) { return false; } }
 		}
 		if (left.boundParameter != right.boundParameter || left.boundConstant != right.boundConstant) { return false; }
 		if (left.callbackTable == null || right.callbackTable == null) { if (left.callbackTable != right.callbackTable) { return false; } }
@@ -3678,12 +3674,12 @@ class FeNativeDeclarationImporter {
 		else if (left.javaMember.key() != right.javaMember.key()) { return false; }
 		if (left.javaNatives == null || right.javaNatives == null) { if (left.javaNatives != right.javaNatives) { return false; } }
 		else if (left.javaNatives.key() != right.javaNatives.key()) { return false; }
-		if (left.variadicArguments.len != right.variadicArguments.len || left.transparentParameters.len != right.transparentParameters.len) { return false; }
-		for index in range(left.transparentParameters.len) { if (left.transparentParameters.get(index) != right.transparentParameters.get(index)) { return false; } }
+		if (left.variadicArguments.length != right.variadicArguments.length || left.transparentParameters.length != right.transparentParameters.length) { return false; }
+		for index in range(left.transparentParameters.length) { if (left.transparentParameters.get(index) != right.transparentParameters.get(index)) { return false; } }
 
-		for index in range(left.variadicArguments.len) { if (left.variadicArguments.get(index) != right.variadicArguments.get(index)) { return false; } }
-		if (left.errorOutputs.len != right.errorOutputs.len) { return false; }
-		for index in range(left.errorOutputs.len) { if (left.errorOutputs.get(index) != right.errorOutputs.get(index)) { return false; } }
+		for index in range(left.variadicArguments.length) { if (left.variadicArguments.get(index) != right.variadicArguments.get(index)) { return false; } }
+		if (left.errorOutputs.length != right.errorOutputs.length) { return false; }
+		for index in range(left.errorOutputs.length) { if (left.errorOutputs.get(index) != right.errorOutputs.get(index)) { return false; } }
 		if (left.executor != right.executor || left.borrowedResultOwner != right.borrowedResultOwner) { return false; }
 		if (left.ownedOutput == null || right.ownedOutput == null) {
 			if (left.ownedOutput != right.ownedOutput) { return false; }
@@ -3708,29 +3704,29 @@ class FeNativeDeclarationImporter {
 		if (left.objectiveCMethod == null || right.objectiveCMethod == null) {
 			if (left.objectiveCMethod != right.objectiveCMethod) { return false; }
 		} else if (self.objectiveCIdentity(left.objectiveCMethod) != self.objectiveCIdentity(right.objectiveCMethod)) { return false; }
-		if (left.callbacks.len != right.callbacks.len) { return false; }
-		for index in range(left.callbacks.len) {
+		if (left.callbacks.length != right.callbacks.length) { return false; }
+		for index in range(left.callbacks.length) {
 			var first = left.callbacks.get(index);
 			var second = right.callbacks.get(index);
 			if (first.realtime == null || second.realtime == null) { if (first.realtime != second.realtime) { return false; } }
 			else {
 				var one = first.realtime; var two = second.realtime;
-				if (one.name != two.name || one.invocation != two.invocation || one.resource != two.resource || one.nativeFunction != two.nativeFunction || one.ownerIndex != two.ownerIndex || one.sizeIndex != two.sizeIndex || one.nativeParameters.len != two.nativeParameters.len || one.operations.len != two.operations.len || TypeIdentity.shapeKey(one.statusType) != TypeIdentity.shapeKey(two.statusType)) { return false; }
-				for slot in range(one.nativeParameters.len) { if (one.nativeParameters.get(slot) != two.nativeParameters.get(slot)) { return false; } }
+				if (one.name != two.name || one.invocation != two.invocation || one.resource != two.resource || one.nativeFunction != two.nativeFunction || one.ownerIndex != two.ownerIndex || one.sizeIndex != two.sizeIndex || one.nativeParameters.length != two.nativeParameters.length || one.operations.length != two.operations.length || TypeIdentity.shapeKey(one.statusType) != TypeIdentity.shapeKey(two.statusType)) { return false; }
+				for slot in range(one.nativeParameters.length) { if (one.nativeParameters.get(slot) != two.nativeParameters.get(slot)) { return false; } }
 
-				for slot in range(one.operations.len) {
+				for slot in range(one.operations.length) {
 					var a = one.operations.get(slot); var b = two.operations.get(slot);
-					if (a.name != b.name || a.nativeFunction != b.nativeFunction || a.ownerIndex != b.ownerIndex || a.parameters.len != b.parameters.len || TypeIdentity.shapeKey(a.returnType) != TypeIdentity.shapeKey(b.returnType)) { return false; }
-					for argument in range(a.parameters.len) { if (a.parameters.get(argument).name != b.parameters.get(argument).name || TypeIdentity.shapeKey(a.parameters.get(argument).type) != TypeIdentity.shapeKey(b.parameters.get(argument).type)) { return false; } }
+					if (a.name != b.name || a.nativeFunction != b.nativeFunction || a.ownerIndex != b.ownerIndex || a.parameters.length != b.parameters.length || TypeIdentity.shapeKey(a.returnType) != TypeIdentity.shapeKey(b.returnType)) { return false; }
+					for argument in range(a.parameters.length) { if (a.parameters.get(argument).name != b.parameters.get(argument).name || TypeIdentity.shapeKey(a.parameters.get(argument).type) != TypeIdentity.shapeKey(b.parameters.get(argument).type)) { return false; } }
 				}
 			}
 			if (first.activationFailure != second.activationFailure || first.oneShot != second.oneShot || first.mainExecutor != second.mainExecutor || first.superclass != second.superclass) { return false; }
-			if (first.controlActionIndex != second.controlActionIndex || first.capturedPositions.len != second.capturedPositions.len) { return false; }
-			for position in range(first.capturedPositions.len) { if (first.capturedPositions.get(position) != second.capturedPositions.get(position)) { return false; } }
-			if (first.delegateProtocol != second.delegateProtocol || first.delegateMethods.len != second.delegateMethods.len) { return false; }
+			if (first.controlActionIndex != second.controlActionIndex || first.capturedPositions.length != second.capturedPositions.length) { return false; }
+			for position in range(first.capturedPositions.length) { if (first.capturedPositions.get(position) != second.capturedPositions.get(position)) { return false; } }
+			if (first.delegateProtocol != second.delegateProtocol || first.delegateMethods.length != second.delegateMethods.length) { return false; }
 			Vector<NativeNode?> firstOperations = [first.slotGetter, first.actionSetter, first.actionGetter];
 			Vector<NativeNode?> secondOperations = [second.slotGetter, second.actionSetter, second.actionGetter];
-			for operationIndex in range(firstOperations.len) {
+			for operationIndex in range(firstOperations.length) {
 				NativeNode? firstOperation = firstOperations.get(operationIndex);
 				NativeNode? secondOperation = secondOperations.get(operationIndex);
 				if (firstOperation == null || secondOperation == null) {
@@ -3738,7 +3734,7 @@ class FeNativeDeclarationImporter {
 				} else if (self.objectiveCIdentity(firstOperation) != self.objectiveCIdentity(secondOperation)) { return false; }
 			}
 
-			for methodIndex in range(first.delegateMethods.len) {
+			for methodIndex in range(first.delegateMethods.length) {
 				var leftMethod = first.delegateMethods.get(methodIndex);
 				var rightMethod = second.delegateMethods.get(methodIndex);
 				if (leftMethod.methodName != rightMethod.methodName) { return false; }
@@ -3747,31 +3743,31 @@ class FeNativeDeclarationImporter {
 				} else if (self.objectiveCIdentity(leftMethod.nativeMethod) != self.objectiveCIdentity(rightMethod.nativeMethod)) { return false; }
 			}
 			if (first.interfaceName != second.interfaceName || first.parameterIndex != second.parameterIndex || first.contextIndex != second.contextIndex || first.callbackContextIndex != second.callbackContextIndex) { return false; }
-			if (first.field != second.field || first.record != second.record || first.contextFields.len != second.contextFields.len || first.callbackContextIndices.len != second.callbackContextIndices.len) { return false; }
-			if (first.stringArguments.len != second.stringArguments.len) { return false; }
+			if (first.field != second.field || first.record != second.record || first.contextFields.length != second.contextFields.length || first.callbackContextIndices.length != second.callbackContextIndices.length) { return false; }
+			if (first.stringArguments.length != second.stringArguments.length) { return false; }
 			for index in first.stringArguments.keys() { if (!second.stringArguments.has(index) || first.stringArguments.get(index).identity() != second.stringArguments.get(index).identity()) { return false; } }
-			for position in range(first.contextFields.len) { if (first.contextFields.get(position) != second.contextFields.get(position)) { return false; } }
+			for position in range(first.contextFields.length) { if (first.contextFields.get(position) != second.contextFields.get(position)) { return false; } }
 
-			for position in range(first.callbackContextIndices.len) { if (first.callbackContextIndices.get(position) != second.callbackContextIndices.get(position)) { return false; } }
+			for position in range(first.callbackContextIndices.length) { if (first.callbackContextIndices.get(position) != second.callbackContextIndices.get(position)) { return false; } }
 			if (first.unregister == null || second.unregister == null) {
 				if (first.unregister != second.unregister) { return false; }
 			} else if (self.objectiveCIdentity(first.unregister) != self.objectiveCIdentity(second.unregister)) { return false; }
 		}
-		if (left.resourceResult != right.resourceResult || left.resourceParameters.len != right.resourceParameters.len) { return false; }
-		for index in range(left.resourceParameters.len) { if (left.resourceParameters.get(index) != right.resourceParameters.get(index)) { return false; } }
-		if (left.nonnullReturn != right.nonnullReturn || left.realtimeSafe != right.realtimeSafe || left.nonnullParameters.len != right.nonnullParameters.len || left.readOnlyBorrows.len != right.readOnlyBorrows.len) { return false; }
-		for index in range(left.nonnullParameters.len) { if (left.nonnullParameters.get(index) != right.nonnullParameters.get(index)) { return false; } }
+		if (left.resourceResult != right.resourceResult || left.resourceParameters.length != right.resourceParameters.length) { return false; }
+		for index in range(left.resourceParameters.length) { if (left.resourceParameters.get(index) != right.resourceParameters.get(index)) { return false; } }
+		if (left.nonnullReturn != right.nonnullReturn || left.realtimeSafe != right.realtimeSafe || left.nonnullParameters.length != right.nonnullParameters.length || left.readOnlyBorrows.length != right.readOnlyBorrows.length) { return false; }
+		for index in range(left.nonnullParameters.length) { if (left.nonnullParameters.get(index) != right.nonnullParameters.get(index)) { return false; } }
 
-		for index in range(left.readOnlyBorrows.len) { if (left.readOnlyBorrows.get(index) != right.readOnlyBorrows.get(index)) { return false; } }
-		if (left.recordInputs.len != right.recordInputs.len) { return false; }
-		if (left.recordTypes.len != right.recordTypes.len) { return false; }
+		for index in range(left.readOnlyBorrows.length) { if (left.readOnlyBorrows.get(index) != right.readOnlyBorrows.get(index)) { return false; } }
+		if (left.recordInputs.length != right.recordInputs.length) { return false; }
+		if (left.recordTypes.length != right.recordTypes.length) { return false; }
 		for name in left.recordTypes.keys() {
 			if (!right.recordTypes.has(name)) { return false; }
 			FeNativeRecordInput firstType = left.recordTypes.get(name);
 			FeNativeRecordInput secondType = right.recordTypes.get(name);
 			if (firstType.identity() != secondType.identity()) { return false; }
 		}
-		for index in range(left.recordInputs.len) {
+		for index in range(left.recordInputs.length) {
 			var first = left.recordInputs.get(index);
 			var second = right.recordInputs.get(index);
 			if (first == null || second == null) { if (first != second) { return false; } }
@@ -3781,7 +3777,7 @@ class FeNativeDeclarationImporter {
 	}
 
 	private bool sameFieldContracts(FeNativeImportedDeclaration left, FeNativeImportedDeclaration right) {
-		if (left.fieldContracts.len != right.fieldContracts.len) { return false; }
+		if (left.fieldContracts.length != right.fieldContracts.length) { return false; }
 		for name in left.fieldContracts.keys() {
 			if (!right.fieldContracts.has(name) || !self.sameCallContract(left.fieldContracts.get(name), right.fieldContracts.get(name))) { return false; }
 		}
@@ -3820,8 +3816,8 @@ class FeNativeDeclarationImporter {
 			Node prior = previous.declaration;
 			string identity = self.typeIdentities.get(imported.module + "\x1f" + name);
 			string priorIdentity = self.typeIdentities.get(previous.module + "\x1f" + name);
-			bool sharedCRecord = prior.kind == NK_STRUCT_DECL && declaration.kind == NK_STRUCT_DECL && prior.fields().len > 0 && declaration.fields().len > 0 && ((previous.language == "c" && imported.language == "objective-c") || (previous.language == "objective-c" && imported.language == "c"));
-			if (prior.kind != declaration.kind || (previous.language != imported.language && !sharedCRecord) || !identity.equals(priorIdentity) || !previous.typeSpelling.equals(imported.typeSpelling) || previous.readOnly != imported.readOnly || previous.valueOnly != imported.valueOnly || !self.sameCallContract(previous.callContract, imported.callContract) || (declaration.kind == NK_STRUCT_DECL && prior.fields().len > 0 && declaration.fields().len > 0 && !self.sameFieldContracts(previous, imported))) { self.fail(f"conflicting native declaration '{name}' imported by {previous.module} and {imported.module}"); }
+			bool sharedCRecord = prior.kind == NK_STRUCT_DECL && declaration.kind == NK_STRUCT_DECL && prior.fields().length > 0 && declaration.fields().length > 0 && ((previous.language == "c" && imported.language == "objective-c") || (previous.language == "objective-c" && imported.language == "c"));
+			if (prior.kind != declaration.kind || (previous.language != imported.language && !sharedCRecord) || identity != priorIdentity || previous.typeSpelling != imported.typeSpelling || previous.readOnly != imported.readOnly || previous.valueOnly != imported.valueOnly || !self.sameCallContract(previous.callContract, imported.callContract) || (declaration.kind == NK_STRUCT_DECL && prior.fields().length > 0 && declaration.fields().length > 0 && !self.sameFieldContracts(previous, imported))) { self.fail(f"conflicting native declaration '{name}' imported by {previous.module} and {imported.module}"); }
 			if (sharedCRecord) {
 				/* Matching complete SDK layouts share C storage, not an ObjC-only projection. */
 				if (imported.language == "c") { previous.coalesced = true; selected.put(name, imported); }
@@ -3839,7 +3835,7 @@ class FeNativeDeclarationImporter {
 			}
 			/* Preserve visibility owners; selected SDK fields beat a record
 			 * first encountered only as a parameter type. */
-			if (declaration.kind == NK_STRUCT_DECL && ((prior.isForward && !declaration.isForward) || (prior.fields().len == 0 && declaration.fields().len > 0))) {
+			if (declaration.kind == NK_STRUCT_DECL && ((prior.isForward && !declaration.isForward) || (prior.fields().length == 0 && declaration.fields().length > 0))) {
 				previous.coalesced = true;
 				selected.put(name, imported);
 			} else { imported.coalesced = true; }
@@ -3865,20 +3861,20 @@ class FeNativeDeclarationImporter {
 		string nullability = "unannotated";
 		while (true) {
 			string annotation = native.qualifiers.nullability;
-			if (!annotation.equals("unannotated")) {
-				if ((!annotation.equals("nullable") && !annotation.equals("nonnull")) || (!nullability.equals("unannotated") && !nullability.equals(annotation))) { self.fail("conflicting/unsupported native nullability requires native-type lowering"); }
+			if (annotation != "unannotated") {
+				if ((annotation != "nullable" && annotation != "nonnull") || (nullability != "unannotated" && nullability != annotation)) { self.fail("conflicting/unsupported native nullability requires native-type lowering"); }
 				nullability = annotation;
 			}
 			if (native.kind != NNK_NATIVE_ALIAS && native.kind != NNK_NATIVE_QUALIFIED_TYPE) { break; }
 			native = native.underlying;
 		}
-		if (!nullability.equals("unannotated") && native.kind != NNK_NATIVE_POINTER && native.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT) { self.fail("native nullability on non-pointer requires native-type lowering"); }
+		if (nullability != "unannotated" && native.kind != NNK_NATIVE_POINTER && native.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT) { self.fail("native nullability on non-pointer requires native-type lowering"); }
 		return nullability;
 	}
 
 	private NativeNode withoutCallNullability(NativeNode native, bool parameter) {
 		if (parameter && native.qualifiers.isRestrict && native.kind != NNK_NATIVE_ALIAS && native.kind != NNK_NATIVE_QUALIFIED_TYPE && native.kind != NNK_NATIVE_POINTER) { self.fail("native restrict parameter must be a pointer"); }
-		if (native.kind != NNK_NATIVE_ALIAS && native.kind != NNK_NATIVE_QUALIFIED_TYPE && native.kind != NNK_NATIVE_POINTER && native.kind != NNK_NATIVE_FUNCTION_TYPE && native.qualifiers.nullability.equals("unannotated") && (!parameter || !native.qualifiers.isRestrict)) { return native; }
+		if (native.kind != NNK_NATIVE_ALIAS && native.kind != NNK_NATIVE_QUALIFIED_TYPE && native.kind != NNK_NATIVE_POINTER && native.kind != NNK_NATIVE_FUNCTION_TYPE && native.qualifiers.nullability == "unannotated" && (!parameter || !native.qualifiers.isRestrict)) { return native; }
 		var result = NativeNode();
 		result.kind = native.kind;
 		result.name = native.name;
@@ -3908,17 +3904,17 @@ class FeNativeDeclarationImporter {
 		/* Raw pointers admit null, including output slots and callback values.
 		 * Do not infer non-null or change pointer depth. Stronger nested promises
 		 * need directional output/callback validation, not erasure. */
-		if (self.callNullability(native).equals("nonnull")) { self.fail("nested native non-null contracts require native-type lowering"); }
+		if (self.callNullability(native) == "nonnull") { self.fail("nested native non-null contracts require native-type lowering"); }
 		return self.withoutCallNullability(native, parameter);
 	}
 
 	private Node callType(NativeNode native, bool parameter = false) {
 		string nullability = self.callNullability(native);
 		Node projected = self.type(self.withoutCallNullability(native, parameter));
-		if (nullability.equals("nullable")) {
+		if (nullability == "nullable") {
 			if (projected.isNullable) { self.fail("nested native nullability requires native-type lowering"); }
 			projected.isNullable = true;
-			if (projected.pointerDepth == 0 && !projected.base.equals("__fn_ptr")) { projected.pointerDepth = 1; }
+			if (projected.pointerDepth == 0 && projected.base != "__fn_ptr") { projected.pointerDepth = 1; }
 		}
 		return projected;
 	}
@@ -3951,7 +3947,7 @@ class FeNativeDeclarationImporter {
 		for key in callbackFields.keys() { var callback = callbackFields.get(key); if (callback.record == name) { for field in callback.contextFields { hidden.put(field, true); } } }
 		Map<string, Node> importedFields = {};
 		for field in declaration.fields() { importedFields.put(field.name, field); }
-		for index in range(layout.fields.len) {
+		for index in range(layout.fields.length) {
 			string fieldName = layout.fields.get(index).name;
 			string key = name + "." + fieldName;
 			if (hidden.has(fieldName)) { continue; }
@@ -3981,7 +3977,7 @@ class FeNativeDeclarationImporter {
 				continue;
 			}
 			bool nullable = target.endsWith("?");
-			if (nullable) { target = target.substring(0, target.length() - 1); }
+			if (nullable) { target = target.substring(0, target.length - 1); }
 			bool byValue = native.kind == NNK_NATIVE_RECORD_TYPE;
 			if (native.kind != NNK_NATIVE_POINTER && !byValue) { self.fail(f"{key}: object projection requires a pointer field or record value"); }
 			NativeNode pointee = byValue ? native : self.unqualifiedNative(native.pointee);
@@ -4066,7 +4062,7 @@ class FeNativeDeclarationImporter {
 			for imported in self.inputClasses { if (imported.declaration.name == selected.result || imported.declaration.name == selected.name) { self.fail("conflicting native record snapshot name"); } }
 			if (!self.resourceTypes.has(selected.owner)) { self.fail("record snapshot requires an authenticated selected native owner"); }
 			var projection = FeNativeRecordSnapshot(); projection.resultName = selected.result;
-			if (selected.guard.len > 0) {
+			if (selected.guard.length > 0) {
 				var guardPath = self.snapshotPath(selected.owner, selected.guard.get(0));
 				projection.guardPath = guardPath;
 				projection.guardConstant = selected.guard.get(1);
@@ -4085,15 +4081,15 @@ class FeNativeDeclarationImporter {
 				projection.strings.put(name, self.snapshotPath(selected.owner, selected.strings.get(name), "pointer", projection.guardPath != null));
 				Node field = self.node(NK_FIELD_DECL); field.name = name; field.access = "public"; field.type = self.node(NK_TYPE_EXPR); field.type.base = "string"; field.type.isNullable = true; owner.membersMut().push(field);
 			}
-			if (selected.bytePlane.len > 0) {
+			if (selected.bytePlane.length > 0) {
 				projection.byteField = selected.bytePlane.get(0);
 				Vector<string> kinds = ["pointer", "width", "rows", "pitch"];
-				for index in range(kinds.len) { projection.bytePaths.push(self.snapshotPath(selected.owner, selected.bytePlane.get(index + 1), kinds.get(index), projection.guardPath != null)); }
+				for index in range(kinds.length) { projection.bytePaths.push(self.snapshotPath(selected.owner, selected.bytePlane.get(index + 1), kinds.get(index), projection.guardPath != null)); }
 			}
-			if (selected.byteSpan.len > 0) {
+			if (selected.byteSpan.length > 0) {
 				projection.byteField = selected.byteSpan.get(0); projection.byteSpan = true;
 				Vector<string> kinds = ["pointer", "length"];
-				for index in range(kinds.len) { projection.bytePaths.push(self.snapshotPath(selected.owner, selected.byteSpan.get(index + 1), kinds.get(index), projection.guardPath != null)); }
+				for index in range(kinds.length) { projection.bytePaths.push(self.snapshotPath(selected.owner, selected.byteSpan.get(index + 1), kinds.get(index), projection.guardPath != null)); }
 			}
 			if (!projection.byteField.isEmpty()) {
 				Node field = self.node(NK_FIELD_DECL); field.name = projection.byteField; field.access = "public"; field.type = self.node(NK_TYPE_EXPR); field.type.base = "Bytes"; owner.membersMut().push(field);
@@ -4102,7 +4098,7 @@ class FeNativeDeclarationImporter {
 			Node declaration = self.node(NK_FUNCTION_DECL); declaration.name = selected.name; declaration.returnType = self.node(NK_TYPE_EXPR); declaration.returnType.base = selected.result; declaration.returnType.isNullable = true; declaration.returnType.pointerDepth = 1;
 			Node parameter = self.node(NK_PARAM); parameter.name = "owner"; parameter.type = self.node(NK_TYPE_EXPR); parameter.type.base = selected.owner; declaration.paramsMut().push(parameter);
 			var contract = FeNativeCallContract(); contract.nonnullParameters.push(true); contract.resourceParameters.push(selected.owner); contract.recordSnapshot = projection;
-			if (!projection.byteField.isEmpty() || projection.strings.len > 0) {
+			if (!projection.byteField.isEmpty() || projection.strings.length > 0) {
 				Node maximum = self.node(NK_PARAM); maximum.name = "maximumBytes"; maximum.type = self.node(NK_TYPE_EXPR); maximum.type.base = "int"; declaration.paramsMut().push(maximum);
 				contract.nonnullParameters.push(false); contract.resourceParameters.push("");
 			}
@@ -4114,7 +4110,7 @@ class FeNativeDeclarationImporter {
 		Map<string, bool> generated = {};
 		Map<string, FeNativeRecordOutput> outputs = {};
 		for binding in bindings {
-			if (binding.ownedRecords.len == 0 && binding.recordInputs.len == 0 && binding.recordOutputs.len == 0) { continue; }
+			if (binding.ownedRecords.length == 0 && binding.recordInputs.length == 0 && binding.recordOutputs.length == 0) { continue; }
 			/* C++ owned records are scalar factory results, already copied by the opaque-owner projection; they never become record inputs. */
 			if (binding.language == "c++") { continue; }
 			self.module = binding.module;
@@ -4132,15 +4128,15 @@ class FeNativeDeclarationImporter {
 					string key = callback.record + "." + callback.field;
 					if (callbackFields.has(key)) {
 						var previous = callbackFields.get(key);
-						if (previous.interfaceName != callback.interfaceName || previous.contextFields.len != callback.contextFields.len) { self.fail("conflicting callback field projection"); }
-						for position in range(previous.contextFields.len) { if (previous.contextFields.get(position) != callback.contextFields.get(position)) { self.fail("conflicting callback field projection"); } }
+						if (previous.interfaceName != callback.interfaceName || previous.contextFields.length != callback.contextFields.length) { self.fail("conflicting callback field projection"); }
+						for position in range(previous.contextFields.length) { if (previous.contextFields.get(position) != callback.contextFields.get(position)) { self.fail("conflicting callback field projection"); } }
 					}
 					callbackFields.put(key, callback);
 				}
 			}
 			Vector<string> active = [];
 			for name in binding.ownedRecords { self.recordInput(binding, name, projections, objectFields, callbackFields, active); }
-			if (objectFields.len > 0) { self.fail("unknown projected object field"); }
+			if (objectFields.length > 0) { self.fail("unknown projected object field"); }
 			Vector<string> projectionNames = projections.keys();
 			projectionNames.sort();
 			for name in projectionNames {
@@ -4179,7 +4175,7 @@ class FeNativeDeclarationImporter {
 				if (contract.realtimeSafe) { self.fail("owning record input adapters are not realtime-safe"); }
 				Vector<string> selected = byFunction.get(name);
 				int found = 0;
-				for index in range(declaration.params().len) {
+				for index in range(declaration.params().length) {
 					Node parameter = declaration.params().get(index);
 					if (!selected.contains(parameter.name)) { contract.recordInputs.push(null); continue; }
 					found++;
@@ -4202,7 +4198,7 @@ class FeNativeDeclarationImporter {
 					contract.nonnullParameters.set(index, !original.isNullable);
 					contract.recordInputs.push(projection);
 				}
-				if (found != selected.len) { self.fail(f"{name}: record-inputs names an unknown parameter"); }
+				if (found != selected.length) { self.fail(f"{name}: record-inputs names an unknown parameter"); }
 			}
 			self.projectRecordOutputs(binding, projections, outputs);
 		}
@@ -4220,11 +4216,11 @@ class FeNativeDeclarationImporter {
 			functions.put(name, true);
 			FeNativeCallContract? contract = imported.callContract;
 			if (contract == null) { self.fail(f"internal compiler error: record-outputs function {name} has no call contract"); }
-			if (contract.variadicArguments.len > 0) { self.fail("record-outputs cannot combine a selected variadic-calls shape"); }
+			if (contract.variadicArguments.length > 0) { self.fail("record-outputs cannot combine a selected variadic-calls shape"); }
 			if (contract.transparentParameters.contains(true)) { self.fail("record-outputs cannot combine transparent-union parameters"); }
-			if (contract.callbacks.len > 0 || contract.realtimeSafe || !contract.resourceResult.isEmpty()) { self.fail("record-outputs cannot combine callbacks, realtime or a managed native result"); }
+			if (contract.callbacks.length > 0 || contract.realtimeSafe || !contract.resourceResult.isEmpty()) { self.fail("record-outputs cannot combine callbacks, realtime or a managed native result"); }
 			int index = -1;
-			for position in range(declaration.params().len) { if (declaration.params().get(position).name == parameterName) { index = position; } }
+			for position in range(declaration.params().length) { if (declaration.params().get(position).name == parameterName) { index = position; } }
 			if (index < 0) { self.fail("record-outputs names an unknown parameter"); }
 			Node original = declaration.params().get(index).type;
 			if (!projections.has(original.base) || original.pointerDepth != 1 || original.isConst || original.isArray) { self.fail("record-outputs requires a mutable pointer to an owned record"); }
@@ -4240,7 +4236,7 @@ class FeNativeDeclarationImporter {
 				resourceCount++;
 				if (!owned.contains(field.name)) { self.fail("owned-output-fields must declare every resource field exactly"); }
 			}
-			if (owned.len != resourceCount) { self.fail("owned-output-fields must declare every resource field exactly"); }
+			if (owned.length != resourceCount) { self.fail("owned-output-fields must declare every resource field exactly"); }
 			NativeNode layout = self.recordLayouts.get(binding.module + "\x1f" + original.base);
 			Map<string, NativeNode> nativeFields = {};
 			for field in layout.fields { nativeFields.put(field.name, field.fieldType); }
@@ -4286,7 +4282,7 @@ class FeNativeDeclarationImporter {
 			contract.nonnullReturn = false;
 			contract.readOnlyBorrows.remove(index);
 			contract.resourceParameters.remove(index);
-			if (contract.recordInputs.len > 0) { contract.recordInputs.remove(index); }
+			if (contract.recordInputs.length > 0) { contract.recordInputs.remove(index); }
 			contract.recordOutput = output;
 		}
 	}
@@ -4297,7 +4293,7 @@ class FeNativeDeclarationImporter {
 			var contract = imported.callContract;
 			for callback in contract.callbacks {
 				if (callback.field.isEmpty() || callback.realtime != null) { continue; }
-				if (callback.parameterIndex >= contract.recordInputs.len || contract.recordInputs.get(callback.parameterIndex) == null) { self.fail("callback fields require owned-records and record-inputs"); }
+				if (callback.parameterIndex >= contract.recordInputs.length || contract.recordInputs.get(callback.parameterIndex) == null) { self.fail("callback fields require owned-records and record-inputs"); }
 			}
 		}
 	}
@@ -4306,7 +4302,7 @@ class FeNativeDeclarationImporter {
 		Vector<string> result = [];
 		bool compileFlags = false;
 		for argument in arguments {
-			if (argument.equals("--")) { compileFlags = true; }
+			if (argument == "--") { compileFlags = true; }
 			if (!compileFlags && (argument.startsWith("--symbol=") || argument.startsWith("--record-path=") || argument.startsWith("--record-value="))) { continue; }
 			result.push(argument);
 		}
@@ -4326,10 +4322,10 @@ class FeNativeDeclarationImporter {
 		var paths = JSONValue.makeArray();
 		var records = JSONValue.makeArray();
 		for argument in arguments {
-			if (argument.equals("--")) { break; }
-			if (argument.startsWith("--symbol=")) { symbols.push(JSONValue.makeString(argument.substring(9, argument.length() - 9))); }
-			else if (argument.startsWith("--record-path=")) { paths.push(JSONValue.makeString(argument.substring(14, argument.length() - 14))); }
-			else if (argument.startsWith("--record-value=")) { records.push(JSONValue.makeString(argument.substring(15, argument.length() - 15))); }
+			if (argument == "--") { break; }
+			if (argument.startsWith("--symbol=")) { symbols.push(JSONValue.makeString(argument.substring(9, argument.length - 9))); }
+			else if (argument.startsWith("--record-path=")) { paths.push(JSONValue.makeString(argument.substring(14, argument.length - 14))); }
+			else if (argument.startsWith("--record-value=")) { records.push(JSONValue.makeString(argument.substring(15, argument.length - 15))); }
 		}
 		value.set("symbols", symbols);
 		value.set("record_paths", paths);
@@ -4343,14 +4339,14 @@ class FeNativeDeclarationImporter {
 		for member in groups.get(self.readerGroupKey(commands.get(index))) {
 			if (member < index) { continue; }
 			members.push(member);
-			if (members.len == 255) { break; }
+			if (members.length == 255) { break; }
 		}
 		return members;
 	}
 
 	private FeNativeHeaderRead readerRequest(string reader, Vector<Vector<string>> commands, Vector<int> members) {
 		var arguments = commands.get(members.get(0));
-		if (members.len == 1) { return FeNativeHeaderRead(reader, arguments); }
+		if (members.length == 1) { return FeNativeHeaderRead(reader, arguments); }
 		var selections = JSONValue.makeArray();
 		for member in members { selections.push(self.readerSelection(commands.get(member), Strings.fromInt(member))); }
 		var payload = JSONValue.makeObject();
@@ -4359,8 +4355,8 @@ class FeNativeDeclarationImporter {
 		Vector<string> batchArguments = ["--batch=-"];
 		batchArguments.extend(self.readerGroup(arguments));
 		var request = FeNativeHeaderRead(reader, batchArguments, payload.stringify());
-		request.maxStdoutBytes = members.len * 8388608;
-		request.timeoutMilliseconds = members.len * 300000;
+		request.maxStdoutBytes = members.length * 8388608;
+		request.timeoutMilliseconds = members.length * 300000;
 		return request;
 	}
 
@@ -4374,7 +4370,7 @@ class FeNativeDeclarationImporter {
 		Vector<string> identities = [];
 		Map<string, bool> selected = {};
 		var encoded = JSONValue.makeArray();
-		for index in range(commands.len) {
+		for index in range(commands.length) {
 			string identity = Strings.fromInt(index);
 			if (selected.has(identity)) { continue; }
 			var members = self.readerMembers(index, commands, groups);
@@ -4389,14 +4385,14 @@ class FeNativeDeclarationImporter {
 			for argument in request.argv() { arguments.push(JSONValue.makeString(argument)); }
 			group.set("arguments", arguments); encoded.push(group);
 		}
-		if (requests.len == 0) { return prepared; }
+		if (requests.length == 0) { return prepared; }
 		var document = JSONValue.makeObject();
 		document.set("schema", JSONValue.makeString("btrc.native-session-requests.v1"));
 		document.set("compact", JSONValue.makeBool(true));
 		document.set("cache_directory", JSONValue.makeString(directory));
 		document.set("groups", encoded);
 		string payload = document.stringify();
-		if (payload.length() > 8388608) { return prepared; }
+		if (payload.length > 8388608) { return prepared; }
 		try {
 			var control = FeNativeHeaderRead(reader, ["--prepare-native-session=-"], payload);
 			var batch = FeNativeHeaderBatch(); batch.append(control); self.headerReader(batch);
@@ -4404,23 +4400,23 @@ class FeNativeDeclarationImporter {
 			string? responseText = result.value;
 			if (responseText == null) { return prepared; }
 			var response = JSONValue.parse(responseText);
-			if (!response.isObject() || !response.get("schema").asString().equals("btrc.native-session-prepared.v1") || !response.get("runtime_stable").asBool()) { return prepared; }
-			if (!response.get("launcher").asString().equals(reader) || !response.get("eligible_launcher").asBool()) { return prepared; }
+			if (!response.isObject() || response.get("schema").asString() != "btrc.native-session-prepared.v1" || !response.get("runtime_stable").asBool()) { return prepared; }
+			if (response.get("launcher").asString() != reader || !response.get("eligible_launcher").asBool()) { return prepared; }
 			var rows = response.get("groups");
-			if (!rows.isArray() || rows.size() != requests.len) { return prepared; }
-			for index in range(requests.len) {
+			if (!rows.isArray() || rows.length != requests.length) { return prepared; }
+			for index in range(requests.length) {
 				var row = rows.at(index);
-				if (!row.isObject() || !row.get("id").asString().equals(identities.get(index))) { return new Map<string, FeNativeHeaderRead>(); }
+				if (!row.isObject() || row.get("id").asString() != identities.get(index)) { return {}; }
 			}
 
-			for index in range(requests.len) {
+			for index in range(requests.length) {
 				var row = rows.at(index);
 				if (!row.get("prepared").asBool() || !row.get("cache_eligible").asBool()) { continue; }
 				var request = requests.get(index); request.cacheDirectory = directory;
 				if (row.get("cache_hit").asBool()) { request.cachedResponse = row.get("response").stringify(); }
 				prepared.put(identities.get(index), request);
 			}
-		} catch (string error) { return new Map<string, FeNativeHeaderRead>(); }
+		} catch (string error) { return {}; }
 		return prepared;
 	}
 
@@ -4431,7 +4427,7 @@ class FeNativeDeclarationImporter {
 				var batch = FeNativeHeaderBatch();
 				/* No worker escapes this dispatch. Retain at most one bounded wave
 				 * of unread groups; failures are consumed in declaration order. */
-				for candidate in range(index, commands.len) {
+				for candidate in range(index, commands.length) {
 					string key = Strings.fromInt(candidate);
 					if (pending.has(key) || responses.has(key)) { continue; }
 					var members = self.readerMembers(candidate, commands, groups);
@@ -4446,12 +4442,12 @@ class FeNativeDeclarationImporter {
 			for member in members { pending.remove(Strings.fromInt(member)); }
 			string? resultText = result.value;
 			if (resultText == null) { self.fail(result.error); }
-			if (members.len == 1) { responses.put(identity, result); }
+			if (members.length == 1) { responses.put(identity, result); }
 			else {
 				Vector<string> identities = [];
 				for member in members { identities.push(Strings.fromInt(member)); }
 				var decoded = FeNativeHeaderCodec().decodeBatch(resultText, identities);
-				for position in range(members.len) { responses.put(identities.get(position), decoded.get(position)); }
+				for position in range(members.length) { responses.put(identities.get(position), decoded.get(position)); }
 			}
 		}
 		var result = responses.get(identity);
@@ -4472,10 +4468,10 @@ class FeNativeDeclarationImporter {
 		Vector<string> snapshotPaths = [];
 		for snapshot in binding.recordSnapshots {
 			for name in snapshot.fields.keys() { string path = snapshot.owner + "." + snapshot.fields.get(name); if (!snapshotPaths.contains(path)) { snapshotPaths.push(path); } }
-			for index in range(1, snapshot.bytePlane.len) { string path = snapshot.owner + "." + snapshot.bytePlane.get(index); if (!snapshotPaths.contains(path)) { snapshotPaths.push(path); } }
+			for index in range(1, snapshot.bytePlane.length) { string path = snapshot.owner + "." + snapshot.bytePlane.get(index); if (!snapshotPaths.contains(path)) { snapshotPaths.push(path); } }
 			for name in snapshot.strings.keys() { string path = snapshot.owner + "." + snapshot.strings.get(name); if (!snapshotPaths.contains(path)) { snapshotPaths.push(path); } }
-			for index in range(1, snapshot.byteSpan.len) { string path = snapshot.owner + "." + snapshot.byteSpan.get(index); if (!snapshotPaths.contains(path)) { snapshotPaths.push(path); } }
-			if (snapshot.guard.len > 0) { string path = snapshot.owner + "." + snapshot.guard.get(0); if (!snapshotPaths.contains(path)) { snapshotPaths.push(path); } }
+			for index in range(1, snapshot.byteSpan.length) { string path = snapshot.owner + "." + snapshot.byteSpan.get(index); if (!snapshotPaths.contains(path)) { snapshotPaths.push(path); } }
+			if (snapshot.guard.length > 0) { string path = snapshot.owner + "." + snapshot.guard.get(0); if (!snapshotPaths.contains(path)) { snapshotPaths.push(path); } }
 		}
 		/* A dispatched slot's path reads its table's layout without exporting the table itself. */
 		for resourceName in binding.resources.keys() {
@@ -4508,15 +4504,15 @@ class FeNativeDeclarationImporter {
 			if (!plan.target.row().objectiveC) { self.fail("Objective-C adapters require an Apple target"); }
 			arguments.extend(["-fblocks", "-fobjc-arc"]);
 		}
-		if (plan.target.operatingSystem.equals("linux")) { arguments.extend(["-isystem", PathTools.join(sysroot, "usr/include")]); }
+		if (plan.target.operatingSystem == "linux") { arguments.extend(["-isystem", PathTools.join(sysroot, "usr/include")]); }
 		// A zig MinGW sysroot keeps the Windows SDK headers where its
 		// validation found windows.h (FeNativeSysroot.validate).
-		else if (plan.target.operatingSystem.equals("windows")) { arguments.extend(["-isystem", PathTools.join(PathTools.join(sysroot, "include"), "any-windows-any")]); }
+		else if (plan.target.operatingSystem == "windows") { arguments.extend(["-isystem", PathTools.join(PathTools.join(sysroot, "include"), "any-windows-any")]); }
 		if (binding.language == "c++") { for directory in self.cxxToolchainIncludes(binding.standard, target, sysroot) { arguments.extend(["-isystem", directory]); } }
 		for declaration in plan.declarations {
 			if (!declaration.selectedFor(plan.target)) { continue; }
-			if (declaration.kind.equals("include-directory")) { arguments.extend(["-I", declaration.value]); }
-			if (declaration.kind.equals("define")) { arguments.push("-D" + declaration.value + (declaration.detail.isEmpty() ? "" : "=" + declaration.detail)); }
+			if (declaration.kind == "include-directory") { arguments.extend(["-I", declaration.value]); }
+			if (declaration.kind == "define") { arguments.push("-D" + declaration.value + (declaration.detail.isEmpty() ? "" : "=" + declaration.detail)); }
 		}
 		return arguments;
 	}
@@ -4531,9 +4527,9 @@ class FeNativeDeclarationImporter {
 	 * fixed by its digest, so it is decoded only when a compile runs. */
 	public void prepare(FeNativeLinkPlan plan, bool useCache = false) {
 		Vector<FeNativeBinding> bindings = plan.bindingImports();
-		if (bindings.len == 0) { return; }
+		if (bindings.length == 0) { return; }
 		for binding in bindings {
-			if (binding.packageName == "btrc_stdlib_com" && binding.language == "c" && PathTools.basename(binding.header) == "COM.h") { self.comRuntime = true; }
+			if (binding.packageName == "btrc_stdlib_interop_com" && binding.language == "c" && PathTools.basename(binding.header) == "COM.h") { self.comRuntime = true; }
 			for key in binding.callbacks.keys() {
 				var callback = binding.callbacks.get(key);
 				if (!callback.slotGetter.isEmpty()) {
@@ -4546,7 +4542,7 @@ class FeNativeDeclarationImporter {
 					/* Scoped admission preserves outbound instance dispatch. Unsupported
 					 * class overrides stay hidden until the scoped constructor rejects them. */
 					string initializer = Strings.split(key, ".").get(0);
-					for method in callback.overrides { if (method != initializer && (callback.superBefore.len == 0 || !method.startsWith("-["))) { self.callbackOperations.put(method, true); } }
+					for method in callback.overrides { if (method != initializer && (callback.superBefore.length == 0 || !method.startsWith("-["))) { self.callbackOperations.put(method, true); } }
 				} else if (!callback.unregister.isEmpty()) { self.callbackOperations.put(callback.unregister, true); }
 				var realtime = callback.realtime;
 				if (realtime != null) { for method in realtime.operations.keys() { self.callbackOperations.put(Strings.split(realtime.operations.get(method), ".").get(0), true); } }
@@ -4583,7 +4579,7 @@ class FeNativeDeclarationImporter {
 		}
 		Vector<FeNativeBinding> allBindings = bindings;
 		bindings = headerBindings;
-		for index in range(bindings.len) {
+		for index in range(bindings.length) {
 			var binding = bindings.get(index);
 			self.module = binding.module;
 			if (binding.language != "c" && binding.language != "objective-c" && binding.language != "c++") { self.fail("Objective-C++ call adapters are not implemented"); }
@@ -4595,10 +4591,10 @@ class FeNativeDeclarationImporter {
 			groups.get(key).push(index);
 		}
 
-		Map<string, FeNativeHeaderRead> prepared = useCache ? self.prepareReaders(reader, commands, groups) : new Map<string, FeNativeHeaderRead>();
+		Map<string, FeNativeHeaderRead> prepared = useCache ? self.prepareReaders(reader, commands, groups) : {};
 		BtrccPhaseTimer.mark("n-prepare");
 
-		for index in range(bindings.len) {
+		for index in range(bindings.length) {
 			var binding = bindings.get(index);
 			self.module = binding.module;
 			string response = self.readHeader(index, reader, commands, groups, prepared, pending, responses);
@@ -4630,7 +4626,7 @@ class FeNativeDeclarationImporter {
 		if (classpath.isEmpty()) { self.fail("Java bindings require BTRC_JAVA_CLASSPATH"); }
 		string runtime = "";
 		for candidate in bindings {
-			if (runtime.isEmpty() && (candidate.packageName == "btrc_stdlib_java" || candidate.packageName == "btrc_java_host") && candidate.language == "c" && PathTools.basename(candidate.header) == "JNI.h") { runtime = candidate.header; }
+			if (runtime.isEmpty() && (candidate.packageName == "btrc_stdlib_interop_java" || candidate.packageName == "btrc_java_host") && candidate.language == "c" && PathTools.basename(candidate.header) == "JNI.h") { runtime = candidate.header; }
 		}
 		if (runtime.isEmpty()) { self.fail("Java bindings require import Library.Java.JavaVirtualMachine on Android or JavaHost.JavaVirtualMachine on desktop"); }
 		if (self.headerReader == null) { self.fail("SDK header scanning is unavailable in this compiler host build"); }
@@ -4664,7 +4660,7 @@ class FeNativeDeclarationImporter {
 
 	private string javaSimpleName(string binaryName) {
 		var parts = Strings.split(binaryName, "/");
-		return parts.get(parts.len - 1);
+		return parts.get(parts.length - 1);
 	}
 
 	/* Each selected class is an abstract unique owner of one JNI global reference. */
@@ -4882,7 +4878,7 @@ class FeNativeDeclarationImporter {
 			if (declaration.kind == NNK_NATIVE_JAVA_METHOD) {
 				Vector<string> kinds = [];
 				Vector<Node> parameters = [];
-				for index in range(declaration.signature.parameters.len) {
+				for index in range(declaration.signature.parameters.length) {
 					Vector<Node> projectedType = [];
 					kinds.push(self.javaValue(declaration.signature.parameters.get(index), declaration.name, classes, projectedType));
 					Node parameter = self.node(NK_PARAM);
@@ -4912,7 +4908,7 @@ class FeNativeDeclarationImporter {
 				parameter.type = self.javaType(valueType.get(0).base, valueType.get(0).isNullable);
 				Vector<Node> setterParameters = [parameter];
 				Vector<string> setterKinds = [kind];
-				string setter = "set" + field.substring(0, 1).toUpper() + field.substring(1, field.length() - 1);
+				string setter = "set" + field.substring(0, 1).toUpper() + field.substring(1, field.length - 1);
 				self.addJavaMember(owner, names, declaration, ownerClass, "setter", setter, access, setterKinds, "V", self.javaType("void", false), setterParameters, field, executor);
 			}
 		}
@@ -4945,12 +4941,12 @@ class FeNativeDeclarationImporter {
 				Vector<int> writable = [];
 				for entry in natives.writableArrays {
 					int split = entry.lastIndexOf(".argument");
-					if (entry.substring(0, split) == method) { writable.push(Strings.toInt(entry.substring(split + 9, entry.length() - split - 9))); }
+					if (entry.substring(0, split) == method) { writable.push(Strings.toInt(entry.substring(split + 9, entry.length - split - 9))); }
 				}
 				writable.sortBy((int left, int right) => left < right);
 				Vector<string> kinds = [];
 				Vector<Node> parameters = [];
-				for index in range(declaration.signature.parameters.len) {
+				for index in range(declaration.signature.parameters.length) {
 					Vector<Node> projectedType = [];
 					kinds.push(self.javaValue(declaration.signature.parameters.get(index), symbol, classes, projectedType, false, writable.contains(index) ? 1 : 0));
 					Node parameter = self.node(NK_PARAM);
@@ -4959,7 +4955,7 @@ class FeNativeDeclarationImporter {
 					parameters.push(parameter);
 				}
 				for position in writable {
-					if (position >= kinds.len || !kinds.get(position).startsWith("[")) { self.fail(f"Java natives {symbol}: argument{position} is not a primitive array parameter, so writable-arrays cannot name it"); }
+					if (position >= kinds.length || !kinds.get(position).startsWith("[")) { self.fail(f"Java natives {symbol}: argument{position} is not a primitive array parameter, so writable-arrays cannot name it"); }
 				}
 				Vector<Node> returnType = [];
 				string result = self.javaValue(declaration.signature.returnType, symbol, classes, returnType, true);
@@ -5020,26 +5016,26 @@ class FeNativeDeclarationImporter {
 		for binding in self.pendingJavaBindings {
 			for options in binding.javaClasses { executors.put(options.className, options.executor); }
 		}
-		for index in range(self.pendingJavaBindings.len) {
+		for index in range(self.pendingJavaBindings.length) {
 			self.module = self.pendingJavaBindings.get(index).module;
 			NativeNode document = FeNativeHeaderCodec().decode(self.pendingJavaResponses.get(index), target);
 			documents.push(document);
 			self.projectJavaClasses(document, classes, declarations, simpleNames);
 		}
 
-		for index in range(documents.len) {
+		for index in range(documents.length) {
 			self.module = self.pendingJavaBindings.get(index).module;
 			for options in self.pendingJavaBindings.get(index).javaClasses {
 				if (options.weak) { self.projectJavaWeak(options.className, classes, declarations); }
 			}
 		}
 
-		for index in range(documents.len) {
+		for index in range(documents.length) {
 			self.module = self.pendingJavaBindings.get(index).module;
 			self.projectJavaMembers(documents.get(index), classes, declarations, self.pendingJavaBindings.get(index).symbols, executors);
 		}
 
-		for index in range(documents.len) {
+		for index in range(documents.length) {
 			self.module = self.pendingJavaBindings.get(index).module;
 			self.projectJavaNatives(self.pendingJavaBindings.get(index), documents.get(index), classes, declarations);
 		}
@@ -5053,10 +5049,10 @@ class FeNativeDeclarationImporter {
 	/* The prepared bindings' declarations, decoded and imported once. */
 	public Vector<FeNativeImportedDeclaration> complete() {
 		Vector<FeNativeBinding> bindings = self.pendingBindings;
-		if (bindings.len == 0 && self.pendingJavaBindings.len == 0) { return self.declarations; }
+		if (bindings.length == 0 && self.pendingJavaBindings.length == 0) { return self.declarations; }
 		self.pendingBindings = [];
 		string target = self.pendingTarget;
-		for index in range(bindings.len) {
+		for index in range(bindings.length) {
 			var binding = bindings.get(index);
 			self.staticGlobals = {};
 			for name in binding.staticGlobals { self.staticGlobals.put(name, true); }
@@ -5088,7 +5084,7 @@ class FeNativeDeclarationImporter {
 			self.layouts = {};
 			for layout in decoded.records {
 				string identity = self.layoutIdentity(layout);
-				if (self.layoutIdentities.has(layout.identity) && !self.layoutIdentities.get(layout.identity).equals(identity)) { self.fail(f"conflicting native layout '{layout.name}'"); }
+				if (self.layoutIdentities.has(layout.identity) && self.layoutIdentities.get(layout.identity) != identity) { self.fail(f"conflicting native layout '{layout.name}'"); }
 				self.layoutIdentities.put(layout.identity, identity);
 				self.layouts.put(layout.identity, layout);
 			}
@@ -5101,21 +5097,21 @@ class FeNativeDeclarationImporter {
 			self.projectDispatchTables(binding);
 			self.projectComSinks(binding);
 			self.projectRecordSnapshots(binding);
-			if (self.statusResults.len > 0) { self.fail("status-results names an unknown dispatched method"); }
-			if (self.copiedOutputs.len > 0) { self.fail("copied-outputs names an unknown dispatched method parameter"); }
+			if (self.statusResults.length > 0) { self.fail("status-results names an unknown dispatched method"); }
+			if (self.copiedOutputs.length > 0) { self.fail("copied-outputs names an unknown dispatched method parameter"); }
 			for key in self.errorOutputs.keys() { self.fail(f"error-outputs names an unknown Objective-C method parameter: {key}"); }
-			if (self.borrows.len > 0) { self.fail("read-only-borrows names unknown function parameter"); }
-			if (self.realtime.len > 0) { self.fail("realtime-safe names a non-function declaration"); }
-			if (self.variadicCalls.len > 0) { self.fail("variadic-calls names an unknown function or parameter"); }
-			if (self.ownedResults.len > 0 || self.resourceBorrows.len > 0 || self.borrowedResults.len > 0 || self.ownedOutputs.len > 0 || self.outputOffsets.len > 0 || self.copiedResults.len > 0 || self.initializers.len > 0 || self.copiedInputs.len > 0) { self.fail("resource ownership names an unknown or non-resource result/parameter"); }
-			if (self.staticGlobals.len > 0) { self.fail("static-globals names a non-resource-global declaration"); }
-			if (self.resourceParameters.len > 0 || self.resourceResults.len > 0) { self.fail("resource projections name an unknown native position"); }
-			if (self.callbacks.len > 0) { self.fail("callbacks names an unknown function parameter"); }
-			if (self.mainThreadGlobals.len > 0) { self.fail("main-thread-globals names a non-object-global declaration"); }
+			if (self.borrows.length > 0) { self.fail("read-only-borrows names unknown function parameter"); }
+			if (self.realtime.length > 0) { self.fail("realtime-safe names a non-function declaration"); }
+			if (self.variadicCalls.length > 0) { self.fail("variadic-calls names an unknown function or parameter"); }
+			if (self.ownedResults.length > 0 || self.resourceBorrows.length > 0 || self.borrowedResults.length > 0 || self.ownedOutputs.length > 0 || self.outputOffsets.length > 0 || self.copiedResults.length > 0 || self.initializers.length > 0 || self.copiedInputs.length > 0) { self.fail("resource ownership names an unknown or non-resource result/parameter"); }
+			if (self.staticGlobals.length > 0) { self.fail("static-globals names a non-resource-global declaration"); }
+			if (self.resourceParameters.length > 0 || self.resourceResults.length > 0) { self.fail("resource projections name an unknown native position"); }
+			if (self.callbacks.length > 0) { self.fail("callbacks names an unknown function parameter"); }
+			if (self.mainThreadGlobals.length > 0) { self.fail("main-thread-globals names a non-object-global declaration"); }
 			for identity in self.stringViews.keys() { if (!self.usedStringViews.has(identity)) { self.fail("string-views requires a mapped C one-shot callback argument"); } }
 		}
 		self.pendingResponses = [];
-		if (self.pendingJavaBindings.len > 0) { self.completeJavaBindings(target); }
+		if (self.pendingJavaBindings.length > 0) { self.completeJavaBindings(target); }
 		BtrccPhaseTimer.mark("n-import");
 		for imported in self.declarations { if (self.resourceOperations.has(imported.declaration.name)) { self.fail("resource lifetime operations are reserved across native bindings"); } }
 		for handle in self.unmanagedOwners.keys() {
@@ -5176,8 +5172,8 @@ class FeNativeHeaderCodec {
 	private string decimal(JSONValue value, bool signedValue = false) {
 		string result = self.text(value);
 		int start = signedValue && result.startsWith("-") ? 1 : 0;
-		if (start == result.length() || (result[start] == '0' && (start != 0 || result.length() != 1))) { self.fail("expected canonical native decimal text"); }
-		for index in range(start, result.length()) {
+		if (start == result.length || (result[start] == '0' && (start != 0 || result.length != 1))) { self.fail("expected canonical native decimal text"); }
+		for index in range(start, result.length) {
 			if (!Strings.isDigit(result[index])) { self.fail("expected canonical native decimal text"); }
 		}
 		return result;
@@ -5185,7 +5181,7 @@ class FeNativeHeaderCodec {
 
 	private unsigned long long layoutInteger(string value) {
 		unsigned long long result = 0ULL;
-		for index in range(value.length()) {
+		for index in range(value.length) {
 			unsigned long long digit = (unsigned long long)(value[index] - '0');
 			if (result > (18446744073709551615ULL - digit) / 10ULL) { self.fail("native layout exceeds uint64"); }
 			result = result * 10ULL + digit;
@@ -5202,8 +5198,8 @@ class FeNativeHeaderCodec {
 	 * the codec, decides which ones it has qualified. */
 	private string convention(JSONValue value) {
 		string result = self.text(value);
-		bool spelled = result.length() > 0 && result[0] >= 'a' && result[0] <= 'z';
-		for index in range(result.length()) {
+		bool spelled = result.length > 0 && result[0] >= 'a' && result[0] <= 'z';
+		for index in range(result.length) {
 			char character = result[index];
 			if (!((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '_')) { spelled = false; }
 		}
@@ -5250,12 +5246,12 @@ class FeNativeHeaderCodec {
 		string common = "kind,const,volatile,restrict,nullability";
 		var result = NativeNode();
 		result.qualifiers = self.qualifiers(value);
-		if (kind.equals("builtin")) {
+		if (kind == "builtin") {
 			self.fields(value, common + ",name", "bits,alignment_bits,signed");
 			result.kind = NNK_NATIVE_BUILTIN;
 			result.name = self.text(value.get("name"));
 			result.signedness = "not_integer";
-			if (result.name.equals("void")) {
+			if (result.name == "void") {
 				if (value.has("bits") || value.has("alignment_bits") || value.has("signed")) { self.fail("void must not have native storage or signedness"); }
 			} else {
 				result.bits = self.integer(value.get("bits"));
@@ -5263,16 +5259,16 @@ class FeNativeHeaderCodec {
 				if (result.bits == 0 || result.alignmentBitsInt == 0) { self.fail("native scalar storage must be positive"); }
 				if (value.has("signed")) { result.signedness = self.boolean(value.get("signed")) ? "signed" : "unsigned"; }
 			}
-		} else if (kind.equals("pointer")) {
+		} else if (kind == "pointer") {
 			self.fields(value, common + ",pointee");
 			result.kind = NNK_NATIVE_POINTER;
 			result.pointee = self.type(value.get("pointee"));
-		} else if (kind.equals("typedef")) {
+		} else if (kind == "typedef") {
 			self.fields(value, common + ",name,underlying");
 			result.kind = NNK_NATIVE_ALIAS;
 			result.name = self.text(value.get("name"));
 			result.underlying = self.type(value.get("underlying"));
-		} else if (kind.equals("record")) {
+		} else if (kind == "record") {
 			self.fields(value, common + ",name,tag_name,identity,record_kind,complete,opaque");
 			result.kind = NNK_NATIVE_RECORD_TYPE;
 			result.recordKind = self.choice(value.get("record_kind"), "struct,union");
@@ -5282,29 +5278,29 @@ class FeNativeHeaderCodec {
 			result.complete = self.boolean(value.get("complete"));
 			result.opaque = self.boolean(value.get("opaque"));
 			if (!result.opaque && !result.complete) { self.fail("incomplete native record used by value"); }
-		} else if (kind.equals("enum")) {
+		} else if (kind == "enum") {
 			self.fields(value, common + ",name,identity,underlying");
 			result.kind = NNK_NATIVE_ENUM_TYPE;
 			result.name = self.text(value.get("name"), true);
 			result.identity = self.text(value.get("identity"));
 			result.underlying = self.type(value.get("underlying"));
-		} else if (kind.equals("function")) {
+		} else if (kind == "function") {
 			self.fields(value, common + ",return_type,parameters,variadic,calling_convention");
 			result.kind = NNK_NATIVE_FUNCTION_TYPE;
 			result.returnType = self.type(value.get("return_type"));
 			for parameter in self.array(value.get("parameters")) { result.parameters.push(self.type(parameter)); }
 			result.variadic = self.boolean(value.get("variadic"));
 			result.callingConvention = self.convention(value.get("calling_convention"));
-		} else if (kind.equals("array")) {
+		} else if (kind == "array") {
 			self.fields(value, common + ",element,count");
 			result.kind = NNK_NATIVE_ARRAY_TYPE;
 			result.element = self.type(value.get("element"));
 			if (!value.get("count").isNull()) { result.count = self.decimal(value.get("count")); }
-		} else if (kind.equals("qualified")) {
+		} else if (kind == "qualified") {
 			self.fields(value, common + ",underlying");
 			result.kind = NNK_NATIVE_QUALIFIED_TYPE;
 			result.underlying = self.type(value.get("underlying"));
-		} else if (kind.equals("objc_object")) {
+		} else if (kind == "objc_object") {
 			self.fields(value, common + ",name,identity,class_object,protocols,type_arguments");
 			result.kind = NNK_NATIVE_OBJECTIVE_C_OBJECT;
 			result.name = self.text(value.get("name"), true);
@@ -5317,20 +5313,20 @@ class FeNativeHeaderCodec {
 				result.protocols.push(name);
 			}
 			for argument in self.array(value.get("type_arguments")) { result.typeArguments.push(self.type(argument)); }
-		} else if (kind.equals("objc_block")) {
+		} else if (kind == "objc_block") {
 			self.fields(value, common + ",signature");
 			result.kind = NNK_NATIVE_OBJECTIVE_C_BLOCK;
 			result.signature = self.type(value.get("signature"));
 			NativeNode signatureType = result.signature;
 			while (signatureType.kind == NNK_NATIVE_ALIAS || signatureType.kind == NNK_NATIVE_QUALIFIED_TYPE) { signatureType = signatureType.underlying; }
 			if (signatureType.kind != NNK_NATIVE_FUNCTION_TYPE) { self.fail("Objective-C block requires a function signature"); }
-		} else if (kind.equals("java_object")) {
+		} else if (kind == "java_object") {
 			self.fields(value, common + ",name,binary_name");
 			result.kind = NNK_NATIVE_JAVA_OBJECT;
 			result.name = self.text(value.get("name"));
 			result.binaryName = self.text(value.get("binary_name"));
 			if (result.binaryName != result.name.replace(".", "/")) { self.fail("Java object name does not match its binary name"); }
-		} else if (kind.equals("java_array")) {
+		} else if (kind == "java_array") {
 			self.fields(value, common + ",element");
 			result.kind = NNK_NATIVE_JAVA_ARRAY;
 			result.element = self.type(value.get("element"));
@@ -5341,18 +5337,18 @@ class FeNativeHeaderCodec {
 	private NativeNode declaration(JSONValue value) {
 		string kind = self.text(value.get("kind"));
 		string required = "kind,name,type";
-		if (kind.equals("function")) { required = required + ",link_name,returned_ownership,parameter_semantics"; }
-		else if (kind.equals("cxx_class")) { required = required + ",default_constructor,public_destructor,trivially_copyable,trivially_destructible"; }
-		else if (kind.equals("cxx_method")) { required = required + ",identity,owner,receiver,method_name,parameter_semantics,const_method"; }
-		else if (kind.equals("objc_method")) { required = required + ",identity,owner,receiver,selector,class_method,returned_ownership,parameter_semantics,method_family,consumes_self,related_result,returns_inner_pointer"; }
-		else if (kind.equals("pointer_constant")) { required = required + ",pointer_bits,value"; }
-		else if (kind.equals("enum_constant") || kind.equals("string_constant")) { required = required + ",value"; }
-		else if (kind.equals("global")) { required = required + ",read_only"; }
-		else if (kind.equals("java_class")) { required = required + ",identity,binary_name,super_name,super_interfaces,interface_class,abstract_class,complete"; }
-		else if (kind.equals("java_method")) { required = required + ",identity,owner,method_name,descriptor,static_member,constructor,native_method"; }
-		else if (kind.equals("java_field")) { required = required + ",identity,owner,field_name,descriptor,static_member,read_only"; }
-		else if (!kind.equals("typedef") && !kind.equals("record")) { self.fail(f"unsupported native declaration '{kind}'"); }
-		self.fields(value, required, kind.equals("objc_method") ? "source,line,column,protocol_owner,optional,designated_initializer,requires_super" : (kind.equals("enum_constant") ? "source,line,column,enum_identity" : "source,line,column"));
+		if (kind == "function") { required = required + ",link_name,returned_ownership,parameter_semantics"; }
+		else if (kind == "cxx_class") { required = required + ",default_constructor,public_destructor,trivially_copyable,trivially_destructible"; }
+		else if (kind == "cxx_method") { required = required + ",identity,owner,receiver,method_name,parameter_semantics,const_method"; }
+		else if (kind == "objc_method") { required = required + ",identity,owner,receiver,selector,class_method,returned_ownership,parameter_semantics,method_family,consumes_self,related_result,returns_inner_pointer"; }
+		else if (kind == "pointer_constant") { required = required + ",pointer_bits,value"; }
+		else if (kind == "enum_constant" || kind == "string_constant") { required = required + ",value"; }
+		else if (kind == "global") { required = required + ",read_only"; }
+		else if (kind == "java_class") { required = required + ",identity,binary_name,super_name,super_interfaces,interface_class,abstract_class,complete"; }
+		else if (kind == "java_method") { required = required + ",identity,owner,method_name,descriptor,static_member,constructor,native_method"; }
+		else if (kind == "java_field") { required = required + ",identity,owner,field_name,descriptor,static_member,read_only"; }
+		else if (kind != "typedef" && kind != "record") { self.fail(f"unsupported native declaration '{kind}'"); }
+		self.fields(value, required, kind == "objc_method" ? "source,line,column,protocol_owner,optional,designated_initializer,requires_super" : (kind == "enum_constant" ? "source,line,column,enum_identity" : "source,line,column"));
 		var result = NativeNode();
 		result.name = self.text(value.get("name"));
 		if (value.has("source")) { result.sourceFile = self.text(value.get("source"), true); }
@@ -5363,21 +5359,21 @@ class FeNativeHeaderCodec {
 			self.javaDeclaration(kind, value, result, nativeType);
 			return result;
 		}
-		if (kind.equals("cxx_class")) {
+		if (kind == "cxx_class") {
 			if (nativeType.kind != NNK_NATIVE_RECORD_TYPE || !nativeType.complete || nativeType.name != result.name) { self.fail("C++ class requires its complete SDK record identity"); }
 			result.kind = NNK_NATIVE_CXX_CLASS; result.recordType = nativeType;
 			result.defaultConstructor = self.boolean(value.get("default_constructor"));
 			result.publicDestructor = self.boolean(value.get("public_destructor"));
 			result.triviallyCopyable = self.boolean(value.get("trivially_copyable"));
 			result.triviallyDestructible = self.boolean(value.get("trivially_destructible"));
-		} else if (kind.equals("function") || kind.equals("objc_method") || kind.equals("cxx_method")) {
-			result.kind = kind.equals("function") ? NNK_NATIVE_FUNCTION : NNK_NATIVE_OBJECTIVE_C_METHOD;
+		} else if (kind == "function" || kind == "objc_method" || kind == "cxx_method") {
+			result.kind = kind == "function" ? NNK_NATIVE_FUNCTION : NNK_NATIVE_OBJECTIVE_C_METHOD;
 			result.signature = nativeType;
-			if (kind.equals("function")) { result.linkName = self.text(value.get("link_name")); }
-			if (!kind.equals("cxx_method")) { result.returnedOwnership = self.choice(value.get("returned_ownership"), "unspecified,cf_retained,cf_not_retained,ns_retained,ns_not_retained,ns_autoreleased"); }
+			if (kind == "function") { result.linkName = self.text(value.get("link_name")); }
+			if (kind != "cxx_method") { result.returnedOwnership = self.choice(value.get("returned_ownership"), "unspecified,cf_retained,cf_not_retained,ns_retained,ns_not_retained,ns_autoreleased"); }
 			for parameter in self.array(value.get("parameter_semantics")) { result.parameterSemantics.push(self.parameterSemantics(parameter)); }
-			if (nativeType.kind != NNK_NATIVE_FUNCTION_TYPE || result.parameterSemantics.len != nativeType.parameters.len) { self.fail("native function semantics do not match its signature"); }
-			if (kind.equals("cxx_method")) {
+			if (nativeType.kind != NNK_NATIVE_FUNCTION_TYPE || result.parameterSemantics.length != nativeType.parameters.length) { self.fail("native function semantics do not match its signature"); }
+			if (kind == "cxx_method") {
 				result.kind = NNK_NATIVE_CXX_METHOD;
 				result.identity = self.text(value.get("identity")); result.owner = self.text(value.get("owner"));
 				result.receiver = self.text(value.get("receiver")); result.methodName = self.text(value.get("method_name"));
@@ -5388,9 +5384,9 @@ class FeNativeHeaderCodec {
 					if (!((character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || character == '_' || (index > 0 && character >= '0' && character <= '9'))) { identifier = false; }
 					index++;
 				}
-				if ((result.name != f"{result.receiver}::{result.methodName}" && result.name != f"{result.receiver}::{result.methodName}()") || !identifier || nativeType.variadic || (result.name.endsWith("()") && result.parameterSemantics.len > 0)) { self.fail("C++ method must match its receiver and fixed signature"); }
+				if ((result.name != f"{result.receiver}::{result.methodName}" && result.name != f"{result.receiver}::{result.methodName}()") || !identifier || nativeType.variadic || (result.name.endsWith("()") && result.parameterSemantics.length > 0)) { self.fail("C++ method must match its receiver and fixed signature"); }
 			}
-			if (kind.equals("objc_method")) {
+			if (kind == "objc_method") {
 				result.identity = self.text(value.get("identity"));
 				result.owner = self.text(value.get("owner"));
 				result.receiver = self.text(value.get("receiver"));
@@ -5406,20 +5402,20 @@ class FeNativeHeaderCodec {
 				string prefix = result.classMethod ? "+" : "-";
 				int arguments = 0;
 				for character in result.selector { if (character == ':') { arguments++; } }
-				if (!result.name.equals(f"{prefix}[{result.receiver} {result.selector}]") || arguments != result.parameterSemantics.len) { self.fail("Objective-C selector does not match its receiver or signature"); }
+				if (result.name != f"{prefix}[{result.receiver} {result.selector}]" || arguments != result.parameterSemantics.length) { self.fail("Objective-C selector does not match its receiver or signature"); }
 				result.methodFamily = self.choice(value.get("method_family"), "none,alloc,init,initialize,copy,mutable_copy,new,autorelease,dealloc,finalize,release,retain,retain_count,self,perform_selector");
 				result.consumesSelf = self.boolean(value.get("consumes_self"));
 				result.relatedResult = self.boolean(value.get("related_result"));
 				result.returnsInnerPointer = self.boolean(value.get("returns_inner_pointer"));
 			}
-		} else if (kind.equals("typedef")) {
+		} else if (kind == "typedef") {
 			result.kind = NNK_NATIVE_TYPEDEF;
 			result.underlying = nativeType;
-		} else if (kind.equals("global")) {
+		} else if (kind == "global") {
 			result.kind = NNK_NATIVE_GLOBAL;
 			result.valueType = nativeType;
 			result.readOnly = self.boolean(value.get("read_only"));
-		} else if (kind.equals("pointer_constant")) {
+		} else if (kind == "pointer_constant") {
 			NativeNode pointer = nativeType;
 			while (pointer.kind == NNK_NATIVE_ALIAS || pointer.kind == NNK_NATIVE_QUALIFIED_TYPE) { pointer = pointer.underlying; }
 			if (pointer.kind != NNK_NATIVE_POINTER) { self.fail("native pointer constant requires an object or void pointer"); }
@@ -5432,12 +5428,12 @@ class FeNativeHeaderCodec {
 			result.decimalValue = self.decimal(value.get("value"));
 			if (result.pointerBits != 32 && result.pointerBits != 64) { self.fail("native pointer constant value exceeds its supported target width"); }
 			string maximum = result.pointerBits == 32 ? "4294967295" : "18446744073709551615";
-			if (result.decimalValue.length() > maximum.length() || (result.decimalValue.length() == maximum.length() && Strings.lessThan(maximum, result.decimalValue))) { self.fail("native pointer constant value exceeds its supported target width"); }
-		} else if (kind.equals("string_constant")) {
+			if (result.decimalValue.length > maximum.length || (result.decimalValue.length == maximum.length && Strings.lessThan(maximum, result.decimalValue))) { self.fail("native pointer constant value exceeds its supported target width"); }
+		} else if (kind == "string_constant") {
 			result.kind = NNK_NATIVE_STRING_CONSTANT;
 			result.valueType = nativeType;
 			result.stringValue = self.text(value.get("value"), true);
-		} else if (kind.equals("enum_constant")) {
+		} else if (kind == "enum_constant") {
 			result.kind = NNK_NATIVE_CONSTANT;
 			result.valueType = nativeType;
 			result.decimalValue = self.decimal(value.get("value"), true);
@@ -5466,8 +5462,8 @@ class FeNativeHeaderCodec {
 			field.fieldType = self.type(entry.get("type"));
 			for parameter in self.array(entry.get("callback_parameters")) { field.callbackParameters.push(self.parameterSemantics(parameter)); }
 			NativeNode? slotSignature = self.callbackSignature(field.fieldType);
-			int slotCount = slotSignature == null ? 0 : slotSignature.parameters.len;
-			if (field.callbackParameters.len != slotCount) { self.fail("native callback parameters do not match the field's function type"); }
+			int slotCount = slotSignature == null ? 0 : slotSignature.parameters.length;
+			if (field.callbackParameters.length != slotCount) { self.fail("native callback parameters do not match the field's function type"); }
 			field.offsetBits = self.decimal(entry.get("offset_bits"));
 			field.isAnonymous = self.boolean(entry.get("anonymous"));
 			field.isBitfield = entry.has("width_bits");
@@ -5479,14 +5475,14 @@ class FeNativeHeaderCodec {
 		}
 		// Present only on a GNU transparent union, and then only as true.
 		result.transparentUnion = value.has("transparent_union");
-		if (result.transparentUnion && (!self.boolean(value.get("transparent_union")) || result.recordKind != "union" || result.fields.len == 0)) { self.fail("a transparent native record must be a union with members"); }
+		if (result.transparentUnion && (!self.boolean(value.get("transparent_union")) || result.recordKind != "union" || result.fields.length == 0)) { self.fail("a transparent native record must be a union with members"); }
 		return result;
 	}
 
 	/* A class-file declaration: its identity is a JVM descriptor or the smali
 	 * member form Lpkg/C;->name(D)R. */
 	private void javaDeclaration(string kind, JSONValue value, NativeNode result, NativeNode nativeType) {
-		if (kind.equals("java_class")) {
+		if (kind == "java_class") {
 			result.kind = NNK_NATIVE_JAVA_CLASS;
 			result.identity = self.text(value.get("identity"));
 			result.binaryName = self.text(value.get("binary_name"));
@@ -5502,7 +5498,7 @@ class FeNativeHeaderCodec {
 		result.owner = self.text(value.get("owner"));
 		result.descriptor = self.text(value.get("descriptor"));
 		string ownerPath = result.owner.replace(".", "/");
-		if (kind.equals("java_method")) {
+		if (kind == "java_method") {
 			result.kind = NNK_NATIVE_JAVA_METHOD;
 			result.methodName = self.text(value.get("method_name"));
 			result.signature = nativeType;
@@ -5577,7 +5573,7 @@ class FeNativeHeaderCodec {
 
 	private JSONValue document(string source) {
 		/* Library.JSON strings are NUL-terminated. Reject an escaped NUL before it can disappear. */
-		int length = source.length();
+		int length = source.length;
 		for index in range(length) {
 			if (source[index] == '\\') {
 				if (length - index > 5 && source[index + 1] == 'u' && source[index + 2] == '0' && source[index + 3] == '0' && source[index + 4] == '0' && source[index + 5] == '0') { self.fail("native text contains NUL"); }
@@ -5590,26 +5586,26 @@ class FeNativeHeaderCodec {
 	public Vector<FeNativeReadResult> decodeBatch(string source, Vector<string> identities) {
 		var value = self.document(source);
 		self.fields(value, "schema,results");
-		if (!self.text(value.get("schema")).equals("btrc.native-responses.v1")) { self.fail("unsupported native batch schema"); }
+		if (self.text(value.get("schema")) != "btrc.native-responses.v1") { self.fail("unsupported native batch schema"); }
 		var entries = self.array(value.get("results"));
-		if (entries.len != identities.len) { self.fail("native batch result count does not match requests"); }
+		if (entries.length != identities.length) { self.fail("native batch result count does not match requests"); }
 		Map<string, bool> seen = {};
 		Vector<FeNativeReadResult> results = [];
-		for index in range(entries.len) {
+		for index in range(entries.length) {
 			var entry = entries.get(index);
 			self.fields(entry, "id,errors,document");
 			string identity = self.text(entry.get("id"));
-			if (!identity.equals(identities.get(index)) || seen.has(identity)) { self.fail("native batch result identity does not match request order"); }
+			if (identity != identities.get(index) || seen.has(identity)) { self.fail("native batch result identity does not match request order"); }
 			seen.put(identity, true);
 			var errors = self.array(entry.get("errors"));
 			var document = entry.get("document");
-			if ((errors.len > 0 && !document.isNull()) || (errors.len == 0 && !document.isObject())) { self.fail("native batch result must contain either a document or errors"); }
+			if ((errors.length > 0 && !document.isNull()) || (errors.length == 0 && !document.isObject())) { self.fail("native batch result must contain either a document or errors"); }
 			var diagnostic = StringBuilder();
-			for position in range(errors.len) {
+			for position in range(errors.length) {
 				if (position > 0) { diagnostic.append("\n"); }
 				diagnostic.append("error: " + self.text(errors.get(position)));
 			}
-			results.push(errors.len == 0 ? FeNativeReadResult(document.stringify()) : FeNativeReadResult(null, diagnostic.toString()));
+			results.push(errors.length == 0 ? FeNativeReadResult(document.stringify()) : FeNativeReadResult(null, diagnostic.toString()));
 		}
 		return results;
 	}
@@ -5617,10 +5613,10 @@ class FeNativeHeaderCodec {
 	public NativeNode decode(string source, string expectedTarget = "") {
 		JSONValue value = self.document(source);
 		self.fields(value, "schema,target,clang,big_endian,character_bits,declarations,records", "interfaces");
-		if (!self.text(value.get("schema")).equals("btrc.native-declarations.v3")) { self.fail("unsupported native header schema"); }
+		if (self.text(value.get("schema")) != "btrc.native-declarations.v3") { self.fail("unsupported native header schema"); }
 		var result = self.node(NNK_NATIVE_HEADER);
 		result.targetTriple = self.text(value.get("target"));
-		if (!expectedTarget.isEmpty() && !result.targetTriple.equals(expectedTarget)) { self.fail("native header target does not match the requested target"); }
+		if (!expectedTarget.isEmpty() && result.targetTriple != expectedTarget) { self.fail("native header target does not match the requested target"); }
 		result.compilerVersion = self.text(value.get("clang"));
 		result.bigEndian = self.boolean(value.get("big_endian"));
 		result.characterBits = self.integer(value.get("character_bits"));

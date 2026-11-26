@@ -2,8 +2,6 @@
  * sleep. All asserts are deterministic — epoch round-trips are exact, and the
  * timing checks only assert non-negative / >= a small lower bound (CI clocks
  * are noisy, so no upper bounds). */
-import Library.DateTime;
-import Library.Timer;
 
 #include <assert.h>
 #include "../../../src/stdlib/DateTime.btrc"

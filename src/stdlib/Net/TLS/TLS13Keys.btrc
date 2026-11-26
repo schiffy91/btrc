@@ -1,6 +1,6 @@
 /* The TLS 1.3 HKDF label encoding, RFC 8446 section 7.1. The transcript
  * digest and secret are supplied by the current handshake state. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.HKDF;
 
 class TLS13Keys {

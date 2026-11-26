@@ -1,5 +1,4 @@
-import Library.Bytes;
-import Library.GUI.Linux.Fonts.SystemTextABI;
+import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
 
 extern void* btrcSystemTextOpenDefaultFont(double logicalSize, double scale, bool bold);
 extern void* btrcSystemTextOpenFont(const char* path, double logicalSize, double scale);
@@ -55,7 +54,7 @@ int vectorInstructions(const char* path) {
 	btrcSystemTextCloseFont(font);
 	if (run == null) { return 14; }
 	var expected = Bytes.fromHex("0247ae8100004efffef1110081a24cee7f009d120020ba0e3a0000000720");
-	bool valid = expected != null && btrcSystemTextInkLeft(run) == 0 && btrcSystemTextInkTop(run) == -5 && btrcSystemTextInkWidth(run) == 6 && btrcSystemTextInkHeight(run) == 5 && memcmp(btrcSystemTextPixels(run), expected.data, (size_t)expected.length()) == 0;
+	bool valid = expected != null && btrcSystemTextInkLeft(run) == 0 && btrcSystemTextInkTop(run) == -5 && btrcSystemTextInkWidth(run) == 6 && btrcSystemTextInkHeight(run) == 5 && memcmp(btrcSystemTextPixels(run), expected.data, (size_t)expected.length) == 0;
 	btrcSystemTextCloseRun(run);
 	return valid ? 0 : 15;
 }
@@ -123,7 +122,7 @@ int main(int argc, char** argv) {
 	var expected = Bytes.fromHex("5f2e05000000fffff9cd9b2dffffee8f2600cb6209000000");
 	const unsigned char* pixels = btrcSystemTextPixels(lig);
 	if (expected == null || pixels == null) { return 7; }
-	for (int i = 0; i < expected.length(); i++) { if ((int)pixels[i] != expected.get(i)) { return 8; } }
+	for (int i = 0; i < expected.length; i++) { if ((int)pixels[i] != expected.get(i)) { return 8; } }
 	if (btrcSystemTextInkHeight(ellipsis) != 3 || btrcSystemTextInkWidth(pair) != 13) { return 9; }
 	btrcSystemTextCloseRun(lig);
 	btrcSystemTextCloseRun(pair);

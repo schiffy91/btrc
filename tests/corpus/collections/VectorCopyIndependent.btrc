@@ -1,6 +1,5 @@
 /* Vector.copy() must produce an INDEPENDENT shallow copy, not an alias of
  * the backing data pointer. Mutating the copy must not touch the original. */
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>
@@ -10,7 +9,7 @@ int main() {
 	Vector<int> b = a.copy();
 
 	/* copy starts equal */
-	assert(b.size() == 3);
+	assert(b.length == 3);
 	assert(b.get(0) == 1);
 	assert(b.get(1) == 2);
 	assert(b.get(2) == 3);
@@ -20,13 +19,13 @@ int main() {
 	b.set(0, 99);
 
 	/* the original must be untouched */
-	assert(a.size() == 3);
+	assert(a.length == 3);
 	assert(a.get(0) == 1);
 	assert(a.get(1) == 2);
 	assert(a.get(2) == 3);
 
 	/* the copy reflects its own mutations */
-	assert(b.size() == 4);
+	assert(b.length == 4);
 	assert(b.get(0) == 99);
 	assert(b.get(3) == 4);
 

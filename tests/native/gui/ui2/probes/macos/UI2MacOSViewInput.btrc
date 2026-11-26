@@ -1,10 +1,10 @@
-import Library.App;
-import Library.Callback;
-import Library.GUI.IView;
-import Library.GUI.MacOS.MacOSView;
-import Library.GUI.MacOS.MacOSViewInput;
-import Library.GUI.MacOS.MacOSViewState;
-import Library.GUI.MacOS.MacOSRunLoop;
+import Library.UI.Native;
+import Library.Interop.Callback;
+import Library.UI.Native.IView;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSViewInput;
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.UI.Native.MacOS.MacOSRunLoop;
 
 #include <assert.h>
 

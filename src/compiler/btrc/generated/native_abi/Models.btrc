@@ -2,7 +2,7 @@
  * Generated from src/language/native_abi.asdl by tools/compiler_codegen/ast.py.
  * DO NOT EDIT BY HAND. */
 
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 enum NativeNodeKind {
 	NNK_NONE = 0,

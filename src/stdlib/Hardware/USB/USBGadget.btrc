@@ -15,11 +15,11 @@
  * libcomposite and usb_f_fs modules). Other rows report
  * `USBGadget.supported()` false and fail to open. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBVirtualDevice;
-import Library.Net.Sockets.Sockets;
+import Library.Net.Sockets;
 
 class USBGadget {
 	private USBVirtualDevice device;

@@ -1,9 +1,7 @@
-import Library.Platform;
-import Library.Terminal.PTYProcess;
-import Library.Bytes;
-import Library.Process;
-import Library.Timer;
-import Library.Vector;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.System.Terminal.PTYProcess;
 
 import ./Check.btrc;
 
@@ -11,8 +9,19 @@ class TerminalSession {
 	private PTYProcess child;
 	private string pending = "";
 
+	class string resolveExecutable(string executable) {
+		if (executable.contains("/")) { return FileSystem.isFile(executable) ? executable : ""; }
+		string pathEnv = Environment.get("PATH", "");
+		for dir in Strings.split(pathEnv, ":") {
+			if (dir.isEmpty()) { continue; }
+			string candidate = PathTools.join(dir, executable);
+			if (FileSystem.isFile(candidate)) { return candidate; }
+		}
+		return "";
+	}
+
 	public TerminalSession(string executable, Vector<string> arguments) {
-		var path = ChildProcessExecutable.resolve(executable, "", [], []);
+		var path = TerminalSession.resolveExecutable(executable);
 		Check.that(!path.isEmpty(), f"resolve terminal program {executable}");
 		var argv = [path]; for argument in arguments { argv.push(argument); }
 		var child = PTYProcess.start(path, argv, [f"PATH={Environment.get("PATH", "")}", "TERM=xterm", f"HOME={Environment.get("HOME", "/root")}"]);
@@ -24,12 +33,12 @@ class TerminalSession {
 		var deadline = MonotonicClock.deadlineAfter(timeoutSeconds * 1000);
 		while (true) {
 			var found = self.pending.find(text, 0);
-			if (found >= 0) { self.pending = self.pending.substring(found + text.len(), self.pending.len() - found - text.len()); return; }
+			if (found >= 0) { self.pending = self.pending.substring(found + text.length, self.pending.length - found - text.length); return; }
 			Check.that(MonotonicClock.before(deadline), f"terminal prompt timed out: {text}\n{self.pending}");
 			var bytes = self.child.readUntil(deadline);
 			if (bytes == null) { throw f"Terminal closed before prompt: {text}\n{self.pending}"; }
 			self.pending = self.pending + bytes.toStringLossy();
-			Check.that(self.pending.len() <= 131072, "bounded terminal transcript");
+			Check.that(self.pending.length <= 131072, "bounded terminal transcript");
 		}
 	}
 

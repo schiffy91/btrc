@@ -1,7 +1,6 @@
 /* Empty-collection higher-order op identities: over an empty Vector,
  * all() is vacuously true, any() is false, sum() is 0, reduce() returns the
  * init, filter/map produce empty, forEach does not crash. */
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>
@@ -24,7 +23,7 @@ int main() {
 
 	Vector<int> f = e.filter(isPos);
 	assert(f.isEmpty());
-	assert(f.size() == 0);
+	assert(f.length == 0);
 
 	/* forEach over empty must not invoke the callback nor crash */
 	e.forEach(bump);

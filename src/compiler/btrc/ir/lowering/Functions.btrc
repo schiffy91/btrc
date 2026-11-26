@@ -1,6 +1,3 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
 
 import ../../analyzer/Declarations.btrc;
 import ../../analyzer/Expressions.btrc;
@@ -99,7 +96,7 @@ class FunctionLowerer {
 
 	public void activateSourceLexicalParameters(Vector<Node> parameters) {
 		int index = 0;
-		while (index < parameters.len) {
+		while (index < parameters.length) {
 			self.context.activateSourceName(parameters.get(index).name, self.lexicalBindingCName(parameters.get(index).name));
 			index = index + 1;
 		}
@@ -149,13 +146,13 @@ class FunctionLowerer {
 		snap.funcVarDecls = self.context.snapshotFunctionLocals();
 		Vector<string> borrowed = self.context.snapshotBorrowedBindings();
 		int borrowedIndex = 0;
-		while (borrowedIndex < borrowed.len) {
+		while (borrowedIndex < borrowed.length) {
 			snap.borrowedLocalBindings.push(borrowed.get(borrowedIndex));
 			borrowedIndex = borrowedIndex + 1;
 		}
 		Vector<string> sourceBindings = self.context.snapshotSourceBindings();
 		int sourceBindingIndex = 0;
-		while (sourceBindingIndex < sourceBindings.len) {
+		while (sourceBindingIndex < sourceBindings.length) {
 			snap.sourceLexicalBindings.push(sourceBindings.get(sourceBindingIndex));
 			sourceBindingIndex = sourceBindingIndex + 1;
 		}
@@ -210,7 +207,7 @@ class FunctionLowerer {
 		/* self type: mangled generic instance for a generic owner, else the
          * bare class name. */
 		string selfMangled = inst.classBase;
-		if (inst.classArgs.len > 0) {
+		if (inst.classArgs.length > 0) {
 			selfMangled = TypeIdentity.mangleGenericType(inst.classBase, inst.classArgs);
 		}
 		string fnName = GenericSpecializer.genericMethodInstanceName(inst.classBase, inst.classArgs, inst.methodName, inst.methodArgs);
@@ -218,12 +215,12 @@ class FunctionLowerer {
 		/* Combined {class_param: concrete, method_param: concrete} type map. */
 		Map<string, Node> typeMap = {};
 		int ci = 0;
-		while (ci < decl.genericParams().len && ci < inst.classArgs.len) {
+		while (ci < decl.genericParams().length && ci < inst.classArgs.length) {
 			typeMap.put(decl.genericParams().get(ci), inst.classArgs.get(ci));
 			ci = ci + 1;
 		}
 		int ui = 0;
-		while (ui < method.genericParams().len && ui < inst.methodArgs.len) {
+		while (ui < method.genericParams().length && ui < inst.methodArgs.length) {
 			typeMap.put(method.genericParams().get(ui), inst.methodArgs.get(ui));
 			ui = ui + 1;
 		}
@@ -235,7 +232,7 @@ class FunctionLowerer {
 		IRFunctionDecl declaration = IRFunctionDecl(fnName, retC, true);
 		declaration.params.push(IRParam(selfMangled + "*", "self"));
 		int fp = 0;
-		while (fp < method.params().len) {
+		while (fp < method.params().length) {
 			Node pp = method.params().get(fp);
 			declaration.params.push(self.cTypes.lowerResolvedParameter(pp, SemanticTypeSystem.resolveGenericType(pp.type, typeMap, self.analyzed), self.cTypes.lowerGeneric(pp.type, typeMap)));
 			fp = fp + 1;
@@ -274,7 +271,7 @@ class FunctionLowerer {
 		fn.isStatic = true;
 		fn.params.push(IRParam(selfMangled + "*", "self"));
 		int pp2 = 0;
-		while (pp2 < method.params().len) {
+		while (pp2 < method.params().length) {
 			Node pp = method.params().get(pp2);
 			fn.params.push(self.cTypes.lowerResolvedParameter(pp, SemanticTypeSystem.resolveGenericType(pp.type, typeMap, self.analyzed), self.cTypes.lowerGeneric(pp.type, typeMap)));
 			pp2 = pp2 + 1;
@@ -290,7 +287,7 @@ class FunctionLowerer {
 		selfT.pointerDepth = 1;
 		vt.put("self", selfT);
 		int vp = 0;
-		while (vp < method.params().len) {
+		while (vp < method.params().length) {
 			Node pp = method.params().get(vp);
 			vt.put(pp.name, pp.type);
 			vp = vp + 1;
@@ -302,10 +299,10 @@ class FunctionLowerer {
 			self.resetFuncVarDecls();
 			IRNode blk = self.lowerBody(method.bodyNode, vt);
 			int b = 0;
-			while (b < blk.stmts().len) { mbody.push(blk.stmts().get(b)); b = b + 1; }
+			while (b < blk.stmts().length) { mbody.push(blk.stmts().get(b)); b = b + 1; }
 			self.context.restoreSourceBindings(methodSourceBindings);
 		}
-		if (mbody.len == 0) {
+		if (mbody.length == 0) {
 			mbody.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable("self"))));
 		}
 		fn.body = IRNode.block(mbody);
@@ -340,7 +337,7 @@ class FunctionLowerer {
 		selfT.pointerDepth = 1;
 		vt.put("self", selfT);
 		int i = 0;
-		while (i < method.params().len) {
+		while (i < method.params().length) {
 			Node p = method.params().get(i);
 			vt.put(p.name, p.type);
 			i = i + 1;
@@ -351,7 +348,7 @@ class FunctionLowerer {
 	/* The explicitly marked constructor of a generic class declaration. */
 	public Node? genericConstructor(Node decl) {
 		int i = 0;
-		while (i < decl.members().len) {
+		while (i < decl.members().length) {
 			Node m = decl.members().get(i);
 			if (m.kind == NK_METHOD_DECL && m.isConstructor) { return m; }
 			i = i + 1;
@@ -364,7 +361,7 @@ class FunctionLowerer {
 	public bool emitGenericFieldReleases(Node decl, Map<string, Node> typeMap, Vector<IRNode> body) {
 		bool emitted = false;
 		int i = 0;
-		while (i < decl.members().len) {
+		while (i < decl.members().length) {
 			Node mem = decl.members().get(i);
 			string storage = DeclarationRegistry.instanceStorageName(mem);
 			if (storage != "") {
@@ -394,21 +391,21 @@ class FunctionLowerer {
 	/* Types for lowering one body: another group's body lowers to nothing
 	 * here, so it needs no copy of every global's type. */
 	public Map<string, Node> bodyVarTypes() {
-		if (self.context.foreignBody) { return new Map<string, Node>(); }
+		if (self.context.foreignBody) { return {}; }
 		return self.seededVarTypes();
 	}
 
 	private IRNode lowerLiftedCallableBody(Node source, Map<string, Node> variableTypes, Vector<string> captures, string returnCType, Node? returnType) {
 		ScopeSnapshot scope = self.enterIsolatedScope(returnCType, returnType);
 		int parameterIndex = 0;
-		while (parameterIndex < source.params().len) {
+		while (parameterIndex < source.params().length) {
 			string name = source.params().get(parameterIndex).name;
 			self.context.borrowedLocalBindings.put(name, true);
 			self.context.activateSourceName(name, self.lexicalBindingCName(name));
 			parameterIndex = parameterIndex + 1;
 		}
 		int captureIndex = 0;
-		while (captureIndex < captures.len) {
+		while (captureIndex < captures.length) {
 			string name = captures.get(captureIndex);
 			self.context.borrowedLocalBindings.put(name, true);
 			self.context.activateSourceName(name, self.lexicalBindingCName(name));
@@ -420,7 +417,7 @@ class FunctionLowerer {
 		if (sourceBody != null && sourceBody.kind == NK_LAMBDA_BLOCK && sourceBody.bodyNode != null) {
 			IRNode block = self.statements.lowerBlock(sourceBody.bodyNode, variableTypes, callableFlow);
 			int statementIndex = 0;
-			while (statementIndex < block.stmts().len) {
+			while (statementIndex < block.stmts().length) {
 				body.push(block.stmts().get(statementIndex));
 				statementIndex = statementIndex + 1;
 			}
@@ -437,9 +434,9 @@ class FunctionLowerer {
 	private void materializePendingCallables() {
 		Vector<CallableLambdaPlan> lambdas = self.callableLowering.takePendingLambdas();
 		Vector<CallableSpawnPlan> spawns = self.callableLowering.takePendingSpawns();
-		while (lambdas.len > 0 || spawns.len > 0) {
+		while (lambdas.length > 0 || spawns.length > 0) {
 			int index = 0;
-			while (index < lambdas.len) {
+			while (index < lambdas.length) {
 				CallableLambdaPlan plan = lambdas.get(index);
 				int enclosingDepth = self.callableLowering.liftDepth;
 				self.callableLowering.liftDepth = plan.depth + 1;
@@ -449,7 +446,7 @@ class FunctionLowerer {
 				index = index + 1;
 			}
 			index = 0;
-			while (index < spawns.len) {
+			while (index < spawns.length) {
 				CallableSpawnPlan plan = spawns.get(index);
 				int enclosingDepth = self.callableLowering.liftDepth;
 				self.callableLowering.liftDepth = plan.depth + 1;
@@ -520,7 +517,7 @@ class FunctionLowerer {
 		definition.returnType = returnCType;
 		definition.isStatic = true;
 		int parameterIndex = 0;
-		while (parameterIndex < plan.helperParameters.len) {
+		while (parameterIndex < plan.helperParameters.length) {
 			definition.params.push(self.cTypes.copyParameter(plan.helperParameters.get(parameterIndex)));
 			parameterIndex = parameterIndex + 1;
 		}
@@ -532,9 +529,9 @@ class FunctionLowerer {
 	public void materializeDeferredClosure() {
 		self.materializePendingCallables();
 		Vector<DefaultHelperPlan> defaults = self.calls.takePendingDefaultHelpers();
-		while (defaults.len > 0) {
+		while (defaults.length > 0) {
 			int index = 0;
-			while (index < defaults.len) {
+			while (index < defaults.length) {
 				self.materializeDefaultHelper(defaults.get(index));
 				index = index + 1;
 			}
@@ -549,7 +546,7 @@ class FunctionLowerer {
 		if (vectorMainParam != null && vectorMainType != null) {
 			string vecPrefix = TypeIdentity.mangleGenericType("Vector", vectorMainType.genericArgs());
 			string vecCType = self.cTypes.lower(vectorMainType);
-			if (vecCType.length() < 1 || vecCType.substring(vecCType.length() - 1, 1) != "*") {
+			if (vecCType.length < 1 || vecCType.substring(vecCType.length - 1, 1) != "*") {
 				vecCType = vecCType + "*";
 			}
 			string argIdx = self.context.freshTemporary("__btrc_arg_i");
@@ -612,9 +609,9 @@ class FunctionLowerer {
 		fn.returnType = ret;
 		bool isVectorMain = false;
 		Node? vecParamType = null;
-		if (d.name == "main" && d.params().len == 1 && d.params().get(0).type != null) {
+		if (d.name == "main" && d.params().length == 1 && d.params().get(0).type != null) {
 			Node? resolvedParam = SemanticTypeSystem.resolveTypedefType(d.params().get(0).type, self.analyzed.typedefTable);
-			if (resolvedParam != null && resolvedParam.base == "Vector" && !resolvedParam.isArray && resolvedParam.pointerDepth <= 1 && resolvedParam.genericArgs().len == 1) {
+			if (resolvedParam != null && resolvedParam.base == "Vector" && !resolvedParam.isArray && resolvedParam.pointerDepth <= 1 && resolvedParam.genericArgs().length == 1) {
 				isVectorMain = true;
 				vecParamType = resolvedParam;
 			}
@@ -624,7 +621,7 @@ class FunctionLowerer {
 			fn.params.push(IRParam("char**", "__btrc_argv"));
 		} else {
 			int i = 0;
-			while (i < d.params().len) {
+			while (i < d.params().length) {
 				Node p = d.params().get(i);
 				fn.params.push(self.cTypes.lowerParameter(p));
 				if (p.type != null && p.type.isArray) {
@@ -639,7 +636,7 @@ class FunctionLowerer {
 		Map<string, Node> varTypes = self.bodyVarTypes();
 		if (!isVectorMain) {
 			int j = 0;
-			while (j < d.params().len) {
+			while (j < d.params().length) {
 				Node p = d.params().get(j);
 				varTypes.put(p.name, p.type);
 				j = j + 1;

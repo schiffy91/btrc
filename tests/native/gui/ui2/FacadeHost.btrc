@@ -1,6 +1,6 @@
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.IApplication;
+import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
 
 #include "Executor.btrc"
 #include <assert.h>
@@ -11,10 +11,10 @@ class UI2FacadeChecks {
 	class void hostLifetime() {
 		GUI.initialize(4);
 		var host = UI2Host(); var scope = CallbackScope();
-		var attached = GUI.attachHost(host, scope);
-		assert(attached.kind == APPLICATION_HOST_ATTACHED && attached.attachment != null);
-		assert(GUI.attachHost(host, scope).kind == APPLICATION_HOST_ALREADY_ATTACHED);
-		var attachment = attached.attachment;
+		var attachment = GUI.attachHost(host, scope);
+		bool secondHostThrew = false;
+		try { GUI.attachHost(host, scope); } catch (string error) { secondHostThrew = !error.isEmpty(); }
+		assert(secondHostThrew);
 		attachment.cancel();
 		for (int turn = 0; turn < 100 && attachment.pollCompletion() == CALLBACK_CANCELLATION_PENDING; turn++) { attachment.serviceTurn(); }
 		assert(attachment.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);

@@ -1,13 +1,12 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.ControlEvents;
-import Library.GUI.IApplication;
-import Library.GUI.ITextField;
-import Library.GUI.ISelect;
-import Library.GUI.ISlider;
-import Library.GUI.IScrollView;
-import Library.GUI.IView;
-import Library.GUI.IWindow;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
 
 #include <assert.h>
 

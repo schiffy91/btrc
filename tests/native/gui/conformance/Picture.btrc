@@ -1,8 +1,7 @@
-import Library.GUI;
-import Library.GUI.IView;
-import Library.GUI.IWindow;
-import Library.Image;
-import Library.Vector;
+import Library.UI.Native;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.Media.Image;
 
 /* A rectangle in a window's content points, from the top left. */
 class Frame {

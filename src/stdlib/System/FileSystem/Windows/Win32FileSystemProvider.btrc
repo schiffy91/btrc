@@ -6,45 +6,292 @@ import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.IO;
 import Library.System.Platform;
 
-enum class NativeFileOpen {
-	Ok(NativeFileState state, FileSnapshot openedSnapshot),
-	Err(FileSystemError error)
+class NativeFileOpen {
+	private NativeFileState? _state;
+	private FileSnapshot? _openedSnapshot;
+	private FileSystemError? _error;
+
+	private NativeFileOpen(NativeFileState? state, FileSnapshot? openedSnapshot, FileSystemError? error) {
+		self._state = state;
+		self._openedSnapshot = openedSnapshot;
+		self._error = error;
+	}
+
+	class NativeFileOpen Ok(NativeFileState state, FileSnapshot openedSnapshot) { return NativeFileOpen(state, openedSnapshot, null); }
+
+	class NativeFileOpen Err(FileSystemError error) { return NativeFileOpen(null, null, error); }
+
+	public bool ok() { return self._state != null; }
+
+	public NativeFileState state() {
+		NativeFileState? s = self._state;
+		if (s == null) { throw "native file open failed"; }
+		return s;
+	}
+
+	public FileSnapshot openedSnapshot() {
+		FileSnapshot? s = self._openedSnapshot;
+		if (s == null) { throw "native file open failed"; }
+		return s;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "native file open succeeded"; }
+		return e;
+	}
 }
 
-enum class NativeDirOpen {
-	Ok(NativeDirectoryState state, FileSnapshot openedSnapshot),
-	Err(FileSystemError error)
+class NativeDirOpen {
+	private NativeDirectoryState? _state;
+	private FileSnapshot? _openedSnapshot;
+	private FileSystemError? _error;
+
+	private NativeDirOpen(NativeDirectoryState? state, FileSnapshot? openedSnapshot, FileSystemError? error) {
+		self._state = state;
+		self._openedSnapshot = openedSnapshot;
+		self._error = error;
+	}
+
+	class NativeDirOpen Ok(NativeDirectoryState state, FileSnapshot openedSnapshot) { return NativeDirOpen(state, openedSnapshot, null); }
+
+	class NativeDirOpen Err(FileSystemError error) { return NativeDirOpen(null, null, error); }
+
+	public bool ok() { return self._state != null; }
+
+	public NativeDirectoryState state() {
+		NativeDirectoryState? s = self._state;
+		if (s == null) { throw "native dir open failed"; }
+		return s;
+	}
+
+	public FileSnapshot openedSnapshot() {
+		FileSnapshot? s = self._openedSnapshot;
+		if (s == null) { throw "native dir open failed"; }
+		return s;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "native dir open succeeded"; }
+		return e;
+	}
 }
 
-enum class NativeDirectoryNext {
-	Entry(string name, string path, FileSnapshot snapshot),
-	Done,
-	Err(FileSystemError error)
+enum NativeDirectoryNextKind {
+	NATIVE_DIR_ENTRY = 0,
+	NATIVE_DIR_DONE = 1,
+	NATIVE_DIR_ERR = 2
+};
+
+class NativeDirectoryNext {
+	private NativeDirectoryNextKind _kind;
+	private string _name;
+	private string _path;
+	private FileSnapshot? _snapshot;
+	private FileSystemError? _error;
+
+	private NativeDirectoryNext(NativeDirectoryNextKind kind, string name, string path, FileSnapshot? snapshot, FileSystemError? error) {
+		self._kind = kind;
+		self._name = name;
+		self._path = path;
+		self._snapshot = snapshot;
+		self._error = error;
+	}
+
+	class NativeDirectoryNext Entry(string name, string path, FileSnapshot snapshot) { return NativeDirectoryNext(NATIVE_DIR_ENTRY, name, path, snapshot, null); }
+
+	class NativeDirectoryNext Done() { return NativeDirectoryNext(NATIVE_DIR_DONE, "", "", null, null); }
+
+	class NativeDirectoryNext Err(FileSystemError error) { return NativeDirectoryNext(NATIVE_DIR_ERR, "", "", null, error); }
+
+	public bool isDone() { return self._kind == NATIVE_DIR_DONE; }
+
+	public bool isFailed() { return self._kind == NATIVE_DIR_ERR; }
+
+	public string name() { return self._name; }
+
+	public string path() { return self._path; }
+
+	public FileSnapshot snapshot() {
+		FileSnapshot? s = self._snapshot;
+		if (s == null) { throw "native directory step has no snapshot"; }
+		return s;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "native directory step has no error"; }
+		return e;
+	}
 }
 
-enum class NativeTempDirOpen {
-	Ok(string path, NativeDirectoryState state, FileSnapshot openedSnapshot),
-	Err(FileSystemError error)
+class NativeTempDirOpen {
+	private string _path;
+	private NativeDirectoryState? _state;
+	private FileSnapshot? _openedSnapshot;
+	private FileSystemError? _error;
+
+	private NativeTempDirOpen(string path, NativeDirectoryState? state, FileSnapshot? openedSnapshot, FileSystemError? error) {
+		self._path = path;
+		self._state = state;
+		self._openedSnapshot = openedSnapshot;
+		self._error = error;
+	}
+
+	class NativeTempDirOpen Ok(string path, NativeDirectoryState state, FileSnapshot openedSnapshot) { return NativeTempDirOpen(path, state, openedSnapshot, null); }
+
+	class NativeTempDirOpen Err(FileSystemError error) { return NativeTempDirOpen("", null, null, error); }
+
+	public bool ok() { return self._state != null; }
+
+	public string path() { return self._path; }
+
+	public NativeDirectoryState state() {
+		NativeDirectoryState? s = self._state;
+		if (s == null) { throw "native temp dir open failed"; }
+		return s;
+	}
+
+	public FileSnapshot openedSnapshot() {
+		FileSnapshot? s = self._openedSnapshot;
+		if (s == null) { throw "native temp dir open failed"; }
+		return s;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "native temp dir open succeeded"; }
+		return e;
+	}
 }
 
-enum class NativePrivateDirOpen {
-	Ok(NativePrivateDirectoryState state),
-	Err(FileSystemError error)
+class NativePrivateDirOpen {
+	private NativePrivateDirectoryState? _state;
+	private FileSystemError? _error;
+
+	private NativePrivateDirOpen(NativePrivateDirectoryState? state, FileSystemError? error) {
+		self._state = state;
+		self._error = error;
+	}
+
+	class NativePrivateDirOpen Ok(NativePrivateDirectoryState state) { return NativePrivateDirOpen(state, null); }
+
+	class NativePrivateDirOpen Err(FileSystemError error) { return NativePrivateDirOpen(null, error); }
+
+	public bool ok() { return self._state != null; }
+
+	public NativePrivateDirectoryState state() {
+		NativePrivateDirectoryState? s = self._state;
+		if (s == null) { throw "native private dir open failed"; }
+		return s;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "native private dir open succeeded"; }
+		return e;
+	}
 }
 
-enum class NativeLeaseOpen {
-	Ok(int generation, string lockName),
-	Err(FileSystemError error)
+class NativeLeaseOpen {
+	private bool _ok;
+	private int _generation;
+	private string _lockName;
+	private FileSystemError? _error;
+
+	private NativeLeaseOpen(bool ok, int generation, string lockName, FileSystemError? error) {
+		self._ok = ok;
+		self._generation = generation;
+		self._lockName = lockName;
+		self._error = error;
+	}
+
+	class NativeLeaseOpen Ok(int generation, string lockName) { return NativeLeaseOpen(true, generation, lockName, null); }
+
+	class NativeLeaseOpen Err(FileSystemError error) { return NativeLeaseOpen(false, 0, "", error); }
+
+	public bool ok() { return self._ok; }
+
+	public int generation() { return self._generation; }
+
+	public string lockName() { return self._lockName; }
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "native lease open succeeded"; }
+		return e;
+	}
 }
 
-enum class NativeLockOpen {
-	Ok(NativeAdvisoryLockState state, FileSnapshot identity),
-	Err(FileSystemError error)
+class NativeLockOpen {
+	private NativeAdvisoryLockState? _state;
+	private FileSnapshot? _identity;
+	private FileSystemError? _error;
+
+	private NativeLockOpen(NativeAdvisoryLockState? state, FileSnapshot? identity, FileSystemError? error) {
+		self._state = state;
+		self._identity = identity;
+		self._error = error;
+	}
+
+	class NativeLockOpen Ok(NativeAdvisoryLockState state, FileSnapshot identity) { return NativeLockOpen(state, identity, null); }
+
+	class NativeLockOpen Err(FileSystemError error) { return NativeLockOpen(null, null, error); }
+
+	public bool ok() { return self._state != null; }
+
+	public NativeAdvisoryLockState state() {
+		NativeAdvisoryLockState? s = self._state;
+		if (s == null) { throw "native lock open failed"; }
+		return s;
+	}
+
+	public FileSnapshot identity() {
+		FileSnapshot? id = self._identity;
+		if (id == null) { throw "native lock open failed"; }
+		return id;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "native lock open succeeded"; }
+		return e;
+	}
 }
 
-enum class NativeAppDirResolve {
-	Ok(string localData, string roamingData, string cacheRoot),
-	Err(FileSystemError error)
+class NativeAppDirResolve {
+	private bool _ok;
+	private string _localData;
+	private string _roamingData;
+	private string _cacheRoot;
+	private FileSystemError? _error;
+
+	private NativeAppDirResolve(bool ok, string localData, string roamingData, string cacheRoot, FileSystemError? error) {
+		self._ok = ok;
+		self._localData = localData;
+		self._roamingData = roamingData;
+		self._cacheRoot = cacheRoot;
+		self._error = error;
+	}
+
+	class NativeAppDirResolve Ok(string localData, string roamingData, string cacheRoot) { return NativeAppDirResolve(true, localData, roamingData, cacheRoot, null); }
+
+	class NativeAppDirResolve Err(FileSystemError error) { return NativeAppDirResolve(false, "", "", "", error); }
+
+	public bool ok() { return self._ok; }
+
+	public string localData() { return self._localData; }
+
+	public string roamingData() { return self._roamingData; }
+
+	public string cacheRoot() { return self._cacheRoot; }
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "native app dir resolve succeeded"; }
+		return e;
+	}
 }
 
 class NativeFileState {
@@ -283,11 +530,11 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "open exact file", path, fields);
-		if (described.tag == FileSnapshotResult.Err) {
+		if (!described.ok()) {
 			btrcWinClose(handle);
-			return NativeFileOpen.Err(described.data.Err.error);
+			return NativeFileOpen.Err(described.error());
 		}
-		FileSnapshot snapshot = described.data.Ok.snapshot;
+		FileSnapshot snapshot = described.value();
 		if (snapshot.kind() == FILE_SYMLINK) {
 			btrcWinClose(handle);
 			return NativeFileOpen.Err(FileSystemError.symlink("open exact file", path));
@@ -305,8 +552,8 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "inspect open file", path, fields);
-		if (described.tag == FileSnapshotResult.Err) { return described; }
-		if (described.data.Ok.snapshot.kind() != FILE_REGULAR) {
+		if (!described.ok()) { return described; }
+		if (described.value().kind() != FILE_REGULAR) {
 			return FileSnapshotResult.Err(FileSystemError.wrongType("inspect open file", path));
 		}
 		return described;
@@ -364,11 +611,11 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "open directory", path, fields);
-		if (described.tag == FileSnapshotResult.Err) {
+		if (!described.ok()) {
 			btrcWinClose(handle);
-			return NativeDirOpen.Err(described.data.Err.error);
+			return NativeDirOpen.Err(described.error());
 		}
-		FileSnapshot snapshot = described.data.Ok.snapshot;
+		FileSnapshot snapshot = described.value();
 		if (snapshot.kind() == FILE_SYMLINK) {
 			btrcWinClose(handle);
 			return NativeDirOpen.Err(FileSystemError.symlink("open directory", path));
@@ -393,8 +640,8 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "inspect open directory", path, fields);
-		if (described.tag == FileSnapshotResult.Err) { return described; }
-		if (described.data.Ok.snapshot.kind() != FILE_DIRECTORY) {
+		if (!described.ok()) { return described; }
+		if (described.value().kind() != FILE_DIRECTORY) {
 			return FileSnapshotResult.Err(FileSystemError.wrongType("inspect open directory", path));
 		}
 		return described;
@@ -429,11 +676,11 @@ class FileSystemHostProvider {
 			long long fields[BTRC_WIN_FIELD_COUNT];
 			FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "inspect directory entry", childPath, fields);
 			btrcWinClose(childHandle);
-			if (described.tag == FileSnapshotResult.Err) {
-				if (described.data.Err.error.kind() == FS_NOT_FOUND) { continue; }
-				return NativeDirectoryNext.Err(described.data.Err.error);
+			if (!described.ok()) {
+				if (described.error().kind() == FS_NOT_FOUND) { continue; }
+				return NativeDirectoryNext.Err(described.error());
 			}
-			return NativeDirectoryNext.Entry(entryName, childPath, described.data.Ok.snapshot);
+			return NativeDirectoryNext.Entry(entryName, childPath, described.value());
 		}
 	}
 
@@ -455,8 +702,8 @@ class FileSystemHostProvider {
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "inspect directory entry", entryPath, fields);
 		btrcWinClose(childHandle);
-		if (described.tag == FileSnapshotResult.Err) { return described; }
-		if (!described.data.Ok.snapshot.sameVersion(expected)) {
+		if (!described.ok()) { return described; }
+		if (!described.value().sameVersion(expected)) {
 			return FileSnapshotResult.Err(FileSystemError.changed("inspect directory entry", entryPath));
 		}
 		return described;
@@ -476,11 +723,11 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "open directory file", entryPath, fields);
-		if (described.tag == FileSnapshotResult.Err) {
+		if (!described.ok()) {
 			btrcWinClose(childHandle);
-			return NativeFileOpen.Err(described.data.Err.error.asChange("open directory file", entryPath));
+			return NativeFileOpen.Err(described.error().asChange("open directory file", entryPath));
 		}
-		FileSnapshot snapshot = described.data.Ok.snapshot;
+		FileSnapshot snapshot = described.value();
 		if (snapshot.kind() == FILE_SYMLINK) {
 			btrcWinClose(childHandle);
 			return NativeFileOpen.Err(FileSystemError.symlink("open directory file", entryPath));
@@ -510,11 +757,11 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "open child directory", entryPath, fields);
-		if (described.tag == FileSnapshotResult.Err) {
+		if (!described.ok()) {
 			btrcWinClose(childHandle);
-			return NativeDirOpen.Err(described.data.Err.error.asChange("open child directory", entryPath));
+			return NativeDirOpen.Err(described.error().asChange("open child directory", entryPath));
 		}
-		FileSnapshot snapshot = described.data.Ok.snapshot;
+		FileSnapshot snapshot = described.value();
 		if (snapshot.kind() == FILE_SYMLINK) {
 			btrcWinClose(childHandle);
 			return NativeDirOpen.Err(FileSystemError.symlink("open child directory", entryPath));
@@ -583,16 +830,16 @@ class FileSystemHostProvider {
 			return NativeTempDirOpen.Err(FileSystemError(FS_IO, "create temporary directory", prefix, ERROR_GEN_FAILURE, "could not create temporary directory"));
 		}
 		NativeDirOpen opened = FileSystemHostProvider.openDirectoryExact(path);
-		if (opened.tag == NativeDirOpen.Err) {
+		if (!opened.ok()) {
 			btrcWinRemoveRecursivePath(path);
-			return NativeTempDirOpen.Err(opened.data.Err.error);
+			return NativeTempDirOpen.Err(opened.error());
 		}
-		return NativeTempDirOpen.Ok(path, opened.data.Ok.state, opened.data.Ok.openedSnapshot);
+		return NativeTempDirOpen.Ok(path, opened.state(), opened.openedSnapshot());
 	}
 
 	class FileSystemCloseResult closeTemporaryDirectory(string path, NativeDirectoryState lease, FileSnapshot openedSnapshot) {
 		FileSystemCloseResult closedLease = FileSystemHostProvider.closeDirectory(lease, path);
-		if (closedLease.tag == FileSystemCloseResult.Failed) { return closedLease; }
+		if (closedLease.isFailed()) { return closedLease; }
 		void* handle = null;
 		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_INSPECT, 0, null, &handle);
 		if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) {
@@ -604,11 +851,11 @@ class FileSystemHostProvider {
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "remove temporary directory", path, fields);
 		btrcWinClose(handle);
-		if (described.tag == FileSnapshotResult.Err) {
-			if (described.data.Err.error.kind() == FS_NOT_FOUND) { return FileSystemCloseResult.Closed(); }
-			return FileSystemCloseResult.Failed(described.data.Err.error);
+		if (!described.ok()) {
+			if (described.error().kind() == FS_NOT_FOUND) { return FileSystemCloseResult.Closed(); }
+			return FileSystemCloseResult.Failed(described.error());
 		}
-		FileSnapshot current = described.data.Ok.snapshot;
+		FileSnapshot current = described.value();
 		if (current.kind() != FILE_DIRECTORY || !current.sameObject(openedSnapshot)) {
 			return FileSystemCloseResult.Failed(FileSystemError.changed("remove temporary directory", path));
 		}
@@ -642,11 +889,11 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(child, "open private directory", fullPath, fields);
-		if (described.tag == FileSnapshotResult.Err) {
+		if (!described.ok()) {
 			btrcWinClose(child);
-			return NativePrivateDirOpen.Err(described.data.Err.error);
+			return NativePrivateDirOpen.Err(described.error());
 		}
-		if (described.data.Ok.snapshot.kind() != FILE_DIRECTORY) {
+		if (described.value().kind() != FILE_DIRECTORY) {
 			btrcWinClose(child);
 			return NativePrivateDirOpen.Err(FileSystemError.wrongType("open private directory", fullPath));
 		}
@@ -687,9 +934,9 @@ class FileSystemHostProvider {
 			}
 			long long fields[BTRC_WIN_FIELD_COUNT];
 			FileSnapshotResult described = FileSystemHostProvider.describeFields(current, "open private directory", absolutePath, fields);
-			if (described.tag == FileSnapshotResult.Err) {
+			if (!described.ok()) {
 				btrcWinClose(current);
-				return NativePrivateDirOpen.Err(described.data.Err.error);
+				return NativePrivateDirOpen.Err(described.error());
 			}
 			return NativePrivateDirOpen.Ok(NativePrivateDirectoryState(current));
 		}
@@ -731,10 +978,10 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "validate private directory", path, fields);
-		if (described.tag == FileSnapshotResult.Err) { return described; }
+		if (!described.ok()) { return described; }
 		FileSnapshotResult pathSnap = FileSystemHostProvider.inspectExact(path);
-		if (pathSnap.tag == FileSnapshotResult.Err) { return pathSnap; }
-		if (!described.data.Ok.snapshot.sameObject(pathSnap.data.Ok.snapshot)) {
+		if (!pathSnap.ok()) { return pathSnap; }
+		if (!described.value().sameObject(pathSnap.value())) {
 			return FileSnapshotResult.Err(FileSystemError.changed("validate private directory", path));
 		}
 		return described;
@@ -791,11 +1038,11 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(lockHandle, "acquire exclusive file lease", lockPath, fields);
-		if (described.tag == FileSnapshotResult.Err) {
+		if (!described.ok()) {
 			btrcWinUnlock(lockHandle);
 			btrcWinClose(lockHandle);
 			btrcWinClose(duplicateHandle);
-			return NativeLeaseOpen.Err(described.data.Err.error);
+			return NativeLeaseOpen.Err(described.error());
 		}
 		if (state.leaseLock != null) {
 			btrcWinUnlock(state.leaseLock);
@@ -860,11 +1107,11 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(fileHandle, "read private file", childPath, fields);
-		if (described.tag == FileSnapshotResult.Err) {
+		if (!described.ok()) {
 			btrcWinClose(fileHandle);
-			return PrivateFileRead.Failed(described.data.Err.error);
+			return PrivateFileRead.Failed(described.error());
 		}
-		FileSnapshot snap = described.data.Ok.snapshot;
+		FileSnapshot snap = described.value();
 		if (snap.size() > (long long)maximumBytes) {
 			btrcWinClose(fileHandle);
 			return PrivateFileRead.Failed(FileSystemError(FS_INVALID_ARGUMENT, "read private file", childPath, ERROR_INSUFFICIENT_BUFFER, "private file exceeds configured size limit"));
@@ -1022,12 +1269,12 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "acquire advisory lock", path, fields);
-		if (described.tag == FileSnapshotResult.Err) {
+		if (!described.ok()) {
 			btrcWinUnlock(handle);
 			btrcWinClose(handle);
-			return NativeLockOpen.Err(described.data.Err.error);
+			return NativeLockOpen.Err(described.error());
 		}
-		return NativeLockOpen.Ok(NativeAdvisoryLockState(handle), described.data.Ok.snapshot);
+		return NativeLockOpen.Ok(NativeAdvisoryLockState(handle), described.value());
 	}
 
 	class FileSnapshotResult validateAdvisoryLock(NativeAdvisoryLockState state, string path, FileSnapshot identity) {
@@ -1036,10 +1283,10 @@ class FileSystemHostProvider {
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "validate advisory lock", path, fields);
-		if (described.tag == FileSnapshotResult.Err) { return described; }
+		if (!described.ok()) { return described; }
 		FileSnapshotResult pathSnap = FileSystemHostProvider.inspectExact(path);
-		if (pathSnap.tag == FileSnapshotResult.Err) { return pathSnap; }
-		if (!identity.sameObject(described.data.Ok.snapshot) || !identity.sameObject(pathSnap.data.Ok.snapshot)) {
+		if (!pathSnap.ok()) { return pathSnap; }
+		if (!identity.sameObject(described.value()) || !identity.sameObject(pathSnap.value())) {
 			return FileSnapshotResult.Err(FileSystemError.changed("validate advisory lock", path));
 		}
 		return pathSnap;

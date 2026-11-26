@@ -1,7 +1,7 @@
-import Library.GUI.ApplicationNativeWake;
-import Library.Callback;
-import Library.GUI.IApplication;
-import Library.GUI.ApplicationPublisher;
+import Library.UI.Native.ApplicationNativeWake;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.ApplicationPublisher;
 
 #include <assert.h>
 

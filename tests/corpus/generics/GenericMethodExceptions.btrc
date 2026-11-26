@@ -1,7 +1,6 @@
 /* Generic method bodies use the same structured switch/parallel/exception
  * lowering contract as ordinary methods. In particular, throw statements must
  * never disappear during monomorphization. */
-import Library.Vector;
 
 #include <assert.h>
 
@@ -21,7 +20,7 @@ class Guard<T> {
 				break;
 			}
 		} catch (string message) {
-			result = message.equals("zero") ? 10 : -1;
+			result = message == "zero" ? 10 : -1;
 		} finally {
 			result++;
 		}
@@ -59,7 +58,7 @@ class Guard<T> {
 			}
 			throw "after-generic-break";
 		} catch (string message) {
-			caught = message.equals("after-generic-break") ? 1 : 0;
+			caught = message == "after-generic-break" ? 1 : 0;
 		}
 		return finallyCount * 10 + caught;
 	}
@@ -68,7 +67,7 @@ class Guard<T> {
 		try {
 			return throwingReturnValue();
 		} catch (string message) {
-			return message.equals("return-value") ? 23 : -1;
+			return message == "return-value" ? 23 : -1;
 		}
 	}
 
@@ -96,7 +95,7 @@ int main() {
 	assert(guard.classify(2) == 3);
 	assert(guard.early() == 7);
 	assert(guard.parallelSum([1, 2, 3]) == 6);
-	assert(guard.describe("ready").equals("42:ready"));
+	assert(guard.describe("ready") == "42:ready");
 	assert(guard.escapeFrame() == 11);
 	assert(guard.caughtReturnExpression() == 23);
 	assert(guard.steppedRange() == 8);

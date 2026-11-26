@@ -1,6 +1,6 @@
 /* Random instances own their streams, and randint handles the full signed-int
  * domain without overflowing its inclusive span calculation. */
-import Library.Random;
+import Library.Core.Math.Random;
 
 #include <assert.h>
 #include "../../../src/stdlib/Random.btrc"

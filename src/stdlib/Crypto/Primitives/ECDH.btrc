@@ -1,6 +1,6 @@
 /* SEC 1 ECDH for the TLS named groups secp256r1 (23) and secp384r1 (24).
  * Scalars, uncompressed public points and shared x coordinates are big-endian. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.ECDHField;
 

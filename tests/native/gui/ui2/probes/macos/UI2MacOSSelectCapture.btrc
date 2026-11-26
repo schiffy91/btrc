@@ -1,10 +1,9 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.ControlEvents;
-import Library.GUI.ControlEventQueue;
-import Library.GUI.ISelect;
-import Library.GUI.MacOS.MacOSSelect;
-import Library.GUI.MacOS.MacOSViewState;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ControlEventQueue;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.MacOS.MacOSSelect;
+import Library.UI.Native.MacOS.MacOSViewState;
 
 #include <assert.h>
 
@@ -42,9 +41,9 @@ class SelectCaptureChecks {
 		assert(!context.nativeFailed() && select.selectedKey() == "second" && receiver.events.isEmpty());
 		assert(BTRCUI2SelectCaptureProbe.state(native, 1L) && BTRCUI2SelectCaptureProbe.notifications(native, 1L));
 		while (context.dispatchOne()) {}
-		assert(receiver.events.len == 1 && receiver.events.get(0).phase == CONTROL_PHASE_COMMIT && receiver.events.get(0).previousKey == "first" && receiver.events.get(0).acceptedKey == "second");
+		assert(receiver.events.length == 1 && receiver.events.get(0).phase == CONTROL_PHASE_COMMIT && receiver.events.get(0).previousKey == "first" && receiver.events.get(0).acceptedKey == "second");
 		BTRCUI2SelectCaptureProbe.choose(native, 0L); while (context.dispatchOne()) {}
-		assert(receiver.events.len == 2 && receiver.events.get(1).acceptedKey == "first");
+		assert(receiver.events.length == 2 && receiver.events.get(1).acceptedKey == "first");
 		assert(BTRCUI2SelectCaptureProbe.notifications(native, 2L));
 		// Retained old native items must not acquire a new model's admission.
 		select.setSelectedKey("second"); assert(!BTRCUI2SelectCaptureProbe.press(first, false, false));
@@ -96,7 +95,7 @@ class SelectCaptureChecks {
 		BTRCUI2SelectCaptureProbe.choose(native, 1L);
 		assert(!context.nativeFailed() && select.selectedKey() == "first" && BTRCUI2SelectCaptureProbe.notifications(native, 2L));
 		while (context.dispatchOne()) {}
-		assert(receiver.events.len == 2 && receiver.events.get(0).acceptedKey == "second" && receiver.events.get(1).acceptedKey == "first");
+		assert(receiver.events.length == 2 && receiver.events.get(0).acceptedKey == "second" && receiver.events.get(1).acceptedKey == "first");
 		assert(receiver.events.get(0).context.interaction + 1LL == receiver.events.get(1).context.interaction);
 		select.stateNode().detachWindow(); BTRCUI2SelectCaptureProbe.finish(window);
 		assert(select.close() == CALLBACK_CANCELLATION_COMPLETE && scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); context.close();
@@ -117,7 +116,7 @@ class SelectCaptureChecks {
 			assert(context.nativeFailed() && context.nativeFailure() == "Selection change reservation unavailable");
 		} else {
 			assert(!context.nativeFailed()); while (context.dispatchOne()) {}
-			assert(receiver.events.len == 2);
+			assert(receiver.events.length == 2);
 			for event in receiver.events { assert(event.phase == CONTROL_PHASE_CANCEL && event.previousKey == "first" && event.acceptedKey == "first"); }
 			assert(receiver.events.get(1).context.interaction == receiver.events.get(0).context.interaction + 1LL);
 		}
@@ -161,7 +160,7 @@ class SelectCaptureChecks {
 			assert(!context.nativeFailed() && select.selectedKey() == "first");
 			assert(BTRCUI2SelectCaptureProbe.state(native, 0L) && BTRCUI2SelectCaptureProbe.notifications(native, 0L));
 			while (context.dispatchOne()) {}
-			assert(receiver.events.len == (int)route + 1);
+			assert(receiver.events.length == (int)route + 1);
 			var event = receiver.events.get((int)route);
 			assert(event.phase == CONTROL_PHASE_CANCEL && event.previousKey == "first" && event.acceptedKey == "first");
 			assert(event.context.origin == CONTROL_ORIGIN_SYSTEM);

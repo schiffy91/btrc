@@ -15,11 +15,11 @@ from tests.harness.c_toolchains import HOST_C_COMPILERS
 
 ROOT = Path(__file__).resolve().parents[3]
 PROGRAM = """
-    import Library.FileSystem.ApplicationDirectories;
-    import Library.FileSystem.FileSystemHandles;
+    import Library.System.FileSystem.ApplicationDirectories;
+    import Library.System.FileSystem.FileSystemHandles;
 
     int main() {
-        FileSystemOutcome<ApplicationDirectoryRoots> outcome = ApplicationDirectories.resolve(ApplicationDirectoryLimits(128));
+        ApplicationDirectoryResolve outcome = ApplicationDirectories.resolve(ApplicationDirectoryLimits(128));
         if (!outcome.ok()) {
             print(f"ERR|{(int)outcome.error().kind()}|{outcome.error().nativeCode()}|{outcome.error().message()}");
             return 0;

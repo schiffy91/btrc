@@ -1,6 +1,6 @@
 /* First-party Linux HTTP and HTTPS transport over BSD sockets, HTTP/HTTPS
  * forward/CONNECT proxies, SOCKS4/4a/5/5h proxies, and Net.TLS. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
 import Library.Net.HTTP.HTTPExchange;

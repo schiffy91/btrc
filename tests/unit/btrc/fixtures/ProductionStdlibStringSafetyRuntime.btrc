@@ -1,6 +1,5 @@
-import Library.Console;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 #include <string.h>

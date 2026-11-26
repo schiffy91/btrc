@@ -1,7 +1,5 @@
-import Library.Bytes;
-import Library.Image.Pixels;
-import Library.Timer;
-import Library.Process;
+import Library.Media.Image.Pixels;
+import Library.System.Process;
 
 import ./Check.btrc;
 

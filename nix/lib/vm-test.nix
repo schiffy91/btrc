@@ -6,7 +6,7 @@
 # run with two arguments, the lab's descriptor and the directory its evidence
 # goes to, and drives the machines through the testkit package:
 #
-#   import Library.CLI;
+#   import Library.System.CLI;
 #   import testkit.Lab;
 #
 #   int main(int argc, char** argv) {

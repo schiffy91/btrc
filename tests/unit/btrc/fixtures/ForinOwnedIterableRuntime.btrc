@@ -58,7 +58,7 @@ void consumeThrow(int base) {
 		}
 		assert(false);
 	} catch (string error) {
-		assert(error.equals("owned loop failure"));
+		assert(error == "owned loop failure");
 	}
 	assert(sequencesAlive == 0);
 }
@@ -106,7 +106,7 @@ class GenericRunner<T> {
 			}
 			assert(false);
 		} catch (string error) {
-			assert(error.equals("generic loop failure"));
+			assert(error == "generic loop failure");
 		}
 		assert(sequencesAlive == 0);
 	}

@@ -1,8 +1,8 @@
-import Library.GUI.MacOS.MacOSRunLoop;
-import Library.GUI.MacOS.MacOSSystemText;
-import Library.GUI.TextRun;
-import Library.Callback;
-import Library.OwnedBuffer;
+import Library.UI.Native.MacOS.MacOSRunLoop;
+import Library.UI.Native.MacOS.MacOSSystemText;
+import Library.UI.Fonts.TextRun;
+import Library.Interop.Callback;
+import Library.Media.Realtime.OwnedBuffer;
 
 import ./Foundation.btrc;
 #include <assert.h>

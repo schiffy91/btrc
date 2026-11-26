@@ -59,7 +59,7 @@ void exerciseThrowingCleanup() {
 		Mutex<CleanupPayload> result = returnMutexBeforeCleanupFailure();
 		assert(result.get() == null);
 	} catch (string error) {
-		caughtReturn = error.equals("return cleanup failed");
+		caughtReturn = error == "return cleanup failed";
 	}
 	assert(caughtReturn);
 	assert(cleanupPayloadsAlive == 0);
@@ -70,7 +70,7 @@ void exerciseThrowingCleanup() {
 		DefaultInitializerFailure<int> value = new DefaultInitializerFailure<int> ();
 		assert(value == null);
 	} catch (string error) {
-		caughtDefault = error.equals("field default failed");
+		caughtDefault = error == "field default failed";
 	}
 	assert(caughtDefault);
 	assert(cleanupPayloadsAlive == 0);
@@ -80,7 +80,7 @@ void exerciseThrowingCleanup() {
 		ConstructorBodyFailure<int> value = new ConstructorBodyFailure<int> ();
 		assert(value == null);
 	} catch (string error) {
-		caughtBody = error.equals("constructor body failed");
+		caughtBody = error == "constructor body failed";
 	}
 	assert(caughtBody);
 	assert(cleanupPayloadsAlive == 0);

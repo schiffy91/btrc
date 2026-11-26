@@ -1,6 +1,5 @@
-import Library.FileSystem;
-import Library.FileSystem.FileSystemHandles;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
 
 import ../../../../src/compiler/btrc/frontend/Packages.btrc;
 #include <assert.h>
@@ -22,22 +21,22 @@ int main() {
 	string path = root.path() + "/output";
 	assert(FileSystem.writeText(path, "previous"));
 	var store = FePackageFileStore();
-	var candidate = store.stage(path, "replacement", 0640);
+	var candidate = store.stage(path, "replacement", 0o640);
 	assert(candidate != null);
-	assert(FileSystem.readText(path).equals("previous"));
+	assert(FileSystem.readText(path) == "previous");
 	assert(!stagedPath(root.path()).isEmpty());
 	assert(candidate.publish().committed());
 	assert(candidate.discard());
 	assert(!candidate.publish().mayHaveCommitted());
-	assert(FileSystem.readText(path).equals("replacement"));
-	assert((FileStatus(path).mode & 0777) == 0640);
+	assert(FileSystem.readText(path) == "replacement");
+	assert((FileStatus(path).mode & 0o777) == 0o640);
 	assert(stagedPath(root.path()).isEmpty());
 
 	var canceled = store.stage(path, "canceled");
 	assert(canceled != null);
 	assert(canceled.discard());
 	assert(canceled.discard());
-	assert(FileSystem.readText(path).equals("replacement"));
+	assert(FileSystem.readText(path) == "replacement");
 	assert(stagedPath(root.path()).isEmpty());
 
 	var changed = store.stage(path, "candidate");
@@ -45,7 +44,7 @@ int main() {
 	assert(FileSystem.writeText(stagedPath(root.path()), "changed candidate"));
 	assert(!changed.publish().mayHaveCommitted());
 	assert(changed.discard());
-	assert(FileSystem.readText(path).equals("replacement"));
+	assert(FileSystem.readText(path) == "replacement");
 
 	var substituted = store.stage(path, "candidate");
 	assert(substituted != null);
@@ -55,13 +54,13 @@ int main() {
 	assert(FileSystem.writeText(stage, "unrelated replacement"));
 	assert(!substituted.publish().mayHaveCommitted());
 	assert(!substituted.discard());
-	assert(FileSystem.readText(stage).equals("unrelated replacement"));
+	assert(FileSystem.readText(stage) == "unrelated replacement");
 	assert(unlink(stage) == 0);
 	assert(substituted.discard());
 	assert(unlink(moved) == 0);
 
 	string directoryTarget = root.path() + "/directory";
-	assert(mkdir(directoryTarget, (mode_t)0700) == 0);
+	assert(mkdir(directoryTarget, (mode_t)0o700) == 0);
 	var rejected = store.stage(directoryTarget, "candidate");
 	assert(rejected != null);
 	assert(!rejected.publish().mayHaveCommitted());
@@ -72,7 +71,7 @@ int main() {
 	assert(store.stage(path, "bad mode", -1) == null);
 	assert(store.stage(root.path() + "/missing/output", "missing parent") == null);
 	assert(store.writeAtomically(path, "package state"));
-	assert(FileSystem.readText(path).equals("package state"));
+	assert(FileSystem.readText(path) == "package state");
 	assert(stagedPath(root.path()).isEmpty());
 	assert(root.close().ok());
 	print("PASS: staged file lifetime and publication");

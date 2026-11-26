@@ -2,7 +2,6 @@
  * Vector<Animal> with Dog/Cat pushed in. Iterating and calling speak()
  * dispatches STATICALLY to the element's declared type (Animal), so every
  * element yields the base "..." regardless of the runtime subclass. */
-import Library.Vector;
 
 #include <assert.h>
 
@@ -22,7 +21,7 @@ int main() {
 	Vector<Animal> v = [];
 	v.push(Dog());
 	v.push(Cat());
-	assert(v.len == 2);
+	assert(v.length == 2);
 
 	int baseCount = 0;
 	for a in v {

@@ -1,8 +1,7 @@
 /* Regex stdlib: POSIX regcomp/regexec wrapper.
  * Covers search vs anchored match, find index, findAll, replace/replaceAll,
  * the compiled-instance form, and graceful invalid-pattern handling. */
-import Library.Regex;
-import Library.Vector;
+import Library.Core.Text.Regex;
 
 #include <assert.h>
 
@@ -28,41 +27,41 @@ int main() {
 	print("find: ok");
 
 	/* first: first matched substring. */
-	assert(Regex.first("[0-9]+", "abc123def").equals("123"));
-	assert(Regex.first("[0-9]+", "abc").equals(""));
+	assert(Regex.first("[0-9]+", "abc123def") == "123");
+	assert(Regex.first("[0-9]+", "abc") == "");
 	print("first: ok");
 
 	/* findAll: all non-overlapping matches, left to right. */
 	Vector<string> nums = Regex.findAll("[0-9]+", "a1b22c333");
-	assert(nums.len == 3);
-	assert(nums.get(0).equals("1"));
-	assert(nums.get(1).equals("22"));
-	assert(nums.get(2).equals("333"));
+	assert(nums.length == 3);
+	assert(nums.get(0) == "1");
+	assert(nums.get(1) == "22");
+	assert(nums.get(2) == "333");
 	print(f"findAll: {nums.get(0)} {nums.get(1)} {nums.get(2)}");
 
 	Vector<string> words = Regex.findAll("[a-z]+", "foo bar baz");
-	assert(words.len == 3);
-	assert(words.get(2).equals("baz"));
+	assert(words.length == 3);
+	assert(words.get(2) == "baz");
 
 	Vector<string> none = Regex.findAll("[0-9]+", "no digits here");
-	assert(none.len == 0);
+	assert(none.length == 0);
 	print("findAll empty: ok");
 
 	/* replace: first match only. */
 	string r1 = Regex.replace("[0-9]+", "a1b2c3", "#");
-	assert(r1.equals("a#b2c3"));
+	assert(r1 == "a#b2c3");
 	print(f"replace: {r1}");
 
 	/* replaceAll: every non-overlapping match. */
 	string r2 = Regex.replaceAll("[0-9]+", "a1b22c333", "#");
-	assert(r2.equals("a#b#c#"));
+	assert(r2 == "a#b#c#");
 	print(f"replaceAll: {r2}");
 
 	/* replaceAll with a multi-char replacement and no-match passthrough. */
 	string r3 = Regex.replaceAll("foo", "foofoo", "[X]");
-	assert(r3.equals("[X][X]"));
+	assert(r3 == "[X][X]");
 	string r4 = Regex.replaceAll("[0-9]+", "no digits", "#");
-	assert(r4.equals("no digits"));
+	assert(r4 == "no digits");
 	print("replaceAll edge: ok");
 
 	/* Compiled-instance form: regcomp cached, freed in __del__. */
@@ -81,11 +80,11 @@ int main() {
 	/* Invalid pattern: no crash; safe defaults (stderr warning is expected). */
 	assert(Regex.matches("[", "abc") == false);
 	assert(Regex.find("(", "abc") == -1);
-	assert(Regex.first("[", "abc").equals(""));
+	assert(Regex.first("[", "abc") == "");
 	Vector<string> bad = Regex.findAll("[", "abc");
-	assert(bad.len == 0);
+	assert(bad.length == 0);
 	string br = Regex.replaceAll("[", "abc", "#");
-	assert(br.equals("abc"));   /* invalid pattern leaves text unchanged */
+	assert(br == "abc");   /* invalid pattern leaves text unchanged */
 	print("invalid pattern: safe");
 
 	print("PASS: test_regex");

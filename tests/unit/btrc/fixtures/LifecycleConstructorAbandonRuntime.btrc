@@ -72,7 +72,7 @@ int main() {
 		PartialConstruction value = new PartialConstruction();
 		assert(value == null);
 	} catch (string error) {
-		caughtConstructor = error.equals("constructor failure");
+		caughtConstructor = error == "constructor failure";
 	}
 
 	/* Failed construction abandons the object without exposing it to source
@@ -87,7 +87,7 @@ int main() {
 		InternalCycleOwner value = new InternalCycleOwner();
 		assert(value == null);
 	} catch (string error) {
-		caughtInternalCycle = error.equals("internal cycle constructor failure");
+		caughtInternalCycle = error == "internal cycle constructor failure";
 	}
 	assert(caughtInternalCycle);
 	assert(internalCycleOwnerHookCalls == 0);

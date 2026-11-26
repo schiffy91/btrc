@@ -1,8 +1,6 @@
 /* Source, generated, hosted, and preprocessor namespace contracts. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
 import ../../parser/SourceMacros.btrc;
@@ -72,7 +70,7 @@ class NameValidator {
 		}
 		if (declaration == null) { return null; }
 		int index = 0;
-		while (index < declaration.members().len) {
+		while (index < declaration.members().length) {
 			Node member = declaration.members().get(index);
 			if (member.kind == memberKind && (member.access == "class") == classAccess && !member.isConstructor && member.name == memberName) {
 				return member;
@@ -111,7 +109,7 @@ class NameValidator {
 
 	public string compilerReservedPrefix(string name) { return SourceMacroRules.compilerReservedPrefix(name); }
 
-	public bool cReservedIdentifier(string name) { return name.startsWith("__") || (name.length() > 1 && name[0] == '_' && name[1] >= 'A' && name[1] <= 'Z'); }
+	public bool cReservedIdentifier(string name) { return name.startsWith("__") || (name.length > 1 && name[0] == '_' && name[1] >= 'A' && name[1] <= 'Z'); }
 
 	public bool cFileScopeReservedIdentifier(string name) { return name.startsWith("_"); }
 
@@ -144,7 +142,7 @@ class NameValidator {
 	public void validateGenericNames(Vector<string> names, string owner, Node site) {
 		Map<string, bool> seen = {};
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			self.validateDeclaredName(name, "Generic parameter", site);
 			if (seen.has(name)) {
@@ -160,7 +158,7 @@ class NameValidator {
 		if (declaration != null && self.state.analyzed.isNativeDeclaration(declaration)) { self.nativeDeclaration = true; }
 		Map<string, bool> seen = {};
 		int index = 0;
-		while (index < params.len) {
+		while (index < params.length) {
 			Node parameter = params.get(index);
 			/* An unnamed prototype parameter (C11 6.7.6.3) declares no name. */
 			if (parameter.name.isEmpty()) {
@@ -191,7 +189,7 @@ class NameValidator {
 	public void validateUniqueNodeNames(Vector<Node> nodes, string subject, string owner, bool cNamesGenerated, string duplicateNoun = "") {
 		Map<string, bool> seen = {};
 		int index = 0;
-		while (index < nodes.len) {
+		while (index < nodes.length) {
 			Node item = nodes.get(index);
 			self.validateDeclaredNameContext(item.name, subject, item, cNamesGenerated);
 			if (seen.has(item.name)) {
@@ -205,7 +203,7 @@ class NameValidator {
 
 	public void validateDeclarationNames(Node program) {
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			self.nativeDeclaration = self.state.analyzed.isNativeDeclaration(declaration);
 			if (declaration.kind == NK_STRUCT_DECL && declaration.name == "") {
@@ -224,7 +222,7 @@ class NameValidator {
 			} else if (declaration.kind == NK_CLASS_DECL) {
 				self.validateGenericNames(declaration.genericParams(), "class '" + declaration.name + "'", declaration);
 				int memberIndex = 0;
-				while (memberIndex < declaration.members().len) {
+				while (memberIndex < declaration.members().length) {
 					Node member = declaration.members().get(memberIndex);
 					self.validateDeclaredName(member.name, "Class member", member);
 					if (member.kind == NK_METHOD_DECL) {
@@ -235,7 +233,7 @@ class NameValidator {
 			} else if (declaration.kind == NK_INTERFACE_DECL) {
 				self.validateGenericNames(declaration.genericParams(), "interface '" + declaration.name + "'", declaration);
 				int methodIndex = 0;
-				while (methodIndex < declaration.methods().len) {
+				while (methodIndex < declaration.methods().length) {
 					Node method = declaration.methods().get(methodIndex);
 					self.validateCallableNames(method, "interface method '" + declaration.name + "." + method.name + "'");
 					methodIndex = methodIndex + 1;
@@ -246,7 +244,7 @@ class NameValidator {
 				self.validateUniqueNodeNames(declaration.values(), "Enum value", "enum '" + declaration.name + "'", declaration.name != "");
 				if (declaration.name == "") {
 					int rawValueIndex = 0;
-					while (rawValueIndex < declaration.values().len) {
+					while (rawValueIndex < declaration.values().length) {
 						Node rawValue = declaration.values().get(rawValueIndex);
 						if (self.hostedAbi.ownedName(rawValue.name)) {
 							TypeValidator.fail("Enum value name '" + rawValue.name + "' collides with a compiler-owned hosted C symbol", rawValue);
@@ -257,7 +255,7 @@ class NameValidator {
 			} else if (declaration.kind == NK_RICH_ENUM_DECL) {
 				self.validateUniqueNodeNames(declaration.variants(), "Rich-enum variant", "rich enum '" + declaration.name + "'", true);
 				int variantIndex = 0;
-				while (variantIndex < declaration.variants().len) {
+				while (variantIndex < declaration.variants().length) {
 					Node variant = declaration.variants().get(variantIndex);
 					self.parameterNames(variant.params(), "rich-enum variant '" + declaration.name + "." + variant.name + "'");
 					variantIndex = variantIndex + 1;
@@ -277,7 +275,7 @@ class NameValidator {
 	public void validateDirectLocalNameList(Vector<Node> statements, Map<string, bool> reserved) {
 		Map<string, bool> seen = self.types.cloneFlags(reserved);
 		int index = 0;
-		while (index < statements.len) {
+		while (index < statements.length) {
 			Node statement = statements.get(index);
 			if (statement.kind == NK_VAR_DECL_STMT) {
 				self.validateDeclaredName(statement.name, "Local variable", statement);
@@ -316,7 +314,7 @@ class NameValidator {
 			return false;
 		}
 		Node typeNode = declaration.type;
-		return typeNode.base == "char" && typeNode.pointerDepth == 2 && typeNode.isExtern && !typeNode.isArray && typeNode.genericArgs().len == 0;
+		return typeNode.base == "char" && typeNode.pointerDepth == 2 && typeNode.isExtern && !typeNode.isArray && typeNode.genericArgs().length == 0;
 	}
 
 	public bool hostedTrustedWinsize(Node declaration) { return self.hostedAbi.compilerStdlibNode(declaration) && declaration.kind == NK_STRUCT_DECL && declaration.name == "winsize" && declaration.isForward; }
@@ -350,9 +348,9 @@ class NameValidator {
 		}
 		if (left.kind == NK_IDENTIFIER) { return left.name == right.name; }
 		if (left.kind == NK_STRING_CONCAT) {
-			if (left.parts().len != right.parts().len) { return false; }
+			if (left.parts().length != right.parts().length) { return false; }
 			int index = 0;
-			while (index < left.parts().len) {
+			while (index < left.parts().length) {
 				if (!self.defaultExpressionSame(left.parts().get(index), right.parts().get(index))) { return false; }
 				index++;
 			}
@@ -372,7 +370,7 @@ class NameValidator {
 
 	public void mergeCallableDefaults(Node definition, Node declaration) {
 		int index = 0;
-		while (index < definition.params().len && index < declaration.params().len) {
+		while (index < definition.params().length && index < declaration.params().length) {
 			Node target = definition.params().get(index);
 			Node source = declaration.params().get(index);
 			if (target.default_ == null && source.default_ != null) {
@@ -403,11 +401,11 @@ class NameValidator {
 		Node rightReturn = TypeShape.copy(right.returnType);
 		leftReturn.isExtern = false;
 		rightReturn.isExtern = false;
-		if (!self.types.aliasTypesSame(leftReturn, rightReturn) || left.params().len != right.params().len || left.keepReturn != right.keepReturn || left.isGpu != right.isGpu || left.isRealtime != right.isRealtime) {
+		if (!self.types.aliasTypesSame(leftReturn, rightReturn) || left.params().length != right.params().length || left.keepReturn != right.keepReturn || left.isGpu != right.isGpu || left.isRealtime != right.isRealtime) {
 			return false;
 		}
 		int index = 0;
-		while (index < left.params().len) {
+		while (index < left.params().length) {
 			Node leftParam = left.params().get(index);
 			Node rightParam = right.params().get(index);
 			if (!self.types.aliasTypesSame(CallableSignature.component(leftParam.type), CallableSignature.component(rightParam.type)) || (leftParam.name != rightParam.name && !leftParam.name.isEmpty() && !rightParam.name.isEmpty()) || leftParam.keep_ != rightParam.keep_ || !self.defaultExpressionSame(leftParam.default_, rightParam.default_)) {
@@ -468,12 +466,12 @@ class NameValidator {
 		Map<string, Node> declarations = {};
 		Map<string, Node> globalDefinitions = {};
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (SemanticTypeSystem.isIdentityTypedef(declaration, self.state.analyzed)) { index++; continue; }
 			if (self.namedTopLevel(declaration)) {
 				string name = self.topLevelName(declaration);
-				if (declaration.kind == NK_STRUCT_DECL && !declaration.isForward && SemanticTypeSystem.recordDeclarators(declaration).len == 0 && !self.state.analyzed.isNativeDeclaration(declaration)) {
+				if (declaration.kind == NK_STRUCT_DECL && !declaration.isForward && SemanticTypeSystem.recordDeclarators(declaration).length == 0 && !self.state.analyzed.isNativeDeclaration(declaration)) {
 					TypeValidator.fail(SemanticTypeSystem.recordKeyword(declaration).capitalize() + " '" + name + "' cannot have an empty body under strict C11", declaration);
 				}
 				if (declarations.has(name)) {
@@ -583,12 +581,12 @@ class NameValidator {
 	 * generic parameters. Parameter names and defaults belong to each statically
 	 * selected declaration, unlike two declarations of the same free function. */
 	private bool overrideSignatureSame(Node implementation, Node inherited) {
-		if (implementation.returnType == null || inherited.returnType == null || implementation.genericParams().len != inherited.genericParams().len || implementation.params().len != inherited.params().len || implementation.keepReturn != inherited.keepReturn || implementation.isGpu != inherited.isGpu || implementation.isRealtime != inherited.isRealtime || (implementation.access == "class") != (inherited.access == "class")) {
+		if (implementation.returnType == null || inherited.returnType == null || implementation.genericParams().length != inherited.genericParams().length || implementation.params().length != inherited.params().length || implementation.keepReturn != inherited.keepReturn || implementation.isGpu != inherited.isGpu || implementation.isRealtime != inherited.isRealtime || (implementation.access == "class") != (inherited.access == "class")) {
 			return false;
 		}
 		Map<string, Node> substitutions = {};
 		int index = 0;
-		while (index < inherited.genericParams().len) {
+		while (index < inherited.genericParams().length) {
 			substitutions.put(inherited.genericParams().get(index), SemanticTypeSystem.primitive(implementation.genericParams().get(index)));
 			index++;
 		}
@@ -596,10 +594,10 @@ class NameValidator {
 		if (!self.types.aliasTypesSame(implementation.returnType, expectedReturn)) { return false; }
 		Map<int, bool> expectedTransfers = DeclarationRegistry.ownedTransferParameters(inherited);
 		Map<int, bool> actualTransfers = DeclarationRegistry.ownedTransferParameters(implementation);
-		if (expectedTransfers.len != actualTransfers.len) { return false; }
+		if (expectedTransfers.length != actualTransfers.length) { return false; }
 		for transfer in expectedTransfers.keys() { if (!actualTransfers.has(transfer)) { return false; } }
 		index = 0;
-		while (index < inherited.params().len) {
+		while (index < inherited.params().length) {
 			Node expected = inherited.params().get(index);
 			Node actual = implementation.params().get(index);
 			Node expectedType = SemanticTypeSystem.resolveGenericType(expected.type, substitutions, self.state.analyzed);
@@ -612,7 +610,7 @@ class NameValidator {
 	public void validateClassOverrides(Node declaration) {
 		string parent = DeclarationRegistry.parentName(declaration);
 		int index = 0;
-		while (index < declaration.members().len) {
+		while (index < declaration.members().length) {
 			Node member = declaration.members().get(index);
 			if (member.kind == NK_METHOD_DECL && !member.isConstructor) {
 				Node? inherited = self.state.analyzed.classMethod(parent, member.name);
@@ -632,7 +630,7 @@ class NameValidator {
 
 	public void validateDeclarationDuplicates(Node program) {
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (declaration.kind == NK_CLASS_DECL) {
 				self.validateClassMemberDuplicates(declaration);
@@ -654,14 +652,14 @@ class NameValidator {
 			self.collectMergedClassMethods(analyzed, parent, output, indices, visited);
 		}
 		int memberIndex = 0;
-		while (memberIndex < declaration.members().len) {
+		while (memberIndex < declaration.members().length) {
 			Node member = declaration.members().get(memberIndex);
-			if (member.kind == NK_METHOD_DECL && !member.isConstructor && member.name != "__del__" && member.genericParams().len == 0) {
+			if (member.kind == NK_METHOD_DECL && !member.isConstructor && member.name != "__del__" && member.genericParams().length == 0) {
 				MethodEntry entry = MethodEntry(member.name, member);
 				if (indices.has(member.name)) {
 					output.set(indices.get(member.name), entry);
 				} else {
-					indices.put(member.name, output.len);
+					indices.put(member.name, output.length);
 					output.push(entry);
 				}
 			}
@@ -698,7 +696,7 @@ class NameValidator {
 		}
 		Vector<MethodEntry> methods = self.mergedClassMethods(self.state.analyzed, name);
 		int methodIndex = 0;
-		while (methodIndex < methods.len) {
+		while (methodIndex < methods.length) {
 			MethodEntry entry = methods.get(methodIndex);
 			string symbol = !adapter.isEmpty() ? adapter + name + "_" + entry.name + "_public" : name + "_" + entry.name;
 			self.claimGeneratedSymbol(symbols, symbol, "method '" + name + "." + entry.name + "'", entry.sig);
@@ -706,7 +704,7 @@ class NameValidator {
 		}
 		Vector<Node> properties = DeclarationRegistry.mergedClassProperties(self.state.analyzed, name);
 		int propertyIndex = 0;
-		while (propertyIndex < properties.len) {
+		while (propertyIndex < properties.length) {
 			Node property = properties.get(propertyIndex);
 			if (property.hasGetter) {
 				self.claimGeneratedSymbol(symbols, name + "_get_" + property.name, "getter '" + name + "." + property.name + "'", property);
@@ -717,7 +715,7 @@ class NameValidator {
 			propertyIndex = propertyIndex + 1;
 		}
 		int memberIndex = 0;
-		while (memberIndex < declaration.members().len) {
+		while (memberIndex < declaration.members().length) {
 			Node member = declaration.members().get(memberIndex);
 			if (member.kind == NK_FIELD_DECL && member.access == "class") {
 				self.claimGeneratedSymbol(symbols, name + "_" + member.name, "static field '" + name + "." + member.name + "'", member);
@@ -728,7 +726,7 @@ class NameValidator {
 
 	public void claimEnumSymbols(Node declaration, Map<string, string> symbols) {
 		int index = 0;
-		while (index < declaration.values().len) {
+		while (index < declaration.values().length) {
 			Node value = declaration.values().get(index);
 			if (declaration.name == "") {
 				self.claimSymbol(symbols, value.name, "enum value '" + value.name + "'", value);
@@ -746,12 +744,12 @@ class NameValidator {
 	public void claimRichEnumSymbols(Node declaration, Map<string, string> symbols) {
 		self.claimGeneratedSymbol(symbols, declaration.name + "_Tag", "rich enum '" + declaration.name + "' tag type", declaration);
 		int index = 0;
-		while (index < declaration.variants().len) {
+		while (index < declaration.variants().length) {
 			Node variant = declaration.variants().get(index);
 			string stem = declaration.name + "_" + variant.name;
 			self.claimGeneratedSymbol(symbols, stem + "_TAG", "rich-enum tag '" + declaration.name + "." + variant.name + "'", variant);
 			self.claimGeneratedSymbol(symbols, stem, "rich-enum constructor '" + declaration.name + "." + variant.name + "'", variant);
-			if (variant.params().len > 0) {
+			if (variant.params().length > 0) {
 				self.claimGeneratedSymbol(symbols, stem + "_Data", "rich-enum payload type '" + declaration.name + "." + variant.name + "'", variant);
 			}
 			index = index + 1;
@@ -761,7 +759,7 @@ class NameValidator {
 
 	public void claimGenericInstanceSymbols(Map<string, string> symbols) {
 		int instanceIndex = 0;
-		while (instanceIndex < self.state.analyzed.genericInstances.len) {
+		while (instanceIndex < self.state.analyzed.genericInstances.length) {
 			GenInstance instance = self.state.analyzed.genericInstances.get(instanceIndex);
 			if (self.state.analyzed.genericClassTable.has(instance.base)) {
 				Node declaration = self.state.analyzed.genericClassTable.get(instance.base);
@@ -777,9 +775,9 @@ class NameValidator {
 					self.claimGeneratedSymbol(symbols, self.cycles.visitorName(instance.mangled), owner + " cycle visitor", declaration);
 				}
 				int memberIndex = 0;
-				while (memberIndex < declaration.members().len) {
+				while (memberIndex < declaration.members().length) {
 					Node member = declaration.members().get(memberIndex);
-					if (member.kind == NK_METHOD_DECL && !member.isConstructor && member.name != "__del__" && member.genericParams().len == 0) {
+					if (member.kind == NK_METHOD_DECL && !member.isConstructor && member.name != "__del__" && member.genericParams().length == 0) {
 						self.claimGeneratedSymbol(symbols, instance.mangled + "_" + member.name, owner + " method '" + member.name + "'", member);
 					} else if (member.kind == NK_PROPERTY_DECL) {
 						if (member.hasGetter) {
@@ -819,7 +817,7 @@ class NameValidator {
 
 	public void claimGenericMethodSymbols(Map<string, string> symbols) {
 		int index = 0;
-		while (index < self.state.analyzed.methodGenInstances.len) {
+		while (index < self.state.analyzed.methodGenInstances.length) {
 			MethodGenInstance instance = self.state.analyzed.methodGenInstances.get(index);
 			Node? method = null;
 			if (self.state.analyzed.isGenericClass(instance.classBase)) {
@@ -844,14 +842,14 @@ class NameValidator {
 
 	public void publishKnownGeneratedSymbols(Node program) {
 		Map<string, string> symbols = {};
-		if (self.claimedProgram == program && self.claimedDeclarations == program.declarations().len) {
+		if (self.claimedProgram == program && self.claimedDeclarations == program.declarations().length) {
 			for symbol in self.declarationClaims.keys() { symbols.put(symbol, self.declarationClaims.get(symbol)); }
 		} else {
 			self.claimDeclarationSymbols(program, symbols);
 			self.declarationClaims = {};
 			for symbol in symbols.keys() { self.declarationClaims.put(symbol, symbols.get(symbol)); }
 			self.claimedProgram = program;
-			self.claimedDeclarations = program.declarations().len;
+			self.claimedDeclarations = program.declarations().length;
 		}
 		self.claimGenericInstanceSymbols(symbols);
 		self.claimGenericMethodSymbols(symbols);
@@ -860,18 +858,18 @@ class NameValidator {
 	private void claimDeclarationSymbols(Node program, Map<string, string> symbols) {
 		self.claimSourceMacroSymbols(program, symbols);
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			self.claimTopLevelSymbol(program.declarations().get(index), symbols);
 			index = index + 1;
 		}
 		index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (declaration.kind == NK_FUNCTION_DECL && declaration.isGpu) {
 				self.claimGpuSymbols(symbols, declaration);
-			} else if (declaration.kind == NK_CLASS_DECL && declaration.genericParams().len == 0) {
+			} else if (declaration.kind == NK_CLASS_DECL && declaration.genericParams().length == 0) {
 				self.claimClassSymbols(declaration,  symbols);
-			} else if (declaration.kind == NK_INTERFACE_DECL && declaration.genericParams().len == 0) {
+			} else if (declaration.kind == NK_INTERFACE_DECL && declaration.genericParams().length == 0) {
 				for method in self.state.analyzed.interfaceMethods(declaration.name) { self.claimGeneratedSymbol(symbols, declaration.name + "_" + method.name, "interface method '" + declaration.name + "." + method.name + "'", method); }
 			} else if (declaration.kind == NK_ENUM_DECL) {
 				self.claimEnumSymbols(declaration,  symbols);
@@ -903,10 +901,10 @@ class NameValidator {
 	}
 
 	private bool genericMethodStemMatches(string symbol, string classBase, int classArity, Node method) {
-		if (method.kind != NK_METHOD_DECL || method.isConstructor || method.genericParams().len == 0) {
+		if (method.kind != NK_METHOD_DECL || method.isConstructor || method.genericParams().length == 0) {
 			return false;
 		}
-		return TypeIdentity.possibleMethodInstanceSymbol(symbol, classBase, classArity, method.name, method.genericParams().len);
+		return TypeIdentity.possibleMethodInstanceSymbol(symbol, classBase, classArity, method.name, method.genericParams().length);
 	}
 
 	private bool ordinaryGenericMethodStemMatches(string symbol, string classBase) {
@@ -916,7 +914,7 @@ class NameValidator {
 			visited.put(current, true);
 			Node declaration = self.state.analyzed.classTable.get(current);
 			int index = 0;
-			while (index < declaration.members().len) {
+			while (index < declaration.members().length) {
 				if (self.genericMethodStemMatches(symbol, classBase, 0, declaration.members().get(index))) {
 					return true;
 				}
@@ -929,15 +927,15 @@ class NameValidator {
 
 	private bool genericTemplateSymbolMatches(string symbol, Node declaration) {
 		string base = declaration.name;
-		int arity = declaration.genericParams().len;
+		int arity = declaration.genericParams().length;
 		if (TypeIdentity.possibleGenericInstanceSymbol(symbol, base, arity, "_init") || TypeIdentity.possibleGenericInstanceSymbol(symbol, base, arity, "_new") || TypeIdentity.possibleGenericInstanceSymbol(symbol, base, arity, "_destroy")) {
 			return true;
 		}
 		int memberIndex = 0;
-		while (memberIndex < declaration.members().len) {
+		while (memberIndex < declaration.members().length) {
 			Node member = declaration.members().get(memberIndex);
 			if (member.kind == NK_METHOD_DECL && !member.isConstructor && member.name != "__del__") {
-				if (member.genericParams().len > 0) {
+				if (member.genericParams().length > 0) {
 					if (self.genericMethodStemMatches(symbol, base, arity, member)) {
 						return true;
 					}
@@ -956,7 +954,7 @@ class NameValidator {
 		}
 		string visitorPrefix = "__btrc_arc_visit_";
 		if (symbol.startsWith(visitorPrefix)) {
-			string visitedType = symbol.substring(visitorPrefix.length(), symbol.length() - visitorPrefix.length());
+			string visitedType = symbol.substring(visitorPrefix.length, symbol.length - visitorPrefix.length);
 			if (TypeIdentity.possibleMangledGenericType(visitedType, base, arity)) {
 				return true;
 			}
@@ -966,7 +964,7 @@ class NameValidator {
 		if (symbol.startsWith(hookPrefix)) {
 			Node? destructor = self.state.analyzed.genericClassMethod(base, "__del__");
 			if (destructor != null && destructor.bodyNode != null) {
-				string unprefixed = symbol.substring(hookPrefix.length(), symbol.length() - hookPrefix.length());
+				string unprefixed = symbol.substring(hookPrefix.length, symbol.length - hookPrefix.length);
 				if (TypeIdentity.possibleGenericInstanceSymbol(unprefixed, base, arity, hookSuffix)) {
 					return true;
 				}
@@ -978,7 +976,7 @@ class NameValidator {
 	private bool couldBeLateGeneratedSymbol(string symbol) {
 		/* Already-discovered instances give the narrowest possible answer. */
 		int instanceIndex = 0;
-		while (instanceIndex < self.state.analyzed.methodGenInstances.len) {
+		while (instanceIndex < self.state.analyzed.methodGenInstances.length) {
 			MethodGenInstance instance = self.state.analyzed.methodGenInstances.get(instanceIndex);
 			if (symbol == GenericSpecializer.genericMethodInstanceName(instance.classBase, instance.classArgs, instance.methodName, instance.methodArgs)) {
 				return true;
@@ -990,7 +988,7 @@ class NameValidator {
          * the emitted owner remains the concrete receiver class. */
 		Vector<string> classNames = self.state.analyzed.classTable.keys();
 		int classIndex = 0;
-		while (classIndex < classNames.len) {
+		while (classIndex < classNames.length) {
 			if (self.ordinaryGenericMethodStemMatches(symbol, classNames.get(classIndex))) {
 				return true;
 			}
@@ -1002,7 +1000,7 @@ class NameValidator {
          * only lifecycle and member suffixes the template can really emit. */
 		Vector<string> genericNames = self.state.analyzed.genericClassTable.keys();
 		int genericIndex = 0;
-		while (genericIndex < genericNames.len) {
+		while (genericIndex < genericNames.length) {
 			Node declaration = self.state.analyzed.genericClassTable.get(genericNames.get(genericIndex));
 			if (self.genericTemplateSymbolMatches(symbol, declaration)) {
 				return true;
@@ -1028,17 +1026,17 @@ class NameValidator {
 	/* A raw quoted `#include` of a C header or source (not a btrc file). */
 	class bool unmodeledInclude(string text) {
 		int index = 0;
-		while (index < text.length() && Strings.isSpace(text[index])) { index = index + 1; }
-		if (index >= text.length() || text[index] != '#') { return false; }
+		while (index < text.length && Strings.isSpace(text[index])) { index = index + 1; }
+		if (index >= text.length || text[index] != '#') { return false; }
 		index = index + 1;
-		while (index < text.length() && Strings.isSpace(text[index])) { index = index + 1; }
-		if (!text.substring(index, text.length() - index).startsWith("include")) { return false; }
+		while (index < text.length && Strings.isSpace(text[index])) { index = index + 1; }
+		if (!text.substring(index, text.length - index).startsWith("include")) { return false; }
 		index = index + 7;
-		while (index < text.length() && Strings.isSpace(text[index])) { index = index + 1; }
-		if (index >= text.length() || text[index] != '"') { return false; }
+		while (index < text.length && Strings.isSpace(text[index])) { index = index + 1; }
+		if (index >= text.length || text[index] != '"') { return false; }
 		int close = index + 1;
-		while (close < text.length() && text[close] != '"') { close = close + 1; }
-		if (close >= text.length() || close == index + 1) { return false; }
+		while (close < text.length && text[close] != '"') { close = close + 1; }
+		if (close >= text.length || close == index + 1) { return false; }
 		return !text.substring(index + 1, close - index - 1).endsWith(".btrc");
 	}
 
@@ -1088,18 +1086,18 @@ class NameValidator {
 		}
 	}
 
-	public int deferredReferenceCount() { return self.generatedReferences.len; }
+	public int deferredReferenceCount() { return self.generatedReferences.length; }
 
 	/* Drops references deferred after `count`, when a replay is abandoned
 	 * and its declaration is validated live instead. */
 	public void truncateDeferredReferences(int count) {
-		while (self.generatedReferences.len > count) { self.generatedReferences.pop(); }
+		while (self.generatedReferences.length > count) { self.generatedReferences.pop(); }
 	}
 
 	public void validateCompletedGeneratedSymbols(Node program) {
 		self.validateEmittedSymbols(program);
 		int index = 0;
-		while (index < self.generatedReferences.len) {
+		while (index < self.generatedReferences.length) {
 			self.validateGeneratedSymbolReference(self.generatedReferences.get(index));
 			index = index + 1;
 		}
@@ -1107,7 +1105,7 @@ class NameValidator {
 
 	public void claimSourceMacroSymbols(Node program, Map<string, string> symbols) {
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (declaration.kind == NK_PREPROCESSOR_DIRECTIVE) {
 				SourceMacroDefinition definition = SourceMacroDefinition(declaration.text);
@@ -1141,7 +1139,7 @@ class NameValidator {
 
 	public void validatePreprocessorSymbolReferences(Node program) {
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (declaration.kind == NK_PREPROCESSOR_DIRECTIVE) {
 				SourceMacroDefinition definition = SourceMacroDefinition(declaration.text);
@@ -1154,7 +1152,7 @@ class NameValidator {
 					}
 					Vector<string> identifiers = definition.replacementIdentifiers();
 					int identifierIndex = 0;
-					while (identifierIndex < identifiers.len) {
+					while (identifierIndex < identifiers.length) {
 						self.validateMacroReplacementSymbol(definition, identifiers.get(identifierIndex), declaration);
 						identifierIndex = identifierIndex + 1;
 					}

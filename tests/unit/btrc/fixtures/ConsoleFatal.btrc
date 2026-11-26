@@ -1,4 +1,4 @@
-import Library.Console;
+import Library.System.Terminal.Console;
 
 int main() {
 	Console.fatal("fatal-contract");

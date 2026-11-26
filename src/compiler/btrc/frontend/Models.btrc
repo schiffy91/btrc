@@ -1,9 +1,7 @@
 /* Frontend source, dependency, policy, and result value types. */
 
-import Library.IO;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ../generated/native_abi/Models.btrc;
@@ -66,13 +64,13 @@ class FeNativeHeaderBatch {
 
 	public bool append(FeNativeHeaderRead request) {
 		long bytes = (long)request.maxStdoutBytes + (long)8388608;
-		if (self.reads.len >= 4 || (self.reads.len > 0 && self.allowance + bytes > (long)134217728)) { return false; }
+		if (self.reads.length >= 4 || (self.reads.length > 0 && self.allowance + bytes > (long)134217728)) { return false; }
 		self.reads.push(request);
 		self.allowance += bytes;
 		return true;
 	}
 
-	public int size() { return self.reads.len; }
+	public int size() { return self.reads.length; }
 
 	public FeNativeHeaderRead get(int index) { return self.reads.get(index); }
 }
@@ -89,7 +87,7 @@ class FeSourceText {
 	public Vector<string> lines() {
 		Vector<string> result = [];
 		string content = self.content;
-		int length = content.length();
+		int length = content.length;
 		int start = 0;
 		int index = 0;
 		while (index < length) {
@@ -107,7 +105,7 @@ class FeSourceText {
 		int count = 1;
 		int index = 0;
 		string content = self.content;
-		int length = content.length();
+		int length = content.length;
 		while (index < length) {
 			if (content[index] == '\n') { count++; }
 			index++;
@@ -117,11 +115,11 @@ class FeSourceText {
 
 	/* Prefix check at an exact source offset without allocating a suffix. */
 	public bool startsWithAt(int position, string prefix) {
-		if (position < 0 || position + prefix.length() > self.content.length()) {
+		if (position < 0 || position + prefix.length > self.content.length) {
 			return false;
 		}
 		int index = 0;
-		while (index < prefix.length()) {
+		while (index < prefix.length) {
 			if (self.content[position + index] != prefix[index]) {
 				return false;
 			}
@@ -226,22 +224,22 @@ class FeDependencyGraph {
 		Vector<Vector<string>> groups = [];
 		for start in nodes {
 			if (index.has(start)) { continue; }
-			index.put(start, index.size());
+			index.put(start, index.length);
 			lowlink.put(start, index.get(start));
 			stack.push(start);
 			onStack.put(start, true);
 			workNodes.push(start);
 			workNext.push(0);
-			while (workNodes.len > 0) {
-				int top = workNodes.len - 1;
+			while (workNodes.length > 0) {
+				int top = workNodes.length - 1;
 				string node = workNodes.get(top);
 				Vector<string> successors = adjacency.get(node);
 				int next = workNext.get(top);
-				if (next < successors.len) {
+				if (next < successors.length) {
 					workNext.set(top, next + 1);
 					string successor = successors.get(next);
 					if (!index.has(successor)) {
-						index.put(successor, index.size());
+						index.put(successor, index.length);
 						lowlink.put(successor, index.get(successor));
 						stack.push(successor);
 						onStack.put(successor, true);
@@ -254,8 +252,8 @@ class FeDependencyGraph {
 				}
 				workNodes.pop();
 				workNext.pop();
-				if (workNodes.len > 0) {
-					string parent = workNodes.get(workNodes.len - 1);
+				if (workNodes.length > 0) {
+					string parent = workNodes.get(workNodes.length - 1);
 					if (lowlink.get(node) < lowlink.get(parent)) { lowlink.put(parent, lowlink.get(node)); }
 				}
 				if (lowlink.get(node) == index.get(node)) {
@@ -264,7 +262,7 @@ class FeDependencyGraph {
 						string member = stack.pop();
 						onStack.put(member, false);
 						members.push(member);
-						if (member.equals(node)) { break; }
+						if (member == node) { break; }
 					}
 					members.sort();
 					groups.push(members);
@@ -318,7 +316,7 @@ class FeStdlibRootSnapshot {
 		self.relativePaths = relativePaths;
 	}
 
-	public int count() { return self.paths.len; }
+	public int count() { return self.paths.length; }
 
 	public string pathAt(int index) { return self.paths.get(index); }
 
@@ -326,19 +324,19 @@ class FeStdlibRootSnapshot {
 
 	public string relativeAt(int index) {
 		Vector<string>? relatives = self.relativePaths;
-		if (relatives != null && index >= 0 && index < relatives.len) { return relatives.get(index); }
+		if (relatives != null && index >= 0 && index < relatives.length) { return relatives.get(index); }
 		string full = self.paths.get(index);
 		int slash = full.lastIndexOf("/");
 		int backslash = full.lastIndexOf("\\");
 		int split = slash > backslash ? slash : backslash;
-		return split >= 0 ? full.substring(split + 1, full.length() - split - 1) : full;
+		return split >= 0 ? full.substring(split + 1, full.length - split - 1) : full;
 	}
 
 	public bool sameContents(FeStdlibRootSnapshot other) {
 		if (self.count() != other.count()) { return false; }
 		int index = 0;
 		while (index < self.count()) {
-			if (!self.pathAt(index).equals(other.pathAt(index)) || !self.sourceAt(index).equals(other.sourceAt(index))) {
+			if (self.pathAt(index) != other.pathAt(index) || self.sourceAt(index) != other.sourceAt(index)) {
 				return false;
 			}
 			index++;
@@ -754,7 +752,7 @@ class FeNativeRecordPath {
 	public Node valueType;
 	public string identity() {
 		string result = self.valueType.base + ":" + self.enumIdentity;
-		for index in range(self.fields.len) { result = result + f"|{self.fields.get(index)}:{self.pointers.get(index)}"; }
+		for index in range(self.fields.length) { result = result + f"|{self.fields.get(index)}:{self.pointers.get(index)}"; }
 		return result;
 	}
 }
@@ -774,7 +772,7 @@ class FeNativeRecordSnapshot {
 		if (self.guardPath != null) { result = result + ":" + self.guardPath.identity(); }
 		var names = self.strings.keys(); names.sortBy((string left, string right) => Strings.lessThan(left, right));
 		for name in names { result = result + ":" + name + ":" + self.strings.get(name).identity(); }
-		for index in range(self.fields.len) { result = result + ":" + self.fields.get(index).name + ":" + self.paths.get(index).identity(); }
+		for index in range(self.fields.length) { result = result + ":" + self.fields.get(index).name + ":" + self.paths.get(index).identity(); }
 		for path in self.bytePaths { result = result + ":" + path.identity(); }
 		return result;
 	}
@@ -1037,18 +1035,18 @@ class FeNativeCallContract {
 		if (!self.resourceResult.isEmpty() || self.recordOutput != null || self.ownedOutput != null || self.copiedResult != null) { return true; }
 		FeNativeCxxProjection? cxxMethod = self.cxxMethod;
 		if (cxxMethod != null && !cxxMethod.factoryResult.isEmpty()) { return true; }
-		for callback in self.callbacks { if (callback.oneShot || callback.realtime != null || callback.registrationContexts.len > 0) { return true; } }
+		for callback in self.callbacks { if (callback.oneShot || callback.realtime != null || callback.registrationContexts.length > 0) { return true; } }
 		return false;
 	}
 
 	public string adapterSymbol(string name) {
 		if (self.recordSnapshot != null) { return "__btrc_native_" + name; }
-		if (self.boundParameter >= 0 || self.variadicArguments.len > 0) { return "__btrc_native_" + name; }
+		if (self.boundParameter >= 0 || self.variadicArguments.length > 0) { return "__btrc_native_" + name; }
 		// The SDK prototype takes a GNU transparent union, so only an
 		// adapter gives a function value the projected member signature.
 		if (self.transparentParameters.contains(true)) { return "__btrc_native_" + name; }
 		if (self.recordOutput != null || self.ownedOutput != null || self.copiedResult != null || self.copiedInput != null) { return "__btrc_native_" + name; }
-		if (self.callbacks.len > 0) { return "__btrc_native_" + name; }
+		if (self.callbacks.length > 0) { return "__btrc_native_" + name; }
 		if (!self.resourceResult.isEmpty()) { return "__btrc_native_" + name; }
 		for resource in self.resourceParameters { if (!resource.isEmpty()) { return "__btrc_native_" + name; } }
 		if (self.nonnullReturn) { return "__btrc_native_" + name; }
@@ -1188,7 +1186,7 @@ class FeResolvedSource {
 
 	public FeLine? userLineForCombined(int line) {
 		int index = line - self.stdlibLineCount - 1;
-		if (index < 0 || index >= self.userLines.len) { return null; }
+		if (index < 0 || index >= self.userLines.length) { return null; }
 		return self.userLines.get(index);
 	}
 }
@@ -1215,7 +1213,7 @@ class FeDiagnosticSources {
 		if (active != null) {
 			FeLine? source = active.userLineForCombined(line);
 			if (source != null && source.lineNumber > 0) {
-				string display = source.sourceFile.equals(active.rootSourcePath) ? FeDiagnosticSources.rootDisplay : source.sourceFile;
+				string display = source.sourceFile == active.rootSourcePath ? FeDiagnosticSources.rootDisplay : source.sourceFile;
 				return FeVisibilityDiagnostic(message, display, source.lineNumber, col, source.text).render();
 			}
 		}
@@ -1274,7 +1272,7 @@ class FeVisibilityDiagnostic {
 
 	public string render() {
 		string lineText = f"{self.line}";
-		string pad = " ".repeat(lineText.length());
+		string pad = " ".repeat(lineText.length);
 		string caret = " ".repeat(self.col > 0 ? self.col - 1 : 0) + "^";
 		return f"error: {self.message}\n {pad}--> {self.sourceFile}:{self.line}:{self.col}" + f"\n {pad} |\n {lineText} | {self.sourceLine}\n {pad} | {caret}";
 	}

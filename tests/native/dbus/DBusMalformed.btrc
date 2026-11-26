@@ -9,10 +9,7 @@
  * frames assembled by hand to break one rule each. The hand assembler also
  * writes big-endian frames, which this client never sends but must read. */
 
-import Library.Bytes;
-import Library.DBus.DBusMessage;
-import Library.Strings;
-import Library.Vector;
+import Library.Interop.DBus.DBusMessage;
 
 import ./DBusDump.btrc;
 import ./DBusSamples.btrc;
@@ -34,7 +31,7 @@ class Frame {
 	}
 
 	public Frame pad(int boundary) {
-		while (self.bytes.len % boundary != 0) { self.bytes.append(0); }
+		while (self.bytes.length % boundary != 0) { self.bytes.append(0); }
 		return self;
 	}
 
@@ -60,15 +57,15 @@ class Frame {
 	}
 
 	public Frame raw(string text) {
-		self.bytes.appendRaw((char*)text, text.len());
+		self.bytes.appendRaw((char*)text, text.length);
 		return self;
 	}
 
 	/* A string or object path: length, bytes, NUL. */
-	public Frame text(string value) { return self.u32((unsigned int)value.len()).raw(value).byte(0); }
+	public Frame text(string value) { return self.u32((unsigned int)value.length).raw(value).byte(0); }
 
 	/* A signature: one length byte, bytes, NUL. */
-	public Frame types(string value) { return self.byte(value.len()).raw(value).byte(0); }
+	public Frame types(string value) { return self.byte(value.length).raw(value).byte(0); }
 
 	/* A header field holding a string, an object path ('o') or a signature ('g'). */
 	public Frame field(int code, char type, string value) {
@@ -87,7 +84,7 @@ class Frame {
 	class Bytes message(int type, unsigned int serial, Frame fields, Frame body) {
 		Frame whole = Frame(fields.big);
 		whole.byte(fields.big ? (int)'B' : (int)'l').byte(type).byte(0).byte(1);
-		whole.u32((unsigned int)body.bytes.len).u32(serial).u32((unsigned int)fields.bytes.len);
+		whole.u32((unsigned int)body.bytes.length).u32(serial).u32((unsigned int)fields.bytes.length);
 		whole.append(fields).pad(8).append(body);
 		return whole.bytes;
 	}
@@ -104,7 +101,7 @@ class DBusMalformed {
 		return parsed;
 	}
 
-	class bool accepted(Bytes wire) { return DBusMalformed.parseExact(wire, wire.len) != null; }
+	class bool accepted(Bytes wire) { return DBusMalformed.parseExact(wire, wire.length) != null; }
 
 	/* Read everything a parsed message holds and write it out again: what
 	 * parses is a message this client can also send. */
@@ -123,7 +120,7 @@ class DBusMalformed {
 		DBusMessage? again = DBusMessage.parseBytes(bytes);
 		if (again == null) { throw "a parsed body did not parse again"; }
 		DBusMessage second = again;
-		if (!DBusDump.body(second).equals(text) || !second.signature().equals(message.signature())) { throw "a parsed body changed when copied"; }
+		if (DBusDump.body(second) != text || second.signature() != message.signature()) { throw "a parsed body changed when copied"; }
 		return text;
 	}
 
@@ -173,10 +170,10 @@ class DBusMalformed {
 	class void truncations(Vector<Bytes> samples) {
 		for sample in samples {
 			assert(DBusMalformed.accepted(sample));
-			for (int length = 0; length < sample.len; length++) {
+			for (int length = 0; length < sample.length; length++) {
 				if (!DBusMalformed.probe(sample, length)) { throw f"a message cut to {length} bytes was accepted"; }
 			}
-			Bytes longer = sample.slice(0, sample.len);
+			Bytes longer = sample.slice(0, sample.length);
 			longer.append(0);
 			assert(!DBusMalformed.accepted(longer));
 			for (int extra = 0; extra < 8; extra++) { longer.append(1); }
@@ -190,13 +187,13 @@ class DBusMalformed {
 		int refused = 0;
 		int taken = 0;
 		for sample in samples {
-			for (int at = 0; at < sample.len; at++) {
+			for (int at = 0; at < sample.length; at++) {
 				int original = sample.get(at);
 				for (int way = 0; way < 6; way++) {
 					int changed = way == 0 ? original ^ 1 : (way == 1 ? original ^ 128 : (way == 2 ? original ^ 255 : (way == 3 ? 0 : (way == 4 ? 255 : (original + 1) & 255))));
 					if (changed == original) { continue; }
 					sample.set(at, changed);
-					if (DBusMalformed.probe(sample, sample.len)) { refused++; }
+					if (DBusMalformed.probe(sample, sample.length)) { refused++; }
 					else { taken++; }
 				}
 				sample.set(at, original);
@@ -213,16 +210,16 @@ class DBusMalformed {
 			state = state ^ (state << 13);
 			state = state ^ (state >> 17);
 			state = state ^ (state << 5);
-			Bytes sample = samples.get((int)(state % (unsigned int)samples.len));
-			Bytes candidate = sample.slice(0, sample.len);
+			Bytes sample = samples.get((int)(state % (unsigned int)samples.length));
+			Bytes candidate = sample.slice(0, sample.length);
 			int changes = 1 + (int)((state >> 8) % 4u);
 			for (int change = 0; change < changes; change++) {
 				state = state ^ (state << 13);
 				state = state ^ (state >> 17);
 				state = state ^ (state << 5);
-				candidate.set((int)(state % (unsigned int)candidate.len), (int)((state >> 16) & 255u));
+				candidate.set((int)(state % (unsigned int)candidate.length), (int)((state >> 16) & 255u));
 			}
-			int length = (state >> 28) == 0u ? (int)((state >> 4) % (unsigned int)(candidate.len + 1)) : candidate.len;
+			int length = (state >> 28) == 0u ? (int)((state >> 4) % (unsigned int)(candidate.length + 1)) : candidate.length;
 			DBusMalformed.probe(candidate, length);
 		}
 	}
@@ -248,17 +245,17 @@ class DBusMalformed {
 			body.u16(4660).u16(65534).u64(18446744073709551611ULL).u64(72623859790382856ULL).u64(4609434218613702656ULL).u32(3735928559u).u32(1u);
 			Frame elements = Frame(order == 1);
 			elements.u16(65533).text("a").pad(8).u16(4).text("bc");
-			body.u32((unsigned int)elements.bytes.len).pad(8).append(elements);
+			body.u32((unsigned int)elements.bytes.length).pad(8).append(elements);
 			body.types("i").u32(4294967287u).text("end");
 			Frame fields = DBusMalformed.callFields(order == 1, "qnxtduba(ns)vs");
 			fields.field(2, 's', "org.btrc.test.Echo").field(6, 's', "org.btrc.test.Echo").field(7, 's', ":1.42");
 			Bytes wire = Frame.message(1, 305419896u, fields, body);
-			DBusMessage? parsed = DBusMalformed.parseExact(wire, wire.len);
+			DBusMessage? parsed = DBusMalformed.parseExact(wire, wire.length);
 			if (parsed == null) { throw f"a well-formed message in byte order {order} was refused"; }
 			DBusMessage message = parsed;
-			assert(message.isBigEndian() == (order == 1) && message.serial() == 305419896u && message.sender().equals(":1.42") && message.path().equals("/a") && message.member().equals("M"));
+			assert(message.isBigEndian() == (order == 1) && message.serial() == 305419896u && message.sender() == ":1.42" && message.path() == "/a" && message.member() == "M");
 			string text = DBusMalformed.walk(message);
-			if (!text.equals(expected)) { throw f"byte order {order} reads as {text}"; }
+			if (text != expected) { throw f"byte order {order} reads as {text}"; }
 		}
 	}
 
@@ -266,10 +263,10 @@ class DBusMalformed {
 		/* The fixed header. */
 		Frame fine = DBusMalformed.callFields(false, "");
 		Bytes good = Frame.message(1, 1u, fine, Frame(false));
-		assert(DBusMalformed.accepted(good) && DBusMessage.frameLength((const unsigned char*)good.data, good.len) == good.len);
+		assert(DBusMalformed.accepted(good) && DBusMessage.frameLength((const unsigned char*)good.data, good.length) == good.length);
 		Vector<int> patches = [0, 120, 0, 98, 1, 0, 3, 0, 3, 2];
 		for (int index = 0; index < 5; index++) {
-			Bytes bad = good.slice(0, good.len);
+			Bytes bad = good.slice(0, good.length);
 			bad.set(patches.get(index * 2), patches.get(index * 2 + 1));
 			assert(!DBusMalformed.accepted(bad));
 		}
@@ -283,11 +280,11 @@ class DBusMalformed {
 		/* Lengths that claim more than there is, or more than this client accepts. */
 		for (int at = 4; at <= 12; at += 8) {
 			for (int way = 0; way < 4; way++) {
-				Bytes bad = good.slice(0, good.len);
+				Bytes bad = good.slice(0, good.length);
 				bad.set(at, way == 0 ? 255 : (way == 1 ? bad.get(at) + 1 : (way == 2 ? bad.get(at) + 8 : bad.get(at))));
 				bad.set(at + 3, way == 0 ? 255 : (way == 3 ? 127 : 0));
 				assert(!DBusMalformed.accepted(bad));
-				assert(at == 12 || DBusMessage.frameLength((const unsigned char*)bad.data, 16) != bad.len);
+				assert(at == 12 || DBusMessage.frameLength((const unsigned char*)bad.data, 16) != bad.length);
 			}
 		}
 		Frame huge = Frame(false);
@@ -380,13 +377,13 @@ class DBusMalformed {
 		/* Padding that is not zero, between fields and before the body; a field array that ends in padding. */
 		Bytes padded = Frame.message(1, 1u, DBusMalformed.callFields(false, "y"), Frame(false).byte(5));
 		assert(DBusMalformed.accepted(padded));
-		Bytes dirty = padded.slice(0, padded.len);
+		Bytes dirty = padded.slice(0, padded.length);
 		dirty.set(16 + 15, 1);
 		assert(!DBusMalformed.accepted(dirty));
-		dirty = padded.slice(0, padded.len);
-		dirty.set(padded.len - 2, 1);
+		dirty = padded.slice(0, padded.length);
+		dirty.set(padded.length - 2, 1);
 		assert(!DBusMalformed.accepted(dirty));
-		dirty = padded.slice(0, padded.len);
+		dirty = padded.slice(0, padded.length);
 		dirty.set(12, dirty.get(12) + 1);
 		assert(!DBusMalformed.accepted(dirty));
 	}

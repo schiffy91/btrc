@@ -14,14 +14,14 @@ class Vector<T> {
 	}
 
 	public void push(T value) {
-		if (self.len >= 2) { exit(2); }
+		if (self.length >= 2) { exit(2); }
 		keep value;
-		self.data[self.len] = value;
+		self.data[self.length] = value;
 		self.len++;
 	}
 
 	public void clear(bool returnEarly) {
-		for (int i = 0; i < self.len; i++) {
+		for (int i = 0; i < self.length; i++) {
 			release self.data[i];
 		}
 		self.len = 0;
@@ -43,7 +43,7 @@ class CycleNode {
 }
 
 int main() {
-	Vector<CycleNode?> roots = new Vector<CycleNode?>();
+	Vector<CycleNode?> roots = [];
 	{
 		CycleNode first = new CycleNode();
 		CycleNode second = new CycleNode();

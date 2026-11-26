@@ -1,3 +1,7 @@
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+
 // Rows of the orthonormal 8-point cosine transform, indexed by frequency.
 class JPEGTransform {
 	public Array<double> basis;

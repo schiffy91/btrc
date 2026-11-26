@@ -33,7 +33,7 @@ CORE_PRELUDE_MODULES: frozenset[str] = frozenset(
         "Library.StringBuilder",
         "Library.Timer",
         "Library.Vector",
-        "Library.Core.Bytes.Bytes",
+        "Library.Core.Bytes",
         "Library.Core.Collections.Array",
         "Library.Core.Collections.Iterable",
         "Library.Core.Collections.List",
@@ -41,16 +41,14 @@ CORE_PRELUDE_MODULES: frozenset[str] = frozenset(
         "Library.Core.Collections.Set",
         "Library.Core.Collections.Vector",
         "Library.Core.Data.JSON",
-        "Library.Core.Math.Math",
+        "Library.Core.Math",
         "Library.Core.Text.StringBuilder",
         "Library.Core.Time.DateTime",
         "Library.Core.Time.Timer",
     }
 )
 
-STRINGS_PRELUDE_PATHS: frozenset[str] = frozenset(
-    {"Library.Strings", "Library.Core.Text.Strings"}
-)
+STRINGS_PRELUDE_PATHS: frozenset[str] = frozenset({"Library.Strings", "Library.Core.Text.Strings"})
 
 REMOVED_MODULE_REASONS: dict[str, str] = {
     "Library.Steam": "Library.Steam was removed from stdlib (moved to standalone schiffy91/steam-cli)",
@@ -72,6 +70,14 @@ EXACT_IMPORT_REWRITES: dict[str, str] = {
     "Library.Console": "Library.System.Terminal.Console",
     "Library.IO": "Library.System.FileSystem.IO",
     "Library.Graph": "Library.System.Graph",
+    "Library.FileSystem.FileSystem": "Library.System.FileSystem",
+    "Library.Network.Sockets": "Library.Net.Sockets",
+    "Library.Core.Bytes.Bytes": "Library.Core.Bytes",
+    "Library.Core.Math.Math": "Library.Core.Math",
+    "Library.Net.Sockets.Sockets": "Library.Net.Sockets",
+    "Library.System.FileSystem.FileSystem": "Library.System.FileSystem",
+    "Library.System.Platform.Platform": "Library.System.Platform",
+    "Library.UI.Fonts.Fonts": "Library.UI.Fonts",
     "Library.FileSystem.IUserspaceFileSystem": "Library.System.FUSE.IUserspaceFileSystem",
     "Library.FileSystem.Userspace": "Library.System.FUSE.Userspace",
     "Library.FileSystem.UserspaceForwarding": "Library.System.FUSE.UserspaceForwarding",
@@ -86,11 +92,13 @@ EXACT_IMPORT_REWRITES: dict[str, str] = {
     "Library.GUI.IFontFace": "Library.UI.Fonts.IFontFace",
     "Library.GUI.TextRun": "Library.UI.Fonts.TextRun",
     "Library.GUI.Raster": "Library.UI.Fonts.Raster",
-    "Library.OwnedBuffer": "Library.Media.Realtime",
-    "Library.SPSC": "Library.Media.Realtime",
-    "Library.Realtime": "Library.Media.Realtime",
+    "Library.OwnedBuffer": "Library.Media.Realtime.OwnedBuffer",
+    "Library.SPSC": "Library.Media.Realtime.SPSC",
     "Library.Realtime.RealtimeClock": "Library.Media.Realtime.RealtimeClock",
+    "Library.TLS.Linux.ClientStream": "Library.Net.TLS.ClientStream",
     "Library.Callback": "Library.Interop.Callback",
+    "Library.COM": "Library.Interop.COM.COMApartment",
+    "Library.Java": "Library.Interop.Java.JavaVirtualMachine",
 }
 
 # Ordered longest/most-specific prefix first.
@@ -99,7 +107,7 @@ PREFIX_IMPORT_REWRITES: tuple[tuple[str, str], ...] = (
     ("Library.GUI.Text", "Library.Core.Text"),
     ("Library.GUI.Bitmap", "Library.UI.Fonts.Bitmap"),
     ("Library.GUI.OpenType", "Library.UI.Fonts.OpenType"),
-    ("Library.GUI.Linux.Fonts", "Library.UI.Fonts.Linux"),
+    ("Library.GUI.Linux.Fonts", "Library.UI.Fonts.Linux.Fonts"),
     ("Library.GUI", "Library.UI.Native"),
     ("Library.App", "Library.UI.Native"),
     ("Library.Tray", "Library.UI.Native.Tray"),
@@ -308,9 +316,13 @@ MANIFEST_STDLIB_PATH_REWRITES: tuple[tuple[str, str], ...] = (
     ("src/stdlib/GUI/Text", "src/stdlib/Core/Text"),
     ("src/stdlib/GUI/OpenType", "src/stdlib/UI/Fonts/OpenType"),
     ("src/stdlib/GUI/Bitmap", "src/stdlib/UI/Fonts/Bitmap"),
+    ("src/stdlib/GUI/FreeType", "src/stdlib/UI/Fonts"),
     ("src/stdlib/BackgroundJobs", "src/stdlib/System/Concurrency"),
     ("src/stdlib/LocalApplicationChannel", "src/stdlib/Net/IPC"),
     ("src/stdlib/Compression", "src/stdlib/Core/Compression"),
+    ("src/stdlib/Platform", "src/stdlib/System/Platform"),
+    ("src/stdlib/CLI", "src/stdlib/System/CLI"),
+    ("src/stdlib/Process", "src/stdlib/System/Process"),
     ("src/stdlib/FileSystem", "src/stdlib/System/FileSystem"),
     ("src/stdlib/Terminal", "src/stdlib/System/Terminal"),
     ("src/stdlib/Daemon", "src/stdlib/System/Daemon"),
@@ -329,6 +341,7 @@ MANIFEST_STDLIB_PATH_REWRITES: tuple[tuple[str, str], ...] = (
     ("src/stdlib/HID", "src/stdlib/Hardware/HID"),
     ("src/stdlib/USB", "src/stdlib/Hardware/USB"),
     ("src/stdlib/Bluetooth", "src/stdlib/Hardware/Bluetooth"),
+    ("src/stdlib/Callback", "src/stdlib/Interop/Callback"),
     ("src/stdlib/DBus", "src/stdlib/Interop/DBus"),
     ("src/stdlib/COM", "src/stdlib/Interop/COM"),
     ("src/stdlib/Java", "src/stdlib/Interop/Java"),
@@ -389,9 +402,7 @@ class MigrationSummary:
 
     @property
     def has_unmigrated(self) -> bool:
-        return any(
-            result.changed or result.unmigrated_issues for result in self.results
-        )
+        return any(result.changed or result.unmigrated_issues for result in self.results)
 
 
 class SourceTokenizer:
@@ -400,9 +411,7 @@ class SourceTokenizer:
     def __init__(self, vocabulary: TokenVocabulary | None = None) -> None:
         self._vocabulary = vocabulary or TokenVocabulary.canonical()
 
-    def tokenize_with_spans(
-        self, source: str, filename: str = "<input>"
-    ) -> list[TokenSpan]:
+    def tokenize_with_spans(self, source: str, filename: str = "<input>") -> list[TokenSpan]:
         tokens = Lexer(source, filename, self._vocabulary).tokenize()
         line_starts = self._compute_line_starts(source)
         spans: list[TokenSpan] = []
@@ -454,9 +463,7 @@ class SourceTokenizer:
         return len(source)
 
     @staticmethod
-    def _scan_fstring(
-        source: str, start: int
-    ) -> tuple[int, tuple[tuple[int, int], ...]]:
+    def _scan_fstring(source: str, start: int) -> tuple[int, tuple[tuple[int, int], ...]]:
         pos = start + 2  # skip f"
         brace_depth = 0
         interp_start = -1
@@ -611,23 +618,13 @@ class ImportMigrator:
 
             index = stmt_end + 1
 
-        if (
-            ensure_filesystem_import
-            and not has_filesystem_import
-            and "Library.System.FileSystem" not in seen_modules
-        ):
-            insert_pos = cls._filesystem_import_insertion_point(
-                source, spans, last_import_end
-            )
+        if ensure_filesystem_import and not has_filesystem_import and "Library.System.FileSystem" not in seen_modules:
+            insert_pos = cls._filesystem_import_insertion_point(source, spans, last_import_end)
             for existing in edits:
                 if existing.start <= insert_pos < existing.end:
                     insert_pos = existing.end
             prefix = "\n" if insert_pos > 0 and source[insert_pos - 1] != "\n" else ""
-            suffix = (
-                "\n"
-                if insert_pos == 0 or source[insert_pos : insert_pos + 1] != "\n"
-                else ""
-            )
+            suffix = "\n" if insert_pos == 0 or source[insert_pos : insert_pos + 1] != "\n" else ""
             edits.append(
                 TextEdit(
                     insert_pos,
@@ -704,16 +701,11 @@ class ImportMigrator:
         return None
 
     @classmethod
-    def _parse_library_import(
-        cls, spans: list[TokenSpan], start: int, end: int
-    ) -> list[str] | None:
+    def _parse_library_import(cls, spans: list[TokenSpan], start: int, end: int) -> list[str] | None:
         pos = start + 1
         if pos + 1 >= end:
             return None
-        if (
-            spans[pos].token.type is not TokenKind.IDENT
-            or spans[pos].token.value != "Library"
-        ):
+        if spans[pos].token.type is not TokenKind.IDENT or spans[pos].token.value != "Library":
             return None
         if spans[pos + 1].token.type is not TokenKind.DOT:
             return None
@@ -745,9 +737,7 @@ class ImportMigrator:
         return ["Library." + ".".join(segments)]
 
     @staticmethod
-    def _read_dotted_ident(
-        spans: list[TokenSpan], pos: int, limit: int
-    ) -> tuple[list[str], int]:
+    def _read_dotted_ident(spans: list[TokenSpan], pos: int, limit: int) -> tuple[list[str], int]:
         segments: list[str] = []
         while pos < limit:
             tok = spans[pos].token
@@ -765,11 +755,7 @@ class ImportMigrator:
     def _render_import(modules: list[str]) -> str:
         if len(modules) == 1:
             return f"import {modules[0]};"
-        suffixes = [
-            module[len("Library.") :]
-            for module in modules
-            if module.startswith("Library.")
-        ]
+        suffixes = [module[len("Library.") :] for module in modules if module.startswith("Library.")]
         if len(suffixes) == len(modules):
             return f"import Library.{{{', '.join(suffixes)}}};"
         return "\n".join(f"import {module};" for module in modules)
@@ -783,11 +769,7 @@ class ImportMigrator:
         before_on_line = source[line_start:start]
         after_on_line = source[end:line_end]
         if not before_on_line.strip() and not after_on_line.strip():
-            delete_end = (
-                line_end + 1
-                if line_end < len(source) and source[line_end] == "\n"
-                else line_end
-            )
+            delete_end = line_end + 1 if line_end < len(source) and source[line_end] == "\n" else line_end
             # Collapse duplicate blank line left behind when an import block disappears.
             if line_start >= 2 and source[line_start - 2 : line_start] == "\n\n":
                 if delete_end < len(source) and source[delete_end] == "\n":
@@ -797,9 +779,7 @@ class ImportMigrator:
         return TextEdit(start, delete_end, "")
 
     @staticmethod
-    def _filesystem_import_insertion_point(
-        source: str, spans: list[TokenSpan], last_import_end: int
-    ) -> int:
+    def _filesystem_import_insertion_point(source: str, spans: list[TokenSpan], last_import_end: int) -> int:
         if last_import_end > 0:
             return last_import_end
         if spans and spans[0].token.type is not TokenKind.EOF:
@@ -836,9 +816,7 @@ class TypeHintCollector:
                 if after_type is not None and after_type < len(spans):
                     if spans[after_type].token.type is TokenKind.IDENT:
                         name = spans[after_type].token.value
-                        if after_type + 1 < len(spans) and spans[
-                            after_type + 1
-                        ].token.type in {
+                        if after_type + 1 < len(spans) and spans[after_type + 1].token.type in {
                             TokenKind.EQ,
                             TokenKind.SEMICOLON,
                             TokenKind.COMMA,
@@ -894,11 +872,7 @@ class TypeHintCollector:
             return "Vector"
         if tok.type is TokenKind.LBRACE:
             return "Map"
-        if (
-            tok.type is TokenKind.NEW
-            and pos + 1 < len(spans)
-            and spans[pos + 1].token.type is TokenKind.IDENT
-        ):
+        if tok.type is TokenKind.NEW and pos + 1 < len(spans) and spans[pos + 1].token.type is TokenKind.IDENT:
             return spans[pos + 1].token.value
         if tok.type is TokenKind.IDENT:
             if tok.value in COLLECTION_LENGTH_TYPES or tok.value in FILE_OBJECT_TYPES:
@@ -941,9 +915,7 @@ class ExpressionMigrator:
                 for interp_start, interp_end in span.interpolations:
                     sub_source = source[interp_start:interp_end]
                     try:
-                        sub_spans = SourceTokenizer().tokenize_with_spans(
-                            sub_source, filename
-                        )
+                        sub_spans = SourceTokenizer().tokenize_with_spans(sub_source, filename)
                     except LexerError:
                         continue
                     sub_edits, sub_flags, sub_fs = cls.plan_edits(
@@ -1075,11 +1047,7 @@ class ExpressionMigrator:
                     message="direct `.data` access (collection `.data` is now private; verify if refactor is needed)",
                 )
             )
-        elif (
-            tok.type is TokenKind.IDENT
-            and tok.value.endswith("Outcome")
-            and len(tok.value) > len("Outcome")
-        ):
+        elif tok.type is TokenKind.IDENT and tok.value.endswith("Outcome") and len(tok.value) > len("Outcome"):
             flags.append(
                 MigrationDiagnostic(
                     path=filename,
@@ -1095,10 +1063,7 @@ class ExpressionMigrator:
             and tok.value in {"exit", "abort"}
             and index + 1 < len(spans)
             and spans[index + 1].token.type is TokenKind.LPAREN
-            and (
-                index == 0
-                or spans[index - 1].token.type not in {TokenKind.DOT, TokenKind.ARROW}
-            )
+            and (index == 0 or spans[index - 1].token.type not in {TokenKind.DOT, TokenKind.ARROW})
         ):
             flags.append(
                 MigrationDiagnostic(
@@ -1180,9 +1145,7 @@ class ExpressionMigrator:
                 and after_next.token.type is TokenKind.RPAREN
             ):
                 return None
-            receiver_kind = cls._classify_receiver(
-                spans, index - 1, var_types, field_types
-            )
+            receiver_kind = cls._classify_receiver(spans, index - 1, var_types, field_types)
             if receiver_kind == "collection":
                 return TextEdit(span.start, after_next.end, "length")
             if receiver_kind == "unknown" and collect_flags:
@@ -1223,10 +1186,7 @@ class ExpressionMigrator:
                             spans[probe].token.type is TokenKind.IDENT
                             and spans[probe].token.value in COLLECTION_LENGTH_TYPES
                         ):
-                            if (
-                                probe > 0
-                                and spans[probe - 1].token.type is TokenKind.NEW
-                            ):
+                            if probe > 0 and spans[probe - 1].token.type is TokenKind.NEW:
                                 return "collection"
         if recv.type is TokenKind.IDENT:
             name = recv.value
@@ -1250,27 +1210,17 @@ class ExpressionMigrator:
         return "unknown"
 
     @classmethod
-    def _match_equals_rewrite(
-        cls, spans: list[TokenSpan], index: int, source: str
-    ) -> TextEdit | None:
+    def _match_equals_rewrite(cls, spans: list[TokenSpan], index: int, source: str) -> TextEdit | None:
         if index < 2:
             return None
         if spans[index - 1].token.type is not TokenKind.DOT:
             return None
-        if (
-            spans[index].token.type is not TokenKind.IDENT
-            or spans[index].token.value != "equals"
-        ):
+        if spans[index].token.type is not TokenKind.IDENT or spans[index].token.value != "equals":
             return None
-        if (
-            index + 1 >= len(spans)
-            or spans[index + 1].token.type is not TokenKind.LPAREN
-        ):
+        if index + 1 >= len(spans) or spans[index + 1].token.type is not TokenKind.LPAREN:
             return None
 
-        close_paren = cls._find_matching_close(
-            spans, index + 1, TokenKind.LPAREN, TokenKind.RPAREN
-        )
+        close_paren = cls._find_matching_close(spans, index + 1, TokenKind.LPAREN, TokenKind.RPAREN)
         if close_paren is None or close_paren == index + 2:
             return None
 
@@ -1306,14 +1256,10 @@ class ExpressionMigrator:
         if cls._needs_outer_parens(spans, edit_start_index, close_paren):
             expr_text = f"({expr_text})"
 
-        return TextEdit(
-            spans[edit_start_index].start, spans[close_paren].end, expr_text
-        )
+        return TextEdit(spans[edit_start_index].start, spans[close_paren].end, expr_text)
 
     @classmethod
-    def _match_new_collection_rewrite(
-        cls, spans: list[TokenSpan], index: int
-    ) -> TextEdit | None:
+    def _match_new_collection_rewrite(cls, spans: list[TokenSpan], index: int) -> TextEdit | None:
         if spans[index].token.type is not TokenKind.NEW:
             return None
         if index + 3 >= len(spans):
@@ -1415,9 +1361,7 @@ class ExpressionMigrator:
         return None
 
     @classmethod
-    def _match_json_read_file(
-        cls, spans: list[TokenSpan], index: int, source: str
-    ) -> TextEdit | None:
+    def _match_json_read_file(cls, spans: list[TokenSpan], index: int, source: str) -> TextEdit | None:
         if index + 4 >= len(spans):
             return None
         if (
@@ -1434,9 +1378,7 @@ class ExpressionMigrator:
                 TokenKind.ARROW,
             }:
                 return None
-            close_paren = cls._find_matching_close(
-                spans, index + 3, TokenKind.LPAREN, TokenKind.RPAREN
-            )
+            close_paren = cls._find_matching_close(spans, index + 3, TokenKind.LPAREN, TokenKind.RPAREN)
             if close_paren is None or close_paren == index + 4:
                 return None
             if cls._has_top_level_comma(spans, index + 4, close_paren):
@@ -1546,9 +1488,7 @@ class ExpressionMigrator:
         return None
 
     @staticmethod
-    def _find_matching_angles_end(
-        spans: list[TokenSpan], open_index: int
-    ) -> int | None:
+    def _find_matching_angles_end(spans: list[TokenSpan], open_index: int) -> int | None:
         angle_depth = 0
         paren_depth = 0
         for index in range(open_index, len(spans)):
@@ -1598,9 +1538,7 @@ class ExpressionMigrator:
         while cur >= 0:
             kind = spans[cur].token.type
             if kind in {TokenKind.RPAREN, TokenKind.RBRACKET}:
-                open_kind = (
-                    TokenKind.LPAREN if kind is TokenKind.RPAREN else TokenKind.LBRACKET
-                )
+                open_kind = TokenKind.LPAREN if kind is TokenKind.RPAREN else TokenKind.LBRACKET
                 open_idx = cls._find_matching_open(spans, cur, open_kind, kind)
                 if open_idx is None:
                     return None
@@ -1658,20 +1596,10 @@ class ExpressionMigrator:
         return False
 
     @staticmethod
-    def _needs_outer_parens(
-        spans: list[TokenSpan], start_index: int, end_index: int
-    ) -> bool:
-        if (
-            start_index > 0
-            and spans[start_index - 1].token.type in LEFT_TIGHTER_THAN_EQ_TOKENS
-        ):
+    def _needs_outer_parens(spans: list[TokenSpan], start_index: int, end_index: int) -> bool:
+        if start_index > 0 and spans[start_index - 1].token.type in LEFT_TIGHTER_THAN_EQ_TOKENS:
             return True
-        if (
-            end_index + 1 < len(spans)
-            and spans[end_index + 1].token.type in RIGHT_TIGHTER_THAN_EQ_TOKENS
-        ):
-            return True
-        return False
+        return end_index + 1 < len(spans) and spans[end_index + 1].token.type in RIGHT_TIGHTER_THAN_EQ_TOKENS
 
     @staticmethod
     def _filter_non_overlapping(edits: list[TextEdit]) -> list[TextEdit]:
@@ -1780,11 +1708,7 @@ class ManifestMigrator:
                 new_lines.append(updated_line)
                 continue
 
-            new_lines.append(
-                cls._rewrite_library_strings(
-                    raw_line, line_number, os.fspath(path), result
-                )
-            )
+            new_lines.append(cls._rewrite_library_strings(raw_line, line_number, os.fspath(path), result))
 
         result.migrated = "".join(new_lines)
         return result
@@ -1792,14 +1716,9 @@ class ManifestMigrator:
     @staticmethod
     def _rewrite_manifest_paths(line: str) -> str:
         # Match longest prefix first in one pass; do not double-rewrite already-migrated src/stdlib/UI/{Native,Canvas,Fonts}.
-        ordered = sorted(
-            MANIFEST_STDLIB_PATH_REWRITES, key=lambda pair: len(pair[0]), reverse=True
-        )
+        ordered = sorted(MANIFEST_STDLIB_PATH_REWRITES, key=lambda pair: len(pair[0]), reverse=True)
         mapping = dict(ordered)
-        pattern = re.compile(
-            "|".join(re.escape(old_path) for old_path, _ in ordered)
-            + r"(?![A-Za-z0-9_])"
-        )
+        pattern = re.compile("|".join(re.escape(old_path) for old_path, _ in ordered) + r"(?![A-Za-z0-9_])")
 
         def _replace(match: re.Match[str]) -> str:
             matched = match.group(0)
@@ -1829,9 +1748,7 @@ class ManifestMigrator:
     ) -> str:
         def replace_match(match: re.Match[str]) -> str:
             module_path = match.group(0)
-            if module_path == "Library.Steam" or module_path.startswith(
-                "Library.Steam."
-            ):
+            if module_path == "Library.Steam" or module_path.startswith("Library.Steam."):
                 diag = MigrationDiagnostic(
                     path=filename,
                     line=line_number,
@@ -1857,9 +1774,7 @@ class ManifestMigrator:
                 return module_path
             return ImportMigrator.rewrite_module_path(module_path)
 
-        return re.sub(
-            r"\bLibrary\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*", replace_match, line
-        )
+        return re.sub(r"\bLibrary\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*", replace_match, line)
 
 
 class BtrcMigrator:
@@ -1872,9 +1787,7 @@ class BtrcMigrator:
     def is_c_compat_path(path: Path) -> bool:
         return "c_compat" in path.parts
 
-    def migrate_source(
-        self, source: str, filename: str = "<input>", path: Path | None = None
-    ) -> FileMigrationResult:
+    def migrate_source(self, source: str, filename: str = "<input>", path: Path | None = None) -> FileMigrationResult:
         target_path = path or Path(filename)
         result = FileMigrationResult(path=target_path, original=source, migrated=source)
         if self.is_c_compat_path(target_path):
@@ -1935,17 +1848,13 @@ class BtrcMigrator:
             )
             return result
 
-        non_import_idents = ImportMigrator.collect_non_import_identifiers(
-            spans, current, self._tokenizer, filename
-        )
-        import_edits, import_diags, import_unmigrated = (
-            ImportMigrator.plan_import_edits(
-                spans,
-                current,
-                non_import_idents,
-                filename,
-                ensure_filesystem_import=added_filesystem_usage,
-            )
+        non_import_idents = ImportMigrator.collect_non_import_identifiers(spans, current, self._tokenizer, filename)
+        import_edits, import_diags, import_unmigrated = ImportMigrator.plan_import_edits(
+            spans,
+            current,
+            non_import_idents,
+            filename,
+            ensure_filesystem_import=added_filesystem_usage,
         )
         all_diagnostics.extend(import_diags)
         all_unmigrated.extend(import_unmigrated)
@@ -1959,18 +1868,14 @@ class BtrcMigrator:
 
     def migrate_file(self, path: Path) -> FileMigrationResult:
         if self.is_c_compat_path(path):
-            return FileMigrationResult(
-                path=path, original="", migrated="", skipped_c_compat=True
-            )
+            return FileMigrationResult(path=path, original="", migrated="", skipped_c_compat=True)
 
         source = path.read_text(encoding="utf-8")
         if path.name == "btrc.toml":
             return ManifestMigrator.migrate(source, path)
         return self.migrate_source(source, os.fspath(path), path=path)
 
-    def run(
-        self, raw_paths: Sequence[str], *, in_place: bool = False
-    ) -> MigrationSummary:
+    def run(self, raw_paths: Sequence[str], *, in_place: bool = False) -> MigrationSummary:
         summary = MigrationSummary()
         discovered = self.discover_targets(raw_paths)
         for path in discovered:
@@ -2002,13 +1907,9 @@ class BtrcMigrator:
                 raise FileNotFoundError(f"path does not exist: {path}")
             if path.is_dir():
                 for candidate in path.rglob("*"):
-                    if candidate.is_file() and (
-                        candidate.suffix == ".btrc" or candidate.name == "btrc.toml"
-                    ):
+                    if candidate.is_file() and (candidate.suffix == ".btrc" or candidate.name == "btrc.toml"):
                         found[os.path.normcase(os.path.abspath(candidate))] = candidate
-            elif path.is_file() and (
-                path.suffix == ".btrc" or path.name == "btrc.toml"
-            ):
+            elif path.is_file() and (path.suffix == ".btrc" or path.name == "btrc.toml"):
                 found[os.path.normcase(os.path.abspath(path))] = path
         return tuple(found[key] for key in sorted(found))
 
@@ -2031,9 +1932,7 @@ class BtrcMigrator:
     def _atomic_write(path: Path, content: str) -> None:
         target = path.resolve(strict=True)
         mode = stat.S_IMODE(target.stat().st_mode)
-        descriptor, temp_path = tempfile.mkstemp(
-            prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
-        )
+        descriptor, temp_path = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
         try:
             with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as stream:
                 stream.write(content)

@@ -5,7 +5,7 @@
  * once without waiting. The socket is nonblocking and close-on-exec, and
  * writes never raise SIGPIPE: a peer that went away is a failed write. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
 import Library.Net.Sockets.IPv4Address;

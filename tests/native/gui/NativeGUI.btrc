@@ -1,13 +1,12 @@
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IView;
-import Library.GUI.IWindow;
-import Library.GUI.IButton;
-import Library.GUI.IImageHandle;
-import Library.GUI.GUICaptureLayer;
-import Library.Image;
-import Library.Callback;
-import Library.Vector;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IButton;
+import Library.UI.Native.IImageHandle;
+import Library.UI.Native.GUICaptureLayer;
+import Library.Media.Image;
+import Library.Interop.Callback;
 
 #include <assert.h>
 
@@ -48,15 +47,15 @@ int verifyFactory(bool fail) {
 	assert(button.fittingWidth() > 0.0 && button.fittingHeight() > 0.0);
 	button.arrange(0.0, 0.0, button.fittingWidth(), button.fittingHeight());
 	field.arrange(0.0, 48.0, 300.0, field.fittingHeight());
-	assert(field.text().equals("音楽 🎸"));
+	assert(field.text() == "音楽 🎸");
 	field.setText("Owned value");
 	var text = field.text();
 	field.setText("Changed");
-	assert(text.equals("Owned value"));
+	assert(text == "Owned value");
 	button.setEnabled(false);
 	assert(!button.activate());
 	button.setEnabled(true);
-	assert(button.title().equals("Library"));
+	assert(button.title() == "Library");
 	// Detached roots and children created before their parent are also owned.
 	var detachedChild = GUI.createButton("Detached");
 	var detachedRoot = GUI.createContainer();
@@ -69,7 +68,7 @@ int verifyFactory(bool fail) {
 	try { GUI.close(); } catch (string error) { rejected = true; }
 	assert(rejected && window.isOpen());
 	bool failed = false;
-	try { GUI.run(); } catch (string error) { assert(error.equals("factory work failed")); failed = true; }
+	try { GUI.run(); } catch (string error) { assert(error == "factory work failed"); failed = true; }
 	assert(failed == fail);
 	assert(!window.isOpen() && !root.isOpen() && !nested.isOpen());
 	assert(!button.isOpen() && !field.isOpen());
@@ -110,7 +109,7 @@ class ButtonAction implements IButtonAction {
 		if (self._log.cancellation != null) { assert(self._log.cancellation.cancel() == CALLBACK_CANCELLATION_PENDING); }
 		if (self._log.closing != null) { assert(self._log.closing.close() == CALLBACK_CANCELLATION_PENDING); }
 		if (self._log.fail) { throw "button work failed"; }
-		if (self._log.values.len == self._log.limit) { GUI.requestQuit(); }
+		if (self._log.values.length == self._log.limit) { GUI.requestQuit(); }
 	}
 
 	public void __del__() { self._log.destroyed++; }
@@ -120,7 +119,7 @@ void activateButton(IButton button, ActionLog log) {
 	log.activating = true;
 	assert(button.activate());
 	log.activating = false;
-	assert(log.values.len == 0);
+	assert(log.values.length == 0);
 }
 
 void abandonAction(IButton button, ActionLog log) {
@@ -156,7 +155,7 @@ void verifyActions() {
 	activateButton(second, log);
 	activateButton(first, log);
 	GUI.run();
-	assert(log.values.len == 3 && log.values.get(0) == 1 && log.values.get(1) == 2 && log.values.get(2) == 1);
+	assert(log.values.length == 3 && log.values.get(0) == 1 && log.values.get(1) == 2 && log.values.get(2) == 1);
 	assert(!first.isOpen() && !second.isOpen());
 	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && log.destroyed == 4);
 
@@ -175,8 +174,8 @@ void verifyActions() {
 		activateButton(button, state);
 		activateButton(button, state);
 		bool failed = false;
-		try { GUI.run(); } catch (string error) { assert(error.equals("button work failed")); failed = true; }
-		assert(failed == state.fail && state.values.len == 1);
+		try { GUI.run(); } catch (string error) { assert(error == "button work failed"); failed = true; }
+		assert(failed == state.fail && state.values.length == 1);
 		assert(registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
 		assert(actionScope.cancel() == CALLBACK_CANCELLATION_COMPLETE && state.destroyed == 1);
 	}
@@ -194,10 +193,10 @@ void verifyActions() {
 		if (mode == 1) { registration.cancel(); }
 		bool rejected = false;
 		try { GUI.run(); } catch (string error) {
-			assert(error.equals("Native action capacity exceeded before button activation"));
+			assert(error == "Native action capacity exceeded before button activation");
 			rejected = true;
 		}
-		assert(rejected && state.values.len == 0 && !button.isOpen());
+		assert(rejected && state.values.length == 0 && !button.isOpen());
 		assert(overflowScope.cancel() == CALLBACK_CANCELLATION_COMPLETE && state.destroyed == 1);
 	}
 }
@@ -255,7 +254,7 @@ void verifyCapture() {
 	var image = GUI.capture(root, layers);
 	assert(image.width >= 240 && image.height >= 120 && image.width % 240 == 0 && image.width / 240 == image.height / 120);
 	bool rejected = false;
-	try { GUI.capture(ForeignView(), layers); } catch (string error) { rejected = error.equals("Capture root belongs to another GUI provider"); }
+	try { GUI.capture(ForeignView(), layers); } catch (string error) { rejected = error == "Capture root belongs to another GUI provider"; }
 	assert(rejected);
 	window.close();
 	assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
@@ -270,7 +269,7 @@ void verifyImageHandles() {
 	var handle = worker.join();
 	assert(handle.isOpen() && handle.width() == 8 && handle.height() == 4);
 	bool rejected = false;
-	try { GUI.createImageHandle(artwork, 16); } catch (string error) { rejected = error.equals("Native artwork exceeds image limits"); }
+	try { GUI.createImageHandle(artwork, 16); } catch (string error) { rejected = error == "Native artwork exceeds image limits"; }
 	assert(rejected);
 	var view = GUI.createImageView();
 	view.setImageHandle(handle);
@@ -278,7 +277,7 @@ void verifyImageHandles() {
 	handle.close();
 	assert(!handle.isOpen());
 	rejected = false;
-	try { view.setImageHandle(handle); } catch (string error) { rejected = error.equals("Native image handle is closed"); }
+	try { view.setImageHandle(handle); } catch (string error) { rejected = error == "Native image handle is closed"; }
 	assert(rejected);
 	view.setImageHandle(null);
 	assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE && !view.isOpen());

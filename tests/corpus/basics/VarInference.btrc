@@ -13,7 +13,7 @@ int main() {
 	var x = 42;
 	assert(x == 42);
 	var s = "hello";
-	assert(s.len() == 5);
+	assert(s.length == 5);
 	var b = true;
 	assert(b);
 	var p = Point(10, 20);

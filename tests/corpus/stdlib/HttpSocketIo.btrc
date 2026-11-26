@@ -1,12 +1,10 @@
 // BTRC_TEST_REQUIRES: loopback-listener
 /* Deterministic local-socket coverage for split reads/writes and close framing. */
-import Library.Bytes;
-import Library.Timer;
-import Library.HTTP.HTTPServer;
-import Library.HTTP.HTTPSocket;
-import Library.HTTP.HTTPRequest;
-import Library.HTTP.HTTPResponse;
-import Library.Strings;
+import Library.Net.HTTP.HTTPServer;
+import Library.Net.HTTP.HTTPSocket;
+import Library.Net.HTTP.HTTPRequest;
+import Library.Net.HTTP.HTTPResponse;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 #include <fcntl.h>
@@ -58,12 +56,12 @@ int main() {
 
 	HTTPServer lifecycle = HTTPServer(0);
 	assert(lifecycle.start());
-	assert(lifecycle.fd >= 0);
-	assert((fcntl(lifecycle.fd, (int)F_GETFD, 0) & (int)FD_CLOEXEC) != 0);
+	assert(lifecycle.isListening());
+	assert((fcntl(lifecycle.handle(), (int)F_GETFD, 0) & (int)FD_CLOEXEC) != 0);
 	raise((int)SIGPIPE);
 	assert((int)pipeSignals == 1);  /* Preserve caller signal policy. */
 	lifecycle.stop();
-	assert(lifecycle.fd == -1);
+	assert(!lifecycle.isListening());
 	assert(lifecycle.start());
 	lifecycle.timeoutSecs = 1;
 	Timer acceptTimer = Timer();
@@ -145,7 +143,7 @@ int main() {
 	assert(socketpair((int)AF_UNIX, (int)SOCK_STREAM, 0, largePair) == 0);
 	string filler = "h".repeat(9000);
 	string body = "b".repeat(20000);
-	string largeRequest = "POST /large HTTP/1.1\r\nHost: local\r\nX-Fill: " + filler + f"\r\nContent-Length: {body.len()}\r\n\r\n" + body;
+	string largeRequest = "POST /large HTTP/1.1\r\nHost: local\r\nX-Fill: " + filler + f"\r\nContent-Length: {body.length}\r\n\r\n" + body;
 	pid_t largeWriter = fork();
 	assert(largeWriter >= (pid_t)0);
 	if (largeWriter == (pid_t)0) {
@@ -160,10 +158,10 @@ int main() {
 	int largeStatus = 0;
 	waitpid(largeWriter, &largeStatus, 0);
 	assert(WIFEXITED(largeStatus) && WEXITSTATUS(largeStatus) == 0);
-	assert(largeRaw.length() == (int)strlen(largeRequest));
+	assert(largeRaw.length == (int)strlen(largeRequest));
 	HTTPRequest largeParsed = server.parseBytes(largeRaw);
 	assert(largeParsed.valid);
-	assert(largeParsed.bodyBytes.length() == 20000);
+	assert(largeParsed.bodyBytes.length == 20000);
 	close(largePair[1]);
 
 	/* A chunk payload contains the old substring-based false terminator. The
@@ -189,7 +187,7 @@ int main() {
 	assert(WIFEXITED(writerStatus) && WEXITSTATUS(writerStatus) == 0);
 	HTTPRequest chunkParsed = server.parseBytes(chunkRaw);
 	assert(chunkParsed.valid);
-	assert(chunkParsed.body.equals("AA\r\n0\r\n\r\nBBBBBB"));
+	assert(chunkParsed.body == "AA\r\n0\r\n\r\nBBBBBB");
 	close(chunkPair[1]);
 
 	/* A small send buffer plus a large response exercises short writes. The
@@ -211,7 +209,7 @@ int main() {
 		Bytes response = readToClose(responsePair[1]);
 		string text = response.toStringLossy();
 		int headerEnd = Strings.find(text, "\r\n\r\n", 0);
-		bool good = headerEnd >= 0 && text.contains("Content-Length: 200000\r\n") && text.contains("Content-Type: application/octet-stream\r\n") && text.contains("Cache-Control: no-store\r\n") && text.contains("Connection: close\r\n") && text.contains("X-Good: yes\r\n") && !text.contains("Injected") && !text.contains("Type-Injection") && !text.contains("application/x-duplicate") && !text.contains("max-age=3600") && !text.contains("keep-alive-marker") && !text.contains("proxy-authenticate-marker") && !text.contains("proxy-authorization-marker") && !text.contains("proxy-connection-marker") && !text.contains("te-marker") && !text.contains("trailer-marker") && !text.contains("transfer-marker") && !text.contains("upgrade-marker") && response.length() == headerEnd + 4 + 200000;
+		bool good = headerEnd >= 0 && text.contains("Content-Length: 200000\r\n") && text.contains("Content-Type: application/octet-stream\r\n") && text.contains("Cache-Control: no-store\r\n") && text.contains("Connection: close\r\n") && text.contains("X-Good: yes\r\n") && !text.contains("Injected") && !text.contains("Type-Injection") && !text.contains("application/x-duplicate") && !text.contains("max-age=3600") && !text.contains("keep-alive-marker") && !text.contains("proxy-authenticate-marker") && !text.contains("proxy-authorization-marker") && !text.contains("proxy-connection-marker") && !text.contains("te-marker") && !text.contains("trailer-marker") && !text.contains("transfer-marker") && !text.contains("upgrade-marker") && response.length == headerEnd + 4 + 200000;
 		close(responsePair[1]);
 		_exit(good ? 0 : 4);
 	}

@@ -1,13 +1,12 @@
-import Library.GUI;
-import Library.GUI.ControlEvents;
-import Library.GUI.ILabel;
-import Library.GUI.ISelect;
-import Library.GUI.ISlider;
-import Library.GUI.ITextField;
-import Library.Callback;
-import Library.Image;
+import Library.UI.Native;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ILabel;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.ITextField;
+import Library.Interop.Callback;
+import Library.Media.Image;
 import Library.Testing;
-import Library.Vector;
 
 import ./Layout.btrc;
 import ./Picture.btrc;

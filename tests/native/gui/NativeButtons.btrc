@@ -1,17 +1,15 @@
-import Library.Image;
-import Library.Vector;
-import Library.Timer;
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IView;
-import Library.GUI.IContainer;
-import Library.GUI.IPanel;
-import Library.GUI.IButton;
-import Library.GUI.GUICaptureLayer;
-import Library.GUI.MacOS.MacOSActionQueue;
-import Library.GUI.MacOS.MacOSButton;
-import Library.GUI.MacOS.MacOSView;
+import Library.Media.Image;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IView;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IButton;
+import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.MacOS.MacOSActionQueue;
+import Library.UI.Native.MacOS.MacOSButton;
+import Library.UI.Native.MacOS.MacOSView;
 
 #include <assert.h>
 
@@ -21,11 +19,11 @@ bool takesButton(MacOSActionQueue actions, MacOSButton button) {
 }
 
 void verifyPortableButton(IButton button) {
-	assert(button.isOpen() && button.isEnabled() && button.title().equals("Library"));
+	assert(button.isOpen() && button.isEnabled() && button.title() == "Library");
 	double width = button.fittingWidth();
 	assert(width > 0.0 && button.fittingHeight() > 0.0);
 	button.setTitle("A much longer native button title — 音楽");
-	assert(button.title().equals("A much longer native button title — 音楽"));
+	assert(button.title() == "A much longer native button title — 音楽");
 	assert(button.fittingWidth() > width);
 	button.setTitle("Library");
 	button.setVisible(false);
@@ -299,7 +297,7 @@ int main() {
 	IMacOSView? native = (IMacOSView?)view;
 	assert(native != null && native.nativeView() == first.nativeView());
 	IButton? projectedButton = (IButton?)native;
-	assert(projectedButton != null && projectedButton.title().equals("Library"));
+	assert(projectedButton != null && projectedButton.title() == "Library");
 	verifyPortableButton(portable);
 	assert(actions.take() == null);
 	bool unattachedRejected = false;

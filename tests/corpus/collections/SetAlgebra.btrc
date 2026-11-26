@@ -1,6 +1,5 @@
 /* Set algebra beyond unite/intersect/subtract: symmetricDifference,
  * isSubsetOf, isSupersetOf. None of these were tested. */
-import Library.Set;
 
 #include <assert.h>
 #include <stdio.h>
@@ -16,7 +15,7 @@ int main() {
 
 	/* symmetric difference: elements in exactly one of the two sets */
 	Set<int> sd = a.symmetricDifference(b);
-	assert(sd.size() == 2);
+	assert(sd.length == 2);
 	assert(sd.contains(1));
 	assert(sd.contains(3));
 	assert(!sd.contains(2));

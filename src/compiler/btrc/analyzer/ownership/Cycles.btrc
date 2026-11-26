@@ -1,8 +1,5 @@
 /* Per-compilation ARC cycle topology, visitor identities, and query cache. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
 
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
@@ -35,7 +32,7 @@ class CycleSemantics {
 		root.kind = NK_TYPE_EXPR;
 		root.base = instance.base;
 		int index = 0;
-		while (index < instance.args.len) {
+		while (index < instance.args.length) {
 			root.genericArgsMut().push(instance.args.get(index));
 			index = index + 1;
 		}
@@ -43,7 +40,7 @@ class CycleSemantics {
 	}
 
 	private string typeKey(Node typeExpr) {
-		if (typeExpr.genericArgs().len > 0) {
+		if (typeExpr.genericArgs().length > 0) {
 			return "generic:" + TypeIdentity.genericInstanceKey(typeExpr.base, typeExpr.genericArgs());
 		}
 		return "class:" + TypeIdentity.field("b", TypeIdentity.utf8Hex(typeExpr.base));
@@ -64,7 +61,7 @@ class CycleSemantics {
 			return;
 		}
 		if (!self.isGraphManaged(resolved)) { return; }
-		if (resolved.genericArgs().len == 0 && (self.analyzed.isClass(resolved.base) || self.analyzed.isInterface(resolved.base))) {
+		if (resolved.genericArgs().length == 0 && (self.analyzed.isClass(resolved.base) || self.analyzed.isInterface(resolved.base))) {
 			for runtimeClass in self.analyzed.subclassesOf(resolved.base) {
 				output.push(SemanticTypeSystem.primitive(runtimeClass));
 			}
@@ -86,7 +83,7 @@ class CycleSemantics {
 			self.collectClassFields(parent, output);
 		}
 		int index = 0;
-		while (index < declaration.members().len) {
+		while (index < declaration.members().length) {
 			Node member = declaration.members().get(index);
 			if (DeclarationRegistry.instanceStorageName(member) != "") {
 				output.push(member);
@@ -97,7 +94,7 @@ class CycleSemantics {
 
 	private void appendCollectionStorageRefs(Node typeExpr, Vector<Node> output) {
 		if (typeExpr.base == "List") {
-			if (typeExpr.genericArgs().len != 1) { return; }
+			if (typeExpr.genericArgs().length != 1) { return; }
 			Node nodeType = Node();
 			nodeType.kind = NK_TYPE_EXPR;
 			nodeType.base = "ListNode";
@@ -106,12 +103,12 @@ class CycleSemantics {
 			return;
 		}
 		if (typeExpr.base == "Map") {
-			if (typeExpr.genericArgs().len != 2) { return; }
+			if (typeExpr.genericArgs().length != 2) { return; }
 			self.appendRuntimeTypes(typeExpr.genericArgs().get(0), output);
 			self.appendRuntimeTypes(typeExpr.genericArgs().get(1), output);
 			return;
 		}
-		if ((typeExpr.base == "Vector" || typeExpr.base == "Array" || typeExpr.base == "Set") && typeExpr.genericArgs().len == 1) {
+		if ((typeExpr.base == "Vector" || typeExpr.base == "Array" || typeExpr.base == "Set") && typeExpr.genericArgs().length == 1) {
 			self.appendRuntimeTypes(typeExpr.genericArgs().get(0), output);
 		}
 	}
@@ -125,23 +122,23 @@ class CycleSemantics {
 			self.appendRuntimeTypes(mutexPayload, output);
 			return;
 		}
-		if (resolvedType.genericArgs().len > 0 && self.isCollection(resolvedType.base)) {
+		if (resolvedType.genericArgs().length > 0 && self.isCollection(resolvedType.base)) {
 			/* Built-in collections store elements in compiler-known raw
              * backing layouts. Traverse those actual stored element types,
              * rather than every generic argument of every generic class. */
 			self.appendCollectionStorageRefs(resolvedType, output);
 			return;
 		}
-		if (resolvedType.genericArgs().len > 0 && self.analyzed.isGenericClass(resolvedType.base)) {
+		if (resolvedType.genericArgs().length > 0 && self.analyzed.isGenericClass(resolvedType.base)) {
 			Node declaration = self.analyzed.genericClassTable.get(resolvedType.base);
 			Map<string, Node> substitutions = {};
 			int parameter = 0;
-			while (parameter < declaration.genericParams().len && parameter < resolvedType.genericArgs().len) {
+			while (parameter < declaration.genericParams().length && parameter < resolvedType.genericArgs().length) {
 				substitutions.put(declaration.genericParams().get(parameter), resolvedType.genericArgs().get(parameter));
 				parameter = parameter + 1;
 			}
 			int memberIndex = 0;
-			while (memberIndex < declaration.members().len) {
+			while (memberIndex < declaration.members().length) {
 				Node member = declaration.members().get(memberIndex);
 				if (DeclarationRegistry.instanceStorageName(member) != "") {
 					Node resolved = SemanticTypeSystem.resolveGenericType(member.type, substitutions, self.analyzed);
@@ -155,7 +152,7 @@ class CycleSemantics {
 			Vector<Node> fields = [];
 			self.collectClassFields(resolvedType.base, fields);
 			int fieldIndex = 0;
-			while (fieldIndex < fields.len) {
+			while (fieldIndex < fields.length) {
 				self.appendRuntimeTypes(fields.get(fieldIndex).type, output);
 				fieldIndex = fieldIndex + 1;
 			}
@@ -165,7 +162,7 @@ class CycleSemantics {
 	private bool reaches(Node initial, string targetKey) {
 		Vector<Node> stack = [initial];
 		Map<string, bool> visited = {};
-		while (stack.len > 0) {
+		while (stack.length > 0) {
 			Node current = stack.pop();
 			string currentKey = self.typeKey(current);
 			if (currentKey == targetKey) { return true; }
@@ -182,7 +179,7 @@ class CycleSemantics {
 		Vector<Node> references = [];
 		self.appendRefs(root, references);
 		int index = 0;
-		while (index < references.len) {
+		while (index < references.length) {
 			if (self.reaches(references.get(index), rootKey)) {
 				return true;
 			}
@@ -196,10 +193,10 @@ class CycleSemantics {
 	public bool genericInstanceNeedsVisitor(GenInstance instance) {
 		if (self.isCollection(instance.base)) {
 			if (instance.base == "List") {
-				return instance.args.len == 1;
+				return instance.args.length == 1;
 			}
 			int argument = 0;
-			while (argument < instance.args.len) {
+			while (argument < instance.args.length) {
 				if (self.isGraphManaged(instance.args.get(argument))) {
 					return true;
 				}
@@ -213,12 +210,12 @@ class CycleSemantics {
 		Node declaration = self.analyzed.genericClassTable.get(instance.base);
 		Map<string, Node> substitutions = {};
 		int parameter = 0;
-		while (parameter < declaration.genericParams().len && parameter < instance.args.len) {
+		while (parameter < declaration.genericParams().length && parameter < instance.args.length) {
 			substitutions.put(declaration.genericParams().get(parameter), instance.args.get(parameter));
 			parameter = parameter + 1;
 		}
 		int member = 0;
-		while (member < declaration.members().len) {
+		while (member < declaration.members().length) {
 			Node field = declaration.members().get(member);
 			if (DeclarationRegistry.instanceStorageName(field) != "") {
 				Node resolved = SemanticTypeSystem.resolveGenericType(field.type, substitutions, self.analyzed);
@@ -234,7 +231,7 @@ class CycleSemantics {
 		Vector<Node> fields = [];
 		self.collectClassFields(className, fields);
 		int index = 0;
-		while (index < fields.len) {
+		while (index < fields.length) {
 			if (self.isGraphManaged(fields.get(index).type)) {
 				return true;
 			}
@@ -251,7 +248,7 @@ class CycleSemantics {
 			return self.classNeedsVisitor(emittedName);
 		}
 		int index = 0;
-		while (index < self.analyzed.genericInstances.len) {
+		while (index < self.analyzed.genericInstances.length) {
 			GenInstance instance = self.analyzed.genericInstances.get(index);
 			if (instance.mangled == emittedName) {
 				return self.genericInstanceNeedsVisitor(instance);
@@ -287,7 +284,7 @@ class CycleSemantics {
 			return false;
 		}
 		int index = 0;
-		while (index < self.analyzed.genericInstances.len) {
+		while (index < self.analyzed.genericInstances.length) {
 			GenInstance instance = self.analyzed.genericInstances.get(index);
 			if (instance.mangled == runtimeType) {
 				return self.genericInstanceIsCyclable(instance);

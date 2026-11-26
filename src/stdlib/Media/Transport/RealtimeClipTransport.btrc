@@ -175,9 +175,28 @@ class RealtimeClip {
 	public void __del__() { self.close(); }
 }
 
-enum class RealtimeClipOpenResult {
-	Opened(RealtimeClip clip),
-	Failed(RealtimeClipTransportStatus status)
+class RealtimeClipOpenResult {
+	private RealtimeClipTransportStatus _status;
+	private RealtimeClip? _value;
+
+	private RealtimeClipOpenResult(RealtimeClipTransportStatus status, RealtimeClip? value) {
+		self._status = status;
+		self._value = value;
+	}
+
+	class RealtimeClipOpenResult Opened(RealtimeClip value) { return RealtimeClipOpenResult(REALTIME_CLIP_TRANSPORT_OK, value); }
+
+	class RealtimeClipOpenResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipOpenResult(status, null); }
+
+	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
+
+	public RealtimeClipTransportStatus status() { return self._status; }
+
+	public RealtimeClip clip() {
+		RealtimeClip? v = self._value;
+		if (v == null) { throw "RealtimeClipOpenResult failed"; }
+		return v;
+	}
 }
 
 class RealtimeClipToken {
@@ -195,9 +214,28 @@ class RealtimeClipToken {
 	public bool __ne__(RealtimeClipToken? other) { return !self.__eq__(other); }
 }
 
-enum class RealtimeClipStageResult {
-	Staged(RealtimeClipToken token),
-	Failed(RealtimeClipTransportStatus status)
+class RealtimeClipStageResult {
+	private RealtimeClipTransportStatus _status;
+	private RealtimeClipToken? _value;
+
+	private RealtimeClipStageResult(RealtimeClipTransportStatus status, RealtimeClipToken? value) {
+		self._status = status;
+		self._value = value;
+	}
+
+	class RealtimeClipStageResult Staged(RealtimeClipToken value) { return RealtimeClipStageResult(REALTIME_CLIP_TRANSPORT_OK, value); }
+
+	class RealtimeClipStageResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipStageResult(status, null); }
+
+	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
+
+	public RealtimeClipTransportStatus status() { return self._status; }
+
+	public RealtimeClipToken token() {
+		RealtimeClipToken? v = self._value;
+		if (v == null) { throw "RealtimeClipStageResult failed"; }
+		return v;
+	}
 }
 
 enum RealtimeClipTransportLifecycle {
@@ -335,9 +373,28 @@ class RealtimeClipClock {
 	public RealtimePlaybackLoop loop() { return self._loop; }
 }
 
-enum class RealtimeClipClockResult {
-	Available(RealtimeClipClock clock),
-	Failed(RealtimeClipTransportStatus status)
+class RealtimeClipClockResult {
+	private RealtimeClipTransportStatus _status;
+	private RealtimeClipClock? _value;
+
+	private RealtimeClipClockResult(RealtimeClipTransportStatus status, RealtimeClipClock? value) {
+		self._status = status;
+		self._value = value;
+	}
+
+	class RealtimeClipClockResult Available(RealtimeClipClock value) { return RealtimeClipClockResult(REALTIME_CLIP_TRANSPORT_OK, value); }
+
+	class RealtimeClipClockResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipClockResult(status, null); }
+
+	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
+
+	public RealtimeClipTransportStatus status() { return self._status; }
+
+	public RealtimeClipClock clock() {
+		RealtimeClipClock? v = self._value;
+		if (v == null) { throw "RealtimeClipClockResult failed"; }
+		return v;
+	}
 }
 
 class RealtimeClipTransportTelemetry {
@@ -379,9 +436,28 @@ class RealtimeClipTransportTelemetry {
 	public unsigned long long rejectedCommands() { return self._rejectedCommands; }
 }
 
-enum class RealtimeClipTransportTelemetryResult {
-	Available(RealtimeClipTransportTelemetry telemetry),
-	Failed(RealtimeClipTransportStatus status)
+class RealtimeClipTransportTelemetryResult {
+	private RealtimeClipTransportStatus _status;
+	private RealtimeClipTransportTelemetry? _value;
+
+	private RealtimeClipTransportTelemetryResult(RealtimeClipTransportStatus status, RealtimeClipTransportTelemetry? value) {
+		self._status = status;
+		self._value = value;
+	}
+
+	class RealtimeClipTransportTelemetryResult Available(RealtimeClipTransportTelemetry value) { return RealtimeClipTransportTelemetryResult(REALTIME_CLIP_TRANSPORT_OK, value); }
+
+	class RealtimeClipTransportTelemetryResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipTransportTelemetryResult(status, null); }
+
+	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
+
+	public RealtimeClipTransportStatus status() { return self._status; }
+
+	public RealtimeClipTransportTelemetry telemetry() {
+		RealtimeClipTransportTelemetry? v = self._value;
+		if (v == null) { throw "RealtimeClipTransportTelemetryResult failed"; }
+		return v;
+	}
 }
 
 interface IRealtimeClipTransport {
@@ -443,9 +519,28 @@ struct RealtimeClipTransportBlockClock {
 	unsigned long long endMappingGeneration;
 };
 
-enum class RealtimeClipTransportOpenResult {
-	Opened(RealtimeClipTransport transport),
-	Failed(RealtimeClipTransportStatus status)
+class RealtimeClipTransportOpenResult {
+	private RealtimeClipTransportStatus _status;
+	private RealtimeClipTransport? _value;
+
+	private RealtimeClipTransportOpenResult(RealtimeClipTransportStatus status, RealtimeClipTransport? value) {
+		self._status = status;
+		self._value = value;
+	}
+
+	class RealtimeClipTransportOpenResult Opened(RealtimeClipTransport value) { return RealtimeClipTransportOpenResult(REALTIME_CLIP_TRANSPORT_OK, value); }
+
+	class RealtimeClipTransportOpenResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipTransportOpenResult(status, null); }
+
+	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
+
+	public RealtimeClipTransportStatus status() { return self._status; }
+
+	public RealtimeClipTransport transport() {
+		RealtimeClipTransport? v = self._value;
+		if (v == null) { throw "RealtimeClipTransportOpenResult failed"; }
+		return v;
+	}
 }
 
 class RealtimeClipTransport implements IRealtimeClipTransport {

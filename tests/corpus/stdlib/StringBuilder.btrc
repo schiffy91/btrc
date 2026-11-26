@@ -1,5 +1,5 @@
 /* StringBuilder owns its growth buffer while returned strings remain stable. */
-import Library.Strings;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 #include <string.h>
@@ -7,8 +7,8 @@ import Library.Strings;
 int main() {
 	var builder = StringBuilder();
 	assert(builder.isEmpty());
-	assert(builder.length() == 0);
-	assert(builder.toString().equals(""));
+	assert(builder.length == 0);
+	assert(builder.toString() == "");
 
 	builder.append(null);
 	builder.append("");
@@ -18,11 +18,11 @@ int main() {
 	builder.appendRepeat('?', 0);
 	builder.appendRepeat('?', -1);
 	string snapshot = builder.toString();
-	assert(snapshot.equals("alpha:xxx"));
+	assert(snapshot == "alpha:xxx");
 
 	builder.appendChar('!');
-	assert(snapshot.equals("alpha:xxx"));
-	assert(builder.toString().equals("alpha:xxx!"));
+	assert(snapshot == "alpha:xxx");
+	assert(builder.toString() == "alpha:xxx!");
 	print("builder=" + builder.toString());
 
 	builder.clear();
@@ -31,16 +31,16 @@ int main() {
 		builder.append("0123456789abcdef");
 	}
 	string grown = builder.toString();
-	assert(builder.length() == 65536);
-	assert(grown.len() == 65536);
+	assert(builder.length == 65536);
+	assert(grown.length == 65536);
 	assert(grown.startsWith("0123456789abcdef"));
 	assert(grown.endsWith("0123456789abcdef"));
-	print(f"growth={builder.length()}");
+	print(f"growth={builder.length}");
 
 	builder.clear();
 	builder.appendRepeat('z', 130);
-	assert(builder.length() == 130);
-	assert(builder.toString().equals(Strings.repeat("z", 130)));
+	assert(builder.length == 130);
+	assert(builder.toString() == Strings.repeat("z", 130));
 
 	print("PASS: test_stdlib_string_builder");
 	return 0;

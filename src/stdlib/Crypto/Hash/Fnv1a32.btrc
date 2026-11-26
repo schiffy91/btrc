@@ -6,7 +6,7 @@
  * cryptographic integrity primitive.
  */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 class Fnv1a32 {
 	private uint _value;

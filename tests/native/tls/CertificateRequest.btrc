@@ -1,5 +1,4 @@
-import Library.Bytes;
-import Library.Strings;
+import Library.Core.Text.Strings;
 
 import ./TLS13CertificateRequest.btrc;
 

@@ -97,15 +97,72 @@ class FileTreeLimits {
 	public int maximumPathBytes() { return self._maximumPathBytes; }
 }
 
-enum class FileTreeSnapshotOpen {
-	Ok(FileTreeSnapshot value),
-	Err(FileSystemError error)
+class FileTreeSnapshotOpen {
+	private FileTreeSnapshot? _value;
+	private FileSystemError? _error;
+
+	private FileTreeSnapshotOpen(FileTreeSnapshot? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class FileTreeSnapshotOpen Ok(FileTreeSnapshot value) { return FileTreeSnapshotOpen(value, null); }
+
+	class FileTreeSnapshotOpen Err(FileSystemError error) { return FileTreeSnapshotOpen(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public FileTreeSnapshot value() {
+		FileTreeSnapshot? v = self._value;
+		if (v == null) { throw "FileTreeSnapshotOpen failed"; }
+		return v;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "FileTreeSnapshotOpen succeeded"; }
+		return e;
+	}
 }
 
-enum class FileTreeSnapshotStep {
-	Advanced,
-	Complete(FileRevision revision),
-	Failed(FileSystemError error)
+enum FileTreeSnapshotStepKind {
+	FILE_TREE_SNAPSHOT_ADVANCED = 0,
+	FILE_TREE_SNAPSHOT_COMPLETE = 1,
+	FILE_TREE_SNAPSHOT_FAILED = 2
+};
+
+class FileTreeSnapshotStep {
+	private FileTreeSnapshotStepKind _kind;
+	private FileRevision? _revision;
+	private FileSystemError? _error;
+
+	private FileTreeSnapshotStep(FileTreeSnapshotStepKind kind, FileRevision? revision, FileSystemError? error) {
+		self._kind = kind;
+		self._revision = revision;
+		self._error = error;
+	}
+
+	class FileTreeSnapshotStep Advanced() { return FileTreeSnapshotStep(FILE_TREE_SNAPSHOT_ADVANCED, null, null); }
+
+	class FileTreeSnapshotStep Complete(FileRevision revision) { return FileTreeSnapshotStep(FILE_TREE_SNAPSHOT_COMPLETE, revision, null); }
+
+	class FileTreeSnapshotStep Failed(FileSystemError error) { return FileTreeSnapshotStep(FILE_TREE_SNAPSHOT_FAILED, null, error); }
+
+	public FileTreeSnapshotStepKind kind() { return self._kind; }
+
+	public bool ok() { return self._kind != FILE_TREE_SNAPSHOT_FAILED; }
+
+	public FileRevision revision() {
+		FileRevision? rev = self._revision;
+		if (rev == null) { throw "file tree snapshot is not complete"; }
+		return rev;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? err = self._error;
+		if (err == null) { throw "file tree snapshot step succeeded"; }
+		return err;
+	}
 }
 
 class FileTreeSnapshotFrame {
@@ -186,10 +243,10 @@ class FileTreeSnapshot {
 			return FileTreeSnapshotOpen.Err(FileSystemError.invalid("open file tree snapshot", path));
 		}
 		DirectoryHandleOpen opened = DirectoryHandle.openExact(path);
-		if (opened.tag == DirectoryHandleOpen.Err) {
-			return FileTreeSnapshotOpen.Err(opened.data.Err.error);
+		if (!opened.ok()) {
+			return FileTreeSnapshotOpen.Err(opened.error());
 		}
-		return FileTreeSnapshot.takeOwnership(opened.data.Ok.value, limits);
+		return FileTreeSnapshot.takeOwnership(opened.value(), limits);
 	}
 
 	private FileSystemError? validate(FileTreeSnapshotFrame frame, string operation) { return ExactFileSnapshot.validate(frame.directory().openedSnapshot(), frame.directory().snapshot(), frame.directory().path(), operation); }
@@ -199,7 +256,7 @@ class FileTreeSnapshot {
 		while (self._frames.length > 0) {
 			FileTreeSnapshotFrame frame = self._frames.pop();
 			FileSystemCloseResult closed = frame.directory().close();
-			if (closed.tag == FileSystemCloseResult.Failed && first == null) { first = closed.data.Failed.error; }
+			if (closed.isFailed() && first == null) { first = closed.error(); }
 		}
 		self._closed = true;
 		return first;
@@ -238,14 +295,14 @@ class FileTreeSnapshot {
 
 		if (frame.reading()) {
 			DirectoryStep next = frame.directory().next();
-			if (next.tag == DirectoryStep.Err) {
-				return self.fail(next.data.Err.error);
+			if (next.isFailed()) {
+				return self.fail(next.error());
 			}
-			if (next.tag == DirectoryStep.Done) {
+			if (next.isDone()) {
 				frame.finishReading();
 				return FileTreeSnapshotStep.Advanced();
 			}
-			DirectoryEntry entry = next.data.Entry.entry;
+			DirectoryEntry entry = next.entry();
 			self._entryCount++;
 			if (self._entryCount > self._limits.maximumEntries()) {
 				return self.limit(entry.path(), "file tree entry bound exceeded");
@@ -264,9 +321,9 @@ class FileTreeSnapshot {
 		if (frame.hasEntry()) {
 			DirectoryEntry entry = frame.nextEntry();
 			FileSnapshotResult inspected = frame.directory().inspect(entry);
-			if (inspected.tag == FileSnapshotResult.Err) { return self.fail(inspected.data.Err.error); }
+			if (!inspected.ok()) { return self.fail(inspected.error()); }
 			self._revision.appendTerminatedText(entry.name());
-			self._revision.appendSnapshot(inspected.data.Ok.snapshot);
+			self._revision.appendSnapshot(inspected.value());
 			if (entry.snapshot().kind() == FILE_REGULAR) {
 				return FileTreeSnapshotStep.Advanced();
 			}
@@ -274,8 +331,8 @@ class FileTreeSnapshot {
 				return self.limit(entry.path(), "file tree depth bound exceeded");
 			}
 			DirectoryHandleOpen opened = frame.directory().openDirectory(entry);
-			if (opened.tag == DirectoryHandleOpen.Err) { return self.fail(opened.data.Err.error); }
-			self._frames.push(FileTreeSnapshotFrame(opened.data.Ok.value, frame.depth() + 1));
+			if (!opened.ok()) { return self.fail(opened.error()); }
+			self._frames.push(FileTreeSnapshotFrame(opened.value(), frame.depth() + 1));
 			return FileTreeSnapshotStep.Advanced();
 		}
 
@@ -283,7 +340,7 @@ class FileTreeSnapshot {
 		self._frames.pop();
 		FileSystemCloseResult closed = frame.directory().close();
 		if (stability != null) { return self.fail(stability); }
-		if (closed.tag == FileSystemCloseResult.Failed) { return self.fail(closed.data.Failed.error); }
+		if (closed.isFailed()) { return self.fail(closed.error()); }
 		if (self._frames.length > 0) {
 			return FileTreeSnapshotStep.Advanced();
 		}

@@ -25,7 +25,7 @@ int main() {
 		v.check(20);
 	} catch (string e) {
 		methodCaught = 1;
-		assert(e.equals("over limit: 20"));
+		assert(e == "over limit: 20");
 	}
 	assert(methodCaught == 1);
 	delete v;
@@ -36,7 +36,7 @@ int main() {
 		Validator bad = new Validator(-1);
 	} catch (string e) {
 		ctorCaught = 1;
-		assert(e.equals("bad limit"));
+		assert(e == "bad limit");
 	}
 	assert(ctorCaught == 1);
 

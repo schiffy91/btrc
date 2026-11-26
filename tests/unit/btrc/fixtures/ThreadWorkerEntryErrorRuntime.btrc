@@ -109,7 +109,7 @@ bool catchJoinedError(string expected) {
 		int result = worker.join();
 		assert(result == 10);
 	} catch (string error) {
-		caught = error.equals(expected);
+		caught = error == expected;
 	}
 	gate.destroy();
 	return caught;
@@ -124,7 +124,7 @@ bool catchFreedError(string expected) {
 			gate.set(1);
 		}
 	} catch (string error) {
-		caught = error.equals(expected);
+		caught = error == expected;
 	}
 	gate.destroy();
 	return caught;

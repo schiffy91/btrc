@@ -1,15 +1,14 @@
 /* A subtree that never finishes closing cannot hang quit: run() drains it
  * for one deadline, then throws while the pending owners stay retained, and a
  * later close completes once the subtree can drain. */
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IView;
-import Library.GUI.IWindow;
-import Library.GUI.Shim.ShimView;
-import Library.GUI.Shim.ShimContext;
-import Library.Callback;
-import Library.Console;
-import Library.Timer;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.Shim.ShimView;
+import Library.UI.Native.Shim.ShimContext;
+import Library.Interop.Callback;
+import Library.System.Terminal.Console;
 
 #include <assert.h>
 
@@ -47,7 +46,7 @@ int main() {
 	clock.start();
 	string failure = "";
 	try { GUI.run(); } catch (string error) { failure = error; }
-	assert(failure.equals("Native subtree shutdown did not complete"));
+	assert(failure == "Native subtree shutdown did not complete");
 	assert(clock.elapsedMillis() >= 9000.0f);
 	assert(stuck.polls > 1);
 	/* The stalled owners are retained, so releasing the subtree lets close finish. */

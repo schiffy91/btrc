@@ -113,7 +113,7 @@ void throwFromItems(int base) {
 		}
 		assert(false);
 	} catch (string error) {
-		assert(error.equals("managed binding failure"));
+		assert(error == "managed binding failure");
 	}
 	assert(itemsAlive == 0);
 	assert(sequencesAlive == 0);
@@ -162,7 +162,7 @@ void throwFromPairs(int base) {
 		}
 		assert(false);
 	} catch (string error) {
-		assert(error.equals("pair binding failure"));
+		assert(error == "pair binding failure");
 	}
 	assert(itemsAlive == 0);
 	assert(pairsAlive == 0);
@@ -189,7 +189,7 @@ class GenericBindingRunner<T> {
 			}
 			assert(false);
 		} catch (string error) {
-			assert(error.equals("generic binding failure"));
+			assert(error == "generic binding failure");
 		}
 		assert(itemsAlive == 0);
 		assert(sequencesAlive == 0);

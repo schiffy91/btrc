@@ -43,23 +43,27 @@ header = "Unix/PosixDaemon.h"
 language = "c"
 standard = "c11"
 symbols = [
-	"EEXIST",
-	"EINTR",
-	"ENOENT",
-	"O_APPEND",
-	"O_CLOEXEC",
-	"O_CREAT",
-	"O_EXCL",
-	"O_NOFOLLOW",
-	"O_RDONLY",
-	"O_WRONLY",
-	"S_ISDIR",
-	"S_ISREG",
-	"errno",
-	"mode_t",
-	"nlink_t",
-	"off_t",
-	"uid_t",
+	"btrcPosixDaemonOwnedDir",
+	"btrcPosixDaemonCreatePrivateDir",
+	"btrcPosixDaemonRealpath",
+	"btrcPosixDaemonReadSmall",
+	"btrcPosixDaemonCreateFile",
+	"btrcPosixDaemonRemoveFile",
+	"btrcPosixDaemonPrepareLog",
+	"btrcPosixDaemonPathAbsent",
+	"btrcPosixDaemonSafeFile",
+]
+read-only-borrows = [
+	"btrcPosixDaemonOwnedDir.path",
+	"btrcPosixDaemonCreatePrivateDir.path",
+	"btrcPosixDaemonRealpath.path",
+	"btrcPosixDaemonReadSmall.path",
+	"btrcPosixDaemonCreateFile.path",
+	"btrcPosixDaemonCreateFile.content",
+	"btrcPosixDaemonRemoveFile.path",
+	"btrcPosixDaemonPrepareLog.path",
+	"btrcPosixDaemonPathAbsent.path",
+	"btrcPosixDaemonSafeFile.path",
 ]
 os = ["android", "ios", "linux", "macos"]
 

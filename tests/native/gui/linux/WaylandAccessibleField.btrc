@@ -1,10 +1,10 @@
-import Library.Callback;
-import Library.Console;
-import Library.GUI;
-import Library.GUI.ControlEvents;
-import Library.GUI.IButton;
-import Library.GUI.ITextField;
-import Library.Image;
+import Library.Interop.Callback;
+import Library.System.Terminal.Console;
+import Library.UI.Native;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.IButton;
+import Library.UI.Native.ITextField;
+import Library.Media.Image;
 
 class AccessibleFieldObserver implements ITextControlEventHandler {
 	public void textEvent(TextControlEvent event) { Console.log("Draft " + event.text); }

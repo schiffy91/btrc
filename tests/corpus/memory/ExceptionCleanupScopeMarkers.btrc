@@ -35,7 +35,7 @@ int main() {
 	}
 
 	assert(alive == 0);
-	assert(caught.equals("after-normal-exits"));
+	assert(caught == "after-normal-exits");
 	print("PASS: test_exception_cleanup_scope_markers");
 	return 0;
 }

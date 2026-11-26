@@ -19,7 +19,7 @@ class GenericCallableBox<T> {
 		{
 			__fn_ptr<string> callback = genericCallableSourceString;
 			string owned = callback();
-			assert(owned.equals("source=17"));
+			assert(owned == "source=17");
 		}
 		return callback();
 	}
@@ -78,7 +78,7 @@ void exerciseGenericCallableReturns(int value) {
 
 	{
 		string owned = box.invokeSource(value % 2 == 0);
-		assert(owned.equals("source=17"));
+		assert(owned == "source=17");
 	}
 	assert((int)__btrc_string_live_count() == baselineStrings);
 }

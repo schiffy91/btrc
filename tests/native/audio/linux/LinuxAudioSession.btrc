@@ -1,11 +1,10 @@
 /* The ALSA provider against the machine's default PCM: inventory, a duplex
  * or output-only session, realtime blocks with monotonic clocks, and the
  * suspend/drain/close barrier before the provider closes. */
-import Library.Audio;
-import Library.Audio.AudioDevice;
-import Library.Audio.RealtimeAudio;
-import Library.Timer;
-import Library.Console;
+import Library.Media.Audio;
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+import Library.System.Terminal.Console;
 
 #include <assert.h>
 

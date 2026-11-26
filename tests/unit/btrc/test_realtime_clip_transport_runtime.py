@@ -15,10 +15,10 @@ from tests.harness.runner import BTRC_TRANSPILE_TIMEOUT
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 FIXTURE = Path(__file__).with_name("fixtures") / "RealtimeClipTransportRuntime.btrc"
-PUBLIC_API = REPOSITORY / "src" / "stdlib" / "Realtime" / "RealtimeClipTransport.btrc"
-RUNTIME = REPOSITORY / "src" / "stdlib" / "Realtime" / "RealtimeClipTransportRuntime.btrc"
-PRACTICE_RUNTIME = REPOSITORY / "src" / "stdlib" / "Realtime" / "RealtimeClipPracticeRuntime.btrc"
-MANIFEST = REPOSITORY / "src" / "stdlib" / "Realtime" / "btrc.toml"
+PUBLIC_API = REPOSITORY / "src" / "stdlib" / "Media" / "Transport" / "RealtimeClipTransport.btrc"
+RUNTIME = REPOSITORY / "src" / "stdlib" / "Media" / "Transport" / "RealtimeClipTransportRuntime.btrc"
+PRACTICE_RUNTIME = REPOSITORY / "src" / "stdlib" / "Media" / "Transport" / "RealtimeClipPracticeRuntime.btrc"
+MANIFEST = REPOSITORY / "src" / "stdlib" / "Media" / "Transport" / "btrc.toml"
 
 
 def _reference(output: Path, cache: Path) -> subprocess.CompletedProcess[str]:
@@ -81,19 +81,19 @@ def test_runtime_is_product_neutral_and_keeps_callback_mechanics_private() -> No
     public_api = PUBLIC_API.read_text()
     private_runtime = RUNTIME.read_text() + PRACTICE_RUNTIME.read_text()
     assert "class RealtimeClipTransport implements IRealtimeClipTransport" in public_api
-    assert "class RealtimeClipTransportOpenOutcome open(RealtimeClipTransportConfiguration configuration)" in public_api
+    assert "class RealtimeClipTransportOpenResult open(RealtimeClipTransportConfiguration configuration)" in public_api
     assert "btrcRealtimeClipTransportProcess" in private_runtime
     assert "@realtime static int btrcRealtimeClipTransportRenderRaw" in private_runtime
     assert "struct BtrcRealtimeClipTransportContext" in private_runtime
     assert "BTRSmith" not in public_api + private_runtime
     exports = tomllib.loads(MANIFEST.read_text())["package"]["exports"]
-    assert exports == ["RealtimeClipPractice", "RealtimeClipTransport", "RealtimeClock"]
+    assert exports == ["RealtimeClipPractice", "RealtimeClipTransport"]
 
 
 @pytest.mark.parametrize("module", ["RealtimeClipTransportRuntime", "RealtimeClipPracticeRuntime"])
 def test_callback_mechanics_are_private_to_the_realtime_package(module: str, tmp_path: Path) -> None:
     source = tmp_path / "Consumer.btrc"
-    source.write_text(f"import Library.Realtime.{module};\nint main() {{ return 0; }}\n")
+    source.write_text(f"import Library.Media.Transport.{module};\nint main() {{ return 0; }}\n")
     compiled = subprocess.run(
         [
             sys.executable,
@@ -111,7 +111,7 @@ def test_callback_mechanics_are_private_to_the_realtime_package(module: str, tmp
         timeout=BTRC_TRANSPILE_TIMEOUT,
     )
     assert compiled.returncode != 0
-    assert "is private to package 'btrc_stdlib_realtime'" in compiled.stderr
+    assert "is private to package 'btrc_stdlib_media_transport'" in compiled.stderr
 
 
 @pytest.mark.skipif(not HOST_C_COMPILERS, reason="requires GCC or Clang")

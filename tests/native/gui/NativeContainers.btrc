@@ -1,18 +1,18 @@
-import Library.GUI.MacOS.MacOSViewState;
-import Library.Callback;
-import Library.GUI.IApplication;
-import Library.GUI.IView;
-import Library.GUI.IContainer;
-import Library.GUI.IWindow;
-import Library.GUI.ITextField;
-import Library.GUI.IButton;
-import Library.GUI.MacOS.MacOSApplication;
-import Library.GUI.MacOS.MacOSWindow;
-import Library.GUI.MacOS.MacOSView;
-import Library.GUI.MacOS.MacOSContainer;
-import Library.GUI.MacOS.MacOSButton;
-import Library.GUI.MacOS.MacOSTextField;
-import Library.GUI.MacOS.AppKitText;
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IView;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IButton;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSWindow;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSContainer;
+import Library.UI.Native.MacOS.MacOSButton;
+import Library.UI.Native.MacOS.MacOSTextField;
+import Library.UI.Native.MacOS.AppKitText;
 
 #include <assert.h>
 
@@ -45,7 +45,7 @@ void verifyLayoutRollback() {
 		bool original = index == 0;
 		child.nativeView().setTranslatesAutoresizingMaskIntoConstraints(original);
 		bool rejected = false;
-		try { container.attach(child); } catch (string error) { rejected = error.equals("Injected native layout failure"); }
+		try { container.attach(child); } catch (string error) { rejected = error == "Injected native layout failure"; }
 		assert(rejected && container.isOpen() && container.childCount() == 0 && child.isOpen());
 		assert(child.nativeView().superview() == null);
 		assert(child.nativeView().translatesAutoresizingMaskIntoConstraints() == original);
@@ -287,7 +287,7 @@ void verifyCloseFailure() {
 	owner.attach(FailingView());
 	for (int attempt = 0; attempt < 2; attempt++) {
 		bool rejected = false;
-		try { owner.close(); } catch (string error) { rejected = error.equals("Injected container child close failure"); }
+		try { owner.close(); } catch (string error) { rejected = error == "Injected container child close failure"; }
 		assert(rejected && !owner.isOpen() && owner.childCount() == 1);
 		assert(closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
 	}
@@ -308,7 +308,7 @@ void verifyWindowRoots() {
 	root.nativeView().setAutoresizingMask(NSViewWidthSizable);
 	assert(first.isOpen() && first.root() == null && first.detachRoot() == null);
 	first.setTitle("Library — 音楽");
-	assert(first.title().equals("Library — 音楽"));
+	assert(first.title() == "Library — 音楽");
 	first.attachRoot(root);
 	assert(first.root() == root && rejectsClose(root));
 	var frame = root.nativeView().frame();
@@ -374,7 +374,7 @@ void verifyWindowRollback() {
 	var failingRoot = FailingView(null, false);
 	failingRoot.failArrangement();
 	rejected = false;
-	try { failingWindow.attachRoot(failingRoot); } catch (string error) { rejected = error.equals("Injected root arrangement failure"); }
+	try { failingWindow.attachRoot(failingRoot); } catch (string error) { rejected = error == "Injected root arrangement failure"; }
 	assert(rejected && failingWindow.isOpen() && failingWindow.root() == null && failingRoot.isOpen());
 	assert(failingRoot.nativeView().superview() == null && failingRoot.nativeView().autoresizingMask() == 0UL);
 	failingRoot.close();
@@ -409,7 +409,7 @@ void verifyWindowCloseFailure() {
 	window.attachRoot(FailingView());
 	for (int attempt = 0; attempt < 2; attempt++) {
 		bool rejected = false;
-		try { window.close(); } catch (string error) { rejected = error.equals("Injected container child close failure"); }
+		try { window.close(); } catch (string error) { rejected = error == "Injected container child close failure"; }
 		assert(rejected && !window.isOpen() && window.root() != null);
 		assert(closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
 	}
@@ -532,7 +532,7 @@ void verifyApplicationCloseFailure() {
 	failing.attachRoot(FailingView());
 	for (int attempt = 0; attempt < 2; attempt++) {
 		bool rejected = false;
-		try { app.close(); } catch (string error) { rejected = error.equals("Injected container child close failure"); }
+		try { app.close(); } catch (string error) { rejected = error == "Injected container child close failure"; }
 		assert(rejected && closeAttempts == 1);
 		assert(!healthy.isOpen() && !healthyRoot.isOpen() && healthy.root() == null);
 		assert(!failing.isOpen() && failing.root() != null && OwnedViewProbe.liveCount() == 0L);
@@ -571,7 +571,7 @@ int verifyContainers() {
 	assert(rejectsClose(button) && rejectsClose(field) && rejectsClose(nested));
 	assert(button.activate());
 	assert(buttonOwner.matches(actions.take()));
-	assert(field.text().equals("Search library"));
+	assert(field.text() == "Search library");
 	bool rejected = false;
 	try { root.attach(field); } catch (string error) { rejected = true; }
 	assert(rejected && root.childCount() == 2 && nested.childCount() == 2);
@@ -593,7 +593,7 @@ int verifyContainers() {
 	assert(editable != null);
 	editable.setText("Still the same native field");
 	root.attach(detached);
-	assert(root.childCount() == 3 && field.text().equals("Still the same native field"));
+	assert(root.childCount() == 3 && field.text() == "Still the same native field");
 	field.arrange(10.0, 170.0, 420.0, field.fittingHeight());
 	var retained = MacOSTextField("Detached lifetime");
 	nested.attach(retained);
@@ -608,7 +608,7 @@ int verifyContainers() {
 	assert(!root.isOpen() && !nested.isOpen() && !field.isOpen() && !button.isOpen());
 	assert(!observed.isOpen() && OwnedViewProbe.liveCount() == 0L);
 	assert(root.childCount() == 0 && nested.childCount() == 0);
-	assert(independent.isOpen() && retained.text().equals("Detached lifetime"));
+	assert(independent.isOpen() && retained.text() == "Detached lifetime");
 	independent.close();
 	assert(!retained.isOpen());
 	root.close();
@@ -637,7 +637,7 @@ int verifyContainers() {
 	assert(closeAttempts == 2 && OwnedViewProbe.liveCount() == 0L);
 	closeAttempts = 0;
 	rejected = false;
-	try { verifyCloseFailure(); } catch (string error) { rejected = error.equals("Injected container child close failure"); }
+	try { verifyCloseFailure(); } catch (string error) { rejected = error == "Injected container child close failure"; }
 	assert(rejected && closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
 	window.close();
 	verifyWindowRoots();
@@ -651,7 +651,7 @@ int verifyContainers() {
 	assert(OwnedViewProbe.liveCount() == 0L);
 	closeAttempts = 0;
 	rejected = false;
-	try { verifyWindowCloseFailure(); } catch (string error) { rejected = error.equals("Injected container child close failure"); }
+	try { verifyWindowCloseFailure(); } catch (string error) { rejected = error == "Injected container child close failure"; }
 	assert(rejected && closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
 	verifyApplicationWindows(app);
 	verifyPendingSubtree();
@@ -667,7 +667,7 @@ int verifyContainers() {
 int main(int argc, char** argv) {
 	if (argc == 1) { return verifyContainers(); }
 	bool rejected = false;
-	try { verifyApplicationCloseFailure(); } catch (string error) { rejected = error.equals("Injected container child close failure"); }
+	try { verifyApplicationCloseFailure(); } catch (string error) { rejected = error == "Injected container child close failure"; }
 	assert(rejected && closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
 	print("PASS: application shutdown failure closes siblings without retry");
 	return 0;

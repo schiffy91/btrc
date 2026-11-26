@@ -1,15 +1,10 @@
-import Library.Bytes;
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.IButton;
-import Library.GUI.IWebView;
-import Library.GUI.WebView;
-import Library.JSON;
-import Library.Map;
-import Library.Platform;
+import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.IButton;
+import Library.UI.Native.IWebView;
+import Library.UI.Native.WebView;
+import Library.System.Platform;
 import Library.Testing;
-import Library.Timer;
-import Library.Vector;
 
 import ./Buttons.btrc;
 import ./Layout.btrc;

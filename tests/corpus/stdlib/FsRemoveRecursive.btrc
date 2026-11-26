@@ -2,7 +2,7 @@
  * descriptor-relative delete. A directory that denies its owner write or
  * search permission is still removed, a symlink entry is unlinked rather than
  * followed, and a substituted temporary directory is refused. */
-import Library.FileSystem;
+import Library.System.FileSystem;
 
 #include <assert.h>
 #include <stdio.h>
@@ -12,7 +12,7 @@ int main() {
 	string root = FileSystem.tempDir("btrc_fs_remove_recursive");
 	string outside = FileSystem.tempDir("btrc_fs_remove_outside");
 	assert(!root.isEmpty() && !outside.isEmpty());
-	assert(FileSystem.realPath(root).equals(root));
+	assert(FileSystem.realPath(root) == root);
 	assert(FileSystem.tempDir("bad/prefix").isEmpty());
 
 	/* r-x directories: owner write is missing. */
@@ -33,8 +33,8 @@ int main() {
 	string unsearchableDirectory = PathTools.join(unsearchable, "nested");
 	assert(FileSystem.mkdirp(unsearchableDirectory) == 0);
 	assert(FileSystem.writeText(PathTools.join(unsearchableDirectory, "child.txt"), "remove me"));
-	assert(FileSystem.chmod(unsearchableDirectory, 384) == 0);
-	assert(FileSystem.chmod(unsearchable, 384) == 0);
+	assert(FileSystem.chmod(unsearchableDirectory, 0o600) == 0);
+	assert(FileSystem.chmod(unsearchable, 0o600) == 0);
 	assert(FileSystem.removeRecursive(unsearchable) == 0);
 	assert(!FileSystem.exists(unsearchable));
 
@@ -46,10 +46,10 @@ int main() {
 	assert(FileSystem.symlink(outside, PathTools.join(linked, "escape")) == 0);
 	assert(FileSystem.removeRecursive(linked) == 0);
 	assert(!FileSystem.exists(linked));
-	assert(FileSystem.readText(outsideMarker).equals("safe"));
+	assert(FileSystem.readText(outsideMarker) == "safe");
 
 	/* A temporary directory swapped for another directory is not removed. */
-	FileSystemOutcome<TemporaryDirectory> created = FileSystem.createTemporaryDirectory("btrc_fs_remove_swapped");
+	TemporaryDirectoryOpen created = FileSystem.createTemporaryDirectory("btrc_fs_remove_swapped");
 	assert(created.ok());
 	TemporaryDirectory temporary = created.value();
 	string temporaryPath = temporary.path();
@@ -58,10 +58,10 @@ int main() {
 	assert(FileSystem.mkdirp(temporaryPath) == 0);
 	string replacementMarker = PathTools.join(temporaryPath, "replacement");
 	assert(FileSystem.writeText(replacementMarker, "preserved"));
-	FileSystemCloseOutcome closed = temporary.close();
+	FileSystemCloseResult closed = temporary.close();
 	assert(!closed.ok());
 	assert(closed.error().kind() == FS_CHANGED);
-	assert(FileSystem.readText(replacementMarker).equals("preserved"));
+	assert(FileSystem.readText(replacementMarker) == "preserved");
 	assert(FileSystem.removeRecursive(temporaryPath) == 0);
 
 	assert(FileSystem.removeRecursive("/") != 0);

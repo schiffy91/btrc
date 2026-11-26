@@ -1,7 +1,7 @@
 /* Full, non-resumed TLS 1.2 client. A transport supplies complete records
  * under its overall deadline. No application data is admitted before the
  * actual peer chain, signed ECDHE parameters, and server Finished verify. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
 import Library.Crypto.Primitives.ConstantTime;

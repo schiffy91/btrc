@@ -2,13 +2,13 @@
  * resolver and a socket under HTTPExchange. Each address the resolver returns
  * is tried in order, IPv6 and IPv4 alike, and the whole request shares one
  * monotonic deadline, including the wait for the system resolver. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
 import Library.Net.HTTP.HTTPExchange;
 import Library.Net.HTTP.HTTPSocket;
 import Library.Net.HTTP.Unix.HTTPSocks;
-import Library.Net.Sockets.Sockets;
+import Library.Net.Sockets;
 
 /* A connected, nonblocking, close-on-exec socket the stream owns. */
 class HTTPSocketStream implements IHTTPByteStream {

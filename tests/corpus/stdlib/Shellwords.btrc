@@ -5,23 +5,23 @@
  *   - shell env entries reach the environment verbatim, never as shell text;
  *   - a missing '=' or a bad variable name throws;
  *   - redact replaces a sensitive substring. */
-import Library.Process;
+import Library.System.Process;
 
 #include <assert.h>
 
 int main() {
 	// Empty string must be quoted to '' (a bare empty word would vanish).
-	assert(ShellWords.quote("").equals("''"));
+	assert(ShellWords.quote("") == "''");
 
 	// A safe arg (alnum + a few punctuation) passes through verbatim.
-	assert(ShellWords.quote("safe-arg_1.2/x:y=z,+a").equals("safe-arg_1.2/x:y=z,+a"));
+	assert(ShellWords.quote("safe-arg_1.2/x:y=z,+a") == "safe-arg_1.2/x:y=z,+a");
 
 	// A space forces quoting.
-	assert(ShellWords.quote("a b").equals("'a b'"));
+	assert(ShellWords.quote("a b") == "'a b'");
 
 	// An embedded single quote becomes '\'' inside the single-quoted form:
 	// a'b -> 'a'\''b'
-	assert(ShellWords.quote("a'b").equals("'a'\\''b'"));
+	assert(ShellWords.quote("a'b") == "'a'\\''b'");
 
 	// env values reach the shell's environment verbatim; nothing is quoted.
 	UnixShell sh = UnixShell();
@@ -30,10 +30,10 @@ int main() {
 	// diagnostic, after the same request validation as on Unix.
 	ExecResult refused = sh.run("printenv FOO", env=["FOO=a b"], logFailure=false);
 	assert(refused.code == 127 && refused.stdout().isEmpty());
-	assert(refused.stderr().equals("UnixShell.run is unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run with an argument vector\n"));
+	assert(refused.stderr() == "UnixShell.run is unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run with an argument vector\n");
 #else
-	assert(sh.run("printenv FOO", env=["FOO=a b"], logFailure=false).stdout().equals("a b\n"));
-	assert(sh.run("printenv FOO", env=["FOO=it's $HOME"], logFailure=false).stdout().equals("it's $HOME\n"));
+	assert(sh.run("printenv FOO", env=["FOO=a b"], logFailure=false).stdout() == "a b\n");
+	assert(sh.run("printenv FOO", env=["FOO=it's $HOME"], logFailure=false).stdout() == "it's $HOME\n");
 #endif
 
 	// Missing '=' throws.
@@ -55,8 +55,8 @@ int main() {
 	assert(badName);
 
 	// redact masks the sensitive substring; an empty sensitive arg is a no-op.
-	assert(ShellWords.redact("pw=secret done", "secret").equals("pw=*** done"));
-	assert(ShellWords.redact("nothing", "").equals("nothing"));
+	assert(ShellWords.redact("pw=secret done", "secret") == "pw=*** done");
+	assert(ShellWords.redact("nothing", "") == "nothing");
 
 	print("PASS: test_stdlib_shellwords");
 	return 0;

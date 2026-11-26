@@ -1,8 +1,6 @@
 /* Stable AST identity/rendering plus recursive type identity and C symbols. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ./Literals.btrc;
@@ -88,14 +86,14 @@ class AstStructure {
 		Map<Node, bool> seen = {};
 		Vector<Node> pending = [root];
 		Vector<Node> children = [];
-		while (pending.len > 0) {
+		while (pending.length > 0) {
 			Node node = pending.pop();
 			if (seen.has(node)) { continue; }
 			seen.put(node, true);
 			result.push(node);
 			children.clear();
 			AstStructure.children(node, children);
-			int index = children.len - 1;
+			int index = children.length - 1;
 			while (index >= 0) {
 				pending.push(children.get(index));
 				index = index - 1;
@@ -109,7 +107,7 @@ class AstStructure {
 		Map<Node, int> result = {};
 		Vector<Node> nodes = AstStructure.preorder(root);
 		int index = 0;
-		while (index < nodes.len) {
+		while (index < nodes.length) {
 			result.put(nodes.get(index), index);
 			index = index + 1;
 		}
@@ -159,7 +157,7 @@ class AstCanonicalRenderer {
 		empty.kind = node.kind;
 		string text = self.renderAtDepth(empty, 0);
 		int end = text.indexOf("\n");
-		if (end < 0) { end = text.length() - 1; }
+		if (end < 0) { end = text.length - 1; }
 		return text.substring(1, end - 1);
 	}
 
@@ -199,9 +197,9 @@ class AstCanonicalRenderer {
 			string out = "(ClassDecl";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
-			self.enterMembers(node.genericParams().len > 0);
+			self.enterMembers(node.genericParams().length > 0);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "members=" + self.canonNodeList(node.members(), d + 1);
-			self.leaveMembers(node.genericParams().len > 0);
+			self.leaveMembers(node.genericParams().length > 0);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "parent=" + self.canonOptStr(node.parent);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "interfaces=" + self.canonStrList(node.interfaces(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_abstract=" + self.canonBool(node.isAbstract);
@@ -351,7 +349,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_constructor=" + self.canonBool(node.isConstructor);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "params=" + self.canonNodeList(node.params(), d + 1);
-			self.beginBody(node, node.bodyNode, node.genericParams().len > 0);
+			self.beginBody(node, node.bodyNode, node.genericParams().length > 0);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "body=" + self.canonNode(node.bodyNode, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_gpu=" + self.canonBool(node.isGpu);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_realtime=" + self.canonBool(node.isRealtime);
@@ -872,7 +870,7 @@ class AstCanonicalRenderer {
 	private string canonStr(string s) {
 		string out = "\"";
 		int i = 0;
-		int n = s.length();
+		int n = s.length;
 		while (i < n) {
 			char c = s[i];
 			if (c == '\\') { out = out + "\\\\"; }
@@ -904,24 +902,24 @@ class AstCanonicalRenderer {
 	}
 
 	private string canonNodeList(Vector<Node> xs, int d) {
-		if (xs.len == 0) { return "[]"; }
+		if (xs.length == 0) { return "[]"; }
 		string out = "[\n";
 		int i = 0;
-		while (i < xs.len) {
+		while (i < xs.length) {
 			out = out + self.spaces(2 * (d + 1)) + self.renderAtDepth(xs.get(i), d + 1);
-			if (i < xs.len - 1) { out = out + "\n"; }
+			if (i < xs.length - 1) { out = out + "\n"; }
 			i = i + 1;
 		}
 		return out + "\n" + self.spaces(2 * d) + "]";
 	}
 
 	private string canonStrList(Vector<string> xs, int d) {
-		if (xs.len == 0) { return "[]"; }
+		if (xs.length == 0) { return "[]"; }
 		string out = "[\n";
 		int i = 0;
-		while (i < xs.len) {
+		while (i < xs.length) {
 			out = out + self.spaces(2 * (d + 1)) + self.canonStr(xs.get(i));
-			if (i < xs.len - 1) { out = out + "\n"; }
+			if (i < xs.length - 1) { out = out + "\n"; }
 			i = i + 1;
 		}
 		return out + "\n" + self.spaces(2 * d) + "]";
@@ -934,7 +932,7 @@ class TypeIdentity {
 	class bool asciiDigit(char value) { return value >= '0' && value <= '9'; }
 
 	class bool safeBase(string base) {
-		int length = base.length();
+		int length = base.length;
 		if (length == 0 || !TypeIdentity.asciiLetter(base[0])) { return false; }
 		if (length >= 2 && base[0] == 'Z' && base[1] == 'Q') { return false; }
 		int index = 1;
@@ -952,7 +950,7 @@ class TypeIdentity {
 		string digits = "0123456789abcdef";
 		StringBuilder encoded = StringBuilder();
 		int index = 0;
-		while (index < value.length()) {
+		while (index < value.length) {
 			int byteValue = (int)((unsigned char)value[index]);
 			encoded.appendChar(digits[byteValue / 16]);
 			encoded.appendChar(digits[byteValue % 16]);
@@ -961,7 +959,7 @@ class TypeIdentity {
 		return encoded.toString();
 	}
 
-	class string field(string tag, string value) { return tag + Strings.fromInt(value.length()) + "_" + value; }
+	class string field(string tag, string value) { return tag + Strings.fromInt(value.length) + "_" + value; }
 
 	class int qualifierBits(Node typeExpr) {
 		int bits = 0;
@@ -985,7 +983,7 @@ class TypeIdentity {
 	/* field(tag, utf8Hex(value)). */
 	class void appendHexField(StringBuilder out, string tag, string value) {
 		string digits = "0123456789abcdef";
-		int length = value.length();
+		int length = value.length;
 		out.append(tag);
 		TypeIdentity.appendInt(out, length * 2);
 		out.appendChar('_');
@@ -1000,11 +998,11 @@ class TypeIdentity {
 
 	class void appendTypes(StringBuilder out, Vector<Node> args) {
 		out.appendChar('k');
-		TypeIdentity.appendInt(out, args.len);
+		TypeIdentity.appendInt(out, args.length);
 		for argument in args {
 			string encoded = TypeIdentity.encode(argument);
 			out.appendChar('t');
-			TypeIdentity.appendInt(out, encoded.length());
+			TypeIdentity.appendInt(out, encoded.length);
 			out.appendChar('_');
 			out.append(encoded);
 		}
@@ -1038,7 +1036,7 @@ class TypeIdentity {
 	 * anywhere is not encodable. */
 	class bool encodable(Node typeExpr) {
 		if (typeExpr.kind != NK_TYPE_EXPR || typeExpr.arraySize != null) { return false; }
-		if ((typeExpr.elementsStorage?.len ?? 0) > 0 || typeExpr.arrayPointerDepth != 0) { return false; }
+		if ((typeExpr.elementsStorage?.length ?? 0) > 0 || typeExpr.arrayPointerDepth != 0) { return false; }
 		for argument in typeExpr.genericArgs() {
 			if (!TypeIdentity.encodable(argument)) { return false; }
 		}
@@ -1050,7 +1048,7 @@ class TypeIdentity {
 	class Node? decode(string text) {
 		Vector<int> cursor = [0];
 		Node? result = TypeIdentity.decodeAt(text, cursor);
-		if (result == null || cursor.get(0) != text.length()) { return null; }
+		if (result == null || cursor.get(0) != text.length) { return null; }
 		return result;
 	}
 
@@ -1058,7 +1056,7 @@ class TypeIdentity {
 		int index = cursor.get(0);
 		int start = index;
 		int value = 0;
-		while (index < text.length() && TypeIdentity.asciiDigit(text[index]) && index - start < 9) {
+		while (index < text.length && TypeIdentity.asciiDigit(text[index]) && index - start < 9) {
 			value = value * 10 + (int)(text[index] - '0');
 			index = index + 1;
 		}
@@ -1070,11 +1068,11 @@ class TypeIdentity {
 	/* `tag<length>_<value>`: the value, or null when malformed. */
 	class string? decodeField(string text, string tag, Vector<int> cursor) {
 		int index = cursor.get(0);
-		if (index >= text.length() || text[index] != tag[0]) { return null; }
+		if (index >= text.length || text[index] != tag[0]) { return null; }
 		cursor.set(0, index + 1);
 		int length = TypeIdentity.decodeInt(text, cursor);
 		index = cursor.get(0);
-		if (length < 0 || index >= text.length() || text[index] != '_' || index + 1 + length > text.length()) { return null; }
+		if (length < 0 || index >= text.length || text[index] != '_' || index + 1 + length > text.length) { return null; }
 		cursor.set(0, index + 1 + length);
 		return text.substring(index + 1, length);
 	}
@@ -1082,16 +1080,16 @@ class TypeIdentity {
 	/* `<letter><int>` for one shape component, or -1. */
 	class int decodeTagged(string text, char tag, Vector<int> cursor) {
 		int index = cursor.get(0);
-		if (index >= text.length() || text[index] != tag) { return -1; }
+		if (index >= text.length || text[index] != tag) { return -1; }
 		cursor.set(0, index + 1);
 		return TypeIdentity.decodeInt(text, cursor);
 	}
 
 	class string? hexText(string hex) {
-		if (hex.length() % 2 != 0) { return null; }
+		if (hex.length % 2 != 0) { return null; }
 		StringBuilder text = StringBuilder();
 		int index = 0;
-		while (index < hex.length()) {
+		while (index < hex.length) {
 			int high = TypeIdentity.hexDigit(hex[index]);
 			int low = TypeIdentity.hexDigit(hex[index + 1]);
 			if (high < 0 || low < 0) { return null; }
@@ -1178,7 +1176,7 @@ class TypeIdentity {
 		if (typeExpr == null) { return false; }
 		if (names.has(typeExpr.base)) { return true; }
 		int index = 0;
-		while (index < typeExpr.genericArgs().len) {
+		while (index < typeExpr.genericArgs().length) {
 			if (TypeIdentity.referencesNames(typeExpr.genericArgs().get(index), names)) {
 				return true;
 			}
@@ -1208,7 +1206,7 @@ class TypeIdentity {
 		}
 		bool childIsStructuralComponent = typeExpr.base == "Tuple" || typeExpr.base == "__fn_ptr" || typeExpr.base == "__realtime_fn_ptr";
 		int index = 0;
-		while (index < typeExpr.genericArgs().len) {
+		while (index < typeExpr.genericArgs().length) {
 			string problem = TypeIdentity.genericArgumentProblemInner(typeExpr.genericArgs().get(index), childIsStructuralComponent);
 			if (problem != "") { return problem; }
 			index = index + 1;
@@ -1239,7 +1237,7 @@ class TypeIdentity {
 	 * when an ordinary identifier x is in scope, so the caller checks the name
 	 * against its own bindings. */
 	class string ordinaryIdentifier(Node? typeExpr) {
-		if (typeExpr == null || typeExpr.genericArgs().len > 0 || typeExpr.pointerDepth != 0 || typeExpr.isArray || typeExpr.arraySize != null || typeExpr.elements().len > 0 || typeExpr.isConst || typeExpr.isNullable || typeExpr.isStatic || typeExpr.isExtern || typeExpr.isVolatile || typeExpr.isRegister || typeExpr.isAuto || typeExpr.arrayPointerDepth != 0) {
+		if (typeExpr == null || typeExpr.genericArgs().length > 0 || typeExpr.pointerDepth != 0 || typeExpr.isArray || typeExpr.arraySize != null || typeExpr.elements().length > 0 || typeExpr.isConst || typeExpr.isNullable || typeExpr.isStatic || typeExpr.isExtern || typeExpr.isVolatile || typeExpr.isRegister || typeExpr.isAuto || typeExpr.arrayPointerDepth != 0) {
 			return "";
 		}
 		return typeExpr.base;
@@ -1247,14 +1245,14 @@ class TypeIdentity {
 
 	class void ensureSupportedGenericArguments(Vector<Node> args) {
 		int index = 0;
-		while (index < args.len) {
+		while (index < args.length) {
 			string problem = TypeIdentity.genericArgumentProblem(args.get(index));
 			if (problem != "") { TypeIdentity.fail(problem); }
 			index = index + 1;
 		}
 	}
 
-	class bool legacyComponentPossible(Node typeExpr) { return typeExpr.genericArgs().len == 0 && TypeIdentity.safeBase(typeExpr.base) && typeExpr.nullableOuterDepth == 0 && !typeExpr.isConst && !typeExpr.isStatic && !typeExpr.isExtern && !typeExpr.isVolatile && !typeExpr.isRegister && !typeExpr.isAuto; }
+	class bool legacyComponentPossible(Node typeExpr) { return typeExpr.genericArgs().length == 0 && TypeIdentity.safeBase(typeExpr.base) && typeExpr.nullableOuterDepth == 0 && !typeExpr.isConst && !typeExpr.isStatic && !typeExpr.isExtern && !typeExpr.isVolatile && !typeExpr.isRegister && !typeExpr.isAuto; }
 
 	class string legacyComponent(Node typeExpr) {
 		string component = typeExpr.base;
@@ -1268,10 +1266,10 @@ class TypeIdentity {
 
 	class bool legacySequencePossible(Vector<Node> args) {
 		int index = 0;
-		while (index < args.len) {
+		while (index < args.length) {
 			Node argument = args.get(index);
 			if (!TypeIdentity.legacyComponentPossible(argument)) { return false; }
-			if (args.len > 1 && (argument.pointerDepth > 0 || argument.isNullable || argument.isArray)) {
+			if (args.length > 1 && (argument.pointerDepth > 0 || argument.isNullable || argument.isArray)) {
 				return false;
 			}
 			index = index + 1;
@@ -1282,7 +1280,7 @@ class TypeIdentity {
 	class string legacySequence(Vector<Node> args) {
 		string sequence = "";
 		int index = 0;
-		while (index < args.len) {
+		while (index < args.length) {
 			if (index > 0) { sequence = sequence + "_"; }
 			sequence = sequence + TypeIdentity.legacyComponent(args.get(index));
 			index = index + 1;
@@ -1291,7 +1289,7 @@ class TypeIdentity {
 	}
 
 	class bool legacyComponentSpelling(string value) {
-		int length = value.length();
+		int length = value.length;
 		if (length == 0 || !TypeIdentity.asciiLetter(value[0])) {
 			return false;
 		}
@@ -1326,9 +1324,9 @@ class TypeIdentity {
 			return TypeIdentity.legacyComponentSpelling(value);
 		}
 		Vector<string> components = Strings.split(value, "_");
-		if (components.len != arity) { return false; }
+		if (components.length != arity) { return false; }
 		int index = 0;
-		while (index < components.len) {
+		while (index < components.length) {
 			if (!TypeIdentity.safeBase(components.get(index))) {
 				return false;
 			}
@@ -1338,7 +1336,7 @@ class TypeIdentity {
 	}
 
 	class int encodedFieldEnd(string value, int start, char tag) {
-		int length = value.length();
+		int length = value.length;
 		if (start < 0 || start >= length || value[start] != tag) {
 			return -1;
 		}
@@ -1366,10 +1364,10 @@ class TypeIdentity {
 	class int encodedTypesEnd(string value, int start, int arity) {
 		if (arity < 0) { return -1; }
 		string prefix = "k" + Strings.fromInt(arity);
-		if (start < 0 || start + prefix.length() > value.length() || value.substring(start, prefix.length()) != prefix) {
+		if (start < 0 || start + prefix.length > value.length || value.substring(start, prefix.length) != prefix) {
 			return -1;
 		}
-		int index = start + prefix.length();
+		int index = start + prefix.length;
 		int argument = 0;
 		while (argument < arity) {
 			index = TypeIdentity.encodedFieldEnd(value, index, 't');
@@ -1383,7 +1381,7 @@ class TypeIdentity {
 		if (arity <= 0 || !TypeIdentity.safeBase(base)) { return false; }
 		string prefix = "btrc_" + base + "_";
 		if (!symbol.startsWith(prefix)) { return false; }
-		string arguments = symbol.substring(prefix.length(), symbol.length() - prefix.length());
+		string arguments = symbol.substring(prefix.length, symbol.length - prefix.length);
 		return TypeIdentity.legacySequenceSpelling(arguments, arity);
 	}
 
@@ -1399,14 +1397,14 @@ class TypeIdentity {
 		if (arity <= 0) { return false; }
 		string prefix = "btrc_ZQg" + TypeIdentity.field("b", TypeIdentity.utf8Hex(base));
 		if (!symbol.startsWith(prefix)) { return false; }
-		return TypeIdentity.encodedTypesEnd(symbol, prefix.length(), arity) == symbol.length();
+		return TypeIdentity.encodedTypesEnd(symbol, prefix.length, arity) == symbol.length;
 	}
 
 	class bool possibleGenericInstanceSymbol(string symbol, string base, int arity, string suffix) {
-		if (!symbol.endsWith(suffix) || symbol.length() <= suffix.length()) {
+		if (!symbol.endsWith(suffix) || symbol.length <= suffix.length) {
 			return false;
 		}
-		string emitted = symbol.substring(0, symbol.length() - suffix.length());
+		string emitted = symbol.substring(0, symbol.length - suffix.length);
 		return TypeIdentity.possibleMangledGenericType(emitted, base, arity);
 	}
 
@@ -1418,8 +1416,8 @@ class TypeIdentity {
 		if (TypeIdentity.safeBase(classBase) && TypeIdentity.safeBase(methodName)) {
 			string marker = "_" + methodName + "_";
 			int position = 0;
-			while (position + marker.length() < symbol.length()) {
-				if (symbol.substring(position, marker.length()) == marker) {
+			while (position + marker.length < symbol.length) {
+				if (symbol.substring(position, marker.length) == marker) {
 					string owner = symbol.substring(0, position);
 					bool ownerMatches = false;
 					if (classArity == 0) {
@@ -1427,8 +1425,8 @@ class TypeIdentity {
 					} else {
 						ownerMatches = TypeIdentity.possibleLegacyMangledGenericType(owner, classBase, classArity);
 					}
-					int argumentStart = position + marker.length();
-					string arguments = symbol.substring(argumentStart, symbol.length() - argumentStart);
+					int argumentStart = position + marker.length;
+					string arguments = symbol.substring(argumentStart, symbol.length - argumentStart);
 					if (ownerMatches && TypeIdentity.legacySequenceSpelling(arguments, methodArity)) {
 						return true;
 					}
@@ -1439,14 +1437,14 @@ class TypeIdentity {
 
 		string prefix = "btrc_ZQm" + TypeIdentity.field("b", TypeIdentity.utf8Hex(classBase));
 		if (!symbol.startsWith(prefix)) { return false; }
-		int index = TypeIdentity.encodedTypesEnd(symbol, prefix.length(), classArity);
+		int index = TypeIdentity.encodedTypesEnd(symbol, prefix.length, classArity);
 		if (index < 0) { return false; }
 		string methodField = TypeIdentity.field("m", TypeIdentity.utf8Hex(methodName));
-		if (index + methodField.length() > symbol.length() || symbol.substring(index, methodField.length()) != methodField) {
+		if (index + methodField.length > symbol.length || symbol.substring(index, methodField.length) != methodField) {
 			return false;
 		}
-		index = TypeIdentity.encodedTypesEnd(symbol, index + methodField.length(), methodArity);
-		return index == symbol.length();
+		index = TypeIdentity.encodedTypesEnd(symbol, index + methodField.length, methodArity);
+		return index == symbol.length;
 	}
 
 
@@ -1483,7 +1481,7 @@ class TypeIdentity {
 		bool legacy = TypeIdentity.safeBase(classBase) && TypeIdentity.safeBase(methodName) && TypeIdentity.legacySequencePossible(classArgs) && TypeIdentity.legacySequencePossible(methodArgs);
 		if (legacy) {
 			string classPart = classBase;
-			if (classArgs.len > 0) {
+			if (classArgs.length > 0) {
 				classPart = "btrc_" + classBase + "_" + TypeIdentity.legacySequence(classArgs);
 			}
 			string methodPart = "_" + methodName;

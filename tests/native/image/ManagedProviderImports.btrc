@@ -1,6 +1,6 @@
-import Library.Audio.MacOS.MacOSAudioDevice;
-import Library.Image.Apple.AppleEncodedImageDecoder;
-import Library.GUI.MacOS.MacOSSystemText;
+import Library.Media.Audio.MacOS.MacOSAudioDevice;
+import Library.Media.Image.Apple.AppleEncodedImageDecoder;
+import Library.UI.Native.MacOS.MacOSSystemText;
 
 /* Type-check shared SDK identities without opening the user's audio devices. */
 int main() { return 0; }

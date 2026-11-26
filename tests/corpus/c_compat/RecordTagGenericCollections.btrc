@@ -1,5 +1,5 @@
-import Library.Map;
-import Library.Vector;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
 
 #include <assert.h>
 #include <stdlib.h>

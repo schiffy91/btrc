@@ -1,6 +1,6 @@
 /* Production self-hosted compiler process entry point. */
 
-import Library.BackgroundJobs.HostWorkerPools;
+import Library.System.Concurrency.HostWorkerPools;
 
 import ./cli/Driver.btrc;
 import ./frontend/NativeHeaderProcess.btrc;

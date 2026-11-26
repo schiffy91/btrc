@@ -1,10 +1,9 @@
 /* The configured PCM writes raw floats to a file. The default PCM discards
  * its samples, so the verifier can distinguish routing from inventory alone. */
-import Library.Audio;
-import Library.Audio.AudioDevice;
-import Library.Audio.RealtimeAudio;
-import Library.Console;
-import Library.Timer;
+import Library.Media.Audio;
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+import Library.System.Terminal.Console;
 
 #include <assert.h>
 

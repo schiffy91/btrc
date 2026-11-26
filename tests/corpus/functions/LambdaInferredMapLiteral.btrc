@@ -1,7 +1,5 @@
 // A `var` bound to a map literal infers Map<K, V> from its first entry, inside
 // a lambda whose locals come from an overloaded operator and at function scope.
-import Library.Map;
-import Library.Strings;
 
 class Vec2 {
 	public int x;

@@ -1,6 +1,6 @@
 /* Native macOS host composition; the portable Unix entry remains SDK-free. */
-import Library.BackgroundJobs.HostWorkerPools;
-import Library.Digest.NativeSHA256;
+import Library.System.Concurrency.HostWorkerPools;
+import Library.Crypto.Hash.NativeSHA256;
 
 import ./Driver.btrc;
 import ../frontend/NativeHeaderProcess.btrc;

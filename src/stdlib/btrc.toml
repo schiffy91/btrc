@@ -2,58 +2,43 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_runtime"
-exports = ["Array", "BitPattern", "Bytes", "CLI", "Callback", "Console", "DateTime", "IO", "Iterable", "JSON", "List", "Map", "Math", "OwnedBuffer", "Pattern", "Platform", "Process", "Random", "Regex", "SPSC", "Set", "Strings", "TOML", "Timer", "Vector"]
-
-# Process's private host seam (docs/design/windows-os-services.md): the
-# runtime's CreateProcessW seam on windows rows, and a selection-only shell
-# around the POSIX bodies everywhere else.
-[[package.providers]]
-module = "Process"
-implementation = "Unix.ProcessHostProvider"
-os = ["android", "ios", "linux", "macos"]
-
-[[package.providers]]
-module = "Process"
-implementation = "Windows.ProcessHostProvider"
-os = ["windows"]
-
-# IO's stream snapshots share Windows handle identity with FileSystem.
-[[package.providers]]
-module = "IO"
-implementation = "Unix.IOHostProvider"
-os = ["android", "ios", "linux", "macos"]
-
-[[package.providers]]
-module = "IO"
-implementation = "Windows.IOHostProvider"
-os = ["windows"]
+exports = []
 
 # Every functional group is its own package; see README.md.
 [dependencies]
-App = { path = "App" }
-Audio = { path = "Audio" }
-BackgroundJobs = { path = "BackgroundJobs" }
-Bluetooth = { path = "Bluetooth" }
-COM = { path = "COM" }
-Compression = { path = "Compression" }
-Crypto = { path = "Crypto" }
-DBus = { path = "DBus" }
-Daemon = { path = "Daemon" }
-Digest = { path = "Digest" }
-FileSystem = { path = "FileSystem" }
+Core = { path = "Core" }
+Crypto_Channel = { path = "Crypto/Channel" }
+Crypto_Hash = { path = "Crypto/Hash" }
+Crypto_Keys = { path = "Crypto/Keys" }
+Crypto_Primitives = { path = "Crypto/Primitives" }
 GPU = { path = "GPU" }
-GUI = { path = "GUI" }
-Graph = { path = "Graph" }
-HID = { path = "HID" }
-HTTP = { path = "HTTP" }
-Image = { path = "Image" }
-Java = { path = "Java" }
-LocalApplicationChannel = { path = "LocalApplicationChannel" }
-Network = { path = "Network" }
-Realtime = { path = "Realtime" }
-TLS = { path = "TLS" }
-Terminal = { path = "Terminal" }
+Hardware_Bluetooth = { path = "Hardware/Bluetooth" }
+Hardware_HID = { path = "Hardware/HID" }
+Hardware_USB = { path = "Hardware/USB" }
+Interop_COM = { path = "Interop/COM" }
+Interop_Callback = { path = "Interop/Callback" }
+Interop_DBus = { path = "Interop/DBus" }
+Interop_Java = { path = "Interop/Java" }
+Media_Audio = { path = "Media/Audio" }
+Media_Image = { path = "Media/Image" }
+Media_Realtime = { path = "Media/Realtime" }
+Media_Transport = { path = "Media/Transport" }
+Net_HTTP = { path = "Net/HTTP" }
+Net_IPC = { path = "Net/IPC" }
+Net_Sockets = { path = "Net/Sockets" }
+Net_TLS = { path = "Net/TLS" }
+System_CLI = { path = "System/CLI" }
+System_Concurrency = { path = "System/Concurrency" }
+System_Daemon = { path = "System/Daemon" }
+System_FUSE = { path = "System/FUSE" }
+System_FileSystem = { path = "System/FileSystem" }
+System_Graph = { path = "System/Graph" }
+System_Platform = { path = "System/Platform" }
+System_Process = { path = "System/Process" }
+System_Terminal = { path = "System/Terminal" }
 Testing = { path = "Testing" }
-Tray = { path = "Tray" }
-UI = { path = "UI" }
-USB = { path = "USB" }
+UI_Canvas = { path = "UI/Canvas" }
+UI_Fonts = { path = "UI/Fonts" }
+UI_Native = { path = "UI/Native" }
+UI_Native_Tray = { path = "UI/Native/Tray" }
+UI_Native_WebView = { path = "UI/Native/WebView" }

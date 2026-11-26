@@ -1,4 +1,4 @@
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 import ./DER.btrc;
 import ./X509Certificate.btrc;

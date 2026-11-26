@@ -1,4 +1,4 @@
-import Library.GUI.IWindow;
+import Library.UI.Native.IWindow;
 
 enum ProbeKey {
 	PROBE_KEY_RETURN = 1,

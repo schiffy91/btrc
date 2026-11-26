@@ -7,10 +7,7 @@
  * It needs dummy_hcd, libcomposite, usb_f_fs and root, so a VM runs it (the
  * usb-gadget-loopback check). */
 
-import Library.Bytes;
-import Library.Timer;
-import Library.USB;
-import Library.Vector;
+import Library.Hardware.USB;
 
 import ./EchoPad.btrc;
 #include <assert.h>
@@ -60,10 +57,10 @@ class USBGadgetLoopback {
 		/* The kernel's HID driver holds the interface until it is claimed. */
 		assert(device.claim(0));
 		Bytes report = Bytes();
-		assert(device.controlIn(USBSetup(0x81, USB_REQUEST_GET_DESCRIPTOR, 0x2200, 0, 255), report, 2000) == 25 && report.equals(EchoPad.reportDescriptor()));
+		assert(device.controlIn(USBSetup(0x81, USB_REQUEST_GET_DESCRIPTOR, 0x2200, 0, 255), report, 2000) == 25 && report == EchoPad.reportDescriptor());
 		assert(device.controlOut(USBSetup(0x21, 0x09, 0x0300, 0, 8), Bytes.fromString("feature!"), 2000) == 8);
 		Bytes kept = Bytes();
-		assert(device.controlIn(USBSetup(0xA1, 0x01, 0x0300, 0, 64), kept, 2000) == 8 && kept.toString().equals("feature!"));
+		assert(device.controlIn(USBSetup(0xA1, 0x01, 0x0300, 0, 64), kept, 2000) == 8 && kept.toString() == "feature!");
 		/* A request the device does not know is refused, with and without data. */
 		assert(device.controlIn(USBSetup(0xA1, 0x55, 0, 0, 8), Bytes(), 2000) == -EPIPE);
 		assert(device.controlOut(USBSetup(0x21, 0x55, 0, 0, 0), Bytes(), 2000) == -EPIPE);
@@ -73,7 +70,7 @@ class USBGadgetLoopback {
 		Bytes configuration = Bytes();
 		assert(device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0200, 0, 255), configuration, 2000) > 9);
 		Vector<USBEndpoint> endpoints = USBEndpoint.listed(configuration);
-		assert(endpoints.len == 2 && endpoints.get(0).isIn() && !endpoints.get(1).isIn() && endpoints.get(0).kind == USB_TRANSFER_INTERRUPT);
+		assert(endpoints.length == 2 && endpoints.get(0).isIn() && !endpoints.get(1).isIn() && endpoints.get(0).kind == USB_TRANSFER_INTERRUPT);
 		int input = endpoints.get(0).number();
 		int output = endpoints.get(1).number();
 
@@ -91,7 +88,7 @@ class USBGadgetLoopback {
 	}
 
 	class void run() {
-		assert(USBGadget.supported() && USBGadget.controllers().len > 0 && !USBHost.present(0x1209, 0x0001));
+		assert(USBGadget.supported() && USBGadget.controllers().length > 0 && !USBHost.present(0x1209, 0x0001));
 		fflush(stdout);
 		pid_t parent = getpid();
 		pid_t child = fork();

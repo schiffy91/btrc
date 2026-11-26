@@ -2,8 +2,6 @@
  * payload slot uses the same representation as the local passed to it, so
  * both compilers accept Vector<interface>, Vector<class> and Map<string, class>
  * payloads (CL-REQ-UI2-B). The payloads are borrowed: the locals keep them alive. */
-import Library.Map;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -68,7 +66,7 @@ int main() {
 	BatchResult failed = BatchResult.FailedConsistent(1LL, retained);
 	BatchResult committed = BatchResult.Committed(2LL);
 	assert(failed.data.FailedConsistent.revision == 1LL);
-	assert(failed.data.FailedConsistent.retained.len == 2);
+	assert(failed.data.FailedConsistent.retained.length == 2);
 	assert(failed.data.FailedConsistent.retained.get(0).identity() == 7);
 	print(f"retained={retainedTotal(failed)} committed={retainedTotal(committed)}");
 

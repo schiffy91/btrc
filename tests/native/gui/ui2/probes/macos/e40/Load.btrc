@@ -1,16 +1,16 @@
-import Library.App;
-import Library.Callback;
-import Library.BackgroundJobs.NativeWorker;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IGPUView;
-import Library.GUI.IContainer;
-import Library.GUI.IView;
-import Library.GUI.ISelect;
-import Library.GUI.ISlider;
-import Library.GUI.ControlEvents;
+import Library.UI.Native;
+import Library.Interop.Callback;
+import Library.System.Concurrency.NativeWorker;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IView;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.ControlEvents;
 import Library.GPU.GPUSurfaceRenderer;
-import Library.GUI.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSApplication;
 
 import ./Host.btrc;
 #include <assert.h>
@@ -77,7 +77,7 @@ class E40LoadReceiver implements IApplicationPublicationHandler, IWindowKeyHandl
 
 	public void closeRequested(IWindowCloseTransaction transaction) {
 		unsigned long long began = e40LoadNow(); e40LoadDeliver(7, 1LL); self.closes++;
-		assert(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 1LL).state == WINDOW_CLOSE_CANCELLED); e40LoadHandler(7, began);
+		assert(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 1LL).data.Applied.state == WINDOW_CLOSE_CANCELLED); e40LoadHandler(7, began);
 	}
 }
 class E40LoadWork implements IApplicationWork {
@@ -94,7 +94,7 @@ class E40LoadWork implements IApplicationWork {
 		try {
 			if (self._kind == 3) { self._application.post(self); }
 			else if (self._kind == 4) { self._application.postAfter(delay, self); }
-			else { assert(self._application.schedule(self, delay, WORK_SUSPENSION_DEFER, 0LL).kind == SCHEDULE_ACCEPTED); }
+			else { assert(self._application.schedule(self, delay, WORK_SUSPENSION_DEFER, 0LL) != null); }
 		} catch (string error) { e40LoadReject(self._kind, next); throw error; }
 		self._sequence = next;
 	}
@@ -164,7 +164,7 @@ class E40LoadRun implements IApplicationWork {
 				e40LoadReport(self._hosted); self._receiver.producer = null; self._application.requestQuit(); return;
 			}
 		}
-		assert(self._application.schedule(self, 0.005, WORK_SUSPENSION_DEFER, 0LL).kind == SCHEDULE_ACCEPTED);
+		assert(self._application.schedule(self, 0.005, WORK_SUSPENSION_DEFER, 0LL) != null);
 	}
 }
 int main(int argc, char** argv) {
@@ -186,13 +186,12 @@ int main(int argc, char** argv) {
 	if (slider != null) { slider.onPreview(receiver, owner); slider.onCommit(receiver, owner); }
 	if (selection != null) { selection.onChanged(receiver, owner); selection.onCommit(receiver, owner); selection.onCancel(receiver, owner); }
 	if (trial == 4) { secondView.onPointer(receiver, owner); }
-	var created = application.createPublisher(64, receiver, owner); var publisher = created.publisher;
-	assert(created.kind == APPLICATION_PUBLISHER_CREATED); if (publisher == null) { throw "Load publisher was not created"; }
+	var publisher = application.createPublisher(64, receiver, owner);
 	var producer = E40LoadProducer(publisher); producer.tracking = trial != 0; receiver.producer = producer;
 	var run = E40LoadRun(application, firstView, secondView, receiver, producer, hosted, trial); application.post(run);
 	if (hosted) {
-		var host = E40ApplicationHost(); var hostOwner = CallbackScope(); var attached = application.attachHost(host, hostOwner);
-		assert(attached.kind == APPLICATION_HOST_ATTACHED && attached.attachment != null); host.attachment = attached.attachment;
+		var host = E40ApplicationHost(); var hostOwner = CallbackScope(); var attachment = application.attachHost(host, hostOwner);
+		host.attachment = attachment;
 		e40LoadRunHost(); assert(application.close() == CALLBACK_CANCELLATION_COMPLETE); assert(hostOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE); host.close();
 	} else { application.run(); }
 	assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && application.close() == CALLBACK_CANCELLATION_COMPLETE);

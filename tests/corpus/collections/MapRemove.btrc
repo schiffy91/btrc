@@ -1,11 +1,10 @@
-import Library.Map;
 
 #include <stdio.h>
 int main() {
 	Map<string, int> m = {"alice": 30, "bob": 25, "carol": 35};
-	printf("%d\n", m.len);
+	printf("%d\n", m.length);
 	m.remove("bob");
-	printf("%d\n", m.len);
+	printf("%d\n", m.length);
 	printf("%d\n", m.has("bob"));
 	printf("%d\n", m.has("alice"));
 	printf("%d\n", m.get("alice"));

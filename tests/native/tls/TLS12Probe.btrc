@@ -1,7 +1,6 @@
-import Library.Bytes;
-import Library.Console;
-import Library.Digest.SHA256;
-import Library.Strings;
+import Library.System.Terminal.Console;
+import Library.Crypto.Hash.SHA256;
+import Library.Core.Text.Strings;
 import Library.Crypto.Primitives.HKDF;
 
 import ./TLS12Records.btrc;
@@ -17,7 +16,7 @@ class TLS12Probe {
 	class Bytes transcript(int suite, Bytes prefix, Bytes suffix) {
 		bool sha384 = TLS12Keys.sha384(suite);
 		IBinaryDigest state = HMAC.newDigest(sha384);
-		state.update((unsigned char*)prefix.data, prefix.length()); state.update((unsigned char*)suffix.data, suffix.length());
+		state.update((unsigned char*)prefix.data, prefix.length); state.update((unsigned char*)suffix.data, suffix.length);
 		var result = Bytes.zeros(sha384 ? 48 : 32); state.finish((unsigned char*)result.data);
 		return result;
 	}
@@ -29,10 +28,10 @@ class TLS12Probe {
 		if (clientReader == null || clientWriter == null || serverReader == null) { return 2; }
 		var first = clientReader.open(clientFinished);
 		var second = serverReader.open(serverFinished);
-		if (first == null || second == null || first.length() != 16 || second.length() != 16 || first.readU32BE(0) != 0x1400000cU || second.readU32BE(0) != 0x1400000cU) { return 3; }
+		if (first == null || second == null || first.length != 16 || second.length != 16 || first.readU32BE(0) != 0x1400000cU || second.readU32BE(0) != 0x1400000cU) { return 3; }
 		var clientCheck = TLS12Keys.finished(suite, master, TLS12Probe.transcript(suite, transcript, Bytes.zeros(0)), true);
 		var serverCheck = TLS12Keys.finished(suite, master, TLS12Probe.transcript(suite, transcript, first), false);
-		if (clientCheck == null || serverCheck == null || !first.slice(4, 16).equals(clientCheck) || !second.slice(4, 16).equals(serverCheck)) { return 4; }
+		if (clientCheck == null || serverCheck == null || first.slice(4, 16) != clientCheck || second.slice(4, 16) != serverCheck) { return 4; }
 		if (clientWriter.seal(22, first) == null) { return 5; }
 		var received = serverReader.open(encrypted); var sent = clientWriter.seal(23, message);
 		if (received == null || sent == null) { return 6; }
@@ -56,7 +55,7 @@ class TLS12Probe {
 		var wire = writer.seal(23, empty); var full = writer.seal(23, large);
 		if (wire == null || full == null) { return 3; }
 		var opened = reader.open(wire); var maximum = reader.open(full);
-		if (opened == null || maximum == null || opened.length() != 0 || !maximum.equals(large)) { return 4; }
+		if (opened == null || maximum == null || opened.length != 0 || maximum != large) { return 4; }
 		return 0;
 	}
 }
@@ -76,7 +75,7 @@ int main(int argc, char** argv) {
 		Bytes secret = TLS12Probe.argument(argv[3]); Bytes seed = TLS12Probe.argument(argv[4]); int count = atoi(argv[5]);
 		if (count < 1 || count > 256) { return 2; }
 		var output = Bytes.zeros(count);
-		if (!TLS12Keys.prf(TLS12Keys.sha384(suite), (unsigned char*)output.data, count, (unsigned char*)secret.data, secret.length(), Strings.copy(argv[6]), (unsigned char*)seed.data, seed.length())) { return 1; }
+		if (!TLS12Keys.prf(TLS12Keys.sha384(suite), (unsigned char*)output.data, count, (unsigned char*)secret.data, secret.length, Strings.copy(argv[6]), (unsigned char*)seed.data, seed.length)) { return 1; }
 		Console.log(output.toHex()); return 0;
 	}
 	if (mode == 5 && argc == 6) { return TLS12Probe.empty(suite, TLS12Probe.argument(argv[3]), TLS12Probe.argument(argv[4]), TLS12Probe.argument(argv[5])); }

@@ -1,3 +1,5 @@
+import Library.Core.Bytes;
+
 class PNGChecksum {
 	class unsigned int adler(Bytes bytes) {
 		unsigned int low = 1u;

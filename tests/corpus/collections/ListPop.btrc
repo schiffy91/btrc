@@ -1,5 +1,4 @@
 // Test List.pop() and string List operations
-import Library.Vector;
 
 #include <assert.h>
 
@@ -8,10 +7,10 @@ int main() {
 	Vector<int> nums = [10, 20, 30];
 	int last = nums.pop();
 	assert(last == 30);
-	assert(nums.len == 2);
+	assert(nums.length == 2);
 	int second = nums.pop();
 	assert(second == 20);
-	assert(nums.len == 1);
+	assert(nums.length == 1);
 
 	// String list contains with strcmp
 	Vector<string> words = ["hello", "world", "btrc"];
@@ -34,7 +33,7 @@ int main() {
 	// Pop on string list
 	string popped = words.pop();
 	assert(strcmp(popped, "btrc") == 0);
-	assert(words.len == 2);
+	assert(words.length == 2);
 
 	delete nums;
 	delete words;

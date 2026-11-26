@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ../frontend/Models.btrc;
@@ -193,7 +191,7 @@ class SemanticInitializerSlot {
 	}
 
 	/* The leaf storage step: a field, anonymous member or array index. */
-	public Node member() { return self.path.get(self.path.len - 1); }
+	public Node member() { return self.path.get(self.path.length - 1); }
 }
 
 class SemanticInitializerProblem {
@@ -687,7 +685,7 @@ class Analyzed {
 	 * lexical binding during lowering, so scanning every declaration per call is
 	 * quadratic in program size. */
 	private Map<string, bool> lexicalTypeParameterNameSet() {
-		int tableSize = self.classTable.len + self.genericClassTable.len;
+		int tableSize = self.classTable.length + self.genericClassTable.length;
 		Map<string, bool>? cached = self.lexicalTypeParameterNames;
 		if (cached != null && self.lexicalTypeParameterTableSize == tableSize) { return cached; }
 		Map<string, bool> names = {};
@@ -697,18 +695,18 @@ class Analyzed {
 		while (table < 2) {
 			Vector<string> keys = table == 0 ? classNames : genericClassNames;
 			int classIndex = 0;
-			while (classIndex < keys.len) {
+			while (classIndex < keys.length) {
 				Node declaration = table == 0 ? self.classTable.get(keys.get(classIndex)) : self.genericClassTable.get(keys.get(classIndex));
 				int parameterIndex = 0;
-				while (parameterIndex < declaration.genericParams().len) {
+				while (parameterIndex < declaration.genericParams().length) {
 					names.put(declaration.genericParams().get(parameterIndex), true);
 					parameterIndex = parameterIndex + 1;
 				}
 				int memberIndex = 0;
-				while (memberIndex < declaration.members().len) {
+				while (memberIndex < declaration.members().length) {
 					Node member = declaration.members().get(memberIndex);
 					int methodParameterIndex = 0;
-					while (methodParameterIndex < member.genericParams().len) {
+					while (methodParameterIndex < member.genericParams().length) {
 						names.put(member.genericParams().get(methodParameterIndex), true);
 						methodParameterIndex = methodParameterIndex + 1;
 					}
@@ -758,7 +756,7 @@ class Analyzed {
 		if (!self.enumTable.has(enumName)) { return false; }
 		Node declaration = self.enumTable.get(enumName);
 		int index = 0;
-		while (index < declaration.values().len) {
+		while (index < declaration.values().length) {
 			if (declaration.values().get(index).name == valueName) {
 				return true;
 			}
@@ -798,7 +796,7 @@ class Analyzed {
 			if (!self.interfaceTable.has(current)) { return null; }
 			Node declaration = self.interfaceTable.get(current);
 			int index = 0;
-			while (index < declaration.methods().len) {
+			while (index < declaration.methods().length) {
 				Node method = declaration.methods().get(index);
 				if (method.name == methodName) { return method; }
 				index = index + 1;
@@ -816,7 +814,7 @@ class Analyzed {
 		if (declaration.parent != null) { methods = self.interfaceMethods(declaration.parent); }
 		for method in declaration.methods() {
 			int slot = -1;
-			for index in range(methods.len) { if (methods.get(index).name == method.name) { slot = index; } }
+			for index in range(methods.length) { if (methods.get(index).name == method.name) { slot = index; } }
 			if (slot < 0) { methods.push(method); }
 			else { methods.set(slot, method); }
 		}
@@ -848,7 +846,7 @@ class Analyzed {
 	}
 
 	private void refreshInheritanceIndex() {
-		int tableSize = self.classTable.len + self.genericClassTable.len + self.interfaceTable.len;
+		int tableSize = self.classTable.length + self.genericClassTable.length + self.interfaceTable.length;
 		if (tableSize == self.inheritanceTableSize) { return; }
 		self.inheritanceTableSize = tableSize;
 		self.ancestorSets = {};
@@ -864,7 +862,7 @@ class Analyzed {
 		if (self.ancestorSets.has(sub)) { return self.ancestorSets.get(sub); }
 		Map<string, bool> seen = {};
 		Vector<string> pending = [sub];
-		while (pending.len > 0) {
+		while (pending.length > 0) {
 			string cur = pending.pop();
 			if (cur == "" || seen.has(cur)) { continue; }
 			seen.put(cur, true);
@@ -1005,21 +1003,21 @@ class Analyzed {
 		if (par != "" && self.classTable.has(par)) {
 			Vector<MethodEntry> pm = self.mergedMethods(par);
 			int p = 0;
-			while (p < pm.len) {
+			while (p < pm.length) {
 				MethodEntry pe = pm.get(p);
-				idx.put(pe.name, out.len);
+				idx.put(pe.name, out.length);
 				out.push(MethodEntry(pe.name, pe.sig));
 				p = p + 1;
 			}
 		}
 		int i = 0;
-		while (i < decl.members().len) {
+		while (i < decl.members().length) {
 			Node m = decl.members().get(i);
 			if (m.kind == NK_METHOD_DECL && !m.isConstructor && m.name != "__del__") {
 				if (idx.has(m.name)) {
 					out.set(idx.get(m.name), MethodEntry(m.name, m));
 				} else {
-					idx.put(m.name, out.len);
+					idx.put(m.name, out.length);
 					out.push(MethodEntry(m.name, m));
 				}
 			}

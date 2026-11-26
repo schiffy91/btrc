@@ -9,9 +9,8 @@
  *   LoweringInvariantDriver GRAMMAR STDLIB PROGRAM DIRECTIVES
  */
 
-import Library.IO;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/frontend/Models.btrc;
 import ../../../../src/compiler/btrc/frontend/SourceIo.btrc;
@@ -32,7 +31,7 @@ int main(int argc, char** argv) {
 	Vector<string> texts = Strings.split(Strings.copy(argv[4]), "\n");
 	texts.push("int main() { return 0; }");
 	Vector<FeLine> lines = [];
-	for (int index = 0; index < texts.len; index++) { lines.push(FeLine(texts.get(index), input.source.rootSourcePath, index + 1)); }
+	for (int index = 0; index < texts.length; index++) { lines.push(FeLine(texts.get(index), input.source.rootSourcePath, index + 1)); }
 	input.source.source = Strings.join(texts, "\n");
 	input.source.userSource = input.source.source;
 	input.source.userLines = lines;

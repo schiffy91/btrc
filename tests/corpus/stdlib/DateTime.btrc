@@ -1,6 +1,4 @@
 /* Test stdlib DateTime and Timer */
-import Library.DateTime;
-import Library.Timer;
 
 #include <assert.h>
 #include "../../../src/stdlib/DateTime.btrc"
@@ -24,15 +22,15 @@ int main() {
 
 	// format()
 	string formatted = dt.format();
-	assert(formatted.equals("2025-06-15 10:30:45"));
+	assert(formatted == "2025-06-15 10:30:45");
 
 	// dateString()
 	string ds = dt.dateString();
-	assert(ds.equals("2025-06-15"));
+	assert(ds == "2025-06-15");
 
 	// timeString()
 	string ts = dt.timeString();
-	assert(ts.equals("10:30:45"));
+	assert(ts == "10:30:45");
 
 	// DateTime.now() returns sane values
 	DateTime now = DateTime.now();

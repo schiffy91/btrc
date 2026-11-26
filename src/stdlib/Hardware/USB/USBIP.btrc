@@ -9,12 +9,12 @@
  * Both sides work over a TCPStream, so the selection follows Net.Sockets:
  * Linux, macOS, iOS and iPadOS. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBVirtualDevice;
-import Library.Net.Sockets.Sockets;
+import Library.Net.Sockets;
 
 enum USBIPCode {
 	USBIP_VERSION = 0x0111,

@@ -1,14 +1,13 @@
-import Library.Bytes;
-import Library.IO;
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IView;
-import Library.GUI.IContainer;
-import Library.GUI.IWindow;
-import Library.GUI.ITextField;
-import Library.GUI.IScrollView;
-import Library.GUI.MacOS.MacOSView;
-import Library.GUI.MacOS.MacOSViewCapture;
+import Library.System.FileSystem.IO;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IView;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSViewCapture;
 
 #include <assert.h>
 
@@ -49,10 +48,10 @@ class CaptureWork implements IApplicationWork {
 		self.initial = MacOSViewCapture.captureTiff(content);
 		self._field.setText("Changed native text");
 		self.changed = MacOSViewCapture.captureTiff(content);
-		assert(!self.initial.equals(self.changed));
+		assert(self.initial != self.changed);
 		self._scroll.scrollTo(510.0);
 		self.scrolled = MacOSViewCapture.captureTiff(content);
-		assert(!self.changed.equals(self.scrolled));
+		assert(self.changed != self.scrolled);
 		assert(self._field.text() == "Changed native text");
 		self._scroll.detach(self._child);
 		self._child.close();
@@ -99,7 +98,7 @@ int main() {
 	assert(after.ok() && after.writeBytes(scrolled) && after.close());
 	File updated = File("Changed.tiff", "wb");
 	assert(updated.ok() && updated.writeBytes(changed) && updated.close());
-	assert(initial.length() > 1024 && scrolled.length() > 1024);
+	assert(initial.length > 1024 && scrolled.length > 1024);
 	print("PASS: native capture owns pixels after teardown");
 	return 0;
 }

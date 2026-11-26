@@ -1,9 +1,7 @@
-import Library.App;
-import Library.GUI;
-import Library.GUI.IDirectoryPicker;
-import Library.GUI.IWindow;
+import Library.UI.Native;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IWindow;
 import Library.Testing;
-import Library.Timer;
 
 import ../Layout.btrc;
 import ../Probe.btrc;
@@ -60,23 +58,21 @@ class DirectoryChoice implements IConformanceCase {
 		window.attachRoot(GUI.createPanel(Palette.blue()));
 		window.show();
 		turns.settle();
-		var invalid = GUI.chooseDirectory(DirectoryPickerRequest(""));
-		var refused = invalid.error;
-		Expect.isTrue(invalid.kind == DIRECTORY_PICKER_FAILED && refused != null && refused.code == APP_ERROR_INVALID_ARGUMENT, "a request without a title fails as an invalid argument");
-		Expect.isTrue(invalid.directory.isEmpty());
+		bool invalidThrew = false;
+		try { GUI.chooseDirectory(DirectoryPickerRequest("")); } catch (string error) { invalidThrew = !error.isEmpty(); }
+		Expect.isTrue(invalidThrew, "a request without a title fails as an invalid argument");
 		if (modalProbeHasFolderChooser() != 1) {
-			var absent = GUI.chooseDirectory(DirectoryPickerRequest("Choose a folder"));
-			var reason = absent.error;
-			Expect.isTrue(absent.kind == DIRECTORY_PICKER_FAILED && reason != null && reason.code == APP_ERROR_BACKEND_UNAVAILABLE, "a platform without a folder chooser says so");
+			bool unavailableThrew = false;
+			try { GUI.chooseDirectory(DirectoryPickerRequest("Choose a folder")); } catch (string error) { unavailableThrew = !error.isEmpty(); }
+			Expect.isTrue(unavailableThrew, "a platform without a folder chooser says so");
 		} else {
 			/* It opens on an empty folder of the case's own, which it has done
 			 * listing long before anyone dismisses it. */
 			var folder = TestDir("btrc-conformance-");
-			DirectoryPickerOutcome? outcome = null;
+			string? chosen = "sentinel";
 			Answer.escape();
-			try { outcome = GUI.chooseDirectory(DirectoryPickerRequest("Choose a folder", folder.path)); } finally { Answer.done(); }
-			Expect.isTrue(outcome != null && outcome.kind == DIRECTORY_PICKER_CANCELLED, "a chooser a person dismisses is cancelled");
-			Expect.isTrue(outcome != null && outcome.directory.isEmpty() && outcome.error == null, "and names no folder and no error");
+			try { chosen = GUI.chooseDirectory(DirectoryPickerRequest("Choose a folder", folder.path)); } finally { Answer.done(); }
+			Expect.isTrue(chosen == null, "a chooser a person dismisses returns null");
 		}
 		Expect.isTrue(window.isOpen(), "the window is still open after its chooser");
 		window.close();

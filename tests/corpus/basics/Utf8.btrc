@@ -5,7 +5,7 @@ int main() {
 	string ascii = "hello";
 	assert(ascii.byteLen() == 5);
 	assert(ascii.charLen() == 5);
-	assert(ascii.len() == 5);
+	assert(ascii.length == 5);
 
 	// Empty string
 	string empty = "";

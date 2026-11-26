@@ -2,7 +2,6 @@
  * that field into a Vector<U> via a mapping function. Combines field-of-T
  * collections with a method-level type param producing a different element
  * type. */
-import Library.Vector;
 
 #include <assert.h>
 #include <string.h>
@@ -27,7 +26,7 @@ int main() {
 	b.add(2);
 	b.add(3);
 	Vector<double> mapped = b.mapAll(scaleInt);
-	assert(mapped.len == 3);
+	assert(mapped.length == 3);
 	assert(mapped.get(0) == 1.5);
 	assert(mapped.get(2) == 3.5);
 

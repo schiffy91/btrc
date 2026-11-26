@@ -1,10 +1,9 @@
 /* snd-aloop connects device 0 playback to device 1 capture. Signs and
  * amplitudes differ by channel so silence and channel swaps both fail. */
-import Library.Audio;
-import Library.Audio.AudioDevice;
-import Library.Audio.RealtimeAudio;
-import Library.Console;
-import Library.Timer;
+import Library.Media.Audio;
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+import Library.System.Terminal.Console;
 
 #include <assert.h>
 

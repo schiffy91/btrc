@@ -1,7 +1,7 @@
 /* Bounded background jobs. BTRC owns queue, cancellation and worker lifetime;
  * imported pthread declarations supply only the operating-system primitives. */
 import Library.System.Concurrency.NativeWorker;
-import Library.Media.Realtime;
+import Library.Media.Realtime.OwnedBuffer;
 import Library.Core.Collections.Vector;
 import Library.Interop.Callback;
 
@@ -22,47 +22,169 @@ enum BackgroundQueueInitState {
 	QUEUE_INIT_THREAD_FAILED = 2
 };
 
-enum class BackgroundJobsOpen {
-	Opened(BackgroundJobExecutor executor),
-	Invalid(string error),
-	OutOfMemory(string error),
-	ThreadFailed(string error)
+enum BackgroundJobsOpenKind {
+	BACKGROUND_JOBS_OPENED = 0,
+	BACKGROUND_JOBS_OPEN_INVALID = 1,
+	BACKGROUND_JOBS_OPEN_OOM = 2,
+	BACKGROUND_JOBS_OPEN_THREAD_FAILED = 3
+};
+
+class BackgroundJobsOpen {
+	public BackgroundJobsOpenKind kind;
+	public BackgroundJobExecutor? executor;
+	public string error;
+
+	private BackgroundJobsOpen(BackgroundJobsOpenKind kind, BackgroundJobExecutor? executor, string error) {
+		self.kind = kind;
+		self.executor = executor;
+		self.error = error;
+	}
+
+	class BackgroundJobsOpen Opened(BackgroundJobExecutor executor) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPENED, executor, ""); }
+
+	class BackgroundJobsOpen Invalid(string error) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPEN_INVALID, null, error); }
+
+	class BackgroundJobsOpen OutOfMemory(string error) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPEN_OOM, null, error); }
+
+	class BackgroundJobsOpen ThreadFailed(string error) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPEN_THREAD_FAILED, null, error); }
 }
 
-enum class BackgroundJobSubmit {
-	Submitted(BackgroundJobTicket ticket),
-	QueueFull(string error),
-	Closed(string error),
-	Invalid(string error),
-	NotOwner(string error),
-	TicketsExhausted(string error),
-	OutOfMemory(string error)
+enum BackgroundJobSubmitKind {
+	BACKGROUND_JOB_SUBMITTED = 0,
+	BACKGROUND_JOB_SUBMIT_QUEUE_FULL = 1,
+	BACKGROUND_JOB_SUBMIT_CLOSED = 2,
+	BACKGROUND_JOB_SUBMIT_INVALID = 3,
+	BACKGROUND_JOB_SUBMIT_NOT_OWNER = 4,
+	BACKGROUND_JOB_SUBMIT_TICKETS_EXHAUSTED = 5,
+	BACKGROUND_JOB_SUBMIT_OOM = 6
+};
+
+class BackgroundJobSubmit {
+	public BackgroundJobSubmitKind kind;
+	public BackgroundJobTicket? ticket;
+	public string error;
+
+	private BackgroundJobSubmit(BackgroundJobSubmitKind kind, BackgroundJobTicket? ticket, string error) {
+		self.kind = kind;
+		self.ticket = ticket;
+		self.error = error;
+	}
+
+	class BackgroundJobSubmit Submitted(BackgroundJobTicket ticket) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMITTED, ticket, ""); }
+
+	class BackgroundJobSubmit QueueFull(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_QUEUE_FULL, null, error); }
+
+	class BackgroundJobSubmit Closed(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_CLOSED, null, error); }
+
+	class BackgroundJobSubmit Invalid(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_INVALID, null, error); }
+
+	class BackgroundJobSubmit NotOwner(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_NOT_OWNER, null, error); }
+
+	class BackgroundJobSubmit TicketsExhausted(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_TICKETS_EXHAUSTED, null, error); }
+
+	class BackgroundJobSubmit OutOfMemory(string error) { return BackgroundJobSubmit(BACKGROUND_JOB_SUBMIT_OOM, null, error); }
 }
 
-enum class BackgroundJobCancel {
-	Requested(int requested),
-	AlreadyTerminal,
-	Stale,
-	Closed,
-	NotOwner(string error)
+enum BackgroundJobCancelKind {
+	BACKGROUND_JOB_CANCEL_REQUESTED = 0,
+	BACKGROUND_JOB_CANCEL_ALREADY_TERMINAL = 1,
+	BACKGROUND_JOB_CANCEL_STALE = 2,
+	BACKGROUND_JOB_CANCEL_CLOSED = 3,
+	BACKGROUND_JOB_CANCEL_NOT_OWNER = 4
+};
+
+class BackgroundJobCancel {
+	public BackgroundJobCancelKind kind;
+	public int requested;
+	public string error;
+
+	private BackgroundJobCancel(BackgroundJobCancelKind kind, int requested, string error) {
+		self.kind = kind;
+		self.requested = requested;
+		self.error = error;
+	}
+
+	class BackgroundJobCancel Requested(int requested) { return BackgroundJobCancel(BACKGROUND_JOB_CANCEL_REQUESTED, requested, ""); }
+
+	class BackgroundJobCancel AlreadyTerminal() { return BackgroundJobCancel(BACKGROUND_JOB_CANCEL_ALREADY_TERMINAL, 0, ""); }
+
+	class BackgroundJobCancel Stale() { return BackgroundJobCancel(BACKGROUND_JOB_CANCEL_STALE, 0, ""); }
+
+	class BackgroundJobCancel Closed() { return BackgroundJobCancel(BACKGROUND_JOB_CANCEL_CLOSED, 0, ""); }
+
+	class BackgroundJobCancel NotOwner(string error) { return BackgroundJobCancel(BACKGROUND_JOB_CANCEL_NOT_OWNER, 0, error); }
 }
 
-enum class BackgroundJobPoll {
-	Ready(BackgroundJobCompletion completion),
-	Empty,
-	Closed(string error),
-	NotOwner(string error),
-	Busy
+enum BackgroundJobPollKind {
+	BACKGROUND_JOB_POLL_READY = 0,
+	BACKGROUND_JOB_POLL_EMPTY = 1,
+	BACKGROUND_JOB_POLL_CLOSED = 2,
+	BACKGROUND_JOB_POLL_NOT_OWNER = 3,
+	BACKGROUND_JOB_POLL_BUSY = 4
+};
+
+class BackgroundJobPoll {
+	public BackgroundJobPollKind kind;
+	public BackgroundJobCompletion? completion;
+	public string error;
+
+	private BackgroundJobPoll(BackgroundJobPollKind kind, BackgroundJobCompletion? completion, string error) {
+		self.kind = kind;
+		self.completion = completion;
+		self.error = error;
+	}
+
+	class BackgroundJobPoll Ready(BackgroundJobCompletion completion) { return BackgroundJobPoll(BACKGROUND_JOB_POLL_READY, completion, ""); }
+
+	class BackgroundJobPoll Empty() { return BackgroundJobPoll(BACKGROUND_JOB_POLL_EMPTY, null, ""); }
+
+	class BackgroundJobPoll Closed(string error) { return BackgroundJobPoll(BACKGROUND_JOB_POLL_CLOSED, null, error); }
+
+	class BackgroundJobPoll NotOwner(string error) { return BackgroundJobPoll(BACKGROUND_JOB_POLL_NOT_OWNER, null, error); }
+
+	class BackgroundJobPoll Busy() { return BackgroundJobPoll(BACKGROUND_JOB_POLL_BUSY, null, ""); }
 }
 
-enum class BackgroundJobsClose {
-	Closed(int completed, int failed, int cancelled, int disposed),
-	AlreadyClosed,
-	NotOwner(string error),
-	InvalidMode(string error),
-	JoinFailed(int completed, int failed, int cancelled, int disposed, string error),
-	WorkerFailed(int completed, int failed, int cancelled, int disposed, string error),
-	SyncFailed(int completed, int failed, int cancelled, int disposed, string error)
+enum BackgroundJobsCloseKind {
+	BACKGROUND_JOBS_CLOSED = 0,
+	BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED = 1,
+	BACKGROUND_JOBS_CLOSE_NOT_OWNER = 2,
+	BACKGROUND_JOBS_CLOSE_INVALID_MODE = 3,
+	BACKGROUND_JOBS_CLOSE_JOIN_FAILED = 4,
+	BACKGROUND_JOBS_CLOSE_WORKER_FAILED = 5,
+	BACKGROUND_JOBS_CLOSE_SYNC_FAILED = 6
+};
+
+class BackgroundJobsClose {
+	public BackgroundJobsCloseKind kind;
+	public int completed;
+	public int failed;
+	public int cancelled;
+	public int disposed;
+	public string error;
+
+	private BackgroundJobsClose(BackgroundJobsCloseKind kind, int completed, int failed, int cancelled, int disposed, string error) {
+		self.kind = kind;
+		self.completed = completed;
+		self.failed = failed;
+		self.cancelled = cancelled;
+		self.disposed = disposed;
+		self.error = error;
+	}
+
+	class BackgroundJobsClose Closed(int completed, int failed, int cancelled, int disposed) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSED, completed, failed, cancelled, disposed, ""); }
+
+	class BackgroundJobsClose AlreadyClosed() { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED, 0, 0, 0, 0, ""); }
+
+	class BackgroundJobsClose NotOwner(string error) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_NOT_OWNER, 0, 0, 0, 0, error); }
+
+	class BackgroundJobsClose InvalidMode(string error) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_INVALID_MODE, 0, 0, 0, 0, error); }
+
+	class BackgroundJobsClose JoinFailed(int completed, int failed, int cancelled, int disposed, string error) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_JOIN_FAILED, completed, failed, cancelled, disposed, error); }
+
+	class BackgroundJobsClose WorkerFailed(int completed, int failed, int cancelled, int disposed, string error) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_WORKER_FAILED, completed, failed, cancelled, disposed, error); }
+
+	class BackgroundJobsClose SyncFailed(int completed, int failed, int cancelled, int disposed, string error) { return BackgroundJobsClose(BACKGROUND_JOBS_CLOSE_SYNC_FAILED, completed, failed, cancelled, disposed, error); }
 }
 
 class BackgroundJobWork {
@@ -635,7 +757,7 @@ class BackgroundJobExecutor {
 			NativeWorkerStartKind started = worker.start(queue);
 			if (started != NATIVE_WORKER_STARTED) {
 				BackgroundJobsClose stopped = executor.close(BACKGROUND_JOBS_CANCEL_PENDING);
-				if (stopped.tag == BackgroundJobsClose.JoinFailed || stopped.tag == BackgroundJobsClose.SyncFailed) {
+				if (stopped.kind == BACKGROUND_JOBS_CLOSE_JOIN_FAILED || stopped.kind == BACKGROUND_JOBS_CLOSE_SYNC_FAILED) {
 					return BackgroundJobsOpen.ThreadFailed("partial worker startup requires close retry");
 				}
 				if (started == NATIVE_WORKER_START_OUT_OF_MEMORY) {
@@ -724,7 +846,7 @@ class BackgroundJobExecutor {
 		self.finishing = true;
 		BackgroundJobsClose result = self.queue.finishClose(workerFailed);
 		self.finishing = false;
-		if (result.tag == BackgroundJobsClose.SyncFailed) { return result; }
+		if (result.kind == BACKGROUND_JOBS_CLOSE_SYNC_FAILED) { return result; }
 		self.closed = true;
 		return result;
 	}
@@ -732,7 +854,7 @@ class BackgroundJobExecutor {
 	public void __del__() {
 		if (self.closed) { return; }
 		BackgroundJobsClose result = self.close(self.closingMode < 0 ? BACKGROUND_JOBS_CANCEL_PENDING : (BackgroundJobsCloseMode)self.closingMode);
-		if (result.tag != BackgroundJobsClose.Closed && result.tag != BackgroundJobsClose.WorkerFailed) {
+		if (result.kind != BACKGROUND_JOBS_CLOSED && result.kind != BACKGROUND_JOBS_CLOSE_WORKER_FAILED) {
 			throw "BackgroundJobExecutor destruction did not join workers";
 		}
 	}

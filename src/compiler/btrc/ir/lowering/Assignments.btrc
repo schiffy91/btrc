@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 import ../../analyzer/Expressions.btrc;
 import ../../generated/ast/Node.btrc;
@@ -91,8 +89,8 @@ class AssignmentLowerer {
 		Vector<IRNode> expressions = [];
 		for setup in storage.setup { expressions.push(setup); }
 		for operation in operations { expressions.push(operation); }
-		IRNode result = expressions.len == 1 ? expressions.get(0) : IRNode.commaExpression(expressions);
-		if (storage.declarations.len == 0) { return result; }
+		IRNode result = expressions.length == 1 ? expressions.get(0) : IRNode.commaExpression(expressions);
+		if (storage.declarations.length == 0) { return result; }
 		return IRNode.statementExpression(storage.declarations, result);
 	}
 }

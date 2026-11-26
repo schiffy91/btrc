@@ -1,14 +1,13 @@
 /* Exercise both the transport-facing handshake reader and retry-flight writer. */
-import Library.Bytes;
-import Library.Console;
-import Library.Strings;
+import Library.System.Terminal.Console;
+import Library.Core.Text.Strings;
 
 import ./TLS13ClientHandshake.btrc;
 import ./TLS13Hello.btrc;
 import ./X509PeerName.btrc;
 
 void writeBytes(Bytes? data) {
-	if (data == null || fwrite(data.data, (size_t)1, (size_t)data.length(), stdout) != (size_t)data.length()) {
+	if (data == null || fwrite(data.data, (size_t)1, (size_t)data.length, stdout) != (size_t)data.length) {
 		throw "cannot write handshake bytes";
 	}
 	Console.flush();
@@ -26,7 +25,7 @@ Bytes readFrame() {
 }
 
 int main(int argc, char** argv) {
-	bool postRetry = argc == 2 && Strings.copy(argv[1]).equals("post-retry");
+	bool postRetry = argc == 2 && Strings.copy(argv[1]) == "post-retry";
 	var name = X509PeerName.dns("localhost");
 	if (name == null) { throw "no peer name"; }
 	var hello = TLS13Hello("localhost");

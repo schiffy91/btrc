@@ -1,13 +1,13 @@
-import Library.Callback;
-import Library.Console;
-import Library.GUI;
-import Library.GUI.ControlEvents;
-import Library.GUI.IButton;
-import Library.GUI.ILevelIndicator;
-import Library.GUI.IProgressIndicator;
-import Library.GUI.IScrollView;
-import Library.GUI.ISlider;
-import Library.Image;
+import Library.Interop.Callback;
+import Library.System.Terminal.Console;
+import Library.UI.Native;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.IButton;
+import Library.UI.Native.ILevelIndicator;
+import Library.UI.Native.IProgressIndicator;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.ISlider;
+import Library.Media.Image;
 
 class AccessibleRangeListener implements ISliderControlEventHandler, IScrollControlEventHandler, IButtonAction {
 	private ILevelIndicator level; private IProgressIndicator activity; private ISlider slider; private IScrollView scroll;

@@ -4,9 +4,9 @@
  * reopening a file in "a" mode preserves prior bytes. File()'s ctor passes the
  * mode straight to fopen, so fopen(path, "a") is standard C.
  * Hermetic: one temp dir, removed at the end. */
-import Library.FileSystem;
-import Library.IO;
-import Library.Platform;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
 
 #include <assert.h>
 
@@ -27,7 +27,7 @@ int main() {
 	// line1 must still be there: append did not truncate it.
 	string back = Path.readAll(path);
 	string newline = Platform.isWindows() ? "\r\n" : "\n";
-	assert(back.equals(f"line1\nline2{newline}line3{newline}"));
+	assert(back == f"line1\nline2{newline}line3{newline}");
 
 	// --- Append to a NON-existent path creates it ---
 	string fresh = PathTools.join(dir, "fresh.txt");
@@ -37,14 +37,14 @@ int main() {
 	assert(g.write("created"));
 	g.close();
 	assert(FileSystem.exists(fresh));
-	assert(Path.readAll(fresh).equals("created"));
+	assert(Path.readAll(fresh) == "created");
 
 	// Binary append preserves the supplied newline bytes on every platform.
 	File h = File(fresh, "ab");
 	assert(h.ok());
 	assert(h.write(" then more\n"));
 	h.close();
-	assert(Path.readAll(fresh).equals("created then more\n"));
+	assert(Path.readAll(fresh) == "created then more\n");
 
 	FileSystem.removeRecursive(dir);
 	assert(!FileSystem.exists(dir));

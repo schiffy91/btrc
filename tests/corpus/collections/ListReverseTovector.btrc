@@ -1,8 +1,6 @@
 /* Linked List<T> reverse() swaps every node's next/prev plus head/tail;
  * toVector() walks head->next building a Vector. Both untested on the real
  * linked List (Vector-backed "list" tests don't cover the node chain). */
-import Library.List;
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>
@@ -23,7 +21,7 @@ int main() {
 
 	/* toVector walks the (reversed) chain head->next */
 	Vector<int> v = l.toVector();
-	assert(v.size() == 3);
+	assert(v.length == 3);
 	assert(v.get(0) == 3);
 	assert(v.get(1) == 2);
 	assert(v.get(2) == 1);

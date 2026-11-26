@@ -11,7 +11,7 @@ int main() {
 			try {
 				throw "expected";
 			} catch (string error) {
-				assert(error.equals("expected"));
+				assert(error == "expected");
 			}
 		value = value + 1;
 		break;
@@ -26,7 +26,7 @@ int main() {
 			try {
 				throw "fallthrough";
 			} catch (string error) {
-				assert(error.equals("fallthrough"));
+				assert(error == "fallthrough");
 			}
 		case 2: fallthroughValue = fallthroughValue + 1;
 		break;

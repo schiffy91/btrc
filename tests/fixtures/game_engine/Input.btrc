@@ -1,5 +1,5 @@
-import Library.App;
-import Library.GUI.IWindow;
+import Library.UI.Native;
+import Library.UI.Native.IWindow;
 
 /* Held keys are state, delivered by the window's scoped native handler. */
 

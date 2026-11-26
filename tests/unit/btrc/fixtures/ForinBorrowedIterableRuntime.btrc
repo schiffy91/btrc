@@ -114,7 +114,7 @@ void destroyPropertyOwnerWithThrow(int base) {
 		}
 		assert(false);
 	} catch (string error) {
-		assert(error.equals("borrowed iterable failure"));
+		assert(error == "borrowed iterable failure");
 	}
 	assertReleased();
 }
@@ -154,7 +154,7 @@ void throwFromBorrowedString() {
 		}
 		assert(false);
 	} catch (string error) {
-		assert(error.equals("borrowed string failure"));
+		assert(error == "borrowed string failure");
 	}
 }
 

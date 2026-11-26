@@ -220,7 +220,7 @@ class BtrcAstRenderer:
             " * syntax/Identity.btrc.",
             " */",
             "",
-            "import Library.Vector;",
+            "import Library.Core.Collections.Vector;",
             "",
         ]
         if self._node_name != "Node":
@@ -229,7 +229,7 @@ class BtrcAstRenderer:
                 f" * Generated from {self._schema_path} by tools/compiler_codegen/ast.py.",
                 " * DO NOT EDIT BY HAND. */",
                 "",
-                "import Library.Vector;",
+                "import Library.Core.Collections.Vector;",
                 "",
             ]
         self._emit_node_kind_enum(lines)
@@ -288,7 +288,7 @@ class BtrcAstRenderer:
                     # one shared empty for every unwritten field in the program.
                     # One comparison on the unwritten path turns that into an
                     # immediate failure instead of a silently corrupted AST.
-                    f"        if (({self._node_name}.{static_name}?.len ?? 0) != 0) {{"
+                    f"        if (({self._node_name}.{static_name}?.length ?? 0) != 0) {{"
                     f' fprintf(stderr, "internal compiler error:'
                     f" {self._node_name}.{static_name} is no longer empty; a list answered by a"
                     f' lazy field reader was mutated instead of written through its Mut()\\n"); exit(1); }}',

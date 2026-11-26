@@ -1,12 +1,11 @@
-import Library.GUI;
-import Library.GUI.IGPUView;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IContainer;
+import Library.UI.Native;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IContainer;
 import Library.GPU.GPUReadback;
 import Library.GPU.GPUProgram;
-import Library.Timer;
-import Library.Callback;
+import Library.Interop.Callback;
 
 import ./CompletionProbe.btrc;
 #include <assert.h>

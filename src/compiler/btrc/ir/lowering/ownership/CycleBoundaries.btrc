@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../../analyzer/Declarations.btrc;
 import ../../../analyzer/Models.btrc;
@@ -76,14 +74,14 @@ class CycleReturnBoundaryLowerer {
 			return true;
 		}
 		int index = 0;
-		while (index < node.args().len) {
+		while (index < node.args().length) {
 			if (self.containsCyclableRelease(node.args().get(index))) {
 				return true;
 			}
 			index = index + 1;
 		}
 		index = 0;
-		while (index < node.stmts().len) {
+		while (index < node.stmts().length) {
 			if (self.containsCyclableRelease(node.stmts().get(index))) {
 				return true;
 			}
@@ -99,7 +97,7 @@ class CycleReturnBoundaryLowerer {
 
 	private bool isForcedFlush(IRNode node) { return node.kind == IRK_EXPR_STMT && node.expr != null && node.expr.kind == IRK_CALL && ((IRCallPayload)node.expr.payload).callee == "__btrc_flush_cycles"; }
 
-	private bool endsWithFlush(Vector<IRNode> statements) { return statements.len > 0 && self.isForcedFlush(statements.get(statements.len - 1)); }
+	private bool endsWithFlush(Vector<IRNode> statements) { return statements.length > 0 && self.isForcedFlush(statements.get(statements.length - 1)); }
 
 	private bool isMaterializedReturn(Vector<IRNode> statements, IRNode statement) {
 		if (((IRValuePayload)statement.payload).value == null || ((IRValuePayload)statement.payload).value.kind != IRK_VAR) {
@@ -123,7 +121,7 @@ class CycleReturnBoundaryLowerer {
 			self.rewriteReturns(definition, ((IRControlPayload)node.payload).body);
 		} else if (node.kind == IRK_SWITCH) {
 			int index = 0;
-			while (index < node.args().len) {
+			while (index < node.args().length) {
 				self.rewriteReturns(definition, node.args().get(index));
 				index = index + 1;
 			}
@@ -136,7 +134,7 @@ class CycleReturnBoundaryLowerer {
 		block.requirePayload(IR_PAYLOAD_CONTROL_SEQUENCE);
 		Vector<IRNode> rewritten = [];
 		int index = 0;
-		while (index < block.stmts().len) {
+		while (index < block.stmts().length) {
 			IRNode statement = block.stmts().get(index);
 			self.rewriteNestedReturns(definition, statement);
 			if (statement.kind == IRK_RETURN) {
@@ -184,7 +182,7 @@ class CycleReturnBoundaryLowerer {
 	/* Whether any function of `module` may release a cyclable value. */
 	public bool releasesCyclableValues(IRModule module) {
 		int index = 0;
-		while (index < module.functions.len) {
+		while (index < module.functions.length) {
 			IRFunction definition = module.functions.get(index);
 			if (definition.body != null && self.containsCyclableRelease(definition.body)) { return true; }
 			index = index + 1;
@@ -199,7 +197,7 @@ class CycleReturnBoundaryLowerer {
 	public void installProgramBoundaryWhen(IRModule module, bool hasCyclableRelease) {
 		if (!hasCyclableRelease) { return; }
 		int index = 0;
-		while (index < module.functions.len) {
+		while (index < module.functions.length) {
 			IRFunction definition = module.functions.get(index);
 			if (definition.name == "main" || definition.name == "btrc_main") {
 				self.forceBoundary(definition);
@@ -278,7 +276,7 @@ class CycleBoundaryLowerer {
 		string index = self.context.freshTemporary("__btrc_visit_index");
 		Vector<IRNode> slotBody = [];
 		int slotIndex = 0;
-		while (slotIndex < fields.len && slotIndex < types.len) {
+		while (slotIndex < fields.length && slotIndex < types.length) {
 			IRNode array = IRNode.fieldAccess(IRNode.variable("self"), fields.get(slotIndex), true);
 			self.appendCollectionSlotVisit(types.get(slotIndex), IRNode.indexAccess(array, IRNode.variable(index)), slotBody);
 			slotIndex = slotIndex + 1;
@@ -306,7 +304,7 @@ class CycleBoundaryLowerer {
 
 	private bool appendBuiltinCollectionBody(GenInstance instance, Vector<IRNode> body) {
 		if (!self.cycles.isCollection(instance.base)) { return false; }
-		if ((instance.base == "Map" && instance.args.len != 2) || (instance.base != "Map" && instance.args.len != 1)) {
+		if ((instance.base == "Map" && instance.args.length != 2) || (instance.base != "Map" && instance.args.length != 1)) {
 			fprintf(stderr, "error: cannot safely traverse malformed %s instance\n", instance.base);
 			exit(1);
 		}
@@ -357,7 +355,7 @@ class CycleBoundaryLowerer {
 		bool visited = self.appendBuiltinCollectionBody(instance, body);
 		if (!visited) {
 			int memberIndex = 0;
-			while (memberIndex < declaration.members().len) {
+			while (memberIndex < declaration.members().length) {
 				Node member = declaration.members().get(memberIndex);
 				string storageName = DeclarationRegistry.instanceStorageName(member);
 				if (storageName != "") {
@@ -497,14 +495,14 @@ class CycleBoundaryLowerer {
 			changed = true;
 		}
 		int index = 0;
-		while (index < node.args().len) {
+		while (index < node.args().length) {
 			if (self.collectTopologyAliases(node.args().get(index), aliases)) {
 				changed = true;
 			}
 			index = index + 1;
 		}
 		index = 0;
-		while (index < node.stmts().len) {
+		while (index < node.stmts().length) {
 			if (self.collectTopologyAliases(node.stmts().get(index), aliases)) {
 				changed = true;
 			}
@@ -534,7 +532,7 @@ class CycleBoundaryLowerer {
 		}
 		if (node.kind == IRK_CALL) {
 			int slot = self.topologyMutatingCallSlot(((IRCallPayload)node.payload).callee);
-			if (slot >= 0 && slot < node.args().len && self.topologyRootedInSelf(node.args().get(slot), aliases)) {
+			if (slot >= 0 && slot < node.args().length && self.topologyRootedInSelf(node.args().get(slot), aliases)) {
 				return true;
 			}
 		}
@@ -542,14 +540,14 @@ class CycleBoundaryLowerer {
 			return true;
 		}
 		int index = 0;
-		while (index < node.args().len) {
+		while (index < node.args().length) {
 			if (self.containsTopologyMutation(node.args().get(index), aliases)) {
 				return true;
 			}
 			index = index + 1;
 		}
 		index = 0;
-		while (index < node.stmts().len) {
+		while (index < node.stmts().length) {
 			if (self.containsTopologyMutation(node.stmts().get(index), aliases)) {
 				return true;
 			}
@@ -585,7 +583,7 @@ class CycleBoundaryLowerer {
 	private void appendCollectionEpilogue(Vector<IRNode> output, string token, string marker) {
 		Vector<IRNode> epilogue = self.collectionEpilogue(token, marker);
 		int index = 0;
-		while (index < epilogue.len) {
+		while (index < epilogue.length) {
 			output.push(epilogue.get(index));
 			index = index + 1;
 		}
@@ -603,7 +601,7 @@ class CycleBoundaryLowerer {
 			self.rewriteCollectionReturns(definition, ((IRControlPayload)node.payload).body, token, marker, returnRuntimeType);
 		} else if (node.kind == IRK_SWITCH) {
 			int index = 0;
-			while (index < node.args().len) {
+			while (index < node.args().length) {
 				self.rewriteCollectionReturns(definition, node.args().get(index), token, marker, returnRuntimeType);
 				index = index + 1;
 			}
@@ -616,7 +614,7 @@ class CycleBoundaryLowerer {
 		block.requirePayload(IR_PAYLOAD_CONTROL_SEQUENCE);
 		Vector<IRNode> rewritten = [];
 		int index = 0;
-		while (index < block.stmts().len) {
+		while (index < block.stmts().length) {
 			IRNode statement = block.stmts().get(index);
 			self.rewriteNestedCollectionReturns(definition, statement, token, marker, returnRuntimeType);
 			if (statement.kind == IRK_RETURN) {
@@ -683,7 +681,7 @@ class CycleBoundaryLowerer {
 		}
 		Vector<IRNode> body = self.collectionPrologue(token, marker, cleanupEnabled);
 		int index = 0;
-		while (index < definition.body.stmts().len) {
+		while (index < definition.body.stmts().length) {
 			body.push(definition.body.stmts().get(index));
 			index = index + 1;
 		}

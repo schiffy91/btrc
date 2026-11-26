@@ -1,6 +1,6 @@
-import Library.GUI;
-import Library.GUI.TextRun;
-import Library.Image;
+import Library.UI.Native;
+import Library.UI.Fonts.TextRun;
+import Library.Media.Image;
 
 Image raster(string text, int size, int lineHeight, int weight) {
 	var request = TextRasterization(TextRun(text, size, lineHeight, weight));

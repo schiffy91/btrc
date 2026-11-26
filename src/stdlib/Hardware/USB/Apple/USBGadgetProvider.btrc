@@ -3,7 +3,7 @@
  * device presents on its port. Every operation reports that, so a program can
  * ask `USBGadget.supported()` first. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Hardware.USB.USBDescriptors;
 

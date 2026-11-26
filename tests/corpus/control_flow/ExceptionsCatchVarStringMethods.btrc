@@ -3,8 +3,7 @@
  * .startsWith / .endsWith / .length / .substring / .contains plus splitting the
  * message via Strings.split. Also contrasts a typed `catch (string e)` against an
  * untyped `catch (e)` to confirm both bind the same usable string. */
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 
@@ -13,15 +12,15 @@ int main() {
 	try {
 		throw "error: code 42";
 	} catch (string e) {
-		assert(e.length() == 14);
+		assert(e.length == 14);
 		assert(e.startsWith("error"));
 		assert(e.endsWith("42"));
 		assert(e.contains("code"));
 		string head = e.substring(0, 5);
-		assert(head.equals("error"));
+		assert(head == "error");
 		Vector<string> parts = Strings.split(e, ":");
-		assert(parts.len == 2);
-		assert(parts.get(0).equals("error"));
+		assert(parts.length == 2);
+		assert(parts.get(0) == "error");
 		parts.free();
 	}
 
@@ -29,7 +28,7 @@ int main() {
 	try {
 		throw "error: code 42";
 	} catch (e) {
-		assert(e.length() == 14);
+		assert(e.length == 14);
 		assert(e.startsWith("error"));
 	}
 

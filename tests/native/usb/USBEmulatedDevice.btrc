@@ -3,11 +3,9 @@
  * interrupt endpoints, a cancelled request and a refused import. The device
  * runs in a forked child, as a device is another machine to its host. */
 
-import Library.Bytes;
-import Library.Network.IPv4Address;
-import Library.Network.TCPStream;
-import Library.USB;
-import Library.Vector;
+import Library.Net.Sockets.IPv4Address;
+import Library.Net.Sockets.TCPStream;
+import Library.Hardware.USB;
 
 import ./EchoPad.btrc;
 #include <assert.h>
@@ -61,9 +59,9 @@ class USBEmulatedDevice {
 	class void enumeration(USBIPHost host) {
 		Bytes device = Bytes();
 		assert(host.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 0, 18), device) == 18);
-		assert(device.length() == 18 && device.get(8) == 0x09 && device.get(9) == 0x12 && device.get(17) == 1);
+		assert(device.length == 18 && device.get(8) == 0x09 && device.get(9) == 0x12 && device.get(17) == 1);
 		Bytes shortened = Bytes();
-		assert(host.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 0, 8), shortened) == 8 && shortened.length() == 8);
+		assert(host.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 0, 8), shortened) == 8 && shortened.length == 8);
 		Bytes configuration = Bytes();
 		assert(host.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0200, 0, 255), configuration) == 41);
 		assert(configuration.get(13) == 2 && configuration.get(14) == 3 && configuration.get(29) == 0x81 && configuration.get(36) == 0x01);
@@ -72,7 +70,7 @@ class USBEmulatedDevice {
 		assert(host.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0309, 0x0409, 255), Bytes()) == USBIP_STALLED);
 		assert(host.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0600, 0, 10), Bytes()) == USBIP_STALLED);
 		Bytes report = Bytes();
-		assert(host.controlIn(USBSetup(0x81, USB_REQUEST_GET_DESCRIPTOR, 0x2200, 0, 255), report) == 25 && report.equals(EchoPad.reportDescriptor()));
+		assert(host.controlIn(USBSetup(0x81, USB_REQUEST_GET_DESCRIPTOR, 0x2200, 0, 255), report) == 25 && report == EchoPad.reportDescriptor());
 		assert(host.controlOut(USBSetup(0x00, USB_REQUEST_SET_CONFIGURATION, 1, 0, 0), Bytes()) == 0);
 		Bytes selected = Bytes();
 		assert(host.controlIn(USBSetup(0x80, USB_REQUEST_GET_CONFIGURATION, 0, 0, 1), selected) == 1 && selected.get(0) == 1);
@@ -83,7 +81,7 @@ class USBEmulatedDevice {
 		Bytes setting = Bytes.fromString("feature!");
 		assert(host.controlOut(USBSetup(0x21, 0x09, 0x0300, 0, 8), setting) == 8);
 		Bytes kept = Bytes();
-		assert(host.controlIn(USBSetup(0xA1, 0x01, 0x0300, 0, 64), kept) == 8 && kept.toString().equals("feature!"));
+		assert(host.controlIn(USBSetup(0xA1, 0x01, 0x0300, 0, 64), kept) == 8 && kept.toString() == "feature!");
 		assert(host.controlIn(USBSetup(0xA1, 0x77, 0, 0, 8), Bytes()) == USBIP_STALLED);
 		assert(host.controlOut(USBSetup(0x40, 0x01, 0, 0, 2), Bytes.fromString("no")) == USBIP_STALLED);
 
@@ -109,7 +107,7 @@ class USBEmulatedDevice {
 		TCPStream stream = USBEmulatedDevice.plug(&child);
 		USBIPHost host = USBIPHost(stream, 3000);
 		Vector<USBIPDevice> listed = host.devices();
-		assert(listed.len == 1 && listed.get(0).busId.equals("1-1") && listed.get(0).vendor == 0x1209 && listed.get(0).product == 0x0001 && listed.get(0).interfaces == 1);
+		assert(listed.length == 1 && listed.get(0).busId == "1-1" && listed.get(0).vendor == 0x1209 && listed.get(0).product == 0x0001 && listed.get(0).interfaces == 1);
 		USBIPDevice device = host.importDevice("1-1");
 		assert(device.deviceId == 0x10002LL && device.speed == USB_SPEED_FULL && device.vendor == 0x1209);
 		USBEmulatedDevice.enumeration(host);

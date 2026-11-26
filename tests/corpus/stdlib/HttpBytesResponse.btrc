@@ -1,10 +1,9 @@
 // BTRC_TEST_REQUIRES: loopback-listener
 /* A binary response carries every byte of its buffer, NUL included, with a
  * Content-Length taken from the buffer rather than a string scan. */
-import Library.Bytes;
-import Library.HTTP.HTTPServer;
-import Library.HTTP.HTTPResponse;
-import Library.Strings;
+import Library.Net.HTTP.HTTPServer;
+import Library.Net.HTTP.HTTPResponse;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 #include <sys/socket.h>
@@ -51,8 +50,8 @@ int main() {
 	assert(head.contains("Content-Length: 5\r\n"));
 	int headerEnd = Strings.find(head, "\r\n\r\n", 0);
 	assert(headerEnd > 0);
-	Bytes body = wire.slice(headerEnd + 4, wire.len);
-	assert(body.equals(payload));
+	Bytes body = wire.slice(headerEnd + 4, wire.length);
+	assert(body == payload);
 	print("PASS: test_stdlib_http_bytes_response");
 	return 0;
 }

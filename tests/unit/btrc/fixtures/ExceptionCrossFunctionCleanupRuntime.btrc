@@ -65,7 +65,7 @@ void locallyCaughtLeaf() {
 		assert(inner.id == 21);
 		throw "caught locally";
 	} catch (string error) {
-		assert(error.equals("caught locally"));
+		assert(error == "caught locally");
 		assert(tokensAlive == 2);
 		assert(before.id == 20);
 	}
@@ -83,7 +83,7 @@ void rethrowingMiddle() {
 	try {
 		nestedThrowLeaf();
 	} catch (string error) {
-		assert(error.equals("nested leaf"));
+		assert(error == "nested leaf");
 		assert(tokensAlive == 2);
 		assert(middle.id == 30);
 		throw "middle rethrow";
@@ -128,7 +128,7 @@ int main() {
 
 	try { directThrowLeaf(); }
 	catch (string error) {
-		assert(error.equals("direct leaf"));
+		assert(error == "direct leaf");
 		assert(tokensAlive == 1);
 		assert(tokensDestroyed == 3);
 		assert(survivor.id == 99);
@@ -140,7 +140,7 @@ int main() {
 
 	try { rethrowingMiddle(); }
 	catch (string error) {
-		assert(error.equals("middle rethrow"));
+		assert(error == "middle rethrow");
 		assert(tokensAlive == 1);
 		assert(tokensDestroyed == 7);
 		assert(survivor.id == 99);
@@ -148,14 +148,14 @@ int main() {
 
 	try { ownedArgumentLeaf(); }
 	catch (string error) {
-		assert(error.equals("kept argument"));
+		assert(error == "kept argument");
 		assert(tokensAlive == 1);
 		assert(tokensDestroyed == 8);
 	}
 
 	try { ownedForInLeaf(); }
 	catch (string error) {
-		assert(error.equals("owned for-in"));
+		assert(error == "owned for-in");
 		assert(tokensAlive == 1);
 		assert(tokensDestroyed == 10);
 		assert(sequencesAlive == 0);
@@ -170,7 +170,7 @@ int main() {
 		assert(tokensDestroyed == 12);
 		laterThrowLeaf();
 	} catch (string error) {
-		assert(error.equals("later throw"));
+		assert(error == "later throw");
 		assert(tokensAlive == 1);
 		assert(tokensDestroyed == 13);
 		assert(survivor.id == 99);

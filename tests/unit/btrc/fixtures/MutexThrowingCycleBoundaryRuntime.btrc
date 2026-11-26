@@ -58,7 +58,7 @@ int main() {
 		owner.destroy();
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("mutex cycle hook failure");
+		caught = error == "mutex cycle hook failure";
 	}
 
 	assert(caught);

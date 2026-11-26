@@ -2,9 +2,8 @@
  * plus a multi-KB stdin round-trip through the temp-file mechanism and a
  * simultaneous stderr=collect capture. Hermetic: cwd is /, which every POSIX
  * target has (Android before 16 has no /tmp), no network. */
-import Library.Platform;
-import Library.Process;
-import Library.Vector;
+import Library.System.Platform;
+import Library.System.Process;
 
 #include <assert.h>
 
@@ -14,38 +13,38 @@ int main() {
 	// cwd= is the shell's working directory, so pwd reports /, not this
 	// program's own cwd.
 	var pwd = sh.run("pwd", cwd="/", logFailure=false).trimmed();
-	assert(pwd.equals("/"));
-	assert(!Platform.currentDirectory().equals("/"));
+	assert(pwd == "/");
+	assert(Platform.currentDirectory() != "/");
 
 	// env= is the shell's own environment, so it reaches every command in
 	// the line, and shell expansion sees it too.
 	Vector<string> env = ["FOO=bar"];
 	var got = sh.run("printenv FOO", env=env, logFailure=false).trimmed();
-	assert(got.equals("bar"));
-	assert(sh.run("printenv FOO; printenv FOO", env=env, logFailure=false).stdout().equals("bar\nbar\n"));
-	assert(sh.run("printf '%s' \"$FOO\"", env=env, logFailure=false).stdout().equals("bar"));
+	assert(got == "bar");
+	assert(sh.run("printenv FOO; printenv FOO", env=env, logFailure=false).stdout() == "bar\nbar\n");
+	assert(sh.run("printf '%s' \"$FOO\"", env=env, logFailure=false).stdout() == "bar");
 
 	// The recorded command is redacted like the log line.
 	var redacted = sh.run("printf '%s' s3cret", redactSubstring="s3cret", logFailure=false);
-	assert(redacted.stdout().equals("s3cret"));
+	assert(redacted.stdout() == "s3cret");
 	assert(!redacted.command.contains("s3cret"));
 
 	// cwd and env combine.
 	Vector<string> env2 = ["MSG=hi"];
 	var combo = sh.run("printenv MSG", cwd="/", env=env2, logFailure=false).trimmed();
-	assert(combo.equals("hi"));
+	assert(combo == "hi");
 
 	// A multi-KB stdin round-trips through the temp stdin file unchanged.
 	string big = "";
 	for i in range(1000) { big += "0123456789"; }   // 10000 bytes
 	var echoed = sh.run("cat", stdin=big, logFailure=false).stdout();
-	assert(echoed.len() == 10000);
-	assert(echoed.equals(big));
+	assert(echoed.length == 10000);
+	assert(echoed == big);
 
 	// stderr=collect captures the error stream separately from stdout.
 	var res = sh.run("printf err >&2; printf out", stdout=COMMAND_OUTPUT_COLLECT, stderr=COMMAND_OUTPUT_COLLECT, logFailure=false);
-	assert(res.stdout().equals("out"));
-	assert(res.stderr().equals("err"));
+	assert(res.stdout() == "out");
+	assert(res.stderr() == "err");
 
 	print("PASS: test_stdlib_shell_cwd_env");
 	return 0;

@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -34,7 +32,7 @@ void exerciseVectorLiteral(int base) {
 		new Item(base + 1),
 		new Item(base + 2),
 	];
-	assert(values.len == 3);
+	assert(values.length == 3);
 	assert(itemsAlive == 3);
 }
 
@@ -43,7 +41,7 @@ void exerciseMapLiteral(int base) {
 		new Item(base): new Item(base + 1),
 		new Item(base + 2): new Item(base + 3),
 	};
-	assert(values.len == 2);
+	assert(values.length == 2);
 	assert(itemsAlive == 4);
 }
 
@@ -52,7 +50,7 @@ void exerciseNestedGenericLiteral(int base) {
 		new Box<Item>(new Item(base)),
 		new Box<Item>(new Item(base + 1)),
 	];
-	assert(values.len == 2);
+	assert(values.length == 2);
 	assert(boxesAlive == 2);
 	assert(itemsAlive == 2);
 }
@@ -63,7 +61,7 @@ void exerciseNestedVectorLiteral(int base) {
 		[new Item(base)],
 		[new Item(base + 1), new Item(base + 2)],
 	];
-	assert(values.len == 3);
+	assert(values.length == 3);
 	assert(itemsAlive == 3);
 }
 
@@ -72,7 +70,7 @@ void exerciseNestedMapLiteral(int base) {
 		{},
 		{new Item(base): new Item(base + 1)},
 	];
-	assert(values.len == 2);
+	assert(values.length == 2);
 	assert(itemsAlive == 2);
 }
 

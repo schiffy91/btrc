@@ -1,6 +1,6 @@
 /* POSIX/BSD-socket provider for TCPStream and PollSet. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Core.Time.Timer;
@@ -76,7 +76,7 @@ class TCPStreamProvider {
 		}
 		if (failure != 0) {
 			btrcUnixSocketClose(descriptor);
-			throw f"Cannot connect to {addressText}:{port}: {Strings.copy(btrcUnixSocketErrorText(failure))}";
+			throw f"Cannot connect to {addressText}:{port}: {Strings.copy(strerror(failure))}";
 		}
 		return descriptor;
 	}

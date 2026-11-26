@@ -1,6 +1,6 @@
 /* TLS 1.2 AEAD records (RFC 5246, RFC 5288, RFC 7905). Each protected
  * direction starts at sequence zero when ChangeCipherSpec takes effect. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.AESGCM;
 import Library.Crypto.Primitives.ChaCha20;
 import Library.Crypto.Primitives.ConstantTime;

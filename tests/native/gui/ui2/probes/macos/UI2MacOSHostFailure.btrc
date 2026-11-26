@@ -1,10 +1,10 @@
-import Library.Callback;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.ITextField;
-import Library.GUI.MacOS.MacOSApplication;
-import Library.GUI.MacOS.MacOSApplicationExecutor;
-import Library.BackgroundJobs.NativeWorker;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSApplicationExecutor;
+import Library.System.Concurrency.NativeWorker;
 
 import ./Foundation.btrc;
 #include <unistd.h>
@@ -34,8 +34,8 @@ class ArmHostFailure implements IApplicationWork {
 	public void run() {
 		self.calls++;
 		// Admitted this round, the child remains queued for the next fair turn.
-		var outcome = self.application.schedule(self.child, 0.0, WORK_SUSPENSION_DEFER, 0LL);
-		assert(outcome.kind == SCHEDULE_ACCEPTED && outcome.registration != null); self.childRegistration = outcome.registration;
+		var reg = self.application.schedule(self.child, 0.0, WORK_SUSPENSION_DEFER, 0LL);
+		assert(reg != null); self.childRegistration = reg;
 		self.host.failWake = self.failWake; self.host.failSchedule = !self.failWake;
 	}
 }
@@ -43,8 +43,7 @@ class ArmHostFailure implements IApplicationWork {
 void verifyHostFailure(bool failWake) {
 	var application = MacOSApplication(4); var scope = CallbackScope(); var host = ThrowingHost();
 	var window = application.createWindow("host failure", 140.0, 100.0); var field = application.createTextField("owned", ""); window.attachRoot(field);
-	var attached = application.attachHost(host, scope); assert(attached.kind == APPLICATION_HOST_ATTACHED);
-	var attachment = attached.attachment; if (attachment == null) { throw "Missing host attachment"; }
+	var attachment = application.attachHost(host, scope);
 	var child = HostCounter(); var work = ArmHostFailure(); work.application = application; work.host = host; work.child = child; work.failWake = failWake;
 	var registration = application.postAfter(0.0, work);
 	bool escaped = false;
@@ -79,8 +78,7 @@ class EnteredHostFailure implements IApplicationWork {
 
 void verifyEnteredFailureDrain() {
 	var application = MacOSApplication(4); var scope = CallbackScope(); var window = application.createWindow("entered failure", 140.0, 100.0);
-	var attached = application.attachHost(ThrowingHost(), scope); var attachment = attached.attachment;
-	if (attachment == null) { throw "Missing entered host attachment"; }
+	var attachment = application.attachHost(ThrowingHost(), scope);
 	var work = EnteredHostFailure(); work.application = application; work.attachment = attachment; work.scope = scope; work.window = window;
 	var registration = application.postAfter(0.0, work); attachment.serviceTurn();
 	assert(work.pendingObserved && registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
@@ -92,8 +90,7 @@ void verifyEnteredFailureDrain() {
 void verifyDirectCloseFailure() {
 	var application = MacOSApplication(4); var scope = CallbackScope(); var host = ThrowingHost();
 	var window = application.createWindow("direct close failure", 140.0, 100.0);
-	var attached = application.attachHost(host, scope); var attachment = attached.attachment;
-	if (attachment == null) { throw "Missing direct-close attachment"; }
+	var attachment = application.attachHost(host, scope);
 	host.failSchedule = true;
 	assert(application.close() == CALLBACK_CANCELLATION_COMPLETE && window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 	assert(host.failures == 1 && attachment.pollCompletion() == CALLBACK_CANCELLATION_FAILED);
@@ -133,10 +130,8 @@ class HostProducer implements INativeWorkerBody {
 void verifyAdmittedHostNotificationDrain() {
 	var application = MacOSApplication(4); var scope = CallbackScope(); var publications = CallbackScope(); var host = BlockingHost();
 	var window = application.createWindow("admitted host wake", 140.0, 100.0); var receiver = HostPublication();
-	var attached = application.attachHost(host, scope); var attachment = attached.attachment;
-	if (attachment == null) { throw "Missing blocked-host attachment"; }
-	var created = application.createPublisher(2, receiver, publications); var publisher = created.publisher;
-	if (publisher == null) { throw "Missing blocked-host publisher"; }
+	var attachment = application.attachHost(host, scope);
+	var publisher = application.createPublisher(2, receiver, publications);
 	var body = HostProducer(); body.publisher = publisher; var worker = NativeWorker(); assert(worker.start(body) == NATIVE_WORKER_STARTED);
 	unsigned long long deadline = MacOSApplicationExecutor.now() + 5000000000ULL;
 	while (!host.entered.load(MemoryOrder.ACQUIRE) && MacOSApplicationExecutor.now() < deadline) { usleep(100); }

@@ -1,6 +1,6 @@
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.IButton;
+import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.IButton;
 import Library.Testing;
 
 import ./Probe.btrc;

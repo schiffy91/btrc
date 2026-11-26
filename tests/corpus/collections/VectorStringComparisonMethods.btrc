@@ -3,7 +3,6 @@
  * __btrc_lt path, which differs from the primitive path. sort()/contains()/
  * indexOf()/min()/max() are covered for strings elsewhere, but these four
  * methods are only tested on Vector<int>. */
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>
@@ -17,17 +16,17 @@ int main() {
 
 	/* distinct: first-occurrence dedup over strings */
 	Vector<string> uq = v.distinct();
-	assert(uq.size() == 3);
+	assert(uq.length == 3);
 	assert(uq.get(0) == "x");
 	assert(uq.get(1) == "y");
 	assert(uq.get(2) == "z");
 	/* original is unchanged */
-	assert(v.size() == 5);
+	assert(v.length == 5);
 
 	/* sorted: non-mutating lexicographic sort */
 	Vector<string> w = ["cherry", "apple", "banana"];
 	Vector<string> srt = w.sorted();
-	assert(srt.size() == 3);
+	assert(srt.length == 3);
 	assert(srt.get(0) == "apple");
 	assert(srt.get(1) == "banana");
 	assert(srt.get(2) == "cherry");
@@ -39,12 +38,12 @@ int main() {
 	/* removeAll: drop every element equal to the argument */
 	Vector<string> r = ["a", "b", "a", "c"];
 	r.removeAll("a");
-	assert(r.size() == 2);
+	assert(r.length == 2);
 	assert(r.get(0) == "b");
 	assert(r.get(1) == "c");
 	/* removing an absent value is a no-op */
 	r.removeAll("zzz");
-	assert(r.size() == 2);
+	assert(r.length == 2);
 
 	v.free();
 	uq.free();

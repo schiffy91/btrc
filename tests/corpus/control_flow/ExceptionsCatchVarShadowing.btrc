@@ -10,9 +10,9 @@ int main() {
 	try {
 		throw "inner";
 	} catch (string e) {
-		assert(e.equals("inner"));  // the catch var shadows the outer e
+		assert(e == "inner");  // the catch var shadows the outer e
 	}
-	assert(e.equals("outer"));      // outer e is unchanged after the catch
+	assert(e == "outer");      // outer e is unchanged after the catch
 
 	print("PASS: test_exceptions_catch_var_shadowing");
 	return 0;

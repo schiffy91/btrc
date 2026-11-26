@@ -12,18 +12,14 @@
  * source of executable or language data.
  */
 
-import Library.BackgroundJobs.WorkerPools;
-import Library.Bytes;
-import Library.FileSystem;
-import Library.FileSystem.FileSystemHandles;
-import Library.FileSystem.ApplicationDirectories;
-import Library.IO;
-import Library.Map;
-import Library.JSON;
-import Library.Digest.SHA256;
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Concurrency.WorkerPools;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.ApplicationDirectories;
+import Library.System.FileSystem.IO;
+import Library.Crypto.Hash.SHA256;
+import Library.System.Platform;
+import Library.Core.Text.Strings;
 
 import ../Compiler.btrc;
 import ../frontend/Timing.btrc;
@@ -84,9 +80,9 @@ class BtrccRuntimePaths {
 		string separator = Platform.isWindows() ? ";" : ":";
 		Vector<string> directories = Strings.split(search, separator);
 		int index = 0;
-		while (index < directories.len) {
+		while (index < directories.length) {
 			string directory = directories.get(index).trim();
-			int length = directory.length();
+			int length = directory.length;
 			if (length >= 2 && ((directory[0] == '"' && directory[length - 1] == '"') || (directory[0] == '\'' && directory[length - 1] == '\''))) {
 				directory = directory.substring(1, length - 2);
 			}
@@ -197,7 +193,7 @@ class BtrccCommandLine {
 		}
 	}
 
-	public string executable() { return self.arguments.len > 0 ? self.arguments.get(0) : ""; }
+	public string executable() { return self.arguments.length > 0 ? self.arguments.get(0) : ""; }
 
 	public string argument(int index) { return self.arguments.get(index); }
 
@@ -234,33 +230,33 @@ class BtrccCommandLine {
 		int importMode = 0;
 		int inputIndex = -1;
 		bool emitC = false;
-		while (index < self.arguments.len) {
+		while (index < self.arguments.length) {
 			string option = self.arguments.get(index);
-			if (option.equals("--no-cache")) {
+			if (option == "--no-cache") {
 				options.useCache = false;
-			} else if (option.equals("--no-stdlib")) {
+			} else if (option == "--no-stdlib") {
 				options.includeStdlib = false;
-			} else if (option.equals("--strict-imports")) {
+			} else if (option == "--strict-imports") {
 				if (importMode < 0) {
 					return self.invalid(options, "--strict-imports cannot be combined with --relaxed-imports");
 				}
 				importMode = 1;
 				options.strictImports = true;
-			} else if (option.equals("--relaxed-imports")) {
+			} else if (option == "--relaxed-imports") {
 				if (importMode > 0) {
 					return self.invalid(options, "--relaxed-imports cannot be combined with --strict-imports");
 				}
 				importMode = -1;
 				options.strictImports = false;
-			} else if (option.equals("--stdlib-strict")) {
+			} else if (option == "--stdlib-strict") {
 				options.stdlibStrict = true;
-			} else if (option.equals("--no-dce")) {
+			} else if (option == "--no-dce") {
 				options.runDce = false;
-			} else if (option.equals("--stdlib-dir")) {
+			} else if (option == "--stdlib-dir") {
 				options.showStdlibDirectory = true;
-			} else if (option.equals("--target")) {
+			} else if (option == "--target") {
 				index++;
-				if (index >= self.arguments.len) {
+				if (index >= self.arguments.length) {
 					return self.invalid(options, "--target requires OS-ARCH[-ENV]");
 				}
 				/* A repeat is a target error, refused after the argument
@@ -268,67 +264,67 @@ class BtrccCommandLine {
 				if (options.targetGiven) { self.targetRepeated = true; }
 				options.targetGiven = true;
 				options.target = self.arguments.get(index);
-			} else if (option.equals("--emit-link-plan")) {
+			} else if (option == "--emit-link-plan") {
 				if (!options.linkPlanPath.isEmpty()) {
 					return self.invalid(options, "--emit-link-plan may be specified only once");
 				}
 				index++;
-				if (index >= self.arguments.len) {
+				if (index >= self.arguments.length) {
 					return self.invalid(options, "--emit-link-plan requires an output path");
 				}
 				options.linkPlanPath = self.arguments.get(index);
-			} else if (option.equals("--debug")) {
+			} else if (option == "--debug") {
 				options.debug = true;
-			} else if (option.equals("--emit-c")) {
+			} else if (option == "--emit-c") {
 				if (!options.irDump.isEmpty()) {
 					return self.invalid(options, "--emit-c cannot be combined with --emit-ir or --emit-optimized-ir");
 				}
 				emitC = true;
-			} else if (option.equals("--emit-ir") || option.equals("--emit-optimized-ir")) {
+			} else if (option == "--emit-ir" || option == "--emit-optimized-ir") {
 				if (emitC) {
 					return self.invalid(options, "--emit-c cannot be combined with --emit-ir or --emit-optimized-ir");
 				}
 				if (!options.irDump.isEmpty()) {
 					return self.invalid(options, "--emit-ir and --emit-optimized-ir may be specified only once");
 				}
-				options.irDump = option.equals("--emit-ir") ? "ir" : "optimized-ir";
-			} else if (option.equals("-o") || option.equals("--output")) {
+				options.irDump = option == "--emit-ir" ? "ir" : "optimized-ir";
+			} else if (option == "-o" || option == "--output") {
 				if (!options.outputPath.isEmpty()) {
 					return self.invalid(options, "-o may be specified only once");
 				}
 				index++;
-				if (index >= self.arguments.len) {
+				if (index >= self.arguments.length) {
 					return self.invalid(options, "-o requires an output path");
 				}
 				options.outputPath = self.arguments.get(index);
-			} else if (option.equals("--emit-units")) {
+			} else if (option == "--emit-units") {
 				if (!options.unitsPrefix.isEmpty()) {
 					return self.invalid(options, "--emit-units may be specified only once");
 				}
 				index++;
-				if (index >= self.arguments.len) {
+				if (index >= self.arguments.length) {
 					return self.invalid(options, "--emit-units requires an output prefix");
 				}
 				options.unitsPrefix = self.arguments.get(index);
-			} else if (option.equals("--module-units")) {
+			} else if (option == "--module-units") {
 				options.moduleUnits = true;
-			} else if (option.equals("--jobs")) {
+			} else if (option == "--jobs") {
 				index++;
-				bool numeric = index < self.arguments.len && !self.arguments.get(index).isEmpty() && self.arguments.get(index).length() <= 2;
+				bool numeric = index < self.arguments.length && !self.arguments.get(index).isEmpty() && self.arguments.get(index).length <= 2;
 				if (numeric) {
 					string count = self.arguments.get(index);
-					for (int position = 0; position < count.length(); position++) { if (count[position] < '0' || count[position] > '9') { numeric = false; } }
+					for (int position = 0; position < count.length; position++) { if (count[position] < '0' || count[position] > '9') { numeric = false; } }
 				}
 				if (!numeric || Strings.toInt(self.arguments.get(index)) < 1 || Strings.toInt(self.arguments.get(index)) > 64) {
 					return self.invalid(options, "--jobs requires a worker count from 1 to 64");
 				}
 				options.moduleJobs = Strings.toInt(self.arguments.get(index));
-			} else if (option.equals("--help") || option.equals("-h")) {
+			} else if (option == "--help" || option == "-h") {
 				options.showHelp = true;
-			} else if (option.equals("--")) {
+			} else if (option == "--") {
 				index++;
 				break;
-			} else if (option.startsWith("-") && option.length() > 1) {
+			} else if (option.startsWith("-") && option.length > 1) {
 				return self.invalid(options, f"unknown option: {option}");
 			} else if (inputIndex >= 0) {
 				return self.invalid(options, "only one input file may be compiled at a time");
@@ -337,8 +333,8 @@ class BtrccCommandLine {
 			}
 			index++;
 		}
-		if (index < self.arguments.len) {
-			if (inputIndex >= 0 || index + 1 < self.arguments.len) {
+		if (index < self.arguments.length) {
+			if (inputIndex >= 0 || index + 1 < self.arguments.length) {
 				return self.invalid(options, "only one input file may be compiled at a time");
 			}
 			inputIndex = index;
@@ -379,7 +375,7 @@ class BtrccOutput {
 
 	public bool writeChunk(string value, bool trailingNewline) {
 		if (value == null || self.stream == NULL) { return false; }
-		int length = value.length();
+		int length = value.length;
 		if (length > 0 && fwrite(value, 1, (size_t)length, self.stream) != (size_t)length) {
 			return false;
 		}
@@ -433,7 +429,7 @@ class BtrccPathIdentity {
 	 * resolution. */
 	private bool resolveThroughParent(string requested, Map<string, string> directories) {
 		string name = PathTools.basename(requested);
-		if (Platform.isWindows() || name.isEmpty() || name.equals(".") || name.equals("..")) { return false; }
+		if (Platform.isWindows() || name.isEmpty() || name == "." || name == "..") { return false; }
 		string parent = PathTools.dirname(requested);
 		if (!directories.has(parent)) { directories.put(parent, PathTools.absolute(parent)); }
 		string resolved = PathTools.join(directories.get(parent), name);
@@ -445,8 +441,8 @@ class BtrccPathIdentity {
 	}
 
 	public bool aliases(BtrccPathIdentity other) {
-		if (self.path.equals(other.path)) { return true; }
-		if (Platform.isWindows() && self.path.toLower().equals(other.path.toLower())) { return true; }
+		if (self.path == other.path) { return true; }
+		if (Platform.isWindows() && self.path.toLower() == other.path.toLower()) { return true; }
 		return self.snapshot != null && other.snapshot != null && self.snapshot.sameObject(other.snapshot);
 	}
 }
@@ -456,7 +452,7 @@ class BtrccPathIdentity {
  * it is not itself a transaction or a substitute for publication locks. */
 class BtrccOutputPaths {
 	public string validate(Vector<string> requested, Vector<string> inputs) {
-		if (requested.len == 0) { return ""; }
+		if (requested.length == 0) { return ""; }
 		Vector<BtrccPathIdentity> protected = [];
 		Map<string, bool> seenInputs = {};
 		Map<string, string> directories = {};
@@ -479,7 +475,7 @@ class BtrccOutputPaths {
 			}
 			string name = PathTools.basename(path);
 			string resolvedName = PathTools.basename(identity.path);
-			if (name.equals(".btrc-publications.lock") || resolvedName.equals(".btrc-publications.lock") || (name.startsWith(".") && name.contains(".publish.")) || (resolvedName.startsWith(".") && resolvedName.contains(".publish."))) {
+			if (name == ".btrc-publications.lock" || resolvedName == ".btrc-publications.lock" || (name.startsWith(".") && name.contains(".publish.")) || (resolvedName.startsWith(".") && resolvedName.contains(".publish."))) {
 				return "output path must not replace publication control files: " + path;
 			}
 			for source in protected {
@@ -544,14 +540,14 @@ class BtrccPublicationLocks {
 	}
 
 	public string validate(Vector<string> requested, Vector<string> inputs, Vector<string> ownedJournals = []) {
-		if (requested.len != self.outputs.len) { return "publication output inventory changed while acquiring locks"; }
+		if (requested.length != self.outputs.length) { return "publication output inventory changed while acquiring locks"; }
 		Map<string, string> directories = {};
-		for (int index = 0; index < requested.len; index++) {
+		for (int index = 0; index < requested.length; index++) {
 			var output = BtrccPathIdentity(requested.get(index), directories);
 			var parent = BtrccPathIdentity(PathTools.dirname(requested.get(index)), directories);
 			if (!output.diagnostic.isEmpty()) { return output.diagnostic; }
 			if (!parent.diagnostic.isEmpty()) { return parent.diagnostic; }
-			if (!output.path.equals(self.outputs.get(index).path) || !parent.aliases(self.parents.get(index))) {
+			if (output.path != self.outputs.get(index).path || !parent.aliases(self.parents.get(index))) {
 				return "publication output path changed while acquiring locks: " + requested.get(index);
 			}
 		}
@@ -571,8 +567,8 @@ class BtrccPublicationLocks {
 			string diagnostic = "";
 			while (true) {
 				var step = entries.next();
-				if (!step.ok()) { diagnostic = "cannot inspect publication directory: " + directory.path; break; }
-				if (step.kind() == DIRECTORY_STEP_END) { break; }
+				if (step.isFailed()) { diagnostic = "cannot inspect publication directory: " + directory.path; break; }
+				if (step.isDone()) { break; }
 				string name = step.entry().name();
 				if (name.startsWith(".") && name.endsWith(".publish.journal") && !ownedJournals.contains(PathTools.join(directory.path, name))) {
 					diagnostic = "publication requires recovery: " + PathTools.join(directory.path, name);
@@ -588,9 +584,9 @@ class BtrccPublicationLocks {
 
 	public string close() {
 		string diagnostic = "";
-		while (self.locks.len > 0) {
-			var lock = self.locks.get(self.locks.len - 1);
-			self.locks.remove(self.locks.len - 1);
+		while (self.locks.length > 0) {
+			var lock = self.locks.get(self.locks.length - 1);
+			self.locks.remove(self.locks.length - 1);
 			var closed = lock.close();
 			if (!closed.ok()) {
 				string failure = "cannot release publication lock: " + closed.error().message();
@@ -635,7 +631,7 @@ class BtrccFilePublication {
 
 	public BtrccFilePublication(string name, Vector<BtrccPublicationTarget> targets, Vector<string> inputs, Vector<BtrccPublicationTarget> prior = [], Vector<string> requested = [], IBtrccPublicationGuard? guard = null) {
 		if (name.isEmpty()) { throw "publication name is empty"; }
-		for (int index = 0; index < name.length(); index++) {
+		for (int index = 0; index < name.length; index++) {
 			char c = name[index];
 			bool alphanumeric = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
 			if (!alphanumeric && (index == 0 || (c != '-' && c != '_' && c != '.'))) { throw "invalid publication name"; }
@@ -644,13 +640,13 @@ class BtrccFilePublication {
 		self.guard = guard;
 		self.targets = targets;
 		self.prior = [];
-		var priorInventory = prior.len == 0 ? targets : prior;
+		var priorInventory = prior.length == 0 ? targets : prior;
 		for target in priorInventory { self.prior.push(target); }
 		self.inputs = inputs;
 		self.validateInventory(self.targets);
 		self.validateInventory(self.prior);
 		self.directory = PathTools.dirname(targets.get(0).path);
-		if (!self.prior.get(0).path.equals(targets.get(0).path)) { throw "recovery inventory changed the publication anchor"; }
+		if (self.prior.get(0).path != targets.get(0).path) { throw "recovery inventory changed the publication anchor"; }
 		Vector<string> resolved = [];
 		for path in requested { self.paths.push(path); resolved.push(BtrccPathIdentity(path).path); }
 		for target in self.targets { if (!resolved.contains(target.path)) { self.paths.push(target.path); resolved.push(target.path); } }
@@ -658,11 +654,11 @@ class BtrccFilePublication {
 	}
 
 	private void validateInventory(Vector<BtrccPublicationTarget> inventory) {
-		if (inventory.len == 0 || inventory.get(0).absent || inventory.get(inventory.len - 1).absent) { throw "invalid publication boundaries"; }
+		if (inventory.length == 0 || inventory.get(0).absent || inventory.get(inventory.length - 1).absent) { throw "invalid publication boundaries"; }
 		Map<string, bool> seen = {};
 		for target in inventory {
 			string path = target.path;
-			if (!PathTools.isAbsolute(path) || path.endsWith("/") || !path.equals(PathTools.join(PathTools.absolute(PathTools.dirname(path)), PathTools.basename(path))) || seen.has(path)) { throw "invalid publication target: " + path; }
+			if (!PathTools.isAbsolute(path) || path.endsWith("/") || path != PathTools.join(PathTools.absolute(PathTools.dirname(path)), PathTools.basename(path)) || seen.has(path)) { throw "invalid publication target: " + path; }
 			seen.put(path, true);
 		}
 	}
@@ -676,7 +672,7 @@ class BtrccFilePublication {
 
 	private string control(string parent, string suffix) {
 		string participant = self.name;
-		if (!parent.equals(self.directory)) { participant = participant + "-" + SHA256.digest(self.directory); }
+		if (parent != self.directory) { participant = participant + "-" + SHA256.digest(self.directory); }
 		return PathTools.join(parent, "." + participant + ".publish." + suffix);
 	}
 
@@ -686,7 +682,7 @@ class BtrccFilePublication {
 
 	private Vector<string> journals(Vector<BtrccPublicationTarget> inventory) {
 		Vector<string> result = [self.control(self.directory, "journal")];
-		for parent in self.directories(inventory) { if (!parent.equals(self.directory)) { result.push(self.control(parent, "journal")); } }
+		for parent in self.directories(inventory) { if (parent != self.directory) { result.push(self.control(parent, "journal")); } }
 		return result;
 	}
 
@@ -707,19 +703,18 @@ class BtrccFilePublication {
 	}
 
 	private void sync(string path, bool directory = false) {
+		var before = FileSystem.inspectExact(path);
+		if (!before.ok() || before.value().kind() != (directory ? FILE_DIRECTORY : FILE_REGULAR)) { throw "publication durability path changed: " + path; }
 		int flags = (int)O_RDONLY | (int)O_CLOEXEC | (int)O_NOFOLLOW | (int)O_NONBLOCK;
 		if (directory) { flags = flags | (int)O_DIRECTORY; }
 		int descriptor = open(path, flags);
 		if (descriptor < 0) { throw "cannot open publication durability barrier: " + path; }
 		try {
-			struct stat pinned;
-			struct stat named;
-			if (fstat(descriptor, &pinned) != 0 || lstat(path, &named) != 0) { throw "cannot inspect publication durability barrier: " + path; }
-			var identity = FileSnapshot.fromStatus(&pinned);
-			if (identity.kind() != (directory ? FILE_DIRECTORY : FILE_REGULAR) || !identity.sameVersion(FileSnapshot.fromStatus(&named))) { throw "publication durability path changed: " + path; }
 			int result = -1;
 			do { errno = 0; result = fsync(descriptor); } while (result != 0 && errno == EINTR);
 			if (result != 0) { throw "cannot flush publication path: " + path; }
+			var after = FileSystem.inspectExact(path);
+			if (!after.ok() || after.value().kind() != (directory ? FILE_DIRECTORY : FILE_REGULAR) || !before.value().sameVersion(after.value())) { throw "publication durability path changed: " + path; }
 		} catch (string error) { close(descriptor); throw error; }
 		if (close(descriptor) != 0) { throw "cannot close publication durability barrier: " + path; }
 	}
@@ -788,7 +783,7 @@ class BtrccFilePublication {
 	}
 
 	private JSONValue record(Vector<BtrccPublicationTarget> inventory, string state, Vector<bool> previous) {
-		bool distributed = self.directories(inventory).len > 1;
+		bool distributed = self.directories(inventory).length > 1;
 		bool retiring = false;
 		for target in inventory { if (target.absent) { retiring = true; } }
 		var record = JSONValue.makeObject();
@@ -810,15 +805,15 @@ class BtrccFilePublication {
 	}
 
 	private bool keys(JSONValue value, Vector<string> expected) {
-		if (!value.isObject() || value.size() != expected.len) { return false; }
+		if (!value.isObject() || value.length != expected.length) { return false; }
 		for key in expected { if (!value.has(key)) { return false; } }
 		return true;
 	}
 
 	private JSONValue readJournalRecord(string path) {
 		Vector<bool> emptyPrevious = [];
-		long long currentSize = (long long)self.record(self.targets, "publishing", emptyPrevious).stringify().length();
-		long long priorSize = (long long)self.record(self.prior, "publishing", emptyPrevious).stringify().length();
+		long long currentSize = (long long)self.record(self.targets, "publishing", emptyPrevious).stringify().length;
+		long long priorSize = (long long)self.record(self.prior, "publishing", emptyPrevious).stringify().length;
 		/* Either independently authorized inventory can own this journal. Size
 		 * the read for both before validating which one matches; a larger new
 		 * generation must not look like an I/O failure against the old bound.
@@ -833,14 +828,14 @@ class BtrccFilePublication {
 	private void validateJournal(JSONValue record, string path, Vector<BtrccPublicationTarget> inventory) {
 		Vector<bool> emptyPrevious = [];
 		var expected = self.record(inventory, "publishing", emptyPrevious);
-		if (!self.keys(record, ["schema", "state", "previous", "artifacts"]) || !record.get("schema").isInt() || record.get("schema").asInt() != expected.get("schema").asInt() || !record.get("state").isString() || (!record.get("state").asString().equals("publishing") && !record.get("state").asString().equals("committed"))) { throw "invalid publication recovery journal: " + path; }
+		if (!self.keys(record, ["schema", "state", "previous", "artifacts"]) || !record.get("schema").isInt() || record.get("schema").asInt() != expected.get("schema").asInt() || !record.get("state").isString() || (record.get("state").asString() != "publishing" && record.get("state").asString() != "committed")) { throw "invalid publication recovery journal: " + path; }
 		var previous = record.get("previous");
 		var artifacts = record.get("artifacts");
-		if (!previous.isArray() || previous.size() != inventory.len || !artifacts.isArray() || artifacts.size() != inventory.len) { throw "invalid publication recovery inventory: " + path; }
+		if (!previous.isArray() || previous.length != inventory.length || !artifacts.isArray() || artifacts.length != inventory.length) { throw "invalid publication recovery inventory: " + path; }
 		bool retiring = record.get("schema").asInt() == 3;
-		for (int index = 0; index < inventory.len; index++) {
+		for (int index = 0; index < inventory.length; index++) {
 			var row = artifacts.at(index);
-			if (!previous.at(index).isBool() || !self.keys(row, retiring ? ["name", "directory", "absent"] : ["name", "directory"]) || !row.get("name").isString() || !row.get("name").asString().equals(expected.get("artifacts").at(index).get("name").asString()) || !row.get("directory").isBool() || row.get("directory").asBool() || (retiring && (!row.get("absent").isBool() || row.get("absent").asBool() != inventory.get(index).absent))) { throw "invalid publication recovery target: " + path; }
+			if (!previous.at(index).isBool() || !self.keys(row, retiring ? ["name", "directory", "absent"] : ["name", "directory"]) || !row.get("name").isString() || row.get("name").asString() != expected.get("artifacts").at(index).get("name").asString() || !row.get("directory").isBool() || row.get("directory").asBool() || (retiring && (!row.get("absent").isBool() || row.get("absent").asBool() != inventory.get(index).absent))) { throw "invalid publication recovery target: " + path; }
 		}
 	}
 
@@ -853,10 +848,10 @@ class BtrccFilePublication {
 
 	private void writeJournal(string path, JSONValue record) {
 		self.remove(path + ".tmp");
-		var candidate = FePackageFileStore().stage(path + ".tmp", record.stringify(), 0600);
+		var candidate = FePackageFileStore().stage(path + ".tmp", record.stringify(), 0o600);
 		if (candidate == null) { throw "cannot stage publication journal: " + path; }
 		try {
-			if (!candidate.publish().committed()) { throw "cannot durably stage journal: " + path; }
+			if (!candidate.publish().ok()) { throw "cannot durably stage journal: " + path; }
 			self.move(path + ".tmp", path);
 		} finally { candidate.discard(); }
 	}
@@ -876,10 +871,10 @@ class BtrccFilePublication {
 	private void recoverLocked(Vector<BtrccPublicationTarget> inventory) {
 		var journals = self.journals(inventory);
 		var record = self.readJournal(journals.get(0), inventory);
-		for (int index = 1; index < journals.len; index++) { self.readJournal(journals.get(index), inventory); }
+		for (int index = 1; index < journals.length; index++) { self.readJournal(journals.get(index), inventory); }
 		if (!record.isNull()) {
-			if (record.get("state").asString().equals("publishing")) {
-				int last = inventory.len - 1;
+			if (record.get("state").asString() == "publishing") {
+				int last = inventory.length - 1;
 				var validator = inventory.get(last);
 				if (record.get("previous").at(last).asBool()) {
 					if (self.exists(self.backup(inventory, last))) { self.sync(self.backup(inventory, last)); self.remove(validator.path); }
@@ -900,7 +895,7 @@ class BtrccFilePublication {
 				}
 			}
 		}
-		for (int index = 0; index < inventory.len; index++) { self.remove(self.stage(inventory, index)); self.remove(self.backup(inventory, index)); }
+		for (int index = 0; index < inventory.length; index++) { self.remove(self.stage(inventory, index)); self.remove(self.backup(inventory, index)); }
 		for parent in self.directories(inventory) { self.sync(parent, true); }
 		/* Coordinator first: a surviving participant cannot replay rollback. */
 		for journal in journals { self.remove(journal); self.remove(journal + ".tmp"); self.sync(PathTools.dirname(journal), true); }
@@ -959,7 +954,7 @@ class BtrccFilePublication {
 
 	public void replaceInventory(Vector<BtrccPublicationTarget> targets) {
 		self.validateInventory(targets);
-		if (!targets.get(0).path.equals(self.targets.get(0).path)) { throw "publication anchor changed"; }
+		if (targets.get(0).path != self.targets.get(0).path) { throw "publication anchor changed"; }
 		var locked = self.locks.destinations();
 		for target in targets { if (!locked.contains(target.path)) { throw "new publication target is outside the locked inventory"; } }
 		self.targets = targets;
@@ -968,7 +963,7 @@ class BtrccFilePublication {
 	}
 
 	private bool contentMatches(RegularFileSnapshot file, string expected) {
-		int length = expected.length();
+		int length = expected.length;
 		if (file.size() != (long long)length) { return false; }
 		int offset = 0;
 		/* An empty read also validates the open snapshot's current identity. */
@@ -987,21 +982,21 @@ class BtrccFilePublication {
 	/* A retained generation is verified under the same recovered lock union
 	 * as replacement, including its final ownership manifest. No stage is made. */
 	public bool retain(Vector<string> contents, Vector<int> modes) {
-		if (contents.len != self.targets.len || modes.len != self.targets.len) { throw "publication payload inventory is inconsistent"; }
+		if (contents.length != self.targets.length || modes.length != self.targets.length) { throw "publication payload inventory is inconsistent"; }
 		self.validate();
 		Vector<FileSnapshot> revisions = [];
-		for (int index = 0; index < self.targets.len; index++) {
+		for (int index = 0; index < self.targets.length; index++) {
 			var target = self.targets.get(index);
 			if (target.absent) { if (self.exists(target.path)) { return false; } continue; }
 			if (!self.exists(target.path)) { return false; }
 			string expected = contents.get(index);
-			var opened = FileSystem.openRegularFileSnapshot(target.path, (long long)expected.length());
+			var opened = FileSystem.openRegularFileSnapshot(target.path, (long long)expected.length);
 			if (!opened.ok()) { return false; }
 			var file = opened.value();
 			bool matches = false;
 			string diagnostic = "";
 			try {
-				matches = self.contentMatches(file, expected) && (FileStatus(target.path).mode & 07777) == modes.get(index);
+				matches = self.contentMatches(file, expected) && (FileStatus(target.path).mode & 0o7777) == modes.get(index);
 				revisions.push(file.revision());
 			} catch (string error) { diagnostic = error; }
 			self.closeSnapshot(file, target.path, diagnostic);
@@ -1023,8 +1018,8 @@ class BtrccFilePublication {
 	 * change its inode and mtime, which invalidates native preprocessing
 	 * receipts of an unchanged unit. */
 	private FileSnapshot? unchangedRevision(string path, string expected, int mode) {
-		if (!self.exists(path) || (FileStatus(path).mode & 07777) != mode) { return null; }
-		var opened = FileSystem.openRegularFileSnapshot(path, (long long)expected.length());
+		if (!self.exists(path) || (FileStatus(path).mode & 0o7777) != mode) { return null; }
+		var opened = FileSystem.openRegularFileSnapshot(path, (long long)expected.length);
 		if (!opened.ok()) { return null; }
 		var file = opened.value();
 		FileSnapshot? revision = null;
@@ -1037,7 +1032,7 @@ class BtrccFilePublication {
 	/* A kept output is still the revision whose bytes were verified, as
 	 * retention checks its outputs: any write or mode change moves it. */
 	private void validatePrepared(Vector<string> contents, Vector<int> modes, Vector<FileSnapshot?> kept) {
-		for (int index = 0; index < self.targets.len; index++) {
+		for (int index = 0; index < self.targets.length; index++) {
 			var target = self.targets.get(index);
 			FileSnapshot? revision = kept.get(index);
 			if (revision != null) {
@@ -1046,31 +1041,31 @@ class BtrccFilePublication {
 				continue;
 			}
 			if (target.absent) {
-				if (target.previousDigest.length() != 64) { throw "retirement requires a prior digest"; }
+				if (target.previousDigest.length != 64) { throw "retirement requires a prior digest"; }
 				for (int digit = 0; digit < 64; digit++) {
 					char c = target.previousDigest[digit];
 					if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) { throw "invalid retirement digest"; }
 				}
-				if (self.exists(target.path) && !self.fileDigest(target.path).equals(target.previousDigest)) { throw "retired artifact changed: " + target.path; }
+				if (self.exists(target.path) && self.fileDigest(target.path) != target.previousDigest) { throw "retired artifact changed: " + target.path; }
 				continue;
 			}
 			string path = self.stage(self.targets, index);
 			string expected = contents.get(index);
-			int length = expected.length();
+			int length = expected.length;
 			var opened = FileSystem.openRegularFileSnapshot(path, (long long)length);
 			if (!opened.ok()) { throw "staged publication payload changed: " + path; }
 			var file = opened.value();
 			string diagnostic = "";
 			try {
 				if (!self.contentMatches(file, expected)) { throw "staged publication payload changed: " + path; }
-				if ((FileStatus(path).mode & 07777) != modes.get(index)) { throw "staged publication mode changed: " + path; }
+				if ((FileStatus(path).mode & 0o7777) != modes.get(index)) { throw "staged publication mode changed: " + path; }
 			} catch (string error) { diagnostic = error; }
 			self.closeSnapshot(file, path, diagnostic);
 		}
 	}
 
 	public void publish(Vector<string> contents, Vector<int> modes) {
-		if (contents.len != self.targets.len || modes.len != self.targets.len) { throw "publication payload inventory is inconsistent"; }
+		if (contents.length != self.targets.length || modes.length != self.targets.length) { throw "publication payload inventory is inconsistent"; }
 		Vector<FeStagedFile> candidates = [];
 		try {
 			if (self.transactionLock == null) { self.recover(); }
@@ -1082,22 +1077,22 @@ class BtrccFilePublication {
 				 * and nothing is retired: a build rule that depends on the
 				 * primary alone still sees each change. */
 				Vector<FileSnapshot?> kept = [];
-				int last = self.targets.len - 1;
+				int last = self.targets.length - 1;
 				bool othersKept = true;
-				for (int index = 0; index < self.targets.len; index++) {
+				for (int index = 0; index < self.targets.length; index++) {
 					var target = self.targets.get(index);
 					FileSnapshot? revision = index != last && !target.absent ? self.unchangedRevision(target.path, contents.get(index), modes.get(index)) : null;
 					if (index > 0 && index < last && revision == null) { othersKept = false; }
 					kept.push(revision);
 				}
 				if (!othersKept && last > 0) { kept.set(0, null); }
-				for (int index = 0; index < self.targets.len; index++) {
+				for (int index = 0; index < self.targets.length; index++) {
 					var target = self.targets.get(index);
 					if (target.absent || kept.get(index) != null) { continue; }
 					var candidate = FePackageFileStore().stage(self.stage(self.targets, index), contents.get(index), modes.get(index));
 					if (candidate == null) { throw "cannot stage publication payload: " + target.path; }
 					candidates.push(candidate);
-					if (!candidate.publish().committed()) { throw "cannot durably stage publication payload: " + target.path; }
+					if (!candidate.publish().ok()) { throw "cannot durably stage publication payload: " + target.path; }
 				}
 				self.validate();
 				self.validatePrepared(contents, modes, kept);
@@ -1105,11 +1100,11 @@ class BtrccFilePublication {
 				for target in self.targets { previous.push(self.exists(target.path)); }
 				var journals = self.journals(self.targets);
 				var publishing = self.record(self.targets, "publishing", previous);
-				for (int index = 1; index < journals.len; index++) { self.writeJournal(journals.get(index), publishing); }
+				for (int index = 1; index < journals.length; index++) { self.writeJournal(journals.get(index), publishing); }
 				self.writeJournal(journals.get(0), publishing);
 				if (previous.get(last)) { self.move(self.targets.get(last).path, self.backup(self.targets, last)); }
 				for (int index = 0; index < last; index++) { if (previous.get(index) && kept.get(index) == null) { self.move(self.targets.get(index).path, self.backup(self.targets, index)); } }
-				for (int index = 0; index < self.targets.len; index++) {
+				for (int index = 0; index < self.targets.length; index++) {
 					if (kept.get(index) != null) { continue; }
 					if (!self.targets.get(index).absent) { self.move(self.stage(self.targets, index), self.targets.get(index).path); }
 					else { self.sync(PathTools.dirname(self.targets.get(index).path), true); }
@@ -1157,7 +1152,7 @@ class BtrccArtifactDigest {
 		self.digest = provider == null ? SHA256.digest(content) : provider.digest(content);
 	}
 
-	public bool matches(string content) { return self.content.equals(content); }
+	public bool matches(string content) { return self.content == content; }
 
 	public string value() { return self.digest; }
 }
@@ -1219,7 +1214,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 	}
 
 	private bool keys(JSONValue value, Vector<string> expected) {
-		if (!value.isObject() || value.size() != expected.len) { return false; }
+		if (!value.isObject() || value.length != expected.length) { return false; }
 		for key in expected { if (!value.has(key)) { return false; } }
 		return true;
 	}
@@ -1230,15 +1225,16 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		var root = self.root;
 		if (path.isEmpty() || !PathTools.isAbsolute(path) || root == null) { return false; }
 		if (path.contains("//") || path.contains("/./") || path.contains("/../") || path.endsWith("/.") || path.endsWith("/..") || path.endsWith("/")) { return false; }
-		if (path.equals(root.path()) || path.startsWith(root.path() + "/")) { return false; }
-		Map<string, string> directories = memo == null ? new Map<string, string>() : memo;
+		if (path == root.path() || path.startsWith(root.path() + "/")) { return false; }
+		Map<string, string> directories = {};
+		if (memo != null) { directories = memo; }
 		string parent = PathTools.dirname(path);
 		if (!directories.has(parent)) { directories.put(parent, PathTools.absolute(parent)); }
-		return path.equals(PathTools.join(directories.get(parent), PathTools.basename(path)));
+		return path == PathTools.join(directories.get(parent), PathTools.basename(path));
 	}
 
 	private bool digest(string value) {
-		if (value.length() != 64) { return false; }
+		if (value.length != 64) { return false; }
 		for (int index = 0; index < 64; index++) {
 			char c = value[index];
 			if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) { return false; }
@@ -1250,30 +1246,30 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		self.owned.clear();
 		self.committedDigest = "";
 		var loaded = lease.readRegularChild("committed.json", 67108864);
-		if (!loaded.ok()) { return "cannot read private compiler generation: " + loaded.error().message(); }
-		if (!loaded.found()) { return ""; }
+		if (loaded.isFailed()) { return "cannot read private compiler generation: " + loaded.error().message(); }
+		if (!loaded.ok()) { return ""; }
 		var bytes = loaded.bytes();
 		string committedDigest = SHA256.digestBytes(bytes);
 		self.authority = self.authority + committedDigest;
 		self.committedDigest = committedDigest;
 		if (!bytes.isNulFreeUtf8()) { return "invalid compiler generation encoding"; }
 		var record = JSONValue.parse(bytes.toString());
-		if (!self.keys(record, ["schema", "anchor", "files"]) || !record.get("schema").isInt() || record.get("schema").asInt() != 1 || !record.get("anchor").isString() || !record.get("anchor").asString().equals(self.anchor) || !record.get("files").isArray()) { return "invalid committed compiler generation"; }
+		if (!self.keys(record, ["schema", "anchor", "files"]) || !record.get("schema").isInt() || record.get("schema").asInt() != 1 || !record.get("anchor").isString() || record.get("anchor").asString() != self.anchor || !record.get("files").isArray()) { return "invalid committed compiler generation"; }
 		var files = record.get("files");
-		if (files.size() == 0) { return "compiler generation has no primary output"; }
+		if (files.length == 0) { return "compiler generation has no primary output"; }
 		Map<string, bool> paths = {};
 		Map<string, bool> roles = {};
 		Map<string, string> directories = {};
-		for (int index = 0; index < files.size(); index++) {
+		for (int index = 0; index < files.length; index++) {
 			var row = files.at(index);
 			if (!self.keys(row, ["path", "role", "sha256", "mode"]) || !row.get("path").isString() || !row.get("role").isString() || !row.get("sha256").isString() || !row.get("mode").isInt()) { return "invalid compiler generation output identity"; }
 			string path = row.get("path").asString();
 			string role = row.get("role").asString();
 			long long mode = row.get("mode").asInt();
 			if (!self.outputPath(path, directories) || paths.has(path) || !self.digest(row.get("sha256").asString()) || mode < 0LL || mode > 4095LL) { return "invalid compiler generation output identity"; }
-			if (!role.equals("primary") && !role.equals("secondary") && !role.equals("link-plan") && !role.equals("freestanding")) { return "unknown compiler generation output role"; }
-			if (index == 0 && (!path.equals(self.anchor) || !role.equals("primary"))) { return "compiler generation must begin with its primary output"; }
-			if (!role.equals("secondary") && roles.has(role)) { return "duplicate compiler generation output role"; }
+			if (role != "primary" && role != "secondary" && role != "link-plan" && role != "freestanding") { return "unknown compiler generation output role"; }
+			if (index == 0 && (path != self.anchor || role != "primary")) { return "compiler generation must begin with its primary output"; }
+			if (role != "secondary" && roles.has(role)) { return "duplicate compiler generation output role"; }
 			paths.put(path, true);
 			roles.put(role, true);
 			self.owned.push(BtrccPublicationTarget(path, false, row.get("sha256").asString()));
@@ -1324,28 +1320,28 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		if (!lease.validate().ok()) { return "compiler generation owner lock changed"; }
 		if (!root.validatePath().ok() || !entry.validatePath().ok()) { return "compiler generation directory changed or lost private permissions"; }
 		var intent = lease.readRegularChild("intent.json", 67108864);
-		if (!intent.ok()) { return "cannot read private compiler generation intent: " + intent.error().message(); }
+		if (intent.isFailed()) { return "cannot read private compiler generation intent: " + intent.error().message(); }
 		self.intent.clear();
 		self.authority = "";
-		if (intent.found()) {
+		if (intent.ok()) {
 			var bytes = intent.bytes();
 			if (!bytes.isNulFreeUtf8()) { return "invalid compiler generation intent encoding"; }
 			self.authority = SHA256.digestBytes(bytes);
 			var record = JSONValue.parse(bytes.toString());
-			if (!self.keys(record, ["schema", "anchor", "targets"]) || !record.get("schema").isInt() || record.get("schema").asInt() != 1 || !record.get("anchor").isString() || !record.get("anchor").asString().equals(self.anchor) || !record.get("targets").isArray()) { return "invalid prepared compiler generation"; }
+			if (!self.keys(record, ["schema", "anchor", "targets"]) || !record.get("schema").isInt() || record.get("schema").asInt() != 1 || !record.get("anchor").isString() || record.get("anchor").asString() != self.anchor || !record.get("targets").isArray()) { return "invalid prepared compiler generation"; }
 			var rows = record.get("targets");
 			Map<string, bool> seen = {};
 			Map<string, string> directories = {};
-			if (rows.size() < 2) { return "invalid compiler generation recovery boundaries"; }
-			for (int index = 0; index < rows.size(); index++) {
+			if (rows.length < 2) { return "invalid compiler generation recovery boundaries"; }
+			for (int index = 0; index < rows.length; index++) {
 				var row = rows.at(index);
 				if (!self.keys(row, ["path", "absent"]) || !row.get("path").isString() || !row.get("absent").isBool()) { return "invalid prepared compiler generation target"; }
 				string path = row.get("path").asString();
 				bool absent = row.get("absent").asBool();
 				if (seen.has(path)) { return "duplicate compiler generation recovery target"; }
-				if (index == 0 && (!path.equals(self.anchor) || absent)) { return "invalid compiler generation recovery anchor"; }
-				if (index == rows.size() - 1) {
-					if (!path.equals(PathTools.join(entry.path(), "committed.json")) || absent) { return "invalid compiler generation recovery validator"; }
+				if (index == 0 && (path != self.anchor || absent)) { return "invalid compiler generation recovery anchor"; }
+				if (index == rows.length - 1) {
+					if (path != PathTools.join(entry.path(), "committed.json") || absent) { return "invalid compiler generation recovery validator"; }
 				} else if (!self.outputPath(path, directories)) { return "invalid compiler generation recovery output"; }
 				seen.put(path, true);
 				self.intent.push(BtrccPublicationTarget(path, absent));
@@ -1362,7 +1358,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		string expected = self.authority;
 		string diagnostic = self.validate();
 		if (!diagnostic.isEmpty()) { throw diagnostic; }
-		if (!self.authority.equals(expected)) { throw "compiler generation authority changed while waiting for publication"; }
+		if (self.authority != expected) { throw "compiler generation authority changed while waiting for publication"; }
 	}
 
 	private Vector<BtrccPublicationTarget> publicationTargets(Vector<string> destinations, string committed) {
@@ -1376,14 +1372,14 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 	private void clearIntent(ExclusiveFileLease lease) {
 		for name in ["candidate.json", "intent.json"] {
 			var removed = lease.removeRegularChildDurably(name);
-			if (!removed.committed()) { throw "cannot durably retire compiler generation intent: " + removed.error().message(); }
+			if (!removed.ok()) { throw "cannot durably retire compiler generation intent: " + removed.error().message(); }
 		}
 	}
 
 	public string publish(Vector<string> requested, Vector<string> contents, Vector<string> roles, Vector<string> inputs) {
 		var lease = self.lease;
 		var entry = self.entry;
-		if (lease == null || entry == null || requested.len == 0 || contents.len != requested.len || roles.len != requested.len) { return "invalid compiler generation publication"; }
+		if (lease == null || entry == null || requested.length == 0 || contents.length != requested.length || roles.length != requested.length) { return "invalid compiler generation publication"; }
 		BtrccFilePublication? publication = null;
 		string failure = "";
 		try {
@@ -1398,7 +1394,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 				if (!self.outputPath(destination.path, resolved)) { throw "compiler outputs must not replace generation state"; }
 				destinations.push(destination.path);
 			}
-			if (!destinations.get(0).equals(self.anchor)) { throw "compiler generation anchor changed"; }
+			if (destinations.get(0) != self.anchor) { throw "compiler generation anchor changed"; }
 			string committed = PathTools.join(entry.path(), "committed.json");
 			var transaction = BtrccFilePublication("btrc-output-" + SHA256.digest(self.anchor), self.publicationTargets(destinations, committed), inputs, self.intent, requested, self);
 			publication = transaction;
@@ -1418,10 +1414,10 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 			var files = JSONValue.makeArray();
 			Vector<string> payloads = [];
 			Vector<int> modes = [];
-			for (int index = 0; index < requested.len; index++) {
+			for (int index = 0; index < requested.length; index++) {
 				string path = destinations.get(index);
 				var status = FileStatus(path);
-				int mode = status.isFile() ? status.mode & 07777 : 0644;
+				int mode = status.isFile() ? status.mode & 0o7777 : 0o644;
 				var row = JSONValue.makeObject();
 				row.set("path", JSONValue.makeString(path));
 				row.set("role", JSONValue.makeString(roles.get(index)));
@@ -1432,9 +1428,9 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 				modes.push(mode);
 			}
 			manifest.set("files", files);
-			while (payloads.len < targets.len - 1) { payloads.push(""); modes.push(0); }
+			while (payloads.length < targets.length - 1) { payloads.push(""); modes.push(0); }
 			string encoded = manifest.stringify() + "\n";
-			payloads.push(encoded); modes.push(0600);
+			payloads.push(encoded); modes.push(0o600);
 			var prepared = JSONValue.makeObject();
 			prepared.set("schema", JSONValue.makeInt(1));
 			prepared.set("anchor", JSONValue.makeString(self.anchor));
@@ -1448,10 +1444,10 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 			prepared.set("targets", rows);
 			/* Retention verifies the committed manifest last, after every
 			 * output: a manifest that already differs cannot be retained. */
-			bool committedCurrent = self.committedDigest.equals(SHA256.digest(encoded));
+			bool committedCurrent = self.committedDigest == SHA256.digest(encoded);
 			if (!committedCurrent || !transaction.retain(payloads, modes)) {
-				if (!lease.replaceRegularChildDurably("candidate.json", Bytes.fromString(encoded)).committed()) { throw "cannot durably stage compiler generation manifest"; }
-				if (!lease.replaceRegularChildDurably("intent.json", Bytes.fromString(prepared.stringify() + "\n")).committed()) { throw "cannot durably prepare compiler generation intent"; }
+				if (!lease.replaceRegularChildDurably("candidate.json", Bytes.fromString(encoded)).ok()) { throw "cannot durably stage compiler generation manifest"; }
+				if (!lease.replaceRegularChildDurably("intent.json", Bytes.fromString(prepared.stringify() + "\n")).ok()) { throw "cannot durably prepare compiler generation intent"; }
 				diagnostic = self.validate();
 				if (!diagnostic.isEmpty()) { throw diagnostic; }
 				transaction.publish(payloads, modes);
@@ -1489,11 +1485,11 @@ class BtrccPreparedOutputs {
 	private Vector<FeStagedFile> candidates = [];
 
 	public string prepare(Vector<string> destinations, Vector<string> contents) {
-		if (destinations.len != contents.len) { return "compiler output payload inventory is inconsistent"; }
-		for (int index = 0; index < destinations.len; index++) {
+		if (destinations.length != contents.length) { return "compiler output payload inventory is inconsistent"; }
+		for (int index = 0; index < destinations.length; index++) {
 			string path = destinations.get(index);
 			var previous = FileStatus(path);
-			int mode = previous.isFile() ? previous.mode & 07777 : 0644;
+			int mode = previous.isFile() ? previous.mode & 0o7777 : 0o644;
 			var candidate = FePackageFileStore().stage(path, contents.get(index), mode);
 			if (candidate == null) { return "cannot stage compiler output: " + path; }
 			self.candidates.push(candidate);
@@ -1504,8 +1500,8 @@ class BtrccPreparedOutputs {
 	public string publish() {
 		for candidate in self.candidates {
 			var published = candidate.publish();
-			if (!published.committed()) {
-				string state = published.mayHaveCommitted() ? "compiler output durability uncertain: " : "cannot publish compiler output: ";
+			if (!published.ok()) {
+				string state = published.isDurabilityUncertain() ? "compiler output durability uncertain: " : "cannot publish compiler output: ";
 				return state + published.error().path() + ": " + published.error().message();
 			}
 		}
@@ -1553,7 +1549,7 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 	private string key(string source, string grammar) {
 		/* Fixed-width digests frame arbitrary source and grammar bytes; one
 		 * compile asks with one grammar. */
-		if (self.grammarDigest.isEmpty() || !self.grammarText.equals(grammar)) {
+		if (self.grammarDigest.isEmpty() || self.grammarText != grammar) {
 			self.grammarText = grammar;
 			self.grammarDigest = SHA256.digest(grammar);
 		}
@@ -1589,16 +1585,16 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 		var lease = self.lease;
 		if (lease == null) { return null; }
 		var record = lease.readRegularChild(key + ".json", 8388608);
-		if (!record.ok() || !record.found() || !record.bytes().isNulFreeUtf8()) { return null; }
+		if (!record.ok() || !record.bytes().isNulFreeUtf8()) { return null; }
 		var manifest = JSONValue.parse(record.bytes().toString());
-		if (!manifest.isObject() || manifest.size() != 4 || !manifest.get("schema").isInt() || manifest.get("schema").asInt() != 1 || !manifest.get("key").isString() || !manifest.get("key").asString().equals(key) || !manifest.get("ranges").isArray() || !manifest.get("sha256").isString()) { return null; }
+		if (!manifest.isObject() || manifest.length != 4 || !manifest.get("schema").isInt() || manifest.get("schema").asInt() != 1 || !manifest.get("key").isString() || manifest.get("key").asString() != key || !manifest.get("ranges").isArray() || !manifest.get("sha256").isString()) { return null; }
 		var rows = manifest.get("ranges");
-		if (!SHA256.digest(rows.stringify()).equals(manifest.get("sha256").asString())) { return null; }
+		if (SHA256.digest(rows.stringify()) != manifest.get("sha256").asString()) { return null; }
 		Vector<FeDirectiveRange> ranges = [];
 		int previous = 0;
-		for (int index = 0; index < rows.size(); index++) {
+		for (int index = 0; index < rows.length; index++) {
 			var row = rows.at(index);
-			if (!row.isArray() || row.size() != 2 || !row.at(0).isInt() || !row.at(1).isInt()) { return null; }
+			if (!row.isArray() || row.length != 2 || !row.at(0).isInt() || !row.at(1).isInt()) { return null; }
 			int start = row.at(0).asInt();
 			int end = row.at(1).asInt();
 			if (start <= previous || end < start) { return null; }
@@ -1634,7 +1630,7 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 			manifest.set("ranges", rows);
 			manifest.set("sha256", JSONValue.makeString(SHA256.digest(rows.stringify())));
 			string content = manifest.stringify();
-			if (content.length() <= 8388608 && self.open(key)) {
+			if (content.length <= 8388608 && self.open(key)) {
 				var lease = self.lease;
 				if (lease != null) { lease.replaceRegularChildDurably(key + ".json", Bytes.fromString(content)); }
 			}
@@ -1651,7 +1647,7 @@ class BtrccCompilerIdentity {
 	class Vector<string> resources() { return ["language/grammar.ebnf", "stdlib/btrc.toml", "stdlib/btrc.lock", "stdlib/btrc.symbols"]; }
 
 	class bool digest(string value) {
-		if (value.length() != 64) { return false; }
+		if (value.length != 64) { return false; }
 		for (int index = 0; index < 64; index++) {
 			char ch = value[index];
 			if (!(ch >= '0' && ch <= '9') && !(ch >= 'a' && ch <= 'f')) { return false; }
@@ -1662,35 +1658,35 @@ class BtrccCompilerIdentity {
 	class string fromReceipt(string text, string binaryDigest, Map<string, string> resources) {
 		string fallback = BtrccCompilerIdentity.binaryIdentity(binaryDigest, resources);
 		Vector<string> lines = Strings.split(text, "\n");
-		if (lines.len != 11 || !lines.get(0).equals("btrc-compiler-build-v1")) { return fallback; }
+		if (lines.length != 11 || lines.get(0) != "btrc-compiler-build-v1") { return fallback; }
 		Vector<string> content = [];
 		for (int index = 0; index < 10; index++) { content.push(lines.get(index)); }
-		if (!lines.get(10).equals("sha256\t" + SHA256.digest(Strings.join(content, "\n")))) { return fallback; }
+		if (lines.get(10) != "sha256\t" + SHA256.digest(Strings.join(content, "\n"))) { return fallback; }
 		Vector<string> names = ["source", "c", "binary", "entry", "target"];
 		names.extend(BtrccCompilerIdentity.resources());
 		Map<string, string> fields = {};
-		for (int index = 0; index < names.len; index++) {
+		for (int index = 0; index < names.length; index++) {
 			Vector<string> row = Strings.split(lines.get(index + 1), "\t");
-			if (row.len != 2 || !row.get(0).equals(names.get(index))) { return fallback; }
+			if (row.length != 2 || row.get(0) != names.get(index)) { return fallback; }
 			fields.put(names.get(index), row.get(1));
 		}
 		string entry = fields.get("entry");
-		if (!entry.equals("src/compiler/btrc/BtrccMain.btrc") && !entry.equals("src/compiler/btrc/cli/MacOSMain.btrc") && !entry.equals("src/compiler/btrc/cli/WindowsMain.btrc")) { return fallback; }
+		if (entry != "src/compiler/btrc/BtrccMain.btrc" && entry != "src/compiler/btrc/cli/MacOSMain.btrc" && entry != "src/compiler/btrc/cli/WindowsMain.btrc") { return fallback; }
 		Vector<string> target = Strings.split(fields.get("target"), "-");
-		if (target.len < 2) { return fallback; }
+		if (target.length < 2) { return fallback; }
 		for part in target {
 			if (part.isEmpty()) { return fallback; }
-			for (int index = 0; index < part.length(); index++) {
+			for (int index = 0; index < part.length; index++) {
 				char ch = part[index];
 				if (!(ch >= 'a' && ch <= 'z') && !(ch >= '0' && ch <= '9') && ch != '_') { return fallback; }
 			}
 		}
 		for name in names {
-			if (!name.equals("entry") && !name.equals("target") && !BtrccCompilerIdentity.digest(fields.get(name))) { return fallback; }
+			if (name != "entry" && name != "target" && !BtrccCompilerIdentity.digest(fields.get(name))) { return fallback; }
 		}
-		if (!fields.get("binary").equals(binaryDigest)) { return fallback; }
+		if (fields.get("binary") != binaryDigest) { return fallback; }
 		for name in BtrccCompilerIdentity.resources() {
-			if (!resources.has(name) || !fields.get(name).equals(resources.get(name))) { return fallback; }
+			if (!resources.has(name) || fields.get(name) != resources.get(name)) { return fallback; }
 		}
 		return "source:" + fields.get("source");
 	}
@@ -1700,8 +1696,8 @@ class BtrccCompilerIdentity {
 		digest.appendText("btrc-compiler-resources-v1\n");
 		for name in BtrccCompilerIdentity.resources() {
 			string value = resources.has(name) ? resources.get(name) : "";
-			digest.appendText(Strings.fromInt(name.length()) + ":" + name);
-			digest.appendText(Strings.fromInt(value.length()) + ":" + value);
+			digest.appendText(Strings.fromInt(name.length) + ":" + name);
+			digest.appendText(Strings.fromInt(value.length) + ":" + value);
 		}
 		return "binary:" + binaryDigest + ":" + digest.finish();
 	}
@@ -1729,7 +1725,7 @@ class BtrccCompilerIdentity {
 	class string moduleKey(string compiler, string identity) {
 		var digest = SHA256();
 		digest.appendText("btrc-module-cache-v1\n");
-		for value in [compiler, identity] { digest.appendText(Strings.fromInt(value.length()) + ":" + value); }
+		for value in [compiler, identity] { digest.appendText(Strings.fromInt(value.length) + ":" + value); }
 		return digest.finish();
 	}
 }
@@ -1771,7 +1767,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		while (true) {
 			if (FileSystem.exists(PathTools.join(directory, "btrc.toml"))) { return PathTools.join(directory, "build/btrc/modules-v1"); }
 			string parent = PathTools.dirname(directory);
-			if (parent.equals(directory)) { break; }
+			if (parent == directory) { break; }
 			directory = parent;
 		}
 		return PathTools.join(start, "build/btrc/modules-v1");
@@ -1835,12 +1831,12 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 	private string? readPayload(ExclusiveFileLease lease, string name, int slot, string digest, Vector<int> remaining) {
 		if (remaining.get(0) < 0) { return null; }
 		var payload = lease.readRegularChild(name, remaining.get(0));
-		if (!payload.ok() || !payload.found()) { return null; }
+		if (!payload.ok()) { return null; }
 		var bytes = payload.bytes();
 		if (!bytes.isNulFreeUtf8()) { return null; }
 		string content = bytes.toString();
-		if (!self.payloadDigest(slot, content).equals(digest)) { return null; }
-		remaining.set(0, remaining.get(0) - bytes.length());
+		if (self.payloadDigest(slot, content) != digest) { return null; }
+		remaining.set(0, remaining.get(0) - bytes.length);
 		return content;
 	}
 
@@ -1850,24 +1846,24 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		var lease = self.lease;
 		if (lease == null) { return null; }
 		var record = lease.readRegularChild("manifest.json", 67108864);
-		if (!record.ok() || !record.found() || !record.bytes().isNulFreeUtf8()) { return null; }
+		if (!record.ok() || !record.bytes().isNulFreeUtf8()) { return null; }
 		var manifest = JSONValue.parse(record.bytes().toString());
-		if (!manifest.isObject() || manifest.size() != 5 || !manifest.get("schema").isInt() || manifest.get("schema").asInt() != 2 || !manifest.get("identity").isString() || !manifest.get("identity").asString().equals(self.key(identity)) || !manifest.get("hashes").isArray() || !manifest.get("units").isArray() || !manifest.get("diagnostic").isString()) { return null; }
+		if (!manifest.isObject() || manifest.length != 5 || !manifest.get("schema").isInt() || manifest.get("schema").asInt() != 2 || !manifest.get("identity").isString() || manifest.get("identity").asString() != self.key(identity) || !manifest.get("hashes").isArray() || !manifest.get("units").isArray() || !manifest.get("diagnostic").isString()) { return null; }
 		var hashes = manifest.get("hashes");
 		var references = manifest.get("units");
-		if (hashes.size() < 2 || references.size() != hashes.size()) { return null; }
+		if (hashes.length < 2 || references.length != hashes.length) { return null; }
 		Vector<string> payloads = [];
 		Vector<int> remaining = [536870912];
-		for (int index = 0; index < hashes.size(); index++) {
-			if (!hashes.at(index).isString() || hashes.at(index).asString().length() != 64 || !references.at(index).isString()) { return null; }
+		for (int index = 0; index < hashes.length; index++) {
+			if (!hashes.at(index).isString() || hashes.at(index).asString().length != 64 || !references.at(index).isString()) { return null; }
 			bool referenced = !references.at(index).asString().isEmpty();
-			if (referenced && (index == 0 || index == hashes.size() - 1)) { return null; }
+			if (referenced && (index == 0 || index == hashes.length - 1)) { return null; }
 			string? content = referenced ? "" : self.readPayload(lease, f"part-{index}", index, hashes.at(index).asString(), remaining);
 			if (content == null) { return null; }
 			payloads.push(content);
 		}
 		/* Referenced units are read under their own entries' leases. */
-		for (int index = 0; index < hashes.size(); index++) {
+		for (int index = 0; index < hashes.length; index++) {
 			string reference = references.at(index).asString();
 			if (reference.isEmpty()) { continue; }
 			string? content = null;
@@ -1875,22 +1871,22 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 				var unitLease = self.lease;
 				if (unitLease != null) {
 					var module = self.readModuleUnit(reference, unitLease);
-					if (module != null && module.text.length() <= remaining.get(0) && self.payloadDigest(index, module.text).equals(hashes.at(index).asString())) {
+					if (module != null && module.text.length <= remaining.get(0) && self.payloadDigest(index, module.text) == hashes.at(index).asString()) {
 						content = module.text;
-						remaining.set(0, remaining.get(0) - module.text.length());
+						remaining.set(0, remaining.get(0) - module.text.length);
 					}
 				}
 			}
 			if (content == null) { return null; }
 			payloads.set(index, content);
 		}
-		string planText = payloads.get(payloads.len - 1);
+		string planText = payloads.get(payloads.length - 1);
 		var plan = JSONValue.parse(planText);
 		if (!plan.isObject() || !plan.get("schema").isInt()) { return null; }
-		int count = payloads.len - 2;
+		int count = payloads.length - 2;
 		var emitted = plan.get("emitted-units");
 		if (count == 0 && plan.has("emitted-units")) { return null; }
-		if (count > 0 && (self.unitsPrefix.isEmpty() || !emitted.isArray() || emitted.size() != count)) { return null; }
+		if (count > 0 && (self.unitsPrefix.isEmpty() || !emitted.isArray() || emitted.length != count)) { return null; }
 		var result = BtrccCompilationResult(true, payloads.get(0), manifest.get("diagnostic").asString(), planText);
 		Vector<string>? paths = FeNativeLinkPlan.cachedUnitPaths(plan, self.unitsPrefix, count);
 		if (paths == null) { return null; }
@@ -1921,7 +1917,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		for unit in result.units { payloads.push(unit); }
 		payloads.push(result.linkPlan);
 		long long total = 0LL;
-		for payload in payloads { total = total + (long long)payload.length(); }
+		for payload in payloads { total = total + (long long)payload.length; }
 		if (total > 536870912LL) { return; }
 		var manifest = JSONValue.makeObject();
 		manifest.set("schema", JSONValue.makeInt(2));
@@ -1931,17 +1927,17 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		var references = JSONValue.makeArray();
 		/* Readers hold the same lease. A failed overwrite cannot advertise an
 		 * old manifest over a partial replacement generation. */
-		if (!lease.removeRegularChildDurably("manifest.json").committed()) { return; }
-		for (int index = 0; index < payloads.len; index++) {
+		if (!lease.removeRegularChildDurably("manifest.json").ok()) { return; }
+		for (int index = 0; index < payloads.length; index++) {
 			string payload = payloads.get(index);
 			hashes.push(JSONValue.makeString(self.payloadDigest(index, payload)));
 			/* A unit the module-unit store holds is read from there; a stale
 			 * or missing entry only makes the generation a miss. */
 			int unit = index - 1;
-			string reference = unit >= 0 && unit < result.units.len && unit < result.unitKeys.len ? result.unitKeys.get(unit) : "";
+			string reference = unit >= 0 && unit < result.units.length && unit < result.unitKeys.length ? result.unitKeys.get(unit) : "";
 			references.push(JSONValue.makeString(reference));
 			if (!reference.isEmpty()) { continue; }
-			if (!lease.replaceRegularChildDurably(f"part-{index}", Bytes.fromString(payload)).committed()) { return; }
+			if (!lease.replaceRegularChildDurably(f"part-{index}", Bytes.fromString(payload)).ok()) { return; }
 		}
 		manifest.set("hashes", hashes);
 		manifest.set("units", references);
@@ -1959,23 +1955,23 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 	private BtrccModuleUnitPayload? readModuleUnit(string identity, ExclusiveFileLease lease) {
 		string key = self.key(identity, true);
 		string prefix = "btrc-module-cache-entry-v2\n" + key + "\n";
-		var stored = lease.readRegularChild("record.txt", 536870912 + prefix.length() + 260);
-		if (!stored.ok() || !stored.found() || !stored.bytes().isNulFreeUtf8()) { return null; }
+		var stored = lease.readRegularChild("record.txt", 536870912 + prefix.length + 260);
+		if (!stored.ok() || !stored.bytes().isNulFreeUtf8()) { return null; }
 		string framed = stored.bytes().toString();
 		bool bundle = framed.startsWith(prefix);
 		if (!bundle) { prefix = "btrc-module-cache-entry-v1\n" + key + "\n"; }
 		if (!framed.startsWith(prefix)) { return null; }
-		framed = framed.substring(prefix.length(), framed.length() - prefix.length());
+		framed = framed.substring(prefix.length, framed.length - prefix.length);
 		int newline = framed.indexOf("\n");
-		if (newline < 0 || newline == framed.length() - 1) { return null; }
+		if (newline < 0 || newline == framed.length - 1) { return null; }
 		Vector<string> hashes = Strings.split(framed.substring(0, newline), " ");
-		if (hashes.len != (bundle ? 4 : 2)) { return null; }
-		string record = framed.substring(newline + 1, framed.length() - newline - 1);
-		if (!self.payloadDigest(-1, record).equals(hashes.get(0))) { return null; }
-		Vector<int> remaining = [536870912 - record.length()];
+		if (hashes.length != (bundle ? 4 : 2)) { return null; }
+		string record = framed.substring(newline + 1, framed.length - newline - 1);
+		if (self.payloadDigest(-1, record) != hashes.get(0)) { return null; }
+		Vector<int> remaining = [536870912 - record.length];
 		Vector<string> names = bundle ? ["unit.c", "interface.header", "link-plan.json"] : ["unit.c"];
 		Vector<string> contents = [record];
-		for (int index = 0; index < names.len; index++) {
+		for (int index = 0; index < names.length; index++) {
 			string? content = self.readPayload(lease, names.get(index), -2 - index, hashes.get(index + 1), remaining);
 			if (content == null) { return null; }
 			contents.push(content);
@@ -2013,14 +2009,14 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		}
 		long long size = 0LL;
 		Vector<string> hashes = [];
-		for (int index = 0; index < contents.len; index++) {
+		for (int index = 0; index < contents.length; index++) {
 			string content = contents.get(index);
-			size = size + (long long)content.length();
+			size = size + (long long)content.length;
 			if (size > 536870912LL || !Bytes.fromString(content).isNulFreeUtf8()) { return; }
 			hashes.push(self.payloadDigest(-1 - index, content));
 		}
-		for (int index = 0; index < names.len; index++) {
-			if (!lease.replaceRegularChildDurably(names.get(index), Bytes.fromString(contents.get(index + 1))).committed()) { return; }
+		for (int index = 0; index < names.length; index++) {
+			if (!lease.replaceRegularChildDurably(names.get(index), Bytes.fromString(contents.get(index + 1))).ok()) { return; }
 		}
 		string version = bundle ? "btrc-module-cache-entry-v2\n" : "btrc-module-cache-entry-v1\n";
 		string framed = version + self.key(identity, true) + "\n" + Strings.join(hashes, " ") + "\n" + payload.record;
@@ -2168,12 +2164,12 @@ class BtrccDriver {
 		}
 		/* Warnings never change the exit status. */
 		if (!result.diagnostic.isEmpty()) { fprintf(stderr, "%s\n", result.diagnostic); }
-		if (result.unitPaths.len != result.units.len) { return self.fail("translation-unit output inventory is inconsistent"); }
+		if (result.unitPaths.length != result.units.length) { return self.fail("translation-unit output inventory is inconsistent"); }
 		Vector<string> outputPaths = [];
 		Vector<string> contents = [];
 		Vector<string> roles = [];
 		if (!options.outputPath.isEmpty()) { outputPaths.push(options.outputPath); contents.push(result.output); roles.push("primary"); }
-		for (int index = 0; index < result.unitPaths.len; index++) { outputPaths.push(result.unitPaths.get(index)); contents.push(result.units.get(index)); roles.push("secondary"); }
+		for (int index = 0; index < result.unitPaths.length; index++) { outputPaths.push(result.unitPaths.get(index)); contents.push(result.units.get(index)); roles.push("secondary"); }
 		if (!options.linkPlanPath.isEmpty()) { outputPaths.push(options.linkPlanPath); contents.push(result.linkPlan); roles.push("link-plan"); }
 		string sourceDiagnostic = self.sourceFiles.validateInputs();
 		if (!sourceDiagnostic.isEmpty()) { return self.fail(sourceDiagnostic); }

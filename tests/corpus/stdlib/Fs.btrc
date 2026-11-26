@@ -1,32 +1,32 @@
 /* Filesystem: PathTools path math + a real temp-dir write/read/exists/cleanup
  * round-trip through the FileSystem facade. */
-import Library.FileSystem;
-import Library.Platform;
+import Library.System.FileSystem;
+import Library.System.Platform;
 
 #include <assert.h>
 #include <string.h>
 
 int main() {
 	/* PathTools — pure path manipulation */
-	assert(PathTools.basename("/a/b/c.txt").equals("c.txt"));
-	assert(PathTools.dirname("/a/b/c.txt").equals("/a/b"));
+	assert(PathTools.basename("/a/b/c.txt") == "c.txt");
+	assert(PathTools.dirname("/a/b/c.txt") == "/a/b");
 #if defined(_WIN32)
 	/* Windows joins with a backslash, and its current directory is drive- or
 	 * UNC-absolute and may spell short (8.3) names the canonical path expands. */
-	assert(PathTools.join("/a", "b").equals("/a\\b"));
-	assert(PathTools.join("/a/", "b").equals("/a/b"));   /* no double slash */
+	assert(PathTools.join("/a", "b") == "/a\\b");
+	assert(PathTools.join("/a/", "b") == "/a/b");   /* no double slash */
 	assert(PathTools.isAbsolute(Platform.currentDirectory()));
-	if (!PathTools.absolute(".").equals(FileSystem.realPath(Platform.currentDirectory()))) {
+	if (PathTools.absolute(".") != FileSystem.realPath(Platform.currentDirectory())) {
 		fprintf(stderr, "current directory: [%s]; real path: [%s]; dot real path: [%s]; dot absolute: [%s]\n", Platform.currentDirectory(), FileSystem.realPath(Platform.currentDirectory()), FileSystem.realPath("."), PathTools.absolute("."));
 	}
-	assert(PathTools.absolute(".").equals(FileSystem.realPath(Platform.currentDirectory())));
-	assert(FileSystem.absolutePath(".").equals(FileSystem.realPath(Platform.currentDirectory())));
+	assert(PathTools.absolute(".") == FileSystem.realPath(Platform.currentDirectory()));
+	assert(FileSystem.absolutePath(".") == FileSystem.realPath(Platform.currentDirectory()));
 #else
-	assert(PathTools.join("/a", "b").equals("/a/b"));
-	assert(PathTools.join("/a/", "b").equals("/a/b"));   /* no double slash */
+	assert(PathTools.join("/a", "b") == "/a/b");
+	assert(PathTools.join("/a/", "b") == "/a/b");   /* no double slash */
 	assert(Platform.currentDirectory().startsWith("/"));
-	assert(PathTools.absolute(".").equals(Platform.currentDirectory()));
-	assert(FileSystem.absolutePath(".").equals(Platform.currentDirectory()));
+	assert(PathTools.absolute(".") == Platform.currentDirectory());
+	assert(FileSystem.absolutePath(".") == Platform.currentDirectory());
 #endif
 
 	/* status of well-known paths */
@@ -45,17 +45,17 @@ int main() {
 	string f = PathTools.join(dir, "data.txt");
 	FileSystem.writeText(f, "hello fs");
 	assert(FileSystem.exists(f) && FileSystem.isFile(f));
-	assert(FileSystem.readText(f).equals("hello fs"));
+	assert(FileSystem.readText(f) == "hello fs");
 
 	string nested = PathTools.join(dir, "nested dir/child");
 	assert(FileSystem.mkdirp(nested) == 0);
 	assert(FileSystem.isDir(nested));
 	var parent = PathTools.absolute(PathTools.join(nested, ".."));
 	var expectedParent = PathTools.absolute(PathTools.join(dir, "nested dir"));
-	assert(parent.equals(expectedParent));
+	assert(parent == expectedParent);
 	string leadingDash = PathTools.join(nested, "-literal");
 	FileSystem.writeText(leadingDash, "dash");
-	assert(FileSystem.readText(leadingDash).equals("dash"));
+	assert(FileSystem.readText(leadingDash) == "dash");
 	string outside = FileSystem.tempDir("btrc_fs_outside");
 	assert(!outside.isEmpty());
 	string outsideMarker = PathTools.join(outside, "must-survive");
@@ -85,14 +85,14 @@ int main() {
 	int rootLength = PathTools.rootLengthFor(dir, windows);
 	assert(rootLength > 0);
 	int topEnd = rootLength;
-	while (topEnd < dir.length() && !PathTools.isSeparatorFor(dir[topEnd], windows)) { topEnd++; }
+	while (topEnd < dir.length && !PathTools.isSeparatorFor(dir[topEnd], windows)) { topEnd++; }
 	assert(topEnd > rootLength);
 	string topLevel = dir.substring(0, topEnd);
 	assert(FileSystem.isDir(topLevel));
 	assert(FileSystem.removeRecursive(PathTools.join(topLevel, "..")) != 0);
 	assert(FileSystem.removeRecursive(dir) == 0);
 	assert(!FileSystem.exists(dir));
-	assert(FileSystem.readText(outsideMarker).equals("safe"));
+	assert(FileSystem.readText(outsideMarker) == "safe");
 	assert(FileSystem.removeRecursive(outside) == 0);
 
 	print("PASS: test_stdlib_fs");

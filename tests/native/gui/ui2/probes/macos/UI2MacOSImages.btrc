@@ -1,8 +1,8 @@
-import Library.BackgroundJobs.NativeWorker;
-import Library.Image;
-import Library.Callback;
-import Library.GUI.MacOS.MacOSImageHandle;
-import Library.GUI.MacOS.MacOSImageView;
+import Library.System.Concurrency.NativeWorker;
+import Library.Media.Image;
+import Library.Interop.Callback;
+import Library.UI.Native.MacOS.MacOSImageHandle;
+import Library.UI.Native.MacOS.MacOSImageView;
 
 #include "../../ImageCloseWorker.btrc"
 #include <stdio.h>

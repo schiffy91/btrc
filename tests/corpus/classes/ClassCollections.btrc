@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -25,7 +23,7 @@ int main() {
 	Registry r = Registry();
 	r.add("alice", 90);
 	r.add("bob", 85);
-	assert(r.names.len == 2);
+	assert(r.names.length == 2);
 	assert(r.total() == 175);
 
 	print("PASS: test_class_collections");

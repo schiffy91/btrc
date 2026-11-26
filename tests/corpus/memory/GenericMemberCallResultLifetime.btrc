@@ -70,7 +70,7 @@ class GenericCalls<T> {
 			assert(item.id == 60);
 			throw "expected";
 		} catch (string error) {
-			assert(error.equals("expected"));
+			assert(error == "expected");
 		}
 	}
 
@@ -78,7 +78,7 @@ class GenericCalls<T> {
 		try {
 			throwWith(self.factory.make(70));
 		} catch (string error) {
-			assert(error.equals("expected"));
+			assert(error == "expected");
 		}
 	}
 }
@@ -113,7 +113,7 @@ int main() {
 	try {
 		throwWith(factory.make(3));
 	} catch (string error) {
-		assert(error.equals("expected"));
+		assert(error == "expected");
 	}
 	assert(liveItems == 0);
 

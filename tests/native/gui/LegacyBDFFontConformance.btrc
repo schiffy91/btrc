@@ -1,4 +1,4 @@
-import Library.GUI.FreeType;
+import Library.UI.Fonts;
 
 int main(int argc, char** argv) {
 	if (argc != 2) { return 2; }

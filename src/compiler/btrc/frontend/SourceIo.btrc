@@ -1,14 +1,11 @@
 /* Bounded source filesystem, path, and decoding owners. */
 
-import Library.Bytes;
-import Library.Digest.SHA256;
-import Library.FileSystem;
-import Library.FileSystem.FileSystemHandles;
-import Library.Map;
-import Library.IO;
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+import Library.Crypto.Hash.SHA256;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
+import Library.Core.Text.Strings;
 
 import ./Models.btrc;
 
@@ -51,7 +48,7 @@ class FeSourcePathPolicy {
 	public bool isSeparatorFor(char value, bool windows) { return value == '/' || (windows && value == '\\'); }
 
 	public bool hasDriveFor(string path, bool windows) {
-		if (!windows || path == null || path.length() < 2) { return false; }
+		if (!windows || path == null || path.length < 2) { return false; }
 		char drive = path[0];
 		return ((drive >= 'A' && drive <= 'Z') || (drive >= 'a' && drive <= 'z')) && path[1] == ':';
 	}
@@ -60,9 +57,9 @@ class FeSourcePathPolicy {
 		if (path == null || path.isEmpty()) { return false; }
 		if (!windows) { return path[0] == '/'; }
 		if (self.hasDriveFor(path, true)) {
-			return path.length() >= 3 && self.isSeparatorFor(path[2], true);
+			return path.length >= 3 && self.isSeparatorFor(path[2], true);
 		}
-		return path.length() >= 2 && self.isSeparatorFor(path[0], true) && self.isSeparatorFor(path[1], true);
+		return path.length >= 2 && self.isSeparatorFor(path[0], true) && self.isSeparatorFor(path[1], true);
 	}
 
 	public bool isRootRelativeFor(string path, bool windows) { return windows && path != null && !path.isEmpty() && self.isSeparatorFor(path[0], true) && !self.isAbsoluteFor(path, true); }
@@ -84,8 +81,8 @@ class FeSourcePathPolicy {
 		}
 		if (self.hasDriveFor(input, windows)) {
 			string drive = input.substring(0, 2);
-			string suffix = input.substring(2, input.length() - 2);
-			if (self.hasDriveFor(cwd, true) && cwd.substring(0, 2).toLower().equals(drive.toLower())) {
+			string suffix = input.substring(2, input.length - 2);
+			if (self.hasDriveFor(cwd, true) && cwd.substring(0, 2).toLower() == drive.toLower()) {
 				return cwd + "/" + suffix;
 			}
 			return drive + "/" + suffix;
@@ -97,20 +94,20 @@ class FeSourcePathPolicy {
 
 	public string normalizeAbsoluteFor(string path, string current, bool windows) {
 		string composed = self.composeFor(path, current, windows);
-		bool driveRoot = self.hasDriveFor(composed, windows) && composed.length() >= 3 && composed[2] == '/';
+		bool driveRoot = self.hasDriveFor(composed, windows) && composed.length >= 3 && composed[2] == '/';
 		bool uncRoot = windows && composed.startsWith("//");
 		bool posixRoot = !windows && composed.startsWith("/");
 		int start = driveRoot ? 3 : (uncRoot ? 2 : (posixRoot ? 1 : 0));
 		int floor = uncRoot ? 2 : 0;
-		Vector<string> parts = Strings.split(composed.substring(start, composed.length() - start), "/");
+		Vector<string> parts = Strings.split(composed.substring(start, composed.length - start), "/");
 		Vector<string> stack = [];
 		int i = 0;
-		while (i < parts.len) {
+		while (i < parts.length) {
 			string segment = parts.get(i);
-			if (segment.isEmpty() || segment.equals(".")) {
+			if (segment.isEmpty() || segment == ".") {
 				/* Empty and current-directory components have no path identity. */
-			} else if (segment.equals("..")) {
-				if (stack.len > floor) { stack.pop(); }
+			} else if (segment == "..") {
+				if (stack.length > floor) { stack.pop(); }
 			} else {
 				stack.push(segment);
 			}
@@ -118,7 +115,7 @@ class FeSourcePathPolicy {
 		}
 		string out = driveRoot ? composed.substring(0, 3) : (uncRoot ? "//" : (posixRoot ? "/" : ""));
 		int index = 0;
-		while (index < stack.len) {
+		while (index < stack.length) {
 			if (!out.isEmpty() && !out.endsWith("/")) { out = out + "/"; }
 			out = out + stack.get(index);
 			index++;
@@ -164,7 +161,7 @@ class FeUtf8SourceDecoder {
 	private bool continuation(int value) { return value >= 128 && value <= 191; }
 
 	private bool validAt(Bytes data, int index, int width) {
-		if (index + width > data.len) { return false; }
+		if (index + width > data.length) { return false; }
 		int lead = data.get(index);
 		int second = data.get(index + 1);
 		if (!self.continuation(second)) { return false; }
@@ -196,7 +193,7 @@ class FeUtf8SourceDecoder {
 	/* Validate over the buffer in a word scan and copy CR-separated runs via
 	 * memchr/memcpy; only malformed inputs fall back to bytewise reporting. */
 	public string decode(Bytes data, string path) {
-		int length = data.len;
+		int length = data.length;
 		int index = 0;
 		if (length >= 3 && data.get(0) == 239 && data.get(1) == 187 && data.get(2) == 191) {
 			index = 3;
@@ -267,11 +264,12 @@ class FeSourceReadIdentity {
 	public string validate(Map<string, string>? memo = null) {
 		var current = FileSystem.inspectExact(self.canonical);
 		if (!current.ok() || !self.sameVersion(current.value())) { return "source input changed after read: " + self.path; }
-		Map<string, string> directories = memo == null ? new Map<string, string>() : memo;
+		Map<string, string> directories = {};
+		if (memo != null) { directories = memo; }
 		string parent = PathTools.dirname(self.path);
 		if (!directories.has(parent)) { directories.put(parent, PathTools.absolute(parent)); }
-		if (PathTools.join(directories.get(parent), PathTools.basename(self.path)).equals(self.canonical)) { return ""; }
-		if (!PathTools.absolute(self.path).equals(self.canonical)) { return "source input changed after read: " + self.path; }
+		if (PathTools.join(directories.get(parent), PathTools.basename(self.path)) == self.canonical) { return ""; }
+		if (PathTools.absolute(self.path) != self.canonical) { return "source input changed after read: " + self.path; }
 		return "";
 	}
 
@@ -288,7 +286,7 @@ class FeSourceReadIdentity {
 	class bool immutableStoreFile(string canonical) {
 		string store = Environment.get("NIX_STORE_DIR", "");
 		if (store.isEmpty()) { store = "/nix/store"; }
-		while (store.endsWith("/")) { store = store.substring(0, store.length() - 1); }
+		while (store.endsWith("/")) { store = store.substring(0, store.length - 1); }
 		return canonical.startsWith(store + "/");
 	}
 }
@@ -457,7 +455,7 @@ class FeSourceDirectoryScanner {
 
 	private bool matchesSuffix(string name, Vector<string> suffixes) {
 		int index = 0;
-		while (index < suffixes.len) {
+		while (index < suffixes.length) {
 			if (name.endsWith(suffixes.get(index))) { return true; }
 			index++;
 		}

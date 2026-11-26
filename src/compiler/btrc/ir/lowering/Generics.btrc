@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 import ../../analyzer/Models.btrc;
 import ../../analyzer/Types.btrc;
@@ -103,12 +101,12 @@ class GenericLowerer {
 				if (method != null) {
 					Map<string, Node> substitutions = {};
 					int classIndex = 0;
-					while (classIndex < concreteOwner.genericParams().len && classIndex < instance.classArgs.len) {
+					while (classIndex < concreteOwner.genericParams().length && classIndex < instance.classArgs.length) {
 						substitutions.put(concreteOwner.genericParams().get(classIndex), instance.classArgs.get(classIndex));
 						classIndex = classIndex + 1;
 					}
 					int methodIndex = 0;
-					while (methodIndex < method.genericParams().len && methodIndex < instance.methodArgs.len) {
+					while (methodIndex < method.genericParams().length && methodIndex < instance.methodArgs.length) {
 						substitutions.put(method.genericParams().get(methodIndex), instance.methodArgs.get(methodIndex));
 						methodIndex = methodIndex + 1;
 					}

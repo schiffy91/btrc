@@ -1,8 +1,5 @@
-import Library.Callback;
-import Library.Timer;
-import Library.GUI;
-import Library.Math;
-import Library.Vector;
+import Library.Interop.Callback;
+import Library.UI.Native;
 
 #include <assert.h>
 #include <string.h>
@@ -64,10 +61,10 @@ int main(int argc, char** argv) {
 		Vector<ICallbackRegistration> pending = [];
 		for (int index = 0; index < 4; index++) { pending.push(GUI.postAfter(3600.0, DelayedWork(window, 0))); }
 		bool rejected = false;
-		try { GUI.postAfter(0.0, DelayedWork(window, 0)); } catch (string error) { rejected = error.equals("Application work capacity exceeded"); }
+		try { GUI.postAfter(0.0, DelayedWork(window, 0)); } catch (string error) { rejected = error == "Application work capacity exceeded"; }
 		assert(rejected && destroyed == 1);
 		rejected = false;
-		try { GUI.post(DelayedWork(window, 0)); } catch (string error) { rejected = error.equals("Application work capacity exceeded"); }
+		try { GUI.post(DelayedWork(window, 0)); } catch (string error) { rejected = error == "Application work capacity exceeded"; }
 		assert(rejected && destroyed == 2);
 		assert(pending.get(0).cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		GUI.post(DelayedWork(window, 0));
@@ -94,7 +91,7 @@ int main(int argc, char** argv) {
 	assert(delivered == 0);
 	bool failed = false;
 	try { if (closeBeforeRun) { GUI.close(); } else { GUI.run(); } }
-	catch (string error) { assert(failure && error.equals("Expected delayed work failure")); failed = true; }
+	catch (string error) { assert(failure && error == "Expected delayed work failure"); failed = true; }
 	assert(failed == failure);
 	assert(delivered == expectedDelivered && destroyed == expectedDestroyed);
 	assert(!window.isOpen() && !root.isOpen() && !button.isOpen());

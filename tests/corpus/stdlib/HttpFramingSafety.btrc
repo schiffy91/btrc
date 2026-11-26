@@ -1,12 +1,10 @@
 /* Hermetic HTTP/1.1 framing, validation, and binary-body regressions. */
-import Library.Bytes;
-import Library.HTTP.HTTPClient;
-import Library.HTTP.HTTPFraming;
-import Library.HTTP.HTTPUrl;
-import Library.HTTP.HTTPServer;
-import Library.HTTP.HTTPRequest;
-import Library.Strings;
-import Library.Vector;
+import Library.Net.HTTP.HTTPClient;
+import Library.Net.HTTP.HTTPFraming;
+import Library.Net.HTTP.HTTPUrl;
+import Library.Net.HTTP.HTTPServer;
+import Library.Net.HTTP.HTTPRequest;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 
@@ -15,15 +13,15 @@ int main() {
 
 	HTTPRequest clamped = server.parse("POST /one HTTP/1.1\r\nHost: local\r\nContent-Length: 5\r\n\r\nhelloEXTRA");
 	assert(clamped.valid);
-	assert(clamped.body.equals("hello"));
-	assert(clamped.bodyBytes.length() == 5);
+	assert(clamped.body == "hello");
+	assert(clamped.bodyBytes.length == 5);
 
 	HTTPRequest unframed = server.parse("POST /two HTTP/1.1\r\nHost: local\r\n\r\nnot-a-request-body");
 	assert(unframed.valid);
 	assert(unframed.body.isEmpty());
 
 	HTTPRequest sameLengths = server.parse("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3, 3\r\n\r\nabc");
-	assert(sameLengths.valid && sameLengths.body.equals("abc"));
+	assert(sameLengths.valid && sameLengths.body == "abc");
 
 	assert(!server.parse("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 4\r\n\r\nabc").valid);
 	assert(!server.parse("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3x\r\n\r\nabc").valid);
@@ -42,7 +40,7 @@ int main() {
 
 	HTTPRequest chunked = server.parse("POST /chunk HTTP/1.1\r\nHost: local\r\nTransfer-Encoding: Chunked\r\n\r\n" + "3;name=value\r\nabc\r\n0;done=yes\r\nX-Trailer: yes\r\n\r\nEXTRA");
 	assert(chunked.valid);
-	assert(chunked.body.equals("abc"));
+	assert(chunked.body == "abc");
 	assert(!server.parse("POST / HTTP/1.1\r\nHost: local\r\nTransfer-Encoding: chunked\r\n\r\n" + "5\r\nabc\r\n0\r\n\r\n").valid);
 	assert(!server.parse("POST / HTTP/1.1\r\nHost: local\r\nTransfer-Encoding: chunked\r\n\r\n" + "80000000\r\n").valid);
 	assert(!server.parse("POST / HTTP/1.1\r\nHost: local\r\nTransfer-Encoding: chunked\r\n\r\n" + "0\r\nContent-Length: 5\r\n\r\n").valid);
@@ -54,7 +52,7 @@ int main() {
 	binary.appendRaw("\r\n0\r\n\r\n", 7);
 	HTTPRequest binaryRequest = server.parseBytes(binary);
 	assert(binaryRequest.valid);
-	assert(binaryRequest.bodyBytes.length() == 3);
+	assert(binaryRequest.bodyBytes.length == 3);
 	assert(binaryRequest.bodyBytes.get(0) == 65);
 	assert(binaryRequest.bodyBytes.get(1) == 0);
 	assert(binaryRequest.bodyBytes.get(2) == 66);
@@ -63,7 +61,7 @@ int main() {
 	server.maxBodyBytes = 2;
 	assert(!server.parse("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc").valid);
 
-	assert(HTTPUrl.decode("a%00b").equals("a%00b"));
+	assert(HTTPUrl.decode("a%00b") == "a%00b");
 	string fakeChunked = "GET / HTTP/1.1\r\nTransfer-Encoding: notchunked\r\n\r\n";
 	int fakeHeaderEnd = Strings.find(fakeChunked, "\r\n\r\n", 0);
 	assert(HTTPFraming.transferEncoding(fakeChunked.substring(0, fakeHeaderEnd)) != 1);

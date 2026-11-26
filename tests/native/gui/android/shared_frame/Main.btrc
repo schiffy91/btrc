@@ -1,10 +1,9 @@
-import Library.Callback;
-import Library.Console;
-import Library.FileSystem;
-import Library.GUI;
-import Library.GUI.SharedFrameView;
-import Library.Platform;
-import Library.Timer;
+import Library.Interop.Callback;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.UI.Native;
+import Library.UI.Native.SharedFrameView;
+import Library.System.Platform;
 
 class AwaitCapture implements IApplicationWork {
 	private long long deadline = MonotonicClock.deadlineAfter(30000);

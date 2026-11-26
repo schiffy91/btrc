@@ -1,8 +1,7 @@
 /* FileSystem.mkdir (single, non-recursive), FileSystem.chmod, Directory.entries
  * over a populated dir (excluding '.'/'..'), and FileSystem.realPath of a
  * created file. Hermetic: everything under a fresh temp dir, removed at the end. */
-import Library.FileSystem;
-import Library.Vector;
+import Library.System.FileSystem;
 
 #include <assert.h>
 
@@ -12,7 +11,7 @@ int main() {
 
 	// mkdir a single subdirectory (mode 0755 == 493) returns 0 on success.
 	string sub = PathTools.join(dir, "sub");
-	assert(FileSystem.mkdir(sub, 493) == 0);
+	assert(FileSystem.mkdir(sub, 0o755) == 0);
 	assert(FileSystem.isDir(sub));
 
 	// Put one file inside it.
@@ -23,13 +22,13 @@ int main() {
 	// Directory.entries lists exactly the one file, never '.'/'..'.
 	Directory d = Directory(sub);
 	Vector<string> entries = d.entries();
-	assert(entries.len == 1);
-	assert(entries.get(0).equals("data.txt"));
+	assert(entries.length == 1);
+	assert(entries.get(0) == "data.txt");
 	assert(!entries.contains("."));
 	assert(!entries.contains(".."));
 
 	// chmod to 0644 (== 420) returns 0 on success.
-	assert(FileSystem.chmod(filePath, 420) == 0);
+	assert(FileSystem.chmod(filePath, 0o644) == 0);
 
 	// realPath of the created file resolves to an absolute path ending in the
 	// file name (the temp dir may itself be a symlink, so only check the tail).

@@ -1,4 +1,3 @@
-import Library.Bytes;
 import Library.Crypto.Primitives.AESGCM;
 import Library.Testing;
 
@@ -14,23 +13,23 @@ class GCMVector {
 		Bytes nonce = GCMVector.hex(nonceHex);
 		Bytes aad = GCMVector.hex(aadHex);
 		Bytes plain = GCMVector.hex(plainHex);
-		Bytes cipher = Bytes.zeros(plain.length());
+		Bytes cipher = Bytes.zeros(plain.length);
 		Bytes tag = Bytes.zeros(16);
 		unsigned char* output = (unsigned char*)cipher.data;
 		unsigned char* mac = (unsigned char*)tag.data;
 		unsigned char* associated = (unsigned char*)aad.data;
 		unsigned char* iv = (unsigned char*)nonce.data;
 		unsigned char* secret = (unsigned char*)key.data;
-		Expect.isTrue(AESGCM.seal(output, mac, (unsigned char*)plain.data, plain.length(), associated, aad.length(), iv, secret, key.length()));
-		Expect.isTrue(cipher.equals(GCMVector.hex(cipherHex)));
-		Expect.isTrue(tag.equals(GCMVector.hex(tagHex)));
+		Expect.isTrue(AESGCM.seal(output, mac, (unsigned char*)plain.data, plain.length, associated, aad.length, iv, secret, key.length));
+		Expect.isTrue(cipher == GCMVector.hex(cipherHex));
+		Expect.isTrue(tag == GCMVector.hex(tagHex));
 		mac[15] ^= 1;
-		Expect.isFalse(AESGCM.open(output, output, cipher.length(), mac, associated, aad.length(), iv, secret, key.length()));
-		Expect.isTrue(cipher.equals(GCMVector.hex(cipherHex)));
+		Expect.isFalse(AESGCM.open(output, output, cipher.length, mac, associated, aad.length, iv, secret, key.length));
+		Expect.isTrue(cipher == GCMVector.hex(cipherHex));
 		mac[15] ^= 1;
-		Expect.isTrue(AESGCM.open(output, output, cipher.length(), mac, associated, aad.length(), iv, secret, key.length()));
-		Expect.isTrue(cipher.equals(plain));
-		Expect.isFalse(AESGCM.seal(output, mac, output, cipher.length(), associated, aad.length(), iv, secret, 24));
+		Expect.isTrue(AESGCM.open(output, output, cipher.length, mac, associated, aad.length, iv, secret, key.length));
+		Expect.isTrue(cipher == plain);
+		Expect.isFalse(AESGCM.seal(output, mac, output, cipher.length, associated, aad.length, iv, secret, 24));
 	}
 }
 

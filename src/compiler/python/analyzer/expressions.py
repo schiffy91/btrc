@@ -2715,7 +2715,21 @@ class ExpressionAnalyzer:
                 if not self.session.analyzing_assignment_target and (not prop.has_getter):
                     self.session.error(f"Property '{expr.field}' has no getter", expr.line, expr.col)
                 return
-            if expr.field in cls.fields:
+            if call_target and expr.field in cls.methods:
+                method = cls.methods[expr.field]
+                if method.access == "class":
+                    self.session.error(
+                        f"Class method '{expr.field}' must be accessed on '{cls.name}', not on an instance",
+                        expr.line,
+                        expr.col,
+                    )
+                if method.access == "private":
+                    owner = cls.method_owners.get(expr.field, cls.name)
+                    if self.session.current_class is None or self.session.current_class.name != owner:
+                        self.session.error(
+                            f"Cannot access private method '{expr.field}' of class '{owner}'", expr.line, expr.col
+                        )
+            elif expr.field in cls.fields:
                 field_decl = cls.fields[expr.field]
                 if field_decl.access == "private":
                     owner = cls.field_owners.get(expr.field, cls.name)

@@ -4,7 +4,7 @@
  * clears the state, so one instance hashes one message. The key exchange
  * hashes its shared secret with it, so nothing here branches on the data. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 
 /* The words a message passes through, kept in one structure so `finish` can

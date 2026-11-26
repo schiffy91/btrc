@@ -733,9 +733,13 @@ class JSONNum {
 		var scratch = btrcCoreJsonScratchNew();
 		if (scratch == null) { throw "JSON scratch allocation failed"; }
 		if (isInt && value >= -9223372036854775808.0 && value < 9223372036854775808.0) {
-			return btrcCoreJsonFormatInt64(scratch, (long long)value);
+			string? formatted = btrcCoreJsonFormatInt64(scratch, (long long)value);
+			if (formatted == null) { throw "JSON number formatting failed"; }
+			return formatted;
 		}
-		return btrcCoreJsonFormatDouble(scratch, value);
+		string? formatted = btrcCoreJsonFormatDouble(scratch, value);
+		if (formatted == null) { throw "JSON number formatting failed"; }
+		return formatted;
 	}
 
 	/* Encode a Unicode code point as a UTF-8 byte string. */

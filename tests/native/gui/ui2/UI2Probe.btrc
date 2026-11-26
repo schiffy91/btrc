@@ -1,10 +1,10 @@
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.ITextField;
-import Library.GUI.ISelect;
-import Library.GUI.ISlider;
-import Library.GUI.IImageView;
-import Library.GUI.IImageHandle;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.IImageView;
+import Library.UI.Native.IImageHandle;
 
 /* Test-only native input seam implemented by CX-UIA-22/23. Drivers report
  * injected input as stand-in evidence; IME, assistive and hardware rows require

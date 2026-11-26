@@ -1,8 +1,7 @@
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.Image;
-import Library.Vector;
+import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.Media.Image;
 
 class QuitScreenOrder implements IApplicationWork {
 	public void run() { GUI.requestQuit(); }

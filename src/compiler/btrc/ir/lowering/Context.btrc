@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 import ../../frontend/Models.btrc;
 import ../../generated/ast/Node.btrc;
@@ -88,7 +86,7 @@ class LoweringContext {
 		if (line <= 0) { return; }
 		string file = self.sourceFileForLine(line);
 		int index = from;
-		while (index < m.functions.len) {
+		while (index < m.functions.length) {
 			IRFunction fn = m.functions.get(index);
 			if (fn.sourceFile.isEmpty()) { fn.sourceFile = file; }
 			index = index + 1;
@@ -207,8 +205,8 @@ class LoweringContext {
 	/* Enter one declaration owned by `owner`; bodies are lowered only when
 	 * this run owns it. */
 	public DeclarationOwnershipScope beginOwnership(IRModule m, string owner) {
-		DeclarationOwnershipScope scope = DeclarationOwnershipScope(owner, m.functions.len, m.globalDecls.len, self.foreignBody);
-		if (self.moduleUnits) { self.foreignBody = !owner.equals(self.ownedGroup); }
+		DeclarationOwnershipScope scope = DeclarationOwnershipScope(owner, m.functions.length, m.globalDecls.length, self.foreignBody);
+		if (self.moduleUnits) { self.foreignBody = owner != self.ownedGroup; }
 		return scope;
 	}
 
@@ -216,14 +214,14 @@ class LoweringContext {
 		self.foreignBody = scope.previousForeign;
 		if (!self.moduleUnits) { return; }
 		int index = scope.functions;
-		while (index < m.functions.len) {
+		while (index < m.functions.length) {
 			string name = m.functions.get(index).name;
 			if (!self.localDefinitions.has(name) && !self.definitionOwners.has(name)) { self.definitionOwners.put(name, scope.owner); }
 			if (scope.instance && !self.localDefinitions.has(name)) { self.instanceDefinitions.put(name, true); }
 			index = index + 1;
 		}
 		index = scope.globals;
-		while (index < m.globalDecls.len) {
+		while (index < m.globalDecls.length) {
 			string name = m.globalDecls.get(index).name;
 			if (!self.definitionOwners.has(name)) { self.definitionOwners.put(name, scope.owner); }
 			index = index + 1;
@@ -236,7 +234,7 @@ class LoweringContext {
 		self.sourceFiles = {};
 		self.sourceLines = {};
 		int index = 0;
-		while (index < userLines.len) {
+		while (index < userLines.length) {
 			int combinedLine = stdlibLineCount + index + 1;
 			FeLine sourceLine = userLines.get(index);
 			self.sourceFiles.put(combinedLine, sourceLine.sourceFile);
@@ -314,7 +312,7 @@ class LoweringContext {
 	public bool sourceCNameActive(string cName) {
 		Vector<string> names = self.sourceLexicalBindings.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			if (self.sourceLexicalBindings.get(names.get(index)) == cName) {
 				return true;
 			}
@@ -337,7 +335,7 @@ class LoweringContext {
 		Vector<string> snapshot = [];
 		Vector<string> names = self.sourceLexicalBindings.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			snapshot.push(name);
 			snapshot.push(self.sourceLexicalBindings.get(name));
@@ -349,12 +347,12 @@ class LoweringContext {
 	public void restoreSourceBindings(Vector<string> snapshot) {
 		Vector<string> names = self.sourceLexicalBindings.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			self.sourceLexicalBindings.remove(names.get(index));
 			index = index + 1;
 		}
 		index = 0;
-		while (index + 1 < snapshot.len) {
+		while (index + 1 < snapshot.length) {
 			self.sourceLexicalBindings.put(snapshot.get(index), snapshot.get(index + 1));
 			index = index + 2;
 		}
@@ -364,7 +362,7 @@ class LoweringContext {
 		Vector<string> snapshot = [];
 		Vector<string> names = self.borrowedLocalBindings.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			snapshot.push(names.get(index));
 			index = index + 1;
 		}
@@ -374,12 +372,12 @@ class LoweringContext {
 	public void restoreBorrowedBindings(Vector<string> snapshot) {
 		Vector<string> names = self.borrowedLocalBindings.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			self.borrowedLocalBindings.remove(names.get(index));
 			index = index + 1;
 		}
 		index = 0;
-		while (index < snapshot.len) {
+		while (index < snapshot.length) {
 			self.borrowedLocalBindings.put(snapshot.get(index), true);
 			index = index + 1;
 		}
@@ -393,7 +391,7 @@ class LoweringContext {
 		self.sourceVisibleHelpers = {};
 		Vector<string> keys = names.keys();
 		int index = 0;
-		while (index < keys.len) {
+		while (index < keys.length) {
 			string name = keys.get(index);
 			self.sourceVisibleHelpers.put(name, names.get(name));
 			index = index + 1;
@@ -405,7 +403,7 @@ class LoweringContext {
 	public bool referencesHelper(string name) { return self.helperReferences.has(name); }
 
 	public void beginFunction() {
-		while (self.localDeclarations.len > 0) {
+		while (self.localDeclarations.length > 0) {
 			self.localDeclarations.pop();
 		}
 	}
@@ -413,7 +411,7 @@ class LoweringContext {
 	public void recordLocal(IRNode declaration) { self.localDeclarations.push(declaration); }
 
 	public void forgetLastLocal() {
-		if (self.localDeclarations.len > 0) {
+		if (self.localDeclarations.length > 0) {
 			self.localDeclarations.pop();
 		}
 	}
@@ -421,7 +419,7 @@ class LoweringContext {
 	public Vector<IRNode> snapshotFunctionLocals() {
 		Vector<IRNode> snapshot = [];
 		int index = 0;
-		while (index < self.localDeclarations.len) {
+		while (index < self.localDeclarations.length) {
 			snapshot.push(self.localDeclarations.get(index));
 			index = index + 1;
 		}
@@ -431,7 +429,7 @@ class LoweringContext {
 	public void restoreFunctionLocals(Vector<IRNode> snapshot) {
 		self.beginFunction();
 		int index = 0;
-		while (index < snapshot.len) {
+		while (index < snapshot.length) {
 			self.localDeclarations.push(snapshot.get(index));
 			index = index + 1;
 		}
@@ -445,7 +443,7 @@ class LoweringContext {
 
 	public IRNode expressionOverrideForKey(string key) { return self.expressionOverrides.get(key).value; }
 
-	public int expressionOverrideCount() { return self.expressionOverrides.len; }
+	public int expressionOverrideCount() { return self.expressionOverrides.length; }
 
 	public void setExpressionOverrideKey(string key, IRNode value, Node? effectiveType = null) { self.expressionOverrides.put(key, ExpressionOverride(value, effectiveType)); }
 

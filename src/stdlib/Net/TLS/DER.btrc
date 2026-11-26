@@ -1,4 +1,4 @@
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 /* X.690 definite-length DER. Every cursor is confined to the contents of
  * one value. Elements retain offsets into the certificate's owned bytes so

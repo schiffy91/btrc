@@ -1,4 +1,4 @@
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 /* OpenSSL c_rehash filenames use the first four SHA-1 digest bytes in
  * little-endian order. This unkeyed directory index selects candidates.

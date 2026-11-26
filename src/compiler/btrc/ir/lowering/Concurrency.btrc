@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../analyzer/Expressions.btrc;
 import ../../analyzer/HostedAbi.btrc;
@@ -80,11 +78,11 @@ class ConcurrencyLowerer {
 	}
 
 	public string emitSpawnCaptureDisposer(Vector<string> capNames, Map<string, Node> varTypes, string envName, int spawnId) {
-		if (capNames.len == 0) { return ""; }
+		if (capNames.length == 0) { return ""; }
 		IRModule module = self.context.activeModule();
 		Vector<string> adapters = [];
 		int index = 0;
-		while (index < capNames.len) {
+		while (index < capNames.length) {
 			string captureName = capNames.get(index);
 			Node? captureType = varTypes.get(captureName);
 			if (self.managedValues.isManaged(self.cTypes.resolveBodyType(captureType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
@@ -104,7 +102,7 @@ class ConcurrencyLowerer {
 		Vector<IRNode> body = [];
 		string envType = envName + "*";
 		body.push(IRNode.variableDeclaration(envType, "__env", IRNode.cast(envType, IRNode.variable("__raw"))));
-		if (adapters.len > 0) {
+		if (adapters.length > 0) {
 			self.context.referenceHelper("__btrc_arc_guard_hook");
 			self.context.referenceHelper("__btrc_raise_captured");
 			self.context.referenceHelper("__btrc_throw");
@@ -112,7 +110,7 @@ class ConcurrencyLowerer {
 			body.push(self.spawnCaptureErrorBuffer("__first_error"));
 			body.push(self.spawnCaptureErrorBuffer("__error"));
 			index = 0;
-			while (index < adapters.len) {
+			while (index < adapters.length) {
 				body.push(self.guardSpawnCapture(adapters.get(index)));
 				index = index + 1;
 			}
@@ -120,7 +118,7 @@ class ConcurrencyLowerer {
 		Vector<IRNode> freeArguments = [];
 		freeArguments.push(IRNode.variable("__env"));
 		body.push(IRNode.expressionStatement(IRNode.call("free", freeArguments)));
-		if (adapters.len > 0) {
+		if (adapters.length > 0) {
 			Vector<IRNode> raiseArguments = [];
 			raiseArguments.push(IRNode.functionReference("__btrc_throw"));
 			raiseArguments.push(IRNode.variable("__first_error"));
@@ -291,7 +289,7 @@ class ConcurrencyLowerer {
 	public Vector<IRNode> rewriteThreadStatements(Vector<IRNode> statements, Node? retType) {
 		Vector<IRNode> out = [];
 		int i = 0;
-		while (i < statements.len) {
+		while (i < statements.length) {
 			IRNode stmt = statements.get(i);
 			if (stmt.kind == IRK_RETURN) {
 				IRNode? value = null;
@@ -318,7 +316,7 @@ class ConcurrencyLowerer {
 					}
 				} else if (stmt.kind == IRK_SWITCH) {
 					int caseIndex = 0;
-					while (caseIndex < stmt.args().len) {
+					while (caseIndex < stmt.args().length) {
 						IRNode caseNode = stmt.args().get(caseIndex);
 						caseNode.requirePayload(IR_PAYLOAD_CONTROL_SEQUENCE);
 						((IRControlPayload)caseNode.payload).stmtsStorage = self.rewriteThreadStatements(caseNode.stmts(), retType);
@@ -343,7 +341,7 @@ class ConcurrencyLowerer {
 			jargs.push(self.consumeThreadHandle(obj));
 			IRNode joinCall = IRNode.call("__btrc_thread_join", jargs);
 			Node? ret = null;
-			if (ot.genericArgs().len > 0) { ret = ot.genericArgs().get(0); }
+			if (ot.genericArgs().length > 0) { ret = ot.genericArgs().get(0); }
 			if (ret == null || ret.base == "void") { return joinCall; }
 			return self.unboxThreadResult(joinCall, ret);
 		}
@@ -358,7 +356,7 @@ class ConcurrencyLowerer {
 		Vector<IRNode> callArgs = [];
 		callArgs.push(storage);
 		int index = 0;
-		while (index < args.len) {
+		while (index < args.length) {
 			callArgs.push(args.get(index));
 			index = index + 1;
 		}
@@ -378,7 +376,7 @@ class ConcurrencyLowerer {
      * the value; .destroy() tears down the mutex. Mirrors methods._lower_mutex_method. */
 	public IRNode lowerMutexMethod(IRNode obj, string method, Node ot, Vector<IRNode> args) {
 		Node? valType = null;
-		if (ot.genericArgs().len > 0) { valType = ot.genericArgs().get(0); }
+		if (ot.genericArgs().length > 0) { valType = ot.genericArgs().get(0); }
 		if (method == "get") {
 			self.context.referenceHelper("__btrc_mutex_val_get");
 			Vector<IRNode> gargs = [];
@@ -397,7 +395,7 @@ class ConcurrencyLowerer {
 			self.context.referenceHelper("__btrc_mutex_val_set");
 			Vector<IRNode> sargs = [];
 			sargs.push(receiver);
-			if (args.len > 0) {
+			if (args.length > 0) {
 				sargs.push(self.boxExactValue(args.get(0), valType, "__btrc_mutex"));
 			}
 			Vector<IRNode> declarations = [];
@@ -416,7 +414,7 @@ class ConcurrencyLowerer {
 		Vector<IRNode> fargs = [];
 		fargs.push(obj);
 		int i = 0;
-		while (i < args.len) { fargs.push(args.get(i)); i = i + 1; }
+		while (i < args.length) { fargs.push(args.get(i)); i = i + 1; }
 		return IRNode.call("__btrc_mutex_val_" + method, fargs);
 	}
 
@@ -424,7 +422,7 @@ class ConcurrencyLowerer {
      * pre-lowered call arguments. Mirrors calls._lower_mutex_constructor. */
 	public IRNode lowerMutexConstructor(Node node, Vector<IRNode> args, Map<string, Node> varTypes) {
 		self.context.referenceHelper("__btrc_mutex_val_create");
-		if (node.args().len == 0) {
+		if (node.args().length == 0) {
 			Vector<IRNode> nargs = [];
 			nargs.push(IRNode.literal("NULL"));
 			nargs.push(IRNode.literal("0"));
@@ -439,7 +437,7 @@ class ConcurrencyLowerer {
 			return IRNode.call("__btrc_mutex_val_create", nargs);
 		}
 		Node? argType = self.resolvedExpressionType(node.args().get(0), varTypes);
-		if (node.kind == NK_NEW_EXPR && node.type.genericArgs().len > 0) {
+		if (node.kind == NK_NEW_EXPR && node.type.genericArgs().length > 0) {
 			argType = node.type.genericArgs().get(0);
 		}
 		if (argType == null) {

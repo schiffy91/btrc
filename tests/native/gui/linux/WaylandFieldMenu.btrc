@@ -1,9 +1,9 @@
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.IButton;
-import Library.GUI.ISelect;
-import Library.GUI.ITextField;
-import Library.GUI.IWindow;
+import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.IButton;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IWindow;
 
 class ApplyMenu implements IButtonAction {
 	private IWindow window;

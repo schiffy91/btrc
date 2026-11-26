@@ -10,7 +10,7 @@
  *   probe    wait on the same console until TERMINAL_CONSOLE_GATE exists,
  *            then print the console input mode, which "default" must have
  *            left restored. */
-import Library.Terminal;
+import Library.System.Terminal;
 
 import ./Console.btrc;
 #include <stdio.h>
@@ -84,7 +84,7 @@ int main() {
 	mark("ready");
 	/* Typed input, UTF-16 on the console, returned as UTF-8, never echoed. */
 	string first = Terminal.promptPassword("first secret: ");
-	printf("first match=%d echo=%d\n", first.equals("alpha-s3cr3t-é") ? 1 : 0, inputFlag((DWORD)ENABLE_ECHO_INPUT));
+	printf("first match=%d echo=%d\n", first == "alpha-s3cr3t-é" ? 1 : 0, inputFlag((DWORD)ENABLE_ECHO_INPUT));
 	fflush(stdout);
 
 	/* Ctrl-C: the prompt returns "" with the echo back, and the caller's own
@@ -97,7 +97,7 @@ int main() {
 
 	/* The next prompt works. */
 	string third = Terminal.promptPassword("third secret: ");
-	printf("third match=%d echo=%d\n", third.equals("omega-s3cr3t") ? 1 : 0, inputFlag((DWORD)ENABLE_ECHO_INPUT));
+	printf("third match=%d echo=%d\n", third == "omega-s3cr3t" ? 1 : 0, inputFlag((DWORD)ENABLE_ECHO_INPUT));
 	fflush(stdout);
 
 	/* A burst of Ctrl-C neither deadlocks nor leaves the echo off. */
@@ -107,7 +107,7 @@ int main() {
 
 	/* An ordinary prompt reads Unicode through ReadConsoleW. */
 	string plain = Terminal.prompt("plain line: ");
-	printf("plain match=%d\n", plain.equals("héllo wörld 日本") ? 1 : 0);
+	printf("plain match=%d\n", plain == "héllo wörld 日本" ? 1 : 0);
 	fflush(stdout);
 
 	/* Raw keys: bytes as typed, Ctrl-C as 3, the up arrow as ESC [ A, and the

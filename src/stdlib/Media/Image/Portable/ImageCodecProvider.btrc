@@ -32,14 +32,14 @@ class ImageCodecProvider {
 
 	class Image decodeRGBA8(Bytes encoded, int maxEdge) {
 		var result = PortableEncodedImageDecoder().decode(encoded, ImageCodecProvider.defaultLimits());
-		if (result.tag != EncodedImageDecodeResult.Decoded) { throw "Portable ImageCodec failed to decode image"; }
-		return ImageCodecProvider.downscaleNearest(result.data.Decoded.image, maxEdge);
+		if (!result.succeeded()) { throw "Portable ImageCodec failed to decode image"; }
+		return ImageCodecProvider.downscaleNearest(result.image(), maxEdge);
 	}
 
 	class DecodedPhoto decodeLinear(Bytes encoded, int maxEdge, bool linearRec2020) {
 		var result = PortableEncodedImageDecoder().decode(encoded, ImageCodecProvider.defaultLimits());
-		if (result.tag != EncodedImageDecodeResult.Decoded) { throw "Portable ImageCodec failed to decode image"; }
-		Image full = result.data.Decoded.image;
+		if (!result.succeeded()) { throw "Portable ImageCodec failed to decode image"; }
+		Image full = result.image();
 		int origW = full.width;
 		int origH = full.height;
 		Image scaled = ImageCodecProvider.downscaleNearest(full, maxEdge);

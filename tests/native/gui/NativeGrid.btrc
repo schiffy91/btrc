@@ -1,17 +1,15 @@
-import Library.Image;
-import Library.Vector;
-import Library.Math;
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IView;
-import Library.GUI.IPanel;
-import Library.GUI.IGrid;
-import Library.GUI.ILabel;
-import Library.GUI.ISelect;
-import Library.GUI.GUICaptureLayer;
-import Library.GUI.MacOS.MacOSView;
+import Library.Media.Image;
+import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IView;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IGrid;
+import Library.UI.Native.ILabel;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.MacOS.MacOSView;
 
 #include <assert.h>
 

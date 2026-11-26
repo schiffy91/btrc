@@ -1,7 +1,6 @@
 /* Linked List<T> middle insert / middle remove: the genuine idx != 0 &&
  * idx != len branch that rewires cur.prev.next and cur.next.prev.
  * Distinct from the pushFront/pushBack shortcuts at the ends. */
-import Library.List;
 
 #include <assert.h>
 #include <stdio.h>
@@ -13,7 +12,7 @@ int main() {
 	}
 	/* insert 30 in the middle: 10, 20, 30, 40 */
 	l.insert(2, 30);
-	assert(l.size() == 4);
+	assert(l.length == 4);
 	assert(l.get(0) == 10);
 	assert(l.get(1) == 20);
 	assert(l.get(2) == 30);
@@ -21,7 +20,7 @@ int main() {
 
 	/* remove the middle element at index 1 (20): 10, 30, 40 */
 	l.remove(1);
-	assert(l.size() == 3);
+	assert(l.length == 3);
 	assert(l.get(0) == 10);
 	assert(l.get(1) == 30);
 	assert(l.get(2) == 40);

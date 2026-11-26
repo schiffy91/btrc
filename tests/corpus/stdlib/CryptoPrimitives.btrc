@@ -6,7 +6,6 @@
  * and scalars, and altered, repeated or reordered frames. Pure btrc, so every
  * target runs it. */
 
-import Library.Bytes;
 import Library.Crypto.Primitives.BLAKE2b;
 import Library.Crypto.Primitives.ChaCha20;
 import Library.Crypto.Primitives.Ed25519;
@@ -15,7 +14,6 @@ import Library.Crypto.Primitives.Poly1305;
 import Library.Crypto.Primitives.SHA512;
 import Library.Crypto.Primitives.SecretStream;
 import Library.Crypto.Primitives.X25519;
-import Library.Vector;
 
 class CryptoVectors {
 	private int failures = 0;
@@ -59,7 +57,7 @@ class CryptoVectors {
 
 	public void expectBytes(unsigned char* actual, int length, string expected, string what) {
 		Bytes wanted = CryptoVectors.hex(expected);
-		bool same = wanted.length() == length;
+		bool same = wanted.length == length;
 		for (int index = 0; same && index < length; index++) { same = (int)actual[index] == wanted.get(index); }
 		self.expect(same, what);
 	}
@@ -73,14 +71,14 @@ class CryptoVectors {
 
 	public void sha512Of(Bytes message, string expected, string what) {
 		unsigned char digest[64];
-		SHA512.digest(digest, (unsigned char*)message.data, message.length());
+		SHA512.digest(digest, (unsigned char*)message.data, message.length);
 		self.expectBytes(digest, 64, expected, what);
 		/* The same message in uneven pieces crosses every buffer boundary. */
 		SHA512 pieces = SHA512();
 		int offset = 0;
 		int step = 1;
-		while (offset < message.length()) {
-			int count = message.length() - offset < step ? message.length() - offset : step;
+		while (offset < message.length) {
+			int count = message.length - offset < step ? message.length - offset : step;
 			pieces.update((unsigned char*)message.data + offset, count);
 			offset += count;
 			step = step * 3 + 1;
@@ -123,7 +121,7 @@ class CryptoVectors {
 		self.expectBytes(digest, 48, "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7", "SHA-384 abc");
 		Bytes data = Bytes.fromString("abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmn" + "hijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu");
 		SHA384 streamed = SHA384();
-		for (int index = 0; index < data.length(); index++) { streamed.update((unsigned char*)data.data + index, 1); }
+		for (int index = 0; index < data.length; index++) { streamed.update((unsigned char*)data.data + index, 1); }
 		streamed.finish(digest);
 		self.expectBytes(digest, 48, "09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039", "SHA-384 two-block padding");
 		self.expect((int)digest[48] == 33, "SHA-384 writes exactly 48 bytes");
@@ -135,13 +133,13 @@ class CryptoVectors {
 		Bytes key = CryptoVectors.hex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b");
 		Bytes text = Bytes.fromString("Hi There");
 		unsigned char tag[48];
-		HMAC shortMac = HMAC(false, (unsigned char*)key.data, key.length());
+		HMAC shortMac = HMAC(false, (unsigned char*)key.data, key.length);
 		shortMac.update((unsigned char*)text.data, 2);
-		shortMac.update((unsigned char*)text.data + 2, text.length() - 2);
+		shortMac.update((unsigned char*)text.data + 2, text.length - 2);
 		shortMac.finish(tag);
 		self.expectBytes(tag, 32, "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7", "RFC 4231 SHA-256");
-		HMAC wideMac = HMAC(true, (unsigned char*)key.data, key.length());
-		wideMac.update((unsigned char*)text.data, text.length());
+		HMAC wideMac = HMAC(true, (unsigned char*)key.data, key.length);
+		wideMac.update((unsigned char*)text.data, text.length);
 		wideMac.finish(tag);
 		self.expectBytes(tag, 48, "afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6", "RFC 4231 SHA-384");
 
@@ -151,9 +149,9 @@ class CryptoVectors {
 		Bytes salt = CryptoVectors.hex("000102030405060708090a0b0c");
 		Bytes info = CryptoVectors.hex("f0f1f2f3f4f5f6f7f8f9");
 		unsigned char derived[42];
-		HKDF.extract(false, tag, (unsigned char*)salt.data, salt.length(), (unsigned char*)key.data, key.length());
+		HKDF.extract(false, tag, (unsigned char*)salt.data, salt.length, (unsigned char*)key.data, key.length);
 		self.expectBytes(tag, 32, "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5", "HKDF extract");
-		self.expect(HKDF.expand(false, derived, 42, tag, 32, (unsigned char*)info.data, info.length()), "HKDF expand length");
+		self.expect(HKDF.expand(false, derived, 42, tag, 32, (unsigned char*)info.data, info.length), "HKDF expand length");
 		self.expectBytes(derived, 42, "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865", "HKDF expand");
 		self.expect(!HKDF.expand(false, derived, 8161, tag, 32, null, 0), "expand rejects more than 255 blocks");
 		self.expect(!HKDF.expand(true, derived, 1, tag, 32, null, 0), "expand rejects a short SHA-384 key");
@@ -162,13 +160,13 @@ class CryptoVectors {
 
 	public void blake2bOf(Bytes message, int size, string expected, string what) {
 		unsigned char digest[64];
-		BLAKE2b.digest(digest, size, (unsigned char*)message.data, message.length());
+		BLAKE2b.digest(digest, size, (unsigned char*)message.data, message.length);
 		self.expectBytes(digest, size, expected, what);
 		BLAKE2b pieces = BLAKE2b(size);
 		int offset = 0;
 		int step = 1;
-		while (offset < message.length()) {
-			int count = message.length() - offset < step ? message.length() - offset : step;
+		while (offset < message.length) {
+			int count = message.length - offset < step ? message.length - offset : step;
 			pieces.update((unsigned char*)message.data + offset, count);
 			offset += count;
 			step = step * 3 + 1;
@@ -248,7 +246,7 @@ class CryptoVectors {
 		Bytes key = CryptoVectors.hex(publicKey);
 		Bytes text = CryptoVectors.hex(message);
 		Bytes proof = CryptoVectors.hex(signature);
-		return Ed25519.verify((unsigned char*)proof.data, (unsigned char*)text.data, text.length(), (unsigned char*)key.data);
+		return Ed25519.verify((unsigned char*)proof.data, (unsigned char*)text.data, text.length, (unsigned char*)key.data);
 	}
 
 	public void ed25519Of(string seed, string publicKey, string message, string signature, string what) {
@@ -260,7 +258,7 @@ class CryptoVectors {
 		Ed25519.keysFromSeed(derived, secret, (unsigned char*)seedBytes.data);
 		self.expectBytes(derived, 32, publicKey, what + " public key");
 		self.expectBytes(secret, 64, seed + publicKey, what + " secret key");
-		Ed25519.sign(made, (unsigned char*)text.data, text.length(), secret);
+		Ed25519.sign(made, (unsigned char*)text.data, text.length, secret);
 		self.expectBytes(made, 64, signature, what + " signature");
 		self.expect(self.verifies(publicKey, message, signature), what + " verifies");
 	}
@@ -366,11 +364,11 @@ class CryptoVectors {
 		Bytes macKey = CryptoVectors.hex("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b");
 		Bytes text = Bytes.fromString("Cryptographic Forum Research Group");
 		unsigned char tag[16];
-		Poly1305.tag(tag, (unsigned char*)macKey.data, (unsigned char*)text.data, text.length());
+		Poly1305.tag(tag, (unsigned char*)macKey.data, (unsigned char*)text.data, text.length);
 		self.expectBytes(tag, 16, "a8061dc1305136c6c22b8baf0c0127a9", "Poly1305");
 		Poly1305 pieces = Poly1305((unsigned char*)macKey.data);
 		pieces.update((unsigned char*)text.data, 7);
-		pieces.update((unsigned char*)text.data + 7, text.length() - 7);
+		pieces.update((unsigned char*)text.data + 7, text.length - 7);
 		pieces.finish(tag);
 		self.expectBytes(tag, 16, "a8061dc1305136c6c22b8baf0c0127a9", "Poly1305 in pieces");
 		Poly1305.tag(tag, (unsigned char*)macKey.data, (unsigned char*)text.data, 0);
@@ -392,50 +390,50 @@ class CryptoVectors {
 		Bytes nonce = CryptoVectors.hex("070000004041424344454647");
 		Bytes associated = CryptoVectors.hex("50515253c0c1c2c3c4c5c6c7");
 		Bytes message = Bytes.fromString("Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.");
-		Bytes sealed = Bytes.zeros(message.length());
+		Bytes sealed = Bytes.zeros(message.length);
 		unsigned char tag[16];
 		unsigned char* data = (unsigned char*)sealed.data;
 		unsigned char* aad = (unsigned char*)associated.data;
 		unsigned char* iv = (unsigned char*)nonce.data;
 		unsigned char* secret = (unsigned char*)key.data;
-		self.expect(ChaCha20Poly1305.seal(data, tag, (unsigned char*)message.data, message.length(), aad, associated.length(), iv, secret), "AEAD seal");
+		self.expect(ChaCha20Poly1305.seal(data, tag, (unsigned char*)message.data, message.length, aad, associated.length, iv, secret), "AEAD seal");
 		string expected = "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b6116";
-		self.expectBytes(data, sealed.length(), expected, "AEAD ciphertext");
+		self.expectBytes(data, sealed.length, expected, "AEAD ciphertext");
 		self.expectBytes(tag, 16, "1ae10b594f09e26a7e902ecbd0600691", "AEAD tag");
 		tag[0] ^= (unsigned char)1;
-		self.expect(!ChaCha20Poly1305.open(data, data, sealed.length(), tag, aad, associated.length(), iv, secret), "AEAD refuses altered tag");
-		self.expectBytes(data, sealed.length(), expected, "failed in-place open preserves ciphertext");
+		self.expect(!ChaCha20Poly1305.open(data, data, sealed.length, tag, aad, associated.length, iv, secret), "AEAD refuses altered tag");
+		self.expectBytes(data, sealed.length, expected, "failed in-place open preserves ciphertext");
 		tag[0] ^= (unsigned char)1;
-		self.expect(ChaCha20Poly1305.open(data, data, sealed.length(), tag, aad, associated.length(), iv, secret), "AEAD open");
-		self.expect(sealed.equals(message), "AEAD plaintext");
+		self.expect(ChaCha20Poly1305.open(data, data, sealed.length, tag, aad, associated.length, iv, secret), "AEAD open");
+		self.expect(sealed == message, "AEAD plaintext");
 		return self.finish("ChaCha20-Poly1305 AEAD");
 	}
 
 	/* Seal `message` and check the sealed bytes; returns them. */
 	public Bytes seals(unsigned char* state, Bytes message, int tag, string expected, string what) {
-		Bytes sealed = Bytes.zeros(message.length() + 17);
-		int length = SecretStream.seal(state, (unsigned char*)sealed.data, (unsigned char*)message.data, message.length(), tag);
-		self.expect(length == message.length() + 17, what + " length");
-		self.expectBytes((unsigned char*)sealed.data, sealed.length(), expected, what);
+		Bytes sealed = Bytes.zeros(message.length + 17);
+		int length = SecretStream.seal(state, (unsigned char*)sealed.data, (unsigned char*)message.data, message.length, tag);
+		self.expect(length == message.length + 17, what + " length");
+		self.expectBytes((unsigned char*)sealed.data, sealed.length, expected, what);
 		return sealed;
 	}
 
 	/* Open `sealed` and check the message and the sender's tag. */
 	public void opens(unsigned char* state, Bytes sealed, Bytes message, int tag, string what) {
-		Bytes opened = Bytes.zeros(sealed.length());
+		Bytes opened = Bytes.zeros(sealed.length);
 		unsigned char sent[1];
 		sent[0] = (unsigned char)255;
-		int length = SecretStream.open(state, (unsigned char*)opened.data, sent, (unsigned char*)sealed.data, sealed.length());
-		self.expect(length == message.length() && (int)sent[0] == tag, what + " opens");
-		self.expect(length == message.length() && opened.slice(0, message.length()).equals(message), what + " opens to the message");
+		int length = SecretStream.open(state, (unsigned char*)opened.data, sent, (unsigned char*)sealed.data, sealed.length);
+		self.expect(length == message.length && (int)sent[0] == tag, what + " opens");
+		self.expect(length == message.length && opened.slice(0, message.length) == message, what + " opens to the message");
 	}
 
 	public bool refuses(unsigned char* state, Bytes sealed) {
 		unsigned char before[52];
 		unsigned char sent[1];
-		Bytes opened = Bytes.zeros(sealed.length() + 1);
+		Bytes opened = Bytes.zeros(sealed.length + 1);
 		for (int index = 0; index < 52; index++) { before[index] = state[index]; }
-		bool refused = SecretStream.open(state, (unsigned char*)opened.data, sent, (unsigned char*)sealed.data, sealed.length()) == -1;
+		bool refused = SecretStream.open(state, (unsigned char*)opened.data, sent, (unsigned char*)sealed.data, sealed.length) == -1;
 		for (int index = 0; index < 52; index++) { refused = refused && before[index] == state[index]; }
 		return refused;
 	}
@@ -478,17 +476,17 @@ class CryptoVectors {
 		/* The receiver: out of order, altered, cut short or repeated is
 		 * refused and leaves its state alone; in order, each frame opens. */
 		self.expect(self.refuses(receiving, frame2), "secretstream refuses a frame ahead of its turn");
-		Bytes altered = frame1.slice(0, frame1.length());
+		Bytes altered = frame1.slice(0, frame1.length);
 		altered.set(0, altered.get(0) ^ 1);
 		self.expect(self.refuses(receiving, altered), "secretstream refuses a changed tag byte");
 		self.opens(receiving, frame1, message1, SECRET_STREAM_MESSAGE, "secretstream frame 1");
 		self.expect(self.refuses(receiving, frame1), "secretstream refuses a repeated frame");
-		for (int index = 0; index < frame2.length(); index++) {
-			altered = frame2.slice(0, frame2.length());
+		for (int index = 0; index < frame2.length; index++) {
+			altered = frame2.slice(0, frame2.length);
 			altered.set(index, altered.get(index) ^ 0x80);
 			self.expect(self.refuses(receiving, altered), f"secretstream refuses a frame changed at byte {index}");
 		}
-		self.expect(self.refuses(receiving, frame2.slice(0, frame2.length() - 1)), "secretstream refuses a frame cut short");
+		self.expect(self.refuses(receiving, frame2.slice(0, frame2.length - 1)), "secretstream refuses a frame cut short");
 		self.expect(self.refuses(receiving, frame2.slice(0, 16)) && self.refuses(receiving, Bytes()), "secretstream refuses less than an empty frame");
 		self.opens(receiving, frame2, message2, SECRET_STREAM_MESSAGE, "secretstream frame 2");
 		self.opens(receiving, frame3, message3, SECRET_STREAM_MESSAGE, "secretstream frame 3");

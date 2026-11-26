@@ -6,9 +6,8 @@
  * req.body (the string view) is the truncated text view.
  *
  * Hermetic + deterministic: a request is assembled in memory; no sockets. */
-import Library.Bytes;
-import Library.HTTP.HTTPServer;
-import Library.HTTP.HTTPRequest;
+import Library.Net.HTTP.HTTPServer;
+import Library.Net.HTTP.HTTPRequest;
 
 #include <assert.h>
 
@@ -27,12 +26,12 @@ int main() {
 	HTTPRequest req = srv.parseBytes(raw);
 
 	/* Request line + headers parse from the ASCII head as usual. */
-	assert(req.method.equals("POST"));
-	assert(req.path.equals("/up"));
-	assert(req.header("content-length").equals("5"));
+	assert(req.method == "POST");
+	assert(req.path == "/up");
+	assert(req.header("content-length") == "5");
 
 	/* bodyBytes is binary-safe: full length, NUL bytes preserved in place. */
-	assert(req.bodyBytes.length() == 5);
+	assert(req.bodyBytes.length == 5);
 	assert(req.bodyBytes.get(0) == 65);   /* 'A' */
 	assert(req.bodyBytes.get(1) == 0);    /* NUL survived */
 	assert(req.bodyBytes.get(2) == 66);   /* 'B' */
@@ -41,7 +40,7 @@ int main() {
 
 	/* The string view truncates at the first NUL: only "A" is visible. */
 	assert((int)strlen(req.body) == 1);
-	assert(req.bodyBytes.length() > (int)strlen(req.body));
+	assert(req.bodyBytes.length > (int)strlen(req.body));
 
 	print("PASS: test_stdlib_http_parse_bytes");
 	return 0;

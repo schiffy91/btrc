@@ -1,7 +1,5 @@
-import Library.Map;
-import Library.IO;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/analyzer/Analyzer.btrc;
 import ../../../../src/compiler/btrc/analyzer/HostedAbi.btrc;
@@ -97,7 +95,7 @@ class JumpValidationFixture {
 			Node spelling = call.args().get(0);
 			assert(spelling.kind == NK_STRING_LITERAL);
 			node.kind = call.callee.name == "jump" ? NK_GOTO_STMT : NK_LABEL_STMT;
-			node.name = spelling.valueString.substring(1, spelling.valueString.length() - 2);
+			node.name = spelling.valueString.substring(1, spelling.valueString.length - 2);
 			node.nameLine = spelling.line;
 			node.nameCol = spelling.col;
 			node.expr = null;
@@ -144,8 +142,8 @@ int main(int argc, char** argv) {
 	string oldKey = AstIdentity.key(first.declarations().get(0).bodyNode);
 	string newKey = AstIdentity.key(second.declarations().get(0).bodyNode);
 	assert(oldKey != newKey && replayed.replayed == 1);
-	assert(live.jumpBodyKeys.len == 1 && live.jumpBodyKeys.has(oldKey));
-	assert(cached.jumpBodyKeys.len == 1 && cached.jumpBodyKeys.has(newKey));
+	assert(live.jumpBodyKeys.length == 1 && live.jumpBodyKeys.has(oldKey));
+	assert(cached.jumpBodyKeys.length == 1 && cached.jumpBodyKeys.has(newKey));
 	assert(!cached.jumpBodyKeys.has(oldKey));
 	return 0;
 }

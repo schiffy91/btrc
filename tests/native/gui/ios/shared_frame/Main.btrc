@@ -1,6 +1,6 @@
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.SharedFrameView;
+import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.SharedFrameView;
 
 class FinishFrameTest implements IApplicationWork {
 	public void run() { GUI.requestQuit(); }

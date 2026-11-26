@@ -1,8 +1,6 @@
 /* Managed, aggregate, mutex, thread, and deallocation ownership contracts. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
@@ -84,7 +82,7 @@ class OwnershipValidator {
 
 	private int parameterIndex(Vector<Node> parameters, string name) {
 		int index = 0;
-		while (index < parameters.len) {
+		while (index < parameters.length) {
 			if (parameters.get(index).name == name) { return index; }
 			index = index + 1;
 		}
@@ -114,7 +112,7 @@ class OwnershipValidator {
 			return null;
 		}
 		int parameter = self.hostedAbi.returnAliasParameter(expression.callee.name);
-		if (parameter < 0 || parameter >= expression.args().len) { return null; }
+		if (parameter < 0 || parameter >= expression.args().length) { return null; }
 		return expression.args().get(parameter);
 	}
 
@@ -145,7 +143,7 @@ class OwnershipValidator {
 		if (canonical == null) { return false; }
 		if (canonical.base == "Thread") { return true; }
 		int index = (canonical.base == "__fn_ptr" || canonical.base == "__realtime_fn_ptr") ? 1 : 0;
-		while (index < canonical.genericArgs().len) {
+		while (index < canonical.genericArgs().length) {
 			if (self.containsThreadStorage(canonical.genericArgs().get(index))) {
 				return true;
 			}
@@ -159,7 +157,7 @@ class OwnershipValidator {
 		if (canonical == null) { return false; }
 		if (canonical.base == "Mutex") { return true; }
 		int index = (canonical.base == "__fn_ptr" || canonical.base == "__realtime_fn_ptr") ? 1 : 0;
-		while (index < canonical.genericArgs().len) {
+		while (index < canonical.genericArgs().length) {
 			if (self.containsMutexStorageImpl(canonical.genericArgs().get(index), visiting)) {
 				return true;
 			}
@@ -179,7 +177,7 @@ class OwnershipValidator {
 			if (!declaration.isForward) {
 				Vector<Node> declarationFields = SemanticTypeSystem.recordFields(declaration);
 				int fieldIndex = 0;
-				while (fieldIndex < declarationFields.len) {
+				while (fieldIndex < declarationFields.length) {
 					if (self.containsMutexStorageImpl(declarationFields.get(fieldIndex).type, nested)) {
 						return true;
 					}
@@ -190,10 +188,10 @@ class OwnershipValidator {
 		if (self.state.analyzed.richEnumTable.has(name)) {
 			Node richEnum = self.state.analyzed.richEnumTable.get(name);
 			int variantIndex = 0;
-			while (variantIndex < richEnum.variants().len) {
+			while (variantIndex < richEnum.variants().length) {
 				Node variant = richEnum.variants().get(variantIndex);
 				int parameterIndex = 0;
-				while (parameterIndex < variant.params().len) {
+				while (parameterIndex < variant.params().length) {
 					if (self.containsMutexStorageImpl(variant.params().get(parameterIndex).type, nested)) {
 						return true;
 					}
@@ -209,7 +207,7 @@ class OwnershipValidator {
 		Node? canonical = self.types.resolveAliases(typeExpr);
 		if (canonical == null || canonical.isArray) { return false; }
 		bool scalarString = TypeComposition.isSemanticScalarString(canonical);
-		bool classReference = canonical.pointerDepth <= 1 && (self.state.analyzed.isClass(canonical.base) || self.state.analyzed.isInterface(canonical.base) || (canonical.genericArgs().len > 0 && self.state.analyzed.isGenericClass(canonical.base)));
+		bool classReference = canonical.pointerDepth <= 1 && (self.state.analyzed.isClass(canonical.base) || self.state.analyzed.isInterface(canonical.base) || (canonical.genericArgs().length > 0 && self.state.analyzed.isGenericClass(canonical.base)));
 		return scalarString || classReference;
 	}
 
@@ -224,7 +222,7 @@ class OwnershipValidator {
 		if (canonical.pointerDepth > 0) { return false; }
 		if (canonical.base == "Tuple") {
 			int argumentIndex = 0;
-			while (argumentIndex < canonical.genericArgs().len) {
+			while (argumentIndex < canonical.genericArgs().length) {
 				if (self.threadAggregateHasManagedReference(canonical.genericArgs().get(argumentIndex), visiting)) {
 					return true;
 				}
@@ -245,7 +243,7 @@ class OwnershipValidator {
 			if (!declaration.isForward) {
 				Vector<Node> declarationFields = SemanticTypeSystem.recordFields(declaration);
 				int fieldIndex = 0;
-				while (fieldIndex < declarationFields.len) {
+				while (fieldIndex < declarationFields.length) {
 					if (self.threadAggregateHasManagedReference(declarationFields.get(fieldIndex).type, nested)) {
 						return true;
 					}
@@ -256,10 +254,10 @@ class OwnershipValidator {
 		if (self.state.analyzed.richEnumTable.has(name)) {
 			Node richEnum = self.state.analyzed.richEnumTable.get(name);
 			int variantIndex = 0;
-			while (variantIndex < richEnum.variants().len) {
+			while (variantIndex < richEnum.variants().length) {
 				Node variant = richEnum.variants().get(variantIndex);
 				int parameterIndex = 0;
-				while (parameterIndex < variant.params().len) {
+				while (parameterIndex < variant.params().length) {
 					if (self.threadAggregateHasManagedReference(variant.params().get(parameterIndex).type, nested)) {
 						return true;
 					}
@@ -282,7 +280,7 @@ class OwnershipValidator {
 		if (canonical.pointerDepth > 0) { return false; }
 		if (canonical.base == "Tuple") {
 			int argumentIndex = 0;
-			while (argumentIndex < canonical.genericArgs().len) {
+			while (argumentIndex < canonical.genericArgs().length) {
 				if (self.threadResultHasUnsizedArray(canonical.genericArgs().get(argumentIndex), visiting)) {
 					return true;
 				}
@@ -303,7 +301,7 @@ class OwnershipValidator {
 			if (!declaration.isForward) {
 				Vector<Node> declarationFields = SemanticTypeSystem.recordFields(declaration);
 				int fieldIndex = 0;
-				while (fieldIndex < declarationFields.len) {
+				while (fieldIndex < declarationFields.length) {
 					if (self.threadResultHasUnsizedArray(declarationFields.get(fieldIndex).type, nested)) {
 						return true;
 					}
@@ -314,10 +312,10 @@ class OwnershipValidator {
 		if (self.state.analyzed.richEnumTable.has(name)) {
 			Node richEnum = self.state.analyzed.richEnumTable.get(name);
 			int variantIndex = 0;
-			while (variantIndex < richEnum.variants().len) {
+			while (variantIndex < richEnum.variants().length) {
 				Node variant = richEnum.variants().get(variantIndex);
 				int parameterIndex = 0;
-				while (parameterIndex < variant.params().len) {
+				while (parameterIndex < variant.params().length) {
 					if (self.threadResultHasUnsizedArray(variant.params().get(parameterIndex).type, nested)) {
 						return true;
 					}
@@ -342,12 +340,12 @@ class OwnershipValidator {
 
 	public bool mutexRuntimeCollection(string base) { return base == "Array" || base == "List" || base == "Map" || base == "Set" || base == "Vector"; }
 
-	public bool mutexUnresolvedParameter(Node typeExpr) { return self.state.typeParams.has(typeExpr.base) && typeExpr.genericArgs().len == 0 && typeExpr.pointerDepth == 0 && !typeExpr.isArray; }
+	public bool mutexUnresolvedParameter(Node typeExpr) { return self.state.typeParams.has(typeExpr.base) && typeExpr.genericArgs().length == 0 && typeExpr.pointerDepth == 0 && !typeExpr.isArray; }
 
 	public bool mutexDirectManagedValue(Node? typeExpr) {
 		Node? canonical = self.types.resolveAliases(typeExpr);
 		if (canonical == null || canonical.isArray) { return false; }
-		return TypeComposition.isSemanticScalarString(canonical) || (canonical.pointerDepth <= 1 && (self.state.analyzed.isClass(canonical.base) || self.state.analyzed.isInterface(canonical.base) || (canonical.genericArgs().len > 0 && self.state.analyzed.isGenericClass(canonical.base))));
+		return TypeComposition.isSemanticScalarString(canonical) || (canonical.pointerDepth <= 1 && (self.state.analyzed.isClass(canonical.base) || self.state.analyzed.isInterface(canonical.base) || (canonical.genericArgs().length > 0 && self.state.analyzed.isGenericClass(canonical.base))));
 	}
 
 	public bool mutexPayloadMatches(Node? typeExpr, int query, Map<string, bool> visiting) {
@@ -369,7 +367,7 @@ class OwnershipValidator {
 		bool inspectArguments = query != 5 || canonical.base == "Tuple";
 		if (inspectArguments) {
 			int argumentIndex = 0;
-			while (argumentIndex < canonical.genericArgs().len) {
+			while (argumentIndex < canonical.genericArgs().length) {
 				if (self.mutexPayloadMatches(canonical.genericArgs().get(argumentIndex), query, visiting)) {
 					return true;
 				}
@@ -390,7 +388,7 @@ class OwnershipValidator {
 			if (!declaration.isForward) {
 				Vector<Node> declarationFields = SemanticTypeSystem.recordFields(declaration);
 				int fieldIndex = 0;
-				while (fieldIndex < declarationFields.len) {
+				while (fieldIndex < declarationFields.length) {
 					if (self.mutexPayloadMatches(declarationFields.get(fieldIndex).type, query, nested)) {
 						return true;
 					}
@@ -401,10 +399,10 @@ class OwnershipValidator {
 		if (self.state.analyzed.richEnumTable.has(name)) {
 			Node richEnum = self.state.analyzed.richEnumTable.get(name);
 			int variantIndex = 0;
-			while (variantIndex < richEnum.variants().len) {
+			while (variantIndex < richEnum.variants().length) {
 				Node variant = richEnum.variants().get(variantIndex);
 				int parameterIndex = 0;
-				while (parameterIndex < variant.params().len) {
+				while (parameterIndex < variant.params().length) {
 					if (self.mutexPayloadMatches(variant.params().get(parameterIndex).type, query, nested)) {
 						return true;
 					}
@@ -445,14 +443,14 @@ class OwnershipValidator {
 	public void validateMutexPayloadsInType(Node? typeExpr, Node site) {
 		Node? canonical = self.types.resolveAliases(typeExpr);
 		if (canonical == null) { return; }
-		if (canonical.base == "Mutex" && canonical.genericArgs().len == 1) {
+		if (canonical.base == "Mutex" && canonical.genericArgs().length == 1) {
 			string problem = self.mutexPayloadProblem(canonical.genericArgs().get(0));
 			if (problem != "") {
 				TypeValidator.fail("Mutex<T> payload type " + problem, site);
 			}
 		}
 		int argumentIndex = 0;
-		while (argumentIndex < canonical.genericArgs().len) {
+		while (argumentIndex < canonical.genericArgs().length) {
 			self.validateMutexPayloadsInType(canonical.genericArgs().get(argumentIndex), site);
 			argumentIndex = argumentIndex + 1;
 		}
@@ -465,20 +463,20 @@ class OwnershipValidator {
 
 	public void validateConcreteMutexInstances() {
 		int instanceIndex = 0;
-		while (instanceIndex < self.state.analyzed.genericInstances.len) {
+		while (instanceIndex < self.state.analyzed.genericInstances.length) {
 			GenInstance instance = self.state.analyzed.genericInstances.get(instanceIndex);
 			if (self.state.analyzed.genericClassTable.has(instance.base)) {
 				Node declaration = self.state.analyzed.genericClassTable.get(instance.base);
 				Map<string, Node> substitutions = self.types.genericClassMap(declaration, instance.args);
 				int memberIndex = 0;
-				while (memberIndex < declaration.members().len) {
+				while (memberIndex < declaration.members().length) {
 					Node member = declaration.members().get(memberIndex);
 					if (member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) {
 						self.validateConcreteMutexType(member.type, substitutions, member);
 					} else if (member.kind == NK_METHOD_DECL) {
 						self.validateConcreteMutexType(member.returnType, substitutions, member);
 						int parameterIndex = 0;
-						while (parameterIndex < member.params().len) {
+						while (parameterIndex < member.params().length) {
 							Node parameter = member.params().get(parameterIndex);
 							self.validateConcreteMutexType(parameter.type, substitutions, parameter);
 							parameterIndex = parameterIndex + 1;
@@ -496,13 +494,13 @@ class OwnershipValidator {
 		if (self.state.typeParams.has(typeExpr.base)) {
 			return !typeExpr.isArray && (typeExpr.pointerDepth == 0 || (typeExpr.isNullable && typeExpr.pointerDepth == 1));
 		}
-		return !typeExpr.isArray && typeExpr.pointerDepth <= 1 && (SemanticTypeSystem.isString(typeExpr) || (typeExpr.base == "Mutex" && typeExpr.genericArgs().len == 1 && typeExpr.pointerDepth == 0) || self.state.analyzed.isClass(typeExpr.base) || self.state.analyzed.isGenericClass(typeExpr.base) || self.state.analyzed.isInterface(typeExpr.base));
+		return !typeExpr.isArray && typeExpr.pointerDepth <= 1 && (SemanticTypeSystem.isString(typeExpr) || (typeExpr.base == "Mutex" && typeExpr.genericArgs().length == 1 && typeExpr.pointerDepth == 0) || self.state.analyzed.isClass(typeExpr.base) || self.state.analyzed.isGenericClass(typeExpr.base) || self.state.analyzed.isInterface(typeExpr.base));
 	}
 
 	public bool rawDeleteType(Node? typeExpr) {
 		if (typeExpr == null || typeExpr.isArray) { return false; }
 		if (self.state.analyzed.isClass(typeExpr.base) || self.state.analyzed.isGenericClass(typeExpr.base) || self.state.analyzed.isInterface(typeExpr.base)) { return true; }
-		if (typeExpr.base == "Mutex" && typeExpr.pointerDepth == 0 && typeExpr.genericArgs().len == 1) { return true; }
+		if (typeExpr.base == "Mutex" && typeExpr.pointerDepth == 0 && typeExpr.genericArgs().length == 1) { return true; }
 		return typeExpr.pointerDepth > 0 && typeExpr.base != "__fn_ptr" && typeExpr.base != "__realtime_fn_ptr";
 	}
 
@@ -544,7 +542,7 @@ class OwnershipValidator {
 		Node? callable = self.state.callable;
 		if (callable == null) { return -1; }
 		int index = 0;
-		while (index < callable.params().len) {
+		while (index < callable.params().length) {
 			if (callable.params().get(index).name == name) { return index; }
 			index = index + 1;
 		}
@@ -638,7 +636,7 @@ class OwnershipValidator {
 			return false;
 		}
 		if (typeExpr.pointerDepth > 1) { return false; }
-		return SemanticTypeSystem.isString(typeExpr) || self.state.analyzed.isClass(typeExpr.base) || self.state.analyzed.isInterface(typeExpr.base) || (typeExpr.genericArgs().len > 0 && self.state.analyzed.isGenericClass(typeExpr.base));
+		return SemanticTypeSystem.isString(typeExpr) || self.state.analyzed.isClass(typeExpr.base) || self.state.analyzed.isInterface(typeExpr.base) || (typeExpr.genericArgs().length > 0 && self.state.analyzed.isGenericClass(typeExpr.base));
 	}
 
 	public bool stringCallOwnsResult(Node call, Map<string, Node> vars) {
@@ -725,7 +723,7 @@ class OwnershipValidator {
 		}
 		if (expression.kind == NK_F_STRING_LITERAL) {
 			int index = 0;
-			while (index < expression.parts().len) {
+			while (index < expression.parts().length) {
 				if (expression.parts().get(index).kind == NK_F_STRING_EXPR) {
 					return true;
 				}
@@ -783,7 +781,7 @@ class OwnershipValidator {
 
 	public void rejectOwnedElements(Vector<Node> elements, string aggregate, Map<string, Node> vars) {
 		int index = 0;
-		while (index < elements.len) {
+		while (index < elements.length) {
 			Node element = elements.get(index);
 			if (self.expressionOwnsResult(element, vars)) {
 				TypeValidator.fail("caller-owned temporary cannot be embedded in " + aggregate + "; aggregate class elements are shallow borrowed " + "references, so bind the owner to a local first", element);
@@ -801,7 +799,7 @@ class OwnershipValidator {
 			return self.types.arrayElementType(aggregate);
 		}
 		if (aggregate.base == "Tuple") {
-			if (index < aggregate.genericArgs().len) {
+			if (index < aggregate.genericArgs().length) {
 				return aggregate.genericArgs().get(index);
 			}
 			return null;
@@ -821,7 +819,7 @@ class OwnershipValidator {
 	public void rejectConvertedShallowElements(Node aggregate, Node initializer, Map<string, Node> vars) {
 		Vector<Node> elements = initializer.elements();
 		int index = 0;
-		while (index < elements.len) {
+		while (index < elements.length) {
 			Node element = elements.get(index);
 			Node? expected = self.shallowElementType(aggregate, initializer, index);
 			Node? actual = self.types.inferType(element,  vars);
@@ -869,9 +867,9 @@ class OwnershipValidator {
 		Map<string, bool> supplied = {};
 		int positional = 0;
 		int argumentIndex = 0;
-		while (argumentIndex < call.args().len) {
+		while (argumentIndex < call.args().length) {
 			string argumentName = "";
-			if (argumentIndex < call.argNames().len) {
+			if (argumentIndex < call.argNames().length) {
 				argumentName = call.argNames().get(argumentIndex);
 			}
 			int parameterIndex = positional;
@@ -880,7 +878,7 @@ class OwnershipValidator {
 			} else {
 				positional = positional + 1;
 			}
-			if (parameterIndex >= 0 && parameterIndex < variant.params().len) {
+			if (parameterIndex >= 0 && parameterIndex < variant.params().length) {
 				supplied.put(Strings.fromInt(parameterIndex), true);
 			}
 			argumentIndex = argumentIndex + 1;
@@ -915,9 +913,9 @@ class OwnershipValidator {
 
 		int positional = 0;
 		int argumentIndex = 0;
-		while (argumentIndex < call.args().len) {
+		while (argumentIndex < call.args().length) {
 			string argumentName = "";
-			if (argumentIndex < call.argNames().len) {
+			if (argumentIndex < call.argNames().length) {
 				argumentName = call.argNames().get(argumentIndex);
 			}
 			int parameterIndex = positional;
@@ -926,7 +924,7 @@ class OwnershipValidator {
 			} else {
 				positional = positional + 1;
 			}
-			if (parameterIndex >= 0 && parameterIndex < variant.params().len) {
+			if (parameterIndex >= 0 && parameterIndex < variant.params().length) {
 				Node parameter = variant.params().get(parameterIndex);
 				Node argument = call.args().get(argumentIndex);
 				if (self.richEnumPayloadRequiresOwner(parameter, argument, vars)) {
@@ -938,7 +936,7 @@ class OwnershipValidator {
 
 		Map<string, bool> supplied = self.richEnumSuppliedParameters(variant, call);
 		int parameterIndex = 0;
-		while (parameterIndex < variant.params().len) {
+		while (parameterIndex < variant.params().length) {
 			Node parameter = variant.params().get(parameterIndex);
 			if (!supplied.has(Strings.fromInt(parameterIndex)) && parameter.default_ != null) {
 				Map<string, Node> defaultVars = self.richEnumDefaultTypes(variant, parameterIndex);
@@ -952,13 +950,13 @@ class OwnershipValidator {
 
 	public void validateTransferredArguments(Node declaration, Node call, Map<string, Node> vars) {
 		Map<int, bool> transferred = DeclarationRegistry.ownedTransferParameters(declaration);
-		if (transferred.len == 0) { return; }
+		if (transferred.length == 0) { return; }
 		Map<int, bool> supplied = {};
 		int positional = 0;
 		int argumentIndex = 0;
-		while (argumentIndex < call.args().len) {
+		while (argumentIndex < call.args().length) {
 			string argumentName = "";
-			if (argumentIndex < call.argNames().len) {
+			if (argumentIndex < call.argNames().length) {
 				argumentName = call.argNames().get(argumentIndex);
 			}
 			int parameterIndex = positional;
@@ -975,7 +973,7 @@ class OwnershipValidator {
 			argumentIndex = argumentIndex + 1;
 		}
 		int parameterIndex = 0;
-		while (parameterIndex < declaration.params().len) {
+		while (parameterIndex < declaration.params().length) {
 			Node parameter = declaration.params().get(parameterIndex);
 			if (transferred.has(parameterIndex) && !supplied.has(parameterIndex) && (parameter.default_ == null || !self.expressionOwnsResult(parameter.default_, vars))) {
 				TypeValidator.fail("Default for consuming parameter '" + parameter.name + "' must produce a fresh managed value", parameter);
@@ -1012,10 +1010,10 @@ class OwnershipValidator {
 		} else if (method != "get" && method != "destroy") {
 			TypeValidator.fail("Mutex<T> has no method '" + method + "'", call);
 		}
-		if (call.args().len != expected) {
-			TypeValidator.fail("'Mutex." + method + "()' expects " + Strings.fromInt(expected) + " argument(s) but got " + Strings.fromInt(call.args().len), call);
+		if (call.args().length != expected) {
+			TypeValidator.fail("'Mutex." + method + "()' expects " + Strings.fromInt(expected) + " argument(s) but got " + Strings.fromInt(call.args().length), call);
 		}
-		if (method == "set" && receiverType.genericArgs().len == 1) {
+		if (method == "set" && receiverType.genericArgs().length == 1) {
 			Node expectedType = receiverType.genericArgs().get(0);
 			Node argument = call.args().get(0);
 			self.types.validateTypedInitializer(expectedType, argument, "Argument 'value' to 'Mutex.set()'", vars);
@@ -1110,18 +1108,18 @@ class OwnershipValidator {
 			return -1;
 		}
 		int aliasIndex = self.hostedAbi.returnAliasParameter(name);
-		if (aliasIndex < 0 || aliasIndex >= expression.args().len) { return -1; }
+		if (aliasIndex < 0 || aliasIndex >= expression.args().length) { return -1; }
 		return self.hostedDeallocatorCompatibility(expression.args().get(aliasIndex), family, vars);
 	}
 
 	public void validateRawLifetimeCall(Node call, Map<string, Node> vars) {
 		string name = call.callee.name;
 		int expected = self.rawLifetimeArity(name);
-		if (call.args().len != expected) {
-			TypeValidator.fail("'" + name + "()' expects " + Strings.fromInt(expected) + " argument(s) but got " + Strings.fromInt(call.args().len), call);
+		if (call.args().length != expected) {
+			TypeValidator.fail("'" + name + "()' expects " + Strings.fromInt(expected) + " argument(s) but got " + Strings.fromInt(call.args().length), call);
 		}
 		int nameIndex = 0;
-		while (nameIndex < call.argNames().len) {
+		while (nameIndex < call.argNames().length) {
 			if (call.argNames().get(nameIndex) != "") {
 				TypeValidator.fail("'" + name + "()' does not accept named arguments", call);
 			}

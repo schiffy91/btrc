@@ -15,7 +15,7 @@ class TCPListenerProvider {
 		if (btrcUnixSocketBindAndListen(descriptor, addressHostOrder, port, 16) != 0) {
 			int failure = btrcUnixSocketLastErrno();
 			btrcUnixSocketClose(descriptor);
-			throw f"Cannot listen on {addressText}:{port}: {Strings.copy(btrcUnixSocketErrorText(failure))}";
+			throw f"Cannot listen on {addressText}:{port}: {Strings.copy(strerror(failure))}";
 		}
 		return descriptor;
 	}

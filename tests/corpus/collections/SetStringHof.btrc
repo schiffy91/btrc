@@ -3,14 +3,13 @@
  * monomorphization, so the string instantiation — which exercises the
  * strcmp-based __btrc_eq path inside the lowered loops — is never compiled
  * or run by any existing test. */
-import Library.Set;
 
 #include <assert.h>
 #include <stdio.h>
 
 int seen = 0;
 
-bool isLong(string x) { return x.length() > 3; }
+bool isLong(string x) { return x.length > 3; }
 
 bool always(string x) { return true; }
 
@@ -26,7 +25,7 @@ int main() {
 
 	/* filter: only strings longer than 3 chars survive */
 	Set<string> longs = s.filter(isLong);
-	assert(longs.size() == 2);
+	assert(longs.length == 2);
 	assert(longs.contains("apple"));
 	assert(longs.contains("banana"));
 	assert(!longs.contains("hi"));
@@ -46,7 +45,7 @@ int main() {
 	assert(empty.any(isLong) == false);
 	assert(empty.all(isLong) == true);
 	Set<string> emptyF = empty.filter(isLong);
-	assert(emptyF.size() == 0);
+	assert(emptyF.length == 0);
 
 	s.free();
 	longs.free();

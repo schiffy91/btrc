@@ -1,13 +1,9 @@
-import Library.JSON;
-import Library.Bytes;
-import Library.Crypto.Base64;
-import Library.FileSystem;
-import Library.Regex;
-import Library.Process;
-import Library.Timer;
-import Library.IO;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Bytes.Base64;
+import Library.System.FileSystem;
+import Library.Core.Text.Regex;
+import Library.System.Process;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ./Check.btrc;
 import ./OwnedProcess.btrc;
@@ -159,16 +155,16 @@ class Guest {
 		var deadline = MonotonicClock.deadlineAfter((timeoutSeconds + 5) * 1000);
 		var shell = self.shellChannel();
 		shell.write(script, deadline);
-		while (!shell.line(deadline).equals(begin)) {}
+		while (shell.line(deadline) != begin) {}
 		var encoded = Bytes();
 		while (true) {
 			var line = shell.line(deadline);
 			if (!line.startsWith(marker)) {
-				Check.that(line.len() <= 4096 && encoded.length() + line.len() <= 33554432, "bounded guest output frame");
+				Check.that(line.length <= 4096 && encoded.length + line.length <= 33554432, "bounded guest output frame");
 				encoded.appendBytes(Bytes.fromString(line));
 				continue;
 			}
-			var status = line.substring(marker.len(), line.len() - marker.len()).trim();
+			var status = line.substring(marker.length, line.length - marker.length).trim();
 			Check.that(Regex.matches("^[0-9]+$", status), "valid guest exit status");
 			var decoded = Base64.decode(encoded.toStringLossy());
 			if (decoded == null) { throw "Invalid base64 guest output frame"; }
@@ -212,7 +208,7 @@ class Guest {
 
 	public void sendKey(string key) { self.monitorCommand(f"sendkey {key}"); Timer.sleepMillis(150); }
 
-	public void sendChars(string text) { for (int index = 0; index < text.len(); index++) { self.sendKey(Keyboard.chord(text.substring(index, 1))); } }
+	public void sendChars(string text) { for (int index = 0; index < text.length; index++) { self.sendKey(Keyboard.chord(text.substring(index, 1))); } }
 
 	public void reboot() {
 		self.connect();

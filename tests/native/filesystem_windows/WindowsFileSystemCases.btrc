@@ -10,14 +10,12 @@
  * runner denies the administrative share); the last line is PASS. A case that
  * fails prints `case=<name> FAIL: <check>`, with the provider's error where
  * there is one, and the remaining cases still run; the program then exits 1. */
-import Library.Bytes;
-import Library.FileSystem;
-import Library.FileSystem.ApplicationDirectories;
-import Library.FileSystem.FileSystemHandles;
-import Library.FileSystem.FileTree;
-import Library.IO;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.FileSystem.ApplicationDirectories;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.FileTree;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ./WindowsFileSystemSupport.c
 #include <stdio.h>
@@ -64,8 +62,8 @@ string kindName(FileSystemErrorKind kind) {
  * code and message. */
 void fail(string message, FileSystemError error) { throw message + ": " + kindName(error.kind()) + " in '" + error.operation() + "' (native " + Strings.fromInt(error.nativeCode()) + "): " + error.message(); }
 
-void committed(DurableReplaceOutcome outcome, string message) {
-	if (!outcome.committed()) { fail(message, outcome.error()); }
+void committed(DurableReplaceResult outcome, string message) {
+	if (!outcome.ok()) { fail(message, outcome.error()); }
 }
 
 string join(string directory, string name) { return directory + "\\" + name; }
@@ -79,9 +77,9 @@ Vector<string> entryNames(string path) {
 	if (!opened.ok()) { fail("open directory " + path, opened.error()); }
 	DirectoryHandle directory = opened.value();
 	while (true) {
-		DirectoryStepOutcome step = directory.next();
-		if (!step.ok()) { fail("read directory " + path, step.error()); }
-		if (step.kind() == DIRECTORY_STEP_END) { break; }
+		DirectoryStep step = directory.next();
+		if (step.isFailed()) { fail("read directory " + path, step.error()); }
+		if (step.kind() == DIRECTORY_STEP_DONE) { break; }
 		names.push(step.entry().name());
 	}
 	check(directory.close().ok(), "close directory " + path);
@@ -107,7 +105,7 @@ void caseLongPaths(string root) {
 	PrivateDirectory current = privateDirectory(join(root, "long"));
 	Vector<PrivateDirectory> chain = [current];
 	int depth = 0;
-	while (current.path().len() < 400) {
+	while (current.path().length < 400) {
 		var child = current.openChildDirectory(segment + Strings.fromInt(depth));
 		if (!child.ok()) { fail("create long child", child.error()); }
 		current = child.value();
@@ -115,11 +113,11 @@ void caseLongPaths(string root) {
 		depth++;
 	}
 	string deepest = current.path();
-	check(deepest.len() > 260, "path exceeds MAX_PATH");
+	check(deepest.length > 260, "path exceeds MAX_PATH");
 	ExclusiveFileLease owner = lease(current, "long.lock");
 	committed(owner.replaceRegularChildDurably("data.bin", Bytes.fromString("long path")), "replace past MAX_PATH");
-	PrivateFileReadOutcome read = owner.readRegularChild("data.bin", 64);
-	check(read.found() && read.bytes().toString().equals("long path"), "read past MAX_PATH");
+	PrivateFileReadResult read = owner.readRegularChild("data.bin", 64);
+	check(read.ok() && read.bytes().toString() == "long path", "read past MAX_PATH");
 	check(owner.close().ok(), "close long lease");
 
 	var named = FileSystem.inspectExact(deepest);
@@ -128,8 +126,8 @@ void caseLongPaths(string root) {
 	check(extended.ok() && extended.value().sameObject(named.value()), "inspect the \\\\?\\ form");
 	var file = FileSystem.openFileExact(join(deepest, "data.bin"));
 	check(file.ok(), "open a file past MAX_PATH");
-	FileReadOutcome bytes = file.value().readAt(0LL, 64);
-	check(bytes.kind() == FILE_READ_DATA && bytes.bytes().toString().equals("long path"), "read a file past MAX_PATH");
+	FileReadResult bytes = file.value().readAt(0LL, 64);
+	check(bytes.kind() == FILE_READ_DATA && bytes.bytes().toString() == "long path", "read a file past MAX_PATH");
 	check(file.value().close().ok(), "close the long file");
 	Vector<string> names = entryNames(deepest);
 	check(names.contains("data.bin") && names.contains("long.lock"), "list past MAX_PATH");
@@ -144,7 +142,7 @@ void caseLongPaths(string root) {
 		complete = advanced.kind() == FILE_TREE_SNAPSHOT_COMPLETE;
 	}
 	check(complete, "complete a long tree");
-	for (int index = chain.len - 1; index >= 0; index--) { check(chain.get(index).close().ok(), "close a long directory"); }
+	for (int index = chain.length - 1; index >= 0; index--) { check(chain.get(index).close().ok(), "close a long directory"); }
 	check(FileSystem.removeRecursive(join(root, "long")) == 0, "remove a long tree");
 	check(FileSystem.inspectExact(join(root, "long")).error().kind() == FS_NOT_FOUND, "long tree removed");
 	print("case=long-paths ok");
@@ -153,11 +151,11 @@ void caseLongPaths(string root) {
 /* The temporary directory through the administrative share of its drive,
  * \\localhost\C$\..., and its \\?\UNC\ form. */
 void caseUnc(string root) {
-	if (root.len() < 3 || root[1] != ':') {
+	if (root.length < 3 || root[1] != ':') {
 		print("case=unc skipped temporary directory is not on a drive");
 		return;
 	}
-	string share = "\\\\localhost\\" + root.substring(0, 1) + "$" + root.substring(2, root.len() - 2);
+	string share = "\\\\localhost\\" + root.substring(0, 1) + "$" + root.substring(2, root.length - 2);
 	var inspected = FileSystem.inspectExact(share);
 	if (!inspected.ok()) {
 		print("case=unc skipped " + kindName(inspected.error().kind()));
@@ -167,10 +165,10 @@ void caseUnc(string root) {
 	writeFile(join(root, "unc.txt"), "over the share");
 	var opened = FileSystem.openFileExact(join(share, "unc.txt"));
 	check(opened.ok(), "open through the share");
-	FileReadOutcome read = opened.value().readAt(0LL, 64);
-	check(read.kind() == FILE_READ_DATA && read.bytes().toString().equals("over the share"), "read through the share");
+	FileReadResult read = opened.value().readAt(0LL, 64);
+	check(read.kind() == FILE_READ_DATA && read.bytes().toString() == "over the share", "read through the share");
 	check(opened.value().close().ok(), "close through the share");
-	string extended = "\\\\?\\UNC\\localhost\\" + root.substring(0, 1) + "$" + root.substring(2, root.len() - 2);
+	string extended = "\\\\?\\UNC\\localhost\\" + root.substring(0, 1) + "$" + root.substring(2, root.length - 2);
 	var extendedFile = FileSystem.inspectExact(join(extended, "unc.txt"));
 	check(extendedFile.ok() && extendedFile.value().kind() == FILE_REGULAR, "inspect the \\\\?\\UNC\\ form");
 	check(entryNames(share).contains("unc.txt"), "list through the share");
@@ -183,8 +181,8 @@ void caseNonAscii(string root) {
 	PrivateDirectory directory = privateDirectory(join(root, name));
 	ExclusiveFileLease owner = lease(directory, "verrou.lock");
 	committed(owner.replaceRegularChildDurably("données.bin", Bytes.fromString("été")), "replace a non-ASCII child");
-	PrivateFileReadOutcome read = owner.readRegularChild("données.bin", 64);
-	check(read.found() && read.bytes().toString().equals("été"), "read a non-ASCII child");
+	PrivateFileReadResult read = owner.readRegularChild("données.bin", 64);
+	check(read.ok() && read.bytes().toString() == "été", "read a non-ASCII child");
 	check(owner.close().ok(), "close the non-ASCII lease");
 	Vector<string> names = entryNames(directory.path());
 	check(names.contains("données.bin") && names.contains("verrou.lock"), "list non-ASCII names");
@@ -192,12 +190,12 @@ void caseNonAscii(string root) {
 	check(FileSystem.inspectExact(data).ok(), "inspect a non-ASCII path");
 	string link = join(root, "lien-ü");
 	check(FileSystem.symlink(data, link) == 0, "link to a non-ASCII target");
-	check(FileSystem.readLink(link).equals(data), "read a non-ASCII link back");
+	check(FileSystem.readLink(link) == data, "read a non-ASCII link back");
 	check(FileSystem.inspectExact(link).value().kind() == FILE_SYMLINK, "the link is a link");
 	check(FileSystem.removeRecursive(link) == 0, "remove the link");
 	/* Relative paths resolve against a non-ASCII working directory. */
 	check(btrcTestEnterDirectory(directory.path()) == 0, "enter the non-ASCII directory");
-	bool relative = FileSystem.mkdir("relatif", 448) == 0 && FileSystem.writeText("relatif\\fichier.txt", "x") && FileSystem.removeRecursive("relatif") == 0 && !FileSystem.exists("relatif");
+	bool relative = FileSystem.mkdir("relatif", 0o700) == 0 && FileSystem.writeText("relatif\\fichier.txt", "x") && FileSystem.removeRecursive("relatif") == 0 && !FileSystem.exists("relatif");
 	check(btrcTestLeaveDirectory() == 0, "leave the non-ASCII directory");
 	check(relative, "remove a relative tree below a non-ASCII working directory");
 	check(directory.close().ok(), "close the non-ASCII directory");
@@ -209,10 +207,10 @@ void caseNonAscii(string root) {
  * snapshot reports them, and removal deletes the link and never its target. */
 void caseReparsePoints(string root) {
 	string outside = join(root, "reparse-outside");
-	check(FileSystem.mkdir(outside, 448) == 0, "create the link target");
+	check(FileSystem.mkdir(outside, 0o700) == 0, "create the link target");
 	writeFile(join(outside, "must-survive.txt"), "safe");
 	string base = join(root, "reparse");
-	check(FileSystem.mkdir(base, 448) == 0, "create the link parent");
+	check(FileSystem.mkdir(base, 0o700) == 0, "create the link parent");
 	string junction = join(base, "junction");
 	check(btrcTestCreateJunction(junction, outside) == 0, "create a junction");
 	string link = join(base, "directory-link");
@@ -222,7 +220,7 @@ void caseReparsePoints(string root) {
 		check(FileSystem.openDirectoryExact(path).error().kind() == FS_SYMLINK, "open refuses a reparse point");
 		check(FileSystem.openPrivateDirectory(join(path, "leaf")).error().kind() == FS_SYMLINK, "a private walk refuses a reparse point");
 	}
-	check(FileSystem.readLink(junction).equals(outside), "read a junction's target");
+	check(FileSystem.readLink(junction) == outside, "read a junction's target");
 	var snapshot = FileSystem.openFileTreeSnapshot(base, FileTreeLimits(8, 64, 255, 32768));
 	check(snapshot.ok(), "snapshot past links");
 	FileTreeSnapshot tree = snapshot.value();
@@ -237,7 +235,7 @@ void caseReparsePoints(string root) {
 	}
 	check(failure == FS_UNSUPPORTED, "a tree snapshot reports a link as unsupported");
 	check(FileSystem.removeRecursive(base) == 0, "remove a tree holding links");
-	check(FileSystem.readText(join(outside, "must-survive.txt")).equals("safe"), "the links' target survives");
+	check(FileSystem.readText(join(outside, "must-survive.txt")) == "safe", "the links' target survives");
 	check(FileSystem.removeRecursive(outside) == 0, "remove the target");
 	print("case=reparse-points ok");
 }
@@ -302,7 +300,7 @@ void verifyJunctionSwapProtocol(string root, string outside) {
 	string real = join(root, "protocol-real");
 	string parked = join(root, "protocol-parked");
 	string staged = join(root, "protocol-junction");
-	check(FileSystem.mkdir(real, 448) == 0, "create protocol real directory");
+	check(FileSystem.mkdir(real, 0o700) == 0, "create protocol real directory");
 	writeFile(join(real, "identity.txt"), "real");
 	check(btrcTestCreateJunction(staged, outside) == 0, "prepare protocol junction");
 	JunctionSwap protocol = JunctionSwap(real, parked, staged, 0);
@@ -312,14 +310,14 @@ void verifyJunctionSwapProtocol(string root, string outside) {
 	check(!FileSystem.openDirectoryExact(real).ok(), "published junction refuses exact directory open");
 	check(!FileSystem.openPrivateDirectory(join(real, "private")).ok(), "published junction refuses private child");
 	check(protocol.restore(), "protocol restore");
-	check(FileSystem.readText(join(real, "identity.txt")).equals("real"), "restored original directory identity");
+	check(FileSystem.readText(join(real, "identity.txt")) == "real", "restored original directory identity");
 	check(protocol.park(), "collision park");
-	check(FileSystem.mkdir(real, 448) == 0, "occupy publication destination");
+	check(FileSystem.mkdir(real, 0o700) == 0, "occupy publication destination");
 	check(!protocol.publish() && protocol.failure.startsWith("publish Win32="), "publication collision reports native phase/error");
 	check(!protocol.restore() && protocol.recoveryFailure.startsWith("restore Win32="), "blocked restore reports native phase/error");
 	check(btrcTestRemoveDirectory(real) == 0, "remove collision directory");
 	check(protocol.restore(), "restore after collision is removed");
-	check(FileSystem.readText(join(real, "identity.txt")).equals("real"), "collision preserves original directory");
+	check(FileSystem.readText(join(real, "identity.txt")) == "real", "collision preserves original directory");
 	check(btrcTestRemoveDirectory(staged) == 0 && FileSystem.removeRecursive(real) == 0, "remove protocol owners");
 }
 
@@ -328,7 +326,7 @@ void verifyJunctionSwapProtocol(string root, string outside) {
  * removes subtrees of tree\a. Nothing may ever reach the outside directory. */
 void caseJunctionSwap(string root) {
 	string outside = join(root, "swap-outside");
-	check(FileSystem.mkdir(outside, 448) == 0, "create the swap target");
+	check(FileSystem.mkdir(outside, 0o700) == 0, "create the swap target");
 	writeFile(join(outside, "must-survive.txt"), "safe");
 	verifyJunctionSwapProtocol(root, outside);
 	string tree = join(root, "swap-tree");
@@ -360,17 +358,17 @@ void caseJunctionSwap(string root) {
 			if (opened.ok()) {
 				DirectoryHandle directory = opened.value();
 				while (true) {
-					DirectoryStepOutcome step = directory.next();
-					if (!step.ok() || step.kind() == DIRECTORY_STEP_END) { break; }
+					DirectoryStep step = directory.next();
+					if (step.isFailed() || step.kind() == DIRECTORY_STEP_DONE) { break; }
 					DirectoryEntry entry = step.entry();
 					if (entry.snapshot().kind() != FILE_DIRECTORY) { continue; }
 					var child = directory.openDirectory(entry);
 					if (!child.ok()) { continue; }
 					DirectoryHandle inner = child.value();
 					while (true) {
-						DirectoryStepOutcome innerStep = inner.next();
-						if (!innerStep.ok() || innerStep.kind() == DIRECTORY_STEP_END) { break; }
-						if (innerStep.entry().name().equals("must-survive.txt")) { entered = true; }
+						DirectoryStep innerStep = inner.next();
+						if (innerStep.isFailed() || innerStep.kind() == DIRECTORY_STEP_DONE) { break; }
+						if (innerStep.entry().name() == "must-survive.txt") { entered = true; }
 					}
 					inner.close();
 				}
@@ -379,7 +377,7 @@ void caseJunctionSwap(string root) {
 			var placed = FileSystem.openPrivateDirectory(join(real, "private"));
 			if (placed.ok()) { placed.value().close(); }
 			string doomed = join(join(real, "b"), "doomed");
-			if (FileSystem.mkdir(doomed, 448) == 0) { FileSystem.writeText(join(doomed, "file.txt"), "x"); }
+			if (FileSystem.mkdir(doomed, 0o700) == 0) { FileSystem.writeText(join(doomed, "file.txt"), "x"); }
 			FileSystem.removeRecursive(doomed);
 			FileSystem.removeRecursive(join(real, "private"));
 		}
@@ -392,9 +390,9 @@ void caseJunctionSwap(string root) {
 	check(protocol.failure.isEmpty() && protocol.recoveryFailure.isEmpty(), "swap protocol: " + protocol.failure + "; recovery: " + protocol.recoveryFailure);
 	check(!entered, "a listing entered the junction");
 	check(swaps > 0, "the racer swapped the junction in");
-	check(FileSystem.readText(join(outside, "must-survive.txt")).equals("safe"), "the outside file survives");
+	check(FileSystem.readText(join(outside, "must-survive.txt")) == "safe", "the outside file survives");
 	Vector<string> outsideNames = entryNames(outside);
-	check(outsideNames.len == 1 && outsideNames.contains("must-survive.txt"), "nothing was created or removed outside");
+	check(outsideNames.length == 1 && outsideNames.contains("must-survive.txt"), "nothing was created or removed outside");
 	check(btrcTestRemoveDirectory(staged) == 0, "remove the staged junction");
 	check(FileSystem.removeRecursive(tree) == 0, "remove the swapped tree");
 	check(FileSystem.removeRecursive(outside) == 0, "remove the swap target");
@@ -426,7 +424,7 @@ void caseDenied(string root) {
 		check(deniedChecks(path) == 0, "the exact opens are denied");
 	}
 	check(btrcTestRestrictToOwner(path) == 0, "restore the user");
-	check(FileSystem.readText(path).equals("secret"), "readable again");
+	check(FileSystem.readText(path) == "secret", "readable again");
 	print("case=dacl-denied ok");
 }
 
@@ -487,15 +485,15 @@ void caseInterruptedReplace(string root) {
 	committed(owner.replaceRegularChildDurably("state.bin", Bytes.fromString("old")), "write the old state");
 	void* holder = null;
 	check(btrcTestHoldOpen(join(directory.path(), "state.bin"), &holder) == 0, "hold the target");
-	DurableReplaceOutcome interrupted = owner.replaceRegularChildDurably("state.bin", Bytes.fromString("new"));
+	DurableReplaceResult interrupted = owner.replaceRegularChildDurably("state.bin", Bytes.fromString("new"));
 	check(btrcTestClose(holder) == 0, "release the target");
-	check(!interrupted.mayHaveCommitted(), "the interrupted replace did not commit");
-	PrivateFileReadOutcome read = owner.readRegularChild("state.bin", 64);
-	check(read.found() && read.bytes().toString().equals("old"), "the old state survives");
+	check(interrupted.isFailed(), "the interrupted replace did not commit");
+	PrivateFileReadResult read = owner.readRegularChild("state.bin", 64);
+	check(read.ok() && read.bytes().toString() == "old", "the old state survives");
 	Vector<string> names = entryNames(directory.path());
-	check(names.len == 2 && names.contains("state.bin") && names.contains("replace.lock"), "no temporary file is left");
+	check(names.length == 2 && names.contains("state.bin") && names.contains("replace.lock"), "no temporary file is left");
 	committed(owner.replaceRegularChildDurably("state.bin", Bytes.fromString("new")), "a later replace commits");
-	check(owner.readRegularChild("state.bin", 64).bytes().toString().equals("new"), "the new state is read");
+	check(owner.readRegularChild("state.bin", 64).bytes().toString() == "new", "the new state is read");
 	check(owner.close().ok() && directory.close().ok(), "close the replace directory");
 	print("case=interrupted-replace ok");
 }
@@ -528,7 +526,7 @@ void caseKnownFolders() {
 	string roaming = __btrc_string_adopt(btrcTestEnvironment("APPDATA"));
 	if (!local.isEmpty()) { check(FileSystem.inspectExact(roots.value().stateRoot()).value().sameObject(FileSystem.inspectExact(local).value()), "state is LocalAppData"); }
 	if (!roaming.isEmpty()) { check(FileSystem.inspectExact(roots.value().configRoot()).value().sameObject(FileSystem.inspectExact(roaming).value()), "configuration is RoamingAppData"); }
-	check(roots.value().cacheRoot().equals(roots.value().stateRoot() + "\\Cache"), "the cache root is LocalAppData\\Cache");
+	check(roots.value().cacheRoot() == roots.value().stateRoot() + "\\Cache", "the cache root is LocalAppData\\Cache");
 	print("case=known-folders ok");
 }
 
@@ -538,7 +536,7 @@ void caseKnownFolders() {
 void caseTextFiles(string root) {
 	string reserved = FileSystem.tempDir("btrc-cases-temp");
 	check(!reserved.isEmpty(), "reserve a temporary directory");
-	check(PathTools.dirname(reserved).equals(PathTools.dirname(root)), "the reserved directory is in the user's temporary folder");
+	check(PathTools.dirname(reserved) == PathTools.dirname(root), "the reserved directory is in the user's temporary folder");
 	check(FileSystem.isDir(reserved) && btrcTestOwnerOnly(reserved) == 1, "the reserved directory is owner-only");
 	check(FileSystem.removeRecursive(reserved) == 0 && !FileSystem.exists(reserved), "remove the reserved directory");
 	string text = "a\r\nb\nc\r";
@@ -546,9 +544,9 @@ void caseTextFiles(string root) {
 	check(Path.writeAll(path, text), "write mixed line endings");
 	File raw = File(path, "rb");
 	Bytes bytes = raw.readBytes();
-	check(raw.close() && bytes.length() == 7 && bytes.toStringLossy().equals(text), "the bytes on disk are the string's");
-	check(Path.readAll(path).equals(text) && FileSystem.readText(path).equals(text), "the whole-file reads return them unchanged");
-	check(FileSystem.writeText(path, "\n\n") && FileSystem.readBytes(path).length() == 2, "a rewrite stays two bytes");
+	check(raw.close() && bytes.length == 7 && bytes.toStringLossy() == text, "the bytes on disk are the string's");
+	check(Path.readAll(path) == text && FileSystem.readText(path) == text, "the whole-file reads return them unchanged");
+	check(FileSystem.writeText(path, "\n\n") && FileSystem.readBytes(path).length == 2, "a rewrite stays two bytes");
 	print("case=text-files ok");
 }
 
@@ -557,7 +555,7 @@ void caseTextFiles(string root) {
  * loader's own threads). */
 void caseHandleCount(string root) {
 	string directoryPath = join(root, "handles");
-	check(FileSystem.mkdir(directoryPath, 448) == 0, "create the handle directory");
+	check(FileSystem.mkdir(directoryPath, 0o700) == 0, "create the handle directory");
 	string filePath = join(directoryPath, "file.txt");
 	writeFile(filePath, "handles");
 	int before = btrcTestHandleCount();
@@ -583,9 +581,9 @@ void caseHandleCount(string root) {
 int main(int argc, char** argv) {
 	if (argc == 5) {
 		string mode = Strings.copy(argv[1]);
-		if (mode.equals("hold")) { return holdLock(Strings.copy(argv[2]), Strings.copy(argv[3]), Strings.copy(argv[4])); }
+		if (mode == "hold") { return holdLock(Strings.copy(argv[2]), Strings.copy(argv[3]), Strings.copy(argv[4])); }
 	}
-	if (argc == 3 && Strings.copy(argv[1]).equals("denied")) { return deniedChecks(Strings.copy(argv[2])); }
+	if (argc == 3 && Strings.copy(argv[1]) == "denied") { return deniedChecks(Strings.copy(argv[2])); }
 	var temporary = FileSystem.createTemporaryDirectory("btrc-windows-fs-cases");
 	if (!temporary.ok()) {
 		fprintf(stderr, "FAIL: create the temporary directory: %s\n", temporary.error().message());
@@ -600,7 +598,7 @@ int main(int argc, char** argv) {
 	 * case's verdict; later cases still run, so one run reports them all. */
 	Vector<string> names = ["long-paths", "unc", "non-ascii", "reparse-points", "junction-swap", "dacl-denied", "lock-processes", "interrupted-replace", "name-rules", "known-folders", "handle-count", "text-files"];
 	int failures = 0;
-	for (int index = 0; index < names.len; index++) {
+	for (int index = 0; index < names.length; index++) {
 		try {
 			runCase(index, root);
 		} catch (string failure) {

@@ -1,6 +1,5 @@
-import Library.Bytes;
-import Library.FileSystem;
-import Library.LocalApplicationChannel;
+import Library.System.FileSystem;
+import Library.Net.IPC;
 
 #include <assert.h>
 #include <errno.h>
@@ -25,9 +24,9 @@ class ChannelPeer {
 		LocalSocketAddress address;
 		memset(&address, 0, sizeof(address));
 		address.sun_family = AF_UNIX;
-		memcpy(address.sun_path, path, (size_t)path.len() + (size_t)1);
+		memcpy(address.sun_path, path, (size_t)path.length + (size_t)1);
 		assert(bind(descriptor, (struct sockaddr*)&address, sizeof(address)) == 0);
-		assert(chmod(path, (mode_t)0600) == 0);
+		assert(chmod(path, (mode_t)0o600) == 0);
 		assert(listen(descriptor, 4) == 0);
 		return descriptor;
 	}
@@ -77,11 +76,11 @@ int main() {
 	int before = ChannelPeer.descriptorCount();
 	assert(LocalApplicationChannelClient.request("relative", payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID);
 	assert(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE);
-	assert(chmod(directory, (mode_t)0755) == 0);
+	assert(chmod(directory, (mode_t)0o755) == 0);
 	assert(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED);
-	assert(chmod(directory, (mode_t)0700) == 0);
+	assert(chmod(directory, (mode_t)0o700) == 0);
 	int insecure = ChannelPeer.listenAt(endpoint);
-	assert(chmod(endpoint, (mode_t)0666) == 0);
+	assert(chmod(endpoint, (mode_t)0o666) == 0);
 	assert(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED);
 	close(insecure);
 	assert(unlink(endpoint) == 0);
@@ -93,8 +92,8 @@ int main() {
 		if (child == (pid_t)0) { ChannelPeer.respond(listener, mode); }
 		close(listener);
 		var outcome = LocalApplicationChannelClient.request(endpoint, payload, configuration, mode == 5 ? 50 : 2000);
-		if (mode == 0) { assert(outcome.completed() && outcome.response.len == 3 && outcome.response.data[0] == 'x' && outcome.response.data[1] == 0 && outcome.response.data[2] == 'y'); }
-		else if (mode == 1) { assert(outcome.completed() && outcome.response.len == 0); }
+		if (mode == 0) { assert(outcome.completed() && outcome.response.length == 3 && outcome.response.data[0] == 'x' && outcome.response.data[1] == 0 && outcome.response.data[2] == 'y'); }
+		else if (mode == 1) { assert(outcome.completed() && outcome.response.length == 0); }
 		else if (mode == 2) { assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE); }
 		else if (mode == 5) { assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT && outcome.nativeError == ETIMEDOUT); }
 		else { assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED); }

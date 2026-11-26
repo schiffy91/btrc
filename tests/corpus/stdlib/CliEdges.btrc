@@ -6,7 +6,7 @@
  *   - CLICommandLine.isOptionValue classification directly;
  *   - CLIHelp.item where the signature length EXACTLY equals the width (>= width
  *     wrap branch) and an item with an empty description. */
-import Library.CLI;
+import Library.System.CLI;
 
 #include <assert.h>
 
@@ -31,9 +31,9 @@ int main() {
 	args.values.push("--");
 	args.values.push("--x");
 	var cl = CLICommandLine.parse(args);
-	assert(cl.option("--n").equals("-5"));   // negative number consumed
+	assert(cl.option("--n") == "-5");   // negative number consumed
 	assert(cl.operandCount() == 1);
-	assert(cl.operand(0).equals("--x"));     // after --, treated as operand
+	assert(cl.operand(0) == "--x");     // after --, treated as operand
 
 	// A boolean flag immediately followed by another flag: the first flag is
 	// boolean "true", the second becomes its own option.
@@ -51,7 +51,7 @@ int main() {
 	help.item("12345", "desc");     // len == width -> wrap
 	var rendered = help.render();
 	// The description sits on its own line, in the description column.
-	assert(rendered.equals("  12345\n       desc"));
+	assert(rendered == "  12345\n       desc");
 
 	// An item whose signature wraps but has an empty description: no trailing
 	// description line is produced.
@@ -60,7 +60,7 @@ int main() {
 	var r2 = help2.render();
 	assert(r2.contains("  longsig"));
 	// The render is just the one signature line (no extra continuation).
-	assert(r2.equals("  longsig"));
+	assert(r2 == "  longsig");
 
 	var malformed = CLIArgs(0, null);
 	malformed.values.push("--=value");

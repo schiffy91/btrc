@@ -44,12 +44,12 @@ def test_wgpu_native_is_the_only_exception() -> None:
 
 def test_only_the_linux_gpu_bridge_can_load_the_wayland_display_library(tmp_path: Path) -> None:
     stdlib, runtime = _copy(tmp_path)
-    directory = stdlib / "GUI/Linux/Wayland"
+    directory = stdlib / "UI/Native/Linux/Wayland"
     directory.mkdir(exist_ok=True)
     for filename in ("GPUWire.c", "OrdinaryWindow.c"):
         (directory / filename).write_text('void *bridge(void) { return dlopen("libwayland-client.so.0", 2); }\n')
     # A runtime load outside the GPU bridge must fail the dependency gate.
-    ordinary = stdlib / "GUI/Linux/Wayland/Platform.c"
+    ordinary = stdlib / "UI/Native/Linux/Wayland/Platform.c"
     ordinary.write_text(ordinary.read_text() + '\nvoid *direct(void) { return dlopen("libwayland-client.so.0", 2); }\n')
     audit = DependencyAudit(stdlib=stdlib, runtime=runtime)
     loads = {
@@ -58,20 +58,22 @@ def test_only_the_linux_gpu_bridge_can_load_the_wayland_display_library(tmp_path
         if r.target == "linux-x86_64" and r.name == "libwayland-client.so.0"
     }
     assert loads == {
-        ("GUI/Linux/Wayland/GPUWire.c", "feature"),
-        ("GUI/Linux/Wayland/OrdinaryWindow.c", "third-party"),
-        ("GUI/Linux/Wayland/Platform.c", "third-party"),
+        ("UI/Native/Linux/Wayland/GPUWire.c", "feature"),
+        ("UI/Native/Linux/Wayland/OrdinaryWindow.c", "third-party"),
+        ("UI/Native/Linux/Wayland/Platform.c", "third-party"),
     }
     assert any(
-        "GUI/Shim/Shim on target linux-x86_64 requires libwayland-client.so.0" in error for error in audit.check()
+        "UI/Native/Shim/Shim on target linux-x86_64 requires libwayland-client.so.0" in error for error in audit.check()
     )
     policy = audit.policy
     assert (
-        policy.classify("macos", "loads", "libwayland-client.so.0", "GUI/Linux/Wayland/GPUWire.c")[0] == "third-party"
+        policy.classify("macos", "loads", "libwayland-client.so.0", "UI/Native/Linux/Wayland/GPUWire.c")[0]
+        == "third-party"
     )
     assert policy.classify("linux", "binaries", "libwayland-client.so.0")[0] == "third-party"
     assert (
-        policy.classify("linux", "loads", "libwayland-client.so.1", "GUI/Linux/Wayland/GPUWire.c")[0] == "third-party"
+        policy.classify("linux", "loads", "libwayland-client.so.1", "UI/Native/Linux/Wayland/GPUWire.c")[0]
+        == "third-party"
     )
 
 
@@ -87,7 +89,7 @@ def test_normative_unicode_tables_and_license_are_exact_data(tmp_path: Path) -> 
         shutil.copyfile(ROOT / relative, target)
     audit = DependencyAudit(policy, stdlib, runtime)
     assert audit._bundled() == []
-    directory = stdlib / "GUI/Text"
+    directory = stdlib / "Core/Text/Unicode"
     table = directory / "GraphemeData.h"
     renamed = directory / "Extra.h"
     shutil.copyfile(table, renamed)
@@ -111,7 +113,7 @@ def test_protocol_registry_rejects_unreviewed_files_and_code(tmp_path: Path) -> 
             shutil.copyfile(ROOT / relative, target)
     audit = DependencyAudit(policy, tmp_path / "src/stdlib", runtime)
     assert audit._bundled() == []
-    directory = tmp_path / "src/stdlib/GUI/Linux/Wayland"
+    directory = tmp_path / "src/stdlib/UI/Native/Linux/Wayland"
     table = directory / "KeysymData.h"
     renamed = directory / "AnotherKeysymTable.h"
     shutil.copyfile(table, renamed)
@@ -142,15 +144,15 @@ def test_every_pending_row_is_a_live_requirement_with_a_replacement() -> None:
     [
         (
             '\n[[native.pkg-config]]\nname = "zlib"\nmodules = ["SHA256"]\nos = ["linux"]\n',
-            "module Digest/SHA256 on target linux-x86_64 requires zlib (pkg-config zlib",
+            "module Crypto/Hash/SHA256 on target linux-x86_64 requires zlib (pkg-config zlib",
         ),
         (
             '\n[[native.libraries]]\nname = "ssl"\nmodules = ["SHA256"]\nos = ["windows"]\n',
-            "module Digest/SHA256 on target windows-aarch64 requires ssl (libraries ssl",
+            "module Crypto/Hash/SHA256 on target windows-aarch64 requires ssl (libraries ssl",
         ),
         (
             '\n[[native.frameworks]]\nname = "Sparkle"\nmodules = ["SHA256"]\nos = ["macos"]\n',
-            "module Digest/SHA256 on target macos-aarch64 requires Sparkle (frameworks Sparkle",
+            "module Crypto/Hash/SHA256 on target macos-aarch64 requires Sparkle (frameworks Sparkle",
         ),
     ],
 )
@@ -158,32 +160,33 @@ def test_a_new_link_record_is_reported_with_module_target_and_dependency(
     tmp_path: Path, record: str, expected: str
 ) -> None:
     stdlib, runtime = _copy(tmp_path)
-    manifest = stdlib / "Digest" / "btrc.toml"
+    manifest = stdlib / "Crypto" / "Hash" / "btrc.toml"
     manifest.write_text(manifest.read_text() + record)
     problems = DependencyAudit(stdlib=stdlib, runtime=runtime).check()
     assert problems
     assert any(expected in problem for problem in problems), problems
-    assert all(problem.startswith("third-party requirement: module Digest/SHA256") for problem in problems)
+    assert all(problem.startswith("third-party requirement: module Crypto/Hash/SHA256") for problem in problems)
 
 
 def test_a_header_load_launch_and_bundled_notice_are_each_reported(tmp_path: Path) -> None:
     stdlib, runtime = _copy(tmp_path)
-    header = stdlib / "Digest" / "Apple" / "CommonDigest.h"
+    header = stdlib / "Crypto" / "Hash" / "Apple" / "CommonDigest.h"
     header.write_text(
         header.read_text() + '\n#include <openssl/sha.h>\nvoid* probe(void) { return dlopen("libssl.so.3", 2); }\n'
     )
-    module = stdlib / "Digest" / "Fnv1a32.btrc"
+    module = stdlib / "Crypto" / "Hash" / "Fnv1a32.btrc"
     module.write_text(module.read_text() + '\nclass Fetch { class void now() { ChildProcess.run("wget", []); } }\n')
-    (stdlib / "Digest" / "Vendored.c").write_text("/* Copyright (c) 2001 Somebody Else */\nint vendored;\n")
+    (stdlib / "Crypto" / "Hash" / "Vendored.c").write_text("/* Copyright (c) 2001 Somebody Else */\nint vendored;\n")
     problems = "\n".join(DependencyAudit(stdlib=stdlib, runtime=runtime).check())
     assert (
-        "module Digest/Apple/NativeSHA256Provider on target macos-aarch64 requires openssl/sha.h (headers" in problems
+        "module Crypto/Hash/Apple/NativeSHA256Provider on target macos-aarch64 requires openssl/sha.h (headers"
+        in problems
     )
-    assert "module Digest/Apple/NativeSHA256Provider on target ios-aarch64 requires libssl.so.3 (loads" in problems
-    assert "module Digest/Fnv1a32 on target linux-x86_64 requires wget (programs wget" in problems
-    assert "module Digest/Fnv1a32 on target windows-x86_64 requires wget" in problems
+    assert "module Crypto/Hash/Apple/NativeSHA256Provider on target ios-aarch64 requires libssl.so.3 (loads" in problems
+    assert "module Crypto/Hash/Fnv1a32 on target linux-x86_64 requires wget (programs wget" in problems
+    assert "module Crypto/Hash/Fnv1a32 on target windows-x86_64 requires wget" in problems
     assert (
-        "module Digest/Vendored.c on target android-aarch64 requires bundled source src/stdlib/Digest/Vendored.c"
+        "module Crypto/Hash/Vendored.c on target android-aarch64 requires bundled source src/stdlib/Crypto/Hash/Vendored.c"
         in problems
     )
 
@@ -196,11 +199,11 @@ def test_a_removed_requirement_makes_its_pending_row_stale(tmp_path: Path) -> No
     policy = tmp_path / POLICY.name
     policy.write_text(
         POLICY.read_text()
-        + f'\n[[pending]]\ndependency = "{row["dependency"]}"\nmodule = "Digest/SHA256"\nos = ["linux"]\nresolution = "none"\n'
+        + f'\n[[pending]]\ndependency = "{row["dependency"]}"\nmodule = "Crypto/Hash/SHA256"\nos = ["linux"]\nresolution = "none"\n'
     )
     problems = DependencyAudit(DependencyPolicy(policy)).check()
     assert problems == [
-        f"stale pending row: module Digest/SHA256 no longer requires {row['dependency']} on linux; remove it from {POLICY.name}"
+        f"stale pending row: module Crypto/Hash/SHA256 no longer requires {row['dependency']} on linux; remove it from {POLICY.name}"
     ]
 
 

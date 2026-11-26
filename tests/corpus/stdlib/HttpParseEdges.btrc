@@ -3,9 +3,8 @@
  *   parse headers: value containing ':' kept whole (split on FIRST colon only),
  *                  empty header value, duplicate header (later wins in the map),
  *                  header name lower-cased for lookup. */
-import Library.HTTP.HTTPServer;
-import Library.HTTP.HTTPRequest;
-import Library.Map;
+import Library.Net.HTTP.HTTPServer;
+import Library.Net.HTTP.HTTPRequest;
 
 #include <assert.h>
 
@@ -15,28 +14,28 @@ int main() {
 	// --- queryParams duplicate key + '+' decoding ---
 	HTTPRequest q = srv.parse("GET /s?a=1&a=2&b=x+y&flag HTTP/1.1\r\nHost: h\r\n\r\n");
 	Map<string, string> params = q.queryParams();
-	assert(params.get("a").equals("2"));     // later duplicate wins
-	assert(params.get("b").equals("x y"));   // '+' decodes to space
-	assert(params.get("flag").equals(""));   // bare key -> ""
+	assert(params.get("a") == "2");     // later duplicate wins
+	assert(params.get("b") == "x y");   // '+' decodes to space
+	assert(params.get("flag") == "");   // bare key -> ""
 
 	// --- header value containing ':' (split on first colon only) ---
 	string raw = "GET / HTTP/1.1\r\n" + "Host: example.com\r\n" + "Date: Mon, 01 Jan 2024 00:00:00 GMT\r\n" + "X-Empty:\r\n" + "X-Dup: first\r\n" + "X-Dup: second\r\n" + "\r\n";
 	HTTPRequest req = srv.parse(raw);
 
 	// The value past the first colon is kept intact, including its own colons.
-	assert(req.header("date").equals("Mon, 01 Jan 2024 00:00:00 GMT"));
+	assert(req.header("date") == "Mon, 01 Jan 2024 00:00:00 GMT");
 	// Header lookup is case-insensitive (names lower-cased on store).
 	assert(req.header("DATE").contains("GMT"));
-	assert(req.header("Host").equals("example.com"));
+	assert(req.header("Host") == "example.com");
 
 	// An empty header value maps to "".
-	assert(req.header("x-empty").equals(""));
+	assert(req.header("x-empty") == "");
 
 	// Duplicate header: the later value wins in the map.
-	assert(req.header("x-dup").equals("second"));
+	assert(req.header("x-dup") == "second");
 
 	// A header that was never sent returns "".
-	assert(req.header("authorization").equals(""));
+	assert(req.header("authorization") == "");
 
 	print("PASS: test_stdlib_http_parse_edges");
 	return 0;

@@ -1,7 +1,6 @@
-import Library.Bytes;
-import Library.FileSystem;
-import Library.Process;
-import Library.IO;
+import Library.System.FileSystem;
+import Library.System.Process;
+import Library.System.FileSystem.IO;
 
 class Channel {
 	private PipeProcess process;
@@ -15,9 +14,9 @@ class Channel {
 	}
 
 	private void record(Bytes bytes) {
-		if (self.recorded + bytes.length() > 33554432) { return; }
+		if (self.recorded + bytes.length > 33554432) { return; }
 		self.transcript.writeBytes(bytes);
-		self.recorded += bytes.length();
+		self.recorded += bytes.length;
 	}
 
 	public void write(string text, long long deadline) {
@@ -31,14 +30,14 @@ class Channel {
 			var newline = self.pending.find("\n", 0);
 			if (newline >= 0) {
 				var line = self.pending.substring(0, newline);
-				self.pending = self.pending.substring(newline + 1, self.pending.len() - newline - 1);
+				self.pending = self.pending.substring(newline + 1, self.pending.length - newline - 1);
 				return line;
 			}
 			var bytes = self.process.read(deadline);
 			if (bytes == null) { throw "VM channel closed before completing its reply"; }
 			self.record(bytes);
 			self.pending = self.pending + bytes.toStringLossy();
-			if (self.pending.len() > 33554432) { throw "VM channel exceeded 32 MiB frame limit"; }
+			if (self.pending.length > 33554432) { throw "VM channel exceeded 32 MiB frame limit"; }
 		}
 		throw "Unreachable channel read";
 	}

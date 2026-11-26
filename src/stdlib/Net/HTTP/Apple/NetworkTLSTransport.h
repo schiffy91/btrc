@@ -12,9 +12,9 @@
  *   -5: could not load CA bundle
  *   -6: proxy or SOCKS handshake failed
  */
-int btrcAppleTLSOpen(char *connectHost, int connectPort,
-                     char *outerTlsHost, char *innerTlsHost,
-                     char *bundlePath, char *certDirPath,
+int btrcAppleTLSOpen(const char *connectHost, int connectPort,
+                     const char *outerTlsHost, const char *innerTlsHost,
+                     const char *bundlePath, const char *certDirPath,
                      int tunnelKind,
                      char *step1, int step1Length,
                      char *step2, int step2Length,
@@ -34,4 +34,4 @@ int btrcAppleTLSReceive(void *stream, char *buffer, int maximum, long long remai
 void btrcAppleTLSClose(void *stream);
 
 /* Forwarder to Unix/ClientResolver.c's bounded SOCKS address resolver. */
-int btrcAppleSocksAddress(char *host, int local, int onlyIPv4, long long deadline, char *output);
+int btrcAppleSocksAddress(const char *host, int local, int onlyIPv4, long long deadline, char *output);

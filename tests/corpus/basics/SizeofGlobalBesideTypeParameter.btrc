@@ -2,8 +2,6 @@
 // global of the same name exists, in the program and in the stdlib (Map's
 // sizeof(K) and sizeof(V), Array's sizeof(T)); a global hides neither a type
 // parameter nor a declared type.
-import Library.Array;
-import Library.Map;
 
 char K = 'k';
 char V = 'v';
@@ -23,11 +21,11 @@ class Probe {
 }
 
 int main() {
-	Map<string, double> totals = new Map<string, double>();
+	Map<string, double> totals = {};
 	for (int i = 0; i < 40; i++) { totals.put(f"key{i}", (double)i * 1.5); }
 	double sum = 0.0;
 	for (int i = 0; i < 40; i++) { sum += totals.get(f"key{i}"); }
-	print(totals.len, (int)sum);
+	print(totals.length, (int)sum);
 	Array<long> values = new Array<long>(5);
 	values[4] = 7;
 	print(values[4], K, V);

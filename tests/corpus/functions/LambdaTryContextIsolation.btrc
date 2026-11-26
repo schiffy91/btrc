@@ -17,7 +17,7 @@ int main() {
 	try {
 		throw "after-lambda";
 	} catch (string message) {
-		caught = message.equals("after-lambda");
+		caught = message == "after-lambda";
 	}
 	assert(caught);
 

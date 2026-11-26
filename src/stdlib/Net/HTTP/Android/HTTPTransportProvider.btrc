@@ -1,5 +1,5 @@
 /* HTTPClient's transport provider on Android, using JSSE for TLS and BSD sockets for plain HTTP. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
 import Library.Interop.Java.JavaVirtualMachine;
@@ -8,7 +8,7 @@ import Library.Net.HTTP.Unix.HTTPConnect;
 import Library.Net.HTTP.Unix.HTTPPlainTransport;
 import Library.Net.HTTP.Unix.HTTPProxy;
 import Library.Net.HTTP.Unix.HTTPSocks;
-import Library.System.Platform.Platform;
+import Library.System.Platform;
 
 /* Java's TLS socket supplies the platform trust store, certificate validation
  * and hostname verification. BTRC frames the HTTP exchange so it never
@@ -32,7 +32,7 @@ class AndroidJSSEStream implements IHTTPByteStream {
 
 	public void __del__() { self.close(); }
 
-	public bool send(Bytes? data, long long deadline) {
+	public bool send(Bytes data, long long deadline) {
 		if (data == null || self.connection == NULL) { return false; }
 		char chunk[16384];
 		int offset = 0;

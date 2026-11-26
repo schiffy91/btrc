@@ -1,8 +1,5 @@
 /* Transitive, fail-closed realtime-effect analysis. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
 
 import ../frontend/Timing.btrc;
 import ../frontend/Models.btrc;
@@ -65,11 +62,11 @@ class RealtimeCallable {
 		self.scopeMarks = [];
 	}
 
-	public void openScope() { self.scopeMarks.push(self.displacedNames.len); }
+	public void openScope() { self.scopeMarks.push(self.displacedNames.length); }
 
 	public void closeScope() {
 		int mark = self.scopeMarks.pop();
-		while (self.displacedNames.len > mark) {
+		while (self.displacedNames.length > mark) {
 			string name = self.displacedNames.pop();
 			Node previous = self.displacedTypes.pop();
 			if (self.displacedPresent.pop()) {
@@ -84,7 +81,7 @@ class RealtimeCallable {
 	 * enclosing type rather than leaving it visible. */
 	public void bindLocal(string? name, Node? typeExpr) {
 		if (name == null || name == "") { return; }
-		if (self.scopeMarks.len > 0) {
+		if (self.scopeMarks.length > 0) {
 			bool present = self.variables.has(name);
 			self.displacedNames.push(name);
 			self.displacedTypes.push(present ? self.variables.get(name) : Node());
@@ -183,7 +180,7 @@ class RealtimeCallGraphComponents {
 		bool selfEdge = false;
 		Vector<RealtimeEvent> events = self.callables.get(key).events;
 		int eventIndex = 0;
-		while (eventIndex < events.len) {
+		while (eventIndex < events.length) {
 			RealtimeEvent event = events.get(eventIndex);
 			if (!event.isEffect && self.callables.has(event.target)) {
 				string target = event.target;
@@ -207,9 +204,9 @@ class RealtimeCallGraphComponents {
 			self.onStack.remove(member);
 			members.push(member);
 		}
-		if (members.len > 1 || selfEdge) {
+		if (members.length > 1 || selfEdge) {
 			int memberIndex = 0;
-			while (memberIndex < members.len) {
+			while (memberIndex < members.length) {
 				self.recursive.put(members.get(memberIndex), true);
 				memberIndex = memberIndex + 1;
 			}
@@ -256,13 +253,13 @@ class RealtimeAnalyzer {
 		self.analyzed.hasRealtimeSafeCallable = false;
 		bool hasRealtimeRoot = false;
 		int index = 0;
-		while (index < self.program.declarations().len) {
+		while (index < self.program.declarations().length) {
 			Node declaration = self.program.declarations().get(index);
 			if (declaration.kind == NK_FUNCTION_DECL && declaration.isRealtime) {
 				hasRealtimeRoot = true;
 			} else if (declaration.kind == NK_CLASS_DECL) {
 				int member = 0;
-				while (member < declaration.members().len) {
+				while (member < declaration.members().length) {
 					Node item = declaration.members().get(member);
 					if (item.kind == NK_METHOD_DECL && item.isRealtime) {
 						hasRealtimeRoot = true;
@@ -282,12 +279,12 @@ class RealtimeAnalyzer {
 		Node? current = null;
 		ValidationJournal? journal = null;
 		index = 0;
-		while (index < self.order.len) {
+		while (index < self.order.length) {
 			string key = self.order.get(index);
 			Node declaration = self.ownerOfCallable.get(key);
 			string identity = AstIdentity.key(declaration);
 			if (!self.replays.has(identity)) {
-				if (!identity.equals(owner)) {
+				if (identity != owner) {
 					self.endJournal(current, journal);
 					owner = identity;
 					current = declaration;
@@ -300,10 +297,10 @@ class RealtimeAnalyzer {
 		self.endJournal(current, journal);
 		BtrccPhaseTimer.mark("r-scan");
 		Map<string, bool> unsafe = self.unsafeFixedPoint();
-		self.analyzed.hasRealtimeSafeCallable = self.callables.len > unsafe.len;
+		self.analyzed.hasRealtimeSafeCallable = self.callables.length > unsafe.length;
 		BtrccPhaseTimer.mark("r-fixed-point");
 		index = 0;
-		while (index < self.order.len) {
+		while (index < self.order.length) {
 			RealtimeCallable callable = self.callables.get(self.order.get(index));
 			if (callable.declaration.isRealtime && unsafe.has(callable.key)) {
 				Map<string, bool> visiting = {};
@@ -320,7 +317,7 @@ class RealtimeAnalyzer {
 
 	private void indexCallables() {
 		int index = 0;
-		while (index < self.program.declarations().len) {
+		while (index < self.program.declarations().length) {
 			Node declaration = self.program.declarations().get(index);
 			IValidationRecords? records = self.records;
 			if (records != null && (declaration.kind == NK_FUNCTION_DECL || declaration.kind == NK_CLASS_DECL)) {
@@ -332,7 +329,7 @@ class RealtimeAnalyzer {
 				self.addCallable("function:" + declaration.name, declaration.name, declaration, declaration.bodyNode, "");
 			} else if (declaration.kind == NK_CLASS_DECL) {
 				int memberIndex = 0;
-				while (memberIndex < declaration.members().len) {
+				while (memberIndex < declaration.members().length) {
 					Node member = declaration.members().get(memberIndex);
 					if (member.kind == NK_METHOD_DECL) {
 						string label = declaration.name + "." + member.name;
@@ -378,7 +375,7 @@ class RealtimeAnalyzer {
 				callable.variables.put("self", selfType);
 			}
 			int index = 0;
-			while (index < declaration.params().len) {
+			while (index < declaration.params().length) {
 				Node parameter = declaration.params().get(index);
 				callable.variables.put(parameter.name, parameter.type);
 				callable.localNames.put(parameter.name, true);
@@ -423,7 +420,7 @@ class RealtimeAnalyzer {
 			return;
 		}
 		int index = 0;
-		while (index < declaration.params().len) {
+		while (index < declaration.params().length) {
 			Node parameter = declaration.params().get(index);
 			if (self.managedType(parameter.type, {})) {
 				self.effect(callable, "ARC", "managed parameter '" + parameter.name + "'", parameter);
@@ -508,7 +505,7 @@ class RealtimeAnalyzer {
 		if (node.kind == NK_CALL_EXPR) {
 			self.visitCallee(node.callee, callable);
 			int argument = 0;
-			while (argument < node.args().len) {
+			while (argument < node.args().length) {
 				self.visit(node.args().get(argument), callable);
 				argument = argument + 1;
 			}
@@ -518,7 +515,7 @@ class RealtimeAnalyzer {
 		}
 		if (node.kind == NK_NEW_EXPR) {
 			int argument = 0;
-			while (argument < node.args().len) {
+			while (argument < node.args().length) {
 				self.visit(node.args().get(argument), callable);
 				argument = argument + 1;
 			}
@@ -543,7 +540,7 @@ class RealtimeAnalyzer {
 			}
 			self.visit(node.valueNode, callable);
 			if (node.op != "=") {
-				self.operatorEvent(node.target, node.op.substring(0, node.op.length() - 1), false, node, callable);
+				self.operatorEvent(node.target, node.op.substring(0, node.op.length - 1), false, node, callable);
 			}
 			if (node.target.kind == NK_FIELD_ACCESS_EXPR) {
 				self.propertyEvent(node.target, "set", callable);
@@ -689,7 +686,7 @@ class RealtimeAnalyzer {
 		 * variable or a bound declared before it. */
 		bool violated = false;
 		int declarationIndex = 0;
-		while (declarationIndex < declarations.len) {
+		while (declarationIndex < declarations.length) {
 			Node declaration = declarations.get(declarationIndex);
 			if (declarationIndex != proof.inductionIndex) {
 				RealtimeLoopGuard initializer = RealtimeLoopGuard(node);
@@ -713,7 +710,7 @@ class RealtimeAnalyzer {
 		/* Every other update operand runs each iteration, so like the body
 		 * it may write neither the induction variable nor its bound. */
 		int updateIndex = 0;
-		while (updateIndex < updates.len) {
+		while (updateIndex < updates.length) {
 			if (updateIndex != proof.stepIndex) { self.visit(updates.get(updateIndex), callable); }
 			updateIndex++;
 		}
@@ -796,7 +793,7 @@ class RealtimeAnalyzer {
 
 	private void dispatchVector(Vector<Node> nodes, RealtimeCallable callable, bool collecting) {
 		int index = 0;
-		while (index < nodes.len) {
+		while (index < nodes.length) {
 			self.dispatchChild(nodes.get(index), callable, collecting);
 			index = index + 1;
 		}
@@ -824,22 +821,22 @@ class RealtimeAnalyzer {
 		if (declaration == null) { return; }
 		Vector<bool> supplied = [];
 		int index = 0;
-		while (index < declaration.params().len) {
+		while (index < declaration.params().length) {
 			supplied.push(false);
 			index = index + 1;
 		}
 		int positional = 0;
 		index = 0;
-		while (index < call.args().len) {
-			string argumentName = index < call.argNames().len ? call.argNames().get(index) : "";
+		while (index < call.args().length) {
+			string argumentName = index < call.argNames().length ? call.argNames().get(index) : "";
 			if (argumentName == "") {
-				if (positional < supplied.len) {
+				if (positional < supplied.length) {
 					supplied.set(positional, true);
 					positional = positional + 1;
 				}
 			} else {
 				int parameter = 0;
-				while (parameter < declaration.params().len) {
+				while (parameter < declaration.params().length) {
 					if (declaration.params().get(parameter).name == argumentName) {
 						supplied.set(parameter, true);
 					}
@@ -849,7 +846,7 @@ class RealtimeAnalyzer {
 			index = index + 1;
 		}
 		index = 0;
-		while (index < declaration.params().len) {
+		while (index < declaration.params().length) {
 			Node parameter = declaration.params().get(index);
 			if (!supplied.get(index) && parameter.default_ != null) {
 				self.visit(parameter.default_, callable);
@@ -1076,7 +1073,7 @@ class RealtimeAnalyzer {
 		Vector<Node> declarations = loop.init.declarations();
 		int inductionIndex = -1;
 		int index = 0;
-		while (index < declarations.len) {
+		while (index < declarations.length) {
 			Node candidate = declarations.get(index);
 			if (candidate.kind == NK_VAR_DECL_STMT && candidate.name == name) { inductionIndex = index; }
 			index++;
@@ -1106,7 +1103,7 @@ class RealtimeAnalyzer {
 		int stepIndex = -1;
 		int steps = 0;
 		index = 0;
-		while (index < updates.len) {
+		while (index < updates.length) {
 			Node update = updates.get(index);
 			if (update.kind == NK_UNARY_EXPR && update.op == direction && update.operand.kind == NK_IDENTIFIER && update.operand.name == declaration.name) {
 				stepIndex = index;
@@ -1138,7 +1135,7 @@ class RealtimeAnalyzer {
 	}
 
 	private void guardMutationName(string name, RealtimeCallable callable) {
-		int index = self.loopGuards.len - 1;
+		int index = self.loopGuards.length - 1;
 		while (index >= 0) {
 			RealtimeLoopGuard guard = self.loopGuards.get(index);
 			if (guard.names.has(name)) {
@@ -1228,7 +1225,7 @@ class RealtimeAnalyzer {
 			Node structure = self.analyzed.structTable.get(base);
 			Vector<Node> structureFields = SemanticTypeSystem.recordFields(structure);
 			int field = 0;
-			while (field < structureFields.len) {
+			while (field < structureFields.length) {
 				if (self.managedType(structureFields.get(field).type, self.nextSeen(seen, base))) {
 					return true;
 				}
@@ -1238,10 +1235,10 @@ class RealtimeAnalyzer {
 		if (self.analyzed.richEnumTable.has(base)) {
 			Node declaration = self.analyzed.richEnumTable.get(base);
 			int variant = 0;
-			while (variant < declaration.variants().len) {
+			while (variant < declaration.variants().length) {
 				Node item = declaration.variants().get(variant);
 				int parameter = 0;
-				while (parameter < item.params().len) {
+				while (parameter < item.params().length) {
 					if (self.managedType(item.params().get(parameter).type, self.nextSeen(seen, base))) {
 						return true;
 					}
@@ -1251,7 +1248,7 @@ class RealtimeAnalyzer {
 			}
 		}
 		int argument = 0;
-		while (argument < typeExpr.genericArgs().len) {
+		while (argument < typeExpr.genericArgs().length) {
 			if (self.managedType(typeExpr.genericArgs().get(argument), self.nextSeen(seen, base))) {
 				return true;
 			}
@@ -1264,7 +1261,7 @@ class RealtimeAnalyzer {
 		Map<string, bool> next = {};
 		Vector<string> names = seen.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			next.put(names.get(index), true);
 			index = index + 1;
 		}
@@ -1370,11 +1367,11 @@ class RealtimeAnalyzer {
 	private Map<string, bool> unsafeFixedPoint() {
 		Map<string, bool> unsafe = self.recursiveCallables();
 		int index = 0;
-		while (index < self.order.len) {
+		while (index < self.order.length) {
 			string key = self.order.get(index);
 			Vector<RealtimeEvent> events = self.callables.get(key).events;
 			int eventIndex = 0;
-			while (eventIndex < events.len) {
+			while (eventIndex < events.length) {
 				if (events.get(eventIndex).isEffect) {
 					unsafe.put(key, true);
 				}
@@ -1386,12 +1383,12 @@ class RealtimeAnalyzer {
 		while (changed) {
 			changed = false;
 			index = 0;
-			while (index < self.order.len) {
+			while (index < self.order.length) {
 				string key = self.order.get(index);
 				if (!unsafe.has(key)) {
 					Vector<RealtimeEvent> events = self.callables.get(key).events;
 					int eventIndex = 0;
-					while (eventIndex < events.len) {
+					while (eventIndex < events.length) {
 						RealtimeEvent event = events.get(eventIndex);
 						if (!event.isEffect && unsafe.has(event.target)) {
 							unsafe.put(key, true);
@@ -1413,7 +1410,7 @@ class RealtimeAnalyzer {
 	private Map<string, bool> recursiveCallables() {
 		RealtimeCallGraphComponents components = RealtimeCallGraphComponents(self.callables);
 		int index = 0;
-		while (index < self.order.len) {
+		while (index < self.order.length) {
 			components.connect(self.order.get(index));
 			index = index + 1;
 		}
@@ -1425,14 +1422,14 @@ class RealtimeAnalyzer {
 		Map<string, bool> nextVisiting = {};
 		Vector<string> visited = visiting.keys();
 		int visitedIndex = 0;
-		while (visitedIndex < visited.len) {
+		while (visitedIndex < visited.length) {
 			nextVisiting.put(visited.get(visitedIndex), true);
 			visitedIndex = visitedIndex + 1;
 		}
 		nextVisiting.put(key, true);
 		Vector<RealtimeEvent> events = self.callables.get(key).events;
 		int index = 0;
-		while (index < events.len) {
+		while (index < events.length) {
 			RealtimeEvent event = events.get(index);
 			if (event.isEffect) {
 				RealtimeWitness witness = RealtimeWitness();
@@ -1461,7 +1458,7 @@ class RealtimeAnalyzer {
 					witness.col = downstream.col;
 					witness.path.push(self.callables.get(event.target).label);
 					int pathIndex = 0;
-					while (pathIndex < downstream.path.len) {
+					while (pathIndex < downstream.path.length) {
 						witness.path.push(downstream.path.get(pathIndex));
 						pathIndex = pathIndex + 1;
 					}
@@ -1476,7 +1473,7 @@ class RealtimeAnalyzer {
 	private void fail(RealtimeCallable root, RealtimeWitness witness) {
 		string path = root.label;
 		int index = 0;
-		while (index < witness.path.len) {
+		while (index < witness.path.length) {
 			path = path + " -> " + witness.path.get(index);
 			index = index + 1;
 		}

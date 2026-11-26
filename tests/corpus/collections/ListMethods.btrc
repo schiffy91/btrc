@@ -1,11 +1,10 @@
-import Library.Vector;
 
 #include <assert.h>
 
 int main() {
 	// ---- sort ----
 	Vector<int> nums = [5, 2, 8, 1, 9, 3];
-	assert(nums.len == 6);
+	assert(nums.length == 6);
 	nums.sort();
 	assert(nums[0] == 1);
 	assert(nums[1] == 2);
@@ -31,26 +30,26 @@ int main() {
 
 	// ---- remove (by index) ----
 	nums.remove(1);  // remove 8
-	assert(nums.len == 5);
+	assert(nums.length == 5);
 	assert(nums[0] == 9);
 	assert(nums[1] == 5);
 
 	// Remove first element
 	nums.remove(0);  // remove 9
-	assert(nums.len == 4);
+	assert(nums.length == 4);
 	assert(nums[0] == 5);
 
 	// Remove last element
-	nums.remove(nums.len - 1);
-	assert(nums.len == 3);
+	nums.remove(nums.length - 1);
+	assert(nums.length == 3);
 
 	// ---- clear ----
 	nums.clear();
-	assert(nums.len == 0);
+	assert(nums.length == 0);
 
 	// Push after clear
 	nums.push(99);
-	assert(nums.len == 1);
+	assert(nums.length == 1);
 	assert(nums[0] == 99);
 
 	// ---- sort after rebuild ----

@@ -1,14 +1,13 @@
-import Library.Callback;
-import Library.Vector;
-import Library.UI.Element;
-import Library.GUI.MacOS.AppKitEvents;
-import Library.GUI.MacOS.AppKitText;
-import Library.GUI.MacOS.MacOSViewInput;
-import Library.GUI.ControlEvents;
-import Library.GUI.ISlider;
-import Library.GUI.MacOS.MacOSSlider;
-import Library.GUI.MacOS.MacOSViewState;
-import Library.GUI.MacOS.MacOSRunLoop;
+import Library.Interop.Callback;
+import Library.UI.Canvas.Element;
+import Library.UI.Native.MacOS.AppKitEvents;
+import Library.UI.Native.MacOS.AppKitText;
+import Library.UI.Native.MacOS.MacOSViewInput;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.MacOS.MacOSSlider;
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.UI.Native.MacOS.MacOSRunLoop;
 
 #include <assert.h>
 
@@ -100,7 +99,7 @@ int main() {
 	BTRCUI2SliderProbe.send(up); assert(slider.value() == 10.0);
 	assert(slider.invoke(up) == up);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.len == 2 && receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW);
+	assert(receiver.events.length == 2 && receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW);
 	assert(receiver.events.get(1).phase == CONTROL_PHASE_COMMIT && receiver.events.get(1).value == 10.0);
 	assert(receiver.events.get(0).context.interaction == receiver.events.get(1).context.interaction);
 	receiver.events.clear();
@@ -113,7 +112,7 @@ int main() {
 		if (order != 0) { BTRCUI2SliderProbe.send(up); }
 		assert(slider.value() == tracking && !context.dispatchOne()); context.endTreeMutation();
 		while (context.dispatchOne()) {}
-		assert(receiver.events.len == 2 && receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW);
+		assert(receiver.events.length == 2 && receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW);
 		assert(receiver.events.get(1).phase == (order == 0 ? CONTROL_PHASE_COMMIT : CONTROL_PHASE_CANCEL));
 		assert(slider.value() == (order == 0 ? 10.0 : 7.0));
 		if (order != 0) { assert(receiver.events.get(1).cancelReason == (order == 1 ? CONTROL_CANCEL_CAPTURE_LOSS : CONTROL_CANCEL_ESCAPE)); }
@@ -123,13 +122,13 @@ int main() {
 	assert(slider.invoke(down) == null);
 	assert(slider.invoke(SliderInput.key(slider, window, kVK_Escape)) == null && slider.value() == 10.0);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.len == 2 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL);
+	assert(receiver.events.length == 2 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL);
 	assert(receiver.events.get(1).cancelReason == CONTROL_CANCEL_ESCAPE && receiver.events.get(1).context.origin == CONTROL_ORIGIN_USER);
 	receiver.events.clear();
 	assert(slider.invoke(down) == null); slider.setValue(7.0);
 	assert(slider.invoke(up) == up && slider.value() == 7.0);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.len == 2 && receiver.events.get(1).context.origin == CONTROL_ORIGIN_MODEL);
+	assert(receiver.events.length == 2 && receiver.events.get(1).context.origin == CONTROL_ORIGIN_MODEL);
 	assert(receiver.events.get(1).cancelReason == CONTROL_CANCEL_MODEL_REPLACEMENT);
 	receiver.events.clear();
 	assert(slider.invoke(down) == null); slider.setEnabled(false);
@@ -140,7 +139,7 @@ int main() {
 	BTRCUI2SliderProbe.send(SliderInput.key(slider, window, kVK_LeftArrow)); assert(slider.value() == 6.0);
 	BTRCUI2SliderProbe.send(SliderInput.key(slider, window, kVK_PageUp)); assert(slider.value() == 10.0);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.len == 2);
+	assert(receiver.events.length == 2);
 	assert(receiver.events.get(0).adjustment == UI_RANGE_ADJUST_SMALL_DECREMENT);
 	assert(receiver.events.get(1).adjustment == UI_RANGE_ADJUST_LARGE_INCREMENT);
 	assert(receiver.events.get(0).input == SLIDER_INPUT_RELATIVE_ADJUSTMENT && receiver.events.get(0).count == 1);
@@ -148,21 +147,21 @@ int main() {
 	BTRCUI2SliderProbe.choose(native, 4.5);
 	assert(slider.value() == 5.0 && receiver.events.isEmpty());
 	while (context.dispatchOne()) {}
-	assert(receiver.events.len == 1 && receiver.events.get(0).phase == CONTROL_PHASE_COMMIT);
+	assert(receiver.events.length == 1 && receiver.events.get(0).phase == CONTROL_PHASE_COMMIT);
 	assert(receiver.events.get(0).input == SLIDER_INPUT_ABSOLUTE_ASSISTIVE && receiver.events.get(0).value == 5.0);
 	receiver.events.clear(); BTRCUI2SliderProbe.rejectInvalid(native);
 	assert(slider.value() == 5.0 && native.doubleValue() == 5.0 && !context.dispatchOne());
 	assert(BTRCUI2SliderProbe.increment(native) && BTRCUI2SliderProbe.increment(native) && BTRCUI2SliderProbe.decrement(native));
 	assert(slider.value() == 6.0 && receiver.events.isEmpty());
 	while (context.dispatchOne()) {}
-	assert(receiver.events.len == 3);
+	assert(receiver.events.length == 3);
 	for (int index = 0; index < 3; index++) {
 		var event = receiver.events.get(index); assert(event.phase == CONTROL_PHASE_COMMIT && event.input == SLIDER_INPUT_RELATIVE_ADJUSTMENT && event.count == 1);
 		assert(event.adjustment == (index == 2 ? UI_RANGE_ADJUST_SMALL_DECREMENT : UI_RANGE_ADJUST_SMALL_INCREMENT));
 	}
 	receiver.events.clear(); slider.setValue(10.0);
 	assert(BTRCUI2SliderProbe.increment(native) && slider.value() == 10.0 && BTRCUI2SliderProbe.decrement(native) && slider.value() == 9.0);
-	while (context.dispatchOne()) {} assert(receiver.events.len == 2 && receiver.events.get(0).value == 10.0 && receiver.events.get(1).value == 9.0);
+	while (context.dispatchOne()) {} assert(receiver.events.length == 2 && receiver.events.get(0).value == 10.0 && receiver.events.get(1).value == 9.0);
 	receiver.events.clear(); context.beginTreeMutation(); BTRCUI2SliderProbe.choose(native, 2.0); assert(!BTRCUI2SliderProbe.increment(native) && slider.value() == 9.0); context.endTreeMutation();
 	slider.setEnabled(false); BTRCUI2SliderProbe.choose(native, 2.0); assert(!BTRCUI2SliderProbe.decrement(native) && slider.value() == 9.0); slider.setEnabled(true);
 	while (context.dispatchOne()) {} assert(receiver.events.isEmpty());
@@ -172,7 +171,7 @@ int main() {
 	assert(slider.value() != 7.0 && !context.dispatchOne());
 	context.endTreeMutation();
 	while (context.dispatchOne()) {}
-	assert(slider.value() == 7.0 && receiver.events.len == 2);
+	assert(slider.value() == 7.0 && receiver.events.length == 2);
 	assert(receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && receiver.events.get(1).cancelReason == CONTROL_CANCEL_CAPTURE_LOSS);
 	receiver.events.clear(); assert(slider.invoke(down) == null);
 	context.beginTreeMutation();
@@ -183,7 +182,7 @@ int main() {
 	assert(slider.value() != 10.0);
 	assert(slider.invoke(up) == null && slider.value() == 10.0);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.len == 4 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && receiver.events.get(1).cancelReason == CONTROL_CANCEL_CAPTURE_LOSS);
+	assert(receiver.events.length == 4 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && receiver.events.get(1).cancelReason == CONTROL_CANCEL_CAPTURE_LOSS);
 	assert(receiver.events.get(3).phase == CONTROL_PHASE_COMMIT && receiver.events.get(1).context.interaction < receiver.events.get(3).context.interaction);
 	slider.stateNode().detachWindow(); window.setContentView(null);
 	assert(slider.close() == CALLBACK_CANCELLATION_COMPLETE); assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
@@ -195,12 +194,12 @@ int main() {
 		assert(next.invoke(SliderInput.pointer(next, window, NSEventTypeLeftMouseDown, 20.0)) == null);
 		assert(next.invoke(SliderInput.pointer(next, window, NSEventTypeLeftMouseUp, 190.0)) == null);
 		while (context.dispatchOne()) {}
-		assert(observed.events.len == 2 && observed.events.get(1).phase == CONTROL_PHASE_COMMIT && next.value() == 10.0);
+		assert(observed.events.length == 2 && observed.events.get(1).phase == CONTROL_PHASE_COMMIT && next.value() == 10.0);
 		observed.events.clear();
 		assert(next.invoke(SliderInput.pointer(next, window, NSEventTypeLeftMouseDown, 20.0)) == null);
 		assert(next.invoke(SliderInput.key(next, window, kVK_Escape)) == null);
 		while (context.dispatchOne()) {}
-		assert(observed.events.len == 2 && observed.events.get(1).phase == CONTROL_PHASE_CANCEL && next.value() == 10.0);
+		assert(observed.events.length == 2 && observed.events.get(1).phase == CONTROL_PHASE_CANCEL && next.value() == 10.0);
 		var retainedNative = (NSSlider?)next.nativeView(); if (retainedNative == null) { throw "Missing retained native slider"; }
 		next.stateNode().detachWindow(); window.setContentView(null);
 		assert(next.close() == CALLBACK_CANCELLATION_COMPLETE && next.pollClose() == CALLBACK_CANCELLATION_COMPLETE);

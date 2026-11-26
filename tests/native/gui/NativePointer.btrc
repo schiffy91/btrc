@@ -1,12 +1,11 @@
-import Library.GUI;
-import Library.GUI.IView;
-import Library.GUI.MacOS.MacOSWindow;
-import Library.GUI.MacOS.MacOSView;
-import Library.GUI.MacOS.MacOSViewState;
-import Library.GUI.MacOS.AppKitEvents;
-import Library.Callback;
-import Library.App;
-import Library.Image;
+import Library.UI.Native;
+import Library.UI.Native.IView;
+import Library.UI.Native.MacOS.MacOSWindow;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.UI.Native.MacOS.AppKitEvents;
+import Library.Interop.Callback;
+import Library.Media.Image;
 
 import ./PointerEvents.btrc;
 #include <assert.h>

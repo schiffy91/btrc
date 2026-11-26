@@ -1,6 +1,6 @@
-import Library.GUI;
-import Library.GUI.IDirectoryPicker;
-import Library.GUI.TextRun;
+import Library.UI.Native;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Fonts.TextRun;
 import Library.Testing;
 
 import ./Suite.btrc;

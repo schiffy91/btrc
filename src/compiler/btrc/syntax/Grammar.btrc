@@ -1,7 +1,6 @@
 /* Canonical grammar extraction for the self-hosted compiler. */
 
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ./Tokens.btrc;
 
@@ -50,7 +49,7 @@ class EbnfGrammarParser {
 		if (operatorText == "=>") { return "FAT_ARROW"; }
 		string result = "";
 		int index = 0;
-		while (index < operatorText.length()) {
+		while (index < operatorText.length) {
 			if (index > 0) { result = result + "_"; }
 			result = result + self.characterName(operatorText[index]);
 			index++;
@@ -63,32 +62,32 @@ class EbnfGrammarParser {
 	private string braceBlock(string text, string marker) {
 		int markerPosition = text.indexOf(marker);
 		if (markerPosition < 0) { return ""; }
-		int index = markerPosition + marker.length();
-		while (index < text.length() && text[index] != '{') { index++; }
-		if (index >= text.length()) { return ""; }
+		int index = markerPosition + marker.length;
+		while (index < text.length && text[index] != '{') { index++; }
+		if (index >= text.length) { return ""; }
 		int bodyStart = index + 1;
 		int depth = 1;
 		index = bodyStart;
-		while (index < text.length() && depth > 0) {
+		while (index < text.length && depth > 0) {
 			char value = text[index];
-			if (value == '-' && index + 1 < text.length() && text[index + 1] == '-') {
-				while (index < text.length() && text[index] != '\n') { index++; }
-			} else if (value == '(' && index + 1 < text.length() && text[index + 1] == '*') {
+			if (value == '-' && index + 1 < text.length && text[index + 1] == '-') {
+				while (index < text.length && text[index] != '\n') { index++; }
+			} else if (value == '(' && index + 1 < text.length && text[index + 1] == '*') {
 				index += 2;
-				while (index + 1 < text.length() && !(text[index] == '*' && text[index + 1] == ')')) {
+				while (index + 1 < text.length && !(text[index] == '*' && text[index + 1] == ')')) {
 					index++;
 				}
 				index += 2;
-			} else if (value == '/' && index + 1 < text.length() && text[index + 1] != '/') {
+			} else if (value == '/' && index + 1 < text.length && text[index + 1] != '/') {
 				index++;
-				while (index < text.length() && text[index] != '/') {
+				while (index < text.length && text[index] != '/') {
 					if (text[index] == '\\') { index++; }
 					index++;
 				}
 				index++;
 			} else if (value == '"') {
 				index++;
-				while (index < text.length() && text[index] != '"') {
+				while (index < text.length && text[index] != '"') {
 					if (text[index] == '\\') { index++; }
 					index++;
 				}
@@ -112,13 +111,13 @@ class EbnfGrammarParser {
 	private Vector<string> words(string body) {
 		Vector<string> result = [];
 		int index = 0;
-		while (index < body.length()) {
+		while (index < body.length) {
 			char value = body[index];
-			if (value == '-' && index + 1 < body.length() && body[index + 1] == '-') {
-				while (index < body.length() && body[index] != '\n') { index++; }
+			if (value == '-' && index + 1 < body.length && body[index + 1] == '-') {
+				while (index < body.length && body[index] != '\n') { index++; }
 			} else if (Strings.isAlpha(value) || value == '_') {
 				int start = index;
-				while (index < body.length() && (Strings.isAlnum(body[index]) || body[index] == '_')) {
+				while (index < body.length && (Strings.isAlnum(body[index]) || body[index] == '_')) {
 					index++;
 				}
 				result.push(body.substring(start, index - start));
@@ -132,14 +131,14 @@ class EbnfGrammarParser {
 	private Vector<string> quotedValues(string body) {
 		Vector<string> result = [];
 		int index = 0;
-		while (index < body.length()) {
+		while (index < body.length) {
 			char value = body[index];
-			if (value == '-' && index + 1 < body.length() && body[index + 1] == '-') {
-				while (index < body.length() && body[index] != '\n') { index++; }
+			if (value == '-' && index + 1 < body.length && body[index + 1] == '-') {
+				while (index < body.length && body[index] != '\n') { index++; }
 			} else if (value == '"') {
 				int start = index + 1;
 				index++;
-				while (index < body.length() && body[index] != '"') { index++; }
+				while (index < body.length && body[index] != '"') { index++; }
 				result.push(body.substring(start, index - start));
 				index++;
 			} else {
@@ -155,16 +154,16 @@ class EbnfGrammarParser {
 
 		Vector<string> keywords = self.words(self.braceBlock(lexical, "@keywords"));
 		int index = 0;
-		while (index < keywords.len) {
+		while (index < keywords.length) {
 			string keyword = keywords.get(index);
 			vocabulary.addKeyword(keyword, keyword.toUpper());
 			index++;
 		}
 
 		Vector<string> operators = self.quotedValues(self.braceBlock(lexical, "@operators"));
-		operators.sortBy((string left, string right) => left.length() > right.length());
+		operators.sortBy((string left, string right) => left.length > right.length);
 		index = 0;
-		while (index < operators.len) {
+		while (index < operators.length) {
 			string operatorText = operators.get(index);
 			vocabulary.addOperator(operatorText, self.operatorTokenName(operatorText));
 			index++;
@@ -172,7 +171,7 @@ class EbnfGrammarParser {
 
 		Vector<string> annotations = self.words(self.braceBlock(lexical, "@annotations"));
 		index = 0;
-		while (index < annotations.len) {
+		while (index < annotations.length) {
 			string annotation = annotations.get(index);
 			vocabulary.addAnnotation(annotation, "AT_" + annotation.toUpper());
 			index++;

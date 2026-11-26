@@ -1,6 +1,5 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.ControlEventQueue;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEventQueue;
 
 #include <assert.h>
 #include <stdio.h>
@@ -40,7 +39,7 @@ class BridgeChecks {
 		assert(keyed.publish(BridgeSnapshot(21), 1LL, 2LL, 1LL));
 		var newer = keyed.prepareKey(1LL, 3LL, 1LL); assert(newer != null && newer.commit(BridgeSnapshot(30)));
 		assert(queue.pendingCount() == 2); BridgeChecks.drain(queue);
-		assert(receiver.values.len == 2 && receiver.values.get(0) == 21 && receiver.values.get(1) == 30 && owner.used() == 1);
+		assert(receiver.values.length == 2 && receiver.values.get(0) == 21 && receiver.values.get(1) == 30 && owner.used() == 1);
 		var cancelled = keyed.prepareKey(1LL, 4LL, 1LL); assert(cancelled != null); assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		assert(!cancelled.isOpen()); cancelled.abort(); assert(owner.used() == 0 && pool.available() == 2); queue.close();
 	}
@@ -52,7 +51,7 @@ class BridgeChecks {
 		var ticket = terminal.beginInteraction(); assert(ticket != null); assert(observer.publish(BridgeSnapshot(1), 1LL, 0LL, 1LL));
 		terminal.publishTerminal(BridgeSnapshot(2), 1LL, 1LL, ticket); assert(observer.publish(BridgeSnapshot(3), 1LL, 0LL, 1LL));
 		assert(terminal.beginInteraction() == null && queue.pendingCount() == 3 && pool.available() == 1);
-		BridgeChecks.drain(queue); assert(receiver.values.len == 3 && receiver.values.get(0) == 1 && receiver.values.get(1) == 2 && receiver.values.get(2) == 3);
+		BridgeChecks.drain(queue); assert(receiver.values.length == 3 && receiver.values.get(0) == 1 && receiver.values.get(1) == 2 && receiver.values.get(2) == 3);
 		var again = terminal.beginInteraction(); assert(again != null); again.retire(); assert(owner.used() == 2);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && owner.used() == 0 && pool.available() == 2); queue.close();
 	}
@@ -63,7 +62,7 @@ class BridgeChecks {
 		var late = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_KEYED); var key = late.prepareKey(1LL, 1LL, 1LL); assert(key != null && owner.used() == 3);
 		bool refused = false; try { var extra = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_OBSERVER); } catch (string error) { refused = true; } assert(refused && owner.used() == 3);
 		assert(key.commit(BridgeSnapshot(1))); terminal.publishTerminal(BridgeSnapshot(2), 1LL, 1LL, ticket); assert(late.publish(BridgeSnapshot(3), 1LL, 1LL, 1LL));
-		BridgeChecks.drain(queue); assert(receiver.values.len == 3 && receiver.values.get(0) == 1 && receiver.values.get(1) == 2 && receiver.values.get(2) == 3);
+		BridgeChecks.drain(queue); assert(receiver.values.length == 3 && receiver.values.get(0) == 1 && receiver.values.get(1) == 2 && receiver.values.get(2) == 3);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && owner.used() == 0); queue.close();
 	}
 
@@ -74,14 +73,14 @@ class BridgeChecks {
 		var blocker = destination.reserveRegistration(true, false); assert(blocker != null);
 		assert(first.publish(BridgeSnapshot(1), 1LL, 0LL, 1LL) && second.publish(BridgeSnapshot(2), 1LL, 0LL, 1LL));
 		var refused = ControlEventRebindBatch(); assert(refused.prepare(first, after)); assert(!refused.prepare(second, after));
-		assert(source.used() == 2 && destination.used() == 1 && before.pendingCount() == 2); BridgeChecks.drain(before); assert(receiver.values.len == 2);
+		assert(source.used() == 2 && destination.used() == 1 && before.pendingCount() == 2); BridgeChecks.drain(before); assert(receiver.values.length == 2);
 		blocker.cancel(); var aborted = ControlEventRebindBatch(); assert(aborted.prepare(first, after) && aborted.prepare(second, after)); aborted.abort(); assert(destination.used() == 0 && source.used() == 2);
 		var watch = BridgeWatch(); watch.other = second;
 		assert(first.publish(BridgeSnapshot(3, watch), 1LL, 0LL, 1LL) && second.publish(BridgeSnapshot(4), 1LL, 0LL, 1LL));
 		var batch = ControlEventRebindBatch(); assert(batch.prepare(first, after) && batch.prepare(second, after)); batch.validate(); batch.commitRoutes();
 		assert(watch.calls == 0 && before.pendingCount() == 0 && source.used() == 2 && after.pendingCount() == 0);
 		watch.generation = 2; batch.finish(); assert(watch.calls == 1 && source.used() == 0 && destination.used() == 2 && after.pendingCount() == 1);
-		BridgeChecks.drain(after); assert(receiver.values.get(receiver.values.len - 1) == 99);
+		BridgeChecks.drain(after); assert(receiver.values.get(receiver.values.length - 1) == 99);
 		watch.other = null; assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && destination.used() == 0); before.close(); after.close();
 	}
 
@@ -95,7 +94,7 @@ class BridgeChecks {
 		var batch = ControlEventRebindBatch(); assert(batch.prepare(first, after) && batch.prepare(second, after)); batch.commitRoutes(); firstWatch.generation = 2; secondWatch.generation = 2;
 		bool failed = false; try { batch.finish(); } catch (string error) { failed = error == "first cleanup failure"; }
 		assert(failed && firstWatch.calls == 1 && secondWatch.calls == 1 && source.used() == 0 && after.pendingCount() == 2);
-		batch.finish(); BridgeChecks.drain(after); assert(receiver.values.len == 2);
+		batch.finish(); BridgeChecks.drain(after); assert(receiver.values.length == 2);
 		firstWatch.other = null; secondWatch.other = null; assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); before.close(); after.close();
 	}
 
@@ -108,7 +107,7 @@ class BridgeChecks {
 		var second = BridgeChecks.channel(before, receiver, scope, CONTROL_CAPTURE_OBSERVER); assert(second.publish(BridgeSnapshot(5), 1LL, 0LL, 1LL));
 		var sealed = ControlEventRebindBatch(); assert(sealed.prepare(second, after)); after.close(); bool failed = false;
 		try { sealed.validate(); } catch (string error) { failed = true; } assert(failed && before.pendingCount() == 1); sealed.abort(); BridgeChecks.drain(before);
-		assert(receiver.values.len == 1 && receiver.values.get(0) == 5); assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); before.close();
+		assert(receiver.values.length == 1 && receiver.values.get(0) == 5); assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); before.close();
 	}
 
 	class void preparationIdentity() {
@@ -148,7 +147,7 @@ class BridgeChecks {
 		assert(legacy.publish(BridgeSnapshot(3), 1LL, 0LL, 1LL)); BridgeChecks.drain(queue); assert(receiver.values.get(0) == 3);
 		var terminal = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_TERMINAL); var ticket = terminal.beginInteraction(); assert(ticket != null); queue.setWake(BridgeWake());
 		terminal.publishTerminal(BridgeSnapshot(4), 1LL, 1LL, ticket); assert(ticket.queued() && ticket.isOpen() && queue.pendingCount() == 1);
-		failed = false; try { queue.dispatchOne(); } catch (string error) { failed = true; } assert(failed && receiver.values.len == 1);
+		failed = false; try { queue.dispatchOne(); } catch (string error) { failed = true; } assert(failed && receiver.values.length == 1);
 		queue.close(); assert(!ticket.isOpen()); assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && owner.used() == 0 && pool.available() == 4);
 	}
 }

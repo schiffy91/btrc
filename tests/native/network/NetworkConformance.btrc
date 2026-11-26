@@ -2,9 +2,7 @@
  * port, connections in both directions, deadlines, a peer that goes away, and
  * a megabyte through a forked echo peer so partial reads and writes happen. */
 
-import Library.Bytes;
-import Library.Network;
-import Library.Timer;
+import Library.Net.Sockets;
 
 #include <assert.h>
 #include <signal.h>
@@ -76,7 +74,7 @@ class NetworkConformance {
 
 		assert(server.writeBytes(Bytes.fromString("pong"), 1000));
 		Bytes reply = client.readBytes(64, 1000);
-		assert(reply.toString().equals("pong"));
+		assert(reply.toString() == "pong");
 		assert(client.readBytes(64, 0).isEmpty() && client.readBytes(0, 1000).isEmpty());
 
 		/* Half-close: the reader sees what was sent, then end of input. */
@@ -84,7 +82,7 @@ class NetworkConformance {
 		assert(server.readExactly(buffer, 5, 1000));
 		assert(server.read(buffer, 64, 1000) == TCP_STREAM_READ_CLOSED);
 		assert(server.writeBytes(Bytes.fromString("late"), 1000));
-		assert(client.readBytes(64, 1000).toString().equals("late"));
+		assert(client.readBytes(64, 1000).toString() == "late");
 
 		/* A peer that went away is a failed write, never SIGPIPE. */
 		server.close();
@@ -123,7 +121,7 @@ class NetworkConformance {
 		IPv4Address? dotted = TCPStream.resolve("127.0.0.2");
 		if (dotted == null) { throw "a dotted address did not resolve"; }
 		IPv4Address second = dotted;
-		assert(second.toString().equals("127.0.0.2"));
+		assert(second.toString() == "127.0.0.2");
 		assert(TCPStream.resolve("") == null && TCPStream.resolve("no such host.invalid") == null);
 		assert(NetworkConformance.refusesHost("no such host.invalid"));
 
@@ -195,7 +193,7 @@ class NetworkConformance {
 		assert(polls.wait(1000) == 1 && PollSet.waitReadable(pair.second.handle(), 1000));
 		Bytes received = Bytes();
 		assert(pair.second.readInto(received, 64, 1000) == 10);
-		assert(received.toString().equals("hello-pair"));
+		assert(received.toString() == "hello-pair");
 		pair.first.close();
 		pair.second.close();
 	}

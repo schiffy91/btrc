@@ -1,6 +1,3 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
 
 import ../../../analyzer/Declarations.btrc;
 import ../../../analyzer/Models.btrc;
@@ -132,7 +129,7 @@ class OwnershipBoundary {
 	public void appendReleaseAndClear(IRNode value, Node resolvedType) { self.suffix.extend(self.lifetime.releaseAndClear(value, resolvedType, self.cTypes.lower(resolvedType), self.declarations)); }
 
 	public void restore() {
-		int index = self.overrideKeys.len - 1;
+		int index = self.overrideKeys.length - 1;
 		while (index >= 0) {
 			string key = self.overrideKeys.get(index);
 			if (self.overrideHadValues.get(index) != 0) {
@@ -147,7 +144,7 @@ class OwnershipBoundary {
 	public IRNode finish(IRNode expression, Node? resolvedResultType, bool promoteResult, bool opaqueResult = false, Node? opaqueResultSite = null) {
 		Vector<IRNode> sequence = self.prefix;
 		int handoffIndex = 0;
-		while (handoffIndex < self.handoffs.len) {
+		while (handoffIndex < self.handoffs.length) {
 			sequence.push(self.handoffs.get(handoffIndex));
 			handoffIndex = handoffIndex + 1;
 		}
@@ -160,7 +157,7 @@ class OwnershipBoundary {
 				print("internal compiler error: opaque call result has no source site");
 				exit(1);
 			}
-			if (self.suffix.len > 0) {
+			if (self.suffix.length > 0) {
 				self.semantics.failOpaqueCallCleanup(opaqueResultSite);
 			}
 			sequence.push(expression);
@@ -179,7 +176,7 @@ class OwnershipBoundary {
 		/* Without suffix cleanup the stored value is consumed immediately;
          * operands run before the assignment. Managed protection below owns
          * its volatile slot; the setjmp planner handles actual captures. */
-		((IRDeclarationPayload)resultDeclaration.payload).isVolatile = self.context.exceptionsAreEnabled() && self.suffix.len > 0;
+		((IRDeclarationPayload)resultDeclaration.payload).isVolatile = self.context.exceptionsAreEnabled() && self.suffix.length > 0;
 		self.declarations.push(resultDeclaration);
 		self.context.recordLocal(resultDeclaration);
 		IRNode result = IRNode.variable(resultName);
@@ -209,7 +206,7 @@ class OwnershipBoundary {
 
 	private void appendSuffix(Vector<IRNode> sequence) {
 		int suffixIndex = 0;
-		while (suffixIndex < self.suffix.len) {
+		while (suffixIndex < self.suffix.length) {
 			sequence.push(self.suffix.get(suffixIndex));
 			suffixIndex = suffixIndex + 1;
 		}
@@ -276,7 +273,7 @@ class OwnershipCallPlan {
 			return true;
 		}
 		int index = 0;
-		while (index < self.operands.len) {
+		while (index < self.operands.length) {
 			OwnershipCallOperand operand = self.operands.get(index);
 			if (operand.defaultArgument || operand.owned || operand.keepValue || operand.needsConversion) {
 				return true;
@@ -316,7 +313,7 @@ class CallOwnershipLowerer {
 
 	private int namedParameterIndex(Vector<Node> parameters, string name) {
 		int index = 0;
-		while (index < parameters.len) {
+		while (index < parameters.length) {
 			if (parameters.get(index).name == name) { return index; }
 			index = index + 1;
 		}
@@ -335,12 +332,12 @@ class CallOwnershipLowerer {
 		Map<int, bool> bound = {};
 		int positional = 0;
 		int index = 0;
-		while (index < call.args().len) {
+		while (index < call.args().length) {
 			Node argument = call.args().get(index);
 			CallableFlowSnapshot flowEntry = callableFlow.snapshot();
 			int parameterIndex = positional;
 			string argumentName = "";
-			if (index < call.argNames().len) {
+			if (index < call.argNames().length) {
 				argumentName = call.argNames().get(index);
 			}
 			if (argumentName != "") {
@@ -351,7 +348,7 @@ class CallOwnershipLowerer {
 			Node? argumentType = self.semantics.expressionType(argument, environment);
 			Node? targetType = argumentType;
 			bool keepValue = false;
-			if (parameterIndex >= 0 && parameterIndex < parameters.len) {
+			if (parameterIndex >= 0 && parameterIndex < parameters.length) {
 				bound.put(parameterIndex, true);
 				Node parameter = parameters.get(parameterIndex);
 				targetType = self.semantics.resolveType(parameter.type, environment);
@@ -367,7 +364,7 @@ class CallOwnershipLowerer {
 			index = index + 1;
 		}
 		int parameterIndex = 0;
-		while (parameterIndex < parameters.len) {
+		while (parameterIndex < parameters.length) {
 			Node parameter = parameters.get(parameterIndex);
 			if (!bound.has(parameterIndex) && parameter.default_ != null) {
 				Node argument = parameter.default_;
@@ -381,11 +378,11 @@ class CallOwnershipLowerer {
 		}
 		callableFlow.restore(incoming);
 		int pinIndex = 0;
-		while (pinIndex + 1 < result.len) {
+		while (pinIndex + 1 < result.length) {
 			OwnershipCallOperand operand = result.get(pinIndex);
 			bool laterEffect = false;
 			int laterIndex = pinIndex + 1;
-			while (laterIndex < result.len) {
+			while (laterIndex < result.length) {
 				OwnershipCallOperand later = result.get(laterIndex);
 				if (later.defaultArgument || later.needsConversion || self.operandPlanner.hasEffect(later.expression, environment)) {
 					laterEffect = true;
@@ -404,7 +401,7 @@ class CallOwnershipLowerer {
 
 	public bool operandsHaveConcreteTypes(Vector<OwnershipCallOperand> operands) {
 		int index = 0;
-		while (index < operands.len) {
+		while (index < operands.length) {
 			if (operands.get(index).typeExpr == null) { return false; }
 			index = index + 1;
 		}
@@ -413,7 +410,7 @@ class CallOwnershipLowerer {
 
 	public bool operandsHaveEffect(Vector<OwnershipCallOperand> operands, OwnershipOperandEnvironment environment) {
 		int index = 0;
-		while (index < operands.len) {
+		while (index < operands.length) {
 			OwnershipCallOperand operand = operands.get(index);
 			if (operand.defaultArgument || self.operandPlanner.hasEffect(operand.expression, environment)) {
 				return true;
@@ -427,7 +424,7 @@ class CallOwnershipLowerer {
 		Vector<Node> expressions = [];
 		if (receiver != null) { expressions.push(receiver); }
 		int index = 0;
-		while (index < operands.len) {
+		while (index < operands.length) {
 			expressions.push(operands.get(index).expression);
 			index = index + 1;
 		}
@@ -459,14 +456,14 @@ class CallOwnershipLowerer {
 			result.receiverOwned = self.semantics.isManaged(receiverType, environment) && self.semantics.contextualUnconsumedOwnedResult(receiver, receiverType, environment, callableFlow);
 			result.receiverPinned = self.semantics.isManaged(receiverType, environment) && !result.receiverOwned && receiver.kind != NK_SELF_EXPR && receiver.kind != NK_SUPER_EXPR && operandEffect;
 		}
-		bool forceCandidate = result.target.resolved() || result.parameters.len > 0;
-		result.forceOrder = forceCandidate && self.requiresOrder(result.receiver, result.operands, environment) && result.operands.len + (result.receiver == null ? 0 : 1) > 1;
+		bool forceCandidate = result.target.resolved() || result.parameters.length > 0;
+		result.forceOrder = forceCandidate && self.requiresOrder(result.receiver, result.operands, environment) && result.operands.length + (result.receiver == null ? 0 : 1) > 1;
 		return result;
 	}
 
 	public OwnershipCallOperand? boundDefaultOperand(Vector<OwnershipCallOperand> operands, int parameterIndex) {
 		int index = 0;
-		while (index < operands.len) {
+		while (index < operands.length) {
 			OwnershipCallOperand operand = operands.get(index);
 			if (operand.parameterIndex == parameterIndex) {
 				return operand;

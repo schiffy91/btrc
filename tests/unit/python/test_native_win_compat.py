@@ -93,9 +93,7 @@ def test_windows_posix_overlays_keep_real_shims_and_prune_empty_stubs() -> None:
         assert not (WIN / pruned).exists(), pruned
 
 
-@pytest.mark.parametrize(
-    "declared_mkdtemp", [False, True], ids=["legacy-crt", "declared-crt"]
-)
+@pytest.mark.parametrize("declared_mkdtemp", [False, True], ids=["legacy-crt", "declared-crt"])
 def test_windows_compat_header_is_safe_across_translation_units(
     tmp_path: Path,
     declared_mkdtemp: bool,
@@ -108,9 +106,7 @@ def test_windows_compat_header_is_safe_across_translation_units(
         # Newer MinGW declares mkdtemp before our forced compatibility include.
         # Keep that boundary exercised even when CI uses older CRT headers.
         header = tmp_path / "crt-declarations.h"
-        header.write_text(
-            "#include <stdlib.h>\nchar *__cdecl mkdtemp(char *template_path);\n"
-        )
+        header.write_text("#include <stdlib.h>\nchar *__cdecl mkdtemp(char *template_path);\n")
         declarations = ["-include", str(header)]
     executable = tmp_path / "win-compat.exe"
     subprocess.run(

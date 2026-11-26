@@ -1,3 +1,4 @@
+import Library.Core.Collections.Array;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.WebGPU;

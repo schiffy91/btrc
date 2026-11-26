@@ -1,7 +1,6 @@
 /* Set collision + resize correctness: after growing well past the 75% load
  * factor, EVERY inserted key must still resolve (rehash / % cap math is a
  * prime self-host divergence point). Then a remove + backward-shift check. */
-import Library.Set;
 
 #include <assert.h>
 #include <stdio.h>
@@ -9,7 +8,7 @@ import Library.Set;
 int main() {
 	Set<int> s = {};
 	for i in range(50) { s.add(i); }
-	assert(s.size() == 50);
+	assert(s.length == 50);
 
 	/* every key must still be present after multiple resizes */
 	for i in range(50) { assert(s.contains(i)); }
@@ -22,12 +21,12 @@ int main() {
 	assert(!s.contains(25));
 	assert(s.contains(24));
 	assert(s.contains(26));
-	assert(s.size() == 49);
+	assert(s.length == 49);
 
 	/* re-adding the removed key restores it */
 	s.add(25);
 	assert(s.contains(25));
-	assert(s.size() == 50);
+	assert(s.length == 50);
 
 	s.free();
 	printf("PASS: test_set_resize_membership\n");

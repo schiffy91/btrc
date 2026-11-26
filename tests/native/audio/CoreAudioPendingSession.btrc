@@ -1,6 +1,6 @@
-import Library.Audio.MacOS.MacOSAudioDevice;
-import Library.Audio.AudioDevice;
-import Library.Audio.RealtimeAudio;
+import Library.Media.Audio.MacOS.MacOSAudioDevice;
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
 
 #include <assert.h>
 

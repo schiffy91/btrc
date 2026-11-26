@@ -1,4 +1,3 @@
-import Library.Vector;
 
 #include "../../../../src/compiler/btrc/generated/ast/Node.btrc"
 #include <assert.h>
@@ -12,27 +11,27 @@ int main(int argc, char** argv) {
 	Node second = Node();
 
 	/* Unwritten fields read as empty and allocate nothing. */
-	assert(first.args().len == 0);
+	assert(first.args().length == 0);
 	assert(first.argsStorage == null);
-	assert(first.names().len == 0);
+	assert(first.names().length == 0);
 	assert(first.namesStorage == null);
 
 	/* A write allocates on the written node only. */
 	first.argsMut().push(second);
 	first.argsMut().push(second);
 	first.namesMut().push("a");
-	assert(first.args().len == 2);
-	assert(first.names().len == 1);
+	assert(first.args().length == 2);
+	assert(first.names().length == 1);
 	assert(first.argsStorage != null);
-	assert(second.args().len == 0);
-	assert(second.names().len == 0);
+	assert(second.args().length == 0);
+	assert(second.names().length == 0);
 	assert(second.argsStorage == null);
 	assert(second.namesStorage == null);
 
 	if (argc > 1 && argv[1] != NULL) {
 		second.values().push(first);
 		Node third = Node();
-		printf("unreachable: %d\n", third.values().len);
+		printf("unreachable: %d\n", third.values().length);
 		return 0;
 	}
 	printf("ok\n");

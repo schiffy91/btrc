@@ -1,7 +1,6 @@
 /* Vector boundary results that return values rather than aborting:
  * indexOf miss returns -1, slice past the end yields an empty vector, an
  * empty vector reports size 0 / isEmpty, and take/drop clamp to bounds. */
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>
@@ -17,11 +16,11 @@ int main() {
 	/* slice starting past the end yields an empty vector */
 	Vector<int> s = v.slice(5, 10);
 	assert(s.isEmpty());
-	assert(s.size() == 0);
+	assert(s.length == 0);
 
 	/* take more than present clamps to the whole vector */
 	Vector<int> t = v.take(10);
-	assert(t.size() == 3);
+	assert(t.length == 3);
 
 	/* drop more than present yields empty */
 	Vector<int> d = v.drop(10);
@@ -30,7 +29,7 @@ int main() {
 	/* an empty literal vector is consistent */
 	Vector<int> e = [];
 	assert(e.isEmpty());
-	assert(e.size() == 0);
+	assert(e.length == 0);
 	assert(e.indexOf(0) == -1);
 
 	v.free();

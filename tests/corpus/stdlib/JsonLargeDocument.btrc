@@ -1,7 +1,6 @@
 /* Closure-sized regression: completion and byte-stable round-trips matter;
  * wall-clock timing intentionally does not form part of the contract. */
-import Library.JSON;
-import Library.Strings;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 
@@ -34,7 +33,7 @@ int main() {
 	JSONValue closure = JsonClosureFixture.build(700);
 	string document = closure.document();
 	assert(closure.size() == 700);
-	assert(document.len() == 635603);
+	assert(document.length == 635603);
 	assert(document.startsWith("{\n  \"/nix/store/0000-semu-runtime-dependency\": {\n"));
 	assert(document.endsWith("\n}\n"));
 	assert(document.indexOf("/nix/store/0000-semu-runtime-dependency") < document.indexOf("/nix/store/0001-semu-runtime-dependency"));
@@ -43,19 +42,19 @@ int main() {
 	JSONValue prettyRoundTrip = JSONValue.parse(document);
 	assert(!prettyRoundTrip.isError());
 	assert(prettyRoundTrip.size() == 700);
-	assert(prettyRoundTrip.document().equals(document));
+	assert(prettyRoundTrip.document() == document);
 	JSONValue last = prettyRoundTrip.get("/nix/store/0699-semu-runtime-dependency");
 	assert(last.get("narSize").asInt() == 1049275);
 	assert(last.get("references").size() == 3);
-	assert(last.get("registration").asString().len() == 512);
+	assert(last.get("registration").asString().length == 512);
 
 	string compact = closure.stringify();
 	JSONValue compactRoundTrip = JSONValue.parse(compact);
 	assert(!compactRoundTrip.isError());
-	assert(compactRoundTrip.stringify().equals(compact));
-	assert(compactRoundTrip.document().equals(document));
+	assert(compactRoundTrip.stringify() == compact);
+	assert(compactRoundTrip.document() == document);
 
-	print(f"entries={closure.size()} bytes={document.len()}");
+	print(f"entries={closure.size()} bytes={document.length}");
 	print("PASS: test_stdlib_json_large_document");
 	return 0;
 }

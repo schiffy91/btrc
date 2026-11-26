@@ -3,86 +3,84 @@
  *
  * These are the deterministic, socket-free helpers. Local socket framing and
  * short-write coverage lives in HttpSocketIo.btrc. */
-import Library.Bytes;
-import Library.HTTP.HTTPFraming;
-import Library.HTTP.HTTPUrl;
-import Library.HTTP.HTTPStatus;
-import Library.HTTP.HTTPServer;
-import Library.HTTP.HTTPRequest;
-import Library.Map;
+import Library.Net.HTTP.HTTPFraming;
+import Library.Net.HTTP.HTTPUrl;
+import Library.Net.HTTP.HTTPStatus;
+import Library.Net.HTTP.HTTPServer;
+import Library.Net.HTTP.HTTPRequest;
 
 #include <assert.h>
 
 /* Malformed or incomplete chunk streams decode to an empty string. */
 string decodeChunkedText(string body) {
 	Bytes encoded = Bytes.fromString(body);
-	return HTTPFraming.decodeChunked(encoded, encoded.len, 65536).toStringLossy();
+	return HTTPFraming.decodeChunked(encoded, encoded.length, 65536).toStringLossy();
 }
 
 int main() {
 	// --- urlDecode: %XX hex and '+' -> space ---
-	assert(HTTPUrl.decode("a%20b+c").equals("a b c"));
-	assert(HTTPUrl.decode("hello").equals("hello"));          // no escapes
-	assert(HTTPUrl.decode("100%25").equals("100%"));          // %25 -> '%'
-	assert(HTTPUrl.decode("%2Fpath%2Fto").equals("/path/to"));// %2F -> '/'
-	assert(HTTPUrl.decode("a%2gb").equals("a%2gb"));          // bad hex: verbatim
-	assert(HTTPUrl.decode("trail%").equals("trail%"));        // dangling %: verbatim
-	assert(HTTPUrl.decode("").equals(""));                    // empty
+	assert(HTTPUrl.decode("a%20b+c") == "a b c");
+	assert(HTTPUrl.decode("hello") == "hello");          // no escapes
+	assert(HTTPUrl.decode("100%25") == "100%");          // %25 -> '%'
+	assert(HTTPUrl.decode("%2Fpath%2Fto") == "/path/to");// %2F -> '/'
+	assert(HTTPUrl.decode("a%2gb") == "a%2gb");          // bad hex: verbatim
+	assert(HTTPUrl.decode("trail%") == "trail%");        // dangling %: verbatim
+	assert(HTTPUrl.decode("") == "");                    // empty
 
 	// --- urlEncode: unreserved pass through, everything else %XX, space -> %20 ---
-	assert(HTTPUrl.encode("a b c").equals("a%20b%20c"));
-	assert(HTTPUrl.encode("safe-_.~").equals("safe-_.~"));    // unreserved set
-	assert(HTTPUrl.encode("a/b?c=d").equals("a%2Fb%3Fc%3Dd"));// reserved encoded
+	assert(HTTPUrl.encode("a b c") == "a%20b%20c");
+	assert(HTTPUrl.encode("safe-_.~") == "safe-_.~");    // unreserved set
+	assert(HTTPUrl.encode("a/b?c=d") == "a%2Fb%3Fc%3Dd");// reserved encoded
 
 	// --- urlEncode -> urlDecode round-trips back to the original ---
 	string original = "name=Ann & Bob/100% done?";
 	string encoded = HTTPUrl.encode(original);
-	assert(HTTPUrl.decode(encoded).equals(original));
+	assert(HTTPUrl.decode(encoded) == original);
 
 	// --- reason() phrase table ---
 	HTTPServer parser = HTTPServer(0);
-	assert(HTTPStatus.reason(200).equals("OK"));
-	assert(HTTPStatus.reason(201).equals("Created"));
-	assert(HTTPStatus.reason(301).equals("Moved Permanently"));
-	assert(HTTPStatus.reason(302).equals("Found"));                     // was buggy "OK"
-	assert(HTTPStatus.reason(404).equals("Not Found"));
-	assert(HTTPStatus.reason(500).equals("Internal Server Error"));
-	assert(HTTPStatus.reason(503).equals("Service Unavailable"));
-	assert(HTTPStatus.reason(418).equals("Client Error"));             // unknown 4xx -> generic
-	assert(HTTPStatus.reason(999).equals(""));                         // out of range -> empty
+	assert(HTTPStatus.reason(200) == "OK");
+	assert(HTTPStatus.reason(201) == "Created");
+	assert(HTTPStatus.reason(301) == "Moved Permanently");
+	assert(HTTPStatus.reason(302) == "Found");                     // was buggy "OK"
+	assert(HTTPStatus.reason(404) == "Not Found");
+	assert(HTTPStatus.reason(500) == "Internal Server Error");
+	assert(HTTPStatus.reason(503) == "Service Unavailable");
+	assert(HTTPStatus.reason(418) == "Client Error");             // unknown 4xx -> generic
+	assert(HTTPStatus.reason(999) == "");                         // out of range -> empty
 
 	// --- decodeChunked: single chunk ---
 	// "5\r\nhello\r\n0\r\n\r\n" assembles to "hello".
 	string oneChunk = "5\r\nhello\r\n0\r\n\r\n";
-	assert(decodeChunkedText(oneChunk).equals("hello"));
+	assert(decodeChunkedText(oneChunk) == "hello");
 
 	// --- decodeChunked: multiple chunks concatenate in order ---
 	// "5\r\nHello\r\n6\r\n World\r\n0\r\n\r\n" -> "Hello World".
 	string multi = "5\r\nHello\r\n6\r\n World\r\n0\r\n\r\n";
-	assert(decodeChunkedText(multi).equals("Hello World"));
+	assert(decodeChunkedText(multi) == "Hello World");
 
 	// --- decodeChunked: hex size > 9 and a chunk extension are handled ---
 	// 0x10 = 16 bytes "0123456789ABCDEF", with ";ext" after the size.
 	string hexSize = "10;name=val\r\n0123456789ABCDEF\r\n0\r\n\r\n";
-	assert(decodeChunkedText(hexSize).equals("0123456789ABCDEF"));
+	assert(decodeChunkedText(hexSize) == "0123456789ABCDEF");
 
 	// --- decodeChunked: empty body / terminating chunk only -> "" ---
-	assert(decodeChunkedText("0\r\n\r\n").equals(""));
+	assert(decodeChunkedText("0\r\n\r\n") == "");
 
 	// --- end-to-end: a chunked request parses to the assembled body ---
 	string chunkedReq = "POST /u HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nHello\r\n6\r\n World\r\n0\r\n\r\n";
 	HTTPRequest req = parser.parse(chunkedReq);
-	assert(req.method.equals("POST"));
-	assert(req.path.equals("/u"));
-	assert(req.body.equals("Hello World"));                        // decoded, not raw
+	assert(req.method == "POST");
+	assert(req.path == "/u");
+	assert(req.body == "Hello World");                        // decoded, not raw
 
 	// --- queryParams: split + per-value percent-decode (query stays raw) ---
 	HTTPRequest q = parser.parse("GET /s?q=hello%20world&n=42&flag HTTP/1.1\r\nHost: a\r\n\r\n");
-	assert(q.query.equals("q=hello%20world&n=42&flag"));           // raw preserved
+	assert(q.query == "q=hello%20world&n=42&flag");           // raw preserved
 	Map<string, string> params = q.queryParams();
-	assert(params.get("q").equals("hello world"));                 // decoded value
-	assert(params.get("n").equals("42"));
-	assert(params.get("flag").equals(""));                         // bare key -> ""
+	assert(params.get("q") == "hello world");                 // decoded value
+	assert(params.get("n") == "42");
+	assert(params.get("flag") == "");                         // bare key -> ""
 
 	print("PASS");
 	return 0;

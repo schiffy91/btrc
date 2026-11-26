@@ -6,12 +6,12 @@ int main() {
 	string s = "abc";
 
 	// Negative start clamps to 0
-	assert(s.substring(-5, 2).equals("ab"));
+	assert(s.substring(-5, 2) == "ab");
 
 	// Overlong length clamps to the end
-	assert(s.substring(1, 100).equals("bc"));
-	assert(s.substring(0, 100).equals("abc"));
-	assert(s.substring(2, 50).equals("c"));
+	assert(s.substring(1, 100) == "bc");
+	assert(s.substring(0, 100) == "abc");
+	assert(s.substring(2, 50) == "c");
 
 	print("PASS: test_string_substring_clamp");
 	return 0;

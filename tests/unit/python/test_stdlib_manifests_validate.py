@@ -34,10 +34,7 @@ def test_every_stdlib_manifest_finishes_its_native_blocks_and_bindings() -> None
     for path in manifests:
         manifest, _ = reader.read_document(str(path))
         name = validator.validate_identity(manifest, str(path))
-        if path == STDLIB / "UI/Native/WebView/btrc.toml":
-            assert name == "embedded_web", (path, name)
-        else:
-            assert name.startswith(NativeLinkPlan.STDLIB_PACKAGE_PREFIX), (path, name)
+        assert name.startswith(NativeLinkPlan.STDLIB_PACKAGE_PREFIX), (path, name)
         root = os.path.dirname(str(path))
         validator.dependencies(manifest, str(path))
         validator.native(manifest, root, name, str(path))
@@ -54,11 +51,11 @@ def test_unreached_stdlib_packages_are_not_finished_but_reached_ones_are(tmp_pat
     outside.write_text("int main() { return 0; }\n")
     packages = plan._stdlib_packages(root, os.path.join(root, "btrc.toml"), [str(outside)])
     assert all(not package.native and not package.bindings for package in packages)
-    gui_module = STDLIB / "GUI" / "GUI.btrc"
+    gui_module = STDLIB / "UI" / "Native" / "Native.btrc"
     packages = plan._stdlib_packages(root, os.path.join(root, "btrc.toml"), [str(gui_module)])
     by_name = {package.name: package for package in packages}
-    assert by_name["btrc_stdlib_gui"].bindings, "the reached GUI package finishes its bindings"
-    assert all(not package.bindings for name, package in by_name.items() if name != "btrc_stdlib_gui")
+    assert by_name["btrc_stdlib_ui_native"].bindings, "the reached GUI package finishes its bindings"
+    assert all(not package.bindings for name, package in by_name.items() if name != "btrc_stdlib_ui_native")
 
 
 def test_only_the_stdlib_root_carries_a_lock() -> None:

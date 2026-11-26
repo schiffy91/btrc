@@ -1,5 +1,5 @@
 /* An HTTP response a handler returns. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 
 class HTTPResponse {

@@ -1,6 +1,4 @@
 // Test Set<T> data structure
-import Library.Set;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -10,7 +8,7 @@ int main() {
 	nums.add(10);
 	nums.add(20);
 	nums.add(30);
-	assert(nums.len == 3);
+	assert(nums.length == 3);
 	assert(nums.contains(10) == true);
 	assert(nums.contains(20) == true);
 	assert(nums.contains(30) == true);
@@ -19,7 +17,7 @@ int main() {
 	// ---- Set: duplicates are ignored ----
 	nums.add(10);
 	nums.add(20);
-	assert(nums.len == 3);  // still 3
+	assert(nums.length == 3);  // still 3
 
 	// ---- Set: has() alias ----
 	assert(nums.has(10) == true);
@@ -27,14 +25,14 @@ int main() {
 
 	// ---- Set: remove ----
 	nums.remove(20);
-	assert(nums.len == 2);
+	assert(nums.length == 2);
 	assert(nums.contains(20) == false);
 	assert(nums.contains(10) == true);
 	assert(nums.contains(30) == true);
 
 	// ---- Set: toVector ----
 	Vector<int> asList = nums.toVector();
-	assert(asList.len == 2);
+	assert(asList.length == 2);
 
 	int sum = 0;
 	for v in asList {
@@ -48,7 +46,7 @@ int main() {
 	words.add("hello");
 	words.add("world");
 	words.add("hello");  // duplicate
-	assert(words.len == 2);
+	assert(words.length == 2);
 	assert(words.contains("hello") == true);
 	assert(words.contains("world") == true);
 	assert(words.contains("missing") == false);
@@ -62,7 +60,7 @@ int main() {
 
 	// ---- Set: clear ----
 	words.clear();
-	assert(words.len == 0);
+	assert(words.length == 0);
 	assert(words.contains("hello") == false);
 
 	nums.free();

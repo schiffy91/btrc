@@ -3,7 +3,7 @@
  * (the X in XChaCha20). Only additions, rotations and exclusive-ors of whole
  * words: nothing depends on the key or the data being enciphered. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.Poly1305;
 

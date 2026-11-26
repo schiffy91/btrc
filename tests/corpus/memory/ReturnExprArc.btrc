@@ -2,7 +2,6 @@
 // managed object must evaluate BEFORE the scope's ARC release. Previously the
 // local was released first, freeing the object the return expression then used
 // (use-after-free), e.g. `return builder.build();`.
-import Library.Vector;
 
 #include <assert.h>
 
@@ -28,14 +27,14 @@ class Maker {
 int main() {
 	Maker m = Maker();
 	string r = m.make();
-	assert(r.len() == 5);
-	assert(r.equals("a-b-c"));
+	assert(r.length == 5);
+	assert(r == "a-b-c");
 
 	// Stress the path so any use-after-free/double-free surfaces as a crash.
 	for i in range(200) {
 		Maker mm = Maker();
 		string rr = mm.make();
-		assert(rr.equals("a-b-c"));
+		assert(rr == "a-b-c");
 	}
 
 	print("PASS: test_return_expr_arc");

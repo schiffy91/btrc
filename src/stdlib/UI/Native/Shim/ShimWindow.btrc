@@ -1116,6 +1116,23 @@ class ShimWindowCloseTransaction implements IWindowCloseTransaction {
 		context.requireUI(); self._context = context; self._owner = owner; self._coordinated = coordinated;
 	}
 
+	public WindowCloseState state() { self._context.requireUI(); return self._state; }
+
+	public bool pending() { self._context.requireUI(); return self._state == WINDOW_CLOSE_AWAITING_DECISION || self._state == WINDOW_CLOSE_SAVING || self._state == WINDOW_CLOSE_AUTHORIZED; }
+
+	public void holdForQuit() { self._context.requireUI(); if (!self.pending()) { throw "Close transaction is not pending"; } self._coordinated = true; }
+
+	public long long acknowledgedRevision() { self._context.requireUI(); return self._revision; }
+
+	public bool coordinatedAuthorization() { self._context.requireUI(); return self._coordinated && self._state == WINDOW_CLOSE_AUTHORIZED; }
+
+	public void resolve(WindowCloseState state) {
+		self._context.requireUI();
+		if (!self.pending()) { return; }
+		if (state != WINDOW_CLOSE_CANCELLED && state != WINDOW_CLOSE_OWNER_LOST && state != WINDOW_CLOSE_CLOSING) { throw "Invalid close transaction retirement"; }
+		self._state = state; self._attempt = 0LL; self._owner = null;
+	}
+
 	private WindowCloseResult authorize(ShimWindow owner) {
 		self._state = WINDOW_CLOSE_AUTHORIZED; self._attempt = 0LL;
 		if (!self._coordinated) { owner.consumeCloseAuthorization(self); } else { owner.wakeCloseCoordinator(); }

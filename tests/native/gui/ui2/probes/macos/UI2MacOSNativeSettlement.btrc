@@ -1,6 +1,6 @@
-import Library.Callback;
-import Library.GUI.ControlEventQueue;
-import Library.GUI.MacOS.MacOSViewState;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEventQueue;
+import Library.UI.Native.MacOS.MacOSViewState;
 
 #include <assert.h>
 

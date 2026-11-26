@@ -2,10 +2,9 @@
  * strips the trailing newline, readLines returns a Vector<string>, eof() flips
  * after the last read, and flush() reports success on a writable handle.
  * Hermetic: a single temp file under a fresh temp dir, removed at the end. */
-import Library.FileSystem;
-import Library.IO;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 
@@ -26,11 +25,11 @@ int main() {
 	// readLine strips the trailing newline.
 	File r = File(path, "r");
 	assert(r.ok());
-	assert(r.readLine().equals("first"));
-	assert(r.readLine().equals("second"));
-	assert(r.readLine().equals("third"));
+	assert(r.readLine() == "first");
+	assert(r.readLine() == "second");
+	assert(r.readLine() == "third");
 	// After the last line, readLine returns "" and eof() is true.
-	assert(r.readLine().equals(""));
+	assert(r.readLine() == "");
 	assert(r.eof());
 	r.close();
 
@@ -38,38 +37,38 @@ int main() {
 	File rl = File(path, "r");
 	Vector<string> all = rl.readLines();
 	rl.close();
-	assert(all.len == 3);
-	assert(all.get(0).equals("first"));
-	assert(all.get(1).equals("second"));
-	assert(all.get(2).equals("third"));
+	assert(all.length == 3);
+	assert(all.get(0) == "first");
+	assert(all.get(1) == "second");
+	assert(all.get(2) == "third");
 
 	// readLine strips CR before LF, as readLineBounded does; a lone CR and a
 	// CR at EOF are payload.
 	assert(Path.writeAll(path, "dos\r\nmid\rdle\r\n\r\ntail\r"));
 	File crlf = File(path, "r");
-	assert(crlf.readLine().equals("dos"));
-	assert(crlf.readLine().equals("mid\rdle"));
-	assert(crlf.readLine().equals(""));
-	assert(crlf.readLine().equals("tail\r"));
+	assert(crlf.readLine() == "dos");
+	assert(crlf.readLine() == "mid\rdle");
+	assert(crlf.readLine() == "");
+	assert(crlf.readLine() == "tail\r");
 	crlf.close();
 
 	string longLine = Strings.repeat("0123456789", 900);
 	assert(Path.writeAll(path, longLine + "\nshort\n\n"));
 	File longReader = File(path, "r");
-	assert(longReader.readLine().equals(longLine));
-	assert(longReader.readLine().equals("short"));
-	assert(longReader.readLine().equals(""));
-	assert(longReader.readLine().equals(""));
+	assert(longReader.readLine() == longLine);
+	assert(longReader.readLine() == "short");
+	assert(longReader.readLine() == "");
+	assert(longReader.readLine() == "");
 	assert(longReader.eof());
 	assert(!longReader.failed());
 	assert(longReader.close());
 
 	File linesReader = File(path, "r");
 	Vector<string> longLines = linesReader.readLines();
-	assert(longLines.len == 3);
-	assert(longLines.get(0).equals(longLine));
-	assert(longLines.get(1).equals("short"));
-	assert(longLines.get(2).equals(""));
+	assert(longLines.length == 3);
+	assert(longLines.get(0) == longLine);
+	assert(longLines.get(1) == "short");
+	assert(longLines.get(2) == "");
 	assert(linesReader.close());
 
 	FileSystem.removeRecursive(dir);

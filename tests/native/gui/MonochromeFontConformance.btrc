@@ -1,6 +1,6 @@
-import Library.GUI.Font;
-import Library.GUI.FreeType;
-import Library.GUI.IFontFace;
+import Library.UI.Fonts.Font;
+import Library.UI.Fonts;
+import Library.UI.Fonts.IFontFace;
 
 /* The nine-column P checks packed-pixel order across a byte boundary.
  * Its missing code point resolves to the typeface's own default glyph. */

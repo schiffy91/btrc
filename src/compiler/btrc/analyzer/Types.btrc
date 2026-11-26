@@ -1,8 +1,6 @@
 /* Canonical semantic types, qualifiers, aliases, and storage shapes. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ../frontend/Models.btrc;
@@ -23,7 +21,7 @@ class SemanticTypeSystem {
 	class bool isIdentityTypedef(Node declaration, Analyzed analyzed) {
 		if (declaration.kind != NK_TYPEDEF_DECL || analyzed.isNativeDeclaration(declaration)) { return false; }
 		Node original = declaration.original;
-		if (original.pointerDepth != 0 || original.isArray || original.arraySize != null || original.elements().len != 0 || original.arrayPointerDepth != 0 || original.genericArgs().len != 0 || original.isNullable || original.nullableOuterDepth != 0 || TypeIdentity.qualifierBits(original) != 0) { return false; }
+		if (original.pointerDepth != 0 || original.isArray || original.arraySize != null || original.elements().length != 0 || original.arrayPointerDepth != 0 || original.genericArgs().length != 0 || original.isNullable || original.nullableOuterDepth != 0 || TypeIdentity.qualifierBits(original) != 0) { return false; }
 		if (analyzed.structTable.has(declaration.alias)) {
 			Node record = analyzed.structTable.get(declaration.alias);
 			return !analyzed.isNativeDeclaration(record) && original.base == SemanticTypeSystem.recordKeyword(record) + " " + declaration.alias;
@@ -36,7 +34,7 @@ class SemanticTypeSystem {
 
 	class Node? directFunctionPointer(Node? typeExpr, Analyzed analyzed) {
 		Node? resolved = SemanticTypeSystem.resolveTypedefType(typeExpr, analyzed.typedefTable);
-		if (resolved == null || (resolved.base != "__fn_ptr" && resolved.base != "__realtime_fn_ptr") || resolved.pointerDepth != 0 || resolved.isArray || resolved.genericArgs().len == 0) {
+		if (resolved == null || (resolved.base != "__fn_ptr" && resolved.base != "__realtime_fn_ptr") || resolved.pointerDepth != 0 || resolved.isArray || resolved.genericArgs().length == 0) {
 			return null;
 		}
 		return resolved;
@@ -44,7 +42,7 @@ class SemanticTypeSystem {
 
 	class Node? directFunctionPointerSpecialization(Node? typeExpr, Analyzed analyzed) {
 		Node? resolved = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, analyzed.typedefTable);
-		if (resolved == null || (resolved.base != "__fn_ptr" && resolved.base != "__realtime_fn_ptr") || resolved.pointerDepth != 0 || resolved.isArray || resolved.genericArgs().len == 0) {
+		if (resolved == null || (resolved.base != "__fn_ptr" && resolved.base != "__realtime_fn_ptr") || resolved.pointerDepth != 0 || resolved.isArray || resolved.genericArgs().length == 0) {
 			return null;
 		}
 		return resolved;
@@ -58,7 +56,7 @@ class SemanticTypeSystem {
 		Node? direct = SemanticTypeSystem.directFunctionPointerSpecialization(typeExpr, analyzed);
 		if (direct != null) { return direct; }
 		Node? resolved = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, analyzed.typedefTable);
-		if (resolved == null || (resolved.base != "__fn_ptr" && resolved.base != "__realtime_fn_ptr") || resolved.pointerDepth != 1 || resolved.isArray || resolved.genericArgs().len == 0 || !TypeComposition.nullableCollapsesReferenceLayer(resolved, true)) {
+		if (resolved == null || (resolved.base != "__fn_ptr" && resolved.base != "__realtime_fn_ptr") || resolved.pointerDepth != 1 || resolved.isArray || resolved.genericArgs().length == 0 || !TypeComposition.nullableCollapsesReferenceLayer(resolved, true)) {
 			return null;
 		}
 		Node plain = TypeShape.copy(resolved);
@@ -70,12 +68,12 @@ class SemanticTypeSystem {
 
 	class bool realtimeFunctionPointer(Node? typeExpr, Analyzed analyzed) {
 		Node? resolved = SemanticTypeSystem.resolveTypedefType(typeExpr, analyzed.typedefTable);
-		return resolved != null && resolved.base == "__realtime_fn_ptr" && resolved.pointerDepth == 0 && !resolved.isArray && resolved.genericArgs().len > 0;
+		return resolved != null && resolved.base == "__realtime_fn_ptr" && resolved.pointerDepth == 0 && !resolved.isArray && resolved.genericArgs().length > 0;
 	}
 
 	class bool ownedClosureInvokeIsAdmissible(Node? typeExpr, Analyzed analyzed, Map<string, bool> activeTypeParameters) {
 		Node? canonical = SemanticTypeSystem.resolveTypedefType(typeExpr, analyzed.typedefTable);
-		if (canonical == null || canonical.base != "OwnedClosure" || canonical.genericArgs().len == 0) {
+		if (canonical == null || canonical.base != "OwnedClosure" || canonical.genericArgs().length == 0) {
 			return true;
 		}
 		Node? invokeType = SemanticTypeSystem.resolveTypedefType(canonical.genericArgs().get(0), analyzed.typedefTable);
@@ -126,7 +124,7 @@ class SemanticTypeSystem {
 	class void upgradeTypeGenericArgs(Node? t, Analyzed a, Map<string, bool> unresolved) {
 		if (t == null) { return; }
 		int i = 0;
-		while (i < t.genericArgs().len) {
+		while (i < t.genericArgs().length) {
 			Node arg = t.genericArgs().get(i);
 			/* Recurse into the arg's own generic args first. */
 			SemanticTypeSystem.upgradeTypeGenericArgs(arg, a, unresolved);
@@ -159,7 +157,7 @@ class SemanticTypeSystem {
 		if (name == "" || name == "NULL") { return false; }
 		bool sawUpper = false;
 		int index = 0;
-		while (index < name.length()) {
+		while (index < name.length) {
 			char value = name[index];
 			if (value >= 'a' && value <= 'z') { return false; }
 			if (value >= 'A' && value <= 'Z') { sawUpper = true; }
@@ -239,7 +237,7 @@ class SemanticTypeSystem {
 	class Node? mutexPayloadFor(Analyzed analyzed, Node? typeExpr) {
 		if (typeExpr == null) { return null; }
 		Node? resolved = SemanticTypeSystem.resolveTypedefType(typeExpr, analyzed.typedefTable);
-		if (resolved == null || resolved.isArray || resolved.pointerDepth != 0 || resolved.base != "Mutex" || resolved.genericArgs().len != 1) {
+		if (resolved == null || resolved.isArray || resolved.pointerDepth != 0 || resolved.base != "Mutex" || resolved.genericArgs().length != 1) {
 			return null;
 		}
 		return resolved.genericArgs().get(0);
@@ -283,8 +281,8 @@ class SemanticTypeSystem {
 	 * U. A canonical base already went through the tag alias rows; this
 	 * reads one that may not have. */
 	class string recordTagName(string base) {
-		if (base.startsWith("struct ")) { return base.substring(7, base.length() - 7); }
-		if (base.startsWith("union ")) { return base.substring(6, base.length() - 6); }
+		if (base.startsWith("struct ")) { return base.substring(7, base.length - 7); }
+		if (base.startsWith("union ")) { return base.substring(6, base.length - 6); }
 		return base;
 	}
 
@@ -414,14 +412,14 @@ class SemanticTypeSystem {
 	 * advancing to the enclosing record's next member. */
 	class bool hasDesignators(Node initializer) {
 		if (initializer.kind != NK_BRACE_INITIALIZER) { return false; }
-		for entry in initializer.entries() { if (entry.parts().len > 0) { return true; } }
+		for entry in initializer.entries() { if (entry.parts().length > 0) { return true; } }
 		return false;
 	}
 
 	class SemanticInitializerPlan planInitializerSlots(Node record, Node initializer, Analyzed analyzed) {
 		if (record.kind == NK_TYPE_EXPR && record.isArray) { return SemanticTypeSystem.planArrayInitializerSlots(record, initializer, analyzed); }
 		Vector<Node> members = SemanticTypeSystem.recordMembers(record);
-		int capacity = members.len;
+		int capacity = members.length;
 		if (record.isUnion && capacity > 1) { capacity = 1; }
 		Vector<SemanticInitializerSlot> slots = [];
 		int excess = 0;
@@ -434,14 +432,14 @@ class SemanticTypeSystem {
 		Vector<Node> designations = [];
 		if (initializer.kind == NK_BRACE_INITIALIZER) { designations = initializer.entries(); }
 		int position = 0;
-		while (position < initializer.elements().len) {
+		while (position < initializer.elements().length) {
 			Node element = initializer.elements().get(position);
-			bool designated = position < designations.len && designations.get(position).parts().len > 0;
+			bool designated = position < designations.length && designations.get(position).parts().length > 0;
 			if (designated) {
-				int before = problems.len;
+				int before = problems.length;
 				SemanticInitializerSlot? slot = SemanticTypeSystem.designatedSlot(record, element, designations.get(position).parts(), analyzed, problems);
 				if (slot == null) {
-					if (problems.len == before) { excess = excess + 1; }
+					if (problems.length == before) { excess = excess + 1; }
 				} else {
 					SemanticTypeSystem.checkInitializerSlot(record, slot, slots, problems, analyzed);
 					slots.push(slot);
@@ -494,10 +492,10 @@ class SemanticTypeSystem {
 		int position = 0;
 		for element in initializer.elements() {
 			Vector<Node> parts = [];
-			if (initializer.kind == NK_BRACE_INITIALIZER && position < initializer.entries().len) { parts = initializer.entries().get(position).parts(); }
+			if (initializer.kind == NK_BRACE_INITIALIZER && position < initializer.entries().length) { parts = initializer.entries().get(position).parts(); }
 			position++;
 			SemanticInitializerSlot? slot = null;
-			if (parts.len > 0) {
+			if (parts.length > 0) {
 				slot = SemanticTypeSystem.designatedSlot(target, element, parts, analyzed, problems);
 				if (slot == null) { continue; }
 				cursor = (unsigned long long)SemanticTypeSystem.initializerIndexValue(slot.path.get(0), analyzed) + 1ULL;
@@ -539,7 +537,7 @@ class SemanticTypeSystem {
 	 * climbing exhausted arrays and records. A union has no following member;
 	 * an aggregate sibling remains one slot requiring its own braces. */
 	class SemanticInitializerSlot? nextNestedInitializerSlot(Node target, SemanticInitializerSlot slot, Analyzed analyzed) {
-		if (slot.path.len < 2) { return null; }
+		if (slot.path.length < 2) { return null; }
 		Vector<Node> parents = [];
 		Node current = target;
 		for step in slot.path {
@@ -557,7 +555,7 @@ class SemanticTypeSystem {
 				current = fieldType;
 			}
 		}
-		int depth = slot.path.len - 1;
+		int depth = slot.path.length - 1;
 		while (depth > 0) {
 			Node parent = parents.get(depth);
 			Node step = slot.path.get(depth);
@@ -586,7 +584,7 @@ class SemanticTypeSystem {
 				if (record != null && !record.isUnion) {
 					Vector<Node> members = SemanticTypeSystem.recordMembers(record);
 					int index = SemanticTypeSystem.memberPosition(members, step) + 1;
-					if (index < members.len) {
+					if (index < members.length) {
 						Node nextMember = members.get(index);
 						member = nextMember;
 						if (nextMember.kind != NK_ANONYMOUS_MEMBER) { memberType = nextMember.type; }
@@ -633,7 +631,7 @@ class SemanticTypeSystem {
 		Node? parentRecord = arrayTarget ? null : record;
 		Node? parentType = arrayTarget ? record : null;
 		int index = 0;
-		while (index < previous.path.len && index < current.path.len) {
+		while (index < previous.path.length && index < current.path.length) {
 			Node left = previous.path.get(index);
 			Node right = current.path.get(index);
 			bool same = SemanticTypeSystem.sameNode(left, right);
@@ -684,7 +682,7 @@ class SemanticTypeSystem {
 		Node step = slot.path.get(depth);
 		if (step.kind != NK_ANONYMOUS_MEMBER) { return step.name; }
 		int index = depth + 1;
-		while (index < slot.path.len) {
+		while (index < slot.path.length) {
 			Node nested = slot.path.get(index);
 			if (nested.kind == NK_FIELD_DEF) { return nested.name; }
 			index++;
@@ -706,7 +704,7 @@ class SemanticTypeSystem {
 			int position = SemanticTypeSystem.memberPosition(members, slot.path.get(0)) + 1;
 			if (position > next) { next = position; }
 		}
-		while (next < members.len) {
+		while (next < members.length) {
 			filled.push(members.get(next));
 			next = next + 1;
 		}
@@ -715,7 +713,7 @@ class SemanticTypeSystem {
 
 	class int memberPosition(Vector<Node> members, Node member) {
 		int index = 0;
-		while (index < members.len) {
+		while (index < members.length) {
 			if (SemanticTypeSystem.sameNode(members.get(index), member)) { return index; }
 			index = index + 1;
 		}
@@ -741,7 +739,7 @@ class SemanticTypeSystem {
 					return null;
 				}
 				for step in path { steps.push(step); }
-				slotType = steps.get(steps.len - 1).type;
+				slotType = steps.get(steps.length - 1).type;
 			} else {
 				if (!SemanticTypeSystem.hasInitializerIndexValue(part, analyzed)) { return null; }
 				long long value = SemanticTypeSystem.initializerIndexValue(part, analyzed);
@@ -785,7 +783,7 @@ class SemanticTypeSystem {
 	class string initializerStorageName(Node? typeExpr, Analyzed analyzed) {
 		if (typeExpr == null) { return "<unknown>"; }
 		string name = SemanticTypeSystem.recordTagName(typeExpr.base);
-		if (typeExpr.genericArgs().len > 0) {
+		if (typeExpr.genericArgs().length > 0) {
 			Vector<string> arguments = [];
 			for argument in typeExpr.genericArgs() { arguments.push(SemanticTypeSystem.initializerStorageName(argument, analyzed)); }
 			name = name + "<" + Strings.join(arguments, ", ") + ">";
@@ -881,7 +879,7 @@ class SemanticTypeSystem {
 	class Node? resolveOuterTypedefTypeInner(Node? typeExpr, Map<string, Node> typedefs, Map<string, bool> visited, Node site) {
 		if (typeExpr == null) { return null; }
 		Node current = typeExpr;
-		if (current.genericArgs().len > 0 || !typedefs.has(current.base)) {
+		if (current.genericArgs().length > 0 || !typedefs.has(current.base)) {
 			return current;
 		}
 		if (visited.has(current.base)) {
@@ -899,7 +897,7 @@ class SemanticTypeSystem {
 	class Node? resolveOuterTypedefType(Node? typeExpr, Map<string, Node> typedefs) {
 		if (typeExpr == null) { return null; }
 		/* Most queries name no typedef; answer them without building a visit set. */
-		if (typeExpr.genericArgs().len > 0 || !typedefs.has(typeExpr.base)) { return typeExpr; }
+		if (typeExpr.genericArgs().length > 0 || !typedefs.has(typeExpr.base)) { return typeExpr; }
 		Map<string, bool> visited = {};
 		return SemanticTypeSystem.resolveOuterTypedefTypeInner(typeExpr, typedefs, visited, typeExpr);
 	}
@@ -917,7 +915,7 @@ class SemanticTypeSystem {
 		if (typeExpr.pointerDepth > 0) {
 			return TypeShape.withoutOuterPointers(typeExpr, 1);
 		}
-		if (typeExpr.genericArgs().len > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
+		if (typeExpr.genericArgs().length > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
 			return null;
 		}
 		visiting.put(typeExpr.base, true);
@@ -935,11 +933,11 @@ class SemanticTypeSystem {
 		Node? outer = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, typedefs);
 		if (outer == null) { return null; }
 		Node current = outer;
-		if (current.genericArgs().len == 0) { return current; }
+		if (current.genericArgs().length == 0) { return current; }
 		Vector<Node> args = [];
 		bool changed = false;
 		int index = 0;
-		while (index < current.genericArgs().len) {
+		while (index < current.genericArgs().length) {
 			Node argument = current.genericArgs().get(index);
 			Node? resolved = SemanticTypeSystem.resolveTypedefType(argument, typedefs);
 			if (resolved == null) {
@@ -974,7 +972,7 @@ class SemanticTypeSystem {
 		if (typeExpr == null || depth < 0) { return false; }
 		int directDepth = typeExpr.isArray ? 1 : 0;
 		if (typeExpr.isVolatile && depth == directDepth) { return true; }
-		if (typeExpr.genericArgs().len > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
+		if (typeExpr.genericArgs().length > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
 			return false;
 		}
 		visiting.put(typeExpr.base, true);
@@ -993,7 +991,7 @@ class SemanticTypeSystem {
 	class bool typeConstAtDepthInner(Node? typeExpr, Map<string, Node> typedefs, int depth, Map<string, bool> visiting) {
 		if (typeExpr == null || depth < 0) { return false; }
 		Node? target = null;
-		if (typeExpr.genericArgs().len == 0 && typedefs.has(typeExpr.base) && !visiting.has(typeExpr.base)) {
+		if (typeExpr.genericArgs().length == 0 && typedefs.has(typeExpr.base) && !visiting.has(typeExpr.base)) {
 			target = typedefs.get(typeExpr.base);
 		}
 		int shift = SemanticTypeSystem.qualifierAppliedStorageLayers(typeExpr, target);
@@ -1019,7 +1017,7 @@ class SemanticTypeSystem {
 	class bool typeEffectiveOuterVolatile(Node? typeExpr, Map<string, Node> typedefs) {
 		if (typeExpr == null) { return false; }
 		if (typeExpr.isVolatile) { return true; }
-		if (typeExpr.genericArgs().len > 0 || !typedefs.has(typeExpr.base)) {
+		if (typeExpr.genericArgs().length > 0 || !typedefs.has(typeExpr.base)) {
 			return false;
 		}
 		Node target = typedefs.get(typeExpr.base);
@@ -1036,7 +1034,7 @@ class SemanticTypeSystem {
 	class bool typeEffectiveOuterVolatileInner(Node? typeExpr, Map<string, Node> typedefs, Map<string, bool> visiting) {
 		if (typeExpr == null) { return false; }
 		if (typeExpr.isVolatile) { return true; }
-		if (typeExpr.genericArgs().len > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
+		if (typeExpr.genericArgs().length > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
 			return false;
 		}
 		visiting.put(typeExpr.base, true);
@@ -1062,7 +1060,7 @@ class SemanticTypeSystem {
 		if (typeExpr.isVolatile) {
 			result = typeExpr.isArray ? 1 : 0;
 		}
-		if (typeExpr.genericArgs().len > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
+		if (typeExpr.genericArgs().length > 0 || !typedefs.has(typeExpr.base) || visiting.has(typeExpr.base)) {
 			return result;
 		}
 		visiting.put(typeExpr.base, true);
@@ -1091,7 +1089,7 @@ class SemanticTypeSystem {
 		if (typeExpr == null) {
 			return SemanticTypeSystem.primitive("void");
 		}
-		if (substitutions.has(typeExpr.base) && typeExpr.genericArgs().len == 0) {
+		if (substitutions.has(typeExpr.base) && typeExpr.genericArgs().length == 0) {
 			Node resolved = substitutions.get(typeExpr.base);
 			Node referenceShape = resolved;
 			Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(resolved, analyzed.typedefTable);
@@ -1101,13 +1099,13 @@ class SemanticTypeSystem {
 			}
 			return TypeComposition.compose(typeExpr, resolved, SemanticTypeSystem.genericSubstitutionReferenceShape(referenceShape, analyzed));
 		}
-		if (typeExpr.genericArgs().len > 0) {
+		if (typeExpr.genericArgs().length > 0) {
 			Node result = Node();
 			result.kind = NK_TYPE_EXPR;
 			result.base = typeExpr.base;
 			Vector<Node> arguments = [];
 			int index = 0;
-			while (index < typeExpr.genericArgs().len) {
+			while (index < typeExpr.genericArgs().length) {
 				arguments.push(SemanticTypeSystem.resolveGenericType(typeExpr.genericArgs().get(index), substitutions, analyzed));
 				index = index + 1;
 			}
@@ -1140,7 +1138,7 @@ class SemanticTypeSystem {
 		}
 		Node declaration = analyzed.genericClassTable.get(instanceType.base);
 		int index = 0;
-		while (index < declaration.genericParams().len && index < instanceType.genericArgs().len) {
+		while (index < declaration.genericParams().length && index < instanceType.genericArgs().length) {
 			substitutions.put(declaration.genericParams().get(index), instanceType.genericArgs().get(index));
 			index = index + 1;
 		}
@@ -1153,7 +1151,7 @@ class SemanticTypeSystem {
 		Map<string, Node> substitutions = {};
 		Vector<string> classNames = classArguments.keys();
 		int classIndex = 0;
-		while (classIndex < classNames.len) {
+		while (classIndex < classNames.length) {
 			string name = classNames.get(classIndex);
 			substitutions.put(name, classArguments.get(name));
 			classIndex = classIndex + 1;
@@ -1164,7 +1162,7 @@ class SemanticTypeSystem {
 		}
 		Vector<Node> methodArguments = inferred;
 		int methodIndex = 0;
-		while (methodIndex < method.genericParams().len && methodIndex < methodArguments.len) {
+		while (methodIndex < method.genericParams().length && methodIndex < methodArguments.length) {
 			substitutions.put(method.genericParams().get(methodIndex), methodArguments.get(methodIndex));
 			methodIndex = methodIndex + 1;
 		}
@@ -1217,16 +1215,16 @@ class SemanticTypeSystem {
 		}
 		Node? getter = SemanticTypeSystem.indexedMethod(objectType, "get", analyzed);
 		Node? result = null;
-		if (getter != null && getter.access != "class" && getter.genericParams().len == 0 && getter.params().len == 1 && !getter.params().get(0).keep_ && getter.returnType != null && !(getter.returnType.base == "void" && getter.returnType.pointerDepth == 0 && !getter.returnType.isArray)) {
+		if (getter != null && getter.access != "class" && getter.genericParams().length == 0 && getter.params().length == 1 && !getter.params().get(0).keep_ && getter.returnType != null && !(getter.returnType.base == "void" && getter.returnType.pointerDepth == 0 && !getter.returnType.isArray)) {
 			result = getter.returnType;
 		} else {
 			Node? setter = SemanticTypeSystem.indexedMethod(objectType, "set", analyzed);
-			if (setter != null && setter.access != "class" && setter.genericParams().len == 0 && setter.params().len == 2 && !setter.params().get(0).keep_ && setter.returnType != null && setter.returnType.base == "void" && setter.returnType.pointerDepth == 0 && !setter.returnType.isArray) {
+			if (setter != null && setter.access != "class" && setter.genericParams().length == 0 && setter.params().length == 2 && !setter.params().get(0).keep_ && setter.returnType != null && setter.returnType.base == "void" && setter.returnType.pointerDepth == 0 && !setter.returnType.isArray) {
 				result = setter.params().get(1).type;
 			}
 		}
 		if (result == null) { return null; }
-		if (analyzed.isGenericClass(objectType.base) && objectType.genericArgs().len > 0) {
+		if (analyzed.isGenericClass(objectType.base) && objectType.genericArgs().length > 0) {
 			return SemanticTypeSystem.resolveGenericType(result, SemanticTypeSystem.genericTypeMap(analyzed, objectType), analyzed);
 		}
 		return result;
@@ -1237,7 +1235,7 @@ class SemanticTypeSystem {
 	class Map<string, bool> genericParameterSet(Vector<string> parameters) {
 		Map<string, bool> names = {};
 		int index = 0;
-		while (index < parameters.len) {
+		while (index < parameters.length) {
 			names.put(parameters.get(index), true);
 			index = index + 1;
 		}
@@ -1258,7 +1256,7 @@ class SemanticTypeSystem {
 
 	class void unifyGenericParameter(Node? declared, Node? actual, Map<string, bool> parameters, Map<string, Node> substitutions) {
 		if (declared == null || actual == null) { return; }
-		if (parameters.has(declared.base) && declared.genericArgs().len == 0) {
+		if (parameters.has(declared.base) && declared.genericArgs().length == 0) {
 			if (!substitutions.has(declared.base)) {
 				Node? binding = SemanticTypeSystem.genericParameterBinding(actual, declared);
 				if (binding != null) {
@@ -1267,9 +1265,9 @@ class SemanticTypeSystem {
 			}
 			return;
 		}
-		if (declared.genericArgs().len > 0 && actual.genericArgs().len > 0) {
+		if (declared.genericArgs().length > 0 && actual.genericArgs().length > 0) {
 			int index = 0;
-			while (index < declared.genericArgs().len && index < actual.genericArgs().len) {
+			while (index < declared.genericArgs().length && index < actual.genericArgs().length) {
 				SemanticTypeSystem.unifyGenericParameter(declared.genericArgs().get(index), actual.genericArgs().get(index), parameters, substitutions);
 				index = index + 1;
 			}
@@ -1279,10 +1277,10 @@ class SemanticTypeSystem {
 	/* Tuple field spelling shared by inference and semantic validation. */
 
 	class int tupleIndex(string field) {
-		if (field.length() < 2 || field[0] != '_') { return -1; }
+		if (field.length < 2 || field[0] != '_') { return -1; }
 		int result = 0;
 		int index = 1;
-		while (index < field.length()) {
+		while (index < field.length) {
 			char value = field[index];
 			if (value < '0' || value > '9') { return -1; }
 			result = result * 10 + ((int)value - (int)'0');

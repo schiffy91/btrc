@@ -16,7 +16,7 @@ int classify(int x) {
 			break;
 		}
 	} catch (string e) {
-		assert(e.equals("two is bad"));
+		assert(e == "two is bad");
 		result = 99;
 	}
 	return result;

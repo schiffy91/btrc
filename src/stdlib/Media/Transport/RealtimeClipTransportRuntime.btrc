@@ -10,6 +10,7 @@
  * module is not exported.
  */
 
+import Library.Core.Time.Timer;
 import Library.Interop.Callback;
 import Library.Media.Audio.RealtimeAudio;
 import Library.Media.Realtime.OwnedBuffer;

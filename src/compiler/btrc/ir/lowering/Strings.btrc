@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 import ../../analyzer/HostedAbi.btrc;
 import ../../analyzer/Models.btrc;
@@ -82,7 +80,7 @@ class StringLowerer {
 	public bool printfCStringType(Node typeExpr) {
 		int indirections = typeExpr.pointerDepth;
 		if (typeExpr.isArray) { indirections = indirections + 1; }
-		return typeExpr.base == "char" && typeExpr.genericArgs().len == 0 && indirections == 1;
+		return typeExpr.base == "char" && typeExpr.genericArgs().length == 0 && indirections == 1;
 	}
 
 	public string printfFormatSpec(Node? typeExpr) {
@@ -250,7 +248,7 @@ class StringLowerer {
 		if (!self.requiresTargetStringConversion(target, source)) {
 			IRNode value = self.upcastClassPointer(target, source, lowered);
 			Node? effective = source;
-			if (target != null && source != null && (self.analyzed.isClass(target.base) || self.analyzed.isInterface(target.base)) && target.genericArgs().len == 0 && source.base != target.base && self.analyzed.isSubclass(source.base, target.base)) {
+			if (target != null && source != null && (self.analyzed.isClass(target.base) || self.analyzed.isInterface(target.base)) && target.genericArgs().length == 0 && source.base != target.base && self.analyzed.isSubclass(source.base, target.base)) {
 				effective = target;
 			}
 			if (effective == null) { effective = target; }
@@ -281,12 +279,12 @@ class StringLowerer {
 		} else {
 			return false;
 		}
-		return method != null && method.kind == NK_METHOD_DECL && method.params().len == 0 && method.returnType != null && TypeComposition.isSemanticScalarString(method.returnType);
+		return method != null && method.kind == NK_METHOD_DECL && method.params().length == 0 && method.returnType != null && TypeComposition.isSemanticScalarString(method.returnType);
 	}
 
 	public IRNode toStringCall(Node sourceType, IRNode value) {
 		string prefix = sourceType.base;
-		if (sourceType.genericArgs().len > 0 && self.analyzed.isGenericClass(sourceType.base)) {
+		if (sourceType.genericArgs().length > 0 && self.analyzed.isGenericClass(sourceType.base)) {
 			prefix = TypeIdentity.mangleGenericType(sourceType.base, sourceType.genericArgs());
 		}
 		Vector<IRNode> arguments = [];
@@ -296,7 +294,7 @@ class StringLowerer {
 
 	public IRNode upcastClassPointer(Node? targetType, Node? sourceType, IRNode value) {
 		if (targetType == null || sourceType == null) { return value; }
-		if ((!self.analyzed.isClass(targetType.base) && !self.analyzed.isInterface(targetType.base)) || targetType.genericArgs().len > 0 || sourceType.base == targetType.base || !self.analyzed.isSubclass(sourceType.base, targetType.base)) {
+		if ((!self.analyzed.isClass(targetType.base) && !self.analyzed.isInterface(targetType.base)) || targetType.genericArgs().length > 0 || sourceType.base == targetType.base || !self.analyzed.isSubclass(sourceType.base, targetType.base)) {
 			return value;
 		}
 		return IRNode.cast(self.cTypes.lower(targetType), value);
@@ -308,7 +306,7 @@ class StringLowerer {
 			Vector<IRNode> cargs = [];
 			cargs.push(obj);
 			int i = 0;
-			while (i < args.len) { cargs.push(args.get(i)); i = i + 1; }
+			while (i < args.length) { cargs.push(args.get(i)); i = i + 1; }
 			IRNode cmp = IRNode.call("strcmp", cargs);
 			return IRNode.binary(cmp, "==", IRNode.literal("0"));
 		}
@@ -357,7 +355,7 @@ class StringLowerer {
 		Vector<IRNode> hargs = [];
 		hargs.push(obj);
 		int j = 0;
-		while (j < args.len) { hargs.push(args.get(j)); j = j + 1; }
+		while (j < args.length) { hargs.push(args.get(j)); j = j + 1; }
 		IRNode call = IRNode.call(helper, hargs);
 		if (SemanticTypeSystem.stringResultIsTracked(method)) {
 			self.context.referenceHelper("__btrc_string_adopt");
@@ -419,7 +417,7 @@ class StringLowerer {
 	public string replacePercent(string s) {
 		string out = "";
 		int i = 0;
-		int n = s.length();
+		int n = s.length;
 		while (i < n) {
 			char c = s[i];
 			if (c == '%') { out = out + "%%"; }

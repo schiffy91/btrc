@@ -1,5 +1,4 @@
 /* Test auto-destructor: __del__ method and recursive delete */
-import Library.Vector;
 
 #include <assert.h>
 
@@ -54,7 +53,7 @@ int main() {
 	w.addItem(10);
 	w.addItem(20);
 	w.addItem(30);
-	assert(w.items.len == 3);
+	assert(w.items.length == 3);
 	delete w;
 	// After delete, the list's internal data is freed (no crash = success)
 

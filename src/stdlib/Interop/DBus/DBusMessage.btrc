@@ -8,6 +8,7 @@
  * it is read; `reader()` then walks a body known to be well formed. Sent
  * messages are little-endian. Received ones may be either. */
 
+import Library.Core.Bytes;
 import Library.Core.Text.Strings;
 import Library.Interop.DBus.DBusWire;
 import Library.Media.Realtime.OwnedBuffer;

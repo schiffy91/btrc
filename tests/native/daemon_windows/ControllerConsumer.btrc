@@ -1,5 +1,5 @@
-import Library.Daemon;
-import Library.Process;
+import Library.System.Daemon;
+import Library.System.Process;
 int main() {
 	DaemonSpec spec = DaemonSpec("worker", Command("tool.exe"));
 	DaemonController controller = DaemonController();

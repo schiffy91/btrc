@@ -53,7 +53,7 @@ int main() {
 		delete owner;
 		assert(false);
 	} catch (string error) {
-		caughtOwner = error.equals("owner cycle failure");
+		caughtOwner = error == "owner cycle failure";
 	}
 
 	/* Terminal owner detachment exposes an otherwise unreachable child SCC.

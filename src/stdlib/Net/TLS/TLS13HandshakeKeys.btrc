@@ -1,6 +1,6 @@
 /* The full-handshake key schedule. The client advances to application keys
  * only after the server's Finished has authenticated the transcript. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.HKDF;
 import Library.Net.TLS.TLS13Keys;

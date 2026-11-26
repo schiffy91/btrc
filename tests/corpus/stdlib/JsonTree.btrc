@@ -1,7 +1,6 @@
 /* JSONValue: real recursive JSON tree — parse, navigate, stringify round-trip,
  * \uXXXX unescape, malformed-input safety, deep nesting. Output is fully
  * deterministic (no raw float formatting in the printed lines). */
-import Library.JSON;
 
 #include <assert.h>
 #include <string.h>
@@ -45,16 +44,16 @@ int main() {
 	assert(doc.get("nope").isNull());            /* missing key */
 	assert(doc.at(99).isNull());                 /* not an array */
 	assert(a.asInt() == 0);                       /* object as int */
-	assert(b.asString().equals(""));              /* array as string */
+	assert(b.asString() == "");              /* array as string */
 	assert(c.asBool() == false);                  /* number as bool */
 	assert(doc.size() == 2 && b.size() == 5);
 	print("PASS: safe-defaults");
 
 	/* ---- keys() in insertion order ---------------------------------- */
 	var ks = doc.keys();
-	assert(ks.len == 2);
-	assert(ks.get(0).equals("a"));
-	assert(ks.get(1).equals("c"));
+	assert(ks.length == 2);
+	assert(ks.get(0) == "a");
+	assert(ks.get(1) == "c");
 	assert(doc.has("a") && doc.has("c") && !doc.has("z"));
 	print("PASS: keys");
 
@@ -69,7 +68,7 @@ int main() {
 	assert(strcmp(doc2.get("a").get("b").at(4).asString(), "x\"y") == 0);
 	assert(doc2.get("c").asFloat() == -300.0);
 	/* stringify is idempotent: re-stringifying the re-parsed tree matches. */
-	assert(doc2.stringify().equals(s));
+	assert(doc2.stringify() == s);
 	print("PASS: round-trip");
 
 	/* ---- \uXXXX unescape: U+00E9 → é (UTF-8 0xC3 0xA9) -------------- */
@@ -114,7 +113,7 @@ int main() {
 	/* ---- Top-level scalars and empty containers --------------------- */
 	assert(JSONValue.parse("true").asBool() == true);
 	assert(JSONValue.parse("null").isNull());
-	assert(JSONValue.parse("\"hi\"").asString().equals("hi"));
+	assert(JSONValue.parse("\"hi\"").asString() == "hi");
 	assert(JSONValue.parse("[]").isArray() && JSONValue.parse("[]").size() == 0);
 	assert(JSONValue.parse("{}").isObject() && JSONValue.parse("{}").size() == 0);
 	assert(JSONValue.parse("  [ 1 , 2 ]  ").size() == 2);   /* whitespace */

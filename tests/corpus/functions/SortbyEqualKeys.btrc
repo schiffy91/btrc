@@ -1,6 +1,5 @@
 // Vector.sortBy with duplicate / equal keys: the comparator returns false
 // for equal elements, and the sorted result groups equal keys correctly.
-import Library.Vector;
 
 #include <assert.h>
 
@@ -8,7 +7,7 @@ int main() {
 	// many duplicates, ascending
 	Vector<int> xs = [3, 1, 2, 1, 3];
 	xs.sortBy((int a, int b) => a < b);
-	assert(xs.len == 5);
+	assert(xs.length == 5);
 	assert(xs.get(0) == 1);
 	assert(xs.get(1) == 1);
 	assert(xs.get(2) == 2);
@@ -18,7 +17,7 @@ int main() {
 	// all elements equal: order must remain length-stable, no crash
 	Vector<int> same = [5, 5, 5, 5];
 	same.sortBy((int a, int b) => a < b);
-	assert(same.len == 4);
+	assert(same.length == 4);
 	assert(same.get(0) == 5);
 	assert(same.get(3) == 5);
 

@@ -28,7 +28,7 @@ int nestedReturn(bool fail) {
 							if (fail) { throw "requested"; }
 							if (token.value == 7) { return token.value + 1; }
 						} catch (string error) {
-							if (error.equals("requested")) {
+							if (error == "requested") {
 								return token.value + 2;
 							}
 							return -1;

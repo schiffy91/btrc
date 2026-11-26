@@ -1,8 +1,7 @@
-import Library.Image.Apple.AppleEncodedImageDecoder;
-import Library.Bytes;
-import Library.Image.EncodedImage;
-import Library.Image;
-import Library.IO;
+import Library.Media.Image.Apple.AppleEncodedImageDecoder;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image;
+import Library.System.FileSystem.IO;
 
 import ./ImageIoSamples.btrc;
 #include <assert.h>
@@ -12,30 +11,30 @@ int main(int argc, char** argv) {
 	AppleEncodedImageDecoder decoder = AppleEncodedImageDecoder();
 	EncodedImageDecodeLimits limits = EncodedImageDecodeLimits(1024, 4, 4, 16LL);
 	Bytes png = pngFixture();
-	EncodedImageDecodeOutcome decodedPng = decoder.decode(png, limits);
+	EncodedImageDecodeResult decodedPng = decoder.decode(png, limits);
 	assert(decodedPng.succeeded() && decodedPng.inputBytes() == 78 && decodedPng.decodedBytes() == 16ULL && png.get(0) == 137);
 	Image image = decodedPng.image();
 	assert(image.width == 2 && image.height == 2);
-	assert(image.pixel(0, 0).equals(RGBA(255, 0, 0, 255)));
-	assert(image.pixel(1, 0).equals(RGBA(0, 255, 0, 128)));
+	assert(image.pixel(0, 0) == RGBA(255, 0, 0, 255));
+	assert(image.pixel(1, 0) == RGBA(0, 255, 0, 128));
 	assert(image.pixel(0, 1).alpha == 0);
-	assert(image.pixel(1, 1).equals(RGBA(255, 255, 255, 64)));
+	assert(image.pixel(1, 1) == RGBA(255, 255, 255, 64));
 	File tiffFile = File(argv[1], "rb");
 	assert(tiffFile.ok());
 	Bytes tiff = tiffFile.readBytes();
 	assert(tiffFile.close());
-	var tiffLimits = EncodedImageDecodeLimits(tiff.length(), 2, 2, 4LL);
+	var tiffLimits = EncodedImageDecodeLimits(tiff.length, 2, 2, 4LL);
 	Image tiffImage = decoder.decode(tiff, tiffLimits).image();
 	assert(tiffImage.diff(image).exact());
-	assert(decoder.decode(tiff, EncodedImageDecodeLimits(tiff.length(), 1, 2, 4LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
+	assert(decoder.decode(tiff, EncodedImageDecodeLimits(tiff.length, 1, 2, 4LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
 	assert(decoder.decode(tiff.slice(0, 8), tiffLimits).status() == ENCODED_IMAGE_DECODE_CORRUPT);
 
-	EncodedImageDecodeOutcome decodedJpeg = decoder.decode(jpegFixture(), limits);
+	EncodedImageDecodeResult decodedJpeg = decoder.decode(jpegFixture(), limits);
 	assert(decodedJpeg.succeeded() && decodedJpeg.image().width == 2 && decodedJpeg.image().height == 2);
-	EncodedImageDecodeOutcome decodedGif = decoder.decode(gifFixture(), limits);
+	EncodedImageDecodeResult decodedGif = decoder.decode(gifFixture(), limits);
 	assert(decodedGif.succeeded() && decodedGif.image().width == 1 && decodedGif.image().height == 1);
-	EncodedImageDecodeOutcome decodedDds = decoder.decode(dxt1Fixture(), limits);
-	assert(decodedDds.succeeded() && decodedDds.image().pixel(3, 3).equals(RGBA(255, 0, 0, 255)));
+	EncodedImageDecodeResult decodedDds = decoder.decode(dxt1Fixture(), limits);
+	assert(decodedDds.succeeded() && decodedDds.image().pixel(3, 3) == RGBA(255, 0, 0, 255));
 
 	assert(decoder.decode(png, EncodedImageDecodeLimits(1024, 1, 2, 2LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
 	assert(decoder.decode(png, EncodedImageDecodeLimits(77, 4, 4, 16LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);

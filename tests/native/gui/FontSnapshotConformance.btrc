@@ -1,8 +1,7 @@
-import Library.Bytes;
-import Library.GUI.IFontFace;
-import Library.GUI.Font;
-import Library.GUI.Raster;
-import Library.Image;
+import Library.UI.Fonts.IFontFace;
+import Library.UI.Fonts.Font;
+import Library.UI.Fonts.Raster;
+import Library.Media.Image;
 
 #include <assert.h>
 

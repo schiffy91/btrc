@@ -1,6 +1,6 @@
 /* HMAC (RFC 2104) and HKDF (RFC 5869). SHA-256 produces 32 bytes,
  * SHA-384 produces 48. Keys and message buffers are borrowed for each call. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.SHA512;
 import Library.Crypto.Hash.SHA256;

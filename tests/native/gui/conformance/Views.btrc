@@ -1,11 +1,8 @@
-import Library.App;
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.IView;
-import Library.Vector;
-import Library.Image;
+import Library.UI.Native;
+import Library.Interop.Callback;
+import Library.UI.Native.IView;
+import Library.Media.Image;
 import Library.Testing;
-import Library.Timer;
 
 import ./Probe.btrc;
 import ./Picture.btrc;

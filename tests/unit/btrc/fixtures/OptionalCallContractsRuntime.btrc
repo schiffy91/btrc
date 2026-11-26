@@ -65,7 +65,7 @@ int main() {
 
 	string? absentText = null;
 	string? presentText = "abc";
-	if (absentText?.len() != 0 || presentText?.len() != 3) { return 3; }
+	if (absentText?.length != 0 || presentText?.length != 3) { return 3; }
 
 	{
 		Keeper? absent = null;

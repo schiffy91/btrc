@@ -1,12 +1,10 @@
-import Library.Map;
-import Library.Vector;
 
 #include <stdio.h>
 int main() {
 	Map<int, int> m = {10: 100, 20: 200, 30: 300};
 	Vector<int> k = m.keys();
 	Vector<int> v = m.values();
-	printf("%d %d %d\n", m.len, k.len, v.len);
+	printf("%d %d %d\n", m.length, k.length, v.length);
 	k.free();
 	v.free();
 	m.free();

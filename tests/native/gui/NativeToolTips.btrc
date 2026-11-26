@@ -1,10 +1,10 @@
-import Library.Image;
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IPanel;
-import Library.GUI.IButton;
-import Library.GUI.ISlider;
+import Library.Media.Image;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IButton;
+import Library.UI.Native.ISlider;
 
 #include <assert.h>
 
@@ -18,7 +18,7 @@ class ToolTipTeardown implements IApplicationWork {
 	public ToolTipTeardown(IWindow window, IPanel background, IButton button, ISlider slider) { self._window = window; self._background = background; self._button = button; self._slider = slider; }
 
 	public void run() {
-		assert(self._slider.toolTip().equals("Volume") && self._button.toolTip().equals(""));
+		assert(self._slider.toolTip() == "Volume" && self._button.toolTip() == "");
 		self._background.detach(self._slider);
 		self._background.detach(self._button);
 		self._slider.close();
@@ -38,25 +38,25 @@ int main() {
 	var background = GUI.createPanel(RGBA(30, 30, 30));
 	window.attachRoot(background);
 	var button = GUI.createButton("Play");
-	assert(button.toolTip().equals(""));
+	assert(button.toolTip() == "");
 	button.setToolTip("Play");
-	assert(button.toolTip().equals("Play"));
-	assert(button.title().equals("Play"));
+	assert(button.toolTip() == "Play");
+	assert(button.title() == "Play");
 	button.setToolTip("Pause");
-	assert(button.toolTip().equals("Pause"));
+	assert(button.toolTip() == "Pause");
 	button.setToolTip("Métronome – on");
-	assert(button.toolTip().equals("Métronome – on"));
+	assert(button.toolTip() == "Métronome – on");
 	background.attach(button);
 	button.arrange(20.0, 20.0, 120.0, 30.0);
-	assert(button.toolTip().equals("Métronome – on"));
+	assert(button.toolTip() == "Métronome – on");
 	button.setToolTip("");
-	assert(button.toolTip().equals(""));
+	assert(button.toolTip() == "");
 	var slider = GUI.createSlider(0.0, 100.0);
-	assert(slider.toolTip().equals(""));
+	assert(slider.toolTip() == "");
 	slider.setToolTip("Volume");
-	assert(slider.toolTip().equals("Volume"));
+	assert(slider.toolTip() == "Volume");
 	slider.setValue(40.0);
-	assert(slider.value() == 40.0 && slider.toolTip().equals("Volume"));
+	assert(slider.value() == 40.0 && slider.toolTip() == "Volume");
 	background.attach(slider);
 	slider.arrange(20.0, 80.0, 320.0, 30.0);
 	window.show();

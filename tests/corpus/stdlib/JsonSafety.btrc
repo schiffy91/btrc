@@ -1,9 +1,6 @@
 /* JSONValue safety boundaries: malformed control bytes,
  * recursion limits, numeric overflow, defined int conversion, and full escape
  * decoding through the shared JSON string parser. */
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
 
 #include <assert.h>
 #include <string.h>
@@ -15,7 +12,7 @@ int main() {
 	JSONValue huge = JSONValue.parse("99999999999999999999999999999999999999");
 	assert(huge.isNumber());
 	string hugeText = huge.stringify();
-	assert(!hugeText.equals("inf"));
+	assert(hugeText != "inf");
 	assert(!JSONValue.parse(hugeText).isError());
 
 	assert(JSONValue.parse("2147483647").asInt() == 2147483647);
@@ -48,10 +45,10 @@ int main() {
 	assert(JSONValue.parse("nope").kind() == JSON_ERROR);
 	JSONValue list = JSONValue.parse("[1,\"two\",3]");
 	Vector<JSONValue> elements = list.elements();
-	assert(elements.len == 3 && elements.get(1).asString().equals("two"));
+	assert(elements.length == 3 && elements.get(1).asString() == "two");
 	elements.pop();
 	assert(list.size() == 3);
-	assert(JSONValue.makeObject().elements().len == 0);
+	assert(JSONValue.makeObject().elements().length == 0);
 
 	// Wide objects: duplicate detection, lookup and replacement stay
 	// consistent past the point where an object switches to its key index.
@@ -70,8 +67,8 @@ int main() {
 	assert(!wideObject.has("k20000"));
 	wideObject.set("k7", JSONValue.makeString("seven"));
 	assert(wideObject.size() == 20000);
-	assert(wideObject.get("k7").asString().equals("seven"));
-	assert(wideObject.keys().get(7).equals("k7"));
+	assert(wideObject.get("k7").asString() == "seven");
+	assert(wideObject.keys().get(7) == "k7");
 	assert(JSONValue.parse("{\"a\":1,\"b\":2,\"c\":3,\"d\":4,\"e\":5,\"f\":6,\"g\":7,\"h\":8,\"i\":9,\"j\":10,\"a\":11}").isError());
 
 	string deep = "0";
@@ -103,7 +100,7 @@ int main() {
 	double infinity = strtod("1e9999", NULL);
 	JSONValue invalidFloat = JSONValue.makeFloat(infinity);
 	assert(invalidFloat.isError());
-	assert(invalidFloat.stringify().equals("null"));
+	assert(invalidFloat.stringify() == "null");
 
 	print("PASS: test_stdlib_json_safety");
 	return 0;

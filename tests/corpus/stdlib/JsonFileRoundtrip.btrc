@@ -1,9 +1,8 @@
 /* JSON file I/O round-trip: JSONValue.document written with Path.writeAll,
  * then read back through Path.readAll + JSONValue.parse. All other json tests parse from
  * in-memory strings. Hermetic: a fresh temp dir, removed at the end. */
-import Library.FileSystem;
-import Library.IO;
-import Library.JSON;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
 
 #include <assert.h>
 
@@ -18,13 +17,13 @@ int main() {
 	o.set("s", JSONValue.makeString("hi"));
 	assert(Path.writeAll(path, o.document()));
 	assert(FileSystem.isFile(path));
-	assert(Path.readAll(path).equals("{\n  \"n\": 42,\n  \"s\": \"hi\"\n}\n"));
+	assert(Path.readAll(path) == "{\n  \"n\": 42,\n  \"s\": \"hi\"\n}\n");
 
 	/* Read it back through the recursive JSONValue parser. */
 	JSONValue r = JSONValue.parse(Path.readAll(path));
 	assert(r.isObject());
 	assert(r.get("n").asInt() == 42);
-	assert(r.get("s").asString().equals("hi"));
+	assert(r.get("s").asString() == "hi");
 
 	FileSystem.removeRecursive(dir);
 	assert(!FileSystem.exists(dir));

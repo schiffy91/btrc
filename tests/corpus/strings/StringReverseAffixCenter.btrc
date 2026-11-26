@@ -3,23 +3,23 @@
 
 int main() {
 	// reverse
-	assert("abc".reverse().equals("cba"));
-	assert("".reverse().equals(""));
-	assert("a".reverse().equals("a"));
-	assert("racecar".reverse().equals("racecar"));
+	assert("abc".reverse() == "cba");
+	assert("".reverse() == "");
+	assert("a".reverse() == "a");
+	assert("racecar".reverse() == "racecar");
 
 	// removePrefix / removeSuffix
 	string s = "foobar";
-	assert(s.removePrefix("foo").equals("bar"));
-	assert(s.removeSuffix("bar").equals("foo"));
+	assert(s.removePrefix("foo") == "bar");
+	assert(s.removeSuffix("bar") == "foo");
 	// absent affix is a no-op
-	assert(s.removePrefix("xx").equals("foobar"));
-	assert(s.removeSuffix("xx").equals("foobar"));
+	assert(s.removePrefix("xx") == "foobar");
+	assert(s.removeSuffix("xx") == "foobar");
 
 	// center: even padding splits, odd padding biases right, width<=len is a no-op
-	assert("hi".center(6, '*').equals("**hi**"));
-	assert("hi".center(5, '.').equals(".hi.."));
-	assert("hello".center(3, ' ').equals("hello"));
+	assert("hi".center(6, '*') == "**hi**");
+	assert("hi".center(5, '.') == ".hi..");
+	assert("hello".center(3, ' ') == "hello");
 
 	print("PASS: test_string_reverse_affix_center");
 	return 0;

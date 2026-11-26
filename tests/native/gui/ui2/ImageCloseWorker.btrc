@@ -1,5 +1,5 @@
-import Library.BackgroundJobs.NativeWorker;
-import Library.GUI.IImageHandle;
+import Library.System.Concurrency.NativeWorker;
+import Library.UI.Native.IImageHandle;
 
 #include <assert.h>
 #include <unistd.h>

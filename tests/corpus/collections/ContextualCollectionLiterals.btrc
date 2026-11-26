@@ -1,8 +1,6 @@
 // A list or map literal in a typed position (a declaration, an assignment,
 // a return, an argument, a field or a default) takes that position's type,
 // not its first element's, so [Dog(), Bird()] fills a Vector<Animal>.
-import Library.Map;
-import Library.Vector;
 
 typedef Map<string, double> Weights;
 
@@ -76,7 +74,7 @@ int main() {
 	print(area);
 
 	Vector<Point?> points = [null, Point(1)];
-	print(points.len);
+	print(points.length);
 
 	Vector<Map<string, double>> rows = [{"a": 1}, {"b": 2.5}];
 	print(rows.get(0).get("a") + rows.get(1).get("b"));

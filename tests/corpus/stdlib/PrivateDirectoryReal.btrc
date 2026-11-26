@@ -1,9 +1,8 @@
 /* Real private-directory security, publication, contention, and path-race
  * coverage. POSIX calls below are test setup/inspection only; assertions use
  * the typed mutable filesystem capability for product behavior. */
-import Library.Bytes;
-import Library.FileSystem;
-import Library.FileSystem.FileSystemHandles;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
 
 #include <assert.h>
 #include <errno.h>
@@ -41,7 +40,7 @@ int descriptorCount() {
 int exactMode(string path) {
 	struct stat status;
 	if (lstat(path, &status) != 0) { return -1; }
-	return (int)(status.st_mode & (mode_t)0777);
+	return (int)(status.st_mode & (mode_t)0o777);
 }
 
 /* The owner-only state POSIX spells as mode 0700 (directories) or 0600. */
@@ -66,7 +65,7 @@ bool setAccess(string path, int mode) {
 void createRegular(string path, string content, int mode) {
 	int descriptor = open(path, (int)O_WRONLY | (int)O_CREAT | (int)O_EXCL | (int)O_CLOEXEC, (mode_t)mode);
 	assert(descriptor >= 0);
-	int length = content.len();
+	int length = content.length;
 	assert(write(descriptor, content, (size_t)length) == (ssize_t)length);
 	assert(close(descriptor) == 0);
 #if defined(_WIN32)
@@ -82,12 +81,12 @@ void checkSearchOnlyAncestor(string parent) {
 	string writable = PathTools.join(ancestor, "writable");
 	string doomed = PathTools.join(writable, "doomed");
 	string alias = PathTools.join(parent, "search-alias");
-	assert(FileSystem.mkdir(ancestor, 448) == 0);
-	assert(FileSystem.mkdir(writable, 448) == 0);
-	assert(FileSystem.mkdir(doomed, 448) == 0);
+	assert(FileSystem.mkdir(ancestor, 0o700) == 0);
+	assert(FileSystem.mkdir(writable, 0o700) == 0);
+	assert(FileSystem.mkdir(doomed, 0o700) == 0);
 	assert(FileSystem.writeText(PathTools.join(doomed, "marker"), "keep"));
 	assert(FileSystem.symlink(ancestor, alias) == 0);
-	assert(chmod(ancestor, (mode_t)0111) == 0);
+	assert(chmod(ancestor, (mode_t)0o111) == 0);
 	int listing = open(ancestor, (int)O_RDONLY | (int)O_DIRECTORY);
 	bool searchOnly = listing < 0 || (int)geteuid() == 0;
 	if (listing >= 0) { close(listing); }
@@ -106,7 +105,7 @@ void checkSearchOnlyAncestor(string parent) {
 	}
 	// Restore permissions before assertions so a failing probe leaves no trap
 	// for its owning temporary directory's cleanup.
-	assert(chmod(ancestor, (mode_t)0700) == 0);
+	assert(chmod(ancestor, (mode_t)0o700) == 0);
 	assert(FileSystem.removeRecursive(alias) == 0);
 	assert(FileSystem.removeRecursive(ancestor) == 0);
 	assert(searchOnly && opened && closed && rejectedAlias && protectedTree && removed && deniedSearch);
@@ -114,7 +113,7 @@ void checkSearchOnlyAncestor(string parent) {
 #endif
 
 int main() {
-	FileSystemOutcome<TemporaryDirectory> temporaryOpen = FileSystem.createTemporaryDirectory("btrc_private_directory_real");
+	TemporaryDirectoryOpen temporaryOpen = FileSystem.createTemporaryDirectory("btrc_private_directory_real");
 	assert(temporaryOpen.ok());
 	TemporaryDirectory temporary = temporaryOpen.value();
 	string parent = temporary.path();
@@ -123,11 +122,11 @@ int main() {
 #endif
 	string privatePath = PathTools.join(parent, "private");
 
-	FileSystemOutcome<PrivateDirectory> privateOpen = FileSystem.openPrivateDirectory(privatePath);
+	PrivateDirectoryOpen privateOpen = FileSystem.openPrivateDirectory(privatePath);
 	assert(privateOpen.ok());
 	PrivateDirectory privateDirectory = privateOpen.value();
 	assert(privateDirectory.isOpen());
-	assert(privateDirectory.path().equals(privatePath));
+	assert(privateDirectory.path() == privatePath);
 	assert(ownerOnly(privatePath, 448));
 	assert(privateDirectory.validatePath().ok());
 	assert(setAccess(privatePath, 493));
@@ -135,36 +134,35 @@ int main() {
 	assert(setAccess(privatePath, 448));
 	assert(privateDirectory.validatePath().ok());
 
-	FileSystemOutcome<PrivateDirectory> secondOpen = FileSystem.openPrivateDirectory(privatePath);
+	PrivateDirectoryOpen secondOpen = FileSystem.openPrivateDirectory(privatePath);
 	assert(secondOpen.ok());
 	PrivateDirectory secondDirectory = secondOpen.value();
 
 	assert(!privateDirectory.acquireExclusiveLease("../escape").ok());
 	assert(privateDirectory.acquireExclusiveLease("../escape").error().kind() == FS_INVALID_ARGUMENT);
 
-	mode_t priorMask = umask((mode_t)0777);
-	FileSystemOutcome<ExclusiveFileLease> firstLeaseOpen = privateDirectory.acquireExclusiveLease("state.lock");
+	mode_t priorMask = umask((mode_t)0o777);
+	ExclusiveLeaseOpen firstLeaseOpen = privateDirectory.acquireExclusiveLease("state.lock");
 	umask(priorMask);
 	assert(firstLeaseOpen.ok());
 	ExclusiveFileLease firstLease = firstLeaseOpen.value();
 	assert(firstLease.validate().ok());
 	assert(firstLease.isOpen());
-	assert(firstLease.removeRegularChildDurably("missing.bin").committed());
+	assert(firstLease.removeRegularChildDurably("missing.bin").ok());
 	assert(firstLease.removeRegularChildDurably("state.lock").error().kind() == FS_INVALID_ARGUMENT);
 	assert(firstLease.removeRegularChildDurably("../escape").error().kind() == FS_INVALID_ARGUMENT);
-	assert(firstLease.replaceRegularChildDurably("remove.bin", Bytes.fromString("retired")).committed());
-	assert(firstLease.removeRegularChildDurably("remove.bin").committed());
-	assert(!firstLease.readRegularChild("remove.bin", 64).found());
-	assert(firstLease.removeRegularChildDurably("remove.bin").committed());
+	assert(firstLease.replaceRegularChildDurably("remove.bin", Bytes.fromString("retired")).ok());
+	assert(firstLease.removeRegularChildDurably("remove.bin").ok());
+	assert(firstLease.readRegularChild("remove.bin", 64).isMissing());
+	assert(firstLease.removeRegularChildDurably("remove.bin").ok());
 	assert(ownerOnly(PathTools.join(privatePath, "state.lock"), 384));
 
-	FileSystemOutcome<ExclusiveFileLease> contended = secondDirectory.acquireExclusiveLease("state.lock");
+	ExclusiveLeaseOpen contended = secondDirectory.acquireExclusiveLease("state.lock");
 	assert(!contended.ok());
 	assert(contended.error().kind() == FS_RESOURCE_EXHAUSTED);
 
-	PrivateFileReadOutcome missing = firstLease.readRegularChild("state.bin", 4);
-	assert(missing.ok());
-	assert(!missing.found());
+	PrivateFileReadResult missing = firstLease.readRegularChild("state.bin", 4);
+	assert(missing.isMissing());
 	assert(missing.kind() == PRIVATE_FILE_MISSING);
 
 	Bytes firstBytes = Bytes();
@@ -172,34 +170,34 @@ int main() {
 	firstBytes.append(0);
 	firstBytes.append(66);
 	firstBytes.append(67);
-	priorMask = umask((mode_t)0777);
-	DurableReplaceOutcome firstReplace = firstLease.replaceRegularChildDurably("state.bin", firstBytes);
+	priorMask = umask((mode_t)0o777);
+	DurableReplaceResult firstReplace = firstLease.replaceRegularChildDurably("state.bin", firstBytes);
 	umask(priorMask);
-	assert(firstReplace.committed());
-	assert(firstReplace.mayHaveCommitted());
+	assert(firstReplace.ok());
+	assert(!firstReplace.isFailed());
 	string statePath = PathTools.join(privatePath, "state.bin");
 	assert(ownerOnly(statePath, 384));
 
-	PrivateFileReadOutcome overBudget = firstLease.readRegularChild("state.bin", 3);
+	PrivateFileReadResult overBudget = firstLease.readRegularChild("state.bin", 3);
 	assert(!overBudget.ok());
 	assert(overBudget.error().kind() == FS_RESOURCE_EXHAUSTED);
-	PrivateFileReadOutcome readFirst = firstLease.readRegularChild("state.bin", 4);
+	PrivateFileReadResult readFirst = firstLease.readRegularChild("state.bin", 4);
 	assert(readFirst.ok());
-	assert(readFirst.found());
-	assert(readFirst.bytes().equals(firstBytes));
+	assert(readFirst.ok());
+	assert(readFirst.bytes() == firstBytes);
 
-	FileSystemOutcome<FileHandle> pinnedOldOpen = FileSystem.openFileExact(statePath);
+	FileHandleOpen pinnedOldOpen = FileSystem.openFileExact(statePath);
 	assert(pinnedOldOpen.ok());
 	FileHandle pinnedOld = pinnedOldOpen.value();
 	Bytes secondBytes = Bytes.fromString("replacement");
-	assert(firstLease.replaceRegularChildDurably("state.bin", secondBytes).committed());
-	FileReadOutcome pinnedRead = pinnedOld.readAt(0LL, 32);
+	assert(firstLease.replaceRegularChildDurably("state.bin", secondBytes).ok());
+	FileReadResult pinnedRead = pinnedOld.readAt(0LL, 32);
 	assert(pinnedRead.kind() == FILE_READ_DATA);
-	assert(pinnedRead.bytes().equals(firstBytes));
+	assert(pinnedRead.bytes() == firstBytes);
 	assert(pinnedOld.close().kind() == FS_CLOSED_NOW);
-	PrivateFileReadOutcome readSecond = firstLease.readRegularChild("state.bin", 32);
+	PrivateFileReadResult readSecond = firstLease.readRegularChild("state.bin", 32);
 	assert(readSecond.ok());
-	assert(readSecond.bytes().equals(secondBytes));
+	assert(readSecond.bytes() == secondBytes);
 
 	string symlinkTarget = PathTools.join(privatePath, "target.bin");
 	createRegular(symlinkTarget, "target", 384);
@@ -208,11 +206,11 @@ int main() {
 	assert(firstLease.removeRegularChildDurably("symlink.bin").error().kind() == FS_SYMLINK);
 	assert(!firstLease.readRegularChild("symlink.bin", 64).ok());
 	assert(firstLease.readRegularChild("symlink.bin", 64).error().kind() == FS_SYMLINK);
-	assert(!firstLease.replaceRegularChildDurably("symlink.bin", secondBytes).committed());
+	assert(!firstLease.replaceRegularChildDurably("symlink.bin", secondBytes).ok());
 	assert(firstLease.replaceRegularChildDurably("symlink.bin", secondBytes).error().kind() == FS_SYMLINK);
 
 	string directoryChild = PathTools.join(privatePath, "directory.bin");
-	assert(FileSystem.mkdir(directoryChild, 448) == 0);
+	assert(FileSystem.mkdir(directoryChild, 0o700) == 0);
 	assert(firstLease.removeRegularChildDurably("directory.bin").error().kind() == FS_WRONG_TYPE);
 	assert(!firstLease.readRegularChild("directory.bin", 64).ok());
 	assert(firstLease.readRegularChild("directory.bin", 64).error().kind() == FS_WRONG_TYPE);
@@ -222,12 +220,12 @@ int main() {
 	assert(firstLease.removeRegularChildDurably("unsafe.bin").error().kind() == FS_ACCESS_DENIED);
 	assert(!firstLease.readRegularChild("unsafe.bin", 64).ok());
 	assert(firstLease.readRegularChild("unsafe.bin", 64).error().kind() == FS_ACCESS_DENIED);
-	assert(!firstLease.replaceRegularChildDurably("unsafe.bin", secondBytes).committed());
+	assert(!firstLease.replaceRegularChildDurably("unsafe.bin", secondBytes).ok());
 	assert(firstLease.replaceRegularChildDurably("unsafe.bin", secondBytes).error().kind() == FS_ACCESS_DENIED);
 	assert(!firstLease.readRegularChild("state.lock", 64).ok());
 	assert(firstLease.readRegularChild("state.lock", 64).error().kind() == FS_INVALID_ARGUMENT);
 
-	FileSystemCloseOutcome activeDirectoryClose = privateDirectory.close();
+	FileSystemCloseResult activeDirectoryClose = privateDirectory.close();
 	assert(activeDirectoryClose.kind() == FS_CLOSE_FAILED);
 	assert(activeDirectoryClose.error().kind() == FS_RESOURCE_EXHAUSTED);
 	assert(privateDirectory.isOpen());
@@ -239,18 +237,18 @@ int main() {
 	assert(firstLease.readRegularChild("state.bin", 64).error().kind() == FS_CLOSED);
 	assert(firstLease.removeRegularChildDurably("state.bin").error().kind() == FS_CLOSED);
 
-	FileSystemOutcome<ExclusiveFileLease> afterRelease = secondDirectory.acquireExclusiveLease("state.lock");
+	ExclusiveLeaseOpen afterRelease = secondDirectory.acquireExclusiveLease("state.lock");
 	assert(afterRelease.ok());
 	assert(afterRelease.value().close().kind() == FS_CLOSED_NOW);
 
 	string unsafeDirectory = PathTools.join(parent, "unsafe-directory");
-	assert(FileSystem.mkdir(unsafeDirectory, 493) == 0);
+	assert(FileSystem.mkdir(unsafeDirectory, 0o755) == 0);
 #if defined(_WIN32)
 	assert(setAccess(unsafeDirectory, 493));
 #endif
 	assert(!FileSystem.openPrivateDirectory(unsafeDirectory).ok());
 	assert(FileSystem.openPrivateDirectory(unsafeDirectory).error().kind() == FS_ACCESS_DENIED);
-	assert(FileSystem.chmod(unsafeDirectory, 448) == 0);
+	assert(FileSystem.chmod(unsafeDirectory, 0o700) == 0);
 
 	string ordinaryLeaf = PathTools.join(parent, "ordinary-leaf");
 	createRegular(ordinaryLeaf, "file", 384);
@@ -258,7 +256,7 @@ int main() {
 	assert(FileSystem.openPrivateDirectory(ordinaryLeaf).error().kind() == FS_WRONG_TYPE);
 
 	string realAncestor = PathTools.join(parent, "real-ancestor");
-	assert(FileSystem.mkdir(realAncestor, 448) == 0);
+	assert(FileSystem.mkdir(realAncestor, 0o700) == 0);
 	string linkedAncestor = PathTools.join(parent, "linked-ancestor");
 	assert(FileSystem.symlink(realAncestor, linkedAncestor) == 0);
 	assert(!FileSystem.openPrivateDirectory(PathTools.join(linkedAncestor, "leaf")).ok());
@@ -267,21 +265,21 @@ int main() {
 	assert(secondDirectory.close().kind() == FS_CLOSED_NOW);
 	string movedPrivate = PathTools.join(parent, "private-moved");
 	string outside = PathTools.join(parent, "outside");
-	assert(FileSystem.mkdir(outside, 448) == 0);
+	assert(FileSystem.mkdir(outside, 0o700) == 0);
 	assert(rename(privatePath, movedPrivate) == 0);
 	assert(FileSystem.symlink(outside, privatePath) == 0);
 	assert(privateDirectory.validatePath().error().kind() == FS_CHANGED);
 	assert(!FileSystem.openPrivateDirectory(privatePath).ok());
 	assert(FileSystem.openPrivateDirectory(privatePath).error().kind() == FS_SYMLINK);
 
-	FileSystemOutcome<ExclusiveFileLease> pinnedLeaseOpen = privateDirectory.acquireExclusiveLease("pinned.lock");
+	ExclusiveLeaseOpen pinnedLeaseOpen = privateDirectory.acquireExclusiveLease("pinned.lock");
 	assert(pinnedLeaseOpen.ok());
 	ExclusiveFileLease pinnedLease = pinnedLeaseOpen.value();
 	Bytes pinnedBytes = Bytes.fromString("pinned");
-	assert(pinnedLease.replaceRegularChildDurably("pinned.bin", pinnedBytes).committed());
+	assert(pinnedLease.replaceRegularChildDurably("pinned.bin", pinnedBytes).ok());
 	assert(FileSystem.exists(PathTools.join(movedPrivate, "pinned.bin")));
 	assert(!FileSystem.exists(PathTools.join(outside, "pinned.bin")));
-	assert(pinnedLease.removeRegularChildDurably("pinned.bin").committed());
+	assert(pinnedLease.removeRegularChildDurably("pinned.bin").ok());
 	assert(!FileSystem.exists(PathTools.join(movedPrivate, "pinned.bin")));
 	assert(!FileSystem.exists(PathTools.join(outside, "pinned.bin")));
 	assert(pinnedLease.close().kind() == FS_CLOSED_NOW);
@@ -291,9 +289,9 @@ int main() {
 
 	int descriptorBaseline = descriptorCount();
 	for i in range(32) {
-		FileSystemOutcome<PrivateDirectory> repeated = FileSystem.openPrivateDirectory(movedPrivate);
+		PrivateDirectoryOpen repeated = FileSystem.openPrivateDirectory(movedPrivate);
 		assert(repeated.ok());
-		FileSystemOutcome<ExclusiveFileLease> repeatedLease = repeated.value().acquireExclusiveLease("repeat.lock");
+		ExclusiveLeaseOpen repeatedLease = repeated.value().acquireExclusiveLease("repeat.lock");
 		assert(repeatedLease.ok());
 		assert(repeatedLease.value().close().kind() == FS_CLOSED_NOW);
 		assert(repeated.value().close().kind() == FS_CLOSED_NOW);

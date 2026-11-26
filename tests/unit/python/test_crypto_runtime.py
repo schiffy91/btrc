@@ -34,17 +34,17 @@ WINDOWS = {"windows-x86_64": "x86_64-w64-windows-gnu", "windows-aarch64": "aarch
 ANDROID = ("android-aarch64", "android-x86_64")
 # A program that needs the seam whole: keys from the system's generator, a signature, random bytes.
 KEYS = """\
-import Library.Bytes;
-import Library.Crypto.SigningKey;
-import Library.Crypto.Sodium;
+import Library.Core.Bytes;
+import Library.Crypto.Keys.SigningKey;
+import Library.Crypto.Primitives.SystemRandom;
 
 int main() {
 	SigningKey key = SigningKey.generate();
 	Bytes message = Bytes.fromString("signed by a fresh key");
 	if (!key.publicKey().verify(message, key.sign(message))) { return 1; }
-	Bytes first = Sodium.randomBytes(300);
-	Bytes second = Sodium.randomBytes(300);
-	if (first.length() != 300 || first.equals(second)) { return 2; }
+	Bytes first = SystemRandom.bytes(300);
+	Bytes second = SystemRandom.bytes(300);
+	if (first.length != 300 || first.equals(second)) { return 2; }
 	print("PASS: keys and random bytes");
 	return 0;
 }
@@ -247,7 +247,7 @@ def test_the_primitives_and_base64_are_btrc_on_every_system(
     environment = _no_header_reader(tmp_path)
     values = tmp_path / "Values.btrc"
     values.write_text(
-        "import Library.Bytes;\nimport Library.Crypto.Base64;\n\n"
+        "import Library.Core.Bytes;\nimport Library.Core.Bytes.Base64;\n\n"
         'int main() { return Base64.encode(Bytes.fromString("f")).equals("Zg==") ? 0 : 1; }\n'
     )
     portable = _transpile_for(compiler, values, target, request, environment)
@@ -263,9 +263,9 @@ def test_the_primitives_and_base64_are_btrc_on_every_system(
 def test_android_builds_keys_but_no_channel(
     compiler: str, target: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """The seam, keys and the trusted-key file need only the kernel's generator; the channel needs Library.Network."""
+    """The seam, keys and the trusted-key file need only the kernel's generator; the channel needs Library.Net.Sockets."""
     environment = _no_header_reader(tmp_path)
-    for module in ("Sodium", "SigningKey", "TrustedKeys"):
+    for module in ("Primitives.SystemRandom", "Keys.SigningKey", "Keys.TrustedKeys"):
         source = _importer(tmp_path, module)
         built = _transpile_for(compiler, source, target, request, environment)
         assert built.returncode == 0, built.stderr
@@ -278,7 +278,7 @@ def test_android_builds_keys_but_no_channel(
     assert _links_nothing(keys.with_suffix(".json"))
     # The kernel's generator, called directly: no library stands between.
     assert "getrandom(" in keys.with_suffix(".c").read_text(encoding="utf-8")
-    for module in ("SecureChannel", "Crypto"):
+    for module in ("Channel.SecureChannel", "Channel"):
         refused = _transpile_for(compiler, _importer(tmp_path, module), target, request, environment)
         assert refused.returncode != 0
         assert "provider" in refused.stderr
@@ -300,7 +300,7 @@ def test_windows_builds_keys_but_no_channel(
         "BTRC_NATIVE_TARGET": WINDOWS[target],
         "BTRC_NATIVE_SYSROOT": str(zig_libc()),
     }
-    for module in ("TrustedKeys", "SecureChannel", "Crypto"):
+    for module in ("Keys.TrustedKeys", "Channel.SecureChannel", "Channel"):
         refused = _transpile_for(compiler, _importer(tmp_path, module), target, request, environment)
         assert refused.returncode != 0
         assert "provider" in refused.stderr

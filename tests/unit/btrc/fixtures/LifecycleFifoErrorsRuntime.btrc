@@ -58,7 +58,7 @@ int main() {
 		delete owner;
 		assert(false);
 	} catch (string error) {
-		caughtFirst = error.equals("first child failure");
+		caughtFirst = error == "first child failure";
 	}
 
 	/* Both throwing hooks finish their compiler-owned finalization. New work

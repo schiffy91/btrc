@@ -4,7 +4,7 @@
 // parameter and the program compiles; only the structs stay behind a pointer.
 // A program's own generic may not name a type parameter like such a struct
 // (test_flexible_array_member_contract.py pins that refusal).
-import Library.Map;
+import Library.Core.Collections.Map;
 
 #include <assert.h>
 #include <stdlib.h>

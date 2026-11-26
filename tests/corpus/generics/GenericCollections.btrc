@@ -3,7 +3,6 @@
  * collection for-in inside a generic method was silently dropped. This checks
  * push/get/len, for-in over the generic field, and a concrete-Vector local +
  * for-in — across both an int and a string instantiation. */
-import Library.Vector;
 
 #include <assert.h>
 #include <string.h>
@@ -16,7 +15,7 @@ class Bag<T> {
 
 	public T at(int i) { return self.items.get(i); }
 
-	public int size() { return self.items.len; }
+	public int size() { return self.items.length; }
 
 	/* for-in over the Vector<T> field */
 	public int countVia() {

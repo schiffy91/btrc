@@ -12,7 +12,7 @@ int main() {
 
 	// iterate by index and compare
 	int count = 0;
-	for i in range(s.len()) {
+	for i in range(s.length) {
 		if (s[i] == 'l') {
 			count = count + 1;
 		}

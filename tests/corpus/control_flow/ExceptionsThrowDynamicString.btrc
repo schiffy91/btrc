@@ -8,17 +8,17 @@ string build(string base) { return base + "!"; }
 int main() {
 	// throw a variable
 	string m = "dyn";
-	try { throw m; } catch (string e) { assert(e.equals("dyn")); }
+	try { throw m; } catch (string e) { assert(e == "dyn"); }
 
 	// throw an f-string
 	int n = 42;
-	try { throw f"n={n}"; } catch (string e) { assert(e.equals("n=42")); }
+	try { throw f"n={n}"; } catch (string e) { assert(e == "n=42"); }
 
 	// throw a function-call result
-	try { throw build("hi"); } catch (string e) { assert(e.equals("hi!")); }
+	try { throw build("hi"); } catch (string e) { assert(e == "hi!"); }
 
 	// throw a string concatenation expression
-	try { throw "a" + "b" + "c"; } catch (string e) { assert(e.equals("abc")); }
+	try { throw "a" + "b" + "c"; } catch (string e) { assert(e == "abc"); }
 
 	print("PASS: test_exceptions_throw_dynamic_string");
 	return 0;

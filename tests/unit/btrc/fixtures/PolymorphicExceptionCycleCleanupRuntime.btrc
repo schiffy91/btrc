@@ -38,7 +38,7 @@ int main() {
 	try {
 		abandonPolymorphicCycle();
 	} catch (string error) {
-		caught = error.equals("polymorphic cycle");
+		caught = error == "polymorphic cycle";
 	}
 	assert(caught);
 	assert(polymorphicCycleAlive == 0);

@@ -1,6 +1,5 @@
-import Library.Vector;
-import Library.Callback;
-import Library.GUI.ControlEventQueue;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEventQueue;
 
 #include <assert.h>
 #include <stdio.h>
@@ -108,7 +107,7 @@ class CaptureChecks {
 		CaptureChecks.snapshot(owner, queue, first, receiver, 12); CaptureChecks.snapshot(owner, queue, first, receiver, 13);
 		assert(queue.pendingCount() == 3 && owner.used() == 4 && owner.reserveBarrier(second) == null);
 		while (queue.dispatchOne()) {}
-		assert(receiver.values.len == 3 && receiver.values.get(0) == 11 && receiver.values.get(1) == 20 && receiver.values.get(2) == 13);
+		assert(receiver.values.length == 3 && receiver.values.get(0) == 11 && receiver.values.get(1) == 20 && receiver.values.get(2) == 13);
 		assert(queue.retired(CONTROL_EVENT_SUPERSEDED) == 2LL && owner.used() == 4);
 		var rearmed = owner.reserveBarrier(second); assert(rearmed != null); rearmed.cancel();
 		CaptureChecks.snapshot(owner, queue, first, receiver, 30);
@@ -117,7 +116,7 @@ class CaptureChecks {
 		CaptureChecks.snapshot(owner, queue, first, receiver, 35); assert(queue.pendingCount() == 2);
 		assert(owner.reserveBarrier(second) == null && owner.used() == 4);
 		assert(queue.dispatchOne()); rearmed = owner.reserveBarrier(second); assert(rearmed != null); rearmed.cancel();
-		assert(queue.dispatchOne() && receiver.values.get(receiver.values.len - 1) == 35);
+		assert(queue.dispatchOne() && receiver.values.get(receiver.values.length - 1) == 35);
 		assert(pool.available() == 8); CaptureChecks.close(owner, queue, receiver);
 	}
 
@@ -153,7 +152,7 @@ class CaptureChecks {
 		assert(misuse && queue.pendingCount() == 2 && receiver.pending == 2 && owner.used() == 2);
 		CaptureChecks.snapshot(owner, queue, registration, receiver, 4, 2LL);
 		while (queue.dispatchOne()) {}
-		assert(receiver.values.len == 2 && receiver.values.get(0) == 1 && receiver.values.get(1) == 4 && owner.used() == 1);
+		assert(receiver.values.length == 2 && receiver.values.get(0) == 1 && receiver.values.get(1) == 4 && owner.used() == 1);
 		assert(owner.reserveOrdered(registration) == null && owner.used() == 1); CaptureChecks.close(owner, queue, receiver);
 		var orderedOwner = ControlEventCaptureOwner(3, pool); registration = orderedOwner.reserveRegistration(true, false); assert(registration != null);
 		var prepared = orderedOwner.reserveOrdered(registration); assert(prepared != null && orderedOwner.used() == 3);
@@ -169,7 +168,7 @@ class CaptureChecks {
 		CaptureChecks.snapshot(owner, queue, first, receiver, 1);
 		assert(queue.dispatchOne() && !owner.entered() && owner.used() == 5 && queue.pendingCount() == 3);
 		while (queue.dispatchOne()) {}
-		assert(receiver.values.len == 4 && receiver.values.get(0) == 1 && receiver.values.get(1) == 2 && receiver.values.get(2) == 3 && receiver.values.get(3) == 4 && owner.used() == 2);
+		assert(receiver.values.length == 4 && receiver.values.get(0) == 1 && receiver.values.get(1) == 2 && receiver.values.get(2) == 3 && receiver.values.get(3) == 4 && owner.used() == 2);
 		receiver.owner = null; receiver.queue = null; receiver.registration = null; receiver.other = null;
 		CaptureChecks.close(owner, queue, receiver);
 		var cancelled = ControlEventCaptureOwner(1, pool); var cancelledQueue = ControlEventQueue(1, pool, 0, cancelled); var during = CaptureReceiver();
@@ -202,7 +201,7 @@ class CaptureChecks {
 		queue.cancelRegistration(registration.identity()); registration.cancel(); assert(owner.used() == 0 && receiver.pending == 0);
 		var destinationQueue = ControlEventQueue(1, pool, 0, destination); CaptureChecks.snapshot(destination, destinationQueue, prepared, receiver, 2);
 		bool stale = false; try { owner.capture(registration); } catch (string error) { stale = true; }
-		assert(stale && destinationQueue.dispatchOne() && receiver.values.len == 1 && receiver.values.get(0) == 2);
+		assert(stale && destinationQueue.dispatchOne() && receiver.values.length == 1 && receiver.values.get(0) == 2);
 		CaptureChecks.close(owner, queue, receiver); CaptureChecks.close(destination, destinationQueue, receiver);
 		var draining = ControlEventCaptureOwner(2, pool); registration = draining.reserveRegistration(true, true); assert(registration != null);
 		var record = draining.capture(registration); registration.cancel(); assert(draining.used() == 1);
@@ -295,7 +294,7 @@ class CaptureChecks {
 		assert(queue.enqueue(ControlEventRecord(registration.identity(), 1LL, 1LL, 1LL, next, null, candidate)));
 		assert(receiver.pending == 1 && old.retirements == 1 && next.admissions == 1 && queue.retired(CONTROL_EVENT_SUPERSEDED) == 1LL);
 		failed = false; try { queue.dispatchOne(); } catch (string error) { failed = error == "retirement failure"; }
-		assert(failed && receiver.values.len == 1 && queue.pendingCount() == 1 && !queue.canCapture(0));
+		assert(failed && receiver.values.length == 1 && queue.pendingCount() == 1 && !queue.canCapture(0));
 		queue.close(); assert(next.retirements == 1 && receiver.pending == 0 && owner.used() == 0 && queue.retired(CONTROL_EVENT_CLOSED) == 1LL);
 	}
 
@@ -319,7 +318,7 @@ class CaptureChecks {
 			CaptureChecks.snapshot(owner, queue, registration, receiver, 1, 1LL, 1LL, disposition);
 			bool failed = false; try { queue.dispatchOne(); } catch (string error) { failed = true; }
 			assert(failed == (index <= 1) && !owner.entered());
-			if (index >= 2) { assert(queue.retired(disposition) == 1LL && receiver.values.len == 0); }
+			if (index >= 2) { assert(queue.retired(disposition) == 1LL && receiver.values.length == 0); }
 			if (index == 1) { assert(queue.retired(CONTROL_EVENT_FAILED) == 1LL); }
 			CaptureChecks.close(owner, queue, receiver);
 			assert(owner.reserveRegistration(true, false) == null && owner.available() == 1);

@@ -1,5 +1,4 @@
 // First consumer: instantiates the library generic with a library class.
-import Library.Vector;
 
 import ../Shapes/Shapes.btrc;
 

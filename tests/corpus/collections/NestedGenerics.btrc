@@ -1,6 +1,4 @@
 // Test nested generic types: 2-level and 3-level nesting
-import Library.Map;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -14,10 +12,10 @@ int main() {
 	matrix.push(row1);
 	matrix.push(row2);
 	matrix.push(row3);
-	assert(matrix.len == 3);
+	assert(matrix.length == 3);
 
 	Vector<int> firstRow = matrix.get(0);
-	assert(firstRow.len == 3);
+	assert(firstRow.length == 3);
 	assert(firstRow[0] == 1);
 	assert(firstRow[1] == 2);
 	assert(firstRow[2] == 3);
@@ -29,9 +27,9 @@ int main() {
 
 	// Sum all elements through nested iteration
 	int total = 0;
-	for (int i = 0; i < matrix.len; i++) {
+	for (int i = 0; i < matrix.length; i++) {
 		Vector<int> row = matrix.get(i);
-		for (int j = 0; j < row.len; j++) {
+		for (int j = 0; j < row.length; j++) {
 			total += row[j];
 		}
 	}
@@ -44,10 +42,10 @@ int main() {
 	Map<string, Vector<int>> grades = {};
 	grades.put("alice", scoresAlice);
 	grades.put("bob", scoresBob);
-	assert(grades.len == 2);
+	assert(grades.length == 2);
 
 	Vector<int> alice = grades.get("alice");
-	assert(alice.len == 3);
+	assert(alice.length == 3);
 	assert(alice[0] == 90);
 
 	// ---- 3-level: Vector<Map<string, Vector<int>>> ----
@@ -62,7 +60,7 @@ int main() {
 	Vector<Map<string, Vector<int>>> database = [];
 	database.push(record1);
 	database.push(record2);
-	assert(database.len == 2);
+	assert(database.length == 2);
 	assert(database.get(0).get("data").get(0) == 10);
 	assert(database.get(1).get("data").get(1) == 50);
 
@@ -93,7 +91,7 @@ int main() {
 	(string, Vector<int>) labeled = ("nums", items);
 	assert(strcmp(labeled.0, "nums") == 0);
 	Vector<int> labItems = labeled.1;
-	assert(labItems.len == 3);
+	assert(labItems.length == 3);
 	assert(labItems.get(0) == 10);
 
 	print("PASS: test_nested_generics");

@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -85,7 +83,7 @@ void exerciseVectorTargets(int base) {
 		assertCollectionText(values.get(2), base + 2);
 		string joined = values.join(new CollectionToken(9));
 		string expected = f"{base + 3}9{base + 4}9{base + 2}";
-		assert(joined.equals(expected));
+		assert(joined == expected);
 		assert(collectionRenderCalls == calls + 6);
 	}
 	assert(collectionTokensAlive == 0);

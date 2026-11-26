@@ -1,7 +1,7 @@
 /* The TLS 1.2 P_hash PRF, AEAD key block, and RFC 7627 extended master
  * secret for X25519. The handshake must establish the EMS extension before
  * it supplies the transcript through ClientKeyExchange to masterSecret. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.HKDF;
 

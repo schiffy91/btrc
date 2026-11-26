@@ -1,7 +1,7 @@
 /* TLS 1.3 main-handshake client authentication (RFC 8446 section 4.3.2).
  * This client has no certificate to offer. Validate the mandatory signature
  * algorithms and framing of the hints without selecting a client credential. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 class TLS13CertificateRequest {
 	class bool valid(Bytes body) {

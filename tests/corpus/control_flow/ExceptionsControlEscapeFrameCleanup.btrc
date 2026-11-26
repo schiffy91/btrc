@@ -19,7 +19,7 @@ int main() {
 		breakCaught = message;
 	}
 	assert(breakFinally == 1);
-	assert(breakCaught.equals("after-break"));
+	assert(breakCaught == "after-break");
 
 	int continueFinally = 0;
 	string continueCaught = "";
@@ -37,7 +37,7 @@ int main() {
 		continueCaught = message;
 	}
 	assert(continueFinally == 1);
-	assert(continueCaught.equals("after-continue"));
+	assert(continueCaught == "after-continue");
 
 	int switchFinally = 0;
 	string switchCaught = "";
@@ -57,7 +57,7 @@ int main() {
 		switchCaught = message;
 	}
 	assert(switchFinally == 1);
-	assert(switchCaught.equals("after-switch"));
+	assert(switchCaught == "after-switch");
 
 	print("PASS: test_exceptions_control_escape_frame_cleanup");
 	return 0;

@@ -1,6 +1,6 @@
 /* FIPS 197 encryption for the 128- and 256-bit TLS keys. The S-box uses
  * field arithmetic so the memory addresses do not depend on secret bytes. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 
 class AESBlock {

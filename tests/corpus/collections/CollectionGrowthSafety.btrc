@@ -1,6 +1,4 @@
 /* Collection growth must preserve ownership and terminate for self-extension. */
-import Library.List;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -25,7 +23,7 @@ void appendTracked(List<TrackedItem> items, int id) {
 int main() {
 	Vector<int> values = [1, 2, 3];
 	values.extend(values);
-	assert(values.size() == 6);
+	assert(values.length == 6);
 	assert(values.get(0) == 1 && values.get(3) == 1);
 	assert(values.get(1) == 2 && values.get(4) == 2);
 	assert(values.get(2) == 3 && values.get(5) == 3);
@@ -39,7 +37,7 @@ int main() {
 	items.remove(0);
 	assert(liveItems == 2);
 	assert(items.front().id == 20);
-	items.remove(items.size() - 1);
+	items.remove(items.length - 1);
 	assert(liveItems == 1);
 	assert(items.back().id == 20);
 	items.remove(0);

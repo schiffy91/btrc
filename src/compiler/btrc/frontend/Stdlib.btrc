@@ -1,10 +1,8 @@
 /* Standard-library snapshots, lookup, and symbol-index owners. */
 
-import Library.FileSystem;
-import Library.Map;
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.Core.Text.Strings;
 
 import ./Models.btrc;
 import ./Packages.btrc;
@@ -41,7 +39,7 @@ class FeStdlibRepository {
 		string identity = self.sourcePaths.identity(path);
 		int index = 0;
 		while (index < snapshot.count()) {
-			if (self.sourcePaths.identity(snapshot.pathAt(index)).equals(identity)) {
+			if (self.sourcePaths.identity(snapshot.pathAt(index)) == identity) {
 				return index;
 			}
 			index++;
@@ -60,8 +58,8 @@ class FeStdlibRepository {
 
 	private bool containsPath(Vector<string> paths, string target) {
 		int index = 0;
-		while (index < paths.len) {
-			if (paths.get(index).equals(target)) { return true; }
+		while (index < paths.length) {
+			if (paths.get(index) == target) { return true; }
 			index++;
 		}
 		return false;
@@ -71,15 +69,15 @@ class FeStdlibRepository {
 		string identity = self.sourcePaths.identity(path);
 		if (!identity.startsWith(rootIdentity + "/")) { return ""; }
 		string slash = self.sourcePaths.slashFormFor(FeCanonicalPath.absolute(path), Platform.isWindows());
-		int prefixLen = canonicalRoot.endsWith("/") ? canonicalRoot.length() : canonicalRoot.length() + 1;
-		if (slash.length() <= prefixLen) { return ""; }
-		return slash.substring(prefixLen, slash.length() - prefixLen);
+		int prefixLen = canonicalRoot.endsWith("/") ? canonicalRoot.length : canonicalRoot.length + 1;
+		if (slash.length <= prefixLen) { return ""; }
+		return slash.substring(prefixLen, slash.length - prefixLen);
 	}
 
 	private void scanUnrestrictedPackage(string packageDir, string canonicalRoot, string rootIdentity, Vector<string> out) {
 		Vector<string> suffixes = [".btrc"];
 		Vector<string> pending = [packageDir];
-		while (pending.len > 0) {
+		while (pending.length > 0) {
 			string current = pending.pop();
 			Vector<string> children = [];
 			Vector<string> sources = [];
@@ -102,7 +100,7 @@ class FeStdlibRepository {
 		Vector<string> pending = [FeCanonicalPath.absolute(self.sourcePaths.join(absRoot, "btrc.toml"))];
 		Map<string, bool> seen = {};
 		int pendingIndex = 0;
-		while (pendingIndex < pending.len) {
+		while (pendingIndex < pending.length) {
 			string manifestPath = pending.get(pendingIndex);
 			pendingIndex++;
 			string manifestId = self.sourcePaths.identity(manifestPath);
@@ -158,13 +156,13 @@ class FeStdlibRepository {
 			"System/Process/Process.btrc",
 		];
 		int priorityIndex = 0;
-		while (priorityIndex < priority.len) {
+		while (priorityIndex < priority.length) {
 			string name = priority.get(priorityIndex);
 			if (self.containsPath(files, name)) { ordered.push(name); }
 			priorityIndex++;
 		}
 		int index = 0;
-		while (index < files.len) {
+		while (index < files.length) {
 			string name = files.get(index);
 			if (!self.containsPath(priority, name)) { ordered.push(name); }
 			index++;
@@ -191,11 +189,11 @@ class FeStdlibRepository {
 		if (!FileSystem.isFile(indexPath)) { return null; }
 		string text = self.sourceFiles.readRequired(indexPath);
 		string header = "btrc-symbols 1 " + FeStdlibSymbolDigest.describe(snapshot);
-		int length = text.length();
+		int length = text.length;
 		int lineStart = 0;
 		int lineEnd = 0;
 		while (lineEnd < length && text[lineEnd] != '\n') { lineEnd++; }
-		if (lineEnd >= length || !text.substring(0, lineEnd).equals(header)) { return null; }
+		if (lineEnd >= length || text.substring(0, lineEnd) != header) { return null; }
 		Map<string, Vector<string>> symbols = {};
 		lineStart = lineEnd + 1;
 		while (lineStart < length) {
@@ -209,7 +207,7 @@ class FeStdlibRepository {
 				if (tab <= lineStart || tab + 1 >= lineEnd) { return null; }
 				string name = text.substring(lineStart, tab - lineStart);
 				string relative = text.substring(tab + 1, lineEnd - tab - 1);
-				if (relative.isEmpty() || relative.indexOf("\\") >= 0 || relative[0] == '/' || relative[relative.length() - 1] == '/' || relative[0] == '.' || relative.contains("/./") || relative.contains("/../") || relative.contains("//") || relative.endsWith("/.") || relative.endsWith("/..")) { return null; }
+				if (relative.isEmpty() || relative.indexOf("\\") >= 0 || relative[0] == '/' || relative[relative.length - 1] == '/' || relative[0] == '.' || relative.contains("/./") || relative.contains("/../") || relative.contains("//") || relative.endsWith("/.") || relative.endsWith("/..")) { return null; }
 				string path = self.sourcePaths.join(self.directoryPath, relative);
 				if (!symbols.has(name)) {
 					Vector<string> owners = [];
@@ -228,7 +226,7 @@ class FeStdlibRepository {
 		Vector<string> relatives = [];
 		Vector<string> files = self.discoverFiles();
 		int index = 0;
-		while (index < files.len) {
+		while (index < files.length) {
 			string relative = files.get(index);
 			string path = self.sourcePaths.join(self.directoryPath, relative);
 			if (FileSystem.isFile(path)) {
@@ -260,7 +258,7 @@ class FeStdlibRepository {
 			string nested = self.sourcePaths.join(self.directoryPath, rel + ".btrc");
 			if (FileSystem.isFile(nested)) { return FeStdlibLookup(true, nested, ""); }
 			int dot = name.lastIndexOf(".");
-			string last = dot >= 0 ? name.substring(dot + 1, name.length() - dot - 1) : name;
+			string last = dot >= 0 ? name.substring(dot + 1, name.length - dot - 1) : name;
 			string facade = self.sourcePaths.join(self.sourcePaths.join(self.directoryPath, rel), last + ".btrc");
 			if (FileSystem.isFile(facade)) { return FeStdlibLookup(true, facade, ""); }
 			return FeStdlibLookup(false, "", f"stdlib import 'Library.{name}' not found\n  searched: {self.directoryPath}");
@@ -276,7 +274,7 @@ class FeStdlibRepository {
 	 * source graphs live in domain folders, never at the root. */
 	public Vector<string> relaxedRootPaths(FeStdlibRootSnapshot snapshot) {
 		Vector<string> prelude = self.preludeFiles();
-		if (prelude.len > 0) { return prelude; }
+		if (prelude.length > 0) { return prelude; }
 		Vector<string> paths = [];
 		int index = 0;
 		while (index < snapshot.count()) {
@@ -328,7 +326,7 @@ class FeStdlibSymbolDigest {
 
 	class unsigned int updateText(Vector<unsigned int> table, unsigned int crc, string text) {
 		unsigned int state = crc ^ 0xffffffffU;
-		int length = text.length();
+		int length = text.length;
 		for (int index = 0; index < length; index++) {
 			unsigned int value = (unsigned int)((unsigned char)text[index]);
 			state = table.get((int)((state ^ value) & 0xffU)) ^ (state >> 8);
@@ -356,7 +354,7 @@ class FeStdlibSymbolDigest {
 			crc = FeStdlibSymbolDigest.updateByte(table, crc, 0U);
 			crc = FeStdlibSymbolDigest.updateText(table, crc, source);
 			crc = FeStdlibSymbolDigest.updateByte(table, crc, 0U);
-			byteCount += source.length();
+			byteCount += source.length;
 		}
 		return FeStdlibSymbolDigest.hex8(crc) + "-" + Strings.fromInt(byteCount) + "-" + Strings.fromInt(fileCount);
 	}
@@ -385,8 +383,8 @@ class FeStdlibSymbolIndex {
 
 	private bool containsPath(Vector<string> paths, string path) {
 		int index = 0;
-		while (index < paths.len) {
-			if (paths.get(index).equals(path)) { return true; }
+		while (index < paths.length) {
+			if (paths.get(index) == path) { return true; }
 			index++;
 		}
 		return false;
@@ -395,13 +393,13 @@ class FeStdlibSymbolIndex {
 	public void mergeInto(Map<string, Vector<string>> target) {
 		Vector<string> names = self.symbolFiles.keys();
 		int nameIndex = 0;
-		while (nameIndex < names.len) {
+		while (nameIndex < names.length) {
 			string name = names.get(nameIndex);
 			Vector<string> owners = self.symbolFiles.get(name);
 			Vector<string> merged = [];
 			if (target.has(name)) { merged = target.get(name); }
 			int ownerIndex = 0;
-			while (ownerIndex < owners.len) {
+			while (ownerIndex < owners.length) {
 				string owner = owners.get(ownerIndex);
 				if (!self.containsPath(merged, owner)) { merged.push(owner); }
 				ownerIndex++;

@@ -1,11 +1,11 @@
-import Library.Callback;
-import Library.Console;
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IButton;
-import Library.GUI.ITextField;
-import Library.Image;
+import Library.Interop.Callback;
+import Library.System.Terminal.Console;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IButton;
+import Library.UI.Native.ITextField;
+import Library.Media.Image;
 
 #include <assert.h>
 

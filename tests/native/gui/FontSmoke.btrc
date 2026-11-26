@@ -1,5 +1,5 @@
 /* Headless smoke test for explicit optional FreeType loading failures. */
-import Library.GUI.FreeType;
+import Library.UI.Fonts;
 
 int main() {
 	bool failed = false;

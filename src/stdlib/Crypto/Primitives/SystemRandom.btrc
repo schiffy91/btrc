@@ -1,6 +1,6 @@
 /* Cryptographically secure random bytes from the operating system's generator.
  * Throws when the system cannot supply them; nothing weaker is substituted. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 
 class SystemRandom {

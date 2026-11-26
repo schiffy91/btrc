@@ -1,7 +1,5 @@
 // Field defaults and parameter defaults that construct collections of class
 // references use the same pointer representation as their declared types.
-import Library.Map;
-import Library.Vector;
 
 class Slot {
 	public int key = 0;
@@ -10,13 +8,13 @@ class Slot {
 }
 
 class Holder {
-	public Vector<Slot> slots = new Vector<Slot>();
-	public Map<string, Slot> named = new Map<string, Slot>();
+	public Vector<Slot> slots = [];
+	public Map<string, Slot> named = {};
 
-	public int measure(Vector<Slot> extra = new Vector<Slot> ()) { return self.slots.len + extra.len; }
+	public int measure(Vector<Slot> extra = []) { return self.slots.length + extra.length; }
 }
 
-int count(Vector<Slot> values = new Vector<Slot> ()) { return values.len; }
+int count(Vector<Slot> values = []) { return values.length; }
 
 int main() {
 	Holder holder = new Holder();

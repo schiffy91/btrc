@@ -1,7 +1,6 @@
-import Library.Image.DDSEncodedImageDecoder;
-import Library.Image.EncodedImage;
-import Library.Bytes;
-import Library.Image;
+import Library.Media.Image.DDSEncodedImageDecoder;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image;
 
 #include <assert.h>
 
@@ -73,26 +72,26 @@ int main() {
 	DDSEncodedImageDecoder decoder = DDSEncodedImageDecoder();
 	EncodedImageDecodeLimits limits = EncodedImageDecodeLimits(1024, 8, 8, 64LL);
 	Bytes artwork = genuinePsarcArtwork();
-	assert(artwork.length() == 160 && DDSEncodedImageDecoder.recognizes(artwork));
+	assert(artwork.length == 160 && DDSEncodedImageDecoder.recognizes(artwork));
 	EncodedImageDecodeOutcome decoded = decoder.decode(artwork, limits);
 	assert(decoded.succeeded() && decoded.inputBytes() == 160 && decoded.decodedBytes() == 256ULL);
 	Image image = decoded.image();
 	assert(image.width == 8 && image.height == 8);
-	assert(image.pixel(0, 0).equals(RGBA(255, 0, 0, 255)));
-	assert(image.pixel(7, 0).equals(RGBA(0, 255, 0, 255)));
-	assert(image.pixel(0, 7).equals(RGBA(0, 0, 255, 255)));
-	assert(image.pixel(7, 7).equals(RGBA(255, 255, 0, 255)));
+	assert(image.pixel(0, 0) == RGBA(255, 0, 0, 255));
+	assert(image.pixel(7, 0) == RGBA(0, 255, 0, 255));
+	assert(image.pixel(0, 7) == RGBA(0, 0, 255, 255));
+	assert(image.pixel(7, 7) == RGBA(255, 255, 0, 255));
 
 	Bytes dxt5 = dds(true, 4, 4, 0x07e0, 0x0000, 0U);
 	EncodedImageDecodeOutcome decodedDxt5 = decoder.decode(dxt5, EncodedImageDecodeLimits(1024, 4, 4, 16LL));
 	assert(decodedDxt5.succeeded() && decodedDxt5.inputBytes() == 144 && decodedDxt5.decodedBytes() == 64ULL);
-	assert(decodedDxt5.image().pixel(3, 3).equals(RGBA(0, 255, 0, 128)));
+	assert(decodedDxt5.image().pixel(3, 3) == RGBA(0, 255, 0, 128));
 
 	Bytes transparent = dds(false, 4, 4, 0x0000, 0xffff, 0xffffffffU);
 	assert(decoder.decode(transparent, EncodedImageDecodeLimits(1024, 4, 4, 16LL)).image().pixel(2, 2).alpha == 0);
 	assert(decoder.decode(artwork, EncodedImageDecodeLimits(1024, 7, 8, 64LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
 	assert(decoder.decode(artwork, EncodedImageDecodeLimits(159, 8, 8, 64LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
-	assert(decoder.decode(artwork.slice(0, artwork.length() - 1), limits).status() == ENCODED_IMAGE_DECODE_CORRUPT);
+	assert(decoder.decode(artwork.slice(0, artwork.length - 1), limits).status() == ENCODED_IMAGE_DECODE_CORRUPT);
 	assert(decoder.decode(Bytes.fromString("not an image"), limits).status() == ENCODED_IMAGE_DECODE_UNSUPPORTED);
 	print("PASS DdsEncodedImageDecoderContract");
 	return 0;

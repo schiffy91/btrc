@@ -78,7 +78,7 @@ bool catchJoinedWorkerCleanup() {
 		int result = worker.join();
 		assert(result == 73);
 	} catch (string error) {
-		caught = error.equals("worker cleanup failure");
+		caught = error == "worker cleanup failure";
 	}
 	gate.destroy();
 	return caught;
@@ -93,7 +93,7 @@ bool catchFreedWorkerCleanup() {
 			gate.set(1);
 		}
 	} catch (string error) {
-		caught = error.equals("worker cleanup failure");
+		caught = error == "worker cleanup failure";
 	}
 	gate.destroy();
 	return caught;

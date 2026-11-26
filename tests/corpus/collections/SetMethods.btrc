@@ -1,5 +1,4 @@
 // Test Set functional methods: filter, any, all, forEach
-import Library.Set;
 
 #include <assert.h>
 
@@ -20,7 +19,7 @@ int main() {
 	nums.add(6);
 
 	Set<int> evens = nums.filter(isEven);
-	assert(evens.len == 3);
+	assert(evens.length == 3);
 	assert(evens.contains(2));
 	assert(evens.contains(4));
 	assert(evens.contains(6));
@@ -39,7 +38,7 @@ int main() {
 	assert(empty.any(isEven) == false);
 	assert(empty.all(isEven) == true);  // vacuously true
 	Set<int> emptyFiltered = empty.filter(isEven);
-	assert(emptyFiltered.len == 0);
+	assert(emptyFiltered.length == 0);
 
 	// cleanup
 	nums.free();

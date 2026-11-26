@@ -1,5 +1,4 @@
 /* Unix conversions remain exact outside the signed 32-bit epoch range. */
-import Library.DateTime;
 
 #include <assert.h>
 #include "../../../src/stdlib/DateTime.btrc"

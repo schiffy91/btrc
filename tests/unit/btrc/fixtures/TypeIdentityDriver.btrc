@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 #include "../../../../src/compiler/btrc/generated/ast/Node.btrc"
 #include "../../../../src/compiler/btrc/syntax/Types.btrc"
@@ -43,16 +41,16 @@ int main() {
 	assert(TypeIdentity.shapeKey(scalar) != TypeIdentity.shapeKey(pointer));
 	assert(TypeIdentity.shapeKey(pointer) != TypeIdentity.shapeKey(nullable));
 	assert(TypeIdentity.shapeKey(nullable) != TypeIdentity.shapeKey(array));
-	assert(TypeIdentity.symbolComponent(pointer).equals("int_p1"));
-	assert(TypeIdentity.symbolComponent(nullable).equals("int_p1_n"));
-	assert(TypeIdentity.symbolComponent(shaped).equals("int_p1_n_a"));
-	assert(TypeIdentity.mangleGenericSymbol("Vector", identityArgs1(array)).equals("btrc_Vector_int_a"));
+	assert(TypeIdentity.symbolComponent(pointer) == "int_p1");
+	assert(TypeIdentity.symbolComponent(nullable) == "int_p1_n");
+	assert(TypeIdentity.symbolComponent(shaped) == "int_p1_n_a");
+	assert(TypeIdentity.mangleGenericSymbol("Vector", identityArgs1(array)) == "btrc_Vector_int_a");
 
 	Node nested = identityType("A");
 	nested.genericArgsStorage = identityArgs1(scalar);
 	nested.pointerDepth = 1;
 	Node flat = identityType("A_int_p1");
-	assert(TypeIdentity.symbolComponent(nested).equals("ZQtb2_41p1n0o0a0q0k1t21_b6_696e74p0n0o0a0q0k0"));
+	assert(TypeIdentity.symbolComponent(nested) == "ZQtb2_41p1n0o0a0q0k1t21_b6_696e74p0n0o0a0q0k0");
 	string nestedHolder = TypeIdentity.mangleGenericSymbol("Holder", identityArgs1(nested));
 	string flatHolder = TypeIdentity.mangleGenericSymbol("Holder", identityArgs1(flat));
 	assert(nestedHolder != flatHolder);
@@ -62,8 +60,8 @@ int main() {
 
 	Node multiword = identityType("unsigned int");
 	Node underscored = identityType("unsigned_int");
-	assert(TypeIdentity.symbolComponent(multiword).equals("ZQtb24_756e7369676e656420696e74p0n0o0a0q0k0"));
-	assert(TypeIdentity.symbolComponent(underscored).equals("ZQtb24_756e7369676e65645f696e74p0n0o0a0q0k0"));
+	assert(TypeIdentity.symbolComponent(multiword) == "ZQtb24_756e7369676e656420696e74p0n0o0a0q0k0");
+	assert(TypeIdentity.symbolComponent(underscored) == "ZQtb24_756e7369676e65645f696e74p0n0o0a0q0k0");
 	assert(TypeIdentity.symbolComponent(multiword) != TypeIdentity.symbolComponent(underscored));
 
 	Node leftTail = identityType("a");
@@ -71,8 +69,8 @@ int main() {
 	rightTail.isArray = true;
 	string left = TypeIdentity.mangleGenericSymbol("Pair", identityArgs2(pointer, leftTail));
 	string right = TypeIdentity.mangleGenericSymbol("Pair", identityArgs2(scalar, rightTail));
-	assert(left.equals("btrc_ZQgb8_50616972k2t21_b6_696e74p1n0o0a0q0k0t17_b2_61p0n0o0a0q0k0"));
-	assert(right.equals("btrc_ZQgb8_50616972k2t21_b6_696e74p0n0o0a0q0k0t19_b4_7031p0n0o0a1q0k0"));
+	assert(left == "btrc_ZQgb8_50616972k2t21_b6_696e74p1n0o0a0q0k0t17_b2_61p0n0o0a0q0k0");
+	assert(right == "btrc_ZQgb8_50616972k2t21_b6_696e74p0n0o0a0q0k0t19_b4_7031p0n0o0a1q0k0");
 	assert(left != right);
 
 	Node qualified = identityType("int");
@@ -81,7 +79,7 @@ int main() {
 	qualified.isExtern = true;
 	qualified.isVolatile = true;
 	assert(TypeIdentity.qualifierBits(qualified) == 15);
-	assert(TypeIdentity.symbolComponent(qualified).equals("ZQtb6_696e74p0n0o0a0q15k0"));
+	assert(TypeIdentity.symbolComponent(qualified) == "ZQtb6_696e74p0n0o0a0q15k0");
 	Node registerType = identityType("int");
 	registerType.isRegister = true;
 	assert(TypeIdentity.symbolComponent(registerType) == "ZQtb6_696e74p0n0o0a0q16k0");
@@ -101,18 +99,18 @@ int main() {
 	Node? decodedAuto = TypeIdentity.decode(TypeIdentity.encode(autoType));
 	assert(decodedAuto != null && decodedAuto.isAuto && !decodedAuto.isRegister);
 	assert(TypeIdentity.decode("b6_696e74p0n0o0a0q64k0") == null);
-	assert(TypeIdentity.utf8Hex("é").equals("c3a9"));
+	assert(TypeIdentity.utf8Hex("é") == "c3a9");
 
 	Node voidType = identityType("void");
 	Vector<Node> structural = identityArgs2(qualified, scalar);
-	assert(TypeIdentity.mangleGenericSymbol("Tuple", structural).equals("btrc_ZQgb10_5475706c65k2t22_b6_696e74p0n0o0a0q15k0t21_b6_696e74p0n0o0a0q0k0"));
-	assert(TypeIdentity.mangleFunctionPointerSymbol(identityArgs2(voidType, qualified)).equals("__btrc_fn_ZQfk2t23_b8_766f6964p0n0o0a0q0k0t22_b6_696e74p0n0o0a0q15k0"));
+	assert(TypeIdentity.mangleGenericSymbol("Tuple", structural) == "btrc_ZQgb10_5475706c65k2t22_b6_696e74p0n0o0a0q15k0t21_b6_696e74p0n0o0a0q0k0");
+	assert(TypeIdentity.mangleFunctionPointerSymbol(identityArgs2(voidType, qualified)) == "__btrc_fn_ZQfk2t23_b8_766f6964p0n0o0a0q0k0t22_b6_696e74p0n0o0a0q15k0");
 
 	Vector<Node> noClassArgs = [];
-	assert(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(pointer)).equals("Picker_identity_int_p1"));
-	assert(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(nullable)).equals("Picker_identity_int_p1_n"));
-	assert(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(nested)).equals("btrc_ZQmb12_5069636b6572k0m16_6964656e74697479k1t42_b2_41p1n0o0a0q0k1t21_b6_696e74p0n0o0a0q0k0"));
-	assert(TypeIdentity.mangleFunctionPointerSymbol(identityArgs2(identityType("bool"), scalar)).equals("__btrc_fn_bool_int"));
+	assert(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(pointer)) == "Picker_identity_int_p1");
+	assert(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(nullable)) == "Picker_identity_int_p1_n");
+	assert(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(nested)) == "btrc_ZQmb12_5069636b6572k0m16_6964656e74697479k1t42_b2_41p1n0o0a0q0k1t21_b6_696e74p0n0o0a0q0k0");
+	assert(TypeIdentity.mangleFunctionPointerSymbol(identityArgs2(identityType("bool"), scalar)) == "__btrc_fn_bool_int");
 
 	Node text = identityType("string");
 	Node nullableText = identityType("string");

@@ -50,3 +50,16 @@ static inline ssize_t btrcDBusReceive(int socketFd, unsigned char* data, size_t 
     }
     return result;
 }
+
+static inline int btrcDBusStatIsDir(const struct stat *status) { return S_ISDIR(status->st_mode) ? 1 : 0; }
+static inline int btrcDBusStatIsSock(const struct stat *status) { return S_ISSOCK(status->st_mode) ? 1 : 0; }
+static inline int btrcDBusStatIsReg(const struct stat *status) { return S_ISREG(status->st_mode) ? 1 : 0; }
+static inline unsigned long long btrcDBusStatUid(const struct stat *status) { return (unsigned long long)status->st_uid; }
+static inline int btrcDBusStatModeDisallowed(const struct stat *status, mode_t disallowed) {
+    return (status->st_mode & disallowed) != (mode_t)0 ? 1 : 0;
+}
+
+static inline char** btrcDBusEnviron(void) {
+    extern char** environ;
+    return environ;
+}

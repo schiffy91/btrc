@@ -1,5 +1,5 @@
-import Library.Process;
-import Library.IO;
+import Library.System.Process;
+import Library.System.FileSystem.IO;
 
 /* struct rlimit and getrlimit are this program's own C dependency. A runtime
  * helper's header is visible only in the units whose code uses that helper. */
@@ -75,7 +75,7 @@ int main() {
 	close(STDERR_FILENO);
 
 	ExecResult result = ChildProcess.run("/bin/sh", ["-c", "cat; printf marker >&2"], stdinData="payload");
-	bool passed = result.code == 0 && result.out.equals("payload") && result.err.equals("marker");
+	bool passed = result.code == 0 && result.out == "payload" && result.err == "marker";
 
 	if (dup2(reportDescriptor, STDOUT_FILENO) < 0) { return 1; }
 	close(reportDescriptor);

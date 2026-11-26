@@ -4,14 +4,14 @@
  * body parsing and the HTTPResponse constructors. Socket framing is exercised
  * hermetically with local socket pairs in HttpSocketIo.btrc; the
  * curl client deliberately has no external-network test. */
-import Library.HTTP.HTTPClient;
-import Library.HTTP.HTTPFraming;
-import Library.HTTP.HTTPStatus;
-import Library.HTTP.HTTPResponseHeaders;
-import Library.HTTP.HTTPServer;
-import Library.HTTP.HTTPRequest;
-import Library.HTTP.HTTPResponse;
-import Library.Strings;
+import Library.Net.HTTP.HTTPClient;
+import Library.Net.HTTP.HTTPFraming;
+import Library.Net.HTTP.HTTPStatus;
+import Library.Net.HTTP.HTTPResponseHeaders;
+import Library.Net.HTTP.HTTPServer;
+import Library.Net.HTTP.HTTPRequest;
+import Library.Net.HTTP.HTTPResponse;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 
@@ -19,25 +19,25 @@ int main() {
 	// --- HTTPResponse builders: status + content type + body ---
 	HTTPResponse ok = HTTPResponse.text("hi");
 	assert(ok.status == 200);
-	assert(ok.contentType.equals("text/plain; charset=utf-8"));
-	assert(ok.body.equals("hi"));
+	assert(ok.contentType == "text/plain; charset=utf-8");
+	assert(ok.body == "hi");
 
 	HTTPResponse htmlResp = HTTPResponse.html("<h1>x</h1>");
-	assert(htmlResp.contentType.equals("text/html; charset=utf-8"));
+	assert(htmlResp.contentType == "text/html; charset=utf-8");
 
 	HTTPResponse jsonResp = HTTPResponse.json("{}");
-	assert(jsonResp.contentType.equals("application/json; charset=utf-8"));
+	assert(jsonResp.contentType == "application/json; charset=utf-8");
 
 	HTTPResponse nf = HTTPResponse.notFound();
 	assert(nf.status == 404);
 
 	HTTPResponse err = HTTPResponse.error(500, "boom");
 	assert(err.status == 500);
-	assert(err.body.equals("boom"));
+	assert(err.body == "boom");
 
 	// addHeader is chainable and accumulates extra headers.
 	HTTPResponse withHdr = HTTPResponse.text("x").addHeader("X-Test: 1");
-	assert(withHdr.extraHeaders.len == 1);
+	assert(withHdr.extraHeaders.length == 1);
 	assert(HTTPResponseHeaders.reserved("cOnTeNt-LeNgTh"));
 	assert(HTTPResponseHeaders.reserved("CACHE-control"));
 	assert(HTTPResponseHeaders.reserved("Keep-Alive"));
@@ -52,26 +52,26 @@ int main() {
 	HTTPServer parser = HTTPServer(0);
 	string raw = "POST /submit?x=1&y=2 HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nhello";
 	HTTPRequest req = parser.parse(raw);
-	assert(req.method.equals("POST"));
+	assert(req.method == "POST");
 	assert(req.isPost());
 	assert(!req.isGet());
-	assert(req.path.equals("/submit"));
-	assert(req.query.equals("x=1&y=2"));
-	assert(req.header("host").equals("localhost"));      // header names lower-cased
-	assert(req.header("content-type").equals("text/plain"));
-	assert(req.body.equals("hello"));
-	assert(req.header("missing").equals(""));            // absent header -> ""
+	assert(req.path == "/submit");
+	assert(req.query == "x=1&y=2");
+	assert(req.header("host") == "localhost");      // header names lower-cased
+	assert(req.header("content-type") == "text/plain");
+	assert(req.body == "hello");
+	assert(req.header("missing") == "");            // absent header -> ""
 
 	// A GET with no query string: path is whole target, query is "".
 	HTTPRequest get = parser.parse("GET /index.html HTTP/1.1\r\nHost: a\r\n\r\n");
 	assert(get.isGet());
-	assert(get.path.equals("/index.html"));
-	assert(get.query.equals(""));
+	assert(get.path == "/index.html");
+	assert(get.query == "");
 
 	// Empty request parses to defaults, not a crash.
 	HTTPRequest empty = parser.parse("");
-	assert(empty.method.equals("GET"));
-	assert(empty.path.equals("/"));
+	assert(empty.method == "GET");
+	assert(empty.path == "/");
 
 	// --- Content-Length scan (HTTPFraming owns it) ---
 	string head = "GET / HTTP/1.1\r\nContent-Length: 42\r\n\r\n";
@@ -86,12 +86,12 @@ int main() {
 	assert(HTTPFraming.contentLength(head2.substring(0, he2)) == -1);
 
 	// --- reason phrases ---
-	assert(HTTPStatus.reason(200).equals("OK"));
-	assert(HTTPStatus.reason(201).equals("Created"));
-	assert(HTTPStatus.reason(404).equals("Not Found"));
-	assert(HTTPStatus.reason(500).equals("Internal Server Error"));
-	assert(HTTPStatus.reason(302).equals("Found"));          // 3xx no longer "OK"
-	assert(HTTPStatus.reason(999).equals(""));               // unknown -> generic/empty
+	assert(HTTPStatus.reason(200) == "OK");
+	assert(HTTPStatus.reason(201) == "Created");
+	assert(HTTPStatus.reason(404) == "Not Found");
+	assert(HTTPStatus.reason(500) == "Internal Server Error");
+	assert(HTTPStatus.reason(302) == "Found");          // 3xx no longer "OK"
+	assert(HTTPStatus.reason(999) == "");               // unknown -> generic/empty
 
 	// --- HTTPClientResponse.ok() reflects 2xx ---
 	assert(HTTPClientResponse(200, "x", "").ok());

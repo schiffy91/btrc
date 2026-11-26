@@ -1,7 +1,6 @@
 /* A for-in over an inline list literal whose elements are interface-typed
  * fields and locals: the inferred Vector<IPingable> instance must be emitted
  * as a reference vector, the same as for class elements. */
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>

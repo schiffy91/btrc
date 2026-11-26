@@ -1,8 +1,6 @@
 /* Complete typed IR model for lowering, optimization, and emission. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 
@@ -289,7 +287,7 @@ class IRNode {
 	public Vector<IRNode> args() {
 		if (self.argsStorage != null) { return self.argsStorage; }
 		if (IRNode.sharedEmptyNodes == null) { Vector<IRNode> fresh = []; IRNode.sharedEmptyNodes = fresh; return fresh; }
-		if ((IRNode.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: IRNode.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((IRNode.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: IRNode.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return IRNode.sharedEmptyNodes;
 	}
 
@@ -309,7 +307,7 @@ class IRNode {
 			if (storage != null) { return storage; }
 		}
 		if (IRNode.sharedEmptyNodes == null) { Vector<IRNode> fresh = []; IRNode.sharedEmptyNodes = fresh; return fresh; }
-		if ((IRNode.sharedEmptyNodes?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: IRNode.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((IRNode.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: IRNode.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return IRNode.sharedEmptyNodes;
 	}
 
@@ -328,7 +326,7 @@ class IRNode {
 			if (storage != null) { return storage; }
 		}
 		if (IRNode.sharedEmptyStrings == null) { Vector<string> fresh = []; IRNode.sharedEmptyStrings = fresh; return fresh; }
-		if ((IRNode.sharedEmptyStrings?.len ?? 0) != 0) { fprintf(stderr, "internal compiler error: IRNode.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		if ((IRNode.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: IRNode.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return IRNode.sharedEmptyStrings;
 	}
 
@@ -1147,7 +1145,7 @@ class IRCanonicalRenderer {
 	private string quoted(string value) {
 		Vector<string> pieces = ["\""];
 		int start = 0;
-		for (int index = 0; index < value.length(); index++) {
+		for (int index = 0; index < value.length; index++) {
 			char letter = value[index];
 			string escape = "";
 			if (letter == '\\') { escape = "\\\\"; }
@@ -1161,7 +1159,7 @@ class IRCanonicalRenderer {
 				start = index + 1;
 			}
 		}
-		pieces.push(value.substring(start, value.length() - start));
+		pieces.push(value.substring(start, value.length - start));
 		pieces.push("\"");
 		return Strings.join(pieces, "");
 	}

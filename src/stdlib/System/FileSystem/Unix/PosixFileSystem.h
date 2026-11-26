@@ -82,4 +82,16 @@ static inline int btrcPosixStatPair(
 	return ok;
 }
 
+static inline int btrcPosixStatIsLink(const struct stat *status) { return S_ISLNK(status->st_mode) ? 1 : 0; }
+static inline int btrcPosixStatIsReg(const struct stat *status) { return S_ISREG(status->st_mode) ? 1 : 0; }
+static inline int btrcPosixStatIsDir(const struct stat *status) { return S_ISDIR(status->st_mode) ? 1 : 0; }
+static inline int btrcPosixStatModePerm(const struct stat *status) { return (int)(status->st_mode & (mode_t)0777); }
+static inline unsigned long long btrcPosixStatMode(const struct stat *status) { return (unsigned long long)status->st_mode; }
+static inline unsigned long long btrcPosixStatUid(const struct stat *status) { return (unsigned long long)status->st_uid; }
+static inline long long btrcPosixStatSize(const struct stat *status) { return (long long)status->st_size; }
+static inline long long btrcPosixStatNlink(const struct stat *status) { return (long long)status->st_nlink; }
+static inline int btrcPosixStatSameIdentity(const struct stat *left, const struct stat *right) {
+	return (left->st_dev == right->st_dev && left->st_ino == right->st_ino) ? 1 : 0;
+}
+
 #endif

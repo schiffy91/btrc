@@ -1,7 +1,6 @@
 // Generated-code speed: object allocation, retain/release traffic through
 // fields and locals, and the cycle collector on a graph that closes on itself.
 // The ARC lock, cleanup registration and the deferred drain all show here.
-import Library.Vector;
 
 class Node {
 	public int id;
@@ -20,7 +19,7 @@ int walk(Node head, int steps) {
 	Node? current = head;
 	for (int i = 0; i < steps; i++) {
 		Node node = current;
-		sum += node.id + node.payload.size();
+		sum += node.id + node.payload.length;
 		current = node.next;
 	}
 	return sum;

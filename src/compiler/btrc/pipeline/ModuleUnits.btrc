@@ -1,14 +1,9 @@
 /* Module units: one C unit per source compilation group, reused by key. */
 
-import Library.BackgroundJobs.WorkerPools;
-import Library.Timer;
-import Library.Bytes;
-import Library.Digest.SHA256;
-import Library.JSON;
-import Library.Map;
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Concurrency.WorkerPools;
+import Library.Crypto.Hash.SHA256;
+import Library.System.Platform;
+import Library.Core.Text.Strings;
 
 import ../frontend/Models.btrc;
 import ../frontend/Packages.btrc;
@@ -102,7 +97,7 @@ class ModuleUnitGraph {
 				string name = row.get(0);
 				if (name.isEmpty() || graph.edges.has(name)) { return false; }
 				Vector<string> targets = [];
-				for (int index = 1; index < row.len; index++) { targets.push(row.get(index)); }
+				for (int index = 1; index < row.length; index++) { targets.push(row.get(index)); }
 				graph.edges.put(name, targets);
 			}
 		}
@@ -161,9 +156,9 @@ class ModuleUnitSummaries {
 	/* Canonical nonnegative int, or -1. Check before multiplying so malformed
 	 * cache data cannot overflow the count or parameter representation. */
 	class int decimal(string text) {
-		if (text.isEmpty() || (text.length() > 1 && text[0] == '0')) { return -1; }
+		if (text.isEmpty() || (text.length > 1 && text[0] == '0')) { return -1; }
 		int value = 0;
-		for (int index = 0; index < text.length(); index++) {
+		for (int index = 0; index < text.length; index++) {
 			char digit = text[index];
 			if (digit < '0' || digit > '9' || value > 214748364 || (value == 214748364 && digit > '7')) { return -1; }
 			value = value * 10 + (int)digit - (int)'0';
@@ -175,9 +170,9 @@ class ModuleUnitSummaries {
 		if (text.isEmpty()) { return true; }
 		for item in Strings.split(text, ",") {
 			int separator = item.indexOf(":");
-			if (separator <= 0 || separator >= item.length() - 1) { return false; }
+			if (separator <= 0 || separator >= item.length - 1) { return false; }
 			int index = ModuleUnitSummaries.decimal(item.substring(0, separator));
-			int depth = ModuleUnitSummaries.decimal(item.substring(separator + 1, item.length() - separator - 1));
+			int depth = ModuleUnitSummaries.decimal(item.substring(separator + 1, item.length - separator - 1));
 			if (index < 0 || depth < 0) { return false; }
 			for existing in out { if (existing.index == index && existing.depth == depth) { return false; } }
 			out.push(SetjmpParameterEffect(index, depth));
@@ -198,11 +193,11 @@ class ModuleUnitSummaries {
 		int tab = line.indexOf("\t");
 		if (tab <= 0) { return false; }
 		if (out.has(line.substring(0, tab))) { return false; }
-		Vector<string> fields = Strings.split(line.substring(tab + 1, line.length() - tab - 1), "|");
-		if (fields.len != 4 || !(fields.get(3).equals("0") || fields.get(3).equals("1"))) { return false; }
+		Vector<string> fields = Strings.split(line.substring(tab + 1, line.length - tab - 1), "|");
+		if (fields.length != 4 || !(fields.get(3) == "0" || fields.get(3) == "1")) { return false; }
 		SetjmpFunctionEffect effect = SetjmpFunctionEffect();
 		if (!ModuleUnitSummaries.parametersFrom(fields.get(0), effect.writes) || !ModuleUnitSummaries.parametersFrom(fields.get(1), effect.captures) || !ModuleUnitSummaries.parametersFrom(fields.get(2), effect.returns)) { return false; }
-		effect.unknownReturn = fields.get(3).equals("1");
+		effect.unknownReturn = fields.get(3) == "1";
 		out.put(line.substring(0, tab), effect);
 		return true;
 	}
@@ -268,7 +263,7 @@ class ModuleUnitRecord {
 		Vector<string> row = Strings.split(line, "\t");
 		if (row.get(0).isEmpty() || out.has(row.get(0))) { return false; }
 		Vector<string> callees = [];
-		for (int index = 1; index < row.len; index++) {
+		for (int index = 1; index < row.length; index++) {
 			if (row.get(index).isEmpty()) { return false; }
 			callees.push(row.get(index));
 		}
@@ -328,14 +323,14 @@ class ModuleUnitRecord {
 	class void section(Vector<string> lines, string name, string text) {
 		Vector<string> rows = [];
 		if (!text.isEmpty()) { rows = Strings.split(text, "\n"); }
-		lines.push("@" + name + "\t" + Strings.fromInt(rows.len));
+		lines.push("@" + name + "\t" + Strings.fromInt(rows.length));
 		lines.extend(rows);
 	}
 
 	class bool listFrom(string line, string name, Vector<string> out) {
 		Vector<string> row = Strings.split(line, "\t");
-		if (!row.get(0).equals(name)) { return false; }
-		for (int index = 1; index < row.len; index++) {
+		if (row.get(0) != name) { return false; }
+		for (int index = 1; index < row.length; index++) {
 			if (row.get(index).isEmpty()) { return false; }
 			out.push(row.get(index));
 		}
@@ -346,16 +341,16 @@ class ModuleUnitRecord {
 	 * -1 when the header is not that section or the rows run past the end. */
 	class int sectionRows(Vector<string> lines, string name, Vector<int> cursor) {
 		int at = cursor.get(0);
-		if (at >= lines.len || !lines.get(at).startsWith("@" + name + "\t")) { return -1; }
-		int count = ModuleUnitSummaries.decimal(lines.get(at).substring(name.length() + 2, lines.get(at).length() - name.length() - 2));
-		if (count < 0 || count > lines.len - at - 1) { return -1; }
+		if (at >= lines.length || !lines.get(at).startsWith("@" + name + "\t")) { return -1; }
+		int count = ModuleUnitSummaries.decimal(lines.get(at).substring(name.length + 2, lines.get(at).length - name.length - 2));
+		if (count < 0 || count > lines.length - at - 1) { return -1; }
 		cursor.set(0, at + 1);
 		return count;
 	}
 
 	class bool stringsFrom(JSONValue value, Vector<string> out) {
 		if (!value.isArray()) { return false; }
-		for (int index = 0; index < value.size(); index++) {
+		for (int index = 0; index < value.length; index++) {
 			if (!value.at(index).isString()) { return false; }
 			out.push(value.at(index).asString());
 		}
@@ -366,21 +361,21 @@ class ModuleUnitRecord {
 	class ModuleUnitRecord? fromPayload(BtrccModuleUnitPayload? payload, string group) {
 		if (payload == null) { return null; }
 		Vector<string> lines = Strings.split(payload.record, "\n");
-		if (lines.len < 9 || !lines.get(0).equals("btrc-module-unit-record\t6") || !lines.get(1).equals("group\t" + group)) { return null; }
+		if (lines.length < 9 || lines.get(0) != "btrc-module-unit-record\t6" || lines.get(1) != "group\t" + group) { return null; }
 		Vector<string> flags = Strings.split(lines.get(2), "\t");
-		if (flags.len != 7 || !flags.get(0).equals("flags")) { return null; }
+		if (flags.length != 7 || flags.get(0) != "flags") { return null; }
 		for (int index = 1; index < 7; index++) {
-			if (!flags.get(index).equals("0") && !flags.get(index).equals("1")) { return null; }
+			if (flags.get(index) != "0" && flags.get(index) != "1") { return null; }
 		}
 		ModuleUnitRecord record = ModuleUnitRecord();
 		record.group = group;
 		record.text = payload.text;
-		record.kept = flags.get(1).equals("1");
-		record.hasSetjmp = flags.get(2).equals("1");
-		record.effectsSolved = flags.get(3).equals("1");
-		record.releasesCyclable = flags.get(4).equals("1");
-		record.definesEntry = flags.get(5).equals("1");
-		record.programRelease = flags.get(6).equals("1");
+		record.kept = flags.get(1) == "1";
+		record.hasSetjmp = flags.get(2) == "1";
+		record.effectsSolved = flags.get(3) == "1";
+		record.releasesCyclable = flags.get(4) == "1";
+		record.definesEntry = flags.get(5) == "1";
+		record.programRelease = flags.get(6) == "1";
 		Vector<string> instances = [];
 		if (!ModuleUnitRecord.listFrom(lines.get(3), "exports", record.exports) || !ModuleUnitRecord.listFrom(lines.get(4), "helpers", record.helpers) || !ModuleUnitRecord.listFrom(lines.get(5), "realtime-roots", record.realtimeRoots) || !ModuleUnitRecord.listFrom(lines.get(6), "kept-instances", record.keptInstances) || !ModuleUnitRecord.listFrom(lines.get(7), "graph-roots", record.graph.roots) || !ModuleUnitRecord.listFrom(lines.get(8), "graph-instances", instances)) { return null; }
 		for name in instances {
@@ -412,7 +407,7 @@ class ModuleUnitRecord {
 			string name = row.get(0);
 			if (name.isEmpty() || record.graph.edges.has(name)) { return null; }
 			Vector<string> targets = [];
-			for (int target = 1; target < row.len; target++) {
+			for (int target = 1; target < row.length; target++) {
 				if (row.get(target).isEmpty()) { return null; }
 				targets.push(row.get(target));
 			}
@@ -423,21 +418,21 @@ class ModuleUnitRecord {
 		if (count < 0) { return null; }
 		for (int index = 0; index < count; index++) {
 			Vector<string> row = Strings.split(lines.get(cursor.get(0) + index), "\t");
-			if (row.len != 2 || row.get(0).isEmpty() || row.get(1).isEmpty() || record.consultedSources.has(row.get(0))) { return null; }
+			if (row.length != 2 || row.get(0).isEmpty() || row.get(1).isEmpty() || record.consultedSources.has(row.get(0))) { return null; }
 			record.consultedSources.put(row.get(0), row.get(1));
 		}
 		int tail = cursor.get(0) + count;
-		if (tail + 2 != lines.len || !ModuleUnitRecord.listFrom(lines.get(tail), "declaration-roots", record.declarationRoots)) { return null; }
+		if (tail + 2 != lines.length || !ModuleUnitRecord.listFrom(lines.get(tail), "declaration-roots", record.declarationRoots)) { return null; }
 		Map<string, bool> declarationNames = {};
 		for name in record.declarationRoots {
 			if (declarationNames.has(name)) { return null; }
 			declarationNames.put(name, true);
 		}
 		Vector<string> digestRow = Strings.split(lines.get(tail + 1), "\t");
-		if (digestRow.len != 2 || !digestRow.get(0).equals("declaration-digest")) { return null; }
+		if (digestRow.length != 2 || digestRow.get(0) != "declaration-digest") { return null; }
 		record.declarationDigest = digestRow.get(1);
 		if (!record.declarationDigest.isEmpty()) {
-			if (record.declarationDigest.length() != 64) { return null; }
+			if (record.declarationDigest.length != 64) { return null; }
 			for (int index = 0; index < 64; index++) {
 				char value = record.declarationDigest[index];
 				if (!(value >= '0' && value <= '9') && !(value >= 'a' && value <= 'f')) { return null; }
@@ -466,9 +461,9 @@ class ModuleUnitDeclarations {
 	public ModuleUnitDeclarations(IRModule shared) {
 		self.shared = shared;
 		int index = 0;
-		while (index < shared.structForwards.len) { self.add(0, index, shared.structForwards.get(index).name, null, null); index++; }
+		while (index < shared.structForwards.length) { self.add(0, index, shared.structForwards.get(index).name, null, null); index++; }
 		index = 0;
-		while (index < shared.enumDefs.len) {
+		while (index < shared.enumDefs.length) {
 			IREnumDef definition = shared.enumDefs.get(index);
 			Map<string, bool> names = {};
 			Map<string, bool> refs = {};
@@ -481,7 +476,7 @@ class ModuleUnitDeclarations {
 			index++;
 		}
 		index = 0;
-		while (index < shared.functionPointerTypedefs.len) {
+		while (index < shared.functionPointerTypedefs.length) {
 			IRFunctionPointerTypedef alias = shared.functionPointerTypedefs.get(index);
 			Map<string, bool> refs = {};
 			ModuleUnitDeclarations.collectText(alias.returnType, refs);
@@ -490,7 +485,7 @@ class ModuleUnitDeclarations {
 			index++;
 		}
 		index = 0;
-		while (index < shared.typedefDefs.len) {
+		while (index < shared.typedefDefs.length) {
 			IRTypedefDef alias = shared.typedefDefs.get(index);
 			Map<string, bool> refs = {};
 			ModuleUnitDeclarations.collectText(alias.targetType, refs);
@@ -498,21 +493,21 @@ class ModuleUnitDeclarations {
 			index++;
 		}
 		index = 0;
-		while (index < shared.taggedUnionDefs.len) {
+		while (index < shared.taggedUnionDefs.length) {
 			IRTaggedUnionDef tagged = shared.taggedUnionDefs.get(index);
 			Map<string, bool> names = {};
 			Map<string, bool> refs = {};
 			names.put(tagged.name, true);
 			ModuleUnitDeclarations.collectText(tagged.tagType, refs);
 			for variant in tagged.variants {
-				if (variant.fields.len > 0) { names.put(tagged.name + "_" + variant.name + "_Data", true); }
+				if (variant.fields.length > 0) { names.put(tagged.name + "_" + variant.name + "_Data", true); }
 				for field in variant.fields { ModuleUnitDeclarations.collectField(field, refs); }
 			}
 			self.addNames(4, index, names, refs);
 			index++;
 		}
 		index = 0;
-		while (index < shared.structDefs.len) {
+		while (index < shared.structDefs.length) {
 			IRStructDef definition = shared.structDefs.get(index);
 			Map<string, bool> refs = {};
 			for field in definition.fields { ModuleUnitDeclarations.collectField(field, refs); }
@@ -520,7 +515,7 @@ class ModuleUnitDeclarations {
 			index++;
 		}
 		index = 0;
-		while (index < shared.functionDecls.len) {
+		while (index < shared.functionDecls.length) {
 			IRFunctionDecl declaration = shared.functionDecls.get(index);
 			Map<string, bool> refs = {};
 			ModuleUnitDeclarations.collectText(declaration.returnType, refs);
@@ -529,7 +524,7 @@ class ModuleUnitDeclarations {
 			index++;
 		}
 		index = 0;
-		while (index < shared.globalDecls.len) {
+		while (index < shared.globalDecls.length) {
 			IRGlobalDecl global = shared.globalDecls.get(index);
 			if (global.isExtern) {
 				Map<string, bool> refs = {};
@@ -550,7 +545,7 @@ class ModuleUnitDeclarations {
 	}
 
 	private void addNames(int kind, int position, Map<string, bool> names, Map<string, bool> refs) {
-		int entry = self.kinds.len;
+		int entry = self.kinds.length;
 		self.kinds.push(kind);
 		self.positions.push(position);
 		self.provides.push(names);
@@ -568,7 +563,7 @@ class ModuleUnitDeclarations {
 
 	/* Every identifier token of C text. */
 	class void collectText(string text, Map<string, bool> out) {
-		int length = text.length();
+		int length = text.length;
 		int index = 0;
 		while (index < length) {
 			while (index < length && !ModuleUnitDeclarations.identifierCharacter(text[index])) { index++; }
@@ -628,7 +623,7 @@ class ModuleUnitDeclarations {
 		else if (kind == 4) {
 			for item in unit.taggedUnionDefs {
 				names.put(item.name, true);
-				for variant in item.variants { if (variant.fields.len > 0) { names.put(item.name + "_" + variant.name + "_Data", true); } }
+				for variant in item.variants { if (variant.fields.length > 0) { names.put(item.name + "_" + variant.name + "_Data", true); } }
 			}
 		}
 		else if (kind == 5) { for item in unit.structDefs { names.put(item.name, true); } }
@@ -680,11 +675,11 @@ class ModuleUnitDeclarations {
 	 * are unknown stays. The draft emission is the complete inventory of the
 	 * identifiers the C compiler will see. */
 	public void trimNativeIncludes(IRModule unit) {
-		if (self.nativeHeaderNames.len == 0) { return; }
+		if (self.nativeHeaderNames.length == 0) { return; }
 		Vector<IRPreprocessorDecl> all = unit.preprocessorDecls;
 		Vector<IRPreprocessorDecl> others = [];
 		for declaration in all { if (!self.nativeInclude(declaration)) { others.push(declaration); } }
-		if (others.len == all.len) { return; }
+		if (others.length == all.length) { return; }
 		unit.preprocessorDecls = others;
 		Map<string, bool> used = {};
 		RuntimeReferenceCollector.collectIdentifiers(CEmitter().emitModuleUnit(unit), used);
@@ -692,7 +687,7 @@ class ModuleUnitDeclarations {
 		for declaration in all {
 			if (self.nativeInclude(declaration)) {
 				Map<string, bool> names = self.nativeHeaderNames.get(declaration.header);
-				bool needed = names.len == 0;
+				bool needed = names.length == 0;
 				for name in names.keys() { if (used.has(name)) { needed = true; } }
 				if (!needed) { continue; }
 			}
@@ -707,7 +702,7 @@ class ModuleUnitDeclarations {
 		pending.extend(roots);
 		Map<string, bool> seen = {};
 		for name in roots { seen.put(name, true); }
-		while (pending.len > 0) {
+		while (pending.length > 0) {
 			string name = pending.pop();
 			if (!self.providers.has(name)) { continue; }
 			for entry in self.providers.get(name) {
@@ -786,13 +781,13 @@ class ModuleUnitDeclarations {
 		Vector<string> pending = roots.keys();
 		Map<string, bool> seen = {};
 		for name in pending { seen.put(name, true); }
-		while (pending.len > 0) {
+		while (pending.length > 0) {
 			string name = pending.pop();
 			if (!self.providers.has(name)) { continue; }
 			for entry in self.providers.get(name) {
 				if (included.has(entry)) { continue; }
 				Map<string, bool> own = provided.get(self.kinds.get(entry));
-				bool alreadyOwned = own.len > 0;
+				bool alreadyOwned = own.length > 0;
 				for providedName in self.provides.get(entry).keys() {
 					if (!own.has(providedName)) { alreadyOwned = false; }
 				}
@@ -816,7 +811,7 @@ class ModuleUnitDeclarations {
 			if (declaration.kind != IR_PREPROCESSOR_INCLUDE) { continue; }
 			bool present = false;
 			for existing in unit.preprocessorDecls {
-				if (existing.kind == declaration.kind && existing.header.equals(declaration.header) && existing.isSystem == declaration.isSystem && existing.name.equals(declaration.name) && existing.replacement.equals(declaration.replacement)) { present = true; }
+				if (existing.kind == declaration.kind && existing.header == declaration.header && existing.isSystem == declaration.isSystem && existing.name == declaration.name && existing.replacement == declaration.replacement) { present = true; }
 			}
 			if (!present) { unit.preprocessorDecls.push(declaration); }
 		}
@@ -977,16 +972,16 @@ class ModuleUnitCompiler {
 		int slash = stem.lastIndexOf("/");
 		int backslash = stem.lastIndexOf("\\");
 		if (backslash > slash) { slash = backslash; }
-		if (slash >= 0) { stem = stem.substring(slash + 1, stem.length() - slash - 1); }
-		if (stem.endsWith(".btrc")) { stem = stem.substring(0, stem.length() - 5); }
+		if (slash >= 0) { stem = stem.substring(slash + 1, stem.length - slash - 1); }
+		if (stem.endsWith(".btrc")) { stem = stem.substring(0, stem.length - 5); }
 		string slug = "";
-		for (int index = 0; index < stem.length(); index++) {
+		for (int index = 0; index < stem.length; index++) {
 			char value = stem[index];
 			bool alphanumeric = (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') || (value >= '0' && value <= '9');
 			slug = slug + (alphanumeric ? stem.substring(index, 1) : "-");
 		}
 		int start = 0;
-		int end = slug.length();
+		int end = slug.length;
 		while (start < end && slug[start] == '-') { start++; }
 		while (end > start && slug[end - 1] == '-') { end--; }
 		slug = start == end ? "group" : slug.substring(start, end - start);
@@ -995,7 +990,7 @@ class ModuleUnitCompiler {
 
 	/* Lengths count UTF-8 bytes, matching the reference cache protocol. */
 	class void appendKeyField(SHA256 digest, string value) {
-		digest.appendText(Strings.fromInt(value.length()) + ":");
+		digest.appendText(Strings.fromInt(value.length) + ":");
 		digest.appendText(value);
 	}
 
@@ -1016,7 +1011,7 @@ class ModuleUnitCompiler {
 		ModuleUnitCompiler.appendKeyField(digest, options.debug && !options.outputPath.isEmpty() ? FeCanonicalPath.absolute(options.outputPath) : "");
 		Vector<string> names = nativeDefines.keys();
 		names.sort();
-		ModuleUnitCompiler.appendKeyField(digest, Strings.fromInt(names.len));
+		ModuleUnitCompiler.appendKeyField(digest, Strings.fromInt(names.length));
 		for name in names {
 			ModuleUnitCompiler.appendKeyField(digest, name);
 			ModuleUnitCompiler.appendKeyField(digest, nativeDefines.get(name));
@@ -1124,12 +1119,12 @@ class ModuleUnitCompiler {
 				pendingNames.push(root);
 			}
 		}
-		while (pendingNames.len > 0) {
+		while (pendingNames.length > 0) {
 			string group = pendingGroups.pop();
 			string name = pendingNames.pop();
 			ModuleUnitGraph graph = graphs.get(group);
 			if (!graph.edges.has(name)) {
-				if (instanceOwner.has(name) && !instanceOwner.get(name).equals(group)) {
+				if (instanceOwner.has(name) && instanceOwner.get(name) != group) {
 					pendingGroups.push(instanceOwner.get(name));
 					pendingNames.push(name);
 				}
@@ -1151,7 +1146,7 @@ class ModuleUnitCompiler {
 	}
 
 	private bool sameInstances(Map<string, bool> current, Vector<string> recorded) {
-		if (current.len != recorded.len) { return false; }
+		if (current.length != recorded.length) { return false; }
 		for name in recorded { if (!current.has(name)) { return false; } }
 		return true;
 	}
@@ -1162,7 +1157,7 @@ class ModuleUnitCompiler {
 			var contract = imported.callContract;
 			if (contract != null && contract.realtimeSafe) {
 				unit.realtimeSafeExternals.put(imported.declaration.name, true);
-				if (!contract.adapterSymbol(imported.declaration.name).equals(imported.declaration.name)) { unit.realtimeSafeExternals.put("__builtin_trap", true); }
+				if (contract.adapterSymbol(imported.declaration.name) != imported.declaration.name) { unit.realtimeSafeExternals.put("__builtin_trap", true); }
 			}
 		}
 	}
@@ -1202,12 +1197,12 @@ class ModuleUnitCompiler {
 	 * and the program interface and facts digests. */
 	class string factRow(Vector<string> values) {
 		string row = "";
-		for value in values { row = row + Strings.fromInt(value.length()) + ":" + value; }
+		for value in values { row = row + Strings.fromInt(value.length) + ":" + value; }
 		return row;
 	}
 
 	class Vector<string> factArguments(Vector<Node> arguments, AstCanonicalRenderer renderer) {
-		Vector<string> values = [Strings.fromInt(arguments.len)];
+		Vector<string> values = [Strings.fromInt(arguments.length)];
 		for argument in arguments { values.push(renderer.render(argument)); }
 		return values;
 	}
@@ -1218,7 +1213,7 @@ class ModuleUnitCompiler {
 		for name in ["files", "trycatch", "realtime", "class-views", "method-views", "classes", "methods", "callable-policy", "callables", "stdlib", "method-names", "unreached", "reached"] {
 			Vector<string> values = sections.get(name);
 			ModuleUnitCompiler.appendKeyField(digest, name);
-			ModuleUnitCompiler.appendKeyField(digest, Strings.fromInt(values.len));
+			ModuleUnitCompiler.appendKeyField(digest, Strings.fromInt(values.length));
 			for value in values { ModuleUnitCompiler.appendKeyField(digest, value); }
 		}
 		return digest.finish();
@@ -1239,7 +1234,7 @@ class ModuleUnitCompiler {
 		Map<string, Vector<string>> sections = {};
 		Vector<string> files = [];
 		for line in input.resolved.userLines {
-			if (files.len == 0 || !files.get(files.len - 1).equals(line.sourceFile)) { files.push(line.sourceFile); }
+			if (files.length == 0 || files.get(files.length - 1) != line.sourceFile) { files.push(line.sourceFile); }
 		}
 		sections.put("files", files);
 		sections.put("trycatch", [self.facts.usesTrycatch ? "1" : "0"]);
@@ -1272,7 +1267,7 @@ class ModuleUnitCompiler {
 		methods.sort();
 		sections.put("methods", methods);
 		Vector<string> policy = [];
-		if (classes.len > 0) { policy.push("demanded"); }
+		if (classes.length > 0) { policy.push("demanded"); }
 		sections.put("callable-policy", policy);
 		Vector<string> callables = [];
 		for instance in input.analyzed.classCallableInstances {
@@ -1340,7 +1335,7 @@ class ModuleUnitCompiler {
 	}
 
 	private ModuleUnitGroupState stateNamed(Vector<ModuleUnitGroupState> states, string name) {
-		for state in states { if (state.name.equals(name)) { return state; } }
+		for state in states { if (state.name == name) { return state; } }
 		return states.get(0);
 	}
 
@@ -1367,7 +1362,7 @@ class ModuleUnitCompiler {
 			if (state.stale) { consulted = state.consulted.keys(); }
 			else if (record != null) { consulted = record.consultedEffects.keys(); }
 			for name in consulted {
-				if (exporters.has(name) && !exporters.get(name).equals(state.name) && !targets.contains(exporters.get(name))) { targets.push(exporters.get(name)); }
+				if (exporters.has(name) && exporters.get(name) != state.name && !targets.contains(exporters.get(name))) { targets.push(exporters.get(name)); }
 			}
 			targets.sort();
 			edges.put(state.name, targets);
@@ -1383,23 +1378,23 @@ class ModuleUnitCompiler {
 		Vector<ModuleUnitGroupState> result = [];
 		for start in nodes {
 			if (index.has(start)) { continue; }
-			index.put(start, index.size());
+			index.put(start, index.length);
 			lowlink.put(start, index.get(start));
 			stack.push(start);
 			onStack.put(start, true);
 			workNodes.push(start);
 			workNext.push(0);
-			while (workNodes.len > 0) {
-				int top = workNodes.len - 1;
+			while (workNodes.length > 0) {
+				int top = workNodes.length - 1;
 				string node = workNodes.get(top);
 				Vector<string> successors = edges.get(node);
 				int next = workNext.get(top);
-				if (next < successors.len) {
+				if (next < successors.length) {
 					workNext.set(top, next + 1);
 					string successor = successors.get(next);
 					if (!edges.has(successor)) { continue; }
 					if (!index.has(successor)) {
-						index.put(successor, index.size());
+						index.put(successor, index.length);
 						lowlink.put(successor, index.get(successor));
 						stack.push(successor);
 						onStack.put(successor, true);
@@ -1412,8 +1407,8 @@ class ModuleUnitCompiler {
 				}
 				workNodes.pop();
 				workNext.pop();
-				if (workNodes.len > 0) {
-					string parent = workNodes.get(workNodes.len - 1);
+				if (workNodes.length > 0) {
+					string parent = workNodes.get(workNodes.length - 1);
 					if (lowlink.get(node) < lowlink.get(parent)) { lowlink.put(parent, lowlink.get(node)); }
 				}
 				if (lowlink.get(node) == index.get(node)) {
@@ -1422,9 +1417,9 @@ class ModuleUnitCompiler {
 						string member = stack.pop();
 						onStack.put(member, false);
 						members.push(member);
-						if (member.equals(node)) { break; }
+						if (member == node) { break; }
 					}
-					if (members.len < 2) { continue; }
+					if (members.length < 2) { continue; }
 					bool anyStale = false;
 					for member in members { if (self.stateNamed(states, member).stale) { anyStale = true; } }
 					if (!anyStale) { continue; }
@@ -1478,11 +1473,11 @@ class ModuleUnitCompiler {
 		for (int worker = 0; worker < workers.size(); worker++) { serving.push(-1); }
 		int done = 0;
 		int first = 0;
-		while (done < requests.len) {
+		while (done < requests.length) {
 			for (int worker = 0; worker < workers.size(); worker++) {
 				if (serving.get(worker) >= 0) { continue; }
-				while (first < requests.len && sent.get(first)) { first = first + 1; }
-				for (int index = first; index < requests.len; index++) {
+				while (first < requests.length && sent.get(first)) { first = first + 1; }
+				for (int index = first; index < requests.length; index++) {
 					if (sent.get(index) || (affinity.get(index) >= 0 && affinity.get(index) != worker)) { continue; }
 					sent.set(index, true);
 					serving.set(worker, index);
@@ -1565,7 +1560,7 @@ class ModuleUnitCompiler {
 		Vector<ModuleUnitGroupState> order = [];
 		for state in toLower { order.push(state); }
 		/* Largest groups start first so one long group does not end the run alone. */
-		for (int outer = 1; outer < order.len; outer++) {
+		for (int outer = 1; outer < order.length; outer++) {
 			int inner = outer;
 			while (inner > 0 && order.get(inner - 1).lines < order.get(inner).lines) {
 				ModuleUnitGroupState swapped = order.get(inner - 1);
@@ -1582,7 +1577,7 @@ class ModuleUnitCompiler {
 		}
 		Vector<int> assigned = [];
 		Vector<string> replies = self.exchange(workers, requests, affinity, assigned);
-		for (int index = 0; index < order.len; index++) {
+		for (int index = 0; index < order.length; index++) {
 			ModuleUnitGroupState state = order.get(index);
 			JSONValue reply = self.parseReply(replies.get(index), state.name);
 			state.stale = true;
@@ -1620,7 +1615,7 @@ class ModuleUnitCompiler {
 			ModuleUnitGraph graph = graphs.get(node);
 			for source in graph.edges.keys() {
 				for name in graph.edges.get(source) {
-					if (owners.has(name) && !owners.get(name).equals(node)) { targets.put(owners.get(name), true); }
+					if (owners.has(name) && owners.get(name) != node) { targets.put(owners.get(name), true); }
 				}
 			}
 			Vector<string> sorted = targets.keys();
@@ -1639,21 +1634,21 @@ class ModuleUnitCompiler {
 		Vector<int> workNext = [];
 		for start in nodes {
 			if (index.has(start)) { continue; }
-			index.put(start, index.size());
+			index.put(start, index.length);
 			lowlink.put(start, index.get(start));
 			stack.push(start);
 			onStack.put(start, true);
 			workNodes.push(start);
 			workNext.push(0);
-			while (workNodes.len > 0) {
-				string node = workNodes.get(workNodes.len - 1);
+			while (workNodes.length > 0) {
+				string node = workNodes.get(workNodes.length - 1);
 				Vector<string> successors = edges.get(node);
-				int next = workNext.get(workNext.len - 1);
-				if (next < successors.len) {
-					workNext.set(workNext.len - 1, next + 1);
+				int next = workNext.get(workNext.length - 1);
+				if (next < successors.length) {
+					workNext.set(workNext.length - 1, next + 1);
 					string successor = successors.get(next);
 					if (!index.has(successor)) {
-						index.put(successor, index.size());
+						index.put(successor, index.length);
 						lowlink.put(successor, index.get(successor));
 						stack.push(successor);
 						onStack.put(successor, true);
@@ -1666,21 +1661,21 @@ class ModuleUnitCompiler {
 				}
 				workNodes.pop();
 				workNext.pop();
-				if (workNodes.len > 0) {
-					string parent = workNodes.get(workNodes.len - 1);
+				if (workNodes.length > 0) {
+					string parent = workNodes.get(workNodes.length - 1);
 					if (lowlink.get(node) < lowlink.get(parent)) { lowlink.put(parent, lowlink.get(node)); }
 				}
 				if (lowlink.get(node) == index.get(node)) {
 					/* Tarjan emits a component after every component it reaches,
 					 * so its callees' levels are already known. */
-					int id = componentLevel.len;
+					int id = componentLevel.length;
 					Vector<string> members = [];
 					while (true) {
 						string member = stack.pop();
 						onStack.put(member, false);
 						component.put(member, id);
 						members.push(member);
-						if (member.equals(node)) { break; }
+						if (member == node) { break; }
 					}
 					int level = 0;
 					for member in members {
@@ -1779,7 +1774,7 @@ class ModuleUnitCompiler {
 							for name in solved.keys() { delta.put(name, solved.get(name)); }
 						} else {
 							/* The move log is in wave order: read back to `since`. */
-							int entry = movedLog.len - 1;
+							int entry = movedLog.length - 1;
 							while (entry >= 0 && movedLogWave.get(entry) > since) {
 								string name = movedLog.get(entry);
 								delta.put(name, solved.get(name));
@@ -1803,7 +1798,7 @@ class ModuleUnitCompiler {
 				for worker in primed.keys() { synced.set(worker, wave - 1); }
 				Vector<int> assigned = [];
 				Vector<string> replies = self.exchange(workers, requests, affinity, assigned);
-				for (int index = 0; index < analyzed.len; index++) {
+				for (int index = 0; index < analyzed.length; index++) {
 					ModuleUnitGroupState state = analyzed.get(index);
 					JSONValue reply = self.parseReply(replies.get(index), state.name);
 					Map<string, SetjmpFunctionEffect> summaries = {};
@@ -1830,7 +1825,7 @@ class ModuleUnitCompiler {
 				wave = wave + 1;
 			}
 		}
-		BtrccPhaseTimer.note(f"setjmp-analyses={analyses}/{stale.len + 1},rounds={rounds},levels={deepest + 1}");
+		BtrccPhaseTimer.note(f"setjmp-analyses={analyses}/{stale.length + 1},rounds={rounds},levels={deepest + 1}");
 		return programEffects;
 	}
 
@@ -1888,7 +1883,7 @@ class ModuleUnitCompiler {
 		}
 		Map<string, Vector<string>> edges = {};
 		Map<string, Map<string, bool>> reached = {};
-		while (names.len > 0) {
+		while (names.length > 0) {
 			Vector<string> startGroups = [];
 			Vector<string> starts = [];
 			Vector<string> callees = [];
@@ -1898,7 +1893,7 @@ class ModuleUnitCompiler {
 			Map<string, Vector<string>> groupNames = {};
 			Map<string, Vector<string>> groupPaths = {};
 			Vector<string> requested = [];
-			for (int index = 0; index < names.len; index++) {
+			for (int index = 0; index < names.length; index++) {
 				string group = groups.get(index);
 				string name = names.get(index);
 				if (group.isEmpty()) {
@@ -1937,9 +1932,9 @@ class ModuleUnitCompiler {
 			groups = [];
 			names = [];
 			paths = [];
-			if (programNames.len > 0) {
+			if (programNames.length > 0) {
 				RealtimeUnitProof proof = RealtimeIRVerifier.proveWithin(programUnit, programNames, programPaths);
-				for (int index = 0; index < proof.callees.len; index++) {
+				for (int index = 0; index < proof.callees.length; index++) {
 					startGroups.push("");
 					starts.push(proof.starts.get(index));
 					callees.push(proof.callees.get(index));
@@ -1957,18 +1952,18 @@ class ModuleUnitCompiler {
 			}
 			Vector<int> assigned = [];
 			Vector<string> replies = self.exchange(workers, requests, affinity, assigned);
-			for (int index = 0; index < requested.len; index++) {
+			for (int index = 0; index < requested.length; index++) {
 				string group = requested.get(index);
 				JSONValue reply = self.parseReply(replies.get(index), group);
 				Vector<string> replyStarts = [];
 				Vector<string> replyCallees = [];
 				Vector<string> replyPaths = [];
-				if (!ModuleUnitRecord.stringsFrom(reply.get("starts"), replyStarts) || !ModuleUnitRecord.stringsFrom(reply.get("callees"), replyCallees) || !ModuleUnitRecord.stringsFrom(reply.get("paths"), replyPaths) || replyStarts.len != replyCallees.len || replyCallees.len != replyPaths.len) {
+				if (!ModuleUnitRecord.stringsFrom(reply.get("starts"), replyStarts) || !ModuleUnitRecord.stringsFrom(reply.get("callees"), replyCallees) || !ModuleUnitRecord.stringsFrom(reply.get("paths"), replyPaths) || replyStarts.length != replyCallees.length || replyCallees.length != replyPaths.length) {
 					fprintf(stderr, "internal compiler error: malformed realtime reply for group '%s'\n", group);
 					exit(1);
 				}
 				Map<string, Vector<string>> proofs = byName.get(group).realtimeProofs;
-				for (int item = 0; item < replyCallees.len; item++) {
+				for (int item = 0; item < replyCallees.length; item++) {
 					startGroups.push(group);
 					starts.push(replyStarts.get(item));
 					callees.push(replyCallees.get(item));
@@ -1976,7 +1971,7 @@ class ModuleUnitCompiler {
 					if (proofs.has(replyStarts.get(item)) && !proofs.get(replyStarts.get(item)).contains(replyCallees.get(item))) { proofs.get(replyStarts.get(item)).push(replyCallees.get(item)); }
 				}
 			}
-			for (int index = 0; index < callees.len; index++) {
+			for (int index = 0; index < callees.length; index++) {
 				string group = startGroups.get(index);
 				string callee = callees.get(index);
 				string from = group + "\t" + starts.get(index);
@@ -1984,7 +1979,7 @@ class ModuleUnitCompiler {
 					Map<string, bool> none = {};
 					reached.put(group, none);
 				}
-				if (exporters.has(callee) && !exporters.get(callee).equals(group)) {
+				if (exporters.has(callee) && exporters.get(callee) != group) {
 					string owner = exporters.get(callee);
 					reached.get(group).put(callee, true);
 					string to = owner + "\t" + callee;
@@ -2029,23 +2024,23 @@ class ModuleUnitCompiler {
 			Vector<string> stack = [start];
 			Vector<int> next = [0];
 			color.put(start, 1);
-			while (stack.len > 0) {
-				string node = stack.get(stack.len - 1);
-				int position = next.get(next.len - 1);
+			while (stack.length > 0) {
+				string node = stack.get(stack.length - 1);
+				int position = next.get(next.length - 1);
 				Vector<string> successors = [];
 				if (edges.has(node)) { successors = edges.get(node); }
-				if (position >= successors.len) {
+				if (position >= successors.length) {
 					color.put(node, 2);
 					stack.pop();
 					next.pop();
 					continue;
 				}
-				next.set(next.len - 1, position + 1);
+				next.set(next.length - 1, position + 1);
 				string successor = successors.get(position);
 				if (color.has(successor) && color.get(successor) == 1) {
 					Vector<string> path = [];
-					for member in stack { path.push(member.substring(member.indexOf("\t") + 1, member.length() - member.indexOf("\t") - 1)); }
-					path.push(successor.substring(successor.indexOf("\t") + 1, successor.length() - successor.indexOf("\t") - 1));
+					for member in stack { path.push(member.substring(member.indexOf("\t") + 1, member.length - member.indexOf("\t") - 1)); }
+					path.push(successor.substring(successor.indexOf("\t") + 1, successor.length - successor.indexOf("\t") - 1));
 					fprintf(stderr, "internal compiler error: IR realtime backstop rejected recursive call cycle via %s\n", Strings.join(path, " -> "));
 					exit(1);
 				}
@@ -2099,20 +2094,20 @@ class ModuleUnitCompiler {
 				BtrccPhaseTimer.mark("u-record-load");
 				state.record = ModuleUnitRecord.fromPayload(payload, name);
 				ModuleUnitRecord? cached = state.record;
-				if (cached != null && payload != null && (!payload.interfaceHeader.equals(self.interfaceHeader(name)) || !payload.linkPlanFragment.equals(FeNativeLinkPlan.moduleFragment(ModuleUnitCompiler.unitName(name), cached.text, cached.kept)))) {
+				if (cached != null && payload != null && (payload.interfaceHeader != self.interfaceHeader(name) || payload.linkPlanFragment != FeNativeLinkPlan.moduleFragment(ModuleUnitCompiler.unitName(name), cached.text, cached.kept))) {
 					state.record = null;
 				}
 				state.stored = state.record != null;
 				/* A unit that copied another group's bodies or positions is
 				 * exact only while that group's source is unchanged. */
 				ModuleUnitRecord? loaded = state.record;
-				if (loaded != null && !loaded.declarationDigest.equals(shared.dependencyDigest(loaded.declarationRoots))) {
+				if (loaded != null && loaded.declarationDigest != shared.dependencyDigest(loaded.declarationRoots)) {
 					state.record = null;
 					state.stored = false;
 				}
 				if (loaded != null) {
 					for group in loaded.consultedSources.keys() {
-						if (!sources.has(group) || !sources.get(group).equals(loaded.consultedSources.get(group))) {
+						if (!sources.has(group) || sources.get(group) != loaded.consultedSources.get(group)) {
 							state.record = null;
 							state.stored = false;
 							self.relowered("consulted-source");
@@ -2136,7 +2131,7 @@ class ModuleUnitCompiler {
 		while (true) {
 			Vector<ModuleUnitGroupState> toLower = [];
 			for state in states { if (state.record == null && !state.stale) { toLower.push(state); } }
-			if (toLower.len > 0) { self.lowerGroups(self.pool(local, shared, toLower.len), toLower, lowered); }
+			if (toLower.length > 0) { self.lowerGroups(self.pool(local, shared, toLower.length), toLower, lowered); }
 			BtrccPhaseTimer.mark("u-lowered");
 			stale = [];
 			releases = programReleases;
@@ -2175,7 +2170,7 @@ class ModuleUnitCompiler {
 			solved = {};
 			programEffects = {};
 			if (needsSolve) {
-				IWorkerPool workers = self.pool(local, shared, stale.len);
+				IWorkerPool workers = self.pool(local, shared, stale.length);
 				programEffects = self.solveSetjmp(workers, local, programUnit, programGraph, stale, fixed, solved);
 			}
 			Map<string, string> exporters = self.exporters(states);
@@ -2199,7 +2194,7 @@ class ModuleUnitCompiler {
 			}
 			BtrccPhaseTimer.mark("u-solve");
 			if (again) { continue; }
-			Map<string, bool> needed = self.proveRealtime(self.pool(local, shared, stale.len), programUnit, states);
+			Map<string, bool> needed = self.proveRealtime(self.pool(local, shared, stale.length), programUnit, states);
 			BtrccPhaseTimer.mark("u-realtime");
 			for state in states {
 				ModuleUnitRecord? record = state.record;
@@ -2245,13 +2240,13 @@ class ModuleUnitCompiler {
 			affinity.push(state.worker);
 		}
 		Vector<string> finished = [];
-		if (requests.len > 0) {
+		if (requests.length > 0) {
 			Vector<int> assigned = [];
-			finished = self.exchange(self.pool(local, shared, stale.len), requests, affinity, assigned);
+			finished = self.exchange(self.pool(local, shared, stale.length), requests, affinity, assigned);
 		}
 		BtrccPhaseTimer.mark("u-optimize");
 		Vector<string> hostedReferences = [];
-		for (int index = 0; index < stale.len; index++) {
+		for (int index = 0; index < stale.length; index++) {
 			ModuleUnitGroupState state = stale.get(index);
 			string reply = finished.get(index);
 			/* The local owns this reply until the record is complete; consumed
@@ -2259,7 +2254,7 @@ class ModuleUnitCompiler {
 			finished.set(index, "");
 			int newline = reply.indexOf("\n");
 			int headerLength = newline > 0 ? Strings.toInt(reply.substring(0, newline)) : -1;
-			if (headerLength <= 0 || newline + 1 + headerLength > reply.length()) {
+			if (headerLength <= 0 || newline + 1 + headerLength > reply.length) {
 				fprintf(stderr, "internal compiler error: malformed finish reply for group '%s'\n", state.name);
 				exit(1);
 			}
@@ -2275,7 +2270,7 @@ class ModuleUnitCompiler {
 			record.kept = header.get("kept").asBool();
 			if (!ModuleUnitRecord.stringsFrom(header.get("declarationRoots"), record.declarationRoots)) { throw "module unit lacks declaration roots"; }
 			record.declarationDigest = shared.dependencyDigest(record.declarationRoots);
-			record.text = reply.substring(newline + 1 + headerLength, reply.length() - newline - 1 - headerLength);
+			record.text = reply.substring(newline + 1 + headerLength, reply.length - newline - 1 - headerLength);
 			record.hasSetjmp = state.hasSetjmp;
 			record.effectsSolved = needsSolve;
 			/* Other units solved against every lowered export, including generic
@@ -2293,7 +2288,7 @@ class ModuleUnitCompiler {
 			record.keptInstances.sort();
 			for file in consultedFiles {
 				string group = self.groupOfFile.has(file) ? self.groupOfFile.get(file) : "";
-				if (!group.isEmpty() && !group.equals(state.name) && sources.has(group)) { record.consultedSources.put(group, sources.get(group)); }
+				if (!group.isEmpty() && group != state.name && sources.has(group)) { record.consultedSources.put(group, sources.get(group)); }
 			}
 			/* A dropped member another unit still needs would have been kept
 			 * alive by whole-program DCE: report its deferred diagnostic. */
@@ -2310,7 +2305,7 @@ class ModuleUnitCompiler {
 			 * is never stored, so a reused unit never names one. */
 			hostedReferences.extend(hosted);
 			IBtrccArtifactCache? store = self.store;
-			string recordText = hosted.len == 0 ? record.toText() : "";
+			string recordText = hosted.length == 0 ? record.toText() : "";
 			if (store != null && !recordText.isEmpty()) {
 				store.storeModuleUnit(state.key, BtrccModuleUnitPayload(recordText, record.text, self.interfaceHeader(state.name), FeNativeLinkPlan.moduleFragment(ModuleUnitCompiler.unitName(state.name), record.text, record.kept)));
 			}
@@ -2325,7 +2320,7 @@ class ModuleUnitCompiler {
 			exit(1);
 		}
 		if (started != null) {
-			for (int index = 0; index < workerTimings.len; index++) { BtrccPhaseTimer.worker(index, ModuleUnitCompiler.withUsage(workerTimings.get(index), started.usage(index))); }
+			for (int index = 0; index < workerTimings.length; index++) { BtrccPhaseTimer.worker(index, ModuleUnitCompiler.withUsage(workerTimings.get(index), started.usage(index))); }
 		}
 		BtrccPhaseTimer.mark("u-records");
 		/* The program unit gathers every helper any unit uses; the runtime
@@ -2343,7 +2338,7 @@ class ModuleUnitCompiler {
 		RuntimeReferenceCollector references = RuntimeReferenceCollector(input.runtimeHelpers);
 		for helper in references.requiredBy(programUnit).keys() { helperNames.put(helper, true); }
 		input.runtimeHelpers.materializeInto(programUnit, helperNames, references.requiredHeaders());
-		if (programUnit.helpers.len > 0) {
+		if (programUnit.helpers.length > 0) {
 			build.units.push(CEmitter().emitRuntimeUnit(shared.runtimeModule(programUnit)));
 			build.unitNames.push(ModuleUnitCompiler.runtimeUnitName());
 			build.unitKeys.push("");
@@ -2368,7 +2363,7 @@ class ModuleUnitCompiler {
 		/* An in-process worker holds every unit it lowered: releasing that
 		 * graph would run a reverse-reachability proof over all of it. */
 		keep local;
-		BtrccPhaseTimer.note(f"module-units=lowered:{build.lowered.len},reused:{build.reused.len}");
+		BtrccPhaseTimer.note(f"module-units=lowered:{build.lowered.length},reused:{build.reused.length}");
 		for reason in self.relowerReasons.keys() { BtrccPhaseTimer.note(f"relowered-{reason}={self.relowerReasons.get(reason)}"); }
 		BtrccPhaseTimer.mark("u-emit");
 		return build;
@@ -2437,7 +2432,7 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 		JSONValue message = JSONValue.parse(request);
 		string operation = message.get("op").asString();
 		if (!timed) { return self.answer(operation, message); }
-		if (operation.equals("timing")) { return self.timingReport(); }
+		if (operation == "timing") { return self.timingReport(); }
 		Timer busy = Timer();
 		busy.start();
 		string reply = self.answer(operation, message);
@@ -2465,12 +2460,12 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 
 	private string answer(string operation, JSONValue message) {
 		string group = message.get("group").asString();
-		if (operation.equals("lower")) { return self.lower(group); }
+		if (operation == "lower") { return self.lower(group); }
 		if (!self.units.has(group)) {
 			fprintf(stderr, "internal compiler error: module-unit worker does not hold group '%s'\n", group);
 			exit(1);
 		}
-		if (operation.equals("setjmp")) {
+		if (operation == "setjmp") {
 			int generation = message.get("generation").asInt();
 			if (generation != self.solveGeneration) {
 				self.solveGeneration = generation;
@@ -2480,8 +2475,8 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 			}
 			return self.analyze(group, message.get("solved").asString());
 		}
-		if (operation.equals("realtime")) { return self.prove(group, message); }
-		if (operation.equals("finish")) { return self.finish(group, message); }
+		if (operation == "realtime") { return self.prove(group, message); }
+		if (operation == "finish") { return self.finish(group, message); }
 		fprintf(stderr, "internal compiler error: unknown module-unit request '%s'\n", operation);
 		exit(1);
 		return "";
@@ -2555,7 +2550,7 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 	private string prove(string group, JSONValue message) {
 		Vector<string> names = [];
 		Vector<string> paths = [];
-		if (!ModuleUnitRecord.stringsFrom(message.get("names"), names) || !ModuleUnitRecord.stringsFrom(message.get("paths"), paths) || names.len != paths.len) {
+		if (!ModuleUnitRecord.stringsFrom(message.get("names"), names) || !ModuleUnitRecord.stringsFrom(message.get("paths"), paths) || names.length != paths.length) {
 			fprintf(stderr, "internal compiler error: malformed realtime request for group '%s'\n", group);
 			exit(1);
 		}
@@ -2636,7 +2631,7 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 		header.set("dropped", invalid);
 		header.set("hosted", ModuleUnitRecord.stringsJson(hosted));
 		string rendered = header.stringify();
-		return Strings.fromInt(rendered.length()) + "\n" + rendered + text;
+		return Strings.fromInt(rendered.length) + "\n" + rendered + text;
 	}
 }
 
@@ -2655,12 +2650,12 @@ class ValidationNodeIndex {
 		self.starts.push(self.running);
 		self.slots.push(slot);
 		int at = 0;
-		while (at < nodes.len) {
+		while (at < nodes.length) {
 			Node node = nodes.get(at);
 			if ((!typesOnly || node.kind == NK_TYPE_EXPR) && !self.positions.has(node)) { self.positions.put(node, self.running + at); }
 			at = at + 1;
 		}
-		self.running = self.running + nodes.len;
+		self.running = self.running + nodes.length;
 	}
 
 	/* "file\tordinal\tindex" for an indexed node, or null. */
@@ -2668,7 +2663,7 @@ class ValidationNodeIndex {
 		if (!self.positions.has(node)) { return null; }
 		int position = self.positions.get(node);
 		int low = 0;
-		int high = self.starts.len - 1;
+		int high = self.starts.length - 1;
 		while (low < high) {
 			int middle = (low + high + 1) / 2;
 			if (self.starts.get(middle) <= position) { low = middle; } else { high = middle - 1; }
@@ -2774,7 +2769,7 @@ class ValidationRecordCodec {
 	}
 
 	private string? typesText(Vector<Node> types, string ownSlot, Map<Node, int> own, Map<string, bool> foreign) {
-		string text = Strings.fromInt(types.len);
+		string text = Strings.fromInt(types.length);
 		for type in types {
 			string? item = self.typeText(type, ownSlot, own, foreign);
 			if (item == null) { return null; }
@@ -2863,9 +2858,9 @@ class ValidationRecordCodec {
 	private Vector<Node> lastNodes = [];
 
 	private Node? resolve(Vector<string> fields, int at) {
-		if (at + 4 > fields.len) { return null; }
+		if (at + 4 > fields.length) { return null; }
 		Vector<Node> nodes = self.lastNodes;
-		if (!fields.get(at).equals(self.lastTag) || !fields.get(at + 1).equals(self.lastOrdinal)) {
+		if (fields.get(at) != self.lastTag || fields.get(at + 1) != self.lastOrdinal) {
 			string slot = fields.get(at) + "\t" + fields.get(at + 1);
 			if (!self.declarationAt.has(slot)) { return null; }
 			nodes = self.preorder(slot);
@@ -2874,7 +2869,7 @@ class ValidationRecordCodec {
 			self.lastNodes = nodes;
 		}
 		int index = Strings.toInt(fields.get(at + 2));
-		if (index < 0 || index >= nodes.len) { return null; }
+		if (index < 0 || index >= nodes.length) { return null; }
 		Node node = nodes.get(index);
 		if ((int)node.kind != Strings.toInt(fields.get(at + 3))) { return null; }
 		return node;
@@ -2883,19 +2878,19 @@ class ValidationRecordCodec {
 	/* The type at fields[cursor]: "@" and a position, or "=" and an encoding. */
 	private Node? typeAt(Vector<string> fields, Vector<int> cursor) {
 		int at = cursor.get(0);
-		if (at + 2 > fields.len) { return null; }
-		if (fields.get(at).equals("@")) {
+		if (at + 2 > fields.length) { return null; }
+		if (fields.get(at) == "@") {
 			cursor.set(0, at + 5);
 			return self.resolve(fields, at + 1);
 		}
-		if (!fields.get(at).equals("=")) { return null; }
+		if (fields.get(at) != "=") { return null; }
 		cursor.set(0, at + 2);
 		return TypeIdentity.decode(fields.get(at + 1));
 	}
 
 	private Vector<Node>? typesAt(Vector<string> fields, Vector<int> cursor) {
 		int at = cursor.get(0);
-		if (at >= fields.len) { return null; }
+		if (at >= fields.length) { return null; }
 		int count = Strings.toInt(fields.get(at));
 		cursor.set(0, at + 1);
 		Vector<Node> types = [];
@@ -2919,17 +2914,17 @@ class ValidationRecordCodec {
 			int kind = Strings.toInt(fields.get(0));
 			Vector<int> cursor = [1];
 			if (kind == VALIDATION_CLASS_CALLABLE) {
-				if (fields.len < 6 || (fields.get(3) != "method" && fields.get(3) != "get" && fields.get(3) != "set")) { return null; }
+				if (fields.length < 6 || (fields.get(3) != "method" && fields.get(3) != "get" && fields.get(3) != "set")) { return null; }
 				ValidationFact demand = ValidationFact(kind, null);
 				demand.name = fields.get(1); demand.member = fields.get(2); demand.detail = fields.get(3);
 				cursor.set(0, 4);
 				demand.value = self.typeAt(fields, cursor);
-				if (demand.value == null || cursor.get(0) != fields.len) { return null; }
+				if (demand.value == null || cursor.get(0) != fields.length) { return null; }
 				facts.push(demand);
 				continue;
 			}
 			if (kind == VALIDATION_GENERIC_CLASS || kind == VALIDATION_GENERIC_METHOD) {
-				if (fields.len < 3) { return null; }
+				if (fields.length < 3) { return null; }
 				ValidationFact demand = ValidationFact(kind, null);
 				demand.name = fields.get(1);
 				cursor.set(0, 2);
@@ -2945,7 +2940,7 @@ class ValidationRecordCodec {
 					if (methodArguments == null) { return null; }
 					demand.moreArguments = methodArguments;
 				}
-				if (cursor.get(0) != fields.len) { return null; }
+				if (cursor.get(0) != fields.length) { return null; }
 				facts.push(demand);
 				continue;
 			}
@@ -2955,53 +2950,53 @@ class ValidationRecordCodec {
 			cursor.set(0, 5);
 			if (kind == VALIDATION_GENERIC_CONSTRUCTOR) {
 				Node? value = self.typeAt(fields, cursor);
-				if (value == null || cursor.get(0) != fields.len) { return null; }
+				if (value == null || cursor.get(0) != fields.length) { return null; }
 				fact.value = value;
 			} else if (kind == VALIDATION_DESIGNATOR_INDEX || kind == VALIDATION_ARRAY_BOUND_VALUE) {
-				if (fields.len != 6 || (kind == VALIDATION_DESIGNATOR_INDEX && node.kind != NK_INDEX_DESIGNATOR)) { return null; }
+				if (fields.length != 6 || (kind == VALIDATION_DESIGNATOR_INDEX && node.kind != NK_INDEX_DESIGNATOR)) { return null; }
 				string raw = fields.get(5);
 				bool negative = raw.startsWith("-");
-				IntegerLiteralInfo number = IntegerLiteral(negative ? raw.substring(1, raw.length() - 1) : raw).details();
+				IntegerLiteralInfo number = IntegerLiteral(negative ? raw.substring(1, raw.length - 1) : raw).details();
 				unsigned long long maximum = (unsigned long long)LLONG_MAX + (negative ? 1ULL : 0ULL);
 				if (!number.valid || number.magnitude > maximum) { return null; }
 				fact.integerValue = negative && number.magnitude > 0ULL ? -((long long)(number.magnitude - 1ULL)) - 1LL : (long long)number.magnitude;
 				if (f"{fact.integerValue}" != raw || (kind == VALIDATION_ARRAY_BOUND_VALUE && fact.integerValue <= 0LL)) { return null; }
 			} else if (kind == VALIDATION_GENERATED_REFERENCE) {
-				if (fields.len != 7) { return null; }
-				fact.directCall = fields.get(5).equals("1");
-				fact.sourceKnown = fields.get(6).equals("1");
+				if (fields.length != 7) { return null; }
+				fact.directCall = fields.get(5) == "1";
+				fact.sourceKnown = fields.get(6) == "1";
 			} else if (kind == VALIDATION_RAW_BORROW) {
-				if (fields.len != 7 || (node.kind != NK_FUNCTION_DECL && node.kind != NK_METHOD_DECL) || !node.name.equals(fields.get(6))) { return null; }
+				if (fields.length != 7 || (node.kind != NK_FUNCTION_DECL && node.kind != NK_METHOD_DECL) || node.name != fields.get(6)) { return null; }
 				fact.parameter = Strings.toInt(fields.get(5));
 			} else if (kind == VALIDATION_CALL_ARGUMENTS) {
 				Vector<Node>? arguments = self.typesAt(fields, cursor);
-				if (arguments == null || cursor.get(0) != fields.len) { return null; }
+				if (arguments == null || cursor.get(0) != fields.length) { return null; }
 				fact.arguments = arguments;
 			} else if (kind == VALIDATION_REALTIME_EFFECT) {
-				if (fields.len != 8) { return null; }
+				if (fields.length != 8) { return null; }
 				fact.name = fields.get(5);
 				fact.member = fields.get(6);
 				fact.detail = fields.get(7);
 			} else if (kind == VALIDATION_REALTIME_EDGE) {
-				if (fields.len != 7) { return null; }
+				if (fields.length != 7) { return null; }
 				fact.name = fields.get(5);
 				fact.member = fields.get(6);
 			} else if (kind == VALIDATION_JUMP_BODY) {
-				if (fields.len != 5 || node.kind != NK_BLOCK) { return null; }
+				if (fields.length != 5 || node.kind != NK_BLOCK) { return null; }
 			} else if (kind == VALIDATION_BOUNDED_LOOP) {
-				if (fields.len != 5) { return null; }
+				if (fields.length != 5) { return null; }
 			} else if (kind == VALIDATION_WARNING) {
-				if (fields.len != 6) { return null; }
+				if (fields.length != 6) { return null; }
 				fact.detail = fields.get(5);
 			} else if (kind == VALIDATION_DIVERGENCE) {
-				if (fields.len != 9 || (!fields.get(8).equals("0") && !fields.get(8).equals("1"))) { return null; }
+				if (fields.length != 9 || (fields.get(8) != "0" && fields.get(8) != "1")) { return null; }
 				fact.detail = fields.get(5);
 				fact.name = fields.get(6);
 				fact.member = fields.get(7);
 				fact.parameter = Strings.toInt(fields.get(8));
 			} else if (kind != VALIDATION_HOSTED_CALL && kind != VALIDATION_CONSTANT_BOUND && kind != VALIDATION_ITERATION_CAPACITY) {
 				return null;
-			} else if (fields.len != 5) {
+			} else if (fields.length != 5) {
 				return null;
 			}
 			facts.push(fact);
@@ -3047,7 +3042,7 @@ class ModuleUnitInterfaces {
 				file = "<stdlib>";
 			} else {
 				int userLine = declaration.line - resolved.stdlibLineCount;
-				if (userLine >= 1 && userLine <= resolved.userLines.len) { file = resolved.userLines.get(userLine - 1).sourceFile; }
+				if (userLine >= 1 && userLine <= resolved.userLines.length) { file = resolved.userLines.get(userLine - 1).sourceFile; }
 			}
 			self.fileOfDeclaration.put(AstIdentity.key(declaration), file);
 		}
@@ -3059,7 +3054,7 @@ class ModuleUnitInterfaces {
 		for group in digests.keys() { self.sourceDigests.put(group, digests.get(group).finish()); }
 		if (resolved.stdlibLineCount > 0) { self.sourceDigests.put("<stdlib>", SHA256.digest(resolved.stdlibSource)); }
 		for group in self.sourceDigests.keys() {
-			if (group.startsWith("group:")) { self.groupSourceDigests.put(group.substring(6, group.length() - 6), self.sourceDigests.get(group)); }
+			if (group.startsWith("group:")) { self.groupSourceDigests.put(group.substring(6, group.length - 6), self.sourceDigests.get(group)); }
 		}
 		self.digest = self.programInterface(program, nativeIdentity);
 		Map<string, Map<string, bool>> outgoing = {};
@@ -3076,14 +3071,14 @@ class ModuleUnitInterfaces {
 			Map<string, bool> reached = {};
 			reached.put(group, true);
 			Vector<string> pending = [group];
-			while (pending.len > 0) {
+			while (pending.length > 0) {
 				for dependency in outgoing.get(pending.pop()).keys() {
 					if (!reached.has(dependency)) { reached.put(dependency, true); pending.push(dependency); }
 				}
 			}
 			Map<string, string> selected = {};
 			for name in self.groupDigests.keys() {
-				if (!name.startsWith("group:") || reached.has(name.substring(6, name.length() - 6))) { selected.put(name, self.groupDigests.get(name)); }
+				if (!name.startsWith("group:") || reached.has(name.substring(6, name.length - 6))) { selected.put(name, self.groupDigests.get(name)); }
 			}
 			self.scopedDigests.put(group, ModuleUnitInterfaces.compose(selected, self.nativesDigest, self.othersDigest));
 		}
@@ -3096,15 +3091,15 @@ class ModuleUnitInterfaces {
 	class string headerDigest(string header) {
 		string prefix = ModuleUnitInterfaces.headerPrefix();
 		if (!header.startsWith(prefix) || !Bytes.fromString(header).isNulFreeUtf8()) { return ""; }
-		int offset = prefix.length();
+		int offset = prefix.length;
 		var digest = SHA256();
-		while (offset < header.length()) {
+		while (offset < header.length) {
 			int colon = offset;
-			while (colon < header.length() && header[colon] != ':') { colon++; }
-			if (colon == header.length()) { return ""; }
+			while (colon < header.length && header[colon] != ':') { colon++; }
+			if (colon == header.length) { return ""; }
 			int size = ModuleUnitSummaries.decimal(header.substring(offset, colon - offset));
 			offset = colon + 1;
-			if (size <= 0 || size > header.length() - offset) { return ""; }
+			if (size <= 0 || size > header.length - offset) { return ""; }
 			string declaration = header.substring(offset, size);
 			if (!Bytes.fromString(declaration).isNulFreeUtf8()) { return ""; }
 			digest.appendText(SHA256.digest(declaration));
@@ -3147,7 +3142,7 @@ class ModuleUnitInterfaces {
 	}
 
 	private string cachedDigest(BtrccModuleUnitPayload? payload, string kind) {
-		if (payload == null || !payload.record.equals(kind) || payload.text.length() != 64) { return ""; }
+		if (payload == null || payload.record != kind || payload.text.length != 64) { return ""; }
 		for (int index = 0; index < 64; index++) {
 			char value = payload.text[index];
 			if (!(value >= '0' && value <= '9') && !(value >= 'a' && value <= 'f')) { return ""; }
@@ -3165,7 +3160,7 @@ class ModuleUnitInterfaces {
 		if (store != null) {
 			for group in sources.keys() {
 				var payload = store.loadModuleUnit(ModuleUnitInterfaces.cacheKey(context, group, sources.get(group)));
-				if (payload != null && payload.record.equals("validation-interface-v3")) {
+				if (payload != null && payload.record == "validation-interface-v3") {
 					string digest = ModuleUnitInterfaces.headerDigest(payload.text);
 					if (!digest.isEmpty()) { cached.put(group, digest); self.groupHeaders.put(group, payload.text); }
 				}
@@ -3180,7 +3175,7 @@ class ModuleUnitInterfaces {
 			string group = self.groupAmong(declaration, sources);
 			if (group.isEmpty()) {
 				string key = AstIdentity.key(declaration);
-				bool native = self.fileOfDeclaration.has(key) && self.fileOfDeclaration.get(key).equals("<native>");
+				bool native = self.fileOfDeclaration.has(key) && self.fileOfDeclaration.get(key) == "<native>";
 				if (!native) { others.appendText(SHA256.digest(renderer.render(declaration))); }
 				else if (nativesDigest.isEmpty()) { natives.appendText(SHA256.digest(renderer.render(declaration))); }
 			} else if (!cached.has(group)) {
@@ -3190,7 +3185,7 @@ class ModuleUnitInterfaces {
 					rendered.put(group, header);
 				}
 				string text = renderer.render(declaration);
-				rendered.get(group).append(Strings.fromInt(text.length()) + ":" + text);
+				rendered.get(group).append(Strings.fromInt(text.length) + ":" + text);
 			}
 		}
 		for group in rendered.keys() {
@@ -3288,7 +3283,7 @@ class ValidationRecords implements IValidationRecords {
 
 	private void load(string group) {
 		BtrccModuleUnitPayload? payload = self.store.loadModuleUnit(self.keys.get(group));
-		if (payload == null || !payload.record.equals("validation-record-v7")) { return; }
+		if (payload == null || payload.record != "validation-record-v7") { return; }
 		Map<string, string> declarations = {};
 		StringBuilder dependencies = StringBuilder();
 		string slot = "";
@@ -3297,11 +3292,11 @@ class ValidationRecords implements IValidationRecords {
 		for line in Strings.split(payload.text, "\n") {
 			if (line.startsWith("dep\t")) {
 				Vector<string> fields = Strings.split(line, "\t");
-				if (fields.len != 3 || !self.keys.has(fields.get(1)) || !self.keys.get(fields.get(1)).equals(fields.get(2))) { return; }
+				if (fields.length != 3 || !self.keys.has(fields.get(1)) || self.keys.get(fields.get(1)) != fields.get(2)) { return; }
 				dependencies.append(line + "\n");
 			} else if (line.startsWith("d\t")) {
 				if (open) { declarations.put(slot, facts.toString()); }
-				slot = line.substring(2, line.length() - 2);
+				slot = line.substring(2, line.length - 2);
 				facts = StringBuilder();
 				open = true;
 			} else if (!line.isEmpty() && open) {
@@ -3377,14 +3372,14 @@ class ValidationRecords implements IValidationRecords {
 			Map<string, string> declarations = self.loaded.get(group);
 			/* A record whose "never returns" answers moved is one a replay
 			 * rejects, so it is not a disagreement. */
-			if (text == null || !declarations.has(slot) || !declarations.get(slot).equals(text)) { return declarations.has(slot) && self.divergenceMoved(declarations.get(slot), journal); }
+			if (text == null || !declarations.has(slot) || declarations.get(slot) != text) { return declarations.has(slot) && self.divergenceMoved(declarations.get(slot), journal); }
 			Vector<ValidationFact>? decoded = self.codec.decode(text);
 			if (decoded == null) { return false; }
 			ValidationJournal replayed = ValidationJournal();
 			replayed.facts = decoded;
 			Map<string, bool> files = {};
 			string? again = self.codec.encode(declaration, replayed, files);
-			return again != null && again.equals(text);
+			return again != null && again == text;
 		}
 		if (text == null) {
 			self.unwritable.put(group, true);
@@ -3428,7 +3423,7 @@ class ValidationRecords implements IValidationRecords {
 		self.instancesLoaded.put(group, sections);
 		self.instanceSections.put(group, texts);
 		BtrccModuleUnitPayload? payload = self.store.loadModuleUnit(self.instanceKey(group));
-		if (payload == null || !payload.record.equals("validation-instances-v2")) { return sections; }
+		if (payload == null || payload.record != "validation-instances-v2") { return sections; }
 		string section = "";
 		StringBuilder facts = StringBuilder();
 		StringBuilder text = StringBuilder();
@@ -3437,14 +3432,14 @@ class ValidationRecords implements IValidationRecords {
 		for line in Strings.split(payload.text, "\n") {
 			if (line.startsWith("i\t")) {
 				if (open && current) { sections.put(section, facts.toString()); texts.put(section, text.toString()); }
-				section = line.substring(2, line.length() - 2);
+				section = line.substring(2, line.length - 2);
 				facts = StringBuilder();
 				text = StringBuilder();
 				open = true;
 				current = true;
 			} else if (open && line.startsWith("dep\t")) {
 				Vector<string> fields = Strings.split(line, "\t");
-				if (fields.len != 3 || !self.keys.has(fields.get(1)) || !self.keys.get(fields.get(1)).equals(fields.get(2))) { current = false; }
+				if (fields.length != 3 || !self.keys.has(fields.get(1)) || self.keys.get(fields.get(1)) != fields.get(2)) { current = false; }
 				text.append(line);
 				text.append("\n");
 			} else if (!line.isEmpty() && open) {
@@ -3483,7 +3478,7 @@ class ValidationRecords implements IValidationRecords {
 		string? text = self.codec.encode(template, journal, files);
 		if (self.verify) {
 			Map<string, string> sections = self.instances(group);
-			if (sections.has(coveredSection)) { return text != null && sections.get(coveredSection).equals(text); }
+			if (sections.has(coveredSection)) { return text != null && sections.get(coveredSection) == text; }
 		}
 		if (text == null) {
 			self.instancesUnwritable.put(group, true);
@@ -3504,10 +3499,10 @@ class ValidationRecords implements IValidationRecords {
 		Vector<string> lines = [];
 		Map<string, bool> seen = {};
 		for file in files.keys() {
-			if (file.equals("<native>")) { continue; }
+			if (file == "<native>") { continue; }
 			string other = self.groupOfFile.has(file) ? self.groupOfFile.get(file) : "";
 			if (!self.keys.has(other)) { return null; }
-			if (!other.equals(group) && !seen.has(other)) {
+			if (other != group && !seen.has(other)) {
 				seen.put(other, true);
 				lines.push("dep\t" + other + "\t" + self.keys.get(other) + "\n");
 			}
@@ -3534,16 +3529,16 @@ class ValidationRecords implements IValidationRecords {
 			Map<string, bool> files = {};
 			if (self.foreign.has(group)) { files = self.foreign.get(group); }
 			for file in files.keys() {
-				if (file.equals("<native>") || file.equals("<other>")) {
+				if (file == "<native>" || file == "<other>") {
 					/* Native declarations are bodyless: the interface digest in
 					 * every key already covers their positions. */
-					if (file.equals("<other>")) { complete = false; }
+					if (file == "<other>") { complete = false; }
 					continue;
 				}
 				string other = self.groupOfFile.has(file) ? self.groupOfFile.get(file) : "";
 				if (!self.keys.has(other)) {
 					complete = false;
-				} else if (!other.equals(group)) {
+				} else if (other != group) {
 					text.append("dep\t" + other + "\t" + self.keys.get(other) + "\n");
 				}
 			}

@@ -12,16 +12,13 @@
  * last line is PASS. A case that fails prints `case=<name> FAIL: <check>`
  * and the remaining cases still run; the program then exits 1. The only
  * stderr line of a passing run is the all-interfaces warning. */
-import Library.Bytes;
-import Library.HTTP.HTTPClient;
-import Library.HTTP.HTTPRequest;
-import Library.HTTP.HTTPResponse;
-import Library.HTTP.HTTPServer;
-import Library.HTTP.HTTPSocket;
-import Library.Process;
-import Library.Strings;
-import Library.Timer;
-import Library.Vector;
+import Library.Net.HTTP.HTTPClient;
+import Library.Net.HTTP.HTTPRequest;
+import Library.Net.HTTP.HTTPResponse;
+import Library.Net.HTTP.HTTPServer;
+import Library.Net.HTTP.HTTPSocket;
+import Library.System.Process;
+import Library.Core.Text.Strings;
 
 #include <errno.h>
 #include <stdio.h>
@@ -60,7 +57,7 @@ class Peer {
 	private void* handle;
 
 	public Peer(int port, string payload, int firstPiece, int pieceSize, int pauseMs, int mode, int holdMs, int receiveBuffer) {
-		self.handle = btrcTestPeerStart(port, payload, payload.len(), firstPiece, pieceSize, pauseMs, mode, holdMs, receiveBuffer);
+		self.handle = btrcTestPeerStart(port, payload, payload.length, firstPiece, pieceSize, pauseMs, mode, holdMs, receiveBuffer);
 		check(self.handle != null, "start a Winsock peer");
 	}
 
@@ -93,7 +90,7 @@ HTTPServer listening() {
 }
 
 int portOf(HTTPServer server) {
-	int port = HTTPSocket.localPort(server.fd);
+	int port = server.boundPort();
 	check(port > 0 && port <= 65535, "the listener reports the port the system chose");
 	return port;
 }
@@ -117,21 +114,21 @@ void caseLifecycle() {
 	int cleanups = WinsockDiagnostics.cleanups();
 	check(WinsockDiagnostics.openSockets() == 0, "no socket is open before the first case");
 	HTTPServer server = listening();
-	check(server.fd >= 0, "the listener has a descriptor");
+	check(server.isListening(), "the listener has a descriptor");
 	check(!server.start(), "a started server does not start again");
 	check(WinsockDiagnostics.openSockets() == 1, "one socket is open");
 	check(WinsockDiagnostics.startups() == startups + 1, "the first socket starts Winsock");
-	check(!WinsockDiagnostics.inheritable(server.fd), "the listener is not inheritable");
-	int stale = server.fd;
+	check(!WinsockDiagnostics.inheritable(server.handle()), "the listener is not inheritable");
+	int stale = server.handle();
 	server.stop();
-	check(server.fd == -1, "stop forgets the descriptor");
+	check(!server.isListening(), "stop forgets the descriptor");
 	check(WinsockDiagnostics.openSockets() == 0, "stop closes the listener");
 	check(WinsockDiagnostics.cleanups() == cleanups + 1, "the last socket cleans Winsock up");
 	server.stop();
 	server.closeConn(stale);
 	check(WinsockDiagnostics.cleanups() == cleanups + 1, "closing a closed descriptor again does nothing");
 	check(server.start(), "the server starts again");
-	check(server.fd != stale, "a restarted listener gets a new descriptor");
+	check(server.handle() != stale, "a restarted listener gets a new descriptor");
 	check(WinsockDiagnostics.startups() == startups + 2, "a restart starts Winsock again");
 	server.stop();
 	check(WinsockDiagnostics.cleanups() == cleanups + 2, "and cleans it up again");
@@ -147,7 +144,7 @@ void caseExclusivePort() {
 	errno = 0;
 	check(!rival.start(), "a second listener cannot take the port");
 	check(errno == EADDRINUSE, "the refusal leaves EADDRINUSE in errno, not " + Strings.fromInt(errno));
-	check(rival.fd == -1, "the refused listener has no descriptor");
+	check(!rival.isListening(), "the refused listener has no descriptor");
 	check(btrcTestBindTaken(port) != 0, "an SO_REUSEADDR socket cannot bind the port either");
 	first.stop();
 	HTTPServer again = HTTPServer(port);
@@ -161,7 +158,7 @@ void caseBindAnyWarning() {
 	HTTPServer any = HTTPServer(0);
 	any.bindAny = true;
 	check(any.start(), "an all-interfaces listener starts");
-	check(HTTPSocket.localPort(any.fd) > 0, "the all-interfaces listener reports its port");
+	check(any.boundPort() > 0, "the all-interfaces listener reports its port");
 	any.stop();
 	print("case=bind-any-warning ok");
 }
@@ -183,13 +180,13 @@ void caseSplitRequest() {
 	HTTPServer server = listening();
 	string filler = "h".repeat(9000);
 	string body = "b".repeat(20000);
-	string request = "POST /large HTTP/1.1\r\nHost: local\r\nX-Fill: " + filler + "\r\nContent-Length: " + Strings.fromInt(body.len()) + "\r\n\r\n" + body;
+	string request = "POST /large HTTP/1.1\r\nHost: local\r\nX-Fill: " + filler + "\r\nContent-Length: " + Strings.fromInt(body.length) + "\r\n\r\n" + body;
 	Peer peer = Peer(portOf(server), request, 0, 4096, 5, PeerMode.ending(), 0, 0);
 	int connection = accepted(server);
 	Bytes raw = server.readRequestRawBytes(connection);
-	check(raw.length() == request.len(), "the whole request arrives, " + Strings.fromInt(raw.length()) + " of " + Strings.fromInt(request.len()) + " bytes");
+	check(raw.length == request.length, "the whole request arrives, " + Strings.fromInt(raw.length) + " of " + Strings.fromInt(request.length) + " bytes");
 	HTTPRequest parsed = server.parseBytes(raw);
-	check(parsed.valid && parsed.bodyBytes.length() == 20000, "the split request parses with its body");
+	check(parsed.valid && parsed.bodyBytes.length == 20000, "the split request parses with its body");
 	server.closeConn(connection);
 	check(peer.finished(10000), "the peer finishes");
 	server.stop();
@@ -201,11 +198,11 @@ void caseSplitRequest() {
 void caseChunkedSplit() {
 	HTTPServer server = listening();
 	string prefix = "POST /chunk HTTP/1.1\r\nHost: local\r\nTransfer-Encoding: chunked\r\n\r\nF\r\nAA\r\n0\r\n\r\n";
-	Peer peer = Peer(portOf(server), prefix + "BBBBBB\r\n0\r\n\r\n", prefix.len(), 65536, 50, PeerMode.ending(), 0, 0);
+	Peer peer = Peer(portOf(server), prefix + "BBBBBB\r\n0\r\n\r\n", prefix.length, 65536, 50, PeerMode.ending(), 0, 0);
 	int connection = accepted(server);
 	HTTPRequest parsed = server.parseBytes(server.readRequestRawBytes(connection));
 	check(parsed.valid, "the chunked request parses");
-	check(parsed.body.equals("AA\r\n0\r\n\r\nBBBBBB"), "the chunk size, not the false terminator, ends the body");
+	check(parsed.body == "AA\r\n0\r\n\r\nBBBBBB", "the chunk size, not the false terminator, ends the body");
 	server.closeConn(connection);
 	check(peer.finished(10000), "the peer finishes");
 	server.stop();
@@ -313,7 +310,7 @@ void caseResponseFraming() {
 	Bytes wire = peer.received();
 	string text = wire.toStringLossy();
 	int headerEnd = Strings.find(text, "\r\n\r\n", 0);
-	check(headerEnd >= 0 && wire.length() == headerEnd + 4 + 200000, "the body is exactly 200000 bytes");
+	check(headerEnd >= 0 && wire.length == headerEnd + 4 + 200000, "the body is exactly 200000 bytes");
 	check(text.contains("Content-Length: 200000\r\n") && text.contains("Content-Type: application/octet-stream\r\n"), "the framing headers are the server's own");
 	check(text.contains("Cache-Control: no-store\r\n") && text.contains("Connection: close\r\n") && text.contains("X-Good: yes\r\n"), "the fixed and the valid extra headers are sent");
 	check(!text.contains("Injected") && !text.contains("Type-Injection") && !text.contains("application/x-duplicate") && !text.contains("max-age=3600") && !text.contains("keep-alive-marker") && !text.contains("proxy-authenticate-marker") && !text.contains("proxy-authorization-marker") && !text.contains("proxy-connection-marker") && !text.contains("te-marker") && !text.contains("trailer-marker") && !text.contains("transfer-marker") && !text.contains("upgrade-marker"), "no reserved or malformed header is sent");
@@ -355,7 +352,7 @@ void caseBinaryBody() {
 	string head = wire.toString();
 	check(head.startsWith("HTTP/1.1 200 OK\r\n") && head.contains("Content-Type: image/png\r\n") && head.contains("Content-Length: 5\r\n"), "the binary response's head");
 	int headerEnd = Strings.find(head, "\r\n\r\n", 0);
-	check(headerEnd > 0 && wire.slice(headerEnd + 4, wire.len).equals(payload), "the body arrives byte for byte");
+	check(headerEnd > 0 && wire.slice(headerEnd + 4, wire.length) == payload, "the body arrives byte for byte");
 	server.closeConn(connection);
 	server.stop();
 	print("case=binary-body ok");
@@ -419,9 +416,9 @@ int serveThree(HTTPServer server) {
 		if (connection < 0) { return served; }
 		HTTPRequest request = server.readRequest(connection);
 		HTTPResponse response = HTTPResponse.error(404, "nothing here");
-		if (request.valid && request.isGet() && request.path.equals("/hello") && request.header("X-Test").equals("windows")) {
+		if (request.valid && request.isGet() && request.path == "/hello" && request.header("X-Test") == "windows") {
 			response = HTTPResponse.text("hello from winsock");
-		} else if (request.valid && request.isPost() && request.path.equals("/echo")) {
+		} else if (request.valid && request.isPost() && request.path == "/echo") {
 			response = HTTPResponse.text(request.body);
 		}
 		if (server.respond(connection, response)) { served++; }
@@ -442,22 +439,22 @@ void caseClient() {
 	HTTPClient client = HTTPClient().timeout(30);
 	Vector<string> headers = ["X-Test: windows"];
 	HTTPClientResponse hello = client.get(base + "/hello", headers);
-	check(hello.status == 200 && hello.ok() && hello.body.equals("hello from winsock") && hello.error.isEmpty(), "GET /hello: status " + Strings.fromInt(hello.status) + ", error '" + hello.error + "'");
+	check(hello.status == 200 && hello.ok() && hello.body == "hello from winsock" && hello.error.isEmpty(), "GET /hello: status " + Strings.fromInt(hello.status) + ", error '" + hello.error + "'");
 	HTTPClientResponse echoed = client.post(base + "/echo", headers, "posted body");
-	check(echoed.status == 200 && echoed.body.equals("posted body"), "POST /echo: status " + Strings.fromInt(echoed.status) + ", error '" + echoed.error + "'");
+	check(echoed.status == 200 && echoed.body == "posted body", "POST /echo: status " + Strings.fromInt(echoed.status) + ", error '" + echoed.error + "'");
 	HTTPClientResponse missing = client.get(base + "/missing", headers);
-	check(missing.status == 404 && !missing.ok() && missing.body.equals("nothing here") && missing.error.isEmpty(), "GET /missing: status " + Strings.fromInt(missing.status));
+	check(missing.status == 404 && !missing.ok() && missing.body == "nothing here" && missing.error.isEmpty(), "GET /missing: status " + Strings.fromInt(missing.status));
 	check(serving.join() == 3, "the server answered all three requests");
 
 	/* The response limit holds, and a failure carries no partial body. */
 	Thread<int> again = spawn(() => { return serveThree(server); });
 	client.maxResponseBytes = 4;
 	HTTPClientResponse bounded = client.get(base + "/hello", headers);
-	check(bounded.status == 0 && bounded.body.isEmpty() && bounded.error.equals("response body is too large"), "a response over the limit: status " + Strings.fromInt(bounded.status) + ", error '" + bounded.error + "'");
+	check(bounded.status == 0 && bounded.body.isEmpty() && bounded.error == "response body is too large", "a response over the limit: status " + Strings.fromInt(bounded.status) + ", error '" + bounded.error + "'");
 	client.maxResponseBytes = 8388608;
 	HTTPClientResponse second = client.get(base + "/hello", headers);
 	HTTPClientResponse third = client.post(base + "/echo", headers, "again");
-	check(second.status == 200 && third.body.equals("again"), "requests after a refused response still succeed");
+	check(second.status == 200 && third.body == "again", "requests after a refused response still succeed");
 	check(again.join() == 3, "the server answered the second three requests");
 	server.stop();
 	HTTPClientResponse refused = client.get(base + "/hello", headers);
@@ -498,7 +495,7 @@ int main() {
 	 * case's verdict; later cases still run, so one run reports them all. */
 	Vector<string> names = ["lifecycle", "exclusive-port", "bind-any-warning", "accept-timeout", "split-request", "chunked-split", "body-limit", "slow-peer", "send-backpressure", "reset-peer", "response-framing", "bodyless-status", "binary-body", "stale-descriptor", "close-wakes-wait", "client", "released"];
 	int failures = 0;
-	for (int index = 0; index < names.len; index++) {
+	for (int index = 0; index < names.length; index++) {
 		try {
 			runCase(index);
 		} catch (string failure) {

@@ -1,7 +1,7 @@
 // C row 1: `(void)` is an empty parameter list, and a body-less prototype may
 // leave its parameters unnamed (C11 6.7.6.3, 6.9.1p5). A definition, method,
 // interface signature, lambda or rich-enum variant still names every parameter.
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 #include <assert.h>
 
@@ -21,7 +21,7 @@ int weigh(int count, double factor, char* label) {
 	return count * (int)factor;
 }
 
-int countOf(Vector<int> values) { return values.len; }
+int countOf(Vector<int> values) { return values.length; }
 
 int firstOf(int values[], int fallback) { return fallback > 0 ? values[0] : fallback; }
 

@@ -3,7 +3,7 @@ int main() {
 	string s = "  hello  ";
 	string t = s.trim();
 	print(t);
-	print(t.len());
+	print(t.length);
 	printf("PASS: test_string_trim\n");
 	return 0;
 }

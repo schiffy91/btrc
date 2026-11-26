@@ -2,8 +2,6 @@
  * nests arrays-of-objects-of-arrays. Exercises ARC release of
  * Vector<JSONValue>-of-Vector<JSONValue> when the local vector goes out of scope
  * (recursive teardown, no leak / double-free). */
-import Library.JSON;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -26,7 +24,7 @@ int main() {
 	}
 
 	// Structure assertions: trees -> array(3) -> object{children: array(2), index}
-	assert(trees.len == 3);
+	assert(trees.length == 3);
 	for t in range(3) {
 		JSONValue root = trees.get(t);
 		assert(root.isArray());
@@ -38,7 +36,7 @@ int main() {
 		assert(children.isArray());
 		assert(children.size() == 2);
 		assert(children.at(0).asInt() == 1);
-		assert(children.at(1).asString().equals("item1"));
+		assert(children.at(1).asString() == "item1");
 	}
 
 	// Round-trip the first tree through stringify/parse to confirm structure.

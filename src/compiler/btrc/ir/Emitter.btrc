@@ -1,7 +1,5 @@
-import Library.Digest.SHA256;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Crypto.Hash.SHA256;
+import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ../syntax/Identity.btrc;
@@ -62,7 +60,7 @@ class CEmitter {
 
 	private string qualifyVolatileObjectType(string ctype, bool isVolatile) {
 		if (!isVolatile) { return ctype; }
-		int length = ctype.length();
+		int length = ctype.length;
 		if (length > 0 && ctype.substring(length - 1, 1) == "*") {
 			return ctype + " volatile";
 		}
@@ -80,7 +78,7 @@ class CEmitter {
 	private void validateSelectorIdentifier(string identifier) {
 		if (identifier.isEmpty()) { throw "Objective-C selector requires identifier components"; }
 		int index = 0;
-		while (index < identifier.length()) {
+		while (index < identifier.length) {
 			int letter = identifier.charAt(index);
 			bool alphabetic = (letter >= 65 && letter <= 90) || (letter >= 97 && letter <= 122) || letter == 95;
 			if (!alphabetic && !(index > 0 && letter >= 48 && letter <= 57)) { throw "Objective-C selector requires identifier components"; }
@@ -90,7 +88,7 @@ class CEmitter {
 
 	public string emit(IRModule m) {
 		self.lineFilenames = {};
-		return self.emitUnit(m, IRTypeDeclarationPlanner.plan(m), -1, 0, m.functions.len);
+		return self.emitUnit(m, IRTypeDeclarationPlanner.plan(m), -1, 0, m.functions.length);
 	}
 
 	/* Emit one compilation group's unit of a module-unit program. Lowering
@@ -100,7 +98,7 @@ class CEmitter {
 	public string emitModuleUnit(IRModule m) {
 		self.lineFilenames = {};
 		self.moduleUnitState = 0;
-		string text = self.emitUnit(m, IRTypeDeclarationPlanner.plan(m), -1, 0, m.functions.len);
+		string text = self.emitUnit(m, IRTypeDeclarationPlanner.plan(m), -1, 0, m.functions.length);
 		self.moduleUnitState = -1;
 		return text;
 	}
@@ -111,7 +109,7 @@ class CEmitter {
 	public string emitRuntimeUnit(IRModule m) {
 		self.lineFilenames = {};
 		self.moduleUnitState = 1;
-		string text = self.emitUnit(m, IRTypeDeclarationPlanner.plan(m), -1, 0, m.functions.len);
+		string text = self.emitUnit(m, IRTypeDeclarationPlanner.plan(m), -1, 0, m.functions.length);
 		self.moduleUnitState = -1;
 		return text;
 	}
@@ -125,7 +123,7 @@ class CEmitter {
 	public Vector<string> emitUnits(IRModule m, int targetLines, string unitsPrefix = "") {
 		self.lineFilenames = {};
 		Vector<string> units = [];
-		if (m.language != "c" || m.objectiveCClasses.len > 0 || targetLines <= 0) { units.push(self.emit(m)); return units; }
+		if (m.language != "c" || m.objectiveCClasses.length > 0 || targetLines <= 0) { units.push(self.emit(m)); return units; }
 		Vector<int> sizes = [];
 		int total = 0;
 		self.language = m.language;
@@ -134,16 +132,16 @@ class CEmitter {
 			self.resetLines();
 			self.indent = 0;
 			self.emitFunction(fn);
-			sizes.push(self.lines.len);
-			total = total + self.lines.len;
+			sizes.push(self.lines.length);
+			total = total + self.lines.length;
 		}
 		Vector<int> starts = self.unitStarts(m, sizes, total, targetLines);
 		/* Every unit declares the same types, so the module is planned once. */
 		Vector<IRTypeDeclarationRef> plan = IRTypeDeclarationPlanner.plan(m);
 		int unit = 0;
-		while (unit < starts.len) {
+		while (unit < starts.length) {
 			int first = starts.get(unit);
-			int end = unit + 1 < starts.len ? starts.get(unit + 1) : sizes.len;
+			int end = unit + 1 < starts.length ? starts.get(unit + 1) : sizes.length;
 			units.push(self.emitUnit(m, plan, unit, first, end, unitsPrefix));
 			unit = unit + 1;
 		}
@@ -163,10 +161,10 @@ class CEmitter {
 		int runStart = 0;
 		int unitLines = 0;
 		int index = 0;
-		while (index <= sizes.len) {
-			string file = index < sizes.len ? m.functions.get(index).sourceFile : "";
+		while (index <= sizes.length) {
+			string file = index < sizes.length ? m.functions.get(index).sourceFile : "";
 			if (index == 0) { runFile = file; }
-			bool runEnds = index == sizes.len || (!file.isEmpty() && file != runFile);
+			bool runEnds = index == sizes.length || (!file.isEmpty() && file != runFile);
 			if (runEnds) {
 				int runLines = 0;
 				int at = runStart;
@@ -206,7 +204,7 @@ class CEmitter {
 		}
 
 		/* Reserve the typed preprocessor slot (filled after body is known). */
-		int preprocessorSlot = self.lines.len;
+		int preprocessorSlot = self.lines.length;
 		Map<string, bool> nativeNames = {};
 		for declaration in m.objectiveCClasses {
 			self.requireObjectiveC();
@@ -215,11 +213,11 @@ class CEmitter {
 			nativeNames.put(declaration.name, true);
 			self.line("@class " + declaration.name + ";");
 		}
-		if (m.objectiveCClasses.len > 0) { self.line(""); }
+		if (m.objectiveCClasses.length > 0) { self.line(""); }
 
 		/* Runtime helpers (raw C source, blank line after each). */
 		int h = 0;
-		while (h < m.helpers.len) {
+		while (h < m.helpers.length) {
 			/* A split program defines the helpers' file-scope state in the
 			 * primary unit and declares it extern in the others, and a
 			 * module-unit program defines every helper in its runtime unit
@@ -234,20 +232,20 @@ class CEmitter {
 		/* Type forwards precede the module's planned heterogeneous type
 		 * declarations. Ordinary function declarations follow complete types. */
 		int i = 0;
-		while (i < m.structForwards.len) {
+		while (i < m.structForwards.length) {
 			self.emitStructForward(m.structForwards.get(i));
 			i = i + 1;
 		}
-		if (m.structForwards.len > 0) { self.line(""); }
+		if (m.structForwards.length > 0) { self.line(""); }
 
 		for declaration in plan { self.emitTypeDeclaration(m, declaration); }
 
 		i = 0;
-		while (i < m.functionDecls.len) {
+		while (i < m.functionDecls.length) {
 			self.emitFunctionDecl(m.functionDecls.get(i));
 			i = i + 1;
 		}
-		if (m.functionDecls.len > 0) { self.line(""); }
+		if (m.functionDecls.length > 0) { self.line(""); }
 		if (self.sharedLinkage) {
 			/* Functions defined in another unit need a prototype here; the
 			 * module only declares some of them itself. */
@@ -255,15 +253,15 @@ class CEmitter {
 				string prefix = fn.cLinkage ? "extern \"C\" " : "";
 				self.line(prefix + fn.returnType + " " + fn.name + "(" + self.paramList(fn.params) + ");");
 			}
-			if (m.functions.len > 0) { self.line(""); }
+			if (m.functions.length > 0) { self.line(""); }
 		}
 
 		i = 0;
-		while (i < m.globalDecls.len) {
+		while (i < m.globalDecls.length) {
 			self.emitGlobal(m.globalDecls.get(i));
 			i = i + 1;
 		}
-		if (m.globalDecls.len > 0) { self.line(""); }
+		if (m.globalDecls.length > 0) { self.line(""); }
 
 		Map<string, bool> definedNativeNames = {};
 		for declaration in m.objectiveCClasses {
@@ -292,9 +290,9 @@ class CEmitter {
 	private string objectiveCMethodSignature(IRObjectiveCMethod method) {
 		if (method.body == null || method.body.kind != IRK_BLOCK || method.returnType.isEmpty() || method.params == null) { throw "Objective-C method requires a return type, parameters and IRBlock body"; }
 		var pieces = Strings.split(method.selector, ":");
-		int count = pieces.len;
-		if (method.params.len > 0) {
-			if (count != method.params.len + 1 || pieces.get(count - 1) != "") { throw "Objective-C selector does not match argument count"; }
+		int count = pieces.length;
+		if (method.params.length > 0) {
+			if (count != method.params.length + 1 || pieces.get(count - 1) != "") { throw "Objective-C selector does not match argument count"; }
 			count--;
 		} else if (count != 1) { throw "Objective-C selector does not match argument count"; }
 		string signature = (method.isClassMethod ? "+" : "-") + " (" + method.returnType + ")";
@@ -302,7 +300,7 @@ class CEmitter {
 		for (int index = 0; index < count; index++) {
 			var piece = pieces.get(index);
 			self.validateSelectorIdentifier(piece);
-			if (method.params.len == 0) { signature = signature + piece; }
+			if (method.params.length == 0) { signature = signature + piece; }
 			else {
 				var parameter = method.params.get(index);
 				self.validateSelectorIdentifier(parameter.name);
@@ -327,7 +325,7 @@ class CEmitter {
 			if (protocolNames.has(protocol)) { throw "Objective-C protocols require distinct names"; }
 			protocolNames.put(protocol, true);
 		}
-		string protocols = declaration.protocols.len > 0 ? " <" + Strings.join(declaration.protocols, ", ") + ">" : "";
+		string protocols = declaration.protocols.length > 0 ? " <" + Strings.join(declaration.protocols, ", ") + ">" : "";
 		self.line("@interface " + declaration.name + " : " + declaration.superclass + protocols + " {");
 		self.line("@private");
 		self.indent++;
@@ -371,7 +369,7 @@ class CEmitter {
 	private string escapedGpuShader(string source) {
 		string escaped = "";
 		int index = 0;
-		while (index < source.length()) {
+		while (index < source.length) {
 			char value = source[index];
 			if (value == '\\') { escaped = escaped + "\\\\"; }
 			else if (value == '"') { escaped = escaped + "\\\""; }
@@ -386,7 +384,7 @@ class CEmitter {
 
 	private void emitGpuKernels(IRModule module) {
 		int index = 0;
-		while (index < module.gpuKernels.len) {
+		while (index < module.gpuKernels.length) {
 			IRGpuKernel kernel = module.gpuKernels.get(index);
 			if (kernel.declaration != null) {
 				for node in AstStructure.preorder(kernel.declaration) {
@@ -404,7 +402,7 @@ class CEmitter {
 	private Vector<string> buildPreprocessorLines(IRModule m) {
 		Vector<string> out = [];
 		int i = 0;
-		while (i < m.preprocessorDecls.len) {
+		while (i < m.preprocessorDecls.length) {
 			IRPreprocessorDecl declaration = m.preprocessorDecls.get(i);
 			if (declaration.kind == IR_PREPROCESSOR_INCLUDE) {
 				if (declaration.isSystem) {
@@ -426,7 +424,7 @@ class CEmitter {
 				if (declaration.functionLike) {
 					parameters = "(";
 					int parameter = 0;
-					while (parameter < declaration.params.len) {
+					while (parameter < declaration.params.length) {
 						if (parameter > 0) { parameters = parameters + ", "; }
 						parameters = parameters + declaration.params.get(parameter);
 						parameter = parameter + 1;
@@ -446,7 +444,7 @@ class CEmitter {
 			}
 			i = i + 1;
 		}
-		if (out.len > 0) { out.push(""); }
+		if (out.length > 0) { out.push(""); }
 		return out;
 	}
 
@@ -456,14 +454,14 @@ class CEmitter {
 		int i = 0;
 		while (i < at) { rebuilt.push(self.lines.get(i)); i = i + 1; }
 		int j = 0;
-		while (j < ins.len) { rebuilt.push(ins.get(j)); j = j + 1; }
+		while (j < ins.length) { rebuilt.push(ins.get(j)); j = j + 1; }
 		int k = at;
-		while (k < self.lines.len) { rebuilt.push(self.lines.get(k)); k = k + 1; }
+		while (k < self.lines.length) { rebuilt.push(self.lines.get(k)); k = k + 1; }
 		self.lines = rebuilt;
 	}
 
 	private string joinLines() {
-		if (self.lines.len == 0) { return ""; }
+		if (self.lines.length == 0) { return ""; }
 		return Strings.join(self.lines, "\n") + "\n";
 	}
 
@@ -472,14 +470,14 @@ class CEmitter {
 		else { self.line("typedef enum " + definition.name + " {"); }
 		self.indent = self.indent + 1;
 		int index = 0;
-		while (index < definition.values.len) {
+		while (index < definition.values.length) {
 			IREnumValue value = definition.values.get(index);
 			string suffix = "";
 			IRNode? explicitValue = value.value;
 			if (explicitValue != null) {
 				suffix = " = " + self.expr(explicitValue);
 			}
-			if (index < definition.values.len - 1) { suffix = suffix + ","; }
+			if (index < definition.values.length - 1) { suffix = suffix + ","; }
 			self.line(value.name + suffix);
 			index = index + 1;
 		}
@@ -508,10 +506,10 @@ class CEmitter {
 
 	private void emitFunctionPointerTypedef(IRFunctionPointerTypedef declaration) {
 		string parameters = "void";
-		if (declaration.paramTypes.len > 0) {
+		if (declaration.paramTypes.length > 0) {
 			parameters = "";
 			int index = 0;
-			while (index < declaration.paramTypes.len) {
+			while (index < declaration.paramTypes.length) {
 				if (index > 0) { parameters = parameters + ", "; }
 				parameters = parameters + declaration.paramTypes.get(index);
 				index = index + 1;
@@ -582,7 +580,7 @@ class CEmitter {
 	private void validateRecordShape(Vector<IRStructField> fields, bool famAllowed, bool plain) {
 		bool namedBefore = false;
 		int index = 0;
-		while (index < fields.len) {
+		while (index < fields.length) {
 			IRStructField field = fields.get(index);
 			if (plain) { self.validatePlainField(field, "GPU"); }
 			int facets = 0;
@@ -596,10 +594,10 @@ class CEmitter {
 			Vector<IRStructField>? record = field.recordFields;
 			if ((record != null) != keywordType) { self.shapeError("an IRStructField record requires the C type 'struct' or 'union', and only it"); }
 			if (record != null) {
-				if (record.len == 0 || !field.name.isEmpty()) { self.shapeError("an anonymous member is an unnamed field holding a non-empty record"); }
+				if (record.length == 0 || !field.name.isEmpty()) { self.shapeError("an anonymous member is an unnamed field holding a non-empty record"); }
 				self.validateRecordShape(record, false, plain);
 			}
-			if (field.isUnsizedArray && (!famAllowed || index != fields.len - 1 || !namedBefore)) { self.shapeError("a flexible array member must be the last field of a named struct, after a named field"); }
+			if (field.isUnsizedArray && (!famAllowed || index != fields.length - 1 || !namedBefore)) { self.shapeError("a flexible array member must be the last field of a named struct, after a named field"); }
 			if (field.bitWidth >= 0) {
 				if (field.bitWidth == 0 && !field.name.isEmpty()) { self.shapeError("only an unnamed bit-field may have width 0"); }
 				if (!CEmitter.bitFieldType(field.cType)) { self.shapeError(f"bit-field '{field.name}' requires an int or bool C type, got '{field.cType}'"); }
@@ -611,7 +609,7 @@ class CEmitter {
 
 	/* A C type strict C11 accepts for a bit-field under -pedantic-errors. */
 	class bool bitFieldType(string cType) {
-		string base = cType.startsWith("const ") ? cType.substring(6, cType.length() - 6) : cType;
+		string base = cType.startsWith("const ") ? cType.substring(6, cType.length - 6) : cType;
 		return base == "_Bool" || base == "bool" || base == "int" || base == "signed" || base == "signed int" || base == "unsigned" || base == "unsigned int";
 	}
 
@@ -654,14 +652,14 @@ class CEmitter {
 
 	private void emitTaggedUnion(IRTaggedUnionDef d) {
 		int i = 0;
-		while (i < d.variants.len) {
+		while (i < d.variants.length) {
 			IRTaggedUnionVariant variant = d.variants.get(i);
-			if (variant.fields.len > 0) {
+			if (variant.fields.length > 0) {
 				string dataName = d.name + "_" + variant.name + "_Data";
 				self.line(f"typedef struct {dataName} {{");
 				self.indent = self.indent + 1;
 				int f = 0;
-				while (f < variant.fields.len) {
+				while (f < variant.fields.length) {
 					IRStructField field = variant.fields.get(f);
 					self.validatePlainField(field, "tagged-union payload");
 					self.line(self.structFieldDeclaration(field));
@@ -678,17 +676,17 @@ class CEmitter {
 		self.line(f"{d.tagType} tag;");
 		bool hasPayload = false;
 		i = 0;
-		while (i < d.variants.len) {
-			if (d.variants.get(i).fields.len > 0) { hasPayload = true; }
+		while (i < d.variants.length) {
+			if (d.variants.get(i).fields.length > 0) { hasPayload = true; }
 			i = i + 1;
 		}
 		if (hasPayload) {
 			self.line("union {");
 			self.indent = self.indent + 1;
 			i = 0;
-			while (i < d.variants.len) {
+			while (i < d.variants.length) {
 				IRTaggedUnionVariant variant = d.variants.get(i);
-				if (variant.fields.len > 0) {
+				if (variant.fields.length > 0) {
 					string dataName = d.name + "_" + variant.name + "_Data";
 					self.line(f"{dataName} {variant.name};");
 				}
@@ -748,7 +746,7 @@ class CEmitter {
 		if (self.lineFilenames.has(path)) { return self.lineFilenames.get(path); }
 		string escaped = "";
 		int index = 0;
-		while (index < path.length()) {
+		while (index < path.length) {
 			char value = path[index];
 			int code = (int)value;
 			if (code < 0) { code = code + 256; }
@@ -796,7 +794,7 @@ class CEmitter {
 	/* Generated-file resets name the line after themselves once the layout is final. */
 	private void fixGeneratedLineResets() {
 		int index = 0;
-		while (index < self.lines.len) {
+		while (index < self.lines.length) {
 			string current = self.lines.get(index);
 			if (current.contains("@@BTRC_CLINE@@")) { self.lines.set(index, current.replace("@@BTRC_CLINE@@", Strings.fromInt(index + 2))); }
 			index = index + 1;
@@ -805,11 +803,11 @@ class CEmitter {
 
 	private string paramList(Vector<IRParam> declarations) {
 		string params = "";
-		if (declarations.len == 0) {
+		if (declarations.length == 0) {
 			params = "void";
 		} else {
 			int i = 0;
-			while (i < declarations.len) {
+			while (i < declarations.length) {
 				IRParam p = declarations.get(i);
 				if (i > 0) { params = params + ", "; }
 				string paramType = self.qualifyVolatileObjectType(p.cType, p.isVolatile);
@@ -826,7 +824,7 @@ class CEmitter {
 	private void emitBlockContents(IRNode block) {
 		Map<string, bool> enclosingRegisters = self.registerBindings;
 		int i = 0;
-		while (i < block.stmts().len) {
+		while (i < block.stmts().length) {
 			self.emitStmt(block.stmts().get(i));
 			i = i + 1;
 		}
@@ -969,7 +967,7 @@ class CEmitter {
 			self.line(f"switch ({self.expr(((IRControlPayload)s.payload).value)}) {{");
 			self.indent = self.indent + 1;
 			int ci = 0;
-			while (ci < s.args().len) {
+			while (ci < s.args().length) {
 				IRNode c = s.args().get(ci);
 				int caseDomain = c.payloadDomain();
 				var caseValue = (caseDomain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)c.payload).value : caseDomain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)c.payload).value : caseDomain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)c.payload).value : caseDomain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)c.payload).value : null);
@@ -981,10 +979,10 @@ class CEmitter {
 				self.line("{");
 				self.indent = self.indent + 1;
 				int j = 0;
-				while (j < c.stmts().len) { self.emitStmt(c.stmts().get(j)); j = j + 1; }
+				while (j < c.stmts().length) { self.emitStmt(c.stmts().get(j)); j = j + 1; }
 				self.indent = self.indent - 1;
 				self.line("}");
-				if ((caseDomain == IR_PAYLOAD_CONTROL_SEQUENCE && ((IRControlPayload)c.payload).fallsThrough) && ci + 1 < s.args().len) {
+				if ((caseDomain == IR_PAYLOAD_CONTROL_SEQUENCE && ((IRControlPayload)c.payload).fallsThrough) && ci + 1 < s.args().length) {
 					self.line("/* fall through */");
 				}
 				ci = ci + 1;
@@ -1049,7 +1047,7 @@ class CEmitter {
 
 	/* Emit the else / else-if tail of an IRIf, recursing for chains. */
 	private void emitElseTail(IRNode s) {
-		if (((IRControlPayload)s.payload).elseBlock == null || ((IRControlPayload)s.payload).elseBlock.stmts().len == 0) {
+		if (((IRControlPayload)s.payload).elseBlock == null || ((IRControlPayload)s.payload).elseBlock.stmts().length == 0) {
 			self.line("}");
 			return;
 		}
@@ -1065,7 +1063,7 @@ class CEmitter {
 	private string compound(string opening, Vector<string> values, string closing, string inlineSeparator, string lineSeparator) {
 		string inlineText = opening;
 		int index = 0;
-		while (index < values.len) {
+		while (index < values.length) {
 			if (index > 0) {
 				inlineText = inlineText + inlineSeparator;
 			}
@@ -1073,12 +1071,12 @@ class CEmitter {
 			index = index + 1;
 		}
 		inlineText = inlineText + closing;
-		if (inlineText.length() <= 1000 && !self.stringHasLineBreak(inlineText)) {
+		if (inlineText.length <= 1000 && !self.stringHasLineBreak(inlineText)) {
 			return inlineText;
 		}
 		string multiline = opening + "\n";
 		index = 0;
-		while (index < values.len) {
+		while (index < values.length) {
 			if (index > 0) {
 				multiline = multiline + lineSeparator;
 			}
@@ -1092,7 +1090,7 @@ class CEmitter {
 
 	private string condExpr(IRNode e) {
 		string result = self.expr(e);
-		int n = result.length();
+		int n = result.length;
 		if (n >= 2 && result.substring(0, 1) == "(" && result.substring(n - 1, 1) == ")") {
 			int depth = 0;
 			bool stripsOuter = true;
@@ -1133,7 +1131,7 @@ class CEmitter {
 		if (!text.contains("??")) { return text; }
 		string result = "";
 		int index = 0;
-		while (index < text.length()) {
+		while (index < text.length) {
 			if (text[index] == '?' && index > 0 && text[index - 1] == '?') {
 				result = result + "\\?";
 			} else {
@@ -1163,7 +1161,7 @@ class CEmitter {
 		if (e.kind == IRK_COMMA_EXPR) {
 			Vector<string> values = [];
 			int i = 0;
-			while (i < e.args().len) {
+			while (i < e.args().length) {
 				values.push(self.expr(e.args().get(i)));
 				i = i + 1;
 			}
@@ -1179,7 +1177,7 @@ class CEmitter {
 		if (e.kind == IRK_CALL) {
 			Vector<string> args = [];
 			int i = 0;
-			while (i < e.args().len) {
+			while (i < e.args().length) {
 				args.push(self.expr(e.args().get(i)));
 				i = i + 1;
 			}
@@ -1194,7 +1192,7 @@ class CEmitter {
 		if (e.kind == IRK_OBJECTIVE_C_SELECTOR) {
 			self.requireObjectiveC();
 			Vector<string> pieces = Strings.split(e.name, ":");
-			int count = pieces.len;
+			int count = pieces.length;
 			if (count > 1) {
 				if (pieces.get(count - 1) != "") { throw "Objective-C selector does not match argument count"; }
 				count--;
@@ -1205,16 +1203,16 @@ class CEmitter {
 		if (e.kind == IRK_CXX_NEW) {
 			self.requireCpp();
 			string arguments = "";
-			for index in range(e.args().len) { if (index > 0) { arguments += ", "; } arguments += self.expr(e.args().get(index)); }
+			for index in range(e.args().length) { if (index > 0) { arguments += ", "; } arguments += self.expr(e.args().get(index)); }
 			return "new " + ((IRNativePayload)e.payload).targetType + "(" + arguments + ")";
 		}
 		if (e.kind == IRK_OBJECTIVE_C_MESSAGE) {
 			self.requireObjectiveC();
 			if (((IRNativePayload)e.payload).obj == null) { throw "Objective-C message requires a receiver"; }
 			Vector<string> pieces = Strings.split(e.name, ":");
-			int count = pieces.len;
-			if (e.args().len > 0) {
-				if (count != e.args().len + 1 || pieces.get(count - 1) != "") { throw "Objective-C selector does not match argument count"; }
+			int count = pieces.length;
+			if (e.args().length > 0) {
+				if (count != e.args().length + 1 || pieces.get(count - 1) != "") { throw "Objective-C selector does not match argument count"; }
 				count = count - 1;
 			} else if (count != 1) { throw "Objective-C selector does not match argument count"; }
 			Vector<string> parts = [self.expr(((IRNativePayload)e.payload).obj)];
@@ -1222,7 +1220,7 @@ class CEmitter {
 			while (index < count) {
 				string piece = pieces.get(index);
 				self.validateSelectorIdentifier(piece);
-				if (e.args().len > 0) { parts.push(piece + ":" + self.expr(e.args().get(index))); }
+				if (e.args().length > 0) { parts.push(piece + ":" + self.expr(e.args().get(index))); }
 				else { parts.push(piece); }
 				index = index + 1;
 			}
@@ -1232,7 +1230,7 @@ class CEmitter {
 			self.requireObjectiveC();
 			if (((IRNativePayload)e.payload).body == null || ((IRNativePayload)e.payload).body.kind != IRK_BLOCK || ((IRNativePayload)e.payload).targetType.isEmpty() || ((IRNativePayload)e.payload).params == null) { throw "Objective-C block requires a return type, parameters and IRBlock body"; }
 			Map<string, bool> names = {};
-			for (int index = 0; index < ((IRNativePayload)e.payload).params.len; index++) {
+			for (int index = 0; index < ((IRNativePayload)e.payload).params.length; index++) {
 				var param = ((IRNativePayload)e.payload).params.get(index);
 				self.validateSelectorIdentifier(param.name);
 				if (param.cType.isEmpty() || param.cType == "void") { throw "Objective-C block parameter requires a non-void type"; }
@@ -1287,23 +1285,23 @@ class CEmitter {
 		}
 		if (e.kind == IRK_INITIALIZER_LIST) {
 			Vector<string> values = [];
-			if (e.args().len == 0) { values.push("0"); }
+			if (e.args().length == 0) { values.push("0"); }
 			int i = 0;
-			while (i < e.args().len) {
+			while (i < e.args().length) {
 				values.push(self.initializerElement(e.args().get(i)));
 				i = i + 1;
 			}
 			return self.delimited("{", values, "}");
 		}
 		if (e.kind == IRK_COMPOUND_LITERAL) {
-			if (((IRConversionPayload)e.payload).targetType == "" || e.fieldNames().len != e.args().len) {
+			if (((IRConversionPayload)e.payload).targetType == "" || e.fieldNames().length != e.args().length) {
 				print("internal compiler error: malformed IRCompoundLiteral");
 				exit(1);
 			}
 			Vector<string> fields = [];
-			if (e.args().len == 0) { fields.push("0"); }
+			if (e.args().length == 0) { fields.push("0"); }
 			int i = 0;
-			while (i < e.args().len) {
+			while (i < e.args().length) {
 				/* A field name "" is a positional entry (array and scalar literals). */
 				string name = e.fieldNames().get(i);
 				if (name.isEmpty()) {
@@ -1341,7 +1339,7 @@ class CEmitter {
              * stay in the result comma expression so branches and loop
              * conditions preserve their source evaluation semantics. */
 			int i = 0;
-			while (i < e.stmts().len) {
+			while (i < e.stmts().length) {
 				IRNode declaration = e.stmts().get(i);
 				bool safeInitializer = true;
 				if (declaration.kind == IRK_VAR_DECL) {
@@ -1373,7 +1371,7 @@ class CEmitter {
 	private void line(string text) {
 		Vector<string> parts = self.splitLines(text);
 		int index = 0;
-		while (index < parts.len) {
+		while (index < parts.length) {
 			string part = parts.get(index);
 			if (self.stripped(part) != "") {
 				if (self.dbgEnabled) { self.emitLineDirective(); }
@@ -1391,18 +1389,18 @@ class CEmitter {
 		string t = self.withoutTrailingNewlines(text);
 		Vector<string> parts = self.splitLines(t);
 		int i = 0;
-		while (i < parts.len) { self.append(parts.get(i)); i = i + 1; }
+		while (i < parts.length) { self.append(parts.get(i)); i = i + 1; }
 	}
 
 	private string withoutTrailingNewlines(string s) {
-		int end = s.length();
+		int end = s.length;
 		while (end > 0 && s[end - 1] == '\n') { end = end - 1; }
 		return s.substring(0, end);
 	}
 
 	private bool stringHasLineBreak(string value) {
 		int index = 0;
-		while (index < value.length()) {
+		while (index < value.length) {
 			if (value[index] == '\n' || value[index] == '\r') { return true; }
 			index = index + 1;
 		}
@@ -1413,7 +1411,7 @@ class CEmitter {
      * the original ended with a separator, matching Python str.split("\n")). */
 	private Vector<string> splitLines(string s) {
 		Vector<string> out = [];
-		int n = s.length();
+		int n = s.length;
 		int start = 0;
 		int i = 0;
 		while (i < n) {
@@ -1436,7 +1434,7 @@ class CEmitter {
 
 	/* Whitespace-stripped copy, used to detect blank lines. */
 	private string stripped(string s) {
-		int n = s.length();
+		int n = s.length;
 		int start = 0;
 		while (start < n && self.whitespace(s[start])) { start = start + 1; }
 		int end = n;
@@ -1474,8 +1472,8 @@ class IRJumpVerifier {
 		for jump in self.jumps {
 			if (!self.labels.has(jump.node.name)) { throw "IR goto '" + jump.node.name + "' has no label in this function"; }
 			IRJumpSite label = self.labels.get(jump.node.name);
-			if (label.path.len > jump.path.len) { throw "IR goto enters a nested statement list"; }
-			for (int index = 0; index < label.path.len; index++) {
+			if (label.path.length > jump.path.length) { throw "IR goto enters a nested statement list"; }
+			for (int index = 0; index < label.path.length; index++) {
 				if (label.path.get(index) != jump.path.get(index)) { throw "IR goto enters a nested statement list"; }
 			}
 			if (label.region != jump.region) { throw "IR goto crosses an exception or autorelease boundary"; }
@@ -1504,7 +1502,7 @@ class IRJumpVerifier {
 		}
 		bool expression = inExpression || node.kind == IRK_STMT_EXPR;
 		if (node.kind == IRK_GOTO || node.kind == IRK_LABEL) {
-			if (expression || nested.len == 0) { throw "IR goto and label cannot appear in a statement expression"; }
+			if (expression || nested.length == 0) { throw "IR goto and label cannot appear in a statement expression"; }
 			IRJumpSite site = IRJumpSite(node, nested, region);
 			if (node.kind == IRK_GOTO) { self.jumps.push(site); }
 			else {

@@ -1,8 +1,7 @@
 /* ProcessThreads.count follows the threads this process is running: at least
  * the caller, and at least three more while three started threads wait. A
  * system may run threads of its own beside them, so the counts are floors. */
-import Library.BackgroundJobs.ProcessThreads;
-import Library.Timer;
+import Library.System.Concurrency.ProcessThreads;
 
 int main() {
 	int alone = ProcessThreads.count();

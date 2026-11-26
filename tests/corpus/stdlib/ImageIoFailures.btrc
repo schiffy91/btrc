@@ -1,9 +1,8 @@
 /* Image file loads fail closed on open, read, decode, and close errors. */
-import Library.Bytes;
-import Library.IO;
-import Library.Image;
-import Library.FileSystem;
-import Library.Platform;
+import Library.System.FileSystem.IO;
+import Library.Media.Image;
+import Library.System.FileSystem;
+import Library.System.Platform;
 
 #include <assert.h>
 
@@ -23,23 +22,23 @@ int main() {
 	string directoryFailure = Platform.isWindows() ? "cannot open" : "cannot read";
 	ImageLoad autoReadFailure = ImageIO.load(dir);
 	assert(!autoReadFailure.ok());
-	assert(autoReadFailure.error.equals(f"{directoryFailure} image: {dir}"));
+	assert(autoReadFailure.error == f"{directoryFailure} image: {dir}");
 	ImageLoad ppmReadFailure = ImageIO.loadPpm(dir);
 	assert(!ppmReadFailure.ok());
-	assert(ppmReadFailure.error.equals(f"{directoryFailure} PPM: {dir}"));
+	assert(ppmReadFailure.error == f"{directoryFailure} PPM: {dir}");
 	ImageLoad bmpReadFailure = ImageIO.loadBmp(dir);
 	assert(!bmpReadFailure.ok());
-	assert(bmpReadFailure.error.equals(f"{directoryFailure} BMP: {dir}"));
+	assert(bmpReadFailure.error == f"{directoryFailure} BMP: {dir}");
 
 	Bytes ppm = ImageIO.encodePpm(source);
 	string truncatedPath = PathTools.join(dir, "truncated.ppm");
 	File truncatedFile = File(truncatedPath, "wb");
 	assert(truncatedFile.ok());
-	assert(truncatedFile.writeBytes(ppm.slice(0, ppm.length() - 1)));
+	assert(truncatedFile.writeBytes(ppm.slice(0, ppm.length - 1)));
 	assert(truncatedFile.close());
 	ImageLoad truncated = ImageIO.loadPpm(truncatedPath);
 	assert(!truncated.ok());
-	assert(truncated.error.equals("PPM raster is truncated"));
+	assert(truncated.error == "PPM raster is truncated");
 
 	FileSystem.removeRecursive(dir);
 	print("PASS: test_stdlib_image_io_failures");

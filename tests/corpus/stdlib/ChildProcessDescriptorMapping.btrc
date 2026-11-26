@@ -1,8 +1,7 @@
-import Library.FileSystem;
-import Library.Process;
-import Library.IO;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Process;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 #include <dirent.h>
@@ -14,7 +13,7 @@ bool readExactDescriptor(int descriptor, string expected) {
 		return false;
 	}
 	buffer[count] = '\0';
-	return expected.equals(Strings.copy(buffer));
+	return expected == Strings.copy(buffer);
 }
 
 bool onlyExpectedDescriptors(int mappedDescriptor, int unrelatedDescriptor) {
@@ -44,7 +43,7 @@ bool onlyExpectedDescriptors(int mappedDescriptor, int unrelatedDescriptor) {
 }
 
 int childProbe(int argc, char** argv) {
-	if (argc >= 2 && Strings.copy(argv[1]).equals("--mapped-probe")) {
+	if (argc >= 2 && Strings.copy(argv[1]) == "--mapped-probe") {
 		if (argc != 5) { return 64; }
 		int mappedDescriptor = atoi(argv[2]);
 		int unrelatedDescriptor = atoi(argv[3]);
@@ -56,14 +55,14 @@ int childProbe(int argc, char** argv) {
 		fputs(expected, stdout);
 		return 0;
 	}
-	if (argc >= 2 && Strings.copy(argv[1]).equals("--cwd-probe")) {
+	if (argc >= 2 && Strings.copy(argv[1]) == "--cwd-probe") {
 		if (argc != 3) { return 64; }
 		string marker = FileSystem.readText("identity.txt");
-		if (!marker.equals(Strings.copy(argv[2]))) { return 10; }
+		if (marker != Strings.copy(argv[2])) { return 10; }
 		fputs(marker, stdout);
 		return 0;
 	}
-	if (argc >= 2 && Strings.copy(argv[1]).equals("--stream-probe")) {
+	if (argc >= 2 && Strings.copy(argv[1]) == "--stream-probe") {
 		if (argc != 4) { return 64; }
 		int mappedDescriptor = atoi(argv[2]);
 		if (!readExactDescriptor(mappedDescriptor, Strings.copy(argv[3]))) {
@@ -72,12 +71,12 @@ int childProbe(int argc, char** argv) {
 		fputs("descriptor stream evidence\n", stderr);
 		return 0;
 	}
-	if (argc >= 2 && Strings.copy(argv[1]).equals("--plain-stream-probe")) {
+	if (argc >= 2 && Strings.copy(argv[1]) == "--plain-stream-probe") {
 		if (argc != 2) { return 64; }
 		fputs("descriptor stream evidence\n", stderr);
 		return 0;
 	}
-	if (argc >= 2 && Strings.copy(argv[1]).equals("--timeout-probe")) {
+	if (argc >= 2 && Strings.copy(argv[1]) == "--timeout-probe") {
 		if (argc != 3) { return 64; }
 		int reportDescriptor = atoi(argv[2]);
 		char buffer[64];
@@ -167,25 +166,25 @@ int main(int argc, char** argv) {
 			["--mapped-probe", "41",
 			Strings.fromInt(unrelatedDescriptor), expected]);
 		assert(exact.ok());
-		assert(exact.stdout().equals(expected));
-		assert(exact.stderr().equals("mapped-stderr"));
+		assert(exact.stdout() == expected);
+		assert(exact.stderr() == "mapped-stderr");
 		assert(fcntl(sourceDescriptor, F_GETFD, 0) >= 0);
 		assert(lseek(sourceDescriptor, (off_t)0, SEEK_SET) == (off_t)0);
 		assert(readExactDescriptor(sourceDescriptor, expected));
 
 		string cwdPath = PathTools.join(root, "cwd");
 		string leasedCwdPath = PathTools.join(root, "leased-cwd");
-		assert(FileSystem.mkdir(cwdPath, 0700) == 0);
+		assert(FileSystem.mkdir(cwdPath, 0o700) == 0);
 		assert(FileSystem.writeText(PathTools.join(cwdPath, "identity.txt"), "leased cwd"));
 		int cwdDescriptor = open(cwdPath, (int)O_RDONLY | (int)O_CLOEXEC);
 		assert(cwdDescriptor >= 3);
 		assert(rename(cwdPath, leasedCwdPath) == 0);
-		assert(FileSystem.mkdir(cwdPath, 0700) == 0);
+		assert(FileSystem.mkdir(cwdPath, 0o700) == 0);
 		assert(FileSystem.writeText(PathTools.join(cwdPath, "identity.txt"), "replacement cwd"));
 
 		ExecResult cwdIdentity = ChildProcess.run(executable, ["--cwd-probe", "leased cwd"], executableDescriptor=executableDescriptor, workingDirectoryDescriptor=cwdDescriptor, timeoutMilliseconds=2000);
 		assert(cwdIdentity.ok());
-		assert(cwdIdentity.stdout().equals("leased cwd"));
+		assert(cwdIdentity.stdout() == "leased cwd");
 		assert(fcntl(cwdDescriptor, F_GETFD, 0) >= 0);
 
 		Vector<ChildDescriptorMapping> negativeSource = [

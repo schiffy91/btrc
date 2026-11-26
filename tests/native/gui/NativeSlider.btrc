@@ -1,12 +1,11 @@
-import Library.Image;
-import Library.Vector;
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IPanel;
-import Library.GUI.ISlider;
-import Library.GUI.GUICaptureLayer;
-import Library.GUI.MacOS.MacOSView;
+import Library.Media.Image;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.MacOS.MacOSView;
 
 #include <assert.h>
 

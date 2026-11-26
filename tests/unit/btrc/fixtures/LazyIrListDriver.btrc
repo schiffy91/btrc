@@ -1,4 +1,3 @@
-import Library.Vector;
 
 import ../../../../src/compiler/btrc/ir/Model.btrc;
 #include <assert.h>
@@ -12,31 +11,31 @@ int main(int argc, char** argv) {
 	IRNode second = IRNode();
 
 	/* Unwritten fields read as empty and allocate nothing. */
-	assert(first.args().len == 0);
+	assert(first.args().length == 0);
 	assert(first.argsStorage == null);
-	assert(first.stmts().len == 0);
+	assert(first.stmts().length == 0);
 	assert(((IRControlPayload)first.payload).stmtsStorage == null);
-	assert(first.fieldNames().len == 0);
-	assert(second.args().len == 0);
-	assert(second.stmts().len == 0);
-	assert(second.fieldNames().len == 0);
+	assert(first.fieldNames().length == 0);
+	assert(second.args().length == 0);
+	assert(second.stmts().length == 0);
+	assert(second.fieldNames().length == 0);
 	assert(second.payload == null);
 
 	/* A write allocates on the written node only. */
 	first.argsMut().push(second);
 	first.stmtsMut().push(second);
 	first.stmtsMut().push(second);
-	assert(first.args().len == 1);
-	assert(first.stmts().len == 2);
-	assert(second.args().len == 0);
-	assert(second.stmts().len == 0);
+	assert(first.args().length == 1);
+	assert(first.stmts().length == 2);
+	assert(second.args().length == 0);
+	assert(second.stmts().length == 0);
 	assert(second.argsStorage == null);
 	assert(second.payload == null);
 
 	if (argc > 1 && argv[1] != NULL) {
 		second.stmts().push(first);
 		IRNode third = IRNode();
-		printf("unreachable: %d\n", third.args().len);
+		printf("unreachable: %d\n", third.args().length);
 		return 0;
 	}
 	printf("ok\n");

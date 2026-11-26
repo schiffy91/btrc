@@ -4,12 +4,8 @@
  * this client register, own a name, call the bus, hear its signals and
  * exchange every type with each other. */
 
-import Library.Bytes;
-import Library.DBus;
-import Library.Platform;
-import Library.Strings;
-import Library.Timer;
-import Library.Vector;
+import Library.Interop.DBus;
+import Library.System.Platform;
 
 import ./DBusDump.btrc;
 import ./DBusSamples.btrc;
@@ -29,7 +25,7 @@ class DBusConformance {
 		return bus;
 	}
 
-	class bool usable(string address) { return DBusAddress.parse(address).len == 1; }
+	class bool usable(string address) { return DBusAddress.parse(address).length == 1; }
 
 	/* A valid peer message may arrive while an application is waiting for a
      * different reply. The old 8 MiB threshold refused the driver's reply. */
@@ -48,7 +44,7 @@ class DBusConformance {
 		DBusMessage? next = to.popMessage();
 		while (next != null) {
 			DBusMessage message = next;
-			if (message.member().equals("Buffered")) { found = message.reader().readString().len() == 9 * 1024 * 1024; }
+			if (message.member() == "Buffered") { found = message.reader().readString().length == 9 * 1024 * 1024; }
 			next = to.popMessage();
 		}
 		assert(found);
@@ -58,13 +54,13 @@ class DBusConformance {
 
 	class void addresses() {
 		Vector<DBusAddress> one = DBusAddress.parse("unix:path=/run/user/1000/bus");
-		assert(one.len == 1 && one.get(0).path().equals("/run/user/1000/bus") && !one.get(0).isAbstract());
+		assert(one.length == 1 && one.get(0).path() == "/run/user/1000/bus" && !one.get(0).isAbstract());
 
 		/* A list: what this client cannot use is passed over, in order. */
 		Vector<DBusAddress> many = DBusAddress.parse("tcp:host=localhost,port=4;unix:abstract=/tmp/dbus-%41%2c%3b,guid=0123abcd0123abcd0123abcd0123abcd;unix:path=/a%20b;;nonce-tcp:host=x,port=1,noncefile=/n;autolaunch:;unix:tmpdir=/tmp");
-		assert(many.len == 5);
-		assert(many.get(1).isAbstract() && many.get(1).path().equals("/tmp/dbus-A,;"));
-		assert(!many.get(2).isAbstract() && many.get(2).path().equals("/a b"));
+		assert(many.length == 5);
+		assert(many.get(1).isAbstract() && many.get(1).path() == "/tmp/dbus-A,;");
+		assert(!many.get(2).isAbstract() && many.get(2).path() == "/a b");
 
 		assert(!DBusConformance.usable(""));
 		assert(!DBusConformance.usable("unix:"));
@@ -88,24 +84,24 @@ class DBusConformance {
 
 		string awkward = "/tmp/a b;c,d%e=é";
 		Vector<DBusAddress> escaped = DBusAddress.parse("unix:path=" + DBusAddress.escape(awkward));
-		assert(escaped.len == 1 && escaped.get(0).path().equals(awkward));
+		assert(escaped.length == 1 && escaped.get(0).path() == awkward);
 
 		/* Where the buses are, by the environment. */
 		string session = Environment.get("DBUS_SESSION_BUS_ADDRESS", "");
 		string runtime = Environment.get("XDG_RUNTIME_DIR", "");
 		string system = Environment.get("DBUS_SYSTEM_BUS_ADDRESS", "");
-		assert(DBusAddress.session().equals(session));
+		assert(DBusAddress.session() == session);
 		Environment.unset("DBUS_SESSION_BUS_ADDRESS");
 		Environment.set("XDG_RUNTIME_DIR", "/run/user/a b");
-		assert(DBusAddress.session().equals("unix:path=/run/user/a%20b/bus"));
+		assert(DBusAddress.session() == "unix:path=/run/user/a%20b/bus");
 		Vector<DBusAddress> fallback = DBusAddress.parse("unix:runtime=yes");
-		assert(fallback.len == 1 && fallback.get(0).path().equals("/run/user/a b/bus"));
+		assert(fallback.length == 1 && fallback.get(0).path() == "/run/user/a b/bus");
 		Environment.unset("XDG_RUNTIME_DIR");
 		assert(DBusAddress.session().isEmpty() && !DBusConformance.usable("unix:runtime=yes"));
 		Environment.unset("DBUS_SYSTEM_BUS_ADDRESS");
-		assert(DBusAddress.system().equals("unix:path=/var/run/dbus/system_bus_socket"));
+		assert(DBusAddress.system() == "unix:path=/var/run/dbus/system_bus_socket");
 		Environment.set("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/elsewhere");
-		assert(DBusAddress.system().equals("unix:path=/elsewhere"));
+		assert(DBusAddress.system() == "unix:path=/elsewhere");
 		if (system.isEmpty()) { Environment.unset("DBUS_SYSTEM_BUS_ADDRESS"); }
 		else { Environment.set("DBUS_SYSTEM_BUS_ADDRESS", system); }
 		if (!runtime.isEmpty()) { Environment.set("XDG_RUNTIME_DIR", runtime); }
@@ -202,17 +198,17 @@ class DBusConformance {
 	class void codec() {
 		DBusMessage call = DBusMessage.methodCall("org.btrc.test.Echo", DBusConformance.echoPath(), DBusConformance.echoInterface(), "Echo");
 		DBusSamples.fill(call.writer());
-		assert(call.signature().equals(DBusSamples.signature()));
+		assert(call.signature() == DBusSamples.signature());
 		assert(call.serial() == 0u && call.marshal(0u) == null);
 		DBusMessage arrived = DBusConformance.wired(call, 77u);
 		assert(call.serial() == 77u);
 		assert(arrived.type() == DBUS_MESSAGE_TYPE_METHOD_CALL && arrived.serial() == 77u && arrived.replySerial() == 0u);
-		assert(arrived.path().equals(DBusConformance.echoPath()) && arrived.interfaceName().equals(DBusConformance.echoInterface()) && arrived.member().equals("Echo"));
-		assert(arrived.destination().equals("org.btrc.test.Echo") && arrived.sender().isEmpty() && arrived.errorName().isEmpty() && !arrived.noReply());
+		assert(arrived.path() == DBusConformance.echoPath() && arrived.interfaceName() == DBusConformance.echoInterface() && arrived.member() == "Echo");
+		assert(arrived.destination() == "org.btrc.test.Echo" && arrived.sender().isEmpty() && arrived.errorName().isEmpty() && !arrived.noReply());
 		assert(arrived.isMethodCall(DBusConformance.echoInterface(), "Echo") && !arrived.isSignal(DBusConformance.echoInterface(), "Echo"));
-		assert(arrived.signature().equals(DBusSamples.signature()));
+		assert(arrived.signature() == DBusSamples.signature());
 		string text = DBusDump.body(arrived);
-		if (!text.equals(DBusSamples.text())) { throw "the sample body reads back as " + text; }
+		if (text != DBusSamples.text()) { throw "the sample body reads back as " + text; }
 
 		/* A copy made value by value marshals to the same bytes. */
 		DBusMessage copy = DBusMessage.methodCall("org.btrc.test.Echo", DBusConformance.echoPath(), DBusConformance.echoInterface(), "Echo");
@@ -222,11 +218,11 @@ class DBusConformance {
 		if (original == null || copied == null) { throw "a copied message was not marshalled"; }
 		Bytes left = original;
 		Bytes right = copied;
-		assert(left.equals(right));
+		assert(left == right);
 
 		/* A read of another type is that type's zero; the cursor stays put. */
 		DBusReader first = arrived.reader();
-		assert(first.type() == DBUS_TYPE_BYTE && first.signature().equals("y"));
+		assert(first.type() == DBUS_TYPE_BYTE && first.signature() == "y");
 		assert(first.readString().isEmpty() && first.readObjectPath().isEmpty() && first.readSignature().isEmpty() && first.readText().isEmpty());
 		assert(first.readInt32() == 0 && first.readUInt32() == 0u && first.readInt16() == 0 && first.readUInt16() == 0 && first.readInt64() == 0LL && first.readUInt64() == 0ULL && !first.readBool() && first.readDouble() == 0.0);
 		assert(first.recurse().type() == DBUS_TYPE_INVALID && first.elementSignature().isEmpty());
@@ -238,18 +234,18 @@ class DBusConformance {
 		DBusMessage reply = DBusMessage.methodReturn(arrived);
 		reply.writer().appendString("done");
 		DBusMessage back = DBusConformance.wired(reply, 5u);
-		assert(back.type() == DBUS_MESSAGE_TYPE_METHOD_RETURN && back.replySerial() == 77u && back.serial() == 5u && back.noReply() && DBusDump.body(back).equals("'done'"));
+		assert(back.type() == DBUS_MESSAGE_TYPE_METHOD_RETURN && back.replySerial() == 77u && back.serial() == 5u && back.noReply() && DBusDump.body(back) == "'done'");
 
 		DBusMessage failure = DBusConformance.wired(DBusMessage.error(arrived, "org.btrc.test.Error.Failed", "because"), 6u);
-		assert(failure.type() == DBUS_MESSAGE_TYPE_ERROR && failure.isError("org.btrc.test.Error.Failed") && failure.errorMessage().equals("because") && failure.replySerial() == 77u);
+		assert(failure.type() == DBUS_MESSAGE_TYPE_ERROR && failure.isError("org.btrc.test.Error.Failed") && failure.errorMessage() == "because" && failure.replySerial() == 77u);
 
 		DBusMessage signal = DBusConformance.wired(DBusMessage.signal("/a/b", "org.btrc.test.Events", "Changed"), 7u);
-		assert(signal.isSignal("org.btrc.test.Events", "Changed") && signal.path().equals("/a/b") && signal.signature().isEmpty() && signal.reader().type() == DBUS_TYPE_INVALID);
+		assert(signal.isSignal("org.btrc.test.Events", "Changed") && signal.path() == "/a/b" && signal.signature().isEmpty() && signal.reader().type() == DBUS_TYPE_INVALID);
 
 		DBusMessage quiet = DBusMessage.methodCall("", "/", "", "Ping");
 		quiet.setNoReply(true);
 		DBusMessage silent = DBusConformance.wired(quiet, 8u);
-		assert(silent.noReply() && silent.interfaceName().isEmpty() && silent.destination().isEmpty() && silent.path().equals("/"));
+		assert(silent.noReply() && silent.interfaceName().isEmpty() && silent.destination().isEmpty() && silent.path() == "/");
 
 		for (int attempt = 0; attempt < 29; attempt++) {
 			if (!DBusConformance.refused(attempt)) { throw f"refusal {attempt} was accepted"; }
@@ -261,7 +257,7 @@ class DBusConformance {
 		DBusWriter unfinished = open.writer().openArray("s");
 		assert(open.marshal(1u) == null);
 		unfinished.close();
-		assert(open.marshal(1u) != null && open.signature().equals("as"));
+		assert(open.marshal(1u) != null && open.signature() == "as");
 		StringBuilder large = StringBuilder();
 		large.appendRepeat('x', 1048576);
 		DBusMessage heavy = DBusMessage.signal("/a", "org.btrc.test.Events", "Changed");
@@ -277,7 +273,7 @@ class DBusConformance {
 			DBusMessage? popped = connection.popMessage();
 			while (popped != null) {
 				DBusMessage message = popped;
-				if (message.type() == type && message.member().equals(member) && (body.equals("*") || DBusDump.body(message).equals(body))) { return message; }
+				if (message.type() == type && message.member() == member && (body == "*" || DBusDump.body(message) == body)) { return message; }
 				popped = connection.popMessage();
 			}
 			long long remaining = MonotonicClock.remaining(deadline);
@@ -291,7 +287,7 @@ class DBusConformance {
 		DBusMessage? popped = connection.popMessage();
 		while (popped != null) {
 			DBusMessage message = popped;
-			if (message.member().equals(member) && DBusDump.body(message).equals(body)) { return true; }
+			if (message.member() == member && DBusDump.body(message) == body) { return true; }
 			popped = connection.popMessage();
 		}
 		return false;
@@ -303,28 +299,28 @@ class DBusConformance {
 		DBusConnection first = DBusConformance.connect();
 		DBusConnection second = DBusConformance.connect();
 		assert(first.isConnected() && first.descriptor() >= 0 && first.uniqueName().startsWith(":1."));
-		assert(second.uniqueName().startsWith(":1.") && !second.uniqueName().equals(first.uniqueName()));
+		assert(second.uniqueName().startsWith(":1.") && second.uniqueName() != first.uniqueName());
 
 		/* Hello is answered with NameAcquired for the unique name; it waited in the queue. */
-		assert(DBusConformance.expect(first, DBUS_MESSAGE_TYPE_SIGNAL, "NameAcquired", f"'{first.uniqueName()}'").sender().equals(DBusConformance.driver()));
+		assert(DBusConformance.expect(first, DBUS_MESSAGE_TYPE_SIGNAL, "NameAcquired", f"'{first.uniqueName()}'").sender() == DBusConformance.driver());
 
 		assert(first.addMatch("type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='" + name + "'"));
-		assert(!first.addMatch("this is not a match rule") && first.lastError().equals("org.freedesktop.DBus.Error.MatchRuleInvalid"));
+		assert(!first.addMatch("this is not a match rule") && first.lastError() == "org.freedesktop.DBus.Error.MatchRuleInvalid");
 
 		/* The name's signals arrive before the reply to the request; the call keeps them. */
 		assert(second.requestName(name, DBusConnection.doNotQueue()) == 1);
 		assert(DBusConformance.queued(second, "NameAcquired", f"'{name}'"));
 		assert(second.requestName(name, DBusConnection.doNotQueue()) == 4 && second.ownName(name));
 		assert(first.requestName(name, DBusConnection.doNotQueue()) == 3 && !first.ownName(name));
-		assert(first.requestName("not a bus name", 0u) == 0 && first.lastError().equals("org.freedesktop.DBus.Error.InvalidArgs"));
+		assert(first.requestName("not a bus name", 0u) == 0 && first.lastError() == "org.freedesktop.DBus.Error.InvalidArgs");
 		DBusMessage changed = DBusConformance.expect(first, DBUS_MESSAGE_TYPE_SIGNAL, "NameOwnerChanged", f"'{name}' '' '{second.uniqueName()}'");
-		assert(changed.isSignal(DBusConformance.driver(), "NameOwnerChanged") && changed.sender().equals(DBusConformance.driver()) && changed.signature().equals("sss"));
+		assert(changed.isSignal(DBusConformance.driver(), "NameOwnerChanged") && changed.sender() == DBusConformance.driver() && changed.signature() == "sss");
 
 		DBusMessage? listed = first.call(DBusConformance.toDriver("ListNames"), 2000);
 		if (listed == null) { throw "ListNames failed: " + first.lastError(); }
 		DBusMessage names = listed;
 		string all = DBusDump.body(names);
-		assert(names.signature().equals("as") && names.type() == DBUS_MESSAGE_TYPE_METHOD_RETURN && names.sender().equals(DBusConformance.driver()));
+		assert(names.signature() == "as" && names.type() == DBUS_MESSAGE_TYPE_METHOD_RETURN && names.sender() == DBusConformance.driver());
 		assert(all.contains(f"'{name}'") && all.contains("'org.freedesktop.DBus'") && all.contains(f"'{first.uniqueName()}'") && all.contains(f"'{second.uniqueName()}'"));
 
 		DBusMessage owner = DBusConformance.toDriver("GetNameOwner");
@@ -332,20 +328,20 @@ class DBusConformance {
 		DBusMessage? owned = first.call(owner, 2000);
 		if (owned == null) { throw "GetNameOwner failed: " + first.lastError(); }
 		DBusMessage holder = owned;
-		assert(holder.replySerial() == owner.serial() && holder.reader().readString().equals(second.uniqueName()) && first.lastError().isEmpty());
+		assert(holder.replySerial() == owner.serial() && holder.reader().readString() == second.uniqueName() && first.lastError().isEmpty());
 
 		/* A call the bus answers with an error. */
 		DBusMessage absent = DBusConformance.toDriver("GetNameOwner");
 		absent.writer().appendString("org.btrc.test.Absent");
-		assert(first.call(absent, 2000) == null && first.lastError().equals("org.freedesktop.DBus.Error.NameHasNoOwner"));
+		assert(first.call(absent, 2000) == null && first.lastError() == "org.freedesktop.DBus.Error.NameHasNoOwner");
 		DBusMessage again = DBusConformance.toDriver("GetNameOwner");
 		again.writer().appendString("org.btrc.test.Absent");
 		DBusMessage? refusal = first.exchange(again, 2000);
 		if (refusal == null) { throw "the bus did not answer"; }
 		DBusMessage error = refusal;
 		assert(error.type() == DBUS_MESSAGE_TYPE_ERROR && error.isError("org.freedesktop.DBus.Error.NameHasNoOwner") && error.replySerial() == again.serial() && !error.errorMessage().isEmpty() && first.lastError().isEmpty());
-		assert(first.call(DBusMessage.methodCall("org.btrc.test.Absent", "/", "org.btrc.test.Absent", "Anything"), 2000) == null && first.lastError().equals("org.freedesktop.DBus.Error.ServiceUnknown"));
-		assert(first.call(DBusConformance.toDriver("NoSuchMethod"), 2000) == null && first.lastError().equals("org.freedesktop.DBus.Error.UnknownMethod"));
+		assert(first.call(DBusMessage.methodCall("org.btrc.test.Absent", "/", "org.btrc.test.Absent", "Anything"), 2000) == null && first.lastError() == "org.freedesktop.DBus.Error.ServiceUnknown");
+		assert(first.call(DBusConformance.toDriver("NoSuchMethod"), 2000) == null && first.lastError() == "org.freedesktop.DBus.Error.UnknownMethod");
 
 		/* An idle connection waits out its timeout and stays open. */
 		while (first.popMessage() != null) {}
@@ -359,8 +355,8 @@ class DBusConformance {
 		second.close();
 		second.close();
 		assert(!second.isConnected() && second.descriptor() == -1 && !second.readWrite(0) && !second.send(DBusConformance.toDriver("ListNames")));
-		assert(second.call(DBusConformance.toDriver("ListNames"), 100) == null && second.lastError().equals("org.freedesktop.DBus.Error.Disconnected"));
-		assert(DBusConformance.expect(first, DBUS_MESSAGE_TYPE_SIGNAL, "NameOwnerChanged", f"'{name}' '{second.uniqueName()}' ''").sender().equals(DBusConformance.driver()));
+		assert(second.call(DBusConformance.toDriver("ListNames"), 100) == null && second.lastError() == "org.freedesktop.DBus.Error.Disconnected");
+		assert(DBusConformance.expect(first, DBUS_MESSAGE_TYPE_SIGNAL, "NameOwnerChanged", f"'{name}' '{second.uniqueName()}' ''").sender() == DBusConformance.driver());
 	}
 
 	/* `first` calls an object `second` serves: every type there and back. */
@@ -369,12 +365,12 @@ class DBusConformance {
 		DBusSamples.fill(request.writer());
 		assert(first.send(request) && request.serial() != 0u);
 		DBusMessage call = DBusConformance.expect(second, DBUS_MESSAGE_TYPE_METHOD_CALL, "Echo", DBusSamples.text());
-		assert(call.sender().equals(first.uniqueName()) && call.destination().equals(name) && call.path().equals(DBusConformance.echoPath()) && call.signature().equals(DBusSamples.signature()) && !call.noReply());
+		assert(call.sender() == first.uniqueName() && call.destination() == name && call.path() == DBusConformance.echoPath() && call.signature() == DBusSamples.signature() && !call.noReply());
 		DBusMessage reply = DBusMessage.methodReturn(call);
 		DBusConformance.copyBody(call, reply);
 		assert(second.send(reply));
 		DBusMessage answer = DBusConformance.expect(first, DBUS_MESSAGE_TYPE_METHOD_RETURN, "", DBusSamples.text());
-		assert(answer.replySerial() == request.serial() && answer.sender().equals(second.uniqueName()) && answer.destination().equals(first.uniqueName()) && answer.signature().equals(DBusSamples.signature()));
+		assert(answer.replySerial() == request.serial() && answer.sender() == second.uniqueName() && answer.destination() == first.uniqueName() && answer.signature() == DBusSamples.signature());
 
 		/* A body larger than the socket's buffer arrives in pieces. */
 		StringBuilder filler = StringBuilder();
@@ -384,7 +380,7 @@ class DBusConformance {
 		heavy.writer().appendString(bulk);
 		assert(first.send(heavy));
 		DBusMessage carried = DBusConformance.expect(second, DBUS_MESSAGE_TYPE_METHOD_CALL, "Echo", "*");
-		assert(carried.reader().readString().equals(bulk) && carried.wireLength() > 400000);
+		assert(carried.reader().readString() == bulk && carried.wireLength() > 400000);
 
 		/* An error reply, and a call that asks for no reply. */
 		DBusMessage failing = DBusMessage.methodCall(name, DBusConformance.echoPath(), DBusConformance.echoInterface(), "Fail");
@@ -392,7 +388,7 @@ class DBusConformance {
 		DBusMessage asked = DBusConformance.expect(second, DBUS_MESSAGE_TYPE_METHOD_CALL, "Fail", "");
 		assert(second.send(DBusMessage.error(asked, "org.btrc.test.Error.Failed", "asked to fail")));
 		DBusMessage failed = DBusConformance.expect(first, DBUS_MESSAGE_TYPE_ERROR, "", "'asked to fail'");
-		assert(failed.isError("org.btrc.test.Error.Failed") && failed.replySerial() == failing.serial() && failed.errorMessage().equals("asked to fail"));
+		assert(failed.isError("org.btrc.test.Error.Failed") && failed.replySerial() == failing.serial() && failed.errorMessage() == "asked to fail");
 		DBusMessage quiet = DBusMessage.methodCall(name, DBusConformance.echoPath(), DBusConformance.echoInterface(), "Quiet");
 		quiet.setNoReply(true);
 		assert(first.send(quiet));
@@ -406,13 +402,13 @@ class DBusConformance {
 		told.appendString("told");
 		assert(second.send(signal));
 		DBusMessage heard = DBusConformance.expect(first, DBUS_MESSAGE_TYPE_SIGNAL, "Echoed", "u0000000000000003 'told'");
-		assert(heard.isSignal(DBusConformance.echoInterface(), "Echoed") && heard.sender().equals(second.uniqueName()) && heard.destination().isEmpty() && heard.noReply());
+		assert(heard.isSignal(DBusConformance.echoInterface(), "Echoed") && heard.sender() == second.uniqueName() && heard.destination().isEmpty() && heard.noReply());
 
 		/* A call nobody answers in time fails; its late reply is an ordinary message. */
 		DBusMessage slow = DBusMessage.methodCall(name, DBusConformance.echoPath(), DBusConformance.echoInterface(), "Slow");
 		Timer waited = Timer();
 		waited.start();
-		assert(first.exchange(slow, 300) == null && first.lastError().equals("org.freedesktop.DBus.Error.NoReply"));
+		assert(first.exchange(slow, 300) == null && first.lastError() == "org.freedesktop.DBus.Error.NoReply");
 		waited.stop();
 		assert(waited.elapsedMillis() >= 250.0f && waited.elapsedMillis() < 2000.0f);
 		DBusMessage late = DBusMessage.methodReturn(DBusConformance.expect(second, DBUS_MESSAGE_TYPE_METHOD_CALL, "Slow", ""));

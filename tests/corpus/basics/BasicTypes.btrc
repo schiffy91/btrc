@@ -19,7 +19,7 @@ int main() {
 
 	// String type
 	string s = "hello";
-	assert(s.len() == 5);
+	assert(s.length == 5);
 
 	// Char type
 	char c = 'A';

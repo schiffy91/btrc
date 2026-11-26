@@ -6,10 +6,8 @@
  * row; `--file PATH` conditions one whole file and prints its conditioned
  * text, or its error. */
 
-import Library.IO;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/generated/hosted_abi/Tables.btrc;
 import ../../../../src/compiler/btrc/syntax/Grammar.btrc;

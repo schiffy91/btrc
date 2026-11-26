@@ -1,7 +1,6 @@
 /* Pattern.anyMatches(Vector<string>, text) and the single-pattern matches both
  * positive and negative, plus the fnmatch '?' single-char wildcard. */
-import Library.Pattern;
-import Library.Vector;
+import Library.Core.Text.Glob;
 
 #include <assert.h>
 

@@ -1,6 +1,6 @@
 /* SOCKS establishes a stream to the origin. Its credentials belong only to
  * the proxy, and HTTP still uses origin-form after the tunnel is ready. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Net.HTTP.HTTPExchange;
 import Library.Net.HTTP.HTTPUrl;
 

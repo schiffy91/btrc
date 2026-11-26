@@ -1,4 +1,4 @@
-import Library.Audio.MacOS.MacOSAudioDevice;
+import Library.Media.Audio.MacOS.MacOSAudioDevice;
 
 #include <assert.h>
 

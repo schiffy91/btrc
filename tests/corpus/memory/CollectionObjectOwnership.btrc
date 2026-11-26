@@ -1,8 +1,4 @@
 /* Stdlib collections retain class elements they store. */
-import Library.List;
-import Library.Map;
-import Library.Set;
-import Library.Vector;
 
 #include <assert.h>
 

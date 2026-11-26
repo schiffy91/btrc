@@ -5,7 +5,7 @@
  * and a peer can be trusted by the line already in `known_hosts`. */
 
 import Library.Core.Bytes.Base64;
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Crypto.Hash.SHA256;

@@ -1,6 +1,5 @@
 /* Test stdlib random: Random class */
-import Library.Random;
-import Library.Vector;
+import Library.Core.Math.Random;
 
 #include <assert.h>
 #include "../../../src/stdlib/Random.btrc"
@@ -38,7 +37,7 @@ int main() {
 	// shuffle doesn't lose elements
 	Vector<int> deck = [1, 2, 3, 4, 5];
 	rng.shuffle(deck);
-	assert(deck.len == 5);
+	assert(deck.length == 5);
 	assert(deck.contains(1));
 	assert(deck.contains(2));
 	assert(deck.contains(3));

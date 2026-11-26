@@ -1,6 +1,6 @@
 /* RFC 8017 public-key verification. Every operand of the modular arithmetic
  * is public; these routines must never be used with a private exponent. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.Montgomery;
 import Library.Crypto.Primitives.SHA512;
 import Library.Crypto.Hash.SHA256;

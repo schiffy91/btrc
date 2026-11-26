@@ -1,11 +1,8 @@
-import Library.App;
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.IView;
-import Library.GUI.IWindow;
+import Library.UI.Native;
+import Library.Interop.Callback;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
 import Library.Testing;
-import Library.Timer;
-import Library.Vector;
 
 import ./Layout.btrc;
 import ./Picture.btrc;
@@ -109,25 +106,24 @@ class WindowClose implements IConformanceCase {
 		Expect.intEq((long long)log.transactions.length, 1LL, "the window manager's close asks the handler once");
 		var native = log.transactions.get(0);
 		Expect.isTrue(window.isOpen() && native.state() == WINDOW_CLOSE_AWAITING_DECISION, "the window stays open while the decision is pending");
-		Expect.isTrue(native.decide(WINDOW_CLOSE_DECISION_CANCEL, 1LL).state == WINDOW_CLOSE_CANCELLED);
+		Expect.isTrue(native.decide(WINDOW_CLOSE_DECISION_CANCEL, 1LL).data.Applied.state == WINDOW_CLOSE_CANCELLED);
 		turns.settle();
 		Expect.isTrue(window.isOpen(), "Cancel keeps the window");
-		var requested = window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST);
+		var transaction = window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST);
 		turns.settle();
-		var transaction = requested.transaction;
-		if (requested.kind != WINDOW_CLOSE_REQUEST_PENDING || transaction == null) { throw "a program's close request did not open a transaction"; }
-		Expect.isTrue(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST).transaction == transaction, "a second request joins the pending one");
+		if (transaction == null) { throw "a program's close request did not open a transaction"; }
+		Expect.isTrue(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST) == transaction, "a second request joins the pending one");
 		var saving = transaction.decide(WINDOW_CLOSE_DECISION_SAVE, 1LL);
-		Expect.isTrue(saving.state == WINDOW_CLOSE_SAVING && saving.attempt > 0LL);
+		Expect.isTrue(saving.tag == WindowCloseResult.Applied && saving.data.Applied.state == WINDOW_CLOSE_SAVING && saving.data.Applied.attempt > 0LL);
 		transaction.decide(WINDOW_CLOSE_DECISION_SAVE, 2LL);
-		Expect.isTrue(transaction.completeSave(saving.attempt + 1LL, 2LL, true, "").kind == WINDOW_CLOSE_OUTCOME_STALE_ATTEMPT);
-		Expect.isTrue(transaction.completeSave(saving.attempt, 1LL, true, "").kind == WINDOW_CLOSE_OUTCOME_STALE_REVISION, "a save of an older revision closes nothing");
+		Expect.isTrue(transaction.completeSave(saving.data.Applied.attempt + 1LL, 2LL, true, "").tag == WindowCloseResult.StaleAttempt);
+		Expect.isTrue(transaction.completeSave(saving.data.Applied.attempt, 1LL, true, "").tag == WindowCloseResult.StaleRevision, "a save of an older revision closes nothing");
 		Expect.isTrue(transaction.state() == WINDOW_CLOSE_AWAITING_DECISION && window.isOpen());
-		Expect.isTrue(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 2LL).state == WINDOW_CLOSE_CANCELLED);
-		Expect.isTrue(transaction.completeSave(saving.attempt, 2LL, true, "").kind == WINDOW_CLOSE_OUTCOME_NOT_PENDING);
+		Expect.isTrue(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 2LL).data.Applied.state == WINDOW_CLOSE_CANCELLED);
+		Expect.isTrue(transaction.completeSave(saving.data.Applied.attempt, 2LL, true, "").tag == WindowCloseResult.NotPending);
 		Expect.isTrue(window.isOpen());
 		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		Expect.isTrue(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST).kind == WINDOW_CLOSE_REQUEST_AUTHORIZED_NO_HANDLER, "with nobody to ask, the request is granted");
+		Expect.isTrue(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST) == null, "with nobody to ask, the request is granted");
 		turns.settle();
 		Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 		Expect.isFalse(window.isOpen());

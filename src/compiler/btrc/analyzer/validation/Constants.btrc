@@ -1,7 +1,5 @@
 /* Integral constant evaluation and enum constant contracts. */
 
-import Library.Map;
-
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Literals.btrc;
 import ../Models.btrc;
@@ -191,7 +189,7 @@ class ConstantValidator {
 			if (restrictEnum) { return self.invalidConstant(); }
 			Node declaration = self.state.analyzed.richEnumTable.get(expression.obj.name);
 			int variantIndex = 0;
-			while (variantIndex < declaration.variants().len) {
+			while (variantIndex < declaration.variants().length) {
 				if (declaration.variants().get(variantIndex).name == expression.field) {
 					return self.knownConstant(variantIndex);
 				}
@@ -271,7 +269,7 @@ class ConstantValidator {
 		bool previousKnown = true;
 		long long previous = -1;
 		int index = 0;
-		while (index < declaration.values().len) {
+		while (index < declaration.values().length) {
 			Node value = declaration.values().get(index);
 			SemanticIntegerConstant result = self.unknownConstant();
 			if (value.valueNode != null) {
@@ -298,7 +296,7 @@ class ConstantValidator {
 
 	public void validateProgramEnumValues(Node program) {
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (declaration.kind == NK_ENUM_DECL) {
 				self.validateEnumValues(declaration);

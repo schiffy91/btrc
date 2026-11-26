@@ -1,5 +1,4 @@
-import Library.FileSystem;
-import Library.JSON;
+import Library.System.FileSystem;
 
 import ./Check.btrc;
 

@@ -1,6 +1,6 @@
-import Library.Image;
-import Library.GUI.Raster;
-import Library.GUI.FreeType;
+import Library.Media.Image;
+import Library.UI.Fonts.Raster;
+import Library.UI.Fonts;
 
 #include <assert.h>
 

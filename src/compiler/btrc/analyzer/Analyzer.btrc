@@ -1,7 +1,5 @@
 /* Per-compilation semantic-analysis composition root. */
 
-import Library.Vector;
-
 import ../generated/ast/Node.btrc;
 import ../generated/hosted_abi/Tables.btrc;
 import ../frontend/Models.btrc;
@@ -63,7 +61,7 @@ class SemanticAnalyzer {
 		self.generics.discover(program);
 		while (true) {
 			Node expanded = self.selectReachedBodies(program, false);
-			if (expanded.declarations().len == 0) { break; }
+			if (expanded.declarations().length == 0) { break; }
 			self.generics.reopenInstances();
 			self.generics.discover(expanded);
 		}
@@ -75,7 +73,7 @@ class SemanticAnalyzer {
 		self.generics.closeExpressionGraph(program, hostedAbi);
 		while (true) {
 			Node expanded = self.selectReachedBodies(program, false);
-			if (expanded.declarations().len == 0) { break; }
+			if (expanded.declarations().length == 0) { break; }
 			self.generics.reopenInstances();
 			self.generics.discoverExpanded(expanded);
 			validator.validateExpanded(expanded);
@@ -129,7 +127,7 @@ class SemanticAnalyzer {
 		Map<Node, bool> proposed = reachability.unreachedBodies(program.declarations());
 		Map<Node, bool> selected = {};
 		for body in proposed.keys() { if (initial || previous.has(body)) { selected.put(body, true); } }
-		if (!initial && selected.len == previous.len) { return expanded; }
+		if (!initial && selected.length == previous.length) { return expanded; }
 		self.analysis.unreachedStdlibBodies = selected;
 		IValidationRecords? records = self.validationRecords;
 		if (records != null) { records.selectBodies(selected); }
@@ -167,10 +165,10 @@ class SemanticAnalyzer {
 		for declaration in program.declarations() {
 			if (declaration.kind != NK_PREPROCESSOR_DIRECTIVE || !NameValidator.unmodeledInclude(declaration.text)) { continue; }
 			int index = declaration.line - stdlibLineCount - 1;
-			if (index >= 0 && index < userLines.len) { files.put(userLines.get(index).sourceFile, true); }
+			if (index >= 0 && index < userLines.length) { files.put(userLines.get(index).sourceFile, true); }
 		}
-		if (files.len == 0) { return; }
-		for (int index = 0; index < userLines.len; index++) {
+		if (files.length == 0) { return; }
+		for (int index = 0; index < userLines.length; index++) {
 			if (files.has(userLines.get(index).sourceFile)) { self.analysis.unmodeledIncludeLines.put(stdlibLineCount + index + 1, true); }
 		}
 	}

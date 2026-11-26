@@ -1,7 +1,7 @@
-import Library.Audio.RealtimeAudio;
-import Library.Realtime.RealtimeClipPractice;
-import Library.Realtime.RealtimeClipTransport;
-import Library.Realtime.RealtimeClock;
+import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Transport.RealtimeClipPractice;
+import Library.Media.Transport.RealtimeClipTransport;
+import Library.Media.Realtime.RealtimeClock;
 
 #include <assert.h>
 
@@ -41,7 +41,7 @@ void provePlaybackAndOwnership() {
 	invokeBlock(process, program.context(), null, 0, firstBlock, 1, 2, 0ULL, 0ULL, 1ULL, (uint)AUDIO_BLOCK_OUTPUT_DISCONTINUITY);
 	assert(firstBlock[0] == 0.25f && firstBlock[1] == 0.5f);
 	RealtimeClipEventPoll activated = transport.pollEvent();
-	assert(activated.succeeded() && activated.hasEvent() && activated.value().kind() == REALTIME_CLIP_ACTIVATED && activated.value().token().equals(token));
+	assert(activated.succeeded() && activated.hasEvent() && activated.value().kind() == REALTIME_CLIP_ACTIVATED && activated.value().token() == token);
 	RealtimeClipClockOutcome firstClock = transport.clock(token);
 	assert(firstClock.succeeded() && firstClock.clock().state() == REALTIME_CLIP_PLAYING && firstClock.clock().frame() == 2LL && firstClock.clock().deviceFrame() == 2LL);
 

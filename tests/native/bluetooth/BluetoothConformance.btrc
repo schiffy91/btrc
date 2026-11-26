@@ -3,8 +3,7 @@
  * adapter or a channel fails by saying so instead of hanging or crashing.
  * The VM check (bluetooth-hid-loopback) covers what works with controllers. */
 
-import Library.Bluetooth;
-import Library.Bytes;
+import Library.Hardware.Bluetooth;
 
 import ./CounterPad.btrc;
 #include <assert.h>

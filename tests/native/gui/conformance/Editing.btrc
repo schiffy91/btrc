@@ -1,11 +1,10 @@
-import Library.Callback;
-import Library.GUI;
-import Library.GUI.ControlEvents;
-import Library.GUI.ISelect;
-import Library.GUI.ISlider;
-import Library.GUI.ITextField;
+import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.ITextField;
 import Library.Testing;
-import Library.Vector;
 
 import ./Controls.btrc;
 import ./Probe.btrc;

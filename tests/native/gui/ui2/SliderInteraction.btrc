@@ -1,10 +1,9 @@
-import Library.Callback;
-import Library.Vector;
-import Library.UI.Element;
-import Library.GUI.ControlEvents;
-import Library.GUI.ControlEventQueue;
-import Library.GUI.ISlider;
-import Library.GUI.SliderInteraction;
+import Library.Interop.Callback;
+import Library.UI.Canvas.Element;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ControlEventQueue;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.SliderInteraction;
 
 #include <assert.h>
 
@@ -29,10 +28,10 @@ void captureAdmissionChecks() {
 	assert(!slider.assistiveValue(1LL, 9.0) && slider.active() && slider.value() == 6.0 && queue.pendingCount() == 1);
 	slider.commitValue(7.0); assert(!slider.active());
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 2 && receiver.events.get(0).value == 6.0 && receiver.events.get(1).value == 7.0);
+	assert(receiver.events.length == 2 && receiver.events.get(0).value == 6.0 && receiver.events.get(1).value == 7.0);
 	assert(slider.begin(1LL)); slider.cancel(CONTROL_ORIGIN_USER, CONTROL_CANCEL_ESCAPE);
 	while (queue.dispatchOne()) {}
-	assert(credits.used() == 3 && receiver.events.len == 3);
+	assert(credits.used() == 3 && receiver.events.length == 3);
 	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && credits.used() == 0 && pool.available() == 8); queue.close();
 	/* A late terminal subscription cannot consume the held draft-only key.
 	 * Once that subscription fails, the original first preview still works. */
@@ -41,7 +40,7 @@ void captureAdmissionChecks() {
 	slider.onPreview(queue, target, receiver, scope); assert(slider.begin(1LL));
 	bool failed = false; try { slider.onCommit(queue, target, receiver, scope); } catch (string error) { failed = true; }
 	assert(failed && slider.active() && credits.used() == 2 && pool.available() == 2);
-	assert(slider.preview(3.0)); slider.commit(); assert(queue.dispatchOne() && receiver.events.len == 1 && !queue.dispatchOne());
+	assert(slider.preview(3.0)); slider.commit(); assert(queue.dispatchOne() && receiver.events.length == 1 && !queue.dispatchOne());
 	assert(slider.begin(1LL)); slider.commit(); assert(credits.used() == 1);
 	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && credits.used() == 0); queue.close();
 	/* Replacing an admitted intent preserves the queued first-to-final order. */
@@ -50,7 +49,7 @@ void captureAdmissionChecks() {
 	slider.onPreview(queue, target, receiver, scope); slider.onCommit(queue, target, receiver, scope); slider.onCancel(queue, target, receiver, scope);
 	assert(slider.begin(1LL) && slider.preview(4.0)); assert(slider.adjust(1LL, UI_RANGE_ADJUST_SMALL_INCREMENT, 1) && slider.value() == 1.0);
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 3 && receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && receiver.events.get(2).phase == CONTROL_PHASE_COMMIT);
+	assert(receiver.events.length == 3 && receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && receiver.events.get(2).phase == CONTROL_PHASE_COMMIT);
 	assert(receiver.events.get(0).context.interaction == receiver.events.get(1).context.interaction && receiver.events.get(2).context.interaction == receiver.events.get(1).context.interaction + 1LL);
 	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && credits.used() == 0); queue.close();
 	/* Zero-width promises consume metadata even with every numeric credit free. */
@@ -80,7 +79,7 @@ int main() {
 	slider.commit(); slider.commit();
 	assert(!slider.active() && queue.pendingCount() == 2);
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 2);
+	assert(receiver.events.length == 2);
 	assert(receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW && receiver.events.get(0).value == 4.0);
 	assert(receiver.events.get(1).phase == CONTROL_PHASE_COMMIT && receiver.events.get(1).value == 4.0);
 	assert(receiver.events.get(0).context.modelRevision == receiver.events.get(1).context.modelRevision);
@@ -91,18 +90,18 @@ int main() {
 	slider.cancel(CONTROL_ORIGIN_USER, CONTROL_CANCEL_ESCAPE);
 	assert(slider.value() == 4.0 && !slider.active()); slider.commit();
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 2 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL);
+	assert(receiver.events.length == 2 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL);
 	assert(receiver.events.get(1).value == 4.0 && receiver.events.get(1).cancelReason == CONTROL_CANCEL_ESCAPE && receiver.events.get(1).count == 0);
 	receiver.events.clear();
 	assert(slider.begin(1LL) && slider.preview(8.0));
 	assert(slider.setValue(4.0) && !slider.active()); slider.commit();
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 2 && receiver.events.get(1).context.origin == CONTROL_ORIGIN_MODEL);
+	assert(receiver.events.length == 2 && receiver.events.get(1).context.origin == CONTROL_ORIGIN_MODEL);
 	long long previousRevision = receiver.events.get(1).context.modelRevision;
 	receiver.events.clear();
 	assert(slider.begin(1LL)); slider.commit();
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 1 && receiver.events.get(0).context.modelRevision == previousRevision + 1LL);
+	assert(receiver.events.length == 1 && receiver.events.get(0).context.modelRevision == previousRevision + 1LL);
 	/* An occupied ordinary lane rejects preview without moving the model;
 	 * reserved terminals still settle both admitted interactions. */
 	receiver.events.clear();
@@ -110,7 +109,7 @@ int main() {
 	assert(slider.begin(1LL) && !slider.preview(9.0) && slider.value() == 5.0);
 	slider.cancel(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_CAPTURE_LOSS);
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 3 && receiver.events.get(2).phase == CONTROL_PHASE_CANCEL);
+	assert(receiver.events.length == 3 && receiver.events.get(2).phase == CONTROL_PHASE_CANCEL);
 	/* The release value survives a full preview lane without a model revision
 	 * or another interaction. Duplicate release cannot overwrite it. */
 	receiver.events.clear();
@@ -121,7 +120,7 @@ int main() {
 	slider.commitValue(8.5); slider.commitValue(2.0);
 	assert(slider.value() == 9.0 && !slider.active());
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 3);
+	assert(receiver.events.length == 3);
 	var firstTerminal = receiver.events.get(1); var finalTerminal = receiver.events.get(2);
 	assert(finalTerminal.phase == CONTROL_PHASE_COMMIT && finalTerminal.value == 9.0);
 	assert(finalTerminal.context.interaction == firstTerminal.context.interaction + 1LL);
@@ -134,7 +133,7 @@ int main() {
 	assert(slider.adjust(1LL, UI_RANGE_ADJUST_SMALL_INCREMENT, 1));
 	assert(slider.value() == 9007199254740992.0); // the exact product still receives the intent
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 1 && receiver.events.get(0).phase == CONTROL_PHASE_COMMIT);
+	assert(receiver.events.length == 1 && receiver.events.get(0).phase == CONTROL_PHASE_COMMIT);
 	assert(receiver.events.get(0).input == SLIDER_INPUT_RELATIVE_ADJUSTMENT);
 	assert(receiver.events.get(0).adjustment == UI_RANGE_ADJUST_SMALL_INCREMENT && receiver.events.get(0).count == 1);
 	var exact = UISemanticRange.horizontal("timeline", 9007199254740992LL, 9007199254741012LL, 9007199254740992LL);
@@ -145,7 +144,7 @@ int main() {
 	receiver.events.clear();
 	assert(slider.adjust(1LL, UI_RANGE_ADJUST_SMALL_INCREMENT, 3));
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 1 && receiver.events.get(0).count == 3);
+	assert(receiver.events.length == 1 && receiver.events.get(0).count == 3);
 	for (int index = 0; index < receiver.events.get(0).count; index++) {
 		adjusted = exact.adjustedValue(receiver.events.get(0).adjustment);
 		exact = UISemanticRange.horizontal("timeline", exact.minimum(), exact.maximum(), adjusted);
@@ -154,7 +153,7 @@ int main() {
 	receiver.events.clear();
 	assert(slider.assistiveValue(1LL, 9007199254741000.0));
 	while (queue.dispatchOne()) {}
-	assert(receiver.events.len == 1 && receiver.events.get(0).input == SLIDER_INPUT_ABSOLUTE_ASSISTIVE && receiver.events.get(0).count == 0);
+	assert(receiver.events.length == 1 && receiver.events.get(0).input == SLIDER_INPUT_ABSOLUTE_ASSISTIVE && receiver.events.get(0).count == 0);
 	receiver.events.clear();
 	assert(slider.setRange(7.0, 7.0, 0.0));
 	assert(!slider.begin(1LL) && !slider.adjust(1LL, UI_RANGE_ADJUST_MAXIMUM, 1) && !slider.assistiveValue(1LL, 7.0));

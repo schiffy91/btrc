@@ -8,7 +8,7 @@ int main() {
 	// double.toString() produces a leading-digit, dotted representation
 	string s = d.toString();
 	assert(s[0] == '2');
-	assert(s.len() > 3);
+	assert(s.length > 3);
 
 	// double arithmetic stays precise
 	double half = 1.0 / 2.0;

@@ -1,7 +1,7 @@
 /* Initial TLS 1.3 negotiation for a full, certificate-authenticated client.
  * This package-private state owns the negotiated ephemeral scalar and the exact
  * handshake transcript. Application bytes are never admitted in this phase. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Hash.SHA256;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.ECDH;

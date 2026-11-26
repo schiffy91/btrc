@@ -123,7 +123,7 @@ void warmMutexFieldCallbacks() {
 	try {
 		throw "warm mutex field try state";
 	} catch (string error) {
-		assert(error.equals("warm mutex field try state"));
+		assert(error == "warm mutex field try state");
 	}
 
 	/* Warm the nested guarded callbacks and destroyed-object tracking used by
@@ -133,7 +133,7 @@ void warmMutexFieldCallbacks() {
 		delete abandoned;
 		assert(false);
 	} catch (string error) {
-		assert(error.equals("mutex field constructor failure"));
+		assert(error == "mutex field constructor failure");
 	}
 
 	MutexFieldPayload value = new MutexFieldPayload();
@@ -236,7 +236,7 @@ int main() {
 		delete abandoned;
 		assert(false);
 	} catch (string error) {
-		abandonedCaught = error.equals("mutex field constructor failure");
+		abandonedCaught = error == "mutex field constructor failure";
 	}
 
 	/* Constructor unwind owns the partially initialized object and must run

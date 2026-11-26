@@ -2,15 +2,9 @@
 // stdlib (JSON, TOML, Regex, Map, Set, Vector, Strings, Timer, Math) so the
 // resolver, analyzer and lowering all have a realistic amount of imported
 // code to process. Its own logic is deliberately small.
-import Library.Timer;
-import Library.JSON;
-import Library.Map;
-import Library.Math;
-import Library.Regex;
-import Library.Set;
-import Library.Strings;
-import Library.TOML;
-import Library.Vector;
+import Library.Core.Text.Regex;
+import Library.Core.Text.Strings;
+import Library.Core.Data.TOML;
 
 class Inventory {
 	public Map<string, int> counts;
@@ -46,6 +40,6 @@ int main() {
 	print(name);
 	print(matched);
 	print(root);
-	print(config.length());
+	print(config.length);
 	return 0;
 }

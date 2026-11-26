@@ -27,7 +27,7 @@ class LexerInspectionCommand {
 			return 1;
 		}
 		int index = 0;
-		while (index < tokens.len) {
+		while (index < tokens.length) {
 			if (!self.output.writeChunk(tokens.get(index).repr(), true)) {
 				fprintf(stderr, "lex: error: cannot write standard output\n");
 				return 1;

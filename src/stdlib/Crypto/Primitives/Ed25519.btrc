@@ -9,7 +9,7 @@
  * `Edwards25519.multiply` adds and doubles for every bit and chooses with
  * masked swaps, so it does the same work for every scalar. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.Field25519;
 import Library.Crypto.Primitives.SHA512;

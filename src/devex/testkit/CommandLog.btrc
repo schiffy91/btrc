@@ -1,8 +1,6 @@
-import Library.FileSystem;
-import Library.JSON;
-import Library.IO;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ./Check.btrc;
 
@@ -34,7 +32,7 @@ class CommandLog {
 	class Vector<JSONValue> named(Vector<JSONValue> commands, string name) {
 		Vector<JSONValue> matches = [];
 		for command in commands {
-			if (command.at(0).asString().equals(name)) { matches.push(command); }
+			if (command.at(0).asString() == name) { matches.push(command); }
 		}
 		return matches;
 	}

@@ -1,10 +1,8 @@
 /* Method-level type parameters: Vector.mapTo<U> and a user generic method. */
-import Library.Vector;
-import Library.Strings;
 
 long intToLong(int x) { return (long)x + 100; }
 
-int strLen(string s) { return s.len(); }
+int strLen(string s) { return s.length; }
 
 class Holder<T> {
 	public T value;

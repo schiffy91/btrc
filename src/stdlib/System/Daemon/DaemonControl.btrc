@@ -83,14 +83,10 @@ class DaemonControlPaths {
 	class string defaultDirectory() {
 		if (Platform.isWindows()) {
 			var roots = ApplicationDirectories.resolveStandard();
-			switch (roots) {
-				case Ok(value): {
-					return PathTools.join(PathTools.join(value.stateRoot(), "btrc"), "daemons");
-				}
-				case Err(_): {
-					return "";
-				}
+			if (roots.ok()) {
+				return PathTools.join(PathTools.join(roots.value().stateRoot(), "btrc"), "daemons");
 			}
+			return "";
 		}
 		string home = Environment.get("HOME", "");
 		if (DaemonControlPaths.absolute(home)) {

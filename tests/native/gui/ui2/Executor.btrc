@@ -1,6 +1,6 @@
-import Library.Callback;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
 
 #include "UI2Probe.btrc"
 #include "UI2Events.btrc"
@@ -34,9 +34,7 @@ class UI2ExecutorChecks {
 	class void publications(IApplication application, IUI2Probe probe, int burst) {
 		assert(burst == 4095 || burst == 4096 || burst == 4097 || burst == 8193);
 		var events = UI2Events(); var scope = CallbackScope();
-		var created = application.createPublisher(16, events, scope);
-		assert(created.kind == APPLICATION_PUBLISHER_CREATED && created.publisher != null && created.registration != null);
-		var publisher = created.publisher;
+		var publisher = application.createPublisher(16, events, scope);
 		for (int index = 1; index <= burst; index++) {
 			PublishOutcome result = publisher.tryPublish(1LL, (long long)index, WORK_SUSPENSION_DEFER, 0LL, (long long)index);
 			int turns = 0;
@@ -46,8 +44,8 @@ class UI2ExecutorChecks {
 			}
 			assert(result == PUBLISH_ACCEPTED);
 		}
-		for (int turn = 0; turn < 10000 && events.publications.len < burst; turn++) { probe.drain(); }
-		assert(events.publications.len == burst);
+		for (int turn = 0; turn < 10000 && events.publications.length < burst; turn++) { probe.drain(); }
+		assert(events.publications.length == burst);
 		for (int index = 0; index < burst; index++) {
 			assert(events.publications.get(index).sequence == (long long)index + 1LL);
 			assert(events.publications.get(index).payload == (long long)index + 1LL);
@@ -60,15 +58,14 @@ class UI2ExecutorChecks {
 	 * suspended, one delivery on resume, and no replay on another resume. */
 	class void hosted(IApplication application) {
 		var host = UI2Host(); var scope = CallbackScope();
-		var attached = application.attachHost(host, scope);
-		assert(attached.kind == APPLICATION_HOST_ATTACHED && attached.attachment != null);
-		var attachment = attached.attachment;
+		var attachment = application.attachHost(host, scope);
 		attachment.transition(APPLICATION_ACTIVITY_SUSPENDED);
 		var cancelled = UI2Work(); var deferred = UI2Work(); var old = UI2Work(); var latest = UI2Work();
-		assert(application.schedule(cancelled, 0.0, WORK_SUSPENSION_CANCEL, 0LL).kind == SCHEDULE_CANCELLED);
-		assert(application.schedule(deferred, 0.0, WORK_SUSPENSION_DEFER, 0LL).kind == SCHEDULE_ACCEPTED);
-		assert(application.schedule(old, 0.0, WORK_SUSPENSION_REPLACE, 1LL).kind == SCHEDULE_ACCEPTED);
-		assert(application.schedule(latest, 0.0, WORK_SUSPENSION_REPLACE, 1LL).kind == SCHEDULE_REPLACED);
+		assert(application.schedule(cancelled, 0.0, WORK_SUSPENSION_CANCEL, 0LL) == null);
+		assert(application.schedule(deferred, 0.0, WORK_SUSPENSION_DEFER, 0LL) != null);
+		var oldReg = application.schedule(old, 0.0, WORK_SUSPENSION_REPLACE, 1LL);
+		assert(oldReg != null);
+		assert(application.schedule(latest, 0.0, WORK_SUSPENSION_REPLACE, 1LL) != null && oldReg != null && !oldReg.isOpen());
 		attachment.serviceTurn(); assert(cancelled.calls == 0 && deferred.calls == 0 && old.calls == 0 && latest.calls == 0);
 		attachment.transition(APPLICATION_ACTIVITY_ACTIVE);
 		for (int turn = 0; turn < 100 && latest.calls == 0; turn++) { attachment.serviceTurn(); }

@@ -1,7 +1,6 @@
 /* Vector<Class>.contains / indexOf use reference (__btrc_eq) semantics on
  * class instances. A pushed instance is found by identity; a distinct,
  * never-pushed instance is not (indexOf == -1). */
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>
@@ -33,7 +32,7 @@ int main() {
 	assert(!v.contains(other));
 	assert(v.indexOf(other) == -1);
 
-	assert(v.size() == 2);
+	assert(v.length == 2);
 
 	delete other;
 	v.free();

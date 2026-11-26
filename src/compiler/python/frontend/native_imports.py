@@ -1563,9 +1563,9 @@ class NativeDeclarationImporter:
         return arguments
 
     # The Library.Java binding whose JNI.h every generated Java adapter includes.
-    JAVA_RUNTIME_PACKAGES: ClassVar[tuple[str, ...]] = ("btrc_stdlib_java", "btrc_java_host")
-    # The Library.COM binding whose COM.h every generated COM adapter calls.
-    COM_RUNTIME_PACKAGE: ClassVar[str] = "btrc_stdlib_com"
+    JAVA_RUNTIME_PACKAGES: ClassVar[tuple[str, ...]] = ("btrc_stdlib_interop_java", "btrc_java_host")
+    # The Library.Interop.COM binding whose COM.h every generated COM adapter calls.
+    COM_RUNTIME_PACKAGE: ClassVar[str] = "btrc_stdlib_interop_com"
     JAVA_PRIMITIVES: ClassVar[Mapping[str, tuple[str, str]]] = {
         "jboolean": ("Z", "bool"),
         "jbyte": ("B", "signed char"),

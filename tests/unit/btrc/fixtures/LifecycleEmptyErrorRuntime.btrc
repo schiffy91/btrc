@@ -35,7 +35,7 @@ int main() {
 		delete owner;
 		assert(false);
 	} catch (string error) {
-		caughtEmpty = error.equals("");
+		caughtEmpty = error == "";
 	}
 
 	assert(caughtEmpty);

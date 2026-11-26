@@ -1,8 +1,8 @@
-import Library.GUI;
-import Library.GUI.IGrid;
-import Library.GUI.IStack;
-import Library.GUI.IView;
-import Library.Image;
+import Library.UI.Native;
+import Library.UI.Native.IGrid;
+import Library.UI.Native.IStack;
+import Library.UI.Native.IView;
+import Library.Media.Image;
 import Library.Testing;
 
 import ./Picture.btrc;

@@ -1,8 +1,6 @@
 // An inferred literal takes its type from its first element or entry; an
 // empty literal inside it takes its type from the literal, and a null entry
 // fits a value type that can hold null.
-import Library.Map;
-import Library.Vector;
 
 class Point {
 	public int x;
@@ -11,15 +9,15 @@ class Point {
 
 int main() {
 	var series = {"a": [1.5, 2.5], "b": []};
-	print(series.len);
-	print(series.get("a").len + series.get("b").len);
+	print(series.length);
+	print(series.get("a").length + series.get("b").length);
 
 	int total = 0;
-	for key, values in {"x": [1, 2, 3], "y": []} { total = total + values.len; }
+	for key, values in {"x": [1, 2, 3], "y": []} { total = total + values.length; }
 	print(total);
 
 	var labels = {"a": "x", "b": null};
-	print(labels.len);
+	print(labels.length);
 
 	var points = {"p": Point(3), "q": null};
 	print(points.get("p").x);

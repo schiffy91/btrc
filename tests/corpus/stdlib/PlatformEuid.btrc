@@ -1,7 +1,7 @@
 /* Platform euid / isRoot probes: Platform.euid() reads geteuid(), and
  * isRoot() is exactly euid()==0. Pid is also non-negative.
  * Deterministic relationships only — never asserts a specific uid. */
-import Library.Platform;
+import Library.System.Platform;
 
 #include <assert.h>
 
@@ -19,7 +19,7 @@ int main() {
 	// Static platform facts.
 	assert(Platform.isUnix());
 	assert(!Platform.isWindows());
-	assert(Platform.pathSeparator().equals("/"));
+	assert(Platform.pathSeparator() == "/");
 
 	print("PASS: test_stdlib_platform_euid");
 	return 0;

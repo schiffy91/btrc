@@ -15,9 +15,9 @@ int btrcAppleLoadTrustStore(const char *bundlePath, const char *certDirPath,
                             long long remainingMs, void **anchorsOut);
 
 /* The caller owns the returned body. A negative return is a transport error. */
-int btrcURLSessionRequest(char *method, char *url, char *headers, char *body, int length,
-                          int timeoutSeconds, int limit, char *proxyHost, int proxyPort, char *bundle, char **received, int *receivedLength);
+int btrcURLSessionRequest(const char *method, const char *url, const char *headers, const char *body, int length,
+                          int timeoutSeconds, int limit, const char *proxyHost, int proxyPort, const char *bundle, char **received, int *receivedLength);
 
-int btrcURLSessionRequestWithTrust(char *method, char *url, char *headers, char *body, int length,
-                                   int timeoutSeconds, int limit, char *proxyHost, int proxyPort,
-                                   char *bundle, char *certDir, char **received, int *receivedLength);
+int btrcURLSessionRequestWithTrust(const char *method, const char *url, const char *headers, const char *body, int length,
+                                   int timeoutSeconds, int limit, const char *proxyHost, int proxyPort,
+                                   const char *bundle, const char *certDir, char **received, int *receivedLength);

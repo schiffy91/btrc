@@ -1,6 +1,4 @@
 // Test Map iteration via .keys() and .values()
-import Library.Map;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -9,7 +7,7 @@ int main() {
 	Map<string, int> ages = {"alice": 30, "bob": 25, "carol": 35};
 
 	Vector<string> keys = ages.keys();
-	assert(keys.len == 3);
+	assert(keys.length == 3);
 
 	// Verify all expected keys are present
 	bool hasAlice = false;
@@ -28,7 +26,7 @@ int main() {
 
 	// ---- Map<string, int>: iterate values ----
 	Vector<int> vals = ages.values();
-	assert(vals.len == 3);
+	assert(vals.length == 3);
 
 	int total = 0;
 	for v in vals {

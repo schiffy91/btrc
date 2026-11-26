@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../analyzer/Expressions.btrc;
 import ../../analyzer/HostedAbi.btrc;
@@ -57,7 +55,7 @@ class CallableBoundaryContext {
 		Map<string, Node> snapshot = {};
 		Vector<string> names = self.typeParameters.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			snapshot.put(name, self.typeParameters.get(name));
 			index = index + 1;
@@ -84,7 +82,7 @@ class CallableBoundaryContext {
 
 	public bool declaresCallable(string name) {
 		int index = 0;
-		while (index < self.lexicalCallableDeclarations.len) {
+		while (index < self.lexicalCallableDeclarations.length) {
 			if (self.lexicalCallableDeclarations.get(index) == name) {
 				return true;
 			}
@@ -142,21 +140,21 @@ class CallableValueSemantics {
 		if (TypeComposition.nullableCollapsesReferenceLayer(resolved, false)) {
 			classDepth = classDepth - 1;
 		}
-		if (!resolved.isArray && classDepth <= 1 && (self.analysis.isClass(resolved.base) || (resolved.genericArgs().len > 0 && self.analysis.isGenericClass(resolved.base)))) {
+		if (!resolved.isArray && classDepth <= 1 && (self.analysis.isClass(resolved.base) || (resolved.genericArgs().length > 0 && self.analysis.isGenericClass(resolved.base)))) {
 			return true;
 		}
 		int mutexDepth = resolved.pointerDepth;
 		if (TypeComposition.nullableCollapsesReferenceLayer(resolved, true)) {
 			mutexDepth = mutexDepth - 1;
 		}
-		return !resolved.isArray && mutexDepth == 0 && resolved.base == "Mutex" && resolved.genericArgs().len == 1;
+		return !resolved.isArray && mutexDepth == 0 && resolved.base == "Mutex" && resolved.genericArgs().length == 1;
 	}
 
 	public bool managedReturnCallable(Node? typeExpr, CallableBoundaryContext context) {
 		Node? canonical = self.canonicalType(typeExpr, context);
 		if (canonical == null) { return false; }
 		Node callable = canonical;
-		return (callable.base == "__fn_ptr" || callable.base == "__realtime_fn_ptr") && callable.pointerDepth == 0 && !callable.isArray && callable.genericArgs().len > 0 && self.managedValueType(callable.genericArgs().get(0), context);
+		return (callable.base == "__fn_ptr" || callable.base == "__realtime_fn_ptr") && callable.pointerDepth == 0 && !callable.isArray && callable.genericArgs().length > 0 && self.managedValueType(callable.genericArgs().get(0), context);
 	}
 
 	public bool callableType(Node? typeExpr, CallableBoundaryContext context) {
@@ -225,7 +223,7 @@ class CallableValueSemantics {
 		Vector<string> captures = [];
 		Vector<string> names = LambdaFreeNames.of(lambda).keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			if (context.hasVariable(name) && self.resolvesLexically(name)) {
 				captures.push(name);
@@ -233,7 +231,7 @@ class CallableValueSemantics {
 			index = index + 1;
 		}
 		int sorted = 1;
-		while (sorted < captures.len) {
+		while (sorted < captures.length) {
 			string key = captures.get(sorted);
 			int insertion = sorted - 1;
 			while (insertion >= 0 && strcmp(captures.get(insertion), key) > 0) {
@@ -249,7 +247,7 @@ class CallableValueSemantics {
 	public bool expressionRequiresEnvironment(Node? expression, CallableBoundaryContext context) {
 		if (expression == null) { return false; }
 		if (expression.kind == NK_LAMBDA_EXPR) {
-			return self.captureNames(expression, context).len > 0;
+			return self.captureNames(expression, context).length > 0;
 		}
 		if (expression.kind == NK_IDENTIFIER) {
 			return context.hasEnvironment(expression.name);
@@ -271,10 +269,10 @@ class CallableValueSemantics {
 				Node? projectedReceiver = self.expressionType(expression.obj, context);
 				Node? projectedCanonical = self.canonicalType(projectedReceiver, context);
 				if (projectedCanonical != null && !projectedCanonical.isArray && projectedCanonical.pointerDepth <= 1) {
-					if ((projectedCanonical.base == "Array" || projectedCanonical.base == "List" || projectedCanonical.base == "Map" || projectedCanonical.base == "Set" || projectedCanonical.base == "Vector") && projectedCanonical.genericArgs().len > 0 && (expression.field == "len" || expression.field == "length" || expression.field == "size") && SemanticTypeSystem.genericMember(self.analysis, projectedCanonical.base, "len") != null) {
+					if ((projectedCanonical.base == "Array" || projectedCanonical.base == "List" || projectedCanonical.base == "Map" || projectedCanonical.base == "Set" || projectedCanonical.base == "Vector") && projectedCanonical.genericArgs().length > 0 && (expression.field == "len" || expression.field == "length" || expression.field == "size") && SemanticTypeSystem.genericMember(self.analysis, projectedCanonical.base, "len") != null) {
 						return false;
 					}
-					if ((projectedCanonical.base == "Bytes" || projectedCanonical.base == "StringBuilder") && projectedCanonical.genericArgs().len == 0 && expression.field == "length" && self.analysis.isClass(projectedCanonical.base) && self.analysis.classMember(projectedCanonical.base, "len") != null) {
+					if ((projectedCanonical.base == "Bytes" || projectedCanonical.base == "StringBuilder") && projectedCanonical.genericArgs().length == 0 && expression.field == "length" && self.analysis.isClass(projectedCanonical.base) && self.analysis.classMember(projectedCanonical.base, "len") != null) {
 						return false;
 					}
 				}
@@ -298,10 +296,10 @@ class CallableValueSemantics {
 		if (receiverType.pointerDepth != 0 || receiverType.isArray) {
 			return false;
 		}
-		if (receiverType.base == "Thread" && receiverType.genericArgs().len == 1) {
+		if (receiverType.base == "Thread" && receiverType.genericArgs().length == 1) {
 			return methodName == "join";
 		}
-		if (receiverType.base == "Mutex" && receiverType.genericArgs().len == 1) {
+		if (receiverType.base == "Mutex" && receiverType.genericArgs().length == 1) {
 			return methodName == "get" || methodName == "set" || methodName == "destroy";
 		}
 		return SemanticTypeSystem.isString(receiverType) && methodName != "length" && SemanticTypeSystem.stringMethodResult(methodName) != null;
@@ -322,10 +320,10 @@ class CallableValueSemantics {
 		Node? canonical = self.canonicalType(receiverType, context);
 		if (canonical == null) { return null; }
 		if (!canonical.isArray && canonical.pointerDepth <= 1) {
-			if ((canonical.base == "Array" || canonical.base == "List" || canonical.base == "Map" || canonical.base == "Set" || canonical.base == "Vector") && canonical.genericArgs().len > 0 && (expression.field == "len" || expression.field == "length" || expression.field == "size") && SemanticTypeSystem.genericMember(self.analysis, canonical.base, "len") != null) {
+			if ((canonical.base == "Array" || canonical.base == "List" || canonical.base == "Map" || canonical.base == "Set" || canonical.base == "Vector") && canonical.genericArgs().length > 0 && (expression.field == "len" || expression.field == "length" || expression.field == "size") && SemanticTypeSystem.genericMember(self.analysis, canonical.base, "len") != null) {
 				return null;
 			}
-			if ((canonical.base == "Bytes" || canonical.base == "StringBuilder") && canonical.genericArgs().len == 0 && expression.field == "length" && self.analysis.isClass(canonical.base) && self.analysis.classMember(canonical.base, "len") != null) {
+			if ((canonical.base == "Bytes" || canonical.base == "StringBuilder") && canonical.genericArgs().length == 0 && expression.field == "length" && self.analysis.isClass(canonical.base) && self.analysis.classMember(canonical.base, "len") != null) {
 				return null;
 			}
 		}
@@ -373,11 +371,11 @@ class CallableValueSemantics {
 		bool contains = false;
 		if (canonical.isArray) {
 			contains = self.typeContainsManagedSeen(self.arrayElement(canonical), context, active);
-		} else if (canonical.pointerDepth == 0 && (canonical.base == "Array" || canonical.base == "List" || canonical.base == "Set" || canonical.base == "Vector") && canonical.genericArgs().len == 1) {
+		} else if (canonical.pointerDepth == 0 && (canonical.base == "Array" || canonical.base == "List" || canonical.base == "Set" || canonical.base == "Vector") && canonical.genericArgs().length == 1) {
 			contains = self.typeContainsManagedSeen(canonical.genericArgs().get(0), context, active);
 		} else if (canonical.pointerDepth == 0 && (canonical.base == "Map" || canonical.base == "Tuple")) {
 			int index = 0;
-			while (!contains && index < canonical.genericArgs().len) {
+			while (!contains && index < canonical.genericArgs().length) {
 				contains = self.typeContainsManagedSeen(canonical.genericArgs().get(index), context, active);
 				index = index + 1;
 			}
@@ -386,7 +384,7 @@ class CallableValueSemantics {
 			if (declaration != null) {
 				Vector<Node> declarationFields = SemanticTypeSystem.recordFields(declaration);
 				int index = 0;
-				while (!contains && index < declarationFields.len) {
+				while (!contains && index < declarationFields.length) {
 					contains = self.typeContainsManagedSeen(declarationFields.get(index).type, context, active);
 					index = index + 1;
 				}
@@ -419,12 +417,12 @@ class CallableValueSemantics {
 			}
 			if (canonical.isArray) {
 				elementType = self.arrayElement(canonical);
-			} else if ((canonical.base == "Array" || canonical.base == "List" || canonical.base == "Set" || canonical.base == "Vector") && canonical.genericArgs().len == 1) {
+			} else if ((canonical.base == "Array" || canonical.base == "List" || canonical.base == "Set" || canonical.base == "Vector") && canonical.genericArgs().length == 1) {
 				elementType = canonical.genericArgs().get(0);
 			}
 			if (elementType != null) {
 				int index = 0;
-				while (index < value.elements().len) {
+				while (index < value.elements().length) {
 					if (self.valueRequiresEnvironment(elementType, value.elements().get(index), context)) {
 						return true;
 					}
@@ -434,7 +432,7 @@ class CallableValueSemantics {
 			}
 			if (canonical.base == "Tuple") {
 				int index = 0;
-				while (index < value.elements().len && index < canonical.genericArgs().len) {
+				while (index < value.elements().length && index < canonical.genericArgs().length) {
 					if (self.valueRequiresEnvironment(canonical.genericArgs().get(index), value.elements().get(index), context)) {
 						return true;
 					}
@@ -454,7 +452,7 @@ class CallableValueSemantics {
 		}
 		if (value.kind == NK_TUPLE_LITERAL && canonical.base == "Tuple") {
 			int index = 0;
-			while (index < value.elements().len && index < canonical.genericArgs().len) {
+			while (index < value.elements().length && index < canonical.genericArgs().length) {
 				if (self.valueRequiresEnvironment(canonical.genericArgs().get(index), value.elements().get(index), context)) {
 					return true;
 				}
@@ -462,9 +460,9 @@ class CallableValueSemantics {
 			}
 			return false;
 		}
-		if (value.kind == NK_MAP_LITERAL && canonical.base == "Map" && canonical.genericArgs().len == 2) {
+		if (value.kind == NK_MAP_LITERAL && canonical.base == "Map" && canonical.genericArgs().length == 2) {
 			int index = 0;
-			while (index < value.entries().len) {
+			while (index < value.entries().length) {
 				Node entry = value.entries().get(index);
 				if (self.valueRequiresEnvironment(canonical.genericArgs().get(0), entry.key, context) || self.valueRequiresEnvironment(canonical.genericArgs().get(1), entry.valueNode, context)) {
 					return true;
@@ -493,7 +491,7 @@ class CallableBoundaryPolicy {
 
 	public void rejectCapturedEnvironments(Vector<string> captures, Node site, CallableBoundaryContext context) {
 		int index = 0;
-		while (index < captures.len) {
+		while (index < captures.length) {
 			string capture = captures.get(index);
 			if (context.hasEnvironment(capture)) {
 				print(f"A lambda cannot capture an environment-bearing " + f"callable ({capture}); a closure value is required at " + f"{site.line}:{site.col}");
@@ -521,12 +519,12 @@ class CallableBoundaryPolicy {
 			}
 			if (canonical.isArray) {
 				elementType = self.values.arrayElement(canonical);
-			} else if ((canonical.base == "Array" || canonical.base == "List" || canonical.base == "Set" || canonical.base == "Vector") && canonical.genericArgs().len == 1) {
+			} else if ((canonical.base == "Array" || canonical.base == "List" || canonical.base == "Set" || canonical.base == "Vector") && canonical.genericArgs().length == 1) {
 				elementType = canonical.genericArgs().get(0);
 			}
 			if (elementType != null) {
 				int index = 0;
-				while (index < value.elements().len) {
+				while (index < value.elements().length) {
 					if (self.unsafeValue(elementType, value.elements().get(index), context)) {
 						return true;
 					}
@@ -536,7 +534,7 @@ class CallableBoundaryPolicy {
 			}
 			if (canonical.base == "Tuple") {
 				int index = 0;
-				while (index < value.elements().len && index < canonical.genericArgs().len) {
+				while (index < value.elements().length && index < canonical.genericArgs().length) {
 					if (self.unsafeValue(canonical.genericArgs().get(index), value.elements().get(index), context)) {
 						return true;
 					}
@@ -556,7 +554,7 @@ class CallableBoundaryPolicy {
 		}
 		if (value.kind == NK_TUPLE_LITERAL && canonical.base == "Tuple") {
 			int index = 0;
-			while (index < value.elements().len && index < canonical.genericArgs().len) {
+			while (index < value.elements().length && index < canonical.genericArgs().length) {
 				if (self.unsafeValue(canonical.genericArgs().get(index), value.elements().get(index), context)) {
 					return true;
 				}
@@ -564,9 +562,9 @@ class CallableBoundaryPolicy {
 			}
 			return false;
 		}
-		if (value.kind == NK_MAP_LITERAL && canonical.base == "Map" && canonical.genericArgs().len == 2) {
+		if (value.kind == NK_MAP_LITERAL && canonical.base == "Map" && canonical.genericArgs().length == 2) {
 			int index = 0;
-			while (index < value.entries().len) {
+			while (index < value.entries().length) {
 				Node entry = value.entries().get(index);
 				if (self.unsafeValue(canonical.genericArgs().get(0), entry.key, context) || self.unsafeValue(canonical.genericArgs().get(1), entry.valueNode, context)) {
 					return true;
@@ -665,21 +663,21 @@ class CallableBoundaryPolicy {
 	}
 
 	public void rejectUnsafeArguments(Node call, Vector<Node> parameters, CallableBoundaryContext context) {
-		if (parameters.len == 0) { return; }
+		if (parameters.length == 0) { return; }
 		Map<string, int> parameterIndices = {};
 		Vector<int> bound = [];
 		int index = 0;
-		while (index < parameters.len) {
+		while (index < parameters.length) {
 			parameterIndices.put(parameters.get(index).name, index);
 			bound.push(0);
 			index = index + 1;
 		}
 		int positional = 0;
 		index = 0;
-		while (index < call.args().len) {
+		while (index < call.args().length) {
 			int parameterIndex = positional;
 			string argumentName = "";
-			if (index < call.argNames().len) {
+			if (index < call.argNames().length) {
 				argumentName = call.argNames().get(index);
 			}
 			if (argumentName != "") {
@@ -690,14 +688,14 @@ class CallableBoundaryPolicy {
 			} else {
 				positional = positional + 1;
 			}
-			if (parameterIndex >= 0 && parameterIndex < parameters.len) {
+			if (parameterIndex >= 0 && parameterIndex < parameters.length) {
 				bound.set(parameterIndex, 1);
 				self.rejectUnsafeArgument(parameters.get(parameterIndex), call.args().get(index), context);
 			}
 			index = index + 1;
 		}
 		index = 0;
-		while (index < parameters.len) {
+		while (index < parameters.length) {
 			Node parameter = parameters.get(index);
 			if (bound.get(index) == 0 && parameter.default_ != null) {
 				self.rejectUnsafeArgument(parameter, parameter.default_, context);
@@ -862,7 +860,7 @@ class CallableValueLowerer {
 		Map<string, Node> copied = {};
 		Vector<string> names = variableTypes.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			string name = names.get(index);
 			copied.put(name, variableTypes.get(name));
 			index = index + 1;
@@ -884,13 +882,13 @@ class CallableValueLowerer {
 		CallableLambdaPlan plan = CallableLambdaPlan(lambda, identity, functionName, environmentName);
 		plan.depth = self.liftDepth;
 		plan.captures = self.values.captureNames(lambda, boundary);
-		plan.hasEnvironment = plan.captures.len > 0;
+		plan.hasEnvironment = plan.captures.length > 0;
 		self.boundaries.rejectCapturedEnvironments(plan.captures, lambda, boundary);
 		plan.bodyVariableTypes = self.copyVariableTypes(variableTypes);
 
 		Node signature = self.values.lambdaType(lambda, boundary);
 		plan.returnType = lambda.returnType;
-		if (plan.returnType == null && signature.genericArgs().len > 0) {
+		if (plan.returnType == null && signature.genericArgs().length > 0) {
 			plan.returnType = signature.genericArgs().get(0);
 		}
 		if (plan.returnType != null) {
@@ -902,7 +900,7 @@ class CallableValueLowerer {
 		plan.liftedFunction.returnType = plan.returnCType;
 		plan.liftedFunction.isStatic = true;
 		int parameterIndex = 0;
-		while (parameterIndex < lambda.params().len) {
+		while (parameterIndex < lambda.params().length) {
 			Node parameter = lambda.params().get(parameterIndex);
 			plan.liftedFunction.params.push(self.cTypes.lowerParameter(parameter));
 			if (parameter.type != null) {
@@ -914,7 +912,7 @@ class CallableValueLowerer {
 			plan.liftedFunction.params.push(IRParam("void*", "__btrc_env"));
 			plan.environmentDefinition.name = environmentName;
 			int captureIndex = 0;
-			while (captureIndex < plan.captures.len) {
+			while (captureIndex < plan.captures.length) {
 				string capture = plan.captures.get(captureIndex);
 				Node captureType = self.concreteType(variableTypes.get(capture));
 				IRStructField field = IRStructField(self.concreteCType(variableTypes.get(capture)), self.hostedAbi.lexicalBindingCName(capture, false));
@@ -927,7 +925,7 @@ class CallableValueLowerer {
 			IRNode environment = IRNode.cast("struct " + environmentName + "*", IRNode.variable("__btrc_env"));
 			plan.bodyPrefix.push(IRNode.variableDeclaration("struct " + environmentName + "*", "__env", environment));
 			captureIndex = 0;
-			while (captureIndex < plan.captures.len) {
+			while (captureIndex < plan.captures.length) {
 				string capture = plan.captures.get(captureIndex);
 				Node captureType = self.concreteType(variableTypes.get(capture));
 				IRNode field = IRNode.fieldAccess(IRNode.variable("__env"), self.hostedAbi.lexicalBindingCName(capture, false), true);
@@ -950,7 +948,7 @@ class CallableValueLowerer {
 		plan.environmentStorage = "__" + variable + "_env";
 		plan.statements.push(IRNode.variableDeclaration("struct " + lambda.environmentName, plan.environmentStorage, null));
 		int captureIndex = 0;
-		while (captureIndex < lambda.captures.len) {
+		while (captureIndex < lambda.captures.length) {
 			string capture = lambda.captures.get(captureIndex);
 			IRNode target = IRNode.fieldAccess(IRNode.variable(plan.environmentStorage), self.hostedAbi.lexicalBindingCName(capture, false), false);
 			plan.statements.push(IRNode.assignment(target, IRNode.variable(self.context.sourceCName(capture))));
@@ -960,7 +958,7 @@ class CallableValueLowerer {
 	}
 
 	public CallableInvocationEnvironment prepareInvocationEnvironment(CallableLambdaPlan lambda, Vector<IRNode> captureValues) {
-		if (captureValues.len != lambda.captures.len) {
+		if (captureValues.length != lambda.captures.length) {
 			print("internal compiler error: immediate lambda capture plan is incomplete");
 			exit(1);
 		}
@@ -971,7 +969,7 @@ class CallableValueLowerer {
 		invocation.declarations.push(declaration);
 		self.context.recordLocal(declaration);
 		int captureIndex = 0;
-		while (captureIndex < lambda.captures.len) {
+		while (captureIndex < lambda.captures.length) {
 			string capture = lambda.captures.get(captureIndex);
 			invocation.prefix.push(IRNode.binary(IRNode.fieldAccess(IRNode.variable(environmentStorage), self.hostedAbi.lexicalBindingCName(capture, false), false), "=", captureValues.get(captureIndex)));
 			captureIndex = captureIndex + 1;
@@ -999,11 +997,11 @@ class CallableValueLowerer {
 		self.context.localDefinitions.put(plan.wrapperName, true);
 		plan.depth = self.liftDepth;
 		plan.captures = self.values.captureNames(lambda, boundary);
-		plan.hasEnvironment = plan.captures.len > 0;
+		plan.hasEnvironment = plan.captures.length > 0;
 		self.boundaries.rejectCapturedEnvironments(plan.captures, lambda, boundary);
 		plan.bodyVariableTypes = self.copyVariableTypes(variableTypes);
 		int parameterIndex = 0;
-		while (parameterIndex < lambda.params().len) {
+		while (parameterIndex < lambda.params().length) {
 			Node parameter = lambda.params().get(parameterIndex);
 			if (parameter.type != null) {
 				plan.bodyVariableTypes.put(parameter.name, parameter.type);
@@ -1012,7 +1010,7 @@ class CallableValueLowerer {
 		}
 		Node signature = self.values.lambdaType(lambda, boundary);
 		plan.returnType = lambda.returnType;
-		if (plan.returnType == null && signature.genericArgs().len > 0) {
+		if (plan.returnType == null && signature.genericArgs().length > 0) {
 			plan.returnType = signature.genericArgs().get(0);
 		}
 		if (plan.returnType != null) {
@@ -1027,7 +1025,7 @@ class CallableValueLowerer {
 		if (plan.hasEnvironment) {
 			plan.environmentDefinition.name = plan.environmentName;
 			int captureIndex = 0;
-			while (captureIndex < plan.captures.len) {
+			while (captureIndex < plan.captures.length) {
 				string capture = plan.captures.get(captureIndex);
 				Node captureType = self.concreteType(variableTypes.get(capture));
 				IRStructField field = IRStructField(self.concreteCType(variableTypes.get(capture)), self.hostedAbi.lexicalBindingCName(capture, false));
@@ -1039,7 +1037,7 @@ class CallableValueLowerer {
 			string environmentType = plan.environmentName + "*";
 			plan.bodyPrefix.push(IRNode.variableDeclaration(environmentType, "__env", IRNode.cast(environmentType, IRNode.variable("__arg"))));
 			captureIndex = 0;
-			while (captureIndex < plan.captures.len) {
+			while (captureIndex < plan.captures.length) {
 				string capture = plan.captures.get(captureIndex);
 				Node captureType = self.concreteType(variableTypes.get(capture));
 				IRNode field = IRNode.fieldAccess(IRNode.variable("__env"), self.hostedAbi.lexicalBindingCName(capture, false), true);
@@ -1078,7 +1076,7 @@ class CallableValueLowerer {
 			IRNode allocation = IRNode.cast(plan.environmentName + "*", IRNode.call("__btrc_safe_realloc", allocationArguments));
 			sequence.push(IRNode.binary(IRNode.variable(environmentStorage), "=", allocation));
 			int captureIndex = 0;
-			while (captureIndex < plan.captures.len) {
+			while (captureIndex < plan.captures.length) {
 				string capture = plan.captures.get(captureIndex);
 				IRNode target = IRNode.fieldAccess(IRNode.variable(environmentStorage), self.hostedAbi.lexicalBindingCName(capture, false), true);
 				sequence.push(IRNode.binary(target, "=", IRNode.variable(self.context.sourceCName(capture))));
@@ -1103,11 +1101,11 @@ class CallableValueLowerer {
 	public Vector<CallableLambdaPlan> takePendingLambdas() {
 		Vector<CallableLambdaPlan> pending = [];
 		int index = 0;
-		while (index < self.pendingLambdas.len) {
+		while (index < self.pendingLambdas.length) {
 			pending.push(self.pendingLambdas.get(index));
 			index = index + 1;
 		}
-		while (self.pendingLambdas.len > 0) {
+		while (self.pendingLambdas.length > 0) {
 			self.pendingLambdas.pop();
 		}
 		return pending;
@@ -1116,11 +1114,11 @@ class CallableValueLowerer {
 	public Vector<CallableSpawnPlan> takePendingSpawns() {
 		Vector<CallableSpawnPlan> pending = [];
 		int index = 0;
-		while (index < self.pendingSpawns.len) {
+		while (index < self.pendingSpawns.length) {
 			pending.push(self.pendingSpawns.get(index));
 			index = index + 1;
 		}
-		while (self.pendingSpawns.len > 0) {
+		while (self.pendingSpawns.length > 0) {
 			self.pendingSpawns.pop();
 		}
 		return pending;
@@ -1133,12 +1131,12 @@ class CallableValueLowerer {
 		}
 		Vector<IRNode> body = [];
 		int index = 0;
-		while (index < plan.bodyPrefix.len) {
+		while (index < plan.bodyPrefix.length) {
 			body.push(plan.bodyPrefix.get(index));
 			index = index + 1;
 		}
 		index = 0;
-		while (index < loweredBody.stmts().len) {
+		while (index < loweredBody.stmts().length) {
 			body.push(loweredBody.stmts().get(index));
 			index = index + 1;
 		}
@@ -1149,7 +1147,7 @@ class CallableValueLowerer {
          * definition order. */
 		IRFunctionDecl prototype = IRFunctionDecl(plan.liftedFunction.name, plan.liftedFunction.returnType, plan.liftedFunction.isStatic);
 		int parameterIndex = 0;
-		while (parameterIndex < plan.liftedFunction.params.len) {
+		while (parameterIndex < plan.liftedFunction.params.length) {
 			prototype.params.push(self.cTypes.copyParameter(plan.liftedFunction.params.get(parameterIndex)));
 			parameterIndex = parameterIndex + 1;
 		}
@@ -1165,17 +1163,17 @@ class CallableValueLowerer {
 		}
 		Vector<IRNode> body = [];
 		int index = 0;
-		while (index < plan.bodyPrefix.len) {
+		while (index < plan.bodyPrefix.length) {
 			body.push(plan.bodyPrefix.get(index));
 			index = index + 1;
 		}
 		Vector<IRNode> rewritten = self.concurrency.rewriteThreadStatements(loweredBody.stmts(), plan.returnType);
 		index = 0;
-		while (index < rewritten.len) {
+		while (index < rewritten.length) {
 			body.push(rewritten.get(index));
 			index = index + 1;
 		}
-		if (body.len == 0 || body.get(body.len - 1).kind != IRK_RETURN) {
+		if (body.length == 0 || body.get(body.length - 1).kind != IRK_RETURN) {
 			body.push(IRNode.returnStatement(IRNode.literal("NULL")));
 		}
 		plan.wrapper.body = IRNode.block(body);
@@ -1192,7 +1190,7 @@ class CallableValueLowerer {
 	public void placeLifted(IRModule module) {
 		Vector<CallableLambdaPlan> lambdas = [];
 		for plan in self.liftedLambdas {
-			int at = lambdas.len;
+			int at = lambdas.length;
 			while (at > 0 && self.liftedBefore(plan.depth, plan.identity, lambdas.get(at - 1).depth, lambdas.get(at - 1).identity)) { at = at - 1; }
 			lambdas.insert(at, plan);
 		}
@@ -1202,13 +1200,13 @@ class CallableValueLowerer {
 		}
 		Vector<CallableSpawnPlan> spawns = [];
 		for plan in self.liftedSpawns {
-			int at = spawns.len;
+			int at = spawns.length;
 			while (at > 0 && self.liftedBefore(plan.depth, plan.identity, spawns.get(at - 1).depth, spawns.get(at - 1).identity)) { at = at - 1; }
 			spawns.insert(at, plan);
 		}
 		for plan in spawns { module.functions.push(plan.wrapper); }
-		while (self.liftedLambdas.len > 0) { self.liftedLambdas.pop(); }
-		while (self.liftedSpawns.len > 0) { self.liftedSpawns.pop(); }
+		while (self.liftedLambdas.length > 0) { self.liftedLambdas.pop(); }
+		while (self.liftedSpawns.length > 0) { self.liftedSpawns.pop(); }
 	}
 
 	private bool liftedBefore(int depth, int identity, int otherDepth, int otherIdentity) {

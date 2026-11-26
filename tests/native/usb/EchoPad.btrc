@@ -1,8 +1,7 @@
 /* The emulated device the USB tests plug in. */
 
-import Library.Bytes;
-import Library.USB.USBDescriptors;
-import Library.USB.USBVirtualDevice;
+import Library.Hardware.USB.USBDescriptors;
+import Library.Hardware.USB.USBVirtualDevice;
 
 /* A vendor-defined HID device: it keeps one feature report, and answers each
  * packet written to endpoint 1 with one packet that counts and echoes it. */
@@ -26,23 +25,23 @@ class EchoPad implements IUSBFunction {
 		return descriptor;
 	}
 
-	class USBDeviceDescription description() { return USBDeviceDescription(0x1209, 0x0001, 0x0100).named("btrc", "Echo Pad", "ECHO0001").add(USBInterface(0, 3, 0, 0).hid(EchoPad.reportDescriptor().length()).endpoint(USBEndpoint(0x81, USB_TRANSFER_INTERRUPT, 64, 1)).endpoint(USBEndpoint(0x01, USB_TRANSFER_INTERRUPT, 64, 1))); }
+	class USBDeviceDescription description() { return USBDeviceDescription(0x1209, 0x0001, 0x0100).named("btrc", "Echo Pad", "ECHO0001").add(USBInterface(0, 3, 0, 0).hid(EchoPad.reportDescriptor().length).endpoint(USBEndpoint(0x81, USB_TRANSFER_INTERRUPT, 64, 1)).endpoint(USBEndpoint(0x01, USB_TRANSFER_INTERRUPT, 64, 1))); }
 
 	public int control(USBSetup setup, Bytes data) {
 		if (setup.scope() == USB_REQUEST_STANDARD && setup.request == USB_REQUEST_GET_DESCRIPTOR && (setup.value >> 8) == USB_DESCRIPTOR_HID_REPORT) {
 			Bytes descriptor = EchoPad.reportDescriptor();
 			data.appendBytes(descriptor);
-			return descriptor.length();
+			return descriptor.length;
 		}
 		if (setup.scope() != USB_REQUEST_CLASS) { return USB_CONTROL_STALL; }
 		/* HID SET_REPORT and GET_REPORT for the feature report. */
 		if (setup.request == 0x09 && (setup.value >> 8) == 3) {
-			self.feature = data.slice(0, data.length());
-			return data.length();
+			self.feature = data.slice(0, data.length);
+			return data.length;
 		}
 		if (setup.request == 0x01 && (setup.value >> 8) == 3) {
 			data.appendBytes(self.feature);
-			return self.feature.length();
+			return self.feature.length;
 		}
 		if (setup.request == 0x0A) { return 0; }
 		return USB_CONTROL_STALL;
@@ -58,7 +57,7 @@ class EchoPad implements IUSBFunction {
 
 	public void consume(int endpoint, Bytes packet) {
 		if (endpoint != 0x01) { return; }
-		self.echo = packet.slice(0, packet.length());
+		self.echo = packet.slice(0, packet.length);
 		self.count++;
 		self.due++;
 	}

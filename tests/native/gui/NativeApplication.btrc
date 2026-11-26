@@ -1,11 +1,11 @@
-import Library.GUI.MacOS.MacOSViewState;
-import Library.Callback;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IView;
-import Library.GUI.MacOS.MacOSApplication;
-import Library.GUI.MacOS.MacOSContainer;
-import Library.GUI.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IView;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSContainer;
+import Library.UI.Native.MacOS.MacOSView;
 
 #include <assert.h>
 #include <string.h>
@@ -62,7 +62,7 @@ class QuitOnTimer implements IAppKitDelayedWork {
 		try { self._application.run(); } catch (string error) { rejected = true; }
 		assert(rejected);
 		rejected = false;
-		try { var duplicate = MacOSApplication(); duplicate.run(); } catch (string error) { rejected = error.equals("Native delegate slot is already occupied"); }
+		try { var duplicate = MacOSApplication(); duplicate.run(); } catch (string error) { rejected = error == "Native delegate slot is already occupied"; }
 		assert(rejected && ApplicationProbe.hasDelegate());
 		rejected = false;
 		try { self._application.close(); } catch (string error) { rejected = true; }
@@ -170,7 +170,7 @@ void verifyStuckShutdown() {
 	application.requestQuit();
 	string failure = "";
 	try { application.run(); } catch (string error) { failure = error; }
-	assert(failure.equals("Native subtree shutdown did not complete"));
+	assert(failure == "Native subtree shutdown did not complete");
 	assert(!application.isRunning() && !child.isOpen() && ApplicationProbe.liveViews() == 1L);
 	assert(application.pollClose() == CALLBACK_CANCELLATION_PENDING && ApplicationProbe.liveViews() == 1L);
 	holdClose = false;
@@ -223,7 +223,7 @@ int main(int argc, char** argv) {
 	else if (cancelledWork) {
 		for (int index = 0; index < 4; index++) { application.post(ScheduledWork(application, window, 0)); }
 		rejected = false;
-		try { application.post(ScheduledWork(application, window, 0)); } catch (string error) { rejected = error.equals("Application work capacity exceeded"); }
+		try { application.post(ScheduledWork(application, window, 0)); } catch (string error) { rejected = error == "Application work capacity exceeded"; }
 		assert(rejected && workDestroyed == 1 && workDelivered == 0);
 		rejected = false;
 		try { application.close(); } catch (string error) { rejected = true; }
@@ -237,7 +237,7 @@ int main(int argc, char** argv) {
 	else { NSTimer.scheduledTimerWithTimeInterval(0.02, false, QuitOnTimer(application, window, child, strcmp(argv[1], "native") == 0 || nativePending, nativePending), timers); }
 	bool workFailure = false;
 	try { application.run(); } catch (string error) {
-		if (!failedWork || !error.equals(emptyFailure ? "" : "Expected application work failure")) { throw error; }
+		if (!failedWork || error != (emptyFailure ? "" : "Expected application work failure")) { throw error; }
 		workFailure = true;
 	}
 	assert(workFailure == failedWork);

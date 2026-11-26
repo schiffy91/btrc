@@ -1,6 +1,5 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.ControlEventQueue;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEventQueue;
 
 #include <assert.h>
 #include <stdio.h>
@@ -71,7 +70,7 @@ class HeldChecks {
 		assert(!first.publishCaptured(HeldSnapshot(97), 1LL, 2LL, 0LL));
 		assert(queue.dispatchOne() && queue.normalCount() == 0 && queue.heldCount() == 0 && queue.canCapture(1));
 		assert(queue.dispatchOne() && !queue.dispatchOne());
-		assert(receiver.values.len == 3 && receiver.values.get(0) == 1 && receiver.values.get(1) == 2 && receiver.values.get(2) == 3);
+		assert(receiver.values.length == 3 && receiver.values.get(0) == 1 && receiver.values.get(1) == 2 && receiver.values.get(2) == 3);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && pool.available() == 2); queue.close();
 	}
 
@@ -97,7 +96,7 @@ class HeldChecks {
 		bool refused = false; try { preparation.retire(); } catch (string error) { refused = true; }
 		assert(refused && preparation.isOpen() && queue.heldCount() == 2);
 		while (queue.dispatchOne()) {}
-		assert(receiver.values.len == 4 && receiver.values.get(0) == 1 && receiver.values.get(1) == 3 && receiver.values.get(2) == 4 && receiver.values.get(3) == 6);
+		assert(receiver.values.length == 4 && receiver.values.get(0) == 1 && receiver.values.get(1) == 3 && receiver.values.get(2) == 4 && receiver.values.get(3) == 6);
 		assert(queue.retired(CONTROL_EVENT_SUPERSEDED) == 2LL && !preparation.isOpen());
 		preparation.retire(); assert(queue.normalCount() == 0 && queue.heldCount() == 0);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); queue.close();
@@ -118,7 +117,7 @@ class HeldChecks {
 		assert(model.setValue(40) && model.value == 40 && queue.heldCount() == 1);
 		assert(!model.setValue(50) && model.value == 40 && queue.heldCount() == 1);
 		while (queue.dispatchOne()) {}
-		assert(receiver.values.len == 2 && receiver.values.get(0) == 1 && receiver.values.get(1) == 40);
+		assert(receiver.values.length == 2 && receiver.values.get(0) == 1 && receiver.values.get(1) == 40);
 		assert(model.setValue(60) && queue.normalCount() == 1 && queue.preparedCount() == 0 && queue.heldCount() == 0);
 		assert(queue.dispatchOne() && receiver.values.get(2) == 60);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); queue.close();
@@ -134,7 +133,7 @@ class HeldChecks {
 		assert(channel.publishPrepared(HeldSnapshot(20), 1LL, 1LL, 1LL, preparation));
 		assert(!preparation.isOpen() && queue.preparedCount() == 0 && queue.heldCount() == 0 && queue.normalCount() == 1);
 		assert(queue.retired(CONTROL_EVENT_SUPERSEDED) == (retireOriginal ? 0LL : 1LL));
-		assert(queue.dispatchOne() && receiver.values.get(receiver.values.len - 1) == 20);
+		assert(queue.dispatchOne() && receiver.values.get(receiver.values.length - 1) == 20);
 		bool refused = false; try { channel.publishPrepared(HeldSnapshot(30), 1LL, 1LL, 1LL, preparation); } catch (string error) { refused = true; }
 		assert(refused && queue.preparedCount() == 0 && queue.pendingCount() == 0);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); queue.close();
@@ -151,7 +150,7 @@ class HeldChecks {
 		if (closeQueue) { queue.close(); } else { assert(channel.cancel() == CALLBACK_CANCELLATION_COMPLETE); }
 		assert(!queued.isOpen() && !unused.isOpen() && queue.heldCount() == 0 && queue.preparedCount() == 0 && queue.normalCount() == 0 && queue.pendingCount() == 0);
 		queued.retire(); unused.retire(); queue.close();
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && pool.available() == 1 && receiver.values.len == 0);
+		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && pool.available() == 1 && receiver.values.length == 0);
 	}
 
 	class void preparedHeldReplacement() {
@@ -171,7 +170,7 @@ class HeldChecks {
 		var available = channel.prepareSnapshot(); assert(available != null);
 		while (queue.dispatchOne()) {}
 		assert(!original.isOpen() && available.isOpen() && queue.preparedCount() == 1 && queue.heldCount() == 0);
-		assert(receiver.values.len == 2 && receiver.values.get(0) == 10 && receiver.values.get(1) == 30);
+		assert(receiver.values.length == 2 && receiver.values.get(0) == 10 && receiver.values.get(1) == 30);
 		assert(queue.retired(CONTROL_EVENT_SUPERSEDED) == 1LL);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && !available.isOpen() && queue.preparedCount() == 0); queue.close();
 	}
@@ -193,7 +192,7 @@ class HeldChecks {
 		refused = false; try { first.publishPrepared(HeldSnapshot(3), 1LL, 1LL, 1LL, preparation); } catch (string error) { refused = true; }
 		assert(refused && fresh.isOpen() && destination.preparedCount() == 1);
 		assert(first.publishPrepared(HeldSnapshot(4), 1LL, 1LL, 1LL, fresh));
-		assert(destination.dispatchOne() && receiver.values.len == 1 && receiver.values.get(0) == 4);
+		assert(destination.dispatchOne() && receiver.values.length == 1 && receiver.values.get(0) == 4);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && pool.available() == 3); queue.close(); destination.close();
 	}
 
@@ -207,8 +206,8 @@ class HeldChecks {
 		if (!wakeFailure) { assert(queue.dispatchOne()); receiver.fail = true; }
 		bool failed = false; try { queue.dispatchOne(); } catch (string error) { failed = true; }
 		assert(failed);
-		if (wakeFailure) { assert(queue.heldCount() == 1 && queue.normalCount() == 1 && receiver.values.len == 0); }
-		else { assert(queue.heldCount() == 0 && queue.normalCount() == 0 && queue.retired(CONTROL_EVENT_FAILED) == 1LL && receiver.values.len == 2); }
+		if (wakeFailure) { assert(queue.heldCount() == 1 && queue.normalCount() == 1 && receiver.values.length == 0); }
+		else { assert(queue.heldCount() == 0 && queue.normalCount() == 0 && queue.retired(CONTROL_EVENT_FAILED) == 1LL && receiver.values.length == 2); }
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && queue.heldCount() == 0 && queue.normalCount() == 0 && pool.available() == 1); queue.close();
 	}
 
@@ -221,7 +220,7 @@ class HeldChecks {
 		assert(channel.publishCaptured(HeldSnapshot(20), 1LL, 1LL, 1LL));
 		assert(!channel.publishCaptured(HeldSnapshot(30), 1LL, 2LL, 1LL));
 		assert(queue.heldCount() == 0 && queue.preparedCount() == 0 && queue.normalCount() == 1);
-		assert(queue.dispatchOne() && receiver.values.len == 1 && receiver.values.get(0) == 20);
+		assert(queue.dispatchOne() && receiver.values.length == 1 && receiver.values.get(0) == 20);
 		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); queue.close();
 	}
 }

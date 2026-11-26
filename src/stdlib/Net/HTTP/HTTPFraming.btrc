@@ -4,7 +4,7 @@
  * payload bytes are involved, so embedded NULs cannot truncate framing scans.
  * Sentinel returns are consistent: -1 means incomplete/absent, -2 malformed.
  */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 

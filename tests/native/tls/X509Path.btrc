@@ -1,6 +1,4 @@
-import Library.Bytes;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ./X509Certificate.btrc;
 import ./X509PeerName.btrc;
@@ -29,7 +27,7 @@ int main(int argc, char** argv) {
 	string reference = Strings.copy(argv[1]);
 	var name = X509PeerName.dns(reference);
 	if (reference.startsWith("ip:")) {
-		var address = Bytes.fromHex(reference.substring(3, reference.len() - 3));
+		var address = Bytes.fromHex(reference.substring(3, reference.length - 3));
 		if (address == null) { return 2; }
 		name = X509PeerName.ip(address);
 	}
@@ -49,5 +47,5 @@ int main(int argc, char** argv) {
 		else { intermediates.push(cert); }
 	}
 	if (leaf == null || name == null) { return 1; }
-	return X509ServerPath.verify(leaf, intermediates, anchors, name, at, rejected.len > 0 ? rejected : null) ? 0 : 1;
+	return X509ServerPath.verify(leaf, intermediates, anchors, name, at, rejected.length > 0 ? rejected : null) ? 0 : 1;
 }

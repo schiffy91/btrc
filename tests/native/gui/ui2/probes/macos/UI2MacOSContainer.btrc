@@ -1,17 +1,16 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.IContainer;
-import Library.GUI.ControlEventQueue;
-import Library.GUI.IView;
-import Library.GUI.MacOS.MacOSView;
-import Library.GUI.MacOS.MacOSViewState;
-import Library.GUI.MacOS.MacOSContainer;
-import Library.GUI.MacOS.MacOSStack;
-import Library.GUI.MacOS.MacOSPanel;
-import Library.GUI.MacOS.MacOSGrid;
-import Library.GUI.MacOS.MacOSImageView;
-import Library.GUI.MacOS.MacOSImageHandle;
-import Library.Image;
+import Library.Interop.Callback;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.ControlEventQueue;
+import Library.UI.Native.IView;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.UI.Native.MacOS.MacOSContainer;
+import Library.UI.Native.MacOS.MacOSStack;
+import Library.UI.Native.MacOS.MacOSPanel;
+import Library.UI.Native.MacOS.MacOSGrid;
+import Library.UI.Native.MacOS.MacOSImageView;
+import Library.UI.Native.MacOS.MacOSImageHandle;
+import Library.Media.Image;
 
 #include "../../PendingImageGate.btrc"
 #include <assert.h>
@@ -92,8 +91,8 @@ void verifyOrder() {
 	long long stateRevision = root.interactionState().stateRevision; long long revision = root.treeRevision(); long long generation = first.stateNode().generation();
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, third, 1), edit(CONTAINER_EDIT_MOVE, first, 2), edit(CONTAINER_EDIT_DETACH, second, -1)];
 	var result = root.applyBatch(revision, edits);
-	assert(result.kind == CONTAINER_BATCH_COMMITTED && result.treeRevision == revision + 1LL && result.detached.len == 1 && result.detached.get(0) == second);
-	assert(root.childCount() == 2 && root.childAt(0) == third && root.childAt(1) == first && result.retained.len == 2);
+	assert(result.kind == CONTAINER_BATCH_COMMITTED && result.treeRevision == revision + 1LL && result.detached.length == 1 && result.detached.get(0) == second);
+	assert(root.childCount() == 2 && root.childAt(0) == third && root.childAt(1) == first && result.retained.length == 2);
 	assert(first.stateNode().generation() == generation && observer.calls == 0 && root.interactionState().stateRevision == stateRevision + 1LL);
 	assert(context.dispatchOne() && observer.calls == 1 && !context.dispatchOne());
 	var stale = root.applyBatch(revision, edits); assert(stale.kind == CONTAINER_BATCH_REJECTED && root.childCount() == 2);
@@ -113,7 +112,7 @@ void verifyRollback(bool after) {
 	var result = root.applyBatch(revision, edits);
 	assert(result.kind == CONTAINER_BATCH_ROLLED_BACK && result.treeRevision == revision && result.failedStep == 0);
 	assert(root.childCount() == 1 && root.childAt(0) == first && child.nativeView().superview() == null && child.isOpen());
-	assert(result.retained.len == 1 && result.detached.len == 1 && result.detached.get(0) == child);
+	assert(result.retained.length == 1 && result.detached.length == 1 && result.detached.get(0) == child);
 	assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && child.close() == CALLBACK_CANCELLATION_COMPLETE);
 }
 
@@ -123,7 +122,7 @@ void verifyFailedConsistent() {
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, child, 0)]; long long revision = root.treeRevision();
 	var result = root.applyBatch(revision, edits);
 	assert(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && result.treeRevision == revision + 1LL && root.interactionState().faulted);
-	assert(root.childCount() == 2 && result.retained.len == 2 && result.detached.isEmpty());
+	assert(root.childCount() == 2 && result.retained.length == 2 && result.detached.isEmpty());
 	bool refused = false; try { root.move(first, 0); } catch (string error) { refused = true; } assert(refused);
 	bool retry = false; try { root.close(); } catch (string error) { retry = true; } assert(retry && child.isOpen());
 	child.failDetach = false; assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && !child.isOpen());
@@ -135,7 +134,7 @@ void verifyQuarantine() {
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, child, 0), edit(CONTAINER_EDIT_INSERT, untouched, 0)];
 	var result = root.applyBatch(root.treeRevision(), edits);
 	assert(result.kind == CONTAINER_BATCH_FAILED_QUARANTINED && root.interactionState().faulted && root.childCount() == 1 && root.childAt(0) == original);
-	assert(result.retained.len == 2 && result.detached.len == 1 && result.detached.get(0) == untouched && untouched.isOpen());
+	assert(result.retained.length == 2 && result.detached.length == 1 && result.detached.get(0) == untouched && untouched.isOpen());
 	bool unresolved = false; try { root.close(); } catch (string error) { unresolved = true; } assert(unresolved && child.isOpen());
 	child.detachFrom(foreign.nativeView()); assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && !child.isOpen());
 	assert(foreign.close() == CALLBACK_CANCELLATION_COMPLETE && untouched.close() == CALLBACK_CANCELLATION_COMPLETE);
@@ -145,7 +144,7 @@ void verifyWakeFailure() {
 	var wake = ContainerWake(); var context = MacOSViewContext(wake, 8); var root = MacOSContainer(); root.stateNode().configure(context);
 	var child = MacOSView(); wake.accept = false; Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, child, 0)];
 	var result = root.applyBatch(root.treeRevision(), edits);
-	assert(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && result.retained.len == 1 && result.retained.get(0) == child && result.detached.isEmpty());
+	assert(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && result.retained.length == 1 && result.retained.get(0) == child && result.detached.isEmpty());
 	assert(root.interactionState().faulted && context.nativeFailed() && root.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
 }
 
@@ -201,7 +200,7 @@ void verifySettlementFailure() {
 	root.stateNode().attachWindow(queue, true, WINDOW_EXPOSURE_EXPOSED);
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_DETACH, first, -1)]; var result = root.applyBatch(root.treeRevision(), edits);
 	assert(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && root.childCount() == 1 && root.childAt(0) == second);
-	assert(result.retained.len == 1 && result.retained.get(0) == second && result.detached.len == 1 && result.detached.get(0) == first);
+	assert(result.retained.length == 1 && result.retained.get(0) == second && result.detached.length == 1 && result.detached.get(0) == first);
 	assert(failure.calls == 2 && root.interactionState().faulted && context.nativeFailed()); root.stateNode().detachWindow();
 	assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && first.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
 }
@@ -232,7 +231,7 @@ void verifyMarkedDetachFailure() {
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_DETACH, field, -1), edit(CONTAINER_EDIT_INSERT, failing, 0)];
 	var result = root.applyBatch(root.treeRevision(), edits);
 	assert(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && root.interactionState().faulted && root.childAt(0) == field);
-	assert(result.retained.len == 2 && result.detached.len == 1 && result.detached.get(0) == failing);
+	assert(result.retained.length == 2 && result.detached.length == 1 && result.detached.get(0) == failing);
 	assert(!probe.verifyFieldFirst(true)); probe.finish(); assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && failing.close() == CALLBACK_CANCELLATION_COMPLETE);
 }
 

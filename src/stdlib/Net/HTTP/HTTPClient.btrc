@@ -3,7 +3,7 @@
  * This module owns admission (method, URL, headers, limits) and the result
  * callers see. `[[package.providers]]` selects HTTPTransportProvider, which
  * performs the request on each system. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Net.HTTP.HTTPExchange;
 import Library.Net.HTTP.HTTPFraming;
@@ -47,10 +47,10 @@ class HTTPClient {
 	}
 
 	public HTTPClientResponse request(string? method, string? url, Vector<string>? headers, string? body) {
-		if (!HTTPFraming.token(method) || method.length > 64) {
+		if (method == null || !HTTPFraming.token(method) || method.length > 64) {
 			return HTTPClientResponse(0, "", "invalid HTTP method");
 		}
-		if (!HTTPFraming.requestTarget(url) || url.length > 8192) {
+		if (url == null || !HTTPFraming.requestTarget(url) || url.length > 8192) {
 			return HTTPClientResponse(0, "", "invalid URL");
 		}
 		if (!HTTPClient.supportedUrl(url)) {

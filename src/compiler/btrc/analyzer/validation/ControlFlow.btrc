@@ -1,8 +1,6 @@
 /* Statement, loop, switch, return, and termination contracts. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
@@ -105,7 +103,7 @@ class JumpScopeIndex {
 	public JumpEnclosure? enclosing(Node jump) {
 		JumpSite? target = self.target(jump);
 		if (target == null) { return null; }
-		JumpStep destination = target.path.get(target.path.len - 1);
+		JumpStep destination = target.path.get(target.path.length - 1);
 		for step in self.sites.get(AstIdentity.key(jump)).path {
 			if (step.scope == destination.scope) {
 				return JumpEnclosure(destination.scope, step.index, destination.index);
@@ -119,7 +117,7 @@ class JumpScopeIndex {
 		if (target == null) { return 0; }
 		Vector<JumpStep> path = self.sites.get(AstIdentity.key(jump)).path;
 		int depth = 0;
-		while (depth < path.len && depth < target.path.len) {
+		while (depth < path.length && depth < target.path.length) {
 			if (path.get(depth).scope != target.path.get(depth).scope) { break; }
 			depth = depth + 1;
 		}
@@ -131,7 +129,7 @@ class JumpScopeIndex {
 		if (self.target(jump) == null) { return result; }
 		Vector<JumpStep> path = self.sites.get(AstIdentity.key(jump)).path;
 		int common = self.commonDepth(jump);
-		int index = path.len - 1;
+		int index = path.length - 1;
 		while (index >= common) {
 			result.push(path.get(index).scope);
 			index = index - 1;
@@ -144,7 +142,7 @@ class JumpScopeIndex {
 		JumpSite? target = self.target(jump);
 		if (target == null) { return result; }
 		int index = self.commonDepth(jump);
-		while (index < target.path.len) {
+		while (index < target.path.length) {
 			result.push(target.path.get(index).scope);
 			index = index + 1;
 		}
@@ -189,7 +187,7 @@ class JumpScopeIndex {
 				if (!reachable) { continue; }
 				JumpSite? target = self.target(jump.node);
 				if (target == null) { continue; }
-				JumpStep destination = target.path.get(target.path.len - 1);
+				JumpStep destination = target.path.get(target.path.length - 1);
 				if (destination.scope == scope && declarationIndex < destination.index && destination.index < start) {
 					start = destination.index;
 				}
@@ -202,8 +200,8 @@ class JumpScopeIndex {
 	private void walkList(Node node, string kind, Vector<JumpStep> path) {
 		JumpList? parent = null;
 		int parentIndex = -1;
-		if (path.len > 0) {
-			JumpStep step = path.get(path.len - 1);
+		if (path.length > 0) {
+			JumpStep step = path.get(path.length - 1);
 			parent = step.scope;
 			parentIndex = step.index;
 		}
@@ -211,7 +209,7 @@ class JumpScopeIndex {
 		self.lists.put(AstIdentity.key(node), scope);
 		Vector<Node> statements = scope.statements();
 		int index = 0;
-		while (index < statements.len) {
+		while (index < statements.length) {
 			Vector<JumpStep> childPath = [];
 			for step in path { childPath.push(step); }
 			childPath.push(JumpStep(scope, index));
@@ -310,11 +308,11 @@ class ControlFlowValidator {
 		return self.jumpIndexes.get(key);
 	}
 
-	private bool targetedLabel(Node statement) { return statement.kind == NK_LABEL_STMT && self.jumpIndex(self.jumpRoots.get(self.jumpRoots.len - 1)).targeted(statement.name); }
+	private bool targetedLabel(Node statement) { return statement.kind == NK_LABEL_STMT && self.jumpIndex(self.jumpRoots.get(self.jumpRoots.length - 1)).targeted(statement.name); }
 
 	private Map<string, bool>? activeJumpTargets() {
-		if (self.jumpRoots.len == 0) { return null; }
-		string key = AstIdentity.key(self.jumpRoots.get(self.jumpRoots.len - 1));
+		if (self.jumpRoots.length == 0) { return null; }
+		string key = AstIdentity.key(self.jumpRoots.get(self.jumpRoots.length - 1));
 		return self.jumpIndexes.has(key) ? self.jumpIndexes.get(key).targetedNames : null;
 	}
 
@@ -326,7 +324,7 @@ class ControlFlowValidator {
 	}
 
 	private void enterLabelFlow(Node label) {
-		JumpScopeIndex index = self.jumpIndex(self.jumpRoots.get(self.jumpRoots.len - 1));
+		JumpScopeIndex index = self.jumpIndex(self.jumpRoots.get(self.jumpRoots.length - 1));
 		if (!index.targeted(label.name)) { return; }
 		bool backward = false;
 		for site in index.gotos {
@@ -338,7 +336,7 @@ class ControlFlowValidator {
 	class int decisiveStart(Vector<Node> statements, Map<string, bool>? targets) {
 		int start = 0;
 		if (targets == null) { return start; }
-		for (int index = 0; index < statements.len; index++) {
+		for (int index = 0; index < statements.length; index++) {
 			Node statement = statements.get(index);
 			if (statement.kind == NK_LABEL_STMT && targets.has(statement.name)) { start = index + 1; }
 		}
@@ -352,12 +350,12 @@ class ControlFlowValidator {
 	}
 
 	private void validateGoto(Node jump) {
-		Node root = self.jumpRoots.get(self.jumpRoots.len - 1);
+		Node root = self.jumpRoots.get(self.jumpRoots.length - 1);
 		self.state.analyzed.recordJumpBody(root);
 		JumpScopeIndex index = self.jumpIndex(root);
 		JumpSite? target = index.target(jump);
 		if (target == null) {
-			int depth = self.jumpRoots.len - 2;
+			int depth = self.jumpRoots.length - 2;
 			while (depth >= 0) {
 				JumpSite? outer = self.jumpIndex(self.jumpRoots.get(depth)).target(jump);
 				if (outer != null) {
@@ -381,11 +379,11 @@ class ControlFlowValidator {
 				TypeValidator.fail(f"goto '{jump.name}' cannot enter a {scope.kind} block", jump);
 			}
 		}
-		if (entered.len > 0) { TypeValidator.fail(f"goto '{jump.name}' cannot jump into a nested block; jump only to a label in the same block or an enclosing one", jump); }
+		if (entered.length > 0) { TypeValidator.fail(f"goto '{jump.name}' cannot jump into a nested block; jump only to a label in the same block or an enclosing one", jump); }
 	}
 
 	private void validateLabelIdentity(Node label, Map<string, Node> vars) {
-		Node root = self.jumpRoots.get(self.jumpRoots.len - 1);
+		Node root = self.jumpRoots.get(self.jumpRoots.length - 1);
 		self.state.analyzed.recordJumpBody(root);
 		if (self.state.analyzed.sourceMacros != null && self.state.analyzed.sourceMacros.declared(label.name)) {
 			TypeValidator.fail(f"Label name '{label.name}' collides with source macro '{label.name}'", label);
@@ -414,7 +412,7 @@ class ControlFlowValidator {
 			for declaration in index.enteredDeclarations(jump) {
 				int direct = -1;
 				int position = 0;
-				while (position < statements.len) {
+				while (position < statements.length) {
 					if (statements.get(position) == declaration) { direct = position; break; }
 					position = position + 1;
 				}
@@ -431,7 +429,7 @@ class ControlFlowValidator {
 					TypeValidator.fail(f"goto '{jump.name}' skips the declaration of '{declaration.name}' ({declaration.line}:{declaration.col}), which is not a plain C value; declare it before the goto or inside a nested block", jump);
 				}
 				int start = index.reachStart(enclosing.scope, direct, enclosing.end);
-				while (start < statements.len) {
+				while (start < statements.length) {
 					if (ControlFlowValidator.namesAfterJump(statements.get(start), declaration.name)) {
 						TypeValidator.fail(f"goto '{jump.name}' skips the declaration of '{declaration.name}' ({declaration.line}:{declaration.col}), which is used after the label; declare it before the goto", jump);
 					}
@@ -501,7 +499,7 @@ class ControlFlowValidator {
 
 	private void prepareExpressionList(Vector<Node> expressions, Map<string, Node> variables) {
 		int index = 0;
-		while (index < expressions.len) {
+		while (index < expressions.length) {
 			self.prepareExpression(expressions.get(index), variables);
 			index = index + 1;
 		}
@@ -594,7 +592,7 @@ class ControlFlowValidator {
 
 	class bool statementSequenceTerminates(Vector<Node> statements, Map<string, bool>? targets = null) {
 		int index = ControlFlowValidator.decisiveStart(statements, targets);
-		while (index < statements.len) {
+		while (index < statements.length) {
 			if (ControlFlowValidator.statementTerminates(statements.get(index), targets)) { return true; }
 			index = index + 1;
 		}
@@ -618,10 +616,10 @@ class ControlFlowValidator {
 	}
 
 	class bool switchTerminates(Node statement, Map<string, bool>? targets = null) {
-		if (statement.cases().len == 0) { return false; }
+		if (statement.cases().length == 0) { return false; }
 		bool hasDefault = false;
 		int index = 0;
-		while (index < statement.cases().len) {
+		while (index < statement.cases().length) {
 			Node caseClause = statement.cases().get(index);
 			if (caseClause.valueNode == null) { hasDefault = true; }
 			if (!ControlFlowValidator.statementSequenceTerminates(caseClause.bodyNodeList(), targets)) {
@@ -640,7 +638,7 @@ class ControlFlowValidator {
 		}
 		if (node.kind == NK_BLOCK) {
 			int index = 0;
-			while (index < node.statements().len) {
+			while (index < node.statements().length) {
 				if (ControlFlowValidator.containsLoopBreak(node.statements().get(index))) {
 					return true;
 				}
@@ -698,7 +696,7 @@ class ControlFlowValidator {
 
 	public bool knownSwitchValue(Vector<long long> values, long long candidate) {
 		int index = 0;
-		while (index < values.len) {
+		while (index < values.length) {
 			if (values.get(index) == candidate) { return true; }
 			index = index + 1;
 		}
@@ -714,7 +712,7 @@ class ControlFlowValidator {
 		Vector<long long> knownValues = [];
 		int defaults = 0;
 		int index = 0;
-		while (index < statement.cases().len) {
+		while (index < statement.cases().length) {
 			Node clause = statement.cases().get(index);
 			if (clause.valueNode == null) {
 				defaults = defaults + 1;
@@ -744,18 +742,18 @@ class ControlFlowValidator {
 	class bool isRangeForm(Node? expression) { return expression != null && expression.kind == NK_CALL_EXPR && expression.callee != null && expression.callee.kind == NK_IDENTIFIER && expression.callee.name == "range"; }
 
 	public void validateRangeForm(Node call, Map<string, Node> vars) {
-		if (call.args().len < 1 || call.args().len > 3) {
-			TypeValidator.fail("range expects 1 to 3 arguments, got " + Strings.fromInt(call.args().len), call);
+		if (call.args().length < 1 || call.args().length > 3) {
+			TypeValidator.fail("range expects 1 to 3 arguments, got " + Strings.fromInt(call.args().length), call);
 		}
 		int index = 0;
-		while (index < call.argNames().len) {
+		while (index < call.argNames().length) {
 			if (call.argNames().get(index) != "") {
 				TypeValidator.fail("range does not accept named arguments", call);
 			}
 			index = index + 1;
 		}
 		index = 0;
-		while (index < call.args().len) {
+		while (index < call.args().length) {
 			Node argument = call.args().get(index);
 			self.validateExpression(argument,  vars);
 			self.rejectThreadValueEscape(argument, "passed as range arguments", vars);
@@ -769,7 +767,7 @@ class ControlFlowValidator {
 			}
 			index = index + 1;
 		}
-		if (call.args().len == 3) {
+		if (call.args().length == 3) {
 			Map<string, bool> unrestricted = {};
 			SemanticIntegerConstant step = self.constants.integerConstant(call.args().get(2), false, "", unrestricted);
 			if (step.known && step.value == 0) {
@@ -789,7 +787,7 @@ class ControlFlowValidator {
 	}
 
 	class Node iterableResolvedType(Node declared, Node iterableType, Analyzed analyzed) {
-		if (analyzed.isGenericClass(iterableType.base) && iterableType.genericArgs().len > 0) {
+		if (analyzed.isGenericClass(iterableType.base) && iterableType.genericArgs().length > 0) {
 			return SemanticTypeSystem.resolveGenericType(declared, SemanticTypeSystem.genericTypeMap(analyzed, iterableType), analyzed);
 		}
 		return declared;
@@ -797,7 +795,7 @@ class ControlFlowValidator {
 
 	public Node validateIterableMethod(Node iterableType, string methodName, int arity, Node site) {
 		Node? found = ControlFlowValidator.iterableMethod(iterableType, methodName, self.state.analyzed);
-		if (found == null || found.access == "class" || found.params().len != arity) {
+		if (found == null || found.access == "class" || found.params().length != arity) {
 			TypeValidator.fail("Type '" + self.types.formatType(iterableType) + "' does not satisfy the for-in protocol: instance " + methodName + "() must take " + Strings.fromInt(arity) + " argument(s)", site);
 		}
 		Node method = found;
@@ -859,7 +857,7 @@ class ControlFlowValidator {
 				if (statement.varName2 != null) {
 					TypeValidator.fail("Array iteration has exactly one loop variable", statement);
 				}
-			} else if (iterableType != null && iterableType.base == "Span" && iterableType.genericArgs().len == 1) {
+			} else if (iterableType != null && iterableType.base == "Span" && iterableType.genericArgs().length == 1) {
 				first = iterableType.genericArgs().get(0);
 				if (statement.varName2 != null) {
 					TypeValidator.fail("Span iteration has exactly one loop variable", statement);
@@ -980,7 +978,7 @@ class ControlFlowValidator {
 		int previousBreak = self.state.breakDepth;
 		self.state.breakDepth = previousBreak + 1;
 		int caseIndex = 0;
-		while (caseIndex < statement.cases().len) {
+		while (caseIndex < statement.cases().length) {
 			Node caseClause = statement.cases().get(caseIndex);
 			self.validateExpression(caseClause.valueNode,  vars);
 			Map<string, bool> noCaseReservedNames = {};
@@ -994,7 +992,7 @@ class ControlFlowValidator {
 			self.state.previousStatement = null;
 			int statementIndex = 0;
 			bool terminal = false;
-			while (statementIndex < caseClause.bodyNodeList().len) {
+			while (statementIndex < caseClause.bodyNodeList().length) {
 				Node bodyStatement = caseClause.bodyNodeList().get(statementIndex);
 				if (terminal && !self.targetedLabel(bodyStatement)) {
 					TypeValidator.fail("Unreachable code after return/throw/break/continue/goto", bodyStatement);
@@ -1043,7 +1041,7 @@ class ControlFlowValidator {
 		Map<string, string> previousFlowBindings = self.flow.saveBindings();
 		bool terminal = false;
 		int index = 0;
-		while (index < block.statements().len) {
+		while (index < block.statements().length) {
 			Node statement = block.statements().get(index);
 			if (terminal && !self.targetedLabel(statement)) {
 				TypeValidator.fail("Unreachable code after return/throw/break/continue/goto", statement);
@@ -1136,7 +1134,7 @@ class ControlFlowValidator {
 		if (declaration.type != null) { self.flow.checkStore(declaration.type, declaration.initializer, "variable '" + declaration.name + "'", vars); }
 		/* Keep the initializer's type at its declaration point. A later
          * binding may shadow a name the initializer read. */
-		if (actual != null && self.jumpRoots.len > 0 && self.jumpIndexes.has(AstIdentity.key(self.jumpRoots.get(self.jumpRoots.len - 1)))) {
+		if (actual != null && self.jumpRoots.length > 0 && self.jumpIndexes.has(AstIdentity.key(self.jumpRoots.get(self.jumpRoots.length - 1)))) {
 			self.jumpInitializers.put(AstIdentity.key(declaration), actual);
 		}
 		vars.put(declaration.name, declared);
@@ -1313,7 +1311,7 @@ class ControlFlowValidator {
 	public void validateStmt(Node statement, Map<string, Node> vars) {
 		if (statement.kind == NK_GOTO_STMT) {
 			self.validateGoto(statement);
-			JumpScopeIndex index = self.jumpIndex(self.jumpRoots.get(self.jumpRoots.len - 1));
+			JumpScopeIndex index = self.jumpIndex(self.jumpRoots.get(self.jumpRoots.length - 1));
 			JumpSite? target = index.target(statement);
 			if (target != null && !index.isBackward(statement)) { self.flow.recordGoto(target.node); }
 		} else if (statement.kind == NK_LABEL_STMT) {
@@ -1561,7 +1559,7 @@ class NullableFlow {
 	class bool globalPath(string path) { return path.startsWith("g:"); }
 
 	/* Whether storing to `path` can change `fact`. */
-	class bool covers(string path, string fact) { return fact.equals(path) || fact.startsWith(path + "."); }
+	class bool covers(string path, string fact) { return fact == path || fact.startsWith(path + "."); }
 
 	class bool nullLiteral(Node? expression) { return expression != null && (expression.kind == NK_NULL_LITERAL || (expression.kind == NK_IDENTIFIER && expression.name == "NULL")); }
 
@@ -1848,10 +1846,10 @@ class NullableFlow {
 					if (candidate != null && candidate.access != "class") { callable = candidate; }
 				} else if (analyzed.isGenericClass(receiverType.base)) {
 					Vector<string> parameters = analyzed.genericClassTable.get(receiverType.base).genericParams();
-					if (receiverType.genericArgs().len != parameters.len) { return; }
+					if (receiverType.genericArgs().length != parameters.length) { return; }
 					Node? candidate = analyzed.genericClassMethod(receiverType.base, callee.field);
 					if (candidate != null && candidate.access != "class") { callable = candidate; }
-					for (int index = 0; index < parameters.len; index++) { substitutions.put(parameters.get(index), receiverType.genericArgs().get(index)); }
+					for (int index = 0; index < parameters.length; index++) { substitutions.put(parameters.get(index), receiverType.genericArgs().get(index)); }
 				} else if (analyzed.isInterface(receiverType.base)) {
 					callable = analyzed.interfaceMethod(receiverType.base, callee.field);
 				}
@@ -1862,8 +1860,8 @@ class NullableFlow {
 		for parameter in callable.genericParams() { methodParameters.put(parameter, true); }
 		Vector<Node> parameters = callable.params();
 		Vector<string> names = call.argNames();
-		for (int index = 0; index < call.args().len && index < parameters.len; index++) {
-			if (index < names.len && names.get(index) != "") { continue; }
+		for (int index = 0; index < call.args().length && index < parameters.length; index++) {
+			if (index < names.length && names.get(index) != "") { continue; }
 			Node? declared = parameters.get(index).type;
 			if (declared == null || methodParameters.has(declared.base)) { continue; }
 			if (substitutions.has(declared.base)) {
@@ -1890,7 +1888,7 @@ class NullableFlow {
 		 * source reference (one level of class, interface, string or generic
 		 * instance) may not. */
 		Analyzed analyzed = self.state.analyzed;
-		return valueType.pointerDepth == 1 && (valueType.base == "string" || valueType.genericArgs().len > 0 || analyzed.isClass(valueType.base) || analyzed.isGenericClass(valueType.base) || analyzed.isInterface(valueType.base));
+		return valueType.pointerDepth == 1 && (valueType.base == "string" || valueType.genericArgs().length > 0 || analyzed.isClass(valueType.base) || analyzed.isGenericClass(valueType.base) || analyzed.isInterface(valueType.base));
 	}
 
 	/* A local declared `name` was just bound with `initializer`. */
@@ -1922,7 +1920,7 @@ class NullableFlow {
 
 	class bool blockStopsFallthrough(Node? block, Map<string, bool>? targets = null) {
 		if (block == null) { return false; }
-		for (int index = ControlFlowValidator.decisiveStart(block.statements(), targets); index < block.statements().len; index++) {
+		for (int index = ControlFlowValidator.decisiveStart(block.statements(), targets); index < block.statements().length; index++) {
 			if (NullableFlow.stopsFallthrough(block.statements().get(index), targets)) { return true; }
 		}
 		return false;
@@ -1939,7 +1937,7 @@ class NullableFlow {
 		if (self.state.analyzed.journal == null) { return self.callDiverges(called, self.ownerClass, {}, true, null); }
 		Vector<string> asked = [];
 		bool diverges = self.callDiverges(called, self.ownerClass, {}, true, asked);
-		if (asked.len == 3) {
+		if (asked.length == 3) {
 			ValidationFact? fact = self.state.analyzed.journalFact(VALIDATION_DIVERGENCE, called, null);
 			if (fact != null) {
 				fact.detail = asked.get(0);
@@ -1984,7 +1982,7 @@ class NullableFlow {
 		bool changed = true;
 		while (changed) {
 			changed = false;
-			for (int index = 0; index < callables.len; index++) {
+			for (int index = 0; index < callables.length; index++) {
 				Node callable = callables.get(index);
 				if (self.nonreturning.has(callable)) { continue; }
 				if (self.statementsDiverge(callable.bodyNode.statements(), owners.get(index), locals.get(index))) {
@@ -2000,7 +1998,7 @@ class NullableFlow {
 		Map<string, bool> names = {};
 		for parameter in callable.params() { names.put(parameter.name, true); }
 		Vector<Node> pending = [callable.bodyNode];
-		while (pending.len > 0) {
+		while (pending.length > 0) {
 			Node node = pending.pop();
 			if (node.kind == NK_VAR_DECL_STMT) {
 				names.put(node.name, true);

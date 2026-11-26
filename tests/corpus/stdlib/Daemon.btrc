@@ -1,24 +1,22 @@
 /* Portable daemon lifecycle, arguments, logs, restart and stale-state refusal.
  * The managed child uses this fixture's child modes; supervision itself uses
  * the platform provider and, on Windows, the separate production companion. */
-import Library.Bytes;
-import Library.Daemon;
-import Library.Daemon.DaemonControl;
-import Library.FileSystem;
-import Library.FileSystem.FileSystemHandles;
-import Library.IO;
-import Library.Platform;
-import Library.Process;
-import Library.Strings;
-import Library.Timer;
+import Library.System.Daemon;
+import Library.System.Daemon.DaemonControl;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
+import Library.System.Process;
+import Library.Core.Text.Strings;
 #if defined(_WIN32)
-import Library.FileSystem.ApplicationDirectories;
+import Library.System.FileSystem.ApplicationDirectories;
 #endif
 
 bool waitForTextLength(string path, int length, int timeoutMilliseconds) {
 	int attempts = timeoutMilliseconds / 20;
 	while (attempts > 0) {
-		if (Path.readAll(path).len() >= length) { return true; }
+		if (Path.readAll(path).length >= length) { return true; }
 		Timer.sleepMillis(20);
 		attempts--;
 	}
@@ -28,21 +26,21 @@ bool waitForTextLength(string path, int length, int timeoutMilliseconds) {
 int childProbe(int argc, char** argv) {
 	string mode = Strings.copy(argv[1]);
 #if defined(_WIN32)
-	if (mode.equals("--descendant")) {
+	if (mode == "--descendant") {
 		assert(argc == 3 && Path.writeAll(Strings.copy(argv[2]), "ready"));
 		Timer.sleepMillis(1000);
 		assert(Path.writeAll(Strings.copy(argv[2]), "survived"));
 		return 0;
 	}
-	if (mode.equals("--tree")) {
+	if (mode == "--tree") {
 		assert(argc == 3);
 		return ChildProcess.run(Strings.copy(argv[0]), ["--descendant", Strings.copy(argv[2])], timeoutMilliseconds=5000).code;
 	}
 #endif
-	if (mode.equals("--worker")) {
+	if (mode == "--worker") {
 		assert(argc == 5);
-		assert(Strings.copy(argv[2]).equals("space value"));
-		assert(Strings.copy(argv[3]).equals("quote'\"value"));
+		assert(Strings.copy(argv[2]) == "space value");
+		assert(Strings.copy(argv[3]) == "quote'\"value");
 		assert(Strings.copy(argv[4]).isEmpty());
 		assert(getchar() == EOF);
 		fputs("worker stdout\n", stdout);
@@ -52,13 +50,13 @@ int childProbe(int argc, char** argv) {
 		Timer.sleepMillis(10000);
 		return 0;
 	}
-	if (mode.equals("--restart")) {
+	if (mode == "--restart") {
 		assert(argc == 3);
 		FILE* count = fopen(argv[2], "ab");
 		assert(count != NULL && fputc('x', count) != EOF && fclose(count) == 0);
 		return 0;
 	}
-	if (mode.equals("--once")) {
+	if (mode == "--once") {
 		assert(argc == 3);
 		string root = Strings.copy(argv[2]);
 		FILE* count = fopen(PathTools.join(root, "once-count"), "ab");
@@ -104,7 +102,7 @@ int imageProbe(string executable, bool expectSuccess) {
 		assert(controller.stop(spec).ok());
 		Timer.sleepMillis(100);
 	} else {
-		assert(started.code == 125 && started.err.equals("failed to launch daemon supervisor"));
+		assert(started.code == 125 && started.err == "failed to launch daemon supervisor");
 		assert(!started.startIndeterminate && !FileSystem.exists(spec.controlFile));
 		assert(!FileSystem.exists(PathTools.join(root, "worker.ready")));
 	}
@@ -118,8 +116,8 @@ int main(int argc, char** argv) {
 	if (argc > 1) {
 #if defined(_WIN32)
 		string mode = Strings.copy(argv[1]);
-		if (mode.equals("--image-success")) { return imageProbe(executable, true); }
-		if (mode.equals("--image-refusal")) { return imageProbe(executable, false); }
+		if (mode == "--image-success") { return imageProbe(executable, true); }
+		if (mode == "--image-refusal") { return imageProbe(executable, false); }
 #endif
 		return childProbe(argc, argv);
 	}
@@ -131,8 +129,8 @@ int main(int argc, char** argv) {
 	DaemonController controller = DaemonController();
 
 	DaemonSpec defaults = DaemonSpec("default-path", worker(executable));
-	assert(PathTools.dirname(defaults.controlFile).equals(DaemonControlPaths.defaultDirectory()));
-	assert(!defaults.controlFile.equals(defaults.logFile));
+	assert(PathTools.dirname(defaults.controlFile) == DaemonControlPaths.defaultDirectory());
+	assert(defaults.controlFile != defaults.logFile);
 	assert(!DaemonSpec("d", worker(executable)).restart(false).autoRestart);
 
 	string controlFile = PathTools.join(dir, "live.control");
@@ -146,14 +144,14 @@ int main(int argc, char** argv) {
 	assert(FileSystem.exists(controlFile));
 	assert(controller.status(live).ok());
 	ExecResult duplicate = controller.start(live);
-	assert(duplicate.code == 1 && duplicate.err.equals("daemon control record already exists"));
+	assert(duplicate.code == 1 && duplicate.err == "daemon control record already exists");
 	assert(waitForTextLength(PathTools.join(dir, "worker.ready"), 1, 2000));
 	string logged = Path.readAll(logFile).replace("\r\n", "\n");
 	assert(logged.contains("worker stdout\n") && logged.contains("worker stderr\n"));
 	assert(controller.stop(live).ok());
 	assert(!FileSystem.exists(controlFile));
 	assert(!controller.status(live).ok());
-	assert(live.controlFile.equals(controlFile) && live.logFile.equals(logFile) && live.workingDirectory.equals(dir));
+	assert(live.controlFile == controlFile && live.logFile == logFile && live.workingDirectory == dir);
 
 	// Let the child exit itself after start has returned. Its nonzero exit
 	// must retire the supervisor and record without restarting the command.
@@ -165,7 +163,7 @@ int main(int argc, char** argv) {
 	while (FileSystem.exists(once.controlFile) && exitAttempts > 0) { Timer.sleepMillis(20); exitAttempts--; }
 	assert(!FileSystem.exists(once.controlFile));
 	assert(controller.status(once).code == 1);
-	assert(Path.readAll(PathTools.join(dir, "once-count")).equals("x"));
+	assert(Path.readAll(PathTools.join(dir, "once-count")) == "x");
 
 	string restartCount = PathTools.join(dir, "restart-count");
 	DaemonSpec restarting = DaemonSpec("restart", Command(executable).arg("--restart").arg(restartCount)).control(PathTools.join(dir, "restart.control")).log(PathTools.join(dir, "restart.log")).restart(true);
@@ -173,13 +171,13 @@ int main(int argc, char** argv) {
 	bool restarted = waitForTextLength(restartCount, 2, 15000); // hosted Windows stalled past three seconds
 	string restartLog = Path.readAll(restarting.logFile);
 	bool childFailed = restartLog.contains("Assertion"); // a crashed child must not pass as slow
-	if (!restarted || childFailed) { fprintf(stderr, "daemon restart stalled: runs=%d status=%d log=%s\n", Path.readAll(restartCount).len(), controller.status(restarting).code, restartLog); }
+	if (!restarted || childFailed) { fprintf(stderr, "daemon restart stalled: runs=%d status=%d log=%s\n", Path.readAll(restartCount).length, controller.status(restarting).code, restartLog); }
 	assert(restarted && !childFailed);
 	assert(controller.status(restarting).ok());
 	assert(controller.stop(restarting).ok());
-	int stoppedLength = Path.readAll(restartCount).len();
+	int stoppedLength = Path.readAll(restartCount).length;
 	Timer.sleepMillis(250);
-	assert(Path.readAll(restartCount).len() == stoppedLength);
+	assert(Path.readAll(restartCount).length == stoppedLength);
 
 	// The filesystem lease publishes genuinely owner-only fixture files on
 	// both platforms; ordinary fopen permissions are not an ACL assertion.
@@ -211,7 +209,7 @@ int main(int argc, char** argv) {
 #if defined(_WIN32)
 	var roots = ApplicationDirectories.resolveStandard();
 	assert(roots.ok());
-	assert(DaemonControlPaths.defaultDirectory().equals(PathTools.join(PathTools.join(roots.value().stateRoot(), "btrc"), "daemons")));
+	assert(DaemonControlPaths.defaultDirectory() == PathTools.join(PathTools.join(roots.value().stateRoot(), "btrc"), "daemons"));
 	var defaultCwdOpen = FileSystem.createTemporaryDirectory("btrc daemon default");
 	assert(defaultCwdOpen.ok());
 	var defaultCwd = defaultCwdOpen.value();
@@ -234,19 +232,19 @@ int main(int argc, char** argv) {
 	// contained in the supervisor's owned job.
 	string descendant = PathTools.join(dir, "descendant-marker");
 	assert(ChildProcess.run(executable, ["--descendant", descendant], timeoutMilliseconds=2500).ok());
-	assert(Path.readAll(descendant).equals("survived"));
+	assert(Path.readAll(descendant) == "survived");
 	assert(FileSystem.removeRecursive(descendant) == 0);
 	DaemonSpec tree = DaemonSpec("tree", Command(executable).arg("--tree").arg(descendant)).control(PathTools.join(dir, "tree.control")).log(PathTools.join(dir, "tree.log"));
 	assert(controller.start(tree).ok());
 	assert(waitForTextLength(descendant, 1, 2000));
-	assert(Path.readAll(descendant).equals("ready"));
+	assert(Path.readAll(descendant) == "ready");
 	assert(controller.stop(tree).ok() && !FileSystem.exists(tree.controlFile));
 	Timer.sleepMillis(1100);
-	assert(Path.readAll(descendant).equals("ready"));
+	assert(Path.readAll(descendant) == "ready");
 
 	bool renderingRefused = false;
 	try { live.renderStartCommand(controlFile, logFile); } catch (string message) {
-		renderingRefused = message.equals("DaemonSpec.renderStartCommand is unavailable on Windows: the supervisor is a POSIX /bin/sh script; use DaemonController.start");
+		renderingRefused = message == "DaemonSpec.renderStartCommand is unavailable on Windows: the supervisor is a POSIX /bin/sh script; use DaemonController.start";
 	}
 	assert(renderingRefused);
 	// Consumer metadata retains the companion basename across a consumer

@@ -75,7 +75,7 @@ static void *resolveHost(void *context) {
     return NULL;
 }
 
-int btrcHttpResolve(char *host, char *service, long long deadlineMs, void **result) {
+int btrcHttpResolve(const char *host, const char *service, long long deadlineMs, void **result) {
     *result = NULL;
     if (deadlineMs <= 0) { return -1; }
     const struct timespec deadline = {(time_t)(deadlineMs / 1000), (long)(deadlineMs % 1000) * 1000000L};
@@ -136,7 +136,7 @@ void btrcHttpFreeAddresses(void *addresses) {
 
 /* SOCKS4 requires IPv4. SOCKS5h forwards an unresolved hostname verbatim.
  * The local modes share the normal transport's bounded resolver worker. */
-int btrcHttpSocksAddress(char *host, int local, int onlyIPv4, long long deadline, char *output) {
+int btrcHttpSocksAddress(const char *host, int local, int onlyIPv4, long long deadline, char *output) {
     if (inet_pton(AF_INET, host, output) == 1) return 4;
     if (inet_pton(AF_INET6, host, output) == 1) return onlyIPv4 ? -2 : 16;
     if (!local) return 0;

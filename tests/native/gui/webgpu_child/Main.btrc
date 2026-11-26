@@ -1,26 +1,24 @@
-import Library.GUI.MacOS.MacOSApplication;
-import Library.GUI.MacOS.MacOSWindow;
-import Library.GUI.MacOS.MacOSView;
-import Library.GUI.MacOS.MacOSContainer;
-import Library.GUI.MacOS.MacOSTextField;
-import Library.GUI.MacOS.MacOSScrollView;
-import Library.GUI.MacOS.MacOSGPUSurface;
-import Library.GUI.MacOS.MacOSViewCapture;
-import Library.GUI.MacOS.MetalLayer;
-import Library.Image;
-import Library.Image.EncodedImage;
-import Library.IO;
-import Library.Vector;
-import Library.Image.Apple.AppleEncodedImageDecoder;
-import Library.GUI.MacOS.MacOSComposedCapture;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSWindow;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSContainer;
+import Library.UI.Native.MacOS.MacOSTextField;
+import Library.UI.Native.MacOS.MacOSScrollView;
+import Library.UI.Native.MacOS.MacOSGPUSurface;
+import Library.UI.Native.MacOS.MacOSViewCapture;
+import Library.UI.Native.MacOS.MetalLayer;
+import Library.Media.Image;
+import Library.Media.Image.EncodedImage;
+import Library.System.FileSystem.IO;
+import Library.Media.Image.Apple.AppleEncodedImageDecoder;
+import Library.UI.Native.MacOS.MacOSComposedCapture;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.GPUProgram;
 import Library.GPU.GPUReadback;
 import Library.GPU.GPUUniformBuffer;
 import Library.GPU.GPUImageTexture;
-import Library.Timer;
-import Library.Callback;
+import Library.Interop.Callback;
 
 import ./CompletionProbe.btrc;
 #include <assert.h>
@@ -104,7 +102,7 @@ class NativeGpuChildTest {
 		}
 		probeDelayCompletions(0);
 		Vector<GPUProgram> concurrent = [GPUProgram.create(device, renderer.nativeFormat(), NativeGpuChildTest.shader(), 8), GPUProgram.create(device, renderer.nativeFormat(), NativeGpuChildTest.shader(), 4), GPUProgram.create(device, renderer.nativeFormat(), "not valid WGSL", 8)];
-		for (int index = 0; index < concurrent.len; index++) {
+		for (int index = 0; index < concurrent.length; index++) {
 			var entry = concurrent.get(index);
 			NativeGpuChildTest.awaitProgram(entry);
 			assert(entry.state() == (index == 0 ? GPU_PROGRAM_READY : GPU_PROGRAM_FAILED));
@@ -146,9 +144,9 @@ class NativeGpuChildTest {
 			var pixels = NativeGpuChildTest.finishAndRead(renderer, false);
 			var leftPixel = pixels.pixel(pixels.width / 4, pixels.height / 2);
 			var rightPixel = pixels.pixel(pixels.width * 3 / 4, pixels.height / 2);
-			assert(rightPixel.equals(RGBA(0, 0, iteration == 0 ? 255 : 128)));
+			assert(rightPixel == RGBA(0, 0, iteration == 0 ? 255 : 128));
 			if (iteration == 0) { assert(leftPixel.red >= 127 && leftPixel.red <= 128 && leftPixel.green == 0 && leftPixel.blue == 0 && leftPixel.alpha == 255); }
-			else { assert(leftPixel.equals(RGBA(0, 255, 0))); }
+			else { assert(leftPixel == RGBA(0, 255, 0)); }
 		}
 		program.close(); texture.close(); left.close(); right.close();
 		print("PASS: native program validation, textured draws, uniform isolation and pending-frame resource lifetime");
@@ -271,7 +269,7 @@ class NativeGpuChildTest {
 			assert(entry.submit());
 			concurrent.push(entry);
 		}
-		for (int index = concurrent.len - 1; index >= 0; index--) {
+		for (int index = concurrent.length - 1; index >= 0; index--) {
 			var entry = concurrent.get(index);
 			deadline.start();
 			while (deadline.elapsed() < 10.0f && entry.poll() == GPU_READBACK_MAPPING) { Timer.sleep(0.001); }
@@ -394,7 +392,7 @@ int main() {
 		if (step < 2) { assert(overlayInk > 100); }
 		NativeGpuChildTest.verifyRejected(window.contentView(), target, layers);
 		assert(CaptureProbe.childCount(target.nativeView()) == 0UL);
-		assert(MacOSComposedCapture.captureTiff(window.contentView(), layers).equals(captured));
+		assert(MacOSComposedCapture.captureTiff(window.contentView(), layers) == captured);
 		assert(CaptureProbe.childCount(target.nativeView()) == 0UL);
 	}
 	CaptureProbe.drainRunLoop();
@@ -421,7 +419,7 @@ int main() {
 	owner.close();
 	assert(owner.poll() == GPU_DEVICE_CLOSED);
 	assert(orphanedValidation.poll() == GPU_PROGRAM_FAILED);
-	assert(orphanedValidation.error().equals("GPU device closed during validation"));
+	assert(orphanedValidation.error() == "GPU device closed during validation");
 	assert(orphanedValidation.close() == CALLBACK_CANCELLATION_PENDING && probePendingCompletions() == 1);
 	probeDeliverCompletion();
 	assert(orphanedValidation.poll() == GPU_PROGRAM_CLOSED && orphanedValidation.close() == CALLBACK_CANCELLATION_COMPLETE);

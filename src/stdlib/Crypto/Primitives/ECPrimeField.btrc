@@ -1,4 +1,4 @@
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.Montgomery;
 
 /* Fixed storage covers both NIST primes. Arithmetic values use Montgomery

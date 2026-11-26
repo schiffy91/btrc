@@ -1,7 +1,6 @@
 /* An error-object class hierarchy used polymorphically: store distinct
  * subclasses in a Vector<Failure>, then iterate and read the per-subclass `code`
  * field plus the inherited toString() in a loop. */
-import Library.Vector;
 
 #include <assert.h>
 
@@ -43,7 +42,7 @@ int main() {
 	errs.push(new ValueFailure("v"));   // code 1
 	errs.push(new IOFailure("i"));      // code 2
 	errs.push(new KeyFailure("k"));     // code 5
-	assert(errs.len == 3);
+	assert(errs.length == 3);
 
 	int sumCodes = 0;
 	string joined = "";
@@ -52,13 +51,13 @@ int main() {
 		joined = joined + e.toString();
 	}
 	assert(sumCodes == 1 + 2 + 5);
-	assert(joined.equals("vik"));
+	assert(joined == "vik");
 
 	// Indexed access dispatches the same way.
 	assert(errs[0].code == 1);
 	assert(errs[1].code == 2);
 	assert(errs[2].code == 5);
-	assert(errs[1].toString().equals("i"));
+	assert(errs[1].toString() == "i");
 
 	print("PASS: test_exceptions_error_polymorphism");
 	return 0;

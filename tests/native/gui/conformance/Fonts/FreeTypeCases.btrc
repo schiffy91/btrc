@@ -1,6 +1,6 @@
-import Library.GUI.FreeType;
-import Library.GUI.Font;
-import Library.Platform;
+import Library.UI.Fonts;
+import Library.UI.Fonts.Font;
+import Library.System.Platform;
 import Library.Testing;
 
 import ../Suite.btrc;

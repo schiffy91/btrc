@@ -1,6 +1,6 @@
-import Library.Callback;
-import Library.BackgroundJobs.NativeWorker;
-import Library.GUI.MacOS.MacOSStack;
+import Library.Interop.Callback;
+import Library.System.Concurrency.NativeWorker;
+import Library.UI.Native.MacOS.MacOSStack;
 
 #include <assert.h>
 #include <stdio.h>

@@ -1,7 +1,6 @@
 // Global arrays of generic, collection, class and tuple elements used only
 // inside sizeof: the element types stay declared, and indexing an array of
 // collections yields the collection.
-import Library.Vector;
 
 class Box<T> {
 	public T value;

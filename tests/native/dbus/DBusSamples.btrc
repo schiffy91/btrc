@@ -3,7 +3,7 @@
  * each alignment, an empty array whose elements align to 8, a variant in a
  * variant, an array of arrays. `text` is what DBusDump writes for it. */
 
-import Library.DBus.DBusMessage;
+import Library.Interop.DBus.DBusMessage;
 
 class DBusSamples {
 	class string signature() { return "ybnqiuxtdsoga{sv}(yxynysaxay)aasabvvah"; }

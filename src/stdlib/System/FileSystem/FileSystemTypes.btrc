@@ -77,38 +77,216 @@ class FileSystemError {
 	public string message() { return self._message; }
 }
 
-enum class FileSnapshotResult {
-	Ok(FileSnapshot snapshot),
-	Err(FileSystemError error)
+class FileSnapshotResult {
+	private FileSnapshot? _value;
+	private FileSystemError? _error;
+
+	private FileSnapshotResult(FileSnapshot? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class FileSnapshotResult Ok(FileSnapshot snapshot) { return FileSnapshotResult(snapshot, null); }
+
+	class FileSnapshotResult Err(FileSystemError error) { return FileSnapshotResult(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public FileSnapshot value() {
+		FileSnapshot? v = self._value;
+		if (v == null) { throw "filesystem snapshot result failed"; }
+		return v;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "filesystem snapshot result succeeded"; }
+		return e;
+	}
 }
 
-enum class FileReadResult {
-	Data(Bytes bytes),
-	End,
-	Failed(FileSystemError error)
+enum FileReadKind {
+	FS_READ_DATA = 0,
+	FS_READ_END = 1,
+	FS_READ_FAILED = 2
+};
+
+class FileReadResult {
+	private FileReadKind _kind;
+	private Bytes? _bytes;
+	private FileSystemError? _error;
+
+	private FileReadResult(FileReadKind kind, Bytes? bytes, FileSystemError? error) {
+		self._kind = kind;
+		self._bytes = bytes;
+		self._error = error;
+	}
+
+	class FileReadResult Data(Bytes bytes) { return FileReadResult(FS_READ_DATA, bytes, null); }
+
+	class FileReadResult End() { return FileReadResult(FS_READ_END, null, null); }
+
+	class FileReadResult Failed(FileSystemError error) { return FileReadResult(FS_READ_FAILED, null, error); }
+
+	public FileReadKind kind() { return self._kind; }
+
+	public bool isEnd() { return self._kind == FS_READ_END; }
+
+	public bool isFailed() { return self._kind == FS_READ_FAILED; }
+
+	public Bytes bytes() {
+		Bytes? b = self._bytes;
+		if (b == null) { throw "file read has no data"; }
+		return b;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "file read has no error"; }
+		return e;
+	}
 }
 
-enum class FileSystemCloseResult {
-	Closed,
-	AlreadyClosed,
-	Failed(FileSystemError error)
+enum FileSystemCloseKind {
+	FS_CLOSED_NOW = 0,
+	FS_ALREADY_CLOSED = 1,
+	FS_CLOSE_FAILED = 2
+};
+
+class FileSystemCloseResult {
+	private FileSystemCloseKind _kind;
+	private FileSystemError? _error;
+
+	private FileSystemCloseResult(FileSystemCloseKind kind, FileSystemError? error) {
+		self._kind = kind;
+		self._error = error;
+	}
+
+	class FileSystemCloseResult Closed() { return FileSystemCloseResult(FS_CLOSED_NOW, null); }
+
+	class FileSystemCloseResult AlreadyClosed() { return FileSystemCloseResult(FS_ALREADY_CLOSED, null); }
+
+	class FileSystemCloseResult Failed(FileSystemError error) { return FileSystemCloseResult(FS_CLOSE_FAILED, error); }
+
+	public FileSystemCloseKind kind() { return self._kind; }
+
+	public bool ok() { return self._kind != FS_CLOSE_FAILED; }
+
+	public bool isFailed() { return self._kind == FS_CLOSE_FAILED; }
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "filesystem close succeeded"; }
+		return e;
+	}
 }
 
-enum class PrivateFileRead {
-	Data(Bytes bytes),
-	Missing,
-	Failed(FileSystemError error)
+enum PrivateFileReadKind {
+	PRIVATE_FILE_DATA = 0,
+	PRIVATE_FILE_MISSING = 1,
+	PRIVATE_FILE_FAILED = 2
+};
+
+class PrivateFileRead {
+	private PrivateFileReadKind _kind;
+	private Bytes? _bytes;
+	private FileSystemError? _error;
+
+	private PrivateFileRead(PrivateFileReadKind kind, Bytes? bytes, FileSystemError? error) {
+		self._kind = kind;
+		self._bytes = bytes;
+		self._error = error;
+	}
+
+	class PrivateFileRead Data(Bytes bytes) { return PrivateFileRead(PRIVATE_FILE_DATA, bytes, null); }
+
+	class PrivateFileRead Missing() { return PrivateFileRead(PRIVATE_FILE_MISSING, null, null); }
+
+	class PrivateFileRead Failed(FileSystemError error) { return PrivateFileRead(PRIVATE_FILE_FAILED, null, error); }
+
+	public PrivateFileReadKind kind() { return self._kind; }
+
+	public bool ok() { return self._kind == PRIVATE_FILE_DATA; }
+
+	public bool isMissing() { return self._kind == PRIVATE_FILE_MISSING; }
+
+	public bool isFailed() { return self._kind == PRIVATE_FILE_FAILED; }
+
+	public Bytes bytes() {
+		Bytes? b = self._bytes;
+		if (b == null) { throw "private file read has no bytes"; }
+		return b;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "private file read has no error"; }
+		return e;
+	}
 }
 
-enum class DurableReplaceResult {
-	Committed,
-	Failed(FileSystemError error),
-	DurabilityUncertain(FileSystemError error)
+enum DurableReplaceKind {
+	DURABLE_REPLACE_COMMITTED = 0,
+	DURABLE_REPLACE_FAILED = 1,
+	DURABLE_REPLACE_UNCERTAIN = 2
+};
+
+class DurableReplaceResult {
+	private DurableReplaceKind _kind;
+	private FileSystemError? _error;
+
+	private DurableReplaceResult(DurableReplaceKind kind, FileSystemError? error) {
+		self._kind = kind;
+		self._error = error;
+	}
+
+	class DurableReplaceResult Committed() { return DurableReplaceResult(DURABLE_REPLACE_COMMITTED, null); }
+
+	class DurableReplaceResult Failed(FileSystemError error) { return DurableReplaceResult(DURABLE_REPLACE_FAILED, error); }
+
+	class DurableReplaceResult DurabilityUncertain(FileSystemError error) { return DurableReplaceResult(DURABLE_REPLACE_UNCERTAIN, error); }
+
+	public DurableReplaceKind kind() { return self._kind; }
+
+	public bool ok() { return self._kind == DURABLE_REPLACE_COMMITTED; }
+
+	public bool isFailed() { return self._kind == DURABLE_REPLACE_FAILED; }
+
+	public bool isDurabilityUncertain() { return self._kind == DURABLE_REPLACE_UNCERTAIN; }
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "durable replace succeeded"; }
+		return e;
+	}
 }
 
-enum class ExactBytesRead {
-	Ok(Bytes bytes),
-	Err(FileSystemError error)
+class ExactBytesRead {
+	private Bytes? _value;
+	private FileSystemError? _error;
+
+	private ExactBytesRead(Bytes? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class ExactBytesRead Ok(Bytes bytes) { return ExactBytesRead(bytes, null); }
+
+	class ExactBytesRead Err(FileSystemError error) { return ExactBytesRead(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public Bytes value() {
+		Bytes? b = self._value;
+		if (b == null) { throw "exact bytes read failed"; }
+		return b;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "exact bytes read succeeded"; }
+		return e;
+	}
 }
 
 class FileSystemHandleInventory {

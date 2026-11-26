@@ -1,7 +1,7 @@
 /* A full certificate-authenticated TLS 1.3 client. The transport owns I/O
  * and deadlines. This state admits application records only after validating
  * the local trust store, peer identity, CertificateVerify and Finished. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Crypto.Primitives.ConstantTime;
 

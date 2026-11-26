@@ -1,8 +1,6 @@
 /* readBytes returns the whole file, NUL bytes included, and nothing for a
  * missing path. */
-import Library.Bytes;
-import Library.FileSystem;
-import Library.Strings;
+import Library.System.FileSystem;
 
 #include <assert.h>
 #include <stdio.h>
@@ -17,14 +15,14 @@ int main() {
 	fclose(handle);
 
 	Bytes data = FileSystem.readBytes(path);
-	assert(data.len == 6);
+	assert(data.length == 6);
 	assert(data.get(0) == 1);
 	assert(data.get(1) == 0);
 	assert(data.get(3) == 0);
 	assert(data.get(5) == 255);
 
 	Bytes missing = FileSystem.readBytes(PathTools.join(directory, "absent.bin"));
-	assert(missing.len == 0);
+	assert(missing.length == 0);
 	FileSystem.removeRecursive(directory);
 	print("PASS: test_stdlib_filesystem_read_bytes");
 	return 0;

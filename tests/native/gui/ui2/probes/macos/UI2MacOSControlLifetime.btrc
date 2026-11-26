@@ -1,12 +1,11 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.ControlEvents;
-import Library.GUI.ControlEventQueue;
-import Library.GUI.ISelect;
-import Library.GUI.ISlider;
-import Library.GUI.MacOS.MacOSSelect;
-import Library.GUI.MacOS.MacOSSlider;
-import Library.GUI.MacOS.MacOSViewState;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ControlEventQueue;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.MacOS.MacOSSelect;
+import Library.UI.Native.MacOS.MacOSSlider;
+import Library.UI.Native.MacOS.MacOSViewState;
 
 #include <assert.h>
 #include <stdio.h>

@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../analyzer/Models.btrc;
 import ../../analyzer/ownership/Values.btrc;
@@ -33,12 +31,12 @@ class AggregateDeclarationPlan {
 
 	public void emitBefore(Vector<IRNode> statements) {
 		int declarationIndex = 0;
-		while (declarationIndex < self.declarations.len) {
+		while (declarationIndex < self.declarations.length) {
 			statements.push(self.declarations.get(declarationIndex));
 			declarationIndex = declarationIndex + 1;
 		}
 		int prefixIndex = 0;
-		while (prefixIndex < self.prefix.len) {
+		while (prefixIndex < self.prefix.length) {
 			statements.push(IRNode.expressionStatement(self.prefix.get(prefixIndex)));
 			prefixIndex = prefixIndex + 1;
 		}
@@ -46,7 +44,7 @@ class AggregateDeclarationPlan {
 
 	public void emitAfter(Vector<IRNode> statements) {
 		int suffixIndex = 0;
-		while (suffixIndex < self.suffix.len) {
+		while (suffixIndex < self.suffix.length) {
 			statements.push(IRNode.expressionStatement(self.suffix.get(suffixIndex)));
 			suffixIndex = suffixIndex + 1;
 		}
@@ -112,7 +110,7 @@ class AggregateValueLowerer {
 		self.collectOperands(expression, expected, environment, plan.operands, flatten);
 		Vector<Node> expressions = [];
 		int expressionIndex = 0;
-		while (expressionIndex < plan.operands.len) {
+		while (expressionIndex < plan.operands.length) {
 			expressions.push(plan.operands.get(expressionIndex).expression);
 			expressionIndex = expressionIndex + 1;
 		}
@@ -124,7 +122,7 @@ class AggregateValueLowerer {
 		if (!plan.ordered) { return plan; }
 
 		int index = 0;
-		while (index < plan.operands.len) {
+		while (index < plan.operands.length) {
 			AggregateOperandPlan operand = plan.operands.get(index);
 			operand.effectiveType = self.operandPlanner.expressionType(operand.expression, environment);
 			if (operand.effectiveType == null) {
@@ -133,7 +131,7 @@ class AggregateValueLowerer {
 			Node concreteType = self.operandPlanner.requireType(operand.effectiveType, operand.expression);
 			bool laterEffect = false;
 			int later = index + 1;
-			while (later < plan.operands.len) {
+			while (later < plan.operands.length) {
 				if (self.operandPlanner.hasEffect(plan.operands.get(later).expression, environment)) {
 					laterEffect = true;
 				}
@@ -146,7 +144,7 @@ class AggregateValueLowerer {
 	}
 
 	public void rejectHeapClassBrace(Node expression, Node? expected, OwnershipOperandEnvironment environment) {
-		if (expected == null || expression.elements().len == 0) {
+		if (expected == null || expression.elements().length == 0) {
 			return;
 		}
 		Node resolved = self.operandPlanner.resolveType(expected, environment);
@@ -182,7 +180,7 @@ class AggregateValueLowerer {
 	}
 
 	public IRNode arrayInitializerExtent(Node target, Node initializer) {
-		if (!SemanticTypeSystem.hasDesignators(initializer)) { return IRNode.literal(Strings.fromInt(initializer.elements().len)); }
+		if (!SemanticTypeSystem.hasDesignators(initializer)) { return IRNode.literal(Strings.fromInt(initializer.elements().length)); }
 		self.initializerSlots(target, initializer);
 		SemanticInitializerPlan plan = SemanticTypeSystem.initializerSlots(target, initializer, self.analyzed);
 		return IRNode.literal(f"{plan.extent}");
@@ -203,7 +201,7 @@ class AggregateValueLowerer {
 	public IRNode compoundInitializer(IRNode initializer, Node target, CTypeLowerer cTypes) {
 		Vector<string> names = [];
 		int index = 0;
-		while (index < initializer.args().len) { names.push(""); index++; }
+		while (index < initializer.args().length) { names.push(""); index++; }
 		return IRNode.compoundLiteral(cTypes.lower(target), names, initializer.args());
 	}
 
@@ -225,7 +223,7 @@ class AggregateValueLowerer {
 			Node step = first.path.get(depth);
 			Node childType = step.kind == NK_FIELD_DEF ? step.type : TypeShape.withoutOuterArray(target);
 			IRNode value = values.get(indexes.get(0));
-			if (first.path.len > depth + 1) {
+			if (first.path.length > depth + 1) {
 				Vector<SemanticInitializerSlot> childSlots = [];
 				Vector<IRNode> childValues = [];
 				for index in indexes { childSlots.push(slots.get(index)); childValues.push(values.get(index)); }
@@ -265,10 +263,10 @@ class AggregateValueLowerer {
 			}
 			return TypeShape.withoutOuterArray(concrete);
 		}
-		if (concrete.base == "Tuple" && index < concrete.genericArgs().len) {
+		if (concrete.base == "Tuple" && index < concrete.genericArgs().length) {
 			return concrete.genericArgs().get(index);
 		}
-		if ((concrete.base == "Array" || concrete.base == "List" || concrete.base == "Set" || concrete.base == "Vector") && concrete.genericArgs().len == 1) {
+		if ((concrete.base == "Array" || concrete.base == "List" || concrete.base == "Set" || concrete.base == "Vector") && concrete.genericArgs().length == 1) {
 			return concrete.genericArgs().get(0);
 		}
 		string structName = StorageValidator.structTypeName(concrete, self.analyzed);
@@ -304,7 +302,7 @@ class AggregateValueLowerer {
 			}
 		}
 		int index = 0;
-		while (index < aggregate.elements().len) {
+		while (index < aggregate.elements().length) {
 			self.collectOperand(aggregate.elements().get(index), self.contextualElementType(expected, aggregate, index, environment), environment, operands, flatten);
 			index = index + 1;
 		}

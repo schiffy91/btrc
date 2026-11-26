@@ -1,7 +1,6 @@
 // Indexing storage whose ELEMENT is a tuple: a local, global and field array,
 // a pointer to tuples, a Vector of tuples and nested tuples, read and written
 // through the index. Only indexing a tuple VALUE (`t[i]`) is refused.
-import Library.Vector;
 
 (int, int) globalPairs[2];
 
@@ -42,7 +41,7 @@ int main() {
 	holder.items[1] = (22, "dos");
 	print(holder.items[0]._1, holder.items[1]._0, holder.items[1]._1);
 
-	Vector<(int, int)> vector = new Vector<(int, int)>();
+	Vector<(int, int)> vector = [];
 	vector.push((4, 5));
 	vector.push((6, 7));
 	print(vector[1]._0 + vector[0]._1);

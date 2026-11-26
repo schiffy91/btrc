@@ -1,12 +1,7 @@
-import Library.FileSystem;
-import Library.Map;
-import Library.Bytes;
-import Library.IO;
-import Library.Platform;
-import Library.JSON;
-import Library.Timer;
-import Library.Process;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
+import Library.System.Process;
 
 import ./Guest.btrc;
 

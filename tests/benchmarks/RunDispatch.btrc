@@ -1,7 +1,6 @@
 // Generated-code speed: interface dispatch, inherited method calls and a
 // generic container of interface values, the call shapes an application's
 // view and command layers are made of.
-import Library.Vector;
 
 interface Shape {
 	int area();

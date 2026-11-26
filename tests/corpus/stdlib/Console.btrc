@@ -1,7 +1,7 @@
 /* Console static output helpers. write() emits no newline; log() appends
  * one. error() goes to stderr (NOT captured in the stdout golden). The
  * exact stdout below is the contract checked against the golden. */
-import Library.Console;
+import Library.System.Terminal.Console;
 
 #include <assert.h>
 

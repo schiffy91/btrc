@@ -6,7 +6,7 @@
  * adapter for CLI/MCP processes. The native transport is private implementation
  * detail; application policy and payload serialization remain with the caller.
  */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
 import Library.Net.IPC.LocalPeerCredentials;
@@ -18,22 +18,74 @@ enum LocalApplicationChannelInternalOpen {
 	LOCAL_CHANNEL_INTERNAL_ALREADY_RUNNING
 };
 
-enum class LocalApplicationChannelOpenResult {
-	Opened(LocalApplicationChannelServer server),
-	Invalid(int nativeError),
-	InsecureParent(int nativeError),
-	PathConflict(int nativeError),
-	AlreadyRunning(int nativeError),
-	ResourceFailed(int nativeError)
+enum LocalApplicationChannelOpenKind {
+	LOCAL_APPLICATION_CHANNEL_OPENED = 0,
+	LOCAL_APPLICATION_CHANNEL_OPEN_INVALID = 1,
+	LOCAL_APPLICATION_CHANNEL_OPEN_INSECURE_PARENT = 2,
+	LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT = 3,
+	LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING = 4,
+	LOCAL_APPLICATION_CHANNEL_OPEN_RESOURCE_FAILED = 5
+};
+
+class LocalApplicationChannelOpenResult {
+	public LocalApplicationChannelOpenKind kind;
+	public LocalApplicationChannelServer? server;
+	public int nativeError;
+
+	private LocalApplicationChannelOpenResult(LocalApplicationChannelOpenKind kind, LocalApplicationChannelServer? server, int nativeError) {
+		self.kind = kind;
+		self.server = server;
+		self.nativeError = nativeError;
+	}
+
+	class LocalApplicationChannelOpenResult Opened(LocalApplicationChannelServer server) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPENED, server, 0); }
+
+	class LocalApplicationChannelOpenResult Invalid(int nativeError) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPEN_INVALID, null, nativeError); }
+
+	class LocalApplicationChannelOpenResult InsecureParent(int nativeError) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPEN_INSECURE_PARENT, null, nativeError); }
+
+	class LocalApplicationChannelOpenResult PathConflict(int nativeError) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT, null, nativeError); }
+
+	class LocalApplicationChannelOpenResult AlreadyRunning(int nativeError) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING, null, nativeError); }
+
+	class LocalApplicationChannelOpenResult ResourceFailed(int nativeError) { return LocalApplicationChannelOpenResult(LOCAL_APPLICATION_CHANNEL_OPEN_RESOURCE_FAILED, null, nativeError); }
+
+	public bool opened() { return self.kind == LOCAL_APPLICATION_CHANNEL_OPENED; }
 }
 
-enum class LocalApplicationChannelPollResult {
-	Request(LocalApplicationChannelRequest request),
-	Idle,
-	WorkRemains,
-	Closed,
-	InvalidBuffer,
-	Failed(int nativeError)
+enum LocalApplicationChannelPollKind {
+	LOCAL_APPLICATION_CHANNEL_POLL_REQUEST = 0,
+	LOCAL_APPLICATION_CHANNEL_POLL_IDLE = 1,
+	LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS = 2,
+	LOCAL_APPLICATION_CHANNEL_POLL_CLOSED = 3,
+	LOCAL_APPLICATION_CHANNEL_POLL_INVALID_BUFFER = 4,
+	LOCAL_APPLICATION_CHANNEL_POLL_FAILED = 5
+};
+
+class LocalApplicationChannelPollResult {
+	public LocalApplicationChannelPollKind kind;
+	public LocalApplicationChannelRequest? request;
+	public int nativeError;
+
+	private LocalApplicationChannelPollResult(LocalApplicationChannelPollKind kind, LocalApplicationChannelRequest? request, int nativeError) {
+		self.kind = kind;
+		self.request = request;
+		self.nativeError = nativeError;
+	}
+
+	class LocalApplicationChannelPollResult Request(LocalApplicationChannelRequest request) { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_REQUEST, request, 0); }
+
+	class LocalApplicationChannelPollResult Idle() { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_IDLE, null, 0); }
+
+	class LocalApplicationChannelPollResult WorkRemains() { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS, null, 0); }
+
+	class LocalApplicationChannelPollResult Closed() { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_CLOSED, null, 0); }
+
+	class LocalApplicationChannelPollResult InvalidBuffer() { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_INVALID_BUFFER, null, 0); }
+
+	class LocalApplicationChannelPollResult Failed(int nativeError) { return LocalApplicationChannelPollResult(LOCAL_APPLICATION_CHANNEL_POLL_FAILED, null, nativeError); }
+
+	public bool ready() { return self.kind == LOCAL_APPLICATION_CHANNEL_POLL_REQUEST; }
 }
 
 enum class LocalApplicationChannelResponseResult {
@@ -45,15 +97,45 @@ enum class LocalApplicationChannelResponseResult {
 	ResourceFailed(int nativeError)
 }
 
-enum class LocalApplicationChannelClientResult {
-	Completed(Bytes response),
-	Invalid(int nativeError),
-	Unavailable(int nativeError),
-	TimedOut(int nativeError),
-	ProtocolFailed(int nativeError),
-	ResponseTooLarge,
-	SecurityRejected(int nativeError),
-	IOFailed(int nativeError)
+enum LocalApplicationChannelClientKind {
+	LOCAL_APPLICATION_CHANNEL_REQUEST_COMPLETED = 0,
+	LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID = 1,
+	LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE = 2,
+	LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT = 3,
+	LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED = 4,
+	LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE = 5,
+	LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED = 6,
+	LOCAL_APPLICATION_CHANNEL_REQUEST_IO_FAILED = 7
+};
+
+class LocalApplicationChannelClientResult {
+	public LocalApplicationChannelClientKind kind;
+	public Bytes? response;
+	public int nativeError;
+
+	private LocalApplicationChannelClientResult(LocalApplicationChannelClientKind kind, Bytes? response, int nativeError) {
+		self.kind = kind;
+		self.response = response;
+		self.nativeError = nativeError;
+	}
+
+	class LocalApplicationChannelClientResult Completed(Bytes response) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_COMPLETED, response, 0); }
+
+	class LocalApplicationChannelClientResult Invalid(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID, null, nativeError); }
+
+	class LocalApplicationChannelClientResult Unavailable(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE, null, nativeError); }
+
+	class LocalApplicationChannelClientResult TimedOut(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT, null, nativeError); }
+
+	class LocalApplicationChannelClientResult ProtocolFailed(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED, null, nativeError); }
+
+	class LocalApplicationChannelClientResult ResponseTooLarge() { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE, null, 0); }
+
+	class LocalApplicationChannelClientResult SecurityRejected(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED, null, nativeError); }
+
+	class LocalApplicationChannelClientResult IOFailed(int nativeError) { return LocalApplicationChannelClientResult(LOCAL_APPLICATION_CHANNEL_REQUEST_IO_FAILED, null, nativeError); }
+
+	public bool completed() { return self.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_COMPLETED; }
 }
 
 class LocalApplicationChannelConfiguration {

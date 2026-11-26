@@ -5,7 +5,7 @@
  * A report is passed as it travels: when the descriptor numbers its reports
  * (it has a Report ID item), every report starts with its ID byte. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 
 enum HIDReportKind {
 	HID_REPORT_INPUT = 1,

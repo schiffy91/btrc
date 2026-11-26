@@ -1,6 +1,6 @@
-import Library.BackgroundJobs;
-import Library.Callback;
-import Library.OwnedBuffer;
+import Library.System.Concurrency;
+import Library.Interop.Callback;
+import Library.Media.Realtime.OwnedBuffer;
 
 #include <assert.h>
 #include <sched.h>

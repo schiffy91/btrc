@@ -5,12 +5,10 @@
  * the timeout cases is a grandchild the child starts through ChildProcess
  * (the whole tree lives in the parent's job), the spaced helper is a copy of
  * this image, and a child's text-mode stdio writes CRLF. */
-import Library.Timer;
-import Library.FileSystem;
-import Library.Platform;
-import Library.Process;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.System.Process;
+import Library.Core.Text.Strings;
 
 #include <assert.h>
 
@@ -44,8 +42,8 @@ string lines(string text) { return text.replace("\r\n", "\n"); }
 
 int childProbe(int argc, char** argv) {
 	string mode = Strings.copy(argv[1]);
-	if (mode.equals("--exit-status")) { return 143; }
-	if (mode.equals("--probe")) {
+	if (mode == "--exit-status") { return 143; }
+	if (mode == "--probe") {
 		char cwd[4096];
 		assert(getcwd(cwd, 4096) != NULL);
 		string overrideValue = Environment.get("BTRC_CHILD_OVERRIDE", "");
@@ -63,7 +61,7 @@ int childProbe(int argc, char** argv) {
 		fprintf(stderr, "captured stderr\n");
 		return 23;
 	}
-	if (mode.equals("--timeout-group")) {
+	if (mode == "--timeout-group") {
 #if defined(_WIN32)
 		// The child waits on its own descendant; only the parent's deadline,
 		// which owns the whole tree, ends both before the marker appears.
@@ -86,7 +84,7 @@ int childProbe(int argc, char** argv) {
 #endif
 	}
 #if defined(_WIN32)
-	if (mode.equals("--descendant")) {
+	if (mode == "--descendant") {
 		usleep(500000);
 		FILE* marker = fopen(argv[2], "w");
 		if (marker != NULL) {
@@ -95,12 +93,12 @@ int childProbe(int argc, char** argv) {
 		}
 		return 0;
 	}
-	if (mode.equals("--linger")) {
+	if (mode == "--linger") {
 		usleep(500000);
 		return 0;
 	}
 #endif
-	if (mode.equals("--escaped-pipe")) {
+	if (mode == "--escaped-pipe") {
 #if defined(_WIN32)
 		// The descendant writes straight into the parent's capture pipe.
 		ChildProcess.run(Strings.copy(argv[0]), ["--linger"], stdout=COMMAND_OUTPUT_STREAM, stderr=COMMAND_OUTPUT_STREAM);
@@ -115,19 +113,19 @@ int childProbe(int argc, char** argv) {
 		return 0;
 #endif
 	}
-	if (mode.equals("--stdin")) {
+	if (mode == "--stdin") {
 		char input[128];
 		size_t count = fread(input, 1, 127, stdin);
 		input[(int)count] = '\0';
 		printf("stdin=%s", input);
 		return 0;
 	}
-	if (mode.equals("--volume")) {
+	if (mode == "--volume") {
 		for (int i = 0; i < 20000; i++) { fputs("out\n", stdout); }
 		for (int i = 0; i < 20000; i++) { fputs("err\n", stderr); }
 		return 0;
 	}
-	if (mode.equals("--binary")) {
+	if (mode == "--binary") {
 		fputs("before", stdout);
 		fputc(0, stdout);
 		fputs("after", stdout);
@@ -157,7 +155,7 @@ int main(int argc, char** argv) {
 	string secret = "pa'ss word";
 	string renderedSecret = "tool --token " + ShellWords.quote(secret);
 	string redacted = ShellWords.redact(renderedSecret, secret);
-	assert(redacted.equals("tool --token ***"));
+	assert(redacted == "tool --token ***");
 	string nestedRendered = ShellWords.quote(renderedSecret);
 	string nestedRedacted = ShellWords.redact(nestedRendered, secret);
 	assert(nestedRedacted.contains("***"));
@@ -207,28 +205,28 @@ int main(int argc, char** argv) {
 	assert(!result.wasTimedOut());
 	assert(result.command.startsWith("'" + spacedExecutable + "'"));
 #if defined(_WIN32)
-	assert(lines(result.stderr()).equals("captured stderr\n"));
+	assert(lines(result.stderr()) == "captured stderr\n");
 #else
-	assert(result.stderr().equals("captured stderr\n"));
+	assert(result.stderr() == "captured stderr\n");
 #endif
 	string expected = f"cwd={root}\n" + "override=two words\n" + "new=$literal=with=equals\n" + "removed=missing\n" + "arg=space value\n" + "arg=$HOME `literal` * ?\n" + f"arg={metacharacters}\n" + "arg=quote'\"value\n";
 #if defined(_WIN32)
-	assert(lines(result.stdout()).equals(expected));
+	assert(lines(result.stdout()) == expected);
 #else
-	assert(result.stdout().equals(expected));
+	assert(result.stdout() == expected);
 #endif
 	assert(!FileSystem.exists(shellMarker));
 
 	ExecResult input = ChildProcess.run(executable, ["--stdin"], stdinData="anonymous input");
 	assert(input.ok());
-	assert(input.stdout().equals("stdin=anonymous input"));
-	assert(input.capturedStdoutBytes == input.stdout().length());
+	assert(input.stdout() == "stdin=anonymous input");
+	assert(input.capturedStdoutBytes == input.stdout().length);
 	assert(input.capturedStderrBytes == 0);
 
 	ExecResult binary = ChildProcess.run(executable, ["--binary"]);
 	assert(binary.ok());
-	assert(binary.stdout().equals("before"));
-	assert(binary.stderr().equals("err"));
+	assert(binary.stdout() == "before");
+	assert(binary.stderr() == "err");
 	assert(binary.capturedStdoutBytes == 12 && binary.capturedStderrBytes == 8);
 	ExecResult combined = ChildProcess.run(executable, ["--binary"], stderr=COMMAND_OUTPUT_COMBINE);
 	assert(combined.ok());
@@ -286,7 +284,7 @@ int main(int argc, char** argv) {
 	ExecResult silent = ChildProcess.run(executable, ["--stdin"], timeoutMilliseconds=5000);
 	assert(silent.ok());
 	assert(!silent.wasTimedOut());
-	assert(silent.stdout().equals("stdin="));
+	assert(silent.stdout() == "stdin=");
 #else
 	ExecResult silent = ChildProcess.run("cat", noArguments, timeoutMilliseconds=5000);
 	assert(silent.ok());
@@ -298,18 +296,18 @@ int main(int argc, char** argv) {
 	assert(volume.ok());
 #if defined(_WIN32)
 	// Text-mode stdio writes each line's LF as CRLF.
-	assert(volume.stdout().len() == 100000);
-	assert(volume.stderr().len() == 100000);
+	assert(volume.stdout().length == 100000);
+	assert(volume.stderr().length == 100000);
 	assert(volume.capturedStdoutBytes == 100000 && volume.capturedStderrBytes == 100000);
 #else
-	assert(volume.stdout().len() == 80000);
-	assert(volume.stderr().len() == 80000);
+	assert(volume.stdout().length == 80000);
+	assert(volume.stderr().length == 80000);
 	assert(volume.capturedStdoutBytes == 80000 && volume.capturedStderrBytes == 80000);
 #endif
 
 	ExecResult bounded = ChildProcess.run(executable, ["--volume"], timeoutMilliseconds=2000, maxStdoutBytes=1024, maxStderrBytes=1024);
 	assert(bounded.code == 125);
-	assert(bounded.stdout().len() <= 1024);
+	assert(bounded.stdout().length <= 1024);
 	assert(bounded.stderr().contains("capture limit"));
 	assert(bounded.captureExceeded && !bounded.captureFailed);
 	assert(!volume.captureExceeded && !volume.captureFailed);

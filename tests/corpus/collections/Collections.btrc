@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 #include <assert.h>
 
@@ -8,12 +6,12 @@ int main() {
 
 	// Create list with literal, check len
 	Vector<int> nums = [10, 20, 30];
-	assert(nums.len == 3);
+	assert(nums.length == 3);
 
 	// Push elements
 	nums.push(40);
 	nums.push(50);
-	assert(nums.len == 5);
+	assert(nums.length == 5);
 
 	// Index read
 	assert(nums[0] == 10);
@@ -38,13 +36,13 @@ int main() {
 	// ---- Vector<string> ----
 
 	Vector<string> names = ["alice", "bob", "carol"];
-	assert(names.len == 3);
+	assert(names.length == 3);
 	assert(strcmp(names[0], "alice") == 0);
 	assert(strcmp(names[1], "bob") == 0);
 	assert(strcmp(names[2], "carol") == 0);
 
 	names.push("dave");
-	assert(names.len == 4);
+	assert(names.length == 4);
 	assert(strcmp(names[3], "dave") == 0);
 
 	// for-in iteration over string list
@@ -61,7 +59,7 @@ int main() {
 
 	// Map literal creation
 	Map<string, int> ages = {"alice": 30, "bob": 25};
-	assert(ages.len == 2);
+	assert(ages.length == 2);
 
 	// Get values
 	assert(ages.get("alice") == 30);
@@ -69,26 +67,26 @@ int main() {
 
 	// Put new entry
 	ages.put("carol", 35);
-	assert(ages.len == 3);
+	assert(ages.length == 3);
 	assert(ages.get("carol") == 35);
 
 	// Overwrite existing entry
 	ages.put("bob", 26);
 	assert(ages.get("bob") == 26);
-	assert(ages.len == 3);
+	assert(ages.length == 3);
 
 	ages.free();
 
 	// Map<int, int>
 	Map<int, int> squares = {1: 1, 2: 4, 3: 9, 4: 16};
-	assert(squares.len == 4);
+	assert(squares.length == 4);
 	assert(squares.get(1) == 1);
 	assert(squares.get(2) == 4);
 	assert(squares.get(3) == 9);
 	assert(squares.get(4) == 16);
 	squares.put(5, 25);
 	assert(squares.get(5) == 25);
-	assert(squares.len == 5);
+	assert(squares.length == 5);
 	squares.free();
 
 	print("PASS: test_collections");

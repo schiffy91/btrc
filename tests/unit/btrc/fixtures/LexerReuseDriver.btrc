@@ -1,5 +1,4 @@
-import Library.IO;
-import Library.Vector;
+import Library.System.FileSystem.IO;
 
 #include "../../../../src/compiler/btrc/syntax/Tokens.btrc"
 #include "../../../../src/compiler/btrc/syntax/Grammar.btrc"
@@ -14,9 +13,9 @@ int main() {
 	Vector<Token> first = lexer.tokenize();
 	Vector<Token> second = lexer.tokenize();
 
-	assert(first.len == 6);
-	assert(second.len == 6);
-	assert(second.get(5).type.equals("EOF"));
+	assert(first.length == 6);
+	assert(second.length == 6);
+	assert(second.get(5).type == "EOF");
 	print("PASS: lexer reuse is idempotent");
 	return 0;
 }

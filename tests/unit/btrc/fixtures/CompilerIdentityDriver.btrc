@@ -1,7 +1,5 @@
-import Library.IO;
-import Library.JSON;
-import Library.Map;
-import Library.Strings;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/cli/Driver.btrc;
 import ../../../../src/compiler/btrc/frontend/SourceIo.btrc;

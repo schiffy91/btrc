@@ -1,11 +1,10 @@
-import Library.Image;
-import Library.Vector;
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IWindow;
-import Library.GUI.IPanel;
-import Library.GUI.IProgressIndicator;
-import Library.GUI.GUICaptureLayer;
+import Library.Media.Image;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IProgressIndicator;
+import Library.UI.Native.GUICaptureLayer;
 
 #include <assert.h>
 

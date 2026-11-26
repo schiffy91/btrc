@@ -1,4 +1,3 @@
-import Library.Vector;
 
 #include <stdio.h>
 bool isNeg(int x) { return x < 0; }

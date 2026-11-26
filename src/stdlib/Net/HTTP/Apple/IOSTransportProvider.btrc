@@ -3,7 +3,7 @@ import Library.Core.Collections.Vector;
 import Library.Net.HTTP.Apple.HTTPURLSession;
 import Library.Net.HTTP.HTTPExchange;
 import Library.Net.HTTP.Unix.HTTPPlainTransport;
-import Library.System.Platform.Platform;
+import Library.System.Platform;
 
 class HTTPTransportProvider {
 	class HTTPExchangeResult request(string method, string url, Vector<string> headers, string body, int timeoutSecs, int maxResponseBytes) {

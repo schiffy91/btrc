@@ -5,12 +5,11 @@
  * involved, so it runs where there is no Bluetooth; the VM check runs the
  * real daemon. */
 
-import Library.Bluetooth.BluetoothAdapter;
-import Library.Bluetooth.BluetoothAddress;
-import Library.Bluetooth.BluetoothPairing;
-import Library.FileSystem;
-import Library.Platform;
-import Library.Timer;
+import Library.Hardware.Bluetooth.BluetoothAdapter;
+import Library.Hardware.Bluetooth.BluetoothAddress;
+import Library.Hardware.Bluetooth.BluetoothPairing;
+import Library.System.FileSystem;
+import Library.System.Platform;
 
 #include <assert.h>
 #include <poll.h>
@@ -24,12 +23,12 @@ int main() {
 		try {
 			var missing = BluetoothAdapter.open("hciMissing", window);
 			missing.close();
-		} catch (string error) { refused = error.equals("No Bluetooth adapter hciMissing (is bluetoothd running?)"); }
+		} catch (string error) { refused = error == "No Bluetooth adapter hciMissing (is bluetoothd running?)"; }
 		assert(refused);
 	}
 	BluetoothAdapter adapter = BluetoothAdapter.open("hci0", window);
-	assert(adapter.isOpen() && adapter.address().toString().equals("00:AA:01:00:00:23"));
-	assert(adapter.alias().equals("stand-in") && adapter.setAlias("renamed ✓") && adapter.alias().equals("renamed ✓"));
+	assert(adapter.isOpen() && adapter.address().toString() == "00:AA:01:00:00:23");
+	assert(adapter.alias() == "stand-in" && adapter.setAlias("renamed ✓") && adapter.alias() == "renamed ✓");
 	assert(!adapter.powered() && adapter.setPowered(true) && adapter.powered());
 	assert(!adapter.discoverable() && adapter.setDiscoverable(true, 30) && adapter.discoverable());
 

@@ -2,7 +2,7 @@
  * device's frame count to a transport position. Values and arithmetic only,
  * so every target runs it. */
 
-import Library.Realtime.RealtimeClock;
+import Library.Media.Realtime.RealtimeClock;
 import Library.Testing;
 
 void badFrameRate() { RealtimeFrameRate(0); }
@@ -17,23 +17,17 @@ void fastTransport() { RealtimeClockMapping(0LL, 0LL, RealtimeFrameRate(48000), 
 
 void noWindow() { RealtimeClockMapping(0LL, 0LL, RealtimeFrameRate(48000), RealtimeFrameRate(48000), RealtimePlaybackSpeed(1.0), 0LL, 0LL); }
 
-void failedHasNoFrame() { RealtimeClockMapOutcome.failed(REALTIME_CLOCK_OVERFLOW).transportFrame(); }
-
-void mappedIsNotAFailure() { RealtimeClockMapOutcome.failed(REALTIME_CLOCK_MAPPED); }
-
 void testValues() {
 	Expect.intEq((long long)RealtimeFrameRate(44100).framesPerSecond(), 44100LL);
-	Expect.isTrue(RealtimeFrameRate(48000).equals(RealtimeFrameRate(48000)));
-	Expect.isFalse(RealtimeFrameRate(48000).equals(RealtimeFrameRate(44100)));
-	Expect.isTrue(RealtimePlaybackSpeed(0.5).equals(RealtimePlaybackSpeed(0.5)));
+	Expect.isTrue(RealtimeFrameRate(48000) == RealtimeFrameRate(48000));
+	Expect.isFalse(RealtimeFrameRate(48000) == RealtimeFrameRate(44100));
+	Expect.isTrue(RealtimePlaybackSpeed(0.5) == RealtimePlaybackSpeed(0.5));
 	Expect.throws(badFrameRate, "invalid realtime frame rate");
 	Expect.throws(fastFrameRate, "invalid realtime frame rate");
 	Expect.throws(slowSpeed, "invalid realtime playback speed");
 	Expect.throws(fastSpeed, "invalid realtime playback speed");
 	Expect.throws(fastTransport, "invalid realtime clock mapping");
 	Expect.throws(noWindow, "invalid realtime clock mapping");
-	Expect.throws(failedHasNoFrame, "mapped transport frame is unavailable");
-	Expect.throws(mappedIsNotAFailure, "mapped status requires a transport frame");
 }
 
 void testMapping() {
@@ -47,25 +41,27 @@ void testMapping() {
 	Expect.intEq(mapping.generation(), 3LL);
 
 	var forward = mapping.mapDeviceFrame(1480LL, 0LL, 100000LL);
-	Expect.isTrue(forward.succeeded());
-	Expect.intEq(forward.transportFrame(), 5480LL, "480 device frames later");
-	Expect.intEq(mapping.mapDeviceFrame(520LL, 0LL, 100000LL).transportFrame(), 4520LL, "480 device frames earlier");
+	Expect.isTrue(forward.tag == RealtimeClockMapResult.Mapped);
+	Expect.intEq(forward.data.Mapped.frame, 5480LL, "480 device frames later");
+	var backward = mapping.mapDeviceFrame(520LL, 0LL, 100000LL);
+	Expect.isTrue(backward.tag == RealtimeClockMapResult.Mapped);
+	Expect.intEq(backward.data.Mapped.frame, 4520LL, "480 device frames earlier");
 
 	/* A position outside the caller's range is the nearest end of it. */
-	Expect.intEq(mapping.mapDeviceFrame(1480LL, 0LL, 5100LL).transportFrame(), 5100LL, "held at the maximum");
-	Expect.intEq(mapping.mapDeviceFrame(520LL, 4900LL, 100000LL).transportFrame(), 4900LL, "held at the minimum");
+	Expect.intEq(mapping.mapDeviceFrame(1480LL, 0LL, 5100LL).data.Mapped.frame, 5100LL, "held at the maximum");
+	Expect.intEq(mapping.mapDeviceFrame(520LL, 4900LL, 100000LL).data.Mapped.frame, 4900LL, "held at the minimum");
 
-	/* What cannot be mapped says why, and carries no frame. */
-	Expect.isTrue(mapping.mapDeviceFrame(-1LL, 0LL, 10LL).status() == REALTIME_CLOCK_INVALID_ARGUMENT);
-	Expect.isTrue(mapping.mapDeviceFrame(1000LL, 10LL, 0LL).status() == REALTIME_CLOCK_INVALID_ARGUMENT);
-	Expect.isTrue(mapping.mapDeviceFrame(3001LL, 0LL, 100000LL).status() == REALTIME_CLOCK_DELTA_OUT_OF_RANGE);
-	Expect.isTrue(mapping.mapDeviceFrame(3000LL, 0LL, 100000LL).succeeded(), "the window's edge is inside it");
-	Expect.isFalse(mapping.mapDeviceFrame(3001LL, 0LL, 100000LL).succeeded());
+	/* What cannot be mapped says why. */
+	Expect.isTrue(mapping.mapDeviceFrame(-1LL, 0LL, 10LL).tag == RealtimeClockMapResult.InvalidArgument);
+	Expect.isTrue(mapping.mapDeviceFrame(1000LL, 10LL, 0LL).tag == RealtimeClockMapResult.InvalidArgument);
+	Expect.isTrue(mapping.mapDeviceFrame(3001LL, 0LL, 100000LL).tag == RealtimeClockMapResult.DeltaOutOfRange);
+	Expect.isTrue(mapping.mapDeviceFrame(3000LL, 0LL, 100000LL).tag == RealtimeClockMapResult.Mapped, "the window's edge is inside it");
+	Expect.isFalse(mapping.mapDeviceFrame(3001LL, 0LL, 100000LL).tag == RealtimeClockMapResult.Mapped);
 
 	/* An anchor at the top of the range has no room above it. */
 	var top = RealtimeClockMapping(0LL, 9223372036854775807LL, RealtimeFrameRate(48000), RealtimeFrameRate(48000), RealtimePlaybackSpeed(1.0), 100LL, 0LL);
-	Expect.isTrue(top.mapDeviceFrame(1LL, 0LL, 9223372036854775807LL).status() == REALTIME_CLOCK_OVERFLOW);
-	Expect.intEq(top.mapDeviceFrame(0LL, 0LL, 9223372036854775807LL).transportFrame(), 9223372036854775807LL);
+	Expect.isTrue(top.mapDeviceFrame(1LL, 0LL, 9223372036854775807LL).tag == RealtimeClockMapResult.Overflow);
+	Expect.intEq(top.mapDeviceFrame(0LL, 0LL, 9223372036854775807LL).data.Mapped.frame, 9223372036854775807LL);
 }
 
 int main() {

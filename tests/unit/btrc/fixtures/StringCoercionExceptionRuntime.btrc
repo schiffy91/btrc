@@ -1,4 +1,3 @@
-import Library.Vector;
 
 #include <assert.h>
 
@@ -63,7 +62,7 @@ void exercisePrintFailure(int base) {
 		print(new ExceptionToken(base), throwLaterToken());
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("later operand");
+		caught = error == "later operand";
 	}
 	assert(caught);
 }
@@ -74,7 +73,7 @@ void exerciseFStringFailure(int base) {
 		string value = f"{new ExceptionToken(base)}-{throwLaterToken()}";
 		assert(value == "unreachable");
 	} catch (string error) {
-		caught = error.equals("later operand");
+		caught = error == "later operand";
 	}
 	assert(caught);
 }
@@ -86,9 +85,9 @@ void exerciseCollectionFailure(int base) {
 			new ExceptionToken(base),
 			throwLaterToken(),
 		];
-		assert(values.len == 2);
+		assert(values.length == 2);
 	} catch (string error) {
-		caught = error.equals("later operand");
+		caught = error == "later operand";
 	}
 	assert(caught);
 }
@@ -99,7 +98,7 @@ void exerciseReturnCleanupFailures(int base) {
 		string value = returnConvertedBeforeCleanupFailure(base);
 		assert(value == "unreachable");
 	} catch (string error) {
-		caughtReturn = error.equals("return cleanup");
+		caughtReturn = error == "return cleanup";
 	}
 	assert(caughtReturn);
 
@@ -108,7 +107,7 @@ void exerciseReturnCleanupFailures(int base) {
 		string value = returnFStringBeforeCleanupFailure(base + 1);
 		assert(value == "unreachable");
 	} catch (string error) {
-		caughtFString = error.equals("fstring cleanup");
+		caughtFString = error == "fstring cleanup";
 	}
 	assert(caughtFString);
 }

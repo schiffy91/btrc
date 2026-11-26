@@ -26,7 +26,7 @@ bool destroyEmptyMutexValue() {
 		owner.destroy();
 		assert(false);
 	} catch (string error) {
-		caughtEmpty = error.equals("");
+		caughtEmpty = error == "";
 	}
 	return caughtEmpty;
 }
@@ -39,7 +39,7 @@ bool discardEmptyThreadResult() {
 		}
 		assert(false);
 	} catch (string error) {
-		caughtEmpty = error.equals("");
+		caughtEmpty = error == "";
 	}
 	return caughtEmpty;
 }

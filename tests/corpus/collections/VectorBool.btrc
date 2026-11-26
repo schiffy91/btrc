@@ -1,14 +1,13 @@
 /* Vector<bool> element type: contains / indexOf / count / get on booleans.
  * __btrc_eq codegen for bool differs from int. No collection test in the
  * suite stores or compares booleans. */
-import Library.Vector;
 
 #include <assert.h>
 #include <stdio.h>
 
 int main() {
 	Vector<bool> v = [true, false, true];
-	assert(v.size() == 3);
+	assert(v.length == 3);
 	assert(v.get(0) == true);
 	assert(v.get(1) == false);
 	assert(v.get(2) == true);

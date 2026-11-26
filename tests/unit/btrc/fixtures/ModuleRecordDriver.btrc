@@ -1,9 +1,6 @@
-import Library.IO;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
-import Library.JSON;
-import Library.Digest.SHA256;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
+import Library.Crypto.Hash.SHA256;
 
 import ../../../../src/compiler/btrc/pipeline/ModuleUnits.btrc;
 import ../../../../src/compiler/btrc/cli/Driver.btrc;
@@ -138,7 +135,7 @@ class GroupedInterfaceProbe {
 		string userSource = Strings.join(texts, "\n");
 		string stdlib = data.get("stdlib").asString();
 		string source = stdlib.isEmpty() ? userSource : stdlib + "\n" + userSource;
-		int stdlibLines = stdlib.isEmpty() ? 0 : Strings.split(stdlib, "\n").len;
+		int stdlibLines = stdlib.isEmpty() ? 0 : Strings.split(stdlib, "\n").length;
 		Map<string, Vector<string>> parents = {};
 		var resolved = FeResolvedSource(userSource, source, stdlib, lines, FeDependencyGraph(outgoing, parents), options.strictImports, stdlibLines, root, FeStdlibRootSnapshot([], []));
 		var program = ModuleInterfaceProbe.parse(source);
@@ -199,8 +196,8 @@ class ModulePipelineProbe {
 		var units = JSONValue.makeArray();
 		for unit in built.units { units.push(JSONValue.makeString(unit)); }
 		result.set("units", units);
-		result.set("lowered", JSONValue.makeInt(built.moduleUnitsLowered.len));
-		result.set("reused", JSONValue.makeInt(built.moduleUnitsReused.len));
+		result.set("lowered", JSONValue.makeInt(built.moduleUnitsLowered.length));
+		result.set("reused", JSONValue.makeInt(built.moduleUnitsReused.length));
 		var records = JSONValue.makeObject();
 		for key in store.records.keys() {
 			var payload = store.records.get(key);

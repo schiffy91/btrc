@@ -1,9 +1,6 @@
 // Collection-heavy: exercises monomorphized Vector/Map/Set over several element
 // types, plus the functional helpers (map/filter/reduce). Stresses generic
 // instantiation in IR gen and keeps a realistic subset of stdlib reachable.
-import Library.Vector;
-import Library.Map;
-import Library.Set;
 
 int main() {
 	Vector<int> xs = [1, 2, 3, 4, 5];
@@ -27,9 +24,9 @@ int main() {
 	seen.add(4);
 
 	print(total);
-	print(evens.size());
-	print(doubled.size());
+	print(evens.length);
+	print(doubled.length);
 	print(sum);
-	print(seen.size());
+	print(seen.length);
 	return 0;
 }

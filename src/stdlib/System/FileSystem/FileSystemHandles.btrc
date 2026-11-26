@@ -5,45 +5,244 @@ import Library.Core.Text.Strings;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.IO;
 
-enum class FileHandleOpen {
-	Ok(FileHandle value),
-	Err(FileSystemError error)
+class FileHandleOpen {
+	private FileHandle? _value;
+	private FileSystemError? _error;
+
+	private FileHandleOpen(FileHandle? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class FileHandleOpen Ok(FileHandle value) { return FileHandleOpen(value, null); }
+
+	class FileHandleOpen Err(FileSystemError error) { return FileHandleOpen(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public FileHandle value() {
+		FileHandle? v = self._value;
+		if (v == null) { throw "FileHandleOpen failed"; }
+		return v;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "FileHandleOpen succeeded"; }
+		return e;
+	}
 }
 
-enum class DirectoryHandleOpen {
-	Ok(DirectoryHandle value),
-	Err(FileSystemError error)
+class DirectoryHandleOpen {
+	private DirectoryHandle? _value;
+	private FileSystemError? _error;
+
+	private DirectoryHandleOpen(DirectoryHandle? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class DirectoryHandleOpen Ok(DirectoryHandle value) { return DirectoryHandleOpen(value, null); }
+
+	class DirectoryHandleOpen Err(FileSystemError error) { return DirectoryHandleOpen(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public DirectoryHandle value() {
+		DirectoryHandle? v = self._value;
+		if (v == null) { throw "DirectoryHandleOpen failed"; }
+		return v;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "DirectoryHandleOpen succeeded"; }
+		return e;
+	}
 }
 
-enum class RegularFileSnapshotOpen {
-	Ok(RegularFileSnapshot value),
-	Err(FileSystemError error)
+class RegularFileSnapshotOpen {
+	private RegularFileSnapshot? _value;
+	private FileSystemError? _error;
+
+	private RegularFileSnapshotOpen(RegularFileSnapshot? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class RegularFileSnapshotOpen Ok(RegularFileSnapshot value) { return RegularFileSnapshotOpen(value, null); }
+
+	class RegularFileSnapshotOpen Err(FileSystemError error) { return RegularFileSnapshotOpen(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public RegularFileSnapshot value() {
+		RegularFileSnapshot? v = self._value;
+		if (v == null) { throw "RegularFileSnapshotOpen failed"; }
+		return v;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "RegularFileSnapshotOpen succeeded"; }
+		return e;
+	}
 }
 
-enum class DirectoryStep {
-	Entry(DirectoryEntry entry),
-	Done,
-	Err(FileSystemError error)
+enum DirectoryStepKind {
+	DIRECTORY_STEP_ENTRY = 0,
+	DIRECTORY_STEP_DONE = 1,
+	DIRECTORY_STEP_ERR = 2
+};
+
+class DirectoryStep {
+	private DirectoryStepKind _kind;
+	private DirectoryEntry? _entry;
+	private FileSystemError? _error;
+
+	private DirectoryStep(DirectoryStepKind kind, DirectoryEntry? entry, FileSystemError? error) {
+		self._kind = kind;
+		self._entry = entry;
+		self._error = error;
+	}
+
+	class DirectoryStep Entry(DirectoryEntry entry) { return DirectoryStep(DIRECTORY_STEP_ENTRY, entry, null); }
+
+	class DirectoryStep Done() { return DirectoryStep(DIRECTORY_STEP_DONE, null, null); }
+
+	class DirectoryStep Err(FileSystemError error) { return DirectoryStep(DIRECTORY_STEP_ERR, null, error); }
+
+	public DirectoryStepKind kind() { return self._kind; }
+
+	public bool isEntry() { return self._kind == DIRECTORY_STEP_ENTRY; }
+
+	public bool isDone() { return self._kind == DIRECTORY_STEP_DONE; }
+
+	public bool isFailed() { return self._kind == DIRECTORY_STEP_ERR; }
+
+	public DirectoryEntry entry() {
+		DirectoryEntry? e = self._entry;
+		if (e == null) { throw "directory step has no entry"; }
+		return e;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? err = self._error;
+		if (err == null) { throw "directory step has no error"; }
+		return err;
+	}
 }
 
-enum class TemporaryDirectoryOpen {
-	Ok(TemporaryDirectory value),
-	Err(FileSystemError error)
+class TemporaryDirectoryOpen {
+	private TemporaryDirectory? _value;
+	private FileSystemError? _error;
+
+	private TemporaryDirectoryOpen(TemporaryDirectory? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class TemporaryDirectoryOpen Ok(TemporaryDirectory value) { return TemporaryDirectoryOpen(value, null); }
+
+	class TemporaryDirectoryOpen Err(FileSystemError error) { return TemporaryDirectoryOpen(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public TemporaryDirectory value() {
+		TemporaryDirectory? v = self._value;
+		if (v == null) { throw "TemporaryDirectoryOpen failed"; }
+		return v;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "TemporaryDirectoryOpen succeeded"; }
+		return e;
+	}
 }
 
-enum class PrivateDirectoryOpen {
-	Ok(PrivateDirectory value),
-	Err(FileSystemError error)
+class PrivateDirectoryOpen {
+	private PrivateDirectory? _value;
+	private FileSystemError? _error;
+
+	private PrivateDirectoryOpen(PrivateDirectory? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class PrivateDirectoryOpen Ok(PrivateDirectory value) { return PrivateDirectoryOpen(value, null); }
+
+	class PrivateDirectoryOpen Err(FileSystemError error) { return PrivateDirectoryOpen(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public PrivateDirectory value() {
+		PrivateDirectory? v = self._value;
+		if (v == null) { throw "PrivateDirectoryOpen failed"; }
+		return v;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "PrivateDirectoryOpen succeeded"; }
+		return e;
+	}
 }
 
-enum class ExclusiveLeaseOpen {
-	Ok(ExclusiveFileLease value),
-	Err(FileSystemError error)
+class ExclusiveLeaseOpen {
+	private ExclusiveFileLease? _value;
+	private FileSystemError? _error;
+
+	private ExclusiveLeaseOpen(ExclusiveFileLease? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class ExclusiveLeaseOpen Ok(ExclusiveFileLease value) { return ExclusiveLeaseOpen(value, null); }
+
+	class ExclusiveLeaseOpen Err(FileSystemError error) { return ExclusiveLeaseOpen(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public ExclusiveFileLease value() {
+		ExclusiveFileLease? v = self._value;
+		if (v == null) { throw "ExclusiveLeaseOpen failed"; }
+		return v;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "ExclusiveLeaseOpen succeeded"; }
+		return e;
+	}
 }
 
-enum class AdvisoryLockOpen {
-	Ok(AdvisoryFileLock value),
-	Err(FileSystemError error)
+class AdvisoryLockOpen {
+	private AdvisoryFileLock? _value;
+	private FileSystemError? _error;
+
+	private AdvisoryLockOpen(AdvisoryFileLock? value, FileSystemError? error) {
+		self._value = value;
+		self._error = error;
+	}
+
+	class AdvisoryLockOpen Ok(AdvisoryFileLock value) { return AdvisoryLockOpen(value, null); }
+
+	class AdvisoryLockOpen Err(FileSystemError error) { return AdvisoryLockOpen(null, error); }
+
+	public bool ok() { return self._value != null; }
+
+	public AdvisoryFileLock value() {
+		AdvisoryFileLock? v = self._value;
+		if (v == null) { throw "AdvisoryLockOpen failed"; }
+		return v;
+	}
+
+	public FileSystemError error() {
+		FileSystemError? e = self._error;
+		if (e == null) { throw "AdvisoryLockOpen succeeded"; }
+		return e;
+	}
 }
 
 class DirectoryEntry {
@@ -86,10 +285,10 @@ class FileHandle {
 
 	class FileHandleOpen openExact(string path) {
 		NativeFileOpen opened = FileSystemHostProvider.openFileExact(path);
-		if (opened.tag == NativeFileOpen.Err) {
-			return FileHandleOpen.Err(opened.data.Err.error);
+		if (!opened.ok()) {
+			return FileHandleOpen.Err(opened.error());
 		}
-		return FileHandleOpen.Ok(FileHandle(opened.data.Ok.state, path, opened.data.Ok.openedSnapshot));
+		return FileHandleOpen.Ok(FileHandle(opened.state(), path, opened.openedSnapshot()));
 	}
 
 	public bool isOpen() { return self._state != null && self._state.isOpen(); }
@@ -125,11 +324,11 @@ class FileHandle {
 
 class ExactFileSnapshot {
 	class FileSystemError? validate(FileSnapshot expected, FileSnapshotResult held, string path, string operation) {
-		if (held.tag == FileSnapshotResult.Err) {
-			FileSystemError error = held.data.Err.error;
+		if (!held.ok()) {
+			FileSystemError error = held.error();
 			return error.kind() == FS_NOT_FOUND ? error.asChange(operation, path) : error;
 		}
-		FileSnapshot current = held.data.Ok.snapshot;
+		FileSnapshot current = held.value();
 		if (!current.sameVersion(expected)) {
 			return FileSystemError.changed(operation, path);
 		}
@@ -138,7 +337,7 @@ class ExactFileSnapshot {
 }
 
 class RegularFileSnapshot {
-	private FileHandle _file;
+	private FileHandle? _file;
 	private string _path;
 	private FileSnapshot _revision;
 	private long long _size;
@@ -159,17 +358,17 @@ class RegularFileSnapshot {
 			return RegularFileSnapshotOpen.Err(FileSystemError.invalid("open regular file snapshot", path));
 		}
 		FileHandleOpen opened = FileHandle.openExact(path);
-		if (opened.tag == FileHandleOpen.Err) {
-			return RegularFileSnapshotOpen.Err(opened.data.Err.error);
+		if (!opened.ok()) {
+			return RegularFileSnapshotOpen.Err(opened.error());
 		}
-		FileHandle file = opened.data.Ok.value;
+		FileHandle file = opened.value();
 		FileSnapshotResult checked = file.snapshot();
 		FileSystemError? mismatch = ExactFileSnapshot.validate(file.openedSnapshot(), checked, path, "open regular file snapshot");
 		if (mismatch != null) {
 			file.close();
 			return RegularFileSnapshotOpen.Err(mismatch);
 		}
-		FileSnapshot revision = checked.data.Ok.snapshot;
+		FileSnapshot revision = checked.value();
 		if (revision.size() > maximumBytes) {
 			file.close();
 			return RegularFileSnapshotOpen.Err(FileSystemError.invalid("open regular file snapshot", path));
@@ -177,7 +376,10 @@ class RegularFileSnapshot {
 		return RegularFileSnapshotOpen.Ok(RegularFileSnapshot(file, path, revision, 1LL));
 	}
 
-	public bool isOpen() { return self._file != null && self._generation == self._openGeneration && self._file.isOpen(); }
+	public bool isOpen() {
+		FileHandle? file = self._file;
+		return file != null && self._generation == self._openGeneration && file.isOpen();
+	}
 
 	public string path() { return self._path; }
 
@@ -186,13 +388,14 @@ class RegularFileSnapshot {
 	public FileSnapshot revision() { return self._revision; }
 
 	public ExactBytesRead readExactAt(long long offset, int byteCount) {
-		if (!self.isOpen()) {
+		FileHandle? file = self._file;
+		if (file == null || !self.isOpen()) {
 			return ExactBytesRead.Err(FileSystemError.closed("read regular file snapshot", self._path));
 		}
 		if (offset < 0LL || byteCount < 0 || offset > self._size || (long long)byteCount > self._size - offset) {
 			return ExactBytesRead.Err(FileSystemError.invalid("read regular file snapshot", self._path));
 		}
-		FileSnapshotResult before = self._file.snapshot();
+		FileSnapshotResult before = file.snapshot();
 		FileSystemError? beforeMismatch = ExactFileSnapshot.validate(self._revision, before, self._path, "read regular file snapshot");
 		if (beforeMismatch != null) {
 			return ExactBytesRead.Err(beforeMismatch);
@@ -202,21 +405,21 @@ class RegularFileSnapshot {
 		long long cursor = offset;
 		while (remaining > 0LL) {
 			int want = remaining > 65536LL ? 65536 : (int)remaining;
-			FileReadResult chunk = self._file.readAt(cursor, want);
-			if (chunk.tag == FileReadResult.Failed) {
-				return ExactBytesRead.Err(chunk.data.Failed.error);
+			FileReadResult chunk = file.readAt(cursor, want);
+			if (chunk.isFailed()) {
+				return ExactBytesRead.Err(chunk.error());
 			}
-			if (chunk.tag == FileReadResult.End || chunk.data.Data.bytes.length == 0) {
+			if (chunk.isEnd() || chunk.bytes().length == 0) {
 				return ExactBytesRead.Err(FileSystemError.changed("read regular file snapshot", self._path));
 			}
-			Bytes piece = chunk.data.Data.bytes;
+			Bytes piece = chunk.bytes();
 			for (int i = 0; i < piece.length; i++) {
 				content.push(piece.get(i));
 			}
 			cursor = cursor + (long long)piece.length;
 			remaining = remaining - (long long)piece.length;
 		}
-		FileSnapshotResult after = self._file.snapshot();
+		FileSnapshotResult after = file.snapshot();
 		FileSystemError? afterMismatch = ExactFileSnapshot.validate(self._revision, after, self._path, "read regular file snapshot");
 		if (afterMismatch != null) {
 			return ExactBytesRead.Err(afterMismatch);
@@ -225,11 +428,11 @@ class RegularFileSnapshot {
 	}
 
 	public FileSystemCloseResult close() {
-		if (self._file == null || self._generation != self._openGeneration) {
+		FileHandle? file = self._file;
+		if (file == null || self._generation != self._openGeneration) {
 			return FileSystemCloseResult.AlreadyClosed();
 		}
 		self._generation = self._generation + 1LL;
-		FileHandle file = self._file;
 		self._file = null;
 		return file.close();
 	}
@@ -253,10 +456,10 @@ class DirectoryHandle {
 
 	class DirectoryHandleOpen openExact(string path) {
 		NativeDirOpen opened = FileSystemHostProvider.openDirectoryExact(path);
-		if (opened.tag == NativeDirOpen.Err) {
-			return DirectoryHandleOpen.Err(opened.data.Err.error);
+		if (!opened.ok()) {
+			return DirectoryHandleOpen.Err(opened.error());
 		}
-		return DirectoryHandleOpen.Ok(DirectoryHandle(opened.data.Ok.state, path, opened.data.Ok.openedSnapshot));
+		return DirectoryHandleOpen.Ok(DirectoryHandle(opened.state(), path, opened.openedSnapshot()));
 	}
 
 	public bool isOpen() { return self._state != null && self._state.isOpen(); }
@@ -277,13 +480,13 @@ class DirectoryHandle {
 			return DirectoryStep.Err(FileSystemError.closed("read directory entry", self._path));
 		}
 		NativeDirectoryNext step = FileSystemHostProvider.nextDirectoryEntry(self._state, self._path);
-		if (step.tag == NativeDirectoryNext.Done) {
+		if (step.isDone()) {
 			return DirectoryStep.Done();
 		}
-		if (step.tag == NativeDirectoryNext.Err) {
-			return DirectoryStep.Err(step.data.Err.error);
+		if (step.isFailed()) {
+			return DirectoryStep.Err(step.error());
 		}
-		DirectoryEntry entry = DirectoryEntry(self, step.data.Entry.name, step.data.Entry.path, step.data.Entry.snapshot);
+		DirectoryEntry entry = DirectoryEntry(self, step.name(), step.path(), step.snapshot());
 		return DirectoryStep.Entry(entry);
 	}
 
@@ -305,10 +508,10 @@ class DirectoryHandle {
 			return FileHandleOpen.Err(FileSystemError.invalid("open directory file", entry == null ? self._path : entry.path()));
 		}
 		NativeFileOpen opened = FileSystemHostProvider.openDirectoryChildFile(self._state, entry.name(), entry.path(), entry.snapshot());
-		if (opened.tag == NativeFileOpen.Err) {
-			return FileHandleOpen.Err(opened.data.Err.error);
+		if (!opened.ok()) {
+			return FileHandleOpen.Err(opened.error());
 		}
-		return FileHandleOpen.Ok(FileHandle.adoptNativeState(opened.data.Ok.state, entry.path(), opened.data.Ok.openedSnapshot));
+		return FileHandleOpen.Ok(FileHandle.adoptNativeState(opened.state(), entry.path(), opened.openedSnapshot()));
 	}
 
 	public DirectoryHandleOpen openDirectory(DirectoryEntry entry) {
@@ -319,10 +522,10 @@ class DirectoryHandle {
 			return DirectoryHandleOpen.Err(FileSystemError.invalid("open child directory", entry == null ? self._path : entry.path()));
 		}
 		NativeDirOpen opened = FileSystemHostProvider.openDirectoryChildDirectory(self._state, entry.name(), entry.path(), entry.snapshot());
-		if (opened.tag == NativeDirOpen.Err) {
-			return DirectoryHandleOpen.Err(opened.data.Err.error);
+		if (!opened.ok()) {
+			return DirectoryHandleOpen.Err(opened.error());
 		}
-		return DirectoryHandleOpen.Ok(DirectoryHandle.adoptNativeState(opened.data.Ok.state, entry.path(), opened.data.Ok.openedSnapshot));
+		return DirectoryHandleOpen.Ok(DirectoryHandle.adoptNativeState(opened.state(), entry.path(), opened.openedSnapshot()));
 	}
 
 	public FileSystemCloseResult close() {
@@ -356,10 +559,10 @@ class TemporaryDirectory {
 
 	class TemporaryDirectoryOpen create(string prefix) {
 		NativeTempDirOpen created = FileSystemHostProvider.createTemporaryDirectory(prefix);
-		if (created.tag == NativeTempDirOpen.Err) {
-			return TemporaryDirectoryOpen.Err(created.data.Err.error);
+		if (!created.ok()) {
+			return TemporaryDirectoryOpen.Err(created.error());
 		}
-		return TemporaryDirectoryOpen.Ok(TemporaryDirectory(created.data.Ok.path, created.data.Ok.state, created.data.Ok.openedSnapshot));
+		return TemporaryDirectoryOpen.Ok(TemporaryDirectory(created.path(), created.state(), created.openedSnapshot()));
 	}
 
 	public bool isOpen() { return self._open; }
@@ -390,10 +593,10 @@ class PrivateDirectory {
 
 	class PrivateDirectoryOpen openAbsoluteLeaf(string absolutePath) {
 		NativePrivateDirOpen opened = FileSystemHostProvider.openPrivateDirectory(absolutePath);
-		if (opened.tag == NativePrivateDirOpen.Err) {
-			return PrivateDirectoryOpen.Err(opened.data.Err.error);
+		if (!opened.ok()) {
+			return PrivateDirectoryOpen.Err(opened.error());
 		}
-		return PrivateDirectoryOpen.Ok(PrivateDirectory(opened.data.Ok.state, absolutePath));
+		return PrivateDirectoryOpen.Ok(PrivateDirectory(opened.state(), absolutePath));
 	}
 
 	public PrivateDirectoryOpen openChildDirectory(string name) {
@@ -402,10 +605,10 @@ class PrivateDirectory {
 			return PrivateDirectoryOpen.Err(FileSystemError.closed("open private directory", childPath));
 		}
 		NativePrivateDirOpen opened = FileSystemHostProvider.openChildPrivateDirectory(self._state, self._path, name);
-		if (opened.tag == NativePrivateDirOpen.Err) {
-			return PrivateDirectoryOpen.Err(opened.data.Err.error);
+		if (!opened.ok()) {
+			return PrivateDirectoryOpen.Err(opened.error());
 		}
-		return PrivateDirectoryOpen.Ok(PrivateDirectory(opened.data.Ok.state, childPath));
+		return PrivateDirectoryOpen.Ok(PrivateDirectory(opened.state(), childPath));
 	}
 
 	public bool isOpen() { return self._state != null && self._state.isOpen(); }
@@ -424,10 +627,10 @@ class PrivateDirectory {
 			return ExclusiveLeaseOpen.Err(FileSystemError.closed("acquire exclusive file lease", self._path));
 		}
 		NativeLeaseOpen acquired = FileSystemHostProvider.acquireExclusiveLease(self._state, self._path, childName, wait);
-		if (acquired.tag == NativeLeaseOpen.Err) {
-			return ExclusiveLeaseOpen.Err(acquired.data.Err.error);
+		if (!acquired.ok()) {
+			return ExclusiveLeaseOpen.Err(acquired.error());
 		}
-		ExclusiveFileLease lease = ExclusiveFileLease(self, acquired.data.Ok.generation, acquired.data.Ok.lockName);
+		ExclusiveFileLease lease = ExclusiveFileLease(self, acquired.generation(), acquired.lockName());
 		return ExclusiveLeaseOpen.Ok(lease);
 	}
 
@@ -517,10 +720,10 @@ class AdvisoryFileLock {
 
 	class AdvisoryLockOpen acquire(string path, bool wait = false) {
 		NativeLockOpen acquired = FileSystemHostProvider.acquireAdvisoryLock(path, wait);
-		if (acquired.tag == NativeLockOpen.Err) {
-			return AdvisoryLockOpen.Err(acquired.data.Err.error);
+		if (!acquired.ok()) {
+			return AdvisoryLockOpen.Err(acquired.error());
 		}
-		return AdvisoryLockOpen.Ok(AdvisoryFileLock(acquired.data.Ok.state, path, acquired.data.Ok.identity));
+		return AdvisoryLockOpen.Ok(AdvisoryFileLock(acquired.state(), path, acquired.identity()));
 	}
 
 	public bool isOpen() { return self._state != null && self._state.isOpen(); }

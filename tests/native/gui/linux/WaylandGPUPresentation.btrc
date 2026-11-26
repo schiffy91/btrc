@@ -1,4 +1,3 @@
-import Library.Timer;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUSurfaceRenderer;
 

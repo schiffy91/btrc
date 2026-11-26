@@ -1,11 +1,10 @@
-import Library.Callback;
-import Library.Vector;
-import Library.GUI.ControlEvents;
-import Library.GUI.ITextField;
-import Library.GUI.MacOS.MacOSTextField;
-import Library.GUI.MacOS.AppKitText;
-import Library.GUI.MacOS.MacOSViewState;
-import Library.GUI.MacOS.MacOSRunLoop;
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.MacOS.MacOSTextField;
+import Library.UI.Native.MacOS.AppKitText;
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.UI.Native.MacOS.MacOSRunLoop;
 
 #include <assert.h>
 
@@ -15,7 +14,7 @@ class TextObservation implements ITextControlEventHandler {
 
 	public int count(ControlPhase phase) { int total = 0; for event in self.events { if (event.phase == phase) { total++; } } return total; }
 
-	public TextControlEvent last() { assert(!self.events.isEmpty()); return self.events.get(self.events.len - 1); }
+	public TextControlEvent last() { assert(!self.events.isEmpty()); return self.events.get(self.events.length - 1); }
 }
 
 void drainText(MacOSViewContext context) { while (context.dispatchOne()) {} }

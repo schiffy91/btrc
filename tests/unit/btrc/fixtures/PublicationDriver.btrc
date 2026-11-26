@@ -1,8 +1,6 @@
-import Library.FileSystem;
-import Library.FileSystem.FileSystemHandles;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/cli/Driver.btrc;
 import ../../../../src/compiler/btrc/frontend/SourceIo.btrc;
@@ -47,11 +45,11 @@ int main(int argc, char** argv) {
 		var protected = configuration.get("inputs");
 		for (int index = 0; index < protected.size(); index++) { inputs.push(protected.at(index).asString()); }
 		string operation = Strings.copy(argv[1]);
-		if (operation.equals("generation")) {
+		if (operation == "generation") {
 			Vector<string> destinations = [];
 			Vector<string> payloads = [];
 			Vector<string> roles = [];
-			for (int index = 0; index < targets.len; index++) {
+			for (int index = 0; index < targets.length; index++) {
 				if (targets.get(index).absent) { continue; }
 				destinations.push(targets.get(index).path);
 				payloads.push(contents.get(index));
@@ -74,8 +72,8 @@ int main(int argc, char** argv) {
 		var publication = BtrccFilePublication(configuration.get("name").asString(), targets, inputs, prior);
 		string diagnostic = "";
 		try {
-			if (operation.equals("recover")) { publication.recover(); }
-			else if (operation.equals("publish")) { publication.publish(contents, modes); }
+			if (operation == "recover") { publication.recover(); }
+			else if (operation == "publish") { publication.publish(contents, modes); }
 			else { return 2; }
 		} catch (string error) { diagnostic = error; }
 		string closed = publication.releaseLocks();

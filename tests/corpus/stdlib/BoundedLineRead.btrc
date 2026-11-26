@@ -1,6 +1,5 @@
-import Library.Bytes;
-import Library.FileSystem;
-import Library.IO;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
 
 #include <assert.h>
 
@@ -22,24 +21,24 @@ int main() {
 	File sequence = File(sequencePath, "rb");
 	assert(sequence.ok());
 
-	FileLineReadOutcome exact = sequence.readLineBounded(3);
+	BoundedLineRead exact = sequence.readLineBounded(3);
 	assert(exact.kind() == FILE_LINE_READ_LINE);
 	assert(exact.hasLine() && !exact.atEnd() && !exact.limitExceeded() && !exact.ioFailed());
 	assert(exact.lineIsNulFreeUtf8());
 	assert(exact.lineText() == "abc");
 	Bytes copied = exact.lineBytes();
-	assert(copied.length() == 3 && copied.get(0) == 'a');
+	assert(copied.length == 3 && copied.get(0) == 'a');
 	copied.set(0, 'z');
 	assert(exact.lineText() == "abc");
 
-	FileLineReadOutcome oversized = sequence.readLineBounded(3);
+	BoundedLineRead oversized = sequence.readLineBounded(3);
 	assert(oversized.kind() == FILE_LINE_READ_LIMIT_EXCEEDED);
 	assert(oversized.limitExceeded());
-	FileLineReadOutcome recovered = sequence.readLineBounded(4);
+	BoundedLineRead recovered = sequence.readLineBounded(4);
 	assert(recovered.hasLine() && recovered.lineText() == "next");
-	FileLineReadOutcome unterminated = sequence.readLineBounded(4);
+	BoundedLineRead unterminated = sequence.readLineBounded(4);
 	assert(unterminated.hasLine() && unterminated.lineText() == "last");
-	FileLineReadOutcome end = sequence.readLineBounded(4);
+	BoundedLineRead end = sequence.readLineBounded(4);
 	assert(end.kind() == FILE_LINE_READ_END && end.atEnd());
 	assert(sequence.close());
 
@@ -53,7 +52,7 @@ int main() {
 		rejectedNegative = error == "bounded line maximumBytes is negative";
 	}
 	assert(rejectedNegative);
-	FileLineReadOutcome empty = zero.readLineBounded(0);
+	BoundedLineRead empty = zero.readLineBounded(0);
 	assert(empty.hasLine() && empty.lineBytes().isEmpty());
 	assert(zero.readLineBounded(0).limitExceeded());
 	assert(zero.readLineBounded(0).atEnd());
@@ -67,10 +66,10 @@ int main() {
 	binary.append('\n');
 	BoundedLineReadTest.writeBytes(binaryPath, binary);
 	File binaryInput = File(binaryPath, "rb");
-	FileLineReadOutcome embeddedNul = binaryInput.readLineBounded(3);
+	BoundedLineRead embeddedNul = binaryInput.readLineBounded(3);
 	assert(embeddedNul.hasLine());
 	Bytes preserved = embeddedNul.lineBytes();
-	assert(preserved.length() == 3 && preserved.get(0) == 'a' && preserved.get(1) == 0 && preserved.get(2) == 'b');
+	assert(preserved.length == 3 && preserved.get(0) == 'a' && preserved.get(1) == 0 && preserved.get(2) == 'b');
 	assert(!embeddedNul.lineIsNulFreeUtf8());
 	bool rejectedNulText = false;
 	try {
@@ -87,7 +86,7 @@ int main() {
 	invalidUtf8.append('\n');
 	BoundedLineReadTest.writeBytes(invalidUtf8Path, invalidUtf8);
 	File invalidUtf8Input = File(invalidUtf8Path, "rb");
-	FileLineReadOutcome invalidText = invalidUtf8Input.readLineBounded(1);
+	BoundedLineRead invalidText = invalidUtf8Input.readLineBounded(1);
 	assert(invalidText.hasLine() && !invalidText.lineIsNulFreeUtf8());
 	bool rejectedInvalidUtf8Text = false;
 	try {
@@ -99,7 +98,7 @@ int main() {
 	assert(invalidUtf8Input.close());
 
 	File missing = File(PathTools.join(directory, "missing.txt"), "rb");
-	FileLineReadOutcome failed = missing.readLineBounded(64);
+	BoundedLineRead failed = missing.readLineBounded(64);
 	assert(failed.kind() == FILE_LINE_READ_IO_FAILED && failed.ioFailed());
 
 	FileSystem.removeRecursive(directory);

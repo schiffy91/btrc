@@ -5,7 +5,7 @@
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Crypto.Keys.SigningKey;
-import Library.System.FileSystem.FileSystem;
+import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
 
 class TrustedKey {

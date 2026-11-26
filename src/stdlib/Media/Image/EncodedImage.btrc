@@ -110,9 +110,45 @@ class EncodedImageDecodeLimits {
 	}
 }
 
-enum class EncodedImageDecodeResult {
-	Decoded(Image image, int inputBytes, unsigned long long decodedBytes),
-	Rejected(EncodedImageDecodeStatus status, int inputBytes)
+class EncodedImageDecodeResult {
+	private EncodedImageDecodeStatus _status;
+	private Image? _image;
+	private int _inputBytes;
+	private unsigned long long _decodedBytes;
+
+	private EncodedImageDecodeResult(EncodedImageDecodeStatus status, Image? image, int inputBytes, unsigned long long decodedBytes) {
+		self._status = status;
+		self._image = image;
+		self._inputBytes = inputBytes;
+		self._decodedBytes = decodedBytes;
+	}
+
+	class EncodedImageDecodeResult Decoded(Image image, int inputBytes, unsigned long long decodedBytes) { return EncodedImageDecodeResult(ENCODED_IMAGE_DECODE_OK, image, inputBytes, decodedBytes); }
+
+	class EncodedImageDecodeResult Rejected(EncodedImageDecodeStatus status, int inputBytes) { return EncodedImageDecodeResult(status, null, inputBytes, 0ULL); }
+
+	public bool succeeded() { return self._status == ENCODED_IMAGE_DECODE_OK; }
+
+	public EncodedImageDecodeStatus status() { return self._status; }
+
+	public string message() {
+		if (self._status == ENCODED_IMAGE_DECODE_OK) { return ""; }
+		if (self._status == ENCODED_IMAGE_DECODE_INVALID_ARGUMENT) { return "encoded image decode argument is invalid"; }
+		if (self._status == ENCODED_IMAGE_DECODE_UNSUPPORTED) { return "encoded image format is unsupported"; }
+		if (self._status == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED) { return "encoded image decode limit exceeded"; }
+		if (self._status == ENCODED_IMAGE_DECODE_CORRUPT) { return "encoded image data is corrupt"; }
+		return "encoded image decode failed";
+	}
+
+	public int inputBytes() { return self._inputBytes; }
+
+	public unsigned long long decodedBytes() { return self._decodedBytes; }
+
+	public Image image() {
+		Image? img = self._image;
+		if (img == null) { throw "encoded image decode failed"; }
+		return img;
+	}
 }
 
 interface IEncodedImageDecoder {

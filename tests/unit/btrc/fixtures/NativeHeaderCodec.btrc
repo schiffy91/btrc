@@ -1,6 +1,5 @@
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/frontend/NativeImports.btrc;
 import ../../../../src/compiler/btrc/generated/native_abi/Models.btrc;
@@ -17,7 +16,7 @@ class NativeHeaderProbe {
 			for parameter in value.parameters { parameters.push(self.describe(parameter)); }
 			spelling = "(" + Strings.join(parameters, ",") + ")" + self.describe(value.returnType) + "@" + value.callingConvention;
 		} else { spelling = "other"; }
-		if (value.qualifiers.nullability.equals("nullable")) { spelling = spelling + "?"; }
+		if (value.qualifiers.nullability == "nullable") { spelling = spelling + "?"; }
 		return spelling;
 	}
 
@@ -30,52 +29,52 @@ class NativeHeaderProbe {
 		for declaration in header.exports {
 			if (declaration.kind == NNK_NATIVE_OBJECTIVE_C_METHOD) {
 				if (declaration.identity.isEmpty() || declaration.owner.isEmpty() || declaration.receiver.isEmpty()) { throw "Objective-C identity was lost"; }
-				if (declaration.selector.equals("newCounter") && (!declaration.classMethod || !declaration.methodFamily.equals("new") || !declaration.returnedOwnership.equals("ns_retained") || !declaration.relatedResult)) { throw "Objective-C creation semantics were lost"; }
-				if (declaration.selector.equals("initWithValue:") && (declaration.classMethod || !declaration.methodFamily.equals("init") || !declaration.consumesSelf || !declaration.relatedResult)) { throw "Objective-C initialization semantics were lost"; }
-				if (declaration.selector.equals("label")) {
+				if (declaration.selector == "newCounter" && (!declaration.classMethod || declaration.methodFamily != "new" || declaration.returnedOwnership != "ns_retained" || !declaration.relatedResult)) { throw "Objective-C creation semantics were lost"; }
+				if (declaration.selector == "initWithValue:" && (declaration.classMethod || declaration.methodFamily != "init" || !declaration.consumesSelf || !declaration.relatedResult)) { throw "Objective-C initialization semantics were lost"; }
+				if (declaration.selector == "label") {
 					NativeNode returned = declaration.signature.returnType;
 					NativeNode object = self.underlying(returned);
-					if (!returned.qualifiers.nullability.equals("nullable") || object.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || !object.name.equals("NSString")) { throw "Objective-C object/nullability was lost"; }
+					if (returned.qualifiers.nullability != "nullable" || object.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || object.name != "NSString") { throw "Objective-C object/nullability was lost"; }
 				}
-				if (declaration.selector.equals("visit:")) {
+				if (declaration.selector == "visit:") {
 					NativeNode block = self.underlying(declaration.signature.parameters[0]);
-					if (!declaration.parameterSemantics[0].noEscape || block.kind != NNK_NATIVE_OBJECTIVE_C_BLOCK || !self.underlying(block.signature).parameters[0].qualifiers.nullability.equals("nonnull")) { throw "Objective-C block lifetime/signature was lost"; }
+					if (!declaration.parameterSemantics[0].noEscape || block.kind != NNK_NATIVE_OBJECTIVE_C_BLOCK || self.underlying(block.signature).parameters[0].qualifiers.nullability != "nonnull") { throw "Objective-C block lifetime/signature was lost"; }
 				}
-				if (declaration.selector.equals("UTF8String") && !declaration.returnsInnerPointer) { throw "Objective-C borrowed interior result was lost"; }
-				if (declaration.selector.equals("length") && self.underlying(declaration.signature.returnType).bits != 64) { throw "Foundation NSUInteger width was lost"; }
-				if (declaration.selector.equals("labels")) {
+				if (declaration.selector == "UTF8String" && !declaration.returnsInnerPointer) { throw "Objective-C borrowed interior result was lost"; }
+				if (declaration.selector == "length" && self.underlying(declaration.signature.returnType).bits != 64) { throw "Foundation NSUInteger width was lost"; }
+				if (declaration.selector == "labels") {
 					NativeNode collection = self.underlying(declaration.signature.returnType);
-					if (!collection.name.equals("NSArray") || collection.classObject || !self.underlying(collection.typeArguments[0]).name.equals("NSString")) { throw "Objective-C generic arguments were lost"; }
+					if (collection.name != "NSArray" || collection.classObject || self.underlying(collection.typeArguments[0]).name != "NSString") { throw "Objective-C generic arguments were lost"; }
 				}
-				if (declaration.selector.equals("copyable") || declaration.selector.equals("classObject")) {
+				if (declaration.selector == "copyable" || declaration.selector == "classObject") {
 					NativeNode object = self.underlying(declaration.signature.returnType);
-					if (!object.name.isEmpty() || object.protocols.len != 1 || !object.protocols[0].equals("NSCopying") || object.classObject != declaration.selector.equals("classObject")) { throw "Objective-C protocol or metaclass identity was lost"; }
+					if (!object.name.isEmpty() || object.protocols.length != 1 || object.protocols[0] != "NSCopying" || object.classObject != (declaration.selector == "classObject")) { throw "Objective-C protocol or metaclass identity was lost"; }
 				}
 			} else if (declaration.kind == NNK_NATIVE_GLOBAL) {
 				NativeNode value = self.underlying(declaration.valueType);
-				if (declaration.name.equals("fixedPointer") || declaration.name.equals("aliasedPointer") || declaration.name.equals("frozenPointer") || declaration.name.equals("fixedPoint")) {
+				if (declaration.name == "fixedPointer" || declaration.name == "aliasedPointer" || declaration.name == "frozenPointer" || declaration.name == "fixedPoint") {
 					if (!declaration.readOnly || value.qualifiers.isConst) { throw "native global slot qualifiers were lost"; }
 				}
-				if (declaration.name.equals("movingPointer") && declaration.readOnly) { throw "mutable native global became read-only"; }
+				if (declaration.name == "movingPointer" && declaration.readOnly) { throw "mutable native global became read-only"; }
 				if (value.kind == NNK_NATIVE_POINTER) {
-					bool expectedConst = declaration.name.equals("movingPointer") || declaration.name.equals("frozenPointer");
+					bool expectedConst = declaration.name == "movingPointer" || declaration.name == "frozenPointer";
 					if (self.underlying(value.pointee).qualifiers.isConst != expectedConst) { throw "native global pointee qualifiers were lost"; }
 				}
-			} else if (declaration.name.equals("measure")) {
+			} else if (declaration.name == "measure") {
 				NativeNode signature = declaration.signature;
 				NativeNode returned = self.underlying(signature.returnType);
 				NativeNode outer = self.underlying(signature.parameters[1]);
 				NativeNode inner = self.underlying(outer.pointee);
 				if (returned.bits != 64 || outer.qualifiers.isConst || !inner.qualifiers.isConst || !inner.pointee.qualifiers.isConst) { throw "qualifiers or ABI width were lost"; }
-			} else if (declaration.name.equals("make")) {
-				if (!declaration.returnedOwnership.equals("cf_retained") || !declaration.signature.returnType.qualifiers.nullability.equals("nullable")) { throw "return semantics were lost"; }
-			} else if (declaration.name.equals("consume")) {
+			} else if (declaration.name == "make") {
+				if (declaration.returnedOwnership != "cf_retained" || declaration.signature.returnType.qualifiers.nullability != "nullable") { throw "return semantics were lost"; }
+			} else if (declaration.name == "consume") {
 				if (!declaration.parameterSemantics[0].cfConsumed) { throw "consumed parameter was lost"; }
-			} else if (declaration.name.equals("CFStringGetLength")) {
+			} else if (declaration.name == "CFStringGetLength") {
 				if (self.underlying(declaration.signature.returnType).bits != 64) { throw "CFIndex width was lost"; }
-			} else if (declaration.name.equals("CFStringCreateWithCString")) {
+			} else if (declaration.name == "CFStringCreateWithCString") {
 				NativeNode handle = self.underlying(declaration.signature.returnType);
-				if (handle.kind != NNK_NATIVE_POINTER || !self.underlying(handle.pointee).name.equals("__CFString")) { throw "CoreFoundation identity was lost"; }
+				if (handle.kind != NNK_NATIVE_POINTER || self.underlying(handle.pointee).name != "__CFString") { throw "CoreFoundation identity was lost"; }
 			}
 		}
 	}
@@ -87,13 +86,13 @@ int main(int argc, char** argv) {
 		NativeNode header = FeNativeHeaderCodec().decode(FileSystem.readText(argv[1]));
 		var probe = NativeHeaderProbe();
 		probe.verify(header);
-		printf("%s %d %d\n", header.targetTriple, header.exports.len, header.records.len);
+		printf("%s %d %d\n", header.targetTriple, header.exports.length, header.records.length);
 		for nativeInterface in header.interfaces { printf("interface %s %s %d %s\n", nativeInterface.name, nativeInterface.identity, (int)nativeInterface.complete, nativeInterface.superclass); }
 		for record in header.records {
 			printf("%s %s %s\n", record.identity, record.sizeBits, record.alignmentBitsString);
 			for field in record.fields {
 				string slots = "";
-				if (field.callbackParameters.len > 0) {
+				if (field.callbackParameters.length > 0) {
 					Vector<string> names = [];
 					for parameter in field.callbackParameters { names.push(parameter.name); }
 					slots = " (" + Strings.join(names, ",") + ")";
@@ -109,12 +108,12 @@ int main(int argc, char** argv) {
 				string superName = "-";
 				if (declaration.superName != null) { superName = declaration.superName; }
 				string interfaces = "-";
-				if (declaration.superInterfaces.len > 0) { interfaces = Strings.join(declaration.superInterfaces, ","); }
+				if (declaration.superInterfaces.length > 0) { interfaces = Strings.join(declaration.superInterfaces, ","); }
 				printf("javaclass %s %s %s %s %s %d %d %d\n", declaration.name, declaration.identity, declaration.binaryName, superName, interfaces, (int)declaration.interfaceClass, (int)declaration.abstractClass, (int)declaration.complete);
 			}
 			else if (declaration.kind == NNK_NATIVE_JAVA_METHOD) { printf("javamethod %s %s %s %s %s %d %d %d %s\n", declaration.name, declaration.identity, declaration.owner, declaration.methodName, declaration.descriptor, (int)declaration.staticMember, (int)declaration.constructor, (int)declaration.nativeMethod, probe.describe(declaration.signature)); }
 			else if (declaration.kind == NNK_NATIVE_JAVA_FIELD) { printf("javafield %s %s %s %s %s %d %d %s\n", declaration.name, declaration.identity, declaration.owner, declaration.fieldName, declaration.descriptor, (int)declaration.staticMember, (int)declaration.readOnly, probe.describe(declaration.valueType)); }
-			else if (declaration.kind == NNK_NATIVE_CXX_METHOD) { printf("cxxmethod %s %s %s %s %s %d %d\n", declaration.name, declaration.identity, declaration.receiver, declaration.owner, declaration.methodName, (int)declaration.constMethod, declaration.parameterSemantics.len); }
+			else if (declaration.kind == NNK_NATIVE_CXX_METHOD) { printf("cxxmethod %s %s %s %s %s %d %d\n", declaration.name, declaration.identity, declaration.receiver, declaration.owner, declaration.methodName, (int)declaration.constMethod, declaration.parameterSemantics.length); }
 		}
 		return 0;
 	} catch (string error) {

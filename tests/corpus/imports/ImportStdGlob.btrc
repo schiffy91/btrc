@@ -9,7 +9,7 @@ int main() {
 
 	var json = JSONValue.makeObject();
 	json.set("k", JSONValue.makeString("v"));
-	assert(json.get("k").asString().equals("v"));
+	assert(json.get("k").asString() == "v");
 
 	print("PASS: test_import_std_glob");
 	return 0;

@@ -1,5 +1,3 @@
-import Library.Map;
-import Library.Vector;
 
 #include <assert.h>
 #include <string.h>
@@ -103,20 +101,20 @@ int main() {
 	assert(!nums.contains(99));
 
 	Vector<int> middle = nums.slice(2, 4);
-	assert(middle.len == 2);
+	assert(middle.length == 2);
 
 	// --- Map ---
 	Map<string, int> scores = {"alice": 95, "bob": 87, "carol": 92};
 	assert(scores.has("alice"));
 	assert(scores.get("alice") == 95);
 	scores.put("dave", 88);
-	assert(scores.len == 4);
+	assert(scores.length == 4);
 
 	Vector<string> keys = scores.keys();
-	assert(keys.len == 4);
+	assert(keys.length == 4);
 
 	scores.remove("bob");
-	assert(scores.len == 3);
+	assert(scores.length == 3);
 	assert(!scores.has("bob"));
 
 	// --- Static methods ---

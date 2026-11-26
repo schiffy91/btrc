@@ -1,5 +1,5 @@
 /* CLIArgs positional access, CLICommandLine option parsing, CLICommand aliases, and CLIHelp rendering. */
-import Library.CLI;
+import Library.System.CLI;
 
 #include <assert.h>
 
@@ -13,30 +13,30 @@ int main() {
 	arguments.values.push("--");
 	arguments.values.push("--literal");
 
-	assert(arguments.count() == 7);
-	assert(arguments.get(0).equals("build"));
-	assert(arguments.require(1, "missing").equals("--name"));
-	assert(arguments.command().equals("build"));
+	assert(arguments.length == 7);
+	assert(arguments.get(0) == "build");
+	assert(arguments.require(1, "missing") == "--name");
+	assert(arguments.command() == "build");
 
 	var parsed = CLICommandLine.parse(arguments);
 	assert(parsed.ok());
 	assert(parsed.operandCount() == 2);
-	assert(parsed.operand(0).equals("build"));
-	assert(parsed.operand(1).equals("--literal"));
+	assert(parsed.operand(0) == "build");
+	assert(parsed.operand(1) == "--literal");
 	assert(parsed.has("--name"));
-	assert(parsed.option("--name").equals("lorem"));
-	assert(parsed.option("--level").equals("3"));
+	assert(parsed.option("--name") == "lorem");
+	assert(parsed.option("--level") == "3");
 	assert(parsed.flag("--dry-run"));
-	assert(parsed.values("--name").len == 1);
-	assert(parsed.values("--name").get(0).equals("lorem"));
-	assert(parsed.option("--missing", "fallback").equals("fallback"));
-	assert(parsed.operand(9, "fallback").equals("fallback"));
+	assert(parsed.values("--name").length == 1);
+	assert(parsed.values("--name").get(0) == "lorem");
+	assert(parsed.option("--missing", "fallback") == "fallback");
+	assert(parsed.operand(9, "fallback") == "fallback");
 
 	var missingRaised = false;
 	try {
 		arguments.require(99, "required");
 	} catch (string error) {
-		missingRaised = error.equals("required");
+		missingRaised = error == "required";
 	}
 	assert(missingRaised);
 
@@ -47,10 +47,10 @@ int main() {
 	repeated.values.push("--arg=two=2");
 	var repeatedCommandLine = CLICommandLine.parseFrom(repeated, 1);
 	assert(repeatedCommandLine.operandCount() == 0);
-	assert(repeatedCommandLine.values("--arg").len == 2);
-	assert(repeatedCommandLine.values("--arg").get(1).equals("two=2"));
+	assert(repeatedCommandLine.values("--arg").length == 2);
+	assert(repeatedCommandLine.values("--arg").get(1) == "two=2");
 	// A repeated option reads as its last occurrence.
-	assert(repeatedCommandLine.option("--arg").equals("two=2"));
+	assert(repeatedCommandLine.option("--arg") == "two=2");
 	assert(!repeatedCommandLine.has("--missing"));
 
 	var negative = CLIArgs(0, null);
@@ -58,7 +58,7 @@ int main() {
 	negative.values.push("-1");
 	negative.values.push("--verbose");
 	var negativeCommandLine = CLICommandLine.parse(negative);
-	assert(negativeCommandLine.option("--limit").equals("-1"));
+	assert(negativeCommandLine.option("--limit") == "-1");
 	assert(negativeCommandLine.flag("--verbose"));
 	assert(negativeCommandLine.operandCount() == 0);
 
@@ -70,7 +70,7 @@ int main() {
 	help.line("Usage: app").section("Commands").item("run", "Run it").item("very-long-command", "wraps").continuation("more detail");
 	var rendered = help.render();
 	// Descriptions, wrapped descriptions and continuations share column 14.
-	assert(rendered.equals("Usage: app\n\nCommands:\n  run         Run it\n  very-long-command\n              wraps\n              more detail"));
+	assert(rendered == "Usage: app\n\nCommands:\n  run         Run it\n  very-long-command\n              wraps\n              more detail");
 
 	print("PASS: test_stdlib_cli");
 	return 0;

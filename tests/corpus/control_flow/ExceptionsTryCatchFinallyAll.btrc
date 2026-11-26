@@ -17,7 +17,7 @@ int main() {
 	} catch (string e) {
 		caught = 1;
 		order = order * 10 + 1;   // catch records "1"
-		assert(e.equals("boom"));
+		assert(e == "boom");
 	} finally {
 		cleaned = 1;
 		order = order * 10 + 2;   // finally records "2"

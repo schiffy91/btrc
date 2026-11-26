@@ -1,7 +1,7 @@
-import Library.Realtime.RealtimeClipTransport;
-import Library.Audio.RealtimeAudio;
-import Library.Realtime.RealtimeClock;
-import Library.Realtime.RealtimeClipPractice;
+import Library.Media.Transport.RealtimeClipTransport;
+import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Realtime.RealtimeClock;
+import Library.Media.Transport.RealtimeClipPractice;
 
 #include <assert.h>
 
@@ -10,7 +10,7 @@ import Library.Realtime.RealtimeClipPractice;
 @realtime void deterministicContractProcess(void* raw, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
 	(void*)raw;
 	if (!inputs.isValid() || !outputs.isValid() || block.inputChannelCount < 0) { return; }
-	size_t outputSampleCount = outputs.length();
+	size_t outputSampleCount = outputs.length;
 	for (size_t sampleIndex = 0u; sampleIndex < outputSampleCount; sampleIndex++) { outputs.trySet(sampleIndex, 0.0f); }
 }
 
@@ -58,7 +58,7 @@ class DeterministicClipTransportContractFake implements IRealtimeClipTransport {
 
 	public RealtimeClipStageOutcome stage(RealtimeClip clip) {
 		if (self._lifecycle != REALTIME_CLIP_TRANSPORT_ACTIVE) { return RealtimeClipStageOutcome.failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE); }
-		if (clip == null || !clip.isOpen() || !clip.format().equals(self.format())) { return RealtimeClipStageOutcome.failed(REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT); }
+		if (clip == null || !clip.isOpen() || clip.format() != self.format()) { return RealtimeClipStageOutcome.failed(REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT); }
 		RealtimeClipToken token = RealtimeClipToken(self._nextToken);
 		self._nextToken++;
 		self._staged = token;
@@ -68,7 +68,7 @@ class DeterministicClipTransportContractFake implements IRealtimeClipTransport {
 
 	public RealtimeClipTransportStatus activate(RealtimeClipToken token) {
 		if (self._lifecycle != REALTIME_CLIP_TRANSPORT_ACTIVE) { return REALTIME_CLIP_TRANSPORT_WRONG_STATE; }
-		if (token == null || self._staged == null || !self._staged.equals(token)) { return REALTIME_CLIP_TRANSPORT_NOT_FOUND; }
+		if (token == null || self._staged == null || self._staged != token) { return REALTIME_CLIP_TRANSPORT_NOT_FOUND; }
 		self._active = token;
 		self._frame = 0LL;
 		self._state = REALTIME_CLIP_PAUSED;
@@ -155,7 +155,7 @@ class DeterministicClipTransportContractFake implements IRealtimeClipTransport {
 		return REALTIME_CLIP_TRANSPORT_OK;
 	}
 
-	private bool hasActive(RealtimeClipToken token) { return self._lifecycle == REALTIME_CLIP_TRANSPORT_ACTIVE && token != null && self._active != null && self._active.equals(token); }
+	private bool hasActive(RealtimeClipToken token) { return self._lifecycle == REALTIME_CLIP_TRANSPORT_ACTIVE && token != null && self._active != null && self._active == token; }
 }
 
 int main() {

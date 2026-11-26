@@ -2,7 +2,7 @@
  * testkit package and runs it. One machine boots, runs a command that writes
  * a file, reboots, and the file is read back from the disk it kept. */
 
-import Library.CLI;
+import Library.System.CLI;
 
 import testkit.Check;
 import testkit.Lab;

@@ -183,7 +183,7 @@ void exerciseNullableTarget() {
 	CoercionToken? missing = null;
 	string empty = missing;
 	assert(empty != null);
-	assert(empty.len() == 0);
+	assert(empty.length == 0);
 	assert(coercionRenderCalls == calls);
 }
 

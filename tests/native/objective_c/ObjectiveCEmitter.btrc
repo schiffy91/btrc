@@ -1,4 +1,3 @@
-import Library.Vector;
 
 import ../../../src/compiler/btrc/ir/Model.btrc;
 import ../../../src/compiler/btrc/ir/Emitter.btrc;
@@ -52,11 +51,11 @@ void verifyContextRoots() {
 	var hostedAbi = HostedAbiRepository(GeneratedHostedAbiData());
 	var safety = SetjmpSafetyPlanner(SetjmpEffectAnalysis(hostedAbi), hostedAbi);
 	IROptimizer(safety, runtime).optimize(module, true);
-	if (module.functions.len != 2 || module.functions.get(0).name != "releaseContext" || module.functions.get(1).name != "transitive") { throw "Objective-C method lost reachable functions"; }
-	if (module.globalDecls.len != 1 || module.globalDecls.get(0).name != "generation") { throw "Objective-C method lost reachable global"; }
-	if (module.structDefs.len != 1 || module.structDefs.get(0).name != "ContextState") { throw "Objective-C field lost reachable type"; }
-	if (module.helpers.len != 1 || !module.helpers.get(0).contains("nativeCleanup")) { throw "Objective-C method lost runtime helper"; }
-	if (module.gpuKernels.len != 1 || module.gpuKernels.get(0).name != "nativeSurface") { throw "Objective-C method lost GPU dependency"; }
+	if (module.functions.length != 2 || module.functions.get(0).name != "releaseContext" || module.functions.get(1).name != "transitive") { throw "Objective-C method lost reachable functions"; }
+	if (module.globalDecls.length != 1 || module.globalDecls.get(0).name != "generation") { throw "Objective-C method lost reachable global"; }
+	if (module.structDefs.length != 1 || module.structDefs.get(0).name != "ContextState") { throw "Objective-C field lost reachable type"; }
+	if (module.helpers.length != 1 || !module.helpers.get(0).contains("nativeCleanup")) { throw "Objective-C method lost runtime helper"; }
+	if (module.gpuKernels.length != 1 || module.gpuKernels.get(0).name != "nativeSurface") { throw "Objective-C method lost GPU dependency"; }
 	printf("roots-ok\n");
 }
 

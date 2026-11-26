@@ -1,11 +1,10 @@
-import Library.GUI;
-import Library.GUI.ControlEvents;
-import Library.GUI.IContainer;
-import Library.GUI.IScrollView;
-import Library.GUI.IView;
-import Library.Callback;
+import Library.UI.Native;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.IView;
+import Library.Interop.Callback;
 import Library.Testing;
-import Library.Vector;
 
 import ./Layout.btrc;
 import ./Picture.btrc;

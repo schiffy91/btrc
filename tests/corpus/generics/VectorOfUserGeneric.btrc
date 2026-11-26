@@ -2,7 +2,6 @@
  * explicitly-constructed Box<int> elements and reads them back through the
  * collection, verifying user-generic monomorphization inside the push/get
  * path. */
-import Library.Vector;
 
 #include <assert.h>
 
@@ -17,7 +16,7 @@ int main() {
 	Vector<Box<int>> v = [];
 	v.push(new Box<int>(1));
 	v.push(new Box<int>(2));
-	assert(v.len == 2);
+	assert(v.length == 2);
 	assert(v.get(0).get() + v.get(1).get() == 3);
 
 	print("PASS: test_vector_of_user_generic");

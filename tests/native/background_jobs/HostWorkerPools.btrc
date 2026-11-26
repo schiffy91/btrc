@@ -5,12 +5,10 @@
 // pool forks while another thread runs. Each
 // reaped worker reports its own usage; the inline worker, being the owner,
 // reports none.
-import Library.BackgroundJobs.HostWorkerPools;
-import Library.BackgroundJobs.ProcessThreads;
-import Library.BackgroundJobs.WorkerPools;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Concurrency.HostWorkerPools;
+import Library.System.Concurrency.ProcessThreads;
+import Library.System.Concurrency.WorkerPools;
+import Library.Core.Text.Strings;
 
 #include <unistd.h>
 
@@ -26,15 +24,15 @@ class ProbeHandler implements IWorkerRequestHandler {
 	public ProbeHandler(Configuration configuration) { self.configuration = configuration; }
 
 	public string handle(string request) {
-		if (request.equals("pid")) { return Strings.fromInt((int)getpid()); }
-		if (request.equals("inherited")) { return Strings.fromInt(self.configuration.answer); }
-		if (request.equals("crash")) { exit(3); }
-		if (request.equals("throw")) { throw "probe failure"; }
-		if (request.equals("sleep")) {
+		if (request == "pid") { return Strings.fromInt((int)getpid()); }
+		if (request == "inherited") { return Strings.fromInt(self.configuration.answer); }
+		if (request == "crash") { exit(3); }
+		if (request == "throw") { throw "probe failure"; }
+		if (request == "sleep") {
 			sleep(5);
 			return "slept";
 		}
-		if (request.startsWith("size:")) { return Strings.fromInt(request.length()); }
+		if (request.startsWith("size:")) { return Strings.fromInt(request.length); }
 		return "echo:" + request;
 	}
 }
@@ -81,8 +79,8 @@ int main() {
 		pids.put(answered.worker, answered.payload);
 	}
 	string ownerPid = Strings.fromInt((int)getpid());
-	bool distinct = pids.len == 3 && !pids.get(0).equals(pids.get(1)) && !pids.get(1).equals(pids.get(2)) && !pids.get(0).equals(pids.get(2));
-	bool separate = !pids.get(0).equals(ownerPid) && !pids.get(1).equals(ownerPid) && !pids.get(2).equals(ownerPid);
+	bool distinct = pids.length == 3 && pids.get(0) != pids.get(1) && pids.get(1) != pids.get(2) && pids.get(0) != pids.get(2);
+	bool separate = pids.get(0) != ownerPid && pids.get(1) != ownerPid && pids.get(2) != ownerPid;
 	print(f"distinct workers {distinct}, separate from owner {separate}");
 
 	print(f"idle after replies {pool.idle(0) && pool.idle(1) && pool.idle(2)}");

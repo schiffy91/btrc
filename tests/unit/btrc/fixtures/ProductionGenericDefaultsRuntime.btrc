@@ -65,8 +65,8 @@ class RichDefaults<T> {
 
 	public RichDefaults() {
 		assert(self.scalar == 7);
-		assert(self.literal.equals("ok"));
-		assert(self.allocated.equals("ok"));
+		assert(self.literal == "ok");
+		assert(self.allocated == "ok");
 		assert(self.owned.id == 11);
 		assert(self.borrowed == sharedDefaultItem);
 		assert(self.genericValue == null);
@@ -93,8 +93,8 @@ void exerciseRichDefaults(int base) {
 	sharedDefaultItem = new DefaultItem(base);
 	RichDefaults<DefaultItem> value = new RichDefaults<DefaultItem>();
 	assert(value.scalar == 7);
-	assert(value.literal.equals("ok"));
-	assert(value.allocated.equals("ok"));
+	assert(value.literal == "ok");
+	assert(value.allocated == "ok");
 	assert(value.owned.id == 11);
 	assert(value.borrowed == sharedDefaultItem);
 	assert(value.genericValue == null);

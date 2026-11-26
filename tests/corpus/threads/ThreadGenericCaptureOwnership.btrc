@@ -1,4 +1,3 @@
-import Library.Vector;
 
 #include <assert.h>
 
@@ -43,7 +42,7 @@ Thread<int> spawnVectorWorker(Mutex<int> gate) {
 	Thread<int> worker = spawn(() => {
 			while (gate.get() == 0) {}
 			vectorWorkerRuns++;
-			if (values.len == 1) {
+			if (values.length == 1) {
 				return values.get(0);
 			}
 			return -1;

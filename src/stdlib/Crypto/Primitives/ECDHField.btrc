@@ -1,7 +1,7 @@
 /* Field arithmetic for secret P-256/P-384 inputs. The public curve fixes the
  * loop bounds. All carry chains run to completion and reductions select with
  * full-word masks. Values use base 2^32, least significant limb first. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 
 struct ECDHValue { unsigned int limbs[12]; };

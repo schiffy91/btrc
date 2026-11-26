@@ -1,5 +1,4 @@
-import Library.Bytes;
-import Library.Digest;
+import Library.Crypto.Hash;
 
 #include <assert.h>
 

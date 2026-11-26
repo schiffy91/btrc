@@ -4,8 +4,8 @@
  * and colour checks read the terminal. A pseudo-terminal, fork and POSIX
  * signals do not exist on Windows, whose console counterpart is
  * test_windows_terminal.py. */
-import Library.Terminal;
-import Library.Terminal.TerminalPasswordInput;
+import Library.System.Terminal;
+import Library.System.Terminal.TerminalPasswordInput;
 
 #include <assert.h>
 #include <errno.h>
@@ -41,7 +41,7 @@ int main() {
 	assert(write(ptyMaster, "pty-secret\n", 11) == (ssize_t)11);
 	assert(dup2(ptySlave, STDIN_FILENO) == STDIN_FILENO);
 	clearerr(stdin);
-	assert(Terminal.promptPassword("pty secret: ").equals("pty-secret"));
+	assert(Terminal.promptPassword("pty secret: ") == "pty-secret");
 	struct termios afterPassword;
 	assert(tcgetattr(STDIN_FILENO, &afterPassword) == 0);
 	assert(((tcflag_t)afterPassword.c_lflag & (tcflag_t)ECHO) == ((tcflag_t)beforePassword.c_lflag & (tcflag_t)ECHO));

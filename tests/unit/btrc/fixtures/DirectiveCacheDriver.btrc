@@ -1,7 +1,5 @@
-import Library.IO;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/generated/hosted_abi/Tables.btrc;
 import ../../../../src/compiler/btrc/syntax/Grammar.btrc;
@@ -18,7 +16,7 @@ class RememberedDirectives implements FeDirectiveCache {
 
 	public Vector<FeDirectiveRange>? load(string source, string grammar) {
 		self.loads++;
-		if (!self.source.equals(source) || !self.grammar.equals(grammar)) { return null; }
+		if (self.source != source || self.grammar != grammar) { return null; }
 		return self.ranges;
 	}
 
@@ -66,14 +64,14 @@ int conditionedMode(GrammarInfo grammar, string source) {
 	string windows = conditioned(grammar, source, "windows");
 	var linuxCold = scanner.scan(linux);
 	var windowsCold = scanner.scan(windows);
-	assert(cache.entries.len == 2 && cache.hits == 0);
+	assert(cache.entries.length == 2 && cache.hits == 0);
 	var linuxWarm = scanner.scan(linux);
 	var windowsWarm = scanner.scan(windows);
 	assert(cache.hits == 2);
-	assert(linuxWarm.len == linuxCold.len && windowsWarm.len == windowsCold.len);
+	assert(linuxWarm.length == linuxCold.length && windowsWarm.length == windowsCold.length);
 	printDirectives("linux", linuxWarm);
 	printDirectives("windows", windowsWarm);
-	print(f"entries={cache.entries.len} hits={cache.hits}");
+	print(f"entries={cache.entries.length} hits={cache.hits}");
 	return 0;
 }
 
@@ -82,11 +80,11 @@ int main(int argc, char** argv) {
 	var grammar = EbnfGrammarParser(Path.readAll(Strings.copy(argv[1]))).parse();
 	string source = Path.readAll(Strings.copy(argv[2]));
 	string mode = Strings.copy(argv[3]);
-	if (mode.equals("conditioned")) { return conditionedMode(grammar, source); }
+	if (mode == "conditioned") { return conditionedMode(grammar, source); }
 	var cache = RememberedDirectives();
 	var scanner = FeDirectiveScanner(grammar, cache);
 	var first = scanner.scan(source);
-	if (mode.equals("malformed")) {
+	if (mode == "malformed") {
 		assert(cache.stores == 0);
 		scanner.scan(source);
 		assert(cache.stores == 0);
@@ -94,36 +92,36 @@ int main(int argc, char** argv) {
 		return 0;
 	}
 	assert(cache.stores == 1);
-	if (mode.equals("grammar")) {
+	if (mode == "grammar") {
 		grammar.vocabulary.addKeyword("unusedKeyword", "UNUSED");
-	} else if (mode.equals("grammar-keyword-replace")) {
+	} else if (mode == "grammar-keyword-replace") {
 		grammar.vocabulary.addKeyword("return", "CHANGED");
-	} else if (mode.equals("grammar-operator")) {
+	} else if (mode == "grammar-operator") {
 		grammar.vocabulary.addOperator("~~", "UNUSED");
-	} else if (mode.equals("grammar-operator-replace")) {
+	} else if (mode == "grammar-operator-replace") {
 		grammar.vocabulary.addOperator("+", "CHANGED");
-	} else if (mode.equals("grammar-annotation")) {
+	} else if (mode == "grammar-annotation") {
 		grammar.vocabulary.addAnnotation("unusedAnnotation", "UNUSED");
-	} else if (mode.equals("bad-range")) {
+	} else if (mode == "bad-range") {
 		Vector<FeDirectiveRange> invalid = [FeDirectiveRange(0, 1)];
 		cache.ranges = invalid;
-	} else if (mode.equals("bad-fragment")) {
+	} else if (mode == "bad-fragment") {
 		/* Line two is an invalid import inside a multiline comment. A
 		 * speculative fragment must miss rather than terminate the process. */
 		Vector<FeDirectiveRange> invalid = [FeDirectiveRange(2, 2)];
 		cache.ranges = invalid;
 	}
 	var second = scanner.scan(source);
-	assert(first.len == second.len);
-	for (int index = 0; index < second.len; index++) {
+	assert(first.length == second.length);
+	for (int index = 0; index < second.length; index++) {
 		var item = second.get(index);
-		assert(first.get(index).kind.equals(item.kind));
-		assert(first.get(index).payload.equals(item.payload));
+		assert(first.get(index).kind == item.kind);
+		assert(first.get(index).payload == item.payload);
 		assert(first.get(index).start == item.start);
 		assert(first.get(index).end == item.end);
 		print(f"{item.kind}:{item.start}:{item.end}:{item.payload}");
 	}
-	if (mode.equals("warm")) { assert(cache.stores == 1); }
+	if (mode == "warm") { assert(cache.stores == 1); }
 	else { assert(cache.stores == 2); }
 	assert(cache.loads == 2);
 	print(f"loads={cache.loads} stores={cache.stores}");

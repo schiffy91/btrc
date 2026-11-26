@@ -8,7 +8,7 @@
  * Linux has the provider (the kernel's Bluetooth sockets). Other rows report
  * `L2CAP.supported()` false and fail to open. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Text.Strings;
 import Library.Core.Time.Timer;
 import Library.Hardware.Bluetooth.BluetoothAddress;

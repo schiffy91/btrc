@@ -1,8 +1,6 @@
 /* An empty collection literal in a ternary takes the other branch's type, or
  * the declared type when both branches are empty. */
 
-import Library.Map;
-import Library.Vector;
 
 class Holder {
 	public Vector<string> names() {
@@ -11,26 +9,26 @@ class Holder {
 	}
 }
 
-int count(Vector<string> values) { return values.len; }
+int count(Vector<string> values) { return values.length; }
 
 int main() {
 	Holder? holder = Holder();
 	Holder? missing = null;
 	Vector<string> words = ["x"];
-	bool flag = words.len > 0;
+	bool flag = words.length > 0;
 	Vector<string> first = flag ? [] : words;
 	Vector<string> second = !flag ? words : [];
 	var third = holder != null ? holder.names() : [];
-	print(f"{first.len} {second.len} {third.len}");
+	print(f"{first.length} {second.length} {third.length}");
 	print(f"{count(missing != null ? missing.names() : [])} {count(holder != null ? holder.names() : [])}");
 	Map<string, int> table = {"k": 1};
 	Map<string, int> chosen = flag ? {} : table;
 	Map<string, int> kept = !flag ? {} : table;
-	print(f"{chosen.len} {kept.len}");
+	print(f"{chosen.length} {kept.length}");
 	Vector<string> both = flag ? [] : [];
 	both.push("z");
 	Vector<string> nested = flag ? (missing != null ? missing.names() : []) : [];
-	print(f"{both.len} {both.get(0)} {nested.len}");
+	print(f"{both.length} {both.get(0)} {nested.length}");
 	print("PASS: empty literal ternary");
 	return 0;
 }

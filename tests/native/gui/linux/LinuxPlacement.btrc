@@ -2,13 +2,13 @@
  * the GPU device is ready and before any frame, so that what a person can
  * see they can also click; later frames keep them placed, and a control
  * that leaves the tree leaves the window. */
-import Library.Callback;
-import Library.GUI.IApplication;
-import Library.GUI.IButton;
-import Library.GUI.IContainer;
-import Library.GUI.IWindow;
-import Library.GUI.Shim;
-import Library.GUI.Shim.ShimApplication;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IButton;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.ShimApplication;
 
 #include <assert.h>
 #include <stdio.h>

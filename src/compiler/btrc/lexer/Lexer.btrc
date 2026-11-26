@@ -1,7 +1,6 @@
 /* Stateful grammar-driven lexer. Literal scanning stays with the cursor owner. */
 
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../syntax/Grammar.btrc;
 import ../syntax/Tokens.btrc;
@@ -22,7 +21,7 @@ class Lexer {
 	 * interpolation, in its file. */
 	public Lexer(string source, GrammarInfo grammar, int line = 1, int col = 1) {
 		self.source = source;
-		self.sourceLen = source.length();
+		self.sourceLen = source.length;
 		self.grammar = grammar;
 		self.pos = 0;
 		self.line = line;
@@ -76,8 +75,8 @@ class Lexer {
 	private bool atEnd() { return self.pos >= self.sourceLen; }
 
 	private string previousType() {
-		if (self.tokens.len == 0) { return ""; }
-		return self.tokens.get(self.tokens.len - 1).type;
+		if (self.tokens.length == 0) { return ""; }
+		return self.tokens.get(self.tokens.length - 1).type;
 	}
 
 	/* Whether a `.` here follows an operand whose member or tuple field
@@ -264,7 +263,7 @@ class Lexer {
 	}
 
 	private string trimRight(string value) {
-		int end = value.length();
+		int end = value.length;
 		while (end > 0) {
 			char character = value[end - 1];
 			if (character == ' ' || character == '\t' || character == '\n' || character == '\r') {
@@ -285,7 +284,7 @@ class Lexer {
 			/* `c?.5:1.0` is `?` and the constant `.5`: optional chaining
 			 * never selects a numeric field. */
 			if (op == "?." && Strings.isDigit(self.peek(2))) { op = "?"; }
-			int oplen = op.length();
+			int oplen = op.length;
 			int consumed = 0;
 			while (consumed < oplen) { self.advance(); consumed++; }
 			self.tokens.push(Token(self.grammar.vocabulary.operatorToken(op), op, line, col));
@@ -314,7 +313,7 @@ class Lexer {
 	private bool identifierContinuation(char value) { return Strings.isAlnum(value) || value == '_'; }
 
 	private bool validIntegerSuffix(string suffix) {
-		int length = suffix.length();
+		int length = suffix.length;
 		if (length == 1) {
 			char one = suffix[0];
 			return one == 'u' || one == 'U' || one == 'l' || one == 'L';
@@ -345,7 +344,7 @@ class Lexer {
 			value = self.peek(0);
 		}
 		string suffix = self.source.substring(start, self.pos - start);
-		if (suffix.length() > 0 && !self.validIntegerSuffix(suffix)) {
+		if (suffix.length > 0 && !self.validIntegerSuffix(suffix)) {
 			self.failLex("Invalid integer suffix '" + suffix + "'", line, col);
 		}
 	}
@@ -368,12 +367,12 @@ class Lexer {
 	}
 
 	private bool narrowCharacterHexEscape(string content) {
-		if (content.length() < 3 || content[0] != '\\' || content[1] != 'x') {
+		if (content.length < 3 || content[0] != '\\' || content[1] != 'x') {
 			return false;
 		}
 		int value = 0;
 		int index = 2;
-		while (index < content.length()) {
+		while (index < content.length) {
 			char digit = content[index];
 			if (!self.hexDigit(digit)) { return false; }
 			value = value * 16 + self.hexDigitValue(digit);
@@ -668,7 +667,7 @@ class Lexer {
 	}
 
 	private bool validCharacterContent(string content) {
-		int length = content.length();
+		int length = content.length;
 		if (length == 0) { return false; }
 		if (content[0] != '\\') {
 			return length == 1 && content[0] >= ' ' && content[0] <= '~';

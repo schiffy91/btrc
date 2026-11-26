@@ -20,7 +20,7 @@ int main() {
 	} catch (string e) {
 		got = e;
 	}
-	assert(got.equals("from-finally"));
+	assert(got == "from-finally");
 
 	// (b) try body completes normally, finally throws -> outer catches it.
 	int ran = 0;
@@ -35,7 +35,7 @@ int main() {
 		got2 = e;
 	}
 	assert(ran == 1);
-	assert(got2.equals("fin2"));
+	assert(got2 == "fin2");
 
 	print("PASS: test_exceptions_throw_from_finally");
 	return 0;

@@ -17,6 +17,7 @@
  * called from @realtime code.
  */
 
+import Library.Core.Collections.Vector;
 import Library.Media.Realtime.OwnedBuffer;
 
 /* The low bit closes admission; every admitted callback owns two units. A

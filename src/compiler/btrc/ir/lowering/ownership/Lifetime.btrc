@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../../analyzer/Models.btrc;
 import ../../../analyzer/ownership/Cycles.btrc;
@@ -104,7 +102,7 @@ class CleanupSlotRegistry {
 	}
 
 	public IRNode requireDeclaration(Vector<IRNode> statements, string name) {
-		int index = statements.len - 1;
+		int index = statements.length - 1;
 		while (index >= 0) {
 			IRNode statement = statements.get(index);
 			if (statement.kind == IRK_VAR_DECL && statement.name == name) {
@@ -138,7 +136,7 @@ class CleanupSlotRegistry {
 		}
 		/* Each adapter family numbers its own members, as Python's
 		 * CleanupSlotRegistry does. */
-		string name = "__btrc_cleanup_take_" + Strings.fromInt(self.cleanupTakeAdapters.len + 1);
+		string name = "__btrc_cleanup_take_" + Strings.fromInt(self.cleanupTakeAdapters.length + 1);
 		self.cleanupTakeAdapters.put(slotType, name);
 		self.adapterDefinitions.push(self.takeAdapter(name, slotType));
 		return name;
@@ -169,7 +167,7 @@ class CleanupSlotRegistry {
 		if (self.arcSlotAdapters.has(slotType)) {
 			return self.arcSlotAdapters.get(slotType);
 		}
-		string name = "__btrc_arc_slot_access_" + Strings.fromInt(self.arcSlotAdapters.len + 1);
+		string name = "__btrc_arc_slot_access_" + Strings.fromInt(self.arcSlotAdapters.length + 1);
 		self.arcSlotAdapters.put(slotType, name);
 		self.adapterDefinitions.push(self.arcSlotAccessAdapter(name, slotType));
 		return name;
@@ -191,7 +189,7 @@ class CleanupSlotRegistry {
 		if (self.mutexValueAdapters.has(valueType)) {
 			return self.mutexValueAdapters.get(valueType);
 		}
-		string name = "__btrc_mutex_value_access_" + Strings.fromInt(self.mutexValueAdapters.len + 1);
+		string name = "__btrc_mutex_value_access_" + Strings.fromInt(self.mutexValueAdapters.length + 1);
 		self.mutexValueAdapters.put(valueType, name);
 		self.adapterDefinitions.push(self.mutexValueAccessAdapter(name, valueType));
 		return name;
@@ -236,15 +234,15 @@ class CleanupSlotRegistry {
 			self.fail("cleanup adapters finalized more than once");
 		}
 		self.finalized = true;
-		if (self.adapterDefinitions.len == 0) { return; }
+		if (self.adapterDefinitions.length == 0) { return; }
 		Vector<IRFunction> definitions = [];
 		int index = 0;
-		while (index < self.adapterDefinitions.len) {
+		while (index < self.adapterDefinitions.length) {
 			definitions.push(self.adapterDefinitions.get(index));
 			index = index + 1;
 		}
 		index = 0;
-		while (index < module.functions.len) {
+		while (index < module.functions.length) {
 			definitions.push(module.functions.get(index));
 			index = index + 1;
 		}
@@ -558,8 +556,8 @@ class ManagedLifetimeLowerer {
 	}
 
 	private void attachCleanupRegistration(CleanupRegistration recipe) {
-		int start = self.scopeStarts.get(self.scopeStarts.len - 1);
-		int index = self.managedStack.len - 1;
+		int start = self.scopeStarts.get(self.scopeStarts.length - 1);
+		int index = self.managedStack.length - 1;
 		while (index >= start) {
 			Managed owner = self.managedStack.get(index);
 			if (owner.cName == recipe.declaration.name) { owner.cleanupRegistration = recipe; return; }
@@ -575,21 +573,21 @@ class ManagedLifetimeLowerer {
 		statements.push(IRNode.expressionStatement(self.cleanupSlots.registerSlot(self.context, recipe.declaration, destroy, visitor, recipe.direct)));
 	}
 
-	public int managedCount() { return self.managedStack.len; }
+	public int managedCount() { return self.managedStack.length; }
 
-	public int managedScopeDepth() { return self.scopeStarts.len; }
+	public int managedScopeDepth() { return self.scopeStarts.length; }
 
 	public Vector<Managed> managedFromScope(int scopeDepth) {
-		if (scopeDepth >= self.scopeStarts.len) {
+		if (scopeDepth >= self.scopeStarts.length) {
 			Vector<Managed> none = [];
 			return none;
 		}
-		return self.managedRange(self.scopeStarts.get(scopeDepth), self.managedStack.len);
+		return self.managedRange(self.scopeStarts.get(scopeDepth), self.managedStack.length);
 	}
 
-	public int managedScopeStart() { return self.scopeStarts.get(self.scopeStarts.len - 1); }
+	public int managedScopeStart() { return self.scopeStarts.get(self.scopeStarts.length - 1); }
 
-	public int cleanupDepth() { return self.cleanupMarkers.len; }
+	public int cleanupDepth() { return self.cleanupMarkers.length; }
 
 	public Vector<Managed> managedRange(int start, int end) {
 		Vector<Managed> result = [];
@@ -598,7 +596,7 @@ class ManagedLifetimeLowerer {
 	}
 
 	public string cleanupMarkerFrom(int start) {
-		while (start < self.cleanupMarkers.len) {
+		while (start < self.cleanupMarkers.length) {
 			string marker = self.cleanupMarkers.get(start);
 			if (self.cleanupScopeIsActive(marker)) { return marker; }
 			start++;
@@ -606,18 +604,18 @@ class ManagedLifetimeLowerer {
 		return "";
 	}
 
-	public void pushManagedScope() { self.scopeStarts.push(self.managedStack.len); }
+	public void pushManagedScope() { self.scopeStarts.push(self.managedStack.length); }
 
 	public Vector<Managed> popManagedScope() {
 		Vector<Managed> result = [];
-		if (self.scopeStarts.len == 0) { return result; }
+		if (self.scopeStarts.length == 0) { return result; }
 		int start = self.scopeStarts.pop();
 		int index = start;
-		while (index < self.managedStack.len) {
+		while (index < self.managedStack.length) {
 			result.push(self.managedStack.get(index));
 			index = index + 1;
 		}
-		int remaining = self.managedStack.len - start;
+		int remaining = self.managedStack.length - start;
 		int removed = 0;
 		while (removed < remaining) {
 			self.managedStack.pop();
@@ -635,7 +633,7 @@ class ManagedLifetimeLowerer {
 	}
 
 	public string localCleanupKind(string cName) {
-		int index = self.managedStack.len - 1;
+		int index = self.managedStack.length - 1;
 		while (index >= 0) {
 			Managed owner = self.managedStack.get(index);
 			if (owner.cName == cName) { return owner.cleanupKind; }
@@ -645,7 +643,7 @@ class ManagedLifetimeLowerer {
 	}
 
 	public string managedLocalType(string cName) {
-		int index = self.managedStack.len - 1;
+		int index = self.managedStack.length - 1;
 		while (index >= 0) {
 			Managed owner = self.managedStack.get(index);
 			if (owner.cName == cName) { return owner.cls; }
@@ -659,7 +657,7 @@ class ManagedLifetimeLowerer {
      * (notably char* values carrying tracked strings) still route later stores
      * through the typed strong-slot transaction. */
 	public Node? managedLocalValueType(string cName) {
-		int index = self.managedStack.len - 1;
+		int index = self.managedStack.length - 1;
 		while (index >= 0) {
 			Managed owner = self.managedStack.get(index);
 			if (owner.cName == cName) { return owner.valueType; }
@@ -669,7 +667,7 @@ class ManagedLifetimeLowerer {
 	}
 
 	public string managedLocalStorageCType(string cName) {
-		int index = self.managedStack.len - 1;
+		int index = self.managedStack.length - 1;
 		while (index >= 0) {
 			Managed owner = self.managedStack.get(index);
 			if (owner.cName == cName) { return owner.storageCType; }
@@ -683,7 +681,7 @@ class ManagedLifetimeLowerer {
 		int removedSoFar = 0;
 		Vector<int> removedBeforeIndex = [];
 		int index = 0;
-		while (index < self.managedStack.len) {
+		while (index < self.managedStack.length) {
 			removedBeforeIndex.push(removedSoFar);
 			Managed owner = self.managedStack.get(index);
 			if (owner.cName == cName) {
@@ -702,10 +700,10 @@ class ManagedLifetimeLowerer {
 
 	private void shiftStarts(Vector<int> starts, Vector<int> removedBeforeIndex, int removedTotal) {
 		int index = 0;
-		while (index < starts.len) {
+		while (index < starts.length) {
 			int start = starts.get(index);
 			int shift = removedTotal;
-			if (start < removedBeforeIndex.len) {
+			if (start < removedBeforeIndex.length) {
 				shift = removedBeforeIndex.get(start);
 			}
 			starts.set(index, start - shift);
@@ -716,27 +714,27 @@ class ManagedLifetimeLowerer {
 	public Vector<Managed> allManaged() {
 		Vector<Managed> result = [];
 		int index = 0;
-		while (index < self.managedStack.len) {
+		while (index < self.managedStack.length) {
 			result.push(self.managedStack.get(index));
 			index = index + 1;
 		}
 		return result;
 	}
 
-	public void pushLoopScope() { self.loopStarts.push(self.managedStack.len); }
+	public void pushLoopScope() { self.loopStarts.push(self.managedStack.length); }
 
 	public void popLoopScope() {
-		if (self.loopStarts.len > 0) { self.loopStarts.pop(); }
+		if (self.loopStarts.length > 0) { self.loopStarts.pop(); }
 	}
 
 	public void pushControl(string kind) {
 		self.controls.push(kind);
-		self.controlManagedStarts.push(self.managedStack.len);
-		self.controlCleanupStarts.push(self.cleanupMarkers.len);
+		self.controlManagedStarts.push(self.managedStack.length);
+		self.controlCleanupStarts.push(self.cleanupMarkers.length);
 	}
 
 	public void popControl() {
-		if (self.controls.len == 0) { return; }
+		if (self.controls.length == 0) { return; }
 		self.controls.pop();
 		self.controlManagedStarts.pop();
 		self.controlCleanupStarts.pop();
@@ -744,10 +742,10 @@ class ManagedLifetimeLowerer {
 
 	public Vector<string> controlKinds() { return self.controls; }
 
-	public int controlDepth() { return self.controls.len; }
+	public int controlDepth() { return self.controls.length; }
 
 	public int nearestControlIndex(bool switchIsTarget) {
-		int index = self.controls.len - 1;
+		int index = self.controls.length - 1;
 		while (index >= 0) {
 			string kind = self.controls.get(index);
 			if (kind == "loop" || (switchIsTarget && kind == "switch")) {
@@ -760,7 +758,7 @@ class ManagedLifetimeLowerer {
 
 	public int exitedTryDepth(bool switchIsTarget) {
 		int depth = 0;
-		int index = self.controls.len - 1;
+		int index = self.controls.length - 1;
 		while (index >= 0) {
 			string kind = self.controls.get(index);
 			if (kind == "loop" || (switchIsTarget && kind == "switch")) {
@@ -774,13 +772,13 @@ class ManagedLifetimeLowerer {
 
 	public Vector<Managed> controlManaged(bool switchIsTarget) {
 		Vector<Managed> result = [];
-		int contextIndex = self.controls.len - 1;
+		int contextIndex = self.controls.length - 1;
 		while (contextIndex >= 0) {
 			string kind = self.controls.get(contextIndex);
 			if (kind == "loop" || (switchIsTarget && kind == "switch")) {
 				int start = self.controlManagedStarts.get(contextIndex);
 				int index = start;
-				while (index < self.managedStack.len) {
+				while (index < self.managedStack.length) {
 					result.push(self.managedStack.get(index));
 					index = index + 1;
 				}
@@ -801,14 +799,14 @@ class ManagedLifetimeLowerer {
 	}
 
 	public void popCleanupScope() {
-		if (self.cleanupMarkers.len == 0) { return; }
+		if (self.cleanupMarkers.length == 0) { return; }
 		string marker = self.cleanupMarkers.pop();
 		if (marker != "") { self.activeCleanupMarkers.remove(marker); }
 	}
 
 	public void markCleanupRegistration() {
-		if (self.cleanupMarkers.len == 0) { return; }
-		string marker = self.cleanupMarkers.get(self.cleanupMarkers.len - 1);
+		if (self.cleanupMarkers.length == 0) { return; }
+		string marker = self.cleanupMarkers.get(self.cleanupMarkers.length - 1);
 		if (marker != "") {
 			self.activeCleanupMarkers.put(marker, true);
 		}
@@ -817,12 +815,12 @@ class ManagedLifetimeLowerer {
 	public bool cleanupScopeIsActive(string marker) { return marker != "" && self.activeCleanupMarkers.has(marker); }
 
 	public string controlCleanupMarker(bool switchIsTarget) {
-		int contextIndex = self.controls.len - 1;
+		int contextIndex = self.controls.length - 1;
 		while (contextIndex >= 0) {
 			string kind = self.controls.get(contextIndex);
 			if (kind == "loop" || (switchIsTarget && kind == "switch")) {
 				int scope = self.controlCleanupStarts.get(contextIndex);
-				while (scope < self.cleanupMarkers.len) {
+				while (scope < self.cleanupMarkers.length) {
 					string marker = self.cleanupMarkers.get(scope);
 					if (self.cleanupScopeIsActive(marker)) {
 						return marker;
@@ -838,7 +836,7 @@ class ManagedLifetimeLowerer {
 
 	public string returnCleanupMarker() {
 		int scope = 0;
-		while (scope < self.cleanupMarkers.len) {
+		while (scope < self.cleanupMarkers.length) {
 			string marker = self.cleanupMarkers.get(scope);
 			if (self.cleanupScopeIsActive(marker)) { return marker; }
 			scope = scope + 1;
@@ -848,7 +846,7 @@ class ManagedLifetimeLowerer {
 
 	public bool anyCyclable(Vector<Managed> managed) {
 		int index = 0;
-		while (index < managed.len) {
+		while (index < managed.length) {
 			Managed owner = managed.get(index);
 			if (owner.cleanupKind != "thread" && self.cycles.runtimeTypeMayCycle(owner.cls)) {
 				return true;
@@ -882,7 +880,7 @@ class ManagedLifetimeLowerer {
 		self.copyInts(snapshot.controlManagedStarts, self.controlManagedStarts);
 		self.copyStrings(snapshot.cleanupMarkers, self.cleanupMarkers);
 		int activeIndex = 0;
-		while (activeIndex < snapshot.activeCleanupMarkers.len) {
+		while (activeIndex < snapshot.activeCleanupMarkers.length) {
 			self.activeCleanupMarkers.put(snapshot.activeCleanupMarkers.get(activeIndex), true);
 			activeIndex = activeIndex + 1;
 		}
@@ -890,30 +888,30 @@ class ManagedLifetimeLowerer {
 	}
 
 	private void clearState() {
-		while (self.managedStack.len > 0) { self.managedStack.pop(); }
-		while (self.scopeStarts.len > 0) { self.scopeStarts.pop(); }
-		while (self.loopStarts.len > 0) { self.loopStarts.pop(); }
-		while (self.controls.len > 0) { self.controls.pop(); }
-		while (self.controlManagedStarts.len > 0) {
+		while (self.managedStack.length > 0) { self.managedStack.pop(); }
+		while (self.scopeStarts.length > 0) { self.scopeStarts.pop(); }
+		while (self.loopStarts.length > 0) { self.loopStarts.pop(); }
+		while (self.controls.length > 0) { self.controls.pop(); }
+		while (self.controlManagedStarts.length > 0) {
 			self.controlManagedStarts.pop();
 		}
-		while (self.cleanupMarkers.len > 0) {
+		while (self.cleanupMarkers.length > 0) {
 			self.cleanupMarkers.pop();
 		}
 		Vector<string> active = self.activeCleanupMarkers.keys();
 		int activeIndex = 0;
-		while (activeIndex < active.len) {
+		while (activeIndex < active.length) {
 			self.activeCleanupMarkers.remove(active.get(activeIndex));
 			activeIndex = activeIndex + 1;
 		}
-		while (self.controlCleanupStarts.len > 0) {
+		while (self.controlCleanupStarts.length > 0) {
 			self.controlCleanupStarts.pop();
 		}
 	}
 
 	private void copyManaged(Vector<Managed> source, Vector<Managed> destination) {
 		int index = 0;
-		while (index < source.len) {
+		while (index < source.length) {
 			Managed value = source.get(index);
 			Managed copy = Managed(value.name, value.cName, value.cls, value.valueType, value.storageCType);
 			copy.cleanupKind = value.cleanupKind;
@@ -925,7 +923,7 @@ class ManagedLifetimeLowerer {
 
 	private void copyInts(Vector<int> source, Vector<int> destination) {
 		int index = 0;
-		while (index < source.len) {
+		while (index < source.length) {
 			destination.push(source.get(index));
 			index = index + 1;
 		}
@@ -933,7 +931,7 @@ class ManagedLifetimeLowerer {
 
 	private void copyStrings(Vector<string> source, Vector<string> destination) {
 		int index = 0;
-		while (index < source.len) {
+		while (index < source.length) {
 			destination.push(source.get(index));
 			index = index + 1;
 		}

@@ -5,19 +5,19 @@
 
 int main() {
 	// Replace-all of a single char
-	assert("aaa".replace("a", "b").equals("bbb"));
+	assert("aaa".replace("a", "b") == "bbb");
 
 	// Multiple non-adjacent occurrences
-	assert("a.b.c".replace(".", "-").equals("a-b-c"));
+	assert("a.b.c".replace(".", "-") == "a-b-c");
 
 	// Empty needle is a no-op
-	assert("abc".replace("", "X").equals("abc"));
+	assert("abc".replace("", "X") == "abc");
 
 	// Replace-all with empty replacement deletes every match
-	assert("xxx".replace("x", "").equals(""));
+	assert("xxx".replace("x", "") == "");
 
 	// Non-overlapping multi-char needle
-	assert("aaaa".replace("aa", "b").equals("bb"));
+	assert("aaaa".replace("aa", "b") == "bb");
 
 	print("PASS: test_string_replace_all_empty");
 	return 0;

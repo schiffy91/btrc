@@ -1,6 +1,6 @@
-import Library.Image.EncodedImage;
-import Library.Image.JPEG;
-import Library.Image.SystemImageDecoder;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image.JPEG;
+import Library.Media.Image.SystemImageDecoder;
 import Library.Testing;
 
 int main() {

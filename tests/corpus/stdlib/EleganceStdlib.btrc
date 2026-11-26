@@ -1,15 +1,12 @@
 /* Portable standard library coverage for Testing, CLISpec, Bytes endian/hex
  * codecs, FileSystem atomic helpers, Platform probes, Console, and OwnedBuffer. */
 
-import Library.Bytes;
-import Library.CLI;
-import Library.Console;
-import Library.FileSystem;
-import Library.OwnedBuffer;
-import Library.Platform;
-import Library.Strings;
+import Library.System.CLI;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.Media.Realtime.OwnedBuffer;
+import Library.System.Platform;
 import Library.Testing;
-import Library.Vector;
 
 void raiseSampleFailure() { throw "boom: invalid sample input"; }
 

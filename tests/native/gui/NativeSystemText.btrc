@@ -1,5 +1,6 @@
-import Library.Image;
-import Library.GUI.MacOS.MacOSSystemText;
+import Library.Media.Image;
+import Library.UI.Fonts.TextRun;
+import Library.UI.Native.MacOS.MacOSSystemText;
 
 long long coverage(Image image) {
 	long long alpha = 0LL;

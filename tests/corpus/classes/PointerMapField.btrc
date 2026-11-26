@@ -1,4 +1,3 @@
-import Library.Map;
 
 #include <stdio.h>
 class Store {
@@ -10,7 +9,7 @@ int main() {
 	Store s = new Store();
 	s.stock("apples", 50);
 	s.stock("bananas", 30);
-	print(s.inventory.len);
+	print(s.inventory.length);
 	printf("PASS: test_pointer_map_field\n");
 	return 0;
 }

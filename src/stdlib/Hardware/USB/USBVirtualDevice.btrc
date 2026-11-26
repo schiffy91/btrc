@@ -6,7 +6,7 @@
  * It does no I/O itself. Something that can carry USB transfers presents it to
  * a host: USBIPExport over a stream today. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Hardware.USB.USBDescriptors;
 
 /* Returned in place of a length to refuse a control request. */

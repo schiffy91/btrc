@@ -38,7 +38,7 @@ void attemptFreestandingConstructor() {
 		FreestandingPartialOwner value = new FreestandingPartialOwner();
 		if (value != null) { freestandingFailures++; }
 	} catch (string error) {
-		caught = error.equals("freestanding constructor failure");
+		caught = error == "freestanding constructor failure";
 	}
 	if (!caught) { freestandingFailures++; }
 }
@@ -48,7 +48,7 @@ void attemptFreestandingCallee() {
 	try {
 		throwAcrossFreestandingCall();
 	} catch (string error) {
-		caught = error.equals("freestanding callee failure");
+		caught = error == "freestanding callee failure";
 	}
 	if (!caught) { freestandingFailures++; }
 }

@@ -17,11 +17,52 @@ class DescriptorFlags {
 	class bool configure(int descriptor, bool nonblocking) { return DescriptorFlags.closeOnExec(descriptor) && (!nonblocking || DescriptorFlags.nonblocking(descriptor)); }
 }
 
-enum class BoundedLineRead {
-	Line(Bytes payload),
-	End,
-	LimitExceeded,
-	Failed
+enum BoundedLineReadKind {
+	FILE_LINE_READ_LINE = 0,
+	FILE_LINE_READ_END = 1,
+	FILE_LINE_READ_LIMIT_EXCEEDED = 2,
+	FILE_LINE_READ_IO_FAILED = 3
+};
+
+class BoundedLineRead {
+	private BoundedLineReadKind _kind;
+	private Bytes _payload;
+
+	private BoundedLineRead(BoundedLineReadKind kind, Bytes payload) {
+		self._kind = kind;
+		self._payload = payload;
+	}
+
+	class BoundedLineRead Line(Bytes payload) { return BoundedLineRead(FILE_LINE_READ_LINE, payload); }
+
+	class BoundedLineRead End() { return BoundedLineRead(FILE_LINE_READ_END, Bytes()); }
+
+	class BoundedLineRead LimitExceeded() { return BoundedLineRead(FILE_LINE_READ_LIMIT_EXCEEDED, Bytes()); }
+
+	class BoundedLineRead Failed() { return BoundedLineRead(FILE_LINE_READ_IO_FAILED, Bytes()); }
+
+	public BoundedLineReadKind kind() { return self._kind; }
+
+	public bool hasLine() { return self._kind == FILE_LINE_READ_LINE; }
+
+	public bool atEnd() { return self._kind == FILE_LINE_READ_END; }
+
+	public bool limitExceeded() { return self._kind == FILE_LINE_READ_LIMIT_EXCEEDED; }
+
+	public bool ioFailed() { return self._kind == FILE_LINE_READ_IO_FAILED; }
+
+	public Bytes lineBytes() {
+		if (self._kind != FILE_LINE_READ_LINE) { throw "bounded line has no bytes"; }
+		return self._payload.slice(0, self._payload.length);
+	}
+
+	public bool lineIsNulFreeUtf8() { return self._kind == FILE_LINE_READ_LINE && self._payload.isNulFreeUtf8(); }
+
+	public string lineText() {
+		if (self._kind != FILE_LINE_READ_LINE) { throw "bounded line has no text"; }
+		if (!self._payload.isNulFreeUtf8()) { throw "bounded line is not NUL-free UTF-8"; }
+		return self._payload.toStringLossy();
+	}
 }
 
 /* Copied metadata shared by stream inspection and exact filesystem handles. */
@@ -101,11 +142,43 @@ class FileSnapshot {
 	}
 }
 
-enum class FileSnapshotRead {
-	Available(FileSnapshot snapshot),
-	Closed,
-	Unsupported,
-	Failed(int nativeCode)
+enum FileSnapshotReadKind {
+	FILE_SNAPSHOT_AVAILABLE = 0,
+	FILE_SNAPSHOT_CLOSED = 1,
+	FILE_SNAPSHOT_UNSUPPORTED = 2,
+	FILE_SNAPSHOT_FAILED = 3
+};
+
+class FileSnapshotRead {
+	private FileSnapshotReadKind _kind;
+	private FileSnapshot? _snapshot;
+	private int _nativeCode;
+
+	private FileSnapshotRead(FileSnapshotReadKind kind, FileSnapshot? snapshot, int nativeCode) {
+		self._kind = kind;
+		self._snapshot = snapshot;
+		self._nativeCode = nativeCode;
+	}
+
+	class FileSnapshotRead Available(FileSnapshot snapshot) { return FileSnapshotRead(FILE_SNAPSHOT_AVAILABLE, snapshot, 0); }
+
+	class FileSnapshotRead Closed() { return FileSnapshotRead(FILE_SNAPSHOT_CLOSED, null, 0); }
+
+	class FileSnapshotRead Unsupported() { return FileSnapshotRead(FILE_SNAPSHOT_UNSUPPORTED, null, 0); }
+
+	class FileSnapshotRead Failed(int nativeCode) { return FileSnapshotRead(FILE_SNAPSHOT_FAILED, null, nativeCode); }
+
+	public FileSnapshotReadKind kind() { return self._kind; }
+
+	public bool ok() { return self._kind == FILE_SNAPSHOT_AVAILABLE; }
+
+	public FileSnapshot snapshot() {
+		FileSnapshot? snap = self._snapshot;
+		if (snap == null) { throw "file stream snapshot is unavailable"; }
+		return snap;
+	}
+
+	public int nativeCode() { return self._nativeCode; }
 }
 
 class File {

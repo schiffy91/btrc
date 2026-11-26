@@ -4,7 +4,7 @@
  * `FunctionFS.h` holds the SDK includes and the asynchronous transfer
  * adapters. Everything here needs root. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Hardware.USB.USBDescriptors;
 import Library.System.FileSystem.IO;

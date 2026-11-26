@@ -9,7 +9,7 @@ class TCPListenerProvider {
 		int token = -1;
 		if (btrcWinSocketListenAddress(btrcWinSocketDefaultRegistry(), addressHostOrder, port, 16, &token) != 0) {
 			int failure = btrcWinSocketLastErrno();
-			throw f"Cannot listen on {addressText}:{port}: {Strings.copy(btrcWinSocketErrorText(failure))}";
+			throw f"Cannot listen on {addressText}:{port}: {Strings.copy(strerror(failure))}";
 		}
 		return token;
 	}

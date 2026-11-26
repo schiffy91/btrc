@@ -7,8 +7,7 @@
  * READY once the name is owned, and CLOSED when the connection ends, as it
  * does when a peer sends more than this client accepts. */
 
-import Library.DBus;
-import Library.Timer;
+import Library.Interop.DBus;
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -28,20 +27,20 @@ class DBusEcho {
 	}
 
 	class DBusMessage answer(DBusConnection bus, DBusMessage call) {
-		if (!call.path().equals(DBusEcho.path()) || !call.interfaceName().equals(DBusEcho.name())) { return DBusMessage.error(call, "org.freedesktop.DBus.Error.UnknownObject", "No such object"); }
+		if (call.path() != DBusEcho.path() || call.interfaceName() != DBusEcho.name()) { return DBusMessage.error(call, "org.freedesktop.DBus.Error.UnknownObject", "No such object"); }
 		string member = call.member();
-		if (member.equals("Fail")) { return DBusMessage.error(call, "org.btrc.test.Error.Failed", "asked to fail"); }
+		if (member == "Fail") { return DBusMessage.error(call, "org.btrc.test.Error.Failed", "asked to fail"); }
 		DBusMessage reply = DBusMessage.methodReturn(call);
-		if (member.equals("Echo")) { DBusEcho.copyBody(call, reply); }
-		else if (member.equals("ReadDescriptor")) {
+		if (member == "Echo") { DBusEcho.copyBody(call, reply); }
+		else if (member == "ReadDescriptor") {
 			int fd = call.reader().readUnixFD();
 			unsigned char unit[1];
 			int flags = fd >= 0 ? fcntl(fd, F_GETFD, 0) : -1;
 			if (flags < 0 || (flags & FD_CLOEXEC) == 0 || read(fd, unit, (size_t)1) != (ssize_t)1) { return DBusMessage.error(call, "org.btrc.test.Error.Descriptor", "cannot read the borrowed descriptor"); }
 			reply.writer().appendByte((int)unit[0]);
 		}
-		else if (member.equals("Order")) { reply.writer().appendString(call.isBigEndian() ? "big" : "little"); }
-		else if (member.equals("Emit")) {
+		else if (member == "Order") { reply.writer().appendString(call.isBigEndian() ? "big" : "little"); }
+		else if (member == "Emit") {
 			DBusMessage signal = DBusMessage.signal(DBusEcho.path(), DBusEcho.name(), "Echoed");
 			DBusEcho.copyBody(call, signal);
 			bus.send(signal);

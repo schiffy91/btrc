@@ -1,14 +1,14 @@
-import Library.Callback;
-import Library.Console;
-import Library.Image;
-import Library.GUI.ControlEvents;
-import Library.GUI.IWindow;
-import Library.GUI.ITextField;
-import Library.GUI.IScrollView;
-import Library.GUI.MacOS.MacOSPanel;
-import Library.GUI.MacOS.MacOSTextField;
-import Library.GUI.MacOS.MacOSScrollView;
-import Library.GUI.MacOS.MacOSView;
+import Library.Interop.Callback;
+import Library.System.Terminal.Console;
+import Library.Media.Image;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.MacOS.MacOSPanel;
+import Library.UI.Native.MacOS.MacOSTextField;
+import Library.UI.Native.MacOS.MacOSScrollView;
+import Library.UI.Native.MacOS.MacOSView;
 
 #include <assert.h>
 

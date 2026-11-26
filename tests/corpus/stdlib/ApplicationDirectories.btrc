@@ -1,5 +1,5 @@
-import Library.FileSystem.ApplicationDirectories;
-import Library.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.ApplicationDirectories;
+import Library.System.FileSystem.FileSystemHandles;
 
 #include <assert.h>
 #include <errno.h>
@@ -8,29 +8,29 @@ class ApplicationDirectoryTest {
 #if defined(_WIN32)
 	/* A drive path such as C:\Users\name\AppData\Local, without a trailing,
 	 * doubled or forward separator. */
-	class bool normalized(string path) { return path.len() > 3 && path[1] == ':' && path[2] == '\\' && path[path.len() - 1] != '\\' && !path.contains("/") && !path.contains("\\\\") && !path.contains("\\.\\") && !path.contains("\\..\\"); }
+	class bool normalized(string path) { return path.length > 3 && path[1] == ':' && path[2] == '\\' && path[path.length - 1] != '\\' && !path.contains("/") && !path.contains("\\\\") && !path.contains("\\.\\") && !path.contains("\\..\\"); }
 #else
-	class bool normalized(string path) { return !path.isEmpty() && path[0] == '/' && (path.equals("/") || path[path.len() - 1] != '/') && !path.contains("//") && !path.contains("/./") && !path.contains("/../"); }
+	class bool normalized(string path) { return !path.isEmpty() && path[0] == '/' && (path == "/" || path[path.length - 1] != '/') && !path.contains("//") && !path.contains("/./") && !path.contains("/../"); }
 #endif
 }
 
 int main() {
-	FileSystemOutcome<ApplicationDirectoryRoots> invalid = ApplicationDirectories.resolve(ApplicationDirectoryLimits(0));
+	ApplicationDirectoryResolve invalid = ApplicationDirectories.resolve(ApplicationDirectoryLimits(0));
 	assert(!invalid.ok());
 	assert(invalid.error().kind() == FS_INVALID_ARGUMENT);
 	assert(invalid.error().nativeCode() == 0);
 	assert(!invalid.error().message().isEmpty());
 
-	FileSystemOutcome<ApplicationDirectoryRoots> limited = ApplicationDirectories.resolve(ApplicationDirectoryLimits(1));
+	ApplicationDirectoryResolve limited = ApplicationDirectories.resolve(ApplicationDirectoryLimits(1));
 	int platform = __btrc_target_platform();
 #if defined(_WIN32)
 	/* Windows: FOLDERID_LocalAppData for state, LocalAppData\Cache for caches
 	 * and FOLDERID_RoamingAppData for configuration. */
 	if (platform == 3) {
-		FileSystemOutcome<ApplicationDirectoryRoots> windows = ApplicationDirectories.resolveStandard();
+		ApplicationDirectoryResolve windows = ApplicationDirectories.resolveStandard();
 		assert(windows.ok());
-		assert(windows.value().cacheRoot().equals(windows.value().stateRoot() + "\\Cache"));
-		assert(!windows.value().configRoot().equals(windows.value().stateRoot()));
+		assert(windows.value().cacheRoot() == windows.value().stateRoot() + "\\Cache");
+		assert(windows.value().configRoot() != windows.value().stateRoot());
 	}
 #endif
 	if (platform == 1 || platform == 2 || platform == 3 || platform == 4) {
@@ -38,7 +38,7 @@ int main() {
 		assert(limited.error().kind() == FS_INVALID_ARGUMENT);
 		assert(limited.error().nativeCode() == ENAMETOOLONG);
 
-		FileSystemOutcome<ApplicationDirectoryRoots> resolved = ApplicationDirectories.resolveStandard();
+		ApplicationDirectoryResolve resolved = ApplicationDirectories.resolveStandard();
 		assert(resolved.ok());
 		assert(ApplicationDirectoryTest.normalized(resolved.value().stateRoot()));
 		assert(ApplicationDirectoryTest.normalized(resolved.value().cacheRoot()));

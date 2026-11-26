@@ -3,10 +3,10 @@
 
 int main() {
 	string s = "ab\0cd";
-	assert(s.len() == 2);
+	assert(s.length == 2);
 	assert(s.charAt(0) == 'a');
 	assert(s.charAt(1) == 'b');
-	assert(s.equals("ab"));
+	assert(s == "ab");
 
 	print("PASS: test_string_embedded_nul");
 	return 0;

@@ -1,9 +1,9 @@
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IView;
-import Library.GUI.IContainer;
-import Library.GUI.IWindow;
-import Library.GUI.ITextField;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IView;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ITextField;
 
 import ./ControlProbe.btrc;
 #include <assert.h>
@@ -20,7 +20,7 @@ class KeyDelivery implements IApplicationWork {
 	public void run() {
 		if (self._polls == 0) { assert(NativeTextFieldProbe.queueKey()); }
 		self._polls++;
-		if (!self._field.text().equals("n 🎸")) {
+		if (self._field.text() != "n 🎸") {
 			assert(self._polls < 200);
 			GUI.postAfter(0.01, self);
 			return;
@@ -30,7 +30,7 @@ class KeyDelivery implements IApplicationWork {
 
 	private void finish() {
 		Thread<int> applicationWorker = spawn(() => {
-				try { GUI.initialize(); } catch (string error) { return error.equals("GUI requires the main thread") ? 0 : 1; }
+				try { GUI.initialize(); } catch (string error) { return error == "GUI requires the main thread" ? 0 : 1; }
 				return 2;
 			});
 		assert(applicationWorker.join() == 0);
@@ -43,21 +43,21 @@ class KeyDelivery implements IApplicationWork {
 		self._window.close();
 		self._window.close();
 		bool windowClosed = false;
-		try { self._window.title(); } catch (string error) { windowClosed = error.equals("Window is closed"); }
+		try { self._window.title(); } catch (string error) { windowClosed = error == "Window is closed"; }
 		assert(windowClosed);
 		bool invalidSize = false;
-		try { var invalid = GUI.createWindow("Invalid", -1.0, 180.0); } catch (string error) { invalidSize = error.equals("Invalid window content size"); }
+		try { var invalid = GUI.createWindow("Invalid", -1.0, 180.0); } catch (string error) { invalidSize = error == "Invalid window content size"; }
 		assert(invalidSize);
 		bool closed = false;
-		try { self._field.text(); } catch (string error) { closed = error.equals("Text field is closed"); }
+		try { self._field.text(); } catch (string error) { closed = error == "Text field is closed"; }
 		assert(closed);
 		Thread<int> worker = spawn(() => {
-				try { var invalid = GUI.createTextField(); } catch (string error) { return error.equals("GUI requires the main thread") ? 0 : 1; }
+				try { var invalid = GUI.createTextField(); } catch (string error) { return error == "GUI requires the main thread" ? 0 : 1; }
 				return 2;
 			});
 		assert(worker.join() == 0);
 		Thread<int> windowWorker = spawn(() => {
-				try { var invalid = GUI.createWindow("Worker", 480.0, 180.0); } catch (string error) { return error.equals("GUI requires the main thread") ? 0 : 1; }
+				try { var invalid = GUI.createWindow("Worker", 480.0, 180.0); } catch (string error) { return error == "GUI requires the main thread" ? 0 : 1; }
 				return 2;
 			});
 		assert(windowWorker.join() == 0);
@@ -73,7 +73,7 @@ int main() {
 	assert(NativeTextFieldProbe.prepare());
 	var field = GUI.createTextField("Library Música 🎸", "Search library");
 	IView view = field;
-	assert(field.text().equals("Library Música 🎸") && view.isOpen());
+	assert(field.text() == "Library Música 🎸" && view.isOpen());
 	assert(view.fittingWidth() >= 0.0 && view.fittingHeight() > 0.0);
 	field.setEnabled(false);
 	assert(!field.isEnabled());
@@ -86,18 +86,18 @@ int main() {
 	assert(NativeTextFieldProbe.matchesFittingWidth(view.fittingWidth(), view.fittingHeight()));
 	view.arrange(24.25, 77.375, 431.75, 30.125);
 	bool invalidFrame = false;
-	try { view.arrange(0.0, 0.0, -1.0, 30.0); } catch (string error) { invalidFrame = error.equals("Invalid native view frame"); }
+	try { view.arrange(0.0, 0.0, -1.0, 30.0); } catch (string error) { invalidFrame = error == "Invalid native view frame"; }
 	assert(invalidFrame);
 	window.show();
 	assert(NativeTextFieldProbe.mount());
 	assert(NativeTextFieldProbe.replaceSelection());
-	assert(field.text().equals("Guitar 🎸"));
+	assert(field.text() == "Guitar 🎸");
 	field.setText("Library Música 🎸");
 	assert(NativeTextFieldProbe.selectionUnchanged());
 	assert(NativeTextFieldProbe.undo());
-	assert(field.text().equals("Library Música 🎸"));
+	assert(field.text() == "Library Música 🎸");
 	assert(NativeTextFieldProbe.redo());
-	assert(field.text().equals("Guitar 🎸"));
+	assert(field.text() == "Guitar 🎸");
 	GUI.post(KeyDelivery(window, root, field));
 	GUI.run();
 	print("PASS: AppKit text field editing from BTRC");

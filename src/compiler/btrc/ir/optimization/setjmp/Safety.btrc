@@ -1,8 +1,6 @@
 /* C11 setjmp capture, visibility, volatility, and qualifier safety. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../../analyzer/HostedAbi.btrc;
 import ../../Model.btrc;
@@ -24,7 +22,7 @@ class SetjmpSafetyPlanner {
 	}
 
 	private IRNode? visibleAutomatic(string name, Vector<IRNode> visible) {
-		int index = visible.len - 1;
+		int index = visible.length - 1;
 		while (index >= 0) {
 			IRNode declaration = visible.get(index);
 			if (declaration.name == name) { return declaration; }
@@ -35,7 +33,7 @@ class SetjmpSafetyPlanner {
 
 	private IRParam? visibleParameter(string name, Vector<IRParam> params) {
 		int index = 0;
-		while (index < params.len) {
+		while (index < params.length) {
 			IRParam parameter = params.get(index);
 			if (parameter.name == name) { return parameter; }
 			index = index + 1;
@@ -64,7 +62,7 @@ class SetjmpSafetyPlanner {
 		if (node.kind == IRK_STMT_EXPR) {
 			Vector<IRNode> local = self.copyVisible(visible);
 			int statementIndex = 0;
-			while (statementIndex < node.stmts().len) {
+			while (statementIndex < node.stmts().length) {
 				self.validateStatement(node.stmts().get(statementIndex), local, params);
 				statementIndex = statementIndex + 1;
 			}
@@ -122,7 +120,7 @@ class SetjmpSafetyPlanner {
 		self.validateExpression((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), visible, params, node.kind, "update");
 		self.validateExpression((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), visible, params, node.kind, "result");
 		int index = 0;
-		while (index < node.args().len) {
+		while (index < node.args().length) {
 			self.validateExpression(node.args().get(index), visible, params, node.kind, "args");
 			index = index + 1;
 		}
@@ -132,7 +130,7 @@ class SetjmpSafetyPlanner {
 		if (block == null) { return; }
 		Vector<IRNode> visible = self.copyVisible(inherited);
 		int index = 0;
-		while (index < block.stmts().len) {
+		while (index < block.stmts().length) {
 			self.validateStatement(block.stmts().get(index), visible, params);
 			index = index + 1;
 		}
@@ -170,13 +168,13 @@ class SetjmpSafetyPlanner {
 		if (statement.kind == IRK_SWITCH) {
 			self.validateExpression(((IRControlPayload)statement.payload).value, visible, params, statement.kind, "value");
 			int caseIndex = 0;
-			while (caseIndex < statement.args().len) {
+			while (caseIndex < statement.args().length) {
 				IRNode caseNode = statement.args().get(caseIndex);
 				int caseDomain = caseNode.payloadDomain();
 				Vector<IRNode> local = self.copyVisible(visible);
 				self.validateExpression((caseDomain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)caseNode.payload).value : caseDomain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)caseNode.payload).value : caseDomain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)caseNode.payload).value : caseDomain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)caseNode.payload).value : null), local, params, caseNode.kind, "value");
 				int childIndex = 0;
-				while (childIndex < caseNode.stmts().len) {
+				while (childIndex < caseNode.stmts().length) {
 					self.validateStatement(caseNode.stmts().get(childIndex), local, params);
 					childIndex = childIndex + 1;
 				}
@@ -200,7 +198,7 @@ class SetjmpSafetyPlanner {
 		Vector<IRNode> visible = [];
 		Vector<IRParam> params = [];
 		int index = 0;
-		while (index < module.globalDecls.len) {
+		while (index < module.globalDecls.length) {
 			IRGlobalDecl declaration = module.globalDecls.get(index);
 			self.validateExpression(declaration.arraySize, visible, params, IRK_NONE, "array_size");
 			self.validateExpression(declaration.init, visible, params, IRK_NONE, "init");
@@ -214,7 +212,7 @@ class SetjmpSafetyPlanner {
 		Map<string, bool> result = {};
 		Vector<string> names = source.keys();
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			result.put(names.get(index), true);
 			index = index + 1;
 		}
@@ -226,7 +224,7 @@ class SetjmpSafetyPlanner {
 	private void recordNodeWrites(IRNode? node, Map<string, bool> bound, Map<string, bool> modified, SetjmpCallEffects effects) {
 		Vector<SetjmpOrigin> writes = effects.flow.writesFor(node);
 		int index = 0;
-		while (index < writes.len) {
+		while (index < writes.length) {
 			SetjmpOrigin origin = writes.get(index);
 			string key = self.storageKey(origin.storage);
 			if (origin.depth == 0 && !bound.has(key)) {
@@ -263,7 +261,7 @@ class SetjmpSafetyPlanner {
 		self.collectExpressionMutations((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), bound, modified, effects);
 		self.collectExpressionMutations((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), bound, modified, effects);
 		int index = 0;
-		while (index < node.args().len) {
+		while (index < node.args().length) {
 			self.collectExpressionMutations(node.args().get(index), bound, modified, effects);
 			index = index + 1;
 		}
@@ -277,7 +275,7 @@ class SetjmpSafetyPlanner {
 
 	private void collectMutationSequence(Vector<IRNode> statements, Map<string, bool> bound, Map<string, bool> modified, SetjmpCallEffects effects) {
 		int index = 0;
-		while (index < statements.len) {
+		while (index < statements.length) {
 			self.collectStatementMutations(statements.get(index), bound, modified, effects);
 			index = index + 1;
 		}
@@ -319,7 +317,7 @@ class SetjmpSafetyPlanner {
 		if (statement.kind == IRK_SWITCH) {
 			self.collectExpressionMutations(((IRControlPayload)statement.payload).value, bound, modified, effects);
 			int index = 0;
-			while (index < statement.args().len) {
+			while (index < statement.args().length) {
 				IRNode caseNode = statement.args().get(index);
 				int caseDomain = caseNode.payloadDomain();
 				Map<string, bool> local = self.copyNameSet(bound);
@@ -347,7 +345,7 @@ class SetjmpSafetyPlanner {
 		Map<string, bool> modified = {};
 		Map<string, bool> bound = {};
 		int index = start;
-		while (index < statements.len) {
+		while (index < statements.length) {
 			self.collectStatementMutations(statements.get(index), bound, modified, effects);
 			index = index + 1;
 		}
@@ -370,12 +368,12 @@ class SetjmpSafetyPlanner {
 		if (node.kind == IRK_CALL && (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : "") == "setjmp") { return true; }
 		if (self.containsSetjmp(node.left) || self.containsSetjmp(node.right) || self.containsSetjmp((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null)) || self.containsSetjmp(node.expr) || self.containsSetjmp((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null)) || self.containsSetjmp((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null)) || self.containsSetjmp((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null)) || self.containsSetjmp((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null)) || self.containsSetjmp((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null)) || self.containsSetjmp((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null))) { return true; }
 		int index = 0;
-		while (index < node.args().len) {
+		while (index < node.args().length) {
 			if (self.containsSetjmp(node.args().get(index))) { return true; }
 			index = index + 1;
 		}
 		index = 0;
-		while (index < node.stmts().len) {
+		while (index < node.stmts().length) {
 			if (self.containsSetjmp(node.stmts().get(index))) { return true; }
 			index = index + 1;
 		}
@@ -474,20 +472,20 @@ class SetjmpSafetyPlanner {
 	private void rejectUnmodelledCaptures(IRFunction definition, SetjmpCallEffects effects) {
 		if (!self.bodyContainsSetjmp(definition)) { return; }
 		int index = 0;
-		while (index < effects.flow.unknownPointerValues.len) {
+		while (index < effects.flow.unknownPointerValues.length) {
 			SetjmpStorage storage = effects.flow.unknownPointerValues.get(index);
 			fprintf(stderr, "error: pointer storage object '%s' receives an unmodelled " + "pointer value in a function containing try/setjmp\n", storage.name);
 			exit(1);
 		}
 		Vector<SetjmpOrigin> escaped = effects.flow.copyOrigins(effects.flow.captures);
 		index = 0;
-		while (index < effects.flow.returns.len) {
+		while (index < effects.flow.returns.length) {
 			SetjmpOrigin origin = effects.flow.returns.get(index);
 			if (origin.depth == 0) { effects.flow.addOrigin(escaped, origin); }
 			index = index + 1;
 		}
 		index = 0;
-		while (index < escaped.len) {
+		while (index < escaped.length) {
 			SetjmpOrigin origin = escaped.get(index);
 			SetjmpStorage storage = origin.storage;
 			if (origin.depth == 0 && origin.sourceExposed && storage.automatic() && !storage.compilerOwned) {
@@ -501,7 +499,7 @@ class SetjmpSafetyPlanner {
 	private Vector<IRNode> copyVisible(Vector<IRNode> source) {
 		Vector<IRNode> result = [];
 		int index = 0;
-		while (index < source.len) {
+		while (index < source.length) {
 			result.push(source.get(index));
 			index = index + 1;
 		}
@@ -597,13 +595,13 @@ class SetjmpSafetyPlanner {
 		}
 		int index = 0;
 		if (!filterModified) {
-			while (index < params.len) {
+			while (index < params.length) {
 				string key = self.visibleParameterKey(params.get(index), effects);
 				if (key != "") { remaining.put(key, true); }
 				index = index + 1;
 			}
 			index = 0;
-			while (index < visible.len) {
+			while (index < visible.length) {
 				string key = self.visibleDeclarationKey(visible.get(index), effects);
 				if (key != "") { remaining.put(key, true); }
 				index = index + 1;
@@ -611,7 +609,7 @@ class SetjmpSafetyPlanner {
 		} else {
 			/* GCC diagnoses generated temporaries that are initialized before a
              * setjmp and consumed after its branch even without a direct write. */
-			while (index < visible.len) {
+			while (index < visible.length) {
 				IRNode declaration = visible.get(index);
 				if (self.compilerOwnedStorage(declaration.name)) {
 					string key = self.visibleDeclarationKey(declaration, effects);
@@ -620,7 +618,7 @@ class SetjmpSafetyPlanner {
 				index = index + 1;
 			}
 		}
-		index = visible.len - 1;
+		index = visible.length - 1;
 		while (index >= 0) {
 			IRNode declaration = visible.get(index);
 			string key = self.visibleDeclarationKey(declaration, effects);
@@ -637,7 +635,7 @@ class SetjmpSafetyPlanner {
 			index = index - 1;
 		}
 		index = 0;
-		while (index < params.len) {
+		while (index < params.length) {
 			IRParam parameter = params.get(index);
 			string key = self.visibleParameterKey(parameter, effects);
 			if (key != "" && remaining.has(key)) {
@@ -678,7 +676,7 @@ class SetjmpSafetyPlanner {
 		self.scanResidual((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), visible, params, modified, filterModified, effects);
 		self.scanResidual((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), visible, params, modified, filterModified, effects);
 		int index = 0;
-		while (index < node.args().len) {
+		while (index < node.args().length) {
 			self.scanResidual(node.args().get(index), visible, params, modified, filterModified, effects);
 			index = index + 1;
 		}
@@ -697,7 +695,7 @@ class SetjmpSafetyPlanner {
 		int domain = node.payloadDomain();
 		if (node.kind == IRK_STMT_EXPR) {
 			int index = 0;
-			while (index < node.stmts().len) {
+			while (index < node.stmts().length) {
 				IRNode declaration = node.stmts().get(index);
 				if (declaration.kind == IRK_VAR_DECL) {
 					self.prepareDeclaration(declaration, visible, params, modified, filterModified, effects);
@@ -723,7 +721,7 @@ class SetjmpSafetyPlanner {
 		self.prepareHoists((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), visible, params, modified, filterModified, effects);
 		self.prepareHoists((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), visible, params, modified, filterModified, effects);
 		int index = 0;
-		while (index < node.args().len) {
+		while (index < node.args().length) {
 			self.prepareHoists(node.args().get(index), visible, params, modified, filterModified, effects);
 			index = index + 1;
 		}
@@ -746,7 +744,7 @@ class SetjmpSafetyPlanner {
 		if (block == null) { return; }
 		Vector<IRNode> visible = self.copyVisible(inherited);
 		int index = 0;
-		while (index < block.stmts().len) {
+		while (index < block.stmts().length) {
 			IRNode statement = block.stmts().get(index);
 			if (self.containsSetjmp(statement)) {
 				Map<string, bool> continuation = self.mutatedSequenceAfter(block.stmts(), SetjmpJumpSequence(block.stmts()).continuationStart(index), effects);
@@ -770,7 +768,7 @@ class SetjmpSafetyPlanner {
 			Map<string, bool> catchModified = self.mutatedNames(((IRControlPayload)statement.payload).elseBlock, effects);
 			Vector<string> catchNames = catchModified.keys();
 			int index = 0;
-			while (index < catchNames.len) {
+			while (index < catchNames.length) {
 				modified.put(catchNames.get(index), true);
 				index = index + 1;
 			}
@@ -785,7 +783,7 @@ class SetjmpSafetyPlanner {
 	private void scanSwitch(IRNode statement, Vector<IRNode> visible, Vector<IRParam> params, SetjmpCallEffects effects) {
 		self.prepareSimple(((IRControlPayload)statement.payload).value, null, visible, params, effects);
 		int index = 0;
-		while (index < statement.args().len) {
+		while (index < statement.args().length) {
 			IRNode caseNode = statement.args().get(index);
 			int caseDomain = caseNode.payloadDomain();
 			Vector<IRNode> caseVisible = self.copyVisible(visible);
@@ -795,7 +793,7 @@ class SetjmpSafetyPlanner {
 			if (self.containsSetjmp(caseBlock) && (caseDomain == IR_PAYLOAD_CONTROL_SEQUENCE && ((IRControlPayload)caseNode.payload).fallsThrough)) {
 				Map<string, bool> continuation = {};
 				int next = index;
-				while (next + 1 < statement.args().len) {
+				while (next + 1 < statement.args().length) {
 					IRNode previousCase = statement.args().get(next);
 					if (previousCase.payloadDomain() != IR_PAYLOAD_CONTROL_SEQUENCE || !((IRControlPayload)previousCase.payload).fallsThrough) { break; }
 					next = next + 1;
@@ -805,7 +803,7 @@ class SetjmpSafetyPlanner {
 					Map<string, bool> nextMutations = self.mutatedNames(nextBlock, effects);
 					Vector<string> names = nextMutations.keys();
 					int nameIndex = 0;
-					while (nameIndex < names.len) {
+					while (nameIndex < names.length) {
 						continuation.put(names.get(nameIndex), true);
 						nameIndex = nameIndex + 1;
 					}
@@ -933,7 +931,7 @@ class SetjmpSafetyPlanner {
 		 * nothing elsewhere, and validation rejects only what was marked. */
 		Map<string, bool> roots = {};
 		int index = 0;
-		while (index < module.functions.len) {
+		while (index < module.functions.length) {
 			IRFunction definition = module.functions.get(index);
 			if (self.bodyContainsSetjmp(definition)) {
 				hasSetjmp = true;
@@ -942,10 +940,10 @@ class SetjmpSafetyPlanner {
 			index = index + 1;
 		}
 		if (!hasSetjmp) { return; }
-		self.effectsByFunction = solvedEffects.len > 0 ? solvedEffects : self.effectAnalysis.analyze(module, roots);
+		self.effectsByFunction = solvedEffects.length > 0 ? solvedEffects : self.effectAnalysis.analyze(module, roots);
 		self.scalarAliases = self.scalarTypeAliases(module);
 		index = 0;
-		while (index < module.functions.len) {
+		while (index < module.functions.length) {
 			IRFunction definition = module.functions.get(index);
 			IRNode? body = definition.body;
 			if (body != null && self.bodyContainsSetjmp(definition)) {

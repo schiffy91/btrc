@@ -1,8 +1,6 @@
 /* Semantic type compatibility, aliases, and declared-type contracts. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
 import ../../frontend/Models.btrc;
@@ -105,7 +103,7 @@ class TypeValidator {
 		self.expressionTypes = expressionTypes;
 	}
 
-	class bool scalarVoid(Node? typeExpr) { return typeExpr != null && typeExpr.base == "void" && typeExpr.pointerDepth == 0 && !typeExpr.isArray && typeExpr.genericArgs().len == 0; }
+	class bool scalarVoid(Node? typeExpr) { return typeExpr != null && typeExpr.base == "void" && typeExpr.pointerDepth == 0 && !typeExpr.isArray && typeExpr.genericArgs().length == 0; }
 
 	class void fail(string message, Node site) { FeDiagnosticSources.fail(message, site.line, site.col); }
 
@@ -125,7 +123,7 @@ class TypeValidator {
 	 * reference compiler's TypeSystem.is_function_pointer_word. */
 	public bool functionPointerWord(Node? typeExpr) {
 		Node? resolved = self.resolveAliases(typeExpr);
-		return resolved != null && (resolved.base == "__fn_ptr" || resolved.base == "__realtime_fn_ptr") && resolved.genericArgs().len > 0 && !resolved.isArray && self.operators.referenceDepth(resolved) == 1;
+		return resolved != null && (resolved.base == "__fn_ptr" || resolved.base == "__realtime_fn_ptr") && resolved.genericArgs().length > 0 && !resolved.isArray && self.operators.referenceDepth(resolved) == 1;
 	}
 
 	/* The nullable function pointer `CFunction<...>?`. */
@@ -172,7 +170,7 @@ class TypeValidator {
 	public Map<string, bool> typeParamSet(Vector<string> names) {
 		Map<string, bool> result = {};
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			result.put(names.get(index), true);
 			index = index + 1;
 		}
@@ -183,7 +181,7 @@ class TypeValidator {
 		Map<string, bool> result = {};
 		Vector<string> keys = source.keys();
 		int index = 0;
-		while (index < keys.len) {
+		while (index < keys.length) {
 			string key = keys.get(index);
 			result.put(key, source.get(key));
 			index = index + 1;
@@ -194,7 +192,7 @@ class TypeValidator {
 	public Map<string, bool> combinedTypeParams(Vector<string> classParams, Vector<string> methodParams) {
 		Map<string, bool> result = self.typeParamSet(classParams);
 		int index = 0;
-		while (index < methodParams.len) {
+		while (index < methodParams.length) {
 			result.put(methodParams.get(index), true);
 			index = index + 1;
 		}
@@ -207,7 +205,7 @@ class TypeValidator {
 		if (typeExpr == null) { return "<unknown>"; }
 		string result = typeExpr.isConst ? "const " : "";
 		if (typeExpr.base == "__fn_ptr") { result = result + "CFunction"; } else if (typeExpr.base == "__realtime_fn_ptr") { result = result + "RealtimeFunction"; } else { result = result + typeExpr.base; }
-		if (typeExpr.genericArgs().len > 0) {
+		if (typeExpr.genericArgs().length > 0) {
 			result = result + "<";
 			int index = 0;
 			for argument in typeExpr.genericArgs() {
@@ -234,10 +232,10 @@ class TypeValidator {
 		} else {
 			result = result + typeExpr.base;
 		}
-		if (typeExpr.genericArgs().len > 0) {
+		if (typeExpr.genericArgs().length > 0) {
 			result = result + "<";
 			int index = 0;
-			while (index < typeExpr.genericArgs().len) {
+			while (index < typeExpr.genericArgs().length) {
 				if (index > 0) { result = result + ", "; }
 				result = result + self.formatType(typeExpr.genericArgs().get(index));
 				index = index + 1;
@@ -261,7 +259,7 @@ class TypeValidator {
 		if (typeExpr == null) { return false; }
 		if (typeParams.has(typeExpr.base)) { return true; }
 		int index = 0;
-		while (index < typeExpr.genericArgs().len) {
+		while (index < typeExpr.genericArgs().length) {
 			if (self.typeContainsParams(typeExpr.genericArgs().get(index), typeParams)) {
 				return true;
 			}
@@ -276,11 +274,11 @@ class TypeValidator {
 		Node? resolvedType = self.resolveAliases(typeExpr);
 		if (resolvedType == null) { return; }
 		if (self.state.typeParams.has(resolvedType.base)) { return; }
-		if (self.state.interfaces.has(resolvedType.base) && self.state.interfaces.get(resolvedType.base).genericParams().len > 0) {
+		if (self.state.interfaces.has(resolvedType.base) && self.state.interfaces.get(resolvedType.base).genericParams().length > 0) {
 			TypeValidator.fail("Generic interface type '" + resolvedType.base + "' cannot be used as a runtime value yet", site);
 		}
 		int index = 0;
-		while (index < resolvedType.genericArgs().len) {
+		while (index < resolvedType.genericArgs().length) {
 			self.rejectRuntimeInterfaceType(resolvedType.genericArgs().get(index), site);
 			index = index + 1;
 		}
@@ -324,16 +322,16 @@ class TypeValidator {
 		}
 		Node? getter = self.indexedMethod(objectType, "get");
 		Node? result = null;
-		if (getter != null && getter.access != "class" && getter.genericParams().len == 0 && getter.params().len == 1 && !getter.params().get(0).keep_ && getter.returnType != null && !TypeValidator.scalarVoid(getter.returnType)) {
+		if (getter != null && getter.access != "class" && getter.genericParams().length == 0 && getter.params().length == 1 && !getter.params().get(0).keep_ && getter.returnType != null && !TypeValidator.scalarVoid(getter.returnType)) {
 			result = getter.returnType;
 		} else {
 			Node? setter = self.indexedMethod(objectType, "set");
-			if (setter != null && setter.access != "class" && setter.genericParams().len == 0 && setter.params().len == 2 && !setter.params().get(0).keep_ && TypeValidator.scalarVoid(setter.returnType)) {
+			if (setter != null && setter.access != "class" && setter.genericParams().length == 0 && setter.params().length == 2 && !setter.params().get(0).keep_ && TypeValidator.scalarVoid(setter.returnType)) {
 				result = setter.params().get(1).type;
 			}
 		}
 		if (result == null) { return null; }
-		if (self.state.analyzed.isGenericClass(objectType.base) && objectType.genericArgs().len > 0) {
+		if (self.state.analyzed.isGenericClass(objectType.base) && objectType.genericArgs().length > 0) {
 			return SemanticTypeSystem.resolveGenericType(result, SemanticTypeSystem.genericTypeMap(self.state.analyzed, objectType), self.state.analyzed);
 		}
 		return result;
@@ -355,7 +353,7 @@ class TypeValidator {
 		if (canonical == null) { return false; }
 		if (canonical.base == "Thread") { return true; }
 		int index = (canonical.base == "__fn_ptr" || canonical.base == "__realtime_fn_ptr") ? 1 : 0;
-		while (index < canonical.genericArgs().len) {
+		while (index < canonical.genericArgs().length) {
 			if (self.containsThreadStorage(canonical.genericArgs().get(index))) {
 				return true;
 			}
@@ -374,7 +372,7 @@ class TypeValidator {
 		if (canonical == null) { return false; }
 		if (canonical.base == "__realtime_fn_ptr") { return true; }
 		int argument = 0;
-		while (argument < canonical.genericArgs().len) {
+		while (argument < canonical.genericArgs().length) {
 			if (self.containsRealtimeFunctionStorageInner(canonical.genericArgs().get(argument), visiting)) { return true; }
 			argument = argument + 1;
 		}
@@ -388,7 +386,7 @@ class TypeValidator {
 		nested.put(name, true);
 		Vector<Node> declarationFields = SemanticTypeSystem.recordFields(declaration);
 		int field = 0;
-		while (field < declarationFields.len) {
+		while (field < declarationFields.length) {
 			if (self.containsRealtimeFunctionStorageInner(declarationFields.get(field).type, nested)) { return true; }
 			field = field + 1;
 		}
@@ -398,7 +396,7 @@ class TypeValidator {
 	public bool directManagedThreadResult(Node? typeExpr) {
 		Node? canonical = self.resolveAliases(typeExpr);
 		if (canonical == null || canonical.isArray) { return false; }
-		return TypeComposition.isSemanticScalarString(canonical) || (canonical.pointerDepth <= 1 && (self.state.analyzed.isClass(canonical.base) || (canonical.genericArgs().len > 0 && self.state.analyzed.isGenericClass(canonical.base))));
+		return TypeComposition.isSemanticScalarString(canonical) || (canonical.pointerDepth <= 1 && (self.state.analyzed.isClass(canonical.base) || (canonical.genericArgs().length > 0 && self.state.analyzed.isGenericClass(canonical.base))));
 	}
 
 	private bool aggregateTypeMatches(Node? typeExpr, int query, Map<string, bool> visiting) {
@@ -422,7 +420,7 @@ class TypeValidator {
 			return true;
 		}
 		int argumentIndex = (canonical.base == "__fn_ptr" || canonical.base == "__realtime_fn_ptr") ? 1 : 0;
-		while (argumentIndex < canonical.genericArgs().len) {
+		while (argumentIndex < canonical.genericArgs().length) {
 			if (self.aggregateTypeMatches(canonical.genericArgs().get(argumentIndex), query, visiting)) {
 				return true;
 			}
@@ -440,7 +438,7 @@ class TypeValidator {
 			if (!declaration.isForward) {
 				Vector<Node> declarationFields = SemanticTypeSystem.recordFields(declaration);
 				int fieldIndex = 0;
-				while (fieldIndex < declarationFields.len) {
+				while (fieldIndex < declarationFields.length) {
 					if (self.aggregateTypeMatches(declarationFields.get(fieldIndex).type, query, nested)) {
 						return true;
 					}
@@ -451,10 +449,10 @@ class TypeValidator {
 		if (self.state.analyzed.richEnumTable.has(name)) {
 			Node declaration = self.state.analyzed.richEnumTable.get(name);
 			int variantIndex = 0;
-			while (variantIndex < declaration.variants().len) {
+			while (variantIndex < declaration.variants().length) {
 				Node variant = declaration.variants().get(variantIndex);
 				int parameterIndex = 0;
-				while (parameterIndex < variant.params().len) {
+				while (parameterIndex < variant.params().length) {
 					if (self.aggregateTypeMatches(variant.params().get(parameterIndex).type, query, nested)) {
 						return true;
 					}
@@ -481,7 +479,7 @@ class TypeValidator {
 		return self.aggregateTypeMatches(typeExpr, 7, visiting);
 	}
 
-	class string recordName(string base) { return base.startsWith("struct ") ? base.substring(7, base.length() - 7) : base; }
+	class string recordName(string base) { return base.startsWith("struct ") ? base.substring(7, base.length - 7) : base; }
 
 	class string threadAggregateResultMessage() { return "Thread<T> aggregate result type cannot contain string or class references; return the managed value directly or use a scalar-only aggregate"; }
 
@@ -509,7 +507,7 @@ class TypeValidator {
 		if (canonical == null) { return false; }
 		if (canonical.isArray) { return self.payloadBorrowsManagedReference(TypeShape.withoutOuterArray(canonical), visiting); }
 		if (TypeComposition.isSemanticScalarString(canonical)) { return true; }
-		if (canonical.pointerDepth <= 1 && (self.state.analyzed.isClass(canonical.base) || self.state.analyzed.isInterface(canonical.base) || (canonical.genericArgs().len > 0 && self.state.analyzed.isGenericClass(canonical.base)))) {
+		if (canonical.pointerDepth <= 1 && (self.state.analyzed.isClass(canonical.base) || self.state.analyzed.isInterface(canonical.base) || (canonical.genericArgs().length > 0 && self.state.analyzed.isGenericClass(canonical.base)))) {
 			return true;
 		}
 		if (canonical.pointerDepth > 0 || canonical.base == "__fn_ptr" || canonical.base == "__realtime_fn_ptr") { return false; }
@@ -611,7 +609,7 @@ class TypeValidator {
 	public void validateMutexPayloadsInType(Node? typeExpr, Node site) {
 		Node? canonical = self.resolveAliases(typeExpr);
 		if (canonical == null) { return; }
-		if (canonical.base == "Mutex" && canonical.genericArgs().len == 1) {
+		if (canonical.base == "Mutex" && canonical.genericArgs().length == 1) {
 			Node payload = canonical.genericArgs().get(0);
 			Map<string, bool> visiting = {};
 			string problem = "";
@@ -638,7 +636,7 @@ class TypeValidator {
 			}
 		}
 		int index = 0;
-		while (index < canonical.genericArgs().len) {
+		while (index < canonical.genericArgs().length) {
 			self.validateMutexPayloadsInType(canonical.genericArgs().get(index), site);
 			index = index + 1;
 		}
@@ -655,7 +653,7 @@ class TypeValidator {
 		if (self.state.typeParams.has(typeExpr.base)) {
 			return !typeExpr.isArray && (typeExpr.pointerDepth == 0 || (typeExpr.isNullable && typeExpr.pointerDepth == 1));
 		}
-		return !typeExpr.isArray && typeExpr.pointerDepth <= 1 && (SemanticTypeSystem.isString(typeExpr) || (typeExpr.base == "Mutex" && typeExpr.genericArgs().len == 1 && typeExpr.pointerDepth == 0) || self.state.analyzed.isClass(typeExpr.base) || self.state.analyzed.isGenericClass(typeExpr.base));
+		return !typeExpr.isArray && typeExpr.pointerDepth <= 1 && (SemanticTypeSystem.isString(typeExpr) || (typeExpr.base == "Mutex" && typeExpr.genericArgs().length == 1 && typeExpr.pointerDepth == 0) || self.state.analyzed.isClass(typeExpr.base) || self.state.analyzed.isGenericClass(typeExpr.base));
 	}
 
 	public Node arrayElementType(Node arrayType) { return TypeShape.valueType(TypeShape.withoutOuterArray(arrayType)); }
@@ -696,7 +694,7 @@ class TypeValidator {
 		Node? receiver = self.resolveAliases(receiverType);
 		if (receiver != null) {
 			Node concreteReceiver = receiver;
-			if (concreteReceiver.genericArgs().len > 0 && self.state.analyzed.isGenericClass(concreteReceiver.base)) {
+			if (concreteReceiver.genericArgs().length > 0 && self.state.analyzed.isGenericClass(concreteReceiver.base)) {
 				resolved = SemanticTypeSystem.resolveGenericType(declaredType, SemanticTypeSystem.genericTypeMap(self.state.analyzed, concreteReceiver), self.state.analyzed);
 			}
 		}
@@ -781,16 +779,16 @@ class TypeValidator {
 		SemanticInitializerPlan plan = SemanticTypeSystem.planInitializerSlots(declaration, initializer, self.state.analyzed);
 		if (plan.excess == 0) { return; }
 		if (declaration.isUnion) {
-			TypeValidator.fail("Union '" + declaration.name + "' initializer has " + Strings.fromInt(initializer.elements().len) + " elements; a positional union initializer sets only the first member (use a designator such as {.f = ...})", initializer);
+			TypeValidator.fail("Union '" + declaration.name + "' initializer has " + Strings.fromInt(initializer.elements().length) + " elements; a positional union initializer sets only the first member (use a designator such as {.f = ...})", initializer);
 		}
-		TypeValidator.fail(subject + " has " + Strings.fromInt(initializer.elements().len) + " initializer elements but struct '" + declaration.name + "' has " + Strings.fromInt(plan.capacity) + " fields", site);
+		TypeValidator.fail(subject + " has " + Strings.fromInt(initializer.elements().length) + " initializer elements but struct '" + declaration.name + "' has " + Strings.fromInt(plan.capacity) + " fields", site);
 	}
 
 	public Node? richEnumVariant(string enumName, string variantName) {
 		if (!self.state.analyzed.richEnumTable.has(enumName)) { return null; }
 		Node declaration = self.state.analyzed.richEnumTable.get(enumName);
 		int index = 0;
-		while (index < declaration.variants().len) {
+		while (index < declaration.variants().length) {
 			Node variant = declaration.variants().get(index);
 			if (variant.name == variantName) { return variant; }
 			index = index + 1;
@@ -801,7 +799,7 @@ class TypeValidator {
 	public Map<string, Node> genericClassMap(Node declaration, Vector<Node> arguments) {
 		Map<string, Node> substitutions = {};
 		int index = 0;
-		while (index < declaration.genericParams().len && index < arguments.len) {
+		while (index < declaration.genericParams().length && index < arguments.length) {
 			substitutions.put(declaration.genericParams().get(index), arguments.get(index));
 			index = index + 1;
 		}
@@ -821,7 +819,7 @@ class TypeValidator {
 
 	public void validateTypedefs(Node program) {
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (declaration.kind == NK_TYPEDEF_DECL) {
 				self.semanticTypes.canonical(declaration.original);
@@ -839,7 +837,7 @@ class TypeValidator {
 	public bool callableAssignmentCompatible(Node target, Node source, OperatorSemantics operators) {
 		bool targetCallable = target.base == "__fn_ptr" || target.base == "__realtime_fn_ptr";
 		bool sourceCallable = source.base == "__fn_ptr" || source.base == "__realtime_fn_ptr";
-		if (!targetCallable || !sourceCallable || target.genericArgs().len == 0 || target.genericArgs().len != source.genericArgs().len) {
+		if (!targetCallable || !sourceCallable || target.genericArgs().length == 0 || target.genericArgs().length != source.genericArgs().length) {
 			return false;
 		}
 		/* The outer shape counts, as the reference compiler's types_compatible
@@ -854,7 +852,7 @@ class TypeValidator {
 			return false;
 		}
 		int index = 1;
-		while (index < target.genericArgs().len) {
+		while (index < target.genericArgs().length) {
 			if (!self.callableComponentSameTypeShape(target.genericArgs().get(index), source.genericArgs().get(index), operators)) {
 				return false;
 			}
@@ -875,8 +873,8 @@ class TypeValidator {
 		if (left == null || right == null || left.pointerDepth != 0 || right.pointerDepth != 0 || left.isArray || right.isArray) { return true; }
 		bool leftCallable = left.base == "__fn_ptr" || left.base == "__realtime_fn_ptr";
 		bool rightCallable = right.base == "__fn_ptr" || right.base == "__realtime_fn_ptr";
-		if (!leftCallable || !rightCallable || left.genericArgs().len != right.genericArgs().len) { return true; }
-		for index in range(left.genericArgs().len) {
+		if (!leftCallable || !rightCallable || left.genericArgs().length != right.genericArgs().length) { return true; }
+		for index in range(left.genericArgs().length) {
 			Node first = left.genericArgs().get(index);
 			Node second = right.genericArgs().get(index);
 			int layers = 2;
@@ -929,7 +927,7 @@ class TypeValidator {
 		 * the optional boundary when needed and otherwise annotates that resolved
 		 * reference. Keep this narrower than the former "any unresolved T fits"
 		 * shortcut so unrelated callable/storage shapes still fail closed. */
-		if (resolvedTarget.base == resolvedSource.base && resolvedTarget.genericArgs().len == 0 && self.state.typeParams.has(resolvedTarget.base) && resolvedTarget.isNullable && resolvedTarget.pointerDepth == resolvedSource.pointerDepth + 1) {
+		if (resolvedTarget.base == resolvedSource.base && resolvedTarget.genericArgs().length == 0 && self.state.typeParams.has(resolvedTarget.base) && resolvedTarget.isNullable && resolvedTarget.pointerDepth == resolvedSource.pointerDepth + 1) {
 			return self.operators.genericArgsEqual(resolvedTarget.genericArgs(), resolvedSource.genericArgs());
 		}
 		if (self.sameTypeShape(resolvedTarget, resolvedSource, self.operators)) { return true; }
@@ -983,7 +981,7 @@ class TypeValidator {
 		} else {
 			method = self.state.analyzed.genericClassMethod(concreteSource.base, "toString");
 		}
-		return method != null && method.kind == NK_METHOD_DECL && method.params().len == 0 && method.returnType != null && TypeComposition.isSemanticScalarString(method.returnType);
+		return method != null && method.kind == NK_METHOD_DECL && method.params().length == 0 && method.returnType != null && TypeComposition.isSemanticScalarString(method.returnType);
 	}
 
 	public bool requiresTargetStringConversion(Node? target, Node? source) {
@@ -998,7 +996,7 @@ class TypeValidator {
 	public string tagKeywordMismatch(string base) {
 		string keyword = "";
 		if (base.startsWith("struct ")) { keyword = "struct"; } else if (base.startsWith("union ")) { keyword = "union"; } else if (base.startsWith("enum ")) { keyword = "enum"; } else { return ""; }
-		string name = base.substring(keyword.length() + 1, base.length() - keyword.length() - 1);
+		string name = base.substring(keyword.length + 1, base.length - keyword.length - 1);
 		if (name == "" || name.contains(" ")) { return ""; }
 		string kind = "";
 		if (self.state.analyzed.structTable.has(name)) {
@@ -1007,7 +1005,7 @@ class TypeValidator {
 			kind = "enum";
 		} else if (self.state.analyzed.isRichEnum(name)) {
 			kind = "rich enum";
-		} else if (self.state.analyzed.isGenericClass(name) || (self.state.analyzed.isInterface(name) && self.state.analyzed.interfaceTable.get(name).genericParams().len > 0)) {
+		} else if (self.state.analyzed.isGenericClass(name) || (self.state.analyzed.isInterface(name) && self.state.analyzed.interfaceTable.get(name).genericParams().length > 0)) {
 			/* A generic class's C names are mangled per instance; it owns no C
 			 * tag, so a header's `struct ListNode` stays a foreign C tag. */
 			return "";
@@ -1018,7 +1016,7 @@ class TypeValidator {
 		} else if (self.state.analyzed.typedefTable.has(name)) {
 			Node original = self.state.analyzed.typedefTable.get(name);
 			/* `typedef struct X X;` for a foreign tag: both spell one type. */
-			if (original.base == base && original.pointerDepth == 0 && !original.isArray && original.genericArgs().len == 0) { return ""; }
+			if (original.base == base && original.pointerDepth == 0 && !original.isArray && original.genericArgs().length == 0) { return ""; }
 			kind = "typedef";
 		} else {
 			return "";
@@ -1079,7 +1077,7 @@ class TypeValidator {
 			for argument in canonical.genericArgs() {
 				Node? argumentType = self.resolveAliases(argument);
 				if (argumentType != null && argumentType.base == "void" && argumentType.pointerDepth == 0) { continue; }
-				if (self.unionMemberBlocker(argument, visiting).len > 0) { return managed; }
+				if (self.unionMemberBlocker(argument, visiting).length > 0) { return managed; }
 			}
 			return plain;
 		}
@@ -1090,7 +1088,7 @@ class TypeValidator {
 			if (reference) { return managed; }
 			return plain;
 		}
-		if (canonical.genericArgs().len > 0 || (self.runtimeTypeBase(canonical.base) && canonical.base != "MemoryOrder") || reference || self.state.analyzed.isRichEnum(canonical.base)) { return managed; }
+		if (canonical.genericArgs().length > 0 || (self.runtimeTypeBase(canonical.base) && canonical.base != "MemoryOrder") || reference || self.state.analyzed.isRichEnum(canonical.base)) { return managed; }
 		string name = SemanticTypeSystem.recordTagName(canonical.base);
 		if (visiting.has(name) || !self.state.analyzed.structTable.has(name)) { return plain; }
 		Node declaration = self.state.analyzed.structTable.get(name);
@@ -1099,7 +1097,7 @@ class TypeValidator {
 		nested.put(name, true);
 		for field in SemanticTypeSystem.recordFields(declaration) {
 			Vector<string> reason = self.unionMemberBlocker(field.type, nested);
-			if (reason.len == 0) { continue; }
+			if (reason.length == 0) { continue; }
 			if (reason.get(0) == "realtime") { return reason; }
 			string fieldName = reason.get(0) == "managed" ? field.name : reason.get(2);
 			Vector<string> contains = ["contains", name, fieldName];
@@ -1114,7 +1112,7 @@ class TypeValidator {
 		for field in SemanticTypeSystem.recordFields(declaration) {
 			Map<string, bool> visiting = {};
 			Vector<string> reason = self.unionMemberBlocker(field.type, visiting);
-			if (reason.len == 0) { continue; }
+			if (reason.length == 0) { continue; }
 			string prefix = "Union '" + declaration.name + "' member '" + field.name + "' cannot hold";
 			if (reason.get(0) == "realtime") {
 				TypeValidator.fail(prefix + " a RealtimeFunction; a union could reinterpret it without its realtime proof", field);
@@ -1130,7 +1128,7 @@ class TypeValidator {
 			for field in SemanticTypeSystem.recordFields(member) {
 				Map<string, bool> visiting = {};
 				Vector<string> reason = self.unionMemberBlocker(field.type, visiting);
-				if (reason.len == 0) { continue; }
+				if (reason.length == 0) { continue; }
 				string held = "a RealtimeFunction";
 				if (reason.get(0) == "managed") { held = "managed type '" + reason.get(1) + "'"; }
 				if (reason.get(0) == "contains") { held = "'" + reason.get(1) + "', which contains managed field '" + reason.get(2) + "'"; }
@@ -1166,7 +1164,7 @@ class TypeValidator {
 		Node? canonical = self.resolveAliases(typeExpr);
 		if (canonical == null) { return; }
 		int index = 0;
-		while (index < canonical.genericArgs().len) {
+		while (index < canonical.genericArgs().length) {
 			self.validateFlexibleArrayValue(canonical.genericArgs().get(index), "Generic argument " + Strings.fromInt(index + 1) + " of " + subject, site);
 			index = index + 1;
 		}
@@ -1197,7 +1195,7 @@ class TypeValidator {
 	public bool runtimeTypeBase(string base) { return base == "Array" || base == "List" || base == "Map" || base == "Atomic" || base == "MemoryOrder" || base == "Mutex" || base == "Set" || base == "Span" || base == "Thread" || base == "Tuple" || base == "Vector" || base == "__fn_ptr" || base == "__realtime_fn_ptr"; }
 
 	public bool knownDeclarationType(Node typeExpr) {
-		if (typeExpr.pointerDepth > 0 && typeExpr.genericArgs().len == 0) {
+		if (typeExpr.pointerDepth > 0 && typeExpr.genericArgs().length == 0) {
 			return true;
 		}
 		string base = typeExpr.base;
@@ -1206,13 +1204,13 @@ class TypeValidator {
 
 	private int declaredGenericArity(string base) {
 		if (self.state.analyzed.genericClassTable.has(base)) {
-			return self.state.analyzed.genericClassTable.get(base).genericParams().len;
+			return self.state.analyzed.genericClassTable.get(base).genericParams().length;
 		}
 		if (self.state.analyzed.classTable.has(base)) {
-			return self.state.analyzed.classTable.get(base).genericParams().len;
+			return self.state.analyzed.classTable.get(base).genericParams().length;
 		}
 		if (self.state.analyzed.interfaceTable.has(base)) {
-			return self.state.analyzed.interfaceTable.get(base).genericParams().len;
+			return self.state.analyzed.interfaceTable.get(base).genericParams().length;
 		}
 		if (base == "Array" || base == "Atomic" || base == "List" || base == "Mutex" || base == "Set" || base == "Span" || base == "Thread" || base == "Vector") {
 			return 1;
@@ -1237,7 +1235,7 @@ class TypeValidator {
 		Node? canonical = self.resolveAliases(typeExpr);
 		if (canonical == null) { return false; }
 		string base = canonical.base;
-		if (canonical.isNullable || self.state.typeParams.has(base) || canonical.genericArgs().len > 0) { return false; }
+		if (canonical.isNullable || self.state.typeParams.has(base) || canonical.genericArgs().length > 0) { return false; }
 		if (base == "string" || base == "Mutex" || base == "Thread" || base == "Tuple" || base == "Span" || base == "Atomic" || base == "__fn_ptr" || base == "__realtime_fn_ptr") { return false; }
 		if (self.state.analyzed.isClass(base) || self.state.analyzed.isGenericClass(base) || self.state.analyzed.isInterface(base) || self.state.analyzed.isRichEnum(base)) { return false; }
 		if (canonical.isArray) {
@@ -1294,7 +1292,7 @@ class TypeValidator {
 		}
 		if (typeExpr.isAuto && role != "object") {
 			if (role == "type-name") { TypeValidator.fail("'auto' is a storage class; it cannot appear in a type name", site); }
-			string position = role == "global" ? "at file scope" : role == "alias" ? "in a typedef" : "on " + subject.substring(0, 1).toLower() + subject.substring(1, subject.length() - 1);
+			string position = role == "global" ? "at file scope" : role == "alias" ? "in a typedef" : "on " + subject.substring(0, 1).toLower() + subject.substring(1, subject.length - 1);
 			TypeValidator.fail("'auto' is not allowed " + position + "; C11 auto declares a block-scope object", site);
 		}
 	}
@@ -1309,8 +1307,8 @@ class TypeValidator {
 		if (typeExpr == null) { return; }
 		self.validateTagKeyword(typeExpr, site);
 		int expectedArguments = self.declaredGenericArity(typeExpr.base);
-		if (expectedArguments >= 0 && !self.state.typeParams.has(typeExpr.base) && typeExpr.genericArgs().len != expectedArguments) {
-			TypeValidator.fail("Type '" + typeExpr.base + "' expects " + Strings.fromInt(expectedArguments) + " generic argument(s) but got " + Strings.fromInt(typeExpr.genericArgs().len), site);
+		if (expectedArguments >= 0 && !self.state.typeParams.has(typeExpr.base) && typeExpr.genericArgs().length != expectedArguments) {
+			TypeValidator.fail("Type '" + typeExpr.base + "' expects " + Strings.fromInt(expectedArguments) + " generic argument(s) but got " + Strings.fromInt(typeExpr.genericArgs().length), site);
 		}
 		self.validateDeclarationSpecifiers(typeExpr, subject, role, site);
 		if (role == "return" && (SemanticTypeSystem.typeEffectiveOuterConst(typeExpr, self.state.analyzed.typedefTable) || SemanticTypeSystem.typeEffectiveOuterVolatile(typeExpr, self.state.analyzed.typedefTable))) {
@@ -1323,16 +1321,16 @@ class TypeValidator {
 		if (!SemanticTypeSystem.ownedClosureInvokeIsAdmissible(typeExpr, self.state.analyzed, self.state.typeParams)) {
 			TypeValidator.fail("OwnedClosure<Invoke> requires an exact " + "CFunction<Signature> invoke type", site);
 		}
-		if (canonical != null && canonical.base == "SPSCQueue" && canonical.genericArgs().len > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base) && !self.realtimePod(canonical.genericArgs().get(0))) {
+		if (canonical != null && canonical.base == "SPSCQueue" && canonical.genericArgs().length > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base) && !self.realtimePod(canonical.genericArgs().get(0))) {
 			TypeValidator.fail("SPSCQueue<T> payload must be realtime POD without managed ownership", typeExpr.line != 0 ? typeExpr : site);
 		}
-		if (canonical != null && canonical.base == "OwnedBuffer" && canonical.genericArgs().len > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base)) {
+		if (canonical != null && canonical.base == "OwnedBuffer" && canonical.genericArgs().length > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base)) {
 			Node payload = canonical.genericArgs().get(0);
 			if (!self.realtimePod(payload)) {
 				TypeValidator.fail("OwnedBuffer<T> payload must be realtime POD without " + "managed or atomic ownership", site);
 			}
 		}
-		if (canonical != null && canonical.base == "AtomicBuffer" && canonical.genericArgs().len > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base) && !self.atomicPayload(canonical.genericArgs().get(0))) {
+		if (canonical != null && canonical.base == "AtomicBuffer" && canonical.genericArgs().length > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base) && !self.atomicPayload(canonical.genericArgs().get(0))) {
 			TypeValidator.fail("AtomicBuffer<T> payload must be bool, int, uint, or a raw pointer", site);
 		}
 		if (canonical != null && canonical.base == "Span") {
@@ -1346,7 +1344,7 @@ class TypeValidator {
 			if (directSpan && role == "return") {
 				TypeValidator.fail(subject + " cannot be nonescaping Span<T>", site);
 			}
-			if (directSpan && canonical.genericArgs().len > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base) && !self.realtimePod(canonical.genericArgs().get(0))) {
+			if (directSpan && canonical.genericArgs().length > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base) && !self.realtimePod(canonical.genericArgs().get(0))) {
 				TypeValidator.fail("Span<T> element type must be realtime POD without managed ownership", site);
 			}
 		}
@@ -1364,7 +1362,7 @@ class TypeValidator {
 			if (directAtomic && role == "field") {
 				TypeValidator.fail(subject + " cannot embed an Atomic<T> owner in shallow copyable " + "storage; keep Atomic<T> as a direct class field or " + "local owner", typeExpr);
 			}
-			if (canonical.genericArgs().len > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base) && !self.atomicPayload(canonical.genericArgs().get(0))) {
+			if (canonical.genericArgs().length > 0 && !self.state.typeParams.has(canonical.genericArgs().get(0).base) && !self.atomicPayload(canonical.genericArgs().get(0))) {
 				TypeValidator.fail("Atomic<T> payload must be bool, int, uint, or a raw pointer", site);
 			}
 		}
@@ -1388,7 +1386,7 @@ class TypeValidator {
 		if ((role == "field" || role == "stable_field" || role == "parameter") && self.containsThreadStorage(typeExpr)) {
 			TypeValidator.fail(subject + " cannot own a Thread handle; keep each Thread<T> in one " + "initialized local variable or return it", site);
 		}
-		if (canonical != null && canonical.base == "Thread" && canonical.genericArgs().len > 0) {
+		if (canonical != null && canonical.base == "Thread" && canonical.genericArgs().length > 0) {
 			Node resultType = canonical.genericArgs().get(0);
 			Map<string, bool> visiting = {};
 			if (self.threadResultHasUnsizedArray(resultType, visiting)) {
@@ -1418,7 +1416,7 @@ class TypeValidator {
 			TypeValidator.fail(subject + " uses unknown by-value type '" + self.formatType(typeExpr) + "'", site);
 		}
 		int index = 0;
-		while (index < typeExpr.genericArgs().len) {
+		while (index < typeExpr.genericArgs().length) {
 			string argumentRole = "type-name";
 			if ((typeExpr.base == "__fn_ptr" || typeExpr.base == "__realtime_fn_ptr" || typeExpr.base == "Thread") && index == 0) {
 				argumentRole = "return";
@@ -1433,12 +1431,12 @@ class TypeValidator {
 
 	public void validateAggregateDeclarationTypes(Node program) {
 		int index = 0;
-		while (index < program.declarations().len) {
+		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
 			if (declaration.kind == NK_STRUCT_DECL && !declaration.isForward) {
 				Vector<Node> declarationFields = SemanticTypeSystem.recordFields(declaration);
 				int fieldIndex = 0;
-				while (fieldIndex < declarationFields.len) {
+				while (fieldIndex < declarationFields.length) {
 					Node field = declarationFields.get(fieldIndex);
 					self.validateDeclaredType(field.type, SemanticTypeSystem.recordKeywordTitle(declaration) + " field '" + declaration.name + "." + field.name + "'", "field", field);
 					fieldIndex = fieldIndex + 1;
@@ -1451,12 +1449,12 @@ class TypeValidator {
 				Map<string, bool> previousParams = self.cloneFlags(self.state.typeParams);
 				self.state.typeParams = self.typeParamSet(declaration.genericParams());
 				int methodIndex = 0;
-				while (methodIndex < declaration.methods().len) {
+				while (methodIndex < declaration.methods().length) {
 					Node method = declaration.methods().get(methodIndex);
 					self.validateDeclaredType(method.returnType, "Return type of interface method '" + declaration.name + "." + method.name + "'", "return", method);
 					self.validateArrayReturn(method, "Interface method '" + declaration.name + "." + method.name + "'");
 					int parameterIndex = 0;
-					while (parameterIndex < method.params().len) {
+					while (parameterIndex < method.params().length) {
 						Node parameter = method.params().get(parameterIndex);
 						self.validateDeclaredType(parameter.type, "Parameter '" + declaration.name + "." + method.name + "." + parameter.name + "'", "parameter", parameter);
 						parameterIndex = parameterIndex + 1;
@@ -1466,10 +1464,10 @@ class TypeValidator {
 				self.state.typeParams = previousParams;
 			} else if (declaration.kind == NK_RICH_ENUM_DECL) {
 				int variantIndex = 0;
-				while (variantIndex < declaration.variants().len) {
+				while (variantIndex < declaration.variants().length) {
 					Node variant = declaration.variants().get(variantIndex);
 					int parameterIndex = 0;
-					while (parameterIndex < variant.params().len) {
+					while (parameterIndex < variant.params().length) {
 						Node parameter = variant.params().get(parameterIndex);
 						self.validateDeclaredType(parameter.type, "Rich-enum payload '" + declaration.name + "." + variant.name + "." + parameter.name + "'", "field", parameter);
 						if (SemanticTypeSystem.typeEffectiveOuterConst(parameter.type, self.state.analyzed.typedefTable)) {

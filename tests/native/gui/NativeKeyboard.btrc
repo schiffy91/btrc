@@ -1,11 +1,10 @@
-import Library.GUI;
-import Library.GUI.IWindow;
-import Library.GUI.ITextField;
-import Library.GUI.MacOS.MacOSWindow;
-import Library.GUI.MacOS.AppKitEvents;
-import Library.GUI.MacOS.AppKitText;
-import Library.Callback;
-import Library.App;
+import Library.UI.Native;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.MacOS.MacOSWindow;
+import Library.UI.Native.MacOS.AppKitEvents;
+import Library.UI.Native.MacOS.AppKitText;
+import Library.Interop.Callback;
 
 #include <assert.h>
 

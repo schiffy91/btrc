@@ -28,7 +28,7 @@ void rejectSharedRootDelete() {
 		delete root;
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("cannot delete shared managed object");
+		caught = error == "cannot delete shared managed object";
 	}
 
 	/* Rejection is a transaction: both roots and the original count remain
@@ -53,7 +53,7 @@ void rejectSharedPersistentDelete() {
 		delete first.item;
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("cannot delete shared managed object");
+		caught = error == "cannot delete shared managed object";
 	}
 
 	/* Both exact incoming owners must still be registered after rejection. */

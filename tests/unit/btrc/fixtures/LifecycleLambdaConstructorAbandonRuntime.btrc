@@ -35,7 +35,7 @@ void attemptLambdaConstruction() {
 			LambdaAbandonOwner value = new LambdaAbandonOwner();
 			assert(value == null);
 		} catch (string error) {
-			caught = error.equals("lambda constructor failure");
+			caught = error == "lambda constructor failure";
 		}
 		assert(caught);
 		return 0;

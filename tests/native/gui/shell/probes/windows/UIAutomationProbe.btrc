@@ -5,8 +5,7 @@
  * type, name, class, automation id, focus, enabled state and bounds, and an
  * edit's Value, then writes one JSON line. Arguments: the window handle as a
  * decimal integer, and the output path. */
-import Library.Bytes;
-import Library.COM.COMApartment;
+import Library.Interop.COM.COMApartment;
 
 import ./UIAutomation.btrc;
 #include <stdint.h>
@@ -20,7 +19,7 @@ class UIAutomationJson {
 		var bytes = Bytes.fromString(value);
 		Bytes quoted = Bytes();
 		quoted.append('"');
-		for (int index = 0; index < bytes.len; index++) {
+		for (int index = 0; index < bytes.length; index++) {
 			int unit = bytes.get(index);
 			if (unit == '"' || unit == '\\') {
 				quoted.append('\\');

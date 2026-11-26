@@ -795,7 +795,7 @@ class RuntimeCatalogGenerator:
         lines = [
             "/* Generated shared runtime data. Do not edit by hand. */",
             "",
-            "import Library.Vector;",
+            "import Library.Core.Collections.Vector;",
             "",
             "class GeneratedRuntimeHelperRow {",
             "    public string category;",

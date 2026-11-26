@@ -1,8 +1,6 @@
 /* Callable, hosted, generated, GPU, string, and source-macro call contracts. */
 
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
@@ -58,7 +56,7 @@ class CallValidator {
 		self.borrows = borrows;
 	}
 
-	public bool hasInitializerArguments() { return self.initializerArguments.len > 0; }
+	public bool hasInitializerArguments() { return self.initializerArguments.length > 0; }
 
 	/* The aggregate arguments the last signatures bound, handed to
 	 * the caller once. */
@@ -79,17 +77,17 @@ class CallValidator {
 
 	private void validateBuiltinSignature(string label, Vector<Node> expectedTypes, Node call, Map<string, Node> vars) {
 		int namedIndex = 0;
-		while (namedIndex < call.argNames().len) {
+		while (namedIndex < call.argNames().length) {
 			if (call.argNames().get(namedIndex) != "") {
 				TypeValidator.fail("'" + label + "()' does not accept named arguments", call);
 			}
 			namedIndex = namedIndex + 1;
 		}
-		if (call.args().len != expectedTypes.len) {
-			TypeValidator.fail("'" + label + "()' expects " + Strings.fromInt(expectedTypes.len) + " argument(s) but got " + Strings.fromInt(call.args().len), call);
+		if (call.args().length != expectedTypes.length) {
+			TypeValidator.fail("'" + label + "()' expects " + Strings.fromInt(expectedTypes.length) + " argument(s) but got " + Strings.fromInt(call.args().length), call);
 		}
 		int index = 0;
-		while (index < expectedTypes.len) {
+		while (index < expectedTypes.length) {
 			Node expected = expectedTypes.get(index);
 			Node argument = call.args().get(index);
 			self.storage.validateReferenceQualifiers(expected, argument, "Argument " + Strings.fromInt(index + 1) + " to '" + label + "()'", vars);
@@ -208,10 +206,10 @@ class CallValidator {
 		bool named = false;
 		for argumentName in call.argNames() { if (argumentName != "") { named = true; } }
 		bool admitted = false;
-		if (call.args().len == 1 && !named) {
+		if (call.args().length == 1 && !named) {
 			Node argument = call.args().get(0);
 			Node? valueType = argument.kind == NK_CAST_EXPR ? null : self.types.inferType(argument, vars);
-			if (valueType != null && valueType.genericArgs().len == 0 && !valueType.isArray) {
+			if (valueType != null && valueType.genericArgs().length == 0 && !valueType.isArray) {
 				Node resolved = self.resolvedHandleType(valueType);
 				for handle in handles.keys() {
 					Node declared = Node();
@@ -243,7 +241,7 @@ class CallValidator {
 			self.ownership.validateRawLifetimeCall(call,  vars);
 		}
 		int threadArgumentIndex = 0;
-		while (threadArgumentIndex < call.args().len) {
+		while (threadArgumentIndex < call.args().length) {
 			self.rejectThreadValueEscape(call.args().get(threadArgumentIndex), "passed as arguments", vars);
 			threadArgumentIndex = threadArgumentIndex + 1;
 		}
@@ -274,11 +272,11 @@ class CallValidator {
 				return;
 			}
 			if (name == "Mutex") {
-				if (call.args().len != 1) {
-					TypeValidator.fail("'Mutex()' expects 1 argument but got " + Strings.fromInt(call.args().len), call);
+				if (call.args().length != 1) {
+					TypeValidator.fail("'Mutex()' expects 1 argument but got " + Strings.fromInt(call.args().length), call);
 				}
 				int mutexArgIndex = 0;
-				while (mutexArgIndex < call.argNames().len) {
+				while (mutexArgIndex < call.argNames().length) {
 					if (call.argNames().get(mutexArgIndex) != "") {
 						TypeValidator.fail("'Mutex()' does not accept named arguments", call);
 					}
@@ -288,15 +286,15 @@ class CallValidator {
 			}
 			if (name == "Atomic" || name == "Span") {
 				int namedIndex = 0;
-				while (namedIndex < call.argNames().len) {
+				while (namedIndex < call.argNames().length) {
 					if (call.argNames().get(namedIndex) != "") {
 						TypeValidator.fail("'" + name + "()' does not accept named arguments", call);
 					}
 					namedIndex = namedIndex + 1;
 				}
 				if (name == "Atomic") {
-					if (call.args().len != 1) {
-						TypeValidator.fail("'Atomic()' expects 1 argument but got " + Strings.fromInt(call.args().len), call);
+					if (call.args().length != 1) {
+						TypeValidator.fail("'Atomic()' expects 1 argument but got " + Strings.fromInt(call.args().length), call);
 					}
 					Node? payload = self.types.resolveAliases(self.types.inferType(call.args().get(0), vars));
 					if (payload != null && !self.types.atomicPayload(payload)) {
@@ -304,21 +302,21 @@ class CallValidator {
 					}
 					return;
 				}
-				if (call.args().len != 1 && call.args().len != 2) {
-					TypeValidator.fail("'Span()' expects 1 or 2 arguments but got " + Strings.fromInt(call.args().len), call);
+				if (call.args().length != 1 && call.args().length != 2) {
+					TypeValidator.fail("'Span()' expects 1 or 2 arguments but got " + Strings.fromInt(call.args().length), call);
 				}
 				Node? backing = self.types.resolveAliases(self.types.inferType(call.args().get(0), vars));
 				if (backing == null || (!backing.isArray && backing.pointerDepth == 0)) {
 					TypeValidator.fail("Span() backing must be a fixed array or raw pointer", call);
 				}
 				Node concreteBacking = backing;
-				if (call.args().len == 1 && !concreteBacking.isArray) {
+				if (call.args().length == 1 && !concreteBacking.isArray) {
 					TypeValidator.fail("Span(pointer) requires an explicit element count", call);
 				}
-				if (call.args().len == 1 && concreteBacking.isArray && (concreteBacking.arraySize == null || !self.state.analyzed.constantArrayBoundKeys.has(AstIdentity.key(concreteBacking.arraySize)))) {
+				if (call.args().length == 1 && concreteBacking.isArray && (concreteBacking.arraySize == null || !self.state.analyzed.constantArrayBoundKeys.has(AstIdentity.key(concreteBacking.arraySize)))) {
 					TypeValidator.fail("Span(array) requires a fixed constant extent", call);
 				}
-				if (call.args().len == 2) {
+				if (call.args().length == 2) {
 					Node? countType = self.types.resolveAliases(self.types.inferType(call.args().get(1), vars));
 					if (countType != null && !self.types.integralType(countType, self.state.analyzed)) {
 						TypeValidator.fail("Span() element count must be integral", call);
@@ -342,8 +340,8 @@ class CallValidator {
 				}
 				Node? constructor = self.state.analyzed.classConstructor(constructorName);
 				if (constructor == null) {
-					if (call.args().len > 0) {
-						TypeValidator.fail("Class '" + constructorName + "' has no constructor but was called with " + Strings.fromInt(call.args().len) + " argument(s)", call);
+					if (call.args().length > 0) {
+						TypeValidator.fail("Class '" + constructorName + "' has no constructor but was called with " + Strings.fromInt(call.args().length) + " argument(s)", call);
 					}
 				} else {
 					self.validateConstructorAccess(constructorName, constructor, call);
@@ -362,14 +360,14 @@ class CallValidator {
 					TypeValidator.fail("Cannot instantiate abstract class '" + constructorName + "'", call);
 				}
 				Node? instance = aliasConstructorType != null ? aliasConstructorType : self.types.inferType(call, vars);
-				if (instance == null || instance.base != constructorName || instance.genericArgs().len != declaration.genericParams().len) {
+				if (instance == null || instance.base != constructorName || instance.genericArgs().length != declaration.genericParams().length) {
 					TypeValidator.fail("Cannot infer generic arguments for constructor '" + constructorName + "()'", call);
 				}
 				Node concreteInstance = instance;
 				Node? constructor = self.state.analyzed.genericClassConstructor(constructorName);
 				if (constructor == null) {
-					if (call.args().len > 0) {
-						TypeValidator.fail("Class '" + constructorName + "' has no constructor but was called with " + Strings.fromInt(call.args().len) + " argument(s)", call);
+					if (call.args().length > 0) {
+						TypeValidator.fail("Class '" + constructorName + "' has no constructor but was called with " + Strings.fromInt(call.args().length) + " argument(s)", call);
 					}
 					return;
 				}
@@ -409,7 +407,7 @@ class CallValidator {
 		if (calleeType != null) {
 			Vector<Node> callableParams = [];
 			int callableIndex = 1;
-			while (callableIndex < calleeType.genericArgs().len) {
+			while (callableIndex < calleeType.genericArgs().length) {
 				Node callableParam = Node();
 				callableParam.kind = NK_PARAM;
 				callableParam.name = Strings.fromInt(callableIndex);
@@ -451,15 +449,15 @@ class CallValidator {
 			self.ownership.validateThreadJoinReceiver(call);
 			return;
 		}
-		if (canonicalReceiver != null && canonicalReceiver.base == "Mutex" && canonicalReceiver.genericArgs().len == 1) {
+		if (canonicalReceiver != null && canonicalReceiver.base == "Mutex" && canonicalReceiver.genericArgs().length == 1) {
 			self.ownership.validateMutexCall(call, canonicalReceiver, vars);
 			return;
 		}
-		if (canonicalReceiver != null && canonicalReceiver.base == "Atomic" && canonicalReceiver.genericArgs().len == 1) {
+		if (canonicalReceiver != null && canonicalReceiver.base == "Atomic" && canonicalReceiver.genericArgs().length == 1) {
 			self.validateAtomicMethod(call, canonicalReceiver, vars);
 			return;
 		}
-		if (canonicalReceiver != null && canonicalReceiver.base == "Span" && canonicalReceiver.genericArgs().len == 1) {
+		if (canonicalReceiver != null && canonicalReceiver.base == "Span" && canonicalReceiver.genericArgs().length == 1) {
 			self.validateSpanMethod(call, canonicalReceiver, vars);
 			return;
 		}
@@ -509,7 +507,7 @@ class CallValidator {
 	public void validateDirectRealtimeCallback(string className, Node constructor, Node call, Map<string, Node> vars, string parameterName) {
 		int callbackParameter = -1;
 		int parameterIndex = 0;
-		while (parameterIndex < constructor.params().len) {
+		while (parameterIndex < constructor.params().length) {
 			if (constructor.params().get(parameterIndex).name == parameterName) {
 				callbackParameter = parameterIndex;
 			}
@@ -518,8 +516,8 @@ class CallValidator {
 		Node? callback = null;
 		int positional = 0;
 		int argumentIndex = 0;
-		while (argumentIndex < call.args().len) {
-			string argumentName = argumentIndex < call.argNames().len ? call.argNames().get(argumentIndex) : "";
+		while (argumentIndex < call.args().length) {
+			string argumentName = argumentIndex < call.argNames().length ? call.argNames().get(argumentIndex) : "";
 			if (argumentName == parameterName || (argumentName == "" && positional == callbackParameter)) {
 				callback = call.args().get(argumentIndex);
 			}
@@ -540,7 +538,7 @@ class CallValidator {
 		Node callable = resolvedCallable;
 		Vector<Node> params = [];
 		int index = 1;
-		while (index < callable.genericArgs().len) {
+		while (index < callable.genericArgs().length) {
 			Node parameter = Node();
 			parameter.kind = NK_PARAM;
 			parameter.name = Strings.fromInt(index);
@@ -572,7 +570,7 @@ class CallValidator {
 			for argumentName in call.argNames() {
 				if (argumentName != "") { TypeValidator.fail("WGSL built-ins do not accept named arguments", call); }
 			}
-			if (call.args().len != 0) { TypeValidator.fail("gpu_id() takes no arguments", call); }
+			if (call.args().length != 0) { TypeValidator.fail("gpu_id() takes no arguments", call); }
 		}
 		if (self.state.analyzed.funcTable.has(name)) {
 			/* A canonical bodyless hosted prototype is superseded by the GPU
@@ -586,7 +584,7 @@ class CallValidator {
 	public void validateDirectHostedOpaqueArguments(string name, Node call, Map<string, Node> vars) {
 		int parameterCount = self.hostedAbi.parameterCount(name);
 		int argumentIndex = 0;
-		while (argumentIndex < call.args().len && argumentIndex < parameterCount) {
+		while (argumentIndex < call.args().length && argumentIndex < parameterCount) {
 			Node expected = self.hostedAbi.parameterType(name, argumentIndex);
 			self.borrows.validateOpaqueCallArgument(null, argumentIndex, expected, call.args().get(argumentIndex), name, true, vars);
 			argumentIndex = argumentIndex + 1;
@@ -630,7 +628,7 @@ class CallValidator {
 
 	public void validateUnknownHostedOpaqueArguments(string name, Node call, Map<string, Node> vars) {
 		int index = 0;
-		while (index < call.args().len) {
+		while (index < call.args().length) {
 			Node argument = call.args().get(index);
 			if (self.borrows.expressionIsOpaqueBorrow(argument, vars)) {
 				TypeValidator.fail("Argument to hosted function '" + name + "()' cannot forward a managed value as a raw " + "representation because its ABI effect is not proven " + "read-only", argument);
@@ -645,20 +643,20 @@ class CallValidator {
 			return;
 		}
 		int nameIndex = 0;
-		while (nameIndex < call.argNames().len) {
+		while (nameIndex < call.argNames().length) {
 			if (call.argNames().get(nameIndex) != "") {
 				TypeValidator.fail("Hosted function '" + name + "()' does not accept named arguments", call);
 			}
 			nameIndex = nameIndex + 1;
 		}
 		int expectedCount = self.hostedAbi.parameterCount(name);
-		bool arityValid = call.args().len == expectedCount;
+		bool arityValid = call.args().length == expectedCount;
 		if (self.hostedAbi.variadic(name)) {
-			arityValid = call.args().len >= expectedCount;
+			arityValid = call.args().length >= expectedCount;
 		}
 		if (!arityValid) {
 			string qualifier = self.hostedAbi.variadic(name) ? "at least " : "";
-			TypeValidator.fail("'" + name + "()' expects " + qualifier + Strings.fromInt(expectedCount) + " argument(s) but got " + Strings.fromInt(call.args().len), call);
+			TypeValidator.fail("'" + name + "()' expects " + qualifier + Strings.fromInt(expectedCount) + " argument(s) but got " + Strings.fromInt(call.args().length), call);
 			return;
 		}
 		self.validateDirectHostedOpaqueArguments(name, call,  vars);
@@ -735,7 +733,7 @@ class CallValidator {
 
 	public int parameterIndex(Vector<Node> params, string name) {
 		int index = 0;
-		while (index < params.len) {
+		while (index < params.length) {
 			if (params.get(index).name == name) { return index; }
 			index = index + 1;
 		}
@@ -743,18 +741,18 @@ class CallValidator {
 	}
 
 	public void addMethodSubstitutions(Node method, Node call, Map<string, Node> substitutions) {
-		if (method.genericParams().len == 0) { return; }
+		if (method.genericParams().length == 0) { return; }
 		Vector<Node>? inferred = self.state.analyzed.methodCallArguments(call);
 		if (inferred == null) {
 			TypeValidator.fail("Cannot infer generic arguments for method '" + method.name + "'", call);
 			return;
 		}
 		Vector<Node> arguments = inferred;
-		if (arguments.len != method.genericParams().len) {
-			TypeValidator.fail("Generic method '" + method.name + "' requires " + Strings.fromInt(method.genericParams().len) + " type argument(s)", call);
+		if (arguments.length != method.genericParams().length) {
+			TypeValidator.fail("Generic method '" + method.name + "' requires " + Strings.fromInt(method.genericParams().length) + " type argument(s)", call);
 		}
 		int index = 0;
-		while (index < method.genericParams().len) {
+		while (index < method.genericParams().length) {
 			substitutions.put(method.genericParams().get(index), arguments.get(index));
 			index = index + 1;
 		}
@@ -767,9 +765,9 @@ class CallValidator {
 		int positional = 0;
 		bool sawNamed = false;
 		int argumentIndex = 0;
-		while (argumentIndex < call.args().len) {
+		while (argumentIndex < call.args().length) {
 			string argumentName = "";
-			if (argumentIndex < call.argNames().len) {
+			if (argumentIndex < call.argNames().length) {
 				argumentName = call.argNames().get(argumentIndex);
 			}
 			int parameterIndex = -1;
@@ -786,8 +784,8 @@ class CallValidator {
 				parameterIndex = positional;
 				positional = positional + 1;
 			}
-			if (parameterIndex >= params.len) {
-				TypeValidator.fail("'" + label + "()' expects at most " + Strings.fromInt(params.len) + " argument(s) but got " + Strings.fromInt(call.args().len), call);
+			if (parameterIndex >= params.length) {
+				TypeValidator.fail("'" + label + "()' expects at most " + Strings.fromInt(params.length) + " argument(s) but got " + Strings.fromInt(call.args().length), call);
 			}
 			string suppliedKey = Strings.fromInt(parameterIndex);
 			if (supplied.has(suppliedKey)) {
@@ -796,7 +794,7 @@ class CallValidator {
 			supplied.put(suppliedKey, true);
 			Node parameter = params.get(parameterIndex);
 			Node expected = parameter.type;
-			if (substitutions.len > 0) {
+			if (substitutions.length > 0) {
 				expected = SemanticTypeSystem.resolveGenericType(expected, substitutions, self.state.analyzed);
 			}
 			Node argument = call.args().get(argumentIndex);
@@ -849,7 +847,7 @@ class CallValidator {
 			argumentIndex = argumentIndex + 1;
 		}
 		int parameterIndex = 0;
-		while (parameterIndex < params.len) {
+		while (parameterIndex < params.length) {
 			Node parameter = params.get(parameterIndex);
 			if (!supplied.has(Strings.fromInt(parameterIndex)) && parameter.default_ == null) {
 				TypeValidator.fail("'" + label + "()' missing required argument '" + parameter.name + "'", call);
@@ -861,7 +859,7 @@ class CallValidator {
 	public bool macroLanguageMethodNamed(string name) {
 		Vector<string> classes = self.state.analyzed.classTable.keys();
 		int index = 0;
-		while (index < classes.len) {
+		while (index < classes.length) {
 			if (self.state.analyzed.classMethod(classes.get(index), name) != null) {
 				return true;
 			}
@@ -869,7 +867,7 @@ class CallValidator {
 		}
 		classes = self.state.analyzed.genericClassTable.keys();
 		index = 0;
-		while (index < classes.len) {
+		while (index < classes.length) {
 			if (self.state.analyzed.genericClassMethod(classes.get(index), name) != null) {
 				return true;
 			}
@@ -877,7 +875,7 @@ class CallValidator {
 		}
 		Vector<string> interfaces = self.state.interfaces.keys();
 		index = 0;
-		while (index < interfaces.len) {
+		while (index < interfaces.length) {
 			if (self.interfaceMethod(interfaces.get(index), name) != null) {
 				return true;
 			}
@@ -900,7 +898,7 @@ class CallValidator {
 
 	public bool macroExpressionListCallable(Vector<Node> expressions, Map<string, Node> vars) {
 		int index = 0;
-		while (index < expressions.len) {
+		while (index < expressions.length) {
 			if (self.macroArgumentCallable(expressions.get(index), vars)) {
 				return true;
 			}
@@ -911,7 +909,7 @@ class CallValidator {
 
 	public bool macroMapEntriesCallable(Vector<Node> entries, Map<string, Node> vars) {
 		int index = 0;
-		while (index < entries.len) {
+		while (index < entries.length) {
 			Node entry = entries.get(index);
 			if (self.macroArgumentCallable(entry.key, vars) || self.macroArgumentCallable(entry.valueNode, vars)) {
 				return true;
@@ -923,7 +921,7 @@ class CallValidator {
 
 	public bool macroFStringCallable(Vector<Node> parts, Map<string, Node> vars) {
 		int index = 0;
-		while (index < parts.len) {
+		while (index < parts.length) {
 			Node part = parts.get(index);
 			if (part.kind == NK_F_STRING_EXPR && self.macroArgumentCallable(part.expression, vars)) {
 				return true;
@@ -989,7 +987,7 @@ class CallValidator {
 	public void validateMacroCaptures(SourceMacroDefinition definition, Node call, Map<string, Node> vars) {
 		Vector<string> identifiers = self.sourceMacros.freeIdentifiers(definition);
 		int index = 0;
-		while (index < identifiers.len) {
+		while (index < identifiers.length) {
 			string name = identifiers.get(index);
 			Node? typeExpr = null;
 			if (vars.has(name)) {
@@ -1013,7 +1011,7 @@ class CallValidator {
 			return true;
 		}
 		int argumentIndex = 0;
-		while (argumentIndex < value.genericArgs().len) {
+		while (argumentIndex < value.genericArgs().length) {
 			if (self.macroTypeBoundaryImpl(value.genericArgs().get(argumentIndex), typeParams, visiting)) {
 				return true;
 			}
@@ -1031,7 +1029,7 @@ class CallValidator {
 			if (!structure.isForward) {
 				Vector<Node> structureFields = SemanticTypeSystem.recordFields(structure);
 				int fieldIndex = 0;
-				while (fieldIndex < structureFields.len) {
+				while (fieldIndex < structureFields.length) {
 					if (self.macroTypeBoundaryImpl(structureFields.get(fieldIndex).type, typeParams, nested)) {
 						return true;
 					}
@@ -1042,10 +1040,10 @@ class CallValidator {
 		if (self.state.analyzed.richEnumTable.has(name)) {
 			Node richEnum = self.state.analyzed.richEnumTable.get(name);
 			int variantIndex = 0;
-			while (variantIndex < richEnum.variants().len) {
+			while (variantIndex < richEnum.variants().length) {
 				Node variant = richEnum.variants().get(variantIndex);
 				int parameterIndex = 0;
-				while (parameterIndex < variant.params().len) {
+				while (parameterIndex < variant.params().length) {
 					if (self.macroTypeBoundaryImpl(variant.params().get(parameterIndex).type, typeParams, nested)) {
 						return true;
 					}
@@ -1069,7 +1067,7 @@ class CallValidator {
 			return true;
 		}
 		int index = 0;
-		while (index < declaration.params().len) {
+		while (index < declaration.params().length) {
 			if (self.macroTypeBoundaryImpl(declaration.params().get(index).type, params, visiting)) {
 				return true;
 			}
@@ -1105,11 +1103,11 @@ class CallValidator {
 			return null;
 		}
 		Vector<string> arguments = definition.directCallArguments();
-		if (arguments.len != self.hostedAbi.parameterCount(callee)) { return null; }
+		if (arguments.length != self.hostedAbi.parameterCount(callee)) { return null; }
 		int occurrenceCount = 0;
 		int safeIndex = -1;
 		int index = 0;
-		while (index < arguments.len) {
+		while (index < arguments.length) {
 			int occurrences = definition.identifierCount(arguments.get(index), parameter);
 			occurrenceCount = occurrenceCount + occurrences;
 			if (occurrences == 1 && definition.unwrapGroups(arguments.get(index)) == parameter && self.hostedAbi.parameterReadOnlyBorrow(callee, index)) {
@@ -1139,22 +1137,22 @@ class CallValidator {
 		SourceMacroDefinition definition = active;
 		if (!definition.functionLike()) { return false; }
 		int nameIndex = 0;
-		while (nameIndex < call.argNames().len) {
+		while (nameIndex < call.argNames().length) {
 			if (call.argNames().get(nameIndex) != "") {
 				TypeValidator.fail("Source macro '" + macroName + "' does not accept named arguments", call);
 			}
 			nameIndex = nameIndex + 1;
 		}
-		if (definition.parametersValid() && !definition.acceptsArity(call.args().len)) {
+		if (definition.parametersValid() && !definition.acceptsArity(call.args().length)) {
 			string expectation = Strings.fromInt(definition.expectedArity());
 			if (definition.variadic()) {
 				expectation = "at least " + Strings.fromInt(definition.minimumArity());
 			}
-			TypeValidator.fail("Source macro '" + macroName + "' expects " + expectation + " argument(s) but got " + Strings.fromInt(call.args().len), call);
+			TypeValidator.fail("Source macro '" + macroName + "' expects " + expectation + " argument(s) but got " + Strings.fromInt(call.args().length), call);
 		}
 		Vector<string> parameters = definition.parameterOrder();
 		int index = 0;
-		while (index < call.args().len) {
+		while (index < call.args().length) {
 			Node argument = call.args().get(index);
 			if (self.macroArgumentCallable(argument, vars)) {
 				TypeValidator.fail("Source macro '" + macroName + "' cannot accept callable argument " + Strings.fromInt(index + 1) + " because macro expansion bypasses semantic call analysis", argument);
@@ -1162,7 +1160,7 @@ class CallValidator {
 			bool boundary = self.borrows.expressionIsOpaqueBorrow(argument, vars) || self.macroTypeBoundary(self.types.inferType(argument, vars));
 			if (boundary) {
 				Node? expected = null;
-				if (index < parameters.len) {
+				if (index < parameters.length) {
 					expected = self.macroReadOnlyExpected(definition, parameters.get(index));
 				}
 				if (expected == null || !self.macroReadOnlyArgumentSafe(expected, argument, vars)) {
@@ -1191,7 +1189,7 @@ class CallValidator {
 		} else if (self.state.analyzed.isGenericClass(className)) {
 			Node declaration = self.state.analyzed.genericClassTable.get(className);
 			int index = 0;
-			while (index < declaration.members().len && member == null) {
+			while (index < declaration.members().length && member == null) {
 				Node candidate = declaration.members().get(index);
 				bool matchingMethod = candidate.kind == NK_METHOD_DECL && !candidate.isConstructor && candidate.name == name;
 				bool matchingValue = candidate.kind != NK_METHOD_DECL && candidate.name == name;
@@ -1202,7 +1200,7 @@ class CallValidator {
 			}
 			if (directCall && member == null) {
 				index = 0;
-				while (index < declaration.members().len && member == null) {
+				while (index < declaration.members().length && member == null) {
 					Node candidate = declaration.members().get(index);
 					if (candidate.kind != NK_METHOD_DECL && candidate.name == name) {
 						member = candidate;

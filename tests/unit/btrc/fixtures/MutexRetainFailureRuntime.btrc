@@ -108,7 +108,7 @@ bool rejectConstructorRetain() {
 		delete value;
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("cannot retain destroying managed object");
+		caught = error == "cannot retain destroying managed object";
 	}
 	assert(constructorRetainAlive == 0);
 	assert(constructorRetainHooks == 1);
@@ -122,7 +122,7 @@ bool rejectSetRetain() {
 		delete value;
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("cannot retain destroying managed object");
+		caught = error == "cannot retain destroying managed object";
 	}
 	assert(setRetainAlive == 0);
 	assert(setRetainHooks == 1);
@@ -139,7 +139,7 @@ bool rejectBindOwner() {
 		delete value;
 		assert(false);
 	} catch (string error) {
-		caught = error.equals("cannot retain destroying managed object");
+		caught = error == "cannot retain destroying managed object";
 	}
 	assert(bindOwnerAlive == 0);
 	assert(bindOwnerHooks == hooksBefore + 1);

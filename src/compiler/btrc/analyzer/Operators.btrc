@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ../syntax/Identity.btrc;
@@ -18,7 +16,7 @@ import ./Types.btrc;
 class NumericSemantics {
 	class bool isScalar(Node? typeExpr) {
 		if (typeExpr == null) { return false; }
-		return typeExpr.pointerDepth == 0 && !typeExpr.isArray && typeExpr.genericArgs().len == 0;
+		return typeExpr.pointerDepth == 0 && !typeExpr.isArray && typeExpr.genericArgs().length == 0;
 	}
 
 	class bool isFloating(Node? typeExpr) {
@@ -196,7 +194,7 @@ class OperatorSemantics {
      * already carry it.  These spellings describe the same runtime value shape. */
 	public int valueDepth(Node typeExpr) {
 		int depth = self.referenceDepth(typeExpr);
-		if (depth == 0 && (self.analyzed.isClass(typeExpr.base) || self.analyzed.isInterface(typeExpr.base) || (typeExpr.genericArgs().len > 0 && self.analyzed.isGenericClass(typeExpr.base)))) {
+		if (depth == 0 && (self.analyzed.isClass(typeExpr.base) || self.analyzed.isInterface(typeExpr.base) || (typeExpr.genericArgs().length > 0 && self.analyzed.isGenericClass(typeExpr.base)))) {
 			depth = 1;
 		}
 		return depth;
@@ -206,7 +204,7 @@ class OperatorSemantics {
 
 	/* Exactly one C `char` indirection is interoperable with semantic `string`.
      * Arrays count as one indirection; char** and pointer-to-array shapes do not. */
-	public bool isCStringPointer(Node? typeExpr) { return typeExpr != null && typeExpr.base == "char" && self.referenceDepth(typeExpr) == 1 && typeExpr.genericArgs().len == 0; }
+	public bool isCStringPointer(Node? typeExpr) { return typeExpr != null && typeExpr.base == "char" && self.referenceDepth(typeExpr) == 1 && typeExpr.genericArgs().length == 0; }
 
 	public bool isReferenceType(Node? typeExpr) {
 		if (typeExpr == null) { return false; }
@@ -217,9 +215,9 @@ class OperatorSemantics {
 	}
 
 	public bool genericArgsEqual(Vector<Node> left, Vector<Node> right) {
-		if (left.len != right.len) { return false; }
+		if (left.length != right.length) { return false; }
 		int index = 0;
-		while (index < left.len) {
+		while (index < left.length) {
 			if (TypeIdentity.shapeKey(left.get(index)) != TypeIdentity.shapeKey(right.get(index))) {
 				return false;
 			}
@@ -230,10 +228,10 @@ class OperatorSemantics {
 
 	public bool specializationIsSubtype(Node child, Node parent) {
 		if (self.analyzed.isInterface(parent.base)) {
-			return !child.isArray && !parent.isArray && parent.genericArgs().len == 0 && self.valueDepth(child) == 1 && self.valueDepth(parent) == 1 && self.analyzed.isSubclass(child.base, parent.base);
+			return !child.isArray && !parent.isArray && parent.genericArgs().length == 0 && self.valueDepth(child) == 1 && self.valueDepth(parent) == 1 && self.analyzed.isSubclass(child.base, parent.base);
 		}
 		if (self.analyzed.nativeClassLanguage(child.base) == "objective-c" || self.analyzed.nativeClassLanguage(child.base) == "c") {
-			return !child.isArray && !parent.isArray && child.genericArgs().len == 0 && parent.genericArgs().len == 0 && self.valueDepth(child) == 1 && self.valueDepth(parent) == 1 && self.analyzed.isSubclass(child.base, parent.base);
+			return !child.isArray && !parent.isArray && child.genericArgs().length == 0 && parent.genericArgs().length == 0 && self.valueDepth(child) == 1 && self.valueDepth(parent) == 1 && self.analyzed.isSubclass(child.base, parent.base);
 		}
 		string currentBase = child.base;
 		bool carriesArgs = true;
@@ -241,7 +239,7 @@ class OperatorSemantics {
 		while (currentBase != "" && !seen.has(currentBase)) {
 			seen.put(currentBase, true);
 			if (currentBase == parent.base) {
-				if (!carriesArgs) { return parent.genericArgs().len == 0; }
+				if (!carriesArgs) { return parent.genericArgs().length == 0; }
 				return self.genericArgsEqual(child.genericArgs(), parent.genericArgs());
 			}
 			Node? declaration = null;
@@ -255,11 +253,11 @@ class OperatorSemantics {
 			if (ancestor == "") { return false; }
 			int ancestorArity = 0;
 			if (self.analyzed.genericClassTable.has(ancestor)) {
-				ancestorArity = self.analyzed.genericClassTable.get(ancestor).genericParams().len;
+				ancestorArity = self.analyzed.genericClassTable.get(ancestor).genericParams().length;
 			}
 			if (ancestorArity > 0) {
-				int currentArity = declaration.genericParams().len;
-				if (!carriesArgs || ancestorArity != currentArity || currentArity != child.genericArgs().len) {
+				int currentArity = declaration.genericParams().length;
+				if (!carriesArgs || ancestorArity != currentArity || currentArity != child.genericArgs().length) {
 					return false;
 				}
 			} else {
@@ -346,7 +344,7 @@ class OperatorSemantics {
 			if (op != "==" && op != "!=") {
 				return f"operator '{op}' is not defined for reference operands; only == and != are portable";
 			}
-			if ((left.genericArgs().len > 0 || right.genericArgs().len > 0) && (self.analyzed.isSubclass(left.base, right.base) || self.analyzed.isSubclass(right.base, left.base))) {
+			if ((left.genericArgs().length > 0 || right.genericArgs().length > 0) && (self.analyzed.isSubclass(left.base, right.base) || self.analyzed.isSubclass(right.base, left.base))) {
 				return "cannot compare generic inheritance references with mismatched positional specialization arguments or arities";
 			}
 			return f"cannot compare incompatible reference operands ({operands})";
@@ -368,7 +366,7 @@ class OperatorSemantics {
 	 * (OperatorTypes.type_label). */
 	public string operandLabel(Node typeExpr) {
 		string label = typeExpr.base == "__fn_ptr" ? "CFunction" : (typeExpr.base == "__realtime_fn_ptr" ? "RealtimeFunction" : typeExpr.base);
-		if (typeExpr.genericArgs().len > 0) {
+		if (typeExpr.genericArgs().length > 0) {
 			Vector<string> arguments = [];
 			for argument in typeExpr.genericArgs() { arguments.push(self.operandLabel(argument)); }
 			label = label + "<" + Strings.join(arguments, ", ") + ">";
@@ -420,7 +418,7 @@ class OperatorSemantics {
 		}
 		if (method == null || method.kind != NK_METHOD_DECL) { return null; }
 		Node concreteMethod = method;
-		if (receiverType.genericArgs().len > 0 && self.analyzed.isGenericClass(receiverType.base)) {
+		if (receiverType.genericArgs().length > 0 && self.analyzed.isGenericClass(receiverType.base)) {
 			return SemanticTypeSystem.resolveGenericType(concreteMethod.returnType, SemanticTypeSystem.genericTypeMap(self.analyzed, receiverType), self.analyzed);
 		}
 		return concreteMethod.returnType;

@@ -1,8 +1,6 @@
 // An empty `[]` or `{}` takes its collection type from the target wherever one
 // exists: a declared local, a field default, an assignment, a return value and
 // a call argument, bare or as either branch of a ternary.
-import Library.Map;
-import Library.Vector;
 
 class Holder {
 	public Vector<string> names = [];
@@ -19,9 +17,9 @@ Map<string, int> pickCounts(bool flag) { return {}; }
 
 Map<string, int> pickEitherCounts(bool flag) { return flag ? {} : {}; }
 
-int takeNames(Vector<string> values) { return values.len; }
+int takeNames(Vector<string> values) { return values.length; }
 
-int takeCounts(Map<string, int> values) { return values.len; }
+int takeCounts(Map<string, int> values) { return values.length; }
 
 int main() {
 	Vector<string> declared = [];
@@ -46,9 +44,9 @@ int main() {
 	Map<string, int> returnedCounts = pickEitherCounts(false);
 	returnedCounts.put("q", 4);
 
-	printf("%d %d %d %d %d\n", declared.len, declaredEither.len, assigned.len, assignedEither.len, countsEither.len);
-	printf("%d %d %d %d\n", holder.names.len, holder.chosen.len, holder.counts.len, holder.picked.len);
-	printf("%d %d %d %d\n", pickNames(true).len, returned.len, pickCounts(true).len, returnedCounts.len);
+	printf("%d %d %d %d %d\n", declared.length, declaredEither.length, assigned.length, assignedEither.length, countsEither.length);
+	printf("%d %d %d %d\n", holder.names.length, holder.chosen.length, holder.counts.length, holder.picked.length);
+	printf("%d %d %d %d\n", pickNames(true).length, returned.length, pickCounts(true).length, returnedCounts.length);
 	printf("%d %d %d %d\n", takeNames([]), takeNames(true ? [] : []), takeCounts({}), takeCounts(false ? {} : {}));
 	printf("%s %s %d\n", declared.get(0), holder.chosen.get(0), counts.get("k"));
 	printf("PASS: empty_literal_target_typing\n");

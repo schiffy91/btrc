@@ -1,15 +1,12 @@
 /* Versioned package graph and native link-plan ownership. */
 
-import Library.FileSystem;
-import Library.FileSystem.FileSystemHandles;
-import Library.IO;
-import Library.JSON;
-import Library.Map;
-import Library.Platform;
-import Library.Digest.SHA256;
-import Library.Strings;
-import Library.TOML;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
+import Library.Crypto.Hash.SHA256;
+import Library.Core.Text.Strings;
+import Library.Core.Data.TOML;
 
 import ../generated/hosted_abi/Tables.btrc;
 import ./Timing.btrc;
@@ -58,7 +55,7 @@ class FePackageTarget {
 
 	class GeneratedTargetRow? find(GeneratedHostedAbiData data, string operatingSystem, string architecture, string environment) {
 		for row in data.targetRows() {
-			if (row.operatingSystem.equals(operatingSystem) && row.architecture.equals(architecture) && row.environment.equals(environment)) { return row; }
+			if (row.operatingSystem == operatingSystem && row.architecture == architecture && row.environment == environment) { return row; }
 		}
 		return null;
 	}
@@ -68,14 +65,14 @@ class FePackageTarget {
 	class FePackageTarget parse(string raw) {
 		GeneratedHostedAbiData data = GeneratedHostedAbiData();
 		Vector<string> parts = Strings.split(raw == null ? "" : raw, "-");
-		bool shaped = parts.len == 2 || parts.len == 3;
+		bool shaped = parts.length == 2 || parts.length == 3;
 		for part in parts { if (part.isEmpty()) { shaped = false; } }
 		if (shaped) {
 			string os = parts.get(0);
 			string arch = parts.get(1);
 			Map<string, string> aliases = data.architectureAliases();
 			if (aliases.has(arch)) { arch = aliases.get(arch); }
-			string environment = parts.len == 3 ? parts.get(2) : FePackageTarget.defaultEnvironment(data, os);
+			string environment = parts.length == 3 ? parts.get(2) : FePackageTarget.defaultEnvironment(data, os);
 			GeneratedTargetRow? row = FePackageTarget.find(data, os, arch, environment);
 			if (row != null) { return FePackageTarget(row.operatingSystem, row.architecture, row.environment); }
 		}
@@ -124,7 +121,7 @@ class FeTargetSelector {
 		self.environments = environments;
 	}
 
-	private bool admits(Vector<string> values, string value) { return values.len == 0 || values.contains(value); }
+	private bool admits(Vector<string> values, string value) { return values.length == 0 || values.contains(value); }
 
 	public bool selects(string operatingSystem, string architecture, string environment) { return self.admits(self.operatingSystems, operatingSystem) && self.admits(self.architectures, architecture) && self.admits(self.environments, environment); }
 
@@ -169,8 +166,8 @@ class FeNativeAuxiliaryExecutable {
 	}
 
 	public bool sameIdentity(FeNativeAuxiliaryExecutable other) {
-		if (self.kind != other.kind || self.protocol != other.protocol || self.requires.len != other.requires.len) { return false; }
-		for (int index = 0; index < self.requires.len; index++) { if (self.requires.get(index) != other.requires.get(index)) { return false; } }
+		if (self.kind != other.kind || self.protocol != other.protocol || self.requires.length != other.requires.length) { return false; }
+		for (int index = 0; index < self.requires.length; index++) { if (self.requires.get(index) != other.requires.get(index)) { return false; } }
 		return true;
 	}
 }
@@ -203,10 +200,10 @@ class FeNativeDeclaration {
 	public bool selectedFor(FePackageTarget target) { return FeTargetSelector(self.operatingSystems, self.architectures, self.environments).selectedFor(target); }
 
 	private bool sameValues(Vector<string> left, Vector<string> right) {
-		if (left.len != right.len) { return false; }
+		if (left.length != right.length) { return false; }
 		int index = 0;
-		while (index < left.len) {
-			if (!left.get(index).equals(right.get(index))) { return false; }
+		while (index < left.length) {
+			if (left.get(index) != right.get(index)) { return false; }
 			index++;
 		}
 		return true;
@@ -217,7 +214,7 @@ class FeNativeDeclaration {
 		FeNativeAuxiliaryExecutable? right = other.auxiliary;
 		if ((left == null) != (right == null)) { return false; }
 		if (left != null && right != null && !left.sameIdentity(right)) { return false; }
-		return self.kind.equals(other.kind) && self.packageName.equals(other.packageName) && self.value.equals(other.value) && self.detail.equals(other.detail) && self.language.equals(other.language) && self.standard.equals(other.standard) && self.sameValues(self.operatingSystems, other.operatingSystems) && self.sameValues(self.architectures, other.architectures) && self.sameValues(self.environments, other.environments); }
+		return self.kind == other.kind && self.packageName == other.packageName && self.value == other.value && self.detail == other.detail && self.language == other.language && self.standard == other.standard && self.sameValues(self.operatingSystems, other.operatingSystems) && self.sameValues(self.architectures, other.architectures) && self.sameValues(self.environments, other.environments); }
 
 	public string sortKey() { return self.packageName + "\x1f" + self.kind + "\x1f" + self.value + "\x1f" + self.detail + "\x1f" + self.language; }
 }
@@ -336,7 +333,7 @@ class FeNativeBinding {
 	private bool intersects(Vector<string> left, Vector<string> right) {
 		for first in left {
 			for second in right {
-				if (first.equals(second)) { return true; }
+				if (first == second) { return true; }
 			}
 		}
 		return false;
@@ -346,7 +343,7 @@ class FeNativeBinding {
 
 	public bool selectedFor(FePackageTarget target) { return self.selector().selectedFor(target); }
 
-	public bool overlaps(FeNativeBinding other) { return self.module.equals(other.module) && self.intersects(self.symbols, other.symbols) && self.selector().overlaps(other.selector()); }
+	public bool overlaps(FeNativeBinding other) { return self.module == other.module && self.intersects(self.symbols, other.symbols) && self.selector().overlaps(other.selector()); }
 
 	public string sortKey() { return self.packageName + "\x1f" + self.module + "\x1f" + self.header + "\x1f" + Strings.join(self.symbols, ",") + "\x1f" + Strings.join(self.operatingSystems, ",") + "\x1f" + Strings.join(self.architectures, ",") + "\x1f" + Strings.join(self.environments, ","); }
 }
@@ -547,7 +544,7 @@ class FeManifestBlock {
 	private int inventoryCount(string kind) {
 		Map<string, Map<string, bool>>? inventories = self.inventories;
 		if (inventories == null) { return 0; }
-		return inventories.has(kind) ? inventories.get(kind).len : 0;
+		return inventories.has(kind) ? inventories.get(kind).length : 0;
 	}
 
 	private Map<string, Map<string, bool>> writableInventories() {
@@ -681,20 +678,20 @@ class FeManifestBlock {
 			if (key == "main-thread-globals" || key == "error-outputs") { return true; }
 			if (key.startsWith("callbacks.")) { return true; }
 			if (key.startsWith("resources.") || key.startsWith("borrowed-results.") || key.startsWith("resource-parameters.") || key.startsWith("resource-results.") || key == "owned-results" || key == "borrowed-parameters" || key == "static-globals") { return true; }
-			return key.equals("module") || key.equals("header") || key.equals("symbols") || key.equals("language") || key.equals("standard") || key.equals("os") || key.equals("arch") || key.equals("env") || key.equals("read-only-borrows") || key.equals("realtime-safe") || key.equals("owned-records") || key.equals("record-inputs") || key.equals("record-outputs") || key.equals("owned-output-fields") || key.equals("null-output-fields") || key.startsWith("object-fields.");
+			return key == "module" || key == "header" || key == "symbols" || key == "language" || key == "standard" || key == "os" || key == "arch" || key == "env" || key == "read-only-borrows" || key == "realtime-safe" || key == "owned-records" || key == "record-inputs" || key == "record-outputs" || key == "owned-output-fields" || key == "null-output-fields" || key.startsWith("object-fields.");
 		}
-		if (key.equals("os") || key.equals("arch") || key.equals("env") || key.equals("modules")) { return true; }
+		if (key == "os" || key == "arch" || key == "env" || key == "modules") { return true; }
 		if (self.tableName == "native.auxiliary-executables") { return key == "path" || key == "kind" || key == "protocol" || key == "requires"; }
-		if (self.tableName.equals("native.sources")) {
-			return key.equals("path") || key.equals("language") || key.equals("standard");
+		if (self.tableName == "native.sources") {
+			return key == "path" || key == "language" || key == "standard";
 		}
-		if (self.tableName.equals("native.headers") || self.tableName.equals("native.include-directories")) {
-			return key.equals("path");
+		if (self.tableName == "native.headers" || self.tableName == "native.include-directories") {
+			return key == "path";
 		}
-		if (self.tableName.equals("native.defines")) {
-			return key.equals("name") || key.equals("value");
+		if (self.tableName == "native.defines") {
+			return key == "name" || key == "value";
 		}
-		return key.equals("name");
+		return key == "name";
 	}
 
 	private string requiredText(string key, bool allowEmpty = false) {
@@ -702,7 +699,7 @@ class FeManifestBlock {
 			FePackageFailure.fail(f"{self.context()} requires field '{key}'");
 		}
 		string raw = self.fields.get(key).trim();
-		int length = raw.length();
+		int length = raw.length;
 		if (length < 2 || !((raw[0] == '"' && raw[length - 1] == '"') || (raw[0] == '\'' && raw[length - 1] == '\''))) {
 			FePackageFailure.fail(f"{self.context()}.{key} must be a TOML string");
 		}
@@ -718,7 +715,7 @@ class FeManifestBlock {
 			return false;
 		}
 		int index = 1;
-		while (index < value.length()) {
+		while (index < value.length) {
 			if (!Strings.isAlnum(value[index]) && value[index] != '_') {
 				return false;
 			}
@@ -730,7 +727,7 @@ class FeManifestBlock {
 	private bool nativeName(string value) {
 		if (value.isEmpty()) { return false; }
 		int index = 0;
-		while (index < value.length()) {
+		while (index < value.length) {
 			char current = value[index];
 			if (!Strings.isAlnum(current) && current != '_' && current != '.' && current != '+' && current != '-') {
 				return false;
@@ -744,7 +741,7 @@ class FeManifestBlock {
 		Vector<string> values = [];
 		if (!self.fields.has(key)) { return values; }
 		string raw = self.fields.get(key).trim();
-		int length = raw.length();
+		int length = raw.length;
 		if (length < 2 || raw[0] != '[' || raw[length - 1] != ']') {
 			FePackageFailure.fail(f"{self.context()}.{key} must be an array of strings");
 		}
@@ -752,13 +749,13 @@ class FeManifestBlock {
 		if (body.isEmpty()) { return values; }
 		Vector<string> parts = Strings.split(body, ",");
 		int index = 0;
-		while (index < parts.len) {
+		while (index < parts.length) {
 			string part = parts.get(index).trim();
-			if (part.isEmpty() && index == parts.len - 1) {
+			if (part.isEmpty() && index == parts.length - 1) {
 				index++;
 				continue;
 			}
-			int partLength = part.length();
+			int partLength = part.length;
 			if (partLength < 2 || !((part[0] == '"' && part[partLength - 1] == '"') || (part[0] == '\'' && part[partLength - 1] == '\''))) {
 				FePackageFailure.fail(f"{self.context()}.{key} must be an array of strings");
 			}
@@ -770,8 +767,8 @@ class FeManifestBlock {
 			 * instead of a scan of every earlier value per element. */
 			values.sortBy((string left, string right) => Strings.lessThan(left, right));
 			int prior = 1;
-			while (prior < values.len) {
-				if (values.get(prior - 1).equals(values.get(prior))) {
+			while (prior < values.length) {
+				if (values.get(prior - 1) == values.get(prior)) {
 					FePackageFailure.fail(f"{self.context()}.{key} contains a duplicate value");
 				}
 				prior++;
@@ -784,14 +781,14 @@ class FeManifestBlock {
 		Vector<int> values = [];
 		if (!self.fields.has(key)) { return values; }
 		string raw = self.fields.get(key).trim();
-		if (raw.length() < 2 || raw[0] != '[' || raw[raw.length() - 1] != ']') { FePackageFailure.fail(f"{key} requires distinct nonnegative native parameter indices"); }
-		string body = raw.substring(1, raw.length() - 2).trim();
+		if (raw.length < 2 || raw[0] != '[' || raw[raw.length - 1] != ']') { FePackageFailure.fail(f"{key} requires distinct nonnegative native parameter indices"); }
+		string body = raw.substring(1, raw.length - 2).trim();
 		if (body.isEmpty()) { return values; }
 		var parts = Strings.split(body, ",");
-		for position in range(parts.len) {
+		for position in range(parts.length) {
 			string part = parts.get(position).trim();
-			if (part.isEmpty() && position == parts.len - 1) { continue; }
-			if (part.isEmpty() || part.length() > 9) { FePackageFailure.fail(f"{key} requires distinct nonnegative native parameter indices"); }
+			if (part.isEmpty() && position == parts.length - 1) { continue; }
+			if (part.isEmpty() || part.length > 9) { FePackageFailure.fail(f"{key} requires distinct nonnegative native parameter indices"); }
 			for character in part { if (character < '0' || character > '9') { FePackageFailure.fail(f"{key} requires distinct nonnegative native parameter indices"); } }
 			int value = Strings.toInt(part);
 			if (values.contains(value)) { FePackageFailure.fail(f"{key} requires distinct nonnegative native parameter indices"); }
@@ -804,12 +801,12 @@ class FeManifestBlock {
 	private Vector<string> targetArray(string key, Vector<string> allowed) {
 		Vector<string> values = self.stringArray(key);
 		int index = 0;
-		while (index < values.len) {
+		while (index < values.length) {
 			string value = values.get(index);
 			bool accepted = false;
 			int allowedIndex = 0;
-			while (allowedIndex < allowed.len) {
-				if (allowed.get(allowedIndex).equals(value)) {
+			while (allowedIndex < allowed.length) {
+				if (allowed.get(allowedIndex) == value) {
 					accepted = true;
 				}
 				allowedIndex++;
@@ -830,10 +827,10 @@ class FeManifestBlock {
 		for module in modules {
 			Vector<string> segments = Strings.split(module, ".");
 			int index = 0;
-			while (index < segments.len - 1) {
+			while (index < segments.length - 1) {
 				string segment = segments.get(index);
 				string platform = segment.toLower();
-				if (platforms.contains(platform) && (selector.operatingSystems.len != 1 || selector.operatingSystems.get(0) != platform)) {
+				if (platforms.contains(platform) && (selector.operatingSystems.length != 1 || selector.operatingSystems.get(0) != platform)) {
 					FePackageFailure.fail(self.context() + ": module '" + module + "' lives under " + segment + "/ and must select os = [\"" + platform + "\"]");
 				}
 				index++;
@@ -843,9 +840,9 @@ class FeManifestBlock {
 
 	private bool moduleName(string value) {
 		Vector<string> segments = Strings.split(value, ".");
-		if (segments.len == 0) { return false; }
+		if (segments.length == 0) { return false; }
 		int index = 0;
-		while (index < segments.len) {
+		while (index < segments.length) {
 			if (!self.identifier(segments.get(index))) { return false; }
 			index++;
 		}
@@ -861,7 +858,7 @@ class FeManifestBlock {
 			if (!self.fields.has(field)) { return result; }
 			modules = self.stringArray(field);
 		}
-		if (modules.len == 0 && !allowEmpty) {
+		if (modules.length == 0 && !allowEmpty) {
 			FePackageFailure.fail(f"{self.context()}.{field} must not be empty");
 		}
 		string canonicalRoot = FeCanonicalPath.absolute(root);
@@ -873,7 +870,7 @@ class FeManifestBlock {
 		string sourceRoot = PathTools.join(root, "src");
 		bool hasSourceRoot = FileSystem.isDir(sourceRoot);
 		int index = 0;
-		while (index < modules.len) {
+		while (index < modules.length) {
 			string module = modules.get(index);
 			if (!self.moduleName(module)) {
 				FePackageFailure.fail(f"{self.context()}.{field} contains invalid module '{module}'");
@@ -887,7 +884,7 @@ class FeManifestBlock {
 			}
 			string canonical = FeCanonicalPath.absolute(selected);
 			string compared = Platform.isWindows() ? canonical.toLower() : canonical;
-			if (!compared.equals(comparedRoot) && !compared.startsWith(comparedPrefix)) {
+			if (compared != comparedRoot && !compared.startsWith(comparedPrefix)) {
 				FePackageFailure.fail(f"{self.context()}.{field} module '{module}' escapes " + f"package root '{canonicalRoot}'");
 			}
 			result.push(canonical);
@@ -907,7 +904,7 @@ class FeManifestBlock {
 		string comparedRoot = Platform.isWindows() ? canonicalRoot.toLower() : canonicalRoot;
 		string comparedCandidate = Platform.isWindows() ? candidate.toLower() : candidate;
 		string comparedPrefix = Platform.isWindows() ? prefix.toLower() : prefix;
-		if (!comparedCandidate.equals(comparedRoot) && !comparedCandidate.startsWith(comparedPrefix)) {
+		if (comparedCandidate != comparedRoot && !comparedCandidate.startsWith(comparedPrefix)) {
 			FePackageFailure.fail(f"{self.context()}.{key} escapes package root '{canonicalRoot}'");
 		}
 		bool present = false;
@@ -923,7 +920,7 @@ class FeManifestBlock {
 	private void validateFields() {
 		Vector<string> keys = self.fields.keys();
 		int keyIndex = 0;
-		while (keyIndex < keys.len) {
+		while (keyIndex < keys.length) {
 			if (!self.allowedField(keys.get(keyIndex))) {
 				FePackageFailure.fail(f"{self.context()} contains unexpected field " + f"'{keys.get(keyIndex)}'");
 			}
@@ -933,12 +930,12 @@ class FeManifestBlock {
 
 	private void validateLanguage(string language, string standard) {
 		bool valid = false;
-		if (language.equals("c") || language.equals("objective-c")) { valid = standard.equals("c11"); }
-		else if (language.equals("c++") || language.equals("objective-c++")) { valid = standard.equals("c++17") || standard.equals("c++20"); }
+		if (language == "c" || language == "objective-c") { valid = standard == "c11"; }
+		else if (language == "c++" || language == "objective-c++") { valid = standard == "c++17" || standard == "c++20"; }
 		if (!valid) { FePackageFailure.fail(f"{self.context()} has unsupported language/standard '{language}/{standard}'"); }
 	}
 
-	public bool isBinding() { return self.tableName.equals("native.bindings"); }
+	public bool isBinding() { return self.tableName == "native.bindings"; }
 
 	public bool isProvider() { return self.tableName == "package.providers"; }
 
@@ -955,12 +952,12 @@ class FeManifestBlock {
 
 	private bool nativeSymbol(string symbol, string language) {
 		if ((language == "objective-c" || language == "objective-c++") && (symbol.startsWith("+[") || symbol.startsWith("-[")) && symbol.endsWith("]")) {
-			var parts = Strings.split(symbol.substring(2, symbol.length() - 3), " ");
-			if (parts.len != 2 || !self.identifier(parts.get(0))) { return false; }
+			var parts = Strings.split(symbol.substring(2, symbol.length - 3), " ");
+			if (parts.length != 2 || !self.identifier(parts.get(0))) { return false; }
 			string selector = parts.get(1);
 			if (self.identifier(selector)) { return true; }
 			if (!selector.endsWith(":")) { return false; }
-			for label in Strings.split(selector.substring(0, selector.length() - 1), ":") { if (!self.identifier(label)) { return false; } }
+			for label in Strings.split(selector.substring(0, selector.length - 1), ":") { if (!self.identifier(label)) { return false; } }
 			return true;
 		}
 		for component in Strings.split(symbol, "::") { if (!self.identifier(component)) { return false; } }
@@ -971,9 +968,9 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("callbacks.")) { continue; }
 			var parts = Strings.split(key, ".");
-			if ((parts.len == 5 || parts.len == 6) && (parts.get(3) == "method-names" || parts.get(3) == "super-admission") && binding.symbols.contains(parts.get(1)) && self.identifier(parts.get(2))) { continue; }
-			if (parts.len == 5 && parts.get(3) == "operations" && self.identifier(parts.get(4)) && binding.symbols.contains(parts.get(1)) && self.identifier(parts.get(2))) { continue; }
-			if (parts.len != 4 || !binding.symbols.contains(parts.get(1)) || !self.identifier(parts.get(2))) { FePackageFailure.fail("callbacks must name selected function.parameter pairs"); }
+			if ((parts.length == 5 || parts.length == 6) && (parts.get(3) == "method-names" || parts.get(3) == "super-admission") && binding.symbols.contains(parts.get(1)) && self.identifier(parts.get(2))) { continue; }
+			if (parts.length == 5 && parts.get(3) == "operations" && self.identifier(parts.get(4)) && binding.symbols.contains(parts.get(1)) && self.identifier(parts.get(2))) { continue; }
+			if (parts.length != 4 || !binding.symbols.contains(parts.get(1)) || !self.identifier(parts.get(2))) { FePackageFailure.fail("callbacks must name selected function.parameter pairs"); }
 			string field = parts.get(3);
 			if (field != "context" && field != "context-index" && field != "interface" && field != "lifetime" && field != "failure" && field != "executor" && field != "unregister" && field != "activation-failure" && field != "cancellation" && field != "methods" && field != "method-names" && field != "super-admission" && field != "slot-getter" && field != "action-setter" && field != "action-getter" && field != "action-parameter" && field != "owned-arguments" && field != "field" && field != "name" && field != "record" && field != "size" && field != "owner" && field != "invocation" && field != "scope" && field != "registration-status" && field != "unregister-status" && field != "captured-handles" && field != "terminal" && field != "superclass" && field != "overrides") { FePackageFailure.fail(f"unexpected callback field '{field}'"); }
 			self.rememberInventoryName("callbackNames", parts.get(1) + "." + parts.get(2));
@@ -981,7 +978,7 @@ class FeManifestBlock {
 		if (!self.hasInventory("callbackNames")) { return; }
 		for name in self.inventoryNames("callbackNames") {
 			var parts = Strings.split(name, ".");
-			if (parts.len != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("callbacks must name selected function.parameter pairs"); }
+			if (parts.length != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("callbacks must name selected function.parameter pairs"); }
 			string prefix = "callbacks." + name + ".";
 			bool hasContext = self.fields.has(prefix + "context") || self.fields.has(prefix + "context-index") || binding.language == "c";
 			Vector<string> contexts = [];
@@ -1057,11 +1054,11 @@ class FeManifestBlock {
 			if (hasContext) {
 				if (raw.startsWith("[")) { contextIndices = self.indexArray(prefix + "context-index"); }
 				else {
-					if (raw.isEmpty() || raw.length() > 9) { FePackageFailure.fail("callback context-index must be a nonnegative native parameter index"); }
+					if (raw.isEmpty() || raw.length > 9) { FePackageFailure.fail("callback context-index must be a nonnegative native parameter index"); }
 					for character in raw { if (character < '0' || character > '9') { FePackageFailure.fail("callback context-index must be a nonnegative native parameter index"); } }
 					contextIndices.push(Strings.toInt(raw));
 				}
-				if (contexts.len == 0 || contexts.len != contextIndices.len) { FePackageFailure.fail("context/context-index require equally sized nonempty distinct slots"); }
+				if (contexts.length == 0 || contexts.length != contextIndices.length) { FePackageFailure.fail("context/context-index require equally sized nonempty distinct slots"); }
 			}
 			var callback = FeNativeCallbackBinding(name, contexts, contextIndices, interfaceName, lifetime, unregister, activationFailure);
 			callback.realtime = realtime;
@@ -1071,7 +1068,7 @@ class FeManifestBlock {
 				if (!self.identifier(callback.field) || binding.language != "c" || (lifetime != "one-shot" && realtime == null)) { FePackageFailure.fail("callback field requires a C one-shot callback and a field identifier"); }
 			}
 			bool storedC = lifetime == "stored" && binding.language == "c" && realtime == null;
-			if (contextIndices.len > 1 && callback.field.isEmpty() && !storedC) { FePackageFailure.fail("multiple context slots require a callback field"); }
+			if (contextIndices.length > 1 && callback.field.isEmpty() && !storedC) { FePackageFailure.fail("multiple context slots require a callback field"); }
 			bool registrationFacts = self.fields.has(prefix + "registration-status") || self.fields.has(prefix + "unregister-status");
 			if (registrationFacts && !storedC) { FePackageFailure.fail("registration and unregister facts require a stored C registration"); }
 			if (self.fields.has(prefix + "captured-handles") && !storedC && !controlAction) { FePackageFailure.fail("captured-handles requires a stored C registration or control action"); }
@@ -1080,7 +1077,7 @@ class FeManifestBlock {
 				if (self.fields.has(prefix + "registration-status")) { callback.registrationStatus = self.requiredText(prefix + "registration-status"); }
 				if (self.fields.has(prefix + "unregister-status")) { callback.unregisterStatus = self.requiredText(prefix + "unregister-status"); }
 				if ((!callback.registrationStatus.isEmpty() && !statuses.contains(callback.registrationStatus)) || (!callback.unregisterStatus.isEmpty() && !statuses.contains(callback.unregisterStatus))) { FePackageFailure.fail("callback statuses require nonzero, positive, nonnegative or zero"); }
-				if (contexts.len == 0) { FePackageFailure.fail("a stored C registration requires its context slots"); }
+				if (contexts.length == 0) { FePackageFailure.fail("a stored C registration requires its context slots"); }
 			}
 			if (storedC || controlAction) {
 				callback.capturedHandles = self.stringArray(prefix + "captured-handles");
@@ -1104,7 +1101,7 @@ class FeManifestBlock {
 					callback.superclass = self.requiredText(prefix + "superclass");
 					if (self.fields.has(prefix + "overrides")) {
 						callback.overrides = self.stringArray(prefix + "overrides");
-						if (callback.overrides.len == 0) { FePackageFailure.fail("callback overrides must name selected native methods"); }
+						if (callback.overrides.length == 0) { FePackageFailure.fail("callback overrides must name selected native methods"); }
 						for method in callback.overrides {
 							if (!binding.symbols.contains(method)) { FePackageFailure.fail("callback overrides must name selected native methods"); }
 							if (overridden.has(method)) { FePackageFailure.fail("callback overrides contains a duplicate value"); }
@@ -1114,7 +1111,7 @@ class FeManifestBlock {
 				}
 				callback.methods = self.stringArray(prefix + "methods");
 				/* A subclass adapter may answer only superclass methods. */
-				if (callback.methods.len == 0 && (!subclass || callback.overrides.len == 0)) { FePackageFailure.fail("instantiated methods must name selected native methods"); }
+				if (callback.methods.length == 0 && (!subclass || callback.overrides.length == 0)) { FePackageFailure.fail("instantiated methods must name selected native methods"); }
 				Map<string, bool> seen = {};
 				for method in callback.methods {
 					if (!binding.symbols.contains(method)) { FePackageFailure.fail("instantiated methods must name selected native methods"); }
@@ -1140,7 +1137,7 @@ class FeManifestBlock {
 					if (self.fields.has(prefix + "methods") || !binding.symbols.contains(callback.actionSetter) || !binding.symbols.contains(callback.actionGetter)) { FePackageFailure.fail("actions require selected action-setter/action-getter and no methods"); }
 				} else {
 					callback.methods = self.stringArray(prefix + "methods");
-					if (callback.methods.len == 0) { FePackageFailure.fail("delegate methods must name selected native methods"); }
+					if (callback.methods.length == 0) { FePackageFailure.fail("delegate methods must name selected native methods"); }
 					for method in callback.methods { if (!binding.symbols.contains(method)) { FePackageFailure.fail("delegate methods must name selected native methods"); } }
 				}
 				callback.slotGetter = self.requiredText(prefix + "slot-getter");
@@ -1151,7 +1148,7 @@ class FeManifestBlock {
 			self.finishCallbackSuper(binding, callback, name);
 			binding.callbacks.put(name, callback);
 		}
-		if (binding.callbacks.len > 0 && binding.language != "c" && binding.language != "objective-c") { FePackageFailure.fail("callback mappings currently require C or Objective-C"); }
+		if (binding.callbacks.length > 0 && binding.language != "c" && binding.language != "objective-c") { FePackageFailure.fail("callback mappings currently require C or Objective-C"); }
 	}
 
 	/* Inline maps here have two known levels: selected selector and its hooks.
@@ -1159,14 +1156,14 @@ class FeManifestBlock {
 	private Map<string, string> callbackInlineTable(string raw) {
 		string value = raw.trim();
 		if (!value.startsWith("{") || !value.endsWith("}")) { FePackageFailure.fail("super-admission requires a method table"); }
-		string body = value.substring(1, value.length() - 2).trim();
+		string body = value.substring(1, value.length - 2).trim();
 		Map<string, string> fields = {};
 		while (!body.isEmpty()) {
 			int depth = 0;
 			char quote = (char)0;
 			bool escaped = false;
 			int comma = -1;
-			for index in range(body.length()) {
+			for index in range(body.length) {
 				char c = body[index];
 				if (quote != (char)0) {
 					if (!escaped && c == quote) { quote = (char)0; }
@@ -1185,8 +1182,8 @@ class FeManifestBlock {
 			if (separator < 0) { FePackageFailure.fail("super-admission requires named hooks"); }
 			string name = TOML.unquote(entry.substring(0, separator).trim());
 			if (name.isEmpty() || fields.has(name)) { FePackageFailure.fail("super-admission contains duplicate or empty names"); }
-			fields.put(name, entry.substring(separator + 1, entry.length() - separator - 1).trim());
-			body = comma < 0 ? "" : body.substring(comma + 1, body.length() - comma - 1).trim();
+			fields.put(name, entry.substring(separator + 1, entry.length - separator - 1).trim());
+			body = comma < 0 ? "" : body.substring(comma + 1, body.length - comma - 1).trim();
 			if (comma >= 0 && body.isEmpty()) { FePackageFailure.fail("super-admission inline table has a trailing comma"); }
 		}
 		return fields;
@@ -1216,35 +1213,35 @@ class FeManifestBlock {
 		string tablePrefix = name + ".";
 		if (self.hasInventory("callbackSuperHookTables")) {
 			for key in self.inventoryNames("callbackSuperHookTables") {
-				if (key.startsWith(tablePrefix)) { entries.put(key.substring(tablePrefix.length(), key.length() - tablePrefix.length()), {}); }
+				if (key.startsWith(tablePrefix)) { entries.put(key.substring(tablePrefix.length, key.length - tablePrefix.length), {}); }
 			}
 		}
 		for key in self.fields.keys() {
 			if (!key.startsWith(prefix + ".")) { continue; }
 			if (self.fields.has(prefix)) { FePackageFailure.fail("super-admission table is duplicated"); }
 			present = true;
-			var path = Strings.split(key.substring(prefix.length() + 1, key.length() - prefix.length() - 1), ".");
-			if (path.len == 1) {
+			var path = Strings.split(key.substring(prefix.length + 1, key.length - prefix.length - 1), ".");
+			if (path.length == 1) {
 				if (entries.has(path.get(0))) { FePackageFailure.fail("super-admission hook table is duplicated"); }
 				entries.put(path.get(0), self.callbackInlineTable(self.fields.get(key)));
-			} else if (path.len == 2) {
+			} else if (path.length == 2) {
 				if (self.fields.has(prefix + "." + path.get(0))) { FePackageFailure.fail("super-admission hook table is duplicated"); }
 				if (!entries.has(path.get(0))) { entries.put(path.get(0), {}); }
 				entries.get(path.get(0)).put(path.get(1), self.fields.get(key));
 			} else { FePackageFailure.fail("super-admission requires before and after names"); }
 		}
 		if (!present) { return; }
-		if (entries.len == 0) { FePackageFailure.fail("super-admission requires a nonempty method table"); }
+		if (entries.length == 0) { FePackageFailure.fail("super-admission requires a nonempty method table"); }
 		string base = "callbacks." + name + ".";
 		if (binding.language != "objective-c" || callback.lifetime != "instantiated" || !name.endsWith(".self") || callback.scope != "instance") { FePackageFailure.fail("super-admission requires a designated-initializer instance adapter"); }
 		if (!self.fields.has(base + "cancellation") || self.requiredText(base + "cancellation") != "entry-barrier") { FePackageFailure.fail("super-admission requires cancellation entry-barrier"); }
 		if (self.fields.has(base + "methods") || self.fields.has(base + "terminal") || self.fields.has(base + "method-names") || self.hasInventoryName("callbackMethodNameTables", name)) { FePackageFailure.fail("super-admission cannot combine methods, terminal or method-names"); }
-		if (entries.len != callback.overrides.len) { FePackageFailure.fail("super-admission must map every override exactly once"); }
+		if (entries.length != callback.overrides.length) { FePackageFailure.fail("super-admission must map every override exactly once"); }
 		Map<string, bool> names = {};
 		for symbol in entries.keys() {
 			if (!callback.overrides.contains(symbol)) { FePackageFailure.fail("super-admission must map every override exactly once"); }
 			var hooks = entries.get(symbol);
-			if (!hooks.has("before") || !hooks.has("after") || hooks.len != 2 + (hooks.has("refused-result") ? 1 : 0) + (hooks.has("before-arguments") ? 1 : 0)) { FePackageFailure.fail("super-admission requires before and after names"); }
+			if (!hooks.has("before") || !hooks.has("after") || hooks.length != 2 + (hooks.has("refused-result") ? 1 : 0) + (hooks.has("before-arguments") ? 1 : 0)) { FePackageFailure.fail("super-admission requires before and after names"); }
 			if (hooks.has("refused-result")) {
 				string value = hooks.get("refused-result");
 				if (value != "true" && value != "false") { FePackageFailure.fail("super-admission refused-result must be a bool"); }
@@ -1252,14 +1249,14 @@ class FeManifestBlock {
 			}
 			if (hooks.has("before-arguments")) {
 				string value = hooks.get("before-arguments");
-				if (value.length() < 2 || !((value[0] == '"' && value[value.length()-1] == '"') || (value[0] == (char)39 && value[value.length()-1] == (char)39))) { FePackageFailure.fail("super-admission before-arguments must be all or none"); }
+				if (value.length < 2 || !((value[0] == '"' && value[value.length-1] == '"') || (value[0] == (char)39 && value[value.length-1] == (char)39))) { FePackageFailure.fail("super-admission before-arguments must be all or none"); }
 				string mode = TOML.unquote(value);
 				if (mode != "all" && mode != "none") { FePackageFailure.fail("super-admission before-arguments must be all or none"); }
 				callback.superBeforeArguments.put(symbol, mode == "all");
 			}
 			for hook in ["before", "after"] {
 				string value = hooks.get(hook);
-				if (value.length() < 2 || !((value[0] == '"' && value[value.length()-1] == '"') || (value[0] == (char)39 && value[value.length()-1] == (char)39))) { FePackageFailure.fail("super-admission hook names must be strings"); }
+				if (value.length < 2 || !((value[0] == '"' && value[value.length-1] == '"') || (value[0] == (char)39 && value[value.length-1] == (char)39))) { FePackageFailure.fail("super-admission hook names must be strings"); }
 				string projected = TOML.unquote(value);
 				if (!self.identifier(projected)) { FePackageFailure.fail("super-admission hook names must be identifiers"); }
 				if (names.has(projected)) { FePackageFailure.fail("super-admission hook names must be distinct"); }
@@ -1282,32 +1279,32 @@ class FeManifestBlock {
 		bool table = self.hasInventoryName("callbackMethodNameTables", name);
 		for key in self.fields.keys() { if (key.startsWith(prefix + ".")) { table = true; } }
 		if (!table && !self.fields.has(prefix)) { return; }
-		if (binding.language != "objective-c" || (callback.methods.len == 0 && callback.overrides.len == 0)) { FePackageFailure.fail("callback method-names requires Objective-C methods or overrides"); }
+		if (binding.language != "objective-c" || (callback.methods.length == 0 && callback.overrides.length == 0)) { FePackageFailure.fail("callback method-names requires Objective-C methods or overrides"); }
 		if (self.fields.has(prefix)) {
 			if (table) { FePackageFailure.fail("callback method-names table is duplicated"); }
 			string raw = self.fields.get(prefix).trim();
 			if (!raw.startsWith("{") || !raw.endsWith("}")) { FePackageFailure.fail("callback method-names must be a table"); }
-			string body = raw.substring(1, raw.length() - 2).trim();
+			string body = raw.substring(1, raw.length - 2).trim();
 			while (!body.isEmpty()) {
 				int comma = TOML.unquotedPosition(body, ',');
 				string entry = comma < 0 ? body : body.substring(0, comma);
 				int separator = TOML.unquotedPosition(entry, '=');
 				if (separator < 0) { FePackageFailure.fail("callback method-names requires string entries"); }
 				string key = entry.substring(0, separator).trim();
-				int keyLength = key.length();
+				int keyLength = key.length;
 				if (keyLength < 2 || !((key[0] == '"' && key[keyLength - 1] == '"') || (key[0] == '\'' && key[keyLength - 1] == '\''))) { FePackageFailure.fail("callback method-names requires quoted method symbols"); }
 				string symbol = TOML.unquote(key);
-				string value = entry.substring(separator + 1, entry.length() - separator - 1).trim();
-				int length = value.length();
+				string value = entry.substring(separator + 1, entry.length - separator - 1).trim();
+				int length = value.length;
 				if (length < 2 || !((value[0] == '"' && value[length - 1] == '"') || (value[0] == '\'' && value[length - 1] == '\''))) { FePackageFailure.fail("callback method-names requires string entries"); }
 				self.callbackMethodName(callback, symbol, TOML.unquote(value));
-				body = comma < 0 ? "" : body.substring(comma + 1, body.length() - comma - 1).trim();
+				body = comma < 0 ? "" : body.substring(comma + 1, body.length - comma - 1).trim();
 				if (comma >= 0 && body.isEmpty()) { FePackageFailure.fail("callback method-names inline table has a trailing comma"); }
 			}
 		}
 		for key in self.fields.keys() {
 			if (!key.startsWith(prefix + ".")) { continue; }
-			string symbol = key.substring(prefix.length() + 1, key.length() - prefix.length() - 1);
+			string symbol = key.substring(prefix.length + 1, key.length - prefix.length - 1);
 			self.callbackMethodName(callback, symbol, self.requiredText(key));
 		}
 	}
@@ -1327,13 +1324,13 @@ class FeManifestBlock {
 		string operations = prefix + "operations.";
 		for key in self.fields.keys() {
 			if (!key.startsWith(operations)) { continue; }
-			string method = key.substring(operations.length(), key.length() - operations.length());
+			string method = key.substring(operations.length, key.length - operations.length);
 			string parameter = self.requiredText(key);
 			var parts = Strings.split(parameter, ".");
-			if (!self.identifier(method) || parts.len != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("callback operations requires named selected function.parameter pairs"); }
+			if (!self.identifier(method) || parts.length != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("callback operations requires named selected function.parameter pairs"); }
 			result.operations.put(method, parameter);
 		}
-		if (result.operations.len == 0) { FePackageFailure.fail("callback operations requires named selected function.parameter pairs"); }
+		if (result.operations.length == 0) { FePackageFailure.fail("callback operations requires named selected function.parameter pairs"); }
 		return result;
 	}
 
@@ -1341,7 +1338,7 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("string-views.")) { continue; }
 			var parts = Strings.split(key, ".");
-			if (parts.len != 3 || !self.identifier(parts.get(1)) || !binding.symbols.contains(parts.get(1)) || binding.language != "c") { FePackageFailure.fail("string-views must map selected C records to text facts"); }
+			if (parts.length != 3 || !self.identifier(parts.get(1)) || !binding.symbols.contains(parts.get(1)) || binding.language != "c") { FePackageFailure.fail("string-views must map selected C records to text facts"); }
 			string field = parts.get(2);
 			if (field != "data" && field != "length" && field != "null-length") { FePackageFailure.fail("unexpected string-view field"); }
 			self.rememberInventoryName("stringViewNames", parts.get(1));
@@ -1365,12 +1362,12 @@ class FeManifestBlock {
 			var parts = Strings.split(key, ".");
 			// `function.selector` binds an opcode constant; a bare `function`
 			// fixes one tail for every call and keeps the selector visible.
-			if (parts.len == 3) {
+			if (parts.length == 3) {
 				if (parts.get(2) != "arguments") { extraFields.put(parts.get(1), true); }
 				self.rememberInventoryName("variadicCallNames", parts.get(1));
 				continue;
 			}
-			if (parts.len != 4 || !["value", "arguments"].contains(parts.get(3))) { FePackageFailure.fail("variadic-calls requires value and arguments"); }
+			if (parts.length != 4 || !["value", "arguments"].contains(parts.get(3))) { FePackageFailure.fail("variadic-calls requires value and arguments"); }
 			self.rememberInventoryName("variadicCallNames", parts.get(1) + "." + parts.get(2));
 		}
 		Map<string, bool> functions = {};
@@ -1379,19 +1376,19 @@ class FeManifestBlock {
 		if (!self.hasInventory("variadicCallNames")) { return; }
 		for name in self.inventoryNames("variadicCallNames") {
 			var parts = Strings.split(name, ".");
-			bool whole = parts.len == 1;
+			bool whole = parts.length == 1;
 			string prefix = "variadic-calls." + name + ".";
 			if (whole) {
 				if (binding.language != "c" || !binding.symbols.contains(name)) { FePackageFailure.fail("variadic-calls must name selected functions"); }
 				if (extraFields.has(name) || !self.fields.has(prefix + "arguments")) { FePackageFailure.fail("variadic-calls requires only arguments for a whole function"); }
-			} else if (binding.language != "c" || parts.len > 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("variadic-calls requires selected C function.parameter paths"); }
+			} else if (binding.language != "c" || parts.length > 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("variadic-calls requires selected C function.parameter paths"); }
 			string value = whole ? "" : self.requiredText(prefix + "value");
 			Vector<string> arguments = self.stringArray(prefix + "arguments", true);
 			if (!whole && !binding.symbols.contains(value)) { FePackageFailure.fail("variadic-calls value must name a selected SDK constant"); }
-			if (arguments.len == 0) { FePackageFailure.fail("variadic-calls arguments must be a nonempty native scalar type list"); }
+			if (arguments.length == 0) { FePackageFailure.fail("variadic-calls arguments must be a nonempty native scalar type list"); }
 			for argument in arguments {
-				string pointee = argument.endsWith("*") ? argument.substring(0, argument.length() - 1) : "";
-				if (pointee.startsWith("const ")) { pointee = pointee.substring(6, pointee.length() - 6); }
+				string pointee = argument.endsWith("*") ? argument.substring(0, argument.length - 1) : "";
+				if (pointee.startsWith("const ")) { pointee = pointee.substring(6, pointee.length - 6); }
 				if (!promoted.contains(argument) && !pointees.contains(pointee)) { FePackageFailure.fail("variadic-calls requires promoted scalars or scalar pointers"); }
 			}
 			if (functions.has(parts.get(0))) { FePackageFailure.fail("variadic-calls selects exactly one shape per function"); }
@@ -1404,18 +1401,18 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("owned-outputs.")) { continue; }
 			var parts = Strings.split(key, ".");
-			string field = parts.get(parts.len - 1);
+			string field = parts.get(parts.length - 1);
 			/* A dispatched COM method's output is named "<R>.<method>.<parameter>". */
-			if ((parts.len != 4 && parts.len != 5) || !["result", "resource", "size", "name", "status"].contains(field)) { FePackageFailure.fail("owned-outputs requires only a result class; adoption is unconditional"); }
-			self.rememberInventoryName("ownedOutputNames", key.substring(14, key.length() - 15 - field.length()));
+			if ((parts.length != 4 && parts.length != 5) || !["result", "resource", "size", "name", "status"].contains(field)) { FePackageFailure.fail("owned-outputs requires only a result class; adoption is unconditional"); }
+			self.rememberInventoryName("ownedOutputNames", key.substring(14, key.length - 15 - field.length));
 		}
 		Map<string, bool> functions = {};
 		Map<string, bool> results = {};
 		if (!self.hasInventory("ownedOutputNames")) { return; }
 		for name in self.inventoryNames("ownedOutputNames") {
 			var parts = Strings.split(name, ".");
-			bool dispatched = parts.len == 3 && self.identifier(parts.get(2)) && self.dispatchedMethod(binding, parts.get(0) + "." + parts.get(1));
-			if (!dispatched && (parts.len != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1)))) { FePackageFailure.fail("owned-outputs must name selected function.parameter paths"); }
+			bool dispatched = parts.length == 3 && self.identifier(parts.get(2)) && self.dispatchedMethod(binding, parts.get(0) + "." + parts.get(1));
+			if (!dispatched && (parts.length != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1)))) { FePackageFailure.fail("owned-outputs must name selected function.parameter paths"); }
 			string method = dispatched ? parts.get(0) + "." + parts.get(1) : parts.get(0);
 			string result = self.requiredText("owned-outputs." + name + ".result");
 			if (!self.identifier(result)) { FePackageFailure.fail("owned-outputs result must be an identifier"); }
@@ -1439,7 +1436,7 @@ class FeManifestBlock {
 			if (binding.symbols.contains(alias) || results.has(alias) || aliases.has(alias) || size == Strings.split(name, ".").get(1)) { FePackageFailure.fail("erased owned-outputs requires distinct alias, result and output parameters"); }
 			aliases.put(alias, true); binding.ownedOutputResources.put(name, FeNativeResourceOutputBinding(resource, size, alias));
 		}
-		if (self.inventoryCount("ownedOutputNames") > 0 && (binding.language != "c" || binding.resources.len == 0)) { FePackageFailure.fail("owned-outputs requires declared C resources"); }
+		if (self.inventoryCount("ownedOutputNames") > 0 && (binding.language != "c" || binding.resources.length == 0)) { FePackageFailure.fail("owned-outputs requires declared C resources"); }
 	}
 
 	private void finishRecordSnapshots(FeNativeBinding binding) {
@@ -1449,18 +1446,18 @@ class FeManifestBlock {
 		if (self.hasInventory("recordSnapshotNames")) {
 			for table in self.inventoryNames("recordSnapshotNames") {
 				var parts = Strings.split(table, ".");
-				if (parts.len > 2 || (parts.len == 2 && !["fields", "byte-plane", "guard", "strings", "byte-span"].contains(parts.get(1)))) { FePackageFailure.fail("invalid record-snapshots table"); }
+				if (parts.length > 2 || (parts.length == 2 && !["fields", "byte-plane", "guard", "strings", "byte-span"].contains(parts.get(1)))) { FePackageFailure.fail("invalid record-snapshots table"); }
 				results.put(parts.get(0), true);
 			}
 		}
 		for key in self.fields.keys() {
 			if (!key.startsWith("record-snapshots.")) { continue; }
 			var parts = Strings.split(key, ".");
-			bool scalar = parts.len == 3 && ["owner", "name", "fields", "strings", "guard", "byte-span"].contains(parts.get(2));
-			bool field = parts.len == 4 && ["fields", "strings"].contains(parts.get(2)) && self.identifier(parts.get(3));
-			bool plane = parts.len == 4 && parts.get(2) == "byte-plane" && ["field", "pointer", "width", "rows", "pitch"].contains(parts.get(3));
-			bool guard = parts.len == 4 && parts.get(2) == "guard" && ["field", "equals"].contains(parts.get(3));
-			bool span = parts.len == 4 && parts.get(2) == "byte-span" && ["field", "pointer", "length"].contains(parts.get(3));
+			bool scalar = parts.length == 3 && ["owner", "name", "fields", "strings", "guard", "byte-span"].contains(parts.get(2));
+			bool field = parts.length == 4 && ["fields", "strings"].contains(parts.get(2)) && self.identifier(parts.get(3));
+			bool plane = parts.length == 4 && parts.get(2) == "byte-plane" && ["field", "pointer", "width", "rows", "pitch"].contains(parts.get(3));
+			bool guard = parts.length == 4 && parts.get(2) == "guard" && ["field", "equals"].contains(parts.get(3));
+			bool span = parts.length == 4 && parts.get(2) == "byte-span" && ["field", "pointer", "length"].contains(parts.get(3));
 			if ((!scalar && !field && !plane && !guard && !span) || !self.identifier(parts.get(1))) { FePackageFailure.fail("invalid record-snapshots field"); }
 			results.put(parts.get(1), true);
 		}
@@ -1480,13 +1477,13 @@ class FeManifestBlock {
 				declaredFields = true;
 				string raw = self.fields.get(prefix + "fields").trim();
 				if (!raw.startsWith("{") || !raw.endsWith("}")) { FePackageFailure.fail("record-snapshots fields requires a table"); }
-				string body = raw.substring(1, raw.length() - 2).trim();
+				string body = raw.substring(1, raw.length - 2).trim();
 				if (!body.isEmpty()) {
 					for part in Strings.split(body, ",") {
 						string alias = TOML.key(part);
 						int separator = part.indexOf("=");
-						string value = separator < 0 ? "" : part.substring(separator + 1, part.length() - separator - 1).trim();
-						int length = value.length();
+						string value = separator < 0 ? "" : part.substring(separator + 1, part.length - separator - 1).trim();
+						int length = value.length;
 						if (length < 2 || !((value[0] == '"' && value[length - 1] == '"') || (value[0] == '\'' && value[length - 1] == '\''))) { FePackageFailure.fail("record-snapshots field paths must be TOML strings"); }
 						string path = TOML.value(part);
 						if (!self.identifier(alias) || snapshot.fields.has(alias) || !self.moduleName(path)) { FePackageFailure.fail("record-snapshots requires distinct scalar aliases and dotted SDK paths"); }
@@ -1497,7 +1494,7 @@ class FeManifestBlock {
 			for key in self.fields.keys() {
 				if (!key.startsWith(prefix + "fields.")) { continue; }
 				declaredFields = true;
-				string alias = key.substring(prefix.length() + 7, key.length() - prefix.length() - 7);
+				string alias = key.substring(prefix.length + 7, key.length - prefix.length - 7);
 				string path = self.requiredText(key);
 				if (!self.identifier(alias) || snapshot.fields.has(alias) || !self.moduleName(path)) { FePackageFailure.fail("record-snapshots requires distinct scalar aliases and dotted SDK paths"); }
 				snapshot.fields.put(alias, path);
@@ -1506,28 +1503,28 @@ class FeManifestBlock {
 			snapshot.strings = self.snapshotTable(result, "strings");
 			for alias in snapshot.strings.keys() { if (!self.identifier(alias) || snapshot.fields.has(alias) || !self.moduleName(snapshot.strings.get(alias))) { FePackageFailure.fail("record-snapshots strings requires distinct aliases and SDK paths"); } }
 			var guard = self.snapshotTable(result, "guard");
-			if (guard.len > 0 || self.hasInventoryName("recordSnapshotNames", result + ".guard") || self.fields.has(prefix + "guard")) {
-				if (guard.len != 2 || !guard.has("field") || !guard.has("equals")) { FePackageFailure.fail("record-snapshots guard requires field and equals"); }
+			if (guard.length > 0 || self.hasInventoryName("recordSnapshotNames", result + ".guard") || self.fields.has(prefix + "guard")) {
+				if (guard.length != 2 || !guard.has("field") || !guard.has("equals")) { FePackageFailure.fail("record-snapshots guard requires field and equals"); }
 				if (!self.moduleName(guard.get("field")) || !binding.symbols.contains(guard.get("equals"))) { FePackageFailure.fail("record-snapshots guard requires an SDK path and selected constant"); }
 				snapshot.guard.push(guard.get("field")); snapshot.guard.push(guard.get("equals"));
 			}
 			var span = self.snapshotTable(result, "byte-span");
-			if (span.len > 0 || self.hasInventoryName("recordSnapshotNames", result + ".byte-span") || self.fields.has(prefix + "byte-span")) {
-				if (span.len != 3 || !span.has("field") || !span.has("pointer") || !span.has("length")) { FePackageFailure.fail("record-snapshots byte-span requires field, pointer and length"); }
+			if (span.length > 0 || self.hasInventoryName("recordSnapshotNames", result + ".byte-span") || self.fields.has(prefix + "byte-span")) {
+				if (span.length != 3 || !span.has("field") || !span.has("pointer") || !span.has("length")) { FePackageFailure.fail("record-snapshots byte-span requires field, pointer and length"); }
 				if (!self.identifier(span.get("field")) || snapshot.fields.has(span.get("field")) || snapshot.strings.has(span.get("field")) || !self.moduleName(span.get("pointer")) || !self.moduleName(span.get("length"))) { FePackageFailure.fail("record-snapshots byte-span requires a distinct byte field and SDK paths"); }
 				for field in ["field", "pointer", "length"] { snapshot.byteSpan.push(span.get(field)); }
 			}
 			bool plane = self.hasInventoryName("recordSnapshotNames", result + ".byte-plane");
 			for key in self.fields.keys() { if (key.startsWith(prefix + "byte-plane.")) { plane = true; } }
 			if (plane) {
-				if (snapshot.byteSpan.len > 0) { FePackageFailure.fail("record-snapshots cannot combine byte-span and byte-plane"); }
+				if (snapshot.byteSpan.length > 0) { FePackageFailure.fail("record-snapshots cannot combine byte-span and byte-plane"); }
 				for field in ["field", "pointer", "width", "rows", "pitch"] {
 					string value = self.requiredText(prefix + "byte-plane." + field);
 					if ((field == "field" && (!self.identifier(value) || snapshot.fields.has(value) || snapshot.strings.has(value))) || (field != "field" && !self.moduleName(value))) { FePackageFailure.fail("record-snapshots requires a distinct byte field and dotted SDK paths"); }
 					snapshot.bytePlane.push(value);
 				}
 			}
-			if (snapshot.fields.len == 0 && !plane && snapshot.strings.len == 0 && snapshot.byteSpan.len == 0) { FePackageFailure.fail("record-snapshots requires copied fields"); }
+			if (snapshot.fields.length == 0 && !plane && snapshot.strings.length == 0 && snapshot.byteSpan.length == 0) { FePackageFailure.fail("record-snapshots requires copied fields"); }
 			names.put(result, true); names.put(snapshot.name, true);
 			binding.recordSnapshots.push(snapshot);
 		}
@@ -1540,12 +1537,12 @@ class FeManifestBlock {
 			if (self.hasInventoryName("recordSnapshotNames", result + "." + table)) { FePackageFailure.fail("record-snapshots table is duplicated"); }
 			string raw = self.fields.get(prefix).trim();
 			if (!raw.startsWith("{") || !raw.endsWith("}")) { FePackageFailure.fail("record-snapshots requires TOML tables"); }
-			string body = raw.substring(1, raw.length() - 2).trim();
+			string body = raw.substring(1, raw.length - 2).trim();
 			if (!body.isEmpty()) {
 				for part in Strings.split(body, ",") {
 					string alias = TOML.key(part); int separator = part.indexOf("=");
-					string value = separator < 0 ? "" : part.substring(separator + 1, part.length() - separator - 1).trim();
-					int length = value.length();
+					string value = separator < 0 ? "" : part.substring(separator + 1, part.length - separator - 1).trim();
+					int length = value.length;
 					if (length < 2 || !((value[0] == '"' && value[length - 1] == '"') || (value[0] == '\'' && value[length - 1] == '\'')) || values.has(alias)) { FePackageFailure.fail("record-snapshots values must be distinct TOML strings"); }
 					values.put(alias, TOML.value(part));
 				}
@@ -1553,7 +1550,7 @@ class FeManifestBlock {
 		}
 		for key in self.fields.keys() {
 			if (!key.startsWith(prefix + ".")) { continue; }
-			string alias = key.substring(prefix.length() + 1, key.length() - prefix.length() - 1);
+			string alias = key.substring(prefix.length + 1, key.length - prefix.length - 1);
 			if (values.has(alias)) { FePackageFailure.fail("record-snapshots values are duplicated"); }
 			values.put(alias, self.requiredText(key));
 		}
@@ -1564,7 +1561,7 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("copied-results.")) { continue; }
 			var parts = Strings.split(key, ".");
-			if (parts.len != 3 || !["kind", "owner", "lifetime", "length-function", "length-arguments", "length-preserves-result"].contains(parts.get(2))) { FePackageFailure.fail("invalid copied-results field"); }
+			if (parts.length != 3 || !["kind", "owner", "lifetime", "length-function", "length-arguments", "length-preserves-result"].contains(parts.get(2))) { FePackageFailure.fail("invalid copied-results field"); }
 			self.rememberInventoryName("copiedResultNames", parts.get(1));
 		}
 		if (!self.hasInventory("copiedResultNames")) { return; }
@@ -1573,7 +1570,7 @@ class FeManifestBlock {
 			if (binding.language == "c++") {
 				for resource in binding.resources.keys() {
 					for selected in binding.resources.get(resource).methods {
-						string method = selected.endsWith("()") ? selected.substring(0, selected.length() - 2) : selected;
+						string method = selected.endsWith("()") ? selected.substring(0, selected.length - 2) : selected;
 						if (name == resource + "::" + method) { cppMethod = true; }
 					}
 				}
@@ -1602,14 +1599,14 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("output-offsets.")) { continue; }
 			var parts = Strings.split(key, ".");
-			if (parts.len != 4 || !["input", "length", "field"].contains(parts.get(3))) { FePackageFailure.fail("output-offsets requires input, length, and field"); }
+			if (parts.length != 4 || !["input", "length", "field"].contains(parts.get(3))) { FePackageFailure.fail("output-offsets requires input, length, and field"); }
 			self.rememberInventoryName("outputOffsetNames", parts.get(1) + "." + parts.get(2));
 		}
 		Map<string, bool> functions = {};
 		if (!self.hasInventory("outputOffsetNames")) { return; }
 		for name in self.inventoryNames("outputOffsetNames") {
 			var parts = Strings.split(name, ".");
-			if (parts.len != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("output-offsets must name selected function.parameter paths"); }
+			if (parts.length != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("output-offsets must name selected function.parameter paths"); }
 			string prefix = "output-offsets." + name + ".";
 			if (!self.fields.has(prefix + "input") || !self.fields.has(prefix + "length") || !self.fields.has(prefix + "field")) { FePackageFailure.fail("output-offsets requires input, length, and field"); }
 			string input = self.requiredText(prefix + "input");
@@ -1634,7 +1631,7 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("unmanaged-handles.")) { continue; }
 			var parts = Strings.split(key, ".");
-			if (parts.len != 3 || parts.get(2) != "release") { FePackageFailure.fail(f"{self.context()}.{key} is not an unmanaged-handles field"); }
+			if (parts.length != 3 || parts.get(2) != "release") { FePackageFailure.fail(f"{self.context()}.{key} is not an unmanaged-handles field"); }
 			string handle = parts.get(1);
 			string releaseName = self.requiredText(key);
 			if (!binding.symbols.contains(handle) || binding.resources.has(handle) || !binding.symbols.contains(releaseName) || releaseName == handle) {
@@ -1647,7 +1644,7 @@ class FeManifestBlock {
 				if (!binding.unmanagedHandles.has(name)) { FePackageFailure.fail(f"{self.context()}.unmanaged-handles.{name} must declare its release"); }
 			}
 		}
-		if (binding.unmanagedHandles.len > 0 && binding.language != "c") { FePackageFailure.fail(f"{self.context()}.unmanaged-handles requires a C binding"); }
+		if (binding.unmanagedHandles.length > 0 && binding.language != "c") { FePackageFailure.fail(f"{self.context()}.unmanaged-handles requires a C binding"); }
 		for handle in binding.unmanagedHandles.keys() {
 			string releaseName = binding.unmanagedHandles.get(handle);
 			if (binding.ownedResults.contains(releaseName)) { FePackageFailure.fail("resource lifetime operations are reserved"); }
@@ -1661,12 +1658,12 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("resources.")) { continue; }
 			var parts = Strings.split(key, ".");
-			if (parts.len >= 4 && (parts.get(2) == "table" || parts.get(2) == "dispatch")) {
+			if (parts.length >= 4 && (parts.get(2) == "table" || parts.get(2) == "dispatch")) {
 				if (binding.language == "c++" || !self.identifier(parts.get(1)) || !binding.symbols.contains(parts.get(1))) { FePackageFailure.fail("callback tables require a selected C resource"); }
 				self.rememberInventoryName("resourceNames", parts.get(1));
 				continue;
 			}
-			if (parts.len != 3 || !(binding.language == "c++" ? self.nativeSymbol(parts.get(1), binding.language) : self.identifier(parts.get(1))) || !binding.symbols.contains(parts.get(1))) { FePackageFailure.fail("resources must name selected SDK types"); }
+			if (parts.length != 3 || !(binding.language == "c++" ? self.nativeSymbol(parts.get(1), binding.language) : self.identifier(parts.get(1))) || !binding.symbols.contains(parts.get(1))) { FePackageFailure.fail("resources must name selected SDK types"); }
 			string field = parts.get(2);
 			if (binding.language == "c++") {
 				if (!["name", "ownership", "methods", "constructor", "release", "owner"].contains(field)) { FePackageFailure.fail(f"unexpected C++ resource field '{field}'"); }
@@ -1731,7 +1728,7 @@ class FeManifestBlock {
 		binding.borrowedParameters = self.stringArray("borrowed-parameters");
 		for key in self.fields.keys() {
 			if (!key.startsWith("borrowed-results.")) { continue; }
-			string symbol = key.substring(17, key.length() - 17);
+			string symbol = key.substring(17, key.length - 17);
 			string owner = self.requiredText(key);
 			if (!binding.symbols.contains(symbol) || !self.identifier(owner) || !binding.borrowedParameters.contains(symbol + "." + owner)) { FePackageFailure.fail("borrowed-results must map selected functions to declared borrowed owner parameters"); }
 			if (binding.ownedResults.contains(symbol)) { FePackageFailure.fail("owned-results and borrowed-results must be distinct"); }
@@ -1743,7 +1740,7 @@ class FeManifestBlock {
 		}
 		for parameter in binding.borrowedParameters {
 			var parts = Strings.split(parameter, ".");
-			if (parts.len != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("borrowed-parameters must name selected function.parameter pairs"); }
+			if (parts.length != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("borrowed-parameters must name selected function.parameter pairs"); }
 			if (operations.has(parts.get(0))) { FePackageFailure.fail("resource lifetime operations are reserved"); }
 		}
 		/* Objective-C NSError** outputs the adapter supplies (F1). */
@@ -1751,15 +1748,15 @@ class FeManifestBlock {
 		Map<string, bool> errorOutputs = {};
 		for parameter in binding.errorOutputs {
 			var parts = Strings.split(parameter, ".");
-			if (parts.len != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("error-outputs must name selected function.parameter pairs"); }
+			if (parts.length != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("error-outputs must name selected function.parameter pairs"); }
 			if (errorOutputs.has(parameter)) { FePackageFailure.fail("error-outputs contains a duplicate value"); }
 			errorOutputs.put(parameter, true);
 		}
-		if (binding.errorOutputs.len > 0 && binding.language != "objective-c") { FePackageFailure.fail("error-outputs require an Objective-C binding"); }
-		if (binding.resources.len > 0 || binding.ownedResults.len > 0 || binding.borrowedParameters.len > 0 || binding.borrowedResults.len > 0) {
+		if (binding.errorOutputs.length > 0 && binding.language != "objective-c") { FePackageFailure.fail("error-outputs require an Objective-C binding"); }
+		if (binding.resources.length > 0 || binding.ownedResults.length > 0 || binding.borrowedParameters.length > 0 || binding.borrowedResults.length > 0) {
 			if (binding.language != "c" && binding.language != "c++") { FePackageFailure.fail("resource bindings require C or C++"); }
-			if (binding.language == "c++" && (binding.ownedResults.len > 0 || binding.borrowedParameters.len > 0 || binding.borrowedResults.len > 0)) { FePackageFailure.fail("C++ resource methods carry ownership through their receiver"); }
-			if (binding.resources.len == 0) { FePackageFailure.fail("resource ownership requires declared resources"); }
+			if (binding.language == "c++" && (binding.ownedResults.length > 0 || binding.borrowedParameters.length > 0 || binding.borrowedResults.length > 0)) { FePackageFailure.fail("C++ resource methods carry ownership through their receiver"); }
+			if (binding.resources.length == 0) { FePackageFailure.fail("resource ownership requires declared resources"); }
 		}
 	}
 
@@ -1784,7 +1781,7 @@ class FeManifestBlock {
 		string prefix = "resources." + name + ".";
 		for key in self.fields.keys() {
 			if (!key.startsWith(prefix)) { continue; }
-			string field = key.substring(prefix.length(), key.length() - prefix.length());
+			string field = key.substring(prefix.length, key.length - prefix.length);
 			if (field != "ownership" && field != "iid" && field != "base" && field != "release-executor" && !field.startsWith("dispatch.")) { FePackageFailure.fail("com resources take AddRef, Release and QueryInterface from lpVtbl"); }
 		}
 		string iid = self.fields.has(prefix + "iid") ? self.requiredText(prefix + "iid") : "";
@@ -1810,7 +1807,7 @@ class FeManifestBlock {
 	/* Whether `name` is "<R>.<method>", a mapped method of a dispatching COM resource. */
 	private bool dispatchedMethod(FeNativeBinding binding, string name) {
 		var parts = Strings.split(name, ".");
-		if (parts.len != 2 || !binding.resources.has(parts.get(0)) || binding.resources.get(parts.get(0)).ownership != "com") { return false; }
+		if (parts.length != 2 || !binding.resources.has(parts.get(0)) || binding.resources.get(parts.get(0)).ownership != "com") { return false; }
 		FeNativeDispatchTable? dispatch = binding.resources.get(parts.get(0)).dispatch;
 		if (dispatch == null) { return false; }
 		return dispatch.methodNames.contains(parts.get(1));
@@ -1821,14 +1818,14 @@ class FeManifestBlock {
 	private void finishStatusResults(FeNativeBinding binding) {
 		for key in self.fields.keys() {
 			if (!key.startsWith("status-results.")) { continue; }
-			string name = key.substring(15, key.length() - 15);
+			string name = key.substring(15, key.length - 15);
 			if (!self.dispatchedMethod(binding, name)) { FePackageFailure.fail("status-results currently requires a dispatched com method R.method"); }
 			if (self.requiredText(key) != "hresult") { FePackageFailure.fail("status-results kind must be hresult"); }
 			binding.statusResults.put(name, "hresult");
 		}
 		for output in binding.ownedOutputs.keys() {
 			var parts = Strings.split(output, ".");
-			if (parts.len == 3 && binding.statusResults.has(parts.get(0) + "." + parts.get(1))) { FePackageFailure.fail("a method declares one status form, status-results or owned-outputs"); }
+			if (parts.length == 3 && binding.statusResults.has(parts.get(0) + "." + parts.get(1))) { FePackageFailure.fail("a method declares one status form, status-results or owned-outputs"); }
 		}
 	}
 
@@ -1842,7 +1839,7 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("copied-outputs.")) { continue; }
 			var parts = Strings.split(key, ".");
-			if (parts.len != 5) { FePackageFailure.fail("copied-outputs currently requires a dispatched com method R.method.parameter"); }
+			if (parts.length != 5) { FePackageFailure.fail("copied-outputs currently requires a dispatched com method R.method.parameter"); }
 			names.put(parts.get(1) + "." + parts.get(2) + "." + parts.get(3), true);
 		}
 		Vector<string> ordered = names.keys();
@@ -1868,7 +1865,7 @@ class FeManifestBlock {
 		}
 		for output in binding.ownedOutputs.keys() {
 			var parts = Strings.split(output, ".");
-			if (parts.len == 3 && methods.has(parts.get(0) + "." + parts.get(1))) { FePackageFailure.fail("a method adopts at most one [out] value"); }
+			if (parts.length == 3 && methods.has(parts.get(0) + "." + parts.get(1))) { FePackageFailure.fail("a method adopts at most one [out] value"); }
 		}
 	}
 
@@ -1882,7 +1879,7 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("com-sinks.")) { continue; }
 			var parts = Strings.split(key, ".");
-			if (parts.len != 3) { FePackageFailure.fail("com-sinks requires a com resource of the binding"); }
+			if (parts.length != 3) { FePackageFailure.fail("com-sinks requires a com resource of the binding"); }
 			names.put(parts.get(1), true);
 		}
 		Vector<string> ordered = names.keys();
@@ -1895,7 +1892,7 @@ class FeManifestBlock {
 			string prefix = location + ".";
 			for key in self.fields.keys() {
 				if (!key.startsWith(prefix)) { continue; }
-				string field = key.substring(prefix.length(), key.length() - prefix.length());
+				string field = key.substring(prefix.length, key.length - prefix.length);
 				if (!known.contains(field)) { FePackageFailure.fail(f"{location} contains unexpected field '{field}'"); }
 			}
 			for field in known { if (!self.fields.has(prefix + field)) { FePackageFailure.fail(f"{location} requires {field}"); } }
@@ -1937,9 +1934,9 @@ class FeManifestBlock {
 		Map<string, string> methods = {};
 		for key in self.fields.keys() {
 			if (!key.startsWith(prefix)) { continue; }
-			string field = key.substring(prefix.length(), key.length() - prefix.length());
+			string field = key.substring(prefix.length, key.length - prefix.length);
 			if (field.startsWith("methods.")) {
-				string method = field.substring(8, field.length() - 8);
+				string method = field.substring(8, field.length - 8);
 				if (!self.identifier(method)) { FePackageFailure.fail("dispatch methods must map BTRC method names to table slots"); }
 				methods.put(method, self.requiredText(key));
 				continue;
@@ -1947,13 +1944,13 @@ class FeManifestBlock {
 			if (!known.contains(field)) { FePackageFailure.fail(f"unexpected dispatch field '{field}'"); }
 		}
 		for required in ["table", "executor", "failure"] { if (!self.fields.has(prefix + required)) { FePackageFailure.fail("dispatch requires table, methods, executor and failure"); } }
-		if (methods.len == 0) { FePackageFailure.fail("dispatch methods must map BTRC method names to table slots"); }
+		if (methods.length == 0) { FePackageFailure.fail("dispatch methods must map BTRC method names to table slots"); }
 		string tableField = self.requiredText(prefix + "table");
 		if (!self.identifier(tableField)) { FePackageFailure.fail("dispatch fields require identifiers"); }
 		int contextIndex = 0;
 		if (self.fields.has(prefix + "context-index")) {
 			string raw = self.fields.get(prefix + "context-index").trim();
-			if (raw.isEmpty() || raw.length() > 9) { FePackageFailure.fail("dispatch context-index must be a nonnegative native parameter index"); }
+			if (raw.isEmpty() || raw.length > 9) { FePackageFailure.fail("dispatch context-index must be a nonnegative native parameter index"); }
 			for character in raw { if (character < '0' || character > '9') { FePackageFailure.fail("dispatch context-index must be a nonnegative native parameter index"); } }
 			contextIndex = Strings.toInt(raw);
 		}
@@ -2001,9 +1998,9 @@ class FeManifestBlock {
 		Map<string, string> methods = {};
 		for key in self.fields.keys() {
 			if (!key.startsWith(prefix)) { continue; }
-			string field = key.substring(prefix.length(), key.length() - prefix.length());
+			string field = key.substring(prefix.length, key.length - prefix.length);
 			if (field.startsWith("methods.")) {
-				string method = field.substring(8, field.length() - 8);
+				string method = field.substring(8, field.length - 8);
 				if (!self.identifier(method)) { FePackageFailure.fail("callback table methods must map BTRC method names to callback fields"); }
 				methods.put(method, self.requiredText(key));
 				continue;
@@ -2011,7 +2008,7 @@ class FeManifestBlock {
 			if (!known.contains(field)) { FePackageFailure.fail(f"unexpected callback table field '{field}'"); }
 		}
 		for required in ["name", "interface", "context", "executor", "failure"] { if (!self.fields.has(prefix + required)) { FePackageFailure.fail("callback table requires name, interface, context, methods, executor and failure"); } }
-		if (methods.len == 0) { FePackageFailure.fail("callback table methods must map BTRC method names to callback fields"); }
+		if (methods.length == 0) { FePackageFailure.fail("callback table methods must map BTRC method names to callback fields"); }
 		string name = self.requiredText(prefix + "name");
 		string interfaceName = self.requiredText(prefix + "interface");
 		string context = self.requiredText(prefix + "context");
@@ -2019,7 +2016,7 @@ class FeManifestBlock {
 		int contextIndex = 0;
 		if (self.fields.has(prefix + "context-index")) {
 			string raw = self.fields.get(prefix + "context-index").trim();
-			if (raw.isEmpty() || raw.length() > 9) { FePackageFailure.fail("callback table context-index must be a nonnegative native parameter index"); }
+			if (raw.isEmpty() || raw.length > 9) { FePackageFailure.fail("callback table context-index must be a nonnegative native parameter index"); }
 			for character in raw { if (character < '0' || character > '9') { FePackageFailure.fail("callback table context-index must be a nonnegative native parameter index"); } }
 			contextIndex = Strings.toInt(raw);
 		}
@@ -2063,7 +2060,7 @@ class FeManifestBlock {
 		Vector<string> methods = self.stringArray(prefix + "methods");
 		Map<string, bool> methodNames = {};
 		for method in methods {
-			string selected = method.endsWith("()") ? method.substring(0, method.length() - 2) : method;
+			string selected = method.endsWith("()") ? method.substring(0, method.length - 2) : method;
 			if (!self.identifier(selected) || selected == "create" || selected == "close" || methodNames.has(selected)) { FePackageFailure.fail("C++ methods require distinct unambiguous public method names"); }
 			methodNames.put(selected, true);
 		}
@@ -2084,14 +2081,14 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("copied-inputs.")) { continue; }
 			var parts = Strings.split(key, ".");
-			if (parts.len != 4 || !binding.symbols.contains(parts.get(1)) || !self.identifier(parts.get(2)) || !["owner", "length", "assignment"].contains(parts.get(3))) { FePackageFailure.fail("copied-inputs requires selected function.parameter tables"); }
+			if (parts.length != 4 || !binding.symbols.contains(parts.get(1)) || !self.identifier(parts.get(2)) || !["owner", "length", "assignment"].contains(parts.get(3))) { FePackageFailure.fail("copied-inputs requires selected function.parameter tables"); }
 			self.rememberInventoryName("copiedInputNames", parts.get(1) + "." + parts.get(2));
 		}
 		Map<string, bool> functions = {};
 		if (!self.hasInventory("copiedInputNames")) { return; }
 		for name in self.inventoryNames("copiedInputNames") {
 			var parts = Strings.split(name, ".");
-			if (parts.len != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("copied-inputs requires selected function.parameter tables"); }
+			if (parts.length != 2 || !binding.symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("copied-inputs requires selected function.parameter tables"); }
 			string prefix = "copied-inputs." + name + ".";
 			string owner = self.requiredText(prefix + "owner"); string length = self.requiredText(prefix + "length");
 			if (!self.identifier(owner) || !self.identifier(length) || self.requiredText(prefix + "assignment") != "once") { FePackageFailure.fail("copied-inputs requires owner, length and assignment = once"); }
@@ -2111,8 +2108,8 @@ class FeManifestBlock {
 		for key in self.fields.keys() {
 			if (!key.startsWith("initializers.")) { continue; }
 			var parts = Strings.split(key, ".");
-			bool scalar = parts.len == 3 && scalarFields.contains(parts.get(2));
-			bool copy = binding.language == "c" && parts.len == 5 && parts.get(2) == "copied-inputs" && self.identifier(parts.get(3)) && parts.get(4) == "length";
+			bool scalar = parts.length == 3 && scalarFields.contains(parts.get(2));
+			bool copy = binding.language == "c" && parts.length == 5 && parts.get(2) == "copied-inputs" && self.identifier(parts.get(3)) && parts.get(4) == "length";
 			if ((!scalar && !copy) || !(binding.language == "c++" ? self.nativeSymbol(parts.get(1), "c++") : self.identifier(parts.get(1))) || !binding.symbols.contains(parts.get(1))) { FePackageFailure.fail("initializers requires selected function tables"); }
 			names.put(parts.get(1), true);
 		}
@@ -2160,7 +2157,7 @@ class FeManifestBlock {
 		if (!binding.resources.has(shape.resource) || binding.resources.get(shape.resource).ownership != "unique" || !name.startsWith(shape.resource + "::") || self.requiredText(prefix + "failure") != "destroy") { FePackageFailure.fail("C++ initializer requires its unique SDK receiver and failure = destroy"); }
 		if (!binding.symbols.contains(shape.success) || owners.has(shape.resource) || results.has(shape.result) || binding.symbols.contains(shape.result)) { FePackageFailure.fail("C++ initializer requires one factory per owner, a distinct result and selected success constant"); }
 		for resource in binding.resources.keys() { if (binding.resources.get(resource).alias == shape.result) { FePackageFailure.fail("C++ initializer result must not shadow a resource alias"); } }
-		string method = name.substring(shape.resource.length() + 2, name.length() - shape.resource.length() - 2);
+		string method = name.substring(shape.resource.length + 2, name.length - shape.resource.length - 2);
 		if (binding.resources.get(shape.resource).methods.contains(method) || binding.resources.get(shape.resource).methods.contains(method + "()")) { FePackageFailure.fail("C++ initialization cannot also expose an instance mutation method"); }
 		results.put(shape.result, true); owners.put(shape.resource, true); binding.initializers.put(name, shape);
 	}
@@ -2179,8 +2176,8 @@ class FeManifestBlock {
 	/* One JNI field descriptor at `start`: its end, or -1. */
 	private int javaDescriptorEnd(string text, int start) {
 		int index = start;
-		while (index < text.length() && text[index] == '[') { index++; }
-		if (index >= text.length()) { return -1; }
+		while (index < text.length && text[index] == '[') { index++; }
+		if (index >= text.length) { return -1; }
 		if ("ZBCSIJFD".contains(text.substring(index, 1))) { return index + 1; }
 		if (text[index] != 'L') { return -1; }
 		int end = text.find(";", index);
@@ -2199,26 +2196,26 @@ class FeManifestBlock {
 		string head = symbol.substring(0, split);
 		int dot = head.lastIndexOf(".");
 		if (dot <= 0) { return false; }
-		string member = head.substring(dot + 1, head.length() - dot - 1);
+		string member = head.substring(dot + 1, head.length - dot - 1);
 		if (!self.javaClassName(head.substring(0, dot), ".")) { return false; }
-		if (split == colon) { return self.javaIdentifier(member) && self.javaDescriptorEnd(symbol, colon + 1) == symbol.length(); }
+		if (split == colon) { return self.javaIdentifier(member) && self.javaDescriptorEnd(symbol, colon + 1) == symbol.length; }
 		bool constructor = member == "<init>";
 		if (!constructor && !self.javaIdentifier(member)) { return false; }
 		int index = open + 1;
-		while (index < symbol.length() && symbol[index] != ')') {
+		while (index < symbol.length && symbol[index] != ')') {
 			index = self.javaDescriptorEnd(symbol, index);
 			if (index < 0) { return false; }
 		}
-		if (index >= symbol.length()) { return false; }
-		string result = symbol.substring(index + 1, symbol.length() - index - 1);
+		if (index >= symbol.length) { return false; }
+		string result = symbol.substring(index + 1, symbol.length - index - 1);
 		if (result == "V") { return true; }
-		return !constructor && self.javaDescriptorEnd(symbol, index + 1) == symbol.length();
+		return !constructor && self.javaDescriptorEnd(symbol, index + 1) == symbol.length;
 	}
 
 	/* An argument index: 0, or digits without a leading zero. */
 	private bool javaArgumentIndex(string text) {
-		if (text.isEmpty() || (text[0] == '0' && text.length() > 1)) { return false; }
-		for index in range(text.length()) { if (!Strings.isDigit(text[index])) { return false; } }
+		if (text.isEmpty() || (text[0] == '0' && text.length > 1)) { return false; }
+		for index in range(text.length) { if (!Strings.isDigit(text[index])) { return false; } }
 		return true;
 	}
 
@@ -2243,7 +2240,7 @@ class FeManifestBlock {
 		Vector<string> boundModules = [self.requiredText("module")];
 		self.requirePlatformDirectories(boundModules, selector);
 		Vector<string> symbols = self.stringArray("symbols");
-		if (symbols.len == 0) { FePackageFailure.fail(f"{self.context()}.symbols must name Java classes, or members by JNI descriptor"); }
+		if (symbols.length == 0) { FePackageFailure.fail(f"{self.context()}.symbols must name Java classes, or members by JNI descriptor"); }
 		for symbol in symbols { if (!self.javaSymbol(symbol)) { FePackageFailure.fail(f"{self.context()}.symbols must name Java classes, or members by JNI descriptor"); } }
 		var binding = FeNativeBinding(packageName, modules.get(0), "", "java", "", symbols, selector.operatingSystems, selector.architectures);
 		binding.environments = selector.environments;
@@ -2251,7 +2248,7 @@ class FeManifestBlock {
 		for symbol in binding.symbols {
 			if (!symbol.contains("(") && !symbol.contains(":")) {
 				var parts = Strings.split(symbol, ".");
-				classes.put(parts.get(parts.len - 1), symbol);
+				classes.put(parts.get(parts.length - 1), symbol);
 			}
 		}
 		Map<string, bool> identifiers = {};
@@ -2275,10 +2272,10 @@ class FeManifestBlock {
 			if (!classes.has(owner)) { FePackageFailure.fail(location + ": classes requires a Java class the binding selects"); }
 			string prefix = "classes." + owner + ".";
 			Vector<string> fields = [];
-			for key in self.fields.keys() { if (key.startsWith(prefix)) { fields.push(key.substring(prefix.length(), key.length() - prefix.length())); } }
+			for key in self.fields.keys() { if (key.startsWith(prefix)) { fields.push(key.substring(prefix.length, key.length - prefix.length)); } }
 			fields.sortBy((string left, string right) => Strings.lessThan(left, right));
 			for field in fields { if (!known.contains(field)) { FePackageFailure.fail(f"{location} contains unexpected field '{field}'"); } }
-			if (fields.len == 0) { FePackageFailure.fail(location + " requires executor or weak"); }
+			if (fields.length == 0) { FePackageFailure.fail(location + " requires executor or weak"); }
 			string executor = "";
 			if (self.fields.has(prefix + "executor")) {
 				executor = self.fields.get(prefix + "executor").trim();
@@ -2322,7 +2319,7 @@ class FeManifestBlock {
 			if (!classes.has(owner)) { FePackageFailure.fail(location + ": natives requires a Java class the binding selects"); }
 			string prefix = "natives." + owner + ".";
 			Vector<string> fields = [];
-			for key in self.fields.keys() { if (key.startsWith(prefix)) { fields.push(key.substring(prefix.length(), key.length() - prefix.length())); } }
+			for key in self.fields.keys() { if (key.startsWith(prefix)) { fields.push(key.substring(prefix.length, key.length - prefix.length)); } }
 			fields.sortBy((string left, string right) => Strings.lessThan(left, right));
 			for field in fields { if (!known.contains(field)) { FePackageFailure.fail(f"{location} contains unexpected field '{field}'"); } }
 			for field in required { if (!self.fields.has(prefix + field)) { FePackageFailure.fail(f"{location} requires {field}"); } }
@@ -2336,10 +2333,10 @@ class FeManifestBlock {
 			identifiers.put(factory, true);
 			identifiers.put(handler, true);
 			Vector<string> methods = self.stringArray(prefix + "methods", true);
-			bool shaped = methods.len > 0;
+			bool shaped = methods.length > 0;
 			for method in methods { if (!method.contains("(") || method.startsWith("<") || !self.javaSymbol("C." + method)) { shaped = false; } }
 			if (!shaped) { FePackageFailure.fail(f"{location}.methods must name methods by JNI descriptor"); }
-			for index in range(methods.len) {
+			for index in range(methods.length) {
 				for earlier in range(index) {
 					if (methods.get(earlier) == methods.get(index)) { FePackageFailure.fail(f"{location}.methods registers {methods.get(index)} twice"); }
 				}
@@ -2353,14 +2350,14 @@ class FeManifestBlock {
 			Vector<string> writable = [];
 			if (self.fields.has(prefix + "writable-arrays")) {
 				string raw = self.fields.get(prefix + "writable-arrays").trim();
-				if (raw.length() < 2 || raw[0] != '[' || raw[raw.length() - 1] != ']') { FePackageFailure.fail(writableMessage); }
+				if (raw.length < 2 || raw[0] != '[' || raw[raw.length - 1] != ']') { FePackageFailure.fail(writableMessage); }
 				writable = self.stringArray(prefix + "writable-arrays", true);
 			}
 			for parameter in writable {
 				int split = parameter.lastIndexOf(".argument");
-				if (split < 0 || !methods.contains(parameter.substring(0, split)) || !self.javaArgumentIndex(parameter.substring(split + 9, parameter.length() - split - 9))) { FePackageFailure.fail(writableMessage); }
+				if (split < 0 || !methods.contains(parameter.substring(0, split)) || !self.javaArgumentIndex(parameter.substring(split + 9, parameter.length - split - 9))) { FePackageFailure.fail(writableMessage); }
 			}
-			for index in range(writable.len) {
+			for index in range(writable.length) {
 				for earlier in range(index) {
 					if (writable.get(earlier) == writable.get(index)) { FePackageFailure.fail(location + ".writable-arrays contains a duplicate value"); }
 				}
@@ -2382,7 +2379,7 @@ class FeManifestBlock {
 		self.requirePlatformDirectories(boundModules, selector);
 		string header = self.packagePath(root, "header", false);
 		Vector<string> symbols = self.stringArray("symbols");
-		if (symbols.len == 0) { FePackageFailure.fail(f"{self.context()}.symbols must be a non-empty array of qualified native names"); }
+		if (symbols.length == 0) { FePackageFailure.fail(f"{self.context()}.symbols must be a non-empty array of qualified native names"); }
 		string language = self.requiredText("language");
 		for symbol in symbols { if (!self.nativeSymbol(symbol, language)) { FePackageFailure.fail(f"{self.context()}.symbols must be a non-empty array of qualified native names"); } }
 		string standard = self.requiredText("standard");
@@ -2411,16 +2408,16 @@ class FeManifestBlock {
 			bool parameter = key.startsWith("resource-parameters.");
 			if (!parameter && !key.startsWith("resource-results.")) { continue; }
 			string prefix = parameter ? "resource-parameters." : "resource-results.";
-			string position = key.substring(prefix.length(), key.length() - prefix.length());
+			string position = key.substring(prefix.length, key.length - prefix.length);
 			string resource = self.requiredText(key);
 			var parts = Strings.split(position, ".");
-			if (language != "c" || !binding.resources.has(resource) || parts.len != (parameter ? 2 : 1) || !symbols.contains(parts.get(0)) || (parameter && !self.identifier(parts.get(1)))) { FePackageFailure.fail("resource projections must map selected native positions to declared C resources"); }
+			if (language != "c" || !binding.resources.has(resource) || parts.length != (parameter ? 2 : 1) || !symbols.contains(parts.get(0)) || (parameter && !self.identifier(parts.get(1)))) { FePackageFailure.fail("resource projections must map selected native positions to declared C resources"); }
 			if (parameter) { binding.resourceParameters.put(position, resource); }
 			else { binding.resourceResults.put(position, resource); }
 		}
-		if (binding.staticGlobals.len > 0 && (language != "c" || binding.resources.len == 0)) { FePackageFailure.fail("static-globals requires declared C resources"); }
+		if (binding.staticGlobals.length > 0 && (language != "c" || binding.resources.length == 0)) { FePackageFailure.fail("static-globals requires declared C resources"); }
 		for name in binding.staticGlobals { if (!symbols.contains(name)) { FePackageFailure.fail("static-globals must name selected globals"); } }
-		if (binding.mainThreadGlobals.len > 0 && language != "objective-c") { FePackageFailure.fail("main-thread-globals requires Objective-C object globals"); }
+		if (binding.mainThreadGlobals.length > 0 && language != "objective-c") { FePackageFailure.fail("main-thread-globals requires Objective-C object globals"); }
 		for name in binding.mainThreadGlobals { if (!symbols.contains(name)) { FePackageFailure.fail("main-thread-globals must name selected globals"); } }
 		binding.readOnlyBorrows = self.stringArray("read-only-borrows");
 		self.finishCopiedInputs(binding);
@@ -2430,16 +2427,16 @@ class FeManifestBlock {
 		binding.recordOutputs = self.stringArray("record-outputs");
 		binding.ownedOutputFields = self.stringArray("owned-output-fields");
 		binding.nullOutputFields = self.stringArray("null-output-fields");
-		if (binding.recordOutputs.len > 0 && language != "c") { FePackageFailure.fail("record-outputs currently requires C"); }
+		if (binding.recordOutputs.length > 0 && language != "c") { FePackageFailure.fail("record-outputs currently requires C"); }
 		for output in binding.recordOutputs {
 			var parts = Strings.split(output, ".");
-			if (parts.len != 2 || !symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("record-outputs must name selected function.parameter pairs"); }
+			if (parts.length != 2 || !symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail("record-outputs must name selected function.parameter pairs"); }
 			if (binding.recordInputs.contains(output)) { FePackageFailure.fail("record input/output parameters must be distinct"); }
 		}
 		for field in ["owned-output-fields", "null-output-fields"] {
 			for value in self.stringArray(field) {
 				var parts = Strings.split(value, ".");
-				if (parts.len != 3 || !binding.recordOutputs.contains(parts.get(0) + "." + parts.get(1)) || !self.identifier(parts.get(2))) { FePackageFailure.fail(f"{field} requires distinct declared function.parameter.field names"); }
+				if (parts.length != 3 || !binding.recordOutputs.contains(parts.get(0) + "." + parts.get(1)) || !self.identifier(parts.get(2))) { FePackageFailure.fail(f"{field} requires distinct declared function.parameter.field names"); }
 			}
 		}
 		for field in binding.ownedOutputFields { if (binding.nullOutputFields.contains(field)) { FePackageFailure.fail("owned/null output fields must be distinct"); } }
@@ -2448,24 +2445,24 @@ class FeManifestBlock {
 		}
 		for input in binding.recordInputs {
 			var parts = Strings.split(input, ".");
-			if (parts.len != 2 || !symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail(f"{self.context()}.record-inputs must name selected function.parameter pairs"); }
+			if (parts.length != 2 || !symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail(f"{self.context()}.record-inputs must name selected function.parameter pairs"); }
 		}
 		for key in self.fields.keys() {
 			if (!key.startsWith("object-fields.")) { continue; }
-			string field = key.substring(14, key.length() - 14);
+			string field = key.substring(14, key.length - 14);
 			var parts = Strings.split(field, ".");
 			string target = self.requiredText(key);
-			string typeName = target.endsWith("?") ? target.substring(0, target.length() - 1) : target;
-			if (parts.len != 2 || !binding.ownedRecords.contains(parts.get(0)) || !self.identifier(parts.get(1)) || !self.identifier(typeName)) { FePackageFailure.fail(f"{self.context()}.object-fields requires owned record.field and object type names"); }
+			string typeName = target.endsWith("?") ? target.substring(0, target.length - 1) : target;
+			if (parts.length != 2 || !binding.ownedRecords.contains(parts.get(0)) || !self.identifier(parts.get(1)) || !self.identifier(typeName)) { FePackageFailure.fail(f"{self.context()}.object-fields requires owned record.field and object type names"); }
 			binding.objectFields.put(field, target);
 		}
-		if ((language != "c" && language != "c++" && binding.ownedRecords.len > 0) || (language != "c" && (binding.recordInputs.len > 0 || binding.objectFields.len > 0))) { FePackageFailure.fail("owning record inputs currently require a C binding"); }
+		if ((language != "c" && language != "c++" && binding.ownedRecords.length > 0) || (language != "c" && (binding.recordInputs.length > 0 || binding.objectFields.length > 0))) { FePackageFailure.fail("owning record inputs currently require a C binding"); }
 		for name in binding.realtimeSafe {
 			if (!symbols.contains(name)) { FePackageFailure.fail(f"{self.context()}.realtime-safe must name selected functions"); }
 		}
 		for borrow in binding.readOnlyBorrows {
 			var parts = Strings.split(borrow, ".");
-			if (parts.len != 2 || !symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail(f"{self.context()}.read-only-borrows must name selected function.parameter pairs"); }
+			if (parts.length != 2 || !symbols.contains(parts.get(0)) || !self.identifier(parts.get(1))) { FePackageFailure.fail(f"{self.context()}.read-only-borrows must name selected function.parameter pairs"); }
 		}
 		return binding;
 	}
@@ -2485,10 +2482,10 @@ class FeManifestBlock {
 		if (self.tableName == "native.auxiliary-executables") {
 			string kind = self.requiredText("kind");
 			if (kind != "windows-daemon-supervisor") { FePackageFailure.fail("auxiliary kind must be windows-daemon-supervisor"); }
-			if (operatingSystems.len != 1 || operatingSystems.get(0) != "windows") { FePackageFailure.fail("auxiliary executable must select Windows only"); }
+			if (operatingSystems.length != 1 || operatingSystems.get(0) != "windows") { FePackageFailure.fail("auxiliary executable must select Windows only"); }
 			if (!self.fields.has("protocol") || self.fields.get("protocol").trim() != "1") { FePackageFailure.fail("auxiliary protocol must be integer 1"); }
 			Vector<string> requires = self.stringArray("requires");
-			if (requires.len == 0) { FePackageFailure.fail("auxiliary requires must name runtime helpers"); }
+			if (requires.length == 0) { FePackageFailure.fail("auxiliary requires must name runtime helpers"); }
 			var abi = GeneratedHostedAbiData();
 			for name in requires {
 				GeneratedHostedFunctionRow? abiFunction = abi.functionNamed(name);
@@ -2509,19 +2506,19 @@ class FeManifestBlock {
 			declaration.auxiliary = FeNativeAuxiliaryExecutable(kind, 1, requires);
 			return declaration;
 		}
-		if (self.tableName.equals("native.sources")) {
+		if (self.tableName == "native.sources") {
 			string language = self.requiredText("language");
 			string standard = self.requiredText("standard");
 			self.validateLanguage(language, standard);
 			return self.selected(FeNativeDeclaration("source", packageName, self.packagePath(root, "path", false), "", language, standard, operatingSystems, architectures, modules), selector);
 		}
-		if (self.tableName.equals("native.headers")) {
+		if (self.tableName == "native.headers") {
 			return self.selected(FeNativeDeclaration("header", packageName, self.packagePath(root, "path", false), "", "", "", operatingSystems, architectures, modules), selector);
 		}
-		if (self.tableName.equals("native.include-directories")) {
+		if (self.tableName == "native.include-directories") {
 			return self.selected(FeNativeDeclaration("include-directory", packageName, self.packagePath(root, "path", true), "", "", "", operatingSystems, architectures, modules), selector);
 		}
-		if (self.tableName.equals("native.defines")) {
+		if (self.tableName == "native.defines") {
 			string name = self.requiredText("name");
 			if (!self.identifier(name)) {
 				FePackageFailure.fail(f"{self.context()}.name must be an ASCII identifier");
@@ -2533,7 +2530,7 @@ class FeManifestBlock {
 		if (!self.nativeName(name)) {
 			FePackageFailure.fail(f"{self.context()}.name contains unsupported characters");
 		}
-		string kind = self.tableName.equals("native.frameworks") ? "framework" : self.tableName.equals("native.libraries") ? "library" : "pkg-config";
+		string kind = self.tableName == "native.frameworks" ? "framework" : self.tableName == "native.libraries" ? "library" : "pkg-config";
 		return self.selected(FeNativeDeclaration(kind, packageName, name, "", "", "", operatingSystems, architectures, modules), selector);
 	}
 }
@@ -2554,7 +2551,7 @@ class FePackageManifestParser {
 			return false;
 		}
 		int index = 1;
-		while (index < value.length()) {
+		while (index < value.length) {
 			if (!Strings.isAlnum(value[index]) && value[index] != '_') {
 				return false;
 			}
@@ -2565,7 +2562,7 @@ class FePackageManifestParser {
 
 	private string textValue(string raw, string context) {
 		string value = raw.trim();
-		int length = value.length();
+		int length = value.length;
 		if (length < 2 || !((value[0] == '"' && value[length - 1] == '"') || (value[0] == '\'' && value[length - 1] == '\''))) {
 			FePackageFailure.fail(f"{context} must be a TOML string");
 		}
@@ -2577,7 +2574,7 @@ class FePackageManifestParser {
 			FePackageFailure.fail(f"package manifest '{self.manifestPath}' dependency alias " + f"'{alias}' must be an ASCII identifier");
 		}
 		string value = raw.trim();
-		int length = value.length();
+		int length = value.length;
 		if (length < 2 || value[0] != '{' || value[length - 1] != '}') {
 			FePackageFailure.fail(f"dependency '{alias}' in '{self.manifestPath}' must be an inline table");
 		}
@@ -2585,14 +2582,14 @@ class FePackageManifestParser {
 		string body = value.substring(1, length - 2).trim();
 		Vector<string> parts = Strings.split(body, ",");
 		int index = 0;
-		while (index < parts.len) {
+		while (index < parts.length) {
 			string part = parts.get(index).trim();
 			string key = TOML.key(part);
 			if (key.isEmpty() || fields.has(key)) {
 				FePackageFailure.fail(f"dependency '{alias}' in '{self.manifestPath}' has invalid fields");
 			}
 			int separator = TOML.unquotedPosition(part, '=');
-			fields.put(key, part.substring(separator + 1, part.length() - separator - 1).trim());
+			fields.put(key, part.substring(separator + 1, part.length - separator - 1).trim());
 			index++;
 		}
 		Vector<string> keys = fields.keys();
@@ -2605,10 +2602,10 @@ class FePackageManifestParser {
 			FePackageFailure.fail(f"dependency '{alias}' in '{self.manifestPath}' may specify only one Git ref");
 		}
 		int keyIndex = 0;
-		while (keyIndex < keys.len) {
+		while (keyIndex < keys.length) {
 			string key = keys.get(keyIndex);
-			bool allowed = key.equals("path") || key.equals("git") || key.equals("rev") || key.equals("tag") || key.equals("branch");
-			if (!allowed || (fields.has("path") && !key.equals("path"))) {
+			bool allowed = key == "path" || key == "git" || key == "rev" || key == "tag" || key == "branch";
+			if (!allowed || (fields.has("path") && key != "path")) {
 				FePackageFailure.fail(f"dependency '{alias}' in '{self.manifestPath}' " + f"contains unexpected field '{key}'");
 			}
 			keyIndex++;
@@ -2624,7 +2621,7 @@ class FePackageManifestParser {
 		return FeManifestDependency(alias, path, git, revision);
 	}
 
-	private bool nativeTable(string name) { return name.equals("native.sources") || name.equals("native.headers") || name.equals("native.include-directories") || name.equals("native.defines") || name.equals("native.frameworks") || name.equals("native.pkg-config") || name.equals("native.libraries") || name.equals("native.bindings") || name == "native.auxiliary-executables"; }
+	private bool nativeTable(string name) { return name == "native.sources" || name == "native.headers" || name == "native.include-directories" || name == "native.defines" || name == "native.frameworks" || name == "native.pkg-config" || name == "native.libraries" || name == "native.bindings" || name == "native.auxiliary-executables"; }
 
 	/* Library.TOML throws on a malformed basic string. A manifest is user
 	 * input, so that becomes a package failure, as tomllib's decode error does
@@ -2650,7 +2647,7 @@ class FePackageManifestParser {
 		Vector<FeManifestBlock> nativeBlocks = [];
 		Vector<string> lines = Strings.split(self.source, "\n");
 		int index = 0;
-		while (index < lines.len) {
+		while (index < lines.length) {
 			string line = TOML.stripInlineComment(lines.get(index));
 			index++;
 			if (line.isEmpty()) { continue; }
@@ -2672,38 +2669,38 @@ class FePackageManifestParser {
 			if (!table.isEmpty()) {
 				string copiedInputPrefix = "native.bindings.copied-inputs.";
 				if (table.startsWith(copiedInputPrefix)) {
-					string name = TOML.unquote(table.substring(copiedInputPrefix.length(), table.length() - copiedInputPrefix.length()));
+					string name = TOML.unquote(table.substring(copiedInputPrefix.length, table.length - copiedInputPrefix.length));
 					if (block == null || !block.isBinding()) { FePackageFailure.fail("copied-inputs requires a preceding native binding"); }
 					block.declareCopiedInput(name); section = copiedInputPrefix + name; continue;
 				}
 				string initializerPrefix = "native.bindings.initializers.";
 				if (table.startsWith(initializerPrefix)) {
 					/* C++ factories are selected by their quoted scoped method name. */
-					string name = TOML.unquote(table.substring(initializerPrefix.length(), table.length() - initializerPrefix.length()));
+					string name = TOML.unquote(table.substring(initializerPrefix.length, table.length - initializerPrefix.length));
 					var parts = Strings.split(name, ".");
 					bool selectedName = !parts.get(0).isEmpty();
 					for component in Strings.split(parts.get(0), "::") { if (!self.identifier(component)) { selectedName = false; } }
-					if (block == null || !block.isBinding() || !selectedName || (parts.len != 1 && !(parts.len == 3 && parts.get(1) == "copied-inputs" && self.identifier(parts.get(2))))) { FePackageFailure.fail("initializers requires a preceding native binding and selected function table"); }
+					if (block == null || !block.isBinding() || !selectedName || (parts.length != 1 && !(parts.length == 3 && parts.get(1) == "copied-inputs" && self.identifier(parts.get(2))))) { FePackageFailure.fail("initializers requires a preceding native binding and selected function table"); }
 					block.declareInitializer(name); section = initializerPrefix + name; continue;
 				}
 				string snapshotPrefix = "native.bindings.record-snapshots.";
 				if (table.startsWith(snapshotPrefix)) {
-					string name = table.substring(snapshotPrefix.length(), table.length() - snapshotPrefix.length());
+					string name = table.substring(snapshotPrefix.length, table.length - snapshotPrefix.length);
 					var parts = Strings.split(name, ".");
-					if (block == null || !block.isBinding() || parts.len > 2 || !self.identifier(parts.get(0)) || (parts.len == 2 && !["fields", "byte-plane"].contains(parts.get(1)))) { FePackageFailure.fail("record-snapshots requires a preceding binding and a named snapshot table"); }
+					if (block == null || !block.isBinding() || parts.length > 2 || !self.identifier(parts.get(0)) || (parts.length == 2 && !["fields", "byte-plane"].contains(parts.get(1)))) { FePackageFailure.fail("record-snapshots requires a preceding binding and a named snapshot table"); }
 					block.declareRecordSnapshot(name); section = snapshotPrefix + name; continue;
 				}
 				string stringPrefix = "native.bindings.string-views.";
 				string copiedPrefix = "native.bindings.copied-results.";
 				if (table.startsWith(copiedPrefix)) {
-					string name = TOML.unquote(table.substring(copiedPrefix.length(), table.length() - copiedPrefix.length()));
+					string name = TOML.unquote(table.substring(copiedPrefix.length, table.length - copiedPrefix.length));
 					bool selectedName = !name.isEmpty();
 					for component in Strings.split(name, "::") { if (!self.identifier(component)) { selectedName = false; } }
 					if (block == null || !block.isBinding() || !selectedName) { FePackageFailure.fail("copied-results requires a preceding native binding and function name"); }
 					block.declareCopiedResult(name); section = copiedPrefix + name; continue;
 				}
 				if (table.startsWith(stringPrefix)) {
-					string name = table.substring(stringPrefix.length(), table.length() - stringPrefix.length());
+					string name = table.substring(stringPrefix.length, table.length - stringPrefix.length);
 					if (block == null || !block.isBinding() || !self.identifier(name)) { FePackageFailure.fail("string-views requires a preceding native binding and a record name"); }
 					block.declareStringView(name);
 					section = table;
@@ -2714,62 +2711,62 @@ class FePackageManifestParser {
 				string offsetPrefix = "native.bindings.output-offsets.";
 				string variadicPrefix = "native.bindings.variadic-calls.";
 				if (table.startsWith(variadicPrefix)) {
-					string name = TOML.unquote(table.substring(variadicPrefix.length(), table.length() - variadicPrefix.length()));
+					string name = TOML.unquote(table.substring(variadicPrefix.length, table.length - variadicPrefix.length));
 					if (block == null || !block.isBinding()) { FePackageFailure.fail("variadic-calls requires a preceding native binding"); }
 					block.declareVariadicCall(name); section = variadicPrefix + name; continue;
 				}
 				if (table.startsWith(offsetPrefix)) {
-					string name = TOML.unquote(table.substring(offsetPrefix.length(), table.length() - offsetPrefix.length()));
+					string name = TOML.unquote(table.substring(offsetPrefix.length, table.length - offsetPrefix.length));
 					if (block == null || !block.isBinding()) { FePackageFailure.fail("output-offsets requires a preceding native binding"); }
 					block.declareOutputOffset(name); section = offsetPrefix + name; continue;
 				}
 				if (table.startsWith(outputPrefix)) {
-					string name = TOML.unquote(table.substring(outputPrefix.length(), table.length() - outputPrefix.length()));
+					string name = TOML.unquote(table.substring(outputPrefix.length, table.length - outputPrefix.length));
 					if (block == null || !block.isBinding()) { FePackageFailure.fail("owned-outputs requires a preceding native binding"); }
 					block.declareOwnedOutput(name); section = outputPrefix + name; continue;
 				}
 				string copiedOutputPrefix = "native.bindings.copied-outputs.";
 				if (table.startsWith(copiedOutputPrefix)) {
-					string name = TOML.unquote(table.substring(copiedOutputPrefix.length(), table.length() - copiedOutputPrefix.length()));
+					string name = TOML.unquote(table.substring(copiedOutputPrefix.length, table.length - copiedOutputPrefix.length));
 					if (block == null || !block.isBinding()) { FePackageFailure.fail("copied-outputs requires a preceding native binding"); }
 					block.declareCopiedOutput(name); section = copiedOutputPrefix + name; continue;
 				}
 				string nativesPrefix = "native.bindings.natives.";
 				if (table.startsWith(nativesPrefix)) {
-					string name = TOML.unquote(table.substring(nativesPrefix.length(), table.length() - nativesPrefix.length()));
+					string name = TOML.unquote(table.substring(nativesPrefix.length, table.length - nativesPrefix.length));
 					if (block == null || !block.isBinding() || name.isEmpty()) { FePackageFailure.fail("natives requires a preceding native binding and a class name"); }
 					block.declareJavaNatives(name); section = nativesPrefix + name; continue;
 				}
 				string classesPrefix = "native.bindings.classes.";
 				if (table.startsWith(classesPrefix)) {
-					string name = TOML.unquote(table.substring(classesPrefix.length(), table.length() - classesPrefix.length()));
+					string name = TOML.unquote(table.substring(classesPrefix.length, table.length - classesPrefix.length));
 					if (block == null || !block.isBinding() || name.isEmpty()) { FePackageFailure.fail("classes requires a preceding native binding and a class name"); }
 					block.declareJavaClass(name); section = classesPrefix + name; continue;
 				}
 				string sinkPrefix = "native.bindings.com-sinks.";
 				if (table.startsWith(sinkPrefix)) {
-					string name = TOML.unquote(table.substring(sinkPrefix.length(), table.length() - sinkPrefix.length()));
+					string name = TOML.unquote(table.substring(sinkPrefix.length, table.length - sinkPrefix.length));
 					if (block == null || !block.isBinding() || !self.identifier(name)) { FePackageFailure.fail("com-sinks requires a preceding native binding and a resource name"); }
 					block.declareComSink(name); section = sinkPrefix + name; continue;
 				}
 				if (table.startsWith(callbackPrefix)) {
 					if (block == null || !block.isBinding()) { FePackageFailure.fail("callbacks requires a preceding native binding"); }
-					string suffix = table.substring(callbackPrefix.length(), table.length() - callbackPrefix.length());
+					string suffix = table.substring(callbackPrefix.length, table.length - callbackPrefix.length);
 					var admissionPath = Strings.split(suffix, ".super-admission.");
-					if (admissionPath.len == 2) {
+					if (admissionPath.length == 2) {
 						string name = TOML.unquote(admissionPath.get(0)); string symbol = TOML.unquote(admissionPath.get(1));
 						block.declareCallbackSuperHook(name, symbol); section = callbackPrefix + name + ".super-admission." + symbol; continue;
 					}
 					if (suffix.endsWith(".super-admission")) {
-						string name = TOML.unquote(suffix.substring(0, suffix.length() - 16));
+						string name = TOML.unquote(suffix.substring(0, suffix.length - 16));
 						block.declareCallbackSuper(name); section = callbackPrefix + name + ".super-admission"; continue;
 					}
 					if (suffix.endsWith(".method-names")) {
-						string name = TOML.unquote(suffix.substring(0, suffix.length() - 13));
+						string name = TOML.unquote(suffix.substring(0, suffix.length - 13));
 						block.declareCallbackMethodNames(name); section = callbackPrefix + name + ".method-names"; continue;
 					}
 					if (suffix.endsWith(".operations")) {
-						string name = TOML.unquote(suffix.substring(0, suffix.length() - 11));
+						string name = TOML.unquote(suffix.substring(0, suffix.length - 11));
 						block.declareCallbackOperations(name); section = callbackPrefix + name + ".operations"; continue;
 					}
 					string name = TOML.unquote(suffix);
@@ -2779,21 +2776,21 @@ class FePackageManifestParser {
 				}
 				string unmanagedPrefix = "native.bindings.unmanaged-handles.";
 				if (table.startsWith(unmanagedPrefix)) {
-					string name = table.substring(unmanagedPrefix.length(), table.length() - unmanagedPrefix.length());
+					string name = table.substring(unmanagedPrefix.length, table.length - unmanagedPrefix.length);
 					if (block == null || !block.isBinding() || !self.identifier(name)) { FePackageFailure.fail("unmanaged-handles requires a preceding native binding and a typedef name"); }
 					block.declareUnmanagedHandle(name);
 					section = table;
 					continue;
 				}
 				if (table.startsWith("native.bindings.resources.")) {
-					string name = table.substring(26, table.length() - 26);
+					string name = table.substring(26, table.length - 26);
 					/* A unique resource may carry its callback table and that table's
 					 * method map as sub-tables of the same resource declaration. */
 					bool subTable = name.endsWith(".table") || name.endsWith(".table.methods") || name.endsWith(".dispatch") || name.endsWith(".dispatch.methods");
-					if (name.endsWith(".table.methods")) { name = name.substring(0, name.length() - 14); }
-					else if (name.endsWith(".table")) { name = name.substring(0, name.length() - 6); }
-					else if (name.endsWith(".dispatch.methods")) { name = name.substring(0, name.length() - 17); }
-					else if (name.endsWith(".dispatch")) { name = name.substring(0, name.length() - 9); }
+					if (name.endsWith(".table.methods")) { name = name.substring(0, name.length - 14); }
+					else if (name.endsWith(".table")) { name = name.substring(0, name.length - 6); }
+					else if (name.endsWith(".dispatch.methods")) { name = name.substring(0, name.length - 17); }
+					else if (name.endsWith(".dispatch")) { name = name.substring(0, name.length - 9); }
 					/* C++ classes are selected by their quoted scoped name. */
 					name = TOML.unquote(name);
 					bool selectedName = !name.isEmpty();
@@ -2805,12 +2802,12 @@ class FePackageManifestParser {
 					section = "native.bindings.resources." + name + subsection;
 					continue;
 				}
-				if (table.equals("native.bindings.object-fields") || table.equals("native.bindings.borrowed-results") || table.equals("native.bindings.resource-parameters") || table.equals("native.bindings.resource-results") || table.equals("native.bindings.status-results")) {
-					if (block == null || !block.isBinding() || section.equals(table)) { FePackageFailure.fail("object-fields requires a preceding native binding"); }
+				if (table == "native.bindings.object-fields" || table == "native.bindings.borrowed-results" || table == "native.bindings.resource-parameters" || table == "native.bindings.resource-results" || table == "native.bindings.status-results") {
+					if (block == null || !block.isBinding() || section == table) { FePackageFailure.fail("object-fields requires a preceding native binding"); }
 					section = table;
 					continue;
 				}
-				if (!table.equals("package") && !table.equals("dependencies")) {
+				if (table != "package" && table != "dependencies") {
 					FePackageFailure.fail(f"package manifest '{self.manifestPath}' contains " + f"unexpected table '{table}'");
 				}
 				section = table;
@@ -2822,8 +2819,8 @@ class FePackageManifestParser {
 			if (key.isEmpty()) {
 				FePackageFailure.fail(f"cannot parse package manifest '{self.manifestPath}' line {index}");
 			}
-			string raw = line.substring(separator + 1, line.length() - separator - 1).trim();
-			while (raw.startsWith("[") && TOML.unquotedPosition(raw, ']') < 0 && index < lines.len) {
+			string raw = line.substring(separator + 1, line.length - separator - 1).trim();
+			while (raw.startsWith("[") && TOML.unquotedPosition(raw, ']') < 0 && index < lines.length) {
 				string continuation = TOML.stripInlineComment(lines.get(index));
 				index++;
 				if (!continuation.isEmpty()) {
@@ -2831,17 +2828,17 @@ class FePackageManifestParser {
 				}
 			}
 			if (section.isEmpty()) {
-				if (!key.equals("manifest-version") || sawVersion || !raw.equals("1")) {
+				if (key != "manifest-version" || sawVersion || raw != "1") {
 					FePackageFailure.fail(f"package manifest '{self.manifestPath}' must declare " + "only integer manifest-version = 1 at its root");
 				}
 				sawVersion = true;
-			} else if (section.equals("package")) {
+			} else if (section == "package") {
 				if (key == "exports" || key == "prelude") {
 					packageFields.set(key, raw);
 					if (key == "exports") { restrictedExports = true; }
 					continue;
 				}
-				if (!key.equals("name") || sawName) {
+				if (key != "name" || sawName) {
 					FePackageFailure.fail(f"package manifest '{self.manifestPath}' [package] " + f"contains unexpected or duplicate field '{key}'");
 				}
 				packageName = self.textValue(raw, f"package manifest '{self.manifestPath}' package.name");
@@ -2849,14 +2846,14 @@ class FePackageManifestParser {
 					FePackageFailure.fail(f"package manifest '{self.manifestPath}' package.name " + "must be an ASCII identifier");
 				}
 				sawName = true;
-			} else if (section.equals("dependencies")) {
+			} else if (section == "dependencies") {
 				dependencies.push(self.dependency(key, raw));
 			} else {
-				string prefix = section.startsWith("native.bindings.copied-results.") || section.startsWith("native.bindings.resources.") || section.startsWith("native.bindings.callbacks.") || section.startsWith("native.bindings.string-views.") || section.startsWith("native.bindings.owned-outputs.") || section.startsWith("native.bindings.output-offsets.") || section.startsWith("native.bindings.variadic-calls.") || section.startsWith("native.bindings.unmanaged-handles.") ? section.substring(16, section.length() - 16) + "." : section.equals("native.bindings.object-fields") ? "object-fields." : section.equals("native.bindings.borrowed-results") ? "borrowed-results." : section.equals("native.bindings.resource-parameters") ? "resource-parameters." : section.equals("native.bindings.resource-results") ? "resource-results." : section.equals("native.bindings.status-results") ? "status-results." : "";
-				if (section.startsWith("native.bindings.record-snapshots.")) { prefix = section.substring(16, section.length() - 16) + "."; }
-				if (section.startsWith("native.bindings.initializers.")) { prefix = section.substring(16, section.length() - 16) + "."; }
-				if (section.startsWith("native.bindings.copied-inputs.")) { prefix = section.substring(16, section.length() - 16) + "."; }
-				if (section.startsWith("native.bindings.copied-outputs.") || section.startsWith("native.bindings.com-sinks.") || section.startsWith("native.bindings.natives.") || section.startsWith("native.bindings.classes.")) { prefix = section.substring(16, section.length() - 16) + "."; }
+				string prefix = section.startsWith("native.bindings.copied-results.") || section.startsWith("native.bindings.resources.") || section.startsWith("native.bindings.callbacks.") || section.startsWith("native.bindings.string-views.") || section.startsWith("native.bindings.owned-outputs.") || section.startsWith("native.bindings.output-offsets.") || section.startsWith("native.bindings.variadic-calls.") || section.startsWith("native.bindings.unmanaged-handles.") ? section.substring(16, section.length - 16) + "." : section == "native.bindings.object-fields" ? "object-fields." : section == "native.bindings.borrowed-results" ? "borrowed-results." : section == "native.bindings.resource-parameters" ? "resource-parameters." : section == "native.bindings.resource-results" ? "resource-results." : section == "native.bindings.status-results" ? "status-results." : "";
+				if (section.startsWith("native.bindings.record-snapshots.")) { prefix = section.substring(16, section.length - 16) + "."; }
+				if (section.startsWith("native.bindings.initializers.")) { prefix = section.substring(16, section.length - 16) + "."; }
+				if (section.startsWith("native.bindings.copied-inputs.")) { prefix = section.substring(16, section.length - 16) + "."; }
+				if (section.startsWith("native.bindings.copied-outputs.") || section.startsWith("native.bindings.com-sinks.") || section.startsWith("native.bindings.natives.") || section.startsWith("native.bindings.classes.")) { prefix = section.substring(16, section.length - 16) + "."; }
 				if (block == null) { FePackageFailure.fail(f"package manifest '{self.manifestPath}' field '{key}' requires a preceding native binding"); }
 				block.set(prefix + TOML.unquote(key), raw);
 			}
@@ -2866,7 +2863,7 @@ class FePackageManifestParser {
 		}
 		Map<string, bool> aliases = {};
 		int dependencyIndex = 0;
-		while (dependencyIndex < dependencies.len) {
+		while (dependencyIndex < dependencies.length) {
 			string alias = dependencies.get(dependencyIndex).alias;
 			if (aliases.has(alias)) {
 				FePackageFailure.fail(f"package manifest '{self.manifestPath}' duplicates dependency '{alias}'");
@@ -2893,7 +2890,7 @@ class FePackageManifestParser {
 		Vector<FeModuleProvider> providers = [];
 		Vector<FeNativeBinding> bindings = [];
 		int nativeIndex = 0;
-		while (nativeIndex < nativeBlocks.len) {
+		while (nativeIndex < nativeBlocks.length) {
 			if (nativeBlocks.get(nativeIndex).isProvider()) {
 				var provider = nativeBlocks.get(nativeIndex).finishProvider(self.root);
 				for previous in providers { if (provider.overlaps(previous)) { FePackageFailure.fail("package.providers overlaps a provider for the same module and target"); } }
@@ -2912,7 +2909,7 @@ class FePackageManifestParser {
 			}
 			FeNativeDeclaration declaration = nativeBlocks.get(nativeIndex).finish(self.root, packageName);
 			int prior = 0;
-			while (prior < nativeDeclarations.len) {
+			while (prior < nativeDeclarations.length) {
 				if (nativeDeclarations.get(prior).sameIdentity(declaration)) {
 					FePackageFailure.fail(f"package manifest '{self.manifestPath}' duplicates " + "a native declaration");
 				}
@@ -3100,7 +3097,7 @@ class FeNativeLinkPlan {
 		string filename = prefix + suffix;
 		string parent = PathTools.absolute(PathTools.dirname(filename));
 		string first = PathTools.join(parent, PathTools.basename(filename));
-		return first.substring(0, first.length() - suffix.length());
+		return first.substring(0, first.length - suffix.length);
 	}
 
 	public FeNativeLinkPlan(FePackageTarget target, Vector<FePackageNode> packages, Vector<FeNativeDeclaration> declarations) {
@@ -3123,7 +3120,7 @@ class FeNativeLinkPlan {
 			}
 		}
 		for declaration in self.declarations {
-			if ((declaration.kind.equals("source") || declaration.kind.equals("header") || declaration.kind == "auxiliary-executable") && declaration.selectedFor(self.target)) {
+			if ((declaration.kind == "source" || declaration.kind == "header" || declaration.kind == "auxiliary-executable") && declaration.selectedFor(self.target)) {
 				paths.put(declaration.value, true);
 			}
 		}
@@ -3155,7 +3152,7 @@ class FeNativeLinkPlan {
 
 	public void requireResolvedBindings() {
 		Vector<FeNativeBinding> bindings = self.bindingImports();
-		if (bindings.len > 0) { FePackageFailure.fail(f"native binding for module '{bindings.get(0).module}' requires BTRC_NATIVE_HEADER_READER for typed header imports"); }
+		if (bindings.length > 0) { FePackageFailure.fail(f"native binding for module '{bindings.get(0).module}' requires BTRC_NATIVE_HEADER_READER for typed header imports"); }
 	}
 
 	/* The packages whose root owns one of the program's sources: the deepest
@@ -3164,24 +3161,24 @@ class FeNativeLinkPlan {
 		FeSourcePathPolicy sourcePolicy = FeSourcePathPolicy();
 		Map<string, string> roots = {};
 		int packageIndex = 0;
-		while (packageIndex < packages.len) {
+		while (packageIndex < packages.length) {
 			FePackageNode package = packages.get(packageIndex);
 			roots.put(package.name, sourcePolicy.identity(package.root));
 			packageIndex++;
 		}
 		Map<string, bool> reached = {};
 		int sourceIndex = 0;
-		while (sourceIndex < sourcePaths.len) {
+		while (sourceIndex < sourcePaths.length) {
 			string source = sourcePolicy.identity(sourcePaths.get(sourceIndex));
 			FePackageNode? owner = null;
 			int ownerLength = -1;
 			packageIndex = 0;
-			while (packageIndex < packages.len) {
+			while (packageIndex < packages.length) {
 				FePackageNode candidate = packages.get(packageIndex);
 				string root = roots.get(candidate.name);
-				if (FeNativeLinkPlan.rootOwns(source, root) && root.length() > ownerLength) {
+				if (FeNativeLinkPlan.rootOwns(source, root) && root.length > ownerLength) {
 					owner = candidate;
-					ownerLength = root.length();
+					ownerLength = root.length;
 				}
 				packageIndex++;
 			}
@@ -3193,7 +3190,7 @@ class FeNativeLinkPlan {
 
 	class bool rootOwns(string source, string root) {
 		string prefix = root.endsWith(Platform.pathSeparator()) ? root : root + Platform.pathSeparator();
-		return source.equals(root) || source.startsWith(prefix);
+		return source == root || source.startsWith(prefix);
 	}
 
 	public void restrictToSources(Vector<string> sourcePaths) {
@@ -3201,7 +3198,7 @@ class FeNativeLinkPlan {
 		Map<string, bool> reached = FeNativeLinkPlan.reachedPackages(self.packages, sourcePaths);
 		Map<string, bool> sources = {};
 		int sourceIndex = 0;
-		while (sourceIndex < sourcePaths.len) {
+		while (sourceIndex < sourcePaths.length) {
 			sources.put(sourcePolicy.identity(sourcePaths.get(sourceIndex)), true);
 			sourceIndex++;
 		}
@@ -3209,13 +3206,13 @@ class FeNativeLinkPlan {
 
 		Vector<FePackageNode> selectedPackages = [];
 		packageIndex = 0;
-		while (packageIndex < self.packages.len) {
+		while (packageIndex < self.packages.length) {
 			FePackageNode package = self.packages.get(packageIndex);
 			if (reached.has(package.name)) {
 				Map<string, string> dependencies = {};
 				Vector<string> aliases = package.dependencies.keys();
 				int aliasIndex = 0;
-				while (aliasIndex < aliases.len) {
+				while (aliasIndex < aliases.length) {
 					string alias = aliases.get(aliasIndex);
 					string target = package.dependencies.get(alias);
 					if (reached.has(target)) {
@@ -3234,11 +3231,11 @@ class FeNativeLinkPlan {
 
 		Vector<FeNativeDeclaration> selectedDeclarations = [];
 		int declarationIndex = 0;
-		while (declarationIndex < self.declarations.len) {
+		while (declarationIndex < self.declarations.length) {
 			FeNativeDeclaration declaration = self.declarations.get(declarationIndex);
-			bool moduleReached = declaration.modules.len == 0;
+			bool moduleReached = declaration.modules.length == 0;
 			int moduleIndex = 0;
-			while (moduleIndex < declaration.modules.len) {
+			while (moduleIndex < declaration.modules.length) {
 				if (sources.has(sourcePolicy.identity(declaration.modules.get(moduleIndex)))) {
 					moduleReached = true;
 				}
@@ -3285,14 +3282,14 @@ class FeNativeLinkPlan {
 		var selected = FeNativeLinkPlan(self.target, libraryPackages, declarations);
 		selected.restrictToSources(sources);
 		BtrccPhaseTimer.mark("stdlib-restrict");
-		if (selected.declarations.len == 0 && selected.bindingImports().len == 0) { return; }
+		if (selected.declarations.length == 0 && selected.bindingImports().length == 0) { return; }
 		Map<string, bool> existingNames = {};
 		for existing in self.packages {
 			if (!existing.name.startsWith("btrc_stdlib_")) { continue; }
 			for package in libraryPackages {
-				if (!package.name.equals(existing.name)) { continue; }
+				if (package.name != existing.name) { continue; }
 				if (package.manifestHash.isEmpty()) { package.manifestHash = SHA256.digest(sourcesByName.get(package.name)); }
-				if (FeSourcePathPolicy().identity(existing.root).equals(FeSourcePathPolicy().identity(package.root)) && existing.manifestHash.equals(package.manifestHash)) { existingNames.put(existing.name, true); break; }
+				if (FeSourcePathPolicy().identity(existing.root) == FeSourcePathPolicy().identity(package.root) && existing.manifestHash == package.manifestHash) { existingNames.put(existing.name, true); break; }
 			}
 			if (existingNames.has(existing.name)) { continue; }
 			FePackageFailure.fail(f"package identity '{existing.name}' is reserved for compiler-owned stdlib runtimes");
@@ -3307,9 +3304,9 @@ class FeNativeLinkPlan {
 		loading.push(packageRoot);
 		string source = sourceFiles.readRequired(path);
 		FeParsedPackageManifest manifest = FePackageManifestParser(source, path, packageRoot).parse(true);
-		if (alias.isEmpty() && !manifest.name.equals("btrc_stdlib_runtime")) { FePackageFailure.fail("stdlib manifest must declare btrc_stdlib_runtime"); }
+		if (alias.isEmpty() && manifest.name != "btrc_stdlib_runtime") { FePackageFailure.fail("stdlib manifest must declare btrc_stdlib_runtime"); }
 		if (!alias.isEmpty() && !manifest.name.startsWith("btrc_stdlib_")) { FePackageFailure.fail(f"stdlib group '{alias}' must declare a btrc_stdlib_ package identity"); }
-		for package in packages { if (package.name.equals(manifest.name)) { FePackageFailure.fail(f"duplicate stdlib package identity '{manifest.name}'"); } }
+		for package in packages { if (package.name == manifest.name) { FePackageFailure.fail(f"duplicate stdlib package identity '{manifest.name}'"); } }
 		Map<string, string> dependencies = {};
 		for dependency in manifest.dependencies {
 			if (dependency.path.isEmpty()) { FePackageFailure.fail(f"stdlib dependency '{dependency.alias}' must be a path package inside the stdlib"); }
@@ -3334,9 +3331,9 @@ class FeNativeLinkPlan {
 	private Vector<FeNativeDeclaration> selected(string kind) {
 		Vector<FeNativeDeclaration> values = [];
 		int index = 0;
-		while (index < self.declarations.len) {
+		while (index < self.declarations.length) {
 			FeNativeDeclaration declaration = self.declarations.get(index);
-			if (declaration.kind.equals(kind) && declaration.selectedFor(self.target)) {
+			if (declaration.kind == kind && declaration.selectedFor(self.target)) {
 				values.push(declaration);
 			}
 			index++;
@@ -3349,7 +3346,7 @@ class FeNativeLinkPlan {
 		JSONValue result = JSONValue.makeArray();
 		Vector<FeNativeDeclaration> values = self.selected(kind);
 		int index = 0;
-		while (index < values.len) {
+		while (index < values.length) {
 			FeNativeDeclaration declaration = values.get(index);
 			JSONValue record = JSONValue.makeObject();
 			record.set("package", JSONValue.makeString(declaration.packageName));
@@ -3364,7 +3361,7 @@ class FeNativeLinkPlan {
 		JSONValue result = JSONValue.makeArray();
 		Vector<FeNativeDeclaration> values = self.selected(kind);
 		int index = 0;
-		while (index < values.len) {
+		while (index < values.length) {
 			FeNativeDeclaration declaration = values.get(index);
 			JSONValue record = JSONValue.makeObject();
 			record.set("name", JSONValue.makeString(declaration.value));
@@ -3380,7 +3377,7 @@ class FeNativeLinkPlan {
 		Vector<FeNativeDeclaration> values = self.selected("define");
 		Map<string, bool> named = {};  // a package may declare a definition once for each set of modules that needs it
 		int index = 0;
-		while (index < values.len) {
+		while (index < values.length) {
 			FeNativeDeclaration declaration = values.get(index);
 			index++;
 			string identity = declaration.packageName + "\n" + declaration.value + "\n" + declaration.detail;
@@ -3399,7 +3396,7 @@ class FeNativeLinkPlan {
 		JSONValue result = JSONValue.makeArray();
 		Vector<FeNativeDeclaration> values = self.selected("source");
 		int index = 0;
-		while (index < values.len) {
+		while (index < values.length) {
 			FeNativeDeclaration declaration = values.get(index);
 			JSONValue record = JSONValue.makeObject();
 			record.set("language", JSONValue.makeString(declaration.language));
@@ -3415,20 +3412,20 @@ class FeNativeLinkPlan {
 	private JSONValue packageRecords() {
 		Vector<FePackageNode> sorted = [];
 		int copyIndex = 0;
-		while (copyIndex < self.packages.len) {
+		while (copyIndex < self.packages.length) {
 			sorted.push(self.packages.get(copyIndex));
 			copyIndex++;
 		}
 		sorted.sortBy((FePackageNode left, FePackageNode right) => Strings.lessThan(left.name, right.name));
 		JSONValue result = JSONValue.makeArray();
 		int index = 0;
-		while (index < sorted.len) {
+		while (index < sorted.length) {
 			FePackageNode package = sorted.get(index);
 			JSONValue dependencies = JSONValue.makeObject();
 			Vector<string> aliases = package.dependencies.keys();
 			aliases.sortBy((string left, string right) => Strings.lessThan(left, right));
 			int aliasIndex = 0;
-			while (aliasIndex < aliases.len) {
+			while (aliasIndex < aliases.length) {
 				string alias = aliases.get(aliasIndex);
 				dependencies.set(alias, JSONValue.makeString(package.dependencies.get(alias)));
 				aliasIndex++;
@@ -3449,9 +3446,9 @@ class FeNativeLinkPlan {
 		}
 		Vector<FeNativeDeclaration> sources = self.selected("source");
 		int index = 0;
-		while (index < sources.len) {
+		while (index < sources.length) {
 			string language = sources.get(index).language;
-			if (language.equals("c++") || language.equals("objective-c++")) {
+			if (language == "c++" || language == "objective-c++") {
 				return "c++";
 			}
 			index++;
@@ -3461,7 +3458,7 @@ class FeNativeLinkPlan {
 
 	private bool generatedIdentifier(string name) {
 		if (name.isEmpty()) { return false; }
-		for (int index = 0; index < name.length(); index++) {
+		for (int index = 0; index < name.length; index++) {
 			char c = name[index];
 			if (c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) { continue; }
 			if (index > 0 && c >= '0' && c <= '9') { continue; }
@@ -3473,7 +3470,7 @@ class FeNativeLinkPlan {
 	/* Reconstruct generated parts over today's resolved package facts. Exact
 	 * canonical equality rejects stale targets, roots, flags and unknown fields. */
 	public FeNativeLinkPlan? withCachedArtifacts(string serialized, int count, string prefix, Vector<string> unitSources) {
-		if (count < 0 || (count > 0 && prefix.isEmpty()) || unitSources.len != count) { return null; }
+		if (count < 0 || (count > 0 && prefix.isEmpty()) || unitSources.length != count) { return null; }
 		var document = JSONValue.parse(serialized);
 		if (!document.isObject()) { return null; }
 		var restored = FeNativeLinkPlan(self.target, self.packages, self.declarations);
@@ -3481,7 +3478,7 @@ class FeNativeLinkPlan {
 		if (document.has("auxiliary-executables")) {
 			var records = document.get("auxiliary-executables");
 			if (!records.isArray()) { return null; }
-			for (int index = 0; index < records.size(); index++) {
+			for (int index = 0; index < records.length; index++) {
 				var row = records.at(index);
 				if (!row.isObject()) { return null; }
 				for item in self.declarations {
@@ -3496,9 +3493,9 @@ class FeNativeLinkPlan {
 		if (document.has("generated-units")) {
 			var records = document.get("generated-units");
 			if (!records.isArray()) { return null; }
-			for (int index = 0; index < records.size(); index++) {
+			for (int index = 0; index < records.length; index++) {
 				var row = records.at(index);
-				if (!row.isObject() || row.size() != 5) { return null; }
+				if (!row.isObject() || row.length != 5) { return null; }
 				for key in ["name", "language", "standard", "memory-management", "source"] {
 					if (!row.get(key).isString() || row.get(key).asString().isEmpty()) { return null; }
 				}
@@ -3514,16 +3511,16 @@ class FeNativeLinkPlan {
 		}
 		Vector<string>? units = FeNativeLinkPlan.cachedUnitPaths(document, prefix, count);
 		if (units == null) { return null; }
-		for (int index = 0; index < units.len; index++) { restored.addEmittedUnit(units.get(index), unitSources.get(index)); }
-		return restored.canonicalJson().equals(serialized) ? restored : null;
+		for (int index = 0; index < units.length; index++) { restored.addEmittedUnit(units.get(index), unitSources.get(index)); }
+		return restored.canonicalJson() == serialized ? restored : null;
 	}
 
 	/* A secondary unit is written as <prefix>.<name>.c: numbered for packed
 	 * units, named for its compilation group in a module-unit program. */
 	class bool validUnitName(string name) {
-		if (!name.startsWith("unit-") || name.length() <= 5) { return false; }
+		if (!name.startsWith("unit-") || name.length <= 5) { return false; }
 		int index = 5;
-		while (index < name.length()) {
+		while (index < name.length) {
 			char letter = name[index];
 			bool alphanumeric = (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') || (letter >= '0' && letter <= '9');
 			if (!alphanumeric && (index == 5 || (letter != '-' && letter != '_'))) { return false; }
@@ -3553,14 +3550,14 @@ class FeNativeLinkPlan {
 		}
 		if (prefix.isEmpty() || !document.has("emitted-units")) { return null; }
 		var emitted = document.get("emitted-units");
-		if (!emitted.isArray() || emitted.size() != count) { return null; }
+		if (!emitted.isArray() || emitted.length != count) { return null; }
 		string head = FeNativeLinkPlan.outputPrefix(prefix) + ".";
 		Map<string, bool> seen = {};
 		for (int index = 0; index < count; index++) {
 			if (!emitted.at(index).isString()) { return null; }
 			string path = emitted.at(index).asString();
-			if (!path.startsWith(head) || !path.endsWith(".c") || path.length() <= head.length() + 2) { return null; }
-			string name = path.substring(head.length(), path.length() - head.length() - 2);
+			if (!path.startsWith(head) || !path.endsWith(".c") || path.length <= head.length + 2) { return null; }
+			string name = path.substring(head.length, path.length - head.length - 2);
 			if (!FeNativeLinkPlan.validUnitName(name) || seen.has(name)) { return null; }
 			seen.put(name, true);
 			paths.push(path);
@@ -3613,10 +3610,10 @@ class FeNativeLinkPlan {
 			record.set("sha256", JSONValue.makeString(FeSourceFileReader().digestRequired(item.value)));
 			auxiliaries.push(record);
 		}
-		if (auxiliaries.size() > 1) { FePackageFailure.fail("a consumer must select exactly one daemon supervisor executable"); }
-		if (auxiliaries.size() > 0) { root.set("auxiliary-executables", auxiliaries); }
+		if (auxiliaries.length > 1) { FePackageFailure.fail("a consumer must select exactly one daemon supervisor executable"); }
+		if (auxiliaries.length > 0) { root.set("auxiliary-executables", auxiliaries); }
 		root.set("defines", self.defineRecords());
-		if (self.emittedUnits.len > 0) {
+		if (self.emittedUnits.length > 0) {
 			var digests = JSONValue.makeArray();
 			for digest in self.emittedUnitDigests { digests.push(JSONValue.makeString(digest)); }
 			root.set("emitted-unit-digests", digests);
@@ -3625,7 +3622,7 @@ class FeNativeLinkPlan {
 			root.set("emitted-units", emitted);
 		}
 		root.set("frameworks", self.nameRecords("framework"));
-		if (self.generatedUnits.len > 0) {
+		if (self.generatedUnits.length > 0) {
 			Vector<FeNativeGeneratedUnit> ordered = [];
 			for unit in self.generatedUnits { ordered.push(unit); }
 			ordered.sortBy((FeNativeGeneratedUnit left, FeNativeGeneratedUnit right) => Strings.lessThan(left.name, right.name));
@@ -3646,7 +3643,7 @@ class FeNativeLinkPlan {
 		/* System libraries the program links (`-l<name>`), present exactly when a
 		 * selected package declares one, so plans without them are unchanged. */
 		JSONValue libraries = self.nameRecords("library");
-		if (libraries.size() > 0) { root.set("libraries", libraries); }
+		if (libraries.length > 0) { root.set("libraries", libraries); }
 		root.set("linker-language", JSONValue.makeString(self.linkerLanguage()));
 		root.set("packages", self.packageRecords());
 		root.set("pkg-config", self.nameRecords("pkg-config"));
@@ -3676,51 +3673,47 @@ class FeStagedFile {
 
 	private FileSystemError? syncDirectory() {
 		string directory = PathTools.dirname(self.destination);
-		int descriptor = open(directory, (int)O_RDONLY | (int)O_DIRECTORY | (int)O_CLOEXEC | (int)O_NOFOLLOW);
-		if (descriptor < 0) { return FileSystemError.fromNative("open publication directory", directory, errno); }
-		struct stat opened;
-		struct stat current;
-		errno = 0;
-		if (fstat(descriptor, &opened) != 0 || lstat(directory, &current) != 0) {
-			int nativeCode = errno;
-			close(descriptor);
-			return FileSystemError.fromNative("inspect publication directory", directory, nativeCode);
-		}
-		var openedIdentity = FileSnapshot.fromStatus(&opened);
-		var currentIdentity = FileSnapshot.fromStatus(&current);
-		if (openedIdentity.kind() != FILE_DIRECTORY || currentIdentity.kind() != FILE_DIRECTORY || !self.directoryIdentity.sameObject(openedIdentity) || !self.directoryIdentity.sameObject(currentIdentity)) {
-			close(descriptor);
+		var before = FileSystem.inspectExact(directory);
+		if (!before.ok()) { return before.error(); }
+		if (before.value().kind() != FILE_DIRECTORY || !self.directoryIdentity.sameObject(before.value())) {
 			return FileSystemError.changed("flush publication directory", directory);
 		}
+		int descriptor = open(directory, (int)O_RDONLY | (int)O_DIRECTORY | (int)O_CLOEXEC | (int)O_NOFOLLOW);
+		if (descriptor < 0) { return FileSystemError(FS_IO, "open publication directory", directory, errno, "cannot open publication directory"); }
 		int flushed = -1;
 		do { errno = 0; flushed = fsync(descriptor); } while (flushed != 0 && errno == EINTR);
 		int flushError = flushed == 0 ? 0 : errno;
 		errno = 0;
 		int closed = close(descriptor);
 		int closeError = closed == 0 ? 0 : errno;
-		if (flushError != 0 || closeError != 0) { return FileSystemError.fromNative("flush publication directory", directory, flushError != 0 ? flushError : closeError); }
+		if (flushError != 0 || closeError != 0) { return FileSystemError(FS_IO, "flush publication directory", directory, flushError != 0 ? flushError : closeError, "cannot flush publication directory"); }
+		var after = FileSystem.inspectExact(directory);
+		if (!after.ok()) { return after.error(); }
+		if (after.value().kind() != FILE_DIRECTORY || !self.directoryIdentity.sameObject(after.value())) {
+			return FileSystemError.changed("flush publication directory", directory);
+		}
 		return null;
 	}
 
-	public DurableReplaceOutcome publish() {
-		if (self.temporaryPath.isEmpty()) { return DurableReplaceOutcome.failed(FileSystemError.closed("publish candidate", self.destination)); }
+	public DurableReplaceResult publish() {
+		if (self.temporaryPath.isEmpty()) { return DurableReplaceResult.Failed(FileSystemError.closed("publish candidate", self.destination)); }
 		var current = FileSystem.inspectExact(self.temporaryPath);
 		if (!current.ok() || !self.identity.sameVersion(current.value())) {
-			return DurableReplaceOutcome.failed(FileSystemError.changed("validate publication candidate", self.temporaryPath));
+			return DurableReplaceResult.Failed(FileSystemError.changed("validate publication candidate", self.temporaryPath));
 		}
 		var parent = FileSystem.inspectExact(PathTools.dirname(self.destination));
 		if (!parent.ok() || parent.value().kind() != FILE_DIRECTORY || !self.directoryIdentity.sameObject(parent.value())) {
-			return DurableReplaceOutcome.failed(FileSystemError.changed("validate publication directory", self.destination));
+			return DurableReplaceResult.Failed(FileSystemError.changed("validate publication directory", self.destination));
 		}
 		errno = 0;
 		if (rename(self.temporaryPath, self.destination) != 0) {
 			int nativeCode = errno;
-			return DurableReplaceOutcome.failed(FileSystemError.fromNative("publish candidate", self.destination, nativeCode));
+			return DurableReplaceResult.Failed(FileSystemError(FS_IO, "publish candidate", self.destination, nativeCode, "cannot publish candidate"));
 		}
 		self.temporaryPath = "";
 		var error = self.syncDirectory();
-		if (error != null) { return DurableReplaceOutcome.durabilityUncertain(error); }
-		return DurableReplaceOutcome.succeeded();
+		if (error != null) { return DurableReplaceResult.DurabilityUncertain(error); }
+		return DurableReplaceResult.Committed();
 	}
 
 	public bool discard() {
@@ -3743,23 +3736,21 @@ class FeStagedFile {
 /* Same-filesystem candidates for package state and compiler outputs. Manifests
  * never supply an output path or command-shaped data. */
 class FePackageFileStore {
-	public FeStagedFile? stage(string path, string content, int mode = 0644) {
-		if (path == null || path.isEmpty() || content == null || mode < 0 || mode > 07777) { return null; }
+	public FeStagedFile? stage(string path, string content, int mode = 0o644) {
+		if (path == null || path.isEmpty() || content == null || mode < 0 || mode > 0o7777) { return null; }
 		string directory = PathTools.absolute(PathTools.dirname(path));
 		var parent = FileSystem.inspectExact(directory);
 		if (!parent.ok() || parent.value().kind() != FILE_DIRECTORY) { return null; }
 		string destination = PathTools.join(directory, PathTools.basename(path));
 		string templatePath = PathTools.join(directory, ".btrc-package-XXXXXX");
-		int templateLength = templatePath.length();
+		int templateLength = templatePath.length;
 		char* mutablePath = (char*)__btrc_safe_realloc(NULL, (size_t)templateLength + (size_t)1);
 		memcpy(mutablePath, templatePath, (size_t)templateLength + (size_t)1);
 		int descriptor = mkstemp(mutablePath);
 		if (descriptor < 0) { free(mutablePath); return null; }
 		string temporaryPath = Strings.copy(mutablePath);
 		free(mutablePath);
-		struct stat created;
-		bool identified = fstat(descriptor, &created) == 0;
-		bool written = identified && fcntl(descriptor, F_SETFD, FD_CLOEXEC) == 0 && fchmod(descriptor, (mode_t)mode) == 0;
+		bool written = fcntl(descriptor, F_SETFD, FD_CLOEXEC) == 0 && fchmod(descriptor, (mode_t)mode) == 0;
 		size_t length = strlen(content);
 		size_t offset = (size_t)0;
 		while (written && offset < length) {
@@ -3770,18 +3761,13 @@ class FePackageFileStore {
 		}
 		int flushed = -1;
 		if (written) { do { errno = 0; flushed = fsync(descriptor); } while (flushed != 0 && errno == EINTR); }
-		struct stat staged;
-		bool inspected = fstat(descriptor, &staged) == 0;
 		bool closed = close(descriptor) == 0;
-		if (!written || flushed != 0 || !inspected || !closed) {
-			/* The name can change even when writing fails. Only discard the
-			 * inode observed through our own descriptor; if neither metadata
-			 * read succeeded, preserve the uncertain candidate for inspection. */
-			if (inspected) { FeStagedFile(destination, temporaryPath, FileSnapshot.fromStatus(&staged), parent.value()).discard(); }
-			else if (identified) { FeStagedFile(destination, temporaryPath, FileSnapshot.fromStatus(&created), parent.value()).discard(); }
+		var staged = FileSystem.inspectExact(temporaryPath);
+		if (!written || flushed != 0 || !closed || !staged.ok() || staged.value().kind() != FILE_REGULAR) {
+			if (staged.ok()) { FeStagedFile(destination, temporaryPath, staged.value(), parent.value()).discard(); }
 			return null;
 		}
-		return FeStagedFile(destination, temporaryPath, FileSnapshot.fromStatus(&staged), parent.value());
+		return FeStagedFile(destination, temporaryPath, staged.value(), parent.value());
 	}
 
 	public bool writeAtomically(string path, string content) {
@@ -3789,7 +3775,7 @@ class FePackageFileStore {
 		if (candidate == null) { return false; }
 		var published = candidate.publish();
 		bool discarded = candidate.discard();
-		return published.committed() && discarded;
+		return published.ok() && discarded;
 	}
 }
 
@@ -3799,9 +3785,9 @@ class FePackageLock {
 	public FePackageLock(FeSourceFileReader sourceFiles) { self.sourceFiles = sourceFiles; }
 
 	private bool exactKeys(JSONValue value, Vector<string> expected) {
-		if (!value.isObject() || value.size() != expected.len) { return false; }
+		if (!value.isObject() || value.length != expected.length) { return false; }
 		int index = 0;
-		while (index < expected.len) {
+		while (index < expected.length) {
 			if (!value.has(expected.get(index))) { return false; }
 			index++;
 		}
@@ -3813,7 +3799,7 @@ class FePackageLock {
 			return false;
 		}
 		int index = 1;
-		while (index < value.length()) {
+		while (index < value.length) {
 			if (!Strings.isAlnum(value[index]) && value[index] != '_') {
 				return false;
 			}
@@ -3823,7 +3809,7 @@ class FePackageLock {
 	}
 
 	private bool hexadecimal(string value, int length) {
-		if (value.length() != length) { return false; }
+		if (value.length != length) { return false; }
 		int index = 0;
 		while (index < length) {
 			char current = value[index];
@@ -3848,7 +3834,7 @@ class FePackageLock {
 		}
 		Vector<string> aliases = package.get("dependencies").keys();
 		int aliasIndex = 0;
-		while (aliasIndex < aliases.len) {
+		while (aliasIndex < aliases.length) {
 			string alias = aliases.get(aliasIndex);
 			JSONValue target = package.get("dependencies").get(alias);
 			if (!self.identifier(alias) || !target.isString() || !self.identifier(target.asString())) { return false; }
@@ -3882,7 +3868,7 @@ class FePackageLock {
 		Map<string, bool> names = {};
 		Vector<string> dependencyTargets = [];
 		int index = 0;
-		while (index < lock.get("packages").size()) {
+		while (index < lock.get("packages").length) {
 			JSONValue package = lock.get("packages").at(index);
 			if (!self.validPackage(package) || names.has(package.get("name").asString())) {
 				FePackageFailure.fail(f"invalid schema-3 package in '{path}'");
@@ -3890,7 +3876,7 @@ class FePackageLock {
 			names.put(package.get("name").asString(), true);
 			Vector<string> aliases = package.get("dependencies").keys();
 			int aliasIndex = 0;
-			while (aliasIndex < aliases.len) {
+			while (aliasIndex < aliases.length) {
 				dependencyTargets.push(package.get("dependencies").get(aliases.get(aliasIndex)).asString());
 				aliasIndex++;
 			}
@@ -3900,7 +3886,7 @@ class FePackageLock {
 			FePackageFailure.fail(f"invalid schema-3 package graph in '{path}'");
 		}
 		int targetIndex = 0;
-		while (targetIndex < dependencyTargets.len) {
+		while (targetIndex < dependencyTargets.length) {
 			if (!names.has(dependencyTargets.get(targetIndex))) {
 				FePackageFailure.fail(f"invalid schema-3 package graph in '{path}'");
 			}
@@ -3921,15 +3907,15 @@ class FePackageLock {
 				if (!source.isEmpty()) {
 					JSONValue packages = JSONValue.parse(source).get("packages");
 					int index = 0;
-					while (index < packages.size()) {
+					while (index < packages.length) {
 						JSONValue location = packages.at(index).get("source");
-						if (location.has("path") && FeCanonicalPath.absolute(PathTools.join(directory, location.get("path").asString())).equals(root)) { return true; }
+						if (location.has("path") && FeCanonicalPath.absolute(PathTools.join(directory, location.get("path").asString())) == root) { return true; }
 						index++;
 					}
 				}
 			}
 			string parent = PathTools.dirname(directory);
-			if (parent.equals(directory)) { break; }
+			if (parent == directory) { break; }
 			directory = parent;
 		}
 		return false;
@@ -3945,24 +3931,24 @@ class FePackageLock {
 		string targetPrefix = targetSlash.substring(0, targetPrefixLength);
 		bool samePrefix = false;
 		if (windows) {
-			samePrefix = rootPrefix.toLower().equals(targetPrefix.toLower());
+			samePrefix = rootPrefix.toLower() == targetPrefix.toLower();
 		} else {
-			samePrefix = rootPrefix.equals(targetPrefix);
+			samePrefix = rootPrefix == targetPrefix;
 		}
 		if (!samePrefix) {
 			FePackageFailure.fail(f"package path '{target}' is not portable relative to '{root}'");
 		}
-		Vector<string> rootParts = Strings.split(rootSlash.substring(rootPrefixLength, rootSlash.length() - rootPrefixLength), "/");
-		Vector<string> targetParts = Strings.split(targetSlash.substring(targetPrefixLength, targetSlash.length() - targetPrefixLength), "/");
+		Vector<string> rootParts = Strings.split(rootSlash.substring(rootPrefixLength, rootSlash.length - rootPrefixLength), "/");
+		Vector<string> targetParts = Strings.split(targetSlash.substring(targetPrefixLength, targetSlash.length - targetPrefixLength), "/");
 		int common = 0;
-		int rootCount = rootParts.len;
-		int targetCount = targetParts.len;
+		int rootCount = rootParts.length;
+		int targetCount = targetParts.length;
 		while (common < rootCount && common < targetCount) {
 			string left = rootParts.get(common);
 			string right = targetParts.get(common);
 			bool equal = false;
-			if (windows) { equal = left.toLower().equals(right.toLower()); }
-			else { equal = left.equals(right); }
+			if (windows) { equal = left.toLower() == right.toLower(); }
+			else { equal = left == right; }
 			if (!equal) { break; }
 			common++;
 		}
@@ -3979,26 +3965,26 @@ class FePackageLock {
 			}
 			targetIndex++;
 		}
-		return result.len == 0 ? "." : Strings.join(result, Platform.pathSeparator());
+		return result.length == 0 ? "." : Strings.join(result, Platform.pathSeparator());
 	}
 
 	public string payload(string root, string rootPackage, Vector<FePackageNode> packages) {
 		Vector<FePackageNode> sorted = [];
 		int copyIndex = 0;
-		while (copyIndex < packages.len) {
+		while (copyIndex < packages.length) {
 			sorted.push(packages.get(copyIndex));
 			copyIndex++;
 		}
 		sorted.sortBy((FePackageNode left, FePackageNode right) => Strings.lessThan(left.name, right.name));
 		JSONValue packageValues = JSONValue.makeArray();
 		int packageIndex = 0;
-		while (packageIndex < sorted.len) {
+		while (packageIndex < sorted.length) {
 			FePackageNode package = sorted.get(packageIndex);
 			JSONValue dependencies = JSONValue.makeObject();
 			Vector<string> aliases = package.dependencies.keys();
 			aliases.sortBy((string left, string right) => Strings.lessThan(left, right));
 			int aliasIndex = 0;
-			while (aliasIndex < aliases.len) {
+			while (aliasIndex < aliases.length) {
 				string alias = aliases.get(aliasIndex);
 				dependencies.set(alias, JSONValue.makeString(package.dependencies.get(alias)));
 				aliasIndex++;
@@ -4045,15 +4031,15 @@ class FeResolvedPackages {
 		FePackageNode? best = null;
 		int bestLength = -1;
 		int index = 0;
-		while (index < names.len) {
+		while (index < names.length) {
 			FePackageNode package = self.nodes.get(names.get(index));
 			string prefix = package.root.endsWith(Platform.pathSeparator()) ? package.root : package.root + Platform.pathSeparator();
 			string comparedSource = Platform.isWindows() ? source.toLower() : source;
 			string comparedRoot = Platform.isWindows() ? package.root.toLower() : package.root;
 			string comparedPrefix = Platform.isWindows() ? prefix.toLower() : prefix;
-			if ((comparedSource.equals(comparedRoot) || comparedSource.startsWith(comparedPrefix)) && package.root.length() > bestLength) {
+			if ((comparedSource == comparedRoot || comparedSource.startsWith(comparedPrefix)) && package.root.length > bestLength) {
 				best = package;
-				bestLength = package.root.length();
+				bestLength = package.root.length;
 			}
 			index++;
 		}
@@ -4065,7 +4051,7 @@ class FeResolvedPackages {
 		if (!self.versioned) { return result; }
 		int separator = spec.indexOf(".");
 		string alias = separator < 0 ? spec : spec.substring(0, separator);
-		string rest = separator < 0 ? "" : spec.substring(separator + 1, spec.length() - separator - 1);
+		string rest = separator < 0 ? "" : spec.substring(separator + 1, spec.length - separator - 1);
 		FePackageNode? owner = self.ownerFor(sourcePath);
 		if (owner == null || !owner.dependencies.has(alias)) { return result; }
 		string targetName = owner.dependencies.get(alias);
@@ -4111,7 +4097,7 @@ class FePackageGraphResolver {
 			string manifest = PathTools.join(directory, "btrc.toml");
 			if (FileSystem.isFile(manifest)) { return manifest; }
 			string parent = PathTools.dirname(directory);
-			if (parent.equals(directory)) { break; }
+			if (parent == directory) { break; }
 			directory = parent;
 		}
 		return "";
@@ -4121,9 +4107,9 @@ class FePackageGraphResolver {
 		Vector<string> names = [];
 		bool collecting = false;
 		int index = 0;
-		while (index < self.visitingOrder.len) {
+		while (index < self.visitingOrder.length) {
 			string root = self.visitingOrder.get(index);
-			if (root.equals(repeated)) { collecting = true; }
+			if (root == repeated) { collecting = true; }
 			if (collecting) { names.push(PathTools.basename(root)); }
 			index++;
 		}
@@ -4141,20 +4127,20 @@ class FePackageGraphResolver {
 	private string lockedRoute(string lockRoot, string route, string declared) {
 		string separator = Platform.pathSeparator();
 		Vector<string> parts = [];
-		if (!route.equals(".")) {
+		if (route != ".") {
 			for part in Strings.split(route, separator) { parts.push(part); }
 		}
 		string spelled = Platform.isWindows() ? declared.replace("/", separator) : declared;
 		for part in Strings.split(spelled, separator) {
-			if (part.isEmpty() || part.equals(".")) { continue; }
-			bool behind = part.equals("..") && parts.len > 0 && !parts.get(parts.len - 1).equals("..");
+			if (part.isEmpty() || part == ".") { continue; }
+			bool behind = part == ".." && parts.length > 0 && parts.get(parts.length - 1) != "..";
 			if (behind && !FileSystem.isSymlink(PathTools.join(lockRoot, Strings.join(parts, separator)))) {
 				parts.pop();
 			} else {
 				parts.push(part);
 			}
 		}
-		return parts.len == 0 ? "." : Strings.join(parts, separator);
+		return parts.length == 0 ? "." : Strings.join(parts, separator);
 	}
 
 	/* `route` is how the lock names the package: its path from `lockRoot`,
@@ -4173,7 +4159,7 @@ class FePackageGraphResolver {
 		}
 		string source = self.sourceFiles.readRequired(manifestPath);
 		FeParsedPackageManifest manifest = FePackageManifestParser(source, manifestPath, canonical).parse();
-		if (self.rootsByName.has(manifest.name) && !self.rootsByName.get(manifest.name).equals(canonical)) {
+		if (self.rootsByName.has(manifest.name) && self.rootsByName.get(manifest.name) != canonical) {
 			FePackageFailure.fail(f"package name '{manifest.name}' resolves to both " + f"'{self.rootsByName.get(manifest.name)}' and '{canonical}'");
 		}
 		self.rootsByName.put(manifest.name, canonical);
@@ -4182,13 +4168,13 @@ class FePackageGraphResolver {
 		Map<string, string> dependencies = {};
 		Vector<FeManifestDependency> sortedDependencies = [];
 		int copyIndex = 0;
-		while (copyIndex < manifest.dependencies.len) {
+		while (copyIndex < manifest.dependencies.length) {
 			sortedDependencies.push(manifest.dependencies.get(copyIndex));
 			copyIndex++;
 		}
 		sortedDependencies.sortBy((FeManifestDependency left, FeManifestDependency right) => Strings.lessThan(left.alias, right.alias));
 		int index = 0;
-		while (index < sortedDependencies.len) {
+		while (index < sortedDependencies.length) {
 			FeManifestDependency dependency = sortedDependencies.get(index);
 			if (!dependency.git.isEmpty()) {
 				FePackageFailure.fail(f"Git dependency '{dependency.alias}' is not yet supported by btrcc");
@@ -4258,12 +4244,12 @@ class FePackageGraphResolver {
 		Vector<FeNativeDeclaration> declarations = [];
 		Vector<string> roots = self.nodesByRoot.keys();
 		int index = 0;
-		while (index < roots.len) {
+		while (index < roots.length) {
 			FePackageNode node = self.nodesByRoot.get(roots.get(index));
 			nodes.put(node.name, node);
 			packages.push(node);
 			int nativeIndex = 0;
-			while (nativeIndex < node.nativeDeclarations.len) {
+			while (nativeIndex < node.nativeDeclarations.length) {
 				declarations.push(node.nativeDeclarations.get(nativeIndex));
 				nativeIndex++;
 			}
@@ -4272,10 +4258,10 @@ class FePackageGraphResolver {
 		FeNativeLinkPlan plan = FeNativeLinkPlan(target, packages, declarations);
 		string lockPayload = lock.payload(root, rootPackage, packages);
 		if (!FileSystem.exists(lockPath) && lock.coveredByEnclosing(root)) { return FeResolvedPackages(true, manifestPath, rootPackage, nodes, plan); }
-		if (!existingLock.equals(lockPayload) && !FePackageFileStore().writeAtomically(lockPath, lockPayload)) {
+		if (existingLock != lockPayload && !FePackageFileStore().writeAtomically(lockPath, lockPayload)) {
 			FePackageFailure.fail(f"cannot atomically publish package lock '{lockPath}'");
 		}
-		if (!self.sourceFiles.readRequired(lockPath).equals(lockPayload)) {
+		if (self.sourceFiles.readRequired(lockPath) != lockPayload) {
 			FePackageFailure.fail(f"package lock changed during resolution: '{lockPath}'");
 		}
 		return FeResolvedPackages(true, manifestPath, rootPackage, nodes, plan);

@@ -1,7 +1,7 @@
 /* FIPS 186-5 ECDSA verification using the named prime-order curves of
  * SEC 2. The key, signature, and scalars here are public; no secret-key
  * operations may use this variable-time implementation. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Crypto.Primitives.ECPrimeField;
 import Library.Crypto.Primitives.SHA512;
 import Library.Crypto.Hash.SHA256;

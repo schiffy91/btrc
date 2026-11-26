@@ -1,8 +1,7 @@
 /* Random.shuffle / choice over a Vector<int> held as a class FIELD (not a local).
  * shuffle must preserve the multiset (same elements, possibly reordered) and
  * choice must return a member. Deterministic via a fixed seed. */
-import Library.Random;
-import Library.Vector;
+import Library.Core.Math.Random;
 
 #include <assert.h>
 #include "../../../src/stdlib/Random.btrc"
@@ -20,11 +19,11 @@ int main() {
 	rng.seed(1234);
 
 	Deck d = new Deck();
-	assert(d.cards.len == 10);
+	assert(d.cards.length == 10);
 
 	// shuffle a FIELD vector in place: length unchanged, multiset preserved.
 	rng.shuffle(d.cards);
-	assert(d.cards.len == 10);
+	assert(d.cards.length == 10);
 
 	int sum = 0;
 	for i in range(10) {

@@ -20,7 +20,7 @@ int main() {
 	long double half = (long double)2.5;
 	string precise = half.toString();
 	// %Lg's spelling of a long double is the C library's, so only its presence is checked.
-	assert(precise.len() > 0);
+	assert(precise.length > 0);
 
 	print("PASS: test_string_runtime_conversions");
 	return 0;

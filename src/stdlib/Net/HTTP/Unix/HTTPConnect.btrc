@@ -1,7 +1,7 @@
 /* Establish an HTTP/1.1 tunnel before the client authenticates the origin.
  * Only proxy credentials belong on this hop. The TLS handshake and the
  * subsequent origin request use this same stream and absolute deadline. */
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Net.HTTP.HTTPExchange;

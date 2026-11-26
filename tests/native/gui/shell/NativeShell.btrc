@@ -1,19 +1,17 @@
 /* One portable application; only test injection/observation uses ShellProbe.
  * E01 Enter has no commit subscription yet. E46 dirty close is deliberately
  * observed as missing, not implemented by the fixture. */
-import Library.GUI;
-import Library.GUI.IApplication;
-import Library.GUI.IButton;
-import Library.GUI.IWindow;
-import Library.GUI.ITextField;
-import Library.GUI.IScrollView;
-import Library.GUI.IGPUView;
-import Library.GUI.IContainer;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IButton;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IContainer;
 import Library.GPU.GPUReadback;
-import Library.Callback;
-import Library.GUI.IView;
-import Library.Vector;
-import Library.Timer;
+import Library.Interop.Callback;
+import Library.UI.Native.IView;
 
 #include <assert.h>
 #include <stdlib.h>
@@ -85,7 +83,7 @@ class ShellJourney implements IApplicationWork {
 				if (self._step == 0) { shellProbeObserve(); }
 				/* Read the live controls on two event-loop turns, with the
 				 * real button action registered against the side-effect journal. */
-				assert(self._field.text().equals((string)shellStateDraft()));
+				assert(self._field.text() == (string)shellStateDraft());
 				assert(self._scroll.scrollOffset() == shellStateAnchor());
 				assert(self._action.count == 0);
 				self.draft = self._field.text();
@@ -131,8 +129,8 @@ class ShellJourney implements IApplicationWork {
 			shellProbeText();
 			shellProbeEnter();
 		} else if (self._step == 4) {
-			if (self.pending(self._field.text().equals("draft"))) { return; }
-			assert(self._field.text().equals("draft"));
+			if (self.pending(self._field.text() == "draft")) { return; }
+			assert(self._field.text() == "draft");
 			shellProbeClick(320.0, 30.0);
 		} else if (self._step == 5) {
 			/* Wait for the click, then require exactly one action. */
@@ -179,7 +177,7 @@ class ShellJourney implements IApplicationWork {
 			}
 		} else if (self._step == 8) {
 			/* Dirty draft remains present when the native close arrives. */
-			assert(self._field.text().equals("draft"));
+			assert(self._field.text() == "draft");
 			shellProbeClose();
 		} else {
 			/* The native close, like injected input, can land after the next

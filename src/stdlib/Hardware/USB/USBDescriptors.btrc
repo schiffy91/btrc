@@ -6,7 +6,7 @@
  * I/O, so it is the same on every target. Multi-byte fields are little-endian,
  * as on the bus. */
 
-import Library.Core.Bytes.Bytes;
+import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 
 enum USBDescriptorKind {

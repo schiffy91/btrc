@@ -1,8 +1,8 @@
-import Library.GUI.IButton;
-import Library.GUI.Linux.Fonts.SystemTextABI;
-import Library.GUI.Shim;
-import Library.GUI.Shim.ShimButton;
-import Library.GUI.Shim.ShimContext;
+import Library.UI.Native.IButton;
+import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
+import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.ShimButton;
+import Library.UI.Native.Shim.ShimContext;
 import Library.Testing;
 
 extern int waylandButtonTitles();

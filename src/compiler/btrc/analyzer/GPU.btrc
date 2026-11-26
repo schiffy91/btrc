@@ -1,6 +1,4 @@
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 import ../frontend/Models.btrc;
@@ -41,7 +39,7 @@ class GpuSemantics {
 
 	public bool outputCollectionType(Node? typeExpr) {
 		Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, self.analyzed.typedefTable);
-		if (canonical == null || (canonical.base != "Array" && canonical.base != "Vector") || canonical.genericArgs().len != 1 || !self.analyzed.isGenericClass(canonical.base)) {
+		if (canonical == null || (canonical.base != "Array" && canonical.base != "Vector") || canonical.genericArgs().length != 1 || !self.analyzed.isGenericClass(canonical.base)) {
 			return false;
 		}
 		Node? data = SemanticTypeSystem.genericMember(self.analyzed, canonical.base, "data");
@@ -120,7 +118,7 @@ class GpuSemantics {
 			bool intrinsic = self.callResolvesToIntrinsic(expression, varTypes);
 			if (intrinsic && name == "gpu_id") { return "int"; }
 			if (intrinsic && self.floatBuiltin(name)) { return "float"; }
-			if (intrinsic && self.sameTypeBuiltin(name) && expression.args().len > 0) {
+			if (intrinsic && self.sameTypeBuiltin(name) && expression.args().length > 0) {
 				return self.contextualExprBase(expression.args().get(0), varTypes);
 			}
 		}
@@ -214,7 +212,7 @@ class GpuKernelValidator {
 			}
 		}
 		Node? returnType = kernel.returnType;
-		bool voidResult = returnType != null && returnType.base == "void" && returnType.pointerDepth == 0 && !returnType.isArray && returnType.genericArgs().len == 0;
+		bool voidResult = returnType != null && returnType.base == "void" && returnType.pointerDepth == 0 && !returnType.isArray && returnType.genericArgs().length == 0;
 		if (returnType != null && !voidResult) {
 			if (!returnType.isArray) {
 				self.error("return type must be void, int[], or float[], got '" + returnType.base + "'", kernel);
@@ -228,11 +226,11 @@ class GpuKernelValidator {
 		self.validateBlock(kernel.bodyNode);
 	}
 
-	private void pushScope() { self.scopeStarts.push(self.bindings.len); }
+	private void pushScope() { self.scopeStarts.push(self.bindings.length); }
 
 	private void popScope() {
 		int start = self.scopeStarts.pop();
-		while (self.bindings.len > start) {
+		while (self.bindings.length > start) {
 			GpuKernelBinding binding = self.bindings.pop();
 			self.locals.remove(binding.name);
 			Node? previousType = binding.previousType;
@@ -243,7 +241,7 @@ class GpuKernelValidator {
 			}
 		}
 		int index = 0;
-		while (index < self.bindings.len) {
+		while (index < self.bindings.length) {
 			self.locals.put(self.bindings.get(index).name, true);
 			index = index + 1;
 		}
@@ -269,10 +267,10 @@ class GpuKernelValidator {
 
 	private string formatType(Node type) {
 		string result = type.base;
-		if (type.genericArgs().len > 0) {
+		if (type.genericArgs().length > 0) {
 			result = result + "<";
 			int index = 0;
-			while (index < type.genericArgs().len) {
+			while (index < type.genericArgs().length) {
 				if (index > 0) { result = result + ", "; }
 				result = result + self.formatType(type.genericArgs().get(index));
 				index = index + 1;
@@ -309,7 +307,7 @@ class GpuKernelValidator {
 		if (resolved.isArray) {
 			self.error("array types not allowed in " + subject, site);
 		}
-		if (resolved.genericArgs().len > 0) {
+		if (resolved.genericArgs().length > 0) {
 			self.error("generic types not allowed in " + subject, site);
 		}
 		if (resolved.base != "int" && resolved.base != "float" && resolved.base != "bool") {
@@ -586,15 +584,15 @@ class GpuKernelValidator {
 			self.error("call to '" + name + "' has no WGSL definition because it resolves to a source symbol", call);
 		}
 		if (name == "gpu_id") {
-			if (call.args().len != 0) { self.error("gpu_id() takes no arguments", call); }
+			if (call.args().length != 0) { self.error("gpu_id() takes no arguments", call); }
 			return;
 		}
 		if (!self.semantics.builtin(name)) {
 			self.error("call to '" + name + "' has no WGSL definition; only gpu_id() and WGSL built-ins are allowed", call);
 		}
 		int expected = self.semantics.builtinArity(name);
-		if (call.args().len != expected) {
-			self.error(name + "() expects " + Strings.fromInt(expected) + " argument(s), got " + Strings.fromInt(call.args().len), call);
+		if (call.args().length != expected) {
+			self.error(name + "() expects " + Strings.fromInt(expected) + " argument(s), got " + Strings.fromInt(call.args().length), call);
 		}
 		string firstBase = "";
 		for argument in call.args() {
@@ -683,6 +681,6 @@ class GpuKernelValidator {
 
 	class bool gpuScalar(Node type, string first, string second, string third) {
 		bool allowed = type.base == first || (second != "" && type.base == second) || (third != "" && type.base == third);
-		return allowed && !type.isArray && type.pointerDepth == 0 && type.genericArgs().len == 0 && !type.isNullable;
+		return allowed && !type.isArray && type.pointerDepth == 0 && type.genericArgs().length == 0 && !type.isNullable;
 	}
 }

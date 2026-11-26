@@ -5,11 +5,10 @@
  * a stalled device never hangs suspend or drain, a fixed-channel device opens a
  * narrower selection, and an open session's PCM stays in the inventory without
  * being probed. */
-import Library.Audio;
-import Library.Audio.AudioDevice;
-import Library.Audio.RealtimeAudio;
-import Library.Timer;
-import Library.Console;
+import Library.Media.Audio;
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+import Library.System.Terminal.Console;
 
 #include <assert.h>
 #include <stdlib.h>

@@ -5,8 +5,8 @@
 int main() {
 	string a = "x\r\ny";
 	string b = f"x\r\ny";
-	assert(a.len() == 4);
-	assert(b.len() == 4);
+	assert(a.length == 4);
+	assert(b.length == 4);
 	assert((int)b[0] == 120); // 'x'
 	assert((int)b[1] == 13);  // \r
 	assert((int)b[2] == 10);  // \n
@@ -16,11 +16,11 @@ int main() {
 	assert((int)t[3] == 9);   // \t
 
 	string q = f"say \"hi\"";
-	assert(q.len() == 8);     // s a y SP " h i "
+	assert(q.length == 8);     // s a y SP " h i "
 	assert((int)q[4] == 34);  // "
 
 	string bs = f"a\\b";
-	assert(bs.len() == 3);
+	assert(bs.length == 3);
 	assert((int)bs[1] == 92); // backslash
 
 	// interpolation still works alongside escapes

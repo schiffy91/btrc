@@ -2,7 +2,6 @@
 // scopes. A name the body binds itself (a local, a loop variable
 // or a nested lambda's parameter) is not a capture where that binding is
 // visible, even when an outer local of the same name exists.
-import Library.Vector;
 
 #include <assert.h>
 

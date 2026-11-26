@@ -1,6 +1,5 @@
 /* Math logarithmic / exponential methods: log/log10/log2/exp.
  * Same libc-shadowing pattern as the trig methods. */
-import Library.Math;
 
 #include <assert.h>
 #include "../../../src/stdlib/Math.btrc"
