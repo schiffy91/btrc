@@ -1669,23 +1669,67 @@ static inline int __btrc_arc_release_acyclic(
     if (!object) return 0;
     size_t stripe = __btrc_arc_my_stripe();
     __btrc_arc_mutator_enter(stripe);
+    __btrc_arc_header* header = __btrc_arc_header_of(object);
     const __btrc_arc_type* runtime_type = __btrc_arc_type_of(object, type);
     if (!runtime_type || !runtime_type->destroy) {
         fprintf(stderr, "btrc: untyped managed release\n");
         exit(1);
     }
     if (!runtime_type->visit) {
-        __btrc_arc_release_leaf_obj(object, 0);
+        __btrc_arc_validate_unlocked(object);
+        if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {
+            fprintf(stderr, "btrc: release of non-live managed object\n");
+            exit(1);
+        }
+        int prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_acq_rel);
+        if (prev_rc <= 0) {
+            fprintf(stderr, "btrc: reference count underflow\n");
+            exit(1);
+        }
+        if (prev_rc == 1) {
+            if (atomic_load_explicit(&header->edge_rc, memory_order_acquire) != 0
+                    || header->incoming != NULL) {
+                fprintf(stderr, "btrc: terminal object retained an incoming edge\n");
+                exit(1);
+            }
+            if (atomic_load_explicit(&header->in_suspects, memory_order_acquire)) {
+                __btrc_arc_suspect_lock();
+                __btrc_forget_suspect(object);
+                __btrc_arc_suspect_unlock();
+            }
+            __btrc_arc_enqueue_locked(object);
+        }
         __btrc_arc_mutator_leave(stripe);
         if (__btrc_tls.arc_deferred_head) __btrc_arc_drain_deferred(0);
         return 0;
     }
     __btrc_arc_obj_lock(object);
-    const __btrc_arc_type* suspect_type = NULL;
-    __btrc_arc_release_locked_obj(object, type, 0, &suspect_type);
+    __btrc_arc_validate(object);
+    if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {
+        fprintf(stderr, "btrc: release of non-live managed object\n");
+        exit(1);
+    }
+    int cur_erc = atomic_load_explicit(&header->edge_rc, memory_order_relaxed);
+    int prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_acq_rel);
+    if (prev_rc <= 0) {
+        fprintf(stderr, "btrc: reference count underflow\n");
+        exit(1);
+    }
+    if (prev_rc == 1) {
+        if (cur_erc != 0 || header->incoming != NULL) {
+            fprintf(stderr, "btrc: terminal object retained an incoming edge\n");
+            exit(1);
+        }
+        if (atomic_load_explicit(&header->in_suspects, memory_order_acquire)) {
+            __btrc_arc_suspect_lock();
+            __btrc_forget_suspect(object);
+            __btrc_arc_suspect_unlock();
+        }
+        __btrc_arc_enqueue_locked(object);
+    } else {
+        __btrc_arc_validate(object);
+    }
     __btrc_arc_obj_unlock(object);
-    if (suspect_type)
-        __btrc_arc_maybe_suspect_pinned(object, suspect_type, stripe);
     __btrc_arc_mutator_leave(stripe);
     if (__btrc_tls.arc_deferred_head) __btrc_arc_drain_deferred(0);
     return 0;

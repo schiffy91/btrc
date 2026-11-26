@@ -1559,7 +1559,8 @@ asset = "cycles.c"
 dependencies = [
   "__btrc_arc_type_of",
   "__btrc_arc_validate",
-  "__btrc_arc_release_impl",
+  "__btrc_forget_suspect",
+  "__btrc_arc_deferred_state",
   "__btrc_arc_mutation_lock",
   "__btrc_arc_drain",
 ]
