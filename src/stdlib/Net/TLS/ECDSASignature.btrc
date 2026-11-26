@@ -1,0 +1,23 @@
+import Library.Core.Bytes.Bytes;
+import Library.Crypto.Primitives.ECDSA;
+
+import ./DER.btrc;
+
+class ECDSASignature {
+	class Bytes magnitude(DERCursor cursor, struct DERElement value) {
+		int start = value.content;
+		if (cursor.bytes.get(start) == 0 && start + 1 < value.end) { start++; }
+		return cursor.bytes.slice(start, value.end);
+	}
+
+	class bool verify(int group, int scheme, Bytes publicPoint, Bytes message, Bytes? signature) {
+		if (signature == null || signature.length > 104) { return false; }
+		var outer = DER.open(signature);
+		if (outer == null) { return false; }
+		var pair = DER.enter(outer, 48);
+		if (pair == null || !DER.exhausted(outer)) { return false; }
+		struct DERElement r = {}; struct DERElement s = {};
+		if (!DER.integer(pair, &r) || !DER.integer(pair, &s) || !DER.exhausted(pair)) { return false; }
+		return ECDSA.verify(group, scheme, publicPoint, message, ECDSASignature.magnitude(pair, r), ECDSASignature.magnitude(pair, s));
+	}
+}

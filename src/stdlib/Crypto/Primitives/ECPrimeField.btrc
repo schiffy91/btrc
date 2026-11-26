@@ -1,4 +1,4 @@
-import Library.Bytes;
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.Montgomery;
 
 /* Fixed storage covers both NIST primes. Arithmetic values use Montgomery
@@ -17,14 +17,22 @@ class ECPrimeField {
 	}
 
 	public ECPrimeField(Bytes modulus) {
-		int size = modulus.length();
-		self.arithmetic.initializeModulus((unsigned char*)modulus.data, size);
-		self.exponent = ECPrimeField.words((unsigned char*)modulus.data, size);
+		int size = modulus.length;
+		unsigned char raw[48];
+		for (int i = 0; i < size; i++) { raw[i] = (unsigned char)modulus.get(i); }
+		self.arithmetic.initializeModulus(raw, size);
+		self.exponent = ECPrimeField.words(raw, size);
 		/* The least significant word of each P-256/P-384 field prime and
 		 * group order is at least two; Fermat's exponent fits in place. */
 		self.exponent.words[0] -= 2U;
 		self.one.words[0] = 1U;
 		self.arithmetic.encode(self.one.words);
+	}
+
+	class struct ECValue wordsFromBytes(Bytes bytes, int offset, int size) {
+		struct ECValue value = {};
+		for (int i = 0; i < size; i++) { value.words[i / 4] |= (unsigned int)bytes.get(offset + size - 1 - i) << (8 * (i % 4)); }
+		return value;
 	}
 
 	class struct ECValue words(unsigned char* bytes, int size) {

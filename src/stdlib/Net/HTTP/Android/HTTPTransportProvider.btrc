@@ -1,0 +1,134 @@
+/* HTTPClient's transport provider on Android, using JSSE for TLS and BSD sockets for plain HTTP. */
+import Library.Core.Bytes.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
+import Library.Interop.Java.JavaVirtualMachine;
+import Library.Net.HTTP.HTTPExchange;
+import Library.Net.HTTP.Unix.HTTPConnect;
+import Library.Net.HTTP.Unix.HTTPPlainTransport;
+import Library.Net.HTTP.Unix.HTTPProxy;
+import Library.Net.HTTP.Unix.HTTPSocks;
+import Library.System.Platform.Platform;
+
+/* Java's TLS socket supplies the platform trust store, certificate validation
+ * and hostname verification. BTRC frames the HTTP exchange so it never
+ * consults the application's process-wide cookie handler or authenticator. */
+class AndroidJSSEStream implements IHTTPByteStream {
+	class string bundle() {
+		string path = Environment.get("CURL_CA_BUNDLE", "");
+		return path.isEmpty() ? Environment.get("SSL_CERT_FILE", "") : path;
+	}
+
+	class string directories() { return Environment.get("SSL_CERT_DIR", ""); }
+
+	private void* connection;
+	private int failure;
+
+	public AndroidJSSEStream() { self.connection = NULL; self.failure = 0; }
+
+	public void close() {
+		if (self.connection != NULL) { btrcJSSEClose(self.connection); self.connection = NULL; }
+	}
+
+	public void __del__() { self.close(); }
+
+	public bool send(Bytes? data, long long deadline) {
+		if (data == null || self.connection == NULL) { return false; }
+		char chunk[16384];
+		int offset = 0;
+		while (offset < data.length) {
+			int count = data.length - offset;
+			if (count > 16384) { count = 16384; }
+			for (int i = 0; i < count; i++) { chunk[i] = (char)data.get(offset + i); }
+			int sent = btrcJSSESend(self.connection, chunk, count);
+			if (sent != count) { self.failure = sent; return false; }
+			offset += count;
+		}
+		return true;
+	}
+
+	public int receive(Bytes data, int maximum, long long deadline) {
+		char buffer[16384];
+		int count = btrcJSSERead(self.connection, buffer, maximum < 16384 ? maximum : 16384);
+		if (count > 0) { data.appendRaw(buffer, count); }
+		if (count < 0) { self.failure = count; }
+		return count;
+	}
+
+	public HTTPExchangeResult exchange(string method, HTTPClientAddress origin, HTTPClientAddress? proxy, Vector<string> headers, string body, long long deadline, int limit, string socks = "") {
+		HTTPClientAddress endpoint = origin;
+		if (proxy != null) { endpoint = proxy; }
+		void* handle = NULL;
+		string selectionUrl = "";
+		if (proxy == null && HTTPProxy.configured(origin).isEmpty() && !HTTPProxy.bypasses(origin)) {
+			selectionUrl = "https://" + origin.authority() + origin.target;
+		}
+		int systemTunnel = 0;
+		self.failure = btrcJSSEConnect(endpoint.resolvable(), endpoint.port, origin.resolvable(), origin.port, selectionUrl, origin.secure ? AndroidJSSEStream.bundle() : "", origin.secure ? AndroidJSSEStream.directories() : "", deadline, &handle, &systemTunnel);
+		self.connection = handle;
+		if (self.failure == 0 && proxy != null && proxy.secure) { self.failure = btrcJSSEHandshake(self.connection, 1); }
+		if (systemTunnel == 2) { socks = "socks5h"; }
+		if (self.failure == 0 && !socks.isEmpty()) {
+			string credentials = proxy != null ? proxy.userInfo : "";
+			if (!HTTPSocks.connect(self, origin, credentials, socks, deadline) && self.failure == 0) { self.failure = -2; }
+		}
+		if (self.failure == 0 && socks.isEmpty() && origin.secure && (proxy != null || systemTunnel == 1)) {
+			string error = HTTPConnect.establish(self, origin, proxy, headers, deadline);
+			if (!error.isEmpty() && self.failure == 0) { self.failure = -2; }
+		}
+		if (self.failure == 0 && origin.secure) { self.failure = btrcJSSEHandshake(self.connection, 0); }
+		HTTPExchangeResult result = HTTPExchangeResult.failed("HTTPS request failed");
+		if (self.failure == 0) {
+			if (!origin.secure && proxy != null && socks.isEmpty()) {
+				var target = HTTPPlainTransport.forwardAddress(origin);
+				var fields = HTTPPlainTransport.forwardHeaders(headers, proxy);
+				result = HTTPExchange.run(self, method, target, fields, body, limit, deadline);
+			} else {
+				result = HTTPExchange.run(self, method, origin, HTTPConnect.originHeaders(headers), body, limit, deadline);
+			}
+		}
+		self.close();
+		if (self.failure == -1 || MonotonicClock.remaining(deadline) <= 0LL) { return HTTPExchangeResult.failed("request timed out"); }
+		return result;
+	}
+}
+
+class HTTPTransportProvider {
+	class HTTPExchangeResult request(string method, string url, Vector<string> headers, string body, int timeoutSecs, int maxResponseBytes) {
+		HTTPClientAddress? address = HTTPClientAddress.parse(url);
+		if (address == null) { return HTTPExchangeResult.failed("invalid URL"); }
+		if (address.secure) {
+			if (!JavaVirtualMachine.running()) { return HTTPExchangeResult.failed("HTTPS on Android requires an Android application VM"); }
+			long long deadline = MonotonicClock.deadlineAfter((long long)timeoutSecs * 1000LL);
+			string setting = HTTPProxy.setting(address);
+			string socks = HTTPSocks.scheme(setting);
+			HTTPClientAddress? proxy = null;
+			if (!socks.isEmpty()) {
+				proxy = HTTPSocks.endpoint(setting, socks);
+			} else if (!setting.isEmpty()) {
+				string proxyUrl = setting.contains("://") ? setting : "http://" + setting;
+				proxy = HTTPClientAddress.parse(proxyUrl, 1080);
+			}
+			if (!setting.isEmpty() && proxy == null) { return HTTPExchangeResult.failed("invalid proxy URL"); }
+			return AndroidJSSEStream().exchange(method, address, proxy, headers, body, deadline, maxResponseBytes, socks);
+		}
+		string setting = HTTPProxy.setting(address);
+		if (!setting.isEmpty()) {
+			string socks = HTTPSocks.scheme(setting);
+			if (!socks.isEmpty()) {
+				HTTPClientAddress? endpoint = HTTPSocks.endpoint(setting, socks);
+				if (endpoint == null) { return HTTPExchangeResult.failed("invalid proxy URL"); }
+				return HTTPPlainTransport.request(method, address, headers, body, timeoutSecs, maxResponseBytes, endpoint, socks);
+			}
+			string proxyUrl = setting.contains("://") ? setting : "http://" + setting;
+			HTTPClientAddress? proxy = HTTPClientAddress.parse(proxyUrl, 1080);
+			if (proxy == null) { return HTTPExchangeResult.failed("invalid proxy URL"); }
+			if (proxy.secure) {
+				if (!JavaVirtualMachine.running()) { return HTTPExchangeResult.failed("HTTPS on Android requires an Android application VM"); }
+				return AndroidJSSEStream().exchange(method, address, proxy, headers, body, MonotonicClock.deadlineAfter((long long)timeoutSecs * 1000LL), maxResponseBytes);
+			}
+			return HTTPPlainTransport.request(method, address, headers, body, timeoutSecs, maxResponseBytes, proxy);
+		}
+		return HTTPPlainTransport.request(method, address, headers, body, timeoutSecs, maxResponseBytes);
+	}
+}

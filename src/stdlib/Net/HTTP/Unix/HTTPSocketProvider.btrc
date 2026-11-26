@@ -1,0 +1,5 @@
+/* POSIX provider hook for HTTPSocket listener notices. */
+
+class HTTPSocketProvider {
+	class void onBindAnyListener() {}
+}

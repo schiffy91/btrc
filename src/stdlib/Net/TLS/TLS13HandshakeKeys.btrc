@@ -1,0 +1,96 @@
+/* The full-handshake key schedule. The client advances to application keys
+ * only after the server's Finished has authenticated the transcript. */
+import Library.Core.Bytes.Bytes;
+import Library.Crypto.Primitives.ConstantTime;
+import Library.Crypto.Primitives.HKDF;
+import Library.Net.TLS.TLS13Keys;
+import Library.Net.TLS.TLS13Records;
+
+import ./TLS13Hello.btrc;
+
+class TLS13HandshakeKeys {
+	private Bytes handshakeSecret = Bytes();
+	private Bytes clientTraffic = Bytes();
+	private Bytes serverTraffic = Bytes();
+	private int suite;
+	private int size;
+	private bool sha384;
+	private bool active;
+
+	private TLS13HandshakeKeys(int suite) {
+		self.suite = suite;
+		self.sha384 = suite == 0x1302;
+		self.size = self.sha384 ? 48 : 32;
+		self.active = true;
+	}
+
+	public void close() {
+		self.active = false;
+		ConstantTime.wipeBytes(self.handshakeSecret);
+		ConstantTime.wipeBytes(self.clientTraffic);
+		ConstantTime.wipeBytes(self.serverTraffic);
+		self.handshakeSecret.clear();
+		self.clientTraffic.clear();
+		self.serverTraffic.clear();
+	}
+
+	public void __del__() { self.close(); }
+
+	private Bytes? labelBytes(Bytes secret, string label, Bytes digest) { return TLS13Keys.expandLabelBytes(self.sha384, self.size, secret, label, digest); }
+
+	class TLS13HandshakeKeys? derive(int suite, Bytes shared, Bytes transcript) {
+		if (suite < 0x1301 || suite > 0x1303 || shared == null || (shared.length != 32 && shared.length != 48) || transcript == null) { return null; }
+		TLS13HandshakeKeys keys = TLS13HandshakeKeys(suite);
+		Bytes zeros = Bytes.zeros(keys.size);
+		Bytes early = HKDF.extractBytes(keys.sha384, zeros, zeros);
+		Bytes? salt = keys.labelBytes(early, "derived", TLS13Hello.hash(keys.sha384, Bytes()));
+		ConstantTime.wipeBytes(early);
+		if (salt == null) { keys.close(); return null; }
+		keys.handshakeSecret = HKDF.extractBytes(keys.sha384, salt, shared);
+		ConstantTime.wipeBytes(salt);
+		Bytes digest = TLS13Hello.hash(keys.sha384, transcript);
+		Bytes? cTraffic = keys.labelBytes(keys.handshakeSecret, "c hs traffic", digest);
+		Bytes? sTraffic = keys.labelBytes(keys.handshakeSecret, "s hs traffic", digest);
+		if (cTraffic == null || sTraffic == null) {
+			if (cTraffic != null) { ConstantTime.wipeBytes(cTraffic); }
+			if (sTraffic != null) { ConstantTime.wipeBytes(sTraffic); }
+			keys.close();
+			return null;
+		}
+		keys.clientTraffic = cTraffic;
+		keys.serverTraffic = sTraffic;
+		return keys;
+	}
+
+	public TLS13Records? handshakeRecords(bool writing) {
+		if (!self.active) { return null; }
+		return TLS13Records.create(self.suite, writing ? self.clientTraffic : self.serverTraffic, writing);
+	}
+
+	public Bytes? finished(bool server, Bytes transcript) {
+		if (!self.active || transcript == null) { return null; }
+		Bytes? key = self.labelBytes(server ? self.serverTraffic : self.clientTraffic, "finished", Bytes());
+		if (key == null) { return null; }
+		Bytes digest = TLS13Hello.hash(self.sha384, transcript);
+		HMAC mac = HMAC.fromBytes(self.sha384, key);
+		ConstantTime.wipeBytes(key);
+		mac.updateBytes(digest);
+		return mac.finishBytes();
+	}
+
+	public TLS13Records? applicationRecords(bool writing, Bytes throughServerFinished) {
+		if (!self.active || throughServerFinished == null) { return null; }
+		Bytes zeros = Bytes.zeros(self.size);
+		Bytes? salt = self.labelBytes(self.handshakeSecret, "derived", TLS13Hello.hash(self.sha384, Bytes()));
+		if (salt == null) { return null; }
+		Bytes master = HKDF.extractBytes(self.sha384, salt, zeros);
+		ConstantTime.wipeBytes(salt);
+		Bytes digest = TLS13Hello.hash(self.sha384, throughServerFinished);
+		Bytes? secret = self.labelBytes(master, writing ? "c ap traffic" : "s ap traffic", digest);
+		ConstantTime.wipeBytes(master);
+		if (secret == null) { return null; }
+		TLS13Records? records = TLS13Records.create(self.suite, secret, writing);
+		ConstantTime.wipeBytes(secret);
+		return records;
+	}
+}

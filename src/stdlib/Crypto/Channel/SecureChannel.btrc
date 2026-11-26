@@ -1,0 +1,272 @@
+/* An encrypted, mutually authenticated message channel over a TCPStream.
+ *
+ * Opening one runs a handshake: both sides exchange fresh X25519 keys and
+ * derive a key for each direction, then each proves its Ed25519 identity by
+ * signing the hash of that exchange under its role. The proofs travel
+ * encrypted. Afterwards every message is one XChaCha20-Poly1305 frame, so an
+ * altered, replayed or reordered frame ends the channel.
+ *
+ * The channel authenticates the peer; it does not decide whether to trust it.
+ * `peer()` is who answered, for a TrustedKeys list to judge, and
+ * `pairingCode()` is a short number both sides can show a person, who checks
+ * that they match before a new key is trusted: an attacker in the middle
+ * holds different exchange keys, so the two codes differ.
+ *
+ * The construction follows SIGMA-I. It has not been audited. */
+
+import Library.Core.Bytes.Bytes;
+import Library.Core.Time.Timer;
+import Library.Crypto.Keys.SigningKey;
+import Library.Crypto.Primitives.BLAKE2b;
+import Library.Crypto.Primitives.ConstantTime;
+import Library.Crypto.Primitives.SecretStream;
+import Library.Crypto.Primitives.SystemRandom;
+import Library.Crypto.Primitives.X25519;
+import Library.Net.Sockets.TCPStream;
+
+enum SecureChannelConstants {
+	SECURE_CHANNEL_KEY_BYTES = 32,
+	SECURE_CHANNEL_SIGNATURE_BYTES = 64,
+	SECURE_CHANNEL_HEADER_BYTES = 24,
+	SECURE_CHANNEL_OVERHEAD_BYTES = 17
+};
+
+/* What a receive can report besides a message length. */
+enum SecureChannelResult {
+	SECURE_CHANNEL_CLOSED = 0,
+	SECURE_CHANNEL_TIMED_OUT = -1,
+	SECURE_CHANNEL_FAILED = -2
+};
+
+/* The largest message a frame carries. */
+enum SecureChannelLimit {
+	SECURE_CHANNEL_MESSAGE = 16384,
+	SECURE_CHANNEL_INPUT = 16403
+};
+
+class SecureChannel {
+	private TCPStream stream;
+	private PublicKey remote;
+	private string code = "";
+	private SecretStreamSession sending = SecretStreamSession();
+	private SecretStreamSession receiving = SecretStreamSession();
+	private Bytes input = Bytes();
+
+	private SecureChannel(TCPStream stream, PublicKey remote) {
+		self.stream = stream;
+		self.remote = remote;
+	}
+
+	class string magic() { return "BTRCSC01"; }
+
+	/* The hash both sides sign: the protocol name and both exchange keys. */
+	class Bytes transcript(Bytes initiatorKey, Bytes responderKey) {
+		Bytes material = Bytes.fromString(SecureChannel.magic());
+		material.appendBytes(initiatorKey);
+		material.appendBytes(responderKey);
+		return BLAKE2b.digestBytes(SECURE_CHANNEL_KEY_BYTES, material);
+	}
+
+	/* What one side signs: its role, then the transcript. */
+	class Bytes proofMessage(bool initiator, Bytes transcript) {
+		Bytes message = Bytes();
+		message.append(initiator ? (int)'I' : (int)'R');
+		message.appendBytes(transcript);
+		return message;
+	}
+
+	/* Six digits from the transcript and both identities. */
+	class string codeFor(Bytes transcript, PublicKey initiator, PublicKey responder) {
+		Bytes material = Bytes();
+		material.appendBytes(transcript);
+		material.appendBytes(initiator.bytes());
+		material.appendBytes(responder.bytes());
+		Bytes digest = BLAKE2b.digestBytes(SECURE_CHANNEL_KEY_BYTES, material);
+		long long number = 0LL;
+		for (int index = 0; index < 4; index++) { number = (number << 8) | (long long)digest.get(index); }
+		string digits = f"{(int)(number % 1000000LL)}";
+		while (digits.length < 6) { digits = "0" + digits; }
+		return digits;
+	}
+
+	private void begin(SigningKey identity, bool initiator, int timeoutMilliseconds) {
+		Bytes ownSecret = SystemRandom.bytes(SECURE_CHANNEL_KEY_BYTES);
+		Bytes ownKey = X25519.publicKeyBytes(ownSecret);
+		Bytes? peerKey = null;
+		string magic = SecureChannel.magic();
+		if (initiator) {
+			Bytes hello = Bytes.fromString(magic);
+			hello.appendBytes(ownKey);
+			if (!self.stream.writeBytes(hello, timeoutMilliseconds)) {
+				ConstantTime.wipeBytes(ownSecret);
+				throw "The peer did not answer the secure channel handshake";
+			}
+			peerKey = self.stream.readExactBytes(SECURE_CHANNEL_KEY_BYTES, timeoutMilliseconds);
+			if (peerKey == null) {
+				ConstantTime.wipeBytes(ownSecret);
+				throw "The peer did not answer the secure channel handshake";
+			}
+		} else {
+			Bytes? hello = self.stream.readExactBytes(8 + SECURE_CHANNEL_KEY_BYTES, timeoutMilliseconds);
+			if (hello == null) {
+				ConstantTime.wipeBytes(ownSecret);
+				throw "The peer did not start the secure channel handshake";
+			}
+			if (hello.slice(0, 8).toString() != magic) {
+				ConstantTime.wipeBytes(ownSecret);
+				throw "The peer does not speak this secure channel protocol";
+			}
+			peerKey = hello.slice(8, 8 + SECURE_CHANNEL_KEY_BYTES);
+			if (!self.stream.writeBytes(ownKey, timeoutMilliseconds)) {
+				ConstantTime.wipeBytes(ownSecret);
+				throw "The peer left during the secure channel handshake";
+			}
+		}
+		Bytes? shared = X25519.multiplyBytes(ownSecret, peerKey);
+		ConstantTime.wipeBytes(ownSecret);
+		if (shared == null) { throw "The peer sent an unusable exchange key"; }
+		BLAKE2b hash = BLAKE2b(64);
+		hash.updateBytes(shared);
+		hash.updateBytes(initiator ? ownKey : peerKey);
+		hash.updateBytes(initiator ? peerKey : ownKey);
+		Bytes keys = hash.finishBytes();
+		ConstantTime.wipeBytes(shared);
+		Bytes receivingKey = initiator ? keys.slice(0, SECURE_CHANNEL_KEY_BYTES) : keys.slice(SECURE_CHANNEL_KEY_BYTES, 64);
+		Bytes sendingKey = initiator ? keys.slice(SECURE_CHANNEL_KEY_BYTES, 64) : keys.slice(0, SECURE_CHANNEL_KEY_BYTES);
+		ConstantTime.wipeBytes(keys);
+
+		Bytes outgoingHeader = self.sending.beginPush(sendingKey);
+		ConstantTime.wipeBytes(sendingKey);
+		bool sentHeader = self.stream.writeBytes(outgoingHeader, timeoutMilliseconds);
+		Bytes? incomingHeader = sentHeader ? self.stream.readExactBytes(SECURE_CHANNEL_HEADER_BYTES, timeoutMilliseconds) : null;
+		bool started = incomingHeader != null && self.receiving.beginPull(incomingHeader, receivingKey);
+		ConstantTime.wipeBytes(receivingKey);
+		if (!started) { throw "The secure channel could not be keyed"; }
+
+		Bytes digest = initiator ? SecureChannel.transcript(ownKey, peerKey) : SecureChannel.transcript(peerKey, ownKey);
+
+		/* Each side proves its identity inside the encrypted channel. */
+		Bytes proof = identity.publicKey().bytes();
+		proof.appendBytes(identity.sign(SecureChannel.proofMessage(initiator, digest)));
+		Bytes answer = Bytes();
+		if (!self.send(proof, timeoutMilliseconds) || self.receive(answer, timeoutMilliseconds) != SECURE_CHANNEL_KEY_BYTES + SECURE_CHANNEL_SIGNATURE_BYTES) { throw "The peer did not prove its identity"; }
+		PublicKey claimed = PublicKey(answer.slice(0, SECURE_CHANNEL_KEY_BYTES));
+		if (!claimed.verify(SecureChannel.proofMessage(!initiator, digest), answer.slice(SECURE_CHANNEL_KEY_BYTES, SECURE_CHANNEL_KEY_BYTES + SECURE_CHANNEL_SIGNATURE_BYTES))) { throw "The peer's identity proof is not valid"; }
+		self.remote = claimed;
+		self.code = initiator ? SecureChannel.codeFor(digest, identity.publicKey(), claimed) : SecureChannel.codeFor(digest, claimed, identity.publicKey());
+	}
+
+	class SecureChannel open(TCPStream stream, SigningKey identity, bool initiator, int timeoutMilliseconds) {
+		if (stream == null || identity == null || !stream.isOpen()) { throw "A secure channel needs an open stream and an identity"; }
+		SecureChannel channel = SecureChannel(stream, identity.publicKey());
+		channel.begin(identity, initiator, timeoutMilliseconds);
+		return channel;
+	}
+
+	/* Open the channel as the side that connected. Throws when the peer does
+	 * not complete the handshake or its proof fails; the stream is then closed. */
+	class SecureChannel connect(TCPStream stream, SigningKey identity, int timeoutMilliseconds) {
+		try { return SecureChannel.open(stream, identity, true, timeoutMilliseconds); } catch (string error) {
+			if (stream != null) { stream.close(); }
+			throw error;
+		}
+	}
+
+	/* Open the channel as the side that was connected to. */
+	class SecureChannel accept(TCPStream stream, SigningKey identity, int timeoutMilliseconds) {
+		try { return SecureChannel.open(stream, identity, false, timeoutMilliseconds); } catch (string error) {
+			if (stream != null) { stream.close(); }
+			throw error;
+		}
+	}
+
+	/* The identity the peer proved. */
+	public PublicKey peer() { return self.remote; }
+
+	/* Six digits that are the same on both sides of an untampered handshake. */
+	public string pairingCode() { return self.code; }
+
+	public bool isOpen() { return self.stream.isOpen(); }
+
+	/* The stream's socket, to wait on. */
+	public int handle() { return self.stream.handle(); }
+
+	public void close() {
+		self.stream.close();
+		self.sending.wipe();
+		self.receiving.wipe();
+		self.input = Bytes();
+	}
+
+	/* Give up this process's copy of the channel without ending the
+	 * connection: for after a fork, when another process carries it on. */
+	public void abandon() {
+		int descriptor = self.stream.detach();
+		TCPStream.closeDescriptor(descriptor);
+		self.sending.wipe();
+		self.receiving.wipe();
+		self.input = Bytes();
+	}
+
+	/* Send one message of 1 to SECURE_CHANNEL_MESSAGE bytes. False when it
+	 * could not all be sent in time; the channel is then closed, because a
+	 * half-sent frame cannot be resumed. */
+	public bool send(Bytes message, int timeoutMilliseconds) {
+		if (!self.stream.isOpen() || message == null || message.length < 1 || message.length > SECURE_CHANNEL_MESSAGE) { return false; }
+		Bytes? sealed = self.sending.sealBytes(message);
+		if (sealed == null) {
+			self.close();
+			return false;
+		}
+		Bytes frame = Bytes();
+		frame.append((sealed.length >> 8) & 0xFF);
+		frame.append(sealed.length & 0xFF);
+		frame.appendBytes(sealed);
+		if (!self.stream.writeBytes(frame, timeoutMilliseconds)) {
+			self.close();
+			return false;
+		}
+		return true;
+	}
+
+	/* Append the next message to `out` and return its length, or a
+	 * SecureChannelResult. A frame that arrives in pieces is kept between
+	 * calls, so a short timeout never loses data. A frame that fails to
+	 * decrypt closes the channel. */
+	public int receive(Bytes out, int timeoutMilliseconds) {
+		if (!self.stream.isOpen() || out == null) { return SECURE_CHANNEL_FAILED; }
+		long long deadline = TCPStream.deadlineAfter(timeoutMilliseconds);
+		while (true) {
+			if (self.input.length >= 2) {
+				int sealedLength = (self.input.get(0) << 8) | self.input.get(1);
+				if (sealedLength < SECURE_CHANNEL_OVERHEAD_BYTES + 1 || sealedLength > SECURE_CHANNEL_MESSAGE + SECURE_CHANNEL_OVERHEAD_BYTES) {
+					self.close();
+					return SECURE_CHANNEL_FAILED;
+				}
+				if (self.input.length >= sealedLength + 2) {
+					Bytes sealed = self.input.slice(2, 2 + sealedLength);
+					Bytes? opened = self.receiving.openBytes(sealed);
+					if (opened == null || opened.length < 1) {
+						self.close();
+						return SECURE_CHANNEL_FAILED;
+					}
+					self.input = self.input.slice(2 + sealedLength, self.input.length);
+					out.appendBytes(opened);
+					return opened.length;
+				}
+			}
+			long long remaining = MonotonicClock.remaining(deadline);
+			int count = self.stream.readIntoBytes(self.input, SECURE_CHANNEL_INPUT - self.input.length, remaining > 0LL ? (int)remaining : 0);
+			if (count == TCP_STREAM_READ_TIMED_OUT) { return SECURE_CHANNEL_TIMED_OUT; }
+			if (count == TCP_STREAM_READ_CLOSED) {
+				self.close();
+				return SECURE_CHANNEL_CLOSED;
+			}
+			if (count < 0) {
+				self.close();
+				return SECURE_CHANNEL_FAILED;
+			}
+		}
+		return SECURE_CHANNEL_FAILED;
+	}
+}

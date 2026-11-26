@@ -1,0 +1,23 @@
+/* Cryptographically secure random bytes from the operating system's generator.
+ * Throws when the system cannot supply them; nothing weaker is substituted. */
+import Library.Core.Bytes.Bytes;
+import Library.Crypto.Primitives.ConstantTime;
+
+class SystemRandom {
+	class void fill(unsigned char* out, int length) { SystemRandomProvider.fill(out, length); }
+
+	class Bytes bytes(int length) {
+		Bytes out = Bytes();
+		if (length <= 0) { return out; }
+		unsigned char chunk[256];
+		int remaining = length;
+		while (remaining > 0) {
+			int step = remaining > 256 ? 256 : remaining;
+			SystemRandomProvider.fill(chunk, step);
+			out.appendRaw((char*)chunk, step);
+			remaining -= step;
+		}
+		ConstantTime.wipe(chunk, 256);
+		return out;
+	}
+}

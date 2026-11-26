@@ -1,0 +1,59 @@
+import Library.Core.Bytes.Bytes;
+
+import ./DER.btrc;
+import ./X509Certificate.btrc;
+import ./X509Identity.btrc;
+
+/* A TRUSTED CERTIFICATE concatenates a DER certificate with optional
+ * OpenSSL X509_CERT_AUX data. Explicit distrust must travel with the
+ * store even when another file contains the same ordinary certificate. */
+class X509AnchorEntry {
+	public X509Certificate certificate;
+	public bool serverAllowed;
+	public X509AnchorEntry(X509Certificate certificate, bool serverAllowed) {
+		self.certificate = certificate; self.serverAllowed = serverAllowed;
+	}
+}
+
+class X509AnchorPolicy {
+	class int purposes(DERCursor aux, int tag) {
+		var list = DER.enter(aux, tag);
+		if (list == null) { return -1; }
+		int count = 0;
+		bool server = false;
+		while (!DER.exhausted(list)) {
+			struct DERElement purpose = {};
+			if (++count > 128 || !DER.oid(list, &purpose)) { return -1; }
+			if (DER.oidIs(list.bytes, &purpose, "2b06010505070301") || DER.oidIs(list.bytes, &purpose, "551d2500")) { server = true; }
+		}
+		return server ? 1 : 0;
+	}
+
+	class X509AnchorEntry? parse(Bytes? record, bool auxiliary) {
+		if (record == null || record.length == 0 || record.length > 196608) { return null; }
+		var outer = DERCursor(record, 0, record.length);
+		struct DERElement der = {};
+		if (!DER.read(outer, 48, &der)) { return null; }
+		var cert = X509Certificate.parseTrustAnchorBytes(record.slice(0, der.end));
+		if (cert == null) { return null; }
+		if (DER.exhausted(outer)) { return X509AnchorEntry(cert, true); }
+		var policy = DER.enter(outer, 48);
+		if (!auxiliary || policy == null || !DER.exhausted(outer)) { return null; }
+		bool allowed = true;
+		if (DER.peek(policy) == 48) {
+			int trust = X509AnchorPolicy.purposes(policy, 48);
+			if (trust < 0) { return null; }
+			allowed = trust == 1;
+		}
+		if (DER.peek(policy) == 160) {
+			int reject = X509AnchorPolicy.purposes(policy, 160);
+			if (reject < 0) { return null; }
+			if (reject == 1) { allowed = false; }
+		}
+		struct DERElement field = {};
+		if (DER.peek(policy) == 12 && (!DER.read(policy, 12, &field) || !X509Identity.utf8(policy.bytes, field.content, field.end))) { return null; }
+		if (DER.peek(policy) == 4 && !DER.read(policy, 4, &field)) { return null; }
+		if (!DER.exhausted(policy)) { return null; }
+		return X509AnchorEntry(cert, allowed);
+	}
+}

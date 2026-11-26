@@ -1,0 +1,3 @@
+/* btrc standard library — encrypted, mutually authenticated channels. */
+
+import Library.Crypto.Channel.SecureChannel;

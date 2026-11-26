@@ -1,0 +1,156 @@
+/* Winsock provider for TCPStream and PollSet. */
+
+import Library.Core.Bytes.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
+
+class TCPStreamProvider {
+	class int pollInMask() { return 1; }
+
+	class int pollOutMask() { return 4; }
+
+	class bool configure(int descriptor) { return btrcWinSocketIsOpen(btrcWinSocketDefaultRegistry(), descriptor) == 1; }
+
+	class void closeRaw(int descriptor) {
+		if (descriptor >= 0) { btrcWinSocketClose(btrcWinSocketDefaultRegistry(), descriptor); }
+	}
+
+	class void shutdownBothRaw(int descriptor) {
+		if (descriptor >= 0) { btrcWinSocketShutdownSend(btrcWinSocketDefaultRegistry(), descriptor); }
+	}
+
+	class bool shutdownSendRaw(int descriptor) { return descriptor >= 0 && btrcWinSocketShutdownSend(btrcWinSocketDefaultRegistry(), descriptor) == 0; }
+
+	class bool waitFor(int descriptor, int events, long long deadline) {
+		while (true) {
+			long long remaining = MonotonicClock.remaining(deadline);
+			int waitMilliseconds = remaining <= 0LL ? 0 : (remaining > 2147483647LL ? 2147483647 : (int)remaining);
+			int ready = btrcWinSocketWait(btrcWinSocketDefaultRegistry(), descriptor, events, waitMilliseconds);
+			if (ready != 0) { return ready > 0; }
+			if (remaining <= 0LL) { return false; }
+		}
+		return false;
+	}
+
+	class int pollMany(Vector<int> descriptors, Vector<int> eventMasks, int timeoutMilliseconds) {
+		int rawDescriptors[64];
+		int rawEvents[64];
+		int count = descriptors.length < 64 ? descriptors.length : 64;
+		for (int index = 0; index < count; index++) {
+			rawDescriptors[index] = descriptors.get(index);
+			rawEvents[index] = eventMasks.get(index);
+		}
+		return btrcWinSocketWaitAny(btrcWinSocketDefaultRegistry(), rawDescriptors, rawEvents, count, timeoutMilliseconds);
+	}
+
+	class bool waitReadable(int descriptor, int timeoutMilliseconds) {
+		if (descriptor < 0) { return false; }
+		return btrcWinSocketWait(btrcWinSocketDefaultRegistry(), descriptor, 1, timeoutMilliseconds) > 0;
+	}
+
+	class void openPair(int* firstOut, int* secondOut) {
+		if (btrcWinSocketPair(btrcWinSocketDefaultRegistry(), firstOut, secondOut) != 0) {
+			throw "Cannot create a local stream pair";
+		}
+	}
+
+	class long long resolveIPv4(string host) {
+		long long address = -1LL;
+		if (btrcWinSocketResolveIPv4(btrcWinSocketDefaultRegistry(), host, &address) != 0) { return -1LL; }
+		return address;
+	}
+
+	class int connectIPv4(long long addressHostOrder, int port, int timeoutMilliseconds, string addressText) {
+		int token = -1;
+		int bounded = timeoutMilliseconds > 0 ? (timeoutMilliseconds > 86400000 ? 86400000 : timeoutMilliseconds) : 0;
+		if (btrcWinSocketConnect(btrcWinSocketDefaultRegistry(), addressHostOrder, port, bounded, &token) != 0) {
+			int failure = btrcWinSocketLastErrno();
+			throw f"Cannot connect to {addressText}:{port}: {Strings.copy(btrcWinSocketErrorText(failure))}";
+		}
+		return token;
+	}
+
+	class bool setNoDelay(int descriptor, bool enabled) { return descriptor >= 0 && btrcWinSocketSetNoDelay(btrcWinSocketDefaultRegistry(), descriptor, enabled ? 1 : 0) == 0; }
+
+	class bool setKeepAlive(int descriptor, bool enabled) { return descriptor >= 0 && btrcWinSocketSetKeepAlive(btrcWinSocketDefaultRegistry(), descriptor, enabled ? 1 : 0) == 0; }
+
+	class bool setKeepAliveTiming(int descriptor, int idleSeconds, int intervalSeconds, int probes) { return descriptor >= 0 && btrcWinSocketSetKeepAliveTiming(btrcWinSocketDefaultRegistry(), descriptor, idleSeconds, intervalSeconds, probes) == 0; }
+
+	class bool setUnacknowledgedTimeout(int descriptor, int milliseconds) { return false; }
+
+	class int readRaw(int descriptor, unsigned char* buffer, int capacity, int timeoutMilliseconds) {
+		if (descriptor < 0 || buffer == NULL || capacity <= 0) { return -2; }
+		int bounded = timeoutMilliseconds > 0 ? (timeoutMilliseconds > 86400000 ? 86400000 : timeoutMilliseconds) : 0;
+		long long deadline = MonotonicClock.deadlineAfter((long long)bounded);
+		while (true) {
+			int count = 0;
+			int status = btrcWinSocketReceive(btrcWinSocketDefaultRegistry(), descriptor, (char*)buffer, capacity, &count);
+			if (status == 0) { return count; }
+			if (status < 0) { return -2; }
+			if (!MonotonicClock.before(deadline) || !TCPStreamProvider.waitFor(descriptor, 1, deadline)) { return -1; }
+		}
+		return -2;
+	}
+
+	class bool writeRaw(int descriptor, unsigned char* data, int length, int timeoutMilliseconds) {
+		if (descriptor < 0 || data == NULL || length < 0) { return false; }
+		int bounded = timeoutMilliseconds > 0 ? (timeoutMilliseconds > 86400000 ? 86400000 : timeoutMilliseconds) : 0;
+		long long deadline = MonotonicClock.deadlineAfter((long long)bounded);
+		int sent = 0;
+		while (sent < length) {
+			int count = 0;
+			int status = btrcWinSocketSend(btrcWinSocketDefaultRegistry(), descriptor, (char*)(data + sent), length - sent, &count);
+			if (status == 0) {
+				sent += count;
+				continue;
+			}
+			if (status == 1 && MonotonicClock.before(deadline) && TCPStreamProvider.waitFor(descriptor, 4, deadline)) { continue; }
+			return false;
+		}
+		return true;
+	}
+
+	class int receiveChunk(int descriptor, Bytes into, int maximum) {
+		if (descriptor < 0 || into == null || maximum <= 0) { return -2; }
+		char chunk[16384];
+		int capacity = maximum < 16384 ? maximum : 16384;
+		int count = 0;
+		int status = btrcWinSocketReceive(btrcWinSocketDefaultRegistry(), descriptor, chunk, capacity, &count);
+		if (status == 0) {
+			if (count > 0) { into.appendRaw(chunk, count); }
+			return count;
+		}
+		return status == 1 ? -1 : -2;
+	}
+
+	class int sendSlice(int descriptor, Bytes data, int offset, int length) {
+		if (descriptor < 0 || data == null || offset < 0 || length <= 0 || offset + length > data.length) { return -2; }
+		char chunk[16384];
+		int piece = length < 16384 ? length : 16384;
+		for (int index = 0; index < piece; index++) { chunk[index] = (char)data.get(offset + index); }
+		int count = 0;
+		int status = btrcWinSocketSend(btrcWinSocketDefaultRegistry(), descriptor, chunk, piece, &count);
+		if (status == 0) { return count; }
+		return status == 1 ? -1 : -2;
+	}
+
+	class int sendStringSlice(int descriptor, string text, int offset, int length) {
+		if (descriptor < 0 || text == null || offset < 0 || length <= 0) { return -2; }
+		char chunk[16384];
+		int piece = length < 16384 ? length : 16384;
+		for (int index = 0; index < piece; index++) { chunk[index] = text[offset + index]; }
+		int count = 0;
+		int status = btrcWinSocketSend(btrcWinSocketDefaultRegistry(), descriptor, chunk, piece, &count);
+		if (status == 0) { return count; }
+		return status == 1 ? -1 : -2;
+	}
+
+	class int liveSockets() { return btrcWinSocketLive(btrcWinSocketDefaultRegistry()); }
+
+	class int socketStartups() { return btrcWinSocketStartups(btrcWinSocketDefaultRegistry()); }
+
+	class int socketCleanups() { return btrcWinSocketCleanups(btrcWinSocketDefaultRegistry()); }
+
+	class bool isInheritable(int descriptor) { return btrcWinSocketInheritable(btrcWinSocketDefaultRegistry(), descriptor) == 1; }
+}

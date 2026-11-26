@@ -1,0 +1,11 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_crypto_channel"
+exports = ["Channel", "SecureChannel"]
+
+[dependencies]
+Core = { path = "../../Core" }
+Crypto_Keys = { path = "../Keys" }
+Crypto_Primitives = { path = "../Primitives" }
+Net_Sockets = { path = "../../Net/Sockets" }

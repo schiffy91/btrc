@@ -1,0 +1,171 @@
+/* TLS 1.3 record protection (RFC 8446 sections 5.2–5.5 and 7.2).
+ * Each direction and each traffic-key epoch has its own sequence number. */
+import Library.Core.Bytes.Bytes;
+import Library.Crypto.Primitives.AESGCM;
+import Library.Crypto.Primitives.ChaCha20;
+import Library.Crypto.Primitives.ConstantTime;
+import Library.Net.TLS.TLS13Keys;
+
+const unsigned long long TLS13_RECORD_LIMIT = 16777216ULL;
+
+class TLS13Plaintext {
+	public int contentType;
+	public Bytes content;
+
+	public TLS13Plaintext(int contentType, Bytes content) {
+		self.contentType = contentType;
+		self.content = content;
+	}
+}
+
+class TLS13Records {
+	private Bytes secretBytes = Bytes();
+	private Bytes keyBytes = Bytes();
+	private Bytes ivBytes = Bytes();
+	private int suite;
+	private bool writing;
+	private bool active;
+	private bool overflowed = false;
+	private unsigned long long sequence;
+
+	private TLS13Records(int suite, bool writing) {
+		self.suite = suite;
+		self.writing = writing;
+		self.active = true;
+		self.sequence = 0ULL;
+	}
+
+	private int keyLength() { return self.suite == 0x1301 ? 16 : 32; }
+
+	private int secretLength() { return self.suite == 0x1302 ? 48 : 32; }
+
+	private bool derive() {
+		bool sha384 = self.suite == 0x1302;
+		Bytes? key = TLS13Keys.expandLabelBytes(sha384, self.keyLength(), self.secretBytes, "key");
+		Bytes? iv = TLS13Keys.expandLabelBytes(sha384, 12, self.secretBytes, "iv");
+		if (key == null || iv == null) {
+			if (key != null) { ConstantTime.wipeBytes(key); }
+			if (iv != null) { ConstantTime.wipeBytes(iv); }
+			return false;
+		}
+		ConstantTime.wipeBytes(self.keyBytes);
+		ConstantTime.wipeBytes(self.ivBytes);
+		self.keyBytes = key;
+		self.ivBytes = iv;
+		return true;
+	}
+
+	class TLS13Records? create(int suite, Bytes trafficSecret, bool writing) {
+		if (suite < 0x1301 || suite > 0x1303 || trafficSecret == null || trafficSecret.length != (suite == 0x1302 ? 48 : 32)) { return null; }
+		TLS13Records records = TLS13Records(suite, writing);
+		records.secretBytes = trafficSecret.slice(0, trafficSecret.length);
+		if (!records.derive()) {
+			records.close();
+			return null;
+		}
+		return records;
+	}
+
+	public void close() {
+		ConstantTime.wipeBytes(self.secretBytes);
+		ConstantTime.wipeBytes(self.keyBytes);
+		ConstantTime.wipeBytes(self.ivBytes);
+		self.secretBytes.clear();
+		self.keyBytes.clear();
+		self.ivBytes.clear();
+		self.active = false;
+	}
+
+	public void __del__() { self.close(); }
+
+	/* The final record permitted under this traffic key is reserved for the
+	 * authenticated KeyUpdate, before the sequence/AEAD limit is reached. */
+	public bool needsWriteUpdate() { return self.active && self.writing && self.sequence >= TLS13_RECORD_LIMIT - 1ULL; }
+
+	/* Called after sending or receiving the authenticated KeyUpdate under the old key. */
+	public bool updateKey() {
+		if (!self.active) { return false; }
+		Bytes? next = TLS13Keys.expandLabelBytes(self.suite == 0x1302, self.secretLength(), self.secretBytes, "traffic upd");
+		bool derived = false;
+		if (next != null) {
+			ConstantTime.wipeBytes(self.secretBytes);
+			self.secretBytes = next;
+			derived = self.derive();
+		}
+		if (!derived) { self.close(); }
+		self.sequence = 0ULL;
+		return derived;
+	}
+
+	private Bytes nonce() {
+		Bytes iv = self.ivBytes.slice(0, 12);
+		for (int index = 0; index < 8; index++) {
+			int pos = 11 - index;
+			iv.set(pos, iv.get(pos) ^ (int)((self.sequence >> (8 * index)) & 255ULL));
+		}
+		return iv;
+	}
+
+	class bool contentAllowed(int contentType, int length) { return contentType == 23 || (length > 0 && (contentType == 21 || contentType == 22)); }
+
+	public Bytes? seal(int contentType, Bytes content, int padding = 0) {
+		if (!self.active || !self.writing || self.sequence >= TLS13_RECORD_LIMIT || content == null || !TLS13Records.contentAllowed(contentType, content.length)) { return null; }
+		if (padding < 0 || content.length > 16384 || padding > 16384 - content.length) { return null; }
+		int length = content.length + 1 + padding;
+		Bytes plain = Bytes.zeros(length);
+		for (int index = 0; index < content.length; index++) { plain.set(index, content.get(index)); }
+		plain.set(content.length, contentType);
+		Bytes header = Bytes();
+		header.append(23);
+		header.append(3);
+		header.append(3);
+		header.appendU16BE(length + 16);
+		Bytes iv = self.nonce();
+		Bytes? sealed = self.suite == 0x1303 ? ChaCha20Poly1305.sealBytes(plain, header, iv, self.keyBytes) : AESGCM.sealBytes(plain, header, iv, self.keyBytes);
+		ConstantTime.wipeBytes(iv);
+		ConstantTime.wipeBytes(plain);
+		if (sealed == null) {
+			self.close();
+			return null;
+		}
+		header.appendBytes(sealed);
+		self.sequence++;
+		return header;
+	}
+
+	public bool recordOverflowed() { return self.overflowed; }
+
+	public TLS13Plaintext? open(Bytes wire) {
+		if (!self.active || self.writing) { return null; }
+		if (wire != null && wire.length > 5 + 16640) {
+			self.overflowed = true;
+			self.close();
+			return null;
+		}
+		if (self.sequence >= TLS13_RECORD_LIMIT || wire == null || wire.length < 22 || wire.get(0) != 23 || wire.get(1) != 3 || wire.get(2) != 3 || wire.readU16BE(3) != wire.length - 5) {
+			self.close();
+			return null;
+		}
+		Bytes header = wire.slice(0, 5);
+		Bytes ciphertextAndTag = wire.slice(5, wire.length);
+		Bytes iv = self.nonce();
+		Bytes? plain = self.suite == 0x1303 ? ChaCha20Poly1305.openBytes(ciphertextAndTag, header, iv, self.keyBytes) : AESGCM.openBytes(ciphertextAndTag, header, iv, self.keyBytes);
+		ConstantTime.wipeBytes(iv);
+		if (plain != null) {
+			int end = plain.length - 1;
+			while (end >= 0 && plain.get(end) == 0) { end--; }
+			if (end > 16384) {
+				self.overflowed = true;
+			} else if (end >= 0 && TLS13Records.contentAllowed(plain.get(end), end)) {
+				int contentType = plain.get(end);
+				Bytes content = plain.slice(0, end);
+				ConstantTime.wipeBytes(plain);
+				self.sequence++;
+				return TLS13Plaintext(contentType, content);
+			}
+			ConstantTime.wipeBytes(plain);
+		}
+		self.close();
+		return null;
+	}
+}

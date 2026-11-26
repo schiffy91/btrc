@@ -1,0 +1,19 @@
+/* Internal cryptographic primitives facade.
+ *
+ * Consumers should prefer Library.Crypto.Hash, Library.Crypto.Keys, and
+ * Library.Crypto.Channel.
+ */
+import Library.Crypto.Primitives.AESGCM;
+import Library.Crypto.Primitives.BLAKE2b;
+import Library.Crypto.Primitives.ChaCha20;
+import Library.Crypto.Primitives.ConstantTime;
+import Library.Crypto.Primitives.ECDH;
+import Library.Crypto.Primitives.ECDSA;
+import Library.Crypto.Primitives.Ed25519;
+import Library.Crypto.Primitives.HKDF;
+import Library.Crypto.Primitives.Poly1305;
+import Library.Crypto.Primitives.RSA;
+import Library.Crypto.Primitives.SHA512;
+import Library.Crypto.Primitives.SecretStream;
+import Library.Crypto.Primitives.SystemRandom;
+import Library.Crypto.Primitives.X25519;

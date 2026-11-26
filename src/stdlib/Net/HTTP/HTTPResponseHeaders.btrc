@@ -1,0 +1,13 @@
+/* Response-header ownership policy for the HTTP/1.1 server. */
+import Library.Core.Text.Strings;
+
+class HTTPResponseHeaders {
+	/* Framing and connection-lifecycle headers are owned by HTTPServer.respond.
+	 * RFC 9110/9112 hop-by-hop fields must not be forwarded through the
+	 * application-supplied extra-header boundary. */
+	class bool reserved(string? name) {
+		if (name == null) { return true; }
+		string lower = name.toLower();
+		return lower == "content-type" || lower == "content-length" || lower == "cache-control" || lower == "connection" || lower == "keep-alive" || lower == "proxy-authenticate" || lower == "proxy-authorization" || lower == "proxy-connection" || lower == "te" || lower == "trailer" || lower == "transfer-encoding" || lower == "upgrade";
+	}
+}

@@ -1,0 +1,154 @@
+/* Bounded socket I/O for the HTTP server, backed by Net.Sockets. */
+import Library.Core.Bytes.Bytes;
+import Library.Core.Time.Timer;
+import Library.Net.HTTP.HTTPFraming;
+import Library.Net.Sockets.Sockets;
+
+class HTTPSocket {
+	class long long deadlineAfter(int timeoutSecs) {
+		int bounded = timeoutSecs > 0 ? timeoutSecs : 1;
+		if (bounded > 86400) { bounded = 86400; }
+		return MonotonicClock.deadlineAfter((long long)bounded * 1000LL);
+	}
+
+	class bool waitFor(int descriptor, short events, long long deadline) { return SocketPrimitives.waitFor(descriptor, events, deadline); }
+
+	class int openListener(int port, bool bindAny) {
+		int listener = SocketPrimitives.openListener(port, bindAny);
+		if (listener >= 0 && bindAny) {
+			HTTPSocketProvider.onBindAnyListener();
+		}
+		return listener;
+	}
+
+	class int acceptConnection(int listener, int timeoutSecs) {
+		if (listener < 0) { return -1; }
+		return SocketPrimitives.acceptConnection(listener, HTTPSocket.deadlineAfter(timeoutSecs));
+	}
+
+	class void closeConnection(int descriptor) { SocketPrimitives.closeConnection(descriptor); }
+
+	/* The peer reads end of input after every byte already sent arrives. */
+	class bool shutdownSend(int descriptor) { return SocketPrimitives.shutdownSend(descriptor); }
+
+	/* The local port a listener or connection is bound to (the port the
+	 * system chose for an HTTPServer(0)), or -1. */
+	class int localPort(int descriptor) { return SocketPrimitives.localPort(descriptor); }
+
+	class Bytes emptyBytes() { return Bytes(); }
+
+	class Bytes readRequest(int descriptor, int maxHeaderBytes, int maxBodyBytes, int maxRequestBytes, int timeoutSecs) {
+		Bytes data = Bytes();
+		if (descriptor < 0 || maxHeaderBytes < 4 || maxBodyBytes < 0 || maxRequestBytes < maxHeaderBytes) {
+			return HTTPSocket.emptyBytes();
+		}
+		if (!SocketPrimitives.configureDescriptor(descriptor)) {
+			return HTTPSocket.emptyBytes();
+		}
+		int headerEnd = -1;
+		int contentLength = -1;
+		int transferEncoding = -1;
+		long long deadline = HTTPSocket.deadlineAfter(timeoutSecs);
+		while (true) {
+			if (MonotonicClock.remaining(deadline) <= 0LL) {
+				return HTTPSocket.emptyBytes();
+			}
+			int room = maxRequestBytes - data.length;
+			if (room > 8192) { room = 8192; }
+			if (room <= 0) { return HTTPSocket.emptyBytes(); }
+			int count = SocketPrimitives.receiveChunk(descriptor, data, room);
+			if (count == -1) {
+				if (!HTTPSocket.waitFor(descriptor, (short)1, deadline)) { return HTTPSocket.emptyBytes(); }
+				continue;
+			}
+			if (count <= 0) {
+				return HTTPSocket.emptyBytes();
+			}
+
+			if (headerEnd < 0) {
+				int found = HTTPFraming.headerEnd(data);
+				if (found == -2 || (found < 0 && data.length > maxHeaderBytes)) {
+					return HTTPSocket.emptyBytes();
+				}
+				if (found < 0) { continue; }
+				if (found > maxHeaderBytes - 4) { return HTTPSocket.emptyBytes(); }
+				headerEnd = found;
+				Bytes headerBytes = data.slice(0, headerEnd);
+				string head = headerBytes.toStringLossy();
+				contentLength = HTTPFraming.contentLength(head);
+				transferEncoding = HTTPFraming.transferEncoding(head);
+				if (contentLength == -2 || transferEncoding == -2 || (contentLength >= 0 && transferEncoding == 1) || contentLength > maxBodyBytes) {
+					return HTTPSocket.emptyBytes();
+				}
+			}
+
+			int bodyStart = headerEnd + 4;
+			if (transferEncoding == 1) {
+				int end = HTTPFraming.chunkedEnd(data, bodyStart, maxBodyBytes, maxHeaderBytes);
+				if (end == -2 || end > maxRequestBytes) {
+					return HTTPSocket.emptyBytes();
+				}
+				if (end >= 0) { return data.slice(0, end); }
+			} else {
+				int bodyLength = contentLength >= 0 ? contentLength : 0;
+				if (bodyStart > maxRequestBytes || bodyLength > maxRequestBytes - bodyStart) {
+					return HTTPSocket.emptyBytes();
+				}
+				int messageEnd = bodyStart + bodyLength;
+				if (data.length >= messageEnd) { return data.slice(0, messageEnd); }
+			}
+		}
+		return HTTPSocket.emptyBytes();
+	}
+
+	/* Sends every byte of data before the deadline; the length is the buffer's own. */
+	class bool sendBytesUntil(int descriptor, Bytes? data, long long deadline) {
+		if (descriptor < 0 || data == null) { return false; }
+		if (data.length <= 0) { return true; }
+		if (!SocketPrimitives.configureDescriptor(descriptor)) { return false; }
+		int sent = 0;
+		while (sent < data.length) {
+			if (MonotonicClock.remaining(deadline) <= 0LL) { return false; }
+			int count = SocketPrimitives.sendSlice(descriptor, data, sent, data.length - sent);
+			if (count > 0) {
+				sent = sent + count;
+				continue;
+			}
+			if (count == -1 && HTTPSocket.waitFor(descriptor, (short)4, deadline)) { continue; }
+			return false;
+		}
+		return true;
+	}
+
+	class bool sendAllUntil(int descriptor, string? data, long long deadline) {
+		if (descriptor < 0 || data == null) { return false; }
+		int length = data.length;
+		if (length <= 0) { return true; }
+		if (!SocketPrimitives.configureDescriptor(descriptor)) { return false; }
+		int sent = 0;
+		while (sent < length) {
+			if (MonotonicClock.remaining(deadline) <= 0LL) { return false; }
+			int count = SocketPrimitives.sendStringSlice(descriptor, data, sent, length - sent);
+			if (count > 0) {
+				sent = sent + count;
+				continue;
+			}
+			if (count == -1 && HTTPSocket.waitFor(descriptor, (short)4, deadline)) { continue; }
+			return false;
+		}
+		return true;
+	}
+
+	class bool sendAll(int descriptor, string data, int timeoutSecs) { return HTTPSocket.sendAllUntil(descriptor, data, HTTPSocket.deadlineAfter(timeoutSecs)); }
+}
+
+/* Socket diagnostics exposed via Net.Sockets for socket leak and inheritance checks. */
+class WinsockDiagnostics {
+	class int openSockets() { return SocketPrimitives.liveSockets(); }
+
+	class int startups() { return SocketPrimitives.socketStartups(); }
+
+	class int cleanups() { return SocketPrimitives.socketCleanups(); }
+
+	class bool inheritable(int descriptor) { return SocketPrimitives.isInheritable(descriptor); }
+}

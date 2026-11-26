@@ -1,0 +1,12 @@
+/* HTTPClient's transport provider on Linux. */
+import Library.Core.Collections.Vector;
+import Library.Net.HTTP.HTTPExchange;
+import Library.Net.HTTP.Linux.HTTPTransport;
+
+class HTTPTransportProvider {
+	class HTTPExchangeResult request(string method, string url, Vector<string> headers, string body, int timeoutSecs, int maxResponseBytes) {
+		HTTPClientAddress? address = HTTPClientAddress.parse(url);
+		if (address == null) { return HTTPExchangeResult.failed("invalid URL"); }
+		return LinuxHTTPTransport.request(method, address, headers, body, timeoutSecs, maxResponseBytes);
+	}
+}

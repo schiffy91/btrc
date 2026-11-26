@@ -1,5 +1,0 @@
-manifest-version = 1
-
-[package]
-name = "btrc_stdlib_hid"
-exports = ["HID", "HIDDevice"]

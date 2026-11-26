@@ -1,0 +1,76 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_net_ipc"
+exports = ["IPC", "LocalApplicationChannel", "LocalPeerCredentials"]
+
+[dependencies]
+Core = { path = "../../Core" }
+System_FileSystem = { path = "../../System/FileSystem" }
+
+[[package.providers]]
+module = "LocalPeerCredentials"
+implementation = "Apple.LocalPeerCredentialsProvider"
+os = ["macos", "ios"]
+
+[[package.providers]]
+module = "LocalPeerCredentials"
+implementation = "Linux.LocalPeerCredentialsProvider"
+os = ["linux"]
+
+[[native.bindings]]
+module = "LocalApplicationChannel"
+header = "Socket.h"
+language = "c"
+standard = "c11"
+symbols = [
+    "btrcIpcClassifyErrno",
+    "btrcIpcErrnoValue",
+    "btrcIpcPathFits",
+    "btrcIpcCurrentUser",
+    "btrcIpcInspectPath",
+    "btrcIpcCheckPrivateSockIgnoreMode",
+    "btrcIpcUnlinkEndpoint",
+    "btrcIpcCreateSocket",
+    "btrcIpcConnectStart",
+    "btrcIpcFinishConnect",
+    "btrcIpcProbe",
+    "btrcIpcBindAndSecure",
+    "btrcIpcAccept",
+    "btrcIpcPollOne",
+    "btrcIpcRecv",
+    "btrcIpcSend",
+    "btrcIpcClose",
+]
+read-only-borrows = [
+    "btrcIpcPathFits.path",
+    "btrcIpcInspectPath.path",
+    "btrcIpcCheckPrivateSockIgnoreMode.path",
+    "btrcIpcUnlinkEndpoint.path",
+    "btrcIpcConnectStart.path",
+    "btrcIpcProbe.path",
+    "btrcIpcBindAndSecure.path",
+]
+os = ["linux", "macos", "ios"]
+
+[[native.bindings]]
+module = "Apple.LocalPeerCredentialsProvider"
+header = "Apple/PeerCredentials.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcIpcPeerUser"]
+os = ["macos", "ios"]
+
+[[native.bindings]]
+module = "Linux.LocalPeerCredentialsProvider"
+header = "Linux/PeerCredentials.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcIpcPeerUser"]
+os = ["linux"]
+
+[[native.defines]]
+name = "_GNU_SOURCE"
+value = "1"
+modules = ["LocalApplicationChannel", "Linux.LocalPeerCredentialsProvider"]
+os = ["linux"]

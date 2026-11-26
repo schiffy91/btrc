@@ -1,0 +1,171 @@
+import Library.Core.Bytes.Bytes;
+
+import ./DER.btrc;
+import ./X509Algorithm.btrc;
+import ./X509DistinguishedName.btrc;
+import ./X509Extensions.btrc;
+import ./X509Identity.btrc;
+
+/* Parsed RFC 5280 v3 fields. Every offset refers to the same private copy of
+ * the certificate, including the exact TBS DER bytes signed by the issuer.
+ * A parsed certificate still needs path, time, purpose, identity and
+ * cryptographic verification before its public key can authenticate a peer. */
+class X509Certificate {
+	private Bytes _storage;
+	private Bytes _issuerName;
+	private Bytes _subjectName;
+	public struct DERElement tbs;
+	public struct DERElement serial;
+	public struct DERElement issuer;
+	public struct DERElement subject;
+	public struct DERElement spki;
+	public struct DERElement signature;
+	public int signatureScheme;
+	public long long notBefore;
+	public long long notAfter;
+	public struct X509PublicKey key;
+	public X509Extensions extensions;
+
+	private X509Certificate(Bytes storage) {
+		self._storage = storage;
+		self.extensions = X509Extensions();
+	}
+
+	public int length { get { return self._storage.length; } }
+
+	public Bytes derBytes() { return self._storage.slice(0, self._storage.length); }
+
+	public Bytes copyRange(int start, int end) {
+		if (start < 0 || end < start || end > self._storage.length) { return Bytes(); }
+		return self._storage.slice(start, end);
+	}
+
+	public Bytes signedBytes() { return self.copyRange(self.tbs.start, self.tbs.end); }
+
+	public Bytes signatureBytes() { return self.copyRange(self.signature.content, self.signature.end); }
+
+	public Bytes publicKeyBytes() { return self.copyRange(self.key.material.content, self.key.material.end); }
+
+	public Bytes issuerName() { return self._issuerName; }
+
+	public Bytes subjectName() { return self._subjectName; }
+
+	public Bytes issuerDER() { return self.copyRange(self.issuer.start, self.issuer.end); }
+
+	public Bytes subjectDER() { return self.copyRange(self.subject.start, self.subject.end); }
+
+	private Bytes unsignedValue(struct DERElement value) {
+		int start = value.content;
+		if (start < 0 || start >= value.end || value.end > self._storage.length) { return Bytes(); }
+		if (self._storage.get(start) == 0) { start++; }
+		return self.copyRange(start, value.end);
+	}
+
+	public Bytes rsaModulus() { return self.unsignedValue(self.key.modulus); }
+
+	public Bytes rsaExponent() { return self.unsignedValue(self.key.exponent); }
+
+	class X509Certificate? parseBytes(Bytes? der) { return X509Certificate.readCertificate(der, false); }
+
+	/* A trust store supplies out-of-band anchors (RFC 5280 section 6.1.1).
+	 * Some deployed roots predate profile conventions enforced on peers. */
+	class X509Certificate? parseTrustAnchorBytes(Bytes? der) { return X509Certificate.readCertificate(der, true); }
+
+	class X509Certificate? parse(unsigned char* der, int length) {
+		if (der == null || length < 1 || length > 131072) { return null; }
+		return X509Certificate.readCertificate(Bytes.fromRaw((char*)der, length), false);
+	}
+
+	class X509Certificate? parseTrustAnchor(unsigned char* der, int length) {
+		if (der == null || length < 1 || length > 131072) { return null; }
+		return X509Certificate.readCertificate(Bytes.fromRaw((char*)der, length), true);
+	}
+
+	class X509Certificate? readCertificate(Bytes? der, bool trustAnchor) {
+		if (der == null || der.length < 1 || der.length > 131072) { return null; }
+		var copy = der.slice(0, der.length);
+		var root = DER.open(copy);
+		if (root == null) { return null; }
+		var certificate = X509Certificate(copy);
+		if (!certificate.decode(root, trustAnchor)) { return null; }
+		return certificate;
+	}
+
+	private bool validSignature(DERCursor raw, bool trustAnchor) {
+		int length = raw.end - raw.at;
+		if (self.signatureScheme == 0) { return trustAnchor && length >= 1 && length <= 2048; }
+		if (self.signatureScheme == 0x0807) { return length == 64; }
+		if ((self.signatureScheme & 255) != 3) {
+			int minLen = trustAnchor ? 128 : 256;
+			int maxLen = trustAnchor ? 2048 : 1024;
+			return length >= minLen && length <= maxLen;
+		}
+		var pair = DER.enter(raw, 48);
+		struct DERElement r = {}; struct DERElement s = {};
+		if (pair == null || !DER.exhausted(raw) || !DER.integer(pair, &r) || !DER.integer(pair, &s) || !DER.exhausted(pair)) { return false; }
+		int maxCoord = trustAnchor ? 67 : 49;
+		return r.end - r.content <= maxCoord && s.end - s.content <= maxCoord && (r.end - r.content > 1 || pair.bytes.get(r.content) != 0) && (s.end - s.content > 1 || pair.bytes.get(s.content) != 0);
+	}
+
+	private bool decode(DERCursor root, bool trustAnchor) {
+		struct DERElement tbs = {}; struct DERElement signature = {}; struct DERElement serial = {};
+		struct DERElement issuer = {}; struct DERElement subject = {}; struct DERElement spki = {};
+		struct DERElement outerAlg = {}; struct DERElement innerAlg = {};
+		struct X509PublicKey key = {}; long long notBefore = 0LL; long long notAfter = 0LL;
+		var outer = DER.enter(root, 48);
+		if (outer == null || !DER.exhausted(root) || !DER.read(outer, 48, &tbs) || !DER.read(outer, 48, &outerAlg)) { return false; }
+		var alg = DER.contents(outer, &outerAlg);
+		self.signatureScheme = X509Algorithm.signature(alg);
+		if (self.signatureScheme == 0) {
+			if (!trustAnchor) { return false; }
+			alg = DER.contents(outer, &outerAlg);
+			if (!X509Algorithm.algorithmIdentifier(alg)) { return false; }
+		}
+		if (!DER.bits(outer, 3, &signature) || !DER.exhausted(outer) || outer.bytes.get(signature.content) != 0) { return false; }
+		signature.content++;
+		var signedValue = DER.contents(outer, &signature);
+		if (!self.validSignature(signedValue, trustAnchor)) { return false; }
+		var fields = DER.contents(outer, &tbs);
+		int certVersion = 2;
+		if (DER.peek(fields) == 160) {
+			var version = DER.enter(fields, 160);
+			if (version == null || DER.small(version) != 2 || !DER.exhausted(version)) { return false; }
+		} else if (trustAnchor) {
+			certVersion = 0;
+		} else {
+			return false;
+		}
+		if (trustAnchor ? !DER.signedInteger(fields, &serial) : !DER.integer(fields, &serial)) { return false; }
+		int serialLength = serial.end - serial.content - (fields.bytes.get(serial.content) == 0 && serial.end - serial.content > 1 ? 1 : 0);
+		if (serialLength > 20 || (!trustAnchor && serial.end - serial.content == 1 && fields.bytes.get(serial.content) == 0)) { return false; }
+		if (!DER.read(fields, 48, &innerAlg)) { return false; }
+		if (!DER.same(outer.bytes, &outerAlg, &innerAlg) || !DER.read(fields, 48, &issuer)) { return false; }
+		var name = DER.contents(fields, &issuer);
+		if (DER.exhausted(name) || !X509Identity.name(name)) { return false; }
+		var validity = DER.enter(fields, 48);
+		if (validity == null || !X509Identity.timeValue(validity, &notBefore, trustAnchor) || !X509Identity.timeValue(validity, &notAfter, trustAnchor) || !DER.exhausted(validity) || notBefore > notAfter) { return false; }
+		if (!DER.read(fields, 48, &subject)) { return false; }
+		name = DER.contents(fields, &subject);
+		bool emptySubject = DER.exhausted(name);
+		if (!X509Identity.name(name) || !DER.read(fields, 48, &spki)) { return false; }
+		var keyInfo = DER.contents(fields, &spki);
+		if (!X509Algorithm.publicKey(keyInfo, &key, trustAnchor)) { return false; }
+		if (certVersion == 2) {
+			struct DERElement unique = {};
+			if (DER.peek(fields) == 129 && !DER.bits(fields, 129, &unique)) { return false; }
+			if (DER.peek(fields) == 130 && !DER.bits(fields, 130, &unique)) { return false; }
+			if (DER.peek(fields) == 163) {
+				var extensions = DER.enter(fields, 163);
+				if (extensions == null || !self.extensions.parse(extensions, trustAnchor)) { return false; }
+			}
+		}
+		if (!DER.exhausted(fields) || (emptySubject && !self.extensions.criticalSAN)) { return false; }
+		self.tbs = tbs; self.signature = signature; self.serial = serial; self.issuer = issuer; self.subject = subject; self.spki = spki;
+		self.notBefore = notBefore; self.notAfter = notAfter; self.key = key;
+		var issuerName = X509DistinguishedName.canonical(self.issuerDER());
+		var subjectName = X509DistinguishedName.canonical(self.subjectDER());
+		if (issuerName == null || subjectName == null) { return false; }
+		self._issuerName = issuerName; self._subjectName = subjectName;
+		return true;
+	}
+}

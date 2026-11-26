@@ -1,0 +1,22 @@
+/* Public TLS client stream entry point. */
+
+import Library.Net.TLS.Linux.ClientStream;
+import Library.Net.TLS.TLSStream;
+
+class TLSClientStream implements ITLSByteStream {
+	private LinuxTLSStream inner;
+
+	private TLSClientStream(LinuxTLSStream inner) { self.inner = inner; }
+
+	class TLSClientStream? connect(ITLSByteStream transport, string host, long long deadline, bool proxyTrust = false) {
+		var connected = LinuxTLSStream.connect(transport, host, deadline, proxyTrust);
+		if (connected == null) { return null; }
+		return TLSClientStream(connected);
+	}
+
+	public bool send(Bytes data, long long deadline) { return self.inner.send(data, deadline); }
+
+	public int receive(Bytes into, int maximum, long long deadline) { return self.inner.receive(into, maximum, deadline); }
+
+	public void close() { self.inner.close(); }
+}

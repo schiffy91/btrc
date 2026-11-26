@@ -4,6 +4,7 @@
  * operations for every scalar and chooses with masked swaps, so neither its
  * timing nor its memory accesses depend on the scalar. */
 
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.Field25519;
 
@@ -76,5 +77,35 @@ class X25519 {
 		base[0] = (unsigned char)9;
 		for (int index = 1; index < 32; index++) { base[index] = (unsigned char)0; }
 		X25519.multiply(out, scalar, base);
+	}
+
+	class Bytes publicKeyBytes(Bytes scalar) {
+		if (scalar == null || scalar.length != 32) { throw "An X25519 scalar is 32 bytes"; }
+		unsigned char rawScalar[32];
+		unsigned char out[32];
+		for (int index = 0; index < 32; index++) { rawScalar[index] = (unsigned char)scalar.get(index); }
+		X25519.publicKey(out, rawScalar);
+		ConstantTime.wipe(rawScalar, 32);
+		return Bytes.fromRaw((char*)out, 32);
+	}
+
+	class Bytes? multiplyBytes(Bytes scalar, Bytes point) {
+		if (scalar == null || point == null || scalar.length != 32 || point.length != 32) { return null; }
+		unsigned char rawScalar[32];
+		unsigned char rawPoint[32];
+		unsigned char out[32];
+		for (int index = 0; index < 32; index++) {
+			rawScalar[index] = (unsigned char)scalar.get(index);
+			rawPoint[index] = (unsigned char)point.get(index);
+		}
+		bool ok = X25519.multiply(out, rawScalar, rawPoint);
+		ConstantTime.wipe(rawScalar, 32);
+		if (!ok) {
+			ConstantTime.wipe(out, 32);
+			return null;
+		}
+		Bytes result = Bytes.fromRaw((char*)out, 32);
+		ConstantTime.wipe(out, 32);
+		return result;
 	}
 }

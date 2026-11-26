@@ -1,0 +1,85 @@
+/* The first-party `http://` transport of the BSD-socket systems: the system
+ * resolver and a socket under HTTPExchange. Each address the resolver returns
+ * is tried in order, IPv6 and IPv4 alike, and the whole request shares one
+ * monotonic deadline, including the wait for the system resolver. */
+import Library.Core.Bytes.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
+import Library.Net.HTTP.HTTPExchange;
+import Library.Net.HTTP.HTTPSocket;
+import Library.Net.HTTP.Unix.HTTPSocks;
+import Library.Net.Sockets.Sockets;
+
+/* A connected, nonblocking, close-on-exec socket the stream owns. */
+class HTTPSocketStream implements IHTTPByteStream {
+	private int descriptor;
+
+	public HTTPSocketStream(int descriptor) { self.descriptor = descriptor; }
+
+	public int receive(Bytes into, int maximum, long long deadline) {
+		if (self.descriptor < 0 || maximum <= 0) { return -2; }
+		while (true) {
+			if (MonotonicClock.remaining(deadline) <= 0LL) { return -1; }
+			int count = SocketPrimitives.receiveChunk(self.descriptor, into, maximum);
+			if (count == -1) {
+				if (!HTTPSocket.waitFor(self.descriptor, (short)1, deadline)) { return MonotonicClock.remaining(deadline) <= 0LL ? -1 : -2; }
+				continue;
+			}
+			return count;
+		}
+		return -2;
+	}
+
+	public bool send(Bytes data, long long deadline) { return HTTPSocket.sendBytesUntil(self.descriptor, data, deadline); }
+
+	public void close() {
+		if (self.descriptor >= 0) { SocketPrimitives.closeConnection(self.descriptor); }
+		self.descriptor = -1;
+	}
+
+	public void __del__() { self.close(); }
+}
+
+class HTTPPlainTransport {
+	class HTTPClientAddress forwardAddress(HTTPClientAddress address) { return HTTPClientAddress(false, address.userInfo, address.host, address.port, "http://" + address.authority() + address.target); }
+
+	class Vector<string> forwardHeaders(Vector<string> headers, HTTPClientAddress proxy) {
+		if (proxy.userInfo.isEmpty() || HTTPExchange.names(headers, "proxy-authorization")) { return headers; }
+		Vector<string> fields = [];
+		for header in headers { fields.push(header); }
+		fields.push("Proxy-Authorization: Basic " + HTTPExchange.base64(HTTPExchange.credentials(proxy.userInfo)));
+		return fields;
+	}
+
+	/* A socket connected to the first address of `host` that answers before
+	 * the deadline; -1 when none does, -2 when the name does not resolve. */
+	class int connectTo(string host, int port, long long deadline) { return btrcHttpConnectHost(host, port, deadline); }
+
+	class HTTPExchangeResult request(string method, HTTPClientAddress address, Vector<string> headers, string body, int timeoutSecs, int maxResponseBytes, HTTPClientAddress? proxy = null, string socks = "") {
+		long long deadline = MonotonicClock.deadlineAfter((long long)timeoutSecs * 1000LL);
+		HTTPClientAddress endpoint = address;
+		HTTPClientAddress requestAddress = address;
+		Vector<string> requestHeaders = headers;
+		if (proxy != null) {
+			endpoint = proxy;
+			if (socks.isEmpty()) {
+				requestAddress = HTTPPlainTransport.forwardAddress(address);
+				requestHeaders = HTTPPlainTransport.forwardHeaders(headers, proxy);
+			} else {
+				requestHeaders = [];
+				for header in headers { if (HTTPExchange.fieldName(header) != "proxy-authorization") { requestHeaders.push(header); } }
+			}
+		}
+		int descriptor = HTTPPlainTransport.connectTo(endpoint.resolvable(), endpoint.port, deadline);
+		if (descriptor == -2) { return HTTPExchangeResult.failed("could not resolve host"); }
+		if (descriptor < 0) { return HTTPExchangeResult.failed(MonotonicClock.remaining(deadline) <= 0LL ? "request timed out" : "could not connect"); }
+		var stream = HTTPSocketStream(descriptor);
+		if (proxy != null && !socks.isEmpty() && !HTTPSocks.connect(stream, address, proxy.userInfo, socks, deadline)) {
+			stream.close();
+			return HTTPExchangeResult.failed(MonotonicClock.remaining(deadline) <= 0LL ? "request timed out" : "SOCKS connection failed");
+		}
+		HTTPExchangeResult result = HTTPExchange.run(stream, method, requestAddress, requestHeaders, body, maxResponseBytes, deadline);
+		stream.close();
+		return result;
+	}
+}

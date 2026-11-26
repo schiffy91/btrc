@@ -1,0 +1,7 @@
+/* btrc standard library — cryptographic and fast non-cryptographic hashes.
+ *
+ * Importing Library.Crypto.Hash selects Fnv1a32 and SHA256. NativeSHA256
+ * stays an explicit import because it selects the target's SDK-backed provider.
+ */
+import Library.Crypto.Hash.Fnv1a32;
+import Library.Crypto.Hash.SHA256;
