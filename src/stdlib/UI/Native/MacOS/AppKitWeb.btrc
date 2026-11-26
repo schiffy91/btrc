@@ -1,0 +1,2 @@
+/* The WebKit shim declarations selected by the GUI manifest. No application policy. */
+import Library.Interop.Callback;

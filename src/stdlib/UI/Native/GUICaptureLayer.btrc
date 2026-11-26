@@ -1,0 +1,15 @@
+import Library.UI.Native.IGPUView;
+import Library.Media.Image;
+
+/* Completed readback pixels for one GPU child. The GUI provider composes native
+ * siblings/clipping synchronously; it never waits for GPU work on the UI thread.
+ * The exception is a provider whose window already composites its GPU children
+ * (Linux): it validates that each layer's view lies inside the capture root,
+ * ignores the layer pixels and waits for one readback of the composed frame,
+ * failing at once if the window's device is not ready. */
+class GUICaptureLayer {
+	public IGPUView view;
+	public Image pixels;
+
+	public GUICaptureLayer(IGPUView view, Image pixels) { self.view = view; self.pixels = pixels; }
+}

@@ -1,5 +1,5 @@
-import Library.GUI.IWebView;
-import Library.GUI.WebView;
+import Library.UI.Native.IWebView;
+import Library.UI.Native.WebView;
 
 /* Install the optional Linux engine for existing WebView.create callers, or
  * use the factory directly. Both routes preserve the same IWebView contract. */

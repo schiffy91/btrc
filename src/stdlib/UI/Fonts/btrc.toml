@@ -1,0 +1,38 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_fonts"
+exports = [
+	"Font",
+	"Fonts",
+	"GUIInt",
+	"IFontFace",
+	"Linux.Fonts.DefaultTextFont",
+	"Linux.Fonts.InstalledFontCatalog",
+	"Linux.Fonts.SystemTextABI",
+	"Linux.Fonts.SystemTextFont",
+	"Raster",
+	"TextRun",
+]
+
+[dependencies]
+core = { path = "../../Core" }
+media_image = { path = "../../Media/Image" }
+media_realtime = { path = "../../Media/Realtime" }
+system_filesystem = { path = "../../System/FileSystem" }
+system_platform = { path = "../../System/Platform" }
+
+[[native.bindings]]
+module = "Linux.Fonts.SystemTextABI"
+header = "Linux/Fonts/SystemTextPublish.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcSystemTextPublish"]
+os = ["linux"]
+
+[[native.sources]]
+path = "Linux/Fonts/SystemText.c"
+language = "c"
+standard = "c11"
+modules = ["Linux.Fonts.SystemTextABI"]
+os = ["linux"]

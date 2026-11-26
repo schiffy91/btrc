@@ -1,9 +1,0 @@
-import Library.GUI.Font;
-
-import ./OpenType/FontLoader.btrc;
-
-/* First-party font loader behind the Library.GUI.FreeType contract.
- * Raster and Font can be imported independently of this factory. */
-class FreeType {
-	class Font load(string path, int pixelSize) { return FontLoader.load(path, pixelSize); }
-}

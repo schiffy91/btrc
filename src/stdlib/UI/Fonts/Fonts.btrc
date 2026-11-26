@@ -1,0 +1,9 @@
+import Library.UI.Fonts.Font;
+
+import ./OpenType/FontLoader.btrc;
+
+/* First-party font loader behind the Library.UI.Fonts contract.
+ * Raster and Font can be imported independently of this factory. */
+class Fonts {
+	class Font load(string path, int pixelSize) { return FontLoader.load(path, pixelSize); }
+}

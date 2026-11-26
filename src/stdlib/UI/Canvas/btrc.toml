@@ -1,0 +1,9 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_canvas"
+exports = ["Canvas", "Element", "Render", "Semantics", "Text", "TextRaster", "Typography"]
+
+[dependencies]
+core = { path = "../../Core" }
+media_image = { path = "../../Media/Image" }

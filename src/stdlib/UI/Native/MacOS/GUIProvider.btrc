@@ -1,0 +1,49 @@
+import Library.Core.Collections.Vector;
+import Library.Media.Image;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSGPUView;
+import Library.UI.Native.MacOS.MacOSComposedCapture;
+import Library.UI.Native.MacOS.MacOSSystemText;
+import Library.UI.Native.MacOS.MacOSImageHandle;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IView;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IFilePicker;
+import Library.UI.Fonts.TextRun;
+import Library.UI.Native.IImageHandle;
+import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.MacOS.MacOSDirectoryPicker;
+import Library.UI.Native.MacOS.MacOSFilePicker;
+import Library.Media.Image.SystemImageDecoder;
+
+/* Private package implementation: the native services behind the GUI facade.
+ * The facade validates requests and owns the application's lifetime. */
+class GUIProvider {
+	class void requireUIThread() { if (!NSThread.isMainThread()) { throw "GUI requires the main thread"; } }
+
+	class IApplication createApplication(int workCapacity) { return MacOSApplication(workCapacity); }
+
+	class string? chooseDirectory(IApplication application, DirectoryPickerRequest request) { return MacOSDirectoryPicker().chooseDirectory(request); }
+
+	class Vector<string>? chooseFile(IApplication application, FilePickerRequest request) { return MacOSFilePicker().chooseFile(request); }
+
+	/* Conversion may run on a worker; it needs no initialized application. */
+	class IImageHandle createImageHandle(Image pixels, int maximumPixels) { return MacOSImageHandle.create(pixels, maximumPixels); }
+
+	class void rasterizeText(IApplication? application, TextRasterization request) { MacOSSystemText.rasterize(request); }
+
+	class Image capture(IApplication application, IView root, Vector<GUICaptureLayer> layers) {
+		var native = (IMacOSView?)root;
+		if (native == null) { throw "Capture root belongs to another GUI provider"; }
+		Vector<MacOSCaptureLayer> nativeLayers = [];
+		for layer in layers {
+			var gpu = (IMacOSGPUView?)layer.view;
+			if (gpu == null) { throw "Capture layer belongs to another GPU provider"; }
+			nativeLayers.push(MacOSCaptureLayer(gpu.captureSurface(), layer.pixels));
+		}
+		var encoded = MacOSComposedCapture.captureTiff(native.nativeView(), nativeLayers);
+		var decoded = SystemImageDecoder().decode(encoded, EncodedImageDecodeLimits(134217728, 16384, 16384, 16777216LL));
+		if (!decoded.succeeded()) { throw "Cannot decode composed native capture"; }
+		return decoded.image();
+	}
+}

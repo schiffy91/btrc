@@ -1,0 +1,15 @@
+import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.ISharedFrameView;
+import Library.UI.Native.Shim.ShimApplication;
+import Library.UI.Native.Linux.LinuxSharedFrameView;
+
+class SharedFrameViewProvider {
+	class ISharedFrameView? tryCreate() {
+		var application = (IShimApplication?)GUIApplicationSlot.require();
+		if (application == null) { throw "Shared frame views require an active Linux application"; }
+		if (!LinuxSharedFrameView.supported()) { return null; }
+		var view = LinuxSharedFrameView(application.context());
+		application.adopt(view);
+		return view;
+	}
+}

@@ -1,5 +1,0 @@
-import Library.GUI.ISharedFrameView;
-
-class SharedFrameViewProvider {
-	class ISharedFrameView? tryCreate() { return null; }
-}

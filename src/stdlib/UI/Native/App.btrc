@@ -1,0 +1,188 @@
+/* Portable input-event and application-error values. Native application
+ * lifecycle and windows are owned by Library.UI.Native. */
+
+enum AppErrorCode {
+	APP_ERROR_INVALID_ARGUMENT = 1,
+	APP_ERROR_NOT_MAIN_THREAD = 2,
+	APP_ERROR_BACKEND_UNAVAILABLE = 3,
+	APP_ERROR_INTERNAL = 4
+};
+
+class AppError {
+	public AppErrorCode code;
+	public string message;
+
+	public AppError(AppErrorCode code, string message) {
+		self.code = code;
+		self.message = message;
+	}
+}
+
+class AppKeyModifiers {
+	public bool shift;
+	public bool control;
+	public bool alt;
+	public bool command;
+
+	public AppKeyModifiers(bool shift, bool control, bool alt, bool command) {
+		self.shift = shift;
+		self.control = control;
+		self.alt = alt;
+		self.command = command;
+	}
+}
+
+enum AppPointerAction {
+	APP_POINTER_MOVED = 0,
+	APP_POINTER_PRESSED = 1,
+	APP_POINTER_RELEASED = 2,
+	APP_POINTER_ENTERED = 3,
+	APP_POINTER_EXITED = 4,
+	APP_POINTER_DRAGGED = 5,
+	APP_POINTER_CANCELLED = 6
+};
+
+enum AppPointerButton {
+	APP_POINTER_BUTTON_NONE = 0,
+	APP_POINTER_BUTTON_PRIMARY = 1,
+	APP_POINTER_BUTTON_SECONDARY = 2,
+	APP_POINTER_BUTTON_MIDDLE = 3,
+	APP_POINTER_BUTTON_OTHER = 4,
+	APP_POINTER_BUTTON_BACK = 5,
+	APP_POINTER_BUTTON_FORWARD = 6
+};
+
+class AppPointerEvent {
+	public AppPointerAction action;
+	public AppPointerButton button;
+	public double logicalX;
+	public double logicalY;
+	public AppKeyModifiers modifiers;
+	public int clickCount;
+
+	public AppPointerEvent(AppPointerAction action, AppPointerButton button, double logicalX, double logicalY, AppKeyModifiers modifiers, int clickCount = 1) {
+		self.action = action;
+		self.button = button;
+		self.logicalX = logicalX;
+		self.logicalY = logicalY;
+		self.modifiers = modifiers;
+		bool clicking = action == APP_POINTER_PRESSED || action == APP_POINTER_RELEASED || action == APP_POINTER_DRAGGED;
+		self.clickCount = clicking ? (clickCount < 1 ? 1 : clickCount) : 0;
+	}
+}
+
+enum AppScrollPhase { APP_SCROLL_NONE, APP_SCROLL_BEGAN, APP_SCROLL_CHANGED, APP_SCROLL_ENDED, APP_SCROLL_CANCELLED, APP_SCROLL_MAY_BEGIN, APP_SCROLL_STATIONARY };
+
+enum AppGesturePhase {
+	APP_GESTURE_NONE = 0,
+	APP_GESTURE_BEGAN = 1,
+	APP_GESTURE_CHANGED = 2,
+	APP_GESTURE_ENDED = 3,
+	APP_GESTURE_CANCELLED = 4
+};
+
+class AppMagnifyEvent {
+	public double magnification;
+	public double logicalX;
+	public double logicalY;
+	public AppGesturePhase phase;
+	public AppKeyModifiers modifiers;
+
+	public AppMagnifyEvent(double magnification, double logicalX = 0.0, double logicalY = 0.0, AppGesturePhase phase = APP_GESTURE_NONE, AppKeyModifiers? modifiers = null) {
+		self.magnification = magnification;
+		self.logicalX = logicalX;
+		self.logicalY = logicalY;
+		self.phase = phase;
+		self.modifiers = modifiers == null ? AppKeyModifiers(false, false, false, false) : modifiers;
+	}
+}
+
+class AppScrollEvent {
+	public double deltaX;
+	public double deltaY;
+	public double logicalX;
+	public double logicalY;
+	public bool precise;
+	public AppScrollPhase phase;
+	public AppScrollPhase momentumPhase;
+	public AppKeyModifiers modifiers;
+
+	public AppScrollEvent(double deltaX, double deltaY, double logicalX = 0.0, double logicalY = 0.0, bool precise = false, AppScrollPhase phase = APP_SCROLL_NONE, AppScrollPhase momentumPhase = APP_SCROLL_NONE, AppKeyModifiers? modifiers = null) {
+		self.deltaX = deltaX;
+		self.deltaY = deltaY;
+		self.logicalX = logicalX;
+		self.logicalY = logicalY;
+		self.precise = precise;
+		self.phase = phase;
+		self.momentumPhase = momentumPhase;
+		self.modifiers = modifiers == null ? AppKeyModifiers(false, false, false, false) : modifiers;
+	}
+}
+
+enum AppKeyAction {
+	APP_KEY_PRESSED = 0,
+	APP_KEY_REPEATED = 1,
+	APP_KEY_RELEASED = 2
+};
+
+enum AppKeyCode {
+	APP_KEY_UNKNOWN = 0,
+	APP_KEY_ESCAPE = 1,
+	APP_KEY_ENTER = 2,
+	APP_KEY_SPACE = 3,
+	APP_KEY_LEFT = 4,
+	APP_KEY_RIGHT = 5,
+	APP_KEY_UP = 6,
+	APP_KEY_DOWN = 7,
+	APP_KEY_TAB = 8,
+	APP_KEY_BACKSPACE = 9,
+	APP_KEY_A = 10,
+	APP_KEY_D = 11,
+	APP_KEY_S = 12,
+	APP_KEY_W = 13,
+	APP_KEY_LEFT_SHIFT = 14,
+	APP_KEY_RIGHT_SHIFT = 15,
+	APP_KEY_LEFT_ALT = 16,
+	APP_KEY_RIGHT_ALT = 17,
+	APP_KEY_C = 18,
+	APP_KEY_V = 19,
+	APP_KEY_X = 20,
+	APP_KEY_HOME = 21,
+	APP_KEY_END = 22,
+	APP_KEY_DELETE = 23,
+	APP_KEY_Z = 24,
+	APP_KEY_Q = 25,
+	APP_KEY_LEFT_BRACKET = 26,
+	APP_KEY_RIGHT_BRACKET = 27
+};
+
+/* Physical key identity supplied by the host. XKB uses the hardware keycode
+ * reported by GDK. AT set 1 includes the E0/E1 prefix in the high byte.
+ * USB usages refer to the keyboard/keypad page (0x07). */
+enum AppScanCodeSet {
+	APP_SCAN_MAC_VIRTUAL,
+	APP_SCAN_XKB,
+	APP_SCAN_AT_SET1,
+	APP_SCAN_USB_KEYBOARD,
+	APP_SCAN_LINUX_EVDEV
+};
+
+class AppScanCode {
+	public AppScanCodeSet set;
+	public int code;
+	public AppScanCode(AppScanCodeSet set, int code) { self.set = set; self.code = code; }
+}
+
+class AppKeyboardEvent {
+	public AppKeyAction action;
+	public AppKeyCode key;
+	public AppKeyModifiers modifiers;
+	public AppScanCode? scanCode;
+
+	public AppKeyboardEvent(AppKeyAction action, AppKeyCode key, AppKeyModifiers modifiers, AppScanCode? scanCode = null) {
+		self.scanCode = scanCode;
+		self.action = action;
+		self.key = key;
+		self.modifiers = modifiers;
+	}
+}

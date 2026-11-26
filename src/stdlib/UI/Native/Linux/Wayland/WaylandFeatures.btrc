@@ -1,0 +1,37 @@
+import Library.Core.Collections.Vector;
+import Library.UI.Native.Shim.ShimTextField;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.Shim.ShimSelect;
+import Library.UI.Native.Shim.ShimContext;
+import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.DialogPump;
+import Library.UI.Native.Shim.ShimWindow;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IFilePicker;
+import Library.UI.Native.Linux.PortalDirectoryPickerProvider;
+import Library.UI.Native.App;
+import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
+
+import ./Accessibility.btrc;
+
+/* Linux's default GUI backend speaks native Wayland directly and installs
+ * first-party text layout and AT-SPI accessibility on startup. */
+
+class ShimFeatures {
+	class bool fieldUsesWindowInput() { return true; }
+
+	class void initialize() { SystemTextABI.install(); WaylandAccessibility.install(); }
+
+	class ITextField createTextField(ShimContext context, string text, string placeholder) { return ShimTextField(context, text, placeholder); }
+
+	class ISelect createSelect(ShimContext context) { return ShimSelect(context); }
+
+	class void showAlert(BtrcShimWindow* window, string title, string message) {
+		if (btrcWaylandShowAlert(window, title, message) == 0) { throw "Cannot display native Wayland alert"; }
+	}
+
+	class string? chooseDirectory(ShimWindow? window, IShimDialogPump pump, DirectoryPickerRequest request) { return DirectoryPickerProvider.choose(window, pump, request); }
+
+	class Vector<string>? chooseFile(ShimWindow? window, IShimDialogPump pump, FilePickerRequest request) { return DirectoryPickerProvider.chooseFile(window, pump, request); }
+}

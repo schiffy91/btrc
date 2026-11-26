@@ -1,0 +1,3 @@
+/* CoreFoundation run-loop declarations. MacOSRunLoopSignal owns the source,
+ * deadline timer and admission barrier. */
+import Library.Interop.Callback;

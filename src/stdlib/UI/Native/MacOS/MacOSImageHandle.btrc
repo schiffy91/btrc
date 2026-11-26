@@ -1,0 +1,76 @@
+import Library.Media.Image;
+import Library.Media.Realtime.OwnedBuffer;
+import Library.UI.Native.IImageHandle;
+
+/* Platform side of a handle: the image an AppKit image view can present.
+ * Views query it through this interface rather than downcasting to the class. */
+interface IMacOSImageHandle {
+	NSImage nativeImage();
+}
+
+/* A captured payload keeps the native object alive after the handle closes.
+ * Its field is immutable after construction; the mutex owns publication. */
+class MacOSImagePayload {
+	private NSImage _image;
+	public MacOSImagePayload(NSImage image) { self._image = image; }
+
+	public NSImage image() { return self._image; }
+}
+
+/* NSImage built from decoded pixels on whichever thread decoded them, so the
+ * conversion never runs on the UI thread. NSImage creation off the main thread
+ * is permitted; drawing it into a view still happens on the main thread
+ * through the image view. */
+class MacOSImageHandle implements IImageHandle, IMacOSImageHandle {
+	private Mutex<MacOSImagePayload?> _payload;
+	private int _width;
+	private int _height;
+
+	private MacOSImageHandle(NSImage image, int width, int height) {
+		MacOSImagePayload? payload = MacOSImagePayload(image);
+		self._payload = Mutex(payload);
+		self._width = width;
+		self._height = height;
+	}
+
+	class MacOSImageHandle create(Image pixels, int maximumPixels = 16777216) {
+		if (pixels == null || pixels.isEmpty() || pixels.data == null) { throw "Native image handle requires decoded pixels"; }
+		if (maximumPixels <= 0 || maximumPixels > 16777216 || (long long)pixels.width * (long long)pixels.height > (long long)maximumPixels) { throw "Native artwork exceeds image limits"; }
+		return MacOSImageHandle(MacOSImageHandle.nativeImageOf(pixels), pixels.width, pixels.height);
+	}
+
+	/* The provider's one Image to NSImage conversion. The bitmap representation
+	 * copies the bytes it is given, so the decoded Image may be released
+	 * afterwards; the cost stays on the calling thread, never on the view that
+	 * presents the result. Callers own the pixel limits they enforce. */
+	class NSImage nativeImageOf(Image pixels) {
+		var encoded = ImageIO.encodeBmp(pixels);
+		if (encoded.isEmpty()) { throw "Cannot encode native image data"; }
+		var raw = new OwnedBuffer<unsigned char>((size_t)encoded.length);
+		if (!raw.opened()) { throw "Cannot allocate native image buffer"; }
+		var buf = raw.borrow();
+		for (int i = 0; i < encoded.length; i++) { buf[i] = (unsigned char)encoded.get(i); }
+		var data = NSData.dataWithBytes((const void*)buf, (unsigned long)encoded.length);
+		if (data == null) { throw "Cannot allocate native image data"; }
+		var representation = NSBitmapImageRep.imageRepWithData(data);
+		if (representation == null) { throw "Cannot decode native image"; }
+		var image = NSImage.new();
+		if (image == null) { throw "Cannot allocate native image"; }
+		image.addRepresentation(representation);
+		return image;
+	}
+
+	public int width() { return self._width; }
+
+	public int height() { return self._height; }
+
+	public bool isOpen() { return self._payload.get() != null; }
+
+	public NSImage nativeImage() {
+		var payload = self._payload.get();
+		if (payload == null) { throw "Native image handle is closed"; }
+		return payload.image();
+	}
+
+	public void close() { self._payload.set(null); }
+}

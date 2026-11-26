@@ -1,7 +1,0 @@
-import Library.Tray.ITray;
-import Library.Tray.Linux.LinuxTray;
-import Library.Tray.TrayModel;
-
-class TrayProvider {
-	class ITray create(Tray model) { return LinuxTray(model); }
-}
