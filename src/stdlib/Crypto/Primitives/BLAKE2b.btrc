@@ -4,6 +4,7 @@
  * clears the state, so one instance hashes one message. The key exchange
  * hashes its shared secret with it, so nothing here branches on the data. */
 
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 
 /* The words a message passes through, kept in one structure so `finish` can
@@ -125,5 +126,35 @@ class BLAKE2b {
 		BLAKE2b hash = BLAKE2b(digestLength);
 		hash.update(data, length);
 		hash.finish(out);
+	}
+
+	public void updateBytes(Bytes data) {
+		if (data == null) { return; }
+		unsigned char chunk[128];
+		int total = data.length;
+		int offset = 0;
+		while (offset < total) {
+			int count = total - offset;
+			if (count > 128) { count = 128; }
+			for (int index = 0; index < count; index++) { chunk[index] = (unsigned char)data.get(offset + index); }
+			self.update(chunk, count);
+			offset += count;
+		}
+		ConstantTime.wipe(chunk, 128);
+	}
+
+	public Bytes finishBytes() {
+		unsigned char out[64];
+		int size = self.digestLength;
+		self.finish(out);
+		Bytes result = Bytes.fromRaw((char*)out, size);
+		ConstantTime.wipe(out, 64);
+		return result;
+	}
+
+	class Bytes digestBytes(int digestLength, Bytes data) {
+		BLAKE2b hash = BLAKE2b(digestLength);
+		hash.updateBytes(data);
+		return hash.finishBytes();
 	}
 }

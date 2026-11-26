@@ -1,0 +1,284 @@
+/* A connected TCP stream that owns its socket.
+ *
+ * Every wait takes a timeout in milliseconds and is bounded by one monotonic
+ * deadline, however many partial reads or writes it takes; zero or less tries
+ * once without waiting. The socket is nonblocking and close-on-exec, and
+ * writes never raise SIGPIPE: a peer that went away is a failed write. */
+
+import Library.Core.Bytes.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
+import Library.Net.Sockets.IPv4Address;
+
+/* What a read can report besides a byte count. */
+enum TCPStreamRead {
+	TCP_STREAM_READ_CLOSED = 0,
+	TCP_STREAM_READ_TIMED_OUT = -1,
+	TCP_STREAM_READ_FAILED = -2
+};
+
+/* Bounded poll-descriptor set for event loops multiplexing sockets, gadgets,
+ * and adapters without exposing raw struct pollfd arrays to callers. */
+class PollSet {
+	private Vector<int> descriptors = [];
+	private Vector<int> eventMasks = [];
+
+	public PollSet() {}
+
+	public void clear() {
+		self.descriptors.clear();
+		self.eventMasks.clear();
+	}
+
+	public int count() { return self.descriptors.length; }
+
+	public size_t length { get { return (size_t)self.descriptors.length; } }
+
+	public int remaining() { return 64 - self.descriptors.length; }
+
+	public bool addEvents(int descriptor, int events) {
+		if (descriptor < 0 || self.descriptors.length >= 64) { return false; }
+		self.descriptors.push(descriptor);
+		self.eventMasks.push(events);
+		return true;
+	}
+
+	public bool addReadable(int descriptor) { return self.addEvents(descriptor, TCPStreamProvider.pollInMask()); }
+
+	public int wait(int timeoutMilliseconds) { return TCPStreamProvider.pollMany(self.descriptors, self.eventMasks, timeoutMilliseconds); }
+
+	class bool waitReadable(int descriptor, int timeoutMilliseconds) { return TCPStreamProvider.waitReadable(descriptor, timeoutMilliseconds); }
+}
+
+class TCPStreamPair {
+	public TCPStream first;
+	public TCPStream second;
+
+	public TCPStreamPair(TCPStream first, TCPStream second) {
+		self.first = first;
+		self.second = second;
+	}
+}
+
+class TCPStream {
+	private int descriptor = -1;
+	private IPv4Address remote;
+
+	private TCPStream(int descriptor, IPv4Address remote) {
+		self.descriptor = descriptor;
+		self.remote = remote;
+	}
+
+	/* The deadline `timeoutMilliseconds` from now, at most a day ahead. */
+	class long long deadlineAfter(int timeoutMilliseconds) {
+		int bounded = timeoutMilliseconds > 0 ? timeoutMilliseconds : 0;
+		if (bounded > 86400000) { bounded = 86400000; }
+		return MonotonicClock.deadlineAfter((long long)bounded);
+	}
+
+	/* Wait until the socket is ready for `events` or the deadline passes. A
+	 * deadline already in the past still polls once. */
+	class bool waitFor(int descriptor, short events, long long deadline) { return TCPStreamProvider.waitFor(descriptor, (int)events, deadline); }
+
+	class bool configureDescriptor(int descriptor) { return TCPStreamProvider.configure(descriptor); }
+
+	/* Close a raw socket descriptor or handle safely. */
+	class void closeDescriptor(int descriptor) {
+		TCPStreamProvider.shutdownBothRaw(descriptor);
+		TCPStreamProvider.closeRaw(descriptor);
+	}
+
+	class bool shutdownSendDescriptor(int descriptor) { return TCPStreamProvider.shutdownSendRaw(descriptor); }
+
+	class int receiveChunkDescriptor(int descriptor, Bytes into, int maximum) { return TCPStreamProvider.receiveChunk(descriptor, into, maximum); }
+
+	class int sendSliceDescriptor(int descriptor, Bytes data, int offset, int length) { return TCPStreamProvider.sendSlice(descriptor, data, offset, length); }
+
+	class int sendStringSliceDescriptor(int descriptor, string text, int offset, int length) { return TCPStreamProvider.sendStringSlice(descriptor, text, offset, length); }
+
+	class int liveSocketCount() { return TCPStreamProvider.liveSockets(); }
+
+	class int socketStartupCount() { return TCPStreamProvider.socketStartups(); }
+
+	class int socketCleanupCount() { return TCPStreamProvider.socketCleanups(); }
+
+	class bool isDescriptorInheritable(int descriptor) { return TCPStreamProvider.isInheritable(descriptor); }
+
+	/* Own a connected socket, such as one a listener accepted. The socket is
+	 * closed if it cannot be configured. */
+	class TCPStream adopt(int descriptor, IPv4Address remote) {
+		if (descriptor < 0 || remote == null) { throw "A TCP stream needs a connected socket and its peer address"; }
+		if (!TCPStreamProvider.configure(descriptor)) {
+			TCPStreamProvider.closeRaw(descriptor);
+			throw "Cannot configure the TCP socket";
+		}
+		return TCPStream(descriptor, remote);
+	}
+
+	/* Connected local stream pair, both nonblocking and close-on-exec. */
+	class TCPStreamPair localPair() {
+		int firstDescriptor = -1;
+		int secondDescriptor = -1;
+		TCPStreamProvider.openPair(&firstDescriptor, &secondDescriptor);
+		TCPStream first = TCPStream.adopt(firstDescriptor, IPv4Address.loopback());
+		try {
+			TCPStream second = TCPStream.adopt(secondDescriptor, IPv4Address.loopback());
+			return TCPStreamPair(first, second);
+		} catch (string error) {
+			first.close();
+			TCPStreamProvider.closeRaw(secondDescriptor);
+			throw error;
+		}
+	}
+
+	/* The first IPv4 address of a host name or dotted address; null when it
+	 * does not resolve. This asks the system resolver and can block. */
+	class IPv4Address? resolve(string host) {
+		if (host == null || host.isEmpty() || host.length > 255) { return null; }
+		long long number = TCPStreamProvider.resolveIPv4(host);
+		if (number < 0LL) { return null; }
+		return IPv4Address(number);
+	}
+
+	/* Connect to an address and port within the timeout, or throw why not. */
+	class TCPStream connect(IPv4Address address, int port, int timeoutMilliseconds) {
+		if (address == null || port < 1 || port > 65535) { throw "A TCP connection needs an address and a port from 1 to 65535"; }
+		int descriptor = TCPStreamProvider.connectIPv4(address.number(), port, timeoutMilliseconds, address.toString());
+		return TCPStream(descriptor, address);
+	}
+
+	/* Resolve a host name, then connect to it. */
+	class TCPStream connectHost(string host, int port, int timeoutMilliseconds) {
+		IPv4Address? address = TCPStream.resolve(host);
+		if (address == null) { throw f"Cannot resolve {host}"; }
+		return TCPStream.connect(address, port, timeoutMilliseconds);
+	}
+
+	public bool isOpen() { return self.descriptor >= 0; }
+
+	/* The socket, still owned by the stream. */
+	public int handle() { return self.descriptor; }
+
+	public IPv4Address peer() { return self.remote; }
+
+	/* Send small writes at once instead of batching them. */
+	public bool setNoDelay(bool enabled) { return TCPStreamProvider.setNoDelay(self.descriptor, enabled); }
+
+	/* Probe an idle connection so a dead peer is noticed. */
+	public bool setKeepAlive(bool enabled) { return TCPStreamProvider.setKeepAlive(self.descriptor, enabled); }
+
+	/* When the probes go out: the first after `idleSeconds` of silence, then
+	 * one every `intervalSeconds`, and the connection is dropped once `probes`
+	 * of them went unanswered. A system's own timing takes hours. Call
+	 * setKeepAlive(true) as well; this only sets the pace. */
+	public bool setKeepAliveTiming(int idleSeconds, int intervalSeconds, int probes) { return TCPStreamProvider.setKeepAliveTiming(self.descriptor, idleSeconds, intervalSeconds, probes); }
+
+	/* Drop the connection when what was sent stays unacknowledged this long,
+	 * so that writing to a peer that is gone fails instead of queueing. False
+	 * where the system cannot do it. */
+	public bool setUnacknowledgedTimeout(int milliseconds) { return TCPStreamProvider.setUnacknowledgedTimeout(self.descriptor, milliseconds); }
+
+	/* Read what has arrived, up to `capacity` bytes: the count, or a
+	 * TCPStreamRead value when the peer closed, nothing came in time, or the
+	 * connection failed. */
+	public int read(unsigned char* buffer, int capacity, int timeoutMilliseconds) { return TCPStreamProvider.readRaw(self.descriptor, buffer, capacity, timeoutMilliseconds); }
+
+	/* Fill the whole buffer before the deadline. False when the peer closed,
+	 * time ran out or the connection failed first. */
+	public bool readExactly(unsigned char* buffer, int length, int timeoutMilliseconds) {
+		if (self.descriptor < 0 || buffer == NULL || length < 0) { return false; }
+		long long deadline = TCPStream.deadlineAfter(timeoutMilliseconds);
+		int received = 0;
+		while (received < length) {
+			long long remaining = MonotonicClock.remaining(deadline);
+			int count = self.read(buffer + received, length - received, remaining > 0LL ? (int)remaining : 0);
+			if (count <= 0) { return false; }
+			received += count;
+		}
+		return true;
+	}
+
+	/* Read up to `maximum` bytes into a new buffer; empty when nothing was
+	 * read for any reason. */
+	public Bytes readBytes(int maximum, int timeoutMilliseconds) {
+		Bytes result = Bytes();
+		if (maximum <= 0) { return result; }
+		unsigned char chunk[4096];
+		int capacity = maximum < 4096 ? maximum : 4096;
+		int count = self.read(chunk, capacity, timeoutMilliseconds);
+		if (count > 0) { result.appendRaw((char*)chunk, count); }
+		return result;
+	}
+
+	/* Fill a new Bytes of `length` bytes before the deadline, or null. */
+	public Bytes? readExactBytes(int length, int timeoutMilliseconds) {
+		if (self.descriptor < 0 || length < 0) { return null; }
+		Bytes result = Bytes();
+		if (length == 0) { return result; }
+		long long deadline = TCPStream.deadlineAfter(timeoutMilliseconds);
+		unsigned char chunk[4096];
+		while (result.length < length) {
+			int needed = length - result.length;
+			if (needed > 4096) { needed = 4096; }
+			long long remaining = MonotonicClock.remaining(deadline);
+			int count = self.read(chunk, needed, remaining > 0LL ? (int)remaining : 0);
+			if (count <= 0) { return null; }
+			result.appendRaw((char*)chunk, count);
+		}
+		return result;
+	}
+
+	/* Read up to `maximum` bytes and append them to `out`, returning the byte
+	 * count or a TCPStreamRead status value. */
+	public int readInto(Bytes out, int maximum, int timeoutMilliseconds) {
+		if (out == null || maximum <= 0) { return TCP_STREAM_READ_FAILED; }
+		unsigned char chunk[16384];
+		int capacity = maximum < 16384 ? maximum : 16384;
+		int count = self.read(chunk, capacity, timeoutMilliseconds);
+		if (count > 0) { out.appendRaw((char*)chunk, count); }
+		return count;
+	}
+
+	public int readIntoBytes(Bytes out, int maximum, int timeoutMilliseconds) { return self.readInto(out, maximum, timeoutMilliseconds); }
+
+	/* Send every byte before the deadline. False when the peer closed, time
+	 * ran out or the connection failed first; some bytes may have been sent. */
+	public bool write(unsigned char* data, int length, int timeoutMilliseconds) { return TCPStreamProvider.writeRaw(self.descriptor, data, length, timeoutMilliseconds); }
+
+	public bool writeBytes(Bytes data, int timeoutMilliseconds) {
+		if (self.descriptor < 0 || data == null) { return false; }
+		if (data.length <= 0) { return true; }
+		unsigned char chunk[4096];
+		int offset = 0;
+		long long deadline = TCPStream.deadlineAfter(timeoutMilliseconds);
+		while (offset < data.length) {
+			int piece = data.length - offset;
+			if (piece > 4096) { piece = 4096; }
+			for (int index = 0; index < piece; index++) { chunk[index] = (unsigned char)data.get(offset + index); }
+			long long remaining = MonotonicClock.remaining(deadline);
+			if (!self.write(chunk, piece, remaining > 0LL ? (int)remaining : 0)) { return false; }
+			offset += piece;
+		}
+		return true;
+	}
+
+	/* Tell the peer no more bytes are coming; it reads end of input after
+	 * everything already sent. */
+	public bool finishWriting() { return TCPStreamProvider.shutdownSendRaw(self.descriptor); }
+
+	/* Give the socket to the caller, who now closes it. The stream is closed. */
+	public int detach() {
+		int released = self.descriptor;
+		self.descriptor = -1;
+		return released;
+	}
+
+	public void close() {
+		if (self.descriptor < 0) { return; }
+		TCPStreamProvider.shutdownBothRaw(self.descriptor);
+		TCPStreamProvider.closeRaw(self.descriptor);
+		self.descriptor = -1;
+	}
+
+	public void __del__() { self.close(); }
+}

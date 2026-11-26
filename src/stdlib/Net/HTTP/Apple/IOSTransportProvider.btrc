@@ -1,0 +1,23 @@
+/* HTTPClient's transport provider on iOS. */
+import Library.Core.Collections.Vector;
+import Library.Net.HTTP.Apple.HTTPURLSession;
+import Library.Net.HTTP.HTTPExchange;
+import Library.Net.HTTP.Unix.HTTPPlainTransport;
+import Library.System.Platform.Platform;
+
+class HTTPTransportProvider {
+	class HTTPExchangeResult request(string method, string url, Vector<string> headers, string body, int timeoutSecs, int maxResponseBytes) {
+		HTTPClientAddress? address = HTTPClientAddress.parse(url);
+		if (address == null) { return HTTPExchangeResult.failed("invalid URL"); }
+		if (address.secure) {
+			string bundle = Environment.get("CURL_CA_BUNDLE", "");
+			string certDir = "";
+			if (bundle.isEmpty()) {
+				bundle = Environment.get("SSL_CERT_FILE", "");
+				certDir = Environment.get("SSL_CERT_DIR", "");
+			}
+			return HTTPURLSession.request(method, address, headers, body, timeoutSecs, maxResponseBytes, null, bundle, certDir);
+		}
+		return HTTPPlainTransport.request(method, address, headers, body, timeoutSecs, maxResponseBytes);
+	}
+}

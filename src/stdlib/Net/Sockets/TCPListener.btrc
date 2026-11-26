@@ -1,0 +1,52 @@
+/* A listening TCP socket. Port 0 lets the system choose one, which `port()`
+ * then reports; `accept` waits at most its timeout and returns null when no
+ * connection arrived. */
+
+import Library.Core.Time.Timer;
+import Library.Net.Sockets.IPv4Address;
+import Library.Net.Sockets.TCPStream;
+
+class TCPListener {
+	private int descriptor = -1;
+
+	private TCPListener(int descriptor) { self.descriptor = descriptor; }
+
+	/* Listen on an address and port, or throw why not. */
+	class TCPListener listen(IPv4Address address, int port) {
+		if (address == null || port < 0 || port > 65535) { throw "A TCP listener needs an address and a port from 0 to 65535"; }
+		int descriptor = TCPListenerProvider.listenAddress(address.number(), port, address.toString());
+		return TCPListener(descriptor);
+	}
+
+	public bool isOpen() { return self.descriptor >= 0; }
+
+	/* The socket, still owned by the listener. */
+	public int handle() { return self.descriptor; }
+
+	/* The port the listener is bound to, or -1 once closed. */
+	public int port() { return TCPListenerProvider.localPort(self.descriptor); }
+
+	/* The next connection, or null when none arrived within the timeout. */
+	public TCPStream? accept(int timeoutMilliseconds) {
+		if (self.descriptor < 0) { return null; }
+		long long deadline = TCPStream.deadlineAfter(timeoutMilliseconds);
+		long long peerHostOrder = 0LL;
+		int connection = TCPListenerProvider.acceptAddress(self.descriptor, deadline, &peerHostOrder);
+		if (connection < 0) { return null; }
+		return TCPStream.adopt(connection, IPv4Address(peerHostOrder));
+	}
+
+	public void close() {
+		if (self.descriptor < 0) { return; }
+		TCPListenerProvider.close(self.descriptor);
+		self.descriptor = -1;
+	}
+
+	public void __del__() { self.close(); }
+
+	class int openRawListener(int port, bool bindAny) { return TCPListenerProvider.openListener(port, bindAny); }
+
+	class int acceptRawConnection(int listener, long long deadline) { return TCPListenerProvider.acceptRaw(listener, deadline); }
+
+	class int rawLocalPort(int descriptor) { return TCPListenerProvider.localPort(descriptor); }
+}

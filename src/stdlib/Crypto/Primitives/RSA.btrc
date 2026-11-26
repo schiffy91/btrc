@@ -1,9 +1,9 @@
 /* RFC 8017 public-key verification. Every operand of the modular arithmetic
  * is public; these routines must never be used with a private exponent. */
-import Library.Bytes;
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.Montgomery;
 import Library.Crypto.Primitives.SHA512;
-import Library.Digest.SHA256;
+import Library.Crypto.Hash.SHA256;
 
 class RSA {
 	private Montgomery arithmetic = Montgomery();
@@ -100,25 +100,40 @@ class RSA {
 		else if (scheme == 0x0601 || scheme == 0x0806) { hlen = 64; }
 		else { return false; }
 		if (modulus == null || exponent == null || message == null || signature == null) { return false; }
-		int size = modulus.length();
-		int eSize = exponent.length();
+		int size = modulus.length;
+		int eSize = exponent.length;
 		if (size < 256 || size > 1025 || eSize < 1 || eSize > 1025) { return false; }
-		unsigned char* n = (unsigned char*)modulus.data;
-		unsigned char* e = (unsigned char*)exponent.data;
+		unsigned char nBuf[1025];
+		unsigned char eBuf[1025];
+		for (int index = 0; index < size; index++) { nBuf[index] = (unsigned char)modulus.get(index); }
+		for (int index = 0; index < eSize; index++) { eBuf[index] = (unsigned char)exponent.get(index); }
+		unsigned char* n = nBuf;
+		unsigned char* e = eBuf;
 		if (n[0] == 0 && n[1] >= 128) { n++; size--; }
 		if (eSize > 1 && e[0] == 0 && e[1] >= 128) { e++; eSize--; }
-		if (n[0] == 0 || e[0] == 0 || size > 1024 || eSize > 8 || eSize > size || signature.length() != size) { return false; }
+		if (n[0] == 0 || e[0] == 0 || size > 1024 || eSize > 8 || eSize > size || signature.length != size) { return false; }
 		if ((n[size - 1] & 1) == 0 || (e[eSize - 1] & 1) == 0 || (eSize == 1 && e[0] < 3)) { return false; }
 		if (eSize == size && memcmp(e, n, (size_t)size) >= 0) { return false; }
 		int bits = 8 * size;
 		for (int bit = 128; ((int)n[0] & bit) == 0; bit >>= 1) { bits--; }
 		if (bits < 2048) { return false; }
+		unsigned char sigBuf[1024];
+		for (int index = 0; index < size; index++) { sigBuf[index] = (unsigned char)signature.get(index); }
 		unsigned char em[1024];
 		self.arithmetic.initializeModulus(n, size);
-		if (!self.recover(em, (unsigned char*)signature.data, size, e, eSize)) { return false; }
+		if (!self.recover(em, sigBuf, size, e, eSize)) { return false; }
 		unsigned char digest[64];
 		IBinaryDigest hash = self.newHash(hlen);
-		hash.update((unsigned char*)message.data, message.length());
+		unsigned char chunk[64];
+		int total = message.length;
+		int msgOffset = 0;
+		while (msgOffset < total) {
+			int count = total - msgOffset;
+			if (count > 64) { count = 64; }
+			for (int index = 0; index < count; index++) { chunk[index] = (unsigned char)message.get(msgOffset + index); }
+			hash.update(chunk, count);
+			msgOffset += count;
+		}
 		hash.finish(digest);
 		if (!pss) { return self.matchesPKCS1(em, size, digest, hlen); }
 		/* When modBits is 1 modulo 8 the encoded message is one byte shorter

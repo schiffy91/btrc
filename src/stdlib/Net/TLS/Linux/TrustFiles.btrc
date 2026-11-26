@@ -1,0 +1,125 @@
+import Library.Core.Bytes.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
+import Library.System.Platform.Platform;
+
+import ./DirectoryHash.btrc;
+import ./PeerIdentity.btrc;
+import ../X509Certificate.btrc;
+import ../X509TrustBundle.btrc;
+
+class LinuxTrustFiles {
+	/* Distribution CA bundles commonly use symlinks. Validate the opened
+	 * descriptor and use nonblocking open so a configured FIFO cannot wait
+	 * for a writer. The handshake owns the overall deadline. */
+	class X509TrustBundle? bundle(string path, long long deadline) {
+		if (path == null || path.isEmpty() || !MonotonicClock.before(deadline)) { return null; }
+		int length = 0;
+		unsigned char chunk[65536];
+		int fd = btrcTlsReadTrustFileOpen(path, &length, chunk, 65536);
+		if (fd < 0) { return null; }
+		var file = Bytes();
+		while (file.length < length && MonotonicClock.before(deadline)) {
+			int left = length - file.length;
+			int want = left > 65536 ? 65536 : left;
+			int got = btrcTlsReadTrustFd(fd, chunk, want);
+			if (got <= 0) {
+				btrcTlsCloseFd(fd);
+				return null;
+			}
+			file.appendRaw((char*)chunk, got);
+		}
+		unsigned char extra[1];
+		bool complete = file.length == length && btrcTlsReadTrustFd(fd, extra, 1) == 0;
+		btrcTlsCloseFd(fd);
+		return complete ? X509TrustBundle.parse(file, deadline) : null;
+	}
+
+	/* Only consecutive subject_hash.N entries qualify as trusted directory
+	 * members. Unrelated PEM files and subjects in a hash collision cannot
+	 * become anchors by being present in the same directory. */
+	class bool lookup(string directory, Bytes wanted, X509TrustBundle target, long long deadline) {
+		if (directory.isEmpty() || !MonotonicClock.before(deadline)) { return false; }
+		if (btrcTlsIsDirectory(directory) == 0) { return false; }
+		string prefix = f"{directory}/{LinuxDirectoryHash.of(wanted)}.";
+		for (int index = 0; index < 256; index++) {
+			string path = prefix + Strings.fromInt(index);
+			int status = btrcTlsStatStatus(path);
+			if (status <= 0) { return status == 0; }
+			var file = LinuxTrustFiles.bundle(path, deadline);
+			if (file == null) { return false; }
+			for entry in file.entries {
+				if (entry.certificate.subjectName().equals(wanted)) {
+					if (target.entries.length >= 4096) { return false; }
+					target.entries.push(entry);
+				}
+			}
+		}
+		return false;
+	}
+
+	class X509TrustBundle? forChain(string file, string directories, Vector<X509Certificate> peers, long long deadline) {
+		if (peers == null || peers.length < 1 || peers.length > 17 || file == null || directories == null) { return null; }
+		var result = file.isEmpty() ? X509TrustBundle() : LinuxTrustFiles.bundle(file, deadline);
+		if (result == null) { return null; }
+		if (!directories.isEmpty()) {
+			var paths = Strings.split(directories, ":");
+			if (paths.length > 64) { return null; }
+			Vector<Bytes> names = [];
+			for peer in peers {
+				if (peer == null) { return null; }
+				for (int part = 0; part < 2; part++) {
+					var wanted = part == 0 ? peer.issuerName() : peer.subjectName();
+					bool seen = false;
+					for previous in names { if (previous.equals(wanted)) { seen = true; break; } }
+					if (seen) { continue; }
+					names.push(wanted);
+					for path in paths {
+						if (!LinuxTrustFiles.lookup(path, wanted, result, deadline)) { return null; }
+					}
+				}
+			}
+		}
+		return result.entries.length > 0 && MonotonicClock.before(deadline) ? result : null;
+	}
+
+	class string defaultFile() {
+		Vector<string> candidates = ["/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+			"/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"];
+		for path in candidates {
+			if (btrcTlsPathMissing(path) == 0) { return path; }
+		}
+		return "";
+	}
+
+	class X509TrustBundle? configured(Vector<X509Certificate> peers, long long deadline, bool proxyTrust = false) {
+		/* HTTPS-proxy trust uses the system store independently of origin CA overrides. */
+		string file = "";
+		string directories = "";
+		bool explicit = false;
+		if (!proxyTrust) {
+			string custom = Environment.get("CURL_CA_BUNDLE", "");
+			if (!custom.isEmpty()) {
+				file = custom;
+				explicit = true;
+			} else {
+				file = Environment.get("SSL_CERT_FILE", "");
+				directories = Environment.get("SSL_CERT_DIR", "");
+				explicit = !file.isEmpty() || !directories.isEmpty();
+			}
+		}
+		if (!explicit) {
+			file = LinuxTrustFiles.defaultFile();
+			if (btrcTlsIsDirectory("/etc/ssl/certs") != 0) { directories = "/etc/ssl/certs"; }
+		}
+		return LinuxTrustFiles.forChain(file, directories, peers, deadline);
+	}
+
+	class bool verifyServer(Vector<X509Certificate> presented, string host, long long at, long long deadline) {
+		var name = LinuxPeerIdentity.parse(host);
+		if (name == null) { return false; }
+		var store = LinuxTrustFiles.configured(presented, deadline);
+		return store != null && store.verifyPresented(presented, name, at, deadline);
+	}
+}

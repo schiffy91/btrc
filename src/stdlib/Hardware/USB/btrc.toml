@@ -1,0 +1,118 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_hardware_usb"
+exports = ["USB", "USBDescriptors", "USBGadget", "USBHID", "USBHost", "USBIP", "USBVirtualDevice"]
+
+[dependencies]
+Core = { path = "../../Core" }
+Hardware_HID = { path = "../HID" }
+Net_Sockets = { path = "../../Net/Sockets" }
+System_FileSystem = { path = "../../System/FileSystem" }
+
+[[package.providers]]
+module = "USBHost"
+implementation = "Linux.USBHostProvider"
+os = ["linux"]
+
+[[package.providers]]
+module = "USBHost"
+implementation = "Apple.USBHostProvider"
+os = ["macos", "ios"]
+
+[[package.providers]]
+module = "USBGadget"
+implementation = "Linux.USBGadgetProvider"
+os = ["linux"]
+
+[[package.providers]]
+module = "USBGadget"
+implementation = "Apple.USBGadgetProvider"
+os = ["macos", "ios"]
+
+[[native.bindings]]
+module = "USBGadget"
+header = "Poll.h"
+language = "c"
+standard = "c11"
+symbols = ["pollfd"]
+os = ["linux", "macos", "ios"]
+
+[[native.bindings]]
+module = "Apple.USBGadgetProvider"
+header = "Poll.h"
+language = "c"
+standard = "c11"
+symbols = ["pollfd"]
+os = ["macos", "ios"]
+
+[[native.bindings]]
+module = "Linux.USBGadgetProvider"
+header = "Linux/FunctionFS.h"
+language = "c"
+standard = "c11"
+symbols = [
+    "pollfd",
+    "BtrcFunctionFSTransfer",
+    "btrcFunctionFSTransferNew",
+    "btrcFunctionFSTransferFree",
+    "btrcFunctionFSTransferData",
+    "btrcFunctionFSMount",
+    "btrcFunctionFSUnmount",
+    "btrcFunctionFSQueue",
+    "btrcFunctionFSQueueClose",
+    "btrcFunctionFSNotifier",
+    "btrcFunctionFSQuiet",
+    "btrcFunctionFSSubmit",
+    "btrcFunctionFSReap",
+    "btrcFunctionFSWriteAttribute",
+    "btrcFunctionFSUnlink",
+    "btrcFunctionFSRmdir",
+    "btrcFunctionFSOpenControl",
+    "btrcFunctionFSMakeNonBlocking",
+    "btrcFunctionFSOpenEndpoint",
+    "btrcFunctionFSWriteBytes",
+    "btrcFunctionFSReadBytes",
+    "btrcFunctionFSStall",
+    "btrcFunctionFSClose",
+    "btrcFunctionFSFillTransfer",
+    "btrcFunctionFSSetPollFd",
+]
+read-only-borrows = [
+    "btrcFunctionFSMount.name",
+    "btrcFunctionFSMount.directory",
+    "btrcFunctionFSUnmount.directory",
+    "btrcFunctionFSWriteAttribute.path",
+    "btrcFunctionFSWriteAttribute.value",
+    "btrcFunctionFSUnlink.path",
+    "btrcFunctionFSRmdir.path",
+    "btrcFunctionFSOpenControl.path",
+    "btrcFunctionFSOpenEndpoint.path",
+]
+os = ["linux"]
+
+[[native.bindings]]
+module = "Linux.USBHostProvider"
+header = "Linux/USBFS.h"
+language = "c"
+standard = "c11"
+symbols = [
+    "btrcUSBFSClaim",
+    "btrcUSBFSUnclaim",
+    "btrcUSBFSRebind",
+    "btrcUSBFSControl",
+    "btrcUSBFSTransfer",
+    "btrcUSBFSWriteAttribute",
+    "btrcUSBFSOpenNode",
+    "btrcUSBFSClose",
+    "btrcUSBFSLatestNegErrno",
+]
+read-only-borrows = ["btrcUSBFSWriteAttribute.path", "btrcUSBFSWriteAttribute.value", "btrcUSBFSOpenNode.node"]
+os = ["linux"]
+
+# glibc declares O_CLOEXEC only under a POSIX feature macro.
+[[native.defines]]
+name = "_GNU_SOURCE"
+value = "1"
+modules = ["Linux.USBHostProvider", "Linux.USBGadgetProvider"]
+os = ["linux"]

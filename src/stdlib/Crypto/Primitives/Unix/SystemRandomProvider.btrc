@@ -1,0 +1,12 @@
+/* Random bytes on Linux and Android: `getrandom`, the kernel's generator.
+ * It waits until the kernel has gathered its first seed and never returns
+ * bytes from an unseeded pool. */
+
+class SystemRandomProvider {
+	class void fill(unsigned char* out, int length) {
+		if (length <= 0) { return; }
+		if (btrcUnixRandomFill(out, length) != 0) {
+			throw "The system random generator failed";
+		}
+	}
+}

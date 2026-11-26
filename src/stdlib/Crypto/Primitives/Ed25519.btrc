@@ -9,6 +9,7 @@
  * `Edwards25519.multiply` adds and doubles for every bit and chooses with
  * masked swaps, so it does the same work for every scalar. */
 
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.Field25519;
 import Library.Crypto.Primitives.SHA512;
@@ -347,5 +348,82 @@ class Ed25519 {
 		Edwards25519.add(p, q);
 		Edwards25519.pack(expected, p);
 		return ConstantTime.equal(expected, signature, 32);
+	}
+
+	/* Derive a 64-byte Ed25519 secret key (32-byte seed || 32-byte public key) from a 32-byte seed. */
+	class Bytes keysFromSeedBytes(Bytes seed) {
+		if (seed == null || seed.length != 32) { throw "An Ed25519 seed is 32 bytes"; }
+		unsigned char rawSeed[32];
+		unsigned char publicKey[32];
+		unsigned char secretKey[64];
+		for (int index = 0; index < 32; index++) { rawSeed[index] = (unsigned char)seed.get(index); }
+		Ed25519.keysFromSeed(publicKey, secretKey, rawSeed);
+		Bytes result = Bytes.fromRaw((char*)secretKey, 64);
+		ConstantTime.wipe(rawSeed, 32);
+		ConstantTime.wipe(secretKey, 64);
+		return result;
+	}
+
+	/* Sign an arbitrary-length Bytes message with a 64-byte secret key. */
+	class Bytes signBytes(Bytes message, Bytes secretKey) {
+		if (message == null || secretKey == null || secretKey.length != 64) { throw "Invalid Ed25519 signing inputs"; }
+		unsigned char rawSecret[64];
+		for (int index = 0; index < 64; index++) { rawSecret[index] = (unsigned char)secretKey.get(index); }
+		unsigned char expanded[64];
+		unsigned char nonce[64];
+		unsigned char challenge[64];
+		unsigned char encoded[32];
+		unsigned char signature[64];
+		long long point[64];
+		SHA512.digest(expanded, rawSecret, 32);
+		SHA512 nonceHash = SHA512();
+		nonceHash.update(expanded + 32, 32);
+		nonceHash.updateBytes(message);
+		nonceHash.finish(nonce);
+		Scalar25519.reduce(nonce);
+		Edwards25519.multiplyBase(point, nonce);
+		Edwards25519.pack(encoded, point);
+		SHA512 challengeHash = SHA512();
+		challengeHash.update(encoded, 32);
+		challengeHash.update(rawSecret + 32, 32);
+		challengeHash.updateBytes(message);
+		challengeHash.finish(challenge);
+		Scalar25519.reduce(challenge);
+		Ed25519.clamp(expanded);
+		for (int index = 0; index < 32; index++) { signature[index] = encoded[index]; }
+		Scalar25519.multiplyAdd(signature + 32, challenge, expanded, nonce);
+		ConstantTime.wipe(rawSecret, 64);
+		ConstantTime.wipe(expanded, 64);
+		ConstantTime.wipe(nonce, 64);
+		ConstantTime.wipeLimbs(point, 64);
+		return Bytes.fromRaw((char*)signature, 64);
+	}
+
+	/* Verify a 64-byte signature over an arbitrary-length Bytes message with a 32-byte public key. */
+	class bool verifyBytes(Bytes signature, Bytes message, Bytes publicKey) {
+		if (signature == null || message == null || publicKey == null) { return false; }
+		if (signature.length != 64 || publicKey.length != 32) { return false; }
+		unsigned char rawSig[64];
+		unsigned char rawPub[32];
+		for (int index = 0; index < 64; index++) { rawSig[index] = (unsigned char)signature.get(index); }
+		for (int index = 0; index < 32; index++) { rawPub[index] = (unsigned char)publicKey.get(index); }
+		unsigned char challenge[64];
+		unsigned char expected[32];
+		long long p[64];
+		long long q[64];
+		if (!Scalar25519.isCanonical(rawSig + 32) || Edwards25519.hasSmallOrder(rawSig)) { return false; }
+		if (!Edwards25519.isCanonical(rawPub) || Edwards25519.hasSmallOrder(rawPub)) { return false; }
+		if (!Edwards25519.unpackNegated(q, rawPub)) { return false; }
+		SHA512 challengeHash = SHA512();
+		challengeHash.update(rawSig, 32);
+		challengeHash.update(rawPub, 32);
+		challengeHash.updateBytes(message);
+		challengeHash.finish(challenge);
+		Scalar25519.reduce(challenge);
+		Edwards25519.multiply(p, q, challenge);
+		Edwards25519.multiplyBase(q, rawSig + 32);
+		Edwards25519.add(p, q);
+		Edwards25519.pack(expected, p);
+		return ConstantTime.equal(expected, rawSig, 32);
 	}
 }

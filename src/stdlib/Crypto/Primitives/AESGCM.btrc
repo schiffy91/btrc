@@ -1,5 +1,6 @@
 /* FIPS 197 encryption for the 128- and 256-bit TLS keys. The S-box uses
  * field arithmetic so the memory addresses do not depend on secret bytes. */
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 
 class AESBlock {
@@ -182,5 +183,53 @@ class AESGCM {
 		ConstantTime.wipe(schedule, 240);
 		ConstantTime.wipe(expected, 16);
 		return verified;
+	}
+
+	class Bytes? sealBytes(Bytes plaintext, Bytes associated, Bytes nonce, Bytes key) {
+		if (plaintext == null || associated == null || nonce == null || key == null || nonce.length != 12) { return null; }
+		int keyLen = key.length;
+		if (keyLen != 16 && keyLen != 32) { return null; }
+		int length = plaintext.length;
+		int aadLen = associated.length;
+		if (length > 16384 || aadLen > 256) { return null; }
+		unsigned char plainBuf[16384];
+		unsigned char cipherBuf[16400];
+		unsigned char aadBuf[256];
+		unsigned char nonceBuf[12];
+		unsigned char keyBuf[32];
+		for (int i = 0; i < length; i++) { plainBuf[i] = (unsigned char)plaintext.get(i); }
+		for (int i = 0; i < aadLen; i++) { aadBuf[i] = (unsigned char)associated.get(i); }
+		for (int i = 0; i < 12; i++) { nonceBuf[i] = (unsigned char)nonce.get(i); }
+		for (int i = 0; i < keyLen; i++) { keyBuf[i] = (unsigned char)key.get(i); }
+		bool ok = AESGCM.seal(cipherBuf, cipherBuf + length, plainBuf, length, aadBuf, aadLen, nonceBuf, keyBuf, keyLen);
+		ConstantTime.wipe(plainBuf, length);
+		ConstantTime.wipe(nonceBuf, 12);
+		ConstantTime.wipe(keyBuf, 32);
+		if (!ok) { return null; }
+		return Bytes.fromRaw((char*)cipherBuf, length + 16);
+	}
+
+	class Bytes? openBytes(Bytes ciphertextAndTag, Bytes associated, Bytes nonce, Bytes key) {
+		if (ciphertextAndTag == null || associated == null || nonce == null || key == null || nonce.length != 12) { return null; }
+		int keyLen = key.length;
+		int total = ciphertextAndTag.length;
+		int aadLen = associated.length;
+		if ((keyLen != 16 && keyLen != 32) || total < 16 || total > 16400 || aadLen > 256) { return null; }
+		int length = total - 16;
+		unsigned char cipherBuf[16400];
+		unsigned char plainBuf[16384];
+		unsigned char aadBuf[256];
+		unsigned char nonceBuf[12];
+		unsigned char keyBuf[32];
+		for (int i = 0; i < total; i++) { cipherBuf[i] = (unsigned char)ciphertextAndTag.get(i); }
+		for (int i = 0; i < aadLen; i++) { aadBuf[i] = (unsigned char)associated.get(i); }
+		for (int i = 0; i < 12; i++) { nonceBuf[i] = (unsigned char)nonce.get(i); }
+		for (int i = 0; i < keyLen; i++) { keyBuf[i] = (unsigned char)key.get(i); }
+		bool ok = AESGCM.open(plainBuf, cipherBuf, length, cipherBuf + length, aadBuf, aadLen, nonceBuf, keyBuf, keyLen);
+		ConstantTime.wipe(nonceBuf, 12);
+		ConstantTime.wipe(keyBuf, 32);
+		Bytes? result = ok ? Bytes.fromRaw((char*)plainBuf, length) : null;
+		ConstantTime.wipe(plainBuf, length);
+		return result;
 	}
 }

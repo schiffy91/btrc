@@ -1,0 +1,11 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_crypto_keys"
+exports = ["Keys", "SigningKey", "TrustedKeys"]
+
+[dependencies]
+Core = { path = "../../Core" }
+System_FileSystem = { path = "../../System/FileSystem" }
+Crypto_Hash = { path = "../Hash" }
+Crypto_Primitives = { path = "../Primitives" }

@@ -4,8 +4,9 @@
  * and clears the state, so one instance hashes one message. Ed25519 hashes
  * secret material with it, which is why nothing here branches on the data. */
 
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
-import Library.Digest.SHA256;
+import Library.Crypto.Hash.SHA256;
 
 /* The words a message passes through, kept in one structure so `finish` can
  * clear them. */
@@ -177,13 +178,42 @@ class SHA512 implements IBinaryDigest {
 
 	public void update(unsigned char* data, int length) { self.state.update(data, length); }
 
+	public void updateBytes(Bytes data) {
+		if (data == null) { return; }
+		unsigned char chunk[128];
+		int total = data.length;
+		int offset = 0;
+		while (offset < total) {
+			int count = total - offset;
+			if (count > 128) { count = 128; }
+			for (int index = 0; index < count; index++) { chunk[index] = (unsigned char)data.get(offset + index); }
+			self.state.update(chunk, count);
+			offset += count;
+		}
+		ConstantTime.wipe(chunk, 128);
+	}
+
 	/* Write 64 bytes and clear the state. */
 	public void finish(unsigned char* out) { self.state.finish(out); }
+
+	public Bytes finishBytes() {
+		unsigned char out[64];
+		self.state.finish(out);
+		Bytes result = Bytes.fromRaw((char*)out, 64);
+		ConstantTime.wipe(out, 64);
+		return result;
+	}
 
 	class void digest(unsigned char* out, unsigned char* data, int length) {
 		SHA512 hash = SHA512();
 		hash.update(data, length);
 		hash.finish(out);
+	}
+
+	class Bytes digestBytes(Bytes data) {
+		SHA512 hash = SHA512();
+		hash.updateBytes(data);
+		return hash.finishBytes();
 	}
 }
 
@@ -194,12 +224,41 @@ class SHA384 implements IBinaryDigest {
 
 	public void update(unsigned char* data, int length) { self.state.update(data, length); }
 
+	public void updateBytes(Bytes data) {
+		if (data == null) { return; }
+		unsigned char chunk[128];
+		int total = data.length;
+		int offset = 0;
+		while (offset < total) {
+			int count = total - offset;
+			if (count > 128) { count = 128; }
+			for (int index = 0; index < count; index++) { chunk[index] = (unsigned char)data.get(offset + index); }
+			self.state.update(chunk, count);
+			offset += count;
+		}
+		ConstantTime.wipe(chunk, 128);
+	}
+
 	/* Write 48 bytes and clear the state. */
 	public void finish(unsigned char* out) { self.state.finish(out); }
+
+	public Bytes finishBytes() {
+		unsigned char out[48];
+		self.state.finish(out);
+		Bytes result = Bytes.fromRaw((char*)out, 48);
+		ConstantTime.wipe(out, 48);
+		return result;
+	}
 
 	class void digest(unsigned char* out, unsigned char* data, int length) {
 		SHA384 hash = SHA384();
 		hash.update(data, length);
 		hash.finish(out);
+	}
+
+	class Bytes digestBytes(Bytes data) {
+		SHA384 hash = SHA384();
+		hash.updateBytes(data);
+		return hash.finishBytes();
 	}
 }

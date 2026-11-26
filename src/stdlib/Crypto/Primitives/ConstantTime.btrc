@@ -2,12 +2,20 @@
  * bytes: comparison without an early exit, and zeroing the C compiler cannot
  * remove as a dead store. */
 
+import Library.Core.Bytes.Bytes;
+
 class ConstantTime {
 	/* Overwrite `length` bytes with zeros. Every store goes through a
 	 * volatile view, which makes it observable, so the loop survives
 	 * optimization even when the memory is never read again. */
 	class void wipe(volatile unsigned char* data, int length) {
 		for (int index = 0; index < length; index++) { data[index] = (unsigned char)0; }
+	}
+
+	/* Zero every byte of a Bytes buffer without reading internal pointers. */
+	class void wipeBytes(Bytes data) {
+		if (data == null) { return; }
+		for (int index = 0; index < data.length; index++) { data.set(index, 0); }
 	}
 
 	/* Zero `count` 64-bit limbs. */
@@ -20,6 +28,14 @@ class ConstantTime {
 	class bool equal(unsigned char* left, unsigned char* right, int length) {
 		unsigned int difference = 0U;
 		for (int index = 0; index < length; index++) { difference |= (unsigned int)left[index] ^ (unsigned int)right[index]; }
+		return ((difference - 1U) >> 8) != 0U;
+	}
+
+	/* Constant-time equality over Bytes buffers. */
+	class bool equalBytes(Bytes left, Bytes right) {
+		if (left == null || right == null || left.length != right.length) { return false; }
+		unsigned int difference = 0U;
+		for (int index = 0; index < left.length; index++) { difference |= (unsigned int)left.get(index) ^ (unsigned int)right.get(index); }
 		return ((difference - 1U) >> 8) != 0U;
 	}
 

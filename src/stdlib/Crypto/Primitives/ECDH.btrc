@@ -1,6 +1,6 @@
 /* SEC 1 ECDH for the TLS named groups secp256r1 (23) and secp384r1 (24).
  * Scalars, uncompressed public points and shared x coordinates are big-endian. */
-import Library.Bytes;
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.ECDHField;
 
@@ -55,10 +55,9 @@ class ECDH {
 	private bool peerPoint(Bytes encoded, struct ECDHPoint* point) {
 		var f = self.field;
 		int size = f.count * 4;
-		if (encoded == null || encoded.length() != 1 + 2 * size || encoded.data[0] != 4) { return false; }
-		unsigned char* source = (unsigned char*)encoded.data + 1;
-		var x = ECDHField.load(source, size);
-		var y = ECDHField.load(source + size, size);
+		if (encoded == null || encoded.length != 1 + 2 * size || encoded.get(0) != 4) { return false; }
+		var x = ECDHField.loadBytes(encoded, 1, size);
+		var y = ECDHField.loadBytes(encoded, 1 + size, size);
 		if ((f.less(x, f.modulus) & f.less(y, f.modulus)) == 0U) { return false; }
 		x = f.encode(x); y = f.encode(y);
 		var rhs = f.add(f.sub(f.mul(x, f.mul(x, x)), f.triple(x)), self.b);
@@ -72,12 +71,16 @@ class ECDH {
 	private Bytes? multiply(Bytes scalar, struct ECDHPoint base, bool includeY) {
 		var f = self.field;
 		int size = f.count * 4;
-		if (scalar == null || scalar.length() != size) { return null; }
-		unsigned char* bytes = (unsigned char*)scalar.data;
+		if (scalar == null || scalar.length != size) { return null; }
+		unsigned char bytes[48];
+		for (int index = 0; index < size; index++) { bytes[index] = (unsigned char)scalar.get(index); }
 		var secret = ECDHField.load(bytes, size);
 		unsigned int valid = f.nonzero(secret) & f.less(secret, self.order);
 		ConstantTime.wipe((unsigned char*)&secret, sizeof(secret));
-		if (valid == 0U) { return null; }
+		if (valid == 0U) {
+			ConstantTime.wipe(bytes, 48);
+			return null;
+		}
 		struct ECDHPoint result = {}; result.y = f.one;
 		struct ECDHPoint doubled = {}; struct ECDHPoint added = {};
 		for (int i = 0; i < size * 8; i++) {
@@ -88,6 +91,7 @@ class ECDH {
 			result.y = f.choose(bit, doubled.y, added.y);
 			result.z = f.choose(bit, doubled.z, added.z);
 		}
+		ConstantTime.wipe(bytes, 48);
 		unsigned int finite = f.nonzero(result.z);
 		var zi = f.inverse(result.z);
 		unsigned char output[97];

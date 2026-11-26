@@ -1,0 +1,8 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_hardware_hid"
+exports = ["HID", "HIDDevice"]
+
+[dependencies]
+Core = { path = "../../Core" }

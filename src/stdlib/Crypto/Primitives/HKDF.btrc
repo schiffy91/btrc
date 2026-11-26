@@ -1,8 +1,9 @@
 /* HMAC (RFC 2104) and HKDF (RFC 5869). SHA-256 produces 32 bytes,
  * SHA-384 produces 48. Keys and message buffers are borrowed for each call. */
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.SHA512;
-import Library.Digest.SHA256;
+import Library.Crypto.Hash.SHA256;
 
 class HMAC {
 	private IBinaryDigest inner;
@@ -35,9 +36,52 @@ class HMAC {
 		ConstantTime.wipe(pad, 128);
 	}
 
+	class HMAC fromBytes(bool useSHA384, Bytes? key) {
+		if (key == null || key.length <= 128) {
+			unsigned char buf[128];
+			int len = key == null ? 0 : key.length;
+			for (int i = 0; i < len; i++) { buf[i] = (unsigned char)key.get(i); }
+			HMAC mac = HMAC(useSHA384, buf, len);
+			ConstantTime.wipe(buf, 128);
+			return mac;
+		}
+		IBinaryDigest reduction = HMAC.newDigest(useSHA384);
+		unsigned char chunk[128];
+		int total = key.length;
+		int offset = 0;
+		while (offset < total) {
+			int count = total - offset;
+			if (count > 128) { count = 128; }
+			for (int i = 0; i < count; i++) { chunk[i] = (unsigned char)key.get(offset + i); }
+			reduction.update(chunk, count);
+			offset += count;
+		}
+		ConstantTime.wipe(chunk, 128);
+		unsigned char digest[48];
+		reduction.finish(digest);
+		HMAC mac = HMAC(useSHA384, digest, useSHA384 ? 48 : 32);
+		ConstantTime.wipe(digest, 48);
+		return mac;
+	}
+
 	public void update(unsigned char* data, int length) {
 		if (length < 0) { throw "negative HMAC message length"; }
 		self.inner.update(data, length);
+	}
+
+	public void updateBytes(Bytes? data) {
+		if (data == null) { return; }
+		unsigned char chunk[128];
+		int total = data.length;
+		int offset = 0;
+		while (offset < total) {
+			int count = total - offset;
+			if (count > 128) { count = 128; }
+			for (int i = 0; i < count; i++) { chunk[i] = (unsigned char)data.get(offset + i); }
+			self.inner.update(chunk, count);
+			offset += count;
+		}
+		ConstantTime.wipe(chunk, 128);
 	}
 
 	public void finish(unsigned char* out) {
@@ -46,6 +90,14 @@ class HMAC {
 		self.outer.update(innerTag, self.digestLength);
 		ConstantTime.wipe(innerTag, 48);
 		self.outer.finish(out);
+	}
+
+	public Bytes finishBytes() {
+		unsigned char out[48];
+		self.finish(out);
+		Bytes result = Bytes.fromRaw((char*)out, self.digestLength);
+		ConstantTime.wipe(out, 48);
+		return result;
 	}
 }
 
@@ -80,5 +132,56 @@ class HKDF {
 		}
 		ConstantTime.wipe(block, 48);
 		return true;
+	}
+
+	class Bytes extractBytes(bool useSHA384, Bytes? salt, Bytes? input) {
+		int size = useSHA384 ? 48 : 32;
+		int saltLen = salt == null ? 0 : salt.length;
+		unsigned char saltBuf[128];
+		unsigned char* saltPtr = saltBuf;
+		if (saltLen <= 128) {
+			for (int i = 0; i < saltLen; i++) { saltBuf[i] = (unsigned char)salt.get(i); }
+		}
+		HMAC mac = saltLen <= 128 ? HMAC(useSHA384, saltPtr, saltLen) : HMAC.fromBytes(useSHA384, salt);
+		ConstantTime.wipe(saltBuf, 128);
+		if (input != null) {
+			unsigned char chunk[128];
+			int total = input.length;
+			int offset = 0;
+			while (offset < total) {
+				int count = total - offset;
+				if (count > 128) { count = 128; }
+				for (int i = 0; i < count; i++) { chunk[i] = (unsigned char)input.get(offset + i); }
+				mac.update(chunk, count);
+				offset += count;
+			}
+			ConstantTime.wipe(chunk, 128);
+		}
+		unsigned char out[48];
+		mac.finish(out);
+		Bytes result = Bytes.fromRaw((char*)out, size);
+		ConstantTime.wipe(out, 48);
+		return result;
+	}
+
+	class Bytes? expandBytes(bool useSHA384, int length, Bytes key, Bytes? info) {
+		int size = useSHA384 ? 48 : 32;
+		if (key == null || length < 0 || length > 255 * size || key.length < size || key.length > 128) { return null; }
+		int infoLen = info == null ? 0 : info.length;
+		if (infoLen > 1024) { return null; }
+		unsigned char keyBuf[128];
+		unsigned char infoBuf[1024];
+		unsigned char outBuf[12240];
+		for (int i = 0; i < key.length; i++) { keyBuf[i] = (unsigned char)key.get(i); }
+		for (int i = 0; i < infoLen; i++) { infoBuf[i] = (unsigned char)info.get(i); }
+		bool ok = HKDF.expand(useSHA384, outBuf, length, keyBuf, key.length, infoBuf, infoLen);
+		ConstantTime.wipe(keyBuf, 128);
+		if (!ok) {
+			ConstantTime.wipe(outBuf, length);
+			return null;
+		}
+		Bytes result = Bytes.fromRaw((char*)outBuf, length);
+		ConstantTime.wipe(outBuf, length);
+		return result;
 	}
 }

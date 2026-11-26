@@ -1,0 +1,41 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_net_tls"
+exports = ["ClientStream", "TLS", "TLS13Keys", "TLS13Records", "TLSStream"]
+
+[dependencies]
+Core = { path = "../../Core" }
+System_Platform = { path = "../../System/Platform" }
+Crypto_Hash = { path = "../../Crypto/Hash" }
+Crypto_Primitives = { path = "../../Crypto/Primitives" }
+
+[[native.bindings]]
+module = "Linux.TrustFiles"
+header = "Linux/TrustFiles.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcTlsReadTrustFileOpen",
+	"btrcTlsReadTrustFd",
+	"btrcTlsCloseFd",
+	"btrcTlsIsDirectory",
+	"btrcTlsPathMissing",
+	"btrcTlsStatStatus",
+]
+read-only-borrows = [
+	"btrcTlsReadTrustFileOpen.path",
+	"btrcTlsIsDirectory.path",
+	"btrcTlsPathMissing.path",
+	"btrcTlsStatStatus.path",
+]
+os = ["linux"]
+
+[[native.bindings]]
+module = "Linux.PeerIdentity"
+header = "Linux/PeerIdentity.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcTlsParseIPv6"]
+read-only-borrows = ["btrcTlsParseIPv6.text"]
+os = ["linux"]

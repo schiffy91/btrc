@@ -1,0 +1,151 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_net_sockets"
+exports = ["IPv4Address", "Sockets", "TCPListener", "TCPStream"]
+
+[dependencies]
+Core = { path = "../../Core" }
+System_FileSystem = { path = "../../System/FileSystem" }
+
+[[package.providers]]
+module = "TCPListener"
+implementation = "Unix.TCPListenerProvider"
+os = ["linux", "macos", "ios", "android"]
+
+[[package.providers]]
+module = "TCPListener"
+implementation = "Windows.TCPListenerProvider"
+os = ["windows"]
+
+[[package.providers]]
+module = "TCPStream"
+implementation = "Unix.TCPStreamProvider"
+os = ["linux", "macos", "ios", "android"]
+
+[[package.providers]]
+module = "TCPStream"
+implementation = "Windows.TCPStreamProvider"
+os = ["windows"]
+
+[[native.bindings]]
+module = "Unix.TCPStreamProvider"
+header = "Unix/Sockets.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcSocketKeepAliveTiming",
+	"btrcSocketUnacknowledgedTimeout",
+	"btrcUnixSocketPair",
+	"btrcUnixSocketResolveIPv4",
+	"btrcUnixSocketOpen",
+	"btrcUnixSocketConnectStart",
+	"btrcUnixSocketFinishError",
+	"btrcUnixSocketPollOne",
+	"btrcUnixSocketPollMany",
+	"btrcUnixSocketSetBoolOption",
+	"btrcUnixSocketRecv",
+	"btrcUnixSocketSend",
+	"btrcUnixSocketShutdownSend",
+	"btrcUnixSocketShutdownBoth",
+	"btrcUnixSocketClose",
+	"btrcUnixSocketIsAgain",
+	"btrcUnixSocketIsIntr",
+	"btrcUnixSocketTimedOutErrno",
+	"btrcUnixSocketPollIn",
+	"btrcUnixSocketPollOut",
+	"btrcUnixSocketErrorText",
+]
+read-only-borrows = ["btrcUnixSocketResolveIPv4.host"]
+os = ["linux", "macos", "ios", "android"]
+
+[[native.bindings]]
+module = "Unix.TCPListenerProvider"
+header = "Unix/Sockets.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcUnixSocketOpen",
+	"btrcUnixSocketBindAndListen",
+	"btrcUnixSocketLocalPort",
+	"btrcUnixSocketAccept",
+	"btrcUnixSocketClose",
+	"btrcUnixSocketLastErrno",
+	"btrcUnixSocketIsIntr",
+	"btrcUnixSocketIsConnAborted",
+	"btrcUnixSocketIsAgain",
+	"btrcUnixSocketPollIn",
+	"btrcUnixSocketErrorText",
+]
+os = ["linux", "macos", "ios", "android"]
+
+# glibc declares the resolver only under a POSIX feature macro.
+[[native.defines]]
+name = "_GNU_SOURCE"
+value = "1"
+modules = ["Unix.TCPStreamProvider", "Unix.TCPListenerProvider"]
+os = ["linux"]
+
+[[native.sources]]
+path = "Windows/Win32Sockets.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.TCPStreamProvider", "Windows.TCPListenerProvider"]
+os = ["windows"]
+
+[[native.include-directories]]
+path = "Windows"
+modules = ["Windows.TCPStreamProvider", "Windows.TCPListenerProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "ws2_32"
+modules = ["Windows.TCPStreamProvider", "Windows.TCPListenerProvider"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "Windows.TCPStreamProvider"
+header = "Windows/Win32Sockets.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcWinSocketDefaultRegistry",
+	"btrcWinSocketIsOpen",
+	"btrcWinSocketClose",
+	"btrcWinSocketShutdownSend",
+	"btrcWinSocketWait",
+	"btrcWinSocketWaitAny",
+	"btrcWinSocketPair",
+	"btrcWinSocketResolveIPv4",
+	"btrcWinSocketConnect",
+	"btrcWinSocketSetNoDelay",
+	"btrcWinSocketSetKeepAlive",
+	"btrcWinSocketSetKeepAliveTiming",
+	"btrcWinSocketReceive",
+	"btrcWinSocketSend",
+	"btrcWinSocketLive",
+	"btrcWinSocketStartups",
+	"btrcWinSocketCleanups",
+	"btrcWinSocketInheritable",
+	"btrcWinSocketLastErrno",
+	"btrcWinSocketErrorText",
+]
+read-only-borrows = ["btrcWinSocketResolveIPv4.host"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "Windows.TCPListenerProvider"
+header = "Windows/Win32Sockets.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcWinSocketDefaultRegistry",
+	"btrcWinSocketListenAddress",
+	"btrcWinSocketListen",
+	"btrcWinSocketLocalPort",
+	"btrcWinSocketAcceptAddress",
+	"btrcWinSocketClose",
+	"btrcWinSocketLastErrno",
+	"btrcWinSocketErrorText",
+]
+os = ["windows"]

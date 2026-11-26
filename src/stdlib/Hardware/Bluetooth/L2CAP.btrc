@@ -1,0 +1,231 @@
+/* L2CAP channels: Bluetooth's packet connections, which the HID, audio and
+ * serial profiles are built on.
+ *
+ * A channel carries whole packets in both directions. Every wait takes a
+ * timeout in milliseconds; zero or less tries once without waiting. A PSM
+ * names the service a channel is for, as a port does for TCP.
+ *
+ * Linux has the provider (the kernel's Bluetooth sockets). Other rows report
+ * `L2CAP.supported()` false and fail to open. */
+
+import Library.Core.Bytes.Bytes;
+import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
+import Library.Hardware.Bluetooth.BluetoothAddress;
+
+/* What a receive can report besides a packet's length. */
+enum L2CAPResult {
+	L2CAP_CLOSED = 0,
+	L2CAP_TIMED_OUT = -1,
+	L2CAP_FAILED = -2
+};
+
+/* What a channel requires of the link before it carries data. */
+enum L2CAPSecurity {
+	L2CAP_SECURITY_NONE = 1,
+	L2CAP_SECURITY_ENCRYPTED = 2,
+	L2CAP_SECURITY_AUTHENTICATED = 3
+};
+
+/* The largest packet a channel here sends or receives. */
+enum L2CAPLimit {
+	L2CAP_PACKET = 4096
+};
+
+class L2CAP {
+	/* Whether this target has L2CAP channels at all. */
+	class bool supported() { return L2CAPProvider.supported(); }
+
+	class long long deadlineAfter(int timeoutMilliseconds) {
+		int bounded = timeoutMilliseconds > 0 ? timeoutMilliseconds : 0;
+		if (bounded > 86400000) { bounded = 86400000; }
+		return MonotonicClock.deadlineAfter((long long)bounded);
+	}
+
+	/* Wait until the socket is ready for reading (`writing == false`) or
+	 * writing (`writing == true`), or the deadline passes. */
+	class bool waitFor(int descriptor, bool writing, long long deadline) {
+		while (true) {
+			long long remaining = MonotonicClock.remaining(deadline);
+			int waitMilliseconds = remaining <= 0LL ? 0 : (remaining > 2147483647LL ? 2147483647 : (int)remaining);
+			int ready = btrcBluetoothPollOne(descriptor, writing ? 1 : 0, waitMilliseconds);
+			if (ready == -2) { continue; }
+			return ready > 0;
+		}
+		return false;
+	}
+}
+
+class L2CAPChannel {
+	private int descriptor = -1;
+	private BluetoothAddress remote;
+
+	private L2CAPChannel(int descriptor, BluetoothAddress remote) {
+		self.descriptor = descriptor;
+		self.remote = remote;
+	}
+
+	/* Own a connected channel's socket, such as one a listener accepted. */
+	class L2CAPChannel adopt(int descriptor, BluetoothAddress? remote) {
+		if (descriptor < 0 || remote == null) { throw "An L2CAP channel needs a connected socket and its peer address"; }
+		return L2CAPChannel(descriptor, remote);
+	}
+
+	/* Connect from the adapter `local` to a peer's PSM within the timeout,
+	 * or throw why not. `security` is an L2CAPSecurity the link must reach
+	 * first, which pairs with the peer if it has to. */
+	class L2CAPChannel connect(BluetoothAddress? local, BluetoothAddress? peer, int psm, int security, int timeoutMilliseconds) {
+		if (local == null || peer == null || psm < 1 || psm > 65535) { throw "An L2CAP connection needs two addresses and a PSM"; }
+		unsigned char near[6];
+		unsigned char far[6];
+		local.toWire(near);
+		peer.toWire(far);
+		int err = 0;
+		int descriptor = L2CAPProvider.bound(near, 0, &err);
+		if (descriptor < 0) { throw "Cannot create an L2CAP socket (is Bluetooth available?)"; }
+		int failure = 0;
+		if (!L2CAPProvider.secure(descriptor, security, &failure)) {
+			if (failure == 0) { failure = 1; }
+		}
+		if (failure == 0) {
+			int started = L2CAPProvider.connect(descriptor, far, psm, &failure);
+			if (started > 0) {
+				failure = btrcBluetoothTimedOutCode();
+				if (L2CAP.waitFor(descriptor, true, L2CAP.deadlineAfter(timeoutMilliseconds))) { failure = L2CAPProvider.failure(descriptor); }
+			}
+		}
+		if (failure != 0) {
+			btrcBluetoothCloseFd(descriptor);
+			throw f"Cannot connect to {peer.toString()} PSM {psm}: {Strings.copy(btrcBluetoothErrorText(failure))}";
+		}
+		return L2CAPChannel(descriptor, peer);
+	}
+
+	public bool isOpen() { return self.descriptor >= 0; }
+
+	/* The socket, to wait on. */
+	public int handle() { return self.descriptor; }
+
+	public BluetoothAddress peer() { return self.remote; }
+
+	/* Send this channel's packets ahead of other traffic on the adapter. */
+	public bool prioritize() { return self.descriptor >= 0 && L2CAPProvider.prioritize(self.descriptor, 6); }
+
+	/* Bytes sent but not yet on the air. A sender of fresh state can skip a
+	 * turn while this is high instead of queueing stale packets. */
+	public int unsent() { return self.descriptor >= 0 ? L2CAPProvider.unsent(self.descriptor) : 0; }
+
+	/* Append the next packet to `packet` and return its length, or an
+	 * L2CAPResult. A failed or closed channel is closed here too. */
+	public int receive(Bytes? packet, int timeoutMilliseconds) {
+		unsigned char buffer[4096];
+		if (self.descriptor < 0 || packet == null) { return L2CAP_FAILED; }
+		long long deadline = L2CAP.deadlineAfter(timeoutMilliseconds);
+		while (true) {
+			int count = btrcBluetoothReadPacket(self.descriptor, buffer, L2CAP_PACKET);
+			if (count > 0) {
+				packet.appendRaw((char*)buffer, count);
+				return count;
+			}
+			if (count == 0) {
+				self.close();
+				return L2CAP_CLOSED;
+			}
+			if (count == -2) {
+				self.close();
+				return L2CAP_FAILED;
+			}
+			if (!L2CAP.waitFor(self.descriptor, false, deadline)) { return L2CAP_TIMED_OUT; }
+		}
+		return L2CAP_FAILED;
+	}
+
+	/* Send one packet. False when it could not be sent in time, or the
+	 * channel failed, which closes it. */
+	public bool send(Bytes? packet, int timeoutMilliseconds) {
+		if (self.descriptor < 0 || packet == null || packet.isEmpty() || packet.length > L2CAP_PACKET) { return false; }
+		unsigned char raw[4096];
+		for (int i = 0; i < packet.length; i++) { raw[i] = (unsigned char)packet.get(i); }
+		long long deadline = L2CAP.deadlineAfter(timeoutMilliseconds);
+		while (true) {
+			int status = btrcBluetoothWritePacket(self.descriptor, raw, packet.length);
+			if (status > 0) { return true; }
+			if (status < 0) {
+				self.close();
+				return false;
+			}
+			if (!L2CAP.waitFor(self.descriptor, true, deadline)) { return false; }
+		}
+		return false;
+	}
+
+	public void close() {
+		if (self.descriptor < 0) { return; }
+		btrcBluetoothCloseFd(self.descriptor);
+		self.descriptor = -1;
+	}
+
+	public void __del__() { self.close(); }
+}
+
+class L2CAPListener {
+	private int descriptor = -1;
+	private int number;
+
+	private L2CAPListener(int descriptor, int number) {
+		self.descriptor = descriptor;
+		self.number = number;
+	}
+
+	/* Listen on a PSM of the adapter `local` (BluetoothAddress.any() for
+	 * every adapter), or throw why not: another program holds the PSM, or
+	 * Bluetooth is not available. PSMs below 0x1001 need root. */
+	class L2CAPListener listen(BluetoothAddress? local, int psm) {
+		if (local == null || psm < 1 || psm > 65535) { throw "An L2CAP listener needs an adapter address and a PSM"; }
+		unsigned char near[6];
+		local.toWire(near);
+		int err = 0;
+		int descriptor = L2CAPProvider.bound(near, psm, &err);
+		if (descriptor < 0) { throw f"Cannot listen on L2CAP PSM {psm}: {Strings.copy(btrcBluetoothErrorText(err))}"; }
+		if (!L2CAPProvider.listen(descriptor)) {
+			btrcBluetoothCloseFd(descriptor);
+			throw f"Cannot listen on L2CAP PSM {psm}";
+		}
+		return L2CAPListener(descriptor, psm);
+	}
+
+	public bool isOpen() { return self.descriptor >= 0; }
+
+	/* The socket, to wait on: it is readable when a peer is connecting. */
+	public int handle() { return self.descriptor; }
+
+	public int psm() { return self.number; }
+
+	/* Require an L2CAPSecurity of every channel accepted from now on. */
+	public bool secure(int security) {
+		int err = 0;
+		return self.descriptor >= 0 && L2CAPProvider.secure(self.descriptor, security, &err);
+	}
+
+	/* The next channel a peer opened, or null when none arrives in time. */
+	public L2CAPChannel? accept(int timeoutMilliseconds) {
+		unsigned char far[6];
+		if (self.descriptor < 0) { return null; }
+		long long deadline = L2CAP.deadlineAfter(timeoutMilliseconds);
+		while (true) {
+			int accepted = L2CAPProvider.accept(self.descriptor, far);
+			if (accepted >= 0) { return L2CAPChannel.adopt(accepted, BluetoothAddress.fromWire(far)); }
+			if (accepted == -2) { return null; }
+			if (!L2CAP.waitFor(self.descriptor, false, deadline)) { return null; }
+		}
+		return null;
+	}
+
+	public void close() {
+		if (self.descriptor < 0) { return; }
+		btrcBluetoothCloseFd(self.descriptor);
+		self.descriptor = -1;
+	}
+
+	public void __del__() { self.close(); }
+}

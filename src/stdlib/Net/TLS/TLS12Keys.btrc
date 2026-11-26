@@ -1,0 +1,110 @@
+/* The TLS 1.2 P_hash PRF, AEAD key block, and RFC 7627 extended master
+ * secret for X25519. The handshake must establish the EMS extension before
+ * it supplies the transcript through ClientKeyExchange to masterSecret. */
+import Library.Core.Bytes.Bytes;
+import Library.Crypto.Primitives.ConstantTime;
+import Library.Crypto.Primitives.HKDF;
+
+class TLS12Keys {
+	/* ECDHE_ECDSA and ECDHE_RSA AES-GCM suites (RFC 5289) and
+	 * ChaCha20-Poly1305 suites (RFC 7905). */
+	class int keyLength(int suite) {
+		if (suite == 0xc02b || suite == 0xc02f) { return 16; }
+		if (suite == 0xc02c || suite == 0xc030 || suite == 0xcca8 || suite == 0xcca9) { return 32; }
+		return 0;
+	}
+
+	class bool sha384(int suite) { return suite == 0xc02c || suite == 0xc030; }
+
+	class bool chacha(int suite) { return suite == 0xcca8 || suite == 0xcca9; }
+
+	/* A(0) = label || seed, A(i) = HMAC(secret, A(i-1)).
+	 * Output and seed/key must not overlap. Bounded for the TLS key schedule. */
+	class bool prf(bool sha384, unsigned char* out, int length, unsigned char* key, int keyLength, string label, unsigned char* seed, int seedLength) {
+		if (out == null || length < 1 || length > 256 || key == null || keyLength < 1 || keyLength > 64 || label == null || label.length < 1 || label.length > 40 || seed == null || seedLength < 1 || seedLength > 64) { return false; }
+		unsigned char input[104];
+		for (int i = 0; i < label.length; i++) { input[i] = (unsigned char)label[i]; }
+		memcpy(input + label.length, seed, (size_t)seedLength);
+		int count = label.length + seedLength;
+		int size = sha384 ? 48 : 32;
+		unsigned char a[48]; unsigned char block[48];
+		HMAC initial = HMAC(sha384, key, keyLength);
+		initial.update(input, count); initial.finish(a);
+		for (int offset = 0; offset < length; offset += size) {
+			HMAC next = HMAC(sha384, key, keyLength);
+			next.update(a, size); next.update(input, count); next.finish(block);
+			memcpy(out + offset, block, (size_t)(length - offset < size ? length - offset : size));
+			if (offset + size < length) {
+				HMAC advance = HMAC(sha384, key, keyLength);
+				advance.update(a, size); advance.finish(a);
+			}
+		}
+		ConstantTime.wipe(a, 48); ConstantTime.wipe(block, 48); ConstantTime.wipe(input, 104);
+		return true;
+	}
+
+	class Bytes? prfBytes(bool sha384, int length, Bytes key, string label, Bytes seed) {
+		if (length < 1 || length > 256 || key == null || key.length < 1 || key.length > 64 || label == null || label.length < 1 || label.length > 40 || seed == null || seed.length < 1 || seed.length > 64) { return null; }
+		Bytes input = Bytes.fromString(label);
+		input.appendBytes(seed);
+		int size = sha384 ? 48 : 32;
+		HMAC initial = HMAC.fromBytes(sha384, key);
+		initial.updateBytes(input);
+		Bytes a = initial.finishBytes();
+		Bytes out = Bytes();
+		while (out.length < length) {
+			HMAC next = HMAC.fromBytes(sha384, key);
+			next.updateBytes(a);
+			next.updateBytes(input);
+			Bytes block = next.finishBytes();
+			int take = length - out.length;
+			if (take > size) { take = size; }
+			out.appendSlice(block, 0, take);
+			ConstantTime.wipeBytes(block);
+			if (out.length < length) {
+				HMAC advance = HMAC.fromBytes(sha384, key);
+				advance.updateBytes(a);
+				Bytes nextA = advance.finishBytes();
+				ConstantTime.wipeBytes(a);
+				a = nextA;
+			}
+		}
+		ConstantTime.wipeBytes(a);
+		ConstantTime.wipeBytes(input);
+		return out;
+	}
+
+	class Bytes? masterSecret(int suite, Bytes shared, Bytes sessionHash) {
+		bool sha384 = TLS12Keys.sha384(suite);
+		if (TLS12Keys.keyLength(suite) == 0 || shared == null || shared.length != 32 || sessionHash == null || sessionHash.length != (sha384 ? 48 : 32)) { return null; }
+		/* RFC 7748: a low-order peer share can produce an all-zero secret. */
+		int nonzero = 0;
+		for (int i = 0; i < 32; i++) { nonzero |= shared.get(i); }
+		if (nonzero == 0) { return null; }
+		return TLS12Keys.prfBytes(sha384, 48, shared, "extended master secret", sessionHash);
+	}
+
+	class Bytes? finished(int suite, Bytes master, Bytes transcriptHash, bool client) {
+		bool sha384 = TLS12Keys.sha384(suite);
+		if (TLS12Keys.keyLength(suite) == 0 || master == null || master.length != 48 || transcriptHash == null || transcriptHash.length != (sha384 ? 48 : 32)) { return null; }
+		string label = client ? "client finished" : "server finished";
+		return TLS12Keys.prfBytes(sha384, 12, master, label, transcriptHash);
+	}
+
+	class Bytes? trafficKeyBytes(int suite, Bytes master, Bytes clientRandom, Bytes serverRandom, bool client, Bytes ivOut) {
+		int keyLength = TLS12Keys.keyLength(suite);
+		if (keyLength == 0 || master == null || master.length != 48 || clientRandom == null || clientRandom.length != 32 || serverRandom == null || serverRandom.length != 32 || ivOut == null) { return null; }
+		int ivLength = TLS12Keys.chacha(suite) ? 12 : 4;
+		Bytes seed = serverRandom.slice(0, 32);
+		seed.appendBytes(clientRandom);
+		Bytes? block = TLS12Keys.prfBytes(TLS12Keys.sha384(suite), 2 * (keyLength + ivLength), master, "key expansion", seed);
+		if (block == null) { return null; }
+		int keyOffset = client ? 0 : keyLength;
+		int ivOffset = 2 * keyLength + (client ? 0 : ivLength);
+		Bytes key = block.slice(keyOffset, keyOffset + keyLength);
+		ivOut.clear();
+		ivOut.appendSlice(block, ivOffset, ivLength);
+		ConstantTime.wipeBytes(block);
+		return key;
+	}
+}

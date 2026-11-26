@@ -1,0 +1,41 @@
+/* Network: IPv4 addresses and TCP connections.
+ *
+ * `import Library.Net.Sockets;` brings in the whole group. A program that only
+ * handles addresses imports `Library.Net.Sockets.IPv4Address`, which has no
+ * socket code and builds on every target. */
+
+import Library.Core.Bytes.Bytes;
+import Library.Net.Sockets.IPv4Address;
+import Library.Net.Sockets.TCPListener;
+import Library.Net.Sockets.TCPStream;
+
+/* Low-level socket handle helpers shared with Net.HTTP's Windows provider. */
+class SocketPrimitives {
+	class int openListener(int port, bool bindAny) { return TCPListener.openRawListener(port, bindAny); }
+
+	class int acceptConnection(int listener, long long deadline) { return TCPListener.acceptRawConnection(listener, deadline); }
+
+	class void closeConnection(int descriptor) { TCPStream.closeDescriptor(descriptor); }
+
+	class bool shutdownSend(int descriptor) { return TCPStream.shutdownSendDescriptor(descriptor); }
+
+	class int localPort(int descriptor) { return TCPListener.rawLocalPort(descriptor); }
+
+	class bool waitFor(int descriptor, short events, long long deadline) { return TCPStream.waitFor(descriptor, events, deadline); }
+
+	class bool configureDescriptor(int descriptor) { return TCPStream.configureDescriptor(descriptor); }
+
+	class int receiveChunk(int descriptor, Bytes into, int maximum) { return TCPStream.receiveChunkDescriptor(descriptor, into, maximum); }
+
+	class int sendSlice(int descriptor, Bytes data, int offset, int length) { return TCPStream.sendSliceDescriptor(descriptor, data, offset, length); }
+
+	class int sendStringSlice(int descriptor, string text, int offset, int length) { return TCPStream.sendStringSliceDescriptor(descriptor, text, offset, length); }
+
+	class int liveSockets() { return TCPStream.liveSocketCount(); }
+
+	class int socketStartups() { return TCPStream.socketStartupCount(); }
+
+	class int socketCleanups() { return TCPStream.socketCleanupCount(); }
+
+	class bool isInheritable(int descriptor) { return TCPStream.isDescriptorInheritable(descriptor); }
+}

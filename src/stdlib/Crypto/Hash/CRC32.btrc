@@ -1,0 +1,27 @@
+import Library.Core.Bytes.Bytes;
+import Library.Core.Collections.Array;
+
+// Reflected CRC-32 (ISO 3309) used by PNG and gzip.
+class CRC32 {
+	private Array<int> table;
+
+	public CRC32() {
+		Array<int> table = Array(256);
+		self.table = table;
+		for (int n = 0; n < 256; n++) {
+			unsigned int value = (unsigned int)n;
+			for (int k = 0; k < 8; k++) { value = (value & 1u) != 0u ? 0xedb88320u ^ (value >> 1) : value >> 1; }
+			self.table.set(n, (int)value);
+		}
+	}
+
+	// Covers the half-open interval [start, end).
+	public unsigned int crc(Bytes bytes, int start, int end) {
+		if (bytes == null || start < 0 || end < start || end > bytes.length) { throw "Invalid CRC-32 input range"; }
+		unsigned int value = 0xffffffffu;
+		for (int i = start; i < end; i++) {
+			value = (unsigned int)self.table.get((int)((value ^ (unsigned int)bytes.get(i)) & 255u)) ^ (value >> 8);
+		}
+		return value ^ 0xffffffffu;
+	}
+}

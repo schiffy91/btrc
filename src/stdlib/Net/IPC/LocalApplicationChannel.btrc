@@ -1,0 +1,594 @@
+/* A bounded same-user request channel owned by a native application loop.
+ *
+ * The server is deliberately poll-driven: accepting peers, consuming partial
+ * frames, publishing one request, and flushing responses never blocks the
+ * owner loop. LocalApplicationChannelClient.request is the bounded synchronous
+ * adapter for CLI/MCP processes. The native transport is private implementation
+ * detail; application policy and payload serialization remain with the caller.
+ */
+import Library.Core.Bytes.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
+import Library.Net.IPC.LocalPeerCredentials;
+import Library.System.FileSystem.IO;
+
+enum LocalApplicationChannelInternalOpen {
+	LOCAL_CHANNEL_INTERNAL_OPENED,
+	LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT,
+	LOCAL_CHANNEL_INTERNAL_ALREADY_RUNNING
+};
+
+enum class LocalApplicationChannelOpenResult {
+	Opened(LocalApplicationChannelServer server),
+	Invalid(int nativeError),
+	InsecureParent(int nativeError),
+	PathConflict(int nativeError),
+	AlreadyRunning(int nativeError),
+	ResourceFailed(int nativeError)
+}
+
+enum class LocalApplicationChannelPollResult {
+	Request(LocalApplicationChannelRequest request),
+	Idle,
+	WorkRemains,
+	Closed,
+	InvalidBuffer,
+	Failed(int nativeError)
+}
+
+enum class LocalApplicationChannelResponseResult {
+	Queued,
+	Stale,
+	TooLarge,
+	Closed,
+	Invalid,
+	ResourceFailed(int nativeError)
+}
+
+enum class LocalApplicationChannelClientResult {
+	Completed(Bytes response),
+	Invalid(int nativeError),
+	Unavailable(int nativeError),
+	TimedOut(int nativeError),
+	ProtocolFailed(int nativeError),
+	ResponseTooLarge,
+	SecurityRejected(int nativeError),
+	IOFailed(int nativeError)
+}
+
+class LocalApplicationChannelConfiguration {
+	private int clientLimit;
+	private int messageByteLimit;
+	private int idleTimeout;
+	private int pollWorkByteLimit;
+
+	public LocalApplicationChannelConfiguration(int maximumClients, int maximumMessageBytes, int idleTimeoutMilliseconds, int workBytesPerPoll) {
+		self.clientLimit = maximumClients;
+		self.messageByteLimit = maximumMessageBytes;
+		self.idleTimeout = idleTimeoutMilliseconds;
+		self.pollWorkByteLimit = workBytesPerPoll;
+	}
+
+	class LocalApplicationChannelConfiguration standard() { return LocalApplicationChannelConfiguration(8, 65536, 30000, 65536); }
+
+	public int maximumClients() { return self.clientLimit; }
+
+	public int maximumMessageBytes() { return self.messageByteLimit; }
+
+	public int idleTimeoutMilliseconds() { return self.idleTimeout; }
+
+	public int workBytesPerPoll() { return self.pollWorkByteLimit; }
+
+	public bool valid() { return self.clientLimit >= 1 && self.clientLimit <= 32 && self.messageByteLimit >= 1 && self.messageByteLimit <= 1048576 && self.idleTimeout >= 100 && self.idleTimeout <= 300000 && self.pollWorkByteLimit >= 1 && self.pollWorkByteLimit <= 1048576; }
+}
+
+/* Retained by requests without retaining the server or exposing its address. */
+class LocalChannelIdentity {
+	public LocalChannelIdentity() {}
+}
+
+class LocalApplicationChannelRequest {
+	private LocalChannelIdentity serverIdentity;
+	private unsigned long long requestIdentity;
+	private Bytes requestPayload;
+
+	public LocalApplicationChannelRequest(LocalChannelIdentity owner, unsigned long long identity, Bytes payload) {
+		if (owner == null || identity == 0ULL || payload == null) { throw "invalid local application channel request"; }
+		self.serverIdentity = owner;
+		self.requestIdentity = identity;
+		self.requestPayload = payload;
+	}
+
+	public unsigned long long identity() { return self.requestIdentity; }
+
+	public Bytes payload() { return self.requestPayload; }
+
+	public bool belongsTo(LocalChannelIdentity? owner) { return owner != null && self.serverIdentity == owner; }
+}
+
+class LocalApplicationChannelServer {
+	private LocalChannelSocket listener;
+	private LocalChannelEndpoint endpoint;
+	private LocalChannelIdentity identity;
+	private LocalApplicationChannelConfiguration configuration;
+	private Vector<LocalChannelPeer> peers;
+	private unsigned long long nextRequest;
+	private bool closed;
+
+	private LocalApplicationChannelServer(LocalChannelSocket listener, LocalChannelEndpoint endpoint, LocalApplicationChannelConfiguration configuration) {
+		self.listener = listener;
+		self.endpoint = endpoint;
+		self.configuration = configuration;
+		self.identity = LocalChannelIdentity();
+		Vector<LocalChannelPeer> peers = [];
+		self.peers = peers;
+		self.nextRequest = 1ULL;
+		self.closed = false;
+	}
+
+	class LocalApplicationChannelOpenResult open(string? path, LocalApplicationChannelConfiguration? configuration) {
+		if (path == null || !LocalChannelSocket.validPath(path) || configuration == null || !configuration.valid()) {
+			return LocalApplicationChannelOpenResult.Invalid(btrcIpcErrnoValue(5));
+		}
+		int err = 0;
+		if (!LocalChannelSocket.privateParent(path, &err)) { return LocalApplicationChannelOpenResult.InsecureParent(err); }
+		var endpoint = LocalChannelEndpoint(path);
+		var prepared = endpoint.prepare(&err);
+		if (prepared == LOCAL_CHANNEL_INTERNAL_ALREADY_RUNNING) { return LocalApplicationChannelOpenResult.AlreadyRunning(err); }
+		if (prepared != LOCAL_CHANNEL_INTERNAL_OPENED) { return LocalApplicationChannelOpenResult.PathConflict(err); }
+		var listener = LocalChannelSocket();
+		if (!listener.create(&err) || !endpoint.bindListener(listener, configuration.maximumClients(), &err)) {
+			return LocalApplicationChannelOpenResult.ResourceFailed(err);
+		}
+		return LocalApplicationChannelOpenResult.Opened(LocalApplicationChannelServer(listener, endpoint, configuration));
+	}
+
+	private bool acceptOne(int* errOut) {
+		int slot = -1;
+		for (int index = 0; index < self.peers.length; index++) { if (self.peers.get(index).closed()) { slot = index; break; } }
+		if (slot < 0 && self.peers.length >= self.configuration.maximumClients()) { return true; }
+		int err = 0;
+		LocalChannelSocket? accepted = self.listener.acceptPeer(&err);
+		if (accepted == null) {
+			if (errOut != NULL) { *errOut = err; }
+			return err == 0;
+		}
+		var peer = LocalChannelPeer(accepted, self.configuration.maximumMessageBytes());
+		if (slot < 0) { self.peers.push(peer); }
+		else { self.peers.set(slot, peer); }
+		return true;
+	}
+
+	public LocalApplicationChannelPollResult poll() {
+		if (self.closed) { return LocalApplicationChannelPollResult.Closed(); }
+		int err = 0;
+		if (!self.acceptOne(&err)) { return LocalApplicationChannelPollResult.Failed(err); }
+		int remaining = self.configuration.workBytesPerPoll();
+		long long now = MonotonicClock.milliseconds();
+		for (int index = 0; index < self.peers.length; index++) {
+			var peer = self.peers.get(index);
+			if (peer.closed()) { continue; }
+			if (peer.expired(now, self.configuration.idleTimeoutMilliseconds())) { peer.close(); continue; }
+			remaining = peer.advance(remaining);
+			if (!peer.ready()) { continue; }
+			if (self.nextRequest == 18446744073709551615ULL) {
+				peer.close();
+				return LocalApplicationChannelPollResult.Failed(btrcIpcErrnoValue(7));
+			}
+			var request = peer.deliver(self.identity, self.nextRequest++);
+			return LocalApplicationChannelPollResult.Request(request);
+		}
+		return remaining == 0 ? LocalApplicationChannelPollResult.WorkRemains() : LocalApplicationChannelPollResult.Idle();
+	}
+
+	public LocalApplicationChannelResponseResult respond(LocalApplicationChannelRequest? request, Bytes? response) {
+		if (self.closed) { return LocalApplicationChannelResponseResult.Closed(); }
+		if (request == null || response == null || !request.belongsTo(self.identity)) { return LocalApplicationChannelResponseResult.Invalid(); }
+		if (response.length > self.configuration.maximumMessageBytes()) { return LocalApplicationChannelResponseResult.TooLarge(); }
+		for (int index = 0; index < self.peers.length; index++) {
+			var peer = self.peers.get(index);
+			if (!peer.matches(request.identity())) { continue; }
+			if (!peer.queue(response)) { return LocalApplicationChannelResponseResult.ResourceFailed(btrcIpcErrnoValue(8)); }
+			return LocalApplicationChannelResponseResult.Queued();
+		}
+		return LocalApplicationChannelResponseResult.Stale();
+	}
+
+	public void close() {
+		if (self.closed) { return; }
+		self.closed = true;
+		for (int index = 0; index < self.peers.length; index++) { self.peers.get(index).close(); }
+		self.listener.close();
+		self.endpoint.close();
+	}
+
+	public void __del__() { self.close(); }
+}
+
+enum LocalChannelPeerState {
+	LOCAL_CHANNEL_HEADER,
+	LOCAL_CHANNEL_BODY,
+	LOCAL_CHANNEL_READY,
+	LOCAL_CHANNEL_DELIVERED,
+	LOCAL_CHANNEL_WRITING,
+	LOCAL_CHANNEL_CLOSED
+};
+
+/* One bounded transaction per peer. The application may retain a delivered
+ * request, but the peer's idle deadline and buffers remain independently owned. */
+class LocalChannelPeer {
+	private LocalChannelSocket socket;
+	private Bytes buffer;
+	private LocalChannelPeerState state;
+	private int maximumBytes;
+	private int expected;
+	private int offset;
+	private unsigned long long requestIdentity;
+	private long long lastActivity;
+
+	public LocalChannelPeer(LocalChannelSocket socket, int maximumBytes) {
+		self.socket = socket;
+		self.buffer = Bytes();
+		self.state = LOCAL_CHANNEL_HEADER;
+		self.maximumBytes = maximumBytes;
+		self.expected = 4;
+		self.offset = 0;
+		self.requestIdentity = 0ULL;
+		self.lastActivity = MonotonicClock.milliseconds();
+	}
+
+	public bool closed() { return self.state == LOCAL_CHANNEL_CLOSED; }
+
+	public bool ready() { return self.state == LOCAL_CHANNEL_READY; }
+
+	public bool matches(unsigned long long identity) { return self.state == LOCAL_CHANNEL_DELIVERED && self.requestIdentity == identity; }
+
+	public bool expired(long long now, int timeout) { return now < 0LL || self.lastActivity < 0LL || now < self.lastActivity || now - self.lastActivity >= (long long)timeout; }
+
+	public int advance(int budget) {
+		while (budget > 0 && (self.state == LOCAL_CHANNEL_HEADER || self.state == LOCAL_CHANNEL_BODY || self.state == LOCAL_CHANNEL_WRITING)) {
+			int needed = self.expected - self.offset;
+			int permitted = needed < budget ? needed : budget;
+			if (permitted > 16384) { permitted = 16384; }
+			unsigned char chunk[16384];
+			int count = 0;
+			int err = 0;
+			if (self.state == LOCAL_CHANNEL_WRITING) {
+				for (int i = 0; i < permitted; i++) { chunk[i] = (unsigned char)self.buffer.get(self.offset + i); }
+				count = self.socket.writeSome(chunk, permitted, &err);
+			} else {
+				count = self.socket.readSome(chunk, permitted, &err);
+			}
+			/* Yield on EINTR as well as backpressure: a signal storm must not
+			 * hold the application's event loop inside this poll. */
+			if (count == -2) { return budget; }
+			if (count <= 0 || count > permitted) { self.close(); return budget; }
+			if (self.state != LOCAL_CHANNEL_WRITING) { self.buffer.appendRaw((char*)chunk, count); }
+			self.offset += count;
+			budget -= count;
+			self.lastActivity = MonotonicClock.milliseconds();
+			if (self.offset != self.expected) { continue; }
+			if (self.state == LOCAL_CHANNEL_WRITING) { self.close(); return budget; }
+			if (self.state == LOCAL_CHANNEL_BODY) { self.state = LOCAL_CHANNEL_READY; return budget; }
+			uint length = LocalChannelFrame.decodeBytes(self.buffer);
+			if (length > (uint)self.maximumBytes) { self.close(); return budget; }
+			self.buffer = Bytes();
+			self.expected = (int)length;
+			self.offset = 0;
+			self.state = length == 0U ? LOCAL_CHANNEL_READY : LOCAL_CHANNEL_BODY;
+		}
+		return budget;
+	}
+
+	public LocalApplicationChannelRequest deliver(LocalChannelIdentity owner, unsigned long long identity) {
+		if (!self.ready()) { throw "local channel request is not ready"; }
+		var payload = self.buffer;
+		self.buffer = Bytes();
+		self.requestIdentity = identity;
+		self.state = LOCAL_CHANNEL_DELIVERED;
+		self.lastActivity = MonotonicClock.milliseconds();
+		return LocalApplicationChannelRequest(owner, identity, payload);
+	}
+
+	public bool queue(Bytes? response) {
+		if (self.state != LOCAL_CHANNEL_DELIVERED || response == null || response.length > self.maximumBytes) { return false; }
+		unsigned char header[4];
+		LocalChannelFrame.encode(header, (uint)response.length);
+		var frame = Bytes();
+		frame.appendRaw((char*)header, 4);
+		if (response.length > 0) { frame.appendBytes(response); }
+		self.buffer = frame;
+		self.expected = frame.length;
+		self.offset = 0;
+		self.state = LOCAL_CHANNEL_WRITING;
+		self.lastActivity = MonotonicClock.milliseconds();
+		return true;
+	}
+
+	public void close() {
+		self.state = LOCAL_CHANNEL_CLOSED;
+		self.socket.close();
+		self.buffer = Bytes();
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/* Cleanup is conditional on the endpoint identity captured after bind.
+ * A bind collision never grants ownership of the pre-existing path. */
+class LocalChannelEndpoint {
+	private string path;
+	private unsigned long long device;
+	private unsigned long long inode;
+	private unsigned long long user;
+	private bool owned;
+
+	public LocalChannelEndpoint(string path) {
+		self.path = path;
+		self.device = 0ULL;
+		self.inode = 0ULL;
+		self.user = btrcIpcCurrentUser();
+		self.owned = false;
+	}
+
+	public LocalApplicationChannelInternalOpen prepare(int* errOut) {
+		unsigned long long dev = 0ULL;
+		unsigned long long ino = 0ULL;
+		int checked = btrcIpcCheckPrivateSockIgnoreMode(self.path, self.user, &dev, &ino, errOut);
+		if (checked == 0) { return LOCAL_CHANNEL_INTERNAL_OPENED; }
+		if (checked < 0) { return LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT; }
+		var probe = LocalChannelSocket();
+		int active = probe.probe(self.path, errOut);
+		if (active != 0) { return active > 0 ? LOCAL_CHANNEL_INTERNAL_ALREADY_RUNNING : LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT; }
+		self.device = dev;
+		self.inode = ino;
+		if (btrcIpcUnlinkEndpoint(self.path, self.user, self.device, self.inode, errOut) != 0) {
+			return LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT;
+		}
+		return LOCAL_CHANNEL_INTERNAL_OPENED;
+	}
+
+	public bool bindListener(LocalChannelSocket listener, int maximumClients, int* errOut) {
+		unsigned long long dev = 0ULL;
+		unsigned long long ino = 0ULL;
+		if (!listener.bindAndSecure(self.path, maximumClients, self.user, &dev, &ino, errOut)) { return false; }
+		self.device = dev;
+		self.inode = ino;
+		self.owned = true;
+		return true;
+	}
+
+	public void close() {
+		if (!self.owned) { return; }
+		self.owned = false;
+		int err = 0;
+		btrcIpcUnlinkEndpoint(self.path, self.user, self.device, self.inode, &err);
+	}
+
+	public void __del__() { self.close(); }
+}
+
+class LocalApplicationChannelClient {
+	class LocalApplicationChannelClientResult request(string? path, Bytes? request, LocalApplicationChannelConfiguration? configuration, int timeoutMilliseconds) {
+		if (path == null || path.isEmpty() || request == null || configuration == null || !configuration.valid() || request.length > configuration.maximumMessageBytes() || timeoutMilliseconds < 1 || timeoutMilliseconds > 300000) {
+			return LocalApplicationChannelClientResult.Invalid(0);
+		}
+		if (!LocalChannelSocket.validPath(path)) {
+			return LocalApplicationChannelClientResult.Invalid(btrcIpcErrnoValue(5));
+		}
+		int err = 0;
+		if (!LocalChannelSocket.privateEndpoint(path, &err)) {
+			return btrcIpcClassifyErrno(err) == 1 ? LocalApplicationChannelClientResult.Unavailable(err) : LocalApplicationChannelClientResult.SecurityRejected(err);
+		}
+		long long deadline = MonotonicClock.deadlineAfter((long long)timeoutMilliseconds);
+		if (deadline < 0LL) { return LocalApplicationChannelClientResult.IOFailed(btrcIpcErrnoValue(6)); }
+		LocalChannelSocket connection = LocalChannelSocket();
+		if (!connection.connectTo(path, deadline, &err)) {
+			int category = btrcIpcClassifyErrno(err);
+			if (category == 2) { return LocalApplicationChannelClientResult.SecurityRejected(err); }
+			if (category == 3) { return LocalApplicationChannelClientResult.TimedOut(err); }
+			if (category == 1 || category == 4) { return LocalApplicationChannelClientResult.Unavailable(err); }
+			return LocalApplicationChannelClientResult.IOFailed(err);
+		}
+		unsigned char header[4];
+		LocalChannelFrame.encode(header, (uint)request.length);
+		if (!connection.transferRaw(header, 4, true, deadline, &err) || !connection.writeBytes(request, deadline, &err)) {
+			return LocalApplicationChannelClient.failure(false, err);
+		}
+		if (!connection.transferRaw(header, 4, false, deadline, &err)) {
+			return LocalApplicationChannelClient.failure(true, err);
+		}
+		uint length = LocalChannelFrame.decode(header);
+		if (length > (uint)configuration.maximumMessageBytes()) { return LocalApplicationChannelClientResult.ResponseTooLarge(); }
+		Bytes? response = connection.readExactBytes((int)length, deadline, &err);
+		if (response == null) { return LocalApplicationChannelClient.failure(true, err); }
+		return LocalApplicationChannelClientResult.Completed(response);
+	}
+
+	class LocalApplicationChannelClientResult failure(bool protocol, int err) {
+		if (btrcIpcClassifyErrno(err) == 3) { return LocalApplicationChannelClientResult.TimedOut(err); }
+		return protocol ? LocalApplicationChannelClientResult.ProtocolFailed(err) : LocalApplicationChannelClientResult.IOFailed(err);
+	}
+}
+
+/* Wire framing is independent of the socket ABI. Limits are checked before
+ * allocating a body; an empty frame is a valid message, not EOF. */
+class LocalChannelFrame {
+	class void encode(unsigned char* header, uint length) {
+		header[0] = (unsigned char)(length >> 24);
+		header[1] = (unsigned char)(length >> 16);
+		header[2] = (unsigned char)(length >> 8);
+		header[3] = (unsigned char)length;
+	}
+
+	class uint decode(const unsigned char* header) { return ((uint)header[0] << 24) | ((uint)header[1] << 16) | ((uint)header[2] << 8) | (uint)header[3]; }
+
+	class uint decodeBytes(Bytes header) { return ((uint)header.get(0) << 24) | ((uint)header.get(1) << 16) | ((uint)header.get(2) << 8) | (uint)header.get(3); }
+}
+
+/* One descriptor owner. All operations are nonblocking; a single monotonic
+ * deadline covers connection, request and response, including EINTR retries. */
+class LocalChannelSocket {
+	private int descriptor;
+
+	public LocalChannelSocket() { self.descriptor = -1; }
+
+	class bool validPath(string? path) { return path != null && btrcIpcPathFits(path) == 1; }
+
+	class bool privateParent(string path, int* errOut) {
+		if (!LocalChannelSocket.validPath(path)) {
+			if (errOut != NULL) { *errOut = btrcIpcErrnoValue(5); }
+			return false;
+		}
+		/* validPath guarantees an absolute path without a trailing slash, so
+		 * the parent is everything before the last separator. */
+		int separator = path.lastIndexOf("/");
+		string parent = separator == 0 ? "/" : path.substring(0, separator);
+		return btrcIpcInspectPath(parent, 1, btrcIpcCurrentUser(), NULL, NULL, errOut) == 1;
+	}
+
+	class bool privateEndpoint(string path, int* errOut) {
+		if (!LocalChannelSocket.privateParent(path, errOut)) { return false; }
+		return btrcIpcInspectPath(path, 0, btrcIpcCurrentUser(), NULL, NULL, errOut) == 1;
+	}
+
+	private bool configure() { return DescriptorFlags.configure(self.descriptor, true); }
+
+	public bool create(int* errOut) {
+		self.close();
+		self.descriptor = btrcIpcCreateSocket();
+		if (self.descriptor < 0) {
+			if (errOut != NULL) { *errOut = btrcIpcErrnoValue(6); }
+			return false;
+		}
+		return self.configure();
+	}
+
+	public bool connectTo(string path, long long deadline, int* errOut) {
+		if (!self.create(errOut)) { return false; }
+		int started = btrcIpcConnectStart(self.descriptor, path, errOut);
+		if (started < 0) { return false; }
+		if (started == 0) {
+			if (!self.waitReady(true, deadline, errOut)) { return false; }
+			if (btrcIpcFinishConnect(self.descriptor, errOut) != 0) { return false; }
+		}
+		unsigned long long user = 0ULL;
+		if (LocalPeerCredentials.peerUser(self.descriptor, &user) != 0 || user != btrcIpcCurrentUser()) {
+			if (errOut != NULL) { *errOut = btrcIpcErrnoValue(2); }
+			return false;
+		}
+		return true;
+	}
+
+	public int probe(string path, int* errOut) {
+		if (!self.create(errOut)) { return -1; }
+		int result = btrcIpcProbe(self.descriptor, path, errOut);
+		self.close();
+		return result;
+	}
+
+	public bool bindAndSecure(string path, int maximumClients, unsigned long long user, unsigned long long* devOut, unsigned long long* inoOut, int* errOut) { return btrcIpcBindAndSecure(self.descriptor, path, maximumClients, user, devOut, inoOut, errOut) == 0; }
+
+	public LocalChannelSocket? acceptPeer(int* errOut) {
+		int descriptor = btrcIpcAccept(self.descriptor, errOut);
+		if (descriptor < 0) {
+			if (errOut != NULL) { *errOut = 0; }
+			return null;
+		}
+		var peer = LocalChannelSocket();
+		peer.descriptor = descriptor;
+		unsigned long long user = 0ULL;
+		if (!peer.configure() || LocalPeerCredentials.peerUser(descriptor, &user) != 0 || user != btrcIpcCurrentUser()) {
+			peer.close();
+			if (errOut != NULL) { *errOut = 0; }
+			return null;
+		}
+		return peer;
+	}
+
+	/* Read available bytes from a same-user stream. Empty means it would
+	 * block; null means EOF. The socket stays nonblocking. */
+	public Bytes? readAvailable(int maximum = 16384) {
+		if (maximum < 1) { throw "Local socket read size must be positive"; }
+		unsigned char buffer[16384];
+		int capacity = maximum < 16384 ? maximum : 16384;
+		int err = 0;
+		int count = self.readSome(buffer, capacity, &err);
+		if (count > 0) { return Bytes.fromRaw((char*)buffer, count); }
+		if (count == 0) { return null; }
+		if (count == -2) { return Bytes(); }
+		throw "Local socket read failed";
+	}
+
+	/* A failed write may have sent a prefix before the deadline. */
+	public bool writeBytes(Bytes? data, long long deadline, int* errOut) {
+		if (data == null) { return false; }
+		unsigned char chunk[16384];
+		int offset = 0;
+		while (offset < data.length) {
+			int count = data.length - offset;
+			if (count > 16384) { count = 16384; }
+			for (int i = 0; i < count; i++) { chunk[i] = (unsigned char)data.get(offset + i); }
+			if (!self.transferRaw(chunk, count, true, deadline, errOut)) { return false; }
+			offset += count;
+		}
+		return true;
+	}
+
+	public Bytes? readExactBytes(int length, long long deadline, int* errOut) {
+		if (length < 0) { return null; }
+		var result = Bytes();
+		unsigned char chunk[16384];
+		int remaining = length;
+		while (remaining > 0) {
+			int piece = remaining < 16384 ? remaining : 16384;
+			if (!self.transferRaw(chunk, piece, false, deadline, errOut)) { return null; }
+			result.appendRaw((char*)chunk, piece);
+			remaining -= piece;
+		}
+		return result;
+	}
+
+	public int readSome(unsigned char* buffer, int length, int* errOut) { return btrcIpcRecv(self.descriptor, buffer, length, errOut); }
+
+	public int writeSome(const unsigned char* buffer, int length, int* errOut) { return btrcIpcSend(self.descriptor, buffer, length, errOut); }
+
+	private bool waitReady(bool writing, long long deadline, int* errOut) {
+		while (true) {
+			long long remaining = MonotonicClock.remaining(deadline);
+			if (remaining <= 0LL) {
+				if (errOut != NULL) { *errOut = btrcIpcErrnoValue(3); }
+				return false;
+			}
+			int waitMillis = remaining > 2147483647LL ? 2147483647 : (int)remaining;
+			int ready = btrcIpcPollOne(self.descriptor, writing ? 1 : 0, waitMillis, errOut);
+			if (ready == -2) { continue; }
+			return ready == 1;
+		}
+		return false;
+	}
+
+	public bool transferRaw(unsigned char* buffer, int length, bool writing, long long deadline, int* errOut) {
+		int offset = 0;
+		while (offset < length) {
+			if (!self.waitReady(writing, deadline, errOut)) { return false; }
+			int count = writing ? self.writeSome(buffer + offset, length - offset, errOut) : self.readSome(buffer + offset, length - offset, errOut);
+			if (count > 0) { offset += count; }
+			else if (count == -2) { continue; }
+			else {
+				if (count == 0 && errOut != NULL) { *errOut = btrcIpcErrnoValue(6); }
+				return false;
+			}
+		}
+		return true;
+	}
+
+	public void close() {
+		if (self.descriptor < 0) { return; }
+		int descriptor = self.descriptor;
+		self.descriptor = -1;
+		btrcIpcClose(descriptor);
+	}
+
+	public void __del__() { self.close(); }
+}

@@ -3,6 +3,7 @@
  * (the X in XChaCha20). Only additions, rotations and exclusive-ors of whole
  * words: nothing depends on the key or the data being enciphered. */
 
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.Poly1305;
 
@@ -137,5 +138,50 @@ class ChaCha20Poly1305 {
 		ConstantTime.wipe(expected, 16);
 		if (verified) { ChaCha20.xorKeystream(plaintext, ciphertext, length, nonce, 1U, key); }
 		return verified;
+	}
+
+	class Bytes? sealBytes(Bytes plaintext, Bytes associated, Bytes nonce, Bytes key) {
+		if (plaintext == null || associated == null || nonce == null || key == null || nonce.length != 12 || key.length != 32) { return null; }
+		int length = plaintext.length;
+		int aadLen = associated.length;
+		if (length > 16384 || aadLen > 256) { return null; }
+		unsigned char plainBuf[16384];
+		unsigned char cipherBuf[16400];
+		unsigned char aadBuf[256];
+		unsigned char nonceBuf[12];
+		unsigned char keyBuf[32];
+		for (int i = 0; i < length; i++) { plainBuf[i] = (unsigned char)plaintext.get(i); }
+		for (int i = 0; i < aadLen; i++) { aadBuf[i] = (unsigned char)associated.get(i); }
+		for (int i = 0; i < 12; i++) { nonceBuf[i] = (unsigned char)nonce.get(i); }
+		for (int i = 0; i < 32; i++) { keyBuf[i] = (unsigned char)key.get(i); }
+		bool ok = ChaCha20Poly1305.seal(cipherBuf, cipherBuf + length, plainBuf, length, aadBuf, aadLen, nonceBuf, keyBuf);
+		ConstantTime.wipe(plainBuf, length);
+		ConstantTime.wipe(nonceBuf, 12);
+		ConstantTime.wipe(keyBuf, 32);
+		if (!ok) { return null; }
+		return Bytes.fromRaw((char*)cipherBuf, length + 16);
+	}
+
+	class Bytes? openBytes(Bytes ciphertextAndTag, Bytes associated, Bytes nonce, Bytes key) {
+		if (ciphertextAndTag == null || associated == null || nonce == null || key == null || nonce.length != 12 || key.length != 32) { return null; }
+		int total = ciphertextAndTag.length;
+		int aadLen = associated.length;
+		if (total < 16 || total > 16400 || aadLen > 256) { return null; }
+		int length = total - 16;
+		unsigned char cipherBuf[16400];
+		unsigned char plainBuf[16384];
+		unsigned char aadBuf[256];
+		unsigned char nonceBuf[12];
+		unsigned char keyBuf[32];
+		for (int i = 0; i < total; i++) { cipherBuf[i] = (unsigned char)ciphertextAndTag.get(i); }
+		for (int i = 0; i < aadLen; i++) { aadBuf[i] = (unsigned char)associated.get(i); }
+		for (int i = 0; i < 12; i++) { nonceBuf[i] = (unsigned char)nonce.get(i); }
+		for (int i = 0; i < 32; i++) { keyBuf[i] = (unsigned char)key.get(i); }
+		bool ok = ChaCha20Poly1305.open(plainBuf, cipherBuf, length, cipherBuf + length, aadBuf, aadLen, nonceBuf, keyBuf);
+		ConstantTime.wipe(nonceBuf, 12);
+		ConstantTime.wipe(keyBuf, 32);
+		Bytes? result = ok ? Bytes.fromRaw((char*)plainBuf, length) : null;
+		ConstantTime.wipe(plainBuf, length);
+		return result;
 	}
 }

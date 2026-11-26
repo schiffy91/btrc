@@ -1,0 +1,3 @@
+/* Net.IPC umbrella module. */
+import Library.Net.IPC.LocalApplicationChannel;
+import Library.Net.IPC.LocalPeerCredentials;

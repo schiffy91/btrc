@@ -1,7 +1,7 @@
 /* Field arithmetic for secret P-256/P-384 inputs. The public curve fixes the
  * loop bounds. All carry chains run to completion and reductions select with
  * full-word masks. Values use base 2^32, least significant limb first. */
-import Library.Bytes;
+import Library.Core.Bytes.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 
 struct ECDHValue { unsigned int limbs[12]; };
@@ -27,10 +27,16 @@ class ECDHField {
 		return result;
 	}
 
+	class struct ECDHValue loadBytes(Bytes bytes, int offset, int size) {
+		struct ECDHValue result = {};
+		for (int i = 0; i < size; i++) { result.limbs[i / 4] |= (unsigned int)bytes.get(offset + size - 1 - i) << (8 * (i % 4)); }
+		return result;
+	}
+
 	class struct ECDHValue constant(string hex) {
 		Bytes? bytes = Bytes.fromHex(hex);
 		if (bytes == null) { throw "Invalid named curve constant"; }
-		return ECDHField.load((unsigned char*)bytes.data, bytes.length());
+		return ECDHField.loadBytes(bytes, 0, bytes.length);
 	}
 
 	class void store(unsigned char* out, int size, struct ECDHValue value) {
