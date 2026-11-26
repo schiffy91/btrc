@@ -1,0 +1,299 @@
+/* Windows host provider for System.Process. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.System.Process.Command;
+
+class NativePipeState {
+	public int process;
+
+	public NativePipeState(int process) { self.process = process; }
+
+	public int pid() { return self.process; }
+}
+
+class ProcessHostProvider {
+	/* A Windows exit code is the child's own DWORD, bit for bit; there is no
+	 * wait status to decode. */
+	class int exitCode(int raw) { return raw; }
+
+	class int terminatingSignal(int raw) {
+		if (raw != 0) {}
+		return 0;
+	}
+
+	/* Windows names compare without regard to case and may hold any
+	 * character but '=' and NUL, so ProgramFiles(x86) is a valid name. */
+	class bool isEnvironmentName(string name) { return name != null && !name.isEmpty() && !name.contains("="); }
+
+	class bool sameName(string left, string right) { return left.toLower() == right.toLower(); }
+
+	class string assignmentName(string assignment) {
+		int split = assignment.find("=", 0);
+		return split <= 0 ? "" : assignment.substring(0, split);
+	}
+
+	class void validateEnvironment(Vector<string> environment, Vector<string> unsetEnvironment) {
+		if (environment == null || unsetEnvironment == null || environment.length < 0 || unsetEnvironment.length < 0) {
+			throw "child environment vectors must be valid vectors";
+		}
+		for item in environment {
+			if (item == null) {
+				throw "child environment overrides cannot contain null";
+			}
+			if (item.find("=", 0) <= 0) {
+				throw f"invalid environment assignment: {item}";
+			}
+		}
+		for name in unsetEnvironment {
+			if (name == null) {
+				throw "child environment unsets cannot contain null";
+			}
+			if (!ProcessHostProvider.isEnvironmentName(name)) {
+				throw f"invalid environment variable name: {name}";
+			}
+		}
+		for item in environment {
+			string name = ProcessHostProvider.assignmentName(item);
+			for unset in unsetEnvironment {
+				if (ProcessHostProvider.sameName(name, unset)) {
+					throw "child environment variable cannot be both set and unset";
+				}
+			}
+		}
+		for (int left = 0; left < environment.length; left++) {
+			string name = ProcessHostProvider.assignmentName(environment.get(left));
+			for (int right = left + 1; right < environment.length; right++) {
+				if (ProcessHostProvider.sameName(name, ProcessHostProvider.assignmentName(environment.get(right)))) {
+					throw "duplicate child environment override";
+				}
+			}
+		}
+	}
+
+	class char** copyStrings(Vector<string> values) {
+		if (values.length < 0 || values.length > 2147483645) { return NULL; }
+		int count = values.length;
+		char** result = (char**)calloc((size_t)count + (size_t)1, sizeof(char*));
+		if (result == NULL) { return NULL; }
+		for (int index = 0; index < count; index++) {
+			string value = values.get(index);
+			size_t length = strlen(value);
+			char* copy = (char*)malloc(length + (size_t)1);
+			if (copy == NULL) {
+				ProcessHostProvider.freeStrings(result);
+				return NULL;
+			}
+			memcpy(copy, value, length + (size_t)1);
+			result[index] = copy;
+		}
+		return result;
+	}
+
+	class void freeStrings(char** entries) {
+		if (entries == NULL) { return; }
+		int index = 0;
+		while (entries[index] != NULL) {
+			free(entries[index]);
+			index++;
+		}
+		free(entries);
+	}
+
+	class string failureMessage(int stage, int reason) {
+		if (stage == 4) { return "failed to execute child process\n"; }
+		if (stage == 5 && reason == 8) {
+			return "failed to execute child process: a batch file needs cmd.exe, which ChildProcess.run never inserts; run its interpreter with an argument vector\n";
+		}
+		if (stage == 5) { return "failed to execute child process: not a launchable Windows executable image\n"; }
+		if (stage == 17) { return "failed to enter working directory\n"; }
+		if ((stage == 1 || stage == 2) && reason == 2) { return "failed to start child process: arguments are not valid UTF-8\n"; }
+		if (stage == 1 && reason == 3) { return "failed to start child process: a Windows program name cannot contain a double quote\n"; }
+		if (stage == 1 && reason == 4) { return "failed to start child process: the command line exceeds 32767 UTF-16 units\n"; }
+		if (stage == 1 && reason == 7) { return "failed to start child process: a drive-relative path cannot name a Windows child path\n"; }
+		if (stage == 15) { return "failed to start child process: unsupported Windows host\n"; }
+		return "failed to start child process\n";
+	}
+
+	class Bytes captured(__btrc_windows_launch_owner_t* owner, int stream) {
+		Bytes result = Bytes();
+		size_t size = (size_t)0;
+		if (__btrc_windows_launch_copy_output(owner, (uint32_t)stream, NULL, (size_t)0, &size) != 0 || size == (size_t)0 || size > (size_t)2147483646) {
+			return result;
+		}
+		unsigned char* buffer = (unsigned char*)malloc(size);
+		if (buffer == NULL) { return result; }
+		size_t written = (size_t)0;
+		if (__btrc_windows_launch_copy_output(owner, (uint32_t)stream, buffer, size, &written) == 0) {
+			result.appendRaw((char*)buffer, (int)written);
+		}
+		free(buffer);
+		return result;
+	}
+
+	class ExecResult failure(string command, string message) { return ExecResult(127, Strings.copy(""), Strings.copy(message), Strings.copy(command)); }
+
+	class ExecResult run(string command, string executable, Vector<string> arguments, string cwd, Vector<string> environment, Vector<string> unsetEnvironment, int timeoutMilliseconds, int maxStdoutBytes, int maxStderrBytes, string stdinData, CommandOutput stdout, CommandOutput stderr, int executableDescriptor, Vector<ChildDescriptorMapping> descriptorMappings, int workingDirectoryDescriptor, bool foreground, ChildStdin stdinMode, Bytes? stdinBytes = null) {
+		if (executableDescriptor >= 0 || workingDirectoryDescriptor >= 0 || descriptorMappings.length > 0) {
+			return ProcessHostProvider.failure(command, "ChildProcess.run is unavailable on Windows: exact executable/cwd descriptors and arbitrary descriptor mappings need a native handle contract; use path-based launch with explicit stdio handles\n");
+		}
+		if (foreground) {
+			return ProcessHostProvider.failure(command, "ChildProcess.run is unavailable on Windows: a console has no controlling-terminal foreground handoff; use a background child\n");
+		}
+#if !defined(__MINGW32__)
+		if (executable == null || arguments == null || cwd == null || environment == null || unsetEnvironment == null || timeoutMilliseconds < 0 || maxStdoutBytes < 0 || maxStderrBytes < 0 || stdinData == null || stdout < COMMAND_OUTPUT_COLLECT || stderr < COMMAND_OUTPUT_COLLECT || stdinMode < CHILD_STDIN_NULL || stdinBytes == null) {}
+		return ProcessHostProvider.failure(command, "ChildProcess.run is unavailable on windows-msvc: the launch seam is qualified only for the MinGW (gnu) rows\n");
+#else
+		Vector<string> vector = [executable];
+		for argument in arguments {
+			vector.push(argument);
+		}
+		char** argv = ProcessHostProvider.copyStrings(vector);
+		char** overrides = ProcessHostProvider.copyStrings(environment);
+		char** unsets = ProcessHostProvider.copyStrings(unsetEnvironment);
+		if (argv == NULL || overrides == NULL || unsets == NULL) {
+			ProcessHostProvider.freeStrings(argv);
+			ProcessHostProvider.freeStrings(overrides);
+			ProcessHostProvider.freeStrings(unsets);
+			return ProcessHostProvider.failure(command, "failed to allocate child arguments");
+		}
+		unsigned char* stdinBuf = NULL;
+		__btrc_windows_launch_options_t options;
+		memset(&options, 0, sizeof(options));
+		options.executable_utf8 = argv[0];
+		options.argv_utf8 = argv;
+		options.argc = (size_t)arguments.length + (size_t)1;
+		options.cwd_utf8 = cwd == null || cwd.isEmpty() ? NULL : (char*)cwd;
+		options.environment_overrides_utf8 = overrides;
+		options.override_count = (size_t)environment.length;
+		options.environment_unsets_utf8 = unsets;
+		options.unset_count = (size_t)unsetEnvironment.length;
+		bool hasStdinData = stdinData != null && !stdinData.isEmpty();
+		options.stdin_bytes = hasStdinData ? (unsigned char*)stdinData : NULL;
+		options.stdin_size = hasStdinData ? strlen(stdinData) : (size_t)0;
+		if (stdinBytes != null && stdinBytes.length > 0) {
+			stdinBuf = (unsigned char*)malloc((size_t)stdinBytes.length);
+			if (stdinBuf == NULL) {
+				ProcessHostProvider.freeStrings(argv);
+				ProcessHostProvider.freeStrings(overrides);
+				ProcessHostProvider.freeStrings(unsets);
+				return ProcessHostProvider.failure(command, "failed to allocate child stdin buffer");
+			}
+			for (int i = 0; i < stdinBytes.length; i++) {
+				stdinBuf[i] = (unsigned char)stdinBytes.get(i);
+			}
+			options.stdin_bytes = stdinBuf;
+			options.stdin_size = (size_t)stdinBytes.length;
+		}
+		options.stdin_mode = (uint32_t)stdinMode;
+		options.stdout_mode = (uint32_t)stdout;
+		options.stderr_mode = (uint32_t)stderr;
+		options.stdout_limit = (size_t)maxStdoutBytes;
+		options.stderr_limit = (size_t)maxStderrBytes;
+		__btrc_windows_launch_error_t error;
+		memset(&error, 0, sizeof(error));
+		__btrc_windows_launch_owner_t* owner = NULL;
+		int launched = __btrc_windows_launch(&options, &owner, &error);
+		if (stdinBuf != NULL) { free(stdinBuf); }
+		ProcessHostProvider.freeStrings(argv);
+		ProcessHostProvider.freeStrings(overrides);
+		ProcessHostProvider.freeStrings(unsets);
+		if (launched != 0) {
+			return ProcessHostProvider.failure(command, ProcessHostProvider.failureMessage((int)error.stage, (int)error.native_code));
+		}
+		__btrc_windows_launch_result_t result;
+		memset(&result, 0, sizeof(result));
+		if (timeoutMilliseconds > 0) {
+			__btrc_windows_launch_wait(owner, (uint32_t)1, (uint64_t)timeoutMilliseconds, &result, &error);
+		} else {
+			__btrc_windows_launch_wait(owner, (uint32_t)2, (uint64_t)0, &result, &error);
+		}
+		Bytes output = ProcessHostProvider.captured(owner, 1);
+		Bytes errors = ProcessHostProvider.captured(owner, 2);
+		bool timedOut = result.timed_out != (uint32_t)0;
+		bool captureExceeded = result.capture_exceeded != (uint32_t)0;
+		bool captureFailed = result.capture_failed != (uint32_t)0 || (result.state != (uint32_t)1 && result.state != (uint32_t)2 && result.state != (uint32_t)3);
+		int rawCode = (int)(int32_t)result.native_exit_code;
+		__btrc_windows_launch_close(&owner, (uint64_t)10000, &error);
+		int code = captureFailed ? 127 : (captureExceeded ? 125 : (timedOut ? 124 : rawCode));
+		string errorText = errors.toStringLossy();
+		if (captureFailed) {
+			errorText = errorText + "failed to poll child output\n";
+		}
+		if (captureExceeded) {
+			errorText = errorText + "child output exceeded capture limit\n";
+		}
+		ExecResult execResult = ExecResult(code, output.toStringLossy(), errorText, command, output.length, errors.length);
+		execResult.outBytes = output;
+		execResult.errBytes = errors;
+		execResult.timedOut = timedOut;
+		execResult.captureExceeded = captureExceeded;
+		execResult.captureFailed = captureFailed;
+		return execResult;
+#endif
+	}
+
+	class NativePipeState openPipeSession(string executable, Vector<string> arguments, string errorLog, string cwd, Vector<string> environment, Vector<string> unsetEnvironment) {
+		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
+		if (executable == null || arguments == null || errorLog == null || cwd == null) {}
+		throw "PipeProcess is unavailable on Windows";
+	}
+
+	class void writePipe(NativePipeState state, Bytes bytes, long long deadline = 0LL) {
+		if (state == null || bytes == null || deadline < 0LL) {}
+		throw "PipeProcess is unavailable on Windows";
+	}
+
+	class Bytes? readPipe(NativePipeState state, long long deadline = 0LL) {
+		if (state == null || deadline < 0LL) { return null; }
+		return null;
+	}
+
+	class string? readPipeLine(NativePipeState state, long long deadline = 0LL) {
+		if (state == null || deadline < 0LL) { return null; }
+		return null;
+	}
+
+	class void closePipeInput(NativePipeState state) {
+		if (state != null) { state.process = -1; }
+	}
+
+	class int waitPipe(NativePipeState state, long long deadline = 0LL) {
+		if (state == null || deadline < 0LL) { return -1; }
+		return -1;
+	}
+
+	class void killPipe(NativePipeState state) {
+		if (state != null) {}
+	}
+
+	class void closePipeSession(NativePipeState state) {
+		if (state != null) { state.process = -1; }
+	}
+
+	class int startBackground(string executable, Vector<string> arguments, Vector<string> environment, Vector<string> unsetEnvironment, string cwd, CommandOutput stdout, CommandOutput stderr, ChildStdin stdinMode) {
+		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
+		if (executable == null || arguments == null || cwd == null || stdout < COMMAND_OUTPUT_COLLECT || stderr < COMMAND_OUTPUT_COLLECT || stdinMode < CHILD_STDIN_NULL) {}
+		throw "BackgroundProcess.start is unavailable on Windows";
+	}
+
+	class bool reapBackground(int childPid, bool blocking, int* rawStatusOut) {
+		if (childPid < 0 || blocking || rawStatusOut == NULL) {}
+		return true;
+	}
+
+	class void signalBackground(int childPid, int kind) {
+		if (childPid < 0 || kind < 0) {}
+	}
+
+	class void killAndReapBackground(int childPid) {
+		if (childPid < 0) {}
+	}
+
+	class void exec(string program, string invokedName, Vector<string> tail, Vector<string> environment, Vector<string> unsetEnvironment) {
+		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
+		if (program == null || invokedName == null || tail == null) {}
+		throw "Process.exec is unavailable on Windows";
+	}
+}

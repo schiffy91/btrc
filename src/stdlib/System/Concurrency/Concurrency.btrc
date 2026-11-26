@@ -1,0 +1,7 @@
+/* btrc standard library — concurrency and background work.
+ *
+ * Importing Library.System.Concurrency selects the bounded pthread
+ * BackgroundJobExecutor and the portable worker-pool contracts.
+ */
+import Library.System.Concurrency.BackgroundJobExecutor;
+import Library.System.Concurrency.WorkerPools;

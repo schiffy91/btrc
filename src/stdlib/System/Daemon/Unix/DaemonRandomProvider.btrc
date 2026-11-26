@@ -1,0 +1,4 @@
+/* The caller supplies space for one 128-bit capability. */
+class DaemonRandomProvider {
+	class bool fill(unsigned char* bytes) { return btrcPosixDaemonFillRandom(bytes) != 0; }
+}

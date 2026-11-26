@@ -1,0 +1,36 @@
+/* Unix host provider for System.FileSystem.IO. */
+
+class IOHostProvider {
+	class bool closeOnExec(int descriptor) { return btrcPosixDescriptorCloseOnExec(descriptor) != 0; }
+
+	class bool nonblocking(int descriptor) { return btrcPosixDescriptorNonblocking(descriptor) != 0; }
+
+	class bool pathExists(string path) { return btrcPosixPathExists(path) != 0; }
+
+	class int describeStream(FILE* handle, long long* fields) {
+		int nativeErr = 0;
+		int kind = 3;
+		long long size = 0LL;
+		unsigned long long dev = 0ULL;
+		unsigned long long ino = 0ULL;
+		unsigned long long mode = 0ULL;
+		unsigned long long mtimeSec = 0ULL;
+		unsigned long long mtimeNsec = 0ULL;
+		unsigned long long ctimeSec = 0ULL;
+		unsigned long long ctimeNsec = 0ULL;
+		if (btrcPosixDescribeStream(handle, &nativeErr, &kind, &size, &dev, &ino, &mode, &mtimeSec, &mtimeNsec, &ctimeSec, &ctimeNsec) != 0) {
+			return nativeErr > 0 ? nativeErr : 1;
+		}
+		fields[0] = (long long)kind;
+		fields[1] = size;
+		fields[2] = (long long)dev;
+		fields[3] = (long long)ino;
+		fields[4] = (long long)mode;
+		fields[5] = (long long)mtimeSec;
+		fields[6] = (long long)mtimeNsec;
+		fields[7] = (long long)ctimeSec;
+		fields[8] = (long long)ctimeNsec;
+		fields[12] = 0LL;
+		return 0;
+	}
+}

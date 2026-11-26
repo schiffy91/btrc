@@ -1,0 +1,334 @@
+/* btrc standard library — IO
+ * Object-oriented file I/O, stream snapshots, and Path helpers.
+ */
+
+import Library.Core.Bytes;
+import Library.Core.Data.JSON;
+import Library.Core.Collections.Vector;
+import Library.System.Platform;
+
+/* The descriptor flags every library socket and pipe sets: close-on-exec so
+ * no child inherits it, and nonblocking I/O for deadline-driven waits. */
+class DescriptorFlags {
+	class bool closeOnExec(int descriptor) { return IOHostProvider.closeOnExec(descriptor); }
+
+	class bool nonblocking(int descriptor) { return IOHostProvider.nonblocking(descriptor); }
+
+	class bool configure(int descriptor, bool nonblocking) { return DescriptorFlags.closeOnExec(descriptor) && (!nonblocking || DescriptorFlags.nonblocking(descriptor)); }
+}
+
+enum class BoundedLineRead {
+	Line(Bytes payload),
+	End,
+	LimitExceeded,
+	Failed
+}
+
+/* Copied metadata shared by stream inspection and exact filesystem handles. */
+enum FileKind {
+	FILE_REGULAR = 0,
+	FILE_DIRECTORY = 1,
+	FILE_SYMLINK = 2,
+	FILE_OTHER = 3
+};
+
+class FileSnapshot {
+	private FileKind _kind;
+	private long long _size;
+	private unsigned long long _device;
+	private unsigned long long _inode;
+	private unsigned long long _mode;
+	private unsigned long long _modifiedSeconds;
+	private unsigned long long _modifiedNanoseconds;
+	private unsigned long long _changedSeconds;
+	private unsigned long long _changedNanoseconds;
+
+	public FileSnapshot(FileKind kind, long long size, unsigned long long device, unsigned long long inode, unsigned long long mode, unsigned long long modifiedSeconds, unsigned long long modifiedNanoseconds, unsigned long long changedSeconds, unsigned long long changedNanoseconds) {
+		self._kind = kind;
+		self._size = size;
+		self._device = device;
+		self._inode = inode;
+		self._mode = mode;
+		self._modifiedSeconds = modifiedSeconds;
+		self._modifiedNanoseconds = modifiedNanoseconds;
+		self._changedSeconds = changedSeconds;
+		self._changedNanoseconds = changedNanoseconds;
+	}
+
+	class FileSnapshot fromFields(long long* fields) {
+		FileKind kind = FILE_OTHER;
+		if (fields[0] == 0LL) {
+			kind = FILE_REGULAR;
+		} else if (fields[0] == 1LL) {
+			kind = FILE_DIRECTORY;
+		} else if (fields[0] == 2LL) {
+			kind = FILE_SYMLINK;
+		}
+		return FileSnapshot(kind, fields[1], (unsigned long long)fields[2], (unsigned long long)fields[3], (unsigned long long)fields[4], (unsigned long long)fields[5], (unsigned long long)fields[6], (unsigned long long)fields[7], (unsigned long long)fields[8]);
+	}
+
+	public FileKind kind() { return self._kind; }
+
+	public long long size() { return self._size; }
+
+	public bool modifiedAfter(FileSnapshot other) { return self._modifiedSeconds > other._modifiedSeconds || (self._modifiedSeconds == other._modifiedSeconds && self._modifiedNanoseconds > other._modifiedNanoseconds); }
+
+	public bool sameObject(FileSnapshot other) { return other != null && self._device == other._device && self._inode == other._inode; }
+
+	public bool sameImmutableVersion(FileSnapshot other) { return other != null && self._kind == other._kind && self._size == other._size && self._mode == other._mode && self._modifiedSeconds == other._modifiedSeconds && self._modifiedNanoseconds == other._modifiedNanoseconds; }
+
+	public bool sameVersion(FileSnapshot other) { return self.sameObject(other) && self._kind == other._kind && self._size == other._size && self._mode == other._mode && self._modifiedSeconds == other._modifiedSeconds && self._modifiedNanoseconds == other._modifiedNanoseconds && self._changedSeconds == other._changedSeconds && self._changedNanoseconds == other._changedNanoseconds; }
+
+	private void appendU64(Bytes bytes, unsigned long long value) {
+		for (int shift = 0; shift < 64; shift = shift + 8) {
+			bytes.append((int)((value >> shift) & 255ULL));
+		}
+	}
+
+	public Bytes cacheToken() {
+		Bytes token = Bytes();
+		token.append(1);
+		self.appendU64(token, (unsigned long long)self._kind);
+		self.appendU64(token, (unsigned long long)self._size);
+		self.appendU64(token, self._device);
+		self.appendU64(token, self._inode);
+		self.appendU64(token, self._mode);
+		self.appendU64(token, self._modifiedSeconds);
+		self.appendU64(token, self._modifiedNanoseconds);
+		self.appendU64(token, self._changedSeconds);
+		self.appendU64(token, self._changedNanoseconds);
+		return token;
+	}
+}
+
+enum class FileSnapshotRead {
+	Available(FileSnapshot snapshot),
+	Closed,
+	Unsupported,
+	Failed(int nativeCode)
+}
+
+class File {
+	private FILE* handle;
+	private string path;
+	private string mode;
+	private bool isOpen;
+	private bool ownsHandle;
+	private bool ioFailed;
+
+	public File(string path, string mode = "r") {
+		self.path = path == null ? "" : path;
+		self.mode = mode == null ? "" : mode;
+		self.handle = path == null || mode == null ? NULL : fopen(path, mode);
+		self.isOpen = self.handle != NULL;
+		self.ownsHandle = self.isOpen;
+		self.ioFailed = !self.isOpen;
+	}
+
+	public bool ok() { return self.isOpen; }
+
+	public bool failed() { return self.ioFailed; }
+
+	/* Copied metadata from this stream's descriptor, never a fresh path open. */
+	public FileSnapshotRead snapshot() {
+		if (!self.isOpen) { return FileSnapshotRead.Closed(); }
+		long long fields[14];
+		int status = IOHostProvider.describeStream(self.handle, fields);
+		if (status == -2) { return FileSnapshotRead.Unsupported(); }
+		if (status != 0) { return FileSnapshotRead.Failed(status); }
+		return FileSnapshotRead.Available(FileSnapshot.fromFields(fields));
+	}
+
+	public string read() { return self.readBytes().toStringLossy(); }
+
+	public string readLine() {
+		if (!self.isOpen) { return ""; }
+		Bytes line = Bytes();
+		bool pendingCarriageReturn = false;
+		int ch = fgetc(self.handle);
+		while (ch != EOF && ch != '\n') {
+			if (pendingCarriageReturn) {
+				line.append('\r');
+				pendingCarriageReturn = false;
+			}
+			if (ch == '\r') {
+				pendingCarriageReturn = true;
+			} else {
+				line.append(ch);
+			}
+			ch = fgetc(self.handle);
+		}
+		if (pendingCarriageReturn && ch == EOF) { line.append('\r'); }
+		if (ch == EOF && ferror(self.handle)) { self.ioFailed = true; }
+		return line.toStringLossy();
+	}
+
+	public BoundedLineRead readLineBounded(int maximumBytes) {
+		if (maximumBytes < 0) { throw "bounded line maximumBytes is negative"; }
+		if (!self.isOpen || self.ioFailed) { return BoundedLineRead.Failed(); }
+
+		Bytes line = Bytes();
+		bool exceeded = false;
+		bool pendingCarriageReturn = false;
+		int ch = fgetc(self.handle);
+		while (ch != EOF) {
+			if (ch == '\n') {
+				if (exceeded) { return BoundedLineRead.LimitExceeded(); }
+				return BoundedLineRead.Line(line);
+			}
+			if (pendingCarriageReturn) {
+				if (!exceeded) {
+					if (line.length >= maximumBytes) {
+						exceeded = true;
+					} else {
+						line.append('\r');
+					}
+				}
+				pendingCarriageReturn = false;
+			}
+			if (ch == '\r') {
+				pendingCarriageReturn = true;
+			} else if (!exceeded) {
+				if (line.length >= maximumBytes) {
+					exceeded = true;
+				} else {
+					line.append(ch);
+				}
+			}
+			ch = fgetc(self.handle);
+		}
+
+		if (ferror(self.handle)) {
+			self.ioFailed = true;
+			return BoundedLineRead.Failed();
+		}
+		if (pendingCarriageReturn && !exceeded) {
+			if (line.length >= maximumBytes) {
+				exceeded = true;
+			} else {
+				line.append('\r');
+			}
+		}
+		if (exceeded) { return BoundedLineRead.LimitExceeded(); }
+		if (!line.isEmpty()) { return BoundedLineRead.Line(line); }
+		return BoundedLineRead.End();
+	}
+
+	public Vector<string> readLines() {
+		Vector<string> lines = [];
+		if (!self.isOpen) { return lines; }
+		while (!self.eof() && !self.failed()) {
+			string line = self.readLine();
+			if (self.failed()) { break; }
+			if (!self.eof() || !line.isEmpty()) {
+				lines.push(line);
+			}
+		}
+		return lines;
+	}
+
+	public Bytes readBytes() {
+		Bytes out = Bytes();
+		if (!self.isOpen) { return out; }
+		char chunk[8192];
+		size_t n = fread(chunk, 1, 8192, self.handle);
+		while (n > (size_t)0) {
+			out.appendRaw(chunk, (int)n);
+			n = fread(chunk, 1, 8192, self.handle);
+		}
+		if (ferror(self.handle)) { self.ioFailed = true; }
+		return out;
+	}
+
+	public bool writeBytes(Bytes b) {
+		if (!self.isOpen || b == null) { return false; }
+		int total = b.length;
+		if (total == 0) { return true; }
+		char chunk[4096];
+		int offset = 0;
+		while (offset < total) {
+			int count = total - offset;
+			if (count > 4096) { count = 4096; }
+			for (int i = 0; i < count; i++) { chunk[i] = (char)b.get(offset + i); }
+			size_t wrote = fwrite(chunk, 1, (size_t)count, self.handle);
+			if ((int)wrote != count) {
+				self.ioFailed = true;
+				return false;
+			}
+			offset = offset + count;
+		}
+		return true;
+	}
+
+	public void setHandle(FILE* h) {
+		bool closeFailed = false;
+		if (self.isOpen) { closeFailed = !self.close(); }
+		self.handle = h;
+		self.path = "";
+		self.isOpen = h != NULL;
+		self.ownsHandle = false;
+		self.ioFailed = closeFailed || !self.isOpen;
+	}
+
+	public bool write(string text) {
+		if (!self.isOpen || text == null) { return false; }
+		bool wrote = (int)fputs(text, self.handle) != EOF;
+		if (!wrote) { self.ioFailed = true; }
+		return wrote;
+	}
+
+	public bool writeLine(string text) {
+		if (!self.write(text)) { return false; }
+		bool wroteNewline = (int)fputc('\n', self.handle) != EOF;
+		if (!wroteNewline) { self.ioFailed = true; }
+		return wroteNewline;
+	}
+
+	public void __del__() { self.close(); }
+
+	public bool close() {
+		if (!self.isOpen) { return true; }
+		int status = self.ownsHandle ? fclose(self.handle) : 0;
+		self.handle = NULL;
+		self.isOpen = false;
+		self.ownsHandle = false;
+		if (status != 0) { self.ioFailed = true; }
+		return status == 0;
+	}
+
+	public bool eof() {
+		if (!self.isOpen) { return true; }
+		return feof(self.handle) != 0;
+	}
+
+	public bool flush() {
+		if (!self.isOpen) { return false; }
+		bool flushed = (int)fflush(self.handle) == 0;
+		if (!flushed) { self.ioFailed = true; }
+		return flushed;
+	}
+}
+
+class Path {
+	class bool exists(string path) { return IOHostProvider.pathExists(path); }
+
+	class string readAll(string path) {
+		var f = File(path, "rb");
+		if (!f.ok()) { return ""; }
+		string content = f.read();
+		bool closed = f.close();
+		if (f.failed() || !closed) { return ""; }
+		return content;
+	}
+
+	class JSONValue readJSON(string path) { return JSONValue.parse(Path.readAll(path)); }
+
+	class bool writeAll(string path, string content) {
+		if (path == null || content == null) { return false; }
+		var f = File(path, "wb");
+		if (!f.ok()) { return false; }
+		bool wrote = f.write(content);
+		bool closed = f.close();
+		return wrote && closed;
+	}
+}

@@ -1,0 +1,252 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_system_filesystem"
+exports = ["ApplicationDirectories", "FileSystem", "FileSystemHandles", "FileSystemTypes", "FileTree", "FileWatcher", "IO", "MappedFile"]
+
+[dependencies]
+Core = { path = "../../Core" }
+Platform = { path = "../Platform" }
+
+[[package.providers]]
+module = "IO"
+implementation = "Unix.IOHostProvider"
+os = ["android", "ios", "linux", "macos"]
+
+[[package.providers]]
+module = "IO"
+implementation = "Windows.IOHostProvider"
+os = ["windows"]
+
+[[native.bindings]]
+module = "Unix.IOHostProvider"
+header = "Unix/PosixIO.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcPosixDescriptorCloseOnExec",
+	"btrcPosixDescriptorNonblocking",
+	"btrcPosixPathExists",
+	"btrcPosixDescribeStream",
+]
+os = ["android", "ios", "linux", "macos"]
+
+[[native.bindings]]
+module = "Windows.IOHostProvider"
+header = "Windows/Win32FileIdentity.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcWinPathExists",
+	"btrcWinDescribeStream",
+]
+os = ["windows"]
+
+[[package.providers]]
+module = "FileSystemHandles"
+implementation = "Unix.PosixFileSystemProvider"
+os = ["android", "ios", "linux", "macos"]
+
+[[package.providers]]
+module = "FileSystemHandles"
+implementation = "Windows.Win32FileSystemProvider"
+os = ["windows"]
+
+[[native.bindings]]
+module = "Unix.PosixFileSystemProvider"
+header = "Unix/PosixFileSystem.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcPosixSearchAccessFlag",
+	"btrcPosixSnapshotFromStat",
+	"btrcPosixStatPair",
+	"btrcPosixMonotonicSeed",
+]
+os = ["android", "ios", "linux", "macos"]
+
+[[native.bindings]]
+module = "Windows.Win32FileSystemProvider"
+header = "Windows/Win32FileSystem.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BTRC_WIN_FIELD_COUNT",
+	"BTRC_WIN_FIELD_DELETE_PENDING",
+	"BTRC_WIN_FIELD_FILE_ID_HIGH",
+	"BTRC_WIN_FIELD_KIND",
+	"BTRC_WIN_FOLDER_LOCAL_APP_DATA",
+	"BTRC_WIN_FOLDER_ROAMING_APP_DATA",
+	"BTRC_WIN_KIND_DIRECTORY",
+	"BTRC_WIN_PURPOSE_INSPECT",
+	"BTRC_WIN_PURPOSE_LIST",
+	"BTRC_WIN_PURPOSE_LOCK",
+	"BTRC_WIN_PURPOSE_PRIVATE_DIRECTORY",
+	"BTRC_WIN_PURPOSE_READ",
+	"BTRC_WIN_PURPOSE_REMOVE",
+	"BTRC_WIN_PURPOSE_WRITE",
+	"BTRC_WIN_SHAPE_ANY",
+	"BTRC_WIN_SHAPE_DIRECTORY",
+	"BTRC_WIN_SHAPE_FILE",
+	"BTRC_WIN_STATUS_INVALID",
+	"BTRC_WIN_STATUS_UNSUPPORTED",
+	"BTRC_WIN_STATUS_WRONG_TYPE",
+	"ERROR_ACCESS_DENIED",
+	"ERROR_ALREADY_EXISTS",
+	"ERROR_BAD_PATHNAME",
+	"ERROR_CALL_NOT_IMPLEMENTED",
+	"ERROR_DIRECTORY",
+	"ERROR_FILENAME_EXCED_RANGE",
+	"ERROR_FILE_EXISTS",
+	"ERROR_FILE_NOT_FOUND",
+	"ERROR_GEN_FAILURE",
+	"ERROR_INSUFFICIENT_BUFFER",
+	"ERROR_INVALID_NAME",
+	"ERROR_INVALID_PARAMETER",
+	"ERROR_LOCK_VIOLATION",
+	"ERROR_NOT_ENOUGH_MEMORY",
+	"ERROR_NOT_SUPPORTED",
+	"ERROR_NO_MORE_FILES",
+	"ERROR_OUTOFMEMORY",
+	"ERROR_PATH_NOT_FOUND",
+	"ERROR_PRIVILEGE_NOT_HELD",
+	"ERROR_READ_FAULT",
+	"ERROR_SHARING_VIOLATION",
+	"ERROR_TOO_MANY_OPEN_FILES",
+	"btrcWinCheckPrivate",
+	"btrcWinChmodPath",
+	"btrcWinClose",
+	"btrcWinCreateSymlink",
+	"btrcWinDelete",
+	"btrcWinDescribeHandle",
+	"btrcWinDirectoryClose",
+	"btrcWinDirectoryNext",
+	"btrcWinDirectoryOpen",
+	"btrcWinDuplicate",
+	"btrcWinFlush",
+	"btrcWinFree",
+	"btrcWinKnownFolder",
+	"btrcWinLock",
+	"btrcWinMessage",
+	"btrcWinMkdirPath",
+	"btrcWinOpenAt",
+	"btrcWinOpenPath",
+	"btrcWinOpenRoot",
+	"btrcWinPrivateDescriptor",
+	"btrcWinProcessId",
+	"btrcWinReadAt",
+	"btrcWinReadLink",
+	"btrcWinRealPathDup",
+	"btrcWinRemoveRecursivePath",
+	"btrcWinRenameAt",
+	"btrcWinRenamePath",
+	"btrcWinReserveTemporaryDirectory",
+	"btrcWinRootLength",
+	"btrcWinSameName",
+	"btrcWinStatPair",
+	"btrcWinTemporaryRoot",
+	"btrcWinTicks",
+	"btrcWinUnlinkPath",
+	"btrcWinUnlock",
+	"btrcWinValidComponent",
+	"btrcWinWriteAll",
+	"btrcWinWriteTempAndReplace",
+]
+os = ["windows"]
+
+# Search-only ancestor descriptors use Linux's O_PATH without requiring read access.
+[[native.defines]]
+name = "_GNU_SOURCE"
+value = "1"
+modules = ["Unix.PosixFileSystemProvider"]
+os = ["android", "linux"]
+
+[[native.bindings]]
+module = "MappedFile"
+header = "MappedFileNative.h"
+language = "c"
+standard = "c11"
+symbols = ["BtrcMappedRegion", "btrcMappedFileOpen", "btrcMappedFileClose", "btrcMappedFileSize", "btrcMappedFileCopy", "btrcMappedFileFindPair", "btrcMappedFileMatches"]
+owned-results = ["btrcMappedFileOpen"]
+borrowed-parameters = ["btrcMappedFileSize.region", "btrcMappedFileCopy.region", "btrcMappedFileFindPair.region", "btrcMappedFileMatches.region"]
+read-only-borrows = ["btrcMappedFileOpen.path", "btrcMappedFileMatches.text"]
+
+[native.bindings.resources.BtrcMappedRegion]
+ownership = "unique"
+release = "btrcMappedFileClose"
+
+[[native.sources]]
+path = "MappedFileNative.c"
+language = "c"
+standard = "c11"
+modules = ["MappedFile"]
+
+# Native recursive directory watcher.
+[[package.providers]]
+module = "FileWatcher"
+implementation = "MacOS.FileWatcherProvider"
+os = ["macos"]
+
+[[package.providers]]
+module = "FileWatcher"
+implementation = "Linux.FileWatcherProvider"
+os = ["linux"]
+
+[[package.providers]]
+module = "FileWatcher"
+implementation = "Portable.FileWatcherProvider"
+os = ["android", "ios", "windows"]
+
+[[native.bindings]]
+module = "MacOS.FileWatcherProvider"
+header = "MacOS/MacOSFileWatcher.h"
+language = "c"
+standard = "c11"
+symbols = ["BtrcMacOSFileWatcher", "btrcMacOSWatcherOpen", "btrcMacOSWatcherClose", "btrcMacOSWatcherWaitCount", "btrcMacOSWatcherPop"]
+owned-results = ["btrcMacOSWatcherOpen"]
+borrowed-parameters = ["btrcMacOSWatcherWaitCount.watcher", "btrcMacOSWatcherPop.watcher"]
+read-only-borrows = ["btrcMacOSWatcherOpen.rootPath"]
+os = ["macos"]
+
+[native.bindings.resources.BtrcMacOSFileWatcher]
+ownership = "unique"
+release = "btrcMacOSWatcherClose"
+
+[[native.sources]]
+path = "MacOS/MacOSFileWatcher.c"
+language = "c"
+standard = "c11"
+modules = ["MacOS.FileWatcherProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "CoreFoundation"
+modules = ["MacOS.FileWatcherProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "CoreServices"
+modules = ["MacOS.FileWatcherProvider"]
+os = ["macos"]
+
+[[native.bindings]]
+module = "Linux.FileWatcherProvider"
+header = "Linux/LinuxFileWatcher.h"
+language = "c"
+standard = "c11"
+symbols = ["BtrcLinuxFileWatcher", "btrcLinuxWatcherOpen", "btrcLinuxWatcherClose", "btrcLinuxWatcherWaitCount", "btrcLinuxWatcherPop"]
+owned-results = ["btrcLinuxWatcherOpen"]
+borrowed-parameters = ["btrcLinuxWatcherWaitCount.watcher", "btrcLinuxWatcherPop.watcher"]
+read-only-borrows = ["btrcLinuxWatcherOpen.rootPath"]
+os = ["linux"]
+
+[native.bindings.resources.BtrcLinuxFileWatcher]
+ownership = "unique"
+release = "btrcLinuxWatcherClose"
+
+[[native.sources]]
+path = "Linux/LinuxFileWatcher.c"
+language = "c"
+standard = "c11"
+modules = ["Linux.FileWatcherProvider"]
+os = ["linux"]

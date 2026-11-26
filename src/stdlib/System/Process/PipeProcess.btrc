@@ -1,0 +1,52 @@
+/* btrc standard library — bidirectional pipe process session. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.System.Process.ChildProcess;
+
+/* Bidirectional byte-preserving child session over nonblocking pipes.
+ * Unrelated parent descriptors >= 3 are closed before exec, and dropping the
+ * session kills and reaps an unfinished child. */
+class PipeProcess {
+	private NativePipeState _state;
+
+	public PipeProcess(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
+		if (executable == null || executable.isEmpty()) {
+			throw "executable cannot be empty";
+		}
+		ChildProcess.validateArguments(arguments);
+		self._state = ProcessHostProvider.openPipeSession(executable, arguments, errorLog, cwd, environment, unsetEnvironment);
+	}
+
+	public int pid() { return self._state.pid(); }
+
+	public void write(Bytes bytes, long long deadline = 0LL) { ProcessHostProvider.writePipe(self._state, bytes, deadline); }
+
+	public void writeText(string text, long long deadline = 0LL) {
+		if (text == null || text.isEmpty()) { return; }
+		self.write(Bytes.fromString(text), deadline);
+	}
+
+	public void writeLine(string line, long long deadline = 0LL) {
+		string payload = line == null ? "\n" : f"{line}\n";
+		self.write(Bytes.fromString(payload), deadline);
+	}
+
+	/* Returns null on EOF; throws on timeout or I/O error. */
+	public Bytes? read(long long deadline = 0LL) { return ProcessHostProvider.readPipe(self._state, deadline); }
+
+	/* Read one LF-terminated line (stripping trailing LF and optional CR), or null on EOF. */
+	public string? readLine(long long deadline = 0LL) { return ProcessHostProvider.readPipeLine(self._state, deadline); }
+
+	public void closeInput() { ProcessHostProvider.closePipeInput(self._state); }
+
+	public void closeStdin() { self.closeInput(); }
+
+	public int wait(long long deadline = 0LL) { return ProcessHostProvider.waitPipe(self._state, deadline); }
+
+	public void kill() { ProcessHostProvider.killPipe(self._state); }
+
+	public void close() { ProcessHostProvider.closePipeSession(self._state); }
+
+	public void __del__() { self.close(); }
+}

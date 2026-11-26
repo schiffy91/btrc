@@ -1,0 +1,37 @@
+/* Windows host provider for System.Platform. */
+
+import Library.Core.Text.Strings;
+
+class PlatformProvider {
+	class int pid() { return btrcWinPid(); }
+
+	class int uid() { return 0; }
+
+	class int euid() { return 0; }
+
+	class string hostname() {
+		char* value = getenv("COMPUTERNAME");
+		if (value == NULL || value[0] == '\0') { return ""; }
+		return Strings.copy(value);
+	}
+
+	class int setUmask(int mask) { return btrcWinSetUmask(mask); }
+
+	class bool disableCoreDumps() { return true; }
+
+	class string currentDirectory() {
+		char* buffer = btrcWinCurrentDirectory();
+		if (buffer == NULL) { return ""; }
+		return __btrc_string_adopt(buffer);
+	}
+
+	class string programName() {
+		char* allocated = btrcWinProgramName();
+		if (allocated == NULL) { return ""; }
+		return __btrc_string_adopt(allocated);
+	}
+
+	class bool setEnv(string name, string value, bool overwrite) { return btrcWinSetEnv(name, value, overwrite ? 1 : 0) != 0; }
+
+	class bool unsetEnv(string name) { return btrcWinUnsetEnv(name) != 0; }
+}

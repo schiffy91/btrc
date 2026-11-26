@@ -1,0 +1,132 @@
+/* Unix host provider for System.Daemon. */
+
+import Library.System.Daemon.DaemonControl;
+import Library.System.Daemon.DaemonControlFiles;
+import Library.System.Daemon.DaemonControlProtocol;
+import Library.System.FileSystem;
+import Library.System.Process;
+
+class DaemonHostProvider {
+	class string supervisorScript() {
+		string setup = "token=$1; command=$2; pid_file=$3; stop_file=$4; " + "probe_prefix=$5; restart=$6; workdir=$7; " + "if [ -n \"$workdir\" ]; then cd \"$workdir\" || exit 126; fi; " + "use_setsid=0; if command -v setsid >/dev/null 2>&1; then use_setsid=1; else set -m || exit 125; fi; " + "record=$(printf 'btrc-daemon-v1\\n%s\\n%s' \"$token\" \"$$\") || exit 125; " + "if ! (set -C; umask 077; printf '%s\\n' \"$record\" > \"$pid_file\") 2>/dev/null; then exit 125; fi; ";
+		string cleanup = "cleanup() { current=$(cat \"$pid_file\" 2>/dev/null) || return; " + "if [ \"$current\" = \"$record\" ]; then " + "rm -f \"$stop_file\" \"$probe_prefix\".*; rm -f \"$pid_file\"; fi; }; ";
+		string capabilities = "service_probe() { for probe_file in \"$probe_prefix\".*; do " + "[ -f \"$probe_file\" ] || continue; case \"$probe_file\" in *.ack) continue ;; esac; " + "probe_value=$(cat \"$probe_file\" 2>/dev/null) || probe_value=; " + "if [ \"$probe_value\" = \"$token\" ]; then ack_file=$probe_file.ack; " + "(set -C; umask 077; printf '%s\\n' \"$token\" > \"$ack_file\") 2>/dev/null || :; fi; " + "rm -f \"$probe_file\"; done; }; " + "stop_requested() { [ -f \"$stop_file\" ] || return 1; " + "stop_value=$(cat \"$stop_file\" 2>/dev/null) || return 1; [ \"$stop_value\" = \"$token\" ]; }; ";
+		string groups = "child_alive() { kill -0 \"-$child\" 2>/dev/null; }; " + "group_has_runner() { listing=$(ps -A -o pgid= -o stat= 2>/dev/null) || return 0; " + "[ -n \"$listing\" ] || return 0; printf '%s\\n' \"$listing\" | { " + "while read -r member_group member_state; do [ \"$member_group\" = \"$child\" ] || continue; " + "case \"$member_state\" in Z*) ;; *) exit 0 ;; esac; done; exit 1; }; }; " + "group_running() { child_alive || return 1; kill -0 \"$child\" 2>/dev/null && return 0; group_has_runner; }; ";
+		string launch = "while :; do service_probe; if stop_requested; then cleanup; exit 0; fi; " + "if [ \"$use_setsid\" = 1 ]; then setsid /bin/sh -c \"$command\" & child=$!; else /bin/sh -c \"$command\" & child=$!; fi; " + "group_attempts=100; while ! child_alive && kill -0 \"$child\" 2>/dev/null && [ \"$group_attempts\" -gt 0 ]; do " + "sleep 0.01; group_attempts=$((group_attempts - 1)); done; " + "if ! child_alive && kill -0 \"$child\" 2>/dev/null; then " + "kill \"$child\" 2>/dev/null || :; wait \"$child\" 2>/dev/null || :; cleanup; exit 125; fi; ";
+		string supervise = "while group_running; do service_probe; " + "if stop_requested; then kill -TERM \"-$child\" 2>/dev/null || :; " + "remaining=20; while group_running && [ \"$remaining\" -gt 0 ]; do service_probe; " + "sleep 0.05; remaining=$((remaining - 1)); done; " + "if group_running; then kill -KILL \"-$child\" 2>/dev/null || :; fi; " + "wait \"$child\" 2>/dev/null || :; while group_running; do service_probe; sleep 0.05; done; " + "cleanup; exit 0; fi; sleep 0.05; done; child_status=0; " + "wait \"$child\" || child_status=$?; service_probe; " + "if stop_requested; then cleanup; exit 0; fi; " + "if [ \"$restart\" != 1 ]; then cleanup; exit \"$child_status\"; fi; sleep 0.1; done";
+		return setup + cleanup + capabilities + groups + launch + supervise;
+	}
+
+	class string renderStartCommand(string name, Command command, string workingDirectory, bool autoRestart, string controlFile, string logFile) {
+		if (!DaemonControlPaths.validDaemonName(name) || command == null || command.command == null || command.command.isEmpty()) {
+			return "exit 125";
+		}
+		if (controlFile == null || logFile == null || controlFile.isEmpty() || logFile.isEmpty() || controlFile == logFile) {
+			return "exit 125";
+		}
+		if (controlFile != DaemonControlFiles.canonicalFilePath(controlFile) || logFile != DaemonControlFiles.canonicalFilePath(logFile)) {
+			return "exit 125";
+		}
+		if (!DaemonControlFiles.absent(controlFile) || !DaemonControlFiles.safeLogPath(logFile)) {
+			return "exit 125";
+		}
+		string token = DaemonControlProtocol.randomToken();
+		if (token.isEmpty()) { return "exit 125"; }
+		string stop = DaemonControlPaths.stop(controlFile, token);
+		string probePrefix = DaemonControlPaths.probePrefix(controlFile, token);
+		string restart = autoRestart ? "1" : "0";
+		return "umask 077; nohup /bin/sh -c " + ShellWords.quote(DaemonHostProvider.supervisorScript()) + " btrc-daemon-supervisor " + ShellWords.quote(token) + " " + ShellWords.quote(command.render()) + " " + ShellWords.quote(controlFile) + " " + ShellWords.quote(stop) + " " + ShellWords.quote(probePrefix) + " " + restart + " " + ShellWords.quote(workingDirectory) + " </dev/null >> " + ShellWords.quote(logFile) + " 2>&1 &";
+	}
+
+	class ExecResult makeResult(int code, string message, string command) { return ExecResult(code, "", message, command); }
+
+	class bool wellFormed(string name, Command command, string controlFile, string logFile) { return DaemonControlPaths.validDaemonName(name) && command != null && command.command != null && !command.command.isEmpty() && controlFile != null && logFile != null; }
+
+	class string canonicalControlFile(string name, Command command, string controlFilePath, string logFilePath) {
+		if (!DaemonHostProvider.wellFormed(name, command, controlFilePath, logFilePath)) { return ""; }
+		string controlFile = DaemonControlFiles.canonicalFilePath(controlFilePath);
+		string logFile = DaemonControlFiles.canonicalFilePath(logFilePath);
+		if (controlFile.isEmpty() || logFile.isEmpty() || controlFile == logFile) {
+			return "";
+		}
+		return controlFile;
+	}
+
+	class ExecResult unresolved(string name, Command command, string controlFilePath, string logFilePath, string operation) {
+		if (DaemonHostProvider.wellFormed(name, command, controlFilePath, logFilePath) && DaemonControlFiles.absent(PathTools.dirname(controlFilePath))) {
+			return DaemonHostProvider.makeResult(1, "daemon supervisor is not responding", operation);
+		}
+		return DaemonHostProvider.makeResult(125, "unsafe daemon specification", operation);
+	}
+
+	class ExecResult start(UnixShell shell, string name, Command command, string controlFilePath, string logFilePath, string workingDirectory, bool autoRestart) {
+		string operation = "daemon start";
+		if (!DaemonHostProvider.wellFormed(name, command, controlFilePath, logFilePath) || !DaemonControlFiles.prepareParent(controlFilePath) || !DaemonControlFiles.prepareParent(logFilePath)) {
+			return DaemonHostProvider.makeResult(125, "unsafe daemon specification", operation);
+		}
+		string controlFile = DaemonHostProvider.canonicalControlFile(name, command, controlFilePath, logFilePath);
+		if (controlFile.isEmpty()) {
+			return DaemonHostProvider.makeResult(125, "unsafe daemon specification", operation);
+		}
+		if (!DaemonControlFiles.absent(controlFile)) {
+			return DaemonHostProvider.makeResult(1, "daemon control record already exists", operation);
+		}
+		string logFile = DaemonControlFiles.canonicalFilePath(logFilePath);
+		if (!DaemonControlFiles.prepareLog(logFile)) {
+			return DaemonHostProvider.makeResult(125, "unsafe daemon log file", operation);
+		}
+		string rendered = DaemonHostProvider.renderStartCommand(name, command, workingDirectory, autoRestart, controlFile, logFile);
+		ExecResult launched = shell.run(rendered, logFailure=false, timeoutMilliseconds=3000);
+		if (!launched.ok()) {
+			return DaemonHostProvider.makeResult(launched.code, "failed to launch daemon supervisor", operation);
+		}
+		if (!DaemonControlProtocol.waitForRecord(controlFile, 2500)) {
+			return DaemonHostProvider.makeResult(125, "daemon supervisor did not publish control state", operation);
+		}
+		DaemonControlRecord record = DaemonControlProtocol.record(controlFile);
+		if (!record.valid || !DaemonControlProtocol.probe(controlFile, record, 2500)) {
+			return DaemonHostProvider.makeResult(125, "daemon supervisor failed its liveness handshake", operation);
+		}
+		return DaemonHostProvider.makeResult(0, "", operation);
+	}
+
+	class ExecResult stop(string name, Command command, string controlFilePath, string logFilePath, int timeoutMilliseconds) {
+		string operation = "daemon stop";
+		string controlFile = DaemonHostProvider.canonicalControlFile(name, command, controlFilePath, logFilePath);
+		if (controlFile.isEmpty()) {
+			return DaemonHostProvider.unresolved(name, command, controlFilePath, logFilePath, operation);
+		}
+		if (timeoutMilliseconds <= 0) {
+			return DaemonHostProvider.makeResult(125, "invalid daemon stop timeout", operation);
+		}
+		DaemonControlRecord record = DaemonControlProtocol.record(controlFile);
+		if (!record.valid) {
+			return DaemonHostProvider.makeResult(1, "daemon supervisor is not responding", operation);
+		}
+		string stop = DaemonControlPaths.stop(controlFile, record.token);
+		if (!DaemonControlFiles.absent(stop)) {
+			if (DaemonControlFiles.read(stop) != (record.token + "\n") && !DaemonControlFiles.absent(stop)) {
+				return DaemonHostProvider.makeResult(125, "unsafe daemon stop capability", operation);
+			}
+		} else if (!DaemonControlFiles.create(stop, record.token + "\n")) {
+			return DaemonHostProvider.makeResult(125, "failed to create daemon stop capability", operation);
+		}
+		if (!DaemonControlProtocol.waitForRemoval(controlFile, record, timeoutMilliseconds)) {
+			return DaemonHostProvider.makeResult(124, "daemon did not confirm termination before the deadline", operation);
+		}
+		return DaemonHostProvider.makeResult(0, "", operation);
+	}
+
+	class ExecResult status(string name, Command command, string controlFilePath, string logFilePath) {
+		string operation = "daemon status";
+		string controlFile = DaemonHostProvider.canonicalControlFile(name, command, controlFilePath, logFilePath);
+		if (controlFile.isEmpty()) {
+			return DaemonHostProvider.unresolved(name, command, controlFilePath, logFilePath, operation);
+		}
+		DaemonControlRecord record = DaemonControlProtocol.record(controlFile);
+		if (!record.valid || !DaemonControlProtocol.probe(controlFile, record, 1500)) {
+			return DaemonHostProvider.makeResult(1, "daemon supervisor is not responding", operation);
+		}
+		return DaemonHostProvider.makeResult(0, "", operation);
+	}
+}

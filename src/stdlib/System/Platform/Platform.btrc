@@ -1,0 +1,82 @@
+/* btrc standard library — Platform
+ * Platform probes, process identity, and environment access.
+ */
+
+import Library.Core.Text.Strings;
+
+class Platform {
+	/* The C compiler's target, not the transpiling host: 0 = other, 1 = macOS,
+	 * 2 = Linux, 3 = Windows, 4 = iOS (device or simulator), 5 = Android.
+	 * Fixed at C compile time, so no probe or cache. */
+	class bool isMacOS() { return __btrc_target_platform() == 1; }
+
+	class bool isLinux() { return __btrc_target_platform() == 2; }
+
+	class bool isWindows() { return __btrc_target_platform() == 3; }
+
+	class bool isIOS() { return __btrc_target_platform() == 4; }
+
+	class bool isAndroid() { return __btrc_target_platform() == 5; }
+
+	/* macOS or iOS: the Darwin kernel and Apple's frameworks. */
+	class bool isApple() { return __btrc_target_platform() == 1 || __btrc_target_platform() == 4; }
+
+	class bool isMobile() { return Platform.isIOS() || Platform.isAndroid(); }
+
+	class bool isUnix() { return !Platform.isWindows(); }
+
+	class string pathSeparator() { return Platform.isWindows() ? "\\" : "/"; }
+
+	class int pid() { return PlatformProvider.pid(); }
+
+	class int uid() { return PlatformProvider.uid(); }
+
+	class int euid() { return PlatformProvider.euid(); }
+
+	class bool isRoot() {
+		/* Windows has no POSIX root identity; the compatibility getuid/euid
+		 * value is only a sentinel and must never grant privileges. */
+		return !Platform.isWindows() && Platform.euid() == 0;
+	}
+
+	class string hostname() { return PlatformProvider.hostname(); }
+
+	class int setUmask(int mask) { return PlatformProvider.setUmask(mask); }
+
+	class bool disableCoreDumps() { return PlatformProvider.disableCoreDumps(); }
+
+	class bool setEnv(string name, string value, bool overwrite = true) { return Environment.set(name, value, overwrite); }
+
+	class bool unsetEnv(string name) { return Environment.unset(name); }
+
+	/* The process working directory, or "" when it cannot be read. */
+	class string currentDirectory() { return PlatformProvider.currentDirectory(); }
+
+	/* The invoked program name or executable path, or "" when unavailable. */
+	class string programName() { return PlatformProvider.programName(); }
+}
+
+class Environment {
+	class string get(string name, string fallback) {
+		if (name == null) { return fallback; }
+		char* value = getenv(name);
+		if (value == NULL || value[0] == '\0') { return fallback; }
+		return Strings.copy(value);
+	}
+
+	class bool has(string name) {
+		if (name == null) { return false; }
+		char* value = getenv(name);
+		return value != NULL && value[0] != '\0';
+	}
+
+	class bool set(string name, string value, bool overwrite = true) {
+		if (name == null || name.isEmpty() || name.contains("=")) { return false; }
+		return PlatformProvider.setEnv(name, value == null ? "" : value, overwrite);
+	}
+
+	class bool unset(string name) {
+		if (name == null || name.isEmpty() || name.contains("=")) { return false; }
+		return PlatformProvider.unsetEnv(name);
+	}
+}

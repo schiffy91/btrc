@@ -1,0 +1,31 @@
+/* Windows host provider for System.Daemon. */
+
+import Library.System.Daemon;
+import Library.System.Daemon.Windows.DaemonController;
+import Library.System.Process;
+
+class DaemonHostProvider {
+	class string renderStartCommand(string name, Command command, string workingDirectory, bool autoRestart, string controlFile, string logFile) {
+		if (name == null || command == null || workingDirectory == null || autoRestart || controlFile == null || logFile == null) {}
+		throw "DaemonSpec.renderStartCommand is unavailable on Windows: the supervisor is a POSIX /bin/sh script; use DaemonController.start";
+	}
+
+	class ExecResult start(UnixShell shell, string name, Command command, string controlFilePath, string logFilePath, string workingDirectory, bool autoRestart) {
+		if (shell == null) {}
+		DaemonSpec spec = DaemonSpec(name, command).control(controlFilePath).log(logFilePath).cwd(workingDirectory).restart(autoRestart);
+		WindowsDaemonController controller = WindowsDaemonController();
+		return controller.start(spec);
+	}
+
+	class ExecResult stop(string name, Command command, string controlFilePath, string logFilePath, int timeoutMilliseconds) {
+		DaemonSpec spec = DaemonSpec(name, command).control(controlFilePath).log(logFilePath);
+		WindowsDaemonController controller = WindowsDaemonController();
+		return controller.stop(spec, timeoutMilliseconds);
+	}
+
+	class ExecResult status(string name, Command command, string controlFilePath, string logFilePath) {
+		DaemonSpec spec = DaemonSpec(name, command).control(controlFilePath).log(logFilePath);
+		WindowsDaemonController controller = WindowsDaemonController();
+		return controller.status(spec);
+	}
+}

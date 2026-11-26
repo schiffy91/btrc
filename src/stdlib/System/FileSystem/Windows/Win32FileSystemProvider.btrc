@@ -1,0 +1,1186 @@
+/* Windows Win32 host provider for System.FileSystem. */
+
+import Library.Core.Bytes;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem.FileSystemTypes;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
+
+enum class NativeFileOpen {
+	Ok(NativeFileState state, FileSnapshot openedSnapshot),
+	Err(FileSystemError error)
+}
+
+enum class NativeDirOpen {
+	Ok(NativeDirectoryState state, FileSnapshot openedSnapshot),
+	Err(FileSystemError error)
+}
+
+enum class NativeDirectoryNext {
+	Entry(string name, string path, FileSnapshot snapshot),
+	Done,
+	Err(FileSystemError error)
+}
+
+enum class NativeTempDirOpen {
+	Ok(string path, NativeDirectoryState state, FileSnapshot openedSnapshot),
+	Err(FileSystemError error)
+}
+
+enum class NativePrivateDirOpen {
+	Ok(NativePrivateDirectoryState state),
+	Err(FileSystemError error)
+}
+
+enum class NativeLeaseOpen {
+	Ok(int generation, string lockName),
+	Err(FileSystemError error)
+}
+
+enum class NativeLockOpen {
+	Ok(NativeAdvisoryLockState state, FileSnapshot identity),
+	Err(FileSystemError error)
+}
+
+enum class NativeAppDirResolve {
+	Ok(string localData, string roamingData, string cacheRoot),
+	Err(FileSystemError error)
+}
+
+class NativeFileState {
+	public void* handle;
+
+	public NativeFileState(void* handle) { this.handle = handle; }
+
+	public bool isOpen() { return this.handle != null; }
+}
+
+class NativeDirectoryState {
+	public void* handle;
+	public void* cursor;
+	public long long generation;
+
+	public NativeDirectoryState(void* handle) {
+		this.handle = handle;
+		this.cursor = null;
+		this.generation = 0LL;
+	}
+
+	public bool isOpen() { return this.handle != null; }
+}
+
+class NativePrivateDirectoryState {
+	public void* handle;
+	public void* leaseDirectory;
+	public void* leaseLock;
+	public int leaseGeneration;
+	public string leaseName;
+
+	public NativePrivateDirectoryState(void* handle) {
+		this.handle = handle;
+		this.leaseDirectory = null;
+		this.leaseLock = null;
+		this.leaseGeneration = 0;
+		this.leaseName = "";
+	}
+
+	public bool isOpen() { return this.handle != null; }
+}
+
+class NativeAdvisoryLockState {
+	public void* handle;
+
+	public NativeAdvisoryLockState(void* handle) { this.handle = handle; }
+
+	public bool isOpen() { return this.handle != null; }
+}
+
+class NativeDirCursor {
+	private void* dirHandle;
+	private void* cursor;
+	private string currentName;
+	private bool hasCurrent;
+	private bool didFail;
+	private bool closed;
+
+	public NativeDirCursor(string path) {
+		this.dirHandle = null;
+		this.cursor = null;
+		this.currentName = "";
+		this.hasCurrent = false;
+		this.didFail = false;
+		this.closed = true;
+		if (path == null || path.isEmpty()) {
+			this.didFail = true;
+			return;
+		}
+		void* handle = null;
+		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_LIST, 0, null, &handle);
+		if (status != 0 || handle == null) {
+			this.didFail = true;
+			return;
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		if (btrcWinDescribeHandle(handle, fields) != 0 || (int)fields[BTRC_WIN_FIELD_KIND] != BTRC_WIN_KIND_DIRECTORY) {
+			btrcWinClose(handle);
+			this.didFail = true;
+			return;
+		}
+		void* cursorHandle = btrcWinDirectoryOpen(handle);
+		if (cursorHandle == null) {
+			btrcWinClose(handle);
+			this.didFail = true;
+			return;
+		}
+		this.dirHandle = handle;
+		this.cursor = cursorHandle;
+		this.closed = false;
+		this.advance();
+	}
+
+	private void advance() {
+		this.hasCurrent = false;
+		this.currentName = "";
+		if (this.cursor == null) { return; }
+		while (true) {
+			char* rawName = null;
+			int status = btrcWinDirectoryNext(this.cursor, &rawName);
+			if (status == ERROR_NO_MORE_FILES) {
+				return;
+			}
+			if (status != 0 || rawName == null) {
+				this.didFail = true;
+				return;
+			}
+			string entryName = Strings.copy(rawName);
+			btrcWinFree(rawName);
+			if (entryName == "." || entryName == "..") {
+				continue;
+			}
+			this.currentName = entryName;
+			this.hasCurrent = true;
+			return;
+		}
+	}
+
+	public bool ok() { return this.hasCurrent && !this.didFail; }
+
+	public bool failed() { return this.didFail; }
+
+	public string name() { return this.currentName; }
+
+	public bool next() {
+		if (this.didFail || !this.hasCurrent) { return false; }
+		this.advance();
+		return this.hasCurrent;
+	}
+
+	public bool close() {
+		if (this.closed) { return true; }
+		this.closed = true;
+		this.hasCurrent = false;
+		if (this.cursor != null) {
+			btrcWinDirectoryClose(this.cursor);
+			this.cursor = null;
+		}
+		if (this.dirHandle != null) {
+			btrcWinClose(this.dirHandle);
+			this.dirHandle = null;
+		}
+		return true;
+	}
+
+	public void __del__() { this.close(); }
+}
+
+class FileSystemHostProvider {
+	class FileSystemError resourceExhausted(string operation, string path, string message) { return FileSystemError(FS_RESOURCE_EXHAUSTED, operation, path, ERROR_NOT_ENOUGH_MEMORY, message); }
+
+	class FileSystemError ioError(string operation, string path, string message) { return FileSystemError(FS_IO, operation, path, ERROR_GEN_FAILURE, message); }
+
+	class string winMessageText(int nativeCode) {
+		char* raw = btrcWinMessage(nativeCode);
+		if (raw == null) { return "Windows filesystem error"; }
+		string copied = Strings.copy(raw);
+		free(raw);
+		return copied;
+	}
+
+	class FileSystemError errorFromNative(string operation, string path, int nativeCode) {
+		if (nativeCode == BTRC_WIN_STATUS_INVALID) { return FileSystemError.invalid(operation, path); }
+		if (nativeCode == BTRC_WIN_STATUS_UNSUPPORTED) { return FileSystemError.unsupported(operation, path); }
+		if (nativeCode == BTRC_WIN_STATUS_WRONG_TYPE) { return FileSystemError.wrongType(operation, path); }
+		string message = FileSystemHostProvider.winMessageText(nativeCode);
+		if (nativeCode == ERROR_FILE_NOT_FOUND || nativeCode == ERROR_PATH_NOT_FOUND) {
+			return FileSystemError(FS_NOT_FOUND, operation, path, nativeCode, message);
+		}
+		if (nativeCode == ERROR_ACCESS_DENIED || nativeCode == ERROR_PRIVILEGE_NOT_HELD) {
+			return FileSystemError(FS_ACCESS_DENIED, operation, path, nativeCode, message);
+		}
+		if (nativeCode == ERROR_SHARING_VIOLATION || nativeCode == ERROR_LOCK_VIOLATION) {
+			return FileSystemError(FS_ACCESS_DENIED, operation, path, nativeCode, message);
+		}
+		if (nativeCode == ERROR_DIRECTORY) {
+			return FileSystemError(FS_WRONG_TYPE, operation, path, nativeCode, message);
+		}
+		if (nativeCode == ERROR_INVALID_NAME || nativeCode == ERROR_BAD_PATHNAME || nativeCode == ERROR_INVALID_PARAMETER || nativeCode == ERROR_FILENAME_EXCED_RANGE) {
+			return FileSystemError(FS_INVALID_ARGUMENT, operation, path, nativeCode, message);
+		}
+		if (nativeCode == ERROR_NOT_ENOUGH_MEMORY || nativeCode == ERROR_OUTOFMEMORY || nativeCode == ERROR_TOO_MANY_OPEN_FILES) {
+			return FileSystemError(FS_RESOURCE_EXHAUSTED, operation, path, nativeCode, message);
+		}
+		if (nativeCode == ERROR_NOT_SUPPORTED || nativeCode == ERROR_CALL_NOT_IMPLEMENTED) {
+			return FileSystemError(FS_UNSUPPORTED, operation, path, nativeCode, message);
+		}
+		return FileSystemError(FS_IO, operation, path, nativeCode, message);
+	}
+
+	class FileSnapshotResult describeFields(void* handle, string operation, string path, long long* fields) {
+		for (int i = 0; i < BTRC_WIN_FIELD_COUNT; i++) { fields[i] = 0LL; }
+		int status = btrcWinDescribeHandle(handle, fields);
+		if (status != 0) {
+			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative(operation, path, status));
+		}
+		if (fields[BTRC_WIN_FIELD_FILE_ID_HIGH] != 0LL) {
+			return FileSnapshotResult.Err(FileSystemError.unsupported(operation, path));
+		}
+		if (fields[BTRC_WIN_FIELD_DELETE_PENDING] != 0LL) {
+			return FileSnapshotResult.Err(FileSystemError(FS_NOT_FOUND, operation, path, ERROR_FILE_NOT_FOUND, "target file is marked for deletion"));
+		}
+		return FileSnapshotResult.Ok(FileSnapshot.fromFields(fields));
+	}
+
+	class bool validComponentName(string name) { return name != null && !name.isEmpty() && btrcWinValidComponent(name) != 0; }
+
+	class string joinWindowsPath(string basePath, string name) {
+		if (basePath.endsWith("/") || basePath.endsWith("\\")) { return basePath + name; }
+		return basePath + "\\" + name;
+	}
+
+	class FileSnapshotResult inspectExact(string path) {
+		if (path == null || path.isEmpty()) {
+			return FileSnapshotResult.Err(FileSystemError.invalid("inspect path", path));
+		}
+		void* handle = null;
+		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_INSPECT, 0, null, &handle);
+		if (status != 0) {
+			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("inspect path", path, status));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "inspect path", path, fields);
+		btrcWinClose(handle);
+		return described;
+	}
+
+	class NativeFileOpen openFileExact(string path) {
+		if (path == null || path.isEmpty()) {
+			return NativeFileOpen.Err(FileSystemError.invalid("open exact file", path));
+		}
+		void* handle = null;
+		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_READ, 0, null, &handle);
+		if (status != 0) {
+			return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("open exact file", path, status));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "open exact file", path, fields);
+		if (described.tag == FileSnapshotResult.Err) {
+			btrcWinClose(handle);
+			return NativeFileOpen.Err(described.data.Err.error);
+		}
+		FileSnapshot snapshot = described.data.Ok.snapshot;
+		if (snapshot.kind() == FILE_SYMLINK) {
+			btrcWinClose(handle);
+			return NativeFileOpen.Err(FileSystemError.symlink("open exact file", path));
+		}
+		if (snapshot.kind() != FILE_REGULAR) {
+			btrcWinClose(handle);
+			return NativeFileOpen.Err(FileSystemError.wrongType("open exact file", path));
+		}
+		return NativeFileOpen.Ok(NativeFileState(handle), snapshot);
+	}
+
+	class FileSnapshotResult snapshotFile(NativeFileState state, string path) {
+		if (!state.isOpen()) {
+			return FileSnapshotResult.Err(FileSystemError.closed("inspect open file", path));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "inspect open file", path, fields);
+		if (described.tag == FileSnapshotResult.Err) { return described; }
+		if (described.data.Ok.snapshot.kind() != FILE_REGULAR) {
+			return FileSnapshotResult.Err(FileSystemError.wrongType("inspect open file", path));
+		}
+		return described;
+	}
+
+	class FileReadResult readFileAt(NativeFileState state, string path, long long offset, int maximumBytes) {
+		if (!state.isOpen()) {
+			return FileReadResult.Failed(FileSystemError.closed("read file", path));
+		}
+		if (offset < 0LL || maximumBytes < 0) {
+			return FileReadResult.Failed(FileSystemError.invalid("read file", path));
+		}
+		if (maximumBytes == 0) {
+			return FileReadResult.End();
+		}
+		char* raw = (char*)malloc((size_t)maximumBytes);
+		if (raw == null) {
+			return FileReadResult.Failed(FileSystemHostProvider.resourceExhausted("read file", path, "out of memory reading file chunk"));
+		}
+		int received = 0;
+		int status = btrcWinReadAt(state.handle, offset, raw, maximumBytes, &received);
+		if (status != 0) {
+			free(raw);
+			return FileReadResult.Failed(FileSystemHostProvider.errorFromNative("read file", path, status));
+		}
+		if (received == 0) {
+			free(raw);
+			return FileReadResult.End();
+		}
+		Bytes buffer = Bytes();
+		buffer.appendRaw(raw, received);
+		free(raw);
+		return FileReadResult.Data(buffer);
+	}
+
+	class FileSystemCloseResult closeFile(NativeFileState state, string path) {
+		if (!state.isOpen()) { return FileSystemCloseResult.AlreadyClosed(); }
+		void* handle = state.handle;
+		state.handle = null;
+		int status = btrcWinClose(handle);
+		if (status != 0) {
+			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("close file", path, status));
+		}
+		return FileSystemCloseResult.Closed();
+	}
+
+	class NativeDirOpen openDirectoryExact(string path) {
+		if (path == null || path.isEmpty()) {
+			return NativeDirOpen.Err(FileSystemError.invalid("open directory", path));
+		}
+		void* handle = null;
+		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_LIST, 0, null, &handle);
+		if (status != 0) {
+			return NativeDirOpen.Err(FileSystemHostProvider.errorFromNative("open directory", path, status));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "open directory", path, fields);
+		if (described.tag == FileSnapshotResult.Err) {
+			btrcWinClose(handle);
+			return NativeDirOpen.Err(described.data.Err.error);
+		}
+		FileSnapshot snapshot = described.data.Ok.snapshot;
+		if (snapshot.kind() == FILE_SYMLINK) {
+			btrcWinClose(handle);
+			return NativeDirOpen.Err(FileSystemError.symlink("open directory", path));
+		}
+		if (snapshot.kind() != FILE_DIRECTORY) {
+			btrcWinClose(handle);
+			return NativeDirOpen.Err(FileSystemError.wrongType("open directory", path));
+		}
+		void* cursor = btrcWinDirectoryOpen(handle);
+		if (cursor == null) {
+			btrcWinClose(handle);
+			return NativeDirOpen.Err(FileSystemHostProvider.resourceExhausted("open directory", path, "could not allocate directory enumeration cursor"));
+		}
+		NativeDirectoryState state = NativeDirectoryState(handle);
+		state.cursor = cursor;
+		return NativeDirOpen.Ok(state, snapshot);
+	}
+
+	class FileSnapshotResult snapshotDirectory(NativeDirectoryState state, string path) {
+		if (!state.isOpen()) {
+			return FileSnapshotResult.Err(FileSystemError.closed("inspect open directory", path));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "inspect open directory", path, fields);
+		if (described.tag == FileSnapshotResult.Err) { return described; }
+		if (described.data.Ok.snapshot.kind() != FILE_DIRECTORY) {
+			return FileSnapshotResult.Err(FileSystemError.wrongType("inspect open directory", path));
+		}
+		return described;
+	}
+
+	class NativeDirectoryNext nextDirectoryEntry(NativeDirectoryState state, string path) {
+		if (!state.isOpen() || state.cursor == null) {
+			return NativeDirectoryNext.Err(FileSystemError.closed("read directory entry", path));
+		}
+		while (true) {
+			char* rawName = null;
+			int status = btrcWinDirectoryNext(state.cursor, &rawName);
+			if (status == ERROR_NO_MORE_FILES) {
+				return NativeDirectoryNext.Done();
+			}
+			if (status != 0 || rawName == null) {
+				return NativeDirectoryNext.Err(FileSystemHostProvider.errorFromNative("read directory entry", path, status));
+			}
+			string entryName = Strings.copy(rawName);
+			btrcWinFree(rawName);
+			if (entryName == "." || entryName == "..") { continue; }
+			if (!FileSystemHostProvider.validComponentName(entryName)) {
+				return NativeDirectoryNext.Err(FileSystemError.invalid("read directory entry", path));
+			}
+			string childPath = FileSystemHostProvider.joinWindowsPath(path, entryName);
+			void* childHandle = null;
+			int openStatus = btrcWinOpenAt(state.handle, entryName, BTRC_WIN_PURPOSE_INSPECT, 0, BTRC_WIN_SHAPE_ANY, null, &childHandle);
+			if (openStatus != 0) {
+				if (openStatus == ERROR_FILE_NOT_FOUND || openStatus == ERROR_PATH_NOT_FOUND) { continue; }
+				return NativeDirectoryNext.Err(FileSystemHostProvider.errorFromNative("inspect directory entry", childPath, openStatus));
+			}
+			long long fields[BTRC_WIN_FIELD_COUNT];
+			FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "inspect directory entry", childPath, fields);
+			btrcWinClose(childHandle);
+			if (described.tag == FileSnapshotResult.Err) {
+				if (described.data.Err.error.kind() == FS_NOT_FOUND) { continue; }
+				return NativeDirectoryNext.Err(described.data.Err.error);
+			}
+			return NativeDirectoryNext.Entry(entryName, childPath, described.data.Ok.snapshot);
+		}
+	}
+
+	class FileSnapshotResult inspectDirectoryEntry(NativeDirectoryState state, string entryName, string entryPath, FileSnapshot expected) {
+		if (!state.isOpen()) {
+			return FileSnapshotResult.Err(FileSystemError.closed("inspect directory entry", entryPath));
+		}
+		if (!FileSystemHostProvider.validComponentName(entryName)) {
+			return FileSnapshotResult.Err(FileSystemError.invalid("inspect directory entry", entryPath));
+		}
+		void* childHandle = null;
+		int status = btrcWinOpenAt(state.handle, entryName, BTRC_WIN_PURPOSE_INSPECT, 0, BTRC_WIN_SHAPE_ANY, null, &childHandle);
+		if (status != 0) {
+			if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) {
+				return FileSnapshotResult.Err(FileSystemError.changed("inspect directory entry", entryPath, status));
+			}
+			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("inspect directory entry", entryPath, status));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "inspect directory entry", entryPath, fields);
+		btrcWinClose(childHandle);
+		if (described.tag == FileSnapshotResult.Err) { return described; }
+		if (!described.data.Ok.snapshot.sameVersion(expected)) {
+			return FileSnapshotResult.Err(FileSystemError.changed("inspect directory entry", entryPath));
+		}
+		return described;
+	}
+
+	class NativeFileOpen openDirectoryChildFile(NativeDirectoryState state, string entryName, string entryPath, FileSnapshot expected) {
+		if (!state.isOpen()) {
+			return NativeFileOpen.Err(FileSystemError.closed("open directory file", entryPath));
+		}
+		if (expected.kind() != FILE_REGULAR) {
+			return NativeFileOpen.Err(expected.kind() == FILE_SYMLINK ? FileSystemError.symlink("open directory file", entryPath) : FileSystemError.wrongType("open directory file", entryPath));
+		}
+		void* childHandle = null;
+		int status = btrcWinOpenAt(state.handle, entryName, BTRC_WIN_PURPOSE_READ, 0, BTRC_WIN_SHAPE_FILE, null, &childHandle);
+		if (status != 0) {
+			return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("open directory file", entryPath, status).asChange("open directory file", entryPath));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "open directory file", entryPath, fields);
+		if (described.tag == FileSnapshotResult.Err) {
+			btrcWinClose(childHandle);
+			return NativeFileOpen.Err(described.data.Err.error.asChange("open directory file", entryPath));
+		}
+		FileSnapshot snapshot = described.data.Ok.snapshot;
+		if (snapshot.kind() == FILE_SYMLINK) {
+			btrcWinClose(childHandle);
+			return NativeFileOpen.Err(FileSystemError.symlink("open directory file", entryPath));
+		}
+		if (snapshot.kind() != FILE_REGULAR) {
+			btrcWinClose(childHandle);
+			return NativeFileOpen.Err(FileSystemError.wrongType("open directory file", entryPath));
+		}
+		if (!snapshot.sameVersion(expected)) {
+			btrcWinClose(childHandle);
+			return NativeFileOpen.Err(FileSystemError.changed("open directory file", entryPath));
+		}
+		return NativeFileOpen.Ok(NativeFileState(childHandle), snapshot);
+	}
+
+	class NativeDirOpen openDirectoryChildDirectory(NativeDirectoryState state, string entryName, string entryPath, FileSnapshot expected) {
+		if (!state.isOpen()) {
+			return NativeDirOpen.Err(FileSystemError.closed("open child directory", entryPath));
+		}
+		if (expected.kind() != FILE_DIRECTORY) {
+			return NativeDirOpen.Err(expected.kind() == FILE_SYMLINK ? FileSystemError.symlink("open child directory", entryPath) : FileSystemError.wrongType("open child directory", entryPath));
+		}
+		void* childHandle = null;
+		int status = btrcWinOpenAt(state.handle, entryName, BTRC_WIN_PURPOSE_LIST, 0, BTRC_WIN_SHAPE_DIRECTORY, null, &childHandle);
+		if (status != 0) {
+			return NativeDirOpen.Err(FileSystemHostProvider.errorFromNative("open child directory", entryPath, status).asChange("open child directory", entryPath));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "open child directory", entryPath, fields);
+		if (described.tag == FileSnapshotResult.Err) {
+			btrcWinClose(childHandle);
+			return NativeDirOpen.Err(described.data.Err.error.asChange("open child directory", entryPath));
+		}
+		FileSnapshot snapshot = described.data.Ok.snapshot;
+		if (snapshot.kind() == FILE_SYMLINK) {
+			btrcWinClose(childHandle);
+			return NativeDirOpen.Err(FileSystemError.symlink("open child directory", entryPath));
+		}
+		if (snapshot.kind() != FILE_DIRECTORY) {
+			btrcWinClose(childHandle);
+			return NativeDirOpen.Err(FileSystemError.wrongType("open child directory", entryPath));
+		}
+		if (!snapshot.sameVersion(expected)) {
+			btrcWinClose(childHandle);
+			return NativeDirOpen.Err(FileSystemError.changed("open child directory", entryPath));
+		}
+		void* cursor = btrcWinDirectoryOpen(childHandle);
+		if (cursor == null) {
+			btrcWinClose(childHandle);
+			return NativeDirOpen.Err(FileSystemHostProvider.resourceExhausted("open child directory", entryPath, "could not allocate directory enumeration cursor"));
+		}
+		NativeDirectoryState childState = NativeDirectoryState(childHandle);
+		childState.cursor = cursor;
+		return NativeDirOpen.Ok(childState, snapshot);
+	}
+
+	class FileSystemCloseResult closeDirectory(NativeDirectoryState state, string path) {
+		if (!state.isOpen()) { return FileSystemCloseResult.AlreadyClosed(); }
+		void* cursor = state.cursor;
+		void* handle = state.handle;
+		state.cursor = null;
+		state.handle = null;
+		if (cursor != null) { btrcWinDirectoryClose(cursor); }
+		int status = btrcWinClose(handle);
+		if (status != 0) {
+			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("close directory", path, status));
+		}
+		return FileSystemCloseResult.Closed();
+	}
+
+	class bool validTemporaryPrefix(string prefix) { return prefix != null && !prefix.isEmpty() && prefix != "." && prefix != ".." && !prefix.contains("/") && !prefix.contains("\\") && !prefix.contains(":"); }
+
+	class string reserveTemporaryDir(string prefix) {
+		if (!FileSystemHostProvider.validTemporaryPrefix(prefix)) { return ""; }
+		char* rawRoot = null;
+		if (btrcWinTemporaryRoot(&rawRoot) != 0 || rawRoot == null) {
+			if (rawRoot != null) { btrcWinFree(rawRoot); }
+			return "";
+		}
+		string root = Strings.copy(rawRoot);
+		btrcWinFree(rawRoot);
+		string templatePath = (root.endsWith("/") || root.endsWith("\\")) ? (root + prefix + ".XXXXXX") : (root + "\\" + prefix + ".XXXXXX");
+		char* rawReserved = null;
+		int status = btrcWinReserveTemporaryDirectory(templatePath, &rawReserved);
+		if (status != 0 || rawReserved == null) {
+			if (rawReserved != null) { btrcWinFree(rawReserved); }
+			return "";
+		}
+		string reserved = Strings.copy(rawReserved);
+		btrcWinFree(rawReserved);
+		return reserved;
+	}
+
+	class NativeTempDirOpen createTemporaryDirectory(string prefix) {
+		if (!FileSystemHostProvider.validTemporaryPrefix(prefix)) {
+			return NativeTempDirOpen.Err(FileSystemError.invalid("create temporary directory", prefix));
+		}
+		string path = FileSystemHostProvider.reserveTemporaryDir(prefix);
+		if (path.isEmpty()) {
+			return NativeTempDirOpen.Err(FileSystemError(FS_IO, "create temporary directory", prefix, ERROR_GEN_FAILURE, "could not create temporary directory"));
+		}
+		NativeDirOpen opened = FileSystemHostProvider.openDirectoryExact(path);
+		if (opened.tag == NativeDirOpen.Err) {
+			btrcWinRemoveRecursivePath(path);
+			return NativeTempDirOpen.Err(opened.data.Err.error);
+		}
+		return NativeTempDirOpen.Ok(path, opened.data.Ok.state, opened.data.Ok.openedSnapshot);
+	}
+
+	class FileSystemCloseResult closeTemporaryDirectory(string path, NativeDirectoryState lease, FileSnapshot openedSnapshot) {
+		FileSystemCloseResult closedLease = FileSystemHostProvider.closeDirectory(lease, path);
+		if (closedLease.tag == FileSystemCloseResult.Failed) { return closedLease; }
+		void* handle = null;
+		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_INSPECT, 0, null, &handle);
+		if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) {
+			return FileSystemCloseResult.Closed();
+		}
+		if (status != 0) {
+			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("remove temporary directory", path, status));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "remove temporary directory", path, fields);
+		btrcWinClose(handle);
+		if (described.tag == FileSnapshotResult.Err) {
+			if (described.data.Err.error.kind() == FS_NOT_FOUND) { return FileSystemCloseResult.Closed(); }
+			return FileSystemCloseResult.Failed(described.data.Err.error);
+		}
+		FileSnapshot current = described.data.Ok.snapshot;
+		if (current.kind() != FILE_DIRECTORY || !current.sameObject(openedSnapshot)) {
+			return FileSystemCloseResult.Failed(FileSystemError.changed("remove temporary directory", path));
+		}
+		if (btrcWinRemoveRecursivePath(path) != 0) {
+			return FileSystemCloseResult.Failed(FileSystemError(FS_IO, "remove temporary directory", path, ERROR_GEN_FAILURE, "could not remove temporary directory"));
+		}
+		return FileSystemCloseResult.Closed();
+	}
+
+	class NativePrivateDirOpen openLeafWin(void* parent, string component, string fullPath, bool closeParent) {
+		void* descriptor = null;
+		int dStatus = btrcWinPrivateDescriptor(1, &descriptor);
+		if (dStatus != 0) {
+			if (closeParent && parent != null) { btrcWinClose(parent); }
+			return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", fullPath, dStatus));
+		}
+		void* child = null;
+		int cStatus = btrcWinOpenAt(parent, component, BTRC_WIN_PURPOSE_PRIVATE_DIRECTORY, 1, BTRC_WIN_SHAPE_DIRECTORY, descriptor, &child);
+		if (cStatus == ERROR_ALREADY_EXISTS || cStatus == ERROR_FILE_EXISTS) {
+			cStatus = btrcWinOpenAt(parent, component, BTRC_WIN_PURPOSE_PRIVATE_DIRECTORY, 0, BTRC_WIN_SHAPE_DIRECTORY, null, &child);
+		}
+		btrcWinFree(descriptor);
+		if (closeParent && parent != null) { btrcWinClose(parent); }
+		if (cStatus != 0) {
+			return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", fullPath, cStatus));
+		}
+		int pStatus = btrcWinCheckPrivate(child, 1);
+		if (pStatus != 0) {
+			btrcWinClose(child);
+			return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", fullPath, pStatus));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(child, "open private directory", fullPath, fields);
+		if (described.tag == FileSnapshotResult.Err) {
+			btrcWinClose(child);
+			return NativePrivateDirOpen.Err(described.data.Err.error);
+		}
+		if (described.data.Ok.snapshot.kind() != FILE_DIRECTORY) {
+			btrcWinClose(child);
+			return NativePrivateDirOpen.Err(FileSystemError.wrongType("open private directory", fullPath));
+		}
+		return NativePrivateDirOpen.Ok(NativePrivateDirectoryState(child));
+	}
+
+	class NativePrivateDirOpen openPrivateDirectory(string absolutePath) {
+		if (absolutePath == null || absolutePath.isEmpty()) {
+			return NativePrivateDirOpen.Err(FileSystemError.invalid("open private directory", absolutePath));
+		}
+		void* current = null;
+		int consumed = 0;
+		int rootStatus = btrcWinOpenRoot(absolutePath, &current, &consumed);
+		if (rootStatus != 0 || current == null) {
+			return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", absolutePath, rootStatus));
+		}
+		Vector<string> components = [];
+		string tail = consumed < absolutePath.length ? absolutePath.substring(consumed, absolutePath.length - consumed) : "";
+		int start = 0;
+		while (start < tail.length) {
+			while (start < tail.length && (tail[start] == '\\' || tail[start] == '/')) { start++; }
+			if (start >= tail.length) { break; }
+			int end = start;
+			while (end < tail.length && tail[end] != '\\' && tail[end] != '/') { end++; }
+			string part = tail.substring(start, end - start);
+			if (!FileSystemHostProvider.validComponentName(part)) {
+				btrcWinClose(current);
+				return NativePrivateDirOpen.Err(FileSystemError.invalid("open private directory", absolutePath));
+			}
+			components.push(part);
+			start = end + 1;
+		}
+		if (components.isEmpty()) {
+			int pStatus = btrcWinCheckPrivate(current, 0);
+			if (pStatus != 0) {
+				btrcWinClose(current);
+				return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", absolutePath, pStatus));
+			}
+			long long fields[BTRC_WIN_FIELD_COUNT];
+			FileSnapshotResult described = FileSystemHostProvider.describeFields(current, "open private directory", absolutePath, fields);
+			if (described.tag == FileSnapshotResult.Err) {
+				btrcWinClose(current);
+				return NativePrivateDirOpen.Err(described.data.Err.error);
+			}
+			return NativePrivateDirOpen.Ok(NativePrivateDirectoryState(current));
+		}
+		for (int i = 0; i < components.length - 1; i++) {
+			string part = components[i];
+			void* next = null;
+			int status = btrcWinOpenAt(current, part, BTRC_WIN_PURPOSE_PRIVATE_DIRECTORY, 0, BTRC_WIN_SHAPE_DIRECTORY, null, &next);
+			if (status == ERROR_ACCESS_DENIED) {
+				status = btrcWinOpenAt(current, part, BTRC_WIN_PURPOSE_LIST, 0, BTRC_WIN_SHAPE_DIRECTORY, null, &next);
+			}
+			btrcWinClose(current);
+			if (status != 0 || next == null) {
+				return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory ancestor", absolutePath, status));
+			}
+			current = next;
+		}
+		string leaf = components[components.length - 1];
+		return FileSystemHostProvider.openLeafWin(current, leaf, absolutePath, true);
+	}
+
+	class NativePrivateDirOpen openChildPrivateDirectory(NativePrivateDirectoryState state, string basePath, string name) {
+		string childPath = FileSystemHostProvider.joinWindowsPath(basePath, name == null ? "" : name);
+		if (!FileSystemHostProvider.validComponentName(name)) {
+			return NativePrivateDirOpen.Err(FileSystemError.invalid("open private directory", childPath));
+		}
+		if (!state.isOpen()) {
+			return NativePrivateDirOpen.Err(FileSystemError.closed("open private directory", childPath));
+		}
+		return FileSystemHostProvider.openLeafWin(state.handle, name, childPath, false);
+	}
+
+	class FileSnapshotResult validatePrivateDirectoryPath(NativePrivateDirectoryState state, string path) {
+		if (!state.isOpen()) {
+			return FileSnapshotResult.Err(FileSystemError.closed("validate private directory", path));
+		}
+		int pStatus = btrcWinCheckPrivate(state.handle, 1);
+		if (pStatus != 0) {
+			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("validate private directory", path, pStatus));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "validate private directory", path, fields);
+		if (described.tag == FileSnapshotResult.Err) { return described; }
+		FileSnapshotResult pathSnap = FileSystemHostProvider.inspectExact(path);
+		if (pathSnap.tag == FileSnapshotResult.Err) { return pathSnap; }
+		if (!described.data.Ok.snapshot.sameObject(pathSnap.data.Ok.snapshot)) {
+			return FileSnapshotResult.Err(FileSystemError.changed("validate private directory", path));
+		}
+		return described;
+	}
+
+	class bool validDataChildNameForLease(string childName, string lockName) { return FileSystemHostProvider.validComponentName(childName) && lockName != null && btrcWinSameName(childName, lockName) == 0; }
+
+	class NativeLeaseOpen acquireExclusiveLease(NativePrivateDirectoryState state, string basePath, string childName, bool wait) {
+		if (!state.isOpen()) {
+			return NativeLeaseOpen.Err(FileSystemError.closed("acquire exclusive file lease", basePath));
+		}
+		if (!FileSystemHostProvider.validComponentName(childName)) {
+			return NativeLeaseOpen.Err(FileSystemError.invalid("acquire exclusive file lease", basePath));
+		}
+		void* duplicateHandle = null;
+		int dupStatus = btrcWinDuplicate(state.handle, &duplicateHandle);
+		if (dupStatus != 0 || duplicateHandle == null) {
+			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", basePath, dupStatus));
+		}
+		int pStatus = btrcWinCheckPrivate(duplicateHandle, 1);
+		if (pStatus != 0) {
+			btrcWinClose(duplicateHandle);
+			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", basePath, pStatus));
+		}
+		string lockName = childName + ".lock";
+		string lockPath = FileSystemHostProvider.joinWindowsPath(basePath, lockName);
+		void* descriptor = null;
+		int dStatus = btrcWinPrivateDescriptor(0, &descriptor);
+		if (dStatus != 0) {
+			btrcWinClose(duplicateHandle);
+			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", lockPath, dStatus));
+		}
+		void* lockHandle = null;
+		int openStatus = btrcWinOpenAt(duplicateHandle, lockName, BTRC_WIN_PURPOSE_LOCK, 1, BTRC_WIN_SHAPE_FILE, descriptor, &lockHandle);
+		if (openStatus == ERROR_ALREADY_EXISTS || openStatus == ERROR_FILE_EXISTS) {
+			openStatus = btrcWinOpenAt(duplicateHandle, lockName, BTRC_WIN_PURPOSE_LOCK, 0, BTRC_WIN_SHAPE_FILE, null, &lockHandle);
+		}
+		btrcWinFree(descriptor);
+		if (openStatus != 0 || lockHandle == null) {
+			btrcWinClose(duplicateHandle);
+			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", lockPath, openStatus));
+		}
+		int lpStatus = btrcWinCheckPrivate(lockHandle, 1);
+		if (lpStatus != 0) {
+			btrcWinClose(lockHandle);
+			btrcWinClose(duplicateHandle);
+			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", lockPath, lpStatus));
+		}
+		int lockStatus = btrcWinLock(lockHandle, wait ? 1 : 0);
+		if (lockStatus != 0) {
+			btrcWinClose(lockHandle);
+			btrcWinClose(duplicateHandle);
+			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", lockPath, lockStatus));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(lockHandle, "acquire exclusive file lease", lockPath, fields);
+		if (described.tag == FileSnapshotResult.Err) {
+			btrcWinUnlock(lockHandle);
+			btrcWinClose(lockHandle);
+			btrcWinClose(duplicateHandle);
+			return NativeLeaseOpen.Err(described.data.Err.error);
+		}
+		if (state.leaseLock != null) {
+			btrcWinUnlock(state.leaseLock);
+			btrcWinClose(state.leaseLock);
+			state.leaseLock = null;
+		}
+		if (state.leaseDirectory != null) {
+			btrcWinClose(state.leaseDirectory);
+			state.leaseDirectory = null;
+		}
+		state.leaseGeneration = state.leaseGeneration + 1;
+		state.leaseDirectory = duplicateHandle;
+		state.leaseLock = lockHandle;
+		state.leaseName = lockName;
+		return NativeLeaseOpen.Ok(state.leaseGeneration, lockName);
+	}
+
+	class FileSystemCloseResult closePrivateDirectory(NativePrivateDirectoryState state, string path) {
+		if (!state.isOpen()) { return FileSystemCloseResult.AlreadyClosed(); }
+		if (state.leaseLock != null) {
+			btrcWinUnlock(state.leaseLock);
+			btrcWinClose(state.leaseLock);
+			state.leaseLock = null;
+		}
+		if (state.leaseDirectory != null) {
+			btrcWinClose(state.leaseDirectory);
+			state.leaseDirectory = null;
+		}
+		void* handle = state.handle;
+		state.handle = null;
+		state.leaseGeneration = state.leaseGeneration + 1;
+		state.leaseName = "";
+		int status = btrcWinClose(handle);
+		if (status != 0) {
+			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("close private directory", path, status));
+		}
+		return FileSystemCloseResult.Closed();
+	}
+
+	class bool leaseActive(NativePrivateDirectoryState state, int generation, string lockName) { return state != null && state.leaseDirectory != null && state.leaseLock != null && state.leaseGeneration == generation && state.leaseName == lockName; }
+
+	class PrivateFileRead readRegularChildForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, int maximumBytes) {
+		string childPath = FileSystemHostProvider.joinWindowsPath(basePath, childName == null ? "" : childName);
+		if (!FileSystemHostProvider.leaseActive(state, generation, lockName)) {
+			return PrivateFileRead.Failed(FileSystemError.closed("read private file", childPath));
+		}
+		if (maximumBytes < 0 || !FileSystemHostProvider.validDataChildNameForLease(childName, lockName)) {
+			return PrivateFileRead.Failed(FileSystemError.invalid("read private file", childPath));
+		}
+		void* fileHandle = null;
+		int status = btrcWinOpenAt(state.leaseDirectory, childName, BTRC_WIN_PURPOSE_READ, 0, BTRC_WIN_SHAPE_FILE, null, &fileHandle);
+		if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) {
+			return PrivateFileRead.Missing();
+		}
+		if (status != 0 || fileHandle == null) {
+			return PrivateFileRead.Failed(FileSystemHostProvider.errorFromNative("read private file", childPath, status));
+		}
+		int pStatus = btrcWinCheckPrivate(fileHandle, 1);
+		if (pStatus != 0) {
+			btrcWinClose(fileHandle);
+			return PrivateFileRead.Failed(FileSystemHostProvider.errorFromNative("read private file", childPath, pStatus));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(fileHandle, "read private file", childPath, fields);
+		if (described.tag == FileSnapshotResult.Err) {
+			btrcWinClose(fileHandle);
+			return PrivateFileRead.Failed(described.data.Err.error);
+		}
+		FileSnapshot snap = described.data.Ok.snapshot;
+		if (snap.size() > (long long)maximumBytes) {
+			btrcWinClose(fileHandle);
+			return PrivateFileRead.Failed(FileSystemError(FS_INVALID_ARGUMENT, "read private file", childPath, ERROR_INSUFFICIENT_BUFFER, "private file exceeds configured size limit"));
+		}
+		Bytes content = Bytes();
+		if (snap.size() > 0LL) {
+			int want = (int)snap.size();
+			char* raw = (char*)malloc((size_t)want);
+			if (raw == null) {
+				btrcWinClose(fileHandle);
+				return PrivateFileRead.Failed(FileSystemHostProvider.resourceExhausted("read private file", childPath, "out of memory reading private file"));
+			}
+			int received = 0;
+			int readStatus = btrcWinReadAt(fileHandle, 0LL, raw, want, &received);
+			if (readStatus != 0 || received != want) {
+				free(raw);
+				btrcWinClose(fileHandle);
+				return PrivateFileRead.Failed(FileSystemHostProvider.errorFromNative("read private file", childPath, readStatus != 0 ? readStatus : ERROR_READ_FAULT));
+			}
+			content.appendRaw(raw, received);
+			free(raw);
+		}
+		btrcWinClose(fileHandle);
+		return PrivateFileRead.Data(content);
+	}
+
+	class DurableReplaceResult replaceRegularChildDurablyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, Bytes content) {
+		string childPath = FileSystemHostProvider.joinWindowsPath(basePath, childName == null ? "" : childName);
+		if (!FileSystemHostProvider.leaseActive(state, generation, lockName)) {
+			return DurableReplaceResult.Failed(FileSystemError.closed("replace private file", childPath));
+		}
+		if (content == null || !FileSystemHostProvider.validDataChildNameForLease(childName, lockName)) {
+			return DurableReplaceResult.Failed(FileSystemError.invalid("replace private file", childPath));
+		}
+		void* descriptor = null;
+		int dStatus = btrcWinPrivateDescriptor(0, &descriptor);
+		if (dStatus != 0) {
+			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, dStatus));
+		}
+		string tempName = f".{childName}.tmp.{btrcWinProcessId()}.{btrcWinTicks()}";
+		void* tempHandle = null;
+		int openStatus = btrcWinOpenAt(state.leaseDirectory, tempName, BTRC_WIN_PURPOSE_WRITE, 1, BTRC_WIN_SHAPE_FILE, descriptor, &tempHandle);
+		btrcWinFree(descriptor);
+		if (openStatus != 0 || tempHandle == null) {
+			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, openStatus));
+		}
+		int total = content.length;
+		char chunk[4096];
+		int offset = 0;
+		while (offset < total) {
+			int count = total - offset;
+			if (count > 4096) { count = 4096; }
+			for (int i = 0; i < count; i++) { chunk[i] = (char)content.get(offset + i); }
+			int writeStatus = btrcWinWriteAll(tempHandle, chunk, count);
+			if (writeStatus != 0) {
+				btrcWinDelete(tempHandle, 1);
+				btrcWinClose(tempHandle);
+				return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, writeStatus));
+			}
+			offset = offset + count;
+		}
+		int flushStatus = btrcWinFlush(tempHandle);
+		if (flushStatus != 0) {
+			btrcWinDelete(tempHandle, 1);
+			btrcWinClose(tempHandle);
+			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, flushStatus));
+		}
+		int renameStatus = btrcWinRenameAt(tempHandle, state.leaseDirectory, childName, 1);
+		if (renameStatus != 0) {
+			btrcWinDelete(tempHandle, 1);
+			btrcWinClose(tempHandle);
+			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, renameStatus));
+		}
+		btrcWinClose(tempHandle);
+		return DurableReplaceResult.Committed();
+	}
+
+	class DurableReplaceResult removeRegularChildDurablyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName) {
+		string childPath = FileSystemHostProvider.joinWindowsPath(basePath, childName == null ? "" : childName);
+		if (!FileSystemHostProvider.leaseActive(state, generation, lockName)) {
+			return DurableReplaceResult.Failed(FileSystemError.closed("remove private file", childPath));
+		}
+		if (!FileSystemHostProvider.validDataChildNameForLease(childName, lockName)) {
+			return DurableReplaceResult.Failed(FileSystemError.invalid("remove private file", childPath));
+		}
+		void* target = null;
+		int status = btrcWinOpenAt(state.leaseDirectory, childName, BTRC_WIN_PURPOSE_REMOVE, 0, BTRC_WIN_SHAPE_FILE, null, &target);
+		if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) {
+			return DurableReplaceResult.Committed();
+		}
+		if (status != 0 || target == null) {
+			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("remove private file", childPath, status));
+		}
+		int deleteStatus = btrcWinDelete(target, 1);
+		btrcWinClose(target);
+		if (deleteStatus != 0) {
+			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("remove private file", childPath, deleteStatus));
+		}
+		return DurableReplaceResult.Committed();
+	}
+
+	class FileSnapshotResult validateLeaseFor(NativePrivateDirectoryState state, string basePath, int generation, string lockName) {
+		string lockPath = FileSystemHostProvider.joinWindowsPath(basePath, lockName);
+		if (!FileSystemHostProvider.leaseActive(state, generation, lockName)) {
+			return FileSnapshotResult.Err(FileSystemError.closed("validate private directory lease", lockPath));
+		}
+		int pStatus = btrcWinCheckPrivate(state.leaseDirectory, 1);
+		if (pStatus != 0) {
+			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("validate private directory lease", basePath, pStatus));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		return FileSystemHostProvider.describeFields(state.leaseLock, "validate private directory lease", lockPath, fields);
+	}
+
+	class FileSystemCloseResult releaseExclusiveLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName) {
+		string lockPath = FileSystemHostProvider.joinWindowsPath(basePath, lockName);
+		if (!FileSystemHostProvider.leaseActive(state, generation, lockName)) {
+			return FileSystemCloseResult.AlreadyClosed();
+		}
+		void* lockHandle = state.leaseLock;
+		void* dirHandle = state.leaseDirectory;
+		state.leaseLock = null;
+		state.leaseDirectory = null;
+		state.leaseGeneration = state.leaseGeneration + 1;
+		state.leaseName = "";
+		int uStatus = btrcWinUnlock(lockHandle);
+		int cLock = btrcWinClose(lockHandle);
+		int cDir = btrcWinClose(dirHandle);
+		if (uStatus != 0 || cLock != 0 || cDir != 0) {
+			int code = uStatus != 0 ? uStatus : (cLock != 0 ? cLock : cDir);
+			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("release exclusive file lease", lockPath, code));
+		}
+		return FileSystemCloseResult.Closed();
+	}
+
+	class NativeLockOpen acquireAdvisoryLock(string path, bool wait) {
+		if (path == null || path.isEmpty()) {
+			return NativeLockOpen.Err(FileSystemError.invalid("acquire advisory lock", path));
+		}
+		void* descriptor = null;
+		int dStatus = btrcWinPrivateDescriptor(0, &descriptor);
+		if (dStatus != 0) {
+			return NativeLockOpen.Err(FileSystemHostProvider.errorFromNative("acquire advisory lock", path, dStatus));
+		}
+		void* handle = null;
+		int openStatus = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_LOCK, 1, descriptor, &handle);
+		btrcWinFree(descriptor);
+		if (openStatus != 0 || handle == null) {
+			return NativeLockOpen.Err(FileSystemHostProvider.errorFromNative("acquire advisory lock", path, openStatus));
+		}
+		int lockStatus = btrcWinLock(handle, wait ? 1 : 0);
+		if (lockStatus != 0) {
+			btrcWinClose(handle);
+			return NativeLockOpen.Err(FileSystemHostProvider.errorFromNative("acquire advisory lock", path, lockStatus));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "acquire advisory lock", path, fields);
+		if (described.tag == FileSnapshotResult.Err) {
+			btrcWinUnlock(handle);
+			btrcWinClose(handle);
+			return NativeLockOpen.Err(described.data.Err.error);
+		}
+		return NativeLockOpen.Ok(NativeAdvisoryLockState(handle), described.data.Ok.snapshot);
+	}
+
+	class FileSnapshotResult validateAdvisoryLock(NativeAdvisoryLockState state, string path, FileSnapshot identity) {
+		if (!state.isOpen()) {
+			return FileSnapshotResult.Err(FileSystemError.closed("validate advisory lock", path));
+		}
+		long long fields[BTRC_WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "validate advisory lock", path, fields);
+		if (described.tag == FileSnapshotResult.Err) { return described; }
+		FileSnapshotResult pathSnap = FileSystemHostProvider.inspectExact(path);
+		if (pathSnap.tag == FileSnapshotResult.Err) { return pathSnap; }
+		if (!identity.sameObject(described.data.Ok.snapshot) || !identity.sameObject(pathSnap.data.Ok.snapshot)) {
+			return FileSnapshotResult.Err(FileSystemError.changed("validate advisory lock", path));
+		}
+		return pathSnap;
+	}
+
+	class FileSystemCloseResult closeAdvisoryLock(NativeAdvisoryLockState state, string path) {
+		if (!state.isOpen()) { return FileSystemCloseResult.AlreadyClosed(); }
+		void* handle = state.handle;
+		state.handle = null;
+		int uStatus = btrcWinUnlock(handle);
+		int cStatus = btrcWinClose(handle);
+		if (uStatus != 0 || cStatus != 0) {
+			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("close advisory lock", path, uStatus != 0 ? uStatus : cStatus));
+		}
+		return FileSystemCloseResult.Closed();
+	}
+
+	class bool probeStatus(string path, int* foundOut, int* modeOut, long long* sizeOut, int* uidOut, int* gidOut, long long* mtimeOut, int* errOut, int* linkFoundOut, int* linkModeOut, int* linkErrOut) { return btrcWinStatPair(path, foundOut, modeOut, sizeOut, uidOut, gidOut, mtimeOut, errOut, linkFoundOut, linkModeOut, linkErrOut) != 0; }
+
+	class bool isDirMode(int mode) { return (mode & 0xF000) == 0o040000; }
+
+	class bool isRegMode(int mode) { return (mode & 0xF000) == 0o100000; }
+
+	class bool isLinkMode(int mode) { return (mode & 0xF000) == 0o120000; }
+
+	class bool isMissingError(int err) { return err == ENOENT; }
+
+	class int invalidErrorCode() { return EINVAL; }
+
+	class int chmodPath(string path, int mode) {
+		if (path == null) { return -1; }
+		return btrcWinChmodPath(path, mode);
+	}
+
+	class int mkdirPath(string path, int mode) {
+		if (path == null) { return -1; }
+		return btrcWinMkdirPath(path, mode);
+	}
+
+	class int mkdirParentLoops(string path) {
+		int root = btrcWinRootLength(path);
+		return root > 0 ? root : 1;
+	}
+
+	class bool isPathSeparatorForPlatform(char c) { return c == '/' || c == '\\'; }
+
+	class int removeRecursivePath(string path, string parent, string name, bool isCanonicalRoot) {
+		if (parent == null || name == null) {}
+		if (isCanonicalRoot) { return -1; }
+		return btrcWinRemoveRecursivePath(path);
+	}
+
+	class int symlinkPath(string target, string linkPath) {
+		if (target == null || linkPath == null) { return -1; }
+		return btrcWinCreateSymlink(target, linkPath) == 0 ? 0 : -1;
+	}
+
+	class string readLinkPath(string path) {
+		if (path == null) { return ""; }
+		char* target = null;
+		if (btrcWinReadLink(path, &target) != 0 || target == null) { return ""; }
+		string result = Strings.copy(target);
+		btrcWinFree(target);
+		return result;
+	}
+
+	class string realPath(string path) {
+		if (path == null) { return ""; }
+		char* result = btrcWinRealPathDup(path);
+		if (result == null) { return ""; }
+		string copied = Strings.copy(result);
+		btrcWinFree(result);
+		return copied;
+	}
+
+	class int renamePath(string source, string destination) { return btrcWinRenamePath(source, destination); }
+
+	class int removeFilePath(string path) { return btrcWinUnlinkPath(path); }
+
+	class bool removeIfExistsPath(string path, bool isMissing) {
+		if (isMissing) { return true; }
+		if (btrcWinUnlinkPath(path) == 0) { return true; }
+		return errno == ENOENT;
+	}
+
+	class bool writeAtomicBytes(string path, string dir, string base, Bytes content, int mode) {
+		if (mode < 0) {}
+		int total = content.length;
+		char* raw = null;
+		if (total > 0) {
+			raw = (char*)malloc((size_t)total);
+			if (raw == null) { return false; }
+			for (int i = 0; i < total; i++) { raw[i] = (char)content.get(i); }
+		}
+		string candidate = dir.isEmpty() ? f".{base}.tmp.{btrcWinProcessId()}.{btrcWinTicks()}" : ((dir.endsWith("/") || dir.endsWith("\\")) ? f"{dir}.{base}.tmp.{btrcWinProcessId()}.{btrcWinTicks()}" : f"{dir}\\{base}.tmp.{btrcWinProcessId()}.{btrcWinTicks()}");
+		int ok = btrcWinWriteTempAndReplace(path, candidate, raw == null ? "" : raw, total);
+		if (raw != null) { free(raw); }
+		return ok != 0;
+	}
+
+	class string readEnvBounded(string name, int maximumBytes, bool* presentOut, bool* tooLongOut) {
+		*presentOut = false;
+		*tooLongOut = false;
+		char* raw = getenv(name);
+		if (raw == null || raw[0] == '\0') { return ""; }
+		*presentOut = true;
+		int length = 0;
+		while (length <= maximumBytes && raw[length] != '\0') { length++; }
+		if (length > maximumBytes) {
+			*tooLongOut = true;
+			return "";
+		}
+		return Strings.copy(raw);
+	}
+
+	class bool normalizedApplicationRoot(string path) { return path != null && !path.isEmpty() && btrcWinRootLength(path) > 0; }
+
+	class NativeAppDirResolve resolveWindowsApplicationDirectories(int maximumBytes) {
+		char* localRaw = null;
+		int localStatus = btrcWinKnownFolder(BTRC_WIN_FOLDER_LOCAL_APP_DATA, &localRaw);
+		if (localStatus != 0 || localRaw == null) {
+			if (localRaw != null) { btrcWinFree(localRaw); }
+			return NativeAppDirResolve.Err(FileSystemHostProvider.errorFromNative("resolve application directories", "", localStatus));
+		}
+		string localData = Strings.copy(localRaw);
+		btrcWinFree(localRaw);
+
+		char* roamingRaw = null;
+		int roamStatus = btrcWinKnownFolder(BTRC_WIN_FOLDER_ROAMING_APP_DATA, &roamingRaw);
+		if (roamStatus != 0 || roamingRaw == null) {
+			if (roamingRaw != null) { btrcWinFree(roamingRaw); }
+			return NativeAppDirResolve.Err(FileSystemHostProvider.errorFromNative("resolve application directories", "", roamStatus));
+		}
+		string roamingData = Strings.copy(roamingRaw);
+		btrcWinFree(roamingRaw);
+
+		if (localData.length > maximumBytes || roamingData.length > maximumBytes) {
+			return NativeAppDirResolve.Err(FileSystemHostProvider.applicationDirectoryTooLong("known folder path exceeds configured limit"));
+		}
+		return NativeAppDirResolve.Ok(localData, roamingData, localData);
+	}
+
+	class FileSystemError applicationDirectoryTooLong(string message) { return FileSystemError(FS_INVALID_ARGUMENT, "resolve application directories", "", ERROR_FILENAME_EXCED_RANGE, message); }
+}

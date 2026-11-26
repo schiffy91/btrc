@@ -1,0 +1,548 @@
+/* Exact handle-based filesystem primitives backed by OS host providers. */
+
+import Library.Core.Bytes;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem.FileSystemTypes;
+import Library.System.FileSystem.IO;
+
+enum class FileHandleOpen {
+	Ok(FileHandle value),
+	Err(FileSystemError error)
+}
+
+enum class DirectoryHandleOpen {
+	Ok(DirectoryHandle value),
+	Err(FileSystemError error)
+}
+
+enum class RegularFileSnapshotOpen {
+	Ok(RegularFileSnapshot value),
+	Err(FileSystemError error)
+}
+
+enum class DirectoryStep {
+	Entry(DirectoryEntry entry),
+	Done,
+	Err(FileSystemError error)
+}
+
+enum class TemporaryDirectoryOpen {
+	Ok(TemporaryDirectory value),
+	Err(FileSystemError error)
+}
+
+enum class PrivateDirectoryOpen {
+	Ok(PrivateDirectory value),
+	Err(FileSystemError error)
+}
+
+enum class ExclusiveLeaseOpen {
+	Ok(ExclusiveFileLease value),
+	Err(FileSystemError error)
+}
+
+enum class AdvisoryLockOpen {
+	Ok(AdvisoryFileLock value),
+	Err(FileSystemError error)
+}
+
+class DirectoryEntry {
+	private DirectoryHandle _owner;
+	private string _name;
+	private string _path;
+	private FileSnapshot _snapshot;
+
+	public DirectoryEntry(DirectoryHandle owner, string name, string path, FileSnapshot snapshot) {
+		self._owner = owner;
+		self._name = Strings.copy(name);
+		self._path = Strings.copy(path);
+		self._snapshot = snapshot;
+	}
+
+	public string name() { return self._name; }
+
+	public string path() { return self._path; }
+
+	public FileSnapshot snapshot() { return self._snapshot; }
+
+	public bool belongsTo(DirectoryHandle directory) { return directory != null && self._owner == directory; }
+}
+
+class FileHandle {
+	private NativeFileState _state;
+	private string _path;
+	private FileSnapshot _openedSnapshot;
+
+	private FileHandle(NativeFileState state, string path, FileSnapshot openedSnapshot) {
+		self._state = state;
+		self._path = Strings.copy(path);
+		self._openedSnapshot = openedSnapshot;
+		btrcOwnExactFileSystemHandle();
+	}
+
+	class FileHandle adoptNativeState(NativeFileState state, string path, FileSnapshot openedSnapshot) { return FileHandle(state, path, openedSnapshot); }
+
+	class FileSnapshotResult inspectExact(string path) { return FileSystemHostProvider.inspectExact(path); }
+
+	class FileHandleOpen openExact(string path) {
+		NativeFileOpen opened = FileSystemHostProvider.openFileExact(path);
+		if (opened.tag == NativeFileOpen.Err) {
+			return FileHandleOpen.Err(opened.data.Err.error);
+		}
+		return FileHandleOpen.Ok(FileHandle(opened.data.Ok.state, path, opened.data.Ok.openedSnapshot));
+	}
+
+	public bool isOpen() { return self._state != null && self._state.isOpen(); }
+
+	public string path() { return self._path; }
+
+	public FileSnapshot openedSnapshot() { return self._openedSnapshot; }
+
+	public FileSnapshotResult snapshot() {
+		if (!self.isOpen()) {
+			return FileSnapshotResult.Err(FileSystemError.closed("inspect open file", self._path));
+		}
+		return FileSystemHostProvider.snapshotFile(self._state, self._path);
+	}
+
+	public FileReadResult readAt(long long offset, int maximumBytes) {
+		if (!self.isOpen()) {
+			return FileReadResult.Failed(FileSystemError.closed("read file", self._path));
+		}
+		return FileSystemHostProvider.readFileAt(self._state, self._path, offset, maximumBytes);
+	}
+
+	public FileSystemCloseResult close() {
+		if (!self.isOpen()) {
+			return FileSystemCloseResult.AlreadyClosed();
+		}
+		btrcReleaseExactFileSystemHandle();
+		return FileSystemHostProvider.closeFile(self._state, self._path);
+	}
+
+	public void __del__() { self.close(); }
+}
+
+class ExactFileSnapshot {
+	class FileSystemError? validate(FileSnapshot expected, FileSnapshotResult held, string path, string operation) {
+		if (held.tag == FileSnapshotResult.Err) {
+			FileSystemError error = held.data.Err.error;
+			return error.kind() == FS_NOT_FOUND ? error.asChange(operation, path) : error;
+		}
+		FileSnapshot current = held.data.Ok.snapshot;
+		if (!current.sameVersion(expected)) {
+			return FileSystemError.changed(operation, path);
+		}
+		return null;
+	}
+}
+
+class RegularFileSnapshot {
+	private FileHandle _file;
+	private string _path;
+	private FileSnapshot _revision;
+	private long long _size;
+	private long long _generation;
+	private long long _openGeneration;
+
+	private RegularFileSnapshot(FileHandle file, string path, FileSnapshot revision, long long generation) {
+		self._file = file;
+		self._path = Strings.copy(path);
+		self._revision = revision;
+		self._size = revision.size();
+		self._generation = generation;
+		self._openGeneration = generation;
+	}
+
+	class RegularFileSnapshotOpen open(string path, long long maximumBytes) {
+		if (maximumBytes < 0LL) {
+			return RegularFileSnapshotOpen.Err(FileSystemError.invalid("open regular file snapshot", path));
+		}
+		FileHandleOpen opened = FileHandle.openExact(path);
+		if (opened.tag == FileHandleOpen.Err) {
+			return RegularFileSnapshotOpen.Err(opened.data.Err.error);
+		}
+		FileHandle file = opened.data.Ok.value;
+		FileSnapshotResult checked = file.snapshot();
+		FileSystemError? mismatch = ExactFileSnapshot.validate(file.openedSnapshot(), checked, path, "open regular file snapshot");
+		if (mismatch != null) {
+			file.close();
+			return RegularFileSnapshotOpen.Err(mismatch);
+		}
+		FileSnapshot revision = checked.data.Ok.snapshot;
+		if (revision.size() > maximumBytes) {
+			file.close();
+			return RegularFileSnapshotOpen.Err(FileSystemError.invalid("open regular file snapshot", path));
+		}
+		return RegularFileSnapshotOpen.Ok(RegularFileSnapshot(file, path, revision, 1LL));
+	}
+
+	public bool isOpen() { return self._file != null && self._generation == self._openGeneration && self._file.isOpen(); }
+
+	public string path() { return self._path; }
+
+	public long long size() { return self._size; }
+
+	public FileSnapshot revision() { return self._revision; }
+
+	public ExactBytesRead readExactAt(long long offset, int byteCount) {
+		if (!self.isOpen()) {
+			return ExactBytesRead.Err(FileSystemError.closed("read regular file snapshot", self._path));
+		}
+		if (offset < 0LL || byteCount < 0 || offset > self._size || (long long)byteCount > self._size - offset) {
+			return ExactBytesRead.Err(FileSystemError.invalid("read regular file snapshot", self._path));
+		}
+		FileSnapshotResult before = self._file.snapshot();
+		FileSystemError? beforeMismatch = ExactFileSnapshot.validate(self._revision, before, self._path, "read regular file snapshot");
+		if (beforeMismatch != null) {
+			return ExactBytesRead.Err(beforeMismatch);
+		}
+		Bytes content = Bytes();
+		long long remaining = (long long)byteCount;
+		long long cursor = offset;
+		while (remaining > 0LL) {
+			int want = remaining > 65536LL ? 65536 : (int)remaining;
+			FileReadResult chunk = self._file.readAt(cursor, want);
+			if (chunk.tag == FileReadResult.Failed) {
+				return ExactBytesRead.Err(chunk.data.Failed.error);
+			}
+			if (chunk.tag == FileReadResult.End || chunk.data.Data.bytes.length == 0) {
+				return ExactBytesRead.Err(FileSystemError.changed("read regular file snapshot", self._path));
+			}
+			Bytes piece = chunk.data.Data.bytes;
+			for (int i = 0; i < piece.length; i++) {
+				content.push(piece.get(i));
+			}
+			cursor = cursor + (long long)piece.length;
+			remaining = remaining - (long long)piece.length;
+		}
+		FileSnapshotResult after = self._file.snapshot();
+		FileSystemError? afterMismatch = ExactFileSnapshot.validate(self._revision, after, self._path, "read regular file snapshot");
+		if (afterMismatch != null) {
+			return ExactBytesRead.Err(afterMismatch);
+		}
+		return ExactBytesRead.Ok(content);
+	}
+
+	public FileSystemCloseResult close() {
+		if (self._file == null || self._generation != self._openGeneration) {
+			return FileSystemCloseResult.AlreadyClosed();
+		}
+		self._generation = self._generation + 1LL;
+		FileHandle file = self._file;
+		self._file = null;
+		return file.close();
+	}
+
+	public void __del__() { self.close(); }
+}
+
+class DirectoryHandle {
+	private NativeDirectoryState _state;
+	private string _path;
+	private FileSnapshot _openedSnapshot;
+
+	private DirectoryHandle(NativeDirectoryState state, string path, FileSnapshot openedSnapshot) {
+		self._state = state;
+		self._path = Strings.copy(path);
+		self._openedSnapshot = openedSnapshot;
+		btrcOwnExactFileSystemHandle();
+	}
+
+	class DirectoryHandle adoptNativeState(NativeDirectoryState state, string path, FileSnapshot openedSnapshot) { return DirectoryHandle(state, path, openedSnapshot); }
+
+	class DirectoryHandleOpen openExact(string path) {
+		NativeDirOpen opened = FileSystemHostProvider.openDirectoryExact(path);
+		if (opened.tag == NativeDirOpen.Err) {
+			return DirectoryHandleOpen.Err(opened.data.Err.error);
+		}
+		return DirectoryHandleOpen.Ok(DirectoryHandle(opened.data.Ok.state, path, opened.data.Ok.openedSnapshot));
+	}
+
+	public bool isOpen() { return self._state != null && self._state.isOpen(); }
+
+	public string path() { return self._path; }
+
+	public FileSnapshot openedSnapshot() { return self._openedSnapshot; }
+
+	public FileSnapshotResult snapshot() {
+		if (!self.isOpen()) {
+			return FileSnapshotResult.Err(FileSystemError.closed("inspect open directory", self._path));
+		}
+		return FileSystemHostProvider.snapshotDirectory(self._state, self._path);
+	}
+
+	public DirectoryStep next() {
+		if (!self.isOpen()) {
+			return DirectoryStep.Err(FileSystemError.closed("read directory entry", self._path));
+		}
+		NativeDirectoryNext step = FileSystemHostProvider.nextDirectoryEntry(self._state, self._path);
+		if (step.tag == NativeDirectoryNext.Done) {
+			return DirectoryStep.Done();
+		}
+		if (step.tag == NativeDirectoryNext.Err) {
+			return DirectoryStep.Err(step.data.Err.error);
+		}
+		DirectoryEntry entry = DirectoryEntry(self, step.data.Entry.name, step.data.Entry.path, step.data.Entry.snapshot);
+		return DirectoryStep.Entry(entry);
+	}
+
+	public FileSnapshotResult inspect(DirectoryEntry entry) {
+		if (!self.isOpen()) {
+			return FileSnapshotResult.Err(FileSystemError.closed("inspect directory entry", entry == null ? self._path : entry.path()));
+		}
+		if (entry == null || !entry.belongsTo(self)) {
+			return FileSnapshotResult.Err(FileSystemError.invalid("inspect directory entry", entry == null ? self._path : entry.path()));
+		}
+		return FileSystemHostProvider.inspectDirectoryEntry(self._state, entry.name(), entry.path(), entry.snapshot());
+	}
+
+	public FileHandleOpen openFile(DirectoryEntry entry) {
+		if (!self.isOpen()) {
+			return FileHandleOpen.Err(FileSystemError.closed("open directory file", entry == null ? self._path : entry.path()));
+		}
+		if (entry == null || !entry.belongsTo(self)) {
+			return FileHandleOpen.Err(FileSystemError.invalid("open directory file", entry == null ? self._path : entry.path()));
+		}
+		NativeFileOpen opened = FileSystemHostProvider.openDirectoryChildFile(self._state, entry.name(), entry.path(), entry.snapshot());
+		if (opened.tag == NativeFileOpen.Err) {
+			return FileHandleOpen.Err(opened.data.Err.error);
+		}
+		return FileHandleOpen.Ok(FileHandle.adoptNativeState(opened.data.Ok.state, entry.path(), opened.data.Ok.openedSnapshot));
+	}
+
+	public DirectoryHandleOpen openDirectory(DirectoryEntry entry) {
+		if (!self.isOpen()) {
+			return DirectoryHandleOpen.Err(FileSystemError.closed("open child directory", entry == null ? self._path : entry.path()));
+		}
+		if (entry == null || !entry.belongsTo(self)) {
+			return DirectoryHandleOpen.Err(FileSystemError.invalid("open child directory", entry == null ? self._path : entry.path()));
+		}
+		NativeDirOpen opened = FileSystemHostProvider.openDirectoryChildDirectory(self._state, entry.name(), entry.path(), entry.snapshot());
+		if (opened.tag == NativeDirOpen.Err) {
+			return DirectoryHandleOpen.Err(opened.data.Err.error);
+		}
+		return DirectoryHandleOpen.Ok(DirectoryHandle.adoptNativeState(opened.data.Ok.state, entry.path(), opened.data.Ok.openedSnapshot));
+	}
+
+	public FileSystemCloseResult close() {
+		if (!self.isOpen()) {
+			return FileSystemCloseResult.AlreadyClosed();
+		}
+		btrcReleaseExactFileSystemHandle();
+		return FileSystemHostProvider.closeDirectory(self._state, self._path);
+	}
+
+	public void __del__() { self.close(); }
+}
+
+class TemporaryDirectory {
+	private string _path;
+	private NativeDirectoryState _lease;
+	private FileSnapshot _openedSnapshot;
+	private bool _open;
+
+	private TemporaryDirectory(string path, NativeDirectoryState lease, FileSnapshot openedSnapshot) {
+		self._path = Strings.copy(path);
+		self._lease = lease;
+		self._openedSnapshot = openedSnapshot;
+		self._open = true;
+		btrcOwnExactFileSystemHandle();
+	}
+
+	class bool validPrefix(string prefix) { return FileSystemHostProvider.validTemporaryPrefix(prefix); }
+
+	class string reserveDir(string prefix) { return FileSystemHostProvider.reserveTemporaryDir(prefix); }
+
+	class TemporaryDirectoryOpen create(string prefix) {
+		NativeTempDirOpen created = FileSystemHostProvider.createTemporaryDirectory(prefix);
+		if (created.tag == NativeTempDirOpen.Err) {
+			return TemporaryDirectoryOpen.Err(created.data.Err.error);
+		}
+		return TemporaryDirectoryOpen.Ok(TemporaryDirectory(created.data.Ok.path, created.data.Ok.state, created.data.Ok.openedSnapshot));
+	}
+
+	public bool isOpen() { return self._open; }
+
+	public string path() { return self._path; }
+
+	public FileSystemCloseResult close() {
+		if (!self._open) {
+			return FileSystemCloseResult.AlreadyClosed();
+		}
+		self._open = false;
+		btrcReleaseExactFileSystemHandle();
+		return FileSystemHostProvider.closeTemporaryDirectory(self._path, self._lease, self._openedSnapshot);
+	}
+
+	public void __del__() { self.close(); }
+}
+
+class PrivateDirectory {
+	private NativePrivateDirectoryState _state;
+	private string _path;
+
+	private PrivateDirectory(NativePrivateDirectoryState state, string path) {
+		self._state = state;
+		self._path = Strings.copy(path);
+		btrcOwnExactFileSystemHandle();
+	}
+
+	class PrivateDirectoryOpen openAbsoluteLeaf(string absolutePath) {
+		NativePrivateDirOpen opened = FileSystemHostProvider.openPrivateDirectory(absolutePath);
+		if (opened.tag == NativePrivateDirOpen.Err) {
+			return PrivateDirectoryOpen.Err(opened.data.Err.error);
+		}
+		return PrivateDirectoryOpen.Ok(PrivateDirectory(opened.data.Ok.state, absolutePath));
+	}
+
+	public PrivateDirectoryOpen openChildDirectory(string name) {
+		string childPath = self._path.endsWith("/") || self._path.endsWith("\\") ? self._path + (name == null ? "" : name) : self._path + "/" + (name == null ? "" : name);
+		if (!self.isOpen()) {
+			return PrivateDirectoryOpen.Err(FileSystemError.closed("open private directory", childPath));
+		}
+		NativePrivateDirOpen opened = FileSystemHostProvider.openChildPrivateDirectory(self._state, self._path, name);
+		if (opened.tag == NativePrivateDirOpen.Err) {
+			return PrivateDirectoryOpen.Err(opened.data.Err.error);
+		}
+		return PrivateDirectoryOpen.Ok(PrivateDirectory(opened.data.Ok.state, childPath));
+	}
+
+	public bool isOpen() { return self._state != null && self._state.isOpen(); }
+
+	public string path() { return self._path; }
+
+	public FileSnapshotResult validatePath() {
+		if (!self.isOpen()) {
+			return FileSnapshotResult.Err(FileSystemError.closed("validate private directory", self._path));
+		}
+		return FileSystemHostProvider.validatePrivateDirectoryPath(self._state, self._path);
+	}
+
+	public ExclusiveLeaseOpen acquireExclusiveLease(string childName, bool wait = false) {
+		if (!self.isOpen()) {
+			return ExclusiveLeaseOpen.Err(FileSystemError.closed("acquire exclusive file lease", self._path));
+		}
+		NativeLeaseOpen acquired = FileSystemHostProvider.acquireExclusiveLease(self._state, self._path, childName, wait);
+		if (acquired.tag == NativeLeaseOpen.Err) {
+			return ExclusiveLeaseOpen.Err(acquired.data.Err.error);
+		}
+		ExclusiveFileLease lease = ExclusiveFileLease(self, acquired.data.Ok.generation, acquired.data.Ok.lockName);
+		return ExclusiveLeaseOpen.Ok(lease);
+	}
+
+	public FileSystemCloseResult close() {
+		if (!self.isOpen()) {
+			return FileSystemCloseResult.AlreadyClosed();
+		}
+		btrcReleaseExactFileSystemHandle();
+		return FileSystemHostProvider.closePrivateDirectory(self._state, self._path);
+	}
+
+	public PrivateFileRead readRegularChildForLease(int generation, string lockName, string childName, int maximumBytes) { return FileSystemHostProvider.readRegularChildForLease(self._state, self._path, generation, lockName, childName, maximumBytes); }
+
+	public DurableReplaceResult replaceRegularChildDurablyForLease(int generation, string lockName, string childName, Bytes content) { return FileSystemHostProvider.replaceRegularChildDurablyForLease(self._state, self._path, generation, lockName, childName, content); }
+
+	public DurableReplaceResult removeRegularChildDurablyForLease(int generation, string lockName, string childName) { return FileSystemHostProvider.removeRegularChildDurablyForLease(self._state, self._path, generation, lockName, childName); }
+
+	public FileSnapshotResult validateLeaseFor(int generation, string lockName) { return FileSystemHostProvider.validateLeaseFor(self._state, self._path, generation, lockName); }
+
+	public bool leaseActive(int generation, string lockName) { return self.isOpen() && FileSystemHostProvider.leaseActive(self._state, generation, lockName); }
+
+	public FileSystemCloseResult releaseExclusiveLease(int generation, string lockName) { return FileSystemHostProvider.releaseExclusiveLease(self._state, self._path, generation, lockName); }
+
+	public void __del__() { self.close(); }
+}
+
+class ExclusiveFileLease {
+	private PrivateDirectory _owner;
+	private int _generation;
+	private string _lockName;
+	private bool _open;
+
+	public ExclusiveFileLease(PrivateDirectory owner, int generation, string lockName) {
+		self._owner = owner;
+		self._generation = generation;
+		self._lockName = Strings.copy(lockName);
+		self._open = true;
+	}
+
+	public bool isOpen() { return self._open && self._owner != null && self._owner.leaseActive(self._generation, self._lockName); }
+
+	public FileSnapshotResult validate() { return self._owner.validateLeaseFor(self._generation, self._lockName); }
+
+	public PrivateFileRead readRegularChild(string childName, int maximumBytes) {
+		if (!self._open) {
+			return PrivateFileRead.Failed(FileSystemError.closed("read private file", childName));
+		}
+		return self._owner.readRegularChildForLease(self._generation, self._lockName, childName, maximumBytes);
+	}
+
+	public DurableReplaceResult removeRegularChildDurably(string childName) {
+		if (!self._open) {
+			return DurableReplaceResult.Failed(FileSystemError.closed("remove private file", childName));
+		}
+		return self._owner.removeRegularChildDurablyForLease(self._generation, self._lockName, childName);
+	}
+
+	public DurableReplaceResult replaceRegularChildDurably(string childName, Bytes content) {
+		if (!self._open) {
+			return DurableReplaceResult.Failed(FileSystemError.closed("replace private file", childName));
+		}
+		return self._owner.replaceRegularChildDurablyForLease(self._generation, self._lockName, childName, content);
+	}
+
+	public FileSystemCloseResult close() {
+		if (!self._open) {
+			return FileSystemCloseResult.AlreadyClosed();
+		}
+		self._open = false;
+		return self._owner.releaseExclusiveLease(self._generation, self._lockName);
+	}
+
+	public void __del__() { self.close(); }
+}
+
+class AdvisoryFileLock {
+	private NativeAdvisoryLockState _state;
+	private string _path;
+	private FileSnapshot _identity;
+
+	private AdvisoryFileLock(NativeAdvisoryLockState state, string path, FileSnapshot identity) {
+		self._state = state;
+		self._path = Strings.copy(path);
+		self._identity = identity;
+		btrcOwnExactFileSystemHandle();
+	}
+
+	class AdvisoryLockOpen acquire(string path, bool wait = false) {
+		NativeLockOpen acquired = FileSystemHostProvider.acquireAdvisoryLock(path, wait);
+		if (acquired.tag == NativeLockOpen.Err) {
+			return AdvisoryLockOpen.Err(acquired.data.Err.error);
+		}
+		return AdvisoryLockOpen.Ok(AdvisoryFileLock(acquired.data.Ok.state, path, acquired.data.Ok.identity));
+	}
+
+	public bool isOpen() { return self._state != null && self._state.isOpen(); }
+
+	public string path() { return self._path; }
+
+	public FileSnapshot identity() { return self._identity; }
+
+	public FileSnapshotResult validate() {
+		if (!self.isOpen()) {
+			return FileSnapshotResult.Err(FileSystemError.closed("validate advisory lock", self._path));
+		}
+		return FileSystemHostProvider.validateAdvisoryLock(self._state, self._path, self._identity);
+	}
+
+	public FileSystemCloseResult close() {
+		if (!self.isOpen()) {
+			return FileSystemCloseResult.AlreadyClosed();
+		}
+		btrcReleaseExactFileSystemHandle();
+		return FileSystemHostProvider.closeAdvisoryLock(self._state, self._path);
+	}
+
+	public void __del__() { self.close(); }
+}

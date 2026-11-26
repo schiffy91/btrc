@@ -1,0 +1,64 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_system_process"
+exports = ["ChildProcess", "Command", "PipeProcess", "Process", "ShellWords"]
+
+[dependencies]
+Core = { path = "../../Core" }
+FileSystem = { path = "../FileSystem" }
+Platform = { path = "../Platform" }
+Terminal = { path = "../Terminal" }
+
+[[package.providers]]
+module = "ChildProcess"
+implementation = "Unix.ProcessHostProvider"
+os = ["android", "ios", "linux", "macos"]
+
+[[package.providers]]
+module = "ChildProcess"
+implementation = "Windows.ProcessHostProvider"
+os = ["windows"]
+
+[[package.providers]]
+module = "PipeProcess"
+implementation = "Unix.ProcessHostProvider"
+os = ["android", "ios", "linux", "macos"]
+
+[[package.providers]]
+module = "PipeProcess"
+implementation = "Windows.ProcessHostProvider"
+os = ["windows"]
+
+[[package.providers]]
+module = "Process"
+implementation = "Unix.ProcessHostProvider"
+os = ["android", "ios", "linux", "macos"]
+
+[[package.providers]]
+module = "Process"
+implementation = "Windows.ProcessHostProvider"
+os = ["windows"]
+
+[[native.bindings]]
+module = "Unix.ProcessHostProvider"
+header = "Unix/PosixProcess.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcPosixEnviron",
+	"btrcPosixExitCode",
+	"btrcPosixTerminatingSignal",
+	"btrcPosixSuppressSigpipe",
+	"btrcPosixWriteNoSigpipe",
+]
+read-only-borrows = ["btrcPosixWriteNoSigpipe.data"]
+os = ["android", "ios", "linux", "macos"]
+
+[[native.bindings]]
+module = "Windows.ProcessHostProvider"
+header = "Windows/Win32Process.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWinProcessDummy"]
+os = ["windows"]

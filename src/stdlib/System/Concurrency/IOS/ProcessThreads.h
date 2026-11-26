@@ -1,0 +1,6 @@
+#ifndef BTRC_SYSTEM_CONCURRENCY_IOS_PROCESS_THREADS_H
+#define BTRC_SYSTEM_CONCURRENCY_IOS_PROCESS_THREADS_H
+
+int btrcProcessThreadCount(void);
+
+#endif

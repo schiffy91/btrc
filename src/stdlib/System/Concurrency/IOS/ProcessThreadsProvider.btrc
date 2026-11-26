@@ -1,0 +1,4 @@
+/* Thread count on iOS and iPadOS via Mach task_threads. */
+class ProcessThreadsProvider {
+	class int count() { return btrcProcessThreadCount(); }
+}

@@ -1,0 +1,69 @@
+/* btrc standard library — POSIX shell quoting and secret redaction. */
+
+import Library.Core.Text.Strings;
+
+class ShellWords {
+	class bool isEnvNameStart(char c) {
+		if (c >= 'a' && c <= 'z') { return true; }
+		if (c >= 'A' && c <= 'Z') { return true; }
+		return c == '_';
+	}
+
+	class bool isEnvNameChar(char c) { return ShellWords.isEnvNameStart(c) || (c >= '0' && c <= '9'); }
+
+	class bool isEnvName(string name) {
+		if (name == null || name.isEmpty()) { return false; }
+		if (!ShellWords.isEnvNameStart(name[0])) { return false; }
+		for ch in name {
+			if (!ShellWords.isEnvNameChar(ch)) { return false; }
+		}
+		return true;
+	}
+
+	class bool isSafeArgChar(char c) {
+		if (c >= 'a' && c <= 'z') { return true; }
+		if (c >= 'A' && c <= 'Z') { return true; }
+		if (c >= '0' && c <= '9') { return true; }
+		return c == '_' || c == '-' || c == '.' || c == '/' || c == ':' || c == '=' || c == ',' || c == '+';
+	}
+
+	class bool isSafeArg(string raw) {
+		int len = raw.length;
+		if (len == 0) { return false; }
+		for ch in raw {
+			if (!ShellWords.isSafeArgChar(ch)) { return false; }
+		}
+		return true;
+	}
+
+	class string quote(string raw) {
+		if (ShellWords.isSafeArg(raw)) { return Strings.copy(raw); }
+		string escaped = raw.replace("'", "'\\''");
+		return "'" + escaped + "'";
+	}
+
+	class string redact(string text, string sensitive) {
+		if (sensitive.isEmpty()) { return text; }
+		string result = Strings.copy(text);
+		string quoted = ShellWords.quote(sensitive);
+		string escaped = sensitive.replace("'", "'\\''");
+		string quotedTwice = ShellWords.quote(quoted);
+		string escapedTwice = escaped.replace("'", "'\\''");
+		/* Shell quoting can split one secret across adjacent quoted and
+		 * escaped fragments. Redact those rendered forms before the raw form
+		 * so diagnostics cannot reconstruct a secret from shell syntax. */
+		if (quotedTwice != quoted) {
+			result = result.replace(quotedTwice, "***");
+		}
+		if (escapedTwice != escaped) {
+			result = result.replace(escapedTwice, "***");
+		}
+		if (quoted != sensitive) {
+			result = result.replace(quoted, "***");
+		}
+		if (escaped != sensitive) {
+			result = result.replace(escaped, "***");
+		}
+		return result.replace(sensitive, "***");
+	}
+}

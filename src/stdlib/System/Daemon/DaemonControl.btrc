@@ -1,0 +1,111 @@
+/* Daemon-control value types: the control record and paths.
+ *
+ * Applications use DaemonController (Library.Daemon). This module, with
+ * DaemonControlFiles and DaemonControlProtocol, is the exported lower layer
+ * that the controller is built from and that conformance tests drive
+ * directly. A PID in a control record is informational only: controller code
+ * never signals it.
+ */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
+import Library.System.FileSystem.ApplicationDirectories;
+import Library.System.Platform;
+
+class DaemonControlRecord {
+	public bool valid;
+	public string token;
+	public int supervisorPid;
+
+	public DaemonControlRecord() {
+		self.valid = false;
+		self.token = "";
+		self.supervisorPid = -1;
+	}
+
+	class bool validToken(string token) {
+		if (token == null || token.length != 32) { return false; }
+		for value in token {
+			bool digit = value >= '0' && value <= '9';
+			bool lowerHex = value >= 'a' && value <= 'f';
+			if (!digit && !lowerHex) { return false; }
+		}
+		return true;
+	}
+
+	class int parsePid(string text) {
+		if (text == null || text.isEmpty()) { return -1; }
+		int result = 0;
+		for value in text {
+			if (value < '0' || value > '9') { return -1; }
+			int digit = (int)(value - '0');
+			if (result > 214748364 || (result == 214748364 && digit > 7)) {
+				return -1;
+			}
+			result = result * 10 + digit;
+		}
+		return result > 1 ? result : -1;
+	}
+
+	class DaemonControlRecord parse(string content) {
+		DaemonControlRecord record = DaemonControlRecord();
+		Vector<string> fields = Strings.split(content, "\n");
+		if (fields.length != 4 || fields.get(0) != "btrc-daemon-v1" || !fields.get(3).isEmpty()) {
+			return record;
+		}
+		string token = fields.get(1);
+		int pid = DaemonControlRecord.parsePid(fields.get(2));
+		if (!DaemonControlRecord.validToken(token) || pid < 0) {
+			return record;
+		}
+		record.valid = true;
+		record.token = Strings.copy(token);
+		record.supervisorPid = pid;
+		return record;
+	}
+}
+
+class DaemonControlPaths {
+	class bool validDaemonName(string name) {
+		if (name == null || name.isEmpty() || name == "." || name == "..") {
+			return false;
+		}
+		for value in name {
+			bool allowed = Strings.isAlnum(value) || value == '-' || value == '_' || value == '.';
+			if (!allowed) { return false; }
+		}
+		return true;
+	}
+
+	class bool absolute(string path) { return PathTools.isAbsolute(path); }
+
+	class string defaultDirectory() {
+		if (Platform.isWindows()) {
+			var roots = ApplicationDirectories.resolveStandard();
+			switch (roots) {
+				case Ok(value): {
+					return PathTools.join(PathTools.join(value.stateRoot(), "btrc"), "daemons");
+				}
+				case Err(_): {
+					return "";
+				}
+			}
+		}
+		string home = Environment.get("HOME", "");
+		if (DaemonControlPaths.absolute(home)) {
+			return PathTools.join(PathTools.join(home, ".btrc"), "daemons");
+		}
+		string temporary = Environment.get("TMPDIR", "/tmp");
+		if (!DaemonControlPaths.absolute(temporary)) { temporary = "/tmp"; }
+		return PathTools.join(temporary, f"btrc-daemons-{Platform.euid()}");
+	}
+
+	class string stop(string controlFile, string token) { return f"{controlFile}.{token}.stop"; }
+
+	class string probePrefix(string controlFile, string token) { return f"{controlFile}.{token}.probe"; }
+
+	class string probe(string controlFile, string token, string challenge) { return f"{DaemonControlPaths.probePrefix(controlFile, token)}.{challenge}"; }
+
+	class string acknowledgement(string probe) { return probe + ".ack"; }
+}

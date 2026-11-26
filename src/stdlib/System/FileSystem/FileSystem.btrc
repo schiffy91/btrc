@@ -1,0 +1,458 @@
+/* btrc standard library — File system helpers
+ * Object-oriented filesystem facade backed by OS host providers.
+ */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.FileSystemTypes;
+import Library.System.FileSystem.FileTree;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
+
+class FileStatus {
+	public string path;
+	public int mode;
+	public int linkMode;
+	public long long size;
+	public int uid;
+	public int gid;
+	public long long mtimeSeconds;
+	public bool found;
+	public bool linkFound;
+	public int error;
+	public int linkError;
+
+	public FileStatus(string path) {
+		self.path = path == null ? "" : path;
+		self.size = 0LL;
+		self.uid = 0;
+		self.gid = 0;
+		self.mtimeSeconds = 0LL;
+		if (path == null) {
+			int invalidCode = FileSystemHostProvider.invalidErrorCode();
+			self.found = false;
+			self.mode = 0;
+			self.linkFound = false;
+			self.linkMode = 0;
+			self.error = invalidCode;
+			self.linkError = invalidCode;
+			return;
+		}
+		int foundOut = 0;
+		int modeOut = 0;
+		long long sizeOut = 0LL;
+		int uidOut = 0;
+		int gidOut = 0;
+		long long mtimeOut = 0LL;
+		int errOut = 0;
+		int linkFoundOut = 0;
+		int linkModeOut = 0;
+		int linkErrOut = 0;
+		FileSystemHostProvider.probeStatus(path, &foundOut, &modeOut, &sizeOut, &uidOut, &gidOut, &mtimeOut, &errOut, &linkFoundOut, &linkModeOut, &linkErrOut);
+		self.found = foundOut != 0;
+		self.mode = modeOut;
+		self.size = sizeOut;
+		self.uid = uidOut;
+		self.gid = gidOut;
+		self.mtimeSeconds = mtimeOut;
+		self.error = errOut;
+		self.linkFound = linkFoundOut != 0;
+		self.linkMode = linkModeOut;
+		self.linkError = linkErrOut;
+	}
+
+	public bool exists() { return self.found; }
+
+	public bool isDir() { return self.found && FileSystemHostProvider.isDirMode(self.mode); }
+
+	public bool isFile() { return self.found && FileSystemHostProvider.isRegMode(self.mode); }
+
+	public bool isSymlink() { return self.linkFound && FileSystemHostProvider.isLinkMode(self.linkMode); }
+
+	public int permissions() { return self.mode & 0o7777; }
+
+	/* Destructive idempotence applies only when both following and no-follow
+	 * metadata probes positively report that the path does not exist. Access,
+	 * malformed-path, and I/O failures must remain visible to the caller. */
+	public bool isMissing() { return !self.found && !self.linkFound && FileSystemHostProvider.isMissingError(self.error) && FileSystemHostProvider.isMissingError(self.linkError); }
+}
+
+/* One directory read as a stream of names. Callers that only need to inspect
+ * or filter entries never have to materialize a whole listing, so traversal
+ * cost scales with what the caller keeps rather than with directory size.
+ * `close()` reports whether reading or closing failed; a stream dropped
+ * without it is closed by its destructor, so the native cursor never leaks. */
+class DirectoryStream {
+	private NativeDirCursor _cursor;
+
+	public DirectoryStream(string path) { self._cursor = NativeDirCursor(path); }
+
+	public bool ok() { return self._cursor.ok(); }
+
+	public bool failed() { return self._cursor.failed(); }
+
+	/* The entry reached by the most recent successful next(). */
+	public string name() { return self._cursor.name(); }
+
+	/* Advance past "." and ".." to the next real entry. */
+	public bool next() { return self._cursor.next(); }
+
+	public bool close() { return self._cursor.close(); }
+
+	public void __del__() { self._cursor.close(); }
+}
+
+class Directory {
+	public string path;
+	private bool ioFailed;
+
+	public Directory(string path) {
+		self.path = path;
+		self.ioFailed = false;
+	}
+
+	public bool failed() { return self.ioFailed; }
+
+	/* Materialize every name in this directory. */
+	public Vector<string> entries() {
+		Vector<string> result = [];
+		self.ioFailed = false;
+		DirectoryStream stream = DirectoryStream(self.path);
+		if (!stream.ok()) {
+			self.ioFailed = true;
+			return result;
+		}
+		while (stream.next()) {
+			result.push(stream.name());
+		}
+		if (!stream.close()) { self.ioFailed = true; }
+		return result;
+	}
+
+	/* Iterate this directory without materializing its listing. */
+	public DirectoryStream stream() { return DirectoryStream(self.path); }
+}
+
+class PathTools {
+	class bool isSeparatorFor(char value, bool windows) { return value == '/' || (windows && value == '\\'); }
+
+	class bool hasDrivePrefixFor(string path, bool windows) {
+		if (!windows || path == null || path.length < 2) { return false; }
+		char drive = path[0];
+		return ((drive >= 'A' && drive <= 'Z') || (drive >= 'a' && drive <= 'z')) && path[1] == ':';
+	}
+
+	class bool isAbsoluteFor(string path, bool windows) {
+		if (path == null || path.isEmpty()) { return false; }
+		if (!windows) { return path[0] == '/'; }
+		int length = path.length;
+		if (PathTools.hasDrivePrefixFor(path, true)) {
+			return length >= 3 && PathTools.isSeparatorFor(path[2], true);
+		}
+		return length >= 2 && PathTools.isSeparatorFor(path[0], true) && PathTools.isSeparatorFor(path[1], true);
+	}
+
+	class bool isAbsolute(string path) { return PathTools.isAbsoluteFor(path, Platform.isWindows()); }
+
+	class bool isRootRelativeFor(string path, bool windows) { return windows && path != null && !path.isEmpty() && PathTools.isSeparatorFor(path[0], true) && !PathTools.isAbsoluteFor(path, true); }
+
+	class int rootLengthFor(string path, bool windows) {
+		if (path == null || path.isEmpty()) { return 0; }
+		int length = path.length;
+		if (!windows) { return path[0] == '/' ? 1 : 0; }
+		if (PathTools.hasDrivePrefixFor(path, true)) {
+			return length >= 3 && PathTools.isSeparatorFor(path[2], true) ? 3 : 2;
+		}
+		if (length >= 2 && PathTools.isSeparatorFor(path[0], true) && PathTools.isSeparatorFor(path[1], true)) {
+			int index = 2;
+			while (index < length && !PathTools.isSeparatorFor(path[index], true)) {
+				index++;
+			}
+			if (index < length) { index++; }
+			while (index < length && !PathTools.isSeparatorFor(path[index], true)) {
+				index++;
+			}
+			return index;
+		}
+		return PathTools.isSeparatorFor(path[0], true) ? 1 : 0;
+	}
+
+	class string basename(string path) { return PathTools.basenameFor(path, Platform.isWindows()); }
+
+	class string basenameFor(string path, bool windows) {
+		if (path == null) { return ""; }
+		int len = Strings.checkedLength(path);
+		if (len == 0) { return ""; }
+		int rootLength = PathTools.rootLengthFor(path, windows);
+		int end = len - 1;
+		while (end >= rootLength && PathTools.isSeparatorFor(path[end], windows)) { end--; }
+		if (end < rootLength && rootLength > 0) {
+			return path.substring(0, rootLength);
+		}
+		int start = end;
+		while (start > rootLength && !PathTools.isSeparatorFor(path[start - 1], windows)) {
+			start--;
+		}
+		int outLen = end - start + 1;
+		if (outLen < 0) { throw "invalid basename length"; }
+		return path.substring(start, outLen);
+	}
+
+	class string dirname(string path) { return PathTools.dirnameFor(path, Platform.isWindows()); }
+
+	class string dirnameFor(string path, bool windows) {
+		if (path == null) { return "."; }
+		int len = Strings.checkedLength(path);
+		if (len == 0) { return "."; }
+		int rootLength = PathTools.rootLengthFor(path, windows);
+		int end = len - 1;
+		while (end >= rootLength && PathTools.isSeparatorFor(path[end], windows)) { end--; }
+		if (end < rootLength) {
+			return rootLength > 0 ? path.substring(0, rootLength) : ".";
+		}
+		while (end >= rootLength && !PathTools.isSeparatorFor(path[end], windows)) { end--; }
+		if (end < rootLength) {
+			return rootLength > 0 ? path.substring(0, rootLength) : ".";
+		}
+		if (end < 0) { throw "invalid dirname length"; }
+		return path.substring(0, end);
+	}
+
+	class string joinFor(string left, string right, bool windows) {
+		int leftLength = Strings.checkedLength(left);
+		int rightLength = Strings.checkedLength(right);
+		if (leftLength == 0) { return Strings.copy(right); }
+		if (rightLength == 0) { return Strings.copy(left); }
+		if (PathTools.isAbsoluteFor(right, windows)) {
+			return Strings.copy(right);
+		}
+		if (PathTools.hasDrivePrefixFor(right, windows)) {
+			if (!PathTools.hasDrivePrefixFor(left, true) || left.substring(0, 2).toLower() != right.substring(0, 2).toLower()) {
+				return Strings.copy(right);
+			}
+			string drive = right.substring(0, 2);
+			string anchored = drive + left.substring(2, leftLength - 2);
+			string suffix = right.substring(2, rightLength - 2);
+			if (suffix.isEmpty()) {
+				if (PathTools.isSeparatorFor(anchored[anchored.length - 1], true)) {
+					return anchored;
+				}
+				return anchored + "\\";
+			}
+			return PathTools.joinFor(anchored, suffix, true);
+		}
+		if (PathTools.isRootRelativeFor(right, windows)) {
+			if (PathTools.hasDrivePrefixFor(left, true)) {
+				return left.substring(0, 2) + right;
+			}
+			int rootLength = PathTools.rootLengthFor(left, true);
+			if (rootLength > 1) {
+				return left.substring(0, rootLength) + right;
+			}
+			return Strings.copy(right);
+		}
+		if (PathTools.isSeparatorFor(left[leftLength - 1], windows)) {
+			return f"{left}{right}";
+		}
+		if (windows && PathTools.hasDrivePrefixFor(left, true) && leftLength == 2) {
+			return left + right;
+		}
+		return left + (windows ? "\\" : "/") + right;
+	}
+
+	class string join(string left, string right) { return PathTools.joinFor(left, right, Platform.isWindows()); }
+
+	class string absolute(string path) {
+		if (path == null) { return ""; }
+		string resolved = FileSystem.realPath(path);
+		if (!resolved.isEmpty()) { return resolved; }
+		if (path.isEmpty()) { return Platform.currentDirectory(); }
+		if (PathTools.isAbsolute(path)) { return Strings.copy(path); }
+		string current = Platform.currentDirectory();
+		if (current.isEmpty()) { return ""; }
+		return PathTools.join(current, path);
+	}
+}
+
+class FileSystem {
+	class FileRevision revision(FileSnapshot snapshot) { return FileRevision.fromSnapshot(snapshot); }
+
+	class FileTreeSnapshotOpen openFileTreeSnapshot(string path, FileTreeLimits limits) { return FileTreeSnapshot.open(path, limits); }
+
+	class FileSnapshotResult inspectExact(string path) { return FileHandle.inspectExact(path); }
+
+	class FileHandleOpen openFileExact(string path) { return FileHandle.openExact(path); }
+
+	class RegularFileSnapshotOpen openRegularFileSnapshot(string path, long long maximumBytes) { return RegularFileSnapshot.open(path, maximumBytes); }
+
+	class DirectoryHandleOpen openDirectoryExact(string path) { return DirectoryHandle.openExact(path); }
+
+	class TemporaryDirectoryOpen createTemporaryDirectory(string prefix) { return TemporaryDirectory.create(prefix); }
+
+	class PrivateDirectoryOpen openPrivateDirectory(string absolutePath) { return PrivateDirectory.openAbsoluteLeaf(absolutePath); }
+
+	class FileSystemHandleInventory ownedHandleInventory() { return FileSystemDiagnostics.ownedHandleInventory(); }
+
+	class bool exists(string path) {
+		FileStatus status = FileStatus(path);
+		return status.exists();
+	}
+
+	class bool isDir(string path) {
+		FileStatus status = FileStatus(path);
+		return status.isDir();
+	}
+
+	class bool isFile(string path) {
+		FileStatus status = FileStatus(path);
+		return status.isFile();
+	}
+
+	class bool isSymlink(string path) {
+		FileStatus status = FileStatus(path);
+		return status.isSymlink();
+	}
+
+	class int chmod(string path, int mode) { return FileSystemHostProvider.chmodPath(path, mode); }
+
+	class int mkdir(string path, int mode) { return FileSystemHostProvider.mkdirPath(path, mode); }
+
+	/* Create one directory unless it already exists as one. */
+	class int mkdirOne(string path, int mode) {
+		if (path == null) { return -1; }
+		if (path.isEmpty() || FileSystem.isDir(path)) { return 0; }
+		if (FileSystem.exists(path)) { return -1; }
+		int created = FileSystem.mkdir(path, mode);
+		if (created == 0 || FileSystem.isDir(path)) { return 0; }
+		return created;
+	}
+
+	class int mkdirp(string path, int mode = 0o755) {
+		if (path == null || path.isEmpty()) { return -1; }
+		if (FileSystem.isDir(path)) { return 0; }
+		int start = FileSystemHostProvider.mkdirParentLoops(path);
+		for (int i = start; i < path.length; i++) {
+			if (FileSystemHostProvider.isPathSeparatorForPlatform(path[i])) {
+				string parent = path.substring(0, i);
+				if (!parent.isEmpty() && FileSystem.mkdirOne(parent, 0o755) != 0) {
+					return -1;
+				}
+			}
+		}
+		return FileSystem.mkdirOne(path, mode);
+	}
+
+	class bool isCanonicalRoot(string path) {
+		string canonical = FileSystem.realPath(path);
+		if (canonical.isEmpty()) { return false; }
+		bool windows = Platform.isWindows();
+		int rootLength = PathTools.rootLengthFor(canonical, windows);
+		if (rootLength == 0) { return false; }
+		int end = canonical.length - 1;
+		while (end >= rootLength && PathTools.isSeparatorFor(canonical[end], windows)) {
+			end--;
+		}
+		return end < rootLength;
+	}
+
+	class int removeRecursive(string path) {
+		if (path == null || path.isEmpty()) { return -1; }
+		FileStatus status = FileStatus(path);
+		if (!status.exists() && !status.isSymlink()) {
+			return status.isMissing() ? 0 : -1;
+		}
+		bool canonicalRoot = status.isDir() && !status.isSymlink() && FileSystem.isCanonicalRoot(path);
+		string parent = PathTools.dirname(path);
+		string name = PathTools.basename(path);
+		return FileSystemHostProvider.removeRecursivePath(path, parent, name, canonicalRoot);
+	}
+
+	class int symlink(string target, string linkPath) { return FileSystemHostProvider.symlinkPath(target, linkPath); }
+
+	class string readLink(string path) { return FileSystemHostProvider.readLinkPath(path); }
+
+	class string realPath(string path) { return FileSystemHostProvider.realPath(path); }
+
+	class string absolutePath(string path) { return PathTools.absolute(path); }
+
+	class string tempDir(string prefix) {
+		if (!TemporaryDirectory.validPrefix(prefix)) { return ""; }
+		return TemporaryDirectory.reserveDir(prefix);
+	}
+
+	class Vector<string> listDir(string path) {
+		Directory dir = Directory(path);
+		return dir.entries();
+	}
+
+	class string readText(string path) { return Path.readAll(path); }
+
+	/* The whole regular file as bytes, NUL preserved, through a versioned
+	 * snapshot so a file that changes underneath the read is rejected rather
+	 * than returned torn. Empty on any failure. */
+	class Bytes readBytes(string path) {
+		RegularFileSnapshotOpen opened = RegularFileSnapshot.open(path, 2147483647LL);
+		if (opened.tag == RegularFileSnapshotOpen.Err) { return Bytes(); }
+		RegularFileSnapshot snapshot = opened.data.Ok.value;
+		ExactBytesRead read = snapshot.readExactAt(0LL, (int)snapshot.size());
+		snapshot.close();
+		return read.tag == ExactBytesRead.Ok ? read.data.Ok.bytes : Bytes();
+	}
+
+	class bool writeText(string path, string content) { return Path.writeAll(path, content); }
+
+	class FileStatus stat(string path) { return FileStatus(path); }
+
+	class bool writeBytes(string path, Bytes content) {
+		if (path == null || content == null) { return false; }
+		File file = File(path, "wb");
+		if (!file.ok()) { return false; }
+		bool wrote = file.writeBytes(content);
+		bool closed = file.close();
+		return wrote && closed;
+	}
+
+	class bool appendText(string path, string content) {
+		if (path == null || content == null) { return false; }
+		File file = File(path, "ab");
+		if (!file.ok()) { return false; }
+		bool wrote = file.write(content);
+		bool closed = file.close();
+		return wrote && closed;
+	}
+
+	class int rename(string source, string destination) { return FileSystemHostProvider.renamePath(source, destination); }
+
+	class int removeFile(string path) { return FileSystemHostProvider.removeFilePath(path); }
+
+	class bool removeIfExists(string path) {
+		if (path == null || path.isEmpty()) { return false; }
+		FileStatus status = FileStatus(path);
+		return FileSystemHostProvider.removeIfExistsPath(path, status.isMissing());
+	}
+
+	/* Atomically write `content` to `path` via an exclusive temporary sibling in
+	 * the same directory, explicit permission mode, fsync, and atomic rename. */
+	class bool writeAtomicBytes(string path, Bytes content, int mode = 0o644) {
+		if (path == null || path.isEmpty() || content == null) { return false; }
+		string dir = PathTools.dirname(path);
+		string base = PathTools.basename(path);
+		if (base.isEmpty() || base == "." || base == "..") { return false; }
+		return FileSystemHostProvider.writeAtomicBytes(path, dir, base, content, mode);
+	}
+
+	class bool writeAtomic(string path, string content, int mode = 0o644) { return FileSystem.writeAtomicBytes(path, Bytes.fromString(content == null ? "" : content), mode); }
+
+	class bool copyFile(string source, string destination, int mode = 0o644) {
+		if (source == null || destination == null) { return false; }
+		if (!FileSystem.isFile(source)) { return false; }
+		File file = File(source, "rb");
+		if (!file.ok()) { return false; }
+		Bytes data = file.readBytes();
+		bool ok = !file.failed() && file.close();
+		if (!ok) { return false; }
+		return FileSystem.writeAtomicBytes(destination, data, mode);
+	}
+}

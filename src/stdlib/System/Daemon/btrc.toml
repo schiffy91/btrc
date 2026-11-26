@@ -1,0 +1,111 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_system_daemon"
+exports = ["Daemon", "DaemonControl", "DaemonControlFiles", "DaemonControlProtocol"]
+
+[dependencies]
+Core = { path = "../../Core" }
+FileSystem = { path = "../FileSystem" }
+Platform = { path = "../Platform" }
+Process = { path = "../Process" }
+
+[[native.auxiliary-executables]]
+path = "Windows/DaemonSupervisorMain.btrc"
+kind = "windows-daemon-supervisor"
+protocol = 1
+requires = ["__btrc_windows_supervisor_image_verify"]
+os = ["windows"]
+
+[[package.providers]]
+module = "Daemon"
+implementation = "Unix.DaemonHostProvider"
+os = ["android", "ios", "linux", "macos"]
+
+[[package.providers]]
+module = "Daemon"
+implementation = "Windows.DaemonHostProvider"
+os = ["windows"]
+
+[[package.providers]]
+module = "DaemonControlProtocol"
+implementation = "Unix.DaemonRandomProvider"
+os = ["android", "ios", "linux", "macos"]
+
+[[package.providers]]
+module = "DaemonControlProtocol"
+implementation = "Windows.DaemonRandomProvider"
+os = ["windows"]
+
+[[native.bindings]]
+module = "DaemonControlFiles"
+header = "Unix/PosixDaemon.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"EEXIST",
+	"EINTR",
+	"ENOENT",
+	"O_APPEND",
+	"O_CLOEXEC",
+	"O_CREAT",
+	"O_EXCL",
+	"O_NOFOLLOW",
+	"O_RDONLY",
+	"O_WRONLY",
+	"S_ISDIR",
+	"S_ISREG",
+	"errno",
+	"mode_t",
+	"nlink_t",
+	"off_t",
+	"uid_t",
+]
+os = ["android", "ios", "linux", "macos"]
+
+[[native.bindings]]
+module = "Unix.DaemonRandomProvider"
+header = "Unix/PosixDaemon.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcPosixDaemonFillRandom"]
+os = ["android", "ios", "linux", "macos"]
+
+[[native.bindings]]
+module = "Windows.DaemonControlStore"
+header = "Windows/Win32Daemon.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWinDaemonStoreReady"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "Windows.DaemonController"
+header = "Windows/Win32Daemon.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWinDaemonStoreReady"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "Windows.DaemonSupervisor"
+header = "Windows/Win32Daemon.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWinDaemonStoreReady"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "Windows.DaemonRandomProvider"
+header = "Windows/Win32Daemon.h"
+language = "c"
+standard = "c11"
+symbols = ["ULONG", "BCryptGenRandom", "BCRYPT_USE_SYSTEM_PREFERRED_RNG"]
+os = ["windows"]
+env = ["gnu"]
+
+[[native.libraries]]
+name = "bcrypt"
+modules = ["Windows.DaemonRandomProvider"]
+os = ["windows"]
+env = ["gnu"]

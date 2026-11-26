@@ -1,0 +1,6 @@
+import Library.System.Daemon.Windows.DaemonSupervisor;
+
+int main() {
+	WindowsDaemonSupervisor supervisor = WindowsDaemonSupervisor();
+	return supervisor.run();
+}

@@ -1,0 +1,137 @@
+/* Shared error, outcome, and handle-inventory types for System.FileSystem. */
+
+import Library.Core.Bytes;
+import Library.System.FileSystem.IO;
+
+static Atomic<int> btrcOwnedExactFileSystemHandles;
+
+static void btrcOwnExactFileSystemHandle() {
+	int previous = btrcOwnedExactFileSystemHandles.fetchAdd(1, MemoryOrder.RELAXED);
+	if (previous < 0) {
+		throw "filesystem handle inventory overflowed";
+	}
+}
+
+static void btrcReleaseExactFileSystemHandle() {
+	int previous = btrcOwnedExactFileSystemHandles.fetchSub(1, MemoryOrder.RELAXED);
+	if (previous <= 0) {
+		throw "filesystem handle inventory underflowed";
+	}
+}
+
+enum FileSystemErrorKind {
+	FS_INVALID_ARGUMENT = 0,
+	FS_NOT_FOUND = 1,
+	FS_ACCESS_DENIED = 2,
+	FS_SYMLINK = 3,
+	FS_WRONG_TYPE = 4,
+	FS_CHANGED = 5,
+	FS_RESOURCE_EXHAUSTED = 6,
+	FS_IO = 7,
+	FS_CLOSED = 8,
+	FS_UNSUPPORTED = 9
+};
+
+class FileSystemError {
+	private FileSystemErrorKind _kind;
+	private string _operation;
+	private string _path;
+	private int _nativeCode;
+	private string _message;
+
+	public FileSystemError(FileSystemErrorKind kind, string operation, string path, int nativeCode, string message) {
+		self._kind = kind;
+		self._operation = operation == null ? "" : operation;
+		self._path = path == null ? "" : path;
+		self._nativeCode = nativeCode;
+		self._message = message == null ? "" : message;
+	}
+
+	class FileSystemError invalid(string operation, string path) { return FileSystemError(FS_INVALID_ARGUMENT, operation, path, 0, "filesystem argument is invalid"); }
+
+	class FileSystemError closed(string operation, string path) { return FileSystemError(FS_CLOSED, operation, path, 0, "filesystem handle is closed"); }
+
+	class FileSystemError unsupported(string operation, string path) { return FileSystemError(FS_UNSUPPORTED, operation, path, 0, "exact filesystem handles are unsupported"); }
+
+	class FileSystemError changed(string operation, string path, int nativeCode = 0) { return FileSystemError(FS_CHANGED, operation, path, nativeCode, "filesystem entry changed during the operation"); }
+
+	class FileSystemError symlink(string operation, string path) { return FileSystemError(FS_SYMLINK, operation, path, 0, "filesystem operation refuses a symbolic link"); }
+
+	class FileSystemError wrongType(string operation, string path) { return FileSystemError(FS_WRONG_TYPE, operation, path, 0, "filesystem entry has the wrong type"); }
+
+	public FileSystemError asChange(string operation, string path) {
+		if (self._kind == FS_NOT_FOUND || self._kind == FS_SYMLINK || self._kind == FS_WRONG_TYPE) {
+			return FileSystemError.changed(operation, path, self._nativeCode);
+		}
+		return self;
+	}
+
+	public FileSystemErrorKind kind() { return self._kind; }
+
+	public string operation() { return self._operation; }
+
+	public string path() { return self._path; }
+
+	public int nativeCode() { return self._nativeCode; }
+
+	public string message() { return self._message; }
+}
+
+enum class FileSnapshotResult {
+	Ok(FileSnapshot snapshot),
+	Err(FileSystemError error)
+}
+
+enum class FileReadResult {
+	Data(Bytes bytes),
+	End,
+	Failed(FileSystemError error)
+}
+
+enum class FileSystemCloseResult {
+	Closed,
+	AlreadyClosed,
+	Failed(FileSystemError error)
+}
+
+enum class PrivateFileRead {
+	Data(Bytes bytes),
+	Missing,
+	Failed(FileSystemError error)
+}
+
+enum class DurableReplaceResult {
+	Committed,
+	Failed(FileSystemError error),
+	DurabilityUncertain(FileSystemError error)
+}
+
+enum class ExactBytesRead {
+	Ok(Bytes bytes),
+	Err(FileSystemError error)
+}
+
+class FileSystemHandleInventory {
+	private int _openCount;
+
+	public FileSystemHandleInventory(int openCount) {
+		if (openCount < 0) {
+			throw "filesystem handle inventory cannot be negative";
+		}
+		self._openCount = openCount;
+	}
+
+	public int openCount() { return self._openCount; }
+
+	public bool sameAs(FileSystemHandleInventory other) { return other != null && self._openCount == other._openCount; }
+}
+
+class FileSystemDiagnostics {
+	class FileSystemHandleInventory ownedHandleInventory() {
+		int count = btrcOwnedExactFileSystemHandles.load(MemoryOrder.RELAXED);
+		if (count < 0) {
+			throw "filesystem handle inventory is negative";
+		}
+		return FileSystemHandleInventory(count);
+	}
+}
