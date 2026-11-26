@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_runtime"
-exports = ["Array", "BitPattern", "Bytes", "CLI", "Callback", "Console", "DateTime", "IO", "Iterable", "JSON", "List", "Map", "Math", "OwnedBuffer", "Pattern", "Platform", "Process", "Random", "Regex", "Result", "SPSC", "Set", "Strings", "TOML", "Timer", "Vector"]
+exports = ["Array", "BitPattern", "Bytes", "CLI", "Callback", "Console", "DateTime", "IO", "Iterable", "JSON", "List", "Map", "Math", "OwnedBuffer", "Pattern", "Platform", "Process", "Random", "Regex", "SPSC", "Set", "Strings", "TOML", "Timer", "Vector"]
 
 # Process's private host seam (docs/design/windows-os-services.md): the
 # runtime's CreateProcessW seam on windows rows, and a selection-only shell
@@ -51,7 +51,6 @@ Java = { path = "Java" }
 LocalApplicationChannel = { path = "LocalApplicationChannel" }
 Network = { path = "Network" }
 Realtime = { path = "Realtime" }
-Steam = { path = "Steam" }
 TLS = { path = "TLS" }
 Terminal = { path = "Terminal" }
 Testing = { path = "Testing" }

@@ -22,10 +22,7 @@ def _canonical(root: str, owners: dict[str, set[str]]) -> dict[str, frozenset[st
 
 
 def _copy_root_stdlib(destination: Path) -> Path:
-    destination.mkdir()
-    for entry in STDLIB.iterdir():
-        if entry.is_file() and entry.suffix in {".btrc", ".toml", ".lock", ".symbols"}:
-            shutil.copy(entry, destination / entry.name)
+    shutil.copytree(STDLIB, destination)
     return destination
 
 
@@ -68,9 +65,18 @@ def test_index_is_consulted_only_when_its_digest_matches(tmp_path: Path) -> None
 def test_malformed_index_lines_are_rejected() -> None:
     digest = "deadbeef-1-1"
     assert StdlibSymbolIndex.parse(f"{StdlibSymbolIndex.FORMAT_TAG} {digest}\nName\t../Escape.btrc\n", digest) is None
-    assert StdlibSymbolIndex.parse(f"{StdlibSymbolIndex.FORMAT_TAG} {digest}\nName\tsub/File.btrc\n", digest) is None
+    assert StdlibSymbolIndex.parse(f"{StdlibSymbolIndex.FORMAT_TAG} {digest}\nName\t/Escape.btrc\n", digest) is None
+    assert (
+        StdlibSymbolIndex.parse(f"{StdlibSymbolIndex.FORMAT_TAG} {digest}\nName\tsub/../Escape.btrc\n", digest) is None
+    )
+    assert StdlibSymbolIndex.parse(f"{StdlibSymbolIndex.FORMAT_TAG} {digest}\nName\tsub//File.btrc\n", digest) is None
+    assert StdlibSymbolIndex.parse(f"{StdlibSymbolIndex.FORMAT_TAG} {digest}\nName\tsub\\File.btrc\n", digest) is None
+    assert StdlibSymbolIndex.parse(f"{StdlibSymbolIndex.FORMAT_TAG} {digest}\nName\t./File.btrc\n", digest) is None
     assert StdlibSymbolIndex.parse(f"{StdlibSymbolIndex.FORMAT_TAG} {digest}\nName File.btrc\n", digest) is None
     assert StdlibSymbolIndex.parse(f"{StdlibSymbolIndex.FORMAT_TAG} other\n", digest) is None
+    assert StdlibSymbolIndex.parse(
+        f"{StdlibSymbolIndex.FORMAT_TAG} {digest}\nName\tCore/Collections/Vector.btrc\n", digest
+    ) == {"Name": {"Core/Collections/Vector.btrc"}}
     assert StdlibSymbolIndex.parse(f"{StdlibSymbolIndex.FORMAT_TAG} {digest}\nName\tFile.btrc\n", digest) == {
         "Name": {"File.btrc"}
     }

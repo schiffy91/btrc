@@ -139,8 +139,11 @@ class CodeActionProvider:
 
     def _import_spec_for(self, path: str, stdlib_dir: str, active: str | None) -> str | None:
         if path.startswith(stdlib_dir + os.sep):
-            module = os.path.splitext(os.path.basename(path))[0]
-            return f"Library.{module}"
+            rel = os.path.splitext(os.path.relpath(path, stdlib_dir))[0]
+            parts = [part for part in rel.replace("\\", "/").split("/") if part]
+            if len(parts) >= 2 and parts[-1] == parts[-2]:
+                parts.pop()
+            return f"Library.{'.'.join(parts)}"
         if active is None:
             return None
         rel = os.path.relpath(path, os.path.dirname(active))

@@ -193,28 +193,41 @@ class FeUtf8SourceDecoder {
 		return 0;
 	}
 
-	/* Validate over the raw buffer and copy in runs: a byte-at-a-time walk
-	 * through the checked accessor cost more than reading the file. */
+	/* Validate over the buffer in a word scan and copy CR-separated runs via
+	 * memchr/memcpy; only malformed inputs fall back to bytewise reporting. */
 	public string decode(Bytes data, string path) {
 		int length = data.len;
-		char* raw = data.data;
 		int index = 0;
-		if (length >= 3 && (unsigned char)raw[0] == 239 && (unsigned char)raw[1] == 187 && (unsigned char)raw[2] == 191) {
+		if (length >= 3 && data.get(0) == 239 && data.get(1) == 187 && data.get(2) == 191) {
 			index = 3;
+		}
+		if (data.isNulFreeUtf8()) {
+			int cr = data.findByte(13, index);
+			if (cr < 0) { return index == 0 ? data.toStringLossy() : data.slice(index, length).toStringLossy(); }
+			Bytes normalized = Bytes();
+			while (cr >= 0) {
+				if (cr > index) { normalized.appendSlice(data, index, cr - index); }
+				normalized.append(10);
+				index = cr + 1;
+				if (index < length && data.get(index) == 10) { index++; }
+				cr = data.findByte(13, index);
+			}
+			if (index < length) { normalized.appendSlice(data, index, length - index); }
+			return normalized.toStringLossy();
 		}
 		Bytes normalized = Bytes();
 		int runStart = index;
 		while (index < length) {
-			int lead = (int)((unsigned char)raw[index]);
+			int lead = data.get(index);
 			if (lead == 0) {
 				fprintf(stderr, "error: source file '%s' is not valid UTF-8 at byte %d\n", path, index);
 				exit(1);
 			}
 			if (lead == 13) {
-				if (index > runStart) { normalized.appendRaw(raw + runStart, index - runStart); }
+				if (index > runStart) { normalized.appendSlice(data, runStart, index - runStart); }
 				normalized.append(10);
 				index++;
-				if (index < length && (unsigned char)raw[index] == 10) { index++; }
+				if (index < length && data.get(index) == 10) { index++; }
 				runStart = index;
 				continue;
 			}
@@ -229,7 +242,7 @@ class FeUtf8SourceDecoder {
 			}
 			index = index + width;
 		}
-		if (index > runStart) { normalized.appendRaw(raw + runStart, index - runStart); }
+		if (index > runStart) { normalized.appendSlice(data, runStart, index - runStart); }
 		return normalized.toStringLossy();
 	}
 }

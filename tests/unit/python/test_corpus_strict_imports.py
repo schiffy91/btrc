@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +13,7 @@ import src.compiler.python.syntax.ast.generated as ast
 from src.compiler.python import Compiler
 from src.compiler.python.cli.compiler import CompilerCommand
 from src.compiler.python.frontend.imports import ImportVisibilityChecker
+from src.compiler.python.frontend.packages import PackageImportPolicy
 from src.compiler.python.frontend.sources import (
     ConditionalEnvironment,
     SourceConditionals,
@@ -24,7 +26,7 @@ from src.compiler.python.parser.parser import Parser
 from tests.harness.process_limits import TOOL_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
-TEST_ROOT = REPO / "tests/corpus"
+TEST_ROOT = REPO / "tests"
 
 # This is language-syntax coverage, not an application dependency shortcut.
 # Keep the exception path-specific so no other consumer can acquire Library.*.
@@ -79,16 +81,56 @@ class CorpusImportAudit:
         self.repository = repository
         self.stdlib = StdlibRepository()
         self.directives = SourceDirectiveScanner()
+        self.policy = PackageImportPolicy()
+        self._root_manifest = os.path.realpath(os.path.join(self.stdlib.directory(), "btrc.toml"))
+        self._facade_exports: dict[str, tuple[str, ...]] = {}
         self.owner_files = self.stdlib.symbol_files()
         self.all_owner_files = frozenset(owner for owners in self.owner_files.values() for owner in owners)
 
+    def _package_facade_exports(self, owner: str) -> tuple[str, ...]:
+        canon_owner = SourceDependencyGraph.canonical_file(owner)
+        cached = self._facade_exports.get(canon_owner)
+        if cached is not None:
+            return cached
+        manifest = self.policy._manifest_for(canon_owner)
+        if manifest is None or os.path.realpath(manifest) == self._root_manifest:
+            self._facade_exports[canon_owner] = ()
+            return ()
+        seen: set[str] = set()
+        pending = [canon_owner]
+        exports: list[str] = []
+        probe_consumer = str(self.repository / "tests/corpus/probe.btrc")
+        while pending:
+            current = SourceDependencyGraph.canonical_file(pending.pop())
+            if current in seen:
+                continue
+            seen.add(current)
+            exports.append(current)
+            text = self.conditioned(Path(current))
+            for directive in self.directives.scan(text):
+                if directive.kind != "import" or not isinstance(directive.payload, ast.LibraryModules):
+                    continue
+                for module in directive.payload.names:
+                    target = self.stdlib.resolve_module_path(module)
+                    if (
+                        target is not None
+                        and self.policy._manifest_for(target) == manifest
+                        and self.policy.permits_reference(probe_consumer, target)
+                    ):
+                        pending.append(target)
+        result = tuple(exports)
+        self._facade_exports[canon_owner] = result
+        return result
+
     def consumer_files(self) -> tuple[Path, ...]:
-        shared = (
-            path for path in TEST_ROOT.rglob("*.btrc") if path.relative_to(TEST_ROOT).parts[0] not in {"python", "btrc"}
+        shared = (path for path in TEST_ROOT.rglob("*.btrc") if path.relative_to(TEST_ROOT).parts[0] != "unit")
+        fixtures = (
+            path
+            for suite in ("btrc", "python", "formatter")
+            for path in (TEST_ROOT / "unit" / suite / "fixtures").rglob("*.btrc")
         )
-        fixtures = (path for suite in ("btrc", "python") for path in (TEST_ROOT / suite / "fixtures").rglob("*.btrc"))
         # The testkit package the flake's lib places in a consumer's tree.
-        library = (self.repository / "nix/lib").rglob("*.btrc")
+        library = (self.repository / "src/devex/testkit").rglob("*.btrc")
         supporting = (self.repository / relative for relative in SUPPORTING_CONSUMERS)
         return tuple(sorted({*shared, *fixtures, *library, *supporting}))
 
@@ -143,21 +185,31 @@ class CorpusImportAudit:
                     duplicate_modules.append(f"{path.relative_to(self.repository)}: Library.{module}")
                     continue
                 imported_modules.add(module)
-                owner = self.stdlib.find_file(module.replace(".", "/") + ".btrc")
+                owner = self.stdlib.resolve_module_path(module)
                 if owner is None:
                     unknown_modules.append(f"{path.relative_to(self.repository)}: Library.{module}")
                 else:
                     graph.add_import(str(path), owner)
+                    for exported in self._package_facade_exports(owner):
+                        graph.add_import(str(path), exported)
+        prelude = self.stdlib.prelude_files()
+        if prelude and not path.is_relative_to(self.repository / "src/stdlib"):
+            user_names = self.stdlib.defined_names(self.conditioned(path))
+            for prelude_path in prelude:
+                text = self.conditioned(Path(prelude_path))
+                if not (self.stdlib.defined_names(text) & user_names):
+                    graph.add_import(str(path), prelude_path)
         return graph, duplicate_modules, unknown_modules
 
     def glob_consumers(self) -> frozenset[str]:
         consumers = set()
-        for path in (self.repository / "src").rglob("*.btrc"):
-            if any(
-                directive.kind == "import" and isinstance(directive.payload, ast.LibraryGlob)
-                for directive in self.directives.scan(self.conditioned(path))
-            ):
-                consumers.add(path.relative_to(self.repository).as_posix())
+        for root in (self.repository / "src", self.repository / "tests"):
+            for path in root.rglob("*.btrc"):
+                if any(
+                    directive.kind == "import" and isinstance(directive.payload, ast.LibraryGlob)
+                    for directive in self.directives.scan(self.conditioned(path))
+                ):
+                    consumers.add(path.relative_to(self.repository).as_posix())
         return frozenset(consumers)
 
     @staticmethod
@@ -227,7 +279,7 @@ def test_corpus_declares_every_direct_stdlib_owner(
         "tests/native",
         "tests/unit/btrc/fixtures",
         "tests/unit/python/fixtures",
-        "nix/lib",
+        "src/devex/testkit",
     ),
 )
 def test_coverage_names_a_source_the_consumer_walk_drops(corpus_audit: CorpusImportAudit, tree: str) -> None:
@@ -245,6 +297,6 @@ def test_only_the_import_syntax_fixture_uses_stdlib_glob(
 
 @pytest.mark.parametrize("flags", ((), ("--strict-imports",)), ids=("default", "explicit"))
 def test_real_corpus_source_parses_in_both_strict_cli_modes(capsys, flags) -> None:
-    source = TEST_ROOT / "collections/VectorBool.btrc"
+    source = TEST_ROOT / "corpus/collections/VectorBool.btrc"
     CompilerCommand(Compiler()).run([str(source), "--emit-ast", "--no-cache", *flags])
     assert "Program" in capsys.readouterr().out

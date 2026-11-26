@@ -349,7 +349,7 @@ def test_a_package_facade_is_imported_by_its_package_name() -> None:
     to `<G>/<G>.btrc`, so the doubled spelling is a second name for one module.
     """
 
-    doubled = re.compile(r"\bLibrary\.([A-Z][A-Za-z0-9]*)\.\1\b")
+    doubled = re.compile(r"\bLibrary(?:\.[A-Z][A-Za-z0-9]*)*\.([A-Z][A-Za-z0-9]*)\.\1\b")
     records: set[str] = set()
     offenders = sorted(
         f"{relative}: {match.group(0)}"

@@ -4,6 +4,7 @@ import Library.GUI.SharedFrameView;
 import Library.Console;
 import Library.FileSystem;
 import Library.Timer;
+import Library.Vector;
 
 class Visit implements IApplicationWork {
 	private ISharedFrameView view;

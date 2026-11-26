@@ -1,4 +1,3 @@
-import Library.Result;
 import Library.Vector;
 
 import ../../../../src/compiler/btrc/frontend/Models.btrc;
@@ -17,7 +16,7 @@ int main(int argc, char** argv) {
 	FeNativeHeaderProcess.readOne(request);
 	var result = request.result();
 	if (result.isOk()) { return 3; }
-	string failure = result.unwrapErr();
+	string failure = result.error;
 	printf("%s", (char*)failure);
 	return 0;
 }

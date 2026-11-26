@@ -1,4 +1,6 @@
+import Library.Bytes;
 import Library.Image.PNG;
+import Library.Image.Pixels;
 import Library.Testing;
 
 // The fixtures were written with Python's zlib and struct, one per case. A

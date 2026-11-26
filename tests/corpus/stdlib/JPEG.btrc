@@ -1,5 +1,6 @@
 import Library.Bytes;
 import Library.Image.JPEG;
+import Library.Image.Pixels;
 import Library.Math;
 import Library.Testing;
 import Library.Vector;

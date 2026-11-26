@@ -1,6 +1,6 @@
 import Library.GUI.ILabel;
 import Library.GUI.Linux.Fonts.SystemTextABI;
-import Library.GUI.Shim.Shim;
+import Library.GUI.Shim;
 import Library.GUI.Shim.ShimContext;
 import Library.GUI.Shim.ShimLabel;
 import Library.Testing;

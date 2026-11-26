@@ -66,7 +66,15 @@ class StdlibSymbolIndex:
             if not line:
                 continue
             name, tab, relative = line.partition("\t")
-            if not tab or not name or not relative or "/" in relative or "\\" in relative or relative.startswith("."):
+            if (
+                not tab
+                or not name
+                or not relative
+                or "\\" in relative
+                or relative.startswith("/")
+                or relative.endswith("/")
+                or any(part in ("", ".", "..") for part in relative.split("/"))
+            ):
                 return None
             owners.setdefault(name, set()).add(relative)
         return owners

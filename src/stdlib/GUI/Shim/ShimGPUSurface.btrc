@@ -1,5 +1,5 @@
 import Library.Math;
-import Library.GUI.Shim.Shim;
+import Library.GUI.Shim;
 import Library.GUI.Shim.ShimSurface;
 
 /* One window's WebGPU surface, which the shim makes on whatever the

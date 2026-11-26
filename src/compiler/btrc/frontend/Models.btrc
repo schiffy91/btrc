@@ -2,12 +2,23 @@
 
 import Library.IO;
 import Library.Map;
-import Library.Result;
 import Library.Strings;
 import Library.Vector;
 
 import ../generated/ast/Node.btrc;
 import ../generated/native_abi/Models.btrc;
+
+class FeNativeReadResult {
+	public string? value;
+	public string error;
+
+	public FeNativeReadResult(string? value, string error = "") {
+		self.value = value;
+		self.error = error;
+	}
+
+	public bool isOk() { return self.value != null; }
+}
 
 /* A synchronous host capability borrows the request. Its result remains owned
  * by the request instead of crossing a bare C callback's return ABI. */
@@ -15,7 +26,7 @@ class FeNativeHeaderRead {
 	private string executable;
 	private Vector<string> arguments;
 	private string inputData;
-	private Result<string, string> outcome;
+	private FeNativeReadResult outcome;
 	/* Toolchain probes read the driver's diagnostic listing rather than its output. */
 	public bool captureStderr = false;
 	/* Optional SDK session result; toolchain probes never populate it. */
@@ -32,7 +43,7 @@ class FeNativeHeaderRead {
 		self.executable = executable;
 		self.arguments = arguments;
 		self.inputData = inputData;
-		self.outcome = new Result<string, string>(false, "", "native header reader did not complete");
+		self.outcome = FeNativeReadResult(null, "native header reader did not complete");
 	}
 
 	public string command() { return self.executable; }
@@ -41,9 +52,9 @@ class FeNativeHeaderRead {
 
 	public string input() { return self.inputData; }
 
-	public void complete(Result<string, string> outcome) { self.outcome = outcome; }
+	public void complete(FeNativeReadResult outcome) { self.outcome = outcome; }
 
-	public Result<string, string> result() { return self.outcome; }
+	public FeNativeReadResult result() { return self.outcome; }
 }
 
 /* One synchronous dispatch owns a bounded wave of independent reads. The
@@ -299,10 +310,12 @@ class FeCompilationGroups {
 class FeStdlibRootSnapshot {
 	private Vector<string> paths;
 	private Vector<string> sources;
+	private Vector<string>? relativePaths;
 
-	public FeStdlibRootSnapshot(Vector<string> paths, Vector<string> sources) {
+	public FeStdlibRootSnapshot(Vector<string> paths, Vector<string> sources, Vector<string>? relativePaths = null) {
 		self.paths = paths;
 		self.sources = sources;
+		self.relativePaths = relativePaths;
 	}
 
 	public int count() { return self.paths.len; }
@@ -310,6 +323,16 @@ class FeStdlibRootSnapshot {
 	public string pathAt(int index) { return self.paths.get(index); }
 
 	public string sourceAt(int index) { return self.sources.get(index); }
+
+	public string relativeAt(int index) {
+		Vector<string>? relatives = self.relativePaths;
+		if (relatives != null && index >= 0 && index < relatives.len) { return relatives.get(index); }
+		string full = self.paths.get(index);
+		int slash = full.lastIndexOf("/");
+		int backslash = full.lastIndexOf("\\");
+		int split = slash > backslash ? slash : backslash;
+		return split >= 0 ? full.substring(split + 1, full.length() - split - 1) : full;
+	}
 
 	public bool sameContents(FeStdlibRootSnapshot other) {
 		if (self.count() != other.count()) { return false; }

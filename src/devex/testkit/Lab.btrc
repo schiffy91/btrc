@@ -1,5 +1,7 @@
+import Library.FileSystem;
 import Library.Map;
 import Library.Bytes;
+import Library.IO;
 import Library.Platform;
 import Library.JSON;
 import Library.Timer;
@@ -19,7 +21,7 @@ class Lab {
 	public Lab(string descriptor) {
 		self.workspace = TemporaryDirectory.create("btrc-vm").value();
 		self.artifacts = Environment.get("out", "");
-		var configuration = JSONValue.readFile(descriptor);
+		var configuration = JSONValue.parse(Path.readAll(descriptor));
 		self.configuration = configuration;
 		Vector<string> environment = [];
 		for vlan in configuration.get("vlans").elements() {

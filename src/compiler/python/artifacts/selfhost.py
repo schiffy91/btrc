@@ -837,7 +837,10 @@ class SelfhostBundleBuilder:
         root: Path,
         *,
         subject: str = "stdlib runtime",
-        required: tuple[str, ...] = ("Vector.btrc", "Strings.btrc"),
+        required: tuple[str | tuple[str, ...], ...] = (
+            ("Vector.btrc", "Core/Collections/Vector.btrc"),
+            ("Strings.btrc", "Core/Text/Strings.btrc"),
+        ),
     ) -> list[Path]:
         try:
             self._storage.require_real_directory(root, f"required {subject} directory")
@@ -857,10 +860,11 @@ class SelfhostBundleBuilder:
             if path.suffix not in RUNTIME_SUFFIXES:
                 raise ValueError(f"unknown {subject} source type: {path}")
             files.append(path)
-        for name in required:
-            if (root / name) not in files:
+        for requirement in required:
+            candidates = (requirement,) if isinstance(requirement, str) else requirement
+            if not any((root / candidate) in files for candidate in candidates):
                 raise ValueError(
-                    f"required {subject} source is missing: {root / name}",
+                    f"required {subject} source is missing: {root / candidates[0]}",
                 )
         return files
 

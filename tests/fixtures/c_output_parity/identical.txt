@@ -648,7 +648,6 @@ stdlib/RandomDeterminism.btrc
 stdlib/RandomEdge.btrc
 stdlib/RandomFieldVector.btrc
 stdlib/RandomIndependent.btrc
-stdlib/Result.btrc
 stdlib/SleepEintr.btrc
 stdlib/StringBuilder.btrc
 stdlib/Strings.btrc

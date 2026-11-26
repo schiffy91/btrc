@@ -112,6 +112,19 @@ def test_import_action_uses_the_workspace_owned_stdlib(tmp_path):
     assert action.edit.changes[uri][0].new_text == "import Library.Custom;\n"
 
 
+def test_import_spec_for_nested_domain_and_facade_paths(tmp_path):
+    stdlib = tmp_path / "stdlib"
+    assert (
+        CODE_ACTIONS._import_spec_for(str(stdlib / "Core" / "Collections" / "Vector.btrc"), str(stdlib), None)
+        == "Library.Core.Collections.Vector"
+    )
+    assert (
+        CODE_ACTIONS._import_spec_for(str(stdlib / "System" / "FileSystem" / "FileSystem.btrc"), str(stdlib), None)
+        == "Library.System.FileSystem"
+    )
+    assert CODE_ACTIONS._import_spec_for(str(stdlib / "GUI" / "GUI.btrc"), str(stdlib), None) == "Library.GUI"
+
+
 def test_import_insert_for_sibling_file(tmp_path):
     lib = tmp_path / "lib.btrc"
     lib.write_text("class Gadget {\n    public int n;\n}\n")

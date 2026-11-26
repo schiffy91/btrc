@@ -1,5 +1,5 @@
 /* JSON file I/O round-trip: JSONValue.document written with Path.writeAll,
- * then read back through JSONValue.readFile. All other json tests parse from
+ * then read back through Path.readAll + JSONValue.parse. All other json tests parse from
  * in-memory strings. Hermetic: a fresh temp dir, removed at the end. */
 import Library.FileSystem;
 import Library.IO;
@@ -21,7 +21,7 @@ int main() {
 	assert(Path.readAll(path).equals("{\n  \"n\": 42,\n  \"s\": \"hi\"\n}\n"));
 
 	/* Read it back through the recursive JSONValue parser. */
-	JSONValue r = JSONValue.readFile(path);
+	JSONValue r = JSONValue.parse(Path.readAll(path));
 	assert(r.isObject());
 	assert(r.get("n").asInt() == 42);
 	assert(r.get("s").asString().equals("hi"));

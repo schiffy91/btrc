@@ -361,7 +361,17 @@ class Workspace:
         user_names = set(active.defined_names)
         for unit in imported:
             user_names |= unit.defined_names
-        stdlib = [unit for unit in self.stdlib_units() if not (unit.defined_names & user_names)]
+        relaxed_paths = {
+            os.path.abspath(os.path.join(self._stdlib.directory(), relative))
+            for relative in self._stdlib.relaxed_files()
+        }
+        stdlib = [
+            unit
+            for unit in self.stdlib_units()
+            if os.path.abspath(unit.path) in relaxed_paths
+            and WorkspaceCache.path_identity(unit.path) not in included
+            and not (unit.defined_names & user_names)
+        ]
 
         # Use the compiler's native import plan, including typed declarations,
         # ownership effects, and SDK identity. Symbol-name suppression hides real

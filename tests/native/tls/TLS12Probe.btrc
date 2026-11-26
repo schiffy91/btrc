@@ -1,5 +1,6 @@
 import Library.Bytes;
 import Library.Console;
+import Library.Digest.SHA256;
 import Library.Strings;
 import Library.Crypto.Primitives.HKDF;
 

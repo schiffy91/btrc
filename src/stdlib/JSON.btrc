@@ -1,4 +1,3 @@
-import Library.IO;
 import Library.Map;
 import Library.Math;
 import Library.Strings;
@@ -280,8 +279,6 @@ class JSONValue {
 		if (p.pos < p.len) { return JSONValue.makeError(); }
 		return value;
 	}
-
-	class JSONValue readFile(string path) { return JSONValue.parse(Path.readAll(path)); }
 
 	/* ---- Stringify ----------------------------------------------------- */
 

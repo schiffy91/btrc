@@ -38,6 +38,8 @@ from .packages import (
     IncludeResolutionError,
     NativeLinkPlan,
     PackageImportPolicy,
+    PackageManifestReader,
+    PackageManifestValidator,
     PackageTarget,
     PackageUniverse,
     ResolvedPackages,
@@ -2360,10 +2362,15 @@ class SourceDirectoryScanner:
 _DEFAULT_STDLIB_DIRECTORY = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "stdlib"))
 _PRIORITY_FILES = (
     "Vector.btrc",
+    "Core/Collections/Vector.btrc",
     "List.btrc",
+    "Core/Collections/List.btrc",
     "Strings.btrc",
+    "Core/Text/Strings.btrc",
     "Platform.btrc",
+    "System/Platform/Platform.btrc",
     "Process.btrc",
+    "System/Process/Process.btrc",
 )
 _CLASS_NAME = re.compile(
     r"^\s*(?:abstract\s+)?class\s+(\w+)(?:\s*<[^>\n]+>)?\s*"
@@ -2407,19 +2414,104 @@ class StdlibRepository:
         return self._directory
 
     def discover_files(self) -> list[str]:
-        """Return root stdlib modules in their deterministic composition order."""
-        files: list[str] = []
-        try:
-            with os.scandir(self._directory) as entries:
-                files.extend(entry.name for entry in entries if entry.name.endswith(".btrc"))
-        except OSError:
+        """Return exported stdlib modules in deterministic composition order."""
+        root = os.path.realpath(self._directory)
+        if not os.path.isdir(root):
             return []
+        root_manifest = os.path.join(root, "btrc.toml")
+        if os.path.isfile(root_manifest):
+            files = self._manifest_exported_files(root, root_manifest)
+        else:
+            files = self._flat_btrc_files(root)
         policy = PackageImportPolicy()
-        files = [name for name in files if not policy.executable_entry(os.path.join(self._directory, name))]
-        files.sort()
+        files = sorted({name for name in files if not policy.executable_entry(os.path.join(root, name))})
         prioritized = [name for name in _PRIORITY_FILES if name in files]
         prioritized.extend(name for name in files if name not in _PRIORITY_FILES)
         return prioritized
+
+    @staticmethod
+    def _flat_btrc_files(directory: str) -> list[str]:
+        try:
+            with os.scandir(directory) as entries:
+                return [entry.name for entry in entries if entry.name.endswith(".btrc")]
+        except OSError:
+            return []
+
+    @staticmethod
+    def _manifest_exported_files(stdlib_root: str, root_manifest: str) -> list[str]:
+        reader = PackageManifestReader()
+        validator = PackageManifestValidator()
+        pending = [os.path.realpath(root_manifest)]
+        seen: set[str] = set()
+        files: list[str] = []
+        while pending:
+            manifest_path = pending.pop(0)
+            if manifest_path in seen or not os.path.isfile(manifest_path):
+                continue
+            seen.add(manifest_path)
+            try:
+                manifest = reader.read(manifest_path)
+                modules = validator.exported_modules(manifest, manifest_path)
+                dependencies = validator.dependencies(manifest, manifest_path)
+            except (OSError, ValueError) as error:
+                raise IncludeResolutionError(f"cannot read stdlib manifest {manifest_path!r}: {error}") from error
+            package_dir = os.path.dirname(manifest_path)
+            if modules is not None:
+                for module_path in modules:
+                    files.append(os.path.relpath(os.path.realpath(module_path), stdlib_root).replace(os.sep, "/"))
+            else:
+                for dirpath, dirnames, filenames in os.walk(package_dir):
+                    dirnames[:] = sorted(
+                        name for name in dirnames if not os.path.isfile(os.path.join(dirpath, name, "btrc.toml"))
+                    )
+                    for filename in sorted(filenames):
+                        if filename.endswith(".btrc"):
+                            full = os.path.realpath(os.path.join(dirpath, filename))
+                            files.append(os.path.relpath(full, stdlib_root).replace(os.sep, "/"))
+            for specification in dependencies.values():
+                if "path" in specification:
+                    target_root = os.path.realpath(os.path.join(package_dir, specification["path"]))
+                    try:
+                        inside = os.path.commonpath((stdlib_root, target_root)) == stdlib_root
+                    except ValueError:
+                        inside = False
+                    if inside:
+                        pending.append(os.path.join(target_root, "btrc.toml"))
+        return files
+
+    def prelude_files(self) -> tuple[str, ...]:
+        """Return canonical paths of auto-imported Core prelude modules, if configured."""
+        core_manifest = os.path.join(self._directory, "Core", "btrc.toml")
+        if not os.path.isfile(core_manifest):
+            return ()
+        try:
+            manifest = PackageManifestReader().read(core_manifest)
+            paths = PackageManifestValidator().prelude_modules(manifest, core_manifest)
+        except (OSError, ValueError) as error:
+            raise IncludeResolutionError(f"cannot read stdlib Core manifest {core_manifest!r}: {error}") from error
+        return tuple(sorted(paths))
+
+    def relaxed_files(self) -> list[str]:
+        """Return relative POSIX paths composed in relaxed (--no-strict-imports) mode."""
+        prelude = self.prelude_files()
+        if prelude:
+            root = os.path.realpath(self._directory)
+            return [os.path.relpath(path, root).replace(os.sep, "/") for path in prelude]
+        return [name for name in self.discover_files() if "/" not in name]
+
+    def resolve_module_path(self, name: str) -> str | None:
+        """Resolve a ``Library.<name>`` module path, including nested package facades."""
+        relative = name.replace(".", os.sep)
+        if "." in name:
+            direct = os.path.join(self._directory, relative + ".btrc")
+            if os.path.isfile(direct):
+                return direct
+            last = name.rsplit(".", 1)[-1]
+            facade = os.path.join(self._directory, relative, last + ".btrc")
+            if os.path.isfile(facade):
+                return facade
+            return None
+        return self.find_file(relative + ".btrc")
 
     def find_file(self, include_path: str) -> str | None:
         """Find a stdlib file by root-relative path or nested basename.
@@ -2473,7 +2565,7 @@ class StdlibRepository:
         source_positions: list[tuple[str, int]] = []
         identities: list[SourceReadIdentity] = []
         providers: list[str] = []
-        for filename in self.discover_files():
+        for filename in self.relaxed_files():
             path = os.path.join(self._directory, filename)
             if not os.path.isfile(path):
                 continue
@@ -2680,7 +2772,17 @@ class StdlibRepository:
 class _SourceImportResolver(Protocol):
     stdlib: StdlibRepository
 
-    def resolve_mapped(self, source, source_path, packages, included=None, *, exit_on_error=True, environment=None): ...
+    def resolve_mapped(
+        self,
+        source,
+        source_path,
+        packages,
+        included=None,
+        *,
+        exit_on_error=True,
+        environment=None,
+        include_prelude=False,
+    ): ...
 
     def resolve(self, source, source_path, packages, included=None, *, exit_on_error=True): ...
 
@@ -2738,6 +2840,7 @@ class SourceResolver:
             exit_on_error=False,
             use_cache=use_cache,
             environment=environment,
+            include_prelude=include_stdlib and strict_imports,
         )
         self._timed(profile, "resolve_includes", start)
 

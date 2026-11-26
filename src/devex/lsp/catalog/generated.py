@@ -269,14 +269,6 @@ ATOMICBUFFER_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("close", "void", "method", (), "close"),
 )
 
-# Generated from src/stdlib/result.btrc
-RESULT_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("isOk", "bool", "method", (), "isOk"),
-    BuiltinMemberSpec("isErr", "bool", "method", (), "isErr"),
-    BuiltinMemberSpec("unwrap", "T", "method", (), "unwrap"),
-    BuiltinMemberSpec("unwrapErr", "E", "method", (), "unwrapErr"),
-)
-
 # Generated from src/stdlib/spscqueue.btrc
 SPSCQUEUE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("tryPush", "bool", "method", (("T", "value"),), "tryPush"),
@@ -378,7 +370,6 @@ MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("Map", MAP_MEMBERS),
     ("OwnedBuffer", OWNEDBUFFER_MEMBERS),
     ("AtomicBuffer", ATOMICBUFFER_MEMBERS),
-    ("Result", RESULT_MEMBERS),
     ("SPSCQueue", SPSCQUEUE_MEMBERS),
     ("Set", SET_MEMBERS),
     ("Vector", VECTOR_MEMBERS),

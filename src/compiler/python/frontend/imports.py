@@ -97,7 +97,8 @@ class ImportResolver:
     ) -> list[str]:
         """Resolve a parsed import specification to filesystem paths."""
         if isinstance(spec, LibraryGlob):
-            return [os.path.join(self.stdlib.directory(), filename) for filename in self.stdlib.discover_files()]
+            files = self.stdlib.discover_files() if spec.recursive else self.stdlib.relaxed_files()
+            return [os.path.join(self.stdlib.directory(), filename) for filename in files]
         if isinstance(spec, LibraryModules):
             return [self._stdlib_module_path(name) for name in spec.names]
         if isinstance(spec, PackagePath):
@@ -123,6 +124,7 @@ class ImportResolver:
         exit_on_error: bool = True,
         use_cache: bool = True,
         environment: ConditionalEnvironment | None = None,
+        include_prelude: bool = False,
     ) -> tuple[str, list[str], list[tuple[str, int]], SourceDependencyGraph]:
         """Resolve a source graph with file and original-line provenance.
 
@@ -133,14 +135,29 @@ class ImportResolver:
         graph = SourceDependencyGraph()
         conditionals = SourceConditionals(environment or ConditionalEnvironment.for_packages(packages))
         try:
-            traced = self._resolve_traced(
-                source,
-                source_path,
-                packages,
-                set() if included is None else included,
-                graph,
-                source_path if use_cache else None,
-                conditionals,
+            active_included = set() if included is None else included
+            traced: list[tuple[str, str, int]] = []
+            if include_prelude:
+                traced.extend(
+                    self._resolve_prelude(
+                        source,
+                        source_path,
+                        packages,
+                        active_included,
+                        graph,
+                        conditionals,
+                    )
+                )
+            traced.extend(
+                self._resolve_traced(
+                    source,
+                    source_path,
+                    packages,
+                    active_included,
+                    graph,
+                    source_path if use_cache else None,
+                    conditionals,
+                )
             )
         except IncludeResolutionError as error:
             if not exit_on_error:
@@ -201,17 +218,138 @@ class ImportResolver:
         )
 
     def _stdlib_module_path(self, name: str) -> str:
-        filename = name.replace(".", os.sep) + ".btrc"
-        if "." in name:
-            candidate = os.path.join(self.stdlib.directory(), filename)
-            path = candidate if os.path.isfile(candidate) else None
-        else:
-            path = self.stdlib.find_file(filename)
+        path = self.stdlib.resolve_module_path(name)
         if path is None:
             raise IncludeResolutionError(
                 f"stdlib import 'Library.{name}' not found\n  searched: {self.stdlib.directory()}"
             )
         return path
+
+    def _is_stdlib_path(self, path: str) -> bool:
+        stdlib_root = os.path.realpath(self.stdlib.directory())
+        real = os.path.realpath(path)
+        try:
+            return os.path.commonpath((stdlib_root, real)) == stdlib_root
+        except ValueError:
+            return False
+
+    def _collect_user_files_and_names(
+        self,
+        source: str,
+        source_path: str,
+        packages: ResolvedPackages,
+        conditionals: SourceConditionals,
+    ) -> tuple[tuple[str, ...], set[str]]:
+        if self._is_stdlib_path(source_path):
+            return (), set()
+        seen: set[str] = set()
+        user_files: list[str] = []
+        user_names: set[str] = set()
+        pending: list[tuple[str, str | None]] = [(os.path.abspath(source_path), source)]
+        while pending:
+            path, explicit_text = pending.pop()
+            identity = os.path.normcase(os.path.realpath(path))
+            if identity in seen or path.endswith(".c") or self._is_stdlib_path(path):
+                continue
+            seen.add(identity)
+            user_files.append(path)
+            if explicit_text is not None:
+                raw = explicit_text
+            else:
+                try:
+                    raw = self._source_reader.read(path)
+                except SourceReadError:
+                    continue
+            conditioned = conditionals.condition(raw, path).text
+            user_names.update(self.stdlib.defined_names(conditioned))
+            for directive in self._directives.scan(conditioned, cache_input=path if explicit_text is None else None):
+                try:
+                    if directive.kind == "btrc_include":
+                        targets = [self._resolve_include_path(directive.payload, os.path.dirname(path))]
+                    else:
+                        targets = self.import_paths(directive.payload, os.path.dirname(path), packages)
+                except IncludeResolutionError:
+                    continue
+                for target in targets:
+                    if not target.endswith(".c") and not self._is_stdlib_path(target):
+                        pending.append((os.path.abspath(target), None))
+        return tuple(user_files), user_names
+
+    def _prelude_closure_shadowed(
+        self,
+        prelude_path: str,
+        packages: ResolvedPackages,
+        included: set[str],
+        user_names: set[str],
+        access: PackageImportPolicy,
+        conditionals: SourceConditionals,
+    ) -> bool:
+        if not user_names:
+            return False
+        seen = set(included)
+        pending = [prelude_path]
+        while pending:
+            path = pending.pop()
+            identity = os.path.normcase(os.path.realpath(path))
+            if identity in seen or path.endswith(".c"):
+                continue
+            seen.add(identity)
+            try:
+                raw = self._source_reader.read(path)
+            except SourceReadError:
+                continue
+            conditioned = conditionals.condition(raw, path).text
+            if self.stdlib.defined_names(conditioned) & user_names:
+                return True
+            pending.extend(access.provider_for(path))
+            for directive in self._directives.scan(conditioned):
+                try:
+                    if directive.kind == "btrc_include":
+                        pending.append(self._resolve_include_path(directive.payload, os.path.dirname(path)))
+                    else:
+                        pending.extend(self.import_paths(directive.payload, os.path.dirname(path), packages))
+                except IncludeResolutionError:
+                    continue
+        return False
+
+    def _resolve_prelude(
+        self,
+        source: str,
+        source_path: str,
+        packages: ResolvedPackages,
+        included: set[str],
+        graph: SourceDependencyGraph,
+        conditionals: SourceConditionals,
+    ) -> list[tuple[str, str, int]]:
+        prelude_paths = self.stdlib.prelude_files()
+        if not prelude_paths:
+            return []
+        user_files, user_names = self._collect_user_files_and_names(source, source_path, packages, conditionals)
+        if not user_files:
+            return []
+        access = PackageImportPolicy(packages.native_plan.target)
+        traced: list[tuple[str, str, int]] = []
+        for prelude_path in prelude_paths:
+            if self._prelude_closure_shadowed(prelude_path, packages, included, user_names, access, conditionals):
+                continue
+            canonical_prelude = os.path.abspath(prelude_path)
+            for user_file in user_files:
+                graph.add_import(user_file, canonical_prelude)
+            identity = os.path.normcase(os.path.realpath(prelude_path))
+            if identity not in included:
+                prelude_source = self._read_source(prelude_path, graph)
+                traced.extend(
+                    self._resolve_traced(
+                        prelude_source,
+                        prelude_path,
+                        packages,
+                        included,
+                        graph,
+                        None,
+                        conditionals,
+                    )
+                )
+        return traced
 
     def _relative_paths(self, spec: str, source_dir: str) -> list[str]:
         recursive = spec.endswith("/**")

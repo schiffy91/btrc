@@ -1568,9 +1568,10 @@ class PackageManifestValidator:
         if not isinstance(package, dict):
             raise ValueError(f"package manifest {path!r} must contain a [package] table")
         self._reject_unknown(
-            package, frozenset({"name", "exports", "providers"}), f"package manifest {path!r} [package]"
+            package, frozenset({"name", "exports", "providers", "prelude"}), f"package manifest {path!r} [package]"
         )
         self.exported_modules(manifest, path)
+        self.prelude_modules(manifest, path)
         self.providers(manifest, path)
         return self._identifier(package.get("name"), f"package manifest {path!r} package.name")
 
@@ -1628,6 +1629,14 @@ class PackageManifestValidator:
         if set(exports) & {item.value for item in self.auxiliary_entries(manifest, path)}:
             raise ValueError(f"package manifest {path!r} cannot export an executable entry")
         return exports
+
+    def prelude_modules(self, manifest: Mapping, path: str) -> tuple[str, ...]:
+        package = manifest.get("package", {})
+        if "prelude" not in package:
+            return ()
+        return self._module_paths(
+            os.path.dirname(path), package, f"package manifest {path!r} package", field="prelude", allow_empty=True
+        )
 
     def dependencies(self, manifest: Mapping, path: str) -> dict[str, Mapping]:
         dependencies = manifest.get("dependencies", {})

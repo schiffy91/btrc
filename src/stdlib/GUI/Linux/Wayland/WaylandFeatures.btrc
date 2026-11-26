@@ -3,7 +3,7 @@ import Library.GUI.ITextField;
 import Library.GUI.ISelect;
 import Library.GUI.Shim.ShimSelect;
 import Library.GUI.Shim.ShimContext;
-import Library.GUI.Shim.Shim;
+import Library.GUI.Shim;
 import Library.GUI.Shim.DialogPump;
 import Library.GUI.Shim.ShimWindow;
 import Library.GUI.IDirectoryPicker;

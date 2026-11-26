@@ -176,3 +176,95 @@ def test_directory_import_has_no_entry_or_file_ceiling(tmp_path):
 
     assert all(f"class Module{index} " in resolved for index in range(count))
     assert "not source" not in resolved
+
+
+def test_nested_package_facade_resolves_two_and_three_levels(tmp_path):
+    library = tmp_path / "stdlib"
+    fs = library / "System" / "FileSystem"
+    sub = library / "UI" / "Native" / "Tray"
+    fs.mkdir(parents=True)
+    sub.mkdir(parents=True)
+    (fs / "FileSystem.btrc").write_text("class FileSystemFacade {}\n")
+    (sub / "Tray.btrc").write_text("class TrayFacade {}\n")
+    stdlib = StdlibRepository(directory=str(library))
+    resolver = SourceResolver(stdlib, imports=ImportResolver(stdlib))
+    main = str(tmp_path / "Main.btrc")
+    resolved = resolver.resolve_includes(
+        "import Library.System.FileSystem;\nimport Library.UI.Native.Tray;\nint main() { return 0; }",
+        main,
+    )
+    assert "class FileSystemFacade" in resolved
+    assert "class TrayFacade" in resolved
+
+
+def test_core_prelude_auto_imports_under_strict_imports_with_shadow_and_opt_out(tmp_path):
+    from src.compiler.python.frontend.imports import FrontendVisibilityError
+
+    library = tmp_path / "stdlib"
+    (library / "Core" / "Collections").mkdir(parents=True)
+    (library / "Core" / "Math").mkdir(parents=True)
+    (library / "Core" / "Data").mkdir(parents=True)
+    (library / "System").mkdir(parents=True)
+    (library / "btrc.toml").write_text(
+        'manifest-version = 1\n[package]\nname = "btrc_stdlib_runtime"\nexports = []\n'
+        '[dependencies]\nCore = { path = "Core" }\nSystem = { path = "System" }\n',
+        encoding="utf-8",
+    )
+    (library / "Core" / "btrc.toml").write_text(
+        'manifest-version = 1\n[package]\nname = "btrc_stdlib_core"\n'
+        'exports = ["Collections.Vector", "Math.Math", "Data.JSON"]\n'
+        'prelude = ["Collections.Vector", "Math.Math", "Data.JSON"]\n',
+        encoding="utf-8",
+    )
+    (library / "System" / "btrc.toml").write_text(
+        'manifest-version = 1\n[package]\nname = "btrc_stdlib_system"\nexports = ["Secret"]\n',
+        encoding="utf-8",
+    )
+    (library / "Core" / "Collections" / "Vector.btrc").write_text("class Vector<T> { public int len; }\n")
+    (library / "Core" / "Math" / "Math.btrc").write_text(
+        "class Math { class int abs(int x) { return x < 0 ? -x : x; } }\n"
+    )
+    (library / "Core" / "Data" / "JSON.btrc").write_text(
+        "import Library.Core.Math.Math;\nclass JSONValue { class int check() { return Math.abs(-1); } }\n"
+    )
+    (library / "System" / "Secret.btrc").write_text("class Secret {}\n")
+
+    stdlib = StdlibRepository(directory=str(library))
+    stage = FrontendStage(stdlib=stdlib)
+
+    # 1. Prelude auto-imports under strict_imports=True without explicit import.
+    main_path = str(tmp_path / "Main.btrc")
+    resolved = stage.resolve("int main() { return Math.abs(-2) - 2; }\n", main_path, strict_imports=True)
+    parsed = stage.parse(resolved, main_path)
+    assert any(getattr(decl, "name", None) == "Math" for decl in parsed.program.declarations)
+
+    # 2. Non-prelude exported module still requires explicit import under strict imports.
+    bad_resolved = stage.resolve("int main() { Secret s = Secret(); return 0; }\n", main_path, strict_imports=True)
+    with pytest.raises(FrontendVisibilityError):
+        stage.parse(bad_resolved, main_path)
+
+    # 3. --no-stdlib (include_stdlib=False) disables prelude auto-import.
+    no_stdlib = stage.resolve(
+        "int main() { return Math.abs(-2) - 2; }\n", main_path, include_stdlib=False, strict_imports=True
+    )
+    with pytest.raises(FrontendVisibilityError):
+        stage.parse(no_stdlib, main_path)
+
+    # 4. User shadowing Math skips both Math.btrc and JSON.btrc (which imports Math.btrc), keeping Vector.btrc.
+    shadow_src = (
+        "class Math { class int sq(int x) { return x * x; } }\nint main() { Vector<int> v; return Math.sq(2); }\n"
+    )
+    shadowed = stage.resolve(shadow_src, main_path, strict_imports=True)
+    shadowed_parsed = stage.parse(shadowed, main_path)
+    names = [getattr(decl, "name", None) for decl in shadowed_parsed.program.declarations]
+    assert names.count("Math") == 1
+    assert "JSONValue" not in names
+    assert "Vector" in names
+
+    # 5. Multi-level symbol index accepts Core/Collections/Vector.btrc and discover_files finds all exported modules.
+    assert stdlib.discover_files() == [
+        "Core/Collections/Vector.btrc",
+        "Core/Data/JSON.btrc",
+        "Core/Math/Math.btrc",
+        "System/Secret.btrc",
+    ]

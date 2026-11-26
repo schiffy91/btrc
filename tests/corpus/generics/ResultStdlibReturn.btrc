@@ -1,10 +1,28 @@
-/* Consume the REAL stdlib Result<T,E> via `import Library.Result`, returned from a
- * function (the headline error-handling pattern), instead of a hand-redefined
- * local Result. Exercises both the Ok and Err paths through a function return. */
-import Library.Result;
+/* Generic Result<T,E> returned from a function (the headline error-handling
+ * pattern). Exercises both the Ok and Err paths through a function return. */
 
 #include <assert.h>
 #include <string.h>
+
+class Result<T, E> {
+	private bool _ok;
+	private T _value;
+	private E _error;
+
+	public Result(bool ok, T value, E error) {
+		self._ok = ok;
+		self._value = value;
+		self._error = error;
+	}
+
+	public bool isOk() { return self._ok; }
+
+	public bool isErr() { return !self._ok; }
+
+	public T unwrap() { return self._value; }
+
+	public E unwrapErr() { return self._error; }
+}
 
 Result<int, string> divide(int a, int b) {
 	if (b == 0) { return new Result<int, string>(false, 0, "div0"); }

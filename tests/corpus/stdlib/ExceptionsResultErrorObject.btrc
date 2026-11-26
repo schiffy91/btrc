@@ -2,9 +2,28 @@
  * (Result<int, Failure>). Existing Result tests only use primitive/string E.
  * Confirms the Err branch holds the structured error, dispatching through a
  * subclass, and the Ok branch holds the value. */
-import Library.Result;
 
 #include <assert.h>
+
+class Result<T, E> {
+	private bool _ok;
+	private T _value;
+	private E _error;
+
+	public Result(bool ok, T value, E error) {
+		self._ok = ok;
+		self._value = value;
+		self._error = error;
+	}
+
+	public bool isOk() { return self._ok; }
+
+	public bool isErr() { return !self._ok; }
+
+	public T unwrap() { return self._value; }
+
+	public E unwrapErr() { return self._error; }
+}
 
 class Failure {
 	public string message;

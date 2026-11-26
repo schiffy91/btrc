@@ -9,7 +9,7 @@ import Library.GUI.IImageHandle;
 import Library.GUI.IDirectoryPicker;
 import Library.GUI.IFilePicker;
 import Library.GUI.GUICaptureLayer;
-import Library.GUI.Shim.Shim;
+import Library.GUI.Shim;
 import Library.GUI.Shim.ShimApplication;
 import Library.GUI.Shim.ShimView;
 import Library.GUI.Shim.ShimImageView;

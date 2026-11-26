@@ -1,3 +1,4 @@
+import Library.BackgroundJobs.NativeWorker;
 import Library.Image;
 import Library.Callback;
 import Library.GUI.MacOS.MacOSImageHandle;

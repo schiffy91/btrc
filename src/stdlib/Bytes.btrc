@@ -263,6 +263,41 @@ class Bytes {
 		return result;
 	}
 
+	/* Append count bytes from other starting at start. */
+	public void appendSlice(Bytes other, int start, int count) {
+		if (other == null || count <= 0) { return; }
+		if (start < 0 || count > other.len - start) {
+			fprintf(stderr, "Bytes slice out of bounds\n");
+			exit(1);
+		}
+		if (count > 2147483646 - self.len) {
+			fprintf(stderr, "Bytes length overflow\n");
+			exit(1);
+		}
+		int oldLength = self.len;
+		self.reserve(oldLength + count);
+		memmove(self.data + oldLength, other.data + start, (size_t)count);
+		self.len = oldLength + count;
+	}
+
+	/* Index of the first byte matching value at or after start, or -1. */
+	public int findByte(int value, int start = 0) {
+		if (start < 0) { start = 0; }
+		if (start >= self.len) { return -1; }
+		char* hit = (char*)memchr(self.data + start, value & 255, (size_t)(self.len - start));
+		if (hit == NULL) { return -1; }
+		return (int)(hit - self.data);
+	}
+
+	/* True when all bytes match text[offset, offset + count). */
+	public bool matchesSlice(string text, int offset, int count) {
+		if (text == null || offset < 0 || count < 0 || self.len != count) { return false; }
+		int textLength = Strings.checkedLength(text);
+		if (offset > textLength - count) { return false; }
+		if (count == 0) { return true; }
+		return memcmp(self.data, (char*)text + offset, (size_t)count) == 0;
+	}
+
 	/* True when both buffers hold the same bytes (length + memcmp). */
 	public bool equals(Bytes other) {
 		if (other == null) { return false; }

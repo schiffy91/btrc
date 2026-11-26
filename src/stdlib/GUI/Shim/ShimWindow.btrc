@@ -10,7 +10,7 @@ import Library.Image;
 import Library.GUI.IWindow;
 import Library.GUI.IView;
 import Library.GUI.ControlEventQueue;
-import Library.GUI.Shim.Shim;
+import Library.GUI.Shim;
 import Library.GUI.Shim.ShimControls;
 import Library.GUI.Shim.ShimView;
 import Library.GUI.Shim.ShimContext;

@@ -133,9 +133,9 @@ class BtrccRuntimePaths {
 		if (!FileSystem.isDir(stdlib)) {
 			return self.failure(f"{source} is missing the stdlib directory: {canonical}");
 		}
-		string vectorSource = PathTools.join(stdlib, "Vector.btrc");
-		string stringsSource = PathTools.join(stdlib, "Strings.btrc");
-		if (!FileSystem.isFile(vectorSource) || !FileSystem.isFile(stringsSource)) {
+		bool hasVector = FileSystem.isFile(PathTools.join(stdlib, "Vector.btrc")) || FileSystem.isFile(PathTools.join(stdlib, "Core/Collections/Vector.btrc"));
+		bool hasStrings = FileSystem.isFile(PathTools.join(stdlib, "Strings.btrc")) || FileSystem.isFile(PathTools.join(stdlib, "Core/Text/Strings.btrc"));
+		if (!hasVector || !hasStrings) {
 			return self.failure(f"{source} stdlib is incomplete (Vector.btrc and " + f"Strings.btrc are required): {stdlib}");
 		}
 		return new BtrccDataPaths(true, canonical, grammar, stdlib, "");
@@ -978,7 +978,7 @@ class BtrccFilePublication {
 			var read = file.readExactAt((long long)offset, count);
 			if (!read.ok()) { return false; }
 			var bytes = read.value();
-			if (count > 0 && memcmp(bytes.data, (char*)expected + offset, (size_t)count) != 0) { return false; }
+			if (!bytes.matchesSlice(expected, offset, count)) { return false; }
 			offset = offset + count;
 		} while (offset < length);
 		return true;

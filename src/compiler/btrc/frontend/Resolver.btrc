@@ -1899,7 +1899,7 @@ class FeImportResolver {
 		self.sortPaths(out);
 	}
 
-	private Vector<string> resolveRelative(string spec, string sourceDir) {
+	private Vector<string> resolveRelative(string spec, string sourceDir, bool exitOnError = true) {
 		Vector<string> paths = [];
 		bool recursive = spec.endsWith("/**");
 		bool directGlob = spec.endsWith("/*");
@@ -1908,6 +1908,7 @@ class FeImportResolver {
 			string base = spec.substring(0, spec.length() - suffixLength);
 			string root = PathTools.isAbsolute(base) ? base : self.sourcePaths.join(sourceDir, base);
 			if (!FileSystem.isDir(root)) {
+				if (!exitOnError) { return paths; }
 				fprintf(stderr, "error: import directory '%s' not found\n  searched: %s\n", spec, root);
 				exit(1);
 			}
@@ -1935,6 +1936,7 @@ class FeImportResolver {
 			paths.push(resolved);
 			return paths;
 		}
+		if (!exitOnError) { return paths; }
 		fprintf(stderr, "error: include file '%s' not found\n  searched: %s\n  searched: %s\n", spec, sourceDir, self.stdlib.directory());
 		exit(1);
 		return paths;
@@ -1996,10 +1998,11 @@ class FeImportResolver {
 	}
 
 	/* Resolve the exact raw import form captured by FeDirectiveScanner. */
-	public Vector<string> resolveSpec(string spec, string sourceDir) {
+	public Vector<string> resolveSpec(string spec, string sourceDir, bool exitOnError = true) {
+		Vector<string> empty = [];
 		int length = spec.length();
 		if (length >= 2 && spec[0] == '"' && spec[length - 1] == '"') {
-			return self.resolveRelative(spec.substring(1, length - 2), sourceDir);
+			return self.resolveRelative(spec.substring(1, length - 2), sourceDir, exitOnError);
 		}
 		string libraryPrefix = "Library.";
 		if (FeSourceText(spec).startsWithAt(0, libraryPrefix)) {
@@ -2007,16 +2010,23 @@ class FeImportResolver {
 			 * drifted apart when the namespace was renamed from `std`. */
 			int prefixLength = libraryPrefix.length();
 			string rest = spec.substring(prefixLength, spec.length() - prefixLength);
-			if (rest.equals("*") || rest.equals("**")) {
+			if (rest.equals("*")) {
 				return self.stdlib.relaxedRootPaths(self.stdlibSnapshot);
 			}
+			if (rest.equals("**")) {
+				return self.stdlib.allSnapshotPaths(self.stdlibSnapshot);
+			}
 			Vector<string> names = self.stdlibModuleNames(rest);
-			if (names.len == 0) { self.rejectInvalidSpec(spec); }
+			if (names.len == 0) {
+				if (!exitOnError) { return empty; }
+				self.rejectInvalidSpec(spec);
+			}
 			Vector<string> paths = [];
 			int index = 0;
 			while (index < names.len) {
 				FeStdlibLookup lookup = self.stdlib.requiredModuleForCompilation(names.get(index), self.stdlibSnapshot);
 				if (!lookup.found) {
+					if (!exitOnError) { return empty; }
 					fprintf(stderr, "error: %s\n", lookup.diagnostic);
 					exit(1);
 				}
@@ -2026,16 +2036,18 @@ class FeImportResolver {
 			return paths;
 		}
 		if (spec.startsWith(".") || spec.startsWith("/") || spec.startsWith("~")) {
-			return self.resolveRelative(spec, sourceDir);
+			return self.resolveRelative(spec, sourceDir, exitOnError);
 		}
 		if (self.packageImportSpec(spec)) {
 			FeResolvedPackages? packages = self.packages;
 			if (packages == null) {
+				if (!exitOnError) { return empty; }
 				fprintf(stderr, "error: package import '%s' is unsupported by btrcc without a version-1 btrc.toml; use an explicit local path beginning with './'\n", spec);
 				exit(1);
 			}
 			Vector<string> packagePaths = packages.pathsForImport(spec, sourceDir);
 			if (packagePaths.len > 0) { return packagePaths; }
+			if (!exitOnError) { return empty; }
 			if (!packages.versioned) {
 				fprintf(stderr, "error: package import '%s' is unsupported by btrcc without a version-1 btrc.toml; use an explicit local path beginning with './'\n", spec);
 			} else {
@@ -2043,9 +2055,9 @@ class FeImportResolver {
 			}
 			exit(1);
 		}
+		if (!exitOnError) { return empty; }
 		self.rejectInvalidSpec(spec);
-		Vector<string> invalid = [];
-		return invalid;
+		return empty;
 	}
 
 	private bool cTrigraphSuffix(char value) { return value == '=' || value == '/' || value == '\'' || value == '(' || value == ')' || value == '!' || value == '<' || value == '>' || value == '-'; }
@@ -2315,6 +2327,9 @@ class FeFrontendResolver {
 		self.importResolver = FeImportResolver(self.stdlib, currentSnapshot, self.sourceDirectories, self.packages);
 
 		Vector<FeLine> userLines = [];
+		if (self.includeStdlib && self.strictImports) {
+			self.resolvePrelude(source, sourcePath, userLines);
+		}
 		self.resolveGraph(source, sourcePath, userLines);
 		BtrccPhaseTimer.mark("r-graph");
 
@@ -2482,20 +2497,113 @@ class FeFrontendResolver {
 		return kept;
 	}
 
-	/* The relaxed composition: every root module, then the providers the root
-	 * manifest selects for the target ([[package.providers]]), each once, in
-	 * root-module order, as the strict import graph would load them. */
+	private bool isStdlibPath(string path) {
+		string rootId = self.sourcePaths.identity(self.stdlib.directory());
+		string pathId = self.sourcePaths.identity(path);
+		return pathId.equals(rootId) || pathId.startsWith(rootId + "/");
+	}
+
+	private void collectUserFilesAndNames(string source, string sourcePath, Vector<string> userFiles, Map<string, bool> userNames) {
+		string rootAbs = self.sourcePaths.absolute(sourcePath);
+		if (self.isStdlibPath(rootAbs)) { return; }
+		Map<string, bool> seen = {};
+		Vector<string> pendingPaths = [rootAbs];
+		Vector<string> pendingTexts = [source];
+		Vector<bool> hasExplicitText = [true];
+		int cursor = 0;
+		while (cursor < pendingPaths.len) {
+			string path = pendingPaths.get(cursor);
+			string explicitText = pendingTexts.get(cursor);
+			bool hasText = hasExplicitText.get(cursor);
+			cursor++;
+			string identity = self.sourcePaths.identity(path);
+			if (seen.has(identity) || path.endsWith(".c") || self.isStdlibPath(path)) { continue; }
+			seen.put(identity, true);
+			userFiles.push(path);
+			string raw = hasText ? explicitText : (FileSystem.isFile(path) ? self.stdlib.readSourceForCompilation(path, self.stdlibSnapshot) : "");
+			if (raw.isEmpty() && !hasText && !FileSystem.isFile(path)) { continue; }
+			FeConditionedSource conditioned = self.conditionals().condition(raw, path);
+			if (conditioned.failure != null) { continue; }
+			Map<string, bool> defined = self.definedTypeNames(conditioned.text);
+			for name in defined.keys() { userNames.put(name, true); }
+			string dir = self.sourcePaths.directoryName(path);
+			for directive in self.directiveScanner.scan(conditioned.text) {
+				if (directive.kind.equals("btrc_include")) {
+					string target = self.importResolver.resolveIncludePath(directive.payload, dir);
+					if (!target.isEmpty() && !target.endsWith(".c") && !self.isStdlibPath(target)) {
+						pendingPaths.push(self.sourcePaths.absolute(target));
+						pendingTexts.push("");
+						hasExplicitText.push(false);
+					}
+				} else {
+					for target in self.importResolver.resolveSpec(directive.payload, dir, false) {
+						if (!target.endsWith(".c") && !self.isStdlibPath(target)) {
+							pendingPaths.push(self.sourcePaths.absolute(target));
+							pendingTexts.push("");
+							hasExplicitText.push(false);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private bool preludeClosureShadowed(string preludePath, Map<string, bool> userNames) {
+		if (userNames.keys().len == 0) { return false; }
+		Map<string, bool> seen = {};
+		Vector<string> pending = [preludePath];
+		while (pending.len > 0) {
+			string path = pending.pop();
+			string identity = self.sourcePaths.identity(path);
+			if (seen.has(identity) || self.included.has(identity) || path.endsWith(".c")) { continue; }
+			seen.put(identity, true);
+			if (!FileSystem.isFile(path)) { continue; }
+			string raw = self.stdlib.readSourceForCompilation(path, self.stdlibSnapshot);
+			string content = self.conditioned(raw, path, false);
+			if (self.namesIntersect(self.definedTypeNames(content), userNames)) { return true; }
+			for implementation in self.importPolicy.providersFor(path) { pending.push(implementation); }
+			string dir = self.sourcePaths.directoryName(path);
+			for directive in self.directiveScanner.scan(content) {
+				if (directive.kind.equals("btrc_include")) {
+					string target = self.importResolver.resolveIncludePath(directive.payload, dir);
+					if (!target.isEmpty()) { pending.push(target); }
+				} else {
+					for target in self.importResolver.resolveSpec(directive.payload, dir, false) { pending.push(target); }
+				}
+			}
+		}
+		return false;
+	}
+
+	private void resolvePrelude(string source, string sourcePath, Vector<FeLine> out) {
+		Vector<string> prelude = self.stdlib.preludeFiles();
+		if (prelude.len == 0) { return; }
+		Vector<string> userFiles = [];
+		Map<string, bool> userNames = {};
+		self.collectUserFilesAndNames(source, sourcePath, userFiles, userNames);
+		if (userFiles.len == 0) { return; }
+		for preludePath in prelude {
+			if (self.preludeClosureShadowed(preludePath, userNames)) { continue; }
+			string canonicalPrelude = self.sourcePaths.absolute(preludePath);
+			for userFile in userFiles { self.dependencies.addImport(userFile, canonicalPrelude); }
+			if (!self.included.has(self.sourcePaths.identity(canonicalPrelude))) {
+				self.resolveGraph(self.stdlib.readSourceForCompilation(canonicalPrelude, self.stdlibSnapshot), canonicalPrelude, out);
+			}
+		}
+	}
+
+	/* The relaxed composition: every root/prelude module, then the providers
+	 * the root manifest selects for the target ([[package.providers]]), each
+	 * once, in root-module order, as the strict import graph would load them. */
 	public string sourceAtSnapshot(string userSource, FeStdlibRootSnapshot snapshot) {
 		Map<string, bool> userNames = self.definedTypeNames(userSource);
 		Vector<string> lines = [];
 		Vector<string> providers = [];
-		int fileIndex = 0;
-		while (fileIndex < snapshot.count()) {
-			self.composeRelaxed(snapshot.sourceAt(fileIndex), snapshot.pathAt(fileIndex), userNames, lines);
-			for implementation in self.importPolicy.providersFor(snapshot.pathAt(fileIndex)) {
+		for path in self.stdlib.relaxedRootPaths(snapshot) {
+			self.composeRelaxed(self.stdlib.readSourceForCompilation(path, snapshot), path, userNames, lines);
+			for implementation in self.importPolicy.providersFor(path) {
 				if (!providers.contains(implementation)) { providers.push(implementation); }
 			}
-			fileIndex++;
 		}
 		for implementation in providers {
 			self.composeRelaxed(self.stdlib.readSourceForCompilation(implementation, snapshot), implementation, userNames, lines);

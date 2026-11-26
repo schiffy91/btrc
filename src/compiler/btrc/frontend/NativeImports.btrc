@@ -7,7 +7,6 @@ import Library.Digest.SHA256;
 import Library.FileSystem;
 import Library.Map;
 import Library.Platform;
-import Library.Result;
 import Library.Strings;
 import Library.Vector;
 
@@ -1763,16 +1762,17 @@ class FeNativeDeclarationImporter {
 		batch.append(request);
 		self.headerReader(batch);
 		var result = request.result();
+		string? outputText = result.value;
 		Vector<string> directories = [];
 		bool listing = false;
-		if (result.isOk()) {
-			for line in Strings.split(result.unwrap(), "\n") {
+		if (outputText != null) {
+			for line in Strings.split(outputText, "\n") {
 				if (line.startsWith("#include <...> search starts here:")) { listing = true; continue; }
 				if (line.startsWith("End of search list.")) { break; }
 				if (listing && line.startsWith(" ") && !line.contains("(framework directory)")) { directories.push(line.trim()); }
 			}
 		}
-		if (result.isErr() || directories.len == 0) { self.fail(f"C++ bindings require a Clang C++ driver reporting its include search list (BTRC_NATIVE_CXX={spelled})"); }
+		if (outputText == null || directories.len == 0) { self.fail(f"C++ bindings require a Clang C++ driver reporting its include search list (BTRC_NATIVE_CXX={spelled})"); }
 		self.cxxToolchainIncludeCache.put(key, directories);
 		return directories;
 	}
@@ -4400,8 +4400,10 @@ class FeNativeDeclarationImporter {
 		try {
 			var control = FeNativeHeaderRead(reader, ["--prepare-native-session=-"], payload);
 			var batch = FeNativeHeaderBatch(); batch.append(control); self.headerReader(batch);
-			var result = control.result(); if (result.isErr()) { return prepared; }
-			var response = JSONValue.parse(result.unwrap());
+			var result = control.result();
+			string? responseText = result.value;
+			if (responseText == null) { return prepared; }
+			var response = JSONValue.parse(responseText);
 			if (!response.isObject() || !response.get("schema").asString().equals("btrc.native-session-prepared.v1") || !response.get("runtime_stable").asBool()) { return prepared; }
 			if (!response.get("launcher").asString().equals(reader) || !response.get("eligible_launcher").asBool()) { return prepared; }
 			var rows = response.get("groups");
@@ -4422,7 +4424,7 @@ class FeNativeDeclarationImporter {
 		return prepared;
 	}
 
-	private string readHeader(int index, string reader, Vector<Vector<string>> commands, Map<string, Vector<int>> groups, Map<string, FeNativeHeaderRead> prepared, Map<string, FeNativeHeaderRead> pending, Map<string, Result<string, string>> responses) {
+	private string readHeader(int index, string reader, Vector<Vector<string>> commands, Map<string, Vector<int>> groups, Map<string, FeNativeHeaderRead> prepared, Map<string, FeNativeHeaderRead> pending, Map<string, FeNativeReadResult> responses) {
 		string identity = Strings.fromInt(index);
 		if (!responses.has(identity)) {
 			if (!pending.has(identity)) {
@@ -4442,19 +4444,21 @@ class FeNativeDeclarationImporter {
 			var result = pending.get(identity).result();
 			var members = self.readerMembers(index, commands, groups);
 			for member in members { pending.remove(Strings.fromInt(member)); }
-			if (result.isErr()) { self.fail(result.unwrapErr()); }
+			string? resultText = result.value;
+			if (resultText == null) { self.fail(result.error); }
 			if (members.len == 1) { responses.put(identity, result); }
 			else {
 				Vector<string> identities = [];
 				for member in members { identities.push(Strings.fromInt(member)); }
-				var decoded = FeNativeHeaderCodec().decodeBatch(result.unwrap(), identities);
+				var decoded = FeNativeHeaderCodec().decodeBatch(resultText, identities);
 				for position in range(members.len) { responses.put(identities.get(position), decoded.get(position)); }
 			}
 		}
 		var result = responses.get(identity);
 		responses.remove(identity);
-		if (result.isErr()) { self.fail(result.unwrapErr()); }
-		return result.unwrap();
+		string? outputText = result.value;
+		if (outputText == null) { self.fail(result.error); }
+		return outputText;
 	}
 
 	private Vector<string> readerArguments(FeNativeBinding binding, FeNativeLinkPlan plan, string target, string sysroot) {
@@ -4568,7 +4572,7 @@ class FeNativeDeclarationImporter {
 		self.resolvedIdentity.appendText("sysroot\x1f" + sysrootIdentity);
 		Vector<Vector<string>> commands = [];
 		Map<string, Vector<int>> groups = {};
-		Map<string, Result<string, string>> responses = {};
+		Map<string, FeNativeReadResult> responses = {};
 		Map<string, FeNativeHeaderRead> pending = {};
 		/* Java bindings read class files through their own reader, never this session. */
 		Vector<FeNativeBinding> javaBindings = [];
@@ -4646,14 +4650,15 @@ class FeNativeDeclarationImporter {
 		batch.append(request);
 		self.headerReader(batch);
 		var result = request.result();
-		if (result.isErr()) { self.fail(result.unwrapErr()); }
+		string? response = result.value;
+		if (response == null) { self.fail(result.error); }
 		string identity = PathTools.isAbsolute(reader) ? self.sourceFiles.binaryIdentity(reader) : "";
 		if (identity.isEmpty()) { self.cacheable = false; }
 		self.resolvedIdentity.appendText("java\x1f" + identity);
-		self.resolvedIdentity.appendText(SHA256.digest(result.unwrap()));
+		self.resolvedIdentity.appendText(SHA256.digest(response));
 		for argument in arguments { self.resolvedIdentity.appendText(SHA256.digest(argument)); }
 		self.pendingJavaBindings.push(binding);
-		self.pendingJavaResponses.push(result.unwrap());
+		self.pendingJavaResponses.push(response);
 		self.javaRuntimeHeader = runtime;
 	}
 
@@ -5582,14 +5587,14 @@ class FeNativeHeaderCodec {
 		return JSONValue.parse(source);
 	}
 
-	public Vector<Result<string, string>> decodeBatch(string source, Vector<string> identities) {
+	public Vector<FeNativeReadResult> decodeBatch(string source, Vector<string> identities) {
 		var value = self.document(source);
 		self.fields(value, "schema,results");
 		if (!self.text(value.get("schema")).equals("btrc.native-responses.v1")) { self.fail("unsupported native batch schema"); }
 		var entries = self.array(value.get("results"));
 		if (entries.len != identities.len) { self.fail("native batch result count does not match requests"); }
 		Map<string, bool> seen = {};
-		Vector<Result<string, string>> results = [];
+		Vector<FeNativeReadResult> results = [];
 		for index in range(entries.len) {
 			var entry = entries.get(index);
 			self.fields(entry, "id,errors,document");
@@ -5604,7 +5609,7 @@ class FeNativeHeaderCodec {
 				if (position > 0) { diagnostic.append("\n"); }
 				diagnostic.append("error: " + self.text(errors.get(position)));
 			}
-			results.push(new Result<string, string>(errors.len == 0, errors.len == 0 ? document.stringify() : "", diagnostic.toString()));
+			results.push(errors.len == 0 ? FeNativeReadResult(document.stringify()) : FeNativeReadResult(null, diagnostic.toString()));
 		}
 		return results;
 	}

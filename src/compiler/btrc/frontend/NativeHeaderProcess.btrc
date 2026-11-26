@@ -5,7 +5,6 @@ import Library.Digest.SHA256;
 import Library.FileSystem;
 import Library.JSON;
 import Library.Process;
-import Library.Result;
 import Library.Strings;
 import Library.Vector;
 
@@ -33,8 +32,8 @@ class FeNativeHeaderProcess {
 		return first.join();
 	}
 
-	class Result<string, string> cachedStream(string directory, JSONValue descriptor, int maximumBytes) {
-		var missing = new Result<string, string>(false, "", "cache miss");
+	class FeNativeReadResult cachedStream(string directory, JSONValue descriptor, int maximumBytes) {
+		var missing = FeNativeReadResult(null, "cache miss");
 		if (!descriptor.isObject() || !descriptor.get("sha256").isString() || !descriptor.get("bytes").isInt()) { return missing; }
 		string hash = descriptor.get("sha256").asString();
 		if (hash.length() != 64) { return missing; }
@@ -52,16 +51,16 @@ class FeNativeHeaderProcess {
 		if (!read.ok() || !closed) { return missing; }
 		var bytes = read.value();
 		if (!SHA256.digestBytes(bytes).equals(hash) || !bytes.isNulFreeUtf8()) { return missing; }
-		return new Result<string, string>(true, bytes.toStringLossy(), "");
+		return FeNativeReadResult(bytes.toStringLossy());
 	}
 
-	class Result<string, string> cached(FeNativeHeaderRead request) {
+	class FeNativeReadResult cached(FeNativeHeaderRead request) {
 		var response = JSONValue.parse(request.cachedResponse);
 		if (response.isObject()) {
 			var diagnostic = FeNativeHeaderProcess.cachedStream(request.cacheDirectory, response.get("stderr"), 8388608);
 			if (diagnostic.isOk()) { return FeNativeHeaderProcess.cachedStream(request.cacheDirectory, response.get("stdout"), request.maxStdoutBytes); }
 		}
-		return new Result<string, string>(false, "", "cache miss");
+		return FeNativeReadResult(null, "cache miss");
 	}
 
 	class string cacheRequest(FeNativeHeaderRead request) {
@@ -88,18 +87,18 @@ class FeNativeHeaderProcess {
 			}
 			var result = ChildProcess.run(request.command(), arguments, unsetEnvironment = FeNativeHeaderProcess.scratchEnvironment(), timeoutMilliseconds = request.timeoutMilliseconds, maxStdoutBytes = request.maxStdoutBytes, stdinData = input);
 			if (!result.ok()) {
-				request.complete(new Result<string, string>(false, "", FeNativeHeaderProcess.failure(result, request.timeoutMilliseconds)));
+				request.complete(FeNativeReadResult(null, FeNativeHeaderProcess.failure(result, request.timeoutMilliseconds)));
 				return;
 			}
 			string text = request.captureStderr ? result.err : result.out;
 			int capturedBytes = request.captureStderr ? result.capturedStderrBytes : result.capturedStdoutBytes;
 			if (text.length() != capturedBytes) {
-				request.complete(new Result<string, string>(false, "", "native header reader output contains NUL"));
+				request.complete(FeNativeReadResult(null, "native header reader output contains NUL"));
 				return;
 			}
-			request.complete(new Result<string, string>(true, text, ""));
+			request.complete(FeNativeReadResult(text));
 		} catch (string error) {
-			request.complete(new Result<string, string>(false, "", error));
+			request.complete(FeNativeReadResult(null, error));
 		}
 	}
 

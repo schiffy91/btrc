@@ -205,9 +205,9 @@ def test_a_tag_never_names_a_function(semantic_btrcc: Path, tmp_path: Path) -> N
 
 
 LIST = "import Library.List;\n"
-RESULT = "import Library.Result;\n"
+MAP = "import Library.Map;\n"
 LIST_NODE = "struct ListNode { int value; struct ListNode* next; };"
-RESULT_ENUM = "enum Result { RESULT_OK = 7, RESULT_FAIL = 8 };"
+MAP_ENUM = "enum Map { MAP_OK = 7, MAP_FAIL = 8 };"
 NODE_CLASS = "class Node<T> { public T value; public Node(T value) { self.value = value; } }\n"
 LIST_USE = "List<int> numbers = new List<int>(); numbers.push(1); "
 
@@ -217,10 +217,10 @@ LIST_USE = "List<int> numbers = new List<int>(); numbers.push(1); "
     [
         ("", "struct Timer { long ticks; };", "", "struct Timer timer; timer.ticks = 3; return (int)timer.ticks - 3;"),
         ("", LIST_NODE, "", "struct ListNode node; node.value = 2; node.next = NULL; return node.value - 2;"),
-        ("", RESULT_ENUM, "", "enum Result result = RESULT_OK; return (int)result - 7;"),
+        ("", MAP_ENUM, "", "enum Map result = MAP_OK; return (int)result - 7;"),
         ("", "union Path { int i; float f; };", "", "union Path path; path.i = 5; return path.i - 5;"),
         (LIST, LIST_NODE, "", LIST_USE + "struct ListNode tail = {3, null}; return tail.value + numbers.len - 4;"),
-        (RESULT, RESULT_ENUM, "", "enum Result result = RESULT_OK; return (int)result - 7;"),
+        (MAP, MAP_ENUM, "", "enum Map result = MAP_OK; return (int)result - 7;"),
         (
             "",
             "struct Node { int weight; };",
@@ -231,10 +231,10 @@ LIST_USE = "List<int> numbers = new List<int>(); numbers.push(1); "
     ids=[
         "struct-Timer",
         "struct-ListNode",
-        "enum-Result",
+        "enum-Map",
         "union-Path",
         "struct-ListNode-beside-List",
-        "enum-Result-beside-Result",
+        "enum-Map-beside-Map",
         "struct-Node-beside-user-Node",
     ],
 )
@@ -244,7 +244,7 @@ def test_a_headers_own_tag_needs_no_stdlib_import(
     """A C header's own `struct Timer` is not the stdlib's Timer: a tag
     resolves only among types the program declares, never through the stdlib
     symbol index for a module the program does not contain. A generic class
-    (`List`'s `ListNode<T>`, `Result<T, E>`, a user `Node<T>`) owns no C tag,
+    (`List`'s `ListNode<T>`, `Map<K, V>`, a user `Node<T>`) owns no C tag,
     so a header's tag of that name stays the header's."""
 
     (tmp_path / "linked.h").write_text(f"#ifndef LINKED_H\n#define LINKED_H\n{header}\n#endif\n", encoding="utf-8")

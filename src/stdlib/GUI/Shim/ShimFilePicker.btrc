@@ -2,7 +2,7 @@ import Library.App;
 import Library.Strings;
 import Library.Vector;
 import Library.GUI.IFilePicker;
-import Library.GUI.Shim.Shim;
+import Library.GUI.Shim;
 import Library.GUI.Shim.ShimWindow;
 import Library.GUI.Shim.DialogPump;
 

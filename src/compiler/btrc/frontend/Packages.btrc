@@ -484,6 +484,7 @@ class FeParsedPackageManifest {
 	public Vector<FeNativeBinding> bindings;
 	public bool restrictedExports = false;
 	public Vector<string> exportedModules;
+	public Vector<string> preludeModules;
 	/* Native blocks, providers and exported module paths finish on demand:
 	 * a stdlib group the program never reaches costs its manifest parse only.
 	 * User packages finish as soon as they are parsed. */
@@ -499,7 +500,20 @@ class FeParsedPackageManifest {
 		self.nativeDeclarations = nativeDeclarations;
 		self.bindings = [];
 		self.exportedModules = [];
+		self.preludeModules = [];
 		self.nativeBlocks = [];
+	}
+
+	public Vector<string> exportPaths(string root) {
+		FeManifestBlock? fields = self.packageFields;
+		if (fields == null) { return []; }
+		return fields.modulePaths(root, "exports", true);
+	}
+
+	public Vector<string> preludePaths(string root) {
+		FeManifestBlock? fields = self.packageFields;
+		if (fields == null) { return []; }
+		return fields.modulePaths(root, "prelude", true);
 	}
 
 	public void ensureFinished() {
@@ -2822,9 +2836,9 @@ class FePackageManifestParser {
 				}
 				sawVersion = true;
 			} else if (section.equals("package")) {
-				if (key == "exports") {
+				if (key == "exports" || key == "prelude") {
 					packageFields.set(key, raw);
-					restrictedExports = true;
+					if (key == "exports") { restrictedExports = true; }
 					continue;
 				}
 				if (!key.equals("name") || sawName) {
@@ -2911,7 +2925,10 @@ class FePackageManifestParser {
 		parsed.bindings = bindings;
 		parsed.providers = providers;
 		FeManifestBlock? packageFields = parsed.packageFields;
-		if (packageFields != null) { parsed.exportedModules = packageFields.modulePaths(self.root, "exports", true); }
+		if (packageFields != null) {
+			parsed.exportedModules = packageFields.modulePaths(self.root, "exports", true);
+			parsed.preludeModules = packageFields.modulePaths(self.root, "prelude", true);
+		}
 		for item in nativeDeclarations {
 			if (item.auxiliary != null && parsed.exportedModules.contains(item.value)) { FePackageFailure.fail("package cannot export an executable entry"); }
 		}

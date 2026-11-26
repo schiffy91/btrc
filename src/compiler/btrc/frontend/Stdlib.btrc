@@ -2,6 +2,7 @@
 
 import Library.FileSystem;
 import Library.Map;
+import Library.Platform;
 import Library.Strings;
 import Library.Vector;
 
@@ -52,7 +53,7 @@ class FeStdlibRepository {
 
 	public bool snapshotContainsSource(FeStdlibRootSnapshot snapshot, string path) {
 		if (snapshot.count() == 0) { return false; }
-		string directory = self.sourcePaths.identity(self.sourcePaths.directoryName(snapshot.pathAt(0)));
+		string directory = self.sourcePaths.identity(self.directoryPath);
 		string source = self.sourcePaths.identity(path);
 		return source.startsWith(directory + "/");
 	}
@@ -66,31 +67,120 @@ class FeStdlibRepository {
 		return false;
 	}
 
+	private string relativePosixPath(string canonicalRoot, string rootIdentity, string path) {
+		string identity = self.sourcePaths.identity(path);
+		if (!identity.startsWith(rootIdentity + "/")) { return ""; }
+		string slash = self.sourcePaths.slashFormFor(FeCanonicalPath.absolute(path), Platform.isWindows());
+		int prefixLen = canonicalRoot.endsWith("/") ? canonicalRoot.length() : canonicalRoot.length() + 1;
+		if (slash.length() <= prefixLen) { return ""; }
+		return slash.substring(prefixLen, slash.length() - prefixLen);
+	}
+
+	private void scanUnrestrictedPackage(string packageDir, string canonicalRoot, string rootIdentity, Vector<string> out) {
+		Vector<string> suffixes = [".btrc"];
+		Vector<string> pending = [packageDir];
+		while (pending.len > 0) {
+			string current = pending.pop();
+			Vector<string> children = [];
+			Vector<string> sources = [];
+			self.sourceDirectories.partition(current, children, sources, suffixes, true);
+			for filePath in sources {
+				string rel = self.relativePosixPath(canonicalRoot, rootIdentity, filePath);
+				if (!rel.isEmpty()) { out.push(rel); }
+			}
+			for childDir in children {
+				if (!FileSystem.isFile(self.sourcePaths.join(childDir, "btrc.toml"))) { pending.push(childDir); }
+			}
+		}
+	}
+
+	private Vector<string> manifestExportedFiles() {
+		Vector<string> collected = [];
+		string absRoot = FeCanonicalPath.absolute(self.directoryPath);
+		string canonicalRoot = self.sourcePaths.slashFormFor(absRoot, Platform.isWindows());
+		string rootIdentity = self.sourcePaths.identity(absRoot);
+		Vector<string> pending = [FeCanonicalPath.absolute(self.sourcePaths.join(absRoot, "btrc.toml"))];
+		Map<string, bool> seen = {};
+		int pendingIndex = 0;
+		while (pendingIndex < pending.len) {
+			string manifestPath = pending.get(pendingIndex);
+			pendingIndex++;
+			string manifestId = self.sourcePaths.identity(manifestPath);
+			if (seen.has(manifestId) || !FileSystem.isFile(manifestPath)) { continue; }
+			seen.put(manifestId, true);
+			string packageDir = PathTools.dirname(manifestPath);
+			string source = self.sourceFiles.readRequired(manifestPath);
+			FeParsedPackageManifest parsed = FePackageManifestParser(source, manifestPath, packageDir).parse(true);
+			if (parsed.restrictedExports) {
+				for modulePath in parsed.exportPaths(packageDir) {
+					string rel = self.relativePosixPath(canonicalRoot, rootIdentity, modulePath);
+					if (!rel.isEmpty()) { collected.push(rel); }
+				}
+			} else {
+				self.scanUnrestrictedPackage(packageDir, canonicalRoot, rootIdentity, collected);
+			}
+			for dependency in parsed.dependencies {
+				if (dependency.path.isEmpty()) { continue; }
+				string targetRoot = FeCanonicalPath.absolute(PathTools.join(packageDir, dependency.path));
+				if (self.sourcePaths.identity(targetRoot).startsWith(rootIdentity + "/")) {
+					pending.push(FeCanonicalPath.absolute(PathTools.join(targetRoot, "btrc.toml")));
+				}
+			}
+		}
+		return collected;
+	}
+
 	private Vector<string> discoverFiles() {
 		var entryPolicy = FePackageImportPolicy();
 		Vector<string> ordered = [];
 		if (!FileSystem.isDir(self.directoryPath)) { return ordered; }
-		Vector<string> files = self.sourceDirectories.sortedNamesWithSuffix(self.directoryPath, ".btrc");
+		string rootManifest = self.sourcePaths.join(self.directoryPath, "btrc.toml");
+		Vector<string> rawFiles = FileSystem.isFile(rootManifest) ? self.manifestExportedFiles() : self.sourceDirectories.sortedNamesWithSuffix(self.directoryPath, ".btrc");
+		Vector<string> files = [];
+		Map<string, bool> seen = {};
+		for name in rawFiles {
+			if (!seen.has(name) && !entryPolicy.executableEntry(self.sourcePaths.join(self.directoryPath, name))) {
+				seen.put(name, true);
+				files.push(name);
+			}
+		}
+		files.sortBy((string left, string right) => Strings.lessThan(left, right));
 		Vector<string> priority = [
 			"Vector.btrc",
+			"Core/Collections/Vector.btrc",
 			"List.btrc",
+			"Core/Collections/List.btrc",
 			"Strings.btrc",
+			"Core/Text/Strings.btrc",
 			"Platform.btrc",
+			"System/Platform/Platform.btrc",
 			"Process.btrc",
+			"System/Process/Process.btrc",
 		];
 		int priorityIndex = 0;
 		while (priorityIndex < priority.len) {
 			string name = priority.get(priorityIndex);
-			if (self.containsPath(files, name) && !entryPolicy.executableEntry(self.sourcePaths.join(self.directoryPath, name))) { ordered.push(name); }
+			if (self.containsPath(files, name)) { ordered.push(name); }
 			priorityIndex++;
 		}
 		int index = 0;
 		while (index < files.len) {
 			string name = files.get(index);
-			if (!self.containsPath(priority, name) && !entryPolicy.executableEntry(self.sourcePaths.join(self.directoryPath, name))) { ordered.push(name); }
+			if (!self.containsPath(priority, name)) { ordered.push(name); }
 			index++;
 		}
 		return ordered;
+	}
+
+	public Vector<string> preludeFiles() {
+		string coreDir = self.sourcePaths.join(self.directoryPath, "Core");
+		string coreManifest = self.sourcePaths.join(coreDir, "btrc.toml");
+		if (!FileSystem.isFile(coreManifest)) { return []; }
+		string source = self.sourceFiles.readRequired(coreManifest);
+		FeParsedPackageManifest parsed = FePackageManifestParser(source, coreManifest, coreDir).parse(true);
+		Vector<string> paths = parsed.preludePaths(coreDir);
+		paths.sortBy((string left, string right) => Strings.lessThan(left, right));
+		return paths;
 	}
 
 	/* The generated symbol index beside the root modules, when it describes
@@ -119,7 +209,7 @@ class FeStdlibRepository {
 				if (tab <= lineStart || tab + 1 >= lineEnd) { return null; }
 				string name = text.substring(lineStart, tab - lineStart);
 				string relative = text.substring(tab + 1, lineEnd - tab - 1);
-				if (relative.indexOf("/") >= 0 || relative.indexOf("\\") >= 0 || relative[0] == '.') { return null; }
+				if (relative.isEmpty() || relative.indexOf("\\") >= 0 || relative[0] == '/' || relative[relative.length() - 1] == '/' || relative[0] == '.' || relative.contains("/./") || relative.contains("/../") || relative.contains("//") || relative.endsWith("/.") || relative.endsWith("/..")) { return null; }
 				string path = self.sourcePaths.join(self.directoryPath, relative);
 				if (!symbols.has(name)) {
 					Vector<string> owners = [];
@@ -135,18 +225,21 @@ class FeStdlibRepository {
 	public FeStdlibRootSnapshot rootSnapshot() {
 		Vector<string> paths = [];
 		Vector<string> sources = [];
+		Vector<string> relatives = [];
 		Vector<string> files = self.discoverFiles();
 		int index = 0;
 		while (index < files.len) {
-			string path = self.sourcePaths.join(self.directoryPath, files.get(index));
+			string relative = files.get(index);
+			string path = self.sourcePaths.join(self.directoryPath, relative);
 			if (FileSystem.isFile(path)) {
 				string source = self.sourceFiles.readRequired(path);
 				paths.push(path);
 				sources.push(source);
+				relatives.push(relative);
 			}
 			index++;
 		}
-		return FeStdlibRootSnapshot(paths, sources);
+		return FeStdlibRootSnapshot(paths, sources, relatives);
 	}
 
 	/* Prefer captured root-module paths. The one-level nested fallback mirrors
@@ -163,8 +256,13 @@ class FeStdlibRepository {
 
 	public FeStdlibLookup requiredModuleForCompilation(string name, FeStdlibRootSnapshot snapshot) {
 		if (name.contains(".")) {
-			string nested = self.sourcePaths.join(self.directoryPath, name.replace(".", "/") + ".btrc");
+			string rel = name.replace(".", "/");
+			string nested = self.sourcePaths.join(self.directoryPath, rel + ".btrc");
 			if (FileSystem.isFile(nested)) { return FeStdlibLookup(true, nested, ""); }
+			int dot = name.lastIndexOf(".");
+			string last = dot >= 0 ? name.substring(dot + 1, name.length() - dot - 1) : name;
+			string facade = self.sourcePaths.join(self.sourcePaths.join(self.directoryPath, rel), last + ".btrc");
+			if (FileSystem.isFile(facade)) { return FeStdlibLookup(true, facade, ""); }
 			return FeStdlibLookup(false, "", f"stdlib import 'Library.{name}' not found\n  searched: {self.directoryPath}");
 		}
 		string filename = name.endsWith(".btrc") ? name : name + ".btrc";
@@ -174,9 +272,21 @@ class FeStdlibRepository {
 	}
 
 	/* Legacy relaxed composition and the core archive strip imports before
-	 * concatenating every root module. Native adapters and nested source graphs
-	 * live in group folders (src/stdlib/README.md), never at the root. */
+	 * concatenating every root/prelude module. Native adapters and nested
+	 * source graphs live in domain folders, never at the root. */
 	public Vector<string> relaxedRootPaths(FeStdlibRootSnapshot snapshot) {
+		Vector<string> prelude = self.preludeFiles();
+		if (prelude.len > 0) { return prelude; }
+		Vector<string> paths = [];
+		int index = 0;
+		while (index < snapshot.count()) {
+			if (!snapshot.relativeAt(index).contains("/")) { paths.push(snapshot.pathAt(index)); }
+			index++;
+		}
+		return paths;
+	}
+
+	public Vector<string> allSnapshotPaths(FeStdlibRootSnapshot snapshot) {
 		Vector<string> paths = [];
 		int index = 0;
 		while (index < snapshot.count()) {
@@ -242,7 +352,7 @@ class FeStdlibSymbolDigest {
 		int fileCount = snapshot.count();
 		for (int index = 0; index < fileCount; index++) {
 			string source = snapshot.sourceAt(index);
-			crc = FeStdlibSymbolDigest.updateText(table, crc, PathTools.basename(snapshot.pathAt(index)));
+			crc = FeStdlibSymbolDigest.updateText(table, crc, snapshot.relativeAt(index));
 			crc = FeStdlibSymbolDigest.updateByte(table, crc, 0U);
 			crc = FeStdlibSymbolDigest.updateText(table, crc, source);
 			crc = FeStdlibSymbolDigest.updateByte(table, crc, 0U);
