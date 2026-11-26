@@ -1,10 +1,10 @@
-import Library.Array;
-import Library.Callback;
-import Library.Image;
 import Library.GPU.GPUCompletionPump;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUReadback;
 import Library.GPU.WebGPU;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.Media.Realtime.OwnedBuffer;
 
 enum GPUTextureFormat {
 	GPU_FORMAT_RGBA8_UNORM,
@@ -238,6 +238,10 @@ class GPUTexture {
 		if (layer < 0 || layer >= self._depthOrLayers) { throw "GPU texture layer index out of bounds"; }
 		int minRow = self._width * GPUTexture.bytesPerPixel(self._format);
 		if (bytesPerRow < minRow || (long long)bytesPerRow * (long long)self._height > (long long)data.length) { throw "GPU texture byte upload exceeds source buffer"; }
+		size_t byteCount = (size_t)bytesPerRow * (size_t)self._height;
+		OwnedBuffer<unsigned char> staging = OwnedBuffer(byteCount);
+		if (!staging.opened()) { throw "Cannot allocate GPU texture staging buffer"; }
+		for (int i = 0; i < (int)byteCount; i++) { staging.set((size_t)i, data.get(i)); }
 		WGPUTexelCopyTextureInfo dst = {null};
 		dst.texture = self._texture;
 		dst.aspect = WGPUTextureAspect_All;
@@ -246,7 +250,7 @@ class GPUTexture {
 		layout.bytesPerRow = (uint32_t)bytesPerRow;
 		layout.rowsPerImage = (uint32_t)self._height;
 		WGPUExtent3D extent = {(uint32_t)self._width, (uint32_t)self._height, 1u};
-		wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, data.data, (size_t)bytesPerRow * (size_t)self._height, &layout, &extent);
+		wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, staging.borrow(), byteCount, &layout, &extent);
 	}
 
 	public void uploadRegionBytes(Array<unsigned char> data, int dstX, int dstY, int width, int height, int srcBytesPerRow, int layer = 0) {
@@ -256,6 +260,10 @@ class GPUTexture {
 		if (dstX < 0 || dstY < 0 || width <= 0 || height <= 0 || dstX + width > self._width || dstY + height > self._height) { throw "GPU texture upload region is out of bounds"; }
 		int bpp = GPUTexture.bytesPerPixel(self._format);
 		if (srcBytesPerRow < width * bpp || (long long)(height - 1) * (long long)srcBytesPerRow + (long long)(width * bpp) > (long long)data.length) { throw "GPU texture region upload exceeds source buffer"; }
+		size_t byteSpan = (size_t)(height - 1) * (size_t)srcBytesPerRow + (size_t)(width * bpp);
+		OwnedBuffer<unsigned char> staging = OwnedBuffer(byteSpan);
+		if (!staging.opened()) { throw "Cannot allocate GPU texture staging buffer"; }
+		for (int i = 0; i < (int)byteSpan; i++) { staging.set((size_t)i, data.get(i)); }
 		WGPUTexelCopyTextureInfo dst = {null};
 		dst.texture = self._texture;
 		dst.aspect = WGPUTextureAspect_All;
@@ -266,8 +274,7 @@ class GPUTexture {
 		layout.bytesPerRow = (uint32_t)srcBytesPerRow;
 		layout.rowsPerImage = (uint32_t)height;
 		WGPUExtent3D extent = {(uint32_t)width, (uint32_t)height, 1u};
-		size_t byteSpan = (size_t)(height - 1) * (size_t)srcBytesPerRow + (size_t)(width * bpp);
-		wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, data.data, byteSpan, &layout, &extent);
+		wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, staging.borrow(), byteSpan, &layout, &extent);
 	}
 
 	public void uploadImage(Image image, int layer = 0) {
@@ -314,6 +321,9 @@ class GPUTexture {
 		int u16PerPixel = bpp / 2;
 		long long needed = (long long)self._width * (long long)self._height * (long long)u16PerPixel;
 		if ((long long)data.length < needed) { throw "uploadU16 source array is too small"; }
+		OwnedBuffer<unsigned short> staging = OwnedBuffer((size_t)needed);
+		if (!staging.opened()) { throw "Cannot allocate GPU texture staging buffer"; }
+		for (int i = 0; i < (int)needed; i++) { staging.set((size_t)i, data.get(i)); }
 		WGPUTexelCopyTextureInfo dst = {null};
 		dst.texture = self._texture;
 		dst.aspect = WGPUTextureAspect_All;
@@ -322,7 +332,7 @@ class GPUTexture {
 		layout.bytesPerRow = (uint32_t)(self._width * bpp);
 		layout.rowsPerImage = (uint32_t)self._height;
 		WGPUExtent3D extent = {(uint32_t)self._width, (uint32_t)self._height, 1u};
-		wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, data.data, (size_t)needed * (size_t)2, &layout, &extent);
+		wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, staging.borrow(), (size_t)needed * (size_t)2, &layout, &extent);
 	}
 
 	public void uploadFloats(Array<float> data, int layer = 0) {
@@ -332,6 +342,9 @@ class GPUTexture {
 		long long needed = (long long)self._width * (long long)self._height * 4LL;
 		if ((long long)data.length < needed) { throw "uploadFloats source array is too small"; }
 		if (self._format == GPU_FORMAT_RGBA32_FLOAT) {
+			OwnedBuffer<float> staging = OwnedBuffer((size_t)needed);
+			if (!staging.opened()) { throw "Cannot allocate GPU texture staging buffer"; }
+			for (int i = 0; i < (int)needed; i++) { staging.set((size_t)i, data.get(i)); }
 			WGPUTexelCopyTextureInfo dst = {null};
 			dst.texture = self._texture;
 			dst.aspect = WGPUTextureAspect_All;
@@ -340,13 +353,22 @@ class GPUTexture {
 			layout.bytesPerRow = (uint32_t)(self._width * 16);
 			layout.rowsPerImage = (uint32_t)self._height;
 			WGPUExtent3D extent = {(uint32_t)self._width, (uint32_t)self._height, 1u};
-			wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, data.data, (size_t)needed * (size_t)4, &layout, &extent);
+			wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, staging.borrow(), (size_t)needed * (size_t)4, &layout, &extent);
 			return;
 		}
 		if (self._format == GPU_FORMAT_RGBA16_FLOAT) {
-			Array<unsigned short> packed = Array((int)needed);
-			for (int i = 0; i < (int)needed; i++) { packed.set(i, GPUTexture.floatToHalf(data.get(i))); }
-			self.uploadU16(packed, layer);
+			OwnedBuffer<unsigned short> packed = OwnedBuffer((size_t)needed);
+			if (!packed.opened()) { throw "Cannot allocate GPU texture staging buffer"; }
+			for (int i = 0; i < (int)needed; i++) { packed.set((size_t)i, GPUTexture.floatToHalf(data.get(i))); }
+			WGPUTexelCopyTextureInfo dst = {null};
+			dst.texture = self._texture;
+			dst.aspect = WGPUTextureAspect_All;
+			dst.origin.z = (uint32_t)layer;
+			WGPUTexelCopyBufferLayout layout = {0ULL};
+			layout.bytesPerRow = (uint32_t)(self._width * 8);
+			layout.rowsPerImage = (uint32_t)self._height;
+			WGPUExtent3D extent = {(uint32_t)self._width, (uint32_t)self._height, 1u};
+			wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, packed.borrow(), (size_t)needed * (size_t)2, &layout, &extent);
 			return;
 		}
 		throw "uploadFloats requires RGBA16Float or RGBA32Float format";
@@ -358,6 +380,9 @@ class GPUTexture {
 		int bpp = GPUTexture.bytesPerPixel(self._format);
 		long long needed = (long long)self._width * (long long)self._height * (long long)self._depthOrLayers * (long long)bpp;
 		if ((long long)data.length < needed) { throw "upload3DBytes source array is too small"; }
+		OwnedBuffer<unsigned char> staging = OwnedBuffer((size_t)needed);
+		if (!staging.opened()) { throw "Cannot allocate GPU texture staging buffer"; }
+		for (int i = 0; i < (int)needed; i++) { staging.set((size_t)i, data.get(i)); }
 		WGPUTexelCopyTextureInfo dst = {null};
 		dst.texture = self._texture;
 		dst.aspect = WGPUTextureAspect_All;
@@ -365,7 +390,7 @@ class GPUTexture {
 		layout.bytesPerRow = (uint32_t)(self._width * bpp);
 		layout.rowsPerImage = (uint32_t)self._height;
 		WGPUExtent3D extent = {(uint32_t)self._width, (uint32_t)self._height, (uint32_t)self._depthOrLayers};
-		wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, data.data, (size_t)needed, &layout, &extent);
+		wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, staging.borrow(), (size_t)needed, &layout, &extent);
 	}
 
 	public void upload3DFloats(Array<float> data) {
@@ -374,6 +399,9 @@ class GPUTexture {
 		long long needed = (long long)self._width * (long long)self._height * (long long)self._depthOrLayers * 4LL;
 		if ((long long)data.length < needed) { throw "upload3DFloats source array is too small"; }
 		if (self._format == GPU_FORMAT_RGBA32_FLOAT) {
+			OwnedBuffer<float> staging = OwnedBuffer((size_t)needed);
+			if (!staging.opened()) { throw "Cannot allocate GPU texture staging buffer"; }
+			for (int i = 0; i < (int)needed; i++) { staging.set((size_t)i, data.get(i)); }
 			WGPUTexelCopyTextureInfo dst = {null};
 			dst.texture = self._texture;
 			dst.aspect = WGPUTextureAspect_All;
@@ -381,12 +409,13 @@ class GPUTexture {
 			layout.bytesPerRow = (uint32_t)(self._width * 16);
 			layout.rowsPerImage = (uint32_t)self._height;
 			WGPUExtent3D extent = {(uint32_t)self._width, (uint32_t)self._height, (uint32_t)self._depthOrLayers};
-			wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, data.data, (size_t)needed * (size_t)4, &layout, &extent);
+			wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, staging.borrow(), (size_t)needed * (size_t)4, &layout, &extent);
 			return;
 		}
 		if (self._format == GPU_FORMAT_RGBA16_FLOAT) {
-			Array<unsigned short> packed = Array((int)needed);
-			for (int i = 0; i < (int)needed; i++) { packed.set(i, GPUTexture.floatToHalf(data.get(i))); }
+			OwnedBuffer<unsigned short> packed = OwnedBuffer((size_t)needed);
+			if (!packed.opened()) { throw "Cannot allocate GPU texture staging buffer"; }
+			for (int i = 0; i < (int)needed; i++) { packed.set((size_t)i, GPUTexture.floatToHalf(data.get(i))); }
 			WGPUTexelCopyTextureInfo dst = {null};
 			dst.texture = self._texture;
 			dst.aspect = WGPUTextureAspect_All;
@@ -394,7 +423,7 @@ class GPUTexture {
 			layout.bytesPerRow = (uint32_t)(self._width * 8);
 			layout.rowsPerImage = (uint32_t)self._height;
 			WGPUExtent3D extent = {(uint32_t)self._width, (uint32_t)self._height, (uint32_t)self._depthOrLayers};
-			wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, packed.data, (size_t)needed * (size_t)2, &layout, &extent);
+			wgpuQueueWriteTexture(self._device.nativeQueue(), &dst, packed.borrow(), (size_t)needed * (size_t)2, &layout, &extent);
 			return;
 		}
 		throw "upload3DFloats requires RGBA16Float or RGBA32Float format";
@@ -457,7 +486,11 @@ class GPUTexture {
 			if (mappedPtr == null) { throw "GPU texture readback returned null mapped pointer"; }
 			Array<unsigned char> result = Array(self._width * self._height * bpp);
 			for (int y = 0; y < self._height; y++) {
-				memcpy(result.data + (size_t)y * (size_t)rowBytes, mappedPtr + (size_t)y * (size_t)stride, (size_t)rowBytes);
+				int dstOff = y * (int)rowBytes;
+				int srcOff = y * (int)stride;
+				for (int x = 0; x < (int)rowBytes; x++) {
+					result.set(dstOff + x, mappedPtr[srcOff + x]);
+				}
 			}
 			return result;
 		} finally {
@@ -476,12 +509,22 @@ class GPUTexture {
 		int count = self._width * self._height * 4;
 		Array<float> out = Array(count);
 		if (self._format == GPU_FORMAT_RGBA32_FLOAT) {
-			memcpy(out.data, raw.data, (size_t)count * sizeof(float));
+			unsigned char buf[4];
+			for (int i = 0; i < count; i++) {
+				int base = i * 4;
+				buf[0] = raw.get(base); buf[1] = raw.get(base + 1); buf[2] = raw.get(base + 2); buf[3] = raw.get(base + 3);
+				float val = 0.0f;
+				memcpy(&val, buf, (size_t)4);
+				out.set(i, val);
+			}
 			return out;
 		}
+		unsigned char hbuf[2];
 		for (int i = 0; i < count; i++) {
+			int base = i * 2;
+			hbuf[0] = raw.get(base); hbuf[1] = raw.get(base + 1);
 			unsigned short h = 0;
-			memcpy(&h, raw.data + (size_t)i * (size_t)2, (size_t)2);
+			memcpy(&h, hbuf, (size_t)2);
 			out.set(i, GPUTexture.halfToFloat(h));
 		}
 		return out;
@@ -497,7 +540,7 @@ class GPUTexture {
 		bool bgra = self._format == GPU_FORMAT_BGRA8_UNORM;
 		int pixels = self._width * self._height;
 		if (!bgra) {
-			memcpy(img.data, raw.data, (size_t)pixels * (size_t)4);
+			for (int i = 0; i < pixels * 4; i++) { img.data[i] = raw.get(i); }
 		} else {
 			for (int i = 0; i < pixels; i++) {
 				int off = i * 4;

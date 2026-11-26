@@ -1,5 +1,5 @@
-import Library.Callback;
 import Library.GPU.WebGPU;
+import Library.Interop.Callback;
 
 /* The completion lifecycle every asynchronous GPU owner shares: one callback
  * scope bound to the owner's thread, the instance retained until every native

@@ -1,0 +1,8 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_media_realtime"
+exports = ["OwnedBuffer", "SPSC", "RealtimeClock"]
+
+[dependencies]
+core = { path = "../../Core" }

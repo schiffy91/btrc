@@ -1,7 +1,7 @@
-import Library.Image;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.WebGPU;
+import Library.Media.Image;
 
 /* One uploaded RGBA image. Native view/sampler handles are borrowed by draws. */
 class GPUImageTexture {

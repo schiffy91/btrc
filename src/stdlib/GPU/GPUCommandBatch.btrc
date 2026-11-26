@@ -1,4 +1,3 @@
-import Library.Callback;
 import Library.GPU.GPUCompletionPump;
 import Library.GPU.GPUComputeProgram;
 import Library.GPU.GPUDevice;
@@ -6,6 +5,7 @@ import Library.GPU.GPUProgram;
 import Library.GPU.GPUStorageBuffer;
 import Library.GPU.GPUTexture;
 import Library.GPU.WebGPU;
+import Library.Interop.Callback;
 
 class GPUQueueWorkDoneCompletion implements IGPUQueueWorkDoneCompletion {
 	public int status = 0;

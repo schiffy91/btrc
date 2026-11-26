@@ -1,0 +1,126 @@
+/* Provider-neutral decoding of bounded encoded images.
+ *
+ * Decoders inspect encoded content, never a filename or extension: every
+ * decoder recognizes formats through EncodedImageSignature. The portable
+ * format set is PNG, JPEG and DDS; macOS additionally decodes GIF and TIFF
+ * through ImageIO as a documented platform extension, and other providers
+ * report those as ENCODED_IMAGE_DECODE_UNSUPPORTED. decode()
+ * is synchronous and may borrow encoded only until it returns. A successful
+ * outcome owns one tightly packed, top-down, straight-RGBA Library.Image;
+ * failures own no image.
+ */
+
+import Library.Media.Image.Pixels;
+
+enum EncodedImageDecodeStatus {
+	ENCODED_IMAGE_DECODE_OK,
+	ENCODED_IMAGE_DECODE_INVALID_ARGUMENT,
+	ENCODED_IMAGE_DECODE_UNSUPPORTED,
+	ENCODED_IMAGE_DECODE_CORRUPT,
+	ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED,
+	ENCODED_IMAGE_DECODE_OUT_OF_MEMORY,
+	ENCODED_IMAGE_DECODE_FAILED
+};
+
+string encodedImageDecodeStatusMessage(EncodedImageDecodeStatus status) {
+	if (status == ENCODED_IMAGE_DECODE_OK) { return ""; }
+	if (status == ENCODED_IMAGE_DECODE_INVALID_ARGUMENT) { return "invalid encoded image request"; }
+	if (status == ENCODED_IMAGE_DECODE_UNSUPPORTED) { return "encoded image format is unsupported"; }
+	if (status == ENCODED_IMAGE_DECODE_CORRUPT) { return "encoded image data is corrupt"; }
+	if (status == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED) { return "encoded image exceeds decode limits"; }
+	if (status == ENCODED_IMAGE_DECODE_OUT_OF_MEMORY) { return "encoded image decode ran out of memory"; }
+	return "encoded image decode failed";
+}
+
+enum EncodedImageFormat {
+	ENCODED_IMAGE_FORMAT_UNKNOWN,
+	ENCODED_IMAGE_FORMAT_PNG,
+	ENCODED_IMAGE_FORMAT_JPEG,
+	ENCODED_IMAGE_FORMAT_DDS,
+	ENCODED_IMAGE_FORMAT_GIF,
+	ENCODED_IMAGE_FORMAT_TIFF
+};
+
+/* The one table of content signatures every decoder sniffs with. */
+class EncodedImageSignature {
+	class EncodedImageFormat sniff(Bytes encoded) {
+		int length = encoded == null ? 0 : encoded.length;
+		if (length >= 8 && encoded.readU32BE(0) == 0x89504e47u && encoded.readU32BE(4) == 0x0d0a1a0au) { return ENCODED_IMAGE_FORMAT_PNG; }
+		if (length >= 2 && encoded.get(0) == 255 && encoded.get(1) == 216) { return ENCODED_IMAGE_FORMAT_JPEG; }
+		if (length >= 4 && encoded.readU32BE(0) == 0x44445320u) { return ENCODED_IMAGE_FORMAT_DDS; }
+		if (length >= 6 && encoded.readU32BE(0) == 0x47494638u && (encoded.get(4) == '7' || encoded.get(4) == '9') && encoded.get(5) == 'a') { return ENCODED_IMAGE_FORMAT_GIF; }
+		if (length >= 4 && (encoded.readU32BE(0) == 0x49492a00u || encoded.readU32BE(0) == 0x4d4d002au)) { return ENCODED_IMAGE_FORMAT_TIFF; }
+		return ENCODED_IMAGE_FORMAT_UNKNOWN;
+	}
+
+	/* Formats every provider decodes; anything else is a platform extension. */
+	class bool portable(EncodedImageFormat format) { return format == ENCODED_IMAGE_FORMAT_PNG || format == ENCODED_IMAGE_FORMAT_JPEG || format == ENCODED_IMAGE_FORMAT_DDS; }
+
+	class EncodedImageDecodeResult decoded(Image image, int inputBytes) {
+		if (image == null || image.isEmpty() || inputBytes <= 0) { throw "decoded image is empty"; }
+		unsigned long long decodedBytes = (unsigned long long)image.width * (unsigned long long)image.height * 4ULL;
+		return EncodedImageDecodeResult.Decoded(image, inputBytes, decodedBytes);
+	}
+
+	class EncodedImageDecodeResult rejected(EncodedImageDecodeStatus status, int inputBytes) {
+		if (status == ENCODED_IMAGE_DECODE_OK) { throw "rejected image decode requires an error status"; }
+		return EncodedImageDecodeResult.Rejected(status, inputBytes < 0 ? 0 : inputBytes);
+	}
+
+	/* The request checks every decoder applies before reading content: a null
+	 * or empty input or missing limits is INVALID_ARGUMENT, and input beyond
+	 * the limits is LIMIT_EXCEEDED. Returns null when the request is admitted. */
+	class EncodedImageDecodeResult? admit(Bytes encoded, EncodedImageDecodeLimits limits) {
+		int inputBytes = encoded == null ? 0 : encoded.length;
+		if (encoded == null || encoded.isEmpty() || limits == null) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_INVALID_ARGUMENT, inputBytes); }
+		if (!limits.allowsInput(inputBytes)) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED, inputBytes); }
+		return null;
+	}
+}
+
+class EncodedImageDecodeLimits {
+	private int _maximumInputBytes;
+	private int _maximumWidth;
+	private int _maximumHeight;
+	private long long _maximumPixels;
+
+	public EncodedImageDecodeLimits(int maximumInputBytes, int maximumWidth, int maximumHeight, long long maximumPixels) {
+		long long storagePixelLimit = (1073741824LL - 1024LL) / 4LL;
+		if (maximumInputBytes <= 0 || maximumInputBytes > 1073741824 - 1024 || maximumWidth <= 0 || maximumHeight <= 0 || maximumPixels <= 0LL || maximumPixels > storagePixelLimit) { throw "invalid encoded image decode limits"; }
+		self._maximumInputBytes = maximumInputBytes;
+		self._maximumWidth = maximumWidth;
+		self._maximumHeight = maximumHeight;
+		self._maximumPixels = maximumPixels;
+	}
+
+	public int maximumInputBytes() { return self._maximumInputBytes; }
+
+	public int maximumWidth() { return self._maximumWidth; }
+
+	public int maximumHeight() { return self._maximumHeight; }
+
+	public long long maximumPixels() { return self._maximumPixels; }
+
+	public bool allowsInput(int inputBytes) { return inputBytes > 0 && inputBytes <= self._maximumInputBytes; }
+
+	public bool allowsDimensions(int width, int height) {
+		if (width <= 0 || height <= 0 || width > self._maximumWidth || height > self._maximumHeight) { return false; }
+		long long pixels = (long long)width * (long long)height;
+		return pixels <= self._maximumPixels && pixels <= (1073741824LL - 1024LL) / 4LL;
+	}
+}
+
+enum class EncodedImageDecodeResult {
+	Decoded(Image image, int inputBytes, unsigned long long decodedBytes),
+	Rejected(EncodedImageDecodeStatus status, int inputBytes)
+}
+
+interface IEncodedImageDecoder {
+	EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits);
+}
+
+/* A platform codec behind EncodedImageDispatch: it receives an admitted
+ * request whose format has already been sniffed, and is never handed DDS. */
+interface IEncodedImageFormatDecoder {
+	EncodedImageDecodeResult decodeFormat(EncodedImageFormat format, Bytes encoded, EncodedImageDecodeLimits limits);
+}

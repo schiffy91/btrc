@@ -1,6 +1,6 @@
-import Library.Callback;
 import Library.GPU.GPUCompletionPump;
 import Library.GPU.WebGPU;
+import Library.Interop.Callback;
 
 enum GPUDeviceState {
 	GPU_DEVICE_REQUESTING_ADAPTER,

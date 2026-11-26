@@ -3,3 +3,8 @@ manifest-version = 1
 [package]
 name = "btrc_stdlib_testing"
 exports = ["Testing"]
+
+[dependencies]
+core = { path = "../Core" }
+system_filesystem = { path = "../System/FileSystem" }
+system_terminal = { path = "../System/Terminal" }

@@ -1,0 +1,94 @@
+/* btrc standard library — immutable realtime clock values.
+ *
+ * RealtimeClockMapping is the control/worker-thread projection API. It owns
+ * validation, bounded deltas, overflow handling, and clamping without exposing
+ * pointer-output helpers. Callback implementations may use equivalent private
+ * POD helpers, but every public observation is represented by these values.
+ */
+
+enum class RealtimeClockMapResult {
+	Mapped(long long frame),
+	InvalidArgument,
+	DeltaOutOfRange,
+	Overflow
+}
+
+class RealtimeFrameRate {
+	private int _framesPerSecond;
+
+	public RealtimeFrameRate(int framesPerSecond) {
+		if (framesPerSecond <= 0 || framesPerSecond > 768000) { throw "invalid realtime frame rate"; }
+		self._framesPerSecond = framesPerSecond;
+	}
+
+	public int framesPerSecond() { return self._framesPerSecond; }
+
+	public bool __eq__(RealtimeFrameRate? other) { return other != null && self._framesPerSecond == other._framesPerSecond; }
+
+	public bool __ne__(RealtimeFrameRate? other) { return !self.__eq__(other); }
+}
+
+class RealtimePlaybackSpeed {
+	private double _value;
+
+	public RealtimePlaybackSpeed(double value) {
+		if (!isfinite(value) || value < 0.1 || value > 4.0) { throw "invalid realtime playback speed"; }
+		self._value = value;
+	}
+
+	public double value() { return self._value; }
+
+	public bool __eq__(RealtimePlaybackSpeed? other) { return other != null && self._value == other._value; }
+
+	public bool __ne__(RealtimePlaybackSpeed? other) { return !self.__eq__(other); }
+}
+
+class RealtimeClockMapping {
+	private long long _anchorDeviceFrame;
+	private long long _anchorTransportFrame;
+	private RealtimeFrameRate _deviceRate;
+	private RealtimeFrameRate _transportRate;
+	private RealtimePlaybackSpeed _speed;
+	private long long _maximumAbsoluteDeviceDelta;
+	private long long _generation;
+
+	public RealtimeClockMapping(long long anchorDeviceFrame, long long anchorTransportFrame, RealtimeFrameRate deviceRate, RealtimeFrameRate transportRate, RealtimePlaybackSpeed speed, long long maximumAbsoluteDeviceDelta, long long generation) {
+		if (anchorDeviceFrame < 0LL || deviceRate == null || transportRate == null || transportRate.framesPerSecond() > 384000 || speed == null || maximumAbsoluteDeviceDelta <= 0LL || generation < 0LL) { throw "invalid realtime clock mapping"; }
+		self._anchorDeviceFrame = anchorDeviceFrame;
+		self._anchorTransportFrame = anchorTransportFrame;
+		self._deviceRate = deviceRate;
+		self._transportRate = transportRate;
+		self._speed = speed;
+		self._maximumAbsoluteDeviceDelta = maximumAbsoluteDeviceDelta;
+		self._generation = generation;
+	}
+
+	public long long anchorDeviceFrame() { return self._anchorDeviceFrame; }
+
+	public long long anchorTransportFrame() { return self._anchorTransportFrame; }
+
+	public RealtimeFrameRate deviceRate() { return self._deviceRate; }
+
+	public RealtimeFrameRate transportRate() { return self._transportRate; }
+
+	public RealtimePlaybackSpeed speed() { return self._speed; }
+
+	public long long maximumAbsoluteDeviceDelta() { return self._maximumAbsoluteDeviceDelta; }
+
+	public long long generation() { return self._generation; }
+
+	public RealtimeClockMapResult mapDeviceFrame(long long observedDeviceFrame, long long minimumTransportFrame, long long maximumTransportFrame) {
+		if (observedDeviceFrame < 0LL || minimumTransportFrame > maximumTransportFrame) { return RealtimeClockMapResult.InvalidArgument(); }
+		long long deviceDelta = observedDeviceFrame - self._anchorDeviceFrame;
+		if (deviceDelta < -self._maximumAbsoluteDeviceDelta || deviceDelta > self._maximumAbsoluteDeviceDelta) { return RealtimeClockMapResult.DeltaOutOfRange(); }
+		double scale = ((double)self._transportRate.framesPerSecond() * self._speed.value()) / (double)self._deviceRate.framesPerSecond();
+		double projected = (double)deviceDelta * scale;
+		if (!isfinite(projected) || projected < -9223372036854775807.0 - 1.0 || projected >= 9223372036854775807.0) { return RealtimeClockMapResult.Overflow(); }
+		long long scaled = (long long)projected;
+		if ((scaled > 0LL && self._anchorTransportFrame > 9223372036854775807LL - scaled) || (scaled < 0LL && self._anchorTransportFrame < (-9223372036854775807LL - 1LL) - scaled)) { return RealtimeClockMapResult.Overflow(); }
+		long long mapped = self._anchorTransportFrame + scaled;
+		if (mapped < minimumTransportFrame) { mapped = minimumTransportFrame; }
+		if (mapped > maximumTransportFrame) { mapped = maximumTransportFrame; }
+		return RealtimeClockMapResult.Mapped(mapped);
+	}
+}

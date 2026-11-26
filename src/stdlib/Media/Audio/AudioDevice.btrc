@@ -1,0 +1,667 @@
+/* Platform-neutral audio-device discovery, negotiation, and lifecycle contract.
+ *
+ * Providers may use different native backends, but must publish immutable
+ * inventory snapshots and return negotiated formats before start(). The
+ * realtime program context remains owned by its producer through drain(); a
+ * successful drain is the hard barrier after which no callback can touch it.
+ */
+
+import Library.Media.Audio.RealtimeAudio;
+
+enum AudioDeviceStatus {
+	AUDIO_DEVICE_OK,
+	AUDIO_DEVICE_INVALID_ARGUMENT,
+	AUDIO_DEVICE_STALE_INVENTORY,
+	AUDIO_DEVICE_NOT_FOUND,
+	AUDIO_DEVICE_UNSUPPORTED_FORMAT,
+	AUDIO_DEVICE_PERMISSION_DENIED,
+	AUDIO_DEVICE_UNAVAILABLE,
+	AUDIO_DEVICE_WRONG_STATE,
+	AUDIO_DEVICE_BUSY,
+	AUDIO_DEVICE_FAILED,
+	AUDIO_DEVICE_INDETERMINATE
+};
+
+string audioDeviceStatusMessage(AudioDeviceStatus status) {
+	if (status == AUDIO_DEVICE_OK) { return ""; }
+	if (status == AUDIO_DEVICE_INVALID_ARGUMENT) { return "invalid audio device request"; }
+	if (status == AUDIO_DEVICE_STALE_INVENTORY) { return "audio device inventory changed"; }
+	if (status == AUDIO_DEVICE_NOT_FOUND) { return "audio device was not found"; }
+	if (status == AUDIO_DEVICE_UNSUPPORTED_FORMAT) { return "audio stream format is unsupported"; }
+	if (status == AUDIO_DEVICE_PERMISSION_DENIED) { return "audio device permission was denied"; }
+	if (status == AUDIO_DEVICE_UNAVAILABLE) { return "audio device is unavailable"; }
+	if (status == AUDIO_DEVICE_WRONG_STATE) { return "audio session is in the wrong state"; }
+	if (status == AUDIO_DEVICE_BUSY) { return "audio device is busy"; }
+	if (status == AUDIO_DEVICE_INDETERMINATE) { return "audio device cleanup is indeterminate; native operations cannot be retried"; }
+	return "audio device operation failed";
+}
+
+class AudioSampleRateRange {
+	private int _minimum;
+	private int _maximum;
+
+	public AudioSampleRateRange(int minimum, int maximum) {
+		if (minimum < 8000 || maximum < minimum || maximum > 768000) { throw "invalid audio sample-rate range"; }
+		self._minimum = minimum;
+		self._maximum = maximum;
+	}
+
+	class AudioSampleRateRange exact(int sampleRate) { return AudioSampleRateRange(sampleRate, sampleRate); }
+
+	public int minimum() { return self._minimum; }
+
+	public int maximum() { return self._maximum; }
+
+	public bool contains(int sampleRate) { return sampleRate >= self._minimum && sampleRate <= self._maximum; }
+
+	public bool __eq__(AudioSampleRateRange? other) { return other != null && self._minimum == other._minimum && self._maximum == other._maximum; }
+
+	public bool __ne__(AudioSampleRateRange? other) { return !self.__eq__(other); }
+}
+
+enum AudioStreamCapabilityKind {
+	AUDIO_STREAM_CAPABILITY_UNKNOWN,
+	AUDIO_STREAM_CAPABILITY_AVAILABLE
+};
+
+class AudioStreamCapability {
+	private AudioStreamCapabilityKind _kind;
+	private Vector<AudioSampleRateRange> _sampleRates;
+	private int _currentSampleRate;
+	private int _minimumBufferFrames;
+	private int _maximumBufferFrames;
+	private int _currentBufferFrames;
+
+	private AudioStreamCapability(AudioStreamCapabilityKind kind, Vector<AudioSampleRateRange> sampleRates, int currentSampleRate, int minimumBufferFrames, int maximumBufferFrames, int currentBufferFrames) {
+		if (sampleRates == null || sampleRates.length > 64) { throw "audio stream capability sample rates are invalid or overbound"; }
+		bool available = kind == AUDIO_STREAM_CAPABILITY_AVAILABLE;
+		if (available != (!sampleRates.isEmpty() && currentSampleRate >= 8000 && currentSampleRate <= 768000 && minimumBufferFrames >= 1 && maximumBufferFrames >= minimumBufferFrames && maximumBufferFrames <= 65536 && currentBufferFrames >= minimumBufferFrames && currentBufferFrames <= maximumBufferFrames)) { throw "invalid audio stream capability"; }
+		if (!available && (currentSampleRate != 0 || minimumBufferFrames != 0 || maximumBufferFrames != 0 || currentBufferFrames != 0)) { throw "unknown audio stream capability cannot claim values"; }
+		bool includesCurrentSampleRate = !available;
+		for (int index = 0; index < sampleRates.length; index++) {
+			AudioSampleRateRange range = sampleRates.get(index);
+			if (index > 0 && sampleRates.get(index - 1).maximum() >= range.minimum()) { throw "audio sample-rate ranges must be sorted and disjoint"; }
+			if (range.contains(currentSampleRate)) { includesCurrentSampleRate = true; }
+		}
+		if (!includesCurrentSampleRate) { throw "current audio sample rate is outside the advertised ranges"; }
+		self._kind = kind;
+		self._sampleRates = sampleRates.copy();
+		self._currentSampleRate = currentSampleRate;
+		self._minimumBufferFrames = minimumBufferFrames;
+		self._maximumBufferFrames = maximumBufferFrames;
+		self._currentBufferFrames = currentBufferFrames;
+	}
+
+	class AudioStreamCapability unknown() { return AudioStreamCapability(AUDIO_STREAM_CAPABILITY_UNKNOWN, [], 0, 0, 0, 0); }
+
+	class AudioStreamCapability available(Vector<AudioSampleRateRange> sampleRates, int currentSampleRate, int minimumBufferFrames, int maximumBufferFrames, int currentBufferFrames) { return AudioStreamCapability(AUDIO_STREAM_CAPABILITY_AVAILABLE, sampleRates, currentSampleRate, minimumBufferFrames, maximumBufferFrames, currentBufferFrames); }
+
+	public AudioStreamCapabilityKind kind() { return self._kind; }
+
+	public bool isKnown() { return self._kind == AUDIO_STREAM_CAPABILITY_AVAILABLE; }
+
+	public int sampleRateRangeCount() { return self._sampleRates.length; }
+
+	public AudioSampleRateRange sampleRateRangeAt(int index) { return self._sampleRates.get(index); }
+
+	public bool supportsSampleRate(int sampleRate) {
+		if (!self.isKnown()) { return false; }
+		for (int index = 0; index < self._sampleRates.length; index++) { if (self._sampleRates.get(index).contains(sampleRate)) { return true; } }
+		return false;
+	}
+
+	public bool supportsBufferFrames(int frames) { return self.isKnown() && frames >= self._minimumBufferFrames && frames <= self._maximumBufferFrames; }
+
+	public int currentSampleRate() {
+		if (!self.isKnown()) { throw "audio stream sample rate is unknown"; }
+		return self._currentSampleRate;
+	}
+
+	public int minimumBufferFrames() {
+		if (!self.isKnown()) { throw "audio stream buffer range is unknown"; }
+		return self._minimumBufferFrames;
+	}
+
+	public int maximumBufferFrames() {
+		if (!self.isKnown()) { throw "audio stream buffer range is unknown"; }
+		return self._maximumBufferFrames;
+	}
+
+	public int currentBufferFrames() {
+		if (!self.isKnown()) { throw "audio stream buffer size is unknown"; }
+		return self._currentBufferFrames;
+	}
+
+	/* Every advertised value, including each sample-rate range. */
+	public bool __eq__(AudioStreamCapability? other) {
+		if (other == null || self._kind != other._kind || self._currentSampleRate != other._currentSampleRate || self._minimumBufferFrames != other._minimumBufferFrames || self._maximumBufferFrames != other._maximumBufferFrames || self._currentBufferFrames != other._currentBufferFrames || self._sampleRates.length != other._sampleRates.length) { return false; }
+		for (int index = 0; index < self._sampleRates.length; index++) { if (self._sampleRates.get(index) != other._sampleRates.get(index)) { return false; } }
+		return true;
+	}
+
+	public bool __ne__(AudioStreamCapability? other) { return !self.__eq__(other); }
+}
+
+class AudioDeviceDescriptor {
+	private string _id;
+	private string _name;
+	private int _inputChannels;
+	private int _outputChannels;
+	private bool _defaultInput;
+	private bool _defaultOutput;
+	private AudioStreamCapability _streamCapability;
+
+	public AudioDeviceDescriptor(string id, string name, int inputChannels, int outputChannels, bool defaultInput, bool defaultOutput, AudioStreamCapability streamCapability) {
+		if (id.isEmpty() || id.length > 511 || name.isEmpty() || name.length > 511 || !Bytes.fromString(id).isNulFreeUtf8() || !Bytes.fromString(name).isNulFreeUtf8() || inputChannels < 0 || inputChannels > 256 || outputChannels < 0 || outputChannels > 256 || (inputChannels == 0 && outputChannels == 0) || (defaultInput && inputChannels == 0) || (defaultOutput && outputChannels == 0) || streamCapability == null) { throw "invalid audio device descriptor"; }
+		self._id = id;
+		self._name = name;
+		self._inputChannels = inputChannels;
+		self._outputChannels = outputChannels;
+		self._defaultInput = defaultInput;
+		self._defaultOutput = defaultOutput;
+		self._streamCapability = streamCapability;
+	}
+
+	public string id() { return self._id; }
+
+	public string name() { return self._name; }
+
+	public int inputChannels() { return self._inputChannels; }
+
+	public int outputChannels() { return self._outputChannels; }
+
+	public bool hasInput() { return self._inputChannels > 0; }
+
+	public bool hasOutput() { return self._outputChannels > 0; }
+
+	public bool isDefaultInput() { return self._defaultInput; }
+
+	public bool isDefaultOutput() { return self._defaultOutput; }
+
+	public AudioStreamCapability streamCapability() { return self._streamCapability; }
+
+	public bool __eq__(AudioDeviceDescriptor? other) { return other != null && self._id == other._id && self._name == other._name && self._inputChannels == other._inputChannels && self._outputChannels == other._outputChannels && self._defaultInput == other._defaultInput && self._defaultOutput == other._defaultOutput && self._streamCapability == other._streamCapability; }
+
+	public bool __ne__(AudioDeviceDescriptor? other) { return !self.__eq__(other); }
+}
+
+/* Generation changes whenever topology, defaults, or selectable capabilities
+ * change. Providers reject an open request carrying an older generation. */
+class AudioDeviceInventory {
+	private unsigned long long _generation;
+	private Vector<AudioDeviceDescriptor> _devices;
+
+	public AudioDeviceInventory(unsigned long long generation, Vector<AudioDeviceDescriptor> devices) {
+		if (generation == 0ULL || devices == null || devices.length > 256) { throw "invalid audio device inventory"; }
+		for (int index = 0; index < devices.length; index++) {
+			AudioDeviceDescriptor device = devices.get(index);
+			for (int previous = 0; previous < index; previous++) {
+				AudioDeviceDescriptor earlier = devices.get(previous);
+				if (earlier.id() == device.id() || (earlier.isDefaultInput() && device.isDefaultInput()) || (earlier.isDefaultOutput() && device.isDefaultOutput())) { throw "audio device inventory identities or defaults are ambiguous"; }
+			}
+		}
+		self._generation = generation;
+		self._devices = devices.copy();
+	}
+
+	public unsigned long long generation() { return self._generation; }
+
+	/* The generation a provider publishes after a refresh: unchanged when the
+	 * descriptors are, else the next one; 0 when the counter is exhausted,
+	 * which the provider reports instead of reusing a generation. */
+	class unsigned long long nextGeneration(unsigned long long generation, bool changed) {
+		if (generation != 0ULL && !changed) { return generation; }
+		return generation == 18446744073709551615ULL ? 0ULL : generation + 1ULL;
+	}
+
+	class bool sameDevices(Vector<AudioDeviceDescriptor> left, Vector<AudioDeviceDescriptor> right) {
+		if (left == null || right == null || left.length != right.length) { return false; }
+		for (int index = 0; index < left.length; index++) { if (left.get(index) != right.get(index)) { return false; } }
+		return true;
+	}
+
+	public int length {
+		get { return self._devices.length; }
+	}
+
+	public AudioDeviceDescriptor at(int index) { return self._devices.get(index); }
+
+	public AudioDeviceDescriptor? find(string id) {
+		for (int index = 0; index < self._devices.length; index++) { if (self._devices.get(index).id() == id) { return self._devices.get(index); } }
+		return null;
+	}
+
+	public AudioDeviceDescriptor? defaultInput() {
+		for (int index = 0; index < self._devices.length; index++) { if (self._devices.get(index).isDefaultInput()) { return self._devices.get(index); } }
+		return null;
+	}
+
+	public AudioDeviceDescriptor? defaultOutput() {
+		for (int index = 0; index < self._devices.length; index++) { if (self._devices.get(index).isDefaultOutput()) { return self._devices.get(index); } }
+		return null;
+	}
+}
+
+enum class AudioDeviceInventoryResult {
+	Available(AudioDeviceInventory inventory),
+	Failed(AudioDeviceStatus status, string message)
+}
+
+class AudioChannelSelection {
+	private Vector<int> _indices;
+
+	public AudioChannelSelection(Vector<int> indices) {
+		if (indices == null || indices.isEmpty() || indices.length > 256) { throw "audio channel selection is empty or overbound"; }
+		for (int index = 0; index < indices.length; index++) {
+			int channel = indices.get(index);
+			if (channel < 0 || channel > 255 || (index > 0 && indices.get(index - 1) >= channel)) { throw "audio channel indices must be unique and strictly increasing"; }
+		}
+		self._indices = indices.copy();
+	}
+
+	class AudioChannelSelection leading(int count) {
+		if (count <= 0 || count > 256) { throw "invalid leading audio channel count"; }
+		Vector<int> indices = [];
+		for (int index = 0; index < count; index++) { indices.push(index); }
+		return AudioChannelSelection(indices);
+	}
+
+	public int count() { return self._indices.length; }
+
+	public int at(int index) { return self._indices.get(index); }
+
+	public bool fits(int availableChannels) { return availableChannels > 0 && self._indices.get(self._indices.length - 1) < availableChannels; }
+}
+
+class AudioStreamRequest {
+	private int _sampleRate;
+	private int _bufferFrames;
+
+	public AudioStreamRequest(int sampleRate, int bufferFrames) {
+		if (sampleRate < 8000 || sampleRate > 768000 || bufferFrames < 16 || bufferFrames > 8192) { throw "invalid audio stream request"; }
+		self._sampleRate = sampleRate;
+		self._bufferFrames = bufferFrames;
+	}
+
+	class AudioStreamRequest defaults() { return AudioStreamRequest(48000, 128); }
+
+	public int sampleRate() { return self._sampleRate; }
+
+	public int bufferFrames() { return self._bufferFrames; }
+}
+
+class DuplexAudioOpenRequest {
+	private unsigned long long _inventoryGeneration;
+	private string _inputDeviceId;
+	private AudioChannelSelection? _inputChannels;
+	private string _outputDeviceId;
+	private AudioChannelSelection _outputChannels;
+	private AudioStreamRequest _stream;
+
+	public DuplexAudioOpenRequest(unsigned long long inventoryGeneration, string inputDeviceId, AudioChannelSelection? inputChannels, string outputDeviceId, AudioChannelSelection outputChannels, AudioStreamRequest stream) {
+		if (inventoryGeneration == 0ULL || (inputDeviceId.isEmpty() != (inputChannels == null)) || outputDeviceId.isEmpty() || outputChannels == null || stream == null || inputDeviceId.length > 511 || outputDeviceId.length > 511 || !Bytes.fromString(inputDeviceId).isNulFreeUtf8() || !Bytes.fromString(outputDeviceId).isNulFreeUtf8()) { throw "invalid duplex audio open request"; }
+		self._inventoryGeneration = inventoryGeneration;
+		self._inputDeviceId = inputDeviceId;
+		self._inputChannels = inputChannels;
+		self._outputDeviceId = outputDeviceId;
+		self._outputChannels = outputChannels;
+		self._stream = stream;
+	}
+
+	class DuplexAudioOpenRequest outputOnly(unsigned long long inventoryGeneration, string outputDeviceId, AudioChannelSelection outputChannels, AudioStreamRequest? stream = null) { return DuplexAudioOpenRequest(inventoryGeneration, "", null, outputDeviceId, outputChannels, stream == null ? AudioStreamRequest.defaults() : stream); }
+
+	class DuplexAudioOpenRequest duplex(unsigned long long inventoryGeneration, string inputDeviceId, AudioChannelSelection inputChannels, string outputDeviceId, AudioChannelSelection outputChannels, AudioStreamRequest? stream = null) { return DuplexAudioOpenRequest(inventoryGeneration, inputDeviceId, inputChannels, outputDeviceId, outputChannels, stream == null ? AudioStreamRequest.defaults() : stream); }
+
+	public unsigned long long inventoryGeneration() { return self._inventoryGeneration; }
+
+	public bool hasInput() { return self._inputChannels != null; }
+
+	public string inputDeviceId() { return self._inputDeviceId; }
+
+	public AudioChannelSelection inputChannels() {
+		if (self._inputChannels == null) { throw "output-only audio request has no input channels"; }
+		return self._inputChannels;
+	}
+
+	public string outputDeviceId() { return self._outputDeviceId; }
+
+	public AudioChannelSelection outputChannels() { return self._outputChannels; }
+
+	public AudioStreamRequest stream() { return self._stream; }
+
+	public AudioDeviceStatus validate(AudioDeviceInventory inventory) {
+		if (inventory == null) { return AUDIO_DEVICE_INVALID_ARGUMENT; }
+		if (inventory.generation() != self._inventoryGeneration) { return AUDIO_DEVICE_STALE_INVENTORY; }
+		AudioDeviceDescriptor? output = inventory.find(self._outputDeviceId);
+		if (output == null) { return AUDIO_DEVICE_NOT_FOUND; }
+		if (!self._outputChannels.fits(output.outputChannels())) { return AUDIO_DEVICE_UNSUPPORTED_FORMAT; }
+		AudioStreamCapability outputCapability = output.streamCapability();
+		if (outputCapability.isKnown() && (!outputCapability.supportsSampleRate(self._stream.sampleRate()) || !outputCapability.supportsBufferFrames(self._stream.bufferFrames()))) { return AUDIO_DEVICE_UNSUPPORTED_FORMAT; }
+		if (self._inputChannels != null) {
+			AudioDeviceDescriptor? input = inventory.find(self._inputDeviceId);
+			AudioChannelSelection selectedInput = self.inputChannels();
+			if (input == null) { return AUDIO_DEVICE_NOT_FOUND; }
+			if (!selectedInput.fits(input.inputChannels())) { return AUDIO_DEVICE_UNSUPPORTED_FORMAT; }
+			AudioStreamCapability inputCapability = input.streamCapability();
+			if (inputCapability.isKnown() && (!inputCapability.supportsSampleRate(self._stream.sampleRate()) || !inputCapability.supportsBufferFrames(self._stream.bufferFrames()))) { return AUDIO_DEVICE_UNSUPPORTED_FORMAT; }
+		}
+		return AUDIO_DEVICE_OK;
+	}
+}
+
+/* These are callback-facing client formats, not necessarily the devices'
+ * native formats. A split-device provider performs conversion before the
+ * callback so both spans share one frame domain and one buffer-frame count. */
+class DuplexAudioNegotiatedFormat {
+	private unsigned long long _inventoryGeneration;
+	private string _inputDeviceId;
+	private RealtimeAudioFormat? _inputFormat;
+	private string _outputDeviceId;
+	private RealtimeAudioFormat _outputFormat;
+	private int _bufferFrames;
+
+	public DuplexAudioNegotiatedFormat(unsigned long long inventoryGeneration, string inputDeviceId, RealtimeAudioFormat? inputFormat, string outputDeviceId, RealtimeAudioFormat outputFormat, int bufferFrames) {
+		if (inventoryGeneration == 0ULL || (inputDeviceId.isEmpty() != (inputFormat == null)) || outputDeviceId.isEmpty() || outputFormat == null || (inputFormat != null && inputFormat.sampleRate() != outputFormat.sampleRate()) || bufferFrames < 1 || bufferFrames > 65536 || inputDeviceId.length > 511 || outputDeviceId.length > 511 || !Bytes.fromString(inputDeviceId).isNulFreeUtf8() || !Bytes.fromString(outputDeviceId).isNulFreeUtf8()) { throw "invalid negotiated duplex audio format"; }
+		self._inventoryGeneration = inventoryGeneration;
+		self._inputDeviceId = inputDeviceId;
+		self._inputFormat = inputFormat;
+		self._outputDeviceId = outputDeviceId;
+		self._outputFormat = outputFormat;
+		self._bufferFrames = bufferFrames;
+	}
+
+	public unsigned long long inventoryGeneration() { return self._inventoryGeneration; }
+
+	public bool hasInput() { return self._inputFormat != null; }
+
+	public string inputDeviceId() { return self._inputDeviceId; }
+
+	public RealtimeAudioFormat inputFormat() {
+		if (self._inputFormat == null) { throw "negotiated audio format has no input"; }
+		return self._inputFormat;
+	}
+
+	public string outputDeviceId() { return self._outputDeviceId; }
+
+	public RealtimeAudioFormat outputFormat() { return self._outputFormat; }
+
+	public int bufferFrames() { return self._bufferFrames; }
+}
+
+enum DuplexAudioSessionState {
+	DUPLEX_AUDIO_SESSION_READY,
+	DUPLEX_AUDIO_SESSION_RUNNING,
+	DUPLEX_AUDIO_SESSION_SUSPENDED,
+	DUPLEX_AUDIO_SESSION_DRAINED,
+	DUPLEX_AUDIO_SESSION_CLOSED
+};
+
+/* Control-thread backend, retained by the session through native cleanup.
+ * A failed close keeps ownership; a successful close leaves no native borrower.
+ * Realtime processing remains a separate callback ABI, not interface dispatch. */
+interface IAudioSessionBackend {
+	AudioDeviceStatus start();
+	AudioDeviceStatus suspend();
+	AudioDeviceStatus drain();
+	AudioDeviceStatus close();
+	unsigned long long epoch();
+}
+
+/* Sessions are deliberately one-shot. suspend() closes callback admission;
+ * drain() waits for every admitted callback and is the reclamation barrier;
+ * close() then releases native state. Playback pause belongs in the program.
+ *
+ * drain() reports BUSY when the barrier has not completed within the
+ * provider's deadline; the session stays suspended and drain() may be retried.
+ * A stream that stopped early because its device was lost or failed has still
+ * completed the barrier: drain() then reports that fault (NOT_FOUND,
+ * UNAVAILABLE, PERMISSION_DENIED or FAILED), the session is drained, and
+ * close() releases it as usual. */
+class DuplexAudioSession {
+	private DuplexAudioNegotiatedFormat _format;
+	private RealtimeAudioProgram _program;
+	private IAudioSessionBackend? _backend;
+	private DuplexAudioSessionState _state;
+	private unsigned long long _streamEpoch;
+
+	public DuplexAudioSession(DuplexAudioNegotiatedFormat format, RealtimeAudioProgram program, IAudioSessionBackend backend) {
+		if (format == null || program == null || backend == null) { throw "duplex audio session backend is incomplete"; }
+		self._format = format;
+		self._program = program;
+		self._backend = backend;
+		self._state = DUPLEX_AUDIO_SESSION_READY;
+		self._streamEpoch = 0ULL;
+	}
+
+	public DuplexAudioNegotiatedFormat format() { return self._format; }
+
+	public DuplexAudioSessionState state() { return self._state; }
+
+	public unsigned long long streamEpoch() { return self._streamEpoch; }
+
+	public bool isOpen() { return self._state != DUPLEX_AUDIO_SESSION_CLOSED; }
+
+	private IAudioSessionBackend backend() {
+		if (self._backend == null) { throw "duplex audio session backend is closed"; }
+		return self._backend;
+	}
+
+	public AudioDeviceStatus start() {
+		if (self._state != DUPLEX_AUDIO_SESSION_READY) { return AUDIO_DEVICE_WRONG_STATE; }
+		AudioDeviceStatus status = self.backend().start();
+		if (status != AUDIO_DEVICE_OK) { return status; }
+		unsigned long long epoch = self.backend().epoch();
+		if (epoch == 0ULL) { throw "audio backend started without a stream epoch"; }
+		self._streamEpoch = epoch;
+		self._state = DUPLEX_AUDIO_SESSION_RUNNING;
+		return AUDIO_DEVICE_OK;
+	}
+
+	public AudioDeviceStatus suspend() {
+		if (self._state != DUPLEX_AUDIO_SESSION_RUNNING) { return AUDIO_DEVICE_WRONG_STATE; }
+		AudioDeviceStatus status = self.backend().suspend();
+		if (status == AUDIO_DEVICE_OK) { self._state = DUPLEX_AUDIO_SESSION_SUSPENDED; }
+		return status;
+	}
+
+	public AudioDeviceStatus drain() {
+		if (self._state != DUPLEX_AUDIO_SESSION_SUSPENDED) { return AUDIO_DEVICE_WRONG_STATE; }
+		AudioDeviceStatus status = self.backend().drain();
+		if (DuplexAudioSession.drainCompleted(status)) { self._state = DUPLEX_AUDIO_SESSION_DRAINED; }
+		return status;
+	}
+
+	/* Whether a backend drain status leaves no callback that can touch the program. */
+	class bool drainCompleted(AudioDeviceStatus status) { return status == AUDIO_DEVICE_OK || status == AUDIO_DEVICE_NOT_FOUND || status == AUDIO_DEVICE_UNAVAILABLE || status == AUDIO_DEVICE_PERMISSION_DENIED || status == AUDIO_DEVICE_FAILED; }
+
+	public AudioDeviceStatus close() {
+		if (self._state == DUPLEX_AUDIO_SESSION_CLOSED) { return AUDIO_DEVICE_OK; }
+		if (self._state != DUPLEX_AUDIO_SESSION_READY && self._state != DUPLEX_AUDIO_SESSION_DRAINED) { return AUDIO_DEVICE_WRONG_STATE; }
+		AudioDeviceStatus status = self.backend().close();
+		if (status != AUDIO_DEVICE_OK) { return status; }
+		self._state = DUPLEX_AUDIO_SESSION_CLOSED;
+		self._backend = null;
+		return AUDIO_DEVICE_OK;
+	}
+
+	public void __del__() {
+		if (self._state == DUPLEX_AUDIO_SESSION_RUNNING && self.suspend() != AUDIO_DEVICE_OK) { throw "audio session could not suspend during destruction"; }
+		if (self._state == DUPLEX_AUDIO_SESSION_SUSPENDED) { self.drain(); }
+		if (self._state == DUPLEX_AUDIO_SESSION_SUSPENDED) { throw "audio session could not drain during destruction"; }
+		if (self._state != DUPLEX_AUDIO_SESSION_CLOSED && self.close() != AUDIO_DEVICE_OK) { throw "audio session could not close during destruction"; }
+	}
+}
+
+enum class DuplexAudioSessionOpenResult {
+	Opened(DuplexAudioSession session),
+	Failed(AudioDeviceStatus status, string message)
+}
+
+/* inventory() is a fresh immutable snapshot. openDuplex() rejects a stale
+ * generation and returns authoritative callback-facing formats before start. */
+interface IAudioDeviceProvider {
+	bool isOpen();
+	AudioDeviceInventoryResult inventory();
+	DuplexAudioSessionOpenResult openDuplex(DuplexAudioOpenRequest request, RealtimeAudioProgram program);
+	AudioDeviceStatus close();
+}
+
+enum class AudioDeviceProviderOpenResult {
+	Opened(IAudioDeviceProvider provider),
+	Failed(AudioDeviceStatus status, string message)
+}
+
+/* A provider publishes at most one session at a time; the session's backend
+ * clears the lease only once its native close has succeeded. */
+class AudioSessionLease {
+	public bool active = false;
+}
+
+class LeasedAudioSessionBackend implements IAudioSessionBackend {
+	private AudioSessionLease _lease;
+	private IAudioSessionBackend _backend;
+
+	public LeasedAudioSessionBackend(AudioSessionLease lease, IAudioSessionBackend backend) {
+		if (lease == null || backend == null) { throw "leased audio session backend is incomplete"; }
+		self._lease = lease;
+		self._backend = backend;
+	}
+
+	public AudioDeviceStatus start() { return self._backend.start(); }
+
+	public AudioDeviceStatus suspend() { return self._backend.suspend(); }
+
+	public AudioDeviceStatus drain() { return self._backend.drain(); }
+
+	public AudioDeviceStatus close() {
+		var status = self._backend.close();
+		if (status == AUDIO_DEVICE_OK) { self._lease.active = false; }
+		return status;
+	}
+
+	public unsigned long long epoch() { return self._backend.epoch(); }
+}
+
+/* What a platform's prepare produced. The backend is present whenever native
+ * resources exist, including after a failure, so the provider can retain and
+ * release them; a prepared setup also names the inventory generation its
+ * negotiated format reports. */
+class AudioSessionSetup {
+	private AudioDeviceStatus _status;
+	private string _message;
+	private IAudioSessionBackend? _backend;
+	private unsigned long long _generation;
+
+	private AudioSessionSetup(AudioDeviceStatus status, string message, IAudioSessionBackend? backend, unsigned long long generation) {
+		if ((status == AUDIO_DEVICE_OK) != (backend != null && generation != 0ULL && message.isEmpty())) { throw "invalid audio session setup"; }
+		self._status = status;
+		self._message = message;
+		self._backend = backend;
+		self._generation = generation;
+	}
+
+	class AudioSessionSetup prepared(IAudioSessionBackend backend, unsigned long long generation) { return AudioSessionSetup(AUDIO_DEVICE_OK, "", backend, generation); }
+
+	class AudioSessionSetup failed(AudioDeviceStatus status, IAudioSessionBackend? backend, string message = "") {
+		if (status == AUDIO_DEVICE_OK) { throw "failed audio session setup requires an error status"; }
+		return AudioSessionSetup(status, message, backend, 0ULL);
+	}
+
+	public AudioDeviceStatus status() { return self._status; }
+
+	public string message() { return self._message; }
+
+	public IAudioSessionBackend? backend() { return self._backend; }
+
+	public unsigned long long generation() { return self._generation; }
+}
+
+/* The native half of a provider: hardware inventory and session setup.
+ * prepare() runs only after inventory() has published the snapshot the
+ * request was validated against, and finds its devices in that snapshot. */
+interface IAudioDevicePlatform {
+	string name();
+	AudioDeviceInventoryResult inventory();
+	AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory);
+}
+
+/* The provider every platform shares: one control thread, one published
+ * session at a time, and failed setups retained until their native cleanup
+ * succeeds. The provider must outlive its sessions. */
+class PlatformAudioDeviceProvider implements IAudioDeviceProvider {
+	private bool _open = true;
+	private IAudioDevicePlatform _platform;
+	private AudioSessionLease _lease = AudioSessionLease();
+	private IAudioSessionBackend? _pending = null;
+
+	private PlatformAudioDeviceProvider(IAudioDevicePlatform platform) { self._platform = platform; }
+
+	/* Opens a provider whose first inventory succeeds. */
+	class AudioDeviceProviderOpenResult open(IAudioDevicePlatform platform) {
+		if (platform == null) { return AudioDeviceProviderOpenResult.Failed(AUDIO_DEVICE_INVALID_ARGUMENT, audioDeviceStatusMessage(AUDIO_DEVICE_INVALID_ARGUMENT)); }
+		var provider = PlatformAudioDeviceProvider(platform);
+		var inventoryResult = provider.inventory();
+		if (inventoryResult.tag == AudioDeviceInventoryResult.Failed) { return AudioDeviceProviderOpenResult.Failed(inventoryResult.data.Failed.status, inventoryResult.data.Failed.message); }
+		return AudioDeviceProviderOpenResult.Opened(provider);
+	}
+
+	public bool isOpen() { return self._open; }
+
+	public AudioDeviceInventoryResult inventory() {
+		if (!self._open) { return AudioDeviceInventoryResult.Failed(AUDIO_DEVICE_WRONG_STATE, audioDeviceStatusMessage(AUDIO_DEVICE_WRONG_STATE)); }
+		return self._platform.inventory();
+	}
+
+	public DuplexAudioSessionOpenResult openDuplex(DuplexAudioOpenRequest request, RealtimeAudioProgram program) {
+		if (!self._open || request == null || program == null) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_INVALID_ARGUMENT, audioDeviceStatusMessage(AUDIO_DEVICE_INVALID_ARGUMENT)); }
+		if (self._lease.active) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_BUSY, audioDeviceStatusMessage(AUDIO_DEVICE_BUSY)); }
+		if (self._pending != null) {
+			var cleanup = self._pending.close();
+			if (cleanup != AUDIO_DEVICE_OK) { return DuplexAudioSessionOpenResult.Failed(cleanup, "Previous audio setup cleanup is still pending"); }
+			self._pending = null;
+		}
+		var inventoried = self.inventory();
+		if (inventoried.tag == AudioDeviceInventoryResult.Failed) { return DuplexAudioSessionOpenResult.Failed(inventoried.data.Failed.status, inventoried.data.Failed.message); }
+		var inventory = inventoried.data.Available.inventory;
+		AudioDeviceStatus validation = request.validate(inventory);
+		if (validation != AUDIO_DEVICE_OK) { return DuplexAudioSessionOpenResult.Failed(validation, audioDeviceStatusMessage(validation)); }
+		var setup = self._platform.prepare(request, program, inventory);
+		self._pending = setup.backend();
+		if (setup.status() != AUDIO_DEVICE_OK) { return self.failedSetup(setup.status(), setup.message()); }
+		var stream = request.stream();
+		RealtimeAudioFormat? inputFormat = request.hasInput() ? RealtimeAudioFormat(stream.sampleRate(), request.inputChannels().count()) : null;
+		var format = DuplexAudioNegotiatedFormat(setup.generation(), request.hasInput() ? request.inputDeviceId() : "", inputFormat, request.outputDeviceId(), RealtimeAudioFormat(stream.sampleRate(), request.outputChannels().count()), stream.bufferFrames());
+		var backend = setup.backend();
+		if (backend == null) { throw "prepared audio setup has no backend"; }
+		var session = DuplexAudioSession(format, program, LeasedAudioSessionBackend(self._lease, backend));
+		var result = DuplexAudioSessionOpenResult.Opened(session);
+		self._lease.active = true;
+		self._pending = null;
+		return result;
+	}
+
+	private DuplexAudioSessionOpenResult failedSetup(AudioDeviceStatus status, string message) {
+		var pending = self._pending;
+		if (pending != null) {
+			var cleanup = pending.close();
+			if (cleanup != AUDIO_DEVICE_OK) { return DuplexAudioSessionOpenResult.Failed(cleanup, "Audio setup failed; native cleanup remains pending: " + audioDeviceStatusMessage(status)); }
+			self._pending = null;
+		}
+		return DuplexAudioSessionOpenResult.Failed(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message);
+	}
+
+	public AudioDeviceStatus close() {
+		if (self._lease.active) { return AUDIO_DEVICE_BUSY; }
+		if (self._pending != null) {
+			var cleanup = self._pending.close();
+			if (cleanup != AUDIO_DEVICE_OK) { return cleanup; }
+			self._pending = null;
+		}
+		self._open = false;
+		return AUDIO_DEVICE_OK;
+	}
+
+	public void __del__() {
+		if (self._open && self.close() != AUDIO_DEVICE_OK) { throw self._platform.name() + " provider destroyed before its sessions closed"; }
+	}
+}

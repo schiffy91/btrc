@@ -1,0 +1,5 @@
+import Library.Media.Audio.AudioDevice;
+
+class Audio {
+	class AudioDeviceProviderOpenResult createDevice() { return AudioProvider.open(); }
+}

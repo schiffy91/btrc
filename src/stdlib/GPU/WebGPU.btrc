@@ -1,2 +1,2 @@
 /* Checked SDK ownership and typed device, validation and readback completions. */
-import Library.Callback;
+import Library.Interop.Callback;

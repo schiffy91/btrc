@@ -1,12 +1,11 @@
-import Library.Callback;
-import Library.OwnedBuffer;
-import Library.Vector;
 import Library.GPU.GPUCompletionPump;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUStorageBuffer;
 import Library.GPU.GPUTexture;
 import Library.GPU.GPUUniformBuffer;
 import Library.GPU.WebGPU;
+import Library.Interop.Callback;
+import Library.Media.Realtime.OwnedBuffer;
 
 const int GPU_STAGE_VERTEX = 1;
 const int GPU_STAGE_FRAGMENT = 2;
@@ -324,7 +323,7 @@ class GPUComputeProgram implements ICallbackRegistration {
 	}
 
 	class OwnedBuffer<char> nativeText(string value) {
-		var bytes = new OwnedBuffer<char>((size_t)value.len() + (size_t)1);
+		var bytes = new OwnedBuffer<char>((size_t)value.length + (size_t)1);
 		if (!bytes.opened()) { throw "Cannot allocate GPU shader text"; }
 		strcpy(bytes.borrow(), value);
 		return bytes;
@@ -350,7 +349,7 @@ class GPUComputeProgram implements ICallbackRegistration {
 		memset(&wgsl, 0, sizeof(WGPUShaderSourceWGSL));
 		wgsl.chain.sType = WGPUSType_ShaderSourceWGSL;
 		wgsl.code.data = sourceBytes.borrow();
-		wgsl.code.length = (size_t)source.len();
+		wgsl.code.length = (size_t)source.length;
 		WGPUShaderModuleDescriptor descriptor = {null};
 		descriptor.nextInChain = &wgsl.chain;
 		self._shader = wgpuDeviceCreateShaderModule(device, &descriptor);
@@ -375,7 +374,7 @@ class GPUComputeProgram implements ICallbackRegistration {
 			cpDesc.layout = self._pipelineLayout;
 			cpDesc.compute.module = self._shader;
 			cpDesc.compute.entryPoint.data = entryBytes.borrow();
-			cpDesc.compute.entryPoint.length = (size_t)self._entryPoint.len();
+			cpDesc.compute.entryPoint.length = (size_t)self._entryPoint.length;
 			self._pipeline = wgpuDeviceCreateComputePipeline(device, &cpDesc);
 		}
 		self.endValidation(callback);
