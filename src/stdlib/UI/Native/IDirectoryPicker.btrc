@@ -1,0 +1,24 @@
+/* Portable directory-picker contract. Applications call
+ * GUI.chooseDirectory(request) on the UI thread of an initialized GUI; the
+ * target's GUI provider builds its picker (MacOSDirectoryPicker over
+ * NSOpenPanel, the Linux desktop's file portal or GTK's folder dialog)
+ * and runs it modally. A picker owns its modal resources, returns null on
+ * user dismissal (or an application Quit that aborts the modal), and throws
+ * on an invalid request, an unavailable dialog, a native failure, or when
+ * opened from inside native event dispatch on pumping platforms. */
+
+class DirectoryPickerRequest {
+	public string title;
+	public string initialDirectory;
+
+	public DirectoryPickerRequest(string title, string initialDirectory = "") {
+		self.title = title;
+		self.initialDirectory = initialDirectory;
+	}
+
+	public bool isValid() { return !self.title.isEmpty(); }
+}
+
+interface IDirectoryPicker {
+	string? chooseDirectory(DirectoryPickerRequest request);
+}

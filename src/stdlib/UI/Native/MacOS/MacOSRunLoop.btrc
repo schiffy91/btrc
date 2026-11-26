@@ -1,0 +1,205 @@
+import Library.Interop.Callback;
+import Library.UI.Native.ApplicationNativeWake;
+import Library.UI.Native.MacOS.CoreFoundation;
+
+/* The native registrations own one retained state. Each entered callback
+ * snapshots that state before dispatch, so close may invalidate and release
+ * its context while the entered callback finishes. */
+struct MacOSRunLoopContext {
+	MacOSRunLoopState state;
+};
+
+class MacOSRunLoopState {
+	private CFRunLoopSourceRef _source = null;
+	private CFRunLoopTimerRef _deadlineTimer = null;
+	private CFRunLoopTimerRef _continuation = null;
+	private unsigned long long _deadline = 0ULL;
+	private NSString _name;
+	private struct MacOSRunLoopContext* _context = null;
+	private bool _closed = false;
+	/* Low two bits: idle, signaled, delivering, cooling. Bit 2 remembers
+	 * a request made during delivery or cooling. Workers only touch this
+	 * atomic and signal the source under the public owner's admission gate. */
+	private Atomic<uint> _wake;
+
+	public MacOSRunLoopState(NSString name) {
+		self._name = name; self._wake.init(0u);
+		var context = (struct MacOSRunLoopContext*)calloc(1, sizeof(struct MacOSRunLoopContext));
+		if (context == null) { throw "Cannot allocate native run-loop callback context"; }
+		CFRunLoopSourceContext nativeContext = {};
+		nativeContext.info = (void*)context; nativeContext.perform = MacOSRunLoopState.perform;
+		self._source = CFRunLoopSourceCreate(null, 0, &nativeContext);
+		if (self._source == null) { free(context); throw "Cannot create native run-loop source"; }
+		MacOSRunLoopState retained = self; keep retained; context->state = retained;
+		self._context = context;
+		btrcRunLoopServiceMoveAnimations();
+		CFRunLoopAddSource(CFRunLoopGetMain(), self._source, kCFRunLoopCommonModes);
+	}
+
+	public bool requestTurn() {
+		uint observed = self._wake.load(MemoryOrder.ACQUIRE);
+		for (uint attempt = 0u; attempt < 64u; attempt++) {
+			if (observed == 1u || (observed & 4u) != 0u) { return true; }
+			uint desired = observed == 0u ? 1u : observed | 4u;
+			if (self._wake.compareExchangeStrong(&observed, desired, MemoryOrder.ACQ_REL, MemoryOrder.ACQUIRE)) {
+				if (desired == 1u) { CFRunLoopSourceSignal(self._source); CFRunLoopWakeUp(CFRunLoopGetMain()); }
+				return true;
+			}
+		}
+		return false;
+	}
+
+	class void perform(void* raw) {
+		MacOSRunLoopState state = ((struct MacOSRunLoopContext*)raw)->state;
+		state.deliver();
+	}
+
+	private void deliver() {
+		if (self._closed) { return; }
+		self._wake.store(2u, MemoryOrder.RELEASE);
+		string failure = "";
+		try { NSNotificationCenter.defaultCenter().postNotificationName(self._name, null); }
+		catch (string error) { failure = error; }
+		if (!self._closed) {
+			try { self.armContinuation(); }
+			catch (string error) { if (failure.isEmpty()) { failure = error; } }
+		}
+		if (!failure.isEmpty()) { throw failure; }
+	}
+
+	private void armContinuation() {
+		/* A perpetually signaled source0 can keep AppKit inside nextEvent.
+		 * Defer rearming until a future timer, including worker requests.
+		 * Native dequeue fairness is verified by the hosted E40 journey. */
+		uint observed = self._wake.load(MemoryOrder.ACQUIRE);
+		while (!self._wake.compareExchangeStrong(&observed, 3u | (observed & 4u), MemoryOrder.ACQ_REL, MemoryOrder.ACQUIRE)) {}
+		if (self._continuation != null) { CFRunLoopTimerInvalidate(self._continuation); CFRelease(self._continuation); self._continuation = null; }
+		CFRunLoopTimerContext context = {}; context.info = (void*)self._context;
+		self._continuation = CFRunLoopTimerCreate(null, CFAbsoluteTimeGetCurrent() + 0.001, 0.0, 0UL, 0L, MacOSRunLoopState.continueTurn, &context);
+		if (self._continuation == null) { throw "Cannot create native run-loop continuation timer"; }
+		CFRunLoopAddTimer(CFRunLoopGetMain(), self._continuation, kCFRunLoopCommonModes);
+	}
+
+	class void continueTurn(CFRunLoopTimerRef timer, void* raw) {
+		MacOSRunLoopState state = ((struct MacOSRunLoopContext*)raw)->state;
+		state.finishCooling();
+	}
+
+	private void finishCooling() {
+		if (self._closed) { return; }
+		uint observed = self._wake.load(MemoryOrder.ACQUIRE);
+		while (true) {
+			uint desired = (observed & 4u) != 0u ? 1u : 0u;
+			if (self._wake.compareExchangeStrong(&observed, desired, MemoryOrder.ACQ_REL, MemoryOrder.ACQUIRE)) {
+				if (desired == 1u) { CFRunLoopSourceSignal(self._source); CFRunLoopWakeUp(CFRunLoopGetMain()); }
+				return;
+			}
+		}
+	}
+
+	class void deadlineFired(CFRunLoopTimerRef timer, void* raw) {
+		MacOSRunLoopState state = ((struct MacOSRunLoopContext*)raw)->state;
+		if (!state._closed && !state.requestTurn()) { throw "Native run-loop deadline wake failed"; }
+	}
+
+	public void scheduleDeadline(unsigned long long deadline) {
+		if (self._closed) { throw "Native run-loop signal is closed"; }
+		if (deadline == self._deadline && (deadline == 0ULL || (self._deadlineTimer != null && CFRunLoopTimerIsValid(self._deadlineTimer) != (Boolean)0))) { return; }
+		CFRunLoopTimerRef replacement = null;
+		if (deadline != 0ULL) {
+			unsigned long long now = MacOSRunLoopSignal.now();
+			double delay = deadline > now ? (double)(deadline - now) / 1000000000.0 : 0.0;
+			CFRunLoopTimerContext context = {}; context.info = (void*)self._context;
+			replacement = CFRunLoopTimerCreate(null, CFAbsoluteTimeGetCurrent() + delay, 0.0, 0UL, 0L, MacOSRunLoopState.deadlineFired, &context);
+			if (replacement == null) { throw "Cannot create native run-loop deadline timer"; }
+			CFRunLoopAddTimer(CFRunLoopGetMain(), replacement, kCFRunLoopCommonModes);
+		}
+		if (self._deadlineTimer != null) { CFRunLoopTimerInvalidate(self._deadlineTimer); CFRelease(self._deadlineTimer); }
+		self._deadlineTimer = replacement; self._deadline = deadline;
+	}
+
+	public void close() {
+		if (self._closed) { return; } self._closed = true;
+		if (self._deadlineTimer != null) { CFRunLoopTimerInvalidate(self._deadlineTimer); CFRelease(self._deadlineTimer); self._deadlineTimer = null; }
+		if (self._continuation != null) { CFRunLoopTimerInvalidate(self._continuation); CFRelease(self._continuation); self._continuation = null; }
+		if (self._source != null) { CFRunLoopSourceInvalidate(self._source); CFRelease(self._source); self._source = null; }
+		var context = self._context; self._context = null;
+		if (context != null) { release context->state; free(context); }
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/* One common-mode source coalesces wakeups. The worker admission gate keeps
+ * native state alive through a concurrent request and main-thread close. */
+class MacOSRunLoopSignal implements IApplicationNativeWake {
+	private MacOSRunLoopState? _state;
+	private NSString? _name;
+	private Atomic<uint>* _gate = null;
+	private bool _subscribed = false;
+
+	public MacOSRunLoopSignal() {
+		self.requireMainThread();
+		self._gate = (Atomic<uint>*)malloc(sizeof(Atomic<uint>));
+		if (self._gate == null) { throw "Cannot allocate native run-loop admission gate"; }
+		self._gate->init(1u);
+		var identity = NSUUID.UUID(); var name = identity.UUIDString();
+		self._name = name; self._state = MacOSRunLoopState(name);
+		self._gate->store(0u, MemoryOrder.RELEASE);
+	}
+
+	private void requireMainThread() { if (!NSThread.isMainThread()) { throw "Native run-loop ownership requires the main thread"; } }
+
+	public void subscribe(IAppKitNotificationObserver receiver, CallbackScope scope) {
+		self.requireMainThread(); var name = self._name;
+		if (self._state == null || name == null || (self._gate->load(MemoryOrder.ACQUIRE) & 1u) != 0u) { throw "Native run-loop signal is closed"; }
+		if (self._subscribed) { throw "Native run-loop signal already has a subscriber"; }
+		NSNotificationCenter.defaultCenter().addObserverForName(name, null, null, receiver, scope); self._subscribed = true;
+	}
+
+	public bool requestTurn() {
+		if (!callbackGateTryEnter(self._gate)) { return false; }
+		bool accepted = self._state != null && self._state.requestTurn();
+		callbackGateLeave(self._gate); return accepted;
+	}
+
+	class unsigned long long now() {
+		double nanoseconds = CACurrentMediaTime() * 1000000000.0;
+		if (!(nanoseconds >= 0.0) || nanoseconds >= 18446744073709551616.0) { throw "Cannot read native run-loop deadline clock"; }
+		return (unsigned long long)nanoseconds;
+	}
+
+	public void scheduleDeadline(unsigned long long deadline) {
+		self.requireMainThread(); var state = self._state;
+		if (state == null || (self._gate->load(MemoryOrder.ACQUIRE) & 1u) != 0u) { throw "Native run-loop signal is closed"; }
+		state.scheduleDeadline(deadline);
+	}
+
+	public void wake() { if (!self.requestTurn()) { throw "Native run-loop source is closing"; } }
+
+	/* Stop a running AppKit loop. stop: is observed only after an NSEvent, not
+	 * after a timer or notification callback, so an application-defined event
+	 * wakes the loop. False, with the loop still running, when that event
+	 * cannot be created. */
+	class bool stopApplication(NSApplication application) {
+		if (!application.isRunning()) { return true; }
+		CGPoint location;
+		location.x = 0.0;
+		location.y = 0.0;
+		var wake = NSEvent.otherEventWithType(NSEventTypeApplicationDefined, location, 0UL, 0.0, 0L, null, (short)0, 0L, 0L);
+		if (wake == null) { return false; }
+		application.stop(null);
+		application.postEvent(wake, false);
+		return true;
+	}
+
+	public bool close() {
+		self.requireMainThread(); if (self._gate == null) { return true; } callbackGateCloseAdmission(self._gate);
+		if (self._gate->load(MemoryOrder.ACQUIRE) != 1u) { return false; }
+		var state = self._state; self._state = null;
+		if (state != null) { state.close(); }
+		self._name = null; return true;
+	}
+
+	public void __del__() { if (self._gate != null) { if (!self.close()) { throw "Native run-loop source destroyed before worker drain"; } free(self._gate); self._gate = null; } }
+}

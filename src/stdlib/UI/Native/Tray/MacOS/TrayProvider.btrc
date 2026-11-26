@@ -1,0 +1,7 @@
+import Library.UI.Native.Tray.ITray;
+import Library.UI.Native.Tray.MacOS.MacOSTray;
+import Library.UI.Native.Tray.TrayModel;
+
+class TrayProvider {
+	class ITray create(Tray model) { return MacOSTray(model); }
+}

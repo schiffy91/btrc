@@ -1,8 +1,11 @@
 manifest-version = 1
 
 [package]
-name = "embedded_web"
+name = "btrc_stdlib_ui_native_webview"
 exports = ["EmbeddedWeb"]
+
+[dependencies]
+ui_native = { path = ".." }
 
 [[package.providers]]
 module = "EmbeddedWeb"

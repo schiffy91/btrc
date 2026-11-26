@@ -1,0 +1,154 @@
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.Media.Image;
+import Library.Core.Math;
+import Library.Interop.Callback;
+import Library.Core.Collections.Vector;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IView;
+import Library.UI.Native.MacOS.MacOSContainer;
+import Library.UI.Native.MacOS.MacOSView;
+
+/* A native filled container. AppKit owns drawing; its backing layer clips
+ * child views to the same rounded outline. Child owners outlive attachment. */
+class MacOSPanelLayout implements IMacOSContainerLayout {
+	private NSBox? _box;
+
+	public MacOSPanelLayout(RGBA fill, double radius) {
+		if (!NSThread.isMainThread()) { throw "Native panels require the main thread"; }
+		var box = NSBox.new();
+		if (box == null) { throw "Cannot create native panel"; }
+		self._box = box;
+		box.setBoxType(NSBoxCustom);
+		box.setTitlePosition(NSNoTitle);
+		box.setBorderWidth(0.0);
+		var margins = box.contentViewMargins();
+		margins.width = 0.0;
+		margins.height = 0.0;
+		box.setContentViewMargins(margins);
+		self.nativeView().setWantsLayer(true);
+		self.setFill(fill);
+		self.setCornerRadius(radius);
+	}
+
+	private NSBox control() {
+		if (!NSThread.isMainThread()) { throw "Native panels require the main thread"; }
+		if (self._box == null) { throw "Native panel is closed"; }
+		return self._box;
+	}
+
+	public NSView nativeView() { return self.control(); }
+
+	public NSView childParent() {
+		var content = self.control().contentView();
+		if (content == null) { throw "Native panel has no content view"; }
+		return content;
+	}
+
+	public MacOSContainerPlacement captureChild(NSView child) { return MacOSContainerPlacement(); }
+
+	public MacOSContainerPlacement insertionPlacement(int index) { return MacOSContainerPlacement(); }
+
+	public void placeChild(NSView child, int index, MacOSContainerPlacement placement) {}
+
+	public void forgetChild(NSView child) {}
+
+	public void setFill(RGBA fill) {
+		if (fill == null) { throw "Native panel fill is missing"; }
+		self.control().setFillColor(NSColor.colorWithSRGBRed((double)fill.red / 255.0, (double)fill.green / 255.0, (double)fill.blue / 255.0, (double)fill.alpha / 255.0));
+	}
+
+	public void setCornerRadius(double radius) {
+		if (!Math.isFinite(radius) || radius < 0.0 || radius > 4096.0) { throw "Invalid native panel corner radius"; }
+		var box = self.control();
+		var layer = self.nativeView().layer();
+		if (layer == null) { throw "Native panel has no backing layer"; }
+		box.setCornerRadius(radius);
+		layer.setCornerRadius(radius);
+		layer.setMasksToBounds(true);
+	}
+
+	public void close() { self._box = null; }
+}
+
+class MacOSPanel implements IPanel, IMacOSView {
+	private MacOSContainer _container;
+	private MacOSPanelLayout _layout;
+
+	public MacOSPanel(RGBA fill, double radius = 0.0) { self._layout = MacOSPanelLayout(fill, radius); self._container = MacOSContainer(self._layout); }
+
+	public MacOSViewState stateNode() { return self._container.stateNode(); }
+
+	public ViewInteractionState interactionState() { return self._container.interactionState(); }
+
+	public ICallbackRegistration onInteractionStateChanged(IViewInteractionStateHandler handler, CallbackScope owner) { return self._container.onInteractionStateChanged(handler, owner); }
+
+	public NSView nativeView() { return self._container.nativeView(); }
+
+	public void attachTo(NSView parent) { self._container.attachTo(parent); }
+
+	public void detachFrom(NSView parent) { self._container.detachFrom(parent); }
+
+	public bool isOpen() { return self._container.isOpen(); }
+
+	public long long treeRevision() { return self._container.treeRevision(); }
+
+	public ContainerBatchResult applyBatch(long long revision, Vector<ContainerEdit> edits) { return self._container.applyBatch(revision, edits); }
+
+	public void insert(IView child, int index) { self._container.insert(child, index); }
+
+	public void move(IView child, int destinationIndex) { self._container.move(child, destinationIndex); }
+
+	public void attach(IView child) { self._container.attach(child); }
+
+	public IView detach(IView child) { return self._container.detach(child); }
+
+	public int childCount() { return self._container.childCount(); }
+
+	public IView childAt(int index) { return self._container.childAt(index); }
+
+	public double fittingWidth() { return self._container.fittingWidth(); }
+
+	public double fittingHeight() { return self._container.fittingHeight(); }
+
+	public void arrange(double x, double y, double width, double height) { self._container.arrange(x, y, width, height); }
+
+	public bool isVisible() { return self._container.isVisible(); }
+
+	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self._container.onPointer(handler, owner); }
+
+	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self._container.onScroll(handler, owner); }
+
+	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self._container.onMagnify(handler, owner); }
+
+	public void cancelPointerCapture() { self._container.cancelPointerCapture(); }
+
+	public void setVisible(bool visible) { self._container.setVisible(visible); }
+
+	public void setFill(RGBA fill) { self.stateNode().requireMutation(); self.nativeView(); self._layout.setFill(fill); }
+
+	public void setCornerRadius(double radius) { self.stateNode().requireMutation(); self.nativeView(); self._layout.setCornerRadius(radius); }
+
+	public void setDarkAppearance(bool dark) {
+		self.stateNode().requireMutation(); var view = self.nativeView();
+		var appearance = NSAppearance.appearanceNamed(dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua);
+		if (appearance == null) { throw "Native view appearance is unavailable"; }
+		view.setAppearance(appearance);
+	}
+
+	public void inheritAppearance() { self.stateNode().requireMutation(); self.nativeView().setAppearance(null); }
+
+	public CallbackCancellation close() {
+		var state = self._container == null ? CALLBACK_CANCELLATION_COMPLETE : self._container.close();
+		if (state == CALLBACK_CANCELLATION_COMPLETE && self._layout != null) { self._layout.close(); }
+		return state;
+	}
+
+	public CallbackCancellation pollClose() {
+		var state = self._container == null ? CALLBACK_CANCELLATION_COMPLETE : self._container.pollClose();
+		if (state == CALLBACK_CANCELLATION_COMPLETE && self._layout != null) { self._layout.close(); }
+		return state;
+	}
+
+	public void __del__() { if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native panel destroyed before subtree cleanup completed"; } }
+}

@@ -1,0 +1,7 @@
+import Library.UI.Native.IView;
+
+interface ILevelIndicator extends IView {
+	void setValue(double value);
+	double value();
+}
+

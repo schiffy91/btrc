@@ -1,0 +1,54 @@
+import Library.Core.Text.Strings;
+import Library.Core.Collections.Vector;
+import Library.UI.Native.IFilePicker;
+import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.ShimWindow;
+import Library.UI.Native.Shim.DialogPump;
+
+class ShimFilePicker implements IFilePicker {
+	private ShimWindow? _parent;
+	private IShimDialogPump _pump;
+
+	public ShimFilePicker(ShimWindow? parent, IShimDialogPump pump) { self._parent = parent; self._pump = pump; }
+
+	public Vector<string>? chooseFile(FilePickerRequest request) {
+		if (request == null || !request.isValid()) { throw "invalid file picker request"; }
+		if (self._pump.isDispatching()) { throw "Native event dispatch is already active"; }
+		var parent = self._parent;
+		if (parent != null && !parent.isOpen()) { return null; }
+		var dialog = btrcShimFileDialogOpen(parent == null ? null : parent.nativeWindow(), (int)request.mode, request.title, request.initialDirectory == null ? "" : request.initialDirectory, request.defaultName == null ? "" : request.defaultName, request.encodedFilters(), request.canCreateDirectories);
+		if (dialog == null) {
+			string detail = Strings.copy((char*)btrcShimError());
+			throw detail.isEmpty() ? "file picker is unavailable" : detail;
+		}
+		try {
+			while (btrcShimFileDialogState(dialog) == 0) {
+				if (self._pump.quitRequested()) { return null; }
+				self._pump.pumpOnce(50);
+			}
+			int state = btrcShimFileDialogState(dialog);
+			if (state == 1) {
+				int count = btrcShimFileDialogPathCount(dialog);
+				Vector<string> paths = [];
+				for (int index = 0; index < count; index++) {
+					string path = Strings.copy((char*)btrcShimFileDialogPathAt(dialog, index));
+					if (path.isEmpty()) {
+						throw "file picker selected an empty path";
+					}
+					paths.push(path);
+				}
+				if (paths.isEmpty()) { throw "file picker selected no path"; }
+				if (!request.allowsMultiple() && paths.length > 1) { throw "file picker returned multiple paths for a single-selection request"; }
+				return paths;
+			} else if (state == 2) {
+				return null;
+			} else if (state == 4) {
+				string detail = Strings.copy((char*)btrcShimError());
+				throw detail.isEmpty() ? "file picker mode is unavailable" : detail;
+			} else {
+				string detail = Strings.copy((char*)btrcShimError());
+				throw detail.isEmpty() ? "file picker failed" : "file picker failed: " + detail;
+			}
+		} finally { btrcShimFileDialogRelease(dialog); }
+	}
+}

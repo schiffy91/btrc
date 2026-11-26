@@ -1,0 +1,11 @@
+import Library.Core.Collections.Vector;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IFilePicker;
+import Library.UI.Native.Shim.ShimWindow;
+import Library.UI.Native.Shim.DialogPump;
+
+class DirectoryPickerProvider {
+	class string? choose(ShimWindow? parent, IShimDialogPump pump, DirectoryPickerRequest request, IDirectoryPicker nativePicker) { return nativePicker.chooseDirectory(request); }
+
+	class Vector<string>? chooseFile(ShimWindow? parent, IShimDialogPump pump, FilePickerRequest request, IFilePicker nativePicker) { return nativePicker.chooseFile(request); }
+}

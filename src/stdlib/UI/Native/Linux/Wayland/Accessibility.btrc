@@ -1,0 +1,395 @@
+import Library.Interop.DBus;
+import Library.System.Platform;
+import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
+import Library.Core.Collections.Vector;
+
+import ./AccessibleText.btrc;
+
+class WaylandAccessible {
+	public unsigned window; public unsigned control; public unsigned role; public unsigned state; public unsigned stateHigh;
+	public double value; public double minimum; public double maximum; public double increment;
+	public string path; public string parent; public string name; public string description;
+	public int index; public int count;
+	public WaylandAccessibleText? text;
+	public int x; public int y; public int width; public int height;
+
+	public WaylandAccessible(string path, string parent, string name, unsigned role, int index) {
+		self.path = path; self.parent = parent; self.name = name; self.role = role; self.index = index; self.description = "";
+	}
+
+	public string roleName() {
+		if (self.role == 75) { return "application"; }
+		if (self.role == 23) { return "frame"; }
+		if (self.role == 16) { return "dialog"; }
+		if (self.role == 43) { return "push button"; }
+		if (self.role == 79) { return "entry"; }
+		if (self.role == 42) { return "progress bar"; }
+		if (self.role == 48) { return "scroll bar"; }
+		if (self.role == 51) { return "slider"; }
+		if (self.role == 103) { return "level bar"; }
+		return "label";
+	}
+
+	class bool hasValue(unsigned role) { return role == 48 || role == 51 || role == 103; }
+
+	public void interfaces(DBusWriter writer) {
+		var list = writer.openArray("s");
+		list.appendString("org.a11y.atspi.Accessible");
+		if (self.role == 75) { list.appendString("org.a11y.atspi.Application"); }
+		else { list.appendString("org.a11y.atspi.Component"); }
+		if (self.role == 79) { list.appendString("org.a11y.atspi.Text"); list.appendString("org.a11y.atspi.EditableText"); }
+		if (WaylandAccessible.hasValue(self.role)) { list.appendString("org.a11y.atspi.Value"); }
+		if (self.role == 43) { list.appendString("org.a11y.atspi.Action"); }
+		list.close();
+	}
+
+	public void states(DBusWriter writer) {
+		var list = writer.openArray("u"); list.appendUInt32(self.state); list.appendUInt32(self.stateHigh); list.close();
+	}
+}
+
+class WaylandAccessibility {
+	class DBusConnection? bus = null;
+	class long long retryAt = 0;
+	class int retryDelay = 250;
+	class DBusMessage? valueReply = null;
+	class int appId = -1;
+	class unsigned embedSerial = 0;
+	class string desktopOwner = "org.a11y.atspi.Registry";
+	class string desktopPath = "/org/a11y/atspi/accessible/root";
+	class unsigned long long revision = 0;
+	class Vector<WaylandAccessible>? previous = null;
+	class string root() { return "/org/a11y/atspi/accessible/root"; }
+
+	class string registry() { return "org.a11y.atspi.Registry"; }
+
+	class void reference(DBusWriter writer, string bus, string path) {
+		var row = writer.openStruct(); row.appendString(bus); row.appendObjectPath(path); row.close();
+	}
+
+	class Vector<WaylandAccessible> tree() {
+		Vector<WaylandAccessible> nodes = [];
+		var app = WaylandAccessible(WaylandAccessibility.root(), "", "BTRC", 75u, 0);
+		nodes.push(app);
+		bool named = false;
+		for (int i = 0; i < nodes.length; i++) {
+			var parent = nodes.get(i);
+			if (parent.role != 16 && parent.role != 23 && parent.role != 75) { continue; }
+			for (int child = 0;; child++) {
+				BtrcWaylandAccessible native = {};
+				if (!btrcWaylandAccessibleChild(parent.window, child, &native)) { break; }
+				string path = "/org/a11y/atspi/accessible/w" + f"{native.window}";
+				if (native.control != 0) { path = path + "/c" + f"{native.control}"; }
+				/* Both native scrollbars route to one public scroll view id. */
+				if (native.role == 48u) { path = path + ((native.state & (1u << 29)) != 0 ? "/vertical" : "/horizontal"); }
+				var item = WaylandAccessible(path, parent.path, Strings.copy((string)native.name), native.role, child);
+				item.window = native.window; item.control = native.control; item.state = native.state; item.stateHigh = native.stateHigh;
+				item.minimum = native.minimum; item.maximum = native.maximum; item.increment = native.increment; item.value = native.value;
+				item.description = Strings.copy((string)native.description);
+				if (item.role == 79) { item.text = WaylandAccessibleText(item.window, item.control, Strings.copy((string)native.text), native.anchor, native.caret); }
+				item.x = native.x; item.y = native.y; item.width = native.width; item.height = native.height;
+				nodes.push(item); parent.count++;
+				if (parent.role == 75 && item.role == 23 && !named) { parent.name = item.name; named = true; }
+			}
+		}
+		return nodes;
+	}
+
+	class void parentRef(DBusWriter out, WaylandAccessible node, string owner) {
+		if (node.role == 75) { WaylandAccessibility.reference(out, WaylandAccessibility.desktopOwner, WaylandAccessibility.desktopPath); }
+		else { WaylandAccessibility.reference(out, owner, node.parent); }
+	}
+
+	class void item(DBusWriter out, WaylandAccessible node, string owner) {
+		var entry = out.openStruct();
+		WaylandAccessibility.reference(entry, owner, node.path);
+		WaylandAccessibility.reference(entry, owner, WaylandAccessibility.root());
+		WaylandAccessibility.parentRef(entry, node, owner);
+		entry.appendInt32(node.index); entry.appendInt32(node.count); node.interfaces(entry);
+		entry.appendString(node.name); entry.appendUInt32(node.role); entry.appendString(node.description);
+		node.states(entry); entry.close();
+	}
+
+	class Vector<string> properties(string iface, unsigned role) {
+		if (iface == "org.a11y.atspi.Accessible") {
+			return ["Name", "Description", "Parent", "ChildCount", "Locale", "AccessibleId", "HelpText"];
+		}
+		if (iface == "org.a11y.atspi.Application" && role == 75) { return ["ToolkitName", "ToolkitVersion", "AtspiVersion", "Version", "Id"]; }
+		if (iface == "org.a11y.atspi.Value" && WaylandAccessible.hasValue(role)) { return ["MinimumValue", "MaximumValue", "MinimumIncrement", "CurrentValue", "Text"]; }
+		if (iface == "org.a11y.atspi.Text" && role == 79) { return ["CharacterCount", "CaretOffset"]; }
+		if (iface == "org.a11y.atspi.Action" && role == 43) { return ["NActions"]; }
+		return [];
+	}
+
+	class bool property(DBusWriter out, WaylandAccessible node, string owner, string iface, string key) {
+		if (iface == "org.a11y.atspi.Accessible") {
+			if (key == "Name" || key == "Description" || key == "AccessibleId" || key == "HelpText" || key == "Locale") {
+				out.variantString(key == "Name" ? node.name : key == "Description" || key == "HelpText" ? node.description : key == "AccessibleId" ? node.path : "C"); return true;
+			}
+			if (key == "ChildCount") { out.variantInt32(node.count); return true; }
+			if (key == "Parent") {
+				var value = out.openVariant("(so)"); WaylandAccessibility.parentRef(value, node, owner); value.close(); return true;
+			}
+		}
+		if (node.role == 75 && iface == "org.a11y.atspi.Application") {
+			if (key == "Id") { out.variantInt32(WaylandAccessibility.appId); return true; }
+			if (key == "ToolkitName" || key == "ToolkitVersion" || key == "Version" || key == "AtspiVersion") {
+				out.variantString(key == "ToolkitName" ? "BTRC" : key == "AtspiVersion" ? "2.1" : "1.0"); return true;
+			}
+		}
+		if (iface == "org.a11y.atspi.Value" && WaylandAccessible.hasValue(node.role)) {
+			if (key == "Text") { out.variantString(""); return true; }
+			if (key != "MinimumValue" && key != "MaximumValue" && key != "MinimumIncrement" && key != "CurrentValue") { return false; }
+			var value = out.openVariant("d"); value.appendDouble(key == "MinimumValue" ? node.minimum : key == "MaximumValue" ? node.maximum : key == "MinimumIncrement" ? node.increment : node.value); value.close(); return true;
+		}
+		var text = node.text;
+		if (text != null && iface == "org.a11y.atspi.Text" && (key == "CharacterCount" || key == "CaretOffset")) { out.variantInt32(key == "CharacterCount" ? text.count : text.caret); return true; }
+		if (iface == "org.a11y.atspi.Action" && key == "NActions" && node.role == 43) { out.variantInt32(1); return true; }
+		return false;
+	}
+
+	class DBusMessage dispatch(DBusConnection bus, DBusMessage call, Vector<WaylandAccessible> nodes) {
+		string owner = bus.uniqueName(); string iface = call.interfaceName(); string member = call.member();
+		var reply = DBusMessage.methodReturn(call); var out = reply.writer(); var args = call.reader();
+		if (iface == "org.a11y.atspi.Cache" && member == "GetItems" && call.path() == "/org/a11y/atspi/cache") {
+			var items = out.openArray("((so)(so)(so)iiassusau)"); for node in nodes { WaylandAccessibility.item(items, node, owner); }
+			items.close(); return reply;
+		}
+		for node in nodes {
+			if (node.path != call.path()) { continue; }
+			var text = node.text; if (text != null && text.dispatch(call, out)) { return reply; }
+			if (iface == "org.freedesktop.DBus.Properties") {
+				string target = args.readString();
+				if (member == "GetAll" && call.signature() == "s") {
+					var dict = out.openArray("{sv}");
+					for key in WaylandAccessibility.properties(target, node.role) {
+						var field = dict.openEntry(key); WaylandAccessibility.property(field, node, owner, target, key); field.close();
+					}
+					dict.close(); return reply;
+				}
+				args.next(); string key = args.readString();
+				if (member == "Get" && call.signature() == "ss" && WaylandAccessibility.property(out, node, owner, target, key)) { return reply; }
+				if (member == "Set" && call.signature() == "ssv" && key == "CurrentValue" && target == "org.a11y.atspi.Value" && WaylandAccessible.hasValue(node.role)) {
+					if (node.role == 103) { return DBusMessage.error(call, "org.freedesktop.DBus.Error.PropertyReadOnly", key); }
+					args.next(); var proposed = args.recurse();
+					if (proposed.signature() != "d" || !btrcWaylandAccessibleSetValue(node.window, node.control, (node.state & (1u << 29)) != 0, proposed.readDouble())) { return DBusMessage.error(call, "org.freedesktop.DBus.Error.InvalidArgs", key); }
+					if (!call.noReply()) { WaylandAccessibility.valueReply = reply; }
+					return reply;
+				}
+				if (member == "Set" && call.signature() == "ssv" && node.role == 75 && target == "org.a11y.atspi.Application" && key == "Id") {
+					args.next(); WaylandAccessibility.appId = args.recurse().readInt32(); return reply;
+				}
+			}
+			if (iface == "org.a11y.atspi.Accessible") {
+				if (member == "GetRole") { out.appendUInt32(node.role); }
+				else if (member == "GetRoleName" || member == "GetLocalizedRoleName") { out.appendString(node.roleName()); }
+				else if (member == "GetState") { node.states(out); }
+				else if (member == "GetInterfaces") { node.interfaces(out); }
+				else if (member == "GetApplication") { WaylandAccessibility.reference(out, owner, WaylandAccessibility.root()); }
+				else if (member == "GetIndexInParent") { out.appendInt32(node.index); }
+				else if (member == "GetAttributes") { out.openArray("{ss}").close(); }
+				else if (member == "GetRelationSet") { out.openArray("(ua(so))").close(); }
+				else if (member == "GetChildren") {
+					var children = out.openArray("(so)"); for child in nodes { if (child.parent == node.path) { WaylandAccessibility.reference(children, owner, child.path); } } children.close();
+				} else if (member == "GetChildAtIndex") {
+					int index = args.readInt32(); for child in nodes { if (child.parent == node.path && child.index == index) { WaylandAccessibility.reference(out, owner, child.path); return reply; } }
+					WaylandAccessibility.reference(out, "", "/org/a11y/atspi/null");
+				} else { break; }
+				return reply;
+			}
+			if (iface == "org.a11y.atspi.Application" && node.role == 75 && (member == "GetLocale" || member == "GetApplicationBusAddress")) { out.appendString(member == "GetLocale" ? "C" : ""); return reply; }
+			if (iface == "org.a11y.atspi.Action" && node.role == 43) {
+				if (member == "GetActions") { var list = out.openArray("(sss)"); var row = list.openStruct(); row.appendString("click"); row.appendString("Activate"); row.appendString(""); row.close(); list.close(); }
+				else if (member == "DoAction") { out.appendBool(call.signature() == "i" && args.readInt32() == 0 && btrcWaylandAccessibleAction(node.window, node.control, false)); }
+				else if (args.readInt32() == 0 && (member == "GetName" || member == "GetLocalizedName" || member == "GetDescription" || member == "GetKeyBinding")) {
+					out.appendString(member == "GetDescription" ? "Activate" : member == "GetKeyBinding" ? "" : "click");
+				} else { break; }
+				return reply;
+			}
+			if (iface == "org.a11y.atspi.Component" && node.role != 75) {
+				if (member == "GrabFocus") { out.appendBool(btrcWaylandAccessibleAction(node.window, node.control, true)); }
+				else if (member == "GetSize") { out.appendInt32(node.width); out.appendInt32(node.height); }
+				else if (member == "GetExtents") { var rect = out.openStruct(); rect.appendInt32(node.x); rect.appendInt32(node.y); rect.appendInt32(node.width); rect.appendInt32(node.height); rect.close(); }
+				else if (member == "GetPosition") { out.appendInt32(node.x); out.appendInt32(node.y); }
+				else { break; } return reply;
+			}
+			break;
+		}
+		return DBusMessage.error(call, "org.freedesktop.DBus.Error.UnknownMethod", member);
+	}
+
+	class WaylandAccessible? lookup(Vector<WaylandAccessible> nodes, string path) {
+		for node in nodes { if (node.path == path) { return node; } }
+		return null;
+	}
+
+	class void childEvent(DBusConnection bus, WaylandAccessible child, bool added) {
+		var cache = DBusMessage.signal("/org/a11y/atspi/cache", "org.a11y.atspi.Cache", added ? "AddAccessible" : "RemoveAccessible");
+		if (added) { WaylandAccessibility.item(cache.writer(), child, bus.uniqueName()); }
+		else { WaylandAccessibility.reference(cache.writer(), bus.uniqueName(), child.path); }
+		bus.send(cache);
+		if (child.role == 75) { return; }
+		var message = DBusMessage.signal(child.parent, "org.a11y.atspi.Event.Object", "ChildrenChanged");
+		var out = message.writer(); out.appendString(added ? "add" : "remove"); out.appendInt32(child.index); out.appendInt32(0);
+		var object = out.openVariant("(so)"); WaylandAccessibility.reference(object, bus.uniqueName(), child.path); object.close();
+		out.openArray("{sv}").close(); bus.send(message);
+	}
+
+	class void changed(DBusConnection bus, WaylandAccessible node, string member, string detail, int enabled) {
+		var message = DBusMessage.signal(node.path, "org.a11y.atspi.Event.Object", member);
+		var out = message.writer(); out.appendString(detail); out.appendInt32(enabled); out.appendInt32(0);
+		if (detail == "accessible-name") { out.variantString(node.name); }
+		else if (detail == "accessible-value") { var value = out.openVariant("d"); value.appendDouble(node.value); value.close(); }
+		else if (detail == "accessible-description") { out.variantString(node.description); }
+		else { out.variantInt32(0); }
+		out.openArray("{sv}").close(); bus.send(message);
+	}
+
+	class void windowEvent(DBusConnection bus, WaylandAccessible frame, bool active) {
+		var message = DBusMessage.signal(frame.path, "org.a11y.atspi.Event.Window", active ? "Activate" : "Deactivate");
+		var out = message.writer(); out.appendString(""); out.appendInt32(0); out.appendInt32(0); out.variantString(frame.name);
+		out.openArray("{sv}").close(); bus.send(message);
+	}
+
+	class void synchronize(DBusConnection bus, Vector<WaylandAccessible> nodes) {
+		var old = WaylandAccessibility.previous;
+		WaylandAccessibility.previous = nodes;
+		if (old == null) { return; }
+		for (int i = old.length - 1; i >= 0; i--) {
+			var before = old.get(i); if (WaylandAccessibility.lookup(nodes, before.path) == null) { WaylandAccessibility.childEvent(bus, before, false); }
+		}
+		for after in nodes {
+			var before = WaylandAccessibility.lookup(old, after.path);
+			if (before == null) {
+				WaylandAccessibility.childEvent(bus, after, true);
+				if ((after.role == 16 || after.role == 23) && (after.state & 2u) != 0) { WaylandAccessibility.windowEvent(bus, after, true); }
+				continue;
+			}
+			if ((after.role == 16 || after.role == 23) && ((after.state ^ before.state) & 2u) != 0) {
+				WaylandAccessibility.changed(bus, after, "StateChanged", "active", (after.state & 2u) != 0 ? 1 : 0);
+				WaylandAccessibility.windowEvent(bus, after, (after.state & 2u) != 0);
+			}
+			var oldText = before.text; var newText = after.text;
+			if (oldText != null && newText != null) { newText.changes(bus, after.path, oldText); }
+			if (before.value != after.value) { WaylandAccessibility.changed(bus, after, "PropertyChange", "accessible-value", 0); }
+			if (((before.stateHigh ^ after.stateHigh) & 1u) != 0) { WaylandAccessibility.changed(bus, after, "StateChanged", "indeterminate", (after.stateHigh & 1u) != 0 ? 1 : 0); }
+			if (before.name != after.name) { WaylandAccessibility.changed(bus, after, "PropertyChange", "accessible-name", 0); }
+			if (before.description != after.description) { WaylandAccessibility.changed(bus, after, "PropertyChange", "accessible-description", 0); }
+			if (before.state != after.state) {
+				Vector<string> labels = ["enabled", "focusable", "focused", "sensitive", "showing", "visible", "busy"];
+				int bits[7] = {8, 11, 12, 24, 25, 30, 3};
+				for (int i = 0; i < 7; i++) {
+					uint bit = 1u << bits[i];
+					if (((before.state ^ after.state) & bit) != 0) { WaylandAccessibility.changed(bus, after, "StateChanged", labels.get(i), (after.state & bit) != 0 ? 1 : 0); }
+				}
+			}
+		}
+	}
+
+	class DBusConnection? connect() {
+		string address = Environment.get("AT_SPI_BUS_ADDRESS", "");
+		if (address.isEmpty()) {
+			if (Environment.get("DBUS_SESSION_BUS_ADDRESS", "").isEmpty() && access(Environment.get("XDG_RUNTIME_DIR", "") + "/bus", F_OK) != 0) { return null; }
+			var session = DBusConnection.session(); if (session == null) { return null; }
+			var answer = session.call(DBusMessage.methodCall("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress"), 750);
+			session.close();
+			if (answer == null) { return null; } address = answer.reader().readString();
+		}
+		if (address.isEmpty()) { return null; }
+		var connection = DBusConnection.open(address); if (connection == null) { return null; }
+		/* The accessibility bus can survive a registry restart. Subscribe before
+		 * Embed so a later loss of our registration cannot race the subscription. */
+		var watch = DBusMessage.methodCall(DBusConnection.busName(), DBusConnection.busPath(), DBusConnection.busName(), "AddMatch");
+		watch.writer().appendString("type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.a11y.atspi.Registry'");
+		watch.setNoReply(true);
+		if (!connection.send(watch)) { connection.close(); return null; }
+		var embed = DBusMessage.methodCall(WaylandAccessibility.registry(), WaylandAccessibility.root(), "org.a11y.atspi.Socket", "Embed");
+		WaylandAccessibility.reference(embed.writer(), connection.uniqueName(), WaylandAccessibility.root());
+		if (!connection.send(embed)) { connection.close(); return null; }
+		WaylandAccessibility.embedSerial = embed.serial();
+		return connection;
+	}
+
+	class Vector<WaylandAccessible> snapshot(DBusConnection channel) {
+		unsigned long long revision = btrcWaylandAccessibilityRevision();
+		var nodes = WaylandAccessibility.previous;
+		if (nodes == null || WaylandAccessibility.revision != revision) {
+			nodes = WaylandAccessibility.tree();
+			WaylandAccessibility.synchronize(channel, nodes);
+			WaylandAccessibility.revision = revision;
+		}
+		return nodes;
+	}
+
+	class void capWait(int* timeout, int delay) {
+		if (*timeout < 0 || *timeout > delay) { *timeout = delay; }
+	}
+
+	class int disconnected(int* timeout) {
+		var channel = WaylandAccessibility.bus;
+		if (channel != null) { channel.close(); }
+		WaylandAccessibility.bus = null;
+		WaylandAccessibility.valueReply = null;
+		WaylandAccessibility.previous = null;
+		WaylandAccessibility.revision = 0;
+		WaylandAccessibility.appId = -1;
+		WaylandAccessibility.embedSerial = 0;
+		WaylandAccessibility.desktopOwner = WaylandAccessibility.registry();
+		WaylandAccessibility.desktopPath = WaylandAccessibility.root();
+		int delay = WaylandAccessibility.retryDelay;
+		WaylandAccessibility.retryAt = MonotonicClock.deadlineAfter(delay);
+		WaylandAccessibility.capWait(timeout, delay);
+		if (delay < 8000) { WaylandAccessibility.retryDelay = delay * 2; }
+		return -1;
+	}
+
+	class int turn(int* dispatched, int* timeout) {
+		var channel = WaylandAccessibility.bus;
+		if (channel == null) {
+			if (Environment.get("NO_AT_BRIDGE", "") == "1") { return -1; }
+			long long left = MonotonicClock.remaining(WaylandAccessibility.retryAt);
+			if (left > 0) { WaylandAccessibility.capWait(timeout, (int)left); return -1; }
+			channel = WaylandAccessibility.connect();
+			if (channel == null) { return WaylandAccessibility.disconnected(timeout); }
+			WaylandAccessibility.bus = channel;
+		}
+		if (!channel.readWrite(0)) { return WaylandAccessibility.disconnected(timeout); }
+		/* The public control owns snapping, scroll constraints and callbacks. A
+		 * successful write reply must follow its GUI event, even when the client
+		 * pipelines a Get behind the Set. */
+		if (btrcWaylandAccessibleValuePending()) { return channel.descriptor(); }
+		WaylandAccessibility.snapshot(channel);
+		var settled = WaylandAccessibility.valueReply;
+		if (settled != null) { channel.send(settled); WaylandAccessibility.valueReply = null; }
+		var message = channel.popMessage();
+		if (message != null) {
+			*dispatched = 1;
+			while (message != null) {
+				if (WaylandAccessibility.embedSerial != 0 && message.replySerial() == WaylandAccessibility.embedSerial) {
+					if (message.type() != DBUS_MESSAGE_TYPE_METHOD_RETURN || message.signature() != "(so)") { return WaylandAccessibility.disconnected(timeout); }
+					WaylandAccessibility.embedSerial = 0;
+					WaylandAccessibility.retryDelay = 250;
+					var parent = message.reader().recurse();
+					WaylandAccessibility.desktopOwner = parent.readString();
+					parent.next(); WaylandAccessibility.desktopPath = parent.readObjectPath();
+				}
+				if (message.sender() == DBusConnection.busName() && message.isSignal(DBusConnection.busName(), "NameOwnerChanged") && message.signature() == "sss") {
+					var owner = message.reader(); string name = owner.readString(); owner.next();
+					if (name == WaylandAccessibility.registry() && !owner.readString().isEmpty()) { return WaylandAccessibility.disconnected(timeout); }
+				}
+				if (message.type() == DBUS_MESSAGE_TYPE_METHOD_CALL) {
+					var answer = WaylandAccessibility.dispatch(channel, message, WaylandAccessibility.snapshot(channel));
+					if (btrcWaylandAccessibleValuePending()) { break; }
+					if (!message.noReply()) { channel.send(answer); }
+				}
+				message = channel.popMessage();
+			}
+		}
+		return channel.descriptor();
+	}
+
+	class void install() { btrcWaylandAccessibilityInstall(serviceWaylandAccessibility); }
+}
+
+int serviceWaylandAccessibility(int* dispatched, int* timeout) { try { return WaylandAccessibility.turn(dispatched, timeout); } catch (string error) { return WaylandAccessibility.disconnected(timeout); } }

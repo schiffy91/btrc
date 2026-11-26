@@ -9,9 +9,11 @@ ROOT = Path(__file__).resolve().parents[3]
 
 PROTO_SHA256 = "4ba0724695c817a08b4ea3a79c5e8a52e0798cc8d5906281b10f89dc6225208d"
 UNICODE_SHA256 = "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c"
-DEFINITION = re.compile(r"^#define XK_(\w+)[ \t]+(0x[0-9a-fA-F]+)[ \t]*(?:/\*(.*?)\*/)?[ \t]*$", re.M)
+DEFINITION = re.compile(
+    r"^#define XK_(\w+)[ \t]+(0x[0-9a-fA-F]+)[ \t]*(?:/\*(.*?)\*/)?[ \t]*$", re.M
+)
 UNICODE = re.compile(r"\bU\+([0-9A-Fa-f]{4,6})\b")
-OUTPUT = ROOT / "src/stdlib/GUI/Linux/Wayland"
+OUTPUT = ROOT / "src/stdlib/UI/Native/Linux/Wayland"
 
 
 def reviewed(path: Path, digest: str) -> str:
@@ -42,7 +44,10 @@ def generate(definitions: Path, unicode_data: Path, output: Path) -> None:
         *(f'    {{"{name}", 0x{symbol:x}}},' for name, symbol in sorted(names.items())),
         "};",
         "static const struct { uint32_t symbol, scalar; } legacyKeysyms[] = {",
-        *(f"    {{0x{symbol:x}, 0x{scalar:x}}}," for symbol, scalar in sorted(legacy.items())),
+        *(
+            f"    {{0x{symbol:x}, 0x{scalar:x}}},"
+            for symbol, scalar in sorted(legacy.items())
+        ),
         "};",
     ]
     (output / "KeysymData.h").write_text("\n".join(rows) + "\n")
@@ -57,13 +62,19 @@ def generate(definitions: Path, unicode_data: Path, output: Path) -> None:
         # XKB types can pair different letters, e.g. long s and capital sharp s.
         kind = {"Ll": 1, "Lu": 2, "Lt": 2}.get(fields[2], 0)
         if kind or fields[12]:
-            rows.append(f"    {{0x{int(fields[0], 16):x}, 0x{int(fields[12] or fields[0], 16):x}, {kind}}},")
+            rows.append(
+                f"    {{0x{int(fields[0], 16):x}, 0x{int(fields[12] or fields[0], 16):x}, {kind}}},"
+            )
     (output / "KeysymCaseData.h").write_text("\n".join([*rows, "};"]) + "\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("keysymdef", type=Path, help="xorgproto 2024.1 include/X11/keysymdef.h")
-    parser.add_argument("unicode_data", type=Path, help="Unicode 17.0.0 UnicodeData.txt")
+    parser.add_argument(
+        "keysymdef", type=Path, help="xorgproto 2024.1 include/X11/keysymdef.h"
+    )
+    parser.add_argument(
+        "unicode_data", type=Path, help="Unicode 17.0.0 UnicodeData.txt"
+    )
     args = parser.parse_args()
     generate(args.keysymdef, args.unicode_data, OUTPUT)

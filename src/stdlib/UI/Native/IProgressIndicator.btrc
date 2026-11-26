@@ -1,0 +1,7 @@
+import Library.UI.Native.IView;
+
+interface IProgressIndicator extends IView {
+	bool isRunning();
+	void setRunning(bool running);
+}
+

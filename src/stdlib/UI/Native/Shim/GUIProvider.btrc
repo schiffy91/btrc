@@ -1,0 +1,120 @@
+import Library.UI.Native.App;
+import Library.UI.Native.Shim.Features;
+import Library.Core.Text.Strings;
+import Library.Core.Collections.Vector;
+import Library.Media.Image;
+import Library.UI.Native.IView;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IImageHandle;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IFilePicker;
+import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.ShimApplication;
+import Library.UI.Native.Shim.ShimView;
+import Library.UI.Native.Shim.ShimImageView;
+import Library.UI.Native.Shim.DialogPump;
+import Library.UI.Fonts.TextRun;
+
+/* Private package implementation for every platform whose toolkit is
+ * reached through the shim (Shim.h): the native services behind the GUI
+ * facade. The facade validates requests and owns the application. The
+ * toolkit is started once and kept for the process: a later initialize
+ * reuses it and its thread stays fixed. */
+class GUIProvider {
+	class bool toolkitReady = false;
+
+	/* The toolkit's thread is the one that first started it: GUI.initialize. */
+	class void requireUIThread() { if (!btrcShimIsMainThread()) { throw "GUI requires the main thread"; } }
+
+	class IApplication createApplication(int workCapacity) {
+		if (!GUIProvider.toolkitReady) {
+			if (!btrcShimInit()) { throw "Cannot initialize native windowing: " + Strings.copy((char*)btrcShimError()); }
+			ShimFeatures.initialize();
+			GUIProvider.toolkitReady = true;
+		}
+		return ShimApplication(workCapacity);
+	}
+
+	class IShimApplication shimApplication(IApplication? application) {
+		var shim = (IShimApplication?)application;
+		if (shim == null) { throw "GUI application belongs to another provider"; }
+		return shim;
+	}
+
+	/* Worker-safe and independent of initialization: needs no application. */
+	class IImageHandle createImageHandle(Image pixels, int maximumPixels) { return ShimImageHandle.create(pixels, maximumPixels); }
+
+	class string? chooseDirectory(IApplication application, DirectoryPickerRequest request) {
+		var shim = GUIProvider.shimApplication(application);
+		shim.context().requireNoCloseDecision();
+		var window = shim.firstWindow();
+		var pump = (IShimDialogPump?)shim;
+		if (pump == null) { throw "GUI application cannot run native dialogs"; }
+		if (request == null || !request.isValid()) { throw "invalid directory picker request"; }
+		if (pump.isDispatching()) { throw "Native event dispatch is already active"; }
+		return ShimFeatures.chooseDirectory(window, pump, request);
+	}
+
+	class Vector<string>? chooseFile(IApplication application, FilePickerRequest request) {
+		var shim = GUIProvider.shimApplication(application);
+		shim.context().requireNoCloseDecision();
+		var window = shim.firstWindow();
+		var pump = (IShimDialogPump?)shim;
+		if (pump == null) { throw "GUI application cannot run native dialogs"; }
+		if (request == null || !request.isValid()) { throw "invalid file picker request"; }
+		if (pump.isDispatching()) { throw "Native event dispatch is already active"; }
+		return ShimFeatures.chooseFile(window, pump, request);
+	}
+
+	/* The shim's picture of a run, copied into an image the caller owns. */
+	class Image rasterized(TextRun run) {
+		int width = 0;
+		int height = 0;
+		unsigned char* pixels = btrcShimRasterizeText(run.text(), (double)run.fontSize(), run.weight() >= 600, run.lineHeight(), &width, &height);
+		if (pixels == null) {
+			string detail = Strings.copy((char*)btrcShimError());
+			throw detail.isEmpty() ? "The selected system font cannot render this text run" : "System text cannot be drawn: " + detail;
+		}
+		if (width <= 0 || height <= 0 || width > 4096 || height > 4096) { btrcShimFreePixels(pixels); throw "System text exceeds raster limits"; }
+		return GUIProvider.copyRaster(pixels, width, height);
+	}
+
+	class Image copyRaster(unsigned char* pixels, int width, int height) {
+		try {
+			var image = Image(width, height);
+			memcpy(image.data, pixels, (size_t)width * (size_t)height * (size_t)4);
+			return image;
+		} finally { btrcShimFreePixels(pixels); }
+	}
+
+	class void rasterizeText(IApplication? application, TextRasterization request) {
+		if (application == null) { throw "Initialize GUI before creating views or running work"; }
+		GUIProvider.shimApplication(application);
+		var run = request.run();
+		request.complete(run.text().isEmpty() ? Image.empty() : GUIProvider.rasterized(run));
+	}
+
+	/* The window composites every GPU child itself, so the readback is the
+	 * composed capture, and the root's own part of it is what is returned.
+	 * Layers must name GPU views inside the root; their pixels are not
+	 * needed. The device request is asynchronous, and capture fails at once
+	 * rather than waiting for it on the UI thread. */
+	class Image capture(IApplication application, IView root, Vector<GUICaptureLayer> layers) {
+		var native = (IShimView?)root;
+		if (native == null) { throw "Capture root belongs to another GUI provider"; }
+		var window = GUIProvider.shimApplication(application).windowOwning(native);
+		if (window == null) { throw "Capture root is not attached to a window"; }
+		if (layers == null) { throw "Capture layers are missing"; }
+		for layer in layers {
+			if (layer == null) { throw "Capture layer is missing"; }
+			var gpu = (IShimView?)layer.view;
+			if (gpu == null) { throw "Capture layer belongs to another GPU provider"; }
+			if (gpu.node() != native.node() && !native.node().contains(gpu.node())) { throw "Capture layer is outside the capture root"; }
+		}
+		if (!window.readyForFrame()) { throw "Capture window GPU device is not ready"; }
+		var image = window.render(true);
+		if (image == null) { throw "Capture window produced no frame"; }
+		return window.pictureOf(native, image);
+	}
+}

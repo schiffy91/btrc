@@ -1,0 +1,35 @@
+import Library.Core.Text.Strings;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.ShimWindow;
+import Library.UI.Native.Shim.DialogPump;
+
+/* The toolkit picker remains available when the Linux desktop has no portal
+ * supporting directory requests. Keep the window object alive across portal
+ * startup: by the time fallback is needed a queued event may have closed it. */
+class ShimDirectoryPicker implements IDirectoryPicker {
+	private ShimWindow? _parent;
+	private IShimDialogPump _pump;
+
+	public ShimDirectoryPicker(ShimWindow? parent, IShimDialogPump pump) { self._parent = parent; self._pump = pump; }
+
+	class string? modal(ShimWindow? parent, IShimDialogPump pump, DirectoryPickerRequest request) { return DirectoryPickerProvider.choose(parent, pump, request, ShimDirectoryPicker(parent, pump)); }
+
+	public string? chooseDirectory(DirectoryPickerRequest request) {
+		if (request == null || !request.isValid()) { throw "invalid directory picker request"; }
+		if (self._pump.isDispatching()) { throw "Native event dispatch is already active"; }
+		var parent = self._parent;
+		if (parent != null && !parent.isOpen()) { return null; }
+		var dialog = btrcShimFolderDialogOpen(parent == null ? null : parent.nativeWindow(), request.initialDirectory, request.title);
+		if (dialog == null) { throw "directory picker is unavailable"; }
+		try {
+			while (btrcShimFolderDialogState(dialog) == 0) { self._pump.pumpOnce(50); }
+			int state = btrcShimFolderDialogState(dialog);
+			string directory = Strings.copy((char*)btrcShimFolderDialogPath(dialog));
+			if (state == 1 && directory.isEmpty()) { throw "directory picker selected an empty path"; }
+			if (state == 1) { return directory; }
+			if (state == 2) { return null; }
+			throw "directory picker failed: " + Strings.copy((char*)btrcShimError());
+		} finally { btrcShimFolderDialogRelease(dialog); }
+	}
+}

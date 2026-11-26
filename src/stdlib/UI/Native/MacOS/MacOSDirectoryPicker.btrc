@@ -1,0 +1,52 @@
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.MacOS.AppKitText;
+import Library.Media.Realtime.OwnedBuffer;
+import Library.Core.Text.Strings;
+
+class MacOSDirectoryPicker implements IDirectoryPicker {
+	private string _prompt;
+	private int _maximumPathBytes;
+
+	public MacOSDirectoryPicker(string prompt = "Choose", int maximumPathBytes = 32768) {
+		self._prompt = prompt;
+		self._maximumPathBytes = maximumPathBytes;
+	}
+
+	private NSString nativeText(string text) { return AppKitText.nativeValue(text); }
+
+	private string? openPanel(DirectoryPickerRequest request) {
+		var title = self.nativeText(request.title);
+		var prompt = self.nativeText(self._prompt);
+		var panel = NSOpenPanel.openPanel();
+		if (panel == null) { throw "directory picker is unavailable"; }
+		panel.setTitle(title);
+		panel.setPrompt(prompt);
+		panel.setCanChooseDirectories(true);
+		panel.setCanChooseFiles(false);
+		panel.setAllowsMultipleSelection(false);
+		panel.setCanCreateDirectories(true);
+		panel.setResolvesAliases(true);
+		if (!request.initialDirectory.isEmpty()) {
+			var initial = self.nativeText(request.initialDirectory);
+			var directory = NSURL.fileURLWithPath(initial, true);
+			if (directory == null) { throw "initial directory could not be represented"; }
+			panel.setDirectoryURL(directory);
+		}
+		var response = panel.runModal();
+		if (response == NSModalResponseCancel || response == NSModalResponseAbort) { return null; }
+		if (response != NSModalResponseOK) { throw "directory picker returned an unknown response"; }
+		var selected = panel.URL();
+		if (selected == null) { throw "directory picker selected no directory"; }
+		var path = new OwnedBuffer<char>((size_t)self._maximumPathBytes);
+		if (!path.opened() || !selected.getFileSystemRepresentation(path.borrow(), (unsigned long)self._maximumPathBytes)) { throw "selected directory exceeds the path buffer or could not be allocated"; }
+		string directory = Strings.copy(path.borrow());
+		if (directory.isEmpty()) { throw "directory picker selected an empty path"; }
+		return directory;
+	}
+
+	public string? chooseDirectory(DirectoryPickerRequest request) {
+		if (request == null || !request.isValid() || self._prompt.isEmpty() || self._maximumPathBytes <= 0) { throw "invalid directory picker request or configuration"; }
+		if (!NSThread.isMainThread()) { throw "directory picker must run on the main thread"; }
+		return self.openPanel(request);
+	}
+}
