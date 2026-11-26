@@ -1,0 +1,141 @@
+/* btrc standard library — command builders and execution result types. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.System.Process.ShellWords;
+
+/* Where a child's stdout or stderr goes. COMBINE is valid only for stderr,
+ * and only when stdout is collected. */
+enum CommandOutput {
+	COMMAND_OUTPUT_COLLECT = 0,
+	COMMAND_OUTPUT_STREAM = 1,
+	COMMAND_OUTPUT_COMBINE = 2,
+	COMMAND_OUTPUT_SUPPRESS = 3
+};
+
+/* What a child reads when no stdinData is supplied: /dev/null, or the
+ * parent's own stdin. Supplied stdinData always wins, and supplying it
+ * together with CHILD_STDIN_INHERIT is a caller error. A foreground child
+ * without stdinData always inherits stdin, since the terminal handoff it
+ * exists for is interactive. */
+enum ChildStdin {
+	CHILD_STDIN_NULL = 0,
+	CHILD_STDIN_INHERIT = 1
+};
+
+class ChildDescriptorMapping {
+	public int sourceDescriptor;
+	public int childDescriptor;
+
+	public ChildDescriptorMapping(int sourceDescriptor, int childDescriptor) {
+		self.sourceDescriptor = sourceDescriptor;
+		self.childDescriptor = childDescriptor;
+	}
+}
+
+class ExecResult {
+	public int code;
+	public string out;
+	public string err;
+	public Bytes outBytes;
+	public Bytes errBytes;
+	public string command;
+	public bool timedOut;
+	/* A committed daemon may exist; callers must reconcile before retrying start. */
+	public bool startIndeterminate;
+	/* Bytes retained from each capture pipe, before NUL-terminated text access
+	 * or appended process diagnostics. Combined output counts under stdout;
+	 * streamed/suppressed output and synthetic results have no captured bytes. */
+	public int capturedStdoutBytes;
+	public int capturedStderrBytes;
+	/* A capture limit was exceeded (code 125) or a capture could not be read
+	 * (code 127); each also appends a diagnostic line to err. */
+	public bool captureExceeded;
+	public bool captureFailed;
+	/* The signal that ended the child (code is then 128 + it), or 0. A child
+	 * this API killed for its timeout or capture limit reports 0. */
+	public int terminatingSignal;
+
+	public ExecResult(int code, string out, string err, string command, int capturedStdoutBytes = 0, int capturedStderrBytes = 0) {
+		self.code = code;
+		self.out = out;
+		self.err = err;
+		self.outBytes = Bytes();
+		self.errBytes = Bytes();
+		self.command = command;
+		self.timedOut = false;
+		self.startIndeterminate = false;
+		self.terminatingSignal = 0;
+		self.capturedStdoutBytes = capturedStdoutBytes;
+		self.capturedStderrBytes = capturedStderrBytes;
+		self.captureExceeded = false;
+		self.captureFailed = false;
+	}
+
+	public bool ok() { return self.code == 0; }
+
+	public string stdout() { return self.out; }
+
+	public Bytes stdoutBytes() { return self.outBytes.slice(0, self.outBytes.length); }
+
+	/* Captured stdout with surrounding whitespace removed, the common
+	 * "run a command and read one value" idiom. */
+	public string trimmed() { return self.out.trim(); }
+
+	public string stderr() { return self.err; }
+
+	public Bytes stderrBytes() { return self.errBytes.slice(0, self.errBytes.length); }
+
+	public bool wasTimedOut() { return self.timedOut; }
+
+	public ExecResult check() {
+		if (!self.ok()) {
+			string detail = self.err.trim();
+			if (detail.isEmpty()) {
+				throw f"Command failed ({self.code}): {self.command}";
+			}
+			throw f"Command failed ({self.code}): {self.command}: {detail}";
+		}
+		return self;
+	}
+}
+
+class Command {
+	public string command;
+	public Vector<string> arguments;
+
+	public Command(string command) {
+		self.command = command;
+		self.arguments = [];
+	}
+
+	public Command arg(string value) {
+		self.arguments.push(value);
+		return self;
+	}
+
+	public Command args(Vector<string> values) {
+		for value in values {
+			self.arguments.push(value);
+		}
+		return self;
+	}
+
+	public Command flag(string name, string value) {
+		self.arguments.push(name);
+		self.arguments.push(value);
+		return self;
+	}
+
+	/* command is argv[0], quoted like every argument, so the rendered text
+	 * runs exactly the argv that ChildProcess.run would receive. */
+	public string render() {
+		Vector<string> parts = [ShellWords.quote(self.command)];
+		for argument in self.arguments {
+			parts.push(ShellWords.quote(argument));
+		}
+		return parts.join(" ");
+	}
+
+	public string toString() { return self.render(); }
+}

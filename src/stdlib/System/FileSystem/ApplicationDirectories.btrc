@@ -1,0 +1,182 @@
+/* btrc standard library -- platform-native per-user application directories.
+ *
+ * This resolves generic state, cache, and configuration roots only. Callers
+ * append their own application identifier and remain responsible for creating
+ * directories. Environment strings are bounded before they are copied; on
+ * Windows the roots are the shell's known folders, never the environment.
+ * Resolution reports through ApplicationDirectoryResolve: invalid limits are
+ * FS_INVALID_ARGUMENT, a root over the byte limit is FS_INVALID_ARGUMENT with
+ * native code ENAMETOOLONG, a missing or relative HOME is FS_NOT_FOUND, and an
+ * unsupported platform is FS_UNSUPPORTED.
+ */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.FileSystemTypes;
+import Library.System.Platform;
+
+enum class ApplicationDirectoryResolve {
+	Ok(ApplicationDirectoryRoots value),
+	Err(FileSystemError error)
+}
+
+class ApplicationDirectoryLimits {
+	private int maximumBytes;
+
+	public ApplicationDirectoryLimits(int maximumPathBytes) { self.maximumBytes = maximumPathBytes; }
+
+	class ApplicationDirectoryLimits standard() { return ApplicationDirectoryLimits(32768); }
+
+	public int maximumPathBytes() { return self.maximumBytes; }
+}
+
+class ApplicationDirectoryRoots {
+	private string statePath;
+	private string cachePath;
+	private string configPath;
+
+	public ApplicationDirectoryRoots(string stateRoot, string cacheRoot, string configRoot) {
+		if (!FileSystemHostProvider.normalizedApplicationRoot(stateRoot) || !FileSystemHostProvider.normalizedApplicationRoot(cacheRoot) || !FileSystemHostProvider.normalizedApplicationRoot(configRoot)) { throw "application directory roots must be absolute normalized paths"; }
+		self.statePath = stateRoot;
+		self.cachePath = cacheRoot;
+		self.configPath = configRoot;
+	}
+
+	public string stateRoot() { return self.statePath; }
+
+	public string cacheRoot() { return self.cachePath; }
+
+	public string configRoot() { return self.configPath; }
+}
+
+class ApplicationDirectoryEnvironmentValue {
+	private bool valuePresent;
+	private bool valueTooLong;
+	private string environmentValue;
+
+	private ApplicationDirectoryEnvironmentValue(bool present, bool tooLong, string value) {
+		self.valuePresent = present;
+		self.valueTooLong = tooLong;
+		self.environmentValue = value;
+	}
+
+	class ApplicationDirectoryEnvironmentValue read(string name, int maximumBytes) {
+		bool present = false;
+		bool tooLong = false;
+		string value = FileSystemHostProvider.readEnvBounded(name, maximumBytes, &present, &tooLong);
+		return ApplicationDirectoryEnvironmentValue(present, tooLong, value);
+	}
+
+	public bool present() { return self.valuePresent; }
+
+	public bool tooLong() { return self.valueTooLong; }
+
+	public string value() { return self.environmentValue; }
+}
+
+class ApplicationDirectoryResolver {
+	public ApplicationDirectoryResolver() {}
+
+	private string normalizedAbsolute(string path) {
+		if (path == null || path.isEmpty() || path[0] != '/') { return ""; }
+		Vector<string> stack = [];
+		Vector<string> segments = Strings.split(path, "/");
+		for segment in segments {
+			if (segment.isEmpty() || segment == ".") { continue; }
+			if (segment == "..") {
+				if (stack.length > 0) { stack.remove(stack.length - 1); }
+				continue;
+			}
+			stack.push(segment);
+		}
+		StringBuilder result = StringBuilder();
+		result.append("/");
+		for (int index = 0; index < stack.length; index++) {
+			if (index > 0) { result.append("/"); }
+			result.append(stack.get(index));
+		}
+		return result.toString();
+	}
+
+	private bool canAppend(string base, string suffix, int maximumBytes) {
+		long long separator = base == "/" ? 0LL : 1LL;
+		long long length = (long long)base.length + separator + (long long)suffix.length;
+		return length <= (long long)maximumBytes;
+	}
+
+	private string append(string base, string suffix) { return base == "/" ? "/" + suffix : base + "/" + suffix; }
+
+	private ApplicationDirectoryResolve rejected(FileSystemErrorKind kind, int nativeCode, string message) {
+		FileSystemError error = FileSystemError(kind, "resolve application directories", "", nativeCode, message);
+		return ApplicationDirectoryResolve.Err(error);
+	}
+
+	private ApplicationDirectoryResolve tooLong(string message) { return ApplicationDirectoryResolve.Err(FileSystemHostProvider.applicationDirectoryTooLong(message)); }
+
+	private ApplicationDirectoryResolve resolveMacOS(int maximumBytes) {
+		ApplicationDirectoryEnvironmentValue homeValue = ApplicationDirectoryEnvironmentValue.read("HOME", maximumBytes);
+		if (homeValue.tooLong()) { return self.tooLong("HOME exceeds the application directory path byte limit."); }
+		string home = homeValue.present() ? self.normalizedAbsolute(homeValue.value()) : "";
+		if (home.isEmpty()) { return self.rejected(FS_NOT_FOUND, 0, "A valid absolute HOME is required to resolve macOS application directories."); }
+		string support = "Library/Application Support";
+		string caches = "Library/Caches";
+		if (!self.canAppend(home, support, maximumBytes) || !self.canAppend(home, caches, maximumBytes)) { return self.tooLong("A macOS application directory exceeds the configured path byte limit."); }
+		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(self.append(home, support), self.append(home, caches), self.append(home, support)));
+	}
+
+	private ApplicationDirectoryResolve resolveLinux(int maximumBytes) {
+		ApplicationDirectoryEnvironmentValue stateValue = ApplicationDirectoryEnvironmentValue.read("XDG_STATE_HOME", maximumBytes);
+		ApplicationDirectoryEnvironmentValue cacheValue = ApplicationDirectoryEnvironmentValue.read("XDG_CACHE_HOME", maximumBytes);
+		ApplicationDirectoryEnvironmentValue configValue = ApplicationDirectoryEnvironmentValue.read("XDG_CONFIG_HOME", maximumBytes);
+		if (stateValue.tooLong() || cacheValue.tooLong() || configValue.tooLong()) { return self.tooLong("An XDG application directory exceeds the configured path byte limit."); }
+		string state = stateValue.present() ? self.normalizedAbsolute(stateValue.value()) : "";
+		string cache = cacheValue.present() ? self.normalizedAbsolute(cacheValue.value()) : "";
+		string config = configValue.present() ? self.normalizedAbsolute(configValue.value()) : "";
+		if (state.isEmpty() || cache.isEmpty() || config.isEmpty()) {
+			ApplicationDirectoryEnvironmentValue homeValue = ApplicationDirectoryEnvironmentValue.read("HOME", maximumBytes);
+			if (homeValue.tooLong()) { return self.tooLong("HOME exceeds the application directory path byte limit."); }
+			string home = homeValue.present() ? self.normalizedAbsolute(homeValue.value()) : "";
+			if (home.isEmpty()) { return self.rejected(FS_NOT_FOUND, 0, "A valid absolute HOME is required when an XDG application directory is unavailable."); }
+			if (state.isEmpty()) {
+				if (!self.canAppend(home, ".local/state", maximumBytes)) { return self.tooLong("The default XDG state directory exceeds the configured path byte limit."); }
+				state = self.append(home, ".local/state");
+			}
+			if (cache.isEmpty()) {
+				if (!self.canAppend(home, ".cache", maximumBytes)) { return self.tooLong("The default XDG cache directory exceeds the configured path byte limit."); }
+				cache = self.append(home, ".cache");
+			}
+			if (config.isEmpty()) {
+				if (!self.canAppend(home, ".config", maximumBytes)) { return self.tooLong("The default XDG configuration directory exceeds the configured path byte limit."); }
+				config = self.append(home, ".config");
+			}
+		}
+		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(state, cache, config));
+	}
+
+	private ApplicationDirectoryResolve resolveWindows(int maximumBytes) {
+		NativeAppDirResolve resolved = FileSystemHostProvider.resolveWindowsApplicationDirectories(maximumBytes);
+		if (resolved.tag == NativeAppDirResolve.Err) {
+			return ApplicationDirectoryResolve.Err(resolved.data.Err.error);
+		}
+		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(resolved.data.Ok.localData, resolved.data.Ok.roamingData, resolved.data.Ok.cacheRoot));
+	}
+
+	public ApplicationDirectoryResolve resolve(ApplicationDirectoryLimits limits) {
+		int maximumBytes = limits.maximumPathBytes();
+		if (maximumBytes <= 0 || maximumBytes > 1048576) { return self.rejected(FS_INVALID_ARGUMENT, 0, "Application directory path limits must be between 1 and 1048576 bytes."); }
+		/* iOS: HOME is the app's sandbox container, whose Library holds the
+		 * same Application Support and Caches roots. Android needs its JNI
+		 * context provider, so it stays unsupported here. */
+		if (Platform.isApple()) { return self.resolveMacOS(maximumBytes); }
+		if (Platform.isLinux()) { return self.resolveLinux(maximumBytes); }
+		if (Platform.isWindows()) { return self.resolveWindows(maximumBytes); }
+		return self.rejected(FS_UNSUPPORTED, 0, "Application directories are not supported on this platform.");
+	}
+}
+
+class ApplicationDirectories {
+	class ApplicationDirectoryResolve resolve(ApplicationDirectoryLimits limits) { return ApplicationDirectoryResolver().resolve(limits); }
+
+	class ApplicationDirectoryResolve resolveStandard() { return ApplicationDirectories.resolve(ApplicationDirectoryLimits.standard()); }
+}

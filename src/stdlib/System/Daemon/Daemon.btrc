@@ -1,0 +1,76 @@
+/* btrc standard library — daemon specs and capability-based Unix supervision
+ * The stdlib keeps daemon intent declarative. Platform-specific service
+ * managers can consume DaemonSpec without changing app code.
+ */
+
+import Library.Core.Collections.Vector;
+import Library.System.Daemon.DaemonControl;
+import Library.System.FileSystem;
+import Library.System.Process;
+
+class DaemonSpec {
+	public string name;
+	public Command command;
+	public string controlFile;
+	public string logFile;
+	public string workingDirectory;
+	public bool autoRestart;
+
+	public DaemonSpec(string name, Command command) {
+		self.name = name;
+		self.command = command;
+		string state = DaemonControlPaths.defaultDirectory();
+		self.controlFile = PathTools.join(state, f"{name}.control");
+		self.logFile = PathTools.join(state, f"{name}.log");
+		self.workingDirectory = "";
+		self.autoRestart = false;
+	}
+
+	public DaemonSpec control(string path) {
+		self.controlFile = path;
+		return self;
+	}
+
+	public DaemonSpec log(string path) {
+		self.logFile = path;
+		return self;
+	}
+
+	public DaemonSpec cwd(string path) {
+		self.workingDirectory = path;
+		return self;
+	}
+
+	public DaemonSpec restart(bool enabled) {
+		self.autoRestart = enabled;
+		return self;
+	}
+
+	/* This renders the controller's local supervisor for the canonical control
+	 * and log paths its caller prepared; it never rewrites the spec. Platform
+	 * service managers may continue to consume the declarative fields
+	 * directly. A path that is not already canonical, a control record that
+	 * exists, or an unsafe log renders a command that fails with 125. */
+	public string renderStartCommand(string controlFile, string logFile) { return DaemonHostProvider.renderStartCommand(self.name, self.command, self.workingDirectory, self.autoRestart, controlFile, logFile); }
+}
+
+class DaemonController {
+	public UnixShell shell;
+
+	public DaemonController() { self.shell = UnixShell(); }
+
+	public ExecResult start(DaemonSpec spec) {
+		if (spec == null) { return ExecResult(125, "", "unsafe daemon specification", "daemon start"); }
+		return DaemonHostProvider.start(self.shell, spec.name, spec.command, spec.controlFile, spec.logFile, spec.workingDirectory, spec.autoRestart);
+	}
+
+	public ExecResult stop(DaemonSpec spec, int timeoutMilliseconds = 7500) {
+		if (spec == null) { return ExecResult(125, "", "unsafe daemon specification", "daemon stop"); }
+		return DaemonHostProvider.stop(spec.name, spec.command, spec.controlFile, spec.logFile, timeoutMilliseconds);
+	}
+
+	public ExecResult status(DaemonSpec spec) {
+		if (spec == null) { return ExecResult(125, "", "unsafe daemon specification", "daemon status"); }
+		return DaemonHostProvider.status(spec.name, spec.command, spec.controlFile, spec.logFile);
+	}
+}

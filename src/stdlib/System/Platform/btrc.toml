@@ -1,0 +1,52 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_system_platform"
+exports = ["Platform"]
+
+[dependencies]
+Core = { path = "../../Core" }
+
+[[package.providers]]
+module = "Platform"
+implementation = "Unix.PlatformProvider"
+os = ["android", "ios", "linux", "macos"]
+
+[[package.providers]]
+module = "Platform"
+implementation = "Windows.PlatformProvider"
+os = ["windows"]
+
+[[native.bindings]]
+module = "Unix.PlatformProvider"
+header = "Unix/PosixPlatform.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcPosixPid",
+	"btrcPosixUid",
+	"btrcPosixEuid",
+	"btrcPosixSetUmask",
+	"btrcPosixDisableCoreDumps",
+	"btrcPosixHostname",
+	"btrcPosixCurrentDirectory",
+	"btrcPosixProgramName",
+	"btrcPosixSetEnv",
+	"btrcPosixUnsetEnv",
+]
+os = ["android", "ios", "linux", "macos"]
+
+[[native.bindings]]
+module = "Windows.PlatformProvider"
+header = "Windows/Win32Platform.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcWinProgramName",
+	"btrcWinPid",
+	"btrcWinSetUmask",
+	"btrcWinCurrentDirectory",
+	"btrcWinSetEnv",
+	"btrcWinUnsetEnv",
+]
+os = ["windows"]

@@ -1,0 +1,21 @@
+/* btrc standard library — Console
+ * Static methods for formatted terminal output.
+ */
+
+class Console {
+	class void log(string msg) { printf("%s\n", __btrc_string_or_empty(msg)); }
+
+	class void error(string msg) { fprintf(stderr, "%s\n", __btrc_string_or_empty(msg)); }
+
+	class void write(string msg) { printf("%s", __btrc_string_or_empty(msg)); }
+
+	class void writeError(string msg) { fprintf(stderr, "%s", __btrc_string_or_empty(msg)); }
+
+	class void flush() { fflush(stdout); }
+
+	class void flushError() { fflush(stderr); }
+
+	class bool isTty() { return TerminalProvider.isStdoutTty(); }
+
+	class bool isErrorTty() { return TerminalProvider.isStderrTty(); }
+}

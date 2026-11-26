@@ -1,0 +1,7 @@
+#ifndef BTRC_SYSTEM_CONCURRENCY_LINUX_PROCESS_THREADS_H
+#define BTRC_SYSTEM_CONCURRENCY_LINUX_PROCESS_THREADS_H
+
+#include <dirent.h>
+#include <errno.h>
+
+#endif

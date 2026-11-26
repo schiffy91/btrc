@@ -1,0 +1,34 @@
+/* btrc standard library — unified Process facade. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.System.Process.ChildProcess;
+import Library.System.Process.Command;
+import Library.System.Process.PipeProcess;
+import Library.System.Process.ShellWords;
+
+/* Unified process facade for direct argv execution, shell pipelines, streaming
+ * pipes, background children, and current-process exec handoff. */
+class Process {
+	class ExecResult run(string executable, Vector<string> arguments = [], string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, string stdinData = "", Bytes? stdinBytes = null, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COLLECT, bool foreground = false, ChildStdin stdinMode = CHILD_STDIN_NULL, bool check = false) { return ChildProcess.run(executable, arguments, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, stdinData=stdinData, stdout=stdout, stderr=stderr, foreground=foreground, stdinMode=stdinMode, stdinBytes=stdinBytes, check=check); }
+
+	class ExecResult shell(string command, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COMBINE, bool logCommand = false, bool logFailure = false, bool check = false, string redactSubstring = "", string stdin = "", Bytes? stdinBytes = null, string cwd = "", Vector<string> env = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, bool foreground = false) { return UnixShell().run(command, stdout=stdout, stderr=stderr, logCommand=logCommand, logFailure=logFailure, throwOnFailure=check, redactSubstring=redactSubstring, stdin=stdin, cwd=cwd, env=env, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, foreground=foreground, stdinBytes=stdinBytes); }
+
+	class BackgroundProcess start(string executable, Vector<string> arguments = [], Vector<string> environment = [], Vector<string> unsetEnvironment = [], string cwd = "", CommandOutput stdout = COMMAND_OUTPUT_STREAM, CommandOutput stderr = COMMAND_OUTPUT_STREAM, ChildStdin stdinMode = CHILD_STDIN_INHERIT, bool killOnDrop = false) { return BackgroundProcess.start(executable, arguments, environment=environment, unsetEnvironment=unsetEnvironment, cwd=cwd, stdout=stdout, stderr=stderr, stdinMode=stdinMode, killOnDrop=killOnDrop); }
+
+	class PipeProcess pipe(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) { return PipeProcess(executable, arguments, errorLog=errorLog, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment); }
+
+	class void exec(Vector<string> command, string argv0 = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
+		if (command == null || command.length == 0) {
+			throw "Process.exec requires a non-empty command vector";
+		}
+		ChildProcess.validateArguments(command);
+		string program = command.get(0);
+		if (program.isEmpty()) {
+			throw "Process.exec executable cannot be empty";
+		}
+		string invokedName = argv0 != null && !argv0.isEmpty() ? argv0 : program;
+		Vector<string> tail = command.slice(1, command.length);
+		ProcessHostProvider.exec(program, invokedName, tail, environment, unsetEnvironment);
+	}
+}

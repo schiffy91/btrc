@@ -1,0 +1,37 @@
+/* Unix host provider for System.Platform. */
+
+import Library.Core.Text.Strings;
+
+class PlatformProvider {
+	class int pid() { return btrcPosixPid(); }
+
+	class int uid() { return btrcPosixUid(); }
+
+	class int euid() { return btrcPosixEuid(); }
+
+	class string hostname() {
+		char buffer[257];
+		if (btrcPosixHostname(buffer, 257) != 0) { return ""; }
+		return Strings.copy(buffer);
+	}
+
+	class int setUmask(int mask) { return btrcPosixSetUmask(mask); }
+
+	class bool disableCoreDumps() { return btrcPosixDisableCoreDumps() != 0; }
+
+	class string currentDirectory() {
+		char* buffer = btrcPosixCurrentDirectory();
+		if (buffer == NULL) { return ""; }
+		return __btrc_string_adopt(buffer);
+	}
+
+	class string programName() {
+		char* buffer = btrcPosixProgramName();
+		if (buffer == NULL) { return ""; }
+		return __btrc_string_adopt(buffer);
+	}
+
+	class bool setEnv(string name, string value, bool overwrite) { return btrcPosixSetEnv(name, value, overwrite ? 1 : 0) != 0; }
+
+	class bool unsetEnv(string name) { return btrcPosixUnsetEnv(name) != 0; }
+}

@@ -1,0 +1,96 @@
+/* Random capability and liveness-handshake protocol for daemon control.
+ * Exported beneath DaemonController (Library.System.Daemon); see DaemonControl.btrc. */
+
+import Library.Core.Time.Timer;
+import Library.System.Daemon.DaemonControl;
+import Library.System.Daemon.DaemonControlFiles;
+
+class DaemonControlProtocol {
+	class bool pauseBeforeRetry(long long deadline) {
+		if (deadline >= 0LL && !MonotonicClock.before(deadline)) {
+			return false;
+		}
+		Timer.sleepMillis(20);
+		return deadline < 0LL || MonotonicClock.before(deadline);
+	}
+
+	class string randomToken() {
+		unsigned char bytes[16];
+		if (!DaemonRandomProvider.fill(bytes)) { return ""; }
+		const char* digits = "0123456789abcdef";
+		char* token = (char*)__btrc_safe_realloc(NULL, (size_t)33);
+		for (int i = 0; i < 16; i++) {
+			token[i * 2] = digits[(bytes[i] >> 4) & 15];
+			token[i * 2 + 1] = digits[bytes[i] & 15];
+		}
+		token[32] = '\0';
+		return __btrc_string_adopt(token);
+	}
+
+	class DaemonControlRecord record(string controlFile) { return DaemonControlRecord.parse(DaemonControlFiles.read(controlFile)); }
+
+	class bool probe(string controlFile, DaemonControlRecord record, int timeoutMilliseconds) {
+		if (!record.valid || timeoutMilliseconds < 0) { return false; }
+		string challenge = DaemonControlProtocol.randomToken();
+		if (challenge.isEmpty()) { return false; }
+		string probe = DaemonControlPaths.probe(controlFile, record.token, challenge);
+		string acknowledgement = DaemonControlPaths.acknowledgement(probe);
+		if (!DaemonControlFiles.create(probe, record.token + "\n")) {
+			return false;
+		}
+		long long deadline = MonotonicClock.deadlineAfter((long long)timeoutMilliseconds);
+		int attempts = timeoutMilliseconds / 20 + 1;
+		bool acknowledged = false;
+		while (attempts > 0) {
+			string response = DaemonControlFiles.read(acknowledgement);
+			if (response == (record.token + "\n")) {
+				acknowledged = true;
+				break;
+			}
+			attempts--;
+			if (attempts == 0 || !DaemonControlProtocol.pauseBeforeRetry(deadline)) {
+				break;
+			}
+		}
+		DaemonControlFiles.remove(probe);
+		DaemonControlFiles.remove(acknowledgement);
+		return acknowledged;
+	}
+
+	class bool waitForRecord(string controlFile, int timeoutMilliseconds) {
+		if (timeoutMilliseconds < 0) { return false; }
+		long long deadline = MonotonicClock.deadlineAfter((long long)timeoutMilliseconds);
+		int attempts = timeoutMilliseconds / 20 + 1;
+		while (attempts > 0) {
+			if (DaemonControlProtocol.record(controlFile).valid) { return true; }
+			attempts--;
+			if (attempts == 0 || !DaemonControlProtocol.pauseBeforeRetry(deadline)) {
+				break;
+			}
+		}
+		return false;
+	}
+
+	class bool waitForRemoval(string controlFile, DaemonControlRecord original, int timeoutMilliseconds) {
+		if (timeoutMilliseconds < 0) { return false; }
+		long long deadline = MonotonicClock.deadlineAfter((long long)timeoutMilliseconds);
+		int attempts = timeoutMilliseconds / 20 + 1;
+		while (attempts > 0) {
+			/* The supervisor deletes its record without notice, so a read can
+			 * lose the race with that deletion. Absence is therefore judged
+			 * after a failed read, never before it: a record that is gone
+			 * confirms termination, and only one still present but unreadable
+			 * has been replaced. */
+			DaemonControlRecord current = DaemonControlProtocol.record(controlFile);
+			if (!current.valid) { return DaemonControlFiles.absent(controlFile); }
+			if (current.token != original.token || current.supervisorPid != original.supervisorPid) {
+				return false;
+			}
+			attempts--;
+			if (attempts == 0 || !DaemonControlProtocol.pauseBeforeRetry(deadline)) {
+				break;
+			}
+		}
+		return false;
+	}
+}

@@ -1,0 +1,10 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_system_cli"
+exports = ["CLI"]
+
+[dependencies]
+Core = { path = "../../Core" }
+Platform = { path = "../Platform" }
+Terminal = { path = "../Terminal" }

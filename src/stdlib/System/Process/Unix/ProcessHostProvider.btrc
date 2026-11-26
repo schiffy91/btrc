@@ -1,0 +1,1318 @@
+/* Unix (POSIX) host provider for System.Process. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
+import Library.System.FileSystem.IO;
+import Library.System.Platform;
+import Library.System.Process.Command;
+import Library.System.Process.ShellWords;
+
+/* One captured child stream. The parent only reads after poll(2) marks the
+ * descriptor ready, so stdout and stderr can both fill without deadlocking. */
+class ChildProcessCapture {
+	public int descriptor;
+	public int limit;
+	public bool open;
+	public bool failed;
+	public bool exceeded;
+	public Bytes buffer;
+
+	public ChildProcessCapture(int descriptor, int limit = 8388608) {
+		self.descriptor = descriptor;
+		self.limit = limit < 0 ? 0 : (limit > 2147483646 ? 2147483646 : limit);
+		self.open = descriptor >= 0;
+		self.failed = false;
+		self.exceeded = false;
+		self.buffer = Bytes();
+	}
+
+	public void readReady() {
+		if (!self.open) { return; }
+		char buffer[4097];
+		ssize_t count = read(self.descriptor, buffer, 4096);
+		if (count > (ssize_t)0) {
+			int remaining = self.limit - self.buffer.length;
+			if (remaining > 0) {
+				int retained = (int)count < remaining ? (int)count : remaining;
+				self.buffer.appendRaw(buffer, retained);
+			}
+			if ((int)count > remaining) { self.exceeded = true; }
+			return;
+		}
+		if (count < (ssize_t)0 && errno == EINTR) { return; }
+		if (count < (ssize_t)0) { self.failed = true; }
+		close(self.descriptor);
+		self.descriptor = -1;
+		self.open = false;
+	}
+
+	public string text() { return self.buffer.toStringLossy(); }
+
+	public void closeCapture() {
+		if (self.open) {
+			close(self.descriptor);
+			self.descriptor = -1;
+			self.open = false;
+		}
+	}
+}
+
+/* Nonblocking in-memory stdin pipe writer multiplexed with stdout and stderr
+ * captures so supplied input never touches /tmp or deadlocks large outputs. */
+class ChildProcessInput {
+	public int descriptor;
+	public Bytes payload;
+	public int offset;
+	public bool open;
+
+	public ChildProcessInput(int descriptor, Bytes payload) {
+		self.descriptor = descriptor;
+		self.payload = payload;
+		self.offset = 0;
+		self.open = descriptor >= 0;
+		if (self.open) {
+			btrcPosixSuppressSigpipe(descriptor);
+			if (payload == null || payload.length == 0) {
+				self.closeInput();
+			}
+		}
+	}
+
+	public void writeReady() {
+		if (!self.open) { return; }
+		if (self.offset >= self.payload.length) {
+			self.closeInput();
+			return;
+		}
+		int remaining = self.payload.length - self.offset;
+		int chunkLen = remaining > 4096 ? 4096 : remaining;
+		char chunk[4096];
+		for (int i = 0; i < chunkLen; i++) {
+			chunk[i] = (char)self.payload.get(self.offset + i);
+		}
+		ssize_t count = btrcPosixWriteNoSigpipe(self.descriptor, chunk, (size_t)chunkLen);
+		if (count > (ssize_t)0) {
+			self.offset = self.offset + (int)count;
+			if (self.offset >= self.payload.length) {
+				self.closeInput();
+			}
+			return;
+		}
+		if (count < (ssize_t)0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) {
+			return;
+		}
+		self.closeInput();
+	}
+
+	public void closeInput() {
+		if (self.open) {
+			close(self.descriptor);
+			self.descriptor = -1;
+			self.open = false;
+		}
+	}
+}
+
+/* A NULL-terminated array of independently malloc'd C strings, the raw
+ * argv/envp shape exec consumes. The parent builds and releases it; the
+ * child after fork only reads it. */
+class CStringArray {
+	class char* copyEntry(string value) {
+		if (value == null) { return NULL; }
+		size_t length = strlen(value);
+		if (length == (size_t)(-1)) { return NULL; }
+		char* result = (char*)malloc(length + (size_t)1);
+		if (result == NULL) { return NULL; }
+		memcpy(result, value, length + (size_t)1);
+		return result;
+	}
+
+	class void freeAll(char** entries) {
+		if (entries == NULL) { return; }
+		int index = 0;
+		while (entries[index] != NULL) {
+			free(entries[index]);
+			index++;
+		}
+		free(entries);
+	}
+}
+
+/* Build the complete envp in the parent from independent raw copies. No
+ * allocator, string helper, or environment mutation runs after fork. */
+class ChildProcessEnvironment {
+	class bool assignmentHasName(string assignment, string name) {
+		int nameLength = Strings.checkedLength(name);
+		int assignmentLength = Strings.checkedLength(assignment);
+		return assignmentLength > nameLength && assignment[nameLength] == '=' && strncmp(assignment, name, (size_t)nameLength) == 0;
+	}
+
+	class bool assignmentsShareName(string left, string right) {
+		int split = right.find("=", 0);
+		if (split <= 0) { return false; }
+		string name = right.substring(0, split);
+		return ChildProcessEnvironment.assignmentHasName(left, name);
+	}
+
+	class bool replaced(string inherited, Vector<string> environment, Vector<string> unsetEnvironment) {
+		for item in environment {
+			if (ChildProcessEnvironment.assignmentsShareName(inherited, item)) { return true; }
+		}
+		for name in unsetEnvironment {
+			if (ChildProcessEnvironment.assignmentHasName(inherited, name)) { return true; }
+		}
+		return false;
+	}
+
+	class char** build(Vector<string> environment, Vector<string> unsetEnvironment) {
+		char** env = btrcPosixEnviron();
+		if (env == NULL || environment == null || unsetEnvironment == null || environment.length < 0 || unsetEnvironment.length < 0) { return NULL; }
+		int inheritedCount = 0;
+		while (env[inheritedCount] != NULL) {
+			if (inheritedCount == 2147483646) { return NULL; }
+			inheritedCount++;
+		}
+		if (environment.length > 2147483646 - inheritedCount) {
+			return NULL;
+		}
+		int capacity = inheritedCount + environment.length + 1;
+		if ((size_t)capacity > (size_t)(-1) / sizeof(char*)) {
+			return NULL;
+		}
+		char** result = (char**)calloc((size_t)capacity, sizeof(char*));
+		if (result == NULL) { return NULL; }
+		int count = 0;
+		for (int i = 0; i < inheritedCount; i++) {
+			char* inherited = env[i];
+			if (!ChildProcessEnvironment.replaced(inherited, environment, unsetEnvironment)) {
+				result[count] = CStringArray.copyEntry(inherited);
+				if (result[count] == NULL) {
+					CStringArray.freeAll(result);
+					return NULL;
+				}
+				count++;
+			}
+		}
+		for item in environment {
+			result[count] = CStringArray.copyEntry(item);
+			if (result[count] == NULL) {
+				CStringArray.freeAll(result);
+				return NULL;
+			}
+			count++;
+		}
+		result[count] = NULL;
+		return result;
+	}
+}
+
+class ChildProcessArguments {
+	class char** build(string executable, Vector<string> arguments) {
+		if (executable == null || arguments == null || arguments.length < 0) { return NULL; }
+		size_t length = (size_t)arguments.length;
+		size_t maximumCount = (size_t)(-1) / sizeof(char*);
+		if (maximumCount < (size_t)2 || length > maximumCount - (size_t)2) { return NULL; }
+		char** result = (char**)calloc(length + (size_t)2, sizeof(char*));
+		if (result == NULL) { return NULL; }
+		result[0] = CStringArray.copyEntry(executable);
+		if (result[0] == NULL) {
+			CStringArray.freeAll(result);
+			return NULL;
+		}
+		for (int index = 0; index < arguments.length; index++) {
+			result[index + 1] = CStringArray.copyEntry(arguments.get(index));
+			if (result[index + 1] == NULL) {
+				CStringArray.freeAll(result);
+				return NULL;
+			}
+		}
+		result[arguments.length + 1] = NULL;
+		return result;
+	}
+}
+
+class ChildProcessExecutable {
+	class string join(string left, string right) {
+		if (left.isEmpty()) { return Strings.copy(right); }
+		if (left.endsWith("/")) { return left + right; }
+		return left + "/" + right;
+	}
+
+	class string workingDirectory(string cwd) {
+		if (cwd == null || cwd.isEmpty()) {
+			return Platform.currentDirectory();
+		}
+		if (cwd[0] == '/') { return Strings.copy(cwd); }
+		string current = Platform.currentDirectory();
+		if (current.isEmpty()) { return ""; }
+		return ChildProcessExecutable.join(current, cwd);
+	}
+
+	class string searchPath(Vector<string> environment, Vector<string> unsetEnvironment) {
+		string result = Environment.get("PATH", "/usr/bin:/bin");
+		if (result.isEmpty()) { result = "/usr/bin:/bin"; }
+		for name in unsetEnvironment {
+			if (name == "PATH") { result = "/usr/bin:/bin"; }
+		}
+		for item in environment {
+			if (ChildProcessEnvironment.assignmentHasName(item, "PATH")) {
+				int split = item.find("=", 0);
+				result = item.substring(split + 1, item.length - split - 1);
+			}
+		}
+		return result;
+	}
+
+	class string resolve(string executable, string cwd, Vector<string> environment, Vector<string> unsetEnvironment) {
+		string working = ChildProcessExecutable.workingDirectory(cwd);
+		if (working.isEmpty()) { return ""; }
+		if (executable.contains("/")) {
+			return executable[0] == '/' ? Strings.copy(executable) : ChildProcessExecutable.join(working, executable);
+		}
+		Vector<string> directories = Strings.split(ChildProcessExecutable.searchPath(environment, unsetEnvironment), ":");
+		for directory in directories {
+			string base = directory.isEmpty() ? working : directory;
+			if (base[0] != '/') {
+				base = ChildProcessExecutable.join(working, base);
+			}
+			string candidate = ChildProcessExecutable.join(base, executable);
+			if (access(candidate, X_OK) == 0) { return candidate; }
+		}
+		return "";
+	}
+}
+
+class NativePipeState {
+	public int process;
+	public int input;
+	public int output;
+	public Bytes pendingRead;
+
+	public NativePipeState(int process, int input, int output) {
+		self.process = process;
+		self.input = input;
+		self.output = output;
+		self.pendingRead = Bytes();
+	}
+
+	public int pid() { return self.process; }
+}
+
+class ProcessHostProvider {
+	class int exitCode(int raw) { return btrcPosixExitCode(raw); }
+
+	class int terminatingSignal(int raw) { return btrcPosixTerminatingSignal(raw); }
+
+	class int descriptorCloseBound() { return __btrc_descriptor_close_bound(); }
+
+	class int closeDescriptorsForExec(int bound) { return __btrc_close_descriptors_from(bound); }
+
+	class bool inheritsOnExec(int descriptor) {
+		int flags = fcntl(descriptor, F_GETFD, 0);
+		return flags >= 0 && (flags & FD_CLOEXEC) == 0;
+	}
+
+	class int moveOutsideStandardStreams(int* descriptor) { return __btrc_move_descriptor_outside_stdio(descriptor); }
+
+	class void closeLeasedDescriptors(int* descriptors, int count) {
+		if (descriptors == NULL) { return; }
+		for (int index = 0; index < count; index++) {
+			if (descriptors[index] >= 0) { close(descriptors[index]); }
+		}
+	}
+
+	class void closePipeFds(int* descriptors) {
+		if (descriptors[0] >= 0) { close(descriptors[0]); }
+		if (descriptors[1] >= 0) { close(descriptors[1]); }
+		descriptors[0] = -1;
+		descriptors[1] = -1;
+	}
+
+	class int openPipeFds(int* descriptors) {
+		descriptors[0] = -1;
+		descriptors[1] = -1;
+		if (pipe(descriptors) != 0) { return -1; }
+		int readDescriptor = descriptors[0];
+		int readMoved = ProcessHostProvider.moveOutsideStandardStreams(&readDescriptor);
+		descriptors[0] = readDescriptor;
+		if (readMoved != 0) {
+			ProcessHostProvider.closePipeFds(descriptors);
+			return -1;
+		}
+		int writeDescriptor = descriptors[1];
+		int writeMoved = ProcessHostProvider.moveOutsideStandardStreams(&writeDescriptor);
+		descriptors[1] = writeDescriptor;
+		if (writeMoved != 0) {
+			ProcessHostProvider.closePipeFds(descriptors);
+			return -1;
+		}
+		if (!DescriptorFlags.closeOnExec(descriptors[0]) || !DescriptorFlags.closeOnExec(descriptors[1])) {
+			ProcessHostProvider.closePipeFds(descriptors);
+			return -1;
+		}
+		return 0;
+	}
+
+	class void validateEnvironment(Vector<string> environment, Vector<string> unsetEnvironment) {
+		if (environment == null || unsetEnvironment == null || environment.length < 0 || unsetEnvironment.length < 0) {
+			throw "child environment vectors must be valid vectors";
+		}
+		for item in environment {
+			if (item == null) {
+				throw "child environment overrides cannot contain null";
+			}
+			int split = item.find("=", 0);
+			if (split <= 0) {
+				throw f"invalid environment assignment: {item}";
+			}
+			string name = item.substring(0, split);
+			if (!ShellWords.isEnvName(name)) {
+				throw f"invalid environment variable name: {name}";
+			}
+		}
+		for item in environment {
+			for name in unsetEnvironment {
+				if (ChildProcessEnvironment.assignmentHasName(item, name)) {
+					throw "child environment variable cannot be both set and unset";
+				}
+			}
+		}
+		for (int left = 0; left < environment.length; left++) {
+			for (int right = left + 1; right < environment.length; right++) {
+				if (ChildProcessEnvironment.assignmentsShareName(environment.get(left), environment.get(right))) {
+					throw "duplicate child environment override";
+				}
+			}
+		}
+		for name in unsetEnvironment {
+			if (name == null) {
+				throw "child environment unsets cannot contain null";
+			}
+			if (!ShellWords.isEnvName(name)) {
+				throw f"invalid environment variable name: {name}";
+			}
+		}
+	}
+
+	class int validateDescriptorMappings(Vector<ChildDescriptorMapping> descriptorMappings, int descriptorBound) {
+		int maximumChildDescriptor = 2;
+		unsigned char* sourceDescriptors = (unsigned char*)calloc((size_t)descriptorBound, sizeof(unsigned char));
+		unsigned char* childDescriptors = (unsigned char*)calloc((size_t)descriptorBound, sizeof(unsigned char));
+		if (sourceDescriptors == NULL || childDescriptors == NULL) {
+			free(sourceDescriptors);
+			free(childDescriptors);
+			return -1;
+		}
+		string descriptorError = "";
+		for mapping in descriptorMappings {
+			if (mapping == null) {
+				descriptorError = "child descriptor mappings cannot contain null";
+			} else if (mapping.sourceDescriptor < 0) {
+				descriptorError = "child descriptor source cannot be negative";
+			} else if (mapping.sourceDescriptor >= descriptorBound) {
+				descriptorError = "child descriptor source is outside the supported range";
+			} else if (mapping.childDescriptor < 0) {
+				descriptorError = "child descriptor target cannot be negative";
+			} else if (mapping.childDescriptor <= STDERR_FILENO) {
+				descriptorError = "child descriptor target conflicts with standard streams";
+			} else if (mapping.childDescriptor >= descriptorBound - 1) {
+				descriptorError = "child descriptor target is outside the supported range";
+			} else if (sourceDescriptors[mapping.sourceDescriptor] != (unsigned char)0) {
+				descriptorError = "duplicate child descriptor source";
+			} else if (childDescriptors[mapping.childDescriptor] != (unsigned char)0) {
+				descriptorError = "duplicate child descriptor target";
+			} else {
+				sourceDescriptors[mapping.sourceDescriptor] = (unsigned char)1;
+				childDescriptors[mapping.childDescriptor] = (unsigned char)1;
+				if (mapping.childDescriptor > maximumChildDescriptor) {
+					maximumChildDescriptor = mapping.childDescriptor;
+				}
+			}
+			if (!descriptorError.isEmpty()) { break; }
+		}
+		free(sourceDescriptors);
+		free(childDescriptors);
+		if (!descriptorError.isEmpty()) { throw descriptorError; }
+		return maximumChildDescriptor;
+	}
+
+	class ExecResult failure(string command, string message) { return ExecResult(127, Strings.copy(""), Strings.copy(message), Strings.copy(command)); }
+
+	class ExecResult run(string command, string executable, Vector<string> arguments, string cwd, Vector<string> environment, Vector<string> unsetEnvironment, int timeoutMilliseconds, int maxStdoutBytes, int maxStderrBytes, string stdinData, CommandOutput stdout, CommandOutput stderr, int executableDescriptor, Vector<ChildDescriptorMapping> descriptorMappings, int workingDirectoryDescriptor, bool foreground, ChildStdin stdinMode, Bytes? stdinBytes = null) {
+		bool hasCwd = cwd != null && !cwd.isEmpty();
+		bool hasStdinText = stdinData != null && !stdinData.isEmpty();
+		bool hasStdinBytes = stdinBytes != null;
+		bool hasStdinData = hasStdinText || hasStdinBytes;
+		int descriptorBound = -1;
+		int maximumChildDescriptor = 2;
+		bool usesExplicitDescriptorSetup = workingDirectoryDescriptor >= 0 || descriptorMappings.length > 0;
+		bool usesProcessDescriptors = executableDescriptor >= 0 || usesExplicitDescriptorSetup;
+		if (usesExplicitDescriptorSetup) {
+			if (__btrc_process_descriptors_supported() == 0) {
+				return ProcessHostProvider.failure(command, "process descriptor capabilities require native Linux\n");
+			}
+			descriptorBound = ProcessHostProvider.descriptorCloseBound();
+			if (descriptorBound < 4 || descriptorMappings.length > descriptorBound - 3) {
+				return ProcessHostProvider.failure(command, "unsupported process descriptor limit\n");
+			}
+			maximumChildDescriptor = ProcessHostProvider.validateDescriptorMappings(descriptorMappings, descriptorBound);
+			if (maximumChildDescriptor < 0) {
+				return ProcessHostProvider.failure(command, "failed to validate child descriptor mappings\n");
+			}
+		}
+		long long deadline = 0LL;
+		if (timeoutMilliseconds > 0) {
+			deadline = MonotonicClock.deadlineAfter((long long)timeoutMilliseconds);
+			if (deadline < 0LL) {
+				return ProcessHostProvider.failure(command, "failed to read monotonic clock");
+			}
+		}
+		char** execArguments = ChildProcessArguments.build(executable, arguments);
+		if (execArguments == NULL) {
+			return ProcessHostProvider.failure(command, "failed to allocate child arguments");
+		}
+		char** execEnvironment = ChildProcessEnvironment.build(environment, unsetEnvironment);
+		if (execEnvironment == NULL) {
+			CStringArray.freeAll(execArguments);
+			return ProcessHostProvider.failure(command, "failed to allocate child environment");
+		}
+
+		int stdoutPipe[2];
+		int stderrPipe[2];
+		int stdinPipe[2];
+		stdoutPipe[0] = -1;
+		stdoutPipe[1] = -1;
+		stderrPipe[0] = -1;
+		stderrPipe[1] = -1;
+		stdinPipe[0] = -1;
+		stdinPipe[1] = -1;
+		if (stdout == COMMAND_OUTPUT_COLLECT && ProcessHostProvider.openPipeFds(stdoutPipe) != 0) {
+			CStringArray.freeAll(execEnvironment);
+			CStringArray.freeAll(execArguments);
+			return ProcessHostProvider.failure(command, "failed to create stdout pipe");
+		}
+		if (stderr == COMMAND_OUTPUT_COLLECT && ProcessHostProvider.openPipeFds(stderrPipe) != 0) {
+			ProcessHostProvider.closePipeFds(stdoutPipe);
+			CStringArray.freeAll(execEnvironment);
+			CStringArray.freeAll(execArguments);
+			return ProcessHostProvider.failure(command, "failed to create stderr pipe");
+		}
+
+		int nullDescriptor = -1;
+		if (stdout == COMMAND_OUTPUT_SUPPRESS || stderr == COMMAND_OUTPUT_SUPPRESS) {
+			int openedNullDescriptor = open("/dev/null", (int)O_WRONLY | (int)O_CLOEXEC);
+			if (openedNullDescriptor >= 0) {
+				nullDescriptor = openedNullDescriptor;
+				if (ProcessHostProvider.moveOutsideStandardStreams(&nullDescriptor) != 0) {
+					if (nullDescriptor >= 0) { close(nullDescriptor); }
+					nullDescriptor = -1;
+				}
+			}
+		}
+		if ((stdout == COMMAND_OUTPUT_SUPPRESS || stderr == COMMAND_OUTPUT_SUPPRESS) && nullDescriptor < 0) {
+			ProcessHostProvider.closePipeFds(stdoutPipe);
+			ProcessHostProvider.closePipeFds(stderrPipe);
+			CStringArray.freeAll(execEnvironment);
+			CStringArray.freeAll(execArguments);
+			return ProcessHostProvider.failure(command, "failed to open /dev/null");
+		}
+
+		Bytes stdinPayload = hasStdinBytes && stdinBytes != null ? stdinBytes : (hasStdinText ? Bytes.fromString(stdinData) : Bytes());
+		bool feedStdinPipe = hasStdinData && stdinPayload.length > 0;
+		int inputDescriptor = -1;
+		if (!feedStdinPipe && stdinMode == CHILD_STDIN_NULL) {
+			inputDescriptor = open("/dev/null", (int)O_RDONLY | (int)O_CLOEXEC);
+			if (inputDescriptor >= 0 && ProcessHostProvider.moveOutsideStandardStreams(&inputDescriptor) != 0) {
+				if (inputDescriptor >= 0) { close(inputDescriptor); }
+				inputDescriptor = -1;
+			}
+			if (inputDescriptor < 0) {
+				ProcessHostProvider.closePipeFds(stdoutPipe);
+				ProcessHostProvider.closePipeFds(stderrPipe);
+				if (nullDescriptor >= 0) { close(nullDescriptor); }
+				CStringArray.freeAll(execEnvironment);
+				CStringArray.freeAll(execArguments);
+				return ProcessHostProvider.failure(command, "failed to open /dev/null for child stdin");
+			}
+		}
+		if (feedStdinPipe) {
+			if (ProcessHostProvider.openPipeFds(stdinPipe) != 0 || !DescriptorFlags.nonblocking(stdinPipe[1])) {
+				ProcessHostProvider.closePipeFds(stdinPipe);
+				ProcessHostProvider.closePipeFds(stdoutPipe);
+				ProcessHostProvider.closePipeFds(stderrPipe);
+				if (nullDescriptor >= 0) { close(nullDescriptor); }
+				CStringArray.freeAll(execEnvironment);
+				CStringArray.freeAll(execArguments);
+				return ProcessHostProvider.failure(command, "failed to prepare child stdin");
+			}
+			inputDescriptor = stdinPipe[0];
+		}
+
+		string resolvedExecutable = executableDescriptor < 0 ? ChildProcessExecutable.resolve(executable, cwd, environment, unsetEnvironment) : "";
+		if (executableDescriptor < 0 && resolvedExecutable.isEmpty()) {
+			ProcessHostProvider.closePipeFds(stdoutPipe);
+			ProcessHostProvider.closePipeFds(stderrPipe);
+			ProcessHostProvider.closePipeFds(stdinPipe);
+			if (nullDescriptor >= 0) { close(nullDescriptor); }
+			if (!feedStdinPipe && inputDescriptor >= 0) { close(inputDescriptor); }
+			CStringArray.freeAll(execArguments);
+			CStringArray.freeAll(execEnvironment);
+			return ProcessHostProvider.failure(command, "failed to execute child process\n");
+		}
+		bool suppressStdout = stdout == COMMAND_OUTPUT_SUPPRESS;
+		bool suppressStderr = stderr == COMMAND_OUTPUT_SUPPRESS;
+		bool combineStderr = stderr == COMMAND_OUTPUT_COMBINE;
+		int stdoutSource = stdoutPipe[1] >= 0 ? stdoutPipe[1] : (suppressStdout ? nullDescriptor : -1);
+		int stderrSource = stderrPipe[1] >= 0 ? stderrPipe[1] : (suppressStderr ? nullDescriptor : -1);
+		int descriptorMappingCount = descriptorMappings.length;
+		int descriptorLeaseMinimum = maximumChildDescriptor + 1;
+		int* leasedMappingDescriptors = NULL;
+		int* childMappingDescriptors = NULL;
+		int* preservedDescriptors = NULL;
+		int preservedDescriptorCount = 0;
+		int leasedWorkingDirectory = -1;
+		int leasedExecutable = -1;
+		string descriptorPreparationError = "";
+		if (descriptorMappingCount > 0 && descriptorBound < 4) {
+			descriptorPreparationError = "unsupported process descriptor limit\n";
+		} else if (descriptorMappingCount > 0) {
+			leasedMappingDescriptors = (int*)calloc((size_t)descriptorMappingCount, sizeof(int));
+			childMappingDescriptors = (int*)calloc((size_t)descriptorMappingCount, sizeof(int));
+			preservedDescriptors = (int*)calloc((size_t)descriptorMappingCount + (size_t)1, sizeof(int));
+			unsigned char* mappingTargets = (unsigned char*)calloc((size_t)descriptorBound, sizeof(unsigned char));
+			if (leasedMappingDescriptors != NULL) {
+				for (int index = 0; index < descriptorMappingCount; index++) {
+					leasedMappingDescriptors[index] = -1;
+				}
+			}
+			if (leasedMappingDescriptors == NULL || childMappingDescriptors == NULL || preservedDescriptors == NULL || mappingTargets == NULL) {
+				descriptorPreparationError = "failed to allocate child descriptor mappings\n";
+			} else {
+				for (int index = 0; index < descriptorMappingCount; index++) {
+					ChildDescriptorMapping mapping = descriptorMappings.get(index);
+					childMappingDescriptors[index] = mapping.childDescriptor;
+					mappingTargets[mapping.childDescriptor] = (unsigned char)1;
+					leasedMappingDescriptors[index] = fcntl(mapping.sourceDescriptor, F_DUPFD_CLOEXEC, descriptorLeaseMinimum);
+					if (leasedMappingDescriptors[index] < 0) {
+						descriptorPreparationError = "failed to lease child descriptor source\n";
+						break;
+					}
+				}
+				if (descriptorPreparationError.isEmpty()) {
+					for (int descriptor = 3; descriptor <= maximumChildDescriptor; descriptor++) {
+						if (mappingTargets[descriptor] != (unsigned char)0) {
+							preservedDescriptors[preservedDescriptorCount] = descriptor;
+							preservedDescriptorCount++;
+						}
+					}
+				}
+			}
+			free(mappingTargets);
+		}
+		if (descriptorPreparationError.isEmpty() && workingDirectoryDescriptor >= 0) {
+			leasedWorkingDirectory = fcntl(workingDirectoryDescriptor, F_DUPFD_CLOEXEC, descriptorLeaseMinimum);
+			if (leasedWorkingDirectory < 0 || __btrc_validate_working_directory_descriptor(leasedWorkingDirectory) != 0) {
+				descriptorPreparationError = "working directory descriptor is invalid or unsupported\n";
+			}
+		}
+		if (descriptorPreparationError.isEmpty() && executableDescriptor >= 0) {
+			leasedExecutable = fcntl(executableDescriptor, F_DUPFD_CLOEXEC, descriptorLeaseMinimum);
+			if (leasedExecutable < 0 || __btrc_validate_executable_descriptor(leasedExecutable) != 0) {
+				descriptorPreparationError = "executable descriptor is invalid or unsupported\n";
+			} else if (descriptorMappingCount > 0) {
+				preservedDescriptors[preservedDescriptorCount] = leasedExecutable;
+				preservedDescriptorCount++;
+			}
+		}
+		if (!descriptorPreparationError.isEmpty()) {
+			ProcessHostProvider.closeLeasedDescriptors(leasedMappingDescriptors, descriptorMappingCount);
+			free(leasedMappingDescriptors);
+			free(childMappingDescriptors);
+			free(preservedDescriptors);
+			if (leasedWorkingDirectory >= 0) { close(leasedWorkingDirectory); }
+			if (leasedExecutable >= 0) { close(leasedExecutable); }
+			ProcessHostProvider.closePipeFds(stdoutPipe);
+			ProcessHostProvider.closePipeFds(stderrPipe);
+			ProcessHostProvider.closePipeFds(stdinPipe);
+			if (nullDescriptor >= 0) { close(nullDescriptor); }
+			if (!feedStdinPipe && inputDescriptor >= 0) { close(inputDescriptor); }
+			CStringArray.freeAll(execArguments);
+			CStringArray.freeAll(execEnvironment);
+			return ProcessHostProvider.failure(command, descriptorPreparationError);
+		}
+
+		int terminalDescriptor = -1;
+		pid_t callerForegroundGroup = (pid_t)0 - (pid_t)1;
+		if (foreground) {
+			terminalDescriptor = __btrc_controlling_terminal_descriptor();
+			if (terminalDescriptor >= 0) {
+				callerForegroundGroup = __btrc_terminal_foreground_group(terminalDescriptor);
+				if (callerForegroundGroup <= (pid_t)0) {
+					terminalDescriptor = -1;
+				}
+			}
+		}
+
+		pid_t child = (pid_t)0 - (pid_t)2;
+		if (!usesProcessDescriptors && terminalDescriptor < 0) {
+			child = __btrc_posix_spawn_cloexec(resolvedExecutable, execArguments, execEnvironment, hasCwd ? cwd : NULL, stdoutSource, stderrSource, inputDescriptor, combineStderr ? 1 : 0, ProcessHostProvider.inheritsOnExec(STDIN_FILENO) ? 1 : 0, ProcessHostProvider.inheritsOnExec(STDOUT_FILENO) ? 1 : 0, ProcessHostProvider.inheritsOnExec(STDERR_FILENO) ? 1 : 0);
+		}
+		sigset_t previousSignalMask;
+		bool signalGuarded = false;
+		if (child == (pid_t)0 - (pid_t)2) {
+			if (descriptorBound < 3) {
+				descriptorBound = ProcessHostProvider.descriptorCloseBound();
+			}
+			if (descriptorBound < 3 || __btrc_exec_signal_guard_begin(&previousSignalMask) != 0) {
+				child = (pid_t)0 - (pid_t)1;
+			} else {
+				signalGuarded = true;
+				child = fork();
+			}
+		}
+		if (child == (pid_t)0) {
+			if (setpgid(0, 0) != 0) {
+				if (write(STDERR_FILENO, "failed to prepare child process\n", 32) < (ssize_t)0) { _exit(126); }
+				_exit(126);
+			}
+			if (terminalDescriptor >= 0) {
+				__btrc_terminal_adopt_foreground(terminalDescriptor, getpid());
+			}
+			if (stdoutPipe[0] >= 0) { close(stdoutPipe[0]); }
+			if (stderrPipe[0] >= 0) { close(stderrPipe[0]); }
+			if (stdinPipe[1] >= 0) { close(stdinPipe[1]); }
+			if ((stdoutPipe[1] >= 0 && dup2(stdoutPipe[1], STDOUT_FILENO) < 0) || (suppressStdout && dup2(nullDescriptor, STDOUT_FILENO) < 0) || (stderrPipe[1] >= 0 && dup2(stderrPipe[1], STDERR_FILENO) < 0) || (suppressStderr && dup2(nullDescriptor, STDERR_FILENO) < 0) || (combineStderr && dup2(STDOUT_FILENO, STDERR_FILENO) < 0) || (inputDescriptor >= 0 && dup2(inputDescriptor, STDIN_FILENO) < 0)) {
+				if (write(STDERR_FILENO, "failed to prepare child process\n", 32) < (ssize_t)0) { _exit(126); }
+				_exit(126);
+			}
+			if (stdoutPipe[1] >= 0) { close(stdoutPipe[1]); }
+			if (stderrPipe[1] >= 0) { close(stderrPipe[1]); }
+			if (nullDescriptor >= 0) { close(nullDescriptor); }
+			if (inputDescriptor >= 0) { close(inputDescriptor); }
+			for (int index = 0; index < descriptorMappingCount; index++) {
+				if (dup2(leasedMappingDescriptors[index], childMappingDescriptors[index]) < 0) {
+					if (write(STDERR_FILENO, "failed to map child descriptor\n", 31) < (ssize_t)0) { _exit(126); }
+					_exit(126);
+				}
+			}
+			if ((leasedWorkingDirectory >= 0 && __btrc_enter_working_directory_descriptor(leasedWorkingDirectory) != 0) || (leasedWorkingDirectory < 0 && hasCwd && chdir(cwd) != 0)) {
+				if (write(STDERR_FILENO, "failed to enter working directory\n", 34) < (ssize_t)0) { _exit(126); }
+				_exit(126);
+			}
+			int closeResult = descriptorMappingCount > 0 ? __btrc_close_descriptors_except_many(descriptorBound, preservedDescriptors, preservedDescriptorCount) : (leasedExecutable >= 0 ? __btrc_close_descriptors_except(descriptorBound, leasedExecutable) : ProcessHostProvider.closeDescriptorsForExec(descriptorBound));
+			if (closeResult != 0) {
+				if (write(STDERR_FILENO, "unsupported process descriptor limit\n", 37) < (ssize_t)0) { _exit(126); }
+				_exit(126);
+			}
+			if (__btrc_exec_signal_guard_child_end(&previousSignalMask) != 0) {
+				if (write(STDERR_FILENO, "failed to restore child signals\n", 32) < (ssize_t)0) { _exit(126); }
+				_exit(126);
+			}
+			if (leasedExecutable >= 0) {
+				__btrc_exec_executable_descriptor(leasedExecutable, execArguments, execEnvironment);
+			} else {
+				execve(resolvedExecutable, execArguments, execEnvironment);
+			}
+			if (write(STDERR_FILENO, "failed to execute child process\n", 32) < (ssize_t)0) { _exit(127); }
+			_exit(127);
+		}
+
+		bool signalRestoreFailed = signalGuarded && __btrc_exec_signal_guard_parent_end(&previousSignalMask) != 0;
+		if (signalRestoreFailed && child > (pid_t)0) {
+			kill(child, SIGKILL);
+			waitpid(child, NULL, 0);
+			child = (pid_t)0 - (pid_t)1;
+		}
+
+		CStringArray.freeAll(execArguments);
+		CStringArray.freeAll(execEnvironment);
+		if (stdoutPipe[1] >= 0) { close(stdoutPipe[1]); stdoutPipe[1] = -1; }
+		if (stderrPipe[1] >= 0) { close(stderrPipe[1]); stderrPipe[1] = -1; }
+		if (nullDescriptor >= 0) { close(nullDescriptor); }
+		if (inputDescriptor >= 0) {
+			close(inputDescriptor);
+			inputDescriptor = -1;
+			stdinPipe[0] = -1;
+		}
+		ProcessHostProvider.closeLeasedDescriptors(leasedMappingDescriptors, descriptorMappingCount);
+		free(leasedMappingDescriptors);
+		free(childMappingDescriptors);
+		free(preservedDescriptors);
+		if (leasedWorkingDirectory >= 0) { close(leasedWorkingDirectory); }
+		if (leasedExecutable >= 0) { close(leasedExecutable); }
+		if (child < (pid_t)0) {
+			ProcessHostProvider.closePipeFds(stdoutPipe);
+			ProcessHostProvider.closePipeFds(stderrPipe);
+			ProcessHostProvider.closePipeFds(stdinPipe);
+			return ProcessHostProvider.failure(command, signalRestoreFailed ? "failed to restore parent signals\n" : "failed to start child process\n");
+		}
+		setpgid(child, child);
+		if (terminalDescriptor >= 0) {
+			__btrc_terminal_adopt_foreground(terminalDescriptor, child);
+		}
+
+		ChildProcessCapture output = ChildProcessCapture(stdoutPipe[0], maxStdoutBytes);
+		ChildProcessCapture error = ChildProcessCapture(stderrPipe[0], maxStderrBytes);
+		ChildProcessInput inputFeed = ChildProcessInput(stdinPipe[1], stdinPayload);
+		bool exited = false;
+		bool timedOut = false;
+		bool captureFailed = false;
+		bool captureExceeded = false;
+		int rawStatus = 0;
+
+		while (!exited || output.open || error.open) {
+			if (!exited && !output.open && !error.open && !inputFeed.open && deadline == 0LL) {
+				pid_t waited = waitpid(child, &rawStatus, 0);
+				if (waited == child) {
+					exited = true;
+				} else if (waited < (pid_t)0 && errno != EINTR) {
+					exited = true;
+					rawStatus = -1;
+				}
+				continue;
+			}
+			if (!exited) {
+				pid_t waited = waitpid(child, &rawStatus, WNOHANG);
+				if (waited == child) {
+					exited = true;
+				} else if (waited < (pid_t)0 && errno != EINTR) {
+					exited = true;
+					rawStatus = -1;
+				}
+			}
+
+			long long now = deadline > 0LL ? MonotonicClock.milliseconds() : 0LL;
+			if (!timedOut && deadline > 0LL && (now < 0LL || now >= deadline)) {
+				timedOut = true;
+				if (kill(-child, SIGKILL) != 0) {
+					kill(child, SIGKILL);
+				}
+				inputFeed.closeInput();
+				output.closeCapture();
+				error.closeCapture();
+			}
+
+			struct pollfd streams[3];
+			streams[0].fd = output.open ? output.descriptor : -1;
+			streams[0].events = POLLIN;
+			streams[0].revents = 0;
+			streams[1].fd = error.open ? error.descriptor : -1;
+			streams[1].events = POLLIN;
+			streams[1].revents = 0;
+			streams[2].fd = inputFeed.open ? inputFeed.descriptor : -1;
+			streams[2].events = POLLOUT;
+			streams[2].revents = 0;
+			int pollTimeout = 10;
+			if (!timedOut && deadline > 0LL) {
+				long long remaining = now < 0LL || now >= deadline ? 0LL : deadline - now;
+				long long ceiling = output.open || error.open ? 2147483647LL : 10LL;
+				pollTimeout = (int)(remaining < ceiling ? remaining : ceiling);
+			} else if (deadline == 0LL && (output.open || error.open)) {
+				pollTimeout = -1;
+			}
+			int ready = poll(streams, (nfds_t)3, pollTimeout);
+			if (ready > 0) {
+				if (inputFeed.open && streams[2].revents != 0) {
+					inputFeed.writeReady();
+				}
+				if (output.open && streams[0].revents != 0) {
+					output.readReady();
+				}
+				if (error.open && streams[1].revents != 0) {
+					error.readReady();
+				}
+			} else if (ready < 0 && errno != EINTR) {
+				captureFailed = true;
+				inputFeed.closeInput();
+				output.closeCapture();
+				error.closeCapture();
+				if (!exited) {
+					if (kill(-child, SIGKILL) != 0) {
+						kill(child, SIGKILL);
+					}
+				}
+			}
+
+			if (!captureExceeded && (output.exceeded || error.exceeded)) {
+				captureExceeded = true;
+				if (kill(-child, SIGKILL) != 0) { kill(child, SIGKILL); }
+				inputFeed.closeInput();
+				output.closeCapture();
+				error.closeCapture();
+			}
+		}
+
+		inputFeed.closeInput();
+
+		if (terminalDescriptor >= 0) {
+			__btrc_terminal_adopt_foreground(terminalDescriptor, callerForegroundGroup);
+		}
+
+		captureFailed = captureFailed || output.failed || error.failed;
+		int code = captureFailed ? 127 : (captureExceeded ? 125 : (timedOut ? 124 : ProcessHostProvider.exitCode(rawStatus)));
+		string errorText = error.text();
+		if (captureFailed) {
+			errorText = errorText + "failed to poll child output\n";
+		}
+		if (captureExceeded) {
+			errorText = errorText + "child output exceeded capture limit\n";
+		}
+		ExecResult result = ExecResult(code, output.text(), errorText, command, output.buffer.length, error.buffer.length);
+		result.outBytes = output.buffer;
+		result.errBytes = error.buffer;
+		result.timedOut = timedOut;
+		result.captureExceeded = captureExceeded;
+		result.captureFailed = captureFailed;
+		result.terminatingSignal = captureFailed || captureExceeded || timedOut ? 0 : ProcessHostProvider.terminatingSignal(rawStatus);
+		return result;
+	}
+
+	class NativePipeState openPipeSession(string executable, Vector<string> arguments, string errorLog, string cwd, Vector<string> environment, Vector<string> unsetEnvironment) {
+		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
+		string resolved = ChildProcessExecutable.resolve(executable, cwd, environment, unsetEnvironment);
+		if (resolved.isEmpty()) {
+			throw f"Cannot find executable: {executable}";
+		}
+		int incoming[2];
+		int outgoing[2];
+		incoming[0] = -1;
+		incoming[1] = -1;
+		outgoing[0] = -1;
+		outgoing[1] = -1;
+		if (ProcessHostProvider.openPipeFds(incoming) != 0) {
+			throw "Cannot create child input pipe";
+		}
+		if (ProcessHostProvider.openPipeFds(outgoing) != 0) {
+			ProcessHostProvider.closePipeFds(incoming);
+			throw "Cannot create child output pipe";
+		}
+		int errorDescriptor = -1;
+		if (errorLog != null && !errorLog.isEmpty()) {
+			errorDescriptor = open(errorLog, (int)O_WRONLY | (int)O_CREAT | (int)O_TRUNC | (int)O_CLOEXEC, (mode_t)0o600);
+			if (errorDescriptor >= 0 && ProcessHostProvider.moveOutsideStandardStreams(&errorDescriptor) != 0) {
+				if (errorDescriptor >= 0) { close(errorDescriptor); }
+				errorDescriptor = -1;
+			}
+			if (errorDescriptor < 0) {
+				ProcessHostProvider.closePipeFds(incoming);
+				ProcessHostProvider.closePipeFds(outgoing);
+				throw f"Cannot open child error log: {errorLog}";
+			}
+		}
+		char** execArguments = ChildProcessArguments.build(executable, arguments);
+		char** execEnvironment = ChildProcessEnvironment.build(environment, unsetEnvironment);
+		if (execArguments == NULL || execEnvironment == NULL) {
+			CStringArray.freeAll(execArguments);
+			CStringArray.freeAll(execEnvironment);
+			if (errorDescriptor >= 0) { close(errorDescriptor); }
+			ProcessHostProvider.closePipeFds(incoming);
+			ProcessHostProvider.closePipeFds(outgoing);
+			throw "Cannot allocate child arguments";
+		}
+		bool hasCwd = cwd != null && !cwd.isEmpty();
+		pid_t child = __btrc_posix_spawn_cloexec(resolved, execArguments, execEnvironment, hasCwd ? cwd : NULL, outgoing[1], errorDescriptor, incoming[0], 0, 0, 0, errorDescriptor < 0 && ProcessHostProvider.inheritsOnExec(STDERR_FILENO) ? 1 : 0);
+		sigset_t previousSignalMask;
+		bool signalGuarded = false;
+		int startupError[2];
+		startupError[0] = -1;
+		startupError[1] = -1;
+		if (child == (pid_t)0 - (pid_t)2) {
+			int descriptorBound = ProcessHostProvider.descriptorCloseBound();
+			if (descriptorBound < 3 || ProcessHostProvider.openPipeFds(startupError) != 0 || __btrc_exec_signal_guard_begin(&previousSignalMask) != 0) {
+				ProcessHostProvider.closePipeFds(startupError);
+				child = (pid_t)0 - (pid_t)1;
+			} else {
+				signalGuarded = true;
+				child = fork();
+				if (child == (pid_t)0) {
+					setpgid(0, 0);
+					close(startupError[0]);
+					if (incoming[1] >= 0) { close(incoming[1]); }
+					if (outgoing[0] >= 0) { close(outgoing[0]); }
+					bool readyToExec = dup2(incoming[0], STDIN_FILENO) >= 0 && dup2(outgoing[1], STDOUT_FILENO) >= 0 && (errorDescriptor < 0 || dup2(errorDescriptor, STDERR_FILENO) >= 0);
+					if (incoming[0] >= 0) { close(incoming[0]); }
+					if (outgoing[1] >= 0) { close(outgoing[1]); }
+					if (errorDescriptor >= 0) { close(errorDescriptor); }
+					if (readyToExec && hasCwd && chdir(cwd) != 0) { readyToExec = false; }
+					int closedDescriptors = startupError[1] >= 3 ? __btrc_close_descriptors_except(descriptorBound, startupError[1]) : ProcessHostProvider.closeDescriptorsForExec(descriptorBound);
+					if (readyToExec && closedDescriptors != 0) { readyToExec = false; }
+					if (readyToExec && __btrc_exec_signal_guard_child_end(&previousSignalMask) != 0) { readyToExec = false; }
+					if (readyToExec) {
+						execve(resolved, execArguments, execEnvironment);
+					}
+					int failureErrno = errno != 0 ? errno : ENOEXEC;
+					ssize_t ignored = write(startupError[1], &failureErrno, sizeof(failureErrno));
+					if (ignored < (ssize_t)0) { _exit(126); }
+					_exit(127);
+				}
+			}
+		}
+		int savedErrno = errno;
+		if (startupError[1] >= 0) { close(startupError[1]); startupError[1] = -1; }
+		if (signalGuarded && __btrc_exec_signal_guard_parent_end(&previousSignalMask) != 0 && child > (pid_t)0) {
+			kill(child, SIGKILL);
+			waitpid(child, NULL, 0);
+			child = (pid_t)0 - (pid_t)1;
+		}
+		if (child > (pid_t)0 && startupError[0] >= 0) {
+			int execErrno = 0;
+			ssize_t errRead = read(startupError[0], &execErrno, sizeof(execErrno));
+			while (errRead < (ssize_t)0 && errno == EINTR) {
+				errRead = read(startupError[0], &execErrno, sizeof(execErrno));
+			}
+			close(startupError[0]);
+			startupError[0] = -1;
+			if (errRead > (ssize_t)0) {
+				int raw = 0;
+				while (waitpid(child, &raw, 0) < (pid_t)0 && errno == EINTR) {}
+				savedErrno = execErrno;
+				child = (pid_t)0 - (pid_t)1;
+			}
+		}
+		ProcessHostProvider.closePipeFds(startupError);
+		CStringArray.freeAll(execArguments);
+		CStringArray.freeAll(execEnvironment);
+		if (incoming[0] >= 0) { close(incoming[0]); incoming[0] = -1; }
+		if (outgoing[1] >= 0) { close(outgoing[1]); outgoing[1] = -1; }
+		if (errorDescriptor >= 0) { close(errorDescriptor); }
+		if (child < (pid_t)0) {
+			ProcessHostProvider.closePipeFds(incoming);
+			ProcessHostProvider.closePipeFds(outgoing);
+			throw f"Cannot start {executable}: {Strings.copy(strerror(savedErrno))}";
+		}
+		setpgid(child, child);
+		NativePipeState state = NativePipeState((int)child, incoming[1], outgoing[0]);
+		btrcPosixSuppressSigpipe(state.input);
+		if (!DescriptorFlags.nonblocking(state.input) || !DescriptorFlags.nonblocking(state.output)) {
+			ProcessHostProvider.closePipeSession(state);
+			throw "Cannot configure child pipes";
+		}
+		return state;
+	}
+
+	class bool waitPipeReady(int descriptor, int eventMask, long long deadline) {
+		struct pollfd state;
+		state.fd = descriptor;
+		state.events = (short)eventMask;
+		state.revents = 0;
+		while (deadline <= 0LL || MonotonicClock.before(deadline)) {
+			int timeout = deadline <= 0LL ? -1 : (int)MonotonicClock.remaining(deadline);
+			int result = poll(&state, (nfds_t)1, timeout);
+			if (result > 0) { return true; }
+			if (result == 0) { return false; }
+			if (errno != EINTR) { throw "Cannot poll child pipe"; }
+		}
+		return false;
+	}
+
+	class void writePipe(NativePipeState state, Bytes bytes, long long deadline = 0LL) {
+		if (bytes == null || bytes.length == 0) { return; }
+		int offset = 0;
+		char chunk[4096];
+		while (offset < bytes.length) {
+			if (state.input < 0 || !ProcessHostProvider.waitPipeReady(state.input, (int)POLLOUT, deadline)) {
+				throw "Child input timed out";
+			}
+			int want = bytes.length - offset;
+			if (want > 4096) { want = 4096; }
+			for (int i = 0; i < want; i++) { chunk[i] = (char)bytes.get(offset + i); }
+			ssize_t count = btrcPosixWriteNoSigpipe(state.input, chunk, (size_t)want);
+			if (count > (ssize_t)0) {
+				offset = offset + (int)count;
+			} else if (count < (ssize_t)0 && errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
+				throw "Child input closed";
+			}
+		}
+	}
+
+	class Bytes? readPipe(NativePipeState state, long long deadline = 0LL) {
+		if (state.pendingRead.length > 0) {
+			Bytes buffered = state.pendingRead.slice(0, state.pendingRead.length);
+			state.pendingRead.free();
+			return buffered;
+		}
+		if (state.output < 0) { return null; }
+		char buffer[65536];
+		while (true) {
+			if (!ProcessHostProvider.waitPipeReady(state.output, (int)POLLIN, deadline)) {
+				throw "Child output timed out";
+			}
+			ssize_t count = read(state.output, buffer, sizeof(buffer));
+			if (count == (ssize_t)0) {
+				close(state.output);
+				state.output = -1;
+				return null;
+			}
+			if (count > (ssize_t)0) {
+				Bytes chunk = Bytes();
+				chunk.appendRaw(buffer, (int)count);
+				return chunk;
+			}
+			if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
+				throw "Cannot read child output";
+			}
+		}
+		return null;
+	}
+
+	class string? readPipeLine(NativePipeState state, long long deadline = 0LL) {
+		char buffer[4096];
+		while (true) {
+			for (int i = 0; i < state.pendingRead.length; i++) {
+				if (state.pendingRead.get(i) == 10) {
+					int lineEnd = i > 0 && state.pendingRead.get(i - 1) == 13 ? i - 1 : i;
+					Bytes lineBytes = state.pendingRead.slice(0, lineEnd);
+					Bytes rest = state.pendingRead.slice(i + 1, state.pendingRead.length);
+					state.pendingRead = rest;
+					return lineBytes.toStringLossy();
+				}
+			}
+			if (state.output < 0) {
+				if (state.pendingRead.length == 0) { return null; }
+				string finalLine = state.pendingRead.toStringLossy();
+				state.pendingRead.free();
+				return finalLine;
+			}
+			if (!ProcessHostProvider.waitPipeReady(state.output, (int)POLLIN, deadline)) {
+				throw "Child output timed out";
+			}
+			ssize_t count = read(state.output, buffer, sizeof(buffer));
+			if (count == (ssize_t)0) {
+				close(state.output);
+				state.output = -1;
+				continue;
+			}
+			if (count > (ssize_t)0) {
+				state.pendingRead.appendRaw(buffer, (int)count);
+				continue;
+			}
+			if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
+				throw "Cannot read child output";
+			}
+		}
+		return null;
+	}
+
+	class void closePipeInput(NativePipeState state) {
+		if (state.input >= 0) {
+			close(state.input);
+			state.input = -1;
+		}
+	}
+
+	class int waitPipe(NativePipeState state, long long deadline = 0LL) {
+		int status = 0;
+		if (state.process <= 0) { return 0; }
+		if (deadline <= 0LL) {
+			while (true) {
+				pid_t waited = waitpid((pid_t)state.process, &status, 0);
+				if (waited == (pid_t)state.process) {
+					state.process = -1;
+					return ProcessHostProvider.exitCode(status);
+				}
+				if (waited < (pid_t)0 && errno != EINTR) {
+					throw "Cannot wait for child";
+				}
+			}
+		}
+		while (state.process > 0 && MonotonicClock.before(deadline)) {
+			pid_t waited = waitpid((pid_t)state.process, &status, WNOHANG);
+			if (waited == (pid_t)state.process) {
+				state.process = -1;
+				return ProcessHostProvider.exitCode(status);
+			}
+			if (waited < (pid_t)0 && errno != EINTR) {
+				throw "Cannot wait for child";
+			}
+			Timer.sleepMillis(10);
+		}
+		throw "Child did not exit before deadline";
+	}
+
+	class void killPipe(NativePipeState state) {
+		if (state.process > 0) {
+			if (kill((pid_t)(0 - state.process), SIGKILL) != 0) {
+				kill((pid_t)state.process, SIGKILL);
+			}
+		}
+	}
+
+	class void closePipeSession(NativePipeState state) {
+		ProcessHostProvider.closePipeInput(state);
+		if (state.output >= 0) {
+			close(state.output);
+			state.output = -1;
+		}
+		state.pendingRead.free();
+		if (state.process > 0) {
+			ProcessHostProvider.killPipe(state);
+			int status = 0;
+			while (waitpid((pid_t)state.process, &status, 0) < (pid_t)0 && errno == EINTR) {}
+			state.process = -1;
+		}
+	}
+
+	class int startBackground(string executable, Vector<string> arguments, Vector<string> environment, Vector<string> unsetEnvironment, string cwd, CommandOutput stdout, CommandOutput stderr, ChildStdin stdinMode) {
+		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
+		string resolved = ChildProcessExecutable.resolve(executable, cwd, environment, unsetEnvironment);
+		if (resolved.isEmpty()) {
+			throw f"Cannot find {executable}";
+		}
+		char** execArguments = ChildProcessArguments.build(resolved, arguments);
+		char** execEnvironment = ChildProcessEnvironment.build(environment, unsetEnvironment);
+		if (execArguments == NULL || execEnvironment == NULL) {
+			CStringArray.freeAll(execArguments);
+			CStringArray.freeAll(execEnvironment);
+			throw "Cannot allocate child process arguments";
+		}
+		int nullWrite = -1;
+		if (stdout == COMMAND_OUTPUT_SUPPRESS || stderr == COMMAND_OUTPUT_SUPPRESS) {
+			nullWrite = open("/dev/null", (int)O_WRONLY | (int)O_CLOEXEC);
+			if (nullWrite >= 0 && ProcessHostProvider.moveOutsideStandardStreams(&nullWrite) != 0) {
+				if (nullWrite >= 0) { close(nullWrite); }
+				nullWrite = -1;
+			}
+			if (nullWrite < 0) {
+				CStringArray.freeAll(execArguments);
+				CStringArray.freeAll(execEnvironment);
+				throw "Cannot open /dev/null for background process";
+			}
+		}
+		int nullRead = -1;
+		if (stdinMode == CHILD_STDIN_NULL) {
+			nullRead = open("/dev/null", (int)O_RDONLY | (int)O_CLOEXEC);
+			if (nullRead >= 0 && ProcessHostProvider.moveOutsideStandardStreams(&nullRead) != 0) {
+				if (nullRead >= 0) { close(nullRead); }
+				nullRead = -1;
+			}
+			if (nullRead < 0) {
+				if (nullWrite >= 0) { close(nullWrite); }
+				CStringArray.freeAll(execArguments);
+				CStringArray.freeAll(execEnvironment);
+				throw "Cannot open /dev/null for background process stdin";
+			}
+		}
+		bool hasCwd = cwd != null && !cwd.isEmpty();
+		bool combineStderr = stderr == COMMAND_OUTPUT_COMBINE;
+		int stdoutSource = stdout == COMMAND_OUTPUT_SUPPRESS ? nullWrite : -1;
+		int stderrSource = stderr == COMMAND_OUTPUT_SUPPRESS ? nullWrite : -1;
+		pid_t child = __btrc_posix_spawn_cloexec(resolved, execArguments, execEnvironment, hasCwd ? cwd : NULL, stdoutSource, stderrSource, nullRead, combineStderr ? 1 : 0, nullRead < 0 && ProcessHostProvider.inheritsOnExec(STDIN_FILENO) ? 1 : 0, stdoutSource < 0 && ProcessHostProvider.inheritsOnExec(STDOUT_FILENO) ? 1 : 0, stderrSource < 0 && !combineStderr && ProcessHostProvider.inheritsOnExec(STDERR_FILENO) ? 1 : 0);
+		sigset_t previousSignalMask;
+		bool signalGuarded = false;
+		int startupError[2];
+		startupError[0] = -1;
+		startupError[1] = -1;
+		if (child == (pid_t)0 - (pid_t)2) {
+			int descriptorBound = ProcessHostProvider.descriptorCloseBound();
+			if (descriptorBound < 3 || ProcessHostProvider.openPipeFds(startupError) != 0 || __btrc_exec_signal_guard_begin(&previousSignalMask) != 0) {
+				ProcessHostProvider.closePipeFds(startupError);
+				child = (pid_t)0 - (pid_t)1;
+			} else {
+				signalGuarded = true;
+				child = fork();
+				if (child == (pid_t)0) {
+					setpgid(0, 0);
+					close(startupError[0]);
+					bool readyToExec = (stdoutSource < 0 || dup2(stdoutSource, STDOUT_FILENO) >= 0) && (stderrSource < 0 || dup2(stderrSource, STDERR_FILENO) >= 0) && (!combineStderr || dup2(STDOUT_FILENO, STDERR_FILENO) >= 0) && (nullRead < 0 || dup2(nullRead, STDIN_FILENO) >= 0);
+					if (nullWrite >= 0) { close(nullWrite); }
+					if (nullRead >= 0) { close(nullRead); }
+					if (readyToExec && hasCwd && chdir(cwd) != 0) { readyToExec = false; }
+					int closedDescriptors = startupError[1] >= 3 ? __btrc_close_descriptors_except(descriptorBound, startupError[1]) : ProcessHostProvider.closeDescriptorsForExec(descriptorBound);
+					if (readyToExec && closedDescriptors != 0) { readyToExec = false; }
+					if (readyToExec && __btrc_exec_signal_guard_child_end(&previousSignalMask) != 0) { readyToExec = false; }
+					if (readyToExec) {
+						execve(resolved, execArguments, execEnvironment);
+					}
+					int failureErrno = errno != 0 ? errno : ENOEXEC;
+					ssize_t ignored = write(startupError[1], &failureErrno, sizeof(failureErrno));
+					if (ignored < (ssize_t)0) { _exit(126); }
+					_exit(127);
+				}
+			}
+		}
+		int savedErrno = errno;
+		if (startupError[1] >= 0) { close(startupError[1]); startupError[1] = -1; }
+		if (signalGuarded && __btrc_exec_signal_guard_parent_end(&previousSignalMask) != 0 && child > (pid_t)0) {
+			kill(child, SIGKILL);
+			waitpid(child, NULL, 0);
+			child = (pid_t)0 - (pid_t)1;
+		}
+		if (child > (pid_t)0 && startupError[0] >= 0) {
+			int execErrno = 0;
+			ssize_t errRead = read(startupError[0], &execErrno, sizeof(execErrno));
+			while (errRead < (ssize_t)0 && errno == EINTR) {
+				errRead = read(startupError[0], &execErrno, sizeof(execErrno));
+			}
+			close(startupError[0]);
+			startupError[0] = -1;
+			if (errRead > (ssize_t)0) {
+				int raw = 0;
+				while (waitpid(child, &raw, 0) < (pid_t)0 && errno == EINTR) {}
+				savedErrno = execErrno;
+				child = (pid_t)0 - (pid_t)1;
+			}
+		}
+		ProcessHostProvider.closePipeFds(startupError);
+		CStringArray.freeAll(execArguments);
+		CStringArray.freeAll(execEnvironment);
+		if (nullWrite >= 0) { close(nullWrite); }
+		if (nullRead >= 0) { close(nullRead); }
+		if (child < (pid_t)0) {
+			throw f"Cannot start {resolved}: {Strings.copy(strerror(savedErrno))}";
+		}
+		setpgid(child, child);
+		return (int)child;
+	}
+
+	class bool reapBackground(int childPid, bool blocking, int* rawStatusOut) {
+		int flags = blocking ? 0 : (int)WNOHANG;
+		int raw = 0;
+		pid_t result = waitpid((pid_t)childPid, &raw, flags);
+		while (result < (pid_t)0 && errno == EINTR) {
+			result = waitpid((pid_t)childPid, &raw, flags);
+		}
+		if (result == (pid_t)0) { return false; }
+		if (result < (pid_t)0) {
+			throw f"Cannot wait for child {childPid}: {Strings.copy(strerror(errno))}";
+		}
+		*rawStatusOut = raw;
+		return true;
+	}
+
+	class void signalBackground(int childPid, int kind) {
+		int sig = kind == 1 ? (int)SIGKILL : (int)SIGTERM;
+		if (kill((pid_t)childPid, sig) != 0 && errno != ESRCH) {
+			throw f"Cannot signal child {childPid}: {Strings.copy(strerror(errno))}";
+		}
+	}
+
+	class void killAndReapBackground(int childPid) {
+		if (kill((pid_t)(0 - childPid), SIGKILL) != 0) {
+			kill((pid_t)childPid, SIGKILL);
+		}
+		int raw = 0;
+		while (waitpid((pid_t)childPid, &raw, 0) < (pid_t)0 && errno == EINTR) {}
+	}
+
+	class void exec(string program, string invokedName, Vector<string> tail, Vector<string> environment, Vector<string> unsetEnvironment) {
+		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
+		string resolved = ChildProcessExecutable.resolve(program, "", environment, unsetEnvironment);
+		if (resolved.isEmpty()) {
+			throw f"Cannot execute: {program}";
+		}
+		char** execArguments = ChildProcessArguments.build(invokedName, tail);
+		char** execEnvironment = ChildProcessEnvironment.build(environment, unsetEnvironment);
+		if (execArguments == NULL || execEnvironment == NULL) {
+			CStringArray.freeAll(execArguments);
+			CStringArray.freeAll(execEnvironment);
+			throw "Cannot allocate exec arguments";
+		}
+		execve(resolved, execArguments, execEnvironment);
+		int savedErrno = errno;
+		CStringArray.freeAll(execArguments);
+		CStringArray.freeAll(execEnvironment);
+		throw f"Cannot execute {program}: {Strings.copy(strerror(savedErrno))}";
+	}
+}

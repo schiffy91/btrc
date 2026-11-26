@@ -1,0 +1,11 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_system_graph"
+exports = ["Graph"]
+
+[dependencies]
+CLI = { path = "../CLI" }
+Core = { path = "../../Core" }
+FileSystem = { path = "../FileSystem" }
+Terminal = { path = "../Terminal" }

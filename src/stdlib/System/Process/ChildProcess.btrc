@@ -1,0 +1,237 @@
+/* btrc standard library — ChildProcess, UnixShell, BackgroundProcess, and ProcessStatus. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
+import Library.System.Platform;
+import Library.System.Process.Command;
+import Library.System.Process.ShellWords;
+import Library.System.Terminal.Console;
+
+class ProcessStatus {
+	public int raw;
+
+	public ProcessStatus(int raw) { self.raw = raw; }
+
+	public int code() { return ProcessHostProvider.exitCode(self.raw); }
+
+	/* The signal that ended the process, or 0 when it exited: code() alone
+	 * cannot tell signal N from an exit status of 128 + N. */
+	public int terminatingSignal() { return ProcessHostProvider.terminatingSignal(self.raw); }
+
+	public bool ok() { return self.code() == 0; }
+}
+
+/* Direct child execution for structured automation. */
+class ChildProcess {
+	class void validateArguments(Vector<string> arguments) {
+		if (arguments == null || arguments.length < 0) {
+			throw "child arguments must be a valid vector";
+		}
+		if (arguments.length > 2147483645) {
+			throw "too many child arguments";
+		}
+		for argument in arguments {
+			if (argument == null) {
+				throw "child arguments cannot contain null";
+			}
+		}
+	}
+
+	class void validateEnvironment(Vector<string> environment, Vector<string> unsetEnvironment) { ProcessHostProvider.validateEnvironment(environment, unsetEnvironment); }
+
+	class ExecResult failure(string command, string message) { return ExecResult(127, "", message, command); }
+
+	class bool validOutputs(CommandOutput stdout, CommandOutput stderr) {
+		if (stdout < COMMAND_OUTPUT_COLLECT || stdout > COMMAND_OUTPUT_SUPPRESS || stderr < COMMAND_OUTPUT_COLLECT || stderr > COMMAND_OUTPUT_SUPPRESS) { return false; }
+		if (stdout == COMMAND_OUTPUT_COMBINE) { return false; }
+		return stderr != COMMAND_OUTPUT_COMBINE || stdout == COMMAND_OUTPUT_COLLECT;
+	}
+
+	class string render(string executable, Vector<string> arguments) {
+		Vector<string> parts = [ShellWords.quote(executable)];
+		for argument in arguments {
+			parts.push(ShellWords.quote(argument));
+		}
+		return parts.join(" ");
+	}
+
+	class ExecResult run(string executable, Vector<string> arguments, string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, string stdinData = "", CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COLLECT, int executableDescriptor = -1, Vector<ChildDescriptorMapping> descriptorMappings = [], int workingDirectoryDescriptor = -1, bool foreground = false, ChildStdin stdinMode = CHILD_STDIN_NULL, Bytes? stdinBytes = null, bool check = false) {
+		if (executable == null || executable.isEmpty()) {
+			throw "executable cannot be empty";
+		}
+		if (executableDescriptor < -1) {
+			throw "executable descriptor cannot be negative";
+		}
+		if (workingDirectoryDescriptor < -1) {
+			throw "working directory descriptor cannot be negative";
+		}
+		ChildProcess.validateArguments(arguments);
+		if (descriptorMappings == null || descriptorMappings.length < 0) {
+			throw "child descriptor mappings must be a valid vector";
+		}
+		bool hasCwd = cwd != null && !cwd.isEmpty();
+		if (hasCwd && workingDirectoryDescriptor >= 0) {
+			throw "working directory path and descriptor cannot both be set";
+		}
+		if (timeoutMilliseconds < 0) {
+			throw "timeoutMilliseconds cannot be negative";
+		}
+		if (maxStdoutBytes < 0 || maxStderrBytes < 0 || maxStdoutBytes > 2147483646 || maxStderrBytes > 2147483646) {
+			throw "child capture limits are outside the supported range";
+		}
+		if (!ChildProcess.validOutputs(stdout, stderr)) {
+			throw "invalid child output mode combination";
+		}
+		bool hasStdinText = stdinData != null && !stdinData.isEmpty();
+		bool hasStdinBytes = stdinBytes != null;
+		if (hasStdinText && hasStdinBytes) {
+			throw "stdinData and stdinBytes cannot both be set";
+		}
+		bool hasStdinData = hasStdinText || hasStdinBytes;
+		if (stdinMode != CHILD_STDIN_NULL && stdinMode != CHILD_STDIN_INHERIT) {
+			throw "invalid child stdin mode";
+		}
+		if (hasStdinData && stdinMode == CHILD_STDIN_INHERIT) {
+			throw "stdinData cannot be combined with CHILD_STDIN_INHERIT";
+		}
+		if (foreground && !hasStdinData) { stdinMode = CHILD_STDIN_INHERIT; }
+		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
+		string command = ChildProcess.render(executable, arguments);
+		ExecResult result = ProcessHostProvider.run(command, executable, arguments, cwd, environment, unsetEnvironment, timeoutMilliseconds, maxStdoutBytes, maxStderrBytes, stdinData, stdout, stderr, executableDescriptor, descriptorMappings, workingDirectoryDescriptor, foreground, stdinMode, stdinBytes);
+		if (check) { result.check(); }
+		return result;
+	}
+}
+
+/* Runs a POSIX shell command line through /bin/sh -c. */
+class UnixShell {
+	public UnixShell() {}
+
+	class void logError(string message) { Console.error(message); }
+
+	public ExecResult run(string command, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COMBINE, bool logCommand = false, bool logFailure = true, bool throwOnFailure = false, string redactSubstring = "", string stdin = "", string cwd = "", Vector<string> env = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, bool foreground = false, Bytes? stdinBytes = null) {
+		if (command == null) { throw "shell command cannot be null"; }
+		string visible = ShellWords.redact(command, redactSubstring == null ? "" : redactSubstring);
+		if (logCommand) {
+			UnixShell.logError(f"LOG: {visible}");
+		}
+
+		ExecResult child = ChildProcess.failure(visible, "");
+		if (Platform.isWindows()) {
+			Vector<string> noUnsets = [];
+			ChildProcess.validateEnvironment(env, noUnsets);
+			child = ChildProcess.failure(visible, "UnixShell.run is unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run with an argument vector\n");
+		} else {
+			bool hasStdin = (stdin != null && !stdin.isEmpty()) || stdinBytes != null;
+			child = ChildProcess.run("/bin/sh", ["-c", command], cwd=cwd, environment=env, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, stdinData=stdin, stdout=stdout, stderr=stderr, foreground=foreground, stdinMode=hasStdin ? CHILD_STDIN_NULL : CHILD_STDIN_INHERIT, stdinBytes=stdinBytes);
+		}
+		var code = child.code;
+
+		if ((logFailure || throwOnFailure) && code != 0) {
+			UnixShell.logError(f"Command failed ({code}): {visible}");
+		}
+		if (throwOnFailure && code != 0) {
+			throw f"Command failed ({code}): {visible}";
+		}
+		ExecResult result = ExecResult(code, child.out, child.err, visible, child.capturedStdoutBytes, child.capturedStderrBytes);
+		result.outBytes = child.outBytes;
+		result.errBytes = child.errBytes;
+		result.timedOut = child.timedOut;
+		result.captureExceeded = child.captureExceeded;
+		result.captureFailed = child.captureFailed;
+		result.terminatingSignal = child.terminatingSignal;
+		return result;
+	}
+}
+
+/* Managed background child process. */
+class BackgroundProcess {
+	private int childPid;
+	private ProcessStatus? exitStatus;
+	private bool killOnDrop;
+
+	private BackgroundProcess(int childPid, bool killOnDrop) {
+		self.childPid = childPid;
+		self.exitStatus = null;
+		self.killOnDrop = killOnDrop;
+	}
+
+	class BackgroundProcess start(string executable, Vector<string> arguments = [], Vector<string> environment = [], Vector<string> unsetEnvironment = [], string cwd = "", CommandOutput stdout = COMMAND_OUTPUT_STREAM, CommandOutput stderr = COMMAND_OUTPUT_STREAM, ChildStdin stdinMode = CHILD_STDIN_INHERIT, bool killOnDrop = false) {
+		if (executable == null || executable.isEmpty()) {
+			throw "executable cannot be empty";
+		}
+		ChildProcess.validateArguments(arguments);
+		if ((stdout != COMMAND_OUTPUT_STREAM && stdout != COMMAND_OUTPUT_SUPPRESS) || (stderr != COMMAND_OUTPUT_STREAM && stderr != COMMAND_OUTPUT_SUPPRESS && stderr != COMMAND_OUTPUT_COMBINE)) {
+			throw "BackgroundProcess output must be STREAM, SUPPRESS, or COMBINE";
+		}
+		int childPid = ProcessHostProvider.startBackground(executable, arguments, environment, unsetEnvironment, cwd, stdout, stderr, stdinMode);
+		return BackgroundProcess(childPid, killOnDrop);
+	}
+
+	public int pid() { return self.childPid; }
+
+	public int code() {
+		ProcessStatus? st = self.exitStatus;
+		return st == null ? -1 : st.code();
+	}
+
+	private bool reap(bool blocking) {
+		if (self.exitStatus != null) { return true; }
+		int raw = 0;
+		if (!ProcessHostProvider.reapBackground(self.childPid, blocking, &raw)) { return false; }
+		if (!Platform.isWindows()) {
+			self.exitStatus = ProcessStatus(raw);
+		}
+		return true;
+	}
+
+	public bool running() {
+		if (Platform.isWindows()) { return false; }
+		return !self.reap(false);
+	}
+
+	public bool isRunning() { return self.running(); }
+
+	public ProcessStatus? tryWait() {
+		if (!Platform.isWindows()) { self.reap(false); }
+		return self.exitStatus;
+	}
+
+	public int wait() {
+		self.reap(true);
+		return self.code();
+	}
+
+	public bool waitUntil(long long deadline) {
+		while (self.running()) {
+			if (!MonotonicClock.before(deadline)) { return false; }
+			Timer.sleepMillis(10);
+		}
+		return true;
+	}
+
+	public void terminate() {
+		if (Platform.isWindows() || !self.running()) { return; }
+		ProcessHostProvider.signalBackground(self.childPid, 0);
+	}
+
+	public void kill() {
+		if (Platform.isWindows() || !self.running()) { return; }
+		ProcessHostProvider.signalBackground(self.childPid, 1);
+	}
+
+	public void stop(int graceMilliseconds = 2000) {
+		if (Platform.isWindows() || !self.running()) { return; }
+		ProcessHostProvider.signalBackground(self.childPid, 0);
+		if (self.waitUntil(MonotonicClock.deadlineAfter((long long)graceMilliseconds))) { return; }
+		ProcessHostProvider.signalBackground(self.childPid, 1);
+		self.reap(true);
+	}
+
+	public void __del__() {
+		if (!Platform.isWindows() && self.killOnDrop && self.exitStatus == null && self.childPid > 0) {
+			ProcessHostProvider.killAndReapBackground(self.childPid);
+		}
+	}
+}
