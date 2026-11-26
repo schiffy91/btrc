@@ -2,13 +2,14 @@
 
 The self-hosted compiler is only truly "self-hosting" if it can compile its OWN
 source and the result is stable: compiling the compiler with itself, then again
-with that output, must yield byte-identical C (a fixed point). This walks the
-three-stage bootstrap and asserts the fixed point:
+with that output, must yield byte-identical C units and normalized link plans
+(a fixed point). This walks the three-stage bootstrap in module-unit mode and
+asserts the fixed point:
 
-    btrcc1 = cc(  btrcpy(compiler source) )      # reference-built (stage 1): the suite's cached compiler
-    btrcc2 = cc( btrcc1(compiler source) )       # self-built     (stage 2)
-    btrcc3.c =   btrcc2(compiler source)         # self-built again (stage 3)
-    assert btrcc2.c == btrcc3.c                  # FIXED POINT
+    btrcc1 = cc(  btrcpy(compiler source) )          # reference-built (stage 1): the suite's cached compiler
+    btrcc2 = cc( btrcc1(compiler source --units) )   # self-built     (stage 2, parallel C units)
+    btrcc3   =   btrcc2(compiler source --units)     # self-built again (stage 3)
+    assert stage2 == stage3                          # FIXED POINT (primary C, normalized plan, all units)
 
 It also confirms the self-built compiler is functional (compiles a sample
 program to its golden output). Uses whatever C compiler `BTRC_CC` selects
@@ -17,7 +18,6 @@ program to its golden output). Uses whatever C compiler `BTRC_CC` selects
 
 from __future__ import annotations
 
-import filecmp
 import os
 import tempfile
 import unittest
@@ -25,9 +25,12 @@ import unittest
 from src.tests.btrc.bootstrap_harness import (
     EXE_SUFFIX,
     REPO,
+    assert_units_identical,
     compile_c,
+    compile_units,
     reference_built_compiler,
     run_btrcc,
+    run_btrcc_units,
     run_stage,
     snapshot_compiler_inputs,
 )
@@ -40,25 +43,22 @@ class TestBootstrap(unittest.TestCase):
         """Prove the fixed point, then exercise that same self-built compiler."""
         with tempfile.TemporaryDirectory(prefix="btrc-bootstrap-") as d:
             project_root, data_root, compiler_source = snapshot_compiler_inputs(d)
-            c2 = os.path.join(d, "btrcc2.c")
-            b2 = os.path.join(d, f"btrcc2{EXE_SUFFIX}")
-            c3 = os.path.join(d, "btrcc3.c")
+            prefix2 = os.path.join(d, "stage2", "btrcc")
+            b2 = os.path.join(d, "stage2", f"btrcc2{EXE_SUFFIX}")
+            prefix3 = os.path.join(d, "stage3", "btrcc")
 
             # Stage 1: reference compiler builds btrcc1.
             b1 = reference_built_compiler(project_root, data_root, compiler_source, d)
 
-            # Stage 2: btrcc1 compiles its OWN source -> btrcc2.
-            run_btrcc(b1, compiler_source, c2, data_root=data_root, workdir=project_root)
-            compile_c(c2, b2, workdir=project_root, compiler=True)
+            # Stage 2: btrcc1 compiles its OWN source -> parallel C units -> btrcc2.
+            c2, plan2 = run_btrcc_units(b1, compiler_source, prefix2, data_root=data_root, workdir=project_root)
+            compile_units(c2, plan2, b2, compiler=True)
 
             # Stage 3: btrcc2 compiles its OWN source again.
-            run_btrcc(b2, compiler_source, c3, data_root=data_root, workdir=project_root)
+            run_btrcc_units(b2, compiler_source, prefix3, data_root=data_root, workdir=project_root)
 
-            self.assertTrue(
-                filecmp.cmp(c2, c3, shallow=False),
-                "bootstrap not at a fixed point: btrcc2.c != btrcc3.c "
-                "(the self-built compiler does not reproduce itself)",
-            )
+            unit_count = assert_units_identical(prefix2, prefix3)
+            self.assertGreater(unit_count, 0)
 
             sample = os.path.join(REPO, "src", "tests", "classes", "InheritedOperatorOverload.btrc")
             prog_c = os.path.join(d, "sample.c")
