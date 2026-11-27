@@ -1,0 +1,2620 @@
+/* Stage 6: SPIR-V words for one entry point of an IRGpuModule.
+ *
+ * The emitter formats and decides nothing (docs/design/gpu-native.md, section
+ * 4). Every value of the IR becomes one SPIR-V result, every reference one
+ * OpAccessChain, every local slot one OpVariable and every structured region
+ * the merge and branch instructions of the same shape, with the labels the IR
+ * assigned.
+ *
+ * SpirvEmitter in src/compiler/python/backend/spirv_emitter.py is the same
+ * emitter, function for function; the two must produce identical words.
+ *
+ * Module order. The words are the header, then capabilities (in the order of
+ * `capabilityOrder`), the GLSL.std.450 import, the memory model, the entry
+ * point, its execution mode, names, decorations, then types, constants and
+ * global variables in creation order, then functions.
+ *
+ * Id allocation. One counter numbers ids from 1 in the order the emitter
+ * first needs them, which is this traversal and nothing else:
+ *
+ * 1. the GLSL.std.450 import;
+ * 2. each binding of `entry.resources` in list order (its types, then its
+ *    variable), the uniform block first when the entry names one that no
+ *    resource row carries;
+ * 3. each SharedMemory of `entry.shared` in order;
+ * 4. each stage input of `entry.inputs`, then each output of
+ *    `entry.outputs`, in order;
+ * 5. each helper of `entry.functions` in order, then the entry's function.
+ *    Within a function: its type, its id, its parameters, the entry label,
+ *    the locals in slot order, then the instructions in order. An instruction
+ *    allocates what it needs left to right: types and constants before the
+ *    result that uses them, a label when it is first named, a built-in input
+ *    variable when it is first read.
+ *
+ * A type, constant or variable is declared where it is first needed and is
+ * shared afterwards, so two runs over one module allocate the same ids. No
+ * statement here makes two allocating calls in one expression, so the order
+ * never depends on how arguments are evaluated.
+ *
+ * Types come in two families. A value in a function has a plain type: `bool`
+ * is OpTypeBool and structs and arrays carry no layout. Memory behind a
+ * binding has a layout type: every struct member has its Offset, every array
+ * its ArrayStride, every matrix member ColMajor and MatrixStride, all from
+ * the IR, and a `bool` is an 8-bit unsigned integer. A load or store through
+ * a binding converts between the two. */
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+
+import ../Model.btrc;
+import ./Shaders.btrc;
+
+enum SpirvOp {
+	SPIRV_OP_NAME = 5,
+	SPIRV_OP_EXT_INST_IMPORT = 11,
+	SPIRV_OP_EXT_INST = 12,
+	SPIRV_OP_MEMORY_MODEL = 14,
+	SPIRV_OP_ENTRY_POINT = 15,
+	SPIRV_OP_EXECUTION_MODE = 16,
+	SPIRV_OP_CAPABILITY = 17,
+	SPIRV_OP_TYPE_VOID = 19,
+	SPIRV_OP_TYPE_BOOL = 20,
+	SPIRV_OP_TYPE_INT = 21,
+	SPIRV_OP_TYPE_FLOAT = 22,
+	SPIRV_OP_TYPE_VECTOR = 23,
+	SPIRV_OP_TYPE_MATRIX = 24,
+	SPIRV_OP_TYPE_IMAGE = 25,
+	SPIRV_OP_TYPE_SAMPLER = 26,
+	SPIRV_OP_TYPE_SAMPLED_IMAGE = 27,
+	SPIRV_OP_TYPE_ARRAY = 28,
+	SPIRV_OP_TYPE_RUNTIME_ARRAY = 29,
+	SPIRV_OP_TYPE_STRUCT = 30,
+	SPIRV_OP_TYPE_POINTER = 32,
+	SPIRV_OP_TYPE_FUNCTION = 33,
+	SPIRV_OP_CONSTANT_TRUE = 41,
+	SPIRV_OP_CONSTANT_FALSE = 42,
+	SPIRV_OP_CONSTANT = 43,
+	SPIRV_OP_CONSTANT_COMPOSITE = 44,
+	SPIRV_OP_FUNCTION = 54,
+	SPIRV_OP_FUNCTION_PARAMETER = 55,
+	SPIRV_OP_FUNCTION_END = 56,
+	SPIRV_OP_FUNCTION_CALL = 57,
+	SPIRV_OP_VARIABLE = 59,
+	SPIRV_OP_LOAD = 61,
+	SPIRV_OP_STORE = 62,
+	SPIRV_OP_ACCESS_CHAIN = 65,
+	SPIRV_OP_DECORATE = 71,
+	SPIRV_OP_MEMBER_DECORATE = 72,
+	SPIRV_OP_VECTOR_SHUFFLE = 79,
+	SPIRV_OP_COMPOSITE_CONSTRUCT = 80,
+	SPIRV_OP_COMPOSITE_EXTRACT = 81,
+	SPIRV_OP_COMPOSITE_INSERT = 82,
+	SPIRV_OP_TRANSPOSE = 84,
+	SPIRV_OP_SAMPLED_IMAGE = 86,
+	SPIRV_OP_IMAGE_SAMPLE_IMPLICIT_LOD = 87,
+	SPIRV_OP_IMAGE_SAMPLE_EXPLICIT_LOD = 88,
+	SPIRV_OP_IMAGE_FETCH = 95,
+	SPIRV_OP_IMAGE_READ = 98,
+	SPIRV_OP_IMAGE_WRITE = 99,
+	SPIRV_OP_IMAGE = 100,
+	SPIRV_OP_IMAGE_QUERY_SIZE_LOD = 103,
+	SPIRV_OP_IMAGE_QUERY_SIZE = 104,
+	SPIRV_OP_CONVERT_F_TO_U = 109,
+	SPIRV_OP_CONVERT_F_TO_S = 110,
+	SPIRV_OP_CONVERT_S_TO_F = 111,
+	SPIRV_OP_CONVERT_U_TO_F = 112,
+	SPIRV_OP_U_CONVERT = 113,
+	SPIRV_OP_S_CONVERT = 114,
+	SPIRV_OP_F_CONVERT = 115,
+	SPIRV_OP_BITCAST = 124,
+	SPIRV_OP_S_NEGATE = 126,
+	SPIRV_OP_F_NEGATE = 127,
+	SPIRV_OP_I_ADD = 128,
+	SPIRV_OP_F_ADD = 129,
+	SPIRV_OP_I_SUB = 130,
+	SPIRV_OP_F_SUB = 131,
+	SPIRV_OP_I_MUL = 132,
+	SPIRV_OP_F_MUL = 133,
+	SPIRV_OP_U_DIV = 134,
+	SPIRV_OP_S_DIV = 135,
+	SPIRV_OP_F_DIV = 136,
+	SPIRV_OP_U_MOD = 137,
+	SPIRV_OP_S_REM = 138,
+	SPIRV_OP_F_REM = 140,
+	SPIRV_OP_MATRIX_TIMES_SCALAR = 143,
+	SPIRV_OP_VECTOR_TIMES_MATRIX = 144,
+	SPIRV_OP_MATRIX_TIMES_VECTOR = 145,
+	SPIRV_OP_MATRIX_TIMES_MATRIX = 146,
+	SPIRV_OP_DOT = 148,
+	SPIRV_OP_ANY = 154,
+	SPIRV_OP_ALL = 155,
+	SPIRV_OP_IS_NAN = 156,
+	SPIRV_OP_IS_INF = 157,
+	SPIRV_OP_LOGICAL_EQUAL = 164,
+	SPIRV_OP_LOGICAL_NOT_EQUAL = 165,
+	SPIRV_OP_LOGICAL_OR = 166,
+	SPIRV_OP_LOGICAL_AND = 167,
+	SPIRV_OP_LOGICAL_NOT = 168,
+	SPIRV_OP_SELECT = 169,
+	SPIRV_OP_I_EQUAL = 170,
+	SPIRV_OP_I_NOT_EQUAL = 171,
+	SPIRV_OP_U_GREATER_THAN = 172,
+	SPIRV_OP_S_GREATER_THAN = 173,
+	SPIRV_OP_U_GREATER_THAN_EQUAL = 174,
+	SPIRV_OP_S_GREATER_THAN_EQUAL = 175,
+	SPIRV_OP_U_LESS_THAN = 176,
+	SPIRV_OP_S_LESS_THAN = 177,
+	SPIRV_OP_U_LESS_THAN_EQUAL = 178,
+	SPIRV_OP_S_LESS_THAN_EQUAL = 179,
+	SPIRV_OP_F_ORD_EQUAL = 180,
+	SPIRV_OP_F_UNORD_NOT_EQUAL = 183,
+	SPIRV_OP_F_ORD_LESS_THAN = 184,
+	SPIRV_OP_F_ORD_GREATER_THAN = 186,
+	SPIRV_OP_F_ORD_LESS_THAN_EQUAL = 188,
+	SPIRV_OP_F_ORD_GREATER_THAN_EQUAL = 190,
+	SPIRV_OP_SHIFT_RIGHT_LOGICAL = 194,
+	SPIRV_OP_SHIFT_RIGHT_ARITHMETIC = 195,
+	SPIRV_OP_SHIFT_LEFT_LOGICAL = 196,
+	SPIRV_OP_BITWISE_OR = 197,
+	SPIRV_OP_BITWISE_XOR = 198,
+	SPIRV_OP_BITWISE_AND = 199,
+	SPIRV_OP_NOT = 200,
+	SPIRV_OP_BIT_REVERSE = 204,
+	SPIRV_OP_BIT_COUNT = 205,
+	SPIRV_OP_CONTROL_BARRIER = 224,
+	SPIRV_OP_ATOMIC_LOAD = 227,
+	SPIRV_OP_ATOMIC_STORE = 228,
+	SPIRV_OP_ATOMIC_EXCHANGE = 229,
+	SPIRV_OP_ATOMIC_I_ADD = 234,
+	SPIRV_OP_ATOMIC_I_SUB = 235,
+	SPIRV_OP_ATOMIC_S_MIN = 236,
+	SPIRV_OP_ATOMIC_U_MIN = 237,
+	SPIRV_OP_ATOMIC_S_MAX = 238,
+	SPIRV_OP_ATOMIC_U_MAX = 239,
+	SPIRV_OP_ATOMIC_AND = 240,
+	SPIRV_OP_ATOMIC_OR = 241,
+	SPIRV_OP_ATOMIC_XOR = 242,
+	SPIRV_OP_LOOP_MERGE = 246,
+	SPIRV_OP_SELECTION_MERGE = 247,
+	SPIRV_OP_LABEL = 248,
+	SPIRV_OP_BRANCH = 249,
+	SPIRV_OP_BRANCH_CONDITIONAL = 250,
+	SPIRV_OP_SWITCH = 251,
+	SPIRV_OP_KILL = 252,
+	SPIRV_OP_RETURN = 253,
+	SPIRV_OP_RETURN_VALUE = 254,
+	SPIRV_OP_UNREACHABLE = 255,
+	SPIRV_OP_COPY_LOGICAL = 400,
+};
+
+enum SpirvDecoration {
+	SPIRV_DECORATION_BLOCK = 2,
+	SPIRV_DECORATION_COL_MAJOR = 5,
+	SPIRV_DECORATION_ARRAY_STRIDE = 6,
+	SPIRV_DECORATION_MATRIX_STRIDE = 7,
+	SPIRV_DECORATION_BUILT_IN = 11,
+	SPIRV_DECORATION_FLAT = 14,
+	SPIRV_DECORATION_NON_WRITABLE = 24,
+	SPIRV_DECORATION_NON_READABLE = 25,
+	SPIRV_DECORATION_LOCATION = 30,
+	SPIRV_DECORATION_BINDING = 33,
+	SPIRV_DECORATION_DESCRIPTOR_SET = 34,
+	SPIRV_DECORATION_OFFSET = 35,
+	SPIRV_DECORATION_NO_CONTRACTION = 42,
+};
+
+enum SpirvBuiltIn {
+	SPIRV_BUILT_IN_POSITION = 0,
+	SPIRV_BUILT_IN_FRAG_COORD = 15,
+	SPIRV_BUILT_IN_WORKGROUP_ID = 26,
+	SPIRV_BUILT_IN_LOCAL_INVOCATION_ID = 27,
+	SPIRV_BUILT_IN_GLOBAL_INVOCATION_ID = 28,
+	SPIRV_BUILT_IN_VERTEX_INDEX = 42,
+	SPIRV_BUILT_IN_INSTANCE_INDEX = 43,
+};
+
+enum SpirvStorage {
+	SPIRV_STORAGE_UNIFORM_CONSTANT = 0,
+	SPIRV_STORAGE_INPUT = 1,
+	SPIRV_STORAGE_OUTPUT = 3,
+	SPIRV_STORAGE_WORKGROUP = 4,
+	SPIRV_STORAGE_FUNCTION = 7,
+	SPIRV_STORAGE_STORAGE_BUFFER = 12,
+};
+
+enum SpirvExecution {
+	SPIRV_MODEL_VERTEX = 0,
+	SPIRV_MODEL_FRAGMENT = 4,
+	SPIRV_MODEL_COMPUTE = 5,
+	SPIRV_MODE_ORIGIN_UPPER_LEFT = 7,
+	SPIRV_MODE_LOCAL_SIZE = 17,
+};
+
+enum SpirvCapability {
+	SPIRV_CAPABILITY_SHADER = 1,
+	SPIRV_CAPABILITY_FLOAT16 = 9,
+	SPIRV_CAPABILITY_INT64 = 11,
+	SPIRV_CAPABILITY_INT16 = 22,
+	SPIRV_CAPABILITY_INT8 = 39,
+	SPIRV_CAPABILITY_STORAGE_IMAGE_EXTENDED_FORMATS = 49,
+	SPIRV_CAPABILITY_IMAGE_QUERY = 50,
+	SPIRV_CAPABILITY_STORAGE_IMAGE_WRITE_WITHOUT_FORMAT = 56,
+	SPIRV_CAPABILITY_STORAGE_BUFFER_16BIT_ACCESS = 4433,
+	SPIRV_CAPABILITY_STORAGE_BUFFER_8BIT_ACCESS = 4448,
+};
+
+/* Image dimensions and operands; the Device and Workgroup scopes of
+ * OpControlBarrier and the atomics; and the AcquireRelease | WorkgroupMemory
+ * semantics of a workgroup barrier. */
+enum SpirvOperand {
+	SPIRV_DIM_2D = 1,
+	SPIRV_DIM_3D = 2,
+	SPIRV_IMAGE_OPERAND_LOD = 2,
+	SPIRV_SCOPE_DEVICE = 1,
+	SPIRV_SCOPE_WORKGROUP = 2,
+	SPIRV_SEMANTICS_NONE = 0,
+	SPIRV_SEMANTICS_WORKGROUP_BARRIER = 264,
+};
+
+/* Region kinds of the open-region stack. */
+enum SpirvRegion {
+	SPIRV_REGION_IF = 1,
+	SPIRV_REGION_LOOP = 2,
+	SPIRV_REGION_SWITCH = 3,
+};
+
+class GpuSpirvEmitter {
+	private IRGpuModule module;
+	private IRGpuEntry entry;
+	private unsigned int nextId;
+	private unsigned int glsl;
+	private Vector<int> capabilities;
+	/* The order capabilities are declared in, whatever order they were needed in. */
+	private Vector<int> capabilityOrder;
+	private Vector<unsigned int> names;
+	private Vector<unsigned int> decorations;
+	private Vector<unsigned int> globals;
+	private Vector<unsigned int> functions;
+	private Vector<unsigned int> interfaceVariables;
+	/* Every type, constant and pointer declared so far, by its key. */
+	private Map<string, unsigned int> ids;
+	private Map<string, IRGpuStruct> structs;
+	private unsigned int uniformVariable;
+	private string uniformStruct;
+	private Map<int, unsigned int> resourceVariables;
+	private Map<int, IRGpuResource> resources;
+	private Vector<unsigned int> sharedVariables;
+	private Vector<unsigned int> inputVariables;
+	private Vector<unsigned int> outputVariables;
+	private Map<string, unsigned int> builtInVariables;
+	private Map<int, unsigned int> functionIds;
+	private unsigned int entryFunctionId;
+	/* The function being emitted. */
+	private IRGpuFunction current;
+	private bool isEntry;
+	private Vector<unsigned int> body;
+	private Vector<unsigned int> values;
+	private Vector<IRGpuType> valueTypes;
+	private Vector<int> valueStorage;
+	private Vector<unsigned int> labels;
+	private Vector<unsigned int> locals;
+	private Vector<unsigned int> parameters;
+	private bool terminated;
+	private Vector<int> regionKinds;
+	private Vector<unsigned int> regionMerges;
+	private Vector<unsigned int> regionOthers;
+	private Vector<unsigned int> regionHeaders;
+	private Vector<int> regionReach;
+	/* The built-in spelling being interpreted and the reading position. */
+	private string template;
+	private int cursor;
+	private IRGpuType voidType;
+	/* GLSL.std.450 extended instructions a built-in spelling may name. */
+	private Vector<string> glslNames;
+	private Vector<int> glslNumbers;
+	/* Core instructions a built-in spelling may name. */
+	private Vector<string> coreNames;
+	private Vector<int> coreNumbers;
+	/* The SPIR-V column of the built-in functions of src/language/gpu.toml,
+	 * in that file's spelling grammar: function, operand class, spelling.
+	 * `GLSL.<Name>` is an extended instruction, `Op<Name>` a core one, `$n`
+	 * an argument, a number a constant of the result type; a bare name takes
+	 * the arguments in order. Operand classes: f fv i iv u uv m, or default. */
+	private Vector<string> builtinSpellings;
+	/* The two BFloat16 conversions of src/language/gpu.toml, one step per
+	 * entry: "NAME = OPERATION OPERANDS" on 32-bit unsigned words, `value`
+	 * the input and `result` the output. */
+	private Vector<string> bfloat16ToFloat;
+	private Vector<string> bfloat16FromFloat;
+	/* Storage image formats: the BtrcGpuFormat value, then the SPIR-V
+	 * ImageFormat (0 is Unknown), as in the `spirv` column of gpu.toml. */
+	private Vector<int> imageFormats;
+	/* ImageFormat values every Vulkan device supports for storage images;
+	 * the others need StorageImageExtendedFormats. */
+	private Vector<int> baseImageFormats;
+
+	public GpuSpirvEmitter() {
+		self.module = IRGpuModule();
+		self.entry = IRGpuEntry("", IRGPU_STAGE_COMPUTE);
+		self.nextId = 1u;
+		self.glsl = 0u;
+		self.capabilities = [];
+		self.capabilityOrder = [1, 9, 11, 22, 39, 49, 50, 56, 4433, 4448];
+		self.names = [];
+		self.decorations = [];
+		self.globals = [];
+		self.functions = [];
+		self.interfaceVariables = [];
+		self.ids = {};
+		self.structs = {};
+		self.uniformVariable = 0u;
+		self.uniformStruct = "";
+		self.resourceVariables = {};
+		self.resources = {};
+		self.sharedVariables = [];
+		self.inputVariables = [];
+		self.outputVariables = [];
+		self.builtInVariables = {};
+		self.functionIds = {};
+		self.entryFunctionId = 0u;
+		self.voidType = IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE);
+		self.current = IRGpuFunction("", self.voidType);
+		self.isEntry = false;
+		self.body = [];
+		self.values = [];
+		self.valueTypes = [];
+		self.valueStorage = [];
+		self.labels = [];
+		self.locals = [];
+		self.parameters = [];
+		self.terminated = false;
+		self.regionKinds = [];
+		self.regionMerges = [];
+		self.regionOthers = [];
+		self.regionHeaders = [];
+		self.regionReach = [];
+		self.template = "";
+		self.cursor = 0;
+		self.glslNames = [
+			"Round", "RoundEven", "Trunc", "FAbs", "SAbs", "FSign", "SSign", "Floor", "Ceil", "Fract", "Sin", "Cos",
+			"Tan", "Asin", "Acos", "Atan", "Sinh", "Cosh", "Tanh", "Atan2", "Pow", "Exp", "Log", "Exp2", "Log2",
+			"Sqrt", "InverseSqrt", "Determinant", "FMin", "UMin", "SMin", "FMax", "UMax", "SMax", "FClamp", "UClamp",
+			"SClamp", "FMix", "Step", "SmoothStep", "Fma", "Length", "Distance", "Cross", "Normalize", "Reflect"
+		];
+		self.glslNumbers = [
+			1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 25, 26, 27, 28, 29, 30, 31, 32, 33, 37,
+			38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 66, 67, 68, 69, 71
+		];
+		self.coreNames = [
+			"OpFAdd", "OpFSub", "OpFMul", "OpFDiv", "OpDot", "OpIsNan", "OpIsInf", "OpBitCount", "OpBitReverse",
+			"OpTranspose"
+		];
+		self.coreNumbers = [129, 131, 133, 136, 148, 156, 157, 205, 204, 84];
+		self.builtinSpellings = [
+			"abs", "default", "GLSL.SAbs",
+			"abs", "f", "GLSL.FAbs",
+			"abs", "fv", "GLSL.FAbs",
+			"abs", "u", "$0",
+			"abs", "uv", "$0",
+			"min", "default", "GLSL.SMin",
+			"min", "f", "GLSL.FMin",
+			"min", "fv", "GLSL.FMin",
+			"min", "u", "GLSL.UMin",
+			"min", "uv", "GLSL.UMin",
+			"max", "default", "GLSL.SMax",
+			"max", "f", "GLSL.FMax",
+			"max", "fv", "GLSL.FMax",
+			"max", "u", "GLSL.UMax",
+			"max", "uv", "GLSL.UMax",
+			"clamp", "default", "GLSL.SClamp",
+			"clamp", "f", "GLSL.FClamp",
+			"clamp", "fv", "GLSL.FClamp",
+			"clamp", "u", "GLSL.UClamp",
+			"clamp", "uv", "GLSL.UClamp",
+			"sign", "default", "GLSL.FSign",
+			"sign", "i", "GLSL.SSign",
+			"sign", "iv", "GLSL.SSign",
+			"floor", "default", "GLSL.Floor",
+			"ceil", "default", "GLSL.Ceil",
+			"round", "default", "OpFMul(GLSL.FSign($0), GLSL.Floor(OpFAdd(GLSL.FAbs($0), 0.5)))",
+			"trunc", "default", "GLSL.Trunc",
+			"fract", "default", "GLSL.Fract",
+			"sqrt", "default", "GLSL.Sqrt",
+			"inverseSqrt", "default", "GLSL.InverseSqrt",
+			"exp", "default", "GLSL.Exp",
+			"exp2", "default", "GLSL.Exp2",
+			"log", "default", "GLSL.Log",
+			"log2", "default", "GLSL.Log2",
+			"pow", "default", "GLSL.Pow",
+			"sin", "default", "GLSL.Sin",
+			"cos", "default", "GLSL.Cos",
+			"tan", "default", "GLSL.Tan",
+			"asin", "default", "GLSL.Asin",
+			"acos", "default", "GLSL.Acos",
+			"atan", "default", "GLSL.Atan",
+			"atan2", "default", "GLSL.Atan2",
+			"sinh", "default", "GLSL.Sinh",
+			"cosh", "default", "GLSL.Cosh",
+			"tanh", "default", "GLSL.Tanh",
+			"saturate", "default", "GLSL.FClamp($0, 0.0, 1.0)",
+			"mix", "default", "OpFAdd($0, OpFMul(OpFSub($1, $0), $2))",
+			"step", "default", "GLSL.Step",
+			"smoothstep", "default", "GLSL.SmoothStep",
+			"fma", "default", "GLSL.Fma",
+			"dot", "default", "OpDot",
+			"dot", "f", "OpFMul($0, $1)",
+			"cross", "default", "GLSL.Cross",
+			"length", "default", "GLSL.Length",
+			"length", "f", "GLSL.FAbs",
+			"distance", "default", "GLSL.Distance",
+			"distance", "f", "GLSL.FAbs(OpFSub($0, $1))",
+			"normalize", "default", "GLSL.Normalize",
+			"normalize", "f", "GLSL.FSign",
+			"reflect", "default", "GLSL.Reflect",
+			"reflect", "f", "OpFSub($0, OpFMul(OpFMul(OpFMul(2.0, $1), $1), $0))",
+			"isNan", "default", "OpIsNan",
+			"isInf", "default", "OpIsInf",
+			"countOneBits", "default", "OpBitCount",
+			"reverseBits", "default", "OpBitReverse",
+			"transpose", "default", "OpTranspose",
+			"determinant", "default", "GLSL.Determinant"
+		];
+		self.bfloat16ToFloat = [
+			"wide = zero_extend value",
+			"bits = shift_left wide 16",
+			"result = bitcast_float bits"
+		];
+		self.bfloat16FromFloat = [
+			"bits = bitcast_uint value",
+			"high = shift_right bits 16",
+			"tie = and high 1",
+			"bias = add tie 32767",
+			"rounded = add bits bias",
+			"nearest = shift_right rounded 16",
+			"quiet = or high 64",
+			"is_nan = is_nan value",
+			"result = select is_nan quiet nearest"
+		];
+		self.imageFormats = [
+			1, 15, 2, 13, 3, 4, 5, 0, 7, 11, 8, 38, 9, 9, 10, 7, 11, 2, 12, 33, 13, 24, 14, 3, 15, 6, 16, 1
+		];
+		self.baseImageFormats = [1, 2, 3, 4, 5, 21, 22, 23, 24, 30, 31, 32, 33];
+	}
+
+	public Vector<unsigned int> emit(IRGpuModule module, IRGpuEntry entry) {
+		self.module = module;
+		self.entry = entry;
+		for declared in module.structs {
+			self.structs.put(declared.name, declared);
+		}
+		self.require(SPIRV_CAPABILITY_SHADER);
+		self.glsl = self.newId();
+		self.declareBindings();
+		self.declareShared();
+		self.declareStageInterface();
+		for index in entry.functions {
+			if (index != entry.functionIndex) { self.emitFunction(index, false); }
+		}
+		self.emitFunction(entry.functionIndex, true);
+		return self.assemble();
+	}
+
+	/* Module assembly */
+
+	private Vector<unsigned int> assemble() {
+		Vector<unsigned int> words = [0x07230203u, 0x00010500u, 0u, self.nextId, 0u];
+		for capability in self.capabilityOrder {
+			if (self.capabilities.contains(capability)) {
+				self.instruction(words, SPIRV_OP_CAPABILITY, [(unsigned int)capability]);
+			}
+		}
+		Vector<unsigned int> imported = [self.glsl];
+		self.appendWords(imported, self.stringWords("GLSL.std.450"));
+		self.instruction(words, SPIRV_OP_EXT_INST_IMPORT, imported);
+		self.instruction(words, SPIRV_OP_MEMORY_MODEL, [0u, 1u]);
+		Vector<unsigned int> entryPoint = [(unsigned int)self.executionModel(), self.entryFunctionId];
+		self.appendWords(entryPoint, self.stringWords(self.entry.symbol));
+		self.appendWords(entryPoint, self.interfaceVariables);
+		self.instruction(words, SPIRV_OP_ENTRY_POINT, entryPoint);
+		if (self.entry.stage == IRGPU_STAGE_COMPUTE) {
+			Vector<unsigned int> mode = [
+				self.entryFunctionId, (unsigned int)SPIRV_MODE_LOCAL_SIZE, (unsigned int)self.entry.workgroupX,
+				(unsigned int)self.entry.workgroupY, (unsigned int)self.entry.workgroupZ
+			];
+			self.instruction(words, SPIRV_OP_EXECUTION_MODE, mode);
+		}
+		if (self.entry.stage == IRGPU_STAGE_PIXEL) {
+			Vector<unsigned int> mode = [self.entryFunctionId, (unsigned int)SPIRV_MODE_ORIGIN_UPPER_LEFT];
+			self.instruction(words, SPIRV_OP_EXECUTION_MODE, mode);
+		}
+		self.appendWords(words, self.names);
+		self.appendWords(words, self.decorations);
+		self.appendWords(words, self.globals);
+		self.appendWords(words, self.functions);
+		return words;
+	}
+
+	private int executionModel() {
+		if (self.entry.stage == IRGPU_STAGE_VERTEX) { return SPIRV_MODEL_VERTEX; }
+		if (self.entry.stage == IRGPU_STAGE_PIXEL) { return SPIRV_MODEL_FRAGMENT; }
+		return SPIRV_MODEL_COMPUTE;
+	}
+
+	private void fail(string message) { GpuShaderEmitters.internalError("SPIR-V emitter: " + self.entry.name + ": " + message); }
+
+	private unsigned int newId() {
+		unsigned int result = self.nextId;
+		self.nextId = self.nextId + 1u;
+		return result;
+	}
+
+	private void require(int capability) {
+		if (!self.capabilities.contains(capability)) { self.capabilities.push(capability); }
+	}
+
+	private void appendWords(Vector<unsigned int> words, Vector<unsigned int> more) {
+		for word in more {
+			words.push(word);
+		}
+	}
+
+	private void instruction(Vector<unsigned int> words, int opcode, Vector<unsigned int> operands) {
+		words.push((((unsigned int)operands.length + 1u) << 16) | (unsigned int)opcode);
+		self.appendWords(words, operands);
+	}
+
+	/* The literal string encoding: UTF-8 bytes, a NUL, zero padding, four
+	 * bytes to a word with the first byte lowest. */
+	private Vector<unsigned int> stringWords(string text) {
+		Vector<unsigned int> words = [];
+		unsigned int word = 0u;
+		int shift = 0;
+		int index = 0;
+		while (index < text.length) {
+			unsigned int octet = (unsigned int)(unsigned char)text[index];
+			word = word | (octet << shift);
+			shift = shift + 8;
+			if (shift == 32) {
+				words.push(word);
+				word = 0u;
+				shift = 0;
+			}
+			index = index + 1;
+		}
+		words.push(word);
+		return words;
+	}
+
+	private void name(unsigned int target, string text) {
+		Vector<unsigned int> operands = [target];
+		self.appendWords(operands, self.stringWords(text));
+		self.instruction(self.names, SPIRV_OP_NAME, operands);
+	}
+
+	private void decorate(unsigned int target, int decoration, Vector<unsigned int> operands) {
+		Vector<unsigned int> all = [target, (unsigned int)decoration];
+		self.appendWords(all, operands);
+		self.instruction(self.decorations, SPIRV_OP_DECORATE, all);
+	}
+
+	private void decorateMember(unsigned int target, int member, int decoration, Vector<unsigned int> operands) {
+		Vector<unsigned int> all = [target, (unsigned int)member, (unsigned int)decoration];
+		self.appendWords(all, operands);
+		self.instruction(self.decorations, SPIRV_OP_MEMBER_DECORATE, all);
+	}
+
+	/* Type model helpers */
+
+	private string scalarName(int scalar) {
+		if (scalar == IRGPU_SCALAR_BOOL) { return "bool"; }
+		if (scalar == IRGPU_SCALAR_UINT8) { return "u8"; }
+		if (scalar == IRGPU_SCALAR_INT) { return "i32"; }
+		if (scalar == IRGPU_SCALAR_UINT) { return "u32"; }
+		if (scalar == IRGPU_SCALAR_INT64) { return "i64"; }
+		if (scalar == IRGPU_SCALAR_UINT64) { return "u64"; }
+		if (scalar == IRGPU_SCALAR_FLOAT) { return "f32"; }
+		if (scalar == IRGPU_SCALAR_FLOAT16) { return "f16"; }
+		if (scalar == IRGPU_SCALAR_BFLOAT16) { return "bf16"; }
+		return "none";
+	}
+
+	private string typeKey(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_SCALAR) { return self.scalarName(type.scalar); }
+		if (type.kind == IRGPU_TYPE_VECTOR) {
+			return self.scalarName(type.scalar) + "x" + Strings.fromInt(type.rows);
+		}
+		if (type.kind == IRGPU_TYPE_MATRIX) {
+			return self.scalarName(type.scalar) + "x" + Strings.fromInt(type.columns) + "x" + Strings.fromInt(type.rows);
+		}
+		if (type.kind == IRGPU_TYPE_ARRAY) {
+			return "[" + self.typeKey(self.element(type)) + ";" + Strings.fromInt(type.length) + "]";
+		}
+		if (type.kind == IRGPU_TYPE_STRUCT) { return "struct." + type.structName; }
+		if (type.kind == IRGPU_TYPE_ATOMIC) { return "atomic." + self.scalarName(type.scalar); }
+		return "void";
+	}
+
+	private IRGpuType scalarOf(int scalar) { return IRGpuType(IRGPU_TYPE_SCALAR, scalar); }
+
+	private IRGpuType vectorOf(int scalar, int rows) {
+		IRGpuType type = IRGpuType(IRGPU_TYPE_VECTOR, scalar);
+		type.rows = rows;
+		return type;
+	}
+
+	private IRGpuType arrayOf(IRGpuType element, int length) {
+		IRGpuType type = IRGpuType(IRGPU_TYPE_ARRAY, IRGPU_SCALAR_NONE);
+		type.element = element;
+		type.length = length;
+		return type;
+	}
+
+	private IRGpuType structOf(string name) {
+		IRGpuType type = IRGpuType(IRGPU_TYPE_STRUCT, IRGPU_SCALAR_NONE);
+		type.structName = name;
+		return type;
+	}
+
+	/* `type` with another component type: a scalar or a vector. */
+	private IRGpuType withScalar(IRGpuType type, int scalar) {
+		if (type.kind == IRGPU_TYPE_VECTOR) { return self.vectorOf(scalar, type.rows); }
+		return self.scalarOf(scalar);
+	}
+
+	/* What one index step into `type` yields. */
+	private IRGpuType element(IRGpuType type) {
+		IRGpuType? inner = type.element;
+		if (type.kind == IRGPU_TYPE_ARRAY && inner != null) { return inner; }
+		if (type.kind == IRGPU_TYPE_VECTOR) { return self.scalarOf(type.scalar); }
+		if (type.kind == IRGPU_TYPE_MATRIX) { return self.vectorOf(type.scalar, type.rows); }
+		self.fail("type " + self.typeKey(type) + " has no elements");
+		return type;
+	}
+
+	private IRGpuStruct findStruct(string name) {
+		if (!self.structs.has(name)) { self.fail("struct " + name + " is not in the module"); }
+		return self.structs.get(name);
+	}
+
+	private bool isFloat(int scalar) { return scalar == IRGPU_SCALAR_FLOAT || scalar == IRGPU_SCALAR_FLOAT16; }
+
+	private bool isSigned(int scalar) { return scalar == IRGPU_SCALAR_INT || scalar == IRGPU_SCALAR_INT64; }
+
+	private bool isBool(int scalar) { return scalar == IRGPU_SCALAR_BOOL; }
+
+	private int width(int scalar) {
+		if (scalar == IRGPU_SCALAR_BOOL || scalar == IRGPU_SCALAR_UINT8) { return 8; }
+		if (scalar == IRGPU_SCALAR_FLOAT16 || scalar == IRGPU_SCALAR_BFLOAT16) { return 16; }
+		if (scalar == IRGPU_SCALAR_INT64 || scalar == IRGPU_SCALAR_UINT64) { return 64; }
+		return 32;
+	}
+
+	/* The byte size section 2.6 gives `type`: its ArrayStride as an array
+	 * element and its MatrixStride as a matrix column. */
+	private int sizeOf(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_SCALAR || type.kind == IRGPU_TYPE_ATOMIC) { return self.width(type.scalar) / 8; }
+		if (type.kind == IRGPU_TYPE_VECTOR) {
+			int component = self.width(type.scalar) / 8;
+			if (type.rows == 2) { return 2 * component; }
+			return 4 * component;
+		}
+		if (type.kind == IRGPU_TYPE_MATRIX) {
+			return type.columns * self.sizeOf(self.vectorOf(type.scalar, type.rows));
+		}
+		if (type.kind == IRGPU_TYPE_ARRAY) { return type.length * self.sizeOf(self.element(type)); }
+		if (type.kind == IRGPU_TYPE_STRUCT) { return self.findStruct(type.structName).size; }
+		return 0;
+	}
+
+	/* Whether the plain and the layout type of `type` are one type. */
+	private bool sameRepresentation(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_SCALAR) { return !self.isBool(type.scalar); }
+		return type.kind == IRGPU_TYPE_VECTOR || type.kind == IRGPU_TYPE_MATRIX || type.kind == IRGPU_TYPE_ATOMIC;
+	}
+
+	private bool containsBool(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_SCALAR) { return self.isBool(type.scalar); }
+		if (type.kind == IRGPU_TYPE_ARRAY) { return self.containsBool(self.element(type)); }
+		if (type.kind == IRGPU_TYPE_STRUCT) {
+			for field in self.findStruct(type.structName).fields {
+				if (self.containsBool(field.type)) { return true; }
+			}
+		}
+		return false;
+	}
+
+	/* The column stride of a matrix or of an array of matrices, else 0. */
+	private int matrixStride(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_MATRIX) { return self.sizeOf(self.vectorOf(type.scalar, type.rows)); }
+		if (type.kind == IRGPU_TYPE_ARRAY) { return self.matrixStride(self.element(type)); }
+		return 0;
+	}
+
+	/* Type declarations */
+
+	/* Declares a type whose result id is its first word. */
+	private unsigned int declare(string key, int opcode, Vector<unsigned int> operands) {
+		unsigned int result = self.newId();
+		Vector<unsigned int> all = [result];
+		self.appendWords(all, operands);
+		self.instruction(self.globals, opcode, all);
+		self.ids.put(key, result);
+		return result;
+	}
+
+	private unsigned int voidTypeId() {
+		if (self.ids.has("t:void")) { return self.ids.get("t:void"); }
+		return self.declare("t:void", SPIRV_OP_TYPE_VOID, []);
+	}
+
+	private unsigned int boolType() {
+		if (self.ids.has("t:bool")) { return self.ids.get("t:bool"); }
+		return self.declare("t:bool", SPIRV_OP_TYPE_BOOL, []);
+	}
+
+	private unsigned int intType(int width, bool isSigned) {
+		string key = "t:u" + Strings.fromInt(width);
+		if (isSigned) { key = "t:i" + Strings.fromInt(width); }
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		if (width == 8) { self.require(SPIRV_CAPABILITY_INT8); }
+		if (width == 16) { self.require(SPIRV_CAPABILITY_INT16); }
+		if (width == 64) { self.require(SPIRV_CAPABILITY_INT64); }
+		unsigned int signedness = 0u;
+		if (isSigned) { signedness = 1u; }
+		return self.declare(key, SPIRV_OP_TYPE_INT, [(unsigned int)width, signedness]);
+	}
+
+	private unsigned int floatType(int width) {
+		string key = "t:f" + Strings.fromInt(width);
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		if (width == 16) { self.require(SPIRV_CAPABILITY_FLOAT16); }
+		return self.declare(key, SPIRV_OP_TYPE_FLOAT, [(unsigned int)width]);
+	}
+
+	private unsigned int scalarType(int scalar) {
+		if (scalar == IRGPU_SCALAR_NONE) { self.fail("a type has no scalar"); }
+		if (self.isBool(scalar)) { return self.boolType(); }
+		if (self.isFloat(scalar)) { return self.floatType(self.width(scalar)); }
+		return self.intType(self.width(scalar), self.isSigned(scalar));
+	}
+
+	/* The type of a value of `type` inside a function. */
+	private unsigned int plainType(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_VOID) { return self.voidTypeId(); }
+		if (type.kind == IRGPU_TYPE_SCALAR || type.kind == IRGPU_TYPE_ATOMIC) { return self.scalarType(type.scalar); }
+		string key = "t:" + self.typeKey(type);
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		if (type.kind == IRGPU_TYPE_VECTOR) {
+			unsigned int component = self.scalarType(type.scalar);
+			return self.declare(key, SPIRV_OP_TYPE_VECTOR, [component, (unsigned int)type.rows]);
+		}
+		if (type.kind == IRGPU_TYPE_MATRIX) {
+			unsigned int column = self.plainType(self.vectorOf(type.scalar, type.rows));
+			return self.declare(key, SPIRV_OP_TYPE_MATRIX, [column, (unsigned int)type.columns]);
+		}
+		if (type.kind == IRGPU_TYPE_ARRAY) {
+			unsigned int element = self.plainType(self.element(type));
+			unsigned int length = self.constantU32((unsigned int)type.length);
+			return self.declare(key, SPIRV_OP_TYPE_ARRAY, [element, length]);
+		}
+		IRGpuStruct declared = self.findStruct(type.structName);
+		Vector<unsigned int> members = [];
+		for field in declared.fields {
+			members.push(self.plainType(field.type));
+		}
+		unsigned int result = self.declare(key, SPIRV_OP_TYPE_STRUCT, members);
+		self.name(result, declared.name);
+		return result;
+	}
+
+	/* The type of `type` in memory behind a binding. */
+	private unsigned int layoutType(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_SCALAR) {
+			int width = self.width(type.scalar);
+			if (width == 8) { self.require(SPIRV_CAPABILITY_STORAGE_BUFFER_8BIT_ACCESS); }
+			if (width == 16) { self.require(SPIRV_CAPABILITY_STORAGE_BUFFER_16BIT_ACCESS); }
+			if (self.isBool(type.scalar)) { return self.intType(8, false); }
+			return self.scalarType(type.scalar);
+		}
+		if (self.sameRepresentation(type)) { return self.plainType(type); }
+		string key = "l:" + self.typeKey(type);
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		if (type.kind == IRGPU_TYPE_ARRAY) {
+			unsigned int element = self.layoutType(self.element(type));
+			unsigned int length = self.constantU32((unsigned int)type.length);
+			unsigned int result = self.declare(key, SPIRV_OP_TYPE_ARRAY, [element, length]);
+			self.decorate(result, SPIRV_DECORATION_ARRAY_STRIDE, [(unsigned int)self.sizeOf(self.element(type))]);
+			return result;
+		}
+		IRGpuStruct declared = self.findStruct(type.structName);
+		Vector<unsigned int> members = [];
+		for field in declared.fields {
+			members.push(self.layoutType(field.type));
+		}
+		unsigned int result = self.declare(key, SPIRV_OP_TYPE_STRUCT, members);
+		self.name(result, declared.name);
+		int index = 0;
+		for field in declared.fields {
+			self.decorateMember(result, index, SPIRV_DECORATION_OFFSET, [(unsigned int)field.offset]);
+			self.decorateMatrixMember(result, index, field.type);
+			index = index + 1;
+		}
+		return result;
+	}
+
+	private void decorateMatrixMember(unsigned int structId, int member, IRGpuType type) {
+		int stride = self.matrixStride(type);
+		if (stride != 0) {
+			self.decorateMember(structId, member, SPIRV_DECORATION_COL_MAJOR, []);
+			self.decorateMember(structId, member, SPIRV_DECORATION_MATRIX_STRIDE, [(unsigned int)stride]);
+		}
+	}
+
+	private unsigned int pointerType(int storage, unsigned int pointee) {
+		string key = "p:" + Strings.fromInt(storage) + ":" + Strings.fromInt((int)pointee);
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		return self.declare(key, SPIRV_OP_TYPE_POINTER, [(unsigned int)storage, pointee]);
+	}
+
+	private unsigned int boolVectorType(int rows) {
+		string key = "t:boolx" + Strings.fromInt(rows);
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		unsigned int component = self.boolType();
+		return self.declare(key, SPIRV_OP_TYPE_VECTOR, [component, (unsigned int)rows]);
+	}
+
+	private unsigned int functionType(unsigned int returnType, Vector<unsigned int> parameters) {
+		string key = "f:" + Strings.fromInt((int)returnType);
+		for parameter in parameters {
+			key = key + ":" + Strings.fromInt((int)parameter);
+		}
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		Vector<unsigned int> operands = [returnType];
+		self.appendWords(operands, parameters);
+		return self.declare(key, SPIRV_OP_TYPE_FUNCTION, operands);
+	}
+
+	/* Constants */
+
+	/* A word as text for a key: its two halves, each of which fits an int. */
+	private string wordKey(unsigned int word) { return Strings.fromInt((int)(word >> 16)) + "." + Strings.fromInt((int)(word & 0xFFFFu)); }
+
+	private unsigned int constantWords(unsigned int typeId, unsigned int low, unsigned int high, bool wide) {
+		string key = "c:" + Strings.fromInt((int)typeId) + ":" + self.wordKey(low) + ":" + self.wordKey(high);
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		unsigned int result = self.newId();
+		if (wide) {
+			self.instruction(self.globals, SPIRV_OP_CONSTANT, [typeId, result, low, high]);
+		} else {
+			self.instruction(self.globals, SPIRV_OP_CONSTANT, [typeId, result, low]);
+		}
+		self.ids.put(key, result);
+		return result;
+	}
+
+	private unsigned int constantU32(unsigned int value) { return self.constantWords(self.intType(32, false), value, 0u, false); }
+
+	private unsigned int constantI32(int value) { return self.constantWords(self.intType(32, true), (unsigned int)value, 0u, false); }
+
+	private unsigned int constantBool(bool value) {
+		string key = "c:false";
+		int opcode = SPIRV_OP_CONSTANT_FALSE;
+		if (value) {
+			key = "c:true";
+			opcode = SPIRV_OP_CONSTANT_TRUE;
+		}
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		unsigned int typeId = self.boolType();
+		unsigned int result = self.newId();
+		self.instruction(self.globals, opcode, [typeId, result]);
+		self.ids.put(key, result);
+		return result;
+	}
+
+	/* A constant of a scalar type from its bit pattern. */
+	private unsigned int constantBits(int scalar, unsigned long long bits) {
+		unsigned int typeId = self.scalarType(scalar);
+		unsigned int low = (unsigned int)(bits & 0xFFFFFFFFULL);
+		if (self.width(scalar) == 64) {
+			return self.constantWords(typeId, low, (unsigned int)((bits >> 32) & 0xFFFFFFFFULL), true);
+		}
+		return self.constantWords(typeId, low, 0u, false);
+	}
+
+	/* The constant 0 or 1 of a numeric scalar type. */
+	private unsigned int constantSmall(int scalar, int value) {
+		if (scalar == IRGPU_SCALAR_FLOAT) {
+			return self.constantBits(scalar, (unsigned long long)self.floatBits(false, (unsigned long long)value, 0));
+		}
+		if (scalar == IRGPU_SCALAR_FLOAT16) { return self.constantBits(scalar, (unsigned long long)(0x3C00 * value)); }
+		return self.constantBits(scalar, (unsigned long long)value);
+	}
+
+	/* A constant of a scalar or vector type with every component `bits`. */
+	private unsigned int constantSplat(IRGpuType type, unsigned int bits) {
+		unsigned int component = self.constantBits(type.scalar, (unsigned long long)bits);
+		if (type.kind != IRGPU_TYPE_VECTOR) { return component; }
+		unsigned int typeId = self.plainType(type);
+		string key = "cc:" + Strings.fromInt((int)typeId) + ":" + Strings.fromInt((int)component);
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		unsigned int result = self.newId();
+		Vector<unsigned int> operands = [typeId, result];
+		int index = 0;
+		while (index < type.rows) {
+			operands.push(component);
+			index = index + 1;
+		}
+		self.instruction(self.globals, SPIRV_OP_CONSTANT_COMPOSITE, operands);
+		self.ids.put(key, result);
+		return result;
+	}
+
+	/* The constant a canonical literal of section 3.2 denotes. */
+	private unsigned int constant(IRGpuType type, string text) {
+		if (type.kind != IRGPU_TYPE_SCALAR) { self.fail("constant of non-scalar type " + self.typeKey(type)); }
+		if (self.isBool(type.scalar)) { return self.constantBool(text == "true"); }
+		if (type.scalar == IRGPU_SCALAR_FLOAT) {
+			return self.constantBits(type.scalar, (unsigned long long)self.parseFloat(text));
+		}
+		if (type.scalar == IRGPU_SCALAR_FLOAT16) { self.fail("constant of type f16"); }
+		unsigned long long value = self.parseInteger(text);
+		int width = self.width(type.scalar);
+		if (width < 64) { value = value & ((1ULL << width) - 1ULL); }
+		return self.constantBits(type.scalar, value);
+	}
+
+	/* A decimal literal, with an optional sign and suffix, as a 64-bit two's
+	 * complement word. */
+	private unsigned long long parseInteger(string text) {
+		int index = 0;
+		bool negative = false;
+		if (index < text.length && text[index] == '-') {
+			negative = true;
+			index = index + 1;
+		}
+		unsigned long long value = 0ULL;
+		while (index < text.length && text[index] >= '0' && text[index] <= '9') {
+			value = value * 10ULL + (unsigned long long)((int)text[index] - (int)'0');
+			index = index + 1;
+		}
+		if (negative) { value = (value ^ 0xFFFFFFFFFFFFFFFFULL) + 1ULL; }
+		return value;
+	}
+
+	private int hexDigit(char character) {
+		if (character >= '0' && character <= '9') { return (int)character - (int)'0'; }
+		if (character >= 'a' && character <= 'f') { return (int)character - (int)'a' + 10; }
+		if (character >= 'A' && character <= 'F') { return (int)character - (int)'A' + 10; }
+		return -1;
+	}
+
+	/* The binary32 bits of a C99 hexadecimal float literal, or of `inf`,
+	 * `-inf` or `nan`. */
+	private unsigned int parseFloat(string text) {
+		if (text == "nan") { return 0x7FC00000u; }
+		if (text == "inf") { return 0x7F800000u; }
+		if (text == "-inf") { return 0xFF800000u; }
+		int index = 0;
+		bool negative = false;
+		if (index < text.length && text[index] == '-') {
+			negative = true;
+			index = index + 1;
+		}
+		if (index + 1 >= text.length || text[index] != '0' || (text[index + 1] != 'x' && text[index + 1] != 'X')) {
+			self.fail("float literal " + text + " is not hexadecimal");
+		}
+		index = index + 2;
+		unsigned long long mantissa = 0ULL;
+		int exponent = 0;
+		bool afterPoint = false;
+		while (index < text.length && text[index] != 'p' && text[index] != 'P') {
+			if (text[index] == '.') {
+				afterPoint = true;
+			} else {
+				int digit = self.hexDigit(text[index]);
+				if (digit < 0) { self.fail("float literal " + text + " has a bad digit"); }
+				if (mantissa < (1ULL << 56)) {
+					mantissa = mantissa * 16ULL + (unsigned long long)digit;
+					if (afterPoint) { exponent = exponent - 4; }
+				} else if (!afterPoint) {
+					exponent = exponent + 4;
+				}
+			}
+			index = index + 1;
+		}
+		if (index < text.length) {
+			index = index + 1;
+			bool exponentNegative = false;
+			if (index < text.length && (text[index] == '+' || text[index] == '-')) {
+				exponentNegative = text[index] == '-';
+				index = index + 1;
+			}
+			int written = 0;
+			while (index < text.length && text[index] >= '0' && text[index] <= '9') {
+				if (written < 100000) { written = written * 10 + ((int)text[index] - (int)'0'); }
+				index = index + 1;
+			}
+			if (exponentNegative) {
+				exponent = exponent - written;
+			} else {
+				exponent = exponent + written;
+			}
+		}
+		return self.floatBits(negative, mantissa, exponent);
+	}
+
+	/* The binary32 bits of a decimal number in a built-in spelling. It must
+	 * be exactly representable, which every spelling's is. */
+	private unsigned int parseDecimal(string text) {
+		int index = 0;
+		bool negative = false;
+		if (index < text.length && text[index] == '-') {
+			negative = true;
+			index = index + 1;
+		}
+		unsigned long long mantissa = 0ULL;
+		int places = 0;
+		bool afterPoint = false;
+		while (index < text.length) {
+			if (text[index] == '.') {
+				afterPoint = true;
+			} else {
+				mantissa = mantissa * 10ULL + (unsigned long long)((int)text[index] - (int)'0');
+				if (afterPoint) { places = places + 1; }
+			}
+			index = index + 1;
+		}
+		/* mantissa / 10^places is mantissa / 5^places * 2^-places. */
+		int place = 0;
+		while (place < places) {
+			if (mantissa % 5ULL != 0ULL) { self.fail("number " + text + " in a built-in spelling is not exact"); }
+			mantissa = mantissa / 5ULL;
+			place = place + 1;
+		}
+		return self.floatBits(negative, mantissa, 0 - places);
+	}
+
+	/* `value >> count`, rounded to nearest with ties to even. */
+	private unsigned long long shiftRightRounding(unsigned long long value, int count) {
+		if (count <= 0) { return value; }
+		if (count >= 64) { return 0ULL; }
+		unsigned long long quotient = value >> count;
+		unsigned long long remainder = value & ((1ULL << count) - 1ULL);
+		unsigned long long half = 1ULL << (count - 1);
+		if (remainder > half || (remainder == half && (quotient & 1ULL) == 1ULL)) { quotient = quotient + 1ULL; }
+		return quotient;
+	}
+
+	/* The binary32 bits of `mantissa * 2^exponent`, rounded to nearest even.
+	 * `mantissa` is below 2^60. */
+	private unsigned int floatBits(bool negative, unsigned long long mantissa, int exponent) {
+		unsigned int sign = 0u;
+		if (negative) { sign = 0x80000000u; }
+		if (mantissa == 0ULL) { return sign; }
+		int top = 0;
+		while ((mantissa >> (top + 1)) != 0ULL) {
+			top = top + 1;
+		}
+		int scale = top + exponent;
+		if (scale > 127) { return sign | 0x7F800000u; }
+		if (scale >= -126) {
+			unsigned long long significand = mantissa;
+			if (top > 23) {
+				significand = self.shiftRightRounding(mantissa, top - 23);
+			} else {
+				significand = mantissa << (23 - top);
+			}
+			if (significand == (1ULL << 24)) {
+				significand = significand >> 1;
+				scale = scale + 1;
+				if (scale > 127) { return sign | 0x7F800000u; }
+			}
+			return sign | ((unsigned int)(scale + 127) << 23) | (unsigned int)(significand & 0x7FFFFFULL);
+		}
+		/* Subnormal: the value in units of 2^-149. */
+		int count = -149 - exponent;
+		if (count <= 0) { return sign | (unsigned int)(mantissa << (0 - count)); }
+		return sign | (unsigned int)self.shiftRightRounding(mantissa, count);
+	}
+
+	/* Global declarations */
+
+	private unsigned int descriptorSet() {
+		if (self.entry.stage == IRGPU_STAGE_PIXEL) { return 1u; }
+		return 0u;
+	}
+
+	private unsigned int variable(unsigned int pointee, int storage, string name) {
+		unsigned int pointer = self.pointerType(storage, pointee);
+		unsigned int result = self.newId();
+		self.instruction(self.globals, SPIRV_OP_VARIABLE, [pointer, result, (unsigned int)storage]);
+		self.interfaceVariables.push(result);
+		self.name(result, name);
+		return result;
+	}
+
+	private void bind(unsigned int variable, int slot) {
+		self.decorate(variable, SPIRV_DECORATION_DESCRIPTOR_SET, [self.descriptorSet()]);
+		self.decorate(variable, SPIRV_DECORATION_BINDING, [(unsigned int)slot]);
+	}
+
+	private void declareBindings() {
+		for resource in self.entry.resources {
+			self.resources.put(resource.slot, resource);
+			if (resource.kind == IRGPU_RESOURCE_UNIFORM_BLOCK) {
+				string name = self.entry.uniformStruct;
+				IRGpuType? element = resource.element;
+				if (element != null && element.kind == IRGPU_TYPE_STRUCT) { name = element.structName; }
+				self.declareUniformBlock(name, resource.slot);
+			} else if (resource.kind == IRGPU_RESOURCE_BUFFER) {
+				self.declareBuffer(resource);
+			} else if (resource.kind == IRGPU_RESOURCE_SAMPLER) {
+				unsigned int typeId = self.samplerType();
+				unsigned int variable = self.variable(typeId, SPIRV_STORAGE_UNIFORM_CONSTANT, resource.name);
+				self.bind(variable, resource.slot);
+				self.resourceVariables.put(resource.slot, variable);
+			} else {
+				self.declareTexture(resource);
+			}
+		}
+		if (self.uniformVariable == 0u && self.entry.uniformStruct != "") {
+			self.declareUniformBlock(self.entry.uniformStruct, 0);
+		}
+	}
+
+	private void declareUniformBlock(string structName, int slot) {
+		IRGpuStruct declared = self.findStruct(structName);
+		unsigned int typeId = self.layoutType(self.structOf(structName));
+		self.decorate(typeId, SPIRV_DECORATION_BLOCK, []);
+		int index = 0;
+		while (index < declared.fields.length) {
+			self.decorateMember(typeId, index, SPIRV_DECORATION_NON_WRITABLE, []);
+			index = index + 1;
+		}
+		unsigned int variable = self.variable(typeId, SPIRV_STORAGE_STORAGE_BUFFER, "uniforms");
+		self.bind(variable, slot);
+		self.uniformVariable = variable;
+		self.uniformStruct = structName;
+	}
+
+	private void declareBuffer(IRGpuResource resource) {
+		IRGpuType? found = resource.element;
+		if (found == null) {
+			self.fail("buffer " + resource.name + " has no element type");
+			return;
+		}
+		IRGpuType element = found;
+		string key = "r:" + self.typeKey(element);
+		unsigned int array = 0u;
+		if (self.ids.has(key)) {
+			array = self.ids.get(key);
+		} else {
+			unsigned int elementId = self.layoutType(element);
+			array = self.declare(key, SPIRV_OP_TYPE_RUNTIME_ARRAY, [elementId]);
+			self.decorate(array, SPIRV_DECORATION_ARRAY_STRIDE, [(unsigned int)self.sizeOf(element)]);
+		}
+		unsigned int block = self.newId();
+		self.instruction(self.globals, SPIRV_OP_TYPE_STRUCT, [block, array]);
+		self.decorate(block, SPIRV_DECORATION_BLOCK, []);
+		self.decorateMember(block, 0, SPIRV_DECORATION_OFFSET, [0u]);
+		self.decorateMatrixMember(block, 0, element);
+		if (resource.access == IRGPU_ACCESS_READ) { self.decorateMember(block, 0, SPIRV_DECORATION_NON_WRITABLE, []); }
+		unsigned int variable = self.variable(block, SPIRV_STORAGE_STORAGE_BUFFER, resource.name);
+		self.bind(variable, resource.slot);
+		self.resourceVariables.put(resource.slot, variable);
+	}
+
+	private unsigned int samplerType() {
+		if (self.ids.has("t:sampler")) { return self.ids.get("t:sampler"); }
+		return self.declare("t:sampler", SPIRV_OP_TYPE_SAMPLER, []);
+	}
+
+	/* The ImageFormat of a storage texture; Unknown for any other. */
+	private int imageFormat(IRGpuResource resource) {
+		if (resource.kind != IRGPU_RESOURCE_STORAGE_TEXTURE) { return 0; }
+		int index = 0;
+		while (index < self.imageFormats.length) {
+			if (self.imageFormats.get(index) == resource.format) { return self.imageFormats.get(index + 1); }
+			index = index + 2;
+		}
+		return 0;
+	}
+
+	private int sampleScalar(IRGpuResource resource) {
+		if (resource.sampleType == IRGPU_SCALAR_NONE) { return IRGPU_SCALAR_FLOAT; }
+		return resource.sampleType;
+	}
+
+	/* The OpTypeImage of a texture binding, without its sampler. */
+	private unsigned int imageType(IRGpuResource resource) {
+		unsigned int sampledType = self.scalarType(self.sampleScalar(resource));
+		int dimension = SPIRV_DIM_2D;
+		int arrayed = 0;
+		if (resource.dimension == 2) { arrayed = 1; }
+		if (resource.dimension == 3) { dimension = SPIRV_DIM_3D; }
+		int sampled = 1;
+		if (resource.kind == IRGPU_RESOURCE_STORAGE_TEXTURE) { sampled = 2; }
+		int format = self.imageFormat(resource);
+		string key = "i:" + Strings.fromInt((int)sampledType) + ":" + Strings.fromInt(dimension) + ":" + Strings.fromInt(arrayed);
+		key = key + ":" + Strings.fromInt(sampled) + ":" + Strings.fromInt(format);
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		if (sampled == 2) {
+			if (format == 0) {
+				self.require(SPIRV_CAPABILITY_STORAGE_IMAGE_WRITE_WITHOUT_FORMAT);
+			} else if (!self.baseImageFormats.contains(format)) {
+				self.require(SPIRV_CAPABILITY_STORAGE_IMAGE_EXTENDED_FORMATS);
+			}
+		}
+		Vector<unsigned int> operands = [
+			sampledType, (unsigned int)dimension, 0u, (unsigned int)arrayed, 0u, (unsigned int)sampled,
+			(unsigned int)format
+		];
+		return self.declare(key, SPIRV_OP_TYPE_IMAGE, operands);
+	}
+
+	private unsigned int sampledImageType(unsigned int image) {
+		string key = "si:" + Strings.fromInt((int)image);
+		if (self.ids.has(key)) { return self.ids.get(key); }
+		return self.declare(key, SPIRV_OP_TYPE_SAMPLED_IMAGE, [image]);
+	}
+
+	private void declareTexture(IRGpuResource resource) {
+		unsigned int typeId = self.imageType(resource);
+		if (resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) { typeId = self.sampledImageType(typeId); }
+		unsigned int variable = self.variable(typeId, SPIRV_STORAGE_UNIFORM_CONSTANT, resource.name);
+		self.bind(variable, resource.slot);
+		if (resource.kind == IRGPU_RESOURCE_STORAGE_TEXTURE) {
+			if (resource.access == IRGPU_ACCESS_WRITE) { self.decorate(variable, SPIRV_DECORATION_NON_READABLE, []); }
+			if (resource.access == IRGPU_ACCESS_READ) { self.decorate(variable, SPIRV_DECORATION_NON_WRITABLE, []); }
+		}
+		self.resourceVariables.put(resource.slot, variable);
+	}
+
+	private void declareShared() {
+		for shared in self.entry.shared {
+			unsigned int typeId = self.plainType(self.arrayOf(shared.element, shared.length));
+			unsigned int variable = self.variable(typeId, SPIRV_STORAGE_WORKGROUP, shared.name);
+			self.sharedVariables.push(variable);
+		}
+	}
+
+	private void declareStageInterface() {
+		for field in self.entry.inputs {
+			unsigned int variable = self.stageVariable(field, SPIRV_STORAGE_INPUT);
+			self.inputVariables.push(variable);
+		}
+		for field in self.entry.outputs {
+			unsigned int variable = self.stageVariable(field, SPIRV_STORAGE_OUTPUT);
+			self.outputVariables.push(variable);
+		}
+	}
+
+	private unsigned int stageVariable(IRGpuInterfaceField field, int storage) {
+		unsigned int typeId = self.plainType(field.type);
+		unsigned int variable = self.variable(typeId, storage, field.name);
+		if (field.role == IRGPU_ROLE_POSITION) {
+			int builtIn = SPIRV_BUILT_IN_POSITION;
+			if (storage == SPIRV_STORAGE_INPUT) { builtIn = SPIRV_BUILT_IN_FRAG_COORD; }
+			self.decorate(variable, SPIRV_DECORATION_BUILT_IN, [(unsigned int)builtIn]);
+			return variable;
+		}
+		self.decorate(variable, SPIRV_DECORATION_LOCATION, [(unsigned int)field.location]);
+		if (field.role == IRGPU_ROLE_FLAT) { self.decorate(variable, SPIRV_DECORATION_FLAT, []); }
+		return variable;
+	}
+
+	/* The Input variable of an `input` instruction, declared on first use. */
+	private unsigned int builtInVariable(string name, IRGpuType type) {
+		if (self.builtInVariables.has(name)) { return self.builtInVariables.get(name); }
+		int builtIn = -1;
+		if (name == "global_id") {
+			builtIn = SPIRV_BUILT_IN_GLOBAL_INVOCATION_ID;
+		} else if (name == "local_id") {
+			builtIn = SPIRV_BUILT_IN_LOCAL_INVOCATION_ID;
+		} else if (name == "group_id") {
+			builtIn = SPIRV_BUILT_IN_WORKGROUP_ID;
+		} else if (name == "vertex_index") {
+			builtIn = SPIRV_BUILT_IN_VERTEX_INDEX;
+		} else if (name == "instance_index") {
+			builtIn = SPIRV_BUILT_IN_INSTANCE_INDEX;
+		} else {
+			self.fail("unknown input " + name);
+		}
+		unsigned int typeId = self.plainType(type);
+		unsigned int variable = self.variable(typeId, SPIRV_STORAGE_INPUT, name);
+		self.decorate(variable, SPIRV_DECORATION_BUILT_IN, [(unsigned int)builtIn]);
+		self.builtInVariables.put(name, variable);
+		return variable;
+	}
+
+	/* Functions */
+
+	private void emitFunction(int index, bool isEntry) {
+		IRGpuFunction emitted = self.module.functions.get(index);
+		self.current = emitted;
+		self.isEntry = isEntry;
+		self.body = [];
+		self.values = [];
+		self.valueTypes = [];
+		self.valueStorage = [];
+		int number = 0;
+		while (number <= emitted.valueCount) {
+			self.values.push(0u);
+			self.valueTypes.push(self.voidType);
+			self.valueStorage.push(0);
+			number = number + 1;
+		}
+		self.labels = [];
+		number = 0;
+		while (number <= emitted.labelCount) {
+			self.labels.push(0u);
+			number = number + 1;
+		}
+		self.locals = [];
+		self.parameters = [];
+		self.terminated = false;
+		self.regionKinds = [];
+		self.regionMerges = [];
+		self.regionOthers = [];
+		self.regionHeaders = [];
+		self.regionReach = [];
+		unsigned int returnType = self.voidTypeId();
+		Vector<unsigned int> parameterTypes = [];
+		if (!isEntry) {
+			returnType = self.plainType(emitted.returnType);
+			for parameter in emitted.params {
+				parameterTypes.push(self.plainType(parameter.type));
+			}
+		}
+		unsigned int functionType = self.functionType(returnType, parameterTypes);
+		unsigned int functionId = self.newId();
+		self.functionIds.put(index, functionId);
+		if (isEntry) { self.entryFunctionId = functionId; }
+		self.name(functionId, emitted.name);
+		self.instruction(self.body, SPIRV_OP_FUNCTION, [returnType, functionId, 0u, functionType]);
+		for parameterType in parameterTypes {
+			unsigned int parameterId = self.newId();
+			self.parameters.push(parameterId);
+			self.instruction(self.body, SPIRV_OP_FUNCTION_PARAMETER, [parameterType, parameterId]);
+		}
+		unsigned int entryLabel = self.newId();
+		self.instruction(self.body, SPIRV_OP_LABEL, [entryLabel]);
+		for local in emitted.locals {
+			unsigned int pointee = self.plainType(local.type);
+			unsigned int pointer = self.pointerType(SPIRV_STORAGE_FUNCTION, pointee);
+			unsigned int variable = self.newId();
+			self.locals.push(variable);
+			self.instruction(self.body, SPIRV_OP_VARIABLE, [pointer, variable, (unsigned int)SPIRV_STORAGE_FUNCTION]);
+		}
+		int position = 0;
+		while (position < emitted.instructions.length) {
+			self.emitInstruction(position);
+			position = position + 1;
+		}
+		if (!self.terminated) {
+			if (isEntry || emitted.returnType.kind == IRGPU_TYPE_VOID) {
+				self.instruction(self.body, SPIRV_OP_RETURN, []);
+			} else {
+				self.instruction(self.body, SPIRV_OP_UNREACHABLE, []);
+			}
+		}
+		self.instruction(self.body, SPIRV_OP_FUNCTION_END, []);
+		self.appendWords(self.functions, self.body);
+	}
+
+	private void put(int opcode, Vector<unsigned int> operands) { self.instruction(self.body, opcode, operands); }
+
+	private unsigned int value(int number) {
+		if (number <= 0 || number >= self.values.length || self.values.get(number) == 0u) {
+			self.fail("value %" + Strings.fromInt(number) + " is used before it is defined");
+			return 0u;
+		}
+		return self.values.get(number);
+	}
+
+	private IRGpuType typeOf(int number) {
+		if (number <= 0 || number >= self.valueTypes.length) {
+			self.fail("value %" + Strings.fromInt(number) + " is out of range");
+			return self.voidType;
+		}
+		if (self.values.get(number) == 0u) {
+			self.fail("value %" + Strings.fromInt(number) + " has no type");
+			return self.voidType;
+		}
+		return self.valueTypes.get(number);
+	}
+
+	private int storageOf(int number) {
+		if (number <= 0 || number >= self.valueStorage.length) { return 0; }
+		return self.valueStorage.get(number);
+	}
+
+	/* Records the id, the type and, for a reference, the storage class of
+	 * the value `instruction` defines. */
+	private void define(IRGpuInstruction instruction, unsigned int result, IRGpuType type, int storage) {
+		if (instruction.result <= 0 || instruction.result >= self.values.length) {
+			self.fail("result %" + Strings.fromInt(instruction.result) + " is out of range");
+			return;
+		}
+		self.values.set(instruction.result, result);
+		self.valueTypes.set(instruction.result, type);
+		self.valueStorage.set(instruction.result, storage);
+	}
+
+	private IRGpuType resultType(IRGpuInstruction instruction) {
+		IRGpuType? type = instruction.type;
+		if (type == null) {
+			self.fail("an instruction has no result type");
+			return self.voidType;
+		}
+		return type;
+	}
+
+	/* Puts an instruction with a result type and returns its new id. */
+	private unsigned int typed(int opcode, unsigned int typeId, Vector<unsigned int> operands) {
+		unsigned int result = self.newId();
+		Vector<unsigned int> all = [typeId, result];
+		self.appendWords(all, operands);
+		self.put(opcode, all);
+		return result;
+	}
+
+	/* Marks an arithmetic result NoContraction: it is never fused. */
+	private unsigned int exact(unsigned int result) {
+		self.decorate(result, SPIRV_DECORATION_NO_CONTRACTION, []);
+		return result;
+	}
+
+	private unsigned int label(int number) {
+		if (number <= 0 || number >= self.labels.length) {
+			self.fail("label ^" + Strings.fromInt(number) + " is out of range");
+			return 0u;
+		}
+		if (self.labels.get(number) == 0u) { self.labels.set(number, self.newId()); }
+		return self.labels.get(number);
+	}
+
+	private void beginBlock(unsigned int label) {
+		self.put(SPIRV_OP_LABEL, [label]);
+		self.terminated = false;
+	}
+
+	/* Ends the open block with a branch, unless it already ended. */
+	private void branch(unsigned int label) {
+		if (!self.terminated) {
+			self.put(SPIRV_OP_BRANCH, [label]);
+			self.terminated = true;
+		}
+	}
+
+	/* Instructions */
+
+	private void emitInstruction(int position) {
+		IRGpuInstruction instruction = self.current.instructions.get(position);
+		int op = instruction.op;
+		if (op == IRGPU_OP_CONST) {
+			IRGpuType type = self.resultType(instruction);
+			self.define(instruction, self.constant(type, instruction.text), type, 0);
+		} else if (op == IRGPU_OP_PARAM) {
+			self.emitParam(instruction);
+		} else if (op == IRGPU_OP_INPUT) {
+			IRGpuType type = self.resultType(instruction);
+			unsigned int variable = self.builtInVariable(instruction.text, type);
+			unsigned int typeId = self.plainType(type);
+			self.define(instruction, self.typed(SPIRV_OP_LOAD, typeId, [variable]), type, 0);
+		} else if (op == IRGPU_OP_REF_LOCAL || op == IRGPU_OP_REF_UNIFORM || op == IRGPU_OP_REF_BUFFER || op == IRGPU_OP_REF_SHARED || op == IRGPU_OP_REF_FIELD || op == IRGPU_OP_REF_INDEX || op == IRGPU_OP_REF_COMPONENT) {
+			self.emitReference(instruction);
+		} else if (op == IRGPU_OP_LOAD) {
+			self.emitLoad(instruction);
+		} else if (op == IRGPU_OP_STORE) {
+			self.emitStore(instruction);
+		} else if (op == IRGPU_OP_NEG || op == IRGPU_OP_NOT || op == IRGPU_OP_BIT_NOT) {
+			self.emitUnary(instruction);
+		} else if (op == IRGPU_OP_EQ || op == IRGPU_OP_NE || op == IRGPU_OP_LT || op == IRGPU_OP_LE || op == IRGPU_OP_GT || op == IRGPU_OP_GE) {
+			self.emitComparison(instruction);
+		} else if (op == IRGPU_OP_MAT_MUL) {
+			self.emitMatrixProduct(instruction);
+		} else if (op == IRGPU_OP_SELECT) {
+			IRGpuType type = self.resultType(instruction);
+			Vector<unsigned int> operands = self.operandIds(instruction);
+			unsigned int typeId = self.plainType(type);
+			self.define(instruction, self.typed(SPIRV_OP_SELECT, typeId, operands), type, 0);
+		} else if (op == IRGPU_OP_CONVERT) {
+			IRGpuType type = self.resultType(instruction);
+			int source = instruction.operands.get(0);
+			self.define(instruction, self.convert(self.value(source), self.typeOf(source), type), type, 0);
+		} else if (op == IRGPU_OP_BITCAST) {
+			IRGpuType type = self.resultType(instruction);
+			int source = instruction.operands.get(0);
+			unsigned int result = self.value(source);
+			if (self.typeKey(self.typeOf(source)) != self.typeKey(type)) {
+				unsigned int typeId = self.plainType(type);
+				result = self.typed(SPIRV_OP_BITCAST, typeId, [result]);
+			}
+			self.define(instruction, result, type, 0);
+		} else if (op == IRGPU_OP_SPLAT) {
+			IRGpuType type = self.resultType(instruction);
+			unsigned int component = self.value(instruction.operands.get(0));
+			Vector<unsigned int> operands = [];
+			int row = 0;
+			while (row < type.rows) {
+				operands.push(component);
+				row = row + 1;
+			}
+			unsigned int typeId = self.plainType(type);
+			self.define(instruction, self.typed(SPIRV_OP_COMPOSITE_CONSTRUCT, typeId, operands), type, 0);
+		} else if (op == IRGPU_OP_CONSTRUCT) {
+			IRGpuType type = self.resultType(instruction);
+			Vector<unsigned int> operands = self.operandIds(instruction);
+			unsigned int typeId = self.plainType(type);
+			self.define(instruction, self.typed(SPIRV_OP_COMPOSITE_CONSTRUCT, typeId, operands), type, 0);
+		} else if (op == IRGPU_OP_EXTRACT) {
+			IRGpuType type = self.resultType(instruction);
+			Vector<unsigned int> operands = [self.value(instruction.operands.get(0)), (unsigned int)instruction.index];
+			unsigned int typeId = self.plainType(type);
+			self.define(instruction, self.typed(SPIRV_OP_COMPOSITE_EXTRACT, typeId, operands), type, 0);
+		} else if (op == IRGPU_OP_SWIZZLE) {
+			IRGpuType type = self.resultType(instruction);
+			unsigned int vector = self.value(instruction.operands.get(0));
+			Vector<unsigned int> operands = [vector, vector];
+			int letter = 0;
+			while (letter < instruction.text.length) {
+				operands.push((unsigned int)self.swizzleIndex(instruction.text[letter]));
+				letter = letter + 1;
+			}
+			unsigned int typeId = self.plainType(type);
+			self.define(instruction, self.typed(SPIRV_OP_VECTOR_SHUFFLE, typeId, operands), type, 0);
+		} else if (op == IRGPU_OP_CALL) {
+			self.emitCall(instruction);
+		} else if (op == IRGPU_OP_BUILTIN) {
+			self.emitBuiltin(instruction);
+		} else if (op == IRGPU_OP_TEXTURE_SIZE || op == IRGPU_OP_TEXTURE_LOAD || op == IRGPU_OP_TEXTURE_STORE || op == IRGPU_OP_TEXTURE_SAMPLE || op == IRGPU_OP_TEXTURE_SAMPLE_LEVEL) {
+			self.emitTexture(instruction);
+		} else if (op == IRGPU_OP_ATOMIC_LOAD || op == IRGPU_OP_ATOMIC_STORE || op == IRGPU_OP_ATOMIC_UPDATE) {
+			self.emitAtomic(instruction);
+		} else if (op == IRGPU_OP_BARRIER) {
+			unsigned int execution = self.constantU32((unsigned int)SPIRV_SCOPE_WORKGROUP);
+			unsigned int semantics = self.constantU32((unsigned int)SPIRV_SEMANTICS_WORKGROUP_BARRIER);
+			self.put(SPIRV_OP_CONTROL_BARRIER, [execution, execution, semantics]);
+		} else if (op == IRGPU_OP_IF || op == IRGPU_OP_ELSE || op == IRGPU_OP_END_IF) {
+			self.emitIf(instruction);
+		} else if (op == IRGPU_OP_LOOP || op == IRGPU_OP_END_LOOP || op == IRGPU_OP_BREAK || op == IRGPU_OP_CONTINUE) {
+			self.emitLoop(instruction);
+		} else if (op == IRGPU_OP_SWITCH || op == IRGPU_OP_CASE || op == IRGPU_OP_DEFAULT || op == IRGPU_OP_END_SWITCH || op == IRGPU_OP_SWITCH_BREAK) {
+			self.emitSwitch(instruction, position);
+		} else if (op == IRGPU_OP_RETURN) {
+			self.emitReturn(instruction);
+		} else if (op == IRGPU_OP_DISCARD) {
+			self.put(SPIRV_OP_KILL, []);
+			self.terminated = true;
+		} else {
+			self.emitBinary(instruction);
+		}
+	}
+
+	private int swizzleIndex(char letter) {
+		if (letter == 'x') { return 0; }
+		if (letter == 'y') { return 1; }
+		if (letter == 'z') { return 2; }
+		if (letter == 'w') { return 3; }
+		self.fail("a swizzle names a component that is not x, y, z or w");
+		return 0;
+	}
+
+	private Vector<unsigned int> operandIds(IRGpuInstruction instruction) {
+		Vector<unsigned int> operands = [];
+		for operand in instruction.operands {
+			operands.push(self.value(operand));
+		}
+		return operands;
+	}
+
+	/* The Input variable feeding one field of an entry's parameter. */
+	private unsigned int stageInput(int parameter, int field) {
+		int index = 0;
+		for candidate in self.entry.inputs {
+			bool matches = candidate.fieldIndex == field;
+			if (candidate.role == IRGPU_ROLE_ATTRIBUTE && candidate.buffer != parameter) { matches = false; }
+			if (matches) { return self.inputVariables.get(index); }
+			index = index + 1;
+		}
+		self.fail("parameter " + Strings.fromInt(parameter) + " field " + Strings.fromInt(field) + " has no stage input");
+		return 0u;
+	}
+
+	private void emitParam(IRGpuInstruction instruction) {
+		int number = instruction.index;
+		if (number < 0 || number >= self.current.params.length) {
+			self.fail("param #" + Strings.fromInt(number) + " is out of range");
+			return;
+		}
+		IRGpuType type = self.current.params.get(number).type;
+		if (!self.isEntry) {
+			self.define(instruction, self.parameters.get(number), type, 0);
+			return;
+		}
+		/* A stage input struct is assembled from its Input variables. */
+		IRGpuStruct declared = self.findStruct(type.structName);
+		Vector<unsigned int> members = [];
+		int index = 0;
+		for field in declared.fields {
+			unsigned int variable = self.stageInput(number, index);
+			unsigned int fieldType = self.plainType(field.type);
+			members.push(self.typed(SPIRV_OP_LOAD, fieldType, [variable]));
+			index = index + 1;
+		}
+		unsigned int typeId = self.plainType(type);
+		self.define(instruction, self.typed(SPIRV_OP_COMPOSITE_CONSTRUCT, typeId, members), type, 0);
+	}
+
+	private void emitReference(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		if (op == IRGPU_OP_REF_LOCAL) {
+			if (instruction.index < 0 || instruction.index >= self.locals.length) {
+				self.fail("ref.local #" + Strings.fromInt(instruction.index) + " is out of range");
+				return;
+			}
+			IRGpuType type = self.current.locals.get(instruction.index).type;
+			self.define(instruction, self.locals.get(instruction.index), type, SPIRV_STORAGE_FUNCTION);
+			return;
+		}
+		if (op == IRGPU_OP_REF_UNIFORM) {
+			if (self.uniformVariable == 0u) {
+				self.fail("ref.uniform in an entry without a uniform block");
+				return;
+			}
+			IRGpuType type = self.findStruct(self.uniformStruct).fields.get(instruction.index).type;
+			Vector<unsigned int> chain = [self.uniformVariable, self.constantI32(instruction.index)];
+			self.defineChain(instruction, type, SPIRV_STORAGE_STORAGE_BUFFER, chain);
+			return;
+		}
+		if (op == IRGPU_OP_REF_BUFFER) {
+			IRGpuResource resource = self.resource(instruction.index);
+			IRGpuType? element = resource.element;
+			if (element == null) {
+				self.fail("buffer " + resource.name + " has no element type");
+				return;
+			}
+			Vector<unsigned int> chain = [self.resourceVariables.get(instruction.index), self.constantI32(0)];
+			chain.push(self.value(instruction.operands.get(0)));
+			self.defineChain(instruction, element, SPIRV_STORAGE_STORAGE_BUFFER, chain);
+			return;
+		}
+		if (op == IRGPU_OP_REF_SHARED) {
+			if (instruction.index < 0 || instruction.index >= self.sharedVariables.length) {
+				self.fail("ref.shared #" + Strings.fromInt(instruction.index) + " is out of range");
+				return;
+			}
+			IRGpuType type = self.entry.shared.get(instruction.index).element;
+			Vector<unsigned int> chain = [
+				self.sharedVariables.get(instruction.index), self.value(instruction.operands.get(0))
+			];
+			self.defineChain(instruction, type, SPIRV_STORAGE_WORKGROUP, chain);
+			return;
+		}
+		int base = instruction.operands.get(0);
+		IRGpuType baseType = self.typeOf(base);
+		int storage = self.storageOf(base);
+		if (storage == 0) {
+			self.fail("a reference step starts from a value that is not a reference");
+			return;
+		}
+		if (op == IRGPU_OP_REF_FIELD) {
+			IRGpuType type = self.findStruct(baseType.structName).fields.get(instruction.index).type;
+			Vector<unsigned int> chain = [self.value(base), self.constantI32(instruction.index)];
+			self.defineChain(instruction, type, storage, chain);
+			return;
+		}
+		if (op == IRGPU_OP_REF_INDEX) {
+			Vector<unsigned int> chain = [self.value(base), self.value(instruction.operands.get(1))];
+			self.defineChain(instruction, self.element(baseType), storage, chain);
+			return;
+		}
+		Vector<unsigned int> chain = [self.value(base), self.constantI32(instruction.index)];
+		self.defineChain(instruction, self.element(baseType), storage, chain);
+	}
+
+	private IRGpuResource resource(int slot) {
+		if (!self.resources.has(slot) || !self.resourceVariables.has(slot)) {
+			self.fail("slot " + Strings.fromInt(slot) + " has no binding");
+		}
+		return self.resources.get(slot);
+	}
+
+	/* The type a reference of `storage` class points at. */
+	private unsigned int storedType(IRGpuType type, int storage) {
+		if (storage == SPIRV_STORAGE_STORAGE_BUFFER) { return self.layoutType(type); }
+		return self.plainType(type);
+	}
+
+	private void defineChain(IRGpuInstruction instruction, IRGpuType type, int storage, Vector<unsigned int> chain) {
+		unsigned int pointee = self.storedType(type, storage);
+		unsigned int pointer = self.pointerType(storage, pointee);
+		self.define(instruction, self.typed(SPIRV_OP_ACCESS_CHAIN, pointer, chain), type, storage);
+	}
+
+	private void emitLoad(IRGpuInstruction instruction) {
+		int reference = instruction.operands.get(0);
+		IRGpuType type = self.typeOf(reference);
+		int storage = self.storageOf(reference);
+		if (storage == 0) {
+			self.fail("load of a value that is not a reference");
+			return;
+		}
+		unsigned int typeId = self.storedType(type, storage);
+		unsigned int loaded = self.typed(SPIRV_OP_LOAD, typeId, [self.value(reference)]);
+		if (storage == SPIRV_STORAGE_STORAGE_BUFFER) { loaded = self.fromLayout(type, loaded); }
+		self.define(instruction, loaded, type, 0);
+	}
+
+	private void emitStore(IRGpuInstruction instruction) {
+		int reference = instruction.operands.get(0);
+		IRGpuType type = self.typeOf(reference);
+		int storage = self.storageOf(reference);
+		if (storage == 0) {
+			self.fail("store to a value that is not a reference");
+			return;
+		}
+		unsigned int stored = self.value(instruction.operands.get(1));
+		if (storage == SPIRV_STORAGE_STORAGE_BUFFER) { stored = self.toLayout(type, stored); }
+		self.put(SPIRV_OP_STORE, [self.value(reference), stored]);
+	}
+
+	/* A value loaded with its layout type, as its plain type. */
+	private unsigned int fromLayout(IRGpuType type, unsigned int loaded) {
+		if (self.sameRepresentation(type)) { return loaded; }
+		if (type.kind == IRGPU_TYPE_SCALAR) {
+			unsigned int zero = self.constantBits(IRGPU_SCALAR_UINT8, 0ULL);
+			unsigned int boolId = self.boolType();
+			return self.typed(SPIRV_OP_I_NOT_EQUAL, boolId, [loaded, zero]);
+		}
+		if (!self.containsBool(type)) {
+			unsigned int plain = self.plainType(type);
+			return self.typed(SPIRV_OP_COPY_LOGICAL, plain, [loaded]);
+		}
+		Vector<unsigned int> members = [];
+		if (type.kind == IRGPU_TYPE_ARRAY) {
+			IRGpuType element = self.element(type);
+			int index = 0;
+			while (index < type.length) {
+				unsigned int memberType = self.layoutType(element);
+				unsigned int member = self.typed(SPIRV_OP_COMPOSITE_EXTRACT, memberType, [loaded, (unsigned int)index]);
+				members.push(self.fromLayout(element, member));
+				index = index + 1;
+			}
+		} else {
+			int index = 0;
+			for field in self.findStruct(type.structName).fields {
+				unsigned int memberType = self.layoutType(field.type);
+				unsigned int member = self.typed(SPIRV_OP_COMPOSITE_EXTRACT, memberType, [loaded, (unsigned int)index]);
+				members.push(self.fromLayout(field.type, member));
+				index = index + 1;
+			}
+		}
+		unsigned int typeId = self.plainType(type);
+		return self.typed(SPIRV_OP_COMPOSITE_CONSTRUCT, typeId, members);
+	}
+
+	/* A plain value as its layout type, ready to store. */
+	private unsigned int toLayout(IRGpuType type, unsigned int plain) {
+		if (self.sameRepresentation(type)) { return plain; }
+		if (type.kind == IRGPU_TYPE_SCALAR) {
+			unsigned int one = self.constantBits(IRGPU_SCALAR_UINT8, 1ULL);
+			unsigned int zero = self.constantBits(IRGPU_SCALAR_UINT8, 0ULL);
+			unsigned int byteType = self.intType(8, false);
+			return self.typed(SPIRV_OP_SELECT, byteType, [plain, one, zero]);
+		}
+		if (!self.containsBool(type)) {
+			unsigned int layout = self.layoutType(type);
+			return self.typed(SPIRV_OP_COPY_LOGICAL, layout, [plain]);
+		}
+		Vector<unsigned int> members = [];
+		if (type.kind == IRGPU_TYPE_ARRAY) {
+			IRGpuType element = self.element(type);
+			int index = 0;
+			while (index < type.length) {
+				unsigned int memberType = self.plainType(element);
+				unsigned int member = self.typed(SPIRV_OP_COMPOSITE_EXTRACT, memberType, [plain, (unsigned int)index]);
+				members.push(self.toLayout(element, member));
+				index = index + 1;
+			}
+		} else {
+			int index = 0;
+			for field in self.findStruct(type.structName).fields {
+				unsigned int memberType = self.plainType(field.type);
+				unsigned int member = self.typed(SPIRV_OP_COMPOSITE_EXTRACT, memberType, [plain, (unsigned int)index]);
+				members.push(self.toLayout(field.type, member));
+				index = index + 1;
+			}
+		}
+		unsigned int typeId = self.layoutType(type);
+		return self.typed(SPIRV_OP_COMPOSITE_CONSTRUCT, typeId, members);
+	}
+
+	/* A component-wise operator on a matrix: one instruction a column.
+	 * `right` is 0 for a unary operator. */
+	private unsigned int columnwise(int opcode, IRGpuType type, unsigned int left, unsigned int right) {
+		unsigned int columnType = self.plainType(self.element(type));
+		Vector<unsigned int> columns = [];
+		int index = 0;
+		while (index < type.columns) {
+			Vector<unsigned int> operands = [];
+			operands.push(self.typed(SPIRV_OP_COMPOSITE_EXTRACT, columnType, [left, (unsigned int)index]));
+			if (right != 0u) {
+				operands.push(self.typed(SPIRV_OP_COMPOSITE_EXTRACT, columnType, [right, (unsigned int)index]));
+			}
+			columns.push(self.exact(self.typed(opcode, columnType, operands)));
+			index = index + 1;
+		}
+		unsigned int typeId = self.plainType(type);
+		return self.typed(SPIRV_OP_COMPOSITE_CONSTRUCT, typeId, columns);
+	}
+
+	private void emitUnary(IRGpuInstruction instruction) {
+		IRGpuType type = self.resultType(instruction);
+		unsigned int operand = self.value(instruction.operands.get(0));
+		unsigned int typeId = self.plainType(type);
+		unsigned int result = 0u;
+		if (instruction.op == IRGPU_OP_NOT) {
+			result = self.typed(SPIRV_OP_LOGICAL_NOT, typeId, [operand]);
+		} else if (instruction.op == IRGPU_OP_BIT_NOT) {
+			result = self.typed(SPIRV_OP_NOT, typeId, [operand]);
+		} else if (type.kind == IRGPU_TYPE_MATRIX) {
+			result = self.columnwise(SPIRV_OP_F_NEGATE, type, operand, 0u);
+		} else if (self.isFloat(type.scalar)) {
+			result = self.exact(self.typed(SPIRV_OP_F_NEGATE, typeId, [operand]));
+		} else {
+			result = self.typed(SPIRV_OP_S_NEGATE, typeId, [operand]);
+		}
+		self.define(instruction, result, type, 0);
+	}
+
+	private int binaryOpcode(int op, int scalar) {
+		if (op == IRGPU_OP_LOGICAL_AND) { return SPIRV_OP_LOGICAL_AND; }
+		if (op == IRGPU_OP_LOGICAL_OR) { return SPIRV_OP_LOGICAL_OR; }
+		if (self.isFloat(scalar)) {
+			if (op == IRGPU_OP_ADD) { return SPIRV_OP_F_ADD; }
+			if (op == IRGPU_OP_SUB) { return SPIRV_OP_F_SUB; }
+			if (op == IRGPU_OP_MUL) { return SPIRV_OP_F_MUL; }
+			if (op == IRGPU_OP_DIV) { return SPIRV_OP_F_DIV; }
+			if (op == IRGPU_OP_REM) { return SPIRV_OP_F_REM; }
+			self.fail("an operator is not defined for a floating-point type");
+		}
+		bool isSigned = self.isSigned(scalar);
+		if (op == IRGPU_OP_ADD) { return SPIRV_OP_I_ADD; }
+		if (op == IRGPU_OP_SUB) { return SPIRV_OP_I_SUB; }
+		if (op == IRGPU_OP_MUL) { return SPIRV_OP_I_MUL; }
+		if (op == IRGPU_OP_DIV) {
+			if (isSigned) { return SPIRV_OP_S_DIV; }
+			return SPIRV_OP_U_DIV;
+		}
+		if (op == IRGPU_OP_REM) {
+			if (isSigned) { return SPIRV_OP_S_REM; }
+			return SPIRV_OP_U_MOD;
+		}
+		if (op == IRGPU_OP_BIT_AND) { return SPIRV_OP_BITWISE_AND; }
+		if (op == IRGPU_OP_BIT_OR) { return SPIRV_OP_BITWISE_OR; }
+		if (op == IRGPU_OP_BIT_XOR) { return SPIRV_OP_BITWISE_XOR; }
+		if (op == IRGPU_OP_SHL) { return SPIRV_OP_SHIFT_LEFT_LOGICAL; }
+		if (op == IRGPU_OP_SHR) {
+			if (isSigned) { return SPIRV_OP_SHIFT_RIGHT_ARITHMETIC; }
+			return SPIRV_OP_SHIFT_RIGHT_LOGICAL;
+		}
+		self.fail("an instruction is not an operator");
+		return 0;
+	}
+
+	private void emitBinary(IRGpuInstruction instruction) {
+		IRGpuType type = self.resultType(instruction);
+		int opcode = self.binaryOpcode(instruction.op, type.scalar);
+		unsigned int left = self.value(instruction.operands.get(0));
+		unsigned int right = self.value(instruction.operands.get(1));
+		unsigned int result = 0u;
+		if (type.kind == IRGPU_TYPE_MATRIX) {
+			result = self.columnwise(opcode, type, left, right);
+		} else {
+			unsigned int typeId = self.plainType(type);
+			result = self.typed(opcode, typeId, [left, right]);
+			if (self.isFloat(type.scalar)) { self.exact(result); }
+		}
+		self.define(instruction, result, type, 0);
+	}
+
+	private int comparisonOpcode(int op, int scalar) {
+		if (self.isBool(scalar)) {
+			if (op == IRGPU_OP_EQ) { return SPIRV_OP_LOGICAL_EQUAL; }
+			if (op == IRGPU_OP_NE) { return SPIRV_OP_LOGICAL_NOT_EQUAL; }
+			self.fail("ordering comparison of bool");
+		}
+		if (self.isFloat(scalar)) {
+			if (op == IRGPU_OP_EQ) { return SPIRV_OP_F_ORD_EQUAL; }
+			if (op == IRGPU_OP_NE) { return SPIRV_OP_F_UNORD_NOT_EQUAL; }
+			if (op == IRGPU_OP_LT) { return SPIRV_OP_F_ORD_LESS_THAN; }
+			if (op == IRGPU_OP_LE) { return SPIRV_OP_F_ORD_LESS_THAN_EQUAL; }
+			if (op == IRGPU_OP_GT) { return SPIRV_OP_F_ORD_GREATER_THAN; }
+			return SPIRV_OP_F_ORD_GREATER_THAN_EQUAL;
+		}
+		bool isSigned = self.isSigned(scalar);
+		if (op == IRGPU_OP_EQ) { return SPIRV_OP_I_EQUAL; }
+		if (op == IRGPU_OP_NE) { return SPIRV_OP_I_NOT_EQUAL; }
+		if (op == IRGPU_OP_LT) {
+			if (isSigned) { return SPIRV_OP_S_LESS_THAN; }
+			return SPIRV_OP_U_LESS_THAN;
+		}
+		if (op == IRGPU_OP_LE) {
+			if (isSigned) { return SPIRV_OP_S_LESS_THAN_EQUAL; }
+			return SPIRV_OP_U_LESS_THAN_EQUAL;
+		}
+		if (op == IRGPU_OP_GT) {
+			if (isSigned) { return SPIRV_OP_S_GREATER_THAN; }
+			return SPIRV_OP_U_GREATER_THAN;
+		}
+		if (isSigned) { return SPIRV_OP_S_GREATER_THAN_EQUAL; }
+		return SPIRV_OP_U_GREATER_THAN_EQUAL;
+	}
+
+	private void emitComparison(IRGpuInstruction instruction) {
+		IRGpuType type = self.resultType(instruction);
+		IRGpuType operandType = self.typeOf(instruction.operands.get(0));
+		int opcode = self.comparisonOpcode(instruction.op, operandType.scalar);
+		Vector<unsigned int> operands = self.operandIds(instruction);
+		unsigned int result = 0u;
+		if (operandType.kind == IRGPU_TYPE_VECTOR) {
+			/* Vectors compare as wholes: equal when all components are,
+			 * different when any is. */
+			unsigned int eachType = self.boolVectorType(operandType.rows);
+			unsigned int each = self.typed(opcode, eachType, operands);
+			unsigned int boolId = self.boolType();
+			if (instruction.op == IRGPU_OP_EQ) {
+				result = self.typed(SPIRV_OP_ALL, boolId, [each]);
+			} else if (instruction.op == IRGPU_OP_NE) {
+				result = self.typed(SPIRV_OP_ANY, boolId, [each]);
+			} else {
+				self.fail("ordering comparison of vectors");
+			}
+		} else {
+			unsigned int boolId = self.boolType();
+			result = self.typed(opcode, boolId, operands);
+		}
+		self.define(instruction, result, type, 0);
+	}
+
+	private void emitMatrixProduct(IRGpuInstruction instruction) {
+		IRGpuType type = self.resultType(instruction);
+		IRGpuType leftType = self.typeOf(instruction.operands.get(0));
+		IRGpuType rightType = self.typeOf(instruction.operands.get(1));
+		unsigned int left = self.value(instruction.operands.get(0));
+		unsigned int right = self.value(instruction.operands.get(1));
+		unsigned int typeId = self.plainType(type);
+		unsigned int result = 0u;
+		bool leftMatrix = leftType.kind == IRGPU_TYPE_MATRIX;
+		bool rightMatrix = rightType.kind == IRGPU_TYPE_MATRIX;
+		if (leftMatrix && rightMatrix) {
+			result = self.typed(SPIRV_OP_MATRIX_TIMES_MATRIX, typeId, [left, right]);
+		} else if (leftMatrix && rightType.kind == IRGPU_TYPE_VECTOR) {
+			result = self.typed(SPIRV_OP_MATRIX_TIMES_VECTOR, typeId, [left, right]);
+		} else if (leftType.kind == IRGPU_TYPE_VECTOR && rightMatrix) {
+			result = self.typed(SPIRV_OP_VECTOR_TIMES_MATRIX, typeId, [left, right]);
+		} else if (leftMatrix) {
+			result = self.typed(SPIRV_OP_MATRIX_TIMES_SCALAR, typeId, [left, right]);
+		} else if (rightMatrix) {
+			result = self.typed(SPIRV_OP_MATRIX_TIMES_SCALAR, typeId, [right, left]);
+		} else {
+			self.fail("matmul without a matrix operand");
+			return;
+		}
+		self.define(instruction, self.exact(result), type, 0);
+	}
+
+	/* `converted` of type `source` converted to `target`, as a C cast. */
+	private unsigned int convert(unsigned int converted, IRGpuType source, IRGpuType target) {
+		if (self.typeKey(source) == self.typeKey(target)) { return converted; }
+		unsigned int targetId = self.plainType(target);
+		int fromScalar = source.scalar;
+		int toScalar = target.scalar;
+		if (fromScalar == IRGPU_SCALAR_BFLOAT16 && toScalar == IRGPU_SCALAR_FLOAT) {
+			return self.bfloat16Steps(self.bfloat16ToFloat, converted);
+		}
+		if (fromScalar == IRGPU_SCALAR_FLOAT && toScalar == IRGPU_SCALAR_BFLOAT16) {
+			unsigned int narrow = self.bfloat16Steps(self.bfloat16FromFloat, converted);
+			return self.typed(SPIRV_OP_U_CONVERT, targetId, [narrow]);
+		}
+		if (fromScalar == IRGPU_SCALAR_BFLOAT16 || toScalar == IRGPU_SCALAR_BFLOAT16) {
+			self.fail("BFloat16 converts only to and from float");
+		}
+		if (self.isBool(fromScalar)) {
+			unsigned int one = self.constantSmall(toScalar, 1);
+			unsigned int zero = self.constantSmall(toScalar, 0);
+			return self.typed(SPIRV_OP_SELECT, targetId, [converted, one, zero]);
+		}
+		if (self.isBool(toScalar)) {
+			unsigned int zero = self.constantSmall(fromScalar, 0);
+			if (self.isFloat(fromScalar)) { return self.typed(SPIRV_OP_F_UNORD_NOT_EQUAL, targetId, [converted, zero]); }
+			return self.typed(SPIRV_OP_I_NOT_EQUAL, targetId, [converted, zero]);
+		}
+		if (self.isFloat(fromScalar)) {
+			if (self.isFloat(toScalar)) { return self.typed(SPIRV_OP_F_CONVERT, targetId, [converted]); }
+			if (self.isSigned(toScalar)) { return self.typed(SPIRV_OP_CONVERT_F_TO_S, targetId, [converted]); }
+			return self.typed(SPIRV_OP_CONVERT_F_TO_U, targetId, [converted]);
+		}
+		if (self.isFloat(toScalar)) {
+			if (self.isSigned(fromScalar)) { return self.typed(SPIRV_OP_CONVERT_S_TO_F, targetId, [converted]); }
+			return self.typed(SPIRV_OP_CONVERT_U_TO_F, targetId, [converted]);
+		}
+		if (self.width(fromScalar) == self.width(toScalar)) {
+			return self.typed(SPIRV_OP_BITCAST, targetId, [converted]);
+		}
+		if (self.isSigned(fromScalar)) { return self.typed(SPIRV_OP_S_CONVERT, targetId, [converted]); }
+		if (!self.isSigned(toScalar)) { return self.typed(SPIRV_OP_U_CONVERT, targetId, [converted]); }
+		/* Zero extension yields an unsigned word; the signed type is a bitcast. */
+		int unsignedScalar = IRGPU_SCALAR_UINT;
+		if (self.width(toScalar) == 64) { unsignedScalar = IRGPU_SCALAR_UINT64; }
+		unsigned int unsignedId = self.plainType(self.withScalar(target, unsignedScalar));
+		unsigned int widened = self.typed(SPIRV_OP_U_CONVERT, unsignedId, [converted]);
+		return self.typed(SPIRV_OP_BITCAST, targetId, [widened]);
+	}
+
+	/* The value an earlier step of a BFloat16 conversion named. */
+	private unsigned int stepValue(Vector<string> names, Vector<unsigned int> stepIds, string name) {
+		int index = 0;
+		while (index < names.length) {
+			if (names.get(index) == name) { return stepIds.get(index); }
+			index = index + 1;
+		}
+		self.fail("a BFloat16 step names the unknown value " + name);
+		return 0u;
+	}
+
+	/* Runs one BFloat16 conversion of gpu.toml and returns its result. */
+	private unsigned int bfloat16Steps(Vector<string> steps, unsigned int input) {
+		unsigned int word = self.intType(32, false);
+		Vector<string> names = ["value"];
+		Vector<unsigned int> stepIds = [input];
+		for step in steps {
+			Vector<string> parts = Strings.split(step, " ");
+			string operation = parts.get(2);
+			Vector<unsigned int> operands = [];
+			int part = 3;
+			while (part < parts.length) {
+				string spelled = parts.get(part);
+				if (spelled[0] >= '0' && spelled[0] <= '9') {
+					operands.push(self.constantU32((unsigned int)self.parseInteger(spelled)));
+				} else {
+					operands.push(self.stepValue(names, stepIds, spelled));
+				}
+				part = part + 1;
+			}
+			unsigned int result = 0u;
+			if (operation == "zero_extend") {
+				result = self.typed(SPIRV_OP_U_CONVERT, word, operands);
+			} else if (operation == "shift_left") {
+				result = self.typed(SPIRV_OP_SHIFT_LEFT_LOGICAL, word, operands);
+			} else if (operation == "shift_right") {
+				result = self.typed(SPIRV_OP_SHIFT_RIGHT_LOGICAL, word, operands);
+			} else if (operation == "bitcast_float") {
+				unsigned int floatId = self.floatType(32);
+				result = self.typed(SPIRV_OP_BITCAST, floatId, operands);
+			} else if (operation == "bitcast_uint") {
+				result = self.typed(SPIRV_OP_BITCAST, word, operands);
+			} else if (operation == "and") {
+				result = self.typed(SPIRV_OP_BITWISE_AND, word, operands);
+			} else if (operation == "or") {
+				result = self.typed(SPIRV_OP_BITWISE_OR, word, operands);
+			} else if (operation == "add") {
+				result = self.typed(SPIRV_OP_I_ADD, word, operands);
+			} else if (operation == "is_nan") {
+				unsigned int boolId = self.boolType();
+				result = self.typed(SPIRV_OP_IS_NAN, boolId, operands);
+			} else if (operation == "select") {
+				result = self.typed(SPIRV_OP_SELECT, word, operands);
+			} else {
+				self.fail("unknown BFloat16 step " + operation);
+			}
+			names.push(parts.get(0));
+			stepIds.push(result);
+		}
+		return stepIds.get(stepIds.length - 1);
+	}
+
+	private void emitCall(IRGpuInstruction instruction) {
+		if (!self.functionIds.has(instruction.index)) {
+			self.fail("call of function " + Strings.fromInt(instruction.index) + " before it is emitted");
+			return;
+		}
+		IRGpuFunction callee = self.module.functions.get(instruction.index);
+		Vector<unsigned int> operands = [self.functionIds.get(instruction.index)];
+		self.appendWords(operands, self.operandIds(instruction));
+		unsigned int returnType = self.plainType(callee.returnType);
+		unsigned int result = self.typed(SPIRV_OP_FUNCTION_CALL, returnType, operands);
+		if (instruction.result != 0) { self.define(instruction, result, callee.returnType, 0); }
+	}
+
+	/* Built-in functions */
+
+	/* The operand class of gpu.toml that selects a built-in's spelling. */
+	private string operandClass(IRGpuType type) {
+		if (type.kind == IRGPU_TYPE_MATRIX) { return "m"; }
+		string letter = "u";
+		if (self.isFloat(type.scalar)) {
+			letter = "f";
+		} else if (self.isSigned(type.scalar)) {
+			letter = "i";
+		}
+		if (type.kind == IRGPU_TYPE_VECTOR) { return letter + "v"; }
+		return letter;
+	}
+
+	private string builtinSpelling(string name, string operandClass) {
+		string fallback = "";
+		int index = 0;
+		while (index < self.builtinSpellings.length) {
+			if (self.builtinSpellings.get(index) == name) {
+				if (self.builtinSpellings.get(index + 1) == operandClass) { return self.builtinSpellings.get(index + 2); }
+				if (self.builtinSpellings.get(index + 1) == "default") { fallback = self.builtinSpellings.get(index + 2); }
+			}
+			index = index + 3;
+		}
+		return fallback;
+	}
+
+	private void emitBuiltin(IRGpuInstruction instruction) {
+		IRGpuType type = self.resultType(instruction);
+		Vector<unsigned int> operands = self.operandIds(instruction);
+		string operandClass = "f";
+		if (instruction.operands.length > 0) {
+			operandClass = self.operandClass(self.typeOf(instruction.operands.get(0)));
+		}
+		string spelling = self.builtinSpelling(instruction.text, operandClass);
+		if (spelling == "") {
+			self.fail("built-in " + instruction.text + " has no SPIR-V spelling");
+			return;
+		}
+		self.template = spelling;
+		self.cursor = 0;
+		unsigned int result = self.templateNode(type, operands);
+		if (instruction.result != 0) { self.define(instruction, result, type, 0); }
+	}
+
+	private bool templateStop(char character, bool atParenthesis) {
+		if (character == ',' || character == ')' || character == ' ') { return true; }
+		return atParenthesis && character == '(';
+	}
+
+	/* Reads one node of the spelling at the cursor and emits it. Every node
+	 * has the result type of the whole call. */
+	private unsigned int templateNode(IRGpuType type, Vector<unsigned int> arguments) {
+		string text = self.template;
+		while (self.cursor < text.length && text[self.cursor] == ' ') {
+			self.cursor = self.cursor + 1;
+		}
+		if (self.cursor >= text.length) {
+			self.fail("built-in spelling " + text + " ends early");
+			return 0u;
+		}
+		char first = text[self.cursor];
+		if (first == '$') {
+			int number = (int)text[self.cursor + 1] - (int)'0';
+			self.cursor = self.cursor + 2;
+			if (number < 0 || number >= arguments.length) {
+				self.fail("built-in spelling " + text + " names a missing argument");
+				return 0u;
+			}
+			return arguments.get(number);
+		}
+		int start = self.cursor;
+		if ((first >= '0' && first <= '9') || first == '-') {
+			while (self.cursor < text.length && !self.templateStop(text[self.cursor], false)) {
+				self.cursor = self.cursor + 1;
+			}
+			return self.constantSplat(type, self.parseDecimal(text.substring(start, self.cursor - start)));
+		}
+		while (self.cursor < text.length && !self.templateStop(text[self.cursor], true)) {
+			self.cursor = self.cursor + 1;
+		}
+		string name = text.substring(start, self.cursor - start);
+		Vector<unsigned int> operands = [];
+		if (self.cursor < text.length && text[self.cursor] == '(') {
+			self.cursor = self.cursor + 1;
+			while (true) {
+				operands.push(self.templateNode(type, arguments));
+				while (self.cursor < text.length && text[self.cursor] == ' ') {
+					self.cursor = self.cursor + 1;
+				}
+				if (self.cursor >= text.length) {
+					self.fail("built-in spelling " + text + " is not closed");
+					return 0u;
+				}
+				char closing = text[self.cursor];
+				self.cursor = self.cursor + 1;
+				if (closing == ')') { break; }
+			}
+		} else {
+			self.appendWords(operands, arguments);
+		}
+		return self.templateApply(name, type, operands);
+	}
+
+	private unsigned int templateApply(string name, IRGpuType type, Vector<unsigned int> operands) {
+		unsigned int typeId = self.plainType(type);
+		if (name.startsWith("GLSL.")) {
+			string shortName = name.substring(5, name.length - 5);
+			int index = 0;
+			while (index < self.glslNames.length) {
+				if (self.glslNames.get(index) == shortName) {
+					Vector<unsigned int> extended = [self.glsl, (unsigned int)self.glslNumbers.get(index)];
+					self.appendWords(extended, operands);
+					return self.typed(SPIRV_OP_EXT_INST, typeId, extended);
+				}
+				index = index + 1;
+			}
+			self.fail("unknown GLSL.std.450 instruction " + shortName);
+			return 0u;
+		}
+		int index = 0;
+		while (index < self.coreNames.length) {
+			if (self.coreNames.get(index) == name) {
+				int opcode = self.coreNumbers.get(index);
+				unsigned int result = self.typed(opcode, typeId, operands);
+				if (opcode == SPIRV_OP_F_ADD || opcode == SPIRV_OP_F_SUB || opcode == SPIRV_OP_F_MUL || opcode == SPIRV_OP_F_DIV || opcode == SPIRV_OP_DOT) {
+					self.exact(result);
+				}
+				return result;
+			}
+			index = index + 1;
+		}
+		self.fail("unknown instruction " + name + " in a built-in spelling");
+		return 0u;
+	}
+
+	/* Textures and atomics */
+
+	/* Loads a texture or sampler binding's handle. */
+	private unsigned int loadBinding(IRGpuResource resource) {
+		unsigned int typeId = 0u;
+		if (resource.kind == IRGPU_RESOURCE_SAMPLER) {
+			typeId = self.samplerType();
+		} else {
+			typeId = self.imageType(resource);
+			if (resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) { typeId = self.sampledImageType(typeId); }
+		}
+		return self.typed(SPIRV_OP_LOAD, typeId, [self.resourceVariables.get(resource.slot)]);
+	}
+
+	/* The image of a texture binding, without its sampler. */
+	private unsigned int imageOf(IRGpuResource resource) {
+		unsigned int loaded = self.loadBinding(resource);
+		if (resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) {
+			unsigned int imageId = self.imageType(resource);
+			return self.typed(SPIRV_OP_IMAGE, imageId, [loaded]);
+		}
+		return loaded;
+	}
+
+	/* `count` integer operands from `first`, as one texel coordinate. */
+	private unsigned int coordinate(IRGpuInstruction instruction, int first, int count) {
+		Vector<unsigned int> components = [];
+		int index = 0;
+		while (index < count) {
+			components.push(self.value(instruction.operands.get(first + index)));
+			index = index + 1;
+		}
+		unsigned int typeId = self.plainType(self.vectorOf(IRGPU_SCALAR_INT, count));
+		return self.typed(SPIRV_OP_COMPOSITE_CONSTRUCT, typeId, components);
+	}
+
+	/* The normalized coordinate of a sample: uv, with the layer of an array
+	 * texture appended as a float. */
+	private unsigned int sampleCoordinate(IRGpuInstruction instruction, IRGpuResource resource) {
+		unsigned int uv = self.value(instruction.operands.get(0));
+		if (resource.dimension != 2) { return uv; }
+		unsigned int floatId = self.floatType(32);
+		int layerNumber = instruction.operands.get(1);
+		unsigned int layer = self.convert(self.value(layerNumber), self.typeOf(layerNumber), self.scalarOf(IRGPU_SCALAR_FLOAT));
+		unsigned int x = self.typed(SPIRV_OP_COMPOSITE_EXTRACT, floatId, [uv, 0u]);
+		unsigned int y = self.typed(SPIRV_OP_COMPOSITE_EXTRACT, floatId, [uv, 1u]);
+		unsigned int typeId = self.plainType(self.vectorOf(IRGPU_SCALAR_FLOAT, 3));
+		return self.typed(SPIRV_OP_COMPOSITE_CONSTRUCT, typeId, [x, y, layer]);
+	}
+
+	/* The texture and sampler pair a sample reads through. */
+	private unsigned int sampledImage(IRGpuInstruction instruction, IRGpuResource resource) {
+		if (resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) { return self.loadBinding(resource); }
+		unsigned int image = self.loadBinding(resource);
+		unsigned int sampler = self.loadBinding(self.resource((int)self.parseInteger(instruction.text)));
+		unsigned int imageId = self.imageType(resource);
+		unsigned int pairType = self.sampledImageType(imageId);
+		return self.typed(SPIRV_OP_SAMPLED_IMAGE, pairType, [image, sampler]);
+	}
+
+	private void emitTexture(IRGpuInstruction instruction) {
+		IRGpuResource resource = self.resource(instruction.index);
+		int op = instruction.op;
+		if (op == IRGPU_OP_TEXTURE_STORE) {
+			unsigned int image = self.imageOf(resource);
+			unsigned int coordinate = self.coordinate(instruction, 0, 2);
+			int texelNumber = instruction.operands.get(2);
+			IRGpuType texelType = self.typeOf(texelNumber);
+			IRGpuType target = self.withScalar(texelType, self.sampleScalar(resource));
+			unsigned int texel = self.convert(self.value(texelNumber), texelType, target);
+			self.put(SPIRV_OP_IMAGE_WRITE, [image, coordinate, texel]);
+			return;
+		}
+		IRGpuType type = self.resultType(instruction);
+		unsigned int typeId = self.plainType(type);
+		unsigned int result = 0u;
+		if (op == IRGPU_OP_TEXTURE_SIZE) {
+			self.require(SPIRV_CAPABILITY_IMAGE_QUERY);
+			unsigned int image = self.imageOf(resource);
+			if (resource.kind == IRGPU_RESOURCE_STORAGE_TEXTURE) {
+				result = self.typed(SPIRV_OP_IMAGE_QUERY_SIZE, typeId, [image]);
+			} else {
+				unsigned int level = self.constantI32(0);
+				result = self.typed(SPIRV_OP_IMAGE_QUERY_SIZE_LOD, typeId, [image, level]);
+			}
+		} else if (op == IRGPU_OP_TEXTURE_LOAD) {
+			unsigned int image = self.imageOf(resource);
+			unsigned int coordinate = self.coordinate(instruction, 0, instruction.operands.length);
+			if (resource.kind == IRGPU_RESOURCE_STORAGE_TEXTURE) {
+				result = self.typed(SPIRV_OP_IMAGE_READ, typeId, [image, coordinate]);
+			} else {
+				unsigned int level = self.constantI32(0);
+				result = self.typed(SPIRV_OP_IMAGE_FETCH, typeId, [image, coordinate, (unsigned int)SPIRV_IMAGE_OPERAND_LOD, level]);
+			}
+		} else if (op == IRGPU_OP_TEXTURE_SAMPLE) {
+			unsigned int sampled = self.sampledImage(instruction, resource);
+			unsigned int coordinate = self.sampleCoordinate(instruction, resource);
+			result = self.typed(SPIRV_OP_IMAGE_SAMPLE_IMPLICIT_LOD, typeId, [sampled, coordinate]);
+		} else {
+			unsigned int sampled = self.sampledImage(instruction, resource);
+			unsigned int coordinate = self.sampleCoordinate(instruction, resource);
+			unsigned int level = self.value(instruction.operands.get(instruction.operands.length - 1));
+			result = self.typed(SPIRV_OP_IMAGE_SAMPLE_EXPLICIT_LOD, typeId, [sampled, coordinate, (unsigned int)SPIRV_IMAGE_OPERAND_LOD, level]);
+		}
+		self.define(instruction, result, type, 0);
+	}
+
+	private int atomicOpcode(string name, bool isSigned) {
+		if (name == "add") { return SPIRV_OP_ATOMIC_I_ADD; }
+		if (name == "sub") { return SPIRV_OP_ATOMIC_I_SUB; }
+		if (name == "and") { return SPIRV_OP_ATOMIC_AND; }
+		if (name == "or") { return SPIRV_OP_ATOMIC_OR; }
+		if (name == "xor") { return SPIRV_OP_ATOMIC_XOR; }
+		if (name == "exchange") { return SPIRV_OP_ATOMIC_EXCHANGE; }
+		if (name == "min") {
+			if (isSigned) { return SPIRV_OP_ATOMIC_S_MIN; }
+			return SPIRV_OP_ATOMIC_U_MIN;
+		}
+		if (name == "max") {
+			if (isSigned) { return SPIRV_OP_ATOMIC_S_MAX; }
+			return SPIRV_OP_ATOMIC_U_MAX;
+		}
+		self.fail("unknown atomic update " + name);
+		return 0;
+	}
+
+	private void emitAtomic(IRGpuInstruction instruction) {
+		int reference = instruction.operands.get(0);
+		if (self.storageOf(reference) == 0) {
+			self.fail("an atomic operation on a value that is not a reference");
+			return;
+		}
+		unsigned int pointer = self.value(reference);
+		IRGpuType element = self.typeOf(reference);
+		unsigned int scope = self.constantU32((unsigned int)SPIRV_SCOPE_DEVICE);
+		unsigned int semantics = self.constantU32((unsigned int)SPIRV_SEMANTICS_NONE);
+		if (instruction.op == IRGPU_OP_ATOMIC_STORE) {
+			self.put(SPIRV_OP_ATOMIC_STORE, [pointer, scope, semantics, self.value(instruction.operands.get(1))]);
+			return;
+		}
+		IRGpuType type = self.resultType(instruction);
+		unsigned int typeId = self.plainType(type);
+		unsigned int result = 0u;
+		if (instruction.op == IRGPU_OP_ATOMIC_LOAD) {
+			result = self.typed(SPIRV_OP_ATOMIC_LOAD, typeId, [pointer, scope, semantics]);
+		} else {
+			int opcode = self.atomicOpcode(instruction.text, self.isSigned(element.scalar));
+			result = self.typed(opcode, typeId, [pointer, scope, semantics, self.value(instruction.operands.get(1))]);
+		}
+		self.define(instruction, result, type, 0);
+	}
+
+	/* Structured control flow */
+
+	/* Opens a region. `other` is an if's else label or a loop's continue
+	 * label; `header` is a loop's header label. */
+	private void openRegion(int kind, unsigned int merge, unsigned int other, unsigned int header, int reach) {
+		self.regionKinds.push(kind);
+		self.regionMerges.push(merge);
+		self.regionOthers.push(other);
+		self.regionHeaders.push(header);
+		self.regionReach.push(reach);
+	}
+
+	/* Ends the innermost region at its merge block. A merge block that
+	 * control cannot reach holds OpUnreachable. */
+	private void closeRegion(int kind) {
+		int top = self.regionKinds.length - 1;
+		if (top < 0 || self.regionKinds.get(top) != kind) {
+			self.fail("a region closer has no matching opener");
+			return;
+		}
+		unsigned int merge = self.regionMerges.get(top);
+		int reach = self.regionReach.get(top);
+		self.regionKinds.pop();
+		self.regionMerges.pop();
+		self.regionOthers.pop();
+		self.regionHeaders.pop();
+		self.regionReach.pop();
+		self.beginBlock(merge);
+		if (reach == 0) {
+			self.put(SPIRV_OP_UNREACHABLE, []);
+			self.terminated = true;
+		}
+	}
+
+	private int innermost(int kind) {
+		int index = self.regionKinds.length - 1;
+		while (index >= 0) {
+			if (self.regionKinds.get(index) == kind) { return index; }
+			index = index - 1;
+		}
+		self.fail("a branch has no enclosing region");
+		return 0;
+	}
+
+	private void emitIf(IRGpuInstruction instruction) {
+		if (instruction.op == IRGPU_OP_IF) {
+			unsigned int thenLabel = self.label(instruction.labels.get(0));
+			unsigned int elseLabel = self.label(instruction.labels.get(1));
+			unsigned int merge = self.label(instruction.labels.get(2));
+			unsigned int condition = self.value(instruction.operands.get(0));
+			self.put(SPIRV_OP_SELECTION_MERGE, [merge, 0u]);
+			self.put(SPIRV_OP_BRANCH_CONDITIONAL, [condition, thenLabel, elseLabel]);
+			self.openRegion(SPIRV_REGION_IF, merge, elseLabel, 0u, instruction.index);
+			self.beginBlock(thenLabel);
+			return;
+		}
+		int top = self.regionKinds.length - 1;
+		if (top < 0 || self.regionKinds.get(top) != SPIRV_REGION_IF) {
+			self.fail("else or endif outside an if region");
+			return;
+		}
+		self.branch(self.regionMerges.get(top));
+		if (instruction.op == IRGPU_OP_ELSE) {
+			self.beginBlock(self.regionOthers.get(top));
+			return;
+		}
+		self.closeRegion(SPIRV_REGION_IF);
+	}
+
+	private void emitLoop(IRGpuInstruction instruction) {
+		if (instruction.op == IRGPU_OP_LOOP) {
+			unsigned int header = self.label(instruction.labels.get(0));
+			unsigned int bodyLabel = self.label(instruction.labels.get(1));
+			unsigned int continueLabel = self.label(instruction.labels.get(2));
+			unsigned int merge = self.label(instruction.labels.get(3));
+			self.branch(header);
+			self.beginBlock(header);
+			self.put(SPIRV_OP_LOOP_MERGE, [merge, continueLabel, 0u]);
+			self.put(SPIRV_OP_BRANCH, [bodyLabel]);
+			self.openRegion(SPIRV_REGION_LOOP, merge, continueLabel, header, instruction.index);
+			self.beginBlock(bodyLabel);
+			return;
+		}
+		int top = self.innermost(SPIRV_REGION_LOOP);
+		if (instruction.op == IRGPU_OP_BREAK) {
+			self.branch(self.regionMerges.get(top));
+			return;
+		}
+		if (instruction.op == IRGPU_OP_CONTINUE) {
+			self.branch(self.regionOthers.get(top));
+			return;
+		}
+		/* endloop: the continue block is empty and jumps back to the header. */
+		self.branch(self.regionOthers.get(top));
+		self.beginBlock(self.regionOthers.get(top));
+		self.branch(self.regionHeaders.get(top));
+		self.closeRegion(SPIRV_REGION_LOOP);
+	}
+
+	private void emitSwitch(IRGpuInstruction instruction, int position) {
+		if (instruction.op == IRGPU_OP_SWITCH) {
+			unsigned int merge = self.label(instruction.labels.get(0));
+			unsigned int selector = self.value(instruction.operands.get(0));
+			Vector<unsigned int> targets = self.switchTargets(position);
+			self.put(SPIRV_OP_SELECTION_MERGE, [merge, 0u]);
+			Vector<unsigned int> operands = [selector];
+			self.appendWords(operands, targets);
+			self.put(SPIRV_OP_SWITCH, operands);
+			self.terminated = true;
+			self.openRegion(SPIRV_REGION_SWITCH, merge, 0u, 0u, instruction.index);
+			return;
+		}
+		int top = self.innermost(SPIRV_REGION_SWITCH);
+		if (instruction.op == IRGPU_OP_SWITCH_BREAK) {
+			self.branch(self.regionMerges.get(top));
+			return;
+		}
+		self.branch(self.regionMerges.get(top));
+		if (instruction.op == IRGPU_OP_END_SWITCH) {
+			self.closeRegion(SPIRV_REGION_SWITCH);
+			return;
+		}
+		self.beginBlock(self.label(instruction.labels.get(0)));
+	}
+
+	/* The operands of OpSwitch after the selector: the default label, then a
+	 * literal and a label for each value of each case, read from the `case`
+	 * and `default` rows of the switch that opens at `position`. */
+	private Vector<unsigned int> switchTargets(int position) {
+		Vector<IRGpuInstruction> instructions = self.current.instructions;
+		unsigned int defaultLabel = 0u;
+		Vector<unsigned int> pairs = [];
+		int depth = 0;
+		int index = position + 1;
+		while (index < instructions.length) {
+			IRGpuInstruction other = instructions.get(index);
+			if (other.op == IRGPU_OP_IF || other.op == IRGPU_OP_LOOP || other.op == IRGPU_OP_SWITCH) {
+				depth = depth + 1;
+			} else if (other.op == IRGPU_OP_END_IF || other.op == IRGPU_OP_END_LOOP) {
+				depth = depth - 1;
+			} else if (other.op == IRGPU_OP_END_SWITCH) {
+				if (depth == 0) { break; }
+				depth = depth - 1;
+			} else if (depth == 0 && other.op == IRGPU_OP_CASE) {
+				unsigned int label = self.label(other.labels.get(0));
+				for literal in Strings.split(other.text, ",") {
+					pairs.push((unsigned int)(self.parseInteger(literal) & 0xFFFFFFFFULL));
+					pairs.push(label);
+				}
+			} else if (depth == 0 && other.op == IRGPU_OP_DEFAULT) {
+				defaultLabel = self.label(other.labels.get(0));
+			}
+			index = index + 1;
+		}
+		if (defaultLabel == 0u) { self.fail("switch without a default region"); }
+		Vector<unsigned int> targets = [defaultLabel];
+		self.appendWords(targets, pairs);
+		return targets;
+	}
+
+	private void emitReturn(IRGpuInstruction instruction) {
+		if (!self.isEntry) {
+			if (instruction.operands.length == 0) {
+				self.put(SPIRV_OP_RETURN, []);
+			} else {
+				self.put(SPIRV_OP_RETURN_VALUE, [self.value(instruction.operands.get(0))]);
+			}
+			self.terminated = true;
+			return;
+		}
+		if (instruction.operands.length > 0) { self.storeOutputs(instruction.operands.get(0)); }
+		self.put(SPIRV_OP_RETURN, []);
+		self.terminated = true;
+	}
+
+	/* Stores an entry's return value to its Output variables. The position
+	 * leaves with y negated: source clip space has y up. */
+	private void storeOutputs(int number) {
+		unsigned int returned = self.value(number);
+		IRGpuType type = self.typeOf(number);
+		int index = 0;
+		for field in self.entry.outputs {
+			unsigned int member = returned;
+			if (type.kind == IRGPU_TYPE_STRUCT) {
+				unsigned int fieldType = self.plainType(field.type);
+				member = self.typed(SPIRV_OP_COMPOSITE_EXTRACT, fieldType, [returned, (unsigned int)field.fieldIndex]);
+			}
+			if (field.role == IRGPU_ROLE_POSITION) {
+				unsigned int floatId = self.floatType(32);
+				unsigned int y = self.typed(SPIRV_OP_COMPOSITE_EXTRACT, floatId, [member, 1u]);
+				unsigned int negated = self.typed(SPIRV_OP_F_NEGATE, floatId, [y]);
+				unsigned int positionType = self.plainType(field.type);
+				member = self.typed(SPIRV_OP_COMPOSITE_INSERT, positionType, [negated, member, 1u]);
+			}
+			self.put(SPIRV_OP_STORE, [self.outputVariables.get(index), member]);
+			index = index + 1;
+		}
+	}
+}
