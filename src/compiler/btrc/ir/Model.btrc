@@ -1058,6 +1058,417 @@ class IRGpuKernel {
 	}
 }
 
+/* IRGpuModule: the backend-neutral GPU IR (docs/design/gpu-native.md;
+ * mirrors the IRGpu* records in src/compiler/python/ir/nodes.py field for
+ * field). Stage 4 builds one module per translation unit and Stage 6 formats
+ * it: an emitter reads these records and decides nothing. A function body is
+ * a flat instruction list. Every instruction result is a single-assignment
+ * value, source locals are explicit slots read and written through
+ * references, and control flow is structured regions whose labels are
+ * assigned here, so no emitter numbers a block or builds a graph. */
+enum IRGpuStage {
+	IRGPU_STAGE_COMPUTE = 0,
+	IRGPU_STAGE_VERTEX,
+	IRGPU_STAGE_PIXEL,
+};
+
+enum IRGpuScalar {
+	IRGPU_SCALAR_NONE = 0,
+	IRGPU_SCALAR_BOOL,
+	IRGPU_SCALAR_UINT8,
+	IRGPU_SCALAR_INT,
+	IRGPU_SCALAR_UINT,
+	IRGPU_SCALAR_INT64,
+	IRGPU_SCALAR_UINT64,
+	IRGPU_SCALAR_FLOAT,
+	IRGPU_SCALAR_FLOAT16,
+	IRGPU_SCALAR_BFLOAT16,
+};
+
+enum IRGpuTypeKind {
+	IRGPU_TYPE_VOID = 0,
+	IRGPU_TYPE_SCALAR,
+	IRGPU_TYPE_VECTOR,
+	IRGPU_TYPE_MATRIX,
+	IRGPU_TYPE_ARRAY,
+	IRGPU_TYPE_STRUCT,
+	IRGPU_TYPE_ATOMIC,
+};
+
+/* Numbered as BtrcGpuBindingKind in btrc_gpu_driver.h. */
+enum IRGpuResourceKind {
+	IRGPU_RESOURCE_UNIFORM_BLOCK = 1,
+	IRGPU_RESOURCE_BUFFER = 2,
+	IRGPU_RESOURCE_TEXTURE = 3,
+	IRGPU_RESOURCE_STORAGE_TEXTURE = 4,
+	IRGPU_RESOURCE_SAMPLED_TEXTURE = 5,
+	IRGPU_RESOURCE_SAMPLER = 6,
+};
+
+/* Numbered as BtrcGpuAccess in btrc_gpu_driver.h. */
+enum IRGpuAccess {
+	IRGPU_ACCESS_READ = 1,
+	IRGPU_ACCESS_WRITE = 2,
+	IRGPU_ACCESS_READ_WRITE = 3,
+};
+
+/* Numbered as BtrcGpuDispatchShape in btrc_gpu_driver.h; zero for a vertex
+ * or pixel entry. */
+enum IRGpuDispatchShape {
+	IRGPU_DISPATCH_NONE = 0,
+	IRGPU_DISPATCH_ELEMENTS = 1,
+	IRGPU_DISPATCH_PIXELS = 2,
+	IRGPU_DISPATCH_GROUPS = 3,
+};
+
+enum IRGpuInterfaceRole {
+	IRGPU_ROLE_POSITION = 0,
+	IRGPU_ROLE_VARYING,
+	IRGPU_ROLE_FLAT,
+	IRGPU_ROLE_ATTRIBUTE,
+	IRGPU_ROLE_COLOR,
+};
+
+/* In the order of IRGpuOp in nodes.py. */
+enum IRGpuOp {
+	/* values and references */
+	IRGPU_OP_CONST = 0,
+	IRGPU_OP_PARAM,
+	IRGPU_OP_INPUT,
+	IRGPU_OP_REF_LOCAL,
+	IRGPU_OP_REF_UNIFORM,
+	IRGPU_OP_REF_BUFFER,
+	IRGPU_OP_REF_SHARED,
+	IRGPU_OP_REF_FIELD,
+	IRGPU_OP_REF_INDEX,
+	IRGPU_OP_REF_COMPONENT,
+	IRGPU_OP_LOAD,
+	IRGPU_OP_STORE,
+	/* operators */
+	IRGPU_OP_NEG,
+	IRGPU_OP_NOT,
+	IRGPU_OP_BIT_NOT,
+	IRGPU_OP_ADD,
+	IRGPU_OP_SUB,
+	IRGPU_OP_MUL,
+	IRGPU_OP_DIV,
+	IRGPU_OP_REM,
+	IRGPU_OP_BIT_AND,
+	IRGPU_OP_BIT_OR,
+	IRGPU_OP_BIT_XOR,
+	IRGPU_OP_SHL,
+	IRGPU_OP_SHR,
+	IRGPU_OP_LOGICAL_AND,
+	IRGPU_OP_LOGICAL_OR,
+	IRGPU_OP_EQ,
+	IRGPU_OP_NE,
+	IRGPU_OP_LT,
+	IRGPU_OP_LE,
+	IRGPU_OP_GT,
+	IRGPU_OP_GE,
+	IRGPU_OP_MAT_MUL,
+	IRGPU_OP_SELECT,
+	IRGPU_OP_CONVERT,
+	IRGPU_OP_BITCAST,
+	IRGPU_OP_SPLAT,
+	IRGPU_OP_CONSTRUCT,
+	IRGPU_OP_EXTRACT,
+	IRGPU_OP_SWIZZLE,
+	IRGPU_OP_CALL,
+	IRGPU_OP_BUILTIN,
+	/* resources */
+	IRGPU_OP_TEXTURE_SIZE,
+	IRGPU_OP_TEXTURE_LOAD,
+	IRGPU_OP_TEXTURE_STORE,
+	IRGPU_OP_TEXTURE_SAMPLE,
+	IRGPU_OP_TEXTURE_SAMPLE_LEVEL,
+	IRGPU_OP_ATOMIC_LOAD,
+	IRGPU_OP_ATOMIC_STORE,
+	IRGPU_OP_ATOMIC_UPDATE,
+	IRGPU_OP_BARRIER,
+	/* structured control flow */
+	IRGPU_OP_IF,
+	IRGPU_OP_ELSE,
+	IRGPU_OP_END_IF,
+	IRGPU_OP_LOOP,
+	IRGPU_OP_END_LOOP,
+	IRGPU_OP_BREAK,
+	IRGPU_OP_CONTINUE,
+	IRGPU_OP_SWITCH,
+	IRGPU_OP_CASE,
+	IRGPU_OP_DEFAULT,
+	IRGPU_OP_END_SWITCH,
+	IRGPU_OP_SWITCH_BREAK,
+	IRGPU_OP_RETURN,
+	IRGPU_OP_DISCARD,
+};
+
+/* One GPU value type, immutable once built. `rows` is a vector's width or a
+ * matrix's row count, `columns` a matrix's column count, `element` and
+ * `length` an array's, `structName` the name of an IRGpuStruct of the same
+ * module. */
+class IRGpuType {
+	public int kind;
+	public int scalar;
+	public int rows;
+	public int columns;
+	public IRGpuType? element;
+	public int length;
+	public string structName;
+
+	public IRGpuType(int kind, int scalar) {
+		self.kind = kind;
+		self.scalar = scalar;
+		self.rows = 0;
+		self.columns = 0;
+		self.element = null;
+		self.length = 0;
+		self.structName = "";
+	}
+}
+
+class IRGpuField {
+	public string name;
+	public IRGpuType type;
+	public int offset;
+	public int size;
+	public int align;
+
+	public IRGpuField(string name, IRGpuType type, int offset, int size, int align) {
+		self.name = name;
+		self.type = type;
+		self.offset = offset;
+		self.size = size;
+		self.align = align;
+	}
+}
+
+/* A value struct with its canonical layout: the layout of its C11 twin.
+ * `cName` is the C struct the layout must equal, or "" for a compiler-made
+ * block. */
+class IRGpuStruct {
+	public string name;
+	public Vector<IRGpuField> fields;
+	public int size;
+	public int align;
+	public string cName;
+
+	public IRGpuStruct(string name) {
+		self.name = name;
+		self.fields = [];
+		self.size = 0;
+		self.align = 0;
+		self.cName = "";
+	}
+}
+
+/* One binding slot of one entry point. `element` is a buffer's element type
+ * or the uniform block's struct type. For textures `dimension` is 1 for 2D,
+ * 2 for a 2D array and 3 for 3D, `sampleType` the IRGpuScalar a load or
+ * sample yields, and `format` the BtrcGpuFormat of a storage texture, 0 when
+ * unstated. `elementIndexed`: every index into the buffer is
+ * ElementIndex.index, so no guard was lowered and the dispatch checks the
+ * buffer's length instead. */
+class IRGpuResource {
+	public string name;
+	public int slot;
+	public int kind;
+	public int access;
+	public IRGpuType? element;
+	public int dimension;
+	public int sampleType;
+	public int format;
+	public bool elementIndexed;
+
+	public IRGpuResource(string name, int slot, int kind, int access) {
+		self.name = name;
+		self.slot = slot;
+		self.kind = kind;
+		self.access = access;
+		self.element = null;
+		self.dimension = 0;
+		self.sampleType = IRGPU_SCALAR_NONE;
+		self.format = 0;
+		self.elementIndexed = false;
+	}
+}
+
+/* A `SharedMemory<T, N>` parameter: one array per workgroup. */
+class IRGpuSharedMemory {
+	public string name;
+	public IRGpuType element;
+	public int length;
+
+	public IRGpuSharedMemory(string name, IRGpuType element, int length) {
+		self.name = name;
+		self.element = element;
+		self.length = length;
+	}
+}
+
+/* One field of a stage's input or output struct and where it travels.
+ * `location` is the varying, attribute or color-target number (0 for the
+ * position) and `fieldIndex` the index of the field in its struct. Attributes
+ * also name their vertex buffer and the byte offset inside its element. */
+class IRGpuInterfaceField {
+	public string name;
+	public IRGpuType type;
+	public int role;
+	public int location;
+	public int fieldIndex;
+	public int buffer;
+	public int offset;
+
+	public IRGpuInterfaceField(string name, IRGpuType type, int role, int location, int fieldIndex) {
+		self.name = name;
+		self.type = type;
+		self.role = role;
+		self.location = location;
+		self.fieldIndex = fieldIndex;
+		self.buffer = 0;
+		self.offset = 0;
+	}
+}
+
+class IRGpuVertexBuffer {
+	public string structName;
+	public int stride;
+	public bool perInstance;
+
+	public IRGpuVertexBuffer(string structName, int stride, bool perInstance) {
+		self.structName = structName;
+		self.stride = stride;
+		self.perInstance = perInstance;
+	}
+}
+
+/* A named, typed parameter or local of a GPU function. */
+class IRGpuSlot {
+	public string name;
+	public IRGpuType type;
+
+	public IRGpuSlot(string name, IRGpuType type) {
+		self.name = name;
+		self.type = type;
+	}
+}
+
+/* One instruction. Which fields an opcode reads is fixed by its row in the
+ * opcode table of docs/design/gpu-native.md; the rest keep these defaults.
+ * `result` is the value the instruction defines, numbered from 1 per
+ * function, or 0. `index` is a slot, field, component, resource, function or
+ * reachability number. `text` is a literal, built-in name, swizzle, input
+ * name or case list. `labels` are the block labels the region owns, numbered
+ * from 1 per function. `line` is the source line, 0 when synthesized. */
+class IRGpuInstruction {
+	public int op;
+	public int result;
+	public IRGpuType? type;
+	public Vector<int> operands;
+	public int index;
+	public string text;
+	public Vector<int> labels;
+	public int line;
+
+	public IRGpuInstruction(int op) {
+		self.op = op;
+		self.result = 0;
+		self.type = null;
+		self.operands = [];
+		self.index = -1;
+		self.text = "";
+		self.labels = [];
+		self.line = 0;
+	}
+}
+
+/* `valueCount` and `labelCount` are the largest value and label numbers the
+ * body uses. */
+class IRGpuFunction {
+	public string name;
+	public IRGpuType returnType;
+	public Vector<IRGpuSlot> params;
+	public Vector<IRGpuSlot> locals;
+	public Vector<IRGpuInstruction> instructions;
+	public int valueCount;
+	public int labelCount;
+
+	public IRGpuFunction(string name, IRGpuType returnType) {
+		self.name = name;
+		self.returnType = returnType;
+		self.params = [];
+		self.locals = [];
+		self.instructions = [];
+		self.valueCount = 0;
+		self.labelCount = 0;
+	}
+}
+
+/* One `@gpu` entry point and everything an emitter needs to format it.
+ * `cName` is the C identifier of its BtrcGpuShaderDescriptor and `symbol`
+ * the entry symbol every payload exports. `functionIndex` indexes the entry's
+ * function; `functions` lists the helpers it reaches (callees first) and
+ * `structs` the structs it uses (members first), as module indices.
+ * `uniformStruct` names the uniform block's IRGpuStruct, or is "".
+ * `requiredFeatures` is a BtrcGpuFeature mask. */
+class IRGpuEntry {
+	public string name;
+	public string cName;
+	public string symbol;
+	public int stage;
+	public int functionIndex;
+	public Vector<int> functions;
+	public Vector<int> structs;
+	public string uniformStruct;
+	public Vector<IRGpuResource> resources;
+	public Vector<IRGpuSharedMemory> shared;
+	/* compute */
+	public int dispatchShape;
+	public int workgroupX;
+	public int workgroupY;
+	public int workgroupZ;
+	/* vertex and pixel */
+	public Vector<IRGpuInterfaceField> inputs;
+	public Vector<IRGpuInterfaceField> outputs;
+	public Vector<IRGpuVertexBuffer> vertexBuffers;
+	public unsigned long long interfaceHash;
+	public int requiredFeatures;
+
+	public IRGpuEntry(string name, int stage) {
+		self.name = name;
+		self.cName = "";
+		self.symbol = "";
+		self.stage = stage;
+		self.functionIndex = 0;
+		self.functions = [];
+		self.structs = [];
+		self.uniformStruct = "";
+		self.resources = [];
+		self.shared = [];
+		self.dispatchShape = IRGPU_DISPATCH_NONE;
+		self.workgroupX = 1;
+		self.workgroupY = 1;
+		self.workgroupZ = 1;
+		self.inputs = [];
+		self.outputs = [];
+		self.vertexBuffers = [];
+		self.interfaceHash = 0ULL;
+		self.requiredFeatures = 0;
+	}
+}
+
+class IRGpuModule {
+	public Vector<IRGpuStruct> structs;
+	public Vector<IRGpuFunction> functions;
+	public Vector<IRGpuEntry> entries;
+
+	public IRGpuModule() {
+		self.structs = [];
+		self.functions = [];
+		self.entries = [];
+	}
+}
+
 /* Deterministic temporary-name state shared by every transformation of one
  * module.  Lowering and later IR normalization both allocate from this owner,
  * so stage boundaries never exchange a lowering context or guess at names. */

@@ -959,6 +959,328 @@ class IRGpuKernel(IRStmt):
     status_binding: int = -1
 
 
+# ----------------------------------------------------------------------
+# IRGpuModule: the backend-neutral GPU IR (docs/design/gpu-native.md).
+#
+# Stage 4 builds one IRGpuModule per translation unit and Stage 6 formats it:
+# an emitter reads these records and decides nothing. A function body is a
+# flat instruction list. Every instruction result is a single-assignment
+# value, source locals are explicit slots read and written through
+# references, and control flow is structured regions whose labels are
+# assigned here, so no emitter numbers a block or builds a graph.
+#
+# The string enum values are the spellings of the canonical dump, which both
+# compilers print byte for byte.
+# ----------------------------------------------------------------------
+
+
+class IRGpuStage(Enum):
+    COMPUTE = "compute"
+    VERTEX = "vertex"
+    PIXEL = "pixel"
+
+
+class IRGpuScalar(Enum):
+    BOOL = "bool"
+    UINT8 = "u8"
+    INT = "i32"
+    UINT = "u32"
+    INT64 = "i64"
+    UINT64 = "u64"
+    FLOAT = "f32"
+    FLOAT16 = "f16"
+    BFLOAT16 = "bf16"
+
+
+class IRGpuTypeKind(Enum):
+    VOID = "void"
+    SCALAR = "scalar"
+    VECTOR = "vector"
+    MATRIX = "matrix"
+    ARRAY = "array"
+    STRUCT = "struct"
+    ATOMIC = "atomic"
+
+
+class IRGpuResourceKind(Enum):
+    """Numbered as BtrcGpuBindingKind in btrc_gpu_driver.h."""
+
+    UNIFORM_BLOCK = 1
+    BUFFER = 2
+    TEXTURE = 3
+    STORAGE_TEXTURE = 4
+    SAMPLED_TEXTURE = 5
+    SAMPLER = 6
+
+
+class IRGpuAccess(Enum):
+    """Numbered as BtrcGpuAccess in btrc_gpu_driver.h."""
+
+    READ = 1
+    WRITE = 2
+    READ_WRITE = 3
+
+
+class IRGpuDispatchShape(Enum):
+    """Numbered as BtrcGpuDispatchShape in btrc_gpu_driver.h."""
+
+    ELEMENTS = 1
+    PIXELS = 2
+    GROUPS = 3
+
+
+class IRGpuInterfaceRole(Enum):
+    POSITION = "position"
+    VARYING = "varying"
+    FLAT = "flat"
+    ATTRIBUTE = "attribute"
+    COLOR = "color"
+
+
+class IRGpuOp(Enum):
+    # Values and references.
+    CONST = "const"
+    PARAM = "param"
+    INPUT = "input"
+    REF_LOCAL = "ref.local"
+    REF_UNIFORM = "ref.uniform"
+    REF_BUFFER = "ref.buffer"
+    REF_SHARED = "ref.shared"
+    REF_FIELD = "ref.field"
+    REF_INDEX = "ref.index"
+    REF_COMPONENT = "ref.component"
+    LOAD = "load"
+    STORE = "store"
+    # Operators. Both operands of a binary operator have the same type:
+    # Stage 4 inserted every conversion and splat.
+    NEG = "neg"
+    NOT = "not"
+    BIT_NOT = "bitnot"
+    ADD = "add"
+    SUB = "sub"
+    MUL = "mul"
+    DIV = "div"
+    REM = "rem"
+    BIT_AND = "bitand"
+    BIT_OR = "bitor"
+    BIT_XOR = "bitxor"
+    SHL = "shl"
+    SHR = "shr"
+    LOGICAL_AND = "and"
+    LOGICAL_OR = "or"
+    EQ = "eq"
+    NE = "ne"
+    LT = "lt"
+    LE = "le"
+    GT = "gt"
+    GE = "ge"
+    MAT_MUL = "matmul"
+    SELECT = "select"
+    CONVERT = "convert"
+    BITCAST = "bitcast"
+    SPLAT = "splat"
+    CONSTRUCT = "construct"
+    EXTRACT = "extract"
+    SWIZZLE = "swizzle"
+    CALL = "call"
+    BUILTIN = "builtin"
+    # Resources.
+    TEXTURE_SIZE = "texture.size"
+    TEXTURE_LOAD = "texture.load"
+    TEXTURE_STORE = "texture.store"
+    TEXTURE_SAMPLE = "texture.sample"
+    TEXTURE_SAMPLE_LEVEL = "texture.samplelevel"
+    ATOMIC_LOAD = "atomic.load"
+    ATOMIC_STORE = "atomic.store"
+    ATOMIC_UPDATE = "atomic.update"
+    BARRIER = "barrier"
+    # Structured control flow.
+    IF = "if"
+    ELSE = "else"
+    END_IF = "endif"
+    LOOP = "loop"
+    END_LOOP = "endloop"
+    BREAK = "break"
+    CONTINUE = "continue"
+    SWITCH = "switch"
+    CASE = "case"
+    DEFAULT = "default"
+    END_SWITCH = "endswitch"
+    SWITCH_BREAK = "switchbreak"
+    RETURN = "return"
+    DISCARD = "discard"
+
+
+@dataclass(frozen=True)
+class IRGpuType(IRNode):
+    """One GPU value type. Equal types compare equal.
+
+    ``rows`` is a vector's width or a matrix's row count, ``columns`` a
+    matrix's column count, ``element`` and ``length`` an array's, ``struct_name``
+    the name of an IRGpuStruct of the same module.
+    """
+
+    kind: IRGpuTypeKind = IRGpuTypeKind.VOID
+    scalar: IRGpuScalar | None = None
+    rows: int = 0
+    columns: int = 0
+    element: IRGpuType | None = None
+    length: int = 0
+    struct_name: str = ""
+
+
+@dataclass
+class IRGpuField(IRNode):
+    name: str = ""
+    type: IRGpuType = None
+    offset: int = 0
+    size: int = 0
+    align: int = 0
+
+
+@dataclass
+class IRGpuStruct(IRNode):
+    """A value struct with its canonical layout: the layout of its C11 twin."""
+
+    name: str = ""
+    fields: list[IRGpuField] = field(default_factory=list)
+    size: int = 0
+    align: int = 0
+    # The C struct this layout must equal, or "" for a compiler-made block.
+    c_name: str = ""
+
+
+@dataclass
+class IRGpuResource(IRNode):
+    """One binding slot of one entry point."""
+
+    name: str = ""
+    slot: int = 0
+    kind: IRGpuResourceKind = IRGpuResourceKind.BUFFER
+    access: IRGpuAccess = IRGpuAccess.READ
+    # Buffer element type, or the uniform block's struct type.
+    element: IRGpuType | None = None
+    # Textures: 1 = 2D, 2 = 2D array, 3 = 3D; the component type a load or
+    # sample yields; the BtrcGpuFormat of a storage texture, 0 when unstated.
+    dimension: int = 0
+    sample_type: IRGpuScalar | None = None
+    format: int = 0
+    # Every index into the buffer is ElementIndex.index, so no guard was
+    # lowered and the dispatch checks the buffer's length instead.
+    element_indexed: bool = False
+
+
+@dataclass
+class IRGpuSharedMemory(IRNode):
+    """A ``SharedMemory<T, N>`` parameter: one array per workgroup."""
+
+    name: str = ""
+    element: IRGpuType = None
+    length: int = 0
+
+
+@dataclass
+class IRGpuInterfaceField(IRNode):
+    """One field of a stage's input or output struct and where it travels."""
+
+    name: str = ""
+    type: IRGpuType = None
+    role: IRGpuInterfaceRole = IRGpuInterfaceRole.VARYING
+    # Varying, attribute or color-target number; 0 for the position.
+    location: int = 0
+    # Index of the field in its struct.
+    field_index: int = 0
+    # Attributes only: the vertex buffer and the byte offset inside its element.
+    buffer: int = 0
+    offset: int = 0
+
+
+@dataclass
+class IRGpuVertexBuffer(IRNode):
+    struct_name: str = ""
+    stride: int = 0
+    per_instance: bool = False
+
+
+@dataclass
+class IRGpuSlot(IRNode):
+    """A named, typed parameter or local of a GPU function."""
+
+    name: str = ""
+    type: IRGpuType = None
+
+
+@dataclass
+class IRGpuInstruction(IRNode):
+    """One instruction. Which fields an opcode reads is fixed by its row in
+    the opcode table of docs/design/gpu-native.md; the rest keep defaults."""
+
+    op: IRGpuOp = IRGpuOp.CONST
+    # The value this instruction defines, numbered from 1 per function; 0
+    # when it defines none.
+    result: int = 0
+    type: IRGpuType | None = None
+    operands: list[int] = field(default_factory=list)
+    # A slot, field, component, resource, function or reachability number.
+    index: int = -1
+    # A literal, built-in name, swizzle, input name or case list.
+    text: str = ""
+    # Block labels this region owns, numbered from 1 per function.
+    labels: list[int] = field(default_factory=list)
+    # Source line, for diagnostics a backend reports; 0 when synthesized.
+    line: int = 0
+
+
+@dataclass
+class IRGpuFunction(IRNode):
+    name: str = ""
+    return_type: IRGpuType = None
+    params: list[IRGpuSlot] = field(default_factory=list)
+    locals: list[IRGpuSlot] = field(default_factory=list)
+    instructions: list[IRGpuInstruction] = field(default_factory=list)
+    # The largest value and label numbers the body uses.
+    value_count: int = 0
+    label_count: int = 0
+
+
+@dataclass
+class IRGpuEntry(IRNode):
+    """One ``@gpu`` entry point and everything an emitter needs to format it."""
+
+    name: str = ""
+    # The C identifier of its BtrcGpuShaderDescriptor and the entry symbol
+    # every payload exports.
+    c_name: str = ""
+    symbol: str = ""
+    stage: IRGpuStage = IRGpuStage.COMPUTE
+    # Index of the entry's function, then the helpers it reaches (callees
+    # first) and the structs it uses (members first), as module indices.
+    function_index: int = 0
+    functions: list[int] = field(default_factory=list)
+    structs: list[int] = field(default_factory=list)
+    # Name of the uniform block's IRGpuStruct, or "" when the entry has none.
+    uniform_struct: str = ""
+    resources: list[IRGpuResource] = field(default_factory=list)
+    shared: list[IRGpuSharedMemory] = field(default_factory=list)
+    # Compute.
+    dispatch_shape: IRGpuDispatchShape | None = None
+    workgroup_size: tuple[int, int, int] = (1, 1, 1)
+    # Vertex and pixel.
+    inputs: list[IRGpuInterfaceField] = field(default_factory=list)
+    outputs: list[IRGpuInterfaceField] = field(default_factory=list)
+    vertex_buffers: list[IRGpuVertexBuffer] = field(default_factory=list)
+    interface_hash: int = 0
+    # BtrcGpuFeature mask.
+    required_features: int = 0
+
+
+@dataclass
+class IRGpuModule(IRNode):
+    structs: list[IRGpuStruct] = field(default_factory=list)
+    functions: list[IRGpuFunction] = field(default_factory=list)
+    entries: list[IRGpuEntry] = field(default_factory=list)
+
+
 @dataclass(frozen=True)
 class GpuDispatchNames(IRNode):
     """Names derived from the IR-assigned dispatch-site prefix."""
@@ -1501,9 +1823,29 @@ __all__ = (
     "IRFunctionPointerTypedef",
     "IRFunctionRef",
     "IRGlobalDecl",
+    "IRGpuAccess",
     "IRGpuBuffer",
+    "IRGpuDispatchShape",
+    "IRGpuEntry",
+    "IRGpuField",
+    "IRGpuFunction",
+    "IRGpuInstruction",
+    "IRGpuInterfaceField",
+    "IRGpuInterfaceRole",
     "IRGpuKernel",
+    "IRGpuModule",
+    "IRGpuOp",
+    "IRGpuResource",
+    "IRGpuResourceKind",
+    "IRGpuScalar",
     "IRGpuShaderModule",
+    "IRGpuSharedMemory",
+    "IRGpuSlot",
+    "IRGpuStage",
+    "IRGpuStruct",
+    "IRGpuType",
+    "IRGpuTypeKind",
+    "IRGpuVertexBuffer",
     "IRHelperDecl",
     "IRIf",
     "IRInclude",
