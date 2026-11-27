@@ -502,14 +502,14 @@ class MslEmitter:
         self._fail("no resource at slot " + str(slot))
         return self._entry.resources[0]
 
-    def _sampler_name(self, slot: int) -> str:
-        """The parameter that holds the sampler bound at a slot."""
+    def _sampler_name(self, slot: str) -> str:
+        """The parameter that holds the sampler bound at a slot, given in decimal."""
         for resource in self._entry.resources:
-            if resource.slot == slot and resource.kind is IRGpuResourceKind.SAMPLER:
+            if str(resource.slot) == slot and resource.kind is IRGpuResourceKind.SAMPLER:
                 return resource.name
-            if resource.slot + 1 == slot and resource.kind is IRGpuResourceKind.SAMPLED_TEXTURE:
+            if str(resource.slot + 1) == slot and resource.kind is IRGpuResourceKind.SAMPLED_TEXTURE:
                 return self._own_sampler_name(resource)
-        self._fail("no sampler at slot " + str(slot))
+        self._fail("no sampler at slot " + slot)
         return ""
 
     def _uniform_name(self) -> str:
@@ -787,7 +787,7 @@ class MslEmitter:
         elif op is IRGpuOp.TEXTURE_STORE:
             self._line(name + ".write(" + operands[2] + ", uint2(" + operands[0] + ", " + operands[1] + "));")
         else:
-            text = self._sampler_name(int(instruction.text)) + ", " + operands[0]
+            text = self._sampler_name(instruction.text) + ", " + operands[0]
             following = 1
             if resource.dimension == 2:
                 text = text + ", uint(" + operands[1] + ")"
