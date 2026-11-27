@@ -23,7 +23,11 @@ class RealtimeFrameRate {
 
 	public int framesPerSecond() { return self._framesPerSecond; }
 
-	public bool __eq__(RealtimeFrameRate? other) { return other != null && self._framesPerSecond == other._framesPerSecond; }
+	public bool __eq__(RealtimeFrameRate? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self._framesPerSecond == other._framesPerSecond;
+	}
 
 	public bool __ne__(RealtimeFrameRate? other) { return !self.__eq__(other); }
 }
@@ -38,7 +42,11 @@ class RealtimePlaybackSpeed {
 
 	public double value() { return self._value; }
 
-	public bool __eq__(RealtimePlaybackSpeed? other) { return other != null && self._value == other._value; }
+	public bool __eq__(RealtimePlaybackSpeed? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self._value == other._value;
+	}
 
 	public bool __ne__(RealtimePlaybackSpeed? other) { return !self.__eq__(other); }
 }

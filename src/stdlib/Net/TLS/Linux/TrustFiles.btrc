@@ -50,7 +50,7 @@ class LinuxTrustFiles {
 			var file = LinuxTrustFiles.bundle(path, deadline);
 			if (file == null) { return false; }
 			for entry in file.entries {
-				if (entry.certificate.subjectName().equals(wanted)) {
+				if (entry.certificate.subjectName() == wanted) {
 					if (target.entries.length >= 4096) { return false; }
 					target.entries.push(entry);
 				}
@@ -72,7 +72,7 @@ class LinuxTrustFiles {
 				for (int part = 0; part < 2; part++) {
 					var wanted = part == 0 ? peer.issuerName() : peer.subjectName();
 					bool seen = false;
-					for previous in names { if (previous.equals(wanted)) { seen = true; break; } }
+					for previous in names { if (previous == wanted) { seen = true; break; } }
 					if (seen) { continue; }
 					names.push(wanted);
 					for path in paths {

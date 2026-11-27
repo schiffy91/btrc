@@ -31,7 +31,7 @@ int main() {
 	var inventoried = provider.inventory();
 	assert(inventoried.succeeded());
 	var inventory = inventoried.inventory();
-	assert(inventory.count() > 0);
+	assert(inventory.length > 0);
 	var output = inventory.defaultOutput();
 	assert(output != null);
 	assert(output.streamCapability().isKnown());

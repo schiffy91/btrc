@@ -160,8 +160,8 @@ class CoreAudioUnit {
 		self._attempted = true;
 		if (!self._render.opened() || !self._counters.opened()) { return AUDIO_DEVICE_FAILED; }
 		var stream = request.stream();
-		int inputCount = request.hasInput() ? request.inputChannels().count() : 0;
-		int outputCount = request.outputChannels().count();
+		int inputCount = request.hasInput() ? request.inputChannels().length : 0;
+		int outputCount = request.outputChannels().length;
 		if (device == kAudioObjectUnknown || physicalInput < 0 || physicalInput > 512 || physicalOutput <= 0 || physicalOutput > 512 || inputCount < 0 || inputCount > 256 || outputCount <= 0 || outputCount > 256 || outputOffset < 0 || outputOffset > 256 || stream.sampleRate() < 8000 || stream.sampleRate() > 768000 || stream.bufferFrames() < 16 || stream.bufferFrames() > 8192) { return AUDIO_DEVICE_INVALID_ARGUMENT; }
 		self._program = program;
 		var render = self._render.borrow();

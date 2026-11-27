@@ -548,7 +548,7 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 	if (context == null || !inputs.isValid() || !outputs.isValid() || channels != context->channels || inputChannels < 0 || inputChannels > 256 || frames < 0 || frames > context->blockFrames) { return 1; }
 	size_t expectedInputSamples = (size_t)inputChannels * (size_t)frames;
 	size_t expectedOutputSamples = (size_t)channels * (size_t)frames;
-	if (inputs.length() != expectedInputSamples || outputs.length() != expectedOutputSamples) { return 1; }
+	if (inputs.length != expectedInputSamples || outputs.length != expectedOutputSamples) { return 1; }
 	Atomic<uint>* gate = &context->atomics[BTRC_REALTIME_CLIP_TRANSPORT_GATE];
 	if (!callbackGateTryEnter(gate)) {
 		btrcRealtimeClipTransportClear(outputs);

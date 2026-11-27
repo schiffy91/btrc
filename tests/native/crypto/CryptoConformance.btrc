@@ -140,10 +140,10 @@ class CryptoConformance {
 		PublicKey smuggled = SigningKey.fromSeed(CryptoConformance.hex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb")).publicKey();
 		TrustedKeys keys = TrustedKeys(path);
 		keys.add(named, "the desk\n" + smuggled.toOpenSSH("smuggled"));
-		assert(keys.count() == 1 && !keys.labelOf(named).contains("\n"));
+		assert(keys.length == 1 && !keys.labelOf(named).contains("\n"));
 
 		TrustedKeys reloaded = TrustedKeys(path);
-		assert(reloaded.count() == 1 && reloaded.contains(named) && !reloaded.contains(smuggled));
+		assert(reloaded.length == 1 && reloaded.contains(named) && !reloaded.contains(smuggled));
 		assert(reloaded.labelOf(named).startsWith("the desk "));
 		FileSystem.removeRecursive(directory);
 	}
@@ -154,24 +154,24 @@ class CryptoConformance {
 		PublicKey first = SigningKey.fromSeed(CryptoConformance.hex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")).publicKey();
 		PublicKey second = SigningKey.fromSeed(CryptoConformance.hex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb")).publicKey();
 		TrustedKeys keys = TrustedKeys(path);
-		assert(keys.count() == 0 && !keys.contains(first) && keys.labelOf(first).isEmpty());
+		assert(keys.length == 0 && !keys.contains(first) && keys.labelOf(first).isEmpty());
 		keys.add(first, "the desk");
 		assert(keys.addLine("deck.local ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAxqMqOES4dhNQXRUjmV8eVu/rN7XMD+/X98bBx"));
-		assert(!keys.addLine("ssh-rsa AAAAB3NzaC1yc2E= nobody") && keys.count() == 2);
+		assert(!keys.addLine("ssh-rsa AAAAB3NzaC1yc2E= nobody") && keys.length == 2);
 		var status = FileSystem.stat(path);
 		assert(status.exists() && status.permissions() == 0o600);
 
 		TrustedKeys reloaded = TrustedKeys(path);
-		assert(reloaded.count() == 2 && reloaded.contains(first) && !reloaded.contains(second));
+		assert(reloaded.length == 2 && reloaded.contains(first) && !reloaded.contains(second));
 		assert(reloaded.labelOf(first) == "the desk" && reloaded.list().get(1).label == "deck.local");
 		reloaded.add(first, "renamed");
-		assert(reloaded.count() == 2 && reloaded.remove(first) && !reloaded.remove(first));
+		assert(reloaded.length == 2 && reloaded.remove(first) && !reloaded.remove(first));
 		TrustedKeys last = TrustedKeys(path);
-		assert(last.count() == 1 && !last.contains(first));
+		assert(last.length == 1 && !last.contains(first));
 
 		TrustedKeys memory = TrustedKeys("");
 		memory.add(second, "kept in memory");
-		assert(memory.contains(second) && TrustedKeys(directory + "/absent").count() == 0);
+		assert(memory.contains(second) && TrustedKeys(directory + "/absent").length == 0);
 		FileSystem.removeRecursive(directory);
 	}
 

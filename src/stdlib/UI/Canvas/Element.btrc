@@ -254,7 +254,7 @@ class UIStyleDeclarations {
 
 	public UIStyleError issue() { return self.issueValue; }
 
-	public int count() { return self.propertyValues.length; }
+	public int length { get { return self.propertyValues.length; } }
 
 	public string propertyAt(int index) { return self.propertyValues.get(index); }
 

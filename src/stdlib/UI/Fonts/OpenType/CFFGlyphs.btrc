@@ -230,7 +230,7 @@ class CFFCharString {
 
 	private bool call(CFFIndex subrs, int depth) {
 		if (depth >= 10) { throw "CFF subroutines nest too deeply"; }
-		int total = subrs.count();
+		int total = subrs.length;
 		long long index = OpenTypeFixed.floorDiv(self.pop(), 65536LL) + (total < 1240 ? 107LL : (total < 33900 ? 1131LL : 32768LL));
 		if (index < 0LL || index >= (long long)total) { throw "CFF subroutine does not exist"; }
 		return self.execute(subrs.object((int)index), depth + 1);
@@ -409,7 +409,7 @@ class CFFGlyphs {
 		if (headerSize < 4 || headerSize > table.length || offsetSize < 1 || offsetSize > 4) { throw "Invalid CFF header"; }
 		var names = CFFIndex(data, table.offset + headerSize, table.end());
 		var tops = CFFIndex(data, names.end(), table.end());
-		if (names.count() != 1 || tops.count() != 1 || names.object(0).length == 0) { throw "Invalid OpenType CFF font set"; }
+		if (names.length != 1 || tops.length != 1 || names.object(0).length == 0) { throw "Invalid OpenType CFF font set"; }
 		var strings = CFFIndex(data, tops.end(), table.end());
 		self.globalSubrs = CFFIndex(data, strings.end(), table.end());
 		var top = CFFDict(data, tops.object(0));
@@ -427,15 +427,15 @@ class CFFGlyphs {
 			int fdSelectOff = top.whole(293, 0);
 			if (fdArrayOffset >= table.length || fdSelectOff >= table.length) { throw "CID CFF subtable lies outside table"; }
 			var fdArray = CFFIndex(data, table.offset + fdArrayOffset, table.end());
-			if (fdArray.count() < 1) { throw "Empty CFF FDArray"; }
-			for (int i = 0; i < fdArray.count(); i++) {
+			if (fdArray.length < 1) { throw "Empty CFF FDArray"; }
+			for (int i = 0; i < fdArray.length; i++) {
 				var fdDict = CFFDict(data, fdArray.object(i));
 				Vector<double>? subMatrix = self.combineMatrix(topMatrix, self.readMatrix(fdDict));
 				self.subfonts.push(self.readSubfont(data, table, fdDict, subMatrix));
 			}
-			self.parseFDSelect(data, table, fdSelectOff, self.charStrings.count());
+			self.parseFDSelect(data, table, fdSelectOff, self.charStrings.length);
 		} else {
-			self.charset = new CFFCharset(data, table, top.count(15) < 0 ? 0 : top.whole(15, 0), self.charStrings.count());
+			self.charset = new CFFCharset(data, table, top.count(15) < 0 ? 0 : top.whole(15, 0), self.charStrings.length);
 			self.subfonts.push(self.readSubfont(data, table, top, topMatrix));
 		}
 	}
@@ -531,7 +531,7 @@ class CFFGlyphs {
 		return fd;
 	}
 
-	public int glyphCount() { return self.charStrings.count(); }
+	public int glyphCount() { return self.charStrings.length; }
 
 	public bool load(int glyph, long long scale, GlyphOutline outline, bool render, int pixels = 0) { return self.draw(glyph, scale, outline, 0, render, pixels); }
 

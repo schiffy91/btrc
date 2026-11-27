@@ -662,7 +662,7 @@ class UIResolvedStyle {
 		if (self._frozen) { throw "cannot edit a frozen UI style; copy it first"; }
 		UIStyleDeclarations parsed = UIStyle.parse(source);
 		if (!parsed.ok()) { throw parsed.issue().message(); }
-		for (int index = 0; index < parsed.count(); index++) {
+		for (int index = 0; index < parsed.length; index++) {
 			string property = parsed.propertyAt(index);
 			string value = parsed.valueAt(index);
 			if (property == "gap") {
@@ -777,7 +777,7 @@ class UIStyleCache {
 
 	public UIStyleCache() { self.styles = {}; }
 
-	public int count() { return self.keys.length; }
+	public int length { get { return self.keys.length; } }
 
 	/* Immutable layouts borrow frozen templates; mutable layouts and callers
 	 * requesting an editable style receive independent copies. */

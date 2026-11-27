@@ -148,14 +148,31 @@ COLLECTION_LENGTH_TYPES: frozenset[str] = frozenset(
         "SPSC",
         "Bytes",
         "StringBuilder",
+        # Stdlib classes whose zero-argument `count()` became the `length`
+        # property when the stdlib adopted one spelling for an element count.
+        "AudioChannelSelection",
+        "AudioDeviceInventory",
+        "CFFIndex",
+        "GPUBindLayout",
+        "ImagePreviewCache",
+        "PollSet",
+        "TrustedKeys",
+        "UIStyleCache",
+        "UIStyleDeclarations",
     }
 )
+
+# Stdlib accessors whose result is one of COLLECTION_LENGTH_TYPES. A call has
+# no declared type in the file that makes it, so `.count()` on its result is
+# resolved by the accessor's name.
+LENGTH_ACCESSOR_CALLS: frozenset[str] = frozenset({"inputChannels", "outputChannels"})
 
 FILE_OBJECT_TYPES: frozenset[str] = frozenset(
     {
         "File",
         "FileHandle",
         "FileSnapshot",
+        "RegularFileSnapshot",
         "MappedFile",
         "PrivateFile",
         "AdvisoryFileLock",
@@ -1180,6 +1197,12 @@ class ExpressionMigrator:
             )
             if open_paren is not None and open_paren >= 2:
                 before = spans[open_paren - 1].token
+                if (
+                    before.type is TokenKind.IDENT
+                    and before.value in LENGTH_ACCESSOR_CALLS
+                    and spans[open_paren - 2].token.type in {TokenKind.DOT, TokenKind.QUESTION_DOT}
+                ):
+                    return "collection"
                 if before.type in {TokenKind.GT, TokenKind.GT_GT} and open_paren >= 5:
                     for probe in range(open_paren - 2, max(-1, open_paren - 16), -1):
                         if (

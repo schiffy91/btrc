@@ -372,7 +372,7 @@ class ImagePreviewCache {
 		self._mouseDownItem = -1;
 	}
 
-	public int count() { return self._entries.length; }
+	public int length { get { return self._entries.length; } }
 
 	public int activeItem() { return self._activeItem; }
 

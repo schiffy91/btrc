@@ -181,7 +181,7 @@ class BluetoothHIDDevice {
 		L2CAPChannel? reports = self.interruptListener.accept(0);
 		if (reports == null) { return; }
 		L2CAPChannel? control = self.control;
-		if (control == null || self.interrupt != null || !reports.peer().equals(control.peer())) {
+		if (control == null || self.interrupt != null || reports.peer() != control.peer()) {
 			reports.close();
 			return;
 		}

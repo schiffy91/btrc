@@ -25,9 +25,9 @@ class X509ServerPath {
 		self._deadline = deadline; self._rejected = rejected; self._anchors = anchors; self._intermediates = intermediates; self._time = at; self._signatures = 0;
 	}
 
-	class bool sameCertificate(X509Certificate a, X509Certificate b) { return a.derBytes().equals(b.derBytes()); }
+	class bool sameCertificate(X509Certificate a, X509Certificate b) { return a.derBytes() == b.derBytes(); }
 
-	class bool sameTBS(X509Certificate a, X509Certificate b) { return a.tbs.end > a.tbs.start && a.signedBytes().equals(b.signedBytes()); }
+	class bool sameTBS(X509Certificate a, X509Certificate b) { return a.tbs.end > a.tbs.start && a.signedBytes() == b.signedBytes(); }
 
 	private bool rejected(X509Certificate candidate) {
 		if (self._rejected == null) { return false; }
@@ -77,7 +77,7 @@ class X509ServerPath {
 			var child = self._path.get(i);
 			// A self-issued intermediate does not consume pathLen and its
 			// own names are exempt from inherited constraints (RFC 5280 §6).
-			if (i > 0 && child.subjectName().equals(child.issuerName())) { continue; }
+			if (i > 0 && child.subjectName() == child.issuerName()) { continue; }
 			if (i > 0) { below++; }
 			if (!X509PeerName.allowedBy(child, issuer)) { return false; }
 		}
@@ -87,18 +87,18 @@ class X509ServerPath {
 	/* When authority key information is present, distinguish cross-certificates
 	 * with the same subject and public key before considering their policies. */
 	class bool authorityMatches(X509Certificate child, X509Certificate issuer) {
-		if (!child.issuerName().equals(issuer.subjectName())) { return false; }
+		if (child.issuerName() != issuer.subjectName()) { return false; }
 		var authority = child.extensions;
 		var expectedKey = authority.authorityKeyId;
 		var actualKey = issuer.extensions.subjectKeyId;
-		if (expectedKey.end > 0 && actualKey.end > 0 && !child.copyRange(expectedKey.content, expectedKey.end).equals(issuer.copyRange(actualKey.content, actualKey.end))) { return false; }
+		if (expectedKey.end > 0 && actualKey.end > 0 && child.copyRange(expectedKey.content, expectedKey.end) != issuer.copyRange(actualKey.content, actualKey.end)) { return false; }
 		var expectedSerial = authority.authoritySerial;
 		if (expectedSerial.end == 0) { return true; }
-		if (!child.copyRange(expectedSerial.content, expectedSerial.end).equals(issuer.copyRange(issuer.serial.content, issuer.serial.end))) { return false; }
+		if (child.copyRange(expectedSerial.content, expectedSerial.end) != issuer.copyRange(issuer.serial.content, issuer.serial.end)) { return false; }
 		for name in authority.authorityNames {
 			if (name.kind == 4) {
 				var registered = X509DistinguishedName.canonical(child.copyRange(name.start, name.end));
-				if (registered != null && registered.equals(issuer.issuerName())) { return true; }
+				if (registered != null && registered == issuer.issuerName()) { return true; }
 			}
 		}
 		return false;

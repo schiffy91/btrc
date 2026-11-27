@@ -47,7 +47,7 @@ class OpenTypeData {
 		self.size = bytes.length;
 	}
 
-	public int length() { return self.size; }
+	public int length { get { return self.size; } }
 
 	public Bytes slice(int offset, int length) {
 		self.need((long long)offset, (long long)length);

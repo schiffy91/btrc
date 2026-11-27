@@ -48,7 +48,7 @@ class X509PeerName {
 	public bool matches(X509Certificate certificate) {
 		for name in certificate.extensions.subjectAltNames {
 			var value = certificate.copyRange(name.start, name.end);
-			if (name.kind == 7 && !self._ip.isEmpty() && self._ip.equals(value)) { return true; }
+			if (name.kind == 7 && !self._ip.isEmpty() && self._ip == value) { return true; }
 			if (name.kind == 2 && !self._dns.isEmpty() && self.matchesDNS(value.toStringLossy().toLower())) { return true; }
 		}
 		return false;

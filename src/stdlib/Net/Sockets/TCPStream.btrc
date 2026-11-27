@@ -30,8 +30,6 @@ class PollSet {
 		self.eventMasks.clear();
 	}
 
-	public int count() { return self.descriptors.length; }
-
 	public size_t length { get { return (size_t)self.descriptors.length; } }
 
 	public int remaining() { return 64 - self.descriptors.length; }

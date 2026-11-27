@@ -188,7 +188,7 @@ class TLS13Hello {
 		if ((prior != 1 && prior != 3) || msg == null || msg.length < 76 || msg.length > 76 + 65535) { return null; }
 		int bodyLength = (msg.get(1) << 16) | msg.readU16BE(2);
 		if (msg.get(0) != 2 || bodyLength != msg.length - 4 || msg.readU16BE(4) != 0x0303 || msg.get(38) != 32) { return null; }
-		if (!msg.slice(39, 71).equals(self.session) || msg.get(73) != 0 || msg.readU16BE(74) != msg.length - 76) { return null; }
+		if (msg.slice(39, 71) != self.session || msg.get(73) != 0 || msg.readU16BE(74) != msg.length - 76) { return null; }
 		int selected = msg.readU16BE(71);
 		if (selected < 0x1301 || selected > 0x1303 || (prior == 3 && self.suite != selected)) { return null; }
 		bool retry = msg.slice(6, 38).toHex() == "cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c";

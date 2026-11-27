@@ -56,7 +56,7 @@ class GPUBindLayout {
 
 	public GPUBindLayout() {}
 
-	public int count() { return self._entries.length; }
+	public int length { get { return self._entries.length; } }
 
 	public GPUBindLayoutEntry entryAt(int index) { return self._entries.get(index); }
 

@@ -138,14 +138,14 @@ class RealtimeClip {
 	public bool isOpen() { return !self._closed && self._samples != null && self._samples.opened(); }
 
 	public bool tryWriteChannel(int channel, long long firstFrame, Span<const float> source) {
-		if (!self.isOpen() || channel < 0 || channel >= self._format.channels() || firstFrame < 0LL || firstFrame > self._frames || !source.isValid() || (unsigned long long)source.length() > (unsigned long long)(self._frames - firstFrame)) { return false; }
-		for (size_t index = (size_t)0; index < source.length(); index++) {
+		if (!self.isOpen() || channel < 0 || channel >= self._format.channels() || firstFrame < 0LL || firstFrame > self._frames || !source.isValid() || (unsigned long long)source.length > (unsigned long long)(self._frames - firstFrame)) { return false; }
+		for (size_t index = (size_t)0; index < source.length; index++) {
 			float sample = 0.0f;
 			if (!source.tryGet(index, &sample) || !isfinite(sample)) { return false; }
 		}
 		OwnedBuffer<float>? samples = self._samples;
 		if (samples == null) { return false; }
-		for (size_t index = (size_t)0; index < source.length(); index++) {
+		for (size_t index = (size_t)0; index < source.length; index++) {
 			float sample = 0.0f;
 			if (!source.tryGet(index, &sample) || !samples.set((size_t)((long long)channel * self._frames + firstFrame) + index, sample)) { return false; }
 		}
@@ -153,10 +153,10 @@ class RealtimeClip {
 	}
 
 	public bool tryCopyChannel(int channel, long long firstFrame, Span<float> destination) {
-		if (!self.isOpen() || channel < 0 || channel >= self._format.channels() || firstFrame < 0LL || firstFrame > self._frames || !destination.isValid() || (unsigned long long)destination.length() > (unsigned long long)(self._frames - firstFrame)) { return false; }
+		if (!self.isOpen() || channel < 0 || channel >= self._format.channels() || firstFrame < 0LL || firstFrame > self._frames || !destination.isValid() || (unsigned long long)destination.length > (unsigned long long)(self._frames - firstFrame)) { return false; }
 		OwnedBuffer<float>? samples = self._samples;
 		if (samples == null) { return false; }
-		for (size_t index = (size_t)0; index < destination.length(); index++) {
+		for (size_t index = (size_t)0; index < destination.length; index++) {
 			float sample = 0.0f;
 			if (!samples.tryGet((size_t)((long long)channel * self._frames + firstFrame) + index, &sample) || !destination.trySet(index, sample)) { return false; }
 		}
@@ -209,7 +209,11 @@ class RealtimeClipToken {
 
 	public unsigned long long value() { return self._value; }
 
-	public bool __eq__(RealtimeClipToken? other) { return other != null && self._value == other._value; }
+	public bool __eq__(RealtimeClipToken? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self._value == other._value;
+	}
 
 	public bool __ne__(RealtimeClipToken? other) { return !self.__eq__(other); }
 }
@@ -256,7 +260,11 @@ class RealtimePlaybackVolume {
 
 	public int permille() { return self._permille; }
 
-	public bool __eq__(RealtimePlaybackVolume? other) { return other != null && self._permille == other._permille; }
+	public bool __eq__(RealtimePlaybackVolume? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self._permille == other._permille;
+	}
 
 	public bool __ne__(RealtimePlaybackVolume? other) { return !self.__eq__(other); }
 }

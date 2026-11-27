@@ -97,7 +97,7 @@ class FakeAudioDeviceProvider implements IAudioDeviceProvider {
 	public DuplexAudioSessionOpenResult openDuplex(DuplexAudioOpenRequest request, RealtimeAudioProgram program) {
 		if (!self._open || request == null || program == null) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_INVALID_ARGUMENT); }
 		if (request.inventoryGeneration() != self._generation) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_STALE_INVENTORY); }
-		if (!request.hasInput() || request.inputDeviceId() != "input-device" || request.outputDeviceId() != "output-device" || request.inputChannels().count() != 1 || request.outputChannels().count() != 2) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_NOT_FOUND); }
+		if (!request.hasInput() || request.inputDeviceId() != "input-device" || request.outputDeviceId() != "output-device" || request.inputChannels().length != 1 || request.outputChannels().length != 2) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_NOT_FOUND); }
 		if (request.stream().sampleRate() != 48000 || request.stream().bufferFrames() != 128) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_UNSUPPORTED_FORMAT); }
 		DuplexAudioNegotiatedFormat format = DuplexAudioNegotiatedFormat(self._generation, request.inputDeviceId(), RealtimeAudioFormat(48000, 1), request.outputDeviceId(), RealtimeAudioFormat(48000, 2), 128);
 		return DuplexAudioSessionOpenResult.Opened(DuplexAudioSession(format, program, FakeAudioSessionBackend()));

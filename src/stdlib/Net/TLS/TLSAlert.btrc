@@ -48,7 +48,7 @@ class TLSAlert {
 			if (!MonotonicClock.before(deadline)) { return TLS_INTERNAL_ERROR; }
 			var anchor = entry.certificate.subjectName();
 			for cert in presented {
-				if (anchor.equals(cert.issuerName()) || anchor.equals(cert.subjectName())) { return TLS_CERTIFICATE_UNKNOWN; }
+				if (anchor == cert.issuerName() || anchor == cert.subjectName()) { return TLS_CERTIFICATE_UNKNOWN; }
 			}
 		}
 		return TLS_UNKNOWN_CA;

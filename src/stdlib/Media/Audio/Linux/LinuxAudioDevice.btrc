@@ -473,8 +473,8 @@ class AlsaStream implements IAudioSessionBackend, INativeWorkerBody {
 		self._attempted = true;
 		if (!self._render.opened() || !self._counters.opened()) { return AUDIO_DEVICE_FAILED; }
 		var stream = request.stream();
-		int inputCount = request.hasInput() ? request.inputChannels().count() : 0;
-		int outputCount = request.outputChannels().count();
+		int inputCount = request.hasInput() ? request.inputChannels().length : 0;
+		int outputCount = request.outputChannels().length;
 		int availableInput = input == null ? 0 : input.inputChannels();
 		int availableOutput = output.outputChannels();
 		if ((inputCount > 0 && availableInput <= 0) || availableOutput <= 0) { return AUDIO_DEVICE_UNSUPPORTED_FORMAT; }

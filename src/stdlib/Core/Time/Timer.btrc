@@ -4,8 +4,6 @@
 import Library.Core.Math;
 
 #include <errno.h>
-#include <limits.h>
-#include <stdint.h>
 #include <time.h>
 
 /* The one monotonic clock: saturating milliseconds and deadlines for every

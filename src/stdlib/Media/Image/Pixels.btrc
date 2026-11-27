@@ -32,7 +32,11 @@ class RGBA {
 		return value;
 	}
 
-	public bool __eq__(RGBA? other) { return other != null && self.red == other.red && self.green == other.green && self.blue == other.blue && self.alpha == other.alpha; }
+	public bool __eq__(RGBA? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self.red == other.red && self.green == other.green && self.blue == other.blue && self.alpha == other.alpha;
+	}
 
 	public bool __ne__(RGBA? other) { return !self.__eq__(other); }
 }

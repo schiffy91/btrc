@@ -235,7 +235,7 @@ struct BtrcRealtimeAudioRouterContext {
 
 @realtime static void btrcRealtimeAudioRouterProcess(void* raw, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
 	struct BtrcRealtimeAudioRouterContext* context = (struct BtrcRealtimeAudioRouterContext*)raw;
-	if (context == null || !inputs.isValid() || !outputs.isValid() || block.frameCount < 0 || block.frameCount > 65536 || block.inputChannelCount < 0 || block.inputChannelCount > 256 || block.outputChannelCount < 0 || block.outputChannelCount > 256 || inputs.length() != (size_t)block.frameCount * (size_t)block.inputChannelCount || outputs.length() != (size_t)block.frameCount * (size_t)block.outputChannelCount) { return; }
+	if (context == null || !inputs.isValid() || !outputs.isValid() || block.frameCount < 0 || block.frameCount > 65536 || block.inputChannelCount < 0 || block.inputChannelCount > 256 || block.outputChannelCount < 0 || block.outputChannelCount > 256 || inputs.length != (size_t)block.frameCount * (size_t)block.inputChannelCount || outputs.length != (size_t)block.frameCount * (size_t)block.outputChannelCount) { return; }
 	RealtimeAudioSamples.silence(outputs);
 	Atomic<uint>* lifetimeGate = &context->atomics[BTRC_REALTIME_AUDIO_ROUTER_LIFETIME_GATE];
 	if (!callbackGateTryEnter(lifetimeGate)) { return; }

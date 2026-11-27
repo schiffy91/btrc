@@ -254,7 +254,7 @@ void heldDevice() {
 	var duplex = session.session();
 	assert(duplex.format().inventoryGeneration() == before.generation());
 	var during = provider.inventory();
-	assert(during.succeeded() && during.inventory().generation() == before.generation() && during.inventory().count() == before.count());
+	assert(during.succeeded() && during.inventory().generation() == before.generation() && during.inventory().length == before.length);
 	assert(duplex.close().succeeded() && pendingSessions() == 0);
 	var after = provider.inventory();
 	assert(after.succeeded() && after.inventory().generation() == before.generation());

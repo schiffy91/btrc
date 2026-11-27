@@ -190,7 +190,7 @@ class NetworkConformance {
 		TCPStreamPair pair = TCPStream.localPair();
 		PollSet polls = PollSet();
 		polls.addReadable(pair.second.handle());
-		assert(polls.count() == 1 && polls.wait(0) == 0);
+		assert(polls.length == (size_t)1 && polls.wait(0) == 0);
 		assert(pair.first.writeBytes(Bytes.fromString("hello-pair"), 1000));
 		polls.clear();
 		polls.addReadable(pair.second.handle());

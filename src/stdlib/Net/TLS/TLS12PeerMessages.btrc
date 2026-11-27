@@ -77,7 +77,7 @@ class TLS12Offer {
 		if (sessionSize > 32 || at + 5 > hello.length) { return 0; }
 		/* A full handshake may assign a new session ID, but must not echo a
 		 * nonempty requested one (which would select session resumption). */
-		if (sessionSize > 0 && hello.slice(35, at).equals(self.session)) { return 0; }
+		if (sessionSize > 0 && hello.slice(35, at) == self.session) { return 0; }
 		int suite = hello.readU16BE(at);
 		if (TLS12Keys.keyLength(suite) == 0 || !TLS12Offer.contains(self.suites, suite) || hello.get(at + 2) != 0 || hello.readU16BE(at + 3) != hello.length - at - 5) { return 0; }
 		at += 5;

@@ -55,7 +55,11 @@ class AudioSampleRateRange {
 
 	public bool contains(int sampleRate) { return sampleRate >= self._minimum && sampleRate <= self._maximum; }
 
-	public bool __eq__(AudioSampleRateRange? other) { return other != null && self._minimum == other._minimum && self._maximum == other._maximum; }
+	public bool __eq__(AudioSampleRateRange? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self._minimum == other._minimum && self._maximum == other._maximum;
+	}
 
 	public bool __ne__(AudioSampleRateRange? other) { return !self.__eq__(other); }
 }
@@ -135,7 +139,9 @@ class AudioStreamCapability {
 
 	/* Every advertised value, including each sample-rate range. */
 	public bool __eq__(AudioStreamCapability? other) {
-		if (other == null || self._kind != other._kind || self._currentSampleRate != other._currentSampleRate || self._minimumBufferFrames != other._minimumBufferFrames || self._maximumBufferFrames != other._maximumBufferFrames || self._currentBufferFrames != other._currentBufferFrames || self._sampleRates.length != other._sampleRates.length) { return false; }
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		if (self._kind != other._kind || self._currentSampleRate != other._currentSampleRate || self._minimumBufferFrames != other._minimumBufferFrames || self._maximumBufferFrames != other._maximumBufferFrames || self._currentBufferFrames != other._currentBufferFrames || self._sampleRates.length != other._sampleRates.length) { return false; }
 		for (int index = 0; index < self._sampleRates.length; index++) { if (self._sampleRates.get(index) != other._sampleRates.get(index)) { return false; } }
 		return true;
 	}
@@ -181,7 +187,11 @@ class AudioDeviceDescriptor {
 
 	public AudioStreamCapability streamCapability() { return self._streamCapability; }
 
-	public bool __eq__(AudioDeviceDescriptor? other) { return other != null && self._id == other._id && self._name == other._name && self._inputChannels == other._inputChannels && self._outputChannels == other._outputChannels && self._defaultInput == other._defaultInput && self._defaultOutput == other._defaultOutput && self._streamCapability == other._streamCapability; }
+	public bool __eq__(AudioDeviceDescriptor? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self._id == other._id && self._name == other._name && self._inputChannels == other._inputChannels && self._outputChannels == other._outputChannels && self._defaultInput == other._defaultInput && self._defaultOutput == other._defaultOutput && self._streamCapability == other._streamCapability;
+	}
 
 	public bool __ne__(AudioDeviceDescriptor? other) { return !self.__eq__(other); }
 }
@@ -290,7 +300,7 @@ class AudioChannelSelection {
 		return AudioChannelSelection(indices);
 	}
 
-	public int count() { return self._indices.length; }
+	public int length { get { return self._indices.length; } }
 
 	public int at(int index) { return self._indices.get(index); }
 
@@ -699,8 +709,8 @@ class PlatformAudioDeviceProvider implements IAudioDeviceProvider {
 		self._pending = setup.backend();
 		if (setup.status() != AUDIO_DEVICE_OK) { return self.failedSetup(setup.status(), setup.message()); }
 		var stream = request.stream();
-		RealtimeAudioFormat? inputFormat = request.hasInput() ? RealtimeAudioFormat(stream.sampleRate(), request.inputChannels().count()) : null;
-		var format = DuplexAudioNegotiatedFormat(setup.generation(), request.hasInput() ? request.inputDeviceId() : "", inputFormat, request.outputDeviceId(), RealtimeAudioFormat(stream.sampleRate(), request.outputChannels().count()), stream.bufferFrames());
+		RealtimeAudioFormat? inputFormat = request.hasInput() ? RealtimeAudioFormat(stream.sampleRate(), request.inputChannels().length) : null;
+		var format = DuplexAudioNegotiatedFormat(setup.generation(), request.hasInput() ? request.inputDeviceId() : "", inputFormat, request.outputDeviceId(), RealtimeAudioFormat(stream.sampleRate(), request.outputChannels().length), stream.bufferFrames());
 		var backend = setup.backend();
 		if (backend == null) { throw "prepared audio setup has no backend"; }
 		var session = DuplexAudioSession(format, program, LeasedAudioSessionBackend(self._lease, backend));

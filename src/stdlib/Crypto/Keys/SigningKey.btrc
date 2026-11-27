@@ -190,7 +190,7 @@ class SigningKey {
 		Bytes? secretKey = SSHWire.field(inner, 16 + kind.length + SIGNING_KEY_PUBLIC_BYTES);
 		if (secretKey == null || secretKey.length != SIGNING_KEY_SECRET_BYTES) { return null; }
 		SigningKey key = SigningKey.fromSeed(secretKey.slice(0, SIGNING_KEY_PUBLIC_BYTES));
-		if (!key.publicKey().bytes().equals(publicKey)) { return null; }
+		if (key.publicKey().bytes() != publicKey) { return null; }
 		return key;
 	}
 

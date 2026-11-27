@@ -345,7 +345,7 @@ void assertStyleDeclarationErrors() {
 	assert(applyError("bogus") == "invalid UI style declaration: bogus");
 	assert(applyError("font-size: 20px; shadow: 1px") == "unsupported UI style property: shadow");
 	assert(UIStyle.validate("color: red").code() == UI_STYLE_INVALID_VALUE);
-	assert(UIStyle.parse("gap: 4px; ; color: #010203").count() == 2);
+	assert(UIStyle.parse("gap: 4px; ; color: #010203").length == 2);
 	assert(UIColor.hexDigit('g') == -1 && UIColor.hexDigit('F') == 15 && !UIColor.validHex("#12345g"));
 	UIStyleSheet sheet = UIStyleSheet().kindRule((UIElementKind)UIStyleSheet.kindCount(), "gap: 4px");
 	assert(!sheet.ok() && sheet.issue().code() == UI_STYLE_INVALID_SELECTOR);
@@ -418,7 +418,7 @@ void assertLayoutStyleReuse() {
 	resolved.apply("width: 99px");
 	resolved.foreground().red = 255;
 	UIResolvedStyle untouched = cache.resolve(styled, sheet);
-	assert(untouched.width() == 20 && untouched.foreground().red == 18 && cache.count() == 1);
+	assert(untouched.width() == 20 && untouched.foreground().red == 18 && cache.length == 1);
 	sheet.extend("cached", "color: #654321");
 	assert(cache.resolve(styled, sheet).foreground().red == 101);
 	sheet.kindRule(UI_TEXT, "font-size: 24px; line-height: 28px");
@@ -427,7 +427,7 @@ void assertLayoutStyleReuse() {
 	assert(cache.resolve(styled, sheet).width() == 60);
 	for (int index = 0; index < 600; index++) {
 		cache.resolve(UIElement.text("bounded-style", "Same").style(f"width: {index + 1}px"), sheet);
-		assert(cache.count() <= 256);
+		assert(cache.length <= 256);
 	}
 	assert(cache.resolve(styled, sheet).width() == 60);
 	UITypography typography = UITypography();

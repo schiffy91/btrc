@@ -131,14 +131,7 @@ class EncodedImageDecodeResult {
 
 	public EncodedImageDecodeStatus status() { return self._status; }
 
-	public string message() {
-		if (self._status == ENCODED_IMAGE_DECODE_OK) { return ""; }
-		if (self._status == ENCODED_IMAGE_DECODE_INVALID_ARGUMENT) { return "encoded image decode argument is invalid"; }
-		if (self._status == ENCODED_IMAGE_DECODE_UNSUPPORTED) { return "encoded image format is unsupported"; }
-		if (self._status == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED) { return "encoded image decode limit exceeded"; }
-		if (self._status == ENCODED_IMAGE_DECODE_CORRUPT) { return "encoded image data is corrupt"; }
-		return "encoded image decode failed";
-	}
+	public string message() { return encodedImageDecodeStatusMessage(self._status); }
 
 	public int inputBytes() { return self._inputBytes; }
 

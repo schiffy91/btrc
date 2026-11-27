@@ -51,7 +51,7 @@ class TrustedKeys {
 
 	private void put(PublicKey key, string label) {
 		for entry in self.entries {
-			if (entry.key.equals(key)) {
+			if (entry.key == key) {
 				entry.label = label;
 				return;
 			}
@@ -66,13 +66,13 @@ class TrustedKeys {
 		if (!Path.writeAll(self.path, text) || FileSystem.chmod(self.path, 0o600) != 0) { throw f"Cannot save the trusted keys to {self.path}"; }
 	}
 
-	public int count() { return self.entries.length; }
+	public int length { get { return self.entries.length; } }
 
 	public Vector<TrustedKey> list() { return self.entries; }
 
 	public bool contains(PublicKey key) {
 		for entry in self.entries {
-			if (entry.key.equals(key)) { return true; }
+			if (entry.key == key) { return true; }
 		}
 		return false;
 	}
@@ -80,7 +80,7 @@ class TrustedKeys {
 	/* The label a trusted key was given; empty when it is not trusted. */
 	public string labelOf(PublicKey key) {
 		for entry in self.entries {
-			if (entry.key.equals(key)) { return entry.label; }
+			if (entry.key == key) { return entry.label; }
 		}
 		return "";
 	}
@@ -104,7 +104,7 @@ class TrustedKeys {
 	public bool remove(PublicKey key) {
 		Vector<TrustedKey> kept = [];
 		for entry in self.entries {
-			if (!entry.key.equals(key)) { kept.push(entry); }
+			if (entry.key != key) { kept.push(entry); }
 		}
 		if (kept.length == self.entries.length) { return false; }
 		self.entries = kept;

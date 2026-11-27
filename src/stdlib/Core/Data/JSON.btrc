@@ -279,7 +279,7 @@ class JSONValue {
 		var value = p.parseValue();
 		if (!p.ok) { return JSONValue.makeError(); }
 		p.skipWs();
-		if (p.pos < p.len) { return JSONValue.makeError(); }
+		if (p.pos < p.length) { return JSONValue.makeError(); }
 		return value;
 	}
 
@@ -452,20 +452,20 @@ class JSONValue {
 class JSONParser {
 	public string text;
 	public int pos;
-	public int len;
+	public int length;
 	public bool ok;
 	public int depth;
 
 	public JSONParser(string text) {
 		self.text = text;
 		self.pos = 0;
-		self.len = text.length;
+		self.length = text.length;
 		self.ok = true;
 		self.depth = 0;
 	}
 
 	public void skipWs() {
-		while (self.pos < self.len) {
+		while (self.pos < self.length) {
 			char c = self.text[self.pos];
 			if (c == ' ' || c == '\n' || c == '\t' || c == '\r') { self.pos++; }
 			else { break; }
@@ -474,7 +474,7 @@ class JSONParser {
 
 	public JSONValue parseValue() {
 		self.skipWs();
-		if (self.pos >= self.len) { self.ok = false; return JSONValue.makeError(); }
+		if (self.pos >= self.length) { self.ok = false; return JSONValue.makeError(); }
 		char c = self.text[self.pos];
 		if (c == '{') {
 			if (self.depth >= 512) { self.ok = false; return JSONValue.makeError(); }
@@ -502,13 +502,13 @@ class JSONParser {
 		var obj = JSONValue.makeObject();
 		self.pos++;  /* consume '{' */
 		self.skipWs();
-		if (self.pos < self.len && self.text[self.pos] == '}') {
+		if (self.pos < self.length && self.text[self.pos] == '}') {
 			self.pos++;
 			return obj;
 		}
 		while (true) {
 			self.skipWs();
-			if (self.pos >= self.len || self.text[self.pos] != (char)34) {
+			if (self.pos >= self.length || self.text[self.pos] != (char)34) {
 				self.ok = false; return obj;
 			}
 			var key = self.readString();
@@ -518,7 +518,7 @@ class JSONParser {
 				return obj;
 			}
 			self.skipWs();
-			if (self.pos >= self.len || self.text[self.pos] != ':') {
+			if (self.pos >= self.length || self.text[self.pos] != ':') {
 				self.ok = false; return obj;
 			}
 			self.pos++;  /* consume ':' */
@@ -526,7 +526,7 @@ class JSONParser {
 			if (!self.ok) { return obj; }
 			obj.set(key, value);
 			self.skipWs();
-			if (self.pos >= self.len) { self.ok = false; return obj; }
+			if (self.pos >= self.length) { self.ok = false; return obj; }
 			char d = self.text[self.pos];
 			if (d == ',') { self.pos++; continue; }
 			if (d == '}') { self.pos++; return obj; }
@@ -539,7 +539,7 @@ class JSONParser {
 		var arr = JSONValue.makeArray();
 		self.pos++;  /* consume '[' */
 		self.skipWs();
-		if (self.pos < self.len && self.text[self.pos] == ']') {
+		if (self.pos < self.length && self.text[self.pos] == ']') {
 			self.pos++;
 			return arr;
 		}
@@ -548,7 +548,7 @@ class JSONParser {
 			if (!self.ok) { return arr; }
 			arr.push(value);
 			self.skipWs();
-			if (self.pos >= self.len) { self.ok = false; return arr; }
+			if (self.pos >= self.length) { self.ok = false; return arr; }
 			char d = self.text[self.pos];
 			if (d == ',') { self.pos++; continue; }
 			if (d == ']') { self.pos++; return arr; }
@@ -568,7 +568,7 @@ class JSONParser {
 	public string readString() {
 		self.pos++;  /* consume opening '"' */
 		var output = StringBuilder();
-		while (self.pos < self.len) {
+		while (self.pos < self.length) {
 			char c = self.text[self.pos];
 			if (c == (char)34) {
 				self.pos++;
@@ -576,7 +576,7 @@ class JSONParser {
 			}
 			if (c == '\\') {
 				self.pos++;
-				if (self.pos >= self.len) {
+				if (self.pos >= self.length) {
 					self.ok = false;
 					return output.toString();
 				}
@@ -598,7 +598,7 @@ class JSONParser {
                      * alone; the escape after it gets its own chance to start
                      * a pair, so a high surrogate before a valid pair is U+FFFD and the pair. */
 					while (cp >= 0xD800 && cp <= 0xDBFF) {
-						if (!(self.pos + 2 < self.len && self.text[self.pos + 1] == '\\' && self.text[self.pos + 2] == 'u')) {
+						if (!(self.pos + 2 < self.length && self.text[self.pos + 1] == '\\' && self.text[self.pos + 2] == 'u')) {
 							cp = 0xFFFD;  /* lone high surrogate */
 							break;
 						}
@@ -640,7 +640,7 @@ class JSONParser {
 		var value = 0;
 		for (int k = 0; k < 4; k++) {
 			self.pos++;
-			if (self.pos >= self.len) { self.ok = false; return 0; }
+			if (self.pos >= self.length) { self.ok = false; return 0; }
 			char h = self.text[self.pos];
 			var digit = -1;
 			if (h >= '0' && h <= '9') { digit = (int)(h - '0'); }
@@ -665,7 +665,7 @@ class JSONParser {
 
 	public bool matchLiteral(string word) {
 		var n = word.length;
-		if (self.pos + n > self.len) { return false; }
+		if (self.pos + n > self.length) { return false; }
 		for (int k = 0; k < n; k++) {
 			if (self.text[self.pos + k] != word[k]) { return false; }
 		}
@@ -676,40 +676,40 @@ class JSONParser {
 	public JSONValue parseNumber() {
 		var start = self.pos;
 		var isFloat = false;
-		if (self.pos < self.len && self.text[self.pos] == '-') { self.pos++; }
+		if (self.pos < self.length && self.text[self.pos] == '-') { self.pos++; }
 		/* integer part */
-		if (self.pos >= self.len) { self.ok = false; return JSONValue.makeError(); }
+		if (self.pos >= self.length) { self.ok = false; return JSONValue.makeError(); }
 		if (self.text[self.pos] == '0') {
 			self.pos++;
 		} else if (self.text[self.pos] >= '1' && self.text[self.pos] <= '9') {
-			while (self.pos < self.len && self.text[self.pos] >= '0' && self.text[self.pos] <= '9') {
+			while (self.pos < self.length && self.text[self.pos] >= '0' && self.text[self.pos] <= '9') {
 				self.pos++;
 			}
 		} else {
 			self.ok = false; return JSONValue.makeError();
 		}
 		/* fraction */
-		if (self.pos < self.len && self.text[self.pos] == '.') {
+		if (self.pos < self.length && self.text[self.pos] == '.') {
 			isFloat = true;
 			self.pos++;
-			if (self.pos >= self.len || self.text[self.pos] < '0' || self.text[self.pos] > '9') {
+			if (self.pos >= self.length || self.text[self.pos] < '0' || self.text[self.pos] > '9') {
 				self.ok = false; return JSONValue.makeError();
 			}
-			while (self.pos < self.len && self.text[self.pos] >= '0' && self.text[self.pos] <= '9') {
+			while (self.pos < self.length && self.text[self.pos] >= '0' && self.text[self.pos] <= '9') {
 				self.pos++;
 			}
 		}
 		/* exponent */
-		if (self.pos < self.len && (self.text[self.pos] == 'e' || self.text[self.pos] == 'E')) {
+		if (self.pos < self.length && (self.text[self.pos] == 'e' || self.text[self.pos] == 'E')) {
 			isFloat = true;
 			self.pos++;
-			if (self.pos < self.len && (self.text[self.pos] == '+' || self.text[self.pos] == '-')) {
+			if (self.pos < self.length && (self.text[self.pos] == '+' || self.text[self.pos] == '-')) {
 				self.pos++;
 			}
-			if (self.pos >= self.len || self.text[self.pos] < '0' || self.text[self.pos] > '9') {
+			if (self.pos >= self.length || self.text[self.pos] < '0' || self.text[self.pos] > '9') {
 				self.ok = false; return JSONValue.makeError();
 			}
-			while (self.pos < self.len && self.text[self.pos] >= '0' && self.text[self.pos] <= '9') {
+			while (self.pos < self.length && self.text[self.pos] >= '0' && self.text[self.pos] <= '9') {
 				self.pos++;
 			}
 		}

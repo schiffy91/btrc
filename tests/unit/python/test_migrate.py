@@ -209,6 +209,27 @@ def test_length_rewrites_distinguish_collections_from_files_and_mutations() -> N
     )
 
 
+def test_length_rewrites_cover_stdlib_classes_that_replaced_count() -> None:
+    source = (
+        "int measure(TrustedKeys keys, PollSet polls, UIStyleCache cache, RegularFileSnapshot snapshot, DuplexAudioOpenRequest request, Mixer mixer) {\n"
+        '    var parsed = UIStyle.parse("gap: 4px");\n'
+        "    AudioChannelSelection chosen = AudioChannelSelection.leading(2);\n"
+        "    long bytes = snapshot.size();\n"
+        "    return keys.count() + polls.count() + cache.count() + chosen.count() + request.inputChannels().count()\n"
+        "        + request.outputChannels().count() + mixer.channels().count() + parsed.count() + inputChannels().count() + (int)bytes;\n"
+        "}\n"
+    )
+    migrated, codes = _migrate(source)
+    assert (
+        "return keys.length + polls.length + cache.length + chosen.length + request.inputChannels().length\n"
+        "        + request.outputChannels().length + mixer.channels().count() + parsed.count() + inputChannels().count() + (int)bytes;"
+        in migrated
+    )
+    assert "snapshot.size()" in migrated
+    # The three it cannot resolve are reported, and the file size is not.
+    assert codes.count("BTRC-MIG005") == 3
+
+
 def test_equals_rewrites_handle_negation_precedence_and_nested_calls() -> None:
     source = (
         "class Tag {\n"

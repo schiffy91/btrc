@@ -19,7 +19,7 @@ borrowed extent.
 
 `Library.OwnedBuffer` provides fixed, zero-initialized heap storage whose capacity
 never changes. `OwnedBuffer<T>` accepts realtime-POD values. It exposes
-`status()`, `opened()`, `count()`, checked value-level `get`/`set`, a stable
+`status()`, `opened()`, `length`, checked value-level `get`/`set`, a stable
 `T* borrow()`, pointer-form `tryPointerAt`/`tryGet`/`trySet`, checked raw and
 buffer-to-buffer copy, and idempotent `close()`. The raw borrow remains valid
 only while the owner is open; destruction must run off native/realtime callback
@@ -38,7 +38,7 @@ raw boundary exists for stored native callback contexts; product code must use
 one concrete type and matching `sizeof(T)` for the owner's whole lifetime.
 
 `AtomicBuffer<T>` is the distinct fixed owner for atomic payloads. It exposes
-only `status()`, `opened()`, `count()`, stable `Atomic<T>* borrow()`, and
+only `status()`, `opened()`, `length`, stable `Atomic<T>* borrow()`, and
 `close()`: get, set, and copy operations are deliberately unrepresentable.
 Initialize each borrowed element once off-callback and use only atomic
 operations afterward. `OwnedBuffer<Atomic<T>>`, `Array<Atomic<T>>`, aggregate
