@@ -673,7 +673,7 @@ The main session lands two serial commits before the lanes fork: the schema comm
   - Refused on purpose: a flexible array member (C11 6.7.2.1p18) and the `T[] name` spelling. r09 owns both refusals from its first commit, so main never accepts `union U { int n; int d[]; };` with pointer layout.
 - **Where unions may appear.** Struct and class fields, array and `Vector` elements, generic arguments, parameters and returns. `sizeof` comes from the emitted C. A union is realtime POD by construction. `@gpu` refuses it through the existing int/float/bool rule, pinned by a test.
 - **Initialization.** Positional initialization lowers to a designator of the first member, `(U){.i = 5}`, just as positional struct initialization already lowers to named fields. An aggregate first member needs its own braces, because btrc has no brace elision.
-- **Objective-C sites.** These sites rebuild IR records or per-field compound literals from `FieldDef`s: btrc `DeclarationLowerer.objectiveCUnit` and `objectiveCValue`, and their Python counterparts in `ir/lowering/functions.py`. Each asserts that the record is not a union and raises an internal error otherwise, so a later native-union lift must handle each one explicitly.
+- **Objective-C sites.** These sites rebuild IR records or per-field compound literals from `FieldDef`s: btrc `ObjcNativeLowerer.objectiveCUnit` and `objectiveCValue`, and their Python counterparts in `ir/lowering/native/objc.py`. Each asserts that the record is not a union and raises an internal error otherwise, so a later native-union lift must handle each one explicitly.
 
 #### r08 typedef records and anonymous members
 
@@ -1138,12 +1138,12 @@ Each lane changes Python first and then ports to btrc in the same commit. The li
   - Analyzer: `TopLevelRegistrar.register_struct` and `claim_name` (kind `union`); `TypeSystem` (alias rows through `canonical_type`, `_is_known_declaration_type`, `is_realtime_pod`, `contains_realtime_function_storage`, `_aggregate_field_types`, the Atomic field-role check, the wrong-keyword validator); `AggregateAnalyzer` (member rule and complete-use checks); `InitializerAnalyzer.plan_aggregate` (first member).
   - Every `removeprefix("struct ")` reader canonicalizes first: analyzer `aggregates`, `types`, `expressions`, `storage`, `macros`, `ownership`; lowering `collections`, `calls`, `storage`, `ownership`.
   - Frontend: `ImportReferenceCollector` (tag references); `NativeDeclarationImporter._record` (`is_union`, tag alias).
-  - Lowering and emission: `TranslationUnitLowerer._emit_forward_decls`; `ClassLowerer.emit_struct_decl`; `CollectionLowerer.plan_brace`; the Objective-C rebuild sites in `ir/lowering/functions.py`; `IRVerifier`; `CEmitter._emit_struct` and `_emit_struct_forward`.
+  - Lowering and emission: `TranslationUnitLowerer._emit_forward_decls`; `ClassLowerer.emit_struct_decl`; `CollectionLowerer.plan_brace`; the Objective-C rebuild sites in `ir/lowering/native/objc.py`; `IRVerifier`; `CEmitter._emit_struct` and `_emit_struct_forward`.
 - **btrc:**
   - Parser: `Parser.parseTopLevelItem`, `parseStructDecl`.
   - Analyzer: `DeclarationRegistry` (alias rows); `SemanticTypeSystem.resolveAliases` and `structFieldFor`; `NameValidator` (message unification, claim kinds); `DeclarationValidator.orderedStructDefinitions` and the member rule; `TypeValidator.validateDeclaredType`, `explicitCTag`, `knownDeclarationType`; `StorageValidator.structTypeName`, `arrayTargetMember`, `structContainsConst`; the tag readers in `OwnershipValidator`, `realtimePodInner` and `ExpressionTypeResolver`; `ExpressionValidator.validateStructInitializer`.
   - Frontend: `FeImportReferenceCollector`; `FeNativeDeclarationImporter.record`.
-  - Lowering and emission: `DeclarationLowerer.emitStructDecl`, its forward loop, `emitStructDefinitions`, `objectiveCUnit` and `objectiveCValue`; `ExpressionLowerer.lowerBraceInitPlain`; `AggregateValueLowerer`; `CEmitter.emitStructForward` and `emitStruct`.
+  - Lowering and emission: `DeclarationLowerer.emitStructDecl`, its forward loop and `emitStructDefinitions`; `ObjcNativeLowerer.objectiveCUnit` and `objectiveCValue`; `ExpressionLowerer.lowerBraceInitPlain`; `AggregateValueLowerer`; `CEmitter.emitStructForward` and `emitStruct`.
 - **Tests, LSP and docs:**
   - LSP: `symbols.py` (a union is a Struct symbol).
   - Probes and corpus: `c2.toml` r09 and x-typedef-union rows; `c_compat/UnionDeclaration.btrc`; `c_compat/UnionLayout.btrc`.

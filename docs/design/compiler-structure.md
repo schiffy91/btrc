@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 89 production Python compiler files and 97
+normative inventory is exactly 96 production Python compiler files and 103
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -105,7 +105,7 @@ namespaces.
 
 ## Exact Python destination
 
-The Python compiler contains exactly 89 production `.py` files:
+The Python compiler contains exactly 96 production `.py` files:
 
 ```text
 src/compiler/python/
@@ -206,6 +206,15 @@ src/compiler/python/
       generics.py                # GenericSpecializer only
       gpu.py                     # GpuLowerer
 
+      native/
+        __init__.py
+        boundary.py              # NativeBoundaryLowerer: shared managed/native boundary primitives
+        c.py                     # CNativeLowerer: C calls, callbacks, resources; contract dispatch
+        com.py                   # ComNativeLowerer
+        cpp.py                   # CppNativeLowerer
+        java.py                  # JavaNativeLowerer
+        objc.py                  # ObjcNativeLowerer
+
   backend/
     __init__.py
     c_emitter.py                 # CEmitter
@@ -241,7 +250,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 97 `.btrc` files: 94
+The self-hosted compiler contains exactly 103 `.btrc` files: 100
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -370,6 +379,14 @@ src/compiler/btrc/
         ManagedTypes.btrc         # ManagedTypeLowerer
         CycleBoundaries.btrc      # CycleBoundaryLowerer
 
+      native/
+        Boundary.btrc              # NativeBoundaryLowerer: shared managed/native boundary primitives
+        C.btrc                     # CNativeLowerer: C calls, callbacks, resources; contract dispatch
+        Com.btrc                   # ComNativeLowerer
+        Cpp.btrc                   # CppNativeLowerer
+        Java.btrc                  # JavaNativeLowerer
+        Objc.btrc                  # ObjcNativeLowerer
+
     gpu/
       Wgsl.btrc                    # GpuWgslEmitter
       Pipeline.btrc                # GPU lowering/dispatch/optimization
@@ -398,6 +415,44 @@ compilation. Analyzer indexes and shared semantic records belong to
 tool calls that owner, and generated `Node` owns no formatting behavior.
 The unified generator check structurally verifies that the handwritten
 renderer covers every ASDL constructor and field.
+
+## Native adapter lowering
+
+Both compilers lower foreign-language adapters in `ir/lowering/native/`: one
+owner per language and one shared boundary owner, with the same file and class
+names (snake_case modules in Python, PascalCase files in btrc):
+
+| Owner | Owns | Retains |
+| --- | --- | --- |
+| `NativeBoundaryLowerer` | Primitives every language shares: null guards, cleanup scopes, leases, callback thunks, stored callback contexts, unique-resource lifetimes, the resource table | no native owner |
+| `ComNativeLowerer` | COM interfaces, QueryInterface, sinks | boundary |
+| `CppNativeLowerer` | C++ class adapters and views | boundary |
+| `JavaNativeLowerer` | JNI classes, members, generated owners, native-method registration | boundary |
+| `ObjcNativeLowerer` | Objective-C adapters, blocks, delegates, actions, instantiated subclasses, globals | boundary |
+| `CNativeLowerer` | C call adapters, callbacks, callback and dispatch tables, record and resource results | boundary, COM, Java (and Objective-C in Python) |
+
+The boundary owner is the base of the package and imports no other native
+owner. The C owner sits above the others because a C call contract selects
+the adapter: `emit_native_adapter`/`emitNativeAdapter` hands a COM sink or a
+Java natives registration to that language's owner, and `emit_resource_lifetime`
+hands a COM interface to the COM owner. The Python C owner also dispatches the
+instantiated Objective-C adapter; the self-hosted `DeclarationLowerer` makes
+that call itself, so its C owner does not retain the Objective-C one.
+
+`TranslationUnitLowerer` (Python) and `DeclarationLowerer` (self-hosted) keep
+the per-declaration dispatch and retain the C, C++, Java and Objective-C
+owners. `FunctionLowerer` owns function, lambda and specialization lowering
+only. The self-hosted native owners append includes through
+`IRModule.appendPreprocessorDecl` and static functions through
+`CTypeLowerer.appendFunction`, which the declaration owner uses too.
+
+The frontend importers (`NativeDeclarationImporter`,
+`FeNativeDeclarationImporter`) are not split by language. Each is one
+recursive owner over binding-scoped state that every language's methods read
+and write: the C and Objective-C type importers call each other, C++ reuses
+the Objective-C scalar mapping, and one callback projector handles function
+pointers and blocks in the same method body. A language split there needs a
+shared state object and a base type importer first; it is not code motion.
 
 Self-host directories improve ownership and navigation but do not create a
 language namespace. Public class names therefore remain globally unique, and
@@ -680,3 +735,9 @@ The btrc ASDL schema owner and its dump and generation commands
 No test ran them, and the generator no longer reproduced `Node.btrc`'s lazy
 list storage; `tools/compiler_codegen/ast.py` is the one AST generator, and
 `compiler_codegen check` keeps both catalogs byte-identical to it.
+
+Checkpoint 2 moved the native adapter lowering out of the Python
+`FunctionLowerer` and the self-hosted `DeclarationLowerer` into
+`ir/lowering/native/` ("Native adapter lowering" above): seven Python files
+and six `.btrc` files, taking the inventories to 96 and 103. The move changed
+owners and receivers only; emitted C is unchanged.

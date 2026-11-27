@@ -28,6 +28,12 @@ OWNER_MODULES = {
     "gpu.py": "GpuLowerer",
     "iteration.py": "IterationLowerer",
     "lowerer.py": "IRLowerer",
+    "native/boundary.py": "NativeBoundaryLowerer",
+    "native/c.py": "CNativeLowerer",
+    "native/com.py": "ComNativeLowerer",
+    "native/cpp.py": "CppNativeLowerer",
+    "native/java.py": "JavaNativeLowerer",
+    "native/objc.py": "ObjcNativeLowerer",
     "ownership.py": "OwnershipLowerer",
     "session.py": "LoweringSession",
     "statements.py": "StatementLowerer",
@@ -35,7 +41,11 @@ OWNER_MODULES = {
     "translation_unit.py": "TranslationUnitLowerer",
     "types.py": "CTypeLowerer",
 }
-EXPECTED_FILES = frozenset({"__init__.py", *OWNER_MODULES})
+PACKAGE_DOCSTRINGS = {
+    "__init__.py": "Structured AST-to-IR lowering owners.",
+    "native/__init__.py": "Foreign-language adapter lowering owners.",
+}
+EXPECTED_FILES = frozenset({*PACKAGE_DOCSTRINGS, *OWNER_MODULES})
 
 # Every import is counted, including imports nested below TYPE_CHECKING blocks
 # and imports local to methods. The values are concrete modules, never facade
@@ -91,7 +101,6 @@ EXPECTED_INTERNAL_IMPORTS = {
         "collections.py",
         "concurrency.py",
         "control_flow.py",
-        "exceptions.py",
         "expressions.py",
         "generics.py",
         "gpu.py",
@@ -116,6 +125,12 @@ EXPECTED_INTERNAL_IMPORTS = {
         "generics.py",
         "gpu.py",
         "iteration.py",
+        "native/boundary.py",
+        "native/c.py",
+        "native/com.py",
+        "native/cpp.py",
+        "native/java.py",
+        "native/objc.py",
         "ownership.py",
         "session.py",
         "statements.py",
@@ -123,6 +138,26 @@ EXPECTED_INTERNAL_IMPORTS = {
         "translation_unit.py",
         "types.py",
     },
+    # The native package: the shared boundary owner is the base, each foreign
+    # language builds on it, and the C owner dispatches a call contract to the
+    # COM, Java and Objective-C adapters it selects.
+    "native/__init__.py": set(),
+    "native/boundary.py": {"exceptions.py", "ownership.py", "session.py", "types.py"},
+    "native/c.py": {
+        "calls.py",
+        "exceptions.py",
+        "native/boundary.py",
+        "native/com.py",
+        "native/java.py",
+        "native/objc.py",
+        "ownership.py",
+        "session.py",
+        "types.py",
+    },
+    "native/com.py": {"calls.py", "exceptions.py", "native/boundary.py", "ownership.py", "session.py", "types.py"},
+    "native/cpp.py": {"calls.py", "native/boundary.py", "ownership.py", "session.py", "types.py"},
+    "native/java.py": {"calls.py", "exceptions.py", "native/boundary.py", "ownership.py", "session.py", "types.py"},
+    "native/objc.py": {"calls.py", "exceptions.py", "native/boundary.py", "ownership.py", "session.py", "types.py"},
     "ownership.py": {"session.py", "types.py"},
     "session.py": {"generics.py"},
     "statements.py": {
@@ -148,6 +183,10 @@ EXPECTED_INTERNAL_IMPORTS = {
         "functions.py",
         "generics.py",
         "gpu.py",
+        "native/c.py",
+        "native/cpp.py",
+        "native/java.py",
+        "native/objc.py",
         "ownership.py",
         "session.py",
         "types.py",
@@ -247,8 +286,6 @@ EXPECTED_PRIMARY_RETAINED = {
         "ExpressionLowerer",
         "StatementLowerer",
         "OwnershipLowerer",
-        "ManagedLifetimeLowerer",
-        "ExceptionLowerer",
         "ConcurrencyLowerer",
         "GpuLowerer",
         "CallLowerer",
@@ -276,6 +313,56 @@ EXPECTED_PRIMARY_RETAINED = {
         "CleanupScopeState",
     },
     "IRLowerer": set(),
+    "NativeBoundaryLowerer": {
+        "LoweringSession",
+        "CTypeLowerer",
+        "OwnershipLowerer",
+        "ExceptionLowerer",
+        "ManagedLifetimeLowerer",
+    },
+    "CNativeLowerer": {
+        "LoweringSession",
+        "CTypeLowerer",
+        "CallableSignatureLowerer",
+        "ExceptionLowerer",
+        "ManagedLifetimeLowerer",
+        "NativeBoundaryLowerer",
+        "ComNativeLowerer",
+        "JavaNativeLowerer",
+        "ObjcNativeLowerer",
+    },
+    "ComNativeLowerer": {
+        "LoweringSession",
+        "CTypeLowerer",
+        "CallableSignatureLowerer",
+        "ExceptionLowerer",
+        "ManagedLifetimeLowerer",
+        "NativeBoundaryLowerer",
+    },
+    "CppNativeLowerer": {
+        "LoweringSession",
+        "CTypeLowerer",
+        "CallableSignatureLowerer",
+        "OwnershipLowerer",
+        "ManagedLifetimeLowerer",
+        "NativeBoundaryLowerer",
+    },
+    "JavaNativeLowerer": {
+        "LoweringSession",
+        "CTypeLowerer",
+        "CallableSignatureLowerer",
+        "ExceptionLowerer",
+        "ManagedLifetimeLowerer",
+        "NativeBoundaryLowerer",
+    },
+    "ObjcNativeLowerer": {
+        "LoweringSession",
+        "CTypeLowerer",
+        "CallableSignatureLowerer",
+        "ExceptionLowerer",
+        "ManagedLifetimeLowerer",
+        "NativeBoundaryLowerer",
+    },
     "OwnershipLowerer": {
         "LoweringSession",
         "CTypeLowerer",
@@ -315,6 +402,10 @@ EXPECTED_PRIMARY_RETAINED = {
         "DeclarationLowerer",
         "ClassLowerer",
         "FunctionLowerer",
+        "CNativeLowerer",
+        "CppNativeLowerer",
+        "JavaNativeLowerer",
+        "ObjcNativeLowerer",
         "GenericSpecializer",
         "GpuLowerer",
         "ExceptionLowerer",
@@ -387,6 +478,10 @@ def _module_name(path: Path) -> str:
     if parts[-1] == "__init__":
         parts.pop()
     return ".".join((PACKAGE, *parts))
+
+
+def _relative(path: Path) -> str:
+    return path.relative_to(LOWERING_ROOT).as_posix()
 
 
 def _tree(path: Path) -> ast.Module:
@@ -522,7 +617,7 @@ def _resolve_import_base(
 
 def _internal_import_graph() -> dict[str, set[str]]:
     modules = {_module_name(path): path for path in _paths()}
-    graph = {path.name: set() for path in modules.values()}
+    graph = {_relative(path): set() for path in modules.values()}
     for module_name, path in modules.items():
         for node in ast.walk(_tree(path)):
             targets: set[str] = set()
@@ -534,7 +629,7 @@ def _internal_import_graph() -> dict[str, set[str]]:
                 targets.update(f"{base}.{alias.name}" for alias in node.names)
             else:
                 continue
-            graph[path.name].update(modules[target].name for target in targets if target in modules)
+            graph[_relative(path)].update(_relative(modules[target]) for target in targets if target in modules)
     return graph
 
 
@@ -612,19 +707,20 @@ def _is_callable_annotation(annotation: ast.expr, aliases: set[str]) -> bool:
     return bool(_annotation_names(annotation) & aliases)
 
 
-def test_lowering_package_has_the_exact_twenty_file_tree() -> None:
+def test_lowering_package_has_the_exact_twenty_seven_file_tree() -> None:
     relative_files = {path.relative_to(LOWERING_ROOT).as_posix() for path in LOWERING_ROOT.rglob("*.py")}
     assert relative_files == EXPECTED_FILES
-    assert len(relative_files) == 20
+    assert len(relative_files) == 27
     assert not (LOWERING_ROOT.parent / "gen").exists()
     for filename, owner in OWNER_MODULES.items():
         _owner_class(LOWERING_ROOT / filename, owner)
 
 
-def test_package_init_has_an_intentional_empty_internal_api() -> None:
-    path = LOWERING_ROOT / "__init__.py"
+@pytest.mark.parametrize("filename", sorted(PACKAGE_DOCSTRINGS))
+def test_package_init_has_an_intentional_empty_internal_api(filename: str) -> None:
+    path = LOWERING_ROOT / filename
     tree = _tree(path)
-    assert ast.get_docstring(tree) == "Structured AST-to-IR lowering owners."
+    assert ast.get_docstring(tree) == PACKAGE_DOCSTRINGS[filename]
     assert len(tree.body) == 1
     assert isinstance(tree.body[0], ast.Expr)
     assert not any(isinstance(node, (ast.Import, ast.ImportFrom)) for node in ast.walk(tree))
@@ -662,6 +758,15 @@ def test_mutex_constructor_port_is_narrow_and_preserves_import_direction() -> No
     assert "concurrency.py" not in _internal_import_graph()["calls.py"]
 
 
+def test_native_owners_build_on_the_boundary_and_never_on_the_function_lowerer() -> None:
+    graph = _internal_import_graph()
+    native = {name for name in graph if name.startswith("native/") and name != "native/__init__.py"}
+    assert all("functions.py" not in graph[name] for name in native)
+    assert all("native/boundary.py" in graph[name] for name in native - {"native/boundary.py"})
+    assert not graph["native/boundary.py"] & native
+    assert not graph["functions.py"] & native
+
+
 def test_internal_code_imports_concrete_owners_not_the_package_facade() -> None:
     facade_imports: list[str] = []
     wildcards: list[str] = []
@@ -672,11 +777,13 @@ def test_internal_code_imports_concrete_owners_not_the_package_facade() -> None:
         for node in ast.walk(_tree(path)):
             if isinstance(node, ast.ImportFrom):
                 base = _resolve_import_base(module_name, path, node)
-                if base == PACKAGE:
+                if base in {PACKAGE, f"{PACKAGE}.native"}:
                     facade_imports.append(f"{path.name}:{node.lineno}")
                 if any(alias.name == "*" for alias in node.names):
                     wildcards.append(f"{path.name}:{node.lineno}")
-            elif isinstance(node, ast.Import) and any(alias.name == PACKAGE for alias in node.names):
+            elif isinstance(node, ast.Import) and any(
+                alias.name in {PACKAGE, f"{PACKAGE}.native"} for alias in node.names
+            ):
                 facade_imports.append(f"{path.name}:{node.lineno}")
     assert facade_imports == []
     assert wildcards == []
@@ -753,8 +860,13 @@ def test_callable_provenance_is_fresh_per_body_and_never_a_retained_service() ->
     assert {owner for owner, dependencies in retained.items() if "CallableSignatureLowerer" in dependencies} == {
         "CallableProvenance",
         "ClassLowerer",
+        "CNativeLowerer",
+        "ComNativeLowerer",
+        "CppNativeLowerer",
         "DeclarationLowerer",
         "FunctionLowerer",
+        "JavaNativeLowerer",
+        "ObjcNativeLowerer",
         "TranslationUnitLowerer",
     }
 

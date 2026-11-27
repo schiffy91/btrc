@@ -1123,6 +1123,23 @@ class IRModule {
 		self.temporaryNames = IRTemporaryNames();
 		self.helpers = [];
 	}
+
+	private bool sameStructuredInclude(IRPreprocessorDecl left, IRPreprocessorDecl right) { return left.kind == IR_PREPROCESSOR_INCLUDE && right.kind == IR_PREPROCESSOR_INCLUDE && left.header == right.header && left.isSystem == right.isSystem; }
+
+	/* Includes are deduplicated at production time so emission is a pure ordered
+     * walk. Macros intentionally preserve every source declaration. */
+	public void appendPreprocessorDecl(IRPreprocessorDecl declaration) {
+		if (declaration.kind == IR_PREPROCESSOR_INCLUDE) {
+			int index = 0;
+			while (index < self.preprocessorDecls.length) {
+				if (self.sameStructuredInclude(self.preprocessorDecls.get(index), declaration)) {
+					return;
+				}
+				index = index + 1;
+			}
+		}
+		self.preprocessorDecls.push(declaration);
+	}
 }
 
 /* Serializes one complete structured IR module without consulting a backend

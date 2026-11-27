@@ -81,6 +81,12 @@ EXPECTED_BTRC_FILES = frozenset(
     ir/lowering/Generics.btrc
     analyzer/Reachability.btrc
     ir/lowering/Lowerer.btrc
+    ir/lowering/native/Boundary.btrc
+    ir/lowering/native/C.btrc
+    ir/lowering/native/Com.btrc
+    ir/lowering/native/Cpp.btrc
+    ir/lowering/native/Java.btrc
+    ir/lowering/native/Objc.btrc
     ir/lowering/ownership/Calls.btrc
     ir/lowering/ownership/CycleBoundaries.btrc
     ir/lowering/ownership/Lifetime.btrc
@@ -208,6 +214,12 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/lowering/Aggregates.btrc": "AggregateValueLowerer",
     "ir/lowering/Strings.btrc": "StringLowerer",
     "ir/lowering/Concurrency.btrc": "ConcurrencyLowerer",
+    "ir/lowering/native/Boundary.btrc": "NativeBoundaryLowerer",
+    "ir/lowering/native/C.btrc": "CNativeLowerer",
+    "ir/lowering/native/Com.btrc": "ComNativeLowerer",
+    "ir/lowering/native/Cpp.btrc": "CppNativeLowerer",
+    "ir/lowering/native/Java.btrc": "JavaNativeLowerer",
+    "ir/lowering/native/Objc.btrc": "ObjcNativeLowerer",
     "ir/lowering/ownership/Semantics.btrc": "OwnershipSemantics",
     "ir/lowering/ownership/Operands.btrc": "OwnershipOperandPlanner",
     "ir/lowering/ownership/Calls.btrc": "CallOwnershipLowerer",
@@ -501,7 +513,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 97
+    assert len(actual) == 103
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 
