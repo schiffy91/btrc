@@ -3270,22 +3270,25 @@ native inputs remain validated and locked, but do not appear in the emitted
 plan.
 
 Compiler-owned standard-library metadata lives in `src/stdlib/btrc.toml` and in
-one `btrc.toml` per group folder (`src/stdlib/UI/Native/btrc.toml`, ...), all using
+one `btrc.toml` per package folder (`src/stdlib/UI/Native/btrc.toml`, ...), all using
 this same schema and validator. The root manifest names the reserved
-`btrc_stdlib_runtime` package, exports the prelude modules, and lists every
-group as a path dependency inside the stdlib tree; each group manifest names a
-reserved `btrc_stdlib_<group>` package and keeps its exports, providers, typed
-bindings, headers, frameworks and pkg-config beside the modules they describe.
+`btrc_stdlib_runtime` package, exports nothing, and lists every package as a
+path dependency inside the stdlib tree; each package manifest names a reserved
+`btrc_stdlib_<domain>_<package>` package, declares the packages it imports
+under `[dependencies]`, and keeps its exports, providers, typed bindings,
+headers, frameworks and pkg-config beside the modules they describe.
+`src/stdlib/Core/btrc.toml` also lists the `prelude` modules that strict mode
+imports into every user file.
 Loaded modules select their native metadata before semantic imports run, and
 ordinary export visibility applies across groups (`Library.UI.Native.MacOS.MacOSRunLoop`
-is importable only because GUI exports it). Importing an unrelated pure module
+is importable only because `UI/Native` exports it). Importing an unrelated pure module
 adds no native package. The manifests travel with installed compiler data, are
 hashed as compiler inputs, may depend only on path packages beneath the stdlib
 root, and never write a lock into compiler data. Custom pure-source stdlibs may
 omit them.
 
 The root also carries `btrc.symbols`, a generated index of which root module
-owns each canonical stdlib symbol (`tools.compiler_codegen generate`, verified
+owns each canonical stdlib symbol (`python3 -m src.compiler.codegen.main generate`, verified
 by `generated-check`). Strict import visibility needs that map even for modules
 the program never imported; deriving it means parsing every root module, which
 costs more than compiling a typical program. Both compilers load the index only
