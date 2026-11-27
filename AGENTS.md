@@ -242,10 +242,10 @@ PIPELINE:
 
 ### Shared runtime and hosted ABI
 
-- `src/runtime/c/manifest.toml` is the single runtime-helper manifest.
+- `src/runtime/core/manifest.toml` is the single runtime-helper manifest.
 - The pre-authored runtime assets are `btrc_rt.h`, `core.c`,
   `cycles.c`, `mutex.c`, `process.c`, `strings.c`, `threads.c`, `trycatch.c`,
-  and `gpu.c` in `src/runtime/c/`.
+  and `gpu.c` in `src/runtime/core/`.
 - Runtime metadata is generated into
   `src/compiler/python/runtime/generated.py` and
   `src/compiler/btrc/generated/runtime/Catalog.btrc`; handwritten catalog,
@@ -254,17 +254,25 @@ PIPELINE:
 - `src/language/hosted_abi.toml` generates
   `src/compiler/python/abi/generated.py` and
   `src/compiler/btrc/generated/hosted_abi/Tables.btrc`.
+- Its per-target availability tables are factored by OS family
+  (`[[platform_families]]`, `docs/design/hosted-abi-families.md`): a target
+  row lists only the `[platform]` names its family chain does not, and each
+  compiler's `HostedAbiRepository` expands a row along its chain. Never edit
+  that section, or its `family` and `parent` keys, by hand:
+  `python3 -m src.compiler.codegen.main fold-platform` merges an extracted
+  row (`--fragment`) and moves rows between families (`--family`,
+  `--parent`, `--remove`) without changing what any other target lacks.
 - `src/language/targets.toml` is the compilation-target spec:
   the target rows, the predefined-macro table that `#if` evaluates, and the
   reserved and foreign macro name lists. `TargetManifest` in
-  `tools/compiler_codegen/hosted_abi.py` validates it and renders it into the
+  `src/compiler/codegen/hosted_abi.py` validates it and renders it into the
   same two hosted-ABI modules (`TARGET_*` tables;
   `GeneratedHostedAbiData.targetRows()` and its siblings). Selection and
   classification belong to each compiler's conditional-environment owner.
 - Generated modules contain data/schema declarations only, with one
   exception: the self-hosted `generated/ast/Node.btrc` also carries generated
   `name()`/`nameMut()` accessors for the lazily allocated list fields named in
-  `_LAZY_LIST_FIELDS` (`tools/compiler_codegen/ast.py`, which rejects a name
+  `_LAZY_LIST_FIELDS` (`src/compiler/codegen/ast.py`, which rejects a name
   that is not an ASDL list field). Those accessors own only that storage's
   allocation and its shared-empty guard. Generated Python
   rows use immutable value types; generated btrc rows expose public fields
