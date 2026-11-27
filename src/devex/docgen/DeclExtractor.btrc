@@ -1,0 +1,550 @@
+//! Declarations as btrcdoc reads them.
+//!
+//! `DeclExtractor` walks the tokens of one scanned file and finds every
+//! declaration a documentation comment can describe, with its signature and
+//! the `///` block written before it. It reads headers only: bodies and
+//! initializers are skipped by balancing their brackets, so it accepts any
+//! source the compilers accept and never needs the rest of the program.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+
+import ./CommentScanner.btrc;
+
+enum DeclKind {
+	DECL_CLASS,
+	DECL_INTERFACE,
+	DECL_STRUCT,
+	DECL_ENUM,
+	DECL_RICH_ENUM,
+	DECL_TYPEDEF,
+	DECL_FUNCTION,
+	DECL_VARIABLE,
+	DECL_CONSTRUCTOR,
+	DECL_METHOD,
+	DECL_FIELD,
+	DECL_PROPERTY,
+	DECL_ENUM_VALUE,
+	DECL_VARIANT
+};
+
+/// One parameter of a callable declaration.
+class DeclParam {
+	public string type;
+	public string name;
+
+	public DeclParam(string type, string name) {
+		self.type = type;
+		self.name = name;
+	}
+}
+
+/// One declaration and the declarations it contains.
+class Declaration {
+	public DeclKind kind;
+	public string name;
+	/// The header as written, on one line, without body or initializer.
+	public string signature = "";
+	/// The return type of a callable; empty for a constructor and for
+	/// anything that is not callable.
+	public string returnType = "";
+	public Vector<DeclParam> params;
+	/// "public", "private" or "static" for a class member; empty elsewhere.
+	public string access = "";
+	public int line;
+	public DocBlock? doc = null;
+	public Vector<Declaration> members;
+
+	public Declaration(DeclKind kind, string name, int line) {
+		self.kind = kind;
+		self.name = name;
+		self.line = line;
+		self.params = [];
+		self.members = [];
+	}
+
+	/// @returns whether the declaration takes parameters
+	public bool isCallable() { return self.kind == DECL_FUNCTION || self.kind == DECL_METHOD || self.kind == DECL_CONSTRUCTOR || self.kind == DECL_VARIANT; }
+
+	/// @returns whether the declaration is a type with members of its own
+	public bool isType() { return self.kind == DECL_CLASS || self.kind == DECL_INTERFACE || self.kind == DECL_STRUCT || self.kind == DECL_ENUM || self.kind == DECL_RICH_ENUM; }
+
+	/// @returns the word a reader would use for the kind
+	public string kindName() {
+		if (self.kind == DECL_CLASS) { return "class"; }
+		if (self.kind == DECL_INTERFACE) { return "interface"; }
+		if (self.kind == DECL_STRUCT) { return "struct"; }
+		if (self.kind == DECL_ENUM) { return "enum"; }
+		if (self.kind == DECL_RICH_ENUM) { return "enum class"; }
+		if (self.kind == DECL_TYPEDEF) { return "typedef"; }
+		if (self.kind == DECL_FUNCTION) { return "function"; }
+		if (self.kind == DECL_VARIABLE) { return "variable"; }
+		if (self.kind == DECL_CONSTRUCTOR) { return "constructor"; }
+		if (self.kind == DECL_METHOD) { return "method"; }
+		if (self.kind == DECL_FIELD) { return "field"; }
+		if (self.kind == DECL_PROPERTY) { return "property"; }
+		if (self.kind == DECL_ENUM_VALUE) { return "value"; }
+		return "variant";
+	}
+}
+
+/// Reads the declarations of one scanned source. An extractor is used once.
+class DeclExtractor {
+	private ScannedSource source;
+	private Vector<SourceToken> tokens;
+	private int pos = 0;
+
+	public DeclExtractor(ScannedSource source) {
+		self.source = source;
+		self.tokens = source.tokens;
+	}
+
+	/// @returns the file-scope declarations, in source order
+	public Vector<Declaration> extract() {
+		Vector<Declaration> declarations = [];
+		while (self.pos < self.tokens.length) {
+			int before = self.pos;
+			Declaration? declaration = self.topLevel();
+			if (declaration != null) { declarations.push(declaration); }
+			if (self.pos == before) { self.pos = self.pos + 1; }
+		}
+		return declarations;
+	}
+
+	/* ---- Token helpers ---- */
+
+	private string text(int index) {
+		if (index < 0 || index >= self.tokens.length) { return ""; }
+		return self.tokens.get(index).text;
+	}
+
+	private bool wordAt(int index) { return index >= 0 && index < self.tokens.length && self.tokens.get(index).kind == SOURCE_WORD; }
+
+	private bool symbolAt(int index, string symbol) { return index >= 0 && index < self.tokens.length && self.tokens.get(index).isSymbol(symbol); }
+
+	private int lineAt(int index) {
+		if (self.tokens.length == 0) { return 1; }
+		if (index >= self.tokens.length) { return self.tokens.get(self.tokens.length - 1).line; }
+		return self.tokens.get(index).line;
+	}
+
+	class bool opens(string symbol) { return symbol == "(" || symbol == "{" || symbol == "["; }
+
+	class bool closes(string symbol) { return symbol == ")" || symbol == "}" || symbol == "]"; }
+
+	/* The index after the bracket that closes the one at `open`. */
+	private int afterGroup(int open) {
+		int depth = 0;
+		int index = open;
+		while (index < self.tokens.length) {
+			SourceToken token = self.tokens.get(index);
+			if (token.kind == SOURCE_SYMBOL) {
+				if (DeclExtractor.opens(token.text)) {
+					depth = depth + 1;
+				} else if (DeclExtractor.closes(token.text)) {
+					depth = depth - 1;
+					if (depth <= 0) { return index + 1; }
+				}
+			}
+			index = index + 1;
+		}
+		return index;
+	}
+
+	/* The index of the first `symbol` at bracket depth zero from `from`, or
+	 * the token count. A closing bracket at depth zero ends the search. */
+	private int find(int from, string symbol) {
+		int index = from;
+		while (index < self.tokens.length) {
+			SourceToken token = self.tokens.get(index);
+			if (token.kind == SOURCE_SYMBOL) {
+				if (token.text == symbol) { return index; }
+				if (DeclExtractor.opens(token.text)) {
+					index = self.afterGroup(index);
+					continue;
+				}
+				if (DeclExtractor.closes(token.text)) { return self.tokens.length; }
+			}
+			index = index + 1;
+		}
+		return index;
+	}
+
+	/* The first token at or after `from` that ends a declarator's type and
+	 * name: "(", "{", ";", "=", "," or "[" outside angle brackets. */
+	private int headerEnd(int from) {
+		int angles = 0;
+		int index = from;
+		while (index < self.tokens.length) {
+			SourceToken token = self.tokens.get(index);
+			if (token.kind == SOURCE_SYMBOL) {
+				if (token.text == "<") {
+					angles = angles + 1;
+				} else if (token.text == ">") {
+					if (angles > 0) { angles = angles - 1; }
+				} else if (token.text == ";" || token.text == "{" || token.text == "}") {
+					return index;
+				} else if (token.text == "[" && self.symbolAt(index + 1, "]") && self.wordAt(index + 2)) {
+					/* `T[] name` spells an array type before its name. */
+					index = index + 1;
+				} else if (angles == 0 && (token.text == "(" || token.text == "=" || token.text == "," || token.text == "[")) {
+					return index;
+				}
+			}
+			index = index + 1;
+		}
+		return index;
+	}
+
+	/* The end of the parameter that starts at `from` in a list closed at
+	 * `close`: its "," outside brackets and outside a type's angle brackets.
+	 * A default value's "<" and ">" are operators, so they are not counted. */
+	private int parameterEnd(int from, int close) {
+		int angles = 0;
+		bool defaulted = false;
+		int index = from;
+		while (index < close) {
+			SourceToken token = self.tokens.get(index);
+			if (token.kind == SOURCE_SYMBOL) {
+				if (DeclExtractor.opens(token.text)) {
+					index = self.afterGroup(index);
+					continue;
+				}
+				if (token.text == "=") {
+					defaulted = true;
+				} else if (!defaulted && token.text == "<") {
+					angles = angles + 1;
+				} else if (!defaulted && token.text == ">" && angles > 0) {
+					angles = angles - 1;
+				} else if (token.text == "," && (angles == 0 || defaulted)) {
+					return index;
+				}
+			}
+			index = index + 1;
+		}
+		return close;
+	}
+
+	/// The tokens from `from` up to `to` as source text on one line.
+	///
+	/// @param from the first token
+	/// @param to one past the last token
+	/// @returns the text with conventional spacing
+	public string render(int from, int to) {
+		string out = "";
+		for (int index = from; index < to && index < self.tokens.length; index++) {
+			SourceToken token = self.tokens.get(index);
+			if (index > from && self.spaced(self.tokens.get(index - 1), token)) { out = out + " "; }
+			out = out + token.text;
+		}
+		return out;
+	}
+
+	/* Whether the source separates two neighbouring tokens: a declaration is
+	 * shown as it was written, with any run of whitespace as one space and
+	 * none inside a bracket's edges or before a separator. */
+	private bool spaced(SourceToken left, SourceToken right) {
+		if (left.isSymbol("(") || left.isSymbol("[") || right.isSymbol(")") || right.isSymbol("]") || right.isSymbol(",") || right.isSymbol(";")) { return false; }
+		if (right.line != left.line) { return true; }
+		return right.col > left.col + left.text.length;
+	}
+
+	/* ---- File scope ---- */
+
+	private Declaration? topLevel() {
+		int start = self.pos;
+		SourceToken first = self.tokens.get(start);
+		if (first.isSymbol(";")) {
+			self.pos = start + 1;
+			return null;
+		}
+		if (first.isWord("import")) {
+			/* An import owns its line; a path is not token-shaped. */
+			while (self.pos < self.tokens.length && self.tokens.get(self.pos).line == first.line) { self.pos = self.pos + 1; }
+			return null;
+		}
+		int cursor = start;
+		while (cursor < self.tokens.length && (self.tokens.get(cursor).kind == SOURCE_ANNOTATION || self.tokens.get(cursor).isWord("keep"))) { cursor = cursor + 1; }
+		string word = self.text(cursor);
+		string next = self.text(cursor + 1);
+		string after = self.text(cursor + 2);
+		Declaration? declaration = null;
+		if (word == "abstract" && next == "class") {
+			declaration = self.classDecl(start, cursor + 1);
+		} else if (word == "class" && self.wordAt(cursor + 1) && (after == "{" || after == "<" || after == "extends" || after == "implements")) {
+			declaration = self.classDecl(start, cursor);
+		} else if (word == "interface") {
+			declaration = self.interfaceDecl(start, cursor);
+		} else if (word == "enum" && next == "class") {
+			declaration = self.richEnumDecl(start, cursor);
+		} else if (word == "enum" && (next == "{" || (self.wordAt(cursor + 1) && (after == "{" || after == ";")))) {
+			declaration = self.enumDecl(start, cursor);
+		} else if ((word == "struct" || word == "union") && (next == "{" || (self.wordAt(cursor + 1) && (after == "{" || after == ";")))) {
+			declaration = self.recordDecl(start, cursor);
+		} else if (word == "typedef") {
+			declaration = self.typedefDecl(start);
+		} else {
+			declaration = self.functionOrVariable(start, cursor);
+		}
+		if (declaration != null) { declaration.doc = self.source.claim(start); }
+		return declaration;
+	}
+
+	private Declaration classDecl(int start, int keyword) {
+		Declaration declaration = Declaration(DECL_CLASS, self.text(keyword + 1), self.lineAt(keyword));
+		int open = self.find(keyword + 2, "{");
+		declaration.signature = self.render(start, open);
+		int close = self.afterGroup(open) - 1;
+		self.pos = open + 1;
+		while (self.pos < close) {
+			int before = self.pos;
+			Declaration? member = self.classMember(declaration.name);
+			if (member != null) { declaration.members.push(member); }
+			if (self.pos == before) { self.pos = self.pos + 1; }
+		}
+		self.pos = close + 1;
+		return declaration;
+	}
+
+	private Declaration? classMember(string className) {
+		int start = self.pos;
+		string access = self.text(start);
+		if (access != "public" && access != "private" && access != "class" && access != "static") { return null; }
+		int cursor = start + 1;
+		while (cursor < self.tokens.length) {
+			SourceToken token = self.tokens.get(cursor);
+			if (token.kind == SOURCE_ANNOTATION || token.isWord("abstract") || token.isWord("override") || token.isWord("keep")) {
+				cursor = cursor + 1;
+			} else {
+				break;
+			}
+		}
+		int end = self.headerEnd(cursor);
+		Declaration? member = null;
+		if (self.symbolAt(end, "(") && self.symbolAt(end + 1, "*")) {
+			member = Declaration(DECL_FIELD, self.text(end + 2), self.lineAt(end + 2));
+			self.pos = self.find(end, ";");
+			member.signature = self.render(start, self.pos);
+			self.pos = self.pos + 1;
+		} else if (self.symbolAt(end, "(")) {
+			bool constructor = end - 1 == cursor && self.text(cursor) == className;
+			member = Declaration(constructor ? DECL_CONSTRUCTOR : DECL_METHOD, self.text(end - 1), self.lineAt(end - 1));
+			if (!constructor) { member.returnType = self.render(cursor, end - 1); }
+			self.callable(member, start, end);
+		} else if (self.symbolAt(end, "{")) {
+			member = Declaration(DECL_PROPERTY, self.text(end - 1), self.lineAt(end - 1));
+			member.signature = self.render(start, end);
+			self.pos = self.afterGroup(end);
+		} else {
+			member = Declaration(DECL_FIELD, self.text(end - 1), self.lineAt(end - 1));
+			member.signature = self.render(start, end);
+			self.pos = self.find(end, ";") + 1;
+		}
+		member.access = (access == "class" || access == "static") ? "static" : access;
+		member.doc = self.source.claim(start);
+		return member;
+	}
+
+	/* Read the parameter list at `open` and move past the body or the ";". */
+	private void callable(Declaration declaration, int start, int open) {
+		int close = self.afterGroup(open) - 1;
+		declaration.signature = self.render(start, close + 1);
+		int cursor = open + 1;
+		while (cursor < close) {
+			int comma = self.parameterEnd(cursor, close);
+			self.parameter(declaration, cursor, comma);
+			cursor = comma + 1;
+		}
+		self.pos = close + 1;
+		if (self.symbolAt(self.pos, "{")) {
+			self.pos = self.afterGroup(self.pos);
+		} else {
+			self.pos = self.find(self.pos, ";") + 1;
+		}
+	}
+
+	private void parameter(Declaration declaration, int from, int to) {
+		if (from >= to) { return; }
+		if (to - from == 1 && self.text(from) == "void") { return; }
+		int end = to;
+		int equals = self.find(from, "=");
+		if (equals < to) { end = equals; }
+		int name = end - 1;
+		for (int index = from; index + 2 < end; index++) {
+			if (self.symbolAt(index, "(") && self.symbolAt(index + 1, "*") && self.wordAt(index + 2)) {
+				declaration.params.push(DeclParam(self.render(from, end), self.text(index + 2)));
+				return;
+			}
+		}
+		while (name > from && !self.wordAt(name)) { name = name - 1; }
+		if (name == from || !self.wordAt(name)) {
+			declaration.params.push(DeclParam(self.render(from, end), ""));
+			return;
+		}
+		declaration.params.push(DeclParam(self.render(from, name), self.text(name)));
+	}
+
+	private Declaration interfaceDecl(int start, int keyword) {
+		Declaration declaration = Declaration(DECL_INTERFACE, self.text(keyword + 1), self.lineAt(keyword));
+		int open = self.find(keyword + 2, "{");
+		declaration.signature = self.render(start, open);
+		int close = self.afterGroup(open) - 1;
+		self.pos = open + 1;
+		while (self.pos < close) {
+			int memberStart = self.pos;
+			int cursor = memberStart;
+			if (self.tokens.get(cursor).isWord("keep")) { cursor = cursor + 1; }
+			int end = self.headerEnd(cursor);
+			if (!self.symbolAt(end, "(") || end >= close) {
+				self.pos = memberStart + 1;
+				continue;
+			}
+			Declaration member = Declaration(DECL_METHOD, self.text(end - 1), self.lineAt(end - 1));
+			member.returnType = self.render(cursor, end - 1);
+			member.access = "public";
+			self.callable(member, memberStart, end);
+			member.doc = self.source.claim(memberStart);
+			declaration.members.push(member);
+		}
+		self.pos = close + 1;
+		return declaration;
+	}
+
+	private Declaration enumDecl(int start, int keyword) {
+		bool named = self.wordAt(keyword + 1);
+		Declaration declaration = Declaration(DECL_ENUM, named ? self.text(keyword + 1) : "", self.lineAt(keyword));
+		int open = named ? keyword + 2 : keyword + 1;
+		declaration.signature = self.render(start, open);
+		if (!self.symbolAt(open, "{")) {
+			self.pos = self.find(open, ";") + 1;
+			return declaration;
+		}
+		self.enumerators(declaration, open, DECL_ENUM_VALUE);
+		self.pos = self.find(self.pos, ";") + 1;
+		return declaration;
+	}
+
+	private Declaration richEnumDecl(int start, int keyword) {
+		Declaration declaration = Declaration(DECL_RICH_ENUM, self.text(keyword + 2), self.lineAt(keyword));
+		int open = self.find(keyword + 3, "{");
+		declaration.signature = self.render(start, open);
+		self.enumerators(declaration, open, DECL_VARIANT);
+		return declaration;
+	}
+
+	/* The comma-separated names between the braces at `open`; moves past them. */
+	private void enumerators(Declaration declaration, int open, DeclKind kind) {
+		int close = self.afterGroup(open) - 1;
+		int cursor = open + 1;
+		while (cursor < close) {
+			int comma = self.find(cursor, ",");
+			if (comma > close) { comma = close; }
+			if (self.wordAt(cursor)) {
+				Declaration member = Declaration(kind, self.text(cursor), self.lineAt(cursor));
+				member.signature = self.render(cursor, comma);
+				member.access = "public";
+				if (kind == DECL_VARIANT && self.symbolAt(cursor + 1, "(")) {
+					int end = self.afterGroup(cursor + 1) - 1;
+					int parameter = cursor + 2;
+					while (parameter < end) {
+						int next = self.parameterEnd(parameter, end);
+						self.parameter(member, parameter, next);
+						parameter = next + 1;
+					}
+				}
+				member.doc = self.source.claim(cursor);
+				declaration.members.push(member);
+			}
+			cursor = comma + 1;
+		}
+		self.pos = close + 1;
+	}
+
+	private Declaration recordDecl(int start, int keyword) {
+		bool named = self.wordAt(keyword + 1);
+		Declaration declaration = Declaration(DECL_STRUCT, named ? self.text(keyword + 1) : "", self.lineAt(keyword));
+		int open = named ? keyword + 2 : keyword + 1;
+		declaration.signature = self.render(start, open);
+		if (self.symbolAt(open, "{")) {
+			int close = self.afterGroup(open) - 1;
+			self.recordFields(declaration, open + 1, close);
+			self.pos = close + 1;
+		} else {
+			self.pos = open;
+		}
+		self.pos = self.find(self.pos, ";") + 1;
+		return declaration;
+	}
+
+	private void recordFields(Declaration declaration, int from, int close) {
+		int cursor = from;
+		while (cursor < close) {
+			int end = self.find(cursor, ";");
+			if (end > close) { return; }
+			bool anonymous = (self.text(cursor) == "struct" || self.text(cursor) == "union") && self.symbolAt(cursor + 1, "{");
+			if (!anonymous) {
+				int name = self.headerEnd(cursor);
+				if (self.symbolAt(name, "(") && self.symbolAt(name + 1, "*")) { name = name + 3; }
+				int colon = self.find(cursor, ":");
+				if (colon < name) { name = colon; }
+				if (name - 1 > cursor && self.wordAt(name - 1)) {
+					Declaration field = Declaration(DECL_FIELD, self.text(name - 1), self.lineAt(name - 1));
+					field.signature = self.render(cursor, end);
+					field.access = "public";
+					field.doc = self.source.claim(cursor);
+					declaration.members.push(field);
+				}
+			}
+			cursor = end + 1;
+		}
+	}
+
+	private Declaration typedefDecl(int start) {
+		int end = self.find(start, ";");
+		/* Several declarators name the first: `typedef struct {...} A, *B;`. */
+		int first = self.find(start + 1, ",");
+		int name = (first < end ? first : end) - 1;
+		for (int index = start; index + 2 < end; index++) {
+			if (self.symbolAt(index, "(") && self.symbolAt(index + 1, "*") && self.wordAt(index + 2)) {
+				name = index + 2;
+				break;
+			}
+			if (self.symbolAt(index, "{")) { index = self.afterGroup(index) - 1; }
+		}
+		while (name > start && !self.wordAt(name)) { name = name - 1; }
+		Declaration declaration = Declaration(DECL_TYPEDEF, self.text(name), self.lineAt(name));
+		int brace = self.find(start, "{");
+		declaration.signature = brace < end ? self.render(start, brace) + " " + self.text(name) : self.render(start, end);
+		self.pos = end + 1;
+		return declaration;
+	}
+
+	private Declaration? functionOrVariable(int start, int cursor) {
+		int end = self.headerEnd(cursor);
+		if (end >= self.tokens.length || end - 1 < cursor) {
+			self.pos = end + 1;
+			return null;
+		}
+		if (self.symbolAt(end, "(") && !self.symbolAt(end + 1, "*")) {
+			if (!self.wordAt(end - 1) || end - 1 == cursor) {
+				self.pos = self.afterGroup(end);
+				return null;
+			}
+			Declaration routine = Declaration(DECL_FUNCTION, self.text(end - 1), self.lineAt(end - 1));
+			routine.returnType = self.render(cursor, end - 1);
+			self.callable(routine, start, end);
+			return routine;
+		}
+		int name = end - 1;
+		if (self.symbolAt(end, "(")) { name = end + 2; }
+		if (!self.wordAt(name)) {
+			self.pos = self.find(end, ";") + 1;
+			return null;
+		}
+		Declaration variable = Declaration(DECL_VARIABLE, self.text(name), self.lineAt(name));
+		int terminator = self.find(end, ";");
+		variable.signature = self.symbolAt(end, "(") ? self.render(start, terminator) : self.render(start, end);
+		self.pos = terminator + 1;
+		return variable;
+	}
+}

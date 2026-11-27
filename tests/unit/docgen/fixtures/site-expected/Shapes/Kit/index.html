@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shapes.Kit · Sample reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">Sample reference</a>
+<nav><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Shapes</h2>
+<ul>
+<li class="current"><a href="../../Shapes/Kit/index.html">Shapes.Kit</a>
+<ul>
+<li><a href="../../Shapes/Kit/Canvas.html">Canvas</a></li>
+<li><a href="../../Shapes/Kit/Kit.html">Kit</a></li>
+</ul>
+</li>
+</ul>
+<h2>Text</h2>
+<ul>
+<li><a href="../../Text/Words/index.html">Text.Words</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Shapes.Kit</h1>
+<p class="badges"><span class="badge partial" title="Linux: partial">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge partial" title="Windows: partial">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge partial" title="Android: partial">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p class="badges">GPU backends: <span class="badge backend" title="macOS, iOS">Metal <small>macOS, iOS</small></span><span class="badge backend" title="Linux">Vulkan <small>Linux</small></span></p>
+<p>Shapes and a canvas to draw them on.</p>
+<p>The package is a fixture: it exists to exercise every part of <code>btrcdoc</code>, from a <code>&lt;tag&gt;</code> that must be escaped to a platform that has no provider.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <strong>unsupported</strong> The canvas needs a native surface, which a browser does not give a program.</p>
+<h2>Modules</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Summary</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><a href="../../Shapes/Kit/Canvas.html">Canvas</a></td><td>A surface shapes are drawn on.</td><td class="cell partial" title="Linux: partial">partial</td><td class="cell full" title="macOS: full">full</td><td class="cell unsupported" title="Windows: unsupported">unsupported</td><td class="cell partial" title="iOS: partial">partial</td><td class="cell unsupported" title="Android: unsupported">unsupported</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+<tr><td><a href="../../Shapes/Kit/Kit.html">Kit</a></td><td>Plane shapes and their measures.</td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell partial" title="Android: partial">partial</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+</tbody>
+</table>
+<h2>Providers</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td><code>Canvas</code></td><td><code>Linux.CanvasProvider</code></td><td><code>Apple.CanvasProvider</code></td><td class="none">none</td><td><code>Apple.CanvasProvider</code></td><td class="none">none</td><td class="none">none</td></tr>
+</tbody>
+</table>
+<h2>Native bindings</h2>
+<table class="listing">
+<thead><tr><th>Module</th><th>Header</th><th>Language</th><th>Platforms</th></tr></thead>
+<tbody>
+<tr><td><code>Linux.CanvasProvider</code></td><td><code>Linux/Surface.h</code></td><td>c</td><td>Linux</td></tr>
+</tbody>
+</table>
+<h2>Limits</h2>
+<ul class="callouts">
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="../../Shapes/Kit/index.html"><code>Shapes.Kit</code></a> <strong>unsupported</strong> The canvas needs a native surface, which a browser does not give a program.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="../../Shapes/Kit/Canvas.html"><code>Shapes.Kit.Canvas</code></a> <strong>unsupported</strong> No provider yet: the Direct3D surface is not written. Draw into an image and present it yourself.</li>
+<li class="unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <a href="../../Shapes/Kit/Canvas.html"><code>Shapes.Kit.Canvas</code></a> <strong>unsupported</strong> No provider yet. Draw into an image and hand it to an <code>ImageView</code>.</li>
+<li class="partial"><span class="badge partial" title="iOS: partial">iOS</span> <a href="../../Shapes/Kit/Canvas.html#Canvas.outline"><code>Canvas.outline</code></a> <strong>partial</strong> <code>STROKE_DASHED</code> is drawn solid: the shared Metal pipeline on iOS has no dash pattern.</li>
+<li class="partial"><span class="badge partial" title="Linux: partial">Linux</span> <a href="../../Shapes/Kit/Canvas.html#Canvas.present"><code>Canvas.present</code></a> <strong>partial</strong> Returns false under a compositor without the presentation protocol; the drawing is kept and may be read back.</li>
+<li class="partial"><span class="badge partial" title="Android: partial">Android</span> <a href="../../Shapes/Kit/Kit.html#scaled"><code>scaled</code></a> <strong>partial</strong> Overflow is not trapped: Android builds pass <code>-fwrapv</code>, so a product past the range of <code>int</code> wraps.</li>
+</ul>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

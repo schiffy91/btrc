@@ -1,0 +1,93 @@
+//! The documentation strings of the LSP builtin catalog.
+//!
+//! The editor catalog (`src/devex/lsp/catalog/generated.py`) carries one
+//! `doc` string per builtin member. `LspCatalogEmitter` writes the strings
+//! that come from `///` comments: the summary of every documented public
+//! member of every class in an exported module. The catalog generator reads
+//! the file it writes beside `src/language/builtins_docs.toml`.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+
+import ./CommentScanner.btrc;
+import ./DeclExtractor.btrc;
+import ./DocModel.btrc;
+
+/// One `[[members]]` row of the catalog file.
+class CatalogEntry {
+	public string type;
+	public string name;
+	public string doc;
+
+	public CatalogEntry(string type, string name, string doc) {
+		self.type = type;
+		self.name = name;
+		self.doc = doc;
+	}
+
+	/// @param other the entry to compare with
+	/// @returns whether this entry sorts before `other`
+	public bool before(CatalogEntry other) {
+		if (self.type != other.type) { return Strings.lessThan(self.type, other.type); }
+		return Strings.lessThan(self.name, other.name);
+	}
+}
+
+/// Renders a model's member summaries as the catalog's TOML file.
+class LspCatalogEmitter {
+	private DocModel model;
+
+	public LspCatalogEmitter(DocModel model) { self.model = model; }
+
+	/// @returns the documented members, sorted by type then name, each once
+	public Vector<CatalogEntry> entries() {
+		Vector<CatalogEntry> entries = [];
+		for package in self.model.packages {
+			for module in package.modules {
+				if (!module.exported) { continue; }
+				for symbol in module.symbols {
+					if (symbol.declaration.kind != DECL_CLASS) { continue; }
+					for member in symbol.members { self.add(entries, symbol.declaration.name, member); }
+				}
+			}
+		}
+		entries.sortBy((CatalogEntry left, CatalogEntry right) => left.before(right));
+		return entries;
+	}
+
+	private void add(Vector<CatalogEntry> entries, string type, DocSymbol member) {
+		DeclKind kind = member.declaration.kind;
+		if (kind != DECL_METHOD && kind != DECL_FIELD && kind != DECL_PROPERTY) { return; }
+		DocComment? doc = member.doc;
+		if (doc == null || doc.summary.isEmpty() || member.declaration.access == "private") { return; }
+		for entry in entries {
+			if (entry.type == type && entry.name == member.declaration.name) { return; }
+		}
+		entries.push(CatalogEntry(type, member.declaration.name, doc.summary));
+	}
+
+	/// @param text any text
+	/// @returns `text` as a TOML basic string, quotes included
+	class string quoted(string text) { return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
+
+	/// @returns the text of the catalog file
+	public string render() {
+		Vector<string> lines = [
+			"# Documentation strings for the LSP builtin catalog.",
+			"#",
+			"# Written by `btrcdoc catalog` from the stdlib's /// comments. DO NOT EDIT",
+			"# BY HAND: document the member in its source file, then write this file",
+			"# again (docs/design/doc-comments.md, \"The LSP catalog\").",
+			"",
+			"schema-version = 1"
+		];
+		for entry in self.entries() {
+			lines.push("");
+			lines.push("[[members]]");
+			lines.push("type = " + LspCatalogEmitter.quoted(entry.type));
+			lines.push("name = " + LspCatalogEmitter.quoted(entry.name));
+			lines.push("doc = " + LspCatalogEmitter.quoted(entry.doc));
+		}
+		return lines.join("\n") + "\n";
+	}
+}

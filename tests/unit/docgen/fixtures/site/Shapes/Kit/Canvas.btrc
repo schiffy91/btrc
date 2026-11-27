@@ -1,0 +1,40 @@
+//! A surface shapes are drawn on.
+//!
+//! One provider draws through Metal on Apple platforms and another through
+//! Vulkan on Linux.
+//!
+//! @platform windows unsupported No provider yet: the Direct3D surface is
+//! not written. Draw into an image and present it yourself.
+//! @platform android unsupported No provider yet. Draw into an image and
+//! hand it to an `ImageView`.
+//! @see Kit
+
+/// A surface of a fixed size.
+class Canvas {
+	private int width;
+	private int height;
+
+	/// Opens a canvas.
+	///
+	/// @param width the width in pixels
+	/// @param height the height in pixels
+	public Canvas(int width, int height) {
+		self.width = width;
+		self.height = height;
+	}
+
+	/// Draws the outline of a circle.
+	///
+	/// @param circle the circle to draw
+	/// @param stroke the outline style
+	/// @platform ios partial `STROKE_DASHED` is drawn solid: the shared Metal
+	/// pipeline on iOS has no dash pattern.
+	public void outline(Circle circle, Stroke stroke) { CanvasProvider.outline(self.width, self.height, circle, stroke); }
+
+	/// Copies what was drawn to the screen.
+	///
+	/// @returns whether a frame was presented
+	/// @platform linux partial Returns false under a compositor without the
+	/// presentation protocol; the drawing is kept and may be read back.
+	public bool present() { return CanvasProvider.present(self.width, self.height); }
+}

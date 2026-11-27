@@ -1,0 +1,12 @@
+manifest-version = 1
+
+[package]
+name = "btrcdoc"
+exports = [
+	"CommentScanner",
+	"DeclExtractor",
+	"DocModel",
+	"DoctestRunner",
+	"LspCatalogEmitter",
+	"SiteRenderer",
+]

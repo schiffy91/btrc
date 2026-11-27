@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canvas · Sample reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">Sample reference</a>
+<nav><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Shapes</h2>
+<ul>
+<li class="current"><a href="../../Shapes/Kit/index.html">Shapes.Kit</a>
+<ul>
+<li><a href="../../Shapes/Kit/Canvas.html">Canvas</a></li>
+<li><a href="../../Shapes/Kit/Kit.html">Kit</a></li>
+</ul>
+</li>
+</ul>
+<h2>Text</h2>
+<ul>
+<li><a href="../../Text/Words/index.html">Text.Words</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Canvas</h1>
+<p class="crumbs"><a href="../../Shapes/Kit/index.html">Shapes.Kit</a></p>
+<pre class="import"><code>import Library.Shapes.Kit.Canvas;</code></pre>
+<p class="badges"><span class="badge partial" title="Linux: partial">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge unsupported" title="Windows: unsupported">Windows</span><span class="badge partial" title="iOS: partial">iOS</span><span class="badge unsupported" title="Android: unsupported">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>A surface shapes are drawn on.</p>
+<p>One provider draws through Metal on Apple platforms and another through Vulkan on Linux.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <strong>unsupported</strong> No provider yet: the Direct3D surface is not written. Draw into an image and present it yourself.</p>
+<p class="callout unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <strong>unsupported</strong> No provider yet. Draw into an image and hand it to an <code>ImageView</code>.</p>
+<p class="see">See also: <a href="../../Shapes/Kit/Kit.html"><code>Kit</code></a></p>
+<ul class="contents">
+<li><a href="#Canvas"><code>Canvas</code></a> <span class="kind">class</span> A surface of a fixed size.</li>
+</ul>
+<section class="symbol" id="Canvas">
+<h2><span class="kind">class</span> Canvas</h2>
+<pre class="signature"><code>class Canvas</code></pre>
+<p>A surface of a fixed size.</p>
+<section class="symbol" id="Canvas.Canvas">
+<h3><span class="kind">constructor</span> Canvas.Canvas</h3>
+<pre class="signature"><code>public Canvas(int width, int height)</code></pre>
+<p>Opens a canvas.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>width</code></dt><dd>the width in pixels</dd>
+<dt><code>height</code></dt><dd>the height in pixels</dd>
+</dl>
+</section>
+<section class="symbol" id="Canvas.outline">
+<h3><span class="kind">method</span> Canvas.outline</h3>
+<pre class="signature"><code>public void outline(Circle circle, Stroke stroke)</code></pre>
+<p>Draws the outline of a circle.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>circle</code></dt><dd>the circle to draw</dd>
+<dt><code>stroke</code></dt><dd>the outline style</dd>
+</dl>
+<p class="callout partial"><span class="badge partial" title="iOS: partial">iOS</span> <strong>partial</strong> <code>STROKE_DASHED</code> is drawn solid: the shared Metal pipeline on iOS has no dash pattern.</p>
+</section>
+<section class="symbol" id="Canvas.present">
+<h3><span class="kind">method</span> Canvas.present</h3>
+<pre class="signature"><code>public bool present()</code></pre>
+<p>Copies what was drawn to the screen.</p>
+<h4>Returns</h4>
+<p>whether a frame was presented</p>
+<p class="callout partial"><span class="badge partial" title="Linux: partial">Linux</span> <strong>partial</strong> Returns false under a compositor without the presentation protocol; the drawing is kept and may be read back.</p>
+</section>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

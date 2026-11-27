@@ -1,0 +1,890 @@
+//! What btrcdoc knows about a set of packages.
+//!
+//! `DocModel` loads package roots into packages, modules and symbols, reads
+//! each package's `btrc.toml`, computes the Platform Support Matrix and
+//! collects every problem `btrcdoc check` reports except failing doctests.
+//! The rules are docs/design/doc-comments.md.
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
+
+import ./CommentScanner.btrc;
+import ./DeclExtractor.btrc;
+
+/// One `[table]` or `[[table]]` of a manifest: its string and string-array keys.
+class ManifestTable {
+	public string name;
+	public Map<string, string> values;
+	public Map<string, Vector<string>> lists;
+
+	public ManifestTable(string name) {
+		self.name = name;
+		self.values = {};
+		self.lists = {};
+	}
+
+	/// @param key a key of the table
+	/// @returns its string value, or "" when the key is absent
+	public string value(string key) { return self.values.has(key) ? self.values.get(key) : ""; }
+
+	/// @param key a key of the table
+	/// @returns its string array, empty when the key is absent
+	public Vector<string> list(string key) {
+		if (self.lists.has(key)) { return self.lists.get(key); }
+		Vector<string> empty = [];
+		return empty;
+	}
+}
+
+/// The part of a `btrc.toml` documentation reads: the package name, its
+/// exports, and every table with its platform selectors.
+class PackageManifest {
+	public string path;
+	public Vector<ManifestTable> tables;
+
+	public PackageManifest(string path) {
+		self.path = path;
+		self.tables = [ManifestTable("")];
+	}
+
+	/// @param path a `btrc.toml` or another file in the same TOML subset
+	/// @returns the tables of the file, the keys before any table first
+	class PackageManifest read(string path) {
+		PackageManifest manifest = PackageManifest(path);
+		Vector<string> lines = Strings.split(FileSystem.readText(path), "\n");
+		int index = 0;
+		while (index < lines.length) {
+			string line = PackageManifest.withoutComment(lines.get(index)).trim();
+			index = index + 1;
+			if (line.isEmpty()) { continue; }
+			if (line.startsWith("[[") && line.endsWith("]]")) {
+				manifest.tables.push(ManifestTable(line.substring(2, line.length - 4).trim()));
+				continue;
+			}
+			if (line.startsWith("[") && line.endsWith("]")) {
+				manifest.tables.push(ManifestTable(line.substring(1, line.length - 2).trim()));
+				continue;
+			}
+			int equals = line.find("=", 0);
+			if (equals <= 0) { continue; }
+			string key = PackageManifest.unquoted(line.substring(0, equals).trim());
+			string value = line.substring(equals + 1, line.length - equals - 1).trim();
+			ManifestTable table = manifest.tables.last();
+			if (!value.startsWith("[")) {
+				table.values.put(key, PackageManifest.unquoted(value));
+				continue;
+			}
+			/* An array may run over several lines. */
+			while (PackageManifest.depth(value) > 0 && index < lines.length) {
+				value = value + " " + PackageManifest.withoutComment(lines.get(index)).trim();
+				index = index + 1;
+			}
+			table.lists.put(key, PackageManifest.strings(value));
+		}
+		return manifest;
+	}
+
+	class string withoutComment(string line) {
+		bool quoted = false;
+		for (int index = 0; index < line.length; index++) {
+			char c = line[index];
+			if (c == '\\' && quoted) {
+				index = index + 1;
+			} else if (c == '"') {
+				quoted = !quoted;
+			} else if (c == '#' && !quoted) {
+				return line.substring(0, index);
+			}
+		}
+		return line;
+	}
+
+	class int depth(string text) {
+		int depth = 0;
+		bool quoted = false;
+		for (int index = 0; index < text.length; index++) {
+			char c = text[index];
+			if (c == '\\' && quoted) {
+				index = index + 1;
+			} else if (c == '"') {
+				quoted = !quoted;
+			} else if (!quoted && c == '[') {
+				depth = depth + 1;
+			} else if (!quoted && c == ']') {
+				depth = depth - 1;
+			}
+		}
+		return depth;
+	}
+
+	class string unquoted(string text) {
+		if (text.length < 2 || text[0] != '"' || text[text.length - 1] != '"') { return text; }
+		return text.substring(1, text.length - 2).replace("\\\"", "\"").replace("\\\\", "\\");
+	}
+
+	/* Every quoted string of an array's text, in order. */
+	class Vector<string> strings(string text) {
+		Vector<string> items = [];
+		int index = 0;
+		while (index < text.length) {
+			if (text[index] != '"') {
+				index = index + 1;
+				continue;
+			}
+			int end = index + 1;
+			while (end < text.length && text[end] != '"') {
+				if (text[end] == '\\') { end = end + 1; }
+				end = end + 1;
+			}
+			items.push(PackageManifest.unquoted(text.substring(index, end - index + 1)));
+			index = end + 1;
+		}
+		return items;
+	}
+
+	/// @param name a table name such as `package.providers`
+	/// @returns every table of that name, in file order
+	public Vector<ManifestTable> named(string name) {
+		Vector<ManifestTable> matches = [];
+		for table in self.tables {
+			if (table.name == name) { matches.push(table); }
+		}
+		return matches;
+	}
+
+	/// @returns the package's `name`, or "" when the manifest has none
+	public string packageName() {
+		for table in self.named("package") { return table.value("name"); }
+		return "";
+	}
+
+	/// @returns the modules the package exports
+	public Vector<string> exports() {
+		for table in self.named("package") { return table.list("exports"); }
+		Vector<string> none = [];
+		return none;
+	}
+}
+
+/// The six platforms of the support matrix and the three support levels.
+class Platforms {
+	class Vector<string> names() { return DocTagReader.platforms(); }
+
+	/// @param name a platform as a tag spells it
+	/// @returns the platform as a reader spells it
+	class string title(string name) {
+		if (name == "linux") { return "Linux"; }
+		if (name == "macos") { return "macOS"; }
+		if (name == "windows") { return "Windows"; }
+		if (name == "ios") { return "iOS"; }
+		if (name == "android") { return "Android"; }
+		return "Web";
+	}
+
+	/// The level of a group from the levels of its parts: `full` when all are,
+	/// `unsupported` when all are, `partial` otherwise.
+	///
+	/// @param levels the level of each part
+	/// @returns the group's level; `full` for a group with no parts
+	class string combined(Vector<string> levels) {
+		bool allFull = true;
+		bool allUnsupported = levels.length > 0;
+		for level in levels {
+			if (level != "full") { allFull = false; }
+			if (level != "unsupported") { allUnsupported = false; }
+		}
+		if (allFull) { return "full"; }
+		return allUnsupported ? "unsupported" : "partial";
+	}
+}
+
+/// The `@platform` annotations in force at one point of the nesting, one slot
+/// per platform; an empty level means none.
+class PlatformScope {
+	public Vector<string> levels;
+	public Vector<string> reasons;
+
+	public PlatformScope() {
+		self.levels = [];
+		self.reasons = [];
+		for name in Platforms.names() {
+			self.levels.push("");
+			self.reasons.push("");
+		}
+	}
+
+	/// @param comment the documentation of the scope being entered, or null
+	/// @returns this scope overridden by that comment's `@platform` tags
+	public PlatformScope entered(DocComment? comment) {
+		PlatformScope inner = PlatformScope();
+		for (int index = 0; index < self.levels.length; index++) {
+			inner.levels.set(index, self.levels.get(index));
+			inner.reasons.set(index, self.reasons.get(index));
+		}
+		if (comment == null) { return inner; }
+		for tag in comment.tagsOf(DOC_TAG_PLATFORM) {
+			int slot = Platforms.names().indexOf(tag.name);
+			inner.levels.set(slot, tag.level);
+			inner.reasons.set(slot, tag.text);
+		}
+		return inner;
+	}
+}
+
+/// One yellow or red cell's explanation, with the text exactly as written.
+class PlatformNote {
+	public string subject;
+	public string platform;
+	public string level;
+	public string text;
+	public string link;
+
+	public PlatformNote(string subject, string platform, string level, string text, string link) {
+		self.subject = subject;
+		self.platform = platform;
+		self.level = level;
+		self.text = text;
+		self.link = link;
+	}
+}
+
+/// One finding of `btrcdoc check`.
+class DocProblem {
+	public string path;
+	public int line;
+	public string rule;
+	public string message;
+
+	public DocProblem(string path, int line, string rule, string message) {
+		self.path = path;
+		self.line = line;
+		self.rule = rule;
+		self.message = message;
+	}
+
+	/// @returns the problem as `path:line: [rule] message`
+	public string render() { return f"{self.path}:{self.line}: [{self.rule}] {self.message}"; }
+
+	/// @param other the problem to compare with
+	/// @returns whether this problem sorts before `other`
+	public bool before(DocProblem other) {
+		if (self.path != other.path) { return Strings.lessThan(self.path, other.path); }
+		if (self.line != other.line) { return self.line < other.line; }
+		if (self.rule != other.rule) { return Strings.lessThan(self.rule, other.rule); }
+		return Strings.lessThan(self.message, other.message);
+	}
+}
+
+/// A documented declaration.
+class DocSymbol {
+	public Declaration declaration;
+	public DocComment? doc = null;
+	/// `Type`, `Type.member` or a function name.
+	public string qualifiedName;
+	/// The page and anchor, relative to the site root.
+	public string link = "";
+	/// Whether the symbol counts toward coverage.
+	public bool counted = false;
+	/// The support level on each platform.
+	public Vector<string> support;
+	public Vector<DocSymbol> members;
+
+	public DocSymbol(Declaration declaration, string qualifiedName) {
+		self.declaration = declaration;
+		self.qualifiedName = qualifiedName;
+		self.support = [];
+		self.members = [];
+	}
+
+	/// @returns whether the symbol has a doc comment that says something
+	public bool isDocumented() {
+		DocComment? doc = self.doc;
+		return doc != null && !doc.isEmpty();
+	}
+}
+
+/// One source file of a package.
+class DocModule {
+	public string name;
+	public string path;
+	public string importPath = "";
+	public string link = "";
+	public bool exported = false;
+	public DocComment? doc = null;
+	public Vector<DocSymbol> symbols;
+	/// The platforms `[[package.providers]]` selects an implementation for,
+	/// and that implementation; empty when the module has no providers.
+	public Vector<string> providerPlatforms;
+	public Vector<string> providerImplementations;
+	public bool hasProviders = false;
+	/// The module's own level per platform, then the level after its
+	/// declarations are rolled up.
+	public Vector<string> support;
+	public Vector<string> cells;
+
+	public DocModule(string name, string path) {
+		self.name = name;
+		self.path = path;
+		self.symbols = [];
+		self.providerPlatforms = [];
+		self.providerImplementations = [];
+		self.support = [];
+		self.cells = [];
+	}
+
+	/// @param platform a platform name
+	/// @returns the implementation module selected there, or ""
+	public string implementationOn(string platform) {
+		int slot = self.providerPlatforms.indexOf(platform);
+		return slot < 0 ? "" : self.providerImplementations.get(slot);
+	}
+}
+
+/// A GPU backend a manifest names, and the platforms it is linked on.
+class GpuBackend {
+	public string name;
+	public Vector<string> platforms;
+
+	public GpuBackend(string name) {
+		self.name = name;
+		self.platforms = [];
+	}
+}
+
+/// One package: a directory with a `btrc.toml`, or a source tree without one.
+class DocPackage {
+	/// The directory relative to the base, `/`-separated: `System/Platform`.
+	public string path;
+	/// The path with dots: `System.Platform`.
+	public string name;
+	/// The first segment of the path: `System`.
+	public string domain;
+	public string directory;
+	public string link = "";
+	public PackageManifest? manifest = null;
+	public string docPath = "";
+	public DocComment? doc = null;
+	public Vector<DocModule> modules;
+	public Vector<string> cells;
+	public Vector<GpuBackend> backends;
+
+	public DocPackage(string path, string directory) {
+		self.path = path;
+		self.name = path.replace("/", ".");
+		int slash = path.find("/", 0);
+		self.domain = slash < 0 ? path : path.substring(0, slash);
+		self.directory = directory;
+		self.modules = [];
+		self.cells = [];
+		self.backends = [];
+	}
+}
+
+/// How a model is loaded.
+class DocOptions {
+	/// `user` documents exported modules; `compiler` documents every file.
+	public string kind = "user";
+	/// The directory import paths are relative to; each root when empty.
+	public string base = "";
+	/// The first segment of import paths.
+	public string prefix = "Library";
+	/// The compilation-target table, or "" for none.
+	public string targets = "";
+
+	public DocOptions() {}
+}
+
+/// Packages, their documentation, the platform matrix and the problems found.
+class DocModel {
+	public DocOptions options;
+	public Vector<DocPackage> packages;
+	public Vector<DocProblem> problems;
+	public Vector<PlatformNote> notes;
+	/// The platforms the toolchain can target; meaningful when `hasTargets`.
+	public Vector<string> targetPlatforms;
+	public bool hasTargets = false;
+	public int documented = 0;
+	public int counted = 0;
+	private Map<string, string> links;
+	private Map<string, string> scopedLinks;
+
+	public DocModel(DocOptions options) {
+		self.options = options;
+		self.packages = [];
+		self.problems = [];
+		self.notes = [];
+		self.targetPlatforms = [];
+		self.links = {};
+		self.scopedLinks = {};
+	}
+
+	/// Loads the packages under each root and evaluates every rule that needs
+	/// no compiler.
+	///
+	/// @param options how to read the roots
+	/// @param roots the package roots, as directories
+	/// @returns the loaded model
+	class DocModel load(DocOptions options, Vector<string> roots) {
+		DocModel model = DocModel(options);
+		model.readTargets();
+		for root in roots { model.addRoot(DocModel.trimmed(root)); }
+		model.packages.sortBy((DocPackage left, DocPackage right) => Strings.lessThan(left.path, right.path));
+		model.index();
+		model.validate();
+		model.evaluatePlatforms();
+		model.problems.sortBy((DocProblem left, DocProblem right) => left.before(right));
+		return model;
+	}
+
+	/// @param path where the problem is
+	/// @param line its line
+	/// @param rule the rule that failed
+	/// @param message what is wrong
+	public void report(string path, int line, string rule, string message) { self.problems.push(DocProblem(path, line, rule, message)); }
+
+	/// @returns the coverage line `check` prints
+	public string coverageLine() {
+		int tenths = self.counted == 0 ? 1000 : (self.documented * 1000) / self.counted;
+		return f"coverage: {self.documented}/{self.counted} exported symbols documented ({tenths / 10}.{tenths % 10}%)";
+	}
+
+	/// @returns the domains of the packages, sorted, each once
+	public Vector<string> domains() {
+		Vector<string> names = [];
+		for package in self.packages {
+			if (!names.contains(package.domain)) { names.push(package.domain); }
+		}
+		return names;
+	}
+
+	/// @param domain a domain name
+	/// @param platform a slot of `Platforms.names()`
+	/// @returns the domain's rolled-up level on that platform
+	public string domainCell(string domain, int platform) {
+		Vector<string> levels = [];
+		for package in self.packages {
+			if (package.domain == domain) { levels.push(package.cells.get(platform)); }
+		}
+		return Platforms.combined(levels);
+	}
+
+	/* ---- Loading ---- */
+
+	class string trimmed(string path) {
+		string result = path;
+		while (result.length > 1 && result.endsWith("/")) { result = result.substring(0, result.length - 1); }
+		return result;
+	}
+
+	/* `path` relative to `base`; "" when they are the same directory. */
+	class string relative(string base, string path) {
+		if (path == base) { return ""; }
+		if (path.startsWith(base + "/")) { return path.substring(base.length + 1, path.length - base.length - 1); }
+		return path;
+	}
+
+	private void readTargets() {
+		if (self.options.targets.isEmpty()) { return; }
+		self.hasTargets = true;
+		for table in PackageManifest.read(self.options.targets).named("targets") {
+			string system = table.value("operating_system");
+			if (!system.isEmpty() && !self.targetPlatforms.contains(system)) { self.targetPlatforms.push(system); }
+		}
+	}
+
+	/* Every file under `directory`, sorted, with hidden entries skipped. */
+	private void walk(string directory, Vector<string> files, Vector<string> manifests) {
+		Vector<string> names = FileSystem.listDir(directory);
+		names.sortBy((string left, string right) => Strings.lessThan(left, right));
+		for name in names {
+			if (name.startsWith(".")) { continue; }
+			string path = PathTools.joinFor(directory, name, false);
+			if (FileSystem.isDir(path)) {
+				self.walk(path, files, manifests);
+			} else if (name == "btrc.toml") {
+				manifests.push(directory);
+			} else if (name.endsWith(".btrc") || (self.options.kind == "compiler" && (name.endsWith(".c") || name.endsWith(".h")))) {
+				files.push(path);
+			}
+		}
+	}
+
+	private void addRoot(string root) {
+		if (!FileSystem.isDir(root)) {
+			self.report(root, 1, "doc-syntax", "a package root must be a directory");
+			return;
+		}
+		string base = self.options.base.isEmpty() ? root : DocModel.trimmed(self.options.base);
+		Vector<string> files = [];
+		Vector<string> directories = [];
+		self.walk(root, files, directories);
+		Vector<DocPackage> added = [];
+		for directory in directories {
+			string path = DocModel.relative(base, directory);
+			DocPackage package = DocPackage(path.isEmpty() ? PathTools.basenameFor(directory, false) : path, directory);
+			package.manifest = PackageManifest.read(PathTools.joinFor(directory, "btrc.toml", false));
+			added.push(package);
+		}
+		DocPackage? tree = null;
+		for file in files {
+			DocPackage? owner = null;
+			for package in added {
+				bool inside = file.startsWith(package.directory + "/");
+				if (inside && (owner == null || package.directory.length > owner.directory.length)) { owner = package; }
+			}
+			if (owner == null) {
+				if (self.options.kind != "compiler") { continue; }
+				if (tree == null) {
+					string path = DocModel.relative(base, root);
+					tree = DocPackage(path.isEmpty() ? PathTools.basenameFor(root, false) : path, root);
+				}
+				owner = tree;
+			}
+			self.addFile(owner, file);
+		}
+		if (tree != null) { added.push(tree); }
+		for package in added {
+			PackageManifest? manifest = package.manifest;
+			if (manifest != null && self.options.kind == "user" && manifest.exports().isEmpty()) { continue; }
+			package.link = package.path + "/index.html";
+			self.backends(package);
+			self.packages.push(package);
+		}
+	}
+
+	private void addFile(DocPackage package, string file) {
+		string relative = DocModel.relative(package.directory, file);
+		bool source = relative.endsWith(".btrc");
+		string name = source ? relative.substring(0, relative.length - 5).replace("/", ".") : relative.replace("/", ".");
+		ScannedSource scanned = CommentScanner(FileSystem.readText(file), file).scan();
+		DocBlock? moduleBlock = scanned.moduleBlock();
+		if (source && name == "Package") {
+			package.docPath = file;
+			if (moduleBlock != null) { package.doc = self.comment(moduleBlock, file); }
+			return;
+		}
+		DocModule module = DocModule(name, file);
+		PackageManifest? manifest = package.manifest;
+		module.exported = manifest != null && manifest.exports().contains(name);
+		if (self.options.kind == "user" && !module.exported) { return; }
+		module.link = package.path + "/" + name + ".html";
+		module.importPath = self.importPath(package, name);
+		if (moduleBlock != null) { module.doc = self.comment(moduleBlock, file); }
+		if (manifest != null) { self.providers(module, manifest); }
+		if (source) {
+			for declaration in DeclExtractor(scanned).extract() { self.addSymbol(module, module.symbols, declaration, null); }
+			for block in scanned.blocks {
+				if (!block.isModule && !block.claimed) { self.report(file, block.line, "unattached-doc", "this doc comment documents nothing: no declaration starts after it"); }
+			}
+		}
+		package.modules.push(module);
+	}
+
+	private string importPath(DocPackage package, string module) {
+		if (self.options.kind == "compiler") { return ""; }
+		string prefix = self.options.prefix.isEmpty() ? "" : self.options.prefix + ".";
+		string last = package.name;
+		int dot = Strings.rfind(package.name, ".");
+		if (dot >= 0) { last = package.name.substring(dot + 1, package.name.length - dot - 1); }
+		if (module == last) { return prefix + package.name; }
+		return prefix + package.name + "." + module;
+	}
+
+	private DocComment comment(DocBlock block, string path) {
+		DocComment comment = DocTagReader.read(block);
+		for problem in comment.problems { self.report(path, problem.line, "doc-syntax", problem.message); }
+		return comment;
+	}
+
+	private void providers(DocModule module, PackageManifest manifest) {
+		for table in manifest.named("package.providers") {
+			if (table.value("module") != module.name) { continue; }
+			module.hasProviders = true;
+			Vector<string> selected = table.list("os");
+			if (selected.isEmpty()) { selected = Platforms.names(); }
+			for platform in selected {
+				if (module.providerPlatforms.contains(platform)) { continue; }
+				module.providerPlatforms.push(platform);
+				module.providerImplementations.push(table.value("implementation"));
+			}
+		}
+	}
+
+	/* A file-scope declaration (`owner` null) or a member of `owner`. */
+	private void addSymbol(DocModule module, Vector<DocSymbol> siblings, Declaration declaration, DocSymbol? owner) {
+		bool hidden = declaration.access == "private" || declaration.name.startsWith("__");
+		if (owner != null && hidden && self.options.kind == "user") { return; }
+		if (declaration.name.isEmpty()) { return; }
+		string qualified = declaration.name;
+		/* A class member or an interface method counts toward coverage; an
+		 * enum value, a variant and a struct field are documented by their type. */
+		bool counts = true;
+		if (owner != null) {
+			qualified = owner.qualifiedName + "." + declaration.name;
+			counts = owner.declaration.kind == DECL_CLASS || owner.declaration.kind == DECL_INTERFACE;
+		}
+		for sibling in siblings {
+			if (sibling.qualifiedName != qualified) { continue; }
+			/* The other branch of a conditional declares the name again. */
+			DocBlock? repeated = declaration.doc;
+			if (sibling.doc == null && repeated != null) { sibling.doc = self.comment(repeated, module.path); }
+			return;
+		}
+		DocSymbol symbol = DocSymbol(declaration, qualified);
+		symbol.link = module.link + "#" + qualified;
+		DocBlock? block = declaration.doc;
+		if (block != null) { symbol.doc = self.comment(block, module.path); }
+		symbol.counted = !hidden && counts && (module.exported || self.options.kind == "compiler");
+		siblings.push(symbol);
+		if (!declaration.isType()) { return; }
+		for inner in declaration.members { self.addSymbol(module, symbol.members, inner, symbol); }
+	}
+
+	/* GPU backends are named by the manifest: a provider implementation, a
+	 * binding's module or header, or a linked framework, library or
+	 * pkg-config package whose name contains the backend's keyword. */
+	private void backends(DocPackage package) {
+		PackageManifest? manifest = package.manifest;
+		if (manifest == null) { return; }
+		Vector<string> names = ["Metal", "Vulkan", "CUDA", "WebGPU", "Direct3D 12"];
+		Vector<string> keywords = ["metal", "vulkan", "cuda|cublas|nvrtc", "wgpu|webgpu", "d3d12|direct3d"];
+		for (int index = 0; index < names.length; index++) {
+			GpuBackend backend = GpuBackend(names.get(index));
+			bool found = false;
+			for table in manifest.tables {
+				if (table.name != "package.providers" && !table.name.startsWith("native.")) { continue; }
+				string evidence = (table.value("implementation") + " " + table.value("module") + " " + table.value("header") + " " + table.value("name") + " " + table.value("path")).toLower();
+				bool matches = false;
+				for keyword in Strings.split(keywords.get(index), "|") {
+					if (evidence.contains(keyword)) { matches = true; }
+				}
+				if (!matches) { continue; }
+				found = true;
+				Vector<string> selected = table.list("os");
+				if (selected.isEmpty()) { selected = Platforms.names(); }
+				for platform in selected {
+					if (!backend.platforms.contains(platform)) { backend.platforms.push(platform); }
+				}
+			}
+			if (found) { package.backends.push(backend); }
+		}
+	}
+
+	/* ---- Links and tag validation ---- */
+
+	private void index() {
+		for package in self.packages {
+			self.links.putIfAbsent(package.name, package.link);
+			for module in package.modules {
+				self.links.putIfAbsent(module.name, module.link);
+				if (!module.importPath.isEmpty()) { self.links.putIfAbsent(module.importPath, module.link); }
+				for symbol in module.symbols { self.indexSymbol(module, symbol); }
+			}
+		}
+	}
+
+	private void indexSymbol(DocModule module, DocSymbol symbol) {
+		self.links.putIfAbsent(symbol.qualifiedName, symbol.link);
+		self.scopedLinks.putIfAbsent(module.path + "#" + symbol.qualifiedName, symbol.link);
+		for member in symbol.members { self.indexSymbol(module, member); }
+	}
+
+	/// Resolves the symbol of an `@see` tag.
+	///
+	/// @param module the module the tag is written in
+	/// @param owner the enclosing type's name, or "" at file scope
+	/// @param name the symbol as written
+	/// @returns the link relative to the site root, or "" when it resolves nowhere
+	public string resolve(DocModule? module, string owner, string name) {
+		if (module != null) {
+			string scope = module.path + "#";
+			if (!owner.isEmpty() && self.scopedLinks.has(scope + owner + "." + name)) { return self.scopedLinks.get(scope + owner + "." + name); }
+			if (self.scopedLinks.has(scope + name)) { return self.scopedLinks.get(scope + name); }
+		}
+		return self.links.has(name) ? self.links.get(name) : "";
+	}
+
+	private void validate() {
+		for package in self.packages {
+			DocComment? packageDoc = package.doc;
+			if (packageDoc != null) { self.validateTags(null, package.docPath, packageDoc, null, ""); }
+			for module in package.modules {
+				DocComment? moduleDoc = module.doc;
+				if (moduleDoc != null) { self.validateTags(module, module.path, moduleDoc, null, ""); }
+				for symbol in module.symbols { self.validateSymbol(module, symbol, ""); }
+			}
+		}
+	}
+
+	private void validateSymbol(DocModule module, DocSymbol symbol, string owner) {
+		Declaration declaration = symbol.declaration;
+		if (symbol.counted) {
+			self.counted = self.counted + 1;
+			if (symbol.isDocumented()) {
+				self.documented = self.documented + 1;
+			} else {
+				self.report(module.path, declaration.line, "undocumented", f"{declaration.kindName()} {symbol.qualifiedName} has no doc comment");
+			}
+		}
+		DocComment? doc = symbol.doc;
+		string enclosing = declaration.isType() ? symbol.qualifiedName : owner;
+		if (doc != null) { self.validateTags(module, module.path, doc, declaration, enclosing); }
+		for member in symbol.members { self.validateSymbol(module, member, symbol.qualifiedName); }
+	}
+
+	private void validateTags(DocModule? module, string path, DocComment doc, Declaration? declaration, string owner) {
+		for tag in doc.tags {
+			if (tag.kind == DOC_TAG_SEE) {
+				if (self.resolve(module, owner, tag.name).isEmpty()) { self.report(path, tag.line, "broken-see", f"@see {tag.name} names nothing in the packages given"); }
+			} else if (tag.kind == DOC_TAG_PLATFORM) {
+				if (tag.level != "full" && tag.text.isEmpty()) { self.report(path, tag.line, "unexplained-platform", f"@platform {tag.name} {tag.level} needs a reason: say what is limited and what to do instead"); }
+			}
+			if (declaration == null) { continue; }
+			if (tag.kind == DOC_TAG_PARAM) {
+				if (!declaration.isCallable()) {
+					self.report(path, tag.line, "doc-syntax", f"@param documents a {declaration.kindName()}, which takes no parameters");
+					continue;
+				}
+				bool found = false;
+				for parameter in declaration.params {
+					if (parameter.name == tag.name) { found = true; }
+				}
+				if (!found) { self.report(path, tag.line, "unknown-param", f"@param {tag.name} names no parameter of {declaration.name}"); }
+			} else if (tag.kind == DOC_TAG_RETURNS) {
+				bool returns = (declaration.kind == DECL_FUNCTION || declaration.kind == DECL_METHOD) && !DocModel.returnsNothing(declaration.returnType);
+				if (!returns) { self.report(path, tag.line, "doc-syntax", f"@returns documents {declaration.name}, which returns no value"); }
+			} else if (tag.kind == DOC_TAG_THROWS) {
+				bool throws = declaration.kind == DECL_FUNCTION || declaration.kind == DECL_METHOD || declaration.kind == DECL_CONSTRUCTOR;
+				if (!throws) { self.report(path, tag.line, "doc-syntax", f"@throws documents a {declaration.kindName()}, which cannot throw"); }
+			}
+		}
+	}
+
+	/* Whether a return type, with its qualifiers, is plain `void`. */
+	class bool returnsNothing(string type) {
+		Vector<string> words = Strings.split(type, " ");
+		return words.length > 0 && words.last() == "void";
+	}
+
+	/* ---- Platform support ---- */
+
+	private void evaluatePlatforms() {
+		Vector<string> platforms = Platforms.names();
+		if (self.hasTargets) {
+			for platform in platforms {
+				if (!self.targetPlatforms.contains(platform)) {
+					self.notes.push(PlatformNote("Every package", platform, "unsupported", f"btrc has no {platform} compilation target.", ""));
+				}
+			}
+		}
+		PlatformScope outermost = PlatformScope();
+		for package in self.packages {
+			PlatformScope packageScope = outermost.entered(package.doc);
+			self.note(package.name, package.doc, package.link);
+			for module in package.modules {
+				PlatformScope moduleScope = packageScope.entered(module.doc);
+				self.note(package.name + "." + module.name, module.doc, module.link);
+				module.support = self.moduleSupport(module, moduleScope);
+				for symbol in module.symbols { self.symbolSupport(module, symbol, moduleScope, module.support); }
+				for (int slot = 0; slot < platforms.length; slot++) {
+					string level = module.support.get(slot);
+					module.cells.push(level == "full" && self.limitedOn(module.symbols, slot) ? "partial" : level);
+				}
+			}
+			for (int slot = 0; slot < platforms.length; slot++) {
+				Vector<string> levels = [];
+				for module in package.modules { levels.push(module.cells.get(slot)); }
+				package.cells.push(Platforms.combined(levels));
+			}
+		}
+	}
+
+	private bool limitedOn(Vector<DocSymbol> symbols, int slot) {
+		for symbol in symbols {
+			if (symbol.support.get(slot) != "full" || self.limitedOn(symbol.members, slot)) { return true; }
+		}
+		return false;
+	}
+
+	private void note(string subject, DocComment? doc, string link) {
+		if (doc == null) { return; }
+		for tag in doc.tagsOf(DOC_TAG_PLATFORM) {
+			if (tag.level != "full") { self.notes.push(PlatformNote(subject, tag.name, tag.level, tag.text, link)); }
+		}
+	}
+
+	private bool targetable(string platform) { return !self.hasTargets || self.targetPlatforms.contains(platform); }
+
+	/* A module's own level per platform: the target table first, then its
+	 * providers, then the annotations in force. The package's annotations
+	 * count as the module's own, so a conflict is reported once per module. */
+	private Vector<string> moduleSupport(DocModule module, PlatformScope scope) {
+		Vector<string> levels = [];
+		Vector<string> platforms = Platforms.names();
+		DocComment? doc = module.doc;
+		int line = doc == null ? 1 : doc.line;
+		string subject = f"module {module.name}";
+		for (int slot = 0; slot < platforms.length; slot++) {
+			string platform = platforms.get(slot);
+			string declared = scope.levels.get(slot);
+			if (!self.targetable(platform)) {
+				if (declared == "full" || declared == "partial") { self.report(module.path, line, "platform-drift", f"{subject} is annotated {declared} on {platform}, but btrc has no {platform} compilation target"); }
+				levels.push("unsupported");
+			} else if (!module.hasProviders) {
+				levels.push(declared.isEmpty() ? "full" : declared);
+			} else if (module.providerPlatforms.contains(platform)) {
+				if (declared == "unsupported") { self.report(module.path, line, "platform-drift", f"{subject} is annotated unsupported on {platform}, but btrc.toml selects {module.implementationOn(platform)} for it"); }
+				levels.push(declared == "partial" ? "partial" : "full");
+			} else {
+				if (declared.isEmpty()) {
+					self.report(module.path, line, "unexplained-platform", f"{subject} has no provider for {platform} in btrc.toml and no '@platform {platform} unsupported' explanation");
+				} else if (declared != "unsupported") {
+					self.report(module.path, line, "platform-drift", f"{subject} is annotated {declared} on {platform}, but btrc.toml declares no provider for it");
+				}
+				levels.push("unsupported");
+			}
+		}
+		return levels;
+	}
+
+	/* A declaration's level per platform inside `enclosing`. Only the
+	 * declaration's own tags are checked here: what it inherits was checked
+	 * where it was written. */
+	private void symbolSupport(DocModule module, DocSymbol symbol, PlatformScope outer, Vector<string> enclosing) {
+		PlatformScope scope = outer.entered(symbol.doc);
+		self.note(symbol.qualifiedName, symbol.doc, symbol.link);
+		Vector<string> platforms = Platforms.names();
+		DocComment? doc = symbol.doc;
+		for (int slot = 0; slot < platforms.length; slot++) {
+			string platform = platforms.get(slot);
+			string declared = scope.levels.get(slot);
+			string around = enclosing.get(slot);
+			string own = "";
+			int line = symbol.declaration.line;
+			if (doc != null) {
+				for tag in doc.tagsOf(DOC_TAG_PLATFORM) {
+					if (tag.name == platform) {
+						own = tag.level;
+						line = tag.line;
+					}
+				}
+			}
+			string level = declared.isEmpty() ? "full" : declared;
+			if (around == "unsupported") {
+				level = "unsupported";
+				if (own == "full" || own == "partial") {
+					string cause = self.targetable(platform) ? "its enclosing scope is unsupported there" : f"btrc has no {platform} compilation target";
+					self.report(module.path, line, "platform-drift", f"{symbol.qualifiedName} is annotated {own} on {platform}, but {cause}");
+				}
+			} else if (own == "unsupported" && module.hasProviders && module.providerPlatforms.contains(platform)) {
+				/* One member may be missing where the module is provided:
+				 * that is a limit of the member, stated with its reason. */
+				level = "unsupported";
+			}
+			symbol.support.push(level);
+		}
+		for member in symbol.members { self.symbolSupport(module, member, scope, symbol.support); }
+	}
+}

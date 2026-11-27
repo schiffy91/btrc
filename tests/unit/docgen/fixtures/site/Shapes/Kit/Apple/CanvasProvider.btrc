@@ -1,0 +1,7 @@
+/* Metal provider for Canvas: a fixture that only has to exist. */
+
+class CanvasProvider {
+	class void outline(int width, int height, Circle circle, Stroke stroke) {}
+
+	class bool present(int width, int height) { return width > 0 && height > 0; }
+}

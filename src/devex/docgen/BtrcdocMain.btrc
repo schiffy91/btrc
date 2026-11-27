@@ -1,0 +1,140 @@
+//! The `btrcdoc` command.
+//!
+//! `btrcdoc build` writes a static wiki, `btrcdoc check` enforces the
+//! documentation rules and `btrcdoc catalog` writes the LSP catalog's
+//! documentation strings. The rules are docs/design/doc-comments.md.
+
+import Library.Core.Collections.Vector;
+import Library.System.CLI;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.System.Terminal.Console;
+
+import ./DocModel.btrc;
+import ./DoctestRunner.btrc;
+import ./LspCatalogEmitter.btrc;
+import ./SiteRenderer.btrc;
+
+/// Parses the command line and runs one command.
+class BtrcdocCommand {
+	private CLISpec spec;
+
+	public BtrcdocCommand() {
+		self.spec = CLISpec("btrcdoc", "Documentation from /// comments: a static wiki, the checks, the LSP catalog strings");
+		CLISpec build = CLISpec("build", "Write the static wiki for the packages under each root");
+		build.option("--out", "DIR", "Directory to write the site into", "", "", true);
+		build.option("--title", "TEXT", "Site title");
+		BtrcdocCommand.shared(build);
+		CLISpec check = CLISpec("check", "Check documentation, doctests and the platform matrix");
+		check.option("--catalog", "FILE", "Fail when FILE differs from what 'catalog' would write");
+		check.option("--compiler", "PATH", "Compiler that builds the examples (default: $BTRCDOC_COMPILER, then btrcc)");
+		check.option("--native-plan", "PATH", "Link-plan builder (default: $BTRCDOC_NATIVE_PLAN, then btrc-native-plan)");
+		check.flag("--no-doctests", "Do not compile and run the examples");
+		BtrcdocCommand.shared(check);
+		CLISpec catalog = CLISpec("catalog", "Write the documentation strings the LSP catalog needs");
+		catalog.option("--out", "FILE", "File to write", "", "", true);
+		BtrcdocCommand.shared(catalog);
+		self.spec.subcommand(build);
+		self.spec.subcommand(check);
+		self.spec.subcommand(catalog);
+	}
+
+	class void shared(CLISpec command) {
+		command.option("--kind", "KIND", "user: exported modules; compiler: every source file", "", "user");
+		command.option("--base", "DIR", "Directory import paths are relative to (default: each root)");
+		command.option("--prefix", "NAME", "First segment of import paths", "", "Library");
+		command.option("--targets", "FILE", "Compilation-target table; a platform without a target is unsupported");
+		command.positional("roots", "Package roots", true);
+		command.allowExtraPositionals();
+	}
+
+	/// @param arguments the command line without the program name
+	/// @returns the process exit status
+	public int run(Vector<string> arguments) {
+		CLIParsed parsed = self.spec.parse(arguments);
+		CLIParsed? command = parsed.subcommand;
+		if (parsed.helpRequested || (command != null && command.helpRequested)) {
+			Console.log(command != null && command.helpRequested ? command.help : parsed.help);
+			return 0;
+		}
+		if (!parsed.ok() || command == null) {
+			Console.error(parsed.ok() ? "btrcdoc: expected a command: build, check or catalog" : "btrcdoc: " + parsed.errorMessage());
+			return 2;
+		}
+		if (!command.ok()) {
+			Console.error("btrcdoc: " + command.errorMessage());
+			return 2;
+		}
+		DocOptions options = DocOptions();
+		options.kind = command.option("kind", "user");
+		options.base = command.option("base");
+		options.prefix = command.option("prefix", "Library");
+		options.targets = command.option("targets");
+		if (options.kind != "user" && options.kind != "compiler") {
+			Console.error("btrcdoc: --kind is 'user' or 'compiler'");
+			return 2;
+		}
+		if (!options.targets.isEmpty() && !FileSystem.isFile(options.targets)) {
+			Console.error(f"btrcdoc: cannot read the target table {options.targets}");
+			return 2;
+		}
+		DocModel model = DocModel.load(options, command.positionals);
+		if (parsed.command == "build") { return self.build(model, command); }
+		if (parsed.command == "catalog") { return self.catalog(model, command); }
+		return self.check(model, command);
+	}
+
+	private int build(DocModel model, CLIParsed command) {
+		string title = command.option("title");
+		if (title.isEmpty()) { title = model.options.kind == "compiler" ? "btrc compiler reference" : "btrc library reference"; }
+		string directory = command.option("out");
+		SiteRenderer renderer = SiteRenderer(model, title);
+		if (!renderer.write(directory)) {
+			Console.error(f"btrcdoc: cannot write the site to {directory}");
+			return 1;
+		}
+		Console.log(f"btrcdoc: wrote {model.packages.length} packages to {directory}");
+		Console.log(model.coverageLine());
+		return 0;
+	}
+
+	private int catalog(DocModel model, CLIParsed command) {
+		string path = command.option("out");
+		LspCatalogEmitter emitter = LspCatalogEmitter(model);
+		if (!FileSystem.writeText(path, emitter.render())) {
+			Console.error(f"btrcdoc: cannot write {path}");
+			return 1;
+		}
+		Console.log(f"btrcdoc: wrote {emitter.entries().length} member descriptions to {path}");
+		return 0;
+	}
+
+	private int check(DocModel model, CLIParsed command) {
+		string catalog = command.option("catalog");
+		if (!catalog.isEmpty() && FileSystem.readText(catalog) != LspCatalogEmitter(model).render()) {
+			model.report(catalog, 1, "catalog-drift", "the catalog strings are stale: run 'btrcdoc catalog' and regenerate the LSP catalog");
+		}
+		int examples = 0;
+		int passed = 0;
+		if (!command.flag("no-doctests")) {
+			string compiler = command.option("compiler", Environment.get("BTRCDOC_COMPILER", "btrcc"));
+			string nativePlan = command.option("native-plan", Environment.get("BTRCDOC_NATIVE_PLAN", "btrc-native-plan"));
+			DoctestRunner runner = DoctestRunner(compiler, nativePlan);
+			examples = DoctestRunner.collect(model).length;
+			runner.run(model);
+			passed = runner.passed;
+		}
+		model.problems.sortBy((DocProblem left, DocProblem right) => left.before(right));
+		for problem in model.problems { Console.error(problem.render()); }
+		Console.log(model.coverageLine());
+		if (!command.flag("no-doctests")) { Console.log(f"doctests: {passed}/{examples} passed"); }
+		if (model.problems.isEmpty()) {
+			Console.log("btrcdoc: no problems");
+			return 0;
+		}
+		Console.log(f"btrcdoc: {model.problems.length} problems");
+		return 1;
+	}
+}
+
+int main(Vector<string> arguments) { return BtrcdocCommand().run(arguments); }

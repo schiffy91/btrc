@@ -1,0 +1,237 @@
+/* Unit tests of btrcdoc's owners, one suite case per owner. The pytest
+ * module beside this fixture builds and runs it; a failing case throws. */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
+import Library.Testing;
+
+import ../../../../src/devex/docgen/CommentScanner.btrc;
+import ../../../../src/devex/docgen/DeclExtractor.btrc;
+import ../../../../src/devex/docgen/DocModel.btrc;
+import ../../../../src/devex/docgen/DoctestRunner.btrc;
+import ../../../../src/devex/docgen/LspCatalogEmitter.btrc;
+import ../../../../src/devex/docgen/SiteRenderer.btrc;
+
+DocComment commentOf(string text) { return DocTagReader.read(DocBlock(false, text, 1, 1, 0)); }
+
+void testCommentScanner() {
+	string source = "//! file\n/// first\n///  indented \t\n//// rule\nint a = 1; /// trailing\n/// next\nstring s = f\"{m.get(\"///\")}\";\n#define X 1 /// directive\nchar c = '\"';\n/* /// block */ int b;\n///";
+	ScannedSource scanned = CommentScanner(source, "Sample.btrc").scan();
+	Expect.intEq((long long)scanned.blocks.length, 4LL);
+	Expect.isTrue(scanned.blocks.get(0).isModule);
+	Expect.strEq(scanned.blocks.get(0).text, "file");
+	Expect.strEq(scanned.blocks.get(1).text, "first\n indented");
+	Expect.intEq((long long)scanned.blocks.get(1).anchor, 0LL);
+	Expect.intEq((long long)scanned.blocks.get(1).lines.get(1), 3LL);
+	Expect.strEq(scanned.blocks.get(2).text, "trailing\nnext");
+	Expect.intEq((long long)scanned.blocks.get(2).anchor, 5LL);
+	Expect.strEq(scanned.blocks.get(3).text, "");
+	Expect.intEq((long long)scanned.blocks.get(3).anchor, (long long)scanned.tokens.length);
+	Expect.strEq(scanned.tokens.get(8).text, "f\"{m.get(\"///\")}\"");
+	Expect.strEq(scanned.tokens.get(13).text, "'\"'");
+	Expect.isTrue(scanned.claim(0) != null);
+	Expect.isTrue(scanned.claim(0) == null, "a block is claimed once");
+	DocBlock? module = scanned.moduleBlock();
+	Expect.isTrue(module != null && module.text == "file");
+}
+
+void testDocTagReader() {
+	DocComment full = commentOf("Summary line\ncontinues.\n\nSecond `paragraph`.\n```\ncode @param not a tag\n```\n@param name the first\n  and more\n@returns a value\n@throws when it fails\n@see Other.member\n@platform windows partial Slow\nhere.\n@platform web unsupported\n@example Title here\n    int x = 1;\n\n    return x - 1;\n@example\n```btrc no-run\nint main() { return 0; }\n```");
+	Expect.strEq(full.summary, "Summary line continues.");
+	Expect.intEq((long long)full.description.length, 3LL);
+	Expect.isTrue(full.description.get(2).isCode);
+	Expect.strEq(full.description.get(2).text, "code @param not a tag");
+	Expect.intEq((long long)full.problems.length, 0LL);
+	Expect.strEq(full.tagsOf(DOC_TAG_PARAM).get(0).name, "name");
+	Expect.strEq(full.tagsOf(DOC_TAG_PARAM).get(0).text, "the first and more");
+	Expect.strEq(full.tagsOf(DOC_TAG_RETURNS).get(0).text, "a value");
+	Expect.strEq(full.tagsOf(DOC_TAG_THROWS).get(0).text, "when it fails");
+	Expect.strEq(full.tagsOf(DOC_TAG_SEE).get(0).name, "Other.member");
+	Vector<DocTag> platforms = full.tagsOf(DOC_TAG_PLATFORM);
+	Expect.strEq(platforms.get(0).name + "/" + platforms.get(0).level + "/" + platforms.get(0).text, "windows/partial/Slow here.");
+	Expect.strEq(platforms.get(1).level + "/" + platforms.get(1).text, "unsupported/");
+	Vector<DocTag> examples = full.tagsOf(DOC_TAG_EXAMPLE);
+	Expect.strEq(examples.get(0).name, "Title here");
+	Expect.strEq(examples.get(0).text, "int x = 1;\n\nreturn x - 1;");
+	Expect.isTrue(examples.get(0).runnable);
+	Expect.strEq(examples.get(1).text, "int main() { return 0; }");
+	Expect.isFalse(examples.get(1).runnable);
+	ScannedSource located = CommentScanner("/// Summary.\n\n// between\n/// @example\n///     run();\nvoid f();", "Lines.btrc").scan();
+	Expect.intEq((long long)DocTagReader.read(located.blocks.get(0)).tagsOf(DOC_TAG_EXAMPLE).get(0).line, 4LL);
+
+	Vector<string> broken = ["@unknown x", "@param", "@param name", "@returns", "@see", "@see A B", "@platform mars full", "@platform linux mostly", "@platform linux full\n@platform linux partial x", "@example", "@example\nnot indented", "@example\n```btrc\nint x;", "@example\n```python\nx\n```", "```\nnever closed"];
+	for text in broken { Expect.intEq((long long)commentOf(text).problems.length, 1LL, text); }
+	Expect.intEq((long long)DocTagReader.read(DocBlock(true, "@param a b\n@returns c", 1, 1, 0)).problems.length, 2LL);
+	Expect.strEq(DocTagReader.tagName("@param x"), "param");
+	Expect.strEq(DocTagReader.tagName(" @param x"), "");
+	Expect.strEq(DocTagReader.tagName("@Param x"), "");
+	Expect.strEq(DocTagReader.tagName("@gpu(x)"), "");
+}
+
+void testDeclExtractor() {
+	string source = "import ./Other.btrc;\n/// A box.\nabstract class Box<T> extends Base implements IA, IB {\n\t/// Count.\n\tpublic int count = 0, spare;\n\tprivate Map<string, Vector<int>> index;\n\tpublic int[] values;\n\tpublic int (*hook)(int);\n\t/// Size.\n\tpublic int size { get { return 1; } }\n\t/// Makes.\n\tpublic Box(T first, int extra = 1 << 2) { if (extra < 0) { return; } }\n\tpublic abstract @gpu keep Vector<Map<string, T>> all(Map<string, int> filter, int (*compare)(const void*, const void*), string label = \"a, b\");\n\tclass Box<T> make() { return null; }\n\tpublic void __del__() {}\n}\ninterface IA {\n\t/// Name.\n\tkeep string name(int width);\n}\nenum Colour { RED, GREEN = 1 << 2, BLUE };\nenum class Shape {\n\t/// Round.\n\tCircle(int radius),\n\tDot\n}\nstruct Pair { int left; int right, extra; unsigned flags : 3; int tail[]; struct { int inner; }; };\ntypedef int (*Compare)(const void*, const void*);\ntypedef struct { int x; } Point, *PointRef;\n@gpu void kernel(float[] values) {}\nstatic const int LIMIT = 3, OTHER = 4;\nkeep string describe(Vector<Map<string, int>> rows, int depth = 2) { return \"{\"; }\nextern int puts(const char* text);\nint (*callback)(int) = null;\n";
+	ScannedSource scanned = CommentScanner(source, "Sample.btrc").scan();
+	Vector<Declaration> declarations = DeclExtractor(scanned).extract();
+	Vector<string> names = [];
+	for declaration in declarations { names.push(declaration.kindName() + " " + declaration.name); }
+	Expect.strEq(names.join(", "), "class Box, interface IA, enum Colour, enum class Shape, struct Pair, typedef Compare, typedef Point, function kernel, variable LIMIT, function describe, function puts, variable callback");
+	Declaration box = declarations.get(0);
+	Expect.strEq(box.signature, "abstract class Box<T> extends Base implements IA, IB");
+	Expect.isTrue(box.doc != null);
+	Vector<string> members = [];
+	for member in box.members { members.push(member.access + " " + member.kindName() + " " + member.name); }
+	Expect.strEq(members.join(", "), "public field count, private field index, public field values, public field hook, public property size, public constructor Box, public method all, static method make, public method __del__");
+	Expect.strEq(box.members.get(0).signature, "public int count");
+	Expect.isTrue(box.members.get(0).doc != null && box.members.get(1).doc == null);
+	Expect.strEq(box.members.get(1).signature, "private Map<string, Vector<int>> index");
+	Expect.strEq(box.members.get(2).signature, "public int[] values");
+	Declaration constructor = box.members.get(5);
+	Expect.strEq(constructor.signature, "public Box(T first, int extra = 1 << 2)");
+	Expect.strEq(constructor.params.get(1).type + "|" + constructor.params.get(1).name, "int|extra");
+	Declaration all = box.members.get(6);
+	Expect.strEq(all.returnType, "Vector<Map<string, T>>");
+	Expect.intEq((long long)all.params.length, 3LL);
+	Expect.strEq(all.params.get(0).type + "|" + all.params.get(0).name, "Map<string, int>|filter");
+	Expect.strEq(all.params.get(1).name, "compare");
+	Expect.strEq(all.params.get(2).name, "label");
+	Expect.strEq(declarations.get(1).members.get(0).returnType, "string");
+	Expect.intEq((long long)declarations.get(2).members.length, 3LL);
+	Expect.strEq(declarations.get(2).members.get(2).name, "BLUE");
+	Declaration circle = declarations.get(3).members.get(0);
+	Expect.strEq(circle.name + "/" + circle.params.get(0).name, "Circle/radius");
+	Expect.isTrue(circle.doc != null);
+	Vector<string> fields = [];
+	for field in declarations.get(4).members { fields.push(field.name); }
+	Expect.strEq(fields.join(","), "left,right,flags,tail");
+	Expect.strEq(declarations.get(6).signature, "typedef struct Point");
+	Expect.strEq(declarations.get(7).signature, "@gpu void kernel(float[] values)");
+	Expect.strEq(declarations.get(8).signature, "static const int LIMIT");
+	Declaration describe = declarations.get(9);
+	Expect.strEq(describe.returnType, "string");
+	Expect.strEq(describe.params.get(0).type, "Vector<Map<string, int>>");
+	Expect.strEq(declarations.get(10).params.get(0).type + "|" + declarations.get(10).params.get(0).name, "const char*|text");
+	for block in scanned.blocks { Expect.isTrue(block.claimed, block.text); }
+}
+
+string write(TestDir directory, string relative, string content) {
+	FileSystem.mkdirp(PathTools.dirnameFor(directory.join(relative), false), 0o755);
+	return directory.writeFile(relative, content);
+}
+
+DocModel sampleModel(TestDir directory) {
+	write(directory, "Area/Kit/btrc.toml", "manifest-version = 1 # version\n\n[package]\nname = \"kit\" # the \"name\"\nexports = [\n\t\"Tools\", # first\n\t\"Drawing\",\n]\n\n[dependencies]\nCore = { path = \"../Core\" }\n\n[[package.providers]]\nmodule = \"Drawing\"\nimplementation = \"Linux.Provider\"\nos = [\"linux\"]\n\n[[package.providers]]\nmodule = \"Drawing\"\nimplementation = \"Apple.Provider\"\nos = [\"macos\", \"ios\"]\n\n[[native.frameworks]]\nname = \"Metal\"\nmodules = [\"Apple.Provider\"]\nos = [\"macos\", \"ios\"]\n");
+	write(directory, "Area/Kit/Package.btrc", "//! The kit.\n//!\n//! @platform web unsupported No surface in a browser.\n");
+	write(directory, "Area/Kit/Tools.btrc", "//! Tools.\n\n/// A tool.\n///\n/// @see use\n/// @see Drawing\nclass Tool {\n\t/// Uses it.\n\t///\n\t/// @param times how often\n\t/// @returns the count\n\t/// @platform windows partial Slower.\n\tpublic int use(int times) { return times; }\n\tprivate int hidden;\n\tpublic int bare;\n}\n\n/// Free.\nint free(int a) { return a; }\n");
+	write(directory, "Area/Kit/Drawing.btrc", "//! Drawing.\n//!\n//! @platform windows unsupported Not written.\n//! @platform android unsupported Not written.\n\n/// Draws.\n///\n/// @platform ios partial No dashes.\nvoid draw() {}\n");
+	write(directory, "Area/Kit/Linux/Provider.btrc", "class Provider {}\n");
+	write(directory, "targets.toml", "[[targets]]\noperating_system = \"linux\"\n\n[[targets]]\noperating_system = \"macos\"\n\n[[targets]]\noperating_system = \"windows\"\n\n[[targets]]\noperating_system = \"ios\"\n\n[[targets]]\noperating_system = \"android\"\n");
+	DocOptions options = DocOptions();
+	options.base = directory.path;
+	options.targets = directory.join("targets.toml");
+	return DocModel.load(options, [directory.join("Area")]);
+}
+
+void testDocModel() {
+	Expect.strEq(Platforms.combined(["full", "full"]), "full");
+	Expect.strEq(Platforms.combined(["unsupported", "unsupported"]), "unsupported");
+	Expect.strEq(Platforms.combined(["full", "unsupported"]), "partial");
+	Expect.strEq(Platforms.combined([]), "full");
+	TestDir directory = TestDir("btrcdoc-model-");
+	DocModel model = sampleModel(directory);
+	Expect.intEq((long long)model.packages.length, 1LL);
+	DocPackage package = model.packages.get(0);
+	Expect.strEq(package.path + "|" + package.name + "|" + package.domain, "Area/Kit|Area.Kit|Area");
+	PackageManifest? manifest = package.manifest;
+	Expect.isTrue(manifest != null && manifest.packageName() == "kit" && manifest.exports().join(",") == "Tools,Drawing");
+	Expect.strEq(package.backends.get(0).name + ":" + package.backends.get(0).platforms.join(","), "Metal:macos,ios");
+	Vector<string> modules = [];
+	for module in package.modules { modules.push(module.name + "=" + module.importPath); }
+	Expect.strEq(modules.join(" "), "Drawing=Library.Area.Kit.Drawing Tools=Library.Area.Kit.Tools");
+	Vector<string> problems = [];
+	for problem in model.problems { problems.push(problem.rule + " " + problem.message); }
+	Expect.strEq(problems.join("\n"), "undocumented field Tool.bare has no doc comment");
+	Expect.strEq(model.coverageLine(), "coverage: 4/5 exported symbols documented (80.0%)");
+	Expect.strEq(package.modules.get(0).support.join(","), "full,full,unsupported,full,unsupported,unsupported");
+	Expect.strEq(package.modules.get(0).cells.join(","), "full,full,unsupported,partial,unsupported,unsupported");
+	Expect.strEq(package.modules.get(1).cells.join(","), "full,full,partial,full,full,unsupported");
+	Expect.strEq(package.cells.join(","), "full,full,partial,partial,partial,unsupported");
+	Expect.strEq(model.domainCell("Area", 5), "unsupported");
+	Expect.strEq(model.resolve(package.modules.get(1), "Tool", "use"), "Area/Kit/Tools.html#Tool.use");
+	Expect.strEq(model.resolve(null, "", "Library.Area.Kit.Drawing"), "Area/Kit/Drawing.html");
+	Expect.strEq(model.resolve(null, "", "Nowhere"), "");
+	Vector<string> notes = [];
+	for note in model.notes { notes.push(note.subject + "@" + note.platform + "=" + note.level); }
+	Expect.strEq(notes.join(" "), "Every package@web=unsupported Area.Kit@web=unsupported Area.Kit.Drawing@windows=unsupported Area.Kit.Drawing@android=unsupported draw@ios=partial Tool.use@windows=partial");
+}
+
+void testSiteRenderer() {
+	Expect.strEq(SiteRenderer.escape("a < b && \"c\" > d"), "a &lt; b &amp;&amp; &quot;c&quot; &gt; d");
+	Expect.strEq(SiteRenderer.prose("Use `Vector<int>`\nand `x`."), "Use <code>Vector&lt;int&gt;</code> and <code>x</code>.");
+	Expect.strEq(SiteRenderer.prose("one ` stray"), "one ` stray");
+	Expect.strEq(SiteRenderer.rootOf("index.html") + "|" + SiteRenderer.rootOf("Area/Kit/Tools.html"), "|../../");
+	Expect.strEq(SiteRenderer.json("a\"b\\c</script>"), "\"a\\\"b\\\\c\\u003c/script>\"");
+	TestDir directory = TestDir("btrcdoc-site-");
+	DocModel model = sampleModel(directory);
+	Vector<SiteFile> files = SiteRenderer(model, "Kit reference").render();
+	Vector<string> paths = [];
+	for file in files { paths.push(file.path); }
+	Expect.strEq(paths.join(" "), "Area/Kit/Drawing.html Area/Kit/Tools.html Area/Kit/index.html assets/search-index.js assets/search.js assets/style.css index.html platforms.html");
+	string tools = files.get(1).content;
+	Expect.contains(tools, "<title>Tools · Kit reference</title>");
+	Expect.contains(tools, "href=\"../../assets/style.css\"");
+	Expect.contains(tools, "<section class=\"symbol\" id=\"Tool.use\">");
+	Expect.contains(tools, "<pre class=\"signature\"><code>public int use(int times)</code></pre>");
+	Expect.contains(tools, "<a href=\"../../Area/Kit/Tools.html#Tool.use\"><code>use</code></a>");
+	Expect.contains(tools, "<strong>partial</strong> Slower.");
+	Expect.contains(tools, "Not documented yet.");
+	Expect.notContains(tools, "Tool.hidden");
+	Expect.contains(files.get(7).content, "<tr class=\"domain\"><th>Area</th><td class=\"cell full\"");
+	Expect.contains(files.get(7).content, "No surface in a browser.");
+	Expect.contains(files.get(3).content, "[\"Tool.use\",\"method\",\"Area/Kit/Tools.html#Tool.use\",\"Uses it.\"]");
+	Expect.isTrue(SiteRenderer(model, "Kit reference").write(directory.join("out")));
+	Expect.strEq(FileSystem.readText(directory.join("out/Area/Kit/Tools.html")), tools);
+	Expect.notContains(files.get(6).content, "http://");
+}
+
+void testLspCatalogEmitter() {
+	Expect.strEq(LspCatalogEmitter.quoted("say \"hi\" \\ bye"), "\"say \\\"hi\\\" \\\\ bye\"");
+	TestDir directory = TestDir("btrcdoc-catalog-");
+	LspCatalogEmitter emitter = LspCatalogEmitter(sampleModel(directory));
+	Expect.intEq((long long)emitter.entries().length, 1LL);
+	Expect.endsWith(emitter.render(), "schema-version = 1\n\n[[members]]\ntype = \"Tool\"\nname = \"use\"\ndoc = \"Uses it.\"\n");
+}
+
+void testDoctestRunner() {
+	Expect.strEq(DoctestRunner.program("import Library.Core.Math;\nint x = 1;\n\nif (x != 1) { return 1; }"), "import Library.Core.Math;\n\nint main() {\n\tint x = 1;\n\n\tif (x != 1) { return 1; }\n\treturn 0;\n}\n");
+	Expect.strEq(DoctestRunner.program("int helper() { return 0; }\nint main() { return helper(); }"), "int helper() { return 0; }\nint main() { return helper(); }\n");
+	Expect.strEq(DoctestRunner.program("print(\"hi\");"), "int main() {\n\tprint(\"hi\");\n\treturn 0;\n}\n");
+	Expect.strEq(DoctestRunner.program("import ./A.btrc;\n\nint x = f();\nreturn x;\n"), "import ./A.btrc;\n\nint main() {\n\tint x = f();\n\treturn x;\n}\n");
+	TestDir directory = TestDir("btrcdoc-doctest-");
+	write(directory, "Pack/btrc.toml", "manifest-version = 1\n[package]\nname = \"pack\"\nexports = [\"Mod\"]\n");
+	write(directory, "Pack/Mod.btrc", "//! Mod.\n//!\n//! @example\n//!     print(\"module\");\n\n/// F.\n///\n/// @example\n/// ```btrc no-run\n/// int main() { return 0; }\n/// ```\nvoid f() {}\n");
+	DocModel model = DocModel.load(DocOptions(), [directory.join("Pack")]);
+	Vector<Doctest> tests = DoctestRunner.collect(model);
+	Expect.intEq((long long)tests.length, 2LL);
+	Expect.strEq(tests.get(0).subject + "|" + tests.get(0).code, "module Mod|print(\"module\");");
+	Expect.isTrue(tests.get(0).runnable && !tests.get(1).runnable);
+	Expect.intEq((long long)tests.get(1).line, 8LL);
+	DoctestRunner runner = DoctestRunner(directory.join("no-such-compiler"), directory.join("no-such-plan"));
+	runner.run(model);
+	Expect.intEq((long long)runner.passed, 0LL);
+	Expect.intEq((long long)model.problems.length, 2LL);
+	Expect.strEq(model.problems.get(0).rule, "doctest-failed");
+	Expect.contains(model.problems.get(0).message, "the example of module Mod does not compile");
+}
+
+int main() {
+	TestSuite suite = TestSuite("btrcdoc_owners");
+	suite.add("CommentScanner", testCommentScanner);
+	suite.add("DocTagReader", testDocTagReader);
+	suite.add("DeclExtractor", testDeclExtractor);
+	suite.add("DocModel", testDocModel);
+	suite.add("SiteRenderer", testSiteRenderer);
+	suite.add("LspCatalogEmitter", testLspCatalogEmitter);
+	suite.add("DoctestRunner", testDoctestRunner);
+	return suite.run();
+}

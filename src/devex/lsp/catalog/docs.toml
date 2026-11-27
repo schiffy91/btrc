@@ -1,0 +1,127 @@
+# Documentation strings for the LSP builtin catalog.
+#
+# Written by `btrcdoc catalog` from the stdlib's /// comments. DO NOT EDIT
+# BY HAND: document the member in its source file, then write this file
+# again (docs/design/doc-comments.md, "The LSP catalog").
+
+schema-version = 1
+
+[[members]]
+type = "Environment"
+name = "get"
+doc = "Reads a variable."
+
+[[members]]
+type = "Environment"
+name = "has"
+doc = "Whether a variable is set to a non-empty value."
+
+[[members]]
+type = "Environment"
+name = "set"
+doc = "Sets a variable."
+
+[[members]]
+type = "Environment"
+name = "unset"
+doc = "Removes a variable."
+
+[[members]]
+type = "Platform"
+name = "currentDirectory"
+doc = "The working directory of the process."
+
+[[members]]
+type = "Platform"
+name = "disableCoreDumps"
+doc = "Stops the system from writing a core file if the process crashes, so secrets held in memory do not reach the disk."
+
+[[members]]
+type = "Platform"
+name = "euid"
+doc = "The effective user id of the process: the identity its permissions are checked against."
+
+[[members]]
+type = "Platform"
+name = "hostname"
+doc = "The name of the machine."
+
+[[members]]
+type = "Platform"
+name = "isAndroid"
+doc = "Whether the program was compiled for Android."
+
+[[members]]
+type = "Platform"
+name = "isApple"
+doc = "Whether the platform is one of Apple's: the Darwin kernel and Apple's frameworks."
+
+[[members]]
+type = "Platform"
+name = "isIOS"
+doc = "Whether the program was compiled for iOS or iPadOS."
+
+[[members]]
+type = "Platform"
+name = "isLinux"
+doc = "Whether the program was compiled for Linux."
+
+[[members]]
+type = "Platform"
+name = "isMacOS"
+doc = "Whether the program was compiled for macOS."
+
+[[members]]
+type = "Platform"
+name = "isMobile"
+doc = "Whether the platform is a phone or tablet system."
+
+[[members]]
+type = "Platform"
+name = "isRoot"
+doc = "Whether the process runs with POSIX root privileges."
+
+[[members]]
+type = "Platform"
+name = "isUnix"
+doc = "Whether the platform has POSIX paths, permissions and process identity."
+
+[[members]]
+type = "Platform"
+name = "isWindows"
+doc = "Whether the program was compiled for Windows."
+
+[[members]]
+type = "Platform"
+name = "pathSeparator"
+doc = "The character that separates the directories of a path."
+
+[[members]]
+type = "Platform"
+name = "pid"
+doc = "The id of the running process."
+
+[[members]]
+type = "Platform"
+name = "programName"
+doc = "The name the program was started under."
+
+[[members]]
+type = "Platform"
+name = "setEnv"
+doc = "Sets an environment variable of the running process."
+
+[[members]]
+type = "Platform"
+name = "setUmask"
+doc = "Replaces the mask that removes permission bits from the files and directories the process creates."
+
+[[members]]
+type = "Platform"
+name = "uid"
+doc = "The real user id of the process."
+
+[[members]]
+type = "Platform"
+name = "unsetEnv"
+doc = "Removes an environment variable of the running process."

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit · Sample reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">Sample reference</a>
+<nav><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Shapes</h2>
+<ul>
+<li class="current"><a href="../../Shapes/Kit/index.html">Shapes.Kit</a>
+<ul>
+<li><a href="../../Shapes/Kit/Canvas.html">Canvas</a></li>
+<li><a href="../../Shapes/Kit/Kit.html">Kit</a></li>
+</ul>
+</li>
+</ul>
+<h2>Text</h2>
+<ul>
+<li><a href="../../Text/Words/index.html">Text.Words</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Kit</h1>
+<p class="crumbs"><a href="../../Shapes/Kit/index.html">Shapes.Kit</a></p>
+<pre class="import"><code>import Library.Shapes.Kit;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge partial" title="Android: partial">Android</span><span class="badge unsupported" title="Web: unsupported">Web</span></p>
+<p>Plane shapes and their measures.</p>
+<p>Everything here is pure arithmetic, so it behaves the same on every platform the compiler targets.</p>
+<pre><code>Circle unit = Circle(1);</code></pre>
+<ul class="contents">
+<li><a href="#PI_THOUSANDTHS"><code>PI_THOUSANDTHS</code></a> <span class="kind">variable</span> The ratio of a circle's circumference to its diameter, times one thousand.</li>
+<li><a href="#Length"><code>Length</code></a> <span class="kind">typedef</span> A length in whole units.</li>
+<li><a href="#Stroke"><code>Stroke</code></a> <span class="kind">enum</span> How a shape is drawn.</li>
+<li><a href="#Measure"><code>Measure</code></a> <span class="kind">enum class</span> The result of measuring a shape.</li>
+<li><a href="#Point"><code>Point</code></a> <span class="kind">struct</span> A position on the plane.</li>
+<li><a href="#IShape"><code>IShape</code></a> <span class="kind">interface</span> Anything that has an area.</li>
+<li><a href="#Circle"><code>Circle</code></a> <span class="kind">class</span> A circle, by its centre and radius.</li>
+<li><a href="#scaled"><code>scaled</code></a> <span class="kind">function</span> Scales a length by a whole factor.</li>
+</ul>
+<section class="symbol" id="PI_THOUSANDTHS">
+<h2><span class="kind">variable</span> PI_THOUSANDTHS</h2>
+<pre class="signature"><code>static const int PI_THOUSANDTHS</code></pre>
+<p>The ratio of a circle's circumference to its diameter, times one thousand.</p>
+</section>
+<section class="symbol" id="Length">
+<h2><span class="kind">typedef</span> Length</h2>
+<pre class="signature"><code>typedef int Length</code></pre>
+<p>A length in whole units.</p>
+</section>
+<section class="symbol" id="Stroke">
+<h2><span class="kind">enum</span> Stroke</h2>
+<pre class="signature"><code>enum Stroke</code></pre>
+<p>How a shape is drawn.</p>
+<section class="symbol" id="Stroke.STROKE_SOLID">
+<h3><span class="kind">value</span> Stroke.STROKE_SOLID</h3>
+<pre class="signature"><code>STROKE_SOLID</code></pre>
+<p>An unbroken outline.</p>
+</section>
+<section class="symbol" id="Stroke.STROKE_DASHED">
+<h3><span class="kind">value</span> Stroke.STROKE_DASHED</h3>
+<pre class="signature"><code>STROKE_DASHED</code></pre>
+<p>A dashed outline.</p>
+</section>
+</section>
+<section class="symbol" id="Measure">
+<h2><span class="kind">enum class</span> Measure</h2>
+<pre class="signature"><code>enum class Measure</code></pre>
+<p>The result of measuring a shape.</p>
+<section class="symbol" id="Measure.Area">
+<h3><span class="kind">variant</span> Measure.Area</h3>
+<pre class="signature"><code>Area(int thousandths)</code></pre>
+<p>The shape's area, in thousandths of a square unit.</p>
+</section>
+<section class="symbol" id="Measure.Degenerate">
+<h3><span class="kind">variant</span> Measure.Degenerate</h3>
+<pre class="signature"><code>Degenerate</code></pre>
+<p>The shape has no area: a line or a point.</p>
+</section>
+</section>
+<section class="symbol" id="Point">
+<h2><span class="kind">struct</span> Point</h2>
+<pre class="signature"><code>struct Point</code></pre>
+<p>A position on the plane.</p>
+<section class="symbol" id="Point.x">
+<h3><span class="kind">field</span> Point.x</h3>
+<pre class="signature"><code>int x</code></pre>
+<p>Distance from the left edge.</p>
+</section>
+<section class="symbol" id="Point.y">
+<h3><span class="kind">field</span> Point.y</h3>
+<pre class="signature"><code>int y</code></pre>
+<p>Distance from the top edge.</p>
+</section>
+</section>
+<section class="symbol" id="IShape">
+<h2><span class="kind">interface</span> IShape</h2>
+<pre class="signature"><code>interface IShape</code></pre>
+<p>Anything that has an area.</p>
+<p class="see">See also: <a href="../../Shapes/Kit/Kit.html#Circle"><code>Circle</code></a></p>
+<section class="symbol" id="IShape.measure">
+<h3><span class="kind">method</span> IShape.measure</h3>
+<pre class="signature"><code>Measure measure()</code></pre>
+<p>Measures the shape.</p>
+<h4>Returns</h4>
+<p>the area, or <code>Measure.Degenerate</code> for a shape without one</p>
+</section>
+</section>
+<section class="symbol" id="Circle">
+<h2><span class="kind">class</span> Circle</h2>
+<pre class="signature"><code>class Circle implements IShape</code></pre>
+<p>A circle, by its centre and radius.</p>
+<h4>Example</h4>
+<pre class="example"><code>Circle unit = Circle(1);
+if (unit.diameter != 2) { return 1; }</code></pre>
+<p class="see">See also: <a href="../../Shapes/Kit/Kit.html#IShape"><code>IShape</code></a>, <a href="../../Shapes/Kit/Kit.html#scaled"><code>scaled</code></a></p>
+<section class="symbol" id="Circle.centre">
+<h3><span class="kind">field</span> Circle.centre</h3>
+<pre class="signature"><code>public Point centre</code></pre>
+<p>The centre of the circle.</p>
+</section>
+<section class="symbol" id="Circle.diameter">
+<h3><span class="kind">property</span> Circle.diameter</h3>
+<pre class="signature"><code>public Length diameter</code></pre>
+<p>Twice the radius.</p>
+</section>
+<section class="symbol" id="Circle.Circle">
+<h3><span class="kind">constructor</span> Circle.Circle</h3>
+<pre class="signature"><code>public Circle(Length radius)</code></pre>
+<p>Builds a circle around the origin.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>radius</code></dt><dd>the radius, zero or more</dd>
+</dl>
+<h4>Throws</h4>
+<ul>
+<li>when <code>radius</code> is negative</li>
+</ul>
+</section>
+<section class="symbol" id="Circle.measure">
+<h3><span class="kind">method</span> Circle.measure</h3>
+<pre class="signature"><code>public Measure measure()</code></pre>
+<p>Measures the circle with <code>PI_THOUSANDTHS</code>.</p>
+<h4>Returns</h4>
+<p>the area, or <code>Measure.Degenerate</code> when the radius is zero</p>
+<p class="see">See also: <a href="../../Shapes/Kit/Kit.html#Circle.diameter"><code>diameter</code></a></p>
+</section>
+<section class="symbol" id="Circle.unit">
+<h3><span class="kind">method</span> Circle.unit</h3>
+<pre class="signature"><code>class Circle unit()</code></pre>
+<p>The circle of radius one.</p>
+<h4>Returns</h4>
+<p>a new circle each time</p>
+</section>
+</section>
+<section class="symbol" id="scaled">
+<h2><span class="kind">function</span> scaled</h2>
+<pre class="signature"><code>Length scaled(Length length, int factor = 1)</code></pre>
+<p>Scales a length by a whole factor.</p>
+<p>A factor below one is an error: use <code>Vector&lt;int&gt;</code> &amp; friends for anything that shrinks.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>length</code></dt><dd>the length to scale</dd>
+<dt><code>factor</code></dt><dd>how many times longer the result is, one by default</dd>
+</dl>
+<h4>Returns</h4>
+<p><code>length</code> times <code>factor</code></p>
+<h4>Throws</h4>
+<ul>
+<li>when <code>factor</code> is below one</li>
+</ul>
+<p class="callout partial"><span class="badge partial" title="Android: partial">Android</span> <strong>partial</strong> Overflow is not trapped: Android builds pass <code>-fwrapv</code>, so a product past the range of <code>int</code> wraps.</p>
+<h4>Example: Doubling</h4>
+<pre class="example"><code>int main() {
+    return scaled(2, 2) == 4 ? 0 : 1;
+}</code></pre>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>
