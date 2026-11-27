@@ -47,7 +47,7 @@ int main() {
 	Vector<JSONValue> elements = list.elements();
 	assert(elements.length == 3 && elements.get(1).asString() == "two");
 	elements.pop();
-	assert(list.size() == 3);
+	assert(list.length == 3);
 	assert(JSONValue.makeObject().elements().length == 0);
 
 	// Wide objects: duplicate detection, lookup and replacement stay
@@ -61,12 +61,12 @@ int main() {
 	wide.appendChar('}');
 	JSONValue wideObject = JSONValue.parse(wide.toString());
 	assert(wideObject.isObject());
-	assert(wideObject.size() == 20000);
+	assert(wideObject.length == 20000);
 	assert(wideObject.get("k0").asInt() == 0);
 	assert(wideObject.get("k19999").asInt() == 19999);
 	assert(!wideObject.has("k20000"));
 	wideObject.set("k7", JSONValue.makeString("seven"));
-	assert(wideObject.size() == 20000);
+	assert(wideObject.length == 20000);
 	assert(wideObject.get("k7").asString() == "seven");
 	assert(wideObject.keys().get(7) == "k7");
 	assert(JSONValue.parse("{\"a\":1,\"b\":2,\"c\":3,\"d\":4,\"e\":5,\"f\":6,\"g\":7,\"h\":8,\"i\":9,\"j\":10,\"a\":11}").isError());

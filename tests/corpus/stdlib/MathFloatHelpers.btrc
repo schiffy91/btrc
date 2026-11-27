@@ -1,8 +1,8 @@
 /* Math float counterparts: fsum(Vector<float>), fclamp(val,lo,hi), fsign(x),
  * plus the empty / single-element Vector boundary for fsum and sum. */
+import Library.Core.Math.Math;
 
 #include <assert.h>
-#include "../../../src/stdlib/Math.btrc"
 
 int main() {
 	// fsum over a populated float vector

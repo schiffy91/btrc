@@ -149,17 +149,17 @@ int main() {
 	assert(held.snapshot().ok());
 	assert(held.snapshot().value().sameVersion(held.openedSnapshot()));
 	FileReadResult first = held.readAt(0LL, 2);
-	assert(first.kind() == FILE_READ_DATA);
+	assert(first.kind() == FS_READ_DATA);
 	assert(first.bytes().length == 2);
 	assert(first.bytes().get(0) == 65);
 	assert(first.bytes().get(1) == 0);
 	FileReadResult second = held.readAt(2LL, 64);
-	assert(second.kind() == FILE_READ_DATA);
+	assert(second.kind() == FS_READ_DATA);
 	assert(second.bytes().length == 2);
 	assert(second.bytes().get(0) == 66);
 	assert(second.bytes().get(1) == 67);
 	assert(held.readAt(4LL, 1).kind() == FS_READ_END);
-	assert(!held.readAt(-1LL, 1).ok());
+	assert(held.readAt(-1LL, 1).isFailed());
 	assert(held.readAt(-1LL, 1).error().kind() == FS_INVALID_ARGUMENT);
 
 	DirectoryEntry child = requireEntry(childEntry, "child");
@@ -193,7 +193,7 @@ int main() {
 	assert(!root.inspect(regular).ok());
 	assert(root.inspect(regular).error().kind() == FS_CHANGED);
 	FileReadResult pinned = held.readAt(0LL, 4);
-	assert(pinned.kind() == FILE_READ_DATA);
+	assert(pinned.kind() == FS_READ_DATA);
 	assert(pinned.bytes().length == 4);
 	assert(pinned.bytes().get(0) == 65);
 	assert(pinned.bytes().get(1) == 0);
@@ -227,7 +227,7 @@ int main() {
 	assert(held.close().kind() == FS_ALREADY_CLOSED);
 	assert(!held.snapshot().ok());
 	assert(held.snapshot().error().kind() == FS_CLOSED);
-	assert(!held.readAt(0LL, 1).ok());
+	assert(held.readAt(0LL, 1).isFailed());
 	assert(held.readAt(0LL, 1).error().kind() == FS_CLOSED);
 	assert(root.close().kind() == FS_CLOSED_NOW);
 	assert(root.close().kind() == FS_ALREADY_CLOSED);

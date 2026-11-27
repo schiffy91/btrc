@@ -40,9 +40,9 @@ int exactMode(string path) {
 	/* 0700 is Windows' owner-only protected DACL. */
 	return btrcTestOwnerOnly(path) == 1 ? 448 : 493;
 #else
-	struct stat status;
-	if (lstat(path, &status) != 0) { return -1; }
-	return (int)(status.st_mode & (mode_t)0o777);
+	FileStatus status = FileSystem.stat(path);
+	if (!status.linkFound) { return -1; }
+	return status.linkMode & 0o777;
 #endif
 }
 
@@ -75,7 +75,7 @@ int main() {
 	PrivateDirectory again = reopened.value();
 	ExclusiveLeaseOpen againLease = again.acquireExclusiveLease(".lock", true);
 	assert(againLease.ok());
-	PrivateFileReadResult read = againLease.value().readRegularChild("data.bin", 64);
+	PrivateFileRead read = againLease.value().readRegularChild("data.bin", 64);
 	assert(read.ok() && read.bytes().toString() == "kept");
 	assert(againLease.value().close().ok());
 	assert(again.close().ok());

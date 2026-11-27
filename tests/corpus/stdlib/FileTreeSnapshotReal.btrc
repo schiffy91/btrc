@@ -12,7 +12,7 @@ FileRevision snapshotTree(string path, FileTreeLimits limits) {
 	FileTreeSnapshot snapshot = opened.value();
 	for (int stepCount = 0; stepCount < 256; stepCount++) {
 		FileTreeSnapshotStep step = snapshot.advance();
-		assert(!step.isFailed());
+		assert(step.kind() != FILE_TREE_SNAPSHOT_FAILED);
 		if (step.kind() == FILE_TREE_SNAPSHOT_COMPLETE) {
 			return step.revision();
 		}

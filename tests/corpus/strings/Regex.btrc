@@ -77,7 +77,7 @@ int main() {
 	delete broken;
 	print("compiled: ok");
 
-	/* Invalid pattern: no crash; safe defaults (stderr warning is expected). */
+	/* Invalid pattern: no crash; safe defaults (quiet, no stderr output). */
 	assert(Regex.matches("[", "abc") == false);
 	assert(Regex.find("(", "abc") == -1);
 	assert(Regex.first("[", "abc") == "");

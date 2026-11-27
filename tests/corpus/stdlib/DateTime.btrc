@@ -1,8 +1,8 @@
 /* Test stdlib DateTime and Timer */
+import Library.Core.Time.DateTime;
+import Library.Core.Time.Timer;
 
 #include <assert.h>
-#include "../../../src/stdlib/DateTime.btrc"
-#include "../../../src/stdlib/Timer.btrc"
 
 int main() {
 	// DateTime construction

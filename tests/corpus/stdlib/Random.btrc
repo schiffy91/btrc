@@ -2,7 +2,6 @@
 import Library.Core.Math.Random;
 
 #include <assert.h>
-#include "../../../src/stdlib/Random.btrc"
 
 int main() {
 	// Seeded random for deterministic results

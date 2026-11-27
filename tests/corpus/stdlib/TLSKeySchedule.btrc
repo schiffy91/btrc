@@ -4,6 +4,10 @@ import Library.Testing;
 import Library.Net.TLS.TLS13Keys;
 
 class HandshakeTrace {
+	class void copyBytes(unsigned char* destination, Bytes source) {
+		for (int index = 0; index < source.length; index++) { destination[index] = (unsigned char)source.get(index); }
+	}
+
 	class Bytes hex(string value) {
 		Bytes? bytes = Bytes.fromHex(value);
 		if (bytes == null) { throw "invalid test vector"; }
@@ -11,23 +15,33 @@ class HandshakeTrace {
 	}
 
 	class Bytes label(Bytes secret, string label, Bytes context, int length) {
-		Bytes result = Bytes.zeros(length);
-		Expect.isTrue(TLS13Keys.expandLabel(false, (unsigned char*)result.data, length, (unsigned char*)secret.data, label, (unsigned char*)context.data, context.length));
-		return result;
+		unsigned char output[64];
+		unsigned char secretBytes[64];
+		unsigned char contextBytes[64];
+		HandshakeTrace.copyBytes(secretBytes, secret);
+		HandshakeTrace.copyBytes(contextBytes, context);
+		Expect.isTrue(TLS13Keys.expandLabel(false, output, length, secretBytes, label, contextBytes, context.length));
+		return Bytes.fromRaw((char*)output, length);
 	}
 }
 
 int main() {
-	Bytes zero = Bytes.zeros(32);
-	Bytes early = Bytes.zeros(32);
-	HKDF.extract(false, (unsigned char*)early.data, null, 0, (unsigned char*)zero.data, 32);
+	unsigned char zero[32] = {0};
+	unsigned char earlyBytes[32];
+	HKDF.extract(false, earlyBytes, null, 0, zero, 32);
+	Bytes early = Bytes.fromRaw((char*)earlyBytes, 32);
 	Expect.isTrue(early == HandshakeTrace.hex("33ad0a1c607ec03b09e6cd9893680ce210adf300aa1f2660e1b22e10f170f92a"));
 	Bytes emptyHash = HandshakeTrace.hex("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
 	Bytes salt = HandshakeTrace.label(early, "derived", emptyHash, 32);
 	Expect.isTrue(salt == HandshakeTrace.hex("6f2615a108c702c5678f54fc9dbab69716c076189c48250cebeac3576c3611ba"));
 	Bytes shared = HandshakeTrace.hex("8bd4054fb55b9d63fdfbacf9f04b9f0d35e6d63f537563efd46272900f89492d");
-	Bytes handshake = Bytes.zeros(32);
-	HKDF.extract(false, (unsigned char*)handshake.data, (unsigned char*)salt.data, 32, (unsigned char*)shared.data, 32);
+	unsigned char saltBytes[32];
+	unsigned char sharedBytes[32];
+	unsigned char handshakeBytes[32];
+	HandshakeTrace.copyBytes(saltBytes, salt);
+	HandshakeTrace.copyBytes(sharedBytes, shared);
+	HKDF.extract(false, handshakeBytes, saltBytes, 32, sharedBytes, 32);
+	Bytes handshake = Bytes.fromRaw((char*)handshakeBytes, 32);
 	Expect.isTrue(handshake == HandshakeTrace.hex("1dc826e93606aa6fdc0aadc12f741b01046aa6b99f691ed221a9f0ca043fbeac"));
 	Bytes transcript = HandshakeTrace.hex("860c06edc07858ee8e78f0e7428c58edd6b43f2ca3e6e95f02ed063cf0e1cad8");
 	Bytes client = HandshakeTrace.label(handshake, "c hs traffic", transcript, 32);

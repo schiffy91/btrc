@@ -189,21 +189,21 @@ int main(int argc, char** argv) {
 	var lease = leaseOpen.value();
 	string staleControl = PathTools.join(dir, "stale.control");
 	string forgedToken = "0123456789abcdef0123456789abcdef";
-	assert(lease.replaceRegularChildDurably("stale.control", Bytes.fromString(f"btrc-daemon-v1\n{forgedToken}\n2147483647\n")).committed());
+	assert(lease.replaceRegularChildDurably("stale.control", Bytes.fromString(f"btrc-daemon-v1\n{forgedToken}\n2147483647\n")).ok());
 	DaemonSpec stale = DaemonSpec("stale", worker(executable)).control(staleControl).log(PathTools.join(dir, "stale.log"));
 	assert(!controller.status(stale).ok());
 	assert(!controller.stop(stale, timeoutMilliseconds=250).ok());
 	assert(FileSystem.exists(staleControl));
-	assert(lease.removeRegularChildDurably("stale.control").committed());
+	assert(lease.removeRegularChildDurably("stale.control").ok());
 
 	string injected = PathTools.join(dir, "injected.control");
 	string marker = PathTools.join(dir, "injected-marker");
-	assert(lease.replaceRegularChildDurably("injected.control", Bytes.fromString(f"1; touch {marker}")).committed());
+	assert(lease.replaceRegularChildDurably("injected.control", Bytes.fromString(f"1; touch {marker}")).ok());
 	DaemonSpec injection = DaemonSpec("injection", worker(executable)).control(injected).log(PathTools.join(dir, "injection.log"));
 	assert(!controller.stop(injection).ok());
 	assert(!FileSystem.exists(marker));
 	assert(FileSystem.exists(injected));
-	assert(lease.removeRegularChildDurably("injected.control").committed());
+	assert(lease.removeRegularChildDurably("injected.control").ok());
 	assert(lease.close().ok() && directory.close().ok());
 
 #if defined(_WIN32)

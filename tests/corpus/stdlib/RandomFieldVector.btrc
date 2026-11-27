@@ -4,7 +4,6 @@
 import Library.Core.Math.Random;
 
 #include <assert.h>
-#include "../../../src/stdlib/Random.btrc"
 
 class Deck {
 	public Vector<int> cards;

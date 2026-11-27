@@ -25,11 +25,7 @@ int main() {
 
 	// --n -5 -- --x : -5 is consumed as the value of --n, then -- ends options,
 	// so --x is a literal operand.
-	var args = CLIArgs(0, null);
-	args.values.push("--n");
-	args.values.push("-5");
-	args.values.push("--");
-	args.values.push("--x");
+	var args = CLIArgs.from(["--n", "-5", "--", "--x"]);
 	var cl = CLICommandLine.parse(args);
 	assert(cl.option("--n") == "-5");   // negative number consumed
 	assert(cl.operandCount() == 1);
@@ -37,9 +33,7 @@ int main() {
 
 	// A boolean flag immediately followed by another flag: the first flag is
 	// boolean "true", the second becomes its own option.
-	var bools = CLIArgs(0, null);
-	bools.values.push("--verbose");
-	bools.values.push("--debug");
+	var bools = CLIArgs.from(["--verbose", "--debug"]);
 	var bc = CLICommandLine.parse(bools);
 	assert(bc.flag("--verbose"));
 	assert(bc.flag("--debug"));
@@ -62,8 +56,7 @@ int main() {
 	// The render is just the one signature line (no extra continuation).
 	assert(r2 == "  longsig");
 
-	var malformed = CLIArgs(0, null);
-	malformed.values.push("--=value");
+	var malformed = CLIArgs.from(["--=value"]);
 	var malformedLine = CLICommandLine.parseFrom(malformed, -10);
 	assert(!malformedLine.ok());
 	assert(malformedLine.errors.get(0).contains("invalid option"));

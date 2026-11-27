@@ -1,7 +1,7 @@
 /* Test stdlib math: Math static methods */
+import Library.Core.Math.Math;
 
 #include <assert.h>
-#include "../../../src/stdlib/Math.btrc"
 
 int main() {
 	// Constants

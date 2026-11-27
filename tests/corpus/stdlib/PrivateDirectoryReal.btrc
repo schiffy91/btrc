@@ -38,9 +38,9 @@ int descriptorCount() {
 }
 
 int exactMode(string path) {
-	struct stat status;
-	if (lstat(path, &status) != 0) { return -1; }
-	return (int)(status.st_mode & (mode_t)0o777);
+	FileStatus status = FileSystem.stat(path);
+	if (!status.linkFound) { return -1; }
+	return status.linkMode & 0o777;
 }
 
 /* The owner-only state POSIX spells as mode 0700 (directories) or 0600. */
@@ -161,7 +161,7 @@ int main() {
 	assert(!contended.ok());
 	assert(contended.error().kind() == FS_RESOURCE_EXHAUSTED);
 
-	PrivateFileReadResult missing = firstLease.readRegularChild("state.bin", 4);
+	PrivateFileRead missing = firstLease.readRegularChild("state.bin", 4);
 	assert(missing.isMissing());
 	assert(missing.kind() == PRIVATE_FILE_MISSING);
 
@@ -178,10 +178,10 @@ int main() {
 	string statePath = PathTools.join(privatePath, "state.bin");
 	assert(ownerOnly(statePath, 384));
 
-	PrivateFileReadResult overBudget = firstLease.readRegularChild("state.bin", 3);
+	PrivateFileRead overBudget = firstLease.readRegularChild("state.bin", 3);
 	assert(!overBudget.ok());
 	assert(overBudget.error().kind() == FS_RESOURCE_EXHAUSTED);
-	PrivateFileReadResult readFirst = firstLease.readRegularChild("state.bin", 4);
+	PrivateFileRead readFirst = firstLease.readRegularChild("state.bin", 4);
 	assert(readFirst.ok());
 	assert(readFirst.ok());
 	assert(readFirst.bytes() == firstBytes);
@@ -192,10 +192,10 @@ int main() {
 	Bytes secondBytes = Bytes.fromString("replacement");
 	assert(firstLease.replaceRegularChildDurably("state.bin", secondBytes).ok());
 	FileReadResult pinnedRead = pinnedOld.readAt(0LL, 32);
-	assert(pinnedRead.kind() == FILE_READ_DATA);
+	assert(pinnedRead.kind() == FS_READ_DATA);
 	assert(pinnedRead.bytes() == firstBytes);
 	assert(pinnedOld.close().kind() == FS_CLOSED_NOW);
-	PrivateFileReadResult readSecond = firstLease.readRegularChild("state.bin", 32);
+	PrivateFileRead readSecond = firstLease.readRegularChild("state.bin", 32);
 	assert(readSecond.ok());
 	assert(readSecond.bytes() == secondBytes);
 

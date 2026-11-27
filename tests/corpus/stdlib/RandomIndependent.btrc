@@ -3,7 +3,6 @@
 import Library.Core.Math.Random;
 
 #include <assert.h>
-#include "../../../src/stdlib/Random.btrc"
 
 int main() {
 	Random left = new Random();

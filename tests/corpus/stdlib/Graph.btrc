@@ -45,12 +45,7 @@ int main() {
 	assert(graph.node("build").args.get("arch") == "x86_64");
 	assert(graph.resolvedSpecPath(graph.node("seed")).endsWith("seed.json"));
 
-	CLIArgs cli = CLIArgs(0, null);
-	cli.values.push("final");
-	cli.values.push("--arg");
-	cli.values.push("force=true");
-	cli.values.push("--arg=arch=aarch64");
-	cli.values.push("ignored");
+	CLIArgs cli = CLIArgs.from(["final", "--arg", "force=true", "--arg=arch=aarch64", "ignored"]);
 
 	Map<string, string> parsedArgs = GraphCLI.args(cli, 0);
 	Vector<string> targets = GraphCLI.targets(cli, 0);
@@ -60,9 +55,7 @@ int main() {
 	assert(targets.get(0) == "final");
 	assert(targets.get(1) == "ignored");
 
-	CLIArgs badArg = CLIArgs(0, null);
-	badArg.values.push("--arg");
-	badArg.values.push("=novalue");
+	CLIArgs badArg = CLIArgs.from(["--arg", "=novalue"]);
 	bool badArgRejected = false;
 	try {
 		GraphCLI.args(badArg, 0);
