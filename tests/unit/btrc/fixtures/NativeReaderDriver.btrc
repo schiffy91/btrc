@@ -21,8 +21,8 @@ int main(int argc, char** argv) {
 	for index in range(4) {
 		var result = batch.get(index).result();
 		if (index == 1) {
-			if (!result.isErr()) { return 4; }
-		} else if (result.isErr() || result.unwrap() != f"response {index}\n") { return 5; }
+			if (result.isOk()) { return 4; }
+		} else if (!result.isOk() || result.value != f"response {index}\n") { return 5; }
 	}
 	var large = FeNativeHeaderBatch();
 	var request = FeNativeHeaderRead(executable, empty);

@@ -7,17 +7,17 @@ import Library.Media.Image;
 class FakeEncodedImageDecoder implements IEncodedImageDecoder {
 	public FakeEncodedImageDecoder() {}
 
-	public EncodedImageDecodeOutcome decode(Bytes encoded, EncodedImageDecodeLimits limits) {
+	public EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits) {
 		int inputBytes = encoded == null ? 0 : encoded.length;
-		if (encoded == null || encoded.isEmpty() || limits == null) { return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_INVALID_ARGUMENT, inputBytes); }
-		if (!limits.allowsInput(inputBytes)) { return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED, inputBytes); }
-		if (encoded.get(0) != 42) { return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_UNSUPPORTED, inputBytes); }
-		if (inputBytes < 2 || encoded.get(1) != 7) { return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_CORRUPT, inputBytes); }
-		if (!limits.allowsDimensions(2, 1)) { return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED, inputBytes); }
+		if (encoded == null || encoded.isEmpty() || limits == null) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_INVALID_ARGUMENT, inputBytes); }
+		if (!limits.allowsInput(inputBytes)) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED, inputBytes); }
+		if (encoded.get(0) != 42) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_UNSUPPORTED, inputBytes); }
+		if (inputBytes < 2 || encoded.get(1) != 7) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_CORRUPT, inputBytes); }
+		if (!limits.allowsDimensions(2, 1)) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED, inputBytes); }
 		Image image = Image(2, 1);
 		image.setRGBA(0, 0, 10, 20, 30, 40);
 		image.setRGBA(1, 0, 200, 150, 100, 50);
-		return EncodedImageDecodeOutcome.decoded(image, inputBytes);
+		return EncodedImageSignature.decoded(image, inputBytes);
 	}
 }
 
@@ -27,10 +27,10 @@ class RecordingFormatDecoder implements IEncodedImageFormatDecoder {
 
 	public RecordingFormatDecoder() {}
 
-	public EncodedImageDecodeOutcome decodeFormat(EncodedImageFormat format, Bytes encoded, EncodedImageDecodeLimits limits) {
+	public EncodedImageDecodeResult decodeFormat(EncodedImageFormat format, Bytes encoded, EncodedImageDecodeLimits limits) {
 		self.calls++;
 		self.format = format;
-		return EncodedImageDecodeOutcome.rejected(ENCODED_IMAGE_DECODE_CORRUPT, encoded.length);
+		return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_CORRUPT, encoded.length);
 	}
 }
 
@@ -50,19 +50,19 @@ int main() {
 	assert(limits.allowsDimensions(2, 1) && limits.allowsDimensions(2, 2) && !limits.allowsDimensions(3, 1) && !limits.allowsDimensions(1, 3));
 
 	FakeEncodedImageDecoder decoder = FakeEncodedImageDecoder();
-	EncodedImageDecodeOutcome decoded = decoder.decode(encoded(42, 7), limits);
+	EncodedImageDecodeResult decoded = decoder.decode(encoded(42, 7), limits);
 	assert(decoded.succeeded() && decoded.status() == ENCODED_IMAGE_DECODE_OK && decoded.message().isEmpty());
 	assert(decoded.inputBytes() == 2 && decoded.decodedBytes() == 8ULL);
 	assert(decoded.image().width == 2 && decoded.image().height == 1);
 	assert(decoded.image().pixel(0, 0) == RGBA(10, 20, 30, 40));
 	assert(decoded.image().pixel(1, 0) == RGBA(200, 150, 100, 50));
 
-	EncodedImageDecodeOutcome unsupported = decoder.decode(encoded(11, 7), limits);
+	EncodedImageDecodeResult unsupported = decoder.decode(encoded(11, 7), limits);
 	assert(!unsupported.succeeded() && unsupported.status() == ENCODED_IMAGE_DECODE_UNSUPPORTED && unsupported.inputBytes() == 2 && unsupported.decodedBytes() == 0ULL);
 	assert(unsupported.message() == "encoded image format is unsupported");
-	EncodedImageDecodeOutcome corrupt = decoder.decode(encoded(42, 8), limits);
+	EncodedImageDecodeResult corrupt = decoder.decode(encoded(42, 8), limits);
 	assert(corrupt.status() == ENCODED_IMAGE_DECODE_CORRUPT && corrupt.message() == "encoded image data is corrupt");
-	EncodedImageDecodeOutcome bounded = decoder.decode(encoded(42, 7), EncodedImageDecodeLimits(1, 2, 2, 4LL));
+	EncodedImageDecodeResult bounded = decoder.decode(encoded(42, 7), EncodedImageDecodeLimits(1, 2, 2, 4LL));
 	assert(bounded.status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED && bounded.inputBytes() == 2);
 
 	/* One signature table: the portable set is PNG, JPEG and DDS. */

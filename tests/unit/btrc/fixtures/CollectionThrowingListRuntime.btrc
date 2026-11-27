@@ -42,8 +42,7 @@ int main() {
 		}
 
 		assert(caughtFirst);
-		assert(values.head == null);
-		assert(values.tail == null);
+		assert(values.isEmpty());
 		assert(values.length == 0);
 		assert(destroyed == 3);
 		assert(firstCalls == 1 && secondCalls == 1 && thirdCalls == 1);

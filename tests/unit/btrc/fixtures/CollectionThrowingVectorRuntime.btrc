@@ -42,9 +42,8 @@ int main() {
 		}
 
 		assert(caughtFirst);
-		assert(values.data == null);
+		assert(values.isEmpty());
 		assert(values.length == 0);
-		assert(values.cap == 0);
 		assert(destroyed == 3);
 		assert(firstCalls == 1 && secondCalls == 1 && thirdCalls == 1);
 		assert(trace == 123);

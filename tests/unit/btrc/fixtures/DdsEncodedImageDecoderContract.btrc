@@ -73,7 +73,7 @@ int main() {
 	EncodedImageDecodeLimits limits = EncodedImageDecodeLimits(1024, 8, 8, 64LL);
 	Bytes artwork = genuinePsarcArtwork();
 	assert(artwork.length == 160 && DDSEncodedImageDecoder.recognizes(artwork));
-	EncodedImageDecodeOutcome decoded = decoder.decode(artwork, limits);
+	EncodedImageDecodeResult decoded = decoder.decode(artwork, limits);
 	assert(decoded.succeeded() && decoded.inputBytes() == 160 && decoded.decodedBytes() == 256ULL);
 	Image image = decoded.image();
 	assert(image.width == 8 && image.height == 8);
@@ -83,7 +83,7 @@ int main() {
 	assert(image.pixel(7, 7) == RGBA(255, 255, 0, 255));
 
 	Bytes dxt5 = dds(true, 4, 4, 0x07e0, 0x0000, 0U);
-	EncodedImageDecodeOutcome decodedDxt5 = decoder.decode(dxt5, EncodedImageDecodeLimits(1024, 4, 4, 16LL));
+	EncodedImageDecodeResult decodedDxt5 = decoder.decode(dxt5, EncodedImageDecodeLimits(1024, 4, 4, 16LL));
 	assert(decodedDxt5.succeeded() && decodedDxt5.inputBytes() == 144 && decodedDxt5.decodedBytes() == 64ULL);
 	assert(decodedDxt5.image().pixel(3, 3) == RGBA(0, 255, 0, 128));
 

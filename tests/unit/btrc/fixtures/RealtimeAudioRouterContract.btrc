@@ -41,13 +41,13 @@ int main() {
 	Span<const float> inputs = Span((const float*)null, (size_t)0);
 	Span<float> outputs = Span(output);
 
-	RealtimeAudioRouteAttachOutcome firstAttached = router.attach(firstProgram);
-	RealtimeAudioRouteAttachOutcome secondAttached = router.attach(secondProgram);
+	RealtimeAudioRouteAttachResult firstAttached = router.attach(firstProgram);
+	RealtimeAudioRouteAttachResult secondAttached = router.attach(secondProgram);
 	assert(firstAttached.succeeded() && secondAttached.succeeded());
 	assert(router.attach(thirdProgram).status() == REALTIME_AUDIO_ROUTE_CAPACITY_EXHAUSTED);
 	RealtimeAudioRouteAttachment first = firstAttached.attachment();
 	RealtimeAudioRouteAttachment second = secondAttached.attachment();
-	RealtimeAudioRouteActivateOutcome firstActivated = router.activate(first);
+	RealtimeAudioRouteActivateResult firstActivated = router.activate(first);
 	assert(firstActivated.succeeded());
 	process(providerProgram.context(), block, inputs, outputs);
 	assertSamples(output, 0.0f, 0.5f);
@@ -56,9 +56,9 @@ int main() {
 	process(providerProgram.context(), block, inputs, outputs);
 	assertSamples(output, 1.0f, 1.0f);
 
-	RealtimeAudioRouteActivateOutcome secondActivated = router.activate(second);
+	RealtimeAudioRouteActivateResult secondActivated = router.activate(second);
 	assert(secondActivated.succeeded());
-	assert(router.deactivate(firstActivated.activation()).status() == REALTIME_AUDIO_ROUTE_STALE_ACTIVATION);
+	assert(router.deactivate(firstActivated.activation()) == REALTIME_AUDIO_ROUTE_STALE_ACTIVATION);
 	process(providerProgram.context(), block, inputs, outputs);
 	assertSamples(output, 1.0f, 0.5f);
 	process(providerProgram.context(), block, inputs, outputs);
@@ -68,38 +68,38 @@ int main() {
 	process(providerProgram.context(), block, inputs, outputs);
 	assertSamples(output, 2.0f, 2.0f);
 
-	assert(router.detach(second).succeeded());
+	assert(router.detach(second) == REALTIME_AUDIO_ROUTE_OK);
 	assert(router.activate(second).status() == REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT);
 	int secondCallsAfterDetach = secondContext.calls;
-	RealtimeAudioRouteAttachOutcome thirdAttached = router.attach(thirdProgram);
+	RealtimeAudioRouteAttachResult thirdAttached = router.attach(thirdProgram);
 	assert(thirdAttached.succeeded());
 	RealtimeAudioRouteAttachment third = thirdAttached.attachment();
 	assert(third.generation() != second.generation());
-	RealtimeAudioRouteActivateOutcome thirdActivated = router.activate(third);
+	RealtimeAudioRouteActivateResult thirdActivated = router.activate(third);
 	assert(thirdActivated.succeeded());
 	process(providerProgram.context(), block, inputs, outputs);
 	assertSamples(output, 0.0f, 0.0f);
 	assert(secondContext.calls == secondCallsAfterDetach);
 	process(providerProgram.context(), block, inputs, outputs);
 	assertSamples(output, 0.0f, 1.5f);
-	assert(router.deactivate(thirdActivated.activation()).succeeded());
+	assert(router.deactivate(thirdActivated.activation()) == REALTIME_AUDIO_ROUTE_OK);
 	process(providerProgram.context(), block, inputs, outputs);
 	assertSamples(output, 3.0f, 1.5f);
 	process(providerProgram.context(), block, inputs, outputs);
 	assertSamples(output, 0.0f, 0.0f);
 
-	assert(router.detach(first).succeeded());
-	assert(router.detach(first).status() == REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT);
-	assert(router.detach(third).succeeded());
-	assert(router.closeAfterProviderDrain().succeeded());
+	assert(router.detach(first) == REALTIME_AUDIO_ROUTE_OK);
+	assert(router.detach(first) == REALTIME_AUDIO_ROUTE_STALE_ATTACHMENT);
+	assert(router.detach(third) == REALTIME_AUDIO_ROUTE_OK);
+	assert(router.closeAfterProviderDrain() == REALTIME_AUDIO_ROUTE_OK);
 	assert(router.isClosed());
 
 	RealtimeAudioRouter boundedRouter = new RealtimeAudioRouter(1, 0);
 	RealtimeAudioRouteAttachment boundedAttachment = boundedRouter.attach(firstProgram).attachment();
 	for (int activation = 0; activation < 64; activation++) { assert(boundedRouter.activate(boundedAttachment).succeeded()); }
 	assert(boundedRouter.activate(boundedAttachment).status() == REALTIME_AUDIO_ROUTE_BUSY);
-	assert(boundedRouter.detach(boundedAttachment).succeeded());
-	assert(boundedRouter.closeAfterProviderDrain().succeeded());
+	assert(boundedRouter.detach(boundedAttachment) == REALTIME_AUDIO_ROUTE_OK);
+	assert(boundedRouter.closeAfterProviderDrain() == REALTIME_AUDIO_ROUTE_OK);
 	print("PASS RealtimeAudioRouterContract");
 	return 0;
 }
