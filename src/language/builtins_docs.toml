@@ -1,0 +1,41 @@
+# Documentation for builtin members that have no stdlib source.
+#
+# The language defines these members itself, so no /// comment can describe
+# them. The LSP catalog generator (src/compiler/codegen/builtins.py) reads this
+# file; a member declared in stdlib source is documented there instead, and
+# btrcdoc carries its text into src/devex/lsp/catalog/docs.toml.
+#
+# schema-version 1: one [[members]] table per member, with three strings.
+#   type  the builtin type, as the catalog names it
+#   name  the member
+#   doc   one sentence, shown in completion, hover and signature help
+#
+# The generator rejects an entry for a member that does not ask for its text
+# here (docs/design/doc-comments.md, "The LSP catalog").
+
+schema-version = 1
+
+[[members]]
+type = "Span"
+name = "length"
+doc = "Borrowed element count"
+
+[[members]]
+type = "Span"
+name = "isEmpty"
+doc = "Whether the borrowed extent is empty"
+
+[[members]]
+type = "Span"
+name = "isValid"
+doc = "Whether pointer and extent form a valid view"
+
+[[members]]
+type = "Span"
+name = "tryGet"
+doc = "Copy an in-range element without changing output on failure"
+
+[[members]]
+type = "Span"
+name = "trySet"
+doc = "Replace an in-range element"
