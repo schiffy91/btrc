@@ -2,10 +2,12 @@
 
 PLAN.md Stage 24 (``platforms-p1-hosted-abi-targets``), designed in
 docs/design/platform-target-contract.md §2.3. ``HostedPlatformExtractor``
-writes, for one ``targets.toml`` row, the ``[[platform_targets]]`` fragment
-that ``hosted_abi.toml`` schema 3 carries: the ``[platform]`` names of each of
-the five kinds that the row's C compile does **not** declare. The generator
-never runs this tool; its output is reviewed and copied into the spec.
+writes, for one ``targets.toml`` row, a complete ``[[platform_targets]]``
+fragment: the ``[platform]`` names of each of the five kinds that the row's C
+compile does **not** declare. The generator never runs this tool. Its output is
+reviewed and then merged by ``python3 -m src.compiler.codegen.main fold-platform
+--fragment FILE``, which factors the row into the spec's family tables
+(docs/design/hosted-abi-families.md).
 
 For one row the extractor builds a probe translation unit. The probe opens
 with the C emitter's prologue defines and includes the hosted prologue
@@ -930,7 +932,10 @@ class HostedPlatformExtractor:
 
     @staticmethod
     def fragment(extraction: PlatformExtraction, failures: tuple[str, ...] = ()) -> str:
-        """The ``[[platform_targets]]`` TOML table for one row, its notes as leading comments."""
+        """The complete ``[[platform_targets]]`` TOML table for one row, its notes as leading comments.
+
+        It names no family: ``fold-platform`` places the row in the spec's family tables.
+        """
         lines = [f"# {note}" for note in extraction.notes]
         lines += [f"# spot check failed: {failure}" for failure in failures]
         lines += ["[[platform_targets]]", f'target = "{extraction.label}"']

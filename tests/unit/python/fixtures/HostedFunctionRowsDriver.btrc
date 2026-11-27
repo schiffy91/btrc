@@ -1,0 +1,51 @@
+/* Prints every hosted function row the self-hosted compiler's generated
+ * tables hold (GeneratedHostedAbiData.functionNamed), one line per row with
+ * every column in order:
+ *
+ *   NAME ORIGIN RESULT KNOWN [PARAMETER;...] VARIADIC HAS_SEMANTIC SEMANTIC
+ *   RETURN_EFFECT ALIAS_PARAMETER (NULL_EFFECT) RAW (RETURN_DEALLOCATOR)
+ *   (ALIAS_SHAPE) (CONSUME_DEALLOCATOR) (NULL_DEALLOCATOR) REALTIME_EFFECT
+ *
+ * A type is BASE/POINTER_DEPTH/c-or-m<ARGUMENT,...>, a parameter is
+ * TYPE!EFFECT!CALLBACK_LIFETIME, and a flag is 1 or 0. */
+
+import Library.Core.Text.Strings;
+
+import ../../../../src/compiler/btrc/generated/hosted_abi/Tables.btrc;
+
+class HostedFunctionRowDump {
+	private GeneratedHostedAbiData data;
+
+	public HostedFunctionRowDump() { self.data = GeneratedHostedAbiData(); }
+
+	private string shape(GeneratedAbiTypeRow row) {
+		string text = f"{row.base}/{row.pointerDepth}/" + (row.isConst ? "c" : "m") + "<";
+		for argument in row.genericArgs { text = text + self.shape(argument) + ","; }
+		return text + ">";
+	}
+
+	private void dump(string name) {
+		GeneratedHostedFunctionRow? row = self.data.functionNamed(name);
+		if (row == null) { return; }
+		string parameters = "";
+		for parameter in row.parameters { parameters = parameters + self.shape(parameter.typeShape) + "!" + parameter.effect + "!" + parameter.callbackLifetime + ";"; }
+		string result = self.shape(row.result);
+		string semantic = self.shape(row.semanticResult);
+		string known = row.parametersKnown ? "1" : "0";
+		string variadic = row.variadic ? "1" : "0";
+		string hasSemantic = row.hasSemanticResult ? "1" : "0";
+		string raw = row.rawLifetime ? "1" : "0";
+		print(f"{row.name} {row.origin} {result} {known} [{parameters}] {variadic} {hasSemantic} {semantic} {row.returnEffect} {row.returnAliasParameter} ({row.returnAliasNullEffect}) {raw} ({row.returnDeallocator}) ({row.returnAliasShape}) ({row.consumeDeallocator}) ({row.returnAliasNullDeallocator}) {row.realtimeEffect}");
+	}
+
+	/* Every hosted function name is asked for; only the exact ones have a row. */
+	public void all() {
+		for name in self.data.functionNames() { self.dump(name); }
+	}
+}
+
+int main() {
+	HostedFunctionRowDump dump = HostedFunctionRowDump();
+	dump.all();
+	return 0;
+}

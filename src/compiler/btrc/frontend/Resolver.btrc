@@ -361,12 +361,24 @@ class FeConditionalEnvironment {
 		return FeConditionalEnvironment(plan.target.operatingSystem, plan.target.architecture, plan.target.environment, macroRules, data, defines);
 	}
 
+	/* Every hosted-ABI owned name: the hosted functions, macros, objects and
+	 * types. The spec spells the four namespaces and not their union
+	 * (hosted-abi-families.md); HostedAbiRepository.ownedNameSet takes the
+	 * same union for the compiler pipeline. */
+	class Map<string, bool> hostedOwnedNames(GeneratedHostedAbiData data) {
+		Map<string, bool> owned = {};
+		for name in data.functionNames() { owned.put(name, true); }
+		for name in data.macroNames() { owned.put(name, true); }
+		for name in data.objectNames() { owned.put(name, true); }
+		for name in data.typeNames() { owned.put(name, true); }
+		return owned;
+	}
+
 	/* The packages' target, else the host's, with the generated hosted-ABI
 	 * owned names; the compiler pipeline passes its repository's set instead. */
 	class FeConditionalEnvironment standard(GrammarInfo grammar, FeResolvedPackages? packages) {
 		GeneratedHostedAbiData data = GeneratedHostedAbiData();
-		Map<string, bool> hosted = {};
-		for name in data.ownedNames() { hosted.put(name, true); }
+		Map<string, bool> hosted = FeConditionalEnvironment.hostedOwnedNames(data);
 		SourceMacroRules rules = FeConditionalEnvironment.macroRulesFor(grammar.vocabulary, hosted, data);
 		if (packages != null) { return FeConditionalEnvironment.forPackages(packages, rules, data); }
 		FePackageTarget host = FePackageTarget.host();

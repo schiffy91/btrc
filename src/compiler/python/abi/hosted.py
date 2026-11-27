@@ -28,13 +28,13 @@ from .generated import (
     HOSTED_NATIVE_NAMES,
     HOSTED_NORETURN_FUNCTIONS,
     HOSTED_OBJECT_NAMES,
-    HOSTED_OWNED_NAMES,
+    HOSTED_PLATFORM_FAMILIES,
     HOSTED_PLATFORM_FUNCTION_NAMES,
     HOSTED_PLATFORM_MACRO_NAMES,
     HOSTED_PLATFORM_OBJECT_NAMES,
+    HOSTED_PLATFORM_TARGETS,
     HOSTED_PLATFORM_TYPE_NAMES,
     HOSTED_PLATFORM_TYPEDEF_NAMES,
-    HOSTED_PLATFORM_UNAVAILABLE,
     HOSTED_RUNTIME_ADOPTING_HELPERS,
     HOSTED_STDLIB_SOURCE_MARKER,
     HOSTED_TYPE_NAMES,
@@ -50,6 +50,9 @@ from .generated import (
 class HostedAbiRepository:
     """Own exact declarations, hosted namespaces, and all ABI queries."""
 
+    # The five kinds of [platform] name a target row can lack.
+    PLATFORM_KINDS = ("functions", "macros", "objects", "types", "typedefs")
+
     def __init__(self) -> None:
         functions = {row.name: HostedFunction.from_generated(row) for row in HOSTED_FUNCTION_ROWS}
         if len(functions) != len(HOSTED_FUNCTION_ROWS):
@@ -61,7 +64,8 @@ class HostedAbiRepository:
         self._types = frozenset(HOSTED_TYPE_NAMES)
         self._typedefs = frozenset(HOSTED_TYPEDEF_NAMES)
         self._arithmetic_types = frozenset(HOSTED_ARITHMETIC_TYPE_NAMES)
-        self._owned = frozenset(HOSTED_OWNED_NAMES)
+        # The spec spells the four namespaces and not their union (hosted-abi-families.md).
+        self._owned = self._function_names | self._macros | self._objects | self._types
         self._native = frozenset(HOSTED_NATIVE_NAMES)
         self._native_internal = frozenset(HOSTED_NATIVE_INTERNAL_NAMES)
         self._runtime_adopting = frozenset(HOSTED_RUNTIME_ADOPTING_HELPERS)
@@ -71,7 +75,8 @@ class HostedAbiRepository:
         self._platform_objects = frozenset(HOSTED_PLATFORM_OBJECT_NAMES)
         self._platform_types = frozenset(HOSTED_PLATFORM_TYPE_NAMES)
         self._platform_typedefs = frozenset(HOSTED_PLATFORM_TYPEDEF_NAMES)
-        self._platform_unavailable: dict[str, frozenset[str]] = {}
+        self._platform_unavailable: dict[str, Mapping[str, frozenset[str]]] = {}
+        self._platform_unavailable_names: dict[str, frozenset[str]] = {}
 
     @property
     def functions(self) -> Mapping[str, HostedFunction]:
@@ -139,6 +144,33 @@ class HostedAbiRepository:
     def platform_typedef_names(self) -> frozenset[str]:
         return self._platform_typedefs
 
+    def platform_unavailable(self, label: str) -> Mapping[str, frozenset[str]]:
+        """The ``[platform]`` names the row ``label`` does not declare, by kind.
+
+        The generated tables are factored by family (hosted-abi-families.md):
+        a row's names are its own plus those of its family, that family's
+        parent, and so on to a family without one. A label without a table (no
+        known target) has none.
+        """
+        expanded = self._platform_unavailable.get(label)
+        if expanded is None:
+            names: dict[str, frozenset[str]] = dict.fromkeys(self.PLATFORM_KINDS, frozenset())
+            row = HOSTED_PLATFORM_TARGETS.get(label)
+            if row is not None:
+                for kind in self.PLATFORM_KINDS:
+                    names[kind] |= getattr(row, kind)
+                family = row.family
+                while family is not None:
+                    shared = HOSTED_PLATFORM_FAMILIES.get(family)
+                    if shared is None:
+                        raise ValueError(f"generated hosted ABI names unknown platform family {family!r}")
+                    for kind in self.PLATFORM_KINDS:
+                        names[kind] |= getattr(shared, kind)
+                    family = shared.parent
+            expanded = MappingProxyType(names)
+            self._platform_unavailable[label] = expanded
+        return expanded
+
     def platform_unavailable_names(self, label: str) -> frozenset[str]:
         """Every ``[platform]`` name the row ``label`` does not declare, of any kind.
 
@@ -146,11 +178,10 @@ class HostedAbiRepository:
         §2.3), so a name is unavailable in every kind it has or in none; a
         label without a table (no known target) has none.
         """
-        names = self._platform_unavailable.get(label)
+        names = self._platform_unavailable_names.get(label)
         if names is None:
-            row = HOSTED_PLATFORM_UNAVAILABLE.get(label)
-            names = frozenset() if row is None else row.functions | row.macros | row.objects | row.types | row.typedefs
-            self._platform_unavailable[label] = names
+            names = frozenset().union(*self.platform_unavailable(label).values())
+            self._platform_unavailable_names[label] = names
         return names
 
     @property
