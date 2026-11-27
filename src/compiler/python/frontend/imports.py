@@ -19,7 +19,7 @@ from src.compiler.python.syntax.ast.generated import (
 from src.compiler.python.syntax.tokens import SourceSymbolDirective
 
 from ..abi.hosted import HOSTED_ABI
-from .native_imports import NativeHeaderSource
+from .native.models import NativeHeaderSource
 from .packages import IncludeResolutionError, PackageImportPolicy, ResolvedPackages
 from .sources import (
     CompilerStdlibSource,

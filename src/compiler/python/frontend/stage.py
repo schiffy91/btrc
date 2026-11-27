@@ -13,7 +13,7 @@ from ..lexer.lexer import Lexer
 from ..parser.parser import Parser
 from ..syntax.tokens import SourceSymbolDirective, Token
 from .imports import FrontendVisibilityError, ImportResolver, ImportVisibilityChecker
-from .native_imports import NativeHeaderSource
+from .native.models import NativeHeaderSource
 from .packages import PackageUniverse
 from .sources import (
     CompilerStdlibSource,

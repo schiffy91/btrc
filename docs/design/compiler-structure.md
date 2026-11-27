@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 96 production Python compiler files and 104
+normative inventory is exactly 106 production Python compiler files and 112
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -105,7 +105,7 @@ namespaces.
 
 ## Exact Python destination
 
-The Python compiler contains exactly 96 production `.py` files:
+The Python compiler contains exactly 106 production `.py` files:
 
 ```text
 src/compiler/python/
@@ -147,8 +147,20 @@ src/compiler/python/
     sources.py                    # SourceResolver/dependency graph; per-file #if conditioning (SourceConditionals)
     imports.py                    # ImportResolver/visibility
     packages.py                   # PackageUniverse/GitDependencyCache
-    native_imports.py             # NativeHeaderCodec: checked Clang semantic input
+    native_imports.py             # NativeDeclarationImporter (reads headers, dispatches), NativeHeaderCodec
     symbol_index.py               # StdlibSymbolIndex: generated root-stdlib owners
+
+    native/
+      __init__.py
+      models.py                   # value types the import owners produce (call contracts, projections)
+      state.py                    # NativeBindingState: binding-scoped facts every owner shares
+      types.py                    # NativeTypeImporter: type projection and the declaration table
+      callbacks.py                # NativeCallbackImporter: callback parameters of functions and methods
+      c.py                        # CNativeImporter: C declarations, resources, tables; declaration dispatch
+      com.py                      # ComNativeImporter
+      cpp.py                      # CppNativeImporter
+      java.py                     # JavaNativeImporter
+      objc.py                     # ObjcNativeImporter
 
   analyzer/
     __init__.py
@@ -250,7 +262,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 104 `.btrc` files: 101
+The self-hosted compiler contains exactly 112 `.btrc` files: 109
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -301,13 +313,23 @@ src/compiler/btrc/
     Stage.btrc                    # public package manifest
     Models.btrc                   # source/dependency value types
     Packages.btrc                 # recursive packages, locks, native plans
-    NativeImports.btrc            # FeNativeHeaderCodec: checked Clang semantic input
+    NativeImports.btrc            # FeNativeDeclarationImporter (reads headers, dispatches), FeNativeHeaderCodec
     NativeHeaderProcess.btrc      # bounded Unix execution of the SDK reader
     SourceIo.btrc                # bounded UTF-8 filesystem owner
     Stdlib.btrc                   # FeStdlibRepository
     Resolver.btrc                 # FeFrontendResolver; per-file #if conditioning (FeSourceConditionals)
     Visibility.btrc               # ImportVisibilityChecker
     Timing.btrc                   # opt-in compiler phase timings
+
+    native/
+      State.btrc                  # NativeBindingState: binding-scoped facts every owner shares
+      Types.btrc                  # NativeTypeImporter: type projection and the declaration table
+      Callbacks.btrc              # NativeCallbackImporter: callback parameters of functions and methods
+      C.btrc                      # CNativeImporter: C declarations, resources, tables; declaration dispatch
+      Com.btrc                    # ComNativeImporter
+      Cpp.btrc                    # CppNativeImporter
+      Java.btrc                   # JavaNativeImporter
+      Objc.btrc                   # ObjcNativeImporter
 
   parser/
     Stage.btrc                    # public package manifest
@@ -449,13 +471,67 @@ only. The self-hosted native owners append includes through
 `IRModule.appendPreprocessorDecl` and static functions through
 `CTypeLowerer.appendFunction`, which the declaration owner uses too.
 
-The frontend importers (`NativeDeclarationImporter`,
-`FeNativeDeclarationImporter`) are not split by language. Each is one
-recursive owner over binding-scoped state that every language's methods read
-and write: the C and Objective-C type importers call each other, C++ reuses
-the Objective-C scalar mapping, and one callback projector handles function
-pointers and blocks in the same method body. A language split there needs a
-shared state object and a base type importer first; it is not code motion.
+## Native declaration import
+
+Both compilers import native declarations in `frontend/native/` under the same
+class names (snake_case modules in Python, PascalCase files in btrc). A method
+that exists in both compilers has the same owner in both:
+
+| Owner | Owns | Retains |
+| --- | --- | --- |
+| `NativeBindingState` | The facts one resolution accumulates: the declaration table, layouts, interfaces, and the per-binding manifest facts the owners consume | nothing |
+| `NativeTypeImporter` | Type projection for every language (C types, records, enums, call types, the Objective-C object types a record or callback carries), type and declaration identity, the declaration table (`add`, `coalesce`), realtime and resource type checks | state |
+| `NativeCallbackImporter` | The callback parameters of a function or method: C function pointers, Objective-C blocks, delegates, actions, control actions and instantiated classes | state, types |
+| `ComNativeImporter` | COM interfaces, method statuses, copied outputs, sinks | state, types |
+| `CppNativeImporter` | C++ bindings: constants, class owners, value records | state, types |
+| `JavaNativeImporter` | Java classes, members, arrays, weak references, native registrations | state, types |
+| `ObjcNativeImporter` | Objective-C methods, protocols, error outputs, instantiated subclasses, interface merging, selector storage | state, types, callbacks |
+| `CNativeImporter` | C functions, globals, constants, records, resources, callback and dispatch tables, record inputs, outputs and snapshots; the per-declaration dispatch | state, types, callbacks, COM, Objective-C |
+
+`NativeDeclarationImporter` (Python) and `FeNativeDeclarationImporter`
+(self-hosted) stay in `frontend/native_imports.py` and
+`frontend/NativeImports.btrc`. Each builds the owners, reads the headers and
+the Java classes (reader arguments, sessions, the C++ toolchain includes, the
+cache identity), sets each binding's facts, calls the owners in order and
+checks that every manifest fact was consumed. Neither owns a projection.
+
+The old importer was one recursive owner. Four decisions make the split
+acyclic:
+
+- Every method read and wrote the same binding facts, so they live in one
+  `NativeBindingState` that each owner retains. It has no behavior beyond the
+  self-hosted `fail`, which prefixes a diagnostic with the binding's module.
+  Reader plumbing is not binding state and stays on the importer.
+- `type` reaches `record`, a record in an Objective-C header projects its
+  fields through the Objective-C value mapping, and that mapping calls `type`
+  again. The cycle is type projection, so all of it lives in
+  `NativeTypeImporter`, together with the Objective-C object type and class
+  registration that callback signatures need.
+- C++ and C callbacks used the Objective-C scalar mapping. It projects any
+  scalar ABI value, so it is `abi_scalar`/`abiScalar` in the type owner. No
+  other method changes its name, except that a method another owner calls is
+  public: `private` becomes `public` in btrc, and Python drops the leading
+  underscore (`_import` becomes `import_declaration`, the self-hosted name).
+- One method projects the callback parameters of a C function and of an
+  Objective-C method, and it calls the delegate, action and instantiated-class
+  projections. In the C owner it would make the Objective-C owner call upward.
+  In the Objective-C owner it would give that owner the C function-pointer and
+  unregister checks. A binding names all of these in one `callbacks` table, so
+  they share one owner, `NativeCallbackImporter`, below both languages.
+
+The C owner sits above COM and Objective-C for the same reason as in lowering:
+`import_declaration`/`importDeclaration` dispatches a selected declaration to
+the Objective-C owner, and the C dispatch tables and owned outputs use the COM
+status checks. Dispatch tables and COM share `dispatch_receiver` and
+`owned_output_class`, which therefore live in the type owner.
+
+The Python value types (`NativeCallContract`, `NativeHeaderSource`, the
+projection records, `NativeImportError`) moved to `frontend/native/models.py`
+so the owners and `native_imports.py` can both import them. The self-hosted
+value types were already in `frontend/Models.btrc`. Python's
+`_import_java_bindings` and the self-hosted `prepareJavaBinding` and
+`completeJavaBindings` read the Java classes and call the Java owner, so they
+stay on the importer with the other readers.
 
 Self-host directories improve ownership and navigation but do not create a
 language namespace. Public class names therefore remain globally unique, and
@@ -761,3 +837,9 @@ publishes through `IArtifactPublisher`, which `BtrccArtifactPublisher` in the
 CLI owner file satisfies with the existing regular-file transaction. The
 process composition root injects the repository, stamped with the compiler
 build identity the module cache already shares between the two compilers.
+
+Checkpoint 2 also split the native declaration importers into
+`frontend/native/` ("Native declaration import" above): ten Python files and
+eight `.btrc` files, taking the inventories to 106 and 112. Method bodies
+moved unchanged apart from receivers, state access and the `abi_scalar`
+rename.

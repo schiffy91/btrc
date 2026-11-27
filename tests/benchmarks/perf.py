@@ -774,6 +774,7 @@ COMPILER_ROOT = REPO / "src" / "compiler" / "python"
 # wins. A path ending in "/" names a package; any other names one file.
 OWNER_RULES: tuple[tuple[str, str, re.Pattern[str] | None], ...] = (
     ("native-plan", "frontend/native_imports.py", None),
+    ("native-plan", "frontend/native/", None),
     ("native-plan", "frontend/packages.py", re.compile(r"^Native")),
     ("frontend", "lexer/", None),
     ("frontend", "parser/", None),

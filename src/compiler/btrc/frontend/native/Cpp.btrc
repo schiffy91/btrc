@@ -1,0 +1,280 @@
+/* C++ declaration import owner. */
+
+import Library.Core.Text.Strings;
+
+import ../../generated/native_abi/Models.btrc;
+import ../../generated/ast/Node.btrc;
+import ../Models.btrc;
+import ../Packages.btrc;
+import ./State.btrc;
+import ./Types.btrc;
+
+/* Imports C++ bindings: constants, class owners and value records. */
+class CppNativeImporter {
+	private NativeBindingState state;
+	private NativeTypeImporter types;
+
+	public CppNativeImporter(NativeBindingState state, NativeTypeImporter types) {
+		self.state = state;
+		self.types = types;
+	}
+
+	/* C++ bindings publish opaque owners, owner-bound views and scoped constants only. */
+	public void importCxxBinding(FeNativeBinding binding, NativeNode header) {
+		if (binding.callbacks.length > 0 || binding.recordSnapshots.length > 0 || binding.stringViews.length > 0 || binding.variadicCalls.length > 0) { self.state.fail("C++ bindings support resources, initializers, copied strings and constants"); }
+		self.prepareCxxResources(binding, header);
+		for declaration in header.exports {
+			if (declaration.kind == NNK_NATIVE_CONSTANT) { self.importCxxConstant(declaration); }
+			else if (declaration.kind != NNK_NATIVE_CXX_CLASS && declaration.kind != NNK_NATIVE_CXX_METHOD && declaration.kind != NNK_NATIVE_RECORD_DECLARATION) { self.state.fail("C++ header declarations require opaque class, method or constant lowering"); }
+		}
+		if (self.state.borrows.length > 0) {
+			Vector<string> paths = [];
+			for path in self.state.borrows.keys() { paths.push(path); }
+			paths.sortBy((string left, string right) => Strings.lessThan(left, right));
+			self.state.fail(f"read-only-borrows names unknown method parameter: {paths.get(0)}");
+		}
+	}
+
+	/* A scoped C++ constant is visible under its `::`-joined identifier with its underlying scalar type. */
+	private void importCxxConstant(NativeNode declaration) {
+		string name = declaration.name.replace("::", "_");
+		for existing in self.state.declarations {
+			Node prior = existing.declaration;
+			string priorName = prior.kind == NK_TYPEDEF_DECL ? prior.alias : prior.name;
+			if (priorName == name) { self.state.fail(f"C++ constant {declaration.name} projects to an occupied name '{name}'"); }
+		}
+		for existing in self.state.inputClasses { if (existing.declaration.name == name) { self.state.fail(f"C++ constant {declaration.name} projects to an occupied name '{name}'"); } }
+		Node imported = self.types.node(NK_VAR_DECL_STMT);
+		imported.name = name;
+		imported.type = self.types.abiScalar(declaration.valueType);
+		imported.type.isConst = true;
+		NativeNode native = declaration.valueType;
+		while (native.kind == NNK_NATIVE_ALIAS || native.kind == NNK_NATIVE_QUALIFIED_TYPE || native.kind == NNK_NATIVE_ENUM_TYPE) { native = native.underlying; }
+		imported.initializer = self.types.integer(declaration.decimalValue, native.kind == NNK_NATIVE_BUILTIN && native.signedness == "unsigned" ? "U" : "");
+		self.types.add(name, imported, "c++-constant:" + declaration.name + ":" + declaration.decimalValue, "", true);
+	}
+
+	/* Authenticate opaque C++ owners before projecting any callable surface. Published document
+	 * owners have no mutation entry point. Value views carry their originating owner, rather than
+	 * acquiring a new native lifetime or deriving ownership from the immediately preceding view. */
+	private void prepareCxxResources(FeNativeBinding binding, NativeNode header) {
+		Map<string, NativeNode> exports = {};
+		for declaration in header.exports { exports.put(declaration.name, declaration); }
+		Map<string, FeNativeResourceBinding> classes = {};
+		self.state.layouts = {};
+		for layout in header.records { self.state.layouts.put(layout.identity, layout); }
+		/* Map iteration is unordered; both compilers publish resources, factories and copies by name. */
+		Vector<string> resourceNames = [];
+		for name in binding.resources.keys() { resourceNames.push(name); }
+		resourceNames.sortBy((string left, string right) => Strings.lessThan(left, right));
+		Vector<string> factoryNames = [];
+		for key in binding.initializers.keys() { factoryNames.push(key); }
+		factoryNames.sortBy((string left, string right) => Strings.lessThan(left, right));
+		for name in resourceNames {
+			var resource = binding.resources.get(name);
+			if (!exports.has(name)) { self.state.fail(f"C++ resource {name}: expected a complete selected SDK class"); }
+			NativeNode declaration = exports.get(name);
+			if (declaration.kind != NNK_NATIVE_CXX_CLASS || !declaration.recordType.complete) { self.state.fail(f"C++ resource {name}: expected a complete selected SDK class"); }
+			if (!declaration.publicDestructor) { self.state.fail(f"C++ resource {name}: a public nondeleted destructor is required"); }
+			if (resource.ownership == "unique") {
+				if (!declaration.defaultConstructor) { self.state.fail("C++ unique resource requires an available public default constructor"); }
+				if (resource.constructor != "default" || resource.releaseFunction != "delete") { self.state.fail("C++ unique resource requires checked default/delete lifetime"); }
+			} else if (resource.ownership == "owner-bound-value") {
+				if (!declaration.triviallyCopyable || !declaration.triviallyDestructible) { self.state.fail("C++ owner-bound values require trivial copy and destruction"); }
+				if (!binding.resources.has(resource.owner) || binding.resources.get(resource.owner).ownership != "unique") { self.state.fail("C++ value requires a selected unique originating owner"); }
+			} else { self.state.fail("unsupported C++ resource lifetime"); }
+			if (classes.has(declaration.recordType.identity)) { self.state.fail("one SDK C++ class cannot declare multiple managed resources"); }
+			classes.put(declaration.recordType.identity, resource);
+			Node imported = self.types.node(NK_CLASS_DECL);
+			imported.name = resource.alias;
+			imported.isAbstract = true;
+			if (resource.ownership == "unique") {
+				for methodName in ["close", "isOpen"] {
+					Node method = self.types.node(NK_METHOD_DECL);
+					method.name = methodName;
+					method.access = "public";
+					method.returnType = self.types.node(NK_TYPE_EXPR);
+					method.returnType.base = methodName == "close" ? "void" : "bool";
+					imported.membersMut().push(method);
+				}
+			}
+			self.types.add(resource.alias, imported, "c++-resource:" + name + ":" + resource.identity(), "void*", false, null, resource);
+		}
+		Vector<string> selectedNames = [];
+		Map<string, FeNativeResourceBinding> selected = {};
+		for name in resourceNames {
+			for method in binding.resources.get(name).methods {
+				string key = name + "::" + method;
+				if (!selected.has(key)) { selectedNames.push(key); }
+				selected.put(key, binding.resources.get(name));
+			}
+		}
+		for key in factoryNames {
+			if (!selected.has(key)) { selectedNames.push(key); }
+			selected.put(key, binding.resources.get(binding.initializers.get(key).resource));
+		}
+		Map<string, FeNativeCopiedResultBinding> copies = {};
+		for key in binding.copiedResults.keys() { copies.put(key, binding.copiedResults.get(key)); }
+		for name in selectedNames {
+			var resource = selected.get(name);
+			if (!exports.has(name)) { self.state.fail(f"C++ method {name}: expected its selected SDK receiver"); }
+			NativeNode method = exports.get(name);
+			if (method.kind != NNK_NATIVE_CXX_METHOD || method.receiver != resource.name) { self.state.fail(f"C++ method {name}: expected its selected SDK receiver"); }
+			FeNativeInitializerBinding? factory = binding.initializers.has(name) ? binding.initializers.get(name) : null;
+			bool consuming = false;
+			for item in method.parameterSemantics { if (item.cfConsumed || item.nsConsumed) { consuming = true; } }
+			if (method.signature.variadic || consuming) { self.state.fail("C++ methods require fixed, non-consuming SDK parameters"); }
+			if (factory == null && !method.constMethod) { self.state.fail("published C++ owners and views expose only const traversal methods"); }
+			var root = resource.ownership == "unique" ? resource : binding.resources.get(resource.owner);
+			Vector<Node> parameters = [];
+			Vector<bool> borrows = [];
+			Vector<string> names = self.types.parameterNames(method);
+			string bareName = name.endsWith("()") ? name.substring(0, name.length - 2) : name;
+			for index in range(method.signature.parameters.length) {
+				NativeNode native = method.signature.parameters.get(index);
+				string path = bareName + "." + names.get(index);
+				NativeNode pointer = self.types.unqualifiedNative(native);
+				Node projected = self.types.node(NK_TYPE_EXPR);
+				if (pointer.kind == NNK_NATIVE_POINTER) {
+					NativeNode pointee = self.types.unqualifiedNative(pointer.pointee);
+					if (!self.types.nativeIsConst(pointer.pointee) || pointee.kind != NNK_NATIVE_BUILTIN || !["void", "char", "unsigned char"].contains(pointee.name) || !binding.readOnlyBorrows.contains(path)) { self.state.fail("C++ pointer inputs require explicit read-only byte borrows"); }
+					projected.base = pointee.name;
+					projected.pointerDepth = 1;
+					projected.isConst = true;
+					self.state.borrows.remove(path);
+					borrows.push(true);
+				} else {
+					projected = self.types.abiScalar(native);
+					projected.isConst = false;
+					borrows.push(false);
+				}
+				Node parameter = self.types.node(NK_PARAM);
+				parameter.name = names.get(index);
+				parameter.type = projected;
+				parameters.push(parameter);
+			}
+			NativeNode nativeResult = self.types.unqualifiedNative(method.signature.returnType);
+			FeNativeRecordInput? record = null;
+			string resultResource = "";
+			FeNativeCopiedResult? copied = null;
+			Node returnType = self.types.node(NK_TYPE_EXPR);
+			if (factory != null) {
+				if (resource.ownership != "unique" || method.constMethod) { self.state.fail("C++ factory requires its private mutable document receiver"); }
+				FeNativeRecordInput resultRecord = self.cxxResultRecord(nativeResult, binding, exports, factory.result + "Status");
+				record = resultRecord;
+				NativeNode statusNative = method.signature.returnType;
+				bool statusFound = false;
+				for field in self.state.layouts.get(nativeResult.identity).fields { if (!statusFound && field.name == factory.statusField) { statusNative = field.fieldType; statusFound = true; } }
+				if (!statusFound || !exports.has(factory.success)) { self.state.fail("C++ initializer success must belong to exactly the SDK status field enum"); }
+				NativeNode statusEnum = self.types.unqualifiedNative(statusNative);
+				NativeNode success = exports.get(factory.success);
+				if (statusEnum.kind != NNK_NATIVE_ENUM_TYPE || success.kind != NNK_NATIVE_CONSTANT || success.enumIdentity != statusEnum.identity) { self.state.fail("C++ initializer success must belong to exactly the SDK status field enum"); }
+				returnType.base = factory.result;
+				Vector<FeNativeRecordInputField> fields = [];
+				Node calledType = self.types.node(NK_TYPE_EXPR);
+				calledType.base = "bool";
+				fields.push(FeNativeRecordInputField("called", calledType));
+				Node statusType = self.types.node(NK_TYPE_EXPR);
+				statusType.base = resultRecord.name;
+				fields.push(FeNativeRecordInputField("status", statusType));
+				Node valueType = self.types.node(NK_TYPE_EXPR);
+				valueType.base = resource.alias;
+				valueType.isNullable = true;
+				valueType.pointerDepth = 1;
+				fields.push(FeNativeRecordInputField("value", valueType));
+				self.cxxValueClass(factory.result, fields);
+			} else if (nativeResult.kind == NNK_NATIVE_RECORD_TYPE) {
+				if (!classes.has(nativeResult.identity)) { self.state.fail("C++ returned views must retain exactly the same originating owner"); }
+				var target = classes.get(nativeResult.identity);
+				if (target.ownership != "owner-bound-value" || target.owner != root.name) { self.state.fail("C++ returned views must retain exactly the same originating owner"); }
+				resultResource = target.alias;
+				returnType.base = target.alias;
+			} else if (nativeResult.kind == NNK_NATIVE_POINTER) {
+				NativeNode pointee = self.types.unqualifiedNative(nativeResult.pointee);
+				bool copyable = false;
+				if (copies.has(bareName)) {
+					var copy = copies.get(bareName);
+					copyable = copy.kind == "string" && copy.owner == "self";
+					copies.remove(bareName);
+				}
+				if (!copyable || !self.types.nativeIsConst(nativeResult.pointee) || pointee.kind != NNK_NATIVE_BUILTIN || pointee.name != "char") { self.state.fail("C++ pointer results require checked receiver-owned string copying"); }
+				Vector<int> noLengthArguments = [];
+				copied = FeNativeCopiedResult("string", -1, "", noLengthArguments);
+				returnType.base = "string";
+				returnType.isNullable = true;
+				returnType.pointerDepth = 1;
+			} else {
+				returnType = self.types.abiScalar(method.signature.returnType);
+				returnType.isConst = false;
+			}
+			var projection = FeNativeCxxProjection(method, resource.alias, root.alias);
+			projection.resultRecord = record;
+			if (factory != null) {
+				projection.factoryResult = factory.result;
+				projection.success = factory.success;
+				projection.statusField = factory.statusField;
+			}
+			var contract = FeNativeCallContract();
+			contract.readOnlyBorrows = borrows;
+			contract.resourceResult = resultResource;
+			contract.copiedResult = copied;
+			contract.cxxMethod = projection;
+			var owner = self.types.resourceDeclaration(resource.alias);
+			if (owner.methods.has(method.methodName)) { self.state.fail("ambiguous C++ method source projection"); }
+			owner.methods.put(method.methodName, contract);
+			Node member = self.types.node(NK_METHOD_DECL);
+			member.access = factory != null ? "class" : "public";
+			member.name = method.methodName;
+			member.returnType = returnType;
+			member.paramsStorage = parameters;
+			owner.declaration.membersMut().push(member);
+		}
+		if (copies.length > 0) { self.state.fail("C++ copied-results names a method without a copied pointer result"); }
+	}
+
+	private void cxxValueClass(string name, Vector<FeNativeRecordInputField> fields) {
+		for existing in self.state.declarations {
+			Node prior = existing.declaration;
+			string priorName = prior.kind == NK_TYPEDEF_DECL ? prior.alias : prior.name;
+			if (priorName == name) { self.state.fail(f"conflicting C++ copied result class '{name}'"); }
+		}
+		for existing in self.state.inputClasses { if (existing.declaration.name == name) { self.state.fail(f"conflicting C++ copied result class '{name}'"); } }
+		Node owner = self.types.node(NK_CLASS_DECL);
+		owner.name = name;
+		owner.sourceFile = self.state.module;
+		for field in fields {
+			Node member = self.types.node(NK_FIELD_DECL);
+			member.access = "public";
+			member.name = field.name;
+			member.type = field.valueType;
+			owner.membersMut().push(member);
+		}
+		var generated = FeNativeImportedDeclaration(owner, self.state.module, self.state.header);
+		generated.generatedInput = true;
+		self.state.inputClasses.push(generated);
+	}
+
+	private FeNativeRecordInput cxxResultRecord(NativeNode native, FeNativeBinding binding, Map<string, NativeNode> exports, string name) {
+		if (native.kind != NNK_NATIVE_RECORD_TYPE || native.opaque || !self.state.layouts.has(native.identity)) { self.state.fail("C++ factory result requires an explicitly selected scalar SDK record"); }
+		NativeNode selected = native;
+		bool selectedFound = false;
+		for item in binding.ownedRecords {
+			if (selectedFound || !exports.has(item)) { continue; }
+			NativeNode candidate = exports.get(item);
+			if (candidate.kind == NNK_NATIVE_CXX_CLASS && candidate.recordType.identity == native.identity) { selected = candidate; selectedFound = true; }
+		}
+		if (!selectedFound || !selected.triviallyCopyable || !selected.triviallyDestructible) { self.state.fail("C++ factory result requires a trivial selected scalar SDK record"); }
+		NativeNode layout = self.state.layouts.get(native.identity);
+		if (layout.fields.length == 0) { self.state.fail("C++ factory result requires nonempty public scalar fields"); }
+		Vector<FeNativeRecordInputField> fields = [];
+		for field in layout.fields {
+			Node valueType = self.types.abiScalar(field.fieldType);
+			valueType.isConst = false;
+			fields.push(FeNativeRecordInputField(field.name, valueType));
+		}
+		self.cxxValueClass(name, fields);
+		var result = FeNativeRecordInput(name, selected.name, true);
+		result.fields = fields;
+		return result;
+	}
+}

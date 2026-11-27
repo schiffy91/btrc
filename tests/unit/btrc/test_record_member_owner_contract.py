@@ -57,9 +57,9 @@ BTRC_ALLOWED = {
     "parser/Parser.btrc::parseAnonymousMember": (1, "the parser builds an anonymous record's member list"),
     "parser/Parser.btrc::parseStructDeclsInto": (1, "the parser builds the member list"),
     "parser/Parser.btrc::parseTypedefRecordInto": (1, "the parser builds a typedef record's member list"),
-    "frontend/NativeImports.btrc::record": (2, NATIVE_FRONTEND),
-    "frontend/NativeImports.btrc::coalesce": (6, NATIVE_FRONTEND),
-    "frontend/NativeImports.btrc::recordInput": (1, NATIVE_FRONTEND),
+    "frontend/native/Types.btrc::record": (2, NATIVE_FRONTEND),
+    "frontend/native/Types.btrc::coalesce": (6, NATIVE_FRONTEND),
+    "frontend/native/C.btrc::recordInput": (1, NATIVE_FRONTEND),
 }
 
 NATIVE_CONTRACT = "a native call-contract record (record_types, result_record), not a StructDecl"
@@ -85,74 +85,74 @@ PYTHON_ALLOWED = {
     "src/compiler/python/analyzer/types.py::TypeSystem.record_declarators": (1, OWNER),
     "src/compiler/python/analyzer/types.py::TypeSystem.record_members": (1, OWNER),
     "src/compiler/python/application/modules.py::SharedDeclarations._provided": (1, RICH_ENUM_IR),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._coalesce": (6, NATIVE_FRONTEND),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._cxx_result_record": (
+    "src/compiler/python/frontend/native/types.py::NativeTypeImporter.coalesce": (6, NATIVE_FRONTEND),
+    "src/compiler/python/frontend/native/cpp.py::CppNativeImporter._cxx_result_record": (
         2,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._layout_identity": (1, NATIVE_FRONTEND),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._objective_c_value": (
+    "src/compiler/python/frontend/native/types.py::NativeTypeImporter.layout_identity": (1, NATIVE_FRONTEND),
+    "src/compiler/python/frontend/native/types.py::NativeTypeImporter._objective_c_value": (
         1,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._prepare_cxx_resources": (
+    "src/compiler/python/frontend/native/cpp.py::CppNativeImporter._prepare_cxx_resources": (
         1,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._prepare_record_fields": (
+    "src/compiler/python/frontend/native/c.py::CNativeImporter.prepare_record_fields": (
         1,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._prepare_string_views": (
+    "src/compiler/python/frontend/native/c.py::CNativeImporter.prepare_string_views": (
         3,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._project_callback_tables": (
+    "src/compiler/python/frontend/native/c.py::CNativeImporter.project_callback_tables": (
         2,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._project_callbacks": (
+    "src/compiler/python/frontend/native/callbacks.py::NativeCallbackImporter.project_callbacks": (
         1,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._project_dispatch_tables": (
+    "src/compiler/python/frontend/native/c.py::CNativeImporter.project_dispatch_tables": (
         2,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._project_com_interfaces": (
+    "src/compiler/python/frontend/native/com.py::ComNativeImporter.project_com_interfaces": (
         2,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._project_realtime_callbacks": (
+    "src/compiler/python/frontend/native/c.py::CNativeImporter.project_realtime_callbacks": (
         1,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._project_record_inputs": (
+    "src/compiler/python/frontend/native/c.py::CNativeImporter.project_record_inputs": (
         2,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._project_record_outputs": (
+    "src/compiler/python/frontend/native/c.py::CNativeImporter._project_record_outputs": (
         3,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._project_record_snapshots": (
+    "src/compiler/python/frontend/native/c.py::CNativeImporter.project_record_snapshots": (
         2,
         NATIVE_FRONTEND,
     ),
     "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._reader_arguments": (1, NATIVE_FRONTEND),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._realtime_pod": (1, NATIVE_FRONTEND),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._record": (3, NATIVE_FRONTEND),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._record_contains_resources": (
+    "src/compiler/python/frontend/native/types.py::NativeTypeImporter._realtime_pod": (1, NATIVE_FRONTEND),
+    "src/compiler/python/frontend/native/types.py::NativeTypeImporter._record": (3, NATIVE_FRONTEND),
+    "src/compiler/python/frontend/native/c.py::CNativeImporter._record_contains_resources": (
         1,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._record_input": (5, NATIVE_FRONTEND),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._require_completion_value": (
+    "src/compiler/python/frontend/native/c.py::CNativeImporter._record_input": (5, NATIVE_FRONTEND),
+    "src/compiler/python/frontend/native/callbacks.py::NativeCallbackImporter._require_completion_value": (
         2,
         NATIVE_FRONTEND,
     ),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._snapshot_path": (1, NATIVE_FRONTEND),
-    "src/compiler/python/frontend/native_imports.py::NativeDeclarationImporter._transparent_union_member": (
+    "src/compiler/python/frontend/native/c.py::CNativeImporter._snapshot_path": (1, NATIVE_FRONTEND),
+    "src/compiler/python/frontend/native/c.py::CNativeImporter._transparent_union_member": (
         1,
         NATIVE_FRONTEND,
     ),

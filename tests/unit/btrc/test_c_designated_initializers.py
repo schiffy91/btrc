@@ -313,7 +313,7 @@ def test_reference_list_expressions_are_not_designations(initializer):
 @pytest.mark.parametrize(("initializer", "allowed"), [("{.x = 7}", True), ("{7}", False)])
 def test_reference_native_public_designator_with_private_fields(initializer, allowed):
     from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
-    from src.compiler.python.frontend.native_imports import NativeHeaderSource
+    from src.compiler.python.frontend.native.models import NativeHeaderSource
     from src.compiler.python.lexer.lexer import Lexer
     from src.compiler.python.parser.parser import Parser
 

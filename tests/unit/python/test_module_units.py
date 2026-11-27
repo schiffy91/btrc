@@ -30,7 +30,7 @@ from src.compiler.python.application.modules import (
 )
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.artifacts.cache import CompilerCache
-from src.compiler.python.frontend.native_imports import NativeGeneratedSource, NativeHeaderSource
+from src.compiler.python.frontend.native.models import NativeGeneratedSource, NativeHeaderSource
 from src.compiler.python.frontend.sources import CompilationGroups, SourceDependencyGraph
 from src.compiler.python.ir.lowering.exceptions import (
     ExceptionLowerer,

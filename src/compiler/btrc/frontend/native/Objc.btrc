@@ -1,0 +1,387 @@
+/* Objective-C declaration import owner. */
+
+import Library.Core.Text.Strings;
+
+import ../../generated/native_abi/Models.btrc;
+import ../../generated/ast/Node.btrc;
+import ../Models.btrc;
+import ./State.btrc;
+import ./Types.btrc;
+import ./Callbacks.btrc;
+
+/* Imports Objective-C methods, protocols, error outputs and instantiated
+ * subclasses. */
+class ObjcNativeImporter {
+	private NativeBindingState state;
+	private NativeTypeImporter types;
+	private NativeCallbackImporter callbackImporter;
+
+	public ObjcNativeImporter(NativeBindingState state, NativeTypeImporter types, NativeCallbackImporter callbackImporter) {
+		self.state = state;
+		self.types = types;
+		self.callbackImporter = callbackImporter;
+	}
+
+	/* A C entry naming an SDK-instantiated adapter class, such as
+	 * UIApplicationMain. The class-name parameter becomes the receiver
+	 * interface; the call runs in the Objective-C adapter unit, where the
+	 * generated class is named. Other arguments are C scalars and pointers or
+	 * borrowed Objective-C objects, and the result is a scalar or void. */
+	public void importInstantiatedEntry(NativeNode declaration) {
+		NativeNode signature = declaration.signature;
+		self.types.requireQualifiedConvention(signature);
+		bool consuming = false;
+		for semantics in declaration.parameterSemantics { if (semantics.cfConsumed || semantics.nsConsumed) { consuming = true; } }
+		if (signature.variadic || declaration.returnedOwnership != "unspecified" || consuming) { self.state.fail("instantiated entry functions require a non-variadic, non-consuming signature"); }
+		var contract = FeNativeCallContract();
+		contract.callbacks = self.callbackImporter.projectCallbacks(declaration);
+		if (contract.callbacks.length != 1 || contract.callbacks.get(0).instantiatedScope.isEmpty()) { self.state.fail("an instantiated entry function takes exactly one instantiated adapter"); }
+		FeNativeCallbackProjection callback = contract.callbacks.get(0);
+		Vector<string> parameterNames = self.types.parameterNames(declaration);
+		Node imported = self.types.node(NK_FUNCTION_DECL);
+		imported.name = declaration.name;
+		for index in range(signature.parameters.length) {
+			Node parameter = self.types.node(NK_PARAM);
+			parameter.name = parameterNames.get(index);
+			NativeNode native = signature.parameters.get(index);
+			if (index == callback.parameterIndex) {
+				parameter.type = self.types.node(NK_TYPE_EXPR);
+				parameter.type.base = callback.interfaceName;
+				contract.nonnullParameters.push(true);
+			} else {
+				parameter.type = self.types.unqualifiedNative(native).kind == NNK_NATIVE_OBJECTIVE_C_OBJECT ? self.types.objectiveCType(native, true) : self.types.callType(native, true);
+				contract.nonnullParameters.push(self.types.callNullability(native) == "nonnull");
+			}
+			contract.readOnlyBorrows.push(false);
+			contract.resourceParameters.push("");
+			imported.paramsMut().push(parameter);
+		}
+		NativeNode result = self.types.unqualifiedNative(signature.returnType);
+		if (result.kind == NNK_NATIVE_OBJECTIVE_C_OBJECT || result.kind == NNK_NATIVE_POINTER) { self.state.fail("instantiated entry functions require a scalar or void result"); }
+		imported.returnType = self.types.callType(signature.returnType);
+		self.types.add(declaration.name, imported, self.types.declarationIdentity(declaration), "", false, contract, null, false);
+	}
+
+	/* The handle of an Objective-C protocol P: a managed object that conforms
+	 * to P. Its methods are the protocol's selected instance requirements. It
+	 * converts to id unchecked, and `(P?)value` asks conformsToProtocol: (M3,
+	 * native-interop-ownership.md section 2.2). The generated unit spells it
+	 * id<P>. */
+	private FeNativeImportedDeclaration objectiveCProtocol(string name) {
+		string key = self.state.module + "\x1f" + name;
+		bool created = !self.state.typeIdentities.has(key);
+		if (created) {
+			var owner = self.types.node(NK_CLASS_DECL);
+			owner.name = name;
+			owner.isAbstract = true;
+			self.types.add(name, owner, "objective-c-protocol:" + name);
+		}
+		for imported in self.state.declarations {
+			if (imported.module != self.state.module || imported.declaration.name != name) { continue; }
+			if (created) { imported.objectiveCProtocol = true; }
+			if (imported.declaration.kind != NK_CLASS_DECL || imported.language != "objective-c" || !imported.objectiveCProtocol) { self.state.fail(f"conflicting native declaration '{name}'"); }
+			return imported;
+		}
+		self.state.fail(f"missing native protocol '{name}'");
+		return (FeNativeImportedDeclaration)null;
+	}
+
+	public void importObjectiveCMethod(NativeNode declaration) {
+		bool initializer = declaration.methodFamily == "init" && !declaration.classMethod && declaration.relatedResult;
+		/* A method of a protocol that names no class (the reader resolves a
+		 * class first) belongs to the protocol's handle, P: a managed object
+		 * that a checked (P?)value cast proved to conform (M3). */
+		bool protocolHandle = declaration.protocolOwner && !self.state.nativeInterfaces.has(declaration.receiver);
+		if (protocolHandle && (declaration.classMethod || declaration.methodFamily == "init")) { self.state.fail(f"Objective-C protocol handles take instance methods outside the init family: {declaration.name}"); }
+		if (declaration.optional) { self.state.fail(f"Optional Objective-C calls require an availability check: {declaration.name}"); }
+		if (declaration.signature.variadic || (declaration.consumesSelf && !initializer) || declaration.returnsInnerPointer) { self.state.fail("Objective-C instance/ownership calls require managed native lowering"); }
+		for parameter in declaration.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.state.fail("Objective-C instance/ownership calls require managed native lowering"); } }
+		string subclassKey = declaration.name + ".self";
+		if (self.state.callbacks.has(subclassKey)) {
+			var subclass = self.state.callbacks.get(subclassKey);
+			self.state.callbacks.remove(subclassKey);
+			self.importObjectiveCSubclass(declaration, subclass, initializer);
+			return;
+		}
+		var contract = FeNativeCallContract();
+		contract.objectiveCMethod = declaration;
+		contract.errorOutputs = self.objectiveCErrorOutputs(declaration);
+		contract.callbacks = self.callbackImporter.projectCallbacks(declaration);
+		if (initializer && contract.callbacks.length > 0) { self.state.fail("Objective-C initializer callbacks require an explicit publication contract"); }
+		if (contract.errorOutputs.length > 0 && contract.callbacks.length > 0) { self.state.fail(f"error-outputs require a method without callback parameters: {declaration.name}"); }
+		if (protocolHandle && contract.callbacks.length > 0) { self.state.fail(f"Objective-C protocol handle methods take no callbacks: {declaration.name}"); }
+		bool opaqueToken = false;
+		for callback in contract.callbacks {
+			if (callback.unregister != null && callback.unregister.signature.parameters.length > 0) {
+				string tokenName = self.types.unqualifiedNative(callback.unregister.signature.parameters.get(0)).name;
+				opaqueToken = tokenName.isEmpty() || tokenName == "id";
+			}
+		}
+		Map<int, FeNativeCallbackProjection> callbacks = {};
+		Map<int, bool> hidden = {};
+		for callback in contract.callbacks {
+			callbacks.put(callback.parameterIndex, callback);
+			// The compiler supplies a control action's selector itself.
+			if (callback.controlActionIndex >= 0) { hidden.put(callback.controlActionIndex, true); }
+		}
+		/* The adapter supplies its own NSError** output. */
+		for position in contract.errorOutputs { hidden.put(position, true); }
+		var method = self.types.node(NK_METHOD_DECL);
+		method.access = declaration.classMethod || initializer ? "class" : "public";
+		method.name = Strings.split(declaration.selector, ":").get(0);
+		/* A protocol's instancetype is any conforming class: its result stays id. */
+		method.returnType = self.types.objectiveCType(declaration.signature.returnType, false, declaration.relatedResult && !protocolHandle ? declaration.receiver : "", false, opaqueToken);
+		for index in range(declaration.signature.parameters.length) {
+			if (hidden.has(index)) { continue; }
+			var parameter = self.types.node(NK_PARAM);
+			parameter.name = f"argument{index}";
+			if (callbacks.has(index)) {
+				parameter.type = self.types.node(NK_TYPE_EXPR);
+				/* An instance-scoped instantiated adapter takes its factory. */
+				parameter.type.base = callbacks.get(index).factoryInterface.isEmpty() ? callbacks.get(index).interfaceName : callbacks.get(index).factoryInterface;
+			} else { parameter.type = self.types.objectiveCType(declaration.signature.parameters.get(index), true); }
+			method.paramsMut().push(parameter);
+		}
+		for callback in contract.callbacks {
+			if (callback.oneShot) {
+				if (contract.callbacks.length != 1) { self.state.fail("one-shot currently requires exactly one callback"); }
+				Node receiver = self.types.node(NK_TYPE_EXPR);
+				receiver.base = callback.interfaceName;
+				method.returnType = self.types.node(NK_TYPE_EXPR);
+				method.returnType.base = "CallbackRequest";
+				method.returnType.genericArgsStorage = [receiver];
+				Node scope = self.types.node(NK_PARAM);
+				scope.name = "scope";
+				scope.type = self.types.node(NK_TYPE_EXPR);
+				scope.type.base = "CallbackScope";
+				method.paramsMut().push(scope);
+				continue;
+			}
+			NativeNode? cancellation = callback.unregister;
+			if (cancellation == null) { continue; }
+			if (contract.callbacks.length != 1) { self.state.fail("stored callback factory currently requires exactly one callback"); }
+			Node token = method.returnType;
+			if (callback.slotGetter != null || callback.controlActionIndex >= 0) { token = self.types.node(NK_TYPE_EXPR); token.base = "id"; }
+			token.isNullable = false;
+			token.pointerDepth = 0;
+			if (cancellation.signature.parameters.length > 0 && !cancellation.classMethod) {
+				self.types.objectiveCClass(declaration.receiver);
+				Node source = self.types.node(NK_TYPE_EXPR);
+				source.base = declaration.receiver;
+				Node pair = self.types.node(NK_TYPE_EXPR);
+				pair.base = "CallbackToken";
+				pair.genericArgsStorage = [source, token];
+				token = pair;
+			}
+			Node receiver = self.types.node(NK_TYPE_EXPR);
+			receiver.base = callback.interfaceName;
+			method.returnType = self.types.node(NK_TYPE_EXPR);
+			method.returnType.base = "CallbackContext";
+			method.returnType.genericArgsStorage = [receiver, token];
+			Node scope = self.types.node(NK_PARAM);
+			scope.name = "scope";
+			scope.type = self.types.node(NK_TYPE_EXPR);
+			scope.type.base = "CallbackScope";
+			method.paramsMut().push(scope);
+		}
+		FeNativeImportedDeclaration imported = protocolHandle ? self.objectiveCProtocol(declaration.receiver) : self.types.objectiveCClass(declaration.receiver);
+		if (imported.methods.has(method.name)) {
+			if (!self.types.sameCallContract(imported.methods.get(method.name), contract)) { self.state.fail(f"ambiguous Objective-C method projection {declaration.receiver}.{method.name}"); }
+			return;
+		}
+		imported.methods.put(method.name, contract);
+		imported.declaration.membersMut().push(method);
+	}
+
+	/* The native positions of the NSError** parameters error-outputs maps
+	 * (F1). The adapter supplies each such output itself, so the BTRC method
+	 * omits it; an NSError** parameter that error-outputs does not map has no
+	 * BTRC projection. */
+	private Vector<int> objectiveCErrorOutputs(NativeNode declaration) {
+		string prefix = declaration.name + ".";
+		Map<string, bool> names = {};
+		for parameter in declaration.parameterSemantics { names.put(parameter.name, true); }
+		for key in self.state.errorOutputs.keys() {
+			if (key.startsWith(prefix) && !names.has(key.substring(prefix.length, key.length - prefix.length))) { self.state.fail(f"error-outputs names an unknown Objective-C method parameter: {key}"); }
+		}
+		Vector<int> positions = [];
+		for position in range(declaration.parameterSemantics.length) {
+			string key = prefix + declaration.parameterSemantics.get(position).name;
+			bool mapped = self.state.errorOutputs.has(key);
+			if (mapped) { self.state.errorOutputs.remove(key); }
+			string shape = self.errorOutputShape(declaration.signature.parameters.get(position));
+			if (mapped && shape != "output") { self.state.fail(f"error-outputs require an NSError** parameter of an Objective-C method: {key}"); }
+			if (!shape.isEmpty() && !mapped) { self.state.fail(f"NSError** parameters require error-outputs: {declaration.name}"); }
+			if (mapped) { positions.push(position); }
+		}
+		if (positions.length > 1) { self.state.fail(f"error-outputs take one NSError** parameter per method: {declaration.name}"); }
+		return positions;
+	}
+
+	/* "output" for an unqualified NSError**, "other" for another NSError**
+	 * form, else "". */
+	private string errorOutputShape(NativeNode native) {
+		bool qualified = false;
+		while (native.kind == NNK_NATIVE_ALIAS || native.kind == NNK_NATIVE_QUALIFIED_TYPE) {
+			qualified = qualified || native.qualifiers.isConst || native.qualifiers.isVolatile || native.qualifiers.isRestrict;
+			native = native.underlying;
+		}
+		if (native.kind != NNK_NATIVE_POINTER) { return ""; }
+		qualified = qualified || native.qualifiers.isConst || native.qualifiers.isVolatile || native.qualifiers.isRestrict;
+		NativeNode error = native.pointee;
+		string nullability = "unannotated";
+		while (error.kind == NNK_NATIVE_ALIAS || error.kind == NNK_NATIVE_QUALIFIED_TYPE) {
+			qualified = qualified || error.qualifiers.isConst || error.qualifiers.isVolatile || error.qualifiers.isRestrict;
+			if (error.qualifiers.nullability != "unannotated") { nullability = error.qualifiers.nullability; }
+			error = error.underlying;
+		}
+		if (error.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || error.name != "NSError") { return ""; }
+		if (error.qualifiers.nullability != "unannotated") { nullability = error.qualifiers.nullability; }
+		string pointer = native.qualifiers.nullability;
+		if (qualified || error.classObject || error.protocols.length > 0 || error.typeArguments.length > 0 || (nullability != "unannotated" && nullability != "nullable") || (pointer != "unannotated" && pointer != "nullable")) { return "other"; }
+		return "output";
+	}
+
+	/* A generated subclass of an SDK class, created by BTRC through the
+	 * superclass's designated initializer: the key maps the initializer's
+	 * implicit self (`-[UIView initWithFrame:].self`). Instance overrides and
+	 * protocol methods join the receiver interface; class overrides, which
+	 * must return Class, join I<Interface>Factory beside create() and return
+	 * the runtime name of an Objective-C class. The initializer becomes a
+	 * class method that takes the factory first and returns the new instance
+	 * (native-interop-ownership.md section 2.2). */
+	private void importObjectiveCSubclass(NativeNode declaration, FeNativeCallbackBinding binding, bool initializer) {
+		if (!initializer || declaration.protocolOwner || !declaration.designatedInitializer) { self.state.fail(f"subclass adapters require a designated initializer of their superclass: {declaration.name}"); }
+		string superclass = binding.superclass;
+		if (declaration.receiver != superclass) { self.state.fail(f"subclass adapter superclass must be the initializer's class: {declaration.name}"); }
+		Vector<NativeNode> instanceOverrides = [];
+		Vector<NativeNode> classOverrides = [];
+		self.callbackImporter.superclassOverrides(binding, instanceOverrides, classOverrides);
+		string own = declaration.name + ".";
+		for key in self.state.callbacks.keys() { if (key.startsWith(own)) { self.state.fail(f"subclass adapter initializers take no other mapping: {declaration.name}"); } }
+		for key in self.state.errorOutputs.keys() { if (key.startsWith(own)) { self.state.fail(f"subclass adapter initializers take no other mapping: {declaration.name}"); } }
+		Node voidType = self.types.node(NK_TYPE_EXPR);
+		voidType.base = "void";
+		var projection = FeNativeCallbackProjection(binding.interfaceName, 0, -1, -1, voidType);
+		projection.instantiatedScope = binding.scope;
+		if (binding.methods.length > 0 && self.state.callbackExports.has(binding.methods.get(0))) {
+			NativeNode first = self.state.callbackExports.get(binding.methods.get(0));
+			if (first.kind == NNK_NATIVE_OBJECTIVE_C_METHOD && first.protocolOwner) { projection.delegateProtocol = first.receiver; }
+		}
+		if (binding.superBefore.length > 0) { self.superAdmissionMethods(binding, projection, instanceOverrides, classOverrides); }
+		else {
+			self.callbackImporter.protocolMethods(binding, 0, projection, true, instanceOverrides);
+			self.callbackImporter.instantiatedTerminal(binding, projection);
+			self.callbackImporter.instantiatedFactory(binding, projection, classOverrides);
+		}
+		projection.superclass = superclass;
+		projection.initializer = declaration;
+		for parameter in declaration.signature.parameters { projection.initializerParameters.push(self.types.blockTypeSpelling(parameter)); }
+		var method = self.types.node(NK_METHOD_DECL);
+		method.access = "class";
+		method.name = Strings.split(declaration.selector, ":").get(0);
+		method.returnType = self.types.objectiveCType(declaration.signature.returnType, false, declaration.receiver);
+		var factoryParameter = self.types.node(NK_PARAM);
+		factoryParameter.name = projection.scopedSuper ? "receiver" : "factory";
+		factoryParameter.type = self.types.node(NK_TYPE_EXPR);
+		factoryParameter.type.base = projection.scopedSuper ? binding.interfaceName : projection.factoryInterface;
+		method.paramsMut().push(factoryParameter);
+		if (projection.scopedSuper) {
+			Node scope = self.types.node(NK_PARAM); scope.name = "scope";
+			scope.type = self.types.node(NK_TYPE_EXPR); scope.type.base = "CallbackScope";
+			method.paramsMut().push(scope);
+		}
+		for index in range(declaration.signature.parameters.length) {
+			var parameter = self.types.node(NK_PARAM);
+			parameter.name = f"argument{index}";
+			parameter.type = self.types.objectiveCType(declaration.signature.parameters.get(index), true);
+			method.paramsMut().push(parameter);
+		}
+		var contract = FeNativeCallContract();
+		contract.objectiveCMethod = declaration;
+		contract.callbacks = [projection];
+		FeNativeImportedDeclaration imported = self.types.objectiveCClass(declaration.receiver);
+		if (imported.methods.has(method.name)) { self.state.fail(f"ambiguous Objective-C method projection {declaration.receiver}.{method.name}"); }
+		imported.methods.put(method.name, contract);
+		imported.declaration.membersMut().push(method);
+	}
+
+	private void superAdmissionMethods(FeNativeCallbackBinding binding, FeNativeCallbackProjection projection, Vector<NativeNode> methods, Vector<NativeNode> classMethods) {
+		if (classMethods.length > 0) { self.state.fail("super-admission requires instance overrides"); }
+		projection.scopedSuper = true;
+		Node projectedInterface = self.types.node(NK_INTERFACE_DECL); projectedInterface.name = binding.interfaceName;
+		string identity = "super-admission-interface";
+		for method in methods {
+			if (method.selector == "btrcUnregister" || method.selector.startsWith("btrcConfigure:")) { self.state.fail(f"super-admission override collides with a generated private selector: {method.name}"); }
+			NativeNode nativeResult = method.signature.returnType;
+			bool sdkBool = false;
+			while (nativeResult.kind == NNK_NATIVE_ALIAS || nativeResult.kind == NNK_NATIVE_QUALIFIED_TYPE) {
+				if (nativeResult.kind == NNK_NATIVE_ALIAS && nativeResult.name == "BOOL") { sdkBool = true; }
+				nativeResult = nativeResult.underlying;
+			}
+			Node result = self.types.abiScalar(method.signature.returnType);
+			if (sdkBool && nativeResult.kind == NNK_NATIVE_BUILTIN && nativeResult.name == "signed char") { result.base = "bool"; }
+			if (method.requiresSuper || (result.base != "void" && result.base != "bool") || result.pointerDepth != 0) { self.state.fail(f"super-admission requires void or BOOL without requires-super: {method.name}"); }
+			string before = binding.superBefore.get(method.name);
+			string after = binding.superAfter.get(method.name);
+			if (binding.superRefusedResult.has(method.name) && !sdkBool) { self.state.fail(f"super-admission refused-result requires BOOL: {method.name}"); }
+			bool refusedResult = binding.superRefusedResult.has(method.name) && binding.superRefusedResult.get(method.name);
+			bool beforeArguments = !binding.superBeforeArguments.has(method.name) || binding.superBeforeArguments.get(method.name);
+			for name in [before, after] {
+				if (!self.state.grammar.vocabulary.keywordToken(name).isEmpty() || name.startsWith("__") || (name.length > 1 && name[0] == '_' && name[1] >= 'A' && name[1] <= 'Z')) { self.state.fail(f"super-admission requires a nonreserved BTRC identifier: {name}"); }
+			}
+			var callback = FeNativeCallbackProjection(binding.interfaceName, 0, -1, method.signature.parameters.length, result);
+			callback.methodName = before; callback.superAfter = after; callback.nativeMethod = method;
+			callback.superRefusedResult = refusedResult; callback.superBeforeArguments = beforeArguments;
+			callback.nativeReturn = self.types.blockTypeSpelling(method.signature.returnType);
+			Node signature = self.types.node(NK_METHOD_SIG); signature.name = before;
+			signature.returnType = self.types.node(NK_TYPE_EXPR); signature.returnType.base = "bool";
+			for position in range(method.signature.parameters.length) {
+				NativeNode parameter = method.signature.parameters.get(position);
+				Node value = self.types.objectiveCType(parameter, true);
+				callback.parameters.push(value); callback.nativeParameters.push(self.types.blockTypeSpelling(parameter));
+				Node argument = self.types.node(NK_PARAM); argument.name = f"argument{position}"; argument.type = value;
+				if (beforeArguments) { signature.paramsMut().push(argument); }
+			}
+			Node context = self.types.node(NK_TYPE_EXPR); context.base = "void"; context.pointerDepth = 1;
+			callback.parameters.push(context); projectedInterface.methodsMut().push(signature);
+			Node finish = self.types.node(NK_METHOD_SIG); finish.name = after;
+			finish.returnType = self.types.node(NK_TYPE_EXPR); finish.returnType.base = "void";
+			for name in ["invokedSuper", "nativeFailed"] {
+				Node argument = self.types.node(NK_PARAM); argument.name = name;
+				argument.type = self.types.node(NK_TYPE_EXPR); argument.type.base = "bool";
+				finish.paramsMut().push(argument);
+			}
+			projectedInterface.methodsMut().push(finish); projection.delegateMethods.push(callback);
+			identity = identity + ":" + method.name + ":" + before + ":" + after + ":" + (refusedResult ? "true" : "false") + ":" + (beforeArguments ? "all" : "none") + ":" + self.types.typeIdentity(method.signature);
+		}
+		self.types.add(binding.interfaceName, projectedInterface, identity);
+	}
+
+	public void mergeInterfaces(Vector<NativeNode> interfaces) {
+		for entry in interfaces {
+			if (self.state.interfaceNames.has(entry.identity) && self.state.interfaceNames.get(entry.identity) != entry.name) { self.state.fail(f"conflicting Objective-C interface '{entry.name}'"); }
+			self.state.interfaceNames.put(entry.identity, entry.name);
+			if (self.state.nativeInterfaces.has(entry.name)) {
+				NativeNode previous = self.state.nativeInterfaces.get(entry.name);
+				if (previous.identity != entry.identity || (previous.complete && entry.complete && previous.superclass != entry.superclass)) { self.state.fail(f"conflicting Objective-C interface '{entry.name}'"); }
+				if (!entry.complete) { continue; }
+			}
+			self.state.nativeInterfaces.put(entry.name, entry);
+		}
+	}
+
+	public void validateSelectorStorage() {
+		if (!self.state.requiresSelector) { return; }
+		for imported in self.state.declarations {
+			Node declaration = imported.declaration;
+			if (declaration.kind != NK_TYPEDEF_DECL || declaration.alias != "SEL" || imported.language != "c") { continue; }
+			Node target = declaration.original;
+			if (target.pointerDepth != 1 || target.isConst) { continue; }
+			for candidate in self.state.declarations {
+				if (candidate.module == imported.module && candidate.declaration.kind == NK_STRUCT_DECL && candidate.declaration.name == target.base && candidate.declaration.isForward) { return; }
+			}
+		}
+		self.state.fail("Objective-C selectors require an imported opaque C SEL typedef from the SDK");
+	}
+}

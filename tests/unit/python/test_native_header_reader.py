@@ -22,12 +22,11 @@ from src.compiler.python.abi.native_generated import (
     NativeObjectiveCMethod,
     NativePointerConstant,
 )
-from src.compiler.python.frontend.native_imports import (
-    NativeDeclarationImporter,
-    NativeHeaderCodec,
-    NativeHeaderSource,
-    NativeImportError,
-)
+from src.compiler.python.frontend.native.cpp import CppNativeImporter
+from src.compiler.python.frontend.native.models import NativeHeaderSource, NativeImportError
+from src.compiler.python.frontend.native.state import NativeBindingState
+from src.compiler.python.frontend.native.types import NativeTypeImporter
+from src.compiler.python.frontend.native_imports import NativeDeclarationImporter, NativeHeaderCodec
 from src.compiler.python.frontend.packages import NativeBinding, NativeInitializerBinding, NativeResourceBinding
 from tests.harness.c_toolchains import HOST_CLANG, host_c_compiler
 from tests.harness.selfhost_cache import STRICT_DRIVER_FLAGS
@@ -1471,19 +1470,20 @@ def test_cpp_pugixml_sdk_resource_metadata(reader, codec_probe, tmp_path):
             ),
         ),
     )
-    importer = NativeDeclarationImporter()
-    importer._origin = NativeHeaderSource("Api", "pugixml.hpp", language="c++")
+    state = NativeBindingState()
+    state.origin = NativeHeaderSource("Api", "pugixml.hpp", language="c++")
+    importer = CppNativeImporter(state, NativeTypeImporter(state))
     importer._prepare_cxx_resources(binding, NativeHeaderCodec().decode(result.stdout))
-    document = importer._declarations[("Api", "PugiDocument")]
+    document = state.declarations[("Api", "PugiDocument")]
     factory = next(method for method in document.members if method.name == "load_buffer")
     assert factory.access == "class" and factory.return_type.base == "PugiParseOutcome"
     assert all(method.name != "create" for method in document.members)
     assert document.source_file.methods["load_buffer"].cxx_method.status_field == "status"
     for alias in ("PugiDocument", "PugiNode", "PugiAttribute"):
-        owner = importer._declarations[("Api", alias)]
+        owner = state.declarations[("Api", alias)]
         assert owner.source_file.type_spelling == "void*"
         assert all(method.cxx_method.root_owner == "PugiDocument" for method in owner.source_file.methods.values())
-    [status, outcome] = importer._input_classes
+    [status, outcome] = state.input_classes
     assert status.name == "PugiParseOutcomeStatus" and [field.name for field in status.members] == [
         "status",
         "offset",
@@ -1943,6 +1943,5 @@ def test_native_function_nondefault_calling_convention_is_reported(reader, tmp_p
     signature = next(item for item in document["declarations"] if item["name"] == "transform")["type"]
     assert signature["calling_convention"] == reported
     header = NativeHeaderCodec().decode(result.stdout)
-    importer = NativeDeclarationImporter()
     with pytest.raises(NativeImportError, match=f"native calling convention '{reported}' is not supported"):
-        importer._require_qualified_convention(header.exports[0].signature)
+        NativeTypeImporter.require_qualified_convention(header.exports[0].signature)

@@ -54,6 +54,14 @@ EXPECTED_BTRC_FILES = frozenset(
     frontend/Models.btrc
     frontend/NativeImports.btrc
     frontend/NativeHeaderProcess.btrc
+    frontend/native/State.btrc
+    frontend/native/Types.btrc
+    frontend/native/Callbacks.btrc
+    frontend/native/C.btrc
+    frontend/native/Com.btrc
+    frontend/native/Cpp.btrc
+    frontend/native/Java.btrc
+    frontend/native/Objc.btrc
     frontend/Packages.btrc
     frontend/Resolver.btrc
     frontend/SourceIo.btrc
@@ -172,6 +180,14 @@ REQUIRED_OWNER_BY_PATH = {
     "frontend/SourceIo.btrc": "FeSourceFileReader",
     "frontend/Packages.btrc": "FePackageGraphResolver",
     "frontend/NativeImports.btrc": "FeNativeHeaderCodec",
+    "frontend/native/State.btrc": "NativeBindingState",
+    "frontend/native/Types.btrc": "NativeTypeImporter",
+    "frontend/native/Callbacks.btrc": "NativeCallbackImporter",
+    "frontend/native/C.btrc": "CNativeImporter",
+    "frontend/native/Com.btrc": "ComNativeImporter",
+    "frontend/native/Cpp.btrc": "CppNativeImporter",
+    "frontend/native/Java.btrc": "JavaNativeImporter",
+    "frontend/native/Objc.btrc": "ObjcNativeImporter",
     "frontend/Stdlib.btrc": "FeStdlibRepository",
     "frontend/Resolver.btrc": "FeFrontendResolver",
     "frontend/Visibility.btrc": "FeImportVisibilityChecker",
@@ -515,7 +531,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 104
+    assert len(actual) == 112
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 

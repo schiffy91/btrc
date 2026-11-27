@@ -21,7 +21,7 @@ from ..abi.hosted import HOSTED_ABI
 from ..analyzer.analyzer import SemanticAnalyzer
 from ..backend.c_emitter import CEmitter
 from ..frontend.imports import FrontendVisibilityError
-from ..frontend.native_imports import NativeHeaderSource
+from ..frontend.native.models import NativeHeaderSource
 from ..frontend.packages import (
     IncludeResolutionError,
     NativeGeneratedUnit,

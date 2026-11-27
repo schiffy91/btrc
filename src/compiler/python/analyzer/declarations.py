@@ -38,7 +38,7 @@ from src.compiler.python.syntax.ast.generated import (
 )
 from src.compiler.python.syntax.tokens import SourceSymbolDirective
 
-from ..frontend.native_imports import NativeHeaderSource
+from ..frontend.native.models import NativeHeaderSource
 
 
 class EnumRegistrar:

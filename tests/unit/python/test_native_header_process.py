@@ -13,7 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from src.compiler.python.frontend.native_imports import NativeHeaderRead, NativeImportError
+from src.compiler.python.frontend.native.models import NativeImportError
+from src.compiler.python.frontend.native_imports import NativeHeaderRead
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]

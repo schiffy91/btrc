@@ -3,6 +3,14 @@
 import ../parser/Stage.btrc;
 import ./Models.btrc;
 import ./NativeImports.btrc;
+import ./native/State.btrc;
+import ./native/Types.btrc;
+import ./native/Callbacks.btrc;
+import ./native/Com.btrc;
+import ./native/Cpp.btrc;
+import ./native/Java.btrc;
+import ./native/Objc.btrc;
+import ./native/C.btrc;
 import ./Packages.btrc;
 import ./SourceIo.btrc;
 import ./Stdlib.btrc;

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from src.compiler.python.analyzer.types import (
     TypeSystem,
 )
-from src.compiler.python.frontend.native_imports import (
+from src.compiler.python.frontend.native.models import (
     NativeActionProjection,
     NativeControlActionProjection,
     NativeDelegateProjection,

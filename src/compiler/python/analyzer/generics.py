@@ -15,7 +15,7 @@ from src.compiler.python.analyzer.program import (
     GenericTemplateDependency,
 )
 from src.compiler.python.analyzer.types import TypeIdentity, TypeShapeError
-from src.compiler.python.frontend.native_imports import NativeHeaderSource, NativeInstantiatedProjection
+from src.compiler.python.frontend.native.models import NativeHeaderSource, NativeInstantiatedProjection
 from src.compiler.python.frontend.sources import CompilerStdlibSource
 from src.compiler.python.syntax.ast.generated import (
     AssignExpr,

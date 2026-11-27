@@ -1,0 +1,1 @@
+"""Native declaration import owners."""

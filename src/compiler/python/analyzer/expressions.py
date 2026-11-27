@@ -16,7 +16,7 @@ from src.compiler.python.analyzer.types import (
     OperatorTypeError,
     TypeIdentity,
 )
-from src.compiler.python.frontend.native_imports import NativeHeaderSource
+from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.lexer.lexer import LiteralDecoder
 from src.compiler.python.syntax.ast.generated import (
     AssignExpr,

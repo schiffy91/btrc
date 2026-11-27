@@ -5,9 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, ClassVar
 
-from src.compiler.python.frontend.native_imports import (
-    NativeInstantiatedProjection,
-)
+from src.compiler.python.frontend.native.models import NativeInstantiatedProjection
 from src.compiler.python.ir.nodes import (
     CType,
     IRAddressOf,
