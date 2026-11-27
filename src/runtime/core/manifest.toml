@@ -2632,3 +2632,12 @@ headers = []
 source_visible = true
 realtime_effect = "blocking"
 order = { python = 238, btrc = 238 }
+
+[[helpers]]
+name = "__btrc_program_cycle_boundary"
+category = "cycles"
+asset = "cycles.c"
+dependencies = ["__btrc_flush_cycles"]
+headers = []
+source_visible = false
+order = { python = 239, btrc = 239 }

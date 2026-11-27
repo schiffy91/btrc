@@ -14,15 +14,22 @@ import ./Lifetime.btrc;
 
 /* Typed cycle visitors and deterministic topology/release boundaries. */
 
-/* Return-path cycle flushing is a structured-IR transformation shared by
- * function lowering and whole-module optimization.  It depends only on the
- * function it rewrites, never on LoweringContext or semantic-analysis
- * services: each function numbers its return temporaries from 1, skipping
- * every name the function already declares, as Python's
- * IROptimizer._next_cycle_return_name does. */
+/* Return-path cycle draining is a structured-IR transformation function
+ * lowering applies to a public collection method that batched an explicit
+ * release and to every program entry.  `return v;` becomes
+ * `T __btrc_cycle_return_N = v; <drain>; return __btrc_cycle_return_N;`, a
+ * bare `return;` gets the drain before it, and a body that can fall off its
+ * end gets one last.  It depends only on the function it rewrites, never on
+ * LoweringContext or semantic-analysis services: each function numbers its
+ * return temporaries from 1, skipping every name the function already
+ * declares, as the reference CycleReturnBoundaryLowerer does. */
 class CycleReturnBoundaryLowerer {
 	private int returnCounter = 0;
 	private Map<string, bool> localNames = {};
+	/* The drain the current rewrite places. A program entry's has its own
+	 * helper so the optimizer can delete it, by callee name, when the program
+	 * releases no cyclable value. */
+	private string drain = "__btrc_flush_cycles";
 
 	public CycleReturnBoundaryLowerer() {}
 
@@ -92,10 +99,23 @@ class CycleReturnBoundaryLowerer {
 
 	private IRNode forcedFlush() {
 		Vector<IRNode> arguments = [];
-		return IRNode.expressionStatement(IRNode.call("__btrc_flush_cycles", arguments));
+		return IRNode.expressionStatement(IRNode.call(self.drain, arguments));
 	}
 
-	private bool isForcedFlush(IRNode node) { return node.kind == IRK_EXPR_STMT && node.expr != null && node.expr.kind == IRK_CALL && ((IRCallPayload)node.expr.payload).callee == "__btrc_flush_cycles"; }
+	private string drainCallee(IRNode node) {
+		if (node.kind != IRK_EXPR_STMT || node.expr == null || node.expr.kind != IRK_CALL) { return ""; }
+		return ((IRCallPayload)node.expr.payload).callee;
+	}
+
+	private bool isForcedFlush(IRNode node) {
+		string callee = self.drainCallee(node);
+		return callee == "__btrc_flush_cycles" || callee == "__btrc_program_cycle_boundary";
+	}
+
+	/* Whether `node` is one program-entry drain call. */
+	public bool isProgramDrain(IRNode node) { return self.drainCallee(node) == "__btrc_program_cycle_boundary"; }
+
+	public bool isProgramEntry(string name) { return name == "main" || name == "btrc_main"; }
 
 	private bool endsWithFlush(Vector<IRNode> statements) { return statements.length > 0 && self.isForcedFlush(statements.get(statements.length - 1)); }
 
@@ -158,7 +178,8 @@ class CycleReturnBoundaryLowerer {
 		((IRControlPayload)block.payload).stmtsStorage = rewritten;
 	}
 
-	private void forceBoundary(IRFunction definition) {
+	private void forceBoundary(IRFunction definition, string drain) {
+		self.drain = drain;
 		self.returnCounter = 0;
 		self.localNames = {};
 		for parameter in definition.params { self.localNames.put(parameter.name, true); }
@@ -175,7 +196,18 @@ class CycleReturnBoundaryLowerer {
 		if (definition.body == null || !hasBatchedRelease) {
 			return false;
 		}
-		self.forceBoundary(definition);
+		self.forceBoundary(definition, "__btrc_flush_cycles");
+		return true;
+	}
+
+	/* Every exit of a program entry drains cycles. Whether the program
+	 * releases a cyclable value is known only after reachability, so the
+	 * optimizer deletes these calls when it does not. */
+	public bool installProgramBoundary(IRFunction definition) {
+		if (definition.body == null) {
+			return false;
+		}
+		self.forceBoundary(definition, "__btrc_program_cycle_boundary");
 		return true;
 	}
 
@@ -188,22 +220,6 @@ class CycleReturnBoundaryLowerer {
 			index = index + 1;
 		}
 		return false;
-	}
-
-	public void installProgramBoundary(IRModule module) { self.installProgramBoundaryWhen(module, self.releasesCyclableValues(module)); }
-
-	/* A module unit's entry learns from the whole program whether any unit
-	 * releases cyclable values. */
-	public void installProgramBoundaryWhen(IRModule module, bool hasCyclableRelease) {
-		if (!hasCyclableRelease) { return; }
-		int index = 0;
-		while (index < module.functions.length) {
-			IRFunction definition = module.functions.get(index);
-			if (definition.name == "main" || definition.name == "btrc_main") {
-				self.forceBoundary(definition);
-			}
-			index = index + 1;
-		}
 	}
 }
 

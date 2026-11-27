@@ -10,6 +10,7 @@ from dataclasses import replace
 from ...abi.freestanding import FreestandingRuntime
 from ...abi.hosted import HOSTED_ABI
 from ...runtime.catalog import RuntimeHelperCatalog
+from ..lowering.ownership import CycleReturnBoundaryLowerer
 from ..lowering.types import CodegenError
 from ..nodes import (
     CType,
@@ -39,8 +40,6 @@ from ..nodes import (
     IRObjectiveCBlock,
     IRObjectiveCMessage,
     IRParam,
-    IRReturn,
-    IRStatementSequence,
     IRStmtExpr,
     IRStructDef,
     IRSwitch,
@@ -53,7 +52,6 @@ from ..nodes import (
 )
 
 PUBLIC_COLLECTION_BASES = frozenset({"Array", "List", "Map", "Set", "Vector"})
-_PROGRAM_ENTRIES = frozenset({"btrc_main", "main"})
 _ENTRY_POINTS = frozenset({"main", "btrc_main"})
 _CYCLABLE_RELEASE_HELPERS = frozenset({"__btrc_arc_release", "__btrc_arc_release_edge", "__btrc_arc_replace_edge"})
 _MUTATING_UNARY_OPERATORS = frozenset({"++", "--"})
@@ -139,7 +137,8 @@ class IROptimizer:
         before this method:
 
         2. function and global reachability, including GPU kernels;
-        3. the program facts that edit surviving bodies (cycle boundaries);
+        3. the program facts that delete statements from surviving bodies
+           (the program entries' cycle drains);
         4. extern and type-declaration pruning;
         5. unused parameters, prototype order, adapter numbering and the
            renumbering of temporaries and labels;
@@ -161,10 +160,7 @@ class IROptimizer:
                 # Step 4 prunes again once the bodies are final.
                 self._prune_externs(self._module.helper_decls)
             self._prune_reachability()
-        for function in self._module.function_defs:
-            if function.requires_cycle_boundary:
-                self.install_function_cycle_boundary(function, force=True)
-        self._install_program_cycle_boundary()
+        self._delete_unneeded_program_boundaries()
         if self._dce:
             helpers = self._live_helpers(self._rematerialized_helpers())
             self._prune_declarations(helpers)
@@ -1204,79 +1200,6 @@ class IROptimizer:
                 features.add(feature)
         return features
 
-    @classmethod
-    def install_function_cycle_boundary(
-        cls,
-        function: IRFunctionDef,
-        *,
-        force: bool = False,
-    ) -> bool:
-        """Install a deterministic cycle drain on one observable function boundary."""
-
-        body = function.body
-        has_release = cls._contains_cyclable_release(body)
-        if body is None or (not force and not has_release):
-            return False
-        state = {
-            "counter": 0,
-            "local_names": {parameter.name for parameter in function.params},
-        }
-        state["local_names"].update(node.name for node in IRNode.walk_value(body) if isinstance(node, IRVarDecl))
-        cls._rewrite_cycle_block(function, body, state)
-        if IRStatementSequence(body.stmts).may_fall_through() and not cls._ends_with_cycle_flush(body.stmts):
-            body.stmts.append(cls._cycle_flush_statement())
-        return True
-
-    @classmethod
-    def _rewrite_cycle_block(cls, function: IRFunctionDef, block: IRBlock, state: dict) -> None:
-        rewritten = []
-        for statement in block.stmts:
-            cls._rewrite_cycle_nested(function, statement, state)
-            if isinstance(statement, IRReturn):
-                cleanup_exits = IRStatementSequence(rewritten).take_cleanup_exits()
-                materialized = cls._is_materialized_return(rewritten, statement)
-                if statement.value is not None and not materialized:
-                    result = cls._next_cycle_return_name(state)
-                    rewritten.append(
-                        IRVarDecl(
-                            c_type=function.return_type,
-                            name=result,
-                            init=statement.value,
-                            is_cycle_return_temp=True,
-                        )
-                    )
-                    statement.value = IRVar(name=result)
-                if not cls._ends_with_cycle_flush(rewritten):
-                    rewritten.append(cls._cycle_flush_statement())
-                rewritten.extend(cleanup_exits)
-            rewritten.append(statement)
-        block.stmts = rewritten
-
-    @classmethod
-    def _rewrite_cycle_nested(cls, function: IRFunctionDef, statement, state: dict) -> None:
-        if isinstance(statement, IRBlock):
-            cls._rewrite_cycle_block(function, statement, state)
-        elif isinstance(statement, IRIf):
-            cls._rewrite_cycle_block(function, statement.then_block, state)
-            if statement.else_block is not None:
-                cls._rewrite_cycle_block(function, statement.else_block, state)
-        elif isinstance(statement, (IRWhile, IRDoWhile, IRFor)):
-            cls._rewrite_cycle_block(function, statement.body, state)
-        elif isinstance(statement, IRSwitch):
-            for case in statement.cases:
-                block = IRBlock(stmts=case.body)
-                cls._rewrite_cycle_block(function, block, state)
-                case.body = block.stmts
-
-    @staticmethod
-    def _next_cycle_return_name(state: dict) -> str:
-        while True:
-            state["counter"] += 1
-            name = f"__btrc_cycle_return_{state['counter']}"
-            if name not in state["local_names"]:
-                state["local_names"].add(name)
-                return name
-
     @staticmethod
     def _contains_cyclable_release(value: object) -> bool:
         return any(
@@ -1288,54 +1211,49 @@ class IROptimizer:
             for node in IRNode.walk_value(value)
         )
 
-    @staticmethod
-    def _is_materialized_return(statements, statement: IRReturn) -> bool:
-        if not isinstance(statement.value, IRVar):
-            return False
-        return any(
-            isinstance(declaration, IRVarDecl)
-            and declaration.is_cycle_return_temp
-            and declaration.name == statement.value.name
-            for declaration in statements
-        )
-
-    @staticmethod
-    def _cycle_flush_statement() -> IRExprStmt:
-        return IRExprStmt(
-            expr=IRCall(
-                callee="__btrc_flush_cycles",
-                helper_ref="__btrc_flush_cycles",
-                args=[],
-            )
-        )
-
-    @staticmethod
-    def _ends_with_cycle_flush(statements) -> bool:
-        if not statements:
-            return False
-        statement = statements[-1]
-        return bool(
-            isinstance(statement, IRExprStmt)
-            and isinstance(statement.expr, IRCall)
-            and (statement.expr.helper_ref == "__btrc_flush_cycles" or statement.expr.callee == "__btrc_flush_cycles")
-        )
-
     @classmethod
     def releases_cyclable_values(cls, module: IRModule) -> bool:
         """Whether any function of `module` may release a cyclable value."""
         return any(cls._contains_cyclable_release(function.body) for function in module.function_defs)
 
-    def _install_program_cycle_boundary(self) -> bool:
+    def _delete_unneeded_program_boundaries(self) -> None:
+        """Step 3: drop the program entries' cycle drains from a program that needs none.
+
+        Lowering drains cycles at every exit of a program entry. A program in
+        which no surviving function releases a cyclable value has nothing to
+        drain there, which is known only after reachability; a module unit is
+        told the program's answer. The calls go and nothing else moves: a
+        return keeps the temporary lowering gave it.
+        """
         releases = self._program_cyclable_release
         if releases is None:
             releases = self.releases_cyclable_values(self._module)
-        if not releases:
-            return False
-        installed = False
+        if releases:
+            return
         for function in self._module.function_defs:
-            if function.name in _PROGRAM_ENTRIES:
-                installed = self.install_function_cycle_boundary(function, force=True) or installed
-        return installed
+            if function.name in CycleReturnBoundaryLowerer.PROGRAM_ENTRIES and function.body is not None:
+                self._delete_program_drains(function.body)
+
+    @classmethod
+    def _delete_program_drains(cls, block: IRBlock) -> None:
+        """Remove the drains from each statement list the boundary lowerer rewrites."""
+        block.stmts = [
+            statement for statement in block.stmts if not CycleReturnBoundaryLowerer.is_program_drain(statement)
+        ]
+        for statement in block.stmts:
+            if isinstance(statement, IRBlock):
+                cls._delete_program_drains(statement)
+            elif isinstance(statement, IRIf):
+                cls._delete_program_drains(statement.then_block)
+                if statement.else_block is not None:
+                    cls._delete_program_drains(statement.else_block)
+            elif isinstance(statement, (IRWhile, IRDoWhile, IRFor)):
+                cls._delete_program_drains(statement.body)
+            elif isinstance(statement, IRSwitch):
+                for case in statement.cases:
+                    body = IRBlock(stmts=case.body)
+                    cls._delete_program_drains(body)
+                    case.body = body.stmts
 
     def _rematerialized_helpers(self) -> list[IRHelperDecl]:
         """The module's helpers closed over every structured live reference to the catalog."""

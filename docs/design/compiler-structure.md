@@ -775,3 +775,11 @@ extern and type-declaration pruning, parameter and name normalization, then
 runtime helper materialization and headers. The self-hosted
 `eliminateUnreachable` was split so extern and type pruning runs fourth in
 both; each structure test pins the order.
+
+Step 4 of the same work installs every cycle boundary in Stage 4 in both
+compilers. `CycleReturnBoundaryLowerer` (`ir/lowering/ownership.py`,
+`ir/lowering/ownership/CycleBoundaries.btrc`) owns the return shape for a
+public collection method's batched release boundary and for a program entry,
+whose drain is the helper `__btrc_program_cycle_boundary`. Stage 5 installs
+nothing: it deletes a program entry's drains when the program releases no
+cyclable value, and `IRFunctionDef.requires_cycle_boundary` is gone.

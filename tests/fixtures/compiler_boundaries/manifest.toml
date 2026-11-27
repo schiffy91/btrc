@@ -466,6 +466,7 @@ channels = [
     "helper.__btrc_windows_daemon_record_open",
     "helper.__btrc_windows_daemon_file_close",
     "helper.__btrc_windows_daemon_file_identity",
+    "helper.__btrc_program_cycle_boundary",
 ]
 
 [[capabilities]]
@@ -631,9 +632,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.python.raw-ir.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.python.raw-ir.artifact.bin"
-accepted_sha256 = "cc3a4db14977b1e873908d196ace6362f56e9bbe786c5d29d5bda44105aad076"
-reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes."
-regressions = ["tests/unit/python/test_emitted_units.py", "tests/unit/python/test_boundary_manifest.py"]
+accepted_sha256 = "557374e916371f0717d1df65437c9323f9f554b75b2c63daa6c36709131d4bec"
+reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps."
+regressions = ["tests/unit/python/test_emitted_units.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_cycle_boundaries.py"]
 
 [[records]]
 id = "surface.python.raw-ir.status"
@@ -659,9 +660,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.python.optimized-ir.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.python.optimized-ir.artifact.bin"
-accepted_sha256 = "e8cee3d7ba5de37583b54c535218ec2059e1aaf44732f2104afbe6b66ac20972"
-reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes."
-regressions = ["tests/unit/python/test_emitted_units.py", "tests/unit/python/test_boundary_manifest.py"]
+accepted_sha256 = "7e87a3719526f34d7f334a8efd9ad7854121c177ccf726ab20c9e5b3b5dd78b8"
+reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps."
+regressions = ["tests/unit/python/test_emitted_units.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_cycle_boundaries.py"]
 
 [[records]]
 id = "surface.python.optimized-ir.status"
@@ -687,9 +688,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.python.c.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.python.c.artifact.bin"
-accepted_sha256 = "01eb0beb2ca3ce44767c4ee7e620803c8337b70ae0d7670f3d1969459195a7c7"
-reason = "The current pipeline now reaches this frozen boundary after the reviewed structured-IR and self-host correctness fixes."
-regressions = ["tests/unit/python/test_boundary_renderers.py"]
+accepted_sha256 = "74e733b04264c9e4fb9b8d80f776eab068db1df5a9423c02fcdcd15e3343245f"
+reason = "The current pipeline now reaches this frozen boundary after the reviewed structured-IR and self-host correctness fixes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps."
+regressions = ["tests/unit/python/test_boundary_renderers.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "surface.python.c.status"
@@ -772,9 +773,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.btrc.c.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.btrc.c.artifact.bin"
-accepted_sha256 = "01eb0beb2ca3ce44767c4ee7e620803c8337b70ae0d7670f3d1969459195a7c7"
-reason = "The current pipeline now reaches this frozen boundary after the reviewed structured-IR and self-host correctness fixes."
-regressions = ["tests/unit/python/test_boundary_renderers.py"]
+accepted_sha256 = "74e733b04264c9e4fb9b8d80f776eab068db1df5a9423c02fcdcd15e3343245f"
+reason = "The current pipeline now reaches this frozen boundary after the reviewed structured-IR and self-host correctness fixes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary; this fixture releases no cyclable value, so Stage 5 deletes the __btrc_program_cycle_boundary drain and the temporary stays. The C is byte-identical to the reference compiler's."
+regressions = ["tests/unit/python/test_boundary_renderers.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_c_output_parity.py"]
 
 [[records]]
 id = "surface.btrc.c.status"
@@ -800,10 +801,9 @@ channel = "artifact"
 baseline_path = "baseline/managed.python.raw-ir.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/managed.python.raw-ir.artifact.bin"
-accepted_sha256 = "57d7ff966ad2b8ab7ae0021fd925dd41a373f7416155ded33e2e2106c904516e"
-reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes."
-regressions = [
-  "tests/unit/btrc/test_c_storage_classes.py","tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_analyzer_parity_battery.py", "tests/unit/btrc/test_c_output_parity.py"]
+accepted_sha256 = "0be4c2ee207f7ebcaa85eaf0d6050806a14bcda82a4587d44ab5d2bb9e9df0af"
+reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps."
+regressions = ["tests/unit/btrc/test_c_storage_classes.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_analyzer_parity_battery.py", "tests/unit/btrc/test_c_output_parity.py", "tests/unit/python/test_cycle_boundaries.py"]
 
 [[records]]
 id = "managed.python.raw-ir.status"
@@ -829,10 +829,9 @@ channel = "artifact"
 baseline_path = "baseline/managed.python.optimized-ir.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/managed.python.optimized-ir.artifact.bin"
-accepted_sha256 = "1c67d0d1ec83375e44fc7e05b271ef6d59e23ca81bd8bea1b7f37682063c400a"
-reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes."
-regressions = [
-  "tests/unit/btrc/test_c_storage_classes.py","tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_analyzer_parity_battery.py"]
+accepted_sha256 = "7e140ca2e829c1567f486aff852ea8d3c1ad7b331a2dd90362f71f5fc4f5ca33"
+reason = "IR function definitions carry requires_cycle_boundary (whether the function's cleanup must run a cycle boundary), added when public collection release boundaries were aligned between the compilers; the reference IR dumps gain that field and nothing else changes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps."
+regressions = ["tests/unit/btrc/test_c_storage_classes.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_analyzer_parity_battery.py", "tests/unit/python/test_cycle_boundaries.py"]
 
 [[records]]
 id = "managed.python.optimized-ir.status"
@@ -858,9 +857,9 @@ channel = "artifact"
 baseline_path = "baseline/managed.python.c.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/managed.python.c.artifact.bin"
-accepted_sha256 = "a62ffe108be43bdb7043ba28f21927eef141e022a4df9df1cb0fbf60d77a3c8e"
-reason = "Stage 4 analyzer-parity lane (PLAN.md D14): the Python lowerer deduplicates includes when it produces them, as btrcc always did, so this fixture's source #include <assert.h> no longer repeats the prelude's include. The include list loses one duplicate line; behavior is unchanged."
-regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_analyzer_parity_battery.py"]
+accepted_sha256 = "0ac4005da8cec96edd10c53ac70b8d7c27249a13e057e4ec177dea1f813d413b"
+reason = "Stage 4 analyzer-parity lane (PLAN.md D14): the Python lowerer deduplicates includes when it produces them, as btrcc always did, so this fixture's source #include <assert.h> no longer repeats the prelude's include. The include list loses one duplicate line; behavior is unchanged. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_analyzer_parity_battery.py", "tests/unit/python/test_cycle_boundaries.py"]
 
 [[records]]
 id = "managed.python.c.status"
@@ -886,9 +885,9 @@ channel = "artifact"
 baseline_path = "baseline/managed.btrc.c.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/managed.btrc.c.artifact.bin"
-accepted_sha256 = "a62ffe108be43bdb7043ba28f21927eef141e022a4df9df1cb0fbf60d77a3c8e"
-reason = "Stage 4 D060 (PLAN.md D14): the runtime drops its legacy aliases. The seven never-emitted __btrc_math_* helpers and the __btrc_str_track forwarder and no-op __btrc_str_flush leave core.c, strings.c and the manifest, every adoption is spelled __btrc_string_adopt, and the remaining helpers' catalog orders close up contiguously. Generated C loses only the forwarder definition; behavior is unchanged. Stage 4 C-output parity (PLAN.md D14): btrcc's C for this fixture follows the converged emission -- runtime headers sorted after source includes, prototypes in definition order, unreachable typed declarations and externs pruned, call-boundary temporaries spelled __btrc_call_operand/__btrc_call_result with an unconditional release, explicit variadic promotions and (void) C-for updates. Behavior is unchanged."
-regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_c_output_parity.py"]
+accepted_sha256 = "0ac4005da8cec96edd10c53ac70b8d7c27249a13e057e4ec177dea1f813d413b"
+reason = "Stage 4 D060 (PLAN.md D14): the runtime drops its legacy aliases. The seven never-emitted __btrc_math_* helpers and the __btrc_str_track forwarder and no-op __btrc_str_flush leave core.c, strings.c and the manifest, every adoption is spelled __btrc_string_adopt, and the remaining helpers' catalog orders close up contiguously. Generated C loses only the forwarder definition; behavior is unchanged. Stage 4 C-output parity (PLAN.md D14): btrcc's C for this fixture follows the converged emission -- runtime headers sorted after source includes, prototypes in definition order, unreachable typed declarations and externs pruned, call-boundary temporaries spelled __btrc_call_operand/__btrc_call_result with an unconditional release, explicit variadic promotions and (void) C-for updates. Behavior is unchanged. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary; this fixture releases no cyclable value, so Stage 5 deletes the __btrc_program_cycle_boundary drain and the temporary stays. The C is byte-identical to the reference compiler's."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_string_helpers_runtime.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_c_output_parity.py", "tests/unit/python/test_cycle_boundaries.py"]
 
 [[records]]
 id = "managed.btrc.c.status"
@@ -1436,9 +1435,9 @@ channel = "asset.cycles_c"
 baseline_path = "baseline/runtime-catalog.shared.runtime-source.asset.cycles_c.bin"
 baseline_sha256 = "6a0d034d5d19ee0ab69b789a82d6898c5060a3d095dc1145f82c90248ad074a2"
 accepted_path = "accepted/runtime-catalog.shared.runtime-source.asset.cycles_c.bin"
-accepted_sha256 = "3c4cdd5b9a463ed9e5d8a1ad906abb39f90b393bbfd93edd5e5ce55be8676f58"
-reason = "Per-thread runtime state is named directly as fields of the thread-local record __btrc_tls (the field-accessor macros that kept the old variable names are gone); both emitters lower try frames, error messages and cleanup levels as record fields, so every generated unit and the trycatch, cycles and threads assets change text without changing behaviour. Issue #266 unifies lock-free !type->visit edge/release handling via __btrc_arc_release_leaf_obj, locks visit != NULL objects in __btrc_arc_release_acyclic without pulling cycle-suspect machinery (__btrc_arc_release_impl / __btrc_suspect_locked), unlocks obj_lock before unpinning in __btrc_arc_maybe_suspect_pinned, uses atomic edge_rc updates, and waits on full pin_lock != 0u in __btrc_arc_drain_deferred. In __btrc_arc_retain, acquire __btrc_arc_obj_lock around state/rc validation and increment so concurrent __btrc_arc_destroy_slot cannot expose a torn (LIVE, rc=0) state or invalid enqueue under TSan."
-regressions = ["tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_mutex_value_contract.py", "tests/unit/python/test_arc_concurrency_regressions.py", "tests/unit/btrc/test_interface_release_cyclicity.py"]
+accepted_sha256 = "88d4848c16a69f52241fb3110678ee389e735c7a2c85d6e7c9276b8e0ed7f705"
+reason = "Per-thread runtime state is named directly as fields of the thread-local record __btrc_tls (the field-accessor macros that kept the old variable names are gone); both emitters lower try frames, error messages and cleanup levels as record fields, so every generated unit and the trycatch, cycles and threads assets change text without changing behaviour. Issue #266 unifies lock-free !type->visit edge/release handling via __btrc_arc_release_leaf_obj, locks visit != NULL objects in __btrc_arc_release_acyclic without pulling cycle-suspect machinery (__btrc_arc_release_impl / __btrc_suspect_locked), unlocks obj_lock before unpinning in __btrc_arc_maybe_suspect_pinned, uses atomic edge_rc updates, and waits on full pin_lock != 0u in __btrc_arc_drain_deferred. In __btrc_arc_retain, acquire __btrc_arc_obj_lock around state/rc validation and increment so concurrent __btrc_arc_destroy_slot cannot expose a torn (LIVE, rc=0) state or invalid enqueue under TSan. Error-return exceptions step 4 (error-return-exceptions.md 2.9): the helper __btrc_program_cycle_boundary joins cycles.c as the last row of both catalog orders. It is the cycle drain at each exit of a program entry, a call to __btrc_flush_cycles under its own name so the optimizer can delete it by callee when the program releases no cyclable value. No other helper's text or order changes."
+regressions = ["tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_mutex_value_contract.py", "tests/unit/python/test_arc_concurrency_regressions.py", "tests/unit/btrc/test_interface_release_cyclicity.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "runtime-catalog.shared.runtime-source.asset.gpu_c"
@@ -4728,9 +4727,9 @@ channel = "python"
 baseline_path = "baseline/runtime-catalog.shared.runtime-order.python.bin"
 baseline_sha256 = "37e2442001713cb436302de380466e70ae4d1c6123368fbd0b4e30f5021b422a"
 accepted_path = "accepted/runtime-catalog.shared.runtime-order.python.bin"
-accepted_sha256 = "2f1b307936cbb543c50a9aae99ae045c6ffe1dfa235d79b617a37f3bcf7a5a89"
-reason = "Issue 113: capture full file identity while the exclusive publication writer is held, so cleanup cannot remove a replacement. Native Windows execution remains pending."
-regressions = ["tests/unit/python/test_windows_launch_seam.py", "tests/unit/python/test_windows_process.py", "tests/unit/python/test_boundary_manifest.py"]
+accepted_sha256 = "1e67dd7349038027dee263f74cff68883af3ba1e4a1787807c852b450bbe1340"
+reason = "Issue 113: capture full file identity while the exclusive publication writer is held, so cleanup cannot remove a replacement. Native Windows execution remains pending. Error-return exceptions step 4 (error-return-exceptions.md 2.9): the helper __btrc_program_cycle_boundary joins cycles.c as the last row of both catalog orders. It is the cycle drain at each exit of a program entry, a call to __btrc_flush_cycles under its own name so the optimizer can delete it by callee when the program releases no cyclable value. No other helper's text or order changes."
+regressions = ["tests/unit/python/test_windows_launch_seam.py", "tests/unit/python/test_windows_process.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_runtime_helper_registry.py"]
 
 [[records]]
 id = "runtime-catalog.shared.runtime-order.btrc"
@@ -4742,9 +4741,9 @@ channel = "btrc"
 baseline_path = "baseline/runtime-catalog.shared.runtime-order.btrc.bin"
 baseline_sha256 = "213371cc7e12185e6643930ec91b4a3016d51ab6add711a63cd7d41b6c85dea2"
 accepted_path = "accepted/runtime-catalog.shared.runtime-order.btrc.bin"
-accepted_sha256 = "2f1b307936cbb543c50a9aae99ae045c6ffe1dfa235d79b617a37f3bcf7a5a89"
-reason = "Issue 113: capture full file identity while the exclusive publication writer is held, so cleanup cannot remove a replacement. Native Windows execution remains pending."
-regressions = ["tests/unit/python/test_windows_launch_seam.py", "tests/unit/python/test_windows_process.py", "tests/unit/python/test_boundary_manifest.py"]
+accepted_sha256 = "1e67dd7349038027dee263f74cff68883af3ba1e4a1787807c852b450bbe1340"
+reason = "Issue 113: capture full file identity while the exclusive publication writer is held, so cleanup cannot remove a replacement. Native Windows execution remains pending. Error-return exceptions step 4 (error-return-exceptions.md 2.9): the helper __btrc_program_cycle_boundary joins cycles.c as the last row of both catalog orders. It is the cycle drain at each exit of a program entry, a call to __btrc_flush_cycles under its own name so the optimizer can delete it by callee when the program releases no cyclable value. No other helper's text or order changes."
+regressions = ["tests/unit/python/test_windows_launch_seam.py", "tests/unit/python/test_windows_process.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_runtime_helper_registry.py"]
 
 [[equalities]]
 id = "surface.tokens.artifact"
@@ -5517,3 +5516,17 @@ accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0269.bin"
 accepted_sha256 = "75fe0edb1249da86e76932309c6f5412d1cdf7e344ed7d0d5f022b2ae8e1eaff"
 reason = "Issue 113: capture full file identity while the exclusive publication writer is held, so cleanup cannot remove a replacement. Native Windows execution remains pending."
 regressions = ["tests/unit/python/test_windows_launch_seam.py", "tests/unit/python/test_windows_process.py", "tests/unit/python/test_boundary_manifest.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0270"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_program_cycle_boundary"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0270.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0270.bin"
+accepted_sha256 = "8e4d6bebdd9c068e363eea060616e67cdc0cecc64d6a3b2e620c433be8d94fb9"
+reason = "Error-return exceptions step 4 (error-return-exceptions.md 2.9): the helper __btrc_program_cycle_boundary joins cycles.c as the last row of both catalog orders. It is the cycle drain at each exit of a program entry, a call to __btrc_flush_cycles under its own name so the optimizer can delete it by callee when the program releases no cyclable value. No other helper's text or order changes."
+regressions = ["tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]

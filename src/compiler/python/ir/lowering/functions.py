@@ -48,7 +48,7 @@ from .calls import (
     DefaultArgumentLoweringContext,
     GenericDefaultHelperPlan,
 )
-from .ownership import IterationBinding, OwnershipLowerer
+from .ownership import CycleReturnBoundaryLowerer, IterationBinding, OwnershipLowerer
 from .types import CTypeLowerer
 
 if TYPE_CHECKING:
@@ -140,8 +140,8 @@ class FunctionLowerer:
                 self.isolated_function_context(return_c_type, return_type),
                 self._session.persistent_edge_scope("self" if collection_instance_method else None),
                 self._session.explicit_release_scope(
-                    function if collection_instance_method and method.access == "public" else None
-                ),
+                    collection_instance_method and method.access == "public"
+                ) as release_batch,
             ):
                 body = self._statements.lower_block(
                     method.body,
@@ -154,7 +154,11 @@ class FunctionLowerer:
                 )
                 function.body = body
                 if collection_type is not None:
-                    self._collections.protect_collection_boundary(function, collection_type, return_type)
+                    self._collections.protect_collection_boundary(
+                        function, collection_type, return_type, batched_release=release_batch.deferred
+                    )
+                if release_batch.deferred:
+                    CycleReturnBoundaryLowerer.install_batched_release_boundary(function)
         finally:
             self._session.current_class = previous_class
             self._session.current_class_name = previous_class_name
@@ -419,16 +423,20 @@ class FunctionLowerer:
             self._session.current_return_type = previous_return_type
             self._session.current_return_c_type = previous_return_c_type
             self._session.current_return_owned = previous_return_owned
-        self._session.module.function_defs.append(
-            IRFunctionDef(
-                name=c_name,
-                return_type=CType(text=ret_type),
-                params=params,
-                body=body,
-                is_static=is_static,
-                is_realtime=decl.is_realtime,
-            )
+        function = IRFunctionDef(
+            name=c_name,
+            return_type=CType(text=ret_type),
+            params=params,
+            body=body,
+            is_static=is_static,
+            is_realtime=decl.is_realtime,
         )
+        if c_name in CycleReturnBoundaryLowerer.PROGRAM_ENTRIES:
+            # Every exit of a program entry drains cycles. Whether the program
+            # releases a cyclable value is known only after reachability, so
+            # the optimizer deletes these calls when it does not.
+            CycleReturnBoundaryLowerer.install_program_boundary(function)
+        self._session.module.function_defs.append(function)
 
     @contextmanager
     def isolated_function_context(self, return_c_type, return_type):

@@ -2877,3 +2877,10 @@ static inline void __btrc_cycle_state_cleanup(void) {
     __btrc_arc_unlock_raw();
 }
 /* btrc-runtime-helper:end __btrc_cycle_state_cleanup */
+/* btrc-runtime-helper:begin __btrc_program_cycle_boundary */
+/* The drain at each exit of a program entry. It has its own name so the
+ * optimizer can delete it when the program releases no cyclable value. */
+static void __btrc_program_cycle_boundary(void) {
+    (void)__btrc_flush_cycles();
+}
+/* btrc-runtime-helper:end __btrc_program_cycle_boundary */

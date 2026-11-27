@@ -1215,7 +1215,7 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
         "self.setjmpSafety.apply(module)",
         "CleanupSlotValidator(",
         "self.eliminateUnreachable(module)",
-        "CycleReturnBoundaryLowerer(",
+        "self.deleteUnneededProgramBoundaries(module, ",
         "self.eliminateDeadDeclarations(module)",
         "self.normalizeUnusedParameters(module)",
         "self.orderPrototypes(module)",
@@ -1244,6 +1244,15 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
         "self.eliminateDeadTypeDeclarations(module);"
     )
     assert "private GpuPipeline" not in optimizer
+
+    # Cycle boundaries are installed by lowering; Stage 5 only deletes a
+    # program entry's drains, and names no installer.
+    functions = _path("ir/lowering/Functions.btrc").read_text()
+    assert "self.cycleReturns.installProgramBoundary(fn);" in functions
+    assert "self.cycleReturns.installBatchedReleaseBoundary(fn, " in functions
+    assert "installProgramBoundary" not in optimizer
+    assert "installBatchedReleaseBoundary" not in optimizer
+    assert "public bool installProgramBoundary(IRFunction definition)" in cycle_boundaries
 
     assert "public void materializeInto(" in runtime_catalog
     assert "class CycleReturnBoundaryLowerer {" in cycle_boundaries

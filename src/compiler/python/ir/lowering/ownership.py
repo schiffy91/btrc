@@ -22,9 +22,11 @@ from src.compiler.python.ir.nodes import (
     IRCommaExpr,
     IRCompoundLiteral,
     IRDeref,
+    IRDoWhile,
     IRExpr,
     IRExprStmt,
     IRFieldAccess,
+    IRFor,
     IRFunctionDecl,
     IRFunctionDef,
     IRFunctionRef,
@@ -40,10 +42,12 @@ from src.compiler.python.ir.nodes import (
     IRStmt,
     IRStmtExpr,
     IRStructField,
+    IRSwitch,
     IRTernary,
     IRUnaryOp,
     IRVar,
     IRVarDecl,
+    IRWhile,
 )
 from src.compiler.python.syntax.ast.generated import (
     AssignExpr,
@@ -966,6 +970,139 @@ class CleanupScopeState:
         ]
 
 
+class CycleReturnBoundaryLowerer:
+    """Drain cycles on every exit of one function body.
+
+    The structured-IR shape of a cycle boundary, shared by a public collection
+    method's batched release boundary and a program entry's boundary:
+    ``return v;`` becomes
+    ``T __btrc_cycle_return_N = v; <drain>; return __btrc_cycle_return_N;``,
+    a bare ``return;`` gets the drain before it, and a body that can fall off
+    its end gets one last. A return whose value an earlier boundary already
+    materialized keeps that temporary, and trailing cleanup exits stay after
+    the drain.
+
+    The transformation depends only on the function it rewrites, never on the
+    lowering session: each function numbers its return temporaries from 1,
+    skipping every name the function already declares. btrcc's
+    CycleReturnBoundaryLowerer is the same rule, so placement and names are
+    identical in both compilers.
+    """
+
+    PROGRAM_ENTRIES = frozenset({"btrc_main", "main"})
+    BATCHED_RELEASE_DRAIN = "__btrc_flush_cycles"
+    # A program entry's drain has its own helper so Stage 5 can delete it, by
+    # callee name, when the program releases no cyclable value.
+    PROGRAM_DRAIN = "__btrc_program_cycle_boundary"
+    _DRAINS = frozenset({BATCHED_RELEASE_DRAIN, PROGRAM_DRAIN})
+
+    def __init__(self, function: IRFunctionDef, drain: str) -> None:
+        self._function = function
+        self._drain = drain
+        self._counter = 0
+        self._local_names = {parameter.name for parameter in function.params}
+
+    @classmethod
+    def install_batched_release_boundary(cls, function: IRFunctionDef) -> bool:
+        """Flush at each exit of a public collection method that batched an explicit release."""
+        return cls(function, cls.BATCHED_RELEASE_DRAIN).install()
+
+    @classmethod
+    def install_program_boundary(cls, function: IRFunctionDef) -> bool:
+        """Drain at each exit of a program entry; Stage 5 deletes the calls a program does not need."""
+        return cls(function, cls.PROGRAM_DRAIN).install()
+
+    @classmethod
+    def is_program_drain(cls, statement: object) -> bool:
+        """Whether ``statement`` is one program-entry drain call."""
+        return (
+            isinstance(statement, IRExprStmt)
+            and isinstance(statement.expr, IRCall)
+            and statement.expr.callee == cls.PROGRAM_DRAIN
+        )
+
+    def install(self) -> bool:
+        body = self._function.body
+        if body is None:
+            return False
+        self._local_names.update(node.name for node in IRStmt.walk_value(body) if isinstance(node, IRVarDecl))
+        self._rewrite_block(body)
+        if IRStatementSequence(body.stmts).may_fall_through() and not self._ends_with_drain(body.stmts):
+            body.stmts.append(self._drain_statement())
+        return True
+
+    def _rewrite_block(self, block: IRBlock) -> None:
+        rewritten: list[IRStmt] = []
+        for statement in block.stmts:
+            self._rewrite_nested(statement)
+            if isinstance(statement, IRReturn):
+                cleanup_exits = IRStatementSequence(rewritten).take_cleanup_exits()
+                if statement.value is not None and not self._is_materialized_return(rewritten, statement):
+                    result = self._next_return_name()
+                    rewritten.append(
+                        IRVarDecl(
+                            c_type=self._function.return_type,
+                            name=result,
+                            init=statement.value,
+                            is_cycle_return_temp=True,
+                        )
+                    )
+                    statement.value = IRVar(name=result)
+                if not self._ends_with_drain(rewritten):
+                    rewritten.append(self._drain_statement())
+                rewritten.extend(cleanup_exits)
+            rewritten.append(statement)
+        block.stmts = rewritten
+
+    def _rewrite_nested(self, statement: IRStmt) -> None:
+        if isinstance(statement, IRBlock):
+            self._rewrite_block(statement)
+        elif isinstance(statement, IRIf):
+            self._rewrite_block(statement.then_block)
+            if statement.else_block is not None:
+                self._rewrite_block(statement.else_block)
+        elif isinstance(statement, (IRWhile, IRDoWhile, IRFor)):
+            self._rewrite_block(statement.body)
+        elif isinstance(statement, IRSwitch):
+            for case in statement.cases:
+                block = IRBlock(stmts=case.body)
+                self._rewrite_block(block)
+                case.body = block.stmts
+
+    def _next_return_name(self) -> str:
+        while True:
+            self._counter += 1
+            name = f"__btrc_cycle_return_{self._counter}"
+            if name not in self._local_names:
+                self._local_names.add(name)
+                return name
+
+    @staticmethod
+    def _is_materialized_return(statements: list[IRStmt], statement: IRReturn) -> bool:
+        if not isinstance(statement.value, IRVar):
+            return False
+        return any(
+            isinstance(declaration, IRVarDecl)
+            and declaration.is_cycle_return_temp
+            and declaration.name == statement.value.name
+            for declaration in statements
+        )
+
+    def _drain_statement(self) -> IRExprStmt:
+        return IRExprStmt(expr=IRCall(callee=self._drain, helper_ref=self._drain, args=[]))
+
+    @classmethod
+    def _ends_with_drain(cls, statements: list[IRStmt]) -> bool:
+        if not statements:
+            return False
+        statement = statements[-1]
+        return bool(
+            isinstance(statement, IRExprStmt)
+            and isinstance(statement.expr, IRCall)
+            and (statement.expr.helper_ref in cls._DRAINS or statement.expr.callee in cls._DRAINS)
+        )
+
+
 class ManagedLifetimeLowerer:
     """Lower every managed-value lifetime transition for one lexical context."""
 
@@ -1549,17 +1686,17 @@ class OwnershipLowerer:
         else:
             statements.extend(self._take_clear_release(slot, resolved, managed=managed))
 
-        boundary = self._session.explicit_release_function
+        batch = self._session.explicit_release_batch
         flush = None
         if managed:
             flush = (
                 self._lifetime.poll_released_values(resolved)
-                if boundary is not None
+                if batch is not None
                 else self._lifetime.flush_released_values(resolved)
             )
         if flush is not None:
-            if boundary is not None:
-                boundary.requires_cycle_boundary = True
+            if batch is not None:
+                batch.deferred = True
             statements.append(IRExprStmt(expr=flush))
         return statements
 
@@ -2014,7 +2151,7 @@ class OwnershipLowerer:
         self._session.jump_index = None
         self._session.variable_length_declarations = set()
         try:
-            with self._cleanup_scope.isolated(), self._session.explicit_release_scope(None):
+            with self._cleanup_scope.isolated(), self._session.explicit_release_scope(False):
                 yield
         finally:
             (

@@ -102,8 +102,7 @@ def test_stage_five_runs_the_normative_order() -> None:
     assert _self_calls(_owner_method(relative, "IROptimizer", "optimize")) == [
         "_prune_externs",  # a module unit's early pass; step 4 prunes again
         "_prune_reachability",
-        "install_function_cycle_boundary",
-        "_install_program_cycle_boundary",
+        "_delete_unneeded_program_boundaries",
         # Step 4 reads the helpers the module would be emitted with.
         "_live_helpers",
         "_rematerialized_helpers",
@@ -128,6 +127,14 @@ def test_stage_five_runs_the_normative_order() -> None:
         "_rematerialized_helpers",
         "_live_helpers",
     ]
+    # Cycle boundaries are installed by lowering; Stage 5 only deletes a
+    # program entry's drains, and names no installer.
+    optimizer = (PYTHON_COMPILER / relative).read_text(encoding="utf-8")
+    assert "install_program_boundary" not in optimizer
+    assert "install_batched_release_boundary" not in optimizer
+    functions = (PYTHON_COMPILER / "ir/lowering/functions.py").read_text(encoding="utf-8")
+    assert "CycleReturnBoundaryLowerer.install_program_boundary(function)" in functions
+    assert "CycleReturnBoundaryLowerer.install_batched_release_boundary(function)" in functions
     for stage, calls in (("application/pipeline.py", "optimize"), ("application/modules.py", "optimize_unit")):
         owner = "CompilationPipeline" if stage.endswith("pipeline.py") else "ModuleUnitCompiler"
         source = ast.unparse(_owner_method(stage, owner, calls))

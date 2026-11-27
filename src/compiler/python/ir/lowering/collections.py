@@ -156,8 +156,14 @@ class CollectionLowerer:
         function: IRFunctionDef,
         collection_type: TypeExpr,
         return_type: TypeExpr | None,
+        *,
+        batched_release: bool,
     ) -> bool:
-        """Protect collection mutations and owned returns through cycle drains."""
+        """Protect collection mutations and owned returns through cycle drains.
+
+        ``batched_release`` says the body deferred an explicit release's flush
+        to the batched release boundary its caller installs next.
+        """
         concrete = self._types.canonical_type(collection_type) or collection_type
         if concrete.base not in self._COLLECTION_CLASS_BASES or function.body is None:
             return False
@@ -166,9 +172,7 @@ class CollectionLowerer:
         ) and self._contains_self_storage_mutation(function.body)
         cleanup_enabled = self._cleanup_scope.exception_cleanup_active()
         return_runtime_name = self._values.runtime_name(return_type) if self._values.is_managed(return_type) else None
-        if not topology and not (
-            function.requires_cycle_boundary and cleanup_enabled and return_runtime_name is not None
-        ):
+        if not topology and not (batched_release and cleanup_enabled and return_runtime_name is not None):
             return False
 
         token_name = self._session.fresh_temp("__btrc_topology_scope") if topology else None

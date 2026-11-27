@@ -73,18 +73,20 @@ def test_public_collection_releases_drain_at_method_boundaries() -> None:
     def calls(function):
         return [node.helper_ref for node in IRNode.walk_value(function.body) if isinstance(node, IRCall)]
 
+    # Lowering installs the batched release boundary: a public method polls at
+    # each explicit release and flushes once, at its exit.
     for function in (clear, exchange):
-        assert function.requires_cycle_boundary
         assert "__btrc_poll_cycles" in calls(function)
-    assert not private.requires_cycle_boundary
-    assert "__btrc_flush_cycles" in calls(private)
-    assert not primitive.requires_cycle_boundary
-    assert "__btrc_poll_cycles" not in calls(primitive)
-
-    IROptimizer(module, dce=False).optimize()
-    for function in (clear, exchange):
         assert calls(function)[-1] == "__btrc_flush_cycles"
         assert calls(function).count("__btrc_flush_cycles") == 1
+    assert "__btrc_poll_cycles" not in calls(private)
+    assert "__btrc_flush_cycles" in calls(private)
+    assert "__btrc_poll_cycles" not in calls(primitive)
+    assert "__btrc_flush_cycles" not in calls(primitive)
+
+    before = {function.name: calls(function) for function in (clear, exchange, private, primitive)}
+    IROptimizer(module, dce=False).optimize()
+    assert {function.name: calls(function) for function in (clear, exchange, private, primitive)} == before
 
 
 def test_builtin_collection_visitors_walk_concrete_physical_slots() -> None:

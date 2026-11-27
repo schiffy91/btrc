@@ -3175,5 +3175,17 @@ class GeneratedRuntimeCatalogData {
 			null,
 			true,
 			"blocking"));
+		self.rows.push(GeneratedRuntimeHelperRow(
+			"cycles",
+			"__btrc_program_cycle_boundary",
+			[
+			"/* The drain at each exit of a program entry. It has its own name so the\n * optimizer can delete it when the program releases no cyclable value. */\nstatic void __btrc_program_cycle_boundary(void) {\n    (void)__btrc_flush_cycles();\n}",
+		],
+			["__btrc_flush_cycles"],
+			null,
+			null,
+			null,
+			false,
+			"unknown"));
 	}
 }

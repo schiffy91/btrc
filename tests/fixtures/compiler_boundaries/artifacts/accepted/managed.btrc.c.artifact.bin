@@ -320,6 +320,7 @@ int main(void) {
     const char* __btrc_scope_released_6 = text;
     text = NULL;
     (void)(__btrc_string_release(__btrc_scope_released_6));
-    return __btrc_ret_7;
+    int __btrc_cycle_return_1 = __btrc_ret_7;
+    return __btrc_cycle_return_1;
 }
 

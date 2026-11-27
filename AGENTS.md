@@ -24,7 +24,7 @@ The verification matrix last recorded green on `1cadaf4`: `make test` at
 bootstrap` reaching its byte-stable fixed point. Caveats when you read a green
 run:
 
-- The boundary manifest holds **319** records
+- The boundary manifest holds **349** records
   (`src/tests/fixtures/compiler_boundaries/manifest.toml`, checked by
   `test_boundary_manifest.py`).
   Some observed-behavior capabilities are skipped inside the nix shell as
@@ -205,6 +205,8 @@ PIPELINE:
   - String/collection methods → runtime helper calls
   - Operator overloading → method calls
   - Static inheritance/member lowering and interface-contract validation
+  - Cycle boundaries: a drain at each exit of a public collection method
+    that batched an explicit release, and of every program entry
 - **Produces structured IR nodes** (IRIf, IRCall, IRFor, IRBinOp, etc.)
 - **NEVER produces C text.** Runtime helpers are pre-authored as cohesive assets
   under `src/runtime/c/` and described by the shared runtime manifest; IR
@@ -214,8 +216,9 @@ PIPELINE:
 - Computes one structured function/global reachability graph
 - Removes unreachable functions, globals, helpers, GPU kernels, externs,
   and typed C declarations with their transitive dependencies
-- Installs required cycle boundaries, normalizes unused parameters, and
-  rematerializes live runtime dependencies
+- Deletes the program entries' cycle drains when the program releases no
+  cyclable value (lowering installs every cycle boundary), normalizes unused
+  parameters, and rematerializes live runtime dependencies
 
 #### Stage 6: C Emitter
 - Simple recursive tree walk over IR nodes

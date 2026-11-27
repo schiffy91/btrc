@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 from src.compiler.python.runtime.catalog import RuntimeHelperSelection
 from src.compiler.python.syntax.ast.generated import ClassDecl, MethodDecl, TypeExpr
 
-from ..nodes import IRFunctionDecl, IRFunctionDef, IRModule, IRVarDecl
+from ..nodes import IRFunctionDecl, IRModule, IRVarDecl
 
 if TYPE_CHECKING:
     from src.compiler.python.analyzer.flow import JumpScopeIndex
@@ -87,6 +87,17 @@ class TryJumpFrame:
 
 
 @dataclass(slots=True)
+class ExplicitReleaseBatch:
+    """One public collection method's explicit releases, drained once at its boundary.
+
+    ``deferred`` is set when a release in the body polled for cycles instead
+    of flushing them, which leaves the forced flush to the method's exits.
+    """
+
+    deferred: bool = False
+
+
+@dataclass(slots=True)
 class LoweringSession:
     """State for one lowering run, deliberately free of collaborators."""
 
@@ -126,7 +137,7 @@ class LoweringSession:
     # Stdlib callables this program reaches (see analyzer.reachability); None lowers everything.
     stdlib_reachability: StdlibReachabilityPlan | None = None
     persistent_edge_owner_c_name: str | None = None
-    explicit_release_function: IRFunctionDef | None = None
+    explicit_release_batch: ExplicitReleaseBatch | None = None
     c_array_scopes: list[dict[str, bool]] = field(default_factory=list)
     control_context: list[object] = field(default_factory=list)
     try_jump_stack: list[TryJumpFrame] = field(default_factory=list)
@@ -270,14 +281,20 @@ class LoweringSession:
             self.persistent_edge_owner_c_name = previous
 
     @contextmanager
-    def explicit_release_scope(self, function: IRFunctionDef | None) -> Iterator[None]:
-        """Bind batched explicit releases to their public collection method."""
-        previous = self.explicit_release_function
-        self.explicit_release_function = function
+    def explicit_release_scope(self, batched: bool) -> Iterator[ExplicitReleaseBatch]:
+        """Batch the explicit releases of a public collection method's body.
+
+        The yielded record says, once the body is lowered, whether a release
+        left its forced flush to the method's cycle boundary. A body that is
+        not batched yields a record no release reaches.
+        """
+        previous = self.explicit_release_batch
+        batch = ExplicitReleaseBatch()
+        self.explicit_release_batch = batch if batched else None
         try:
-            yield
+            yield batch
         finally:
-            self.explicit_release_function = previous
+            self.explicit_release_batch = previous
 
     @contextmanager
     def enum_values(

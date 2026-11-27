@@ -51,6 +51,7 @@ from src.compiler.python.syntax.ast.generated import (
 )
 
 from .calls import CallableProvenance, CallableSignatureLowerer
+from .ownership import CycleReturnBoundaryLowerer
 from .types import CTypeLowerer
 
 if TYPE_CHECKING:
@@ -718,6 +719,7 @@ class ClassLowerer:
             is_realtime=method.is_realtime,
         )
         body = IRBlock()
+        batched_release = False
         if method.body:
             self._session.function_declarations = []
             previous_return_type = self._session.current_return_type
@@ -731,8 +733,8 @@ class ClassLowerer:
                 with (
                     self._session.persistent_edge_scope(edge_owner),
                     self._session.explicit_release_scope(
-                        function if collection_instance_method and method.access == "public" else None
-                    ),
+                        collection_instance_method and method.access == "public"
+                    ) as release_batch,
                 ):
                     body = self._statements.lower_block(
                         method.body,
@@ -740,6 +742,7 @@ class ClassLowerer:
                         local_bindings=["self", *(parameter.name for parameter in method.params)],
                         callable_bindings=method.params,
                     )
+                    batched_release = release_batch.deferred
             finally:
                 self._session.current_return_type = previous_return_type
                 self._session.current_return_c_type = previous_return_c_type
@@ -747,8 +750,13 @@ class ClassLowerer:
         function.body = body
         if collection_type is not None:
             self._collections.protect_collection_boundary(
-                function, collection_type, self._types.resolve_active_type(method.return_type)
+                function,
+                collection_type,
+                self._types.resolve_active_type(method.return_type),
+                batched_release=batched_release,
             )
+        if batched_release:
+            CycleReturnBoundaryLowerer.install_batched_release_boundary(function)
         self._session.module.function_defs.append(function)
 
     def emit_inherited_methods(

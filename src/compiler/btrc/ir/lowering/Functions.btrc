@@ -664,6 +664,9 @@ class FunctionLowerer {
 				self.context.restoreSourceBindings(sourceBindings);
 			}
 		}
+		if (self.cycleReturns.isProgramEntry(fn.name)) {
+			self.cycleReturns.installProgramBoundary(fn);
+		}
 		return fn;
 	}
 }

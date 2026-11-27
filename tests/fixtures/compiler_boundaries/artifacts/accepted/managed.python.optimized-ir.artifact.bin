@@ -872,10 +872,33 @@
               }
             },
             {
+              "$type": "IRVarDecl",
+              "c_type": {
+                "$type": "CType",
+                "text": "int"
+              },
+              "name": "__btrc_cycle_return_1",
+              "init": {
+                "$type": "IRVar",
+                "name": "__btrc_ret_7",
+                "array_storage_root": "",
+                "array_storage_known": false
+              },
+              "array_size": null,
+              "is_unsized_array": false,
+              "is_volatile": false,
+              "is_static": false,
+              "is_extern": false,
+              "cleanup_slot": null,
+              "is_cycle_return_temp": true,
+              "effective_is_volatile": false,
+              "is_register": false
+            },
+            {
               "$type": "IRReturn",
               "value": {
                 "$type": "IRVar",
-                "name": "__btrc_ret_7",
+                "name": "__btrc_cycle_return_1",
                 "array_storage_root": "",
                 "array_storage_known": false
               }
@@ -886,8 +909,7 @@
         "archive_export": false,
         "is_realtime": false,
         "c_linkage": false,
-        "source_file": "$REPOSITORY/build/verification/compiler-boundaries/workspace/sources/managed/managed.btrc",
-        "requires_cycle_boundary": false
+        "source_file": "$REPOSITORY/build/verification/compiler-boundaries/workspace/sources/managed/managed.btrc"
       }
     ],
     "gpu_kernels": [],

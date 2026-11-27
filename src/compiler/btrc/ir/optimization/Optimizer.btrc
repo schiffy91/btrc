@@ -73,7 +73,8 @@ class IROptimizer {
      *
      *  1. realtime verification, then the setjmp plan and its validators;
      *  2. function and global reachability, including GPU kernels;
-     *  3. the program facts that edit surviving bodies (cycle boundaries);
+     *  3. the program facts that delete statements from surviving bodies
+     *     (the program entries' cycle drains);
      *  4. extern and type-declaration pruning;
      *  5. unused parameters, prototype order, adapter numbering and the
      *     renumbering of temporaries and labels;
@@ -104,7 +105,7 @@ class IROptimizer {
 		if (eliminateDeadCode) {
 			self.eliminateUnreachable(module);
 		}
-		CycleReturnBoundaryLowerer().installProgramBoundary(module);
+		self.deleteUnneededProgramBoundaries(module, CycleReturnBoundaryLowerer().releasesCyclableValues(module));
 		if (eliminateDeadCode) {
 			self.eliminateDeadDeclarations(module);
 		}
@@ -162,7 +163,7 @@ class IROptimizer {
 		for definition in module.functions {
 			if (self.droppedInvalid.has(definition.name)) { self.droppedInvalid.remove(definition.name); }
 		}
-		CycleReturnBoundaryLowerer().installProgramBoundaryWhen(module, programCyclableRelease);
+		self.deleteUnneededProgramBoundaries(module, programCyclableRelease);
 		if (eliminateDeadCode) {
 			self.eliminateDeadDeclarations(module);
 		}
@@ -308,6 +309,43 @@ class IROptimizer {
 		self.collectHostedNames((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), unavailable, clean, named, referenced, declared);
 		for argument in node.args() { self.collectHostedNames(argument, unavailable, clean, named, referenced, declared); }
 		for statement in node.stmts() { self.collectHostedNames(statement, unavailable, clean, named, referenced, declared); }
+	}
+
+	/* Step 3: drop the program entries' cycle drains from a program that needs
+	 * none. Lowering drains cycles at every exit of a program entry; a program
+	 * in which no surviving function releases a cyclable value has nothing to
+	 * drain there, which is known only after reachability, and a module unit
+	 * is told the program's answer. The calls go and nothing else moves: a
+	 * return keeps the temporary lowering gave it. Mirrors
+	 * IROptimizer._delete_unneeded_program_boundaries. */
+	private void deleteUnneededProgramBoundaries(IRModule module, bool programReleasesCyclableValues) {
+		if (programReleasesCyclableValues) { return; }
+		CycleReturnBoundaryLowerer boundaries = CycleReturnBoundaryLowerer();
+		for definition in module.functions {
+			if (definition.body != null && boundaries.isProgramEntry(definition.name)) { self.deleteProgramDrains(boundaries, definition.body); }
+		}
+	}
+
+	/* Remove the drains from each statement list the boundary lowerer rewrites. */
+	private void deleteProgramDrains(CycleReturnBoundaryLowerer boundaries, IRNode block) {
+		block.requirePayload(IR_PAYLOAD_CONTROL_SEQUENCE);
+		Vector<IRNode> kept = [];
+		for statement in block.stmts() {
+			if (!boundaries.isProgramDrain(statement)) { kept.push(statement); }
+		}
+		if (kept.length != block.stmts().length) { ((IRControlPayload)block.payload).stmtsStorage = kept; }
+		for statement in kept {
+			if (statement.kind == IRK_BLOCK || statement.kind == IRK_CASE) {
+				self.deleteProgramDrains(boundaries, statement);
+			} else if (statement.kind == IRK_IF) {
+				self.deleteProgramDrains(boundaries, ((IRControlPayload)statement.payload).thenBlock);
+				if (((IRControlPayload)statement.payload).elseBlock != null) { self.deleteProgramDrains(boundaries, ((IRControlPayload)statement.payload).elseBlock); }
+			} else if (statement.kind == IRK_WHILE || statement.kind == IRK_DO_WHILE || statement.kind == IRK_FOR) {
+				self.deleteProgramDrains(boundaries, ((IRControlPayload)statement.payload).body);
+			} else if (statement.kind == IRK_SWITCH) {
+				for switchCase in statement.args() { self.deleteProgramDrains(boundaries, switchCase); }
+			}
+		}
 	}
 
 	/* Step 2: unreachable globals, functions and GPU kernels. */

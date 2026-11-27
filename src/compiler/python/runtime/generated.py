@@ -5938,6 +5938,22 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         source_visible=True,
         realtime_effect='blocking',
     ),
+    GeneratedRuntimeHelperRow(
+        category='cycles',
+        name='__btrc_program_cycle_boundary',
+        c_source=(
+            '/* The drain at each exit of a program entry. It has its own name so the'
+            '\n * optimizer can delete it when the program releases no cyclable value.'
+            ' */\nstatic void __btrc_program_cycle_boundary(void) {\n    (void)__btrc_f'
+            'lush_cycles();\n}'
+        ),
+        depends_on=('__btrc_flush_cycles',),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='unknown',
+    ),
 )
 
 INTRINSIC_EFFECT_ROWS: tuple[GeneratedIntrinsicEffectRow, ...] = (
