@@ -51,7 +51,8 @@ built.
 
 ## Make targets
 
-`make help` prints the full list. The ones used most:
+`make help` prints the canonical targets, which the root `Makefile` defines.
+The ones used most:
 
 | Target | Runs |
 | --- | --- |
@@ -64,9 +65,16 @@ built.
 | `make test-nightly` | The long-running loads, and strict C11 at `-O1` and `-O3` |
 | `make lint` | Generated-source check, the stdlib dependency rule and `ruff` |
 | `make format-check` | `ruff format --check` and `btrc-format check` |
+| `make generate` | Regenerates compiler and devex data from the shared specs |
 | `make generated-check` | Fails if a generated file is stale |
-| `make test-generate-goldens` | Regenerates corpus golden output |
 | `make linux-ci` | Runs the Linux CI targets in the dev container |
+
+Every other target is in `.github/ci/ci.mk`, which the `Makefile` includes, so
+it runs as `make <name>` like the rest: CI's shards and cells
+(`test-shard-*`, `test-c11-one`, `test-e40-linux`), the per-platform release
+builds below, and helper targets that a workflow, a CI script or a test
+invokes by name, such as `make test-generate-goldens`, which regenerates the
+corpus golden output, and `make coverage`.
 
 Inside `nix develop`, pass `NIX=` so a target does not start a second shell:
 `make NIX= test-fast`.
@@ -86,8 +94,8 @@ on the desktop.
 ## Release builds of the compiler
 
 `make btrcc` builds `bin/btrcc` for the machine it runs on. The release
-targets cross-compile with `zig cc` and write relocatable, checksummed
-archives to `dist/`:
+targets (`.github/ci/ci.mk`) cross-compile with `zig cc` and write
+relocatable, checksummed archives to `dist/`:
 
 ```bash
 make btrcc-macos-arm64    # also btrcc-macos-x64, btrcc-linux-x64, btrcc-linux-arm64, btrcc-windows-x64

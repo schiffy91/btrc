@@ -1,6 +1,6 @@
 """Self-hosted lexer token parity over the whole language corpus.
 
-`make test-selfhost` (src.compiler.codegen verify-lexer) runs the same
+`python3 -m src.compiler.codegen.main verify-lexer` runs the same
 comparison by hand; this module puts it in every gate. Each self-contained
 corpus source must lex to the same bytes through the self-hosted lex-only
 driver as through the reference compiler's --emit-tokens.

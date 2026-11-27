@@ -30,7 +30,7 @@ def test_checked_in_builtins_matches_generator_output():
 
     assert REPO_ROOT.joinpath(*artifact.path.parts) == CHECKED_IN
     assert artifact.content == CHECKED_IN.read_bytes(), (
-        "src/devex/lsp/catalog/generated.py is stale — regenerate it with `make compiler-codegen-generate`"
+        "src/devex/lsp/catalog/generated.py is stale — regenerate it with `make generate`"
     )
 
 

@@ -19,6 +19,54 @@ from tests.harness.process_limits import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MAKEFILE = REPO_ROOT / "Makefile"
+# The canonical targets are the root Makefile's; CI's shards, the per-platform
+# release builds and the helper targets are in the fragment its last line includes.
+CI_MAKEFILE = REPO_ROOT / ".github" / "ci" / "ci.mk"
+# What `make help` lists, in the order the root Makefile defines them.
+CANONICAL_TARGETS = (
+    "all",
+    "build",
+    "package",
+    "btrcc",
+    "btrcc-dist",
+    "gpu",
+    "test",
+    "test-fast",
+    "test-e40",
+    "test-nightly",
+    "bootstrap",
+    "test-c11",
+    "generate",
+    "generated-check",
+    "lint",
+    "format",
+    "format-check",
+    "bench",
+    "extension",
+    "linux-ci",
+    "devcontainer",
+    "clean",
+    "help",
+)
+_RULE = re.compile(r"(?m)^([a-zA-Z0-9_.-]+(?: [a-zA-Z0-9_.-]+)*):(?!=)(.*)$")
+
+
+def _make_rules() -> str:
+    """Every rule make reads: the root Makefile, then the fragment it includes."""
+    return MAKEFILE.read_text() + CI_MAKEFILE.read_text()
+
+
+def _rule_names(text: str) -> list[str]:
+    """The targets `text` gives a rule, leaving out target-specific variable lines."""
+    return [
+        name
+        for names, rest in _RULE.findall(text)
+        if not re.match(r"\s*(?:private |export )*[A-Za-z0-9_]+\s*[:?+]?=", rest)
+        for name in names.split()
+        if not name.startswith(".")
+    ]
+
+
 FLAKE = REPO_ROOT / "flake.nix"
 DEVCONTAINER_CONFIG = REPO_ROOT / "nix"
 
@@ -55,7 +103,7 @@ def _make_dry_run(*args: str) -> str:
     return result.stdout
 
 
-def test_help_lists_targets_whose_names_contain_digits():
+def test_help_lists_the_canonical_targets_and_nothing_else():
     result = subprocess.run(
         ["make", "help"],
         cwd=REPO_ROOT,
@@ -64,11 +112,64 @@ def test_help_lists_targets_whose_names_contain_digits():
         text=True,
         timeout=TRANSPILE_TIMEOUT,
     )
+    listed = [re.sub(r"\x1b\[[0-9;]*m", "", line).split()[0] for line in result.stdout.splitlines() if line.strip()]
 
-    assert "test-c11" in result.stdout
-    assert "test-boundaries" in result.stdout
-    assert "test-boundaries-observed" in result.stdout
-    assert "btrcc-linux-x64" in result.stdout
+    # Names with digits are listed too: the pattern once dropped them.
+    assert "test-c11" in listed and "test-e40" in listed
+    assert listed == list(CANONICAL_TARGETS)
+    assert 20 <= len(CANONICAL_TARGETS) <= 25
+
+
+def test_the_root_makefile_holds_the_canonical_targets_and_ci_holds_the_rest():
+    root, fragment = MAKEFILE.read_text(), CI_MAKEFILE.read_text()
+    root_rules, ci_rules = _rule_names(root), _rule_names(fragment)
+
+    # The fragment is read last, after every variable its rules expand at once.
+    assert root.rstrip().splitlines()[-1] == "include .github/ci/ci.mk"
+    assert root.count("\ninclude ") == 1 and "\ninclude " not in fragment
+    # One rule per name, in one file.
+    assert len(set(root_rules)) == len(root_rules) and len(set(ci_rules)) == len(ci_rules)
+    assert not set(root_rules) & set(ci_rules)
+    # Help text marks a canonical target, and only the root Makefile carries any.
+    documented = [line.split(":", 1)[0] for line in root.splitlines() if re.match(r"[a-zA-Z0-9_-]+:.*## ", line)]
+    assert documented == list(CANONICAL_TARGETS)
+    assert " ## " not in fragment
+    # Beside them the root Makefile keeps only the stages its own targets run.
+    assert set(root_rules) - set(CANONICAL_TARGETS) == {
+        "gpu-required",
+        "btrcc-test",
+        "test-suite",
+        "test-boundaries",
+        "compiler-codegen-check",
+    }
+    # What a hosted job, a CI script or a test invokes by name is still a rule.
+    for target in (
+        "test-shard-unit",
+        "test-shard-btrc",
+        "test-shard-corpus-python",
+        "test-shard-corpus-btrc",
+        "test-shard-bootstrap",
+        "test-shard-gui",
+        "test-shard-gui-macos",
+        "test-native-gui",
+        "test-c11-one",
+        "test-c11-compiler",
+        "test-e40-linux",
+        "test-e40-macos",
+        "skip-gate",
+        "stdlib-dependencies",
+        "bench-check",
+        "btrcc-linux-x64",
+        "btrcc-linux-arm64",
+        "btrcc-macos-arm64",
+        "btrcc-macos-x64",
+        "btrcc-windows-x64",
+    ):
+        assert target in ci_rules, target
+    # Every name either file declares phony has a rule in that file.
+    for text, rules in ((root, root_rules), (fragment, ci_rules)):
+        declared = re.search(r"(?ms)^\.PHONY:(.*?)\n\n", text).group(1).replace("\\\n", " ").split()
+        assert sorted(declared) == sorted(rules), sorted(set(declared) ^ set(rules))
 
 
 def test_all_does_not_install_extension_or_build_devcontainer():
@@ -387,7 +488,7 @@ def test_podman_machine_matches_the_documented_host_capacity():
 
 
 def test_container_builds_never_prune_global_podman_state():
-    build_sources = MAKEFILE.read_text() + (DEVCONTAINER_CONFIG / "host.nix").read_text()
+    build_sources = _make_rules() + (DEVCONTAINER_CONFIG / "host.nix").read_text()
 
     assert "image prune" not in build_sources
     assert "volume prune" not in build_sources
@@ -670,11 +771,12 @@ def test_windows_release_c_and_samples_are_generated_for_windows_x86_64():
 
 
 def test_explicit_generation_target_forces_regeneration_without_aliases():
-    output = _make_dry_run("compiler-codegen-generate", "NIX=")
+    output = _make_dry_run("generate", "NIX=")
 
     assert "python3 -m src.compiler.codegen.main generate" in output
-    # One target regenerates every catalog; the per-AST aliases were removed.
-    assert "\nast-generate" not in MAKEFILE.read_text()
+    # One target regenerates every catalog; the per-AST aliases and the longer name were removed.
+    assert "\nast-generate" not in _make_rules()
+    assert "\ncompiler-codegen-generate" not in _make_rules()
 
 
 def test_clean_covers_generated_and_runtime_build_directories():
@@ -731,7 +833,7 @@ def test_linux_ci_script_keeps_the_containers_bin_off_the_host_checkout():
 
 
 def test_ast_generation_is_validated_before_atomic_replacement():
-    makefile = MAKEFILE.read_text()
+    makefile = _make_rules()
     verification = (REPO_ROOT / "src" / "compiler" / "codegen" / "verification.py").read_text()
 
     assert "tempfile.mkstemp" in verification
@@ -848,7 +950,8 @@ def test_package_target_builds_wheel_from_sdist():
 
 def test_strict_c11_target_treats_extensions_as_errors():
     flags = "-std=c11 -pedantic-errors -Wall -Wextra -Werror -$(C11_OPT)"
-    assert flags in MAKEFILE.read_text()
+    # The cell is CI's target; `make test-c11` runs it once per configuration.
+    assert flags in CI_MAKEFILE.read_text()
 
 
 def _c11_cells(output: str) -> list[tuple[str, str]]:
@@ -861,7 +964,7 @@ def test_c11_gate_runs_each_ci_configuration_through_the_shard_target():
 
     assert "make --no-print-directory test-c11-one C11_CC=$cc C11_OPT=$opt" in output
     assert _c11_cells(output) == [(cc, opt) for cc in ("gcc", "clang") for opt in ("O0", "O2")]
-    assert MAKEFILE.read_text().count("-std=c11 -pedantic-errors -Wall -Wextra -Werror") == 1
+    assert _make_rules().count("-std=c11 -pedantic-errors -Wall -Wextra -Werror") == 1
 
 
 def test_c11_cells_at_o1_and_o3_run_in_the_nightly_set_and_none_is_dropped():

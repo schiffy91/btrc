@@ -89,8 +89,7 @@ apply as well; the matrix below is the finish line.
 
 ```bash
 make btrcc                  # native bin/btrcc
-make test-selfhost          # lexer parity
-make test-btrc-selfhost     # full shared corpus through btrcc
+make test-btrc-selfhost     # full shared corpus through btrcc, and the lexer parity suite
 make bootstrap              # fixed-point self-hosting proof
 ```
 

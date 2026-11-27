@@ -140,7 +140,7 @@ enum's stem (`AUDIO_DEVICE_BUSY`, `STACK_ALIGN_START`), because a bare
 
 `btrc.symbols` maps each top-level stdlib symbol to the module that declares
 it, so strict import checks do not parse the library on every compile. It is
-generated: `make compiler-codegen-generate` rewrites it, and
+generated: `make generate` rewrites it, and
 `make generated-check` fails on a stale index.
 
 Packages with behavior worth explaining have their own `README.md`.

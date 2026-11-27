@@ -189,8 +189,8 @@ broken to always-on.
 
 ## 7. Verification
 
-`make test-lsp` is the executable gate. Its unit coverage exercises per-file
-composition and invalidation, immutable snapshots and caches, structured
+`tests/unit/lsp/` is the executable gate, and `make test` runs it. Its unit
+coverage exercises per-file composition and invalidation, immutable snapshots and caches, structured
 diagnostics, lexical fallbacks, protocol coordinates, and editor features.
 `tests/unit/lsp/test_stdio_e2e.py` drives the real server over stdin/stdout so
 the same gate also covers protocol startup, document changes, diagnostics,

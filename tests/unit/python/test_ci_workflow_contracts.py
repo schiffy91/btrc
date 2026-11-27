@@ -102,6 +102,14 @@ def _steps(job: str) -> list[str]:
     return ["\n".join(lines[start:end]) for start, end in zip(starts, ends, strict=True)]
 
 
+def _make_rules() -> str:
+    """Every rule make reads: the root Makefile, then the CI fragment its last line includes."""
+
+    root = (REPO / "Makefile").read_text(encoding="utf-8")
+    assert root.rstrip().endswith("\ninclude .github/ci/ci.mk")
+    return root + (REPO / ".github/ci/ci.mk").read_text(encoding="utf-8")
+
+
 def _makefile_recipe(makefile: str, rule: str) -> str:
     match = re.search(rf"(?ms)^{re.escape(rule)}:.*?(?=^\S|\Z)", makefile)
     assert match is not None, f"Makefile has no {rule!r} rule"
@@ -809,7 +817,7 @@ def test_bootstrap_shards_keep_their_boundary_report_for_the_bundle() -> None:
         ]
         assert [shard.row["shard"] for shard in bootstrap] == ["bootstrap"], workflow
     # test-shard-bootstrap is what writes it.
-    makefile = (REPO / "Makefile").read_text(encoding="utf-8")
+    makefile = _make_rules()
     assert "test-boundaries" in _makefile_recipe(makefile, "test-shard-bootstrap")
     assert "--report build/boundary-report.json" in _makefile_recipe(makefile, "test-boundaries")
 
@@ -878,6 +886,7 @@ def test_scope_full_paths_cover_the_compilers_and_their_stdlib_closure() -> None
         ".github/workflows/macos.yml",
         ".github/workflows/release.yml",
         ".github/ci/tiers.toml",
+        ".github/ci/ci.mk",
         "Makefile",
         "flake.lock",
     ):
@@ -1355,7 +1364,7 @@ def test_linux_x64_ci_runs_and_uploads_the_archived_bundle() -> None:
 
 def test_linux_test_shards_partition_the_suite_across_parallel_jobs() -> None:
     job = _job(_workflow("ci.yml"), "tests")
-    makefile = (REPO / "Makefile").read_text(encoding="utf-8")
+    makefile = _make_rules()
 
     assert "fail-fast: false" in job
     shards = _tier_shards("ci.yml", "main")
@@ -1499,7 +1508,7 @@ def test_macos_ci_matrix_runs_and_uploads_both_archived_bundles() -> None:
 def test_macos_test_shards_run_the_native_suite_with_clang() -> None:
     job = _job(_workflow("macos.yml"), "tests")
     linux = dict(_tier_shards("ci.yml", "main"))
-    makefile = (REPO / "Makefile").read_text(encoding="utf-8")
+    makefile = _make_rules()
 
     assert "runs-on: macos-15" in job
     assert "fail-fast: false" in job
@@ -1632,7 +1641,7 @@ def test_windows_ci_runs_and_uploads_the_extracted_zip() -> None:
 
 def test_linux_bench_job_guards_every_performance_indicator() -> None:
     job = _job(_workflow("ci.yml"), "bench")
-    makefile = (REPO / "Makefile").read_text(encoding="utf-8")
+    makefile = _make_rules()
 
     # One container run measures compile time, startup, emitted-C size, cc
     # time and generated-code speed, and fails on a regression against the
@@ -2307,7 +2316,7 @@ def test_the_linux_gui_shard_runs_each_session_and_keeps_its_evidence() -> None:
     assert junit["with"]["name"] == "junit-ci-linux-gui-${{ matrix.cell }}"
     assert junit["with"]["path"] == "build/linux-gui/${{ matrix.cell }}/junit.xml"
     # Each protocol runs its focused suite and AT-SPI dump in one headless session.
-    makefile = (REPO / "Makefile").read_text(encoding="utf-8")
+    makefile = _make_rules()
     recipe = _makefile_recipe(makefile, "test-shard-gui")
     assert ".github/ci/headless-session.sh --$(GUI_SESSION) --" in recipe
     assert "python3 tests/harness/status_notifier_watcher.py -- python3 tests/harness/session_evidence.py" in recipe
@@ -2466,7 +2475,7 @@ def test_linux_e40_has_serial_cells_and_complete_artifacts() -> None:
 
 
 def test_e40_moves_from_parallel_stages_to_explicit_serial_full_test_stage() -> None:
-    makefile = (REPO / "Makefile").read_text()
+    makefile = _make_rules()
     for target in ("test-suite", "test-unit", "test-shard-unit", "test-native-gui", "test-shard-gui"):
         body = makefile.split(f"\n{target}:", 1)[1].split("\n\n", 1)[0]
         assert '-m "not e40_qualification"' in body, target
@@ -2543,7 +2552,7 @@ def test_e40_hosted_admission_is_confined_to_its_dedicated_workflow_step() -> No
         "github.event_name == 'workflow_dispatch' && inputs.focus == 'e40-diagnostic'"
     )
     assert steps["macos-e40-diagnostic"]["name"] == "Observe exactly two existing native tracking cases"
-    recipe = _makefile_recipe((REPO / "Makefile").read_text(), "test-e40-macos")
+    recipe = _makefile_recipe(_make_rules(), "test-e40-macos")
     assert "BTRC_UI2_HOSTED_E40" not in recipe and "CI=true" not in recipe
     assert "$(E40_BTRCC_BUILD)" in recipe
     assert "env $(E40_BTRCC) python3 -m tests.harness.e40 --provider macos" in recipe
@@ -2681,7 +2690,7 @@ def test_unit_diagnostic_preserves_the_complete_shard_and_runner_limits() -> Non
         "build/unit-diagnostic/**/*.log",
     } <= paths
     assert upload["with"]["if-no-files-found"] == "error"
-    recipe = _makefile_recipe((REPO / "Makefile").read_text(), "test-shard-unit")
+    recipe = _makefile_recipe(_make_rules(), "test-shard-unit")
     assert "$(PYTEST) tests/" in recipe
     assert (
         "--ignore=tests/unit/btrc --ignore=tests/harness/runner.py --ignore=tests/targets --skip-report=build/skip-report-unit.json"
@@ -2833,7 +2842,7 @@ def test_unit_make_recipe_reuses_the_compiler_and_preserves_gui_coverage(tmp_pat
         gui_files if delegated else set()
     )
     assert "tests/unit/python/test_native_linux_providers.py" in dedicated
-    recipe = _makefile_recipe((REPO / "Makefile").read_text(), "test-shard-unit")
+    recipe = _makefile_recipe(_make_rules(), "test-shard-unit")
     assert "$(TEST_BTRCC_BUILD)" in recipe.splitlines()[0].split("##")[0].split()
 
 
@@ -2874,7 +2883,7 @@ def test_macos_gui_cells_require_complete_coverage_and_retain_exact_evidence() -
     assert verify["if"] == "always()"
     assert '--session macos --count 4 --revision "$GITHUB_SHA"' in verify["run"]
     assert coverage["steps"][-1]["if"] == "always()"
-    makefile = (REPO / "Makefile").read_text()
+    makefile = _make_rules()
     recipe = _makefile_recipe(makefile, "test-shard-gui-macos")
     assert "--selectors $(NATIVE_GUI_TESTS)" in recipe
     assert '-- $(PYTEST_ARGS) -n $(PYTEST_WORKERS) -m "not e40_qualification"' in recipe
