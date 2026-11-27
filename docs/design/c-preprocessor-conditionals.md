@@ -31,12 +31,12 @@ C4 adds two of its own:
 | Lowering accepts `#include`, `#define` and `#pragma pack`. It checks only trigraphs, `\n`/`\r` and a trailing `\`, so an unclosed `/*` passes through to C. Every other directive, `#undef` included, gets `unsupported preprocessor directive '#…'`. | `src/compiler/python/ir/lowering/translation_unit.py:861-888`; `src/compiler/btrc/ir/lowering/Declarations.btrc:4565-4605` |
 | Both compilers normalize CR and CRLF to LF when they read a file, so lowering's `\r` check is unreachable from a file. | `src/compiler/python/frontend/sources.py:538`; `src/compiler/btrc/frontend/SourceIo.btrc:205-233` |
 | Every live directive is hoisted, in source order, ahead of all C declarations. The analyzer reads a final-active macro namespace, and `collect` silently overwrites a redefinition. | `src/compiler/python/backend/c_emitter.py:1082-1116`; `analyzer/program.py:207-252`; `analyzer/declarations.py:263-280` (`:275`); `src/compiler/btrc/analyzer/SourceMacros.btrc:56-71` |
-| The emitted C defines its own macros: `bool` through the `<stdbool.h>` prologue, `BTRC_INCLUDE_*` include guards, `BTRC_RT_*` freestanding features and `BTRC_FREESTANDING`. Only `__btrc_`, `__BTRC_`, `__gpu_` and `btrc_` are reserved prefixes. | `c_emitter.py:1104-1109`; `ir/optimizer.py:720-746`; `src/runtime/c/btrc_rt.h:8-20`; `analyzer/declarations.py:723` |
+| The emitted C defines its own macros: `bool` through the `<stdbool.h>` prologue, `BTRC_INCLUDE_*` include guards, `BTRC_RT_*` freestanding features and `BTRC_FREESTANDING`. Only `__btrc_`, `__BTRC_`, `__gpu_` and `btrc_` are reserved prefixes. | `c_emitter.py:1104-1109`; `ir/optimizer.py:720-746`; `src/runtime/core/btrc_rt.h:8-20`; `analyzer/declarations.py:723` |
 | A module unit lowers only its own group's directives. `merge_into` then appends each directive of the other groups unless the unit already has an equal one. | `translation_unit.py:456-457`; `src/compiler/python/application/modules.py:726-730`; `src/compiler/btrc/pipeline/ModuleUnits.btrc:739-746` |
 | Every group's module-unit key includes the program interface, which hashes every top-level `PreprocessorDirective.text`. | `modules.py:519-566`, `:856-877`; `src/compiler/btrc/syntax/Identity.btrc:170-175` |
 | The Python whole-program artifact key is the composed text plus `cache_identity()`, which covers paths, positions, graph and native plan but no raw file content. btrcc's key includes the raw root text and a digest of every file read. | `sources.py:407-429`; `application/compiler.py:197-222`, `:240-283`; `src/compiler/btrc/Compiler.btrc:30-41`; `SourceIo.btrc:311-319` |
 | For an imported file, btrcc reports lexer, parser and semantic errors at combined line numbers with no file name; the reference reports the file position. Root-file positions agree. | probed: `Other.btrc:4:22` prints `at 7:22` from btrcc |
-| btrcc already has a renderer that prints a file position, and the inventory and refusal regexes accept its output. | `src/compiler/btrc/frontend/Models.btrc:848-870` (`FeVisibilityDiagnostic.render`); `src/tests/btrc/test_c_compatibility_inventory.py:93-95` |
+| btrcc already has a renderer that prints a file position, and the inventory and refusal regexes accept its output. | `src/compiler/btrc/frontend/Models.btrc:848-870` (`FeVisibilityDiagnostic.render`); `tests/unit/btrc/test_c_compatibility_inventory.py:93-95` |
 | Imports are found by lexing each file with the real lexer before composition. | `sources.py:772-863`, called from `frontend/imports.py:246-271`; `src/compiler/btrc/frontend/Resolver.btrc:84-286`, `:624-642` |
 | btrc's frontend imports neither the analyzer nor the generated ABI tables. `HostedAbiRepository` lives in the analyzer and itself imports `frontend/Models.btrc`. Python's frontend already imports `abi.hosted`. | `Resolver.btrc:3-15`; `analyzer/HostedAbi.btrc:7-11`; `pipeline/Pipeline.btrc:21`, `:34`, `:61-67`; `frontend/imports.py:21` |
 | `hosted_abi.toml` has no predefined-macro table, only `[names]`, `[platform]` and `[[functions]]`. Its names cover about 4,800 C macros. | `src/language/hosted_abi.toml:10`, `:1101`, `:8108`, `:8756`, `:11401` |
@@ -44,7 +44,7 @@ C4 adds two of its own:
 | Both analyzers take `long` from the host (`struct.calcsize("@l")`, `LONG_MAX`), never from the target. | `analyzer/types.py:118-126`, `:158-159`; `src/compiler/btrc/analyzer/validation/Constants.btrc:316-319` |
 | A package's `[[native.defines]]` become `-D` flags of the C build. From macros, the native reader exports only `NativeConstant` and `NativeStringConstant`, so an empty or function-like macro in a bound header is invisible. | `frontend/packages.py:576-582`, `:1343-1355`; `src/language/package-manifest.md:133-135`; `src/language/native_abi.asdl:25-26` |
 | The LSP's persistent unit cache keys on schema, `FrontendFingerprint` and raw text. The fingerprint hashes only the grammar, the ASDL and the `syntax`/`lexer`/`parser`/`frontend` sources. | `src/devex/lsp/workspace/cache.py:150-159`; `src/devex/lsp/workspace/units.py:39-71`; `sources.py:542-573` |
-| No `.btrc` file in `src` or `examples` uses `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else`, `#endif` or `#undef`. Nine test sources use `#define`, and none defines a name twice. The only boundary source with a directive is `managed.source` (`#include <assert.h>`). | grep; `src/tests/fixtures/compiler_boundaries/sources/` |
+| No `.btrc` file in `src` or `examples` uses `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else`, `#endif` or `#undef`. Nine test sources use `#define`, and none defines a name twice. The only boundary source with a directive is `managed.source` (`#include <assert.h>`). | grep; `tests/fixtures/compiler_boundaries/sources/` |
 
 ## Decisions
 
@@ -52,7 +52,7 @@ C4 adds two of its own:
 |------|----------|
 | Where conditionals run | **Per file, in the front end.** Whenever the resolver first reads a `.btrc` file, it conditions the text before scanning it for directives. This covers the root, imports, btrc includes, relaxed-mode stdlib modules, the symbol-index fallback and LSP units. The result has the same lines; every dead line and every conditional-directive line becomes the empty string. Directive scanning, composition, lexing, parsing and every cache see only conditioned text. |
 | Macro environment | **The target and this file.** A line of file F is evaluated against the selected target's predefined macros and the live `#define`/`#undef` lines of F above it. Other files' macros are invisible to `#if`. Program checks P1–P4 refuse the cases where that would silently differ from C. |
-| Target spec | **`src/language/targets.toml`**, D21's spec file, created now. It holds target rows, the predefined-macro table and two name lists. `tools/compiler_codegen/hosted_abi.py` renders it into the existing `abi/generated.py` and `generated/hosted_abi/Tables.btrc`, so the 88/97 file inventories do not change. Stage 24 extends the same file. |
+| Target spec | **`src/language/targets.toml`**, D21's spec file, created now. It holds target rows, the predefined-macro table and two name lists. `src/compiler/codegen/hosted_abi.py` renders it into the existing `abi/generated.py` and `generated/hosted_abi/Tables.btrc`, so the 88/97 file inventories do not change. Stage 24 extends the same file. |
 | Directives | `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else`, `#endif` and `#error` are interpreted. `#elifdef` and `#elifndef` (C23) are refused at every level. Any other directive in a live group stays a `PreprocessorDirective`. In a dead group only conditional directive names are tracked, for nesting (C11 6.10.1p6). |
 | Expressions | C11 6.10.1, computed in `intmax_t`/`uintmax_t`, which are 64-bit on every target. Operands are `defined`, integer and ASCII character constants, `true`/`false`, and object-like macros. Undefined behaviour and silent negative-to-unsigned conversions are errors. A payload is lexed only when it is evaluated. |
 | D20 | An identifier that is **evaluated**, and is neither a macro defined earlier in the file nor a target macro, is an error naming it (I1). An unevaluated operand is never read, so nothing is silently 0 and no error is raised. That covers `0 && X`, `1 \|\| X` and the arm `?:` does not take, and it keeps `#if defined(X) && X > 2` usable. The C4 commit records this reading in PLAN.md's D20 row. |
@@ -85,13 +85,13 @@ C4 adds two of its own:
   - **Call sites.**
     - Python: `ImportResolver._open_frame`; `StdlibRepository.source_mapped`, `_source_without_imports`, `defined_names` and `parsed_symbol_owners`; `CompilationPipeline.build_stdlib_archive`; LSP `FileUnit.parse`.
     - btrc: `FeFrontendResolver.openFrame`, `sourceWithoutImports`, `sourceAtSnapshot` and `definedTypeNames`; `FeImportVisibilityChecker.ensureStdlibIndex`; `FrontendMain`.
-  - **Contract test.** Every `Lexer(` constructed in these places must read conditioned text: `frontend/`, `application/`, `pipeline/`, `devex/lsp/`, `tools/compiler_codegen/`, `src/tests/python/test_corpus_strict_imports.py` and `src/tests/python/test_hosted_abi_contract.py`. A reasoned allow-list holds the exceptions:
+  - **Contract test.** Every `Lexer(` constructed in these places must read conditioned text: `frontend/`, `application/`, `pipeline/`, `devex/lsp/`, `src/compiler/codegen/`, `tests/unit/python/test_corpus_strict_imports.py` and `tests/unit/python/test_hosted_abi_contract.py`. A reasoned allow-list holds the exceptions:
     - the inspection tools and the verifier's raw dump;
     - conditioning's own raw and payload lexes;
     - the main lexer;
     - the naming-convention contract, which lexes raw text for identifiers and is therefore stricter;
     - the LSP's text-before-cursor helpers.
-- **Expressions.** Python `ConditionalExpression` and btrc `FeConditionalExpression` share one table-driven battery of about 60 expressions with their values and diagnostics. btrcc runs it through `src/tests/btrc/fixtures/ConditionalExpressionDriver.btrc`, which reads one case per line and prints a value or a diagnostic per line. `selfhost_driver` builds the driver once per btrcc fingerprint, as it does for `DirectiveCacheDriver.btrc`.
+- **Expressions.** Python `ConditionalExpression` and btrc `FeConditionalExpression` share one table-driven battery of about 60 expressions with their values and diagnostics. btrcc runs it through `tests/unit/btrc/fixtures/ConditionalExpressionDriver.btrc`, which reads one case per line and prints a value or a diagnostic per line. `selfhost_driver` builds the driver once per btrcc fingerprint, as it does for `DirectiveCacheDriver.btrc`.
 - **Source macro rules.**
   - Python `SourceMacroDeclarations._validate_mutation` and btrc `analyzer/SourceMacros.btrc` own, for the whole program: M1–M4, the keyword rule, and the existing reserved-name rules.
   - Conditioning applies the per-directive rules to its own file's live `#define`/`#undef` lines, through the same predicates and messages. Those rules are M1 within the file, M3, M4, the keyword rule, and the existing rules for names starting with `_`, compiler-reserved prefixes and hosted names.
@@ -99,7 +99,7 @@ C4 adds two of its own:
   - M2 and cross-file M1 need the whole program, so they stay in the analyzer.
   - Neither owner refuses a package `-D` name at a `#define`, so a fast-path file and a slow-path file give the same answer.
 - **Stdlib symbol index.** `btrc.symbols` stays target-independent: an owner is the union, over every spec target, of the file's live declarations.
-  - This applies to `tools/compiler_codegen/stdlib_symbols.py` (through `parsed_symbol_owners`), to `tools/compiler_codegen/builtins.py`, and to `test_hosted_abi_contract.py`'s prototype scan.
+  - This applies to `src/compiler/codegen/stdlib_symbols.py` (through `parsed_symbol_owners`), to `src/compiler/codegen/builtins.py`, and to `test_hosted_abi_contract.py`'s prototype scan.
   - It also applies to btrc's fallback (`frontend/Visibility.btrc:483-516`), which receives every target's environment from `CompilerPipeline`.
   - A generator whose per-target results disagree for one name fails, naming the file and the two targets.
   - The generated-source check requires every stdlib module to condition without error for every target, to contain no `#undef`, and to record no test of an absent name. P1–P3 therefore cannot fire on the stdlib in any program.
@@ -359,7 +359,7 @@ An angle `#include <…>` is not P3 evidence, as in C2:
 Toolchain fingerprints need no change:
 - Python `ToolchainFingerprint('full')` already hashes `abi/generated.py`.
 - btrcc's compiler identity already covers `Tables.btrc`.
-- `src/language/*.toml` is already in the btrcc fixture fingerprint (`src/tests/conftest.py:34-48`) and in the flake source sets.
+- `src/language/*.toml` is already in the btrcc fixture fingerprint (`tests/conftest.py:34-48`) and in the flake source sets.
 - Conditioning itself is never cached.
 
 ### LSP, formatter and tools
@@ -380,7 +380,7 @@ Toolchain fingerprints need no change:
   - Directive lines stay at column 0, as every preprocessor line does today.
 - **Tools.**
   - `FrontendMain` conditions with its `--target`. `LexMain` and `ParseMain` stay raw.
-  - The verifier's selection regex (`tools/compiler_codegen/verification.py:1663-1666`) also skips a source with a candidate line. That regex is used by `test_lexer_corpus_parity.py:26-31` and `verify-lexer`. The skip is needed because the reference side is `--emit-tokens`, which now conditions, while `LexMain` stays raw.
+  - The verifier's selection regex (`src/compiler/codegen/verification.py:1663-1666`) also skips a source with a candidate line. That regex is used by `test_lexer_corpus_parity.py:26-31` and `verify-lexer`. The skip is needed because the reference side is `--emit-tokens`, which now conditions, while `LexMain` stays raw.
   - `test_corpus_strict_imports.py` conditions each file with the host target before `Parser(Lexer(…))` (`:163`) and before the `glob_consumers` scan (`:145-153`).
 
 ## Refusals
@@ -482,7 +482,7 @@ The text is identical in both compilers, and positions follow the conventions.
 - The two divergent body parse errors are replaced by B1.
 - The message stays for `#line`, `#warning` and the rest. The null directive `#` keeps `malformed preprocessor directive`.
 
-**C that btrc rejects on purpose.** `docs/known-language-gaps.md` gains row 18. Each item gets a test in `test_c_compatibility_refusals.py`:
+**C that btrc rejects on purpose.** `docs/specs/known-language-gaps.md` gains row 18. Each item gets a test in `test_c_compatibility_refusals.py`:
 - I1 (C reads 0);
 - I2 and I3 (including `__LINE__`);
 - I4, I6 and I8;
@@ -505,7 +505,7 @@ Documented deviations sit beside them:
 
 ## Spec commit (`ccompat-r18-spec`) and IR
 
-**Status (2026-10-03).** The spec commit has landed on lane `stage16/c4-spec` (packet CL-C-03): `src/language/targets.toml`, `TargetManifest` and `TargetUnion` in `tools/compiler_codegen/hosted_abi.py`, the generated tables, test 3 (`test_target_macro_table.py`) and the spec-rule, generated-row, `PackageTarget` and width checks in `test_hosted_abi_contract.py`. No compiler behavior changed. `stdlib_symbols.py` and `builtins.py` merge per-target results through `TargetUnion`; since the behavior commit (`ccompat-r18-preprocessor-conditionals`) each target reads its own conditioned parse. That commit also added the union of `test_hosted_abi_contract.py`'s prototype scan, btrc's `ensureStdlibIndex` fallback and the generated-source check's per-target stdlib conditioning.
+**Status (2026-10-03).** The spec commit has landed on lane `stage16/c4-spec` (packet CL-C-03): `src/language/targets.toml`, `TargetManifest` and `TargetUnion` in `src/compiler/codegen/hosted_abi.py`, the generated tables, test 3 (`test_target_macro_table.py`) and the spec-rule, generated-row, `PackageTarget` and width checks in `test_hosted_abi_contract.py`. No compiler behavior changed. `stdlib_symbols.py` and `builtins.py` merge per-target results through `TargetUnion`; since the behavior commit (`ccompat-r18-preprocessor-conditionals`) each target reads its own conditioned parse. That commit also added the union of `test_hosted_abi_contract.py`'s prototype scan, btrc's `ensureStdlibIndex` fallback and the generated-source check's per-target stdlib conditioning.
 
 **No ASDL change.** The grammar gains only the `@syntax` comment block above.
 
@@ -598,9 +598,9 @@ foreign_macro_names = ["NDEBUG", "TARGET_OS_MAC", "bool", "..."]   # set by head
 
 **Spec and codegen** (serial; the only writer of `hosted_abi.py`):
 - `src/language/targets.toml` (new);
-- `tools/compiler_codegen/hosted_abi.py` (`TargetManifest`: load, validate, render);
-- `tools/compiler_codegen/main.py`;
-- `tools/compiler_codegen/stdlib_symbols.py` and `builtins.py` (union over targets);
+- `src/compiler/codegen/hosted_abi.py` (`TargetManifest`: load, validate, render);
+- `src/compiler/codegen/main.py`;
+- `src/compiler/codegen/stdlib_symbols.py` and `builtins.py` (union over targets);
 - the generated `abi/generated.py` and `generated/hosted_abi/Tables.btrc`.
 
 **Python:**
@@ -638,7 +638,7 @@ foreign_macro_names = ["NDEBUG", "TARGET_OS_MAC", "bool", "..."]   # set by head
 - **Pipeline:**
   - `pipeline/Pipeline.btrc`: the environment from `options.target`, the package graph and `HostedAbiRepository`; `verifyTests` after parse, before visibility;
   - `pipeline/ModuleUnits.btrc:632-657`, `:698-699`, `:739-746`: the whole directive list, with no macro deduplication;
-  - `tools/FrontendMain.btrc`;
+  - `src/compiler/btrc/tools/FrontendMain.btrc`;
   - `cli/Driver.btrc`: render conditioning errors.
 - **Analyzer:**
   - `analyzer/SourceMacros.btrc`: `undefined`, M1–M4, `BTRC_`;
@@ -661,7 +661,7 @@ foreign_macro_names = ["NDEBUG", "TARGET_OS_MAC", "bool", "..."]   # set by head
 
 ## Test plan
 
-1. **Corpus.** `src/tests/c_compat/PreprocessorConditionals.btrc` with `expected/PreprocessorConditionals.stdout`. Its output is the same on every target. It runs through `make test` in both compilers and through `make test-c11` (8 cells). It covers:
+1. **Corpus.** `tests/corpus/c_compat/PreprocessorConditionals.btrc` with `expected/PreprocessorConditionals.stdout`. Its output is the same on every target. It runs through `make test` in both compilers and through `make test-c11` (8 cells). It covers:
    - `#if 0` hiding a duplicate function;
    - `#ifdef`/`#else`, and `#ifndef`/`#define` defaults;
    - `#if`/`#elif`/`#else` chains on object-like macros;
@@ -672,7 +672,7 @@ foreign_macro_names = ["NDEBUG", "TARGET_OS_MAC", "bool", "..."]   # set by head
    - nested dead groups holding an `#elif` that would not evaluate;
    - an environment-only `#undef`;
    - an identical redefinition.
-2. **`src/tests/btrc/test_preprocessor_conditionals.py`** (both compilers):
+2. **`tests/unit/btrc/test_preprocessor_conditionals.py`** (both compilers):
    - **Per-target selection.** One fixture × six targets. `FrontendMain --target T` must equal the reference's resolved `.source` byte for byte. Both emitted C files must contain exactly the selected functions and `#include` lines. This needs no C compile and no SDK.
    - **Dead imports.**
      - A dead `import ./Missing.btrc;` compiles.
@@ -705,7 +705,7 @@ foreign_macro_names = ["NDEBUG", "TARGET_OS_MAC", "bool", "..."]   # set by head
      - Two variants with identical conditioned text, where one has an absent `#ifdef` beside a C include: a warm compile of that variant still gives P3 in both compilers.
    - **Directive cache.** The `DirectiveCacheDriver.btrc` fixture gains a conditioned mode. One raw text under two targets gives two entries, and a restore never brings back a dead import.
    - **Lowering invariant.** A hand-built `PreprocessorDirective("#if 1")` still gets `unsupported preprocessor directive '#if'` in both lowerers. D15 and D17 in live `#define`s get the same text from lowering.
-3. **`src/tests/python/test_target_macro_table.py`.**
+3. **`tests/unit/python/test_target_macro_table.py`.**
    - For each target, the test takes every name in the table, in `undefined_macro_names` and in the "left out" list. Of those, `clang -std=c11 --target=<triple> -dM -E` must define exactly the ones the table selects for that target, with the table's values. `__BYTE_ORDER__` is resolved through its reference, and `L` suffixes are stripped.
    - The left-out names are only checked to be absent from the table.
    - Host gcc must agree on its own target.
@@ -728,12 +728,12 @@ foreign_macro_names = ["NDEBUG", "TARGET_OS_MAC", "bool", "..."]   # set by head
      - `#define N 1` / `#define N 2` (negative).
    - `REFUSAL_ROWS` gains `"18"`. The refusal tests gain the I, A, P, M and U rows and D9, D10, D14, D16 and D17.
 6. **Flipped tests:**
-   - `src/tests/btrc/test_parser_diagnostics.py:216-221` now expects D4 (`'#ifdef' without '#endif'` at 1:1) in the rendered form.
-   - `src/tests/python/test_ir_declarations.py:289` becomes a U3 case.
-   - `src/tests/btrc/test_source_macro_semantic_boundary.py:195-207` and its Python twin `src/tests/python/test_source_macro_semantic_boundary.py:112-118` now expect U1.
-   - `src/tests/python/test_main.py:680-690` keeps testing "no traceback", now with `#line 1`, which lowering still refuses. Its old `#undef UNSUPPORTED` would now be M2.
+   - `tests/unit/btrc/test_parser_diagnostics.py:216-221` now expects D4 (`'#ifdef' without '#endif'` at 1:1) in the rendered form.
+   - `tests/unit/python/test_ir_declarations.py:289` becomes a U3 case.
+   - `tests/unit/btrc/test_source_macro_semantic_boundary.py:195-207` and its Python twin `tests/unit/python/test_source_macro_semantic_boundary.py:112-118` now expect U1.
+   - `tests/unit/python/test_main.py:680-690` keeps testing "no traceback", now with `#line 1`, which lowering still refuses. Its old `#undef UNSUPPORTED` would now be M2.
 7. **LSP and formatter.**
-   - LSP (`src/tests/lsp/`):
+   - LSP (`tests/unit/lsp/`):
      - a dead duplicate gives no diagnostic;
      - hover on a dead line is null;
      - symbols and brace scopes exclude dead declarations;
@@ -741,7 +741,7 @@ foreign_macro_names = ["NDEBUG", "TARGET_OS_MAC", "bool", "..."]   # set by head
      - a CRLF buffer conditions like its LF form;
      - the unit-cache key includes the target and the environment identity;
      - an unsupported host does not crash a file without conditionals.
-   - Formatter (`src/tests/formatter/`): balanced and unbalanced regions, with idempotence.
+   - Formatter (`tests/unit/formatter/`): balanced and unbalanced regions, with idempotence.
 8. **Gates:**
    - the generated-source check, including the stdlib-for-every-target rule;
    - lint;
@@ -816,9 +816,9 @@ Outside the manifest:
 - Two C11 gaps found by the CL-C-06 soundness review are closed in both compilers. A `\` or `??/` that only spaces and tabs separate from the newline is a splice to gcc and clang (they only warn), so the preceding-line rule and the dead-directive check give D10 for it too. A hexadecimal constant ending in `e`/`E` directly followed by `+`/`-` (`0x1e+1`) is one invalid preprocessing number in C (6.4.8), which btrc's lexer splits; `#if` refuses it as E11, spelled `'0x1e+'`.
 
 **Where the diagnostics are pinned.** The port must reproduce every message and file-local `line:col` in these tables, which are the complete list:
-- `src/tests/btrc/fixtures/conditional_expressions.tsv`: the expression battery (values and E, I and A errors), for `ConditionalExpressionDriver.btrc`.
-- `src/tests/btrc/test_preprocessor_conditionals.py`: `DIRECTIVE_ERRORS` (D1–D17, the raw lex in a dead group, in-file M1, M3, M4, the keyword and `BTRC_` rules), `DIAGNOSTIC_CASES` (I1 and its imported-file position, resolution order, the package form of I3, P1, P3 for a quoted include and a C import, P4, cross-file M1, M2–M4, U1 in code, a call and a default, U2, B1), and the lowering invariant.
-- `src/tests/python/test_source_macro_semantic_boundary.py`: M1 and U1/U2 through the analyzer.
+- `tests/unit/btrc/fixtures/conditional_expressions.tsv`: the expression battery (values and E, I and A errors), for `ConditionalExpressionDriver.btrc`.
+- `tests/unit/btrc/test_preprocessor_conditionals.py`: `DIRECTIVE_ERRORS` (D1–D17, the raw lex in a dead group, in-file M1, M3, M4, the keyword and `BTRC_` rules), `DIAGNOSTIC_CASES` (I1 and its imported-file position, resolution order, the package form of I3, P1, P3 for a quoted include and a C import, P4, cross-file M1, M2–M4, U1 in code, a call and a default, U2, B1), and the lowering invariant.
+- `tests/unit/python/test_source_macro_semantic_boundary.py`: M1 and U1/U2 through the analyzer.
 
 **Choices the design left open, which the port copies.**
 - *Shape checks.* A line takes part when the lexer's first token on it starts at its first non-`[ \t\f\v]` character. In line order: a line starting `%:` or `??=` gives D14 at that character. For a `PREPROCESSOR` token with no name, a `\` or `??/` there gives D10 and `/*` gives D16, at that character. For a conditional name: a preceding line ending in `??/` gives D10 at its first `?` (column `len - 2`), one ending in `\` at that `\`; then the first trigraph (D11); then a splice (D10 at the `\`, or the first `?` of `??/`, before the token's first newline); then the first `\f` or `\v` after the `#` (D17); then the first unclosed `/*` (D15).
@@ -891,7 +891,7 @@ Outside the manifest:
 | (I) Package `[[native.defines]]` are not classified | Accepted. Every define name in the resolved package graph, for every target, is foreign, with an I3 form that names the package (`packages.py:576-582`, `:1343-1355`). |
 | (I) P2/P3 miss empty and function-like macros of bound headers | Accepted. Native headers and bindings that the plan selects for the file are P3 evidence, and the message names the header (`native_abi.asdl:25-26` exports only constants). |
 | (I) The LSP unit cache would go stale when the table changes | Accepted. The key adds the target label and the environment's identity. `FrontendFingerprint` hashes no ABI data (`sources.py:564-573`). |
-| (I) Corpus, catalog and contract scanners raw-parse files | Accepted. `test_corpus_strict_imports.py` conditions with the host target. `builtins.py` and `test_hosted_abi_contract.py` take the union over targets. The `Lexer(` contract covers `tools/compiler_codegen` and both tests. |
+| (I) Corpus, catalog and contract scanners raw-parse files | Accepted. `test_corpus_strict_imports.py` conditions with the host target. `builtins.py` and `test_hosted_abi_contract.py` take the union over targets. The `Lexer(` contract covers `src/compiler/codegen` and both tests. |
 | (I) Two flipped tests are wrong or missing | Accepted. `test_main.py` moves to `#line 1`. The Python `test_undef_removes_the_final_active_definition` flips to U1, together with its btrc twin. |
 | (I) btrc's frontend would have to import the analyzer for hosted names | Accepted. `CompilerPipeline` passes `HostedAbiRepository`'s names, and the frontend imports only generated data (`Resolver.btrc:3-15`; `HostedAbi.btrc:7-11`). |
 | (I) `ValidationRecords` is missing from the cache table | Accepted: listed and tested. It needs no new key component. |

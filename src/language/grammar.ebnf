@@ -129,7 +129,7 @@
 --
 -- C's comma operator exists only in a C-style for initializer and update
 -- (comma_expr); everywhere else a parenthesized comma list is a tuple
--- literal, a deliberate refusal (docs/known-language-gaps.md, row 19).
+-- literal, a deliberate refusal (docs/specs/known-language-gaps.md, row 19).
 
 @syntax {
 
@@ -177,7 +177,7 @@
   -- Each ImportDecl spec maps to one or more files whose declarations are
   -- composed once. Strict per-file visibility is the language default; legacy
   -- btrc #include edges instead join fragments into one compilation unit. See
-  -- docs/language/imports.md for the normative dependency semantics. Because
+  -- docs/specs/imports.md for the normative dependency semantics. Because
   -- import is a real keyword parsed from the token stream, occurrences inside
   -- comments and strings are never resolved.
 

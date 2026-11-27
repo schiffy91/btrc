@@ -1,6 +1,6 @@
 // Block-scope variable-length arrays (C row 23). btrc keeps C's runtime extent,
 // but clamps a bound that is zero or negative to one element, where C leaves
-// the program undefined. docs/known-language-gaps.md lists the supported forms.
+// the program undefined. docs/specs/known-language-gaps.md lists the supported forms.
 #include <assert.h>
 
 int boundCalls = 0;

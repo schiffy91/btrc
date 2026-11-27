@@ -1,6 +1,6 @@
 // Flexible array members (C row 13, C11 6.7.2.1p18). A struct whose last
 // member is `T name[]` has C's layout and exists only behind a pointer to
-// allocated storage; docs/known-language-gaps.md lists what btrc refuses.
+// allocated storage; docs/specs/known-language-gaps.md lists what btrc refuses.
 #include <assert.h>
 #include <stdlib.h>
 

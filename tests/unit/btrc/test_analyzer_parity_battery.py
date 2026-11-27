@@ -67,7 +67,7 @@ ANIMALS = (
 
 
 def _unbounded(generic: str, line: int, col: int) -> GpuDiagnostic:
-    """A use that grows its own specialization's arguments (docs/language/translation-limits.md)."""
+    """A use that grows its own specialization's arguments (docs/specs/translation-limits.md)."""
     return GpuDiagnostic(
         f"Generic {generic} grows its own type arguments through this use, so its specializations never end",
         line,

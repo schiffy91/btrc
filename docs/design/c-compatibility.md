@@ -9,7 +9,7 @@ the options; the choices below cost no new fat-Node field and remove one
 (`Node.varDecl`), because every new sequence reuses lazy list storage that
 already exists (`declarations`, `parts`, `elements`).
 
-User-facing refusals stay in `docs/known-language-gaps.md`.
+User-facing refusals stay in `docs/specs/known-language-gaps.md`.
 
 The later C rows have their own design documents, each drafted and
 adversarially reviewed by workflow `wf_926e5dfc-b6e` (2026-10-02):
@@ -83,7 +83,7 @@ or adjacent string.
   `while`, `do` and the C-`for`; `_parse_block`/`parseBlock` and the case-clause
   loop drop a `;` from statement lists. A declaration body and a file-scope
   `;` are refused with one diagnostic in both compilers. No analyzer or
-  lowering change: `src/tests/btrc/test_c_compatibility_bodies.py` proves raw
+  lowering change: `tests/unit/btrc/test_c_compatibility_bodies.py` proves raw
   IR and C (with and without `--debug`) identical to the braced twin,
   including managed temporaries. The formatter indents an unbraced body one
   level past its header, keeps it on its own line, and aligns a dangling
@@ -221,7 +221,7 @@ or adjacent string.
   about an unused operand. A
   discarded fresh managed result in a header is not released, with or
   without a comma; that predates r19 and is recorded in
-  `docs/known-language-gaps.md`'s open gaps.
+  `docs/specs/known-language-gaps.md`'s open gaps.
 - **Realtime.** The bounded-loop proof (`RealtimeAnalyzer._canonical_c_for`,
   btrc `canonicalCFor`) now takes the induction variable from the declarator
   the condition compares, among any number of declarators, and accepts an
@@ -250,10 +250,10 @@ or adjacent string.
 - **One type.** `R (*name)(params)` is C's spelling of
   `CFunction<R, params...>`: both parsers build the same `__fn_ptr`
   `TypeExpr` (result first, then the parameter types), so the analyzer's
-  `CFunction` contracts (`docs/language/callbacks.md`) and the existing
+  `CFunction` contracts (`docs/specs/callbacks.md`) and the existing
   `IRFunctionPointerTypedef` lowering apply unchanged, and a declarator
   program lowers to the same raw IR and C as its `CFunction` twin
-  (`src/tests/btrc/test_c_compatibility_function_pointers.py`). The
+  (`tests/unit/btrc/test_c_compatibility_function_pointers.py`). The
   `TypeExpr` is positioned at the result type's first token, as a
   `CFunction` type is at `CFunction`; the declaration keeps its name position.
 - **Where.** One declarator owner per parser (`_parse_declarator_name` /
@@ -366,14 +366,14 @@ step did and still owes, in both compilers:
   braceless body is a Block synthesized at its first token, so the LSP's
   lexical scopes now end it with its single statement rather than at a later
   `}` (a braceless C-for variable no longer captures a later function's uses;
-  `src/tests/lsp/test_scope_aware.py`), and a prototype's symbol range stays
+  `tests/unit/lsp/test_scope_aware.py`), and a prototype's symbol range stays
   on its line. The formatter keeps an if open for an else from its
   condition's `)`, so an inner if whose body shares its line keeps the else;
   aligns a do-while's closing `while` with an unbraced `do`; keeps a closing
   `)` or `]` line inside an unbraced body at the body's level; does not treat
   the line after a semicolon-less `import "x.btrc"` as a string continuation;
   and does not compact a trivial function whose string pieces are split across
-  lines (`src/tests/formatter/test_engine.py`). A follow-up fuzz pass found
+  lines (`tests/unit/formatter/test_engine.py`). A follow-up fuzz pass found
   two more: ifs inside an unbraced `do` body now close with its `while`, and a
   header or `{` on a continuation line outside parentheses (after `case X:`,
   a lambda after `=`) nests its body past the continuation, which reindented
@@ -384,7 +384,7 @@ step did and still owes, in both compilers:
 The read-only review of the integration (workflow `wf_1ce4083f-71c`) confirmed
 six defects; lane `stage16/c1-integrate-fixes` fixed each in both compilers,
 with a regression test that runs through both
-(`src/tests/btrc/test_c_compatibility_integration.py` unless named):
+(`tests/unit/btrc/test_c_compatibility_integration.py` unless named):
 
 - **F7, a concatenation opening with macro pieces (done).** `string_concat`
   may start with any run of `IDENT` pieces, so `A B "c"` is one
@@ -425,7 +425,7 @@ with a regression test that runs through both
 PLAN.md Stage 16's C1 exit, closed in both compilers on the lane
 `stage16/ccompat-c1-integrate`. Every inventory entry of rows 1-7 and of row
 19 (`fixtures/c_compat_probe/c1.toml`, `c5.toml`) was re-observed through
-both compilers by `python3 -m src.tests.btrc.c_compat_inventory record --rows
+both compilers by `python3 -m tests.unit.btrc.c_compat_inventory record --rows
 1-7,19` and is recorded at the tree it ran on; the recorder rewrites only an
 entry's `revision` and outcomes, refuses an outcome its `status` forbids, and
 `test_recorder_spells_every_recorded_outcome_as_the_manifest_does` proves it
@@ -517,7 +517,7 @@ and a refusal reports its recorded message, line and column.
   them; they reach btrc through the native-header reader, which takes
   declarations, not bodies. The counts are a syntactic census; the
   patterns are listed in the tool.
-- **Found, outside C1 (both recorded in `docs/known-language-gaps.md`).**
+- **Found, outside C1 (both recorded in `docs/specs/known-language-gaps.md`).**
   Taking the address of a managed local that the setjmp planner keeps
   `volatile` emits `char** view = &value` against `char* volatile value`,
   which strict C11 refuses, whether the declarations are separate or share a
@@ -595,7 +595,7 @@ The main session lands two serial commits before the lanes fork: the schema comm
   - the wrong-keyword validator;
   - both import reference collectors counting `struct X`, `union X` and `enum X` as references to `X` for strict imports. Today Python `ImportReferenceCollector` records the whole spelled base, so `struct X` requires no import.
 
-  The enum lane registers enums on the same owner. Alias keys contain a space, so they never collide with a source name and claim no name. No consumer iterates the alias index; a contract test checks this. Generic instance identity does not resolve aliases. **Landed with r09:** after registration, each compiler's `DeclarationRegistry` rewrites every written `struct P` or `union P` that names a source record with that keyword to the bare `P`, in every type position (generic, tuple and `CFunction` arguments included). `Vector<struct P>` and `Vector<P>` are therefore one instance, one assignability rule and one lowering in both compilers. The instance identity of `OwnedBuffer<struct X>` changes to `OwnedBuffer<X>`, and its mangled C symbols change with it. SDK record tags and wrong-keyword tags keep their written spelling. An identity typedef (`typedef struct P P;`) keeps its original, so the name-claim diagnostic is unchanged until r08 accepts the form. **Revised in the r09 round-3 review:** the rewrite makes the alias rows for btrc records unnecessary, so the rows stay native-only (`_alias_native_tag` / `aliasNativeTag`, as before r09). A record named like any generic parameter in the program (a class, interface or method parameter, the stdlib's `T`, `K`, `V`, `E`, `TValue`, … included) is not rewritten at all, so its tag and its name stay two spellings, exactly as before r09. Rewriting or aliasing it let an instance's substitution capture the record wherever its type reached that generic's body: a field typed `struct T*` in `Pool<char>` became `char*`, a struct local in `Holder<Widget>` was retained as a `Widget`, and `Cell<struct K>` mangled differently inside and outside `Maker<K>` (`c_compat/RecordTagGenericShadow.btrc`, `RecordTagGenericCollision.btrc`, `RecordTagGenericCollections.btrc`). A `struct X`, `union X` or `enum X` reference needs an import only for a non-generic type the program itself declares. The stdlib symbol index is not consulted, so a header's own `struct Timer` needs no `import Library.Timer;`. A generic class or interface owns no C tag (its C names are mangled per instance), so a header's `struct ListNode` beside `import Library.List;` is the header's, for the wrong-keyword check and for strict imports alike. The editor's diagnostics follow the same rule over the files the active program contains, not the whole stdlib it composes for completion.
+  The enum lane registers enums on the same owner. Alias keys contain a space, so they never collide with a source name and claim no name. No consumer iterates the alias index; a contract test checks this. Generic instance identity does not resolve aliases. **Landed with r09:** after registration, each compiler's `DeclarationRegistry` rewrites every written `struct P` or `union P` that names a source record with that keyword to the bare `P`, in every type position (generic, tuple and `CFunction` arguments included). `Vector<struct P>` and `Vector<P>` are therefore one instance, one assignability rule and one lowering in both compilers. The instance identity of `OwnedBuffer<struct X>` changes to `OwnedBuffer<X>`, and its mangled C symbols change with it. SDK record tags and wrong-keyword tags keep their written spelling. An identity typedef (`typedef struct P P;`) keeps its original, so the name-claim diagnostic is unchanged until r08 accepts the form. **Revised in the r09 round-3 review:** the rewrite makes the alias rows for btrc records unnecessary, so the rows stay native-only (`_alias_native_tag` / `aliasNativeTag`, as before r09). A record named like any generic parameter in the program (a class, interface or method parameter, the stdlib's `T`, `K`, `V`, `E`, `TValue`, … included) is not rewritten at all, so its tag and its name stay two spellings, exactly as before r09. Rewriting or aliasing it let an instance's substitution capture the record wherever its type reached that generic's body: a field typed `struct T*` in `Pool<char>` became `char*`, a struct local in `Holder<Widget>` was retained as a `Widget`, and `Cell<struct K>` mangled differently inside and outside `Maker<K>` (`c_compat/RecordTagGenericShadow.btrc`, `RecordTagGenericCollision.btrc`, `RecordTagGenericCollections.btrc`). A `struct X`, `union X` or `enum X` reference needs an import only for a non-generic type the program itself declares. The stdlib symbol index is not consulted, so a header's own `struct Timer` needs no `import Library.Core.Time.Timer;`. A generic class or interface owns no C tag (its C names are mangled per instance), so a header's `struct ListNode` beside `import Library.Core.Collections.List;` is the header's, for the wrong-keyword check and for strict imports alike. The editor's diagnostics follow the same rule over the files the active program contains, not the whole stdlib it composes for completion.
 
 ### Conventions both parsers keep identical
 
@@ -752,7 +752,7 @@ The main session lands two serial commits before the lanes fork: the schema comm
 - **Only behind a pointer.** A FAM struct exists only behind a pointer to allocated or C-provided storage.
   - Refused: objects of the struct (local, global, `static`, `extern`, `var`); by-value parameters and returns; casts to it; brace and compound-literal initialization; whole-object copy or assignment (`*a = *b`); `new`; and storage inside arrays, records, tuples, rich-enum payloads and generic arguments. C11 6.7.2.1p3 makes that last group a constraint violation anyway.
   - Allowed: `sizeof(struct S)` and `sizeof(*p)`.
-  - C11 permits the object declarations, the partial copy `*s1 = *s2` (6.7.2.1p25) and `extern struct S g;`. btrc refuses them on purpose. `docs/known-language-gaps.md` lists each in "C that btrc rejects on purpose", with a test in `test_c_compatibility_refusals.py`.
+  - C11 permits the object declarations, the partial copy `*s1 = *s2` (6.7.2.1p25) and `extern struct S g;`. btrc refuses them on purpose. `docs/specs/known-language-gaps.md` lists each in "C that btrc rejects on purpose", with a test in `test_c_compatibility_refusals.py`.
 - **Allocation** is documented and needs no runtime helper:
 
   ```
@@ -1405,7 +1405,7 @@ Stage 18 exits when `c_compat/TwoDimensionalArrays.btrc` passes through both com
 ## Floating constants and binary32 edges (CL-REQ-12)
 
 Pre-existing defects the CL-REQ-09 and CL-P1-05 reviews found, fixed in both
-compilers in one commit; `src/tests/btrc/test_floating_constant_parity.py`
+compilers in one commit; `tests/unit/btrc/test_floating_constant_parity.py`
 pins every refusal's message, line and column in both.
 
 - **Bare-point constants (C11 6.4.4.2).** `.5`, `5.`, `1.e5` and their `f`

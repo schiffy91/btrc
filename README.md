@@ -593,7 +593,7 @@ failures are reported as diagnostics.
 Explicit imports are always resolved. `--no-stdlib` only disables the implicit
 stdlib composition used by `--relaxed-imports`; it has no effect on normal
 strict-mode imports. See the normative
-[import and compilation-unit contract](docs/language/imports.md) for visibility,
+[import and compilation-unit contract](docs/specs/imports.md) for visibility,
 deduplication, source-macro, enum-member, and compatibility semantics.
 
 ### How the library is arranged
@@ -1022,7 +1022,7 @@ Generic interfaces are also supported (e.g. `Iterable<T>`). Generic *class
 inheritance*, static storage and static methods on generic classes, and
 lambdas or `spawn` declared inside a generic body are the open gaps -- both
 compilers reject them explicitly rather than emitting something ambiguous. See
-[docs/known-language-gaps.md](docs/known-language-gaps.md).
+[docs/specs/known-language-gaps.md](docs/specs/known-language-gaps.md).
 
 ### Operator Overloading
 
@@ -1465,7 +1465,7 @@ manifest row explicitly says so; an absent summary is unsafe.
 
 The value primitives that bounded realtime code is built from are deliberately
 small, and are specified in
-[docs/language/realtime-primitives.md](docs/language/realtime-primitives.md):
+[docs/specs/realtime-primitives.md](docs/specs/realtime-primitives.md):
 
 - **Fixed arrays** (`T values[N]`) own exactly `N` inline elements and never resize.
 - **`OwnedBuffer<T>`** owns fixed, zero-initialized, fallible heap storage whose capacity never changes, with a stable `borrow()` and idempotent `close()`. `AtomicBuffer<T>` is the distinct owner for atomic payloads.
@@ -1511,7 +1511,7 @@ return, argument, assignment, default/field, or nested collection literal -- is
 rejected once at its source site, so a closure's environment can never outlive
 it silently. Direct `spawn(lambda)` and capturing immediately-invoked lambdas
 keep their environment-aware lowerings. The representations are specified in
-[docs/language/callbacks.md](docs/language/callbacks.md).
+[docs/specs/callbacks.md](docs/specs/callbacks.md).
 
 ### Native Interoperability
 
@@ -2249,7 +2249,7 @@ Planned but not yet implemented:
 - **Known language gaps** -- generic class inheritance, static storage and static
   methods on generic classes, and lambdas or `spawn` declared inside a generic
   body. Each is rejected explicitly rather than mis-lowered, and the full list
-  with its regression status is in [docs/known-language-gaps.md](docs/known-language-gaps.md)
+  with its regression status is in [docs/specs/known-language-gaps.md](docs/specs/known-language-gaps.md)
 - **Parallel execution** -- `parallel for` parses and type-checks but still
   lowers sequentially
 - **Pattern matching** -- `match` expressions for rich enums with exhaustiveness checking

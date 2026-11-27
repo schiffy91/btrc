@@ -1,6 +1,6 @@
 """C that btrc rejects on purpose (C rows 1, 7 and 18-24) fails identically in both compilers.
 
-docs/known-language-gaps.md ("C that btrc rejects on purpose") states each
+docs/specs/known-language-gaps.md ("C that btrc rejects on purpose") states each
 policy. Every refusal here is pinned to one diagnostic -- message, line and
 column -- that the reference compiler and btrcc must both report, so a
 refusal cannot drift into a generic parse error in one of them. The accepted
@@ -1557,7 +1557,7 @@ def test_every_c1_refusal_family_is_pinned_identically() -> None:
         assert identical[family][0] == message, family
 
 
-# Row 18 (C4, docs/known-language-gaps.md): btrc evaluates #if, but C compiles
+# Row 18 (C4, docs/specs/known-language-gaps.md): btrc evaluates #if, but C compiles
 # the program, so whatever #if cannot see is refused, never guessed
 # (c-preprocessor-conditionals.md, "Refusals"). Each is pinned identically in
 # both compilers, positions file-local; the host target conditions them, so

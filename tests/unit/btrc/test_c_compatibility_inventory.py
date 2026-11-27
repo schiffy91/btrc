@@ -16,7 +16,7 @@ track (``c1``, ``c2``, ``c3_c4``, ``c5``); every ``[[probe]]`` entry holds:
     ``known-divergence`` -- compiled, or refused, wrongly; see
     ``KNOWN_DIVERGENCES``.
     ``refused-on-purpose`` -- a documented btrc refusal (rows 18-24,
-    docs/known-language-gaps.md).
+    docs/specs/known-language-gaps.md).
 ``revision``
     The commit the outcome was recorded against. An entry whose outcome a
     commit changes names that commit's parent, the tree it was changed on.

@@ -9,15 +9,15 @@ which differences remain in the C the two compilers emit.
 
 | Property | Checked by |
 | --- | --- |
-| Acceptance and the first diagnostic (message, line, column) of ordinary programs | `src/tests/btrc/test_analyzer_parity_battery.py` |
-| Acceptance, first diagnostic and byte-identical WGSL of `@gpu` programs | `src/tests/btrc/test_gpu_diagnostics_parity.py` |
+| Acceptance and the first diagnostic (message, line, column) of ordinary programs | `tests/unit/btrc/test_analyzer_parity_battery.py` |
+| Acceptance, first diagnostic and byte-identical WGSL of `@gpu` programs | `tests/unit/btrc/test_gpu_diagnostics_parity.py` |
 | Runtime behaviour of every corpus program | the unified corpus runner, through both compilers |
-| Byte-identical C of every corpus program listed in `src/tests/fixtures/c_output_parity/identical.txt` | `src/tests/btrc/test_c_output_parity.py` |
+| Byte-identical C of every corpus program listed in `tests/fixtures/c_output_parity/identical.txt` | `tests/unit/btrc/test_c_output_parity.py` |
 | Runtime behaviour of every SDK-free example | `src/tests/python/test_examples.py` |
-| Recorded outcome of every C-compatibility probe | `src/tests/btrc/test_c_compatibility_inventory.py` |
-| Analyzer warnings (message, file, line, column and rendering) of probe programs, and that a warning never changes the exit status | `src/tests/btrc/test_warning_parity_battery.py` |
+| Recorded outcome of every C-compatibility probe | `tests/unit/btrc/test_c_compatibility_inventory.py` |
+| Analyzer warnings (message, file, line, column and rendering) of probe programs, and that a warning never changes the exit status | `tests/unit/btrc/test_warning_parity_battery.py` |
 | Analyzer warnings of every corpus program, held to `expected/<Stem>.warnings` in both compilers | the unified corpus runner |
-| No analyzer warning in any SDK-free example, or in the compiler compiling itself | `src/tests/python/test_examples.py`, `src/tests/btrc/test_bootstrap.py` |
+| No analyzer warning in any SDK-free example, or in the compiler compiling itself | `src/tests/python/test_examples.py`, `tests/unit/btrc/test_bootstrap.py` |
 
 A divergence found anywhere is fixed in both compilers in one commit, and its
 minimal program joins one of the batteries above.
@@ -56,9 +56,9 @@ minimal program joins one of the batteries above.
   already includes is emitted once by both compilers (`btrcc` always
   deduplicated; Python repeated it).
 
-### Resolved in parity wave 2 (found writing `Library.Terminal` and glob)
+### Resolved in parity wave 2 (found writing `Library.System.Terminal` and glob)
 
-`src/tests/btrc/test_parity_wave_2.py` holds each of these.
+`tests/unit/btrc/test_parity_wave_2.py` holds each of these.
 
 - **Opaque C storage.** A member of a record a C header declares has no btrc
   type. Both compilers index it (`found->gl_pathv[i]`; `btrcc` refused), store
@@ -75,12 +75,12 @@ minimal program joins one of the batteries above.
   function pointer is not one (`btrcc` took all of these). `CFunction<...>?`
   takes functions as well as `null`, and a hosted C function-pointer
   parameter takes `null` (Python refused both). See
-  `docs/language/callbacks.md`.
+  `docs/specs/callbacks.md`.
 
 ### Resolved in parity wave 3 (function-pointer conversions and nullable calls)
 
-`src/tests/btrc/test_parity_wave_3.py` holds each of these, with the shared
-harness in `src/tests/btrc/parity_wave_harness.py`.
+`tests/unit/btrc/test_parity_wave_3.py` holds each of these, with the shared
+harness in `tests/unit/btrc/parity_wave_harness.py`.
 
 - **Function and object pointers.** Both compilers took a function pointer,
   plain or nullable, where a `void*` goes (an initializer, an argument, a
@@ -181,14 +181,14 @@ to every function, not only native imports.
 
 ## Remaining differences in emitted C
 
-`python3 -m src.tests.c_output_parity survey --btrcc <btrcc>` transpiles every
+`python3 -m tests.harness.c_output_parity survey --btrcc <btrcc>` transpiles every
 corpus program through both compilers, normalizing only the absolute checkout
 path, and prints the byte-identical count and a first-difference histogram;
 `--module-units` also compares every emitted module unit, and the *user
 declarations* view drops the runtime catalog's helper text, which both
 compilers copy verbatim. `--write-manifest` records the identical set in
-`src/tests/fixtures/c_output_parity/identical.txt`, and
-`src/tests/btrc/test_c_output_parity.py` requires every listed program to
+`tests/fixtures/c_output_parity/identical.txt`, and
+`tests/unit/btrc/test_c_output_parity.py` requires every listed program to
 stay byte-identical. Regenerate the manifest whenever a program joins the set.
 
 On 2026-10-02 (`stage4/c-output-parity`) the survey measured:

@@ -38,7 +38,7 @@ they are tracked here rather than only beside their reproducers.
 
 | Area | Symptom | Reproducer |
 |------|---------|------------|
-| macOS `NSSlider` presentation | After tracking, or disabling and re-enabling, the native value and cell value read 100 but the knob is drawn at the left; the 64-by-30 compact case also fails. Layout/display invalidation and a direct bitmap draw do not resolve it. | `src/tests/native/gui/SliderPresentation.m` (run instructions in `SliderPresentation.md`; macOS only) |
+| macOS `NSSlider` presentation | After tracking, or disabling and re-enabling, the native value and cell value read 100 but the knob is drawn at the left; the 64-by-30 compact case also fails. Layout/display invalidation and a direct bitmap draw do not resolve it. | `tests/native/gui/SliderPresentation.m` (run instructions in `SliderPresentation.md`; macOS only) |
 
 ## Intentional syntax limits
 
@@ -81,7 +81,7 @@ may target its own block or an enclosing block; entering a nested block,
 crossing a try/catch/finally boundary, or leaving a parallel loop is refused.
 A forward jump cannot skip a variable-length or managed declaration, or a
 plain automatic declaration used on a path reachable from its target.
-See [the goto rules](design/c-goto-labels.md) for the diagnostic contracts.
+See [the goto rules](../design/c-goto-labels.md) for the diagnostic contracts.
 
 Tuple element names such as `_0` and `_1` are ordinary postfix members, and
 `value.1.0` selects twice: digits after a `.` lex as a field index alone, so
@@ -125,17 +125,17 @@ arguments through this use, so its specializations never end`. As a
 backstop, a derived specialization whose type arguments nest deeper than 32
 levels (`limits.generic_argument_nesting` in `src/language/hosted_abi.toml`)
 is refused. Types a program writes out are not limited.
-[docs/language/translation-limits.md](language/translation-limits.md) states
+[translation-limits.md](translation-limits.md) states
 the rule.
 
 ## C that btrc rejects on purpose
 
 btrc accepts most C11 as written (the battery in
-`btrc/test_c_compatibility_inventory.py` records which constructs, through
+`tests/unit/btrc/test_c_compatibility_inventory.py` records which constructs, through
 both compilers). The refusals below are deliberate: each keeps a btrc rule
 that C does not have, and each gives the same diagnostic in both compilers
-(`btrc/test_c_compatibility_refusals.py`). Row numbers refer to the
-C-compatibility table in `docs/design/plan-reference.md`.
+(`tests/unit/btrc/test_c_compatibility_refusals.py`). Row numbers refer to the
+C-compatibility table in `docs/design/c-compatibility.md`.
 
 | Row | C source | btrc's rule | Diagnostic |
 |-----|----------|-------------|------------|
@@ -158,7 +158,7 @@ C-compatibility table in `docs/design/plan-reference.md`.
 | 21 | `strlen(s) == 2` | An ABI-dependent integer (`size_t`, `ptrdiff_t`, `intptr_t`, …) never mixes implicitly with a built-in integer type whose width can differ from it; write the conversion: `(int)strlen(s) == 2` or `strlen(s) == (size_t)2`. Covered by `python/test_numeric_comparison_c11.py`, `python/test_numeric_semantics_contract.py` and their `btrc/` counterparts. | `Operator '==' mixes ABI-dependent integer type 'size_t' with 'int'; cast explicitly to a fixed-width or built-in integer type` |
 | 22 | `_Bool b = 1;`, `bool b = 1;` | `_Bool` is accepted as a spelling of `bool`, but an integer never converts to `bool` implicitly; write `b = n != 0` or a `true`/`false` literal. | `Cannot assign 'int' to variable 'b' of type 'bool'` |
 | 22 | `return f();` in a `void` function | A `return` with an expression in a `void` function violates C11 6.8.6.4, so this refusal is conformance, not policy. Call `f();` and `return;`. | `Void function or method cannot return a value` |
-| 24 | `_Atomic int n;`, `_Atomic(int) n;`, `double _Complex z;` | Deferred: neither has a btrc type-system entry yet. For atomic storage use btrc's `Atomic<T>` (`docs/language/realtime-primitives.md`), which lowers to C11 `_Atomic(T)` with explicit memory orders and stable-storage rules; it is unaffected by this refusal. | `C11 '_Atomic' is not supported; use btrc's Atomic<T> for atomic storage` / `C11 '_Complex' is not supported; btrc has no complex types` |
+| 24 | `_Atomic int n;`, `_Atomic(int) n;`, `double _Complex z;` | Deferred: neither has a btrc type-system entry yet. For atomic storage use btrc's `Atomic<T>` (`docs/specs/realtime-primitives.md`), which lowers to C11 `_Atomic(T)` with explicit memory orders and stable-storage rules; it is unaffected by this refusal. | `C11 '_Atomic' is not supported; use btrc's Atomic<T> for atomic storage` / `C11 '_Complex' is not supported; btrc has no complex types` |
 
 Deviations from C11 in `#if`, documented rather than refused:
 
@@ -316,7 +316,7 @@ with no managed type in their signature, fixed arrays and records of these,
 and foreign C tags. A union has no ARC header and copies bitwise. Reading a
 member other than the last one written is C type punning (C11 6.5.2.3
 footnote 95): documented, not checked. Refused, with the same diagnostic in
-both compilers (`btrc/test_c_compatibility_refusals.py`):
+both compilers (`tests/unit/btrc/test_c_compatibility_refusals.py`):
 
 | C source | Diagnostic |
 |----------|------------|
@@ -344,7 +344,7 @@ that declares it, as for the bare name. As in C, a tag names only a type: a
 module that declares a function `timeval` does not make `struct timeval`
 need its import, and a tag needs an import only for a non-generic type the
 program declares: a header's own `struct Timer`, or its `struct ListNode`
-beside `import Library.List;` (a generic class owns no C tag), is the
+beside `import Library.Core.Collections.List;` (a generic class owns no C tag), is the
 header's. A source record's tag and its bare name are one type everywhere,
 generic and tuple arguments and `CFunction` signatures included:
 `Vector<struct P>` is `Vector<P>`. The exception is a record named like a
@@ -412,7 +412,7 @@ leaves that undefined, while btrc gives the array one element of storage
 length, so they see no elements.
 
 These contexts refuse a runtime bound, with the same diagnostic in both
-compilers (`btrc/test_c_compatibility_refusals.py`):
+compilers (`tests/unit/btrc/test_c_compatibility_refusals.py`):
 
 | Context | Diagnostic |
 |---------|------------|
@@ -512,7 +512,7 @@ Known gaps around FAMs, recorded rather than fixed here:
 - In a generic body, btrcc reports `Cannot determine whether expression is
   indexable` for `copy.data[index]` where the reference accepts it.
 - A program's `struct T` makes the reference compiler refuse
-  `Library.Vector`'s `T s = (T)0;` (`Cannot cast scalar 'int' to aggregate
+  `Library.Core.Collections.Vector`'s `T s = (T)0;` (`Cannot cast scalar 'int' to aggregate
   struct 'T'`), with or without a FAM; btrcc accepts it. A parity gap that
   predates r13.
 - Without a FAM, a type parameter named like a struct still shadows it
@@ -544,7 +544,7 @@ A rich-enum value is a by-value tagged union that never retains its payloads.
 A rich enum whose payloads hold (directly, or through a struct, tuple, array
 or nested rich enum) a `string`, a class, an interface or a collection is
 therefore **nonescaping**, like `Span<T>`
-([realtime-primitives.md](language/realtime-primitives.md#borrowed-spans)): it
+([realtime-primitives.md](realtime-primitives.md#borrowed-spans)): it
 may be one direct local, initialized where it is declared, or a parameter.
 A payload read out of it (`Probe p = r.data.Detached.child;`, or a `return` of
 one) takes an ordinary reference that outlives the enum. A rich enum with only
