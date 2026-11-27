@@ -1,11 +1,12 @@
 # Error-return exceptions
 
-Status: design for Checkpoint 2, Wave 4, revised after three reviews. The
-decisions D1 to D9 in
+Status: design for Checkpoint 2, Wave 4, revised after three reviews and
+amended after the step 0 measurement. The decisions D1 to D13 in
 `handoff/2026-11-27-antigravity/reviews/exceptions-decisions.md` are binding
-and are stated here as the design. No compiler code has changed. Baseline:
-`12fe46dbf` on `c2/exceptions-design`. Every `file:line` is against that
-tree.
+and are stated here as the design. No compiler code has changed. Every
+`file:line` is against the integration tree, `9d122d763` on
+`c2/integration`, which holds the native-adapter lowering split, the
+package-archive port and the hosted ABI family layer.
 
 `try`, `catch`, `finally` and `throw` keep their syntax. Today a throw is a
 `longjmp` to a `setjmp` frame, and every managed local registers itself in a
@@ -16,7 +17,7 @@ of each scope.
 
 Three things change observably, by decision: an error that escapes a
 destructor is fatal (D2), retaining an object under destruction is fatal
-outside code a destructor reaches (D3), and a callback that throws no longer
+outside a destructor's own body (D3), and a callback that throws no longer
 jumps across foreign frames (D4). Section 6.3 lists every test that moves.
 
 ## Decisions in one place
@@ -25,13 +26,17 @@ jumps across foreign frames (D4). Section 6.3 lists every test that moves.
 | --- | --- | --- |
 | D1 | Stage 4 places every guard, in statement position, with pads and labels. Stage 5 analyses and deletes. It rewrites no expression and creates no temporary. The program-wide exception bit is gone and its "on" shape is unconditional. | 2.5, 2.6, 4.2, 4.5 |
 | D2 | An error that escapes `__del__` prints `Unhandled exception: <msg>` and exits 1 at the hook. Releases, drains, flushes and polls never raise. There is no program fact for throwing destructors. | 2.2, 2.7, 6.3 |
-| D3 | Two retain forms. The plain form is fatal on a destroying object. The try form sets the pending error and is always followed by a guard. Stage 4 uses the try form only in declarations the hook-reachability analysis reaches. | 2.8 |
+| D3 | Two retain forms. The plain form is fatal on a destroying object. The try form sets the pending error and is always followed by a guard. Stage 4 uses the try form only inside a `__del__` method and the generated destroy function (the fallback, adopted after step 0). | 2.8 |
 | D4 | Address-taken may-throw functions get a foreign-entry thunk. A per-thread count records btrc frames waiting on a foreign call. Program entries check in their epilogue. `__btrc_native_thread_invoke` has a depth field. The macOS run-loop callbacks catch and stop the application. | 3 |
 | D5 | Every managed slot is `NULL` or owned at every program point. | 2.5 |
 | D6 | Cycle boundaries are installed in Stage 4 in both compilers. | 2.9 |
 | D7 | Names, one Stage 5 order, aligned fall-through predicates, callee classification as data, `error_effect` as a validated set, an exact record grammar, diagnostic text. | 2.4, 4.3, 4.6, 4.7, 4.8 |
 | D8 | Module units record constraints. The owner re-solves from bottom on every build. | 4.7 |
 | D9 | Boundary fixtures are re-accepted per commit. The switch is an environment variable in every cache key. Module units and a bootstrap under the switch come before the flip. Deletion comes after. | 7 |
+| D10 | `__btrc_arc_replace_edge(slot, NULL)` and `__btrc_arc_unlink_edge` are releases: no guard, no try sibling. | 2.2, 2.8 |
+| D11 | Interface dispatch has one effect atom per interface method, fed by every implementation, independent of `R`. | 4.3, 4.4 |
+| D12 | The traversal callback in generated visit functions is clean. | 4.3 |
+| D13 | The `finally` return slot holds its own reference. | 2.7 |
 
 Kept from the first draft: the thread-local pending flag and message,
 string exceptions, and a throw in `catch` skipping the sibling `finally`.
@@ -40,8 +45,8 @@ string exceptions, and a throw in `catch` skipping the sibling `finally`.
 
 - **I1 Error state.** A thread has one pending flag and one message. Only
   `__btrc_error_raise` sets the flag. Only `__btrc_error_caught`,
-  `__btrc_error_guard`, a parking boundary (the hook guard, a generated
-  adapter) and `__btrc_error_unhandled` clear it.
+  `__btrc_error_guard`, a parking boundary (the drain, a generated adapter)
+  and `__btrc_error_unhandled` clear it.
 - **I2 Zero return.** A btrc function that returns with the flag set
   returns `0`, `NULL`, `(T){0}` or nothing, by its return type.
 - **I3 Guards.** A call that can return with the flag set is the last
@@ -196,7 +201,7 @@ Both produce the same shapes.
   `native_callback_boundary`: push a frame, `setjmp`, and on failure write
   `BTRC native callback failed: <message>` and `abort()`, or run a supplied
   failure block (`exceptions.py:2367-2407`;
-  `src/compiler/btrc/ir/lowering/Declarations.btrc:520-533`). A btrc function
+  `src/compiler/btrc/ir/lowering/native/Boundary.btrc:202`). A btrc function
   passed as a raw `CFunction` has no boundary, so its throw `longjmp`s over
   the foreign frames to the nearest btrc `try`. The stdlib does this on
   purpose in `src/stdlib/UI/Native/MacOS/MacOSRunLoop.btrc:52-67` and `:100-103`.
@@ -332,7 +337,7 @@ with no surviving guard touches no thread-local state.
 | `__btrc_error_caught` | `void (void)` | Handler entry, called after the handler has copied the message out. Clears the flag, then runs `__btrc_flush_cycles()`. |
 | `__btrc_error_unhandled` | `_Noreturn void (void)` | Copies the message to automatic storage, clears the flag, runs `__btrc_flush_cycles()`, prints `Unhandled exception: %s\n` to stderr, `exit(1)`. |
 | `__btrc_error_guard` | `int (hook, object, error, capacity)` | The capturing boundary for threads. Parks an ambient error, increments `foreign_wait`, calls `hook(object)`, decrements, copies and clears any new error, restores the ambient one. Returns `1` on failure. |
-| `__btrc_arc_hook_guard` | `int (hook, object, error, capacity)` | The descriptor's `guard` for destructor hooks (D2). Parks an ambient error only when the flag is set, calls the hook, and if the flag is set afterwards calls `__btrc_error_unhandled()`. Restores the ambient error. Always returns `0`. |
+| `__btrc_arc_hook_guard` | `int (hook, object, error, capacity)` | The descriptor's `guard` for destructor hooks (D2). Calls the hook, and if the flag is set afterwards calls `__btrc_error_unhandled()`. The drain has already parked any ambient error (below), so the hook starts with the flag clear. Always returns `0`. |
 | `__btrc_error_reraise` | `void (raise, message)` | Calls `raise(message)` and returns; with no `raise`, prints and exits. Replaces `__btrc_raise_captured`. |
 | `__btrc_program_cycle_boundary` | `void (void)` | `__btrc_flush_cycles()`. A distinct row so Stage 5 can delete the program boundary by callee name (2.9). |
 
@@ -341,18 +346,27 @@ Changes outside `errors.c`:
 - **Drain (D2).** `__btrc_arc_drain_deferred` drops `first_error`,
   `first_raise` and the re-raise (`cycles.c:2684-2716`, `2739-2744`). It calls
   `type->guard(type->hook, object, NULL, 0)` and then `type->destroy`. A hook
-  failure never returns from the guard. `__btrc_flush_cycles`,
+  failure never returns from the guard. When the flag is set on entry, the
+  drain parks that error in automatic storage for its whole run and
+  restores it on exit, so hooks, destroy functions and the foreign releases
+  they make all run with the flag clear. After `type->destroy(object)` it
+  tests the flag and calls `__btrc_error_unhandled()` if it is set, which
+  makes an error leaving a destroy function fatal like one leaving a hook. `__btrc_flush_cycles`,
   `__btrc_poll_cycles`, `__btrc_arc_topology_cleanup`,
   `__btrc_arc_topology_complete` and `__btrc_arc_abandon_graph` therefore
   never raise.
-- **Retains (D3).** `__btrc_arc_retain`, `__btrc_arc_retain_edge`,
+- **Retains (D3, D10).** `__btrc_arc_retain`, `__btrc_arc_retain_edge`,
   `__btrc_arc_adopt_edge`, `__btrc_arc_unlink_edge` and
   `__btrc_arc_replace_edge` are the helpers with a "cannot retain destroying
   managed object" site (`cycles.c:998`, `1032`, `1059`, `1098`, `1129`, `1176`,
   `1201`, `1521`, `1530`). Each plain form prints
   `Unhandled exception: cannot retain destroying managed object` and exits 1
-  there. Each gains a sibling row, `__btrc_arc_try_retain` and so on, which
-  unlocks, calls `__btrc_error_raise` and returns its failure value.
+  there. Four gain a sibling row that unlocks, calls `__btrc_error_raise`
+  and returns its failure value: `__btrc_arc_try_retain`,
+  `__btrc_arc_try_retain_edge`, `__btrc_arc_try_adopt_edge` and
+  `__btrc_arc_try_replace_edge`. `__btrc_arc_unlink_edge` is a release and
+  has none. `__btrc_arc_try_replace_edge` is for a non-`NULL` replacement
+  only; with `NULL` the call is a release and uses the plain helper (2.8).
 - **Delete.** `__btrc_arc_destroy_slot` and `__btrc_arc_destroy_edge`
   (`cycles.c:1780`, `1843`) call `__btrc_error_raise` and return.
 - **Threads.** The wrapper uses `__btrc_error_guard` for the entry only.
@@ -370,8 +384,8 @@ Changes outside `errors.c`:
   `__btrc_error_raise` in every generated descriptor. Hand-written fixtures
   may install their own returning `raise`.
 - **Thread token.** Adapters use `&__btrc_tls.try_top` as a thread identity
-  (`src/compiler/python/ir/lowering/functions.py:1348,1475,1596,1714,2276,2596,3963`;
-  `src/compiler/btrc/ir/lowering/Declarations.btrc:428,504,687,765,1755,1914,2005`).
+  (seven sites in `src/compiler/python/ir/lowering/native/{boundary,c,com,java}.py`;
+  the matching sites in `src/compiler/btrc/ir/lowering/native/{Boundary,C,Com,Java,Objc}.btrc`).
   They switch to `&__btrc_tls.error_pending`.
 
 **`error_effect` (D7).** A list-valued manifest field, generated into both
@@ -380,7 +394,7 @@ the helper can return with the flag set.
 
 | `error_effect` | Rows |
 | --- | --- |
-| `["raise"]` | the five `__btrc_arc_try_*` rows, `__btrc_arc_destroy_slot`, `__btrc_arc_destroy_edge`, `__btrc_thread_join`, `__btrc_thread_free` |
+| `["raise"]` | the four `__btrc_arc_try_*` rows, `__btrc_arc_destroy_slot`, `__btrc_arc_destroy_edge`, `__btrc_thread_join`, `__btrc_thread_free` |
 | `[]` (reaches a raise and contains it) | `__btrc_error_guard`, `__btrc_arc_hook_guard`, `__btrc_error_reraise`, `__btrc_thread_spawn`, `__btrc_native_thread_invoke` |
 | absent | every other row |
 
@@ -395,7 +409,7 @@ a row whose transitive `dependencies` reach `__btrc_error_raise` has no
 the thread wrapper, the Mutex guards, the native-thread admission test) the
 old code is the `#else` branch. Both emitters print
 `#define BTRC_ERROR_RETURN 1` as the first line of every unit when the
-module's `error_return` flag is set (7, step 6). New helpers are
+module's `error_return` flag is set (7.2, step 6). New helpers are
 `static inline`, so a default-mode unit that carries one unused raises no
 warning. Step 17 removes the `#else` branches and the define.
 
@@ -407,7 +421,8 @@ No new node kind.
 | --- | --- | --- |
 | Pairs a call with its guard: the label the next statement jumps to | `IRCall.unwind: str = ""` (`:202-210`) | `IRCallPayload.unwind` (`:126-139`) |
 | Frame-exit label | `IRFunctionDef.error_exit: str = ""` (`:747-760`) | `IRFunction.errorExit` (`:877-900`) |
-| Role, set in Stage 4: `""`, `"program_entry"`, `"foreign_entry"`, `"native_adapter"`, `"destructor_hook"` | `IRFunctionDef.role: str = ""` | `IRFunction.role` |
+| Role, set in Stage 4: `""`, `"program_entry"`, `"foreign_entry"`, `"native_adapter"`, `"destructor_hook"`, `"destroy"`, `"visit"`, `"interface_dispatch"` | `IRFunctionDef.role: str = ""` | `IRFunction.role` |
+| On an interface implementation thunk (`__btrc_interface_impl_*`, `src/compiler/python/ir/lowering/classes.py:204`; `src/compiler/btrc/ir/lowering/Declarations.btrc:1006`): the dispatcher it implements | `IRFunctionDef.implements: str = ""` | `IRFunction.implements` |
 | Solved effect, set in Stage 5 | `IRFunctionDef.may_throw`, `IRFunctionDecl.may_throw` (`:432-440`) | `IRFunction.mayThrow`, `IRFunctionDecl.mayThrow` (`:985-996`) |
 | Lowering mode, transitional | `IRModule.error_return: bool` | `IRModule.errorReturn` |
 | Removed at step 17 | `IRCleanupSlot` (`:162-175`), `IRCall.cleanup_slot`, `IRVarDecl.cleanup_slot`, `IRFunctionDef.requires_cycle_boundary` | `IRCleanupSlot` (`:7`), `cleanupSlot` (`:128`, `:144`), `setjmpInferredVolatile` (`:149`, `:740`) |
@@ -433,7 +448,7 @@ Both compilers draw temporaries and labels from one module-wide counter
 `src/compiler/btrc/ir/lowering/Context.btrc:262`) and renumber per function
 in Stage 5. Today renumbering covers variables only
 (`src/compiler/python/ir/optimizer.py:915-980`;
-`src/compiler/btrc/ir/optimization/Optimizer.btrc:1309-1349`), and the
+`src/compiler/btrc/ir/optimization/Optimizer.btrc:1440`), and the
 counters already diverge because btrcc lowers every generic-instance member
 (`Model.btrc:886-890`). So:
 
@@ -475,7 +490,10 @@ self-hosted owners are `Statements.btrc:239-260` and
 
 **The slot rule.** A slot is a managed local, an owned operand or result
 temporary, a kept operand, a return slot, a catch binding, a partially
-constructed `self`, a thread handle, or a topology token.
+constructed `self`, a thread handle, a topology token, or a piece of
+native adapter state (a lease, a pinned context, a JNI frame, a native
+handle). Adapter state is the largest kind in the step 0 audit, 64 rows in
+each lowerer, and each row keeps the release its registration names today.
 
 1. Every slot is declared with a `NULL` initializer, or with a single call
    whose result is owned as its initializer. No slot is declared
@@ -543,7 +561,7 @@ Slots are not `volatile`. `declaration.is_volatile = True` at
 **Barrier bodies.** A jump out of an `IRObjectiveCAutoreleasePool`,
 `IRObjectiveCExceptionBoundary` or `IRCxxExceptionBoundary` body is rejected
 (`src/compiler/python/ir/verifier.py:195-196`;
-`src/compiler/btrc/ir/Emitter.btrc:1477`). Such a body is a scope whose `U_0`
+`src/compiler/btrc/ir/Emitter.btrc:1568`). Such a body is a scope whose `U_0`
 is a label at the end of the body, with no goto. The statement after the
 barrier is a guard to the enclosing stage.
 
@@ -566,8 +584,8 @@ unconditionally, with registration replaced by slot declaration:
 | `gpu.py:605,1997` | owned GPU projections and results are registered | always a slot |
 | `ownership.py:862-912,1292,1328,1351,1515,1525,2159,2167,2650`; `ownership/Lifetime.btrc:516-549,794`; `Statements.btrc:1323,1707,1716` | scope marks, registrations, finally return slot protection | slot lists; the return slot is a slot of the `try` statement's scope |
 | `ownership.py:2437`; `ownership/ManagedTypes.btrc:726` | descriptor `raise` is `__btrc_throw` | `raise` is always `__btrc_error_raise` |
-| `lowerer.py:90-92,108,128,219`; `translation_unit.py:756-800`; `Context.btrc:47,72,150,469,471`; `Lowerer.btrc:179-184`; `Declarations.btrc:7238` | computes and threads the bit | deleted |
-| `modules.py:1219`; `ModuleUnits.btrc:1240` | `trycatch` program-fact section | replaced by `hook-reach` (2.8) |
+| `lowerer.py:96-98,114,134,225`; `translation_unit.py:756-800`; `Context.btrc:47,72,150,469,471`; `Lowerer.btrc:191-196`; `Declarations.btrc:2203` | computes and threads the bit | deleted |
+| `modules.py:1219`; `ModuleUnits.btrc:1240` | `trycatch` program-fact section | deleted, with no replacement |
 
 So every program with an owned call result changes text, in both compilers
 alike.
@@ -576,7 +594,7 @@ alike.
 
 Stage 4 puts every guarded call into statement position and emits its
 guard. The owner is `ExceptionLowerer` (`ir/lowering/exceptions.py`;
-`ir/lowering/Exceptions.btrc`, extracted at step 9).
+`ir/lowering/Exceptions.btrc`, extracted at step 8).
 
 **Which calls are guarded.** The classification is data (4.3). Stage 4
 guards a call unless its callee is a catalog row without `"raise"`, a hosted
@@ -609,7 +627,7 @@ The walk is defined on C evaluation order as the emitter prints it:
 post-order, children left to right in print order. That fixes the one
 traversal difference between the compilers (Python visits a declaration's
 `init` before `array_size`, `nodes.py:815-816`; btrc the reverse,
-`Emitter.btrc:1522-1565`): placement visits `array_size` first, as printed.
+`Emitter.btrc:1613-1656`): placement visits `array_size` first, as printed.
 
 | Input | Output |
 | --- | --- |
@@ -694,7 +712,13 @@ Errors from `C'` leave without running `F'`.
 action variable, the return slot and the two exit labels are unchanged
 (`exceptions.py:2040-2086`; `Statements.btrc:1513-1540`). The managed return
 slot is already declared `= NULL` before the try
-(`exceptions.py:2057-2069`). Gone: `pop_try_frames`
+(`exceptions.py:2057-2069`). One thing changes (D13): today a `return` of a
+branch local stores the local's pointer in the return slot without a count
+(`ownership.py:2640`; `Statements.btrc:1315`), so for a moment two slots hold
+one reference. Under the slot rule the return slot holds its own reference:
+the branch local is moved into it, with the local set to `NULL` in the same
+statement group, or the value is retained through a scratch temporary when
+the local must stay live. Gone: `pop_try_frames`
 (`exceptions.py:2409-2419`), `_emit_return_try_pop` (`ownership.py:2749`),
 `emitReturnTryPop` and `emitTryPopDepth` (`Statements.btrc:943-968`), both
 launder functions (`ownership.py:2791`; `Statements.btrc:980-990`), and the
@@ -718,53 +742,58 @@ releases: the per-capture guards and first-error logic at
 `src/compiler/python/ir/lowering/concurrency.py:394-467` and
 `src/compiler/btrc/ir/lowering/Concurrency.btrc:63-131` go.
 
-### 2.8 Retains (D3)
+### 2.8 Retains (D3 as amended, D10)
 
 Stage 4 chooses between two forms at every retain it emits.
 
 | Form | Helper | On a destroying object | Guard |
 | --- | --- | --- | --- |
-| plain | `__btrc_arc_retain` and its four siblings | prints `Unhandled exception: cannot retain destroying managed object`, exits 1 | none; the call is clean |
-| try | `__btrc_arc_try_retain` and its four siblings | raises, returns failure | always, and Stage 5 never deletes it |
+| plain | `__btrc_arc_retain`, `__btrc_arc_retain_edge`, `__btrc_arc_adopt_edge`, `__btrc_arc_replace_edge` | prints `Unhandled exception: cannot retain destroying managed object`, exits 1 | none; the call is clean |
+| try | `__btrc_arc_try_retain`, `__btrc_arc_try_retain_edge`, `__btrc_arc_try_adopt_edge`, `__btrc_arc_try_replace_edge` | raises, returns failure | always, and Stage 5 never deletes it |
 
-Memory safety does not depend on any analysis: a failed plain retain does
-not return (I13), and a failed try retain is followed by a guard that
-Stage 4 placed and nothing removes. With the slot rule the retain goes into
-a scratch temporary, so the pad never sees a reference that was not
-counted.
+**The rule.** Stage 4 emits the try form only while it is lowering the body
+of a `__del__` method or a generated destroy function, that is, in a
+function whose role is `destructor_hook` or `destroy`. Everywhere else it
+emits the plain form. A function a hook calls is "everywhere else". The
+choice is lexical: it reads the role of the function being lowered and
+nothing more.
 
-**Hook reachability `H`.** An analyzer fact, computed whole-program in
-Stage 3 by both compilers and carried on `AnalyzedProgram`:
+**Releases are not retains (D10).** `__btrc_arc_unlink_edge`, and
+`__btrc_arc_replace_edge` when the replacement operand is the literal
+`NULL`, are releases. They have no try sibling, carry no guard, and are
+emitted in the plain form in every function, hooks included. The try form
+of `replace_edge` exists only for a replacement that is not the literal
+`NULL`. The failure sites inside these helpers that a release can still
+reach (`cycles.c:1176`, `1201`, `1530`) are fatal like any plain form.
 
-- Roots: every `__del__` method.
-- Closure: a call whose callee the analyzer resolves to exactly one source
-  declaration adds it. That covers free functions, static methods, instance
-  methods on a class-typed receiver, constructors, `super` calls and
-  operator-overload methods. A lambda literal written inside a member of `H`
-  is a member.
-- Not followed: calls through a function-pointer value, interface method
-  calls, calls to foreign functions and to runtime helpers, and whatever
-  they call back. Default-argument expressions are attributed to nothing.
-- Granularity: the declaration. Every generic instance of a member is a
-  member.
+Memory safety does not depend on any analysis. A failed plain retain does
+not return (I13). A failed try retain is followed by a guard that Stage 4
+placed and nothing removes. With the slot rule the retain goes into a
+scratch temporary, so the pad never sees a reference that was not counted.
 
-Stage 4 emits the try form in members of `H` and the plain form everywhere
-else. `H` may be any set without affecting safety. It only decides whether
-a failure is catchable, so its definition is what must be identical in both
-compilers. It is a program-facts section, `hook-reach`, in the module-unit
-key (4.7), and both compilers print it under `--emit-error-effects`.
+**An error that leaves a hook or a destroy function is fatal (D2).** The
+hook returns to `__btrc_arc_hook_guard`. A destroy function returns to the
+drain, which tests the flag after `type->destroy(object)` and calls
+`__btrc_error_unhandled()` (2.2). So a try retain is catchable only by a
+`try` written in the hook itself.
+
+**Hook reachability is gone.** The first revision computed a set `H` of
+declarations reachable from hooks and used it to choose the form. Nothing
+needs it now: not the retain form, not the effect clauses, not the
+module-unit key. No analyzer fact is added, the `hook-reach` program-facts
+section does not exist, and `--emit-error-effects` does not print it.
 
 What the pinned cases do under this rule:
 
 - A hook that writes `self.field = ...` and catches the failure itself still
-  catches it: the hook body is a root
+  catches it
   (`test_assignment_lifetime_contract.py::test_arc_field_publication_keeps_owned_replacement_armed_until_commit`,
   and `precommitMatrix` in `test_managed_compound_update_c11.py`).
-- A hook whose retain failure escapes is fatal by D2
+- A hook whose retain failure escapes is fatal, whether the retain is in
+  the hook (try form, then D2) or in a function it calls (plain form)
   (`LifecycleResurrectionRuntime.btrc`).
-- `Mutex(self)` in a hook retains through the Mutex value callback, which
-  the runtime calls. That is not followed, so it is the plain form and
-  fatal (`MutexRetainFailureRuntime.btrc`).
+- `Mutex(self)` in a hook retains through the Mutex value callback. That is
+  the plain form and fatal (`MutexRetainFailureRuntime.btrc`).
 - The cross-thread race in
   `tests/unit/python/fixtures/arc_concurrency_regressions.c:394-407` calls
   `__btrc_arc_retain`, the plain form. With it, "delete wins" becomes a
@@ -773,11 +802,12 @@ What the pinned cases do under this rule:
   failure in place of its `setjmp`, which keeps both race outcomes
   recoverable.
 
-Cost. A try retain's guard always survives, so every member of `H` that
-retains may throw, and so does every caller. If hooks reach common
-collection code, that spreads widely. Step 0 measures `|H|` and the
-resulting may-throw count for the compiler, the stdlib and BTRSmith before
-any lowering lands (8, Q1).
+**Measured cost: none.** In the 15 programs of step 0, no hook body
+contains a retain-family call, and with D10 no generated destroy function
+does either. The rule adds no may-throw function to any of them. The
+earlier rule, following direct calls from hooks, added 566 functions to the
+compiler, because `Vector.get`, `iterGet`, `remove`, `clear` and `free` are
+reachable from hooks in every instantiation.
 
 ### 2.9 Cycle boundaries (D6)
 
@@ -797,7 +827,7 @@ none carries a guard. Placement and temporaries are identical by rule.
   function, as a call to `__btrc_program_cycle_boundary`. Stage 5 deletes
   those calls when the program releases no cyclable value, the fact both
   optimizers compute today (`optimizer.py:1279-1293`;
-  `CycleBoundaries.btrc:193-207`) and module units already aggregate
+  `CycleBoundaries.btrc:193-207`, `Optimizer.btrc:147`) and module units already aggregate
   (`program_release`).
 - **Shape at a return.** `return v;` becomes
   `T __btrc_cycle_return_N = v; <boundary call>; return __btrc_cycle_return_N;`
@@ -878,12 +908,15 @@ the statement shape placement gave it.
 
 ### 3.1 Every entry from foreign code
 
+Paths beginning `native/` are under `src/compiler/python/ir/lowering/` and
+`src/compiler/btrc/ir/lowering/`.
+
 | Entry | Mechanism today | Rule after |
 | --- | --- | --- |
-| Per-call C callbacks, callback tables, stored contexts (`failure = "abort"` is the only accepted value: `src/compiler/python/frontend/packages.py:2150-2151`) | `native_callback_boundary` (`exceptions.py:2367-2407`) at `functions.py:1733`, `1387`, `1458`, `5356`, `5591`; `Declarations.btrc:508`, `717`, `757`, `3274`, `3407` | Role `native_adapter`. The adapter parks an ambient error if the flag is set, runs the body, and on failure prints `BTRC native callback failed: <message>` and calls `abort()`. Otherwise it restores the ambient error. Same text, same termination. An adapter entered while another frame is unwinding, for example from a native release in a pad, therefore runs normally. |
-| Objective-C blocks, delegates, target/action, subclass invokers, super-admission thunks | the same boundary at `functions.py:6987`, `7008`, `7144`, `8014`; `Declarations.btrc:4396`, `4409`, `4474`, `5020` | Same rule. The super-admission thunk keeps its deferred abort: it copies `error_msg` to `entry->error`, sets `entry->failed`, clears the flag, and the later `_failed` thunk aborts (`functions.py:6995-7030`). |
-| COM sinks | `functions.py:2357`, `2430`; `Declarations.btrc:1797`, `1840` | Same rule. |
-| JNI natives | `functions.py:4052`, `4698`, `4731`; `Declarations.btrc:2042`, `2420`, `2432` | `failure = "abort"` as above. `failure = "throw"` runs `context_leave`, formats `error_msg`, clears the flag, pops the JNI frame, calls `btrcJavaThrow(env, "java/lang/RuntimeException", message)` and returns zero. Both JNI validators (`verifier.py:285-476`; `JavaAdapterValidator`) accept the new shape. |
+| Per-call C callbacks, callback tables, stored contexts (`failure = "abort"` is the only accepted value: `src/compiler/python/frontend/packages.py:2150-2151`) | `native_callback_boundary` (`exceptions.py:2367-2407`), called at `native/boundary.py:335`, `671`, `847` and `native/c.py:1290`, `1361`; `nativeCallbackBoundary` (`native/Boundary.btrc:202`), called at `native/Boundary.btrc:190`, `388`, `492` and `native/C.btrc:395`, `435` | Role `native_adapter`. The adapter parks an ambient error if the flag is set, runs the body, and on failure prints `BTRC native callback failed: <message>` and calls `abort()`. Otherwise it restores the ambient error. Same text, same termination. An adapter entered while another frame is unwinding, for example from a native release in a pad, therefore runs normally. |
+| Objective-C blocks, delegates, target/action, subclass invokers, super-admission thunks | the same boundary at `native/objc.py:1673`, `1694`, `1834`, `2708`; `native/Objc.btrc:1121`, `1134`, `1199`, `1745` | Same rule. The super-admission thunk keeps its deferred abort: it copies `error_msg` to `entry->error`, sets `entry->failed`, clears the flag, and the later `_failed` thunk aborts. |
+| COM sinks | `native/com.py:526`, `599`; `native/Com.btrc:336`, `379` | Same rule. |
+| JNI natives | `native/java.py:769`, `1419`, `1452`; `native/Java.btrc:480`, `858`, `870`, `872` | `failure = "abort"` as above. `failure = "throw"` runs `context_leave`, formats `error_msg`, clears the flag, pops the JNI frame, calls `btrcJavaThrow(env, "java/lang/RuntimeException", message)` and returns zero. Both JNI validators (`verifier.py:285-476`; `JavaAdapterValidator`, `src/compiler/btrc/ir/optimization/Cleanup.btrc:194`) accept the new shape. |
 | Realtime audio callbacks | no boundary; the analyzers and IR backstops forbid throwing (`src/compiler/python/analyzer/realtime.py:412-413`; `src/compiler/btrc/analyzer/Realtime.btrc:477-478`, `629-630`; `verifier.py:830-858`; `src/compiler/btrc/ir/optimization/Realtime.btrc:111-130`) | No boundary, no guard (I12). |
 | Thread start | `__btrc_thread_wrapper` under a guard (`threads.c:20-57`) | `__btrc_error_guard`; delivered at `join` or the implicit free. |
 | Foreign thread | `__btrc_native_thread_invoke` | Section 3.5. |
@@ -896,11 +929,11 @@ the statement shape placement gave it.
 **Which references.** A foreign-callable reference is a function value the
 source wrote: a function name, a static method name or a lambda used as a
 value (`src/compiler/python/ir/lowering/expressions.py:2209-2210`,
-`2645-2654`, `functions.py:8644-8760`;
+`2645-2654`, `functions.py:450-577`;
 `src/compiler/btrc/ir/lowering/Expressions.btrc:1034`, `2921-2925`,
 `Callables.btrc`), and a function name found in macro replacement text,
 which both reachability passes already root (`optimizer.py:560-564`;
-`Optimizer.btrc:659-667`). References the compiler creates for its own
+`Optimizer.btrc:790-801`). References the compiler creates for its own
 tables are not: descriptor `destroy`, `visit` and `hook`, vtable entries,
 spawn entries. Their callers are the runtime under a guard or generated
 dispatch under a Stage 4 guard.
@@ -1054,8 +1087,8 @@ Stage 5 in both compilers, package `ir/optimization/exceptions/`.
 | Driver | `src/compiler/python/ir/optimization/optimizer.py` (moved from `ir/optimizer.py`) | `src/compiler/btrc/ir/optimization/Optimizer.btrc` |
 
 The Python compiler stops doing this work in Stage 4 and in the application
-layer, which ends the asymmetry of section 1.4. Hook reachability (2.8) is
-the one fact Stage 4 consumes, and it is an analyzer fact.
+layer, which ends the asymmetry of section 1.4. Stage 4 consumes no analysis: the retain form is chosen by the role of the
+function being lowered (2.8).
 
 ### 4.2 The stage split (D1)
 
@@ -1091,13 +1124,20 @@ judgement:
 | Realtime-safe external | a name in `realtime_safe_externals` | not guarded | n/a |
 | btrc function | a name with a definition in the program, in this unit or another | guarded | `mayThrow(g)` |
 | Foreign function | any other direct callee: a declaration with no definition anywhere in the program, a native-imported function, an Objective-C message, a C++ call | guarded, with the bracket | `R` |
-| Indirect | the callee is an expression | guarded, with the bracket, unless `realtime_provenance = "typed-realtime-function"` | `R` |
+| Interface dispatch (D11) | an indirect call inside a function whose role is `interface_dispatch` | guarded, with the bracket | `I:<dispatcher>` |
+| Traversal callback (D12) | an indirect call inside a function whose role is `visit` | not guarded: the callee is the runtime's own visitor and cannot raise after D2 | n/a |
+| Indirect, any other | the callee is an expression | guarded, with the bracket, unless `realtime_provenance = "typed-realtime-function"` | `R` |
 
-`callback_capable` is a new explicit column in `hosted_abi.toml`, rendered
-into both hosted-ABI tables. It is `true` for `qsort`, `bsearch` and `glob`
-(`:15414`, `:12877`, `:14367`) and for `raise`, `kill`, `fork` and `forkpty`,
-which run btrc handlers synchronously. It is `false` for
-`__btrc_native_thread_invoke` (`:11776`) and absent means `false`.
+`callback_capable` is a new optional boolean key on a `[[functions]]` row of
+`hosted_abi.toml`, in the style of that schema's `realtime_effect` and
+`return_effect` keys: written on the concrete row, defaulted when absent
+(the defaults are stated at `:7663`), validated by
+`src/compiler/codegen/hosted_abi.py`, and rendered into both hosted-ABI
+tables. A family does not set it. The schema version moves from 5 to 6. It
+is `true` for `qsort`, `bsearch` and `glob` (`:10344`, `:8558`, `:9608`) and
+for `raise`, `kill`, `fork` and `forkpty` (`:10367`, `:9783`, `:9394`,
+`:9400`), which run btrc handlers synchronously. It is `false` for
+`__btrc_native_thread_invoke` (`:7765`), and absent means `false`.
 
 ### 4.4 Clauses and the fixed point
 
@@ -1111,12 +1151,15 @@ Atoms:
 - `L:f#k`: the `k`-th handler of `f` (a `catch` entry or a `finally` error
   entry, numbered in body order) is reached.
 - `R`: some foreign-entry thunk's target may throw.
+- `I:d`: some implementation of the interface method whose dispatcher is
+  `d` may throw (D11).
 - `E`: the program contains a raise source.
 - `1`: true.
 
 Each error edge in `f` is a raise jump (the `IRGoto` after an
 `__btrc_error_raise` statement) or a guard. An edge has a condition, by its
-callee (4.3): `1` for a raise jump or a `"raise"` helper, `T:g`, or `R`. It
+callee (4.3): `1` for a raise jump or a `"raise"` helper, `T:g`, `I:d`, or
+`R`. It
 has a region: `1` at the top level, or `L:f#k` when the edge sits in code
 only handler `k` reaches, meaning a catch body or the rethrow after a
 `finally`. And it has a target: follow the pad gotos from its label until a
@@ -1127,12 +1170,20 @@ handler label or `error_exit`.
 | reaches `error_exit` | `T:f <= condition, region` |
 | reaches handler `k'` | `L:f#k' <= condition, region` |
 | thunk `__btrc_entry_F` exists | `R <= T:F` |
+| function `m` has `implements = d` | `I:d <= T:m` |
 | any raise jump or `"raise"` helper call in `f` | `E <= 1` |
 
 All atoms start false. The solve is unit propagation to the least fixed
 point, which is unique and independent of order. Handler atoms keep a
 `throw` inside a dead catch body, or a `finally` rethrow nothing reaches,
 from making its function may-throw.
+
+`I:d` exists because interface implementations are not foreign-callable
+references and so do not feed `R`. With a single `R`, a program that takes
+no function's address would delete a dispatcher's guard even when an
+implementation throws. Step 0 found that in three stdlib programs
+(`CryptoPrimitives`, `HttpClientExchange`, `TLSRecords`). The dispatcher's
+guard now survives exactly when one of its implementations may throw.
 
 ### 4.5 Deletion and verification
 
@@ -1149,7 +1200,7 @@ until none applies:
    is deleted.
 4. **Unreferenced label.** A generated label with no incoming goto is
    deleted and its statements stay. Both verifiers reject an unreferenced
-   label today (`verifier.py:198-199`; `Emitter.btrc:1479-1481`), and
+   label today (`verifier.py:198-199`; `Emitter.btrc:1570-1572`), and
    `-Wunused-label` is an error in the gates.
 5. **Forwarder thunk.** A `foreign_entry` function whose target is not
    may-throw is deleted and its name recorded as an alias of the target.
@@ -1166,6 +1217,8 @@ A failure is an internal compiler error (4.8):
 - every generated label has an incoming edge, and every goto has a label;
 - no realtime function contains a raise or a guard;
 - no guard follows a plain retain, and every try retain has one;
+- a try retain appears only in a `destructor_hook` or `destroy` function,
+  and no `visit` function contains a guard;
 - every `foreign_entry` function left has a may-throw target.
 
 I10 follows: a function with every guard dead loses its guards by rule 1,
@@ -1209,9 +1262,10 @@ expressions and statement expressions, and is aligned first (step 1).
 
 ### 4.7 Module units and archives (D8)
 
-A unit's Stage 4 output does not depend on any other unit's effects. It
-depends on `H`, which is an analyzer fact. Only Stage 5 deletion consumes
-solved facts. That shapes the protocol:
+A unit's Stage 4 output does not depend on any other unit's effects, and
+since the retain form is lexical it depends on no whole-program exception
+fact at all. Only Stage 5 deletion consumes solved facts. That shapes the
+protocol:
 
 1. Each unit is lowered (Stage 4) and its clauses are extracted. The record
    stores the clauses.
@@ -1238,7 +1292,7 @@ deleted according to the facts of the build that produced it.
   `effects_solved` go. `has_raise` is the unit's `E` clause.
 - `@exported-effects` and `@consulted-effects` go.
 - `@effect-clauses\t<n>`, then `n` rows `head\tbody1\tbody2`, sorted
-  bytewise. An atom is `T:<symbol>`, `L:<symbol>#<k>`, `R` or `1`. A
+  bytewise. An atom is `T:<symbol>`, `L:<symbol>#<k>`, `I:<symbol>`, `R` or `1`. A
   one-atom body repeats `1` in the second position. A static function's
   symbol is prefixed with the unit name and `/`.
 - `@effect-reads\t<n>`, then `n` rows `atom\t0|1`, sorted bytewise: the
@@ -1255,8 +1309,7 @@ pins the text in both compilers.
 `ModuleUnits.btrc:1022-1027`). The context frame gains the lowering switch
 while it exists (`modules.py:1109-1124`; `ModuleUnits.btrc:1003-1020`). The
 program-facts section `trycatch` (`modules.py:1150`, `1219`;
-`ModuleUnits.btrc:1213`, `1240`) is replaced by `hook-reach`, the sorted
-names in `H`.
+`ModuleUnits.btrc:1213`, `1240`) is deleted and nothing replaces it.
 
 **The solve.** `_solve_setjmp`, `_setjmp_levels` and `_summary_cycles`
 (`modules.py:1637-1786`, `1997-2049`) and `solveSetjmp` and `setjmpLevels`
@@ -1270,8 +1323,11 @@ the unit mentions.
 effect among per-declaration summaries. It becomes the declaration's effect
 clauses.
 
-**Archives** (`--build-stdlib`, `--build-package`; Python only) are
-compiled without their consumers. They are solved open-world: `R` is true
+**Archives** are compiled without their consumers: the stdlib archive in
+the Python compiler, and package archives in both
+(`src/compiler/python/artifacts/package_archive.py`;
+`src/compiler/btrc/artifacts/PackageArchive.btrc`). They are solved
+open-world: `R` is true, `I:d` is true for every exported interface method,
 and a callee with no definition in the archive may throw. The consumer
 still lowers the full source
 (`src/compiler/python/application/pipeline.py:1167-1211`) and solves its own
@@ -1281,7 +1337,8 @@ never fire. Manifests record the exported clauses. Their schemas move:
 `StdlibArchiveManifest.SCHEMA` 6 to 7
 (`src/compiler/python/artifacts/stdlib.py:87`),
 `PackageArchiveManifest.SCHEMA` 1 to 2
-(`src/compiler/python/artifacts/package_archive.py:92`).
+(`src/compiler/python/artifacts/package_archive.py:92`; `schema()` at
+`src/compiler/btrc/artifacts/PackageArchive.btrc:70`).
 
 ### 4.8 Diagnostics (D7)
 
@@ -1298,12 +1355,12 @@ module-unit builds the owner prints the same text.
 | A generated label has no incoming edge after deletion | `internal compiler error: unreferenced error label '<label>' in '<function>'` |
 | A realtime function holds a raise or a guard | `internal compiler error: realtime function '<function>' has an error edge` |
 | The switch with `--module-units`, steps 6 to 14 | `error: BTRC_ERROR_RETURN does not support --module-units yet` |
-| `try` under the switch, step 10 only | `error: BTRC_ERROR_RETURN does not support try yet` |
+| `try` under the switch, steps 9 and 10 | `error: BTRC_ERROR_RETURN does not support try yet` |
 
 Both compilers gain `--emit-error-effects`, which prints, sorted bytewise,
-the may-throw symbols, `R`, `E` and the members of `H`. It is the only way
+the may-throw symbols, the true `I` atoms, `R` and `E`. It is the only way
 to compare the analysis across compilers, because the IR dumps differ in
-format (`nodes.py:1282-1305`; `Model.btrc:1129-1141`).
+format (`nodes.py:1282-1305`; `Model.btrc:1151-1163`).
 
 ---
 
@@ -1322,11 +1379,11 @@ switch (step 15) and the flip (step 16).
 | In `exceptions.py`: the classes at `:145-1338` (`SetjmpCallEffects`, `Storage`, `PointerOrigin`, `ParameterEffect`, `FunctionEffect`, `FunctionEffectCatalog`, `PointerFlowResult`, `_MutationCollector`, `JumpContinuation`, `PointerFlow`, `PointerTypeFacts`, `_QualifierSafety`, `_LexicalVisibilityPass`), the setjmp methods of `ExceptionLowerer` at `:1728-1882`, `setjmp_success_condition`, `pop_try_frames`, and `SetjmpUnitSolver` at `:2476-2550` | `ExceptionLowerer` keeps the try plan and gains placement, pads and thunks |
 | `CleanupSlotRegistry` and the take adapters (`ownership.py:150-190`), `cleanup_registration`, `register_cleanup_slot`, `register_named_cleanup`, `register_direct_cleanup`, `reissue_cleanup`, `protect_temporary` (`:1289-1375`), `_emit_return_try_pop`, `_emit_return_cleanup_discard`, `_maybe_launder_return` (`:2749-2791`), the take-adapter family in the optimizer (`optimizer.py:73-78`) | slots and pads |
 | Self-hosted: `Statements.btrc:239-260`, `929-990`, the try-level code in `lowerTryCatchInner`, `Lifetime.btrc:213-214`, the registration calls in `ownership/CycleBoundaries.btrc:578-674`, the `__btrc_discard_cleanups_to` scan at `ControlFlow.btrc:21` | same |
-| Cleanup-slot checks (`verifier.py:760-780`, `862-870`) and the `setjmp` region logic in both jump verifiers (`verifier.py:231`; `Emitter.btrc:1487-1492`) | `ErrorGuardPruner` verification |
-| Cycle-boundary installation in Stage 5 (`optimizer.py:136-140`, `1163-1294`; `Optimizer.btrc:93`) | Stage 4 (2.9), at step 4 |
+| Cleanup-slot checks (`verifier.py:760-780`, `862-870`) and the `setjmp` region logic in both jump verifiers (`verifier.py:231`; `Emitter.btrc:1578-1583`) | `ErrorGuardPruner` verification |
+| Cycle-boundary installation in Stage 5 (`optimizer.py:136-140`, `1163-1294`; `Optimizer.btrc:93`, `147`) | Stage 4 (2.9), at step 4 |
 | The exception bit and every reader (table in 2.5) | unconditional |
 | The setjmp plumbing in `modules.py` and `ModuleUnits.btrc` | 4.7 |
-| Bench phase names `setjmp-analysis`, `o-setjmp` (`Pipeline.btrc:346`; `Optimizer.btrc:85`) and the `setjmp` worker request | `error-effects`, `o-errors` |
+| Bench phase names `setjmp-analysis`, `o-setjmp` (`Pipeline.btrc:1003`; `Optimizer.btrc:85`) and the `setjmp` worker request | `error-effects`, `o-errors` |
 | The switch: the environment read, `IRModule.error_return`, the emitted define, the two transitional diagnostics | nothing |
 
 ### 5.2 Runtime, manifest, ABI
@@ -1350,9 +1407,10 @@ switch (step 15) and the flip (step 16).
   `__btrc_destroyed_tracking_scope`, `__btrc_is_destroyed`,
   `__btrc_destroyed_capacity`, `__btrc_mark_destroyed` (`cycles.c:160-251`),
   its calls (`mutex.c:224`; `src/compiler/python/ir/lowering/classes.py:670-674`;
-  `Declarations.btrc:5859-5862`, `6402`), and the record fields `tracking`,
-  `destroyed`, `destroyed_count`, `destroyed_cap`. This rests on I5; step 0
-  confirms it.
+  `Declarations.btrc:830-833`, `1367`), and the record fields `tracking`,
+  `destroyed`, `destroyed_count`, `destroyed_cap`. This rests on I5. The
+  step 0 audit found one uncounted slot, which D13 fixes, and lesser cases
+  to close before the flip (8, Q1).
 - `__btrc_string_release_cleanup` (`manifest.toml:269`), if reachability
   confirms pads use `__btrc_string_release`.
 - The `[[header_features]]` row mapping `setjmp.h` to `BTRC_RT_NEEDS_SETJMP`
@@ -1360,7 +1418,7 @@ switch (step 15) and the flip (step 16).
   (`:20`, `:32`), `#include <setjmp.h>` at `src/runtime/core/btrc_rt.h:46`,
   the `BTRC_RT_SETJMP_HEADER` block at `btrc_rt.h:131-139`, the Darwin
   mapping at `trycatch.c:40-49`, and the setjmp entry at
-  `src/runtime/link_plan/hosted_platform.py:116`.
+  `src/runtime/link_plan/hosted_platform.py:118`, `:254`.
 - Archive helper groups `try_stack` and `cleanup_stack` with their API
   roots (`pipeline.py:112-123`, `152-157`); one group `error_state` replaces
   them.
@@ -1427,7 +1485,7 @@ commit. In total:
 | `managed.python.raw-ir.artifact`, `managed.python.optimized-ir.artifact` (manifest lines 794, 823) | 4 | cycle boundaries appear in raw IR |
 | new row record for `__btrc_program_cycle_boundary`; `metadata.0000` (1524); `order.python` (4722), `order.btrc` (4736) | 4 | one new helper |
 | all 270 runtime-metadata records | 5 | every row gains the `error_effect` field |
-| new row records for `__btrc_error_raise`, `__btrc_error_caught`, `__btrc_error_unhandled`, `__btrc_error_guard`, `__btrc_arc_hook_guard`, `__btrc_error_reraise`, and the five `__btrc_arc_try_*` rows | 5 | eleven new helpers |
+| new row records for `__btrc_error_raise`, `__btrc_error_caught`, `__btrc_error_unhandled`, `__btrc_error_guard`, `__btrc_arc_hook_guard`, `__btrc_error_reraise`, and the four `__btrc_arc_try_*` rows | 5 | ten new helpers |
 | `asset.errors_c` (new, with the channel list at `manifest.toml:188`), `asset.trycatch_c` (1510), `asset.cycles_c`, `asset.threads_c` (1496), `asset.mutex_c` (1454) | 5 | new asset; record fields added; `BTRC_ERROR_RETURN` branches |
 | `surface.python.raw-ir.artifact`, `surface.python.optimized-ir.artifact` (625, 653) and the two `managed` IR records | 6 | the Python dump prints every field, so the new IR fields appear |
 | the `surface` and `managed` C-output records of both compilers, and the four IR records | 16 | the flip: slots, linearized calls |
@@ -1511,7 +1569,7 @@ the others keep running.
 | `test_collection_throwing_teardown.py::test_throwing_free_is_strict_and_has_dual_frontend_parity`, `::test_throwing_free_is_sanitizer_clean` (`CollectionThrowing{Vector,Array,List,Map,Set}Runtime.btrc`) | D2 | `free()` error caught; all elements destroyed; exit 0 | fatal: `vector-first`, `array-first`, `list-first`, `map-key-first`, `set-failure` |
 | `test_delete_take_clear.py::test_delete_takes_and_clears_before_throwing_destructor` (`DeleteTakeClearRuntime.btrc:9`) | D2 | `delete` error caught as `destructor failed`; `PASS: delete take-clear` | fatal, `destructor failed`. The C-ordering pins at `:25-30` stay |
 | `test_arc_lifecycle_state_runtime.py::test_arc_lifecycle_state_has_strict_dual_compiler_parity`, `::test_arc_lifecycle_teardown_is_sanitizer_clean` (`LifecycleThrowingOwnerRuntime`, `LifecycleThrowingCycleRuntime`, `LifecycleFifoErrorsRuntime`, `LifecycleEmptyErrorRuntime`, `LifecycleConstructorAbandonRuntime`) | D2 | hook errors caught: `owner hook failure`, `owner cycle failure`, `first child failure`, empty, `constructor failure`; exit 0 | fatal: `owner hook failure`; `owner cycle failure`; `first child failure`; an empty message; `child teardown failure` (raised while `constructor failure` unwinds) |
-| same two tests (`LifecycleResurrectionRuntime.btrc:20,31`) | D3, D2 | `cannot retain destroying managed object` caught at `:52`, `:67`; exit 0 | fatal with that message: the try retain raises in the hook, nothing there catches it, D2 |
+| same two tests (`LifecycleResurrectionRuntime.btrc:20,31`) | D3, D2 | `cannot retain destroying managed object` caught at `:52`, `:67`; exit 0 | fatal with that message, whether the retain is lowered in the hook (try form, uncaught, D2) or in the function it calls (plain form) |
 | `test_arc_hidden_lifecycle_boundaries.py::test_hidden_arc_boundaries_free_wrappers_before_rethrow` (`MutexThrowingCycleBoundaryRuntime.btrc:22`, `ThreadThrowingCycleBoundaryRuntime.btrc:22`) | D2 | `mutex cycle hook failure` and `thread cycle hook failure` caught | fatal with each message |
 | `::test_worker_arc_cleanup_error_transfers_after_reclaiming_results` (`ThreadWorkerCleanupErrorRuntime.btrc`) | D2 | `join()` re-raises `worker cleanup failure` | fatal on the worker thread, `worker cleanup failure` |
 | `::test_worker_entry_and_capture_errors_transfer_after_full_cleanup` (`ThreadWorkerEntryErrorRuntime.btrc`) | D2 | body error `worker body failure` wins over hook errors; later phases expect `capture cleanup failure`, `final drain failure` | fatal in the first phase, `capture cleanup failure`. A phase with a throwing body and clean destructors keeps pinning `worker body failure` at `join` |
@@ -1588,9 +1646,9 @@ AddressSanitizer and UndefinedBehaviorSanitizer where the host has them.
   the program-entry cycle flush (exit 1, the message).
 - **A4** constructor throws with partially initialized fields.
 - **A5** retains: `Node me = self;` in `__del__` with and without a catch
-  in the hook; a retain of a destroying object from a function the hook
-  calls directly (catchable in the hook) and from one it reaches through a
-  function pointer (fatal).
+  in the hook (caught; fatal); a retain of a destroying object in a
+  function the hook calls (fatal, plain form); `self.field = null` and an
+  unlink in a hook (releases: no guard in the emitted C).
 - **B1** `test_native_callbacks.py:346-372` and
   `test_native_callback_tables.py:160-168` unchanged.
 - **B2** a `qsort` comparator that throws on the third call, inside a
@@ -1611,7 +1669,7 @@ AddressSanitizer and UndefinedBehaviorSanitizer where the host has them.
 - **B8** `nm` on a linked exception program shows no `setjmp`, `_setjmp` or
   `longjmp`.
 - **Z1** zero checks: for each corpus program with no `throw`, no `delete`,
-  no thread and no hook-reachable retain, the emitted C contains no
+  no thread and no `__del__` that retains, the emitted C contains no
   `error_pending` and none of the generated label prefixes of 2.4.
 - **Z2** differential: with deletion disabled through an internal option of
   `IROptimizer`, reachable only from the test drivers, E1 to E4 and A1 to A5
@@ -1623,7 +1681,9 @@ AddressSanitizer and UndefinedBehaviorSanitizer where the host has them.
 - **Z4** the solve is order independent: shuffled clause order gives the
   same solution.
 - **Z5** `--emit-error-effects` output is identical from both compilers for
-  every corpus program.
+  every corpus program. One program has an interface whose only throwing
+  implementation is in another module, and takes no function's address:
+  the dispatcher's guard survives.
 
 Then the full matrix once: `make test`, `make test-c11`, `make bootstrap`,
 lint, format, generated-source, extension and hygiene gates.
@@ -1632,58 +1692,94 @@ lint, format, generated-source, extension and hygiene gates.
 
 ## 7. Implementation order (D9)
 
-One commit per step. "py" is `src/compiler/python`, "bt" is
-`src/compiler/btrc`. Counts are the two structure inventories after the
-step: Python files, then btrc files (89 and 97 today). The inventory pins
+File paths and line numbers in this section are against the integration
+tree, `9d122d763` on `c2/integration`. "py" is `src/compiler/python`, "bt"
+is `src/compiler/btrc`. Native adapter lowering lives in
+`ir/lowering/native/` in both trees: `{boundary,c,com,cpp,java,objc}.py`
+and `{Boundary,C,Com,Cpp,Java,Objc}.btrc`.
+
+### 7.1 Step 0, done
+
+**Measurement.** Without any try retain, 48.0% of the compiler's 11,119
+reachable functions may throw (5,335), and 23% to 52% in the twelve stdlib
+programs measured. Throw statements alone account for 41.6% of the
+compiler: 644 functions contain one, and `Vector` holds 579 of the 1,161
+throw sites. The first retain rule, following direct calls from hooks, took
+the compiler to 53.1%. The amended rule (2.8) adds nothing in any of the 15
+programs. `R` is true for the compiler and both GUI programs. In the
+compiler it kept 2,337 of 84,170 guarded sites live, 2,129 of them the
+traversal callback in generated visit functions, which D12 now classifies
+clean. The measurement also found interface dispatch unsound under a single
+`R` in three stdlib programs, which D11 fixes with one atom per interface
+method. The numbers come from the Python compiler's optimized IR. BTRSmith
+was not measured.
+
+**Audit.** The registration and write-before-register sites are listed in
+`/Users/alexanderschiffhauer/.cache/btrc/clones/c2-wave4-scratch/step0/audit/`:
+`python-sites.tsv` (149 registration rows, 87 write-before-register rows),
+`btrc-sites.tsv` (175 and 73), and a notes file for each. The largest kind
+in both is native adapter state, 64 rows each. The write-before-register
+rows are 43 owned-initializer, 25 borrow-then-retain and 6 hoisted
+uninitialized in Python (37, 24 and 5 in btrc), which slot rules 3, 2 and 1
+cover in that order, plus 13 and 7 other shapes the notes describe. One
+slot is uncounted in both lowerers: the `finally` return slot, fixed by D13
+in step 9. Steps 9 to 13 work through the lists; a row is closed when its
+site declares a slot by the rules of 2.5.
+
+### 7.2 The steps
+
+One commit per step. Each step needs only this document and the commits of
+the steps before it. Counts are the two structure inventories after the
+step: Python files, then btrc files. They are 96 and 104 today. The pins
 change in the same commit: `tests/unit/python/test_python_compiler_structure.py:17,19`,
-`tests/unit/btrc/test_compiler_structure_contract.py:95-99,219-223,504`,
-`tests/unit/python/test_lowering_architecture.py:24`,
-`docs/design/compiler-structure.md:7,108,204,244,379-383`.
+`tests/unit/btrc/test_compiler_structure_contract.py:518` and its file and
+owner lists, `tests/unit/python/test_lowering_architecture.py:24,82`,
+`docs/design/compiler-structure.md:7,108,253`.
 
 The switch is the environment variable `BTRC_ERROR_RETURN=1`, read at both
 process entries from step 6. Until step 16 the default lowering is today's,
-and the C-output parity pin holds without regeneration. Checks marked
-"parity on S" mean: both compilers emit byte-identical C for the named
-programs, through the parity harness on that list. Checks marked "builds"
-mean: the emitted C compiles with gcc and clang at `-O2 -std=c11 -Wall
--Wextra -Werror` and prints the program's golden output.
+and the C-output parity pin holds without regeneration. "Parity on S"
+means both compilers emit byte-identical C for the named programs, through
+the parity harness on that list. "Builds" means the emitted C compiles with
+gcc and clang at `-O2 -std=c11 -Wall -Wextra -Werror` and prints the
+program's golden output.
 
 | # | Step | Files, py | Files, bt and shared | Boundary records re-accepted | Counts | Cheap check |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Audit and measurement. No compiler change; results appended to this document | none | none | none | 89, 97 | A throwaway script over the analyzed AST prints `\|H\|` and the functions a try retain would make may-throw, for the compiler, the stdlib and BTRSmith. A list of every registration and write-before-register site with its ownership: `ownership.py:1289-1375`, `calls.py:305-391`, `expressions.py`, `functions.py` (about 45 adapter sites), `iteration.py:216,467`, `collections.py:205-216,287,891`, `gpu.py:599,1991`; `Lifetime.btrc:213-214`, `ownership/Calls.btrc`, `CycleBoundaries.btrc:578-674`, `Statements.btrc:1695-1745` |
-| 1 | Align the fall-through predicate (4.6) | `ir/nodes.py:1106-1136` | none | none expected; re-accept the four IR records and the C records if bytes move | 89, 97 | parity on six new snippets with a never-returning call in an initializer, a comma expression and a statement expression; builds |
-| 2 | Renumbering covers labels (2.4) | `ir/optimizer.py:915-980` | `ir/optimization/Optimizer.btrc:1309-1349` | none (no boundary fixture has a label) | 89, 97 | parity on `ExceptionsFinallyControlFlowEscape`, `ExceptionsFinallyContinueEscape`, `ExceptionsControlEscapeFrameCleanup`, `TryFinally`; builds |
-| 3 | One Stage 5 order; the Python optimizer moves | `ir/optimizer.py` becomes `ir/optimization/optimizer.py`; new `ir/optimization/__init__.py`; importers (`application/pipeline.py`, `application/modules.py`) | `Optimizer.btrc` (split `eliminateUnreachable`, `:292-298`) | the two optimized-IR records if bytes move | 90, 97 | parity on the `basics` and `algorithms` corpus directories; the order pin in both structure tests |
-| 4 | Cycle boundaries in Stage 4 (2.9) | `ir/lowering/functions.py`, `ownership.py`, `collections.py`, `ir/optimization/optimizer.py` (installers removed, boundary deletion added), `ir/nodes.py` | `ir/lowering/Functions.btrc`, `ownership/CycleBoundaries.btrc`, `Optimizer.btrc:93`; `src/runtime/core/cycles.c`, `manifest.toml`, both generated catalogs | `managed` raw-IR and optimized-IR; the new row; `metadata.0000`; both order records | 90, 97 | parity on the `memory` corpus programs whose names contain `Cycle`; builds; a program with no cyclable release emits no boundary call |
-| 5 | Runtime, additive (2.2): `errors.c`, record fields, try retains, `BTRC_ERROR_RETURN` branches, `error_effect`, `callback_capable` | `runtime/generated.py`, `runtime/catalog.py`, `abi/generated.py` | `src/runtime/core/{errors.c,trycatch.c,cycles.c,threads.c,mutex.c,manifest.toml}`, `src/language/hosted_abi.toml`, `src/compiler/codegen/{runtime.py,manifest_fields.py,hosted_abi.py,verification.py}`; bt `generated/runtime/Catalog.btrc`, `generated/hosted_abi/Tables.btrc`, `ir/runtime/Catalog.btrc` | all 270 metadata records; eleven new rows; `asset.errors_c`, `asset.trycatch_c`, `asset.cycles_c`, `asset.threads_c`, `asset.mutex_c`; `metadata.0000`; both order records | 90, 97 | the runtime assets alone compile with gcc and clang at `-O2 -Wall -Wextra -Werror`, with and without `-DBTRC_ERROR_RETURN=1`; a C harness drives raise, caught, guard, hook guard, both retain forms and the depth field; the generator rejects a manifest with a drain row that reaches the raise |
-| 6 | The switch and the IR fields (2.3) | `main.py`, `cli/compiler.py`, `application/pipeline.py`, `application/modules.py:1109-1124`, `artifacts/cache.py:868-876,1327-1330`, `ir/nodes.py`, `ir/verifier.py`, `backend/c_emitter.py` | bt `BtrccMain.btrc`, `cli/WindowsMain.btrc`, `cli/MacOSMain.btrc`, `cli/Driver.btrc:1725-1730`, `pipeline/Models.btrc`, `pipeline/Pipeline.btrc`, `pipeline/ModuleUnits.btrc:1003-1020`, `ir/Model.btrc`, `ir/Emitter.btrc`; `tests/harness/selfhost_cache.py` | the four Python IR records | 90, 97 | default-mode C is byte-identical to step 5 for the parity list's first 50 programs; with the variable set, each unit starts with the define and builds; `--module-units` with the variable prints the stated error in both |
-| 7 | Stage 5 package (4.4, 4.5), inert while no call has `unwind`; `--emit-error-effects` | new `ir/optimization/exceptions/{__init__,effects,guards}.py`; `ir/optimization/optimizer.py`; `cli/compiler.py` | new bt `ir/optimization/exceptions/{Effects,Guards}.btrc`; `Optimizer.btrc`, `ir/Stage.btrc`, `Pipeline.btrc`, `cli/Driver.btrc:200` | none | 93, 99 | new `test_error_effect_analysis.py`: hand-built IR in both compilers, the seven deletion rules one by one, shuffled clause order (Z4) |
-| 8 | Hook reachability in both analyzers (2.8) | `analyzer/ownership.py`, the analyzed-program model, `application/modules.py` (`hook-reach` section, beside `trycatch` for now) | bt `analyzer/ownership/`, `analyzer/Models.btrc`, `pipeline/ModuleUnits.btrc` | none | 93, 99 | `--emit-error-effects` prints the same `H` from both for eight snippets: a hook calling a function, a method, a constructor, a generic, a lambda literal, an interface method, a function pointer, and a foreign function |
-| 9 | Extract `ir/lowering/Exceptions.btrc`: a move, default lowering unchanged | none | new bt `ir/lowering/Exceptions.btrc` from `Statements.btrc:879-906,929-1040,1461-1830`; `Statements.btrc`, `Lowerer.btrc`, `ir/Stage.btrc` | none | 93, 100 | one `btrcc` build; its C for the 35 `control_flow` exception programs is byte-identical to the previous binary's |
-| 10 | Under the switch: slots (2.5), pads, `throw`, frame exit, program entries (3.3). `try` prints the stated error | `ir/lowering/{exceptions,ownership,calls,statements,control_flow,functions,classes,collections,iteration,gpu,storage,declarations,lowerer,session}.py` | bt `ir/lowering/{Exceptions,Statements,ControlFlow,Functions,Declarations,Context,Lowerer,Types}.btrc`, `ownership/{Lifetime,Calls,CycleBoundaries,ManagedTypes}.btrc`, `ir/runtime/References.btrc` | none (default unchanged) | 93, 100 | under the switch: parity on 12 new snippets (a throw at each scope depth, owned temporaries, a constructor throw, an uncaught throw); builds; E3 output; default-mode parity on the 35 exception programs |
-| 11 | Under the switch: guard placement (2.6), G1 to G3 | `ir/lowering/{exceptions,calls,expressions,statements,control_flow}.py` | bt `ir/lowering/{Exceptions,Expressions,Calls,Statements,ControlFlow}.btrc`, `ownership/Calls.btrc` | none | 93, 100 | gate P1 under the switch; A2 |
-| 12 | Under the switch: retains (2.8), `try`/`catch`/`finally` (2.7) | `ir/lowering/{exceptions,ownership,statements,expressions}.py` | bt `ir/lowering/{Exceptions,Statements,ControlFlow}.btrc`, `ownership/{Lifetime,ManagedTypes}.btrc` | none | 93, 100 | under the switch: parity and builds on the 35 `control_flow` exception programs with their goldens; E2 at depth 3; A5 |
-| 13 | Under the switch: thunks and the wait bracket (3.2), threads, descriptors, generated adapters, the thread token; rehome `JavaAdapterValidator` | `ir/lowering/{exceptions,expressions,functions,concurrency,ownership,calls}.py`, `ir/verifier.py:285-476` | bt `ir/lowering/{Exceptions,Expressions,Callables,Concurrency,Declarations}.btrc`, `ownership/ManagedTypes.btrc`; new `ir/optimization/JavaAdapters.btrc` (moved from `Cleanup.btrc:170-`), `Optimizer.btrc:87,140`; `tests/unit/btrc/fixtures/JniAdapterVerifier.btrc:7`, `tests/native/objective_c/ObjectiveCEmitter.btrc:11` | none | 93, 101 | under the switch: B1 to B5 and B7 as small programs with C harnesses; the `threads` corpus builds with goldens; default-mode parity on `test_native_callbacks` sources |
-| 14 | Stdlib: the macOS run-loop callbacks (3.4). Valid under both lowerings | none | `src/stdlib/UI/Native/MacOS/{MacOSRunLoop,MacOSApplication}.btrc`, `src/stdlib/UI/Native/Tray/MacOS/MacOSTray.btrc` | none | 93, 101 | both compilers emit identical C for `tests/native/gui/NativeApplication.btrc` and `NativeGUI.btrc`; B6 on a macOS host |
-| 15 | (8a) Module units and archives under the switch (4.7); the `--module-units` refusal goes | `application/{modules,pipeline}.py`, `artifacts/{stdlib,package_archive,cache}.py` | bt `pipeline/{ModuleUnits,Pipeline}.btrc`, `cli/Driver.btrc`; `tests/benchmarks/perf.py`; `tests/unit/btrc/fixtures/ModuleRecordDriver.btrc` | none | 93, 101 | the record interchange test on version 7; Z3 under the switch; then one `make bootstrap` with `BTRC_ERROR_RETURN=1`, alone on the machine, reaching the fixed point |
-| 16 | (8b) Flip: the variable defaults on, `BTRC_ERROR_RETURN=0` selects the old lowering. Re-pin 6.3. Regenerate the parity list and the bench baseline | the default in `cli/compiler.py`; tests | bt the default in `cli/Driver.btrc`; `tests/fixtures/c_output_parity/identical.txt`, `tests/fixtures/benchmarks/baseline.json`, every test and fixture in 6.3 | the `surface` and `managed` C-output records of both compilers; the four IR records | 93, 101 | `make bootstrap`; Z1, Z2, Z5; the E, A and B gates |
-| 17 | Delete (section 5): the old lowering, the planner, the registry, 21 rows, the `#else` branches, the switch, the retired tests | everything in 5.1 and 5.3; `ir/lowering/*.py`, `ir/optimization/optimizer.py`, `ir/verifier.py`, `ir/nodes.py`, `application/modules.py`, `backend/c_emitter.py` | bt delete `ir/optimization/setjmp/{Analysis,Safety}.btrc`, `ir/optimization/Cleanup.btrc`; `ir/Model.btrc`, `ir/Emitter.btrc`, `Optimizer.btrc`, `Pipeline.btrc`, `pipeline/ModuleUnits.btrc`; `src/runtime/core/*`, `manifest.toml`, `btrc_rt.h`, `src/language/hosted_abi.toml`, `src/runtime/link_plan/hosted_platform.py`, both generated catalogs; `.github/ci/tiers.toml:60`, `test_qualification_bundle.py:417`; the drivers in 6.2 | the 21 `null` rows; the kept and dependent rows; all five assets and `asset.btrc_rt_h`; `metadata.0000`; both order records; the four IR records | 93, 98 | parity on the first 50 programs of the list and the 35 exception programs is unchanged against step 16 except for the define line; `nm` (B8); the generated-source check |
-| 18 | Documents | none | `AGENTS.md` (Stage 4 and 5 descriptions, package list, asset list, record count, paths), `docs/design/compiler-structure.md`, `compiler-parity.md`, `separate-compilation.md:687-693`, `artifact-publication.md:159-166`, `stage-b-reuse-keys.md:422-426`, `arc-runtime.md:92-94,144-147`, `native-interop-ownership.md:508-530,819-823`, `compile-performance.md`, `src/language/package-manifest.md` | none | 93, 98 | the documentation link and inventory checks |
+| 1 | Align the fall-through predicate (4.6) | `ir/nodes.py` (`IRStatementSequence.may_fall_through`, `:1106`) | none | none expected; the four IR records and the C records if bytes move | 96, 104 | parity on six new snippets with a never-returning call in an initializer, a comma expression and a statement expression; builds |
+| 2 | Renumbering covers labels (2.4) | `ir/optimizer.py` (`_renumber_temporaries`, `:915`) | `ir/optimization/Optimizer.btrc` (`renumberTemporaries`, `:1440`) | none (no boundary fixture has a label) | 96, 104 | parity on `ExceptionsFinallyControlFlowEscape`, `ExceptionsFinallyContinueEscape`, `ExceptionsControlEscapeFrameCleanup`, `TryFinally`; builds |
+| 3 | One Stage 5 order (4.6); the Python optimizer moves | `ir/optimizer.py` becomes `ir/optimization/optimizer.py`; new `ir/optimization/__init__.py`; its importers in `application/pipeline.py`, `application/modules.py` | `ir/optimization/Optimizer.btrc` (split `eliminateUnreachable`, `:292-298`) | the two optimized-IR records if bytes move | 97, 104 | parity on the `basics` and `algorithms` corpus directories; the order pin in both structure tests |
+| 4 | Cycle boundaries in Stage 4 (2.9) | `ir/lowering/functions.py`, `ir/lowering/ownership.py`, `ir/lowering/collections.py`, `ir/optimization/optimizer.py` (installers at `:1163`, `:1283` removed; boundary deletion added), `ir/nodes.py`, `runtime/generated.py` | `ir/lowering/Functions.btrc`, `ir/lowering/ownership/CycleBoundaries.btrc`, `ir/optimization/Optimizer.btrc:93,147`, `generated/runtime/Catalog.btrc`; `src/runtime/core/cycles.c`, `src/runtime/core/manifest.toml` | `managed` raw-IR and optimized-IR; the new row; `metadata.0000`; both order records | 97, 104 | parity on the `memory` corpus programs whose names contain `Cycle`; builds; a program with no cyclable release emits no boundary call |
+| 5 | Runtime, additive (2.2): `errors.c`, record fields, four try retains, the drain's park and destroy test, `BTRC_ERROR_RETURN` branches, `error_effect`, `callback_capable` | `runtime/generated.py`, `runtime/catalog.py`, `abi/generated.py`, `abi/hosted.py` | `src/runtime/core/{errors.c,trycatch.c,cycles.c,threads.c,mutex.c,manifest.toml}`, `src/language/hosted_abi.toml` (schema 5 to 6), `src/compiler/codegen/{runtime.py,manifest_fields.py,hosted_abi.py,verification.py}`; bt `generated/runtime/Catalog.btrc`, `generated/hosted_abi/Tables.btrc`, `ir/runtime/Catalog.btrc`, `analyzer/HostedAbi.btrc` | all 270 metadata records; ten new rows; `asset.errors_c`, `asset.trycatch_c`, `asset.cycles_c`, `asset.threads_c`, `asset.mutex_c`; `metadata.0000`; both order records | 97, 104 | the runtime assets alone compile with gcc and clang at `-O2 -Wall -Wextra -Werror`, with and without `-DBTRC_ERROR_RETURN=1`; a C harness drives raise, caught, guard, hook guard, both retain forms, `replace_edge` with `NULL`, and the depth field; the generator rejects a manifest whose drain row reaches the raise |
+| 6 | The switch and the IR fields (2.3) | `main.py`, `cli/compiler.py`, `application/pipeline.py`, `application/modules.py` (`_cache_context`, `:1111`), `artifacts/cache.py`, `ir/nodes.py`, `ir/verifier.py`, `backend/c_emitter.py` | bt `BtrccMain.btrc`, `cli/WindowsMain.btrc`, `cli/MacOSMain.btrc`, `cli/Driver.btrc` (cache identity, `:1774`), `pipeline/Models.btrc`, `pipeline/Pipeline.btrc`, `pipeline/ModuleUnits.btrc:1005`, `ir/Model.btrc`, `ir/Emitter.btrc`; `tests/harness/selfhost_cache.py` | the four Python IR records | 97, 104 | default-mode C is byte-identical to step 5 for the parity list's first 50 programs; with the variable set, each unit starts with the define and builds; `--module-units` with the variable prints the stated error in both |
+| 7 | Stage 5 package (4.4, 4.5), inert while no call has `unwind`; `--emit-error-effects` | new `ir/optimization/exceptions/{__init__,effects,guards}.py`; `ir/optimization/optimizer.py`; `cli/compiler.py` | new bt `ir/optimization/exceptions/{Effects,Guards}.btrc`; `ir/optimization/Optimizer.btrc`, `ir/Stage.btrc`, `pipeline/Pipeline.btrc`, `cli/Driver.btrc` (usage, `:201`) | none | 100, 106 | new `test_error_effect_analysis.py`: hand-built IR in both compilers, the seven deletion rules one by one, an interface with a throwing and a clean implementation (D11), shuffled clause order (Z4) |
+| 8 | Extract `ir/lowering/Exceptions.btrc`: a move, default lowering unchanged | none | new bt `ir/lowering/Exceptions.btrc` from `ir/lowering/Statements.btrc` (the throw case at `:879-906`, `emitReturnTryPop` to `escapesContinue` at `:929-1040`, `lowerTryCatch` and `lowerTryCatchInner` at `:1461-1830`); `ir/lowering/Statements.btrc`, `ir/lowering/Lowerer.btrc`, `ir/Stage.btrc` | none | 100, 107 | one `btrcc` build; its C for the 35 `control_flow` exception programs is byte-identical to the previous binary's |
+| 9 | Under the switch: slots (2.5), pads, `throw`, frame exit, program entries (3.3), the `finally` return slot's own reference (D13). `try` prints the stated error | `ir/lowering/{exceptions,ownership,calls,statements,control_flow,functions,classes,collections,iteration,gpu,storage,declarations,lowerer,session,translation_unit}.py`; the foreign-failure throws in `ir/lowering/native/{c,com,cpp,java,objc}.py` | bt `ir/lowering/{Exceptions,Statements,ControlFlow,Functions,Declarations,Context,Lowerer,Types}.btrc`, `ir/lowering/ownership/{Lifetime,Calls,CycleBoundaries,ManagedTypes,Operands}.btrc`, `ir/lowering/native/{C,Com,Cpp,Java,Objc}.btrc`, `ir/runtime/References.btrc` | none (default unchanged) | 100, 107 | under the switch: parity on 12 new snippets (a throw at each scope depth, owned temporaries, a constructor throw, an uncaught throw, a `return` of a branch local through `finally`); builds; E3 output; default-mode parity on the 35 exception programs |
+| 10 | Under the switch: guard placement (2.6), G1 to G3 | `ir/lowering/{exceptions,calls,expressions,statements,control_flow}.py` | bt `ir/lowering/{Exceptions,Expressions,Calls,Statements,ControlFlow}.btrc`, `ir/lowering/ownership/Calls.btrc` | none | 100, 107 | gate P1 under the switch; A2 |
+| 11 | Under the switch: retain forms by role (2.8), `try`/`catch`/`finally` (2.7) | `ir/lowering/{exceptions,ownership,statements,expressions,classes}.py` | bt `ir/lowering/{Exceptions,Statements,ControlFlow,Declarations}.btrc`, `ir/lowering/ownership/{Lifetime,ManagedTypes}.btrc` | none | 100, 107 | under the switch: parity and builds on the 35 `control_flow` exception programs with their goldens; E2 at depth 3; A5 |
+| 12 | Under the switch: thunks and the wait bracket (3.2), threads, descriptors, the roles `visit`, `destroy`, `interface_dispatch` and `implements` (D11, D12) | `ir/lowering/{exceptions,expressions,functions,concurrency,ownership,calls,classes}.py` | bt `ir/lowering/{Exceptions,Expressions,Callables,Concurrency,Declarations}.btrc`, `ir/lowering/ownership/ManagedTypes.btrc` | none | 100, 107 | under the switch: B2, B3, B4 and B7 as small programs with C harnesses; the `threads` corpus builds with goldens; `--emit-error-effects` matches between compilers on six snippets, three with interfaces |
+| 13 | Under the switch: generated adapters (3.1), the thread token; rehome `JavaAdapterValidator` | `ir/lowering/exceptions.py` (`native_callback_boundary`, `:2367`), `ir/lowering/native/{boundary,c,com,java,objc}.py`, `ir/verifier.py` (the JNI adapter validator) | bt `ir/lowering/native/{Boundary,C,Com,Java,Objc}.btrc`; new `ir/optimization/JavaAdapters.btrc` holding `JavaFrameState` and `JavaAdapterValidator` (from `ir/optimization/Cleanup.btrc:170`, `:194`); `ir/optimization/Optimizer.btrc:87,140`; `tests/unit/btrc/fixtures/JniAdapterVerifier.btrc`, `tests/native/objective_c/ObjectiveCEmitter.btrc` | none | 100, 108 | under the switch: B1 and B5 with C harnesses; the sources of `test_native_callbacks.py` and `test_native_callback_tables.py` emit identical C from both compilers in default mode |
+| 14 | Stdlib: the macOS run-loop callbacks (3.4). Valid under both lowerings | none | `src/stdlib/UI/Native/MacOS/{MacOSRunLoop,MacOSApplication}.btrc`, `src/stdlib/UI/Native/Tray/MacOS/MacOSTray.btrc` | none | 100, 108 | both compilers emit identical C for `tests/native/gui/NativeApplication.btrc` and `NativeGUI.btrc`; B6 on a macOS host |
+| 15 | (8a) Module units and archives under the switch (4.7); the `--module-units` refusal goes | `application/{modules,pipeline}.py`, `artifacts/{stdlib,package_archive,cache}.py` | bt `pipeline/{ModuleUnits,Pipeline}.btrc`, `artifacts/PackageArchive.btrc`, `cli/Driver.btrc`; `tests/benchmarks/perf.py`; `tests/unit/btrc/fixtures/ModuleRecordDriver.btrc` | none | 100, 108 | the record interchange test on version 7; Z3 under the switch; then one `make bootstrap` with `BTRC_ERROR_RETURN=1`, alone on the machine, reaching the fixed point |
+| 16 | (8b) Flip: the variable defaults on, `BTRC_ERROR_RETURN=0` selects the old lowering. Re-pin 6.3. Regenerate the parity list and the bench baseline | the default in `cli/compiler.py`; tests | bt the default in `cli/Driver.btrc`; `tests/fixtures/c_output_parity/identical.txt`, `tests/fixtures/benchmarks/baseline.json`, every test and fixture in 6.3 | the `surface` and `managed` C-output records of both compilers; the four IR records | 100, 108 | `make bootstrap`; Z1, Z2, Z5; the E, A and B gates |
+| 17 | Delete (section 5): the old lowering, the planner, the registry, 21 rows, the `#else` branches, the switch, the retired tests | everything in 5.1 and 5.3; `ir/lowering/*.py`, `ir/lowering/native/*.py`, `ir/optimization/optimizer.py`, `ir/verifier.py`, `ir/nodes.py`, `application/modules.py`, `backend/c_emitter.py` | bt delete `ir/optimization/setjmp/{Analysis,Safety}.btrc`, `ir/optimization/Cleanup.btrc`; `ir/Model.btrc`, `ir/Emitter.btrc`, `ir/optimization/Optimizer.btrc`, `pipeline/Pipeline.btrc`, `pipeline/ModuleUnits.btrc`, `ir/lowering/**`; `src/runtime/core/*`, `btrc_rt.h`, `src/language/hosted_abi.toml`, `src/runtime/link_plan/hosted_platform.py`, both generated catalogs; `.github/ci/tiers.toml`, `tests/unit/python/test_qualification_bundle.py`; the drivers in 6.2 | the 21 `null` rows; the kept and dependent rows; all five assets and `asset.btrc_rt_h`; `metadata.0000`; both order records; the four IR records | 100, 105 | parity on the first 50 programs of the list and the 35 exception programs is unchanged against step 16 except for the define line; `nm` (B8); the generated-source check |
+| 18 | Documents | none | `AGENTS.md` (Stage 4 and 5 descriptions, package list, asset list, record count), `docs/design/compiler-structure.md`, `compiler-parity.md`, `separate-compilation.md`, `artifact-publication.md`, `stage-b-reuse-keys.md`, `arc-runtime.md`, `native-interop-ownership.md`, `hosted-abi-families.md`, `compile-performance.md`, `src/language/package-manifest.md` | none | 100, 105 | the documentation link and inventory checks |
 | 19 | Gate | | | | | the full matrix once |
 
-Counts, explained. Python: 89, plus `ir/optimization/__init__.py` at step 3
-(the optimizer move is neutral), plus three files at step 7. btrc: 97, plus
+Counts, explained. Python: 96, plus `ir/optimization/__init__.py` at step 3
+(the optimizer move is neutral), plus three files at step 7. btrc: 104, plus
 `Effects.btrc` and `Guards.btrc` at step 7, plus `Exceptions.btrc` at step
-9, plus `JavaAdapters.btrc` at step 13, minus `Analysis.btrc`,
+8, plus `JavaAdapters.btrc` at step 13, minus `Analysis.btrc`,
 `Safety.btrc` and `Cleanup.btrc` at step 17.
 
 Mirror. After the wave `ir/optimization/optimizer.py` mirrors
 `ir/optimization/Optimizer.btrc`, `ir/optimization/exceptions/` exists in
-both, and `ir/lowering/exceptions.py` mirrors `ir/lowering/Exceptions.btrc`.
-`ir/verifier.py` still maps to `Realtime.btrc`, `JavaAdapters.btrc` and the
-jump verifier in `Emitter.btrc:1462`; D9 does not ask for that to change.
+both, `ir/lowering/exceptions.py` mirrors `ir/lowering/Exceptions.btrc`,
+and `ir/lowering/native/` is already one to one. `ir/verifier.py` still
+maps to `Realtime.btrc`, `JavaAdapters.btrc` and `IRJumpVerifier` in
+`ir/Emitter.btrc:1553`; D9 does not ask for that to change.
 
-Steps 10 to 13 each need one `btrcc` build for their check, under the
+Steps 8 to 13 each need one `btrcc` build for their check, under the
 `btrcc-build` lock. No step runs the full suite. Step 15 runs one bootstrap
 and step 16 another, each alone on the machine.
 
@@ -1691,51 +1787,53 @@ and step 16 another, each alone on the machine.
 
 ## 8. Open questions
 
-**Q1. How wide is `H`?** D3 follows direct calls from every `__del__`. A try
-retain's guard is never deleted, so each member of `H` that retains may
-throw, and so do its callers. The compiler has seven hooks that call
-`close()`, `discard()` and `releaseLocks()` (`cli/Driver.btrc:599,1141,1478,1520,1641,2037`;
-`frontend/Packages.btrc:3733`), and those reach filesystem and collection
-code. If `H` takes in `Vector` or `Map` methods, most functions become
-may-throw again and I10 covers little. Step 0 measures this before any
-lowering lands. If the number is large, the choice that keeps D3's safety
-argument intact is to bound `H` to hook bodies alone, with the plain form
-in everything a hook calls. That is a change to D3 and needs a decision.
+Step 0 closed the first question of the previous revision. The retain rule
+is the amended one in 2.8, and hook reachability is gone.
 
-**Q2. Is every slot counted?** D5 states the invariant, and the destroyed
-set is deleted on the strength of it. Today's `__btrc_run_cleanups` freezes
-all slots and skips destroyed objects (`trycatch.c:276-296`), which suggests
-some registered slot was once uncounted. Step 0 lists every registration
-site and its ownership. A site that cannot be made counted blocks the
-deletion in 5.2 and is reported before step 10.
+**Q1. The audit's remaining shapes.** The step 0 notes list 13
+write-before-register shapes in Python and 7 in btrc that are none of
+owned-initializer, borrow-then-retain or hoisted-uninitialized, and some
+lesser ownership cases beside the `finally` return slot (D13). Each must be
+closed against the slot rule in steps 9 to 13. A row that cannot be made
+`NULL` or owned blocks the deletion of the destroyed set in 5.2 and is
+reported before step 16.
 
-**Q3. Stdlib destructors that throw.** Thirty files (5.4). They become
-fatal exits with their message. Should they be rewritten to record a
-failure the owner can read? Recommend leaving them this wave: no test
+**Q2. BTRSmith and btrcc were not measured.** The step 0 numbers come from
+the Python compiler's optimized IR for the compiler, two GUI programs and
+twelve stdlib programs. Recommend reading `--emit-error-effects` for
+BTRSmith at step 12, when both compilers can print it, and comparing the
+two compilers' output for the compiler itself there.
+
+**Q3. Half the compiler may throw.** 48.0% of the compiler's functions may
+throw with no retain rule at all, and 41.6% from throw statements alone,
+most of them bounds checks in `Vector` and `Map`. I10 holds for the other
+half. This is what the language means today, not a defect of the lowering.
+It is recorded so that the step 16 measurement has a number to compare.
+
+**Q4. Stdlib destructors that throw.** Thirty files (5.4). They become
+fatal exits with their message. Recommend leaving them this wave: no test
 catches one, and the message is preserved.
 
-**Q4. One program-wide `R`.** One address-taken may-throw function keeps
-every indirect call, every interface call and every callback-capable
-foreign call guarded and bracketed. Recommend shipping it, reading `R` for
-the compiler and BTRSmith at step 0, and adding a per-interface-method atom
-later if the measurement justifies it. The clause form admits it without a
-protocol change.
+**Q5. One program-wide `R`.** After D11 and D12, `R` governs indirect calls
+through function values and callback-capable foreign calls only. In the
+compiler that was 208 of 84,170 guarded sites. In the GUI programs it is
+about 28% of guarded sites, mostly foreign calls. Recommend shipping it.
 
-**Q5. By-name calls from native sources.** A native package source that
+**Q6. By-name calls from native sources.** A native package source that
 calls a may-throw btrc function by name gets no thunk (3.2). Recommend a
 manifest rule that such callees are declared as bindings, checked when the
 package is built.
 
-**Q6. Read the flag through the record, or cache its address?** Recommend
+**Q7. Read the flag through the record, or cache its address?** Recommend
 the record field. Cache only if the step 16 measurement shows repeated
 lookups.
 
-**Q7. Catch type annotation.** The self-hosted lowerer records the
+**Q8. Catch type annotation.** The self-hosted lowerer records the
 annotated type (`Statements.btrc:1625-1627`), Python always uses `string`
 (`exceptions.py:2313`). The C is the same. Recommend noting it in
 `compiler-parity.md`.
 
-**Q8. A throw in `catch` skips the sibling `finally`.** Kept, by decision.
+**Q9. A throw in `catch` skips the sibling `finally`.** Kept, by decision.
 The language question is separate.
 
 ---
@@ -1761,7 +1859,7 @@ The language question is separate.
 | Parity S6: one runtime cannot serve both lowerings | The runtime tests `BTRC_ERROR_RETURN`; emitters print the define when the module flag is set; new helpers have new names and are `static inline` | 2.2, steps 5, 6 |
 | Parity S7: the switch has no mechanism | An environment variable read at both entries, inherited by workers, in the module-unit context and both artifact caches and the test harness fingerprint; refused with `--module-units` until step 15; a fixed error for `try` at step 10 | 7 step 6, 4.8 |
 | Parity S8: step 8 combines too much; bootstrap runs last | Step 15 is module units under the switch plus a bootstrap with it on. Step 16 is the flip. Deletion is step 17 | 7 |
-| Parity S9: file inventory wrong | Counts per step. `JavaAdapterValidator` is rehomed at step 13, before `Cleanup.btrc` goes. The Python optimizer moves at step 3; `Exceptions.btrc` is extracted at step 9. The verifier mapping is stated and left | 7 |
+| Parity S9: file inventory wrong | Counts per step. `JavaAdapterValidator` is rehomed at step 13, before `Cleanup.btrc` goes. The Python optimizer moves at step 3; `Exceptions.btrc` is extracted at step 8. The verifier mapping is stated and left | 7 |
 | Parity S10: diagnostics need exact text | A table of texts, the ordering rule, the owner prints the same in module units | 4.8 |
 | Parity note: IR dumps not comparable | `--emit-error-effects` in both; gate Z5 | 4.8, 6.4 |
 | Parity note: I11 overstates parity | Reworded to programs in the manifest; the six missing exception programs are named as a target | Invariants, 6.2 |
@@ -1771,7 +1869,7 @@ The language question is separate.
 | Bound 2: nothing owns a stale flag | D4: thunks with entry skip and exit report, the wait count, epilogue checks in both program entries | 3.2, 3.3 |
 | Bound 3, Sem 3: Stage 5 inserts raising calls | D2 makes flushes unable to raise; D6 moves installation to Stage 4. A hook failing at the entry flush is fatal with its message (gate A3) | 2.9, 2.2 |
 | Bound 4, Sem 4: `error_effect` cannot be single-valued | A set, validated against manifest dependencies. After D2 no drain has an effect, and the generator rejects a drain row that reaches the raise | 2.2 |
-| Bound 5: the retain rule contradicts a pinned test | D3. The race fixture calls the plain form today; it is re-pinned to the try form and keeps both outcomes | 2.8, 6.3 |
+| Bound 5: the retain rule contradicts a pinned test | D3 as amended. The race fixture calls the plain form today; it is re-pinned to the try form and keeps both outcomes | 2.8, 6.3 |
 | Bound 6, Sem note 10: native thread invoke loses nested rejection | `native_entry_depth`, held by the helper and by the thread wrapper | 3.5 |
 | Bound 7: module units do not reach the least fixed point | D8: records hold clauses; the owner solves from all-false every build; reuse compares the facts a unit read against that solution | 4.7 |
 | Bound 8: one runtime, two lowerings | As Parity S6 | 2.2 |
@@ -1780,12 +1878,18 @@ The language question is separate.
 | Bound note 11: re-entry by other routes | `callback_capable` is explicit and includes `raise`, `kill`, `fork`, `forkpty`. By-name calls from native sources are outside the contract (Q5) | 4.3, 3.2 |
 | Bound note 12: adapters entered during a pad would abort | Adapters park an ambient error instead of treating it as their failure; the hook guard parks too | 3.1, 2.2 |
 | Bound note 13: runtime-invoked references counted as address-taken | Thunks, and so `R`, come only from references the source wrote. A throwing thread body or hook no longer implies `R` | 3.2 |
-| Bound note 14: deletion and audit lists incomplete; "memory safe" claim | Lists extended (`hosted_platform.py:116`, the destroyed set, the named tests, the step 0 sites). The claim is withdrawn: a missing check is unsafe, which is why facts are re-solved | 5.2, 6.2, 7 step 0, 2.1 |
+| Bound note 14: deletion and audit lists incomplete; "memory safe" claim | Lists extended (`hosted_platform.py:118`, the destroyed set, the named tests). The step 0 audit lists every site. The claim is withdrawn: a missing check is unsafe, which is why facts are re-solved | 5.2, 6.2, 7.1, 2.1 |
 | Sem 1: a slot can hold a borrowed pointer | D5 rule 2: retain into a scratch temporary, then assign | 2.5 |
 | Sem 2: hoisted temporaries uninitialized | D5 rule 1: every slot has an initializer. Staging stays, by declaration position, and the text says why | 2.5 |
 | Sem 5: I4 and the stale-flag claim contradict | D5 rule 3: an owned result goes straight into its slot before the guard. I4 is reworded | 2.5, Invariants |
 | Sem 6: dead handlers not pruned | Handler atoms in the clauses; deletion rule 2 removes a handler nothing reaches; a throw in a dead catch body does not count | 4.4, 4.5 |
-| Sem 7: `H` misses callbacks through foreign code | D3: outside `H` the plain form is used, which is fatal. Safety no longer depends on `H` (I13) | 2.8 |
-| Sem 8: the destructor fact is already true for the compiler | D2 removes the fact. The same concern for `H` is measured at step 0 (Q1) | 2.2, 8 |
+| Sem 7: hook reachability misses callbacks through foreign code | D3 as amended: there is no reachability set. Outside a hook's own body the plain form is used, which is fatal (I13) | 2.8 |
+| Sem 8: the destructor fact is already true for the compiler | D2 removes the fact. Step 0 measured the same concern for the retain rule and the amended rule costs nothing | 2.2, 2.8, 7.1 |
 | Sem note 9: the stage split changes hard rule 1 | D1: Stage 4 places, Stage 5 deletes. No rule changes | 4.2 |
 | Sem note 11: guard-hook cost | The hook guard copies the message only when the flag is set | 2.2 |
+| Step 0: the first retain rule adds 566 may-throw functions to the compiler | D3 amended: the try form only in a `__del__` method and the generated destroy function. Adds none | 2.8, 7.1 |
+| Step 0: `replace_edge(slot, NULL)` counted as a retain | D10: it and `unlink_edge` are releases, with no guard and no try sibling | 2.2, 2.8 |
+| Step 0: interface dispatch unsound under a single `R` | D11: one atom per interface method, fed by every implementation | 4.3, 4.4 |
+| Step 0: the visit callback guarded under `R` | D12: classified clean by the `visit` role | 4.3 |
+| Step 0: the `finally` return slot aliases a branch local without a count | D13: the slot holds its own reference | 2.7, step 9 |
+| Step 0: native adapter state is the largest registration kind | Named as a slot kind; each row keeps its release | 2.5, 7.1 |
