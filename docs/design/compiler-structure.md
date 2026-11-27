@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 89 production Python compiler files and 97
+normative inventory is exactly 89 production Python compiler files and 98
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -241,7 +241,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 97 `.btrc` files: 94
+The self-hosted compiler contains exactly 98 `.btrc` files: 95
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -253,15 +253,18 @@ src/compiler/btrc/
   Compiler.btrc                   # public Compiler application object
 
   cli/
-    Driver.btrc                   # BtrccDriver, command line, paths, output; Unix compile stack
+    Driver.btrc                   # BtrccDriver, command line, paths, output, publication; Unix compile stack
     WindowsMain.btrc              # Windows host composition without Unix SDK scanning
     MacOSMain.btrc                # Native macOS host with SDK-backed artifact hashing
+
+  artifacts/
+    PackageArchive.btrc           # PackageArchivePublisher, PackageArchiveManifest, PackageArtifactRepository
 
   pipeline/
     Stage.btrc                    # public package manifest
     Models.btrc                   # mutable options/results
     ModuleUnits.btrc              # ModuleUnitCompiler: per-group units and reuse
-    Pipeline.btrc                 # CompilerPipeline
+    Pipeline.btrc                 # CompilerPipeline; StdlibArchiveAdapter, PackageArchiveAdapter
 
   syntax/
     Grammar.btrc                  # GrammarInfo, EBNF parser
@@ -680,3 +683,15 @@ The btrc ASDL schema owner and its dump and generation commands
 No test ran them, and the generator no longer reproduced `Node.btrc`'s lazy
 list storage; `tools/compiler_codegen/ast.py` is the one AST generator, and
 `compiler_codegen check` keeps both catalogs byte-identical to it.
+
+Precompiled package archives (`--build-package`, `--package-archive`) add
+`artifacts/PackageArchive.btrc`, the mirror of `artifacts/package_archive.py`
+under the same three class names, taking the inventory to 98. The application
+side mirrors `application/pipeline.py`: `IBtrccPackageArchive` in
+`pipeline/Models.btrc` is the persistence port, and `StdlibArchiveAdapter`
+(archive shaping only; the stdlib archive itself is not ported) and
+`PackageArchiveAdapter` sit beside `CompilerPipeline`. The repository
+publishes through `IArtifactPublisher`, which `BtrccArtifactPublisher` in the
+CLI owner file satisfies with the existing regular-file transaction. The
+process composition root injects the repository, stamped with the compiler
+build identity the module cache already shares between the two compilers.

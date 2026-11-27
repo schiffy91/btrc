@@ -297,6 +297,36 @@ class IROptimizer {
 		self.eliminateDeadTypeDeclarations(module);
 	}
 
+	/* Whether `name` is a unit-numbered private helper that must keep internal
+	 * linkage in an archive (mirrors IROptimizer.is_unit_local_adapter). */
+	class bool isUnitLocalAdapter(string name) {
+		Vector<string> prefixes = ["__btrc_arc_slot_access_", "__btrc_mutex_value_access_", "__btrc_store_", "__btrc_cleanup_take_", "__btrc_lambda_", "__btrc_spawn_wrapper_"];
+		for prefix in prefixes {
+			if (!name.startsWith(prefix)) { continue; }
+			int index = prefix.length;
+			while (index < name.length && name[index] >= '0' && name[index] <= '9') { index = index + 1; }
+			if (index > prefix.length && (index == name.length || name[index] == '_')) { return true; }
+		}
+		return false;
+	}
+
+	/* Drop the definitions left unreachable once archives took their own
+	 * (mirrors IROptimizer.prune_post_archive). Without a program entry every
+	 * external definition stays a root, as in a module unit. The helpers in
+	 * `archiveHelpers` are the archives' to define, so the module keeps none. */
+	public void prunePostArchive(IRModule module, bool moduleUnit, Map<string, bool> archiveHelpers) {
+		self.moduleUnit = moduleUnit;
+		self.eliminateUnreachable(module);
+		self.renumberAdapters(module);
+		self.moduleUnit = false;
+		RuntimeReferenceCollector references = RuntimeReferenceCollector(self.runtimeHelpers);
+		Map<string, bool> requiredHelpers = references.requiredBy(module);
+		for name in archiveHelpers.keys() {
+			if (requiredHelpers.has(name)) { requiredHelpers.remove(name); }
+		}
+		self.runtimeHelpers.materializeInto(module, requiredHelpers, references.requiredHeaders());
+	}
+
 	/* A prototype with no definition in this module survives only while
 	 * live code calls or names it. Mirrors IROptimizer._prune_externs. */
 	private void eliminateDeadExterns(IRModule m) {

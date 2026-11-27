@@ -2,6 +2,8 @@
 
 import Library.System.Concurrency.WorkerPools;
 import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.Core.Data.JSON;
 import Library.Core.Text.Strings;
 
 import ../frontend/Models.btrc;
@@ -17,6 +19,526 @@ import ../frontend/SourceIo.btrc;
 import ../frontend/Timing.btrc;
 import ../analyzer/Reachability.btrc;
 
+/* Shape compiler IR into and out of plain persisted archive values (the
+ * archive-shaping half of StdlibArchiveAdapter in application/pipeline.py;
+ * the stdlib archive's own publication and consumption are not ported). */
+class StdlibArchiveAdapter {
+	private RuntimeHelperCatalog runtimeCatalog;
+
+	public StdlibArchiveAdapter(RuntimeHelperCatalog runtimeCatalog) { self.runtimeCatalog = runtimeCatalog; }
+
+	class Vector<string> helperGroupNames() { return ["try_stack", "cleanup_stack", "arc_runtime", "string_registry"]; }
+
+	/* The mutable runtime state one archive must define exactly once. */
+	class Vector<string> helperGroup(string group) {
+		if (group == "try_stack") { return ["__btrc_tls_state", "__btrc_try_level", "__btrc_trycatch_globals", "__btrc_try_capacity", "__btrc_launder_state"]; }
+		if (group == "cleanup_stack") { return ["__btrc_cleanup_types", "__btrc_cleanup_capacity"]; }
+		if (group == "arc_runtime") { return ["__btrc_arc_lock_state", "__btrc_arc_shutdown_state", "__btrc_arc_snapshot_state", "__btrc_arc_snapshot_gate_state", "__btrc_arc_topology_state", "__btrc_suspect_state", "__btrc_suspect_capacity", "__btrc_arc_reverse_state", "__btrc_cycle_collector_state"]; }
+		return ["__btrc_string_registry", "__btrc_string_registry_lock_state", "__btrc_string_registry_lock", "__btrc_string_registry_hash", "__btrc_string_registry_slot", "__btrc_string_registry_count", "__btrc_string_registry_resize", "__btrc_string_live_count"];
+	}
+
+	/* The entry points consumers reach that state through. */
+	class Vector<string> apiRoots(string group) {
+		if (group == "try_stack") { return ["__btrc_push_try", "__btrc_try_state_cleanup"]; }
+		if (group == "cleanup_stack") { return ["__btrc_register_cleanup", "__btrc_register_direct_cleanup", "__btrc_try_state_cleanup"]; }
+		if (group == "arc_runtime") { return ["__btrc_arc_retain", "__btrc_arc_retain_edge", "__btrc_arc_adopt_edge", "__btrc_arc_unlink_edge", "__btrc_arc_replace_edge", "__btrc_arc_release", "__btrc_arc_release_edge", "__btrc_arc_release_acyclic", "__btrc_arc_destroy_slot", "__btrc_arc_destroy_edge", "__btrc_arc_abandon", "__btrc_arc_invalidate", "__btrc_suspect", "__btrc_collect_cycles", "__btrc_poll_cycles", "__btrc_flush_cycles", "__btrc_arc_thread_state_cleanup", "__btrc_cycle_state_cleanup", "__btrc_mark_destroyed", "__btrc_is_destroyed", "__btrc_arc_topology_begin", "__btrc_arc_topology_complete", "__btrc_arc_topology_cleanup"]; }
+		return ["__btrc_string_retain", "__btrc_string_release", "__btrc_string_live_count"];
+	}
+
+	/* The archive's thread API: one public function per helper. */
+	class Vector<string> archiveApiNames() { return ["__btrc_thread_spawn", "__btrc_thread_join", "__btrc_thread_free"]; }
+
+	/* A JSON array of `names` in code-point order; duplicates stay. */
+	class JSONValue sortedNames(Vector<string> names) {
+		Vector<string> ordered = [];
+		for name in names { ordered.push(name); }
+		ordered.sortBy((string left, string right) => Strings.lessThan(left, right));
+		JSONValue result = JSONValue.makeArray();
+		for name in ordered { result.push(JSONValue.makeString(name)); }
+		return result;
+	}
+
+	private Map<string, bool> nameSet(JSONValue names) {
+		Map<string, bool> result = {};
+		for (int index = 0; index < names.length; index++) { result.put(names.at(index).asString(), true); }
+		return result;
+	}
+
+	/* One identity per macro definition: its name, parameters and replacement. */
+	private string macroKey(string name, bool functionLike, Vector<string> params, string replacement) {
+		string parameters = functionLike ? "(" + Strings.join(params, ",") + ")" : "";
+		return name + "\x1f" + parameters + "\x1f" + replacement;
+	}
+
+	private Map<string, bool> dependencyClosure(Map<string, bool> roots) {
+		Map<string, bool> closed = {};
+		Vector<string> worklist = roots.keys();
+		while (worklist.length > 0) {
+			string name = worklist.get(worklist.length - 1);
+			worklist.remove(worklist.length - 1);
+			if (closed.has(name) || !self.runtimeCatalog.has(name)) { continue; }
+			closed.put(name, true);
+			for dependency in self.runtimeCatalog.dependencies(name) { worklist.push(dependency); }
+		}
+		return closed;
+	}
+
+	/* Close the module's helpers over every runtime group it reaches, so the
+	 * archive owns that group's state and API whole. Returns the helpers the
+	 * archive defines once; a module that reaches no group keeps its helpers
+	 * and defines none. `structuredHeaders` are the headers its IR needs. */
+	public Map<string, bool> completeHelpers(IRModule module, Map<string, bool> structuredHeaders) {
+		Map<string, bool> archiveHelpers = {};
+		Map<string, bool> completed = {};
+		for name in module.runtimeHelperNames { completed.put(name, true); }
+		bool grouped = false;
+		for group in StdlibArchiveAdapter.helperGroupNames() {
+			for name in StdlibArchiveAdapter.helperGroup(group) {
+				if (completed.has(name)) { grouped = true; }
+			}
+		}
+		while (grouped) {
+			Map<string, bool> reachable = self.dependencyClosure(completed);
+			Map<string, bool> required = {};
+			bool active = false;
+			for group in StdlibArchiveAdapter.helperGroupNames() {
+				bool reached = false;
+				for name in StdlibArchiveAdapter.helperGroup(group) {
+					if (reachable.has(name)) { reached = true; }
+				}
+				if (!reached) { continue; }
+				active = true;
+				for name in StdlibArchiveAdapter.helperGroup(group) { required.put(name, true); }
+				for name in StdlibArchiveAdapter.apiRoots(group) { required.put(name, true); }
+			}
+			/* The archive's thread API is part of its public runtime surface
+			 * whenever the ARC runtime ships, even when no module spawns a
+			 * thread itself: consumers link workers against it. */
+			if (active) {
+				for name in StdlibArchiveAdapter.archiveApiNames() { required.put(name, true); }
+			}
+			bool satisfied = true;
+			for name in required.keys() {
+				if (!completed.has(name)) {
+					satisfied = false;
+					completed.put(name, true);
+				}
+			}
+			if (!satisfied) { continue; }
+			for name in required.keys() {
+				if (reachable.has(name)) { archiveHelpers.put(name, true); }
+			}
+			self.runtimeCatalog.materializeInto(module, reachable, structuredHeaders);
+			break;
+		}
+		return archiveHelpers;
+	}
+
+	private string externizeToplevel(string text) {
+		Vector<string> output = [];
+		for line in Strings.split(text, "\n") {
+			if (line.startsWith("static inline ")) { output.push(line.substring(14, line.length - 14)); }
+			else if (line.startsWith("static ")) { output.push(line.substring(7, line.length - 7)); }
+			else { output.push(line); }
+		}
+		return Strings.join(output, "\n");
+	}
+
+	private bool typeOrDirective(string unit) {
+		string head = unit.lstrip();
+		return head.startsWith("typedef") || head.startsWith("#");
+	}
+
+	private bool definesFunction(string unit, string name) {
+		string prototype = RuntimeUnitState.functionDefinitionPrototype(unit);
+		if (prototype.isEmpty()) { return false; }
+		return prototype.replace(" ", "").replace("\t", "").replace("\n", "").replace("\r", "").contains(name + "(");
+	}
+
+	/* A helper the archive does not define stays in the header, its functions
+	 * `static inline` so an unused one draws no warning. */
+	public string inlineToplevelFunctions(string source) {
+		Vector<string> output = [];
+		for unit in RuntimeUnitState.splitToplevelUnits(source) {
+			if (RuntimeUnitState.functionDefinitionPrototype(unit).isEmpty()) {
+				output.push(unit);
+				continue;
+			}
+			Vector<string> lines = Strings.split(unit, "\n");
+			for (int index = 0; index < lines.length; index++) {
+				string line = lines.get(index);
+				if (line.startsWith("static inline ")) { break; }
+				int brace = line.find("{", 0);
+				string signature = brace < 0 ? line : line.substring(0, brace);
+				if (line.startsWith("static ") && signature.contains("(") && !signature.contains("=")) {
+					lines.set(index, "static inline " + line.substring(7, line.length - 7));
+					break;
+				}
+			}
+			output.push(Strings.join(lines, "\n"));
+		}
+		return Strings.join(output, "\n");
+	}
+
+	/* The header text of a helper the archive defines: its types and
+	 * directives, a prototype per function and an `extern` per object. */
+	public string deriveSharedDeclarations(string source) {
+		Vector<string> output = [];
+		for unit in RuntimeUnitState.splitToplevelUnits(source) {
+			if (self.typeOrDirective(unit)) {
+				output.push(unit);
+				continue;
+			}
+			string prototype = RuntimeUnitState.functionDefinitionPrototype(unit);
+			if (!prototype.isEmpty()) {
+				output.push(self.externizeToplevel(prototype));
+				continue;
+			}
+			string declaration = self.externizeToplevel(unit).rstrip();
+			while (declaration.endsWith(";")) { declaration = declaration.substring(0, declaration.length - 1); }
+			int initializer = declaration.find("=", 0);
+			if (initializer >= 0) { declaration = declaration.substring(0, initializer).rstrip(); }
+			output.push("extern " + declaration + ";");
+		}
+		return Strings.join(output, "\n");
+	}
+
+	public string deriveSharedImplementation(string source) {
+		Vector<string> output = [];
+		for unit in RuntimeUnitState.splitToplevelUnits(source) {
+			if (!unit.lstrip().startsWith("typedef")) { output.push(self.externizeToplevel(unit)); }
+		}
+		return Strings.join(output, "\n");
+	}
+
+	/* An API helper exports the one function it is named for; the rest of
+	 * its text stays private to the archive. */
+	public string deriveArchiveApiDeclarations(string source, string publicName) {
+		Vector<string> output = [];
+		for unit in RuntimeUnitState.splitToplevelUnits(source) {
+			if (self.typeOrDirective(unit)) { output.push(unit); }
+			else if (self.definesFunction(unit, publicName)) { output.push(self.externizeToplevel(RuntimeUnitState.functionDefinitionPrototype(unit))); }
+		}
+		return Strings.join(output, "\n");
+	}
+
+	public string deriveArchiveApiImplementation(string source, string publicName) {
+		Vector<string> output = [];
+		for unit in RuntimeUnitState.splitToplevelUnits(source) {
+			if (unit.lstrip().startsWith("typedef")) { continue; }
+			output.push(self.definesFunction(unit, publicName) ? self.externizeToplevel(unit) : unit);
+		}
+		return Strings.join(output, "\n");
+	}
+
+	/* What the archive provides, by name: the manifest fields a consumer
+	 * partitions its own module against. */
+	public JSONValue metadata(IRModule module, Vector<string> sharedHelpers) {
+		Map<string, bool> types = {};
+		for entry in module.enumDefs {
+			if (!entry.name.isEmpty()) { types.put(entry.name, true); }
+			else {
+				for value in entry.values { types.put(value.name, true); }
+			}
+		}
+		for entry in module.structForwards { types.put(entry.name, true); }
+		for entry in module.functionPointerTypedefs { types.put(entry.name, true); }
+		for entry in module.structDefs { types.put(entry.name, true); }
+		for entry in module.typedefDefs { types.put(entry.name, true); }
+		for entry in module.taggedUnionDefs { types.put(entry.name, true); }
+		Vector<string> functions = [];
+		for definition in module.functions {
+			if (!definition.isStatic) { functions.push(definition.name); }
+		}
+		Vector<string> functionDeclarations = [];
+		for declaration in module.functionDecls {
+			if (!declaration.isStatic) { functionDeclarations.push(declaration.name); }
+		}
+		JSONValue macros = JSONValue.makeArray();
+		for declaration in module.preprocessorDecls {
+			if (declaration.kind != IR_PREPROCESSOR_MACRO) { continue; }
+			JSONValue macro = JSONValue.makeObject();
+			macro.set("name", JSONValue.makeString(declaration.name));
+			if (declaration.functionLike) {
+				JSONValue params = JSONValue.makeArray();
+				for param in declaration.params { params.push(JSONValue.makeString(param)); }
+				macro.set("params", params);
+			} else { macro.set("params", JSONValue.makeNull()); }
+			macro.set("replacement", JSONValue.makeString(declaration.replacement));
+			macros.push(macro);
+		}
+		Vector<string> globals = [];
+		for declaration in module.globalDecls { globals.push(declaration.name); }
+		JSONValue result = JSONValue.makeObject();
+		result.set("types", StdlibArchiveAdapter.sortedNames(types.keys()));
+		result.set("functions", StdlibArchiveAdapter.sortedNames(functions));
+		result.set("function_declarations", StdlibArchiveAdapter.sortedNames(functionDeclarations));
+		result.set("macros", macros);
+		result.set("helpers", StdlibArchiveAdapter.sortedNames(module.runtimeHelperNames));
+		result.set("global_decl_names", StdlibArchiveAdapter.sortedNames(globals));
+		result.set("shared_helpers", StdlibArchiveAdapter.sortedNames(sharedHelpers));
+		return result;
+	}
+
+	/* Take out of `module` everything the archive in `manifest` provides and
+	 * include the archive's header instead: at `includeIndex`, or before the
+	 * module's first include when that is negative. Returns the index after
+	 * the include. */
+	public int partition(IRModule module, JSONValue manifest, string headerInclude, int includeIndex) {
+		Map<string, bool> types = self.nameSet(manifest.get("types"));
+		Map<string, bool> functions = self.nameSet(manifest.get("functions"));
+		Map<string, bool> functionDeclarations = self.nameSet(manifest.get("function_declarations"));
+		Map<string, bool> globals = self.nameSet(manifest.get("global_decl_names"));
+		Map<string, bool> helpers = self.nameSet(manifest.get("helpers"));
+		for name in self.nameSet(manifest.get("shared_helpers")).keys() { helpers.put(name, true); }
+		Map<string, bool> macros = {};
+		JSONValue macroRecords = manifest.get("macros");
+		for (int index = 0; index < macroRecords.length; index++) {
+			JSONValue record = macroRecords.at(index);
+			Vector<string> params = [];
+			JSONValue recorded = record.get("params");
+			for (int param = 0; param < recorded.length; param++) { params.push(recorded.at(param).asString()); }
+			macros.put(self.macroKey(record.get("name").asString(), recorded.isArray(), params, record.get("replacement").asString()), true);
+		}
+
+		Vector<IREnumDef> enumDefs = [];
+		for entry in module.enumDefs {
+			bool provided = types.has(entry.name);
+			if (entry.name.isEmpty()) {
+				provided = entry.values.length > 0;
+				for value in entry.values {
+					if (!types.has(value.name)) { provided = false; }
+				}
+			}
+			if (!provided) { enumDefs.push(entry); }
+		}
+		module.enumDefs = enumDefs;
+		Vector<IRTypedefDef> typedefDefs = [];
+		for entry in module.typedefDefs {
+			if (!types.has(entry.name)) { typedefDefs.push(entry); }
+		}
+		module.typedefDefs = typedefDefs;
+		Vector<IRTaggedUnionDef> taggedUnionDefs = [];
+		for entry in module.taggedUnionDefs {
+			if (!types.has(entry.name)) { taggedUnionDefs.push(entry); }
+		}
+		module.taggedUnionDefs = taggedUnionDefs;
+		Vector<IRStructDef> structDefs = [];
+		for entry in module.structDefs {
+			if (!types.has(entry.name)) { structDefs.push(entry); }
+		}
+		module.structDefs = structDefs;
+		Vector<IRFunction> definitions = [];
+		for entry in module.functions {
+			if (!functions.has(entry.name)) { definitions.push(entry); }
+		}
+		module.functions = definitions;
+		Vector<IRStructForward> structForwards = [];
+		for entry in module.structForwards {
+			if (!types.has(entry.name)) { structForwards.push(entry); }
+		}
+		module.structForwards = structForwards;
+		Vector<IRFunctionPointerTypedef> functionPointerTypedefs = [];
+		for entry in module.functionPointerTypedefs {
+			if (!types.has(entry.name)) { functionPointerTypedefs.push(entry); }
+		}
+		module.functionPointerTypedefs = functionPointerTypedefs;
+		Vector<IRFunctionDecl> functionDecls = [];
+		for entry in module.functionDecls {
+			if (!types.has(entry.name) && !functions.has(entry.name) && !functionDeclarations.has(entry.name)) { functionDecls.push(entry); }
+		}
+		module.functionDecls = functionDecls;
+		Vector<IRGlobalDecl> globalDecls = [];
+		for entry in module.globalDecls {
+			if (!globals.has(entry.name)) { globalDecls.push(entry); }
+		}
+		module.globalDecls = globalDecls;
+		Vector<string> helperSources = [];
+		Vector<string> helperNames = [];
+		for (int index = 0; index < module.helpers.length; index++) {
+			string name = module.runtimeHelperNames.get(index);
+			if (helpers.has(name)) { continue; }
+			helperSources.push(module.helpers.get(index));
+			helperNames.push(name);
+		}
+		module.helpers = helperSources;
+		module.runtimeHelperNames = helperNames;
+
+		Vector<IRPreprocessorDecl> kept = [];
+		for declaration in module.preprocessorDecls {
+			if (declaration.kind == IR_PREPROCESSOR_MACRO && macros.has(self.macroKey(declaration.name, declaration.functionLike, declaration.params, declaration.replacement))) { continue; }
+			kept.push(declaration);
+		}
+		int insertAt = kept.length;
+		if (includeIndex >= 0) {
+			if (includeIndex < insertAt) { insertAt = includeIndex; }
+		} else {
+			for (int index = kept.length - 1; index >= 0; index--) {
+				if (kept.get(index).kind == IR_PREPROCESSOR_INCLUDE) { insertAt = index; }
+			}
+		}
+		Vector<IRPreprocessorDecl> preprocessorDecls = [];
+		for (int index = 0; index < kept.length; index++) {
+			if (index == insertAt) { preprocessorDecls.push(IRPreprocessorDecl.include(headerInclude, false)); }
+			preprocessorDecls.push(kept.get(index));
+		}
+		if (insertAt == kept.length) { preprocessorDecls.push(IRPreprocessorDecl.include(headerInclude, false)); }
+		module.preprocessorDecls = preprocessorDecls;
+		return insertAt + 1;
+	}
+}
+
+/* Adapt compiler IR to and from persisted user-package archive payloads
+ * (mirrors PackageArchiveAdapter in application/pipeline.py). A failure is
+ * thrown as its message. */
+class PackageArchiveAdapter {
+	private IBtrccPackageArchive? repository;
+	private StdlibArchiveAdapter stdlibAdapter;
+	private RuntimeHelperCatalog runtimeCatalog;
+
+	public PackageArchiveAdapter(IBtrccPackageArchive? repository, RuntimeHelperCatalog runtimeCatalog) {
+		self.repository = repository;
+		self.stdlibAdapter = StdlibArchiveAdapter(runtimeCatalog);
+		self.runtimeCatalog = runtimeCatalog;
+	}
+
+	/* The configured persistence port; an unconfigured compiler has none. */
+	private IBtrccPackageArchive configured() {
+		IBtrccPackageArchive? repository = self.repository;
+		if (repository == null) { throw "package archive persistence is not configured"; }
+		return repository;
+	}
+
+	/* Give the module an archive's linkage and runtime: every definition
+	 * but a unit-numbered adapter is exported, and the runtime helpers are
+	 * closed over the groups the archive defines. Appends each helper's
+	 * header text to `declarations` in module order and returns the helpers
+	 * the archive defines, in that order. */
+	private Vector<string> transformModule(IRModule module, Vector<string> declarations) {
+		for definition in module.functions {
+			if (definition.name == "main") { throw "package archive cannot define 'main'; exclude executable entrypoints from package.exports"; }
+		}
+		RuntimeReferenceCollector references = RuntimeReferenceCollector(self.runtimeCatalog);
+		references.requiredBy(module);
+		Map<string, bool> archiveHelpers = self.stdlibAdapter.completeHelpers(module, references.requiredHeaders());
+		Map<string, bool> exports = {};
+		for definition in module.functions {
+			if (definition.archiveExport || !IROptimizer.isUnitLocalAdapter(definition.name)) { exports.put(definition.name, true); }
+		}
+		for definition in module.functions {
+			if (definition.isStatic && exports.has(definition.name)) { definition.isStatic = false; }
+		}
+		for declaration in module.functionDecls {
+			if (declaration.isStatic && exports.has(declaration.name)) { declaration.isStatic = false; }
+		}
+		for declaration in module.globalDecls {
+			if (declaration.isStatic && !declaration.isExtern) { declaration.isStatic = false; }
+		}
+
+		Vector<string> shared = [];
+		for (int index = 0; index < module.helpers.length; index++) {
+			string name = module.runtimeHelperNames.get(index);
+			string source = module.helpers.get(index);
+			if (!archiveHelpers.has(name)) {
+				declarations.push(self.stdlibAdapter.inlineToplevelFunctions(source));
+				continue;
+			}
+			if (StdlibArchiveAdapter.archiveApiNames().contains(name)) {
+				declarations.push(self.stdlibAdapter.deriveArchiveApiDeclarations(source, name));
+				module.helpers.set(index, self.stdlibAdapter.deriveArchiveApiImplementation(source, name));
+			} else {
+				declarations.push(self.stdlibAdapter.deriveSharedDeclarations(source));
+				module.helpers.set(index, self.stdlibAdapter.deriveSharedImplementation(source));
+			}
+			shared.push(name);
+		}
+		return shared;
+	}
+
+	/* Transform, emit, and publish one precompiled user-package archive. */
+	public JSONValue publish(string outDir, string packageName, string packageRoot, Vector<string> exports, Map<string, string> sourceEntries, IRModule module, FeNativeLinkPlan nativePlan, string target) {
+		Vector<string> declarations = [];
+		Vector<string> shared = self.transformModule(module, declarations);
+		string headerName = packageName + ".h";
+		string header = CEmitter().emitHeader(module, declarations, "BTRC_PKG_" + packageName.toUpper() + "_H", true, true);
+		Vector<string> sharedSources = [];
+		for (int index = 0; index < module.helpers.length; index++) {
+			if (shared.contains(module.runtimeHelperNames.get(index))) { sharedSources.push(module.helpers.get(index)); }
+		}
+		string implementation = CEmitter().emitImpl(module, headerName, sharedSources, true);
+		string linkPlanJson = nativePlan.canonicalJson();
+		Map<string, bool> nativeUnits = {};
+		JSONValue units = JSONValue.parse(linkPlanJson).get("units");
+		for (int index = 0; index < units.length; index++) { nativeUnits.put(FeCanonicalPath.absolute(units.at(index).get("path").asString()), true); }
+		Vector<string> kernels = [];
+		for kernel in module.gpuKernels { kernels.push(kernel.name); }
+		Vector<string> generatedUnits = [];
+		for unit in nativePlan.generatedUnits { generatedUnits.push(unit.name); }
+		JSONValue metadata = self.stdlibAdapter.metadata(module, shared);
+		metadata.set("exports", StdlibArchiveAdapter.sortedNames(exports));
+		metadata.set("gpu_kernels", StdlibArchiveAdapter.sortedNames(kernels));
+		metadata.set("native_units", StdlibArchiveAdapter.sortedNames(nativeUnits.keys()));
+		metadata.set("generated_units", StdlibArchiveAdapter.sortedNames(generatedUnits));
+		return self.configured().publish(outDir, packageName, packageRoot, sourceEntries, header, implementation, linkPlanJson, metadata, target);
+	}
+
+	/* A program declaration may share a name with an archive's only when it
+	 * is the archive's own source or lives in the archive's package. */
+	private void rejectUserOverrides(Vector<string> declaredNames, Vector<string> declaredFiles, JSONValue manifest) {
+		Map<string, bool> provided = {};
+		for field in ["types", "functions", "global_decl_names"] {
+			JSONValue names = manifest.get(field);
+			for (int index = 0; index < names.length; index++) { provided.put(names.at(index).asString(), true); }
+		}
+		string packageRoot = FeCanonicalPath.absolute(manifest.get("package_root").asString());
+		Map<string, bool> archiveSources = {};
+		JSONValue sources = manifest.get("source_files");
+		for (int index = 0; index < sources.length; index++) { archiveSources.put(FeCanonicalPath.absolute(sources.at(index).asString()), true); }
+		Map<string, bool> conflicts = {};
+		for (int index = 0; index < declaredNames.length; index++) {
+			string name = declaredNames.get(index);
+			if (!provided.has(name)) { continue; }
+			string file = declaredFiles.get(index);
+			if (!file.isEmpty()) {
+				string canonical = FeCanonicalPath.absolute(file);
+				if (archiveSources.has(canonical) || canonical == packageRoot || canonical.startsWith(packageRoot + Platform.pathSeparator())) { continue; }
+			}
+			conflicts.put(name, true);
+		}
+		if (conflicts.length == 0) { return; }
+		Vector<string> ordered = conflicts.keys();
+		ordered.sortBy((string left, string right) => Strings.lessThan(left, right));
+		string names = Strings.join(ordered, ", ");
+		string packageName = manifest.get("package").asString();
+		throw f"program overrides archive-provided '{packageName}' declarations ({names}); compile without --package-archive or rename the conflicting symbols";
+	}
+
+	/* Partition `module` against one verified precompiled package archive.
+	 * `declaredNames` and `declaredFiles` name the program's own declarations
+	 * and the file each came from. The archive's helpers join
+	 * `archiveHelpers`; returns where the next archive's include goes. */
+	public int consume(IRModule module, Vector<string> declaredNames, Vector<string> declaredFiles, string archiveDir, string target, int includeIndex, Map<string, bool> archiveHelpers) {
+		JSONValue manifest = self.configured().load(archiveDir, target);
+		self.rejectUserOverrides(declaredNames, declaredFiles, manifest);
+		int nextIndex = self.stdlibAdapter.partition(module, manifest, manifest.get("header_name").asString(), includeIndex);
+		for field in ["helpers", "shared_helpers"] {
+			JSONValue names = manifest.get(field);
+			for (int index = 0; index < names.length; index++) { archiveHelpers.put(names.at(index).asString(), true); }
+		}
+		JSONValue archived = manifest.get("gpu_kernels");
+		if (archived.length > 0) {
+			Map<string, bool> archivedKernels = {};
+			for (int index = 0; index < archived.length; index++) { archivedKernels.put(archived.at(index).asString(), true); }
+			Vector<IRGpuKernel> kernels = [];
+			for kernel in module.gpuKernels {
+				if (!archivedKernels.has(kernel.name)) { kernels.push(kernel); }
+			}
+			module.gpuKernels = kernels;
+		}
+		return nextIndex;
+	}
+}
+
 class CompilerPipeline {
 	private GrammarInfo grammar;
 	private FeStdlibRepository stdlib;
@@ -26,6 +548,9 @@ class CompilerPipeline {
 	private FeNativeHeaderReader nativeHeaderReader;
 	private FeDirectiveCache? directiveCache;
 	private IBtrccArtifactCache? moduleUnitStore = null;
+	private IBtrccPackageArchive? packageArchive = null;
+	/* The package the next compileResolved publishes instead of emitting C. */
+	private BtrccPackageBuild? pendingPackage = null;
 	/* The last resolve's native bindings, read and digested but not imported. */
 	private FeNativeDeclarationImporter? pendingNatives = null;
 	private IWorkerPoolFactory? workerPools = null;
@@ -47,6 +572,9 @@ class CompilerPipeline {
 
 	/* Where module-unit records persist between builds; null disables reuse. */
 	public void setModuleUnitStore(IBtrccArtifactCache? store) { self.moduleUnitStore = store; }
+
+	/* Where package archives persist; null leaves the workflow unconfigured. */
+	public void setPackageArchive(IBtrccPackageArchive? repository) { self.packageArchive = repository; }
 
 	/* Starts module-unit worker processes; null lowers every group here. */
 	public void setWorkerPools(IWorkerPoolFactory? pools) { self.workerPools = pools; }
@@ -126,6 +654,129 @@ class CompilerPipeline {
 
 	public BtrccCompilationResult compile(string source, string sourcePath, BtrccOptions options) { return self.compileResolved(self.resolve(source, sourcePath, options), options); }
 
+	/* Every module file of a package that names no exports: the .btrc files
+	 * under src/ (or the root), skipping hidden names, nested packages and
+	 * the paths in `excluded`. */
+	private Vector<string> discoverPackageModules(string packageRoot, Map<string, bool> excluded) {
+		string sourceRoot = PathTools.join(packageRoot, "src");
+		Vector<string> pending = [FileSystem.isDir(sourceRoot) ? sourceRoot : packageRoot];
+		Vector<string> discovered = [];
+		FeSourceDirectoryScanner scanner = FeSourceDirectoryScanner();
+		while (pending.length > 0) {
+			string current = pending.get(pending.length - 1);
+			pending.remove(pending.length - 1);
+			Vector<string> children = [];
+			Vector<string> files = [];
+			scanner.partition(current, children, files, [".btrc"], true);
+			for child in children {
+				if (!PathTools.basename(child).startsWith(".") && !FileSystem.isFile(PathTools.join(child, "btrc.toml"))) { pending.push(child); }
+			}
+			for file in files {
+				if (PathTools.basename(file).startsWith(".")) { continue; }
+				string canonical = FeCanonicalPath.absolute(file);
+				if (!excluded.has(canonical)) { discovered.push(canonical); }
+			}
+		}
+		discovered.sortBy((string left, string right) => Strings.lessThan(left, right));
+		return discovered;
+	}
+
+	/* Compile and publish one BTRC package into a linkable archive (mirrors
+	 * CompilationPipeline.build_package_archive). A successful result's output
+	 * is the completion message. */
+	public BtrccCompilationResult buildPackageArchive(string packageDir, string outDir, string target) {
+		FeCanonicalPath.reset();
+		string packageRoot = PathTools.absolute(packageDir);
+		string manifestPath = PathTools.join(packageRoot, "btrc.toml");
+		if (!FileSystem.isFile(manifestPath)) { return self.failure(f"error: package directory '{packageDir}' does not contain btrc.toml"); }
+		FeParsedPackageManifest manifest = FePackageManifestParser(self.sourceFiles.readRequired(manifestPath), manifestPath, packageRoot).parse();
+		Vector<string> exportPaths = manifest.exportedModules;
+		if (!manifest.restrictedExports) {
+			Map<string, bool> auxiliary = {};
+			for item in manifest.nativeDeclarations {
+				if (item.auxiliary != null) { auxiliary.put(FeCanonicalPath.absolute(item.value), true); }
+			}
+			exportPaths = self.discoverPackageModules(packageRoot, auxiliary);
+		}
+		if (exportPaths.length == 0) { return self.failure(f"error: package '{manifest.name}' exports no modules"); }
+
+		string prefix = packageRoot.endsWith(Platform.pathSeparator()) ? packageRoot : packageRoot + Platform.pathSeparator();
+		Vector<string> exports = [];
+		Vector<string> entryLines = [];
+		for path in exportPaths {
+			if (!path.startsWith(prefix)) { return self.failure(f"error: package '{manifest.name}' module '{path}' is outside its package root"); }
+			string relative = path.substring(prefix.length, path.length - prefix.length).replace(Platform.pathSeparator(), "/");
+			entryLines.push("import \"./" + relative + "\";");
+			string module = relative.startsWith("src/") ? relative.substring(4, relative.length - 4) : relative;
+			if (module.endsWith(".btrc")) { module = module.substring(0, module.length - 5); }
+			exports.push(module.replace("/", "."));
+		}
+		string entrySource = Strings.join(entryLines, "\n") + "\n";
+		string entryPath = PathTools.join(packageRoot, ".btrc_package_entry.btrc");
+		BtrccOptions options = BtrccOptions();
+		options.includeStdlib = false;
+		options.strictImports = true;
+		options.useCache = false;
+		options.runDce = false;
+		options.target = target;
+		var input = self.resolve(entrySource, entryPath, options);
+		self.pendingPackage = BtrccPackageBuild(outDir, manifest.name, packageRoot, manifestPath, exports);
+		return self.compileResolved(input, options);
+	}
+
+	/* The package's archive in place of emitted C: the sources that reached
+	 * the compile are digested and the adapter publishes the module. */
+	private BtrccCompilationResult publishPackageArchive(BtrccPackageBuild build, IRModule module, FeResolvedSource resolved, FeResolvedPackages packages, RuntimeHelperCatalog runtimeHelpers) {
+		Map<string, bool> paths = {};
+		paths.put(build.manifestPath, true);
+		string previous = "";
+		for line in resolved.userLines {
+			if (line.sourceFile == previous) { continue; }
+			previous = line.sourceFile;
+			if (!previous.isEmpty()) { paths.put(previous, true); }
+		}
+		Map<string, string> sourceEntries = {};
+		for path in paths.keys() {
+			if (!FileSystem.isFile(path)) { continue; }
+			string canonical = FeCanonicalPath.absolute(path);
+			if (!sourceEntries.has(canonical)) { sourceEntries.put(canonical, self.sourceFiles.digestRequired(canonical)); }
+		}
+		try {
+			PackageArchiveAdapter(self.packageArchive, runtimeHelpers).publish(build.outDir, build.packageName, build.packageRoot, build.exports, sourceEntries, module, packages.linkPlan, packages.linkPlan.target.label());
+		} catch (string error) {
+			return self.failure("error: " + error);
+		}
+		return BtrccCompilationResult(true, f"Built package archive '{build.packageName}' → {build.outDir}", "", "");
+	}
+
+	/* --package-archive: partition the module against each verified archive in
+	 * order, then drop what only archive-owned code reached. Returns "" or
+	 * the archive failure. */
+	private string consumePackageArchives(IRModule module, Vector<Node> sourceDeclarations, FeResolvedSource resolved, BtrccOptions options, IROptimizer optimizer, RuntimeHelperCatalog runtimeHelpers, string target) {
+		Vector<string> declaredNames = [];
+		Vector<string> declaredFiles = [];
+		for declaration in sourceDeclarations {
+			if (declaration.name == null || declaration.name.isEmpty() || self.hostedAbi.compilerStdlibNode(declaration)) { continue; }
+			int userLine = declaration.line - resolved.stdlibLineCount;
+			declaredNames.push(declaration.name);
+			declaredFiles.push(userLine > 0 && userLine <= resolved.userLines.length ? resolved.userLines.get(userLine - 1).sourceFile : "");
+		}
+		PackageArchiveAdapter adapter = PackageArchiveAdapter(self.packageArchive, runtimeHelpers);
+		Map<string, bool> archiveHelpers = {};
+		try {
+			int includeIndex = -1;
+			for archiveDir in options.packageArchives { includeIndex = adapter.consume(module, declaredNames, declaredFiles, archiveDir, target, includeIndex, archiveHelpers); }
+		} catch (string error) {
+			return error;
+		}
+		bool hasEntry = false;
+		for definition in module.functions {
+			if (definition.name == "main" || definition.name == "btrc_main") { hasEntry = true; }
+		}
+		optimizer.prunePostArchive(module, !(options.runDce && hasEntry), archiveHelpers);
+		return "";
+	}
+
 	public BtrccResolvedCompilation resolve(string source, string sourcePath, BtrccOptions options) {
 		/* Canonical paths are memoized for one compile: a process that compiles
 		 * repeatedly must not answer from a tree that has changed since. */
@@ -159,6 +810,12 @@ class CompilerPipeline {
 		}
 		var packages = input.packages;
 		string sourcePath = input.sourcePath;
+		BtrccPackageBuild? packageBuild = self.pendingPackage;
+		self.pendingPackage = null;
+		/* A program linked against archives keeps every archive-owned
+		 * definition until the archives take their own, so nothing is pruned
+		 * before the partition and the module is one whole program. */
+		bool usesArchive = options.packageArchives.length > 0;
 
 		/* Every later stage reports at combined positions; the diagnostic
 		 * owner maps them back to their own files. */
@@ -230,15 +887,15 @@ class CompilerPipeline {
 		ValidationRecords? records = null;
 		IBtrccArtifactCache? store = self.moduleUnitStore;
 		ModuleUnitInterfaces? interfaces = null;
-		if (options.moduleUnits && !options.unitsPrefix.isEmpty() && resolved.strictImports) {
+		if (options.moduleUnits && !options.unitsPrefix.isEmpty() && !usesArchive && resolved.strictImports) {
 			interfaces = ModuleUnitInterfaces(program, sourceDeclarations, resolved, options, store, input.nativeIdentity, packages.linkPlan.target.label());
 		}
-		if (options.moduleUnits && !options.unitsPrefix.isEmpty() && options.useCache && store != null && resolved.strictImports) {
+		if (options.moduleUnits && !options.unitsPrefix.isEmpty() && !usesArchive && options.useCache && store != null && resolved.strictImports) {
 			records = ValidationRecords(program, sourceDeclarations, resolved, options, store, input.nativeIdentity, packages.linkPlan.target.label(), interfaces);
 			analyzer.configureValidationRecords(records);
 			BtrccPhaseTimer.mark("a-records");
 		}
-		if (options.runDce && !options.stdlibStrict) { analyzer.configureStdlibBodies(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
+		if (options.runDce && !options.stdlibStrict && !usesArchive) { analyzer.configureStdlibBodies(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
 		Analyzed analyzed = analyzer.analyze(program, self.hostedAbi);
 		BtrccPhaseTimer.mark("analyze");
 		if (records != null) {
@@ -246,7 +903,7 @@ class CompilerPipeline {
 			BtrccPhaseTimer.mark(f"a-records-stored(replayed={records.replayed},journaled={records.journaled})");
 			BtrccPhaseTimer.mark(f"a-instances(replayed={records.instancesReplayed})");
 		}
-		if (options.moduleUnits && !options.unitsPrefix.isEmpty()) {
+		if (options.moduleUnits && !options.unitsPrefix.isEmpty() && !usesArchive) {
 			if (!resolved.strictImports) { return self.failure("error: module units require strict imports"); }
 			Map<string, bool>? stdlibKeys = options.runDce ? StdlibReachability.classify(program.declarations(), self.hostedAbi) : null;
 			ModuleUnitProgram unitProgram = ModuleUnitProgram(program, analyzed, analyzer, self.hostedAbi, runtimeHelpers, resolved, sourcePath, stdlibKeys, packages.linkPlan.target.label());
@@ -293,7 +950,7 @@ class CompilerPipeline {
 		}
 
 		IRLowerer lowerer = IRLowerer(analyzed, self.hostedAbi, analyzer.declarationRegistry(), analyzer.operatorSemantics(), analyzer.expressionTypes(), analyzer.gpuSemantics(), analyzer.managedValueSemantics(), analyzer.cycleSemantics(), runtimeHelpers, sourcePath, resolved.stdlibLineCount, resolved.userLines);
-		if (options.runDce) { lowerer.setStdlibKeys(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
+		if (options.runDce && !usesArchive) { lowerer.setStdlibKeys(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
 		lowerer.setNativeDefines(packages.linkPlan.preprocessorDefinitions());
 		lowerer.setDebug(options.debug);
 		IRModule module = lowerer.lower(program);
@@ -346,10 +1003,12 @@ class CompilerPipeline {
 		BtrccPhaseTimer.mark("setjmp-analysis");
 		SetjmpSafetyPlanner setjmpSafety = SetjmpSafetyPlanner(setjmpEffects, self.hostedAbi);
 		IROptimizer optimizer = IROptimizer(setjmpSafety, runtimeHelpers);
-		optimizer.optimize(module, options.runDce);
-		/* The surviving code may name only hosted names its row declares. */
+		if (usesArchive) { optimizer.optimize(module, false); }
+		else { optimizer.optimize(module, options.runDce); }
+		/* The surviving code may name only hosted names its row declares. An
+		 * archive build is checked after the partition instead. */
 		string target = packages.linkPlan.target.label();
-		string unavailable = IROptimizer.unavailableHostedDiagnostic(optimizer.unavailableHostedReferences(module, self.hostedAbi.platformUnavailableNames(target)), target);
+		string unavailable = usesArchive ? "" : IROptimizer.unavailableHostedDiagnostic(optimizer.unavailableHostedReferences(module, self.hostedAbi.platformUnavailableNames(target)), target);
 		BtrccPhaseTimer.mark("optimize");
 		if (!unavailable.isEmpty()) {
 			/* As below: the graphs stay alive until the process exits. */
@@ -370,12 +1029,39 @@ class CompilerPipeline {
 			keep lowerer;
 			return self.irDump(module, analyzed, resolved, input, packages);
 		}
+		if (usesArchive) {
+			string archiveFailure = self.consumePackageArchives(module, sourceDeclarations, resolved, options, optimizer, runtimeHelpers, target);
+			if (archiveFailure.isEmpty()) { archiveFailure = IROptimizer.unavailableHostedDiagnostic(optimizer.unavailableHostedReferences(module, self.hostedAbi.platformUnavailableNames(target)), target); }
+			BtrccPhaseTimer.mark("archive");
+			if (!archiveFailure.isEmpty()) {
+				/* As below: the graphs stay alive until the process exits. */
+				keep program;
+				keep resolved;
+				keep analyzer;
+				keep analyzed;
+				keep lowerer;
+				keep module;
+				return self.failure("error: " + archiveFailure);
+			}
+		}
 		packages.linkPlan.retainedRuntimeHelpers = module.runtimeHelperNames;
 		CEmitter emitter = CEmitter();
 		for name in module.nativeUnits.keys() {
 			IRModule unit = module.nativeUnits.get(name);
 			if ((unit.language != "objective-c" && unit.language != "c++") || unit.nativeUnits.length > 0) { throw "native adapter must be a standalone Objective-C or C++ unit"; }
 			packages.linkPlan.generatedUnits.push(FeNativeGeneratedUnit(name, unit.language, unit.language == "c++" ? "c++17" : "c11", unit.language == "c++" ? "raii" : "arc", CEmitter().emit(unit)));
+		}
+		if (packageBuild != null) {
+			BtrccCompilationResult published = self.publishPackageArchive(packageBuild, module, resolved, packages, runtimeHelpers);
+			/* As below: the graphs stay alive until the process exits. */
+			keep program;
+			keep resolved;
+			keep analyzer;
+			keep analyzed;
+			keep lowerer;
+			keep module;
+			BtrccPhaseTimer.print();
+			return published;
 		}
 		Vector<string> units = [];
 		string emitted = "";

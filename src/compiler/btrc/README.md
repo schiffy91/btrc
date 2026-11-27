@@ -20,7 +20,7 @@ orchestration, and `pipeline/Pipeline.btrc` owns ordered compilation.
 `BtrccOptions` defaults to strict imports before any of those owners can observe
 it.
 
-The destination contains exactly 97 `.btrc` files: 94 compiler/generated files
+The destination contains exactly 98 `.btrc` files: 95 compiler/generated files
 and three stage-inspection tool files. `Compiler.btrc` and
 `BtrccMain.btrc` are the only `.btrc` files at this package root.
 

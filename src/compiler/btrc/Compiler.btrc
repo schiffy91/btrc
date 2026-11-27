@@ -16,9 +16,10 @@ class Compiler {
 	private string stdlibDirectory;
 	private FeSourceFileReader sourceFiles;
 
-	public Compiler(GrammarInfo grammar, string stdlibDirectory, FeSourceFileReader sourceFiles, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, IBtrccArtifactCache? cache = null, FeDirectiveCache? directiveCache = null, IWorkerPoolFactory? workerPools = null) {
+	public Compiler(GrammarInfo grammar, string stdlibDirectory, FeSourceFileReader sourceFiles, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, IBtrccArtifactCache? cache = null, FeDirectiveCache? directiveCache = null, IWorkerPoolFactory? workerPools = null, IBtrccPackageArchive? packageArchive = null) {
 		self.pipeline = CompilerPipeline(grammar, stdlibDirectory, sourceFiles, nativeHeaderReader, directiveCache);
 		self.pipeline.setModuleUnitStore(cache);
+		self.pipeline.setPackageArchive(packageArchive);
 		self.pipeline.setWorkerPools(workerPools);
 		self.cache = cache;
 		self.grammar = grammar;
@@ -42,9 +43,14 @@ class Compiler {
 		return digest.finish();
 	}
 
+	/* Compile the package in `packageDirectory` into the archive directory
+	 * `outputDirectory` for one canonical target label. */
+	public BtrccCompilationResult buildPackageArchive(string packageDirectory, string outputDirectory, string target) { return self.pipeline.buildPackageArchive(packageDirectory, outputDirectory, target); }
+
 	public BtrccCompilationResult compile(string source, string sourcePath, BtrccOptions options) {
 		var cache = self.cache;
-		if (cache == null || !options.useCache) { return self.pipeline.compile(source, sourcePath, options); }
+		/* A stored generation does not know the archives a compile links. */
+		if (cache == null || !options.useCache || options.packageArchives.length > 0) { return self.pipeline.compile(source, sourcePath, options); }
 		var input = self.pipeline.resolve(source, sourcePath, options);
 		if (input.nativeIdentity.isEmpty()) { return self.pipeline.compileResolved(input, options); }
 		string identity = self.artifactIdentity(source, input, options);

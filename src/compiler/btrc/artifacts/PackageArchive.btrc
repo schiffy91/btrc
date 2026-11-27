@@ -1,0 +1,323 @@
+/* Persist, authenticate, and publish precompiled user-package archive payloads
+ * (mirrors src/compiler/python/artifacts/package_archive.py). A failure is
+ * thrown as its message: the text the reference raises in PackageArchiveError. */
+
+import Library.Core.Data.JSON;
+import Library.Core.Text.Strings;
+import Library.Crypto.Hash.SHA256;
+import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.IO;
+
+import ../generated/hosted_abi/Tables.btrc;
+import ../pipeline/Models.btrc;
+
+/* Transactional publication boundary of this package (ArtifactPublisher in
+ * artifacts/publication.py): regular-file payloads replace their
+ * destinations in order, and the last one, the validator, commits them. */
+interface IArtifactPublisher {
+	void publish(string name, Vector<string> destinations, Vector<string> contents, Vector<int> modes);
+	bool publicationInProgress(string directory, string name);
+}
+
+/* Own staging and atomic publication of one precompiled package archive generation. */
+class PackageArchivePublisher {
+	private IArtifactPublisher publication;
+
+	public PackageArchivePublisher(IArtifactPublisher publication) { self.publication = publication; }
+
+	class string publicationName(string packageName) { return "btrc-pkg-" + packageName; }
+
+	/* A copy whose objects list their keys in code-point order at every depth. */
+	private JSONValue sorted(JSONValue value) {
+		if (value.isArray()) {
+			JSONValue items = JSONValue.makeArray();
+			for (int index = 0; index < value.length; index++) { items.push(self.sorted(value.at(index))); }
+			return items;
+		}
+		if (!value.isObject()) { return value; }
+		Vector<string> keys = value.keys();
+		keys.sortBy((string left, string right) => Strings.lessThan(left, right));
+		JSONValue fields = JSONValue.makeObject();
+		for key in keys { fields.set(key, self.sorted(value.get(key))); }
+		return fields;
+	}
+
+	/* Publish payload files first and their authenticated manifest last. */
+	public void publish(string outputDir, string packageName, string headerName, string header, string implName, string impl, string linkPlanName, string linkPlanJson, string manifestName, JSONValue manifest) {
+		if (FileSystem.mkdirp(outputDir) != 0 || !FileSystem.isDir(outputDir)) { throw f"cannot create package archive directory '{outputDir}'"; }
+		string encodedManifest = self.sorted(manifest).stringify();
+		Vector<string> destinations = [PathTools.join(outputDir, headerName), PathTools.join(outputDir, implName), PathTools.join(outputDir, linkPlanName), PathTools.join(outputDir, manifestName)];
+		Vector<string> contents = [header, impl, linkPlanJson, encodedManifest];
+		Vector<int> modes = [0o644, 0o644, 0o644, 0o644];
+		self.publication.publish(PackageArchivePublisher.publicationName(packageName), destinations, contents, modes);
+	}
+
+	public bool publicationInProgress(string outputDir, string packageName) { return self.publication.publicationInProgress(outputDir, PackageArchivePublisher.publicationName(packageName)); }
+}
+
+/* Own precompiled package archive manifest schema, loading, and integrity checks. */
+class PackageArchiveManifest {
+	private PackageArchivePublisher publisher;
+	/* The compiler build identity stamped into, and required of, an archive. */
+	private string toolchain;
+
+	public PackageArchiveManifest(PackageArchivePublisher publisher, string toolchain) {
+		self.publisher = publisher;
+		self.toolchain = toolchain;
+	}
+
+	class int schema() { return 1; }
+
+	class long long maxBytes() { return 16777216LL; }
+
+	class long long maxArtifactBytes() { return 536870912LL; }
+
+	class Vector<string> listFields() { return ["exports", "function_declarations", "functions", "generated_units", "global_decl_names", "gpu_kernels", "helpers", "native_units", "shared_helpers", "source_files", "types"]; }
+
+	class Vector<string> fields() {
+		Vector<string> names = ["artifacts", "header_name", "impl_name", "link_plan_name", "macros", "package", "package_root", "package_source", "schema", "target", "target_spec", "toolchain"];
+		names.extend(PackageArchiveManifest.listFields());
+		return names;
+	}
+
+	/* The header, implementation, link plan and manifest names, in that order. */
+	class Vector<string> artifactNames(string packageName) { return [packageName + ".h", packageName + ".c", packageName + ".link.json", packageName + ".manifest"]; }
+
+	/* One digest over every source path and its content digest, in path order. */
+	class string sourceHash(Map<string, string> sourceEntries) {
+		Vector<string> paths = sourceEntries.keys();
+		paths.sortBy((string left, string right) => Strings.lessThan(left, right));
+		SHA256 digest = SHA256();
+		Bytes separator = Bytes.zeros(1);
+		for path in paths {
+			digest.appendText(path);
+			digest.appendBytes(separator);
+			digest.appendText(sourceEntries.get(path));
+			digest.appendBytes(separator);
+		}
+		return digest.finish();
+	}
+
+	public string discoverManifestPath(string archiveDir) {
+		if (!FileSystem.isDir(archiveDir)) { throw f"package archive directory '{archiveDir}' does not exist"; }
+		Vector<string> manifests = [];
+		DirectoryStream stream = Directory(archiveDir).stream();
+		if (!stream.ok()) { throw f"cannot list package archive directory '{archiveDir}'"; }
+		while (stream.next()) {
+			string name = stream.name();
+			if (name.endsWith(".manifest") && !name.startsWith(".") && FileSystem.isFile(PathTools.join(archiveDir, name))) { manifests.push(name); }
+		}
+		if (!stream.close()) { throw f"cannot list package archive directory '{archiveDir}'"; }
+		manifests.sortBy((string left, string right) => Strings.lessThan(left, right));
+		if (manifests.length == 0) { throw f"package archive directory '{archiveDir}' has no .manifest file; generate one with --build-package"; }
+		if (manifests.length > 1) {
+			string names = Strings.join(manifests, ", ");
+			throw f"package archive directory '{archiveDir}' contains multiple manifests: {names}";
+		}
+		return PathTools.join(archiveDir, manifests.get(0));
+	}
+
+	private bool validSha256(JSONValue value) {
+		if (!value.isString()) { return false; }
+		string text = value.asString();
+		if (text.length != 64) { return false; }
+		for (int index = 0; index < 64; index++) {
+			char letter = text[index];
+			if (!(letter >= '0' && letter <= '9') && !(letter >= 'a' && letter <= 'f')) { return false; }
+		}
+		return true;
+	}
+
+	private bool validCIdentifier(JSONValue value) {
+		if (!value.isString()) { return false; }
+		string text = value.asString();
+		if (text.isEmpty()) { return false; }
+		for (int index = 0; index < text.length; index++) {
+			char letter = text[index];
+			bool alphabetic = (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') || letter == '_';
+			if (!alphabetic && !(index > 0 && letter >= '0' && letter <= '9')) { return false; }
+		}
+		return true;
+	}
+
+	private bool validMacro(JSONValue macro) {
+		if (!macro.isObject() || macro.length != 3 || !macro.has("name") || !macro.has("params") || !macro.has("replacement")) { return false; }
+		if (!self.validCIdentifier(macro.get("name")) || !macro.get("replacement").isString()) { return false; }
+		JSONValue params = macro.get("params");
+		if (!params.isNull()) {
+			if (params.isError() || !params.isArray()) { return false; }
+			Map<string, bool> seen = {};
+			for (int index = 0; index < params.length; index++) {
+				JSONValue param = params.at(index);
+				if (!self.validCIdentifier(param) || seen.has(param.asString())) { return false; }
+				seen.put(param.asString(), true);
+			}
+		}
+		string replacement = macro.get("replacement").asString();
+		return !replacement.contains("\n") && !replacement.contains("\r");
+	}
+
+	private bool stringList(JSONValue value) {
+		if (!value.isArray()) { return false; }
+		for (int index = 0; index < value.length; index++) {
+			if (!value.at(index).isString()) { return false; }
+		}
+		return true;
+	}
+
+	public bool valid(JSONValue manifest) {
+		Vector<string> fields = PackageArchiveManifest.fields();
+		if (!manifest.isObject() || manifest.length != fields.length) { return false; }
+		for field in fields {
+			if (!manifest.has(field)) { return false; }
+		}
+		if (!manifest.get("schema").isInt() || manifest.get("schema").asInt() != PackageArchiveManifest.schema()) { return false; }
+		if (!self.validCIdentifier(manifest.get("package"))) { return false; }
+		if (!manifest.get("package_root").isString() || manifest.get("package_root").asString().isEmpty()) { return false; }
+		if (!self.validSha256(manifest.get("package_source"))) { return false; }
+		if (!manifest.get("target").isString() || manifest.get("target").asString().isEmpty()) { return false; }
+		if (!self.validSha256(manifest.get("target_spec")) || !manifest.get("toolchain").isString()) { return false; }
+		if (!manifest.get("header_name").isString() || !manifest.get("impl_name").isString() || !manifest.get("link_plan_name").isString()) { return false; }
+		JSONValue macros = manifest.get("macros");
+		if (!macros.isArray()) { return false; }
+		for (int index = 0; index < macros.length; index++) {
+			if (!self.validMacro(macros.at(index))) { return false; }
+		}
+		for field in PackageArchiveManifest.listFields() {
+			if (!self.stringList(manifest.get(field))) { return false; }
+		}
+		JSONValue artifacts = manifest.get("artifacts");
+		if (!artifacts.isObject()) { return false; }
+		Map<string, bool> expected = {};
+		expected.put(manifest.get("header_name").asString(), true);
+		expected.put(manifest.get("impl_name").asString(), true);
+		expected.put(manifest.get("link_plan_name").asString(), true);
+		if (artifacts.length != expected.length) { return false; }
+		for name in artifacts.keys() {
+			if (!expected.has(name) || !self.validSha256(artifacts.get(name))) { return false; }
+		}
+		return true;
+	}
+
+	/* The bounded strict JSON in one regular file; an error value for anything else. */
+	private JSONValue readJson(string path) {
+		RegularFileSnapshotOpen opened = RegularFileSnapshot.open(PathTools.absolute(path), PackageArchiveManifest.maxBytes());
+		if (!opened.ok()) { return JSONValue.makeError(); }
+		RegularFileSnapshot file = opened.value();
+		var content = file.readExactAt(0LL, (int)file.size());
+		bool closed = file.close().ok();
+		if (!closed || !content.ok() || !content.value().isNulFreeUtf8()) { return JSONValue.makeError(); }
+		return JSONValue.parse(content.value().toString());
+	}
+
+	/* The SHA-256 of one stable regular file within the artifact size limit,
+	 * or "" for a file that is not one. */
+	private string artifactHash(string path, bool allowEmpty) {
+		if (!FileSystem.isFile(path)) { return ""; }
+		RegularFileSnapshotOpen opened = RegularFileSnapshot.open(PathTools.absolute(path), PackageArchiveManifest.maxArtifactBytes());
+		if (!opened.ok()) { return ""; }
+		RegularFileSnapshot file = opened.value();
+		string result = "";
+		if (allowEmpty || file.size() > 0LL) {
+			SHA256 digest = SHA256();
+			long long offset = 0LL;
+			bool complete = true;
+			while (offset < file.size()) {
+				int count = file.size() - offset > 65536LL ? 65536 : (int)(file.size() - offset);
+				var part = file.readExactAt(offset, count);
+				if (!part.ok()) {
+					complete = false;
+					break;
+				}
+				digest.appendBytes(part.value());
+				offset = offset + (long long)count;
+			}
+			string finished = digest.finish();
+			if (complete) { result = finished; }
+		}
+		if (!file.close().ok()) { return ""; }
+		return result;
+	}
+
+	/* Load and authenticate one precompiled package archive against toolchain,
+	 * target, and artifact digests. */
+	public JSONValue load(string archiveDir, string target) {
+		string manifestPath = self.discoverManifestPath(archiveDir);
+		JSONValue manifest = self.readJson(manifestPath);
+		if (!self.valid(manifest)) { throw f"package archive in '{archiveDir}' has an invalid or unsupported manifest; regenerate it with --build-package"; }
+		string packageName = manifest.get("package").asString();
+		if (self.publisher.publicationInProgress(archiveDir, packageName)) { throw f"package archive '{packageName}' in '{archiveDir}' is being updated; retry after publication completes"; }
+		string stamped = manifest.get("toolchain").asString();
+		if (stamped != self.toolchain) {
+			string shown = stamped.isEmpty() ? "unstamped" : stamped;
+			throw f"package archive '{packageName}' in '{archiveDir}' was built by a different compiler version (archive: {shown}, current: {self.toolchain}); regenerate it with --build-package";
+		}
+		string builtFor = manifest.get("target").asString();
+		if (builtFor != target) { throw f"prebuilt package archive '{packageName}' was built for {builtFor}; regenerate it for {target}"; }
+		if (manifest.get("target_spec").asString() != GeneratedHostedAbiData().targetSpecFingerprint) { throw f"prebuilt package archive '{packageName}' was built for {target} under another targets.toml; regenerate it for {target}"; }
+		JSONValue artifacts = manifest.get("artifacts");
+		for artifactName in artifacts.keys() {
+			string artifactPath = PathTools.join(archiveDir, artifactName);
+			if (!FileSystem.exists(artifactPath)) { throw f"package archive '{packageName}' in '{archiveDir}' is incomplete: missing {artifactName}; regenerate it with --build-package"; }
+			string actualHash = self.artifactHash(artifactPath, false);
+			if (actualHash.isEmpty()) { throw f"package archive '{packageName}' in '{archiveDir}' has an invalid {artifactName}; regenerate it with --build-package"; }
+			if (actualHash != artifacts.get(artifactName).asString()) { throw f"package archive '{packageName}' in '{archiveDir}' has a modified {artifactName}; regenerate it with --build-package"; }
+		}
+		Map<string, string> sourceEntries = {};
+		JSONValue sources = manifest.get("source_files");
+		for (int index = 0; index < sources.length; index++) {
+			string sourcePath = sources.at(index).asString();
+			if (!FileSystem.exists(sourcePath)) { throw f"package archive '{packageName}' in '{archiveDir}' is stale: missing source {sourcePath}; regenerate it with --build-package"; }
+			string sourceDigest = self.artifactHash(sourcePath, true);
+			if (sourceDigest.isEmpty()) { throw f"package archive '{packageName}' in '{archiveDir}' is stale: unreadable source {sourcePath}; regenerate it with --build-package"; }
+			sourceEntries.put(sourcePath, sourceDigest);
+		}
+		if (PackageArchiveManifest.sourceHash(sourceEntries) != manifest.get("package_source").asString()) { throw f"package archive '{packageName}' in '{archiveDir}' is stale (package sources changed); regenerate it with --build-package"; }
+		return manifest;
+	}
+}
+
+/* Own precompiled user-package archive serialization and publication. */
+class PackageArtifactRepository implements IBtrccPackageArchive {
+	private PackageArchivePublisher publisher;
+	private string toolchain;
+	private PackageArchiveManifest manifest;
+
+	public PackageArtifactRepository(IArtifactPublisher publication, string toolchain) {
+		self.publisher = PackageArchivePublisher(publication);
+		self.toolchain = toolchain;
+		self.manifest = PackageArchiveManifest(self.publisher, toolchain);
+	}
+
+	public JSONValue publish(string outDir, string packageName, string packageRoot, Map<string, string> sourceEntries, string header, string implementation, string linkPlanJson, JSONValue metadata, string target) {
+		Vector<string> names = PackageArchiveManifest.artifactNames(packageName);
+		JSONValue record = JSONValue.makeObject();
+		for key in metadata.keys() { record.set(key, metadata.get(key)); }
+		JSONValue artifacts = JSONValue.makeObject();
+		artifacts.set(names.get(0), JSONValue.makeString(SHA256.digest(header)));
+		artifacts.set(names.get(1), JSONValue.makeString(SHA256.digest(implementation)));
+		artifacts.set(names.get(2), JSONValue.makeString(SHA256.digest(linkPlanJson)));
+		record.set("artifacts", artifacts);
+		record.set("header_name", JSONValue.makeString(names.get(0)));
+		record.set("impl_name", JSONValue.makeString(names.get(1)));
+		record.set("link_plan_name", JSONValue.makeString(names.get(2)));
+		record.set("package", JSONValue.makeString(packageName));
+		record.set("package_root", JSONValue.makeString(PathTools.absolute(packageRoot)));
+		record.set("package_source", JSONValue.makeString(PackageArchiveManifest.sourceHash(sourceEntries)));
+		record.set("schema", JSONValue.makeInt(PackageArchiveManifest.schema()));
+		Vector<string> sourcePaths = sourceEntries.keys();
+		sourcePaths.sortBy((string left, string right) => Strings.lessThan(left, right));
+		JSONValue sourceFiles = JSONValue.makeArray();
+		for path in sourcePaths { sourceFiles.push(JSONValue.makeString(path)); }
+		record.set("source_files", sourceFiles);
+		record.set("target", JSONValue.makeString(target));
+		record.set("target_spec", JSONValue.makeString(GeneratedHostedAbiData().targetSpecFingerprint));
+		record.set("toolchain", JSONValue.makeString(self.toolchain));
+		if (!self.manifest.valid(record)) { throw f"application supplied invalid package archive metadata for '{packageName}'"; }
+		self.publisher.publish(outDir, packageName, names.get(0), header, names.get(1), implementation, names.get(2), linkPlanJson, names.get(3), record);
+		return record;
+	}
+
+	public JSONValue load(string archiveDir, string target) { return self.manifest.load(archiveDir, target); }
+}
