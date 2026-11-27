@@ -177,6 +177,11 @@ A skipped test looks the same as a passing one. The skip gate
 (`.github/ci/expected-skips/`) classifies every skip, and a skip is coverage
 the run did not get.
 
+Every hosted job gates its run. No job carries `continue-on-error`, and
+`.github/ci/tiers.toml` has no report-only rows. A lane that needs a
+self-hosted runner is written up as open in `docs/compiler/devex-and-ci.md`
+until the runner exists.
+
 The harness caches the self-hosted compiler under
 `build/test-btrcc/<fingerprint>/`. Any change to a compiler source, a stdlib
 module the compiler imports, a spec or a runtime asset rebuilds it, so batch

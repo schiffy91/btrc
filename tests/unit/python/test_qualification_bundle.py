@@ -169,6 +169,8 @@ def test_the_main_tier_is_the_full_matrix_and_extended_and_release_contain_it() 
         "linux-gui",
         "linux-gui-coverage",
         "linux-e40",
+        "gpu-spirv",
+        "gpu-vulkan",
     ]
     assert list(_rows(ci, "tests")) == [
         "unit",
@@ -196,7 +198,7 @@ def test_the_main_tier_is_the_full_matrix_and_extended_and_release_contain_it() 
         f"wayland-{frontend}-{variant}" for frontend in ("python", "selfhost") for variant in ("plain", "sanitized")
     ]
     macos = manifest.plan("macos.yml", "main")
-    assert macos["jobs"] == ["native-bundle", "tests", "native-gui", "native-gui-coverage", "macos-e40"]
+    assert macos["jobs"] == ["native-bundle", "tests", "native-gui", "native-gui-coverage", "macos-e40", "gpu-metal"]
     assert list(_rows(macos, "macos-e40")) == [
         f"macos-{frontend}-{variant}" for frontend in ("reference", "selfhost") for variant in ("plain", "sanitized")
     ]
@@ -515,6 +517,8 @@ def test_expected_reports_name_every_artifact_a_tier_leaves() -> None:
     # Five shards and four C11 rows, each row's artifact holding its two cells' reports.
     assert len([name for name in expected["ci.yml/tests"] if name.startswith("skip-report-")]) == 9
     assert len([name for name in expected["macos.yml/tests"] if name.startswith("skip-report-")]) == 9
+    for workflow, lane in (("ci", "gpu-spirv"), ("ci", "gpu-vulkan"), ("macos", "gpu-metal")):
+        assert expected[f"{workflow}.yml/{lane}"] == [f"skip-report-{workflow}-{lane}"]
     assert expected["windows.yml/windows"] == ["skip-report-windows-windows"]
     assert expected["windows.yml/bootstrap"] == ["skip-report-windows-bootstrap"]
     with pytest.raises(TierManifestError, match="no scheduled tier"):
@@ -529,7 +533,7 @@ def test_the_tiers_command_prints_one_line_of_json(tmp_path: Path, capsys: pytes
     assert code == 0 and out.count("\n") == 1
     assert json.loads(out) == _manifest().plan("ci.yml", "pr", ["tests/corpus/strings/Foo.btrc"])
     assert tiers_main([]) == 0
-    assert "ci.yml main: 8 job(s), 16 matrix row(s)" in capsys.readouterr().out
+    assert "ci.yml main: 10 job(s), 16 matrix row(s)" in capsys.readouterr().out
     assert tiers_main(["--workflow", "ci.yml"]) == 2
     assert tiers_main(["--workflow", "ci.yml", "--tier", "nightly"]) == 2
 
@@ -563,12 +567,10 @@ def test_unit_gui_delegation_follows_required_platform_coverage(workflow, tier, 
     "damage",
     [
         "missing-partition",
-        "optional-partition",
         "wrong-count",
         "duplicate-index",
         "wrong-cell",
         "missing-coverage",
-        "optional-coverage",
         "wrong-session",
     ],
 )
@@ -584,9 +586,7 @@ def test_unit_keeps_gui_when_the_required_wayland_plan_is_incomplete(damage):
                 row["session"] = "x11"
                 row["cell"] = f"x11-{row['index']}"
             elif row["index"] == "0":
-                if damage == "optional-partition":
-                    row["report_only"] = "true"
-                elif damage == "wrong-count":
+                if damage == "wrong-count":
                     row["count"] = "3"
                 elif damage == "duplicate-index":
                     row["index"] = "1"
@@ -595,8 +595,6 @@ def test_unit_keeps_gui_when_the_required_wayland_plan_is_incomplete(damage):
         if shard.job == "ci.yml/linux-gui-coverage" and row["session"] == "wayland":
             if damage == "missing-coverage":
                 continue
-            if damage == "optional-coverage":
-                row["report_only"] = "true"
         shards.append(replace(shard, row=row))
     plan = replace(manifest, shards=tuple(shards)).plan("ci.yml", "main")
     assert _rows(plan, "tests")["unit"]["unit_gui_delegated"] == "0"
@@ -609,9 +607,71 @@ def test_manifest_cannot_force_unit_gui_delegation():
         TierManifest.from_mapping(data)
 
 
+@pytest.mark.parametrize("value", ["true", "false"])
+def test_no_row_can_be_report_only(value):
+    """Every planned row gates its job, so an optional partition or union cannot exist to be delegated to."""
+
+    data = _minimal()
+    data["shards"][0]["report_only"] = value
+    with pytest.raises(TierManifestError, match="every row gates; there is no report_only"):
+        TierManifest.from_mapping(data)
+    assert all("report_only" not in shard.row for shard in _manifest().shards)
+
+
+def _lane_manifest(root: Path, tests: list[str]) -> TierManifest:
+    lane = {"workflow": "ci.yml", "job": "gpu-lane", "tiers": ["main"], "tests": tests, "reports": ["skip-report"]}
+    data = _minimal()
+    data["jobs"].append(lane)
+    return TierManifest.from_mapping(data, root)
+
+
+def test_a_jobs_tests_globs_select_its_files_in_the_checkout(tmp_path: Path) -> None:
+    suite = tmp_path / "tests" / "unit" / "python"
+    (suite / "__pycache__").mkdir(parents=True)
+    for name in ("test_gpu_spirv_types.py", "test_gpu_spirv.py", "test_gpu_vulkan_device.py", "gpu_spirv_fixtures.py"):
+        (suite / name).write_text("")
+    (suite / "__pycache__" / "test_gpu_spirv_cached.py").write_text("")
+    (tmp_path / "tests" / "unit" / "python" / "deep").mkdir()
+    (suite / "deep" / "test_gpu_spirv_nested.py").write_text("")
+    manifest = _lane_manifest(tmp_path, ["tests/unit/python/test_gpu_spirv*.py"])
+    lane = manifest.job("ci.yml", "gpu-lane")
+    assert lane.tests == ("tests/unit/python/test_gpu_spirv*.py",)
+    # `*` stays inside one directory, and the list is sorted: the same command on every run.
+    assert manifest.test_files(lane) == [
+        "tests/unit/python/test_gpu_spirv.py",
+        "tests/unit/python/test_gpu_spirv_types.py",
+    ]
+    excluding = _lane_manifest(tmp_path, ["tests/unit/python/test_gpu_*.py", "!tests/unit/python/test_gpu_vulkan*.py"])
+    assert manifest.test_files(lane) == excluding.test_files(excluding.job("ci.yml", "gpu-lane"))
+    # A lane whose files have not landed selects nothing; the workflow contract lists that allowance.
+    empty = _lane_manifest(tmp_path, ["tests/unit/python/test_gpu_metal*.py"])
+    assert empty.test_files(empty.job("ci.yml", "gpu-lane")) == []
+    # The selection does not change what a tier plans.
+    assert "gpu-lane" in empty.plan("ci.yml", "main")["jobs"]
+    with pytest.raises(TierManifestError, match=r"ci\.yml/tests names no tests"):
+        manifest.test_files(manifest.job("ci.yml", "tests"))
+    with pytest.raises(TierManifestError, match=r"no job 'absent' of ci\.yml"):
+        manifest.job("ci.yml", "absent")
+
+
+@pytest.mark.parametrize(
+    ("tests", "message"),
+    [
+        (["src/compiler/python/test_x.py"], "each glob names files under tests/"),
+        (["tests/unit/python/test_x.py", "!src/x.py"], "each glob names files under tests/"),
+        (["!tests/unit/python/test_x.py"], "starts with a glob that selects"),
+        (["tests/unit/python/test_[ab].py"], "only \\*, \\*\\* and a leading !"),
+        (["tests/a.py", "tests/a.py"], "repeats an entry"),
+    ],
+)
+def test_a_jobs_tests_globs_are_checked(tests: list[str], message: str) -> None:
+    with pytest.raises(TierManifestError, match=message):
+        _lane_manifest(REPO, tests)
+
+
 @pytest.mark.parametrize(
     "damage",
-    ["missing-partition", "optional-partition", "wrong-count", "duplicate-index", "wrong-cell", "missing-coverage"],
+    ["missing-partition", "wrong-count", "duplicate-index", "wrong-cell", "missing-coverage"],
 )
 def test_unit_keeps_gui_when_the_required_macos_plan_is_incomplete(damage):
     manifest = _manifest()
@@ -621,9 +681,7 @@ def test_unit_keeps_gui_when_the_required_macos_plan_is_incomplete(damage):
         if shard.job == "macos.yml/native-gui" and row["index"] == "0":
             if damage == "missing-partition":
                 continue
-            if damage == "optional-partition":
-                row["report_only"] = "true"
-            elif damage == "wrong-count":
+            if damage == "wrong-count":
                 row["count"] = "3"
             elif damage == "duplicate-index":
                 row["index"] = "1"

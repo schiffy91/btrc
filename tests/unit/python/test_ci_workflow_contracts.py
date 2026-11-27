@@ -949,7 +949,11 @@ def _selects_a_tracked_file(pattern: str) -> bool:
 # Selectors that legitimately match no tracked file, each with its reason. A
 # selector outside this table that matches nothing names content that moved or
 # was deleted, and silently stops selecting its lane.
-UNMATCHED_SELECTORS: dict[str, str] = {}
+UNMATCHED_SELECTORS: dict[str, str] = {
+    "tests/unit/python/test_gpu_spirv*.py": "the SPIR-V emitter's tests are being written; gpu-spirv runs them once they exist",
+    "tests/unit/python/test_gpu_vulkan*.py": "the Vulkan backend's tests are being written; gpu-vulkan runs them once they exist",
+    "tests/unit/python/test_gpu_metal*.py": "the Metal backend's tests are being written; gpu-metal runs them once they exist",
+}
 
 
 def _tier_selectors() -> dict[str, list[str]]:
@@ -963,7 +967,7 @@ def _tier_selectors() -> dict[str, list[str]]:
         for pattern in patterns:
             selectors.setdefault(pattern, []).append(f"paths.{name}")
     for job in TIERS.jobs:
-        for pattern in job.condition.changed_paths:
+        for pattern in (*job.condition.changed_paths, *job.tests):
             selectors.setdefault(pattern, []).append(job.reference)
     for shard in TIERS.shards:
         for pattern in shard.condition.changed_paths:
@@ -1913,8 +1917,8 @@ def test_the_ios_corpus_runs_in_the_simulator_job_through_both_compilers() -> No
         "--executor ios-simulator --executor-option device_class=iphone "
         "--executor-option diagnostics=build/target-corpus/diagnostics --output build/target-corpus/run"
     )
-    # The corpus reports only until its failures are triaged; the job itself does not continue-on-error.
-    assert run["continue-on-error"] == "true"
+    # The corpus gates: a program that fails on the simulator fails the step, and the step the job.
+    assert "continue-on-error" not in run
     assert "continue-on-error" not in job
     summary = steps["Publish the corpus counts"]
     assert summary["if"] == "always()" and '>> "$GITHUB_STEP_SUMMARY"' in summary["run"]
@@ -1981,19 +1985,18 @@ def test_the_windows_corpus_lane_builds_on_linux_and_runs_each_row_natively() ->
             "label": "windows-x86_64",
             "runner": "windows-latest",
             "python": "x64",
-            "report_only": "true",
         },
         {
             "target": "windows-arm64",
             "label": "windows-aarch64",
             "runner": "windows-11-arm",
             "python": "arm64",
-            "report_only": "true",
         },
     ]
     assert run["needs"] == ["scope", "target-corpus-build"]
     assert run["runs-on"] == "${{ matrix.runner }}"
-    assert run["continue-on-error"] == "${{ matrix.report_only == 'true' }}"
+    # Each row gates the run: a program that fails on its row fails the row's job.
+    assert "continue-on-error" not in run
     # The bundle pins each program's deadline; admission refuses another value.
     assert build["env"]["BTRC_TEST_RUN_TIMEOUT"] == run["env"]["BTRC_TEST_RUN_TIMEOUT"]
     setup = next(step for step in run["steps"] if str(step.get("uses", "")).startswith("actions/setup-python@"))
@@ -2084,7 +2087,6 @@ def test_the_android_corpus_lane_builds_on_linux_and_runs_on_a_kvm_emulator() ->
             "label": "android-x86_64",
             "api": api,
             "runner": "ubuntu-latest",
-            "report_only": "true",
         }
         for api in ("29", "36")
     ]
@@ -2092,7 +2094,8 @@ def test_the_android_corpus_lane_builds_on_linux_and_runs_on_a_kvm_emulator() ->
     assert run["runs-on"] == "${{ matrix.runner }}"
     assert run["strategy"]["matrix"] == _plan_matrix("target-corpus")
     assert run["strategy"]["fail-fast"] == "false"
-    assert run["continue-on-error"] == "${{ matrix.report_only == 'true' }}"
+    # Each row gates the run: a program that fails on its row fails the row's job.
+    assert "continue-on-error" not in run
     # The bundle pins each program's deadline; admission refuses another value.
     assert build["env"]["BTRC_TEST_RUN_TIMEOUT"] == run["env"]["BTRC_TEST_RUN_TIMEOUT"]
     assert compile_only["env"]["BTRC_TEST_RUN_TIMEOUT"] == run["env"]["BTRC_TEST_RUN_TIMEOUT"]
@@ -2258,7 +2261,7 @@ def test_windows_daemon_corpus_runs_both_frontends_with_build_receipts() -> None
 
 
 def test_the_linux_gui_shard_runs_each_session_and_keeps_its_evidence() -> None:
-    """CL-UIA-11: the GUI and audio suites under X11 on every push, and under report-only Wayland nightly."""
+    """CL-UIA-11: the GUI and audio suites under native Wayland, gating every tier that runs them."""
 
     job = _parsed("ci.yml")["jobs"]["linux-gui"]
     assert job["name"] == "linux-gui (${{ matrix.cell }})"
@@ -2272,11 +2275,10 @@ def test_the_linux_gui_shard_runs_each_session_and_keeps_its_evidence() -> None:
             "session": "wayland",
             "index": str(index),
             "count": "4",
-            "report_only": "false",
         }
         for index in range(4)
     ]
-    assert job["continue-on-error"] == "${{ matrix.report_only == 'true' }}"
+    assert "continue-on-error" not in job
     gating = [row for row in rows if row["session"] == "wayland"]
     assert TIERS.plan("ci.yml", "main")["matrix"]["linux-gui"]["include"] == gating
     for tier in ("extended", "release", "native-gui"):
@@ -2434,7 +2436,7 @@ def test_reader_post_evidence_preserves_admitted_closure_when_query_fails(tmp_pa
 def test_linux_e40_has_serial_cells_and_complete_artifacts() -> None:
     job = _parsed("ci.yml")["jobs"]["linux-e40"]
     assert job["name"] == "linux-e40 (${{ matrix.cell }})"
-    assert job["continue-on-error"] == "${{ matrix.report_only == 'true' }}"
+    assert "continue-on-error" not in job
     assert job["timeout-minutes"] == "90"
     rows = [shard.row for shard in TIERS.shards if shard.job == "ci.yml/linux-e40"]
     expected = {
@@ -2443,7 +2445,6 @@ def test_linux_e40_has_serial_cells_and_complete_artifacts() -> None:
         for variant in ("plain", "sanitized")
     }
     assert len(rows) == 4
-    assert all(row["report_only"] == "false" for row in rows)
     assert {(row["session"], row["frontend"], row["variant"], row["cell"]) for row in rows} == expected
     gating = [row for row in rows if row["session"] == "wayland"]
     assert TIERS.plan("ci.yml", "main")["matrix"]["linux-e40"]["include"] == gating
@@ -2704,9 +2705,9 @@ def test_linux_gui_union_is_required_for_wayland() -> None:
     job = _parsed("ci.yml")["jobs"]["linux-gui-coverage"]
     assert job["needs"] == ["scope", "linux-gui"]
     assert "always()" in job["if"]
-    assert job["continue-on-error"] == "${{ matrix.report_only == 'true' }}"
+    assert "continue-on-error" not in job
     rows = [shard.row for shard in TIERS.shards if shard.job == "ci.yml/linux-gui-coverage"]
-    assert rows == [{"session": "wayland", "report_only": "false"}]
+    assert rows == [{"session": "wayland"}]
     producer = _parsed("ci.yml")["jobs"]["linux-gui"]
     proof = next(step for step in producer["steps"] if step.get("name") == "Retain the exact partition proof")
     assert proof["with"]["name"] == "gui-partition-ci-linux-gui-${{ matrix.cell }}"
@@ -2906,6 +2907,132 @@ def test_linux_gui_retains_controller_journals_when_the_job_is_cancelled() -> No
     assert "build/linux-gui/${{ matrix.cell }}/*.jsonl" in upload["with"]["path"].splitlines()
 
 
+# ------------------------------------------------------------ blocking CI
+
+# The steps that may fail without failing their job, and why. Each opens
+# evidence a container wrote to the runner so the uploads after it can read it;
+# the step that decides the job has already run.
+QUIET_STEPS = {
+    ("ci.yml", "unit-diagnostic", "Open diagnostic artifacts to the runner"): "permissions for the upload after it",
+    ("ci.yml", "linux-gui", "Open the session evidence to the runner"): "permissions for the uploads after it",
+    ("ci.yml", "linux-e40", "Open qualification evidence to the runner"): "permissions for the uploads after it",
+}
+
+
+def test_every_planned_job_gates_and_only_evidence_steps_may_fail_quietly() -> None:
+    quiet: dict[tuple[str, str, str], dict[str, object]] = {}
+    for path in _workflow_paths():
+        assert "report_only" not in _workflow(path.name), path.name
+        for name, job in _parsed(path.name)["jobs"].items():
+            # A job that may fail without failing its run reports and does not gate.
+            assert "continue-on-error" not in job, (path.name, name)
+            for step in job.get("steps", []):
+                if "continue-on-error" in step:
+                    quiet[(path.name, name, str(step.get("name")))] = step
+    assert set(quiet) == set(QUIET_STEPS)
+    for key, step in quiet.items():
+        assert QUIET_STEPS[key].strip(), key
+        assert step["if"] == "always()" and "uses" not in step, key
+        assert re.fullmatch(
+            r"podman run --rm -v \S+ btrc-devcontainer:latest chmod -R a\+rX build/\S+(?: build/\S+)*", step["run"]
+        ), key
+        steps = _parsed(key[0])["jobs"][key[1]]["steps"]
+        assert any("make NIX=" in str(earlier.get("run", "")) for earlier in steps[: steps.index(step)]), key
+    # The manifest has no report-only row either, and refuses one (test_qualification_bundle.py).
+    assert all("report_only" not in shard.row for shard in TIERS.shards)
+    assert "report_only" not in (REPO / ".github/ci/tiers.toml").read_text(encoding="utf-8")
+
+
+def test_no_job_asks_for_a_self_hosted_runner() -> None:
+    """A lane that needs one is written up as open in docs/compiler/devex-and-ci.md, not added."""
+
+    for path in _workflow_paths():
+        for name, job in _parsed(path.name)["jobs"].items():
+            if "uses" in job:
+                continue
+            # A list of labels is how a self-hosted runner is addressed.
+            assert isinstance(job["runs-on"], str) and "self-hosted" not in job["runs-on"], (path.name, name)
+            rows = job.get("strategy", {}).get("matrix", {})
+            assert "self-hosted" not in json.dumps(rows), (path.name, name)
+    assert all("self-hosted" not in shard.row.get("runner", "") for shard in TIERS.shards)
+
+
+GPU_LANES = (
+    ("ci.yml", "gpu-spirv", "ubuntu-latest", "tests/unit/python/test_gpu_spirv*.py"),
+    ("ci.yml", "gpu-vulkan", "ubuntu-latest", "tests/unit/python/test_gpu_vulkan*.py"),
+    ("macos.yml", "gpu-metal", "macos-latest", "tests/unit/python/test_gpu_metal*.py"),
+)
+
+
+@pytest.mark.parametrize(("workflow", "name", "runner", "selector"), GPU_LANES)
+def test_a_gpu_lane_runs_the_tests_its_globs_select_and_gates_their_skips(
+    workflow: str, name: str, runner: str, selector: str
+) -> None:
+    tiered = TIERS.job(workflow, name)
+    # The manifest's globs are the lane's whole selection: a new file joins by its name.
+    assert tiered.tests == (selector,) and tiered.key is None
+    assert tiered.condition.tiers == ("main", "extended", "release")
+    assert tiered.condition.changed_tiers == ("pr", "lane") and tiered.condition.changed_paths == (selector,)
+    assert tiered.reports == ("skip-report",)
+    selected = TIERS.test_files(tiered)
+    assert selected == sorted(path for path in _tracked_files() if _github_paths_match([selector], path))
+    assert (selector in UNMATCHED_SELECTORS) == (not selected)
+
+    document = _parsed(workflow)
+    job = document["jobs"][name]
+    assert job["runs-on"] == runner and "strategy" not in job
+    # The skip gate reads the hosted runner's manifest, so a skip for a missing tool or device fails.
+    runner_name = job.get("env", document["env"])["BTRC_TEST_RUNNER"]
+    assert runner_name == {"ubuntu-latest": "linux-hosted", "macos-latest": "macos-hosted"}[runner]
+    steps = job["steps"]
+    select = next(step for step in steps if step.get("id") == "select")
+    assert f'python3 .github/ci/tiers.py --workflow "$CI_WORKFLOW" --tests {name}' in select["run"]
+    assert 'echo "tests=$tests" >> "$GITHUB_OUTPUT"' in select["run"]
+    # An empty selection is said aloud, on the run and in its summary.
+    assert "::warning::" in select["run"] and '>> "$GITHUB_STEP_SUMMARY"' in select["run"]
+    assert "if" not in select and "nix" not in select["run"]
+    after = steps[steps.index(select) + 1 :]
+    for step in after[:-1]:
+        assert step["if"] == "steps.select.outputs.tests != ''", step
+        assert "continue-on-error" not in step
+    report = f"build/skip-report-{name}.json"
+    (run,) = [step for step in after if "-m pytest" in step.get("run", "")]
+    # The selection reaches the shell as data, never as script text.
+    assert run["env"] == {"TESTS": "${{ steps.select.outputs.tests }}"} and "${{" not in run["run"]
+    assert (
+        f"python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs $TESTS --skip-report={report}"
+        in run["run"]
+    )
+    gate = after[after.index(run) + 1]
+    assert gate["run"] == f"nix develop --command python3 -m tests.harness.skips skip-gate {report}"
+    assert after[-1]["if"] == "always()" and after[-1]["uses"] == UPLOAD_ARTIFACT
+    code = _code(_job(_workflow(workflow), name))
+    if name == "gpu-spirv":
+        # The validator comes from the flake's own nixpkgs and is on PATH before the tests start.
+        assert "nix build --inputs-from . 'nixpkgs#spirv-tools^out' --out-link \"$RUNNER_TEMP/spirv-tools\"" in code
+        assert 'test -x "$RUNNER_TEMP/spirv-tools/bin/spirv-val"' in code
+        assert code.index('>> "$GITHUB_PATH"') < code.index("-m pytest")
+    if name == "gpu-vulkan":
+        # Mesa's software driver: the wrapper names the dev shell's lavapipe ICD, which must exist.
+        assert "nix develop --command sh -euc 'test -f \"$BTRC_LAVAPIPE_ICD\"'" in run["run"]
+        assert "nix develop --command .github/ci/virtual-display.sh python3 -m pytest" in run["run"]
+        wrapper = (REPO / ".github/ci/virtual-display.sh").read_text(encoding="utf-8")
+        assert 'export VK_DRIVER_FILES="$BTRC_LAVAPIPE_ICD"' in wrapper
+
+
+def test_the_tests_option_prints_a_lanes_selection(capsys: pytest.CaptureFixture[str]) -> None:
+    from tiers import main as tiers_main
+
+    for workflow, name, _, _ in GPU_LANES:
+        assert tiers_main(["--workflow", workflow, "--tests", name]) == 0
+        assert capsys.readouterr().out.split() == TIERS.test_files(TIERS.job(workflow, name))
+    # A job that names no tests has no selection to print, and a selection is not a plan.
+    assert tiers_main(["--workflow", "ci.yml", "--tests", "static"]) == 2
+    assert "names no tests" in capsys.readouterr().err
+    assert tiers_main(["--workflow", "ci.yml", "--tier", "main", "--tests", "gpu-spirv"]) == 2
+    assert "plans nothing" in capsys.readouterr().err
+
+
 LOCAL = LocalJobs(TIERS)
 # The tiered Linux and macOS jobs no local pass may stand in for, and why.
 NOT_LOCAL = {
@@ -2919,6 +3046,18 @@ NOT_LOCAL = {
     ("macos.yml", "native-bundle"): "its product is the uploaded macOS archive",
     ("macos.yml", "native-gui"): "the union check reads every partition's proof from the run's artifacts",
     ("macos.yml", "native-gui-coverage"): "it aggregates the partitions' artifacts",
+    (
+        "ci.yml",
+        "gpu-spirv",
+    ): "a local job is a workflow job's unconditional steps, and its test steps wait on the selection",
+    (
+        "ci.yml",
+        "gpu-vulkan",
+    ): "a local job is a workflow job's unconditional steps, and its test steps wait on the selection",
+    (
+        "macos.yml",
+        "gpu-metal",
+    ): "a local job is a workflow job's unconditional steps, and its test steps wait on the selection",
 }
 RUNNER_PLATFORMS = {"ubuntu-latest": "linux-x86_64", "macos-15": "macos-arm64"}
 UNIT_ADDOPTS = (

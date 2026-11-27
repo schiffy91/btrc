@@ -162,8 +162,9 @@ the linker would take that one, which a spawned program cannot find).
 ## Hosted evidence
 
 `host-ios.yml` runs on one hosted macOS runner (`simulator`): the fixtures on
-iPhone and iPad, then the whole corpus through both compilers on an iPhone,
-whose step reports only until its failures are triaged. Its `portable` job
+iPhone and iPad, then the whole corpus through both compilers on an iPhone.
+The corpus step gates the job: a program that fails on the simulator fails
+it. Its `portable` job
 runs the portable tests on Linux. A lane workflow has no `.github/ci/tiers.toml` rows;
 folding it into the tiers is CL-R-39.
 
