@@ -1,0 +1,113 @@
+//! Documentation comments on every kind of declaration.
+//!
+//! A `//!` block documents the file and a `///` block the declaration that
+//! follows it. Neither reaches the analyzer or the emitted C, so this program
+//! compiles exactly as it would with ordinary comments.
+
+/// The number of sides a triangle has.
+static const int TRIANGLE_SIDES = 3;
+
+/// A length in whole units.
+typedef int Length;
+
+/// A point on the plane.
+struct Point {
+	/// Distance from the left edge.
+	int x;
+	/// Distance from the top edge.
+	int y;
+};
+
+/// The primary colours.
+enum Colour {
+	/// The colour of a stop light.
+	RED,
+	/// The colour of a go light.
+	GREEN = 5
+};
+
+/// What a lookup found.
+enum class Lookup {
+	/// The value stored under the key.
+	Found(int value),
+	/// No value is stored under the key.
+	Missing
+}
+
+/// Anything with an area.
+interface IMeasurable {
+	/// The area in square units.
+	///
+	/// @returns the area, never negative
+	int area();
+}
+
+/// A rectangle aligned with the axes.
+///
+/// @see IMeasurable
+class Rectangle implements IMeasurable {
+	/// The horizontal extent.
+	private Length width;
+	/// The vertical extent.
+	private Length height;
+
+	/// The longer of the two sides.
+	public Length longest {
+		get {
+			if (self.width > self.height) { return self.width; }
+			return self.height;
+		}
+	}
+
+	/// Builds a rectangle.
+	///
+	/// @param width the horizontal extent
+	/// @param height the vertical extent
+	public Rectangle(Length width, Length height) {
+		self.width = width;
+		self.height = height;
+	}
+
+	/// @returns width times height
+	public int area() { return self.width * self.height; }
+
+	/// The rectangle with both sides equal to `side`.
+	///
+	/// @example
+	///     Rectangle square = Rectangle.square(2);
+	///     print(square.area());
+	class Rectangle square(Length side) { return Rectangle(side, side); }
+}
+
+//// Four slashes open an ordinary comment, as two do.
+
+/// Scales `value` by the number of sides a triangle has.
+///
+/// @param value the number to scale
+/// @returns `value` times three
+/// @platform web full
+int scale(int value) {
+	/// A doc comment that precedes no declaration documents nothing.
+	int scaled = value * TRIANGLE_SIDES;
+	return scaled;
+}
+
+/// Reports what `lookup` holds.
+int valueOf(Lookup lookup) {
+	if (lookup.tag == Lookup.Found) { return lookup.data.Found.value; }
+	return -1;
+}
+
+int main() {
+	struct Point origin = {1, 2};
+	Rectangle rectangle = Rectangle(3, 4);
+	IMeasurable measurable = rectangle;
+	int total = origin.x + origin.y + measurable.area() + rectangle.longest + Rectangle.square(2).area();
+	total += scale(RED + GREEN) + valueOf(Lookup.Found(7)) + valueOf(Lookup.Missing());
+	if (total != 44) {
+		print(f"FAIL: doc comments changed the program: {total}");
+		return 1;
+	}
+	print("PASS: doc_comments");
+	return 0;
+}

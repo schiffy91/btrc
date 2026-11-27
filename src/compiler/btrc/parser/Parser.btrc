@@ -37,6 +37,11 @@ class Parser {
 	/* An f-string interpolation's parser: as in the reference, only the
 	 * program's parser turns its errors at a directive into B1. */
 	public bool interpolation = false;
+	/* The lexer's documentation comment blocks as the DocComment nodes the
+	 * program will hold, in source order, and the first one no declaration
+	 * start has passed yet (docs/design/doc-comments.md). */
+	private Vector<Node> docNodes;
+	private int docCursor = 0;
 
 	public Parser(Vector<Token> tokens, GrammarInfo grammar) {
 		self.tokens = tokens;
@@ -44,6 +49,54 @@ class Parser {
 		self.grammar = grammar;
 		self.failed = false;
 		self.diagnostic = "";
+		self.docNodes = [];
+	}
+
+	/* ---- Documentation comments ---- */
+
+	/* Take the lexer's side list (Lexer.docComments()). A parse without it
+	 * yields a program with no documentation. */
+	public void documentWith(Vector<Token> blocks) {
+		for block in blocks {
+			Node comment = Node();
+			comment.kind = NK_DOC_COMMENT;
+			comment.text = block.value;
+			comment.isModule = block.type == "MODULE_DOC_COMMENT";
+			comment.line = block.line;
+			comment.col = block.col;
+			self.docNodes.push(comment);
+		}
+	}
+
+	/* The index of the `///` block written directly before the current token,
+	 * or -1. Every block before the current token leaves the queue; one
+	 * separated from it by another token documents nothing. */
+	private int docBefore() {
+		if (self.docCursor >= self.docNodes.length) { return -1; }
+		Token start = self.peek();
+		int found = -1;
+		while (self.docCursor < self.docNodes.length) {
+			Node block = self.docNodes.get(self.docCursor);
+			if (block.line > start.line || (block.line == start.line && block.col >= start.col)) { break; }
+			bool followsPrevious = true;
+			if (self.pos > 0) {
+				Token previous = self.tokens.get(self.pos - 1);
+				followsPrevious = previous.line < block.line || (previous.line == block.line && previous.col < block.col);
+			}
+			if (!block.isModule && followsPrevious) { found = self.docCursor; }
+			self.docCursor = self.docCursor + 1;
+		}
+		return found;
+	}
+
+	/* Give block `doc` to the first declaration one item added from `first`. */
+	private void document(int doc, Vector<Node> declarations, int first) {
+		if (doc < 0 || declarations.length <= first) { return; }
+		Node target = declarations.get(first);
+		if (target.kind == NK_PREPROCESSOR_DIRECTIVE || target.kind == NK_IMPORT_DECL) { return; }
+		Node block = self.docNodes.get(doc);
+		block.targetLine = target.line;
+		block.targetCol = target.col;
 	}
 
 	/* ---- Token helpers ---- */
@@ -206,8 +259,12 @@ class Parser {
 		prog.kind = NK_PROGRAM;
 		Vector<Node> declarations = prog.declarationsMut();
 		while (!self.atEnd() && !self.failed) {
+			int doc = self.docBefore();
+			int first = declarations.length;
 			self.parseTopLevelItemInto(declarations);
+			self.document(doc, declarations, first);
 		}
+		if (self.docNodes.length > 0) { prog.docCommentsStorage = self.docNodes; }
 		return prog;
 	}
 
@@ -433,7 +490,11 @@ class Parser {
 
 		self.expect("LBRACE");
 		while (!self.check("RBRACE") && !self.atEnd()) {
-			self.parseClassMemberInto(n.membersMut(), isAbstract);
+			int doc = self.docBefore();
+			Vector<Node> members = n.membersMut();
+			int first = members.length;
+			self.parseClassMemberInto(members, isAbstract);
+			self.document(doc, members, first);
 		}
 		self.expect("RBRACE");
 		return n;
@@ -710,12 +771,16 @@ class Parser {
 	public void parseRecordMembersInto(Vector<Node> fields, bool isUnion, RecordParseContext context) {
 		self.expect("LBRACE");
 		while (!self.check("RBRACE") && !self.atEnd()) {
+			int doc = self.docBefore();
+			int first = fields.length;
 			if (self.startsRecordBody()) {
 				Node anonymous = self.parseAnonymousMember(context);
 				fields.push(anonymous);
+				self.document(doc, fields, first);
 				continue;
 			}
 			Node? flexible = self.parseStructFieldsInto(fields, isUnion, context);
+			self.document(doc, fields, first);
 			if (flexible != null) {
 				self.deferRecordError(context, "Union member '{record}." + flexible.name + "' cannot be a flexible array member", Token("IDENT", flexible.name, flexible.line, flexible.col));
 			}
@@ -887,8 +952,11 @@ class Parser {
 		}
 		self.expect("LBRACE");
 		while (!self.check("RBRACE") && !self.atEnd()) {
+			int doc = self.docBefore();
 			Node sig = self.parseMethodSig();
-			n.methodsMut().push(sig);
+			Vector<Node> methods = n.methodsMut();
+			methods.push(sig);
+			self.document(doc, methods, methods.length - 1);
 		}
 		self.expect("RBRACE");
 		return n;
@@ -944,8 +1012,10 @@ class Parser {
 	public void parseEnumValuesInto(Vector<Node> values) {
 		self.expect("LBRACE");
 		while (!self.check("RBRACE") && !self.atEnd()) {
+			int doc = self.docBefore();
 			Node ev = self.parseEnumValue();
 			values.push(ev);
+			self.document(doc, values, values.length - 1);
 			if (!self.matchTok("COMMA")) { break; }
 		}
 		self.expect("RBRACE");
@@ -978,8 +1048,11 @@ class Parser {
 		n.nameCol = nameTok.col;
 		self.expect("LBRACE");
 		while (!self.check("RBRACE") && !self.atEnd()) {
+			int doc = self.docBefore();
 			Node v = self.parseRichEnumVariant();
-			n.variantsMut().push(v);
+			Vector<Node> variants = n.variantsMut();
+			variants.push(v);
+			self.document(doc, variants, variants.length - 1);
 			if (!self.matchTok("COMMA")) { break; }
 		}
 		self.expect("RBRACE");

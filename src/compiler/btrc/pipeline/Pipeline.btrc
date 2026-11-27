@@ -832,6 +832,7 @@ class CompilerPipeline {
 			}
 
 			Parser parser = Parser(tokens, self.grammar);
+			parser.documentWith(lexer.docComments());
 			program = parser.parseProgram();
 			BtrccPhaseTimer.mark("parse");
 			if (parser.failed) {

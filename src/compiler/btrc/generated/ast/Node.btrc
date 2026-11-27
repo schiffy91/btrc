@@ -103,6 +103,7 @@ enum NodeKind {
 	NK_DESIGNATION,
 	NK_FIELD_DESIGNATOR,
 	NK_INDEX_DESIGNATOR,
+	NK_DOC_COMMENT,
 };
 
 class Node {
@@ -111,6 +112,10 @@ class Node {
      * managed edge for a `declarations` it never fills. Read it
      * through declarations(), write it through declarationsMut(). */
 	public Vector<Node>? declarationsStorage;
+	/* Null until written: a node pays neither a list allocation nor a
+     * managed edge for a `docComments` it never fills. Read it
+     * through docComments(), write it through docCommentsMut(). */
+	public Vector<Node>? docCommentsStorage;
 	public string text;
 	public int line;
 	public int col;
@@ -275,6 +280,9 @@ class Node {
 	public Vector<Node>? capturesStorage;
 	public Node fn;
 	public Node key;
+	public bool isModule;
+	public int targetLine;
+	public int targetCol;
 
 	/* One empty Vector<Node> answered for every unwritten field.
      * A reference held by a local is a reference count, not a managed
@@ -341,6 +349,9 @@ class Node {
 		self.field = "";
 		self.arrow = false;
 		self.optional = false;
+		self.isModule = false;
+		self.targetLine = 0;
+		self.targetCol = 0;
 	}
 
 	/* `declarations` for reading: the shared empty while unwritten. */
@@ -357,6 +368,14 @@ class Node {
 		Vector<Node> fresh = [];
 		self.declarationsStorage = fresh;
 		return fresh;
+	}
+
+	/* `docComments` for reading: the shared empty while unwritten. */
+	public Vector<Node> docComments() {
+		if (self.docCommentsStorage != null) { return self.docCommentsStorage; }
+		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		return Node.sharedEmptyNodes;
 	}
 
 	/* `genericParams` for reading: the shared empty while unwritten. */

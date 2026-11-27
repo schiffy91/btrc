@@ -13,6 +13,10 @@ class Lexer {
 	private int line;
 	private int col;
 	private Vector<Token> tokens;
+	/* Documentation comment blocks in source order (grammar @doc_comments),
+	 * kept beside the token stream: a DOC_COMMENT or MODULE_DOC_COMMENT token
+	 * whose value is the block's text and whose position is its first marker. */
+	private Vector<Token> docBlocks;
 	public bool failed;
 	private bool complete;
 	public string diagnostic;
@@ -27,10 +31,14 @@ class Lexer {
 		self.line = line;
 		self.col = col;
 		self.tokens = [];
+		self.docBlocks = [];
 		self.failed = false;
 		self.complete = false;
 		self.diagnostic = "";
 	}
+
+	/* The blocks tokenize() recorded; the parser binds them to declarations. */
+	public Vector<Token> docComments() { return self.docBlocks; }
 
 	public Vector<Token> tokenize() {
 		if (self.complete) { return self.tokens; }
@@ -60,7 +68,10 @@ class Lexer {
 		}
 		/* A failed scan must never expose its valid prefix as a usable token
          * stream. Keep one EOF sentinel so defensive consumers remain safe. */
-		if (self.failed) { self.tokens = []; }
+		if (self.failed) {
+			self.tokens = [];
+			self.docBlocks = [];
+		}
 		self.tokens.push(Token("EOF", "", self.line, self.col));
 		self.complete = true;
 		return self.tokens;
@@ -138,7 +149,22 @@ class Lexer {
 				}
 			}
 			if (self.peek(0) == '/' && self.peek(1) == '/') {
+				int docLine = self.line;
+				int docCol = self.col;
+				self.advance();
+				self.advance();
+				/* "//!" opens a module doc line and "///" a declaration doc
+				 * line, unless a fourth "/" makes it an ordinary comment. */
+				bool moduleDoc = self.peek(0) == '!';
+				bool declarationDoc = self.peek(0) == '/' && self.peek(1) != '/';
+				if (moduleDoc || declarationDoc) { self.advance(); }
+				int textStart = self.pos;
 				while (!self.atEnd() && self.peek(0) != '\n') { self.advance(); }
+				if (moduleDoc) {
+					self.recordDocComment("MODULE_DOC_COMMENT", self.source.substring(textStart, self.pos - textStart), docLine, docCol);
+				} else if (declarationDoc) {
+					self.recordDocComment("DOC_COMMENT", self.source.substring(textStart, self.pos - textStart), docLine, docCol);
+				}
 				again = true;
 			} else if (self.peek(0) == '/' && self.peek(1) == '*') {
 				int line = self.line;
@@ -157,6 +183,40 @@ class Lexer {
 				again = true;
 			}
 		}
+	}
+
+	/* Add one doc line to its block: the lines of one kind between two
+	 * tokens. The text drops one leading space and all trailing whitespace. */
+	private void recordDocComment(string kind, string raw, int line, int col) {
+		int from = 0;
+		if (raw.length > 0 && raw[0] == ' ') { from = 1; }
+		int end = raw.length;
+		while (end > from) {
+			char c = raw[end - 1];
+			if (c != ' ' && c != '\t' && c != '\r' && c != '\f' && c != '\v') { break; }
+			end = end - 1;
+		}
+		string text = raw.substring(from, end - from);
+		/* Between two tokens there is at most one block of each kind, so the
+		 * open block of this kind is one of the last two records. */
+		int index = self.docBlocks.length - 2;
+		if (index < 0) { index = 0; }
+		while (index < self.docBlocks.length) {
+			Token block = self.docBlocks.get(index);
+			if (block.type == kind && !self.tokenFollows(block)) {
+				block.value = block.value + "\n" + text;
+				return;
+			}
+			index++;
+		}
+		self.docBlocks.push(Token(kind, text, line, col));
+	}
+
+	/* Whether a token was emitted after `block` opened. */
+	private bool tokenFollows(Token block) {
+		if (self.tokens.length == 0) { return false; }
+		Token last = self.tokens.get(self.tokens.length - 1);
+		return last.line > block.line || (last.line == block.line && last.col > block.col);
 	}
 
 	private void readPreprocessor() {

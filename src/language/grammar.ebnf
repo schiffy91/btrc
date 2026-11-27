@@ -101,6 +101,22 @@
     block_comment = /\/\*([^*]|\*[^\/])*\*\//
   }
 
+  -- Documentation comments (docs/design/doc-comments.md). They take
+  -- precedence over line_comment: "///" not followed by a fourth "/" opens a
+  -- DOC_COMMENT line and "//!" a MODULE_DOC_COMMENT line; "////" and longer
+  -- runs stay ordinary comments. A line's text is what follows the marker,
+  -- less one leading space and all trailing whitespace. The lines of one kind
+  -- written between two tokens form one block, joined by "\n".
+  --
+  -- A block never enters the token stream. The lexer records it beside the
+  -- stream and the parser stores it in Program.doc_comments, so a doc comment
+  -- may stand wherever a comment may and no syntax rule below names it.
+
+  @doc_comments {
+    doc_comment        = /\/\/\/([^\/\n][^\n]*)?/  -- documents the declaration that follows
+    module_doc_comment = /\/\/![^\n]*/               -- documents the enclosing file
+  }
+
   -- Preprocessor directives are passed through as single tokens.
   @preprocessor = /^#[^\n]*/
 
@@ -151,6 +167,19 @@
               | var_decl_stmt ;
 
   preprocessor_directive = PREPROCESSOR ;
+
+  -- Documentation comments are trivia, so no rule consumes them. A DOC_COMMENT
+  -- block documents the declaration whose first token it precedes, modifiers
+  -- and annotations included, when that declaration is one of:
+  --
+  --   class_decl | interface_decl | struct_decl | enum_decl | rich_enum_decl
+  --   | typedef_decl | function_decl | var_decl_stmt        (* at file scope *)
+  --   class_member | method_signature | struct_member | enum_value
+  --   | rich_variant
+  --
+  -- A declaration with several declarators gives the block to its first. A
+  -- block before anything else documents nothing and keeps target 0:0, as a
+  -- MODULE_DOC_COMMENT block always does: its subject is the file.
 
   -- Preprocessor conditionals (C4, docs/design/c-preprocessor-conditionals.md)
   -- are evaluated per file before lexing, so no rule here consumes them: dead

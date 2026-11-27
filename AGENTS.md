@@ -174,6 +174,8 @@ PIPELINE:
 - Reads keywords + operators from `src/language/grammar.ebnf` via EBNF parser
 - Builds keyword lookup table and operator trie at init time
 - Tokenizes source into typed Token stream
+- Records `///` and `//!` documentation blocks beside the stream, never in it
+  (`docs/design/doc-comments.md`)
 - NO hardcoded keyword or operator lists anywhere in the codebase
 
 #### Stage 2: Parser
@@ -181,6 +183,8 @@ PIPELINE:
 - Produces typed AST nodes generated from `src/language/ast.asdl`
 - Handles disambiguation: generic `<` vs comparison, cast vs grouping,
   for-in vs C-for, tuple type vs paren group
+- Binds each `///` block to the declaration it precedes and stores every block
+  in the `Program.doc_comments` side table; no later stage reads it
 - ASDL wrapper types: ElseBlock/ElseIf, ForInitVar/ForInitExpr,
   SizeofType/SizeofExprOp, MapEntry, FStringText/FStringExpr,
   LambdaBlock/LambdaExprBody, Capture, EnumValue, MethodSig

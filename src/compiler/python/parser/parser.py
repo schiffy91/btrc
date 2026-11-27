@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import re
+from collections.abc import Sequence
 from types import MappingProxyType
 
 from src.compiler.python.syntax.ast.generated import (
@@ -25,6 +26,7 @@ from src.compiler.python.syntax.ast.generated import (
     ContinueStmt,
     DeleteStmt,
     Designation,
+    DocComment,
     DoWhileStmt,
     ElseBlock,
     ElseIf,
@@ -168,15 +170,23 @@ class RecordParseContext:
 class Parser:
     """Own one complete recursive-descent parse invocation."""
 
-    def __init__(self, tokens: list[Token]):
+    def __init__(self, tokens: list[Token], doc_comments: Sequence[Token] = ()):
+        # ``doc_comments`` is the lexer's side list (``Lexer.doc_comments``).
+        # A parse without it yields a program with no documentation.
         self.tokens = tokens
         self.pos = 0
+        self._doc_comments = tuple(doc_comments)
+        self._doc_cursor = 0
+        self._doc_targets: dict[int, tuple[int, int]] = {}
 
     def parse(self):
         decls = []
         while not self._at_end():
             try:
-                decls.extend(self._parse_top_level_items())
+                doc = self._doc_before()
+                items = self._parse_top_level_items()
+                self._document(doc, items)
+                decls.extend(items)
             except ParseError as error:
                 # A directive the parser met anywhere but at an item start is
                 # out of place, whatever the item's own error would say (B1).
@@ -184,7 +194,53 @@ class Parser:
                 if current.type == TokenKind.PREPROCESSOR and not isinstance(error, DirectivePlacementError):
                     raise DirectivePlacementError.at(current) from error
                 raise
-        return Program(declarations=decls)
+        return Program(declarations=decls, doc_comments=self._resolved_doc_comments())
+
+    # ---- Documentation comments (docs/design/doc-comments.md) ----
+
+    def _doc_before(self) -> int:
+        """The index of the ``///`` block written directly before the current token, or -1.
+
+        Every block before the current token leaves the queue; one separated
+        from it by another token documents nothing.
+        """
+        start = self._peek()
+        previous = self.tokens[self.pos - 1] if self.pos > 0 else None
+        found = -1
+        while self._doc_cursor < len(self._doc_comments):
+            block = self._doc_comments[self._doc_cursor]
+            if (block.line, block.col) >= (start.line, start.col):
+                break
+            follows_previous = previous is None or (previous.line, previous.col) < (block.line, block.col)
+            if block.type is TokenKind.DOC_COMMENT and follows_previous:
+                found = self._doc_cursor
+            self._doc_cursor += 1
+        return found
+
+    def _document(self, doc: int, declarations: list) -> None:
+        """Give block ``doc`` to the first of the declarations one item produced."""
+        if doc < 0 or not declarations:
+            return
+        first = declarations[0]
+        if isinstance(first, (PreprocessorDirective, ImportDecl)):
+            return
+        self._doc_targets[doc] = (first.line, first.col)
+
+    def _resolved_doc_comments(self) -> list[DocComment]:
+        resolved = []
+        for index, block in enumerate(self._doc_comments):
+            target_line, target_col = self._doc_targets.get(index, (0, 0))
+            resolved.append(
+                DocComment(
+                    text=block.value,
+                    is_module=block.type is TokenKind.MODULE_DOC_COMMENT,
+                    target_line=target_line,
+                    target_col=target_col,
+                    line=block.line,
+                    col=block.col,
+                )
+            )
+        return resolved
 
     # ---- Token helpers ----
 
@@ -1323,8 +1379,10 @@ class Parser:
         fields = []
         while not self._check(TokenKind.RBRACE) and not self._at_end():
             field_start = self._peek()
+            doc = self._doc_before()
             if self._starts_record_body():
                 fields.append(self._parse_anonymous_member(context))
+                self._document(doc, fields[-1:])
                 continue
             field_type = self._parse_type_expr()
             if self._match(TokenKind.SEMICOLON):
@@ -1344,6 +1402,7 @@ class Parser:
                 field_type, name_tok, field_start, initializers=False, specifier=specifier
             )
             # A struct field is positioned at its name.
+            first_field = len(fields)
             for declarator in declarators:
                 field = FieldDef(
                     type=declarator.type, name=declarator.name, line=declarator.name_line, col=declarator.name_col
@@ -1355,6 +1414,7 @@ class Parser:
                         context, "Union member '{record}." + field.name + "' cannot be a flexible array member", field
                     )
                 fields.append(field)
+            self._document(doc, fields[first_field:])
             self._expect(TokenKind.SEMICOLON)
         self._expect(TokenKind.RBRACE)
         return fields
@@ -1405,6 +1465,7 @@ class Parser:
         self._expect(TokenKind.LBRACE)
         methods = []
         while not self._check(TokenKind.RBRACE) and not self._at_end():
+            doc = self._doc_before()
             keep_return = bool(self._match(TokenKind.KEEP))
             return_type = self._parse_type_expr()
             method_name = self._expect(TokenKind.IDENT, "method name")
@@ -1424,6 +1485,7 @@ class Parser:
                     name_col=method_name.col,
                 )
             )
+            self._document(doc, methods[-1:])
         self._expect(TokenKind.RBRACE)
         return InterfaceDecl(
             name=name_tok.value,
@@ -1463,7 +1525,10 @@ class Parser:
         self._expect(TokenKind.LBRACE)
         members = []
         while not self._check(TokenKind.RBRACE) and not self._at_end():
-            members.extend(self._parse_class_members(allow_abstract=is_abstract))
+            doc = self._doc_before()
+            parsed = self._parse_class_members(allow_abstract=is_abstract)
+            self._document(doc, parsed)
+            members.extend(parsed)
         self._expect(TokenKind.RBRACE)
         return ClassDecl(
             name=name,
@@ -1724,12 +1789,14 @@ class Parser:
         self._expect(TokenKind.LBRACE)
         values = []
         while not self._check(TokenKind.RBRACE) and not self._at_end():
+            doc = self._doc_before()
             vname_tok = self._expect(TokenKind.IDENT, "enum value")
             vname = vname_tok.value
             vval = None
             if self._match(TokenKind.EQ):
                 vval = self._parse_expr()
             values.append(EnumValue(name=vname, value=vval, line=vname_tok.line, col=vname_tok.col))
+            self._document(doc, values[-1:])
             if not self._match(TokenKind.COMMA):
                 break
         self._expect(TokenKind.RBRACE)
@@ -1746,6 +1813,7 @@ class Parser:
         self._expect(TokenKind.LBRACE)
         variants = []
         while not self._check(TokenKind.RBRACE) and not self._at_end():
+            doc = self._doc_before()
             vname_tok = self._expect(TokenKind.IDENT, "variant name")
             vname = vname_tok.value
             params = []
@@ -1754,6 +1822,7 @@ class Parser:
                     params = self._parse_param_list()
                 self._expect(TokenKind.RPAREN)
             variants.append(RichEnumVariant(name=vname, params=params, line=vname_tok.line, col=vname_tok.col))
+            self._document(doc, variants[-1:])
             if not self._match(TokenKind.COMMA):
                 break
         self._expect(TokenKind.RBRACE)
