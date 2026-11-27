@@ -26,6 +26,12 @@ from .functions import FunctionLowerer
 from .generics import GenericSpecializer
 from .gpu import GpuLowerer
 from .iteration import IterationLowerer
+from .native.boundary import NativeBoundaryLowerer
+from .native.c import CNativeLowerer
+from .native.com import ComNativeLowerer
+from .native.cpp import CppNativeLowerer
+from .native.java import JavaNativeLowerer
+from .native.objc import ObjcNativeLowerer
 from .ownership import (
     CleanupScopeState,
     CleanupSlotRegistry,
@@ -271,13 +277,28 @@ class IRLowerer:
             expressions,
             statements,
             ownership,
-            exceptions,
             concurrency,
             gpu,
             calls,
-            lifetime,
             control_flow,
             collections,
+        )
+        native_boundary = NativeBoundaryLowerer(session, analyzed, types, ownership, exceptions, lifetime)
+        native_com = ComNativeLowerer(session, types, signatures, exceptions, lifetime, native_boundary)
+        native_cpp = CppNativeLowerer(session, types, signatures, ownership, lifetime, native_boundary)
+        native_java = JavaNativeLowerer(session, analyzed, types, signatures, exceptions, lifetime, native_boundary)
+        native_objc = ObjcNativeLowerer(session, analyzed, types, signatures, exceptions, lifetime, native_boundary)
+        native_c = CNativeLowerer(
+            session,
+            analyzed,
+            types,
+            signatures,
+            exceptions,
+            lifetime,
+            native_boundary,
+            native_com,
+            native_java,
+            native_objc,
         )
         classes = ClassLowerer(
             session,
@@ -308,6 +329,10 @@ class IRLowerer:
             declarations,
             classes,
             functions,
+            native_c,
+            native_cpp,
+            native_java,
+            native_objc,
             specializer,
             gpu,
             exceptions,

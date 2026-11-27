@@ -145,15 +145,15 @@ NAME_READ_CONTRACTS = {
         {"node"},
         "Serializes every node's raw fields; a label name remains label metadata.",
     ),
-    "btrc/ir/lowering/Declarations.btrc:DeclarationLowerer.nativeSnapshotPlane": (
+    "btrc/ir/lowering/native/C.btrc:CNativeLowerer.nativeSnapshotPlane": (
         {"dimension", "pointer", "span", "pitch", "stride", "address", "offset"},
         "All named nodes are local IRNode.variable products, including the dimensions vector.",
     ),
-    "btrc/ir/lowering/Declarations.btrc:DeclarationLowerer.nativeSnapshotSpan": (
+    "btrc/ir/lowering/native/C.btrc:CNativeLowerer.nativeSnapshotSpan": (
         {"length", "pointer"},
         "Both nodes are constructed locally with IRNode.variable.",
     ),
-    "btrc/ir/lowering/Declarations.btrc:DeclarationLowerer.nativeRecordSnapshot": (
+    "btrc/ir/lowering/native/C.btrc:CNativeLowerer.nativeRecordSnapshot": (
         {"pointer", "length", "owner"},
         "All three nodes are constructed locally with IRNode.variable.",
     ),

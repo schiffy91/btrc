@@ -1300,7 +1300,7 @@ not change.
 | Manifest keys | `frontend/packages.py` | `frontend/Packages.btrc` |
 | Projection and checks | `NativeDeclarationImporter` (`native_imports.py`), for example `_project_dispatch_tables` beside `_project_callback_tables` | `FeNativeDeclarationImporter` (`NativeImports.btrc`) |
 | Analyzer rules (private dispatch slots, direct R3 cycles, `spawn` capture) | `analyzer/expressions.py`, `analyzer/ownership.py` | the `analyzer/` and `analyzer/ownership/` owners |
-| Adapter lowering | `ir/lowering/functions.py` | `ir/lowering/Declarations.btrc` |
+| Adapter lowering | `ir/lowering/native/` | `ir/lowering/native/` |
 | Verification | `ir/verifier.py` (`IRVerifier`) | a new validator class in `ir/optimization/Cleanup.btrc`, called from `ir/optimization/Optimizer.btrc` where `RealtimeIRVerifier` runs |
 
 **New manifest keys and values.** No key outside this list is accepted, and
@@ -1335,8 +1335,8 @@ every other key keeps its existing closed set.
 - **M1** needs no new IR node. `IRCall.callee` already takes an `IRExpr`
   (`ir/nodes.py:202-206`; btrc `IRNode.indirectCall`, `ir/Model.btrc:331`).
   The adapter declares the table and the slot as `IRVarDecl`s, guards each
-  with `_native_null_guard` (btrc `nativeNullGuard`,
-  `Declarations.btrc:143`), and calls through the slot. If a slot local
+  with `native_null_guard` (btrc `nativeNullGuard`, both in the native
+  boundary owner), and calls through the slot. If a slot local
   cannot be spelled, `IRFunctionPointerTypedef` (`nodes.py:400`) supplies the
   type.
 - **M2** holders are `IRStructDef`s, plus static `IRFunctionDef`s and a static

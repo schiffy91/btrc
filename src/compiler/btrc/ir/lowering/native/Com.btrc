@@ -1,0 +1,493 @@
+import ../../../analyzer/ownership/Values.btrc;
+import ../../../frontend/Models.btrc;
+import ../../../generated/ast/Node.btrc;
+import ../../../syntax/Identity.btrc;
+import ../../Model.btrc;
+import ../Context.btrc;
+import ../Types.btrc;
+import ../ownership/Lifetime.btrc;
+import ./Boundary.btrc;
+
+/* COM interface and sink adapters. */
+
+class ComNativeLowerer {
+	private ManagedValueSemantics managedValues;
+	private LoweringContext context;
+	private ManagedLifetimeLowerer managedLifetime;
+	private CTypeLowerer cTypes;
+	private NativeBoundaryLowerer boundary;
+
+	public ComNativeLowerer(ManagedValueSemantics managedValues, LoweringContext context, ManagedLifetimeLowerer managedLifetime, CTypeLowerer cTypes, NativeBoundaryLowerer boundary) {
+		self.managedValues = managedValues;
+		self.context = context;
+		self.managedLifetime = managedLifetime;
+		self.cTypes = cTypes;
+		self.boundary = boundary;
+	}
+
+	/* Reload the interface's table and slot, check both, and call through the slot with This first. */
+	private IRNode comCall(FeNativeComInterface comInterface, IRNode native, string slot, Vector<IRNode> arguments, string what, Vector<IRNode> statements) { return self.comTableCall(comInterface.tableType, native, slot, arguments, what, statements); }
+
+	/* Reload a COM object's lpVtbl (spelled `tableType`) and slot, check both, and call with This first. */
+	private IRNode comTableCall(string tableType, IRNode native, string slot, Vector<IRNode> arguments, string what, Vector<IRNode> statements) {
+		IRNode table = IRNode.variable("__btrc_table");
+		IRNode callee = IRNode.fieldAccess(table, slot, true);
+		statements.push(IRNode.variableDeclaration(tableType, "__btrc_table", IRNode.fieldAccess(native, "lpVtbl", true)));
+		statements.push(self.boundary.nativeNullGuard(table, what + ": null function table"));
+		statements.push(self.boundary.nativeNullGuard(callee, what + ": null table slot " + slot));
+		Vector<IRNode> callArguments = [native];
+		callArguments.extend(arguments);
+		return IRNode.indirectCall(callee, callArguments);
+	}
+
+	/* Every COM adapter runs on its apartment's thread (Library.COM checks it). */
+	private IRNode comApartment() {
+		Vector<IRNode> noArguments = [];
+		return IRNode.expressionStatement(IRNode.call("btrcCOMRequireApartment", noArguments));
+	}
+
+	/* A COM interface: AddRef and Release through its table, M3 queries,
+	 * sameObject and its methods. A BTRC value of the interface is the SDK's own
+	 * pointer, and each value holds one claim: adopted from a factory, an [out]
+	 * parameter or QueryInterface, or taken by AddRef for an alias. Release ends
+	 * it. Every adapter checks its apartment, and Library.COM counts each claim
+	 * against it, so the apartment cannot be uninitialized while one is live
+	 * (native-interop-ownership.md section 2.4). */
+	public void emitComInterface(FeNativeImportedDeclaration imported, IRModule module) {
+		string symbol = imported.declaration.name;
+		FeNativeComInterface? selected = imported.methods.get("").comInterface;
+		if (selected == null) { throw "com interface requires its projection"; }
+		FeNativeComInterface comInterface = selected;
+		module.structForwards.push(IRStructForward("__btrc_native_" + symbol));
+		IRNode value = IRNode.variable("value");
+		IRNode native = IRNode.variable("__btrc_native");
+		Vector<IRNode> noArguments = [];
+		Vector<string> operations = ["retain", "release"];
+		Vector<string> slots = ["AddRef", "Release"];
+		Vector<string> counts = ["btrcCOMClaim", "btrcCOMUnclaim"];
+		for index in range(2) {
+			Vector<IRNode> body = [self.comApartment(), IRNode.variableDeclaration(comInterface.nativeType, "__btrc_native", IRNode.cast(comInterface.nativeType, value))];
+			IRNode call = self.comCall(comInterface, native, slots.get(index), noArguments, "Native COM " + symbol + "." + slots.get(index), body);
+			/* The returned count is diagnostic only, and discarded. */
+			body.push(IRNode.expressionStatement(call));
+			body.push(IRNode.expressionStatement(IRNode.call(counts.get(index), noArguments)));
+			self.boundary.nativeUniqueFunction(module, "__btrc_native_" + symbol + "_" + operations.get(index), "void", [IRParam("void*", "value")], [IRNode.ifStatement(IRNode.binary(value, "!=", IRNode.literal("NULL")), IRNode.block(body), null)]);
+		}
+		self.boundary.nativeUniqueFunction(module, "__btrc_com_" + symbol + "_adopt", "void*", [IRParam("void*", "value")], [
+			IRNode.ifStatement(IRNode.binary(value, "!=", IRNode.literal("NULL")), IRNode.block([self.comApartment(), IRNode.expressionStatement(IRNode.call("btrcCOMClaim", noArguments))]), null),
+			IRNode.returnStatement(value)
+		]);
+		self.emitComQuery(imported, comInterface, module);
+		for member in imported.declaration.members() {
+			if (member.kind != NK_METHOD_DECL) { continue; }
+			FeNativeDispatchMethod? method = imported.methods.get(member.name).dispatchMethod;
+			if (method != null) { self.emitComMethod(imported, member, method, comInterface, module); }
+			else { self.emitComIdentity(imported, member, comInterface, module); }
+		}
+	}
+
+	/* M3: QueryInterface through the source's own table. Success is one new
+	 * claim; E_NOINTERFACE gives null; any other failure terminates, and a
+	 * failure that still wrote an interface adopts it first. */
+	private void emitComQuery(FeNativeImportedDeclaration imported, FeNativeComInterface comInterface, IRModule module) {
+		string symbol = imported.declaration.name;
+		string what = "Native COM " + symbol + ".QueryInterface";
+		IRNode source = IRNode.variable("source");
+		IRNode result = IRNode.variable("__btrc_result");
+		IRNode status = IRNode.variable("__btrc_status");
+		Vector<IRNode> noArguments = [];
+		Vector<IRNode> statements = [
+			IRNode.ifStatement(IRNode.binary(source, "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(IRNode.literal("NULL"))]), null),
+			self.comApartment(),
+			IRNode.variableDeclaration(comInterface.nativeType, "__btrc_native", IRNode.cast(comInterface.nativeType, source))
+		];
+		IRNode call = self.comCall(comInterface, IRNode.variable("__btrc_native"), "QueryInterface", [IRNode.variable("iid"), IRNode.addressOf(result)], what, statements);
+		IRNode adoptedAbort = IRNode.call("abort", noArguments);
+		((IRCallPayload)adoptedAbort.payload).neverReturns = true;
+		IRNode failedAbort = IRNode.call("abort", noArguments);
+		((IRCallPayload)failedAbort.payload).neverReturns = true;
+		statements.extend([
+			IRNode.variableDeclaration("void*", "__btrc_result", IRNode.literal("NULL")),
+			IRNode.variableDeclaration(comInterface.statusType, "__btrc_status", call),
+			IRNode.ifStatement(IRNode.binary(status, ">=", IRNode.literal("0")), IRNode.block([self.boundary.nativeNullGuard(result, what + ": success without an interface"), IRNode.expressionStatement(IRNode.call("btrcCOMClaim", noArguments)), IRNode.returnStatement(result)]), null),
+			IRNode.ifStatement(IRNode.binary(result, "!=", IRNode.literal("NULL")), IRNode.block([
+			IRNode.expressionStatement(IRNode.call("btrcCOMClaim", noArguments)),
+			IRNode.expressionStatement(IRNode.call("fputs", [IRNode.literal("\"" + what + ": a failed query returned an interface\\n\""), IRNode.variable("stderr")])),
+			IRNode.expressionStatement(adoptedAbort)
+		]), null),
+			/* E_NOINTERFACE, the HRESULT 0x80004002 as a 32-bit signed value: the one
+			 * QueryInterface failure that answers "no" rather than reporting an error. */
+			IRNode.ifStatement(IRNode.binary(status, "==", IRNode.literal("-2147467262")), IRNode.block([IRNode.returnStatement(IRNode.literal("NULL"))]), null),
+			IRNode.expressionStatement(IRNode.call("fprintf", [IRNode.variable("stderr"), IRNode.literal("\"" + what + " failed with HRESULT 0x%08X\\n\""), IRNode.cast("unsigned int", status)])),
+			IRNode.expressionStatement(failedAbort)
+		]);
+		self.boundary.nativeUniqueFunction(module, "__btrc_com_" + symbol + "_query", "void*", [IRParam("void*", "source"), IRParam(comInterface.iidType, "iid")], statements);
+	}
+
+	/* sameObject(a, b): two objects are one when their IUnknown identities are one pointer. */
+	private void emitComIdentity(FeNativeImportedDeclaration imported, Node member, FeNativeComInterface comInterface, IRModule module) {
+		string symbol = imported.declaration.name;
+		Vector<IRParam> parameters = [];
+		for parameter in member.params() { parameters.push(self.cTypes.lowerParameter(parameter)); }
+		IRNode first = IRNode.variable(parameters.get(0).name);
+		IRNode second = IRNode.variable(parameters.get(1).name);
+		Vector<IRNode> statements = [IRNode.ifStatement(IRNode.binary(IRNode.binary(first, "==", IRNode.literal("NULL")), "||", IRNode.binary(second, "==", IRNode.literal("NULL"))), IRNode.block([IRNode.returnStatement(IRNode.binary(first, "==", second))]), null)];
+		Vector<string> identities = ["__btrc_first", "__btrc_second"];
+		Vector<IRNode> values = [first, second];
+		for index in range(2) {
+			statements.push(IRNode.variableDeclaration("void*", identities.get(index), IRNode.call("__btrc_com_" + symbol + "_query", [values.get(index), IRNode.addressOf(IRNode.variable(comInterface.unknownIid))])));
+			statements.push(self.boundary.nativeNullGuard(IRNode.variable(identities.get(index)), "Native COM " + symbol + ".sameObject: an object has no IUnknown"));
+		}
+		statements.push(IRNode.variableDeclaration("bool", "__btrc_same", IRNode.binary(IRNode.variable(identities.get(0)), "==", IRNode.variable(identities.get(1)))));
+		/* Release is slot 2 of every table, so the interface's own adapter ends each IUnknown claim. */
+		for name in identities { statements.push(IRNode.expressionStatement(IRNode.call("__btrc_native_" + symbol + "_release", [IRNode.variable(name)]))); }
+		statements.push(IRNode.returnStatement(IRNode.variable("__btrc_same")));
+		self.boundary.nativeUniqueFunction(module, "__btrc_com_" + symbol + "_" + member.name + "_public", "bool", parameters, statements);
+	}
+
+	/* A dispatched COM method: borrow the receiver and each [in] interface,
+	 * call, then report. The adapter holds one claim on the receiver and on
+	 * every [in] interface for the call, and adopts a nonnull [out] interface
+	 * before those end. With status-results a failing HRESULT releases the
+	 * adopted output and throws (F1); an owned-outputs result class carries the
+	 * HRESULT and the output; otherwise the slot's result is returned unchanged. */
+	private void emitComMethod(FeNativeImportedDeclaration imported, Node member, FeNativeDispatchMethod method, FeNativeComInterface comInterface, IRModule module) {
+		string symbol = imported.declaration.name;
+		IRNode owner = IRNode.variable("self");
+		IRNode status = IRNode.variable("__btrc_status");
+		IRNode output = IRNode.variable("__btrc_output");
+		IRNode result = IRNode.variable("__btrc_result");
+		string what = "Native dispatch " + symbol + "." + method.name;
+		Vector<IRParam> parameters = [];
+		for parameter in member.params() { parameters.push(self.cTypes.lowerParameter(parameter)); }
+		string resultType = self.cTypes.lower(member.returnType);
+		Vector<IRNode> arguments = [];
+		for index in range(parameters.length) { arguments.push(IRNode.cast(method.nativeParameters.get(index), IRNode.variable(parameters.get(index).name))); }
+		/* The slot's argument list puts This first; the output keeps its own position. */
+		if (method.outputPosition >= 0) { arguments.insert(method.outputPosition - 1, IRNode.addressOf(output)); }
+		Vector<IRNode> noArguments = [];
+		Vector<IRNode> body = [self.boundary.nativeNullGuard(owner, what + ": null receiver"), IRNode.expressionStatement(IRNode.call("__btrc_native_" + symbol + "_retain", [owner]))];
+		for index in range(parameters.length) {
+			if (!method.resources.get(index).isEmpty()) { body.push(IRNode.expressionStatement(IRNode.call("__btrc_native_" + method.resources.get(index) + "_retain", [IRNode.variable(parameters.get(index).name)]))); }
+		}
+		body.push(IRNode.variableDeclaration(comInterface.nativeType, "__btrc_native", IRNode.cast(comInterface.nativeType, owner)));
+		if (method.status == "result") { body.push(IRNode.variableDeclaration(resultType, "__btrc_result", IRNode.call(method.resultClass + "_new", noArguments))); }
+		if (method.outputPosition >= 0) { body.push(IRNode.variableDeclaration(method.outputSpelling, "__btrc_output", IRNode.literal("NULL"))); }
+		IRNode call = self.comCall(comInterface, IRNode.variable("__btrc_native"), method.slot, arguments, what, body);
+		bool returns = method.nativeReturn != "void";
+		if (returns) { body.push(IRNode.variableDeclaration(method.nativeReturn, "__btrc_status", call)); }
+		else { body.push(IRNode.expressionStatement(call)); }
+		if (!method.outputResource.isEmpty()) { body.push(IRNode.expressionStatement(IRNode.call("__btrc_com_" + method.outputResource + "_adopt", [output]))); }
+		for (int index = parameters.length - 1; index >= 0; index--) {
+			if (!method.resources.get(index).isEmpty()) { body.push(IRNode.expressionStatement(IRNode.call("__btrc_native_" + method.resources.get(index) + "_release", [IRNode.variable(parameters.get(index).name)]))); }
+		}
+		body.push(IRNode.expressionStatement(IRNode.call("__btrc_native_" + symbol + "_release", [owner])));
+		IRNode managedOutput = IRNode.cast("struct __btrc_native_" + method.outputResource + "*", output);
+		if (method.status == "throw") {
+			self.context.referenceHelper("__btrc_throw");
+			IRNode message = IRNode.variable("__btrc_message");
+			Vector<IRNode> failure = [];
+			/* A failing HRESULT first ends the output: an adopted interface's
+			 * claim, or a copied string's allocation. */
+			if (!method.outputResource.isEmpty()) { failure.push(IRNode.expressionStatement(IRNode.call("__btrc_native_" + method.outputResource + "_release", [output]))); }
+			else if (!method.outputFree.isEmpty()) { failure.push(IRNode.ifStatement(IRNode.binary(output, "!=", IRNode.literal("NULL")), IRNode.block([IRNode.expressionStatement(IRNode.call(method.outputFree, [output]))]), null)); }
+			failure.push(IRNode.arrayDeclaration("char", "__btrc_message", IRNode.literal("128"), null));
+			failure.push(IRNode.expressionStatement(IRNode.call("snprintf", [message, IRNode.sizeofExpression(message), IRNode.literal("\"COM " + symbol + "." + method.name + " failed with HRESULT 0x%08X\""), IRNode.cast("unsigned int", status)])));
+			IRNode thrown = IRNode.call("__btrc_throw", [message]);
+			((IRCallPayload)thrown.payload).neverReturns = true;
+			failure.push(IRNode.expressionStatement(thrown));
+			body.push(IRNode.ifStatement(IRNode.binary(status, "<", IRNode.literal("0")), IRNode.block(failure), null));
+			if (!method.outputFree.isEmpty()) {
+				IRNode text = self.comCopiedText(symbol, method, output, body);
+				body.push(IRNode.returnStatement(text));
+			} else { body.push(IRNode.returnStatement(method.outputPosition >= 0 ? managedOutput : IRNode.cast(resultType, status))); }
+		} else if (method.status == "result") {
+			body.push(IRNode.assignment(IRNode.fieldAccess(result, "status", true), status));
+			body.push(IRNode.assignment(IRNode.fieldAccess(result, "value", true), managedOutput));
+			body.push(IRNode.returnStatement(result));
+		} else if (returns) { body.push(IRNode.returnStatement(IRNode.cast(resultType, status))); }
+		Vector<IRParam> cParameters = [IRParam("struct __btrc_native_" + symbol + "*", "self")];
+		cParameters.extend(parameters);
+		self.boundary.nativeUniqueFunction(module, "__btrc_com_" + symbol + "_" + method.name + "_public", resultType, cParameters, body);
+	}
+
+	/* A COM sink entry's holder: the object the source called, as the holder it is. */
+	private IRNode comSinkHolder(string holderType) { return IRNode.variableDeclaration(holderType, "holder", IRNode.cast(holderType, IRNode.cast("void*", IRNode.variable("This")))); }
+
+	/* Whether `riid` is the IID global `iid`, by memcmp. */
+	private IRNode comIidTest(IRNode riid, string iid) { return IRNode.binary(IRNode.call("memcmp", [riid, IRNode.addressOf(IRNode.variable(iid)), IRNode.sizeofExpression(IRNode.variable(iid))]), "==", IRNode.literal("0")); }
+
+	/* Copy a returned UTF-16 string into a new BTRC string, then free it with
+	 * its allocator. A BSTR's length is its prefix; a CoTaskMemAlloc string
+	 * ends at U+0000. U+0000 inside a BSTR has no BTRC spelling, so such a
+	 * string throws after it is freed; null stays null. */
+	private IRNode comCopiedText(string symbol, FeNativeDispatchMethod method, IRNode output, Vector<IRNode> body) {
+		self.context.referenceHelper("__btrc_string_alloc");
+		self.context.referenceHelper("__btrc_throw");
+		IRNode text = IRNode.variable("__btrc_text");
+		IRNode units = IRNode.variable("__btrc_units");
+		IRNode length = IRNode.variable("__btrc_length");
+		string what = "COM " + symbol + "." + method.name;
+		Vector<string> refusals = [what + " returned a string holding U+0000, which a BTRC string cannot hold", what + " returned a string too long for a BTRC string"];
+		Vector<IRNode> conditions = [IRNode.binary(length, "<", IRNode.literal("0")), IRNode.binary(length, ">", IRNode.literal("2147483646"))];
+		Vector<IRNode> copy = [
+			IRNode.variableDeclaration("long long", "__btrc_units", IRNode.call("btrcCOMTextUnits", [output, IRNode.literal(method.outputFree == "SysFreeString" ? "1" : "0")])),
+			IRNode.variableDeclaration("long long", "__btrc_length", IRNode.call("btrcCOMTextLength", [output, units]))
+		];
+		for index in range(2) {
+			IRNode thrown = IRNode.call("__btrc_throw", [IRNode.literal("\"" + refusals.get(index) + "\"")]);
+			((IRCallPayload)thrown.payload).neverReturns = true;
+			copy.push(IRNode.ifStatement(conditions.get(index), IRNode.block([IRNode.expressionStatement(IRNode.call(method.outputFree, [output])), IRNode.expressionStatement(thrown)]), null));
+		}
+		copy.push(IRNode.assignment(text, IRNode.call("__btrc_string_alloc", [IRNode.cast("int", length)])));
+		copy.push(IRNode.expressionStatement(IRNode.call("btrcCOMEncodeText", [output, units, text])));
+		copy.push(IRNode.expressionStatement(IRNode.call(method.outputFree, [output])));
+		body.push(IRNode.variableDeclaration("char*", "__btrc_text", IRNode.literal("NULL")));
+		body.push(IRNode.ifStatement(IRNode.binary(output, "!=", IRNode.literal("NULL")), IRNode.block(copy), null));
+		return text;
+	}
+
+	/* A generated COM sink: an M2 holder implementing a com resource's table,
+	 * and its factory. The holder is the object the source receives: one
+	 * static const table, a COM count, a state word (0 live, 1 cancelled, 2
+	 * dead), the creating thread, and one external claim on its
+	 * CallbackContext, held while the count is positive. Every entry checks
+	 * the thread (rules 3 and 4), and a dead holder aborts AddRef and
+	 * QueryInterface. An event pins the holder with its count, then enters the
+	 * context, so a handler may Unadvise from inside it; after cancellation an
+	 * event returns S_OK without entering BTRC. The registration owns one claim
+	 * on the source and the Advise cookie, unregisters with Unadvise, and lets
+	 * the holder free itself at zero once it is gone
+	 * (native-interop-ownership.md section 2.4). */
+	public void emitComSinkAdapter(Node declaration, FeNativeCallContract contract, IRModule module) {
+		FeNativeComSink? selected = contract.comSink;
+		if (selected == null) { throw "com sink adapter requires its sink projection"; }
+		FeNativeComSink sink = selected;
+		Vector<IRNode> noArguments = [];
+		string prefix = "__btrc_com_sink_" + sink.resource;
+		string holderName = prefix + "_holder";
+		string registrationName = prefix + "_registration";
+		string holderType = "struct " + holderName + "*";
+		string registrationType = "struct " + registrationName + "*";
+		Node contextType = declaration.returnType;
+		string contextC = self.cTypes.lower(contextType);
+		string contextSymbol = TypeIdentity.mangleGenericSymbol(contextType.base, contextType.genericArgs());
+		Node tokenType = contextType.genericArgs().get(1);
+		string tokenC = self.cTypes.lower(tokenType);
+		string tokenSymbol = TypeIdentity.mangleGenericSymbol(tokenType.base, tokenType.genericArgs());
+		Node receiverType = contextType.genericArgs().get(0);
+		module.structForwards.push(IRStructForward(holderName));
+		module.structForwards.push(IRStructForward(registrationName));
+		var holderDefinition = IRStructDef(); holderDefinition.name = holderName;
+		holderDefinition.fields = [IRStructField(sink.tableType, "lpVtbl"), IRStructField("uint32_t", "comCount"), IRStructField("uint32_t", "state"), IRStructField("void*", "context"), IRStructField("volatile int*", "thread"), IRStructField("bool", "registered")];
+		module.structDefs.push(holderDefinition);
+		var registrationDefinition = IRStructDef(); registrationDefinition.name = registrationName;
+		registrationDefinition.fields = [IRStructField("void*", "source"), IRStructField(sink.cookieType, "cookie"), IRStructField(holderType, "sink")];
+		module.structDefs.push(registrationDefinition);
+		IRNode holder = IRNode.variable("holder");
+		IRNode registration = IRNode.variable("registration");
+		IRNode state = IRNode.fieldAccess(holder, "state", true);
+		IRNode count = IRNode.fieldAccess(holder, "comCount", true);
+		IRNode registered = IRNode.fieldAccess(holder, "registered", true);
+		IRNode context = IRNode.cast(contextC, IRNode.fieldAccess(holder, "context", true));
+		string what = "Native COM sink " + sink.resource;
+		IRNode onThread = IRNode.binary(IRNode.fieldAccess(holder, "thread", true), "!=", IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false)));
+		/* QueryInterface: IID_IUnknown, the sink's IID and its bases', by memcmp. */
+		Vector<string> queryNames = ["This", "riid", "ppvObject"];
+		Vector<IRParam> queryParameters = [];
+		for index in range(3) { queryParameters.push(IRParam(sink.queryParameters.get(index), queryNames.get(index))); }
+		IRNode riid = IRNode.variable("riid");
+		IRNode out = IRNode.variable("ppvObject");
+		IRNode matches = self.comIidTest(riid, sink.iids.get(0));
+		for index in range(1, sink.iids.length) { matches = IRNode.binary(matches, "||", self.comIidTest(riid, sink.iids.get(index))); }
+		self.boundary.nativeUniqueFunction(module, prefix + "_slot_QueryInterface", sink.statusType, queryParameters, [
+			self.comSinkHolder(holderType),
+			self.boundary.nativeAbortIf(onThread, what + ".QueryInterface: called off its apartment thread"),
+			self.boundary.nativeAbortIf(IRNode.binary(state, "==", IRNode.literal("2u")), what + ".QueryInterface: the holder is dead"),
+			IRNode.ifStatement(IRNode.binary(out, "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(IRNode.cast(sink.statusType, IRNode.literal("-2147467261")))]), null),
+			IRNode.assignment(IRNode.dereference(out), IRNode.literal("NULL")),
+			IRNode.ifStatement(IRNode.binary(riid, "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(IRNode.cast(sink.statusType, IRNode.literal("-2147467261")))]), null),
+			IRNode.ifStatement(matches, IRNode.block([
+			IRNode.assignment(count, IRNode.binary(count, "+", IRNode.literal("1u"))),
+			IRNode.assignment(IRNode.dereference(out), IRNode.cast("void*", IRNode.variable("This"))),
+			IRNode.returnStatement(IRNode.cast(sink.statusType, IRNode.literal("0")))
+		]), null),
+			IRNode.returnStatement(IRNode.cast(sink.statusType, IRNode.literal("-2147467262")))
+		]);
+		self.boundary.nativeUniqueFunction(module, prefix + "_slot_AddRef", sink.countType, [IRParam(sink.countParameter, "This")], [
+			self.comSinkHolder(holderType),
+			self.boundary.nativeAbortIf(onThread, what + ".AddRef: called off its apartment thread"),
+			self.boundary.nativeAbortIf(IRNode.binary(state, "==", IRNode.literal("2u")), what + ".AddRef: the holder is dead"),
+			IRNode.assignment(count, IRNode.binary(count, "+", IRNode.literal("1u"))),
+			IRNode.returnStatement(IRNode.cast(sink.countType, count))
+		]);
+		/* At zero the holder is dead before anything is released; it frees
+		 * itself once its registration has also let go of it. */
+		IRNode remaining = IRNode.variable("remaining");
+		Vector<IRNode> finalRelease = [IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType)), IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))];
+		self.boundary.nativeUniqueFunction(module, prefix + "_slot_Release", sink.countType, [IRParam(sink.countParameter, "This")], [
+			self.comSinkHolder(holderType),
+			self.boundary.nativeAbortIf(onThread, what + ".Release: foreign holder released on the wrong thread"),
+			self.boundary.nativeAbortIf(IRNode.binary(IRNode.binary(state, "==", IRNode.literal("2u")), "||", IRNode.binary(count, "==", IRNode.literal("0u"))), what + ".Release: the holder is dead"),
+			IRNode.assignment(count, IRNode.binary(count, "-", IRNode.literal("1u"))),
+			IRNode.variableDeclaration("uint32_t", "remaining", count),
+			IRNode.ifStatement(IRNode.binary(remaining, "==", IRNode.literal("0u")), IRNode.block([
+			IRNode.assignment(state, IRNode.literal("2u")),
+			self.boundary.nativeCallbackBoundary(finalRelease, module),
+			IRNode.assignment(IRNode.fieldAccess(holder, "context", true), IRNode.literal("NULL")),
+			IRNode.ifStatement(IRNode.unary("!", registered, true), IRNode.block([IRNode.expressionStatement(IRNode.call("free", [holder])), IRNode.expressionStatement(IRNode.call("btrcCOMSinkClosed", noArguments))]), null)
+		]), null),
+			IRNode.returnStatement(IRNode.cast(sink.countType, remaining))
+		]);
+		/* Each event pins the holder, then enters the context (rule 2). */
+		Vector<string> slots = [prefix + "_slot_QueryInterface", prefix + "_slot_AddRef", prefix + "_slot_Release"];
+		for method in sink.methods {
+			Vector<IRParam> eventParameters = [];
+			Map<string, bool> eventNames = {};
+			Vector<IRNode> callArguments = [IRNode.variable("receiver")];
+			for index in range(method.nativeParameters.length) {
+				string parameterName = index == 0 ? "This" : f"argument{index}";
+				eventParameters.push(IRParam(method.nativeParameters.get(index), parameterName));
+				eventNames.put(parameterName, true);
+				if (index > 0) { callArguments.push(IRNode.variable(parameterName)); }
+			}
+			IRNode eventReceiver = IRNode.variable("receiver");
+			IRNode result = IRNode.variable("result");
+			Vector<IRNode> inner = [];
+			IRNode eventCleanup = self.boundary.nativeCleanupScope(eventNames, inner);
+			IRNode receiverSlot = IRNode.variableDeclaration(self.cTypes.lower(receiverType), "receiver", IRNode.call(contextSymbol + "_enter", [context]));
+			inner.push(receiverSlot);
+			inner.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(receiverSlot, self.managedValues.runtimeType(receiverType))));
+			inner.push(IRNode.variableDeclaration(method.nativeReturn, "result", IRNode.cast(method.nativeReturn, IRNode.literal("0"))));
+			inner.push(IRNode.ifStatement(eventReceiver, IRNode.block([
+				IRNode.assignment(result, IRNode.cast(method.nativeReturn, IRNode.call(sink.handler + "_" + method.name, callArguments))),
+				IRNode.expressionStatement(IRNode.call(contextSymbol + "_leave", [context]))
+			]), null));
+			self.boundary.releaseStoredLocal(eventReceiver, receiverType, inner);
+			inner.push(eventCleanup);
+			inner.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+			inner.push(IRNode.expressionStatement(IRNode.call(prefix + "_slot_Release", [IRNode.variable("This")])));
+			inner.push(IRNode.returnStatement(result));
+			string slotName = prefix + "_slot_" + method.slot;
+			self.boundary.nativeUniqueFunction(module, slotName, method.nativeReturn, eventParameters, [
+				self.comSinkHolder(holderType),
+				self.boundary.nativeAbortIf(onThread, what + "." + method.slot + ": called off its apartment thread"),
+				self.boundary.nativeAbortIf(IRNode.binary(state, "==", IRNode.literal("2u")), what + "." + method.slot + ": the holder is dead"),
+				/* After cancellation the source may still hold the sink: S_OK, without BTRC. */
+				IRNode.ifStatement(IRNode.binary(state, "!=", IRNode.literal("0u")), IRNode.block([IRNode.returnStatement(IRNode.cast(method.nativeReturn, IRNode.literal("0")))]), null),
+				IRNode.assignment(count, IRNode.binary(count, "+", IRNode.literal("1u"))),
+				self.boundary.nativeCallbackBoundary(inner, module)
+			]);
+			slots.push(slotName);
+		}
+		Vector<IRNode> entries = [];
+		for slot in slots { entries.push(IRNode.functionReference(slot)); }
+		var table = IRGlobalDecl("const " + sink.tableRecord, prefix + "_table");
+		table.init = IRNode.initializerList(entries);
+		module.globalDecls.push(table);
+		IRNode sourceNative = IRNode.variable("__btrc_native");
+		string sourceWhat = what + ": " + sink.source;
+		/* Unregister: Unadvise the cookie. The sink is cancelled first, so later
+		 * events return S_OK; a dead sink is already unreachable from the source. */
+		IRNode present = IRNode.binary(holder, "!=", IRNode.literal("NULL"));
+		Vector<IRNode> unregisterBody = [
+			IRNode.variableDeclaration(registrationType, "registration", IRNode.cast(registrationType, IRNode.variable("rawRegistration"))),
+			IRNode.variableDeclaration(holderType, "holder", IRNode.fieldAccess(registration, "sink", true)),
+			IRNode.ifStatement(IRNode.binary(present, "&&", IRNode.binary(state, "==", IRNode.literal("0u"))), IRNode.block([IRNode.assignment(state, IRNode.literal("1u"))]), null),
+			self.comApartment(),
+			IRNode.variableDeclaration(sink.sourceType, "__btrc_native", IRNode.cast(sink.sourceType, IRNode.fieldAccess(registration, "source", true)))
+		];
+		IRNode unadvise = self.comTableCall(sink.sourceTable, sourceNative, sink.unregisterSlot, [IRNode.fieldAccess(registration, "cookie", true)], sourceWhat + "." + sink.unregisterMethod, unregisterBody);
+		IRNode status = IRNode.variable("status");
+		unregisterBody.push(IRNode.variableDeclaration(sink.unregisterStatus, "status", unadvise));
+		unregisterBody.push(IRNode.returnStatement(IRNode.binary(IRNode.binary(status, ">=", IRNode.literal("0")), "||", IRNode.binary(present, "&&", IRNode.binary(state, "==", IRNode.literal("2u"))))));
+		self.boundary.nativeUniqueFunction(module, prefix + "_unregister", "bool", [IRParam("void*", "rawRegistration")], unregisterBody);
+		/* Destroy: the registration has drained. It ends its source claim and
+		 * frees a dead sink; a live one stays cancelled until its last Release. */
+		self.boundary.nativeUniqueFunction(module, prefix + "_destroy", "void", [IRParam("void*", "rawRegistration")], [
+			IRNode.variableDeclaration(registrationType, "registration", IRNode.cast(registrationType, IRNode.variable("rawRegistration"))),
+			IRNode.variableDeclaration(holderType, "holder", IRNode.fieldAccess(registration, "sink", true)),
+			IRNode.ifStatement(present, IRNode.block([
+			IRNode.assignment(registered, IRNode.literal("false")),
+			IRNode.ifStatement(IRNode.binary(state, "==", IRNode.literal("0u")), IRNode.block([IRNode.assignment(state, IRNode.literal("1u"))]), null),
+			IRNode.ifStatement(IRNode.binary(state, "==", IRNode.literal("2u")), IRNode.block([IRNode.expressionStatement(IRNode.call("free", [holder])), IRNode.expressionStatement(IRNode.call("btrcCOMSinkClosed", noArguments))]), null)
+		]), null),
+			IRNode.expressionStatement(IRNode.call("__btrc_native_" + sink.source + "_release", [IRNode.fieldAccess(registration, "source", true)])),
+			IRNode.expressionStatement(IRNode.call("free", [registration]))
+		]);
+		self.boundary.nativeUniqueFunction(module, prefix + "_cancel", "bool", [IRParam(tokenC, "token")], [IRNode.returnStatement(IRNode.call(tokenSymbol + "_unregister", [IRNode.variable("token")]))]);
+		/* The factory: registration, token and context, then the holder, then Advise. */
+		Vector<IRParam> parameters = [];
+		Map<string, bool> parameterNames = {};
+		for parameter in declaration.params() {
+			IRParam lowered = self.cTypes.lowerParameter(parameter);
+			parameters.push(lowered);
+			parameterNames.put(lowered.name, true);
+		}
+		IRNode source = IRNode.variable(parameters.get(0).name);
+		IRNode receiver = IRNode.variable(parameters.get(1).name);
+		IRNode scope = IRNode.variable(parameters.get(2).name);
+		Vector<IRNode> body = [];
+		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, body);
+		for parameter in parameters { body.push(self.boundary.nativeNullGuard(IRNode.variable(parameter.name), f"Native call {declaration.name}: null {parameter.name}")); }
+		body.push(self.comApartment());
+		self.context.referenceHelper("__btrc_safe_calloc");
+		body.push(IRNode.variableDeclaration(registrationType, "registration", IRNode.cast(registrationType, IRNode.call("__btrc_safe_calloc", [IRNode.literal("1"), IRNode.sizeofType("struct " + registrationName)]))));
+		/* The registration's own claim keeps the source alive until Unadvise. */
+		body.push(IRNode.assignment(IRNode.fieldAccess(registration, "source", true), IRNode.cast("void*", source)));
+		body.push(IRNode.expressionStatement(IRNode.call("__btrc_native_" + sink.source + "_retain", [source])));
+		IRNode token = IRNode.variable("registrationToken");
+		IRNode tokenSlot = IRNode.variableDeclaration(tokenC, "registrationToken", IRNode.call(tokenSymbol + "_new", [IRNode.functionReference(prefix + "_destroy"), IRNode.cast("void*", registration), IRNode.functionReference(prefix + "_destroy"), IRNode.functionReference(prefix + "_unregister"), IRNode.cast("void*", registration)]));
+		IRNode contextValue = IRNode.variable("context");
+		IRNode contextSlot = IRNode.variableDeclaration(contextC, "context", IRNode.call(contextSymbol + "_new", [receiver, IRNode.functionReference(prefix + "_cancel")]));
+		body.push(tokenSlot);
+		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(tokenSlot, self.managedValues.runtimeType(tokenType))));
+		body.push(contextSlot);
+		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(contextSlot, self.managedValues.runtimeType(contextType))));
+		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_activate", [contextValue, scope])));
+		body.push(IRNode.variableDeclaration(holderType, "holder", IRNode.cast(holderType, IRNode.call("__btrc_safe_calloc", [IRNode.literal("1"), IRNode.sizeofType("struct " + holderName)]))));
+		body.push(IRNode.expressionStatement(IRNode.call("btrcCOMSinkOpened", noArguments)));
+		body.push(IRNode.assignment(IRNode.fieldAccess(holder, "lpVtbl", true), IRNode.cast(sink.tableType, IRNode.addressOf(IRNode.variable(prefix + "_table")))));
+		/* The factory's own reference, ended after Advise. */
+		body.push(IRNode.assignment(count, IRNode.literal("1u")));
+		body.push(IRNode.assignment(IRNode.fieldAccess(holder, "thread", true), IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false))));
+		body.push(IRNode.assignment(registered, IRNode.literal("true")));
+		/* The holder's one external claim on the context. */
+		body.push(IRNode.expressionStatement(self.managedLifetime.retainValue(contextValue, contextType)));
+		body.push(IRNode.assignment(IRNode.fieldAccess(holder, "context", true), IRNode.cast("void*", contextValue)));
+		body.push(IRNode.assignment(IRNode.fieldAccess(registration, "sink", true), holder));
+		body.push(IRNode.variableDeclaration(sink.sourceType, "__btrc_native", IRNode.cast(sink.sourceType, source)));
+		Vector<IRNode> adviseArguments = [];
+		for index in range(2) {
+			if (index == sink.sinkPosition) { adviseArguments.push(IRNode.cast(sink.sinkSpelling, IRNode.cast("void*", holder))); }
+			else { adviseArguments.push(IRNode.addressOf(IRNode.fieldAccess(registration, "cookie", true))); }
+		}
+		IRNode advise = self.comTableCall(sink.sourceTable, sourceNative, sink.registerSlot, adviseArguments, sourceWhat + "." + sink.registerMethod, body);
+		IRNode registrationStatus = IRNode.variable("registrationStatus");
+		body.push(IRNode.variableDeclaration(sink.registerStatus, "registrationStatus", advise));
+		body.push(IRNode.expressionStatement(IRNode.call(prefix + "_slot_Release", [IRNode.cast(sink.countParameter, IRNode.cast("void*", holder))])));
+		string failure = "COM sink " + sink.resource + ": " + sink.source + "." + sink.registerMethod + " failed with HRESULT 0x%08X";
+		Vector<IRNode> failed = [];
+		if (sink.activationFailure == "abort") {
+			IRNode abortCall = IRNode.call("abort", noArguments);
+			((IRCallPayload)abortCall.payload).neverReturns = true;
+			failed.push(IRNode.expressionStatement(IRNode.call("fprintf", [IRNode.variable("stderr"), IRNode.literal("\"" + failure + "\\n\""), IRNode.cast("unsigned int", registrationStatus)])));
+			failed.push(IRNode.expressionStatement(abortCall));
+		} else {
+			self.context.referenceHelper("__btrc_throw");
+			IRNode message = IRNode.variable("__btrc_message");
+			failed.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_abortActivation", [contextValue])));
+			failed.push(IRNode.arrayDeclaration("char", "__btrc_message", IRNode.literal("160"), null));
+			failed.push(IRNode.expressionStatement(IRNode.call("snprintf", [message, IRNode.sizeofExpression(message), IRNode.literal("\"" + failure + "\""), IRNode.cast("unsigned int", registrationStatus)])));
+			IRNode thrown = IRNode.call("__btrc_throw", [message]);
+			((IRCallPayload)thrown.payload).neverReturns = true;
+			failed.push(IRNode.expressionStatement(thrown));
+		}
+		body.push(IRNode.ifStatement(IRNode.binary(registrationStatus, "<", IRNode.literal("0")), IRNode.block(failed), null));
+		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [contextValue, token])));
+		self.boundary.releaseStoredLocal(token, tokenType, body);
+		body.push(cleanup);
+		body.push(IRNode.returnStatement(contextValue));
+		self.boundary.nativeUniqueFunction(module, contract.adapterSymbol(declaration.name), contextC, parameters, body);
+	}
+}

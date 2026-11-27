@@ -1,0 +1,524 @@
+import ../../../analyzer/Models.btrc;
+import ../../../analyzer/ownership/Values.btrc;
+import ../../../frontend/Models.btrc;
+import ../../../generated/ast/Node.btrc;
+import ../../Model.btrc;
+import ../Context.btrc;
+import ../Types.btrc;
+import ../ownership/Lifetime.btrc;
+import ../ownership/ManagedTypes.btrc;
+
+/* The managed/native boundary primitives every foreign-language lowerer shares:
+ * null guards, cleanup scopes, leases, callback thunks, stored callback
+ * contexts and unique-resource lifetimes. */
+
+class NativeBoundaryLowerer {
+	private Analyzed analyzed;
+	private ManagedValueSemantics managedValues;
+	private LoweringContext context;
+	private ManagedLifetimeLowerer managedLifetime;
+	private ManagedTypeLowerer managedTypes;
+	private CTypeLowerer cTypes;
+	private Map<string, FeNativeResourceBinding> nativeResources;
+	public Map<string, string> nativeSpellings;
+
+	public NativeBoundaryLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, LoweringContext context, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, CTypeLowerer cTypes) {
+		self.analyzed = analyzed;
+		self.managedValues = managedValues;
+		self.context = context;
+		self.managedLifetime = managedLifetime;
+		self.managedTypes = managedTypes;
+		self.cTypes = cTypes;
+		self.nativeResources = {};
+		self.nativeSpellings = {};
+		for imported in analyzed.nativeDeclarations {
+			FeNativeResourceBinding? resource = imported.resource;
+			if (resource == null) { continue; }
+			FeNativeResourceBinding owned = resource;
+			self.nativeResources.put(owned.name, owned);
+			/* The C type each resource's adapters convert to: a COM interface is
+			 * its record pointer (`IStream*`), a reference-counted resource its typedef. */
+			self.nativeSpellings.put(owned.name, imported.typeSpelling.isEmpty() ? owned.name : imported.typeSpelling);
+		}
+	}
+
+	public bool uniqueResource(string name) { return self.nativeResources.has(name) && self.nativeResources.get(name).ownership == "unique"; }
+
+	public bool comResource(string name) { return self.nativeResources.has(name) && self.nativeResources.get(name).ownership == "com"; }
+
+	public IRNode nativeNullGuard(IRNode value, string message, bool realtime = false) {
+		Vector<IRNode> noArguments = [];
+		if (realtime) {
+			IRNode trap = IRNode.call("__builtin_trap", noArguments);
+			((IRCallPayload)trap.payload).neverReturns = true;
+			return IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block([IRNode.expressionStatement(trap)]), null);
+		}
+		IRNode abortCall = IRNode.call("abort", noArguments);
+		((IRCallPayload)abortCall.payload).neverReturns = true;
+		Vector<IRNode> failure = [IRNode.expressionStatement(IRNode.call("fputs", [IRNode.literal("\"" + message + "\\n\""), IRNode.variable("stderr")])), IRNode.expressionStatement(abortCall)];
+		return IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block(failure), null);
+	}
+
+	public IRNode nativeCleanupScope(Map<string, bool> parameterNames, Vector<IRNode> statements) {
+		string marker = "__btrc_native_cleanup_mark";
+		while (parameterNames.has(marker)) { marker = marker + "_"; }
+		Vector<IRNode> noArguments = [];
+		self.context.referenceHelper("__btrc_cleanup_mark");
+		self.context.referenceHelper("__btrc_discard_cleanups_to");
+		statements.push(IRNode.variableDeclaration("int", marker, IRNode.call("__btrc_cleanup_mark", noArguments)));
+		return IRNode.expressionStatement(IRNode.call("__btrc_discard_cleanups_to", [IRNode.variable(marker)]));
+	}
+
+	public IRNode emitNativeLease(int index, Node valueType, IRNode argument, Map<string, bool> parameterNames, Vector<IRNode> statements, Vector<Vector<IRNode>> releases, bool owned = false, Vector<IRNode>? locals = null, bool attachment = false) {
+		string name = f"__btrc_native_argument_{index}";
+		while (parameterNames.has(name)) { name = name + "_"; }
+		string valueCType = self.cTypes.lower(valueType);
+		IRNode slot = IRNode.variableDeclaration(valueCType, name, locals == null ? argument : IRNode.literal("NULL"));
+		IRNode value = IRNode.variable(name);
+		if (locals == null) { statements.push(slot); }
+		else { locals.push(slot); statements.push(IRNode.assignment(value, argument)); }
+		if (!owned) { statements.push(IRNode.expressionStatement(self.managedLifetime.retainValue(value, valueType))); }
+		IRNode registration = self.managedLifetime.registerCleanupSlot(slot, self.managedValues.runtimeType(valueType));
+		string operation = attachment ? "attachment" : "borrow";
+		if (self.uniqueResource(valueType.base)) {
+			string prefix = "__btrc_unique_" + valueType.base;
+			statements.push(IRNode.expressionStatement(IRNode.call(prefix + "_begin_" + operation, [value])));
+			registration.argsMut().set(2, IRNode.functionReference(prefix + "_end_" + operation));
+			statements.push(IRNode.expressionStatement(registration));
+			string releasedName = f"__btrc_native_released_{index}";
+			while (parameterNames.has(releasedName)) { releasedName = releasedName + "_"; }
+			releases.push([
+				IRNode.variableDeclaration(valueCType, releasedName, value),
+				IRNode.assignment(value, IRNode.literal("NULL")),
+				IRNode.expressionStatement(IRNode.call(prefix + "_end_" + operation, [IRNode.variable(releasedName)]))
+			]);
+			return value;
+		}
+		statements.push(IRNode.expressionStatement(registration));
+		Vector<IRNode> releaseStatements = [];
+		Vector<IRNode> releaseExpressions = self.managedLifetime.releaseAndClear(value, valueType, valueCType, releaseStatements);
+		for expression in releaseExpressions { releaseStatements.push(IRNode.expressionStatement(expression)); }
+		releases.push(releaseStatements);
+		return value;
+	}
+
+	public Vector<IRNode> emitNativeCallbackContext(string functionName, FeNativeCallbackProjection callback, IRNode receiver, Map<string, bool> parameterNames, Vector<IRNode> statements, IRModule module) {
+		IRNode thunk = self.emitNativeCallback(functionName, callback, module);
+		string contextType = f"struct __btrc_native_callback_{functionName}_{callback.parameterIndex}_context";
+		string contextName = f"__btrc_callback_context_{callback.parameterIndex}";
+		while (parameterNames.has(contextName)) { contextName = contextName + "_"; }
+		statements.push(IRNode.variableDeclaration(contextType, contextName, IRNode.compoundLiteral(contextType, ["receiver", "thread"], [receiver, IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false))])));
+		return [thunk, IRNode.addressOf(IRNode.variable(contextName))];
+	}
+
+	public Vector<Node> nativeCallbackTypes(FeNativeCallbackProjection callback) {
+		Vector<Node> parameters = [];
+		if (!callback.superBeforeArguments) {
+			/* Scoped overrides also have an analyzed native method signature:
+			 * object references and SDK record values retain their own shapes. */
+			var native = callback.nativeMethod;
+			if (native == null) { throw "Missing native method for payload-free admission"; }
+			bool found = false;
+			for imported in self.analyzed.nativeDeclarations {
+				if (imported.declaration.kind != NK_CLASS_DECL || imported.language != "objective-c") { continue; }
+				for method in imported.declaration.members() {
+					if (!imported.methods.has(method.name)) { continue; }
+					var selected = imported.methods.get(method.name).objectiveCMethod;
+					if (selected != null && selected.name == native.name) { parameters = method.params(); found = true; break; }
+				}
+				if (found) { break; }
+			}
+			if (!found || parameters.length != callback.nativeParameters.length) { throw "Missing analyzed native signature for payload-free admission"; }
+		} else {
+			for method in self.analyzed.interfaceTable.get(callback.interfaceName).methods() { if (method.name == callback.methodName) { parameters = method.params(); break; } }
+		}
+		Vector<Node> types = [];
+		int position = 0;
+		for index in range(callback.parameters.length) {
+			if (callback.isContext(index)) { types.push(callback.parameters.get(index)); }
+			else { types.push(parameters.get(position).type); position++; }
+		}
+		return types;
+	}
+
+	private IRNode emitNativeCallback(string functionName, FeNativeCallbackProjection callback, IRModule module) {
+		var valueTypes = self.nativeCallbackTypes(callback);
+		var adapter = IRFunction();
+		adapter.name = f"__btrc_native_callback_{functionName}_{callback.parameterIndex}";
+		adapter.returnType = self.cTypes.lower(callback.returnType);
+		adapter.isStatic = true;
+		var contextStruct = IRStructDef();
+		contextStruct.name = adapter.name + "_context";
+		contextStruct.fields.push(IRStructField(callback.interfaceName + "*", "receiver"));
+		contextStruct.fields.push(IRStructField("volatile int*", "thread"));
+		module.structDefs.push(contextStruct);
+		string contextType = "const struct " + contextStruct.name + "*";
+		IRNode context = IRNode.variable("__btrc_context");
+		IRNode contextDeclaration = IRNode.variableDeclaration(contextType, "__btrc_context", IRNode.cast(contextType, IRNode.variable(f"argument{callback.callbackContextIndex}")));
+		Vector<IRNode> arguments = [IRNode.fieldAccess(context, "receiver", true)];
+		Vector<IRNode> body = [];
+		Vector<Vector<IRNode>> releases = [];
+		Vector<IRNode> cleanup = [];
+		Map<string, bool> parameterNames = {};
+		for index in range(callback.parameters.length) {
+			string name = f"argument{index}";
+			Node valueType = valueTypes.get(index);
+			adapter.params.push(IRParam(self.cTypes.lower(valueType), name));
+			parameterNames.put(name, true);
+			IRNode value = IRNode.variable(name);
+			if (self.managedValues.isNative(valueType)) {
+				if (!valueType.isNullable) { body.push(self.objectiveCNullGuard(value, f"Native callback {functionName}: null argument {index}")); }
+				if (cleanup.length == 0) { cleanup.push(self.nativeCleanupScope(parameterNames, body)); }
+				value = self.emitNativeLease(index, valueType, value, parameterNames, body, releases);
+			}
+			if (index != callback.callbackContextIndex) { arguments.push(value); }
+		}
+		IRNode call = IRNode.call(callback.interfaceName + "_invoke", arguments);
+		if (adapter.returnType == "void") { body.push(IRNode.expressionStatement(call)); }
+		else { body.push(IRNode.variableDeclaration(adapter.returnType, "__btrc_callback_result", call)); }
+		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
+		body.extend(cleanup);
+		body.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		body.push(IRNode.returnStatement(adapter.returnType == "void" ? null : IRNode.variable("__btrc_callback_result")));
+		Vector<IRNode> noArguments = [];
+		IRNode abortCall = IRNode.call("abort", noArguments);
+		((IRCallPayload)abortCall.payload).neverReturns = true;
+		IRNode wrongThread = IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(context, "thread", true), "!=", IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false))), IRNode.block([
+			IRNode.expressionStatement(IRNode.call("fputs", [IRNode.literal("\"BTRC native callback delivered on the wrong thread\\n\""), IRNode.variable("stderr")])),
+			IRNode.expressionStatement(abortCall)
+		]), null);
+		adapter.body = IRNode.block([contextDeclaration, wrongThread, self.nativeCallbackBoundary(body, module)]);
+		var prototype = IRFunctionDecl(adapter.name, adapter.returnType, true);
+		prototype.params = self.cTypes.copyParameters(adapter.params);
+		module.functionDecls.push(prototype);
+		module.functions.push(adapter);
+		return IRNode.functionReference(adapter.name);
+	}
+
+	/* A BTRC exception reaching the boundary has already run its cleanups and
+	 * popped the boundary's frame. It terminates, unless `handled` handles it
+	 * (a Java natives thunk raising it in Java, failure = "throw"); the
+	 * exception's message is then in __btrc_tls.error_msg. */
+	public IRNode nativeCallbackBoundary(Vector<IRNode> body, IRModule module, Vector<IRNode>? handled = null) {
+		self.context.referenceHelper("__btrc_trycatch_globals");
+		self.context.referenceHelper("__btrc_push_try");
+		IRNode frame = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_stack", false), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
+		IRNode condition = IRNode.binary(IRNode.call("setjmp", [IRNode.fieldAccess(frame, "env", true)]), "==", IRNode.literal("0"));
+		Vector<IRNode> noArguments = [];
+		IRNode abortCall = IRNode.call("abort", noArguments);
+		((IRCallPayload)abortCall.payload).neverReturns = true;
+		Vector<IRNode> failure = [
+			IRNode.expressionStatement(IRNode.call("fputs", [IRNode.literal("\"BTRC native callback failed: \""), IRNode.variable("stderr")])),
+			IRNode.expressionStatement(IRNode.call("fputs", [IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false), IRNode.variable("stderr")])),
+			IRNode.expressionStatement(abortCall)
+		];
+		if (handled != null) { failure = handled; }
+		return IRNode.block([IRNode.expressionStatement(IRNode.call("__btrc_push_try", noArguments)), IRNode.ifStatement(condition, IRNode.block(body), IRNode.block(failure))]);
+	}
+
+	public void nativeUniqueFunction(IRModule module, string name, string result, Vector<IRParam> parameters, Vector<IRNode> statements) {
+		var declaration = IRFunctionDecl(name, result, true);
+		declaration.params = parameters;
+		module.functionDecls.push(declaration);
+		var adapter = IRFunction();
+		adapter.name = name; adapter.returnType = result; adapter.params = parameters;
+		adapter.isStatic = true; adapter.body = IRNode.block(statements);
+		module.functions.push(adapter);
+	}
+
+	public IRNode nativeUniqueChecked(string name, Vector<IRNode> arguments) {
+		IRNode guard = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource synchronization: {name} failed");
+		((IRControlPayload)guard.payload).condition = IRNode.binary(IRNode.call(name, arguments), "!=", IRNode.literal("0"));
+		return guard;
+	}
+
+	/* An abort with `message` when `condition` holds. */
+	public IRNode nativeAbortIf(IRNode condition, string message) {
+		IRNode guard = self.nativeNullGuard(IRNode.literal("NULL"), message);
+		((IRControlPayload)guard.payload).condition = condition;
+		return guard;
+	}
+
+	public void emitUniqueResource(FeNativeImportedDeclaration imported, IRModule module, string symbol = "", string releaseSymbol = "") {
+		var resource = imported.resource;
+		if (resource == null) { throw "unique native resource requires its resource binding"; }
+		string nativeType = imported.typeSpelling.isEmpty() ? resource.name : imported.typeSpelling;
+		bool statusRelease = !resource.releaseConsumption.isEmpty();
+		string closeType = "void";
+		for member in imported.declaration.members() { if (member.name == "close") { closeType = self.cTypes.lower(member.returnType); } }
+		module.appendPreprocessorDecl(IRPreprocessorDecl.include("pthread.h", true));
+		string owningSymbol = symbol.isEmpty() ? resource.name : symbol;
+		string destroySymbol = releaseSymbol.isEmpty() ? resource.releaseFunction : releaseSymbol;
+		string nativePrefix = "__btrc_native_" + owningSymbol;
+		string prefix = "__btrc_unique_" + owningSymbol;
+		module.structForwards.push(IRStructForward(nativePrefix));
+		string pointerType = "struct " + nativePrefix + "*";
+		IRNode owner = IRNode.variable("self");
+		IRNode value = IRNode.fieldAccess(owner, "value", true);
+		IRNode borrows = IRNode.fieldAccess(owner, "borrows", true);
+		IRNode closing = IRNode.fieldAccess(owner, "closing", true);
+		IRNode status = IRNode.fieldAccess(owner, "status", true);
+		IRNode closingThread = IRNode.fieldAccess(owner, "closingThread", true);
+		IRNode mutex = IRNode.addressOf(IRNode.fieldAccess(owner, "lock", true));
+		IRNode completed = IRNode.addressOf(IRNode.fieldAccess(owner, "completed", true));
+		Vector<IRParam> parameters = [IRParam(pointerType, "self")];
+		var definition = IRStructDef(); definition.name = nativePrefix;
+		self.managedTypes.appendHeaderField(definition);
+		definition.fields.push(IRStructField(nativeType, "value"));
+		definition.fields.push(IRStructField("unsigned int", "borrows"));
+		definition.fields.push(IRStructField("bool", "closing"));
+		definition.fields.push(IRStructField("pthread_t", "closingThread"));
+		definition.fields.push(IRStructField("pthread_mutex_t", "lock"));
+		definition.fields.push(IRStructField("pthread_cond_t", "completed"));
+		if (statusRelease) { definition.fields.push(IRStructField(closeType, "status")); }
+		if (!resource.storage.isEmpty()) { definition.fields.push(IRStructField(nativeType, "storage")); definition.fields.push(IRStructField("void*", "input")); definition.fields.push(IRStructField("bool", "inputAttached")); }
+		module.structDefs.push(definition);
+		for helper in ["__btrc_arc_retain", "__btrc_arc_release", "__btrc_safe_calloc"] { self.context.referenceHelper(helper); }
+		Vector<IRNode> noArguments = [];
+		IRNode lock = self.nativeUniqueChecked("pthread_mutex_lock", [mutex]);
+		IRNode unlock = self.nativeUniqueChecked("pthread_mutex_unlock", [mutex]);
+		IRNode reentrant = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource {resource.name}: reentrant close");
+		((IRControlPayload)reentrant.payload).condition = IRNode.call("pthread_equal", [closingThread, IRNode.call("pthread_self", noArguments)]);
+		IRNode wait = IRNode.whileStatement(closing, IRNode.block([reentrant, self.nativeUniqueChecked("pthread_cond_wait", [completed, mutex])]));
+		IRNode borrowed = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource {resource.name}: close during borrow");
+		((IRControlPayload)borrowed.payload).condition = IRNode.binary(borrows, "!=", IRNode.literal("0"));
+		Vector<IRNode> close = [
+			IRNode.ifStatement(IRNode.binary(owner, "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(statusRelease ? IRNode.literal("0") : null)]), null),
+			lock, wait
+		];
+		if (statusRelease) { close.push(IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block([
+				IRNode.variableDeclaration(closeType, "result", status), unlock, IRNode.returnStatement(IRNode.variable("result"))
+			]), null)); }
+		close.extend([borrowed, IRNode.variableDeclaration(nativeType, "native", value),
+			IRNode.assignment(value, IRNode.literal("NULL")), IRNode.assignment(closing, IRNode.literal("true")),
+			IRNode.assignment(closingThread, IRNode.call("pthread_self", noArguments)), unlock
+		]);
+		IRNode destroyCall = IRNode.call(destroySymbol, [IRNode.variable("native")]);
+		if (statusRelease) { close.push(IRNode.variableDeclaration(closeType, "result", destroyCall)); }
+		else { close.push(IRNode.ifStatement(IRNode.variable("native"), IRNode.block([IRNode.expressionStatement(destroyCall)]), null)); }
+		if (!resource.storage.isEmpty()) {
+			for field in ["input", "storage"] {
+				IRNode storage = IRNode.fieldAccess(owner, field, true);
+				close.push(IRNode.expressionStatement(IRNode.call("free", [storage])));
+				close.push(IRNode.assignment(storage, IRNode.literal("NULL")));
+			}
+		}
+		close.push(lock);
+		if (statusRelease) { close.push(IRNode.assignment(status, IRNode.variable("result"))); }
+		close.extend([IRNode.assignment(closing, IRNode.literal("false")), self.nativeUniqueChecked("pthread_cond_broadcast", [completed]), unlock]);
+		if (statusRelease) { close.push(IRNode.returnStatement(IRNode.variable("result"))); }
+		self.nativeUniqueFunction(module, prefix + "_close", closeType, parameters, close);
+		self.nativeUniqueFunction(module, prefix + "_isOpen_public", "bool", parameters, [
+			IRNode.ifStatement(IRNode.binary(owner, "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(IRNode.literal("false"))]), null),
+			lock, IRNode.variableDeclaration("bool", "opened", IRNode.binary(IRNode.binary(value, "!=", IRNode.literal("NULL")), "&&", IRNode.binary(closing, "==", IRNode.literal("false")))), unlock, IRNode.returnStatement(IRNode.variable("opened"))
+		]);
+		IRNode destroyClose = IRNode.call(prefix + "_close", [owner]);
+		IRNode destroyCheck = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource {resource.name}: destruction outcome is indeterminate");
+		((IRControlPayload)destroyCheck.payload).condition = IRNode.binary(destroyClose, "!=", IRNode.literal("0"));
+		Vector<IRNode> destroy = [
+			IRNode.variableDeclaration(pointerType, "self", IRNode.cast(pointerType, IRNode.variable("raw"))),
+			resource.cleanupStatus == "abort" ? destroyCheck : IRNode.expressionStatement(destroyClose)
+		];
+		if (!resource.storage.isEmpty()) { for field in ["input", "storage"] { destroy.push(IRNode.expressionStatement(IRNode.call("free", [IRNode.fieldAccess(owner, field, true)]))); } }
+		destroy.extend([
+			self.nativeUniqueChecked("pthread_cond_destroy", [completed]), self.nativeUniqueChecked("pthread_mutex_destroy", [mutex]),
+			IRNode.expressionStatement(IRNode.call("free", [owner]))
+		]);
+		self.nativeUniqueFunction(module, prefix + "_destroy", "void", [IRParam("void*", "raw")], destroy);
+		self.managedTypes.emitDescriptor(module, prefix, false, false);
+		Vector<IRNode> create = [IRNode.variableDeclaration(pointerType, "self", IRNode.cast(pointerType, IRNode.call("__btrc_safe_calloc", [IRNode.literal("1"), IRNode.sizeofType("struct " + nativePrefix)])))];
+		create.push(self.nativeUniqueChecked("pthread_mutex_init", [mutex, IRNode.literal("NULL")]));
+		create.push(self.nativeUniqueChecked("pthread_cond_init", [completed, IRNode.literal("NULL")]));
+		self.managedTypes.appendHeaderInitialization(prefix, create);
+		create.push(IRNode.returnStatement(owner));
+		Vector<IRParam> noParameters = [];
+		self.nativeUniqueFunction(module, prefix + "_new", pointerType, noParameters, create);
+		self.nativeUniqueFunction(module, nativePrefix + "_retain", "void", [IRParam("void*", "raw")], [IRNode.expressionStatement(IRNode.call("__btrc_arc_retain", [IRNode.variable("raw")]))]);
+		self.nativeUniqueFunction(module, nativePrefix + "_release", "void", [IRParam("void*", "raw")], [IRNode.expressionStatement(IRNode.call("__btrc_arc_release", [IRNode.variable("raw"), IRNode.addressOf(IRNode.variable(self.managedTypes.descriptorSymbol(prefix)))]))]);
+		Vector<IRNode> publicClose = [];
+		if (statusRelease) { publicClose.push(self.nativeNullGuard(owner, f"Native resource {resource.name}: close on null owner")); }
+		publicClose.push(IRNode.expressionStatement(IRNode.call(nativePrefix + "_retain", [owner])));
+		IRNode closeCall = IRNode.call(prefix + "_close", [owner]);
+		publicClose.push(statusRelease ? IRNode.variableDeclaration(closeType, "result", closeCall) : IRNode.expressionStatement(closeCall));
+		publicClose.push(IRNode.expressionStatement(IRNode.call(nativePrefix + "_release", [owner])));
+		if (statusRelease) { publicClose.push(IRNode.returnStatement(IRNode.variable("result"))); }
+		self.nativeUniqueFunction(module, prefix + "_close_public", closeType, parameters, publicClose);
+		IRNode overflow = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource {resource.name}: borrow overflow");
+		((IRControlPayload)overflow.payload).condition = IRNode.binary(borrows, "==", IRNode.variable("UINT_MAX"));
+		IRNode exclusive = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource {resource.name}: exclusive operation in progress"); ((IRControlPayload)exclusive.payload).condition = closing;
+		self.nativeUniqueFunction(module, prefix + "_begin_borrow", "void", parameters, [
+			IRNode.ifStatement(IRNode.binary(owner, "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(null)]), null), lock,
+			self.nativeNullGuard(value, f"Native resource {resource.name}: use after close"), exclusive, overflow,
+			IRNode.assignment(borrows, IRNode.binary(borrows, "+", IRNode.literal("1"))), unlock
+		]);
+		self.nativeUniqueFunction(module, prefix + "_end_borrow", "void", [IRParam("void*", "raw")], [
+			IRNode.ifStatement(IRNode.binary(IRNode.variable("raw"), "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(null)]), null),
+			IRNode.variableDeclaration(pointerType, "self", IRNode.cast(pointerType, IRNode.variable("raw"))), lock,
+			IRNode.assignment(borrows, IRNode.binary(borrows, "-", IRNode.literal("1"))), unlock,
+			IRNode.expressionStatement(IRNode.call(nativePrefix + "_release", [owner]))
+		]);
+		if (!resource.storage.isEmpty()) {
+			IRNode attachmentBorrowed = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource {resource.name}: attachment during borrow"); ((IRControlPayload)attachmentBorrowed.payload).condition = IRNode.binary(borrows, "!=", IRNode.literal("0"));
+			IRNode attached = self.nativeNullGuard(IRNode.literal("NULL"), f"Native resource {resource.name}: input already attached"); ((IRControlPayload)attached.payload).condition = IRNode.fieldAccess(owner, "inputAttached", true);
+			self.nativeUniqueFunction(module, prefix + "_begin_attachment", "void", parameters, [
+				self.nativeNullGuard(owner, f"Native resource {resource.name}: attachment on null owner"), lock, exclusive,
+				self.nativeNullGuard(value, f"Native resource {resource.name}: use after close"), attachmentBorrowed, attached,
+				IRNode.assignment(closing, IRNode.literal("true")), IRNode.assignment(closingThread, IRNode.call("pthread_self", noArguments)), unlock
+			]);
+			self.nativeUniqueFunction(module, prefix + "_end_attachment", "void", [IRParam("void*", "raw")], [
+				IRNode.ifStatement(IRNode.binary(IRNode.variable("raw"), "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(null)]), null),
+				IRNode.variableDeclaration(pointerType, "self", IRNode.cast(pointerType, IRNode.variable("raw"))), lock,
+				IRNode.assignment(closing, IRNode.literal("false")), self.nativeUniqueChecked("pthread_cond_broadcast", [completed]), unlock,
+				IRNode.expressionStatement(IRNode.call(nativePrefix + "_release", [owner]))
+			]);
+		}
+	}
+
+	public void emitStoredContextLifetime(string prefix, Node contextType, string contextSymbol, IRModule module) {
+		IRNode context = IRNode.cast(self.cTypes.lower(contextType), IRNode.variable("rawContext"));
+		for operation in ["retain", "release"] {
+			var thunk = IRFunction();
+			thunk.name = prefix + "_" + operation;
+			thunk.returnType = "void";
+			thunk.isStatic = true;
+			thunk.params = [IRParam("void*", "rawContext")];
+			/* A foreign root uses an ordinary non-field ARC claim. Its access
+			 * check also applies when native ARC destroys the captured holder. */
+			IRNode action = operation == "retain" ? self.managedLifetime.retainValue(context, contextType) : self.managedLifetime.releaseValue(context, contextType);
+			thunk.body = self.nativeCallbackBoundary([
+				IRNode.expressionStatement(IRNode.call(contextSymbol + "_isOpen", [context])),
+				IRNode.expressionStatement(action),
+				IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))
+			], module);
+			self.cTypes.appendFunction(thunk, module);
+		}
+	}
+
+	private IRNode nativeStringView(int index, FeNativeStringView view, IRNode argument, IRNode receiver, Node valueType, Map<string, bool> parameterNames, Vector<IRNode> statements, Vector<Vector<IRNode>> releases) {
+		IRNode value = self.emitNativeLease(index, valueType, IRNode.literal("NULL"), parameterNames, statements, releases, true);
+		IRNode data = IRNode.fieldAccess(argument, view.data, false);
+		IRNode length = IRNode.fieldAccess(argument, view.length, false);
+		IRNode present = IRNode.binary(data, "!=", IRNode.literal("NULL"));
+		IRNode nonempty = IRNode.binary(present, "&&", IRNode.binary(length, "!=", IRNode.literal("0")));
+		IRNode invalidNull = IRNode.binary(length, "!=", IRNode.literal("0"));
+		if (view.nullMaximum) { invalidNull = IRNode.binary(invalidNull, "&&", IRNode.binary(length, "!=", IRNode.cast(view.lengthSpelling, IRNode.literal("-1")))); }
+		Vector<IRNode> conditions = [
+			IRNode.binary(IRNode.binary(data, "==", IRNode.literal("NULL")), "&&", invalidNull),
+			IRNode.binary(present, "&&", IRNode.binary(IRNode.cast("unsigned long long", length), ">", IRNode.literal("2147483647ULL"))),
+			IRNode.binary(nonempty, "&&", IRNode.binary(IRNode.call("memchr", [data, IRNode.literal("0"), IRNode.cast("size_t", length)]), "!=", IRNode.literal("NULL")))
+		];
+		Vector<string> messages = ["null data with nonempty length", "byte length exceeds BTRC string range", "embedded NUL cannot be represented as a BTRC string"];
+		Vector<IRNode> body = [];
+		for position in range(conditions.length) {
+			IRNode guard = self.nativeNullGuard(data, "Native string view: " + messages.get(position));
+			((IRControlPayload)guard.payload).condition = conditions.get(position);
+			body.push(guard);
+		}
+		body.push(IRNode.assignment(value, IRNode.ternary(nonempty, IRNode.call("__btrc_string_alloc", [IRNode.cast("int", length)]), IRNode.literal("\"\""))));
+		body.push(IRNode.ifStatement(nonempty, IRNode.block([IRNode.expressionStatement(IRNode.call("memcpy", [value, data, IRNode.cast("size_t", length)]))]), null));
+		statements.push(IRNode.ifStatement(receiver, IRNode.block(body), null));
+		return value;
+	}
+
+	public string emitStoredContextInvoker(string prefix, FeNativeCallbackProjection callback, Node contextType, string contextSymbol, IRModule module, bool consumeNativeClaim = false) {
+		var valueTypes = self.nativeCallbackTypes(callback);
+		var thunk = IRFunction();
+		thunk.name = prefix + "_invoke";
+		thunk.returnType = self.cTypes.lower(callback.returnType);
+		bool returnsValue = thunk.returnType != "void";
+		thunk.isStatic = true;
+		Map<string, bool> parameterNames = {};
+		for index in range(valueTypes.length) {
+			string name = f"argument{index}";
+			string parameterType = callback.stringArguments.has(index) ? callback.stringArguments.get(index).nativeSpelling : callback.ownedArguments.contains(index) ? callback.parameters.get(index).base : self.cTypes.lower(valueTypes.get(index));
+			thunk.params.push(IRParam(parameterType, name));
+			parameterNames.put(name, true);
+		}
+		IRNode contextValue = IRNode.variable(thunk.params.get(callback.callbackContextIndex).name);
+		/* A pointer-width integer slot holds the context pointer exactly. */
+		if (!callback.contextSpelling.isEmpty() && callback.contextSpelling != "pointer") { contextValue = IRNode.cast("uintptr_t", contextValue); }
+		IRNode context = IRNode.cast(self.cTypes.lower(contextType), contextValue);
+		Node receiverType = contextType.genericArgs().get(0);
+		IRNode receiver = IRNode.variable("receiver");
+		IRNode receiverSlot = IRNode.variableDeclaration(self.cTypes.lower(receiverType), "receiver", IRNode.call(contextSymbol + "_enter", [context]));
+		Vector<IRNode> body = [];
+		IRNode cleanup = self.nativeCleanupScope(parameterNames, body);
+		for index in callback.callbackContextIndices {
+			if (index == callback.callbackContextIndex) { continue; }
+			IRNode value = IRNode.variable(thunk.params.get(index).name);
+			IRNode guard = self.nativeNullGuard(value, f"Native callback {prefix}: inconsistent context slots");
+			((IRControlPayload)guard.payload).condition = IRNode.binary(value, "!=", IRNode.variable(thunk.params.get(callback.callbackContextIndex).name));
+			body.push(guard);
+		}
+		body.push(receiverSlot);
+		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(receiverSlot, self.managedValues.runtimeType(receiverType))));
+		if (returnsValue) {
+			body.push(self.objectiveCNullGuard(receiver, f"Stored callback {prefix}: query after cancellation"));
+			IRNode resultSlot = IRNode.variableDeclaration(thunk.returnType, "result", IRNode.literal("0"));
+			body.push(resultSlot);
+			if (self.managedValues.isNative(callback.returnType)) { body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(resultSlot, self.managedValues.runtimeType(callback.returnType)))); }
+		}
+		Vector<IRNode> arguments = [receiver];
+		Vector<Vector<IRNode>> releases = [];
+		for index in range(valueTypes.length) {
+			if (callback.isContext(index)) { continue; }
+			int argumentIndex = arguments.length - 1;
+			Node valueType = valueTypes.get(index);
+			IRNode value = IRNode.variable(thunk.params.get(index).name);
+			if (callback.stringArguments.has(index)) {
+				arguments.push(self.nativeStringView(argumentIndex, callback.stringArguments.get(index), value, receiver, valueType, parameterNames, body, releases));
+				continue;
+			}
+			bool owned = callback.ownedArguments.contains(index);
+			if (owned) { value = IRNode.cast(self.cTypes.lower(valueType), value); }
+			if (self.managedValues.isNative(valueType)) {
+				if (!valueType.isNullable) { body.push(self.objectiveCNullGuard(value, f"Stored callback {prefix}: null argument {argumentIndex}")); }
+				value = self.emitNativeLease(argumentIndex, valueType, value, parameterNames, body, releases, owned);
+			}
+			arguments.push(value);
+		}
+		IRNode invocation = IRNode.call(callback.interfaceName + "_" + callback.methodName, arguments);
+		body.push(IRNode.ifStatement(receiver, IRNode.block([
+			returnsValue ? IRNode.assignment(IRNode.variable("result"), invocation) : IRNode.expressionStatement(invocation),
+			IRNode.expressionStatement(IRNode.call(contextSymbol + "_leave", [context]))
+		]), null));
+		for (int index = releases.length - 1; index >= 0; index--) { body.extend(releases.get(index)); }
+		self.releaseStoredLocal(receiver, receiverType, body);
+		if (callback.oneShot) { body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_complete", [context]))); }
+		if (consumeNativeClaim) { body.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType))); }
+		body.push(cleanup);
+		body.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		if (returnsValue) { body.push(IRNode.returnStatement(IRNode.variable("result"))); }
+		thunk.body = self.nativeCallbackBoundary(body, module);
+		self.cTypes.appendFunction(thunk, module);
+		return thunk.name;
+	}
+
+	public void releaseStoredLocal(IRNode value, Node valueType, Vector<IRNode> body) {
+		Vector<IRNode> releaseExpressions = self.managedLifetime.releaseAndClear(value, valueType, self.cTypes.lower(valueType), body);
+		for expression in releaseExpressions { body.push(IRNode.expressionStatement(expression)); }
+	}
+
+	public IRNode storedActivationFailure(FeNativeCallbackProjection callback, string contextSymbol, IRNode context, string message) {
+		if (callback.activationFailure == "abort") {
+			Vector<IRNode> noArguments = [];
+			IRNode abortCall = IRNode.call("abort", noArguments);
+			((IRCallPayload)abortCall.payload).neverReturns = true;
+			return IRNode.block([
+				IRNode.expressionStatement(IRNode.call("fputs", [IRNode.literal("\"BTRC stored callback activation failed: publication state is unknown\\n\""), IRNode.variable("stderr")])),
+				IRNode.expressionStatement(abortCall)
+			]);
+		}
+		return IRNode.block([
+			IRNode.expressionStatement(IRNode.call(contextSymbol + "_abortActivation", [context])),
+			self.objectiveCNullGuard(IRNode.literal("NULL"), message)
+		]);
+	}
+
+	public IRNode objectiveCNullGuard(IRNode value, string message) {
+		self.context.referenceHelper("__btrc_throw");
+		IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal("\"" + message + "\"")]);
+		((IRCallPayload)failure.payload).neverReturns = true;
+		return IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block([IRNode.expressionStatement(failure)]), null);
+	}
+}

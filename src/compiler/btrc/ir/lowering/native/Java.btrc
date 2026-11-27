@@ -1,0 +1,877 @@
+import Library.Core.Text.Strings;
+
+import ../../../analyzer/Models.btrc;
+import ../../../analyzer/ownership/Values.btrc;
+import ../../../frontend/Models.btrc;
+import ../../../generated/ast/Node.btrc;
+import ../../../syntax/Identity.btrc;
+import ../../Model.btrc;
+import ../Context.btrc;
+import ../Types.btrc;
+import ../ownership/Lifetime.btrc;
+import ./Boundary.btrc;
+
+/* JNI class, member and native-method adapters. */
+
+class JavaNativeLowerer {
+	private Analyzed analyzed;
+	private ManagedValueSemantics managedValues;
+	private LoweringContext context;
+	private ManagedLifetimeLowerer managedLifetime;
+	private CTypeLowerer cTypes;
+	private NativeBoundaryLowerer boundary;
+
+	public JavaNativeLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, LoweringContext context, ManagedLifetimeLowerer managedLifetime, CTypeLowerer cTypes, NativeBoundaryLowerer boundary) {
+		self.analyzed = analyzed;
+		self.managedValues = managedValues;
+		self.context = context;
+		self.managedLifetime = managedLifetime;
+		self.cTypes = cTypes;
+		self.boundary = boundary;
+	}
+
+	/* A call through the thread's JNI function table, by its JNI-spec slot name. */
+	private IRNode javaEnvCall(string slot, Vector<IRNode> arguments) {
+		IRNode environment = IRNode.variable("__btrc_java_env");
+		Vector<IRNode> callArguments = [environment];
+		callArguments.extend(arguments);
+		return IRNode.indirectCall(IRNode.fieldAccess(IRNode.dereference(environment), slot, true), callArguments);
+	}
+
+	/* F1: clear the pending Java exception, pop the frame when `pop`, and throw its message. */
+	private IRNode javaTranslate(bool pop, Vector<IRNode> before) {
+		self.context.referenceHelper("__btrc_throw");
+		IRNode message = IRNode.variable("__btrc_java_message");
+		Vector<IRNode> statements = [];
+		statements.extend(before);
+		statements.push(IRNode.arrayDeclaration("char", "__btrc_java_message", IRNode.literal("1024"), null));
+		statements.push(IRNode.expressionStatement(IRNode.call("btrcJavaTakeException", [IRNode.variable("__btrc_java_env"), IRNode.literal(pop ? "1" : "0"), message, IRNode.sizeofExpression(IRNode.variable("__btrc_java_message"))])));
+		IRNode failure = IRNode.call("__btrc_throw", [message]);
+		((IRCallPayload)failure.payload).neverReturns = true;
+		statements.push(IRNode.expressionStatement(failure));
+		return IRNode.block(statements);
+	}
+
+	/* The exception check that follows every throwing JNI call in an adapter. */
+	private IRNode javaCheck(Vector<IRNode> before) {
+		Vector<IRNode> noArguments = [];
+		return IRNode.ifStatement(self.javaEnvCall("ExceptionCheck", noArguments), self.javaTranslate(true, before), null);
+	}
+
+	private string javaFamily(string kind) {
+		if (kind == "Z") { return "Boolean"; } if (kind == "B") { return "Byte"; } if (kind == "C") { return "Char"; } if (kind == "S") { return "Short"; }
+		if (kind == "I") { return "Int"; } if (kind == "J") { return "Long"; } if (kind == "F") { return "Float"; } if (kind == "D") { return "Double"; }
+		return kind == "V" ? "Void" : "Object";
+	}
+
+	private string javaCType(string kind) {
+		if (kind == "Z") { return "jboolean"; } if (kind == "B") { return "jbyte"; } if (kind == "C") { return "jchar"; } if (kind == "S") { return "jshort"; }
+		if (kind == "I") { return "jint"; } if (kind == "J") { return "jlong"; } if (kind == "F") { return "jfloat"; } if (kind == "D") { return "jdouble"; }
+		return kind == "string" ? "jstring" : kind == "object" ? "jobject" : "void";
+	}
+
+	private string javaValueMember(string kind) { return kind == "string" || kind == "object" ? "l" : kind.toLower(); }
+
+	/* A Java owner: one global reference (a selected class or a primitive
+	 * array) or one weak global reference (JavaWeak<Class>), and one checked
+	 * adapter per member. */
+	public void emitJavaClass(FeNativeImportedDeclaration imported, IRModule module) {
+		string symbol = imported.declaration.name;
+		string releaseAdapter = "__btrc_java_" + symbol + "_release";
+		Vector<IRNode> noArguments = [];
+		bool weak = imported.typeSpelling == "jweak";
+		self.boundary.nativeUniqueFunction(module, releaseAdapter, "void", [IRParam("jobject", "native")], [
+			IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", noArguments)),
+			IRNode.expressionStatement(self.javaEnvCall(weak ? "DeleteWeakGlobalRef" : "DeleteGlobalRef", [IRNode.variable("native")])),
+			IRNode.expressionStatement(IRNode.call(weak ? "btrcJavaWeakUnclaim" : "btrcJavaUnclaim", noArguments))
+		]);
+		self.boundary.emitUniqueResource(imported, module, symbol, releaseAdapter);
+		for member in imported.declaration.members() {
+			if (member.kind != NK_METHOD_DECL || member.name == "close" || member.name == "isOpen") { continue; }
+			FeNativeJavaMember? java = imported.methods.get(member.name).javaMember;
+			if (java == null) { throw "Java member requires its projection"; }
+			if (java.kind.startsWith("weak-") || java.kind.startsWith("array-")) { self.emitJavaGeneratedMember(imported, member, java, module); }
+			else { self.emitJavaMember(imported, member, java, module); }
+		}
+	}
+
+	/* executor = "main": the adapter terminates unless it runs on the main Looper's thread. */
+	private Vector<IRNode> javaExecutorCheck(string executor, string what) {
+		Vector<IRNode> statements = [];
+		if (executor == "main") { statements.push(IRNode.expressionStatement(IRNode.call("btrcJavaRequireMain", [IRNode.variable("__btrc_java_env"), IRNode.literal("\"" + what + "\"")]))); }
+		return statements;
+	}
+
+	/* A Span longer than a Java array can be throws before any JNI call. */
+	private IRNode javaSpanBound(IRNode span, string what) {
+		self.context.referenceHelper("__btrc_throw");
+		IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal("\"" + what + ": a Java array holds at most 2147483647 elements\"")]);
+		((IRCallPayload)failure.payload).neverReturns = true;
+		return IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(span, "length", false), ">", IRNode.literal("(size_t)2147483647")), IRNode.block([IRNode.expressionStatement(failure)]), null);
+	}
+
+	/* One member of a generated Java resource, framed and checked like every JNI
+	 * adapter. JavaWeak<Class>.create takes NewWeakGlobalRef of its leased
+	 * referent and get promotes NewLocalRef to a new global owner, or returns
+	 * null once the object is collected. A primitive array owner's create
+	 * copies a Span through New<X>Array and Set<X>ArrayRegion, length reads
+	 * GetArrayLength, and read and write copy through Get<X>ArrayRegion and
+	 * Set<X>ArrayRegion (native-interop-ownership.md section 2.3, "Global refs"
+	 * and "Arrays"); an empty Span copies nothing. */
+	private void emitJavaGeneratedMember(FeNativeImportedDeclaration imported, Node member, FeNativeJavaMember java, IRModule module) {
+		string symbol = imported.declaration.name;
+		string what = "Java call " + symbol + "." + member.name;
+		Vector<IRNode> noArguments = [];
+		Vector<IRNode> nothing = [];
+		Vector<IRParam> parameters = [];
+		for parameter in member.params() { parameters.push(self.cTypes.lowerParameter(parameter)); }
+		string resultType = self.cTypes.lower(member.returnType);
+		bool instance = !java.staticMember;
+		Vector<IRParam> cParameters = [];
+		Map<string, bool> parameterNames = {};
+		if (instance) { cParameters.push(IRParam("struct __btrc_native_" + symbol + "*", "self")); parameterNames.put("self", true); }
+		for parameter in parameters { cParameters.push(parameter); parameterNames.put(parameter.name, true); }
+		Vector<IRNode> statements = [];
+		Vector<Vector<IRNode>> releases = [];
+		if (instance) { statements.push(self.boundary.nativeNullGuard(IRNode.variable("self"), what + ": null receiver")); }
+		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, statements);
+		IRNode receiver = IRNode.variable("self");
+		if (instance) {
+			Node receiverType = Node();
+			receiverType.kind = NK_TYPE_EXPR; receiverType.base = symbol; receiverType.isNullable = true; receiverType.pointerDepth = 1;
+			receiver = self.boundary.emitNativeLease(0, receiverType, IRNode.variable("self"), parameterNames, statements, releases);
+		}
+		IRNode span = IRNode.literal("0");
+		bool spanned = false;
+		for parameter in parameters { if (parameter.name == "elements") { span = IRNode.variable(parameter.name); spanned = true; } }
+		if (spanned) { statements.push(self.javaSpanBound(span, what)); }
+		IRNode referent = IRNode.literal("NULL");
+		if (java.kind == "weak-create") {
+			statements.push(self.boundary.nativeNullGuard(IRNode.variable(parameters.get(0).name), what + ": null referent"));
+			referent = self.boundary.emitNativeLease(1, member.params().get(0).type, IRNode.variable(parameters.get(0).name), parameterNames, statements, releases);
+		}
+		string letter = java.descriptor.startsWith("[") ? java.descriptor.substring(1, java.descriptor.length - 1) : "";
+		string family = letter.isEmpty() ? "" : self.javaFamily(letter);
+		string element = letter.isEmpty() ? "" : self.javaCType(letter);
+		statements.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", noArguments)));
+		statements.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal("2")]), "!=", IRNode.literal("0")), self.javaTranslate(false, nothing), null));
+		IRNode returned = IRNode.literal("NULL");
+		bool returns = false;
+		IRNode count = IRNode.cast("jsize", IRNode.fieldAccess(span, "length", false));
+		IRNode nonempty = IRNode.binary(IRNode.fieldAccess(span, "length", false), ">", IRNode.literal("0"));
+		if (java.kind == "weak-create") {
+			Node valueType = Node();
+			valueType.kind = NK_TYPE_EXPR; valueType.base = symbol; valueType.isNullable = true; valueType.pointerDepth = 1;
+			IRNode slot = IRNode.variableDeclaration(self.cTypes.lower(valueType), "__btrc_java_object", IRNode.literal("NULL"));
+			IRNode result = IRNode.variable("__btrc_java_object");
+			IRNode weak = IRNode.variable("__btrc_java_weak");
+			statements.push(slot);
+			statements.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(slot, self.managedValues.runtimeType(valueType))));
+			statements.push(IRNode.assignment(result, IRNode.call("__btrc_unique_" + symbol + "_new", noArguments)));
+			statements.push(IRNode.variableDeclaration("jweak", "__btrc_java_weak", self.javaEnvCall("NewWeakGlobalRef", [IRNode.fieldAccess(referent, "value", true)])));
+			statements.push(self.javaCheck(nothing));
+			statements.push(self.boundary.nativeNullGuard(weak, what + ": no memory for a weak global reference"));
+			statements.push(IRNode.assignment(IRNode.fieldAccess(result, "value", true), weak));
+			statements.push(IRNode.expressionStatement(IRNode.call("btrcJavaWeakClaim", noArguments)));
+			returned = result;
+			returns = true;
+		} else if (java.kind == "weak-get") {
+			statements.push(IRNode.variableDeclaration("jobject", "__btrc_java_local", self.javaEnvCall("NewLocalRef", [IRNode.fieldAccess(receiver, "value", true)])));
+			statements.push(self.javaCheck(nothing));
+			returned = self.javaObjectResult(member, java, IRNode.variable("__btrc_java_local"), statements);
+			returns = true;
+		} else if (java.kind == "array-create") {
+			IRNode array = IRNode.variable("__btrc_java_array");
+			statements.push(IRNode.variableDeclaration(imported.typeSpelling, "__btrc_java_array", self.javaEnvCall("New" + family + "Array", [count])));
+			statements.push(self.javaCheck(nothing));
+			statements.push(self.boundary.nativeNullGuard(array, what + ": New" + family + "Array returned null"));
+			statements.push(IRNode.ifStatement(nonempty, IRNode.block([
+				IRNode.expressionStatement(self.javaEnvCall("Set" + family + "ArrayRegion", [array, IRNode.literal("0"), count, IRNode.cast("const " + element + "*", IRNode.fieldAccess(span, "data", false))])),
+				self.javaCheck(nothing)
+			]), null));
+			returned = self.javaObjectResult(member, java, array, statements);
+			returns = true;
+		} else if (java.kind == "array-length") {
+			statements.push(IRNode.variableDeclaration("jsize", "__btrc_java_length", self.javaEnvCall("GetArrayLength", [IRNode.fieldAccess(receiver, "value", true)])));
+			statements.push(self.javaCheck(nothing));
+			returned = IRNode.cast(resultType, IRNode.variable("__btrc_java_length"));
+			returns = true;
+		} else {
+			bool reading = java.kind == "array-read";
+			string region = (reading ? "Get" : "Set") + family + "ArrayRegion";
+			IRNode data = IRNode.cast(reading ? element + "*" : "const " + element + "*", IRNode.fieldAccess(span, "data", false));
+			statements.push(IRNode.ifStatement(nonempty, IRNode.block([
+				IRNode.expressionStatement(self.javaEnvCall(region, [IRNode.fieldAccess(receiver, "value", true), IRNode.cast("jsize", IRNode.variable(parameters.get(0).name)), count, data])),
+				self.javaCheck(nothing)
+			]), null));
+		}
+		statements.push(IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])));
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		statements.push(cleanup);
+		if (java.kind == "weak-create" || java.kind == "array-create") { statements.push(self.boundary.nativeNullGuard(returned, what + ": null result")); }
+		if (returns) { statements.push(IRNode.returnStatement(returned)); }
+		self.boundary.nativeUniqueFunction(module, "__btrc_unique_" + symbol + "_" + member.name + "_public", resultType, cParameters, statements);
+	}
+
+	/* Each borrowed span's release: a writable one copies back once the receiver ran. */
+	private Vector<IRNode> javaReleaseSpans(Vector<IRNode> arrays, Vector<IRNode> elements, Vector<string> families, Vector<bool> writable, IRNode committed) {
+		Vector<IRNode> statements = [];
+		for index in range(arrays.length) {
+			IRNode mode = writable.get(index) ? IRNode.ternary(committed, IRNode.literal("0"), IRNode.literal("JNI_ABORT")) : IRNode.literal("JNI_ABORT");
+			statements.push(IRNode.expressionStatement(self.javaEnvCall("Release" + families.get(index) + "ArrayElements", [arrays.get(index), elements.get(index), mode])));
+		}
+		return statements;
+	}
+
+	/* One member's adapter: borrow owners, frame the local references, call,
+	 * check, convert, unwind. Every throwing JNI call is followed by its
+	 * exception check; a failure translates through btrcJavaTakeException, which
+	 * pops the frame on every path a successful PushLocalFrame dominates, before
+	 * the BTRC exception starts (F1). Leased owners end their borrows through
+	 * the adapter's cleanup scope on both paths. */
+	private void emitJavaMember(FeNativeImportedDeclaration imported, Node member, FeNativeJavaMember java, IRModule module) {
+		string symbol = imported.declaration.name;
+		string what = "Java call " + symbol + "." + member.name;
+		bool field = java.kind == "getter" || java.kind == "setter";
+		string identifierType = field ? "jfieldID" : "jmethodID";
+		IRNode environment = IRNode.variable("__btrc_java_env");
+		Vector<IRNode> noArguments = [];
+		Vector<IRNode> nothing = [];
+		Vector<IRParam> parameters = [];
+		for parameter in member.params() { parameters.push(self.cTypes.lowerParameter(parameter)); }
+		string resultType = self.cTypes.lower(member.returnType);
+		bool instance = !java.staticMember && java.kind != "constructor";
+		Vector<IRParam> cParameters = [];
+		Map<string, bool> parameterNames = {};
+		if (instance) { cParameters.push(IRParam("struct __btrc_native_" + symbol + "*", "self")); parameterNames.put("self", true); }
+		for parameter in parameters { cParameters.push(parameter); parameterNames.put(parameter.name, true); }
+		IRNode classSlot = IRNode.variableDeclaration("jclass", "__btrc_java_class", IRNode.literal("NULL"));
+		((IRDeclarationPayload)classSlot.payload).isStatic = true;
+		IRNode memberSlot = IRNode.variableDeclaration(identifierType, "__btrc_java_member", IRNode.literal("NULL"));
+		((IRDeclarationPayload)memberSlot.payload).isStatic = true;
+		Vector<IRNode> statements = [classSlot, memberSlot];
+		Vector<Vector<IRNode>> releases = [];
+		if (instance) { statements.push(self.boundary.nativeNullGuard(IRNode.variable("self"), what + ": null receiver")); }
+		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, statements);
+		IRNode receiver = IRNode.variable("self");
+		if (instance) {
+			Node receiverType = Node();
+			receiverType.kind = NK_TYPE_EXPR; receiverType.base = symbol; receiverType.isNullable = true; receiverType.pointerDepth = 1;
+			receiver = self.boundary.emitNativeLease(0, receiverType, IRNode.variable("self"), parameterNames, statements, releases);
+		}
+		Map<int, IRNode> leases = {};
+		int strings = 0;
+		for index in range(member.params().length) {
+			string kind = java.parameters.get(index);
+			if (kind == "object") { leases.put(index, self.boundary.emitNativeLease(index + 1, member.params().get(index).type, IRNode.variable(member.params().get(index).name), parameterNames, statements, releases)); }
+			if (kind == "string") { strings++; }
+		}
+		int capacity = 2 + strings + (java.result == "string" || java.result == "object" ? 1 : 0);
+		statements.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", noArguments)));
+		statements.extend(self.javaExecutorCheck(java.executor, what));
+		statements.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal(Strings.fromInt(capacity))]), "!=", IRNode.literal("0")), self.javaTranslate(false, nothing), null));
+		statements.push(IRNode.variableDeclaration("jclass", "__btrc_java_owner", IRNode.call("btrcJavaClass", [environment, IRNode.addressOf(IRNode.variable("__btrc_java_class")), IRNode.literal("\"" + java.binaryName + "\"")])));
+		statements.push(self.javaCheck(nothing));
+		statements.push(IRNode.variableDeclaration(identifierType, "__btrc_java_id", IRNode.call(field ? "btrcJavaField" : "btrcJavaMethod", [environment, IRNode.variable("__btrc_java_owner"), IRNode.addressOf(IRNode.variable("__btrc_java_member")), IRNode.literal("\"" + java.memberName + "\""), IRNode.literal("\"" + java.descriptor + "\""), IRNode.literal(java.staticMember ? "1" : "0")])));
+		statements.push(self.javaCheck(nothing));
+		IRNode arguments = IRNode.variable("__btrc_java_arguments");
+		if (java.kind != "getter") {
+			int count = member.params().length > 0 ? member.params().length : 1;
+			statements.push(IRNode.arrayDeclaration("jvalue", "__btrc_java_arguments", IRNode.literal(Strings.fromInt(count)), null));
+			if (member.params().length == 0) { statements.push(IRNode.assignment(IRNode.fieldAccess(IRNode.indexAccess(arguments, IRNode.literal("0")), "j", false), IRNode.literal("0"))); }
+		}
+		for index in range(member.params().length) {
+			string kind = java.parameters.get(index);
+			IRNode slot = IRNode.fieldAccess(IRNode.indexAccess(arguments, IRNode.literal(Strings.fromInt(index))), self.javaValueMember(kind), false);
+			IRNode value = IRNode.variable(member.params().get(index).name);
+			if (kind == "string") {
+				statements.push(IRNode.assignment(slot, IRNode.call("btrcJavaNewString", [environment, value])));
+				statements.push(self.javaCheck(nothing));
+			} else if (kind == "object") {
+				IRNode lease = leases.get(index);
+				statements.push(IRNode.assignment(slot, IRNode.ternary(IRNode.binary(lease, "!=", IRNode.literal("NULL")), IRNode.fieldAccess(lease, "value", true), IRNode.literal("NULL"))));
+			} else {
+				statements.push(IRNode.assignment(slot, IRNode.cast(self.javaCType(kind), value)));
+			}
+		}
+		IRNode target = instance ? IRNode.fieldAccess(receiver, "value", true) : IRNode.variable("__btrc_java_owner");
+		IRNode identifier = IRNode.variable("__btrc_java_id");
+		string family = self.javaFamily(java.result);
+		string isStatic = java.staticMember ? "Static" : "";
+		IRNode call = IRNode.literal("0");
+		if (java.kind == "constructor") { call = self.javaEnvCall("NewObjectA", [target, identifier, arguments]); }
+		else if (java.kind == "method") { call = self.javaEnvCall("Call" + isStatic + family + "MethodA", [target, identifier, arguments]); }
+		else if (java.kind == "getter") { call = self.javaEnvCall("Get" + isStatic + family + "Field", [target, identifier]); }
+		else {
+			string valueKind = java.parameters.get(0);
+			call = self.javaEnvCall("Set" + isStatic + self.javaFamily(valueKind) + "Field", [target, identifier, IRNode.fieldAccess(IRNode.indexAccess(arguments, IRNode.literal("0")), self.javaValueMember(valueKind), false)]);
+		}
+		IRNode outcome = IRNode.variable("__btrc_java_result");
+		if (java.result == "V") { statements.push(IRNode.expressionStatement(call)); }
+		else {
+			string nativeType = self.javaCType(java.result);
+			statements.push(IRNode.variableDeclaration(nativeType, "__btrc_java_result", java.result == "string" ? IRNode.cast(nativeType, call) : call));
+		}
+		statements.push(self.javaCheck(nothing));
+		IRNode returned = outcome;
+		if (java.result == "object") { returned = self.javaObjectResult(member, java, outcome, statements); }
+		else if (java.result == "string") { returned = self.javaStringResult(outcome, resultType, statements); }
+		else if (java.result != "V") { returned = IRNode.cast(resultType, outcome); }
+		statements.push(IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])));
+		for (int index = releases.length - 1; index >= 0; index--) { statements.extend(releases.get(index)); }
+		statements.push(cleanup);
+		if (java.result != "V") {
+			if (java.kind == "constructor") { statements.push(self.boundary.nativeNullGuard(returned, what + ": null result")); }
+			statements.push(IRNode.returnStatement(returned));
+		}
+		self.boundary.nativeUniqueFunction(module, "__btrc_unique_" + symbol + "_" + member.name + "_public", resultType, cParameters, statements);
+	}
+
+	/* A local result becomes a new owner of one global reference before the
+	 * frame pops. The owner is registered in a cleanup slot before
+	 * NewGlobalRef, the next throwing call, so a failure there releases it with
+	 * no reference. */
+	private IRNode javaObjectResult(Node member, FeNativeJavaMember java, IRNode outcome, Vector<IRNode> statements) {
+		string owner = java.kind == "constructor" ? java.owner : member.returnType.base;
+		Node valueType = Node();
+		valueType.kind = NK_TYPE_EXPR; valueType.base = owner; valueType.isNullable = true; valueType.pointerDepth = 1;
+		IRNode slot = IRNode.variableDeclaration(self.cTypes.lower(valueType), "__btrc_java_object", IRNode.literal("NULL"));
+		IRNode result = IRNode.variable("__btrc_java_object");
+		IRNode globalReference = IRNode.variable("__btrc_java_global");
+		Vector<IRNode> noArguments = [];
+		Vector<IRNode> nothing = [];
+		statements.push(slot);
+		statements.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(slot, self.managedValues.runtimeType(valueType))));
+		statements.push(IRNode.ifStatement(IRNode.binary(outcome, "!=", IRNode.literal("NULL")), IRNode.block([
+			IRNode.assignment(result, IRNode.call("__btrc_unique_" + owner + "_new", noArguments)),
+			IRNode.variableDeclaration("jobject", "__btrc_java_global", self.javaEnvCall("NewGlobalRef", [outcome])),
+			self.javaCheck(nothing),
+			self.boundary.nativeNullGuard(globalReference, "Java call " + java.owner + "." + member.name + ": no memory for a global reference"),
+			IRNode.assignment(IRNode.fieldAccess(result, "value", true), globalReference),
+			IRNode.expressionStatement(IRNode.call("btrcJavaClaim", noArguments))
+		]), null));
+		return result;
+	}
+
+	/* A Java string copies through UTF-16 into a new BTRC string; null stays
+	 * null. U+0000 has no BTRC spelling, so such a string throws after the copy
+	 * is freed and the frame is popped. */
+	private IRNode javaStringResult(IRNode outcome, string resultType, Vector<IRNode> statements) {
+		for helper in ["__btrc_string_alloc", "__btrc_safe_calloc", "__btrc_throw"] { self.context.referenceHelper(helper); }
+		IRNode text = IRNode.variable("__btrc_java_text");
+		IRNode count = IRNode.variable("__btrc_java_count");
+		IRNode units = IRNode.variable("__btrc_java_units");
+		IRNode length = IRNode.variable("__btrc_java_length");
+		Vector<IRNode> nothing = [];
+		Vector<IRNode> releaseUnits = [IRNode.expressionStatement(IRNode.call("free", [units]))];
+		Vector<IRNode> copy = [
+			IRNode.variableDeclaration("jsize", "__btrc_java_count", self.javaEnvCall("GetStringLength", [outcome])),
+			self.javaCheck(nothing),
+			IRNode.variableDeclaration("jchar*", "__btrc_java_units", IRNode.cast("jchar*", IRNode.call("__btrc_safe_calloc", [IRNode.binary(IRNode.cast("size_t", count), "+", IRNode.literal("1")), IRNode.sizeofType("jchar")]))),
+			IRNode.expressionStatement(self.javaEnvCall("GetStringRegion", [outcome, IRNode.literal("0"), count, units])),
+			self.javaCheck(releaseUnits),
+			IRNode.variableDeclaration("long long", "__btrc_java_length", IRNode.call("btrcJavaStringLength", [units, count]))
+		];
+		for limit in ["nul", "long"] {
+			IRNode failure = IRNode.call("__btrc_throw", [IRNode.literal(limit == "nul" ? "\"Java string contains U+0000, which a BTRC string cannot hold\"" : "\"Java string is too long for a BTRC string\"")]);
+			((IRCallPayload)failure.payload).neverReturns = true;
+			IRNode refuse = IRNode.block([
+				IRNode.expressionStatement(IRNode.call("free", [units])),
+				IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])),
+				IRNode.expressionStatement(failure)
+			]);
+			copy.push(IRNode.ifStatement(limit == "nul" ? IRNode.binary(length, "<", IRNode.literal("0")) : IRNode.binary(length, ">", IRNode.literal("2147483646")), refuse, null));
+		}
+		copy.push(IRNode.assignment(text, IRNode.call("__btrc_string_alloc", [IRNode.cast("int", length)])));
+		copy.push(IRNode.expressionStatement(IRNode.call("btrcJavaEncodeString", [units, count, text])));
+		copy.push(IRNode.expressionStatement(IRNode.call("free", [units])));
+		statements.push(IRNode.variableDeclaration(resultType, "__btrc_java_text", IRNode.literal("NULL")));
+		statements.push(IRNode.ifStatement(IRNode.binary(outcome, "!=", IRNode.literal("NULL")), IRNode.block(copy), null));
+		return text;
+	}
+
+	/* A Java class's natives: RegisterNatives thunks over one M2 holder, and
+	 * the registration factory. The holder is `{ pins, state, context, thread,
+	 * registered }`: a state word (0 live, 1 cancelled, 2 dead), the
+	 * registering thread, and one external claim on the registration's
+	 * CallbackContext, held while the holder is pinned. The class's binding
+	 * pins it while the registration lives, and each call pins it for its
+	 * duration (rule 2), so a receiver may cancel its own registration inside
+	 * a call. One static slot names the live holder. A thunk on another thread
+	 * terminates (rule 3); with no live holder it raises IllegalStateException
+	 * without entering BTRC, which is the cancellation's entry barrier. The
+	 * natives stay bound to the thunks, which are the stubs that throw
+	 * (native-interop-ownership.md section 2.3, "Java -> btrc"). */
+	public void emitJavaNativesAdapter(Node declaration, FeNativeCallContract contract, IRModule module) {
+		FeNativeJavaNatives? selected = contract.javaNatives;
+		if (selected == null) { throw "java natives adapter requires its projection"; }
+		FeNativeJavaNatives natives = selected;
+		Vector<IRNode> noArguments = [];
+		string prefix = "__btrc_java_natives_" + natives.owner;
+		string holderName = prefix + "_holder";
+		string registrationName = prefix + "_registration";
+		string holderType = "struct " + holderName + "*";
+		string registrationType = "struct " + registrationName + "*";
+		Node contextType = declaration.returnType;
+		string contextC = self.cTypes.lower(contextType);
+		Node tokenType = contextType.genericArgs().get(1);
+		string tokenC = self.cTypes.lower(tokenType);
+		string tokenSymbol = TypeIdentity.mangleGenericSymbol(tokenType.base, tokenType.genericArgs());
+		module.appendPreprocessorDecl(IRPreprocessorDecl.include("pthread.h", true));
+		module.structForwards.push(IRStructForward(holderName));
+		module.structForwards.push(IRStructForward(registrationName));
+		var holderDefinition = IRStructDef(); holderDefinition.name = holderName;
+		holderDefinition.fields = [IRStructField("uint32_t", "pins"), IRStructField("uint32_t", "state"), IRStructField("void*", "context"), IRStructField("volatile int*", "thread"), IRStructField("bool", "registered")];
+		module.structDefs.push(holderDefinition);
+		var registrationDefinition = IRStructDef(); registrationDefinition.name = registrationName;
+		registrationDefinition.fields = [IRStructField(holderType, "holder")];
+		module.structDefs.push(registrationDefinition);
+		string lockName = prefix + "_lock";
+		IRNode current = IRNode.variable(prefix + "_current");
+		var lockGlobal = IRGlobalDecl("pthread_mutex_t", lockName);
+		lockGlobal.init = IRNode.literal("PTHREAD_MUTEX_INITIALIZER");
+		module.globalDecls.push(lockGlobal);
+		var currentGlobal = IRGlobalDecl(holderType, prefix + "_current");
+		currentGlobal.init = IRNode.literal("NULL");
+		module.globalDecls.push(currentGlobal);
+		IRNode holder = IRNode.variable("holder");
+		IRNode registration = IRNode.variable("registration");
+		IRNode state = IRNode.fieldAccess(holder, "state", true);
+		IRNode pins = IRNode.fieldAccess(holder, "pins", true);
+		IRNode registered = IRNode.fieldAccess(holder, "registered", true);
+		IRNode context = IRNode.cast(contextC, IRNode.fieldAccess(holder, "context", true));
+		IRNode onThread = IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
+		IRNode lockAddress = IRNode.addressOf(IRNode.variable(lockName));
+		string notRegistered = "Java natives " + natives.className + " are not registered";
+		IRNode abortCall = IRNode.call("abort", noArguments);
+		((IRCallPayload)abortCall.payload).neverReturns = true;
+		/* Pin: the live holder, on its own thread, for one call. */
+		self.boundary.nativeUniqueFunction(module, prefix + "_pin", holderType, [IRParam("JNIEnv*", "env"), IRParam("const char*", "what")], [
+			self.boundary.nativeUniqueChecked("pthread_mutex_lock", [lockAddress]),
+			IRNode.variableDeclaration(holderType, "holder", current),
+			IRNode.ifStatement(IRNode.binary(holder, "==", IRNode.literal("NULL")), IRNode.block([
+			self.boundary.nativeUniqueChecked("pthread_mutex_unlock", [lockAddress]),
+			IRNode.expressionStatement(IRNode.call("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/IllegalStateException\""), IRNode.literal("\"" + notRegistered + "\"")])),
+			IRNode.returnStatement(IRNode.literal("NULL"))
+		]), null),
+			IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(holder, "thread", true), "!=", onThread), IRNode.block([
+			IRNode.expressionStatement(IRNode.call("fprintf", [IRNode.variable("stderr"), IRNode.literal("\"%s: called off its executor thread\\n\""), IRNode.variable("what")])),
+			IRNode.expressionStatement(abortCall)
+		]), null),
+			IRNode.assignment(pins, IRNode.binary(pins, "+", IRNode.literal("1u"))),
+			self.boundary.nativeUniqueChecked("pthread_mutex_unlock", [lockAddress]),
+			IRNode.returnStatement(holder)
+		]);
+		/* Unpin: at zero the holder is dead before its claim is released, and
+		 * frees itself once its registration has also let go of it. That last
+		 * unpin is the holder's final event: a cancellation off its executor
+		 * thread would release the claim there, which terminates (rule 4). */
+		IRNode remaining = IRNode.variable("remaining");
+		IRNode releasedElsewhere = self.boundary.nativeAbortIf(IRNode.binary(IRNode.fieldAccess(holder, "thread", true), "!=", onThread), "Java natives " + natives.className + ": foreign holder released on the wrong thread");
+		Vector<IRNode> finalRelease = [IRNode.expressionStatement(self.managedLifetime.releaseValue(context, contextType)), IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))];
+		self.boundary.nativeUniqueFunction(module, prefix + "_unpin", "void", [IRParam(holderType, "holder")], [
+			self.boundary.nativeUniqueChecked("pthread_mutex_lock", [lockAddress]),
+			IRNode.assignment(pins, IRNode.binary(pins, "-", IRNode.literal("1u"))),
+			IRNode.variableDeclaration("uint32_t", "remaining", pins),
+			IRNode.ifStatement(IRNode.binary(remaining, "==", IRNode.literal("0u")), IRNode.block([IRNode.assignment(state, IRNode.literal("2u"))]), null),
+			self.boundary.nativeUniqueChecked("pthread_mutex_unlock", [lockAddress]),
+			IRNode.ifStatement(IRNode.binary(remaining, "==", IRNode.literal("0u")), IRNode.block([
+			releasedElsewhere,
+			self.boundary.nativeCallbackBoundary(finalRelease, module),
+			IRNode.assignment(IRNode.fieldAccess(holder, "context", true), IRNode.literal("NULL")),
+			IRNode.ifStatement(IRNode.unary("!", registered, true), IRNode.block([IRNode.expressionStatement(IRNode.call("free", [holder])), IRNode.expressionStatement(IRNode.call("btrcJavaNativesClosed", noArguments))]), null)
+		]), null)
+		]);
+		/* Unregister, the entry barrier: no later call finds the holder, and the
+		 * class's binding stops pinning it. */
+		IRNode loadRegistration = IRNode.variableDeclaration(registrationType, "registration", IRNode.cast(registrationType, IRNode.variable("rawRegistration")));
+		IRNode loadHolder = IRNode.variableDeclaration(holderType, "holder", IRNode.fieldAccess(registration, "holder", true));
+		IRNode live = IRNode.variable("live");
+		self.boundary.nativeUniqueFunction(module, prefix + "_unregister", "bool", [IRParam("void*", "rawRegistration")], [
+			loadRegistration,
+			loadHolder,
+			IRNode.ifStatement(IRNode.binary(holder, "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(IRNode.literal("true"))]), null),
+			self.boundary.nativeUniqueChecked("pthread_mutex_lock", [lockAddress]),
+			IRNode.variableDeclaration("bool", "live", IRNode.binary(state, "==", IRNode.literal("0u"))),
+			IRNode.ifStatement(live, IRNode.block([
+			IRNode.assignment(state, IRNode.literal("1u")),
+			IRNode.ifStatement(IRNode.binary(current, "==", holder), IRNode.block([IRNode.assignment(current, IRNode.literal("NULL"))]), null)
+		]), null),
+			self.boundary.nativeUniqueChecked("pthread_mutex_unlock", [lockAddress]),
+			IRNode.ifStatement(live, IRNode.block([IRNode.expressionStatement(IRNode.call(prefix + "_unpin", [holder]))]), null),
+			IRNode.returnStatement(IRNode.literal("true"))
+		]);
+		/* Destroy: the registration has drained; a dead holder is freed now, a
+		 * pinned one at its last unpin. */
+		self.boundary.nativeUniqueFunction(module, prefix + "_destroy", "void", [IRParam("void*", "rawRegistration")], [
+			IRNode.variableDeclaration(registrationType, "registration", IRNode.cast(registrationType, IRNode.variable("rawRegistration"))),
+			IRNode.variableDeclaration(holderType, "holder", IRNode.fieldAccess(registration, "holder", true)),
+			IRNode.ifStatement(IRNode.binary(holder, "!=", IRNode.literal("NULL")), IRNode.block([
+			IRNode.assignment(registered, IRNode.literal("false")),
+			IRNode.ifStatement(IRNode.binary(state, "==", IRNode.literal("2u")), IRNode.block([IRNode.expressionStatement(IRNode.call("free", [holder])), IRNode.expressionStatement(IRNode.call("btrcJavaNativesClosed", noArguments))]), null)
+		]), null),
+			IRNode.expressionStatement(IRNode.call("free", [registration]))
+		]);
+		self.boundary.nativeUniqueFunction(module, prefix + "_cancel", "bool", [IRParam(tokenC, "token")], [IRNode.returnStatement(IRNode.call(tokenSymbol + "_unregister", [IRNode.variable("token")]))]);
+		Vector<string> thunks = [];
+		Vector<Node> signatures = self.analyzed.interfaceTable.get(natives.handler).methods();
+		for method in natives.methods {
+			Node? signature = null;
+			for candidate in signatures { if (candidate.name == method.name) { signature = candidate; } }
+			if (signature == null) { throw "java natives thunk requires its interface method"; }
+			thunks.push(self.emitJavaNativeThunk(natives, method, signature, prefix, holderType, contextType, module));
+		}
+		/* The factory: refuse a second live registration, bind every native,
+		 * then the registration, token, context and holder, and publish. */
+		IRNode environment = IRNode.variable("__btrc_java_env");
+		Vector<IRParam> parameters = [];
+		Map<string, bool> parameterNames = {};
+		for parameter in declaration.params() {
+			IRParam lowered = self.cTypes.lowerParameter(parameter);
+			parameters.push(lowered);
+			parameterNames.put(lowered.name, true);
+		}
+		IRNode receiver = IRNode.variable(parameters.get(0).name);
+		IRNode scope = IRNode.variable(parameters.get(1).name);
+		IRNode classSlot = IRNode.variableDeclaration("jclass", "__btrc_java_class", IRNode.literal("NULL"));
+		((IRDeclarationPayload)classSlot.payload).isStatic = true;
+		Vector<IRNode> body = [classSlot];
+		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, body);
+		for parameter in parameters { body.push(self.boundary.nativeNullGuard(IRNode.variable(parameter.name), f"Native call {declaration.name}: null {parameter.name}")); }
+		self.context.referenceHelper("__btrc_throw");
+		string already = "Java natives " + natives.className + " are already registered";
+		IRNode alreadyThrown = IRNode.call("__btrc_throw", [IRNode.literal("\"" + already + "\"")]);
+		((IRCallPayload)alreadyThrown.payload).neverReturns = true;
+		body.push(self.boundary.nativeUniqueChecked("pthread_mutex_lock", [lockAddress]));
+		body.push(IRNode.variableDeclaration("bool", "taken", IRNode.binary(current, "!=", IRNode.literal("NULL"))));
+		body.push(self.boundary.nativeUniqueChecked("pthread_mutex_unlock", [lockAddress]));
+		body.push(IRNode.ifStatement(IRNode.variable("taken"), IRNode.block([IRNode.expressionStatement(alreadyThrown)]), null));
+		Vector<IRNode> nothing = [];
+		IRNode methods = IRNode.variable("__btrc_java_methods");
+		body.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", noArguments)));
+		/* executor = "main": the registering thread, and so every call's, is the main Looper's. */
+		body.extend(self.javaExecutorCheck(natives.executor, "Java natives " + natives.className));
+		body.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal("2")]), "!=", IRNode.literal("0")), self.javaTranslate(false, nothing), null));
+		body.push(IRNode.variableDeclaration("jclass", "__btrc_java_owner", IRNode.call("btrcJavaClass", [environment, IRNode.addressOf(IRNode.variable("__btrc_java_class")), IRNode.literal("\"" + natives.binaryName + "\"")])));
+		body.push(self.javaCheck(nothing));
+		body.push(IRNode.arrayDeclaration("JNINativeMethod", "__btrc_java_methods", IRNode.literal(Strings.fromInt(thunks.length)), null));
+		for index in range(thunks.length) {
+			FeNativeJavaNative method = natives.methods.get(index);
+			body.push(IRNode.expressionStatement(IRNode.call("btrcJavaNativeMethod", [IRNode.addressOf(IRNode.indexAccess(methods, IRNode.literal(Strings.fromInt(index)))), IRNode.literal("\"" + method.name + "\""), IRNode.literal("\"" + method.descriptor + "\""), IRNode.cast("void (*)(void)", IRNode.functionReference(thunks.get(index)))])));
+		}
+		body.push(IRNode.expressionStatement(IRNode.call("btrcJavaRegisterNatives", [environment, IRNode.variable("__btrc_java_owner"), methods, IRNode.literal(Strings.fromInt(thunks.length)), IRNode.literal("\"" + natives.binaryName + "\"")])));
+		body.push(self.javaCheck(nothing));
+		body.push(IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])));
+		self.context.referenceHelper("__btrc_safe_calloc");
+		string contextSymbol = TypeIdentity.mangleGenericSymbol(contextType.base, contextType.genericArgs());
+		body.push(IRNode.variableDeclaration(registrationType, "registration", IRNode.cast(registrationType, IRNode.call("__btrc_safe_calloc", [IRNode.literal("1"), IRNode.sizeofType("struct " + registrationName)]))));
+		IRNode token = IRNode.variable("registrationToken");
+		IRNode tokenSlot = IRNode.variableDeclaration(tokenC, "registrationToken", IRNode.call(tokenSymbol + "_new", [IRNode.functionReference(prefix + "_destroy"), IRNode.cast("void*", registration), IRNode.functionReference(prefix + "_destroy"), IRNode.functionReference(prefix + "_unregister"), IRNode.cast("void*", registration)]));
+		IRNode contextValue = IRNode.variable("context");
+		IRNode contextSlot = IRNode.variableDeclaration(contextC, "context", IRNode.call(contextSymbol + "_new", [receiver, IRNode.functionReference(prefix + "_cancel")]));
+		body.push(tokenSlot);
+		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(tokenSlot, self.managedValues.runtimeType(tokenType))));
+		body.push(contextSlot);
+		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(contextSlot, self.managedValues.runtimeType(contextType))));
+		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_activate", [contextValue, scope])));
+		body.push(IRNode.variableDeclaration(holderType, "holder", IRNode.cast(holderType, IRNode.call("__btrc_safe_calloc", [IRNode.literal("1"), IRNode.sizeofType("struct " + holderName)]))));
+		body.push(IRNode.expressionStatement(IRNode.call("btrcJavaNativesOpened", noArguments)));
+		body.push(IRNode.assignment(IRNode.fieldAccess(holder, "thread", true), onThread));
+		body.push(IRNode.assignment(registered, IRNode.literal("true")));
+		/* The holder's one external claim on the context. */
+		body.push(IRNode.expressionStatement(self.managedLifetime.retainValue(contextValue, contextType)));
+		body.push(IRNode.assignment(IRNode.fieldAccess(holder, "context", true), IRNode.cast("void*", contextValue)));
+		body.push(IRNode.assignment(IRNode.fieldAccess(registration, "holder", true), holder));
+		/* Publication: the class's binding pins the holder. */
+		body.push(self.boundary.nativeUniqueChecked("pthread_mutex_lock", [lockAddress]));
+		body.push(self.boundary.nativeAbortIf(IRNode.binary(current, "!=", IRNode.literal("NULL")), already));
+		body.push(IRNode.assignment(current, holder));
+		body.push(IRNode.assignment(pins, IRNode.literal("1u")));
+		body.push(self.boundary.nativeUniqueChecked("pthread_mutex_unlock", [lockAddress]));
+		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [contextValue, token])));
+		self.boundary.releaseStoredLocal(token, tokenType, body);
+		body.push(cleanup);
+		body.push(IRNode.returnStatement(contextValue));
+		self.boundary.nativeUniqueFunction(module, contract.adapterSymbol(declaration.name), contextC, parameters, body);
+	}
+
+	/* One native's thunk: pin, install the env, frame, convert, enter the
+	 * receiver, convert back. Arguments convert before BTRC is entered: an
+	 * object to a new global reference, a string to a BTRC string; a JNI
+	 * failure returns to Java with its exception pending, after releasing what
+	 * it converted. Inside the callback boundary the global references become
+	 * owners and the receiver is entered through the context. A BTRC exception
+	 * escaping the receiver has run its cleanups and, with failure = "throw",
+	 * is raised as java.lang.RuntimeException carrying its message. */
+	private string emitJavaNativeThunk(FeNativeJavaNatives natives, FeNativeJavaNative method, Node signature, string prefix, string holderType, Node contextType, IRModule module) {
+		string name = prefix + "_" + method.name;
+		string what = "Java natives " + natives.className + "." + method.name + method.descriptor;
+		string contextC = self.cTypes.lower(contextType);
+		string contextSymbol = TypeIdentity.mangleGenericSymbol(contextType.base, contextType.genericArgs());
+		Node receiverType = contextType.genericArgs().get(0);
+		Vector<IRNode> noArguments = [];
+		IRNode holder = IRNode.variable("holder");
+		IRNode context = IRNode.cast(contextC, IRNode.fieldAccess(holder, "context", true));
+		IRNode environment = IRNode.variable("__btrc_java_env");
+		IRNode previous = IRNode.variable("__btrc_java_previous");
+		IRNode target = IRNode.variable("__btrc_java_target");
+		Vector<IRParam> params = [IRParam("JNIEnv*", "env"), IRParam(method.staticMember ? "jclass" : "jobject", "__btrc_java_target")];
+		Map<string, bool> parameterNames = {};
+		parameterNames.put("env", true);
+		parameterNames.put("__btrc_java_target", true);
+		Vector<string> kinds = [];
+		Vector<IRNode> values = [];
+		if (!method.staticMember) { kinds.push("object"); values.push(target); }
+		for index in range(method.parameters.length) {
+			string parameterKind = method.parameters.get(index);
+			kinds.push(parameterKind);
+			params.push(IRParam(parameterKind.startsWith("[") ? self.javaCType(parameterKind.substring(1, 1)) + "Array" : self.javaCType(parameterKind), f"argument{index}"));
+			parameterNames.put(f"argument{index}", true);
+			values.push(IRNode.variable(f"argument{index}"));
+		}
+		Vector<Node> valueTypes = signature.params();
+		string resultC = self.javaCType(method.result);
+		bool returnsVoid = method.result == "V";
+		bool returnsManaged = method.result == "string" || method.result == "object";
+		IRNode zero = returnsManaged ? IRNode.literal("NULL") : IRNode.cast(resultC, IRNode.literal("0"));
+		IRNode unpin = IRNode.expressionStatement(IRNode.call(prefix + "_unpin", [holder]));
+		IRNode restore = IRNode.expressionStatement(IRNode.call("btrcJavaLeave", [previous]));
+		IRNode popFrame = IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")]));
+		IRNode back = IRNode.returnStatement(returnsVoid ? null : zero);
+		Vector<IRNode> body = [];
+		if (method.staticMember) { body.push(IRNode.expressionStatement(IRNode.cast("void", target))); }
+		body.push(IRNode.variableDeclaration(holderType, "holder", IRNode.call(prefix + "_pin", [IRNode.variable("env"), IRNode.literal("\"" + what + "\"")])));
+		body.push(IRNode.ifStatement(IRNode.binary(holder, "==", IRNode.literal("NULL")), IRNode.block([back]), null));
+		/* The environment Java called with is the thread's for the call. */
+		body.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_previous", IRNode.call("btrcJavaEnter", [IRNode.variable("env")])));
+		body.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", noArguments)));
+		body.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal("2")]), "!=", IRNode.literal("0")), IRNode.block([unpin, restore, back]), null));
+		Vector<IRNode> undo = [];
+		Vector<IRNode> converted = [];
+		Map<int, IRNode> strings = {};
+		/* The array, elements, family and writability of each borrowed span. */
+		Vector<IRNode> spanArrays = [];
+		Vector<IRNode> spanElements = [];
+		Vector<string> spanFamilies = [];
+		Vector<bool> spanWritable = [];
+		Node stringType = Node();
+		stringType.kind = NK_TYPE_EXPR; stringType.base = "string"; stringType.isNullable = true; stringType.pointerDepth = 1;
+		for position in range(kinds.length) {
+			string kind = kinds.get(position);
+			IRNode value = values.get(position);
+			Vector<IRNode> exit = [];
+			exit.extend(undo);
+			exit.push(popFrame); exit.push(unpin); exit.push(restore); exit.push(back);
+			if (kind == "object") {
+				IRNode reference = IRNode.variable(f"__btrc_java_global_{position}");
+				body.push(IRNode.variableDeclaration("jobject", f"__btrc_java_global_{position}", IRNode.literal("NULL")));
+				body.push(IRNode.ifStatement(IRNode.binary(value, "!=", IRNode.literal("NULL")), IRNode.block([
+					IRNode.assignment(reference, self.javaEnvCall("NewGlobalRef", [value])),
+					IRNode.ifStatement(self.javaEnvCall("ExceptionCheck", noArguments), IRNode.block(exit), null),
+					self.boundary.nativeNullGuard(reference, what + ": no memory for a global reference")
+				]), null));
+				Vector<IRNode> undone = [IRNode.ifStatement(IRNode.binary(reference, "!=", IRNode.literal("NULL")), IRNode.block([IRNode.expressionStatement(self.javaEnvCall("DeleteGlobalRef", [reference]))]), null)];
+				undone.extend(undo);
+				undo = undone;
+				converted.push(reference);
+			} else if (kind == "string") {
+				self.context.referenceHelper("__btrc_string_adopt");
+				string textName = f"__btrc_java_text_{position}";
+				IRNode text = IRNode.variableDeclaration("char*", textName, IRNode.literal("NULL"));
+				body.push(text);
+				body.push(IRNode.ifStatement(IRNode.binary(value, "!=", IRNode.literal("NULL")), IRNode.block([
+					IRNode.assignment(IRNode.variable(textName), IRNode.call("btrcJavaCopyString", [environment, value])),
+					IRNode.ifStatement(self.javaEnvCall("ExceptionCheck", noArguments), IRNode.block(exit), null),
+					IRNode.assignment(IRNode.variable(textName), IRNode.call("__btrc_string_adopt", [IRNode.variable(textName)]))
+				]), null));
+				Vector<IRNode> undone = [IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable(textName), stringType))];
+				undone.extend(undo);
+				undo = undone;
+				strings.put(position, text);
+				converted.push(IRNode.variable(textName));
+			} else if (kind.startsWith("[")) {
+				/* A borrowed span: the array's elements for the call, released
+				 * with JNI_ABORT unless writable (rule "Arrays"); a null array
+				 * has no span, so Java gets a NullPointerException instead. */
+				int argument = method.staticMember ? position : position - 1;
+				string letter = kind.substring(1, 1);
+				string family = self.javaFamily(letter);
+				string elementsName = f"__btrc_java_elements_{position}";
+				string countName = f"__btrc_java_count_{position}";
+				string spanName = f"__btrc_java_span_{position}";
+				IRNode elements = IRNode.variable(elementsName);
+				Node spanType = valueTypes.get(position).type;
+				Node dataType = Node();
+				dataType.kind = NK_TYPE_EXPR; dataType.base = spanType.genericArgs().get(0).base; dataType.isConst = spanType.genericArgs().get(0).isConst; dataType.pointerDepth = 1;
+				Vector<IRNode> refusedNull = [];
+				refusedNull.extend(undo);
+				refusedNull.push(IRNode.expressionStatement(IRNode.call("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/NullPointerException\""), IRNode.literal("\"" + what + f": argument{argument} is null\"")])));
+				refusedNull.push(popFrame); refusedNull.push(unpin); refusedNull.push(restore); refusedNull.push(back);
+				body.push(IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block(refusedNull), null));
+				body.push(IRNode.variableDeclaration("jsize", countName, self.javaEnvCall("GetArrayLength", [value])));
+				body.push(IRNode.ifStatement(self.javaEnvCall("ExceptionCheck", noArguments), IRNode.block(exit), null));
+				body.push(IRNode.variableDeclaration(self.javaCType(letter) + "*", elementsName, self.javaEnvCall("Get" + family + "ArrayElements", [value, IRNode.literal("NULL")])));
+				body.push(IRNode.ifStatement(self.javaEnvCall("ExceptionCheck", noArguments), IRNode.block(exit), null));
+				body.push(self.boundary.nativeNullGuard(elements, what + ": Get" + family + "ArrayElements returned null"));
+				body.push(IRNode.variableDeclaration(self.cTypes.lower(spanType), spanName, null));
+				body.push(IRNode.assignment(IRNode.fieldAccess(IRNode.variable(spanName), "data", false), IRNode.cast(self.cTypes.lower(dataType), elements)));
+				body.push(IRNode.assignment(IRNode.fieldAccess(IRNode.variable(spanName), "length", false), IRNode.cast("size_t", IRNode.variable(countName))));
+				Vector<IRNode> undone = [IRNode.expressionStatement(self.javaEnvCall("Release" + family + "ArrayElements", [value, elements, IRNode.literal("JNI_ABORT")]))];
+				undone.extend(undo);
+				undo = undone;
+				spanArrays.push(value);
+				spanElements.push(elements);
+				spanFamilies.push(family);
+				spanWritable.push(method.writable.contains(argument));
+				converted.push(IRNode.variable(spanName));
+			} else {
+				converted.push(value);
+			}
+		}
+		IRNode admitted = IRNode.variable("__btrc_java_admitted");
+		bool throwing = natives.failure == "throw";
+		if (throwing) {
+			IRNode flag = IRNode.variableDeclaration("int", "__btrc_java_admitted", IRNode.literal("0"));
+			((IRDeclarationPayload)flag.payload).isVolatile = true;
+			body.push(flag);
+		}
+		IRNode cleanup = self.boundary.nativeCleanupScope(parameterNames, body);
+		/* Inside the boundary: owners and strings protected first, then the receiver. */
+		Vector<IRNode> inner = [];
+		Vector<IRNode> arguments = [IRNode.variable("receiver")];
+		Vector<IRNode> managedValues = [];
+		Vector<Node> managedTypes = [];
+		for position in range(kinds.length) {
+			string kind = kinds.get(position);
+			Node valueType = valueTypes.get(position).type;
+			IRNode value = converted.get(position);
+			if (kind == "object") {
+				Node ownerType = Node();
+				ownerType.kind = NK_TYPE_EXPR; ownerType.base = valueType.base; ownerType.isNullable = true; ownerType.pointerDepth = 1;
+				string ownerName = f"__btrc_java_object_{position}";
+				IRNode slot = IRNode.variableDeclaration(self.cTypes.lower(ownerType), ownerName, IRNode.literal("NULL"));
+				IRNode owner = IRNode.variable(ownerName);
+				inner.push(slot);
+				inner.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(slot, self.managedValues.runtimeType(ownerType))));
+				inner.push(IRNode.ifStatement(IRNode.binary(value, "!=", IRNode.literal("NULL")), IRNode.block([
+					IRNode.assignment(owner, IRNode.call("__btrc_unique_" + valueType.base + "_new", noArguments)),
+					IRNode.assignment(IRNode.fieldAccess(owner, "value", true), value),
+					IRNode.expressionStatement(IRNode.call("btrcJavaClaim", noArguments))
+				]), null));
+				arguments.push(owner);
+				managedValues.push(owner);
+				managedTypes.push(ownerType);
+			} else if (kind == "string") {
+				inner.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(strings.get(position), self.managedValues.runtimeType(stringType))));
+				arguments.push(value);
+				managedValues.push(value);
+				managedTypes.push(stringType);
+			} else if (kind.startsWith("[")) {
+				arguments.push(value);
+			} else {
+				arguments.push(IRNode.cast(self.cTypes.lower(valueType), value));
+			}
+		}
+		IRNode receiver = IRNode.variable("receiver");
+		IRNode receiverSlot = IRNode.variableDeclaration(self.cTypes.lower(receiverType), "receiver", IRNode.call(contextSymbol + "_enter", [context]));
+		inner.push(receiverSlot);
+		inner.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(receiverSlot, self.managedValues.runtimeType(receiverType))));
+		Node resultType = signature.returnType;
+		IRNode result = IRNode.variable("__btrc_java_value");
+		if (!returnsVoid) {
+			string resultBtrc = self.cTypes.lower(resultType);
+			IRNode resultSlot = IRNode.variableDeclaration(resultBtrc, "__btrc_java_value", returnsManaged ? IRNode.literal("NULL") : IRNode.cast(resultBtrc, IRNode.literal("0")));
+			inner.push(resultSlot);
+			if (returnsManaged) { inner.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(resultSlot, self.managedValues.runtimeType(resultType)))); }
+		}
+		IRNode entered = IRNode.variable("__btrc_java_entered");
+		inner.push(IRNode.variableDeclaration("bool", "__btrc_java_entered", IRNode.binary(receiver, "!=", IRNode.literal("NULL"))));
+		IRNode call = IRNode.call(natives.handler + "_" + method.name, arguments);
+		Vector<IRNode> enteredBody = [];
+		if (throwing) { enteredBody.push(IRNode.assignment(admitted, IRNode.literal("1"))); }
+		enteredBody.push(returnsVoid ? IRNode.expressionStatement(call) : IRNode.assignment(result, call));
+		enteredBody.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_leave", [context])));
+		if (throwing) { enteredBody.push(IRNode.assignment(admitted, IRNode.literal("0"))); }
+		inner.push(IRNode.ifStatement(entered, IRNode.block(enteredBody), null));
+		inner.extend(self.javaReleaseSpans(spanArrays, spanElements, spanFamilies, spanWritable, entered));
+		Vector<IRNode> releaseExpressions = self.managedLifetime.releaseAndClear(receiver, receiverType, self.cTypes.lower(receiverType), inner);
+		for index in range(managedValues.length) {
+			Node valueType = managedTypes.get(index);
+			releaseExpressions.extend(self.managedLifetime.releaseAndClear(managedValues.get(index), valueType, self.cTypes.lower(valueType), inner));
+		}
+		for expression in releaseExpressions { inner.push(IRNode.expressionStatement(expression)); }
+		Vector<IRNode> leaving = [cleanup, IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))];
+		IRNode out = IRNode.variable("__btrc_java_out");
+		if (returnsManaged) {
+			Vector<IRNode> failed = [];
+			Vector<IRNode> converting = [];
+			if (method.result == "string") {
+				converting.push(IRNode.assignment(out, IRNode.call("btrcJavaNewString", [environment, result])));
+			} else {
+				string ownerPrefix = "__btrc_unique_" + resultType.base;
+				converting.push(IRNode.expressionStatement(self.managedLifetime.retainValue(result, resultType)));
+				converting.push(IRNode.expressionStatement(IRNode.call(ownerPrefix + "_begin_borrow", [result])));
+				converting.push(IRNode.assignment(out, self.javaEnvCall("NewLocalRef", [IRNode.fieldAccess(result, "value", true)])));
+				failed.push(IRNode.expressionStatement(IRNode.call(ownerPrefix + "_end_borrow", [result])));
+			}
+			/* The released value's declaration precedes both of its uses. */
+			failed.push(IRNode.assignment(IRNode.variable("__btrc_java_released_value"), result));
+			failed.push(IRNode.assignment(result, IRNode.literal("NULL")));
+			failed.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable("__btrc_java_released_value"), resultType)));
+			failed.extend(leaving);
+			failed.push(popFrame); failed.push(unpin); failed.push(restore); failed.push(back);
+			converting.push(IRNode.ifStatement(self.javaEnvCall("ExceptionCheck", noArguments), IRNode.block(failed), null));
+			if (method.result == "object") { converting.push(IRNode.expressionStatement(IRNode.call("__btrc_unique_" + resultType.base + "_end_borrow", [result]))); }
+			inner.push(IRNode.variableDeclaration(self.cTypes.lower(resultType), "__btrc_java_released_value", IRNode.literal("NULL")));
+			inner.push(IRNode.variableDeclaration(method.result == "string" ? "jstring" : "jobject", "__btrc_java_out", IRNode.literal("NULL")));
+			inner.push(IRNode.ifStatement(IRNode.binary(result, "!=", IRNode.literal("NULL")), IRNode.block(converting), null));
+			inner.push(IRNode.assignment(IRNode.variable("__btrc_java_released_value"), result));
+			inner.push(IRNode.assignment(result, IRNode.literal("NULL")));
+			inner.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable("__btrc_java_released_value"), resultType)));
+		}
+		inner.extend(leaving);
+		inner.push(IRNode.ifStatement(IRNode.unary("!", entered, true), IRNode.block([
+			popFrame,
+			unpin,
+			restore,
+			IRNode.expressionStatement(IRNode.call("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/IllegalStateException\""), IRNode.literal("\"Java natives " + natives.className + " are not registered\"")])),
+			back
+		]), null));
+		IRNode returned = IRNode.variable("__btrc_java_returned");
+		if (returnsManaged) {
+			inner.push(IRNode.variableDeclaration(resultC, "__btrc_java_returned", IRNode.cast(resultC, self.javaEnvCall("PopLocalFrame", [out]))));
+		} else {
+			if (!returnsVoid) { inner.push(IRNode.variableDeclaration(resultC, "__btrc_java_returned", IRNode.cast(resultC, result))); }
+			inner.push(popFrame);
+		}
+		inner.push(unpin);
+		inner.push(restore);
+		inner.push(IRNode.returnStatement(returnsVoid ? null : returned));
+		if (throwing) {
+			Vector<IRNode> leave = [
+				IRNode.expressionStatement(IRNode.call(contextSymbol + "_leave", [context])),
+				IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))
+			];
+			IRNode message = IRNode.variable("__btrc_java_failure");
+			Vector<IRNode> handled = [
+				/* The exception ran its cleanups and popped the boundary's frame. */
+				IRNode.ifStatement(admitted, IRNode.block([self.boundary.nativeCallbackBoundary(leave, module)]), null)
+			];
+			handled.extend(self.javaReleaseSpans(spanArrays, spanElements, spanFamilies, spanWritable, admitted));
+			handled.extend([
+				IRNode.arrayDeclaration("char", "__btrc_java_failure", IRNode.literal("1024"), null),
+				IRNode.expressionStatement(IRNode.call("snprintf", [message, IRNode.sizeofExpression(message), IRNode.literal("\"%s\""), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false)])),
+				popFrame,
+				unpin,
+				restore,
+				IRNode.expressionStatement(IRNode.call("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/RuntimeException\""), message])),
+				back
+			]);
+			body.push(self.boundary.nativeCallbackBoundary(inner, module, handled));
+		} else {
+			body.push(self.boundary.nativeCallbackBoundary(inner, module));
+		}
+		self.boundary.nativeUniqueFunction(module, name, resultC, params, body);
+		return name;
+	}
+}
