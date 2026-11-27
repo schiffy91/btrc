@@ -586,8 +586,11 @@ class BtrcFormatter:
         if formatted == source:
             return source
         formatted_tokens = self._validated_tokens(formatted, filename)
-        if formatted_tokens not in {original_tokens, grouped_tokens}:
+        accepted = {original_tokens, grouped_tokens}
+        if formatted_tokens not in accepted:
             line = self.first_changed_line(source, formatted)
+            if formatted_tokens[0] in {tokens for tokens, _ in accepted}:
+                raise FormatError("formatting would move a documentation comment off its declaration", line, 1)
             raise FormatError("formatting would change the compiler token stream", line, 1)
         if SourceView(formatted).comments() != original_comments:
             line = self.first_changed_line(source, formatted)
@@ -840,8 +843,12 @@ class BtrcFormatter:
         return 1
 
     @staticmethod
-    def _validated_tokens(source: str, filename: str) -> tuple[tuple[object, str], ...]:
-        """The raw token stream, once the source parses.
+    def _validated_tokens(source: str, filename: str) -> tuple[tuple[tuple[object, str], ...], tuple[object, ...]]:
+        """The raw token stream and its documentation comments, once the source parses.
+
+        A doc block is signed by its kind, its text and the number of tokens
+        before it, which names the declaration it documents: equal signatures
+        mean every ``///`` block still precedes the same token.
 
         A source with conditionals parses as each target sees it, so the
         formatter accepts it the same way on every host. A target whose
@@ -850,8 +857,16 @@ class BtrcFormatter:
         target conditions, or on any other conditioning error.
         """
         try:
-            tokens = Lexer(source, filename).tokenize()
-            signature = tuple((token.type, token.value) for token in tokens)
+            lexer = Lexer(source, filename)
+            tokens = lexer.tokenize()
+            positions = [(token.line, token.col) for token in tokens]
+            signature = (
+                tuple((token.type, token.value) for token in tokens),
+                tuple(
+                    (block.type, block.value, bisect_left(positions, (block.line, block.col)))
+                    for block in lexer.doc_comments
+                ),
+            )
             if not SourceConditionals.candidate(source):
                 Parser(list(tokens)).parse()
                 return signature
@@ -1137,6 +1152,7 @@ class BtrcFormatter:
         self._collect_function_gaps(view, gaps)
         self._collect_class_gaps(view, gaps)
         self._collect_field_gaps(view, gaps)
+        self._attach_doc_blocks(view, gaps)
 
         for (left, right), count in sorted(gaps.items(), reverse=True):
             if right <= left or any(lines[index].strip() for index in range(left + 1, right)):
@@ -1149,6 +1165,47 @@ class BtrcFormatter:
         if not had_final_newline:
             rendered = rendered.rstrip("\n")
         return rendered
+
+    @staticmethod
+    def _attach_doc_blocks(view: SourceView, gaps: dict[tuple[int, int], int]) -> None:
+        """Keep each ``///`` block on the declaration below it.
+
+        A run of standalone ``///`` lines belongs to the next line of code:
+        no blank line may part them, and a gap that ends at that declaration
+        ends at the block's first line instead, so the spacing between two
+        declarations is measured above the documentation, never through it.
+        """
+
+        first_on_line: dict[int, Lexeme] = {}
+        for lexeme in view.lexemes:
+            if lexeme.kind not in {LexemeKind.WHITESPACE, LexemeKind.NEWLINE}:
+                first_on_line.setdefault(lexeme.line - 1, lexeme)
+        doc_lines = {
+            line
+            for line, lexeme in first_on_line.items()
+            if lexeme.kind is LexemeKind.LINE_COMMENT
+            and lexeme.text.startswith("///")
+            and not lexeme.text.startswith("////")
+        }
+        code_lines = {line for line, lexeme in first_on_line.items() if not lexeme.is_comment}
+        block_start: dict[int, int] = {}
+        for line in sorted(doc_lines):
+            if line - 1 in doc_lines:
+                continue
+            last = line
+            while last + 1 in doc_lines:
+                last += 1
+            declaration = last + 1
+            while declaration < len(view.lines) and not view.lines[declaration].text.strip():
+                declaration += 1
+            if declaration in code_lines:
+                gaps[(last, declaration)] = 0
+                block_start[declaration] = line
+        for (left, right), count in list(gaps.items()):
+            start = block_start.get(right)
+            if start is not None and left < start:
+                del gaps[(left, right)]
+                gaps[(left, start)] = count
 
     def _collect_import_gaps(self, view: SourceView, gaps: dict[tuple[int, int], int]) -> None:
         depth = 0

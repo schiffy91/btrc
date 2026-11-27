@@ -1,0 +1,59 @@
+//! A formatter fixture: documentation comments in the canonical layout.
+//!
+//! Every block sits directly on its declaration, and the blank line between
+//! two functions falls above the documentation.
+
+import Library.Core.Text.Strings;
+
+/// The greeting every caller starts from.
+static const int GREETING_LENGTH = 5;
+
+/// A named counter.
+///
+/// @example
+///     Counter counter = Counter("requests");
+///     counter.add(2);
+class Counter {
+	/// What the counter counts.
+	private string name;
+	/// How many were counted.
+	private int total = 0;
+
+	/// @param name what the counter counts
+	public Counter(string name) { self.name = name; }
+
+	/// Adds `amount` to the total.
+	///
+	/// @param amount how many to add
+	/// @returns the new total
+	public int add(int amount) {
+		self.total = self.total + amount;
+		return self.total;
+	}
+
+	//// An ordinary comment keeps its own spacing.
+	public string label() { return Strings.toUpper(self.name); }
+}
+
+/// The states a counter reports.
+enum CounterState {
+	/// Nothing counted yet.
+	COUNTER_EMPTY,
+	/// At least one counted.
+	COUNTER_ACTIVE
+};
+
+/// @returns the state of `counter`
+/// @platform web full
+CounterState stateOf(Counter counter) {
+	if (counter.add(0) == 0) { return COUNTER_EMPTY; }
+	return COUNTER_ACTIVE;
+}
+
+/// @returns zero when the counter counts
+int main() {
+	Counter counter = Counter("requests");
+	counter.add(GREETING_LENGTH);
+	if (stateOf(counter) == COUNTER_ACTIVE && counter.label() == "REQUESTS") { return 0; }
+	return 1;
+}

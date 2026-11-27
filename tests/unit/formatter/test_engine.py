@@ -827,3 +827,82 @@ def test_label_layout_does_not_change_named_arguments_or_ternaries():
     result = formatted(source)
     assert "true ? 1 : 2" in result
     assert "value=x" in result
+
+
+def test_doc_comment_fixture_is_already_canonical() -> None:
+    fixture = Path(__file__).with_name("fixtures") / "DocComments.btrc"
+    source = fixture.read_text(encoding="utf-8")
+
+    assert BtrcFormatter().format(source, str(fixture)) == source
+
+
+def test_doc_blocks_stay_on_their_declarations_and_keep_their_text() -> None:
+    source = (
+        "//! Module.\n"
+        "import Library.Core.Text.Strings;\n"
+        "/// First.\n"
+        "int first() { return 1; }\n"
+        "/// Second.\n"
+        "///   an indented line\n"
+        "\n"
+        "\n"
+        "int second()\n"
+        "{\n"
+        "    return 2;\n"
+        "}\n"
+        "class Holder {\n"
+        "        /// A field.\n"
+        "    public int value;\n"
+        "    /// A method.\n"
+        "\n"
+        "    public int get() { return self.value; }\n"
+        "    /// Another.\n"
+        "    public int two() { return 2; }\n"
+        "}\n"
+        "/// Documents nothing.\n"
+    )
+
+    result = formatted(source)
+
+    assert result == (
+        "//! Module.\n"
+        "import Library.Core.Text.Strings;\n"
+        "/// First.\n"
+        "int first() { return 1; }\n"
+        "\n"
+        "/// Second.\n"
+        "///   an indented line\n"
+        "int second() { return 2; }\n"
+        "class Holder {\n"
+        "\t/// A field.\n"
+        "\tpublic int value;\n"
+        "\t/// A method.\n"
+        "\tpublic int get() { return self.value; }\n"
+        "\n"
+        "\t/// Another.\n"
+        "\tpublic int two() { return 2; }\n"
+        "}\n"
+        "/// Documents nothing.\n"
+    )
+    assert formatted(result) == result
+
+
+def test_a_doc_block_before_a_comment_or_another_block_is_left_alone() -> None:
+    source = "/// Orphan.\n\n// A note.\nint first;\n\n/// Upper.\n\n/// Lower.\n\nint second;\n"
+
+    assert formatted(source) == "/// Orphan.\n\n// A note.\nint first;\n\n/// Upper.\n\n/// Lower.\nint second;\n"
+
+
+def test_the_formatter_signs_each_doc_block_with_the_token_it_precedes() -> None:
+    tokens, blocks = BtrcFormatter._validated_tokens("//! file\nint first;\n/// doc\nint second;\n", "Signed.btrc")
+
+    assert [value for _, value in tokens] == ["int", "first", ";", "int", "second", ";", ""]
+    assert [(kind.name, text, anchor) for kind, text, anchor in blocks] == [
+        ("MODULE_DOC_COMMENT", "file", 0),
+        ("DOC_COMMENT", "doc", 3),
+    ]
+
+
+def test_doc_comment_text_is_never_rewritten() -> None:
+    with pytest.raises(FormatError, match="comment contents"):
+        formatted("/// trailing space \nint value()\n{\n    return 1;\n}\n")
