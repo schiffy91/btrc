@@ -1,4 +1,12 @@
 /* btrc-runtime-helper:begin __btrc_tls_state */
+/* One runtime serves two exception lowerings until the setjmp one is deleted
+ * (docs/design/error-return-exceptions.md, section 2.2). A unit lowered for
+ * error returns defines BTRC_ERROR_RETURN as 1 on its first line. Helpers
+ * whose behaviour differs test it with an ordinary `if`, so both branches are
+ * compiled in both modes and a helper only one branch calls is never unused. */
+#ifndef BTRC_ERROR_RETURN
+#define BTRC_ERROR_RETURN 0
+#endif
 /* Every per-thread runtime variable lives in one thread-local record. A
  * separate _Thread_local object costs its own address lookup on targets that
  * resolve thread storage out of line (Darwin's _tlv_get_addr): a cleanup
@@ -7,6 +15,16 @@
  * into a single lookup per function. Runtime helpers, generated code and
  * cross-unit fixtures name the record's fields directly. */
 typedef struct {
+    /* Error-return exception state (docs/design/error-return-exceptions.md,
+     * section 2.2). error_pending is the record's first field: a function that
+     * can observe an error loads the record's address once and tests the flag
+     * through it. foreign_wait counts the frames of this thread that are
+     * inside a call whose callee may be foreign and that test the flag when it
+     * returns. native_entry_depth is non-zero while a thread entry owns this
+     * thread's managed state. */
+    int error_pending;
+    int foreign_wait;
+    int native_entry_depth;
     volatile int try_top;
     struct __btrc_try_frame** try_stack;
     char error_msg[1024];

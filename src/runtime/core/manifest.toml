@@ -1024,6 +1024,64 @@ source_visible = false
 order = { python = 129, btrc = 129 }
 
 [[helpers]]
+name = "__btrc_error_raise"
+category = "errors"
+asset = "errors.c"
+dependencies = ["__btrc_tls_state", "__btrc_copy_error_message"]
+headers = []
+source_visible = false
+error_effect = ["raise"]
+order = { python = 155, btrc = 155 }
+
+[[helpers]]
+name = "__btrc_error_caught"
+category = "errors"
+asset = "errors.c"
+dependencies = ["__btrc_tls_state", "__btrc_flush_cycles"]
+headers = []
+source_visible = false
+order = { python = 156, btrc = 156 }
+
+[[helpers]]
+name = "__btrc_error_unhandled"
+category = "errors"
+asset = "errors.c"
+dependencies = ["__btrc_tls_state", "__btrc_flush_cycles"]
+headers = ["stdio.h", "stdlib.h", "string.h"]
+source_visible = false
+order = { python = 157, btrc = 157 }
+
+[[helpers]]
+name = "__btrc_error_guard"
+category = "errors"
+asset = "errors.c"
+dependencies = ["__btrc_arc_callback_types", "__btrc_error_raise"]
+headers = ["string.h"]
+source_visible = false
+error_effect = []
+order = { python = 158, btrc = 158 }
+
+[[helpers]]
+name = "__btrc_arc_hook_guard"
+category = "errors"
+asset = "errors.c"
+dependencies = ["__btrc_arc_callback_types", "__btrc_error_unhandled", "__btrc_error_raise"]
+headers = []
+source_visible = false
+error_effect = []
+order = { python = 159, btrc = 159 }
+
+[[helpers]]
+name = "__btrc_error_reraise"
+category = "errors"
+asset = "errors.c"
+dependencies = ["__btrc_arc_callback_types", "__btrc_error_raise"]
+headers = ["stdio.h", "stdlib.h"]
+source_visible = false
+error_effect = ["raise"]
+order = { python = 160, btrc = 160 }
+
+[[helpers]]
 name = "__btrc_hash_real"
 category = "hash"
 asset = "core.c"
@@ -1090,7 +1148,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_type_of"]
 headers = ["string.h"]
 source_visible = false
-order = { python = 201, btrc = 201 }
+order = { python = 215, btrc = 215 }
 
 [[helpers]]
 name = "__btrc_interface_methods"
@@ -1099,7 +1157,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_interface_try_methods"]
 headers = ["string.h", "stdio.h", "stdlib.h"]
 source_visible = false
-order = { python = 202, btrc = 202 }
+order = { python = 216, btrc = 216 }
 
 [[helpers]]
 name = "__btrc_arc_validate"
@@ -1437,7 +1495,7 @@ source_visible = false
 order = { python = 97, btrc = 97 }
 
 [[helpers]]
-name = "__btrc_arc_retain"
+name = "__btrc_arc_retain_checked"
 category = "cycles"
 asset = "cycles.c"
 dependencies = [
@@ -1450,21 +1508,16 @@ source_visible = false
 order = { python = 143, btrc = 143 }
 
 [[helpers]]
-name = "__btrc_arc_retain_edge"
+name = "__btrc_arc_retain"
 category = "cycles"
 asset = "cycles.c"
-dependencies = [
-  "__btrc_arc_register_incoming",
-  "__btrc_arc_validate",
-  "__btrc_arc_mutation_lock",
-  "__btrc_arc_deferred_state",
-]
+dependencies = ["__btrc_arc_retain_checked"]
 headers = []
 source_visible = false
 order = { python = 144, btrc = 144 }
 
 [[helpers]]
-name = "__btrc_arc_adopt_edge"
+name = "__btrc_arc_retain_edge_checked"
 category = "cycles"
 asset = "cycles.c"
 dependencies = [
@@ -1478,6 +1531,38 @@ source_visible = false
 order = { python = 145, btrc = 145 }
 
 [[helpers]]
+name = "__btrc_arc_retain_edge"
+category = "cycles"
+asset = "cycles.c"
+dependencies = ["__btrc_arc_retain_edge_checked"]
+headers = []
+source_visible = false
+order = { python = 146, btrc = 146 }
+
+[[helpers]]
+name = "__btrc_arc_adopt_edge_checked"
+category = "cycles"
+asset = "cycles.c"
+dependencies = [
+  "__btrc_arc_register_incoming",
+  "__btrc_arc_validate",
+  "__btrc_arc_mutation_lock",
+  "__btrc_arc_deferred_state",
+]
+headers = []
+source_visible = false
+order = { python = 147, btrc = 147 }
+
+[[helpers]]
+name = "__btrc_arc_adopt_edge"
+category = "cycles"
+asset = "cycles.c"
+dependencies = ["__btrc_arc_adopt_edge_checked"]
+headers = []
+source_visible = false
+order = { python = 148, btrc = 148 }
+
+[[helpers]]
 name = "__btrc_arc_unlink_edge"
 category = "cycles"
 asset = "cycles.c"
@@ -1489,7 +1574,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 146, btrc = 146 }
+order = { python = 149, btrc = 149 }
 
 [[helpers]]
 name = "__btrc_forget_suspect"
@@ -1520,7 +1605,7 @@ source_visible = false
 order = { python = 113, btrc = 113 }
 
 [[helpers]]
-name = "__btrc_arc_replace_edge"
+name = "__btrc_arc_replace_edge_checked"
 category = "cycles"
 asset = "cycles.c"
 dependencies = [
@@ -1532,7 +1617,56 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 147, btrc = 147 }
+order = { python = 150, btrc = 150 }
+
+[[helpers]]
+name = "__btrc_arc_replace_edge"
+category = "cycles"
+asset = "cycles.c"
+dependencies = ["__btrc_arc_replace_edge_checked"]
+headers = []
+source_visible = false
+order = { python = 151, btrc = 151 }
+
+[[helpers]]
+name = "__btrc_arc_try_retain"
+category = "cycles"
+asset = "cycles.c"
+dependencies = ["__btrc_arc_retain_checked", "__btrc_error_raise"]
+headers = []
+source_visible = false
+error_effect = ["raise"]
+order = { python = 161, btrc = 161 }
+
+[[helpers]]
+name = "__btrc_arc_try_retain_edge"
+category = "cycles"
+asset = "cycles.c"
+dependencies = ["__btrc_arc_retain_edge_checked", "__btrc_error_raise"]
+headers = []
+source_visible = false
+error_effect = ["raise"]
+order = { python = 162, btrc = 162 }
+
+[[helpers]]
+name = "__btrc_arc_try_adopt_edge"
+category = "cycles"
+asset = "cycles.c"
+dependencies = ["__btrc_arc_adopt_edge_checked", "__btrc_error_raise"]
+headers = []
+source_visible = false
+error_effect = ["raise"]
+order = { python = 163, btrc = 163 }
+
+[[helpers]]
+name = "__btrc_arc_try_replace_edge"
+category = "cycles"
+asset = "cycles.c"
+dependencies = ["__btrc_arc_replace_edge_checked", "__btrc_error_raise"]
+headers = []
+source_visible = false
+error_effect = ["raise"]
+order = { python = 164, btrc = 164 }
 
 [[helpers]]
 name = "__btrc_arc_release"
@@ -1550,7 +1684,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_release_impl", "__btrc_arc_mutation_lock", "__btrc_arc_drain"]
 headers = []
 source_visible = false
-order = { python = 148, btrc = 148 }
+order = { python = 152, btrc = 152 }
 
 [[helpers]]
 name = "__btrc_arc_release_acyclic"
@@ -1566,7 +1700,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 149, btrc = 149 }
+order = { python = 153, btrc = 153 }
 
 [[helpers]]
 name = "__btrc_arc_invalidate"
@@ -1575,7 +1709,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_validate", "__btrc_arc_mutation_lock"]
 headers = []
 source_visible = false
-order = { python = 150, btrc = 150 }
+order = { python = 154, btrc = 154 }
 
 [[helpers]]
 name = "__btrc_arc_destroy_slot"
@@ -1588,10 +1722,12 @@ dependencies = [
   "__btrc_arc_mutation_lock",
   "__btrc_arc_deferred_state",
   "__btrc_arc_drain",
+  "__btrc_error_raise",
 ]
 headers = []
 source_visible = false
-order = { python = 151, btrc = 151 }
+error_effect = ["raise"]
+order = { python = 165, btrc = 165 }
 
 [[helpers]]
 name = "__btrc_arc_destroy_edge"
@@ -1605,10 +1741,12 @@ dependencies = [
   "__btrc_arc_mutation_lock",
   "__btrc_arc_deferred_state",
   "__btrc_arc_drain",
+  "__btrc_error_raise",
 ]
 headers = []
 source_visible = false
-order = { python = 152, btrc = 152 }
+error_effect = ["raise"]
+order = { python = 166, btrc = 166 }
 
 [[helpers]]
 name = "__btrc_cycle_collector_state"
@@ -1649,7 +1787,7 @@ dependencies = [
 ]
 headers = ["stdlib.h"]
 source_visible = false
-order = { python = 153, btrc = 153 }
+order = { python = 167, btrc = 167 }
 
 [[helpers]]
 name = "__btrc_arc_abandon_callback_state"
@@ -1667,7 +1805,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_tls_state", "__btrc_arc_abandon_callback_state"]
 headers = []
 source_visible = false
-order = { python = 154, btrc = 154 }
+order = { python = 168, btrc = 168 }
 
 [[helpers]]
 name = "__btrc_arc_abandon_queue_drain"
@@ -1697,7 +1835,7 @@ headers = [
   "stdlib.h",
 ]
 source_visible = false
-order = { python = 155, btrc = 155 }
+order = { python = 169, btrc = 169 }
 
 [[helpers]]
 name = "__btrc_collect_cycles_once"
@@ -1752,7 +1890,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_drain"]
 headers = []
 source_visible = false
-order = { python = 156, btrc = 156 }
+order = { python = 170, btrc = 170 }
 
 [[helpers]]
 name = "__btrc_poll_cycles"
@@ -1761,7 +1899,7 @@ asset = "cycles.c"
 dependencies = ["__btrc_arc_drain", "__btrc_arc_mutation_lock"]
 headers = []
 source_visible = false
-order = { python = 157, btrc = 157 }
+order = { python = 171, btrc = 171 }
 
 [[helpers]]
 name = "__btrc_flush_cycles"
@@ -1788,7 +1926,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 158, btrc = 158 }
+order = { python = 172, btrc = 172 }
 
 [[helpers]]
 name = "__btrc_cycle_state_cleanup"
@@ -1813,7 +1951,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 159, btrc = 159 }
+order = { python = 173, btrc = 173 }
 
 [[helpers]]
 name = "__btrc_descriptor_close_bound"
@@ -1822,7 +1960,7 @@ asset = "process.c"
 dependencies = []
 headers = ["stdint.h", "sys/resource.h"]
 source_visible = true
-order = { python = 160, btrc = 160 }
+order = { python = 174, btrc = 174 }
 
 [[helpers]]
 name = "__btrc_close_descriptors_from"
@@ -1831,7 +1969,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "unistd.h"]
 source_visible = true
-order = { python = 161, btrc = 161 }
+order = { python = 175, btrc = 175 }
 
 [[helpers]]
 name = "__btrc_close_descriptors_except"
@@ -1840,7 +1978,7 @@ asset = "process.c"
 dependencies = ["__btrc_close_descriptors_from"]
 headers = []
 source_visible = true
-order = { python = 162, btrc = 162 }
+order = { python = 176, btrc = 176 }
 
 [[helpers]]
 name = "__btrc_close_descriptors_except_many"
@@ -1849,7 +1987,7 @@ asset = "process.c"
 dependencies = ["__btrc_close_descriptors_from"]
 headers = ["errno.h"]
 source_visible = true
-order = { python = 163, btrc = 163 }
+order = { python = 177, btrc = 177 }
 
 [[helpers]]
 name = "__btrc_move_descriptor_outside_stdio"
@@ -1858,7 +1996,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "fcntl.h", "unistd.h"]
 source_visible = true
-order = { python = 164, btrc = 164 }
+order = { python = 178, btrc = 178 }
 
 [[helpers]]
 name = "__btrc_posix_spawn_cloexec"
@@ -1867,7 +2005,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "sys/types.h", "unistd.h"]
 source_visible = true
-order = { python = 165, btrc = 165 }
+order = { python = 179, btrc = 179 }
 
 [[helpers]]
 name = "__btrc_process_descriptors_supported"
@@ -1876,7 +2014,7 @@ asset = "process.c"
 dependencies = []
 headers = []
 source_visible = true
-order = { python = 166, btrc = 166 }
+order = { python = 180, btrc = 180 }
 
 [[helpers]]
 name = "__btrc_validate_executable_descriptor"
@@ -1885,7 +2023,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "sys/stat.h", "unistd.h"]
 source_visible = true
-order = { python = 167, btrc = 167 }
+order = { python = 181, btrc = 181 }
 
 [[helpers]]
 name = "__btrc_validate_working_directory_descriptor"
@@ -1894,7 +2032,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "sys/stat.h", "unistd.h"]
 source_visible = true
-order = { python = 168, btrc = 168 }
+order = { python = 182, btrc = 182 }
 
 [[helpers]]
 name = "__btrc_enter_working_directory_descriptor"
@@ -1903,7 +2041,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "unistd.h"]
 source_visible = true
-order = { python = 169, btrc = 169 }
+order = { python = 183, btrc = 183 }
 
 [[helpers]]
 name = "__btrc_exec_signal_guard_begin"
@@ -1912,7 +2050,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "pthread.h", "signal.h"]
 source_visible = true
-order = { python = 170, btrc = 170 }
+order = { python = 184, btrc = 184 }
 
 [[helpers]]
 name = "__btrc_exec_signal_guard_parent_end"
@@ -1921,7 +2059,7 @@ asset = "process.c"
 dependencies = ["__btrc_exec_signal_guard_begin"]
 headers = ["errno.h", "pthread.h", "signal.h"]
 source_visible = true
-order = { python = 171, btrc = 171 }
+order = { python = 185, btrc = 185 }
 
 [[helpers]]
 name = "__btrc_exec_signal_guard_child_end"
@@ -1935,7 +2073,7 @@ headers = [
   "string.h",
 ]
 source_visible = true
-order = { python = 172, btrc = 172 }
+order = { python = 186, btrc = 186 }
 
 [[helpers]]
 name = "__btrc_exec_executable_descriptor"
@@ -1944,7 +2082,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "unistd.h"]
 source_visible = true
-order = { python = 173, btrc = 173 }
+order = { python = 187, btrc = 187 }
 
 [[helpers]]
 name = "__btrc_controlling_terminal_descriptor"
@@ -1953,7 +2091,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "stddef.h", "unistd.h"]
 source_visible = true
-order = { python = 196, btrc = 196 }
+order = { python = 210, btrc = 210 }
 
 [[helpers]]
 name = "__btrc_terminal_foreground_group"
@@ -1962,7 +2100,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "unistd.h"]
 source_visible = true
-order = { python = 197, btrc = 197 }
+order = { python = 211, btrc = 211 }
 
 [[helpers]]
 name = "__btrc_terminal_adopt_foreground"
@@ -1971,7 +2109,7 @@ asset = "process.c"
 dependencies = []
 headers = ["errno.h", "signal.h", "string.h", "unistd.h"]
 source_visible = true
-order = { python = 198, btrc = 198 }
+order = { python = 212, btrc = 212 }
 
 [[helpers]]
 name = "__btrc_thread_types"
@@ -1985,7 +2123,7 @@ provided_types = [
   "__btrc_thread_t",
 ]
 source_visible = false
-order = { python = 174, btrc = 174 }
+order = { python = 188, btrc = 188 }
 
 [[helpers]]
 name = "__btrc_thread_spawn"
@@ -1998,10 +2136,13 @@ dependencies = [
   "__btrc_arc_thread_state_cleanup",
   "__btrc_arc_guard_hook",
   "__btrc_throw",
+  "__btrc_error_guard",
+  "__btrc_error_raise",
 ]
 headers = ["pthread.h", "string.h"]
 source_visible = false
-order = { python = 175, btrc = 175 }
+error_effect = []
+order = { python = 189, btrc = 189 }
 
 [[helpers]]
 name = "__btrc_thread_finish"
@@ -2010,7 +2151,8 @@ asset = "threads.c"
 dependencies = ["__btrc_thread_spawn"]
 headers = []
 source_visible = false
-order = { python = 176, btrc = 176 }
+error_effect = []
+order = { python = 190, btrc = 190 }
 
 [[helpers]]
 name = "__btrc_thread_destroy_handle"
@@ -2019,7 +2161,8 @@ asset = "threads.c"
 dependencies = ["__btrc_thread_spawn"]
 headers = []
 source_visible = false
-order = { python = 177, btrc = 177 }
+error_effect = []
+order = { python = 191, btrc = 191 }
 
 [[helpers]]
 name = "__btrc_thread_box_dispose"
@@ -2028,7 +2171,8 @@ asset = "threads.c"
 dependencies = ["__btrc_thread_spawn"]
 headers = []
 source_visible = false
-order = { python = 178, btrc = 178 }
+error_effect = []
+order = { python = 192, btrc = 192 }
 
 [[helpers]]
 name = "__btrc_thread_arc_dispose"
@@ -2037,7 +2181,8 @@ asset = "threads.c"
 dependencies = ["__btrc_thread_spawn", "__btrc_arc_release", "__btrc_flush_cycles"]
 headers = []
 source_visible = false
-order = { python = 179, btrc = 179 }
+error_effect = []
+order = { python = 193, btrc = 193 }
 
 [[helpers]]
 name = "__btrc_thread_string_dispose"
@@ -2046,7 +2191,8 @@ asset = "threads.c"
 dependencies = ["__btrc_thread_spawn", "__btrc_string_release"]
 headers = []
 source_visible = false
-order = { python = 180, btrc = 180 }
+error_effect = []
+order = { python = 194, btrc = 194 }
 
 [[helpers]]
 name = "__btrc_thread_dispose_guarded"
@@ -2055,7 +2201,8 @@ asset = "threads.c"
 dependencies = ["__btrc_thread_spawn", "__btrc_arc_guard_hook"]
 headers = []
 source_visible = false
-order = { python = 181, btrc = 181 }
+error_effect = []
+order = { python = 195, btrc = 195 }
 
 [[helpers]]
 name = "__btrc_thread_join"
@@ -2066,10 +2213,12 @@ dependencies = [
   "__btrc_thread_destroy_handle",
   "__btrc_thread_dispose_guarded",
   "__btrc_raise_captured",
+  "__btrc_error_reraise",
 ]
 headers = []
 source_visible = false
-order = { python = 182, btrc = 182 }
+error_effect = ["raise"]
+order = { python = 196, btrc = 196 }
 
 [[helpers]]
 name = "__btrc_thread_free"
@@ -2080,10 +2229,12 @@ dependencies = [
   "__btrc_thread_destroy_handle",
   "__btrc_thread_dispose_guarded",
   "__btrc_raise_captured",
+  "__btrc_error_reraise",
 ]
 headers = []
 source_visible = false
-order = { python = 183, btrc = 183 }
+error_effect = ["raise"]
+order = { python = 197, btrc = 197 }
 
 [[helpers]]
 name = "__btrc_mutex_val_types"
@@ -2098,7 +2249,7 @@ provided_types = [
   "__btrc_mutex_val_t",
 ]
 source_visible = false
-order = { python = 184, btrc = 184 }
+order = { python = 198, btrc = 198 }
 
 [[helpers]]
 name = "__btrc_mutex_value_callback_guard"
@@ -2107,7 +2258,7 @@ asset = "mutex.c"
 dependencies = ["__btrc_mutex_val_types", "__btrc_arc_guard_hook"]
 headers = []
 source_visible = false
-order = { python = 185, btrc = 185 }
+order = { python = 199, btrc = 199 }
 
 [[helpers]]
 name = "__btrc_mutex_finalize_callback_guard"
@@ -2116,7 +2267,7 @@ asset = "mutex.c"
 dependencies = ["__btrc_mutex_val_types", "__btrc_arc_guard_hook"]
 headers = []
 source_visible = false
-order = { python = 186, btrc = 186 }
+order = { python = 200, btrc = 200 }
 
 [[helpers]]
 name = "__btrc_mutex_val_create"
@@ -2130,7 +2281,7 @@ dependencies = [
 ]
 headers = ["string.h"]
 source_visible = false
-order = { python = 188, btrc = 188 }
+order = { python = 202, btrc = 202 }
 
 [[helpers]]
 name = "__btrc_mutex_arc_retain"
@@ -2139,7 +2290,7 @@ asset = "mutex.c"
 dependencies = ["__btrc_mutex_val_types", "__btrc_arc_retain", "__btrc_arc_retain_edge"]
 headers = []
 source_visible = false
-order = { python = 189, btrc = 189 }
+order = { python = 203, btrc = 203 }
 
 [[helpers]]
 name = "__btrc_mutex_arc_release"
@@ -2153,7 +2304,7 @@ dependencies = [
 ]
 headers = []
 source_visible = false
-order = { python = 190, btrc = 190 }
+order = { python = 204, btrc = 204 }
 
 [[helpers]]
 name = "__btrc_mutex_arc_finalize"
@@ -2162,7 +2313,7 @@ asset = "mutex.c"
 dependencies = ["__btrc_mutex_val_types", "__btrc_flush_cycles"]
 headers = []
 source_visible = false
-order = { python = 191, btrc = 191 }
+order = { python = 205, btrc = 205 }
 
 [[helpers]]
 name = "__btrc_mutex_string_retain"
@@ -2171,7 +2322,7 @@ asset = "mutex.c"
 dependencies = ["__btrc_mutex_val_types", "__btrc_string_retain"]
 headers = []
 source_visible = false
-order = { python = 192, btrc = 192 }
+order = { python = 206, btrc = 206 }
 
 [[helpers]]
 name = "__btrc_mutex_string_release"
@@ -2180,7 +2331,7 @@ asset = "mutex.c"
 dependencies = ["__btrc_mutex_val_types", "__btrc_string_release"]
 headers = []
 source_visible = false
-order = { python = 193, btrc = 193 }
+order = { python = 207, btrc = 207 }
 
 [[helpers]]
 name = "__btrc_mutex_arc_type"
@@ -2196,7 +2347,7 @@ dependencies = [
 headers = ["stdio.h", "stdlib.h"]
 provided_objects = ["__btrc_mutex_arc_descriptor"]
 source_visible = false
-order = { python = 187, btrc = 187 }
+order = { python = 201, btrc = 201 }
 
 [[helpers]]
 name = "__btrc_mutex_val_get"
@@ -2212,7 +2363,7 @@ dependencies = [
 ]
 headers = ["string.h"]
 source_visible = false
-order = { python = 194, btrc = 194 }
+order = { python = 208, btrc = 208 }
 
 [[helpers]]
 name = "__btrc_mutex_val_set"
@@ -2227,7 +2378,7 @@ dependencies = [
 ]
 headers = ["string.h"]
 source_visible = false
-order = { python = 195, btrc = 195 }
+order = { python = 209, btrc = 209 }
 
 [[helpers]]
 name = "__btrc_target_platform"
@@ -2237,16 +2388,22 @@ dependencies = []
 headers = []
 source_visible = true
 realtime_effect = "safe"
-order = { python = 199, btrc = 199 }
+order = { python = 213, btrc = 213 }
 
 [[helpers]]
 name = "__btrc_native_thread_invoke"
 category = "threads"
 asset = "threads.c"
-dependencies = ["__btrc_arc_guard_hook", "__btrc_arc_thread_state_cleanup", "__btrc_try_state_cleanup"]
+dependencies = [
+  "__btrc_arc_guard_hook",
+  "__btrc_arc_thread_state_cleanup",
+  "__btrc_try_state_cleanup",
+  "__btrc_error_guard",
+]
 headers = []
 source_visible = true
-order = { python = 200, btrc = 200 }
+error_effect = []
+order = { python = 214, btrc = 214 }
 
 [[helpers]]
 name = "__btrc_target_architecture"
@@ -2256,7 +2413,7 @@ dependencies = []
 headers = []
 source_visible = true
 realtime_effect = "safe"
-order = { python = 203, btrc = 203 }
+order = { python = 217, btrc = 217 }
 
 # The Windows launch seam (CL-P2-02, docs/design/windows-os-services.md). These
 # sections only declare; windows_os.c defines them and is linked whole by every
@@ -2274,7 +2431,7 @@ provided_types = [
   "__btrc_windows_launch_result_t",
 ]
 source_visible = false
-order = { python = 204, btrc = 204 }
+order = { python = 218, btrc = 218 }
 
 [[helpers]]
 name = "__btrc_windows_launch"
@@ -2284,7 +2441,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 205, btrc = 205 }
+order = { python = 219, btrc = 219 }
 
 [[helpers]]
 name = "__btrc_windows_launch_wait"
@@ -2294,7 +2451,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 206, btrc = 206 }
+order = { python = 220, btrc = 220 }
 
 [[helpers]]
 name = "__btrc_windows_launch_copy_output"
@@ -2304,7 +2461,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "safe"
-order = { python = 207, btrc = 207 }
+order = { python = 221, btrc = 221 }
 
 [[helpers]]
 name = "__btrc_windows_launch_terminate"
@@ -2314,7 +2471,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 208, btrc = 208 }
+order = { python = 222, btrc = 222 }
 
 [[helpers]]
 name = "__btrc_windows_launch_close"
@@ -2324,7 +2481,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 209, btrc = 209 }
+order = { python = 223, btrc = 223 }
 
 [[helpers]]
 name = "__btrc_windows_quote_argv_utf8"
@@ -2334,7 +2491,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 source_visible = true
 realtime_effect = "safe"
-order = { python = 210, btrc = 210 }
+order = { python = 224, btrc = 224 }
 
 # Supervisor lifecycle shares the same SDK-free external object.
 [[helpers]]
@@ -2345,7 +2502,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 provided_types = ["__btrc_windows_supervisor_owner"]
 source_visible = false
-order = { python = 211, btrc = 211 }
+order = { python = 225, btrc = 225 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_accept"
@@ -2355,7 +2512,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 212, btrc = 212 }
+order = { python = 226, btrc = 226 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_copy_startup"
@@ -2365,7 +2522,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 213, btrc = 213 }
+order = { python = 227, btrc = 227 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_prepare"
@@ -2375,7 +2532,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 214, btrc = 214 }
+order = { python = 228, btrc = 228 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_ready_wait_commit"
@@ -2385,7 +2542,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 215, btrc = 215 }
+order = { python = 229, btrc = 229 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_ack"
@@ -2395,7 +2552,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 216, btrc = 216 }
+order = { python = 230, btrc = 230 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_spawn_managed"
@@ -2405,7 +2562,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 217, btrc = 217 }
+order = { python = 231, btrc = 231 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_poll_managed"
@@ -2415,7 +2572,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 218, btrc = 218 }
+order = { python = 232, btrc = 232 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_terminate_managed"
@@ -2425,7 +2582,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 219, btrc = 219 }
+order = { python = 233, btrc = 233 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_close"
@@ -2435,7 +2592,7 @@ dependencies = ["__btrc_windows_supervisor_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 220, btrc = 220 }
+order = { python = 234, btrc = 234 }
 
 # Runtime C compiled as its own translation unit, selected per row and linked
 # whole when an emitted unit retains any section of its declarations asset; no
@@ -2454,7 +2611,7 @@ headers = []
 provided_types = ["__btrc_windows_image_owner", "__btrc_windows_daemon_metadata_t", "__btrc_windows_daemon_startup", "__btrc_windows_transfer_result"]
 provided_objects = ["__btrc_windows_daemon_metadata"]
 source_visible = false
-order = { python = 221, btrc = 221 }
+order = { python = 235, btrc = 235 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_image_verify"
@@ -2464,7 +2621,7 @@ dependencies = ["__btrc_windows_supervisor_image_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 222, btrc = 222 }
+order = { python = 236, btrc = 236 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_image_close"
@@ -2474,7 +2631,7 @@ dependencies = ["__btrc_windows_supervisor_image_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 223, btrc = 223 }
+order = { python = 237, btrc = 237 }
 
 [[helpers]]
 name = "__btrc_windows_supervisor_transfer"
@@ -2484,7 +2641,7 @@ dependencies = ["__btrc_windows_supervisor_image_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 224, btrc = 224 }
+order = { python = 238, btrc = 238 }
 
 [[external_objects]]
 source = "windows_daemon_image.c"
@@ -2501,7 +2658,7 @@ dependencies = ["__btrc_windows_launch_types"]
 headers = []
 provided_types = ["__btrc_windows_daemon_file_owner", "__btrc_windows_daemon_directory_entry"]
 source_visible = false
-order = { python = 225, btrc = 225 }
+order = { python = 239, btrc = 239 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_directory_open"
@@ -2511,7 +2668,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 226, btrc = 226 }
+order = { python = 240, btrc = 240 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_directory_path"
@@ -2521,7 +2678,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 227, btrc = 227 }
+order = { python = 241, btrc = 241 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_directory_next"
@@ -2531,7 +2688,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 228, btrc = 228 }
+order = { python = 242, btrc = 242 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_control_open"
@@ -2541,7 +2698,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 229, btrc = 229 }
+order = { python = 243, btrc = 243 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_control_open_at"
@@ -2551,7 +2708,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 230, btrc = 230 }
+order = { python = 244, btrc = 244 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_read"
@@ -2561,7 +2718,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 231, btrc = 231 }
+order = { python = 245, btrc = 245 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_write"
@@ -2571,7 +2728,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 232, btrc = 232 }
+order = { python = 246, btrc = 246 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_flush"
@@ -2581,7 +2738,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 233, btrc = 233 }
+order = { python = 247, btrc = 247 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_dispose"
@@ -2591,7 +2748,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 234, btrc = 234 }
+order = { python = 248, btrc = 248 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_log_open"
@@ -2601,7 +2758,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 235, btrc = 235 }
+order = { python = 249, btrc = 249 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_record_open"
@@ -2611,7 +2768,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 236, btrc = 236 }
+order = { python = 250, btrc = 250 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_close"
@@ -2621,7 +2778,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 237, btrc = 237 }
+order = { python = 251, btrc = 251 }
 
 [[helpers]]
 name = "__btrc_windows_daemon_file_identity"
@@ -2631,7 +2788,7 @@ dependencies = ["__btrc_windows_daemon_file_types"]
 headers = []
 source_visible = true
 realtime_effect = "blocking"
-order = { python = 238, btrc = 238 }
+order = { python = 252, btrc = 252 }
 
 [[helpers]]
 name = "__btrc_program_cycle_boundary"
@@ -2640,4 +2797,4 @@ asset = "cycles.c"
 dependencies = ["__btrc_flush_cycles"]
 headers = []
 source_visible = false
-order = { python = 239, btrc = 239 }
+order = { python = 253, btrc = 253 }

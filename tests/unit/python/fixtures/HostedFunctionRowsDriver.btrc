@@ -5,6 +5,7 @@
  *   NAME ORIGIN RESULT KNOWN [PARAMETER;...] VARIADIC HAS_SEMANTIC SEMANTIC
  *   RETURN_EFFECT ALIAS_PARAMETER (NULL_EFFECT) RAW (RETURN_DEALLOCATOR)
  *   (ALIAS_SHAPE) (CONSUME_DEALLOCATOR) (NULL_DEALLOCATOR) REALTIME_EFFECT
+ *   CALLBACK_CAPABLE
  *
  * A type is BASE/POINTER_DEPTH/c-or-m<ARGUMENT,...>, a parameter is
  * TYPE!EFFECT!CALLBACK_LIFETIME, and a flag is 1 or 0. */
@@ -35,7 +36,8 @@ class HostedFunctionRowDump {
 		string variadic = row.variadic ? "1" : "0";
 		string hasSemantic = row.hasSemanticResult ? "1" : "0";
 		string raw = row.rawLifetime ? "1" : "0";
-		print(f"{row.name} {row.origin} {result} {known} [{parameters}] {variadic} {hasSemantic} {semantic} {row.returnEffect} {row.returnAliasParameter} ({row.returnAliasNullEffect}) {raw} ({row.returnDeallocator}) ({row.returnAliasShape}) ({row.consumeDeallocator}) ({row.returnAliasNullDeallocator}) {row.realtimeEffect}");
+		string callbackCapable = row.callbackCapable ? "1" : "0";
+		print(f"{row.name} {row.origin} {result} {known} [{parameters}] {variadic} {hasSemantic} {semantic} {row.returnEffect} {row.returnAliasParameter} ({row.returnAliasNullEffect}) {raw} ({row.returnDeallocator}) ({row.returnAliasShape}) ({row.consumeDeallocator}) ({row.returnAliasNullDeallocator}) {row.realtimeEffect} {callbackCapable}");
 	}
 
 	/* Every hosted function name is asked for; only the exact ones have a row. */

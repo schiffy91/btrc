@@ -207,6 +207,16 @@ class HostedAbiRepository:
     def realtime_safe_names(self) -> frozenset[str]:
         return frozenset(name for name, spec in self._functions.items() if spec.realtime_effect == "safe")
 
+    def callback_capable(self, name: str) -> bool:
+        """Whether hosted function ``name`` can run btrc code before it returns.
+
+        A call to one can come back with the thread's error pending, so lowering
+        guards it. A hosted function with no such row cannot.
+        """
+
+        spec = self.function(name)
+        return spec is not None and spec.callback_capable
+
     def owned_name(self, name: str) -> bool:
         return name in self._owned
 

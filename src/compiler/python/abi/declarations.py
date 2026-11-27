@@ -73,6 +73,7 @@ class HostedFunction:
     consume_deallocator: str | None = None
     return_alias_null_deallocator: str | None = None
     realtime_effect: str = "unknown"
+    callback_capable: bool = False
 
     @classmethod
     def from_generated(cls, row: GeneratedHostedFunctionRow) -> HostedFunction:
@@ -100,6 +101,7 @@ class HostedFunction:
             consume_deallocator=row.consume_deallocator,
             return_alias_null_deallocator=row.return_alias_null_deallocator,
             realtime_effect=getattr(row, "realtime_effect", "unknown"),
+            callback_capable=getattr(row, "callback_capable", False),
         )
 
     def __post_init__(self) -> None:

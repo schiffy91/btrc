@@ -1,7 +1,7 @@
 # Canonical hosted-C ABI shared by the Python and self-hosted compilers.
 # Generated compiler catalogs are data-only; edit this specification instead.
 
-schema_version = 5
+schema_version = 6
 
 # O_PATH is a Linux/Android fcntl macro enabled by the FileSystem package's
 # _GNU_SOURCE native definition; other targets mark it unavailable.
@@ -7660,7 +7660,10 @@ typedefs = [
 
 # Exact hosted function signatures and lifetime contracts, sorted by name. A record omits a key
 # that has its default: parameters_known = true, variadic = false, raw_lifetime = false,
-# realtime_effect = "unknown", and return_effect = "value" for a result that is not a pointer.
+# realtime_effect = "unknown", callback_capable = false, and return_effect = "value" for a result
+# that is not a pointer. callback_capable = true marks a function that can run btrc code before it
+# returns: it calls a callback it was passed, or it delivers a signal or forks into registered
+# handlers. A call to one is followed by an error guard (docs/design/error-return-exceptions.md).
 # Where the author has a choice about lifetime the key is always spelled: return_effect for a
 # pointer result, and raw_lifetime for a record that consumes a pointer and is not a
 # runtime-adopting helper (docs/design/hosted-abi-families.md).
@@ -8572,6 +8575,7 @@ parameters = [
 return_effect = "alias"
 return_alias_parameter = 1
 return_alias_shape = "interior"
+callback_capable = true
 
 [[functions]]
 name = "btrc_gpu_acquire_compute"
@@ -9395,6 +9399,7 @@ name = "fork"
 origin = "posix_process"
 result = { base = "pid_t", pointer_depth = 0, is_const = false }
 parameters = []
+callback_capable = true
 
 [[functions]]
 name = "forkpty"
@@ -9406,6 +9411,7 @@ parameters = [
   { base = "struct termios", pointer_depth = 1, is_const = true, effect = "read" },
   { base = "struct winsize", pointer_depth = 1, is_const = true, effect = "read" },
 ]
+callback_capable = true
 
 [[functions]]
 name = "fprintf"
@@ -9618,6 +9624,7 @@ parameters = [
     ], effect = "value", callback_lifetime = "during_call" },
   { base = "glob_t", pointer_depth = 1, is_const = false, effect = "mutate" },
 ]
+callback_capable = true
 
 [[functions]]
 name = "globfree"
@@ -9787,6 +9794,7 @@ parameters = [
   { base = "pid_t", pointer_depth = 0, is_const = false, effect = "value" },
   { base = "int", pointer_depth = 0, is_const = false, effect = "value" },
 ]
+callback_capable = true
 
 [[functions]]
 name = "labs"
@@ -10354,6 +10362,7 @@ parameters = [
       { base = "void", pointer_depth = 1, is_const = true },
     ], effect = "value", callback_lifetime = "during_call" },
 ]
+callback_capable = true
 
 [[functions]]
 name = "quick_exit"
@@ -10370,6 +10379,7 @@ result = { base = "int", pointer_depth = 0, is_const = false }
 parameters = [
   { base = "int", pointer_depth = 0, is_const = false, effect = "value" },
 ]
+callback_capable = true
 
 [[functions]]
 name = "rand"

@@ -34,7 +34,7 @@ Unchanged:
 ## Schema
 
 ```toml
-schema_version = 5
+schema_version = 6
 
 [[platform_families]]
 family = "apple"
@@ -153,11 +153,14 @@ It passes unless rule 6 refuses the forest itself: a family whose members share 
 | `return_effect` | `"value"` | may be omitted only when `result.pointer_depth` is 0. A pointer result must spell its effect. |
 | `raw_lifetime` | `false` | a record with a `consume` pointer parameter must spell it, unless the function is in `names.runtime_adopting_helpers`. |
 | `realtime_effect` | `"unknown"` | already optional in schema 4 |
+| `callback_capable` | `false` | schema 6; see below |
 
 The two guarded keys follow one principle: where the author has a real choice about lifetime, the record says which, and where the rest of the record leaves only one legal value, the record says nothing.
 
 - **`return_effect`.** A scalar result has only one legal effect, `value`, so omitting it loses nothing. A pointer result has a choice, so it stays explicit: `functions[7] has a pointer result and must spell return_effect`. For a pointer result `return_effect = "value"` is therefore a choice and not a default.
 - **`raw_lifetime`.** `true` is what turns on the raw-lifetime call checks, so `false` is the permissive side. A record that takes a pointer away from its caller has the choice and spells it: `functions[7] consumes a pointer and must spell raw_lifetime`. There `raw_lifetime = false` is a choice and not a default. A runtime-adopting helper is the one consumer that cannot have a raw lifetime (the generator already refuses it), so for it the key has only its default. A record that consumes no pointer cannot be `true` either.
+
+**Schema 6** adds one key to this layer and changes nothing else: `callback_capable`. It is `true` on a function that can run btrc code before it returns: `bsearch`, `glob` and `qsort` call the callback they are passed, and `fork`, `forkpty`, `kill` and `raise` run registered handlers synchronously. A call to one can come back with the thread's error pending, so error-return lowering follows it with a guard ([error-return-exceptions.md](error-return-exceptions.md), section 4.3). The key is spelled on the concrete record and never on a family. The generator refuses it on a `realtime_effect = "safe"` record and on a record whose origin is `runtime`, because a runtime helper states its effect in its runtime manifest row (`error_effect`). `HostedAbiRepository.callback_capable(name)` answers for the reference compiler, and the self-hosted row carries the column `callbackCapable`.
 
 A record that spells a default is refused (`functions[7].variadic repeats its default; omit it`), so the 395 records keep one style. `parameters` stays required, also when empty, and an opaque signature still says `parameters_known = false`. The loaded `HostedAbiFunctionSpec` values are the same as before for every record. The type shapes inside a record (`pointer_depth = 0`, `is_const = false`) keep every key: dropping them would shorten lines but remove none.
 

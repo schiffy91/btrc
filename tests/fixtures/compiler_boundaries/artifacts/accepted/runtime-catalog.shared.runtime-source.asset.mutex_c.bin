@@ -109,6 +109,14 @@ static __btrc_mutex_val_t* __btrc_mutex_val_create(
     m->arc.edge_rc = 0;
     m->arc.type = &__btrc_mutex_arc_descriptor;
     m->arc.state = __BTRC_ARC_LIVE;
+    if (BTRC_ERROR_RETURN) {
+        /* Under error returns the value callbacks are a plain retain, which
+         * does not return when it fails, and a release, which cannot raise.
+         * No Mutex helper raises. */
+        if (m->retain)
+            m->retain(m->value, m->access, m->context, m);
+        return m;
+    }
     if (m->retain) {
         char error[1024];
         error[0] = '\0';
@@ -248,6 +256,19 @@ static void* __btrc_mutex_val_get(__btrc_mutex_val_t* m) {
         exit(1);
     }
     memcpy(copy, m->value, m->size);
+    if (BTRC_ERROR_RETURN) {
+        if (m->retain)
+            m->retain(copy, m->access, m->context, NULL);
+        err = pthread_mutex_unlock(&m->lock);
+        if (err != 0) {
+            fprintf(stderr, "btrc: mutex unlock failed (%d)\n", err);
+            free(copy);
+            exit(1);
+        }
+        if (topology && __btrc_arc_topology_leave(topology) && m->finalize)
+            m->finalize(m->context);
+        return copy;
+    }
     char first_error[1024];
     first_error[0] = '\0';
     int retain_failed = m->retain
@@ -304,6 +325,23 @@ static void __btrc_mutex_val_set(
         fprintf(stderr, "btrc: mutex lock failed (%d)\n", err);
         free(val);
         exit(1);
+    }
+    if (BTRC_ERROR_RETURN) {
+        if (m->retain)
+            m->retain(val, m->access, m->context, m);
+        void* previous = m->value;
+        m->value = val;
+        err = pthread_mutex_unlock(&m->lock);
+        if (err != 0) {
+            fprintf(stderr, "btrc: mutex unlock failed (%d)\n", err);
+            exit(1);
+        }
+        if (m->release)
+            m->release(previous, m->access, m->context, m);
+        if (topology && __btrc_arc_topology_leave(topology) && m->finalize)
+            m->finalize(m->context);
+        free(previous);
+        return;
     }
     char first_error[1024];
     first_error[0] = '\0';

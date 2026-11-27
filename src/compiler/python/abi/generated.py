@@ -33,6 +33,7 @@ class GeneratedHostedFunctionRow(NamedTuple):
     consume_deallocator: str | None = None
     return_alias_null_deallocator: str | None = None
     realtime_effect: str = 'unknown'
+    callback_capable: bool = False
 
 
 class GeneratedTargetRow(NamedTuple):
@@ -694,6 +695,7 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         return_effect='alias',
         return_alias_parameter=1,
         return_alias_shape='interior',
+        callback_capable=True,
     ),
     GeneratedHostedFunctionRow(
         name='btrc_gpu_acquire_compute',
@@ -1289,12 +1291,14 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         origin='posix_process',
         result=GeneratedAbiTypeRow('pid_t', 0, False, ()),
         parameters=(),
+        callback_capable=True,
     ),
     GeneratedHostedFunctionRow(
         name='forkpty',
         origin='posix_process',
         result=GeneratedAbiTypeRow('pid_t', 0, False, ()),
         parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('int', 1, False, ()), 'mutate', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('char', 1, False, ()), 'mutate', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('struct termios', 1, True, ()), 'read', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('struct winsize', 1, True, ()), 'read', None),),
+        callback_capable=True,
     ),
     GeneratedHostedFunctionRow(
         name='fprintf',
@@ -1439,6 +1443,7 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         origin='posix',
         result=GeneratedAbiTypeRow('int', 0, False, ()),
         parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('char', 1, True, ()), 'read', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('int', 0, False, ()), 'value', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('CFunction', 0, False, (GeneratedAbiTypeRow('int', 0, False, ()), GeneratedAbiTypeRow('char', 1, True, ()), GeneratedAbiTypeRow('int', 0, False, ()),)), 'value', 'during_call'), GeneratedHostedParameterRow(GeneratedAbiTypeRow('glob_t', 1, False, ()), 'mutate', None),),
+        callback_capable=True,
     ),
     GeneratedHostedFunctionRow(
         name='globfree',
@@ -1565,6 +1570,7 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         origin='posix_process',
         result=GeneratedAbiTypeRow('int', 0, False, ()),
         parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('pid_t', 0, False, ()), 'value', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('int', 0, False, ()), 'value', None),),
+        callback_capable=True,
     ),
     GeneratedHostedFunctionRow(
         name='labs',
@@ -1966,6 +1972,7 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         origin='stdlib',
         result=GeneratedAbiTypeRow('void', 0, False, ()),
         parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('void', 1, False, ()), 'mutate', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('size_t', 0, False, ()), 'value', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('size_t', 0, False, ()), 'value', None), GeneratedHostedParameterRow(GeneratedAbiTypeRow('CFunction', 0, False, (GeneratedAbiTypeRow('int', 0, False, ()), GeneratedAbiTypeRow('void', 1, True, ()), GeneratedAbiTypeRow('void', 1, True, ()),)), 'value', 'during_call'),),
+        callback_capable=True,
     ),
     GeneratedHostedFunctionRow(
         name='quick_exit',
@@ -1978,6 +1985,7 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         origin='posix_process',
         result=GeneratedAbiTypeRow('int', 0, False, ()),
         parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('int', 0, False, ()), 'value', None),),
+        callback_capable=True,
     ),
     GeneratedHostedFunctionRow(
         name='rand',
@@ -15889,7 +15897,7 @@ HOSTED_PLATFORM_TARGETS: MappingProxyType[str, GeneratedPlatformTargetRow] = Map
 HOSTED_STDLIB_SOURCE_MARKER = 'compiler:stdlib'
 HOSTED_USER_SOURCE_MARKER = 'compiler:user'
 HOSTED_GENERIC_ARGUMENT_NESTING_LIMIT = 32
-HOSTED_ABI_FINGERPRINT = 'bc49869b0bba4355a7e72a3c54b28d15fc48ed5a090f5e4d0c137112fbac84e2'
+HOSTED_ABI_FINGERPRINT = '36a3a376b1606800fb17ce0aa0d59b816966688678feb67f824244559a281709'
 
 TARGET_ROWS: tuple[GeneratedTargetRow, ...] = (
     GeneratedTargetRow(

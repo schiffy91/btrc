@@ -76,6 +76,10 @@ class HostedAbiFunctionSpec:
     consume_deallocator: str | None
     return_alias_null_deallocator: str | None
     realtime_effect: str
+    # The function can run btrc code before it returns: it calls a callback it
+    # was passed, or it delivers a signal or forks into registered handlers
+    # (docs/design/error-return-exceptions.md, section 4.3).
+    callback_capable: bool = False
 
     def canonical(self) -> dict[str, object]:
         return {
@@ -95,6 +99,7 @@ class HostedAbiFunctionSpec:
             "consume_deallocator": self.consume_deallocator,
             "return_alias_null_deallocator": self.return_alias_null_deallocator,
             "realtime_effect": self.realtime_effect,
+            "callback_capable": self.callback_capable,
         }
 
 
@@ -429,7 +434,7 @@ class HostedAbiManifest:
     platform_families: tuple[HostedAbiPlatformFamilySpec, ...]
     platform_targets: tuple[HostedAbiPlatformTargetSpec, ...]
 
-    SCHEMA_VERSION = 5
+    SCHEMA_VERSION = 6
     # btrc's own namespace: the runtime is ported to every row, never filtered.
     RUNTIME_PREFIXES = ("btrc_", "Btrc", "BTRC_", "__btrc_")
     _ROOT_KEYS = frozenset(
@@ -470,6 +475,7 @@ class HostedAbiManifest:
             "return_effect": "value",
             "raw_lifetime": False,
             "realtime_effect": "unknown",
+            "callback_capable": False,
         }
     )
     _FUNCTION_OPTIONAL_KEYS = frozenset(
@@ -486,6 +492,7 @@ class HostedAbiManifest:
             "consume_deallocator",
             "return_alias_null_deallocator",
             "realtime_effect",
+            "callback_capable",
         }
     )
     _TYPE_REQUIRED_KEYS = frozenset({"base", "pointer_depth", "is_const"})
@@ -735,6 +742,7 @@ class HostedAbiManifest:
             consume_deallocator=cls._optional_string(value, "consume_deallocator", context),
             return_alias_null_deallocator=cls._optional_string(value, "return_alias_null_deallocator", context),
             realtime_effect=cls._defaulted(value, "realtime_effect", context, cls._FIELDS.string),
+            callback_capable=cls._defaulted(value, "callback_capable", context, cls._FIELDS.boolean),
         )
 
     @classmethod
@@ -939,6 +947,12 @@ class HostedAbiManifest:
         ):
             raise HostedAbiManifestError(
                 f"{context} cannot be realtime-safe while callback call-graph proof is unavailable"
+            )
+        if function.callback_capable and function.realtime_effect == "safe":
+            raise HostedAbiManifestError(f"{context} cannot be realtime-safe and callback-capable")
+        if function.callback_capable and function.origin == "runtime":
+            raise HostedAbiManifestError(
+                f"{context} is a runtime helper: its runtime manifest row states its error effect"
             )
         if function.return_effect != "value" and function.result.pointer_depth == 0:
             raise HostedAbiManifestError(f"{context} has a pointer-lifetime scalar result")
@@ -2196,6 +2210,7 @@ class HostedAbiCatalogGenerator:
         ("consume_deallocator", "str | None", None),
         ("return_alias_null_deallocator", "str | None", None),
         ("realtime_effect", "str", "unknown"),
+        ("callback_capable", "bool", False),
     )
 
     def _python_function(self, function: HostedAbiFunctionSpec) -> list[str]:
@@ -2286,6 +2301,7 @@ class HostedAbiCatalogGenerator:
             "    public string consumeDeallocator;",
             "    public string returnAliasNullDeallocator;",
             "    public string realtimeEffect;",
+            "    public bool callbackCapable;",
             "",
             "    /* A row is built from its four leading columns; every other column",
             "     * starts at the value most rows have, and a row that differs assigns it. */",
@@ -2308,6 +2324,7 @@ class HostedAbiCatalogGenerator:
             '        self.consumeDeallocator = "";',
             '        self.returnAliasNullDeallocator = "";',
             '        self.realtimeEffect = "unknown";',
+            "        self.callbackCapable = false;",
             "    }",
             "}",
             "",
@@ -2728,6 +2745,8 @@ class HostedAbiCatalogGenerator:
             assignments.append("row.rawLifetime = true;")
         if function.realtime_effect != "unknown":
             assignments.append(f"row.realtimeEffect = {GeneratedSourceStyle.btrc_string(function.realtime_effect)};")
+        if function.callback_capable:
+            assignments.append("row.callbackCapable = true;")
         for field, value in (
             ("returnAliasNullEffect", function.return_alias_null_effect),
             ("returnDeallocator", function.return_deallocator),

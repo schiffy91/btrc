@@ -126,6 +126,9 @@ class RuntimeHelperSpec:
     python_order: int | None
     btrc_order: int | None
     realtime_effect: str
+    # None when the row does not spell the key: the helper reaches no raise.
+    # An empty tuple reaches one and contains it.
+    error_effect: tuple[str, ...] | None = None
 
     def order_for(self, catalog: str) -> int | None:
         if catalog == "python":
@@ -212,10 +215,21 @@ class RuntimeManifest:
             "provided_objects",
             "source_visible",
             "realtime_effect",
+            "error_effect",
             "order",
         }
     )
-    _OPTIONAL_HELPER_KEYS = frozenset({"provided_types", "provided_objects", "realtime_effect"})
+    _OPTIONAL_HELPER_KEYS = frozenset({"provided_types", "provided_objects", "realtime_effect", "error_effect"})
+    # What a helper can do to the calling thread's pending error
+    # (docs/design/error-return-exceptions.md, section 2.2). "raise": it can
+    # return with the flag set, so a call to it is followed by a guard.
+    _ERROR_EFFECTS = frozenset({"raise"})
+    _ERROR_RAISE = "__btrc_error_raise"
+    _ARC_DRAIN = "__btrc_arc_drain"
+    # The macro one runtime tests while it serves both exception lowerings, and
+    # the row whose section gives it its default.
+    _ERROR_SWITCH = "BTRC_ERROR_RETURN"
+    _THREAD_RECORD = "__btrc_tls_state"
     _REALTIME_EFFECTS = frozenset(
         {
             "safe",
@@ -241,6 +255,7 @@ class RuntimeManifest:
         "strings.c",
         "threads.c",
         "trycatch.c",
+        "errors.c",
         "gpu.c",
         "windows_os.h",
         "windows_daemon_image.h",
@@ -359,6 +374,12 @@ class RuntimeManifest:
             realtime_effect = raw_helper.get("realtime_effect", "unknown")
             if not isinstance(realtime_effect, str) or realtime_effect not in cls._REALTIME_EFFECTS:
                 raise RuntimeManifestError(f"{context}.realtime_effect is invalid")
+            error_effect = None
+            if "error_effect" in raw_helper:
+                error_effect = cls._string_tuple(raw_helper, "error_effect", context)
+                unknown_effects = sorted(set(error_effect) - cls._ERROR_EFFECTS)
+                if unknown_effects:
+                    raise RuntimeManifestError(f"{context}.error_effect is invalid: {', '.join(unknown_effects)}")
             dependencies = cls._string_tuple(raw_helper, "dependencies", context)
             headers = cls._string_tuple(raw_helper, "headers", context)
             provided_types = cls._provided_identifiers(
@@ -387,6 +408,7 @@ class RuntimeManifest:
                     python_order=python_order,
                     btrc_order=btrc_order,
                     realtime_effect=realtime_effect,
+                    error_effect=error_effect,
                 )
             )
             expected_asset_order[asset].append(name)
@@ -539,6 +561,7 @@ class RuntimeManifest:
                     f"helper {helper.name} source references helpers outside its declared dependency closure: "
                     f"{', '.join(sorted(missing))}"
                 )
+        self._validate_error_effects(helpers_by_name)
         for asset, sections in sections_by_asset.items():
             actual = [section.name for section in sections]
             expected = expected_asset_order[asset]
@@ -582,6 +605,53 @@ class RuntimeManifest:
         self._unique(self.freestanding.literals, "freestanding literals")
         self._unique(tuple(feature.prefix for feature in self.freestanding.call_features), "runtime call prefixes")
         self._unique(tuple(feature.header for feature in self.freestanding.header_features), "runtime feature headers")
+
+    @classmethod
+    def _validate_error_effects(cls, helpers_by_name: dict[str, RuntimeHelperSpec]) -> None:
+        """``error_effect`` is spelled by exactly the rows that reach the raise.
+
+        A row reaches the raise when it is ``__btrc_error_raise`` or the raise is
+        in its dependency closure. The drain reaches none: a release, a flush and
+        a poll cannot raise, so no row in the drain's closure spells an effect.
+        """
+
+        def closure(name: str) -> set[str]:
+            reachable: set[str] = set()
+            worklist = list(helpers_by_name[name].dependencies)
+            while worklist:
+                dependency = worklist.pop()
+                if dependency in reachable:
+                    continue
+                reachable.add(dependency)
+                worklist.extend(helpers_by_name[dependency].dependencies)
+            return reachable
+
+        if cls._ARC_DRAIN in helpers_by_name:
+            for name in sorted({cls._ARC_DRAIN} | closure(cls._ARC_DRAIN)):
+                if name == cls._ERROR_RAISE or helpers_by_name[name].error_effect is not None:
+                    raise RuntimeManifestError(
+                        f"{cls._ARC_DRAIN} reaches {cls._ERROR_RAISE} through {name}: a release cannot raise"
+                    )
+        for helper in helpers_by_name.values():
+            reaches = helper.name == cls._ERROR_RAISE or cls._ERROR_RAISE in closure(helper.name)
+            if reaches and helper.error_effect is None:
+                raise RuntimeManifestError(
+                    f"helper {helper.name} reaches {cls._ERROR_RAISE} and declares no error_effect"
+                )
+            if helper.error_effect is not None and not reaches:
+                raise RuntimeManifestError(
+                    f"helper {helper.name} declares an error_effect and does not reach {cls._ERROR_RAISE}"
+                )
+            # The record's row defines the lowering switch's default, so a helper
+            # that tests the switch is materialized after it.
+            if (
+                cls._ERROR_SWITCH in cls._C_IDENTIFIER.findall(cls._C_NON_CODE.sub(" ", helper.source))
+                and helper.name != cls._THREAD_RECORD
+                and cls._THREAD_RECORD not in closure(helper.name)
+            ):
+                raise RuntimeManifestError(
+                    f"helper {helper.name} tests {cls._ERROR_SWITCH} and does not depend on {cls._THREAD_RECORD}"
+                )
 
     @classmethod
     def _validate_acyclic(cls, catalog: str, helpers: tuple[RuntimeHelperSpec, ...]) -> None:
@@ -724,6 +794,7 @@ class RuntimeCatalogGenerator:
             "    provided_objects: tuple[str, ...]",
             "    source_visible: bool",
             "    realtime_effect: str",
+            "    error_effect: tuple[str, ...] = ()",
             "",
             "",
             "class GeneratedIntrinsicEffectRow(NamedTuple):",
@@ -755,6 +826,7 @@ class RuntimeCatalogGenerator:
                     f"        provided_objects={helper.provided_objects!r},",
                     f"        source_visible={helper.source_visible!r},",
                     f"        realtime_effect={helper.realtime_effect!r},",
+                    *([f"        error_effect={helper.error_effect!r},"] if helper.error_effect else []),
                     "    ),",
                 ]
             )
@@ -807,6 +879,7 @@ class RuntimeCatalogGenerator:
             "    public Vector<string>? providedObjects;",
             "    public bool sourceVisible;",
             "    public string realtimeEffect;",
+            "    public Vector<string>? errorEffect;",
             "",
             "    public GeneratedRuntimeHelperRow(",
             "            string category,",
@@ -817,7 +890,8 @@ class RuntimeCatalogGenerator:
             "            Vector<string>? providedTypes,",
             "            Vector<string>? providedObjects,",
             "            bool sourceVisible,",
-            "            string realtimeEffect) {",
+            "            string realtimeEffect,",
+            "            Vector<string>? errorEffect) {",
             "        self.category = category;",
             "        self.name = name;",
             "        self.sourceChunks = sourceChunks;",
@@ -827,6 +901,7 @@ class RuntimeCatalogGenerator:
             "        self.providedObjects = providedObjects;",
             "        self.sourceVisible = sourceVisible;",
             "        self.realtimeEffect = realtimeEffect;",
+            "        self.errorEffect = errorEffect;",
             "    }",
             "}",
             "",
@@ -877,7 +952,8 @@ class RuntimeCatalogGenerator:
                     f"            {self._btrc_vector(helper.provided_types)},",
                     f"            {self._btrc_vector(helper.provided_objects)},",
                     f"            {'true' if helper.source_visible else 'false'},",
-                    f"            {GeneratedSourceStyle.btrc_string(helper.realtime_effect)}));",
+                    f"            {GeneratedSourceStyle.btrc_string(helper.realtime_effect)},",
+                    f"            {self._btrc_vector(helper.error_effect or ())}));",
                 ]
             )
             blocks.append(block)

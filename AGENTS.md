@@ -24,7 +24,7 @@ The verification matrix last recorded green on `1cadaf4`: `make test` at
 bootstrap` reaching its byte-stable fixed point. Caveats when you read a green
 run:
 
-- The boundary manifest holds **349** records
+- The boundary manifest holds **364** records
   (`src/tests/fixtures/compiler_boundaries/manifest.toml`, checked by
   `test_boundary_manifest.py`).
   Some observed-behavior capabilities are skipped inside the nix shell as
@@ -248,7 +248,13 @@ PIPELINE:
 - `src/runtime/core/manifest.toml` is the single runtime-helper manifest.
 - The pre-authored runtime assets are `btrc_rt.h`, `core.c`,
   `cycles.c`, `mutex.c`, `process.c`, `strings.c`, `threads.c`, `trycatch.c`,
-  and `gpu.c` in `src/runtime/core/`.
+  `errors.c` and `gpu.c` in `src/runtime/core/`. `errors.c` is the
+  error-return exception runtime (`docs/design/error-return-exceptions.md`):
+  until the setjmp lowering is deleted, one runtime serves both, and a helper
+  whose behaviour differs tests `BTRC_ERROR_RETURN` with an ordinary `if`.
+  A helper row that can return with the thread's error pending says
+  `error_effect = ["raise"]`; the generator checks the key against the
+  manifest's dependencies.
 - Runtime metadata is generated into
   `src/compiler/python/runtime/generated.py` and
   `src/compiler/btrc/generated/runtime/Catalog.btrc`; handwritten catalog,

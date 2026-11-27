@@ -178,6 +178,31 @@ def test_stored_callback_lifetime_is_explicit_and_cannot_be_marked_realtime_safe
         HostedAbiManifest._validate_function(replace(qsort, realtime_effect="safe"))
 
 
+def test_callback_capable_functions_are_spelled_on_their_rows_and_validated() -> None:
+    """error-return-exceptions.md 4.3: the hosted functions that can run btrc code before they return."""
+
+    runtime = RuntimeManifest.load(SOURCE_ROOT / "runtime/core/manifest.toml")
+    manifest = HostedAbiManifest.load(SOURCE_ROOT / "language/hosted_abi.toml", runtime)
+    assert manifest.schema_version == 6
+    by_name = {function.name: function for function in manifest.functions}
+
+    # Three call the callback they are passed; four deliver a signal or fork into registered handlers.
+    capable = {"bsearch", "glob", "qsort", "fork", "forkpty", "kill", "raise"}
+    assert {name for name, function in by_name.items() if function.callback_capable} == capable
+    assert all(HOSTED_ABI.callback_capable(name) for name in capable)
+    # The foreign-thread entry contains what it calls, a function with no row
+    # has no known effect, and a plain libc call runs no btrc code.
+    assert not HOSTED_ABI.callback_capable("__btrc_native_thread_invoke")
+    assert not HOSTED_ABI.callback_capable("not_a_hosted_function")
+    assert not HOSTED_ABI.callback_capable("strlen")
+    assert all(row.callback_capable == (row.name in capable) for row in generated_abi.HOSTED_FUNCTION_ROWS)
+
+    with pytest.raises(HostedAbiManifestError, match="cannot be realtime-safe and callback-capable"):
+        HostedAbiManifest._validate_function(replace(by_name["raise"], realtime_effect="safe"))
+    with pytest.raises(HostedAbiManifestError, match="is a runtime helper: its runtime manifest row states"):
+        HostedAbiManifest._validate_function(replace(by_name["__btrc_native_thread_invoke"], callback_capable=True))
+
+
 def _function_record(pointer_depth: int, **keys: object) -> dict[str, object]:
     return {
         "name": "probe",
@@ -201,6 +226,7 @@ def test_function_records_spell_only_what_differs_from_the_default() -> None:
         "return_effect": "value",
         "raw_lifetime": False,
         "realtime_effect": "unknown",
+        "callback_capable": False,
     }
     assert len(records) == len(manifest.functions)
     adopting = set(manifest.names.runtime_adopting_helpers)
@@ -223,7 +249,9 @@ def test_function_records_spell_only_what_differs_from_the_default() -> None:
                 assert record.get(key) != default, (function.name, key)
 
 
-@pytest.mark.parametrize("key", ("parameters_known", "variadic", "return_effect", "raw_lifetime", "realtime_effect"))
+@pytest.mark.parametrize(
+    "key", ("parameters_known", "variadic", "return_effect", "raw_lifetime", "realtime_effect", "callback_capable")
+)
 def test_function_record_refuses_a_spelled_default(key: str) -> None:
     default = HostedAbiManifest._FUNCTION_DEFAULTS[key]
     loaded = HostedAbiManifest._function(_function_record(0), 7)
@@ -377,7 +405,7 @@ def test_self_hosted_function_rows_equal_the_reference_rows(selfhost_driver) -> 
             f"{-1 if row.return_alias_parameter is None else row.return_alias_parameter} "
             f"({row.return_alias_null_effect or ''}) {int(row.raw_lifetime)} ({row.return_deallocator or ''}) "
             f"({row.return_alias_shape or ''}) ({row.consume_deallocator or ''}) "
-            f"({row.return_alias_null_deallocator or ''}) {row.realtime_effect}"
+            f"({row.return_alias_null_deallocator or ''}) {row.realtime_effect} {int(row.callback_capable)}"
         )
     assert len(expected) == 395
     assert sorted(result.stdout.splitlines()) == sorted(expected)

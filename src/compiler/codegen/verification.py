@@ -782,6 +782,7 @@ class BoundaryManifest:
             "asset.collections_c",
             "asset.core_c",
             "asset.cycles_c",
+            "asset.errors_c",
             "asset.gpu_c",
             "asset.mutex_c",
             "asset.process_c",
@@ -1280,6 +1281,7 @@ class _BoundaryCaptureSession:
             "asset.collections_c": "collections.c",
             "asset.core_c": "core.c",
             "asset.cycles_c": "cycles.c",
+            "asset.errors_c": "errors.c",
             "asset.gpu_c": "gpu.c",
             "asset.mutex_c": "mutex.c",
             "asset.process_c": "process.c",
@@ -1305,7 +1307,8 @@ class _BoundaryCaptureSession:
                     asset = self.execution_repository / "src/runtime/c" / asset_name
                 channels[channel] = (
                     b""
-                    if channel in {"asset.collections_c", "asset.windows_daemon_image_h"} and not asset.exists()
+                    if channel in {"asset.collections_c", "asset.errors_c", "asset.windows_daemon_image_h"}
+                    and not asset.exists()
                     else asset.read_bytes()
                 )
                 continue
@@ -1394,6 +1397,9 @@ class _BoundaryCaptureSession:
         # Older frozen revisions predate this consumer-only declaration asset or still include collections.c.
         if (root / "collections.c").is_file():
             asset_names += ("collections.c",)
+        # The error-return runtime joined after the frozen baseline.
+        if (root / "errors.c").is_file():
+            asset_names += ("errors.c",)
         if RuntimeManifest._resolve_asset_path(root, "windows_daemon_image.h").is_file():
             asset_names += ("windows_daemon_image.h",)
         source_by_name = {}
@@ -1412,7 +1418,7 @@ class _BoundaryCaptureSession:
         rows: dict[str, dict[str, object]] = {}
         ordered: dict[str, list[tuple[int, str]]] = {"python": [], "btrc": []}
         base_keys = {"name", "category", "asset", "dependencies", "headers", "source_visible", "order"}
-        optional_keys = {"provided_types", "provided_objects", "realtime_effect"}
+        optional_keys = {"provided_types", "provided_objects", "realtime_effect", "error_effect"}
         for index, helper in enumerate(helper_tables):
             if not isinstance(helper, dict):
                 raise CompilerVerificationError(f"runtime boundary helper {index} must be a table")
@@ -1448,6 +1454,9 @@ class _BoundaryCaptureSession:
             }
             if "realtime_effect" in helper:
                 row["realtime_effect"] = helper["realtime_effect"]
+            # Spelled only by the rows that reach a raise; an empty list is a row that contains it.
+            if "error_effect" in helper:
+                row["error_effect"] = helper["error_effect"]
             rows[name] = row
         if set(rows) != set(source_by_name):
             raise CompilerVerificationError("runtime boundary helper rows and source markers differ")
