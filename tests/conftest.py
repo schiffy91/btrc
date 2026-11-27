@@ -77,9 +77,13 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "macos_gui: requires exclusive AppKit application execution on macOS")
     config.addinivalue_line("markers", "linux_gui: owns shared Linux GUI focus or clipboard state")
     config.addinivalue_line(
-        "markers", "e40_qualification: sustained native workload; requires a serial qualification stage"
+        "markers",
+        "e40_qualification: sustained native workload; requires a serial qualification stage",
     )
-    config.addinivalue_line("markers", "nightly: required, but run by `make test-nightly` instead of `make test`")
+    config.addinivalue_line(
+        "markers",
+        "nightly: required, but run by `make test-nightly` instead of `make test`",
+    )
 
 
 @pytest.hookimpl(wrapper=True)
@@ -100,32 +104,44 @@ def pytest_collection_modifyitems(config, items):
         if left_out:
             items[:] = [item for item in items if _in_fast_tier(item)]
             config.hook.pytest_deselected(items=left_out)
-    if not (config.getoption("dist", default=None) == "loadgroup" or config.getoption("loadgroup", default=False)):
-        return
-    if sys.platform == "darwin":
-        for item in items:
-            if item.get_closest_marker("macos_gui") is None:
-                continue
-            groups = {
-                str(mark.args[0] if mark.args else mark.kwargs.get("name", "default"))
-                for mark in item.iter_markers("xdist_group")
-            }
-            # xdist combines all names into a new group. Adding our name to a
-            # different group would silently restore concurrent AppKit workers.
-            if groups - {"macos_gui"}:
-                raise pytest.UsageError(f"{item.nodeid}: macos_gui cannot combine with another xdist_group")
-            if not groups:
-                item.add_marker(pytest.mark.xdist_group(name="macos_gui"))
-    elif sys.platform == "linux":
-        for item in items:
-            if item.get_closest_marker("linux_gui") is None:
-                continue
-            groups = {
-                str(mark.args[0] if mark.args else mark.kwargs.get("name", "default"))
-                for mark in item.iter_markers("xdist_group")
-            }
-            if not groups:
-                item.add_marker(pytest.mark.xdist_group(name="linux_gui"))
+    if config.getoption("dist", default=None) == "loadgroup" or config.getoption("loadgroup", default=False):
+        if sys.platform == "darwin":
+            for item in items:
+                if item.get_closest_marker("macos_gui") is None:
+                    continue
+                groups = {
+                    str(mark.args[0] if mark.args else mark.kwargs.get("name", "default"))
+                    for mark in item.iter_markers("xdist_group")
+                }
+                # xdist combines all names into a new group. Adding our name to a
+                # different group would silently restore concurrent AppKit workers.
+                if groups - {"macos_gui"}:
+                    raise pytest.UsageError(f"{item.nodeid}: macos_gui cannot combine with another xdist_group")
+                if not groups:
+                    item.add_marker(pytest.mark.xdist_group(name="macos_gui"))
+        elif sys.platform == "linux":
+            for item in items:
+                if item.get_closest_marker("linux_gui") is None:
+                    continue
+                groups = {
+                    str(mark.args[0] if mark.args else mark.kwargs.get("name", "default"))
+                    for mark in item.iter_markers("xdist_group")
+                }
+                if not groups:
+                    item.add_marker(pytest.mark.xdist_group(name="linux_gui"))
+    if config.getoption("dist", default=None) in {
+        "loadgroup",
+        "worksteal",
+    } or config.getoption("loadgroup", default=False):
+        gui_marker = "macos_gui" if sys.platform == "darwin" else "linux_gui" if sys.platform == "linux" else None
+        items.sort(
+            key=lambda item: (
+                0
+                if item.get_closest_marker("xdist_group") is not None
+                or (gui_marker is not None and item.get_closest_marker(gui_marker) is not None)
+                else 1
+            )
+        )
 
 
 def _parse_compilers(raw: str) -> list[str]:
@@ -408,8 +424,18 @@ def selfhost_driver(immutable_btrcc: Path):
 
     cache = SelfhostCompilerCache.configured()
 
-    def build(source: Path | str, *, compile_flags: Sequence[str] = (), frontend: str = SELFHOST) -> Path:
-        return cache.driver(source, compile_flags=compile_flags, frontend=frontend, selfhost_compiler=immutable_btrcc)
+    def build(
+        source: Path | str,
+        *,
+        compile_flags: Sequence[str] = (),
+        frontend: str = SELFHOST,
+    ) -> Path:
+        return cache.driver(
+            source,
+            compile_flags=compile_flags,
+            frontend=frontend,
+            selfhost_compiler=immutable_btrcc,
+        )
 
     return build
 

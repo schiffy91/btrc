@@ -152,6 +152,8 @@ class List<T> implements Iterable {
 
 	public bool isEmpty() { return self.len == 0; }
 
+	public ListNode<T>? headNode() { return self.head; }
+
 	public bool contains(T val) {
 		ListNode<T>? cur = self.head;
 		while (cur != null) {

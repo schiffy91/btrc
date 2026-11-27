@@ -1,6 +1,6 @@
 /* Math rounding methods: float and double helpers preserve their declared
  * precision; round/truncate cast a libc result to int. */
-import Library.Core.Math.Math;
+import Library.Core.Math;
 
 #include <assert.h>
 

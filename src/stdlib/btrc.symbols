@@ -1,4 +1,4 @@
-btrc-symbols 1 5803873b-1742115-227
+btrc-symbols 1 e9c9ac3e-1744620-227
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -291,6 +291,7 @@ ChaCha20	Crypto/Primitives/ChaCha20.btrc
 ChaCha20Poly1305	Crypto/Primitives/ChaCha20.btrc
 ChildDescriptorMapping	System/Process/Command.btrc
 ChildProcess	System/Process/ChildProcess.btrc
+ChildProcessCapture	System/Process/ChildProcess.btrc
 ChildStdin	System/Process/Command.btrc
 Closed	Net/IPC/LocalApplicationChannel.btrc
 Command	System/Process/Command.btrc

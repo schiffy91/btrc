@@ -371,7 +371,7 @@ class RegularFileSnapshot {
 		FileSnapshot revision = checked.value();
 		if (revision.size() > maximumBytes) {
 			file.close();
-			return RegularFileSnapshotOpen.Err(FileSystemError.invalid("open regular file snapshot", path));
+			return RegularFileSnapshotOpen.Err(FileSystemError(FS_RESOURCE_EXHAUSTED, "open regular file snapshot", path, 0, "regular file exceeds the caller's open budget"));
 		}
 		return RegularFileSnapshotOpen.Ok(RegularFileSnapshot(file, path, revision, 1LL));
 	}
@@ -468,6 +468,8 @@ class DirectoryHandle {
 
 	public FileSnapshot openedSnapshot() { return self._openedSnapshot; }
 
+	private bool validEntry(DirectoryEntry? entry) { return entry != null && entry.belongsTo(self) && !entry.name().isEmpty() && entry.name() != "." && entry.name() != ".." && !entry.name().contains("/") && !entry.name().contains("\\"); }
+
 	public FileSnapshotResult snapshot() {
 		if (!self.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("inspect open directory", self._path));
@@ -494,7 +496,7 @@ class DirectoryHandle {
 		if (!self.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("inspect directory entry", entry == null ? self._path : entry.path()));
 		}
-		if (entry == null || !entry.belongsTo(self)) {
+		if (!self.validEntry(entry)) {
 			return FileSnapshotResult.Err(FileSystemError.invalid("inspect directory entry", entry == null ? self._path : entry.path()));
 		}
 		return FileSystemHostProvider.inspectDirectoryEntry(self._state, entry.name(), entry.path(), entry.snapshot());
@@ -504,7 +506,7 @@ class DirectoryHandle {
 		if (!self.isOpen()) {
 			return FileHandleOpen.Err(FileSystemError.closed("open directory file", entry == null ? self._path : entry.path()));
 		}
-		if (entry == null || !entry.belongsTo(self)) {
+		if (!self.validEntry(entry)) {
 			return FileHandleOpen.Err(FileSystemError.invalid("open directory file", entry == null ? self._path : entry.path()));
 		}
 		NativeFileOpen opened = FileSystemHostProvider.openDirectoryChildFile(self._state, entry.name(), entry.path(), entry.snapshot());
@@ -518,7 +520,7 @@ class DirectoryHandle {
 		if (!self.isOpen()) {
 			return DirectoryHandleOpen.Err(FileSystemError.closed("open child directory", entry == null ? self._path : entry.path()));
 		}
-		if (entry == null || !entry.belongsTo(self)) {
+		if (!self.validEntry(entry)) {
 			return DirectoryHandleOpen.Err(FileSystemError.invalid("open child directory", entry == null ? self._path : entry.path()));
 		}
 		NativeDirOpen opened = FileSystemHostProvider.openDirectoryChildDirectory(self._state, entry.name(), entry.path(), entry.snapshot());
@@ -638,8 +640,11 @@ class PrivateDirectory {
 		if (!self.isOpen()) {
 			return FileSystemCloseResult.AlreadyClosed();
 		}
-		btrcReleaseExactFileSystemHandle();
-		return FileSystemHostProvider.closePrivateDirectory(self._state, self._path);
+		FileSystemCloseResult result = FileSystemHostProvider.closePrivateDirectory(self._state, self._path);
+		if (result.kind() == FS_CLOSED_NOW) {
+			btrcReleaseExactFileSystemHandle();
+		}
+		return result;
 	}
 
 	public PrivateFileRead readRegularChildForLease(int generation, string lockName, string childName, int maximumBytes) { return FileSystemHostProvider.readRegularChildForLease(self._state, self._path, generation, lockName, childName, maximumBytes); }
@@ -668,6 +673,7 @@ class ExclusiveFileLease {
 		self._generation = generation;
 		self._lockName = Strings.copy(lockName);
 		self._open = true;
+		btrcOwnExactFileSystemHandle();
 	}
 
 	public bool isOpen() { return self._open && self._owner != null && self._owner.leaseActive(self._generation, self._lockName); }
@@ -700,6 +706,7 @@ class ExclusiveFileLease {
 			return FileSystemCloseResult.AlreadyClosed();
 		}
 		self._open = false;
+		btrcReleaseExactFileSystemHandle();
 		return self._owner.releaseExclusiveLease(self._generation, self._lockName);
 	}
 

@@ -57,7 +57,11 @@ class LaunchConfig:
         compiler_cwd = cls._absolute_path(compiler_cwd or runtime_cwd)
         compiler = arguments.get("btrcpy")
         if compiler is None:
-            compiler = [python_executable or sys.executable, "-m", "src.compiler.python.main"]
+            compiler = [
+                python_executable or sys.executable,
+                "-m",
+                "src.compiler.python.main",
+            ]
 
         stop_on_entry = arguments.get("stopOnEntry", False)
         if not isinstance(stop_on_entry, bool):
@@ -273,11 +277,9 @@ class ProgramBuilder:
                 process.kill()
 
     def _reap_process(self, process) -> None:
-        try:
+        with suppress(OSError, subprocess.TimeoutExpired):
             process.communicate(timeout=self.termination_timeout_seconds)
             return
-        except OSError, subprocess.TimeoutExpired:
-            pass
         for stream in (process.stdout, process.stderr):
             if stream is not None:
                 with suppress(OSError):

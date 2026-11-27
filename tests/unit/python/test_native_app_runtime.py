@@ -42,7 +42,11 @@ def test_btrc_directory_picker_appkit(tmp_path, request, gui_provider_root, fron
         BTRC_NATIVE_TARGET=f"{architecture}-apple-macosx14.0.0",
         BTRC_HOME=str(gui_provider_root),
     )
-    for name in ["MacOSDirectoryPickerConformance.btrc", "DirectoryPickerControl.h", "DirectoryPickerControl.m"]:
+    for name in [
+        "MacOSDirectoryPickerConformance.btrc",
+        "DirectoryPickerControl.h",
+        "DirectoryPickerControl.m",
+    ]:
         shutil.copyfile(FIXTURE / name, tmp_path / name)
     (tmp_path / "btrc.toml").write_text(
         'manifest-version = 1\n[package]\nname = "pickerTest"\n'
@@ -54,7 +58,14 @@ def test_btrc_directory_picker_appkit(tmp_path, request, gui_provider_root, fron
     source = tmp_path / "MacOSDirectoryPickerConformance.btrc"
     generated = tmp_path / "Picker.c"
     plan = tmp_path / "Picker.link.json"
-    flags = ["--no-stdlib", "--target", f"macos-{architecture}", "--emit-link-plan", str(plan), str(source)]
+    flags = [
+        "--no-stdlib",
+        "--target",
+        f"macos-{architecture}",
+        "--emit-link-plan",
+        str(plan),
+        str(source),
+    ]
     command = (
         [
             sys.executable,
@@ -71,13 +82,22 @@ def test_btrc_directory_picker_appkit(tmp_path, request, gui_provider_root, fron
         else [str(request.getfixturevalue("immutable_btrcc")), *flags]
     )
     compiled = subprocess.run(
-        command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=BTRC_TRANSPILE_TIMEOUT
+        command,
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=BTRC_TRANSPILE_TIMEOUT,
     )
     assert compiled.returncode == 0, compiled.stderr
     if frontend == "selfhost":
         generated.write_text(compiled.stdout)
     payload = json.loads(plan.read_text())
-    assert len(payload["units"]) == 1  # Only the test controller is handwritten.
+    driver_units = [unit for unit in payload["units"] if unit["package"] == "pickerTest"]
+    assert len(driver_units) == 1  # Only the test controller is handwritten.
+    assert not any(
+        unit["package"] == "btrc_stdlib_ui_native" and "DirectoryPicker" in unit["path"] for unit in payload["units"]
+    )
     assert payload["generated-units"]
     assert "std_app_window_choose_directory" not in generated.read_text()
 
@@ -86,18 +106,28 @@ def test_btrc_directory_picker_appkit(tmp_path, request, gui_provider_root, fron
         if options and sanitized:
             options += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
         return subprocess.run(
-            [command[0], *options, *command[1:]], env=apple_environment(kwargs.pop("env", environment)), **kwargs
+            [command[0], *options, *command[1:]],
+            env=apple_environment(kwargs.pop("env", environment)),
+            **kwargs,
         )
 
     executable = tmp_path / "Picker"
     NativePlanBuilder(runner=run).build(
-        plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang", cxx="/usr/bin/clang++"
+        plan_path=plan,
+        generated_c=generated,
+        output=executable,
+        cc="/usr/bin/clang",
+        cxx="/usr/bin/clang++",
     )
     for mode in range(9):
         try:
             completed = subprocess.run(
                 [str(executable), str(mode)],
-                env={**environment, "ASAN_OPTIONS": "halt_on_error=1", "UBSAN_OPTIONS": "halt_on_error=1"},
+                env={
+                    **environment,
+                    "ASAN_OPTIONS": "halt_on_error=1",
+                    "UBSAN_OPTIONS": "halt_on_error=1",
+                },
                 capture_output=True,
                 text=True,
                 timeout=RUN_TIMEOUT,
@@ -130,7 +160,11 @@ def test_btrc_file_picker_appkit(tmp_path, request, gui_provider_root, frontend,
         BTRC_NATIVE_TARGET=f"{architecture}-apple-macosx14.0.0",
         BTRC_HOME=str(gui_provider_root),
     )
-    for name in ["MacOSFilePickerConformance.btrc", "FilePickerControl.h", "FilePickerControl.m"]:
+    for name in [
+        "MacOSFilePickerConformance.btrc",
+        "FilePickerControl.h",
+        "FilePickerControl.m",
+    ]:
         shutil.copyfile(FIXTURE / name, tmp_path / name)
     (tmp_path / "btrc.toml").write_text(
         'manifest-version = 1\n[package]\nname = "filePickerTest"\n'
@@ -142,7 +176,14 @@ def test_btrc_file_picker_appkit(tmp_path, request, gui_provider_root, frontend,
     source = tmp_path / "MacOSFilePickerConformance.btrc"
     generated = tmp_path / "FilePicker.c"
     plan = tmp_path / "FilePicker.link.json"
-    flags = ["--no-stdlib", "--target", f"macos-{architecture}", "--emit-link-plan", str(plan), str(source)]
+    flags = [
+        "--no-stdlib",
+        "--target",
+        f"macos-{architecture}",
+        "--emit-link-plan",
+        str(plan),
+        str(source),
+    ]
     command = (
         [
             sys.executable,
@@ -159,7 +200,12 @@ def test_btrc_file_picker_appkit(tmp_path, request, gui_provider_root, frontend,
         else [str(request.getfixturevalue("immutable_btrcc")), *flags]
     )
     compiled = subprocess.run(
-        command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=BTRC_TRANSPILE_TIMEOUT
+        command,
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=BTRC_TRANSPILE_TIMEOUT,
     )
     assert compiled.returncode == 0, compiled.stderr
     if frontend == "selfhost":
@@ -172,18 +218,28 @@ def test_btrc_file_picker_appkit(tmp_path, request, gui_provider_root, frontend,
         if options and sanitized:
             options += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
         return subprocess.run(
-            [command[0], *options, *command[1:]], env=apple_environment(kwargs.pop("env", environment)), **kwargs
+            [command[0], *options, *command[1:]],
+            env=apple_environment(kwargs.pop("env", environment)),
+            **kwargs,
         )
 
     executable = tmp_path / "FilePicker"
     NativePlanBuilder(runner=run).build(
-        plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang", cxx="/usr/bin/clang++"
+        plan_path=plan,
+        generated_c=generated,
+        output=executable,
+        cc="/usr/bin/clang",
+        cxx="/usr/bin/clang++",
     )
     for mode in range(13):
         try:
             completed = subprocess.run(
                 [str(executable), str(mode)],
-                env={**environment, "ASAN_OPTIONS": "halt_on_error=1", "UBSAN_OPTIONS": "halt_on_error=1"},
+                env={
+                    **environment,
+                    "ASAN_OPTIONS": "halt_on_error=1",
+                    "UBSAN_OPTIONS": "halt_on_error=1",
+                },
                 capture_output=True,
                 text=True,
                 timeout=RUN_TIMEOUT,
@@ -214,10 +270,16 @@ def test_btrc_text_field_and_scroll_view_appkit(tmp_path, request, frontend, san
     ).stdout.strip()
     architecture = "arm64" if platform.machine() == "arm64" else "x86_64"
     environment.update(
-        BTRC_NATIVE_SYSROOT=sdk, BTRC_NATIVE_TARGET=f"{architecture}-apple-macosx14.0.0", BTRC_HOME=str(ROOT / "src")
+        BTRC_NATIVE_SYSROOT=sdk,
+        BTRC_NATIVE_TARGET=f"{architecture}-apple-macosx14.0.0",
+        BTRC_HOME=str(ROOT / "src"),
     )
     control = "ScrollView" if scrolling else "TextField"
-    for name in [f"MacOS{control}Conformance.btrc", f"{control}Control.h", f"{control}Control.m"]:
+    for name in [
+        f"MacOS{control}Conformance.btrc",
+        f"{control}Control.h",
+        f"{control}Control.m",
+    ]:
         shutil.copyfile(FIXTURE / name, tmp_path / name)
     symbols = (
         [
@@ -257,15 +319,35 @@ def test_btrc_text_field_and_scroll_view_appkit(tmp_path, request, frontend, san
         assert source.read_text().startswith("import ./ControlProbe.btrc;")
     generated = tmp_path / f"{control}.c"
     plan = tmp_path / f"{control}.link.json"
-    flags = ["--no-stdlib", "--target", f"macos-{architecture}", "--emit-link-plan", str(plan), str(source)]
+    flags = [
+        "--no-stdlib",
+        "--target",
+        f"macos-{architecture}",
+        "--emit-link-plan",
+        str(plan),
+        str(source),
+    ]
     command = (
-        [sys.executable, "-B", "-m", "src.compiler.python.main", *flags, "-o", str(generated)]
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "src.compiler.python.main",
+            *flags,
+            "-o",
+            str(generated),
+        ]
         if frontend == "python"
         else [str(request.getfixturevalue("immutable_btrcc")), *flags]
     )
     environment["BTRC_CACHE_DIR"] = str(tmp_path / "compiler-cache")
     compiled = subprocess.run(
-        command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=BTRC_TRANSPILE_TIMEOUT
+        command,
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=BTRC_TRANSPILE_TIMEOUT,
     )
     assert compiled.returncode == 0, compiled.stderr
     if frontend == "selfhost":
@@ -276,14 +358,24 @@ def test_btrc_text_field_and_scroll_view_appkit(tmp_path, request, frontend, san
         generated.unlink()
         plan.unlink()
         restored = subprocess.run(
-            command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=BTRC_TRANSPILE_TIMEOUT
+            command,
+            cwd=ROOT,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=BTRC_TRANSPILE_TIMEOUT,
         )
         assert restored.returncode == 0, restored.stderr
         assert "(cached)" in restored.stdout
         assert restored.stderr == compiled.stderr
         assert (generated.read_bytes(), plan.read_bytes()) == emitted
     payload = json.loads(plan.read_text())
-    assert len(payload["units"]) == 1  # Test driver only; the provider is BTRC.
+    driver_units = [unit for unit in payload["units"] if unit["package"] == "textFieldTest"]
+    assert len(driver_units) == 1  # Test driver only; the provider is BTRC.
+    assert not any(
+        unit["package"] == "btrc_stdlib_ui_native" and ("TextField" in unit["path"] or "ScrollView" in unit["path"])
+        for unit in payload["units"]
+    )
     assert payload["generated-units"]
 
     def run(command, **kwargs):
@@ -291,7 +383,9 @@ def test_btrc_text_field_and_scroll_view_appkit(tmp_path, request, frontend, san
         if options and sanitized:
             options += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
         return subprocess.run(
-            [command[0], *options, *command[1:]], env=apple_environment(kwargs.pop("env", environment)), **kwargs
+            [command[0], *options, *command[1:]],
+            env=apple_environment(kwargs.pop("env", environment)),
+            **kwargs,
         )
 
     executable = tmp_path / control

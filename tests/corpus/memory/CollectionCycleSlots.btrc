@@ -161,7 +161,7 @@ void preserveExternalListNodeAlias() {
 	{
 		SlotNode owner = new SlotNode(48);
 		owner.listLinks.pushBack(new SlotNode(49));
-		ListNode<SlotNode?>? head = owner.listLinks.head;
+		ListNode<SlotNode?>? head = owner.listLinks.headNode();
 		if (head == null) {
 			fprintf(stderr, "FAIL: list lost its head node\n");
 			exit(1);

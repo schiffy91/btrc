@@ -246,6 +246,9 @@ class Bytes {
 		self.len = oldLength + count;
 	}
 
+	/* Read-only pointer to the backing allocation for raw C interop. */
+	public char* rawPointer() { return self.data; }
+
 	/* Append the raw bytes of a C buffer. */
 	public void appendRaw(char* p, int n) {
 		if (p == null || n <= 0) { return; }
@@ -289,13 +292,7 @@ class Bytes {
 		if (start < 0 || count > other.len - start) {
 			throw "Bytes slice out of bounds";
 		}
-		if (count > 2147483646 - self.len) {
-			throw "Bytes length overflow";
-		}
-		int oldLength = self.len;
-		self.reserve(oldLength + count);
-		memmove(self.data + oldLength, other.data + start, (size_t)count);
-		self.len = oldLength + count;
+		self.appendRaw(other.data + start, count);
 	}
 
 	/* Copy count bytes from self[srcOffset..] into dst[dstOffset..]. */

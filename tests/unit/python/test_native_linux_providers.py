@@ -61,7 +61,11 @@ def _build_and_run(
 ) -> Path:
     executable = build_provider_program(source, tmp_path, frontend, sanitized, request, data_root=data_root)
     result = subprocess.run(
-        [str(executable)], capture_output=True, text=True, timeout=timeout, env=provider_environment(sanitized)
+        [str(executable)],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        env=provider_environment(sanitized),
     )
     assert result.returncode == 0, result.stderr
     assert expected in result.stdout
@@ -89,7 +93,11 @@ def test_linux_image_decoding(tmp_path, request, frontend, sanitized):
 def test_linux_audio_session(tmp_path, request, frontend, sanitized):
     require_linux_reader()
     executable = build_provider_program(
-        ROOT / "tests/native/audio/linux/LinuxAudioSession.btrc", tmp_path, frontend, sanitized, request
+        ROOT / "tests/native/audio/linux/LinuxAudioSession.btrc",
+        tmp_path,
+        frontend,
+        sanitized,
+        request,
     )
     assert DependencyAudit().binary_problems(executable, TARGET) == []
     for hosted in (False, True):
@@ -102,7 +110,12 @@ def test_linux_audio_session(tmp_path, request, frontend, sanitized):
                 capture_output=True,
                 text=True,
                 timeout=30,
-                env=provider_environment(sanitized, ALSA_CONFIG_PATH=os.devnull, **server.environment, **extra),
+                env=provider_environment(
+                    sanitized,
+                    ALSA_CONFIG_PATH=os.devnull,
+                    **server.environment,
+                    **extra,
+                ),
             )
             assert result.returncode == 0, result.stderr
             assert "PASS: linux audio session" in result.stdout
@@ -114,17 +127,37 @@ def test_linux_audio_session(tmp_path, request, frontend, sanitized):
 def test_linux_pulse_faults(tmp_path, request, frontend, sanitized):
     require_linux_reader()
     executable = build_provider_program(
-        ROOT / "tests/native/audio/linux/LinuxPulseFaults.btrc", tmp_path, frontend, sanitized, request
+        ROOT / "tests/native/audio/linux/LinuxPulseFaults.btrc",
+        tmp_path,
+        frontend,
+        sanitized,
+        request,
     )
     assert DependencyAudit().binary_problems(executable, TARGET) == []
-    for fault in ("underflow", "overflow", "disconnect", "malformed", "split-header", "split-body"):
+    for fault in (
+        "underflow",
+        "overflow",
+        "disconnect",
+        "malformed",
+        "split-header",
+        "split-body",
+    ):
         directory = tmp_path / fault
         directory.mkdir()
         with PulseTestServer(directory, fault) as server:
             environment = provider_environment(
-                sanitized, ALSA_CONFIG_PATH=os.devnull, **server.environment, BTRC_TEST_PULSE_FAULT=fault
+                sanitized,
+                ALSA_CONFIG_PATH=os.devnull,
+                **server.environment,
+                BTRC_TEST_PULSE_FAULT=fault,
             )
-            result = subprocess.run([str(executable)], capture_output=True, text=True, timeout=30, env=environment)
+            result = subprocess.run(
+                [str(executable)],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                env=environment,
+            )
             assert result.returncode == 0, f"{fault}: {result.stdout}{result.stderr}"
             assert "PASS: Pulse stream fault" in result.stdout
 
@@ -150,11 +183,18 @@ def test_linux_saved_pcm(tmp_path, request, frontend):
         'pcm.unlisted { type null hint { show on description "Ineligible bare PCM name" } }\n'
     )
     client = build_provider_program(
-        ROOT / "tests/native/audio/linux/LinuxSavedPcm.btrc", tmp_path, frontend, False, request
+        ROOT / "tests/native/audio/linux/LinuxSavedPcm.btrc",
+        tmp_path,
+        frontend,
+        False,
+        request,
     )
     assert DependencyAudit().binary_problems(client, TARGET) == []
     environment = provider_environment(
-        False, ALSA_CONFIG_PATH=str(config), PULSE_SERVER="unix:/absent", BTRC_AUDIO_TEST_OUTPUT=str(capture)
+        False,
+        ALSA_CONFIG_PATH=str(config),
+        PULSE_SERVER="unix:/absent",
+        BTRC_AUDIO_TEST_OUTPUT=str(capture),
     )
     listing = subprocess.check_output(["ldd", client], text=True, timeout=TOOL_TIMEOUT)
     dependencies = re.findall(r"(?:=>\s+|^\s*)(/[^ ]+)\s+\(", listing, re.M)
@@ -238,7 +278,11 @@ def test_linux_audio_loopback(tmp_path, request, frontend, backend):
             pytest.skip("requires BTRC_TEST_PULSE_MONITOR=1 with a default sink and its monitor source")
         environment = provider_environment(False, ALSA_CONFIG_PATH=os.devnull)
     executable = build_provider_program(
-        ROOT / "tests/native/audio/linux/LinuxAudioLoopback.btrc", tmp_path, frontend, False, request
+        ROOT / "tests/native/audio/linux/LinuxAudioLoopback.btrc",
+        tmp_path,
+        frontend,
+        False,
+        request,
     )
     assert DependencyAudit().binary_problems(executable, TARGET) == []
     result = subprocess.run([str(executable)], capture_output=True, text=True, timeout=30, env=environment)
@@ -374,18 +418,54 @@ def test_linux_gui_gpu_view_reparent(tmp_path, request, frontend, sanitized):
     "declaration, body, diagnostic",
     [
         ("import Library.UI.Native.Shim.Shim;", "return 0;", "private to package"),
-        ('#include "GUI/Shim/Shim.btrc"', "return 0;", "private to package"),
-        ("import Library.UI.Native.Shim.ShimControls;", "return 0;", "private to package"),
+        ('#include "UI/Native/Shim/Shim.btrc"', "return 0;", "private to package"),
+        (
+            "import Library.UI.Native.Shim.ShimControls;",
+            "return 0;",
+            "private to package",
+        ),
         ("import Library.UI.Native.Shim.ShimWeb;", "return 0;", "private to package"),
-        ("import Library.UI.Native.Shim.ShimSurface;", "return 0;", "private to package"),
-        ("import Library.UI.Native.Shim.ShimApplication;", "return 0;", "private to package"),
-        ("import Library.UI.Native.Shim.ShimWindow;", "return 0;", "private to package"),
-        ('#include "GUI/Shim/ShimWindow.btrc"', "return 0;", "private to package"),
+        (
+            "import Library.UI.Native.Shim.ShimSurface;",
+            "return 0;",
+            "private to package",
+        ),
+        (
+            "import Library.UI.Native.Shim.ShimApplication;",
+            "return 0;",
+            "private to package",
+        ),
+        (
+            "import Library.UI.Native.Shim.ShimWindow;",
+            "return 0;",
+            "private to package",
+        ),
+        (
+            '#include "UI/Native/Shim/ShimWindow.btrc"',
+            "return 0;",
+            "private to package",
+        ),
         ("import Library.UI.Native.Shim.ShimView;", "return 0;", "private to package"),
-        ("import Library.UI.Native.Shim.ShimContext;", "return 0;", "private to package"),
-        ("import Library.UI.Native.Shim.ShimActionQueue;", "return 0;", "private to package"),
-        ("import Library.UI.Native.Shim.GUIProvider;", "return 0;", "private to package"),
-        ("import Library.UI.Native.Shim.WebViewProvider;", "return 0;", "private to package"),
+        (
+            "import Library.UI.Native.Shim.ShimContext;",
+            "return 0;",
+            "private to package",
+        ),
+        (
+            "import Library.UI.Native.Shim.ShimActionQueue;",
+            "return 0;",
+            "private to package",
+        ),
+        (
+            "import Library.UI.Native.Shim.GUIProvider;",
+            "return 0;",
+            "private to package",
+        ),
+        (
+            "import Library.UI.Native.Shim.WebViewProvider;",
+            "return 0;",
+            "private to package",
+        ),
         # A provider type reached by name through Library.GUI: the provider
         # analyzes with the program, so this case needs the header reader.
         (
@@ -405,7 +485,15 @@ def test_linux_gui_keeps_provider_modules_private(tmp_path, request, frontend, d
     environment = {**os.environ, "BTRC_HOME": str(ROOT / "src")}
     flags = ["--target", TARGET, str(source)]
     command = (
-        [sys.executable, "-m", "src.compiler.python.main", "--no-cache", *flags, "-o", str(tmp_path / "Program.c")]
+        [
+            sys.executable,
+            "-m",
+            "src.compiler.python.main",
+            "--no-cache",
+            *flags,
+            "-o",
+            str(tmp_path / "Program.c"),
+        ]
         if frontend == "python"
         else [str(request.getfixturevalue("immutable_btrcc")), *flags]
     )

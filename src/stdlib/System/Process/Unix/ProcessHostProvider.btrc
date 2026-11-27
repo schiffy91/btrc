@@ -11,7 +11,7 @@ import Library.System.Process.ShellWords;
 
 /* One captured child stream. The parent only reads after poll(2) marks the
  * descriptor ready, so stdout and stderr can both fill without deadlocking. */
-class ChildProcessCapture {
+class PosixChildCapture {
 	public int descriptor;
 	public int limit;
 	public bool open;
@@ -19,7 +19,7 @@ class ChildProcessCapture {
 	public bool exceeded;
 	public Bytes buffer;
 
-	public ChildProcessCapture(int descriptor, int limit = 8388608) {
+	public PosixChildCapture(int descriptor, int limit = 8388608) {
 		self.descriptor = descriptor;
 		self.limit = limit < 0 ? 0 : (limit > 2147483646 ? 2147483646 : limit);
 		self.open = descriptor >= 0;
@@ -312,6 +312,27 @@ class ProcessHostProvider {
 	class bool inheritsOnExec(int descriptor) {
 		int flags = fcntl(descriptor, F_GETFD, 0);
 		return flags >= 0 && (flags & FD_CLOEXEC) == 0;
+	}
+
+	/* Read one ready chunk into buffer, returning 0 on normal/EINTR, 1 when
+	 * the capture limit was exceeded, 2 on EOF, and -1 on read error. */
+	class int readCaptureChunk(int descriptor, Bytes buffer, int limit) {
+		char chunk[4097];
+		ssize_t count = read(descriptor, chunk, 4096);
+		if (count > (ssize_t)0) {
+			int remaining = limit - buffer.length;
+			if (remaining > 0) {
+				int retained = (int)count < remaining ? (int)count : remaining;
+				buffer.appendRaw(chunk, retained);
+			}
+			return (int)count > remaining ? 1 : 0;
+		}
+		if (count < (ssize_t)0 && errno == EINTR) { return 0; }
+		return count < (ssize_t)0 ? -1 : 2;
+	}
+
+	class void closeCaptureDescriptor(int descriptor) {
+		if (descriptor >= 0) { close(descriptor); }
 	}
 
 	class int moveOutsideStandardStreams(int* descriptor) { return __btrc_move_descriptor_outside_stdio(descriptor); }
@@ -753,8 +774,8 @@ class ProcessHostProvider {
 			__btrc_terminal_adopt_foreground(terminalDescriptor, child);
 		}
 
-		ChildProcessCapture output = ChildProcessCapture(stdoutPipe[0], maxStdoutBytes);
-		ChildProcessCapture error = ChildProcessCapture(stderrPipe[0], maxStderrBytes);
+		PosixChildCapture output = PosixChildCapture(stdoutPipe[0], maxStdoutBytes);
+		PosixChildCapture error = PosixChildCapture(stderrPipe[0], maxStderrBytes);
 		ChildProcessInput inputFeed = ChildProcessInput(stdinPipe[1], stdinPayload);
 		bool exited = false;
 		bool timedOut = false;

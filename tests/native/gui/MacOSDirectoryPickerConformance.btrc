@@ -4,9 +4,9 @@ import Library.UI.Native.MacOS.MacOSDirectoryPicker;
 
 #include <assert.h>
 
-void requireThrows(__fn_ptr<void> action) {
+void requireThrows(CFunction<void, MacOSDirectoryPicker, DirectoryPickerRequest> action, MacOSDirectoryPicker picker, DirectoryPickerRequest request) {
 	bool threw = false;
-	try { action(); } catch (string error) { threw = !error.isEmpty(); }
+	try { action(picker, request); } catch (string error) { threw = !error.isEmpty(); }
 	assert(threw);
 }
 
@@ -14,11 +14,11 @@ int main(int argc, char** argv) {
 	int mode = argc > 1 ? atoi(argv[1]) : 0;
 	var picker = MacOSDirectoryPicker("Use folder");
 	var request = DirectoryPickerRequest("Choose music", "/tmp");
-	requireThrows(() => { picker.chooseDirectory(DirectoryPickerRequest("")); });
-	requireThrows(() => { MacOSDirectoryPicker("", 128).chooseDirectory(request); });
-	requireThrows(() => { MacOSDirectoryPicker("Use folder", 0).chooseDirectory(request); });
+	requireThrows((MacOSDirectoryPicker target, DirectoryPickerRequest req) => { target.chooseDirectory(DirectoryPickerRequest("")); }, picker, request);
+	requireThrows((MacOSDirectoryPicker target, DirectoryPickerRequest req) => { MacOSDirectoryPicker("", 128).chooseDirectory(req); }, picker, request);
+	requireThrows((MacOSDirectoryPicker target, DirectoryPickerRequest req) => { MacOSDirectoryPicker("Use folder", 0).chooseDirectory(req); }, picker, request);
 	Thread<int> worker = spawn(() => {
-			requireThrows(() => { picker.chooseDirectory(request); });
+			requireThrows((MacOSDirectoryPicker target, DirectoryPickerRequest req) => { target.chooseDirectory(req); }, picker, request);
 			return 0;
 		});
 	assert(worker.join() == 0);
@@ -40,10 +40,10 @@ int main(int argc, char** argv) {
 		assert(picker.chooseDirectory(request) == null);
 		assert(result == "/tmp/Música 🎸");
 	} else if (mode == 5) {
-		requireThrows(() => { MacOSDirectoryPicker("Use folder", 2).chooseDirectory(request); });
+		requireThrows((MacOSDirectoryPicker target, DirectoryPickerRequest req) => { MacOSDirectoryPicker("Use folder", 2).chooseDirectory(req); }, picker, request);
 		assert(directoryPickerCalls() == 1);
 	} else {
-		requireThrows(() => { picker.chooseDirectory(request); });
+		requireThrows((MacOSDirectoryPicker target, DirectoryPickerRequest req) => { target.chooseDirectory(req); }, picker, request);
 		assert(directoryPickerCalls() == 1);
 	}
 	printf("PASS: BTRC directory picker mode %d\n", mode);

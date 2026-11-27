@@ -22,8 +22,54 @@ class ProcessStatus {
 	public bool ok() { return self.code() == 0; }
 }
 
+/* One captured child stream. The parent only reads after poll(2) marks the
+ * descriptor ready, so stdout and stderr can both fill without deadlocking. */
+class ChildProcessCapture {
+	public int descriptor;
+	public int limit;
+	public bool open;
+	public bool failed;
+	public bool exceeded;
+	public Bytes buffer;
+
+	public ChildProcessCapture(int descriptor, int limit = 8388608) {
+		self.descriptor = descriptor;
+		self.limit = limit < 0 ? 0 : (limit > 2147483646 ? 2147483646 : limit);
+		self.open = descriptor >= 0;
+		self.failed = false;
+		self.exceeded = false;
+		self.buffer = Bytes();
+	}
+
+	public void readReady() {
+		if (!self.open) { return; }
+		int status = ProcessHostProvider.readCaptureChunk(self.descriptor, self.buffer, self.limit);
+		if (status == 0) { return; }
+		if (status == 1) {
+			self.exceeded = true;
+			return;
+		}
+		if (status < 0) { self.failed = true; }
+		self.closeCapture();
+	}
+
+	public string text() { return self.buffer.toStringLossy(); }
+
+	public void closeCapture() {
+		if (self.open) {
+			ProcessHostProvider.closeCaptureDescriptor(self.descriptor);
+			self.descriptor = -1;
+			self.open = false;
+		}
+	}
+}
+
 /* Direct child execution for structured automation. */
 class ChildProcess {
+	class int openPipe(int* descriptors) { return ProcessHostProvider.openPipeFds(descriptors); }
+
+	class void closePipe(int* descriptors) { ProcessHostProvider.closePipeFds(descriptors); }
+
 	class void validateArguments(Vector<string> arguments) {
 		if (arguments == null || arguments.length < 0) {
 			throw "child arguments must be a valid vector";

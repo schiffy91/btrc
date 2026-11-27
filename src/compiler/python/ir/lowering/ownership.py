@@ -3115,15 +3115,14 @@ class OwnershipLowerer:
 
         return any(node.name in values for values in self._analyzed.enum_table.values())
 
-    @staticmethod
-    def reject_opaque_ordering(node, context: str, *, typed_declaration: bool = False) -> None:
+    def reject_opaque_ordering(self, node, context: str, *, typed_declaration: bool = False) -> None:
         """Reject an opaque C value that cannot be sequenced without guessing its type."""
         remedy = "cast it explicitly"
         if typed_declaration:
             remedy += " or provide a typed declaration"
-        raise CodegenError(
-            f"opaque C operand at {node.line}:{node.col} precedes an ordered sibling in {context}; {remedy}"
-        )
+        mapped = self._session.source_map.combined(node.line) if self._session.source_map and node.line else None
+        line = mapped[1] if mapped is not None else node.line
+        raise CodegenError(f"opaque C operand at {line}:{node.col} precedes an ordered sibling in {context}; {remedy}")
 
     def materialize_discarded_value(
         self,

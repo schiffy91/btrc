@@ -34,7 +34,7 @@ int main() {
 	/* An internal source pointer remains valid even when appending forces the
      * backing allocation to grow. */
 	Bytes overlapping = Bytes.fromString("1234567");
-	overlapping.appendRaw(overlapping.data + 1, 6);
+	overlapping.appendRaw(overlapping.rawPointer() + 1, 6);
 	assert(overlapping.length == 13);
 	assert(overlapping.toStringLossy() == "1234567234567");
 

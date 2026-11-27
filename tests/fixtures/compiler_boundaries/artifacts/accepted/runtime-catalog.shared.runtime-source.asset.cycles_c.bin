@@ -988,10 +988,12 @@ static inline int __btrc_arc_retain(void* object) {
     if (!object) return 0;
     size_t stripe = __btrc_arc_my_stripe();
     __btrc_arc_mutator_enter(stripe);
-    __btrc_arc_validate_unlocked(object);
+    __btrc_arc_obj_lock(object);
+    __btrc_arc_validate(object);
     __btrc_arc_header* header = __btrc_arc_header_of(object);
     const __btrc_arc_type* type = header->type;
     if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {
+        __btrc_arc_obj_unlock(object);
         __btrc_arc_mutator_leave(stripe);
         __btrc_arc_raise_unlocked(
             type, "cannot retain destroying managed object");
@@ -1004,7 +1006,8 @@ static inline int __btrc_arc_retain(void* object) {
             &header->live_witness, &witness, NULL,
             memory_order_relaxed, memory_order_relaxed);
     }
-    __btrc_arc_validate_unlocked(object);
+    __btrc_arc_validate(object);
+    __btrc_arc_obj_unlock(object);
     __btrc_arc_mutator_leave(stripe);
     return 0;
 }

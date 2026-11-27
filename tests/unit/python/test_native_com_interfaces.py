@@ -707,7 +707,7 @@ def rejected(source, native_compile):
             "Main.btrc",
             "import Library.Interop.COM.COMApartment;\n",
             "",
-            "COM resources require import Library.COM.COMApartment",
+            "COM resources require import Library.Interop.COM.COMApartment",
         ),
     ],
 )

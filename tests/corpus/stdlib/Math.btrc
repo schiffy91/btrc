@@ -1,5 +1,5 @@
 /* Test stdlib math: Math static methods */
-import Library.Core.Math.Math;
+import Library.Core.Math;
 
 #include <assert.h>
 

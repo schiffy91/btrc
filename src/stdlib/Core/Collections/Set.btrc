@@ -160,6 +160,23 @@ class Set<T> implements Iterable {
 
 	public bool isEmpty() { return self.len == 0; }
 
+	/* Longest circular run of occupied slots in the probe table. */
+	public int longestProbeRun() {
+		int longest = 0;
+		int run = 0;
+		for (int pass = 0; pass < 2; pass++) {
+			for (int i = 0; i < self.cap; i++) {
+				if (self.occupied[i]) {
+					run++;
+					if (run > longest) { longest = run; }
+				} else {
+					run = 0;
+				}
+			}
+		}
+		return longest > self.cap ? self.cap : longest;
+	}
+
 	public Set<T> unite(Set<T> other) {
 		Set<T> result = Set();
 		for (int i = 0; i < self.cap; i++) {

@@ -24,6 +24,7 @@ import os
 import shutil
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 
@@ -123,16 +124,15 @@ class LldbBootstrap:
 
         if self._platform_name != "darwin":
             return True
-        try:
+        with suppress(OSError, subprocess.TimeoutExpired):
             status = self._process_runner(
                 [self.DEVTOOLS_SECURITY, "-status"],
                 capture_output=True,
                 text=True,
                 timeout=self.PROBE_TIMEOUT_SECONDS,
             )
-        except OSError, subprocess.TimeoutExpired:
-            return False
-        return status.returncode == 0 and "currently enabled" in status.stdout.lower()
+            return status.returncode == 0 and "currently enabled" in status.stdout.lower()
+        return False
 
     def lldb_environment(self) -> dict[str, str]:
         """The adapter's environment without the build-SDK selectors (see the module docstring)."""
@@ -153,16 +153,15 @@ class LldbBootstrap:
         return environment
 
     def _can_run_adapter(self, python: str, environment: dict[str, str]) -> bool:
-        try:
+        with suppress(OSError, subprocess.TimeoutExpired):
             probe = self._process_runner(
                 [python, "-c", f"import lldb; import {self.ADAPTER_MODULE}.protocol.adapter"],
                 env=environment,
                 capture_output=True,
                 timeout=self.PROBE_TIMEOUT_SECONDS,
             )
-        except OSError, subprocess.TimeoutExpired:
-            return False
-        return probe.returncode == 0
+            return probe.returncode == 0
+        return False
 
     def _fail(self, message: str):
         self.error_stream.write(message)

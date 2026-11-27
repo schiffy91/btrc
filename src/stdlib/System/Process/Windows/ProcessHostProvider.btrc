@@ -296,4 +296,28 @@ class ProcessHostProvider {
 		if (program == null || invokedName == null || tail == null) {}
 		throw "Process.exec is unavailable on Windows";
 	}
+
+	class int openPipeFds(int* descriptors) {
+		if (descriptors != NULL) {
+			descriptors[0] = -1;
+			descriptors[1] = -1;
+		}
+		return -1;
+	}
+
+	class void closePipeFds(int* descriptors) {
+		if (descriptors != NULL) {
+			descriptors[0] = -1;
+			descriptors[1] = -1;
+		}
+	}
+
+	class int readCaptureChunk(int descriptor, Bytes buffer, int limit) {
+		if (descriptor < 0 || buffer == null || limit < 0) {}
+		return -1;
+	}
+
+	class void closeCaptureDescriptor(int descriptor) {
+		if (descriptor < 0) {}
+	}
 }

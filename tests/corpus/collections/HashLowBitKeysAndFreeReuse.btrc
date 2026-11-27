@@ -6,22 +6,6 @@
 
 #include <assert.h>
 
-int longestRun(bool* occupied, int cap) {
-	int longest = 0;
-	int run = 0;
-	for (int pass = 0; pass < 2; pass++) {
-		for (int i = 0; i < cap; i++) {
-			if (occupied[i]) {
-				run++;
-				if (run > longest) { longest = run; }
-			} else {
-				run = 0;
-			}
-		}
-	}
-	return longest > cap ? cap : longest;
-}
-
 int main() {
 	Map<int, int> map = {};
 	Set<int> set = Set();
@@ -36,8 +20,8 @@ int main() {
 		assert(set.contains(i * 64));
 		assert(!map.has(i * 64 + 1));
 	}
-	assert(longestRun(map.occupied, map.cap) < 16);
-	assert(longestRun(set.occupied, set.cap) < 16);
+	assert(map.longestProbeRun() < 16);
+	assert(set.longestProbeRun() < 16);
 
 	for (int i = 0; i < 64; i = i + 2) {
 		map.remove(i * 64);

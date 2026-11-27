@@ -304,9 +304,9 @@ class NativeFileState {
 }
 
 class NativeDirectoryState {
-	public DIR* directory;
+	public void* directory;
 
-	public NativeDirectoryState(DIR* directory) { self.directory = directory; }
+	public NativeDirectoryState(void* directory) { self.directory = directory; }
 
 	public bool isOpen() { return self.directory != null; }
 }
@@ -338,7 +338,7 @@ class NativeAdvisoryLockState {
 }
 
 class NativeDirCursor {
-	private DIR* handle;
+	private void* handle;
 	private string current;
 	private bool isOpenState;
 	private bool ioFailed;
@@ -599,7 +599,7 @@ class FileSystemHostProvider {
 			return NativeDirOpen.Err(FileSystemError.changed("validate opened directory", path));
 		}
 		errno = 0;
-		DIR* directory = fdopendir(descriptor);
+		void* directory = fdopendir(descriptor);
 		if (directory == null) {
 			int nativeCode = errno;
 			close(descriptor);
@@ -717,7 +717,7 @@ class FileSystemHostProvider {
 		if (!state.isOpen()) {
 			return FileSystemCloseResult.AlreadyClosed();
 		}
-		DIR* directory = state.directory;
+		void* directory = state.directory;
 		state.directory = null;
 		errno = 0;
 		if (closedir(directory) != 0) {
@@ -755,7 +755,7 @@ class FileSystemHostProvider {
 			close(descriptor);
 			return -1;
 		}
-		DIR* directory = fdopendir(descriptor);
+		void* directory = fdopendir(descriptor);
 		if (directory == null) {
 			close(descriptor);
 			return -1;

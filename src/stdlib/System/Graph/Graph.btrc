@@ -292,7 +292,7 @@ class GraphParser {
 		JSONValue value = object.get(key);
 		if (value.isNull()) { return result; }
 		if (!value.isArray()) { throw f"Graph field {key} must be an array of strings"; }
-		for (int i = 0; i < value.size(); i++) {
+		for (int i = 0; i < value.length; i++) {
 			JSONValue item = value.at(i);
 			if (!item.isString()) { throw f"Graph field {key} must be an array of strings"; }
 			result.push(item.asString());
@@ -350,7 +350,7 @@ class GraphParser {
 		graph.required = GraphParser.stringArray(document, "required");
 		JSONValue nodes = document.get("nodes");
 		if (!nodes.isNull() && !nodes.isArray()) { throw "Graph field nodes must be an array"; }
-		for (int i = 0; i < nodes.size(); i++) {
+		for (int i = 0; i < nodes.length; i++) {
 			graph.nodes.push(GraphParser.node(nodes.at(i)));
 		}
 		/* Validation failures are DATA errors (bad graph JSON), so throw a

@@ -1,6 +1,0 @@
-import Library.System.Terminal.Console;
-
-int main() {
-	Console.fatal("fatal-contract");
-	return 0;
-}

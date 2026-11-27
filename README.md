@@ -1,36 +1,63 @@
 # btrc
 
-**C, but better?**
+Write once and ship *truly native* apps on iOS, macOS, iPadOS, Windows, Android, Linux, and Web. Across every platform, your apps are fast, memory-safe (no garbage collector!), GPU-accelerated, and often very tiny (KB or MB). The compiler and its batteries-included standard library are open source, with syntax close enough to Java, C#, and TypeScript that both coding agents and human reviewers are immediately productive.
 
-It is possible to design a beautiful programming language with modern ergonomics and tools that doesn't sacrifice performance, readability, and interoperability?
+## Why another language?
 
-Sort of.
+Building cross-platform native software today means choosing which pain you want to live with. Ship a web stack? Your app is now a 150 MB executable that takes half a gig of RAM – just to draw a window. Go native? You split your codebase across Swift, Kotlin, C++, and JavaScript, forcing both humans and coding agents to juggle incompatible toolchains, manage different bugs across different platforms, and specialize per platform.
 
-btrc is a statically-typed language that transpiles to C. There is no garbage collector, no virtual machine, and no runtime: the output is strict C11 that you can read, debug, and link with any C11 toolchain, and you get all the following:
+Basically, every "write once, run anywhere" option carries a heavy catch. You just choose which you're OK with – browser bloat, tracing GC pauses in realtime graphics and audio, no GPU acceleration, complex borrow-checker friction on everyday code, or missing platforms. And these technical compromises aren't just inconveniences – they hit your product and business goals directly. Apps grow too large to download or update over cellular on Apple's App Store and Google's Play Store, they launch slowly, feel sluggish, and drain battery, hurting market penetration, retention, and overall user satisfaction; sometimes you don't even build for a platform because the investment and processes needed are non-trivial.
 
-- **C11.** Almost all C11 is valid btrc. You can intermingle the two languages in the same file without any special syntax or glue code. :)
-- **Classes, interfaces and generics.** Compile-time type safety for managed objects with monomorphized generics (i.e. type safety that costs nothing at runtime).
-- **Type inference.** `var count = 10;` just works and costs nothing at runtime because of btrc's compile-time typechecker.
-- **Real strings and collections**: UTF-8 strings, f-strings like `f"x={x}"`, and collections like `Vector<T>`, `Map<K,V>`, `Set<T>`, `List<T>`, `Array<T>`.
-- **Automatic reference counting** with a cycle collector, so that you don't have to worry about memory management. There's no VM or garbage collector, so ARC is suitable for high-performance applications. If ARC is not enough, `keep` and `release` allow you to step in and handle edge cases manually. And, if that's not enough, then don't use btrc's objects -- you can use raw C when and where you want.
-- **Exceptions**, with `try`/`catch`/`finally` that unwinds ARC correctly.
-- **Threads**: `spawn`, typed `Thread<T>`, `Mutex<T>`, background job queues.
-- **GPU acceleration**: Mark a function `@gpu` and btrc compiles it to a WGSL compute shader, automatically orchestrating WebGPU buffer uploads, dispatch, and readback—with a zero-dependency CPU fallback if no GPU is found.
-- **Native UI**: Real platform controls (AppKit on macOS, GTK4 on Linux, with eventual support on Windows, Android, and iOS) and a self-drawn declarative toolkit—with the ability to composite hardware-accelerated 3D WebGPU views directly alongside native widgets.
-- **Package management**: a `btrc.toml` manifest, a real lockfile, path and Git dependencies.
-- **A standard library**: Written in btrc: rich strings, collections (`Vector`, `Map`, `Set`), `JSON`, `TOML`, `HTTP`, audio, and OS abstraction—with a freestanding zero-libc mode for embedded targets.
-- **A module system**: `import` with strict, directed visibility, instead of header order and luck.
+### What a stack built today needs
 
-There's no free lunch, but it's cheap. What you give up is surprisingly low:
+- **Cross-platform (write once, deploy everywhere).** Maintaining parallel codebases across iOS, macOS, iPadOS, Windows, Android, Linux, and Web multiplies engineering cost, creates feature drift, and forces constant `#ifdef` workarounds.
+- **Open source.** Closed SDKs and proprietary runtimes hide bloat, platform bugs, and security flaws behind black boxes that neither your engineers nor your agents can audit or fix across platforms.
+- **Fast.** Interpreted runtimes, heavy abstraction layers, and stop-the-world garbage collection cause dropped frames, audio glitches, slow startups, and sluggish interfaces.
+- **Native.** Wrapping apps in an embedded browser or heavy VM blows past mobile cellular download limits, wastes memory and battery, and leaves software feeling foreign on every OS.
+- **GPU accelerated.** Modern graphics, media, and ML workloads belong on the GPU, yet writing and maintaining separate Metal, Vulkan, CUDA, and WebGPU codepaths plus hand-packed buffer layouts is slow and error-prone.
+- **Memory-safe.** Manual memory management lets leaks, buffer overflows, and use-after-free bugs slip into production, especially at the pace coding agents write code.
+- **Supply-chain safe.** Pulling in hundreds of transitive third-party packages for basic plumbing exposes every build to abandoned maintainers, silent regressions, and compromised updates.
+- **Package management.** Ad-hoc build scripts, system library mismatches, and fragile vendoring waste hours trying to reproduce a build across developer machines and CI.
+- **In-distribution for agents.** Exotic syntax and heavy type-system gymnastics burn agent retries and context, making models fight the compiler instead of solving product problems.
+- **Easy for humans to review.** When agents write most of the code, humans still own correctness and architecture; cryptic macros, lifetime puzzles, and dense boilerplate turn review into rubber-stamping.
+- **Batteries included.** Hunting down and stitching together third-party libraries for HTTP, TLS, crypto, compression, JSON, audio, images, and UI introduces bloat, version conflicts, and security gaps before you write line one of your app.
+- **Extensible with plugins.** Letting users script or extend an app usually forces you to embed a second language (like Lua or JavaScript) and maintain a parallel API bridge, or expose host memory through native shared-library plugins.
+- **Reuse existing libraries and code.** Teams cannot rewrite decades of proprietary and battle-tested native libraries (C, C++, Objective-C, Java, COM) from scratch just to adopt a newer language.
 
-- **A few bytes and CPU cycles for managed objects.** Managed objects carry an ARC header (48 bytes to support cycle collection and safe unwinding). But you only pay for what you use: btrc primitives and C structs and raw pointers carry zero extra bytes and zero runtime overhead.
-- **Total memory safety guarantees.** While there is no Rust-style borrow checker, the compiler enforces managed lifetimes and ARC prevents most leaks, but raw pointers and free remain C-like. You can still shoot yourself in the foot. But the code is also readable by just about anyone including those who have never seen btrc -- so there's that.
-- **A bit of binary size.** Generics are fully monomorphized for maximum speed, which trades binary footprint for zero runtime dispatch cost (the same tradeoff as C++ templates or Rust generics).
-- **A bit of compile time.** Not only do those generics take a bit of time to compile, but you're adding a transpiler to the mix before the C compiler.
+## btrc is a sin eater
 
-Corporate battle-testing. It's an ambitious personal project with known gaps and bugs—not a 10-year-old production standard.
+No existing language checks all of these boxes because solving all of them together is a massive undertaking with no clear financial reward. With the help of coding agents, however, a passionate team can pull this off.
 
-And no – it's not actually better than C, but I like the name, which I ripped off from [btrfs](https://en.wikipedia.org/wiki/Btrfs).
+Instead of forcing every application team to absorb those sins into its own codebase (`#ifdef` forests, duplicated platform stacks, bloated browser shells, brittle FFI bridges, and sprawling lockfiles), btrc acts as a [sin eater](https://en.wikipedia.org/wiki/Sin-eater). The language, compiler, and standard library take on that pain for you, and manual overrides let you choose exactly which sins you want to keep around.
+
+| Capability | btrc | Rust | Swift | TypeScript / Electron | Go | C / C++ | Zig |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Fast, tiny native binaries (KB/MB), no GC pauses | Yes | Yes | Yes | No | No (GC) | Yes | Yes |
+| Memory-safe by default, manual override when needed | Yes | Borrow checker | Yes | Yes (GC) | Yes (GC) | No | No |
+| Links existing native libraries (C, C++, ObjC, Java, COM) | Yes | FFI / `unsafe` | Interop layer | Native glue | `cgo` overhead | Partial | C native / partial |
+| Unified CPU + GPU shaders (Metal, Vulkan, CUDA, WebGPU) | Yes | External crates | Metal only | No | No | No | No |
+| Native UI + batteries-included stdlib (all 7 platforms) | Yes | No | Apple-first | Webview only | Partial | No | No |
+| In-distribution syntax for agents & fast human review | Yes | Steep | Moderate | Yes | Yes | Rough | Moderate |
+| Built-in sandboxed plugins in the same language | Yes | No | No | Partial | No | No | No |
+| Open-source compiler, stdlib, and native package manager | Yes | Yes | Yes | External npm | Yes | Partial | Yes |
+
+## How it works
+
+btrc is a self-hosted six-stage compiler (Lexer, Parser, Analyzer, IR Generator, Optimizer, and Emitters) driven by formal grammar and AST specifications. Every language feature is lowered in IR before reaching the backend emitters:
+
+- **Strict C11 and WebAssembly output.** For CPU code, btrc emits clean, warning-free C11 across parallel module units compiled by Clang, GCC, MSVC, or Emscripten (`wasm32-web`). You get decades of native codegen optimization, standard debuggers, and sanitizers (ASan, UBSan, TSan) with zero runtime VM overhead.
+- **Memory management without a GC.** Classes use automatic reference counting with a cycle collector, avoiding stop-the-world pauses. The optimizer eliminates most refcount traffic statically through borrowed parameter inference, retain/release elision, escape-analysis stack promotion, and non-atomic thread-local counts. Value `struct`s carry zero header overhead, `@realtime` verifies zero allocations at compile time, and raw pointers remain available when you opt in.
+- **First-class GPU shaders.** Mark functions `@gpu compute`, `@gpu vertex`, or `@gpu pixel` using plain value `struct`s and regular pure btrc helpers. The compiler verifies GPU legality and CPU/GPU struct byte layouts at compile time, then emits native **Metal (MSL)** on Apple, **Vulkan (SPIR-V)** on Linux, Windows, and Android, **CUDA (PTX + cuBLAS)** on NVIDIA, and **WebGPU (WGSL)** on Web.
+- **Native OS integration and zero-copy interop.** The 11-domain standard library is written in btrc and binds directly to each OS (`UI.Native` maps to AppKit, UIKit, Wayland, Win32, Android Views, and real browser DOM; `UI.Canvas` renders directly to native GPU surfaces). Existing C, C++, Objective-C, Java, COM, and DBus libraries link through `btrc.toml`, and `Library.Scripting` embeds a virtualized bytecode VM with JSON-configured permissions for safe user plugins in the same language.
+
+## There is no free lunch
+
+btrc solves all those problems – but at what cost? We think the costs are low given the benefits, and, if you disagree, feel free to contribute PRs to improve the language and its ecosystem (or just use something else!)
+
+- Heap class instances carry a 48-byte ARC header and refcounting overhead. Compile-time ARC elision removes most of the refcount CPU work, and escape analysis can stack-allocate short-lived objects; for objects that do live on the heap, that 48-byte header remains. In extreme scenarios with millions of discrete entities, use `struct`s instead of classes. Even with 1 million heap objects, +48 MB is still less than the RAM cost of Electron.
+- Monomorphized generics trade off binary size for zero runtime dispatch overhead. Each unique generic instantiation adds bytes, though in practice this adds very little space.
+- Transpiling to C11 adds a front-end compilation step before Clang, GCC, or any other C11 compiler builds the native binary (offset by cached parallel module-unit builds).
+- Young and maturing ecosystem, with a benevolent ruler who makes changes based on taste, opinions, and real usage of the language.
 
 ## What it looks like
 

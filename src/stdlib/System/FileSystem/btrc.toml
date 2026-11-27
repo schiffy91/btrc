@@ -60,7 +60,6 @@ header = "Unix/PosixFileSystem.h"
 language = "c"
 standard = "c11"
 symbols = [
-	"DIR",
 	"btrcPosixSearchAccessFlag",
 	"btrcPosixSnapshotFromStat",
 	"btrcPosixStatPair",

@@ -103,7 +103,7 @@ HOSTED_SHADOW_SOURCE = """
     import Library.Core.Collections.Vector;
 
     size_t strlen(string value, int marker = 40) {
-        return (size_t)(value.length() + marker);
+        return (size_t)(value.length + marker);
     }
 
     void* memcpy(
@@ -127,7 +127,7 @@ HOSTED_SHADOW_SOURCE = """
         parts.push("b");
         string joined = parts.join("-");
         size_t sourceLength = strlen("abc");
-        bool valid = bytes.len == 3
+        bool valid = bytes.length == 3
             && joined == "a-b"
             && sourceLength == (size_t)43;
         delete bytes;
@@ -207,7 +207,7 @@ SOURCE_VALUE_HOSTED_SPELLING = """
     #include <string.h>
 
     size_t strlen(string value) {
-        return value.length();
+        return (size_t)value.length;
     }
 
     int main() {
@@ -222,10 +222,12 @@ def _custom_stdlib_root(tmp_path: Path, probe: str, user_path: Path) -> Path:
     language = root / "language"
     stdlib = root / "stdlib"
     language.mkdir(parents=True)
-    stdlib.mkdir()
     shutil.copy2(REPO / "src/language/grammar.ebnf", language / "grammar.ebnf")
-    for source in (REPO / "src/stdlib").glob("*.btrc"):
-        shutil.copy2(source, stdlib / source.name)
+    shutil.copytree(REPO / "src/stdlib/Core", stdlib / "Core")
+    (stdlib / "btrc.toml").write_text(
+        'manifest-version = 1\n\n[package]\nname = "btrc_stdlib_runtime"\nexports = ["HostedValueProbe"]\n\n[dependencies]\nCore = { path = "Core" }\n',
+        encoding="utf-8",
+    )
     (stdlib / "HostedValueProbe.btrc").write_text(f"import {json.dumps(str(user_path))};\n{probe}")
     return root
 
