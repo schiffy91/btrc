@@ -364,6 +364,58 @@ MANIFEST_STDLIB_PATH_REWRITES: tuple[tuple[str, str], ...] = (
     ("src/stdlib/Java", "src/stdlib/Interop/Java"),
 )
 
+# docs/design/gpu-native.md section 2.11: bare `@gpu` kernels become `@gpu compute` entry points.
+GPU_STAGE_WORDS: frozenset[str] = frozenset({"compute", "vertex", "pixel"})
+GPU_ELEMENT_PARAMETER = "element"
+GPU_RESULT_PARAMETER = "result"
+GPU_INDEX_INTRINSIC = "gpu_id"
+GPU_ARRAY_ELEMENT_TOKENS: frozenset[TokenKind] = frozenset({TokenKind.INT, TokenKind.FLOAT})
+GPU_SCALAR_TYPE_TOKENS: frozenset[TokenKind] = frozenset(
+    {
+        TokenKind.IDENT,
+        TokenKind.BOOL,
+        TokenKind.CHAR,
+        TokenKind.SHORT,
+        TokenKind.INT,
+        TokenKind.LONG,
+        TokenKind.FLOAT,
+        TokenKind.DOUBLE,
+        TokenKind.SIGNED,
+        TokenKind.UNSIGNED,
+    }
+)
+
+MEMBER_ACCESS_TOKENS: frozenset[TokenKind] = frozenset({TokenKind.DOT, TokenKind.QUESTION_DOT, TokenKind.ARROW})
+
+# Tokens a declarator's name follows, as in `float[] f(` or `Vector<int> f(`.
+# A call's name follows an operator, a delimiter or a statement keyword.
+DECLARATOR_PREFIX_TOKENS: frozenset[TokenKind] = frozenset(
+    {
+        TokenKind.IDENT,
+        TokenKind.RBRACKET,
+        TokenKind.GT,
+        TokenKind.GT_GT,
+        TokenKind.QUESTION,
+        TokenKind.VOID,
+        TokenKind.BOOL,
+        TokenKind.CHAR,
+        TokenKind.SHORT,
+        TokenKind.INT,
+        TokenKind.LONG,
+        TokenKind.FLOAT,
+        TokenKind.DOUBLE,
+        TokenKind.SIGNED,
+        TokenKind.UNSIGNED,
+        TokenKind.STRING,
+    }
+)
+
+# Tokens a statement directly inside a block follows. After anything else
+# (`if (c)`, `else`, `do`) the statement is an unbraced body.
+BLOCK_STATEMENT_PREFIX_TOKENS: frozenset[TokenKind] = frozenset(
+    {TokenKind.SEMICOLON, TokenKind.LBRACE, TokenKind.RBRACE, TokenKind.COLON}
+)
+
 _OCTAL_LITERAL_PATTERN = re.compile(r"^0([0-7]{2,})([uUlL]*)$")
 _MANIFEST_DEP_KEY_PATTERN = re.compile(r"^(\s*)([A-Za-z0-9_.-]+)(\s*=\s*)(.+)$")
 
@@ -1636,6 +1688,365 @@ class ExpressionMigrator:
         return accepted
 
 
+@dataclass(frozen=True, slots=True)
+class GpuKernelParameter:
+    """One parameter of a bare `@gpu` kernel; `array_close` is the `]` of `T[] name`."""
+
+    name: str
+    type_start: int
+    array_close: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class GpuKernel:
+    """The token extent of one bare `@gpu` kernel declaration."""
+
+    at_index: int
+    return_start: int
+    return_end: int
+    return_element: str | None
+    name_index: int
+    open_paren: int
+    close_paren: int
+    body_open: int
+    body_close: int
+    parameters: tuple[GpuKernelParameter, ...]
+
+
+class GpuKernelMigrator:
+    """Port bare `@gpu` kernels to `@gpu compute` entry points.
+
+    The three mechanical rows of docs/design/gpu-native.md section 2.11 are
+    rewritten: the kernel takes `ElementIndex element` first, an array
+    parameter becomes a `ReadBuffer` or, when the body writes it, a
+    `ReadWriteBuffer`, an array return becomes a trailing `result` buffer
+    that each `return expr;` stores into, and `gpu_id()` becomes
+    `element.index`. The fourth row, a call that dispatched the kernel
+    implicitly, needs a decision about buffer reuse and is reported.
+    """
+
+    @classmethod
+    def plan_edits(
+        cls,
+        spans: list[TokenSpan],
+        source: str,
+        filename: str,
+    ) -> tuple[list[TextEdit], list[MigrationDiagnostic]]:
+        edits: list[TextEdit] = []
+        reports: list[MigrationDiagnostic] = []
+        declared: dict[str, int] = {}
+        bodies: list[tuple[int, int]] = []
+
+        for index, span in enumerate(spans):
+            if span.token.type is not TokenKind.AT_GPU:
+                continue
+            stage = spans[index + 1].token
+            if stage.type is TokenKind.IDENT and stage.value in GPU_STAGE_WORDS:
+                name_index = cls._entry_name_index(spans, index + 2) if stage.value == "compute" else None
+                if name_index is not None:
+                    declared.setdefault(spans[name_index].token.value, name_index)
+                continue
+            kernel = cls._parse_kernel(spans, index)
+            if isinstance(kernel, str):
+                name_index = cls._entry_name_index(spans, index + 1)
+                if name_index is not None:
+                    declared.setdefault(spans[name_index].token.value, name_index)
+                    close = cls._body_close(spans, name_index + 1)
+                    if close is not None:
+                        bodies.append((index, close))
+                subject = f"`@gpu` kernel `{spans[name_index].token.value}`" if name_index is not None else "`@gpu`"
+                reports.append(
+                    cls._report(filename, span.token, "BTRC-MIG008", f"{subject} needs a hand port ({kernel})")
+                )
+                continue
+            declared.setdefault(spans[kernel.name_index].token.value, kernel.name_index)
+            bodies.append((kernel.at_index, kernel.body_close))
+            collision = cls._name_collision(spans, kernel)
+            if collision is not None:
+                name = spans[kernel.name_index].token.value
+                reports.append(
+                    cls._report(
+                        filename,
+                        span.token,
+                        "BTRC-MIG008",
+                        f"`@gpu` kernel `{name}` needs a hand port (it already uses the name `{collision}`)",
+                    )
+                )
+                continue
+            edits.extend(cls._kernel_edits(spans, source, kernel))
+
+        for index, span in enumerate(spans[:-1]):
+            tok = span.token
+            if tok.type is not TokenKind.IDENT or spans[index + 1].token.type is not TokenKind.LPAREN:
+                continue
+            previous = spans[index - 1].token.type if index > 0 else None
+            if previous in MEMBER_ACCESS_TOKENS:
+                continue
+            if tok.value == GPU_INDEX_INTRINSIC:
+                if not any(start < index < close for start, close in bodies):
+                    reports.append(
+                        cls._report(
+                            filename,
+                            tok,
+                            "BTRC-MIG008",
+                            "`gpu_id()` outside an `@gpu` kernel needs a hand port "
+                            "(pass the kernel's `element.index` to this code)",
+                        )
+                    )
+            elif tok.value in declared and index != declared[tok.value] and previous not in DECLARATOR_PREFIX_TOKENS:
+                reports.append(
+                    cls._report(
+                        filename,
+                        tok,
+                        "BTRC-MIG007",
+                        f"implicit dispatch of `@gpu` kernel `{tok.value}` needs a hand port "
+                        f"(create `new GPUBuffer<T>(device, count)` objects, `write` the inputs, "
+                        f"`batch.dispatch({tok.value}, count, ...)`, `batch.submitAndWait()`, then `result.toArray()`)",
+                    )
+                )
+        reports.sort(key=lambda report: (report.line, report.col))
+        return edits, reports
+
+    @staticmethod
+    def _report(filename: str, token: Token, code: str, message: str) -> MigrationDiagnostic:
+        return MigrationDiagnostic(
+            path=filename,
+            line=token.line,
+            col=token.col,
+            severity="warning",
+            code=code,
+            message=message,
+        )
+
+    @staticmethod
+    def _entry_name_index(spans: list[TokenSpan], start: int) -> int | None:
+        """The name of the function declared from `start`: the first identifier a `(` follows."""
+        index = start
+        if (
+            index + 2 < len(spans)
+            and spans[index].token.type is TokenKind.LPAREN
+            and spans[index + 1].token.value == "workgroup"
+            and spans[index + 2].token.type is TokenKind.EQ
+        ):
+            close = ExpressionMigrator._find_matching_close(spans, index, TokenKind.LPAREN, TokenKind.RPAREN)
+            if close is None:
+                return None
+            index = close + 1
+        while index + 1 < len(spans):
+            kind = spans[index].token.type
+            if kind in {TokenKind.LBRACE, TokenKind.RBRACE, TokenKind.SEMICOLON, TokenKind.EOF}:
+                return None
+            if kind is TokenKind.IDENT and spans[index + 1].token.type is TokenKind.LPAREN:
+                return index
+            index += 1
+        return None
+
+    @staticmethod
+    def _body_close(spans: list[TokenSpan], open_paren: int) -> int | None:
+        close_paren = ExpressionMigrator._find_matching_close(spans, open_paren, TokenKind.LPAREN, TokenKind.RPAREN)
+        if close_paren is None or spans[close_paren + 1].token.type is not TokenKind.LBRACE:
+            return None
+        return ExpressionMigrator._find_matching_close(spans, close_paren + 1, TokenKind.LBRACE, TokenKind.RBRACE)
+
+    @classmethod
+    def _parse_kernel(cls, spans: list[TokenSpan], at_index: int) -> GpuKernel | str:
+        """The kernel declared at a bare `@gpu`, or why its shape is not a mechanical port."""
+        pos = at_index + 1
+        return_start = pos
+        return_element: str | None = None
+        if spans[pos].token.type is TokenKind.VOID:
+            pos += 1
+        elif (
+            pos + 2 < len(spans)
+            and spans[pos].token.type in GPU_ARRAY_ELEMENT_TOKENS
+            and spans[pos + 1].token.type is TokenKind.LBRACKET
+            and spans[pos + 2].token.type is TokenKind.RBRACKET
+        ):
+            return_element = spans[pos].token.value
+            pos += 3
+        else:
+            return "its return type is not `void`, `int[]` or `float[]`"
+        return_end = pos - 1
+        if (
+            pos + 1 >= len(spans)
+            or spans[pos].token.type is not TokenKind.IDENT
+            or spans[pos + 1].token.type is not TokenKind.LPAREN
+        ):
+            return "its declaration is not `type name(parameters)`"
+        open_paren = pos + 1
+        close_paren = ExpressionMigrator._find_matching_close(spans, open_paren, TokenKind.LPAREN, TokenKind.RPAREN)
+        if close_paren is None:
+            return "its parameter list is not closed"
+        body_close = cls._body_close(spans, open_paren)
+        if body_close is None:
+            return "it has no body"
+        parameters = cls._parse_parameters(spans, open_paren, close_paren)
+        if isinstance(parameters, str):
+            return parameters
+        return GpuKernel(
+            at_index=at_index,
+            return_start=return_start,
+            return_end=return_end,
+            return_element=return_element,
+            name_index=pos,
+            open_paren=open_paren,
+            close_paren=close_paren,
+            body_open=close_paren + 1,
+            body_close=body_close,
+            parameters=parameters,
+        )
+
+    @staticmethod
+    def _parse_parameters(
+        spans: list[TokenSpan], open_paren: int, close_paren: int
+    ) -> tuple[GpuKernelParameter, ...] | str:
+        parameters: list[GpuKernelParameter] = []
+        start = open_paren + 1
+        while start < close_paren:
+            end = start
+            while end < close_paren and spans[end].token.type is not TokenKind.COMMA:
+                end += 1
+            name = spans[end - 1].token
+            kinds = [spans[index].token.type for index in range(start, end - 1)]
+            if TokenKind.EQ in kinds:
+                return "a parameter has a default value"
+            if name.type is not TokenKind.IDENT or not kinds:
+                return "a parameter is not `type name` or `type[] name`"
+            array_close: int | None = None
+            if kinds[-2:] == [TokenKind.LBRACKET, TokenKind.RBRACKET]:
+                array_close = end - 2
+                kinds = kinds[:-2]
+                if len(kinds) != 1 or kinds[0] not in GPU_ARRAY_ELEMENT_TOKENS:
+                    return f"array parameter `{name.value}` is not `int[]` or `float[]`"
+            elif any(kind not in GPU_SCALAR_TYPE_TOKENS for kind in kinds):
+                return f"parameter `{name.value}` is not `type name` or `type[] name`"
+            parameters.append(GpuKernelParameter(name.value, start, array_close))
+            start = end + 1
+        return tuple(parameters)
+
+    @staticmethod
+    def _name_collision(spans: list[TokenSpan], kernel: GpuKernel) -> str | None:
+        """The parameter name the port adds that the kernel already uses, if any."""
+        added = {GPU_ELEMENT_PARAMETER}
+        if kernel.return_element is not None:
+            added.add(GPU_RESULT_PARAMETER)
+        for index in range(kernel.at_index, kernel.body_close):
+            tok = spans[index].token
+            if (
+                tok.type is TokenKind.IDENT
+                and tok.value in added
+                and spans[index - 1].token.type not in MEMBER_ACCESS_TOKENS
+            ):
+                return tok.value
+        return None
+
+    @classmethod
+    def _kernel_edits(cls, spans: list[TokenSpan], source: str, kernel: GpuKernel) -> list[TextEdit]:
+        at = spans[kernel.at_index]
+        edits = [TextEdit(at.end, at.end, " compute")]
+        if kernel.return_element is not None:
+            edits.append(TextEdit(spans[kernel.return_start].start, spans[kernel.return_end].end, "void"))
+
+        written = cls._written_arrays(spans, kernel)
+        leading = f"ElementIndex {GPU_ELEMENT_PARAMETER}"
+        trailing = ""
+        if kernel.return_element is not None:
+            trailing = f", ReadWriteBuffer<{kernel.return_element}> {GPU_RESULT_PARAMETER}"
+        open_end = spans[kernel.open_paren].end
+        close_start = spans[kernel.close_paren].start
+        if not kernel.parameters:
+            edits.append(TextEdit(open_end, close_start, leading + trailing))
+        else:
+            edits.append(TextEdit(open_end, open_end, leading + ", "))
+            if trailing:
+                edits.append(TextEdit(close_start, close_start, trailing))
+        for parameter in kernel.parameters:
+            if parameter.array_close is None:
+                continue
+            buffer = "ReadWriteBuffer" if parameter.name in written else "ReadBuffer"
+            element = spans[parameter.type_start].token.value
+            edits.append(
+                TextEdit(
+                    spans[parameter.type_start].start,
+                    spans[parameter.array_close].end,
+                    f"{buffer}<{element}>",
+                )
+            )
+
+        for index in range(kernel.body_open + 1, kernel.body_close):
+            tok = spans[index].token
+            if (
+                tok.type is TokenKind.IDENT
+                and tok.value == GPU_INDEX_INTRINSIC
+                and spans[index + 1].token.type is TokenKind.LPAREN
+                and spans[index + 2].token.type is TokenKind.RPAREN
+                and spans[index - 1].token.type not in MEMBER_ACCESS_TOKENS
+            ):
+                edits.append(TextEdit(spans[index].start, spans[index + 2].end, f"{GPU_ELEMENT_PARAMETER}.index"))
+            elif tok.type is TokenKind.RETURN and kernel.return_element is not None:
+                edits.extend(cls._return_edits(spans, source, index, kernel.body_close))
+        return edits
+
+    @staticmethod
+    def _written_arrays(spans: list[TokenSpan], kernel: GpuKernel) -> set[str]:
+        """Array parameters the body stores into, or uses in a way this pass cannot read."""
+        arrays = {parameter.name for parameter in kernel.parameters if parameter.array_close is not None}
+        written: set[str] = set()
+        for index in range(kernel.body_open + 1, kernel.body_close):
+            tok = spans[index].token
+            if tok.type is not TokenKind.IDENT or tok.value not in arrays:
+                continue
+            if spans[index - 1].token.type in MEMBER_ACCESS_TOKENS:
+                continue
+            following = spans[index + 1].token.type
+            if following in MEMBER_ACCESS_TOKENS:
+                continue
+            if following is not TokenKind.LBRACKET:
+                written.add(tok.value)
+                continue
+            close = ExpressionMigrator._find_matching_close(spans, index + 1, TokenKind.LBRACKET, TokenKind.RBRACKET)
+            if close is None or close >= kernel.body_close:
+                written.add(tok.value)
+                continue
+            after = spans[close + 1].token.type
+            if (
+                after in ASSIGNMENT_TOKENS
+                or after in MEMBER_ACCESS_TOKENS
+                or after is TokenKind.LBRACKET
+                or spans[index - 1].token.type in {TokenKind.PLUS_PLUS, TokenKind.MINUS_MINUS, TokenKind.AMP}
+            ):
+                written.add(tok.value)
+        return written
+
+    @staticmethod
+    def _return_edits(spans: list[TokenSpan], source: str, return_index: int, body_close: int) -> list[TextEdit]:
+        """`return expr;` stores `expr` into the result buffer, then returns."""
+        if spans[return_index + 1].token.type is TokenKind.SEMICOLON:
+            return []
+        depth = 0
+        end = return_index + 1
+        while end < body_close:
+            kind = spans[end].token.type
+            if kind in {TokenKind.LPAREN, TokenKind.LBRACKET, TokenKind.LBRACE}:
+                depth += 1
+            elif kind in {TokenKind.RPAREN, TokenKind.RBRACKET, TokenKind.RBRACE}:
+                depth -= 1
+            elif kind is TokenKind.SEMICOLON and depth == 0:
+                break
+            end += 1
+        else:
+            return []
+        keyword = spans[return_index]
+        braced = spans[return_index - 1].token.type not in BLOCK_STATEMENT_PREFIX_TOKENS
+        store = f"{GPU_RESULT_PARAMETER}[{GPU_ELEMENT_PARAMETER}.index] ="
+        if not source[keyword.end : keyword.end + 1].isspace():
+            store += " "
+        return [
+            TextEdit(keyword.start, keyword.end, ("{ " if braced else "") + store),
+            TextEdit(spans[end].end, spans[end].end, " return;" + (" }" if braced else "")),
+        ]
+
+
 class ManifestMigrator:
     """Update `btrc.toml` dependency paths and flag/remove retired stdlib packages."""
 
@@ -1821,6 +2232,26 @@ class BtrcMigrator:
         added_filesystem_usage = False
         all_diagnostics: list[MigrationDiagnostic] = []
         all_unmigrated: list[MigrationDiagnostic] = []
+
+        # Bare `@gpu` kernels are ported first, so their reports carry the positions of the file as written.
+        try:
+            spans = self._tokenizer.tokenize_with_spans(current, filename)
+        except LexerError as error:
+            result.diagnostics.append(
+                MigrationDiagnostic(
+                    path=filename,
+                    line=error.line,
+                    col=error.col,
+                    severity="error",
+                    code="BTRC-MIG000",
+                    message=str(error),
+                )
+            )
+            return result
+        gpu_edits, gpu_reports = GpuKernelMigrator.plan_edits(spans, current, filename)
+        all_diagnostics.extend(gpu_reports)
+        all_unmigrated.extend(gpu_reports)
+        current = self._apply_edits(current, gpu_edits)
 
         # Fixed-point passes resolve nested rewrites (e.g. a.get(b.len()).equals(c)) idempotently.
         for pass_index in range(5):

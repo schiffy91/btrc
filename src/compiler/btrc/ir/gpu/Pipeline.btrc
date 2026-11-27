@@ -826,7 +826,7 @@ class GpuPipeline {
 		int declarationIndex = 0;
 		while (declarationIndex < program.declarations().length) {
 			Node declaration = program.declarations().get(declarationIndex);
-			if (declaration.kind == NK_FUNCTION_DECL && declaration.isGpu) {
+			if (declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null) {
 				if (self.kernels.has(declaration.name)) {
 					self.reject(declaration, "duplicate @gpu kernel '" + declaration.name + "'");
 				}

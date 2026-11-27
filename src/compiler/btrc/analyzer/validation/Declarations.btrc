@@ -105,7 +105,7 @@ class DeclarationValidator {
 	}
 
 	public bool hostedDeclarationModifiersValid(Node declaration) {
-		if (declaration.returnType.isStatic || declaration.returnType.isVolatile || declaration.isGpu || declaration.keepReturn) {
+		if (declaration.returnType.isStatic || declaration.returnType.isVolatile || declaration.gpu != null || declaration.keepReturn) {
 			return false;
 		}
 		int index = 0;
@@ -208,7 +208,7 @@ class DeclarationValidator {
 	}
 
 	public void validateArrayReturn(Node callable, string label) {
-		if (callable.returnType != null && callable.returnType.isArray && !callable.isGpu) {
+		if (callable.returnType != null && callable.returnType.isArray && callable.gpu == null) {
 			TypeValidator.fail(label + " cannot return an array outside @gpu", callable);
 		}
 	}
@@ -230,7 +230,7 @@ class DeclarationValidator {
 			if (argv != null && argv.isArray) { argvDepth = argvDepth + 1; }
 			paramsValid = argc != null && argv != null && argc.base == "int" && argc.pointerDepth == 0 && !argc.isArray && argc.genericArgs().length == 0 && argv.base == "char" && argvDepth == 2 && argv.genericArgs().length == 0;
 		}
-		if (!resultValid || !paramsValid || functionDecl.isGpu) {
+		if (!resultValid || !paramsValid || functionDecl.gpu != null) {
 			TypeValidator.fail("main must be 'int main()', 'int main(int, char**)', 'int main(Vector<string>)', 'void main()', or 'void main(Vector<string>)'", functionDecl);
 		}
 	}
@@ -246,7 +246,7 @@ class DeclarationValidator {
 		if (method.isAbstract) {
 			TypeValidator.fail(label + " cannot be abstract", method);
 		}
-		if (method.isGpu) {
+		if (method.gpu != null) {
 			TypeValidator.fail(label + " cannot be @gpu", method);
 		}
 		if (method.keepReturn) {
@@ -809,7 +809,7 @@ class DeclarationValidator {
 	public void validateCallableBody(Node callable, Node? classDeclaration) {
 		if (classDeclaration == null) {
 			self.validateHostedBodylessDeclaration(callable);
-		} else if (callable.isGpu && !callable.isConstructor) {
+		} else if (callable.gpu != null && !callable.isConstructor) {
 			TypeValidator.fail("@gpu is only supported on top-level functions; methods have no WGSL dispatch lowering", callable);
 		}
 		Map<string, bool> signaturePreviousParams = self.types.cloneFlags(self.state.typeParams);
@@ -894,7 +894,7 @@ class DeclarationValidator {
 		self.controlFlow.flow.returnTarget = self.state.returnType;
 		self.state.loopDepth = 0;
 		self.state.breakDepth = 0;
-		self.state.gpuCallable = callable.isGpu;
+		self.state.gpuCallable = callable.gpu != null;
 		Map<string, bool> parameterNames = self.names.parameterNames(callable.params(), "callable '" + self.state.owner + "'", callable);
 		self.state.callable = callable;
 		self.state.parameterNames = self.types.cloneFlags(parameterNames);
@@ -917,7 +917,7 @@ class DeclarationValidator {
 			self.controlFlow.validateCallableBlock(callable.bodyNode, vars);
 			self.expressions.endBodyMemo(ownsMemo);
 		}
-		if (callable.isGpu && classDeclaration == null && self.state.analyzed.bodyReached(callable.bodyNode)) {
+		if (callable.gpu != null && classDeclaration == null && self.state.analyzed.bodyReached(callable.bodyNode)) {
 			self.kernels.validate(callable, kernelVars);
 		}
 		bool nonVoid = self.state.returnType != null && !TypeValidator.scalarVoid(self.state.returnType);

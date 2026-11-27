@@ -218,7 +218,7 @@ class DeclarationLowerer {
 		if (d.kind == NK_CLASS_DECL) {
 			if (d.genericParams().length == 0) { self.emitClassDecl(d, m); }
 		} else if (d.kind == NK_FUNCTION_DECL) {
-			if (d.isGpu) {
+			if (d.gpu != null) {
 				self.functions.emitGpuCpuFallback(d, m);
 				return;
 			}
@@ -1711,7 +1711,7 @@ class DeclarationLowerer {
 				}
 			} else if (d.kind == NK_ENUM_DECL && d.name != "") {
 				self.appendEnumToStringForwardDecl(d, functionDeclarations);
-			} else if (d.kind == NK_FUNCTION_DECL && !d.isGpu && d.bodyNode != null && d.name != "main") {
+			} else if (d.kind == NK_FUNCTION_DECL && d.gpu == null && d.bodyNode != null && d.name != "main") {
 				string ret = self.cTypes.lower(d.returnType);
 				IRFunctionDecl functionDeclaration = IRFunctionDecl(self.semanticDeclarations.sourceFunctionSymbol(d.name), ret, d.returnType != null && d.returnType.isStatic);
 				int parameter = 0;

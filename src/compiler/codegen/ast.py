@@ -340,6 +340,7 @@ class BtrcAstRenderer:
             "fields",
             "declarations",
             "members",
+            "workgroup",
         }
     )
 
@@ -404,8 +405,12 @@ class BtrcAstRenderer:
             result.append(character.upper())
         return "".join(result)
 
+    # The fat node's own tag. An ASDL field of this name takes the keyword
+    # escape, so GpuStage.kind is `kind_` beside the node's `int kind`.
+    _TAG_FIELD: ClassVar[str] = "kind"
+
     def _safe_name(self, name: str) -> str:
-        return f"{name}_" if name in self._keywords else name
+        return f"{name}_" if name in self._keywords or name == self._TAG_FIELD else name
 
     @staticmethod
     def _to_camel(name: str) -> str:

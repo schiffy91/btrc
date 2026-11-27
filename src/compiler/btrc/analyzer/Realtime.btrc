@@ -409,7 +409,7 @@ class RealtimeAnalyzer {
 		if (declaration.kind == NK_METHOD_DECL && declaration.isConstructor) {
 			self.effect(callable, "allocation", "constructor entry", declaration);
 		}
-		if (declaration.isGpu) {
+		if (declaration.gpu != null) {
 			self.effect(callable, "runtime", "GPU dispatch", declaration);
 		}
 		if (declaration.kind != NK_PROPERTY_DECL && callable.body == null) {

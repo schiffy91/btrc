@@ -1937,9 +1937,9 @@ class StatementAnalyzer:
         )
         self.session.current_callable = method
         prev_gpu = self.session.in_gpu_function
-        self.session.in_gpu_function = method.is_gpu
+        self.session.in_gpu_function = method.gpu is not None
         prev_return_type = self.session.current_return_type
-        if method.is_gpu:
+        if method.gpu is not None:
             self.session.error(
                 "@gpu is only supported on top-level functions; methods have no WGSL dispatch lowering",
                 method.line,
@@ -2090,7 +2090,7 @@ class StatementAnalyzer:
         prev_callable = self.session.current_callable
         self.session.current_callable = func
         prev_gpu = self.session.in_gpu_function
-        self.session.in_gpu_function = func.is_gpu
+        self.session.in_gpu_function = func.gpu is not None
         prev_return_type = self.session.current_return_type
         self.session.current_return_type = func.return_type
         for param in func.params:
@@ -2194,7 +2194,7 @@ class StatementAnalyzer:
         if id(func.body) in self.session.unreached_stdlib_bodies:
             return
         self._analyze_callable_root(func.body)
-        if func.is_gpu:
+        if func.gpu is not None:
             self.gpu.validate_kernel(func)
         if (
             func.return_type

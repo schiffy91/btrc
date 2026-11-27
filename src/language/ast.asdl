@@ -35,7 +35,7 @@ module Btrc {
                          identifier? parent, identifier* generic_params,
                          int name_line, int name_col)
          | FunctionDecl(type_expr return_type, identifier name,
-                        param* params, block? body, bool is_gpu,
+                        param* params, block? body, gpu_stage? gpu,
                         bool is_realtime,
                         bool keep_return, int name_line, int name_col)
          -- `union U { ... };` and `union U;` share StructDecl; is_union
@@ -50,6 +50,11 @@ module Btrc {
          | TypedefDecl(type_expr original, identifier alias,
                        int name_line, int name_col)
          attributes(int line, int col, string? source_file)
+
+    -- kind is "compute", "vertex" or "pixel". workgroup holds the one to
+    -- three extents of `@gpu compute(workgroup = [...])`, empty otherwise.
+    gpu_stage = GpuStage(string kind, expr* workgroup)
+                attributes(int line, int col)
 
     -- Import specifiers (resolved to files by the front-end after parsing).
     --   LibraryGlob       Library.*  (recursive=false) / Library.**  (recursive=true)
@@ -88,9 +93,10 @@ module Btrc {
 
     -- An unnamed prototype parameter (`int f(int, int);`) has name "" and
     -- name_line/name_col 0, as an anonymous StructDecl does; `(void)` is an
-    -- empty params list with no Param.
+    -- empty params list with no Param. vertex_input is "" (not annotated),
+    -- "vertex" or "instance".
     param = Param(type_expr type, identifier name, expr? default,
-                   bool keep, int name_line, int name_col)
+                   bool keep, string vertex_input, int name_line, int name_col)
             attributes(int line, int col)
 
     -- Class members
@@ -101,7 +107,7 @@ module Btrc {
                               identifier name, bool is_constructor,
                               identifier* generic_params,
                               param* params,
-                              block? body, bool is_gpu, bool is_realtime,
+                              block? body, gpu_stage? gpu, bool is_realtime,
                               bool is_abstract, bool is_override,
                               bool keep_return, int name_line, int name_col)
                  | PropertyDecl(string access, type_expr type,
@@ -127,7 +133,8 @@ module Btrc {
     -- array member is a struct's last FieldDef whose own type is an unsized
     -- array. AnonymousMember is a C11 anonymous struct or union member; its
     -- fields belong to the enclosing record.
-    field_def    = FieldDef(type_expr type, identifier name, expr? value)
+    field_def    = FieldDef(type_expr type, identifier name, expr? value,
+                            bool is_position, bool is_flat)
                  | AnonymousMember(bool is_union, field_def* fields)
                  attributes(int line, int col)
 

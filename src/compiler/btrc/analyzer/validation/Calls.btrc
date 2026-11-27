@@ -267,7 +267,7 @@ class CallValidator {
 			if (self.state.analyzed.funcTable.has(name)) {
 				Node functionDecl = self.state.analyzed.funcTable.get(name);
 				self.borrows.validateOpaqueCallArguments(functionDecl, functionDecl.params(), call, name, noSubstitutions, functionDecl.bodyNode == null, vars);
-				self.validateSignature(name, functionDecl.params(), call, noSubstitutions, functionDecl.isGpu, vars, self.state.analyzed.isNativeDeclaration(functionDecl));
+				self.validateSignature(name, functionDecl.params(), call, noSubstitutions, functionDecl.gpu != null, vars, self.state.analyzed.isNativeDeclaration(functionDecl));
 				self.ownership.validateTransferredArguments(functionDecl, call, vars);
 				return;
 			}

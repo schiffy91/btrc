@@ -2053,5 +2053,5 @@ class GpuLowerer:
     def emit_gpu_functions(self) -> None:
         """Register kernels and fallbacks before generic bodies use them."""
         for declaration in self._analyzed.program.declarations:
-            if isinstance(declaration, FunctionDecl) and declaration.is_gpu:
+            if isinstance(declaration, FunctionDecl) and (declaration.gpu is not None):
                 self.emit_gpu_kernel(declaration)

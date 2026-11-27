@@ -365,7 +365,9 @@ class TranslationUnitLowerer:
                         )
                     )
                 function_decls.append(TranslationUnitLowerer._enum_to_string_decl(decl.name))
-            elif isinstance(decl, FunctionDecl) and decl.body and (not decl.is_gpu) and (decl.name != "main"):
+            elif (
+                isinstance(decl, FunctionDecl) and decl.body and (not (decl.gpu is not None)) and (decl.name != "main")
+            ):
                 function_decls.append(
                     IRFunctionDecl(
                         name=self._signatures.source_function_c_name(decl.name),

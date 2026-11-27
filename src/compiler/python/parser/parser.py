@@ -44,6 +44,7 @@ from src.compiler.python.syntax.ast.generated import (
     FStringText,
     FunctionDecl,
     GotoStmt,
+    GpuStage,
     Identifier,
     IfStmt,
     ImportDecl,
@@ -103,6 +104,10 @@ from ..syntax.tokens import TYPE_KEYWORDS, Token, TokenKind, TokenVocabulary
 
 # C parameter-list refusals (docs/design/c-compatibility.md, item (a)).
 VOID_PARAMETER_LIST = "A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'"
+GPU_STAGE_REQUIRED = "'@gpu' requires a stage: write '@gpu compute', '@gpu vertex' or '@gpu pixel'"
+GPU_WORKGROUP_EXTENTS = "'@gpu compute' workgroup must have one to three positive integer constants"
+FIELD_ANNOTATION_PLACEMENT = "'{}' is only allowed on a struct field"
+VERTEX_INPUT_PLACEMENT = "'@vertex_input' is only allowed on a parameter of a '@gpu vertex' function"
 UNNAMED_PARAMETER = "Parameter name required: only a function prototype without a body may omit it"
 UNNAMED_KEEP_PARAMETER = "A 'keep' parameter requires a name"
 UNNAMED_DEFAULT_PARAMETER = "An unnamed parameter cannot have a default value"
@@ -171,6 +176,9 @@ class Parser:
     def __init__(self, tokens: list[Token]):
         self.tokens = tokens
         self.pos = 0
+        # Parameters annotated '@vertex_input' that no '@gpu vertex'
+        # declaration has claimed yet.
+        self._vertex_input_params: list[Param] = []
 
     def parse(self):
         decls = []
@@ -184,6 +192,9 @@ class Parser:
                 if current.type == TokenKind.PREPROCESSOR and not isinstance(error, DirectivePlacementError):
                     raise DirectivePlacementError.at(current) from error
                 raise
+            if self._vertex_input_params:
+                stray = self._vertex_input_params[0]
+                raise ParseError(VERTEX_INPUT_PLACEMENT, stray.line, stray.col)
         return Program(declarations=decls)
 
     # ---- Token helpers ----
@@ -562,9 +573,9 @@ class Parser:
         # Generic arguments
         if self._check(TokenKind.LT) and self._is_generic_start():
             self._advance()
-            generic_args.append(self._parse_type_expr())
+            generic_args.append(self._parse_generic_arg())
             while self._match(TokenKind.COMMA):
-                generic_args.append(self._parse_type_expr())
+                generic_args.append(self._parse_generic_arg())
             self._expect_gt()
 
         # Array suffix []
@@ -1005,8 +1016,77 @@ class Parser:
             params.append(self._parse_param(allow_unnamed))
         return params
 
+    def _parse_generic_arg(self) -> TypeExpr:
+        """A type, or an integer: a TypeExpr whose base is the literal's decimal text."""
+        if self._check(TokenKind.INT_LIT):
+            tok = self._advance()
+            try:
+                value = LiteralDecoder.parse_integer_value(tok.value)
+            except ValueError:
+                raise ParseError(f"Invalid integer literal '{tok.value}'", tok.line, tok.col) from None
+            return TypeExpr(base=str(value), line=tok.line, col=tok.col)
+        return self._parse_type_expr()
+
+    def _parse_gpu_stage(self) -> GpuStage | None:
+        """``@gpu compute``, ``@gpu vertex`` or ``@gpu pixel``, when one starts here."""
+        at = self._match(TokenKind.AT_GPU)
+        if not at:
+            return None
+        word = self._peek()
+        if word.type != TokenKind.IDENT or word.value not in ("compute", "vertex", "pixel"):
+            raise ParseError(GPU_STAGE_REQUIRED, at.line, at.col)
+        self._advance()
+        workgroup = []
+        opens_workgroup = (
+            word.value == "compute"
+            and self._check(TokenKind.LPAREN)
+            and self._peek(1).type == TokenKind.IDENT
+            and self._peek(1).value == "workgroup"
+            and self._peek(2).type == TokenKind.EQ
+        )
+        if opens_workgroup:
+            self._advance()
+            self._advance()
+            self._advance()
+            self._expect(TokenKind.LBRACKET)
+            if not self._check(TokenKind.RBRACKET):
+                workgroup.append(self._parse_expr())
+                while self._match(TokenKind.COMMA):
+                    workgroup.append(self._parse_expr())
+            self._expect(TokenKind.RBRACKET)
+            self._expect(TokenKind.RPAREN)
+            if not 1 <= len(workgroup) <= 3:
+                raise ParseError(GPU_WORKGROUP_EXTENTS, at.line, at.col)
+        return GpuStage(kind=word.value, workgroup=workgroup, line=at.line, col=at.col)
+
+    def _refuse_field_annotation(self) -> None:
+        """``@position`` and ``@flat`` outside a struct field."""
+        tok = self._peek()
+        if tok.type in (TokenKind.AT_POSITION, TokenKind.AT_FLAT):
+            raise ParseError(FIELD_ANNOTATION_PLACEMENT.format(tok.value), tok.line, tok.col)
+
+    def _claim_vertex_inputs(self, params: list[Param], gpu: GpuStage | None) -> None:
+        """``@vertex_input`` belongs to a parameter of a ``@gpu vertex`` function."""
+        for param in params:
+            if param.vertex_input and (gpu is None or gpu.kind != "vertex"):
+                raise ParseError(VERTEX_INPUT_PLACEMENT, param.line, param.col)
+        self._vertex_input_params = [
+            param for param in self._vertex_input_params if not any(param is claimed for claimed in params)
+        ]
+
     def _parse_param(self, allow_unnamed: bool = False) -> Param:
         tok = self._peek()
+        self._refuse_field_annotation()
+        vertex_input = ""
+        if self._match(TokenKind.AT_VERTEX_INPUT):
+            vertex_input = "vertex"
+            if self._check(TokenKind.LPAREN):
+                self._advance()
+                word = self._expect(TokenKind.IDENT, "'instance'")
+                if word.value != "instance":
+                    raise ParseError(f"Expected 'instance', got '{word.value}'", word.line, word.col)
+                self._expect(TokenKind.RPAREN)
+                vertex_input = "instance"
         has_keep = False
         if self._check(TokenKind.KEEP):
             has_keep = True
@@ -1029,6 +1109,8 @@ class Parser:
                 self._parse_declarator_array_suffix(type_expr)
             if self._check(TokenKind.EQ):
                 raise self._error(UNNAMED_DEFAULT_PARAMETER)
+            if vertex_input:
+                raise ParseError(VERTEX_INPUT_PLACEMENT, tok.line, tok.col)
             return Param(type=type_expr, name="", default=None, keep=False, line=tok.line, col=tok.col)
         name = name_tok.value
         if not function_pointer:
@@ -1036,16 +1118,20 @@ class Parser:
         default = None
         if self._match(TokenKind.EQ):
             default = self._parse_expr()
-        return Param(
+        param = Param(
             type=type_expr,
             name=name,
             default=default,
             keep=has_keep,
+            vertex_input=vertex_input,
             line=tok.line,
             col=tok.col,
             name_line=name_tok.line,
             name_col=name_tok.col,
         )
+        if vertex_input:
+            self._vertex_input_params.append(param)
+        return param
 
     @staticmethod
     def _refuse_unnamed_definition(params: list[Param]) -> None:
@@ -1061,13 +1147,12 @@ class Parser:
         if tok.type == TokenKind.IMPORT:
             return [self._parse_import_decl()]
 
-        is_gpu = False
+        self._refuse_field_annotation()
         is_realtime = False
         keep_return = False
-        if tok.type == TokenKind.AT_GPU:
-            is_gpu = True
-            self._advance()
-            tok = self._peek()
+        gpu = self._parse_gpu_stage()
+        is_gpu = gpu is not None
+        tok = self._peek()
         if tok.type == TokenKind.AT_REALTIME:
             is_realtime = True
             self._advance()
@@ -1112,7 +1197,7 @@ class Parser:
         if tok.type == TokenKind.TYPEDEF and not is_gpu and not is_realtime and not keep_return:
             return self._parse_typedef_decls()
         if self._is_type_start(tok):
-            return self._parse_function_or_var_decl(is_gpu, is_realtime=is_realtime, keep_return=keep_return)
+            return self._parse_function_or_var_decl(gpu, is_realtime=is_realtime, keep_return=keep_return)
         raise self._error(f"Unexpected token '{tok.value}' at top level")
 
     def _parse_preprocessor(self) -> PreprocessorDirective:
@@ -1216,6 +1301,10 @@ class Parser:
             name_col=name_col,
         )
         declarations = [record]
+        if not self._starts_record_declarators():
+            # The ";" after a record body is optional.
+            self._match(TokenKind.SEMICOLON)
+            return declarations
         if not self._check(TokenKind.SEMICOLON):
             specifier = TypeExpr(base=f"{tok.value} {name}", line=tok.line, col=tok.col)
             first_type = copy.deepcopy(specifier)
@@ -1232,6 +1321,21 @@ class Parser:
             declarations.extend(self._parse_declarators(first_type, object_tok, tok, specifier=specifier))
         self._expect(TokenKind.SEMICOLON)
         return declarations
+
+    def _starts_record_declarators(self) -> bool:
+        """Whether a declarator list follows a record body's closing brace."""
+        offset = 0
+        while self._peek(offset).type == TokenKind.STAR:
+            offset += 1
+        if self._peek(offset).type == TokenKind.IDENT:
+            return self._peek(offset + 1).type in (
+                TokenKind.SEMICOLON,
+                TokenKind.COMMA,
+                TokenKind.EQ,
+                TokenKind.LBRACKET,
+                TokenKind.LPAREN,
+            )
+        return offset == 0 and self._check(TokenKind.LPAREN) and self._peek(1).type == TokenKind.STAR
 
     def _parse_record_body(self, name: str, is_union: bool) -> list[FieldDef | AnonymousMember]:
         context = RecordParseContext("union" if is_union else "struct")
@@ -1323,10 +1427,23 @@ class Parser:
         fields = []
         while not self._check(TokenKind.RBRACE) and not self._at_end():
             field_start = self._peek()
+            is_position = False
+            is_flat = False
+            annotation = None
+            while self._check(TokenKind.AT_POSITION, TokenKind.AT_FLAT):
+                annotation = self._advance()
+                is_position = is_position or annotation.type == TokenKind.AT_POSITION
+                is_flat = is_flat or annotation.type == TokenKind.AT_FLAT
             if self._starts_record_body():
+                if annotation is not None:
+                    raise ParseError(
+                        FIELD_ANNOTATION_PLACEMENT.format(annotation.value), annotation.line, annotation.col
+                    )
                 fields.append(self._parse_anonymous_member(context))
                 continue
             field_type = self._parse_type_expr()
+            if annotation is not None and self._check(TokenKind.SEMICOLON, TokenKind.COLON):
+                raise ParseError(FIELD_ANNOTATION_PLACEMENT.format(annotation.value), annotation.line, annotation.col)
             if self._match(TokenKind.SEMICOLON):
                 self._defer_record_error(
                     context,
@@ -1346,7 +1463,12 @@ class Parser:
             # A struct field is positioned at its name.
             for declarator in declarators:
                 field = FieldDef(
-                    type=declarator.type, name=declarator.name, line=declarator.name_line, col=declarator.name_col
+                    type=declarator.type,
+                    name=declarator.name,
+                    is_position=is_position,
+                    is_flat=is_flat,
+                    line=declarator.name_line,
+                    col=declarator.name_col,
                 )
                 if is_union and specifier.is_array:
                     raise ParseError(UNION_ARRAY_SPELLING.format(field.name, field.name), field.line, field.col)
@@ -1503,7 +1625,9 @@ class Parser:
             self._advance()
 
         is_override = bool(self._match(TokenKind.OVERRIDE))
-        is_gpu = bool(self._match(TokenKind.AT_GPU))
+        self._refuse_field_annotation()
+        gpu = self._parse_gpu_stage()
+        is_gpu = gpu is not None
         is_realtime = bool(self._match(TokenKind.AT_REALTIME))
         if is_gpu and is_realtime:
             raise self._error("@gpu and @realtime cannot be combined")
@@ -1527,7 +1651,7 @@ class Parser:
                     access,
                     type_expr,
                     type_expr.base,
-                    is_gpu,
+                    gpu,
                     is_realtime,
                     tok.line,
                     tok.col,
@@ -1547,7 +1671,7 @@ class Parser:
                     access,
                     type_expr,
                     name,
-                    is_gpu,
+                    gpu,
                     is_realtime,
                     tok.line,
                     tok.col,
@@ -1603,7 +1727,7 @@ class Parser:
         access,
         return_type,
         name,
-        is_gpu,
+        gpu,
         is_realtime,
         line,
         col,
@@ -1623,6 +1747,7 @@ class Parser:
         self._expect(TokenKind.LPAREN)
         params = self._parse_param_list()
         self._expect(TokenKind.RPAREN)
+        self._claim_vertex_inputs(params, gpu)
         if is_abstract:
             self._expect(TokenKind.SEMICOLON)
             body = None
@@ -1636,7 +1761,7 @@ class Parser:
             generic_params=generic_params,
             params=params,
             body=body,
-            is_gpu=is_gpu,
+            gpu=gpu,
             is_realtime=is_realtime,
             is_abstract=is_abstract,
             is_override=is_override,
@@ -1804,10 +1929,11 @@ class Parser:
     # ---- Function or variable declaration ----
 
     def _parse_function_or_var_decl(
-        self, is_gpu: bool = False, *, is_realtime: bool = False, keep_return: bool = False
+        self, gpu: GpuStage | None = None, *, is_realtime: bool = False, keep_return: bool = False
     ) -> list:
         """Disambiguate function vs variables at top level."""
         start = self._peek()
+        is_gpu = gpu is not None
 
         if self._check(TokenKind.VAR):
             if is_gpu or is_realtime:
@@ -1842,6 +1968,7 @@ class Parser:
             self._expect(TokenKind.LPAREN)
             params = self._parse_param_list(allow_unnamed=True)
             self._expect(TokenKind.RPAREN)
+            self._claim_vertex_inputs(params, gpu)
             if self._check(TokenKind.COMMA):
                 raise ParseError(FUNCTION_BESIDE_DECLARATORS.format(name), name_tok.line, name_tok.col)
             if self._match(TokenKind.SEMICOLON):
@@ -1851,7 +1978,7 @@ class Parser:
                         name=name,
                         params=params,
                         body=None,
-                        is_gpu=is_gpu,
+                        gpu=gpu,
                         is_realtime=is_realtime,
                         keep_return=keep_return,
                         line=start.line,
@@ -1869,7 +1996,7 @@ class Parser:
                     name=name,
                     params=params,
                     body=body,
-                    is_gpu=is_gpu,
+                    gpu=gpu,
                     is_realtime=is_realtime,
                     keep_return=keep_return,
                     line=start.line,
@@ -1932,6 +2059,7 @@ class Parser:
 
     def _parse_statement(self):
         tok = self._peek()
+        self._refuse_field_annotation()
         if self._peek(1).type == TokenKind.COLON:
             if tok.type not in (TokenKind.CASE, TokenKind.DEFAULT) and (
                 TokenVocabulary.canonical().keywords.get(tok.value) == tok.type

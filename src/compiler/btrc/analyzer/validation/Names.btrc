@@ -402,7 +402,7 @@ class NameValidator {
 		Node rightReturn = TypeShape.copy(right.returnType);
 		leftReturn.isExtern = false;
 		rightReturn.isExtern = false;
-		if (!self.types.aliasTypesSame(leftReturn, rightReturn) || left.params().length != right.params().length || left.keepReturn != right.keepReturn || left.isGpu != right.isGpu || left.isRealtime != right.isRealtime) {
+		if (!self.types.aliasTypesSame(leftReturn, rightReturn) || left.params().length != right.params().length || left.keepReturn != right.keepReturn || (left.gpu != null) != (right.gpu != null) || left.isRealtime != right.isRealtime) {
 			return false;
 		}
 		int index = 0;
@@ -582,7 +582,7 @@ class NameValidator {
 	 * generic parameters. Parameter names and defaults belong to each statically
 	 * selected declaration, unlike two declarations of the same free function. */
 	private bool overrideSignatureSame(Node implementation, Node inherited) {
-		if (implementation.returnType == null || inherited.returnType == null || implementation.genericParams().length != inherited.genericParams().length || implementation.params().length != inherited.params().length || implementation.keepReturn != inherited.keepReturn || implementation.isGpu != inherited.isGpu || implementation.isRealtime != inherited.isRealtime || (implementation.access == "class") != (inherited.access == "class")) {
+		if (implementation.returnType == null || inherited.returnType == null || implementation.genericParams().length != inherited.genericParams().length || implementation.params().length != inherited.params().length || implementation.keepReturn != inherited.keepReturn || (implementation.gpu != null) != (inherited.gpu != null) || implementation.isRealtime != inherited.isRealtime || (implementation.access == "class") != (inherited.access == "class")) {
 			return false;
 		}
 		Map<string, Node> substitutions = {};
@@ -866,7 +866,7 @@ class NameValidator {
 		index = 0;
 		while (index < program.declarations().length) {
 			Node declaration = program.declarations().get(index);
-			if (declaration.kind == NK_FUNCTION_DECL && declaration.isGpu) {
+			if (declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null) {
 				self.claimGpuSymbols(symbols, declaration);
 			} else if (declaration.kind == NK_CLASS_DECL && declaration.genericParams().length == 0) {
 				self.claimClassSymbols(declaration,  symbols);

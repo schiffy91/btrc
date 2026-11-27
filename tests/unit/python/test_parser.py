@@ -186,10 +186,10 @@ class TestFunctions:
         assert isinstance(ret.value, BinaryExpr)
 
     def test_parse_gpu_function(self):
-        prog = parse("@gpu void kern(float[] a) { }")
+        prog = parse("@gpu compute void kern(float[] a) { }")
         f = prog.declarations[0]
         assert isinstance(f, FunctionDecl)
-        assert f.is_gpu is True
+        assert f.gpu is not None and f.gpu.kind == "compute"
         assert f.params[0].type.is_array is True
 
     def test_parse_function_pointer_return(self):

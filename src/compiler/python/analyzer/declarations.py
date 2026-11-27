@@ -678,7 +678,7 @@ class HierarchyValidator:
             self.context.error(
                 f"Override '{name}' in '{class_name}' changes consuming-parameter ownership from {source}", line, col
             )
-        if bool(getattr(implementation, "is_gpu", False)) != bool(getattr(expected, "is_gpu", False)):
+        if bool(getattr(implementation, "gpu", None) is not None) != bool(getattr(expected, "gpu", None) is not None):
             self.context.error(f"Override '{name}' in '{class_name}' changes @gpu execution from {source}", line, col)
         if isinstance(expected, MethodDecl) and implementation.is_realtime != expected.is_realtime:
             self.context.error(
@@ -972,7 +972,7 @@ class DeclarationRegistry:
 
     def validate_array_return(self, declaration, owner=None) -> None:
         return_type = declaration.return_type
-        if not return_type or not return_type.is_array or getattr(declaration, "is_gpu", False):
+        if not return_type or not return_type.is_array or (getattr(declaration, "gpu", None) is not None):
             return
         subject = f"Method '{owner}.{declaration.name}'" if owner else f"Function '{declaration.name}'"
         self.session.error(f"{subject} cannot return an array outside @gpu", declaration.line, declaration.col)
@@ -1042,7 +1042,7 @@ class DeclarationRegistry:
         if (
             self._function_linkage(left) != self._function_linkage(right)
             or self._function_type_key(left.return_type) != self._function_type_key(right.return_type)
-            or left.is_gpu != right.is_gpu
+            or (left.gpu is not None) != (right.gpu is not None)
             or left.is_realtime != right.is_realtime
             or (left.keep_return != right.keep_return)
             or (len(left.params) != len(right.params))
@@ -1116,7 +1116,7 @@ class DeclarationRegistry:
                 and (argv.base == "char")
                 and (argv_depth == 2)
             )
-        if not valid_result or not valid_params or function.is_gpu:
+        if not valid_result or not valid_params or (function.gpu is not None):
             self.session.error(
                 "main must be 'int main()', 'int main(int, char**)', 'int main(Vector<string>)', 'void main()', or 'void main(Vector<string>)'",
                 function.line,
@@ -1128,7 +1128,7 @@ class DeclarationRegistry:
         checks = (
             (method.access == "class", f"{owner} cannot be class/static"),
             (method.is_abstract, f"{owner} cannot be abstract"),
-            (method.is_gpu, f"{owner} cannot be @gpu"),
+            ((method.gpu is not None), f"{owner} cannot be @gpu"),
             (method.keep_return, f"{owner} cannot use keep-return"),
             (method.body is None, f"{owner} requires a concrete body"),
             (bool(method.generic_params), f"{owner} cannot be generic"),
@@ -1212,7 +1212,7 @@ class DeclarationRegistry:
         modifiers_valid = bool(
             not declaration.return_type.is_static
             and (not declaration.return_type.is_volatile)
-            and (not declaration.is_gpu)
+            and (not (declaration.gpu is not None))
             and (not declaration.keep_return)
             and all(
                 not parameter.keep

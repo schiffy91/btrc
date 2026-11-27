@@ -89,10 +89,23 @@
     },
 
     "annotations": {
-      "match": "(@\\w+)\\b",
-      "captures": {
-        "1": { "name": "storage.modifier.annotation.btrc" }
-      }
+      "patterns": [
+        {
+          "comment": "@gpu compute, @gpu vertex, @gpu pixel: the stage word belongs to the annotation, also before (workgroup = [...])",
+          "match": "(@gpu)\\s+(compute|vertex|pixel)\\b",
+          "captures": {
+            "1": { "name": "storage.modifier.annotation.btrc" },
+            "2": { "name": "storage.modifier.annotation.stage.btrc" }
+          }
+        },
+        {
+          "comment": "Every other annotation: @realtime, @position, @flat, @vertex_input",
+          "match": "(@\\w+)\\b",
+          "captures": {
+            "1": { "name": "storage.modifier.annotation.btrc" }
+          }
+        }
+      ]
     },
 
     "class-declaration": {
@@ -271,8 +284,8 @@
     },
 
     "generic-type": {
-      "comment": "Matches generic types: List<int>, Map<string, int>, Array<float>, etc.",
-      "match": "\\b(List|Map|Set|Array)\\s*(<)([^>]*)(>)",
+      "comment": "Matches generic types: List<int>, Map<string, int>, Array<float>, ReadBuffer<float>, SharedMemory<float, 64>, etc.",
+      "match": "\\b(List|Map|Set|Array|ReadBuffer|ReadWriteBuffer|ReadTexture2D|WriteTexture2D|SharedMemory)\\s*(<)([^>]*)(>)",
       "captures": {
         "1": { "name": "support.type.builtin.btrc" },
         "2": { "name": "punctuation.definition.generic.begin.btrc" },
@@ -284,8 +297,18 @@
               "name": "support.type.builtin.btrc"
             },
             {
+              "comment": "Built-in GPU type and format names: WriteTexture2D<Rgba8Unorm>, ReadBuffer<Float4>",
+              "match": "\\b(Float16|BFloat16|Float2|Float3|Float4|Int2|Int3|Int4|UInt2|UInt3|UInt4|Matrix3x3|Matrix4x4|ElementIndex|PixelCoordinate|WorkgroupPosition|VertexContext|ReadBuffer|ReadWriteBuffer|ReadTexture2D|WriteTexture2D|SampledTexture2D|Texture2DArray|Texture3D|Sampler|SharedMemory|GPUComputeShader|GPUVertexShader|GPUPixelShader|GPUArguments|R8Unorm|Rg8Unorm|Rgba8Unorm|Bgra8Unorm|Rgb10a2Unorm|R16UInt|R16Float|Rg16Float|Rgba16Float|R32UInt|R32SInt|R32Float|Rg32Float|Rgba32Float)\\b",
+              "name": "support.type.builtin.btrc"
+            },
+            {
               "match": "\\b(int|float|double|char|short|long|void|string|bool|unsigned|signed)\\b",
               "name": "storage.type.builtin.btrc"
+            },
+            {
+              "comment": "Integer generic argument: SharedMemory<float, 64>",
+              "match": "\\b\\d+\\b",
+              "name": "constant.numeric.integer.btrc"
             },
             {
               "match": "\\b([A-Z_]\\w*)\\b",
@@ -314,6 +337,11 @@
         {
           "name": "support.type.builtin.btrc",
           "match": "\\b(List|Map|Set|Array)\\b"
+        },
+        {
+          "comment": "Built-in GPU types of src/language/gpu.toml: the Float16 and BFloat16 scalars, value_types, context_types, resource_types, call_types and formats",
+          "name": "support.type.builtin.btrc",
+          "match": "\\b(Float16|BFloat16|Float2|Float3|Float4|Int2|Int3|Int4|UInt2|UInt3|UInt4|Matrix3x3|Matrix4x4|ElementIndex|PixelCoordinate|WorkgroupPosition|VertexContext|ReadBuffer|ReadWriteBuffer|ReadTexture2D|WriteTexture2D|SampledTexture2D|Texture2DArray|Texture3D|Sampler|SharedMemory|GPUComputeShader|GPUVertexShader|GPUPixelShader|GPUArguments|R8Unorm|Rg8Unorm|Rgba8Unorm|Bgra8Unorm|Rgb10a2Unorm|R16UInt|R16Float|Rg16Float|Rgba16Float|R32UInt|R32SInt|R32Float|Rg32Float|Rgba32Float)\\b"
         },
         {
           "comment": "C standard library types used in stdlib",

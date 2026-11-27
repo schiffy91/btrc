@@ -61,6 +61,19 @@ class StatementSpan:
 
 
 @dataclass(frozen=True, slots=True)
+class AnnotationSpan:
+    """One ``@name`` annotation, with the stage word and clause that belong to it.
+
+    ``@realtime`` and ``@position`` are two tokens. ``@gpu compute`` adds its
+    stage word, ``@gpu compute(workgroup = [8, 8, 1])`` and
+    ``@vertex_input(instance)`` their parenthesized clause.
+    """
+
+    start_index: int
+    end_index: int
+
+
+@dataclass(frozen=True, slots=True)
 class ConditionalLayout:
     """How indentation treats ``#if`` regions (c-preprocessor-conditionals.md).
 
@@ -177,6 +190,13 @@ class SourceView:
     # the parenthesized condition of these words, or the bare keyword itself.
     _BODY_CONDITION_WORDS = frozenset({"if", "for", "while"})
     _BODY_KEYWORDS = frozenset({"else", "do"})
+    # The contextual words of grammar.ebnf's gpu_stage and param_annotation.
+    # They are IDENT tokens read as annotation words only after "@gpu" and
+    # "@vertex_input", so the lexical tables do not list them.
+    _GPU_STAGE_WORDS = frozenset({"compute", "vertex", "pixel"})
+    _GPU_CLAUSE_STAGE = "compute"
+    _GPU_CLAUSE_WORD = "workgroup"
+    _CLAUSE_ANNOTATION = "vertex_input"
 
     def __init__(self, source: str) -> None:
         self.source = source
@@ -185,6 +205,10 @@ class SourceView:
         self.significant = tuple(lexeme for lexeme in self.lexemes if not lexeme.is_trivia)
         self.lines = self._physical_lines(source)
         self.pairs = self._delimiter_pairs()
+        self.annotations = self._annotation_spans()
+        self._annotation_tokens = frozenset(
+            index for span in self.annotations for index in range(span.start_index, span.end_index + 1)
+        )
         self._containing_braces = self._index_containing_braces()
         self.label_colons: set[int] = set()
         self.case_colons: set[int] = set()
@@ -228,6 +252,47 @@ class SourceView:
             result[open_index] = index
             result[index] = open_index
         return result
+
+    def _annotation_spans(self) -> tuple[AnnotationSpan, ...]:
+        """Every annotation the grammar lists, as the parser reads its extent.
+
+        After ``@gpu compute`` a ``(`` opens the workgroup clause only when
+        ``workgroup`` and ``=`` follow it; otherwise it starts the return
+        type. After ``@vertex_input`` a ``(`` always opens its clause.
+        """
+        if "@" not in self.source:
+            return ()
+        names = TokenVocabulary.canonical().annotations
+        tokens = self.significant
+        result: list[AnnotationSpan] = []
+        for index, lexeme in enumerate(tokens[:-1]):
+            name = tokens[index + 1]
+            if lexeme.text != "@" or name.kind is not LexemeKind.WORD or name.start != lexeme.end:
+                continue
+            if name.text not in names:
+                continue
+            end_index = index + 1
+            if name.text == "gpu" and self._word_at(index + 2) in self._GPU_STAGE_WORDS:
+                end_index = index + 2
+                if (
+                    tokens[end_index].text == self._GPU_CLAUSE_STAGE
+                    and self._text_at(index + 3) == "("
+                    and self._word_at(index + 4) == self._GPU_CLAUSE_WORD
+                    and self._text_at(index + 5) == "="
+                ):
+                    end_index = self.pairs.get(index + 3, end_index)
+            elif name.text == self._CLAUSE_ANNOTATION and self._text_at(index + 2) == "(":
+                end_index = self.pairs.get(index + 2, end_index)
+            result.append(AnnotationSpan(index, end_index))
+        return tuple(result)
+
+    def _text_at(self, index: int) -> str:
+        return self.significant[index].text if index < len(self.significant) else ""
+
+    def _word_at(self, index: int) -> str:
+        if index < len(self.significant) and self.significant[index].kind is LexemeKind.WORD:
+            return self.significant[index].text
+        return ""
 
     def _class_braces(self) -> frozenset[int]:
         result: set[int] = set()
@@ -442,7 +507,11 @@ class SourceView:
         }
 
     def _looks_like_signature(self, start_index: int, open_index: int, next_index: int) -> bool:
-        prefix = self.significant[start_index:open_index]
+        # An annotation is no part of the declarator: the "=" of a workgroup
+        # clause does not make the declaration an assignment.
+        prefix = [
+            self.significant[index] for index in range(start_index, open_index) if index not in self._annotation_tokens
+        ]
         if any(lexeme.text in {"=", ".", "?.", "->", "return", "new"} for lexeme in prefix):
             return False
         if self.significant[next_index].text == "{":
@@ -572,6 +641,7 @@ class BtrcFormatter:
         for _ in range(6):
             previous = formatted
             formatted = self._normalize_import_groups(formatted)
+            formatted = self._format_annotations(formatted)
             formatted = self._format_constructs(formatted)
             formatted = self._format_labels(formatted)
             formatted = self._format_statements(formatted)
@@ -593,6 +663,37 @@ class BtrcFormatter:
             line = self.first_changed_line(source, formatted)
             raise FormatError("formatting would change comment contents or order", line, 1)
         return formatted
+
+    def _format_annotations(self, source: str) -> str:
+        """Write each annotation canonically, with one space after it.
+
+        ``@gpu compute(workgroup = [8, 8, 1])`` and ``@vertex_input(instance)``
+        take one space before the stage word, none around the clause's
+        parentheses and one on each side of its ``=``. An annotation prefixes
+        what follows it on its line, so that gap is one space. A line break
+        after an annotation belongs to the signature and statement passes,
+        and a ``(`` after one opens a tuple type those passes attach.
+        """
+        if "@" not in source:
+            return source
+        view = SourceView(source)
+        tokens = view.significant
+        edits: list[tuple[int, int, str]] = []
+        for annotation in view.annotations:
+            first = tokens[annotation.start_index]
+            last = tokens[annotation.end_index]
+            lexemes = view.lexemes_between(first.start, last.end)
+            if not self._statement_has_protected_layout(lexemes):
+                collapsed = self._collapse_lexemes(lexemes, "annotation")
+                if collapsed != source[first.start : last.end]:
+                    edits.append((first.start, last.end, collapsed))
+            if annotation.end_index + 1 >= len(tokens):
+                continue
+            following = tokens[annotation.end_index + 1]
+            gap = source[last.end : following.start]
+            if following.text != "(" and gap != " " and not gap.strip(" \t"):
+                edits.append((last.end, following.start, " "))
+        return self._apply_edits(source, edits)
 
     def _format_labels(self, source: str) -> str:
         view = SourceView(source)
@@ -903,21 +1004,21 @@ class BtrcFormatter:
             if wants_single_line and self.style.opening_paren == "same-line" and not exceeds_width:
                 replacement = collapsed
             elif explicitly_multiline or exceeds_width or self.style.opening_paren == "next-line":
-                replacement = self._render_multiline(lexemes, construct)
+                replacement = self._render_multiline(view, lexemes, construct)
             else:
                 continue
             if replacement != source[start:end]:
                 edits.append((start, end, replacement))
         return self._apply_edits(source, edits)
 
-    def _render_multiline(self, lexemes: tuple[Lexeme, ...], construct: Construct) -> str:
+    def _render_multiline(self, view: SourceView, lexemes: tuple[Lexeme, ...], construct: Construct) -> str:
         meaningful = tuple(
             lexeme for lexeme in lexemes if lexeme.kind not in {LexemeKind.WHITESPACE, LexemeKind.NEWLINE}
         )
-        open_position = next(index for index, lexeme in enumerate(meaningful) if lexeme.text == "(")
-        close_position = (
-            len(meaningful) - 1 - next(index for index, lexeme in enumerate(reversed(meaningful)) if lexeme.text == ")")
-        )
+        # The construct's own parentheses: a workgroup clause or a tuple
+        # return type puts an earlier "(" in the header.
+        open_position = meaningful.index(view.significant[construct.open_index])
+        close_position = meaningful.index(view.significant[construct.close_index])
         header = self._collapse_lexemes(meaningful[:open_position], construct.kind)
         contents = meaningful[open_position + 1 : close_position]
         segments = self._split_multiline_segments(contents, construct.kind)
@@ -1051,6 +1152,9 @@ class BtrcFormatter:
             LexemeKind.STRING,
             LexemeKind.CHARACTER,
         }:
+            return True
+        if construct_kind == "annotation" and "=" in {previous.text, current.text}:
+            # The one assignment of a clause: ``workgroup = [8, 8, 1]``.
             return True
         return gap_had_space
 

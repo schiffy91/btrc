@@ -916,7 +916,7 @@ class CallableSignatureLowerer:
         origin = getattr(declaration, "source_file", None)
         if isinstance(origin, NativeHeaderSource) and origin.call_contract is not None:
             return origin.call_contract.adapter_symbol(name)
-        if declaration is None or declaration.body is None or declaration.is_gpu:
+        if declaration is None or declaration.body is None or (declaration.gpu is not None):
             return name
         if call is not None and id(call) in self._analyzed.hosted_call_ids:
             return name

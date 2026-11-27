@@ -643,7 +643,7 @@ class TypeValidator {
 	}
 
 	public void validateArrayReturn(Node callable, string label) {
-		if (callable.returnType != null && callable.returnType.isArray && !callable.isGpu) {
+		if (callable.returnType != null && callable.returnType.isArray && callable.gpu == null) {
 			TypeValidator.fail(label + " cannot return an array outside @gpu", callable);
 		}
 	}
@@ -669,7 +669,7 @@ class TypeValidator {
 			return false;
 		}
 		Node declaration = self.state.analyzed.funcTable.get(name);
-		return declaration.kind == NK_FUNCTION_DECL && declaration.isGpu && declaration.returnType != null && declaration.returnType.isArray;
+		return declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null && declaration.returnType != null && declaration.returnType.isArray;
 	}
 
 	public bool gpuOutputCollectionType(Node? typeExpr) { return self.gpu.outputCollectionType(typeExpr); }

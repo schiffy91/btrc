@@ -217,7 +217,7 @@ class RealtimeAnalyzer:
             self._effect(callable_, "ARC", f"managed property {kind}", declaration)
         if isinstance(declaration, ast.MethodDecl) and declaration.is_constructor:
             self._effect(callable_, "allocation", "constructor entry", declaration)
-        if getattr(declaration, "is_gpu", False):
+        if getattr(declaration, "gpu", None) is not None:
             self._effect(callable_, "runtime", "GPU dispatch", declaration)
         if not isinstance(declaration, ast.PropertyDecl) and callable_.body is None:
             source = getattr(declaration, "source_file", None)

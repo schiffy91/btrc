@@ -228,7 +228,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "params=" + self.canonNodeList(node.params(), d + 1);
 			self.beginBody(node, node.bodyNode, false);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "body=" + self.canonNode(node.bodyNode, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_gpu=" + self.canonBool(node.isGpu);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "gpu=" + self.canonNode(node.gpu, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_realtime=" + self.canonBool(node.isRealtime);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep_return=" + self.canonBool(node.keepReturn);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
@@ -279,6 +279,13 @@ class AstCanonicalRenderer {
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "source_file=" + self.canonOptStr(node.sourceFile); }
 			return out + ")";
+		} else if (node.kind == NK_GPU_STAGE) {
+			string out = "(GpuStage";
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "kind=" + self.canonStr(node.kind_);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "workgroup=" + self.canonNodeList(node.workgroup(), d + 1);
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
+			return out + ")";
 		} else if (node.kind == NK_LIBRARY_GLOB) {
 			string out = "(LibraryGlob";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "recursive=" + self.canonBool(node.recursive);
@@ -325,6 +332,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "default=" + self.canonNode(node.default_, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep=" + self.canonBool(node.keep_);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "vertex_input=" + self.canonStr(node.vertexInput);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -351,7 +359,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "params=" + self.canonNodeList(node.params(), d + 1);
 			self.beginBody(node, node.bodyNode, node.genericParams().length > 0);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "body=" + self.canonNode(node.bodyNode, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_gpu=" + self.canonBool(node.isGpu);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "gpu=" + self.canonNode(node.gpu, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_realtime=" + self.canonBool(node.isRealtime);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_abstract=" + self.canonBool(node.isAbstract);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_override=" + self.canonBool(node.isOverride);
@@ -407,6 +415,8 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "type=" + self.canonNode(node.type, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "value=" + self.canonNode(node.valueNode, d + 1);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_position=" + self.canonBool(node.isPosition);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_flat=" + self.canonBool(node.isFlat);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
 			return out + ")";

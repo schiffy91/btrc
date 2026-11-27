@@ -295,7 +295,7 @@ class GpuDispatchValidator:
         if symbol is not None and symbol.kind != "function":
             return False
         function = self._index.function_table.get(name)
-        return bool(function and function.is_gpu and function.return_type.is_array)
+        return bool(function and (function.gpu is not None) and function.return_type.is_array)
 
     def is_output_assignment(self, expression: object, scope: Scope) -> bool:
         """Whether an assignment materializes a GPU result into host storage."""

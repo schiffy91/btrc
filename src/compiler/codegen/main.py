@@ -11,6 +11,7 @@ from pathlib import Path
 from . import GeneratedSourceError
 from .ast import AstCatalogGenerator, NativeAbiCatalogGenerator
 from .builtins import BuiltinCatalogGenerator
+from .gpu import GpuCatalogGenerator, GpuManifest
 from .hosted_abi import HostedAbiCatalogGenerator, HostedAbiManifest, HostedAbiPlatformSection, TargetManifest
 from .intrinsic_effects import IntrinsicEffectManifest
 from .runtime import RuntimeCatalogGenerator, RuntimeManifest
@@ -251,12 +252,14 @@ class CompilerCodegenCommand:
             runtime,
         )
         targets = TargetManifest.load(self._repository_root / "src/language/targets.toml", hosted_abi)
+        gpu = GpuManifest.load(self._repository_root / "src/language/gpu.toml")
         return GeneratedSourceSet(
             (
                 *AstCatalogGenerator(self._repository_root).artifacts(),
                 *NativeAbiCatalogGenerator(self._repository_root).artifacts(),
                 *RuntimeCatalogGenerator(runtime, intrinsic_effects).artifacts(),
                 *HostedAbiCatalogGenerator(hosted_abi, targets).artifacts(),
+                *GpuCatalogGenerator(gpu).artifacts(),
                 *BuiltinCatalogGenerator(self._repository_root, targets).artifacts(),
                 *StdlibSymbolIndexGenerator(self._repository_root, targets).artifacts(),
             )

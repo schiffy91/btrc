@@ -297,7 +297,7 @@ class FunctionLowerer:
     def emit_function_decl(self, decl: FunctionDecl):
         """Lower a top-level FunctionDecl to an IRFunctionDef or forward decl."""
         provenance = CallableProvenance(self._analyzed, self._session, self._types, self._signatures, self._expressions)
-        if decl.is_gpu:
+        if decl.gpu is not None:
             if decl.name in self._emitted_gpu_functions:
                 return
             self._gpu.emit_gpu_kernel(decl)

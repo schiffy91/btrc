@@ -300,7 +300,7 @@ class ExpressionValidator {
 			return false;
 		}
 		Node declaration = self.state.analyzed.funcTable.get(name);
-		return declaration.kind == NK_FUNCTION_DECL && declaration.isGpu && declaration.returnType != null && declaration.returnType.isArray;
+		return declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null && declaration.returnType != null && declaration.returnType.isArray;
 	}
 
 	public void validateInitializerElements(Node expected, Vector<Node> elements, string subject, Map<string, Node> vars) {

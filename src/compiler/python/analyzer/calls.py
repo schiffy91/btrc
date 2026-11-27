@@ -1051,7 +1051,7 @@ class CallAnalyzer:
                 expr.arg_names,
                 expr.line,
                 expr.col,
-                gpu_dispatch=function.is_gpu,
+                gpu_dispatch=(function.gpu is not None),
                 declaration=function,
                 bodyless_ffi=function.body is None,
             )
