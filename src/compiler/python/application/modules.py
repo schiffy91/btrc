@@ -30,7 +30,7 @@ from ..ir.lowering.exceptions import ExceptionLowerer, FunctionEffect, Parameter
 from ..ir.lowering.session import ModuleLoweringFacts, ProgramLoweringFacts
 from ..ir.lowering.types import CodegenError
 from ..ir.nodes import CType, IRCall, IRFunctionRef, IRInclude, IRModule, IRNode, IRVar
-from ..ir.optimizer import IROptimizer
+from ..ir.optimization.optimizer import IROptimizer
 from ..ir.verifier import IRVerifier
 from ..runtime.catalog import RuntimeHelperCatalog
 from ..syntax.ast.codec import AstCanonicalRenderer

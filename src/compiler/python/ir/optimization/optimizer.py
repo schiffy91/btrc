@@ -7,11 +7,11 @@ import re
 from collections.abc import Iterable
 from dataclasses import replace
 
-from ..abi.freestanding import FreestandingRuntime
-from ..abi.hosted import HOSTED_ABI
-from ..runtime.catalog import RuntimeHelperCatalog
-from .lowering.types import CodegenError
-from .nodes import (
+from ...abi.freestanding import FreestandingRuntime
+from ...abi.hosted import HOSTED_ABI
+from ...runtime.catalog import RuntimeHelperCatalog
+from ..lowering.types import CodegenError
+from ..nodes import (
     CType,
     IRBlock,
     IRCall,
@@ -131,31 +131,48 @@ class IROptimizer:
         self._freestanding_runtime = freestanding_runtime or FreestandingRuntime()
 
     def optimize(self) -> IRModule:
-        """Apply optimization mutations and return the transformed module."""
+        """Apply optimization mutations and return the transformed module.
 
-        if self._dce and self._module_unit:
-            # A module unit declares the whole program; drop the prototypes
-            # its own definitions never reference before any full walk.
-            self._prune_externs()
+        The order is normative and btrcc's IROptimizer.optimize runs the same
+        one (error-return-exceptions.md section 4.6); realtime verification,
+        its first step, is IRVerifier.validate_schema, which the pipeline runs
+        before this method:
+
+        2. function and global reachability, including GPU kernels;
+        3. the program facts that edit surviving bodies (cycle boundaries);
+        4. extern and type-declaration pruning;
+        5. unused parameters, prototype order, adapter numbering and the
+           renumbering of temporaries and labels;
+        6. runtime helper materialization and headers.
+
+        Steps 2 and 4 are skipped without dead-code elimination. Externs and
+        types are pruned after step 3, so a declaration only a removed
+        statement named does not survive. Step 4 reads the C of the helpers
+        the module would be emitted with, because a helper's source is text
+        that can name a prototype or a type; step 6 installs the helpers the
+        declarations that are left still need.
+        """
+
+        helpers: list[IRHelperDecl] | None = None
         if self._dce:
-            self._prune_program_reachability()
+            if self._module_unit:
+                # A module unit declares the whole program; drop the prototypes
+                # its own definitions never reference before any full walk.
+                # Step 4 prunes again once the bodies are final.
+                self._prune_externs(self._module.helper_decls)
+            self._prune_reachability()
         for function in self._module.function_defs:
             if function.requires_cycle_boundary:
                 self.install_function_cycle_boundary(function, force=True)
         self._install_program_cycle_boundary()
-        self._rematerialize_runtime_helpers()
         if self._dce:
-            self._prune_runtime_support()
-            self._prune_declarations()
-            # Type declarations participate in helper reachability too.  The
-            # first pass preserves providers for every candidate declaration;
-            # after type DCE, this pass removes providers owned only by dead
-            # structs/typedefs while retaining providers used by live CTypes.
-            self._prune_runtime_support()
+            helpers = self._live_helpers(self._rematerialized_helpers())
+            self._prune_declarations(helpers)
         self._normalize_unused_parameters()
         self._order_prototypes()
         self._renumber_adapters()
         self._renumber_temporaries()
+        self._materialize_runtime_support(helpers)
         if not self._module.freestanding:
             # Keep the standalone Stage-5 API complete; the application
             # finalizer repeats this idempotently while deriving the remaining
@@ -182,11 +199,11 @@ class IROptimizer:
 
     def prune_post_archive(self) -> None:
         """Drop unreachable definitions left behind after archive partitioning."""
-        self._prune_program_reachability()
-        self._prune_runtime_support()
-        self._prune_declarations()
-        self._prune_runtime_support()
+        self._prune_reachability()
+        helpers = self._live_helpers(self._module.helper_decls)
+        self._prune_declarations(helpers)
         self._renumber_adapters()
+        self._module.helper_decls = self._live_helpers(helpers)
 
     def refuse_unavailable_hosted(self, target: str) -> None:
         """Refuse surviving code that names a hosted name ``target``'s row does not declare.
@@ -642,9 +659,24 @@ class IROptimizer:
             live.add(reference)
             worklist.append((kind, reference))
 
-    def _prune_runtime_support(self) -> None:
+    def _prune_reachability(self) -> None:
+        """Step 2: unreachable functions, globals and GPU kernels."""
+        self._prune_program_reachability()
         self._prune_gpu_kernels()
-        self._prune_helpers()
+
+    def _materialize_runtime_support(self, candidates: list[IRHelperDecl] | None) -> None:
+        """Step 6: the catalog helpers the surviving module references, and no others.
+
+        ``candidates`` is the list step 4 read, or None without dead-code
+        elimination, when every helper a structured reference reaches stays.
+        Helper liveness reads the type declarations as well as the code, so it
+        is settled after declaration pruning: a provider only a dead struct or
+        typedef named is not kept.
+        """
+        if candidates is None:
+            self._module.helper_decls = self._rematerialized_helpers()
+        else:
+            self._module.helper_decls = self._live_helpers(candidates)
 
     def _prune_gpu_kernels(self) -> None:
         if not self._module.gpu_kernels:
@@ -660,10 +692,11 @@ class IROptimizer:
             kernel for kernel in self._module.gpu_kernels if f"{kernel.name}_wgsl" in live_symbols
         ]
 
-    def _prune_helpers(self) -> None:
-        if not self._module.helper_decls:
-            return
-        helpers_by_name = {helper.name: helper for helper in self._module.helper_decls}
+    def _live_helpers(self, helpers: list[IRHelperDecl]) -> list[IRHelperDecl]:
+        """The members of ``helpers`` the module references, closed over their dependencies."""
+        if not helpers:
+            return helpers
+        helpers_by_name = {helper.name: helper for helper in helpers}
         names = set(helpers_by_name)
         pattern = self._identifier_pattern(names)
         used = set(self._module.runtime_roots) & names
@@ -674,7 +707,7 @@ class IROptimizer:
         used.update(provider_helpers & names)
         self._scan_macro_replacements(pattern, self._module.preprocessor_decls, used)
         keep = self._helper_dependency_closure(used, helpers_by_name)
-        self._module.helper_decls = [helper for helper in self._module.helper_decls if helper.name in keep]
+        return [helper for helper in helpers if helper.name in keep]
 
     @staticmethod
     def _collect_helper_references(root: object, names: set[str], used: set[str]) -> None:
@@ -714,11 +747,16 @@ class IROptimizer:
                 worklist.append(dependency)
         return keep
 
-    def _prune_declarations(self) -> None:
-        self._prune_externs()
-        self._prune_types()
+    def _prune_declarations(self, helpers: list[IRHelperDecl]) -> None:
+        """Step 4: prototypes and type declarations the surviving code no longer names.
 
-    def _prune_externs(self) -> None:
+        ``helpers`` are the helpers whose C would be emitted for the module as
+        it stands; a dead helper's source roots nothing.
+        """
+        self._prune_externs(helpers)
+        self._prune_types(helpers)
+
+    def _prune_externs(self, helpers: list[IRHelperDecl]) -> None:
         defined = {function.name for function in self._module.function_defs}
         declarations_by_name = {
             declaration.name: declaration
@@ -733,7 +771,7 @@ class IROptimizer:
         for root in (*self._module.function_defs, *self._module.global_decls, *self._module.objective_c_classes):
             self._collect_callable_references(root, names, referenced)
         self._scan_macro_replacements(pattern, self._module.preprocessor_decls, referenced)
-        for helper in self._module.helper_decls:
+        for helper in helpers:
             # Canonical runtime assets own their dependencies in the catalog;
             # their local names do not reference application declarations.
             if self._runtime_catalog.contains(helper.name):
@@ -746,7 +784,7 @@ class IROptimizer:
             declaration for declaration in self._module.function_decls if declaration.name not in dead
         ]
 
-    def _prune_types(self) -> None:
+    def _prune_types(self, helpers: list[IRHelperDecl]) -> None:
         declarations = self._reachable_type_declarations()
         if not declarations:
             return
@@ -771,7 +809,7 @@ class IROptimizer:
         ):
             self._collect_c_type_references(root, type_pattern, referenced_types)
             self._collect_value_references(root, value_names, referenced_values)
-        for helper in self._module.helper_decls:
+        for helper in helpers:
             self._scan_identifiers(type_pattern, helper.c_source, referenced_types)
             self._scan_identifiers(value_pattern, helper.c_source, referenced_values)
         self._scan_macro_replacements(type_pattern, self._module.preprocessor_decls, referenced_types)
@@ -1299,8 +1337,8 @@ class IROptimizer:
                 installed = self.install_function_cycle_boundary(function, force=True) or installed
         return installed
 
-    def _rematerialize_runtime_helpers(self) -> None:
-        """Close catalog helpers over every structured live reference."""
+    def _rematerialized_helpers(self) -> list[IRHelperDecl]:
+        """The module's helpers closed over every structured live reference to the catalog."""
 
         known_names = {definition.name for definition in self._runtime_catalog.definitions}
         roots = {helper.name for helper in self._module.helper_decls if helper.name in known_names}
@@ -1320,7 +1358,7 @@ class IROptimizer:
             for definition in self._runtime_catalog.definitions_for(roots)
         ]
         materialized_names = {helper.name for helper in materialized}
-        self._module.helper_decls = [
+        return [
             *materialized,
             *(helper for helper in self._module.helper_decls if helper.name not in materialized_names),
         ]

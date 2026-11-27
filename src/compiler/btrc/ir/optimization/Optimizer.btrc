@@ -66,7 +66,22 @@ class IROptimizer {
 	}
 
 	/* Complete stage-five cascade.  Every operation consumes and mutates only
-     * structured IR plus immutable repositories supplied by the pipeline. */
+     * structured IR plus immutable repositories supplied by the pipeline.
+     *
+     * The order is normative and the reference IROptimizer.optimize runs the
+     * same one (error-return-exceptions.md section 4.6):
+     *
+     *  1. realtime verification, then the setjmp plan and its validators;
+     *  2. function and global reachability, including GPU kernels;
+     *  3. the program facts that edit surviving bodies (cycle boundaries);
+     *  4. extern and type-declaration pruning;
+     *  5. unused parameters, prototype order, adapter numbering and the
+     *     renumbering of temporaries and labels;
+     *  6. runtime helper materialization and headers.
+     *
+     * Steps 2 and 4 are skipped without dead-code elimination. Externs and
+     * types are pruned after step 3 so a declaration only a removed statement
+     * named does not survive. */
 	public void optimize(IRModule module, bool eliminateDeadCode) {
 		/* Without DCE the module keeps the generic-instance callables the
 		 * reference lowers, and a deferred diagnostic one of them carries
@@ -89,8 +104,11 @@ class IROptimizer {
 		if (eliminateDeadCode) {
 			self.eliminateUnreachable(module);
 		}
-		BtrccPhaseTimer.mark("o-dce");
 		CycleReturnBoundaryLowerer().installProgramBoundary(module);
+		if (eliminateDeadCode) {
+			self.eliminateDeadDeclarations(module);
+		}
+		BtrccPhaseTimer.mark("o-dce");
 		self.normalizeUnusedParameters(module);
 		self.orderPrototypes(module);
 		self.renumberAdapters(module);
@@ -145,6 +163,9 @@ class IROptimizer {
 			if (self.droppedInvalid.has(definition.name)) { self.droppedInvalid.remove(definition.name); }
 		}
 		CycleReturnBoundaryLowerer().installProgramBoundaryWhen(module, programCyclableRelease);
+		if (eliminateDeadCode) {
+			self.eliminateDeadDeclarations(module);
+		}
 		self.normalizeUnusedParameters(module);
 		self.orderPrototypes(module);
 		self.renumberAdapters(module);
@@ -289,10 +310,16 @@ class IROptimizer {
 		for statement in node.stmts() { self.collectHostedNames(statement, unavailable, clean, named, referenced, declared); }
 	}
 
+	/* Step 2: unreachable globals, functions and GPU kernels. */
 	private void eliminateUnreachable(IRModule module) {
 		self.eliminateDeadGlobals(module);
 		self.eliminateDeadFunctions(module);
 		GpuPipeline.eliminateUnreachable(module);
+	}
+
+	/* Step 4: prototypes and type declarations the surviving code no longer
+	 * names. It follows every pass that removes statements from a live body. */
+	private void eliminateDeadDeclarations(IRModule module) {
 		self.eliminateDeadExterns(module);
 		self.eliminateDeadTypeDeclarations(module);
 	}
@@ -317,6 +344,7 @@ class IROptimizer {
 	public void prunePostArchive(IRModule module, bool moduleUnit, Map<string, bool> archiveHelpers) {
 		self.moduleUnit = moduleUnit;
 		self.eliminateUnreachable(module);
+		self.eliminateDeadDeclarations(module);
 		self.renumberAdapters(module);
 		self.moduleUnit = false;
 		RuntimeReferenceCollector references = RuntimeReferenceCollector(self.runtimeHelpers);

@@ -1030,7 +1030,7 @@ def test_raw_ir_lowering_has_no_optimizer_or_verifier_dependency() -> None:
     for filename in ("lowerer.py", "translation_unit.py"):
         tree = _tree(LOWERING_ROOT / filename)
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module in {"optimizer", "verifier"}:
+            if isinstance(node, ast.ImportFrom) and node.module in {"optimizer", "optimization.optimizer", "verifier"}:
                 forbidden.append(f"{filename}:{node.lineno}:{node.module}")
             if isinstance(node, ast.Name) and node.id in {"IROptimizer", "IRVerifier"}:
                 forbidden.append(f"{filename}:{node.lineno}:{node.id}")

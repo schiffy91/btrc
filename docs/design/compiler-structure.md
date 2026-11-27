@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 96 production Python compiler files and 104
+normative inventory is exactly 97 production Python compiler files and 104
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -34,7 +34,7 @@ The dependency direction is:
 
 ```text
 syntax -> lexer/parser -> frontend -> analyzer -> ir.lowering
-                                              -> ir.optimizer -> backend
+                                              -> ir.optimization -> backend
                                   \-> abi/runtime
 
 application -> pipeline and stage composition
@@ -105,7 +105,7 @@ namespaces.
 
 ## Exact Python destination
 
-The Python compiler contains exactly 96 production `.py` files:
+The Python compiler contains exactly 97 production `.py` files:
 
 ```text
 src/compiler/python/
@@ -182,7 +182,10 @@ src/compiler/python/
     __init__.py
     nodes.py                     # complete typed IR model/IRModule
     verifier.py                  # IRVerifier
-    optimizer.py                 # IROptimizer
+
+    optimization/
+      __init__.py
+      optimizer.py               # IROptimizer: the normative Stage 5 order
 
     lowering/
       __init__.py
@@ -761,3 +764,14 @@ publishes through `IArtifactPublisher`, which `BtrccArtifactPublisher` in the
 CLI owner file satisfies with the existing regular-file transaction. The
 process composition root injects the repository, stamped with the compiler
 build identity the module cache already shares between the two compilers.
+
+The error-return exceptions work (`error-return-exceptions.md`, step 3) moved
+the Python optimizer from `ir/optimizer.py` to `ir/optimization/optimizer.py`,
+the mirror of `ir/optimization/Optimizer.btrc`, and added the package's
+`__init__.py`, taking the Python inventory to 97. Both `IROptimizer.optimize`
+methods run one normative order: realtime verification, function and global
+reachability with GPU kernels, the program facts that edit surviving bodies,
+extern and type-declaration pruning, parameter and name normalization, then
+runtime helper materialization and headers. The self-hosted
+`eliminateUnreachable` was split so extern and type pruning runs fourth in
+both; each structure test pins the order.

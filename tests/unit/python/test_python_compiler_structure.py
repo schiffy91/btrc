@@ -14,9 +14,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 PYTHON_COMPILER = REPO / "src/compiler/python"
-EXPECTED_FILE_COUNT = 96
+EXPECTED_FILE_COUNT = 97
 INVENTORY_DOCUMENTS = {
-    "docs/design/compiler-structure.md": "The Python compiler contains exactly 96 production `.py` files:",
+    "docs/design/compiler-structure.md": "The Python compiler contains exactly 97 production `.py` files:",
 }
 # Thin process and package entry points are the only module-level functions.
 MODULE_LEVEL_FUNCTIONS = {
@@ -71,3 +71,64 @@ def test_production_module_behavior_is_class_owned() -> None:
         )
 
     assert loose == []
+
+
+def _owner_method(relative: str, owner: str, method: str) -> ast.FunctionDef:
+    tree = ast.parse((PYTHON_COMPILER / relative).read_text(encoding="utf-8"), filename=relative)
+    cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == owner)
+    return next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == method)
+
+
+def _self_calls(function: ast.FunctionDef) -> list[str]:
+    """The methods ``function`` calls on ``self``, in source order."""
+    calls = [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "self"
+    ]
+    return [node.func.attr for node in sorted(calls, key=lambda node: (node.lineno, node.col_offset))]
+
+
+def test_stage_five_runs_the_normative_order() -> None:
+    """error-return-exceptions.md section 4.6; the self-hosted pin is in test_compiler_structure_contract.py.
+
+    Realtime verification, the order's first step, is IRVerifier.validate_schema,
+    which the pipeline runs before the optimizer.
+    """
+    relative = "ir/optimization/optimizer.py"
+    assert _self_calls(_owner_method(relative, "IROptimizer", "optimize")) == [
+        "_prune_externs",  # a module unit's early pass; step 4 prunes again
+        "_prune_reachability",
+        "install_function_cycle_boundary",
+        "_install_program_cycle_boundary",
+        # Step 4 reads the helpers the module would be emitted with.
+        "_live_helpers",
+        "_rematerialized_helpers",
+        "_prune_declarations",
+        "_normalize_unused_parameters",
+        "_order_prototypes",
+        "_renumber_adapters",
+        "_renumber_temporaries",
+        "_materialize_runtime_support",
+        "_remove_generated_preprocessor",
+        "_refresh_hosted_runtime_headers",
+    ]
+    assert _self_calls(_owner_method(relative, "IROptimizer", "_prune_reachability")) == [
+        "_prune_program_reachability",
+        "_prune_gpu_kernels",
+    ]
+    assert _self_calls(_owner_method(relative, "IROptimizer", "_prune_declarations")) == [
+        "_prune_externs",
+        "_prune_types",
+    ]
+    assert _self_calls(_owner_method(relative, "IROptimizer", "_materialize_runtime_support")) == [
+        "_rematerialized_helpers",
+        "_live_helpers",
+    ]
+    for stage, calls in (("application/pipeline.py", "optimize"), ("application/modules.py", "optimize_unit")):
+        owner = "CompilationPipeline" if stage.endswith("pipeline.py") else "ModuleUnitCompiler"
+        source = ast.unparse(_owner_method(stage, owner, calls))
+        assert source.index("validate_schema()") < source.index("IROptimizer(")

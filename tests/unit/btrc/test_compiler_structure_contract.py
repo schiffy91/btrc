@@ -1208,11 +1208,41 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
     optimize = optimizer[
         optimizer.index("public void optimize(") : optimizer.index("private void eliminateUnreachable(")
     ]
-    assert optimize.index("self.setjmpSafety.apply(module)") < optimize.index("CleanupSlotValidator(")
-    assert optimize.index("CleanupSlotValidator(") < optimize.index("self.eliminateUnreachable(module)")
-    assert optimize.index("CycleReturnBoundaryLowerer(") < optimize.index("self.normalizeUnusedParameters(module)")
-    assert optimize.index("self.normalizeUnusedParameters(module)") < optimize.index("materializeInto(")
-    assert "GpuPipeline.eliminateUnreachable(module);" in optimizer
+    # The normative Stage 5 order (error-return-exceptions.md section 4.6), which
+    # test_python_compiler_structure.py pins for the reference optimizer too.
+    stage_five = (
+        "RealtimeIRVerifier(module).validate(module);",
+        "self.setjmpSafety.apply(module)",
+        "CleanupSlotValidator(",
+        "self.eliminateUnreachable(module)",
+        "CycleReturnBoundaryLowerer(",
+        "self.eliminateDeadDeclarations(module)",
+        "self.normalizeUnusedParameters(module)",
+        "self.orderPrototypes(module)",
+        "self.renumberAdapters(module)",
+        "self.renumberTemporaries(module)",
+        "materializeInto(",
+    )
+    whole_program = optimize[: optimize.index("public void optimizeModuleUnit(")]
+    module_unit = optimize[
+        optimize.index("public void optimizeModuleUnit(") : optimize.index("public Vector<string> unavailableHosted")
+    ]
+    for cascade in (whole_program, module_unit.replace("applySolved(module, setjmpEffects)", "apply(module)")):
+        positions = [cascade.index(step) for step in stage_five]
+        assert positions == sorted(positions), cascade
+    reachability = optimizer[
+        optimizer.index("private void eliminateUnreachable(") : optimizer.index(
+            "private void eliminateDeadDeclarations("
+        )
+    ]
+    declarations = optimizer[
+        optimizer.index("private void eliminateDeadDeclarations(") : optimizer.index("class bool isUnitLocalAdapter(")
+    ]
+    assert "GpuPipeline.eliminateUnreachable(module);" in reachability
+    assert "eliminateDeadExterns" not in reachability and "eliminateDeadTypeDeclarations" not in reachability
+    assert declarations.index("self.eliminateDeadExterns(module);") < declarations.index(
+        "self.eliminateDeadTypeDeclarations(module);"
+    )
     assert "private GpuPipeline" not in optimizer
 
     assert "public void materializeInto(" in runtime_catalog

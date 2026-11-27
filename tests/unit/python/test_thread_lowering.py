@@ -17,7 +17,7 @@ from src.compiler.python.ir.nodes import (
     IRNode,
     IRTernary,
 )
-from src.compiler.python.ir.optimizer import IROptimizer
+from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler

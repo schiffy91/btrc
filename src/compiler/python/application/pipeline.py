@@ -40,7 +40,7 @@ from ..frontend.sources import (
 )
 from ..frontend.stage import FrontendParseResult, FrontendStage
 from ..ir.nodes import IRHelperDecl, IRInclude, IRMacroDef
-from ..ir.optimizer import HostedAvailabilityError, IROptimizer
+from ..ir.optimization.optimizer import HostedAvailabilityError, IROptimizer
 from ..ir.verifier import IRVerifier
 from ..lexer.lexer import Lexer, LexerError
 from ..parser.parser import ParseError, Parser

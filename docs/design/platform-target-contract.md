@@ -463,7 +463,7 @@ The extraction is a read-only `tools/hosted_platform.py`, owned by the class `Ho
 
 The check runs in the **optimizer stage** (pipeline stage 5, not PLAN Stage 5), after reachability, not in the analyzer. A stdlib function that names a macOS-only symbol and is unreachable from a Linux program is removed before emission today, and the analyzer cannot know that.
 
-- **Python.** `ir/optimizer.py::IROptimizer` gains `refuse_unavailable_hosted(target)`. Once the reachability graph is final, it walks the reachable functions' calls and identifier references to hosted names, the reachable globals' initializers and the kept extern declarations. On references whose name is in `HOSTED_ABI.platform_unavailable_names(label)`, it reports the one that sorts first by `(function, name)`. Emission order is not stable across whole-program and `--module-units` builds, where btrcc optimizes in forked worker groups, it raises a `CompilerFailureKind.ANALYSIS` failure:
+- **Python.** `ir/optimization/optimizer.py::IROptimizer` gains `refuse_unavailable_hosted(target)`. Once the reachability graph is final, it walks the reachable functions' calls and identifier references to hosted names, the reachable globals' initializers and the kept extern declarations. On references whose name is in `HOSTED_ABI.platform_unavailable_names(label)`, it reports the one that sorts first by `(function, name)`. Emission order is not stable across whole-program and `--module-units` builds, where btrcc optimizes in forked worker groups, it raises a `CompilerFailureKind.ANALYSIS` failure:
 
   ```text
   '<name>' is not available on target <label> (hosted ABI); referenced from <function>

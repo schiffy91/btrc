@@ -103,7 +103,11 @@ def test_python_pairs_elements_with_members_only_in_the_owner() -> None:
         if path.name == "generated.py" or "__pycache__" in path.parts:
             continue
         relative = path.relative_to(PYTHON if path.is_relative_to(PYTHON) else REPO).as_posix()
-        if relative.startswith("backend/") or relative in {"ir/nodes.py", "ir/verifier.py", "ir/optimizer.py"}:
+        if relative.startswith("backend/") or relative in {
+            "ir/nodes.py",
+            "ir/verifier.py",
+            "ir/optimization/optimizer.py",
+        }:
             continue
         found.update(f"{relative}::{name}" for name in python_pairing_functions(path.read_text()))
     assert found - set(PYTHON_ALLOWED) == set(), "element/field pairing outside TypeSystem.initializer_slots"

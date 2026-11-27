@@ -20,7 +20,7 @@ from src.compiler.python.ir.nodes import (
     IRParam,
     IRVar,
 )
-from src.compiler.python.ir.optimizer import IROptimizer
+from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from tests.harness.c_toolchains import HOST_C_COMPILERS
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 

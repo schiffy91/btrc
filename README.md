@@ -1858,7 +1858,7 @@ src/
       ir/
         nodes.py               # Complete typed IR model and IRModule
         verifier.py            # IR schema and invariant verification
-        optimizer.py           # Complete IROptimizer pass owner
+        optimization/          # IROptimizer: the complete Stage 5 pass owner
         lowering/              # Composition root plus one owner per domain
                                #   (declarations, classes, functions, types, expressions,
                                #   calls, storage, ownership, statements, control flow,

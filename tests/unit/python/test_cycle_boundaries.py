@@ -16,7 +16,7 @@ from src.compiler.python.ir.nodes import (
     IRVar,
     IRVarDecl,
 )
-from src.compiler.python.ir.optimizer import IROptimizer
+from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 
 SELF_HOSTED_BOUNDARIES = Path("src/compiler/btrc/ir/lowering/ownership/CycleBoundaries.btrc")
