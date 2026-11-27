@@ -1,7 +1,7 @@
 /* Unix conversions remain exact outside the signed 32-bit epoch range. */
+import Library.Core.Time.DateTime;
 
 #include <assert.h>
-#include "../../../src/stdlib/DateTime.btrc"
 
 int main() {
 	DateTime rollover = DateTime.fromUnix(2147483648LL);

@@ -9,12 +9,11 @@ int main() {
 	if (input == null) { throw "Invalid test stream"; }
 	Vector<int> fragments = [0, 1, 1, 1, 1, 5, 5, input.length];
 	var reader = ZlibReader(input, fragments);
-	var output = Bytes.zeros(9);
-	unsigned char* target = (unsigned char*)output.data;
+	unsigned char target[9];
 	reader.read(target, 2);
 	reader.read(target + 2, 7);
 	reader.finish();
-	if (output.toHex() != "616263616263616263") { throw "Wrong zlib output"; }
+	if (Bytes.fromRaw((char*)target, 9).toHex() != "616263616263616263") { throw "Wrong zlib output"; }
 
 	for (int which = 0; which < 5; which++) {
 		var bytes = input.slice(0, input.length);
@@ -24,8 +23,9 @@ int main() {
 		Vector<int> ranges = which == 4 ? [0] : [0, last];
 		bool refused = false;
 		try {
+			unsigned char exactTarget[9];
 			var exact = ZlibReader(bytes, ranges);
-			exact.read(target, which == 0 ? 8 : 9);
+			exact.read(exactTarget, which == 0 ? 8 : 9);
 			exact.finish();
 		} catch (string error) { refused = true; }
 		if (!refused) { throw "Invalid zlib stream was accepted"; }

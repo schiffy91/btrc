@@ -32,7 +32,7 @@ class JsonClosureFixture {
 int main() {
 	JSONValue closure = JsonClosureFixture.build(700);
 	string document = closure.document();
-	assert(closure.size() == 700);
+	assert(closure.length == 700);
 	assert(document.length == 635603);
 	assert(document.startsWith("{\n  \"/nix/store/0000-semu-runtime-dependency\": {\n"));
 	assert(document.endsWith("\n}\n"));
@@ -41,11 +41,11 @@ int main() {
 
 	JSONValue prettyRoundTrip = JSONValue.parse(document);
 	assert(!prettyRoundTrip.isError());
-	assert(prettyRoundTrip.size() == 700);
+	assert(prettyRoundTrip.length == 700);
 	assert(prettyRoundTrip.document() == document);
 	JSONValue last = prettyRoundTrip.get("/nix/store/0699-semu-runtime-dependency");
 	assert(last.get("narSize").asInt() == 1049275);
-	assert(last.get("references").size() == 3);
+	assert(last.get("references").length == 3);
 	assert(last.get("registration").asString().length == 512);
 
 	string compact = closure.stringify();
@@ -54,7 +54,7 @@ int main() {
 	assert(compactRoundTrip.stringify() == compact);
 	assert(compactRoundTrip.document() == document);
 
-	print(f"entries={closure.size()} bytes={document.length}");
+	print(f"entries={closure.length} bytes={document.length}");
 	print("PASS: test_stdlib_json_large_document");
 	return 0;
 }

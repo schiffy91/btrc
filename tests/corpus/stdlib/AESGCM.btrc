@@ -8,28 +8,35 @@ class GCMVector {
 		return bytes;
 	}
 
+	class void copyBytes(unsigned char* destination, Bytes source) {
+		for (int index = 0; index < source.length; index++) { destination[index] = (unsigned char)source.get(index); }
+	}
+
 	class void check(string keyHex, string nonceHex, string aadHex, string plainHex, string cipherHex, string tagHex) {
 		Bytes key = GCMVector.hex(keyHex);
 		Bytes nonce = GCMVector.hex(nonceHex);
 		Bytes aad = GCMVector.hex(aadHex);
 		Bytes plain = GCMVector.hex(plainHex);
-		Bytes cipher = Bytes.zeros(plain.length);
-		Bytes tag = Bytes.zeros(16);
-		unsigned char* output = (unsigned char*)cipher.data;
-		unsigned char* mac = (unsigned char*)tag.data;
-		unsigned char* associated = (unsigned char*)aad.data;
-		unsigned char* iv = (unsigned char*)nonce.data;
-		unsigned char* secret = (unsigned char*)key.data;
-		Expect.isTrue(AESGCM.seal(output, mac, (unsigned char*)plain.data, plain.length, associated, aad.length, iv, secret, key.length));
-		Expect.isTrue(cipher == GCMVector.hex(cipherHex));
-		Expect.isTrue(tag == GCMVector.hex(tagHex));
+		unsigned char output[128];
+		unsigned char mac[16];
+		unsigned char associated[128];
+		unsigned char iv[16];
+		unsigned char secret[32];
+		unsigned char input[128];
+		GCMVector.copyBytes(associated, aad);
+		GCMVector.copyBytes(iv, nonce);
+		GCMVector.copyBytes(secret, key);
+		GCMVector.copyBytes(input, plain);
+		Expect.isTrue(AESGCM.seal(output, mac, input, plain.length, associated, aad.length, iv, secret, key.length));
+		Expect.isTrue(Bytes.fromRaw((char*)output, plain.length) == GCMVector.hex(cipherHex));
+		Expect.isTrue(Bytes.fromRaw((char*)mac, 16) == GCMVector.hex(tagHex));
 		mac[15] ^= 1;
-		Expect.isFalse(AESGCM.open(output, output, cipher.length, mac, associated, aad.length, iv, secret, key.length));
-		Expect.isTrue(cipher == GCMVector.hex(cipherHex));
+		Expect.isFalse(AESGCM.open(output, output, plain.length, mac, associated, aad.length, iv, secret, key.length));
+		Expect.isTrue(Bytes.fromRaw((char*)output, plain.length) == GCMVector.hex(cipherHex));
 		mac[15] ^= 1;
-		Expect.isTrue(AESGCM.open(output, output, cipher.length, mac, associated, aad.length, iv, secret, key.length));
-		Expect.isTrue(cipher == plain);
-		Expect.isFalse(AESGCM.seal(output, mac, output, cipher.length, associated, aad.length, iv, secret, 24));
+		Expect.isTrue(AESGCM.open(output, output, plain.length, mac, associated, aad.length, iv, secret, key.length));
+		Expect.isTrue(Bytes.fromRaw((char*)output, plain.length) == plain);
+		Expect.isFalse(AESGCM.seal(output, mac, output, plain.length, associated, aad.length, iv, secret, 24));
 	}
 }
 
@@ -45,7 +52,7 @@ int main() {
 	table += "e1f8981169d98e949b1e87e9ce5528df8ca1890dbfe6426841992d0fb054bb16";
 	Bytes sbox = GCMVector.hex(table);
 	for (unsigned int value = 0U; value < 256U; value++) {
-		Expect.isTrue(AESBlock.substitute(value) == ((unsigned char*)sbox.data)[value]);
+		Expect.isTrue(AESBlock.substitute(value) == (unsigned char)sbox.get((int)value));
 	}
 	string key = "00000000000000000000000000000000";
 	string nonce = "000000000000000000000000";

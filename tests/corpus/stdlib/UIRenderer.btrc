@@ -398,10 +398,10 @@ void assertLayoutStyleReuse() {
 	assert(copied.width() == 0 && copied.fitWidth() && copied.height() == 31 && copied.fontSize() == 18 && copied.lineHeight() == 22 && copied.fontWeight() == 600);
 	assert(copied.textAlignment() == UI_TEXT_ALIGN_RIGHT && copied.crossAlignment() == UI_ALIGN_END);
 	assert(copied.hasBackground() && copied.hasForeground() && copied.hasBorder() && copied.hasMarker());
-	assert(copied.background() != original.background() && copied.background() == original.background());
-	assert(copied.foreground() != original.foreground() && copied.foreground() == original.foreground());
-	assert(copied.border() != original.border() && copied.border() == original.border());
-	assert(copied.marker() != original.marker() && copied.marker() == original.marker());
+	assert((void*)copied.background() != (void*)original.background() && copied.background() == original.background());
+	assert((void*)copied.foreground() != (void*)original.foreground() && copied.foreground() == original.foreground());
+	assert((void*)copied.border() != (void*)original.border() && copied.border() == original.border());
+	assert((void*)copied.marker() != (void*)original.marker() && copied.marker() == original.marker());
 	copied.background().red = 255;
 	copied.foreground().green = 255;
 	copied.border().blue = 255;

@@ -1,8 +1,8 @@
 import Library.UI.Native;
 import Library.UI.Native.IWindow;
 
-import ../fixtures/game_engine/Input.btrc;
-import ../fixtures/game_engine/GameObject.btrc;
+import ../../fixtures/game_engine/Input.btrc;
+import ../../fixtures/game_engine/GameObject.btrc;
 #include <assert.h>
 
 int main() {

@@ -10,13 +10,13 @@ int main() {
 	var doc = JSONValue.parse("{\"a\":{\"b\":[1,2.5,true,null,\"x\\\"y\"]},\"c\":-3e2}");
 	assert(!doc.isError());
 	assert(doc.isObject());
-	assert(doc.size() == 2);
+	assert(doc.length == 2);
 
 	var a = doc.get("a");
 	assert(a.isObject());
 	var b = a.get("b");
 	assert(b.isArray());
-	assert(b.size() == 5);
+	assert(b.length == 5);
 
 	assert(b.at(0).isNumber());
 	assert(b.at(0).isInt());
@@ -46,7 +46,7 @@ int main() {
 	assert(a.asInt() == 0);                       /* object as int */
 	assert(b.asString() == "");              /* array as string */
 	assert(c.asBool() == false);                  /* number as bool */
-	assert(doc.size() == 2 && b.size() == 5);
+	assert(doc.length == 2 && b.length == 5);
 	print("PASS: safe-defaults");
 
 	/* ---- keys() in insertion order ---------------------------------- */
@@ -114,9 +114,9 @@ int main() {
 	assert(JSONValue.parse("true").asBool() == true);
 	assert(JSONValue.parse("null").isNull());
 	assert(JSONValue.parse("\"hi\"").asString() == "hi");
-	assert(JSONValue.parse("[]").isArray() && JSONValue.parse("[]").size() == 0);
-	assert(JSONValue.parse("{}").isObject() && JSONValue.parse("{}").size() == 0);
-	assert(JSONValue.parse("  [ 1 , 2 ]  ").size() == 2);   /* whitespace */
+	assert(JSONValue.parse("[]").isArray() && JSONValue.parse("[]").length == 0);
+	assert(JSONValue.parse("{}").isObject() && JSONValue.parse("{}").length == 0);
+	assert(JSONValue.parse("  [ 1 , 2 ]  ").length == 2);   /* whitespace */
 	print("PASS: scalars");
 
 	/* ---- Malformed input returns an error sentinel, never crashes --- */

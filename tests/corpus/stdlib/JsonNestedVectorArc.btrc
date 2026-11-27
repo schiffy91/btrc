@@ -28,13 +28,13 @@ int main() {
 	for t in range(3) {
 		JSONValue root = trees.get(t);
 		assert(root.isArray());
-		assert(root.size() == 3);
+		assert(root.length == 3);
 		JSONValue obj = root.at(1);
 		assert(obj.isObject());
 		assert(obj.get("index").asInt() == 1);
 		JSONValue children = obj.get("children");
 		assert(children.isArray());
-		assert(children.size() == 2);
+		assert(children.length == 2);
 		assert(children.at(0).asInt() == 1);
 		assert(children.at(1).asString() == "item1");
 	}
@@ -43,7 +43,7 @@ int main() {
 	string s = trees.get(0).stringify();
 	JSONValue reparsed = JSONValue.parse(s);
 	assert(reparsed.isArray());
-	assert(reparsed.size() == 3);
+	assert(reparsed.length == 3);
 	assert(reparsed.at(2).get("index").asInt() == 2);
 
 	// Scope exit releases `trees`, which recursively releases every nested

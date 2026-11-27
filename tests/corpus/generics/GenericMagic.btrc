@@ -16,16 +16,16 @@ class Bag<T> {
 	}
 
 	public void add(T val) {
-		if (self.length >= self.cap) {
+		if (self.len >= self.cap) {
 			self.cap = self.cap == 0 ? 4 : self.cap * 2;
 			self.data = (T*)__btrc_safe_realloc(self.data, sizeof(T) * (size_t)self.cap);
 		}
-		self.data[self.length] = val;
+		self.data[self.len] = val;
 		self.len++;
 	}
 
 	public bool contains(T val) {
-		for (int i = 0; i < self.length; i++) {
+		for (int i = 0; i < self.len; i++) {
 			if (__btrc_eq(self.data[i], val)) { return true; }
 		}
 		return false;
@@ -33,7 +33,7 @@ class Bag<T> {
 
 	public T min() {
 		T m = self.data[0];
-		for (int i = 1; i < self.length; i++) {
+		for (int i = 1; i < self.len; i++) {
 			if (__btrc_lt(self.data[i], m)) { m = self.data[i]; }
 		}
 		return m;
@@ -41,7 +41,7 @@ class Bag<T> {
 
 	public T max() {
 		T m = self.data[0];
-		for (int i = 1; i < self.length; i++) {
+		for (int i = 1; i < self.len; i++) {
 			if (__btrc_gt(self.data[i], m)) { m = self.data[i]; }
 		}
 		return m;

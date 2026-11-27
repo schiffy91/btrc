@@ -4,14 +4,7 @@ import Library.System.CLI;
 #include <assert.h>
 
 int main() {
-	var arguments = CLIArgs(0, null);
-	arguments.values.push("build");
-	arguments.values.push("--name");
-	arguments.values.push("lorem");
-	arguments.values.push("--level=3");
-	arguments.values.push("--dry-run");
-	arguments.values.push("--");
-	arguments.values.push("--literal");
+	var arguments = CLIArgs.from(["build", "--name", "lorem", "--level=3", "--dry-run", "--", "--literal"]);
 
 	assert(arguments.length == 7);
 	assert(arguments.get(0) == "build");
@@ -40,11 +33,7 @@ int main() {
 	}
 	assert(missingRaised);
 
-	var repeated = CLIArgs(0, null);
-	repeated.values.push("run");
-	repeated.values.push("--arg");
-	repeated.values.push("one=1");
-	repeated.values.push("--arg=two=2");
+	var repeated = CLIArgs.from(["run", "--arg", "one=1", "--arg=two=2"]);
 	var repeatedCommandLine = CLICommandLine.parseFrom(repeated, 1);
 	assert(repeatedCommandLine.operandCount() == 0);
 	assert(repeatedCommandLine.values("--arg").length == 2);
@@ -53,10 +42,7 @@ int main() {
 	assert(repeatedCommandLine.option("--arg") == "two=2");
 	assert(!repeatedCommandLine.has("--missing"));
 
-	var negative = CLIArgs(0, null);
-	negative.values.push("--limit");
-	negative.values.push("-1");
-	negative.values.push("--verbose");
+	var negative = CLIArgs.from(["--limit", "-1", "--verbose"]);
 	var negativeCommandLine = CLICommandLine.parse(negative);
 	assert(negativeCommandLine.option("--limit") == "-1");
 	assert(negativeCommandLine.flag("--verbose"));

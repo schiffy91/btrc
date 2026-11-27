@@ -31,9 +31,12 @@ int descriptorCount() {
 void writeBytes(string path, Bytes content) {
 	int descriptor = open(path, (int)O_WRONLY | (int)O_CREAT | (int)O_EXCL | (int)O_CLOEXEC, (mode_t)0o600);
 	assert(descriptor >= 0);
+	char buffer[64];
+	assert(content.length <= 64);
+	for (int index = 0; index < content.length; index++) { buffer[index] = (char)content.get(index); }
 	int written = 0;
 	while (written < content.length) {
-		ssize_t count = write(descriptor, content.data + written, (size_t)(content.length - written));
+		ssize_t count = write(descriptor, buffer + written, (size_t)(content.length - written));
 		assert(count > (ssize_t)0);
 		written = written + (int)count;
 	}
