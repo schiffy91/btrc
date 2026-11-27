@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
+import functools
 import json
 import os
 import re
@@ -30,6 +31,26 @@ UPLOAD_ARTIFACT = "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6
 LOCAL_PASSES = "schiffy91/ci-local/.github/workflows/local-passes.yml@46bebec22a3affc1be02f115640488afdbbcf31a"
 SETUP_NODE = "actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e"
 SKIP_REPORTS = "build/skip-report*.json"
+
+# Example changed paths for the plan cases. Each is a tracked file
+# (`test_every_example_changed_path_is_tracked`): a case that names a path the
+# repository no longer has keeps passing against a selector that is just as stale.
+MACOS_GUI_SOURCE = "src/stdlib/UI/Native/MacOS/MacOSWindow.btrc"
+LINUX_GUI_SOURCE = "src/stdlib/UI/Native/Linux/PortalFilePicker.btrc"
+GUI_README = "src/stdlib/UI/Native/README.md"
+CANVAS_SOURCE = "src/stdlib/UI/Canvas/Element.btrc"
+HTTP_SOURCE = "src/stdlib/Net/HTTP/HTTPClient.btrc"
+LINUX_AUDIO_SOURCE = "src/stdlib/Media/Audio/Linux/KernelPcm.btrc"
+IMAGE_SOURCE = "src/stdlib/Media/Image/EncodedImage.btrc"
+EXAMPLE_CHANGED_PATHS = (
+    MACOS_GUI_SOURCE,
+    LINUX_GUI_SOURCE,
+    GUI_README,
+    CANVAS_SOURCE,
+    HTTP_SOURCE,
+    LINUX_AUDIO_SOURCE,
+    IMAGE_SOURCE,
+)
 
 
 def _workflow(name: str) -> str:
@@ -452,7 +473,7 @@ def test_every_workflow_parses_and_follows_its_class_trigger_policy() -> None:
         (
             "ios.yml",
             "push:\n  branches: [main]\n  paths: ['.github/workflows/*.yml']\npull_request:\n  branches: [main]\n"
-            "  paths: ['.github/workflows/*.yml', src/stdlib/GUI/IOS/**]\nworkflow_dispatch:\n",
+            "  paths: ['.github/workflows/*.yml', src/stdlib/UI/Native/IOS/**]\nworkflow_dispatch:\n",
             0,
         ),
         ("android.yml", "push:\n  branches: [main]\npull_request:\n  branches: [main]\nworkflow_dispatch:\n", 2),
@@ -851,7 +872,9 @@ def test_scope_full_paths_cover_the_compilers_and_their_stdlib_closure() -> None
         "src/runtime/core/core.c",
         "src/compiler/codegen/ast.py",
         "src/stdlib/Interop/Callback/Callback.btrc",
-        "src/stdlib/System/Concurrency/Unix/ProcessThreadsProvider.btrc",
+        "src/stdlib/System/Concurrency/Linux/ProcessThreadsProvider.btrc",
+        "src/stdlib/System/CLI/CLI.btrc",
+        "src/stdlib/Media/Realtime/SPSC.btrc",
         ".github/workflows/macos.yml",
         ".github/workflows/release.yml",
         ".github/ci/tiers.toml",
@@ -859,9 +882,12 @@ def test_scope_full_paths_cover_the_compilers_and_their_stdlib_closure() -> None
         "flake.lock",
     ):
         assert full.search(path), path
+        assert path in _tracked_files(), path
     for path in (
-        "src/stdlib/GUI/MacOS/Window.btrc",
-        "src/stdlib/UI/Button.btrc",
+        MACOS_GUI_SOURCE,
+        CANVAS_SOURCE,
+        HTTP_SOURCE,
+        "src/stdlib/Media/Realtime/RealtimeClock.btrc",
         "src/stdlib/btrc.toml",
         "src/stdlib/btrc.lock",
         "tests/unit/python/test_ci_workflow_contracts.py",
@@ -886,7 +912,7 @@ def test_scope_counts_every_markdown_file_a_test_or_tool_reads_as_code() -> None
     }
     assert {"AGENTS.md", "docs/design/compiler-structure.md", "docs/design/stdlib-dependencies.md"} <= read
     assert sorted(name for name in read if not test_read.search(name)) == []
-    for name in ("AGENTS.md", "src/stdlib/GUI/README.md", "docs/design/compiler-structure.md"):
+    for name in ("AGENTS.md", GUI_README, "docs/design/compiler-structure.md"):
         assert test_read.search(name), name
     for name in (
         "docs/notes.md",
@@ -895,6 +921,141 @@ def test_scope_counts_every_markdown_file_a_test_or_tool_reads_as_code() -> None
         "docs/user/guide.md",
     ):
         assert not test_read.search(name), name
+
+
+@functools.cache
+def _tracked_files() -> tuple[str, ...]:
+    listing = subprocess.run(
+        ["git", "-c", "safe.directory=*", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True, timeout=60
+    )
+    return tuple(os.fsdecode(name) for name in listing.stdout.split(b"\0") if name)
+
+
+def _selects_a_tracked_file(pattern: str) -> bool:
+    """Whether one pattern of a `paths` filter, with its `!` dropped, matches a tracked file."""
+
+    return any(_github_paths_match([pattern.removeprefix("!")], path) for path in _tracked_files())
+
+
+# Selectors that legitimately match no tracked file, each with its reason. A
+# selector outside this table that matches nothing names content that moved or
+# was deleted, and silently stops selecting its lane.
+UNMATCHED_SELECTORS: dict[str, str] = {}
+
+
+def _tier_selectors() -> dict[str, list[str]]:
+    """Every path glob of .github/ci/tiers.toml, with the entries that carry it."""
+
+    selectors: dict[str, list[str]] = {}
+    for index, rule in enumerate(TIERS.corpus):
+        for pattern in rule.paths:
+            selectors.setdefault(pattern, []).append(f"corpus[{index}]")
+    for name, patterns in TIERS.paths.items():
+        for pattern in patterns:
+            selectors.setdefault(pattern, []).append(f"paths.{name}")
+    for job in TIERS.jobs:
+        for pattern in job.condition.changed_paths:
+            selectors.setdefault(pattern, []).append(job.reference)
+    for shard in TIERS.shards:
+        for pattern in shard.condition.changed_paths:
+            selectors.setdefault(pattern, []).append(shard.job)
+    return selectors
+
+
+def _workflow_path_filters() -> dict[str, list[str]]:
+    """Every pattern of a workflow's `paths` and `paths-ignore` filters, with the triggers that carry it."""
+
+    filters: dict[str, list[str]] = {}
+    for path in _workflow_paths():
+        triggers = _parsed(path.name).get("on")
+        for event, rule in triggers.items() if isinstance(triggers, dict) else ():
+            for key in ("paths", "paths-ignore"):
+                patterns = rule.get(key, []) if isinstance(rule, dict) else []
+                for pattern in patterns if isinstance(patterns, list) else [patterns]:
+                    filters.setdefault(str(pattern), []).append(f"{path.name} on.{event}.{key}")
+    return filters
+
+
+def test_every_tier_selector_and_workflow_paths_filter_matches_a_tracked_file() -> None:
+    selectors = _tier_selectors()
+    filters = _workflow_path_filters()
+    assert {"src/stdlib/UI/**", "!**/MacOS/**", "src/stdlib/System/Process/**"} <= set(selectors)
+    assert {"src/stdlib/Interop/Java/**", ".github/workflows/host-android.yml"} <= set(filters)
+    stale = {
+        pattern: sorted(set(owners))
+        for source in (selectors, filters)
+        for pattern, owners in source.items()
+        if pattern not in UNMATCHED_SELECTORS and not _selects_a_tracked_file(pattern)
+    }
+    assert not stale, f"path selectors that match no tracked file: {stale}"
+    for pattern, reason in UNMATCHED_SELECTORS.items():
+        assert reason.strip(), pattern
+        assert pattern in selectors or pattern in filters, f"{pattern} is allowed but nothing names it"
+        assert not _selects_a_tracked_file(pattern), f"{pattern} matches a tracked file; drop its allowance"
+
+
+def test_every_example_changed_path_is_tracked() -> None:
+    assert sorted(set(EXAMPLE_CHANGED_PATHS) - set(_tracked_files())) == []
+
+
+def _regex_group_end(pattern: str, opening: int) -> int:
+    depth = 0
+    index = opening
+    while index < len(pattern):
+        character = pattern[index]
+        if character == "\\":
+            index += 1
+        elif character == "[":
+            index = pattern.index("]", index + 1)
+        elif character == "(":
+            depth += 1
+        elif character == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+        index += 1
+    raise AssertionError(f"unclosed group in {pattern!r}")
+
+
+def _regex_branches(pattern: str) -> list[str]:
+    """`pattern` with the alternation of every plain group expanded: one regex per branch."""
+
+    finished: list[str] = []
+    branches = [""]
+    index = 0
+    while index < len(pattern):
+        character = pattern[index]
+        if character == "|":
+            finished += branches
+            branches = [""]
+            index += 1
+            continue
+        if character == "(":
+            closing = _regex_group_end(pattern, index)
+            assert pattern[index + 1] != "?" and pattern[closing + 1 : closing + 2] not in ("*", "+", "?", "{"), pattern
+            inner = _regex_branches(pattern[index + 1 : closing])
+            branches = [branch + alternative for branch in branches for alternative in inner]
+            index = closing + 1
+            continue
+        width = 2 if character == "\\" else pattern.index("]", index + 1) - index + 1 if character == "[" else 1
+        branches = [branch + pattern[index : index + width] for branch in branches]
+        index += width
+    return finished + branches
+
+
+def test_regex_branches_expand_nested_alternations() -> None:
+    assert _regex_branches(r"^(a/(b|c)/|d\.e$)|(^|/)f$") == ["^a/b/", "^a/c/", r"^d\.e$", "^f$", "/f$"]
+
+
+@pytest.mark.parametrize("variable", ["FULL_PATHS", "TEST_READ_MARKDOWN"])
+def test_every_branch_of_the_scope_path_regexes_matches_a_tracked_file(variable: str) -> None:
+    patterns = {workflow: _scope_step(workflow)["env"][variable] for workflow in (*CORE_WORKFLOWS, "host-android.yml")}
+    assert len(set(patterns.values())) == 1, f"{variable} differs between the scope jobs: {patterns}"
+    branches = _regex_branches(patterns["ci.yml"])
+    assert len(branches) > 5, branches
+    compiled = [(branch, re.compile(branch)) for branch in branches]
+    stale = [branch for branch, regex in compiled if not any(regex.search(path) for path in _tracked_files())]
+    assert not stale, f"{variable} branches that match no tracked file: {stale}"
 
 
 # A shell function, sourced before the step's script: it shadows any gh on
@@ -1040,7 +1201,7 @@ def _plan(
         ("pull_request", "stage30/notes", ("docs/notes.md",), {}, "docs"),
         ("pull_request", "codex/cx-uia-07", ("docs/design/notes.md", "AGENTS.md"), {}, "lane"),
         ("pull_request", "codex/cx-stdlib-01", ("docs/user/guide.md",), {}, "docs"),
-        ("pull_request", "stage30/notes", ("src/stdlib/GUI/README.md",), {}, "pr"),
+        ("pull_request", "stage30/notes", (GUI_README,), {}, "pr"),
         (
             "pull_request",
             "codex/ui0-catalog",
@@ -1063,8 +1224,8 @@ def _plan(
             "main",
         ),
         ("pull_request", "codex/cx-uia-09", ("tests/harness/moved.py <- src/compiler/python/main.py",), {}, "main"),
-        ("pull_request", "codex/cx-uia-09", ("src/stdlib/GUI/Linux/Window.btrc",), {"labels": ("ci:full",)}, "main"),
-        ("pull_request", "codex/cx-uia-09", ("src/stdlib/GUI/Linux/Window.btrc",), {"labels": ("ci:fast",)}, "lane"),
+        ("pull_request", "codex/cx-uia-09", (LINUX_GUI_SOURCE,), {"labels": ("ci:full",)}, "main"),
+        ("pull_request", "codex/cx-uia-09", (LINUX_GUI_SOURCE,), {"labels": ("ci:fast",)}, "lane"),
         ("pull_request", "codex/cx-uia-09", tuple(f"docs/n{i}.md" for i in range(150)), {}, "docs"),
         ("pull_request", "codex/cx-uia-09", ("docs/a.md",), {"changed_files": 3001}, "main"),
         ("pull_request", "stage30/ci-codex-lanes", ("tests/unit/python/test_x.py",), {}, "pr"),
@@ -1094,7 +1255,7 @@ def test_a_docs_only_pull_request_runs_only_the_static_job(tmp_path: Path) -> No
 
 
 def test_a_compiler_pull_request_runs_the_full_main_matrix(tmp_path: Path) -> None:
-    files = ("src/compiler/python/main.py", "src/stdlib/GUI/MacOS/Window.btrc")
+    files = ("src/compiler/python/main.py", MACOS_GUI_SOURCE)
     tier = _classify(tmp_path, "pull_request", "stage38/ci-tiers", files)
     assert tier == "main"
     for workflow in CORE_WORKFLOWS:
@@ -1135,16 +1296,16 @@ LANE_GUI_LINUX = [*LANE_HEAVY_LINUX, "linux-gui", "linux-gui-coverage", "linux-e
             ["native-bundle", "native-gui", "native-gui-coverage", "macos-e40"],
         ),
         (
-            ("src/stdlib/GUI/MacOS/Window.btrc",),
+            (MACOS_GUI_SOURCE,),
             LANE_HEAVY_LINUX,
             ["native-bundle", "native-gui", "native-gui-coverage", "macos-e40"],
         ),
         (
-            ("src/stdlib/GUI/Linux/Window.btrc",),
+            (LINUX_GUI_SOURCE,),
             LANE_GUI_LINUX,
             ["native-bundle", "native-gui", "native-gui-coverage", "macos-e40"],
         ),
-        (("src/stdlib/HTTP/Client.btrc",), LANE_HEAVY_LINUX, []),
+        ((HTTP_SOURCE,), LANE_HEAVY_LINUX, []),
         (
             ("tests/unit/python/test_native_gui_target.py",),
             [*LANE_LIGHT_LINUX, "linux-gui", "linux-gui-coverage", "linux-e40"],
@@ -1164,7 +1325,7 @@ def test_a_lane_pull_request_runs_the_jobs_its_paths_select(
     shards = [row["shard"] for row in ci["matrix"]["tests"]["include"]]
     assert shards == ([name for name, _ in _tier_shards("ci.yml", "main")] if "bench" in linux else ["unit"])
     assert _plan(tmp_path, "macos.yml", tier)["jobs"] == macos
-    expected_windows = ["win32-native-build", "win32-native"] if files == ("src/stdlib/HTTP/Client.btrc",) else []
+    expected_windows = ["win32-native-build", "win32-native"] if files == (HTTP_SOURCE,) else []
     assert _plan(tmp_path, "windows.yml", tier)["jobs"] == expected_windows
 
 
@@ -2114,11 +2275,11 @@ def test_the_linux_gui_shard_runs_each_session_and_keeps_its_evidence() -> None:
         assert plan["matrix"]["linux-gui"]["include"] == rows, tier
     # A pull request or lane that touches a GUI path runs the gating Wayland session.
     for tier in ("pr", "lane"):
-        touched = TIERS.plan("ci.yml", tier, ["src/stdlib/Audio/Linux/Alsa.btrc"])
+        touched = TIERS.plan("ci.yml", tier, [LINUX_AUDIO_SOURCE])
         assert touched["matrix"]["linux-gui"]["include"] == gating, tier
     assert "linux-gui" not in TIERS.plan("ci.yml", "docs")["jobs"]
-    assert "linux-gui" not in TIERS.plan("ci.yml", "pr", ["src/stdlib/GUI/MacOS/Window.btrc"])["jobs"]
-    assert "linux-gui" in TIERS.plan("ci.yml", "pr", ["src/stdlib/Audio/Linux/Alsa.btrc"])["jobs"]
+    assert "linux-gui" not in TIERS.plan("ci.yml", "pr", [MACOS_GUI_SOURCE])["jobs"]
+    assert "linux-gui" in TIERS.plan("ci.yml", "pr", [LINUX_AUDIO_SOURCE])["jobs"]
     for macos_only in (
         "tests/native/audio/CoreAudioDevice.btrc",
         "tests/native/gui/MacOSTextFieldConformance.btrc",
@@ -2127,7 +2288,7 @@ def test_the_linux_gui_shard_runs_each_session_and_keeps_its_evidence() -> None:
         "tests/unit/python/test_native_objective_c_blocks.py",
     ):
         assert "linux-gui" not in TIERS.plan("ci.yml", "pr", [macos_only])["jobs"], macos_only
-    for linux in ("src/stdlib/Image/EncodedImage.btrc", "tests/unit/python/test_build_safety.py"):
+    for linux in (IMAGE_SOURCE, "tests/unit/python/test_build_safety.py"):
         assert "linux-gui" in TIERS.plan("ci.yml", "pr", [linux])["jobs"], linux
     # One container run of the shard target per row, with the CI shard budgets.
     commands = _job_commands(job, "ci.yml", "linux-gui")
@@ -2280,9 +2441,9 @@ def test_linux_e40_has_serial_cells_and_complete_artifacts() -> None:
     for tier in ("extended", "release", "native-gui"):
         assert TIERS.plan("ci.yml", tier)["matrix"]["linux-e40"]["include"] == rows
     for tier in ("pr", "lane"):
-        touched = TIERS.plan("ci.yml", tier, ["src/stdlib/GUI/Linux/LinuxApplication.btrc"])
+        touched = TIERS.plan("ci.yml", tier, [LINUX_GUI_SOURCE])
         assert touched["matrix"]["linux-e40"]["include"] == gating
-        assert "linux-e40" not in TIERS.plan("ci.yml", tier, ["src/stdlib/GUI/MacOS/MacOSWindow.btrc"])["jobs"]
+        assert "linux-e40" not in TIERS.plan("ci.yml", tier, [MACOS_GUI_SOURCE])["jobs"]
     assert "linux-e40" not in TIERS.plan("ci.yml", "docs")["jobs"]
     commands = _job_commands(job, "ci.yml", "linux-e40")
     executions = [command for command in commands if "test-e40-linux" in command]
@@ -2342,8 +2503,8 @@ def test_macos_e40_runs_four_required_hosted_cells_with_retained_evidence() -> N
     for tier in ("main", "extended", "release", "native-gui"):
         assert TIERS.plan("macos.yml", tier)["matrix"]["macos-e40"]["include"] == rows
     for tier in ("pr", "lane"):
-        assert "macos-e40" in TIERS.plan("macos.yml", tier, ["src/stdlib/GUI/MacOS/MacOSWindow.btrc"])["jobs"]
-        assert "macos-e40" not in TIERS.plan("macos.yml", tier, ["src/stdlib/HTTP/Client.btrc"])["jobs"]
+        assert "macos-e40" in TIERS.plan("macos.yml", tier, [MACOS_GUI_SOURCE])["jobs"]
+        assert "macos-e40" not in TIERS.plan("macos.yml", tier, [HTTP_SOURCE])["jobs"]
     assert "macos-e40" not in TIERS.plan("macos.yml", "docs")["jobs"]
     executions = [command for command in _job_commands(job, "macos.yml", "macos-e40") if "test-e40-macos" in command]
     assert len(executions) == 4
