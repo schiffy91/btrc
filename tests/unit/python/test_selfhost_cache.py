@@ -106,6 +106,21 @@ def test_fingerprint_follows_the_sources_and_the_toolchain(tmp_path: Path) -> No
     assert _cache(cc, repo).fingerprint() != key
 
 
+def test_fingerprint_follows_the_exception_lowering_switch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A build inherits BTRC_ERROR_RETURN, and each compiler reads it at its process entry."""
+
+    repo, cc = _checkout(tmp_path / "checkout"), _toolchain(tmp_path / "tools")
+    monkeypatch.delenv(SelfhostCompilerCache.ERROR_RETURN_VARIABLE, raising=False)
+    default = _cache(cc, repo).fingerprint()
+    monkeypatch.setenv(SelfhostCompilerCache.ERROR_RETURN_VARIABLE, "1")
+    switched = _cache(cc, repo).fingerprint()
+    monkeypatch.setenv(SelfhostCompilerCache.ERROR_RETURN_VARIABLE, "0")
+    explicit = _cache(cc, repo).fingerprint()
+
+    assert default == explicit
+    assert switched != default
+
+
 def test_cache_root_is_the_checkouts_unless_one_is_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(SelfhostCompilerCache.ROOT_VARIABLE, raising=False)
     assert SelfhostCompilerCache.configured_root(tmp_path) == tmp_path / "build" / "test-btrcc"

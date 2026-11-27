@@ -66,6 +66,7 @@
       }
     ],
     "freestanding": false,
+    "error_return": false,
     "runtime_roots": {
       "$set": []
     },
@@ -130,7 +131,8 @@
         },
         "params": [],
         "is_static": false,
-        "c_linkage": false
+        "c_linkage": false,
+        "may_throw": false
       }
     ],
     "helper_decls": [
@@ -179,7 +181,12 @@
         "archive_export": false,
         "is_realtime": false,
         "c_linkage": false,
-        "source_file": "$REPOSITORY/build/verification/compiler-boundaries/workspace/sources/surface/surface.btrc"
+        "source_file": "$REPOSITORY/build/verification/compiler-boundaries/workspace/sources/surface/surface.btrc",
+        "role": "",
+        "implements": "",
+        "error_exit": "",
+        "error_state": "",
+        "may_throw": false
       },
       {
         "$type": "IRFunctionDef",
@@ -214,13 +221,15 @@
                     "helper_ref": "__btrc_string_or_empty",
                     "realtime_provenance": "",
                     "cleanup_slot": null,
-                    "never_returns": false
+                    "never_returns": false,
+                    "unwind": ""
                   }
                 ],
                 "helper_ref": "",
                 "realtime_provenance": "",
                 "cleanup_slot": null,
-                "never_returns": false
+                "never_returns": false,
+                "unwind": ""
               }
             },
             {
@@ -253,7 +262,8 @@
                 "helper_ref": "__btrc_program_cycle_boundary",
                 "realtime_provenance": "",
                 "cleanup_slot": null,
-                "never_returns": false
+                "never_returns": false,
+                "unwind": ""
               }
             },
             {
@@ -271,7 +281,12 @@
         "archive_export": false,
         "is_realtime": false,
         "c_linkage": false,
-        "source_file": "$REPOSITORY/build/verification/compiler-boundaries/workspace/sources/surface/surface.btrc"
+        "source_file": "$REPOSITORY/build/verification/compiler-boundaries/workspace/sources/surface/surface.btrc",
+        "role": "",
+        "implements": "",
+        "error_exit": "",
+        "error_state": "",
+        "may_throw": false
       }
     ],
     "gpu_kernels": [],

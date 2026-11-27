@@ -223,6 +223,7 @@ class SelfhostCompilerCache:
     )
     # What a helper driver may read of the stdlib: any of it.
     STDLIB_GLOBS = ("*.btrc", "*.toml", "*.h")
+    ERROR_RETURN_VARIABLE = "BTRC_ERROR_RETURN"
     BUILD_TIMEOUT = 900
 
     def __init__(
@@ -278,6 +279,12 @@ class SelfhostCompilerCache:
             digest.update(b"btrcc-test-fixture-v3")
             digest.update(b"\0".join(flag.encode() for flag in selfhost_link_flags()))
             digest.update(b"\0".join(flag.encode() for flag in reference_compiler_flags()))
+            # Both compilers read the exception-lowering switch at their process
+            # entry, and a build inherits this environment, so the switch
+            # selects a different compiler (error-return-exceptions.md, 7.2).
+            # Unset, empty and 0 are one setting to both compilers.
+            setting = os.environ.get(self.ERROR_RETURN_VARIABLE) or "0"
+            digest.update(f"{self.ERROR_RETURN_VARIABLE}={setting}".encode())
             for relative, pattern in self.INPUT_GLOBS:
                 for source in sorted((self.repo / relative).rglob(pattern)):
                     if "__pycache__" in source.parts:

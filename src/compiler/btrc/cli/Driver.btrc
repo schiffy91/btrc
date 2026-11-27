@@ -2130,10 +2130,15 @@ class BtrccDriver {
 	private FeNativeHeaderReader nativeHeaderReader;
 	private ISHA256Digest? artifactDigestProvider;
 	private IWorkerPoolFactory? workerPools;
+	/* The value of BTRC_ERROR_RETURN as the process entry read it. */
+	private string errorReturnSetting;
 
 	/* Host capabilities: the native header reader, an SDK digest and, where
-	 * the host can fork, module-unit worker processes. */
-	public BtrccDriver(int argc, char** argv, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, ISHA256Digest? artifactDigestProvider = null, IWorkerPoolFactory? workerPools = null) {
+	 * the host can fork, module-unit worker processes. `errorReturnSetting`
+	 * is the exception-lowering switch, which each process entry reads from
+	 * the environment and nothing else does. */
+	public BtrccDriver(int argc, char** argv, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, ISHA256Digest? artifactDigestProvider = null, IWorkerPoolFactory? workerPools = null, string errorReturnSetting = "") {
+		self.errorReturnSetting = errorReturnSetting;
 		self.commandLine = BtrccCommandLine(argc, argv);
 		self.output = BtrccOutput(stdout);
 		self.sourceFiles = FeSourceFileReader();
@@ -2158,6 +2163,22 @@ class BtrccDriver {
 		return self.fail("cannot write standard output");
 	}
 
+	/* Apply the exception-lowering switch to this compile, or say why it
+	 * cannot be applied. The switch exists while the compiler carries two
+	 * lowerings (docs/design/error-return-exceptions.md, sections 4.8 and
+	 * 7.2); unset, empty and 0 keep the setjmp one. A module-unit program and
+	 * a precompiled archive would link units of both lowerings against one
+	 * runtime, so each is refused until it is lowered under the switch too. */
+	private string selectErrorReturn(BtrccOptions options) {
+		string setting = self.errorReturnSetting.isEmpty() ? "0" : self.errorReturnSetting;
+		if (setting != "0" && setting != "1") { return "BTRC_ERROR_RETURN must be 0 or 1"; }
+		if (setting == "0") { return ""; }
+		if (options.moduleUnits) { return "BTRC_ERROR_RETURN does not support --module-units yet"; }
+		if (options.buildPackageGiven || options.packageArchives.length > 0) { return "BTRC_ERROR_RETURN does not support precompiled archives yet"; }
+		options.errorReturn = true;
+		return "";
+	}
+
 	public int run() {
 		BtrccOptions options = self.commandLine.parse();
 		if (!options.valid) {
@@ -2170,6 +2191,11 @@ class BtrccDriver {
 			string targetDiagnostic = self.commandLine.selectTarget(options);
 			if (!targetDiagnostic.isEmpty()) {
 				fprintf(stderr, "error: %s\n", targetDiagnostic);
+				return 1;
+			}
+			string errorReturnDiagnostic = self.selectErrorReturn(options);
+			if (!errorReturnDiagnostic.isEmpty()) {
+				fprintf(stderr, "error: %s\n", errorReturnDiagnostic);
 				return 1;
 			}
 		}

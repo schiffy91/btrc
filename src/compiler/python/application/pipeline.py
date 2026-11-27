@@ -928,6 +928,7 @@ class CompilationPipeline:
             unit_facts=unit_facts,
             declarations_elsewhere=declarations_elsewhere,
             native_defines=native_defines,
+            error_return=options.error_return,
         )
 
     @staticmethod

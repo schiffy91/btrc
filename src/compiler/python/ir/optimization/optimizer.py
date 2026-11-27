@@ -1009,6 +1009,15 @@ class IROptimizer:
         for node in nodes:
             if isinstance(node, (IRVar, IRVarDecl, IRLabel, IRGoto)) and node.name in renamed:
                 node.name = renamed[node.name]
+            # A call's unwind and a function's error exit name labels, and its
+            # error state names a local: each follows the name it refers to.
+            if isinstance(node, IRCall) and node.unwind in renamed:
+                node.unwind = renamed[node.unwind]
+            elif isinstance(node, IRFunctionDef):
+                if node.error_exit in renamed:
+                    node.error_exit = renamed[node.error_exit]
+                if node.error_state in renamed:
+                    node.error_state = renamed[node.error_state]
             slot = getattr(node, "cleanup_slot", None)
             if isinstance(slot, IRCleanupSlot) and slot.name in renamed:
                 # A declaration and its registration share one slot record.

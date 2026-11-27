@@ -955,6 +955,8 @@ class CompilerPipeline {
 		lowerer.setDebug(options.debug);
 		IRModule module = lowerer.lower(program);
 		module.debug = options.debug;
+		module.errorReturn = options.errorReturn;
+		for name in module.nativeUnits.keys() { module.nativeUnits.get(name).errorReturn = options.errorReturn; }
 		if (options.debug && !options.outputPath.isEmpty()) { module.debugCfile = FeCanonicalPath.absolute(options.outputPath); }
 		BtrccPhaseTimer.mark("lower");
 		if (options.irDump == "ir") {

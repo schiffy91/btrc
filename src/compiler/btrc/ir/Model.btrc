@@ -129,12 +129,16 @@ class IRCallPayload extends IRNodePayload {
 	public string helperRef;
 	public string realtimeProvenance;
 	public bool neverReturns;
+	/* Error-return lowering: the label the guard after this call's statement
+	 * jumps to; empty for a call with no guard. The emitter ignores it. */
+	public string unwind;
 
 	public IRCallPayload() {
 		self.domain = IR_PAYLOAD_CALL;
 		self.callee = "";
 		self.helperRef = "";
 		self.realtimeProvenance = "";
+		self.unwind = "";
 	}
 }
 
@@ -328,6 +332,53 @@ class IRNode {
 		if (IRNode.sharedEmptyStrings == null) { Vector<string> fresh = []; IRNode.sharedEmptyStrings = fresh; return fresh; }
 		if ((IRNode.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: IRNode.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return IRNode.sharedEmptyStrings;
+	}
+
+	/* Every child node, in one fixed order: the scalar operands, then the
+	 * control parts, then the arguments and the statements. */
+	public Vector<IRNode> children() {
+		Vector<IRNode> result = [];
+		int domain = self.payloadDomain();
+		IRNode? child = null;
+		child = self.left;
+		if (child != null) { result.push(child); }
+		child = self.right;
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)self.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)self.payload).operand : null);
+		if (child != null) { result.push(child); }
+		child = self.expr;
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)self.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)self.payload).obj : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)self.payload).index : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).condition : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).trueExpr : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).falseExpr : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)self.payload).arraySize : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)self.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).init : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)self.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)self.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)self.payload).value : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)self.payload).target : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)self.payload).thenBlock : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)self.payload).elseBlock : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)self.payload).body : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).update : null);
+		if (child != null) { result.push(child); }
+		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).result : null);
+		if (child != null) { result.push(child); }
+		for argument in self.args() { result.push(argument); }
+		for statement in self.stmts() { result.push(statement); }
+		return result;
 	}
 
 	class string directStorageRoot(IRNode? node) {
@@ -889,6 +940,21 @@ class IRFunction {
 	 * only those the program demands, so without DCE stage five keeps one only
 	 * while other code names it (IROptimizer.keepDemanded). */
 	public bool onDemand = false;
+	/* Error-return lowering (docs/design/error-return-exceptions.md, section
+	 * 2.3). Stage 4 sets every field but mayThrow, which Stage 5 solves.
+	 * role: what the function is to the error protocol (roleIsKnown). */
+	public string role = "";
+	/* On an interface implementation thunk: the dispatcher it implements.
+	 * The reference field is `implements`, a keyword here. */
+	public string implementsDispatcher = "";
+	/* The frame-exit label, where an error leaves the function. */
+	public string errorExit = "";
+	/* The local that holds the thread record's address: the function loads it
+	 * once at entry and every guard reads error_pending through it. */
+	public string errorState = "";
+	public bool mayThrow = false;
+
+	class bool roleIsKnown(string role) { return role == "" || role == "program_entry" || role == "foreign_entry" || role == "native_adapter" || role == "destructor_hook" || role == "destroy" || role == "visit" || role == "interface_dispatch"; }
 
 	public IRFunction() {
 		self.name = "";
@@ -988,6 +1054,8 @@ class IRFunctionDecl {
 	public Vector<IRParam> params;
 	public bool isStatic;
 	public bool cLinkage = false;
+	/* Solved in Stage 5: an error can leave this function. */
+	public bool mayThrow = false;
 	public IRFunctionDecl(string name, string returnType, bool isStatic) {
 		self.name = name;
 		self.returnType = returnType;
@@ -1081,6 +1149,9 @@ class IRModule {
 	/* --debug: emit #line directives; the generated file's own path for resets. */
 	public bool debug = false;
 	public string debugCfile = "";
+	/* Transitional: lowered with error returns in place of setjmp. The emitter
+	 * then defines BTRC_ERROR_RETURN on the unit's first line. */
+	public bool errorReturn = false;
 	public Map<string, IRModule> nativeUnits;
 	public Vector<IRPreprocessorDecl> preprocessorDecls;
 	public Vector<IREnumDef> enumDefs;
@@ -1186,7 +1257,7 @@ class IRCanonicalRenderer {
 	private string flag(string name, bool value) { return value ? f" {name}" : ""; }
 
 	private void module(IRModule module, int depth) {
-		self.line(depth, f"module language={self.quoted(module.language)}{self.flag("debug", module.debug)}{self.text("debugCfile", module.debugCfile)}");
+		self.line(depth, f"module language={self.quoted(module.language)}{self.flag("debug", module.debug)}{self.text("debugCfile", module.debugCfile)}{self.flag("errorReturn", module.errorReturn)}");
 		for declaration in module.preprocessorDecls {
 			self.line(depth + 1, f"preprocessor kind={declaration.kind}{self.text("header", declaration.header)}{self.flag("system", declaration.isSystem)}{self.text("name", declaration.name)}{self.flag("functionLike", declaration.functionLike)}{self.text("replacement", declaration.replacement)}");
 			self.strings(depth + 2, "param", declaration.params);
@@ -1204,7 +1275,7 @@ class IRCanonicalRenderer {
 			self.strings(depth + 2, "paramType", pointer.paramTypes);
 		}
 		for declaration in module.functionDecls {
-			self.line(depth + 1, f"functionDecl name={self.quoted(declaration.name)} returnType={self.quoted(declaration.returnType)}{self.flag("static", declaration.isStatic)}{self.flag("cLinkage", declaration.cLinkage)}");
+			self.line(depth + 1, f"functionDecl name={self.quoted(declaration.name)} returnType={self.quoted(declaration.returnType)}{self.flag("static", declaration.isStatic)}{self.flag("cLinkage", declaration.cLinkage)}{self.flag("mayThrow", declaration.mayThrow)}");
 			self.params(depth + 2, declaration.params);
 		}
 		for typedefinition in module.typedefDefs {
@@ -1234,7 +1305,7 @@ class IRCanonicalRenderer {
 			}
 		}
 		for owner in module.functions {
-			self.line(depth + 1, f"function name={self.quoted(owner.name)} returnType={self.quoted(owner.returnType)}{self.flag("static", owner.isStatic)}{self.flag("archiveExport", owner.archiveExport)}{self.flag("realtime", owner.isRealtime)}{self.flag("cLinkage", owner.cLinkage)}{self.flag("onDemand", owner.onDemand)}{self.text("sourceFile", owner.sourceFile)}");
+			self.line(depth + 1, f"function name={self.quoted(owner.name)} returnType={self.quoted(owner.returnType)}{self.flag("static", owner.isStatic)}{self.flag("archiveExport", owner.archiveExport)}{self.flag("realtime", owner.isRealtime)}{self.flag("cLinkage", owner.cLinkage)}{self.flag("onDemand", owner.onDemand)}{self.text("sourceFile", owner.sourceFile)}{self.text("role", owner.role)}{self.text("implementsDispatcher", owner.implementsDispatcher)}{self.text("errorExit", owner.errorExit)}{self.text("errorState", owner.errorState)}{self.flag("mayThrow", owner.mayThrow)}");
 			self.params(depth + 2, owner.params);
 			self.child(depth + 2, "body", owner.body);
 		}
@@ -1290,7 +1361,7 @@ class IRCanonicalRenderer {
 		IRKind kind = (IRKind)node.kind;
 		int domain = node.payloadDomain();
 		string scalars = f"{self.flag("prefix", (domain == IR_PAYLOAD_UNARY && ((IRUnaryPayload)node.payload).prefix))}{self.flag("arrow", (domain == IR_PAYLOAD_PROJECTION_DESIGNATION && ((IRProjectionPayload)node.payload).arrow))}{self.flag("storageRootKnown", node.storageRootKnown)}{self.flag("sourceAddress", node.sourceAddress)}{self.flag("arrayStorageKnown", node.arrayStorageKnown)}{self.flag("arrayDecl", (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).isArrayDecl))}{self.flag("volatile", (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).isVolatile))}{self.flag("effectiveVolatile", (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).effectiveIsVolatile))}{self.flag("setjmpInferredVolatile", (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).setjmpInferredVolatile))}{self.flag("static", (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).isStatic))}{self.flag("extern", (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).isExtern))}{self.flag("register", (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).isRegister))}{self.flag("cycleReturnTemp", (domain == IR_PAYLOAD_DECLARATION && ((IRDeclarationPayload)node.payload).isCycleReturnTemp))}{self.flag("fallsThrough", (domain == IR_PAYLOAD_CONTROL_SEQUENCE && ((IRControlPayload)node.payload).fallsThrough))}{self.flag("noFallThrough", !node.canFallThrough)}{self.flag("neverReturns", (domain == IR_PAYLOAD_CALL && ((IRCallPayload)node.payload).neverReturns))}{self.flag("realtimeBounded", (domain == IR_PAYLOAD_CONTROL_SEQUENCE && ((IRControlPayload)node.payload).realtimeBounded))}{self.flag("bitField", (domain == IR_PAYLOAD_PROJECTION_DESIGNATION && ((IRProjectionPayload)node.payload).bitField))}";
-		string texts = f"{self.text("text", node.text)}{self.text("name", node.name)}{self.text("callee", (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))}{self.text("op", node.op)}{self.text("targetType", (domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : ""))}{self.text("bridge", (domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).bridge : ""))}{self.text("field", (domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).field : ""))}{self.text("storageRoot", node.storageRoot)}{self.text("arrayStorageRoot", node.arrayStorageRoot)}{self.text("cType", (domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : ""))}{self.text("sourceFile", (domain == IR_PAYLOAD_SOURCE ? ((IRSourcePayload)node.payload).sourceFile : ""))}{self.text("helperRef", (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : ""))}{self.text("realtimeProvenance", (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).realtimeProvenance : ""))}";
+		string texts = f"{self.text("text", node.text)}{self.text("name", node.name)}{self.text("callee", (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).callee : ""))}{self.text("op", node.op)}{self.text("targetType", (domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : ""))}{self.text("bridge", (domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).bridge : ""))}{self.text("field", (domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).field : ""))}{self.text("storageRoot", node.storageRoot)}{self.text("arrayStorageRoot", node.arrayStorageRoot)}{self.text("cType", (domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : ""))}{self.text("sourceFile", (domain == IR_PAYLOAD_SOURCE ? ((IRSourcePayload)node.payload).sourceFile : ""))}{self.text("helperRef", (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).helperRef : ""))}{self.text("realtimeProvenance", (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).realtimeProvenance : ""))}{self.text("unwind", (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).unwind : ""))}";
 		string line = (domain == IR_PAYLOAD_SOURCE ? ((IRSourcePayload)node.payload).sourceLine : 0) == 0 ? "" : f" line={(domain == IR_PAYLOAD_SOURCE ? ((IRSourcePayload)node.payload).sourceLine : 0)}";
 		self.line(depth, f"{role}: {kind.toString()}{texts}{scalars}{line}");
 		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);

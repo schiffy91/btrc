@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Process entry point for the btrc Python compiler."""
 
+import os
 import sys
 
 from .application.compiler import Compiler
@@ -34,7 +35,12 @@ def main() -> int:
     arguments = sys.argv[1:]
     if arguments[:1] == ["bundle"]:
         return BundleCommand(compiler).run(arguments[1:])
-    return CompilerCommand(compiler, file_io=CompilerFileIO(publication=CompilerOutputPublication())).run(arguments)
+    return CompilerCommand(
+        compiler,
+        file_io=CompilerFileIO(publication=CompilerOutputPublication()),
+        # The exception-lowering switch is read here, at the process entry, and nowhere else.
+        error_return=os.environ.get("BTRC_ERROR_RETURN"),
+    ).run(arguments)
 
 
 if __name__ == "__main__":  # pragma: no cover

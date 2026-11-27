@@ -96,7 +96,9 @@ class ObjcNativeLowerer:
 
     def _objective_c_unit(self, declaration):
         module = self._session.module
-        native = module.native_units.setdefault("ObjectiveCAdapters", IRModule(language="objective-c"))
+        native = module.native_units.setdefault(
+            "ObjectiveCAdapters", IRModule(language="objective-c", error_return=module.error_return)
+        )
         for header in declaration.source_file.headers:
             include = IRInclude(header=header, is_system=False)
             if include not in native.preprocessor_decls:

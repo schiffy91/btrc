@@ -72,7 +72,9 @@ class CppNativeLowerer:
 
     def _cxx_unit(self, declaration):
         module = self._session.module
-        native = module.native_units.setdefault("CxxAdapters", IRModule(language="c++"))
+        native = module.native_units.setdefault(
+            "CxxAdapters", IRModule(language="c++", error_return=module.error_return)
+        )
         includes = [IRInclude(header="stdlib.h")]
         includes.extend(IRInclude(header=header, is_system=False) for header in declaration.source_file.headers)
         for include in includes:

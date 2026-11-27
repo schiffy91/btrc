@@ -108,6 +108,10 @@ class CompilerOptions:
     # which is what an embedding host with threads needs; the CLI, a process
     # of its own, asks for one per online CPU, at most four, as btrcc does.
     module_jobs: int = 1
+    # Transitional: lower exceptions as error returns in place of setjmp
+    # (docs/design/error-return-exceptions.md, section 7.2). The process entry
+    # reads it from BTRC_ERROR_RETURN.
+    error_return: bool = False
 
     @property
     def parses_program(self) -> bool:

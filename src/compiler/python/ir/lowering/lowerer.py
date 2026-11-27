@@ -69,6 +69,7 @@ class IRLowerer:
         unit_facts: ModuleLoweringFacts | None = None,
         declarations_elsewhere: bool = False,
         native_defines: tuple[tuple[str, str], ...] = (),
+        error_return: bool = False,
     ) -> None:
         if (groups is None) != (owned_group is None):
             raise ValueError("module-unit lowering needs both the groups and the owned group")
@@ -76,6 +77,7 @@ class IRLowerer:
         catalog = runtime_catalog or RuntimeHelperCatalog()
         module = IRModule(
             freestanding=freestanding,
+            error_return=error_return,
             debug=debug,
             realtime_safe_externals=set(realtime_safe_externals),
             realtime_intrinsic_targets=catalog.realtime_intrinsic_targets,

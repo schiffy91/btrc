@@ -245,6 +245,7 @@ class Compiler:
                     "generated_c_path": options.generated_c_path if options.debug else None,
                     "units_prefix": options.units_prefix,
                     "module_units": options.module_units,
+                    "error_return": options.error_return,
                     "unit_lines": os.environ.get("BTRC_UNIT_LINES", "40000")
                     if options.units_prefix is not None
                     else None,
@@ -254,6 +255,23 @@ class Compiler:
                 separators=(",", ":"),
             ),
         )
+
+    # While the compiler carries two exception lowerings, one program is
+    # lowered with exactly one of them (error-return-exceptions.md, section 4.8).
+    ERROR_RETURN_MODULE_UNITS = "BTRC_ERROR_RETURN does not support --module-units yet"
+    ERROR_RETURN_ARCHIVES = "BTRC_ERROR_RETURN does not support precompiled archives yet"
+
+    @classmethod
+    def error_return_refusal(cls, options: CompilerOptions) -> CompilerFailure | None:
+        """Why this configuration cannot be lowered with error returns yet, or None."""
+
+        if not options.error_return:
+            return None
+        if options.module_units:
+            return CompilerFailure(CompilerFailureKind.INPUT, cls.ERROR_RETURN_MODULE_UNITS)
+        if options.stdlib_archive is not None or options.package_archives:
+            return CompilerFailure(CompilerFailureKind.INPUT, cls.ERROR_RETURN_ARCHIVES)
+        return None
 
     @staticmethod
     def target_labels() -> tuple[str, ...]:
@@ -294,6 +312,9 @@ class Compiler:
         selected = self.select_target(options.target)
         if isinstance(selected, CompilerFailure):
             return CompilerResult(options=options, source_bundle=None, failure=selected)
+        unsupported = self.error_return_refusal(options)
+        if unsupported is not None:
+            return CompilerResult(options=options, source_bundle=None, failure=unsupported)
         if options.target is not None:
             options = replace(options, target=selected)
         try:

@@ -1452,6 +1452,8 @@ class IROptimizer {
 		if (renamed.has(node.arrayStorageRoot)) { node.arrayStorageRoot = renamed.get(node.arrayStorageRoot); }
 		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
 		if (slot != null && renamed.has(slot.name)) { slot.name = renamed.get(slot.name); }
+		/* A call's unwind names a label and follows it. */
+		if (domain == IR_PAYLOAD_CALL && renamed.has(((IRCallPayload)node.payload).unwind)) { ((IRCallPayload)node.payload).unwind = renamed.get(((IRCallPayload)node.payload).unwind); }
 		self.renameTemporaries(node.left, renamed);
 		self.renameTemporaries(node.right, renamed);
 		self.renameTemporaries((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), renamed);
@@ -1474,7 +1476,9 @@ class IROptimizer {
 		for statement in node.stmts() { self.renameTemporaries(statement, renamed); }
 	}
 
-	private void renumberBody(Vector<IRParam> params, IRNode? body, Map<string, bool> generated) {
+	/* `owner` is the function whose error exit and error state name a label
+	 * and a local of `body`; null for a body that has neither. */
+	private void renumberBody(Vector<IRParam> params, IRNode? body, Map<string, bool> generated, IRFunction? owner) {
 		Map<string, int> temporaries = {};
 		Vector<string> order = [];
 		Map<string, bool> occupied = {};
@@ -1508,14 +1512,18 @@ class IROptimizer {
 		}
 		self.renameTemporaries(body, placeholders);
 		self.renameTemporaries(body, finals);
+		if (owner != null) {
+			if (placeholders.has(owner.errorExit)) { owner.errorExit = finals.get(placeholders.get(owner.errorExit)); }
+			if (placeholders.has(owner.errorState)) { owner.errorState = finals.get(placeholders.get(owner.errorState)); }
+		}
 	}
 
 	private void renumberTemporaries(IRModule module) {
 		Map<string, bool> generated = module.temporaryNames.generated;
 		if (generated.length == 0) { return; }
-		for definition in module.functions { self.renumberBody(definition.params, definition.body, generated); }
+		for definition in module.functions { self.renumberBody(definition.params, definition.body, generated, definition); }
 		for declaration in module.objectiveCClasses {
-			for method in declaration.methods { self.renumberBody(method.params, method.body, generated); }
+			for method in declaration.methods { self.renumberBody(method.params, method.body, generated, null); }
 		}
 	}
 

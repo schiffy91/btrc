@@ -160,6 +160,7 @@ class IRVerifier:
         self._functions = {function.name: function for function in self.module.function_defs}
         self._validate_register_storage()
         self._validate_jumps()
+        self._validate_error_return()
         self._validate_cleanup_slots()
         self.validate_java_adapters()
         self.validate_type_declarations()
@@ -180,6 +181,47 @@ class IRVerifier:
                 self._validate_jump_body(method.body, visited)
         if visited != self._jump_nodes:
             raise ValueError("IR goto and label require a function body")
+
+    def _validate_error_return(self) -> None:
+        """The error-return control fields name what the function defines.
+
+        A call's ``unwind`` and a function's ``error_exit`` are labels of that
+        function, and ``error_state`` is one of its locals. A module lowered
+        without error returns carries none of them
+        (docs/design/error-return-exceptions.md, section 2.3).
+        """
+
+        if not self.module.error_return:
+            if self._has_unwind:
+                raise ValueError("IRCall.unwind requires a module lowered with error returns")
+            for function in self.module.function_defs:
+                if function.error_exit or function.error_state:
+                    raise ValueError(
+                        f"IR function '{function.name}' has an error exit in a module lowered without error returns"
+                    )
+            return
+        for function in self.module.function_defs:
+            if not (self._has_unwind or function.error_exit or function.error_state):
+                continue
+            labels: set[str] = set()
+            locals_: set[str] = set()
+            unwinds: list[str] = []
+            for node in function.walk():
+                if isinstance(node, IRLabel):
+                    labels.add(node.name)
+                elif isinstance(node, IRVarDecl):
+                    locals_.add(node.name)
+                elif isinstance(node, IRCall) and node.unwind:
+                    unwinds.append(node.unwind)
+            for name in unwinds:
+                if name not in labels:
+                    raise ValueError(f"IR call unwind '{name}' has no label in function '{function.name}'")
+            if function.error_exit and function.error_exit not in labels:
+                raise ValueError(f"IR error exit '{function.error_exit}' has no label in function '{function.name}'")
+            if function.error_state and function.error_state not in locals_:
+                raise ValueError(
+                    f"IR error state '{function.error_state}' is not a local of function '{function.name}'"
+                )
 
     def _validate_jump_body(self, body, visited) -> None:
         labels = {}
@@ -481,6 +523,7 @@ class IRVerifier:
 
         self._has_register_storage = False
         self._jump_nodes: set[int] = set()
+        self._has_unwind = False
         if self.module.language not in ("c", "objective-c", "c++"):
             raise ValueError("unsupported IR translation-unit language")
         if not isinstance(self.module.native_units, dict):
@@ -507,6 +550,10 @@ class IRVerifier:
                     raise TypeError("IRLabel.falls_through requires bool")
             if isinstance(node, (IRVarDecl, IRParam)) and node.is_register:
                 self._has_register_storage = True
+            if isinstance(node, IRCall) and node.unwind != "":
+                if not isinstance(node.unwind, str) or not node.unwind.isascii() or not node.unwind.isidentifier():
+                    raise ValueError("IRCall.unwind requires a label name")
+                self._has_unwind = True
             if isinstance(node, (IRAddressOf, IRDesignation, IRInitializerList, IRCompoundLiteral)):
                 self._validate_initializer_or_address(node, designations, designation_slots)
             if isinstance(node, (IRFunctionDecl, IRFunctionDef)) and node.c_linkage:
@@ -623,6 +670,19 @@ class IRVerifier:
         for function in self.module.function_defs:
             if not isinstance(function.is_realtime, bool):
                 raise TypeError("IRFunctionDef.is_realtime requires bool")
+            if function.role not in IRFunctionDef.ROLES:
+                raise ValueError(f"IRFunctionDef.role is not an error-protocol role: {function.role!r}")
+            for field_name in ("implements", "error_exit", "error_state"):
+                value = getattr(function, field_name)
+                if not isinstance(value, str) or (value and not (value.isascii() and value.isidentifier())):
+                    raise ValueError(f"IRFunctionDef.{field_name} requires an identifier or an empty string")
+            if not isinstance(function.may_throw, bool):
+                raise TypeError("IRFunctionDef.may_throw requires bool")
+        for declaration in self.module.function_decls:
+            if isinstance(declaration, IRFunctionDecl) and not isinstance(declaration.may_throw, bool):
+                raise TypeError("IRFunctionDecl.may_throw requires bool")
+        if not isinstance(self.module.error_return, bool):
+            raise TypeError("IRModule.error_return requires bool")
 
         if any(function.is_realtime for function in self.module.function_defs):
             self._functions = {function.name: function for function in self.module.function_defs}
