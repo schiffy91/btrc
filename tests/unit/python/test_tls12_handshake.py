@@ -291,7 +291,7 @@ def test_tls12_client(tmp_path, request, compiler, sanitized, pki):
     cc = ("/usr/bin/clang" if sys.platform == "darwin" else "clang") if sanitized else "cc"
     if not shutil.which(cc):
         pytest.skip(f"{cc} is required to build the TLS 1.2 client")
-    for module in (ROOT / "src/stdlib/TLS").glob("*.btrc"):
+    for module in (ROOT / "src/stdlib/Net/TLS").glob("*.btrc"):
         shutil.copy(module, tmp_path)
     source = tmp_path / "TLS12Client.btrc"
     shutil.copy(ROOT / "tests/native/tls" / source.name, source)

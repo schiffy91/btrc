@@ -453,7 +453,7 @@ def test_native_record_input_object_survives_reentrant_mutation(
         else "var result = action(input, change);"
     )
     source.write_text(
-        ("import Library.Callback;\n" if one_shot else "") + "import ./Object.btrc;\nimport ./Record.btrc;\n"
+        ("import Library.Interop.Callback;\n" if one_shot else "") + "import ./Object.btrc;\nimport ./Record.btrc;\n"
         "class Change implements IChange {\n\tpublic RecordInput input;\n"
         "\tpublic Change(RecordInput input) { self.input = input; }\n"
         f"\tpublic void invoke() {{ {clear} }}\n}}\n"

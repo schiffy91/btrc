@@ -30,7 +30,15 @@ class FileRevision {
 
 	public long long value() { return self._value; }
 
-	public bool equals(FileRevision other) { return other != null && self._value == other._value; }
+	public bool equals(FileRevision? other) { return self.__eq__(other); }
+
+	public bool __eq__(FileRevision? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self._value == other._value;
+	}
+
+	public bool __ne__(FileRevision? other) { return !self.__eq__(other); }
 }
 
 /* A stable non-cryptographic cache-revision builder. The algorithm is part of

@@ -25,8 +25,7 @@ def stdlib_project(tmp_path):
     language.mkdir(parents=True)
     stdlib.mkdir()
     shutil.copy2(REPO / "src/language/grammar.ebnf", language / "grammar.ebnf")
-    for module in (REPO / "src/stdlib").glob("*.btrc"):
-        shutil.copy2(module, stdlib / module.name)
+    shutil.copytree(REPO / "src/stdlib/Core", stdlib / "Core")
     return data
 
 
@@ -127,11 +126,11 @@ def test_unused_stdlib_function_body_selection(stdlib_project, request, frontend
 
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
 def test_inferred_collection_reaches_its_constructor(stdlib_project, request, frontend):
-    vector = stdlib_project / "stdlib/Vector.btrc"
+    vector = stdlib_project / "stdlib/Core/Collections/Vector.btrc"
     vector.write_text(
         vector.read_text().replace("public Vector() {", "public Vector() { int broken = missingValue;", 1)
     )
-    source = "import Library.Vector;\nint main() { var values = [1, 2]; return values.get(0); }"
+    source = "import Library.Core.Collections.Vector;\nint main() { var values = [1, 2]; return values.get(0); }"
     success, diagnostics, _ = compile_project(stdlib_project, request, frontend, source)
     assert not success
     assert "missing" in diagnostics

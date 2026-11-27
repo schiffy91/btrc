@@ -51,7 +51,7 @@ def test_definition_maps_imported_symbol_to_original_file(tmp_path):
 
 
 def test_definition_maps_stdlib_static_method_to_installed_source():
-    source = 'import Library.Strings;\nint main() { var items = Strings.split("a,b", ","); return items.len(); }\n'
+    source = 'import Library.Core.Text.Strings;\nint main() { var items = Strings.split("a,b", ","); return items.length; }\n'
 
     loc = get_definition(
         analyze(source),
@@ -59,8 +59,8 @@ def test_definition_maps_stdlib_static_method_to_installed_source():
     )
 
     assert loc is not None
-    assert loc.uri.endswith("/src/stdlib/Strings.btrc")
-    strings_path = Path(__file__).resolve().parents[3] / "src" / "stdlib" / "Strings.btrc"
+    assert loc.uri.endswith("/src/stdlib/Core/Text/Strings.btrc")
+    strings_path = Path(__file__).resolve().parents[3] / "src" / "stdlib" / "Core" / "Text" / "Strings.btrc"
     split_line = next(
         index
         for index, line in enumerate(strings_path.read_text().splitlines())

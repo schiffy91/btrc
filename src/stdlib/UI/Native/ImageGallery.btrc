@@ -315,10 +315,11 @@ class ImageGallery implements IApplicationWork {
 	public void invalidateItem(int itemIndex) {
 		if (self._previewCache != null) { self._previewCache.evictItem(itemIndex); }
 		if (self._thumbnailAtlas != null) { self._thumbnailAtlas.releaseItem(itemIndex); }
-		if (self._streamer != null) {
-			self._streamer.requestThumbnail(itemIndex, true);
+		var streamer = self._streamer;
+		if (streamer != null) {
+			streamer.requestThumbnail(itemIndex, true);
 			if (self.mode == GALLERY_MODE_VIEWER && self.activeItemIndex == itemIndex) {
-				self._streamer.requestActivePreview(itemIndex, self._options.previewMaxEdge);
+				streamer.requestActivePreview(itemIndex, self._options.previewMaxEdge);
 			}
 		}
 		self.markInteractive(250.0);
@@ -460,9 +461,10 @@ class ImageGallery implements IApplicationWork {
 			self.updatePagerDismissTarget();
 		}
 		if (self._previewCache != null) { self._previewCache.setActiveItem(itemIndex); }
-		if (self._streamer != null) {
+		var streamer = self._streamer;
+		if (streamer != null) {
 			self.prefetchViewerNeighbors(itemIndex);
-			self._streamer.requestActivePreview(itemIndex, self._options.previewMaxEdge);
+			streamer.requestActivePreview(itemIndex, self._options.previewMaxEdge);
 		}
 		int vPos = self.visiblePositionOf(itemIndex);
 		self._scrubber.setItemCount(self._visibleOrder.length);
@@ -482,9 +484,10 @@ class ImageGallery implements IApplicationWork {
 			self.syncActiveViewerItem(itemIdx, false);
 		} else {
 			self.activeItemIndex = itemIdx;
-			if (self._grid != null) {
-				self._grid.selectedItemIndex = itemIdx;
-				self._grid.scrollItemIntoView(itemIdx, self._source, self._visibleOrder, self._lastVw, self._lastVh);
+			var grid = self._grid;
+			if (grid != null) {
+				grid.selectedItemIndex = itemIdx;
+				grid.scrollItemIntoView(itemIdx, self._source, self._visibleOrder, self._lastVw, self._lastVh);
 			}
 			if (self._selectionHandler != null) {
 				self._selectionHandler.onActiveItemChanged(self, itemIdx);
@@ -795,16 +798,17 @@ class ImageGallery implements IApplicationWork {
 			return;
 		}
 		int curItem = self.activeItemIndex;
-		if (self._grid != null && self._grid.selectedItemIndex >= 0) {
-			curItem = self._grid.selectedItemIndex;
+		var grid = self._grid;
+		if (grid != null && grid.selectedItemIndex >= 0) {
+			curItem = grid.selectedItemIndex;
 		}
 		int pos = self.visiblePositionOf(curItem);
 		int nextPos = ((pos + delta) % n + n) % n;
 		int nextItem = self._visibleOrder.get(nextPos);
 		self.activeItemIndex = nextItem;
-		if (self._grid != null) {
-			self._grid.selectedItemIndex = nextItem;
-			self._grid.scrollItemIntoView(nextItem, self._source, self._visibleOrder, self._lastVw, self._lastVh);
+		if (grid != null) {
+			grid.selectedItemIndex = nextItem;
+			grid.scrollItemIntoView(nextItem, self._source, self._visibleOrder, self._lastVw, self._lastVh);
 		}
 		if (self._streamer != null) { self._streamer.requestPreview(nextItem, self._options.previewMaxEdge); }
 		if (self._selectionHandler != null) {

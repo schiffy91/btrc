@@ -124,16 +124,21 @@ class SemanticAnalyzer {
 		}
 		StdlibReachability reachability = StdlibReachability(program.declarations(), keys, owners, arguments);
 		Map<Node, bool> previous = self.analysis.unreachedStdlibBodies;
+		Map<Node, bool> previousDecls = self.analysis.unreachedStdlibDeclarations;
 		Map<Node, bool> proposed = reachability.unreachedBodies(program.declarations());
+		Map<Node, bool> proposedDecls = reachability.unreachedDeclarations(program.declarations());
 		Map<Node, bool> selected = {};
+		Map<Node, bool> selectedDecls = {};
 		for body in proposed.keys() { if (initial || previous.has(body)) { selected.put(body, true); } }
-		if (!initial && selected.length == previous.length) { return expanded; }
+		for declaration in proposedDecls.keys() { if (initial || previousDecls.has(declaration)) { selectedDecls.put(declaration, true); } }
+		if (!initial && selected.length == previous.length && selectedDecls.length == previousDecls.length) { return expanded; }
 		self.analysis.unreachedStdlibBodies = selected;
+		self.analysis.unreachedStdlibDeclarations = selectedDecls;
 		IValidationRecords? records = self.validationRecords;
 		if (records != null) { records.selectBodies(selected); }
 		if (initial) { return expanded; }
 		for declaration in program.declarations() {
-			bool changed = false;
+			bool changed = previousDecls.has(declaration) && !selectedDecls.has(declaration);
 			Vector<Node> callables = declaration.kind == NK_CLASS_DECL ? declaration.members() : [declaration];
 			for callable in callables {
 				if (callable.bodyNode != null && previous.has(callable.bodyNode) && !selected.has(callable.bodyNode)) { changed = true; }

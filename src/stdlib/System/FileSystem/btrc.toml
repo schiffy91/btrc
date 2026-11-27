@@ -60,6 +60,7 @@ header = "Unix/PosixFileSystem.h"
 language = "c"
 standard = "c11"
 symbols = [
+	"DIR",
 	"btrcPosixSearchAccessFlag",
 	"btrcPosixSnapshotFromStat",
 	"btrcPosixStatPair",
@@ -163,6 +164,32 @@ symbols = [
 	"btrcWinValidComponent",
 	"btrcWinWriteAll",
 	"btrcWinWriteTempAndReplace",
+]
+read-only-borrows = [
+	"btrcWinChmodPath.path",
+	"btrcWinCreateSymlink.target",
+	"btrcWinCreateSymlink.link",
+	"btrcWinMkdirPath.path",
+	"btrcWinOpenAt.name",
+	"btrcWinOpenPath.path",
+	"btrcWinOpenRoot.path",
+	"btrcWinReadLink.path",
+	"btrcWinRealPathDup.path",
+	"btrcWinRemoveRecursivePath.path",
+	"btrcWinRenameAt.name",
+	"btrcWinRenamePath.source",
+	"btrcWinRenamePath.destination",
+	"btrcWinReserveTemporaryDirectory.template",
+	"btrcWinRootLength.path",
+	"btrcWinSameName.left",
+	"btrcWinSameName.right",
+	"btrcWinStatPair.path",
+	"btrcWinUnlinkPath.path",
+	"btrcWinValidComponent.name",
+	"btrcWinWriteAll.data",
+	"btrcWinWriteTempAndReplace.path",
+	"btrcWinWriteTempAndReplace.candidate",
+	"btrcWinWriteTempAndReplace.data",
 ]
 os = ["windows"]
 

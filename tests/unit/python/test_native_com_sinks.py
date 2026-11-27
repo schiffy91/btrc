@@ -488,8 +488,8 @@ class Events implements ICounterEventsHandler {
 """
 
 PROGRAM = (
-    """import Library.COM.COMApartment;
-import Library.Callback;
+    """import Library.Interop.COM.COMApartment;
+import Library.Interop.Callback;
 import ./Counters.btrc;
 #include <assert.h>
 #include <stdio.h>
@@ -705,7 +705,7 @@ ADVISED = (
 @pytest.mark.parametrize("sanitize", [False, True])
 def test_com_sink_misuse_terminates(sink_project, native_compile, body, expected, optimization, sanitize):
     sink_project.write_text(
-        "import Library.COM.COMApartment;\nimport Library.Callback;\nimport ./Counters.btrc;\n#include <assert.h>\n"
+        "import Library.Interop.COM.COMApartment;\nimport Library.Interop.Callback;\nimport ./Counters.btrc;\n#include <assert.h>\n"
         + HANDLER
         + f"int main() {{ {body} return 0; }}\n",
         encoding="utf-8",
@@ -726,7 +726,7 @@ def test_com_sink_activation_failure_aborts(sink_project, native_compile):
         encoding="utf-8",
     )
     sink_project.write_text(
-        "import Library.COM.COMApartment;\nimport Library.Callback;\nimport ./Counters.btrc;\n#include <assert.h>\n"
+        "import Library.Interop.COM.COMApartment;\nimport Library.Interop.Callback;\nimport ./Counters.btrc;\n#include <assert.h>\n"
         + HANDLER
         + "int main() { COMApartment.initialize(); var scope = CallbackScope(); var counter = CounterCreate(1);"
         " ServerFailNextAdvise(); var registration = makeCounterEvents(counter, Events(scope, false), scope);"

@@ -30,8 +30,7 @@ def compiler_environment(library: Path | None = None) -> dict[str, str]:
         language = home / "language"
         language.mkdir(exist_ok=True)
         shutil.copy2(REPO / "src/language/grammar.ebnf", language / "grammar.ebnf")
-        for module in (REPO / "src/stdlib").glob("*.btrc"):
-            shutil.copy2(module, library / module.name)
+        shutil.copytree(REPO / "src/stdlib/Core", library / "Core")
     return {**os.environ, "BTRC_HOME": str(home)}
 
 

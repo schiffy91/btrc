@@ -1394,7 +1394,7 @@ class _BoundaryCaptureSession:
         # Older frozen revisions predate this consumer-only declaration asset or still include collections.c.
         if (root / "collections.c").is_file():
             asset_names += ("collections.c",)
-        if (root / "windows_daemon_image.h").is_file():
+        if RuntimeManifest._resolve_asset_path(root, "windows_daemon_image.h").is_file():
             asset_names += ("windows_daemon_image.h",)
         source_by_name = {}
         source_asset_by_name = {}

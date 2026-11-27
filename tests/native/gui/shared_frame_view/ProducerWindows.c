@@ -1,5 +1,5 @@
 #define COBJMACROS
-#include "../../../../src/stdlib/GUI/Windows/SharedFrameDXGI.h"
+#include "../../../../src/stdlib/UI/Native/Windows/SharedFrameDXGI.h"
 #include <d3d11_1.h>
 #include <dxgi1_2.h>
 #include <stdint.h>

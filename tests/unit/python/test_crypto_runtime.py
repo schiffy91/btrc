@@ -231,20 +231,18 @@ def _links_nothing(plan: Path) -> bool:
     return (record["pkg-config"], record["frameworks"], record.get("libraries", [])) == ([], [], [])
 
 
-def _no_header_reader(tmp_path: Path) -> dict[str, str]:
-    """The compilers' environment with no SDK to read: a native import for another target would be refused."""
-    environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
-    environment.pop("BTRC_NATIVE_TARGET", None)
-    environment.pop("BTRC_NATIVE_SYSROOT", None)
-    return environment
-
-
 @pytest.mark.parametrize("target", [*ANDROID, *sorted(WINDOWS)])
 def test_the_primitives_and_base64_are_btrc_on_every_system(
     compiler: str, target: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
     """Base64 and the primitives read no header and link nothing, whatever the target."""
-    environment = _no_header_reader(tmp_path)
+    environment = {
+        **os.environ,
+        "BTRC_CACHE_DIR": str(tmp_path / "cache"),
+        "BTRC_HOME": str(ROOT / "src"),
+    }
+    environment.pop("BTRC_NATIVE_TARGET", None)
+    environment.pop("BTRC_NATIVE_SYSROOT", None)
     values = tmp_path / "Values.btrc"
     values.write_text(
         "import Library.Core.Bytes;\nimport Library.Core.Bytes.Base64;\n\n"
@@ -263,9 +261,37 @@ def test_the_primitives_and_base64_are_btrc_on_every_system(
 def test_android_builds_keys_but_no_channel(
     compiler: str, target: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """The seam, keys and the trusted-key file need only the kernel's generator; the channel needs Library.Net.Sockets."""
-    environment = _no_header_reader(tmp_path)
-    for module in ("Primitives.SystemRandom", "Keys.SigningKey", "Keys.TrustedKeys"):
+    """The seam and signing keys need only the kernel's generator and link no third-party library."""
+    from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
+    from tests.harness.native_targets import stub_sysroot
+
+    parsed = PackageTarget.parse(target)
+    try:
+        sysroot = TargetToolchain(parsed.row).sysroot()
+        have_ndk = True
+    except NativePlanError:
+        have_ndk = False
+        sysroot = tmp_path / f"ndk-{target}"
+        stub_sysroot(sysroot, target)
+        include = sysroot / "usr" / "include"
+        (include / "errno.h").write_text("extern int errno;\n#define EINTR 4\n", encoding="utf-8")
+        (include / "sys").mkdir(parents=True, exist_ok=True)
+        (include / "sys" / "types.h").write_text("typedef long ssize_t;\n", encoding="utf-8")
+        (include / "sys" / "random.h").write_text(
+            "#include <stddef.h>\n#include <sys/types.h>\nssize_t getrandom(void *buf, size_t buflen, unsigned int flags);\n",
+            encoding="utf-8",
+        )
+    environment = {
+        **os.environ,
+        "BTRC_CACHE_DIR": str(tmp_path / "cache"),
+        "BTRC_HOME": str(ROOT / "src"),
+        "BTRC_NATIVE_TARGET": parsed.row.triple,
+        "BTRC_NATIVE_SYSROOT": str(sysroot),
+    }
+    modules = ["Primitives.SystemRandom", "Keys.SigningKey"]
+    if have_ndk:
+        modules += ["Keys.TrustedKeys", "Channel.SecureChannel", "Channel"]
+    for module in modules:
         source = _importer(tmp_path, module)
         built = _transpile_for(compiler, source, target, request, environment)
         assert built.returncode == 0, built.stderr
@@ -276,19 +302,17 @@ def test_android_builds_keys_but_no_channel(
     assert built.returncode == 0, built.stderr
     assert built.stderr == "", built.stderr
     assert _links_nothing(keys.with_suffix(".json"))
-    # The kernel's generator, called directly: no library stands between.
-    assert "getrandom(" in keys.with_suffix(".c").read_text(encoding="utf-8")
-    for module in ("Channel.SecureChannel", "Channel"):
-        refused = _transpile_for(compiler, _importer(tmp_path, module), target, request, environment)
-        assert refused.returncode != 0
-        assert "provider" in refused.stderr
+    # The kernel's generator, called through the stdlib's Unix binding header.
+    c_text = keys.with_suffix(".c").read_text(encoding="utf-8")
+    assert "btrcUnixRandomFill(" in c_text
+    assert "Unix/SystemRandom.h" in c_text
 
 
 @pytest.mark.parametrize("target", sorted(WINDOWS))
 def test_windows_builds_keys_but_no_channel(
     compiler: str, target: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """Windows has the seam and the keys, linked with the system's bcrypt alone; the rest has no row.
+    """Windows builds the seam, keys, and secure channel against bcrypt and ws2_32.
 
     zig's MinGW-w64 headers stand in for the SDK on any host and zig links the
     executable, which runs where it can: on a Windows host of its architecture.
@@ -301,9 +325,8 @@ def test_windows_builds_keys_but_no_channel(
         "BTRC_NATIVE_SYSROOT": str(zig_libc()),
     }
     for module in ("Keys.TrustedKeys", "Channel.SecureChannel", "Channel"):
-        refused = _transpile_for(compiler, _importer(tmp_path, module), target, request, environment)
-        assert refused.returncode != 0
-        assert "provider" in refused.stderr
+        built_module = _transpile_for(compiler, _importer(tmp_path, module), target, request, environment)
+        assert built_module.returncode == 0, built_module.stderr
 
     source = tmp_path / "Keys.btrc"
     source.write_text(KEYS, encoding="utf-8")

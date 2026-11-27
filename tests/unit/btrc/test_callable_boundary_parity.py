@@ -187,8 +187,8 @@ def test_aggregate_storage_recursively_rejects_owned_callback_abi(
     declaration: str,
 ) -> None:
     source = f"""
-        import Library.Vector;
-        import Library.Map;
+        import Library.Core.Collections.Vector;
+        import Library.Core.Collections.Map;
         struct Slot {{ __fn_ptr<string> callback; }};
         struct Branch {{ Slot leaf; }};
         string sourceString() {{ return f"owned={{1}}"; }}

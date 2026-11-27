@@ -69,18 +69,18 @@ def _session_skip_reason() -> str | None:
 
 
 PROGRAM = """\
-import Library.Vector;
+import Library.Core.Collections.Vector;
 class Point { public int x; public int y;
   public Point(int x, int y) { self.x = x; self.y = y; } }
 int main() {
   Vector<int> v = [10, 20, 30];
   string s = "hi";
   Point p = Point(3, 4);
-  print(v.len);
+  print(v.length);
   return 0;
 }
 """
-BP_LINE = 8  # print(v.len)
+BP_LINE = 8  # print(v.length)
 
 
 class DapClient:

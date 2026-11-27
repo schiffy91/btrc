@@ -65,6 +65,8 @@ class ContainerFaultView implements IMacOSView {
 
 	public ICallbackRegistration onScroll(IViewScrollHandler receiver, CallbackScope owner) { return self._view.onScroll(receiver, owner); }
 
+	public ICallbackRegistration onMagnify(IViewMagnifyHandler receiver, CallbackScope owner) { return self._view.onMagnify(receiver, owner); }
+
 	public bool isOpen() { return self._view.isOpen(); }
 
 	public double fittingWidth() { return self._view.fittingWidth(); }

@@ -9,6 +9,7 @@ import time
 
 import pytest
 
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import NATIVE, PROBE, ROOT, SESSION, wayland_session_env
 from tests.unit.python.test_wayland_public_preview import build_app, empty_root_command
 
@@ -35,8 +36,9 @@ def test_unicode_edit_transactions(tmp_path):
             output,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
-    subprocess.run([output], env={**os.environ, "ASAN_OPTIONS": "detect_leaks=1"}, check=True)
+    subprocess.run([output], env={**os.environ, "ASAN_OPTIONS": "detect_leaks=1"}, check=True, timeout=TOOL_TIMEOUT)
 
 
 @pytest.fixture(scope="module", params=["python", "selfhost"])
@@ -49,7 +51,9 @@ def edit_app(request, tmp_path_factory):
 def edit_devices(tmp_path_factory):
     work = tmp_path_factory.mktemp("edit-drivers")
     driver = work / "driver"
-    flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True))
+    flags = shlex.split(
+        subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True, timeout=TOOL_TIMEOUT)
+    )
     subprocess.run(
         [
             "cc",
@@ -65,11 +69,13 @@ def edit_devices(tmp_path_factory):
             driver,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     method = work / "input-method"
     subprocess.run(
         ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", NATIVE / "WaylandInputMethod.c", *flags, "-o", method],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     return driver, method
 
@@ -152,7 +158,7 @@ def point_inside_ligature(program, driver, folder):
             with subprocess.Popen(empty_root_command(program, folder)) as app:
                 try:
                     assert pointer.stdout.readline().strip() == "ligature ready"
-                    shot = subprocess.check_output(["grim", "-t", "ppm", "-"])
+                    shot = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
                     header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", shot)
                     assert header
                     width = int(header[1])
@@ -187,7 +193,7 @@ def input_method(program, driver, method, folder, *, carets=False, menu=False):
         process.stdin.flush()
 
     def screen():
-        return subprocess.check_output(["grim", "-t", "ppm", "-"])
+        return subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
 
     with (
         subprocess.Popen(

@@ -11,35 +11,40 @@ from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPI
 
 
 @pytest.mark.parametrize(
-    ("stdlib_module", "setup", "operation", "diagnostic"),
+    ("stdlib_module", "init", "c_setup", "operation", "diagnostic"),
     [
         (
-            "Vector",
-            "Vector<int> value = []; value.cap = 1073741824; value.len = value.cap;",
+            "Core.Collections.Vector",
+            "Vector<int> value = [];",
+            "value->cap = 1073741824; value->len = value->cap;",
             "value.push(1);",
             "Vector capacity overflow",
         ),
         (
-            "List",
-            "List<int> value = new List<int>(); value.len = 2147483647;",
+            "Core.Collections.List",
+            "List<int> value = new List<int>();",
+            "value->len = 2147483647;",
             "value.push(1);",
             "List length overflow",
         ),
         (
-            "Array",
+            "Core.Collections.Array",
+            "",
             "",
             "Array<int> value = new Array<int>(-1);",
             "Array size must be non-negative",
         ),
         (
-            "Map",
-            "Map<int, int> value = {}; value.cap = 1073741824; value.len = 805306368;",
+            "Core.Collections.Map",
+            "Map<int, int> value = {};",
+            "value->cap = 1073741824; value->len = 805306368;",
             "value.put(1, 1);",
             "Map capacity overflow",
         ),
         (
-            "Set",
-            "Set<int> value = {}; value.cap = 1073741824; value.len = 805306368;",
+            "Core.Collections.Set",
+            "Set<int> value = {};",
+            "value->cap = 1073741824; value->len = 805306368;",
             "value.add(1);",
             "Set capacity overflow",
         ),
@@ -48,15 +53,17 @@ from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPI
 def test_collection_growth_fails_before_integer_overflow(
     tmp_path,
     stdlib_module,
-    setup,
+    init,
+    c_setup,
     operation,
     diagnostic,
 ):
     source = tmp_path / "guard.btrc"
     c_source = tmp_path / "guard.c"
     executable = tmp_path / "guard"
+    marker = "int _guard_marker = 123456789;" if c_setup else ""
     source.write_text(
-        f"import Library.{stdlib_module};\n\nint main() {{\n    {setup}\n    {operation}\n    return 0;\n}}\n"
+        f"import Library.{stdlib_module};\n\nint main() {{\n    {init}\n    {marker}\n    {operation}\n    return 0;\n}}\n"
     )
 
     transpile = subprocess.run(
@@ -75,6 +82,10 @@ def test_collection_growth_fails_before_integer_overflow(
         timeout=TRANSPILE_TIMEOUT,
     )
     assert transpile.returncode == 0, transpile.stderr
+    if c_setup:
+        c_text = c_source.read_text(encoding="utf-8")
+        assert marker in c_text
+        c_source.write_text(c_text.replace(marker, c_setup, 1), encoding="utf-8")
 
     compile_result = subprocess.run(
         [

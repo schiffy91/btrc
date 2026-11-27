@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import (
     SESSION,
     client,  # noqa: F401
@@ -27,7 +28,7 @@ def test_tooltip_popup_click_through_scale_and_gpu(client, input_device, scale):
 
 def monitor(program, probe, scale):
     scale = int(scale)
-    subprocess.run(["wlr-randr", "--output", "HEADLESS-1", "--scale", str(scale)], check=True)
+    subprocess.run(["wlr-randr", "--output", "HEADLESS-1", "--scale", str(scale)], check=True, timeout=TOOL_TIMEOUT)
     parent_color = bytes((37, 179, 125))
     tip_color = bytes((171, 49, 109))
     with (
@@ -44,7 +45,7 @@ def monitor(program, probe, scale):
             def check(visible):
                 end = time.monotonic() + 3
                 while time.monotonic() < end:
-                    image = subprocess.check_output(["grim", "-t", "ppm", "-"])
+                    image = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
                     header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", image)
                     assert header
                     width = int(header[1])

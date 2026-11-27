@@ -13,6 +13,7 @@ import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.dependencies import DependencyAudit
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import require_linux_reader, transpile_provider_program
 from tests.unit.python.test_first_party_wayland_window import (
     NATIVE,
@@ -28,7 +29,7 @@ from tests.unit.python.test_first_party_wayland_window import (
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
 def test_public_tooltips(frontend, native_wayland_root, input_device, tmp_path, request):  # noqa: F811
     require_linux_reader()
-    if subprocess.run(["pkg-config", "--exists", "wgpu-native"]).returncode:
+    if subprocess.run(["pkg-config", "--exists", "wgpu-native"], timeout=TOOL_TIMEOUT).returncode:
         pytest.skip("the shared GUI painter imports the WebGPU SDK")
     generated, plan, program = [tmp_path / name for name in ("tooltip.c", "plan.json", "tooltip")]
     transpile_provider_program(NATIVE / "WaylandTooltips.btrc", generated, plan, frontend, request, native_wayland_root)
@@ -48,6 +49,7 @@ def test_public_tooltips(frontend, native_wayland_root, input_device, tmp_path, 
             helper,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     NativePlanBuilder().build(
         plan_path=plan,
@@ -75,7 +77,7 @@ def test_public_tooltips(frontend, native_wayland_root, input_device, tmp_path, 
 
 def monitor(program, probe, config):
     def scan():
-        data = subprocess.check_output(["grim", "-t", "ppm", "-"])
+        data = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
         h = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
         assert h
         return int(h[1]), data[h.end() :]

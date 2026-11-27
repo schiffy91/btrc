@@ -574,7 +574,7 @@ def test_compiled_generation_reader_waits_during_directory_replacement(tmp_path,
 def test_full_fingerprint_includes_runtime_asset_content(tmp_path):
     compiler = tmp_path / "compiler" / "python"
     compiler.mkdir(parents=True)
-    runtime = tmp_path / "runtime" / "c"
+    runtime = tmp_path / "runtime" / "core"
     runtime.mkdir(parents=True)
     asset = runtime / "strings.c"
     asset.write_text("first runtime")

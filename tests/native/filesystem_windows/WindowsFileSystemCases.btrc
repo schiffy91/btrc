@@ -116,7 +116,7 @@ void caseLongPaths(string root) {
 	check(deepest.length > 260, "path exceeds MAX_PATH");
 	ExclusiveFileLease owner = lease(current, "long.lock");
 	committed(owner.replaceRegularChildDurably("data.bin", Bytes.fromString("long path")), "replace past MAX_PATH");
-	PrivateFileReadResult read = owner.readRegularChild("data.bin", 64);
+	PrivateFileRead read = owner.readRegularChild("data.bin", 64);
 	check(read.ok() && read.bytes().toString() == "long path", "read past MAX_PATH");
 	check(owner.close().ok(), "close long lease");
 
@@ -181,7 +181,7 @@ void caseNonAscii(string root) {
 	PrivateDirectory directory = privateDirectory(join(root, name));
 	ExclusiveFileLease owner = lease(directory, "verrou.lock");
 	committed(owner.replaceRegularChildDurably("données.bin", Bytes.fromString("été")), "replace a non-ASCII child");
-	PrivateFileReadResult read = owner.readRegularChild("données.bin", 64);
+	PrivateFileRead read = owner.readRegularChild("données.bin", 64);
 	check(read.ok() && read.bytes().toString() == "été", "read a non-ASCII child");
 	check(owner.close().ok(), "close the non-ASCII lease");
 	Vector<string> names = entryNames(directory.path());
@@ -488,7 +488,7 @@ void caseInterruptedReplace(string root) {
 	DurableReplaceResult interrupted = owner.replaceRegularChildDurably("state.bin", Bytes.fromString("new"));
 	check(btrcTestClose(holder) == 0, "release the target");
 	check(interrupted.isFailed(), "the interrupted replace did not commit");
-	PrivateFileReadResult read = owner.readRegularChild("state.bin", 64);
+	PrivateFileRead read = owner.readRegularChild("state.bin", 64);
 	check(read.ok() && read.bytes().toString() == "old", "the old state survives");
 	Vector<string> names = entryNames(directory.path());
 	check(names.length == 2 && names.contains("state.bin") && names.contains("replace.lock"), "no temporary file is left");
@@ -562,7 +562,7 @@ void caseHandleCount(string root) {
 	for (int cycle = 0; cycle < 200; cycle++) {
 		check(FileSystem.openFileExact(filePath).value().close().ok(), "file cycle");
 		var directory = FileSystem.openDirectoryExact(directoryPath);
-		check(directory.ok() && directory.value().next().ok() && directory.value().close().ok(), "directory cycle");
+		check(directory.ok() && !directory.value().next().isFailed() && directory.value().close().ok(), "directory cycle");
 		var snapshot = FileSystem.openRegularFileSnapshot(filePath, 64LL);
 		check(snapshot.ok() && snapshot.value().readExactAt(0LL, 7).ok() && snapshot.value().close().ok(), "snapshot cycle");
 		var held = AdvisoryFileLock.acquire(join(directoryPath, "cycle.lock"));

@@ -359,8 +359,8 @@ activation-failure = "unpublished"
 cancellation = "entry-barrier"
 """
 
-COUNTER_PROGRAM = """import Library.COM.COMApartment;
-import Library.Callback;
+COUNTER_PROGRAM = """import Library.Interop.COM.COMApartment;
+import Library.Interop.Callback;
 import ./Counters.btrc;
 #include <stdio.h>
 
@@ -501,7 +501,7 @@ result = "StreamCreation"
 status = "hresult"
 """
 
-STREAM_PROGRAM = """import Library.COM.COMApartment;
+STREAM_PROGRAM = """import Library.Interop.COM.COMApartment;
 import ./Streams.btrc;
 #include <stdio.h>
 

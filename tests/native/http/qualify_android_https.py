@@ -23,6 +23,7 @@ from pathlib import Path
 from src.compiler.python.frontend.packages import PackageTarget
 from tests.harness.dependencies import DependencyAudit
 from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.native.http.socks_peer import SocksPeer, check_android_tunnels
 from tests.unit.python.jni_adoption_fixtures import SharedLibraryRunner
 
@@ -156,6 +157,7 @@ def build_libraries(args):
     subprocess.run(
         [cc, "-fPIC", "-iquote", ROOT / "src/stdlib/Java", "-c", FIXTURES / "AndroidHTTPSHarness.c", "-o", harness],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     for name, compiler in (
         ("reference", [sys.executable, "-m", "src.compiler.python.main"]),
@@ -175,6 +177,7 @@ def build_libraries(args):
                 artifact.plan,
             ],
             check=True,
+            timeout=TRANSPILE_TIMEOUT,
         )
         library = args.output / f"lib{name}.so"
         runner = SharedLibraryRunner(artifact.primary, os.environ.copy(), link_flags=[str(harness)])
@@ -209,6 +212,7 @@ def build_standalone_binaries(args):
                 artifact.plan,
             ],
             check=True,
+            timeout=TRANSPILE_TIMEOUT,
         )
         executable = args.output / f"standalone-{name}"
         artifact.build(executable)
@@ -262,16 +266,20 @@ def main():
             helper,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     classes = args.output / "classes"
     classes.mkdir(exist_ok=True)
     subprocess.run(
         ["javac", "--release", "8", "-d", classes, FIXTURES / "AndroidHTTPS.java", FIXTURES / "AndroidHTTPSLocal.java"],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     dex = args.output / "driver.jar"
     subprocess.run(
-        [args.d8, "--min-api", "29", "--output", dex, *sorted(classes.glob("AndroidHTTPS*.class"))], check=True
+        [args.d8, "--min-api", "29", "--output", dex, *sorted(classes.glob("AndroidHTTPS*.class"))],
+        check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
 
     def adb(*arguments, **kwargs):
@@ -289,7 +297,9 @@ def main():
         adb("shell", "mkdir", directory)
         stack.callback(adb, "shell", "rm", "-rf", directory)
         android_ca_hash = subprocess.check_output(
-            ["openssl", "x509", "-in", args.cert, "-subject_hash_old", "-noout"], text=True
+            ["openssl", "x509", "-in", args.cert, "-subject_hash_old", "-noout"],
+            text=True,
+            timeout=TOOL_TIMEOUT,
         ).strip()
         assert len(android_ca_hash) == 8 and all(c in "0123456789abcdef" for c in android_ca_hash)
         adb("shell", "mkdir", directory + "/platform")
@@ -302,7 +312,9 @@ def main():
         if args.local_trust_only:
             der = args.output / "server-key.der"
             subprocess.run(
-                ["openssl", "pkcs8", "-topk8", "-nocrypt", "-in", args.key, "-outform", "DER", "-out", der], check=True
+                ["openssl", "pkcs8", "-topk8", "-nocrypt", "-in", args.key, "-outform", "DER", "-out", der],
+                check=True,
+                timeout=TOOL_TIMEOUT,
             )
             adb("push", der, directory + "/key.der")
             for library in libraries:
@@ -371,6 +383,7 @@ def main():
                     ["adb", "-s", args.serial, "reverse", f"tcp:{remote}", f"tcp:{local}"],
                     capture_output=True,
                     text=True,
+                    timeout=TOOL_TIMEOUT,
                 )
                 if attempt.returncode == 0:
                     port = str(remote)
@@ -397,7 +410,9 @@ def main():
         proxy.authorities = {f"localhost:{port}", f"127.0.0.1:{port}"}
         tunnel.authorities = proxy.authorities
         ca_hash = subprocess.check_output(
-            ["openssl", "x509", "-in", args.cert, "-subject_hash", "-noout"], text=True
+            ["openssl", "x509", "-in", args.cert, "-subject_hash", "-noout"],
+            text=True,
+            timeout=TOOL_TIMEOUT,
         ).strip()
         assert len(ca_hash) == 8 and all(c in "0123456789abcdef" for c in ca_hash)
         for name, filename in (("indexed", ca_hash + ".0"), ("raw", "ca.pem"), ("gap", ca_hash + ".1")):

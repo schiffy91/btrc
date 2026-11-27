@@ -8,6 +8,7 @@ import Library.Core.Bytes.Base64;
 import Library.Crypto.Channel;
 import Library.Crypto.Keys.SigningKey;
 import Library.Crypto.Keys.TrustedKeys;
+import Library.Crypto.Primitives.SystemRandom;
 import Library.System.FileSystem;
 import Library.Net.Sockets.IPv4Address;
 import Library.Net.Sockets.TCPListener;
@@ -157,8 +158,8 @@ class CryptoConformance {
 		keys.add(first, "the desk");
 		assert(keys.addLine("deck.local ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAxqMqOES4dhNQXRUjmV8eVu/rN7XMD+/X98bBx"));
 		assert(!keys.addLine("ssh-rsa AAAAB3NzaC1yc2E= nobody") && keys.count() == 2);
-		struct stat status;
-		assert(stat(path, &status) == 0 && ((int)status.st_mode & 511) == 384);
+		var status = FileSystem.stat(path);
+		assert(status.exists() && status.permissions() == 0o600);
 
 		TrustedKeys reloaded = TrustedKeys(path);
 		assert(reloaded.count() == 2 && reloaded.contains(first) && !reloaded.contains(second));
@@ -353,7 +354,7 @@ class CryptoConformance {
 }
 
 int main() {
-	assert(Sodium.available());
+	assert(SystemRandom.bytes(16).length == 16);
 	CryptoConformance.signatures();
 	CryptoConformance.openSSH();
 	CryptoConformance.trusted();

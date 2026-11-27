@@ -18,7 +18,7 @@ COMPILE_TIMEOUT = 240
 RUN_TIMEOUT = 60
 
 PLANNED_CONSUMER = """\
-import Library.Network;
+import Library.Net.Sockets;
 
 int main() {
     TCPListener listener = TCPListener.listen(IPv4Address.loopback(), 0);
@@ -156,28 +156,37 @@ def test_import_plans_and_links_the_network_group(
 
 
 def test_windows_has_no_network_provider_yet(compiler: str, tmp_path: Path, request: pytest.FixtureRequest) -> None:
-    """The socket modules name no Windows row; the address values build there."""
-    environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
+    """Windows socket and address modules both transpile using the Windows provider."""
+    from src.compiler.python.abi.generated import TARGET_ROWS
+    from src.runtime.link_plan.native_plan import TargetToolchain
+    from tests.harness.target_runner import TargetEnvironment
+
+    windows_row = next(row for row in TARGET_ROWS if row.label == "windows-x86_64")
     sockets = tmp_path / "Sockets.btrc"
-    sockets.write_text("import Library.Network.TCPListener;\n\nint main() { return 0; }\n")
+    sockets.write_text("import Library.Net.Sockets.TCPListener;\n\nint main() { return 0; }\n")
     addresses = tmp_path / "Addresses.btrc"
     addresses.write_text(
-        "import Library.Network.IPv4Address;\n\nint main() { return IPv4Address.loopback().isLoopback() ? 0 : 1; }\n"
+        "import Library.Net.Sockets.IPv4Address;\n\nint main() { return IPv4Address.loopback().isLoopback() ? 0 : 1; }\n"
     )
 
-    def transpile(source: Path) -> subprocess.CompletedProcess[str]:
+    def transpile(source: Path, plan: Path | None = None) -> subprocess.CompletedProcess[str]:
+        environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
+        plan_args = ["--emit-link-plan", str(plan)] if plan is not None else []
         if compiler == "python":
             command = [sys.executable, "-m", "src.compiler.python.main", str(source), "--strict-imports"]
-            command += ["--target", "windows-x86_64", "--no-cache", "-o", str(source.with_suffix(".c"))]
+            command += ["--target", "windows-x86_64", "--no-cache", *plan_args, "-o", str(source.with_suffix(".c"))]
         else:
             btrcc = request.getfixturevalue("immutable_btrcc")
-            command = [str(btrcc), "--strict-imports", "--target", "windows-x86_64", str(source)]
+            command = [str(btrcc), "--strict-imports", "--target", "windows-x86_64", *plan_args, str(source)]
         return subprocess.run(
             command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=COMPILE_TIMEOUT
         )
 
-    refused = transpile(sockets)
-    assert refused.returncode != 0
-    assert "provider" in refused.stderr
-    portable = transpile(addresses)
-    assert portable.returncode == 0, portable.stderr
+    plan = tmp_path / "sockets.json"
+    with TargetEnvironment(windows_row, TargetToolchain(windows_row), tmp_path / "win-target").applied():
+        windows_sockets = transpile(sockets, plan=plan)
+        assert windows_sockets.returncode == 0, windows_sockets.stderr
+        assert "Win32Sockets.c" in plan.read_text()
+        assert "ws2_32" in plan.read_text()
+        portable = transpile(addresses)
+        assert portable.returncode == 0, portable.stderr

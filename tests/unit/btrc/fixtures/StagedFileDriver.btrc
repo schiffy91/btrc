@@ -25,9 +25,9 @@ int main() {
 	assert(candidate != null);
 	assert(FileSystem.readText(path) == "previous");
 	assert(!stagedPath(root.path()).isEmpty());
-	assert(candidate.publish().committed());
+	assert(candidate.publish().ok());
 	assert(candidate.discard());
-	assert(!candidate.publish().mayHaveCommitted());
+	assert(candidate.publish().isFailed());
 	assert(FileSystem.readText(path) == "replacement");
 	assert((FileStatus(path).mode & 0o777) == 0o640);
 	assert(stagedPath(root.path()).isEmpty());
@@ -42,7 +42,7 @@ int main() {
 	var changed = store.stage(path, "candidate");
 	assert(changed != null);
 	assert(FileSystem.writeText(stagedPath(root.path()), "changed candidate"));
-	assert(!changed.publish().mayHaveCommitted());
+	assert(changed.publish().isFailed());
 	assert(changed.discard());
 	assert(FileSystem.readText(path) == "replacement");
 
@@ -52,7 +52,7 @@ int main() {
 	string moved = root.path() + "/moved-candidate";
 	assert(rename(stage, moved) == 0);
 	assert(FileSystem.writeText(stage, "unrelated replacement"));
-	assert(!substituted.publish().mayHaveCommitted());
+	assert(substituted.publish().isFailed());
 	assert(!substituted.discard());
 	assert(FileSystem.readText(stage) == "unrelated replacement");
 	assert(unlink(stage) == 0);
@@ -63,7 +63,7 @@ int main() {
 	assert(mkdir(directoryTarget, (mode_t)0o700) == 0);
 	var rejected = store.stage(directoryTarget, "candidate");
 	assert(rejected != null);
-	assert(!rejected.publish().mayHaveCommitted());
+	assert(rejected.publish().isFailed());
 	assert(rejected.discard());
 	assert(stagedPath(root.path()).isEmpty());
 	assert(FileSystem.isDir(directoryTarget));

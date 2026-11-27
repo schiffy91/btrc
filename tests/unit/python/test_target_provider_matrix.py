@@ -39,15 +39,27 @@ LABELS = tuple(ROWS)
 # platform SDK into any row: section 5.3's audit of the empty os arrays,
 # which also match ios and android.
 PORTABLE_STDLIB_RECORDS = {
-    ("COM", "source", "COMRuntime.c"): (
+    ("Core", "source", "Text/Unicode/Grapheme.c"): (
+        "C11 first-party Unicode UAX #29 grapheme segmentation over bundled character-property tables"
+    ),
+    ("Core", "source", "Text/Unicode/LineBreak.c"): (
+        "C11 first-party Unicode UAX #14 line-breaking over bundled property tables"
+    ),
+    ("Core", "binding", "Text/Unicode/UnicodeNative.h"): (
+        "declares only C11 BtrcCoreGrapheme* and BtrcCoreLineBreak* functions and includes only <stdbool.h>, <stdlib.h>, and <string.h>"
+    ),
+    ("Interop/COM", "source", "COMRuntime.c"): (
         "C11 and pthreads; it includes <windows.h> and <objbase.h> only under _WIN32, and elsewhere the "
         "program supplies CoInitializeEx and CoUninitialize, as the proxy COM fixtures do"
     ),
-    ("COM", "binding", "COM.h"): "declares only the btrcCOM* runtime functions and includes no SDK header",
-    ("FileSystem", "source", "MappedFileNative.c"): (
+    ("Interop/COM", "binding", "COM.h"): "declares only the btrcCOM* runtime functions and includes no SDK header",
+    ("Interop/Callback", "binding", "Callback.h"): (
+        "declares only C11/POSIX pthread_*, sched_yield, and nanosleep-backed btrcCallbackSleepMicros"
+    ),
+    ("System/FileSystem", "source", "MappedFileNative.c"): (
         "C11; it uses POSIX mmap only when _WIN32 is not defined and falls back to stdio fopen/fread on Windows"
     ),
-    ("FileSystem", "binding", "MappedFileNative.h"): (
+    ("System/FileSystem", "binding", "MappedFileNative.h"): (
         "declares only BtrcMappedRegion and btrcMappedFile* C11 functions and includes only <stddef.h> and <stdint.h>"
     ),
 }
@@ -82,8 +94,8 @@ def test_no_row_selects_a_foreign_record(reference: ReferenceRows, label: str) -
 
 
 # Exports without desktop providers on every desktop row (Android-only) or on macOS (Linux-only).
-ANDROID_ONLY_EXPORTS = frozenset({"Library.Java.JavaVirtualMachine"})
-LINUX_ONLY_EXPORTS = frozenset({"Library.DBus", "Library.DBus.DBusConnection"})
+ANDROID_ONLY_EXPORTS = frozenset({"Library.Interop.Java.JavaVirtualMachine"})
+LINUX_ONLY_EXPORTS = frozenset({"Library.Interop.DBus", "Library.Interop.DBus.DBusConnection"})
 
 
 def test_desktop_rows_miss_only_platform_restricted_exports(reference: ReferenceRows) -> None:
@@ -129,7 +141,7 @@ def test_a_resolved_header_under_another_platform_is_foreign(tmp_path: Path, lab
     assert classified.portable, "the portable header stays portable"
 
 
-AUDIO_LINUX = "repo:src/stdlib/Audio/Linux/AudioProvider.btrc"
+AUDIO_LINUX = "repo:src/stdlib/Media/Audio/Linux/AudioProvider.btrc"
 # (row, kind, paths, language, name) and the reason the record is foreign, or None.
 CAPABILITY_CASES = (
     ("macos-aarch64", "provider", (AUDIO_LINUX,), "", "", f"provider {AUDIO_LINUX} lives under a linux directory"),
@@ -172,7 +184,11 @@ def test_the_matrix_covers_every_manifest() -> None:
             modules = {path.relative_to(REPO).as_posix() for path in manifest.parent.rglob("*.btrc")}
             assert modules and modules <= packages, manifest
     groups = {program.key.removeprefix("group:") for program in programs if program.key.startswith("group:")}
-    assert groups == {path.parent.name for path in STDLIB.glob("*/btrc.toml")} | {"Root"}
+    assert groups == {
+        path.parent.relative_to(STDLIB).as_posix().replace("/", "_")
+        for path in STDLIB.rglob("*/btrc.toml")
+        if path != STDLIB / "btrc.toml"
+    }
     assert set(EXPECTED_REFUSALS) <= {program.key for program in programs}
 
 

@@ -379,7 +379,7 @@ result = "CounterOpening"
 status = "hresult"
 """.replace("SYMBOLS", ", ".join(f'"{symbol}"' for symbol in SYMBOLS))
 
-PROGRAM = """import Library.COM.COMApartment;
+PROGRAM = """import Library.Interop.COM.COMApartment;
 import ./Counters.btrc;
 #include <assert.h>
 #include <stdio.h>
@@ -551,7 +551,7 @@ OPENED = "COMApartment.initialize(); var counter = CounterCreate(1);"
 @pytest.mark.parametrize("sanitize", [False, True])
 def test_com_failures_terminate(com_project, native_compile, body, expected, optimization, sanitize):
     com_project.write_text(
-        f"import Library.COM.COMApartment;\nimport ./Counters.btrc;\nint main() {{ {body} return 0; }}\n",
+        f"import Library.Interop.COM.COMApartment;\nimport ./Counters.btrc;\nint main() {{ {body} return 0; }}\n",
         encoding="utf-8",
     )
     _, executable = build(com_project, native_compile, optimization, sanitize)
@@ -705,7 +705,7 @@ def rejected(source, native_compile):
         # A COM interface is a record typedef, and needs Library.COM's runtime.
         (
             "Main.btrc",
-            "import Library.COM.COMApartment;\n",
+            "import Library.Interop.COM.COMApartment;\n",
             "",
             "COM resources require import Library.COM.COMApartment",
         ),
@@ -788,7 +788,7 @@ result = "StreamCreation"
 status = "hresult"
 """
 
-STREAM_PROGRAM = """import Library.COM.COMApartment;
+STREAM_PROGRAM = """import Library.Interop.COM.COMApartment;
 import ./Streams.btrc;
 #include <stdio.h>
 

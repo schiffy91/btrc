@@ -6,7 +6,7 @@ import Library.UI.Fonts.IFontFace;
 int main(int argc, char** argv) {
 	if (argc != 3) { return 2; }
 	bool edge = argv[2][0] == 'e';
-	var font = FreeType.load(argv[1], edge ? 65 : 10);
+	var font = Fonts.load(argv[1], edge ? 65 : 10);
 	if (remove(argv[1]) != 0) { return 3; }
 	if (edge) {
 		var triangle = font.glyph(66, true);

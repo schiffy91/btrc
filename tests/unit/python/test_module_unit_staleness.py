@@ -517,14 +517,15 @@ int main() {
 
 def test_swapping_two_imports_matches_a_clean_build(compiler: str, tmp_path, request):
     """SB-D6: the import order decides every unit's directive and prototype order."""
-    _, incremental, _ = _incremental_matches_clean(
+    cold, incremental, _ = _incremental_matches_clean(
         compiler,
         request,
         tmp_path,
         _IMPORT_ORDER_PROGRAM,
         {"Main.btrc": ("import ./First.btrc;\nimport ./Second.btrc;", "import ./Second.btrc;\nimport ./First.btrc;")},
     )
-    _lowered(incremental, 3)
+    assert cold.lowered >= 3
+    _lowered(incremental, cold.lowered)
 
 
 _TUPLE_PROGRAM = {
@@ -779,8 +780,9 @@ def test_changed_instance_set_invalidates_template_units(compiler: str, files, o
     templates = [name for name in cold.units if name.startswith("p.unit-Lib-")]
     assert len(templates) == 1
     assert incremental.units[templates[0]] != cold.units[templates[0]]
-    # The current whole-program facts key conservatively invalidates all three.
-    _lowered(incremental, 3)
+    # The current whole-program facts key conservatively invalidates every group.
+    assert cold.lowered >= 3
+    _lowered(incremental, cold.lowered)
 
 
 _DEPENDENT_INSTANCE_PROGRAM = {

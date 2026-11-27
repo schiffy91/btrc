@@ -234,6 +234,8 @@ class ForeignView implements IView {
 
 	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { throw "Foreign views take no input"; }
 
+	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { throw "Foreign views take no input"; }
+
 	public CallbackCancellation close() { return CALLBACK_CANCELLATION_COMPLETE; }
 
 	public CallbackCancellation pollClose() { return CALLBACK_CANCELLATION_COMPLETE; }

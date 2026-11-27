@@ -251,10 +251,10 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 			// The storage notification precedes the field editor updating markedRange.
 			var storage = editor.textStorage(); if (storage == null) { throw "Native text storage is unavailable"; }
 			var marked = storage.editedRange(); var current = editor.string(); var plain = AppKitText.nativeValue(self._plainDraft);
-			if (marked.location > current.length || marked.length > current.length - marked.location) { throw "Invalid native marked text range"; }
-			unsigned long suffix = current.length - marked.location - marked.length;
-			if (marked.location > plain.length || suffix > plain.length - marked.location) { throw "Native marked text changed outside its replacement"; }
-			marked.length = plain.length - marked.location - suffix;
+			if (marked.location > current.length() || marked.length > current.length() - marked.location) { throw "Invalid native marked text range"; }
+			unsigned long suffix = current.length() - marked.location - marked.length;
+			if (marked.location > plain.length() || suffix > plain.length() - marked.location) { throw "Native marked text changed outside its replacement"; }
+			marked.length = plain.length() - marked.location - suffix;
 			self._compositionOriginal = AppKitText.ownedValue(plain.substringWithRange(marked));
 		}
 		self._composing = composing;
@@ -323,7 +323,7 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 			var editor = self._editor; self._changingNative = true;
 			try {
 				if (editor != null && self._editing) {
-					var range = editor.selectedRange(); range.location = 0UL; range.length = editor.string().length;
+					var range = editor.selectedRange(); range.location = 0UL; range.length = editor.string().length();
 					editor.insertText(AppKitText.nativeValue(self._accepted), range);
 				} else { var control = self._control; if (control != null) { control.setStringValue(AppKitText.nativeValue(self._accepted)); } }
 			} finally { self._changingNative = false; }

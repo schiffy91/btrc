@@ -143,11 +143,11 @@ class SemanticAnalyzer:
         self.ownership.compute_cyclable_flags()
         self.aggregates.validate_declarations(program)
         self.flow.compute_nonreturning_callables(program)
+        if prune_stdlib:
+            self._update_stdlib_reachability(program, initial=True)
         for declaration in state.declarations(program):
             if isinstance(declaration, RichEnumDecl):
                 self.statements.analyze_rich_enum_defaults(declaration)
-        if prune_stdlib:
-            state.unreached_stdlib_bodies = self._unreached_stdlib_bodies(program)
         for declaration in state.declarations(program):
             self.statements.analyze_declaration(declaration)
         # Borrow-only proofs need the type facts of every selected callee body.
@@ -231,7 +231,7 @@ class SemanticAnalyzer:
             occurrences=state.occurrences,
         )
 
-    def _unreached_stdlib_bodies(self, program: Program) -> frozenset[int]:
+    def _stdlib_reachability_plan(self, program: Program):
         state = self.session
         owners = set(state.generic_instances) | state.callable_owner_demands
         arguments = [
@@ -242,25 +242,40 @@ class SemanticAnalyzer:
             arguments.extend(
                 argument for class_args, method_args in instances for argument in (*class_args, *method_args)
             )
-        return StdlibReachability(
-            program.declarations, instantiated_owners=owners, instantiated_types=arguments
-        ).plan.unreached_bodies(program.declarations)
+        return StdlibReachability(program.declarations, instantiated_owners=owners, instantiated_types=arguments).plan
+
+    def _update_stdlib_reachability(self, program: Program, *, initial: bool = False) -> tuple[bool, frozenset[int]]:
+        state = self.session
+        plan = self._stdlib_reachability_plan(program)
+        proposed_bodies = plan.unreached_bodies(program.declarations)
+        proposed_decls = plan.unreached_declarations(program.declarations)
+        if initial:
+            state.unreached_stdlib_bodies = proposed_bodies
+            state.unreached_stdlib_declarations = proposed_decls
+            return True, frozenset()
+        selected_bodies = state.unreached_stdlib_bodies & proposed_bodies
+        selected_decls = state.unreached_stdlib_declarations & proposed_decls
+        newly_reached = state.unreached_stdlib_declarations - selected_decls
+        changed = (
+            selected_bodies != state.unreached_stdlib_bodies or selected_decls != state.unreached_stdlib_declarations
+        )
+        state.unreached_stdlib_bodies = selected_bodies
+        state.unreached_stdlib_declarations = selected_decls
+        return changed, newly_reached
 
     def _close_reached_bodies(self, program: Program) -> None:
         """Alternate body checking and specialization until neither discovers another body."""
         state = self.session
         while not state.errors:
-            selected = state.unreached_stdlib_bodies & self._unreached_stdlib_bodies(program)
-            if selected != state.unreached_stdlib_bodies:
-                state.unreached_stdlib_bodies = selected
-                self.statements.analyze_pending_bodies(program)
+            changed, newly_reached = self._update_stdlib_reachability(program)
+            if changed:
+                self.statements.analyze_pending_bodies(program, newly_reached)
                 continue
             self.generics.close_generic_instance_graph()
-            selected = state.unreached_stdlib_bodies & self._unreached_stdlib_bodies(program)
-            if selected == state.unreached_stdlib_bodies:
+            changed, newly_reached = self._update_stdlib_reachability(program)
+            if not changed:
                 return
-            state.unreached_stdlib_bodies = selected
-            self.statements.analyze_pending_bodies(program)
+            self.statements.analyze_pending_bodies(program, newly_reached)
 
 
 __all__ = ["SemanticAnalyzer"]

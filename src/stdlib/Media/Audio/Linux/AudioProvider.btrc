@@ -1,5 +1,6 @@
 import Library.Media.Audio.AudioDevice;
-import Library.Media.Audio.Linux.LinuxAudioDevice;
+
+import ./LinuxAudioDevice.btrc;
 
 class AudioProvider {
 	class AudioDeviceProviderOpenResult open() { return LinuxAudioDevice.open(); }

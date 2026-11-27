@@ -31,58 +31,88 @@ import Library.Core.Collections.Vector;
 import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 
+#include <regex.h>
+
 class Regex {
 	/* Search: true if `pattern` occurs anywhere in `text` (like re.search). */
 	class bool matches(string pattern, string text) {
 		if (pattern == null || text == null) { return false; }
-		var handle = btrcCoreRegexCompile(pattern);
-		if (handle == null) { return false; }
-		return btrcCoreRegexTest(handle, text);
+		regex_t re;
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return false; }
+		int res = regexec(&re, text, 0, NULL, 0);
+		regfree(&re);
+		return res == 0;
 	}
 
 	/* Anchored: true only if `pattern` matches the WHOLE of `text`. */
 	class bool fullMatch(string pattern, string text) {
 		if (pattern == null || text == null) { return false; }
-		var handle = btrcCoreRegexCompile(pattern);
-		if (handle == null) { return false; }
-		return btrcCoreRegexMatchFull(handle, text, Strings.checkedLength(text));
+		int textLength = Strings.checkedLength(text);
+		regex_t re;
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return false; }
+		regmatch_t m[1];
+		int res = regexec(&re, text, 1, m, 0);
+		bool ok = false;
+		if (res == 0) {
+			int so = (int)m[0].rm_so;
+			int eo = (int)m[0].rm_eo;
+			ok = (so == 0 && eo == textLength);
+		}
+		regfree(&re);
+		return ok;
 	}
 
 	/* Index of the first match, or -1 if none / invalid pattern. */
 	class int find(string pattern, string text) {
 		if (pattern == null || text == null) { return -1; }
-		var handle = btrcCoreRegexCompile(pattern);
-		if (handle == null) { return -1; }
-		return btrcCoreRegexFindFirst(handle, text, Strings.checkedLength(text));
+		int textLength = Strings.checkedLength(text);
+		regex_t re;
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return -1; }
+		regmatch_t m[1];
+		int res = regexec(&re, text, 1, m, 0);
+		int idx = -1;
+		if (res == 0) {
+			idx = (int)m[0].rm_so;
+			if (idx < 0 || idx > textLength) { idx = -1; }
+		}
+		regfree(&re);
+		return idx;
 	}
 
 	/* The first matched substring, or "" if none / invalid pattern. */
 	class string first(string pattern, string text) {
 		if (pattern == null || text == null) { return ""; }
-		var handle = btrcCoreRegexCompile(pattern);
-		if (handle == null) { return ""; }
 		int textLength = Strings.checkedLength(text);
-		if (!btrcCoreRegexSearch(handle, text, 0, false)) { return ""; }
-		int so = btrcCoreRegexMatchStart(handle);
-		int eo = btrcCoreRegexMatchEnd(handle);
-		if (so >= 0 && eo >= so && eo <= textLength) {
-			return text.substring(so, eo - so);
+		regex_t re;
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return ""; }
+		regmatch_t m[1];
+		int res = regexec(&re, text, 1, m, 0);
+		string out = "";
+		if (res == 0) {
+			int so = (int)m[0].rm_so;
+			int eo = (int)m[0].rm_eo;
+			if (so >= 0 && eo >= so && eo <= textLength) {
+				out = text.substring(so, eo - so);
+			}
 		}
-		return "";
+		regfree(&re);
+		return out;
 	}
 
 	/* All non-overlapping matched substrings, left to right. */
 	class Vector<string> findAll(string pattern, string text) {
 		Vector<string> result = [];
 		if (pattern == null || text == null) { return result; }
-		var handle = btrcCoreRegexCompile(pattern);
-		if (handle == null) { return result; }
+		regex_t re;
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return result; }
+		regmatch_t m[1];
 		int tlen = Strings.checkedLength(text);
 		int offset = 0;
 		while (offset <= tlen) {
-			if (!btrcCoreRegexSearch(handle, text, offset, offset > 0)) { break; }
-			int so = btrcCoreRegexMatchStart(handle);
-			int eo = btrcCoreRegexMatchEnd(handle);
+			int eflags = offset > 0 ? REG_NOTBOL : 0;
+			if (regexec(&re, (char*)text + offset, 1, m, eflags) != 0) { break; }
+			int so = (int)m[0].rm_so;
+			int eo = (int)m[0].rm_eo;
 			result.push(text.substring(offset + so, eo - so));
 			/* Advance past this match; force progress on zero-width matches. */
 			int adv = eo;
@@ -92,6 +122,7 @@ class Regex {
 			}
 			offset = offset + adv;
 		}
+		regfree(&re);
 		return result;
 	}
 
@@ -107,16 +138,18 @@ class Regex {
 		if (text == null) { return ""; }
 		if (pattern == null) { return Strings.copy(text); }
 		if (replacement == null) { replacement = ""; }
-		var handle = btrcCoreRegexCompile(pattern);
-		if (handle == null) { return Strings.copy(text); }
+		regex_t re;
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return Strings.copy(text); }
+		regmatch_t m[1];
 		int tlen = Strings.checkedLength(text);
 		StringBuilder output = StringBuilder();
 		int offset = 0;
 		bool replacedAny = false;
 		while (offset <= tlen) {
-			if (!btrcCoreRegexSearch(handle, text, offset, offset > 0)) { break; }
-			int so = offset + btrcCoreRegexMatchStart(handle);
-			int eo = offset + btrcCoreRegexMatchEnd(handle);
+			int eflags = offset > 0 ? REG_NOTBOL : 0;
+			if (regexec(&re, (char*)text + offset, 1, m, eflags) != 0) { break; }
+			int so = offset + (int)m[0].rm_so;
+			int eo = offset + (int)m[0].rm_eo;
 			/* Copy the unmatched run [offset, so) verbatim. */
 			if (so > offset) {
 				output.append(text.substring(offset, so - offset));
@@ -138,6 +171,7 @@ class Regex {
 			}
 			if (!all) { break; }
 		}
+		regfree(&re);
 		if (!replacedAny) {
 			return Strings.copy(text);
 		}
@@ -150,31 +184,48 @@ class Regex {
 
 /* A pre-compiled pattern for repeated matching. */
 class CompiledRegex {
-	private BtrcRegexHandle? handle;
+	private regex_t _re;
+	private bool _ok;
 
-	public CompiledRegex(string pattern) { self.handle = pattern == null ? null : btrcCoreRegexCompile(pattern); }
+	public CompiledRegex(string pattern) {
+		self._ok = false;
+		if (pattern == null) { return; }
+		self._ok = (regcomp(&self._re, pattern, REG_EXTENDED) == 0);
+	}
 
 	/* False when the pattern failed to compile; every match then fails. */
-	public bool isValid() { return self.handle != null; }
+	public bool isValid() { return self._ok; }
 
 	/* Search: true if the compiled pattern occurs anywhere in `text`. */
 	public bool test(string text) {
-		var h = self.handle;
-		if (h == null || text == null) { return false; }
-		return btrcCoreRegexTest(h, text);
+		if (!self._ok || text == null) { return false; }
+		return regexec(&self._re, text, 0, NULL, 0) == 0;
 	}
 
 	/* Anchored: true only if the compiled pattern matches the whole `text`. */
 	public bool fullMatch(string text) {
-		var h = self.handle;
-		if (h == null || text == null) { return false; }
-		return btrcCoreRegexMatchFull(h, text, Strings.checkedLength(text));
+		if (!self._ok || text == null) { return false; }
+		int textLength = Strings.checkedLength(text);
+		regmatch_t m[1];
+		if (regexec(&self._re, text, 1, m, 0) != 0) { return false; }
+		return (int)m[0].rm_so == 0 && (int)m[0].rm_eo == textLength;
 	}
 
 	/* Index of the first match, or -1. */
 	public int find(string text) {
-		var h = self.handle;
-		if (h == null || text == null) { return -1; }
-		return btrcCoreRegexFindFirst(h, text, Strings.checkedLength(text));
+		if (!self._ok || text == null) { return -1; }
+		int textLength = Strings.checkedLength(text);
+		regmatch_t m[1];
+		if (regexec(&self._re, text, 1, m, 0) != 0) { return -1; }
+		int index = (int)m[0].rm_so;
+		if (index < 0 || index > textLength) { return -1; }
+		return index;
+	}
+
+	public void __del__() {
+		if (self._ok) {
+			regfree(&self._re);
+			self._ok = false;
+		}
 	}
 }

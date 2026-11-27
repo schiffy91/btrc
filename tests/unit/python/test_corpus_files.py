@@ -69,7 +69,7 @@ def test_fixtures_are_derived_from_every_reference_form(tmp_path):
         "import ./parts/Dotted.btrc\n"
         'import "parts/Bare.btrc"\n'
         "import ../sibling/Up.btrc\n"
-        "import Library.Vector;\n"
+        "import Library.Core.Collections.Vector;\n"
         '#include "native.c"\n'
     )
     (tmp_path / "topic" / "Globbing.btrc").write_text("import ./parts/deep/**\n")

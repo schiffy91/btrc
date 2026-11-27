@@ -527,5 +527,8 @@ class MacOSContainer implements IContainer, IMacOSView {
 		return result;
 	}
 
-	public void __del__() { if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native container destroyed before subtree cleanup completed"; } }
+	public void __del__() {
+		if (!NSThread.isMainThread()) { return; }
+		if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native container destroyed before subtree cleanup completed"; }
+	}
 }

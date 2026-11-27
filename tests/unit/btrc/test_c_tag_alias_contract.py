@@ -261,7 +261,7 @@ def test_a_headers_own_tag_needs_no_stdlib_import(
 
 def test_a_leaf_spells_a_header_tag_beside_an_imported_generic(semantic_btrcc: Path, tmp_path: Path) -> None:
     """The module that spells a header's `struct ListNode` needs no
-    `import Library.List;` because the program imports List elsewhere."""
+    `import Library.Core.Collections.List;` because the program imports List elsewhere."""
 
     (tmp_path / "linked.h").write_text(f"#ifndef LINKED_H\n#define LINKED_H\n{LIST_NODE}\n#endif\n", encoding="utf-8")
     (tmp_path / "Leaf.btrc").write_text(

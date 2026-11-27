@@ -9,26 +9,21 @@ int main(int argc, char** argv) {
 	UnixShell sh = UnixShell();
 	Vector<string> emptyArguments = [];
 	// A malformed request throws; it is never reported as a child failure.
-	Vector<string> invalidArguments = [];
-	invalidArguments.len = -1;
+	Vector<string>? nullVector = null;
 	bool invalidArgumentsRejected = false;
 	try {
-		ChildProcess.run("/bin/true", invalidArguments);
+		ChildProcess.run("/bin/true", (Vector<string>)nullVector);
 	} catch (string error) {
 		invalidArgumentsRejected = error.contains("valid vector");
 	}
 	assert(invalidArgumentsRejected);
-	Vector<string> invalidEnvironment = [];
-	invalidEnvironment.len = -1;
 	bool invalidEnvironmentRejected = false;
 	try {
-		ChildProcess.run("/bin/true", emptyArguments, environment=invalidEnvironment);
+		ChildProcess.run("/bin/true", emptyArguments, environment=(Vector<string>)nullVector);
 	} catch (string error) {
 		invalidEnvironmentRejected = error.contains("valid vectors");
 	}
 	assert(invalidEnvironmentRejected);
-	invalidArguments.len = 0;
-	invalidEnvironment.len = 0;
 	bool emptyExecutableRejected = false;
 	try {
 		ChildProcess.run("", emptyArguments);

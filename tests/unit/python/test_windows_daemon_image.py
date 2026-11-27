@@ -21,6 +21,7 @@ from tests.unit.python.test_windows_process import transpile
 
 REPO = Path(__file__).resolve().parents[3]
 RUNTIME = REPO / "src/runtime/windows-win32"
+MANIFEST = REPO / "src/runtime/core/manifest.toml"
 HARNESS = REPO / "tests/native/daemon_windows/image_harness.c"
 TARGETS = {row.label: row for row in TARGET_ROWS if row.operating_system == "windows" and row.environment == "gnu"}
 STRICT = ["-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-O2"]
@@ -112,7 +113,7 @@ def test_consumer_image_object_requires_metadata_and_links_both_windows_abis(bun
 
 
 def test_image_catalog_exposes_only_consumer_operations():
-    manifest = RuntimeManifest.load(RUNTIME / "manifest.toml")
+    manifest = RuntimeManifest.load(MANIFEST)
     expected = {
         "__btrc_windows_supervisor_image_types",
         "__btrc_windows_supervisor_image_verify",
@@ -148,7 +149,7 @@ int main() {
 }
 """)
     c_source = transpile(frontend, source, label, request)
-    manifest = RuntimeManifest.load(RUNTIME / "manifest.toml")
+    manifest = RuntimeManifest.load(MANIFEST)
     for helper in manifest.helpers:
         if helper.asset == "windows_daemon_image.h":
             assert helper.source.strip() in c_source, helper.name

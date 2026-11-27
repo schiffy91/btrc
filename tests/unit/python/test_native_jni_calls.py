@@ -161,7 +161,7 @@ SYMBOLS = [
 ]
 
 PROGRAM = """import JavaHost.JavaVirtualMachine;
-import Library.Vector;
+import Library.Core.Collections.Vector;
 import ./Fixture.btrc;
 #include <assert.h>
 #include <stdio.h>

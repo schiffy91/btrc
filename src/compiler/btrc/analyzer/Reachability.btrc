@@ -244,6 +244,21 @@ class StdlibReachability {
 				if (!self.stdlibByName.has(name)) { Vector<Node> empty = []; self.stdlibByName.put(name, empty); }
 				self.stdlibByName.get(name).push(declaration);
 			}
+			if (declaration.kind == NK_ENUM_DECL) {
+				for item in declaration.values() {
+					if (item.name != null && item.name != "") {
+						if (!self.stdlibByName.has(item.name)) { Vector<Node> empty = []; self.stdlibByName.put(item.name, empty); }
+						self.stdlibByName.get(item.name).push(declaration);
+					}
+				}
+			} else if (declaration.kind == NK_RICH_ENUM_DECL) {
+				for variant in declaration.variants() {
+					if (variant.name != null && variant.name != "") {
+						if (!self.stdlibByName.has(variant.name)) { Vector<Node> empty = []; self.stdlibByName.put(variant.name, empty); }
+						self.stdlibByName.get(variant.name).push(declaration);
+					}
+				}
+			}
 			if (declaration.kind == NK_CLASS_DECL) {
 				for iface in declaration.interfaces() {
 					if (!self.implementers.has(iface)) { Vector<Node> none = []; self.implementers.put(iface, none); }
@@ -281,6 +296,15 @@ class StdlibReachability {
 				for reachedClass in self.methodClasses.get(name) { self.pushMethods(reachedClass, named, worklist); }
 			}
 		}
+	}
+
+	public Map<Node, bool> unreachedDeclarations(Vector<Node> declarations) {
+		Map<Node, bool> unreached = {};
+		for declaration in declarations {
+			if (!self.stdlibKeys.has(StdlibReachability.declarationKey(declaration))) { continue; }
+			if (!self.reaches(declaration)) { unreached.put(declaration, true); }
+		}
+		return unreached;
 	}
 
 	public Map<Node, bool> unreachedBodies(Vector<Node> declarations) {

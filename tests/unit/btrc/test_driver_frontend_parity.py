@@ -52,8 +52,8 @@ def _selfhost(compiler: Path, program: Path, *flags: str):
 @pytest.mark.parametrize(
     "directive",
     [
-        "import Library.Audio.AudioDevice;",
-        "import Library.{Audio.AudioDevice, Audio.RealtimeAudio,};",
+        "import Library.Media.Audio.AudioDevice;",
+        "import Library.Media.Audio.AudioDevice;\nimport Library.Media.Audio.RealtimeAudio;",
     ],
 )
 def test_nested_library_packages_resolve_and_execute(semantic_btrcc: Path, tmp_path: Path, directive: str) -> None:

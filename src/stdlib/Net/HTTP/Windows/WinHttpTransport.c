@@ -83,7 +83,7 @@ static BOOL btrcWinHttpField(HINTERNET request, const char* line, int length) {
 	return added;
 }
 
-int btrcWinHttpRequest(char* method, char* url, char* headers, char* requestBody, int requestLength, int timeoutMilliseconds, int maxResponseBytes, char** body, int* bodyLength, int* failure) {
+int btrcWinHttpRequest(const char* method, const char* url, const char* headers, const char* requestBody, int requestLength, int timeoutMilliseconds, int maxResponseBytes, char** body, int* bodyLength, int* failure) {
 	BtrcWinHttp state;
 	memset(&state, 0, sizeof(state));
 	*body = NULL;

@@ -17,9 +17,9 @@ from tests.harness.native_build import NativeCorpusBuild
 from tests.harness.native_targets import stub_sysroot
 from tests.native.http.socks_peer import SocksPeer
 
-PROBE = """import Library.HTTP.HTTPClient;
-import Library.Platform;
-import Library.Vector;
+PROBE = """import Library.Net.HTTP.HTTPClient;
+import Library.System.Platform;
+import Library.Core.Collections.Vector;
 
 int main() {
     Vector<string> fields = [];
@@ -211,7 +211,7 @@ def check_socks(program, run, origin, directory):
 def test_android_http_client_policy_and_reachability():
     """Android HTTPClient never reaches HTTPCurlTransport and has zero curl dependency findings."""
     audit = DependencyAudit()
-    curl_module = (STDLIB / "HTTP" / "HTTPCurlTransport.btrc").resolve()
+    curl_module = (STDLIB / "Net" / "HTTP" / "HTTPCurlTransport.btrc").resolve()
     for android_target in ("android-aarch64", "android-x86_64"):
         assert curl_module not in audit._reachable(android_target)
     android_curl = [
@@ -237,6 +237,11 @@ typedef struct { char *name; char *signature; void *fnPtr; } JNINativeMethod;
 @pytest.mark.parametrize("android_target", ["android-aarch64", "android-x86_64"])
 def test_android_http_client_never_references_curl(compiler, request, tmp_path, monkeypatch, android_target):
     """Cross-compile HTTPClient for Android and prove curl/HTTPCurlTransport are absent in C and ELF."""
+    frontend = (
+        [sys.executable, "-m", "src.compiler.python.main"]
+        if compiler == "python"
+        else [str(request.getfixturevalue("immutable_btrcc"))]
+    )
     target = PackageTarget.parse(android_target)
     have_ndk = True
     try:
@@ -245,16 +250,146 @@ def test_android_http_client_never_references_curl(compiler, request, tmp_path, 
         have_ndk = False
         sysroot = tmp_path / f"sysroot-{android_target}"
         stub_sysroot(sysroot, android_target)
-        (sysroot / "usr" / "include" / "jni.h").write_text(JNI_STUB, encoding="utf-8")
+        inc = sysroot / "usr" / "include"
+        (inc / "arpa").mkdir(parents=True, exist_ok=True)
+        (inc / "sys").mkdir(parents=True, exist_ok=True)
+        (inc / "netinet").mkdir(parents=True, exist_ok=True)
+        (inc / "arpa" / "inet.h").write_text(
+            "unsigned int htonl(unsigned int x);\n"
+            "unsigned short htons(unsigned short x);\n"
+            "unsigned int ntohl(unsigned int x);\n"
+            "unsigned short ntohs(unsigned short x);\n",
+            encoding="utf-8",
+        )
+        (inc / "dirent.h").write_text(
+            "typedef struct DIR DIR;\nstruct dirent { char d_name[256]; };\n",
+            encoding="utf-8",
+        )
+        (inc / "errno.h").write_text(
+            "extern int errno;\n"
+            "#define EINTR 4\n#define EAGAIN 11\n#define EWOULDBLOCK 11\n"
+            "#define ERANGE 34\n#define ECONNABORTED 103\n#define ETIMEDOUT 110\n"
+            "#define EINPROGRESS 115\n",
+            encoding="utf-8",
+        )
+        (inc / "fcntl.h").write_text(
+            "#define F_GETFD 1\n#define F_SETFD 2\n#define FD_CLOEXEC 1\n"
+            "#define F_GETFL 3\n#define F_SETFL 4\n#define O_NONBLOCK 04000\n"
+            "#define O_RDONLY 0\n#define O_CLOEXEC 02000000\n#define O_PATH 010000000\n"
+            "int fcntl(int fd, int cmd, ...);\n"
+            "int open(const char *pathname, int flags, ...);\n",
+            encoding="utf-8",
+        )
+        (inc / "limits.h").write_text("#define INT_MAX 2147483647\n", encoding="utf-8")
+        (inc / "stdio.h").write_text("typedef struct FILE FILE;\nint fileno(FILE *stream);\n", encoding="utf-8")
+        (inc / "stdlib.h").write_text(
+            "#include <stddef.h>\n"
+            "void *malloc(size_t size);\n"
+            "void *realloc(void *ptr, size_t size);\n"
+            "void free(void *ptr);\n"
+            "int setenv(const char *name, const char *value, int overwrite);\n"
+            "int unsetenv(const char *name);\n",
+            encoding="utf-8",
+        )
+        (inc / "stdint.h").write_text("typedef unsigned int uint32_t;\n", encoding="utf-8")
+        (inc / "string.h").write_text(
+            "#include <stddef.h>\nvoid *memset(void *s, int c, size_t n);\nconst char *strerror(int errnum);\n",
+            encoding="utf-8",
+        )
+        (inc / "time.h").write_text(
+            "struct timespec { long tv_sec; long tv_nsec; };\n"
+            "#define CLOCK_MONOTONIC 1\n"
+            "int clock_gettime(int clk_id, struct timespec *tp);\n",
+            encoding="utf-8",
+        )
+        (inc / "unistd.h").write_text(
+            "#include <stddef.h>\n"
+            "typedef long ssize_t;\n"
+            "int close(int fd);\n"
+            "int getpid(void);\n"
+            "unsigned int getuid(void);\n"
+            "unsigned int geteuid(void);\n"
+            "int gethostname(char *name, size_t len);\n"
+            "char *getcwd(char *buf, size_t size);\n"
+            "ssize_t read(int fd, void *buf, size_t count);\n"
+            "ssize_t readlink(const char *pathname, char *buf, size_t bufsiz);\n",
+            encoding="utf-8",
+        )
+        (inc / "poll.h").write_text(
+            "typedef unsigned long nfds_t;\n"
+            "struct pollfd { int fd; short events; short revents; };\n"
+            "#define POLLIN 1\n#define POLLOUT 4\n"
+            "int poll(struct pollfd *fds, nfds_t nfds, int timeout);\n",
+            encoding="utf-8",
+        )
+        (inc / "sys" / "file.h").write_text("#define LOCK_EX 2\n", encoding="utf-8")
+        (inc / "sys" / "resource.h").write_text(
+            "#define RLIMIT_CORE 4\n"
+            "struct rlimit { unsigned long long rlim_cur; unsigned long long rlim_max; };\n"
+            "int setrlimit(int resource, const struct rlimit *rlim);\n",
+            encoding="utf-8",
+        )
+        (inc / "sys" / "stat.h").write_text(
+            "#include <sys/types.h>\n"
+            "struct stat { unsigned long st_dev; unsigned long st_ino; mode_t st_mode; "
+            "unsigned long st_nlink; unsigned int st_uid; unsigned int st_gid; long long st_size; "
+            "long st_mtime; long st_mtime_nsec; long st_ctime; long st_ctime_nsec; };\n"
+            "#define S_ISREG(m) (((m) & 0170000) == 0100000)\n"
+            "#define S_ISDIR(m) (((m) & 0170000) == 0040000)\n"
+            "#define S_ISLNK(m) (((m) & 0170000) == 0120000)\n"
+            "int stat(const char *path, struct stat *buf);\n"
+            "int lstat(const char *path, struct stat *buf);\n"
+            "int fstat(int fd, struct stat *buf);\n"
+            "mode_t umask(mode_t mask);\n",
+            encoding="utf-8",
+        )
+        (inc / "sys" / "types.h").write_text(
+            "typedef unsigned int socklen_t;\ntypedef unsigned int mode_t;\n",
+            encoding="utf-8",
+        )
+        (inc / "sys" / "socket.h").write_text(
+            "#include <sys/types.h>\n#include <unistd.h>\n"
+            "struct sockaddr { unsigned short sa_family; char sa_data[14]; };\n"
+            "#define AF_UNIX 1\n#define AF_INET 2\n#define SOCK_STREAM 1\n"
+            "#define SOL_SOCKET 1\n#define SO_REUSEADDR 2\n#define SO_ERROR 4\n"
+            "#define SO_KEEPALIVE 9\n#define SHUT_WR 1\n#define SHUT_RDWR 2\n"
+            "#define MSG_NOSIGNAL 0x4000\n"
+            "int socket(int domain, int type, int protocol);\n"
+            "int setsockopt(int s, int level, int optname, const void *optval, socklen_t optlen);\n"
+            "int getsockopt(int s, int level, int optname, void *optval, socklen_t *optlen);\n"
+            "int bind(int s, const struct sockaddr *addr, socklen_t addrlen);\n"
+            "int listen(int s, int backlog);\n"
+            "int accept(int s, struct sockaddr *addr, socklen_t *addrlen);\n"
+            "int connect(int s, const struct sockaddr *addr, socklen_t addrlen);\n"
+            "int getsockname(int s, struct sockaddr *addr, socklen_t *addrlen);\n"
+            "int socketpair(int domain, int type, int protocol, int sv[2]);\n"
+            "ssize_t recv(int s, void *buf, size_t len, int flags);\n"
+            "ssize_t send(int s, const void *buf, size_t len, int flags);\n"
+            "int shutdown(int s, int how);\n",
+            encoding="utf-8",
+        )
+        (inc / "netinet" / "in.h").write_text(
+            "#include <stdint.h>\n"
+            "struct in_addr { uint32_t s_addr; };\n"
+            "struct sockaddr_in { unsigned short sin_family; unsigned short sin_port; struct in_addr sin_addr; char sin_zero[8]; };\n"
+            "#define IPPROTO_TCP 6\n",
+            encoding="utf-8",
+        )
+        (inc / "netinet" / "tcp.h").write_text(
+            "#define TCP_NODELAY 1\n#define TCP_KEEPIDLE 4\n#define TCP_KEEPINTVL 5\n#define TCP_KEEPCNT 6\n",
+            encoding="utf-8",
+        )
+        (inc / "netdb.h").write_text(
+            "struct addrinfo { int ai_family; int ai_socktype; struct sockaddr *ai_addr; struct addrinfo *ai_next; };\n"
+            "int getaddrinfo(const char *node, const char *service, const struct addrinfo *hints, struct addrinfo **res);\n"
+            "void freeaddrinfo(struct addrinfo *res);\n",
+            encoding="utf-8",
+        )
+        (inc / "jni.h").write_text(JNI_STUB, encoding="utf-8")
     monkeypatch.setenv("BTRC_NATIVE_TARGET", target.row.triple)
     monkeypatch.setenv("BTRC_NATIVE_SYSROOT", str(sysroot))
     source = tmp_path / "AndroidRouteProbe.btrc"
     source.write_text(PROBE)
-    frontend = (
-        [sys.executable, "-m", "src.compiler.python.main"]
-        if compiler == "python"
-        else [str(request.getfixturevalue("immutable_btrcc"))]
-    )
     artifact = NativeCorpusBuild(tmp_path / f"{android_target}.c", tmp_path / f"{android_target}.json", tuple(frontend))
     subprocess.run(
         [

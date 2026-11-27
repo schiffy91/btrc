@@ -17,6 +17,7 @@ import pytest
 
 from tests.harness.dependencies import BinaryImports, DependencyAudit
 from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.process_limits import TOOL_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "tests/native/tls"
@@ -309,6 +310,7 @@ def test_https_connect_proxy(client, local_server, tmp_path, secure_proxy):
                 ],
                 check=True,
                 capture_output=True,
+                timeout=TOOL_TIMEOUT,
             )
             subprocess.run(
                 [
@@ -332,6 +334,7 @@ def test_https_connect_proxy(client, local_server, tmp_path, secure_proxy):
                 ],
                 check=True,
                 capture_output=True,
+                timeout=TOOL_TIMEOUT,
             )
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             context.load_cert_chain(cert, key)

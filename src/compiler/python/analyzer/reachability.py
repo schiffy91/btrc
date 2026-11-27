@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from src.compiler.python.frontend.sources import CompilerStdlibSource
 from src.compiler.python.syntax.ast.generated import (
     ClassDecl,
+    EnumDecl,
     FieldAccessExpr,
     FunctionDecl,
     Identifier,
@@ -23,6 +24,7 @@ from src.compiler.python.syntax.ast.generated import (
     MethodDecl,
     MethodSig,
     PropertyDecl,
+    RichEnumDecl,
     TypeExpr,
     decl,
 )
@@ -237,6 +239,14 @@ class StdlibReachabilityPlan:
             or member.name in self.names
         )
 
+    def unreached_declarations(self, declarations: Iterable[decl]) -> frozenset[int]:
+        """Stdlib declaration identities excluded because nothing reaches them."""
+        return frozenset(
+            id(declaration)
+            for declaration in declarations
+            if StdlibReachability.is_stdlib_declaration(declaration) and not self.reaches(declaration)
+        )
+
     def unreached_bodies(self, declarations: Iterable[decl]) -> frozenset[int]:
         """Body identities excluded from analysis; declaration contracts remain visible."""
         bodies: set[int] = set()
@@ -321,6 +331,14 @@ class StdlibReachability:
             name = getattr(declaration, "name", None) or getattr(declaration, "alias", None)
             if isinstance(name, str) and name:
                 by_name.setdefault(name, []).append(declaration)
+            if isinstance(declaration, EnumDecl):
+                for item in declaration.values:
+                    if isinstance(item.name, str) and item.name:
+                        by_name.setdefault(item.name, []).append(declaration)
+            elif isinstance(declaration, RichEnumDecl):
+                for variant in declaration.variants:
+                    if isinstance(variant.name, str) and variant.name:
+                        by_name.setdefault(variant.name, []).append(declaration)
             if isinstance(declaration, ClassDecl):
                 for interface in declaration.interfaces:
                     implementers.setdefault(interface, []).append(declaration)

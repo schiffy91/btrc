@@ -11,7 +11,7 @@ class SFNTDirectory {
 	public SFNTDirectory(OpenTypeData data, int base = 0, bool allowPostScript = false, int fileLength = -1) {
 		self.data = data;
 		self.base = base;
-		self.fileLength = fileLength < 0 ? data.length : fileLength;
+		self.fileLength = fileLength < 0 ? data.length() : fileLength;
 		data.need((long long)base, 12LL);
 		long long flavor = data.u32(base);
 		bool trueType = flavor == 0x10000LL || flavor == 0x74727565LL;
@@ -29,7 +29,7 @@ class SFNTDirectory {
 		if ((version != 0x10000LL && version != 0x20000LL) || count < 1LL || count > 65535LL) { throw "Unsupported font collection"; }
 		data.need(12LL, 4LL);
 		long long offset = data.u32(12);
-		if (offset < 12LL || offset + 12LL > (long long)data.length) { throw "Invalid font collection offset"; }
+		if (offset < 12LL || offset + 12LL > (long long)data.length()) { throw "Invalid font collection offset"; }
 		return (int)offset;
 	}
 

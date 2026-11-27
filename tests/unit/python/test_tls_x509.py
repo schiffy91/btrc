@@ -320,7 +320,7 @@ def test_x509_reader(tmp_path, request, compiler, c_compiler, sanitized, certifi
         c_compiler = "/usr/bin/clang"
     if not shutil.which(c_compiler):
         pytest.skip(f"{c_compiler} is unavailable")
-    for path in (ROOT / "src/stdlib/TLS").glob("*.btrc"):
+    for path in (ROOT / "src/stdlib/Net/TLS").glob("*.btrc"):
         if path.name == "DER.btrc" or path.name.startswith("X509"):
             shutil.copy(path, tmp_path / path.name)
     source = tmp_path / "X509Inspect.btrc"

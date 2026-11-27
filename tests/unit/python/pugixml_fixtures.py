@@ -78,12 +78,10 @@ modules = ["Pugi"]
 """
 
 
-PROGRAM = """import Library.Bytes;
-import ./Pugi.btrc;
+PROGRAM = """import ./Pugi.btrc;
 
 static PugiParseOutcome parse(string text) {
-    Bytes encoded = Bytes.fromString(text);
-    return PugiDocument.load_buffer(encoded.data, (size_t)encoded.length(), pugi_parse_default | pugi_parse_doctype, pugi_encoding_utf8);
+    return PugiDocument.load_buffer((const void*)text, (size_t)text.length, pugi_parse_default | pugi_parse_doctype, pugi_encoding_utf8);
 }
 """
 
@@ -93,7 +91,9 @@ int main() {
     for (int iteration = 0; iteration < 3; iteration++) {
         PugiParseOutcome outcome = parse("<song version=\\"7\\"><title>Rock &amp; Roll</title><notes><note time=\\"1.25\\"/><note time=\\"2.5\\"/></notes></song>");
         assert(outcome.called && outcome.status.status == pugi_status_ok && outcome.status.offset == 0 && outcome.value != null);
-        PugiDocument document = outcome.value;
+        PugiDocument? maybeDocument = outcome.value;
+        if (maybeDocument == null) { return 1; }
+        PugiDocument document = maybeDocument;
         assert(document.isOpen());
         PugiNode root = document.document_element();
         assert(!root.empty() && root.type() == pugi_node_element && root.name() == "song");

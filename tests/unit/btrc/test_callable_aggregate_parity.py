@@ -19,8 +19,8 @@ def test_nested_borrowed_callback_literals_are_proved_safe(
     tmp_path: Path,
 ) -> None:
     source = """
-        import Library.Vector;
-        import Library.Map;
+        import Library.Core.Collections.Vector;
+        import Library.Core.Collections.Map;
         extern void aggregateForeignSet(string value);
         extern string aggregateForeignString();
         struct Slot { __fn_ptr<string> callback; };

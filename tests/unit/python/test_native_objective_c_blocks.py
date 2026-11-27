@@ -501,7 +501,7 @@ def one_shot_project(native_project):
         + '[[native.sources]]\npath = "Probe.m"\nlanguage = "objective-c"\nstandard = "c11"\n'
         '[[native.frameworks]]\nname = "Foundation"\nos = ["macos"]\n'
     )
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 int delivered = 0;
 int destroyed = 0;
@@ -646,7 +646,7 @@ def test_one_shot_native_failure_boundaries(one_shot_project, native_compile, sa
         if recoverable
         else "return 99;"
     )
-    source.write_text(f"""import Library.Callback;
+    source.write_text(f"""import Library.Interop.Callback;
 import ./Foundation.btrc;
 int delivered = 0;
 int destroyed = 0;
@@ -754,7 +754,7 @@ def test_one_shot_native_late_object_claims(one_shot_project, native_compile, sa
             'activation-failure = "abort"\ncancellation = "abandon"\n[[native.sources]]',
         )
     )
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 class Work implements IObjectWork {
 	public NSObject? value;

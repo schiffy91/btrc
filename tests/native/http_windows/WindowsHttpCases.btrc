@@ -264,13 +264,11 @@ void caseResetPeer() {
 	int connection = accepted(server);
 	check(peer.finished(10000), "the peer resets its connection");
 	btrcTestSleep(200);
-	char single[1];
-	single[0] = 'x';
 	bool refused = false;
 	int error = 0;
 	for (int attempt = 0; attempt < 20 && !refused; attempt++) {
 		errno = 0;
-		refused = !HTTPSocket.sendRawUntil(connection, single, (size_t)1, HTTPSocket.deadlineAfter(1));
+		refused = !HTTPSocket.sendAllUntil(connection, "x", HTTPSocket.deadlineAfter(1));
 		error = errno;
 		if (!refused) { btrcTestSleep(50); }
 	}

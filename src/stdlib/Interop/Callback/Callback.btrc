@@ -441,18 +441,31 @@ class CallbackScope implements ICallbackRegistration {
 	public CallbackCancellation pollCompletion() { return self.advance(false); }
 
 	public void __del__() {
-		if (pthread_equal(self._executor, pthread_self()) == 0) { throw "Callback scope destruction requires its creating thread"; }
+		if (pthread_equal(self._executor, pthread_self()) == 0) {
+			fprintf(stderr, "Callback scope destruction requires its creating thread\n");
+			fflush(stderr);
+			abort();
+		}
 		if (self._retained == 0) { return; }
 		/* The scalar count survives cycle-edge detachment; an abandoned owning
 		 * cycle must not masquerade as an empty, successfully drained scope. */
-		if (self._registrations == null || self._registrations.length != self._retained) { throw "Callback scope collected before independent cancellation"; }
+		if (self._registrations == null || self._registrations.length != self._retained) {
+			fprintf(stderr, "Callback scope collected before independent cancellation\n");
+			fflush(stderr);
+			abort();
+		}
 		CallbackCancellation result = CALLBACK_CANCELLATION_FAILED;
 		string cancelError = "";
 		try { result = self.cancel(); }
 		catch (string error) { cancelError = error; }
 		if (result != CALLBACK_CANCELLATION_COMPLETE) {
-			if (!cancelError.isEmpty()) { throw f"Callback scope cancellation failed: {cancelError}"; }
-			throw "Callback scope released before cancellation completed";
+			if (!cancelError.isEmpty()) {
+				fprintf(stderr, "Callback scope cancellation failed: %s\n", (const char*)cancelError);
+			} else {
+				fprintf(stderr, "Callback scope released before cancellation completed\n");
+			}
+			fflush(stderr);
+			abort();
 		}
 	}
 }
@@ -579,8 +592,16 @@ class CallbackContext<TReceiver, TToken> implements ICallbackContext, ICallbackR
 	}
 
 	public void __del__() {
-		if (pthread_equal(self._executor, pthread_self()) == 0) { throw "Callback context destruction requires its creating thread"; }
-		if (self._activated && !self._cleaned) { throw "Callback context released before cancellation completed"; }
+		if (pthread_equal(self._executor, pthread_self()) == 0) {
+			fprintf(stderr, "Callback context destruction requires its creating thread\n");
+			fflush(stderr);
+			abort();
+		}
+		if (self._activated && !self._cleaned) {
+			fprintf(stderr, "Callback context released before cancellation completed\n");
+			fflush(stderr);
+			abort();
+		}
 	}
 }
 
@@ -753,8 +774,16 @@ class CallbackRequest<TReceiver> implements ICallbackContext, ICallbackRegistrat
 	}
 
 	public void __del__() {
-		if (pthread_equal(self._executor, pthread_self()) == 0) { throw "Callback request destruction requires its creating thread"; }
-		if (self._activated && !self._cleaned) { throw "Callback request released before native completion"; }
+		if (pthread_equal(self._executor, pthread_self()) == 0) {
+			fprintf(stderr, "Callback request destruction requires its creating thread\n");
+			fflush(stderr);
+			abort();
+		}
+		if (self._activated && !self._cleaned) {
+			fprintf(stderr, "Callback request released before native completion\n");
+			fflush(stderr);
+			abort();
+		}
 	}
 }
 

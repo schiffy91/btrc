@@ -282,6 +282,23 @@ class CompletionProvider:
         """Return instance members, merging compiler intrinsics without duplicates."""
         items = self.class_member_items(type_name, class_table, static_only=False) if type_name in class_table else []
         seen = {item.label for item in items}
+        base_name = self.catalog.base_type_name(type_name)
+        if (
+            base_name in {"Array", "List", "Map", "Set", "Vector", "Bytes", "StringBuilder"}
+            and "length" not in seen
+            and base_name in class_table
+            and "len" in class_table[base_name].fields
+        ):
+            items.append(
+                lsp.CompletionItem(
+                    label="length",
+                    kind=lsp.CompletionItemKind.Property,
+                    detail="int length (get)",
+                    documentation=f"Length of {base_name}",
+                    insert_text="length",
+                )
+            )
+            seen.add("length")
         for item in self._builtin_member_items(self.catalog.members(type_name)):
             if item.label not in seen:
                 items.append(item)

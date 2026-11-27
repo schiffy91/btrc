@@ -216,7 +216,7 @@ class HTTPFraming {
 			while (body.get(pos) != '\r') { pos++; }
 			pos = pos + 2;
 			if (size == 0) { break; }
-			result.appendSlice(body, pos, pos + size);
+			result.appendSlice(body, pos, size);
 			pos = pos + size + 2;
 		}
 		return result;

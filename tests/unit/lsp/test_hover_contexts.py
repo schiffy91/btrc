@@ -5,7 +5,7 @@ inference from constructor and `new` initializers."""
 from tests.unit.lsp.lsphelp import analyze, get_hover_info, hover_text, pos_of
 
 SRC = """\
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 class Box { public int v; public Box(int v) { self.v = v; } }
 Box make(int v) { return Box(v); }
@@ -101,7 +101,7 @@ def test_hover_var_inferred_from_unknown_call():
 # ---- variables nested inside block bodies (hover returns from inner scan) ---
 
 BLOCKS = """\
-import Library.{Vector, Map};
+import Library.{Core.Collections.Vector, Core.Collections.Map};
 
 int run(int n) {
     Vector<int> items = [1, 2, 3];

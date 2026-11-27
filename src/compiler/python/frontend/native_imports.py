@@ -1620,7 +1620,7 @@ class NativeDeclarationImporter:
                 )
                 if runtime is None:
                     raise NativeImportError(
-                        "Java bindings require import Library.Java.JavaVirtualMachine on Android or JavaHost.JavaVirtualMachine on desktop"
+                        "Java bindings require import Library.Interop.Java.JavaVirtualMachine on Android or JavaHost.JavaVirtualMachine on desktop"
                     )
                 arguments = (
                     reader,
@@ -4419,7 +4419,7 @@ class NativeDeclarationImporter:
                 ):
                     raise NativeImportError(f"resource {resource.name}: com resources require a record typedef")
                 if not self._com_runtime:
-                    raise NativeImportError("COM resources require import Library.COM.COMApartment")
+                    raise NativeImportError("COM resources require import Library.Interop.COM.COMApartment")
             if isinstance(declaration, NativeTypedef):
                 native = declaration.underlying
                 spelling = resource.name

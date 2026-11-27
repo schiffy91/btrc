@@ -52,6 +52,7 @@ def compile_reference_source(
     tmp_path: Path,
     source: str,
     *,
+    no_stdlib: bool = True,
     no_dce: bool = False,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
     program = tmp_path / "reference.btrc"
@@ -62,9 +63,10 @@ def compile_reference_source(
         "-m",
         "src.compiler.python.main",
         str(program),
-        "--no-stdlib",
         "--no-cache",
     ]
+    if no_stdlib:
+        command.append("--no-stdlib")
     if no_dce:
         command.append("--no-dce")
     command.extend(["-o", str(generated)])

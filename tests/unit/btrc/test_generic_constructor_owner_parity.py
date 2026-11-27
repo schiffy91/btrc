@@ -53,7 +53,7 @@ def _strict_build_and_run(generated: Path, executable: Path, compiler: str) -> N
 VALID_PROGRAMS = (
     pytest.param(
         """\
-import Library.Vector;
+import Library.Core.Collections.Vector;
 class Part {
     public int value;
     public Part(int value) { self.value = value; }
@@ -78,12 +78,12 @@ int main() {
         id="interface-owned-generic-arguments",
     ),
     pytest.param(
-        "import Library.Vector;\nint main() { return 0; }\n",
+        "import Library.Core.Collections.Vector;\nint main() { return 0; }\n",
         id="imported-generic-constructor",
     ),
     pytest.param(
         """\
-import Library.Vector;
+import Library.Core.Collections.Vector;
 int main() {
     Vector<int> values = [];
     values.push(1);
@@ -136,7 +136,7 @@ def test_generic_constructor_owners_have_strict_runtime_parity(
 )
 def test_interface_only_generic_types_are_declared(semantic_btrcc, tmp_path, declaration):
     source = f"""
-import Library.Vector;
+import Library.Core.Collections.Vector;
 class Part {{ public int value = 7; }}
 {declaration}
 int main() {{ return 0; }}
@@ -152,7 +152,7 @@ def test_interface_container_arguments_keep_distinct_class_identity(semantic_btr
     result = "Vector<Other>?" if position == "return" else "Vector<Part>?"
     parameter = "Vector<Other>" if position == "parameter" else "Vector<Part>"
     source = f"""
-import Library.Vector;
+import Library.Core.Collections.Vector;
 class Part {{ public int value = 1; }}
 class Other {{ public int value = 2; }}
 interface PartReader {{ Vector<Part>? read(Vector<Part> parts); }}
@@ -169,7 +169,7 @@ int main() {{ return 0; }}
 INVALID_PROGRAMS = (
     pytest.param(
         """\
-import Library.Vector;
+import Library.Core.Collections.Vector;
 int main() {
     Vector values;
     return 0;

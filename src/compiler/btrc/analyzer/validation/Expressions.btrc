@@ -288,7 +288,7 @@ class ExpressionValidator {
 		string collection = expression.kind == NK_LIST_LITERAL ? "Vector" : "Map";
 		if (self.state.analyzed.isClass(collection) || self.state.analyzed.isGenericClass(collection)) { return; }
 		string kind = expression.kind == NK_LIST_LITERAL ? "List" : "Map";
-		TypeValidator.fail(kind + " literal needs the " + collection + " class; add 'import Library." + collection + ";'", expression);
+		TypeValidator.fail(kind + " literal needs the " + collection + " class; add 'import Library.Core.Collections." + collection + ";'", expression);
 	}
 
 	public bool gpuArrayResultCall(Node? expression, Map<string, Node> vars) {

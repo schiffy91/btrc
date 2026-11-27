@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import build_provider_program, provider_environment, require_linux_reader
 from tests.unit.python.native_import_fixtures import REPO, apple_environment
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
@@ -104,6 +105,7 @@ def test_linux_shared_frame_view(tmp_path, request, frontend):
     subprocess.run(
         ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", source / "ProducerLinuxKernel.c", "-o", sender],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     for args in available:
         folder = tmp_path / ("system" if args else "udmabuf")
@@ -112,7 +114,9 @@ def test_linux_shared_frame_view(tmp_path, request, frontend):
 
 
 def compile_gpu_producer(source, sender):
-    flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "egl", "glesv2", "gbm"], text=True)
+    flags = subprocess.check_output(
+        ["pkg-config", "--cflags", "--libs", "egl", "glesv2", "gbm"], text=True, timeout=TOOL_TIMEOUT
+    )
     subprocess.run(
         [
             "cc",
@@ -126,6 +130,7 @@ def compile_gpu_producer(source, sender):
             sender,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
 
 
@@ -145,7 +150,10 @@ def test_wayland_preview_shared_frame_view(tmp_path, request, frontend, case):
     gpu_producer = tmp_path / "egl-producer"
     if case == "driver":
         nodes = sorted(Path("/dev/dri").glob("renderD*"))
-        if not nodes or subprocess.run(["pkg-config", "--exists", "egl", "glesv2", "gbm"]).returncode:
+        if (
+            not nodes
+            or subprocess.run(["pkg-config", "--exists", "egl", "glesv2", "gbm"], timeout=TOOL_TIMEOUT).returncode
+        ):
             pytest.skip("the GPU producer requires a render node and EGL/GBM development files")
         compile_gpu_producer(source, gpu_producer)
     fixture = "Main.btrc" if case == "session" else "WaylandSharedFrameCapture.btrc"
@@ -154,6 +162,7 @@ def test_wayland_preview_shared_frame_view(tmp_path, request, frontend, case):
     subprocess.run(
         ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", source / "ProducerLinuxKernel.c", "-o", sender],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     for args in available:
         folder = tmp_path / ("system" if args else "udmabuf")

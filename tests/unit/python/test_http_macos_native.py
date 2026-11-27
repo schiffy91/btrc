@@ -24,10 +24,10 @@ from tests.native.http.socks_peer import SocksPeer
 
 ROOT = Path(__file__).resolve().parents[3]
 
-PROBE = """import Library.HTTP.HTTPClient;
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+PROBE = """import Library.Net.HTTP.HTTPClient;
+import Library.System.Platform;
+import Library.Core.Text.Strings;
+import Library.Core.Collections.Vector;
 
 int main() {
     string method = Environment.get("TEST_METHOD", "GET");
@@ -850,8 +850,8 @@ def test_macos_slow_trust_fixture_builds_and_passes(tmp_path):
             "-Wall",
             "-Wextra",
             "-Werror",
-            f"-I{ROOT / 'src/stdlib/HTTP/Apple'}",
-            str(ROOT / "src/stdlib/HTTP/Apple/URLSessionTransport.m"),
+            f"-I{ROOT / 'src/stdlib/Net/HTTP/Apple'}",
+            str(ROOT / "src/stdlib/Net/HTTP/Apple/URLSessionTransport.m"),
             str(ROOT / "tests/native/http/SlowTrust.m"),
             "-framework",
             "Foundation",

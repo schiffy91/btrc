@@ -15,7 +15,7 @@ from tests.unit.python.native_import_fixtures import native_project as native_pr
 REPO = Path(__file__).resolve().parents[3]
 
 HEADLESS_GPU_TEST_PROGRAM = r"""
-import Library.Array;
+import Library.Core.Collections.Array;
 import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUComputeProgram;
 import Library.GPU.GPUDevice;
@@ -23,8 +23,8 @@ import Library.GPU.GPUProgram;
 import Library.GPU.GPUStorageBuffer;
 import Library.GPU.GPUTexture;
 import Library.GPU.GPUUniformBuffer;
-import Library.Image;
-import Library.Math;
+import Library.Media.Image;
+import Library.Core.Math;
 import Library.Testing;
 
 void testExposureLinearityAndHDR(GPUDevice device) {

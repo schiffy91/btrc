@@ -55,7 +55,7 @@ GRAMMAR = REPO / "src" / "language" / "grammar.ebnf"
 # The package trees resolved besides the stdlib: the optional embedded-web
 # package, the native-package fixture and every native test package, each by
 # its top package directory.
-PACKAGE_TREES = ("src/stdlib/UI/Native/WebView", "tests/fixtures/native-package", "tests/native")
+PACKAGE_TREES = ("tests/fixtures/native-package", "tests/native")
 OPERATING_SYSTEMS = frozenset(row.operating_system for row in TARGET_ROWS)
 ROWS = {row.label: row for row in TARGET_ROWS}
 SLICE_ROWS = {
@@ -192,8 +192,10 @@ class ProviderMatrix(MatrixWorkspace):
         self.programs = self.all_programs()
         for program in self.programs:
             self.write(program)
+        (root / "packages" / "src").mkdir(parents=True, exist_ok=True)
+        os.symlink(STDLIB, root / "packages" / "src" / "stdlib")
         for tree in self.package_trees():
-            shutil.copytree(REPO / tree, root / "packages" / tree)
+            shutil.copytree(REPO / tree, root / "packages" / tree, dirs_exist_ok=True)
 
     @staticmethod
     def stdlib_exports() -> dict[str, tuple[str, str]]:
@@ -203,9 +205,11 @@ class ProviderMatrix(MatrixWorkspace):
         exports = {f"Library.{name}": ("", f"Library.{name}") for name in root["package"]["exports"]}
         for group, dependency in root["dependencies"].items():
             manifest = tomllib.loads((STDLIB / dependency["path"] / "btrc.toml").read_text(encoding="utf-8"))
+            module_group = dependency["path"].replace("/", ".")
+            leaf = module_group.rsplit(".", 1)[-1]
             for name in manifest["package"]["exports"]:
-                identifier = f"Library.{group}" if name == group else f"Library.{group}.{name}"
-                exports[identifier] = (group, f"Library.{group}.{name}")
+                identifier = f"Library.{module_group}" if name == leaf else f"Library.{module_group}.{name}"
+                exports[identifier] = (group, f"Library.{module_group}.{name}")
         return exports
 
     @staticmethod
@@ -214,11 +218,13 @@ class ProviderMatrix(MatrixWorkspace):
 
         root = tomllib.loads((STDLIB / "btrc.toml").read_text(encoding="utf-8"))
         configured = set()
-        for group, dependency in root["dependencies"].items():
+        for _group, dependency in root["dependencies"].items():
             manifest = tomllib.loads((STDLIB / dependency["path"] / "btrc.toml").read_text(encoding="utf-8"))
+            module_group = dependency["path"].replace("/", ".")
+            leaf = module_group.rsplit(".", 1)[-1]
             for provider in manifest["package"].get("providers", ()):
                 module = provider["module"]
-                configured.add(f"Library.{group}" if module == group else f"Library.{group}.{module}")
+                configured.add(f"Library.{module_group}" if module == leaf else f"Library.{module_group}.{module}")
         return frozenset(configured)
 
     @staticmethod
@@ -342,6 +348,7 @@ class ReferenceResolver:
                 exit_on_error=False,
                 use_cache=False,
                 environment=ConditionalEnvironment.for_packages(packages),
+                include_prelude=True,
             )
         except IncludeResolutionError as error:
             return spelling.failure(str(error).splitlines()[0], target.label)

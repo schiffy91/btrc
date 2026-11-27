@@ -68,14 +68,14 @@ def test_completion_after_chain():
 
 
 GENERIC_BUILTIN_SRC = """\
-import Library.Map;
-import Library.Strings;
+import Library.Core.Collections.Map;
+import Library.Core.Text.Strings;
 
 int main() {
     string text = "a,b";
-    int splitCount = Strings.split(text, ",").len;
+    int splitCount = Strings.split(text, ",").length;
     Map<string, int> lookup = {};
-    int keyCount = lookup.keys().len;
+    int keyCount = lookup.keys().length;
     return splitCount + keyCount;
 }
 """
@@ -91,29 +91,29 @@ def test_completion_after_strings_split_call_returns_vector_members():
     # not a Vector; Strings.split is the Vector<string> spelling.
     names = _completion_names(
         GENERIC_BUILTIN_SRC,
-        'Strings.split(text, ",").len',
+        'Strings.split(text, ",").length',
         len('Strings.split(text, ",").'),
     )
-    assert {"len", "get", "join"} <= names
+    assert {"length", "get", "join"} <= names
 
 
 def test_completion_after_map_keys_call_returns_vector_members():
     names = _completion_names(
         GENERIC_BUILTIN_SRC,
-        "lookup.keys().len",
+        "lookup.keys().length",
         len("lookup.keys()."),
     )
-    assert {"len", "get", "join"} <= names
+    assert {"length", "get", "join"} <= names
 
 
 def test_definition_after_generic_builtin_call_maps_to_stdlib_member():
     loc = get_definition(
         analyze(GENERIC_BUILTIN_SRC),
-        pos_of(GENERIC_BUILTIN_SRC, "lookup.keys().len", offset=len("lookup.keys().")),
+        pos_of(GENERIC_BUILTIN_SRC, "lookup.keys().length", offset=len("lookup.keys().")),
     )
 
     assert loc is not None
-    assert loc.uri.endswith("/src/stdlib/Vector.btrc")
+    assert loc.uri.endswith("/src/stdlib/Core/Collections/Vector.btrc")
 
 
 def test_hover_after_generic_builtin_call_uses_vector_member():
@@ -122,10 +122,10 @@ def test_hover_after_generic_builtin_call_uses_vector_member():
             analyze(GENERIC_BUILTIN_SRC),
             pos_of(
                 GENERIC_BUILTIN_SRC,
-                'Strings.split(text, ",").len',
+                'Strings.split(text, ",").length',
                 offset=len('Strings.split(text, ",").'),
             ),
         )
     )
 
-    assert "int" in text and "len" in text
+    assert "int" in text and "length" in text

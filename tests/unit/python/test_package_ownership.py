@@ -139,7 +139,7 @@ def test_source_provider_selection_uses_compilation_target(tmp_path, package_com
 def test_native_gui_selects_the_uikit_provider_on_ios(tmp_path, package_compile, target, triple):
     """Every row has a GUI provider: the iOS rows select the shim provider, whose bindings read the row's SDK."""
     source = tmp_path / "Main.btrc"
-    source.write_text("import Library.GUI;\nint main() { GUI.initialize(); return 0; }\n")
+    source.write_text("import Library.UI.Native;\nint main() { GUI.initialize(); return 0; }\n")
     successful, diagnostic, emitted = package_compile(source, target=target)
     assert not successful and emitted == ""
     assert "no provider" not in diagnostic
@@ -152,7 +152,7 @@ def test_native_gui_selects_the_uikit_provider_on_ios(tmp_path, package_compile,
 def test_native_gui_selects_the_win32_provider_on_windows(tmp_path, package_compile, target, label):
     """The Windows rows select GUI/Windows, whose Win32 bindings read the row's MinGW headers."""
     source = tmp_path / "Main.btrc"
-    source.write_text("import Library.GUI;\nint main() { GUI.initialize(); return 0; }\n")
+    source.write_text("import Library.UI.Native;\nint main() { GUI.initialize(); return 0; }\n")
     successful, diagnostic, emitted = package_compile(source, target=target)
     assert not successful and emitted == ""
     assert "no provider" not in diagnostic

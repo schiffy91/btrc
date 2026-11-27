@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import NATIVE, PROBE, PROVIDER, SESSION, wayland_session_env
 from tests.unit.python.test_wayland_public_preview import empty_root_command
 from tests.unit.python.test_wayland_public_text_field import edit_app  # noqa: F401
@@ -15,7 +16,9 @@ from tests.unit.python.test_wayland_public_text_field import edit_app  # noqa: F
 @pytest.fixture(scope="module")
 def layout_tools(tmp_path_factory):
     folder = tmp_path_factory.mktemp("physical-keyboard")
-    package = subprocess.run(["pkg-config", "--cflags", "--libs", "xkbcommon"], capture_output=True, text=True)
+    package = subprocess.run(
+        ["pkg-config", "--cflags", "--libs", "xkbcommon"], capture_output=True, text=True, timeout=TOOL_TIMEOUT
+    )
     if package.returncode:
         pytest.skip("the independent physical keyboard oracle requires the host xkbcommon SDK")
     common = ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror"]
@@ -32,9 +35,12 @@ def layout_tools(tmp_path_factory):
             oracle,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     driver = folder / "driver"
-    flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True))
+    flags = shlex.split(
+        subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True, timeout=TOOL_TIMEOUT)
+    )
     subprocess.run(
         [
             *common,
@@ -46,6 +52,7 @@ def layout_tools(tmp_path_factory):
             driver,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     return oracle, driver
 
@@ -67,7 +74,7 @@ def test_compiled_keyboard(layout_tools, tmp_path, layout, mode):
 def test_public_field_uses_physical_keypad(layout_tools, edit_app, tmp_path):  # noqa: F811
     oracle, driver = layout_tools
     keymap = tmp_path / "keymap"
-    subprocess.run([oracle, "us", "all", keymap], check=True)
+    subprocess.run([oracle, "us", "all", keymap], check=True, timeout=TOOL_TIMEOUT)
     subprocess.run(
         [SESSION, "--wayland", "--", sys.executable, __file__, edit_app, driver, keymap, tmp_path],
         env=wayland_session_env(),
@@ -82,7 +89,7 @@ def test_public_field_uses_physical_keypad(layout_tools, edit_app, tmp_path):  #
 def test_public_field_accepts_named_symbols(layout_tools, edit_app, tmp_path, layout, title):  # noqa: F811
     oracle, driver = layout_tools
     keymap = tmp_path / "keymap"
-    subprocess.run([oracle, layout, "unicode", keymap], check=True)
+    subprocess.run([oracle, layout, "unicode", keymap], check=True, timeout=TOOL_TIMEOUT)
     subprocess.run(
         [SESSION, "--wayland", "--", sys.executable, __file__, edit_app, driver, keymap, tmp_path, title],
         env=wayland_session_env(),

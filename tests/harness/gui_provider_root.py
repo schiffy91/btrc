@@ -32,22 +32,20 @@ class GUIProviderRoot:
         shutil.copytree(REPO / "src/language", root / "language")
         shutil.copytree(REPO / "src/stdlib", root / "stdlib")
         shutil.copytree(REPO / "src/runtime", root / "runtime")
-        manifest = root / "stdlib/GUI/btrc.toml"
+        manifest = root / "stdlib/UI/Native/btrc.toml"
         text = manifest.read_text(encoding="utf-8")
         exported = set(tomllib.loads(text)["package"]["exports"])
         # The providers stay private: fixtures reach them through GUI and WebView.
         provider = [
             f"{platform}.{path.stem}"
             for platform in cls.PROVIDERS
-            for path in sorted((root / "stdlib/GUI" / platform).glob("*.btrc"))
+            for path in sorted((root / "stdlib/UI/Native" / platform).glob("*.btrc"))
             if path.stem not in ("GUIProvider", "WebViewProvider") and f"{platform}.{path.stem}" not in exported
         ]
         # White-box fixtures inspect these private owners.
         for name in (
             "ControlEvents",
             "ControlEventQueue",
-            "Linux.Fonts.InstalledFontCatalog",
-            "Linux.Fonts.SystemTextABI",
             "ActionMailbox",
             "SliderValue",
             "SliderInteraction",
@@ -61,6 +59,19 @@ class GUIProviderRoot:
         manifest.write_text(
             text.replace("exports = [", "exports = [" + "".join(f'"{name}", ' for name in provider)), encoding="utf-8"
         )
+        for rel, extra in (
+            ("stdlib/Media/Image/btrc.toml", ("Apple.AppleEncodedImageDecoder",)),
+            ("stdlib/Media/Audio/btrc.toml", ("MacOS.MacOSAudioDevice",)),
+        ):
+            extra_manifest = root / rel
+            extra_text = extra_manifest.read_text(encoding="utf-8")
+            extra_exported = set(tomllib.loads(extra_text)["package"]["exports"])
+            missing = [name for name in extra if name not in extra_exported]
+            if missing:
+                extra_manifest.write_text(
+                    extra_text.replace("exports = [", "exports = [" + "".join(f'"{name}", ' for name in missing), 1),
+                    encoding="utf-8",
+                )
         return root
 
     @classmethod

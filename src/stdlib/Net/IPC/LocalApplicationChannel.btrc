@@ -390,7 +390,7 @@ class LocalChannelPeer {
 	public void close() {
 		self.state = LOCAL_CHANNEL_CLOSED;
 		self.socket.close();
-		self.buffer = Bytes();
+		self.buffer.clear();
 	}
 
 	public void __del__() { self.close(); }

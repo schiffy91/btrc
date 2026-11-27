@@ -27,7 +27,7 @@ from tests.unit.python.native_import_fixtures import native_compile as native_co
 CALLBACKS = "dev.btrc.fixture.JniCallbacks"
 HOST = "dev.btrc.fixture.JniHost"
 WRITABLE = "natives.JniCallbacks.writable-arrays must name array parameters of its methods as <method>.argument<N>"
-PROGRAM = """import Library.Callback;
+PROGRAM = """import Library.Interop.Callback;
 import JavaHost.JavaVirtualMachine;
 import ./Fixture.btrc;
 int main() { return 0; }
@@ -207,7 +207,7 @@ def test_natives_reject_an_unselected_class_type(natives_project, native_compile
 
 def test_natives_require_library_callback(natives_project, native_compile):
     # The factory returns the registration's Library.Callback context.
-    natives_project.write_text(PROGRAM.replace("import Library.Callback;\n", ""), encoding="utf-8")
+    natives_project.write_text(PROGRAM.replace("import Library.Interop.Callback;\n", ""), encoding="utf-8")
     message = (
         "Return type of function 'registerJniCallbacks' uses unknown by-value type "
         "'CallbackContext<IJniCallbacks*, OwnedClosure<CFunction<void, void*>>>'"
@@ -215,7 +215,7 @@ def test_natives_require_library_callback(natives_project, native_compile):
     assert message in rejected(natives_project, native_compile, registration(CALLBACK_NATIVES))
 
 
-REGISTERING = """import Library.Callback;
+REGISTERING = """import Library.Interop.Callback;
 import JavaHost.JavaVirtualMachine;
 import ./Fixture.btrc;
 

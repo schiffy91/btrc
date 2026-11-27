@@ -350,15 +350,15 @@ def test_windows_builds_bluetooth_values_but_no_channels(
 
     values = tmp_path / "Values.btrc"
     values.write_text(
-        "import Library.Bluetooth.BluetoothAddress;\nimport Library.Bluetooth.BluetoothPairing;\n"
-        "import Library.Bluetooth.HIDP;\n\n"
+        "import Library.Hardware.Bluetooth.BluetoothAddress;\nimport Library.Hardware.Bluetooth.BluetoothPairing;\n"
+        "import Library.Hardware.Bluetooth.HIDP;\n\n"
         "int main() { return BluetoothAddress.any().isAny() && !BluetoothPairingWindow().isOpen() ? 0 : 1; }\n"
     )
     portable = transpile(values)
     assert portable.returncode == 0, portable.stderr
     for module in ("L2CAP", "BluetoothAdapter", "BluetoothHID", "Bluetooth"):
         source = tmp_path / f"{module}.btrc"
-        source.write_text(f"import Library.Bluetooth.{module};\n\nint main() {{ return 0; }}\n")
+        source.write_text(f"import Library.Hardware.Bluetooth.{module};\n\nint main() {{ return 0; }}\n")
         refused = transpile(source)
         assert refused.returncode != 0
         assert "provider" in refused.stderr

@@ -19,7 +19,7 @@ SHARED_PROGRAMS = [
     ("typedef int Number;\nNumber answer() { return 7; }", 2),
     ("@realtime int answer() { return 7; }", 2),
     ('int answer() { try { throw "failed"; } catch (string error) { return 7; } return 0; }', 2),
-    ("import Library.BitPattern;\nint answer() { return BitPattern32.signedInteger(7u); }", 3),
+    ("import Library.Core.Bytes.BitPattern;\nint answer() { return BitPattern32.signedInteger(7u); }", 3),
 ]
 
 

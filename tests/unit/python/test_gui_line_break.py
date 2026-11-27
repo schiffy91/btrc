@@ -17,7 +17,7 @@ from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.test_network_runtime import _transpile
 
 ROOT = Path(__file__).resolve().parents[3]
-TEXT = ROOT / "src/stdlib/GUI/Text"
+TEXT = ROOT / "src/stdlib/Core/Text/Unicode"
 FIXTURE = ROOT / "tests/native/gui/text"
 
 

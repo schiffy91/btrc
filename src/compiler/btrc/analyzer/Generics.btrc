@@ -1706,6 +1706,7 @@ class GenericSpecializer {
 	/* Walk a top-level declaration for generic instances (param/return/field types
      * and statement bodies). */
 	private void collectGenericsDecl(Node d, Analyzed a) {
+		if (!a.declarationReached(d)) { return; }
 		if (d.kind == NK_INTERFACE_DECL) {
 			/* Dispatch signatures need concrete types even when no implementation
 			 * or call site independently instantiates the interface's containers. */
@@ -1715,6 +1716,7 @@ class GenericSpecializer {
 				for parameter in method.params() { self.registerGenericInstanceWithUnresolved(parameter.type, a, unresolved); }
 			}
 		} else if (d.kind == NK_FUNCTION_DECL) {
+			if (d.bodyNode != null && !a.bodyReached(d.bodyNode)) { return; }
 			Map<string, bool> unresolved = SemanticTypeSystem.genericParameterSet(d.genericParams());
 			int i = 0;
 			while (i < d.params().length) {
@@ -1738,12 +1740,14 @@ class GenericSpecializer {
 						self.registerGenericInstanceWithUnresolved(mem.type, a, none);
 					} else if (mem.kind == NK_METHOD_DECL) {
 						Map<string, bool> unresolved = SemanticTypeSystem.genericParameterSet(mem.genericParams());
-						int p = 0;
-						while (p < mem.params().length) {
-							self.registerGenericInstanceWithUnresolved(mem.params().get(p).type, a, unresolved);
-							p = p + 1;
+						if (a.bodyReached(mem.bodyNode)) {
+							int p = 0;
+							while (p < mem.params().length) {
+								self.registerGenericInstanceWithUnresolved(mem.params().get(p).type, a, unresolved);
+								p = p + 1;
+							}
+							self.registerGenericInstanceWithUnresolved(mem.returnType, a, unresolved);
 						}
-						self.registerGenericInstanceWithUnresolved(mem.returnType, a, unresolved);
 						if (mem.bodyNode != null) {
 							self.collectGenericsBlock(mem.bodyNode, a, unresolved);
 						}
@@ -2491,6 +2495,7 @@ class GenericSpecializer {
 	}
 
 	private void genericClosureScanOrdinaryCallable(Node callable, Node? owner, Analyzed analyzed, OperatorSemantics operators) {
+		if (!analyzed.bodyReached(callable.bodyNode)) { return; }
 		Map<string, Node> substitutions = {};
 		Map<string, bool> unresolved = SemanticTypeSystem.genericParameterSet(callable.genericParams());
 		Map<string, Node> variables = self.genericClosureGlobalTypes(analyzed);
@@ -2530,6 +2535,10 @@ class GenericSpecializer {
 		int declarationIndex = 0;
 		while (declarationIndex < program.declarations().length) {
 			Node declaration = program.declarations().get(declarationIndex);
+			if (!analyzed.declarationReached(declaration)) {
+				declarationIndex = declarationIndex + 1;
+				continue;
+			}
 			if ((declaration.kind == NK_FUNCTION_DECL || (declaration.kind == NK_CLASS_DECL && declaration.genericParams().length == 0)) && self.replayRecorded(RECORD_PHASE_CLOSE, declaration)) {
 				declarationIndex = declarationIndex + 1;
 				continue;

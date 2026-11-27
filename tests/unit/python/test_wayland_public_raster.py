@@ -10,6 +10,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 import pytest
 
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import wayland_session_env
 from tests.unit.python.test_wayland_public_preview import (
     ROOT,
@@ -29,6 +30,7 @@ def rasters(request, tmp_path_factory):
         [SESSION, "--wayland", "--", sys.executable, __file__, executable, tmp_path],
         env=wayland_session_env(),
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     return tmp_path
 
@@ -59,7 +61,9 @@ def test_owned_text_images(rasters):
 
 @pytest.fixture(scope="module")
 def oracle(tmp_path_factory):
-    pkg = subprocess.run(["pkg-config", "--cflags", "--libs", "pangocairo"], capture_output=True, text=True)
+    pkg = subprocess.run(
+        ["pkg-config", "--cflags", "--libs", "pangocairo"], capture_output=True, text=True, timeout=TOOL_TIMEOUT
+    )
     if pkg.returncode:
         pytest.skip("the independent Pango/Cairo comparison needs its host SDK")
     folder = tmp_path_factory.mktemp("pango-raster-oracle")
@@ -67,6 +71,7 @@ def oracle(tmp_path_factory):
     subprocess.run(
         ["cc", ROOT / "tests/native/gui/linux/PangoRasterOracle.c", *shlex.split(pkg.stdout), "-o", program],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     fonts = folder / "fonts"
     fonts.mkdir()
@@ -91,7 +96,9 @@ def test_standalone_pixels_match_the_desktop(rasters, oracle):
     for text in (" ", "j", "Ágjpq", "fi AV", "Hello, conformance", "X\tY", "A  "):
         for weight in (400, 700):
             for size, height in ((13, 17), (24, 41)):
-                rendered = subprocess.check_output([program, text, str(size), str(height), str(weight)], env=env)
+                rendered = subprocess.check_output(
+                    [program, text, str(size), str(height), str(weight)], env=env, timeout=TOOL_TIMEOUT
+                )
                 dimensions, alpha = rendered.split(b"\n", 1)
                 bmp = (rasters / f"raster-{index}.bmp").read_bytes()
                 w, h = struct.unpack_from("<ii", bmp, 18)

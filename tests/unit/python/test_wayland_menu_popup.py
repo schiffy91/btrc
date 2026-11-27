@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import (
     CLIENT_SOURCES,
     NATIVE,
@@ -35,6 +36,7 @@ def test_wayland_menu_popup_pointer_keys_and_outside_dismissal(tmp_path, input_d
             program,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     subprocess.run(
         [SESSION, "--wayland", "--", sys.executable, __file__, program, input_device],
@@ -47,7 +49,7 @@ def test_wayland_menu_popup_pointer_keys_and_outside_dismissal(tmp_path, input_d
 def color_origin(rgb):
     deadline = time.monotonic() + 4
     while time.monotonic() < deadline:
-        image = subprocess.check_output(["grim", "-t", "ppm", "-"])
+        image = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
         header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", image)
         assert header
         data, stride = image[header.end() :], int(header[1]) * 3
@@ -97,7 +99,9 @@ def observe(program, probe):
             send("u", x + 21, y + 13)
             assert message() == "menu press 21 13"
 
-            keys = subprocess.run([probe, "keyboard"], input="k", capture_output=True, text=True, check=True)
+            keys = subprocess.run(
+                [probe, "keyboard"], input="k", capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+            )
             assert keys.stdout.strip() == "sent" and message() == "opened"
             x, y = color_origin((171, 49, 109))
             send("e", x + 21, y + 13)
@@ -107,7 +111,7 @@ def observe(program, probe):
             send("d", px + 190, py + 120)
             send("u", px + 190, py + 120)
             assert message() == "outside dismissed"
-            subprocess.run([probe, "close"], check=True)
+            subprocess.run([probe, "close"], check=True, timeout=TOOL_TIMEOUT)
             assert app.wait(5) == 0
         finally:
             if app.poll() is None:

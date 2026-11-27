@@ -13,6 +13,7 @@ import pytest
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.dependencies import BinaryImports, DependencyAudit
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.test_network_runtime import _transpile
 
@@ -65,6 +66,7 @@ def credentials(tmp_path_factory):
             ],
             check=True,
             capture_output=True,
+            timeout=TOOL_TIMEOUT,
         )
     return root
 
@@ -195,7 +197,7 @@ def test_tls12_aead(tmp_path, request, compiler, sanitized, credentials):
     if not shutil.which(cc):
         pytest.skip(f"{cc} is required to build the TLS 1.2 record probe")
     for module in ["TLS12Keys", "TLS12Records"]:
-        shutil.copy(ROOT / f"src/stdlib/TLS/{module}.btrc", tmp_path)
+        shutil.copy(ROOT / f"src/stdlib/Net/TLS/{module}.btrc", tmp_path)
     source = tmp_path / "TLS12Probe.btrc"
     shutil.copy(ROOT / "tests/native/tls" / source.name, source)
     generated, exe = tmp_path / "Program.c", tmp_path / "Program"

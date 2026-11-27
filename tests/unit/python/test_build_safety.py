@@ -505,7 +505,8 @@ def test_optional_native_backends_only_skip_missing_dependencies():
     assert '|| echo "GUI font backend skipped' not in makefile
     # Fonts use first-party BTRC readers and rasterizers with no freetype2
     # pkg-config record, flake dev-shell package, or font build shell variables.
-    assert 'name = "freetype2"' not in (REPO_ROOT / "src/stdlib/GUI/btrc.toml").read_text()
+    assert 'name = "freetype2"' not in (REPO_ROOT / "src/stdlib/UI/Native/btrc.toml").read_text()
+    assert 'name = "freetype2"' not in (REPO_ROOT / "src/stdlib/UI/Fonts/btrc.toml").read_text()
     assert " freetype" not in flake
     assert "FONT_CFLAGS" not in flake and "FONT_LDFLAGS" not in flake
 

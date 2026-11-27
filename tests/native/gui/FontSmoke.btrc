@@ -3,7 +3,7 @@ import Library.UI.Fonts;
 
 int main() {
 	bool failed = false;
-	try { var missing = FreeType.load("/no/such/font.ttf", 16); }
+	try { var missing = Fonts.load("/no/such/font.ttf", 16); }
 	catch (string error) { failed = true; }
 	if (!failed) { print("FAIL: bogus font was loaded"); return 1; }
 	print("FONT SMOKE TEST PASSED");

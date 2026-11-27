@@ -24,7 +24,7 @@ def control_store(request, tmp_path_factory):
     # Keep the production module private. Exercise its exact bytes in an
     # isolated package alongside the policy client.
     (work / "DaemonControlStore.btrc").write_bytes(
-        (REPO / "src/stdlib/Daemon/Windows/DaemonControlStore.btrc").read_bytes()
+        (REPO / "src/stdlib/System/Daemon/Windows/DaemonControlStore.btrc").read_bytes()
     )
     client = work / "ControlStore.btrc"
     client.write_bytes((NATIVE / "ControlStore.btrc").read_bytes())
@@ -74,7 +74,7 @@ def supervisor_policy(request, tmp_path_factory):
     work = tmp_path_factory.mktemp(f"supervisor-policy-{request.param}")
     target = TargetRepository.host()
     assert target is not None
-    entry = REPO / "src/stdlib/Daemon/Windows/DaemonSupervisorMain.btrc"
+    entry = REPO / "src/stdlib/System/Daemon/Windows/DaemonSupervisorMain.btrc"
     source = transpile(request.param, entry, target.label, request)
     generated = work / "supervisor.c"
     generated.write_text(source, encoding="utf-8")
@@ -120,20 +120,26 @@ def test_supervisor_commit_liveness_restart_and_cleanup(supervisor_policy, scena
 @pytest.mark.parametrize("frontend", ["reference", "selfhost"])
 @pytest.mark.parametrize("label", sorted(TARGETS.values()))
 def test_production_supervisor_links_without_consumer_metadata(frontend, label, request, tmp_path):
-    entry = REPO / "src/stdlib/Daemon/Windows/DaemonSupervisorMain.btrc"
+    entry = REPO / "src/stdlib/System/Daemon/Windows/DaemonSupervisorMain.btrc"
     source = transpile(frontend, entry, label, request)
     assert [row.source for row in RuntimeObjects.selected([source])] == ["windows_os.c"]
     assert "__btrc_windows_daemon_metadata" not in source
     build(source, label, tmp_path / "daemon-supervisor.exe", tmp_path)
 
 
-def test_production_supervisor_has_no_recursive_auxiliary_plan():
-    entry = REPO / "src/stdlib/Daemon/Windows/DaemonSupervisorMain.btrc"
-    result = Compiler().compile(
-        entry.read_text(),
-        str(entry),
-        CompilerOptions(use_cache=False, use_ast_cache=False, target="windows-x86_64", strict_imports=True),
-    )
+def test_production_supervisor_has_no_recursive_auxiliary_plan(tmp_path):
+    from src.runtime.link_plan.native_plan import TargetToolchain
+    from tests.harness.target_runner import TargetEnvironment
+    from tests.unit.python.test_windows_process import ROWS
+
+    entry = REPO / "src/stdlib/System/Daemon/Windows/DaemonSupervisorMain.btrc"
+    row = ROWS["windows-x86_64"]
+    with TargetEnvironment(row, TargetToolchain(row), tmp_path / "target").applied():
+        result = Compiler().compile(
+            entry.read_text(),
+            str(entry),
+            CompilerOptions(use_cache=False, use_ast_cache=False, target="windows-x86_64", strict_imports=True),
+        )
     assert result.successful, (result.failure, result.diagnostics)
     assert "auxiliary-executables" not in result.native_plan.as_dict()
 
@@ -142,10 +148,10 @@ def test_production_supervisor_has_no_recursive_auxiliary_plan():
 def controller_policy(request, tmp_path_factory):
     work = tmp_path_factory.mktemp(f"controller-policy-{request.param}")
     (work / "DaemonController.btrc").write_bytes(
-        (REPO / "src/stdlib/Daemon/Windows/DaemonController.btrc").read_bytes()
+        (REPO / "src/stdlib/System/Daemon/Windows/DaemonController.btrc").read_bytes()
     )
     (work / "DaemonControlStore.btrc").write_bytes(
-        (REPO / "src/stdlib/Daemon/Windows/DaemonControlStore.btrc").read_bytes()
+        (REPO / "src/stdlib/System/Daemon/Windows/DaemonControlStore.btrc").read_bytes()
     )
     client = work / "ControllerPolicy.btrc"
     client.write_bytes((NATIVE / "ControllerPolicy.btrc").read_bytes())
@@ -242,5 +248,5 @@ def test_compiling_the_supervisor_leaves_no_lock_beside_its_group(frontend, requ
 
     target = TargetRepository.host()
     assert target is not None
-    transpile(frontend, REPO / "src/stdlib/Daemon/Windows/DaemonSupervisorMain.btrc", target.label, request)
-    assert not (REPO / "src/stdlib/Daemon/btrc.lock").exists()
+    transpile(frontend, REPO / "src/stdlib/System/Daemon/Windows/DaemonSupervisorMain.btrc", target.label, request)
+    assert not (REPO / "src/stdlib/System/Daemon/btrc.lock").exists()

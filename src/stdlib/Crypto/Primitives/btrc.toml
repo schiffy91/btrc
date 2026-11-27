@@ -16,6 +16,7 @@ exports = [
 	"RSA",
 	"SHA512",
 	"SecretStream",
+	"SecretStreamSession",
 	"SystemRandom",
 	"X25519",
 ]

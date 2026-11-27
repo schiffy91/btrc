@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.harness.process_limits import C_COMPILE_TIMEOUT
+
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux DMA-BUF socket")
 def test_discard_malformed_dma_bufs_without_leaking_fds(tmp_path):
@@ -19,6 +21,7 @@ def test_discard_malformed_dma_bufs_without_leaking_fds(tmp_path):
     subprocess.run(
         ["cc", "-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared", source, "-o", so],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     receiver = ctypes.CDLL(str(so))
     receiver.btrcDmaBufListen.argtypes = [ctypes.c_int]

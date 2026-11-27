@@ -23,7 +23,7 @@ class MacOSViewCapture {
 		view.cacheDisplayInRect(bounds, bitmap);
 		var data = bitmap.TIFFRepresentation();
 		if (data == null) { throw "Cannot encode native capture"; }
-		unsigned long length = data.length;
+		unsigned long length = data.length();
 		if (length == 0UL || length > (unsigned long)maximumBytes) { throw "Native capture exceeds encoded byte limit"; }
 		var buffer = new OwnedBuffer<char>((size_t)length);
 		if (!buffer.opened()) { throw "Cannot allocate native capture bytes"; }

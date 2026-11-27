@@ -1,4 +1,4 @@
-import Library.Media.Audio.MacOS.MacOSAudioDevice;
+import Library.Media.Audio;
 import Library.Media.Audio.AudioDevice;
 import Library.Media.Audio.RealtimeAudio;
 
@@ -23,20 +23,20 @@ struct CoreAudioConformanceContext {
 }
 
 int main() {
-	AudioDeviceProviderOpenResult opened = MacOSAudioDevice.open();
+	AudioDeviceProviderOpenResult opened = Audio.createDevice();
 	if (!opened.succeeded()) { print("SKIP: CoreAudio provider unavailable"); return 0; }
 	IAudioDeviceProvider provider = opened.provider();
 	AudioDeviceInventoryResult inventoried = provider.inventory();
 	assert(inventoried.succeeded());
 	AudioDeviceInventory inventory = inventoried.inventory();
-	assert(inventory.generation() != 0ULL && inventory.count() <= 256);
-	for (int index = 0; index < inventory.count(); index++) {
+	assert(inventory.generation() != 0ULL && inventory.length <= 256);
+	for (int index = 0; index < inventory.length; index++) {
 		assert(!inventory.at(index).id().isEmpty() && !inventory.at(index).name().isEmpty());
 		if (index > 0) { assert(inventory.at(index - 1).id() < inventory.at(index).id()); }
 	}
 	AudioDeviceDescriptor? selected = inventory.defaultOutput();
 	if (selected == null) {
-		for (int index = 0; index < inventory.count(); index++) { if (selected == null && inventory.at(index).hasOutput()) { selected = inventory.at(index); } }
+		for (int index = 0; index < inventory.length; index++) { if (selected == null && inventory.at(index).hasOutput()) { selected = inventory.at(index); } }
 	}
 	if (selected == null || !selected.streamCapability().isKnown() || selected.streamCapability().currentBufferFrames() < 16 || selected.streamCapability().currentBufferFrames() > 8192) { assert(provider.close() == AUDIO_DEVICE_OK); print("SKIP: CoreAudio output capability unavailable"); return 0; }
 	AudioDeviceDescriptor output = selected;

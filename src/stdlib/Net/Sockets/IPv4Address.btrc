@@ -34,7 +34,15 @@ class IPv4Address {
 
 	public bool isLoopback() { return (self.value >> 24) == 127LL; }
 
-	public bool equals(IPv4Address other) { return other != null && other.value == self.value; }
+	public bool equals(IPv4Address? other) { return self.__eq__(other); }
+
+	public bool __eq__(IPv4Address? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return other.value == self.value;
+	}
+
+	public bool __ne__(IPv4Address? other) { return !self.__eq__(other); }
 
 	public string toString() { return f"{(int)((self.value >> 24) & 255LL)}.{(int)((self.value >> 16) & 255LL)}.{(int)((self.value >> 8) & 255LL)}.{(int)(self.value & 255LL)}"; }
 }

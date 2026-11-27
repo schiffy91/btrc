@@ -276,17 +276,17 @@ INVALID_PROBES = (
     ParityProbe(
         "list-literal-for-in-without-vector",
         "int main() {\n\tint total = 0;\n\tfor x in [1, 2, 3] {\n\t\ttotal += x;\n\t}\n\treturn total;\n}\n",
-        GpuDiagnostic("List literal needs the Vector class; add 'import Library.Vector;'", 3, 11),
+        GpuDiagnostic("List literal needs the Vector class; add 'import Library.Core.Collections.Vector;'", 3, 11),
     ),
     ParityProbe(
         "list-literal-parallel-for-without-vector",
         "int main() {\n\tparallel for x in [1, 2, 3] {\n\t\tint y = x;\n\t}\n\treturn 0;\n}\n",
-        GpuDiagnostic("List literal needs the Vector class; add 'import Library.Vector;'", 2, 20),
+        GpuDiagnostic("List literal needs the Vector class; add 'import Library.Core.Collections.Vector;'", 2, 20),
     ),
     ParityProbe(
         "list-literal-var-without-vector",
         "int main() {\n\tvar values = [1, 2, 3];\n\treturn 0;\n}\n",
-        GpuDiagnostic("List literal needs the Vector class; add 'import Library.Vector;'", 2, 15),
+        GpuDiagnostic("List literal needs the Vector class; add 'import Library.Core.Collections.Vector;'", 2, 15),
     ),
     # An unresolved element is the cause, so both report it, not the literal.
     ParityProbe(
@@ -302,12 +302,12 @@ INVALID_PROBES = (
     ParityProbe(
         "map-literal-for-in-without-map",
         'int main() {\n\tint total = 0;\n\tfor key in {"a": 1} {\n\t\ttotal += 1;\n\t}\n\treturn total;\n}\n',
-        GpuDiagnostic("Map literal needs the Map class; add 'import Library.Map;'", 3, 13),
+        GpuDiagnostic("Map literal needs the Map class; add 'import Library.Core.Collections.Map;'", 3, 13),
     ),
     ParityProbe(
         "map-literal-var-without-map",
         'int main() {\n\tvar counts = {"a": 1};\n\treturn 0;\n}\n',
-        GpuDiagnostic("Map literal needs the Map class; add 'import Library.Map;'", 2, 15),
+        GpuDiagnostic("Map literal needs the Map class; add 'import Library.Core.Collections.Map;'", 2, 15),
     ),
     # An inferred list or map literal takes its type from its first element or
     # entry; a later one that does not fit it is rejected where it stands.
@@ -597,7 +597,7 @@ INVALID_PROBES = (
     ),
     ParityProbe(
         "generic-vector-recursion",
-        "import Library.Vector;\n" + _self_specializing("Nest", "Nest<Vector<T>>?"),
+        "import Library.Core.Collections.Vector;\n" + _self_specializing("Nest", "Nest<Vector<T>>?"),
         _unbounded("class 'Nest'", 4, 12),
         stdlib=True,
     ),

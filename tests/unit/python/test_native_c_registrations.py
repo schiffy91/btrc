@@ -117,7 +117,7 @@ language = "c"
 standard = "c11"
 """
 
-PROGRAM = """import Library.Callback;
+PROGRAM = """import Library.Interop.Callback;
 import ./WinShape.btrc;
 #include <assert.h>
 int destroyed = 0;
@@ -234,7 +234,9 @@ def test_stored_c_registration_rejects_unchecked_mappings(subclass_project, nati
             break
     else:
         raise AssertionError(old)
-    source.write_text("import Library.Callback;\nimport ./WinShape.btrc;\nint main() { return 0; }\n", encoding="utf-8")
+    source.write_text(
+        "import Library.Interop.Callback;\nimport ./WinShape.btrc;\nint main() { return 0; }\n", encoding="utf-8"
+    )
     result = native_compile(source)
     assert not result.successful
     assert message in str(result.failure) + str(result.diagnostics)

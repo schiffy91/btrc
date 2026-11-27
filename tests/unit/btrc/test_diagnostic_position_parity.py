@@ -62,7 +62,7 @@ def _expected(path: Path, message: str, line: int, col: int, text: str) -> str:
 
 
 HELPER = "class Helper {\n    public int value() {\n        return missingInHelper;\n    }\n}\n"
-FINE = "import Library.Vector;\n\nclass Fine {\n    public Vector<int> values = [];\n}\n"
+FINE = "import Library.Core.Collections.Vector;\n\nclass Fine {\n    public Vector<int> values = [];\n}\n"
 
 # (id, files, the file the error is in, message, line, col)
 POSITIONS = (
@@ -76,7 +76,10 @@ POSITIONS = (
     ),
     (
         "one-stdlib-import",
-        {"Main.btrc": "import Library.Vector;\n\nint main() {\n    int value = missingName;\n    return value;\n}\n"},
+        {
+            "Main.btrc": "import Library.Core.Collections.Vector;\n\n"
+            "int main() {\n    int value = missingName;\n    return value;\n}\n"
+        },
         "Main.btrc",
         "Unresolved identifier 'missingName' used as a value",
         4,
@@ -85,13 +88,13 @@ POSITIONS = (
     (
         "several-stdlib-imports",
         {
-            "Main.btrc": "import Library.Map;\nimport Library.Strings;\nimport Library.Vector;\n\n"
-            "int main() {\n    Vector<int> values = [1];\n    int value = values.len + missingName;\n    return value;\n}\n"
+            "Main.btrc": "import Library.Core.Collections.Map;\nimport Library.Core.Text.Strings;\nimport Library.Core.Collections.Vector;\n\n"
+            "int main() {\n    Vector<int> values = [1];\n    int value = values.length + missingName;\n    return value;\n}\n"
         },
         "Main.btrc",
         "Unresolved identifier 'missingName' used as a value",
         7,
-        30,
+        33,
     ),
     (
         "error-in-subdirectory-module",
@@ -109,17 +112,19 @@ POSITIONS = (
         "error-after-modules",
         {
             "sub/deeper/Fine.btrc": FINE,
-            "Main.btrc": "import ./sub/deeper/Fine.btrc;\nimport Library.Vector;\n\nint main() {\n"
-            "    Fine fine = new Fine();\n    return fine.values.len + missingName;\n}\n",
+            "Main.btrc": "import ./sub/deeper/Fine.btrc;\nimport Library.Core.Collections.Vector;\n\nint main() {\n"
+            "    Fine fine = new Fine();\n    return fine.values.length + missingName;\n}\n",
         },
         "Main.btrc",
         "Unresolved identifier 'missingName' used as a value",
         6,
-        30,
+        33,
     ),
     (
         "lexer",
-        {"Main.btrc": 'import Library.Vector;\n\nint main() {\n    string text = "open;\n    return 0;\n}\n'},
+        {
+            "Main.btrc": 'import Library.Core.Collections.Vector;\n\nint main() {\n    string text = "open;\n    return 0;\n}\n'
+        },
         "Main.btrc",
         "Unterminated string literal",
         4,
@@ -127,7 +132,9 @@ POSITIONS = (
     ),
     (
         "parser",
-        {"Main.btrc": "import Library.Vector;\n\nint main() {\n    int value = 1\n    return value;\n}\n"},
+        {
+            "Main.btrc": "import Library.Core.Collections.Vector;\n\nint main() {\n    int value = 1\n    return value;\n}\n"
+        },
         "Main.btrc",
         "Expected SEMICOLON, got RETURN 'return'",
         5,
@@ -136,7 +143,7 @@ POSITIONS = (
     (
         "realtime",
         {
-            "Main.btrc": 'import Library.Vector;\n\n@realtime void render() {\n    string text = "a";\n    print(text);\n}\n\n'
+            "Main.btrc": 'import Library.Core.Collections.Vector;\n\n@realtime void render() {\n    string text = "a";\n    print(text);\n}\n\n'
             "int main() {\n    render();\n    return 0;\n}\n"
         },
         "Main.btrc",
@@ -147,7 +154,7 @@ POSITIONS = (
     (
         "generic-specialization",
         {
-            "Main.btrc": "import Library.OwnedBuffer;\n\nclass Mailbox<T> {\n    private OwnedBuffer<T> storage;\n\n"
+            "Main.btrc": "import Library.Media.Realtime.OwnedBuffer;\n\nclass Mailbox<T> {\n    private OwnedBuffer<T> storage;\n\n"
             "    public Mailbox() {\n        self.storage = new OwnedBuffer<T>((size_t)1);\n    }\n}\n\n"
             "int main() {\n    var mailbox = new Mailbox<string>();\n    return 0;\n}\n"
         },
@@ -160,7 +167,7 @@ POSITIONS = (
     (
         "duplicate-field",
         {
-            "Main.btrc": "import Library.Vector;\n\nclass Dup {\n    public int value;\n    public int value;\n}\n\n"
+            "Main.btrc": "import Library.Core.Collections.Vector;\n\nclass Dup {\n    public int value;\n    public int value;\n}\n\n"
             "int main() {\n    return 0;\n}\n"
         },
         "Main.btrc",
@@ -204,7 +211,7 @@ POSITIONS = (
     (
         "ambiguous-bare-enumerator",
         {
-            "Main.btrc": "import Library.Vector;\n\nenum Light { RED, OFF };\nenum Color { RED, GREEN };\n\n"
+            "Main.btrc": "import Library.Core.Collections.Vector;\n\nenum Light { RED, OFF };\nenum Color { RED, GREEN };\n\n"
             "int main() {\n    int value = RED;\n    return value;\n}\n"
         },
         "Main.btrc",
@@ -215,7 +222,7 @@ POSITIONS = (
     (
         "capturing-lambda-as-interface",
         {
-            "Main.btrc": "import Library.Vector;\n\ninterface IRunner {\n    void run();\n}\n\n"
+            "Main.btrc": "import Library.Core.Collections.Vector;\n\ninterface IRunner {\n    void run();\n}\n\n"
             "void take(IRunner runner) {\n    runner.run();\n}\n\n"
             "int main() {\n    int count = 0;\n    take(() => { count = count + 1; });\n    return count;\n}\n"
         },

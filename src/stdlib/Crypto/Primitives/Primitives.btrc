@@ -15,5 +15,6 @@ import Library.Crypto.Primitives.Poly1305;
 import Library.Crypto.Primitives.RSA;
 import Library.Crypto.Primitives.SHA512;
 import Library.Crypto.Primitives.SecretStream;
+import Library.Crypto.Primitives.SecretStreamSession;
 import Library.Crypto.Primitives.SystemRandom;
 import Library.Crypto.Primitives.X25519;

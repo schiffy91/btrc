@@ -14,9 +14,9 @@ from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compile
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
 
 COLLECTION_SOURCE = r"""
-import Library.Map;
-import Library.Set;
-import Library.Vector;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Set;
+import Library.Core.Collections.Vector;
 #include <assert.h>
 int main() {
     Vector<int> indexed = [1, 2];
@@ -38,7 +38,7 @@ int main() {
     numbers.add(-0.0);
     numbers.add(0.0);
     numbers.add(INFINITY);
-    assert(numbers.len == 2);
+    assert(numbers.length == 2);
     assert(numbers.contains(0.0));
     assert(numbers.contains(INFINITY));
 

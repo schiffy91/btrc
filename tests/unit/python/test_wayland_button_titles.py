@@ -16,6 +16,7 @@ import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.dependencies import DependencyAudit
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import require_linux_reader, transpile_provider_program
 from tests.unit.python.test_first_party_wayland_window import (
     NATIVE,
@@ -54,6 +55,7 @@ def test_wayland_button_title_measurement_and_pixels(frontend, native_wayland_ro
             companion,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     NativePlanBuilder().build(
         plan_path=plan,
@@ -97,7 +99,7 @@ def compare(program, probe, config, click=None):
             )
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline:
-                screen = subprocess.check_output(["grim", "-t", "ppm", "-"])
+                screen = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
                 header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", screen)
                 assert header
                 stride = int(header[1]) * 3
@@ -117,7 +119,7 @@ def compare(program, probe, config, click=None):
                 send("d", px, py)
                 send("u", px, py)
                 assert app.stdout.readline().strip() == b"activated"
-            subprocess.run([probe, "close"], check=True)
+            subprocess.run([probe, "close"], check=True, timeout=TOOL_TIMEOUT)
             assert app.wait(timeout=5) == 0
         finally:
             if app.poll() is None:

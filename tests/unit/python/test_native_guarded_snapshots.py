@@ -40,7 +40,7 @@ static void ConfigureEvent(EventOwner value, int mode) {
     if (mode == 8) memset(value->storage, 'z', 8);
 }
 """)
-    (source.parent / "Foundation.btrc").write_text("import Library.Bytes;\n")
+    (source.parent / "Foundation.btrc").write_text("import Library.Core.Bytes;\n")
     (root / "btrc.toml").write_text("""manifest-version = 1
 [package]
 name = "guardedSnapshots"
@@ -74,13 +74,16 @@ int main() {
     var owner = CreateEvent(); ConfigureEvent(owner, 0);
     assert(eventSnapshot(owner, -1) == null && eventSnapshot(owner, 2) == null);
     var copied = eventSnapshot(owner, 3);
-    assert(copied != null && copied.value == 42 && copied.label == "abc");
-    assert(copied.bytes.length() == 3 && copied.bytes.get(0) == 120 && copied.bytes.get(1) == 0 && copied.bytes.get(2) == 121);
+    if (copied == null) { return 1; }
+    assert(copied.value == 42 && copied.label == "abc");
+    assert(copied.bytes.length == 3 && copied.bytes.get(0) == 120 && copied.bytes.get(1) == 0 && copied.bytes.get(2) == 121);
     for (int mode = 1; mode <= 5; mode++) { ConfigureEvent(owner, mode); assert(eventSnapshot(owner, 3) == null); }
     ConfigureEvent(owner, 6); var empty = eventSnapshot(owner, 0);
-    assert(empty != null && empty.label == null && empty.bytes.length() == 0);
+    if (empty == null) { return 1; }
+    assert(empty.label == null && empty.bytes.length == 0);
     ConfigureEvent(owner, 7); var blank = eventSnapshot(owner, 0);
-    assert(blank != null && blank.label != null && blank.label == "");
+    if (blank == null) { return 1; }
+    assert(blank.label != null && blank.label == "");
     ConfigureEvent(owner, 8); assert(eventSnapshot(owner, 3) == null);
     owner.close(); assert(EventLiving() == 0);
     assert(copied.label == "abc" && copied.bytes.get(2) == 121);

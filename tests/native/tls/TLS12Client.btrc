@@ -11,13 +11,29 @@ class TLS12TestClient {
 		if (fread(header, (size_t)1, (size_t)5, stdin) != (size_t)5) { return null; }
 		int size = ((int)header[3] << 8) | (int)header[4];
 		if (size < 1 || size > 16640) { return null; }
-		var wire = Bytes.zeros(5 + size);
-		memcpy(wire.data, header, 5);
-		if (fread(wire.data + 5, (size_t)1, (size_t)size, stdin) != (size_t)size) { return null; }
+		var wire = Bytes.fromRaw((char*)header, 5);
+		unsigned char chunk[4096];
+		int remaining = size;
+		while (remaining > 0) {
+			int step = remaining > 4096 ? 4096 : remaining;
+			if (fread(chunk, (size_t)1, (size_t)step, stdin) != (size_t)step) { return null; }
+			wire.appendRaw((char*)chunk, step);
+			remaining -= step;
+		}
 		return wire;
 	}
 
-	class bool send(Bytes wire) { return fwrite(wire.data, (size_t)1, (size_t)wire.length, stdout) == (size_t)wire.length && fflush(stdout) == 0; }
+	class bool send(Bytes wire) {
+		unsigned char chunk[4096];
+		int offset = 0;
+		while (offset < wire.length) {
+			int step = wire.length - offset > 4096 ? 4096 : wire.length - offset;
+			for (int i = 0; i < step; i++) { chunk[i] = (unsigned char)wire.get(offset + i); }
+			if (fwrite(chunk, (size_t)1, (size_t)step, stdout) != (size_t)step) { return false; }
+			offset += step;
+		}
+		return fflush(stdout) == 0;
+	}
 }
 
 int main(int argc, char** argv) {
@@ -34,7 +50,7 @@ int main(int argc, char** argv) {
 		var frame = TLS12TestClient.readRecord();
 		if (frame == null || !client.feed(frame)) { return 5; }
 	}
-	var root = X509Certificate.parseTrustAnchor((unsigned char*)ca.data, ca.length);
+	var root = X509Certificate.parseTrustAnchorBytes(ca);
 	if (root == null) { return 6; }
 	var trust = X509TrustBundle(); trust.entries.push(X509AnchorEntry(root, true));
 	if (client.peerChain().length == 0) { return 7; }

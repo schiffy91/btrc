@@ -20,6 +20,7 @@ import Library.Crypto.Keys.SigningKey;
 import Library.Crypto.Primitives.BLAKE2b;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.SecretStream;
+import Library.Crypto.Primitives.SecretStreamSession;
 import Library.Crypto.Primitives.SystemRandom;
 import Library.Crypto.Primitives.X25519;
 import Library.Net.Sockets.TCPStream;
@@ -202,7 +203,7 @@ class SecureChannel {
 	 * connection: for after a fork, when another process carries it on. */
 	public void abandon() {
 		int descriptor = self.stream.detach();
-		TCPStream.closeDescriptor(descriptor);
+		TCPStream.releaseDescriptor(descriptor);
 		self.sending.wipe();
 		self.receiving.wipe();
 		self.input = Bytes();

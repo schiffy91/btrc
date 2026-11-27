@@ -5,11 +5,16 @@ from pathlib import Path
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 
 ROOT = Path(__file__).resolve().parents[3]
-PROCESS = ROOT / "src" / "stdlib" / "Process.btrc"
-HTTP_CLIENT = ROOT / "src" / "stdlib" / "HTTP" / "HTTPClient.btrc"
-HTTP_CURL_TRANSPORT = ROOT / "src" / "stdlib" / "HTTP" / "HTTPCurlTransport.btrc"
-FILESYSTEM = ROOT / "src" / "stdlib" / "FileSystem" / "FileSystem.btrc"
-FILESYSTEM_HANDLES = ROOT / "src" / "stdlib" / "FileSystem" / "FileSystemHandles.btrc"
+PROCESS = ROOT / "src" / "stdlib" / "System" / "Process" / "Unix" / "ProcessHostProvider.btrc"
+PROCESS_CHILD = ROOT / "src" / "stdlib" / "System" / "Process" / "ChildProcess.btrc"
+PROCESS_COMMAND = ROOT / "src" / "stdlib" / "System" / "Process" / "Command.btrc"
+HTTP_CLIENT = ROOT / "src" / "stdlib" / "Net" / "HTTP" / "HTTPClient.btrc"
+HTTP_CURL_TRANSPORT = ROOT / "src" / "stdlib" / "Net" / "HTTP" / "HTTPCurlTransport.btrc"
+FILESYSTEM = ROOT / "src" / "stdlib" / "System" / "FileSystem" / "FileSystem.btrc"
+FILESYSTEM_POSIX = ROOT / "src" / "stdlib" / "System" / "FileSystem" / "Unix" / "PosixFileSystemProvider.btrc"
+FILESYSTEM_WINDOWS = ROOT / "src" / "stdlib" / "System" / "FileSystem" / "Windows" / "Win32FileSystemProvider.btrc"
+FILESYSTEM_WIN32_H = ROOT / "src" / "stdlib" / "System" / "FileSystem" / "Windows" / "Win32FileSystem.h"
+FILESYSTEM_HANDLES = ROOT / "src" / "stdlib" / "System" / "FileSystem" / "FileSystemHandles.btrc"
 PROCESS_HELPERS = {helper.name: helper for helper in RuntimeHelperCatalog().definitions_in_category("process")}
 PROCESS_RUNTIME = "\n".join(helper.c_source for helper in PROCESS_HELPERS.values())
 
@@ -151,12 +156,13 @@ def test_close_fallback_does_not_retry_an_interrupted_descriptor(
 
 
 def test_foreground_children_take_the_terminal_from_precomputed_inputs() -> None:
+    child_api = PROCESS_CHILD.read_text()
     source = PROCESS.read_text()
     run = source.split("class ExecResult run", 1)[1]
     child = run.split("if (child == (pid_t)0) {", 1)[1]
     child = child.split("bool signalRestoreFailed", 1)[0]
 
-    assert "bool foreground = false" in run
+    assert "bool foreground = false" in child_api
     # The child branch may only use inputs resolved before fork().
     resolve = run.index("__btrc_controlling_terminal_descriptor()")
     fork = run.index("fork()", resolve)
@@ -299,10 +305,11 @@ def test_process_uses_platform_fast_paths_without_weakening_fallback() -> None:
 
 
 def test_descriptor_execution_uses_the_shared_child_engine() -> None:
+    child_api = PROCESS_CHILD.read_text()
     source = PROCESS.read_text()
     run = source.split("class ExecResult run", 1)[1]
 
-    assert "int executableDescriptor = -1" in run
+    assert "int executableDescriptor = -1" in child_api
     assert "executableDescriptor < 0" in run
     assert "F_DUPFD_CLOEXEC" in run
     assert "__btrc_validate_executable_descriptor(" in run
@@ -329,14 +336,15 @@ def test_child_descriptor_capabilities_are_leased_and_fail_closed() -> None:
     run = source.split("class ExecResult run", 1)[1]
     child = run.split("if (child == (pid_t)0) {", 1)[1]
     child = child.split("bool signalRestoreFailed", 1)[0]
-    assert "class ChildDescriptorMapping" in source
-    assert "int sourceDescriptor" in source
-    assert "int childDescriptor" in source
+    command_source = PROCESS_COMMAND.read_text()
+    assert "class ChildDescriptorMapping" in command_source
+    assert "int sourceDescriptor" in command_source
+    assert "int childDescriptor" in command_source
     assert "Vector<ChildDescriptorMapping> descriptorMappings" in run
-    assert "int workingDirectoryDescriptor = -1" in run
-    assert "working directory path and descriptor cannot both be set" in run
+    assert "int workingDirectoryDescriptor = -1" in PROCESS_CHILD.read_text()
+    assert "working directory path and descriptor cannot both be set" in PROCESS_CHILD.read_text()
     mappings = source.split("class int validateDescriptorMappings", 1)[1].split("\n\t}\n", 1)[0]
-    assert "ChildProcess.validateDescriptorMappings(" in run
+    assert "ProcessHostProvider.validateDescriptorMappings(" in run
     assert "duplicate child descriptor source" in mappings
     assert "duplicate child descriptor target" in mappings
     assert "conflicts with standard streams" in mappings
@@ -363,15 +371,16 @@ def test_child_descriptor_capabilities_are_leased_and_fail_closed() -> None:
 
 
 def test_process_rejects_null_elements_and_conflicting_environment_edits() -> None:
+    child_api = PROCESS_CHILD.read_text()
     source = PROCESS.read_text()
-    validation = source.split("class void validateArguments", 1)[1]
-    validation = validation.split("class void closePipe", 1)[0]
+    validation = child_api.split("class void validateArguments", 1)[1].split("\n\t}\n", 1)[0]
+    env_validation = source.split("class void validateEnvironment", 1)[1].split("class char** build", 1)[0]
 
     assert "argument == null" in validation
-    assert "item == null" in validation
-    assert "name == null" in validation
-    assert "cannot be both set and unset" in validation
-    outputs = source.split("class bool validOutputs", 1)[1].split("\n\t}\n", 1)[0]
+    assert "item == null" in env_validation
+    assert "name == null" in env_validation
+    assert "cannot be both set and unset" in env_validation
+    outputs = child_api.split("class bool validOutputs", 1)[1].split("\n\t}\n", 1)[0]
     assert "stdout > COMMAND_OUTPUT_SUPPRESS" in outputs
     assert "stderr > COMMAND_OUTPUT_SUPPRESS" in outputs
 
@@ -381,7 +390,7 @@ def test_process_capture_has_no_named_reopen_path() -> None:
     assert "FD_CLOEXEC" in source
     assert "F_DUPFD_CLOEXEC" in source
     assert "moveOutsideStandardStreams" in source
-    assert "childSourceOutsideStandardStreams" in source
+    assert "openPipeFds(" in source
     assert "tmpfile()" not in source
     assert "ChildProcessInput" in source
     assert "POLLOUT" in source
@@ -402,61 +411,61 @@ def test_environment_snapshot_allocates_one_owned_copy_per_inherited_entry() -> 
     source = PROCESS.read_text()
     build = source.split("class char** build", 1)[1]
     build = build.split("class ChildProcessArguments", 1)[0]
-    assert "char* inherited = environ[i];" in build
-    assert "Strings.copy(environ[i])" not in build
+    assert "char* inherited = env[i];" in build
+    assert "Strings.copy(env[i])" not in build
     assert "CStringArray.copyEntry(inherited)" in build
 
 
 def test_http_client_is_direct_and_protocol_restricted() -> None:
     # HTTPClient and all HTTP providers have retired the curl subprocess transport.
     client = HTTP_CLIENT.read_text()
-    assert "ChildProcess" not in client and "Library.Process" not in client
+    assert "ChildProcess" not in client and "Library.System.Process" not in client
     assert "HTTPTransportProvider.request(" in client
     assert not HTTP_CURL_TRANSPORT.exists()
-    for module in (ROOT / "src" / "stdlib" / "HTTP").rglob("*.btrc"):
+    for module in (ROOT / "src" / "stdlib" / "Net" / "HTTP").rglob("*.btrc"):
         text = module.read_text()
         assert "ChildProcess" not in text, module
-        assert "Library.Process" not in text, module
+        assert "Library.System.Process" not in text, module
         assert "UnixShell" not in text, module
 
 
 def test_recursive_delete_is_descriptor_relative_and_nofollow() -> None:
     source = FILESYSTEM.read_text()
+    posix = FILESYSTEM_POSIX.read_text()
     remove = source.split("class int removeRecursive(string path)", 1)[1].split("\n\tclass ", 1)[0]
-    assert "openDirectoryNoFollow(deletionParent)" in remove
-    assert "DirectoryTreeRemoval.removeAt(parentDescriptor, name, null)" in remove
-    assert "O_NOFOLLOW" in source
+    assert "FileSystemHostProvider.removeRecursivePath(path, parent, name, canonicalRoot)" in remove
+    posix_remove = posix.split("class int removeRecursivePath(", 1)[1].split("\n\tclass ", 1)[0]
+    assert "openDirectoryNoFollow(deletionParent)" in posix_remove
+    assert "FileSystemHostProvider.removeTreeAt(parentDescriptor, name, null)" in posix_remove
+    assert "O_NOFOLLOW" in posix
 
     # One removal owner serves FileSystem.removeRecursive and TemporaryDirectory.
-    handles = FILESYSTEM_HANDLES.read_text()
-    owner = handles.split("class DirectoryTreeRemoval {", 1)[1].split("\nclass ", 1)[0]
-    assert "AT_SYMLINK_NOFOLLOW" in owner
-    assert "O_NOFOLLOW" in owner
-    assert "fdopendir" in owner
-    assert "unlinkat" in owner
-    assert "(mode_t)S_IWUSR | (mode_t)S_IXUSR" in owner
-    assert handles.count("AT_REMOVEDIR") == owner.count("AT_REMOVEDIR") == 1
-    assert "DirectoryTreeRemoval.removeAt(parentDescriptor, name, self._lease.openedSnapshot())" in handles
+    tree_owner = posix.split("class int removeTreeAt(", 1)[1].split("\n\t}\n", 1)[0]
+    assert "AT_SYMLINK_NOFOLLOW" in tree_owner
+    assert "O_NOFOLLOW" in tree_owner
+    assert "fdopendir" in tree_owner
+    assert "unlinkat" in tree_owner
+    assert "(mode_t)S_IWUSR | (mode_t)S_IXUSR" in tree_owner
+    assert posix.count("AT_REMOVEDIR") == tree_owner.count("AT_REMOVEDIR") == 1
+    assert "FileSystemHostProvider.removeTreeAt(parentDescriptor, name, openedSnapshot)" in posix
     assert "fdopendir" not in source
 
 
 def test_windows_recursive_directory_delete_fails_closed() -> None:
     source = FILESYSTEM.read_text()
-    windows = source.split("class int removeRecursivePath", 1)[1]
-    windows = windows.split("\n\tclass ", 1)[0]
+    remove = source.split("class int removeRecursive(string path)", 1)[1].split("\n\tclass ", 1)[0]
+    assert "status.isMissing() ? 0 : -1" in remove
+    assert "FileSystemHostProvider.removeRecursivePath(" in remove
 
-    assert "status.isSymlink() || status.isFile()" in windows
-    assert "return unlink(path);" in windows
-    assert "return -1;" in windows
-    assert "Directory(" not in windows
-    assert "removeRecursivePath(child)" not in windows
-    assert "status.isMissing() ? 0 : -1" in windows
+    win_header = FILESYSTEM_WIN32_H.read_text()
+    assert "btrcWinOpenAt(parentHandle," in win_header
+    assert "btrcWinRemoveRecursiveAt(" in win_header
+    assert "btrcWinRemoveRecursivePath(" in win_header
 
-    status = source.split("class FileStatus", 1)[1]
-    status = status.split("class Directory", 1)[0]
-    assert "self.error = self.found ? 0 : errno" in status
-    assert "self.linkError = self.linkFound ? 0 : errno" in status
-    assert "self.error == ENOENT && self.linkError == ENOENT" in status
+    status = source.split("class FileStatus", 1)[1].split("class DirectoryStream", 1)[0]
+    assert "self.error = errOut" in status
+    assert "self.linkError = linkErrOut" in status
+    assert "FileSystemHostProvider.isMissingError(self.error)" in status
 
 
 def test_windows_recursive_delete_is_handle_relative_and_never_follows_reparse_points() -> None:
@@ -465,24 +474,22 @@ def test_windows_recursive_delete_is_handle_relative_and_never_follows_reparse_p
     point, and removes the tree relative to that handle; the provider opens
     every name relative to its parent with FILE_OPEN_REPARSE_POINT."""
 
-    remove = FILESYSTEM.read_text().split("class int removeRecursive(string path) {", 1)[1]
-    remove = remove.split("\n\t}\n", 1)[0]
-    # The _WIN32 branch returns the handle-relative removal; #else keeps POSIX.
-    assert "\t\treturn WindowsFileSystem.removeTree(path);\n#else\n" in remove
-    assert "if (!WindowsFileSystem.removable(path)) { return -1; }" in remove
+    remove = FILESYSTEM.read_text().split("class int removeRecursive(string path) {", 1)[1].split("\n\t}\n", 1)[0]
+    assert "FileSystemHostProvider.removeRecursivePath(" in remove
 
-    handles = FILESYSTEM_HANDLES.read_text()
-    tree = handles.split("class int removeTree(string path) {", 1)[1].split("\n\t}\n", 1)[0]
-    assert 'WindowsFileSystem.openParent(absolutePath, "remove directory tree", false)' in tree
-    assert "WindowsFileSystem.removeTreeAt(owner.value(), name, null)" in tree
-    removal = handles.split("class int removeTreeAt(void* parent, string name, FileSnapshot? expected) {", 1)[1]
-    removal = removal.split("\n\t}\n", 1)[0]
-    assert "btrcWinOpenAt(parent, name, WINDOWS_OPEN_REMOVE" in removal
-    assert "WindowsFileSystem.removeTreeAt(owner.value(), childName, null)" in removal
-    handles = (ROOT / "src/stdlib/System/FileSystem/Windows/Win32FileSystemProvider.btrc").read_text()
-    parent = handles.split("class WindowsNativeHandleOpen openParent(", 1)[1].split("\n\t}\n", 1)[0]
-    assert "btrcWinOpenRoot(" in parent and "btrcWinOpenAt(parent.value(), component" in parent
-    assert 'component.equals("..")' in parent and "FileSystemError.symlink(" in parent
+    win_provider = FILESYSTEM_WINDOWS.read_text()
+    win_remove = win_provider.split("class int removeRecursivePath(", 1)[1].split("\n\t}\n", 1)[0]
+    assert "if (isCanonicalRoot) { return -1; }" in win_remove
+    assert "btrcWinRemoveRecursivePath(path)" in win_remove
+
+    win_header = FILESYSTEM_WIN32_H.read_text()
+    assert "btrcWinOpenRoot(full, &current, &consumed)" in win_header
+    assert "btrcWinOpenAt(current," in win_header or "btrcWinOpenAt(parentHandle," in win_header
+
+    handles = FILESYSTEM_WINDOWS.read_text()
+    parent = handles.split("class NativePrivateDirOpen openPrivateDirectory(", 1)[1].split("\n\t}\n", 1)[0]
+    assert "btrcWinOpenRoot(" in parent and "btrcWinOpenAt(current, part" in parent
+    assert "validComponentName(" in handles and "FileSystemError.invalid(" in parent
 
     provider = (ROOT / "src/runtime/windows-win32/windows_filesystem.h").read_text()
     adapter = provider.split("static inline int btrcWinOpenAt(", 1)[1].split("\n}\n", 1)[0]

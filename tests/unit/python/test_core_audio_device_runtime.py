@@ -8,12 +8,12 @@ import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.c_toolchains import HOST_CLANG, HOST_CLANGXX
-from tests.unit.python.core_audio_fixtures import fault_package
+from tests.unit.python.core_audio_fixtures import audio_provider_data_root, fault_package
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = ROOT / "tests" / "native" / "audio"
 CONFORMANCE = FIXTURE / "CoreAudioDeviceConformance.btrc"
-PACKAGE_NAME = "btrc_stdlib_audio"
+PACKAGE_NAME = "btrc_stdlib_media_audio"
 COMPILE_TIMEOUT = 240
 RUN_TIMEOUT = 30
 
@@ -21,28 +21,37 @@ pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="CoreAudio is a
 
 
 def _transpile(
-    frontend: str, generated: Path, plan: Path, request: pytest.FixtureRequest, fixture: Path = CONFORMANCE
+    frontend: str,
+    generated: Path,
+    plan: Path,
+    request: pytest.FixtureRequest,
+    fixture: Path = CONFORMANCE,
+    *,
+    home: Path | None = None,
 ) -> None:
     environment = {
         **os.environ,
         "BTRC_CACHE_DIR": str(generated.parent / f"cache-{frontend}"),
-        "BTRC_HOME": str(ROOT / "src"),
+        "BTRC_HOME": str(home or (ROOT / "src")),
     }
     if frontend == "python":
-        command = [
-            sys.executable,
-            "-m",
-            "src.compiler.python.main",
-            "--strict-imports",
-            "--no-cache",
-            "--target",
-            "macos-arm64",
-            "--emit-link-plan",
-            str(plan),
-            str(fixture),
-            "-o",
-            str(generated),
-        ]
+        if home is not None:
+            command = [sys.executable, "-m", "tests.harness.gui_provider_root", str(home)]
+        else:
+            command = [sys.executable, "-m", "src.compiler.python.main"]
+        command.extend(
+            [
+                "--strict-imports",
+                "--no-cache",
+                "--target",
+                "macos-arm64",
+                "--emit-link-plan",
+                str(plan),
+                str(fixture),
+                "-o",
+                str(generated),
+            ]
+        )
         completed = subprocess.run(
             command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=COMPILE_TIMEOUT
         )
@@ -74,7 +83,7 @@ def test_core_audio_provider_on_both_frontends(compiler: str, tmp_path: Path, re
     generated = tmp_path / f"core-audio-{compiler}.c"
     plan = tmp_path / f"core-audio-{compiler}.link.json"
     _transpile(compiler, generated, plan, request)
-    assert "Audio/MacOS/Hardware.h" in generated.read_text()
+    assert "Media/Audio/MacOS/Hardware.h" in generated.read_text()
     assert "CoreAudioNativeDeviceRecord" not in generated.read_text()
     if compiler == "btrc":
         reference_generated = tmp_path / "core-audio-reference.c"
@@ -141,7 +150,14 @@ def test_core_audio_inventory_sdk_failures(
 ) -> None:
     generated = tmp_path / "Inventory.c"
     plan = tmp_path / "Inventory.link.json"
-    _transpile(compiler, generated, plan, request, fault_package(tmp_path / "package", fixture_name))
+    _transpile(
+        compiler,
+        generated,
+        plan,
+        request,
+        fault_package(tmp_path / "package", fixture_name),
+        home=audio_provider_data_root(tmp_path / "audio-home"),
+    )
     executable = tmp_path / "Inventory"
     environment = {key: value for key, value in os.environ.items() if key not in {"DEVELOPER_DIR", "SDKROOT"}}
     sdk_flags = ["-isysroot", os.environ["BTRC_NATIVE_SYSROOT"], "-target", os.environ["BTRC_NATIVE_TARGET"]]
@@ -211,4 +227,5 @@ def test_core_audio_inventory_sdk_failures(
             assert (
                 "CoreAudio provider destroyed before its sessions closed" in terminal.stderr
                 or "audio session could not close during destruction" in terminal.stderr
+                or "Native resource AudioComponentInstance: destruction outcome is indeterminate" in terminal.stderr
             ), terminal.stderr

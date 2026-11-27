@@ -441,7 +441,7 @@ int main() {{
 def test_inline_input_attachment_serializes_concurrent_close(attachment_project, native_compile, sanitize):
     source, sdk, triple = attachment_project
     source.write_text("""import ./Foundation.btrc;
-import Library.OwnedBuffer;
+import Library.Media.Realtime.OwnedBuffer;
 int main() {
     var opened = InlineInit(InlineSuccess); InlineRecord owner = opened.value;
     OwnedBuffer<unsigned char> input = OwnedBuffer((size_t)3);

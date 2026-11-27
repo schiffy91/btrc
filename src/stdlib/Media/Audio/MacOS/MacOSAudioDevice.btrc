@@ -414,7 +414,16 @@ class CoreAudioUnit {
 
 	public void __del__() {
 		if (self.close() != AUDIO_DEVICE_OK) {
-			if (self._state == CORE_AUDIO_UNIT_INDETERMINATE) { throw f"CoreAudio teardown is indeterminate (disposal status {self._disposalFailure}); native lifetime is indeterminate"; }
+			if (self._state == CORE_AUDIO_UNIT_INDETERMINATE) {
+				string message = f"CoreAudio teardown is indeterminate (disposal status {self._disposalFailure}); native lifetime is indeterminate";
+				var unit = self._unit;
+				if (unit != null && unit.isOpen()) {
+					fprintf(stderr, "%s\n", (const char*)message);
+					fflush(stderr);
+					abort();
+				}
+				throw message;
+			}
 			throw "CoreAudio unit destroyed before callback teardown completed";
 		}
 	}
@@ -1014,7 +1023,7 @@ class CoreAudioPlatform implements IAudioDevicePlatform {
 		if (status != AUDIO_DEVICE_OK) { return AudioSessionSetup.failed(status, resources); }
 		var refreshed = self._inventory.refresh();
 		if (!refreshed.succeeded()) { return AudioSessionSetup.failed(refreshed.status(), resources, refreshed.message()); }
-		return AudioSessionSetup.prepared(resources, refreshed.data.Available.inventory.generation());
+		return AudioSessionSetup.prepared(resources, refreshed.inventory().generation());
 	}
 }
 

@@ -81,8 +81,7 @@ def _compile_hosted_shadow_pair(
     language.mkdir(parents=True)
     stdlib.mkdir()
     shutil.copy2(REPO / "src/language/grammar.ebnf", language / "grammar.ebnf")
-    for source in (REPO / "src/stdlib").glob("*.btrc"):
-        shutil.copy2(source, stdlib / source.name)
+    shutil.copytree(REPO / "src/stdlib/Core", stdlib / "Core")
 
     program = tmp_path / "hosted-result-shadow.btrc"
     (stdlib / "HostedResultProbe.btrc").write_text(f"import {json.dumps(str(program))};\n{HOSTED_SHADOW_PROBE}")

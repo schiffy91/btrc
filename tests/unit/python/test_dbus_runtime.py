@@ -451,9 +451,14 @@ def test_dbus_client_serves_libdbus_tools(compiler: str, tmp_path: Path, request
 
 def test_windows_has_no_dbus_transport(compiler: str, tmp_path: Path, request: pytest.FixtureRequest) -> None:
     """Messages and addresses are plain BTRC everywhere; a connection needs a transport provider."""
-    environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
+    from src.compiler.python.abi.generated import TARGET_ROWS
+    from src.runtime.link_plan.native_plan import TargetToolchain
+    from tests.harness.target_runner import TargetEnvironment
+
+    windows_row = next(row for row in TARGET_ROWS if row.label == "windows-x86_64")
 
     def transpile(source: Path) -> subprocess.CompletedProcess[str]:
+        environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
         if compiler == "python":
             command = [sys.executable, "-m", "src.compiler.python.main", str(source), "--strict-imports"]
             command += ["--target", "windows-x86_64", "--no-cache", "-o", str(source.with_suffix(".c"))]
@@ -466,18 +471,19 @@ def test_windows_has_no_dbus_transport(compiler: str, tmp_path: Path, request: p
 
     values = tmp_path / "Values.btrc"
     values.write_text(
-        "import Library.DBus.DBusAddress;\nimport Library.DBus.DBusMessage;\n\n"
-        'int main() { return DBusAddress.parse("unix:path=/x").len == 1 '
+        "import Library.Interop.DBus.DBusAddress;\nimport Library.Interop.DBus.DBusMessage;\n\n"
+        'int main() { return DBusAddress.parse("unix:path=/x").length == 1 '
         '&& DBusMessage.signal("/a", "a.b", "C").signature().isEmpty() ? 0 : 1; }\n'
     )
-    portable = transpile(values)
-    assert portable.returncode == 0, portable.stderr
-    for module in ("DBusConnection", "DBus"):
-        source = tmp_path / f"{module}.btrc"
-        source.write_text(f"import Library.DBus.{module};\n\nint main() {{ return 0; }}\n")
-        refused = transpile(source)
-        assert refused.returncode != 0
-        assert "provider" in refused.stderr
+    with TargetEnvironment(windows_row, TargetToolchain(windows_row), tmp_path / "win-target").applied():
+        portable = transpile(values)
+        assert portable.returncode == 0, portable.stderr
+        for module in ("DBusConnection", "DBus"):
+            source = tmp_path / f"{module}.btrc"
+            source.write_text(f"import Library.Interop.DBus.{module};\n\nint main() {{ return 0; }}\n")
+            refused = transpile(source)
+            assert refused.returncode != 0
+            assert "provider" in refused.stderr
 
 
 def test_dbus_x11_autolaunch_is_opt_in(compiler: str, tmp_path: Path, request: pytest.FixtureRequest) -> None:

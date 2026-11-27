@@ -1181,7 +1181,7 @@ class SemanticTypeSystem {
 	}
 
 	class bool rawIndexedPointer(Node objectType, Analyzed analyzed) {
-		if (objectType.pointerDepth <= 0) { return false; }
+		if (objectType.pointerDepth <= 0 || SemanticTypeSystem.isString(objectType)) { return false; }
 		if (analyzed.isClass(objectType.base) || analyzed.isGenericClass(objectType.base)) {
 			return objectType.pointerDepth > 1;
 		}

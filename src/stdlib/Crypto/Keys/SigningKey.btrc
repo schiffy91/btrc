@@ -65,7 +65,15 @@ class PublicKey {
 
 	public Bytes bytes() { return self.key.slice(0, SIGNING_KEY_PUBLIC_BYTES); }
 
-	public bool equals(PublicKey other) { return other != null && self.key.equals(other.key); }
+	public bool equals(PublicKey? other) { return self.__eq__(other); }
+
+	public bool __eq__(PublicKey? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self.key == other.key;
+	}
+
+	public bool __ne__(PublicKey? other) { return !self.__eq__(other); }
 
 	/* The key as SSH sends it: the type, then the key. */
 	private Bytes blob() {

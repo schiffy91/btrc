@@ -28,10 +28,10 @@ bool closesFdAboveLoweredSoftLimit() {
 		return false;
 	}
 
-	int descriptorBound = ChildProcess.descriptorCloseBound();
+	int descriptorBound = __btrc_descriptor_close_bound();
 	pid_t child = fork();
 	if (child == (pid_t)0) {
-		int closed = ChildProcess.closeDescriptorsForExec(descriptorBound);
+		int closed = __btrc_close_descriptors_from(descriptorBound);
 		int flags = fcntl(highDescriptor, F_GETFD, 0);
 		_exit(closed == 0 && flags < 0 && errno == EBADF ? 0 : 9);
 	}

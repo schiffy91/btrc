@@ -12,7 +12,7 @@ from tests.unit.lsp.lsphelp import (
 )
 
 SRC = """\
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 class Animal {
     public string name;

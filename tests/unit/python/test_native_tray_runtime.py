@@ -102,7 +102,7 @@ def test_linux_tray_nested_menu_protocol(tmp_path):
     from gi.repository import Gio, GLib
 
     source = tmp_path / "NestedTray.btrc"
-    source.write_text("""import Library.Tray;
+    source.write_text("""import Library.UI.Native.Tray;
 int main() {
     var modes = Tray("Modes").radioItem("Fast", "true", "true").radioItem("Slow", "true", "false");
     var options = Tray("Options").submenu("Mode", modes).item("Reset", "true");
@@ -218,7 +218,7 @@ def test_linux_tray_answers_libdbus_clients(tmp_path):
     assert dbus_send is not None  # the backend gate found it
     clicked = tmp_path / "clicked"
     source = tmp_path / "WiredTray.btrc"
-    source.write_text(f"""import Library.Tray;
+    source.write_text(f"""import Library.UI.Native.Tray;
 int main() {{
     var tray = SystemTray("Wired").tip("a tip").item("Open", "touch {clicked}").checkItem("Marked", "true", "true");
     tray.show();
@@ -355,8 +355,8 @@ def test_linux_tray_click_and_live_state(tmp_path):
     icon = tmp_path / "second.png"
     icon.write_bytes(b"not read by the provider")
     source = tmp_path / "LiveTray.btrc"
-    source.write_text(f"""import Library.FileSystem;
-import Library.Tray;
+    source.write_text(f"""import Library.System.FileSystem;
+import Library.UI.Native.Tray;
 int main() {{
     var plain = SystemTray("Plain").item("Open", "true");
     plain.show();
@@ -501,7 +501,7 @@ def test_linux_tray_status_lines_and_attention(tmp_path):
     pad.write_text("absent\n")
     warning.write_bytes(b"not read by the provider")
     source = tmp_path / "StatusTray.btrc"
-    source.write_text(f"""import Library.Tray;
+    source.write_text(f"""import Library.UI.Native.Tray;
 int main() {{
     var devices = Tray("Devices").status("Pad", "cat {pad}");
     var tray = SystemTray("Status").status("Volume", "cat {volume}", "test -e {alarm}")
@@ -660,7 +660,7 @@ def test_linux_tray_survives_a_watcher_replaced_during_registration(tmp_path):
     from tests.harness.status_notifier_watcher import INTERFACE, PATH, WATCHER
 
     source = tmp_path / "ReplacedWatcher.btrc"
-    source.write_text("""import Library.Tray;
+    source.write_text("""import Library.UI.Native.Tray;
 int main() {
     var tray = SystemTray("Replaced").item("Quit", TraySignal.quit());
     tray.show();

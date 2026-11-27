@@ -99,8 +99,8 @@ CALLABLE_SHADOW_SOURCE = """
 
 
 HOSTED_SHADOW_SOURCE = """
-    import Library.Bytes;
-    import Library.Vector;
+    import Library.Core.Bytes;
+    import Library.Core.Collections.Vector;
 
     size_t strlen(string value, int marker = 40) {
         return (size_t)(value.length() + marker);

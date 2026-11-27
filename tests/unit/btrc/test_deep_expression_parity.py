@@ -118,10 +118,10 @@ def compiler_stack_probe(selfhost_driver, tmp_path_factory) -> Path:
     source.write_text(
         f'import "{driver}";\n'
         + """
-import Library.BackgroundJobs.HostWorkerPools;
-import Library.BackgroundJobs.ProcessThreads;
-import Library.BackgroundJobs.WorkerPools;
-import Library.Strings;
+import Library.System.Concurrency.HostWorkerPools;
+import Library.System.Concurrency.ProcessThreads;
+import Library.System.Concurrency.WorkerPools;
+import Library.Core.Text.Strings;
 
 class StackWorker implements IWorkerRequestHandler {
     public string handle(string request) { return Strings.fromInt((int)getpid()); }

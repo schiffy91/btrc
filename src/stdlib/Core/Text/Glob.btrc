@@ -2,10 +2,12 @@
 
 import Library.Core.Collections.Vector;
 
+#include <fnmatch.h>
+
 class Glob {
 	class bool matches(string pattern, string text) {
 		if (pattern == null || text == null) { return false; }
-		return btrcCoreGlobMatch(pattern, text) == 0;
+		return fnmatch(pattern, text, 0) == 0;
 	}
 
 	class bool anyMatches(Vector<string> patterns, string text) {

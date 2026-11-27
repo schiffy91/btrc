@@ -1594,6 +1594,10 @@ class DeclarationRegistry:
                     info.constructor = member
                 info.methods[member.name] = member
                 info.method_owners[member.name] = declaration.name
+                if isinstance(declaration.source_file, NativeHeaderSource):
+                    contract = declaration.source_file.methods.get(member.name)
+                    if contract is not None:
+                        info.native_method_contracts[member.name] = contract
             elif isinstance(member, PropertyDecl):
                 policy.validate_name(
                     member.name,

@@ -107,8 +107,8 @@ def test_enum_value_irvar_roots_only_surviving_object_provider(
     catalog = json.dumps(str(SELFHOST / "ir/runtime/Catalog.btrc"))
     references = json.dumps(str(SELFHOST / "ir/runtime/References.btrc"))
     source = f"""
-        import Library.Map;
-        import Library.Vector;
+        import Library.Core.Collections.Map;
+        import Library.Core.Collections.Vector;
         import {model};
         import {generated};
         import {catalog};
@@ -184,7 +184,7 @@ def test_runtime_identifier_scan_excludes_quoted_and_commented_names(semantic_bt
             {assertions}
         }}""")
     source = f"""
-        import Library.Map;
+        import Library.Core.Collections.Map;
         import {references};
         int main() {{
             {"".join(checks)}
@@ -300,7 +300,7 @@ def test_generated_runtime_metadata_and_sources_match_manifest(semantic_btrcc, t
     generated = json.dumps(str(SELFHOST / "generated/runtime/Catalog.btrc"))
     catalog = json.dumps(str(SELFHOST / "ir/runtime/Catalog.btrc"))
     source = f"""
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
         import {generated};
         import {catalog};
         #include <assert.h>

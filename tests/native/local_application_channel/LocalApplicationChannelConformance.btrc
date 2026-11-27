@@ -9,6 +9,17 @@ import Library.Net.IPC;
 
 int main() {
 	string directory = FileSystem.tempDir("btrc-local-channel");
+	if (directory.length >= 80) {
+		FileSystem.removeRecursive(directory);
+		directory = "";
+		for (int attempt = 0; attempt < 64; attempt++) {
+			string candidate = f"/tmp/btrc-lac-{(long)getpid()}-{attempt}";
+			if (mkdir(candidate, (mode_t)0o700) == 0) {
+				directory = FileSystem.realPath(candidate);
+				break;
+			}
+		}
+	}
 	assert(!directory.isEmpty());
 	string endpoint = f"{directory}/application.sock";
 	LocalApplicationChannelConfiguration configuration = LocalApplicationChannelConfiguration(4, 4096, 5000, 16);

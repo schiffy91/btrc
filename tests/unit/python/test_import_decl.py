@@ -160,7 +160,7 @@ def test_import_owning_its_line_is_accepted():
 
 
 def test_resolve_std_brace(tmp_path):
-    src = "import Library.{Strings, JSON}\nint main() { return 0; }"
+    src = "import Library.{Core.Text.Strings, Core.Data.JSON}\nint main() { return 0; }"
     resolved = RESOLVER.resolve_includes(src, write(tmp_path / "m.btrc", src))
     assert "class Strings" in resolved
     assert "class JSONValue" in resolved

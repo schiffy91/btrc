@@ -98,6 +98,13 @@ static inline CGColorSpaceRef imageIoRetainColorSpace(CGColorSpaceRef value) { i
 static inline void imageIoReleaseColorSpace(CGColorSpaceRef value) { imageIoReleaseClaim(value); CGColorSpaceRelease(value); }
 static inline CGContextRef imageIoRetainContext(CGContextRef value) { imageIoRetainClaim(value); return CGContextRetain(value); }
 
+static inline CFMutableDataRef imageIoMutableData(CFAllocatorRef allocator, CFIndex capacity) {
+    if (imageIoFailure == 1) { return NULL; }
+    CFMutableDataRef value = CFDataCreateMutable(allocator, capacity);
+    imageIoTrack(0, value);
+    return value;
+}
+
 static inline CFDataRef imageIoData(CFAllocatorRef allocator, const UInt8* bytes, CFIndex length, CFAllocatorRef deallocator) {
     if (imageIoFailure == 1) { return NULL; }
     CFDataRef value = CFDataCreateWithBytesNoCopy(allocator, bytes, length, deallocator);
@@ -162,9 +169,12 @@ static inline CGContextRef imageIoContext(void* data, size_t width, size_t heigh
 }
 
 static inline void imageIoRelease(CFTypeRef value) {
-    /* Deliberately touch borrowed bytes under ASan: cleanup must precede the
-     * managed input's destruction, even when the caller passed a temporary. */
-    if (value == imageIoOwned[0]) { assert(imageIoInput[0] == 137); }
+    /* Deliberately touch owned/borrowed bytes under ASan: cleanup must leave
+     * the allocation readable until released. */
+    if (value == imageIoOwned[0]) {
+        if (imageIoInput != NULL) { assert(imageIoInput[0] == 137); }
+        else if (CFDataGetLength((CFDataRef)value) > 0) { assert(CFDataGetBytePtr((CFDataRef)value)[0] == 137); }
+    }
     imageIoReleaseClaim(value);
     CFRelease(value);
 }
@@ -203,6 +213,7 @@ static inline Boolean imageIoString(CFStringRef string, char* buffer, CFIndex ca
     return imageIoFailure == 15 ? false : CFStringGetCString(string, buffer, capacity, encoding);
 }
 
+#define CFDataCreateMutable imageIoMutableData
 #define CFDataCreateWithBytesNoCopy imageIoData
 #define CFDictionaryCreateMutable imageIoOptions
 #define CGImageSourceCreateWithData imageIoSource

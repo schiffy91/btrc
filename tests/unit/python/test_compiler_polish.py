@@ -74,7 +74,7 @@ def _compile(tmp_path, source, run=False):
 
 class TestPointerDepthMangling:
     SRC = """
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
 
         int main() {
             Vector<int> a = new Vector<int>();

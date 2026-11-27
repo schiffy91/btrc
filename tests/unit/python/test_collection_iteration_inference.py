@@ -49,7 +49,7 @@ def test_inferred_vector_literal_import_materializes_live_specialization(
     c_compiler: str,
 ) -> None:
     source = """
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
 
         int main() {
             var nums = [10, 20, 30];
@@ -69,7 +69,7 @@ def test_inferred_vector_literal_import_materializes_live_specialization(
 
     assert result.successful, result.failure or result.diagnostics
     assert result.c_source is not None
-    assert "btrc_Vector_int* nums" in result.c_source
+    assert "btrc_Vector_int* volatile nums" in result.c_source or "btrc_Vector_int* nums" in result.c_source
     assert "struct btrc_Vector_int {" in result.c_source
     for function in (
         "btrc_Vector_int_new",
@@ -106,7 +106,7 @@ def test_ignored_string_iteration_binding_is_strict_c11(
 @pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
 def test_temporary_class_vector_iteration_materializes_specialization(tmp_path: Path, c_compiler: str) -> None:
     source = """
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
 
         int alive = 0;
         class Button {

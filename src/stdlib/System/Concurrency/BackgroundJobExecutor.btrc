@@ -46,7 +46,7 @@ class BackgroundJobsOpen {
 
 	class BackgroundJobsOpen OutOfMemory(string error) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPEN_OOM, null, error); }
 
-	class BackgroundJobsOpen ThreadFailed(string error) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPEN_THREAD_FAILED, null, error); }
+	class BackgroundJobsOpen ThreadFailed(string error, BackgroundJobExecutor? executor = null) { return BackgroundJobsOpen(BACKGROUND_JOBS_OPEN_THREAD_FAILED, executor, error); }
 }
 
 enum BackgroundJobSubmitKind {
@@ -758,7 +758,7 @@ class BackgroundJobExecutor {
 			if (started != NATIVE_WORKER_STARTED) {
 				BackgroundJobsClose stopped = executor.close(BACKGROUND_JOBS_CANCEL_PENDING);
 				if (stopped.kind == BACKGROUND_JOBS_CLOSE_JOIN_FAILED || stopped.kind == BACKGROUND_JOBS_CLOSE_SYNC_FAILED) {
-					return BackgroundJobsOpen.ThreadFailed("partial worker startup requires close retry");
+					return BackgroundJobsOpen.ThreadFailed("partial worker startup requires close retry", executor);
 				}
 				if (started == NATIVE_WORKER_START_OUT_OF_MEMORY) {
 					return BackgroundJobsOpen.OutOfMemory("background job context allocation failed");

@@ -20,15 +20,15 @@ import pytest
 from src.compiler.python.abi.generated import TARGET_ROWS
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
-from src.runtime.link_plan.native_plan import TargetToolchain
+from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
 from tests.harness.dependencies import BinaryImports, DependencyAudit
 from tests.harness.native_build import NativeCorpusBuild
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.target_runner import FRONTENDS, TargetBundle, TargetCorpusRunner
+from tests.harness.target_runner import FRONTENDS, TargetBundle, TargetCorpusRunner, TargetEnvironment, TargetRows
 
 REPO = Path(__file__).resolve().parents[3]
 CASES = REPO / "tests/native/http_windows/WindowsHttpCases.btrc"
-PROVIDER_C = "src/stdlib/HTTP/Windows/Win32Sockets.c"
+PROVIDER_C = "src/stdlib/Net/Sockets/Windows/Win32Sockets.c"
 PEER_C = "tests/native/http_windows/WinsockPeer.c"
 ROWS = {row.label: row for row in TARGET_ROWS}
 TARGETS = {"windows-x64": "windows-x86_64", "windows-arm64": "windows-aarch64"}
@@ -69,8 +69,8 @@ WINDOWS_CORPUS = {
     "stdlib/HttpSocketIo.btrc": "restricted",
     "stdlib/HttpUtil.btrc": "built",
 }
-PROBE = """import Library.HTTP.HTTPResponse;
-import Library.HTTP.HTTPServer;
+PROBE = """import Library.Net.HTTP.HTTPResponse;
+import Library.Net.HTTP.HTTPServer;
 
 int main() {
 	HTTPServer server = HTTPServer(0);
@@ -93,12 +93,24 @@ def row_six_warning() -> str:
     return match[1]
 
 
+def _target_environment(label: str, work: Path):
+    row = ROWS[label]
+    try:
+        toolchain = TargetToolchain(row)
+        if not TargetRows.is_host(row):
+            toolchain.sysroot()
+    except NativePlanError as error:
+        pytest.skip(f"requires target toolchain/sysroot for {label}: {error}")
+    return TargetEnvironment(row, toolchain, work / f"env-{label}").applied()
+
+
 def transpile_reference(source: Path, label: str) -> str:
-    result = Compiler().compile(
-        source.read_text(encoding="utf-8"),
-        str(source),
-        CompilerOptions(use_cache=False, use_ast_cache=False, target=label),
-    )
+    with _target_environment(label, source.parent):
+        result = Compiler().compile(
+            source.read_text(encoding="utf-8"),
+            str(source),
+            CompilerOptions(use_cache=False, use_ast_cache=False, target=label),
+        )
     assert result.failure is None, result.failure
     assert result.analyzed is None or not result.analyzed.errors, result.analyzed.errors
     assert result.c_source is not None
@@ -106,49 +118,52 @@ def transpile_reference(source: Path, label: str) -> str:
 
 
 def transpile_selfhost(btrcc: Path, source: Path, label: str) -> str:
-    completed = subprocess.run(
-        [str(btrcc), "--no-cache", "--target", label, str(source)],
-        cwd=REPO,
-        capture_output=True,
-        text=True,
-        timeout=TRANSPILE_TIMEOUT,
-        check=False,
-    )
+    with _target_environment(label, source.parent):
+        completed = subprocess.run(
+            [str(btrcc), "--no-cache", "--target", label, str(source)],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=TRANSPILE_TIMEOUT,
+            check=False,
+        )
     assert completed.returncode == 0, completed.stderr
     return completed.stdout
 
 
 def transpile_native(frontend, source: Path, label: str, work: Path, request) -> NativeCorpusBuild:
-    if frontend == "reference":
-        result = Compiler().compile(
-            source.read_text(encoding="utf-8"),
-            str(source),
-            CompilerOptions(use_cache=False, use_ast_cache=False, target=label),
+    btrcc = None if frontend == "reference" else request.getfixturevalue("immutable_btrcc")
+    with _target_environment(label, work):
+        if frontend == "reference":
+            result = Compiler().compile(
+                source.read_text(encoding="utf-8"),
+                str(source),
+                CompilerOptions(use_cache=False, use_ast_cache=False, target=label),
+            )
+            assert result.failure is None, result.failure
+            assert result.analyzed is None or not result.analyzed.errors, result.analyzed.errors
+            return NativeCorpusBuild.publish(result, work)
+        artifact = NativeCorpusBuild(work / "program.c", work / "program.json")
+        completed = subprocess.run(
+            [
+                str(btrcc),
+                "--no-cache",
+                "--target",
+                label,
+                str(source),
+                "-o",
+                str(artifact.primary),
+                "--emit-link-plan",
+                str(artifact.plan),
+            ],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=TRANSPILE_TIMEOUT,
+            check=False,
         )
-        assert result.failure is None, result.failure
-        assert result.analyzed is None or not result.analyzed.errors, result.analyzed.errors
-        return NativeCorpusBuild.publish(result, work)
-    artifact = NativeCorpusBuild(work / "program.c", work / "program.json")
-    completed = subprocess.run(
-        [
-            str(request.getfixturevalue("immutable_btrcc")),
-            "--no-cache",
-            "--target",
-            label,
-            str(source),
-            "-o",
-            str(artifact.primary),
-            "--emit-link-plan",
-            str(artifact.plan),
-        ],
-        cwd=REPO,
-        capture_output=True,
-        text=True,
-        timeout=TRANSPILE_TIMEOUT,
-        check=False,
-    )
-    assert completed.returncode == 0, completed.stderr
-    return artifact
+        assert completed.returncode == 0, completed.stderr
+        return artifact
 
 
 def check_output(stdout: str, stderr: str) -> None:
@@ -184,7 +199,9 @@ def test_both_frontends_build_the_windows_http_cases(frontend, target, zig, requ
     artifact = transpile_native(frontend, CASES, label, tmp_path, request)
     c_source = artifact.primary.read_text(encoding="utf-8")
     assert "Win32Sockets.c" not in c_source and "WinsockPeer.c" not in c_source
-    assert row_six_warning() in c_source
+    assert "Net/HTTP/Windows/WinHttpNotice.h" in c_source.replace("\\", "/")
+    assert "btrcWinHttpBindAnyNotice()" in c_source
+    assert row_six_warning() in (REPO / "src/stdlib/Net/HTTP/Windows/WinHttpNotice.h").read_text(encoding="utf-8")
     executable = tmp_path / f"windows-http-cases-{frontend}-{target}.exe"
     report = artifact.build(executable, compile_flags=STRICT)
     assert {str(REPO / PROVIDER_C), str(REPO / PEER_C)} <= {unit.source for unit in report.units}
@@ -192,7 +209,7 @@ def test_both_frontends_build_the_windows_http_cases(frontend, target, zig, requ
     assert executable.read_bytes()[:2] == b"MZ"
     # HTTPClient is WinHTTP, the system's own stack: the program names no curl
     # and imports nothing the system does not supply.
-    assert str(REPO / "src/stdlib/HTTP/Windows/WinHttpTransport.c") in {unit.source for unit in report.units}
+    assert str(REPO / "src/stdlib/Net/HTTP/Windows/WinHttpTransport.c") in {unit.source for unit in report.units}
     assert report.link_command.count("-lwinhttp") == 1
     assert '"curl"' not in c_source and "ChildProcess_run" not in c_source
     imports = {name.lower() for name in BinaryImports.read(executable)}
@@ -241,7 +258,12 @@ def test_other_rows_compile_no_winsock_c(frontend, label, request, tmp_path):
     else:
         source = transpile_selfhost(request.getfixturevalue("immutable_btrcc"), probe, label)
     assert "Win32Sockets.c" not in source and "btrcWinSocket" not in source and "httpWinsockRegistry" not in source
-    for posix in ("poll(", "accept(", "shutdown(", "MSG_NOSIGNAL"):
+    for posix in (
+        "Net/Sockets/Unix/Sockets.h",
+        "btrcUnixSocketAccept(",
+        "btrcUnixSocketPollOne(",
+        "btrcUnixSocketShutdownSend(",
+    ):
         assert posix in source, posix
 
 

@@ -297,9 +297,9 @@ class NativeAppDirResolve {
 class NativeFileState {
 	public void* handle;
 
-	public NativeFileState(void* handle) { this.handle = handle; }
+	public NativeFileState(void* handle) { self.handle = handle; }
 
-	public bool isOpen() { return this.handle != null; }
+	public bool isOpen() { return self.handle != null; }
 }
 
 class NativeDirectoryState {
@@ -308,12 +308,12 @@ class NativeDirectoryState {
 	public long long generation;
 
 	public NativeDirectoryState(void* handle) {
-		this.handle = handle;
-		this.cursor = null;
-		this.generation = 0LL;
+		self.handle = handle;
+		self.cursor = null;
+		self.generation = 0LL;
 	}
 
-	public bool isOpen() { return this.handle != null; }
+	public bool isOpen() { return self.handle != null; }
 }
 
 class NativePrivateDirectoryState {
@@ -324,22 +324,22 @@ class NativePrivateDirectoryState {
 	public string leaseName;
 
 	public NativePrivateDirectoryState(void* handle) {
-		this.handle = handle;
-		this.leaseDirectory = null;
-		this.leaseLock = null;
-		this.leaseGeneration = 0;
-		this.leaseName = "";
+		self.handle = handle;
+		self.leaseDirectory = null;
+		self.leaseLock = null;
+		self.leaseGeneration = 0;
+		self.leaseName = "";
 	}
 
-	public bool isOpen() { return this.handle != null; }
+	public bool isOpen() { return self.handle != null; }
 }
 
 class NativeAdvisoryLockState {
 	public void* handle;
 
-	public NativeAdvisoryLockState(void* handle) { this.handle = handle; }
+	public NativeAdvisoryLockState(void* handle) { self.handle = handle; }
 
-	public bool isOpen() { return this.handle != null; }
+	public bool isOpen() { return self.handle != null; }
 }
 
 class NativeDirCursor {
@@ -351,52 +351,52 @@ class NativeDirCursor {
 	private bool closed;
 
 	public NativeDirCursor(string path) {
-		this.dirHandle = null;
-		this.cursor = null;
-		this.currentName = "";
-		this.hasCurrent = false;
-		this.didFail = false;
-		this.closed = true;
+		self.dirHandle = null;
+		self.cursor = null;
+		self.currentName = "";
+		self.hasCurrent = false;
+		self.didFail = false;
+		self.closed = true;
 		if (path == null || path.isEmpty()) {
-			this.didFail = true;
+			self.didFail = true;
 			return;
 		}
 		void* handle = null;
 		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_LIST, 0, null, &handle);
 		if (status != 0 || handle == null) {
-			this.didFail = true;
+			self.didFail = true;
 			return;
 		}
 		long long fields[BTRC_WIN_FIELD_COUNT];
 		if (btrcWinDescribeHandle(handle, fields) != 0 || (int)fields[BTRC_WIN_FIELD_KIND] != BTRC_WIN_KIND_DIRECTORY) {
 			btrcWinClose(handle);
-			this.didFail = true;
+			self.didFail = true;
 			return;
 		}
 		void* cursorHandle = btrcWinDirectoryOpen(handle);
 		if (cursorHandle == null) {
 			btrcWinClose(handle);
-			this.didFail = true;
+			self.didFail = true;
 			return;
 		}
-		this.dirHandle = handle;
-		this.cursor = cursorHandle;
-		this.closed = false;
-		this.advance();
+		self.dirHandle = handle;
+		self.cursor = cursorHandle;
+		self.closed = false;
+		self.advance();
 	}
 
 	private void advance() {
-		this.hasCurrent = false;
-		this.currentName = "";
-		if (this.cursor == null) { return; }
+		self.hasCurrent = false;
+		self.currentName = "";
+		if (self.cursor == null) { return; }
 		while (true) {
 			char* rawName = null;
-			int status = btrcWinDirectoryNext(this.cursor, &rawName);
+			int status = btrcWinDirectoryNext(self.cursor, &rawName);
 			if (status == ERROR_NO_MORE_FILES) {
 				return;
 			}
 			if (status != 0 || rawName == null) {
-				this.didFail = true;
+				self.didFail = true;
 				return;
 			}
 			string entryName = Strings.copy(rawName);
@@ -404,40 +404,40 @@ class NativeDirCursor {
 			if (entryName == "." || entryName == "..") {
 				continue;
 			}
-			this.currentName = entryName;
-			this.hasCurrent = true;
+			self.currentName = entryName;
+			self.hasCurrent = true;
 			return;
 		}
 	}
 
-	public bool ok() { return this.hasCurrent && !this.didFail; }
+	public bool ok() { return self.hasCurrent && !self.didFail; }
 
-	public bool failed() { return this.didFail; }
+	public bool failed() { return self.didFail; }
 
-	public string name() { return this.currentName; }
+	public string name() { return self.currentName; }
 
 	public bool next() {
-		if (this.didFail || !this.hasCurrent) { return false; }
-		this.advance();
-		return this.hasCurrent;
+		if (self.didFail || !self.hasCurrent) { return false; }
+		self.advance();
+		return self.hasCurrent;
 	}
 
 	public bool close() {
-		if (this.closed) { return true; }
-		this.closed = true;
-		this.hasCurrent = false;
-		if (this.cursor != null) {
-			btrcWinDirectoryClose(this.cursor);
-			this.cursor = null;
+		if (self.closed) { return true; }
+		self.closed = true;
+		self.hasCurrent = false;
+		if (self.cursor != null) {
+			btrcWinDirectoryClose(self.cursor);
+			self.cursor = null;
 		}
-		if (this.dirHandle != null) {
-			btrcWinClose(this.dirHandle);
-			this.dirHandle = null;
+		if (self.dirHandle != null) {
+			btrcWinClose(self.dirHandle);
+			self.dirHandle = null;
 		}
 		return true;
 	}
 
-	public void __del__() { this.close(); }
+	public void __del__() { self.close(); }
 }
 
 class FileSystemHostProvider {

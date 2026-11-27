@@ -45,7 +45,7 @@ class ModuleKeyProbe {
 		Vector<FeLine> lines = [];
 		Map<string, Vector<FeDependencyEdge>> outgoing = {};
 		var rows = data.get("lines");
-		for (int index = 0; index < rows.size(); index++) {
+		for (int index = 0; index < rows.length; index++) {
 			var row = rows.at(index);
 			string path = row.at(0).asString();
 			int number = row.at(1).asInt();
@@ -100,7 +100,7 @@ class InterfaceProbeCache implements IBtrccArtifactCache {
 	public Map<string, BtrccModuleUnitPayload> records = {};
 	public Vector<string> writes = [];
 	public InterfaceProbeCache(JSONValue rows) {
-		for key in rows.keys() { var row = rows.get(key); self.records.put(key, BtrccModuleUnitPayload(row.at(0).asString(), row.at(1).asString(), row.size() > 2 ? row.at(2).asString() : "", row.size() > 3 ? row.at(3).asString() : "")); }
+		for key in rows.keys() { var row = rows.get(key); self.records.put(key, BtrccModuleUnitPayload(row.at(0).asString(), row.at(1).asString(), row.length > 2 ? row.at(2).asString() : "", row.length > 3 ? row.at(3).asString() : "")); }
 	}
 
 	public BtrccCompilationResult? load(string identity) { return null; }
@@ -124,7 +124,7 @@ class GroupedInterfaceProbe {
 		Map<string, Vector<FeDependencyEdge>> outgoing = {};
 		outgoing.put(root, []);
 		var rows = data.get("lines");
-		for (int index = 0; index < rows.size(); index++) {
+		for (int index = 0; index < rows.length; index++) {
 			var row = rows.at(index);
 			string path = row.at(0).asString();
 			string text = row.at(2).asString();

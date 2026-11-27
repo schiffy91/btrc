@@ -46,6 +46,12 @@ PASS_LINE = "windows-launch-seam PASS checks="
 
 
 def zig_compile(target: str, sources: list[Path], output: Path, *libraries: str) -> None:
+    cache_root = output.parent / ".zig-cache"
+    env = {
+        **os.environ,
+        "ZIG_GLOBAL_CACHE_DIR": str(cache_root / "global"),
+        "ZIG_LOCAL_CACHE_DIR": str(cache_root / "local"),
+    }
     built = subprocess.run(
         [
             shutil.which("zig"),
@@ -62,6 +68,7 @@ def zig_compile(target: str, sources: list[Path], output: Path, *libraries: str)
             str(output),
             *libraries,
         ],
+        env=env,
         capture_output=True,
         text=True,
         timeout=TOOL_TIMEOUT,
@@ -173,7 +180,7 @@ def test_gui_provider_root_preserves_native_filesystem_dependencies(target, tmp_
     root = GUIProviderRoot.create(tmp_path / "data")
     zig_compile(
         target,
-        [root / "stdlib/FileSystem/Windows/Win32FileSystem.c"],
+        [root / "stdlib/System/FileSystem/Windows/Win32FileSystem.c"],
         tmp_path / "filesystem.o",
         "-c",
     )

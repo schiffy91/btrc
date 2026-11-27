@@ -131,7 +131,7 @@ activation-failure = "abort"
 cancellation = "abandon"
 owned-arguments = [1]
 """)
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./NativeGPU.btrc;
 class AdapterCompletion implements IAdapterCompletion {
 	public WGPUAdapter? value;

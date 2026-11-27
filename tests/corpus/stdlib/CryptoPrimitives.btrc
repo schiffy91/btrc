@@ -26,19 +26,30 @@ class CryptoVectors {
 		return value;
 	}
 
+	class void copyBytes(Bytes src, unsigned char* dst, int offset = 0, int count = -1) {
+		int length = count < 0 ? src.length - offset : count;
+		for (int index = 0; index < length; index++) { dst[index] = (unsigned char)src.get(offset + index); }
+	}
+
 	class bool scalarIsCanonical(string scalar) {
 		Bytes bytes = CryptoVectors.hex(scalar);
-		return Scalar25519.isCanonical((unsigned char*)bytes.data);
+		unsigned char raw[32];
+		CryptoVectors.copyBytes(bytes, raw);
+		return Scalar25519.isCanonical(raw);
 	}
 
 	class bool hasSmallOrder(string point) {
 		Bytes bytes = CryptoVectors.hex(point);
-		return Edwards25519.hasSmallOrder((unsigned char*)bytes.data);
+		unsigned char raw[32];
+		CryptoVectors.copyBytes(bytes, raw);
+		return Edwards25519.hasSmallOrder(raw);
 	}
 
 	class bool pointIsCanonical(string point) {
 		Bytes bytes = CryptoVectors.hex(point);
-		return Edwards25519.isCanonical((unsigned char*)bytes.data);
+		unsigned char raw[32];
+		CryptoVectors.copyBytes(bytes, raw);
+		return Edwards25519.isCanonical(raw);
 	}
 
 	/* `count` bytes of the repeating pattern 0, 1, ... 250. */
@@ -71,7 +82,9 @@ class CryptoVectors {
 
 	public void sha512Of(Bytes message, string expected, string what) {
 		unsigned char digest[64];
-		SHA512.digest(digest, (unsigned char*)message.data, message.length);
+		unsigned char raw[512];
+		CryptoVectors.copyBytes(message, raw);
+		SHA512.digest(digest, raw, message.length);
 		self.expectBytes(digest, 64, expected, what);
 		/* The same message in uneven pieces crosses every buffer boundary. */
 		SHA512 pieces = SHA512();
@@ -79,7 +92,9 @@ class CryptoVectors {
 		int step = 1;
 		while (offset < message.length) {
 			int count = message.length - offset < step ? message.length - offset : step;
-			pieces.update((unsigned char*)message.data + offset, count);
+			unsigned char chunk[512];
+			CryptoVectors.copyBytes(message, chunk, offset, count);
+			pieces.update(chunk, count);
 			offset += count;
 			step = step * 3 + 1;
 		}
@@ -99,14 +114,14 @@ class CryptoVectors {
 
 		/* FIPS 180-4's long message: one million times "a". */
 		unsigned char digest[64];
-		Bytes thousand = Bytes();
-		for (int index = 0; index < 1000; index++) { thousand.append(97); }
+		unsigned char thousandRaw[1000];
+		for (int index = 0; index < 1000; index++) { thousandRaw[index] = (unsigned char)97; }
 		SHA512 million = SHA512();
-		for (int round = 0; round < 1000; round++) { million.update((unsigned char*)thousand.data, 1000); }
+		for (int round = 0; round < 1000; round++) { million.update(thousandRaw, 1000); }
 		million.finish(digest);
 		self.expectBytes(digest, 64, "e718483d0ce769644e2e42c7bc15b4638e1f98b13b2044285632a803afa973ebde0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b", "SHA-512 of a million a");
 		bool refused = false;
-		try { million.update((unsigned char*)thousand.data, 1); } catch (string error) { refused = true; }
+		try { million.update(thousandRaw, 1); } catch (string error) { refused = true; }
 		self.expect(refused, "SHA-512 refuses input after its digest");
 		return self.finish("SHA-512");
 	}
@@ -117,11 +132,17 @@ class CryptoVectors {
 		SHA384.digest(digest, null, 0);
 		self.expectBytes(digest, 48, "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b", "SHA-384 empty");
 		Bytes abc = Bytes.fromString("abc");
-		SHA384.digest(digest, (unsigned char*)abc.data, 3);
+		unsigned char abcRaw[3];
+		CryptoVectors.copyBytes(abc, abcRaw);
+		SHA384.digest(digest, abcRaw, 3);
 		self.expectBytes(digest, 48, "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7", "SHA-384 abc");
 		Bytes data = Bytes.fromString("abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmn" + "hijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu");
 		SHA384 streamed = SHA384();
-		for (int index = 0; index < data.length; index++) { streamed.update((unsigned char*)data.data + index, 1); }
+		for (int index = 0; index < data.length; index++) {
+			unsigned char one[1];
+			one[0] = (unsigned char)data.get(index);
+			streamed.update(one, 1);
+		}
 		streamed.finish(digest);
 		self.expectBytes(digest, 48, "09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039", "SHA-384 two-block padding");
 		self.expect((int)digest[48] == 33, "SHA-384 writes exactly 48 bytes");
@@ -132,26 +153,37 @@ class CryptoVectors {
 		/* RFC 4231 case 1 for both SHA-2 variants. */
 		Bytes key = CryptoVectors.hex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b");
 		Bytes text = Bytes.fromString("Hi There");
+		unsigned char keyRaw[22];
+		unsigned char textRaw[8];
+		CryptoVectors.copyBytes(key, keyRaw);
+		CryptoVectors.copyBytes(text, textRaw);
 		unsigned char tag[48];
-		HMAC shortMac = HMAC(false, (unsigned char*)key.data, key.length);
-		shortMac.update((unsigned char*)text.data, 2);
-		shortMac.update((unsigned char*)text.data + 2, text.length - 2);
+		HMAC shortMac = HMAC(false, keyRaw, key.length);
+		shortMac.update(textRaw, 2);
+		unsigned char textTail[6];
+		CryptoVectors.copyBytes(text, textTail, 2, text.length - 2);
+		shortMac.update(textTail, text.length - 2);
 		shortMac.finish(tag);
 		self.expectBytes(tag, 32, "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7", "RFC 4231 SHA-256");
-		HMAC wideMac = HMAC(true, (unsigned char*)key.data, key.length);
-		wideMac.update((unsigned char*)text.data, text.length);
+		HMAC wideMac = HMAC(true, keyRaw, key.length);
+		wideMac.update(textRaw, text.length);
 		wideMac.finish(tag);
 		self.expectBytes(tag, 48, "afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6", "RFC 4231 SHA-384");
 
 		/* RFC 5869 appendix A.1. */
 		key.append(11);
 		key.append(11);
+		CryptoVectors.copyBytes(key, keyRaw);
 		Bytes salt = CryptoVectors.hex("000102030405060708090a0b0c");
 		Bytes info = CryptoVectors.hex("f0f1f2f3f4f5f6f7f8f9");
+		unsigned char saltRaw[13];
+		unsigned char infoRaw[10];
+		CryptoVectors.copyBytes(salt, saltRaw);
+		CryptoVectors.copyBytes(info, infoRaw);
 		unsigned char derived[42];
-		HKDF.extract(false, tag, (unsigned char*)salt.data, salt.length, (unsigned char*)key.data, key.length);
+		HKDF.extract(false, tag, saltRaw, salt.length, keyRaw, key.length);
 		self.expectBytes(tag, 32, "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5", "HKDF extract");
-		self.expect(HKDF.expand(false, derived, 42, tag, 32, (unsigned char*)info.data, info.length), "HKDF expand length");
+		self.expect(HKDF.expand(false, derived, 42, tag, 32, infoRaw, info.length), "HKDF expand length");
 		self.expectBytes(derived, 42, "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865", "HKDF expand");
 		self.expect(!HKDF.expand(false, derived, 8161, tag, 32, null, 0), "expand rejects more than 255 blocks");
 		self.expect(!HKDF.expand(true, derived, 1, tag, 32, null, 0), "expand rejects a short SHA-384 key");
@@ -160,14 +192,18 @@ class CryptoVectors {
 
 	public void blake2bOf(Bytes message, int size, string expected, string what) {
 		unsigned char digest[64];
-		BLAKE2b.digest(digest, size, (unsigned char*)message.data, message.length);
+		unsigned char raw[512];
+		CryptoVectors.copyBytes(message, raw);
+		BLAKE2b.digest(digest, size, raw, message.length);
 		self.expectBytes(digest, size, expected, what);
 		BLAKE2b pieces = BLAKE2b(size);
 		int offset = 0;
 		int step = 1;
 		while (offset < message.length) {
 			int count = message.length - offset < step ? message.length - offset : step;
-			pieces.update((unsigned char*)message.data + offset, count);
+			unsigned char chunk[512];
+			CryptoVectors.copyBytes(message, chunk, offset, count);
+			pieces.update(chunk, count);
 			offset += count;
 			step = step * 3 + 1;
 		}
@@ -194,9 +230,13 @@ class CryptoVectors {
 
 	public void x25519Of(string scalar, string point, string expected, string what) {
 		unsigned char out[32];
+		unsigned char secretRaw[32];
+		unsigned char peerRaw[32];
 		Bytes secret = CryptoVectors.hex(scalar);
 		Bytes peer = CryptoVectors.hex(point);
-		bool usable = X25519.multiply(out, (unsigned char*)secret.data, (unsigned char*)peer.data);
+		CryptoVectors.copyBytes(secret, secretRaw);
+		CryptoVectors.copyBytes(peer, peerRaw);
+		bool usable = X25519.multiply(out, secretRaw, peerRaw);
 		self.expect(usable, what + " is usable");
 		self.expectBytes(out, 32, expected, what);
 	}
@@ -211,16 +251,20 @@ class CryptoVectors {
 		/* RFC 7748 section 6.1: both sides reach the same secret. */
 		Bytes alice = CryptoVectors.hex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
 		Bytes bob = CryptoVectors.hex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb");
+		unsigned char aliceRaw[32];
+		unsigned char bobRaw[32];
+		CryptoVectors.copyBytes(alice, aliceRaw);
+		CryptoVectors.copyBytes(bob, bobRaw);
 		unsigned char alicePublic[32];
 		unsigned char bobPublic[32];
 		unsigned char shared[32];
-		X25519.publicKey(alicePublic, (unsigned char*)alice.data);
-		X25519.publicKey(bobPublic, (unsigned char*)bob.data);
+		X25519.publicKey(alicePublic, aliceRaw);
+		X25519.publicKey(bobPublic, bobRaw);
 		self.expectBytes(alicePublic, 32, "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a", "X25519 Alice's public key");
 		self.expectBytes(bobPublic, 32, "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f", "X25519 Bob's public key");
-		self.expect(X25519.multiply(shared, (unsigned char*)alice.data, bobPublic), "X25519 Alice's secret is usable");
+		self.expect(X25519.multiply(shared, aliceRaw, bobPublic), "X25519 Alice's secret is usable");
 		self.expectBytes(shared, 32, "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742", "X25519 Alice's secret");
-		self.expect(X25519.multiply(shared, (unsigned char*)bob.data, alicePublic), "X25519 Bob's secret is usable");
+		self.expect(X25519.multiply(shared, bobRaw, alicePublic), "X25519 Bob's secret is usable");
 		self.expectBytes(shared, 32, "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742", "X25519 Bob's secret");
 
 		/* The points of small order, in every spelling: no usable secret. */
@@ -235,9 +279,11 @@ class CryptoVectors {
 		];
 		for point in small {
 			Bytes encoded = CryptoVectors.hex(point);
-			self.expect(!X25519.multiply(shared, (unsigned char*)alice.data, (unsigned char*)encoded.data), "X25519 refuses small-order point " + point);
-			encoded.set(31, encoded.get(31) | 0x80);
-			self.expect(!X25519.multiply(shared, (unsigned char*)alice.data, (unsigned char*)encoded.data), "X25519 refuses small-order point with the top bit, " + point);
+			unsigned char encodedRaw[32];
+			CryptoVectors.copyBytes(encoded, encodedRaw);
+			self.expect(!X25519.multiply(shared, aliceRaw, encodedRaw), "X25519 refuses small-order point " + point);
+			encodedRaw[31] = (unsigned char)((int)encodedRaw[31] | 0x80);
+			self.expect(!X25519.multiply(shared, aliceRaw, encodedRaw), "X25519 refuses small-order point with the top bit, " + point);
 		}
 		return self.finish("X25519");
 	}
@@ -246,19 +292,29 @@ class CryptoVectors {
 		Bytes key = CryptoVectors.hex(publicKey);
 		Bytes text = CryptoVectors.hex(message);
 		Bytes proof = CryptoVectors.hex(signature);
-		return Ed25519.verify((unsigned char*)proof.data, (unsigned char*)text.data, text.length, (unsigned char*)key.data);
+		unsigned char keyRaw[32];
+		unsigned char textRaw[64];
+		unsigned char proofRaw[64];
+		CryptoVectors.copyBytes(key, keyRaw);
+		CryptoVectors.copyBytes(text, textRaw);
+		CryptoVectors.copyBytes(proof, proofRaw);
+		return Ed25519.verify(proofRaw, textRaw, text.length, keyRaw);
 	}
 
 	public void ed25519Of(string seed, string publicKey, string message, string signature, string what) {
 		unsigned char derived[32];
 		unsigned char secret[64];
 		unsigned char made[64];
+		unsigned char seedRaw[32];
+		unsigned char textRaw[128];
 		Bytes text = CryptoVectors.hex(message);
 		Bytes seedBytes = CryptoVectors.hex(seed);
-		Ed25519.keysFromSeed(derived, secret, (unsigned char*)seedBytes.data);
+		CryptoVectors.copyBytes(seedBytes, seedRaw);
+		CryptoVectors.copyBytes(text, textRaw);
+		Ed25519.keysFromSeed(derived, secret, seedRaw);
 		self.expectBytes(derived, 32, publicKey, what + " public key");
 		self.expectBytes(secret, 64, seed + publicKey, what + " secret key");
-		Ed25519.sign(made, (unsigned char*)text.data, text.length, secret);
+		Ed25519.sign(made, textRaw, text.length, secret);
 		self.expectBytes(made, 64, signature, what + " signature");
 		self.expect(self.verifies(publicKey, message, signature), what + " verifies");
 	}
@@ -339,47 +395,63 @@ class CryptoVectors {
 
 	public bool chaCha20AndPoly1305() {
 		Bytes key = CryptoVectors.pattern(32);
+		unsigned char keyRaw[32];
+		CryptoVectors.copyBytes(key, keyRaw);
 		unsigned char block[64];
 		/* RFC 8439 section 2.3.2: one block of keystream. */
 		Bytes blockNonce = CryptoVectors.hex("000000090000004a00000000");
-		ChaCha20.keystream(block, 64, (unsigned char*)blockNonce.data, 1U, (unsigned char*)key.data);
+		unsigned char blockNonceRaw[12];
+		CryptoVectors.copyBytes(blockNonce, blockNonceRaw);
+		ChaCha20.keystream(block, 64, blockNonceRaw, 1U, keyRaw);
 		self.expectBytes(block, 64, "10f1e7e4d13b5915500fdd1fa32071c4c7d1f4c733c068030422aa9ac3d46c4ed2826446079faa0914c2d705d98b02a2b5129cd1de164eb9cbd083e8a2503c4e", "ChaCha20 block");
 
 		/* Section 2.4.2: 114 bytes, so two blocks and a partial one. */
 		Bytes plain = Bytes.fromString("Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.");
 		Bytes nonce = CryptoVectors.hex("000000000000004a00000000");
+		unsigned char plainRaw[114];
+		unsigned char nonceRaw[12];
+		CryptoVectors.copyBytes(plain, plainRaw);
+		CryptoVectors.copyBytes(nonce, nonceRaw);
 		unsigned char cipher[114];
-		ChaCha20.xorKeystream(cipher, (unsigned char*)plain.data, 114, (unsigned char*)nonce.data, 1U, (unsigned char*)key.data);
+		ChaCha20.xorKeystream(cipher, plainRaw, 114, nonceRaw, 1U, keyRaw);
 		self.expectBytes(cipher, 114, "6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0bf91b65c5524733ab8f593dabcd62b3571639d624e65152ab8f530c359f0861d807ca0dbf500d6a6156a38e088a22b65e52bc514d16ccf806818ce91ab77937365af90bbf74a35be6b40b8eedf2785e42874d", "ChaCha20 encryption");
-		ChaCha20.xorKeystream(cipher, cipher, 114, (unsigned char*)nonce.data, 1U, (unsigned char*)key.data);
+		ChaCha20.xorKeystream(cipher, cipher, 114, nonceRaw, 1U, keyRaw);
 		self.expectBytes(cipher, 114, plain.toHex(), "ChaCha20 decryption in place");
 
 		/* draft-irtf-cfrg-xchacha section 2.2.1. */
 		unsigned char derived[32];
 		Bytes subkeyNonce = CryptoVectors.hex("000000090000004a0000000031415927");
-		ChaCha20.subkey(derived, (unsigned char*)subkeyNonce.data, (unsigned char*)key.data);
+		unsigned char subkeyNonceRaw[16];
+		CryptoVectors.copyBytes(subkeyNonce, subkeyNonceRaw);
+		ChaCha20.subkey(derived, subkeyNonceRaw, keyRaw);
 		self.expectBytes(derived, 32, "82413b4227b27bfed30e42508a877d73a0f9e4d58a74a853c12ec41326d3ecdc", "HChaCha20");
 
 		/* RFC 8439 section 2.5.2, whole and in two pieces. */
 		Bytes macKey = CryptoVectors.hex("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b");
 		Bytes text = Bytes.fromString("Cryptographic Forum Research Group");
+		unsigned char macKeyRaw[32];
+		unsigned char textRaw[34];
+		CryptoVectors.copyBytes(macKey, macKeyRaw);
+		CryptoVectors.copyBytes(text, textRaw);
 		unsigned char tag[16];
-		Poly1305.tag(tag, (unsigned char*)macKey.data, (unsigned char*)text.data, text.length);
+		Poly1305.tag(tag, macKeyRaw, textRaw, text.length);
 		self.expectBytes(tag, 16, "a8061dc1305136c6c22b8baf0c0127a9", "Poly1305");
-		Poly1305 pieces = Poly1305((unsigned char*)macKey.data);
-		pieces.update((unsigned char*)text.data, 7);
-		pieces.update((unsigned char*)text.data + 7, text.length - 7);
+		Poly1305 pieces = Poly1305(macKeyRaw);
+		pieces.update(textRaw, 7);
+		unsigned char textTail[27];
+		CryptoVectors.copyBytes(text, textTail, 7, text.length - 7);
+		pieces.update(textTail, text.length - 7);
 		pieces.finish(tag);
 		self.expectBytes(tag, 16, "a8061dc1305136c6c22b8baf0c0127a9", "Poly1305 in pieces");
-		Poly1305.tag(tag, (unsigned char*)macKey.data, (unsigned char*)text.data, 0);
+		Poly1305.tag(tag, macKeyRaw, textRaw, 0);
 		self.expectBytes(tag, 16, "0103808afb0db2fd4abff6af4149f51b", "Poly1305 of nothing");
 
 		/* All-ones key and message drive every carry and the last reduction. */
-		Bytes ones = Bytes();
-		for (int index = 0; index < 48; index++) { ones.append(255); }
-		Poly1305.tag(tag, (unsigned char*)ones.data, (unsigned char*)ones.data, 48);
+		unsigned char onesRaw[48];
+		for (int index = 0; index < 48; index++) { onesRaw[index] = (unsigned char)255; }
+		Poly1305.tag(tag, onesRaw, onesRaw, 48);
 		self.expectBytes(tag, 16, "5efc6a6b51fcec4c787c5075997c95e4", "Poly1305 of 48 ones");
-		Poly1305.tag(tag, (unsigned char*)ones.data, (unsigned char*)ones.data, 17);
+		Poly1305.tag(tag, onesRaw, onesRaw, 17);
 		self.expectBytes(tag, 16, "7cfe7ff768f81f2763f8bf565df85f86", "Poly1305 of 17 ones");
 		return self.finish("ChaCha20 and Poly1305");
 	}
@@ -390,50 +462,60 @@ class CryptoVectors {
 		Bytes nonce = CryptoVectors.hex("070000004041424344454647");
 		Bytes associated = CryptoVectors.hex("50515253c0c1c2c3c4c5c6c7");
 		Bytes message = Bytes.fromString("Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.");
-		Bytes sealed = Bytes.zeros(message.length);
 		unsigned char tag[16];
-		unsigned char* data = (unsigned char*)sealed.data;
-		unsigned char* aad = (unsigned char*)associated.data;
-		unsigned char* iv = (unsigned char*)nonce.data;
-		unsigned char* secret = (unsigned char*)key.data;
-		self.expect(ChaCha20Poly1305.seal(data, tag, (unsigned char*)message.data, message.length, aad, associated.length, iv, secret), "AEAD seal");
+		unsigned char data[114];
+		unsigned char plain[114];
+		unsigned char aad[12];
+		unsigned char iv[12];
+		unsigned char secret[32];
+		CryptoVectors.copyBytes(message, plain);
+		CryptoVectors.copyBytes(associated, aad);
+		CryptoVectors.copyBytes(nonce, iv);
+		CryptoVectors.copyBytes(key, secret);
+		self.expect(ChaCha20Poly1305.seal(data, tag, plain, message.length, aad, associated.length, iv, secret), "AEAD seal");
 		string expected = "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b6116";
-		self.expectBytes(data, sealed.length, expected, "AEAD ciphertext");
+		self.expectBytes(data, message.length, expected, "AEAD ciphertext");
 		self.expectBytes(tag, 16, "1ae10b594f09e26a7e902ecbd0600691", "AEAD tag");
 		tag[0] ^= (unsigned char)1;
-		self.expect(!ChaCha20Poly1305.open(data, data, sealed.length, tag, aad, associated.length, iv, secret), "AEAD refuses altered tag");
-		self.expectBytes(data, sealed.length, expected, "failed in-place open preserves ciphertext");
+		self.expect(!ChaCha20Poly1305.open(data, data, message.length, tag, aad, associated.length, iv, secret), "AEAD refuses altered tag");
+		self.expectBytes(data, message.length, expected, "failed in-place open preserves ciphertext");
 		tag[0] ^= (unsigned char)1;
-		self.expect(ChaCha20Poly1305.open(data, data, sealed.length, tag, aad, associated.length, iv, secret), "AEAD open");
-		self.expect(sealed == message, "AEAD plaintext");
+		self.expect(ChaCha20Poly1305.open(data, data, message.length, tag, aad, associated.length, iv, secret), "AEAD open");
+		self.expect(Bytes.fromRaw((char*)data, message.length) == message, "AEAD plaintext");
 		return self.finish("ChaCha20-Poly1305 AEAD");
 	}
 
 	/* Seal `message` and check the sealed bytes; returns them. */
 	public Bytes seals(unsigned char* state, Bytes message, int tag, string expected, string what) {
-		Bytes sealed = Bytes.zeros(message.length + 17);
-		int length = SecretStream.seal(state, (unsigned char*)sealed.data, (unsigned char*)message.data, message.length, tag);
+		unsigned char rawMessage[256];
+		unsigned char rawSealed[273];
+		CryptoVectors.copyBytes(message, rawMessage);
+		int length = SecretStream.seal(state, rawSealed, rawMessage, message.length, tag);
 		self.expect(length == message.length + 17, what + " length");
-		self.expectBytes((unsigned char*)sealed.data, sealed.length, expected, what);
-		return sealed;
+		self.expectBytes(rawSealed, length, expected, what);
+		return Bytes.fromRaw((char*)rawSealed, length);
 	}
 
 	/* Open `sealed` and check the message and the sender's tag. */
 	public void opens(unsigned char* state, Bytes sealed, Bytes message, int tag, string what) {
-		Bytes opened = Bytes.zeros(sealed.length);
+		unsigned char rawSealed[273];
+		unsigned char rawOpened[273];
+		CryptoVectors.copyBytes(sealed, rawSealed);
 		unsigned char sent[1];
 		sent[0] = (unsigned char)255;
-		int length = SecretStream.open(state, (unsigned char*)opened.data, sent, (unsigned char*)sealed.data, sealed.length);
+		int length = SecretStream.open(state, rawOpened, sent, rawSealed, sealed.length);
 		self.expect(length == message.length && (int)sent[0] == tag, what + " opens");
-		self.expect(length == message.length && opened.slice(0, message.length) == message, what + " opens to the message");
+		self.expect(length == message.length && Bytes.fromRaw((char*)rawOpened, length) == message, what + " opens to the message");
 	}
 
 	public bool refuses(unsigned char* state, Bytes sealed) {
 		unsigned char before[52];
 		unsigned char sent[1];
-		Bytes opened = Bytes.zeros(sealed.length + 1);
+		unsigned char rawSealed[273];
+		unsigned char rawOpened[273];
+		CryptoVectors.copyBytes(sealed, rawSealed);
 		for (int index = 0; index < 52; index++) { before[index] = state[index]; }
-		bool refused = SecretStream.open(state, (unsigned char*)opened.data, sent, (unsigned char*)sealed.data, sealed.length) == -1;
+		bool refused = SecretStream.open(state, rawOpened, sent, rawSealed, sealed.length) == -1;
 		for (int index = 0; index < 52; index++) { refused = refused && before[index] == state[index]; }
 		return refused;
 	}
@@ -444,10 +526,14 @@ class CryptoVectors {
 		Bytes key = CryptoVectors.pattern(32);
 		Bytes header = Bytes();
 		for (int index = 0; index < 24; index++) { header.append(0x40 + index); }
+		unsigned char headerRaw[24];
+		unsigned char keyRaw[32];
+		CryptoVectors.copyBytes(header, headerRaw);
+		CryptoVectors.copyBytes(key, keyRaw);
 		unsigned char sending[52];
 		unsigned char receiving[52];
-		SecretStream.begin(sending, (unsigned char*)header.data, (unsigned char*)key.data);
-		SecretStream.begin(receiving, (unsigned char*)header.data, (unsigned char*)key.data);
+		SecretStream.begin(sending, headerRaw, keyRaw);
+		SecretStream.begin(receiving, headerRaw, keyRaw);
 		self.expect(SecretStream.seal(sending, null, null, 2147483647 - 16, SECRET_STREAM_MESSAGE) == -1, "sealed length must fit in an int");
 		self.expectBytes(sending, 52, "001b38f1bc654a0470f0172049103eccb67d8bb16b11d2a468db66a2dd53d47d0100000050515253545556570000000000000000", "secretstream initial state");
 
@@ -503,7 +589,9 @@ class CryptoVectors {
 		/* Another key opens nothing. */
 		Bytes otherKey = CryptoVectors.pattern(32);
 		otherKey.set(31, 0);
-		SecretStream.begin(receiving, (unsigned char*)header.data, (unsigned char*)otherKey.data);
+		unsigned char otherKeyRaw[32];
+		CryptoVectors.copyBytes(otherKey, otherKeyRaw);
+		SecretStream.begin(receiving, headerRaw, otherKeyRaw);
 		self.expect(self.refuses(receiving, frame1), "secretstream refuses a frame under another key");
 		return self.finish("secretstream");
 	}

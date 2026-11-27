@@ -34,7 +34,7 @@ from tests.unit.btrc.selfhost_snippet_harness import compile_source, strict_buil
             }
         """,
         """
-            import Library.Vector;
+            import Library.Core.Collections.Vector;
             typedef volatile int V;
             typedef V* P;
             int main() {

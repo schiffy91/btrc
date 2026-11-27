@@ -440,7 +440,7 @@ class ExpressionAnalyzer:
             return None
         if collection in self.index.class_table:
             return None
-        return f"{kind} literal needs the {collection} class; add 'import Library.{collection};'"
+        return f"{kind} literal needs the {collection} class; add 'import Library.Core.Collections.{collection};'"
 
     def _record_inferred_literal(self, expression) -> None:
         """Record the first part that does not fit an inferred literal's type.

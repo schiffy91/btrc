@@ -211,7 +211,7 @@ static inline int btrcWinLongPath(const char* path, wchar_t** result) {
  * the process's current directory (GetFullPathNameW), as UTF-8 in *full. The
  * current directory is read in UTF-16, so a non-ASCII one survives, which the
  * CRT's narrow getcwd does not promise. */
-static inline int btrcWinFullPath(char* path, char** full) {
+static inline int btrcWinFullPath(const char* path, char** full) {
     *full = NULL;
     wchar_t* wide = NULL;
     int status = btrcWinWide(path, &wide);
@@ -245,7 +245,7 @@ static inline int btrcWinFullPath(char* path, char** full) {
 
 /* The bytes of `path` that name its volume root: "C:\" (3), "\\server\share\"
  * or the same in \\?\ form; 0 when the path is not absolute. */
-static inline int btrcWinRootLength(char* path) {
+static inline int btrcWinRootLength(const char* path) {
     if (path == NULL) { return 0; }
     size_t length = strlen(path);
     size_t start = 0;
@@ -283,7 +283,7 @@ static inline int btrcWinRootLength(char* path) {
  * empty, "." or "..", a separator, a stream (":"), a control character, one
  * of <>"|?*, a trailing dot or space, or a reserved device name such as CON,
  * NUL or COM1 (with or without an extension). */
-static inline int btrcWinValidComponent(char* name) {
+static inline int btrcWinValidComponent(const char* name) {
     if (name == NULL || name[0] == '\0') { return 0; }
     size_t length = strlen(name);
     if (length > 255 * 4) { return 0; }
@@ -318,7 +318,7 @@ static inline int btrcWinValidComponent(char* name) {
 
 /* Whether two names name one entry on Windows: an ordinal comparison that
  * ignores case, as NTFS and the object manager compare names. */
-static inline int btrcWinSameName(char* left, char* right) {
+static inline int btrcWinSameName(const char* left, const char* right) {
     wchar_t* leftWide = NULL;
     wchar_t* rightWide = NULL;
     if (btrcWinWide(left, &leftWide) != 0) { return 0; }
@@ -367,7 +367,7 @@ typedef struct {
     void* descriptor;
 } BtrcWinFileOpen;
 
-static inline int btrcWinOpenPathOptions(char* path, const BtrcWinFileOpen* options, void** handle) {
+static inline int btrcWinOpenPathOptions(const char* path, const BtrcWinFileOpen* options, void** handle) {
     *handle = NULL;
     wchar_t* wide = NULL;
     int status = btrcWinLongPath(path, &wide);
@@ -389,7 +389,7 @@ static inline int btrcWinOpenPathOptions(char* path, const BtrcWinFileOpen* opti
     return 0;
 }
 
-static inline int btrcWinOpenPath(char* path, int purpose, int disposition, void* descriptor, void** handle) {
+static inline int btrcWinOpenPath(const char* path, int purpose, int disposition, void* descriptor, void** handle) {
     BtrcWinFileOpen options = { btrcWinAccess(purpose), FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         disposition == 1 ? FILE_OPEN_IF : FILE_OPEN, BTRC_WIN_SHAPE_ANY, descriptor };
     return btrcWinOpenPathOptions(path, &options, handle);
@@ -409,7 +409,7 @@ static inline int btrcWinNtError(NTSTATUS status) {
  * resolved and a concurrent rename of any ancestor cannot redirect the open.
  * disposition 0 opens; 1 creates (failing when the name exists) with
  * `descriptor`. `shape` requires a directory or a non-directory. */
-static inline int btrcWinOpenAtOptions(void* parent, char* name, const BtrcWinFileOpen* policy,
+static inline int btrcWinOpenAtOptions(void* parent, const char* name, const BtrcWinFileOpen* policy,
         void** handle, NTSTATUS* nativeStatus) {
     *handle = NULL;
     if (nativeStatus != NULL) *nativeStatus = 0;
@@ -448,7 +448,7 @@ static inline int btrcWinOpenAtOptions(void* parent, char* name, const BtrcWinFi
     return 0;
 }
 
-static inline int btrcWinOpenAt(void* parent, char* name, int purpose, int disposition, int shape, void* descriptor, void** handle) {
+static inline int btrcWinOpenAt(void* parent, const char* name, int purpose, int disposition, int shape, void* descriptor, void** handle) {
     BtrcWinFileOpen policy = { btrcWinAccess(purpose), FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         disposition == 1 ? FILE_CREATE : FILE_OPEN, shape, descriptor };
     return btrcWinOpenAtOptions(parent, name, &policy, handle, NULL);
@@ -456,7 +456,7 @@ static inline int btrcWinOpenAt(void* parent, char* name, int purpose, int dispo
 
 /* The volume root directory of an absolute path, opened for listing and
  * relative opens; *consumed is the root's byte length in `path`. */
-static inline int btrcWinOpenRoot(char* path, void** handle, int* consumed) {
+static inline int btrcWinOpenRoot(const char* path, void** handle, int* consumed) {
     *handle = NULL;
     *consumed = 0;
     int length = btrcWinRootLength(path);
@@ -615,7 +615,7 @@ static inline int btrcWinWriteAt(void* handle, long long offset, const char* buf
     return (int)error;
 }
 
-static inline int btrcWinWriteAll(void* handle, char* data, int count) {
+static inline int btrcWinWriteAll(void* handle, const char* data, int count) {
     int written = 0;
     while (written < count) {
         DWORD step = 0;
@@ -690,7 +690,7 @@ static inline int btrcWinDelete(void* handle, int ignoreReadOnly) {
  * held directory `directory`, replacing an existing entry when `replace`
  * is set. The rename names no path: it is relative to the directory handle,
  * atomic, and with POSIX semantics replaces a target others hold open. */
-static inline int btrcWinRenameAt(void* handle, void* directory, char* name, int replace) {
+static inline int btrcWinRenameAt(void* handle, void* directory, const char* name, int replace) {
     if (!btrcWinValidComponent(name)) { return BTRC_WIN_STATUS_INVALID; }
     wchar_t* wide = NULL;
     int status = btrcWinWide(name, &wide);
@@ -808,7 +808,7 @@ static inline int btrcWinTemporaryRoot(char** path) {
 
 /* A new private directory named `template` with its trailing XXXXXX replaced,
  * as mkdtemp makes one; *path is its canonical final path. */
-static inline int btrcWinReserveTemporaryDirectory(char* template, char** path) {
+static inline int btrcWinReserveTemporaryDirectory(const char* template, char** path) {
     *path = NULL;
     size_t length = template == NULL ? 0 : strlen(template);
     if (length < 6 || strcmp(template + length - 6, "XXXXXX") != 0) { return BTRC_WIN_STATUS_INVALID; }
@@ -868,7 +868,7 @@ static inline int btrcWinReserveTemporaryDirectory(char* template, char** path) 
  * resolves (beside the link, when relative) to a directory makes a directory
  * link. Separators in the target are stored as backslashes, which Windows
  * requires to resolve a relative target. */
-static inline int btrcWinCreateSymlink(char* target, char* link) {
+static inline int btrcWinCreateSymlink(const char* target, const char* link) {
     wchar_t* text = NULL;
     int status = btrcWinWide(target, &text);
     if (status != 0) { return status; }
@@ -919,7 +919,7 @@ static inline int btrcWinCreateSymlink(char* target, char* link) {
 
 /* The text a symbolic link or junction stores (its print name, else its
  * substitute name without the \??\ prefix). */
-static inline int btrcWinReadLink(char* path, char** target) {
+static inline int btrcWinReadLink(const char* path, char** target) {
     *target = NULL;
     void* handle = NULL;
     int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_INSPECT, 0, NULL, &handle);

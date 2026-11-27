@@ -96,7 +96,7 @@ name = "Foundation"
 os = ["macos"]
 """
 
-PROGRAM = """import Library.Callback;
+PROGRAM = """import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int launches = 0;
@@ -239,7 +239,7 @@ def test_instantiated_adapter_rejects_unchecked_mapping(instantiated_project, na
     original = path.read_text()
     assert old in original
     path.write_text(original.replace(old, new))
-    source.write_text("import Library.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert message in str(compiled.failure) + str(compiled.diagnostics)
@@ -378,7 +378,7 @@ name = "Foundation"
 os = ["macos"]
 """
 
-SCENE_PROGRAM = """import Library.Callback;
+SCENE_PROGRAM = """import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int mode = MODE;
@@ -516,7 +516,7 @@ def test_instance_scoped_adapter_rejects_unchecked_mapping(scene_project, native
         assert old in manifest
         manifest = manifest.replace(old, new)
     path.write_text(manifest)
-    source.write_text("import Library.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert message in str(compiled.failure) + str(compiled.diagnostics)

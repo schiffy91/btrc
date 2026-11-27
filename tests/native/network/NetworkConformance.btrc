@@ -142,6 +142,12 @@ class NetworkConformance {
 		return stream.finishWriting() ? 0 : 5;
 	}
 
+	class int echoChild(int port) {
+		int status = 4;
+		try { status = NetworkConformance.echo(port); } catch (string error) { status = 4; }
+		return status;
+	}
+
 	/* A megabyte each way, more than the socket buffers hold, through a child
 	 * that echoes whatever it reads. */
 	class void bulk() {
@@ -152,9 +158,7 @@ class NetworkConformance {
 		assert(child >= (pid_t)0);
 		if (child == (pid_t)0) {
 			listener.close();
-			int status = 4;
-			try { status = NetworkConformance.echo(port); } catch (string error) { status = 4; }
-			_exit(status);
+			_exit(NetworkConformance.echoChild(port));
 		}
 		TCPStream? accepted = listener.accept(5000);
 		if (accepted == null) { throw "no connection was accepted"; }

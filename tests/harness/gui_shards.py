@@ -16,6 +16,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.harness.skips import SkipGate, SkipReport
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -220,7 +221,10 @@ class GUIShardRun:
         ):
             raise ValueError("GUI evidence paths already exist; use a fresh cell output")
         revision = subprocess.check_output(
-            ["git", "-c", f"safe.directory={ROOT}", "rev-parse", "HEAD"], cwd=ROOT, text=True
+            ["git", "-c", f"safe.directory={ROOT}", "rev-parse", "HEAD"],
+            cwd=ROOT,
+            text=True,
+            timeout=TOOL_TIMEOUT,
         ).strip()
         self.record = {
             "schema": SCHEMA,

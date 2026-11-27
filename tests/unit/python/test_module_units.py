@@ -65,7 +65,7 @@ from tests.harness.c_toolchains import HOST_C_COMPILERS, HOST_CLANG, host_c_comp
 from tests.harness.native_bindings import NativeBindingPackage
 from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.btrc.runtime_ownership_harness import require_sanitizers, sanitizer_environment
-from tests.unit.python.core_audio_fixtures import fault_package
+from tests.unit.python.core_audio_fixtures import audio_provider_data_root, fault_package
 from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.native_import_fixtures import native_project as native_project
 from tests.unit.python.pugixml_fixtures import pugixml_project as pugixml_project
@@ -291,7 +291,21 @@ def test_interface_edit_and_corrupt_records_rebuild(tmp_path, monkeypatch):
     widened, _ = workspace.build("GalleryMain.btrc", tmp_path / "widened", monkeypatch)
     # The changed interface reaches its consumers, but not unrelated stdlib units.
     assert _names(widened.module_units_lowered) == {"Shapes.btrc", "Gallery.btrc", "GalleryMain.btrc"}
-    assert _names(widened.module_units_reused) == {"Iterable.btrc", "Vector.btrc"}
+    assert _names(widened.module_units_reused) == {
+        "Array.btrc",
+        "Bytes.btrc",
+        "DateTime.btrc",
+        "Iterable.btrc",
+        "JSON.btrc",
+        "List.btrc",
+        "Map.btrc",
+        "Math.btrc",
+        "Set.btrc",
+        "StringBuilder.btrc",
+        "Strings.btrc",
+        "Timer.btrc",
+        "Vector.btrc",
+    }
     records = list(workspace.cache.glob("modules-v1/*/record.txt"))
     assert records
     for position, record in enumerate(records):
@@ -369,18 +383,18 @@ def test_selfhost_private_body_edit_relowers_only_its_group(tmp_path, immutable_
         pytest.skip("self-hosted artifact reuse needs the native header reader identity")
     workspace = _Workspace(tmp_path.resolve())
     clean, clean_units, _ = _btrcc_build(immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "clean")
-    assert clean == {"lowered": 6, "reused": 0}
+    assert clean == {"lowered": 17, "reused": 0}
     repeated, repeated_units, _ = _btrcc_build(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "repeat"
     )
-    assert repeated == {"lowered": 0, "reused": 6}
+    assert repeated == {"lowered": 0, "reused": 17}
     assert repeated_units == clean_units
 
     workspace.edit("Catalog/Catalog.btrc", 'print(f"catalog skipped {error}");', 'print(f"catalog skip: {error}");')
     edited, edited_units, edited_primary = _btrcc_build(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "edit"
     )
-    assert edited == {"lowered": 1, "reused": 5}
+    assert edited == {"lowered": 1, "reused": 16}
     changed = {name for name in edited_units if edited_units[name] != clean_units.get(name)}
     assert len(changed) == 1 and next(iter(changed)).startswith("program.unit-Catalog-")
 
@@ -388,7 +402,7 @@ def test_selfhost_private_body_edit_relowers_only_its_group(tmp_path, immutable_
     fresh, fresh_units, fresh_primary = _btrcc_build(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "fresh"
     )
-    assert fresh == {"lowered": 6, "reused": 0}
+    assert fresh == {"lowered": 17, "reused": 0}
     assert fresh_units == edited_units
     assert fresh_primary == edited_primary
 
@@ -463,11 +477,11 @@ def test_module_cache_distinguishes_output_destinations(
     first, _, _ = build(configurations[0], root / "shared-cache")
     warm, warm_primary, warm_units = build(configurations[1], root / "shared-cache")
     clean, clean_primary, clean_units = build(configurations[1], root / "fresh-cache")
-    assert first == clean == (2, 0)
+    assert first == clean == (15, 0)
     assert len(warm_units) == len(clean_units) == 3
     assert warm_primary == clean_primary
     assert warm_units == clean_units
-    assert warm == ((2, 0) if debug else (0, 2))
+    assert warm == ((15, 0) if debug else (0, 15))
     if debug:
         assert "<btrc-generated>" not in clean_primary
         assert all("<btrc-generated>" not in text for text in clean_units.values())
@@ -607,13 +621,14 @@ def test_realtime_proofs_cross_units_into_native_adapters(compiler: str, tmp_pat
         str(prefix),
         "--module-units",
     ]
+    data_root = audio_provider_data_root((tmp_path / "btrc-home").resolve())
     if compiler == "python":
-        command = [sys.executable, "-m", "src.compiler.python.main", *arguments]
+        command = [sys.executable, "-m", "tests.harness.gui_provider_root", str(data_root), *arguments]
     else:
         command = [str(request.getfixturevalue("immutable_btrcc")), *arguments]
     environment = {
         **os.environ,
-        "BTRC_HOME": str(ROOT / "src"),
+        "BTRC_HOME": str(data_root),
         # The self-hosted cache requires a path without symbolic links.
         "BTRC_CACHE_DIR": str((tmp_path / "cache").resolve()),
     }
@@ -1299,7 +1314,7 @@ def test_native_includes_are_include_once_blocks(compiler: str, tmp_path, reques
 
 
 _CYCLE_PROGRAM = {
-    "Model/Node.btrc": """import Library.Vector;
+    "Model/Node.btrc": """import Library.Core.Collections.Vector;
 
 int nodeCount = 0;
 
@@ -1316,7 +1331,7 @@ class Node {
 	public void __del__() { nodeCount--; }
 }
 """,
-    "Build.btrc": """import Library.Vector;
+    "Build.btrc": """import Library.Core.Collections.Vector;
 import ./Model/Node.btrc;
 
 int buildCycle() {
@@ -1326,7 +1341,7 @@ int buildCycle() {
 	a.children.push(b);
 	b.children.push(a);
 	roots.push(a);
-	return roots.len;
+	return roots.length;
 }
 """,
     "Main.btrc": """import ./Build.btrc;
@@ -1920,7 +1935,7 @@ def test_suggested_worker_count_matches_the_self_hosted_pools():
 
 
 _EFFECTS_PROGRAM = {
-    "Lib.btrc": """import Library.Vector;
+    "Lib.btrc": """import Library.Core.Collections.Vector;
 
 void fill(Vector<int> values) { values.push(1); }
 
@@ -1933,7 +1948,7 @@ void mayThrow(int count) {
 	if (count > 100) { throw "too many"; }
 }
 """,
-    "UseFill.btrc": """import Library.Vector;
+    "UseFill.btrc": """import Library.Core.Collections.Vector;
 
 import ./Lib.btrc;
 
@@ -1941,14 +1956,14 @@ int useFill() {
 	Vector<int> values = [];
 	try {
 		fill(values);
-		mayThrow(values.len);
+		mayThrow(values.length);
 	} catch (string error) {
 		return -1;
 	}
-	return values.len;
+	return values.length;
 }
 """,
-    "UseGrow.btrc": """import Library.Vector;
+    "UseGrow.btrc": """import Library.Core.Collections.Vector;
 
 import ./Lib.btrc;
 
@@ -1956,11 +1971,11 @@ int useGrow() {
 	Vector<int> values = [];
 	try {
 		grow(values);
-		mayThrow(values.len);
+		mayThrow(values.length);
 	} catch (string error) {
 		return -1;
 	}
-	return values.len;
+	return values.length;
 }
 """,
     "Main.btrc": """import ./UseFill.btrc;
@@ -2036,7 +2051,7 @@ def test_an_effect_changing_edit_matches_a_clean_build(compiler: str, tmp_path, 
             "void fill(Vector<int> values) { values.push(1); }",
             # No longer writing through its argument, and reaching nothing new:
             # the program facts every key digests stay the same.
-            "void fill(Vector<int> values) { mayThrow(values.len); }",
+            "void fill(Vector<int> values) { mayThrow(values.length); }",
         )
     )
     incremental, lowered = build(tmp_path / "incremental", cache, monkeypatch)
@@ -2291,7 +2306,13 @@ def test_strict_stdlib_validation_has_separate_module_units(tmp_path, monkeypatc
     assert not strict.module_units_reused
     repeated, repeated_units = workspace.build("CatalogMain.btrc", tmp_path / "repeat", monkeypatch, stdlib_strict=True)
     assert repeated.module_units_reused and not repeated.module_units_lowered
-    assert normal_units == strict_units == repeated_units
+    assert strict_units == repeated_units
+    assert set(normal_units) <= set(strict_units)
+    for group in ("Catalog-", "CatalogMain-", "Gallery-", "Shapes-"):
+        normal_key = next(name for name in normal_units if name.startswith(f"unit-{group}"))
+        strict_key = next(name for name in strict_units if name.startswith(f"unit-{group}"))
+        assert normal_units[normal_key] == strict_units[strict_key]
+    assert workspace.run(normal, tmp_path / "normal") == workspace.run(strict, tmp_path / "strict")
 
 
 def test_selfhost_strict_stdlib_validation_has_separate_records(tmp_path, immutable_btrcc):
@@ -2304,15 +2325,20 @@ def test_selfhost_strict_stdlib_validation_has_separate_records(tmp_path, immuta
     strict, strict_units, _, strict_log = _btrcc_build_logged(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "strict", stdlib_strict=True
     )
-    assert normal == strict == {"lowered": 6, "reused": 0}
+    assert normal == strict == {"lowered": 17, "reused": 0}
     assert _validation_records(strict_log) == _validation_records(normal_log)
     assert _validation_records(strict_log)["replayed"] == 0
     repeated, repeated_units, _, repeated_log = _btrcc_build_logged(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "repeat", stdlib_strict=True
     )
-    assert repeated == {"lowered": 0, "reused": 6}
+    assert repeated == {"lowered": 0, "reused": 17}
     assert _validation_records(repeated_log)["replayed"] > 0
-    assert normal_units == strict_units == repeated_units
+    assert strict_units == repeated_units
+    assert set(normal_units) <= set(strict_units)
+    for group in ("Catalog-", "CatalogMain-", "Gallery-", "Shapes-"):
+        normal_key = next(name for name in normal_units if name.startswith(f"program.unit-{group}"))
+        strict_key = next(name for name in strict_units if name.startswith(f"program.unit-{group}"))
+        assert normal_units[normal_key] == strict_units[strict_key]
 
 
 def _compile_and_run_module_frontends(source, tmp_path, immutable_btrcc, expected_stdout):
@@ -2878,7 +2904,7 @@ def test_ordered_const_handle_slots_preserve_mutable_pointees(tmp_path, immutabl
             "Vector",
             "Vector<string>",
             '["first", "second"]',
-            'values.len == 2 && values.get(0) == "first" && values.get(1) == "second"',
+            'values.length == 2 && values.get(0) == "first" && values.get(1) == "second"',
         ),
         (
             "Map",
@@ -2902,7 +2928,7 @@ def test_collection_construction_cleanup_matches_frontends(
     call = "factory.makeValues()" if method else "makeValues()"
     (source / "Main.btrc").write_text(
         f"""
-        import Library.{kind};
+        import Library.Core.Collections.{kind};
         {declaration}
         int main() {{
             {setup}
@@ -2951,7 +2977,7 @@ def test_collection_construction_cleanup_survives_try_reentry(
     (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "collectionReentry"\n')
     (source / "Main.btrc").write_text(
         f"""
-        import Library.{kind};
+        import Library.Core.Collections.{kind};
         int alive = 0;
         class Item {{
             public Item() {{ alive++; }}
@@ -2966,7 +2992,7 @@ def test_collection_construction_cleanup_survives_try_reentry(
             for (int iteration = 0; iteration < 3; iteration++) {{
                 try {{
                     {collection} values = {literal};
-                    assert(values.len == 2 && alive == 2);
+                    assert(values.length == 2 && alive == 2);
                 }} catch (string error) {{
                     assert(error == "expected");
                     caught++;
@@ -3530,13 +3556,13 @@ def test_reference_generic_demand_tracks_cached_caller_edits(tmp_path, monkeypat
     (workspace.modules / "Main.btrc").write_text(
         'import ./Operations.btrc;\nint main() { assert(probe() == 41); print("PASS"); return 0; }\n'
     )
-    body = """import Library.Map;
-import Library.Vector;
+    body = """import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
 int probe() {
     try {
         Map<int, int> values = {7: 41, 9: 43};
         Vector<int>? spare = /* demand */;
-        assert(spare == null || spare.len == 0);
+        assert(spare == null || spare.length == 0);
         return values.get(7);
     } catch (string message) { assert(false); }
     return 0;
@@ -3548,12 +3574,12 @@ int probe() {
     observed = []
     expected_states = []
     for phase, demand, expected in (
-        ("cold", False, {"lowered": 5, "reused": 0}),
-        ("warm", False, {"lowered": 0, "reused": 5}),
-        ("add", True, {"lowered": 2, "reused": 3}),
-        ("added-warm", True, {"lowered": 0, "reused": 5}),
-        ("remove", False, {"lowered": 1, "reused": 4}),
-        ("removed-warm", False, {"lowered": 0, "reused": 5}),
+        ("cold", False, {"lowered": 15, "reused": 0}),
+        ("warm", False, {"lowered": 0, "reused": 15}),
+        ("add", True, {"lowered": 2, "reused": 13}),
+        ("added-warm", True, {"lowered": 0, "reused": 15}),
+        ("remove", False, {"lowered": 1, "reused": 14}),
+        ("removed-warm", False, {"lowered": 0, "reused": 15}),
     ):
         constructor = "new Vector<int>()" if demand else "null"
         (workspace.modules / "Operations.btrc").write_text(body.replace("/* demand */", constructor))
@@ -3629,7 +3655,7 @@ int probe() {
                 **{f"program.{name}.c": text for name, text in zip(clean.unit_names, clean.c_units, strict=True)},
             }
             assert fresh == generated, phase
-            assert len(clean.module_units_lowered) == 5 and not clean.module_units_reused
+            assert len(clean.module_units_lowered) == 15 and not clean.module_units_reused
         previous = generated
 
     assert observed == expected_states
@@ -3641,12 +3667,12 @@ def test_generic_method_sharing_a_field_name_matches_frontends(tmp_path, immutab
     source = tmp_path / "source"
     source.mkdir()
     expected = "name" if member == "keys" else "value"
-    (source / "Main.btrc").write_text(f"""import Library.Map;
-import Library.Vector;
+    (source / "Main.btrc").write_text(f"""import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
 int main() {{
     Map<string, string> aliases = {{"name": "value"}};
     var names = aliases.{member}();
-    assert(names.len == 1 && names.get(0) == "{expected}");
+    assert(names.length == 1 && names.get(0) == "{expected}");
     print("PASS");
     return 0;
 }}
@@ -3661,8 +3687,8 @@ int main() {{
 def test_contextual_nested_literals_retain_insertions_and_conversions(tmp_path, immutable_btrcc, module_units):
     source = tmp_path / "source"
     source.mkdir()
-    (source / "Main.btrc").write_text("""import Library.Map;
-import Library.Vector;
+    (source / "Main.btrc").write_text("""import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
 class Token<T> {
  public T value;
  public Token(T value) { self.value = value; }
@@ -3679,7 +3705,7 @@ class Factory<T> {
 }
 Nested returned() { return [[], [new Token<int>(2)]]; }
 void accept(Nested values = [[], [new Token<int>(3)]]) {
- assert(values.len == 2 && values.get(0).len == 0 && values.get(1).get(0) == "token");
+ assert(values.length == 2 && values.get(0).length == 0 && values.get(1).get(0) == "token");
 }
 int main() {
  Nested values = [[], [new Token<int>(4)]];
@@ -3986,13 +4012,13 @@ def test_selfhost_generic_summaries_survive_demand_pruning(tmp_path, immutable_b
     (workspace.modules / "Main.btrc").write_text(
         'import ./Operations.btrc;\nint main() { assert(probe() == 41); print("PASS"); return 0; }\n'
     )
-    body = """import Library.Map;
-import Library.Vector;
+    body = """import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
 int probe() {
     try {
         Map<int, int> values = {7: 41, 9: 43};
         Vector<int>? spare = /* demand */;
-        assert(spare == null || spare.len == 0);
+        assert(spare == null || spare.length == 0);
         return values.get(7);
     } catch (string message) { assert(false); }
     return 0;
@@ -4001,12 +4027,12 @@ int probe() {
     previous = None
     baseline = None
     for phase, demand, expected in (
-        ("cold", False, {"lowered": 5, "reused": 0}),
-        ("warm", False, {"lowered": 0, "reused": 5}),
-        ("add", True, {"lowered": 2, "reused": 3}),
-        ("added-warm", True, {"lowered": 0, "reused": 5}),
-        ("remove", False, {"lowered": 1, "reused": 4}),
-        ("removed-warm", False, {"lowered": 0, "reused": 5}),
+        ("cold", False, {"lowered": 15, "reused": 0}),
+        ("warm", False, {"lowered": 0, "reused": 15}),
+        ("add", True, {"lowered": 2, "reused": 13}),
+        ("added-warm", True, {"lowered": 0, "reused": 15}),
+        ("remove", False, {"lowered": 1, "reused": 14}),
+        ("removed-warm", False, {"lowered": 0, "reused": 15}),
     ):
         constructor = "new Vector<int>()" if demand else "null"
         (workspace.modules / "Operations.btrc").write_text(body.replace("/* demand */", constructor))
@@ -4173,7 +4199,7 @@ def test_native_release_slots_have_no_arc_edges(tmp_path, native_project, immuta
     )
     source.write_text(
         "import ./Foundation.btrc;\n"
-        + ("import Library.Vector;\n" if storage == "vector" else "")
+        + ("import Library.Core.Collections.Vector;\n" if storage == "vector" else "")
         + declaration
         + "int main() {\nfor (int index = 0; index < 4; index++) {\n"
         + "var owner = WidgetCreate(41); assert(owner != null);\n"
@@ -4855,7 +4881,7 @@ def test_realtime_native_declarations_match_frontends(
         "import ./Foundation.btrc;\nimport ./"
         + header_name
         + ".btrc;\n"
-        + """import Library.Callback;
+        + """import Library.Interop.Callback;
 class Renderer implements IRender {
     public @realtime int invoke(RenderInvocation invocation, unsigned int frames, float* samples) {
         return invocation.input(frames, samples);
@@ -4957,7 +4983,7 @@ def test_collection_literal_operand_lifetimes(tmp_path, immutable_btrcc, module_
     leaves = ["new Box(1)", "fail()"] if operation == "throwing-leaf" else ["holder.value", "replace(holder)"]
     literal = f"[{', '.join(leaves)}]" if kind != "Map" else f"{{0: {leaves[0]}, 1: {leaves[1]}}}"
     declarations = f"""
-import Library.{kind};
+import Library.Core.Collections.{kind};
 int alive = 0;
 int evaluations = 0;
 class Box {{
@@ -4986,7 +5012,7 @@ void exercise() {{
 void exercise() {{
     Holder holder = new Holder();
     {collection} values = {literal};
-    assert(values.len == 2 && values.get(0).value == 1 && values.get(1).value == 2);
+    assert(values.length == 2 && values.get(0).value == 1 && values.get(1).value == 2);
     assert(alive == 2);
 }}
 """
@@ -5220,7 +5246,7 @@ int main() {
 def test_collection_release_boundaries_preserve_reentrant_throwing_destructors(tmp_path, immutable_btrcc, module_units):
     source = tmp_path / "src"
     source.mkdir()
-    (source / "Main.btrc").write_text("""import Library.Vector;
+    (source / "Main.btrc").write_text("""import Library.Core.Collections.Vector;
 int phase = 0;
 int destroyed = 0;
 int expectedLength = 0;
@@ -5236,7 +5262,7 @@ class ReleaseNode {
         destroyed++;
         if (phase == 1 && self.id < 10) {
             Vector<ReleaseNode> values = current();
-            assert(values.len == expectedLength + (reentered ? 1 : 0));
+            assert(values.length == expectedLength + (reentered ? 1 : 0));
             if (expectedLength > 0) { assert(values.get(0).id == expectedFirst); }
             if (!reentered) {
                 reentered = true;
@@ -5279,11 +5305,11 @@ void exercise(int operation, bool cyclic, bool throwing) {
     assert(caught == throwing);
     assert(reentered && !shouldThrow);
     assert(destroyed == (operation < 2 ? 3 : 1));
-    assert(values.len == expectedLength + 1);
-    assert(values.get(values.len - 1).id == 99);
+    assert(values.length == expectedLength + 1);
+    assert(values.get(values.length - 1).id == 99);
     phase = 0;
     values.free();
-    assert(values.len == 0);
+    assert(values.length == 0);
     assert(destroyed == (operation == 3 ? 5 : 4));
 }
 void exercisePop(bool cyclic) {
@@ -5293,7 +5319,7 @@ void exercisePop(bool cyclic) {
     destroyed = 0;
     populate(values, cyclic);
     ReleaseNode result = values.pop();
-    assert(result.id == 2 && values.len == 2 && destroyed == 0);
+    assert(result.id == 2 && values.length == 2 && destroyed == 0);
     release result;
     assert(destroyed == 1);
     values.free();
@@ -5329,6 +5355,7 @@ def test_collection_return_owner_survives_throwing_epilogue(tmp_path, immutable_
     mutates = not operation.startswith("no-mutation")
     custom = operation == "return-from-try" or not mutates
     collection = "List" if operation.startswith("list-") else "Vector"
+    len_attr = "len" if custom else "length"
     declaration = (
         """
 class Vector<T> {
@@ -5370,7 +5397,7 @@ class Vector<T> {
     }.get(operation, "pop")
     first, second = (2, 1) if operation == "list-front" else (1, 2)
     program = (
-        ("" if custom else f"import Library.{collection};\n")
+        ("" if custom else f"import Library.Core.Collections.{collection};\n")
         + """
 #include <assert.h>
 #include <stdlib.h>
@@ -5410,10 +5437,10 @@ int main() {{
         assert(error == "pending cycle");
         callerCaught = true;
     }}
-    assert(callerCaught && methodCaught == 0 && values.len == {1 if mutates else 2});
+    assert(callerCaught && methodCaught == 0 && values.{len_attr} == {1 if mutates else 2});
     assert(destroyedFirst == 0 && destroyedPopped == {1 if mutates else 0} && destroyedBomb == 1);
     values.free();
-    assert(values.len == 0 && destroyedFirst == 1 && destroyedPopped == 1 && destroyedBomb == 1);
+    assert(values.{len_attr} == 0 && destroyedFirst == 1 && destroyedPopped == 1 && destroyedBomb == 1);
     print("PASS");
     return 0;
 }}

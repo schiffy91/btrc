@@ -225,7 +225,7 @@ def test_loop_and_catch_variables_are_scoped(tmp_path):
     write(tmp_path / "b.btrc", "class Item {}\n")
     write(
         tmp_path / "a.btrc",
-        "import Library.Vector;\n"
+        "import Library.Core.Collections.Vector;\n"
         "int scan(Vector<int> xs) {\n"
         "    int total = 0;\n"
         "    for Item in xs { total += Item; }\n"  # loop var shadows class
@@ -358,11 +358,11 @@ def test_authenticated_stdlib_hosted_reference_ignores_user_shadow(tmp_path):
     entry = tmp_path / "Main.btrc"
     write(
         entry,
-        "import Library.Bytes;\n"
+        "import Library.Core.Bytes;\n"
         "void* memcpy(void* destination, const void* source, size_t count) {\n"
         "    (void)source; (void)count; return destination;\n"
         "}\n"
-        "int main() { Bytes bytes = Bytes(); return bytes.length(); }\n",
+        "int main() { Bytes bytes = Bytes(); return bytes.length; }\n",
     )
     resolved = _RESOLVER.resolve(
         entry.read_text(),

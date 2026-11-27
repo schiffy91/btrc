@@ -15,11 +15,11 @@ from src.compiler.python.application.results import CompilerOptions
 from tests.harness.c_toolchains import HOST_C_COMPILERS
 
 PROCESS_SUITE_SOURCE = """
-import Library.Bytes;
-import Library.Process;
-import Library.Strings;
+import Library.Core.Bytes;
+import Library.System.Process;
+import Library.Core.Text.Strings;
 import Library.Testing;
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 int main(Vector<string> args) {
 \tExpect.intEq((long long)args.length, 1LL, "expected python executable path");

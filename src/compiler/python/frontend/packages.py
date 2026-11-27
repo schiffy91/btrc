@@ -1127,7 +1127,6 @@ class NativeLinkPlan:
         if not selected.declarations and not selected.bindings:
             return self
         known = {package.name: package for package in packages}
-        existing_names = set()
         for existing in self.packages:
             if not existing.name.startswith(self.STDLIB_PACKAGE_PREFIX):
                 continue
@@ -1137,16 +1136,38 @@ class NativeLinkPlan:
                 and self._source_identity(existing.root) == self._source_identity(package.root)
                 and existing.manifest_hash == package.manifest_hash
             ):
-                existing_names.add(existing.name)
                 continue
             raise IncludeResolutionError(
                 f"package identity {existing.name!r} is reserved for compiler-owned stdlib runtimes"
             )
+        selected_names = {package.name for package in selected.packages}
+        existing_stdlib = {
+            package.name: package for package in self.packages if package.name.startswith(self.STDLIB_PACKAGE_PREFIX)
+        }
+        preserved_packages = tuple(
+            package for package in self.packages if not package.name.startswith(self.STDLIB_PACKAGE_PREFIX)
+        )
+        stdlib_packages = tuple(
+            package
+            for package in selected.packages
+            if package.name in selected_names or package.name in existing_stdlib
+        ) + tuple(package for name, package in existing_stdlib.items() if name not in selected_names)
+        preserved_declarations = tuple(
+            declaration
+            for declaration in self.declarations
+            if not declaration.package.startswith(self.STDLIB_PACKAGE_PREFIX)
+        )
+        stdlib_declarations = tuple(
+            declaration for declaration in selected.declarations if declaration.package in selected_names
+        ) + tuple(
+            declaration
+            for declaration in self.declarations
+            if declaration.package in existing_stdlib and declaration.package not in selected_names
+        )
         return NativeLinkPlan(
             self.target,
-            self.packages + tuple(package for package in selected.packages if package.name not in existing_names),
-            self.declarations
-            + tuple(declaration for declaration in selected.declarations if declaration.package not in existing_names),
+            preserved_packages + stdlib_packages,
+            preserved_declarations + stdlib_declarations,
             self.generated_units,
         )
 

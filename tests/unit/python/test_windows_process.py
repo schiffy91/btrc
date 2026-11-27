@@ -31,9 +31,9 @@ from src.compiler.python.abi.generated import TARGET_ROWS
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.runtime.generated import RUNTIME_HELPER_ROWS
-from src.runtime.link_plan.native_plan import RuntimeObjects, TargetToolchain
+from src.runtime.link_plan.native_plan import NativePlanError, RuntimeObjects, TargetToolchain
 from tests.harness.process_limits import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.target_runner import FRONTENDS, TargetBundle, TargetCorpusRunner
+from tests.harness.target_runner import FRONTENDS, TargetBundle, TargetCorpusRunner, TargetEnvironment, TargetRows
 
 REPO = Path(__file__).resolve().parents[3]
 FIXTURE = REPO / "tests" / "native" / "process_windows" / "ProcessWindows.btrc"
@@ -44,19 +44,21 @@ TARGETS = {"windows-x64": "windows-x86_64", "windows-arm64": "windows-aarch64"}
 STRICT = ["-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-O2"]
 PASS_LINE = "process-windows PASS checks="
 
-RUN = """import Library.Process;
+RUN = """import Library.System.Process;
 
 int main() {
 	ExecResult result = ChildProcess.run("tool", ["x"]);
 	return result.code;
 }
 """
-RELAXED = """int main() {
+RELAXED = """import Library.System.Process;
+
+int main() {
 	ExecResult result = ChildProcess.run("tool", ["x"]);
 	return result.code;
 }
 """
-RENDER = """import Library.Process;
+RENDER = """import Library.System.Process;
 
 int main() {
 	print(Command("tool").arg("a b").render());
@@ -118,26 +120,38 @@ int main() {
 """
 
 
+def _target_environment(label: str, work: Path):
+    row = ROWS[label]
+    try:
+        toolchain = TargetToolchain(row)
+        if not TargetRows.is_host(row):
+            toolchain.sysroot()
+    except NativePlanError as error:
+        pytest.skip(f"requires target toolchain/sysroot for {label}: {error}")
+    return TargetEnvironment(row, toolchain, work / f"env-{label}").applied()
+
+
 def transpile(frontend: str, source: Path, label: str, request, *, relaxed: bool = False) -> str:
-    if frontend == "reference":
-        result = Compiler().compile(
-            source.read_text(encoding="utf-8"),
-            str(source),
-            CompilerOptions(use_cache=False, use_ast_cache=False, target=label, strict_imports=not relaxed),
+    btrcc = None if frontend == "reference" else request.getfixturevalue("immutable_btrcc")
+    with _target_environment(label, source.parent):
+        if frontend == "reference":
+            result = Compiler().compile(
+                source.read_text(encoding="utf-8"),
+                str(source),
+                CompilerOptions(use_cache=False, use_ast_cache=False, target=label, strict_imports=not relaxed),
+            )
+            assert result.c_source is not None, (result.failure, result.diagnostics)
+            return result.c_source
+        completed = subprocess.run(
+            [str(btrcc), "--no-cache", *(["--relaxed-imports"] if relaxed else []), "--target", label, str(source)],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=TRANSPILE_TIMEOUT,
+            check=False,
         )
-        assert result.c_source is not None, (result.failure, result.diagnostics)
-        return result.c_source
-    btrcc = request.getfixturevalue("immutable_btrcc")
-    completed = subprocess.run(
-        [str(btrcc), "--no-cache", *(["--relaxed-imports"] if relaxed else []), "--target", label, str(source)],
-        cwd=REPO,
-        capture_output=True,
-        text=True,
-        timeout=TRANSPILE_TIMEOUT,
-        check=False,
-    )
-    assert completed.returncode == 0, completed.stderr
-    return completed.stdout
+        assert completed.returncode == 0, completed.stderr
+        return completed.stdout
 
 
 def write(tmp_path: Path, name: str, text: str) -> Path:
@@ -227,7 +241,7 @@ def build(c_source: str, label: str, executable: Path, work: Path) -> None:
 def test_supervisor_seam_emits_sdk_free_declarations_and_links(frontend, label, request, tmp_path):
     c_source = transpile(frontend, write(tmp_path, "SupervisorSeam.btrc", SUPERVISOR), label, request)
     assert [row.source for row in RuntimeObjects.selected([c_source])] == ["windows_os.c"]
-    for row in RuntimeManifest.load(RUNTIME / "manifest.toml").helpers:
+    for row in RuntimeManifest.load(REPO / "src/runtime/core/manifest.toml").helpers:
         if row.name.startswith("__btrc_windows_supervisor_") and row.asset == "windows_os.h":
             assert row.source.strip() in c_source, row.name
     assert "#include <windows.h>" not in c_source
@@ -239,7 +253,7 @@ def test_supervisor_seam_emits_sdk_free_declarations_and_links(frontend, label, 
 def test_daemon_file_seam_emits_sdk_free_declarations_and_links(frontend, label, request, tmp_path):
     c_source = transpile(frontend, write(tmp_path, "DaemonFileSeam.btrc", DAEMON_FILES), label, request)
     assert [row.source for row in RuntimeObjects.selected([c_source])] == ["windows_os.c"]
-    for row in RuntimeManifest.load(RUNTIME / "manifest.toml").helpers:
+    for row in RuntimeManifest.load(REPO / "src/runtime/core/manifest.toml").helpers:
         if row.name.startswith("__btrc_windows_daemon_") and row.asset == "windows_os.h":
             assert row.source.strip() in c_source, row.name
     assert "#include <windows.h>" not in c_source

@@ -3019,7 +3019,8 @@ class ExpressionLowerer:
             keep_nodes = [node.right] if self.operator_rhs_keep(left_type, node.op, right_type) else []
             pin_nodes = (
                 [node.left]
-                if self.overloaded_binary_method(left_type, node.op) is not None and self._values.is_managed(left_type)
+                if self.overloaded_binary_method(left_type, node.op, right_type) is not None
+                and self._values.is_managed(left_type)
                 else []
             )
             sequenced = self._sequence_operands(
@@ -3119,7 +3120,7 @@ class ExpressionLowerer:
         """Lower one class operation from already-resolved operand types."""
         left_type = self._types.canonical_type(left_type)
         right_type = self._types.canonical_type(right_type)
-        method = self.overloaded_binary_method(left_type, op)
+        method = self.overloaded_binary_method(left_type, op, right_type)
         if method is None:
             return None
         if method.params:
@@ -3132,9 +3133,15 @@ class ExpressionLowerer:
         )
         return IRCall(callee=f"{class_name}_{ExpressionLowerer._operator_method_name(op)}", args=[left, right])
 
-    def overloaded_binary_method(self, left_type, op: str):
+    def overloaded_binary_method(self, left_type, op: str, right_type=None):
         """Return the source method implementing an overloaded binary operator."""
         left_type = self._types.canonical_type(left_type)
+        right_type = self._types.canonical_type(right_type) if right_type is not None else None
+        if op in {"==", "!="} and (
+            (left_type is not None and left_type.base == "null")
+            or (right_type is not None and right_type.base == "null")
+        ):
+            return None
         magic = ExpressionLowerer._operator_method_name(op)
         if not magic or not left_type:
             return None
@@ -3173,7 +3180,7 @@ class ExpressionLowerer:
         """Lower an overload whose RHS needs target-directed conversion."""
         left_type = self._session.type_of(node.left)
         right_type = self._session.type_of(node.right)
-        method = self.overloaded_binary_method(left_type, node.op)
+        method = self.overloaded_binary_method(left_type, node.op, right_type)
         expected = self.resolved_operator_param_type(left_type, method)
         if expected is None:
             return None

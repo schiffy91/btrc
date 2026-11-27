@@ -52,7 +52,7 @@ captured-handles = ["hWnd"]
 cancellation = "entry-barrier"
 """
 
-PROGRAM = """import Library.Callback;
+PROGRAM = """import Library.Interop.Callback;
 import ./Win32.btrc;
 #include <stdio.h>
 int destroyed = 0;

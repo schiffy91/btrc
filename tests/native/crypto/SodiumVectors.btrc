@@ -8,6 +8,7 @@ import Library.Crypto.Primitives.BLAKE2b;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.Ed25519;
 import Library.Crypto.Primitives.SecretStream;
+import Library.Crypto.Primitives.SecretStreamSession;
 import Library.Crypto.Primitives.SystemRandom;
 import Library.Crypto.Primitives.X25519;
 
@@ -162,7 +163,10 @@ class SodiumVectors {
 		assert(receiving.beginPull(firstHeader, key));
 		for (int turn = 0; turn < 20; turn++) {
 			Bytes? sealed = sending.sealBytes(text);
-			assert(sealed != null);
+			if (sealed == null) {
+				assert(false);
+				return;
+			}
 			Bytes? opened = receiving.openBytes(sealed);
 			assert(opened != null && opened == text);
 		}

@@ -301,7 +301,7 @@ def test_macos_ui2_scoped_worker_signal(
 @pytest.mark.parametrize("module", ["MacOSViewInput", "MacOSComposedCapture"])
 def test_macos_ui2_provider_native_bindings(native_project, native_compile, gui_provider_root, module):
     source, _sdk, _triple = native_project
-    source.write_text(f"import Library.GUI.MacOS.{module};\nint main() {{ return 0; }}\n")
+    source.write_text(f"import Library.UI.Native.MacOS.{module};\nint main() {{ return 0; }}\n")
     result = native_compile(source, data_root=gui_provider_root)
     assert result.successful, str(result.failure) + str(result.diagnostics)
 

@@ -144,9 +144,9 @@ class ChaCha20Poly1305 {
 		if (plaintext == null || associated == null || nonce == null || key == null || nonce.length != 12 || key.length != 32) { return null; }
 		int length = plaintext.length;
 		int aadLen = associated.length;
-		if (length > 16384 || aadLen > 256) { return null; }
-		unsigned char plainBuf[16384];
-		unsigned char cipherBuf[16400];
+		if (length > 16624 || aadLen > 256) { return null; }
+		unsigned char plainBuf[16624];
+		unsigned char cipherBuf[16640];
 		unsigned char aadBuf[256];
 		unsigned char nonceBuf[12];
 		unsigned char keyBuf[32];
@@ -166,10 +166,10 @@ class ChaCha20Poly1305 {
 		if (ciphertextAndTag == null || associated == null || nonce == null || key == null || nonce.length != 12 || key.length != 32) { return null; }
 		int total = ciphertextAndTag.length;
 		int aadLen = associated.length;
-		if (total < 16 || total > 16400 || aadLen > 256) { return null; }
+		if (total < 16 || total > 16640 || aadLen > 256) { return null; }
 		int length = total - 16;
-		unsigned char cipherBuf[16400];
-		unsigned char plainBuf[16384];
+		unsigned char cipherBuf[16640];
+		unsigned char plainBuf[16624];
 		unsigned char aadBuf[256];
 		unsigned char nonceBuf[12];
 		unsigned char keyBuf[32];

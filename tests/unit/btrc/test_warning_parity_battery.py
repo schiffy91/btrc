@@ -28,7 +28,7 @@ STORE = re.compile(r"^Possibly-null value stored in non-nullable (.+) of type '(
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="requires the POSIX self-host driver")
 
-PRELUDE = """import Library.Vector;
+PRELUDE = """import Library.Core.Collections.Vector;
 
 class Box {
     public int value;

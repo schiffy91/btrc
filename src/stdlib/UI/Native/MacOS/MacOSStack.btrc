@@ -226,5 +226,8 @@ class MacOSStack implements IStack, IMacOSView {
 		return state;
 	}
 
-	public void __del__() { if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native stack destroyed before subtree cleanup completed"; } }
+	public void __del__() {
+		if (!NSThread.isMainThread()) { return; }
+		if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native stack destroyed before subtree cleanup completed"; }
+	}
 }

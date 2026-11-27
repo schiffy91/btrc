@@ -76,7 +76,7 @@ size = "size"
 """
 
 PROGRAM = """import ./Foundation.btrc;
-import Library.OwnedBuffer;
+import Library.Media.Realtime.OwnedBuffer;
 static int destroyed = 0;
 class MemorySource implements IReaderSource {
     private OwnedBuffer<unsigned char> _bytes;

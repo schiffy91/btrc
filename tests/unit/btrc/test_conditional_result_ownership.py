@@ -144,7 +144,7 @@ def _empty_collection_source(generic: bool) -> str:
     receiver_type = "T" if generic else "Holder"
     arguments = "<Holder>" if generic else ""
     return f"""
-import Library.Vector;
+import Library.Core.Collections.Vector;
 extern void arc_test_allocation_checkpoint();
 extern long arc_test_allocation_delta();
 class Holder {{

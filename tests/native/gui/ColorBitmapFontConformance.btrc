@@ -6,7 +6,7 @@ import Library.UI.Fonts.IFontFace;
  * 2x2 RGBA PNG in CBDT image format 17, mapped to U+0049 at 16 ppem. */
 int main(int argc, char** argv) {
 	if (argc != 2) { return 2; }
-	var font = FreeType.load(argv[1], 16);
+	var font = Fonts.load(argv[1], 16);
 	if (font.metrics().ascenderFixed() != 768LL || font.metrics().heightFixed() != 1024LL) { return 3; }
 	var before = font.glyph(0, true);
 	if (before == null || before.advanceFixed() != 512LL || before.numGrays() != 0 || before.pixelMode() != FONT_PIXEL_MONO) { return 4; }

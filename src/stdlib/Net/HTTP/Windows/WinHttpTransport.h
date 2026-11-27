@@ -21,5 +21,5 @@
  * each ended by CRLF. Returns the response's status with `*body` (released
  * with btrcWinHttpRelease) holding `*bodyLength` bytes, or 0 with `*failure`
  * one of the reasons above. */
-int btrcWinHttpRequest(char* method, char* url, char* headers, char* requestBody, int requestLength, int timeoutMilliseconds, int maxResponseBytes, char** body, int* bodyLength, int* failure);
+int btrcWinHttpRequest(const char* method, const char* url, const char* headers, const char* requestBody, int requestLength, int timeoutMilliseconds, int maxResponseBytes, char** body, int* bodyLength, int* failure);
 void btrcWinHttpRelease(char* body);

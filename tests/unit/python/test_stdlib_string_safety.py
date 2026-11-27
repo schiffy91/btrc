@@ -13,9 +13,9 @@ from src.compiler.python.ir.lowering.lowerer import IRLowerer
 from tests.harness.c_toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 
 STRING_SOURCE = r"""
-import Library.Console;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.Core.Text.Strings;
+import Library.Core.Collections.Vector;
 #include <assert.h>
 #include <string.h>
 

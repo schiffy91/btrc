@@ -395,7 +395,7 @@ def test_runtime_interface_directory_is_sparse_and_calls_do_not_allocate(tmp_pat
         }
     """,
         """
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
         int destroyed = 0;
         interface IView { int value(); }
         class Button implements IView {

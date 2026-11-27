@@ -133,7 +133,7 @@ int main() {
 
 	/* Rejection retains no stdlib envelope or managed work reference. */
 	BackgroundJobSubmit rejected = submitProbe(executor, firstGeneration, 9, JOB_PROBE_COMPLETE);
-	assert(rejected.kind == BACKGROUND_JOB_QUEUE_FULL);
+	assert(rejected.kind == BACKGROUND_JOB_SUBMIT_QUEUE_FULL);
 	assert(rejected.ticket == null);
 	assert(job_probe_disposals(9) == 1);
 
@@ -250,7 +250,7 @@ int main() {
 	BackgroundJobsClose emptyClose = executor.close(BACKGROUND_JOBS_DRAIN);
 	assert(emptyClose.kind == BACKGROUND_JOBS_CLOSED);
 	assert(emptyClose.disposed == 0);
-	assert(executor.close().kind == BACKGROUND_JOBS_ALREADY_CLOSED);
+	assert(executor.close().kind == BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED);
 
 	BackgroundJobExecutor unclaimed = openExecutor(1, 1);
 	BackgroundJobSubmit unclaimedJob = submitProbe(unclaimed, BackgroundJobGeneration(4ULL), 8, JOB_PROBE_COMPLETE);
@@ -361,7 +361,7 @@ int main() {
 	while (claimedJobs < 256) {
 		while (submitted < 256) {
 			BackgroundJobSubmit outcome = submitProbe(awaiting, awaitGeneration, 30, JOB_PROBE_COMPLETE);
-			if (outcome.kind == BACKGROUND_JOB_QUEUE_FULL) { fullRejections++; break; }
+			if (outcome.kind == BACKGROUND_JOB_SUBMIT_QUEUE_FULL) { fullRejections++; break; }
 			assert(outcome.kind == BACKGROUND_JOB_SUBMITTED);
 			submitted++;
 		}

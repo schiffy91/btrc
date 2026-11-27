@@ -434,7 +434,7 @@ void btrcJSSEClose(void *connection) {
     if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
 }
 
-int btrcJSSEConnect(char *endpoint, int port, char *identity, int tlsPort, char *proxySelectionUrl, char *bundle, char *directories, long long deadline, void **connection, int *systemTunnel) {
+int btrcJSSEConnect(const char *endpoint, int port, const char *identity, int tlsPort, const char *proxySelectionUrl, const char *bundle, const char *directories, long long deadline, void **connection, int *systemTunnel) {
     *connection = NULL;
     *systemTunnel = 0;
     if (!endpoint || !identity || !proxySelectionUrl || !bundle || !directories || deadline <= 0 || port < 1 || port > 65535 || tlsPort < 1 || tlsPort > 65535) return ERROR;

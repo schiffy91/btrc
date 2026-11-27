@@ -96,8 +96,8 @@ def test_native_class_index_preserves_lookup_and_replacement(
     semantic_btrcc: Path, tmp_path: Path, frontend: str
 ) -> None:
     source = f'''
-import Library.Timer;
-import Library.Vector;
+import Library.Core.Time.Timer;
+import Library.Core.Collections.Vector;
 import "{SELFHOST / "analyzer/Models.btrc"}";
 import "{SELFHOST / "frontend/Models.btrc"}";
 import "{SELFHOST / "generated/ast/Node.btrc"}";
@@ -172,7 +172,7 @@ int main() {{
 }}
 '''
     if frontend == "reference":
-        result, generated = compile_reference_source(tmp_path, source)
+        result, generated = compile_reference_source(tmp_path, source, no_stdlib=False)
     else:
         result, generated = compile_source(semantic_btrcc, tmp_path, source, no_stdlib=False)
     assert result.returncode == 0, result.stderr

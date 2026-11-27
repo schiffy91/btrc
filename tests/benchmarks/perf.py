@@ -65,6 +65,7 @@ from tests.benchmarks.budget_bench import (
     StandInWorkspace,
     State,
 )
+from tests.harness.process_limits import TOOL_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[2]
 PHASES = ("analyze", "lower", "optimize", "emit")
@@ -129,6 +130,7 @@ class Measurement:
             capture_output=True,
             text=True,
             check=True,
+            timeout=ZIG_CROSS_COMPILE_TIMEOUT,
         )
         return cls.from_usage(json.loads(completed.stdout), sys.platform)
 
@@ -445,7 +447,9 @@ class Perf:
     @classmethod
     def repository(cls, directory: Path) -> dict[str, object]:
         def git(*args):
-            result = subprocess.run(["git", "-C", str(directory), *args], capture_output=True, text=True)
+            result = subprocess.run(
+                ["git", "-C", str(directory), *args], capture_output=True, text=True, timeout=TOOL_TIMEOUT
+            )
             return result.stdout.strip() if result.returncode == 0 else None
 
         root_text = git("rev-parse", "--show-toplevel")
@@ -471,7 +475,7 @@ class Perf:
         path = Path(resolved)
         identity = {"requested": tool, "path": str(path.resolve()), "sha256": cls.fingerprint(path)}
         if version:
-            result = subprocess.run([resolved, "--version"], capture_output=True, text=True)
+            result = subprocess.run([resolved, "--version"], capture_output=True, text=True, timeout=TOOL_TIMEOUT)
             identity["version"] = result.stdout.strip()
             identity["version_returncode"] = result.returncode
         return identity

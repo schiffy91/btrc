@@ -50,7 +50,7 @@ static void ConfigureSnapshot(SnapshotOwner owner, int mode) {
     if (mode == 2 || mode == 3) { plane->data = NULL; plane->pitch = LLONG_MIN; }
 }
 """)
-    (source.parent / "Snapshot.btrc").write_text("import Library.Bytes;\n")
+    (source.parent / "Snapshot.btrc").write_text("import Library.Core.Bytes;\n")
     (root / "btrc.toml").write_text("""manifest-version = 1
 [package]
 name = "recordSnapshots"
@@ -90,7 +90,7 @@ pitch = "plane.pitch"
 def test_owned_snapshot_plane(snapshot_project, native_compile, sanitize):
     source = snapshot_project
     source.write_text("""import ./Snapshot.btrc;
-import Library.Bytes;
+import Library.Core.Bytes;
 #include <assert.h>
 int main() {
     for (int iteration = 0; iteration < 100; iteration++) {
@@ -102,19 +102,19 @@ int main() {
         assert(copySnapshot(owner, 7) == null);
         var first = copySnapshot(owner, 8);
         if (first == null) { throw "Cannot snapshot positive plane"; }
-        assert(first.value == 42 && first.pitch == 4LL && first.pixels.length() == 8);
+        assert(first.value == 42 && first.pitch == 4LL && first.pixels.length == 8);
         for (int i = 0; i < 8; i++) { assert(first.pixels.get(i) == i + 1); }
         ConfigureSnapshot(owner, 1);
         var second = copySnapshot(owner, 8);
         if (second == null) { throw "Cannot snapshot negative plane"; }
-        assert(second.pitch == -4LL && second.pixels.length() == 8);
+        assert(second.pitch == -4LL && second.pixels.length == 8);
         for (int i = 0; i < 8; i++) { assert(second.pixels.get(i) == i + 1); }
         for (int mode = 2; mode < 12; mode++) {
             ConfigureSnapshot(owner, mode);
             var checked = copySnapshot(owner, 2147483647);
             if (mode == 2 || mode == 3) {
                 if (checked == null) { throw "Empty snapshot must be owned"; }
-                assert(checked.pixels.length() == 0);
+                assert(checked.pixels.length == 0);
                 assert(copySnapshot(owner, 0) != null);
             } else { assert(checked == null); }
         }

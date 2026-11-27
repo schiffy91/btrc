@@ -351,12 +351,17 @@ class Bytes {
 	}
 
 	/* True when both buffers hold the same bytes (length + memcmp). */
-	public bool equals(Bytes other) {
-		if (other == null) { return false; }
+	public bool equals(Bytes? other) { return self.__eq__(other); }
+
+	public bool __eq__(Bytes? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
 		if (self.len != other.len) { return false; }
 		if (self.len == 0) { return true; }
 		return memcmp(self.data, other.data, (size_t)self.len) == 0;
 	}
+
+	public bool __ne__(Bytes? other) { return !self.__eq__(other); }
 
 	/* True when the complete byte sequence is valid UTF-8 and contains no
      * embedded NUL. This is the safe precondition for converting bounded

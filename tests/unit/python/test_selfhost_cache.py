@@ -56,8 +56,8 @@ def _checkout(root: Path) -> Path:
     for relative in (
         "src/compiler/python/main.py",
         "src/compiler/btrc/BtrccMain.btrc",
-        "src/stdlib/Vector.btrc",
-        "src/stdlib/GUI/Window.btrc",
+        "src/stdlib/Core/Collections/Vector.btrc",
+        "src/stdlib/UI/Native/IWindow.btrc",
         "src/stdlib/btrc.toml",
         "src/language/grammar.ebnf",
         "src/runtime/core/core.c",
@@ -73,7 +73,12 @@ def _checkout(root: Path) -> Path:
 class _Inputs:
     """What building the stand-in compiler reads from its checkout's stdlib."""
 
-    def __init__(self, repo: Path, modules=("Vector.btrc",), owners=(("Vector", ("Vector.btrc",)),)) -> None:
+    def __init__(
+        self,
+        repo: Path,
+        modules=("Core/Collections/Vector.btrc",),
+        owners=(("Vector", ("Core/Collections/Vector.btrc",)),),
+    ) -> None:
         self.repo, self.modules, self.owners = repo, modules, owners
 
     def files(self) -> tuple[Path, ...]:
@@ -238,14 +243,21 @@ def test_compiler_key_covers_only_the_stdlib_the_compiler_reads(tmp_path: Path) 
     built = _cache(cc, repo).driver(driver, selfhost_compiler=btrcc)
 
     # A module the compiler does not import: its compiler stays, while a driver, which may import it, is rebuilt.
-    (repo / "src/stdlib/GUI/Window.btrc").write_text("edited\n")
+    (repo / "src/stdlib/UI/Native/IWindow.btrc").write_text("edited\n")
     assert _cache(cc, repo).fingerprint() == compiler
     assert _cache(cc, repo).driver(driver, selfhost_compiler=btrcc) != built
     # The same module once the compiler imports it, and a symbol that changes hands.
-    assert _cache(cc, repo, modules=("Vector.btrc", "GUI/Window.btrc")).fingerprint() != compiler
-    assert _cache(cc, repo, owners=(("Vector", ("Vector.btrc", "List.btrc")),)).fingerprint() != compiler
+    assert (
+        _cache(cc, repo, modules=("Core/Collections/Vector.btrc", "UI/Native/IWindow.btrc")).fingerprint() != compiler
+    )
+    assert (
+        _cache(
+            cc, repo, owners=(("Vector", ("Core/Collections/Vector.btrc", "Core/Collections/List.btrc")),)
+        ).fingerprint()
+        != compiler
+    )
     # A module the compiler does import.
-    (repo / "src/stdlib/Vector.btrc").write_text("edited\n")
+    (repo / "src/stdlib/Core/Collections/Vector.btrc").write_text("edited\n")
     assert _cache(cc, repo).fingerprint() != compiler
 
 
@@ -261,17 +273,30 @@ def test_the_compiler_reads_a_small_part_of_this_trees_stdlib() -> None:
     files = {path.relative_to(stdlib).as_posix() for path in inputs.files()}
     modules = {name for name in files if name.endswith(".btrc")}
 
-    assert {"Vector.btrc", "Process.btrc", "FileSystem/FileSystem.btrc", "Digest/SHA256.btrc"} <= modules
+    assert {
+        "Core/Collections/Vector.btrc",
+        "System/Process/Process.btrc",
+        "System/FileSystem/FileSystem.btrc",
+        "Crypto/Hash/SHA256.btrc",
+    } <= modules
     assert 20 <= len(modules) < len(list(stdlib.rglob("*.btrc"))) // 4
     # Whole packages the compiler never imports contribute their manifest and nothing else.
-    for package in ("GUI", "UI", "Audio", "HTTP", "Tray", "App", "Bluetooth", "USB"):
+    for package in (
+        "UI/Native",
+        "UI/Canvas",
+        "Media/Audio",
+        "Net/HTTP",
+        "UI/Native/Tray",
+        "Hardware/Bluetooth",
+        "Hardware/USB",
+    ):
         allowed = {f"{package}/btrc.toml"}
-        if package == "UI":
-            allowed |= {"UI/Native/WebView/btrc.toml", "UI/Native/WebView/btrc.lock"}
+        if package == "UI/Native":
+            allowed |= {"UI/Native/Tray/btrc.toml", "UI/Native/WebView/btrc.toml", "UI/Native/WebView/btrc.lock"}
         assert {name for name in files if name.startswith(f"{package}/")} <= allowed, package
     assert {path.relative_to(stdlib).as_posix() for path in stdlib.rglob("btrc.toml")} <= files
     owners = dict(inputs.symbol_owners())
-    assert owners["Vector"] == ("Vector.btrc",) and "Regex" in owners
+    assert owners["Vector"] == ("Core/Collections/Vector.btrc",) and "Regex" in owners
 
 
 _OPENED_BY_THE_FRONTEND = """
@@ -310,7 +335,7 @@ def test_every_stdlib_file_the_frontend_opens_for_the_compiler_is_in_its_key() -
     # Beyond the keyed files, strict visibility reads the root modules to learn which one owns each
     # symbol (and the generated index of that); the key holds the owners themselves.
     owners = {name for _symbol, names in inputs.symbol_owners() for name in names}
-    root_modules = {path.name for path in stdlib.glob("*.btrc")}
-    assert owners <= root_modules
-    assert opened - keyed <= root_modules | {"btrc.symbols"}, sorted(opened - keyed - root_modules)
+    all_modules = {path.relative_to(stdlib).as_posix() for path in stdlib.rglob("*.btrc")}
+    assert owners <= all_modules
+    assert opened - keyed <= all_modules | {"btrc.symbols"}, sorted(opened - keyed - all_modules)
     assert opened & keyed >= {name for name in keyed if name.endswith(".btrc")}

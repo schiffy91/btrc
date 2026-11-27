@@ -134,7 +134,8 @@ class NameValidator {
 		if (prefix != "" && !trustedPrototype) {
 			TypeValidator.fail(subject + " name '" + name + "' uses the compiler-reserved '" + prefix + "' prefix", site);
 		}
-		if (self.cReservedIdentifier(name) && !self.nativeDeclaration && !self.magicDeclaredNameAllowed(name, site)) {
+		bool nativeSite = self.nativeDeclaration || self.state.analyzed.isNativeDeclaration(site);
+		if (self.cReservedIdentifier(name) && !nativeSite && !self.magicDeclaredNameAllowed(name, site)) {
 			TypeValidator.fail(subject + " name '" + name + "' is reserved by C11", site);
 		}
 	}

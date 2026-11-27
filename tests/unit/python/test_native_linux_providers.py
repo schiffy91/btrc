@@ -21,6 +21,7 @@ import pytest
 from tests.harness.c_toolchains import configured_c_compiler
 from tests.harness.dependencies import DependencyAudit
 from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.harness.runner_capabilities import linux_display_error
 from tests.unit.python.linux_provider_fixtures import (
     ROOT,
@@ -155,7 +156,7 @@ def test_linux_saved_pcm(tmp_path, request, frontend):
     environment = provider_environment(
         False, ALSA_CONFIG_PATH=str(config), PULSE_SERVER="unix:/absent", BTRC_AUDIO_TEST_OUTPUT=str(capture)
     )
-    listing = subprocess.check_output(["ldd", client], text=True)
+    listing = subprocess.check_output(["ldd", client], text=True, timeout=TOOL_TIMEOUT)
     dependencies = re.findall(r"(?:=>\s+|^\s*)(/[^ ]+)\s+\(", listing, re.M)
     assert dependencies and "not found" not in listing
     assert all(
@@ -192,7 +193,7 @@ def test_linux_saved_pcm(tmp_path, request, frontend):
         destination = dependency if name.startswith("ld-linux") else f"/lib/{name}"
         command.extend(["--ro-bind", dependency, destination])
         bound.add(destination)
-    headers = subprocess.check_output(["readelf", "-lW", client], text=True)
+    headers = subprocess.check_output(["readelf", "-lW", client], text=True, timeout=TOOL_TIMEOUT)
     match = re.search(r"\[Requesting program interpreter:\s*([^]]+)\]", headers)
     if match:
         interpreter = match.group(1).strip()
@@ -372,23 +373,23 @@ def test_linux_gui_gpu_view_reparent(tmp_path, request, frontend, sanitized):
 @pytest.mark.parametrize(
     "declaration, body, diagnostic",
     [
-        ("import Library.GUI.Shim.Shim;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.Shim;", "return 0;", "private to package"),
         ('#include "GUI/Shim/Shim.btrc"', "return 0;", "private to package"),
-        ("import Library.GUI.Shim.ShimControls;", "return 0;", "private to package"),
-        ("import Library.GUI.Shim.ShimWeb;", "return 0;", "private to package"),
-        ("import Library.GUI.Shim.ShimSurface;", "return 0;", "private to package"),
-        ("import Library.GUI.Shim.ShimApplication;", "return 0;", "private to package"),
-        ("import Library.GUI.Shim.ShimWindow;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.ShimControls;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.ShimWeb;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.ShimSurface;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.ShimApplication;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.ShimWindow;", "return 0;", "private to package"),
         ('#include "GUI/Shim/ShimWindow.btrc"', "return 0;", "private to package"),
-        ("import Library.GUI.Shim.ShimView;", "return 0;", "private to package"),
-        ("import Library.GUI.Shim.ShimContext;", "return 0;", "private to package"),
-        ("import Library.GUI.Shim.ShimActionQueue;", "return 0;", "private to package"),
-        ("import Library.GUI.Shim.GUIProvider;", "return 0;", "private to package"),
-        ("import Library.GUI.Shim.WebViewProvider;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.ShimView;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.ShimContext;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.ShimActionQueue;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.GUIProvider;", "return 0;", "private to package"),
+        ("import Library.UI.Native.Shim.WebViewProvider;", "return 0;", "private to package"),
         # A provider type reached by name through Library.GUI: the provider
         # analyzes with the program, so this case needs the header reader.
         (
-            "import Library.GUI;",
+            "import Library.UI.Native;",
             "var queue = ShimActionQueue(16); return 0;",
             "'ShimActionQueue' is defined in ShimActionQueue.btrc but Program.btrc does not import it",
         ),
@@ -415,12 +416,12 @@ def test_linux_gui_keeps_provider_modules_private(tmp_path, request, frontend, d
 
 def test_gui_provider_root_exports_the_linux_provider(gui_provider_root):
     """The white-box root re-exports every module of the shim provider but the two facades' own."""
-    exported = set(tomllib.loads((gui_provider_root / "stdlib/GUI/btrc.toml").read_text())["package"]["exports"])
-    modules = {f"Shim.{path.stem}" for path in (ROOT / "src/stdlib/GUI/Shim").glob("*.btrc")}
+    exported = set(tomllib.loads((gui_provider_root / "stdlib/UI/Native/btrc.toml").read_text())["package"]["exports"])
+    modules = {f"Shim.{path.stem}" for path in (ROOT / "src/stdlib/UI/Native/Shim").glob("*.btrc")}
     factories = {"Shim.GUIProvider", "Shim.WebViewProvider"}
     assert modules - factories <= exported
     assert not factories & exported
-    public = set(tomllib.loads((ROOT / "src/stdlib/GUI/btrc.toml").read_text())["package"]["exports"])
+    public = set(tomllib.loads((ROOT / "src/stdlib/UI/Native/btrc.toml").read_text())["package"]["exports"])
     assert not {name for name in public if name.startswith(("Shim.", "Linux."))}
 
 

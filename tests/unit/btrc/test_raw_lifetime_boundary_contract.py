@@ -299,8 +299,7 @@ def test_selfhost_stdlib_cannot_take_lifetime_value_through_user_shadow(
     language.mkdir(parents=True)
     stdlib.mkdir()
     shutil.copy2(REPO / "src/language/grammar.ebnf", language / "grammar.ebnf")
-    for source in (REPO / "src/stdlib").glob("*.btrc"):
-        shutil.copy2(source, stdlib / source.name)
+    shutil.copytree(REPO / "src/stdlib/Core", stdlib / "Core")
     shadow = tmp_path / "lifetime-shadow.btrc"
     shadow.write_text("void free(void* value) { (void)value; }\n")
     (stdlib / "Probe.btrc").write_text(

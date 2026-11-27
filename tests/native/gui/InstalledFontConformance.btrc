@@ -13,11 +13,11 @@ int main(int argc, char** argv) {
 	var regular = fonts.match(families, 400, false, latin);
 	var medium = fonts.match(families, 450, false, latin);
 	var fallback = fonts.match(families, 400, false, symbols);
-	if (fonts.faces.size() != 3 || regular == null || regular.faceIndex != 0 || medium == null || medium.faceIndex != 1 || fallback == null || fallback.faceIndex != 2 || fonts.match(families, 400, false, missing) != null) { return 3; }
+	if (fonts.faces.length != 3 || regular == null || regular.faceIndex != 0 || medium == null || medium.faceIndex != 1 || fallback == null || fallback.faceIndex != 2 || fonts.match(families, 400, false, missing) != null) { return 3; }
 	var dirs = InstalledFontCatalog.dataRoots("/home/test", "/personal", "relative:also-relative:/one:/two");
-	if (dirs.size() != 4 || dirs.get(0) != "/personal/fonts" || dirs.get(1) != "/home/test/.fonts" || dirs.get(2) != "/one/fonts" || dirs.get(3) != "/two/fonts") { return 4; }
+	if (dirs.length != 4 || dirs.get(0) != "/personal/fonts" || dirs.get(1) != "/home/test/.fonts" || dirs.get(2) != "/one/fonts" || dirs.get(3) != "/two/fonts") { return 4; }
 	var defaults = InstalledFontCatalog.dataRoots("/a", "relative", "");
-	if (defaults.size() != 4 || defaults.get(0) != "/a/.local/share/fonts" || defaults.get(3) != "/usr/share/fonts") { return 5; }
+	if (defaults.length != 4 || defaults.get(0) != "/a/.local/share/fonts" || defaults.get(3) != "/usr/share/fonts") { return 5; }
 	print("PASS: installed font collections, Unicode family fallback and XDG precedence");
 	return 0;
 }

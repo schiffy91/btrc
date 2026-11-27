@@ -9,7 +9,7 @@ import ../../../../src/compiler/btrc/frontend/SourceIo.btrc;
 void verifyReleased(JSONValue configuration, FileSystemHandleInventory initial) {
 	if (!FileSystem.ownedHandleInventory().sameAs(initial)) { throw "publication leaked filesystem handles"; }
 	var paths = configuration.get("probeLocks");
-	for (int index = 0; index < paths.size(); index++) {
+	for (int index = 0; index < paths.length; index++) {
 		var acquired = AdvisoryFileLock.acquire(paths.at(index).asString());
 		if (!acquired.ok()) { throw "publication retained a lock after cleanup"; }
 		if (!acquired.value().close().ok()) { throw "cannot close cleanup probe lock"; }
@@ -24,26 +24,26 @@ int main(int argc, char** argv) {
 		var configuration = JSONValue.parse(FileSystem.readText(argv[2]));
 		var sourceFiles = FeSourceFileReader();
 		var readInputs = configuration.get("readInputs");
-		for (int index = 0; index < readInputs.size(); index++) { sourceFiles.readRequired(readInputs.at(index).asString()); }
+		for (int index = 0; index < readInputs.length; index++) { sourceFiles.readRequired(readInputs.at(index).asString()); }
 		Vector<BtrccPublicationTarget> targets = [];
 		Vector<BtrccPublicationTarget> prior = [];
 		Vector<string> inputs = [];
 		Vector<string> contents = [];
 		Vector<int> modes = [];
 		var rows = configuration.get("targets");
-		for (int index = 0; index < rows.size(); index++) {
+		for (int index = 0; index < rows.length; index++) {
 			var row = rows.at(index);
 			targets.push(BtrccPublicationTarget(row.get("path").asString(), row.get("absent").asBool(), row.get("digest").asString()));
 			contents.push(row.get("content").asString());
 			modes.push((int)row.get("mode").asInt());
 		}
 		var previous = configuration.get("prior");
-		for (int index = 0; index < previous.size(); index++) {
+		for (int index = 0; index < previous.length; index++) {
 			var row = previous.at(index);
 			prior.push(BtrccPublicationTarget(row.get("path").asString(), row.get("absent").asBool()));
 		}
 		var protected = configuration.get("inputs");
-		for (int index = 0; index < protected.size(); index++) { inputs.push(protected.at(index).asString()); }
+		for (int index = 0; index < protected.length; index++) { inputs.push(protected.at(index).asString()); }
 		string operation = Strings.copy(argv[1]);
 		if (operation == "generation") {
 			Vector<string> destinations = [];
@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
 			}
 			var digests = BtrccArtifactDigests();
 			var remembered = configuration.get("digestContents");
-			for (int index = 0; index < remembered.size(); index++) { digests.digest(index, remembered.at(index).asString()); }
+			for (int index = 0; index < remembered.length; index++) { digests.digest(index, remembered.at(index).asString()); }
 			if (configuration.get("clearDigests").asBool()) { digests.clear(); }
 			var generation = BtrccGenerationOwner(sourceFiles, digests);
 			string diagnostic = generation.acquire(destinations.get(0), destinations);

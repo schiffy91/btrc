@@ -135,7 +135,7 @@ def test_client_certificate_request(tmp_path, request, compiler, local_server):
 
 def test_certificate_request_encoding(tmp_path, request, compiler):
     for path in [
-        ROOT / "src/stdlib/TLS/TLS13CertificateRequest.btrc",
+        ROOT / "src/stdlib/Net/TLS/TLS13CertificateRequest.btrc",
         ROOT / "tests/native/tls/CertificateRequest.btrc",
     ]:
         shutil.copy(path, tmp_path)

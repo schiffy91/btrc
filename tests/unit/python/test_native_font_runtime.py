@@ -113,23 +113,23 @@ def test_freetype_unique_setup(font_project, native_compile, sanitize, snapshot)
     source, _, _ = font_project
     corrupt = source.parent / "corrupt.ttf"
     corrupt.write_bytes(b"not a valid font file")
-    source.write_text("""import Library.GUI.Font;
-import Library.GUI.FreeType;
+    source.write_text("""import Library.UI.Fonts.Font;
+import Library.UI.Fonts;
 #include <assert.h>
 int main(int argc, char** argv) {
     assert(argc == 3);
     for (int index = 0; index < 100; index++) {
-        { var face = FreeType.load(argv[1], 18); }
+        { var face = Fonts.load(argv[1], 18); }
         bool failed = false;
-        try { var missing = FreeType.load("/no/such/font.ttf", 18); }
+        try { var missing = Fonts.load("/no/such/font.ttf", 18); }
         catch (string error) { failed = true; }
         assert(failed);
         failed = false;
-        try { var invalid = FreeType.load(argv[1], 0); }
+        try { var invalid = Fonts.load(argv[1], 0); }
         catch (string error) { failed = true; }
         assert(failed);
         failed = false;
-        try { var bad = FreeType.load(argv[2], 18); }
+        try { var bad = Fonts.load(argv[2], 18); }
         catch (string error) { failed = true; }
         assert(failed);
     }
@@ -138,10 +138,10 @@ int main(int argc, char** argv) {
 }
 """)
     if snapshot:
-        source.write_text("""import Library.Bytes;
-import Library.GUI.Font;
-import Library.GUI.FreeType;
-import Library.GUI.IFontFace;
+        source.write_text("""import Library.Core.Bytes;
+import Library.UI.Fonts.Font;
+import Library.UI.Fonts;
+import Library.UI.Fonts.IFontFace;
 #include <assert.h>
 int main(int argc, char** argv) {
     assert(argc == 3);
@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
     FontGlyph? retainedGlyph = null;
     int coverage = 0;
     {
-        var face = FreeType.load(argv[1], 18);
+        var face = Fonts.load(argv[1], 18);
         var metrics = face.metrics();
         assert(metrics.ascenderFixed() > 0LL && metrics.heightFixed() > 0LL);
         retainedMetrics = metrics;
@@ -172,7 +172,7 @@ int main(int argc, char** argv) {
         for (int x = 0; x < retainedGlyph.width(); x++) { retained += retainedGlyph.coverage(y, x); }
     }
     assert(retained == coverage);
-    var provider = FreeType.load(argv[1], 18);
+    var provider = Fonts.load(argv[1], 18);
     assert(provider.metrics().heightFixed() > 0LL);
     var rendered = provider.glyph(0xe9, true);
     if (rendered == null) { throw "Cannot render accented glyph"; }
@@ -435,14 +435,14 @@ def test_first_party_font_conformance_without_freetype(font_project, native_comp
     gui_exe = compile_only("GUIFontConformance")
     ttc_path = fixtures / "fixtures/installed-families.ttc"
     # Verify TTC face 0 opens cleanly and produces metrics; also check real system TTC/OTF if present.
-    source.write_text("""import Library.GUI.FreeType;
-import Library.GUI.IFontFace;
+    source.write_text("""import Library.UI.Fonts;
+import Library.UI.Fonts.IFontFace;
 #include <assert.h>
 int main(int argc, char** argv) {
     assert(argc == 3);
-    var ttc = FreeType.load(argv[1], 18);
+    var ttc = Fonts.load(argv[1], 18);
     assert(ttc.metrics().heightFixed() > 0LL);
-    var bigCff = FreeType.load(argv[2], 160);
+    var bigCff = Fonts.load(argv[2], 160);
     assert(bigCff.metrics().heightFixed() > 0LL);
     var glyph = bigCff.glyph(65, true);
     if (glyph == null) { throw "Cannot render CFF glyph above 128 px"; }

@@ -437,8 +437,8 @@ def test_root_path_cannot_spoof_compiler_stdlib_provenance(tmp_path: Path) -> No
     library = tmp_path / "stdlib"
     shutil.copytree(SOURCE_ROOT / "stdlib", library, ignore=shutil.ignore_patterns("btrc.lock"))
     shutil.copytree(SOURCE_ROOT / "runtime", tmp_path / "runtime")
-    stdlib_path = library / "Process.btrc"
-    source = '#include "Process.btrc"\nextern char** environ;\nint main() { return 0; }'
+    stdlib_path = library / "System/Process/Process.btrc"
+    source = '#include "System/Process/Process.btrc"\nextern char** environ;\nint main() { return 0; }'
     pipeline = CompilationPipeline(frontend=FrontendStage(StdlibRepository(directory=str(library))))
     options = CompilerOptions(include_stdlib=False, use_ast_cache=False)
     resolved = pipeline.resolve(
@@ -455,12 +455,12 @@ def test_root_path_cannot_spoof_compiler_stdlib_provenance(tmp_path: Path) -> No
 
 def test_resolved_stdlib_import_receives_authenticated_provenance(tmp_path: Path) -> None:
     root = tmp_path / "Main.btrc"
-    source = "import Library.Process;\nint main() { return 0; }"
+    source = "import Library.System.Process;\nint main() { return 0; }"
     pipeline = CompilationPipeline()
     options = CompilerOptions(include_stdlib=False, use_ast_cache=False)
     resolved = pipeline.resolve(source, str(root), options)
     parsed = pipeline.parse(resolved, root.name, options)
-    declaration = next(item for item in parsed.program.declarations if getattr(item, "name", "") == "environ")
+    declaration = next(item for item in parsed.program.declarations if getattr(item, "name", "") == "Process")
     assert CompilerStdlibSource.authenticated(declaration.source_file)
 
 

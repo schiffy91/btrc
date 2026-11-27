@@ -460,7 +460,7 @@ def test_real_include_stdlib_and_user_import_fixture_uses_the_documented_normali
     result = BtrcFormatter().format(fixture.read_text(encoding="utf-8"), str(fixture))
 
     assert result.startswith(
-        'import Library.Vector;\nimport Library.Map;\n\n#include <assert.h>\nimport ./Support.btrc;\n#include "Legacy.btrc"\n'
+        'import Library.Core.Collections.Vector;\nimport Library.Core.Collections.Map;\n\n#include <assert.h>\nimport ./Support.btrc;\n#include "Legacy.btrc"\n'
     )
     assert BtrcFormatter().format(result, str(fixture)) == result
 

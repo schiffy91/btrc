@@ -124,7 +124,7 @@ name = "Foundation"
 os = ["macos"]
 """
 
-PROGRAM = """import Library.Callback;
+PROGRAM = """import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 #include <stdlib.h>
@@ -286,7 +286,7 @@ def test_control_action_rejects_unchecked_mapping(control_project, native_compil
     original = path.read_text()
     assert old in original
     path.write_text(original.replace(old, new))
-    source.write_text("import Library.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert message in str(compiled.failure) + str(compiled.diagnostics)
@@ -295,7 +295,7 @@ def test_control_action_rejects_unchecked_mapping(control_project, native_compil
 def test_control_action_reserves_the_remove_call(control_project, native_compile):
     source = control_project
     source.write_text(
-        "import Library.Callback;\nimport ./Foundation.btrc;\n"
+        "import Library.Interop.Callback;\nimport ./Foundation.btrc;\n"
         "int main() { var control = NativeControl.make(0); "
         "control.removeTarget(null, null, NativeControlEventTouchUpInside); return 0; }\n"
     )

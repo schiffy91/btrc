@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from tests.harness.dependencies import BinaryImports, DependencyAudit
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.test_wayland_public_preview import empty_root_command, load_shared_library
 
 
@@ -301,6 +302,7 @@ def main(executable, directory, option=None, orca_trace=None):
             "org.a11y.Bus.GetAddress",
         ],
         text=True,
+        timeout=TOOL_TIMEOUT,
     )
     value = ast.literal_eval(address)[0]
     socket = unquote(value.split("unix:path=", 1)[1].split(",", 1)[0])

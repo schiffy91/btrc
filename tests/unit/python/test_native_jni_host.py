@@ -22,7 +22,7 @@ from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
 
 LIFECYCLE = """import JavaHost.JavaVirtualMachine;
-import Library.Vector;
+import Library.Core.Collections.Vector;
 #include <assert.h>
 #include <stdlib.h>
 int main(int argc, char** argv) {
@@ -119,14 +119,14 @@ def test_desktop_stdlib_without_jdk(desktop_jni_source, native_compile, monkeypa
     monkeypatch.setenv("PKG_CONFIG_PATH", "")
     monkeypatch.setenv("PKG_CONFIG_LIBDIR", str(root / "no-packages"))
     source.write_text(
-        "import Library.Vector;\nint main() { Vector<int> values = [41, 1]; return values.get(0) + values.get(1) - 42; }\n"
+        "import Library.Core.Collections.Vector;\nint main() { Vector<int> values = [41, 1]; return values.get(0) + values.get(1) - 42; }\n"
     )
     executable = build(source, native_compile, dict(os.environ))
     subprocess.run([str(executable)], check=True, timeout=TOOL_TIMEOUT)
     assert "btrc-jni" not in (root / "Program.link.json").read_text()
     target = "macos" if sys.platform == "darwin" else "linux"
     assert not DependencyAudit().binary_problems(executable, target)
-    source.write_text("import Library.Java.JavaVirtualMachine;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Java.JavaVirtualMachine;\nint main() { return 0; }\n")
     result = native_compile(source)
     assert not result.successful
     assert "has no provider for target" in str(result.failure) + str(result.diagnostics)

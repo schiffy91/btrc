@@ -197,7 +197,7 @@ name = "Foundation"
 os = ["macos"]
 """
 
-PROGRAM = """import Library.Callback;
+PROGRAM = """import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 #include <string.h>
@@ -395,7 +395,7 @@ def test_subclass_adapter_rejects_unchecked_mapping(subclass_project, native_com
         assert old in manifest, old
         manifest = manifest.replace(old, new)
     path.write_text(manifest)
-    source.write_text("import Library.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert message in str(compiled.failure) + str(compiled.diagnostics)
@@ -471,7 +471,7 @@ name = "Foundation"
 os = ["macos"]
 """
 
-APPKIT_PROGRAM = """import Library.Callback;
+APPKIT_PROGRAM = """import Library.Interop.Callback;
 import ./AppKit.btrc;
 #include <assert.h>
 #include <stdio.h>
@@ -698,7 +698,7 @@ name = "Foundation"
 os = ["macos"]
 """
 
-RESPONDER_PROGRAM = """import Library.Callback;
+RESPONDER_PROGRAM = """import Library.Interop.Callback;
 import ./AppKit.btrc;
 import ./Selectors.btrc;
 #include <assert.h>
@@ -834,7 +834,7 @@ def test_sdk_instantiated_subclass_rejects_unchecked_mapping(responder_project, 
         "PROCESS_OVERRIDES", PROCESS_OVERRIDES["NSResponder"]
     )
     (source.parent.parent / "btrc.toml").write_text(manifest)
-    source.write_text("import Library.Callback;\nimport ./AppKit.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./AppKit.btrc;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert message in str(compiled.failure) + str(compiled.diagnostics)
@@ -929,7 +929,7 @@ name = "AppKit"
 os = ["macos"]
 """)
     (source.parent / "AppKit.btrc").write_text("")
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./AppKit.btrc;
 #include <assert.h>
 int increments = 0;
@@ -985,7 +985,7 @@ def test_sdk_slider_overrides_require_the_selected_class(slider_accessibility_pr
             f'overrides = ["{symbol}", "-[NSSlider accessibilityPerformDecrement]"]', f'overrides = ["{symbol}"]'
         )
     )
-    source.write_text("import Library.Callback;\nimport ./AppKit.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./AppKit.btrc;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert f"overrides require a method of the superclass NSSlider: {symbol}" in str(compiled.failure) + str(

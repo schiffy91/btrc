@@ -17,7 +17,7 @@ from tests.targets.windows_toolchain.process_runner import Result
 from tests.targets.windows_toolchain.process_runner import run as run_process
 
 ROOT = Path(__file__).resolve().parents[3]
-RUNTIME = ROOT / "src" / "stdlib" / "BackgroundJobs"
+RUNTIME = ROOT / "src" / "stdlib" / "System" / "Concurrency"
 FIXTURE = ROOT / "tests" / "native" / "background_jobs"
 CONFORMANCE = FIXTURE / "BackgroundJobsConformance.btrc"
 FAILURES = FIXTURE / "BackgroundJobsFailures.btrc"

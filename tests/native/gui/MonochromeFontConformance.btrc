@@ -7,7 +7,7 @@ import Library.UI.Fonts.IFontFace;
 int main(int argc, char** argv) {
 	if (argc != 3) { return 2; }
 	bool bdf = strcmp(argv[2], "bdf") == 0;
-	var face = FreeType.load(argv[1], 8);
+	var face = Fonts.load(argv[1], 8);
 	if (face.metrics().ascenderFixed() != 384LL || face.metrics().heightFixed() != 512LL) { return 3; }
 	for (int code = 80; code <= 81; code++) {
 		var measurement = face.glyph(code, false);
@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
 		}
 	}
 	bool refused = false;
-	try { FreeType.load(argv[1], 9); } catch (string error) { refused = true; }
+	try { Fonts.load(argv[1], 9); } catch (string error) { refused = true; }
 	if (!refused) { return 7; }
 	print("PASS: monochrome strike metrics, default glyph and packed pixels");
 	return 0;

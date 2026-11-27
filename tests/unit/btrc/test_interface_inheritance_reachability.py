@@ -44,8 +44,7 @@ def test_stdlib_interface_parent_signatures_compile_and_run(tmp_path: Path, requ
     language.mkdir(parents=True)
     stdlib.mkdir()
     shutil.copy2(REPO / "src/language/grammar.ebnf", language / "grammar.ebnf")
-    for source in (REPO / "src/stdlib").glob("*.btrc"):
-        shutil.copy2(source, stdlib / source.name)
+    shutil.copytree(REPO / "src/stdlib/Core", stdlib / "Core")
     (stdlib / "InterfaceFamily.btrc").write_text(STDLIB)
     program = tmp_path / "InterfaceParent.btrc"
     program.write_text(SOURCE)

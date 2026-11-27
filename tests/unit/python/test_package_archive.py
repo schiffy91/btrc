@@ -20,6 +20,7 @@ from src.compiler.python.artifacts.package_archive import PackageArchiveError, P
 from src.compiler.python.artifacts.stdlib import StdlibArtifactRepository
 from src.compiler.python.cli.compiler import CompilerCommand
 from src.runtime.link_plan.native_plan import NativePlanBuilder
+from tests.harness.process_limits import TOOL_TIMEOUT
 
 
 def _archive_compiler() -> Compiler:
@@ -64,10 +65,10 @@ def _write_sample_workspace(root: Path) -> tuple[Path, Path, Path]:
         encoding="utf-8",
     )
     (lib_dir / "src" / "Core" / "Stats.btrc").write_text(
-        "import Library.BackgroundJobs;\n"
-        "import Library.JSON;\n"
-        "import Library.Map;\n"
-        "import Library.Vector;\n"
+        "import Library.System.Concurrency;\n"
+        "import Library.Core.Data.JSON;\n"
+        "import Library.Core.Collections.Map;\n"
+        "import Library.Core.Collections.Vector;\n"
         'import "./Point.btrc";\n\n'
         "class Stats {\n"
         "    public Vector<Point> points;\n\n"
@@ -85,14 +86,14 @@ def _write_sample_workspace(root: Path) -> tuple[Path, Path, Path]:
         "        return sum;\n"
         "    }\n\n"
         "    public int requireNonEmpty() {\n"
-        "        if (self.points.len == 0) {\n"
+        "        if (self.points.length == 0) {\n"
         '            throw "empty-stats";\n'
         "        }\n"
-        "        return self.points.len;\n"
+        "        return self.points.length;\n"
         "    }\n\n"
         "    public string summaryJson() {\n"
         "        var obj = JSONValue.makeObject();\n"
-        '        obj.set("count", JSONValue.makeInt(self.points.len));\n'
+        '        obj.set("count", JSONValue.makeInt(self.points.length));\n'
         '        obj.set("total", JSONValue.makeInt(self.totalScore()));\n'
         "        return obj.stringify();\n"
         "    }\n"
@@ -119,8 +120,8 @@ def _write_sample_workspace(root: Path) -> tuple[Path, Path, Path]:
     )
     app_main = app_dir / "src" / "Main.btrc"
     app_main.write_text(
-        "import Library.BackgroundJobs;\n"
-        "import Library.Vector;\n"
+        "import Library.System.Concurrency;\n"
+        "import Library.Core.Collections.Vector;\n"
         "import metric_lib.Core.Point;\n"
         "import metric_lib.Core.Stats;\n\n"
         "class AppMetric implements Scorable {\n"
@@ -231,7 +232,7 @@ def test_package_archive_links_static_and_shared_matching_inline(tmp_path):
     inline_bin = tmp_path / "app-inline"
     assert command.run([str(app_main), "-o", str(inline_c), "--emit-link-plan", str(inline_plan)]) == 0
     builder.build(plan_path=inline_plan, generated_c=inline_c, output=inline_bin, optimization=0)
-    inline_run = subprocess.run([str(inline_bin)], capture_output=True, text=True, check=True)
+    inline_run = subprocess.run([str(inline_bin)], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT)
 
     # Consumer compile with --package-archive
     ref_c = tmp_path / "app-ref.c"
@@ -265,7 +266,7 @@ def test_package_archive_links_static_and_shared_matching_inline(tmp_path):
         optimization=0,
         package_archives=[(archive_dir, static_lib)],
     )
-    static_run = subprocess.run([str(static_bin)], capture_output=True, text=True, check=True)
+    static_run = subprocess.run([str(static_bin)], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT)
     assert static_run.stdout == inline_run.stdout
 
     # Link & run against shared library (.dylib / .so)
@@ -278,7 +279,7 @@ def test_package_archive_links_static_and_shared_matching_inline(tmp_path):
         package_archives=[(archive_dir, shared_lib)],
         link_flags=(f"-Wl,-rpath,{shared_lib.parent}",),
     )
-    shared_run = subprocess.run([str(shared_bin)], capture_output=True, text=True, check=True)
+    shared_run = subprocess.run([str(shared_bin)], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT)
     assert shared_run.stdout == inline_run.stdout
     assert "caught=true" in shared_run.stdout
     assert "created=2" in shared_run.stdout
@@ -288,7 +289,9 @@ def test_package_archive_links_static_and_shared_matching_inline(tmp_path):
     assert "iface=40" in shared_run.stdout
 
     if sys.platform == "darwin":
-        otool = subprocess.run(["otool", "-L", str(shared_bin)], capture_output=True, text=True, check=True)
+        otool = subprocess.run(
+            ["otool", "-L", str(shared_bin)], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+        )
         assert f"@rpath/{shared_lib.name}" in otool.stdout
 
 
@@ -336,8 +339,8 @@ def test_package_archive_deduplicates_native_units_across_shared_lib_and_consume
         encoding="utf-8",
     )
     (lib_dir / "src" / "Canvas.btrc").write_text(
-        "import Library.Image.Pixels;\n"
-        "import Library.Image.ImageCodec;\n\n"
+        "import Library.Media.Image.Pixels;\n"
+        "import Library.Media.Image.ImageCodec;\n\n"
         "Image makeSolidCanvas(int w, int h, int r, int g, int b) {\n"
         "    var img = Image(w, h);\n"
         "    var scaledR = imglib_apply_gain(r, 2);\n"
@@ -360,7 +363,7 @@ def test_package_archive_deduplicates_native_units_across_shared_lib_and_consume
     )
     app_main = app_dir / "src" / "Main.btrc"
     app_main.write_text(
-        "import Library.Image.Pixels;\n"
+        "import Library.Media.Image.Pixels;\n"
         "import img_lib.Canvas;\n\n"
         "int main() {\n"
         "    var img = makeSolidCanvas(4, 3, 10, 20, 30);\n"
@@ -421,7 +424,7 @@ def test_package_archive_deduplicates_native_units_across_shared_lib_and_consume
         link_flags=(f"-Wl,-rpath,{shared_lib.parent}",),
     )
     assert app_report.native_units == 0
-    ran = subprocess.run([str(app_bin)], capture_output=True, text=True, check=True)
+    ran = subprocess.run([str(app_bin)], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT)
     assert ran.stdout.strip() == "4x3:20,20,30"
 
 

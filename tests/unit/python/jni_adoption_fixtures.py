@@ -596,9 +596,9 @@ HOST_REFUSALS = """	if (mode == 2) {
 	}
 """
 
-PROGRAM = """import Library.Callback;
-import Library.Java.JavaVirtualMachine;
-import Library.Vector;
+PROGRAM = """import Library.Interop.Callback;
+import Library.Interop.Java.JavaVirtualMachine;
+import Library.Core.Collections.Vector;
 import ./Fixture.btrc;
 #include <assert.h>
 #include <stdio.h>
@@ -1142,7 +1142,9 @@ def write_project(root, *, android=False):
     source = root / "src" / "Main.btrc"
     program = PROGRAM.replace("HOST_REFUSALS", "" if android else HOST_REFUSALS)
     if not android:
-        program = program.replace("import Library.Java.JavaVirtualMachine;", "import JavaHost.JavaVirtualMachine;")
+        program = program.replace(
+            "import Library.Interop.Java.JavaVirtualMachine;", "import JavaHost.JavaVirtualMachine;"
+        )
     source.write_text(program, encoding="utf-8")
     return source, classes
 

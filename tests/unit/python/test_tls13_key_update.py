@@ -224,7 +224,7 @@ def test_automatic_key_update(tmp_path, request, compiler, local_server):
 
 
 def test_ticket_encoding(tmp_path, request, compiler):
-    for path in [ROOT / "src/stdlib/TLS/TLS13SessionTicket.btrc", ROOT / "tests/native/tls/SessionTicket.btrc"]:
+    for path in [ROOT / "src/stdlib/Net/TLS/TLS13SessionTicket.btrc", ROOT / "tests/native/tls/SessionTicket.btrc"]:
         shutil.copy(path, tmp_path)
     generated = tmp_path / "Program.c"
     plan = _transpile(compiler, tmp_path / "SessionTicket.btrc", generated, request)

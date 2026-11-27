@@ -279,7 +279,7 @@ def test_windows_webview_com_abi(tmp_path, target):
     (tmp_path / "EventToken.h").write_text(
         "typedef struct { INT64 value; } EventRegistrationToken;\n", encoding="utf-8"
     )
-    directory = REPO / "src/stdlib/GUI/Windows"
+    directory = REPO / "src/stdlib/UI/Native/Windows"
     header = (directory / "WebView2Interfaces.h").read_text(encoding="utf-8")
     source = (directory / "Win32Web.c").read_text(encoding="utf-8")
     types = sorted(set(re.findall(r"\b(?:ICoreWebView2\w*|COREWEBVIEW2_\w+|EventRegistrationToken)\b", header)))

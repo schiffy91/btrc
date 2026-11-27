@@ -44,7 +44,7 @@ static BOOL WINAPI testCloseHandle(HANDLE handle) {
 #define GetHandleInformation testGetHandleInformation
 #define closesocket testCloseSocket
 #define CloseHandle testCloseHandle
-#include "../../../src/stdlib/HTTP/Windows/Win32Sockets.c"
+#include "../../../src/stdlib/Net/Sockets/Windows/Win32Sockets.c"
 #undef CreateEventW
 #undef GetHandleInformation
 #undef closesocket

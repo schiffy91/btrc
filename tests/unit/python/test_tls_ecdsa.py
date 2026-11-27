@@ -11,6 +11,7 @@ import pytest
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.dependencies import DependencyAudit
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.test_network_runtime import _transpile
 from tests.unit.python.test_tls_x509 import body, children, tlv
@@ -42,16 +43,21 @@ def signature_cases(tmp_path_factory):
         subprocess.run(
             ["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", f"ec_paramgen_curve:{curve}", "-out", private],
             check=True,
+            timeout=TOOL_TIMEOUT,
         )
-        subprocess.run(["openssl", "pkey", "-in", private, "-pubout", "-out", public], check=True)
-        key_info = subprocess.check_output(["openssl", "pkey", "-in", private, "-pubout", "-outform", "DER"])
+        subprocess.run(["openssl", "pkey", "-in", private, "-pubout", "-out", public], check=True, timeout=TOOL_TIMEOUT)
+        key_info = subprocess.check_output(
+            ["openssl", "pkey", "-in", private, "-pubout", "-outform", "DER"], timeout=TOOL_TIMEOUT
+        )
         bits = body(children(key_info)[1])
         assert bits[:2] == b"\x00\x04"
         point = bits[1:]
         order = int(order_hex, 16)
         for scheme, digest in [(0x0403, "-sha256"), (0x0503, "-sha384"), (0x0603, "-sha512")]:
             msg = b"TLS and X.509\x00" + bytes(range(64))
-            sig = subprocess.check_output(["openssl", "dgst", digest, "-sign", private], input=msg)
+            sig = subprocess.check_output(
+                ["openssl", "dgst", digest, "-sign", private], input=msg, timeout=TOOL_TIMEOUT
+            )
             first, second = children(sig)
             r, s = (int.from_bytes(body(value), "big") for value in (first, second))
             reverse = tlv(48, first + integer(order - s))
@@ -62,6 +68,7 @@ def signature_cases(tmp_path_factory):
                     input=msg,
                     capture_output=True,
                     check=True,
+                    timeout=TOOL_TIMEOUT,
                 )
                 assert b"Verified OK" in verified.stdout
                 cases.append((group, scheme, point, msg, signature, True))
@@ -100,7 +107,7 @@ def test_ecdsa_signature(tmp_path, request, compiler, sanitized, signature_cases
     if not shutil.which(cc):
         pytest.skip(f"{cc} is required to build the ECDSA verifier")
     for name in ["ECDSASignature", "DER"]:
-        shutil.copy(ROOT / f"src/stdlib/TLS/{name}.btrc", tmp_path)
+        shutil.copy(ROOT / f"src/stdlib/Net/TLS/{name}.btrc", tmp_path)
     source = tmp_path / "ECDSACheck.btrc"
     shutil.copy(ROOT / "tests/native/tls" / source.name, source)
     generated, exe = tmp_path / "Program.c", tmp_path / "Program"

@@ -102,7 +102,7 @@ def test_selfhost_owner_lock_precedes_directory_locks_and_rechecks_after_wait(
                 text=True,
             )
             with pytest.raises(subprocess.TimeoutExpired):
-                process.communicate(timeout=1)
+                process.communicate(timeout=3)
             assert not (tmp_path / ".btrc-publications.lock").exists()
             assert output.read_text() == "previous generation"
             if mutation == "intent":
@@ -506,7 +506,7 @@ def test_selfhost_waits_for_cooperating_reader(immutable_btrcc, tmp_path, monkey
                 text=True,
             )
             with pytest.raises(subprocess.TimeoutExpired):
-                process.communicate(timeout=1)
+                process.communicate(timeout=3)
             assert output.read_text() == "previous generated C"
             assert plan.read_text() == "previous plan"
             assert not list(directories["secondary"].glob("*.c"))
@@ -586,9 +586,16 @@ def test_selfhost_rejects_invalid_coordination_file(immutable_btrcc, tmp_path, k
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX publication-lock interoperability")
 @pytest.mark.parametrize("mutation", ["output-symlink", "input-alias", "lock-inode", "pending-journal"])
-def test_selfhost_revalidates_after_lock_wait(immutable_btrcc, tmp_path, mutation):
+def test_selfhost_revalidates_after_lock_wait(immutable_btrcc, tmp_path, monkeypatch, mutation):
+    import fcntl
+    import hashlib
+    import time
+
     from src.compiler.python.artifacts.publication import ArtifactPublisher
 
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    monkeypatch.setenv("BTRC_STATE_DIR", str(state))
     source = tmp_path / "Main.btrc"
     source.write_text("int main() { return 0; }\n")
     old = tmp_path / "old.c"
@@ -599,6 +606,7 @@ def test_selfhost_revalidates_after_lock_wait(immutable_btrcc, tmp_path, mutatio
     new.write_text("new target")
     output = tmp_path / "program.c"
     output.symlink_to(old)
+    owner_lock = state / hashlib.sha256(os.fsencode(old.resolve())).hexdigest() / ".compiler-owner.publish.lock"
     process = None
     try:
         with ArtifactPublisher().read_directories([tmp_path]):
@@ -609,8 +617,19 @@ def test_selfhost_revalidates_after_lock_wait(immutable_btrcc, tmp_path, mutatio
                 stderr=subprocess.PIPE,
                 text=True,
             )
-            with pytest.raises(subprocess.TimeoutExpired):
-                process.communicate(timeout=1)
+            deadline = time.monotonic() + 10
+            held = False
+            while time.monotonic() < deadline:
+                if owner_lock.exists():
+                    with owner_lock.open("r+b") as opened:
+                        try:
+                            fcntl.flock(opened.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            held = True
+                            break
+                assert process.poll() is None, process.communicate()[1]
+                time.sleep(0.01)
+            assert held, "self-host did not acquire the owner before waiting on directory locks"
             if mutation == "output-symlink":
                 output.unlink()
                 output.symlink_to(new)
@@ -668,7 +687,7 @@ def test_selfhost_writers_lock_directories_in_one_order(immutable_btrcc, tmp_pat
                 )
             for process in processes:
                 with pytest.raises(subprocess.TimeoutExpired):
-                    process.communicate(timeout=1)
+                    process.communicate(timeout=3)
             assert not any(path.exists() for path in outputs)
         for process in processes:
             _, stderr = process.communicate(timeout=30)

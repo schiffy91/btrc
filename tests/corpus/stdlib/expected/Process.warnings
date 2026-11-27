@@ -1,2 +1,2 @@
-tests/corpus/stdlib/Process.btrc:49:21: Possibly-null value stored in non-nullable argument 1 of 'push' of type 'string' — check for null first
-tests/corpus/stdlib/Process.btrc:58:23: Possibly-null value stored in non-nullable argument 1 of 'push' of type 'string' — check for null first
+tests/corpus/stdlib/Process.btrc:43:21: Possibly-null value stored in non-nullable argument 1 of 'push' of type 'string' — check for null first
+tests/corpus/stdlib/Process.btrc:52:23: Possibly-null value stored in non-nullable argument 1 of 'push' of type 'string' — check for null first

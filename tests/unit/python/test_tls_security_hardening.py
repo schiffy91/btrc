@@ -20,7 +20,7 @@ def test_tls_security_hardening(tmp_path, request, compiler, sanitized):
     cc = "clang" if sanitized else "cc"
     if not shutil.which(cc):
         pytest.skip(f"{cc} is unavailable")
-    for module in (ROOT / "src/stdlib/TLS").glob("*.btrc"):
+    for module in (ROOT / "src/stdlib/Net/TLS").glob("*.btrc"):
         shutil.copy(module, tmp_path / module.name)
     source = tmp_path / "SecurityHardening.btrc"
     shutil.copy(ROOT / "tests/native/tls" / source.name, source)

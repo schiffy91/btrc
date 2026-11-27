@@ -32,19 +32,19 @@ def _run_btrc(native_project, native_compile, source_code: str) -> subprocess.Co
 
 
 def test_image_grid_dynamic_layouts_shapes_and_cache(native_project, native_compile):
-    program = """import Library.App;
+    program = """import Library.UI.Native;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUTexture;
-import Library.GUI.ImageGallery;
-import Library.GUI.ImageGrid;
-import Library.GUI.ImageTileCache;
-import Library.GUI.MediaPagerInteraction;
-import Library.GUI.ZoomGridInteraction;
-import Library.Image.Pixels;
-import Library.IO;
-import Library.Math;
+import Library.UI.Native.ImageGallery;
+import Library.UI.Native.ImageGrid;
+import Library.UI.Native.ImageTileCache;
+import Library.UI.Native.MediaPagerInteraction;
+import Library.UI.Native.ZoomGridInteraction;
+import Library.Media.Image.Pixels;
+import Library.System.FileSystem.IO;
+import Library.Core.Math;
 import Library.Testing;
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 class SyntheticSource implements IImageGridSource {
 \tpublic int count;
@@ -91,7 +91,9 @@ int main() {
 \tImageMicroAtlas micro = ImageMicroAtlas(device, 64, 4096, 32);
 \tImageThumbnailAtlas thumbs = ImageThumbnailAtlas(device, 1, 1024, 256);
 \tImagePreviewCache previews = ImagePreviewCache(device, 4);
-\tImageGrid grid = ImageGrid.createForFormat(device, GPU_FORMAT_RGBA8_UNORM, 256);
+\tImageGrid? maybeGrid = ImageGrid.createForFormat(device, GPU_FORMAT_RGBA8_UNORM, 256);
+\tif (maybeGrid == null) { throw "missing ImageGrid"; }
+\tImageGrid grid = maybeGrid;
 \tGPUTexture rt = GPUTexture.create2D(device, 1000, 640, GPU_FORMAT_RGBA8_UNORM, false, true, true, true);
 
 \t/* Seed item 0 (portrait 2:3): left half red, right half blue, full-cell packed. */
@@ -198,7 +200,16 @@ int main() {
 \tExpect.intEq(pager.stepImmediate(1), 2, "pager step advances");
 \tZoomGridInteraction zg = ZoomGridInteraction(180.0, 56.0, 0.56, 1.18);
 \tvar z = zg.magnify(AppMagnifyEvent(0.2, 400.0, 300.0, APP_GESTURE_BEGAN), 800.0, 3);
-\tExpect.isTrue(z.cellWidth > 200.0, "zoom grid scales continuously");
+\tbool zoomUpdated = false;
+\tswitch (z.tag) {
+\t\tcase ZoomGridAction.Updated: {
+\t\t\tzoomUpdated = z.data.Updated.cellWidth > 200.0;
+\t\t\tbreak;
+\t\t}
+\t\tdefault: { break; }
+\t}
+\tExpect.isTrue(zoomUpdated, "zoom grid magnify returns Updated with scaled width");
+\tExpect.isTrue(zg.cellWidth > 200.0, "zoom grid scales continuously");
 
 \trt.close();
 \tgrid.close();
@@ -216,11 +227,11 @@ int main() {
 
 
 def test_pager_settle_animation_and_dock_scrubber(native_project, native_compile):
-    program = """import Library.App;
-import Library.GUI.FilmstripScrubber;
-import Library.GUI.MediaPagerInteraction;
-import Library.IO;
-import Library.Math;
+    program = """import Library.UI.Native;
+import Library.UI.Native.FilmstripScrubber;
+import Library.UI.Native.MediaPagerInteraction;
+import Library.System.FileSystem.IO;
+import Library.Core.Math;
 import Library.Testing;
 
 int main() {
@@ -248,12 +259,17 @@ int main() {
 \t\tpager.setAspectRatio(1.501, stageW, stageH);
 \t\tpager.onResize(stageW, stageH);
 \t\tvar out = pager.tick(tMs, stageW, stageH);
-\t\tif (out.kind == PAGER_EVENT_INDEX_CHANGED) {
-\t\t\tExpect.intEq(out.index, 3, "commits to next photo after sliding into place");
-\t\t\tExpect.isTrue(Math.fabs(pager.page) < 0.01, "resets page to 0 upon commit");
-\t\t\tcommitted = true;
-\t\t\tbreak;
+\t\tswitch (out.tag) {
+\t\t\tcase PagerEvent.IndexChanged: {
+\t\t\t\tint idx = out.data.IndexChanged.index;
+\t\t\t\tExpect.intEq(idx, 3, "commits to next photo after sliding into place");
+\t\t\t\tExpect.isTrue(Math.fabs(pager.page) < 0.01, "resets page to 0 upon commit");
+\t\t\t\tcommitted = true;
+\t\t\t\tbreak;
+\t\t\t}
+\t\t\tdefault: { break; }
 \t\t}
+\t\tif (committed) { break; }
 \t\t/* During settle animation, page MUST progress monotonically toward -stageW (never reset to 0!). */
 \t\tExpect.isTrue(pager.page < -400.0, "page must never snap back to 0 during settle animation");
 \t\tExpect.isTrue(pager.page <= prevPage + 0.01, "page slides monotonically left toward -stageW");
@@ -286,7 +302,11 @@ int main() {
 \t\tExpect.isTrue(pager.x <= prevXD + 0.01 && pager.y <= prevYD + 0.01, "on release, photo animates monotonically from cursor toward top-left grid tile");
 \t\tprevXD = pager.x;
 \t\tprevYD = pager.y;
-\t\tif (dout.kind == PAGER_EVENT_DISMISSED) { dismissed = true; break; }
+\t\tswitch (dout.tag) {
+\t\t\tcase PagerEvent.Dismissed: { dismissed = true; break; }
+\t\t\tdefault: { break; }
+\t\t}
+\t\tif (dismissed) { break; }
 \t}
 \tExpect.isTrue(dismissed, "cursor-to-tile dismiss completes cleanly");
 \tExpect.isTrue(Math.fabs(pager.x - (-420.0)) < 1.0 && Math.fabs(pager.y - (-273.5)) < 1.0, "dismiss lands on exact grid tile center");
@@ -308,7 +328,12 @@ int main() {
 \tExpect.isTrue(pager.isDismissPending(), "click-drag down past threshold requests dismiss");
 \tpager.beginDismiss(stageW, stageH, 470.0);
 \tvar dragDismissEnd = pager.tick(800.0, stageW, stageH);
-\tExpect.isTrue(dragDismissEnd.kind == PAGER_EVENT_DISMISSED, "click-drag dismiss completes");
+\tbool dragDismissed = false;
+\tswitch (dragDismissEnd.tag) {
+\t\tcase PagerEvent.Dismissed: { dragDismissed = true; break; }
+\t\tdefault: { break; }
+\t}
+\tExpect.isTrue(dragDismissed, "click-drag dismiss completes");
 \tExpect.isTrue(Math.fabs(pager.x - 420.0) < 1.0 && Math.fabs(pager.y - 226.5) < 1.0, "click-drag dismiss lands on exact bottom-right grid tile center");
 
 \t/* 2. Dock-style FilmstripScrubber interaction oracle:
@@ -323,7 +348,12 @@ int main() {
 \tAppKeyModifiers noMod = AppKeyModifiers(false, false, false, false);
 \tAppPointerEvent tapDown = AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, stageW * 0.5, stageH - 12.0, noMod, 1);
 \tvar o1 = scrubber.onPointer(tapDown, stageW * 0.5, stageH - 12.0, stageW, stageH, 1.0, 100.0);
-\tExpect.isTrue(o1.consumed, "tapping collapsed pill consumes press");
+\tbool o1Consumed = false;
+\tswitch (o1.tag) {
+\t\tcase ScrubberEvent.Consumed: { o1Consumed = true; break; }
+\t\tdefault: { break; }
+\t}
+\tExpect.isTrue(o1Consumed, "tapping collapsed pill consumes press");
 \tExpect.isTrue(scrubber.isPinnedOpen(), "tapping collapsed pill pins Dock open");
 \tfor (int f = 1; f <= 30; f++) {
 \t\tscrubber.tick(100.0 + (double)f * 10.0, stageW, stageH, 1.0);
@@ -347,7 +377,12 @@ int main() {
 \tscrubber.onPointer(dDown, 700.0, stageH - 40.0, stageW, stageH, 1.0, 500.0);
 \tscrubber.onPointer(dMove, 520.0, stageH - 40.0, stageW, stageH, 1.0, 520.0);
 \tvar dragOut = scrubber.onPointer(dUp, 520.0, stageH - 40.0, stageW, stageH, 1.0, 530.0);
-\tExpect.isTrue(dragOut.consumed && dragOut.kind == SCRUBBER_EVENT_NONE, "drag scrub does not accidentally fire tap select");
+\tbool dragConsumed = false;
+\tswitch (dragOut.tag) {
+\t\tcase ScrubberEvent.Consumed: { dragConsumed = true; break; }
+\t\tdefault: { break; }
+\t}
+\tExpect.isTrue(dragConsumed, "drag scrub does not accidentally fire tap select");
 \tExpect.isTrue(scrubber.scrollX > beforeDrag + 150.0, "drag scrub translates filmstrip");
 
 \t/* Tap on a visible thumbnail jumps directly to that photo. */
@@ -357,12 +392,22 @@ int main() {
 \tdouble tapY = (double)(targetSlot.y + targetSlot.height * 0.5f);
 \tscrubber.onPointer(AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, tapX, tapY, noMod, 1), tapX, tapY, stageW, stageH, 1.0, 600.0);
 \tvar selOut = scrubber.onPointer(AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, tapX, tapY, noMod, 1), tapX, tapY, stageW, stageH, 1.0, 615.0);
-\tExpect.isTrue(selOut.kind == SCRUBBER_EVENT_SELECT_POS, "tapping scrubber thumbnail selects photo");
-\tExpect.intEq(selOut.position, targetSlot.visiblePos, "selected position matches tapped thumbnail");
+\tint selPos = -1;
+\tswitch (selOut.tag) {
+\t\tcase ScrubberEvent.SelectedPosition: { selPos = selOut.data.SelectedPosition.position; break; }
+\t\tdefault: { break; }
+\t}
+\tExpect.isTrue(selPos >= 0, "tapping scrubber thumbnail selects photo");
+\tExpect.intEq(selPos, targetSlot.visiblePos, "selected position matches tapped thumbnail");
 
 \t/* Tapping outside expanded Dock collapses it back to tiny pill. */
 \tvar outTap = scrubber.onPointer(AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, 600.0, 200.0, noMod, 1), 600.0, 200.0, stageW, stageH, 1.0, 700.0);
-\tExpect.isTrue(!outTap.consumed, "tap outside Dock passes through to viewer");
+\tbool outIgnored = false;
+\tswitch (outTap.tag) {
+\t\tcase ScrubberEvent.Ignored: { outIgnored = true; break; }
+\t\tdefault: { break; }
+\t}
+\tExpect.isTrue(outIgnored, "tap outside Dock passes through to viewer");
 \tfor (int f = 1; f <= 40; f++) {
 \t\tscrubber.tick(700.0 + (double)f * 12.0, stageW, stageH, 1.0);
 \t}

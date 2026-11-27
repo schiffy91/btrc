@@ -191,9 +191,9 @@ class AESGCM {
 		if (keyLen != 16 && keyLen != 32) { return null; }
 		int length = plaintext.length;
 		int aadLen = associated.length;
-		if (length > 16384 || aadLen > 256) { return null; }
-		unsigned char plainBuf[16384];
-		unsigned char cipherBuf[16400];
+		if (length > 16624 || aadLen > 256) { return null; }
+		unsigned char plainBuf[16624];
+		unsigned char cipherBuf[16640];
 		unsigned char aadBuf[256];
 		unsigned char nonceBuf[12];
 		unsigned char keyBuf[32];
@@ -214,10 +214,10 @@ class AESGCM {
 		int keyLen = key.length;
 		int total = ciphertextAndTag.length;
 		int aadLen = associated.length;
-		if ((keyLen != 16 && keyLen != 32) || total < 16 || total > 16400 || aadLen > 256) { return null; }
+		if ((keyLen != 16 && keyLen != 32) || total < 16 || total > 16640 || aadLen > 256) { return null; }
 		int length = total - 16;
-		unsigned char cipherBuf[16400];
-		unsigned char plainBuf[16384];
+		unsigned char cipherBuf[16640];
+		unsigned char plainBuf[16624];
 		unsigned char aadBuf[256];
 		unsigned char nonceBuf[12];
 		unsigned char keyBuf[32];

@@ -365,7 +365,8 @@ class ExpressionLowerer {
 		bool leftOwned = self.ownershipSemantics.unconsumedOwnedResult(expression.left, environment, callableFlow);
 		Node? leftType = self.resolvedExpressionType(expression.left, varTypes);
 		Node? rightType = self.resolvedExpressionType(expression.right, varTypes);
-		Node? overload = self.ownershipSemantics.binaryMethod(leftType, expression.op);
+		bool isNullEquality = (expression.op == "==" || expression.op == "!=") && ((leftType != null && leftType.base == "null") || (rightType != null && rightType.base == "null"));
+		Node? overload = isNullEquality ? null : self.ownershipSemantics.binaryMethod(leftType, expression.op);
 		Node? rightTargetType = rightType;
 		if (overload != null && overload.params().length > 0) {
 			rightTargetType = self.cTypes.resolveBodyType(overload.params().get(0).type, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
@@ -1559,6 +1560,7 @@ class ExpressionLowerer {
 
 	public IRNode? lowerOverloadedValues(string op, IRNode left, IRNode right, Node? leftType, Node? rightType) {
 		if (leftType == null) { return null; }
+		if ((op == "==" || op == "!=") && (leftType.base == "null" || (rightType != null && rightType.base == "null"))) { return null; }
 		string magic = self.operators.binaryMethodName(op);
 		if (magic == "") { return null; }
 		if (self.analyzed.isClass(leftType.base)) {

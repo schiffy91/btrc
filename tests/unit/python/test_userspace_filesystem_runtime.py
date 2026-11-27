@@ -80,7 +80,7 @@ def test_windows_has_no_userspace_filesystems(compiler: str, tmp_path: Path, req
     """The module has a Linux provider only; another target refuses the import."""
     environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
     source = tmp_path / "Mount.btrc"
-    source.write_text("import Library.FileSystem.Userspace;\n\nint main() { return Userspace.supported() ? 0 : 1; }\n")
+    source.write_text("import Library.System.FUSE.Userspace;\n\nint main() { return Userspace.supported() ? 0 : 1; }\n")
     if compiler == "python":
         command = [sys.executable, "-m", "src.compiler.python.main", str(source), "--strict-imports"]
         command += ["--target", "windows-x86_64", "--no-cache", "-o", str(source.with_suffix(".c"))]

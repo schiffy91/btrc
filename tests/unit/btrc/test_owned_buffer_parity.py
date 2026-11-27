@@ -113,36 +113,36 @@ def test_fixture_runs_from_both_frontends_with_gcc_and_clang(
     ("source_text", "reference_diagnostic", "selfhost_diagnostic"),
     (
         (
-            "import Library.OwnedBuffer;\nint main() { OwnedBuffer<string> values; return 0; }",
+            "import Library.Media.Realtime.OwnedBuffer;\nint main() { OwnedBuffer<string> values; return 0; }",
             "OwnedBuffer<T> payload must be realtime POD without managed or atomic ownership",
             "OwnedBuffer<T> payload must be realtime POD without managed or atomic ownership",
         ),
         (
-            "import Library.OwnedBuffer;\nint main() { OwnedBuffer<Atomic<uint>> values; return 0; }",
+            "import Library.Media.Realtime.OwnedBuffer;\nint main() { OwnedBuffer<Atomic<uint>> values; return 0; }",
             "OwnedBuffer<T> payload must be realtime POD without managed or atomic ownership",
             "OwnedBuffer<T> payload must be realtime POD without managed or atomic ownership",
         ),
         (
-            "import Library.OwnedBuffer;\nstruct Payload { string values[2]; };\n"
+            "import Library.Media.Realtime.OwnedBuffer;\nstruct Payload { string values[2]; };\n"
             "int main() { OwnedBuffer<struct Payload> values; return 0; }",
             "OwnedBuffer<T> payload must be realtime POD without managed or atomic ownership",
             "OwnedBuffer<T> payload must be realtime POD without managed or atomic ownership",
         ),
         (
-            "import Library.OwnedBuffer;\nstruct Payload { Atomic<uint> values[2]; };\n"
+            "import Library.Media.Realtime.OwnedBuffer;\nstruct Payload { Atomic<uint> values[2]; };\n"
             "int main() { OwnedBuffer<struct Payload> values; return 0; }",
             "OwnedBuffer<T> payload must be realtime POD without managed or atomic ownership",
             "Atomic<T> owner type must be direct mutable stable storage",
         ),
         (
-            "import Library.OwnedBuffer;\n"
+            "import Library.Media.Realtime.OwnedBuffer;\n"
             "int main() { AtomicBuffer<uint> values = AtomicBuffer((size_t)1); "
             "values.tryGet((size_t)0, null); return 0; }",
             "Class 'AtomicBuffer' has no field or method 'tryGet'",
             "Class 'AtomicBuffer' has no field or method 'tryGet'",
         ),
         (
-            "import Library.Array;\nint main() { Array<Atomic<uint>> values; return 0; }",
+            "import Library.Core.Collections.Array;\nint main() { Array<Atomic<uint>> values; return 0; }",
             "cannot embed an Atomic<T> owner in shallow copyable storage",
             "cannot embed an Atomic<T> owner in shallow copyable storage",
         ),

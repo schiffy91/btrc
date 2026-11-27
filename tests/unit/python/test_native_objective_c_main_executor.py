@@ -180,7 +180,7 @@ name = "Foundation"
 os = ["macos"]
 """
 
-PROGRAM = """import Library.Callback;
+PROGRAM = """import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int deliveries = 0;
@@ -388,7 +388,7 @@ def test_main_executor_rejects_other_forms(main_project, native_compile, old, ne
     source = main_project
     assert old in CALLER_MANIFEST
     (source.parent.parent / "btrc.toml").write_text(CALLER_MANIFEST.replace(old, new, 1))
-    source.write_text("import Library.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert "executor currently requires caller, or main for a stored Objective-C block" in str(compiled.failure) + str(

@@ -133,7 +133,7 @@ def test_parenthesis_text_inside_string_is_not_a_call():
 
 def test_collection_commas_do_not_advance_active_parameter():
     source = (
-        "import Library.Vector;\n"
+        "import Library.Core.Collections.Vector;\n"
         "int choose(Vector<int> values, int fallback, int extra) { return fallback; }\n"
         "int main() { return choose([1, 2], 3, 4); }\n"
     )
@@ -181,13 +181,13 @@ def test_completion_user_class_static_methods():
 
 
 def test_completion_static_methods_after_stdlib_class():
-    src = 'import Library.Strings;\nint main() { string s = Strings.repeat("a", 2); return 0; }\n'
+    src = 'import Library.Core.Text.Strings;\nint main() { string s = Strings.repeat("a", 2); return 0; }\n'
     names = {i.label for i in get_completions(analyze(src), pos_of(src, "Strings.repeat", offset=8))}
     assert "repeat" in names
 
 
 def test_completion_after_stdlib_class_name():
-    src = "import Library.Math;\nint main() { int x = Math.abs(-3); return x; }\n"
+    src = "import Library.Core.Math;\nint main() { int x = Math.abs(-3); return x; }\n"
     names = {i.label for i in get_completions(analyze(src), pos_of(src, "Math.abs", offset=5))}
     assert names  # Math.* static methods offered
 
@@ -195,7 +195,7 @@ def test_completion_after_stdlib_class_name():
 def test_completion_stdlib_class_dedup():
     # Strings is both in the analyzed class_table and the stdlib static table;
     # the dedup loop avoids duplicate labels.
-    src = 'import Library.Strings;\nint main() { string s = Strings.copy("x"); return 0; }\n'
+    src = 'import Library.Core.Text.Strings;\nint main() { string s = Strings.copy("x"); return 0; }\n'
     items = get_completions(analyze(src), pos_of(src, "Strings.copy", offset=8))
     labels = [i.label for i in items]
     assert len(labels) == len(set(labels))  # no duplicates

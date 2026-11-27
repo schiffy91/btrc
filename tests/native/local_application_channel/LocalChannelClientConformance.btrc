@@ -6,6 +6,7 @@ import Library.Net.IPC;
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -21,7 +22,7 @@ class ChannelPeer {
 	class int listenAt(string path) {
 		int descriptor = socket(AF_UNIX, SOCK_STREAM, 0);
 		assert(descriptor >= 0);
-		LocalSocketAddress address;
+		struct sockaddr_un address;
 		memset(&address, 0, sizeof(address));
 		address.sun_family = AF_UNIX;
 		memcpy(address.sun_path, path, (size_t)path.length + (size_t)1);
@@ -67,6 +68,17 @@ class ChannelPeer {
 
 int main() {
 	string directory = FileSystem.tempDir("btrc-channel-client");
+	if (directory.length >= 80) {
+		FileSystem.removeRecursive(directory);
+		directory = "";
+		for (int attempt = 0; attempt < 64; attempt++) {
+			string candidate = f"/tmp/btrc-lcc-{(long)getpid()}-{attempt}";
+			if (mkdir(candidate, (mode_t)0o700) == 0) {
+				directory = FileSystem.realPath(candidate);
+				break;
+			}
+		}
+	}
 	assert(!directory.isEmpty());
 	string endpoint = f"{directory}/peer.sock";
 	var configuration = LocalApplicationChannelConfiguration(4, 64, 1000, 4);
@@ -92,8 +104,13 @@ int main() {
 		if (child == (pid_t)0) { ChannelPeer.respond(listener, mode); }
 		close(listener);
 		var outcome = LocalApplicationChannelClient.request(endpoint, payload, configuration, mode == 5 ? 50 : 2000);
-		if (mode == 0) { assert(outcome.completed() && outcome.response.length == 3 && outcome.response.data[0] == 'x' && outcome.response.data[1] == 0 && outcome.response.data[2] == 'y'); }
-		else if (mode == 1) { assert(outcome.completed() && outcome.response.length == 0); }
+		if (mode == 0) {
+			var resp = outcome.response;
+			assert(outcome.completed() && resp != null && resp.length == 3 && resp.get(0) == 'x' && resp.get(1) == 0 && resp.get(2) == 'y');
+		} else if (mode == 1) {
+			var resp = outcome.response;
+			assert(outcome.completed() && resp != null && resp.length == 0);
+		}
 		else if (mode == 2) { assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE); }
 		else if (mode == 5) { assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT && outcome.nativeError == ETIMEDOUT); }
 		else { assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED); }

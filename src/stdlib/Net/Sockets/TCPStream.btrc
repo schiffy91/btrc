@@ -88,6 +88,11 @@ class TCPStream {
 		TCPStreamProvider.closeRaw(descriptor);
 	}
 
+	/* Close this process's copy of a detached descriptor without shutting down shared peers. */
+	class void releaseDescriptor(int descriptor) {
+		if (descriptor >= 0) { TCPStreamProvider.closeRaw(descriptor); }
+	}
+
 	class bool shutdownSendDescriptor(int descriptor) { return TCPStreamProvider.shutdownSendRaw(descriptor); }
 
 	class int receiveChunkDescriptor(int descriptor, Bytes into, int maximum) { return TCPStreamProvider.receiveChunk(descriptor, into, maximum); }
@@ -115,11 +120,18 @@ class TCPStream {
 		return TCPStream(descriptor, remote);
 	}
 
-	/* Connected local stream pair, both nonblocking and close-on-exec. */
-	class TCPStreamPair localPair() {
+	class Vector<int> openRawPair() {
 		int firstDescriptor = -1;
 		int secondDescriptor = -1;
 		TCPStreamProvider.openPair(&firstDescriptor, &secondDescriptor);
+		return [firstDescriptor, secondDescriptor];
+	}
+
+	/* Connected local stream pair, both nonblocking and close-on-exec. */
+	class TCPStreamPair localPair() {
+		Vector<int> pair = TCPStream.openRawPair();
+		int firstDescriptor = pair.get(0);
+		int secondDescriptor = pair.get(1);
 		TCPStream first = TCPStream.adopt(firstDescriptor, IPv4Address.loopback());
 		try {
 			TCPStream second = TCPStream.adopt(secondDescriptor, IPv4Address.loopback());

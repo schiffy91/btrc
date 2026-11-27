@@ -7,20 +7,32 @@ import ./TLS13Hello.btrc;
 import ./X509PeerName.btrc;
 
 void writeBytes(Bytes? data) {
-	if (data == null || fwrite(data.data, (size_t)1, (size_t)data.length, stdout) != (size_t)data.length) {
-		throw "cannot write handshake bytes";
+	if (data == null) { throw "cannot write handshake bytes"; }
+	unsigned char chunk[4096];
+	int offset = 0;
+	while (offset < data.length) {
+		int step = data.length - offset > 4096 ? 4096 : data.length - offset;
+		for (int i = 0; i < step; i++) { chunk[i] = (unsigned char)data.get(offset + i); }
+		if (fwrite(chunk, (size_t)1, (size_t)step, stdout) != (size_t)step) { throw "cannot write handshake bytes"; }
+		offset += step;
 	}
 	Console.flush();
 }
 
 Bytes readFrame() {
-	Bytes frame = Bytes.zeros(5);
-	if (fread(frame.data, (size_t)1, (size_t)5, stdin) != (size_t)5) { throw "missing record"; }
+	unsigned char header[5];
+	if (fread(header, (size_t)1, (size_t)5, stdin) != (size_t)5) { throw "missing record"; }
+	Bytes frame = Bytes.fromRaw((char*)header, 5);
 	int length = frame.readU16BE(3);
 	if (length < 1 || length > 16640) { throw "invalid fragment"; }
-	Bytes body = Bytes.zeros(length);
-	if (fread(body.data, (size_t)1, (size_t)length, stdin) != (size_t)length) { throw "truncated fragment"; }
-	frame.appendBytes(body);
+	unsigned char chunk[4096];
+	int remaining = length;
+	while (remaining > 0) {
+		int step = remaining > 4096 ? 4096 : remaining;
+		if (fread(chunk, (size_t)1, (size_t)step, stdin) != (size_t)step) { throw "truncated fragment"; }
+		frame.appendRaw((char*)chunk, step);
+		remaining -= step;
+	}
 	return frame;
 }
 

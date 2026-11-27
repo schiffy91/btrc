@@ -7,7 +7,15 @@ from types import MappingProxyType
 from lsprotocol import types as lsp
 
 from src.compiler.python.analyzer.program import ClassInfo
-from src.compiler.python.syntax.ast.generated import CallExpr, FieldDecl, Identifier, MethodDecl, NewExpr, VarDeclStmt
+from src.compiler.python.syntax.ast.generated import (
+    CallExpr,
+    FieldDecl,
+    Identifier,
+    MethodDecl,
+    NewExpr,
+    PropertyDecl,
+    VarDeclStmt,
+)
 from src.compiler.python.syntax.tokens import Token, TokenKind
 from src.devex.lsp.analysis.document import DocumentAnalysis
 from src.devex.lsp.analysis.resolution import SemanticResolver
@@ -159,6 +167,17 @@ class HoverProvider:
                 fdecl = cinfo.fields[member_name]
                 if isinstance(fdecl, FieldDecl):
                     return self._format_field_info(cname, member_name, fdecl, class_table)
+            if member_name in cinfo.properties:
+                pdecl = cinfo.properties[member_name]
+                if isinstance(pdecl, PropertyDecl):
+                    ptype = self.resolver.type_repr(pdecl.type, class_table)
+                    return f"```btrc\n{pdecl.access} {ptype} {member_name}\n```\nProperty of `{cname}`"
+            if (
+                member_name == "length"
+                and cname in {"Array", "List", "Map", "Set", "Vector", "Bytes", "StringBuilder"}
+                and "len" in cinfo.fields
+            ):
+                return f"```btrc\nint length\n```\nLength of `{cname}`"
             cname = cinfo.parent
         return None
 

@@ -23,7 +23,7 @@ from tests.harness.c_toolchains import host_c_compiler
 ROOT = Path(__file__).resolve().parents[3]
 C_COMPILER = host_c_compiler()
 PROGRAM = r"""
-    import Library.Process;
+    import Library.System.Process;
 
     int main() {
         ExecResult background = ChildProcess.run("/bin/sh", ["-c", "read line; printf 'bg:%s' \"$line\""], stdinMode=CHILD_STDIN_INHERIT, timeoutMilliseconds=1000);

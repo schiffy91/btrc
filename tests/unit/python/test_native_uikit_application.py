@@ -54,7 +54,7 @@ name = "Foundation"
 os = ["ios"]
 """
 
-PROGRAM = """import Library.Callback;
+PROGRAM = """import Library.Interop.Callback;
 import ./UIKit.btrc;
 #include <stdio.h>
 #include <stdlib.h>
@@ -346,7 +346,7 @@ cancellation = "entry-barrier"
     1,
 )
 
-CONTROLS_PROGRAM = """import Library.Callback;
+CONTROLS_PROGRAM = """import Library.Interop.Callback;
 import ./UIKit.btrc;
 #include <stdio.h>
 #include <stdlib.h>
@@ -411,9 +411,9 @@ def test_uikit_controls_deliver_actions_through_btrc(frontend, tmp_path: Path, r
     assert expected in output, output
 
 
-PERSISTENCE_PROGRAM = """import Library.Callback;
-import Library.FileSystem;
-import Library.FileSystem.ApplicationDirectories;
+PERSISTENCE_PROGRAM = """import Library.Interop.Callback;
+import Library.System.FileSystem;
+import Library.System.FileSystem.ApplicationDirectories;
 import ./UIKit.btrc;
 #include <stdio.h>
 #include <stdlib.h>
@@ -540,7 +540,7 @@ name = "Foundation"
 os = ["ios"]
 """
 
-SCENE_PROGRAM = """import Library.Callback;
+SCENE_PROGRAM = """import Library.Interop.Callback;
 import ./UIKit.btrc;
 #include <stdio.h>
 #include <stdlib.h>
@@ -647,7 +647,7 @@ os = ["ios"]
     1,
 )
 
-VIEW_PROGRAM = """import Library.Callback;
+VIEW_PROGRAM = """import Library.Interop.Callback;
 import ./UIKit.btrc;
 #include <stdio.h>
 #include <stdlib.h>
@@ -791,7 +791,7 @@ name = "Foundation"
 os = ["ios"]
 """
 
-RESPONDER_PROGRAM = """import Library.Callback;
+RESPONDER_PROGRAM = """import Library.Interop.Callback;
 import ./UIKit.btrc;
 import ./Selectors.btrc;
 #include <stdio.h>

@@ -181,6 +181,8 @@ class OwnershipSemantics {
 				return true;
 			}
 			Node? leftType = self.expressionType(expression.left, environment);
+			Node? rightType = self.expressionType(expression.right, environment);
+			if ((expression.op == "==" || expression.op == "!=") && ((leftType != null && leftType.base == "null") || (rightType != null && rightType.base == "null"))) { return false; }
 			return self.binaryMethod(leftType, expression.op) != null;
 		}
 		if (expression.kind == NK_UNARY_EXPR && managedResult && expression.op == "-") {

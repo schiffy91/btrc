@@ -18,9 +18,9 @@ import pytest
 from tests.unit.btrc.diagnostic_harness import diagnostic_identity
 from tests.unit.btrc.selfhost_snippet_harness import compile_reference_source, compile_source, strict_build_and_run
 
-PRELUDE = """import Library.OwnedBuffer;
-import Library.SPSC;
-import Library.Vector;
+PRELUDE = """import Library.Media.Realtime.OwnedBuffer;
+import Library.Media.Realtime.SPSC;
+import Library.Core.Collections.Vector;
 
 class ProbeView {
     public int id;

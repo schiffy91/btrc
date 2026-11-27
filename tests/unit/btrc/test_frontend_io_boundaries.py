@@ -658,7 +658,7 @@ def test_stdlib_symbol_index_detects_changes_and_recovers_atomically(
     invalid_stdlib_source = "class Beta { }\nclass {\n"
     fixed_stdlib_source = "class Beta { }\nclass Gamma { }\n"
     program.write_text(
-        "import Library.FileSystem;\n"
+        "import Library.System.FileSystem;\n"
         f"import {json.dumps(str(frontend_stage))};\n"
         "\n"
         "FeVisibilityCheckResult checkStdlibSnapshot(\n"
@@ -789,7 +789,7 @@ def test_store_source_identity_survives_deduplicating_relinks(tmp_path: Path) ->
     executable = tmp_path / "StoreIdentity"
     program.write_text(
         "#include <unistd.h>\n"
-        "import Library.FileSystem;\n"
+        "import Library.System.FileSystem;\n"
         f"import {json.dumps(str(source_io))};\n"
         "\n"
         "int main() {\n"

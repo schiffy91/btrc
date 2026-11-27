@@ -37,6 +37,7 @@ prelude = [
 	"Collections.Iterable",
 	"Bytes.Bytes",
 	"Text.StringBuilder",
+	"Text.Strings",
 	"Math.Math",
 	"Data.JSON",
 	"Time.DateTime",
@@ -44,51 +45,6 @@ prelude = [
 ]
 
 [dependencies]
-
-[[native.bindings]]
-module = "Text.Glob"
-header = "Text/GlobNative.h"
-language = "c"
-standard = "c11"
-symbols = ["btrcCoreGlobMatch"]
-read-only-borrows = ["btrcCoreGlobMatch.pattern", "btrcCoreGlobMatch.text"]
-
-[[native.bindings]]
-module = "Text.Regex"
-header = "Text/RegexNative.h"
-language = "c"
-standard = "c11"
-symbols = [
-	"BtrcRegexHandle",
-	"btrcCoreRegexCompile",
-	"btrcCoreRegexRelease",
-	"btrcCoreRegexTest",
-	"btrcCoreRegexMatchFull",
-	"btrcCoreRegexFindFirst",
-	"btrcCoreRegexSearch",
-	"btrcCoreRegexMatchStart",
-	"btrcCoreRegexMatchEnd",
-]
-owned-results = ["btrcCoreRegexCompile"]
-read-only-borrows = [
-	"btrcCoreRegexCompile.pattern",
-	"btrcCoreRegexTest.text",
-	"btrcCoreRegexMatchFull.text",
-	"btrcCoreRegexFindFirst.text",
-	"btrcCoreRegexSearch.text",
-]
-borrowed-parameters = [
-	"btrcCoreRegexTest.handle",
-	"btrcCoreRegexMatchFull.handle",
-	"btrcCoreRegexFindFirst.handle",
-	"btrcCoreRegexSearch.handle",
-	"btrcCoreRegexMatchStart.handle",
-	"btrcCoreRegexMatchEnd.handle",
-]
-
-[native.bindings.resources.BtrcRegexHandle]
-ownership = "unique"
-release = "btrcCoreRegexRelease"
 
 [[native.bindings]]
 module = "Text.Grapheme"
@@ -153,83 +109,3 @@ path = "Text/Unicode/LineBreak.c"
 language = "c"
 standard = "c11"
 modules = ["Text.LineBreak"]
-
-[[native.bindings]]
-module = "Math.Math"
-header = "Math/MathNative.h"
-language = "c"
-standard = "c11"
-symbols = [
-	"btrcCoreMathInfinityFloat",
-	"btrcCoreMathInfinityDouble",
-	"btrcCoreMathMaxFiniteFloat",
-	"btrcCoreMathIsFiniteFloat",
-	"btrcCoreMathIsFiniteDouble",
-	"btrcCoreMathIsNanFloat",
-	"btrcCoreMathIsNanDouble",
-]
-
-[[native.bindings]]
-module = "Math.Random"
-header = "Math/RandomNative.h"
-language = "c"
-standard = "c11"
-symbols = ["btrcCoreRandomTimeEntropy"]
-
-[[native.bindings]]
-module = "Time.DateTime"
-header = "Time/TimeNative.h"
-language = "c"
-standard = "c11"
-symbols = [
-	"BtrcCivilTime",
-	"btrcCoreTimeNowLocal",
-	"btrcCoreTimeNowUtc",
-	"btrcCoreTimeIntMin",
-	"btrcCoreTimeIntMax",
-]
-
-[[native.bindings]]
-module = "Time.Timer"
-header = "Time/TimeNative.h"
-language = "c"
-standard = "c11"
-symbols = [
-	"btrcCoreMonotonicMilliseconds",
-	"btrcCoreMonotonicNanoseconds",
-	"btrcCoreSleepSeconds",
-	"btrcCoreSleepMillis",
-	"btrcCoreTimeLongLongMax",
-]
-
-[[native.bindings]]
-module = "Data.JSON"
-header = "Data/JsonNative.h"
-language = "c"
-standard = "c11"
-symbols = [
-	"BtrcJsonScratch",
-	"btrcCoreJsonScratchNew",
-	"btrcCoreJsonScratchRelease",
-	"btrcCoreJsonParseDouble",
-	"btrcCoreJsonFormatInt64",
-	"btrcCoreJsonFormatDouble",
-]
-owned-results = ["btrcCoreJsonScratchNew"]
-read-only-borrows = ["btrcCoreJsonParseDouble.token"]
-borrowed-parameters = [
-	"btrcCoreJsonFormatInt64.scratch",
-	"btrcCoreJsonFormatDouble.scratch",
-]
-
-[native.bindings.resources.BtrcJsonScratch]
-ownership = "unique"
-release = "btrcCoreJsonScratchRelease"
-
-[native.bindings.copied-results.btrcCoreJsonFormatInt64]
-kind = "string"
-owner = "scratch"
-
-[native.bindings.copied-results.btrcCoreJsonFormatDouble]
-kind = "string"
-owner = "scratch"

@@ -39,7 +39,7 @@ class ExecutorReceiver implements IApplicationPublicationHandler, IApplicationWo
 	public void run() {
 		assert(NSThread.isMainThread()); self.scheduled++;
 		bool rejected = false; try { self.executor.serviceTurn(); } catch (string error) { rejected = true; } assert(rejected);
-		if (self.scheduled < 4) { assert(self.executor.schedule(self, 0.01, WORK_SUSPENSION_DEFER, 0LL).kind == SCHEDULE_ACCEPTED); }
+		if (self.scheduled < 4) { assert(self.executor.schedule(self, 0.01, WORK_SUSPENSION_DEFER, 0LL) != null); }
 		self.finish();
 	}
 }

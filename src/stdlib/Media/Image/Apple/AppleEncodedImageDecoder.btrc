@@ -76,13 +76,13 @@ class ImageIODecodeSession {
 			int count = totalBytes - offset;
 			if (count > 4096) { count = 4096; }
 			for (int i = 0; i < count; i++) { chunk[i] = (uint8_t)self._encoded.get(offset + i); }
-			CFDataAppendBytes(data, chunk, (CFIndex)count);
+			CFDataAppendBytes(data, (const UInt8*)&chunk[0], (CFIndex)count);
 		}
 		var options = CFDictionaryCreateMutable(kCFAllocatorDefault, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
 		if (options == null) { return self.rejected(ENCODED_IMAGE_DECODE_OUT_OF_MEMORY); }
 		self._options = options;
 		CFDictionarySetValue(options, kCGImageSourceShouldCache, kCFBooleanFalse);
-		var source = CGImageSourceCreateWithData((CFDataRef)data, options);
+		var source = btrcImageSourceCreateWithMutableData(data, options);
 		if (source == null) { return self.rejected(ENCODED_IMAGE_DECODE_CORRUPT); }
 		self._source = source;
 		if (!ImageIODecodeSession.typeMatches(source, format) || CGImageSourceGetCount(source) == 0) { return self.rejected(ENCODED_IMAGE_DECODE_CORRUPT); }

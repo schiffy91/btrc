@@ -215,7 +215,7 @@ os = ["macos"]
 """
 
 
-PROGRAM = """import Library.Callback;
+PROGRAM = """import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 #include <stdio.h>
@@ -461,7 +461,7 @@ def test_scoped_super_admission_nested_metadata(admission_project, native_compil
     assert completed.returncode == 0, (completed.returncode, completed.stderr)
 
 
-REFUSED_RESULT_PROGRAM = """import Library.Callback;
+REFUSED_RESULT_PROGRAM = """import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int beforeCount = 0;
@@ -514,7 +514,7 @@ int main() {
 """
 
 
-PAYLOAD_FREE_PROGRAM = """import Library.Callback;
+PAYLOAD_FREE_PROGRAM = """import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int mode = 0;
@@ -636,7 +636,7 @@ def test_scoped_super_explicit_all_rejects_null(admission_project, native_compil
     assert "super-admission: null argument" in completed.stderr
 
 
-LEGACY_INITIALIZER_PROGRAM = """import Library.Callback;
+LEGACY_INITIALIZER_PROGRAM = """import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int created = 0;
@@ -725,7 +725,9 @@ def test_scoped_super_before_arguments_identity(admission_project, native_compil
     (admission_project.parent.parent / "btrc.toml").write_text(
         first.replace("[[native.sources]]", extra + "[[native.sources]]", 1)
     )
-    admission_project.write_text("import Library.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
+    admission_project.write_text(
+        "import Library.Interop.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n"
+    )
     completed = native_compile(admission_project)
     if mode == "all":
         assert completed.successful, (completed.failure, completed.diagnostics)
@@ -813,7 +815,7 @@ def test_scoped_super_admission_rejects_metadata(admission_project, native_compi
 def test_scoped_super_admission_rejects_method_forms(admission_project, native_compile, symbol, message):
     source = admission_project
     (source.parent.parent / "btrc.toml").write_text(manifest({symbol: ("before", "after")}))
-    source.write_text("import Library.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
     completed = native_compile(source)
     assert not completed.successful
     assert message in str(completed.failure), completed.failure
@@ -832,7 +834,7 @@ def test_scoped_super_admission_x86_bool(admission_project, frontend, sdk_bool, 
             refused_results=None if refused_result is None else {symbol: refused_result},
         )
     )
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 class Receiver implements IAdmission {
     public bool beforeQuery() { return true; }

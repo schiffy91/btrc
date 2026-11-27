@@ -13,6 +13,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 import pytest
 
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import require_linux_reader
 from tests.unit.python.test_first_party_wayland_window import (
     ROOT,
@@ -58,7 +59,9 @@ def can_load_atspi():
 
 def matched_sans_font(style=""):
     query = f"Noto Sans:style={style}" if style else "Noto Sans"
-    lines = subprocess.check_output(["fc-match", "-f", "%{file}\n%{family}", query], text=True).splitlines()
+    lines = subprocess.check_output(
+        ["fc-match", "-f", "%{file}\n%{family}", query], text=True, timeout=TOOL_TIMEOUT
+    ).splitlines()
     font = lines[0] if lines else ""
     family = lines[1].split(",", 1)[0].strip() if len(lines) > 1 and lines[1].strip() else "Noto Sans"
     assert Path(font).is_file(), (query, lines)
@@ -70,7 +73,9 @@ def build_app(frontend, source, tmp_path, request, *, timeout=600):
     for tool in ("bwrap", "fc-match"):
         if not shutil.which(tool):
             pytest.skip(f"the real GUI/empty-root observer needs {tool}")
-    sdk = subprocess.run(["pkg-config", "--variable=pcfiledir", "wgpu-native"], capture_output=True, text=True)
+    sdk = subprocess.run(
+        ["pkg-config", "--variable=pcfiledir", "wgpu-native"], capture_output=True, text=True, timeout=TOOL_TIMEOUT
+    )
     pc_dir = sdk.stdout.strip()
     pc_file = Path(pc_dir) / "wgpu-native.pc" if pc_dir else Path()
     if sdk.returncode or not pc_file.is_file():
@@ -80,7 +85,7 @@ def build_app(frontend, source, tmp_path, request, *, timeout=600):
     shutil.copyfile(pc_file, packages / "wgpu-native.pc")
     env = {**os.environ, "PKG_CONFIG_PATH": "", "PKG_CONFIG_LIBDIR": str(packages)}
     for package in SDK_PACKAGES:
-        assert subprocess.run(["pkg-config", "--exists", package], env=env).returncode != 0
+        assert subprocess.run(["pkg-config", "--exists", package], env=env, timeout=TOOL_TIMEOUT).returncode != 0
     executable = tmp_path / "wayland"
     compiler = "python" if frontend == "python" else str(request.getfixturevalue("immutable_btrcc"))
     subprocess.run(
@@ -102,6 +107,7 @@ def build_app(frontend, source, tmp_path, request, *, timeout=600):
         ],
         cwd=ROOT,
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     return executable
 
@@ -128,7 +134,9 @@ def test_preview_directory_picker(frontend, tmp_path, request):
     require_linux_reader()
     if not all(shutil.which(tool) for tool in ("bwrap", "fc-match", "labwc", "dbus-daemon")):
         pytest.skip("requires a private Wayland session and an empty client filesystem")
-    if subprocess.run([sys.executable, "-c", "from gi.repository import Gio, GLib"], capture_output=True).returncode:
+    if subprocess.run(
+        [sys.executable, "-c", "from gi.repository import Gio, GLib"], capture_output=True, timeout=TOOL_TIMEOUT
+    ).returncode:
         pytest.skip("the independent desktop portal peer requires Gio")
     source = ROOT / "tests/native/gui/linux/PortalGUI.btrc"
     executable = build_app(frontend, source, tmp_path, request)
@@ -213,7 +221,9 @@ def test_preview_accessibility_reconnect(preview_app, tmp_path):
 
 
 def elf_interpreter(executable):
-    headers = subprocess.check_output(["readelf", "-lW", executable], text=True, env={**os.environ, "LC_ALL": "C"})
+    headers = subprocess.check_output(
+        ["readelf", "-lW", executable], text=True, env={**os.environ, "LC_ALL": "C"}, timeout=TOOL_TIMEOUT
+    )
     requested = re.search(r"\[Requesting program interpreter: (/[^\]\n]+)\]", headers)
     assert requested, headers
     return requested[1]
@@ -230,17 +240,18 @@ def test_empty_root_preserves_requested_interpreter(tmp_path, monkeypatch):
         input="int main(void) { return 0; }\n",
         text=True,
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     assert elf_interpreter(program) == str(alias)
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     monkeypatch.setenv("WAYLAND_DISPLAY", "unused-display")
     (tmp_path / "unused-display").touch()
-    subprocess.run(empty_root_command(program, tmp_path), check=True)
+    subprocess.run(empty_root_command(program, tmp_path), check=True, timeout=TOOL_TIMEOUT)
 
 
 def empty_root_command(executable, work, options=()):
     executable, work = Path(executable).resolve(), Path(work)
-    listing = subprocess.check_output(["ldd", executable], text=True)
+    listing = subprocess.check_output(["ldd", executable], text=True, timeout=TOOL_TIMEOUT)
     assert not any(lib in listing for lib in RUNTIME_FORBIDDEN), listing
     dependencies = re.findall(r"(?:=>\s+|^\s*)(/[^ ]+)\s+\(", listing, re.M)
     assert dependencies and "not found" not in listing
@@ -313,7 +324,7 @@ def run_in_root(executable, probe, work):
             deadline = time.monotonic() + 12
             while time.monotonic() < deadline:
                 assert app.poll() is None, f"app exited during startup: {app.returncode}"
-                shot = subprocess.check_output(["grim", "-t", "ppm", "-"])
+                shot = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
                 header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", shot)
                 assert header
                 width = int(header[1])
@@ -344,7 +355,11 @@ def run_portal(executable, work):
         socket = address.removeprefix("unix:path=").split(",", 1)[0]
         options.extend(("--ro-bind", socket, socket))
     peer = ROOT / "tests/native/gui/linux/PortalChooserPeer.py"
-    subprocess.run([sys.executable, peer, "--drive-gui", *empty_root_command(executable, work, options)], check=True)
+    subprocess.run(
+        [sys.executable, peer, "--drive-gui", *empty_root_command(executable, work, options)],
+        check=True,
+        timeout=C_COMPILE_TIMEOUT,
+    )
     unavailable = subprocess.run(
         empty_root_command(executable, work, ["--setenv", "DBUS_SESSION_BUS_ADDRESS", "unix:path=/no-session"]),
         check=True,

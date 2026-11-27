@@ -18,8 +18,8 @@ COMPILE_TIMEOUT = 240
 RUN_TIMEOUT = 30
 
 PLANNED_CONSUMER = """\
-import Library.Bytes;
-import Library.LocalApplicationChannel;
+import Library.Core.Bytes;
+import Library.Net.IPC.LocalApplicationChannel;
 
 int main() {
     LocalApplicationChannelConfiguration configuration = LocalApplicationChannelConfiguration.standard();

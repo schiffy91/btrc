@@ -2,7 +2,7 @@ import Library.UI.Fonts;
 
 int main(int argc, char** argv) {
 	if (argc != 2) { return 2; }
-	var font = FreeType.load(argv[1], 8);
+	var font = Fonts.load(argv[1], 8);
 	var space = font.glyph(1, true);
 	if (space == null || space.advanceFixed() != 192LL || space.width() != 0 || space.rows() != 0) { return 3; }
 	for (int code = 0; code <= 2; code += 2) {

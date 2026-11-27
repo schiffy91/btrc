@@ -13,6 +13,7 @@ import pytest
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.dependencies import DependencyAudit
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.test_network_runtime import _transpile
 from tests.unit.python.test_tls_x509 import change, children, tlv
@@ -96,7 +97,9 @@ def chains(tmp_path_factory):
     issue("ca", "Issuer", "ed", "root", issuer, "-sigopt", "rsa_padding_mode:pss", "-sigopt", "rsa_pss_saltlen:digest")
     issue("wrong-key", "Issuer", "other", "root", issuer)
     original_serial = (
-        subprocess.check_output(["openssl", "x509", "-in", directory / "ca.pem", "-serial", "-noout"])
+        subprocess.check_output(
+            ["openssl", "x509", "-in", directory / "ca.pem", "-serial", "-noout"], timeout=TOOL_TIMEOUT
+        )
         .decode()
         .strip()
         .split("=")[1]
@@ -219,7 +222,7 @@ def test_tls_server_path(tmp_path, compiler, request, c_compiler, sanitized, cha
         c_compiler = "/usr/bin/clang"
     if not shutil.which(c_compiler):
         pytest.skip(f"{c_compiler} is unavailable")
-    for path in (ROOT / "src/stdlib/TLS").glob("*.btrc"):
+    for path in (ROOT / "src/stdlib/Net/TLS").glob("*.btrc"):
         if path.name.startswith("X509") or path.name in ("DER.btrc", "ECDSASignature.btrc"):
             shutil.copy(path, tmp_path / path.name)
     source = tmp_path / "X509Path.btrc"

@@ -733,7 +733,7 @@ def test_managed_callback_context_releases_real_objective_c_token(objective_c_pr
             '"+[NativeToken cancelled]", "-[NativeToken invalidate]"',
         )
     )
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int destroyed = 0;

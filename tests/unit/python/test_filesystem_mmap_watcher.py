@@ -43,12 +43,12 @@ def test_mapped_file_reads(native_project, native_compile, tmp_path, sanitize):
     empty_path = tmp_path / "empty.bin"
     empty_path.write_bytes(b"")
 
-    program = f"""import Library.Array;
-import Library.Bytes;
-import Library.FileSystem.FileSystem;
-import Library.FileSystem.MappedFile;
-import Library.IO;
-import Library.Math;
+    program = f"""import Library.Core.Collections.Array;
+import Library.Core.Bytes;
+import Library.System.FileSystem;
+import Library.System.FileSystem.MappedFile;
+import Library.System.FileSystem.IO;
+import Library.Core.Math;
 import Library.Testing;
 
 int main() {{
@@ -95,7 +95,7 @@ int main() {{
 \tExpect.intEq((int)soi, 40, "SOI offset");
 \tExpect.intEq((int)eoi, 44, "EOI offset");
 \tBytes slice = mapped.sliceBytes(soi, (int)(eoi + 2LL - soi));
-\tExpect.intEq(slice.length(), 6, "JPEG slice length");
+\tExpect.intEq(slice.length, 6, "JPEG slice length");
 \tExpect.intEq(slice.get(0), 0xFF, "slice[0]");
 \tExpect.intEq(slice.get(5), 0xD9, "slice[5]");
 
@@ -130,12 +130,12 @@ def test_file_watcher_events(native_project, native_compile, tmp_path, sanitize)
     watch_dir = tmp_path / "watch_root"
     watch_dir.mkdir()
 
-    program = f"""import Library.FileSystem.FileSystem;
-import Library.FileSystem.FileWatcher;
-import Library.IO;
-import Library.Strings;
+    program = f"""import Library.System.FileSystem;
+import Library.System.FileSystem.FileWatcher;
+import Library.System.FileSystem.IO;
+import Library.Core.Text.Strings;
 import Library.Testing;
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 int main() {{
 \tstring root = "{watch_dir.as_posix()}";

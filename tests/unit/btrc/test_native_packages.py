@@ -34,7 +34,7 @@ def _host_target() -> str:
 
 def test_stdlib_native_headers_infer_the_host_target_without_project_manifest(immutable_btrcc, tmp_path):
     source = tmp_path / "Main.btrc"
-    source.write_text("import Library.BackgroundJobs;\nint main() { return 0; }\n", encoding="utf-8")
+    source.write_text("import Library.System.Concurrency;\nint main() { return 0; }\n", encoding="utf-8")
     outputs = []
     for target in ((), ("--target", _host_target())):
         result = subprocess.run(

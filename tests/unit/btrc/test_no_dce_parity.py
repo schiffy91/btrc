@@ -76,7 +76,7 @@ class Case:
 CASES = {
     # Vector<Item>.sort compares Item references, but nothing sorts.
     "unsorted-vector": Case(
-        "import Library.Vector;\n"
+        "import Library.Core.Collections.Vector;\n"
         + ITEM
         + "int main() {\n    Vector<Item> items = [];\n    items.push(Item(1));\n    return items.len - 1;\n}\n",
         undemanded=("_sort", "_sorted", "_min", "_max"),
@@ -94,7 +94,7 @@ CASES = {
         REFUSED_COMPARISON,
     ),
     "demanded-sort": Case(
-        "import Library.Vector;\n"
+        "import Library.Core.Collections.Vector;\n"
         + ITEM
         + "void unused() {\n    Vector<Item> items = [];\n    items.sort();\n}\n"
         + "int main() { return 0; }\n",

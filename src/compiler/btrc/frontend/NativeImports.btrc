@@ -2116,7 +2116,7 @@ class FeNativeDeclarationImporter {
 				/* A COM interface is a record typedef: `typedef struct IStream IStream;`
 				 * represents IStream* (native-interop-ownership.md section 2.4). */
 				if (!exports.has(name) || exports.get(name).kind != NNK_NATIVE_TYPEDEF || self.unqualifiedNative(exports.get(name).underlying).kind != NNK_NATIVE_RECORD_TYPE) { self.fail(f"resource {name}: com resources require a record typedef"); }
-				if (!self.comRuntime) { self.fail("COM resources require import Library.COM.COMApartment"); }
+				if (!self.comRuntime) { self.fail("COM resources require import Library.Interop.COM.COMApartment"); }
 			}
 			if (!exports.has(name)) { self.fail(f"resource {name}: expected a selected pointer typedef or unique record"); }
 			NativeNode declaration = exports.get(name);
@@ -4628,7 +4628,7 @@ class FeNativeDeclarationImporter {
 		for candidate in bindings {
 			if (runtime.isEmpty() && (candidate.packageName == "btrc_stdlib_interop_java" || candidate.packageName == "btrc_java_host") && candidate.language == "c" && PathTools.basename(candidate.header) == "JNI.h") { runtime = candidate.header; }
 		}
-		if (runtime.isEmpty()) { self.fail("Java bindings require import Library.Java.JavaVirtualMachine on Android or JavaHost.JavaVirtualMachine on desktop"); }
+		if (runtime.isEmpty()) { self.fail("Java bindings require import Library.Interop.Java.JavaVirtualMachine on Android or JavaHost.JavaVirtualMachine on desktop"); }
 		if (self.headerReader == null) { self.fail("SDK header scanning is unavailable in this compiler host build"); }
 		Vector<string> arguments = ["--target=" + target, "--classpath=" + classpath];
 		/* The binding's symbols, then each natives method its registrations name, once each. */

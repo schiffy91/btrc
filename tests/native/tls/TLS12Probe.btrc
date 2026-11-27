@@ -13,12 +13,25 @@ class TLS12Probe {
 		return value;
 	}
 
+	class void feedBytes(IBinaryDigest state, Bytes data) {
+		unsigned char chunk[4096];
+		int offset = 0;
+		while (offset < data.length) {
+			int step = data.length - offset > 4096 ? 4096 : data.length - offset;
+			for (int i = 0; i < step; i++) { chunk[i] = (unsigned char)data.get(offset + i); }
+			state.update(chunk, step);
+			offset += step;
+		}
+	}
+
 	class Bytes transcript(int suite, Bytes prefix, Bytes suffix) {
 		bool sha384 = TLS12Keys.sha384(suite);
 		IBinaryDigest state = HMAC.newDigest(sha384);
-		state.update((unsigned char*)prefix.data, prefix.length); state.update((unsigned char*)suffix.data, suffix.length);
-		var result = Bytes.zeros(sha384 ? 48 : 32); state.finish((unsigned char*)result.data);
-		return result;
+		TLS12Probe.feedBytes(state, prefix);
+		TLS12Probe.feedBytes(state, suffix);
+		unsigned char out[48];
+		state.finish(out);
+		return Bytes.fromRaw((char*)out, sha384 ? 48 : 32);
 	}
 
 	class int exchange(int suite, Bytes master, Bytes clientRandom, Bytes serverRandom, Bytes clientFinished, Bytes serverFinished, Bytes encrypted, Bytes message, Bytes transcript) {
@@ -74,8 +87,8 @@ int main(int argc, char** argv) {
 	if (mode == 4 && argc == 7) {
 		Bytes secret = TLS12Probe.argument(argv[3]); Bytes seed = TLS12Probe.argument(argv[4]); int count = atoi(argv[5]);
 		if (count < 1 || count > 256) { return 2; }
-		var output = Bytes.zeros(count);
-		if (!TLS12Keys.prf(TLS12Keys.sha384(suite), (unsigned char*)output.data, count, (unsigned char*)secret.data, secret.length, Strings.copy(argv[6]), (unsigned char*)seed.data, seed.length)) { return 1; }
+		var output = TLS12Keys.prfBytes(TLS12Keys.sha384(suite), count, secret, Strings.copy(argv[6]), seed);
+		if (output == null) { return 1; }
 		Console.log(output.toHex()); return 0;
 	}
 	if (mode == 5 && argc == 6) { return TLS12Probe.empty(suite, TLS12Probe.argument(argv[3]), TLS12Probe.argument(argv[4]), TLS12Probe.argument(argv[5])); }

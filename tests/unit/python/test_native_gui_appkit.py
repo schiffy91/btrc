@@ -19,15 +19,15 @@ def test_macos_gpu_surface_owner_resize_and_close(native_project, native_compile
     source, _sdk, _triple = native_project
     root = source.parent.parent
     source.write_text(
-        """import Library.Math;
-import Library.GUI.MacOS.MacOSApplication;
-import Library.GUI.MacOS.MacOSWindow;
-import Library.GUI.MacOS.MacOSView;
-import Library.GUI.MacOS.MacOSContainer;
-import Library.GUI.MacOS.MacOSTextField;
-import Library.GUI.MacOS.MacOSScrollView;
-import Library.GUI.MacOS.MacOSGPUSurface;
-import Library.GUI.MacOS.MetalLayer;
+        """import Library.Core.Math;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSWindow;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSContainer;
+import Library.UI.Native.MacOS.MacOSTextField;
+import Library.UI.Native.MacOS.MacOSScrollView;
+import Library.UI.Native.MacOS.MacOSGPUSurface;
+import Library.UI.Native.MacOS.MetalLayer;
 
 #include <assert.h>
 
@@ -146,17 +146,17 @@ def test_native_window_keyboard_monitor(native_project, native_compile, gui_prov
 @pytest.mark.parametrize(
     "declaration, body, diagnostic",
     [
-        ("import Library.GUI.MacOS.GUIProvider;", "return 0;", "private to package"),
-        ('#include "GUI/MacOS/GUIProvider.btrc"', "return 0;", "private to package"),
-        ("import Library.GUI;", "GUIProvider.active = null; return 0;", "GUIProvider"),
-        ("import Library.GUI.ApplicationSlot;", "return 0;", "private to package"),
-        ("import Library.GUI;", "GUIApplicationSlot.active = null; return 0;", "GUIApplicationSlot"),
-        ("import Library.GUI.MacOS.MacOSStack;", "return 0;", "private to package"),
-        ('#include "GUI/MacOS/MacOSStack.btrc"', "return 0;", "private to package"),
-        ("import Library.GUI;", "var stack = MacOSStack(false, 8.0); return 0;", "MacOSStack"),
-        ("import Library.GUI.MacOS.MacOSGPUView;", "return 0;", "private to package"),
-        ('#include "GUI/MacOS/MacOSGPUView.btrc"', "return 0;", "private to package"),
-        ("import Library.GUI;", "var view = MacOSGPUView(true); return 0;", "MacOSGPUView"),
+        ("import Library.UI.Native.MacOS.GUIProvider;", "return 0;", "private to package"),
+        ('#include "UI/Native/MacOS/GUIProvider.btrc"', "return 0;", "private to package"),
+        ("import Library.UI.Native;", "GUIProvider.active = null; return 0;", "GUIProvider"),
+        ("import Library.UI.Native.ApplicationSlot;", "return 0;", "private to package"),
+        ("import Library.UI.Native;", "GUIApplicationSlot.active = null; return 0;", "GUIApplicationSlot"),
+        ("import Library.UI.Native.MacOS.MacOSStack;", "return 0;", "private to package"),
+        ('#include "UI/Native/MacOS/MacOSStack.btrc"', "return 0;", "private to package"),
+        ("import Library.UI.Native;", "var stack = MacOSStack(false, 8.0); return 0;", "MacOSStack"),
+        ("import Library.UI.Native.MacOS.MacOSGPUView;", "return 0;", "private to package"),
+        ('#include "UI/Native/MacOS/MacOSGPUView.btrc"', "return 0;", "private to package"),
+        ("import Library.UI.Native;", "var view = MacOSGPUView(true); return 0;", "MacOSGPUView"),
     ],
 )
 def test_native_gui_factory_keeps_application_owner_private(
@@ -173,8 +173,8 @@ def test_native_gui_factory_keeps_application_owner_private(
 @pytest.mark.parametrize(
     "declaration",
     [
-        "import Library.GUI.MacOS.MacOSRunLoop;",
-        '#include "GUI/MacOS/MacOSRunLoop.btrc"',
+        "import Library.UI.Native.MacOS.MacOSRunLoop;",
+        '#include "UI/Native/MacOS/MacOSRunLoop.btrc"',
     ],
 )
 def test_native_gui_exports_only_the_tray_appkit_seam(native_project, native_compile, declaration):
@@ -190,17 +190,17 @@ def test_native_gui_exports_only_the_tray_appkit_seam(native_project, native_com
 @pytest.mark.parametrize(
     "declaration, body, diagnostic",
     [
-        ("import Library.GUI.MacOS.MacOSApplication;", "return 0;", "private to package"),
-        ('#include "GUI/MacOS/MacOSApplication.btrc"', "return 0;", "private to package"),
-        ("import Library.GUI.MacOS.MacOSWindow;", "return 0;", "private to package"),
-        ("import Library.GUI.MacOS.MacOSPanel;", "return 0;", "private to package"),
-        ("import Library.GUI.MacOS.MacOSButton;", "return 0;", "private to package"),
-        ("import Library.GUI.MacOS.MacOSView;", "return 0;", "private to package"),
-        ("import Library.GUI.MacOS.MacOSViewCapture;", "return 0;", "private to package"),
-        ("import Library.GUI.MacOS.MacOSSystemText;", "return 0;", "private to package"),
-        ("import Library.GUI.MacOS.AppKitEvents;", "return 0;", "private to package"),
-        ("import Library.GUI;", 'var window = MacOSWindow("Native", 100.0, 100.0); return 0;', "MacOSWindow"),
-        ("import Library.GUI;", "var queue = MacOSActionQueue(); return 0;", "MacOSActionQueue"),
+        ("import Library.UI.Native.MacOS.MacOSApplication;", "return 0;", "private to package"),
+        ('#include "UI/Native/MacOS/MacOSApplication.btrc"', "return 0;", "private to package"),
+        ("import Library.UI.Native.MacOS.MacOSWindow;", "return 0;", "private to package"),
+        ("import Library.UI.Native.MacOS.MacOSPanel;", "return 0;", "private to package"),
+        ("import Library.UI.Native.MacOS.MacOSButton;", "return 0;", "private to package"),
+        ("import Library.UI.Native.MacOS.MacOSView;", "return 0;", "private to package"),
+        ("import Library.UI.Native.MacOS.MacOSViewCapture;", "return 0;", "private to package"),
+        ("import Library.UI.Native.MacOS.MacOSSystemText;", "return 0;", "private to package"),
+        ("import Library.UI.Native.MacOS.AppKitEvents;", "return 0;", "private to package"),
+        ("import Library.UI.Native;", 'var window = MacOSWindow("Native", 100.0, 100.0); return 0;', "MacOSWindow"),
+        ("import Library.UI.Native;", "var queue = MacOSActionQueue(); return 0;", "MacOSActionQueue"),
     ],
 )
 def test_native_gui_keeps_provider_modules_private(native_project, native_compile, declaration, body, diagnostic):
@@ -214,12 +214,12 @@ def test_native_gui_keeps_provider_modules_private(native_project, native_compil
     assert diagnostic in str(compiled.failure) + str(compiled.diagnostics)
 
 
-GRID_ADAPTER_SOURCE = """import Library.GUI.MacOS.MacOSApplication;
-import Library.GUI.MacOS.MacOSWindow;
-import Library.GUI.MacOS.MacOSPanel;
-import Library.GUI.MacOS.MacOSGrid;
-import Library.GUI.MacOS.MacOSLabel;
-import Library.GUI.MacOS.MacOSSelect;
+GRID_ADAPTER_SOURCE = """import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSWindow;
+import Library.UI.Native.MacOS.MacOSPanel;
+import Library.UI.Native.MacOS.MacOSGrid;
+import Library.UI.Native.MacOS.MacOSLabel;
+import Library.UI.Native.MacOS.MacOSSelect;
 
 int main() {
 	var app = MacOSApplication();
@@ -682,18 +682,18 @@ def test_native_capture_composes_with_image_io(native_project, native_compile, g
     source, _sdk, _triple = native_project
     root = source.parent.parent
     imports = [
-        "import Library.GUI.MacOS.MacOSApplication;",
-        "import Library.GUI.MacOS.MacOSWindow;",
-        "import Library.GUI.MacOS.MacOSContainer;",
-        "import Library.GUI.MacOS.MacOSTextField;",
-        "import Library.GUI.MacOS.MacOSScrollView;",
-        "import Library.GUI.MacOS.MacOSViewCapture;",
-        "import Library.Image.Apple.AppleEncodedImageDecoder;",
+        "import Library.UI.Native.MacOS.MacOSApplication;",
+        "import Library.UI.Native.MacOS.MacOSWindow;",
+        "import Library.UI.Native.MacOS.MacOSContainer;",
+        "import Library.UI.Native.MacOS.MacOSTextField;",
+        "import Library.UI.Native.MacOS.MacOSScrollView;",
+        "import Library.UI.Native.MacOS.MacOSViewCapture;",
+        "import Library.Media.Image.Apple.AppleEncodedImageDecoder;",
     ]
     source.write_text(
         "\n".join(reversed(imports) if reverse else imports)
         + """
-import Library.Image.EncodedImage;
+import Library.Media.Image.EncodedImage;
 #include <assert.h>
 int main() {
 	var app = MacOSApplication();

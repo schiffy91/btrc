@@ -336,7 +336,7 @@ def test_comparison_result_cast_severs_managed_borrow_provenance(
 OWNED_COPY_SOURCE = (FIXTURES / "OpaqueBorrowOwnedCopyRuntime.btrc").read_text()
 
 STDLIB_HOSTED_SHADOW_SOURCE = r"""
-import Library.Bytes;
+import Library.Core.Bytes;
 
 void* retained_memcpy_source;
 

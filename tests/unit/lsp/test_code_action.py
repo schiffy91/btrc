@@ -54,7 +54,7 @@ def test_no_action_for_resolved_local():
 def test_import_insert_for_stdlib_name():
     # Shadow stdlib JSONParser so JSON.btrc is filtered out of the
     # composition; the sibling stdlib class JSONValue is then unresolved and
-    # the import action offers 'import Library.JSON;'.
+    # the import action offers 'import Library.Core.Data.JSON;'.
     src = (
         "class JSONParser {\n    public int y;\n}\nint main() {\n    var t = JSONValue.makeNull();\n    return 0;\n}\n"
     )
@@ -64,14 +64,14 @@ def test_import_insert_for_stdlib_name():
     acts = _actions(r, uri, 4)
     imp = [a for a in acts if a.title.startswith("Add import")]
     assert imp, [a.title for a in acts]
-    assert "Library.JSON" in imp[0].title
+    assert "Library.Core.Data.JSON" in imp[0].title
     edits = imp[0].edit.changes[uri]
-    assert edits[0].new_text == "import Library.JSON;\n"
+    assert edits[0].new_text == "import Library.Core.Data.JSON;\n"
     assert edits[0].range.start.line == 0  # inserted at top (no existing imports)
 
 
 def test_strict_visibility_failure_offers_exact_stdlib_import():
-    source = "int main() { Vector<int> items = []; return items.len; }\n"
+    source = "int main() { Vector<int> items = []; return items.length; }\n"
     uri = "file:///strict-Vector.btrc"
 
     result = compute_diagnostics(uri, source)
@@ -79,13 +79,15 @@ def test_strict_visibility_failure_offers_exact_stdlib_import():
 
     assert any("does not import" in diagnostic.message for diagnostic in result.diagnostics)
     action = next(
-        action for action in actions if action.title.startswith("Add import") and "Library.Vector" in action.title
+        action
+        for action in actions
+        if action.title.startswith("Add import") and "Library.Core.Collections.Vector" in action.title
     )
-    assert action.edit.changes[uri][0].new_text == "import Library.Vector;\n"
+    assert action.edit.changes[uri][0].new_text == "import Library.Core.Collections.Vector;\n"
 
 
 def test_explicit_stdlib_import_has_no_visibility_error_or_import_action():
-    source = "import Library.Vector;\nint main() { Vector<int> items = []; return items.len; }\n"
+    source = "import Library.Core.Collections.Vector;\nint main() { Vector<int> items = []; return items.length; }\n"
     uri = "file:///strict-vector-imported.btrc"
 
     result = compute_diagnostics(uri, source)

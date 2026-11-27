@@ -17,15 +17,17 @@ def test_clean_source_has_no_diagnostics():
 
 
 def test_unimported_stdlib_symbol_reports_strict_visibility_error():
-    r = analyze("int main() { Vector<int> xs = []; return xs.len; }\n")
+    r = analyze("int main() { Vector<int> xs = []; return xs.length; }\n")
 
-    assert any("'Vector' is defined in Vector.btrc" in message for message in _msgs(r))
+    assert any("Vector.btrc" in message and "'Vector' is defined in" in message for message in _msgs(r))
     assert r.analyzed is not None
     assert "Vector" in r.analyzed.class_table
 
 
 def test_explicit_stdlib_import_preserves_seeded_analysis_context():
-    r = analyze("import Library.Vector;\nint main() { Vector<int> xs = []; xs.push(1); return xs.len; }\n")
+    r = analyze(
+        "import Library.Core.Collections.Vector;\nint main() { Vector<int> xs = []; xs.push(1); return xs.length; }\n"
+    )
     assert r.diagnostics == []
     assert r.analyzed is not None
     assert "Vector" in r.analyzed.class_table
@@ -185,7 +187,7 @@ def test_stdlib_errors_do_not_land_on_the_file_that_imports_them():
     whichever document was open, at the stdlib's line numbers.
     """
 
-    result = analyze("import Library.Terminal;\nint main() { return 0; }\n")
+    result = analyze("import Library.System.Terminal;\nint main() { return 0; }\n")
 
     assert [d.message for d in result.diagnostics] == []
     unattributed = [d for d in (result.analyzed.diags if result.analyzed else []) if d.file is None]

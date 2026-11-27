@@ -10,6 +10,7 @@ import time
 
 import pytest
 
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import (
     ROOT,
     SESSION,
@@ -33,7 +34,7 @@ def test_public_wayland_select(frontend, input_device, tmp_path, request):  # no
 
 
 def screenshot():
-    image = subprocess.check_output(["grim", "-t", "ppm", "-"])
+    image = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
     header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", image)
     return image[header.end() :], int(header[1]) * 3, int(header[2])
 
@@ -102,7 +103,9 @@ def observe(program, device, work):
             click(x + 25, y + height // 2)
             message("committed")
 
-            keys = subprocess.run([device, "keyboard"], input="k", capture_output=True, text=True, check=True)
+            keys = subprocess.run(
+                [device, "keyboard"], input="k", capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+            )
             assert keys.stdout.strip() == "sent"
             x, y, height = bounds(blue)
             send("j", x - 2, y + 6)

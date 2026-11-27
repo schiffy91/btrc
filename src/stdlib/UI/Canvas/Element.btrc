@@ -179,7 +179,15 @@ class UIColor {
 
 	public UIColor withAlpha(int alpha) { return UIColor(self.red, self.green, self.blue, alpha); }
 
-	public bool equals(UIColor other) { return other != null && self.red == other.red && self.green == other.green && self.blue == other.blue && self.alpha == other.alpha; }
+	public bool equals(UIColor? other) { return self.__eq__(other); }
+
+	public bool __eq__(UIColor? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self.red == other.red && self.green == other.green && self.blue == other.blue && self.alpha == other.alpha;
+	}
+
+	public bool __ne__(UIColor? other) { return !self.__eq__(other); }
 }
 
 enum UIStyleErrorCode {

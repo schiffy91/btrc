@@ -206,7 +206,12 @@ int main() {
     ],
 )
 def test_compact_ir_payload_semantics(compiler: str, request: pytest.FixtureRequest, tmp_path: Path, body: str) -> None:
-    source = "import Library.Vector;\n" + f"import {json.dumps(str(MODEL))};\n" + "#include <assert.h>\n" + body
+    source = (
+        "import Library.Core.Collections.Vector;\n"
+        + f"import {json.dumps(str(MODEL))};\n"
+        + "#include <assert.h>\n"
+        + body
+    )
     if compiler == "btrc":
         compiled, generated = compile_source(
             request.getfixturevalue("semantic_btrcc"), tmp_path, source, no_stdlib=False

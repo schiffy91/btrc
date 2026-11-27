@@ -841,7 +841,7 @@ def _compiler_import_closure() -> set[str]:
 def test_scope_full_paths_cover_the_compilers_and_their_stdlib_closure() -> None:
     full = re.compile(_scope_step("ci.yml")["env"]["FULL_PATHS"])
     closure = _compiler_import_closure()
-    assert {"src/stdlib/Vector.btrc", "src/stdlib/FileSystem/FileSystem.btrc"} <= closure
+    assert {"src/stdlib/Core/Collections/Vector.btrc", "src/stdlib/System/FileSystem/FileSystem.btrc"} <= closure
     uncovered = sorted(path for path in closure if not full.search(path))
     assert not uncovered, f"FULL_PATHS misses compiler imports: {uncovered}"
     for path in (
@@ -850,8 +850,8 @@ def test_scope_full_paths_cover_the_compilers_and_their_stdlib_closure() -> None
         "src/language/grammar.ebnf",
         "src/runtime/core/core.c",
         "src/compiler/codegen/ast.py",
-        "src/stdlib/Callback.btrc",
-        "src/stdlib/BackgroundJobs/Unix/ProcessThreadsProvider.btrc",
+        "src/stdlib/Interop/Callback/Callback.btrc",
+        "src/stdlib/System/Concurrency/Unix/ProcessThreadsProvider.btrc",
         ".github/workflows/macos.yml",
         ".github/workflows/release.yml",
         ".github/ci/tiers.toml",
@@ -1048,11 +1048,17 @@ def _plan(
             {},
             "lane",
         ),
-        ("pull_request", "codex/cx-p2-04", ("src/stdlib/FileSystem/Windows/FileSystemProvider.btrc",), {}, "main"),
+        (
+            "pull_request",
+            "codex/cx-p2-04",
+            ("src/stdlib/System/FileSystem/Windows/Win32FileSystemProvider.btrc",),
+            {},
+            "main",
+        ),
         (
             "pull_request",
             "codex/cx-uia-09",
-            ("src/stdlib/GUI/Linux/Window.btrc", "src/stdlib/Strings.btrc"),
+            ("src/stdlib/UI/Native/Shim/ShimWindow.btrc", "src/stdlib/Core/Text/Strings.btrc"),
             {},
             "main",
         ),

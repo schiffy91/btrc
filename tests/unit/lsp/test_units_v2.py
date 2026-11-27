@@ -156,7 +156,7 @@ def test_seeded_analysis_matches_full_analysis(tmp_path):
 
     main = tmp_path / "Main.btrc"
     source = (
-        "import Library.Vector;\n"
+        "import Library.Core.Collections.Vector;\n"
         "int main() {\n"
         "    var v = Vector(3);\n"
         "    v.push(1.5);\n"

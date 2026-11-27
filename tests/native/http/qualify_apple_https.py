@@ -22,6 +22,7 @@ from pathlib import Path
 from src.compiler.python.frontend.packages import PackageTarget
 from tests.harness.dependencies import DependencyAudit
 from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.process_limits import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.targets.ios.simhost import AppleEnvironment, IOSSimulatorHost
 
 
@@ -84,6 +85,7 @@ def main():
         ["/usr/bin/xcrun", "--sdk", sdk, "--show-sdk-path"],
         env=AppleEnvironment.variables(),
         text=True,
+        timeout=TOOL_TIMEOUT,
     ).strip()
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(args.cert, args.key)
@@ -122,6 +124,7 @@ def main():
                         str(artifact.primary),
                     ],
                     check=True,
+                    timeout=TRANSPILE_TIMEOUT,
                 )
                 exe = out / "https"
                 if ios:

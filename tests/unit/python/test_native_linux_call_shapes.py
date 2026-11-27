@@ -319,9 +319,9 @@ def test_whole_function_variadic_shape_fixes_the_arity(reader, tmp_path, request
         assert "error: 'fcntl()'" in compiled.stderr, (frontend, compiled.stderr)
 
 
-HTTP_PROGRAM = """import Library.Bytes;
-import Library.HTTP.HTTPSocket;
-import Library.LocalApplicationChannel;
+HTTP_PROGRAM = """import Library.Core.Bytes;
+import Library.Net.HTTP.HTTPSocket;
+import Library.Net.IPC;
 
 int main() {
 \tint listener = HTTPSocket.openListener(0, false);

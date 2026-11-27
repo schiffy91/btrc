@@ -218,6 +218,7 @@ class WindowsJob:
                 stdout=sys.stdout,
                 stderr=sys.stderr,
                 creationflags=(0x08000000 | 0x00000200) if sys.platform == "win32" else 0,
+                timeout=specification.get("timeout"),
                 check=False,
             )
         except OSError as error:

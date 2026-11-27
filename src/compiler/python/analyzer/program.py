@@ -103,6 +103,7 @@ class ClassInfo:
     properties: dict[str, PropertyDecl] = field(default_factory=dict)
     field_owners: dict[str, str] = field(default_factory=dict)
     method_owners: dict[str, str] = field(default_factory=dict)
+    native_method_contracts: dict[str, object] = field(default_factory=dict)
     property_owners: dict[str, str] = field(default_factory=dict)
     instance_storage: list[tuple[str, FieldDecl | PropertyDecl]] = field(default_factory=list)
     constructor: MethodDecl = None
@@ -531,6 +532,7 @@ class AnalysisSession(AnalysisContext):
         super().__init__()
         # Only stdlib callable roots are excluded. Nested lambdas follow their enclosing body.
         self.unreached_stdlib_bodies: frozenset[int] = frozenset()
+        self.unreached_stdlib_declarations: frozenset[int] = frozenset()
         self.callable_owner_demands: set[str] = set()
         self.generic_instances: dict[str, list[tuple[TypeExpr, ...]]] = {}
         self.generic_class_callable_instances: dict[ClassCallableIdentity, list[tuple[TypeExpr, ...]]] = {}
@@ -587,6 +589,10 @@ class AnalysisSession(AnalysisContext):
         self.inferred_literal_mismatches: list[tuple[object, str, int, int]] = []
         self.contextual_literal_ids: set[int] = set()
 
+    def declaration_reached(self, declaration) -> bool:
+        """Whether a top-level declaration or class is reached by stdlib pruning."""
+        return id(declaration) not in self.unreached_stdlib_declarations
+
     def begin(self, program: Program) -> None:
         """Reset all mutable facts whose lifetime is one analysis run."""
         self.errors = []
@@ -594,6 +600,7 @@ class AnalysisSession(AnalysisContext):
         self.diagnostics = []
         self.current_source_file = None
         self.unreached_stdlib_bodies = frozenset()
+        self.unreached_stdlib_declarations = frozenset()
         self.callable_owner_demands = set()
         self._hosted_call_ids = set()
         self._unresolved_direct_callee_ids = set()

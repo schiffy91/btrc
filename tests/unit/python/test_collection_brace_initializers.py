@@ -11,7 +11,9 @@ def _analyze(source: str):
 
 
 def test_set_with_elements_in_braces_is_rejected_before_invalid_c_lowering() -> None:
-    analyzed = _analyze("import Library.Set;\nint main() { Set<int> seen = {1, 2, 3}; return seen.size(); }")
+    analyzed = _analyze(
+        "import Library.Core.Collections.Set;\nint main() { Set<int> seen = {1, 2, 3}; return seen.size(); }"
+    )
 
     assert any(
         "cannot use a non-empty brace initializer for 'Set'; '{}' creates an empty Set and add() inserts elements"
@@ -21,7 +23,9 @@ def test_set_with_elements_in_braces_is_rejected_before_invalid_c_lowering() -> 
 
 
 def test_vector_with_elements_in_braces_is_rejected() -> None:
-    vector = _analyze("import Library.Vector;\nint main() { Vector<int> xs = {1, 2}; return xs.size(); }")
+    vector = _analyze(
+        "import Library.Core.Collections.Vector;\nint main() { Vector<int> xs = {1, 2}; return xs.size(); }"
+    )
 
     assert any(
         "cannot use a non-empty brace initializer for 'Vector'; use a list literal [...]" in error
@@ -31,7 +35,7 @@ def test_vector_with_elements_in_braces_is_rejected() -> None:
 
 def test_empty_braces_and_arrays_keep_working() -> None:
     analyzed = _analyze(
-        "import Library.Set;\nimport Library.Map;\n"
+        "import Library.Core.Collections.Set;\nimport Library.Core.Collections.Map;\n"
         "int main() { Set<int> seen = {}; Map<string, int> m = {}; int[] values = {1, 2}; "
         "seen.add(values[0]); return seen.size() + m.size(); }"
     )

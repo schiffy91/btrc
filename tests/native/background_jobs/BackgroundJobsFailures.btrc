@@ -62,7 +62,7 @@ void shutdownRetry(int operation) {
 	assert(job_fault_disposals() == 4);
 	assert(job_fault_live_threads() == 0);
 	assert(job_fault_calls(FAULT_JOIN) == (operation == FAULT_JOIN ? 4 : 3));
-	assert(executor.close().kind == BACKGROUND_JOBS_ALREADY_CLOSED);
+	assert(executor.close().kind == BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED);
 	job_fault_reset();
 }
 
@@ -101,7 +101,7 @@ int main() {
 	assert(disposed.kind == BACKGROUND_JOBS_CLOSE_WORKER_FAILED);
 	assert(disposed.completed == 4 && disposed.disposed == 4);
 	assert(job_fault_disposals() == 4);
-	assert(cleanupExecutor.close().kind == BACKGROUND_JOBS_ALREADY_CLOSED);
+	assert(cleanupExecutor.close().kind == BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED);
 	job_fault_reset();
 	print("PASS: background jobs failure recovery");
 	return 0;

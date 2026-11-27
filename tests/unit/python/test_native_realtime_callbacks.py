@@ -111,7 +111,7 @@ activation-failure = "abort"
 input = "RenderInput.owner"
 """
     )
-    source.write_text("import ./Foundation.btrc;\nimport Library.Callback;\nint main() { return 0; }\n")
+    source.write_text("import ./Foundation.btrc;\nimport Library.Interop.Callback;\nint main() { return 0; }\n")
     return source, sdk, triple
 
 
@@ -203,7 +203,7 @@ def test_realtime_invocation_has_no_owned_storage(realtime_project, native_compi
 def test_realtime_registration_native_invocation(realtime_project, native_compile, sanitize, mode):
     source, sdk, triple = realtime_project
     program = """import ./Foundation.btrc;
-import Library.Callback;
+import Library.Interop.Callback;
 class Renderer implements IRender {
     public @realtime int invoke(RenderInvocation invocation, unsigned int frames, float* samples) {
         return invocation.input(frames, samples);
@@ -298,7 +298,7 @@ activation-failure = "abort"
 input = "unitRender.unit"
 """)
     source.write_text("""import ./Foundation.btrc;
-import Library.Callback;
+import Library.Interop.Callback;
 class Renderer implements IRender {
     public @realtime OSStatus invoke(RenderInvocation invocation, AudioUnitRenderActionFlags* flags, const AudioTimeStamp* time, UInt32 bus, UInt32 frames, AudioBufferList? output) {
         if (output == null) { return 0; }

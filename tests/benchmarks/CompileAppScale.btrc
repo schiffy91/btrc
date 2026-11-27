@@ -5,6 +5,7 @@ import Library.Media.Audio;
 import Library.Media.Audio.AudioDevice;
 import Library.System.Concurrency.HostWorkerPools;
 import Library.System.Concurrency.WorkerPools;
+import Library.Core.Bytes;
 import Library.System.FileSystem.FileTree;
 import Library.System.FileSystem;
 import Library.GPU.GPUProgram;
@@ -15,6 +16,8 @@ import Library.Net.HTTP.HTTPResponse;
 import Library.Net.HTTP.HTTPClient;
 import Library.Net.HTTP.HTTPUrl;
 import Library.Media.Image.Pixels;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
 
 #include <assert.h>
 
@@ -87,7 +90,7 @@ void verifyPackages(int checksum) {
 	revision.appendTerminatedText(reply.payload);
 	FileRevision before = revision.revision();
 	revision.appendU64((unsigned long long)checksum);
-	assert(before != revision.revision());
+	assert(!before.equals(revision.revision()));
 }
 
 class AppProject {

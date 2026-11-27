@@ -6,8 +6,8 @@ from tests.unit.btrc.production_readiness_harness import run_strict_pair
 from tests.unit.btrc.string_coercion_harness import compile_pair
 
 SOURCE = """
-    import Library.Image;
-    import Library.FileSystem;
+    import Library.Media.Image;
+    import Library.System.FileSystem;
 
     #include <assert.h>
 
@@ -27,17 +27,17 @@ SOURCE = """
         imageIoFailNextFileClose();
         ImageLoad automatic = ImageIO.load(ppmPath);
         assert(!automatic.ok());
-        assert(automatic.error.equals(f"cannot close image: {ppmPath}"));
+        assert(automatic.error == f"cannot close image: {ppmPath}");
 
         imageIoFailNextFileClose();
         ImageLoad ppm = ImageIO.loadPpm(ppmPath);
         assert(!ppm.ok());
-        assert(ppm.error.equals(f"cannot close PPM: {ppmPath}"));
+        assert(ppm.error == f"cannot close PPM: {ppmPath}");
 
         imageIoFailNextFileClose();
         ImageLoad bmp = ImageIO.loadBmp(bmpPath);
         assert(!bmp.ok());
-        assert(bmp.error.equals(f"cannot close BMP: {bmpPath}"));
+        assert(bmp.error == f"cannot close BMP: {bmpPath}");
 
         FileSystem.removeRecursive(dir);
         return 0;

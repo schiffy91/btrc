@@ -14,6 +14,7 @@ import pytest
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.dependencies import DependencyAudit
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.test_network_runtime import _transpile
 from tests.unit.python.test_tls_server_path import chains as chains
 
@@ -26,7 +27,7 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         pytest.skip("requires Linux CA path interfaces")
     if not shutil.which("clang"):
         pytest.skip("clang is unavailable")
-    stdlib = ROOT / "src/stdlib/TLS"
+    stdlib = ROOT / "src/stdlib/Net/TLS"
     for path in stdlib.glob("*.btrc"):
         if path.name.startswith("X509") or path.name in ("DER.btrc", "ECDSASignature.btrc"):
             shutil.copy(path, tmp_path / path.name)
@@ -59,7 +60,9 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
 
     root = chains / "root.pem"
     other = chains / "root-other.pem"
-    index = subprocess.check_output(["openssl", "x509", "-in", root, "-subject_hash", "-noout"]).strip()
+    index = subprocess.check_output(
+        ["openssl", "x509", "-in", root, "-subject_hash", "-noout"], timeout=TOOL_TIMEOUT
+    ).strip()
     paired = tmp_path / "anchors.pem"
     paired.write_bytes(b"# local CA list\r\n" + root.read_bytes().replace(b"\n", b"\r\n") + other.read_bytes())
     assert run("hashes", paired).splitlines()[0] == index
@@ -68,7 +71,9 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
     fifo = tmp_path / "fifo"
     os.mkfifo(fifo)
     run("hashes", fifo, expected=1)
-    trusted = subprocess.check_output(["openssl", "x509", "-in", root, "-addreject", "serverAuth", "-trustout"])
+    trusted = subprocess.check_output(
+        ["openssl", "x509", "-in", root, "-addreject", "serverAuth", "-trustout"], timeout=TOOL_TIMEOUT
+    )
     for value in (
         b"",
         b"truncated",
@@ -100,7 +105,9 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         (["-addreject", "clientAuth"], True),
         (["-addtrust", "serverAuth", "-addreject", "serverAuth"], False),
     ):
-        policy.write_bytes(subprocess.check_output(["openssl", "x509", "-in", root, *options, "-trustout"]))
+        policy.write_bytes(
+            subprocess.check_output(["openssl", "x509", "-in", root, *options, "-trustout"], timeout=TOOL_TIMEOUT)
+        )
         verify(policy, "", 0 if accepted else 1)
         verdict = subprocess.run(
             [
@@ -116,6 +123,7 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
                 chains / "leaf.pem",
             ],
             capture_output=True,
+            timeout=TOOL_TIMEOUT,
         )
         assert (verdict.returncode == 0) == accepted, (options, verdict.stderr)
     # A second local copy must not silently erase explicit server distrust.
@@ -123,7 +131,8 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         policy.write_bytes(b"".join(copies))
         verify(policy, "", 1)
     blocked_intermediate = subprocess.check_output(
-        ["openssl", "x509", "-in", chains / "ca.pem", "-addreject", "serverAuth", "-trustout"]
+        ["openssl", "x509", "-in", chains / "ca.pem", "-addreject", "serverAuth", "-trustout"],
+        timeout=TOOL_TIMEOUT,
     )
     policy.write_bytes(root.read_bytes() + blocked_intermediate)
     verify(policy, "", 1)
@@ -172,7 +181,9 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         other_dir = tmp_path / "other-dir"
         other_dir.mkdir()
         other_hash = (
-            subprocess.check_output(["openssl", "x509", "-in", other, "-subject_hash", "-noout"]).strip().decode()
+            subprocess.check_output(["openssl", "x509", "-in", other, "-subject_hash", "-noout"], timeout=TOOL_TIMEOUT)
+            .strip()
+            .decode()
         )
         (other_dir / (other_hash + ".0")).symlink_to(other)
 
@@ -251,6 +262,7 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         ["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-521", "-out", p521_key],
         check=True,
         capture_output=True,
+        timeout=TOOL_TIMEOUT,
     )
     subprocess.run(
         [
@@ -274,16 +286,19 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         ],
         check=True,
         capture_output=True,
+        timeout=TOOL_TIMEOUT,
     )
     subprocess.run(
         ["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", p521_leaf_key],
         check=True,
         capture_output=True,
+        timeout=TOOL_TIMEOUT,
     )
     subprocess.run(
         ["openssl", "req", "-new", "-key", p521_leaf_key, "-subj", "/CN=service.example.test", "-out", p521_leaf_csr],
         check=True,
         capture_output=True,
+        timeout=TOOL_TIMEOUT,
     )
     subprocess.run(
         [
@@ -307,10 +322,13 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         ],
         check=True,
         capture_output=True,
+        timeout=TOOL_TIMEOUT,
     )
     mixed_bundle = tmp_path / "p521-plus-root.pem"
     mixed_bundle.write_bytes(p521_root.read_bytes() + root.read_bytes())
-    p521_hash = subprocess.check_output(["openssl", "x509", "-in", p521_root, "-subject_hash", "-noout"]).strip()
+    p521_hash = subprocess.check_output(
+        ["openssl", "x509", "-in", p521_root, "-subject_hash", "-noout"], timeout=TOOL_TIMEOUT
+    ).strip()
     assert run("hashes", mixed_bundle).splitlines() == [p521_hash, index]
     verify(mixed_bundle, "")
     run(
@@ -329,7 +347,7 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
     truncated_bundle = tmp_path / "truncated-bundle.pem"
     truncated_bundle.write_bytes(root.read_bytes() + p521_root.read_bytes()[:-40])
     run("hashes", truncated_bundle, expected=1)
-    p521_der = subprocess.check_output(["openssl", "x509", "-in", p521_root, "-outform", "DER"])
+    p521_der = subprocess.check_output(["openssl", "x509", "-in", p521_root, "-outform", "DER"], timeout=TOOL_TIMEOUT)
     # Mutate the outer signatureAlgorithm OID (ecdsa-with-SHA512 -> ecdsa-with-SHA384) without touching TBS.
     oid512 = bytes.fromhex("2a8648ce3d040304")
     oid384 = bytes.fromhex("2a8648ce3d040303")
@@ -348,7 +366,9 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         records = re.findall(rb"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", data, re.S)
         if records and b"-----BEGIN TRUSTED CERTIFICATE-----" not in data:
             expected = [
-                subprocess.check_output(["openssl", "x509", "-subject_hash", "-noout"], input=pem).strip()
+                subprocess.check_output(
+                    ["openssl", "x509", "-subject_hash", "-noout"], input=pem, timeout=TOOL_TIMEOUT
+                ).strip()
                 for pem in records
             ]
             assert run("hashes", system).splitlines() == expected

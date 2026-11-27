@@ -139,7 +139,15 @@ class UITheme {
 		return UILinearGradient(self.interactionColor(gradient.top(), hovered, pressed), self.interactionColor(gradient.bottom(), hovered, pressed));
 	}
 
-	public bool equals(UITheme other) { return other != null && self.background.equals(other.background) && self.panel.equals(other.panel) && self.text.equals(other.text) && self.mutedText.equals(other.mutedText) && self.accent.equals(other.accent) && self.accentText.equals(other.accentText) && self.border.equals(other.border) && self.textSelection.equals(other.textSelection); }
+	public bool equals(UITheme? other) { return self.__eq__(other); }
+
+	public bool __eq__(UITheme? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self.background == other.background && self.panel == other.panel && self.text == other.text && self.mutedText == other.mutedText && self.accent == other.accent && self.accentText == other.accentText && self.border == other.border && self.textSelection == other.textSelection;
+	}
+
+	public bool __ne__(UITheme? other) { return !self.__eq__(other); }
 }
 
 class UIRect {

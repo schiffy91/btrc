@@ -75,7 +75,7 @@ def test_sequence_literal_releases_fresh_managed_elements(
     collection_type: str,
 ):
     generated = _emit(f"""
-        import Library.{"Vector" if collection_type == "Vector" else "List"};
+        import Library.Core.Collections.{"Vector" if collection_type == "Vector" else "List"};
 
         int alive = 0;
 
@@ -87,7 +87,7 @@ def test_sequence_literal_releases_fresh_managed_elements(
         int main() {{
             {{
                 {collection_type}<Box> values = [new Box(), new Box()];
-                assert(values.len == 2);
+                assert(values.length == 2);
                 assert(alive == 2);
             }}
             return alive == 0 ? 0 : 1;
@@ -107,7 +107,7 @@ def test_sequence_literal_classifies_later_element_after_callable_rebind(
     c_compiler: str,
 ) -> None:
     generated = _emit("""
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
 
         extern string foreignString();
         string makeOwnedString() { return f"owned={1}"; }
@@ -119,7 +119,7 @@ def test_sequence_literal_classifies_later_element_after_callable_rebind(
                     ((bool)(callback = makeOwnedString) ? "marker" : "marker"),
                     (true ? callback() : foreignString())
                 ];
-                assert(values.len == 2);
+                assert(values.length == 2);
                 assert(len(values.get(1)) == 7);
             }
             return (int)collectionLiteralLiveStrings();
@@ -151,7 +151,7 @@ def test_sequence_literal_classifies_later_element_after_callable_rebind(
 @pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
 def test_map_literal_releases_fresh_managed_keys_and_values(tmp_path: Path, c_compiler: str):
     generated = _emit("""
-        import Library.Map;
+        import Library.Core.Collections.Map;
 
         int keysAlive = 0;
         int valuesAlive = 0;
@@ -169,7 +169,7 @@ def test_map_literal_releases_fresh_managed_keys_and_values(tmp_path: Path, c_co
         int main() {
             {
                 Map<Key, Value> values = {new Key(): new Value()};
-                assert(values.len == 1);
+                assert(values.length == 1);
                 assert(keysAlive == 1 && valuesAlive == 1);
             }
             return keysAlive == 0 && valuesAlive == 0 ? 0 : 1;
@@ -189,7 +189,7 @@ def test_map_literal_releases_fresh_managed_keys_and_values(tmp_path: Path, c_co
 @pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
 def test_throwing_later_literal_leaf_unwinds_earlier_owned_leaf(tmp_path: Path, c_compiler: str):
     generated = _emit("""
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
 
         int alive = 0;
         int evaluations = 0;

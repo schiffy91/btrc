@@ -30,22 +30,26 @@ class SecurityProbe {
 	class Bytes sealRawTLS13(Bytes secret, unsigned long long seq, Bytes inner) {
 		unsigned char key[16];
 		unsigned char iv[12];
-		Expect.isTrue(TLS13Keys.expandLabel(false, key, 16, (unsigned char*)secret.data, "key", null, 0));
-		Expect.isTrue(TLS13Keys.expandLabel(false, iv, 12, (unsigned char*)secret.data, "iv", null, 0));
+		Bytes? keyBytes = TLS13Keys.expandLabelBytes(false, 16, secret, "key");
+		Bytes? ivBytes = TLS13Keys.expandLabelBytes(false, 12, secret, "iv");
+		if (keyBytes == null || ivBytes == null) { throw "expandLabelBytes failed"; }
+		for (int index = 0; index < 16; index++) { key[index] = (unsigned char)keyBytes.get(index); }
+		for (int index = 0; index < 12; index++) { iv[index] = (unsigned char)ivBytes.get(index); }
 		for (int index = 0; index < 8; index++) {
 			iv[11 - index] ^= (unsigned char)((seq >> (8 * index)) & 255ULL);
 		}
 		int length = inner.length;
-		Bytes wire = Bytes.zeros(5 + length + 16);
-		wire.set(0, 23);
-		wire.set(1, 3);
-		wire.set(2, 3);
-		wire.set(3, (length + 16) >> 8);
-		wire.set(4, length + 16);
-		unsigned char* header = (unsigned char*)wire.data;
-		unsigned char* body = header + 5;
-		memcpy(body, inner.data, (size_t)length);
+		unsigned char header[5];
+		header[0] = 23;
+		header[1] = 3;
+		header[2] = 3;
+		header[3] = (unsigned char)((length + 16) >> 8);
+		header[4] = (unsigned char)((length + 16) & 255);
+		unsigned char body[16640];
+		for (int index = 0; index < length; index++) { body[index] = (unsigned char)inner.get(index); }
 		Expect.isTrue(AESGCM.seal(body, body + length, body, length, header, 5, iv, key, 16));
+		Bytes wire = Bytes.fromRaw((char*)header, 5);
+		wire.appendRaw((char*)body, length + 16);
 		return wire;
 	}
 
@@ -131,10 +135,10 @@ class SecurityProbe {
 		Bytes clientPub = chMsg.slice(chMsg.length - 32, chMsg.length);
 		unsigned char serverScalar[32];
 		unsigned char serverPub[32];
-		unsigned char sharedBytes[32];
 		for (int i = 0; i < 32; i++) { serverScalar[i] = (unsigned char)(i + 7); }
 		X25519.publicKey(serverPub, serverScalar);
-		Expect.isTrue(X25519.multiply(sharedBytes, serverScalar, (unsigned char*)clientPub.data));
+		Bytes? shared = X25519.multiplyBytes(Bytes.fromRaw((char*)serverScalar, 32), clientPub);
+		if (shared == null) { throw "X25519 multiplyBytes failed"; }
 
 		/* Build ServerHello (TLS 1.3, TLS_AES_128_GCM_SHA256, X25519). */
 		Bytes exts = Bytes();
@@ -156,19 +160,17 @@ class SecurityProbe {
 		shWire.append(22); shWire.appendU16BE(0x0303); shWire.appendU16BE(shMsg.length); shWire.appendBytes(shMsg);
 		Bytes transcript = chMsg.slice(0, chMsg.length);
 		transcript.appendBytes(shMsg);
-		var serverKeys = TLS13HandshakeKeys.derive(0x1301, Bytes.fromRaw((char*)sharedBytes, 32), transcript);
+		var serverKeys = TLS13HandshakeKeys.derive(0x1301, shared, transcript);
 		if (serverKeys == null) { throw "missing server handshake keys"; }
 		/* Create a server-side writer using server handshake traffic secret. */
-		Bytes serverHsSecret = Bytes.zeros(32);
-		unsigned char zeros[32] = {0};
-		unsigned char early[32];
-		unsigned char salt[32];
-		unsigned char hsSecret[32];
-		HKDF.extract(false, early, zeros, 32, zeros, 32);
-		Expect.isTrue(TLS13Keys.expandLabel(false, salt, 32, early, "derived", (unsigned char*)TLS13Hello.hash(false, Bytes()).data, 32));
-		HKDF.extract(false, hsSecret, salt, 32, sharedBytes, 32);
+		Bytes zeros = Bytes.zeros(32);
+		Bytes early = HKDF.extractBytes(false, zeros, zeros);
+		Bytes? salt = TLS13Keys.expandLabelBytes(false, 32, early, "derived", TLS13Hello.hash(false, Bytes()));
+		if (salt == null) { throw "missing derived salt"; }
+		Bytes hsSecret = HKDF.extractBytes(false, salt, shared);
 		Bytes digest = TLS13Hello.hash(false, transcript);
-		Expect.isTrue(TLS13Keys.expandLabel(false, (unsigned char*)serverHsSecret.data, 32, hsSecret, "s hs traffic", (unsigned char*)digest.data, 32));
+		Bytes? serverHsSecret = TLS13Keys.expandLabelBytes(false, 32, hsSecret, "s hs traffic", digest);
+		if (serverHsSecret == null) { throw "missing s hs traffic secret"; }
 		var serverWriter = TLS13Records.create(0x1301, serverHsSecret, true);
 		if (serverWriter == null) { throw "missing serverWriter"; }
 		serverKeys.close();

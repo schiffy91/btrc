@@ -36,26 +36,29 @@ EXAMPLE = REPO / "tests/fixtures/native-package"
 def test_stdlib_manifest_selects_only_loaded_provider_units():
     library = REPO / "src/stdlib"
     plan = NativeLinkPlan.empty(PackageTarget.parse("macos-aarch64"))
-    assert plan.with_stdlib(str(library), [str(library / "Strings.btrc")]) == plan
+    assert plan.with_stdlib(str(library), [str(library / "Core/Text/Strings.btrc")]) == plan
     selected = plan.with_stdlib(
         str(library),
         [
-            str(library / "Audio/MacOS/MacOSAudioDevice.btrc"),
-            str(library / "Image/Apple/AppleEncodedImageDecoder.btrc"),
+            str(library / "Media/Audio/MacOS/MacOSAudioDevice.btrc"),
+            str(library / "Media/Image/Apple/AppleEncodedImageDecoder.btrc"),
         ],
     )
     payload = selected.as_dict()
     assert payload["units"] == []
     # Audio and Image each declare CoreFoundation; the planner links it once.
     assert [(item["package"], item["name"]) for item in payload["frameworks"]] == [
-        ("btrc_stdlib_audio", "AudioToolbox"),
-        ("btrc_stdlib_audio", "CoreAudio"),
-        ("btrc_stdlib_audio", "CoreFoundation"),
-        ("btrc_stdlib_image", "CoreFoundation"),
-        ("btrc_stdlib_image", "CoreGraphics"),
-        ("btrc_stdlib_image", "ImageIO"),
+        ("btrc_stdlib_media_audio", "AudioToolbox"),
+        ("btrc_stdlib_media_audio", "CoreAudio"),
+        ("btrc_stdlib_media_audio", "CoreFoundation"),
+        ("btrc_stdlib_media_image", "CoreFoundation"),
+        ("btrc_stdlib_media_image", "CoreGraphics"),
+        ("btrc_stdlib_media_image", "ImageIO"),
     ]
-    assert sorted(package.name for package in selected.packages) == ["btrc_stdlib_audio", "btrc_stdlib_image"]
+    assert sorted(package.name for package in selected.packages) == [
+        "btrc_stdlib_media_audio",
+        "btrc_stdlib_media_image",
+    ]
     assert all(len(package.manifest_hash) == 64 for package in selected.packages)
     assert [Path(binding.module).name for binding in selected.bindings] == [
         "MacOSAudioDevice.btrc",
@@ -67,8 +70,8 @@ def test_stdlib_manifest_selects_only_loaded_provider_units():
         selected.with_stdlib(
             str(library),
             [
-                str(library / "Audio/MacOS/MacOSAudioDevice.btrc"),
-                str(library / "Image/Apple/AppleEncodedImageDecoder.btrc"),
+                str(library / "Media/Audio/MacOS/MacOSAudioDevice.btrc"),
+                str(library / "Media/Image/Apple/AppleEncodedImageDecoder.btrc"),
             ],
         )
         == selected
@@ -77,22 +80,22 @@ def test_stdlib_manifest_selects_only_loaded_provider_units():
 
 def test_stdlib_manifest_rejects_foreign_package_identity(tmp_path):
     library = REPO / "src/stdlib"
-    foreign = PackageNode("btrc_stdlib_runtime", str(tmp_path), {}, {"path": str(tmp_path)}, "")
+    foreign = PackageNode("btrc_stdlib_media_audio", str(tmp_path), {}, {"path": str(tmp_path)}, "")
     plan = NativeLinkPlan(PackageTarget.parse("macos-aarch64"), (foreign,))
     with pytest.raises(IncludeResolutionError, match="reserved for compiler-owned"):
-        plan.with_stdlib(str(library), [str(library / "Audio/MacOS/MacOSAudioDevice.btrc")])
+        plan.with_stdlib(str(library), [str(library / "Media/Audio/MacOS/MacOSAudioDevice.btrc")])
 
 
 def test_stdlib_manifest_composes_siblings_of_an_existing_stdlib_package(tmp_path):
     library = REPO / "src/stdlib"
-    audio = str(library / "Audio/MacOS/MacOSAudioDevice.btrc")
-    image = str(library / "Image/Apple/AppleEncodedImageDecoder.btrc")
+    audio = str(library / "Media/Audio/MacOS/MacOSAudioDevice.btrc")
+    image = str(library / "Media/Image/Apple/AppleEncodedImageDecoder.btrc")
     plan = NativeLinkPlan.empty(PackageTarget.parse("macos-aarch64"))
     existing = plan.with_stdlib(str(library), [audio])
     merged = existing.with_stdlib(str(library), [audio, image])
     assert merged == plan.with_stdlib(str(library), [audio, image])
     assert len(merged.bindings) == 2
-    foreign = PackageNode("btrc_stdlib_runtime", str(tmp_path), {}, {"path": str(tmp_path)}, "")
+    foreign = PackageNode("btrc_stdlib_media_audio", str(tmp_path), {}, {"path": str(tmp_path)}, "")
     spoofed = NativeLinkPlan(existing.target, (*existing.packages, foreign), existing.declarations)
     with pytest.raises(IncludeResolutionError, match="reserved for compiler-owned"):
         spoofed.with_stdlib(str(library), [audio, image])
@@ -174,16 +177,28 @@ def test_native_defines_report_conflicting_values(tmp_path, module_units, compil
 
 @pytest.mark.parametrize("target,enabled", [("linux-x86_64", True), ("android-x86_64", True), ("macos-aarch64", False)])
 def test_filesystem_feature_macro_is_scoped_to_its_package_and_target(tmp_path, target, enabled):
+    from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
+    from tests.harness.target_runner import TargetEnvironment, TargetRows
+
+    row = PackageTarget.parse(target).row
+    try:
+        toolchain = TargetToolchain(row)
+        if not TargetRows.is_host(row):
+            toolchain.sysroot()
+    except NativePlanError as error:
+        pytest.skip(f"requires target toolchain/sysroot for {row.label}: {error}")
+
     source = tmp_path / "Main.btrc"
     options = CompilerOptions(use_cache=False, target=target)
-    plain = Compiler().compile("int main() { return 0; }", str(source), options)
-    assert plain.successful, plain.failure
-    assert "#define _GNU_SOURCE" not in plain.c_source
-    filesystem = Compiler().compile(
-        'import Library.FileSystem;\nint main() { return FileSystem.exists(".") ? 0 : 1; }',
-        str(source),
-        options,
-    )
+    with TargetEnvironment(row, toolchain, tmp_path / f"env-{row.label}").applied():
+        plain = Compiler().compile("int main() { return 0; }", str(source), options)
+        assert plain.successful, plain.failure
+        assert "#define _GNU_SOURCE" not in plain.c_source
+        filesystem = Compiler().compile(
+            'import Library.System.FileSystem;\nint main() { return FileSystem.exists(".") ? 0 : 1; }',
+            str(source),
+            options,
+        )
     assert filesystem.successful, filesystem.failure
     assert ("#define _GNU_SOURCE 1" in filesystem.c_source) is enabled
     if enabled:

@@ -171,9 +171,10 @@ PYTHON_ALLOWED = {
     "src/compiler/python/ir/lowering/functions.py::FunctionLowerer._stored_delegate_holder": (1, IR_RECORD),
     "src/compiler/python/ir/lowering/functions.py::FunctionLowerer.emit_native_adapter": (1, NATIVE_CONTRACT),
     "src/devex/lsp/features/completion.py::CompletionProvider.class_member_items": (1, CLASS_INFO),
+    "src/devex/lsp/features/completion.py::CompletionProvider.members_for_type": (1, CLASS_INFO),
     "src/devex/lsp/features/hover.py::HoverProvider._format_class_info": (1, CLASS_INFO),
-    "src/devex/lsp/features/hover.py::HoverProvider._try_member_hover": (2, CLASS_INFO),
-    "src/devex/lsp/features/navigation.py::NavigationProvider._classify_symbol": (2, CLASS_INFO),
+    "src/devex/lsp/features/hover.py::HoverProvider._try_member_hover": (3, CLASS_INFO),
+    "src/devex/lsp/features/navigation.py::NavigationProvider._classify_symbol": (3, CLASS_INFO),
 }
 
 _BTRC_RAW = re.compile(r"\bfields\(\)|\bfieldsStorage\b|\bfieldsMut\(\)")

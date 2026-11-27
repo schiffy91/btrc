@@ -14,6 +14,7 @@ from src.compiler.python.frontend.imports import ImportResolver
 from src.compiler.python.frontend.sources import StdlibRepository
 from src.compiler.python.frontend.stage import FrontendStage
 from src.runtime.link_plan.native_plan import NativePlanBuilder
+from tests.harness.process_limits import TRANSPILE_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -33,7 +34,11 @@ def emit_plan(source: Path, compiler: str, folder: Path, generated: Path, plan: 
     else:
         with generated.open("wb") as result:
             subprocess.run(
-                [compiler, *arguments], stdout=result, check=True, env={**os.environ, "BTRC_HOME": str(ROOT / "src")}
+                [compiler, *arguments],
+                stdout=result,
+                check=True,
+                env={**os.environ, "BTRC_HOME": str(ROOT / "src")},
+                timeout=TRANSPILE_TIMEOUT,
             )
     return 0
 

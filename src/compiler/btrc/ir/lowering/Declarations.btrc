@@ -5301,7 +5301,7 @@ class DeclarationLowerer {
 		for d in prog.declarations() {
 			if (d.kind != NK_ENUM_DECL && d.kind != NK_RICH_ENUM_DECL) { continue; }
 			if (self.analyzed.isNativeDeclaration(d)) { continue; }
-			if (reachability != null && d.kind == NK_RICH_ENUM_DECL && !reachability.reaches(d)) { continue; }
+			if (reachability != null && (d.kind == NK_ENUM_DECL || d.kind == NK_RICH_ENUM_DECL) && !reachability.reaches(d)) { continue; }
 			string owner = self.context.groupOfLine(d.line);
 			if (self.context.declarationsElsewhere && owner != self.context.ownedGroup) { continue; }
 			int stampedFrom = m.functions.length;

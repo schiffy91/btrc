@@ -44,14 +44,14 @@ symbols = [
 	"CFDictionaryCreateMutable", "CFDictionarySetValue", "CFDictionaryGetValue",
 	"kCFTypeDictionaryKeyCallBacks", "kCFTypeDictionaryValueCallBacks", "kCFBooleanFalse",
 	"CFStringGetCString", "kCFStringEncodingUTF8", "CFGetTypeID", "CFNumberGetTypeID", "CFNumberGetValue", "kCFNumberLongLongType",
-	"CGImageSourceCreateWithData", "CGImageSourceGetType", "CGImageSourceGetCount", "CGImageSourceCopyPropertiesAtIndex", "CGImageSourceCreateImageAtIndex",
+	"CGImageSourceCreateWithData", "btrcImageSourceCreateWithMutableData", "CGImageSourceGetType", "CGImageSourceGetCount", "CGImageSourceCopyPropertiesAtIndex", "CGImageSourceCreateImageAtIndex",
 	"kCGImageSourceShouldCache", "kCGImagePropertyPixelWidth", "kCGImagePropertyPixelHeight",
 	"CGImageGetWidth", "CGImageGetHeight", "CGColorSpaceCreateWithName", "kCGColorSpaceSRGB",
 	"CGBitmapContextCreate", "CGContextRelease", "CGContextSetBlendMode", "CGContextDrawImage", "CGRectMake",
 	"kCGImageAlphaPremultipliedLast", "kCGBitmapByteOrder32Big", "kCGBlendModeCopy"
 ]
-owned-results = ["CGBitmapContextCreate", "CGImageSourceCreateImageAtIndex", "CGColorSpaceCreateWithName", "CFDataCreateMutable", "CFDictionaryCreateMutable", "CGImageSourceCreateWithData", "CGImageSourceCopyPropertiesAtIndex"]
-borrowed-parameters = ["CGBitmapContextCreate.space", "CGImageGetWidth.image", "CGImageGetHeight.image", "CGContextSetBlendMode.c", "CGContextDrawImage.c", "CGContextDrawImage.image", "CFDataAppendBytes.theData", "CFDictionarySetValue.theDict", "CFDictionarySetValue.key", "CFDictionarySetValue.value", "CFDictionaryGetValue.theDict", "CFDictionaryGetValue.key", "CFStringGetCString.theString", "CFGetTypeID.cf", "CFNumberGetValue.number", "CGImageSourceCreateWithData.data", "CGImageSourceCreateWithData.options", "CGImageSourceGetType.isrc", "CGImageSourceGetCount.isrc", "CGImageSourceCopyPropertiesAtIndex.isrc", "CGImageSourceCopyPropertiesAtIndex.options", "CGImageSourceCreateImageAtIndex.isrc", "CGImageSourceCreateImageAtIndex.options", "CGColorSpaceCreateWithName.name"]
+owned-results = ["CGBitmapContextCreate", "CGImageSourceCreateImageAtIndex", "CGColorSpaceCreateWithName", "CFDataCreateMutable", "CFDictionaryCreateMutable", "CGImageSourceCreateWithData", "btrcImageSourceCreateWithMutableData", "CGImageSourceCopyPropertiesAtIndex"]
+borrowed-parameters = ["CGBitmapContextCreate.space", "CGImageGetWidth.image", "CGImageGetHeight.image", "CGContextSetBlendMode.c", "CGContextDrawImage.c", "CGContextDrawImage.image", "CFDataAppendBytes.theData", "CFDictionarySetValue.theDict", "CFDictionarySetValue.key", "CFDictionarySetValue.value", "CFDictionaryGetValue.theDict", "CFDictionaryGetValue.key", "CFStringGetCString.theString", "CFGetTypeID.cf", "CFNumberGetValue.number", "CGImageSourceCreateWithData.data", "CGImageSourceCreateWithData.options", "btrcImageSourceCreateWithMutableData.data", "btrcImageSourceCreateWithMutableData.options", "CGImageSourceGetType.isrc", "CGImageSourceGetCount.isrc", "CGImageSourceCopyPropertiesAtIndex.isrc", "CGImageSourceCopyPropertiesAtIndex.options", "CGImageSourceCreateImageAtIndex.isrc", "CGImageSourceCreateImageAtIndex.options", "CGColorSpaceCreateWithName.name"]
 static-globals = ["kCFBooleanFalse", "kCGImageSourceShouldCache", "kCGImagePropertyPixelWidth", "kCGImagePropertyPixelHeight", "kCGColorSpaceSRGB"]
 os = ["macos", "ios"]
 

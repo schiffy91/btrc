@@ -37,9 +37,13 @@ class HMAC {
 	}
 
 	class HMAC fromBytes(bool useSHA384, Bytes? key) {
-		if (key == null || key.length <= 128) {
+		if (key == null) {
+			unsigned char empty[1];
+			return HMAC(useSHA384, empty, 0);
+		}
+		if (key.length <= 128) {
 			unsigned char buf[128];
-			int len = key == null ? 0 : key.length;
+			int len = key.length;
 			for (int i = 0; i < len; i++) { buf[i] = (unsigned char)key.get(i); }
 			HMAC mac = HMAC(useSHA384, buf, len);
 			ConstantTime.wipe(buf, 128);
@@ -139,7 +143,7 @@ class HKDF {
 		int saltLen = salt == null ? 0 : salt.length;
 		unsigned char saltBuf[128];
 		unsigned char* saltPtr = saltBuf;
-		if (saltLen <= 128) {
+		if (salt != null && saltLen <= 128) {
 			for (int i = 0; i < saltLen; i++) { saltBuf[i] = (unsigned char)salt.get(i); }
 		}
 		HMAC mac = saltLen <= 128 ? HMAC(useSHA384, saltPtr, saltLen) : HMAC.fromBytes(useSHA384, salt);
@@ -173,7 +177,9 @@ class HKDF {
 		unsigned char infoBuf[1024];
 		unsigned char outBuf[12240];
 		for (int i = 0; i < key.length; i++) { keyBuf[i] = (unsigned char)key.get(i); }
-		for (int i = 0; i < infoLen; i++) { infoBuf[i] = (unsigned char)info.get(i); }
+		if (info != null) {
+			for (int i = 0; i < infoLen; i++) { infoBuf[i] = (unsigned char)info.get(i); }
+		}
 		bool ok = HKDF.expand(useSHA384, outBuf, length, keyBuf, key.length, infoBuf, infoLen);
 		ConstantTime.wipe(keyBuf, 128);
 		if (!ok) {

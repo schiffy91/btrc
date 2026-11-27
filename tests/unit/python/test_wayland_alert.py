@@ -13,6 +13,7 @@ import time
 
 import pytest
 
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import (
     CLIENT_SOURCES,
     NATIVE,
@@ -46,6 +47,7 @@ def test_optional_modal_protocol(tmp_path):
             probe,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     for advertised in (0, 43):
         parent, child = socket.socketpair()
@@ -117,7 +119,7 @@ def test_accessible_modal_alerts(alert_app, tmp_path):
 
 
 def frame():
-    data = subprocess.check_output(["grim", "-t", "ppm", "-"])
+    data = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
     header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
     return data[header.end() :], int(header[1]) * 3, int(header[2])
 
@@ -220,7 +222,7 @@ def observe(program, probe, work):
             while time.monotonic() < deadline and detail_pixels() == initial:
                 pass
             assert detail_pixels() != initial, "long alert content did not scroll"
-            subprocess.run([probe, "close-title", "Long alert"], check=True)
+            subprocess.run([probe, "close-title", "Long alert"], check=True, timeout=TOOL_TIMEOUT)
             message("close requested")
             click(px + 50, py + 25)
             message("parent click")

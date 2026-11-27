@@ -6,6 +6,7 @@ import sys
 import time
 from pathlib import Path
 
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import (
     SESSION,
     client,  # noqa: F401
@@ -37,7 +38,7 @@ def check_buttons(program, probe):
             assert app.stdout.readline().strip() == "shown"
 
             def screen():
-                data = subprocess.check_output(["grim", "-t", "ppm", "-"])
+                data = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
                 hdr = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
                 assert hdr
                 width = int(hdr[1])
@@ -90,7 +91,7 @@ def check_buttons(program, probe):
             keyboard.stdin.flush()
             assert keyboard.stdout.readline().strip() == "sent"
             assert app.stdout.readline().strip() == "pressed 1"
-            subprocess.run([probe, "close"], check=True)
+            subprocess.run([probe, "close"], check=True, timeout=TOOL_TIMEOUT)
             assert app.wait(timeout=5) == 0
         finally:
             mouse.stdin.close()

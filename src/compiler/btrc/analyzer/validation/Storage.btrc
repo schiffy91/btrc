@@ -1219,7 +1219,7 @@ class StorageValidator {
 	}
 
 	class bool rawIndexedPointer(Node objectType, Analyzed analyzed) {
-		if (objectType.pointerDepth <= 0) { return false; }
+		if (objectType.pointerDepth <= 0 || SemanticTypeSystem.isString(objectType)) { return false; }
 		/* All inferred class instances carry one implicit pointer level; only an
          * additional level is raw pointer storage rather than the index protocol. */
 		if (analyzed.isClass(objectType.base) || analyzed.isGenericClass(objectType.base)) {

@@ -69,7 +69,7 @@ def test_unique_copied_results_preserve_owned_data(copied_project, native_compil
     source, sdk, triple = copied_project
     root = source.parent.parent
     source.write_text("""import ./Foundation.btrc;
-import Library.Bytes;
+import Library.Core.Bytes;
 int main() {
     var owner = WidgetCreate(7);
     var text = WidgetText(owner);
@@ -83,8 +83,8 @@ int main() {
     assert(StaticText() == "static");
     ChangeText(); owner.close();
     assert(text == "a");
-    assert(bytes != null && bytes.length() == 3 && bytes.get(0) == 97 && bytes.get(1) == 0 && bytes.get(2) == 98);
-    assert(empty != null && empty.length() == 0);
+    assert(bytes != null && bytes.length == 3 && bytes.get(0) == 97 && bytes.get(1) == 0 && bytes.get(2) == 98);
+    assert(empty != null && empty.length == 0);
     assert(WidgetLive() == 0);
     return 0;
 }
@@ -155,7 +155,7 @@ def test_unique_copied_results_reject_invalid_contract(copied_project, native_co
         + (
             "class Bytes { public Bytes() {} class Bytes fromRaw(char* value, int length) { return Bytes(); } }\n"
             if invalid == "spoof-bytes"
-            else "import Library.Bytes;\n"
+            else "import Library.Core.Bytes;\n"
         )
         + "int main() { var owner = WidgetCreate(7); var bytes = WidgetBytes(owner, 0); return 0; }\n"
     )
@@ -201,7 +201,7 @@ def test_unique_copied_length_cannot_destroy_its_owner(copied_project, native_co
         .replace('length-function = "WidgetLength"', 'length-function = "WidgetRelease"')
         .replace('["widget", "mode"]', '["widget"]')
     )
-    source.write_text("import ./Foundation.btrc;\nimport Library.Bytes;\nint main() { return 0; }\n")
+    source.write_text("import ./Foundation.btrc;\nimport Library.Core.Bytes;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert "copied-results length-function requires a selected non-consuming C function" in str(compiled.failure) + str(
@@ -603,7 +603,7 @@ static inline int WidgetRef_isOpen(WidgetRef widget) { return widget->value + 20
         )
     )
     source.write_text("""import ./Foundation.btrc;
-void check(WidgetRef? value, bool opened = value.isOpen()) { assert(opened); }
+void check(WidgetRef? value, bool opened = value != null && value.isOpen()) { assert(opened); }
 int main() {
     var value = WidgetCreate(1);
     assert(WidgetRef_close(value) == 101 && WidgetRef_isOpen(value) == 201);

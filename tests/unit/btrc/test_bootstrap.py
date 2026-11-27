@@ -60,7 +60,7 @@ class TestBootstrap(unittest.TestCase):
             unit_count = assert_units_identical(prefix2, prefix3)
             self.assertGreater(unit_count, 0)
 
-            sample = os.path.join(REPO, "src", "tests", "classes", "InheritedOperatorOverload.btrc")
+            sample = os.path.join(REPO, "tests", "corpus", "classes", "InheritedOperatorOverload.btrc")
             prog_c = os.path.join(d, "sample.c")
             prog_bin = os.path.join(d, f"sample{EXE_SUFFIX}")
             run_btrcc(b2, sample, prog_c, data_root=data_root, workdir=project_root)
@@ -69,8 +69,8 @@ class TestBootstrap(unittest.TestCase):
             self.assertEqual(run.returncode, 0, f"sample crashed: {run.stderr[:1000]}")
             golden = os.path.join(
                 REPO,
-                "src",
                 "tests",
+                "corpus",
                 "classes",
                 "expected",
                 "InheritedOperatorOverload.stdout",

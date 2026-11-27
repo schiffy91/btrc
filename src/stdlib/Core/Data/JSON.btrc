@@ -4,6 +4,10 @@ import Library.Core.Math;
 import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 
+#include <locale.h>
+
+extern struct lconv* localeconv();
+
 enum JSONKind {
 	JSON_NULL = 0,
 	JSON_BOOL = 1,
@@ -723,22 +727,40 @@ class JSONParser {
 /* Numeric / byte helpers kept apart from the tree so the tree stays focused. */
 class JSONNum {
 	/* Parse a JSON numeric token without changing the process locale. */
-	class double toDouble(string token) { return btrcCoreJsonParseDouble(token); }
+	class double toDouble(string token) {
+		string localized = token;
+		struct lconv* convention = localeconv();
+		if (convention != NULL && convention->decimal_point != NULL) {
+			string decimalPoint = Strings.copy(convention->decimal_point);
+			if (!decimalPoint.isEmpty() && decimalPoint != ".") {
+				localized = token.replace(".", decimalPoint);
+			}
+		}
+		return strtod(localized, NULL);
+	}
 
 	/* Format a number for JSON output. Signed-64-bit integers print without a
      * decimal point; larger integral doubles and floats use %.17g, which
      * guarantees parse(stringify(v)) == v for the stored IEEE double value. */
 	class string format(double value, bool isInt) {
 		if (!Math.isFinite(value)) { return "null"; }
-		var scratch = btrcCoreJsonScratchNew();
-		if (scratch == null) { throw "JSON scratch allocation failed"; }
 		if (isInt && value >= -9223372036854775808.0 && value < 9223372036854775808.0) {
-			string? formatted = btrcCoreJsonFormatInt64(scratch, (long long)value);
-			if (formatted == null) { throw "JSON number formatting failed"; }
-			return formatted;
+			char* buf = (char*)__btrc_safe_realloc(null, (size_t)32);
+			snprintf(buf, 32, "%lld", (long long)value);
+			return __btrc_string_adopt(buf);
 		}
-		string? formatted = btrcCoreJsonFormatDouble(scratch, value);
-		if (formatted == null) { throw "JSON number formatting failed"; }
+		char* buf = (char*)__btrc_safe_realloc(null, (size_t)40);
+		snprintf(buf, 40, "%.17g", value);
+		string formatted = __btrc_string_adopt(buf);
+
+		/* C formatting follows LC_NUMERIC; JSON always uses '.'. */
+		struct lconv* convention = localeconv();
+		if (convention != NULL && convention->decimal_point != NULL) {
+			string decimalPoint = Strings.copy(convention->decimal_point);
+			if (!decimalPoint.isEmpty() && decimalPoint != ".") {
+				return formatted.replace(decimalPoint, ".");
+			}
+		}
 		return formatted;
 	}
 

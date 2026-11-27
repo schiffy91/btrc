@@ -126,6 +126,8 @@ class FailingView implements IMacOSView {
 
 	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self._view.onScroll(handler, owner); }
 
+	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self._view.onMagnify(handler, owner); }
+
 	public bool isOpen() { return !self._closing && self._view.isOpen(); }
 
 	public double fittingWidth() { return self._view.fittingWidth(); }

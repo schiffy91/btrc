@@ -39,8 +39,8 @@ def _compile_stdlib_program(tmp_path: Path, name: str, source: str) -> str:
     "source",
     [
         'int main() { string s = "abc"; s.length = 1; return 0; }',
-        "import Library.Vector;\nint main() { Vector<int> v = [1, 2]; v.length = 0; return 0; }",
-        "import Library.Bytes;\nint main() { Bytes b = Bytes(); b.length = 0; return 0; }",
+        "import Library.Core.Collections.Vector;\nint main() { Vector<int> v = [1, 2]; v.length = 0; return 0; }",
+        "import Library.Core.Bytes;\nint main() { Bytes b = Bytes(); b.length = 0; return 0; }",
         "int main(Vector<int> args) { return 0; }",
         "int main(string args) { return 0; }",
     ],
@@ -82,9 +82,9 @@ def test_direct_map_set_list_iteration_avoids_quadratic_iter_get(
     c_compiler: str,
 ) -> None:
     source = """
-        import Library.List;
-        import Library.Map;
-        import Library.Set;
+        import Library.Core.Collections.List;
+        import Library.Core.Collections.Map;
+        import Library.Core.Collections.Set;
 
         int alive = 0;
 
@@ -157,8 +157,8 @@ def test_main_vector_string_args_and_program_name(
     c_compiler: str,
 ) -> None:
     source = """
-        import Library.Platform;
-        import Library.Vector;
+        import Library.System.Platform;
+        import Library.Core.Collections.Vector;
 
         int main(Vector<string> args) {
             string prog = Platform.programName();
@@ -196,7 +196,7 @@ def test_main_vector_string_args_and_program_name(
     assert run.returncode == 0, run.stderr
 
     void_source = """
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
 
         void main(Vector<string> args) {
             assert(args.length == 1);

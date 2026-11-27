@@ -83,7 +83,7 @@ def test_imported_function_resolves_to_imported_file_uri(tmp_path):
 
 def test_definition_inside_fstring_interpolation_resolves_stdlib_member():
     source = """\
-import Library.*;
+import Library.System.Process;
 
 int main() {
     string path = "/tmp";
@@ -95,7 +95,7 @@ int main() {
     loc = get_definition(result, pos_of(source, "ShellWords.quote", offset=11))
 
     assert loc is not None
-    assert loc.uri.endswith("/src/stdlib/Process.btrc")
+    assert loc.uri.endswith("/src/stdlib/System/Process/ShellWords.btrc")
 
 
 def test_definition_inside_fstring_interpolation_resolves_local_variable():

@@ -278,19 +278,19 @@ def test_the_first_reference_by_owner_then_name_is_reported(frontends: Frontends
 
 
 def test_an_unused_stdlib_import_that_names_unavailable_symbols_compiles(frontends: Frontends) -> None:
-    program = {"Main.btrc": "import Library.Process;\nint main() {\n    return 0;\n}\n"}
+    program = {"Main.btrc": "import Library.System.Process;\nint main() {\n    return 0;\n}\n"}
     assert_compiled(frontends.compile(program, "windows-x86_64"))
 
 
 MATCHING_PROGRAM = {
     "Main.btrc": (
-        "import Library.Pattern;\nimport Library.Regex;\n#include <glob.h>\n"
+        "import Library.Core.Text.Glob;\nimport Library.Core.Text.Regex;\n#include <glob.h>\n"
         "int ignoreGlobError(const char* path, int error) {\n    return 0;\n}\n"
         "int main() {\n    glob_t found;\n"
         '    int status = glob("*.none", 0, ignoreGlobError, &found);\n'
         "    if (status == 0) { globfree(&found); }\n"
         '    bool regex = Regex.matches("[0-9]+", "a1");\n'
-        '    bool pattern = Pattern.matches("*.txt", "a.txt");\n'
+        '    bool pattern = Glob.matches("*.txt", "a.txt");\n'
         "    return regex && pattern && status == GLOB_NOMATCH ? 0 : 1;\n}\n"
     )
 }
@@ -316,7 +316,7 @@ def test_both_compilers_agree_on_a_reached_stdlib_provider(frontends: Frontends)
 
     program = {
         "Main.btrc": (
-            "import Library.Process;\nimport Library.Vector;\n"
+            "import Library.System.Process;\nimport Library.Core.Collections.Vector;\n"
             'int main() {\n    Vector<string> arguments = [];\n    ChildProcess.run("/bin/true", arguments);\n'
             "    return 0;\n}\n"
         )

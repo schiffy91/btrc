@@ -706,7 +706,7 @@ def test_stand_in_holds_every_fixture_original_and_smoke_resource(tmp_path):
         assert (tmp_path / fixture.module).read_text().count(fixture.original) == 1, fixture.name
     assert all((tmp_path / "packaging/assets" / name).is_file() for name in bench.RESOURCES)
     instance = (tmp_path / bench.INSTANCE_FIXTURE.module).read_text()
-    assert "import Library.Math;" in instance and "gcd" not in instance
+    assert "import Library.Core.Math;" in instance and "gcd" not in instance
 
 
 def test_stand_in_replaces_the_workspace_and_refuses_what_it_lacks(tmp_path):

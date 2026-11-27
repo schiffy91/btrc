@@ -32,12 +32,16 @@ import pytest
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.artifacts.selfhost import SelfhostBundleBuilder
+from src.compiler.python.frontend.packages import PackageTarget
+from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.target_runner import TargetEnvironment, TargetRows
 from tests.unit.python.btrcc_binary_fixtures import bundle_fixture
 
 REPO = Path(__file__).resolve().parents[3]
 CASES = REPO / "tests/native/filesystem_windows/WindowsFileSystemCases.btrc"
-PROVIDER_C = "src/stdlib/FileSystem/Windows/Win32FileSystem.c"
+PROVIDER_C = "src/stdlib/System/FileSystem/Windows/Win32FileSystem.c"
+PROVIDER_H = "src/stdlib/System/FileSystem/Windows/Win32FileSystem.h"
 TARGETS = {"windows-x64": "x86_64", "windows-arm64": "aarch64"}
 # Every case the program runs; unc and dacl-denied may report a classified skip
 # where the runner denies the administrative share or bypasses access lists.
@@ -56,8 +60,8 @@ CASE_NAMES = (
     "text-files",
 )
 SKIPPABLE = frozenset({"unc", "dacl-denied"})
-PROBE = """import Library.FileSystem;
-import Library.FileSystem.FileSystemHandles;
+PROBE = """import Library.System.FileSystem;
+import Library.System.FileSystem.FileSystemHandles;
 
 int main() {
 	var temporary = FileSystem.createTemporaryDirectory("btrc-probe");
@@ -74,7 +78,7 @@ int main() {
 def test_io_selects_stream_identity_without_importing_filesystem(target, frontend, relaxed, request, tmp_path):
     source = tmp_path / "Stream.btrc"
     source.write_text(
-        ("" if relaxed else "import Library.IO;\n")
+        "import Library.System.FileSystem.IO;\n"
         + 'int main() { File stream = File("input", "rb"); return (int)stream.snapshot().kind(); }\n',
         encoding="utf-8",
     )
@@ -83,30 +87,43 @@ def test_io_selects_stream_identity_without_importing_filesystem(target, fronten
         if frontend == "reference"
         else transpile_selfhost(request.getfixturevalue("immutable_btrcc"), source, target, relaxed=relaxed)
     )
-    assert ("Windows/Win32FileIdentity.c" in generated) is target.startswith("windows-")
-    assert "FileSystem/Windows/Win32FileSystem.c" not in generated
+    assert ("Windows/Win32FileIdentity.h" in generated) is target.startswith("windows-")
+    assert "System/FileSystem/Windows/Win32FileSystem" not in generated
+
+
+def _target_environment(target: str, work: Path):
+    row = PackageTarget.parse(target).row
+    try:
+        toolchain = TargetToolchain(row)
+        if not TargetRows.is_host(row):
+            toolchain.sysroot()
+    except NativePlanError as error:
+        pytest.skip(f"requires target toolchain/sysroot for {row.label}: {error}")
+    return TargetEnvironment(row, toolchain, work / f"env-{row.label}").applied()
 
 
 def transpile_reference(source: Path, target: str, *, relaxed: bool = False) -> str:
-    result = Compiler().compile(
-        source.read_text(encoding="utf-8"),
-        str(source),
-        CompilerOptions(use_cache=False, use_ast_cache=False, target=target, strict_imports=not relaxed),
-    )
+    with _target_environment(target, source.parent):
+        result = Compiler().compile(
+            source.read_text(encoding="utf-8"),
+            str(source),
+            CompilerOptions(use_cache=False, use_ast_cache=False, target=target, strict_imports=not relaxed),
+        )
     assert result.failure is None, result.failure
     assert result.c_source is not None
     return result.c_source
 
 
 def transpile_selfhost(btrcc: Path, source: Path, target: str, *, relaxed: bool = False) -> str:
-    completed = subprocess.run(
-        [str(btrcc), "--no-cache", *(["--relaxed-imports"] if relaxed else []), "--target", target, str(source)],
-        cwd=REPO,
-        capture_output=True,
-        text=True,
-        timeout=TRANSPILE_TIMEOUT,
-        check=False,
-    )
+    with _target_environment(target, source.parent):
+        completed = subprocess.run(
+            [str(btrcc), "--no-cache", *(["--relaxed-imports"] if relaxed else []), "--target", target, str(source)],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=TRANSPILE_TIMEOUT,
+            check=False,
+        )
     assert completed.returncode == 0, completed.stderr
     return completed.stdout
 
@@ -139,7 +156,7 @@ def test_relocated_bundle_shares_windows_object_security(architecture, zig, tmp_
     source_root, binary = bundle_fixture(tmp_path / "source")
     for relative in (
         PROVIDER_C,
-        "src/stdlib/Windows/Win32FileIdentity.c",
+        "src/stdlib/System/FileSystem/Windows/Win32FileIdentity.c",
         "src/runtime/windows-win32/windows_security.h",
         "src/runtime/windows-win32/windows_file_identity.h",
         "src/runtime/windows-win32/windows_filesystem.h",
@@ -156,7 +173,7 @@ def test_relocated_bundle_shares_windows_object_security(architecture, zig, tmp_
     probe = tmp_path / "security.c"
     probe.write_text(
         '#include "runtime/windows-win32/windows_security.h"\n'
-        '#include "stdlib/FileSystem/Windows/Win32FileSystem.c"\n'
+        '#include "stdlib/System/FileSystem/Windows/Win32FileSystem.c"\n'
         "int main(void) {\n"
         "    void *descriptor = NULL;\n"
         "    int status = btrcWinPrivateDescriptor(0, &descriptor);\n"
@@ -198,7 +215,9 @@ def test_both_frontends_build_the_windows_cases(target, zig, request, tmp_path):
     selfhost = transpile_selfhost(request.getfixturevalue("immutable_btrcc"), CASES, target)
     for frontend, source in (("reference", reference), ("selfhost", selfhost)):
         spliced = source.replace("\\", "/")
-        assert f'{PROVIDER_C}"' in spliced and 'src/stdlib/Windows/Win32FileIdentity.c"' in spliced, frontend
+        assert f'{PROVIDER_H}"' in spliced and 'src/stdlib/System/FileSystem/Windows/Win32FileIdentity.h"' in spliced, (
+            frontend
+        )
         generated = tmp_path / f"{frontend}.c"
         generated.write_text(source, encoding="utf-8")
         executable = tmp_path / f"windows-fs-cases-{frontend}-{target}.exe"
@@ -250,7 +269,7 @@ def test_other_rows_compile_no_win32_c(target, tmp_path):
     probe = tmp_path / "Probe.btrc"
     probe.write_text(PROBE, encoding="utf-8")
     source = transpile_reference(probe, target)
-    assert "Win32FileSystem.c" not in source and "Win32FileIdentity.c" not in source
+    assert "Win32FileSystem" not in source and "Win32FileIdentity" not in source
     assert "btrcWin" not in source
     assert "openat(" in source and "fdopendir(" in source
 
@@ -260,7 +279,7 @@ def test_windows_rows_compile_no_posix_handle_bodies(target, tmp_path):
     probe = tmp_path / "Probe.btrc"
     probe.write_text(PROBE, encoding="utf-8")
     source = transpile_reference(probe, target)
-    assert f'{PROVIDER_C}"' in source.replace("\\", "/")
+    assert f'{PROVIDER_H}"' in source.replace("\\", "/")
     for posix in ("openat(", "fdopendir(", "fstatat(", "unlinkat(", "flock("):
         assert posix not in source, posix
 

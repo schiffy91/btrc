@@ -39,14 +39,14 @@ def _run_btrc(
 
 @pytest.mark.parametrize("sanitize", [False, True])
 def test_float_image_and_lossless_cfa(native_project, native_compile, sanitize):
-    program = """import Library.Array;
-import Library.Bytes;
-import Library.Image.FloatImage;
-import Library.Image.JPEG;
-import Library.Image.Pixels;
-import Library.Image.RawMosaic;
-import Library.IO;
-import Library.Math;
+    program = """import Library.Core.Collections.Array;
+import Library.Core.Bytes;
+import Library.Media.Image.FloatImage;
+import Library.Media.Image.JPEG;
+import Library.Media.Image.Pixels;
+import Library.Media.Image.RawMosaic;
+import Library.System.FileSystem.IO;
+import Library.Core.Math;
 import Library.Testing;
 
 int main() {
@@ -157,12 +157,12 @@ int main() {
 
 @pytest.mark.parametrize("sanitize", [False, True])
 def test_image_codec_roundtrips(native_project, native_compile, sanitize):
-    program = """import Library.Bytes;
-import Library.Image.FloatImage;
-import Library.Image.ImageCodec;
-import Library.Image.Pixels;
-import Library.IO;
-import Library.Math;
+    program = """import Library.Core.Bytes;
+import Library.Media.Image.FloatImage;
+import Library.Media.Image.ImageCodec;
+import Library.Media.Image.Pixels;
+import Library.System.FileSystem.IO;
+import Library.Core.Math;
 import Library.Testing;
 
 int main() {
@@ -185,7 +185,7 @@ int main() {
 
 \t/* 1. 16-bit linear TIFF round-trip proves >8-bit linear precision. */
 \tBytes tiffBytes = ImageCodec.encode(chart, IMAGE_EXPORT_TIFF16, 100);
-\tExpect.isTrue(tiffBytes.length() > 128 * 64 * 8, "TIFF16 byte length");
+\tExpect.isTrue(tiffBytes.length > 128 * 64 * 8, "TIFF16 byte length");
 \tvar decodedTiff = ImageCodec.decodeLinear(tiffBytes, 0, false);
 \tExpect.intEq(decodedTiff.image.width, 128, "TIFF16 width");
 \tExpect.intEq(decodedTiff.image.height, 64, "TIFF16 height");
@@ -216,7 +216,7 @@ int main() {
 \t/* 4. HEIC hardware encode + linear & Rec.2020 decode on Apple platforms. */
 \tif (ImageCodec.supportsHEIC()) {
 \t\tBytes heicBytes = ImageCodec.encode(chart, IMAGE_EXPORT_HEIC, 92);
-\t\tExpect.isTrue(heicBytes.length() > 64, "HEIC encoded non-empty");
+\t\tExpect.isTrue(heicBytes.length > 64, "HEIC encoded non-empty");
 \t\tvar decodedHeic = ImageCodec.decodeLinear(heicBytes, 0, false);
 \t\tExpect.intEq(decodedHeic.image.width, 128, "HEIC width");
 \t\tExpect.intEq(decodedHeic.image.height, 64, "HEIC height");
@@ -240,7 +240,7 @@ int main() {
 \t\t}
 \t}
 \tBytes fgMask = ImageCodec.segmentForegroundMask(fgScene, 64, 64);
-\tExpect.intEq(fgMask.length(), 64 * 64, "foreground mask has requested dimensions");
+\tExpect.intEq(fgMask.length, 64 * 64, "foreground mask has requested dimensions");
 \tint centerVal = fgMask.get(32 * 64 + 32);
 \tint cornerVal = fgMask.get(2 * 64 + 2);
 \tExpect.isTrue(centerVal > cornerVal, "foreground mask highlights center subject over background");

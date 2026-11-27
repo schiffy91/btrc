@@ -60,4 +60,6 @@ def test_realtime_primitive_surfaces_are_in_the_builtin_catalog():
         "tryPush",
         "tryPop",
         "close",
+        "length",
+        "capacity",
     }

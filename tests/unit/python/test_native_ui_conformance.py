@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from tests.harness.dependencies import BinaryImports, DependencyAudit
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.harness.runner_capabilities import linux_display_error
 from tests.unit.python.linux_provider_fixtures import (
     TARGET,
@@ -152,7 +152,9 @@ def test_wayland_window_and_subtree_capture_without_gpu(programs, request, front
             "-fPIC",
             "-std=c11",
             "-Werror",
-            *shlex.split(subprocess.check_output(["pkg-config", "--cflags", "wgpu-native"], text=True)),
+            *shlex.split(
+                subprocess.check_output(["pkg-config", "--cflags", "wgpu-native"], text=True, timeout=TOOL_TIMEOUT)
+            ),
             "-x",
             "c",
             "-",
@@ -164,6 +166,7 @@ def test_wayland_window_and_subtree_capture_without_gpu(programs, request, front
         ' (void)desc; fputs("GPU allocation intercepted\\n", stderr); _Exit(91); }\n',
         text=True,
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     preload = os.pathsep.join(filter(None, (str(guard), os.environ.get("LD_PRELOAD"))))
     for case in ("window.state", "capture.subtree"):

@@ -1906,7 +1906,11 @@ class NativePlanBuilder:
                     plan,
                     auxiliary=None,
                     generated_units=(*plan.generated_units, unit),
-                    include_directories=(*plan.include_directories, RuntimeObjects.DIRECTORY),
+                    include_directories=(
+                        *plan.include_directories,
+                        RuntimeObjects.DIRECTORY,
+                        RuntimeObjects.WIN32_DIRECTORY,
+                    ),
                 )
                 staged_consumer = consumer_directory / output.name
                 report = self._build_single(

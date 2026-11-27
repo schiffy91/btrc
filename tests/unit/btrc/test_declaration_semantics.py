@@ -137,7 +137,7 @@ from tests.unit.btrc.selfhost_snippet_harness import compile_reference_source, c
             "requires an array initializer",
         ),
         (
-            "import Library.Map;\nMap<int, int> values = {}; int main() { return 0; }",
+            "import Library.Core.Collections.Map;\nMap<int, int> values = {}; int main() { return 0; }",
             "requires a C constant/address initializer",
         ),
         (

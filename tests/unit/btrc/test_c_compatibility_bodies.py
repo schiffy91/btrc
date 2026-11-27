@@ -65,7 +65,7 @@ PAIRS = [
     ),
     pytest.param(
         """
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
         int main() {
             Vector<int> v = [];
             int i = 0;
@@ -78,7 +78,7 @@ PAIRS = [
         }
         """,
         """
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
         int main() {
             Vector<int> v = [];
             int i = 0;
@@ -165,7 +165,7 @@ PAIRS = [
     ),
     pytest.param(
         """
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
         int main() {
             Vector<string> names = [];
             for (int i = 0; i < 4; i++) { for (int j = 0; j < 4; j++) { if (j > i) { break; } else if (j == 1) { continue; } else { names.push(f"{i}:{j}"); } } }
@@ -177,7 +177,7 @@ PAIRS = [
         }
         """,
         """
-        import Library.Vector;
+        import Library.Core.Collections.Vector;
         int main() {
             Vector<string> names = [];
             for (int i = 0; i < 4; i++)   for (int j = 0; j < 4; j++)   if (j > i)   break;   else if (j == 1)   continue;   else   names.push(f"{i}:{j}");

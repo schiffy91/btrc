@@ -53,7 +53,7 @@ def stored_objective_c_project(native_project):
         '[[native.frameworks]]\nname = "Foundation"\nos = ["macos"]\n'
     )
     (source.parent / "Foundation.btrc").write_text("")
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int deliveries = 0;
@@ -189,7 +189,7 @@ def test_stored_objective_c_delegate(delegate_project, native_compile, sanitize,
     root = source.parent.parent
     mode = 1 if scenario == "inline" else 2 if scenario == "throw" else 0
     source.write_text(
-        """import Library.Callback;
+        """import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int queries = 0;
@@ -288,7 +288,7 @@ def test_stored_objective_c_delegate_rejects_unchecked_mapping(
     original = path.read_text()
     assert old in original
     path.write_text(original.replace(old, new))
-    source.write_text("import Library.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert message in str(compiled.failure) + str(compiled.diagnostics)
@@ -325,7 +325,7 @@ cancellation = "entry-barrier"
 name = "AppKit"
 os = ["macos"]
 """)
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int destroyed = 0;
@@ -653,7 +653,7 @@ def test_stored_objective_c_binding_rejects_unproven_lifetime(
     original = path.read_text()
     assert old in original
     path.write_text(original.replace(old, new))
-    source.write_text("import Library.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert message in str(compiled.failure) + str(compiled.diagnostics)
@@ -661,7 +661,7 @@ def test_stored_objective_c_binding_rejects_unproven_lifetime(
 
 def test_stored_objective_c_unregister_is_not_a_public_method(stored_objective_c_project, native_compile):
     source = stored_objective_c_project
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 void bypass(NativeSubscription subscription) { subscription.invalidate(); }
 int main() { return 0; }
@@ -807,7 +807,7 @@ os = ["macos"]
 def test_stored_objective_c_action_lifecycle(action_project, native_compile, sanitize):
     source = action_project
     root = source.parent.parent
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 #include <stdlib.h>
@@ -917,7 +917,7 @@ def test_stored_objective_c_action_rejects_unchecked_mapping(action_project, nat
     original = path.read_text()
     assert old in original
     path.write_text(original.replace(old, new))
-    source.write_text("import Library.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Foundation.btrc;\nint main() { return 0; }\n")
     compiled = native_compile(source)
     assert not compiled.successful
     assert message in str(compiled.failure) + str(compiled.diagnostics)
@@ -927,7 +927,7 @@ def test_stored_objective_c_action_rejects_unchecked_mapping(action_project, nat
 def test_stored_objective_c_action_reserves_native_slots(action_project, native_compile, operation):
     source = action_project
     source.write_text(
-        "import Library.Callback;\nimport ./Foundation.btrc;\n"
+        "import Library.Interop.Callback;\nimport ./Foundation.btrc;\n"
         f"int main() {{ var source = NativeAction.make(0); {operation}; return 0; }}\n"
     )
     compiled = native_compile(source)
@@ -967,7 +967,7 @@ cancellation = "entry-barrier"
 name = "AppKit"
 os = ["macos"]
 """)
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 int calls = 0;
@@ -1029,7 +1029,7 @@ def test_stored_objective_c_foundation_timer(native_project, native_compile, san
         'unregister = "-[NSTimer invalidate]"\nactivation-failure = "abort"\ncancellation = "entry-barrier"\n'
         '[[native.frameworks]]\nname = "Foundation"\nos = ["macos"]\n'
     )
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 NSTimer? observed = null;
@@ -1115,7 +1115,7 @@ cancellation = "entry-barrier"
 name = "Foundation"
 os = ["macos"]
 """)
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 #include <assert.h>
 NSNotification? observed = null;
@@ -1244,7 +1244,7 @@ os = ["macos"]
 """)
     (source.parent / "Foundation.btrc").write_text("")
     (source.parent / "Selectors.btrc").write_text("")
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Foundation.btrc;
 import ./Selectors.btrc;
 #include <assert.h>

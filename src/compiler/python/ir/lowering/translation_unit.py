@@ -387,8 +387,11 @@ class TranslationUnitLowerer:
         The owning group defines `_toString` and rich-enum functions once
         with external linkage because their names are program-wide.
         """
+        reachability = self._session.stdlib_reachability
         for decl in self._analyzed.program.declarations:
             if isinstance(decl, EnumDecl | RichEnumDecl):
+                if reachability is not None and not reachability.reaches(decl):
+                    continue
                 if self._session.declarations_elsewhere and self._foreign(decl):
                     continue
                 with self._owning(decl):

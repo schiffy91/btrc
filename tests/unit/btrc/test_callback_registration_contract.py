@@ -240,7 +240,7 @@ void fake_reset(void) {
 
 
 _POSITIVE_PROGRAM = r"""
-import Library.Callback;
+import Library.Interop.Callback;
 
 extern void fake_register(CFunction<void, void*> callback, void* context,
     Atomic<uint>* gate, Atomic<uint>* entered);
@@ -702,7 +702,7 @@ int main() {
 
 
 _FAILURE_PROGRAM = r"""
-import Library.Callback;
+import Library.Interop.Callback;
 
 extern void fake_wait_millis(int milliseconds);
 extern CFunction<void, void*> fake_null_callback();
@@ -1040,7 +1040,7 @@ def test_cancellation_lifetimes_under_sanitizers(semantic_btrcc: Path, tmp_path:
 def test_managed_registration_contexts_share_inline_cancel_and_cycle_cleanup(
     semantic_btrcc: Path, tmp_path: Path, sanitized: bool, frontend: str, scenario: str
 ) -> None:
-    program = """import Library.Callback;
+    program = """import Library.Interop.Callback;
 int unregistered = 0;
 int closed = 0;
 int destroyed = 0;
@@ -1155,7 +1155,7 @@ void abandonScopedCycle() {
 def test_managed_callback_context_owns_receiver_token_and_inline_cancellation(
     request, tmp_path: Path, sanitized: bool, frontend: str
 ) -> None:
-    program = """import Library.Callback;
+    program = """import Library.Interop.Callback;
 int receiversDestroyed = 0;
 int tokensDestroyed = 0;
 int unregisters = 0;
@@ -1307,7 +1307,7 @@ int main() {
 def test_one_shot_request_retains_context_until_native_completion(
     request, tmp_path: Path, sanitized: bool, frontend: str
 ) -> None:
-    program = """import Library.Callback;
+    program = """import Library.Interop.Callback;
 int destroyed = 0;
 interface IReceiver { int invoke(); }
 class Receiver implements IReceiver {
@@ -1493,7 +1493,7 @@ int main() {
 @pytest.mark.parametrize("scenario", ["pending", "wrongExecutor"])
 def test_one_shot_request_rejects_unsafe_destruction(request, tmp_path: Path, frontend: str, scenario: str) -> None:
     program = (
-        """import Library.Callback;
+        """import Library.Interop.Callback;
 interface IReceiver { void invoke(); }
 class Receiver implements IReceiver {
 	public void invoke() {}
@@ -1540,7 +1540,7 @@ void wrongExecutor() {
 def test_callback_scope_owns_activation_cancellation_and_drain(
     request, tmp_path: Path, sanitized: bool, frontend: str
 ) -> None:
-    program = """import Library.Callback;
+    program = """import Library.Interop.Callback;
 int unregistered = 0;
 int closed = 0;
 int destroyed = 0;
@@ -1695,7 +1695,7 @@ int main() {
 def test_callback_scope_tracks_pending_owners_and_preserves_sibling_cleanup(
     request, tmp_path: Path, sanitized: bool, frontend: str
 ) -> None:
-    program = """import Library.Callback;
+    program = """import Library.Interop.Callback;
 int destroyed = 0;
 bool completed = false;
 class Work implements ICallbackRegistration {
@@ -1879,7 +1879,7 @@ def test_callback_scope_rejects_premature_or_wrong_executor_destruction(
     request, tmp_path: Path, frontend: str, scenario: str
 ) -> None:
     program = (
-        """import Library.Callback;
+        """import Library.Interop.Callback;
 class Context implements ICallbackContext {
 	public bool unregister() { return true; }
 	public bool close() { fprintf(stderr, "context closed\\n"); return true; }
@@ -1924,7 +1924,7 @@ void wrongExecutor() {
 def test_callback_scope_cannot_silently_collect_its_owning_cycle(
     request, tmp_path: Path, sanitized: bool, frontend: str
 ) -> None:
-    program = """import Library.Callback;
+    program = """import Library.Interop.Callback;
 class Context implements ICallbackContext {
 	public CallbackScope? owner;
 	public bool unregister() { fprintf(stderr, "unsafe unregister\\n"); return true; }
@@ -1980,7 +1980,7 @@ int main() { abandon(); return 0; }
 def test_indeterminate_unregister_preserves_context_without_retry(
     request, tmp_path: Path, frontend: str, sanitized: bool, throws: bool
 ) -> None:
-    program = """import Library.Callback;
+    program = """import Library.Interop.Callback;
 int attempts = 0;
 int closes = 0;
 int destroyed = 0;
@@ -2060,7 +2060,7 @@ def test_activation_failure_releases_native_operation_guard(semantic_btrcc: Path
     program = (
         f'#include "{probe}"\n'
         + r"""
-import Library.Callback;
+import Library.Interop.Callback;
 extern int operationGuardCount();
 int destroyed = 0;
 @realtime void inert(void* context) { (void*)context; }
@@ -2153,7 +2153,7 @@ def test_registration_rejects_unproven_or_null_invoke_values(
     diagnostic: str,
 ) -> None:
     source = f"""
-        import Library.Callback;
+        import Library.Interop.Callback;
         void ordinaryTrampoline(void* raw) {{}}
         @realtime static void realtimeTrampoline(void* raw) {{}}
         void destroy(void* raw) {{}}
@@ -2184,7 +2184,7 @@ def test_realtime_invoke_cannot_change_registration_lifecycle(
     operation: str,
 ) -> None:
     source = """
-        import Library.Callback;
+        import Library.Interop.Callback;
         class CurrentRegistration {
             public CallbackRegistration<CFunction<void, void*>> registration;
             public CurrentRegistration(
@@ -2252,7 +2252,7 @@ def test_registration_never_exposes_racy_raw_parts_after_activation(
     getter: str,
 ) -> None:
     source = f"""
-        import Library.Callback;
+        import Library.Interop.Callback;
         @realtime static void trampoline(void* raw) {{}}
         void destroy(void* raw) {{}}
         bool activate(CFunction<void, void*> callback, void* raw,

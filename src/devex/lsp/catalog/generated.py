@@ -868,7 +868,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("Opened", "BackgroundJobsOpen", "method", (("BackgroundJobExecutor", "executor"),), "Opened"),
         BuiltinMemberSpec("Invalid", "BackgroundJobsOpen", "method", (("string", "error"),), "Invalid"),
         BuiltinMemberSpec("OutOfMemory", "BackgroundJobsOpen", "method", (("string", "error"),), "OutOfMemory"),
-        BuiltinMemberSpec("ThreadFailed", "BackgroundJobsOpen", "method", (("string", "error"),), "ThreadFailed"),
+        BuiltinMemberSpec("ThreadFailed", "BackgroundJobsOpen", "method", (("string", "error"), ("BackgroundJobExecutor?", "executor"),), "ThreadFailed"),
     )),
     ("BackgroundJobSubmit", (
         BuiltinMemberSpec("Submitted", "BackgroundJobSubmit", "method", (("BackgroundJobTicket", "ticket"),), "Submitted"),
@@ -1222,6 +1222,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("WebBundle", (
         BuiltinMemberSpec("fromDirectory", "WebBundle", "method", (("string", "directory"),), "fromDirectory"),
         BuiltinMemberSpec("fromFiles", "WebBundle", "method", (("Map<string, Bytes>", "files"),), "fromFiles"),
+    )),
+    ("AppKitText", (
+        BuiltinMemberSpec("nativeValue", "NSString", "method", (("string", "text"),), "nativeValue"),
+        BuiltinMemberSpec("ownedValue", "string", "method", (("NSString", "text"),), "ownedValue"),
     )),
     ("GUI", (
         BuiltinMemberSpec("initialize", "void", "method", (("int", "workCapacity"),), "initialize"),

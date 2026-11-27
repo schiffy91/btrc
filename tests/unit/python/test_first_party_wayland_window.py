@@ -26,6 +26,7 @@ from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.dependencies import DependencyAudit
 from tests.harness.gui_provider_root import GUIProviderRoot
 from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import require_linux_reader, transpile_provider_program
 from tests.unit.python.test_headless_session import ROOT, SESSION, _require_session_tools
 
@@ -65,7 +66,9 @@ def wayland_client_libdir() -> str | None:
         return configured
     if not shutil.which("pkg-config"):
         return None
-    result = subprocess.run(["pkg-config", "--variable=libdir", "wayland-client"], capture_output=True, text=True)
+    result = subprocess.run(
+        ["pkg-config", "--variable=libdir", "wayland-client"], capture_output=True, text=True, timeout=TOOL_TIMEOUT
+    )
     libdir = result.stdout.strip()
     if result.returncode == 0 and libdir and (Path(libdir) / "libwayland-client.so.0").exists():
         return libdir
@@ -118,6 +121,7 @@ def client(tmp_path_factory):
             binary,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     return binary
 
@@ -141,6 +145,7 @@ def test_software_window_lifecycle(client):
         ],
         check=True,
         cwd=ROOT,
+        timeout=C_COMPILE_TIMEOUT,
     )
 
 
@@ -173,7 +178,9 @@ def connected_mouse(probe):
 def input_device(client):
     if not shutil.which("grim"):
         pytest.skip("the compositor pixel comparison uses grim")
-    flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True)
+    flags = subprocess.check_output(
+        ["pkg-config", "--cflags", "--libs", "wayland-client"], text=True, timeout=TOOL_TIMEOUT
+    )
     probe = client.parent / "input"
     subprocess.run(
         [
@@ -186,6 +193,7 @@ def input_device(client):
             probe,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     return probe
 
@@ -205,7 +213,10 @@ def portal_child(client):
     directory = os.environ.get("WAYLAND_PROTOCOLS_DIR")
     if not directory:
         path = subprocess.run(
-            ["pkg-config", "--variable=pkgdatadir", "wayland-protocols"], capture_output=True, text=True
+            ["pkg-config", "--variable=pkgdatadir", "wayland-protocols"],
+            capture_output=True,
+            text=True,
+            timeout=TOOL_TIMEOUT,
         )
         directory = path.stdout.strip()
     if not scanner or not directory:
@@ -218,11 +229,13 @@ def portal_child(client):
         ("xdg-foreign-v2", "unstable/xdg-foreign/xdg-foreign-unstable-v2.xml"),
     ):
         header, unit = folder / f"{name}.h", folder / f"{name}.c"
-        subprocess.run([scanner, "client-header", Path(directory) / spec, header], check=True)
-        subprocess.run([scanner, "private-code", Path(directory) / spec, unit], check=True)
+        subprocess.run([scanner, "client-header", Path(directory) / spec, header], check=True, timeout=TOOL_TIMEOUT)
+        subprocess.run([scanner, "private-code", Path(directory) / spec, unit], check=True, timeout=TOOL_TIMEOUT)
         units.append(unit)
     program = folder / "portal-child"
-    flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True))
+    flags = shlex.split(
+        subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True, timeout=TOOL_TIMEOUT)
+    )
     subprocess.run(
         [
             "cc",
@@ -238,6 +251,7 @@ def portal_child(client):
             program,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     return program
 
@@ -279,13 +293,16 @@ def foreign_parent(mode, program, child):
 
 @pytest.mark.parametrize("mode", ["ime", "gpu-ime"])
 def test_compositor_input_method_transaction(mode, client):
-    if subprocess.run(["pkg-config", "--exists", "wayland-client"]).returncode:
+    if subprocess.run(["pkg-config", "--exists", "wayland-client"], timeout=TOOL_TIMEOUT).returncode:
         pytest.skip("the independent input method fixture needs the Wayland client SDK")
     peer = client.parent / "ime"
-    flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True))
+    flags = shlex.split(
+        subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True, timeout=TOOL_TIMEOUT)
+    )
     subprocess.run(
         ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", NATIVE / "WaylandInputMethod.c", *flags, "-o", peer],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     result = subprocess.run(
         [SESSION, "--wayland", "--", sys.executable, __file__, mode, client, peer],
@@ -376,7 +393,7 @@ def cursor_shapes(mode, client, probe):
             )
             cursor_pixels(cx + 32, cy, 112, lambda shape: shape != arrow)
             cursor_pixels(cx - 32, cy, 48, lambda shape: shape == arrow)
-            subprocess.run([probe, "close"], check=True)
+            subprocess.run([probe, "close"], check=True, timeout=TOOL_TIMEOUT)
             assert process.wait(timeout=3) == 0
         finally:
             mouse.stdin.close()
@@ -436,6 +453,7 @@ def shim_program(fixture, directory, link_flags=()):
             program,
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     assert not DependencyAudit().binary_problems(program, f"linux-{platform.machine()}")
     return program
@@ -471,10 +489,13 @@ def test_clipboard_interoperability(mode, client, input_device):
         pytest.skip("independent clipboard transfers use wl-clipboard")
     program = shim_program("WaylandClipboard", client.parent)
     reader = client.parent / "clipboard-reader"
-    flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True))
+    flags = shlex.split(
+        subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client"], text=True, timeout=TOOL_TIMEOUT)
+    )
     subprocess.run(
         ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", NATIVE / "WaylandClipboardReader.c", *flags, "-o", reader],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     subprocess.run(
         [SESSION, "--wayland", "--", sys.executable, __file__, mode, program, input_device, reader],
@@ -622,7 +643,7 @@ def indicator_pixels(program, probe):
     def capture(color, fraction):
         end = time.monotonic() + 3
         while time.monotonic() < end:
-            screen = subprocess.check_output(["grim", "-t", "ppm", "-"])
+            screen = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
             header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", screen)
             assert header
             width = int(header[1])
@@ -655,7 +676,7 @@ def indicator_pixels(program, probe):
             app.stdin.flush()
             assert app.stdout.readline().strip() == "state 2"
             assert capture((220, 70, 70), 0.9) == empty
-            subprocess.run([probe, "close"], check=True)
+            subprocess.run([probe, "close"], check=True, timeout=TOOL_TIMEOUT)
             assert app.wait(timeout=4) == 0
         finally:
             if app.poll() is None:
@@ -669,7 +690,7 @@ def slider_pixels(program, probe):
     def capture(center):
         end = time.monotonic() + 3
         while time.monotonic() < end:
-            screen = subprocess.check_output(["grim", "-t", "ppm", "-"])
+            screen = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
             header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", screen)
             assert header
             width = int(header[1])
@@ -710,7 +731,7 @@ def slider_pixels(program, probe):
             send("l", 15, 47)
             assert app.stdout.readline().strip() == "step 9.00"
             capture(122)
-            subprocess.run([probe, "close"], check=True)
+            subprocess.run([probe, "close"], check=True, timeout=TOOL_TIMEOUT)
             assert app.wait(timeout=3) == 0
         finally:
             mouse.stdin.close()
@@ -725,7 +746,7 @@ def scrollbar_pixels(program, probe):
     def capture(at_end=False):
         end = time.monotonic() + 3
         while time.monotonic() < end:
-            screen = subprocess.check_output(["grim", "-t", "ppm", "-"])
+            screen = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
             header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", screen)
             assert header
             width = int(header[1])
@@ -764,7 +785,7 @@ def scrollbar_pixels(program, probe):
             assert app.stdout.readline().strip() == "vertical 160.00"
             send("w", 142, 60)
             assert app.stdout.readline().strip() == "vertical 112.00"
-            subprocess.run([probe, "close"], check=True)
+            subprocess.run([probe, "close"], check=True, timeout=TOOL_TIMEOUT)
             assert app.wait(timeout=4) == 0
         finally:
             mouse.stdin.close()
@@ -780,7 +801,7 @@ def scene_pixels(program, probe):
             green, yellow, blue = bytes((37, 179, 125)), bytes((255, 255, 0)), bytes((0, 0, 255))
             end = time.monotonic() + 4
             while time.monotonic() < end:
-                screen = subprocess.check_output(["grim", "-t", "ppm", "-"])
+                screen = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
                 header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", screen)
                 assert header
                 start = screen.find(green * 160, header.end())
@@ -800,7 +821,7 @@ def scene_pixels(program, probe):
                 time.sleep(0.03)
             else:
                 pytest.fail("the native software control scene did not reach the compositor")
-            subprocess.run([probe, "close"], check=True)
+            subprocess.run([probe, "close"], check=True, timeout=TOOL_TIMEOUT)
             assert client.wait(timeout=4) == 0
         finally:
             if client.poll() is None:
@@ -857,17 +878,17 @@ def lifecycle(client):
 def interact(client, probe):
     assert os.environ["BTRC_UI_PRIVATE_SESSION"] == "1" and "DISPLAY" not in os.environ
     mode = ["wlr-randr", "--output", "HEADLESS-1", "--scale"]
-    subprocess.run([*mode, "2"], check=True)
+    subprocess.run([*mode, "2"], check=True, timeout=TOOL_TIMEOUT)
     with subprocess.Popen([client, "interactive"], stdout=subprocess.PIPE, text=True) as process:
         try:
             assert process.stdout.readline().strip() == "ready"
             locate_color(320, 200)
-            subprocess.run([*mode, "1"], check=True)
+            subprocess.run([*mode, "1"], check=True, timeout=TOOL_TIMEOUT)
             x, y = locate_color(160, 100)
-            subprocess.run([probe, x, y], check=True)
-            subprocess.run([*mode, "2"], check=True)
+            subprocess.run([probe, x, y], check=True, timeout=TOOL_TIMEOUT)
+            subprocess.run([*mode, "2"], check=True, timeout=TOOL_TIMEOUT)
             locate_color(320, 200)
-            subprocess.run([probe, "close"], check=True)
+            subprocess.run([probe, "close"], check=True, timeout=TOOL_TIMEOUT)
             output, _ = process.communicate(timeout=10)
             assert process.returncode == 0, output
         finally:
@@ -885,7 +906,7 @@ def native_wayland_root(tmp_path_factory):
 def test_native_control_interfaces(frontend, native_wayland_root, tmp_path, request):
     require_linux_reader()
     _require_session_tools("labwc")
-    if subprocess.run(["pkg-config", "--exists", "wgpu-native"]).returncode:
+    if subprocess.run(["pkg-config", "--exists", "wgpu-native"], timeout=TOOL_TIMEOUT).returncode:
         pytest.skip("the shared GUI painter imports the wgpu-native SDK")
     generated, plan, program = (tmp_path / name for name in ("Program.c", "Program.json", "Program"))
     transpile_provider_program(
@@ -908,7 +929,7 @@ def test_native_control_interfaces(frontend, native_wayland_root, tmp_path, requ
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
 def test_public_gpu_renderer_attaches_to_an_existing_software_window(frontend, input_device, tmp_path, request):
     require_linux_reader()
-    if subprocess.run(["pkg-config", "--exists", "wgpu-native"]).returncode:
+    if subprocess.run(["pkg-config", "--exists", "wgpu-native"], timeout=TOOL_TIMEOUT).returncode:
         pytest.skip("GPU presentation needs the wgpu-native SDK")
     symbols = (
         "openSoftwareWindow",
@@ -948,7 +969,9 @@ os = ["linux"]
         )
     generated, plan, binary = (tmp_path / name for name in ("program.c", "program.json", "program"))
     transpile_provider_program(source, generated, plan, frontend, request)
-    sdk = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "wgpu-native"], text=True))
+    sdk = shlex.split(
+        subprocess.check_output(["pkg-config", "--cflags", "wgpu-native"], text=True, timeout=TOOL_TIMEOUT)
+    )
     native = []
     for unit in (
         NATIVE / "WaylandGPUPresentation.c",
@@ -974,6 +997,7 @@ os = ["linux"]
                 obj,
             ],
             check=True,
+            timeout=C_COMPILE_TIMEOUT,
         )
         native.append(str(obj))
     NativePlanBuilder().build(
@@ -1001,9 +1025,9 @@ def gpu_presentation(program, probe):
             assert client.stdout.readline().strip() == "GPU ready"
             assert "libwayland-client" in maps.read_text()
             assert locate_color(160, 100, gpu=True) == position
-            subprocess.run([probe, *position], check=True)
+            subprocess.run([probe, *position], check=True, timeout=TOOL_TIMEOUT)
             assert client.stdout.readline().strip() == "input received"
-            subprocess.run([probe, "close"], check=True)
+            subprocess.run([probe, "close"], check=True, timeout=TOOL_TIMEOUT)
             assert client.wait(timeout=10) == 0
         finally:
             if client.poll() is None:

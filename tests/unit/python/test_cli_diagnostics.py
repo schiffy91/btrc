@@ -86,8 +86,10 @@ def test_message_containing_at_survives(tmp_path, monkeypatch, capsys, workdir):
 
     def fake(self, program, *, prune_stdlib=False):
         result = real(self, program, prune_stdlib=prune_stdlib)
-        result.errors.append(msg)  # raw, the way string-parsing used to corrupt
-        result.diags.append(Diag(msg, 1, 5, "error", None))
+        user_decl = next((decl for decl in program.declarations if getattr(decl, "source_file", None) == src), None)
+        if user_decl is not None:
+            result.errors.append(msg)  # raw, the way string-parsing used to corrupt
+            result.diags.append(Diag(msg, getattr(user_decl, "line", 1), 5, "error", src))
         return result
 
     monkeypatch.setattr(SemanticAnalyzer, "analyze", fake)
@@ -102,8 +104,10 @@ def test_warning_diag_native_position(tmp_path, monkeypatch, capsys, workdir):
 
     def fake(self, program, *, prune_stdlib=False):
         result = real(self, program, prune_stdlib=prune_stdlib)
-        result.warnings.append("suspicious cast at 1:14")
-        result.diags.append(Diag("suspicious cast", 1, 14, "warning", None))
+        user_decl = next((decl for decl in program.declarations if getattr(decl, "source_file", None) == src), None)
+        if user_decl is not None:
+            result.warnings.append("suspicious cast at 1:14")
+            result.diags.append(Diag("suspicious cast", getattr(user_decl, "line", 1), 14, "warning", src))
         return result
 
     monkeypatch.setattr(SemanticAnalyzer, "analyze", fake)

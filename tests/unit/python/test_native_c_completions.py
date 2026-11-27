@@ -45,7 +45,7 @@ def c_one_shot_project(native_project, request):
             for function in ("FinishNow", "FinishLater")
         )
     )
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Completion.btrc;
 int delivered = 0;
 int destroyed = 0;
@@ -306,7 +306,7 @@ def test_c_record_completion_snapshots_reused_input(
     check_future = "assert(first.value == 4294967297ULL && second.value == 4294967298ULL);" if future else ""
     cancellation = "scope.cancel();" if cancel else ""
     source.write_text(
-        "import Library.Callback;\nimport ./Completion.btrc;\n"
+        "import Library.Interop.Callback;\nimport ./Completion.btrc;\n"
         "int mask = 0; int freed = 0;\n"
         "class Receiver implements ICompletion {\n\tprivate int bit;\n"
         "\tpublic Receiver(int bit) { self.bit = bit; }\n"
@@ -440,7 +440,9 @@ def test_c_record_completion_reserves_native_storage(c_record_completion_project
         "owning-context": "var input = InfoInput(); var escaped = input.context;",
     }
     source.write_text(
-        "import Library.Callback;\nimport ./Completion.btrc;\nint main() { " + statements[operation] + " return 0; }\n"
+        "import Library.Interop.Callback;\nimport ./Completion.btrc;\nint main() { "
+        + statements[operation]
+        + " return 0; }\n"
     )
     plan = source.parent.parent / "Invalid.link.json"
     result = native_compile(source, plan_path=plan)
@@ -550,7 +552,7 @@ def c_owned_completion_project(c_one_shot_project):
         .replace("callback(7, context)", "callback(MakeWidget(7), context)")
         .replace("callback(context, 7)", "callback(context, MakeWidget(7))")
     )
-    source.write_text("""import Library.Callback;
+    source.write_text("""import Library.Interop.Callback;
 import ./Completion.btrc;
 int delivered = 0;
 class Receiver implements ICompletion {
@@ -858,7 +860,7 @@ def test_c_completion_copies_borrowed_string(
     throws = 'if (status == 7) { throw "text receiver failed"; }' if scenario == "receiver-failure" else ""
     expected = "" if canceled or scenario in {"empty", "null-max", "empty-pointer", "zero-null"} else "café🎸"
     source.write_text(
-        "import Library.Callback;\nimport ./Text.btrc;\n"
+        "import Library.Interop.Callback;\nimport ./Text.btrc;\n"
         'int delivered = 0;\nclass Receiver implements ICompletion {\n\tpublic string saved = "";\n'
         f"\tpublic void invoke(int status, string message) {{ assert(status == 7); {throws} self.saved = message; delivered++; }}\n}}\n"
         "int main() {\n\tvar receiver = Receiver();\n\tvar baseline = __btrc_string_live_count();\n"
@@ -916,7 +918,7 @@ def test_c_completion_string_view_alias_identity(c_string_completion_project, na
         + f'null-length = "{"zero" if conflict else "zero-or-max"}"\n'
     )
     if conflict:
-        source.write_text("import Library.Callback;\nimport ./Text.btrc;\nint main() { return 0; }\n")
+        source.write_text("import Library.Interop.Callback;\nimport ./Text.btrc;\nint main() { return 0; }\n")
         result = native_compile(source)
         assert not result.successful and not result.c_source
         assert "conflicting string-view mappings" in str(result.failure), result.failure
@@ -947,7 +949,7 @@ def test_c_completion_string_view_alias_identity(c_string_completion_project, na
 def test_c_completion_rejects_invalid_string_view(c_string_completion_project, native_compile, scenario):
     source = c_string_completion_project
     root = source.parent.parent
-    source.write_text("import Library.Callback;\nimport ./Text.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Text.btrc;\nint main() { return 0; }\n")
     header = root / "Text.h"
     manifest = root / "btrc.toml"
     text = manifest.read_text()
@@ -1220,7 +1222,7 @@ def test_c_completion_rejects_unowned_future_storage(c_future_project, native_co
         .replace("typedef struct RequestTicket { uint64_t id; } RequestTicket;", declaration)
         .replace("(RequestTicket){UINT64_C(4294967296) + value}", initializer)
     )
-    source.write_text("import Library.Callback;\nimport ./Completion.btrc;\nint main() { return 0; }\n")
+    source.write_text("import Library.Interop.Callback;\nimport ./Completion.btrc;\nint main() { return 0; }\n")
     plan = root / "Rejected.link.json"
     compiled = native_compile(source, plan_path=plan)
     assert not compiled.successful

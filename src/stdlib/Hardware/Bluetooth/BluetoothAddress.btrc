@@ -54,7 +54,15 @@ class BluetoothAddress {
 
 	public Bytes bytes() { return self.octets.slice(0, 6); }
 
-	public bool equals(BluetoothAddress other) { return other != null && self.octets.equals(other.octets); }
+	public bool equals(BluetoothAddress? other) { return self.__eq__(other); }
+
+	public bool __eq__(BluetoothAddress? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self.octets == other.octets;
+	}
+
+	public bool __ne__(BluetoothAddress? other) { return !self.__eq__(other); }
 
 	public bool isAny() {
 		for (int index = 0; index < 6; index++) {

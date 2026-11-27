@@ -108,6 +108,7 @@ from typing import ClassVar, TypeVar
 
 from src.compiler.python.frontend.packages import PackageTarget
 from tests.harness.host_provenance import HostProvenance, SampleStatistics
+from tests.harness.process_limits import TOOL_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[2]
 ENTRY = "src/BTRSmith.btrc"
@@ -434,7 +435,9 @@ class ProcessTreeSampler:
         def sample() -> None:
             nonlocal peak
             while not done.is_set():
-                listing = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,rss="], capture_output=True, text=True).stdout
+                listing = subprocess.run(
+                    ["ps", "-A", "-o", "pid=,ppid=,rss="], capture_output=True, text=True, timeout=TOOL_TIMEOUT
+                ).stdout
                 peak = max(peak, self.tree_rss(root, listing))
                 done.wait(self.interval)
 
@@ -1052,8 +1055,8 @@ class StandInWorkspace:
             "}\n"
         ),
         "src/frontend/visualization/instrument/InstrumentCamera.btrc": (
-            "import Library.Math;\n"
-            "import Library.Vector;\n"
+            "import Library.Core.Math;\n"
+            "import Library.Core.Collections.Vector;\n"
             "\n"
             "class InstrumentCamera {\n"
             "\tpublic double value = 4.0;\n"
@@ -1437,7 +1440,7 @@ class TreeCopy:
             command = ["cp", "-a", "--reflink=auto", str(source), str(destination)]
         else:
             command = []
-        if command and subprocess.run(command, capture_output=True).returncode == 0:
+        if command and subprocess.run(command, capture_output=True, timeout=TOOL_TIMEOUT).returncode == 0:
             return
         shutil.rmtree(destination, ignore_errors=True)
         shutil.copytree(source, destination, symlinks=True)
@@ -1513,7 +1516,15 @@ class BudgetBench:
         command: Sequence[str], *, cwd: Path, env: dict[str, str], label: str
     ) -> tuple[float, subprocess.CompletedProcess[str]]:
         started = time.perf_counter()
-        completed = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, errors="replace")
+        completed = subprocess.run(
+            command,
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=ZIG_CROSS_COMPILE_TIMEOUT,
+        )
         elapsed = time.perf_counter() - started
         if completed.returncode != 0:
             output = (completed.stdout[-2000:] + completed.stderr[-4000:]).strip()

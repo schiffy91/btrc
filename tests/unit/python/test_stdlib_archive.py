@@ -62,8 +62,8 @@ def test_archive_build_workflow_is_instance_owned():
 # a user-type generic (Vector<Item> — NOT in the archive, emitted locally), and
 # objects with destructors (the shared destroyed-pointer guard).
 CROSS_BOUNDARY_PROG = """
-import Library.Map;
-import Library.Vector;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
 
 class Item {
     public string name;
@@ -84,21 +84,21 @@ int main() {
     for it in items { out = out + it.label(); }
 
     string x = "p" + "q";
-    print(f"tags={tags.len} seen_a={seen.get(\\"a\\")} out={out} eq={x == \\"pq\\"}");
+    print(f"tags={tags.length} seen_a={seen.get(\\"a\\")} out={out} eq={x == \\"pq\\"}");
     return 0;
 }
 """
 
 ARCHIVE_THROW_PROG = """
-import Library.CLI;
+import Library.System.CLI;
 
 int main() {
-    var arguments = CLIArgs(0, null);
+    var arguments = CLIArgs.from();
     var caught = false;
     try {
         arguments.require(3, "missing");
     } catch (string error) {
-        caught = error.equals("missing");
+        caught = error == "missing";
     }
     print(caught ? "caught" : "missed");
     return caught ? 0 : 1;
@@ -349,8 +349,8 @@ def test_build_stdlib_writes_archive(tmp_path, monkeypatch, capsys):
     assert "extern void** __btrc_suspects;" in header
     assert "extern int __btrc_suspect_cap;" in header
     assert "void __btrc_cycle_state_cleanup(void);" in header
-    assert "const char* FileLineReadKind_toString(FileLineReadKind val);" in header
-    assert "static const char* FileLineReadKind_toString(FileLineReadKind val);" not in header
+    assert "const char* JSONKind_toString(JSONKind val);" in header
+    assert "static const char* JSONKind_toString(JSONKind val);" not in header
     assert "static void __btrc_cycle_state_cleanup(void)" not in header
     assert "static _Thread_local __btrc_tls_record __btrc_tls" not in header
     assert "_Thread_local void** __btrc_suspects" not in header
@@ -358,8 +358,8 @@ def test_build_stdlib_writes_archive(tmp_path, monkeypatch, capsys):
     assert ".try_top = -1, .try_cap = 16, .cleanup_top = -1, .cleanup_cap = 64};" in impl
     assert "void** __btrc_suspects = NULL;" in impl
     assert "int __btrc_suspect_cap = 0;" in impl
-    assert "const char* FileLineReadKind_toString(FileLineReadKind val) {" in impl
-    assert "static const char* FileLineReadKind_toString(FileLineReadKind val) {" not in impl
+    assert "const char* JSONKind_toString(JSONKind val) {" in impl
+    assert "static const char* JSONKind_toString(JSONKind val) {" not in impl
     assert "void __btrc_cycle_state_cleanup(void) {" in impl
     assert "static _Thread_local __btrc_tls_record __btrc_tls" not in impl
     assert "_Thread_local void** __btrc_suspects" not in impl
@@ -538,7 +538,7 @@ def test_relaxed_composition_never_drops_a_module_it_composes() -> None:
     nested_import = re.compile(r"^import\s+\./([A-Za-z0-9_./-]+\.btrc);", re.MULTILINE)
     dropped = {
         name: sorted(found)
-        for name in sorted(repository.discover_files())
+        for name in sorted(repository.relaxed_files())
         if (found := nested_import.findall((directory / name).read_text(encoding="utf-8")))
     }
     assert not dropped, (

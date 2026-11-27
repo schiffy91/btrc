@@ -71,7 +71,7 @@ def test_actual_bundle_compiles_and_runs_stdlib_program_from_unrelated_cwd(
     generated = tmp_path / "stdlib-program.c"
     binary = tmp_path / "stdlib-program"
     source.write_text(
-        "import Library.Vector;\n"
+        "import Library.Core.Collections.Vector;\n"
         "\n"
         "int main() {\n"
         '    Vector<string> values = ["relocated", "compiler"];\n'
@@ -112,7 +112,7 @@ def test_actual_bundle_compiles_and_runs_stdlib_program_from_unrelated_cwd(
     header_generated = tmp_path / "native-header-program.c"
     header_object = tmp_path / "native-header-program.o"
     header_source.write_text(
-        "import Library.BackgroundJobs;\n"
+        "import Library.System.Concurrency;\n"
         "int main() {\n"
         "    BackgroundJobCancellation cancellation = BackgroundJobCancellation();\n"
         "    return cancellation.requested() ? 1 : 0;\n"
@@ -123,9 +123,9 @@ def test_actual_bundle_compiles_and_runs_stdlib_program_from_unrelated_cwd(
     # compiler even without a project manifest.
     header_compiled = _run([str(compiler), "--target", target, str(header_source)], cwd=unrelated, env=environment)
     assert header_compiled.returncode == 0, header_compiled.stderr
-    # The BackgroundJobs binding header is included from the bundle's own data
+    # The Concurrency binding header is included from the bundle's own data
     # root, so the generated C compiles without any repository checkout present.
-    assert f'#include "{data_root.resolve() / "stdlib/BackgroundJobs/NativeThreads.h"}"' in header_compiled.stdout
+    assert f'#include "{data_root.resolve() / "stdlib/System/Concurrency/NativeThreads.h"}"' in header_compiled.stdout
     header_generated.write_text(header_compiled.stdout, encoding="utf-8", newline="\n")
     header_check = _run(
         [
@@ -136,7 +136,7 @@ def test_actual_bundle_compiles_and_runs_stdlib_program_from_unrelated_cwd(
             "-Wextra",
             "-Werror",
             "-I",
-            str(data_root / "stdlib/BackgroundJobs"),
+            str(data_root / "stdlib/System/Concurrency"),
             "-c",
             str(header_generated),
             "-o",

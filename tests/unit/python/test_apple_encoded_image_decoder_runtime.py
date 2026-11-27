@@ -16,7 +16,7 @@ from tests.harness.native_bindings import NativeBindingPackage
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "tests/native/image"
 APPLE_CLANG = "/usr/bin/clang"
-PACKAGE_NAME = "btrc_stdlib_image"
+PACKAGE_NAME = "btrc_stdlib_media_image"
 COMPILE_TIMEOUT = 240
 RUN_TIMEOUT = 60
 # The cleanup program binds its fault header's controls; it re-spells no prototype.
@@ -60,16 +60,22 @@ def sdk_environment():
 def _transpile(frontend, fixture, generated, plan, request, environment, *, with_text=False, with_audio=False):
     target = "macos-arm64" if platform.machine() == "arm64" else "macos-x86_64"
     flags = ["--strict-imports", "--target", target, "--emit-link-plan", str(plan), str(fixture)]
-    # The CoreText rasterizer is the GUI provider's own module; the provider
-    # exports it only to the conformance fixtures compiled against this root.
-    data_root = request.getfixturevalue("gui_provider_root") if with_text else None
-    if data_root is not None:
-        environment = {**environment, "BTRC_HOME": str(data_root)}
+    # Apple provider modules are kept private in the shipped stdlib; conformance
+    # fixtures compile against the white-box provider root.
+    data_root = request.getfixturevalue("gui_provider_root")
+    environment = {**environment, "BTRC_HOME": str(data_root)}
     if frontend == "python":
-        entry = (
-            ["src.compiler.python.main"] if data_root is None else ["tests.harness.gui_provider_root", str(data_root)]
-        )
-        command = [sys.executable, "-B", "-m", *entry, "--no-cache", *flags, "-o", str(generated)]
+        command = [
+            sys.executable,
+            "-B",
+            "-m",
+            "tests.harness.gui_provider_root",
+            str(data_root),
+            "--no-cache",
+            *flags,
+            "-o",
+            str(generated),
+        ]
     else:
         command = [str(request.getfixturevalue("immutable_btrcc")), *flags]
     completed = subprocess.run(
@@ -89,10 +95,10 @@ def _transpile(frontend, fixture, generated, plan, request, environment, *, with
     # package in package order, so shared frameworks appear once per owner.
     expected = []
     if with_audio:
-        expected += [("btrc_stdlib_audio", name) for name in ("AudioToolbox", "CoreAudio", "CoreFoundation")]
-    if with_text:
-        expected += [("btrc_stdlib_gui", name) for name in ("CoreFoundation", "CoreGraphics", "CoreText")]
+        expected += [("btrc_stdlib_media_audio", name) for name in ("AudioToolbox", "CoreAudio", "CoreFoundation")]
     expected += [(PACKAGE_NAME, name) for name in ("CoreFoundation", "CoreGraphics", "ImageIO")]
+    if with_text:
+        expected += [("btrc_stdlib_ui_native", name) for name in ("CoreFoundation", "CoreGraphics", "CoreText")]
     assert payload["frameworks"] == [{"name": name, "package": package} for package, name in expected]
     return payload
 
@@ -180,10 +186,10 @@ def test_imageio_provider(compiler, fixture, hooks, tmp_path, request, sdk_envir
 
 def test_system_text_failure_cleanup(compiler, tmp_path, request, sdk_environment):
     source = tmp_path / "SystemTextCleanup.btrc"
-    source.write_text("""import Library.Image.Apple.AppleEncodedImageDecoder;
-import Library.GUI.MacOS.MacOSSystemText;
-import Library.GUI.TextRun;
-import Library.Image;
+    source.write_text("""import Library.Media.Image.Apple.AppleEncodedImageDecoder;
+import Library.UI.Native.MacOS.MacOSSystemText;
+import Library.UI.Fonts.TextRun;
+import Library.Media.Image;
 #include <assert.h>
 #include "SystemTextFaults.h"
 void systemTextBegin(int failure);
@@ -249,29 +255,35 @@ int main(int argc, char** argv) {
             assert "AddressSanitizer" not in rejected.stderr and "runtime error:" not in rejected.stderr
 
 
-def test_imageio_binding_requires_reader_before_emitting_code(tmp_path, monkeypatch):
+def test_imageio_binding_requires_reader_before_emitting_code(tmp_path, monkeypatch, gui_provider_root):
     from src.compiler.python import Compiler, CompilerOptions
+    from src.compiler.python.application.pipeline import CompilationPipeline
+    from src.compiler.python.frontend.sources import StdlibRepository
+    from src.compiler.python.frontend.stage import FrontendStage
 
     monkeypatch.delenv("BTRC_NATIVE_HEADER_READER", raising=False)
     source = FIXTURES / "AppleEncodedImageDecoderConformance.btrc"
-    result = Compiler().compile(source.read_text(), str(source), CompilerOptions(use_cache=False, target="macos-arm64"))
+    compiler = Compiler(
+        CompilationPipeline(frontend=FrontendStage(StdlibRepository(directory=str(gui_provider_root / "stdlib"))))
+    )
+    result = compiler.compile(source.read_text(), str(source), CompilerOptions(use_cache=False, target="macos-arm64"))
     assert not result.successful and not result.c_source
     assert "BTRC_NATIVE_HEADER_READER" in str(result.failure)
 
 
 @pytest.mark.parametrize("text_first", [False, True])
 def test_imageio_and_system_text_share_managed_sdk_resources(compiler, text_first, tmp_path, request, sdk_environment):
-    imports = ["Library.Image.Apple.AppleEncodedImageDecoder", "Library.GUI.MacOS.MacOSSystemText"]
+    imports = ["Library.Media.Image.Apple.AppleEncodedImageDecoder", "Library.UI.Native.MacOS.MacOSSystemText"]
     if text_first:
         imports.reverse()
     source = tmp_path / "CombinedNativeRaster.btrc"
     (tmp_path / "ImageIoSamples.btrc").write_text((FIXTURES / "ImageIoSamples.btrc").read_text())
     source.write_text(
         "".join(f"import {module};\n" for module in imports)
-        + """import Library.GUI.TextRun;
-import Library.Bytes;
-import Library.Image.EncodedImage;
-import Library.Image;
+        + """import Library.UI.Fonts.TextRun;
+import Library.Core.Bytes;
+import Library.Media.Image.EncodedImage;
+import Library.Media.Image;
 
 import ./ImageIoSamples.btrc;
 #include <assert.h>
@@ -287,7 +299,7 @@ int main() {
 		assert(coverage > 0);
 		var decoded = AppleEncodedImageDecoder().decode(pngFixture(), EncodedImageDecodeLimits(1024, 4, 4, 16LL));
 		assert(decoded.succeeded());
-		assert(decoded.image().pixel(1, 0).equals(RGBA(0, 255, 0, 128)));
+		assert(decoded.image().pixel(1, 0) == RGBA(0, 255, 0, 128));
 	}
 	print("PASS combined native raster");
 	return 0;

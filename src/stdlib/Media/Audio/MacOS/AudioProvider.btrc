@@ -1,5 +1,6 @@
 import Library.Media.Audio.AudioDevice;
-import Library.Media.Audio.MacOS.MacOSAudioDevice;
+
+import ./MacOSAudioDevice.btrc;
 
 class AudioProvider {
 	class AudioDeviceProviderOpenResult open() { return MacOSAudioDevice.open(); }

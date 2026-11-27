@@ -431,14 +431,14 @@ def test_resolve_symlink_cycle_uses_canonical_identity(tmp_path):
 
 
 def test_import_stdlib_single(tmp_path):
-    src = "import Library.Math;\nint main() { return 0; }\n"
+    src = "import Library.Core.Math;\nint main() { return 0; }\n"
     p = write(tmp_path / "m.btrc", src)
     resolved = RESOLVER.resolve_includes(src, p)
     assert "class Math" in resolved or "Math" in resolved
 
 
 def test_import_stdlib_brace(tmp_path):
-    src = "import Library.{Math, JSON};\nint main() { return 0; }\n"
+    src = "import Library.{Core.Math, Core.Data.JSON};\nint main() { return 0; }\n"
     p = write(tmp_path / "m.btrc", src)
     resolved = RESOLVER.resolve_includes(src, p)
     assert "Math" in resolved and "JSON" in resolved
@@ -575,46 +575,50 @@ def test_brace_import_expands_into_names():
     spec = _parse_one("import Library.{a, b};").spec
     assert isinstance(spec, LibraryModules)
     assert spec.names == ["a", "b"]
-    single = _parse_one("import Library.Math;").spec
+    single = _parse_one("import Library.Core.Math;").spec
     assert isinstance(single, LibraryModules)
-    assert single.names == ["Math"]
+    assert single.names == ["Core.Math"]
 
 
 def test_discover_stdlib_files():
     files = STDLIB.discover_files()
-    assert files[0] == "Vector.btrc"  # foundation first
-    assert "Strings.btrc" in files
+    assert files[0] == "Core/Collections/Vector.btrc"  # foundation first
+    assert "Core/Text/Strings.btrc" in files
 
 
 def test_root_stdlib_modules_form_a_closed_prelude():
-    # src/stdlib/README.md: a root module imports only other root modules, so
+    # Core/btrc.toml prelude modules import only Core modules, so
     # the relaxed unit and the core archive stay self-contained.
-    root = STDLIB.directory()
-    root_modules = {name[: -len(".btrc")] for name in STDLIB.discover_files()}
-    for name in sorted(root_modules):
-        source = (Path(root) / f"{name}.btrc").read_text(encoding="utf-8")
+    root = Path(STDLIB.directory())
+    prelude = {name for name in STDLIB.relaxed_files()}
+    for name in sorted(prelude):
+        source = (root / name).read_text(encoding="utf-8")
         for imported in re.findall(r"^import Library\.([A-Za-z0-9_.]+);", source, re.M):
-            assert imported in root_modules, f"{name} imports Library.{imported} outside the root prelude"
+            resolved = STDLIB.resolve_module_path(imported)
+            assert resolved is not None, f"{name} imports missing Library.{imported}"
+            rel = Path(resolved).relative_to(root).as_posix()
+            assert rel.startswith("Core/"), f"{name} imports Library.{imported} ({rel}) outside Core"
         assert not re.search(r"^import \./", source, re.M), f"{name} imports a nested source graph"
 
 
 def test_native_adapters_live_outside_relaxed_composition():
-    # Group facades resolve by name through their folder, but only root
-    # primitives compose into the legacy relaxed unit.
+    # Non-prelude domain facades resolve by name through their package, while
+    # relaxed composition includes only Core prelude modules.
     grouped_modules = (
-        "BackgroundJobs.btrc",
-        "LocalApplicationChannel.btrc",
-        "UI.btrc",
-        "SystemImageDecoder.btrc",
-        "FileSystem.btrc",
-        "HTTP.btrc",
+        "System.Concurrency",
+        "Net.IPC",
+        "UI.Native",
+        "Media.Image.SystemImageDecoder",
+        "System.FileSystem",
+        "Net.HTTP",
     )
-    discovered = STDLIB.discover_files()
+    relaxed = STDLIB.relaxed_files()
 
     for module in grouped_modules:
-        assert module not in discovered
-        assert STDLIB.find_file(module) is not None
-    assert "Vector.btrc" in discovered
+        resolved = STDLIB.resolve_module_path(module)
+        assert resolved is not None
+        assert Path(resolved).relative_to(STDLIB.directory()).as_posix() not in relaxed
+    assert "Core/Collections/Vector.btrc" in relaxed
 
     source = STDLIB.source("")
     assert "class BackgroundJobExecutor" not in source
@@ -651,9 +655,9 @@ def test_relaxed_native_import_keeps_its_source_identity(tmp_path):
 
 
 def test_find_stdlib_file_subdir():
-    # GUI/GUI.btrc lives in a subdirectory; basename lookup should find it.
-    path = STDLIB.find_file("GUI.btrc")
-    assert path is not None and path.endswith("GUI.btrc")
+    # UI/Native/Native.btrc lives in a nested package; module path resolution finds it.
+    path = STDLIB.resolve_module_path("UI.Native")
+    assert path is not None and path.endswith("Native.btrc")
 
 
 def test_cached_stdlib_decls_roundtrip(tmp_path, monkeypatch):
@@ -750,13 +754,13 @@ def test_discover_stdlib_files_missing_dir():
 
 
 def test_get_stdlib_source_missing_listed_file(monkeypatch):
-    monkeypatch.setattr(STDLIB, "discover_files", lambda: ["does_not_exist.btrc"])
+    monkeypatch.setattr(STDLIB, "relaxed_files", lambda: ["does_not_exist.btrc"])
     assert STDLIB.source("") == ""  # listed-but-absent file skipped
 
 
 def test_resolve_include_via_stdlib(tmp_path):
     # No local Math.btrc → #include resolves to the stdlib copy (line 186).
-    src = '#include "Math.btrc"\nint main() { return 0; }\n'
+    src = '#include "Core/Math/Math.btrc"\nint main() { return 0; }\n'
     p = write(tmp_path / "ms.btrc", src)
     resolved = RESOLVER.resolve_includes(src, p)
     assert "Math" in resolved

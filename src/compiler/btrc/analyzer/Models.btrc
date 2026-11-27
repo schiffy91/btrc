@@ -238,9 +238,12 @@ class Analyzed {
 	/* Only callable body roots can be excluded. Signatures, defaults and
 	 * field initializers remain part of semantic analysis. */
 	public Map<Node, bool> unreachedStdlibBodies = {};
+	public Map<Node, bool> unreachedStdlibDeclarations = {};
 	public Map<string, bool> callableOwnerDemands = {};
 
 	public bool bodyReached(Node? body) { return body == null || !self.unreachedStdlibBodies.has(body); }
+
+	public bool declarationReached(Node declaration) { return !self.unreachedStdlibDeclarations.has(declaration); }
 
 	public Vector<FeNativeImportedDeclaration> nativeDeclarations;
 	/* Combined source lines of files that textually include a C header or

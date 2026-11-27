@@ -1,7 +1,10 @@
 #include <assert.h>
 
+import Library.Core.Collections.Vector;
+
 import ./Support.btrc;
 
+import Library.Core.Collections.Map;
 #include "Legacy.btrc"
 
 class ImportFixture {}

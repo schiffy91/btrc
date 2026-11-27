@@ -249,6 +249,10 @@ class StdlibArchiveAdapter:
 
     def transform_module(self, module) -> tuple[list[str], dict[str, str]]:
         module.helper_decls, archive_helpers = self.complete_helpers(module.helper_decls)
+        for header in sorted({h for helper in module.helper_decls for h in helper.required_headers}):
+            declaration = IRInclude(header=header)
+            if declaration not in module.preprocessor_decls:
+                module.preprocessor_decls.append(declaration)
         exports = {
             function.name
             for function in module.function_defs

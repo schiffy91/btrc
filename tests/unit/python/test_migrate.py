@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from src.devex.migrate import BtrcMigrator, ManifestMigrator, main
+from tests.harness.process_limits import TOOL_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -367,6 +368,7 @@ def test_module_cli_invocation_works(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
+        timeout=TOOL_TIMEOUT,
     )
     assert proc.returncode == 0, proc.stderr
     assert "+import Library.System.CLI;" in proc.stdout

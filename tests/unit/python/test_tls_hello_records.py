@@ -160,7 +160,7 @@ def check_ccs_rules(exe):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="fixture passes a POSIX socket as child stdin and stdout")
 def test_retry_record_boundaries(tmp_path, request, compiler):
-    for module in (ROOT / "src/stdlib/TLS").glob("*.btrc"):
+    for module in (ROOT / "src/stdlib/Net/TLS").glob("*.btrc"):
         shutil.copy(module, tmp_path / module.name)
     source = tmp_path / "HelloRecords.btrc"
     shutil.copy(ROOT / "tests/native/tls" / source.name, source)

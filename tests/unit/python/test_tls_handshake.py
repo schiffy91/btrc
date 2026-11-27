@@ -14,6 +14,7 @@ import pytest
 from src.compiler.python.frontend.packages import PackageTarget
 from tests.harness.dependencies import DependencyAudit
 from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.test_network_runtime import _transpile
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -256,8 +257,8 @@ def test_server_flight(tmp_path, request, compiler):
         "ECDSASignature.btrc",
         "DER.btrc",
     ):
-        shutil.copy(ROOT / "src/stdlib/TLS" / filename, tmp_path / filename)
-    for path in (ROOT / "src/stdlib/TLS").glob("X509*.btrc"):
+        shutil.copy(ROOT / "src/stdlib/Net/TLS" / filename, tmp_path / filename)
+    for path in (ROOT / "src/stdlib/Net/TLS").glob("X509*.btrc"):
         shutil.copy(path, tmp_path / path.name)
     source = tmp_path / "ServerFlight.btrc"
     shutil.copy(ROOT / "tests/native/tls" / source.name, source)
@@ -293,7 +294,9 @@ def test_server_flight(tmp_path, request, compiler):
             capture_output=True,
             timeout=20,
         )
-        der = subprocess.check_output(["openssl", "x509", "-in", "cert.pem", "-outform", "DER"], cwd=tmp_path)
+        der = subprocess.check_output(
+            ["openssl", "x509", "-in", "cert.pem", "-outform", "DER"], cwd=tmp_path, timeout=TOOL_TIMEOUT
+        )
         pin = hashlib.sha256(der).hexdigest()
         for suite in SUITES:
             server_flight(binary, tmp_path, suite, pin)

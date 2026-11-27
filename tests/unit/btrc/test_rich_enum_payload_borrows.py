@@ -31,8 +31,8 @@ THREAD_RESULT = (
     "return the managed value directly or use a scalar-only aggregate"
 )
 
-PRELUDE = """import Library.Map;
-import Library.Vector;
+PRELUDE = """import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
 
 interface INamed {
 	int identity();

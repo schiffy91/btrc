@@ -82,9 +82,9 @@ def test_a_machine_without_a_device_controller_refuses_a_gadget(
     _require_host()
     source = tmp_path / "NoController.btrc"
     source.write_text(
-        "import Library.USB;\n\nimport ./EchoPad.btrc;\n\n"
+        "import Library.Hardware.USB;\n\nimport ./EchoPad.btrc;\n\n"
         "int main() {\n"
-        '\tif (USBGadget.controllers().len > 0) { print("SKIP"); return 0; }\n'
+        '\tif (USBGadget.controllers().length > 0) { print("SKIP"); return 0; }\n'
         '\ttry { USBGadget.open(USBVirtualDevice(EchoPad.description(), EchoPad()), "btrc-none"); } catch (string error) {\n'
         "\t\tprint(error);\n\t\treturn 0;\n\t}\n"
         "\treturn 1;\n}\n"
@@ -122,30 +122,36 @@ def test_apple_providers_refuse_the_host_and_the_gadget(
 def test_windows_builds_usb_values_but_no_transport(
     compiler: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """Descriptors and emulated devices are portable; USB/IP and the host need a provider."""
-    environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
+    """Descriptors, emulated devices, and socket-backed USB/IP build for Windows; kernel host/gadget need a provider."""
+    from src.runtime.link_plan.native_plan import TargetToolchain
+    from tests.harness.target_runner import TargetEnvironment, TargetRows
+
     values = tmp_path / "Values.btrc"
     values.write_text(
-        "import Library.USB.USBDescriptors;\nimport Library.USB.USBHID;\nimport Library.USB.USBVirtualDevice;\n\n"
+        "import Library.Hardware.USB.USBDescriptors;\nimport Library.Hardware.USB.USBHID;\n"
+        "import Library.Hardware.USB.USBVirtualDevice;\nimport Library.Hardware.USB.USBIP;\n\n"
         "int main() { return USBSetup(0x80, 6, 0x0100, 0, 18).deviceToHost() ? 0 : 1; }\n"
     )
+    row = TargetRows.row("windows-x86_64")
+    with TargetEnvironment(row, TargetToolchain(row), tmp_path / "env").applied():
+        environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
 
-    def transpile(source: Path) -> subprocess.CompletedProcess[str]:
-        if compiler == "python":
-            command = [sys.executable, "-m", "src.compiler.python.main", str(source), "--strict-imports"]
-            command += ["--target", "windows-x86_64", "--no-cache", "-o", str(source.with_suffix(".c"))]
-        else:
-            btrcc = request.getfixturevalue("immutable_btrcc")
-            command = [str(btrcc), "--strict-imports", "--target", "windows-x86_64", str(source)]
-        return subprocess.run(
-            command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=COMPILE_TIMEOUT
-        )
+        def transpile(source: Path) -> subprocess.CompletedProcess[str]:
+            if compiler == "python":
+                command = [sys.executable, "-m", "src.compiler.python.main", str(source), "--strict-imports"]
+                command += ["--target", "windows-x86_64", "--no-cache", "-o", str(source.with_suffix(".c"))]
+            else:
+                btrcc = request.getfixturevalue("immutable_btrcc")
+                command = [str(btrcc), "--strict-imports", "--target", "windows-x86_64", str(source)]
+            return subprocess.run(
+                command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=COMPILE_TIMEOUT
+            )
 
-    portable = transpile(values)
-    assert portable.returncode == 0, portable.stderr
-    for module in ("USBIP", "USBHost", "USBGadget"):
-        source = tmp_path / f"{module}.btrc"
-        source.write_text(f"import Library.USB.{module};\n\nint main() {{ return 0; }}\n")
-        refused = transpile(source)
-        assert refused.returncode != 0
-        assert "provider" in refused.stderr
+        portable = transpile(values)
+        assert portable.returncode == 0, portable.stderr
+        for module in ("USBHost", "USBGadget"):
+            source = tmp_path / f"{module}.btrc"
+            source.write_text(f"import Library.Hardware.USB.{module};\n\nint main() {{ return 0; }}\n")
+            refused = transpile(source)
+            assert refused.returncode != 0
+            assert "provider" in refused.stderr

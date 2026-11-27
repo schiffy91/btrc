@@ -6,7 +6,7 @@ import Library.UI.Fonts;
 
 class GuiFontProbe {
 	class void draw(string path, Surface surface) {
-		var font = FreeType.load(path, 18);
+		var font = Fonts.load(path, 18);
 		surface.setFont(font);
 		surface.text(1, 1, "Música", RGBA(255, 120, 60, 128), 1);
 		bool visible = false;

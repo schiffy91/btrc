@@ -1224,6 +1224,12 @@ class OwnershipAnalyzer:
         if isinstance(provenance, NativeHeaderSource) and provenance.call_contract is not None:
             borrows = provenance.call_contract.read_only_borrows
             return 0 <= index < len(borrows) and borrows[index]
+        owner = self._raw_borrow_owner(declaration)
+        if owner is not None:
+            contract = owner.native_method_contracts.get(getattr(declaration, "name", ""))
+            if contract is not None:
+                borrows = contract.read_only_borrows
+                return 0 <= index < len(borrows) and borrows[index]
         key = (id(declaration), index, provenance)
         if key in cache:
             return cache[key]

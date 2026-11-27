@@ -1815,14 +1815,25 @@ class StatementAnalyzer:
             param.name, value_type, "param", param.name_line or param.line, param.name_col or param.col
         )
 
-    def analyze_pending_bodies(self, program) -> None:
+    def analyze_pending_bodies(self, program, newly_reached_declarations: frozenset[int] = frozenset()) -> None:
         """Check bodies newly reached through inferred generic instances."""
         for declaration in self.session.declarations(program):
+            newly_reached = id(declaration) in newly_reached_declarations
             with self.session.nonnull_frame((), reachable=True), self._inferred_literal_checks():
                 if isinstance(declaration, ClassDecl):
-                    self._analyze_class(declaration, pending_only=True)
+                    self._analyze_class(declaration, pending_only=True, newly_reached=newly_reached)
                 elif isinstance(declaration, FunctionDecl) and self._pending_body(declaration.body):
                     self._analyze_function(declaration)
+                elif isinstance(declaration, FunctionDecl) and newly_reached and declaration.body is None:
+                    for param in declaration.params:
+                        self.generics.collect_type_instances(param.type)
+                    self.generics.collect_type_instances(declaration.return_type)
+                elif isinstance(declaration, RichEnumDecl) and newly_reached:
+                    for variant in declaration.variants:
+                        for parameter in variant.params:
+                            self.generics.collect_type_instances(parameter.type)
+                elif isinstance(declaration, VarDeclStmt) and newly_reached and declaration.type is not None:
+                    self.generics.collect_type_instances(declaration.type)
 
     def _pending_body(self, body) -> bool:
         return (
@@ -1846,23 +1857,38 @@ class StatementAnalyzer:
         elif isinstance(decl, (EnumDecl, RichEnumDecl)):
             return
 
-    def _analyze_class(self, decl, *, pending_only=False):
+    def _analyze_class(self, decl, *, pending_only=False, newly_reached=False):
         prev_class = self.session.current_class
         prev_class_callable = self.session.current_class_callable
         self.session.current_class = self.index.class_table[decl.name]
         self.session.current_class_callable = None
+        decl_reached = self.session.declaration_reached(decl)
         for member in decl.members:
-            if pending_only and not (
-                (isinstance(member, MethodDecl) and self._pending_body(member.body))
-                or (
-                    isinstance(member, PropertyDecl)
-                    and (self._pending_body(member.getter_body) or self._pending_body(member.setter_body))
-                )
-            ):
+            if pending_only:
+                if isinstance(member, FieldDecl):
+                    if newly_reached:
+                        self.generics.collect_type_instances(member.type)
+                    continue
+                if isinstance(member, MethodDecl):
+                    if self._pending_body(member.body):
+                        self._analyze_method(member, decl_reached=decl_reached)
+                    elif newly_reached and member.body is None:
+                        for param in member.params:
+                            self.generics.collect_type_instances(param.type)
+                        if not member.is_constructor:
+                            self.generics.collect_type_instances(member.return_type)
+                    continue
+                if isinstance(member, PropertyDecl):
+                    if self._pending_body(member.getter_body) or self._pending_body(member.setter_body):
+                        self._analyze_property(member, decl_reached=decl_reached)
+                    elif newly_reached:
+                        self.generics.collect_type_instances(member.type)
+                    continue
                 continue
             if isinstance(member, FieldDecl):
                 member.type = self.types.upgrade_class_type(member.type)
-                self.generics.collect_type_instances(member.type)
+                if decl_reached:
+                    self.generics.collect_type_instances(member.type)
                 if member.initializer:
                     field_value_type = self.aggregates.array_field_value_type(member)
                     if member.access == "class":
@@ -1892,13 +1918,13 @@ class StatementAnalyzer:
                             )
                         )
             elif isinstance(member, MethodDecl):
-                self._analyze_method(member)
+                self._analyze_method(member, decl_reached=decl_reached)
             elif isinstance(member, PropertyDecl):
-                self._analyze_property(member)
+                self._analyze_property(member, decl_reached=decl_reached)
         self.session.current_class = prev_class
         self.session.current_class_callable = prev_class_callable
 
-    def _analyze_method(self, method):
+    def _analyze_method(self, method, *, decl_reached: bool = True):
         prev_method = self.session.current_method
         prev_class_callable = self.session.current_class_callable
         prev_callable = self.session.current_callable
@@ -1930,14 +1956,17 @@ class StatementAnalyzer:
             )
             self.session.current_return_type = self.aggregates.array_value_type(method.return_type)
         with self.session.scope_frame(), self.session.nonnull_frame((), reachable=True):
-            self._analyze_method_body(method, is_constructor)
+            self._analyze_method_body(method, is_constructor, decl_reached=decl_reached)
         self.session.current_method = prev_method
         self.session.current_class_callable = prev_class_callable
         self.session.current_callable = prev_callable
         self.session.in_gpu_function = prev_gpu
         self.session.current_return_type = prev_return_type
 
-    def _analyze_method_body(self, method, is_constructor: bool) -> None:
+    def _analyze_method_body(self, method, is_constructor: bool, *, decl_reached: bool = True) -> None:
+        collect_generics = decl_reached and (
+            method.body is None or id(method.body) not in self.session.unreached_stdlib_bodies
+        )
         prepare = id(method) not in self._prepared_callables
         if prepare:
             self.declarations.validate_default_parameters(method.params, method.line, method.col)
@@ -1945,7 +1974,8 @@ class StatementAnalyzer:
             self_type = self.types.current_self_type()
             self.session.scope.define("self", SymbolInfo("self", self_type, "param"))
         for param in method.params:
-            self.generics.collect_type_instances(param.type)
+            if collect_generics:
+                self.generics.collect_type_instances(param.type)
             if prepare and param.default is not None:
                 parameter_value_type = self.aggregates.array_parameter_value_type(param.type)
                 self.aggregates.validate_array_parameter_default(
@@ -1987,7 +2017,7 @@ class StatementAnalyzer:
                 c_name_generated=True,
             ):
                 self.session.scope.define(param.name, self._param_symbol(param))
-        if not is_constructor:
+        if not is_constructor and collect_generics:
             self.generics.collect_type_instances(method.return_type)
         self._prepared_callables.add(id(method))
         if id(method.body) in self.session.unreached_stdlib_bodies:
@@ -2007,9 +2037,10 @@ class StatementAnalyzer:
                 method.col,
             )
 
-    def _analyze_property(self, prop):
+    def _analyze_property(self, prop, *, decl_reached: bool = True):
         """Analyze a C#-style property declaration."""
-        self.generics.collect_type_instances(prop.type)
+        if decl_reached:
+            self.generics.collect_type_instances(prop.type)
         prop.type = self.types.upgrade_class_type(prop.type)
         prev_method = self.session.current_method
         prev_class_callable = self.session.current_class_callable
@@ -2094,6 +2125,9 @@ class StatementAnalyzer:
         return False
 
     def _analyze_function_body(self, func) -> None:
+        collect_generics = self.session.declaration_reached(func) and (
+            func.body is None or id(func.body) not in self.session.unreached_stdlib_bodies
+        )
         prepare = id(func) not in self._prepared_callables
         if prepare:
             self.declarations.validate_default_parameters(func.params, func.line, func.col)
@@ -2105,7 +2139,8 @@ class StatementAnalyzer:
         )
         is_vector_main = bool(func.name == "main" and len(func.params) == 1)
         for param in func.params:
-            self.generics.collect_type_instances(param.type)
+            if collect_generics:
+                self.generics.collect_type_instances(param.type)
             if is_vector_main:
                 self.generics.record_class_method_use(param.type, "push")
             if prepare and param.default is not None:
@@ -2153,7 +2188,8 @@ class StatementAnalyzer:
                 if is_vector_main:
                     param_symbol = dataclasses.replace(param_symbol, owned_storage=True)
                 self.session.scope.define(param.name, param_symbol)
-        self.generics.collect_type_instances(func.return_type)
+        if collect_generics:
+            self.generics.collect_type_instances(func.return_type)
         self._prepared_callables.add(id(func))
         if id(func.body) in self.session.unreached_stdlib_bodies:
             return
@@ -2187,7 +2223,8 @@ class StatementAnalyzer:
     def _analyze_rich_enum_variant_defaults(self, declaration, variant) -> None:
         self.declarations.validate_default_parameters(variant.params, variant.line, variant.col)
         for parameter in variant.params:
-            self.generics.collect_type_instances(parameter.type)
+            if self.session.declaration_reached(declaration):
+                self.generics.collect_type_instances(parameter.type)
             if parameter.default is not None:
                 literals = len(self.session.inferred_literal_mismatches)
                 with self.session.default_analysis():
@@ -2598,7 +2635,8 @@ class StatementAnalyzer:
             return
         stmt.type = self.types.upgrade_class_type(stmt.type)
         self.validate_nonescaping_variable(stmt, is_global=is_global)
-        self.generics.collect_type_instances(stmt.type)
+        if not is_global or self.session.declaration_reached(stmt):
+            self.generics.collect_type_instances(stmt.type)
         if stmt.initializer:
             # A wrong tag anywhere in the declared type is reported before the
             # initializer is checked against it, as btrcc does.

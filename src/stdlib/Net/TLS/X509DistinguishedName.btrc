@@ -32,7 +32,7 @@ class X509DistinguishedName {
 			return data.slice(value.start, value.end);
 		}
 		var utf8 = Bytes();
-		if (tag == 12 || tag == 19 || tag == 22) { utf8.appendSlice(data, value.content, value.end); }
+		if (tag == 12 || tag == 19 || tag == 22) { utf8.appendSlice(data, value.content, value.end - value.content); }
 		else {
 			int width = tag == 28 ? 4 : (tag == 30 ? 2 : 1);
 			for (int i = value.content; i < value.end; i += width) {
@@ -87,7 +87,7 @@ class X509DistinguishedName {
 				var attribute = X509DistinguishedName.attribute(pair.bytes, value);
 				var item = Bytes();
 				X509DistinguishedName.header(item, 48, oid.end - oid.start + attribute.length);
-				item.appendSlice(pair.bytes, oid.start, oid.end);
+				item.appendSlice(pair.bytes, oid.start, oid.end - oid.start);
 				item.appendBytes(attribute);
 				int position = items.length;
 				items.push(item);

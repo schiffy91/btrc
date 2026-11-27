@@ -10,6 +10,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.python.test_wayland_public_preview import empty_root_command
 
 REGISTRY = "org.a11y.atspi.Registry"
@@ -66,7 +67,9 @@ def run(executable, work, registryd):
         with process(empty_root_command(executable, work, options), stdout=subprocess.PIPE, text=True) as app:
             # Observe the mapped public window before making any accessibility socket available.
             deadline = time.monotonic() + 15
-            while bytes((37, 179, 125)) * 240 not in subprocess.check_output(["grim", "-t", "ppm", "-"]):
+            while bytes((37, 179, 125)) * 240 not in subprocess.check_output(
+                ["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT
+            ):
                 assert app.poll() is None and time.monotonic() < deadline
                 time.sleep(0.1)
 

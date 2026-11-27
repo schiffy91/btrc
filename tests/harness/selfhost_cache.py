@@ -63,6 +63,32 @@ ENTRY = "src/compiler/btrc/cli/WindowsMain.btrc" if os.name == "nt" else "src/co
 STDLIB = Path("src") / "stdlib"
 # What a driver that must be warning-clean is compiled with, as the compiler itself is.
 STRICT_DRIVER_FLAGS = ("-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-O2")
+_HOST_ENV_KEYS = (
+    "BTRC_NATIVE_TARGET",
+    "BTRC_NATIVE_SYSROOT",
+    "BTRC_NATIVE_PROVIDER_CC",
+    "BTRC_NATIVE_PROVIDER_CXX",
+    "PKG_CONFIG_PATH",
+)
+_INITIAL_HOST_ENV = {name: os.environ.get(name) for name in _HOST_ENV_KEYS}
+
+
+@contextlib.contextmanager
+def _host_native_env():
+    saved = {name: os.environ.get(name) for name in _HOST_ENV_KEYS}
+    for name, value in _INITIAL_HOST_ENV.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+    try:
+        yield
+    finally:
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 def reference_compiler_flags() -> tuple[str, ...]:
@@ -134,14 +160,15 @@ class ReferenceCompilerInputs:
         if self._resolved is None:
             from src.compiler.python import Compiler, CompilerOptions
 
-            compiler = Compiler()
-            stdlib = Path(os.path.realpath(compiler.stdlib_directory))
-            if stdlib != (REPO / STDLIB).resolve():
-                raise ValueError(f"the reference compiler reads {stdlib}, not this checkout's stdlib")
-            entry = REPO / ENTRY
-            resolved = compiler.pipeline.resolve(
-                entry.read_text(encoding="utf-8"), str(entry), CompilerOptions(use_cache=False)
-            )
+            with _host_native_env():
+                compiler = Compiler()
+                stdlib = Path(os.path.realpath(compiler.stdlib_directory))
+                if stdlib != (REPO / STDLIB).resolve():
+                    raise ValueError(f"the reference compiler reads {stdlib}, not this checkout's stdlib")
+                entry = REPO / ENTRY
+                resolved = compiler.pipeline.resolve(
+                    entry.read_text(encoding="utf-8"), str(entry), CompilerOptions(use_cache=False)
+                )
             read = {
                 *resolved.graph.source_paths(),
                 *resolved.native_plan.input_paths(),
@@ -293,12 +320,13 @@ class SelfhostCompilerCache:
     def compiler_binary(self) -> Path:
         """The tree's self-hosted compiler, built here at most once per fingerprint."""
 
-        output = self.root / self.fingerprint()
-        binary = output / "btrcc"
-        with exclusive(output.parent / f"{output.name}.lock"):
-            if not binary.is_file():
-                self._build_compiler(output, binary)
-        return binary
+        with _host_native_env():
+            output = self.root / self.fingerprint()
+            binary = output / "btrcc"
+            with exclusive(output.parent / f"{output.name}.lock"):
+                if not binary.is_file():
+                    self._build_compiler(output, binary)
+            return binary
 
     def _build_compiler(self, output: Path, binary: Path) -> None:
         """Transpile and link one self-host compiler, publishing it atomically."""
@@ -401,7 +429,8 @@ class SelfhostCompilerCache:
             for stale in output.glob("failure-*"):
                 stale.unlink()
             try:
-                self._build_driver(origin, output, binary, frontend, compile_flags, selfhost_compiler)
+                with _host_native_env():
+                    self._build_driver(origin, output, binary, frontend, compile_flags, selfhost_compiler)
             except Exception as error:
                 failure.write_text(f"{type(error).__name__}: {error}")
                 raise

@@ -708,6 +708,8 @@ class CorpusProgram:
 
     @property
     def path(self) -> Path:
+        if self.source.startswith("native/"):
+            return REPO / "tests" / self.source
         return CORPUS / self.source
 
     @property

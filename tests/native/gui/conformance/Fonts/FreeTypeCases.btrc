@@ -13,7 +13,7 @@ class FontFace implements IConformanceCase {
 	public void run(Turns turns) {
 		string path = Environment.get("BTRC_CONFORMANCE_FONT", "");
 		if (path.isEmpty()) { throw "BTRC_CONFORMANCE_FONT names no font file"; }
-		var font = FreeType.load(path, 24);
+		var font = Fonts.load(path, 24);
 		var metrics = font.metrics();
 		Expect.isTrue(metrics.heightFixed() > 0LL && metrics.ascenderFixed() > 0LL && metrics.ascenderFixed() <= metrics.heightFixed());
 		var glyph = font.glyph(65, true);
@@ -22,7 +22,7 @@ class FontFace implements IConformanceCase {
 		var measured = font.glyph(65, false);
 		Expect.isTrue(measured != null && measured.advanceFixed() == glyph.advanceFixed(), "measuring and rendering agree on the advance");
 		bool refused = false;
-		try { FreeType.load("/no/such/font.ttf", 24); } catch (string error) { refused = true; }
+		try { Fonts.load("/no/such/font.ttf", 24); } catch (string error) { refused = true; }
 		Expect.isTrue(refused, "a missing font file is refused");
 	}
 }

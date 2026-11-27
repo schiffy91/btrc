@@ -11,6 +11,8 @@
 
 import Library.Core.Collections.Vector;
 
+#include <float.h>
+
 class Math {
 	/* Constants */
 	class float PI() { return 3.14159265358979323846f; }
@@ -19,7 +21,7 @@ class Math {
 
 	class float TAU() { return 6.28318530717958647692f; }
 
-	class float INF() { return btrcCoreMathInfinityFloat(); }
+	class float INF() { return (float)INFINITY; }
 
 	class double PIDouble() { return 3.14159265358979323846; }
 
@@ -27,9 +29,9 @@ class Math {
 
 	class double TAUDouble() { return 6.28318530717958647692; }
 
-	class double INFDouble() { return btrcCoreMathInfinityDouble(); }
+	class double INFDouble() { return (double)INFINITY; }
 
-	class double maximumFiniteFloat() { return btrcCoreMathMaxFiniteFloat(); }
+	class double maximumFiniteFloat() { return (double)FLT_MAX; }
 
 	/* Basic operations */
 	class int abs(int x) {
@@ -40,9 +42,9 @@ class Math {
 
 	class float fabs(float x) { return fabsf(x); }
 
-	class bool isFinite(double x) { return btrcCoreMathIsFiniteDouble(x); }
+	class bool isFinite(double x) { return isfinite(x); }
 
-	class bool isFiniteFloat(float x) { return btrcCoreMathIsFiniteFloat(x); }
+	class bool isFiniteFloat(float x) { return isfinite(x); }
 
 	class int max(int a, int b) {
 		if (a > b) { return a; }
@@ -89,7 +91,7 @@ class Math {
 			if (magnitude > 0ULL) { factor = factor * factor; }
 		}
 		if (negative) {
-			return result == 0.0f ? btrcCoreMathInfinityFloat() : 1.0f / result;
+			return result == 0.0f ? (float)INFINITY : 1.0f / result;
 		}
 		return result;
 	}
@@ -106,7 +108,7 @@ class Math {
 			if (magnitude > 0ULL) { factor = factor * factor; }
 		}
 		if (negative) {
-			return result == 0.0 ? btrcCoreMathInfinityDouble() : 1.0 / result;
+			return result == 0.0 ? (double)INFINITY : 1.0 / result;
 		}
 		return result;
 	}
@@ -253,26 +255,26 @@ class Math {
 	class double floorDouble(double x) { return floor(x); }
 
 	class int round(float x) {
-		if (btrcCoreMathIsNanFloat(x)) { return 0; }
+		if (isnan(x)) { return 0; }
 		if (x >= (float)2147483647) { return 2147483647; }
 		if (x <= (float)(-2147483647 - 1)) { return -2147483647 - 1; }
 		return (int)roundf(x);
 	}
 
 	class int truncate(float x) {
-		if (btrcCoreMathIsNanFloat(x)) { return 0; }
+		if (isnan(x)) { return 0; }
 		if (x >= (float)2147483647) { return 2147483647; }
 		if (x <= (float)(-2147483647 - 1)) { return -2147483647 - 1; }
 		return (int)truncf(x);
 	}
 
 	class double roundDouble(double x) {
-		if (btrcCoreMathIsNanDouble(x)) { return 0.0; }
+		if (isnan(x)) { return 0.0; }
 		return round(x);
 	}
 
 	class double truncateDouble(double x) {
-		if (btrcCoreMathIsNanDouble(x)) { return 0.0; }
+		if (isnan(x)) { return 0.0; }
 		return trunc(x);
 	}
 

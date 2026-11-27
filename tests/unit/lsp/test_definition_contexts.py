@@ -4,7 +4,8 @@ definition-side mirror of the hover scan), plus rich enums, structs, typedefs.""
 from tests.unit.lsp.lsphelp import analyze, get_definition, pos_of
 
 SRC = """\
-import Library.{Vector, Map};
+import Library.Core.Collections.Vector;
+import Library.Core.Collections.Map;
 
 int run(int n) {
     Vector<int> items = [1, 2, 3];

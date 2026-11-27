@@ -260,6 +260,13 @@ class NavigationProvider:
                 if key in table:
                     def_file, def_line, def_col = table[key]
                     return self.resolver.result_location(result, def_line, def_col, name_len, file=def_file)
+            if (
+                member_name == "length"
+                and current_class in {"Array", "List", "Map", "Set", "Vector", "Bytes", "StringBuilder"}
+                and (current_class, "len") in dmap.field_defs
+            ):
+                def_file, def_line, def_col = dmap.field_defs[current_class, "len"]
+                return self.resolver.result_location(result, def_line, def_col, len("len"), file=def_file)
             cinfo = class_table.get(current_class)
             if cinfo and cinfo.parent and (cinfo.parent in class_table):
                 current_class = cinfo.parent
@@ -620,12 +627,22 @@ class NavigationProvider:
                 if target_class:
                     if (target_class, name) in dmap.field_defs:
                         return ("field", target_class, name)
+                    if (target_class, name) in dmap.property_defs:
+                        return ("property", target_class, name)
                     cinfo = class_table.get(target_class)
                     if cinfo:
                         if name in cinfo.methods:
                             return ("method", target_class, name)
                         if name in cinfo.fields:
                             return ("field", target_class, name)
+                        if name in cinfo.properties:
+                            return ("property", target_class, name)
+                        if (
+                            name == "length"
+                            and target_class in {"Array", "List", "Map", "Set", "Vector", "Bytes", "StringBuilder"}
+                            and "len" in cinfo.fields
+                        ):
+                            return ("field", target_class, "len")
                         parent = cinfo.parent
                         while parent and parent in class_table:
                             pc = class_table[parent]
@@ -633,6 +650,8 @@ class NavigationProvider:
                                 return ("method", parent, name)
                             if name in pc.fields:
                                 return ("field", parent, name)
+                            if name in pc.properties:
+                                return ("property", parent, name)
                             parent = pc.parent
         here = (result.path or None, token.line, token.col)
         for (cls, mem), (dfile, dline, dcol) in dmap.method_defs.items():
@@ -671,6 +690,8 @@ class NavigationProvider:
             return dmap.method_defs.get((class_name, name))
         if kind == "field" and class_name:
             return dmap.field_defs.get((class_name, name))
+        if kind == "property" and class_name:
+            return dmap.property_defs.get((class_name, name))
         return None
 
     def _is_stdlib_file(self, path: str | None) -> bool:

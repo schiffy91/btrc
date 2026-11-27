@@ -146,6 +146,7 @@ class ImportResolver:
                         active_included,
                         graph,
                         conditionals,
+                        use_cache=use_cache,
                     )
                 )
             traced.extend(
@@ -239,6 +240,8 @@ class ImportResolver:
         source_path: str,
         packages: ResolvedPackages,
         conditionals: SourceConditionals,
+        *,
+        use_cache: bool = True,
     ) -> tuple[tuple[str, ...], set[str]]:
         if self._is_stdlib_path(source_path):
             return (), set()
@@ -262,7 +265,9 @@ class ImportResolver:
                     continue
             conditioned = conditionals.condition(raw, path).text
             user_names.update(self.stdlib.defined_names(conditioned))
-            for directive in self._directives.scan(conditioned, cache_input=path if explicit_text is None else None):
+            for directive in self._directives.scan(
+                conditioned, cache_input=path if (use_cache and explicit_text is None) else None
+            ):
                 try:
                     if directive.kind == "btrc_include":
                         targets = [self._resolve_include_path(directive.payload, os.path.dirname(path))]
@@ -320,11 +325,15 @@ class ImportResolver:
         included: set[str],
         graph: SourceDependencyGraph,
         conditionals: SourceConditionals,
+        *,
+        use_cache: bool = True,
     ) -> list[tuple[str, str, int]]:
         prelude_paths = self.stdlib.prelude_files()
         if not prelude_paths:
             return []
-        user_files, user_names = self._collect_user_files_and_names(source, source_path, packages, conditionals)
+        user_files, user_names = self._collect_user_files_and_names(
+            source, source_path, packages, conditionals, use_cache=use_cache
+        )
         if not user_files:
             return []
         access = PackageImportPolicy(packages.native_plan.target)

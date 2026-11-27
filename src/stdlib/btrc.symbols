@@ -1,4 +1,4 @@
-btrc-symbols 1 d2b77dde-1724886-224
+btrc-symbols 1 5803873b-1742115-227
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -100,6 +100,7 @@ AppKeyAction	UI/Native/App.btrc
 AppKeyCode	UI/Native/App.btrc
 AppKeyModifiers	UI/Native/App.btrc
 AppKeyboardEvent	UI/Native/App.btrc
+AppKitText	UI/Native/MacOS/AppKitText.btrc
 AppMagnifyEvent	UI/Native/App.btrc
 AppPointerAction	UI/Native/App.btrc
 AppPointerButton	UI/Native/App.btrc
@@ -861,6 +862,9 @@ LocalChannelPeer	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelPeerState	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelSocket	Net/IPC/LocalApplicationChannel.btrc
 LocalPeerCredentials	Net/IPC/LocalPeerCredentials.btrc
+MacOSRunLoopContext	UI/Native/MacOS/MacOSRunLoop.btrc
+MacOSRunLoopSignal	UI/Native/MacOS/MacOSRunLoop.btrc
+MacOSRunLoopState	UI/Native/MacOS/MacOSRunLoop.btrc
 Map	Core/Collections/Map.btrc
 Mapped	Media/Realtime/RealtimeClock.btrc
 MappedFile	System/FileSystem/MappedFile.btrc
@@ -1093,7 +1097,7 @@ ScrubberEvent	UI/Native/FilmstripScrubber.btrc
 ScrubberRect	UI/Native/FilmstripScrubber.btrc
 ScrubberTileSlot	UI/Native/FilmstripScrubber.btrc
 SecretStream	Crypto/Primitives/SecretStream.btrc
-SecretStreamSession	Crypto/Primitives/SecretStream.btrc
+SecretStreamSession	Crypto/Primitives/SecretStreamSession.btrc
 SecretStreamTag	Crypto/Primitives/SecretStream.btrc
 SecureChannel	Crypto/Channel/SecureChannel.btrc
 SecureChannelConstants	Crypto/Channel/SecureChannel.btrc
@@ -1525,6 +1529,7 @@ callbackGateDrain	Interop/Callback/Callback.btrc
 callbackGateLeave	Interop/Callback/Callback.btrc
 callbackGateTryEnter	Interop/Callback/Callback.btrc
 encodedImageDecodeStatusMessage	Media/Image/EncodedImage.btrc
+localeconv	Core/Data/JSON.btrc
 nativeWorkerEntry	System/Concurrency/NativeWorker.btrc
 nativeWorkerRun	System/Concurrency/NativeWorker.btrc
 systemTextCaretX	UI/Fonts/Linux/Fonts/SystemTextABI.btrc
