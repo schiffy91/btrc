@@ -1323,11 +1323,14 @@ class IROptimizer {
 		for statement in node.stmts() { self.collectAdapterUses(statement, members, firstUse); }
 	}
 
-	/* Number each function's compiler temporaries from 1, in allocation
-	 * order, skipping any number a non-temporary name in the function already
-	 * spells. Lowering draws every temporary from one counter, so without
-	 * this a function's names depended on how much else was lowered first,
-	 * including functions DCE later removed. Mirrors
+	/* Number each function's compiler temporaries and labels from 1, in
+	 * allocation order, skipping any number a non-generated name in the
+	 * function already spells. Lowering draws every temporary and every
+	 * generated label from one counter, so without this a function's names
+	 * depended on how much else was lowered first, including functions DCE
+	 * later removed. A label and the gotos that name it are one name in the
+	 * same sequence as the variables; a label the source wrote is not
+	 * generated and keeps its spelling. Mirrors
 	 * IROptimizer._renumber_temporaries in the Python owner. */
 	private int temporaryNumber(string name) {
 		int index = name.length - 1;
@@ -1336,10 +1339,14 @@ class IROptimizer {
 		return Strings.toInt(name.substring(index + 1, name.length - index - 1));
 	}
 
+	/* The nodes whose name takes part in renumbering: variables and their
+	 * declarations, and labels with the gotos that name them. */
+	private bool renumberedName(IRNode node) { return node.kind == IRK_VAR || node.kind == IRK_VAR_DECL || node.kind == IRK_LABEL || node.kind == IRK_GOTO; }
+
 	private void collectTemporaryNames(IRNode? node, Map<string, bool> generated, Map<string, int> temporaries, Vector<string> order, Map<string, bool> occupied) {
 		if (node == null) { return; }
 		int domain = node.payloadDomain();
-		if (node.kind == IRK_VAR || node.kind == IRK_VAR_DECL) {
+		if (self.renumberedName(node)) {
 			if (generated.has(node.name)) {
 				if (!temporaries.has(node.name)) {
 					temporaries.put(node.name, self.temporaryNumber(node.name));
@@ -1374,7 +1381,7 @@ class IROptimizer {
 	private void renameTemporaries(IRNode? node, Map<string, string> renamed) {
 		if (node == null) { return; }
 		int domain = node.payloadDomain();
-		if ((node.kind == IRK_VAR || node.kind == IRK_VAR_DECL) && renamed.has(node.name)) { node.name = renamed.get(node.name); }
+		if (self.renumberedName(node) && renamed.has(node.name)) { node.name = renamed.get(node.name); }
 		if (renamed.has(node.storageRoot)) { node.storageRoot = renamed.get(node.storageRoot); }
 		if (renamed.has(node.arrayStorageRoot)) { node.arrayStorageRoot = renamed.get(node.arrayStorageRoot); }
 		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);

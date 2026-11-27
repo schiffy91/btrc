@@ -10,9 +10,11 @@ from src.compiler.python.ir.nodes import (
     IRFunctionDef,
     IRFunctionRef,
     IRGlobalDecl,
+    IRGoto,
     IRGpuKernel,
     IRHelperDecl,
     IRInclude,
+    IRLabel,
     IRLiteral,
     IRMacroDef,
     IRModule,
@@ -27,6 +29,7 @@ from src.compiler.python.ir.nodes import (
     IRTaggedUnionVariant,
     IRTypedefDef,
     IRVar,
+    IRVarDecl,
 )
 from src.compiler.python.ir.optimizer import IROptimizer
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
@@ -651,4 +654,67 @@ def test_adapter_positions_are_filled_family_by_family():
         "__btrc_arc_slot_access_1",
         "__btrc_cleanup_take_1",
         "main",
+    ]
+
+
+def test_labels_are_renumbered_in_one_sequence_with_temporaries():
+    """A generated label and its gotos take the next number of the function's sequence."""
+    main = _fn(
+        "main",
+        [
+            IRVarDecl(c_type=CType("int"), name="__btrc_finally_action_41", init=IRLiteral("0")),
+            IRGoto("__btrc_try_exit_43"),
+            IRVarDecl(c_type=CType("int"), name="__btrc_tmp_44", init=IRVar("__btrc_finally_action_41")),
+            IRLabel("__btrc_try_exit_43"),
+            IRGoto("__btrc_catch_exit_45"),
+            IRLabel("__btrc_catch_exit_45"),
+            IRGoto("done"),
+            IRLabel("done"),
+            IRExprStmt(expr=IRVar("__btrc_tmp_44")),
+        ],
+    )
+    module = IRModule(function_defs=[main])
+    module.temporary_names.update(
+        {"__btrc_finally_action_41", "__btrc_try_exit_43", "__btrc_tmp_44", "__btrc_catch_exit_45"}
+    )
+
+    IROptimizer(module).optimize()
+
+    names = [getattr(statement, "name", None) for statement in main.body.stmts]
+    assert names == [
+        "__btrc_finally_action_1",
+        "__btrc_try_exit_2",
+        "__btrc_tmp_3",
+        "__btrc_try_exit_2",
+        "__btrc_catch_exit_4",
+        "__btrc_catch_exit_4",
+        "done",
+        "done",
+        None,
+    ]
+    assert main.body.stmts[2].init.name == "__btrc_finally_action_1"
+    assert main.body.stmts[8].expr.name == "__btrc_tmp_3"
+
+
+def test_a_generated_label_skips_the_number_a_source_label_spells():
+    """A label the source wrote is not generated: it keeps its name and occupies it."""
+    main = _fn(
+        "main",
+        [
+            IRGoto("__btrc_try_exit_1"),
+            IRLabel("__btrc_try_exit_1"),
+            IRGoto("__btrc_try_exit_9"),
+            IRLabel("__btrc_try_exit_9"),
+        ],
+    )
+    module = IRModule(function_defs=[main])
+    module.temporary_names.add("__btrc_try_exit_9")
+
+    IROptimizer(module).optimize()
+
+    assert [statement.name for statement in main.body.stmts] == [
+        "__btrc_try_exit_1",
+        "__btrc_try_exit_1",
+        "__btrc_try_exit_2",
+        "__btrc_try_exit_2",
     ]

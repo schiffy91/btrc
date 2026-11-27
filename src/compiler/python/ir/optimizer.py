@@ -27,9 +27,11 @@ from .nodes import (
     IRFunctionPointerTypedef,
     IRFunctionRef,
     IRGlobalDecl,
+    IRGoto,
     IRHelperDecl,
     IRIf,
     IRInclude,
+    IRLabel,
     IRLiteral,
     IRMacroDef,
     IRModule,
@@ -87,6 +89,9 @@ _DECLARATION_GROUPS = (
 _AGGREGATE_TYPES = (IRStructDef, IRTaggedUnionDef)
 _COMPLETE_TYPE_CONTEXTS = (*_AGGREGATE_TYPES, IREnumDef)
 TypeDeclaration = IREnumDef | IRFunctionPointerTypedef | IRTypedefDef | IRTaggedUnionDef | IRStructDef
+# The nodes whose name takes part in per-function renumbering: variables and
+# their declarations, parameters, and labels with the gotos that name them.
+_RENUMBERED_NAME_NODES = (IRVar, IRVarDecl, IRParam, IRLabel, IRGoto)
 DeclarationKey = tuple[str, int]
 
 
@@ -913,14 +918,16 @@ class IROptimizer:
                 node.cleanup_slot = renamed_slots[id(slot)]
 
     def _renumber_temporaries(self) -> None:
-        """Number each function's compiler temporaries from 1, in allocation order.
+        """Number each function's compiler temporaries and labels from 1, in allocation order.
 
-        Lowering draws every temporary from one counter, so a function's names
-        depended on how much else was lowered before it, including functions
-        dead-code elimination later removed. Renumbering per function keeps
-        each prefix and the allocation order and skips any number a
-        non-temporary name in the function already spells. btrcc's optimizer
-        applies the same rule.
+        Lowering draws every temporary and every generated label from one
+        counter, so a function's names depended on how much else was lowered
+        before it, including functions dead-code elimination later removed.
+        Renumbering per function keeps each prefix and the allocation order
+        and skips any number a non-generated name in the function already
+        spells. A label and the gotos that name it are one name in the same
+        sequence as the variables; a label the source wrote is not generated
+        and keeps its spelling. btrcc's optimizer applies the same rule.
         """
         generated = self._module.temporary_names
         if not generated:
@@ -933,7 +940,7 @@ class IROptimizer:
             temporaries: dict[str, int] = {}
             occupied: set[str] = set()
             for node in nodes:
-                name = getattr(node, "name", None) if isinstance(node, (IRVar, IRVarDecl, IRParam)) else None
+                name = getattr(node, "name", None) if isinstance(node, _RENUMBERED_NAME_NODES) else None
                 if not isinstance(name, str):
                     continue
                 if name in generated:
@@ -966,7 +973,7 @@ class IROptimizer:
     def _rename_temporaries(nodes: tuple[object, ...], renamed: dict[str, str]) -> None:
         renamed_slots: dict[int, IRCleanupSlot] = {}
         for node in nodes:
-            if isinstance(node, (IRVar, IRVarDecl)) and node.name in renamed:
+            if isinstance(node, (IRVar, IRVarDecl, IRLabel, IRGoto)) and node.name in renamed:
                 node.name = renamed[node.name]
             slot = getattr(node, "cleanup_slot", None)
             if isinstance(slot, IRCleanupSlot) and slot.name in renamed:
