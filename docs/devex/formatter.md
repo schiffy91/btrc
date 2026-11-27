@@ -5,7 +5,7 @@ each input with the compiler frontend, formats through a lossless token/trivia
 model, then proves the result preserves compiler tokens and comment contents.
 
 ```bash
-# From this checkout: the repository gate (`src` and `examples`, minus the
+# From this checkout: the repository gate (`src` and `tests`, minus the
 # intentional fixtures in the Makefile's BTRC_FORMAT_EXCLUDES).
 make format-btrc-check
 make format-btrc        # rewrite the same set in place
