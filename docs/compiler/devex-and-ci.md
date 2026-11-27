@@ -83,6 +83,32 @@ On a Linux desktop, run a gate through `.github/ci/headless-gate.sh`. It
 removes the session's display from the environment so no test opens a window
 on the desktop.
 
+## Release builds of the compiler
+
+`make btrcc` builds `bin/btrcc` for the machine it runs on. The release
+targets cross-compile with `zig cc` and write relocatable, checksummed
+archives to `dist/`:
+
+```bash
+make btrcc-macos-arm64    # also btrcc-macos-x64, btrcc-linux-x64, btrcc-linux-arm64, btrcc-windows-x64
+make btrcc-dist           # all five
+```
+
+Each archive is compiled from C that the compiler generated for one explicit
+target row, never for the build host. `make btrcc-release-c` regenerates that
+C for the other architecture of the same operating system and requires the two
+to be byte-identical before a bundle is built.
+
+## Binary cache
+
+Downstream projects need `btrcpy`, `btrcc` and `btrc-native-plan` before they
+can build anything, so the repository publishes them to a Nix binary cache.
+`.github/ci/targets.nix` is the one list of what is cached and for which
+systems; `make cache` and `.github/workflows/cache.yml` both read it.
+`make cache` builds and signs this host's attributes, and `make cache-serve`
+serves the cache over HTTP to other machines. The signing key stays on the
+machine that signs.
+
 ## Gates on the shared Mac
 
 One machine runs every gate, guest and agent, so heavy work is serialized:
