@@ -22,6 +22,7 @@ import Library.System.Platform;
 import Library.Core.Text.Strings;
 
 import ../Compiler.btrc;
+import ../artifacts/PackageArchive.btrc;
 import ../frontend/Timing.btrc;
 import ../frontend/Packages.btrc;
 import ../frontend/Models.btrc;
@@ -197,7 +198,7 @@ class BtrccCommandLine {
 
 	public string argument(int index) { return self.arguments.get(index); }
 
-	public string usage() { return "usage: btrcc [--strict-imports | --relaxed-imports] " + "[--no-stdlib] [--stdlib-strict] [--no-dce] [--no-cache] [--target OS-ARCH[-ENV]] " + "[--emit-link-plan PATH] [--emit-units PREFIX [--module-units [--jobs N]]] [--emit-c | --emit-ir | --emit-optimized-ir] [--debug] [-o PATH] [--] <file.btrc>\n" + "       btrcc --stdlib-dir\n\n" + "Strict imports are the default; --strict-imports explicitly " + "asserts that mode.\n" + "--relaxed-imports enables legacy implicit cross-file visibility " + "and stdlib composition.\n" + "--no-stdlib disables relaxed stdlib composition; explicit " + "imports still resolve.\n" + "--stdlib-strict checks all imported stdlib bodies, including unused functions and methods.\n" + "--target compiles for one of " + Strings.join(FePackageTarget.labels(), ", ") + " (x64 and arm64 are accepted architecture aliases; default: this host)."; }
+	public string usage() { return "usage: btrcc [--strict-imports | --relaxed-imports] " + "[--no-stdlib] [--stdlib-strict] [--no-dce] [--no-cache] [--target OS-ARCH[-ENV]] " + "[--emit-link-plan PATH] [--emit-units PREFIX [--module-units [--jobs N]]] [--emit-c | --emit-ir | --emit-optimized-ir] [--debug] [--package-archive DIR]... [-o PATH] [--] <file.btrc>\n" + "       btrcc --build-package PKG_DIR -o DIR [--target OS-ARCH[-ENV]]\n" + "       btrcc --stdlib-dir\n\n" + "Strict imports are the default; --strict-imports explicitly " + "asserts that mode.\n" + "--relaxed-imports enables legacy implicit cross-file visibility " + "and stdlib composition.\n" + "--no-stdlib disables relaxed stdlib composition; explicit " + "imports still resolve.\n" + "--stdlib-strict checks all imported stdlib bodies, including unused functions and methods.\n" + "--target compiles for one of " + Strings.join(FePackageTarget.labels(), ", ") + " (x64 and arm64 are accepted architecture aliases; default: this host)."; }
 
 	/* Select the target after the argument errors and before any input is
 	 * read: the canonical label --target names, else the host's. Returns
@@ -306,6 +307,22 @@ class BtrccCommandLine {
 					return self.invalid(options, "--emit-units requires an output prefix");
 				}
 				options.unitsPrefix = self.arguments.get(index);
+			} else if (option == "--build-package") {
+				if (options.buildPackageGiven) {
+					return self.invalid(options, "--build-package may be specified only once");
+				}
+				index++;
+				if (index >= self.arguments.length) {
+					return self.invalid(options, "--build-package requires a package directory");
+				}
+				options.buildPackageGiven = true;
+				options.buildPackage = self.arguments.get(index);
+			} else if (option == "--package-archive") {
+				index++;
+				if (index >= self.arguments.length) {
+					return self.invalid(options, "--package-archive requires an archive directory");
+				}
+				options.packageArchives.push(self.arguments.get(index));
 			} else if (option == "--module-units") {
 				options.moduleUnits = true;
 			} else if (option == "--jobs") {
@@ -356,6 +373,13 @@ class BtrccCommandLine {
 		if (options.showStdlibDirectory) {
 			if (inputIndex >= 0) {
 				return self.invalid(options, "--stdlib-dir does not accept an input file");
+			}
+			return options;
+		}
+		/* As in the reference CLI, a package build reads no input file. */
+		if (options.buildPackageGiven) {
+			if (options.outputPath.isEmpty()) {
+				return self.invalid(options, "--build-package requires -o/--output DIR");
 			}
 			return options;
 		}
@@ -1139,6 +1163,29 @@ class BtrccFilePublication {
 	}
 
 	public void __del__() { self.releaseLocks(); }
+}
+
+/* Package-archive publication through the regular-file transaction owner:
+ * the payloads are staged, journaled and replaced under the archive
+ * directory's locks, and the manifest commits them. */
+class BtrccArtifactPublisher implements IArtifactPublisher {
+	public void publish(string name, Vector<string> destinations, Vector<string> contents, Vector<int> modes) {
+		Vector<BtrccPublicationTarget> targets = [];
+		for path in destinations { targets.push(BtrccPublicationTarget(PathTools.join(PathTools.absolute(PathTools.dirname(path)), PathTools.basename(path)))); }
+		Vector<string> inputs = [];
+		BtrccFilePublication publication = BtrccFilePublication(name, targets, inputs);
+		publication.publish(contents, modes);
+		string released = publication.releaseLocks();
+		if (!released.isEmpty()) { throw released; }
+	}
+
+	public bool publicationInProgress(string directory, string name) {
+		string journal = PathTools.join(directory, "." + name + ".publish.journal");
+		var observed = FileSystem.inspectExact(journal);
+		if (observed.ok()) { return true; }
+		if (observed.error().kind() != FS_NOT_FOUND) { throw "cannot inspect package archive publication state: " + journal; }
+		return false;
+	}
 }
 
 /* The text owns its lifetime; the digest is computed here, never supplied by
@@ -2142,6 +2189,23 @@ class BtrccDriver {
 		GrammarInfo grammar = EbnfGrammarParser(grammarSource).parse();
 		BtrccPhaseTimer.mark("grammar");
 
+		/* Archives carry the compiler build that made them, the identity the
+		 * module cache shares with the reference compiler. */
+		IBtrccPackageArchive? packageArchive = null;
+		if (options.buildPackageGiven || options.packageArchives.length > 0) {
+			string executablePath = runtimePaths.executablePath();
+			packageArchive = PackageArtifactRepository(BtrccArtifactPublisher(), BtrccCompilerIdentity.resolve(executablePath, self.sourceFiles.binaryIdentity(executablePath), dataPaths.root, self.sourceFiles));
+		}
+		if (options.buildPackageGiven) {
+			Compiler packageCompiler = Compiler(grammar, dataPaths.stdlib, self.sourceFiles, self.nativeHeaderReader, null, null, self.workerPools, packageArchive);
+			BtrccCompilationResult built = packageCompiler.buildPackageArchive(options.buildPackage, options.outputPath, options.target);
+			if (!built.success) {
+				fprintf(stderr, "%s\n", built.diagnostic);
+				return 1;
+			}
+			return self.writeLine(built.output);
+		}
+
 		string sourcePath = self.commandLine.argument(options.inputIndex);
 		if (!FileSystem.isFile(sourcePath)) {
 			return self.fail("input file does not exist: " + sourcePath);
@@ -2156,7 +2220,7 @@ class BtrccDriver {
 			cache = artifacts;
 			directiveCache = artifacts.directiveCache();
 		}
-		Compiler compiler = Compiler(grammar, dataPaths.stdlib, self.sourceFiles, self.nativeHeaderReader, cache, directiveCache, self.workerPools);
+		Compiler compiler = Compiler(grammar, dataPaths.stdlib, self.sourceFiles, self.nativeHeaderReader, cache, directiveCache, self.workerPools, packageArchive);
 		BtrccCompilationResult result = compiler.compile(source, sourcePath, options);
 		if (!result.success) {
 			fprintf(stderr, "%s\n", result.diagnostic);

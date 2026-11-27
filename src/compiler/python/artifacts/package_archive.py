@@ -222,7 +222,7 @@ class PackageArchiveManifest:
                 f"package archive '{package_name}' in '{archive_dir}' is being updated; "
                 "retry after publication completes"
             )
-        current = self.fingerprint.digest("full")
+        current = self.fingerprint.compiler_identity()
         stamped = manifest["toolchain"]
         if stamped != current:
             raise PackageArchiveError(
@@ -382,7 +382,8 @@ class PackageArtifactRepository:
             "source_files": sorted(source_entries),
             "target": target,
             "target_spec": TARGET_SPEC_FINGERPRINT,
-            "toolchain": self.fingerprint.digest("full"),
+            # The compiler build identity both compilers derive: btrcc stamps and requires the same value.
+            "toolchain": self.fingerprint.compiler_identity(),
         }
         if not self.manifest.valid(manifest):
             raise ValueError(f"application supplied invalid package archive metadata for '{package_name}'")

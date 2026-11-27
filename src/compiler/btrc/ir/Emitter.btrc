@@ -287,6 +287,97 @@ class CEmitter {
 		return self.joinLines();
 	}
 
+	/* Start one archive file: a C module emitted with the whole-program
+	 * linkage rules and no #line mapping. */
+	private void beginArchive(IRModule m, string role) {
+		if (m.language != "c") { throw "native adapters require separate translation units, not a C archive " + role; }
+		self.language = m.language;
+		self.resetLines();
+		self.indent = 0;
+		self.sharedLinkage = false;
+		self.declarationsOnly = false;
+		self.includeOnce = false;
+		self.unitIndex = -1;
+		self.debug = false;
+		self.dbgEnabled = false;
+	}
+
+	/* Emit the public header for a precompiled archive. `helperDeclarations`
+	 * holds, per runtime helper in module order, the text the header carries
+	 * for it. */
+	public string emitHeader(IRModule m, Vector<string> helperDeclarations, string guardName, bool exportAllGlobals, bool includeDefPrototypes) {
+		self.beginArchive(m, "header");
+		self.line("#ifndef " + guardName);
+		self.line("#define " + guardName);
+		self.line("");
+		for text in self.buildPreprocessorLines(m) { self.line(text); }
+		for text in helperDeclarations {
+			self.raw(text);
+			self.line("");
+		}
+		for forward in m.structForwards { self.emitStructForward(forward); }
+		if (m.structForwards.length > 0) { self.line(""); }
+		for declaration in IRTypeDeclarationPlanner.plan(m) { self.emitTypeDeclaration(m, declaration); }
+
+		Map<string, bool> declaredFunctions = {};
+		for declaration in m.functionDecls {
+			if (declaration.isStatic) { continue; }
+			self.emitFunctionDecl(declaration);
+			declaredFunctions.put(declaration.name, true);
+		}
+		if (includeDefPrototypes) {
+			for fn in m.functions {
+				if (fn.isStatic || declaredFunctions.has(fn.name)) { continue; }
+				self.line(fn.returnType + " " + fn.name + "(" + self.paramList(fn.params) + ");");
+				declaredFunctions.put(fn.name, true);
+			}
+		}
+		if (declaredFunctions.length > 0) { self.line(""); }
+
+		for declaration in m.globalDecls {
+			if (declaration.isExtern) {
+				self.declarationsOnly = false;
+				self.emitGlobal(declaration);
+			} else if (exportAllGlobals && !declaration.isStatic) {
+				self.declarationsOnly = true;
+				self.emitGlobal(declaration);
+			}
+		}
+		if (exportAllGlobals && m.gpuKernels.length > 0) {
+			self.declarationsOnly = true;
+			self.emitGpuKernels(m);
+		}
+		self.declarationsOnly = false;
+		self.line("#endif");
+		return self.joinLines();
+	}
+
+	/* Emit the definition-only implementation for a precompiled archive.
+	 * `sharedHelpers` holds the runtime helper bodies the archive defines. */
+	public string emitImpl(IRModule m, string headerInclude, Vector<string> sharedHelpers, bool exportKernels) {
+		self.beginArchive(m, "implementation");
+		self.line("#include \"" + headerInclude + "\"");
+		self.line("");
+		bool privateDeclarations = false;
+		for declaration in m.functionDecls {
+			if (!declaration.isStatic) { continue; }
+			self.emitFunctionDecl(declaration);
+			privateDeclarations = true;
+		}
+		if (privateDeclarations) { self.line(""); }
+		for text in sharedHelpers {
+			self.raw(text);
+			self.line("");
+		}
+		for declaration in m.globalDecls { self.emitGlobal(declaration); }
+		if (m.globalDecls.length > 0) { self.line(""); }
+		self.sharedLinkage = exportKernels;
+		self.emitGpuKernels(m);
+		self.sharedLinkage = false;
+		for fn in m.functions { self.emitFunction(fn); }
+		return self.joinLines();
+	}
+
 	private string objectiveCMethodSignature(IRObjectiveCMethod method) {
 		if (method.body == null || method.body.kind != IRK_BLOCK || method.returnType.isEmpty() || method.params == null) { throw "Objective-C method requires a return type, parameters and IRBlock body"; }
 		var pieces = Strings.split(method.selector, ":");

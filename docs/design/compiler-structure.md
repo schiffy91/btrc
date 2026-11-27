@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 96 production Python compiler files and 103
+normative inventory is exactly 96 production Python compiler files and 104
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -250,7 +250,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 103 `.btrc` files: 100
+The self-hosted compiler contains exactly 104 `.btrc` files: 101
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -262,15 +262,18 @@ src/compiler/btrc/
   Compiler.btrc                   # public Compiler application object
 
   cli/
-    Driver.btrc                   # BtrccDriver, command line, paths, output; Unix compile stack
+    Driver.btrc                   # BtrccDriver, command line, paths, output, publication; Unix compile stack
     WindowsMain.btrc              # Windows host composition without Unix SDK scanning
     MacOSMain.btrc                # Native macOS host with SDK-backed artifact hashing
+
+  artifacts/
+    PackageArchive.btrc           # PackageArchivePublisher, PackageArchiveManifest, PackageArtifactRepository
 
   pipeline/
     Stage.btrc                    # public package manifest
     Models.btrc                   # mutable options/results
     ModuleUnits.btrc              # ModuleUnitCompiler: per-group units and reuse
-    Pipeline.btrc                 # CompilerPipeline
+    Pipeline.btrc                 # CompilerPipeline; StdlibArchiveAdapter, PackageArchiveAdapter
 
   syntax/
     Grammar.btrc                  # GrammarInfo, EBNF parser
@@ -741,3 +744,15 @@ Checkpoint 2 moved the native adapter lowering out of the Python
 `ir/lowering/native/` ("Native adapter lowering" above): seven Python files
 and six `.btrc` files, taking the inventories to 96 and 103. The move changed
 owners and receivers only; emitted C is unchanged.
+
+Precompiled package archives (`--build-package`, `--package-archive`) add
+`artifacts/PackageArchive.btrc`, the mirror of `artifacts/package_archive.py`
+under the same three class names, taking the inventory to 104. The application
+side mirrors `application/pipeline.py`: `IBtrccPackageArchive` in
+`pipeline/Models.btrc` is the persistence port, and `StdlibArchiveAdapter`
+(archive shaping only; the stdlib archive itself is not ported) and
+`PackageArchiveAdapter` sit beside `CompilerPipeline`. The repository
+publishes through `IArtifactPublisher`, which `BtrccArtifactPublisher` in the
+CLI owner file satisfies with the existing regular-file transaction. The
+process composition root injects the repository, stamped with the compiler
+build identity the module cache already shares between the two compilers.

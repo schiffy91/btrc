@@ -45,6 +45,7 @@ EXPECTED_BTRC_FILES = frozenset(
     analyzer/validation/Storage.btrc
     analyzer/validation/Types.btrc
     analyzer/validation/Validator.btrc
+    artifacts/PackageArchive.btrc
     BtrccMain.btrc
     cli/Driver.btrc
     cli/MacOSMain.btrc
@@ -162,6 +163,7 @@ INTENTIONAL_DEFINITION_ONLY_METHODS = frozenset(
 REQUIRED_OWNER_BY_PATH = {
     "Compiler.btrc": "Compiler",
     "cli/Driver.btrc": "BtrccDriver",
+    "artifacts/PackageArchive.btrc": "PackageArtifactRepository",
     "pipeline/Pipeline.btrc": "CompilerPipeline",
     "pipeline/ModuleUnits.btrc": "ModuleUnitCompiler",
     "lexer/Lexer.btrc": "Lexer",
@@ -513,7 +515,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 103
+    assert len(actual) == 104
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 

@@ -46,6 +46,12 @@ class RuntimeUnitState {
 		return signature.contains("(") && !signature.endsWith("=");
 	}
 
+	/* The prototype of a function definition unit, or "" for anything else. */
+	class string functionDefinitionPrototype(string unit) {
+		if (!RuntimeUnitState.isFunctionDefinition(unit)) { return ""; }
+		return unit.substring(0, unit.find("{", 0)).rstrip() + ";";
+	}
+
 	/* A `static` file-scope variable that is neither const nor a function. */
 	class bool isMutableState(string unit) {
 		string head = unit.lstrip();

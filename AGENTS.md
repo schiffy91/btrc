@@ -370,7 +370,7 @@ and their golden output live alongside the topic-organized corpus in
 ## btrc Compiler (src/compiler/btrc/)
 
 The self-hosted compiler implements the same six-stage pipeline with fat tagged
-AST and IR nodes. Its destination contains exactly 103 `.btrc` files: 100
+AST and IR nodes. Its destination contains exactly 104 `.btrc` files: 101
 compiler/generated files (including the three `cli/` host entries) and three
 stage-inspection tool files. Only
 `Compiler.btrc` and the thin `BtrccMain.btrc` process entry point remain at the
@@ -378,6 +378,7 @@ package root. The owned packages are:
 
 ```text
 cli/                              BtrccDriver and Windows/macOS host entry points
+artifacts/                        package archive publisher, manifest and repository
 pipeline/                         stage manifest, mutable options/results, CompilerPipeline, ModuleUnitCompiler
 syntax/                           grammar, tokens, identity/canonical rendering, types, literals
 generated/ast/                    ASDL-generated Node data/schema plus lazy list accessors
@@ -411,7 +412,7 @@ and the parse inspection tool calls that owner; generated `Node` data owns no
 formatting behavior. The unified generator check structurally verifies that
 the handwritten renderer covers every ASDL constructor and field.
 
-The exact 103-file inventory is normative in
+The exact 104-file inventory is normative in
 `docs/design/compiler-structure.md`. Stage manifests contain imports only;
 implementation behavior belongs to the concrete owner. The unified language
 runner executes the corpus through both compilers, and the bootstrap suite

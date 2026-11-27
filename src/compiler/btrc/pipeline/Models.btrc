@@ -1,5 +1,7 @@
 /* Cross-stage application models for the self-hosted compiler. */
 
+import Library.Core.Data.JSON;
+
 import ../frontend/Models.btrc;
 import ../frontend/Packages.btrc;
 
@@ -46,6 +48,34 @@ interface IBtrccArtifactCache {
 	void storeModuleUnit(string identity, BtrccModuleUnitPayload payload);
 }
 
+/* Persistence boundary required by the precompiled package archive workflow
+ * (PackageArchivePort in application/pipeline.py). Manifests and metadata are
+ * JSON objects; a failure is thrown as its message. */
+interface IBtrccPackageArchive {
+	/* Publish one archive generation and return its authenticated manifest. */
+	JSONValue publish(string outDir, string packageName, string packageRoot, Map<string, string> sourceEntries, string header, string implementation, string linkPlanJson, JSONValue metadata, string target);
+	/* Load and authenticate the archive in one directory for `target`. */
+	JSONValue load(string archiveDir, string target);
+}
+
+/* One --build-package request between its resolution and its publication. */
+class BtrccPackageBuild {
+	public string outDir;
+	public string packageName;
+	public string packageRoot;
+	public string manifestPath;
+	/* Exported module names, in export order. */
+	public Vector<string> exports;
+
+	public BtrccPackageBuild(string outDir, string packageName, string packageRoot, string manifestPath, Vector<string> exports) {
+		self.outDir = outDir;
+		self.packageName = packageName;
+		self.packageRoot = packageRoot;
+		self.manifestPath = manifestPath;
+		self.exports = exports;
+	}
+}
+
 class BtrccOptions {
 	public bool valid;
 	public bool includeStdlib;
@@ -74,6 +104,11 @@ class BtrccOptions {
 	 * optimizer instead of C; empty for C. */
 	public string irDump = "";
 	public bool useCache = true;
+	/* --build-package PKG_DIR: compile that package into the archive -o names. */
+	public bool buildPackageGiven = false;
+	public string buildPackage = "";
+	/* --package-archive DIR, repeatable: prebuilt archives this compile links. */
+	public Vector<string> packageArchives = [];
 	public int inputIndex;
 	public string diagnostic;
 
