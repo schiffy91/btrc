@@ -441,6 +441,21 @@ remains usable without SDK hashing, including cross releases.
 Build and bootstrap the entry point for the compiler's
 host, not for the target of an arbitrary program it later compiles.
 
+## Documentation (btrcdoc)
+
+`///` documents the declaration that follows and `//!` the enclosing file.
+[`docs/design/doc-comments.md`](docs/design/doc-comments.md) is the
+specification and the authoring guide: the tag grammar, the Platform Support
+Matrix and every rule `btrcdoc check` enforces. `btrcdoc` is btrc source under
+`src/devex/docgen/`, one file per owner (`CommentScanner`, `DeclExtractor`,
+`DocModel`, `SiteRenderer`, `LspCatalogEmitter`, `DoctestRunner`) and the thin
+`BtrcdocMain.btrc`; it reads sources itself and never links a compiler.
+`make docs` builds it through the reference compiler, holds the packages named
+in the Makefile's `BTRCDOC_CHECKED` to 100% coverage with passing doctests, and
+writes `build/docs/user` and `build/docs/compiler`. The LSP catalog's member
+text comes from `src/devex/lsp/catalog/docs.toml`, which `btrcdoc catalog`
+writes, and from the hand-written `src/language/builtins_docs.toml`.
+
 ## Verification
 
 The architecture destination is established, so every gate applies to claimed
@@ -534,6 +549,7 @@ make format-btrc-check    Check only the BTRC formatting
 make test-generate-goldens  Regenerate golden .stdout files
 make compiler-codegen-generate
                           Regenerate compiler and devex data from shared specs
+make docs                 Build btrcdoc, check the documented packages and write both wikis
 make extension            Package VSCode extension (.vsix)
 make extension-install    Install VSCode extension (dev)
 make gpu                  Build the headless @gpu compute runtime (skips if WebGPU is missing)

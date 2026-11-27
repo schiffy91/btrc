@@ -160,6 +160,10 @@
           type = "app";
           program = "${self.packages.${system}.btrc-format}/bin/btrc-format";
         };
+        btrcdoc = {
+          type = "app";
+          program = "${self.packages.${system}.btrcdoc}/bin/btrcdoc";
+        };
         btrc-native-plan = {
           type = "app";
           program = "${self.packages.${system}.btrc-native-plan}/bin/btrc-native-plan";
@@ -616,9 +620,48 @@
             '')
           ];
         };
+        # btrcdoc is a btrc program (src/devex/docgen): the reference compiler
+        # writes its C and its link plan, and the native plan builds them, as for
+        # any package. Its doctests spawn a compiler, so the wrapper names the
+        # reference compiler and the native plan this flake built unless the
+        # caller chooses others (docs/design/doc-comments.md).
+        docgenSource = sourceSubset {
+          prefixes = [
+            "src/devex/docgen/"
+            "src/language/"
+            "src/runtime/core/"
+            "src/runtime/windows-win32/"
+            "src/stdlib/"
+          ];
+          excludedPrefixes = [ ];
+        };
+        btrcdoc = pkgs.stdenv.mkDerivation {
+          pname = "btrcdoc";
+          version = "0";
+          src = docgenSource;
+          strictDeps = true;
+          nativeBuildInputs = [ btrcpy nativePlan pkgs.makeWrapper ];
+          buildPhase = ''
+            runHook preBuild
+            export BTRC_STATE_DIR="$TMPDIR/btrc-state"
+            export BTRC_CACHE_DIR="$TMPDIR/btrc-cache"
+            btrcpy --strict-imports --no-cache --emit-link-plan btrcdoc.plan.json \
+              src/devex/docgen/BtrcdocMain.btrc -o btrcdoc.c
+            btrc-native-plan --plan btrcdoc.plan.json --generated-c btrcdoc.c --output btrcdoc
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            install -D -m 0755 btrcdoc "$out/bin/btrcdoc"
+            wrapProgram "$out/bin/btrcdoc" \
+              --set-default BTRCDOC_COMPILER ${btrcpy}/bin/btrcpy \
+              --set-default BTRCDOC_NATIVE_PLAN ${nativePlan}/bin/btrc-native-plan
+            runHook postInstall
+          '';
+        };
         btrc = pkgs.symlinkJoin {
           name = "btrc-tools";
-          paths = [ btrcpy btrcc btrc-format nativePlan ];
+          paths = [ btrcpy btrcc btrc-format btrcdoc nativePlan ];
         };
         devcontainerFiles = name: generated: pkgs.linkFarm name
           (lib.mapAttrsToList (name: content: {
@@ -664,7 +707,7 @@
           };
         };
       in {
-        inherit btrcpy btrcc btrc-format btrc-lsp;
+        inherit btrcpy btrcc btrc-format btrc-lsp btrcdoc;
         stdlib-windows-sdk = import ./nix/stdlib-windows-sdk.nix { inherit pkgs; };
         btrc-gpu = btrcGpu;
         btrc-native-plan = nativePlan;
@@ -823,6 +866,18 @@
           printf 'int main() {\n\treturn 0;\n}\n' > probe.btrc
           ${self.packages.${system}.btrc-format}/bin/btrc-format write probe.btrc
           ${self.packages.${system}.btrc-format}/bin/btrc-format check probe.btrc
+          mkdir -p "$out"
+        '';
+        # The packaged btrcdoc documents a package it has never seen: it checks a one-module package
+        # written here and renders its wiki, with the doctests left to the suites that have a compiler.
+        btrcdoc-starts = pkgs.runCommand "btrcdoc-starts-check" { } ''
+          mkdir -p probe/Probe
+          printf 'manifest-version = 1\n\n[package]\nname = "probe"\nexports = ["Probe"]\n' > probe/Probe/btrc.toml
+          printf '//! A probe.\n\n/// The answer.\n///\n/// @returns 42\nint answer() { return 42; }\n' > probe/Probe/Probe.btrc
+          ${self.packages.${system}.btrcdoc}/bin/btrcdoc check --no-doctests probe | tee check.txt
+          grep -F 'coverage: 1/1 exported symbols documented (100.0%)' check.txt
+          ${self.packages.${system}.btrcdoc}/bin/btrcdoc build --out site probe
+          grep -F 'The answer.' site/Probe/Probe.html
           mkdir -p "$out"
         '';
       } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
