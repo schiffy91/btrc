@@ -6,7 +6,7 @@
 # On x86_64 Linux it also carries what the local Windows hosts need
 # (docs/design/native-ui-surfaces-and-hosts.md, section 4): Wine for the inner
 # loop, and QEMU, a software TPM, UEFI firmware with Secure Boot and an ISO
-# writer for the Windows 11 guest tools/target_hosts/windows/vm.py builds.
+# writer for the Windows 11 guest tests/targets/windows/vm.py builds.
 #
 # The Android SDK licences are accepted here, in a nixpkgs import that only this
 # shell evaluates (D8 approves the acceptance). androidenv's packages are

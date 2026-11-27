@@ -581,7 +581,7 @@ def test_btrcc_c_rebuilds_for_every_input_category():
     representative_inputs = [
         "src/compiler/python/ir/lowering/lowerer.py",
         "src/compiler/btrc/ir/lowering/Lowerer.btrc",
-        "src/stdlib/Vector.btrc",
+        "src/stdlib/Core/Collections/Vector.btrc",
         "src/language/grammar.ebnf",
         "src/language/ast.asdl",
         "src/compiler/python/syntax/ast/generated.py",

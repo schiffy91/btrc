@@ -33,12 +33,15 @@ on:
       - nix/android-repo-overlay.json
       - tests/unit/python/test_android_host_versions.py
       - tests/unit/python/test_android_executor.py
-      - src/stdlib/Java/**
+      - src/stdlib/Interop/Java/**
       - tests/unit/python/jni_adoption_fixtures.py
       - tests/unit/python/test_native_jni_android.py
-      - src/stdlib/GUI/**
+      - src/stdlib/UI/Native/**
+      - src/stdlib/UI/Fonts/**
+      - src/stdlib/Core/Text/Unicode/**
+      - src/stdlib/Core/Compression/Brotli/**
       - src/stdlib/GPU/**
-      - src/stdlib/HTTP/**
+      - src/stdlib/Net/HTTP/**
       - tests/native/http/**
       - tests/native/gui/conformance/**
       - tests/unit/python/test_native_ui_conformance_android.py
@@ -56,12 +59,15 @@ on:
       - nix/android-repo-overlay.json
       - tests/unit/python/test_android_host_versions.py
       - tests/unit/python/test_android_executor.py
-      - src/stdlib/Java/**
+      - src/stdlib/Interop/Java/**
       - tests/unit/python/jni_adoption_fixtures.py
       - tests/unit/python/test_native_jni_android.py
-      - src/stdlib/GUI/**
+      - src/stdlib/UI/Native/**
+      - src/stdlib/UI/Fonts/**
+      - src/stdlib/Core/Text/Unicode/**
+      - src/stdlib/Core/Compression/Brotli/**
       - src/stdlib/GPU/**
-      - src/stdlib/HTTP/**
+      - src/stdlib/Net/HTTP/**
       - tests/native/http/**
       - tests/native/gui/conformance/**
       - tests/unit/python/test_native_ui_conformance_android.py
@@ -285,7 +291,7 @@ jobs:
           FOCUS: ${{ inputs.focus }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
-          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/[A-Za-z0-9]+\.btrc$|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(Concurrency|FileSystem|Platform|Process|Terminal))/|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/tiers\.toml$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
+          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/tiers\.toml$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
           TEST_READ_MARKDOWN: '^AGENTS\.md$|(^|/)README\.md$|^docs/design/(native-ui-parity|platform-parity|native-ui-api-inventory|compiler-structure|platform-toolchain-matrix|platform-adaptations|stdlib-dependencies)\.md$'
         run: |
           set -euo pipefail
