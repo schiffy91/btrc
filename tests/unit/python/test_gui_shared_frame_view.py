@@ -140,6 +140,8 @@ def compile_gpu_producer(source, sender):
 def test_wayland_preview_shared_frame_view(tmp_path, request, frontend, case):
     from tests.unit.python.test_wayland_public_preview import build_app
 
+    # build_app asks for the same reader; asking first names the platform, not a device, off Linux.
+    require_linux_reader()
     sources = [("/dev/udmabuf", []), ("/dev/dma_heap/system", ["system"])]
     available = [args for device, args in sources if os.access(device, os.R_OK | os.W_OK)]
     if not os.environ.get("WAYLAND_DISPLAY") or not available:

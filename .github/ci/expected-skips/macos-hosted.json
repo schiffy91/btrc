@@ -561,6 +561,7 @@
       "id": "linux-wayland-session",
       "files": [
         "tests/unit/python/test_first_party_wayland_window.py",
+        "tests/unit/python/test_gui_shared_frame_view.py",
         "tests/unit/python/test_wayland_*.py"
       ],
       "reason": "^(headless GUI sessions are Linux-only|requires Linux and the explicitly built native header reader|the native Wayland client requires Linux|requires Linux Wayland client and compositor|the independent physical keyboard oracle requires the host xkbcommon SDK|requires the desktop's AT-SPI client library, bus launcher, and gdbus|requires Linux ELF and empty-root tools)$",
