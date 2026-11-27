@@ -1,0 +1,302 @@
+/* The safetensors header and writer, without a GPU: files round-trip byte for
+ * byte, a file in the reference implementation's layout reads correctly, and
+ * malformed files are refused with the reason. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.ML.SafetensorsHeader;
+import Library.System.FileSystem;
+import Library.System.FileSystem.MappedFile;
+import Library.Testing;
+
+class SafetensorsCases {
+	class Bytes pattern(int count, int seed) {
+		Bytes bytes = Bytes.zeros(count);
+		for (int index = 0; index < count; index++) { bytes.set(index, (index * 37 + seed * 11 + 5) % 251); }
+		return bytes;
+	}
+
+	class SafetensorsHeader sampleHeader() {
+		SafetensorsHeader header = SafetensorsHeader();
+		header.add("weight", "F32", [2, 3]);
+		header.add("bias", "F16", [3]);
+		header.add("ids", "I32", [4]);
+		header.add("mask", "U8", [5]);
+		header.add("half", "BF16", [2]);
+		header.add("scalar", "F32", []);
+		header.add("empty", "I32", [0, 7]);
+		header.setMetadata("step", "12");
+		header.setMetadata("format", "pt");
+		return header;
+	}
+
+	class void write(string path, SafetensorsHeader header, int alignment) {
+		SafetensorsWriter writer = SafetensorsWriter(path, header, alignment);
+		int seed = 0;
+		while (writer.nextName() != "") {
+			string name = writer.nextName();
+			writer.append(name, SafetensorsCases.pattern((int)header.entry(name).byteCount(), seed));
+			seed = seed + 1;
+		}
+		writer.finish();
+	}
+
+	class void roundTrip(TestDir directory) {
+		string path = directory.join("model.safetensors");
+		SafetensorsHeader written = SafetensorsCases.sampleHeader();
+		SafetensorsCases.write(path, written, SAFETENSORS_DATA_ALIGNMENT);
+		Expect.intEq(written.dataOffset(), 16384LL, "the data section starts on a 16 KiB boundary");
+		Expect.intEq(written.dataByteCount(), 59LL);
+		Expect.isFalse(FileSystem.exists(path + ".partial"), "the partial file is gone");
+		SafetensorsHeader header = SafetensorsHeader.read(path);
+		Expect.strEq(header.names().join(","), "bias,empty,half,ids,mask,scalar,weight");
+		Expect.intEq(header.dataOffset(), 16384LL);
+		Expect.intEq(header.dataByteCount(), 59LL);
+		Expect.strEq(header.metadata().get("format"), "pt");
+		Expect.strEq(header.metadata().get("step"), "12");
+		Expect.intEq(header.metadata().length, 2LL);
+		SafetensorsEntry weight = header.entry("weight");
+		Expect.strEq(weight.dtype(), "F32");
+		Expect.intEq(weight.shape().length, 2LL);
+		Expect.intEq(weight.shape().get(0), 2LL);
+		Expect.intEq(weight.shape().get(1), 3LL);
+		Expect.intEq(weight.elementCount(), 6LL);
+		Expect.intEq(weight.byteCount(), 24LL);
+		Expect.intEq(weight.begin(), 35LL);
+		Expect.intEq(header.fileOffsetOf("weight"), 16419LL);
+		Expect.intEq(header.entry("scalar").shape().length, 0LL);
+		Expect.intEq(header.entry("scalar").byteCount(), 4LL);
+		Expect.intEq(header.entry("empty").byteCount(), 0LL);
+		Expect.intEq(header.entry("empty").elementCount(), 0LL);
+		Expect.intEq(header.fileOffsetOf("bias"), 16384LL, "the first tensor in name order is page-aligned");
+		Expect.isTrue(header.has("mask"));
+		Expect.isFalse(header.has("missing"));
+		MappedFile file = MappedFile.openReadOnly(path);
+		int seed = 0;
+		for name in header.names() {
+			Expect.bytesEq(header.tensorBytes(file, name), SafetensorsCases.pattern((int)header.entry(name).byteCount(), seed), name);
+			seed = seed + 1;
+		}
+
+		/* The same tensors and metadata, added in another order, give the same file. */
+		SafetensorsHeader copy = SafetensorsHeader();
+		Vector<string> reversed = header.names().reversed();
+		for name in reversed {
+			SafetensorsEntry entry = header.entry(name);
+			copy.add(name, entry.dtype(), entry.shape());
+		}
+		for key, value in header.metadata() { copy.setMetadata(key, value); }
+		string copyPath = directory.join("copy.safetensors");
+		SafetensorsWriter writer = SafetensorsWriter(copyPath, copy);
+		while (writer.nextName() != "") {
+			string name = writer.nextName();
+			writer.append(name, header.tensorBytes(file, name));
+		}
+		writer.finish();
+		file.close();
+		Bytes first = FileSystem.readBytes(path);
+		Bytes second = FileSystem.readBytes(copyPath);
+		Expect.intEq(first.length, 16443LL);
+		Expect.bytesEq(second, first, "a rewritten file is byte-identical");
+		print("PASS: files round-trip byte for byte");
+	}
+
+	class void smallAlignment(TestDir directory) {
+		string path = directory.join("small.safetensors");
+		SafetensorsHeader written = SafetensorsCases.sampleHeader();
+		SafetensorsCases.write(path, written, 8);
+		Expect.intEq(written.dataOffset() % 8LL, 0LL);
+		Expect.isTrue(written.dataOffset() < 1024LL);
+		SafetensorsHeader header = SafetensorsHeader.read(path);
+		Expect.intEq(header.dataOffset(), written.dataOffset());
+		Expect.intEq(header.entry("weight").begin(), 35LL);
+		string message = "";
+		try {
+			written.prefix(12);
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, "multiple of 8");
+		print("PASS: the header pads to the requested alignment");
+	}
+
+	/* Written by an independent script in the reference implementation's
+	 * layout: metadata first, tensors ordered by dtype alignment then name,
+	 * header padded to 8 bytes. */
+	class void referenceLayout(TestDir directory) {
+		string hex = "88010000000000007b225f5f6d657461646174615f5f223a7b22666f726d6174223a227074222c226e6f7465223a22636166c3a9227d2c2262223a7b226474797065223a22463332222c227368617065223a5b322c325d2c22646174615f6f666673657473223a5b302c31365d7d2c22656d707479223a7b226474797065223a22463332222c227368617065223a5b302c345d2c22646174615f6f666673657473223a5b31362c31365d7d2c2273223a7b226474797065223a22493332222c227368617065223a5b5d2c22646174615f6f666673657473223a5b31362c32305d7d2c2263223a7b226474797065223a2242463136222c227368617065223a5b325d2c22646174615f6f666673657473223a5b32302c32345d7d2c2268223a7b226474797065223a22463136222c227368617065223a5b312c335d2c22646174615f6f666673657473223a5b32342c33305d7d2c2261223a7b226474797065223a225538222c227368617065223a5b335d2c22646174615f6f666673657473223a5b33302c33335d7d7d202020202020200000803f000020c0000050406f12833ad6ffffff803f00c0003800bc00400102ff";
+		Bytes? sample = Bytes.fromHex(hex);
+		if (sample == null) { throw "the reference sample is not hex"; }
+		string path = directory.writeBytes("reference.safetensors", sample);
+		SafetensorsHeader header = SafetensorsHeader.read(path);
+		Expect.strEq(header.names().join(","), "a,b,c,empty,h,s");
+		Expect.intEq(header.dataOffset(), 400LL);
+		Expect.intEq(header.dataByteCount(), 33LL);
+		Expect.strEq(header.metadata().get("format"), "pt");
+		Expect.strEq(header.metadata().get("note"), "caf\xc3\xa9");
+		Expect.strEq(header.entry("b").dtype(), "F32");
+		Expect.intEq(header.entry("b").begin(), 0LL);
+		Expect.intEq(header.entry("b").end(), 16LL);
+		Expect.intEq(header.entry("empty").begin(), 16LL);
+		Expect.intEq(header.entry("empty").shape().get(1), 4LL);
+		Expect.intEq(header.entry("s").shape().length, 0LL);
+		Expect.strEq(header.entry("c").dtype(), "BF16");
+		Expect.intEq(header.entry("h").shape().get(1), 3LL);
+		Expect.intEq(header.fileOffsetOf("a"), 430LL);
+		MappedFile file = MappedFile.openReadOnly(path);
+		Expect.strEq(header.tensorBytes(file, "a").toHex(), "0102ff");
+		Expect.strEq(header.tensorBytes(file, "b").toHex(), "0000803f000020c0000050406f12833a");
+		Expect.strEq(header.tensorBytes(file, "c").toHex(), "803f00c0");
+		Expect.strEq(header.tensorBytes(file, "h").toHex(), "003800bc0040");
+		Expect.strEq(header.tensorBytes(file, "s").toHex(), "d6ffffff");
+		Expect.intEq(header.tensorBytes(file, "empty").length, 0LL);
+		file.close();
+		print("PASS: a file in the reference layout reads correctly");
+	}
+
+	class Bytes fileOf(string json, int dataByteCount) {
+		Bytes file = Bytes();
+		Bytes text = Bytes.fromString(json);
+		file.appendU64LE((unsigned long long)text.length);
+		file.appendBytes(text);
+		file.appendBytes(Bytes.zeros(dataByteCount));
+		return file;
+	}
+
+	class void refuses(TestDir directory, string label, Bytes file, string reason) {
+		string path = directory.writeBytes(label + ".safetensors", file);
+		string message = "";
+		try {
+			SafetensorsHeader.read(path);
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, reason, label);
+		Expect.startsWith(message, path, label);
+	}
+
+	class void malformed(TestDir directory) {
+		SafetensorsCases.refuses(directory, "short", Bytes.zeros(4), "too short");
+		SafetensorsCases.refuses(directory, "none", Bytes(), "too short");
+		Bytes overrun = Bytes();
+		overrun.appendU64LE(64ULL);
+		overrun.appendBytes(Bytes.fromString("{}"));
+		SafetensorsCases.refuses(directory, "overrun", overrun, "runs past the end of the file");
+		Bytes huge = Bytes();
+		huge.appendU64LE(100000001ULL);
+		huge.appendBytes(Bytes.fromString("{}"));
+		SafetensorsCases.refuses(directory, "huge", huge, "exceeds 100000000 bytes");
+		SafetensorsCases.refuses(directory, "brace", SafetensorsCases.fileOf(" {}", 0), "does not start with a brace");
+		SafetensorsCases.refuses(directory, "json", SafetensorsCases.fileOf("{\"a\":", 0), "not a JSON object");
+		SafetensorsCases.refuses(directory, "dtype", SafetensorsCases.fileOf("{\"a\":{\"dtype\":\"F128\",\"shape\":[1],\"data_offsets\":[0,16]}}", 16), "unknown dtype 'F128'");
+		SafetensorsCases.refuses(directory, "size", SafetensorsCases.fileOf("{\"a\":{\"dtype\":\"F32\",\"shape\":[3],\"data_offsets\":[0,8]}}", 8), "spans 8 bytes but its shape and dtype need 12");
+		SafetensorsCases.refuses(directory, "hole", SafetensorsCases.fileOf("{\"a\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[4,8]}}", 8), "4 unindexed bytes precede tensor 'a'");
+		SafetensorsCases.refuses(directory, "overlap", SafetensorsCases.fileOf("{\"a\":{\"dtype\":\"F32\",\"shape\":[2],\"data_offsets\":[0,8]},\"b\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[4,8]}}", 8), "tensor 'b' overlaps");
+		SafetensorsCases.refuses(directory, "trailing", SafetensorsCases.fileOf("{\"a\":{\"dtype\":\"U8\",\"shape\":[2],\"data_offsets\":[0,2]}}", 5), "cover 2 bytes but the data section holds 5");
+		SafetensorsCases.refuses(directory, "outside", SafetensorsCases.fileOf("{\"a\":{\"dtype\":\"U8\",\"shape\":[9],\"data_offsets\":[0,9]}}", 4), "lie outside the file");
+		SafetensorsCases.refuses(directory, "metadata", SafetensorsCases.fileOf("{\"__metadata__\":{\"step\":3}}", 0), "metadata value 'step' is not a string");
+		SafetensorsCases.refuses(directory, "extent", SafetensorsCases.fileOf("{\"a\":{\"dtype\":\"U8\",\"shape\":[1.5],\"data_offsets\":[0,1]}}", 1), "is not an integer");
+		SafetensorsCases.refuses(directory, "offsets", SafetensorsCases.fileOf("{\"a\":{\"dtype\":\"U8\",\"shape\":[1]}}", 1), "has no data_offsets pair");
+		string message = "";
+		try {
+			SafetensorsHeader.read(directory.join("absent.safetensors"));
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, "no such safetensors file");
+		print("PASS: malformed files are refused with the reason");
+	}
+
+	class void writerErrors(TestDir directory) {
+		string path = directory.join("refused.safetensors");
+		SafetensorsHeader header = SafetensorsHeader();
+		header.add("a", "F32", [2]);
+		header.add("b", "U8", [3]);
+		SafetensorsWriter outOfOrder = SafetensorsWriter(path, header);
+		string message = "";
+		try {
+			outOfOrder.append("b", Bytes.zeros(3));
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, "tensor 'b' was appended where 'a' belongs");
+		Expect.isFalse(FileSystem.exists(path + ".partial"));
+		SafetensorsWriter wrongSize = SafetensorsWriter(path, header);
+		message = "";
+		try {
+			wrongSize.append("a", Bytes.zeros(7));
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, "supplied 7 bytes but its shape and dtype need 8");
+		SafetensorsWriter incomplete = SafetensorsWriter(path, header);
+		incomplete.append("a", Bytes.zeros(8));
+		message = "";
+		try {
+			incomplete.finish();
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, "tensor 'b' was never appended");
+		Expect.isFalse(FileSystem.exists(path), "a refused write leaves no file");
+		Expect.isFalse(FileSystem.exists(path + ".partial"));
+		SafetensorsHeader rejected = SafetensorsHeader();
+		message = "";
+		try {
+			rejected.add("x", "F128", [1]);
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, "unknown dtype 'F128'");
+		rejected.add("x", "F32", [1]);
+		message = "";
+		try {
+			rejected.add("x", "F32", [1]);
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, "listed twice");
+		message = "";
+		try {
+			rejected.add("__metadata__", "F32", [1]);
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, "reserved");
+		print("PASS: the writer refuses tensors out of order, of the wrong size, or missing");
+	}
+
+	class void dtypes() {
+		Expect.intEq(SafetensorsHeader.dtypeSize("BOOL"), 1LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("U8"), 1LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("I8"), 1LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("I16"), 2LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("U16"), 2LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("F16"), 2LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("BF16"), 2LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("I32"), 4LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("U32"), 4LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("F32"), 4LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("I64"), 8LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("U64"), 8LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("F64"), 8LL);
+		Expect.intEq(SafetensorsHeader.dtypeSize("f32"), 0LL);
+		Expect.intEq(SafetensorsHeader.elementCountOf([]), 1LL);
+		Expect.intEq(SafetensorsHeader.elementCountOf([2, 3, 4]), 24LL);
+		Expect.intEq(SafetensorsHeader.elementCountOf([5, 0]), 0LL);
+		Expect.intEq(SafetensorsHeader.elementCountOf([65536, 65536, 16]), 68719476736LL);
+		print("PASS: dtype sizes and element counts");
+	}
+}
+
+int main() {
+	TestDir directory = TestDir("btrc-ml-safetensors-");
+	SafetensorsCases.dtypes();
+	SafetensorsCases.roundTrip(directory);
+	SafetensorsCases.smallAlignment(directory);
+	SafetensorsCases.referenceLayout(directory);
+	SafetensorsCases.malformed(directory);
+	SafetensorsCases.writerErrors(directory);
+	return 0;
+}

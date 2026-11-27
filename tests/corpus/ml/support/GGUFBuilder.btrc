@@ -1,0 +1,168 @@
+/* Builds small GGUF version 3 files in memory for the ML corpus programs. */
+
+import Library.Core.Bytes;
+import Library.Core.Bytes.BitPattern;
+import Library.Core.Collections.Vector;
+
+class GGUFBuilder {
+	private int _alignment;
+	private Bytes _metadata;
+	private int _metadataCount;
+	private Vector<string> _names;
+	private Vector<Vector<int>> _shapes;
+	private Vector<int> _types;
+	private Vector<Bytes> _data;
+
+	/* An alignment other than 32 is recorded as `general.alignment`. */
+	public GGUFBuilder(int alignment = 32) {
+		self._alignment = alignment;
+		self._metadata = Bytes();
+		self._metadataCount = 0;
+		self._names = [];
+		self._shapes = [];
+		self._types = [];
+		self._data = [];
+		if (alignment != 32) { self.addUInt32("general.alignment", (unsigned int)alignment); }
+	}
+
+	class void appendString(Bytes output, string text) {
+		Bytes bytes = Bytes.fromString(text);
+		output.appendU64LE((unsigned long long)bytes.length);
+		output.appendBytes(bytes);
+	}
+
+	private void key(string key, int kind) {
+		GGUFBuilder.appendString(self._metadata, key);
+		self._metadata.appendU32LE((unsigned int)kind);
+		self._metadataCount = self._metadataCount + 1;
+	}
+
+	public void addUInt8(string key, int value) {
+		self.key(key, 0);
+		self._metadata.append(value & 255);
+	}
+
+	public void addInt8(string key, int value) {
+		self.key(key, 1);
+		self._metadata.append(value & 255);
+	}
+
+	public void addUInt16(string key, int value) {
+		self.key(key, 2);
+		self._metadata.appendU16LE(value & 65535);
+	}
+
+	public void addInt16(string key, int value) {
+		self.key(key, 3);
+		self._metadata.appendU16LE(value & 65535);
+	}
+
+	public void addUInt32(string key, unsigned int value) {
+		self.key(key, 4);
+		self._metadata.appendU32LE(value);
+	}
+
+	public void addInt32(string key, int value) {
+		self.key(key, 5);
+		self._metadata.appendU32LE(BitPattern32.fromSignedInteger(value));
+	}
+
+	public void addFloat32(string key, float value) {
+		self.key(key, 6);
+		self._metadata.appendU32LE(BitPattern32.fromFloatingPoint(value));
+	}
+
+	public void addBool(string key, bool value) {
+		self.key(key, 7);
+		self._metadata.append(value ? 1 : 0);
+	}
+
+	public void addString(string key, string value) {
+		self.key(key, 8);
+		GGUFBuilder.appendString(self._metadata, value);
+	}
+
+	public void addUInt64(string key, unsigned long long value) {
+		self.key(key, 10);
+		self._metadata.appendU64LE(value);
+	}
+
+	/* The two's complement bits of a signed 64-bit value. */
+	public void addInt64Bits(string key, unsigned long long bits) {
+		self.key(key, 11);
+		self._metadata.appendU64LE(bits);
+	}
+
+	public void addStrings(string key, Vector<string> values) {
+		self.key(key, 9);
+		self._metadata.appendU32LE(8u);
+		self._metadata.appendU64LE((unsigned long long)values.length);
+		for value in values { GGUFBuilder.appendString(self._metadata, value); }
+	}
+
+	public void addInt32s(string key, Vector<int> values) {
+		self.key(key, 9);
+		self._metadata.appendU32LE(5u);
+		self._metadata.appendU64LE((unsigned long long)values.length);
+		for value in values { self._metadata.appendU32LE(BitPattern32.fromSignedInteger(value)); }
+	}
+
+	public void addFloat32s(string key, Vector<float> values) {
+		self.key(key, 9);
+		self._metadata.appendU32LE(6u);
+		self._metadata.appendU64LE((unsigned long long)values.length);
+		for value in values { self._metadata.appendU32LE(BitPattern32.fromFloatingPoint(value)); }
+	}
+
+	/* An array of two arrays of unsigned bytes: [[1, 2], [3]]. */
+	public void addNestedBytes(string key) {
+		self.key(key, 9);
+		self._metadata.appendU32LE(9u);
+		self._metadata.appendU64LE(2ULL);
+		self._metadata.appendU32LE(0u);
+		self._metadata.appendU64LE(2ULL);
+		self._metadata.append(1);
+		self._metadata.append(2);
+		self._metadata.appendU32LE(0u);
+		self._metadata.appendU64LE(1ULL);
+		self._metadata.append(3);
+	}
+
+	/* `shape` is row-major; the file stores it reversed. `type` is a ggml
+	 * type number and `data` the tensor's bytes. */
+	public void addTensor(string name, Vector<int> shape, int type, Bytes data) {
+		self._names.push(name);
+		self._shapes.push(shape.copy());
+		self._types.push(type);
+		self._data.push(data.slice(0, data.length));
+	}
+
+	class void pad(Bytes output, int alignment) {
+		while (output.length % alignment != 0) { output.append(0); }
+	}
+
+	/* The whole file. With `padEnd` false the last tensor ends the file. */
+	public Bytes build(bool padEnd = false) {
+		Bytes file = Bytes();
+		file.appendU32LE(0x46554747u);
+		file.appendU32LE(3u);
+		file.appendU64LE((unsigned long long)self._names.length);
+		file.appendU64LE((unsigned long long)self._metadataCount);
+		file.appendBytes(self._metadata);
+		Bytes data = Bytes();
+		for (int index = 0; index < self._names.length; index++) {
+			GGUFBuilder.pad(data, self._alignment);
+			GGUFBuilder.appendString(file, self._names.get(index));
+			Vector<int> shape = self._shapes.get(index);
+			file.appendU32LE((unsigned int)shape.length);
+			for (int axis = shape.length - 1; axis >= 0; axis--) { file.appendU64LE((unsigned long long)shape.get(axis)); }
+			file.appendU32LE((unsigned int)self._types.get(index));
+			file.appendU64LE((unsigned long long)data.length);
+			data.appendBytes(self._data.get(index));
+		}
+		if (padEnd) { GGUFBuilder.pad(data, self._alignment); }
+		GGUFBuilder.pad(file, self._alignment);
+		file.appendBytes(data);
+		return file;
+	}
+}

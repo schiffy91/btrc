@@ -1,0 +1,295 @@
+/* The GGUF header, without a GPU: every metadata type, tensor records with
+ * their row-major shapes and offsets, a file written by an independent
+ * script, and malformed files refused with the reason. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.ML.GGUFHeader;
+import Library.System.FileSystem.MappedFile;
+import Library.Testing;
+
+import ./support/GGUFBuilder.btrc
+
+class GGUFCases {
+	class Bytes pattern(int count, int seed) {
+		Bytes bytes = Bytes.zeros(count);
+		for (int index = 0; index < count; index++) { bytes.set(index, (index * 29 + seed * 13 + 3) % 253); }
+		return bytes;
+	}
+
+	class void built(TestDir directory) {
+		GGUFBuilder builder = GGUFBuilder();
+		builder.addString("general.architecture", "llama");
+		builder.addUInt8("small", 200);
+		builder.addInt8("smallSigned", -100);
+		builder.addUInt16("medium", 60000);
+		builder.addInt16("mediumSigned", -30000);
+		builder.addUInt32("llama.block_count", 4000000000u);
+		builder.addInt32("negative", -7);
+		builder.addFloat32("scale", 0.25f);
+		builder.addBool("flag", true);
+		builder.addUInt64("large", 1099511627779ULL);
+		builder.addInt64Bits("largeSigned", 0xFFFFFFFFFFFFFFFEULL);
+		builder.addStrings("tokenizer.ggml.tokens", ["<s>", "hello", "world"]);
+		builder.addInt32s("tokenizer.ggml.token_type", [1, -2, 3]);
+		builder.addFloat32s("tokenizer.ggml.scores", [0.5f, -1.25f]);
+		builder.addNestedBytes("nested");
+		builder.addTensor("blk.0.weight", [2, 3], GGML_TYPE_F32, GGUFCases.pattern(24, 0));
+		builder.addTensor("blk.0.half", [5], GGML_TYPE_F16, GGUFCases.pattern(10, 1));
+		builder.addTensor("blk.0.q4", [2, 32], GGML_TYPE_Q4_0, GGUFCases.pattern(36, 2));
+		builder.addTensor("blk.0.q8", [48], GGML_TYPE_Q8_0, GGUFCases.pattern(68, 3));
+		builder.addTensor("blk.0.ids", [3, 1, 2], GGML_TYPE_I32, GGUFCases.pattern(24, 4));
+		builder.addTensor("blk.0.brain", [7], GGML_TYPE_BF16, GGUFCases.pattern(14, 5));
+		builder.addTensor("blk.0.k", [256], 12, GGUFCases.pattern(144, 6));
+		string path = directory.writeBytes("built.gguf", builder.build());
+		GGUFHeader header = GGUFHeader.read(path);
+		Expect.intEq(header.version(), 3LL);
+		Expect.intEq(header.alignment(), 32LL);
+		Expect.intEq(header.dataOffset() % 32LL, 0LL);
+		Expect.strEq(header.keys().join(","), "general.architecture,small,smallSigned,medium,mediumSigned,llama.block_count,negative,scale,flag,large,largeSigned,tokenizer.ggml.tokens,tokenizer.ggml.token_type,tokenizer.ggml.scores,nested");
+		string? architecture = header.text("general.architecture");
+		Expect.isTrue(architecture != null && architecture == "llama");
+		Expect.isTrue(header.text("absent") == null);
+		Expect.isTrue(header.text("small") == null, "an integer is not a string");
+		Expect.intEq(header.integer("small"), 200LL);
+		Expect.intEq(header.integer("smallSigned"), -100LL);
+		Expect.intEq(header.integer("medium"), 60000LL);
+		Expect.intEq(header.integer("mediumSigned"), -30000LL);
+		Expect.intEq(header.integer("llama.block_count"), 4000000000LL);
+		Expect.intEq(header.integer("negative"), -7LL);
+		Expect.intEq(header.integer("flag"), 1LL);
+		Expect.intEq(header.integer("large"), 1099511627779LL);
+		Expect.intEq(header.integer("largeSigned"), -2LL);
+		Expect.intEq(header.integer("absent", 17LL), 17LL);
+		Expect.intEq(header.integer("scale", 17LL), 17LL, "a float is not an integer");
+		Expect.isTrue(header.number("scale") == 0.25);
+		Expect.isTrue(header.number("negative") == -7.0);
+		Expect.isTrue(header.number("absent", 2.5) == 2.5);
+		Expect.isTrue(header.value("flag").isBool() && header.value("flag").boolean());
+		Expect.intEq(header.value("flag").kind(), GGUF_VALUE_BOOL);
+		Expect.strEq(header.strings("tokenizer.ggml.tokens").join("|"), "<s>|hello|world");
+		Expect.intEq(header.strings("absent").length, 0LL);
+		GGUFValue types = header.value("tokenizer.ggml.token_type");
+		Expect.isTrue(types.isArray());
+		Expect.intEq(types.elementKind(), GGUF_VALUE_INT32);
+		Expect.intEq(types.count(), 3LL);
+		Expect.isTrue(types.numbers().get(1) == -2.0);
+		Expect.isTrue(header.value("tokenizer.ggml.scores").numbers().get(1) == -1.25);
+		GGUFValue nested = header.value("nested");
+		Expect.intEq(nested.elementKind(), GGUF_VALUE_ARRAY);
+		Expect.intEq(nested.count(), 2LL);
+		Expect.intEq(nested.numbers().length, 0LL);
+		Expect.strEq(header.names().join(","), "blk.0.weight,blk.0.half,blk.0.q4,blk.0.q8,blk.0.ids,blk.0.brain,blk.0.k");
+		GGUFTensorInfo weight = header.tensor("blk.0.weight");
+		Expect.intEq(weight.shape().length, 2LL);
+		Expect.intEq(weight.shape().get(0), 2LL);
+		Expect.intEq(weight.shape().get(1), 3LL);
+		Expect.intEq(weight.type(), GGML_TYPE_F32);
+		Expect.intEq(weight.offset(), 0LL);
+		Expect.intEq(weight.fileOffset(), header.dataOffset());
+		Expect.intEq(weight.elementCount(), 6LL);
+		Expect.intEq(weight.byteCount(), 24LL);
+		Expect.intEq(header.tensor("blk.0.half").offset(), 32LL);
+		Expect.intEq(header.tensor("blk.0.half").byteCount(), 10LL);
+		GGUFTensorInfo q4 = header.tensor("blk.0.q4");
+		Expect.intEq(q4.offset(), 64LL);
+		Expect.intEq(q4.elementCount(), 64LL);
+		Expect.intEq(q4.byteCount(), 36LL);
+		Expect.intEq(q4.shape().get(0), 2LL);
+		Expect.intEq(q4.shape().get(1), 32LL);
+		GGUFTensorInfo q8 = header.tensor("blk.0.q8");
+		Expect.intEq(q8.offset(), 128LL);
+		Expect.intEq(q8.byteCount(), 68LL, "48 weights fill two Q8_0 blocks");
+		GGUFTensorInfo ids = header.tensor("blk.0.ids");
+		Expect.intEq(ids.shape().get(0), 3LL);
+		Expect.intEq(ids.shape().get(1), 1LL);
+		Expect.intEq(ids.shape().get(2), 2LL);
+		Expect.intEq(ids.offset(), 224LL);
+		Expect.intEq(header.tensor("blk.0.brain").type(), GGML_TYPE_BF16);
+		Expect.intEq(header.tensor("blk.0.brain").byteCount(), 14LL);
+		GGUFTensorInfo unsized = header.tensor("blk.0.k");
+		Expect.intEq(unsized.byteCount(), -1LL, "a K-quantization is listed but not sized");
+		Expect.intEq(unsized.fileOffset() + 144LL, header.fileByteCount(), "the last tensor ends the file");
+		Expect.isTrue(header.hasTensor("blk.0.ids"));
+		Expect.isFalse(header.hasTensor("blk.1.ids"));
+		MappedFile file = MappedFile.openReadOnly(path);
+		Expect.bytesEq(header.tensorBytes(file, "blk.0.weight"), GGUFCases.pattern(24, 0));
+		Expect.bytesEq(header.tensorBytes(file, "blk.0.q4"), GGUFCases.pattern(36, 2));
+		Expect.bytesEq(header.tensorBytes(file, "blk.0.brain"), GGUFCases.pattern(14, 5));
+		string message = "";
+		try {
+			header.tensorBytes(file, "blk.0.k");
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, "whose size is not known");
+		file.close();
+		print("PASS: a built file reads back with every metadata type and tensor record");
+	}
+
+	/* Written by an independent script that follows the GGUF specification. */
+	class void independent(TestDir directory) {
+		string hex = "474755460300000004000000000000001000000000000000110000000000000067656e6572616c2e616c69676e6d656e7404000000400000000c0000000000000067656e6572616c2e6e616d6508000000060000000000000073616d706c650200000000000000753800000000c802000000000000006938010000009c03000000000000007531360200000060ea030000000000000069313603000000d08a03000000000000007533320400000000286bee030000000000000069333205000000006cca880300000000000000663332060000000000c03f0400000000000000666c6167070000000103000000000000007536340a000000030000000001000003000000000000006936340b000000fbfffffffffeffff03000000000000006636340c0000009a9999999999b93f0600000000000000746f6b656e730900000008000000030000000000000001000000000000006102000000000000006263030000000000000064c3a9060000000000000073636f726573090000000600000002000000000000000000003f0000a0bf0300000000000000696473090000000400000003000000000000000700000008000000090000000c00000000000000656d6265642e7765696768740200000003000000000000000200000000000000000000000000000000000000040000000000000068616c660100000004000000000000000100000040000000000000000400000000000000696e74730100000003000000000000001a00000080000000000000000200000000000000713801000000200000000000000008000000c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000803f0000004000004040000080400000a0400000c04000000000000000000000000000000000000000000000000000000000000000000000000000000000003800c0003cff7b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ffffffff00000000ffffff7f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000340009121b242d363f48515a636c757e879099a2abb4bdc6cfd8e1eaf3fc050e17";
+		Bytes? sample = Bytes.fromHex(hex);
+		if (sample == null) { throw "the independent sample is not hex"; }
+		string path = directory.writeBytes("independent.gguf", sample);
+		GGUFHeader header = GGUFHeader.read(path);
+		Expect.intEq(header.version(), 3LL);
+		Expect.intEq(header.alignment(), 64LL);
+		Expect.intEq(header.dataOffset(), 640LL);
+		Expect.intEq(header.fileByteCount(), 866LL);
+		Expect.intEq(header.keys().length, 16LL);
+		string? name = header.text("general.name");
+		Expect.isTrue(name != null && name == "sample");
+		Expect.intEq(header.integer("u8"), 200LL);
+		Expect.intEq(header.integer("i8"), -100LL);
+		Expect.intEq(header.integer("u16"), 60000LL);
+		Expect.intEq(header.integer("i16"), -30000LL);
+		Expect.intEq(header.integer("u32"), 4000000000LL);
+		Expect.intEq(header.integer("i32"), -2000000000LL);
+		Expect.isTrue(header.number("f32") == 1.5);
+		Expect.intEq(header.integer("flag"), 1LL);
+		Expect.intEq(header.integer("u64"), 1099511627779LL);
+		Expect.intEq(header.integer("i64"), -1099511627781LL);
+		Expect.isTrue(header.number("f64") == 0.1);
+		Expect.strEq(header.strings("tokens").join("|"), "a|bc|d\xc3\xa9");
+		Expect.isTrue(header.value("scores").numbers().get(0) == 0.5 && header.value("scores").numbers().get(1) == -1.25);
+		Expect.isTrue(header.value("ids").numbers().get(2) == 9.0);
+		Expect.strEq(header.names().join(","), "embed.weight,half,ints,q8");
+		GGUFTensorInfo weight = header.tensor("embed.weight");
+		Expect.intEq(weight.shape().get(0), 2LL, "the stored [3, 2] is row-major [2, 3]");
+		Expect.intEq(weight.shape().get(1), 3LL);
+		Expect.intEq(weight.fileOffset(), 640LL);
+		Expect.intEq(header.tensor("half").fileOffset(), 704LL);
+		Expect.intEq(header.tensor("ints").type(), GGML_TYPE_I32);
+		Expect.intEq(header.tensor("ints").fileOffset(), 768LL);
+		Expect.intEq(header.tensor("q8").type(), GGML_TYPE_Q8_0);
+		Expect.intEq(header.tensor("q8").fileOffset(), 832LL);
+		Expect.intEq(header.tensor("q8").byteCount(), 34LL);
+		MappedFile file = MappedFile.openReadOnly(path);
+		Expect.strEq(header.tensorBytes(file, "embed.weight").toHex(), "0000803f0000004000004040000080400000a0400000c040");
+		Expect.strEq(header.tensorBytes(file, "half").toHex(), "003800c0003cff7b");
+		Expect.strEq(header.tensorBytes(file, "ints").toHex(), "ffffffff00000000ffffff7f");
+		Array<float> weights = GGUFQuantization.decodeQ8(header.tensorBytes(file, "q8"), 32);
+		Expect.isTrue(weights.get(0) == 0.0f && weights.get(1) == 2.25f && weights.get(31) == 5.75f, "Q8_0 weights are the signed bytes times the scale");
+		file.close();
+		print("PASS: a file written by an independent script reads correctly");
+	}
+
+	class Bytes prelude(unsigned int version, unsigned long long tensorCount, unsigned long long metadataCount) {
+		Bytes file = Bytes();
+		file.appendU32LE(0x46554747u);
+		file.appendU32LE(version);
+		file.appendU64LE(tensorCount);
+		file.appendU64LE(metadataCount);
+		return file;
+	}
+
+	/* One float tensor "t" of `extent` elements at `offset`, then `dataByteCount` bytes of data. */
+	class Bytes oneTensor(unsigned long long extent, unsigned long long offset, int dataByteCount) {
+		Bytes file = GGUFCases.prelude(3u, 1ULL, 0ULL);
+		GGUFBuilder.appendString(file, "t");
+		file.appendU32LE(1u);
+		file.appendU64LE(extent);
+		file.appendU32LE(0u);
+		file.appendU64LE(offset);
+		GGUFBuilder.pad(file, 32);
+		file.appendBytes(Bytes.zeros(dataByteCount));
+		return file;
+	}
+
+	class void refuses(TestDir directory, string label, Bytes file, string reason) {
+		string path = directory.writeBytes(label + ".gguf", file);
+		string message = "";
+		try {
+			GGUFHeader.read(path);
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, reason, label);
+		Expect.startsWith(message, path, label);
+	}
+
+	class void malformed(TestDir directory) {
+		Bytes magic = GGUFCases.prelude(3u, 0ULL, 0ULL);
+		magic.set(0, 0x48);
+		GGUFCases.refuses(directory, "magic", magic, "not a GGUF file");
+		GGUFCases.refuses(directory, "short", Bytes.zeros(10), "not a GGUF file");
+		GGUFCases.refuses(directory, "none", Bytes(), "not a GGUF file");
+		GGUFCases.refuses(directory, "version1", GGUFCases.prelude(1u, 0ULL, 0ULL), "GGUF version 1 is not supported");
+		GGUFCases.refuses(directory, "bigEndian", GGUFCases.prelude(0x03000000u, 0ULL, 0ULL), "big-endian");
+		GGUFCases.refuses(directory, "tensorCount", GGUFCases.prelude(3u, 1099511627776ULL, 0ULL), "tensor count 1099511627776 cannot fit in the file");
+		GGUFBuilder whole = GGUFBuilder();
+		whole.addString("general.name", "truncated");
+		whole.addStrings("tokens", ["one", "two", "three"]);
+		Bytes complete = whole.build();
+		GGUFCases.refuses(directory, "truncated", complete.slice(0, 127), "string length 5 cannot fit in the file");
+		GGUFCases.refuses(directory, "cut", complete.slice(0, 120), "the GGUF header is truncated at byte 117");
+		Bytes unknownKind = GGUFCases.prelude(3u, 0ULL, 1ULL);
+		GGUFBuilder.appendString(unknownKind, "key");
+		unknownKind.appendU32LE(13u);
+		unknownKind.appendU64LE(0ULL);
+		GGUFCases.refuses(directory, "kind", unknownKind, "unknown GGUF metadata value type 13");
+		GGUFBuilder twice = GGUFBuilder();
+		twice.addUInt32("key", 1u);
+		twice.addUInt32("key", 2u);
+		GGUFCases.refuses(directory, "duplicateKey", twice.build(), "metadata key 'key' occurs twice");
+		GGUFBuilder alignment = GGUFBuilder(12);
+		GGUFCases.refuses(directory, "alignment", alignment.build(), "general.alignment 12 is not a positive multiple of 8");
+		GGUFCases.refuses(directory, "misaligned", GGUFCases.oneTensor(4ULL, 8ULL, 64), "offset 8 of GGUF tensor 't' is not a multiple of the alignment 32");
+		GGUFCases.refuses(directory, "outside", GGUFCases.oneTensor(1000ULL, 0ULL, 16), "GGUF tensor 't' lies outside the file");
+		GGUFCases.refuses(directory, "extent", GGUFCases.oneTensor(4294967296ULL, 0ULL, 16), "exceeds 2147483647");
+		GGUFBuilder duplicate = GGUFBuilder();
+		duplicate.addTensor("same", [1], GGML_TYPE_F32, Bytes.zeros(4));
+		duplicate.addTensor("same", [1], GGML_TYPE_F32, Bytes.zeros(4));
+		GGUFCases.refuses(directory, "duplicateTensor", duplicate.build(), "GGUF tensor 'same' occurs twice");
+		string message = "";
+		try {
+			GGUFHeader.read(directory.join("absent.gguf"));
+		} catch (string error) {
+			message = error;
+		}
+		Expect.contains(message, "no such GGUF file");
+		print("PASS: malformed files are refused with the reason");
+	}
+
+	class void layouts(TestDir directory) {
+		GGUFBuilder paged = GGUFBuilder(16384);
+		paged.addTensor("first", [4], GGML_TYPE_F32, GGUFCases.pattern(16, 7));
+		paged.addTensor("second", [32], GGML_TYPE_Q4_0, GGUFCases.pattern(18, 8));
+		string path = directory.writeBytes("paged.gguf", paged.build(true));
+		GGUFHeader header = GGUFHeader.read(path);
+		Expect.intEq(header.alignment(), 16384LL);
+		Expect.intEq(header.dataOffset(), 16384LL);
+		Expect.intEq(header.tensor("second").fileOffset(), 32768LL, "every tensor of a 16 KiB-aligned file is page-aligned");
+		Expect.intEq(header.fileByteCount(), 49152LL);
+		GGUFBuilder empty = GGUFBuilder();
+		empty.addString("general.name", "no tensors");
+		GGUFHeader none = GGUFHeader.read(directory.writeBytes("empty.gguf", empty.build()));
+		Expect.intEq(none.names().length, 0LL);
+		Expect.intEq(none.dataOffset(), none.fileByteCount());
+		Expect.intEq(GGUFHeader.typeByteCount(GGML_TYPE_F32, 10LL), 40LL);
+		Expect.intEq(GGUFHeader.typeByteCount(GGML_TYPE_F16, 10LL), 20LL);
+		Expect.intEq(GGUFHeader.typeByteCount(GGML_TYPE_BF16, 10LL), 20LL);
+		Expect.intEq(GGUFHeader.typeByteCount(GGML_TYPE_I8, 10LL), 10LL);
+		Expect.intEq(GGUFHeader.typeByteCount(GGML_TYPE_I32, 10LL), 40LL);
+		Expect.intEq(GGUFHeader.typeByteCount(GGML_TYPE_Q4_0, 64LL), 36LL);
+		Expect.intEq(GGUFHeader.typeByteCount(GGML_TYPE_Q4_0, 65LL), 54LL);
+		Expect.intEq(GGUFHeader.typeByteCount(GGML_TYPE_Q8_0, 64LL), 68LL);
+		Expect.intEq(GGUFHeader.typeByteCount(12, 256LL), -1LL);
+		Expect.strEq(GGUFHeader.typeName(GGML_TYPE_Q4_0), "Q4_0");
+		Expect.strEq(GGUFHeader.typeName(GGML_TYPE_BF16), "BF16");
+		Expect.strEq(GGUFHeader.typeName(12), "ggml type 12");
+		print("PASS: alignment, empty files and type sizes");
+	}
+}
+
+int main() {
+	TestDir directory = TestDir("btrc-ml-gguf-");
+	GGUFCases.built(directory);
+	GGUFCases.independent(directory);
+	GGUFCases.layouts(directory);
+	GGUFCases.malformed(directory);
+	return 0;
+}

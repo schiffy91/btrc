@@ -1,0 +1,4 @@
+PASS: a built file reads back with every metadata type and tensor record
+PASS: a file written by an independent script reads correctly
+PASS: alignment, empty files and type sizes
+PASS: malformed files are refused with the reason
