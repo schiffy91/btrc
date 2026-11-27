@@ -11,7 +11,7 @@ from pathlib import Path
 from . import GeneratedSourceError
 from .ast import AstCatalogGenerator, NativeAbiCatalogGenerator
 from .builtins import BuiltinCatalogGenerator
-from .hosted_abi import HostedAbiCatalogGenerator, HostedAbiManifest, TargetManifest
+from .hosted_abi import HostedAbiCatalogGenerator, HostedAbiManifest, HostedAbiPlatformSection, TargetManifest
 from .intrinsic_effects import IntrinsicEffectManifest
 from .runtime import RuntimeCatalogGenerator, RuntimeManifest
 from .stdlib_symbols import StdlibSymbolIndexGenerator
@@ -41,6 +41,7 @@ class CompilerCodegenCommand:
                 "verify-lexer",
                 "boundary-capture",
                 "boundary-check",
+                "fold-platform",
             ),
         )
         parser.add_argument("source", nargs="?")
@@ -59,9 +60,18 @@ class CompilerCodegenCommand:
             help="boundary-check: the tree's self-hosted compiler, already built by the reference compiler, "
             "to run instead of building BtrccMain again",
         )
+        parser.add_argument(
+            "--fragment",
+            type=Path,
+            action="append",
+            default=[],
+            help="fold-platform: a complete [[platform_targets]] row the hosted-platform extractor wrote (repeatable)",
+        )
         arguments = parser.parse_args(argv)
         if arguments.report is not None and arguments.operation != "boundary-check":
             parser.error(f"{arguments.operation} does not accept --report")
+        if arguments.fragment and arguments.operation != "fold-platform":
+            parser.error(f"{arguments.operation} does not accept --fragment")
         if arguments.selfhost_compiler is not None and (
             arguments.operation != "boundary-check" or arguments.candidate is not None
         ):
@@ -119,6 +129,9 @@ class CompilerCodegenCommand:
                 parser.error(f"{arguments.operation} does not accept boundary gate options")
             if arguments.source is not None:
                 parser.error(f"{arguments.operation} does not accept SOURCE")
+            if arguments.operation == "fold-platform":
+                self._fold_platform(arguments.fragment)
+                return 0
             sources = self._sources()
             if arguments.operation == "generate":
                 sources.publish(self._repository_root)
@@ -128,6 +141,23 @@ class CompilerCodegenCommand:
             sys.stderr.write(f"compiler-codegen: {error}\n")
             return 1
         return 0
+
+    def _fold_platform(self, fragments: list[Path]) -> None:
+        """Merge extractor fragments into the hosted spec and rewrite its availability section canonically.
+
+        docs/design/hosted-abi-families.md, "Landing an extraction". Run
+        ``generate`` afterwards: it validates the result and renders it.
+        """
+
+        spec = self._repository_root / "src/language/hosted_abi.toml"
+        try:
+            texts = tuple(path.read_text(encoding="utf-8") for path in (spec, *fragments))
+        except (OSError, UnicodeDecodeError) as error:
+            raise GeneratedSourceError(f"cannot read an availability table: {error}") from error
+        folded = HostedAbiPlatformSection(texts[0]).folded(texts[1:])
+        staged = spec.with_name(f".{spec.name}.partial")
+        staged.write_text(folded, encoding="utf-8")
+        staged.replace(spec)
 
     @staticmethod
     def _write_boundary_report(path: Path, manifest: BoundaryManifest, report: BoundaryCheckReport) -> None:

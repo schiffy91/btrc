@@ -135,20 +135,38 @@ class HostedAbiRepository {
 	/* The generated tables, target spec included. */
 	public GeneratedHostedAbiData tables() { return self.data; }
 
+	private void addPlatformNames(Map<string, bool> names, Map<string, bool> listed) {
+		for name in listed.keys() { names.put(name, true); }
+	}
+
 	/* Every [platform] name the row `label` does not declare, of any kind.
 	 * One identifier set serves all five kinds (platform-target-contract.md
 	 * §2.3), so a name is unavailable in every kind it has or in none; a label
-	 * without a table has none. Mirrors platform_unavailable_names. */
+	 * without a table has none. The generated tables are factored by family
+	 * (hosted-abi-families.md): a row's names are its own plus those of its
+	 * family, that family's parent, and so on to a family without one.
+	 * Mirrors platform_unavailable_names. */
 	public Map<string, bool> platformUnavailableNames(string label) {
 		if (self.platformUnavailable.has(label)) { return self.platformUnavailable.get(label); }
 		Map<string, bool> names = {};
-		GeneratedPlatformTargetRow? row = self.data.platformUnavailable(label);
+		GeneratedPlatformTargetRow? row = self.data.platformTarget(label);
 		if (row != null) {
-			for name in row.functions.keys() { names.put(name, true); }
-			for name in row.macros.keys() { names.put(name, true); }
-			for name in row.objects.keys() { names.put(name, true); }
-			for name in row.types.keys() { names.put(name, true); }
-			for name in row.typedefs.keys() { names.put(name, true); }
+			self.addPlatformNames(names, row.functions);
+			self.addPlatformNames(names, row.macros);
+			self.addPlatformNames(names, row.objects);
+			self.addPlatformNames(names, row.types);
+			self.addPlatformNames(names, row.typedefs);
+			string family = row.family;
+			while (family != "") {
+				GeneratedPlatformFamilyRow? shared = self.data.platformFamily(family);
+				if (shared == null) { throw "generated hosted ABI names unknown platform family '" + family + "'"; }
+				self.addPlatformNames(names, shared.functions);
+				self.addPlatformNames(names, shared.macros);
+				self.addPlatformNames(names, shared.objects);
+				self.addPlatformNames(names, shared.types);
+				self.addPlatformNames(names, shared.typedefs);
+				family = shared.parent;
+			}
 		}
 		self.platformUnavailable.put(label, names);
 		return names;

@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 import tomllib
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Any
@@ -150,15 +150,43 @@ class HostedAbiPlatformSets:
 
 
 @dataclass(frozen=True, slots=True)
+class HostedAbiPlatformFamilySpec:
+    """The ``[platform]`` names every member of one family lacks, beyond what its parent lists.
+
+    Schema 5's ``[[platform_families]]`` (hosted-abi-families.md): a factoring
+    device only. Nothing selects on a family; a target's names are its own
+    lists plus those of every family on its chain.
+    """
+
+    family: str
+    parent: str | None
+    functions: tuple[str, ...]
+    macros: tuple[str, ...]
+    objects: tuple[str, ...]
+    types: tuple[str, ...]
+    typedefs: tuple[str, ...]
+
+    def canonical(self) -> dict[str, object]:
+        return {
+            "family": self.family,
+            "parent": self.parent,
+            **{f"unavailable_{kind}": list(getattr(self, kind)) for kind in HostedAbiPlatformTargetSpec.KINDS},
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class HostedAbiPlatformTargetSpec:
     """The ``[platform]`` names one target row's C compile does not declare, kind by kind.
 
-    Schema 3's ``[[platform_targets]]`` (platform-target-contract.md §2.2):
-    each list is a sorted subset of the matching ``[platform]`` list, and
-    ``source`` says where the row was extracted.
+    ``[[platform_targets]]`` (platform-target-contract.md §2.2): each list is a
+    sorted subset of the matching ``[platform]`` list, and ``source`` says where
+    the row was extracted. Since schema 5 the lists hold only what the row's
+    ``family`` chain does not already list; a row with no family lists
+    everything itself, as ``HostedAbiPlatformTree.expanded`` returns it.
     """
 
     target: str
+    family: str | None
     functions: tuple[str, ...]
     macros: tuple[str, ...]
     objects: tuple[str, ...]
@@ -171,9 +199,179 @@ class HostedAbiPlatformTargetSpec:
     def canonical(self) -> dict[str, object]:
         return {
             "target": self.target,
+            "family": self.family,
             **{f"unavailable_{kind}": list(getattr(self, kind)) for kind in self.KINDS},
             "source": self.source,
         }
+
+
+class HostedAbiPlatformTree:
+    """The family layer of the availability tables: expansion and canonical factoring.
+
+    hosted-abi-families.md. Constructing one checks that the tables form a
+    forest: unique names, known ``parent`` and ``family`` references, no cycle.
+    """
+
+    def __init__(
+        self,
+        families: tuple[HostedAbiPlatformFamilySpec, ...],
+        targets: tuple[HostedAbiPlatformTargetSpec, ...],
+    ) -> None:
+        self._families: dict[str, HostedAbiPlatformFamilySpec] = {}
+        for family in families:
+            if family.family in self._families:
+                raise HostedAbiManifestError(f"platform_families lists family {family.family!r} more than once")
+            self._families[family.family] = family
+        self._targets: dict[str, HostedAbiPlatformTargetSpec] = {}
+        for target in targets:
+            if target.target in self._targets:
+                raise HostedAbiManifestError(f"platform_targets lists target {target.target!r} more than once")
+            self._targets[target.target] = target
+        for family in families:
+            if family.parent is not None and family.parent not in self._families:
+                raise HostedAbiManifestError(
+                    f"platform_families[{family.family!r}].parent names unknown family {family.parent!r}"
+                )
+        for family in families:
+            seen = {family.family}
+            parent = family.parent
+            while parent is not None:
+                if parent in seen:
+                    raise HostedAbiManifestError(f"platform_families[{parent!r}] is its own ancestor")
+                seen.add(parent)
+                parent = self._families[parent].parent
+        for target in targets:
+            if target.family is not None and target.family not in self._families:
+                raise HostedAbiManifestError(
+                    f"platform_targets[{target.target!r}].family names unknown family {target.family!r}"
+                )
+
+    @property
+    def families(self) -> tuple[HostedAbiPlatformFamilySpec, ...]:
+        return tuple(self._families.values())
+
+    @property
+    def targets(self) -> tuple[HostedAbiPlatformTargetSpec, ...]:
+        return tuple(self._targets.values())
+
+    def chain(self, family: str | None) -> tuple[HostedAbiPlatformFamilySpec, ...]:
+        """The families a row inherits from, nearest first."""
+
+        rows = []
+        while family is not None:
+            row = self._families[family]
+            rows.append(row)
+            family = row.parent
+        return tuple(rows)
+
+    def expanded(self) -> tuple[HostedAbiPlatformTargetSpec, ...]:
+        """Every target as a complete row with no family: the expansion rule."""
+
+        rows = []
+        for target in self._targets.values():
+            chain = self.chain(target.family)
+            lists = {
+                kind: tuple(
+                    sorted({*getattr(target, kind), *(name for family in chain for name in getattr(family, kind))})
+                )
+                for kind in HostedAbiPlatformTargetSpec.KINDS
+            }
+            rows.append(replace(target, family=None, **lists))
+        return tuple(rows)
+
+    def factored(self) -> HostedAbiPlatformTree:
+        """The same tree and meaning with canonical lists."""
+
+        return self.refactored(self.expanded())
+
+    def refactored(self, complete: tuple[HostedAbiPlatformTargetSpec, ...]) -> HostedAbiPlatformTree:
+        """This forest's shape around ``complete`` rows, each listing everything itself, in canonical form.
+
+        A row keeps the family this tree gives its label, and a label this tree
+        lacks has none. A family lists what every target under it lacks and its
+        parent does not already list; a target lists what remains.
+        """
+
+        placed = tuple(
+            replace(row, family=self._targets[row.target].family if row.target in self._targets else None)
+            for row in complete
+        )
+        shape = HostedAbiPlatformTree(self.families, placed)
+        by_label = {row.target: row for row in placed}
+        members: dict[str, list[str]] = {name: [] for name in self._families}
+        for row in placed:
+            for family in shape.chain(row.family):
+                members[family.family].append(row.target)
+        common: dict[str, dict[str, frozenset[str]]] = {}
+        for name, labels in members.items():
+            if not labels:
+                raise HostedAbiManifestError(f"platform_families[{name!r}] groups no target")
+            common[name] = {
+                kind: frozenset.intersection(*(frozenset(getattr(by_label[label], kind)) for label in labels))
+                for kind in HostedAbiPlatformTargetSpec.KINDS
+            }
+
+        def inherited(family: str | None, kind: str) -> frozenset[str]:
+            return common[family][kind] if family is not None else frozenset()
+
+        families = tuple(
+            replace(
+                row,
+                **{
+                    kind: tuple(sorted(common[row.family][kind] - inherited(row.parent, kind)))
+                    for kind in HostedAbiPlatformTargetSpec.KINDS
+                },
+            )
+            for row in self._families.values()
+        )
+        targets = tuple(
+            replace(
+                row,
+                **{
+                    kind: tuple(sorted(frozenset(getattr(row, kind)) - inherited(row.family, kind)))
+                    for kind in HostedAbiPlatformTargetSpec.KINDS
+                },
+            )
+            for row in placed
+        )
+        return HostedAbiPlatformTree(families, targets)
+
+    def validate_canonical(self) -> None:
+        """Refuse a second spelling of the same tree and meaning (hosted-abi-families.md rules 6, 11, 12)."""
+
+        children: dict[str, list[HostedAbiPlatformFamilySpec | HostedAbiPlatformTargetSpec]] = {
+            name: [] for name in self._families
+        }
+        rows: list[tuple[str, HostedAbiPlatformFamilySpec | HostedAbiPlatformTargetSpec, str | None]] = []
+        for family in self._families.values():
+            rows.append((f"platform_families[{family.family!r}]", family, family.parent))
+            if family.parent is not None:
+                children[family.parent].append(family)
+        for target in self._targets.values():
+            rows.append((f"platform_targets[{target.target!r}]", target, target.family))
+            if target.family is not None:
+                children[target.family].append(target)
+        for name, grouped in children.items():
+            if len(grouped) < 2:
+                raise HostedAbiManifestError(f"platform_families[{name!r}] groups fewer than two rows")
+            if not any(getattr(self._families[name], kind) for kind in HostedAbiPlatformTargetSpec.KINDS):
+                raise HostedAbiManifestError(f"platform_families[{name!r}] lists no name")
+        for context, row, above in rows:
+            for ancestor in self.chain(above):
+                for kind in HostedAbiPlatformTargetSpec.KINDS:
+                    repeated = sorted(set(getattr(row, kind)) & set(getattr(ancestor, kind)))
+                    if repeated:
+                        raise HostedAbiManifestError(
+                            f"{context}.unavailable_{kind} repeats names family {ancestor.family!r} lists: "
+                            f"{repeated[:5]!r}"
+                        )
+        for name, grouped in children.items():
+            for kind in HostedAbiPlatformTargetSpec.KINDS:
+                shared = sorted(set.intersection(*(set(getattr(row, kind)) for row in grouped)))
+                if shared:
+                    raise HostedAbiManifestError(
+                        f"platform_families[{name!r}].unavailable_{kind} omits names every member lists: {shared[:5]!r}"
+                    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,17 +410,21 @@ class HostedAbiManifest:
     names: HostedAbiNameSets
     platform: HostedAbiPlatformSets
     functions: tuple[HostedAbiFunctionSpec, ...]
+    platform_families: tuple[HostedAbiPlatformFamilySpec, ...]
     platform_targets: tuple[HostedAbiPlatformTargetSpec, ...]
 
-    SCHEMA_VERSION = 4
+    SCHEMA_VERSION = 5
     # btrc's own namespace: the runtime is ported to every row, never filtered.
     RUNTIME_PREFIXES = ("btrc_", "Btrc", "BTRC_", "__btrc_")
     _ROOT_KEYS = frozenset(
         {"schema_version", "provenance", "limits", "names", "platform", "functions", "platform_targets"}
     )
-    _PLATFORM_TARGET_KEYS = frozenset(
-        {"target", "source", *(f"unavailable_{kind}" for kind in HostedAbiPlatformTargetSpec.KINDS)}
-    )
+    _PLATFORM_LIST_KEYS = frozenset(f"unavailable_{kind}" for kind in HostedAbiPlatformTargetSpec.KINDS)
+    _PLATFORM_FAMILY_REQUIRED_KEYS = _PLATFORM_LIST_KEYS | frozenset({"family"})
+    _PLATFORM_FAMILY_KEYS = _PLATFORM_FAMILY_REQUIRED_KEYS | frozenset({"parent"})
+    _PLATFORM_TARGET_REQUIRED_KEYS = _PLATFORM_LIST_KEYS | frozenset({"target", "source"})
+    _PLATFORM_TARGET_KEYS = _PLATFORM_TARGET_REQUIRED_KEYS | frozenset({"family"})
+    _FAMILY_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z")
     _PROVENANCE_KEYS = frozenset({"stdlib_source_marker", "user_source_marker"})
     _LIMIT_KEYS = frozenset({"generic_argument_nesting"})
     _NAME_KEYS = frozenset(
@@ -241,20 +443,24 @@ class HostedAbiManifest:
         }
     )
     _PLATFORM_KEYS = frozenset({"functions", "macros", "objects", "types", "typedefs"})
-    _FUNCTION_REQUIRED_KEYS = frozenset(
+    _FUNCTION_REQUIRED_KEYS = frozenset({"name", "origin", "result", "parameters"})
+    # What an omitted key means. A record never spells one of these values, and
+    # return_effect has its default only for a scalar result (hosted-abi-families.md).
+    _FUNCTION_DEFAULTS = MappingProxyType(
         {
-            "name",
-            "origin",
-            "result",
-            "parameters_known",
-            "parameters",
-            "variadic",
-            "return_effect",
-            "raw_lifetime",
+            "parameters_known": True,
+            "variadic": False,
+            "return_effect": "value",
+            "raw_lifetime": False,
+            "realtime_effect": "unknown",
         }
     )
     _FUNCTION_OPTIONAL_KEYS = frozenset(
         {
+            "parameters_known",
+            "variadic",
+            "return_effect",
+            "raw_lifetime",
             "semantic_result",
             "return_alias_parameter",
             "return_alias_null_effect",
@@ -304,7 +510,9 @@ class HostedAbiManifest:
         except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
             raise HostedAbiManifestError(f"cannot read hosted ABI manifest {manifest_path}: {error}") from error
 
-        cls._FIELDS.require_keys(document, cls._ROOT_KEYS, "hosted ABI manifest")
+        cls._FIELDS.require_keys(
+            document, cls._ROOT_KEYS | {"platform_families"}, "hosted ABI manifest", required=cls._ROOT_KEYS
+        )
         schema_version = cls._FIELDS.integer(document, "schema_version", "hosted ABI manifest")
         if schema_version != cls.SCHEMA_VERSION:
             raise HostedAbiManifestError(f"unsupported hosted ABI schema version: {schema_version}")
@@ -352,12 +560,7 @@ class HostedAbiManifest:
         if not isinstance(raw_functions, list) or not raw_functions:
             raise HostedAbiManifestError("functions must be a non-empty array of tables")
         functions = tuple(cls._function(raw_function, index) for index, raw_function in enumerate(raw_functions))
-        raw_platform_targets = document.get("platform_targets")
-        if not isinstance(raw_platform_targets, list) or not raw_platform_targets:
-            raise HostedAbiManifestError("platform_targets must be a non-empty array of tables")
-        platform_targets = tuple(
-            cls._platform_target(raw_target, index) for index, raw_target in enumerate(raw_platform_targets)
-        )
+        platform_families, platform_targets = cls.platform_tables(document)
         manifest = cls(
             schema_version=schema_version,
             provenance=provenance,
@@ -365,6 +568,7 @@ class HostedAbiManifest:
             names=names,
             platform=platform,
             functions=functions,
+            platform_families=platform_families,
             platform_targets=platform_targets,
         )
         manifest._validate(runtime)
@@ -379,25 +583,71 @@ class HostedAbiManifest:
             "names": self.names.canonical(),
             "platform": self.platform.canonical(),
             "functions": [function.canonical() for function in self.functions],
+            "platform_families": [family.canonical() for family in self.platform_families],
             "platform_targets": [target.canonical() for target in self.platform_targets],
         }
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
+
+    def platform_tree(self) -> HostedAbiPlatformTree:
+        """The availability tables as a family forest, for expansion and factoring."""
+
+        return HostedAbiPlatformTree(self.platform_families, self.platform_targets)
+
+    @classmethod
+    def platform_tables(
+        cls, document: dict[str, Any]
+    ) -> tuple[tuple[HostedAbiPlatformFamilySpec, ...], tuple[HostedAbiPlatformTargetSpec, ...]]:
+        """The ``[[platform_families]]`` and ``[[platform_targets]]`` rows of one parsed document."""
+
+        raw_families = document.get("platform_families", ())
+        if "platform_families" in document and (not isinstance(raw_families, list) or not raw_families):
+            raise HostedAbiManifestError("platform_families must be a non-empty array of tables")
+        raw_targets = document.get("platform_targets")
+        if not isinstance(raw_targets, list) or not raw_targets:
+            raise HostedAbiManifestError("platform_targets must be a non-empty array of tables")
+        return (
+            tuple(cls._platform_family(raw_family, index) for index, raw_family in enumerate(raw_families)),
+            tuple(cls._platform_target(raw_target, index) for index, raw_target in enumerate(raw_targets)),
+        )
+
+    @classmethod
+    def _platform_family(cls, value: Any, index: int) -> HostedAbiPlatformFamilySpec:
+        context = f"platform_families[{index}]"
+        if not isinstance(value, dict):
+            raise HostedAbiManifestError(f"{context} must be a table")
+        cls._FIELDS.require_keys(value, cls._PLATFORM_FAMILY_KEYS, context, required=cls._PLATFORM_FAMILY_REQUIRED_KEYS)
+        return HostedAbiPlatformFamilySpec(
+            family=cls._family_name(value, "family", context),
+            parent=cls._family_name(value, "parent", context) if "parent" in value else None,
+            **{
+                kind: cls._name_tuple(value, f"unavailable_{kind}", context)
+                for kind in HostedAbiPlatformTargetSpec.KINDS
+            },
+        )
 
     @classmethod
     def _platform_target(cls, value: Any, index: int) -> HostedAbiPlatformTargetSpec:
         context = f"platform_targets[{index}]"
         if not isinstance(value, dict):
             raise HostedAbiManifestError(f"{context} must be a table")
-        cls._FIELDS.require_keys(value, cls._PLATFORM_TARGET_KEYS, context)
+        cls._FIELDS.require_keys(value, cls._PLATFORM_TARGET_KEYS, context, required=cls._PLATFORM_TARGET_REQUIRED_KEYS)
         return HostedAbiPlatformTargetSpec(
             target=cls._FIELDS.string(value, "target", context),
+            family=cls._family_name(value, "family", context) if "family" in value else None,
             source=cls._FIELDS.string(value, "source", context),
             **{
                 kind: cls._name_tuple(value, f"unavailable_{kind}", context)
                 for kind in HostedAbiPlatformTargetSpec.KINDS
             },
         )
+
+    @classmethod
+    def _family_name(cls, table: dict[str, Any], key: str, context: str) -> str:
+        value = cls._FIELDS.string(table, key, context)
+        if not cls._FAMILY_NAME.fullmatch(value):
+            raise HostedAbiManifestError(f"{context}.{key} is not a family name: {value!r}")
+        return value
 
     @classmethod
     def _function(cls, value: Any, index: int) -> HostedAbiFunctionSpec:
@@ -417,28 +667,47 @@ class HostedAbiManifest:
             cls._parameter(parameter, parameter_index, context)
             for parameter_index, parameter in enumerate(raw_parameters)
         )
+        result = cls._type_shape(value.get("result"), f"{context}.result")
+        if result.pointer_depth == 0:
+            return_effect = cls._defaulted(value, "return_effect", context, cls._FIELDS.string)
+        elif "return_effect" in value:
+            return_effect = cls._FIELDS.string(value, "return_effect", context)
+        else:
+            raise HostedAbiManifestError(f"{context} has a pointer result and must spell return_effect")
         return HostedAbiFunctionSpec(
             name=cls._identifier(value, "name", context),
             origin=cls._identifier(value, "origin", context),
-            result=cls._type_shape(value.get("result"), f"{context}.result"),
-            parameters_known=cls._FIELDS.boolean(value, "parameters_known", context),
+            result=result,
+            parameters_known=cls._defaulted(value, "parameters_known", context, cls._FIELDS.boolean),
             parameters=parameters,
-            variadic=cls._FIELDS.boolean(value, "variadic", context),
+            variadic=cls._defaulted(value, "variadic", context, cls._FIELDS.boolean),
             semantic_result=(
                 cls._type_shape(value["semantic_result"], f"{context}.semantic_result")
                 if "semantic_result" in value
                 else None
             ),
-            return_effect=cls._FIELDS.string(value, "return_effect", context),
+            return_effect=return_effect,
             return_alias_parameter=cls._optional_integer(value, "return_alias_parameter", context),
             return_alias_null_effect=cls._optional_string(value, "return_alias_null_effect", context),
-            raw_lifetime=cls._FIELDS.boolean(value, "raw_lifetime", context),
+            raw_lifetime=cls._defaulted(value, "raw_lifetime", context, cls._FIELDS.boolean),
             return_deallocator=cls._optional_string(value, "return_deallocator", context),
             return_alias_shape=cls._optional_string(value, "return_alias_shape", context),
             consume_deallocator=cls._optional_string(value, "consume_deallocator", context),
             return_alias_null_deallocator=cls._optional_string(value, "return_alias_null_deallocator", context),
-            realtime_effect=(cls._optional_string(value, "realtime_effect", context) or "unknown"),
+            realtime_effect=cls._defaulted(value, "realtime_effect", context, cls._FIELDS.string),
         )
+
+    @classmethod
+    def _defaulted(cls, table: dict[str, Any], key: str, context: str, read: Any) -> Any:
+        """One optional function key: its default when omitted, and never a spelled default."""
+
+        default = cls._FUNCTION_DEFAULTS[key]
+        if key not in table:
+            return default
+        value = read(table, key, context)
+        if value == default:
+            raise HostedAbiManifestError(f"{context}.{key} repeats its default; omit it")
+        return value
 
     @classmethod
     def _parameter(cls, value: Any, index: int, function_context: str) -> HostedAbiParameterSpec:
@@ -559,23 +828,30 @@ class HostedAbiManifest:
                 )
 
     def _validate_platform_targets(self, runtime_names: set[str]) -> None:
-        """Each row lists only ``[platform]`` names, never ISO C or btrc's own runtime.
+        """Each table lists only ``[platform]`` names, never ISO C or btrc's own runtime.
 
         A name in ``[names]`` but not in ``[platform]`` (ISO C, runtime and
         native names) is available everywhere, so the subset rule refuses it.
-        ``TargetManifest`` checks that the rows are exactly its labels.
+        ``TargetManifest`` checks that the target rows are exactly its labels.
+        The family tables obey the same list rules, form a forest, and are
+        factored canonically (hosted-abi-families.md).
         """
 
+        tree = self.platform_tree()
         labels = [target.target for target in self.platform_targets]
-        if len(labels) != len(set(labels)):
-            duplicate = next(label for label in labels if labels.count(label) > 1)
-            raise HostedAbiManifestError(f"platform_targets lists target {duplicate!r} more than once")
         if labels != sorted(labels):
             raise HostedAbiManifestError("platform_targets must be listed in target order")
-        for target in self.platform_targets:
-            context = f"platform_targets[{target.target!r}]"
+        names = [family.family for family in self.platform_families]
+        if names != sorted(names):
+            raise HostedAbiManifestError("platform_families must be listed in family order")
+        for name in names:
+            if name in labels:
+                raise HostedAbiManifestError(f"platform_families[{name!r}] has the name of a target")
+        tables = [(f"platform_families[{family.family!r}]", family) for family in self.platform_families]
+        tables += [(f"platform_targets[{target.target!r}]", target) for target in self.platform_targets]
+        for context, table in tables:
             for kind in HostedAbiPlatformTargetSpec.KINDS:
-                listed = getattr(target, kind)
+                listed = getattr(table, kind)
                 outside = sorted(set(listed) - set(getattr(self.platform, kind)))
                 if outside:
                     raise HostedAbiManifestError(
@@ -592,6 +868,7 @@ class HostedAbiManifest:
                         f"{context}.unavailable_{kind} lists btrc runtime names, which are ported, not filtered: "
                         f"{runtime[:5]!r}"
                     )
+        tree.validate_canonical()
 
     @classmethod
     def _validate_function(cls, function: HostedAbiFunctionSpec) -> None:
@@ -710,6 +987,139 @@ class HostedAbiManifest:
     def _unique(values: tuple[str, ...], context: str) -> None:
         if len(values) != len(set(values)):
             raise HostedAbiManifestError(f"{context} must not contain duplicates")
+
+
+class HostedAbiPlatformSection:
+    """The availability section of the hosted spec's text, and its canonical rewrite.
+
+    hosted-abi-families.md, "Landing an extraction". The section runs from its
+    header comment to the end of the file and holds every
+    ``[[platform_families]]`` and ``[[platform_targets]]`` table. ``folded``
+    expands the rows along their families, replaces the rows that extractor
+    fragments name, and returns the spec with the section factored canonically.
+    The text before the section is returned as it is, and each table keeps the
+    comment lines directly above it.
+    """
+
+    HEADER = (
+        "# Per-target availability (schema 5, docs/design/hosted-abi-families.md). The C compile of a",
+        "# target row does not declare the [platform] names the row lists, kind by kind, nor the names",
+        "# its family chain lists: its family, that family's parent, and so on. A family lists what every",
+        "# member lacks, so no list repeats a name an ancestor lists. Rows are extracted by",
+        "# src/runtime/link_plan/hosted_platform.py and merged by",
+        "# `python3 -m src.compiler.codegen.main fold-platform`; the comments above a table are its notes.",
+    )
+    _ARRAYS = MappingProxyType(
+        {"[[platform_families]]": "platform_families", "[[platform_targets]]": "platform_targets"}
+    )
+    _LIST_KEYS = tuple(f"unavailable_{kind}" for kind in HostedAbiPlatformTargetSpec.KINDS)
+
+    def __init__(self, text: str) -> None:
+        lines = text.split("\n")
+        first = next((index for index, line in enumerate(lines) if line in self._ARRAYS), None)
+        if first is None:
+            raise HostedAbiManifestError("hosted ABI manifest has no availability tables")
+        start = first
+        while start > 0 and (lines[start - 1].startswith("#") or not lines[start - 1].strip()):
+            start -= 1
+        self._prefix = "\n".join(lines[:start])
+        document = self._parse("\n".join(lines[start:]), "the availability section")
+        # A family being added by hand needs only its name; folding computes its lists.
+        for family in document.get("platform_families", ()):
+            if isinstance(family, dict):
+                for key in self._LIST_KEYS:
+                    family.setdefault(key, [])
+        families, targets = HostedAbiManifest.platform_tables(document)
+        self._tree = HostedAbiPlatformTree(families, targets)
+        names = {
+            "platform_families": [family.family for family in families],
+            "platform_targets": [target.target for target in targets],
+        }
+        self._notes = {
+            (array, names[array][index]): notes for (array, index), notes in self._table_notes(lines[start:]).items()
+        }
+
+    def folded(self, fragments: tuple[str, ...] = ()) -> str:
+        """The spec text with ``fragments``' complete rows merged in and the section canonical."""
+
+        complete = {row.target: row for row in self._tree.expanded()}
+        notes = dict(self._notes)
+        for fragment in fragments:
+            document = self._parse(fragment, "an availability fragment")
+            if "platform_families" in document:
+                raise HostedAbiManifestError("an availability fragment holds only platform_targets tables")
+            _, rows = HostedAbiManifest.platform_tables(document)
+            fragment_notes = self._table_notes(fragment.split("\n"))
+            for index, row in enumerate(rows):
+                if row.family is not None:
+                    raise HostedAbiManifestError(
+                        f"an availability fragment row lists everything itself and names no family: {row.target!r}"
+                    )
+                complete[row.target] = row
+                notes["platform_targets", row.target] = fragment_notes.get(("platform_targets", index), ())
+        folded = self._tree.refactored(tuple(complete[label] for label in sorted(complete)))
+        return f"{self._prefix}\n\n{self._render(folded, notes)}"
+
+    @classmethod
+    def _parse(cls, text: str, what: str) -> dict[str, Any]:
+        try:
+            document = tomllib.loads(text)
+        except tomllib.TOMLDecodeError as error:
+            raise HostedAbiManifestError(f"cannot read {what}: {error}") from error
+        other = sorted(set(document) - set(cls._ARRAYS.values()))
+        if other:
+            raise HostedAbiManifestError(
+                f"{what} holds more than platform_families and platform_targets tables: {other!r}"
+            )
+        return document
+
+    @classmethod
+    def _table_notes(cls, lines: list[str]) -> dict[tuple[str, int], tuple[str, ...]]:
+        """The comment lines directly above each table, keyed by array and position in it."""
+
+        notes: dict[tuple[str, int], tuple[str, ...]] = {}
+        counts = dict.fromkeys(cls._ARRAYS.values(), 0)
+        for index, line in enumerate(lines):
+            array = cls._ARRAYS.get(line)
+            if array is None:
+                continue
+            above = index
+            while above > 0 and lines[above - 1].startswith("#"):
+                above -= 1
+            notes[array, counts[array]] = tuple(note for note in lines[above:index] if note not in cls.HEADER)
+            counts[array] += 1
+        return notes
+
+    @classmethod
+    def _render(cls, tree: HostedAbiPlatformTree, notes: dict[tuple[str, str], tuple[str, ...]]) -> str:
+        lines = list(cls.HEADER)
+        for family in sorted(tree.families, key=lambda row: row.family):
+            lines += ["", *notes.get(("platform_families", family.family), ())]
+            lines += ["[[platform_families]]", f"family = {json.dumps(family.family)}"]
+            if family.parent is not None:
+                lines.append(f"parent = {json.dumps(family.parent)}")
+            lines += cls._render_lists(family)
+        for target in sorted(tree.targets, key=lambda row: row.target):
+            lines += ["", *notes.get(("platform_targets", target.target), ())]
+            lines += ["[[platform_targets]]", f"target = {json.dumps(target.target)}"]
+            if target.family is not None:
+                lines.append(f"family = {json.dumps(target.family)}")
+            lines += cls._render_lists(target)
+            lines.append(f"source = {json.dumps(target.source)}")
+        return "\n".join(lines) + "\n"
+
+    @staticmethod
+    def _render_lists(table: HostedAbiPlatformFamilySpec | HostedAbiPlatformTargetSpec) -> list[str]:
+        lines = []
+        for kind in HostedAbiPlatformTargetSpec.KINDS:
+            names = getattr(table, kind)
+            if not names:
+                lines.append(f"unavailable_{kind} = []")
+                continue
+            lines.append(f"unavailable_{kind} = [")
+            lines += [f'  "{name}",' for name in names]
+            lines.append("]")
+        return lines
 
 
 @dataclass(frozen=True, slots=True)
@@ -1421,25 +1831,22 @@ class HostedAbiCatalogGenerator:
             "    origin: str",
             "    result: GeneratedAbiTypeRow",
             "    parameters: tuple[GeneratedHostedParameterRow, ...] | None",
-            "    variadic: bool",
-            "    semantic_result: GeneratedAbiTypeRow | None",
-            "    return_effect: str",
-            "    return_alias_parameter: int | None",
-            "    return_alias_null_effect: str | None",
-            "    raw_lifetime: bool",
-            "    return_deallocator: str | None",
-            "    return_alias_shape: str | None",
-            "    consume_deallocator: str | None",
-            "    return_alias_null_deallocator: str | None",
-            "    realtime_effect: str",
+            *(f"    {name}: {kind} = {default!r}" for name, kind, default in self._FUNCTION_ROW_DEFAULTS),
             "",
             "",
             "class GeneratedTargetRow(NamedTuple):",
             *(f"    {field.name}: {field.type}" for field in fields(TargetRowSpec)),
             "",
             "",
+            "class GeneratedPlatformFamilyRow(NamedTuple):",
+            "    family: str",
+            "    parent: str | None",
+            *(f"    {kind}: frozenset[str]" for kind in HostedAbiPlatformTargetSpec.KINDS),
+            "",
+            "",
             "class GeneratedPlatformTargetRow(NamedTuple):",
             "    target: str",
+            "    family: str | None",
             *(f"    {kind}: frozenset[str]" for kind in HostedAbiPlatformTargetSpec.KINDS),
             "    source: str",
             "",
@@ -1542,27 +1949,61 @@ class HostedAbiCatalogGenerator:
         return lines
 
     def _python_platform_targets(self) -> list[str]:
-        """``HOSTED_PLATFORM_UNAVAILABLE``: each row's unavailable ``[platform]`` names, keyed by label."""
+        """``HOSTED_PLATFORM_FAMILIES`` and ``HOSTED_PLATFORM_TARGETS``, as the spec factors them.
+
+        A row's sets hold its own names only; ``HostedAbiRepository`` adds the
+        family chain's (hosted-abi-families.md).
+        """
 
         lines = [
-            "HOSTED_PLATFORM_UNAVAILABLE: MappingProxyType[str, GeneratedPlatformTargetRow] = MappingProxyType(",
+            "HOSTED_PLATFORM_FAMILIES: MappingProxyType[str, GeneratedPlatformFamilyRow] = MappingProxyType(",
             "    {",
         ]
+        for family in self._manifest.platform_families:
+            lines.extend(
+                [
+                    f"        {family.family!r}: GeneratedPlatformFamilyRow(",
+                    f"            family={family.family!r},",
+                    f"            parent={family.parent!r},",
+                    *self._python_platform_kinds(family),
+                    "        ),",
+                ]
+            )
+        lines.extend(
+            [
+                "    }",
+                ")",
+                "",
+                "HOSTED_PLATFORM_TARGETS: MappingProxyType[str, GeneratedPlatformTargetRow] = MappingProxyType(",
+                "    {",
+            ]
+        )
         for target in self._manifest.platform_targets:
             lines.extend(
-                [f"        {target.target!r}: GeneratedPlatformTargetRow(", f"            target={target.target!r},"]
+                [
+                    f"        {target.target!r}: GeneratedPlatformTargetRow(",
+                    f"            target={target.target!r},",
+                    f"            family={target.family!r},",
+                    *self._python_platform_kinds(target),
+                    f"            source={target.source!r},",
+                    "        ),",
+                ]
             )
-            for kind in HostedAbiPlatformTargetSpec.KINDS:
-                values = getattr(target, kind)
-                if not values:
-                    lines.append(f"            {kind}=frozenset(),")
-                    continue
-                lines.append(f"            {kind}=frozenset(")
-                lines.append("                {")
-                lines.extend(f"                    {value!r}," for value in values)
-                lines.extend(["                }", "            ),"])
-            lines.extend([f"            source={target.source!r},", "        ),"])
         lines.extend(["    }", ")", ""])
+        return lines
+
+    @staticmethod
+    def _python_platform_kinds(table: HostedAbiPlatformFamilySpec | HostedAbiPlatformTargetSpec) -> list[str]:
+        lines = []
+        for kind in HostedAbiPlatformTargetSpec.KINDS:
+            values = getattr(table, kind)
+            if not values:
+                lines.append(f"            {kind}=frozenset(),")
+                continue
+            lines.append(f"            {kind}=frozenset(")
+            lines.append("                {")
+            lines.extend(f"                    {value!r}," for value in values)
+            lines.extend(["                }", "            ),"])
         return lines
 
     @staticmethod
@@ -1570,8 +2011,23 @@ class HostedAbiCatalogGenerator:
         trailing = "," if len(values) == 1 else ""
         return f"({', '.join(repr(value) for value in values)}{trailing})"
 
+    # The row fields after ``parameters`` with the value a row does not spell
+    # (hosted-abi-families.md). Both renderings declare these defaults.
+    _FUNCTION_ROW_DEFAULTS = (
+        ("variadic", "bool", False),
+        ("semantic_result", "GeneratedAbiTypeRow | None", None),
+        ("return_effect", "str", "value"),
+        ("return_alias_parameter", "int | None", None),
+        ("return_alias_null_effect", "str | None", None),
+        ("raw_lifetime", "bool", False),
+        ("return_deallocator", "str | None", None),
+        ("return_alias_shape", "str | None", None),
+        ("consume_deallocator", "str | None", None),
+        ("return_alias_null_deallocator", "str | None", None),
+        ("realtime_effect", "str", "unknown"),
+    )
+
     def _python_function(self, function: HostedAbiFunctionSpec) -> list[str]:
-        semantic = self._python_type(function.semantic_result) if function.semantic_result is not None else "None"
         parameters = "None"
         if function.parameters_known:
             if not function.parameters:
@@ -1584,25 +2040,21 @@ class HostedAbiCatalogGenerator:
                     for parameter in function.parameters
                 )
                 parameters = f"({parameter_rows},)"
-        return [
+        lines = [
             "    GeneratedHostedFunctionRow(",
             f"        name={function.name!r},",
             f"        origin={function.origin!r},",
             f"        result={self._python_type(function.result)},",
             f"        parameters={parameters},",
-            f"        variadic={function.variadic!r},",
-            f"        semantic_result={semantic},",
-            f"        return_effect={function.return_effect!r},",
-            f"        return_alias_parameter={function.return_alias_parameter!r},",
-            f"        return_alias_null_effect={function.return_alias_null_effect!r},",
-            f"        raw_lifetime={function.raw_lifetime!r},",
-            f"        return_deallocator={function.return_deallocator!r},",
-            f"        return_alias_shape={function.return_alias_shape!r},",
-            f"        consume_deallocator={function.consume_deallocator!r},",
-            f"        return_alias_null_deallocator={function.return_alias_null_deallocator!r},",
-            f"        realtime_effect={function.realtime_effect!r},",
-            "    ),",
         ]
+        for name, _, default in self._FUNCTION_ROW_DEFAULTS:
+            value = getattr(function, name)
+            if value == default:
+                continue
+            rendered = self._python_type(value) if isinstance(value, HostedAbiTypeSpec) else repr(value)
+            lines.append(f"        {name}={rendered},")
+        lines.append("    ),")
+        return lines
 
     @classmethod
     def _python_type(cls, shape: HostedAbiTypeSpec) -> str:
@@ -1664,33 +2116,27 @@ class HostedAbiCatalogGenerator:
             "    public string returnAliasNullDeallocator;",
             "    public string realtimeEffect;",
             "",
-            "    public GeneratedHostedFunctionRow(",
-            "            string name, string origin, GeneratedAbiTypeRow result,",
-            "            bool parametersKnown, Vector<GeneratedHostedParameterRow> parameters,",
-            "            bool variadic, bool hasSemanticResult,",
-            "            GeneratedAbiTypeRow semanticResult, string returnEffect,",
-            "            int returnAliasParameter, string returnAliasNullEffect,",
-            "            bool rawLifetime, string returnDeallocator,",
-            "            string returnAliasShape, string consumeDeallocator,",
-            "            string returnAliasNullDeallocator,",
-            "            string realtimeEffect) {",
+            "    /* A row is built from its four leading columns; every other column",
+            "     * starts at the value most rows have, and a row that differs assigns it. */",
+            "    public GeneratedHostedFunctionRow(string name, string origin, GeneratedAbiTypeRow result,",
+            "            Vector<GeneratedHostedParameterRow> parameters) {",
             "        self.name = name;",
             "        self.origin = origin;",
             "        self.result = result;",
-            "        self.parametersKnown = parametersKnown;",
+            "        self.parametersKnown = true;",
             "        self.parameters = parameters;",
-            "        self.variadic = variadic;",
-            "        self.hasSemanticResult = hasSemanticResult;",
-            "        self.semanticResult = semanticResult;",
-            "        self.returnEffect = returnEffect;",
-            "        self.returnAliasParameter = returnAliasParameter;",
-            "        self.returnAliasNullEffect = returnAliasNullEffect;",
-            "        self.rawLifetime = rawLifetime;",
-            "        self.returnDeallocator = returnDeallocator;",
-            "        self.returnAliasShape = returnAliasShape;",
-            "        self.consumeDeallocator = consumeDeallocator;",
-            "        self.returnAliasNullDeallocator = returnAliasNullDeallocator;",
-            "        self.realtimeEffect = realtimeEffect;",
+            "        self.variadic = false;",
+            "        self.hasSemanticResult = false;",
+            "        self.semanticResult = result;",
+            '        self.returnEffect = "value";',
+            "        self.returnAliasParameter = -1;",
+            '        self.returnAliasNullEffect = "";',
+            "        self.rawLifetime = false;",
+            '        self.returnDeallocator = "";',
+            '        self.returnAliasShape = "";',
+            '        self.consumeDeallocator = "";',
+            '        self.returnAliasNullDeallocator = "";',
+            '        self.realtimeEffect = "unknown";',
             "    }",
             "}",
             "",
@@ -1713,21 +2159,35 @@ class HostedAbiCatalogGenerator:
             "    }",
             "}",
             "",
-            "/* The [platform] names one target row's C compile does not declare,",
-            " * one membership table per kind (hosted_abi.toml [[platform_targets]]). */",
+            "/* The [platform] names every member of one family lacks beyond what its",
+            " * parent family lists, one membership table per kind (hosted_abi.toml",
+            ' * [[platform_families]]). `parent` is "" for a family without one. */',
+            "class GeneratedPlatformFamilyRow {",
+            "    public string family;",
+            "    public string parent;",
+            *(f"    public Map<string, bool> {kind};" for kind in HostedAbiPlatformTargetSpec.KINDS),
+            "",
+            "    public GeneratedPlatformFamilyRow(string family, string parent) {",
+            "        self.family = family;",
+            "        self.parent = parent;",
+            *self._btrc_platform_kind_fields(),
+            "    }",
+            "}",
+            "",
+            "/* The [platform] names one target row's C compile does not declare beyond",
+            " * what its family chain lists, one membership table per kind (hosted_abi.toml",
+            ' * [[platform_targets]]). `family` is "" for a row without one. */',
             "class GeneratedPlatformTargetRow {",
             "    public string target;",
+            "    public string family;",
             "    public string source;",
             *(f"    public Map<string, bool> {kind};" for kind in HostedAbiPlatformTargetSpec.KINDS),
             "",
-            "    public GeneratedPlatformTargetRow(string target, string source) {",
+            "    public GeneratedPlatformTargetRow(string target, string family, string source) {",
             "        self.target = target;",
+            "        self.family = family;",
             "        self.source = source;",
-            *(
-                line
-                for index, kind in enumerate(HostedAbiPlatformTargetSpec.KINDS)
-                for line in (f"        Map<string, bool> names{index} = {{}};", f"        self.{kind} = names{index};")
-            ),
+            *self._btrc_platform_kind_fields(),
             "    }",
             "}",
             "",
@@ -1743,6 +2203,7 @@ class HostedAbiCatalogGenerator:
             "    private Vector<GeneratedPredefinedMacroRow>? predefinedMacroRowsMemo = null;",
             "    private Map<string, int>? functionSlots = null;",
             "    private Map<string, GeneratedHostedFunctionRow>? functionMemo = null;",
+            "    private Map<string, GeneratedPlatformFamilyRow>? platformFamilyMemo = null;",
             "    private Map<string, GeneratedPlatformTargetRow>? platformTargetMemo = null;",
         ]
         name_fields = (
@@ -1867,57 +2328,92 @@ class HostedAbiCatalogGenerator:
         lines.extend(["}", ""])
         return "\n".join(lines)
 
-    def _btrc_platform_targets(self) -> list[str]:
-        """``platformUnavailable(label)``: one row's tables, built on first use for that label only.
+    @staticmethod
+    def _btrc_platform_kind_fields() -> list[str]:
+        """One empty membership table per kind, in a platform row's constructor."""
 
-        Each kind's names spread over small methods, like the hosted tables.
+        return [
+            line
+            for index, kind in enumerate(HostedAbiPlatformTargetSpec.KINDS)
+            for line in (f"        Map<string, bool> names{index} = {{}};", f"        self.{kind} = names{index};")
+        ]
+
+    def _btrc_platform_targets(self) -> list[str]:
+        """``platformFamily(name)`` and ``platformTarget(label)``, as the spec factors them.
+
+        Each builds one row's tables on first use and for that row only, so a
+        compile pays for its target's row and that row's family chain. A row's
+        tables hold its own names; ``HostedAbiRepository`` adds the chain's
+        (hosted-abi-families.md). Each kind's names spread over small methods,
+        like the hosted tables.
         """
 
-        lines = [
-            "    private Map<string, GeneratedPlatformTargetRow> platformTargetTable() {",
-            "        Map<string, GeneratedPlatformTargetRow>? existing = self.platformTargetMemo;",
-            "        if (existing != null) { return existing; }",
-            "        Map<string, GeneratedPlatformTargetRow> fresh = {};",
-            "        self.platformTargetMemo = fresh;",
-            "        return fresh;",
-            "    }",
-            "",
-            "    public GeneratedPlatformTargetRow? platformUnavailable(string label) {",
-            "        Map<string, GeneratedPlatformTargetRow> memo = self.platformTargetTable();",
-            "        if (memo.has(label)) { return memo.get(label); }",
-            "        GeneratedPlatformTargetRow? built = self.platformTargetNamed(label);",
-            "        if (built != null) { memo.put(label, built); }",
-            "        return built;",
-            "    }",
-            "",
-            "    private GeneratedPlatformTargetRow? platformTargetNamed(string label) {",
-        ]
-        targets = self._manifest.platform_targets
-        lines.extend(
-            f"        if (label == {GeneratedSourceStyle.btrc_string(target.target)}) "
-            f"{{ return self.platformTarget{index}(); }}"
-            for index, target in enumerate(targets)
-        )
-        lines.extend(["        return null;", "    }", ""])
-        for index, target in enumerate(targets):
-            body = [
-                f"    private GeneratedPlatformTargetRow platformTarget{index}() {{",
-                "        GeneratedPlatformTargetRow row = GeneratedPlatformTargetRow("
-                f"{GeneratedSourceStyle.btrc_string(target.target)}, {GeneratedSourceStyle.btrc_string(target.source)});",
-            ]
-            methods: list[str] = []
-            for kind in HostedAbiPlatformTargetSpec.KINDS:
-                values = getattr(target, kind)
-                for chunk, start_index in enumerate(range(0, len(values), self.BTRC_NAMES_PER_METHOD)):
-                    method = f"putPlatformTarget{index}{kind[:1].upper()}{kind[1:]}{chunk}"
-                    body.append(f"        self.{method}(row.{kind});")
-                    methods.append(f"    private void {method}(Map<string, bool> names) {{")
-                    methods.extend(
-                        f"        names.put({GeneratedSourceStyle.btrc_string(value)}, true);"
-                        for value in values[start_index : start_index + self.BTRC_NAMES_PER_METHOD]
-                    )
-                    methods.extend(["    }", ""])
-            lines.extend([*body, "        return row;", "    }", "", *methods])
+        lines: list[str] = []
+        for stem, parameter, tables in (
+            (
+                "Family",
+                "name",
+                tuple(
+                    (family.family, (family.family, family.parent or ""), family)
+                    for family in self._manifest.platform_families
+                ),
+            ),
+            (
+                "Target",
+                "label",
+                tuple(
+                    (target.target, (target.target, target.family or "", target.source), target)
+                    for target in self._manifest.platform_targets
+                ),
+            ),
+        ):
+            row_class = f"GeneratedPlatform{stem}Row"
+            lines.extend(
+                [
+                    f"    private Map<string, {row_class}> platform{stem}Table() {{",
+                    f"        Map<string, {row_class}>? existing = self.platform{stem}Memo;",
+                    "        if (existing != null) { return existing; }",
+                    f"        Map<string, {row_class}> fresh = {{}};",
+                    f"        self.platform{stem}Memo = fresh;",
+                    "        return fresh;",
+                    "    }",
+                    "",
+                    f"    public {row_class}? platform{stem}(string {parameter}) {{",
+                    f"        Map<string, {row_class}> memo = self.platform{stem}Table();",
+                    f"        if (memo.has({parameter})) {{ return memo.get({parameter}); }}",
+                    f"        {row_class}? built = self.platform{stem}Named({parameter});",
+                    f"        if (built != null) {{ memo.put({parameter}, built); }}",
+                    "        return built;",
+                    "    }",
+                    "",
+                    f"    private {row_class}? platform{stem}Named(string {parameter}) {{",
+                ]
+            )
+            lines.extend(
+                f"        if ({parameter} == {GeneratedSourceStyle.btrc_string(key)}) "
+                f"{{ return self.platform{stem}{index}(); }}"
+                for index, (key, _, _) in enumerate(tables)
+            )
+            lines.extend(["        return null;", "    }", ""])
+            for index, (_, columns, table) in enumerate(tables):
+                arguments = ", ".join(GeneratedSourceStyle.btrc_string(column) for column in columns)
+                body = [
+                    f"    private {row_class} platform{stem}{index}() {{",
+                    f"        {row_class} row = {row_class}({arguments});",
+                ]
+                methods: list[str] = []
+                for kind in HostedAbiPlatformTargetSpec.KINDS:
+                    values = getattr(table, kind)
+                    for chunk, start_index in enumerate(range(0, len(values), self.BTRC_NAMES_PER_METHOD)):
+                        method = f"putPlatform{stem}{index}{kind[:1].upper()}{kind[1:]}{chunk}"
+                        body.append(f"        self.{method}(row.{kind});")
+                        methods.append(f"    private void {method}(Map<string, bool> names) {{")
+                        methods.extend(
+                            f"        names.put({GeneratedSourceStyle.btrc_string(value)}, true);"
+                            for value in values[start_index : start_index + self.BTRC_NAMES_PER_METHOD]
+                        )
+                        methods.extend(["    }", ""])
+                lines.extend([*body, "        return row;", "    }", "", *methods])
         return lines
 
     def _btrc_targets(self) -> list[str]:
@@ -2025,43 +2521,59 @@ class HostedAbiCatalogGenerator:
     BTRC_NAMES_PER_METHOD = 250
 
     def _btrc_function(self, function: HostedAbiFunctionSpec) -> list[str]:
-        semantic = function.semantic_result or function.result
-        lines = [
-            "            return GeneratedHostedFunctionRow(",
+        """One row: its four leading columns, then an assignment per column that is not the default."""
+
+        constructor = [
+            "GeneratedHostedFunctionRow(",
             f"            {GeneratedSourceStyle.btrc_string(function.name)},",
             f"            {GeneratedSourceStyle.btrc_string(function.origin)},",
             f"            {self._btrc_type(function.result)},",
-            f"            {'true' if function.parameters_known else 'false'},",
         ]
         if function.parameters:
-            lines.append("            [")
-            lines.extend(
+            constructor.append("            [")
+            constructor.extend(
                 "                GeneratedHostedParameterRow("
                 f"{self._btrc_type(parameter.type_shape)}, "
                 f"{GeneratedSourceStyle.btrc_string(parameter.effect)}, "
                 f"{self._btrc_optional(parameter.callback_lifetime)}),"
                 for parameter in function.parameters
             )
-            lines.append("            ],")
+            constructor.append("            ]);")
         else:
-            lines.append("            self.emptyParameters(),")
-        lines.extend(
-            [
-                f"            {'true' if function.variadic else 'false'},",
-                f"            {'true' if function.semantic_result is not None else 'false'},",
-                f"            {self._btrc_type(semantic)},",
-                f"            {GeneratedSourceStyle.btrc_string(function.return_effect)},",
-                f"            {function.return_alias_parameter if function.return_alias_parameter is not None else -1},",
-                f"            {self._btrc_optional(function.return_alias_null_effect)},",
-                f"            {'true' if function.raw_lifetime else 'false'},",
-                f"            {self._btrc_optional(function.return_deallocator)},",
-                f"            {self._btrc_optional(function.return_alias_shape)},",
-                f"            {self._btrc_optional(function.consume_deallocator)},",
-                f"            {self._btrc_optional(function.return_alias_null_deallocator)},",
-                f"            {GeneratedSourceStyle.btrc_string(function.realtime_effect)});",
-            ]
-        )
-        return lines
+            constructor.append("            self.emptyParameters());")
+        assignments = []
+        if not function.parameters_known:
+            assignments.append("row.parametersKnown = false;")
+        if function.variadic:
+            assignments.append("row.variadic = true;")
+        if function.semantic_result is not None:
+            assignments.append("row.hasSemanticResult = true;")
+            assignments.append(f"row.semanticResult = {self._btrc_type(function.semantic_result)};")
+        if function.return_effect != "value":
+            assignments.append(f"row.returnEffect = {GeneratedSourceStyle.btrc_string(function.return_effect)};")
+        if function.return_alias_parameter is not None:
+            assignments.append(f"row.returnAliasParameter = {function.return_alias_parameter};")
+        if function.raw_lifetime:
+            assignments.append("row.rawLifetime = true;")
+        if function.realtime_effect != "unknown":
+            assignments.append(f"row.realtimeEffect = {GeneratedSourceStyle.btrc_string(function.realtime_effect)};")
+        for field, value in (
+            ("returnAliasNullEffect", function.return_alias_null_effect),
+            ("returnDeallocator", function.return_deallocator),
+            ("returnAliasShape", function.return_alias_shape),
+            ("consumeDeallocator", function.consume_deallocator),
+            ("returnAliasNullDeallocator", function.return_alias_null_deallocator),
+        ):
+            if value is not None:
+                assignments.append(f"row.{field} = {GeneratedSourceStyle.btrc_string(value)};")
+        if not assignments:
+            return [f"            return {constructor[0]}", *constructor[1:]]
+        return [
+            f"            GeneratedHostedFunctionRow row = {constructor[0]}",
+            *constructor[1:],
+            *(f"            {assignment}" for assignment in assignments),
+            "            return row;",
+        ]
 
     def _btrc_name_fields(self) -> tuple[tuple[str, tuple[str, ...]], ...]:
         """The name sets the self-hosted analyzer consults (HostedAbiRepository).

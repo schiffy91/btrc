@@ -412,6 +412,8 @@ The LSP owner is `src/devex/lsp/workspace/workspace.py`:
 
 ### 2.2 Spec delta (`hosted_abi.toml`, schema 3)
 
+> Schema 5 factors these tables by OS family. A target row now lists only the names its family chain does not, the generated modules carry family rows and target rows, and each compiler's hosted-ABI owner expands them. [`hosted-abi-families.md`](hosted-abi-families.md) is the contract for that layer. The complete row shown here is still what the extractor writes and what a row means after expansion.
+
 ```toml
 [[platform_targets]]
 target = "android-aarch64"              # a targets.toml label

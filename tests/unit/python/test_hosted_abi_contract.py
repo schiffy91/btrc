@@ -177,6 +177,95 @@ def test_stored_callback_lifetime_is_explicit_and_cannot_be_marked_realtime_safe
         HostedAbiManifest._validate_function(replace(qsort, realtime_effect="safe"))
 
 
+def _function_record(pointer_depth: int, **keys: object) -> dict[str, object]:
+    return {
+        "name": "probe",
+        "origin": "stdlib",
+        "result": {"base": "char", "pointer_depth": pointer_depth, "is_const": False},
+        "parameters": [],
+        **keys,
+    }
+
+
+def test_function_records_spell_only_what_differs_from_the_default() -> None:
+    """hosted-abi-families.md: an omitted key has its default, and no record spells one."""
+
+    runtime = RuntimeManifest.load(SOURCE_ROOT / "runtime/core/manifest.toml")
+    manifest = HostedAbiManifest.load(SOURCE_ROOT / "language/hosted_abi.toml", runtime)
+    records = tomllib.loads((SOURCE_ROOT / "language/hosted_abi.toml").read_text())["functions"]
+    defaults = dict(HostedAbiManifest._FUNCTION_DEFAULTS)
+    assert defaults == {
+        "parameters_known": True,
+        "variadic": False,
+        "return_effect": "value",
+        "raw_lifetime": False,
+        "realtime_effect": "unknown",
+    }
+    assert len(records) == len(manifest.functions)
+    for record, function in zip(records, manifest.functions, strict=True):
+        assert record["name"] == function.name
+        pointer = record["result"]["pointer_depth"] > 0
+        # A pointer result has a real choice of lifetime, so it always says which;
+        # a scalar result has only "value", which is the default and never spelled.
+        assert ("return_effect" in record) == pointer, function.name
+        for key, default in defaults.items():
+            assert getattr(function, key) == record.get(key, default), (function.name, key)
+            if key != "return_effect" or not pointer:
+                assert record.get(key) != default, (function.name, key)
+
+
+@pytest.mark.parametrize("key", ("parameters_known", "variadic", "return_effect", "raw_lifetime", "realtime_effect"))
+def test_function_record_refuses_a_spelled_default(key: str) -> None:
+    default = HostedAbiManifest._FUNCTION_DEFAULTS[key]
+    loaded = HostedAbiManifest._function(_function_record(0), 7)
+    assert getattr(loaded, key) == default
+    with pytest.raises(HostedAbiManifestError, match=rf"functions\[7\]\.{key} repeats its default; omit it"):
+        HostedAbiManifest._function(_function_record(0, **{key: default}), 7)
+
+
+def test_function_record_with_a_pointer_result_spells_its_return_effect() -> None:
+    with pytest.raises(
+        HostedAbiManifestError, match=r"functions\[7\] has a pointer result and must spell return_effect"
+    ):
+        HostedAbiManifest._function(_function_record(1), 7)
+    # For a pointer, "value" is a choice and not a default.
+    assert HostedAbiManifest._function(_function_record(1, return_effect="value"), 7).return_effect == "value"
+    assert HostedAbiManifest._function(_function_record(1, return_effect="fresh"), 7).return_effect == "fresh"
+    with pytest.raises(HostedAbiManifestError, match=r"functions\[7\]\.variadic must be a boolean"):
+        HostedAbiManifest._function(_function_record(0, variadic=0), 7)
+
+
+def _row_shape(row: generated_abi.GeneratedAbiTypeRow) -> str:
+    arguments = "".join(f"{_row_shape(argument)}," for argument in row.generic_args)
+    return f"{row.base}/{row.pointer_depth}/{'c' if row.is_const else 'm'}<{arguments}>"
+
+
+def test_self_hosted_function_rows_equal_the_reference_rows(selfhost_driver) -> None:
+    """Both renderings give a row the same defaults, so every column of every row must agree."""
+
+    driver = selfhost_driver(Path(__file__).parent / "fixtures/HostedFunctionRowsDriver.btrc")
+    result = subprocess.run([str(driver)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
+    assert result.returncode == 0, result.stderr
+    expected = []
+    for row in generated_abi.HOSTED_FUNCTION_ROWS:
+        parameters = "".join(
+            f"{_row_shape(parameter.type_shape)}!{parameter.effect}!{parameter.callback_lifetime or ''};"
+            for parameter in row.parameters or ()
+        )
+        # The self-hosted row has no absent value: -1, "" and the plain result stand in.
+        expected.append(
+            f"{row.name} {row.origin} {_row_shape(row.result)} {int(row.parameters is not None)} [{parameters}] "
+            f"{int(row.variadic)} {int(row.semantic_result is not None)} "
+            f"{_row_shape(row.semantic_result or row.result)} {row.return_effect} "
+            f"{-1 if row.return_alias_parameter is None else row.return_alias_parameter} "
+            f"({row.return_alias_null_effect or ''}) {int(row.raw_lifetime)} ({row.return_deallocator or ''}) "
+            f"({row.return_alias_shape or ''}) ({row.consume_deallocator or ''}) "
+            f"({row.return_alias_null_deallocator or ''}) {row.realtime_effect}"
+        )
+    assert len(expected) == 395
+    assert sorted(result.stdout.splitlines()) == sorted(expected)
+
+
 def test_cfunction_is_public_syntax_for_one_word_noncapturing_callback() -> None:
     source = """
         int compare(const void* left, const void* right) { return 0; }

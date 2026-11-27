@@ -2,7 +2,8 @@
 
 platform-target-contract.md §2.4: once the reachability graph is final, every
 hosted name the surviving code takes must be one the target row declares
-(``[[platform_targets]]`` in ``hosted_abi.toml``). The reference that sorts
+(``[[platform_targets]]`` and the families they name in ``hosted_abi.toml``,
+hosted-abi-families.md). The reference that sorts
 first by (owner, name) fails the compile, with one message and exit status 1
 in both compilers. Dead-code elimination runs first, so an unreachable
 reference compiles, and a C4 branch the row does not take is never seen; with
@@ -23,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from src.compiler.python.abi.generated import HOSTED_PLATFORM_UNAVAILABLE
+from src.compiler.python.abi.generated import HOSTED_PLATFORM_TARGETS
 from src.compiler.python.abi.hosted import HOSTED_ABI
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
@@ -181,11 +182,11 @@ def test_a_label_without_a_table_refuses_nothing() -> None:
     assert HOSTED_ABI.platform_unavailable_names("") == frozenset()
 
 
-@pytest.mark.parametrize("label", sorted(HOSTED_PLATFORM_UNAVAILABLE))
+@pytest.mark.parametrize("label", sorted(HOSTED_PLATFORM_TARGETS))
 def test_each_row_lacks_a_name_in_every_kind_it_has_or_in_none(label: str) -> None:
     """The check reads one set per row, which is exact only while §2.3's single identifier set holds."""
 
-    row = HOSTED_PLATFORM_UNAVAILABLE[label]
+    row = HOSTED_ABI.platform_unavailable(label)
     platform = {
         "functions": HOSTED_ABI.platform_function_names,
         "macros": HOSTED_ABI.platform_macro_names,
@@ -197,7 +198,7 @@ def test_each_row_lacks_a_name_in_every_kind_it_has_or_in_none(label: str) -> No
         (name, kind)
         for name in HOSTED_ABI.platform_unavailable_names(label)
         for kind, names in platform.items()
-        if name in names and name not in getattr(row, kind)
+        if name in names and name not in row[kind]
     )
     assert mixed == []
 

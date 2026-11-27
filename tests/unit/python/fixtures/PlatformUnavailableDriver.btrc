@@ -1,36 +1,81 @@
-/* Prints the self-hosted compiler's generated availability tables
- * (GeneratedHostedAbiData.platformUnavailable) for each label named on the
- * command line: one "LABEL KIND NAME" line per unavailable name, then
- * "LABEL source SOURCE", or "LABEL missing" when the label has no table.
- * Asking for a label twice proves the memoized row is the same table. */
+/* Prints the self-hosted compiler's availability tables for each label named
+ * on the command line, as the generated data factors them by family
+ * (GeneratedHostedAbiData.platformTarget and platformFamily), and the set
+ * HostedAbiRepository expands them into:
+ *
+ *   target LABEL missing                the label has no table
+ *   target LABEL family NAME            the row's family, when it names one
+ *   target LABEL own KIND NAME          one name the row itself lists
+ *   target LABEL source SOURCE
+ *   target LABEL names NAME             one name of platformUnavailableNames
+ *   family NAME parent PARENT           the family's parent, when it has one
+ *   family NAME own KIND NAME           one name the family itself lists
+ *
+ * Each family on a printed row's chain is printed once. "unmemoized" follows a
+ * row whose second read was not the same table, and "family NAME missing" a
+ * chain that names a family the data lacks. */
 
 import Library.Core.Text.Strings;
 
+import ../../../../src/compiler/btrc/analyzer/HostedAbi.btrc;
 import ../../../../src/compiler/btrc/generated/hosted_abi/Tables.btrc;
 
 class PlatformUnavailableDump {
 	private GeneratedHostedAbiData data;
+	private HostedAbiRepository abi;
+	private Map<string, bool> printedFamilies = {};
 
-	public PlatformUnavailableDump() { self.data = GeneratedHostedAbiData(); }
+	public PlatformUnavailableDump() {
+		self.data = GeneratedHostedAbiData();
+		self.abi = HostedAbiRepository(self.data);
+	}
 
-	private void kind(string label, string name, Map<string, bool> names) {
-		for key in names.keys() { print(f"{label} {name} {key}"); }
+	private void kind(string owner, string name, Map<string, bool> names) {
+		for key in names.keys() { print(f"{owner} own {name} {key}"); }
+	}
+
+	private void family(string name) {
+		if (self.printedFamilies.has(name)) { return; }
+		self.printedFamilies.put(name, true);
+		GeneratedPlatformFamilyRow? row = self.data.platformFamily(name);
+		if (row == null) {
+			print(f"family {name} missing");
+			return;
+		}
+		GeneratedPlatformFamilyRow? again = self.data.platformFamily(name);
+		if (again != row) { print(f"family {name} unmemoized"); }
+		string owner = "family " + name;
+		self.kind(owner, "functions", row.functions);
+		self.kind(owner, "macros", row.macros);
+		self.kind(owner, "objects", row.objects);
+		self.kind(owner, "types", row.types);
+		self.kind(owner, "typedefs", row.typedefs);
+		if (row.parent != "") {
+			print(f"family {name} parent {row.parent}");
+			self.family(row.parent);
+		}
 	}
 
 	public void dump(string label) {
-		GeneratedPlatformTargetRow? row = self.data.platformUnavailable(label);
+		GeneratedPlatformTargetRow? row = self.data.platformTarget(label);
 		if (row == null) {
-			print(f"{label} missing");
-			return;
+			print(f"target {label} missing");
+		} else {
+			GeneratedPlatformTargetRow? again = self.data.platformTarget(label);
+			if (again != row) { print(f"target {label} unmemoized"); }
+			string owner = "target " + label;
+			self.kind(owner, "functions", row.functions);
+			self.kind(owner, "macros", row.macros);
+			self.kind(owner, "objects", row.objects);
+			self.kind(owner, "types", row.types);
+			self.kind(owner, "typedefs", row.typedefs);
+			print(f"target {label} source {row.source}");
+			if (row.family != "") {
+				print(f"target {label} family {row.family}");
+				self.family(row.family);
+			}
 		}
-		GeneratedPlatformTargetRow? again = self.data.platformUnavailable(label);
-		if (again != row) { print(f"{label} not memoized"); }
-		self.kind(label, "functions", row.functions);
-		self.kind(label, "macros", row.macros);
-		self.kind(label, "objects", row.objects);
-		self.kind(label, "types", row.types);
-		self.kind(label, "typedefs", row.typedefs);
-		print(f"{label} source {row.source}");
+		for name in self.abi.platformUnavailableNames(label).keys() { print(f"target {label} names {name}"); }
 	}
 }
 
