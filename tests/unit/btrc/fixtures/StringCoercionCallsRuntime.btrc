@@ -163,7 +163,7 @@ void exerciseCallTargets(int base) {
 		assert(operatorResult == base + 24);
 	}
 
-	assert((base + 13).toString() == new CallToken(base + 13));
+	assert((base + 13).toString().equals(new CallToken(base + 13)));
 
 	{
 		GenericCallHarness<int> generic = new GenericCallHarness<int>(14);

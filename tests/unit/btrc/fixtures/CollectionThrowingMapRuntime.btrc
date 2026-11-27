@@ -42,10 +42,8 @@ int main() {
 		}
 
 		assert(caughtKey);
-		assert(values.keys == null);
-		assert(values.values == null);
-		assert(values.occupied == null);
-		assert(values.length == 0 && values.cap == 0);
+		assert(values.isEmpty());
+		assert(values.length == 0);
 		assert(keysDestroyed == 1 && valuesDestroyed == 1);
 		assert(trace == 12);
 

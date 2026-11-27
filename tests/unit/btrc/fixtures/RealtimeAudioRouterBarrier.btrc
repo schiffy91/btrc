@@ -52,7 +52,7 @@ int main() {
 	concurrentProcess(provider.context(), concurrentBlock, Span((const float*)null, (size_t)0), Span(concurrentOutput));
 	assert(concurrentOutput[0] == 0.0f);
 	assert(context.calls == 1);
-	assert(router.detach(attachment).succeeded());
+	assert(router.detach(attachment) == REALTIME_AUDIO_ROUTE_OK);
 	assert(finished.load(MemoryOrder.ACQUIRE) == 1u);
 	int callsAfterBarrier = context.calls;
 	releaseSignal.store(1u, MemoryOrder.RELEASE);
@@ -63,7 +63,7 @@ int main() {
 	process(provider.context(), block, Span((const float*)null, (size_t)0), Span(output));
 	assert(output[0] == 0.0f);
 	assert(context.calls == callsAfterBarrier);
-	assert(router.closeAfterProviderDrain().succeeded());
+	assert(router.closeAfterProviderDrain() == REALTIME_AUDIO_ROUTE_OK);
 	print("PASS RealtimeAudioRouterBarrier");
 	return 0;
 }

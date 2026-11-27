@@ -7,7 +7,7 @@ import Library.Media.Realtime.RealtimeClock;
 
 RealtimeClipTransport openTransport(RealtimeAudioFormat format) {
 	RealtimeClipTransportLimits limits = RealtimeClipTransportLimits(16, 4, 16, 16, 4, 64, 8);
-	RealtimeClipTransportOpenOutcome opened = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, limits));
+	RealtimeClipTransportOpenResult opened = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, limits));
 	assert(opened.succeeded());
 	return opened.transport();
 }
@@ -19,14 +19,14 @@ void invokeBlock(RealtimeAudioProcess process, void* context, const float* input
 
 void provePlaybackAndOwnership() {
 	RealtimeAudioFormat format = RealtimeAudioFormat(1000, 1);
-	RealtimeClipOpenOutcome clipOpened = RealtimeClip.open(format, 4LL);
+	RealtimeClipOpenResult clipOpened = RealtimeClip.open(format, 4LL);
 	assert(clipOpened.succeeded());
 	RealtimeClip clip = clipOpened.clip();
 	const float source[4] = {0.25f, 0.5f, 0.75f, 1.0f};
 	assert(clip.tryWriteChannel(0, 0LL, Span(source)));
 
 	RealtimeClipTransport transport = openTransport(format);
-	RealtimeClipStageOutcome staged = transport.stage(clip);
+	RealtimeClipStageResult staged = transport.stage(clip);
 	assert(staged.succeeded());
 	RealtimeClipToken token = staged.token();
 	const float replacement[4] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -42,7 +42,7 @@ void provePlaybackAndOwnership() {
 	assert(firstBlock[0] == 0.25f && firstBlock[1] == 0.5f);
 	RealtimeClipEventPoll activated = transport.pollEvent();
 	assert(activated.succeeded() && activated.hasEvent() && activated.value().kind() == REALTIME_CLIP_ACTIVATED && activated.value().token() == token);
-	RealtimeClipClockOutcome firstClock = transport.clock(token);
+	RealtimeClipClockResult firstClock = transport.clock(token);
 	assert(firstClock.succeeded() && firstClock.clock().state() == REALTIME_CLIP_PLAYING && firstClock.clock().frame() == 2LL && firstClock.clock().deviceFrame() == 2LL);
 
 	assert(transport.seek(token, 1LL) == REALTIME_CLIP_TRANSPORT_OK);
@@ -51,7 +51,7 @@ void provePlaybackAndOwnership() {
 	float loopBlock[4] = {-1.0f, -1.0f, -1.0f, -1.0f};
 	invokeBlock(process, program.context(), null, 0, loopBlock, 1, 4, 0ULL, 2ULL, 1ULL, (uint)AUDIO_BLOCK_CONTINUOUS);
 	assert(loopBlock[0] == 0.25f && loopBlock[1] == 0.375f && loopBlock[2] == 0.25f && loopBlock[3] == 0.375f);
-	RealtimeClipClockOutcome loopClock = transport.clock(token);
+	RealtimeClipClockResult loopClock = transport.clock(token);
 	assert(loopClock.succeeded() && loopClock.clock().frame() == 1LL && loopClock.clock().loop().enabled());
 
 	assert(transport.pause(token) == REALTIME_CLIP_TRANSPORT_OK);
@@ -74,7 +74,7 @@ void provePlaybackAndOwnership() {
 
 void proveCaptureAndPracticeClock() {
 	RealtimeAudioFormat format = RealtimeAudioFormat(1000, 1);
-	RealtimeClipOpenOutcome clipOpened = RealtimeClip.open(format, 8LL);
+	RealtimeClipOpenResult clipOpened = RealtimeClip.open(format, 8LL);
 	assert(clipOpened.succeeded());
 	RealtimeClip clip = clipOpened.clip();
 	const float silence[8] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
@@ -82,7 +82,7 @@ void proveCaptureAndPracticeClock() {
 	RealtimeClipTransport transport = openTransport(format);
 	RealtimeClipPracticeConfiguration practice = RealtimeClipPracticeConfiguration(RealtimeFrameRate(1000), 2LL, 0, false, 0, 1, true, 0, 500);
 	assert(transport.configurePractice(practice) == REALTIME_CLIP_TRANSPORT_OK);
-	RealtimeClipStageOutcome staged = transport.stage(clip);
+	RealtimeClipStageResult staged = transport.stage(clip);
 	assert(staged.succeeded());
 	RealtimeClipToken token = staged.token();
 	assert(clip.close());
@@ -351,7 +351,7 @@ void proveSnapshotPublicationIsAtomic() {
 	int accepted = 0;
 	unsigned long long seen = 0ULL;
 	for (int read = 0; read < 2000000 && seen < 200000ULL; read++) {
-		RealtimeClipTransportTelemetryOutcome observed = transport.telemetry();
+		RealtimeClipTransportTelemetryResult observed = transport.telemetry();
 		if (!observed.succeeded()) { continue; }
 		RealtimeClipTransportTelemetry telemetry = observed.telemetry();
 		assert(telemetry.renderedFrames() == 0ULL);
@@ -363,7 +363,7 @@ void proveSnapshotPublicationIsAtomic() {
 	 * attempt, so acceptance is proven after it stops: the last snapshot is
 	 * stable and must read back whole. */
 	assert(publisher.join() == 0);
-	RealtimeClipTransportTelemetryOutcome last = transport.telemetry();
+	RealtimeClipTransportTelemetryResult last = transport.telemetry();
 	assert(last.succeeded());
 	assert(last.telemetry().renderCalls() == 200000ULL && last.telemetry().silentFrames() == 200000ULL * 16ULL && last.telemetry().renderedFrames() == 0ULL);
 	accepted++;

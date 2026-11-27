@@ -56,14 +56,14 @@ class DeterministicClipTransportContractFake implements IRealtimeClipTransport {
 		return RealtimeAudioProgram(deterministicContractProcess, null);
 	}
 
-	public RealtimeClipStageOutcome stage(RealtimeClip clip) {
-		if (self._lifecycle != REALTIME_CLIP_TRANSPORT_ACTIVE) { return RealtimeClipStageOutcome.failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE); }
-		if (clip == null || !clip.isOpen() || clip.format() != self.format()) { return RealtimeClipStageOutcome.failed(REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT); }
+	public RealtimeClipStageResult stage(RealtimeClip clip) {
+		if (self._lifecycle != REALTIME_CLIP_TRANSPORT_ACTIVE) { return RealtimeClipStageResult.Failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE); }
+		if (clip == null || !clip.isOpen() || clip.format() != self.format()) { return RealtimeClipStageResult.Failed(REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT); }
 		RealtimeClipToken token = RealtimeClipToken(self._nextToken);
 		self._nextToken++;
 		self._staged = token;
 		self._activeFrames = clip.frames();
-		return RealtimeClipStageOutcome.staged(token);
+		return RealtimeClipStageResult.Staged(token);
 	}
 
 	public RealtimeClipTransportStatus activate(RealtimeClipToken token) {
@@ -124,15 +124,15 @@ class DeterministicClipTransportContractFake implements IRealtimeClipTransport {
 
 	public RealtimeClipEventPoll pollEvent() { return self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED ? RealtimeClipEventPoll.failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE) : RealtimeClipEventPoll.empty(); }
 
-	public RealtimeClipClockOutcome clock(RealtimeClipToken token) {
-		if (!self.hasActive(token)) { return RealtimeClipClockOutcome.failed(REALTIME_CLIP_TRANSPORT_NOT_FOUND); }
-		return RealtimeClipClockOutcome.available(RealtimeClipClock(token, self._state, self._frame, 0LL, 1LL, self._activeFrames, self._speed, self._volume, self._loop));
+	public RealtimeClipClockResult clock(RealtimeClipToken token) {
+		if (!self.hasActive(token)) { return RealtimeClipClockResult.Failed(REALTIME_CLIP_TRANSPORT_NOT_FOUND); }
+		return RealtimeClipClockResult.Available(RealtimeClipClock(token, self._state, self._frame, 0LL, 1LL, self._activeFrames, self._speed, self._volume, self._loop));
 	}
 
-	public RealtimeClipTransportTelemetryOutcome telemetry() {
-		if (self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED) { return RealtimeClipTransportTelemetryOutcome.failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE); }
+	public RealtimeClipTransportTelemetryResult telemetry() {
+		if (self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED) { return RealtimeClipTransportTelemetryResult.Failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE); }
 		int staged = self._staged == null ? 0 : 1;
-		return RealtimeClipTransportTelemetryOutcome.available(RealtimeClipTransportTelemetry(staged, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL));
+		return RealtimeClipTransportTelemetryResult.Available(RealtimeClipTransportTelemetry(staged, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL));
 	}
 
 	public RealtimeClipPracticeTelemetryPoll pollPracticeTelemetry() { return self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED ? RealtimeClipPracticeTelemetryPoll.unavailable() : RealtimeClipPracticeTelemetryPoll.empty(); }
@@ -162,16 +162,16 @@ int main() {
 	RealtimeFrameRate deviceRate = RealtimeFrameRate(1000);
 	RealtimeFrameRate transportRate = RealtimeFrameRate(2000);
 	RealtimeClockMapping mapping = RealtimeClockMapping(1000LL, 200LL, deviceRate, transportRate, RealtimePlaybackSpeed(1.5), 1000LL, 7LL);
-	RealtimeClockMapOutcome mapped = mapping.mapDeviceFrame(1010LL, 0LL, 1000LL);
-	assert(mapped.succeeded() && mapped.transportFrame() == 230LL);
-	RealtimeClockMapOutcome clamped = mapping.mapDeviceFrame(900LL, 0LL, 1000LL);
-	assert(clamped.succeeded() && clamped.transportFrame() == 0LL);
-	assert(mapping.mapDeviceFrame(3001LL, 0LL, 1000LL).status() == REALTIME_CLOCK_DELTA_OUT_OF_RANGE);
+	RealtimeClockMapResult mapped = mapping.mapDeviceFrame(1010LL, 0LL, 1000LL);
+	assert(mapped.tag == RealtimeClockMapResult.Mapped && mapped.data.Mapped.frame == 230LL);
+	RealtimeClockMapResult clamped = mapping.mapDeviceFrame(900LL, 0LL, 1000LL);
+	assert(clamped.tag == RealtimeClockMapResult.Mapped && clamped.data.Mapped.frame == 0LL);
+	assert(mapping.mapDeviceFrame(3001LL, 0LL, 1000LL).tag == RealtimeClockMapResult.DeltaOutOfRange);
 
 	RealtimeAudioFormat format = RealtimeAudioFormat(48000, 2);
 	RealtimeClipTransportLimits limits = RealtimeClipTransportLimits(256, 4, 8, 8, 4, 2048, 8);
 	RealtimeClipTransportConfiguration configuration = RealtimeClipTransportConfiguration(format, limits);
-	RealtimeClipOpenOutcome opened = RealtimeClip.open(format, 4LL);
+	RealtimeClipOpenResult opened = RealtimeClip.open(format, 4LL);
 	assert(opened.succeeded());
 	RealtimeClip clip = opened.clip();
 	const float sourceSamples[4] = {0.25f, -0.5f, 0.75f, 1.0f};
@@ -183,7 +183,7 @@ int main() {
 	DeterministicClipTransportContractFake transport = DeterministicClipTransportContractFake(configuration);
 	RealtimeClipPracticeConfiguration practice = RealtimeClipPracticeConfiguration(transportRate, 500LL, 2, true, 300, 8, true, 0, 500, true, 32LL);
 	assert(transport.configurePractice(practice) == REALTIME_CLIP_TRANSPORT_OK);
-	RealtimeClipStageOutcome staged = transport.stage(clip);
+	RealtimeClipStageResult staged = transport.stage(clip);
 	assert(staged.succeeded());
 	RealtimeClipToken token = staged.token();
 	assert(transport.activate(token) == REALTIME_CLIP_TRANSPORT_OK);
@@ -192,7 +192,7 @@ int main() {
 	assert(transport.setSpeed(token, RealtimePlaybackSpeed(0.5)) == REALTIME_CLIP_TRANSPORT_OK);
 	assert(transport.setVolume(token, RealtimePlaybackVolume(750)) == REALTIME_CLIP_TRANSPORT_OK);
 	assert(transport.setLoop(token, RealtimePlaybackLoop.active(1LL, 4LL)) == REALTIME_CLIP_TRANSPORT_OK);
-	RealtimeClipClockOutcome clock = transport.clock(token);
+	RealtimeClipClockResult clock = transport.clock(token);
 	assert(clock.succeeded() && clock.clock().frame() == 2LL && clock.clock().state() == REALTIME_CLIP_PLAYING);
 	assert(transport.telemetry().telemetry().stagedClips() == 1);
 	assert(transport.pollEvent().succeeded() && !transport.pollEvent().hasEvent());
