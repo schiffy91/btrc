@@ -35,8 +35,8 @@ def test_nested_borrowed_callback_literals_are_proved_safe(
             };
             return branch.leaf.callback == aggregateForeignString
                 && pair._1 == aggregateForeignString
-                && vector.len == 1
-                && map.len == 1 ? 0 : 1;
+                && vector.length == 1
+                && map.length == 1 ? 0 : 1;
         }
     """
     for index, (result, generated) in enumerate(compile_both(semantic_btrcc, tmp_path, source)):

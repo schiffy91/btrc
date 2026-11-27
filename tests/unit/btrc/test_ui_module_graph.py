@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 
 REPOSITORY = Path(__file__).resolve().parents[3]
-UI = REPOSITORY / "src" / "stdlib" / "UI"
+UI = REPOSITORY / "src" / "stdlib" / "UI" / "Canvas"
 MODULES = ("Text", "Semantics", "Element", "Typography", "Render", "TextRaster")
-IMPORT = re.compile(r"^import Library\.UI\.(\w+);$", re.MULTILINE)
+IMPORT = re.compile(r"^import Library\.UI\.Canvas\.(\w+);$", re.MULTILINE)
 
 
 def _ui_imports(module: str) -> set[str]:
@@ -32,14 +32,16 @@ def test_ui_import_graph_is_acyclic_in_layer_order() -> None:
 
 
 def test_ui_facade_only_imports_every_module() -> None:
-    lines = [line for line in (UI / "UI.btrc").read_text().splitlines() if line.startswith(("import", "class", "enum"))]
-    assert lines == [f"import Library.UI.{module};" for module in sorted(MODULES)]
+    lines = [
+        line for line in (UI / "Canvas.btrc").read_text().splitlines() if line.startswith(("import", "class", "enum"))
+    ]
+    assert lines == [f"import Library.UI.Canvas.{module};" for module in sorted(MODULES)]
 
 
 @pytest.mark.parametrize("module", MODULES)
 def test_each_ui_module_compiles_alone(semantic_btrcc: Path, tmp_path: Path, module: str) -> None:
     program = tmp_path / "Alone.btrc"
-    program.write_text(f"import Library.UI.{module};\n\nint main() {{ return 0; }}\n")
+    program.write_text(f"import Library.UI.Canvas.{module};\n\nint main() {{ return 0; }}\n")
     reference = subprocess.run(
         [sys.executable, "-m", "src.compiler.python.main", "--no-cache", str(program), "-o", str(tmp_path / "py.c")],
         cwd=REPOSITORY,

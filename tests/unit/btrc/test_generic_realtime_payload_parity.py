@@ -195,7 +195,7 @@ def test_plain_data_specializations_still_compile_and_run(semantic_btrcc: Path, 
         "    if (!ints.tryPublish(7) || !floats.tryPublish(1.5f) || !points.tryPublish(point) || !flags.tryPublish(true)) {\n"
         "        return 1;\n"
         "    }\n"
-        "    if (!relay.send(3) || !relay.send(point) || shelf.boxes.len != 1) {\n"
+        "    if (!relay.send(3) || !relay.send(point) || shelf.boxes.length != 1) {\n"
         "        return 2;\n"
         "    }\n"
         "    return 0;\n"

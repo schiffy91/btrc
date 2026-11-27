@@ -73,7 +73,7 @@ PAIRS = [
             while (i < n) { v.push(i++); }
             for (int k = 0; k < n; k++) { v.push(k * 2); }
             do { v.push(i--); } while (i > 0);
-            print(f"{v.len}");
+            print(f"{v.length}");
             return 0;
         }
         """,
@@ -86,7 +86,7 @@ PAIRS = [
             while (i < n)   v.push(i++);
             for (int k = 0; k < n; k++)   v.push(k * 2);
             do   v.push(i--);   while (i > 0);
-            print(f"{v.len}");
+            print(f"{v.length}");
             return 0;
         }
         """,
@@ -171,8 +171,8 @@ PAIRS = [
             for (int i = 0; i < 4; i++) { for (int j = 0; j < 4; j++) { if (j > i) { break; } else if (j == 1) { continue; } else { names.push(f"{i}:{j}"); } } }
             int k = 0;
             while (k < 6) { if (k++ % 2 == 0) { continue; } else { names.push(f"odd {k}"); } }
-            do { if (names.len > 100) { return 1; } } while (names.len > 1000);
-            print(f"{names.len}");
+            do { if (names.length > 100) { return 1; } } while (names.length > 1000);
+            print(f"{names.length}");
             return 0;
         }
         """,
@@ -183,8 +183,8 @@ PAIRS = [
             for (int i = 0; i < 4; i++)   for (int j = 0; j < 4; j++)   if (j > i)   break;   else if (j == 1)   continue;   else   names.push(f"{i}:{j}");
             int k = 0;
             while (k < 6)   if (k++ % 2 == 0)   continue;   else   names.push(f"odd {k}");
-            do   if (names.len > 100)   return 1;   while (names.len > 1000);
-            print(f"{names.len}");
+            do   if (names.length > 100)   return 1;   while (names.length > 1000);
+            print(f"{names.length}");
             return 0;
         }
         """,

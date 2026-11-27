@@ -18,7 +18,7 @@ DEFAULTS_AND_ALIASING = r"""
 int main() {
     IRNode empty = IRNode();
     assert(empty.canFallThrough && empty.payload == null);
-    assert(empty.args().len == 0 && empty.stmts().len == 0 && empty.fieldNames().len == 0);
+    assert(empty.args().length == 0 && empty.stmts().length == 0 && empty.fieldNames().length == 0);
     assert(empty.payload == null && empty.argsStorage == null);
 
     IRNode leaf = IRNode.variable("leaf");
@@ -27,12 +27,12 @@ int main() {
     IRNode clause = IRNode.caseClause(null, statements, true);
     IRNode wrapper = IRNode.block(clause.stmts());
     wrapper.stmtsMut().push(IRNode.returnStatement(another));
-    assert(clause.stmts().len == 2 && statements.len == 2);
+    assert(clause.stmts().length == 2 && statements.length == 2);
     assert(((IRControlPayload)clause.payload).value == null);
     assert(((IRControlPayload)clause.payload).fallsThrough);
     assert(!((IRControlPayload)wrapper.payload).fallsThrough);
     ((IRControlPayload)wrapper.payload).stmtsStorage = [];
-    assert(wrapper.stmts().len == 0 && clause.stmts().len == 2);
+    assert(wrapper.stmts().length == 0 && clause.stmts().length == 2);
 
     IRNode unary = IRNode.unary("-", leaf, true);
     IRNode cast = IRNode.cast("id", leaf, "retain");
@@ -148,7 +148,7 @@ int main() {
     ((IRNativePayload)nativeBlock.payload).targetType = "void";
     ((IRNativePayload)nativeBlock.payload).body = block;
     signature.push(IRParam("long", "second"));
-    assert(((IRNativePayload)nativeBlock.payload).params.len == 2);
+    assert(((IRNativePayload)nativeBlock.payload).params.length == 2);
     assert(((IRNativePayload)nativeBlock.payload).targetType == "void");
     assert(((IRNativePayload)nativeBlock.payload).body == block);
     assert(((IRNativePayload)message.payload).obj == leaf && message.name == "accept:" && message.args().get(0) == leaf);
@@ -164,7 +164,7 @@ int main() {
     Vector<string> names = ["member"];
     IRNode compound = IRNode.compoundLiteral("Record", names, [leaf]);
     names.push("second");
-    assert(compound.fieldNames().len == 2 && compound.args().get(0) == leaf);
+    assert(compound.fieldNames().length == 2 && compound.args().get(0) == leaf);
     IRNode field = IRNode.fieldAccess(leaf, "bits", false);
     ((IRProjectionPayload)field.payload).bitField = true;
     field.sourceAddress = true;

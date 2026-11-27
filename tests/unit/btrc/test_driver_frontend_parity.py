@@ -29,24 +29,25 @@ def _run(command: list[str], *, timeout: int = 120) -> subprocess.CompletedProce
     )
 
 
-def _reference(program: Path, output: Path, *flags: str):
-    return _run(
-        [
-            sys.executable,
-            "-m",
-            "src.compiler.python.main",
-            *flags,
-            "--no-stdlib",
-            "--no-cache",
-            str(program),
-            "-o",
-            str(output),
-        ]
-    )
+def _reference(program: Path, output: Path, *flags: str, no_stdlib: bool = True):
+    command = [
+        sys.executable,
+        "-m",
+        "src.compiler.python.main",
+        *flags,
+    ]
+    if no_stdlib:
+        command.append("--no-stdlib")
+    command.extend(["--no-cache", str(program), "-o", str(output)])
+    return _run(command)
 
 
-def _selfhost(compiler: Path, program: Path, *flags: str):
-    return _run([str(compiler), *flags, "--no-stdlib", str(program)])
+def _selfhost(compiler: Path, program: Path, *flags: str, no_stdlib: bool = True):
+    command = [str(compiler), *flags]
+    if no_stdlib:
+        command.append("--no-stdlib")
+    command.append(str(program))
+    return _run(command)
 
 
 @pytest.mark.parametrize(
@@ -102,8 +103,8 @@ def test_real_corpus_source_compiles_in_both_strict_modes(
     flags: tuple[str, ...],
 ) -> None:
     program = REPO / "tests/corpus/collections/VectorBool.btrc"
-    selfhost = _selfhost(semantic_btrcc, program, *flags)
-    reference = _reference(program, tmp_path / "reference.c", *flags)
+    selfhost = _selfhost(semantic_btrcc, program, *flags, no_stdlib=False)
+    reference = _reference(program, tmp_path / "reference.c", *flags, no_stdlib=False)
 
     assert selfhost.returncode == 0 and selfhost.stdout.strip(), selfhost.stderr
     assert reference.returncode == 0, reference.stderr

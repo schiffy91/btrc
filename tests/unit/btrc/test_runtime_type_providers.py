@@ -180,7 +180,7 @@ def test_runtime_identifier_scan_excludes_quoted_and_commented_names(semantic_bt
         checks.append(f"""{{
             Map<string, bool> found = {{}};
             RuntimeReferenceCollector.collectIdentifiers({json.dumps(text)}, found);
-            assert(found.len == {len(names)});
+            assert(found.length == {len(names)});
             {assertions}
         }}""")
     source = f"""
@@ -192,7 +192,7 @@ def test_runtime_identifier_scan_excludes_quoted_and_commented_names(semantic_bt
             Map<string, bool> selected = {{"prior": true}};
             RuntimeReferenceCollector.collectIdentifiers(
                 "keep discard /* hidden */", selected, candidates);
-            assert(selected.len == 2 && selected.has("keep") && selected.has("prior"));
+            assert(selected.length == 2 && selected.has("keep") && selected.has("prior"));
             return 0;
         }}
     """
@@ -308,7 +308,7 @@ def test_generated_runtime_metadata_and_sources_match_manifest(semantic_btrcc, t
 
         void writeValues(Vector<string>? values) {{
             if (values == null) {{ printf("-1\\n"); return; }}
-            printf("%d\\n", values.len);
+            printf("%d\\n", values.length);
             for value in values {{ printf("%s\\n", value); }}
         }}
         int main() {{
@@ -321,9 +321,9 @@ def test_generated_runtime_metadata_and_sources_match_manifest(semantic_btrcc, t
                 writeValues(providers.dependencies(row.name));
                 var headers = providers.headers(row.name);
                 writeValues(headers);
-                int length = headers.len;
+                int length = headers.length;
                 headers.push("private-copy");
-                assert(providers.headers(row.name).len == length);
+                assert(providers.headers(row.name).length == length);
                 printf("%s\\n", providers.source(row.name));
             }}
             return 0;

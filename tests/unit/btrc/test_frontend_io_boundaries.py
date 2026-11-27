@@ -16,9 +16,13 @@ REPO = Path(__file__).resolve().parents[3]
 CC = configured_c_compiler()
 
 
-def _selfhost(compiler: Path, program: Path, *, timeout: int = 120):
+def _selfhost(compiler: Path, program: Path, *, timeout: int = 120, no_stdlib: bool = True):
+    command = [str(compiler)]
+    if no_stdlib:
+        command.append("--no-stdlib")
+    command.append(str(program))
     return subprocess.run(
-        [str(compiler), "--no-stdlib", str(program)],
+        command,
         cwd=REPO,
         capture_output=True,
         text=True,
@@ -26,18 +30,18 @@ def _selfhost(compiler: Path, program: Path, *, timeout: int = 120):
     )
 
 
-def _reference(program: Path, output: Path, *, timeout: int = 120):
+def _reference(program: Path, output: Path, *, timeout: int = 120, no_stdlib: bool = True):
+    command = [
+        sys.executable,
+        "-m",
+        "src.compiler.python.main",
+        str(program),
+    ]
+    if no_stdlib:
+        command.append("--no-stdlib")
+    command.extend(["--no-cache", "-o", str(output)])
     return subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "src.compiler.python.main",
-            str(program),
-            "--no-stdlib",
-            "--no-cache",
-            "-o",
-            str(output),
-        ],
+        command,
         cwd=REPO,
         capture_output=True,
         text=True,
@@ -207,7 +211,9 @@ def test_malformed_imports_are_not_removed_before_parsing(
     assert reference.returncode != 0
 
 
-@pytest.mark.parametrize("directive", ["import Library . Math", "import Library . { Math }"])
+@pytest.mark.parametrize(
+    "directive", ["import Library . Core . Math . Math", "import Library . { Core . Math . Math }"]
+)
 def test_spaced_library_imports_follow_the_grammar(
     semantic_btrcc: Path,
     tmp_path: Path,
@@ -240,7 +246,7 @@ def test_quoted_import_uses_the_lexer_payload(
 
 @pytest.mark.parametrize(
     "directive",
-    ["import Library.{\n Math,\n Vector\n}", "import Library .\n Math"],
+    ["import Library.{\n Core.Math.Math,\n Core.Collections.Vector\n}", "import Library . Core . Math .\n Math"],
 )
 def test_multiline_imports_follow_the_whitespace_insensitive_grammar(
     semantic_btrcc: Path,
@@ -280,8 +286,8 @@ def test_frontend_traversal_is_iterative_and_streaming() -> None:
     source_io = (REPO / "src/compiler/btrc/frontend/SourceIo.btrc").read_text()
     stdlib = (REPO / "src/compiler/btrc/frontend/Stdlib.btrc").read_text()
     models = (REPO / "src/compiler/btrc/frontend/Models.btrc").read_text()
-    filesystem = (REPO / "src/stdlib/FileSystem/FileSystem.btrc").read_text()
-    stream_io = (REPO / "src/stdlib/IO.btrc").read_text()
+    filesystem = (REPO / "src/stdlib/System/FileSystem/FileSystem.btrc").read_text()
+    stream_io = (REPO / "src/stdlib/System/FileSystem/IO.btrc").read_text()
     python_sources = (REPO / "src/compiler/python/frontend/sources.py").read_text()
     python_imports = (REPO / "src/compiler/python/frontend/imports.py").read_text()
 
@@ -375,7 +381,7 @@ def test_frontend_resolver_reuse_resets_state_and_isolates_results(
         encoding="utf-8",
     )
 
-    transpile = _reference(program, generated, timeout=300)
+    transpile = _reference(program, generated, timeout=300, no_stdlib=False)
     assert transpile.returncode == 0, transpile.stderr
     native = subprocess.run(
         [
@@ -457,30 +463,30 @@ def test_import_resolver_owns_deterministic_bulk_paths_and_c11_rendering(
         "        importsDirectory, firstChildren, firstFiles, suffixes, true);\n"
         "    directories.partition(\n"
         "        importsDirectory, secondChildren, secondFiles, suffixes, true);\n"
-        "    if (firstChildren.len != secondChildren.len\n"
-        "            || firstFiles.len != secondFiles.len\n"
-        "            || firstChildren.len != 1\n"
-        "            || firstFiles.len != 2) { return 1; }\n"
+        "    if (firstChildren.length != secondChildren.length\n"
+        "            || firstFiles.length != secondFiles.length\n"
+        "            || firstChildren.length != 1\n"
+        "            || firstFiles.length != 2) { return 1; }\n"
         '    if (directories.firstEntryWithChildFile(importsDirectory, "b.btrc").isEmpty()\n'
         "            || !directories.firstEntryWithChildFile(\n"
         '                importsDirectory, "b.btrc").endsWith("/nested/b.btrc")\n'
         "            || !directories.firstEntryWithChildFile(\n"
         '                importsDirectory, "absent.btrc").isEmpty()) { return 2; }\n'
-        '    if (directories.sortedNamesWithSuffix(importsDirectory, ".btrc").len != 1) { return 8; }\n'
+        '    if (directories.sortedNamesWithSuffix(importsDirectory, ".btrc").length != 1) { return 8; }\n'
         '    FeSourceText firstText = FeSourceText("alpha\\nbeta\\n");\n'
         '    FeSourceText secondText = FeSourceText("Library.Vector");\n'
         "    Vector<string> firstLines = firstText.lines();\n"
-        "    if (firstLines.len != 3 || firstText.lineCount() != 3\n"
+        "    if (firstLines.length != 3 || firstText.lineCount() != 3\n"
         '            || !firstText.startsWithAt(6, "beta")\n'
         '            || firstText.startsWithAt(-1, "alpha")\n'
         '            || !secondText.startsWithAt(0, "Library.")\n'
         '            || !FeSourceText.joinLines(firstLines).equals("alpha\\nbeta\\n")) { return 3; }\n'
         '    Vector<string> direct = resolver.resolveSpec("./imports/*", sourceDirectory);\n'
-        "    if (direct.len != 2\n"
+        "    if (direct.length != 2\n"
         '            || !PathTools.basename(direct.get(0)).equals("a.btrc")\n'
         '            || !PathTools.basename(direct.get(1)).equals("z.c")) { return 4; }\n'
         '    Vector<string> recursive = resolver.resolveSpec("./imports/**", sourceDirectory);\n'
-        "    if (recursive.len != 3\n"
+        "    if (recursive.length != 3\n"
         '            || !PathTools.basename(recursive.get(0)).equals("a.btrc")\n'
         '            || !recursive.get(1).endsWith("/nested/b.btrc")\n'
         '            || !PathTools.basename(recursive.get(2)).equals("z.c")) { return 5; }\n'
@@ -491,7 +497,7 @@ def test_import_resolver_owns_deterministic_bulk_paths_and_c11_rendering(
         encoding="utf-8",
     )
 
-    transpile = _reference(program, generated, timeout=300)
+    transpile = _reference(program, generated, timeout=300, no_stdlib=False)
     assert transpile.returncode == 0, transpile.stderr
     native = subprocess.run(
         [
@@ -602,9 +608,9 @@ def test_stdlib_repository_instances_reuse_their_own_isolated_state(
     )
 
     if frontend == "reference":
-        transpile = _reference(program, generated, timeout=300)
+        transpile = _reference(program, generated, timeout=300, no_stdlib=False)
     else:
-        transpile = _selfhost(request.getfixturevalue("semantic_btrcc"), program, timeout=300)
+        transpile = _selfhost(request.getfixturevalue("semantic_btrcc"), program, timeout=300, no_stdlib=False)
         generated.write_text(transpile.stdout, encoding="utf-8")
     assert transpile.returncode == 0, transpile.stderr
     native = subprocess.run(
@@ -692,7 +698,7 @@ def test_stdlib_symbol_index_detects_changes_and_recovers_atomically(
         "    index.mergeInto(firstSymbols);\n"
         "    if (!first.success || !index.currentFor(firstSnapshot)\n"
         '            || !firstSymbols.has("Alpha")\n'
-        '            || firstSymbols.get("Alpha").len != 1) { return 1; }\n'
+        '            || firstSymbols.get("Alpha").length != 1) { return 1; }\n'
         f"    if (!FileSystem.writeText({json.dumps(str(indexed_source))}, "
         f"{json.dumps(invalid_stdlib_source)})) {{ return 2; }}\n"
         "    FeStdlibRootSnapshot invalidSnapshot = repository.rootSnapshot();\n"
@@ -706,7 +712,7 @@ def test_stdlib_symbol_index_detects_changes_and_recovers_atomically(
         "            || !index.currentFor(firstSnapshot)\n"
         "            || index.currentFor(invalidSnapshot)\n"
         '            || !failedSymbols.has("Alpha")\n'
-        '            || failedSymbols.get("Alpha").len != 1\n'
+        '            || failedSymbols.get("Alpha").length != 1\n'
         '            || failedSymbols.has("Beta")) { return 3; }\n'
         f"    if (!FileSystem.writeText({json.dumps(str(indexed_source))}, "
         f"{json.dumps(fixed_stdlib_source)})) {{ return 4; }}\n"
@@ -721,14 +727,14 @@ def test_stdlib_symbol_index_detects_changes_and_recovers_atomically(
         '            || fixedSymbols.has("Alpha")\n'
         '            || !fixedSymbols.has("Beta")\n'
         '            || !fixedSymbols.has("Gamma")\n'
-        '            || fixedSymbols.get("Beta").len != 1\n'
-        '            || fixedSymbols.get("Gamma").len != 1) { return 5; }\n'
+        '            || fixedSymbols.get("Beta").length != 1\n'
+        '            || fixedSymbols.get("Gamma").length != 1) { return 5; }\n'
         "    return 0;\n"
         "}\n",
         encoding="utf-8",
     )
 
-    transpile = _selfhost(semantic_btrcc, program, timeout=300)
+    transpile = _selfhost(semantic_btrcc, program, timeout=300, no_stdlib=False)
     assert transpile.returncode == 0 and transpile.stdout.strip(), transpile.stderr
     generated.write_text(transpile.stdout, encoding="utf-8")
     native = subprocess.run(
@@ -810,7 +816,7 @@ def test_store_source_identity_survives_deduplicating_relinks(tmp_path: Path) ->
         encoding="utf-8",
     )
 
-    transpile = _reference(program, generated, timeout=300)
+    transpile = _reference(program, generated, timeout=300, no_stdlib=False)
     assert transpile.returncode == 0, transpile.stderr
     native = subprocess.run(
         [

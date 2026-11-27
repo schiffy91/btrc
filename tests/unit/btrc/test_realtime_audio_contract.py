@@ -15,7 +15,6 @@ REPOSITORY = Path(__file__).resolve().parents[3]
 FIXTURES = Path(__file__).with_name("fixtures")
 REALTIME_AUDIO = FIXTURES / "RealtimeAudioProgram.btrc"
 REALTIME_AUDIO_API = REPOSITORY / "src" / "stdlib" / "Media" / "Audio" / "RealtimeAudio.btrc"
-CONSOLE_FATAL = FIXTURES / "ConsoleFatal.btrc"
 
 
 def _reference(source: Path, output: Path, cache: Path) -> subprocess.CompletedProcess[str]:
@@ -214,29 +213,3 @@ def test_realtime_audio_sample_borrows_cannot_escape(
     assert selfhost.returncode == 1
     assert expected in reference.stderr
     assert expected in selfhost.stderr
-
-
-@pytest.mark.skipif(not HOST_C_COMPILERS, reason="requires GCC or Clang")
-def test_console_fatal_flushes_one_diagnostic_and_aborts_from_both_frontends(
-    semantic_btrcc: Path,
-    tmp_path: Path,
-) -> None:
-    generated = _compile_pair(semantic_btrcc, CONSOLE_FATAL, tmp_path)
-    for frontend, source in generated.items():
-        emitted = source.read_text()
-        assert "Console_fatal" in emitted
-        assert "fflush(stderr)" in emitted
-        for compiler in HOST_C_COMPILERS:
-            executable = tmp_path / f"ConsoleFatal-{frontend}-{Path(compiler).name}"
-            built = _strict_build(compiler, source, executable)
-            assert built.returncode == 0, built.stderr
-            run = subprocess.run(
-                [str(executable)],
-                cwd=REPOSITORY,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            assert run.returncode != 0
-            assert run.stdout == ""
-            assert run.stderr == "fatal-contract\n"

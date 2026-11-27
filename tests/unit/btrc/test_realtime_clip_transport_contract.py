@@ -14,8 +14,8 @@ from tests.harness.runner import BTRC_TRANSPILE_TIMEOUT
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 FIXTURE = Path(__file__).with_name("fixtures") / "RealtimeClipTransportContract.btrc"
-CONTRACT = REPOSITORY / "src" / "stdlib" / "Realtime" / "RealtimeClipTransport.btrc"
-PRACTICE = REPOSITORY / "src" / "stdlib" / "Realtime" / "RealtimeClipPractice.btrc"
+CONTRACT = REPOSITORY / "src" / "stdlib" / "Media" / "Transport" / "RealtimeClipTransport.btrc"
+PRACTICE = REPOSITORY / "src" / "stdlib" / "Media" / "Transport" / "RealtimeClipPractice.btrc"
 
 
 def _reference(output: Path, cache: Path) -> subprocess.CompletedProcess[str]:

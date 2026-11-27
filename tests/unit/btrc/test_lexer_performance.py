@@ -71,6 +71,6 @@ def test_operator_scan_scales_linearly(
 
 def test_lexer_cursor_does_not_rescan_source_text() -> None:
     source = (REPO / "src/compiler/btrc/lexer/Lexer.btrc").read_text()
-    assert "self.sourceLen = source.length();" in source
+    assert "self.sourceLen = source.length;" in source
     assert "self.source.length()" not in source
     assert "self.source.substring(self.pos, oplen)" not in source

@@ -350,7 +350,7 @@ int main() {
     Bytes bytes = Bytes();
     string owner = "abc";
     bytes.appendRaw((char*)owner, 3);
-    return bytes.length() == 3 && bytes.get(1) == 98 ? 0 : 1;
+    return bytes.length == 3 && bytes.get(1) == 98 ? 0 : 1;
 }
 """
 

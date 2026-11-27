@@ -5,11 +5,15 @@ from __future__ import annotations
 from pathlib import Path
 
 from tests.unit.btrc.runtime_ownership_harness import (
-    compile_reference_source,
     require_sanitizers,
     sanitized_build_and_run,
 )
-from tests.unit.btrc.selfhost_snippet_harness import REPO, compile_source, strict_build_and_run
+from tests.unit.btrc.selfhost_snippet_harness import (
+    REPO,
+    compile_reference_source,
+    compile_source,
+    strict_build_and_run,
+)
 
 FIXTURE = REPO / "tests/unit/btrc/fixtures/CollectionLiteralOwnershipRuntime.btrc"
 
@@ -17,7 +21,7 @@ FIXTURE = REPO / "tests/unit/btrc/fixtures/CollectionLiteralOwnershipRuntime.btr
 def _compile_both(semantic_btrcc: Path, tmp_path: Path):
     source = FIXTURE.read_text()
     selfhost, selfhost_source = compile_source(semantic_btrcc, tmp_path, source, no_stdlib=False)
-    reference, reference_source = compile_reference_source(tmp_path, source, "collection-literals")
+    reference, reference_source = compile_reference_source(tmp_path, source, no_stdlib=False)
     assert selfhost.returncode == 0, selfhost.stderr
     assert reference.returncode == 0, reference.stderr
     return selfhost_source, reference_source

@@ -1149,7 +1149,7 @@ def test_selfhost_conditions_each_file_as_the_reference(conditional_driver: Path
 
 
 def test_selfhost_conditions_the_corpus_program_as_the_reference(conditional_driver: Path, tmp_path: Path) -> None:
-    source = (TESTS / "c_compat" / "PreprocessorConditionals.btrc").read_text()
+    source = (TESTS / "corpus" / "c_compat" / "PreprocessorConditionals.btrc").read_text()
     assert selfhost_condition(conditional_driver, tmp_path, source) == reference_condition(source)
 
 

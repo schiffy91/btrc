@@ -25,6 +25,8 @@ import pytest
 
 from src.compiler.python.abi.generated import HOSTED_PLATFORM_UNAVAILABLE
 from src.compiler.python.abi.hosted import HOSTED_ABI
+from src.compiler.python.frontend.packages import PackageTarget
+from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
 
 REPO = Path(__file__).resolve().parents[3]
 TIMEOUT = 300
@@ -101,7 +103,14 @@ class Frontends:
         self.root = root
         self.compiles = 0
 
-    def compile(self, files: dict[str, str], target: str, *flags: str, cache: Path | None = None) -> dict[str, Outcome]:
+    def compile(
+        self,
+        files: dict[str, str],
+        target: str,
+        *flags: str,
+        cache: Path | None = None,
+        extra_env: dict[str, str] | None = None,
+    ) -> dict[str, Outcome]:
         """Compile Main.btrc through each compiler in a fresh directory.
 
         With ``cache``, the directory is the same for every call, since a
@@ -121,6 +130,8 @@ class Frontends:
             if cache is None:
                 arguments.insert(0, "--no-cache")
             environment = {**os.environ, "BTRC_HOME": str(REPO / "src")}
+            if extra_env:
+                environment.update(extra_env)
             if cache is not None:
                 environment["BTRC_CACHE_DIR"] = str(cache / frontend)
             command = (
@@ -277,9 +288,18 @@ def test_the_first_reference_by_owner_then_name_is_reported(frontends: Frontends
 # -- Stdlib reachability ------------------------------------------------------
 
 
+def _target_native_env(target: str) -> dict[str, str]:
+    row = PackageTarget.parse(target).row
+    try:
+        sysroot = TargetToolchain(row).sysroot()
+    except NativePlanError as error:
+        pytest.skip(str(error))
+    return {"BTRC_NATIVE_TARGET": row.triple, "BTRC_NATIVE_SYSROOT": str(sysroot)}
+
+
 def test_an_unused_stdlib_import_that_names_unavailable_symbols_compiles(frontends: Frontends) -> None:
     program = {"Main.btrc": "import Library.System.Process;\nint main() {\n    return 0;\n}\n"}
-    assert_compiled(frontends.compile(program, "windows-x86_64"))
+    assert_compiled(frontends.compile(program, "windows-x86_64", extra_env=_target_native_env("windows-x86_64")))
 
 
 MATCHING_PROGRAM = {
@@ -321,7 +341,7 @@ def test_both_compilers_agree_on_a_reached_stdlib_provider(frontends: Frontends)
             "    return 0;\n}\n"
         )
     }
-    outcomes = frontends.compile(program, "windows-x86_64")
+    outcomes = frontends.compile(program, "windows-x86_64", extra_env=_target_native_env("windows-x86_64"))
     reference, selfhost = outcomes["reference"].result, outcomes["selfhost"].result
     assert (reference.returncode, reference.stderr) == (selfhost.returncode, selfhost.stderr)
     if reference.returncode != 0:

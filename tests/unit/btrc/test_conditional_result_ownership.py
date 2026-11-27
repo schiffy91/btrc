@@ -158,7 +158,7 @@ class Choice{parameters} {{
  public Choice( {receiver_type} holder) {{ self.holder = holder; }}
  public void exercise(bool chosen) {{
   Vector<int> values = chosen ? self.holder.same().read() : [];
-  assert(values.len == (chosen ? 1 : 0));
+  assert(values.length == (chosen ? 1 : 0));
  }}
 }}
 void visit(bool chosen) {{

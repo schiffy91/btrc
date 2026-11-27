@@ -7,11 +7,10 @@ from pathlib import Path
 
 from tests.harness.c_toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.runtime_ownership_harness import (
-    compile_reference_source,
     require_sanitizers,
     sanitized_build_and_run,
 )
-from tests.unit.btrc.selfhost_snippet_harness import REPO, compile_source
+from tests.unit.btrc.selfhost_snippet_harness import REPO, compile_reference_source, compile_source
 
 FIXTURE = REPO / "tests/unit/btrc/fixtures/PolymorphicArcRuntime.btrc"
 
@@ -27,7 +26,7 @@ def _compile_both(semantic_btrcc: Path, tmp_path: Path):
     reference, reference_source = compile_reference_source(
         tmp_path,
         source,
-        "polymorphic-arc",
+        no_stdlib=False,
     )
     assert selfhost.returncode == 0, selfhost.stderr
     assert reference.returncode == 0, reference.stderr
