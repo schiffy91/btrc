@@ -87,7 +87,8 @@ after its folder: `Net/HTTP/HTTP.btrc`, `System/FileSystem/FileSystem.btrc`,
 selects the facade, and the other modules are addressed by path
 (`Library.Net.HTTP.HTTPClient`, `Library.System.FileSystem.FileTree`,
 `Library.Crypto.Hash.SHA256`). A facade only imports. Write the package name
-once: `Library.Net.HTTP`, never `Library.Net.HTTP.HTTP`.
+once: `Library.Net.HTTP` is the facade, and a path that repeats the name is
+rejected by `tests/unit/btrc/test_naming_convention_contract.py`.
 
 Some packages have no facade, and a consumer imports the modules it uses:
 `GPU` (`Library.GPU.GPUDevice`), `Media/Realtime`
