@@ -1116,11 +1116,30 @@ class IRStatementSequence:
         return any(isinstance(node, IRVar) and node.name == name for node in IRNode.walk_value(self.statements))
 
     @classmethod
+    def _expression_may_complete(cls, expression) -> bool:
+        """Whether evaluating ``expression`` can finish.
+
+        A never-returning call ends the statement that evaluates it as its
+        whole expression, as a comma element, or as the result of a statement
+        expression. btrcc's IRStatementSequence.expressionMayComplete is the
+        same rule.
+        """
+        if isinstance(expression, IRCall):
+            return not expression.never_returns
+        if isinstance(expression, IRStmtExpr):
+            return cls(expression.stmts).may_fall_through() and cls._expression_may_complete(expression.result)
+        if isinstance(expression, IRCommaExpr):
+            return all(cls._expression_may_complete(element) for element in expression.expressions)
+        return True
+
+    @classmethod
     def _statement_may_fall_through(cls, statement) -> bool:
         if isinstance(statement, (IRReturn, IRBreak, IRContinue, IRGoto)):
             return False
-        if isinstance(statement, IRExprStmt) and isinstance(statement.expr, IRCall) and statement.expr.never_returns:
-            return False
+        if isinstance(statement, IRExprStmt):
+            return cls._expression_may_complete(statement.expr)
+        if isinstance(statement, IRVarDecl):
+            return cls._expression_may_complete(statement.init)
         if isinstance(statement, IRBlock):
             return cls(statement.stmts).may_fall_through()
         if isinstance(statement, IRObjectiveCAutoreleasePool):
