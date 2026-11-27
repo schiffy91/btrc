@@ -193,8 +193,9 @@ python3 -m src.runtime.link_plan.native_plan \
 The plan is JSON. It lists the translation units, include directories,
 defines, frameworks, libraries and pkg-config packages for one target.
 Manifests cannot inject compiler flags or shell commands. Pass
-`--target OS-ARCH` to plan for another platform; `btrcc` requires it. The Nix
-package installs the builder as `btrc-native-plan`.
+`--target OS-ARCH` to plan for another platform; without it the compiler
+plans for the host. The Nix package installs the builder as
+`btrc-native-plan`.
 
 ## Callbacks
 

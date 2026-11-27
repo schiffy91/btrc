@@ -56,8 +56,8 @@ cc -std=c11 words.c -o words -lm -lpthread
 the: 2, fox: 1, cat: 0
 ```
 
-The program has no `free`, no header file and no import. `Counter` and its map
-are reference counted and released when `main` returns. `Map`, `Strings` and
+The program never calls `free` and has no header file or import line.
+`Counter` and its map are reference counted and released when `main` returns. `Map`, `Strings` and
 the other everyday types come from the Core prelude, which every file imports
 without saying so.
 
