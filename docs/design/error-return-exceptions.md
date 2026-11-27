@@ -1302,7 +1302,7 @@ deleted according to the facts of the build that produced it.
   is unchanged and is not used for effects: it mixes callees, function
   references and variable names (`modules.py:121-129`).
 
-The interchange test (`tests/unit/btrc/test_module_record_interchange.py`)
+The interchange test (`tests/unit/python/test_module_record_interchange.py`)
 pins the text in both compilers.
 
 **Keys.** `btrc-module-unit-v8` becomes `v9` (`modules.py:1126-1131`;

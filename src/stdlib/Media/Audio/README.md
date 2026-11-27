@@ -2,10 +2,10 @@
 
 Portable device discovery/negotiation/lifecycle lives in `AudioDevice.btrc`;
 callback contracts and routing live in `RealtimeAudio.btrc` and
-`RealtimeAudioRouter.btrc`. Import them as `Library.Audio.AudioDevice`, etc.
+`RealtimeAudioRouter.btrc`. Import them as `Library.Media.Audio.AudioDevice`, etc.
 
 Applications open the target's device provider with `Audio.createDevice()`
-(`import Library.Audio;`). The facade calls the private `AudioProvider` module,
+(`import Library.Media.Audio;`). The facade calls the private `AudioProvider` module,
 which the `[[package.providers]]` entries in this group's `btrc.toml` select per
 compilation target: `MacOS.AudioProvider` (CoreAudio, through
 `MacOS/MacOSAudioDevice.btrc` and the SDK declared by `MacOS/Hardware.h`) for
@@ -63,7 +63,7 @@ does not qualify that AudioUnit lifetime boundary.
 Preparation initializes the audio unit without publishing a render callback.
 Start installs the callback immediately before starting output, so failed
 initialization cannot leave a published callback. The actual HAL ordering test
-(`src/tests/native/audio/CallbackInstallation.c`) exercises silent
+(`tests/native/audio/CallbackInstallation.c`) exercises silent
 output across repeated installation/start/stop cycles, including stop before
 the first start and repeated stop. This qualifies the ordering on the tested
 native backend; it does not infer an asynchronous entry barrier from a status
@@ -98,7 +98,7 @@ advertises, including `default`. A self-contained file in `ALSA_CONFIG_PATH`
 can route a persisted ID to a null PCM, or to a regular raw float file backed
 by a null PCM. These routes support PCM aliases and pass-through `plug`
 wrappers. Like the ALSA null plugin, these PCMs can process offline audio
-faster than real time. `Library.Audio` itself uses only first-party kernel PCM,
+faster than real time. `Library.Media.Audio` itself uses only first-party kernel PCM,
 PulseAudio/PipeWire, and self-contained null/raw-file routes.
 
 Each session runs one worker, with a bounded wait for each device. Kernel
@@ -116,14 +116,14 @@ PCM ioctl fixture. To check real kernel transfer, load the kernel's
 
 ```sh
 sudo modprobe snd-aloop
-BTRC_TEST_AUDIO_HARDWARE=1 python -m pytest src/tests/python/test_native_linux_providers.py -k '(linux_audio_loopback and alsa-loopback) or linux_audio_resampling' --compilers=both
+BTRC_TEST_AUDIO_HARDWARE=1 python -m pytest tests/unit/python/test_native_linux_providers.py -k '(linux_audio_loopback and alsa-loopback) or linux_audio_resampling' --compilers=both
 ```
 
 For the real sound-server round-trip, select a test sink and its matching
 monitor as that server's default source, then run the same sample test.
 
 ```sh
-BTRC_TEST_PULSE_MONITOR=1 python -m pytest src/tests/python/test_native_linux_providers.py -k 'linux_audio_loopback and pulse-monitor' --compilers=both
+BTRC_TEST_PULSE_MONITOR=1 python -m pytest tests/unit/python/test_native_linux_providers.py -k 'linux_audio_loopback and pulse-monitor' --compilers=both
 ```
 
 Windows remains unimplemented.

@@ -1,4 +1,4 @@
-# `Library.BackgroundJobs`
+# `Library.System.Concurrency`
 
 `BackgroundJobExecutor` is the bounded worker-pool boundary for serialized
 applications. It complements `spawn()`/`Thread.join()` when the owner loop must
@@ -35,9 +35,9 @@ normalized to `BACKGROUND_JOB_FAILED` before it can cross the C ABI; actions
 must eventually return after cancellation.
 
 Queueing, cancellation and completion publication live in
-`BackgroundJobExecutor.btrc`; `BackgroundJobs.btrc` is the group facade, which
+`BackgroundJobExecutor.btrc`; `Concurrency.btrc` is the group facade, which
 also re-exports the worker-pool contracts. The package imports pthread
-declarations through `BackgroundJobs/NativeThreads.h`; it does not link a
+declarations through `NativeThreads.h`; it does not link a
 separate background-jobs C runtime.
 
 `close()` currently blocks while joining workers. It is not a nonblocking UI
@@ -49,7 +49,7 @@ is reported separately after resources have been reclaimed. Application owners
 must preserve that error rather than treating a later `ALREADY_CLOSED` result
 as successful shutdown.
 
-## Native worker threads: `Library.BackgroundJobs.NativeWorker`
+## Native worker threads: `Library.System.Concurrency.NativeWorker`
 
 `NativeWorker` is the one owner of a joinable native thread that runs managed
 code, shared by `BackgroundJobExecutor` (one per worker) and the Linux ALSA
@@ -71,7 +71,7 @@ once; its owner thread alone calls `start`, `join`, `running` and
 entry's internal hook, never called directly. One that is dropped unjoined
 leaks its thread rather than freeing what the thread runs.
 
-## Worker pools: `Library.BackgroundJobs.WorkerPools` and `HostWorkerPools`
+## Worker pools: `Library.System.Concurrency.WorkerPools` and `HostWorkerPools`
 
 Thread workers share the process-wide ARC lock, so ARC-heavy work does not
 scale on them. Measured on macOS arm64, each thread building the same managed
@@ -96,10 +96,10 @@ and it reports no usage.
 
 `ProcessThreads.count()` is the process's live thread count, or -1 where the
 host cannot tell: one `/proc/self/task` entry per thread on linux
-(`Linux/ProcessThreadsProvider`), and on Apple's systems
-(`Apple/ProcessThreadsProvider`) `proc_pidinfo` task info on macOS and the
-threads Mach lists for the task on iOS and iPadOS, whose SDK has no libproc
-(`Apple/ProcessThreads.c`, a C file the provider imports there). The macOS
+(`Linux/ProcessThreadsProvider`), `proc_pidinfo` task info on macOS
+(`MacOS/ProcessThreadsProvider`), and the threads Mach lists for the task on
+iOS and iPadOS, whose SDK has no libproc (`IOS/ProcessThreadsProvider` and
+`IOS/ProcessThreads.c`, a C file that provider imports). The macOS
 half uses system headers alone and has no native binding: the portable
 compiler imports the module, and its cross-release C must stand without a
 macOS SDK or a file of this tree.

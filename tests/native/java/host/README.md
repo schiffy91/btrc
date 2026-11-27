@@ -2,7 +2,7 @@
 
 JavaHost lets a desktop BTRC program start a JVM or use the JVM that loaded
 its native library. It provides the desktop API formerly exposed by
-`Library.Java.JavaVirtualMachine`.
+`Library.Interop.Java.JavaVirtualMachine`.
 
 Add a dependency in the application’s `btrc.toml`. Give the path from that
 manifest to the JavaHost directory in your checkout or compiler distribution.
@@ -19,7 +19,7 @@ reference-accounting calls retain their signatures.
 
 ```btrc
 import JavaHost.JavaVirtualMachine;
-import Library.Vector;
+import Library.Core.Collections.Vector;
 
 int main() {
 	Vector<string> options = ["-Xcheck:jni"];
@@ -52,5 +52,5 @@ Call `btrcJavaAdopt` from the library's `JNI_OnLoad`. Threads, references and
 class loading follow the same rules as [ART adoption](../../../../src/stdlib/Java/README.md).
 The process owns an adopted VM for its entire lifetime.
 
-Android code continues to import `Library.Java.JavaVirtualMachine` and uses
+Android code continues to import `Library.Interop.Java.JavaVirtualMachine` and uses
 the application's ART VM and the NDK.

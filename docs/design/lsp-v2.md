@@ -128,15 +128,15 @@ per-file positions directly.
 
 ## 4. Proof in realistic environments (kept as regression suites)
 
-1. **Grammar suite** (extends `src/tests/vscode/grammar.test.js`): tokenize a fixture
+1. **Grammar suite** (extends `tests/unit/vscode/grammar.test.js`): tokenize a fixture
    mirroring the semu layout (17 glob imports, f-strings, generics); assert
    zero `comment.block` leakage and expected scopes per line. CI-gated.
-2. **Stdio protocol harness** (extends `src/tests/lsp/lsphelp.py`): drive the
+2. **Stdio protocol harness** (extends `tests/unit/lsp/lsphelp.py`): drive the
    *real server process* over stdin/stdout — didOpen, 30-keystroke burst,
    interleaved hover/definition/semanticTokens — assert latency budgets and
    answer correctness against a multi-file fixture project. This simulates
    the editor; it is the test that would have caught every symptom above.
-3. **Equivalence gate for A4/A5**: for every `src/tests/**/*.btrc`, composed
+3. **Equivalence gate for A4/A5**: for every `tests/**/*.btrc`, composed
    analysis must produce the same diagnostics set as today's concatenated
    pipeline (modulo file-qualified positions).
 
@@ -192,6 +192,6 @@ broken to always-on.
 `make test-lsp` is the executable gate. Its unit coverage exercises per-file
 composition and invalidation, immutable snapshots and caches, structured
 diagnostics, lexical fallbacks, protocol coordinates, and editor features.
-`src/tests/lsp/test_stdio_e2e.py` drives the real server over stdin/stdout so
+`tests/unit/lsp/test_stdio_e2e.py` drives the real server over stdin/stdout so
 the same gate also covers protocol startup, document changes, diagnostics,
 and interactive requests end to end.

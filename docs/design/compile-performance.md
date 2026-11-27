@@ -37,7 +37,7 @@ order: `worker=<i> pid=<pid> requests=lower:n,setjmp:n,realtime:n,finish:n
 busy=<op>:Nus,...`, the idle time before requests as `w-wait`, and in btrcc the
 worker's own `u-*`/`l-*` marks and `w-reply`. The owner's later phases still
 count time spent waiting for its workers; the worker lines say where that time
-went. `tools/perf.py`'s `phase_times` sums the owner's line only and
+went. `tests/benchmarks/perf.py`'s `phase_times` sums the owner's line only and
 `worker_phase_times` reads the worker lines. An inline pool (`--jobs 1`, or
 fewer than two stale groups) prints no worker line: its work is the owner's,
 and its marks fold into the owner's line, which is enough to attribute a cold
@@ -45,7 +45,7 @@ build without attaching a profiler. The owner reaps each worker with `wait4`
 and ends that worker's line with what the process used over its whole life,
 `usage=user:Nus,sys:Nus,maxrss:NKiB` (peak resident memory in KiB on macOS
 too, where the kernel reports bytes); a host without `wait4` omits the field,
-and `tools/perf.py`'s `worker_usage` reads it.
+and `tests/benchmarks/perf.py`'s `worker_usage` reads it.
 
 With forked workers, `/usr/bin/time -l` mixes scopes: instructions retired,
 cycles and peak memory footprint describe the owner process only, user and sys
@@ -83,7 +83,7 @@ retry them without new evidence:
   Leaf-sample share is not speedup. This was measured on a **clang** build,
   where a thread-local is a cheap TLV descriptor read, so it says nothing about
   gcc builds, which emit emulated TLS. That distinction is already handled:
-  `default_c_compiler()` in `src/tests/runner.py` selects clang on Darwin, and
+  `default_c_compiler()` in `tests/harness/runner.py` selects clang on Darwin, and
   every gate that builds `btrcc` routes through it.
 - **`-ftls-model=local-exec`.** Identical timings; Darwin resolves
   thread-locals through its own TLV descriptors, not the ELF models that flag
@@ -315,7 +315,7 @@ original scope and are not retroactively qualified by the new harness.
 Both compilers now print the same one-line `<name> timing: phase=NNNus …`
 form; btrcpy's `--profile` is also switched on by `BTRC_TIMING`.
 
-BTRSmith's budgets are no longer measured with `tools/perf.py`.
+BTRSmith's budgets are no longer measured with `tests/benchmarks/perf.py`.
 `python3 -m tools.budget_bench` (Makefile: `perf-budget`) times what a
 developer runs on either frontend, in dev or release mode, directly or through
 BTRSmith's own make: the cold, edit, instance-edit, interface-edit, noop,
@@ -328,8 +328,8 @@ the median, nearest-rank p95 and maximum, per-sample metrics, facts and
 notes. A table writer reads `report["scenarios"]`, not the top-level map the
 schema-1 report had. `python3 -m tools.qualification ingest --budget-bench
 <out>/report.json` records a run in the qualification ledger, and refuses to
-accept a dry run or a failed one. `tools/bench/btrsmith-batch.json` lists the
-batch scenario's ten entry points (PLAN.md D10), and `tools/bench/scripts/`
+accept a dry run or a failed one. `tests/benchmarks/btrsmith-batch.json` lists the
+batch scenario's ten entry points (PLAN.md D10), and `tests/benchmarks/scripts/`
 holds the scripts that drive the harness from a measurement clone.
 
 ### Measuring off the Mac (2026-10-01)
@@ -359,7 +359,7 @@ carries `host_summary`, read from the host by `HostProvenance.summary`
 (`tools/qualification/adapters.py`): chip, cores, memory and OS, which on the
 acceptance Mac is exactly `Apple M1 Max, 8P+2E, 64 GiB, macOS 27.0` and on
 Linux names the CPU model, logical CPUs, memory and kernel, in both
-`budget_bench` and `tools/perf.py`.
+`budget_bench` and `tests/benchmarks/perf.py`.
 
 **Receipts: Linux takes the object-cache-only path.** The reader builds its
 preprocessing provider only under `__APPLE__`, because it binds a session
@@ -385,7 +385,7 @@ included. Its numbers measure the harness, not BTRSmith:
 `configuration.stand_in` marks the report, and qualification refuses it.
 On six small modules, the module-unit/whole-program release ratio reports
 per-unit fixed cost, so its "MISSED" there says nothing about BTRSmith.
-In the container: `tools/linux-ci.sh perf-budget` with
+In the container: `.github/ci/linux-ci.sh perf-budget` with
 `BUDGET_BENCH_OPTIONS=--btrcc /workspace/bin/btrcc --stand-in` (see the
 script's header).
 
@@ -417,7 +417,7 @@ own scenario numbers, batch (its ten entry points) and `--entry make`
 (its `make/Product.mk`), and a Linux BTRSmith build would also need its
 Linux packages. Still needing the Mac: footprint, instructions retired and
 the acceptance numbers themselves. No podman was available, so the
-`tools/linux-ci.sh` aarch64 container rehearsal is untested here.
+`.github/ci/linux-ci.sh` aarch64 container rehearsal is untested here.
 
 **CI bench gate (btrc-D002).** The bench job runs on ubuntu-latest
 (`linux-x86_64`), which had no baseline, and `check` without `--strict`
@@ -648,7 +648,7 @@ coverage passed 78 tests with 5 host-gated skips. Evidence is in
 `build/plan-build-regressions.xml`. Full compiler/product/device qualification
 remains open.
 
-`tools/perf.py` now normalizes Darwin's byte RSS to KiB and reports MiB.
+`tests/benchmarks/perf.py` now normalizes Darwin's byte RSS to KiB and reports MiB.
 Source inspection corrected an assumption in the plan: btrcc's `mark()` resets
 the timer, so `a-*`, `l-*` and `o-*` are consecutive stage slices plus a final
 remainder. The report groups those slices into the correct stage once, retains
@@ -662,14 +662,14 @@ formatter passed when invoked with that Python. No signing setting changed.
 
 ### Full native-build measurement checkpoint (2026-09-20)
 
-`tools/native_plan.py --report-json PATH` writes successful-build evidence
+`src/runtime/link_plan/native_plan.py --report-json PATH` writes successful-build evidence
 atomically: every emitted, native and generated-adapter unit; cache reason/key;
 dependency scan, cache validation, compile and publication durations; ordered
 commands; linker time; output size and build wall time. Parallel per-unit
 durations are sums of work and must not be added as sequential wall stages.
 Reports cannot overwrite the input plan, source units or output executable.
 
-`tools/perf.py` invokes that same production path for both compilers. Defaults
+`tests/benchmarks/perf.py` invokes that same production path for both compilers. Defaults
 are the inferred host target, dev with source mapping and `-O0 -g`, and release
 with `-O2`. It retains fresh run directories with generated files, raw logs,
 object manifests, executables and schema-2 reports, including compiler/native
@@ -2103,7 +2103,7 @@ existing/missing targets both with and without a committed generation, then
 restore the binding and successfully retry. This closes the reproduced race;
 it is not a general claim of safety against every uncooperative path mutation.
 
-`Library.Digest.SHA256` now exposes `appendBytes`, `appendText` and idempotent
+`Library.Crypto.Hash.SHA256` now exposes `appendBytes`, `appendText` and idempotent
 `finish`, retaining the static APIs and their null-as-empty behavior. Input
 chunks are borrowed for the call only; an append after finalization throws.
 Fixed embedded state/schedule arrays and at most one pending 64-byte block
@@ -2261,7 +2261,7 @@ handles reuse them. The stream outcome distinguishes closed, unsupported and
 native inspection failure without importing the filesystem error owner. Native
 descriptors stay private. Existing filesystem constructor and cache-token bytes
 are unchanged; consumers that explicitly name these shared metadata types now
-import `Library.IO`. Root-prelude, relaxed cached-warning and archive checks are
+import `Library.System.FileSystem.IO`. Root-prelude, relaxed cached-warning and archive checks are
 part of the regression selection. The `fileno` declaration also moved from
 Process to IO, the owner that actually inspects the open stream; Process already
 imports IO. The corpus verifies closed-stream outcomes and a renamed/replaced
@@ -2618,7 +2618,7 @@ preservation and six real compiler/native cases per Make. Results are recorded
 in `build/plan-native-scheduling-product-results.json`; final changed-file hashes
 and the seven product-file hashes are in `build/plan-native-scheduling-qualified.json`.
 Of the earlier 475-file qualified snapshot, 474 files remain unchanged and the
-sole deliberate change is `tools/native_plan.py`; compiler pipeline sources and
+sole deliberate change is `src/runtime/link_plan/native_plan.py`; compiler pipeline sources and
 the qualified self-host executable are unchanged.
 
 The retained production change also passes five complete actual Make warm builds
@@ -2934,7 +2934,7 @@ corruption, concurrent callers, changed builds, publication failure and output
 collision protection. Both actual frontends emit split debug programs that
 remain source-debuggable after cache deletion; `dsymutil` can also produce
 standalone symbol bundles. Evidence: `build/plan-debug-retention-{baseline,red,final}.xml`
-and `src/tests/python/test_native_debug_artifacts.py`.
+and `tests/unit/python/test_native_debug_artifacts.py`.
 
 Product Make checks pass with both system Make 3.81 and GNU Make 4.4.1:
 22 process-boundary, four preservation and six actual compiler/native scenarios
@@ -3712,7 +3712,7 @@ Actual BTRSmith Make medians remain **8.341 / 9.169 s**.
 ### Production reader session integration (2026-09-21)
 
 The shared input/runtime identity, filesystem recorder/verifier, private cache
-and session owners now live in `tools/NativeHeaderReader.cpp`. The existing
+and session owners now live in `src/compiler/native_readers/NativeHeaderReader.cpp`. The existing
 semantic extraction and per-selection authority remain unchanged. Normal
 extraction instantiates no input/runtime observer or traced filesystem, adds no
 macro callbacks, and leaves pkg-config stderr inherited. Explicit receipt
@@ -3731,7 +3731,7 @@ Fresh workers retain the existing four-process/128 MiB wave limits and the large
 group runs alone. The single lookup diagnostic is **0.772 s**; it is not an
 end-to-end Make result or acceptance of the proposed 0.4 s SDK allocation.
 
-`src/tests/python/test_native_header_cache.py` adds **24 real-process cases**:
+`tests/unit/python/test_native_header_cache.py` adds **24 real-process cases**:
 ordinary/observed success, warning and error equivalence; full warning retention;
 changed bytes with restored timestamps; newly shadowing and newly available
 headers; receipt/response corruption; permissions, symlinks and hardlinks;
@@ -6069,7 +6069,7 @@ UI work belongs to this wrap-up.
 The initial full unit run found 33 failures (7,606 passed, 49 skipped). The
 repairs update the native macOS generated-C filename assertion, read FreeType's
 binding from its GUI group manifest, refresh the strict-import inventory to
-1,233 sources, and import `Library.IO` explicitly in three process fixtures
+1,233 sources, and import `Library.System.FileSystem.IO` explicitly in three process fixtures
 that call `fileno`. These preserve the existing behavior assertions.
 
 The remaining failures were local verification setup: Apple C++ inherited a
@@ -6265,7 +6265,7 @@ variables that change what a wrapper script runs: `NIX_*`, `CLANG_*`,
 `BASH_FUNC_*`, `SHELLOPTS`, `BASHOPTS`, `BASH_XTRACEFD`, `BASH_COMPAT`,
 `POSIXLY_CORRECT`, `GLOBIGNORE` and `CDPATH`; the scratch directories stay
 excluded. `NativeToolEnvironment` holds the list in the reader
-(`tools/NativeHeaderReader.cpp`) and in the Python compiler, and a test
+(`src/compiler/native_readers/NativeHeaderReader.cpp`) and in the Python compiler, and a test
 requires the two to agree. On BTRSmith, edits built from three shells with
 different unrelated variables each reused all 410 receipts (native step 2.3 s)
 and btrcc's header import (0.08 s); setting `CLANG_EXTRA` invalidated both, as

@@ -1,15 +1,15 @@
 # TLS
 
 First-party TLS 1.2 and 1.3 client in pure BTRC over `Library.Crypto`, wired
-into `Library.HTTP` as the production Linux HTTPS and proxy TLS transport with
+into `Library.Net.HTTP` as the production Linux HTTPS and proxy TLS transport with
 no `curl` or OpenSSL library dependency. See
 `docs/design/linux-tls-security-review.md` for the security review findings,
 hardening fixes, and verified invariants.
 
 ## Architecture and package boundary
 
-`TLS` has no dependency on `HTTP` (`HTTP -> TLS -> Crypto -> Digest` is
-strictly acyclic):
+`Net/TLS` has no dependency on `Net/HTTP`. `Net/HTTP` depends on `Net/TLS`,
+which depends on `Crypto/Primitives` and `Crypto/Hash`, so the graph is acyclic:
 
 - `TLSStream` exports `ITLSByteStream` (`receive`, `send`, `close`).
 - `Linux.ClientStream` exports `LinuxTLSStream`, which wraps a connected

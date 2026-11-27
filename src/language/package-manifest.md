@@ -181,7 +181,7 @@ that escape the root are rejected.  Define names are C identifiers.  Framework,
 pkg-config and library names use only letters, digits, `_`, `.`, `+`, and `-`.
 
 `native.libraries` names a system library the executable links, as
-`-l<name>` after the objects: `Library.COM` declares `ole32`, `uuid` and
+`-l<name>` after the objects: `Library.Interop.COM` declares `ole32`, `uuid` and
 `oleaut32` for Windows. A plan carries its selected libraries in a
 `libraries` array of `{name, package}` records, present exactly when one is
 selected, so plans without libraries are unchanged; each name links once.
@@ -327,7 +327,7 @@ capturing-lambda conversion remain unfinished. One-shot requests and
 Objective-C delegates use the mappings below. Use table form as above for
 both compilers; self-hosted inline-table parsing remains limited.
 
-`Library.Callback` provides the shared cancellation owner for stored
+`Library.Interop.Callback` provides the shared cancellation owner for stored
 bindings: `CallbackScope.create(context)` creates and owns a `CallbackState`
 before native publication. There is no operation to adopt another scope's state.
 Scope cancellation closes new registration admission, visits all registrations
@@ -415,7 +415,7 @@ captured-handles = ["hWnd"]
 cancellation = "entry-barrier"
 ```
 
-Import `Library.Callback`. The call becomes
+Import `Library.Interop.Callback`. The call becomes
 `ICallbackRegistration SetWindowSubclass(HWND hWnd, IWindowSubclass pfnSubclass,
 CallbackScope scope)`: the context words disappear, the receiver implements
 `LRESULT invoke(HWND argument0, UINT argument1, WPARAM argument2, LPARAM
@@ -482,7 +482,7 @@ os = ["macos"]
 ```
 
 `Foundation.h` includes the public Foundation header. The block projects to
-`ITimerCallback.invoke(NSTimer argument0)`. Import `Library.Callback`; the factory
+`ITimerCallback.invoke(NSTimer argument0)`. Import `Library.Interop.Callback`; the factory
 appends a `CallbackScope` argument and returns a managed registration, not the raw
 native token:
 
@@ -594,7 +594,7 @@ ICallbackRegistration observation = NSNotificationCenter.defaultCenter().addObse
   callbacks still require `caller` ("executor currently requires caller, or
   main for a stored Objective-C block").
 
-`src/tests/python/test_native_objective_c_main_executor.py` posts Foundation
+`tests/unit/python/test_native_objective_c_main_executor.py` posts Foundation
 notifications from a background queue and from a BTRC thread to observers on
 the main queue, cancels from inside a delivery and checks the receiver is
 released once on the main thread, drops a proxy center's block on another thread
@@ -683,7 +683,7 @@ var request = started.request;
 The native value's type/layout comes from the header. Struct fields may be
 scalars, enums or recursively supported structs; pointer fields, unions and
 array-bearing results are not supported by this mapping. `CallbackResult` is an
-ordinary owning class in `Library.Callback`, not another lifecycle runtime. The
+ordinary owning class in `Library.Interop.Callback`, not another lifecycle runtime. The
 adapter allocates it before native publication and stores the request through
 normal class-field ARC. Ignoring/releasing the result, retaining its request, or
 leaving via a BTRC exception uses ordinary managed cleanup. Native completion may
@@ -895,7 +895,7 @@ disappears; registration and cancellation use the shared `CallbackContext` and
   call terminates. There is no slot to verify, because the control keeps every
   other target. The remove call is reserved for generated cancellation.
 
-`src/tests/python/test_native_objective_c_control_actions.py` covers a macOS
+`tests/unit/python/test_native_objective_c_control_actions.py` covers a macOS
 proxy control (two registrations on one control, cancellation inside a
 delivery, 1,000 cycles, sanitizers, wrong sender, wrong thread, publication and
 receiver failures) and the rejections, in both compilers.
@@ -1001,7 +1001,7 @@ os = ["ios"]
 This imports `IApplicationDelegate` with one method per selected protocol
 method, named and typed as for stored delegates, and exposes
 `UIApplicationMain(int argc, char** argv, NSString? principalClassName,
-IApplicationDelegate delegateClassName)`. Import `Library.Callback`:
+IApplicationDelegate delegateClassName)`. Import `Library.Interop.Callback`:
 
 ```btrc
 int main(int argc, char** argv) { return UIApplicationMain(argc, argv, null, Application()); }
@@ -1085,7 +1085,7 @@ and `scope = "process"` is rejected on a `Class` parameter. A class method, any
 other parameter type and colliding method names are rejected. The receiver
 interface's name plus `Factory` must not collide with another imported name.
 
-`src/tests/python/test_native_instantiated_adapters.py` covers a macOS proxy
+`tests/unit/python/test_native_instantiated_adapters.py` covers a macOS proxy
 configuration that instantiates the generated class twice and delivers through
 both instances: independent receivers, a replacement factory registered during
 a delivery, an object result, release after the terminal method, nothing after
@@ -1294,7 +1294,7 @@ overrides = ["-[UIResponder canPerformAction:withSender:]"]
   ("overrides require superclass"), as is a superclass without a complete
   interface.
 
-`src/tests/python/test_native_objective_c_subclasses.py` covers a Foundation
+`tests/unit/python/test_native_objective_c_subclasses.py` covers a Foundation
 proxy shaped like `UIView` (two designated initializers, `+layerClass` asked in
 the initializer, an `NS_REQUIRES_SUPER` method): class and instance overrides,
 an object result, the required super send, a replacement factory, an instance
@@ -1790,7 +1790,7 @@ is allowed with a byte plane, byte span or copied strings.
 
 Without a byte plane, the generated function takes just the authenticated owner.
 With copied bytes or strings, its second argument is `int maximumBytes`.
-Copied bytes require `Library.Bytes` from the authenticated standard library. The result is nullable:
+Copied bytes require `Library.Core.Bytes` from the authenticated standard library. The result is nullable:
 invalid bounds, a null intermediate pointer or invalid plane metadata returns
 null after unwinding owner leases. Allocation uses ordinary class/Bytes
 fail-fast behavior. A live owner lease covers all reads and the complete copy.
@@ -2220,7 +2220,7 @@ the borrowed buffer. Pointer acquisition, length acquisition, and copying occur
 under the original owner lease. Providers must also serialize any SDK operations
 that could invalidate interior storage; a lifetime lease is not mutation exclusion.
 
-The projections return nullable `string` or authenticated `Library.Bytes`.
+The projections return nullable `string` or authenticated `Library.Core.Bytes`.
 Negative or too-wide byte counts and null pointers with nonzero length return
 null; zero bytes yield a valid owned empty buffer, including a null SDK pointer.
 Embedded NUL bytes are preserved. Bytes use the existing `Bytes.fromRaw` copy
@@ -2373,7 +2373,7 @@ typedef (`typedef struct IStream IStream;` represents `IStream*`). Its
 lifetime hooks are slots of its own table: AddRef and Release are slots 1 and
 2 of `lpVtbl` (interop step 5 in
 [native-interop-ownership.md](../../docs/design/native-interop-ownership.md)).
-Programs with COM resources import `Library.COM.COMApartment`.
+Programs with COM resources import `Library.Interop.COM.COMApartment`.
 
 ```toml
 [native.bindings.resources.ICounter]
@@ -2419,7 +2419,7 @@ factory, an `[out]` interface and a successful QueryInterface each hand over
 one claim; an alias takes its own claim with AddRef; the returned counts are
 discarded. Each AddRef, Release, QueryInterface and method call reloads the
 table and the slot, aborts when either is null, and first checks that it runs
-on the apartment's thread. `Library.COM` counts every claim, so
+on the apartment's thread. `Library.Interop.COM` counts every claim, so
 `COMApartment.uninitialize()` with a claim still live terminates.
 
 `dispatch` maps methods as for C tables, with `table = "lpVtbl"`,
@@ -2495,7 +2495,7 @@ cancellation = "entry-barrier"
 Every slot after IUnknown's becomes a method of the handler interface, named
 by the slot with a lowercase first letter (`Changed` is `changed`), with the
 slot's arguments after `This`, which must be SDK scalars or POD data pointers,
-and a 32-bit signed HRESULT result. Import `Library.Callback`. The factory is
+and a 32-bit signed HRESULT result. Import `Library.Interop.Callback`. The factory is
 `CallbackContext<ICounterEventsHandler, ...> makeCounterEvents(ICounter
 source, ICounterEventsHandler receiver, CallbackScope scope)`: it allocates
 the sink, Advises it on the source and returns the registration, an
@@ -2535,7 +2535,7 @@ methods and for C functions of a binding with COM resources, a `pUnkOuter`
 parameter: aggregation is not supported, so it must be hidden or null (bind
 such a call through a C helper that passes NULL).
 
-`Library.COM` declares `ole32`, `uuid` and `oleaut32` for Windows as link
+`Library.Interop.COM` declares `ole32`, `uuid` and `oleaut32` for Windows as link
 records, so a program with COM resources links them through its plan.
 
 Not yet supported: `status-results` on C functions, `copied-outputs` on C
@@ -2650,7 +2650,7 @@ symbols = ["dev.btrc.fixture.JniHost",
 ```
 
 Any other symbol fails with "symbols must name Java classes, or members by JNI
-descriptor". On Android, import `Library.Java.JavaVirtualMachine` to use the
+descriptor". On Android, import `Library.Interop.Java.JavaVirtualMachine` to use the
 application's ART VM. Desktop programs import `JavaHost.JavaVirtualMachine`
 from the [optional JDK-backed package](../optional/JavaHost/README.md).
 The selected package supplies the JNI.h binding for each generated adapter.
@@ -2704,7 +2704,7 @@ registers a new result owner in a cleanup slot before `NewGlobalRef`. Adapters
 call JNI function-table slots by their JNI-spec names (`CallIntMethodA`) through
 the thread's `JNIEnv`, so the C compiler checks each against `jni.h`; only the
 `...A` (`jvalue*`) call variants are used. Class references and member IDs are
-cached per adapter in Library.Java. In a VM a library adopted at JNI_OnLoad,
+cached per adapter in Library.Interop.Java. In a VM a library adopted at JNI_OnLoad,
 classes resolve through the application ClassLoader cached there (the context
 class loader of the JNI_OnLoad thread), never FindClass on an attached thread.
 No adapter enters a critical region: verifier rule 2 rejects
@@ -2758,10 +2758,10 @@ executor = "main"    # every call checks the main Looper's thread
   them, and shutting a created VM down with one alive terminates.
 - `executor = "main"` makes every adapter of the class (constructors, methods
   and fields) check that it runs on the main thread, the thread of
-  `android.os.Looper.getMainLooper()`, which Library.Java reads once through
+  `android.os.Looper.getMainLooper()`, which Library.Interop.Java reads once through
   its own checked JNI and caches; another thread terminates (`Java call
   JniMain.title: called off the main thread`), and so does the first check in
-  a VM with no main Looper (`Library.Java: the main thread is not established:
+  a VM with no main Looper (`Library.Interop.Java: the main thread is not established:
   this Java VM has no main Looper ...`), such as a host JVM. Releasing an owner
   stays legal on any thread: `DeleteGlobalRef` is thread-safe, so the
   release executor is `any`.
@@ -2807,7 +2807,7 @@ once the receiver ran (`JNI_ABORT` when the call never entered BTRC). A null
 array raises `java.lang.NullPointerException` (`...: argument0 is null`)
 without entering BTRC. An instance native's object reaches the receiver
 first, as the parameter `T instance`.
-Import `Library.Callback`. The factory is `CallbackContext<IJniCallbacks, ...>
+Import `Library.Interop.Callback`. The factory is `CallbackContext<IJniCallbacks, ...>
 registerJniCallbacks(IJniCallbacks receiver, CallbackScope scope)`: it binds
 every native to its generated thunk and returns the registration, an
 `ICallbackRegistration`; a second registration of the class while one lives
@@ -2843,7 +2843,7 @@ receiver may cancel its own registration inside a call: the call keeps the
 holder pinned, cancellation completes once it has left, and the holder
 releases its claim at its last unpin, which is the holder's final event: a
 last unpin on a thread other than the registering one terminates (`Java
-natives C: foreign holder released on the wrong thread`); Library.Callback
+natives C: foreign holder released on the wrong thread`); Library.Interop.Callback
 already refuses a cancellation off the context's creating thread, so no
 program reaches it. `JavaVirtualMachine.liveNatives()` counts the holders not
 yet freed.
@@ -3102,7 +3102,7 @@ present exactly when non-empty, as is `libraries`, the selected
 `native.libraries` records, which the builder links as `-l<name>` after the
 objects.
 
-The builder (`tools/native_plan.py`) accepts only the exact field set of each
+The builder (`src/runtime/link_plan/native_plan.py`) accepts only the exact field set of each
 schema. A schema-5 `target` must equal the row its `label` names, and its
 toolchain must equal that row's. A schema 1, 2 or 4 plan names only
 `{arch, os}`; it builds only on the compiler-host row that is this host, and
@@ -3115,7 +3115,7 @@ host build's commands do not change. Every other row uses that row's own
 driver, and the builder never falls back to the host compiler: `zig cc -target
 <zig_target>` for a row with a zig target (the Windows GNU rows, and Linux
 rows built from another host), with the Windows compatibility overlay
-(`-I src/runtime/windows -include src/runtime/windows/btrc_win_compat.h`)
+(`-I src/runtime/windows-posix -include src/runtime/windows-posix/btrc_win_compat.h`)
 force-included into every btrc-generated unit of a Windows GNU row, as the
 Makefile's `WIN_COMPAT` does; Xcode's clang (`xcrun --sdk <name> --find
 clang`) with the target arguments and `-isysroot` for macOS and iOS rows; the
@@ -3270,14 +3270,14 @@ native inputs remain validated and locked, but do not appear in the emitted
 plan.
 
 Compiler-owned standard-library metadata lives in `src/stdlib/btrc.toml` and in
-one `btrc.toml` per group folder (`src/stdlib/GUI/btrc.toml`, ...), all using
+one `btrc.toml` per group folder (`src/stdlib/UI/Native/btrc.toml`, ...), all using
 this same schema and validator. The root manifest names the reserved
 `btrc_stdlib_runtime` package, exports the prelude modules, and lists every
 group as a path dependency inside the stdlib tree; each group manifest names a
 reserved `btrc_stdlib_<group>` package and keeps its exports, providers, typed
 bindings, headers, frameworks and pkg-config beside the modules they describe.
 Loaded modules select their native metadata before semantic imports run, and
-ordinary export visibility applies across groups (`Library.GUI.MacOS.MacOSRunLoop`
+ordinary export visibility applies across groups (`Library.UI.Native.MacOS.MacOSRunLoop`
 is importable only because GUI exports it). Importing an unrelated pure module
 adds no native package. The manifests travel with installed compiler data, are
 hashed as compiler inputs, may depend only on path packages beneath the stdlib
@@ -3303,5 +3303,5 @@ CMake is a projection of the plan and is never an independent metadata source.
 The shipped `btrc-native-plan` adapter is the canonical Make/Nix consumer. It
 accepts only a plan, generated C input, output path, and exact tool executable
 names; it has no free-form flags or shell surface and never scans source
-directories. `nix flake check` builds and runs `src/tests/fixtures/native-package`
+directories. `nix flake check` builds and runs `tests/fixtures/native-package`
 through the packaged compiler and adapter on every qualified flake system.

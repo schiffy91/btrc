@@ -69,7 +69,7 @@ IO/Process and BackgroundJobs ProcessThreads/HostWorkerPools are in btrcc's
 closure. **None of their selected providers carries native.bindings.** WindowsMain
 has no SDK reader; adding one transitively would break its native bootstrap and
 the reader's own launch. These paths call pre-authored `_WIN32` runtime-origin
-helpers owned by an explicitly extended CL-P2-02 in `src/runtime/c/windows_os.c`,
+helpers owned by an explicitly extended CL-P2-02 in `src/runtime/windows-win32/windows_os.c`,
 compiled separately as specified below, with SDK-free declarations in `btrc_rt.h`.
 That request covers stream snapshots, NT relative opens, enumeration, rename,
 disposition, locks, wide environment roots, token SID and process/thread observation.
@@ -218,10 +218,10 @@ route. Compiler-private runtime helpers get runtime-origin hosted_abi rows and
 non-Windows unsupported definitions, preserving the target-contract's ported,
 not filtered rule. No raw SDK symbol is added to hosted_abi.
 
-Choose a separately compiled `src/runtime/c/windows_os.c` for these Windows
+Choose a separately compiled `src/runtime/windows-win32/windows_os.c` for these Windows
 runtime helpers. SDK includes and records stay in that translation unit; the
 emitted user C sees only SDK-free declarations: the marker-delimited sections of
-the runtime asset `src/runtime/c/windows_os.h`, pasted like any other helper
+the runtime asset `src/runtime/windows-win32/windows_os.h`, pasted like any other helper
 section and included by `windows_os.c` itself, so both sides compile the same
 text. Do not paste windows.h, shlobj.h or Win32 macros into user C. Non-Windows
 unsupported definitions live in the same object's target branch and are selected
@@ -271,7 +271,7 @@ system import libraries for runtime-origin helpers, one `[[external_objects]]`
 row per object: its source, the declaration asset whose sections select it,
 and its system libraries per operating system. A build driver selects the row
 when an emitted unit's code, outside comments and string literals, names a
-helper those sections declare (`tools/native_plan.py` `RuntimeObjects`), as it
+helper those sections declare (`src/runtime/link_plan/native_plan.py` `RuntimeObjects`), as it
 already recognizes `btrc_gpu_compute_internal.h` for the compute runtime; a
 compiler's own catalog strings never select it. Package-origin SDK
 bindings carry `native.system-libraries` in the package manifest. Both feed one
@@ -711,7 +711,7 @@ self re-exec or a pre-main hook. Its basename is the **complete primary image
 basename plus `.btrc-supervisor.exe`**, for example
 `editor.exe.btrc-supervisor.exe`. Two consumers in one directory therefore do not
 overwrite each other's differently built supervisor. CX-P2-08 owns the thin
-`src/stdlib/Daemon/Windows/DaemonSupervisorMain.btrc` entry and policy; only
+`src/stdlib/System/Daemon/Windows/DaemonSupervisorMain.btrc` entry and policy; only
 CL-P1-11/CL-P2-02 own its builder, runtime and runner prerequisites.
 
 CL-P1-11 adds a target-filtered auxiliary-executable declaration, selected only
@@ -765,7 +765,7 @@ and lock generation, LSP indexing and package validation, while including its
 source in the auxiliary build, is a **paired compiler change** in both frontends'
 stdlib owners and the devex index, not only the link-plan writers: `CL-P1-11`
 lands it with both compilers' discovery code and a both-frontend negative-import
-test (an ordinary `import Library.Daemon.Windows.DaemonSupervisorMain;` is
+test (an ordinary `import Library.System.Daemon.Windows.DaemonSupervisorMain;` is
 refused identically). Retained-source and dead-code tests cover both frontends,
 including a consumer that imports Daemon but does not retain start. Explicit
 manifest classification owns this distinction; no basename-based exception or
@@ -976,10 +976,10 @@ field is unused on Windows. Packaged autostart is opt-in; unpackaged Run/logon
 registration remains a separate approved artifact, never an implicit service.
 
 CX-P2-08's amended owned paths include the thin entry, the Daemon manifest
-fragment, the corpus split (`src/tests/stdlib/Daemon.btrc`, the new
-`src/tests/stdlib/DaemonPosix.btrc` and both `expected/` goldens), the
-fake-launcher harness under `src/tests/native/daemon_windows/` and a `fragment:`
-for `src/tests/fixtures/target-applicability.toml`; not runtime/compiler/runner
+fragment, the corpus split (`tests/corpus/stdlib/Daemon.btrc`, the new
+`tests/corpus/stdlib/DaemonPosix.btrc` and both `expected/` goldens), the
+fake-launcher harness under `tests/native/daemon_windows/` and a `fragment:`
+for `.github/ci/target-applicability.toml`; not runtime/compiler/runner
 code. Acceptance: the portable `Daemon.btrc` passes on Linux, macOS and Windows,
 and `DaemonPosix.btrc` on Linux and macOS, each through both frontends. Require
 the same pair in CX-P1-07 bundles, missing/replaced/wrong-ABI or differently
@@ -1093,7 +1093,7 @@ support from the BackgroundJobExecutor implementation.
 ## Requests to Claude
 
 The following is the compiler-private C11 launch seam of CL-P2-02, as
-implemented in `src/runtime/c/windows_os.h` (declarations) and `windows_os.c`.
+implemented in `src/runtime/windows-win32/windows_os.h` (declarations) and `windows_os.c`.
 SDK records stay inside the runtime source; this boundary exposes only
 fixed-width values, buffers and an opaque owner. The record types end in `_t`,
 the spelling btrc's analyzer admits for runtime-provided by-value types (as
@@ -1220,7 +1220,7 @@ flag are additive public contracts; code 127 alone is insufficient.
 ### Filesystem, roots, token and image C boundary
 
 CL-P2-02's extended scope owns **all** entries in this table in the isolated
-`src/runtime/c/windows_os.c` asset. Its generated runtime declarations in
+`src/runtime/windows-win32/windows_os.c` asset. Its generated runtime declarations in
 `btrc_rt.h` expose opaque `__btrc_windows_file_owner`, `lock_owner`, `token_owner`,
 `image_owner` and `launch_owner` tags, fixed-width values and caller buffers.
 These proposed names are runtime-origin, not copied SDK declarations. There is
@@ -1398,7 +1398,7 @@ Expected / actual: Paired package/plan writers declare target-filtered auxiliary
 Blocks: CX-P2-08's unpackaged and bundled acceptance, runtime-object linking, CL-P2-27. Workaround: no shell supervisor or unverified loose image.
 
 REQUEST(CL-P2-01): Amend CX-P2-08's dependency, owned paths and acceptance around the selected sibling mechanism and the corpus split.
-Expected / actual: Dependencies are the CL-P1-11 auxiliary-image builder/bundle change and CL-P2-02 verified-image/transfer/shared-security seam. Explicitly assign to CX-P2-08: src/stdlib/Daemon/Windows/DaemonSupervisorMain.btrc, the Daemon manifest fragment, src/tests/stdlib/Daemon.btrc, the new src/tests/stdlib/DaemonPosix.btrc, src/tests/stdlib/expected/Daemon.stdout and the new src/tests/stdlib/expected/DaemonPosix.stdout, the fake-launcher C harness under src/tests/native/daemon_windows/, and a fragment (not held) for src/tests/fixtures/target-applicability.toml. That manifest is the POSIX selection mechanism: its fragment marks DaemonPosix.btrc restricted on the Windows rows (and the mobile rows), citing the "Portable Daemon corpus" section, and drops the Windows missing rows for stdlib/Daemon.btrc when the provider lands; no new BTRC_TEST_REQUIRES name is added. Runtime/compiler/runner remain Claude-owned. Replace step 3 and the acceptance line with: the portable Daemon.btrc passes on Linux, macOS and Windows, and DaemonPosix.btrc on Linux and macOS, both through both frontends, under the 15-second corpus bound; plus the CX-P1-07 supplied-image bundle, image/DLL planting, missing/replaced/post-signing/ABI and rename cases, every bootstrap failure/loss boundary, unchanged single-token records and the contained fallback under the unchanged non-breakaway Windows executor. Amend the mandatory CREATE_BREAKAWAY_FROM_JOB step; both independent and parent-contained lifetimes need explicit evidence. Repoint CX-P2-08 and CX-P2-16 DACL prerequisites from CX-P2-05 to CL-P2-02.
+Expected / actual: Dependencies are the CL-P1-11 auxiliary-image builder/bundle change and CL-P2-02 verified-image/transfer/shared-security seam. Explicitly assign to CX-P2-08: src/stdlib/System/Daemon/Windows/DaemonSupervisorMain.btrc, the Daemon manifest fragment, tests/corpus/stdlib/Daemon.btrc, the new tests/corpus/stdlib/DaemonPosix.btrc, tests/corpus/stdlib/expected/Daemon.stdout and the new tests/corpus/stdlib/expected/DaemonPosix.stdout, the fake-launcher C harness under tests/native/daemon_windows/, and a fragment (not held) for .github/ci/target-applicability.toml. That manifest is the POSIX selection mechanism: its fragment marks DaemonPosix.btrc restricted on the Windows rows (and the mobile rows), citing the "Portable Daemon corpus" section, and drops the Windows missing rows for stdlib/Daemon.btrc when the provider lands; no new BTRC_TEST_REQUIRES name is added. Runtime/compiler/runner remain Claude-owned. Replace step 3 and the acceptance line with: the portable Daemon.btrc passes on Linux, macOS and Windows, and DaemonPosix.btrc on Linux and macOS, both through both frontends, under the 15-second corpus bound; plus the CX-P1-07 supplied-image bundle, image/DLL planting, missing/replaced/post-signing/ABI and rename cases, every bootstrap failure/loss boundary, unchanged single-token records and the contained fallback under the unchanged non-breakaway Windows executor. Amend the mandatory CREATE_BREAKAWAY_FROM_JOB step; both independent and parent-contained lifetimes need explicit evidence. Repoint CX-P2-08 and CX-P2-16 DACL prerequisites from CX-P2-05 to CL-P2-02.
 Blocks: Implementable Daemon/channel packets. Workaround: documentation only until prerequisites land.
 
 REQUEST(CL-P1-14): Add explicit root-manifest private-provider parity, not only group manifests.
@@ -1463,7 +1463,7 @@ Native Windows-host compilation remains unavailable until CL-P2-11. After that
 qualification, missing declared SDK/reader is a compile-job failure. ARM64
 qualification requires a native ARM64 host; emulation is separate evidence.
 
-| Exit / proposed Python driver | Proposed `src/tests/native/` fixture | Required cases and skip boundary |
+| Exit / proposed Python driver | Proposed `tests/native/` fixture | Required cases and skip boundary |
 | --- | --- | --- |
 | Provider selection: extend `test_target_provider_matrix.py`; native binding qualification: `test_windows_os_service_imports.py` | `os_services_windows/` | Both GNU targets, both frontends, SDK function and record selection, zero foreign SDK reads for unrelated targets, reader-free root Process/IO imports on all 11 rows, corrected SDK recipe only for non-closure bindings, absent runtime capability gives an explicit refusal. Cross-target checks run on Linux; linking/runtime evidence is separate. |
 | Exact filesystem: `test_windows_filesystem_handles.py` | `filesystem_windows/` | Repeated ancestor-junction swap during walk/delete, final symlink/name-surrogate/mount refusal; cloud placeholder (CfAPI provider) hydrate-during-read and WOF reopen identity; ADS/device/trailing-dot/lock-case grammar; ReFS full identity; DACL denial and inherited broad ACL rejection, stale/reused handles, >4-GiB snapshots, long/UNC/non-ASCII paths, deterministic bounded traversal, concurrent mutation. Native-host rule only; UNC share provisioning is an explicit capability requirement, never silently omitted. |
@@ -1552,13 +1552,13 @@ Round-4 regression cases are required members of those rows:
 
 ### Portable Daemon corpus and adversarial host fixtures
 
-`src/tests/stdlib/Daemon.btrc` currently mixes portable controller behavior with
+`tests/corpus/stdlib/Daemon.btrc` currently mixes portable controller behavior with
 `/bin/sh`, POSIX signals and SIGSTOP adversarial checks. It cannot be run unchanged
 as a Windows portable acceptance case. CX-P2-08 must split it before advertising
 that exit, in the paths `REQUEST(CL-P2-01)` assigns it: the portable cases stay in
 `Daemon.btrc`, and only shell rendering, `ps`/`kill` probing, SIGSTOP/SIGCONT and
 POSIX mode-bit cases move to the new `DaemonPosix.btrc` with its own golden.
-`src/tests/fixtures/target-applicability.toml` is the POSIX selection mechanism:
+`.github/ci/target-applicability.toml` is the POSIX selection mechanism:
 `DaemonPosix.btrc` is `restricted` on the Windows rows (and on mobile rows),
 citing this section, and the Windows `missing` rows for `stdlib/Daemon.btrc` are
 dropped when the provider lands. No new `BTRC_TEST_REQUIRES` name is added.

@@ -1,4 +1,4 @@
-# `Library.Daemon`
+# `Library.System.Daemon`
 
 The `btrc_stdlib_daemon` group describes a background service and supervises
 its process tree through protected control files. Unix uses a `/bin/sh`
@@ -8,10 +8,10 @@ Windows.
 
 | Module | Owns |
 |--------|------|
-| `Library.Daemon` (`Daemon.btrc`) | `DaemonSpec` and `DaemonController`, the API applications use. |
-| `Library.Daemon.DaemonControl` | `DaemonControlRecord` and `DaemonControlPaths`. Deadlines use `MonotonicClock` from `Library.Timer`. |
-| `Library.Daemon.DaemonControlFiles` | The Unix owner-only filesystem boundary for control files and logs. |
-| `Library.Daemon.DaemonControlProtocol` | Random capability tokens and the liveness handshake. |
+| `Library.System.Daemon` (`Daemon.btrc`) | `DaemonSpec` and `DaemonController`, the API applications use. |
+| `Library.System.Daemon.DaemonControl` | `DaemonControlRecord` and `DaemonControlPaths`. Deadlines use `MonotonicClock` from `Library.Core.Time.Timer`. |
+| `Library.System.Daemon.DaemonControlFiles` | The Unix owner-only filesystem boundary for control files and logs. |
+| `Library.System.Daemon.DaemonControlProtocol` | Random capability tokens and the liveness handshake. |
 
 The three `DaemonControl*` modules are exported for conformance tests and
 lower-level callers. Applications use `DaemonController`; its Windows
@@ -96,7 +96,7 @@ zombie until init reaps it. Some container inits reap late or never, and
 once its leader is reaped and `ps` lists no member in a state other than `Z`.
 Without a working `ps` it keeps waiting for the group to empty, as before.
 
-`src/tests/stdlib/Daemon.btrc` covers portable lifecycle, arguments, logging,
+`tests/corpus/stdlib/Daemon.btrc` covers portable lifecycle, arguments, logging,
 restart and stale records through both compilers. `DaemonPosix.btrc` covers
 Unix shell rendering, permissions, signals and process groups.
 `DaemonToken.btrc` checks the platform token provider. Windows policy tests

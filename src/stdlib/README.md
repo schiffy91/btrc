@@ -18,9 +18,9 @@ the API surface, so the layout follows a few fixed rules.
   group, with a facade module of the same name inside it: `HTTP/HTTP.btrc`,
   `Terminal/Terminal.btrc`, `Daemon/Daemon.btrc`, `FileSystem/FileSystem.btrc`,
   `Digest/Digest.btrc`, `Image/Image.btrc`, `UI/UI.btrc`.
-  `import Library.HTTP;` still selects the facade; the group's other modules
-  are addressed by their folder path (`Library.HTTP.HTTPClient`,
-  `Library.FileSystem.FileTree`, `Library.Digest.SHA256`). Files are named
+  `import Library.Net.HTTP;` still selects the facade; the group's other modules
+  are addressed by their folder path (`Library.Net.HTTP.HTTPClient`,
+  `Library.System.FileSystem.FileTree`, `Library.Crypto.Hash.SHA256`). Files are named
   after their primary class, so a module path reads folder then class. A
   facade only imports: `Image/Image.btrc` imports `Image/Pixels.btrc` (the
   `Image` pixel class and fixture codecs), `EncodedImage` and
@@ -88,7 +88,7 @@ the API surface, so the layout follows a few fixed rules.
   resolves through the stdlib tree and the root `btrc.lock` covers the whole
   graph. A group folder therefore never carries its own `btrc.lock`.
 - **The Windows POSIX header overlays are not stdlib modules.** They live in
-  `src/runtime/windows/` (see its `README.md`) and are added only to Windows
+  `src/runtime/windows-posix/` (see its `README.md`) and are added only to Windows
   builds through the Makefile's `WIN_COMPAT` flags.
 - **Interfaces are `I`-prefixed** (`IView`, `IWindow`, `IDirectoryPicker`,
   `IEncodedImageDecoder`, `IAudioDeviceProvider`, `IRealtimeClipTransport`);
@@ -125,7 +125,7 @@ Evidence is the commit or commits that closed it.
   both to the Linux shell and deleting those four skip rules.
 - **D044.** `ImageIoCleanup`'s packaged binding is proved only on macOS,
   where the native header reader runs it.
-- **D067.** `src/tests/fixtures/native-package/Makefile` is standalone so
+- **D067.** `tests/fixtures/native-package/Makefile` is standalone so
   the flake's `native-package-plan` check copies only that directory into its
   sandbox. Its header comment says so.
 

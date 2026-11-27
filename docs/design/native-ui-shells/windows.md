@@ -3,7 +3,7 @@
 **Status:** CX-UIA-13 wrote this note as the proposal for `ui-1-windows-shell`
 (baseline `f4317455de1e567d4d6290139e5ba28fbada7d0c`). The provider packet,
 [CX-UIA-15](../../workstreams/codex.md#cx-uia-15), implements it in
-`src/stdlib/GUI/Windows/`; [Implementation](#implementation-cx-uia-15) records
+`src/stdlib/UI/Native/Windows/`; [Implementation](#implementation-cx-uia-15) records
 what landed, how it maps onto this note and what stays open. Review it in the
 UI1 feasibility/parity review and reconcile the UI2/UI3 surface through
 CL-UIA-22.
@@ -16,7 +16,7 @@ is the Stage 24 design; use its implemented generated target rows when available
 
 ## Provider and host boundary
 
-Create `src/stdlib/GUI/Windows/` only after the assigned prerequisites land.
+Create `src/stdlib/UI/Native/Windows/` only after the assigned prerequisites land.
 Keep the portable `GUI/I*.btrc` interfaces and GUI facade unchanged in that
 packet; consume approved UI2/UI3 contracts or their reviewed typed-unsupported
 outcomes. Win32 is the proposed shell route, not a decision to introduce WinUI
@@ -126,7 +126,7 @@ Feasibility review remains pending.
 
 ## Implementation (CX-UIA-15)
 
-`src/stdlib/GUI/Windows/` is the provider; `GUI/btrc.toml` selects it for the
+`src/stdlib/UI/Native/Windows/` is the provider; `GUI/btrc.toml` selects it for the
 `windows` rows. It needed no compiler change: the Win32 declarations come from
 zig's MinGW-w64 headers through one binding, and every window procedure entry
 is a checked stored `SetWindowSubclass` registration.
@@ -140,7 +140,7 @@ is a checked stored `SetWindowSubclass` registration.
 | Common Controls 6 | An activation context from the comctl32 v6 manifest that `shell32.dll` carries (resource 124) stays active on the UI thread for the application's lifetime; EDIT's cue banner (`EM_SETCUEBANNER`, v6 only) is the check. |
 | Views | Top-level `BtrcWindow`; `BtrcView` containers; a scroll view whose viewport (`WS_VSCROLL`) clips a document container; Unicode EDIT, BUTTON and STATIC. Detached views are parked under a hidden popup the application owns. |
 | GPU child | A `BtrcView` child HWND with its own WebGPU instance, surface (`WGPUSurfaceSourceWindowsHWND`) and device, as on macOS. Library.GPU's WebGPU binding reaches Windows through per-architecture pkg-config records naming wgpu-native v27.0.4.0's pinned prebuilt DLL: the MinGW import library on x64, the MSVC build's import library on ARM64 (the only ARM64 asset), so each program keeps its own C runtime. |
-| UI Automation | A separate COM client process (`probes/windows/UIAutomationProbe.btrc`, through each compiler) reads the control-view tree with checked Library.COM claims while the shell's probe pumps messages. |
+| UI Automation | A separate COM client process (`probes/windows/UIAutomationProbe.btrc`, through each compiler) reads the control-view tree with checked Library.Interop.COM claims while the shell's probe pumps messages. |
 
 Every other portable operation throws `unsupported: <operation> is not
 implemented by the Windows GUI provider`: rows, columns, grids, panels, image
@@ -157,6 +157,6 @@ versus WinUI, which this shell's evidence informs but does not decide.
 
 ## Shared GPU frames
 
-Give the producer the `dxgi` address returned by `SharedFrameView.listen(producerPid)` over its private control channel. The view checks the client's process ID on the local named pipe. Each message identifies a D3D11 texture on the producer's adapter. The message layout and mutex keys are in `src/stdlib/GUI/Windows/SharedFrameDXGI.h`.
+Give the producer the `dxgi` address returned by `SharedFrameView.listen(producerPid)` over its private control channel. The view checks the client's process ID on the local named pipe. Each message identifies a D3D11 texture on the producer's adapter. The message layout and mutex keys are in `src/stdlib/UI/Native/Windows/SharedFrameDXGI.h`.
 
 Create a single-plane BGRA8 texture with one mip level, one array slice and one sample. Use a fresh GUID for its named NT handle. After rendering, release mutex key 1, send the message and keep the handle open for the one-byte reply. A successful copy and presentation returns 1. Discard a rejected texture. The view presents the texture in a child window and preserves its aspect ratio when the window changes size. Closing the view or calling `listen` again invalidates the old address.

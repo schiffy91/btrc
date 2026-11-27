@@ -471,7 +471,7 @@ Expected / actual: Assign a Claude landing with reviewed BtrccMain, MacOSMain an
 Blocks: Error-kind implementation. Fix CX-P2-14 steps 4/5's append-versus-unchanged-C contradiction.
 Workaround: None. Alternative for approval: leave the enum frozen and carry new outcomes outside btrcc's closure.
 
-REQUEST(CL-P2-01): Assign the new non-root BoundedImport, PrivateImportWriter and DocumentTree modules; FileSystem README and src/tests/stdlib/ApplicationDirectories.btrc; and CX-P2-27's Assets/PackagedAssets owner.
+REQUEST(CL-P2-01): Assign the new non-root BoundedImport, PrivateImportWriter and DocumentTree modules; FileSystem README and tests/corpus/stdlib/ApplicationDirectories.btrc; and CX-P2-27's Assets/PackagedAssets owner.
 Expected / actual: Explicitly scoped owners and provider composition; current mobile packets omit portable modules. Any required existing-body change receives a separate Claude landing and C-diff/bootstrap gate.
 Blocks: Provider implementation, not this docs revision.
 Workaround: Names above are proposals pending packet assignment.

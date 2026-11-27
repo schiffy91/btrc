@@ -162,7 +162,7 @@ tests can pass. Each is a row of section 9.
 
 CL-REQ-05 fixed SB-D9. CL-REQ-07 fixed SB-D1 to SB-D8 against today's Stage A
 keys, without the logs of section 5. Each case is tested through both
-compilers in `src/tests/python/test_module_unit_staleness.py`: a cold build,
+compilers in `tests/unit/python/test_module_unit_staleness.py`: a cold build,
 one edit, an incremental build, and a clean build in a fresh cache into the
 same output directory. Units and diagnostics must be equal, and the test
 asserts how many groups relowered.
@@ -235,7 +235,7 @@ Each item is a prerequisite of CL-R-18 and lands paired:
   - So a replay build that first resolves the definition after the merge
     shifts every body index, and only the node-kind check guards it.
   - This is suspected, not reproduced. The corpus case that has the shape
-    (`src/tests/c_compat/VoidAndUnnamedParameters.btrc:13,28`) records no body
+    (`tests/corpus/c_compat/VoidAndUnnamedParameters.btrc:13,28`) records no body
     facts. Row SB-04 reproduces it.
 - **G2. Positions by member path.**
   - A position becomes (declaration path, member path, pre-order index within
@@ -523,7 +523,7 @@ cannot see one: a lookup missing from the live log is missing from the stored
 log too.
 
 The stdlib groups are no exception. They consult user facts: enum counts,
-`lexicalBindingConflictsType` for their own locals (`src/stdlib/Vector.btrc:246`
+`lexicalBindingConflictsType` for their own locals (`src/stdlib/Core/Collections/Vector.btrc:246`
 has a local `end`), and instance scans of user type arguments. So they keep
 logs like every other group (SB-22).
 
@@ -902,10 +902,10 @@ Definitions:
 **Native compiles and links** are not compiler counters. The native plan
 reports them for either compiler's link plan, independent of the compiler
 that wrote it: `compiled_units`, `reused_units` and `links`
-(`tools/native_plan.py:561-604`, `NativeBuildReport.as_dict`).
+(`src/runtime/link_plan/native_plan.py:561-604`, `NativeBuildReport.as_dict`).
 
 The existing `module-units=` and `a-records-stored(...)` marks stay until the
-tests that read them (`src/tests/python/test_module_units.py:302-316,367,377`)
+tests that read them (`tests/unit/python/test_module_units.py:302-316,367,377`)
 move to the new line.
 
 ## 8. Expected rebuild sets: the oracle
@@ -958,7 +958,7 @@ reproduced today on Linux with both compilers; the scratch probes become
 | SB-19 | more than half the groups edited | `dirty-share` | | `fallback=dirty-share`, `replayed=0` |
 | SB-20 | a native header's contract changes, with the same declarations | a consulted contract outside the interface | the Linux call-shape fixture | A and L: the consumers of that native (`answer.native`) |
 | SB-21 | `Lib` has `string? maybe(); string sure(); void f(string s = maybe());`, `Impl` defines `f`, `Use` calls `f()`; the default becomes `sure()` | facts on prototype-owned nodes with no dependency (review A1) | | A: Lib, Impl (`answer.subtree`). L: Lib, Impl, Use. Warnings equal a clean build |
-| SB-22 | `Other` adds `class end {}` | the stdlib `Vector` unit keeps its local `end` (`src/stdlib/Vector.btrc:246`) | | A: Other. L: Other, `Vector` (`answer.exists`) |
+| SB-22 | `Other` adds `class end {}` | the stdlib `Vector` unit keeps its local `end` (`src/stdlib/Core/Collections/Vector.btrc:246`) | | A: Other. L: Other, `Vector` (`answer.exists`) |
 | SB-23 | `Use` demands `Vector<Gadget>` for a new class `Gadget` | a stdlib instance scan reading a user type | | A: Use (`instance-scans=live:1`). L: Use, `Vector` (`answer.generic`) |
 | SB-24 | `Use` has `Box<int>` in a body and a method generic whose closure demands `Box<float>`; `Main` adds `Box<char>` | demand replayed in one place instead of per sweep | | A: Main. L: Main, Lib (`answer.generic`). Instance order equals a clean build's |
 | SB-25 | `Use` adds the program's first `try`/`catch` | `usesTrycatch` changes every unit | | A: Use. L: every group (`answer.program`). N: every unit, `p.c`, runtime (**measured**) |

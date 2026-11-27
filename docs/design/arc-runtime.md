@@ -9,7 +9,7 @@ ABI and the same ownership atoms.
 Every managed object starts with one real header member:
 
 ```c
-/* src/runtime/c/cycles.c, helper __btrc_arc_callback_types */
+/* src/runtime/core/cycles.c, helper __btrc_arc_callback_types */
 typedef _Atomic int __btrc_arc_count;
 typedef struct __btrc_arc_type __btrc_arc_type;
 typedef struct __btrc_arc_incoming __btrc_arc_incoming;
@@ -150,7 +150,7 @@ from exclusive cycle snapshots with a strict lock hierarchy:
    exit sets `__btrc_arc_shutdown`, drains all mutator stripes, verifies zero
    active drains/unwinds/topology scopes, and frees process-wide collector
    tables.
-7. **Sharded string registry:** Managed string ownership (`src/runtime/c/strings.c`)
+7. **Sharded string registry:** Managed string ownership (`src/runtime/core/strings.c`)
    uses 256 128-byte-aligned shards with per-shard atomic live counts, letting
    string literals bypass locks completely and letting worker threads retain
    and release distinct strings in parallel.

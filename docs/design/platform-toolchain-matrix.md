@@ -66,7 +66,7 @@ accept; "Pinned" is the exact version provisioned.
 | Android emulator | 16 KiB system image | `system-images;android-36;google_apis_ps16k;arm64-v8a` | `adb shell getconf PAGE_SIZE` prints 16384 | `https://dl.google.com/android/repository/sys-img/google_apis/sys-img2-3.xml` | 2026-10-02 | verified online; in `.#platforms` on aarch64-darwin (evaluated; realized on the Mac) |
 | Android emulator | current and floor images | `system-images;android-36;google_apis;arm64-v8a`, `system-images;android-29;google_apis;arm64-v8a` | — | same feed | 2026-10-02 | in `.#platforms` on aarch64-darwin (evaluated; realized on the Mac); the x86_64 twins of both are realized on x86_64-linux and listed by `sdkmanager --list_installed` (2026-10-03) |
 | all GPU slices | wgpu-native | **v27.0.4.0** prebuilt release archives, `release` builds | the same version the flake builds for macOS/Linux; naga 29 (flake `wgpu-utils` 29.0.1) is newer and does not prove wgpu-native acceptance | https://github.com/gfx-rs/wgpu-native/releases/tag/v27.0.4.0 | 2026-10-02 | verified online; flake |
-| all GUI slices | FreeType | **2.14.3** (2026-03-22) | `src/stdlib/GUI/btrc.toml` already documents 2.14.3 behaviour | https://download.savannah.gnu.org/releases/freetype/ | 2026-10-02 | verified online; flake |
+| all GUI slices | FreeType | **2.14.3** (2026-03-22) | `src/stdlib/UI/Native/btrc.toml` already documents 2.14.3 behaviour | https://download.savannah.gnu.org/releases/freetype/ | 2026-10-02 | verified online; flake |
 | host | Nix | 2.34.6 (Determinate, host) | the flake's own `nix` package is 2.34.8 and is not the one in use | recorded host | 2026-09-30 | recorded host |
 | host | podman | 5.8.2 | — | recorded host | 2026-09-30 | recorded host |
 
@@ -166,7 +166,7 @@ container's disk could not carry it beside the SDK; it stays an unavailable row.
 
 The acceptance Mac on 2026-09-30: Apple M1 Max, 8P+2E, 64 GiB, macOS 27.0.
 `python3 -m tools.qualification.toolchain` (owner:
-`tools/qualification/toolchain.py`) reads the table below, runs each command
+`.github/ci/toolchain.py`) reads the table below, runs each command
 read-only on the Mac, and prints every fact that no longer holds. Change a row
 here when a provisioning step changes the host. `present` means the command
 succeeds and prints the text; `absent` means the command is missing or fails,

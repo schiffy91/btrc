@@ -1,16 +1,16 @@
-# `Library.USB`
+# `Library.Hardware.USB`
 
 USB descriptors, emulated devices, USB/IP, and this machine as a USB host or
-as a USB device. `import Library.USB;` brings in the whole group.
+as a USB device. `import Library.Hardware.USB;` brings in the whole group.
 
 | Module | Owns |
 |--------|------|
-| `Library.USB.USBDescriptors` | `USBDeviceDescription`, `USBInterface`, `USBEndpoint` and `USBSetup`: what a device is, rendered as the descriptors a host asks for. Values only. |
-| `Library.USB.USBVirtualDevice` | An emulated device: it answers enumeration from its description and hands class requests and endpoint packets to an `IUSBFunction`. No I/O. |
-| `Library.USB.USBIP` | `USBIPExport` presents a virtual device to one host over a stream. `USBIPHost` is that host in user space: import, control transfers, endpoint transfers, cancelling. |
-| `Library.USB.USBHID` | `USBHIDFunction`: the `IUSBFunction` for a `Library.HID` device. It answers the HID class requests and carries reports on interrupt endpoints. No I/O. |
-| `Library.USB.USBHost` | `USBHostDevice` opens a device the kernel enumerated and runs transfers on it; `USBIPAttachment` hands an imported USB/IP device to the kernel's virtual host controller. |
-| `Library.USB.USBGadget` | `USBGadget` puts a virtual device on one of the machine's USB device controllers, so the host on the other end of the cable sees hardware. |
+| `Library.Hardware.USB.USBDescriptors` | `USBDeviceDescription`, `USBInterface`, `USBEndpoint` and `USBSetup`: what a device is, rendered as the descriptors a host asks for. Values only. |
+| `Library.Hardware.USB.USBVirtualDevice` | An emulated device: it answers enumeration from its description and hands class requests and endpoint packets to an `IUSBFunction`. No I/O. |
+| `Library.Hardware.USB.USBIP` | `USBIPExport` presents a virtual device to one host over a stream. `USBIPHost` is that host in user space: import, control transfers, endpoint transfers, cancelling. |
+| `Library.Hardware.USB.USBHID` | `USBHIDFunction`: the `IUSBFunction` for a `Library.Hardware.HID` device. It answers the HID class requests and carries reports on interrupt endpoints. No I/O. |
+| `Library.Hardware.USB.USBHost` | `USBHostDevice` opens a device the kernel enumerated and runs transfers on it; `USBIPAttachment` hands an imported USB/IP device to the kernel's virtual host controller. |
+| `Library.Hardware.USB.USBGadget` | `USBGadget` puts a virtual device on one of the machine's USB device controllers, so the host on the other end of the cable sees hardware. |
 
 ## Emulated devices
 
@@ -29,7 +29,7 @@ to a host:
 - `USBGadget`, on a port of this machine that can act as a device (a USB-C
   port in device mode). The host is whatever the cable reaches.
 
-A HID device is written once against `Library.HID`'s `IHIDDevice` and wrapped
+A HID device is written once against `Library.Hardware.HID`'s `IHIDDevice` and wrapped
 in a `USBHIDFunction`; `describe` builds its interface:
 
 ```btrc
@@ -69,7 +69,7 @@ replaces one of the same name that a crashed process left behind, and
 ## Targets
 
 `USBDescriptors`, `USBVirtualDevice` and `USBHID` build on every target. `USBIP` runs
-over `Library.Network`'s `TCPStream`, so it has rows for Linux, macOS, iOS and iPadOS.
+over `Library.Net.Sockets`'s `TCPStream`, so it has rows for Linux, macOS, iOS and iPadOS.
 `USBHost` has a Linux provider: usbfs for devices (`Linux/USBFS.h` holds one
 adapter per request, because the typed importer cannot evaluate ioctl numbers
 built with `sizeof`) and sysfs for `vhci_hcd`. Opening a device needs access
@@ -86,23 +86,23 @@ ASCII strings are covered.
 
 ## Tests
 
-- `src/tests/stdlib/USBVirtualDevice.btrc`: descriptors, setup packets and
+- `tests/corpus/stdlib/USBVirtualDevice.btrc`: descriptors, setup packets and
   the standard requests, on every target.
-- `src/tests/stdlib/USBHIDFunction.btrc`: a HID device behind a
+- `tests/corpus/stdlib/USBHIDFunction.btrc`: a HID device behind a
   `USBHIDFunction`, on every target.
-- `src/tests/python/test_usb_runtime.py` with
-  `src/tests/native/usb/USBEmulatedDevice.btrc`: an emulated HID device in a
+- `tests/unit/python/test_usb_runtime.py` with
+  `tests/native/usb/USBEmulatedDevice.btrc`: an emulated HID device in a
   child process, enumerated and driven by a `USBIPHost` through a socket pair,
   on both frontends with gcc, clang and the sanitizers.
 - The flake's `usb-kernel-host` check with
-  `src/tests/native/usb/USBKernelHost.btrc`: a NixOS VM where `vhci_hcd`
+  `tests/native/usb/USBKernelHost.btrc`: a NixOS VM where `vhci_hcd`
   attaches the same emulated device, the kernel enumerates it, and
   `USBHostDevice` reads its descriptors, takes its interface from the HID
   driver and exchanges reports, and a second handle cannot take the
   interface meanwhile. The test runners have neither `vhci_hcd` nor
   root, so they only build this program.
 - The flake's `usb-gadget-loopback` check with
-  `src/tests/native/usb/USBGadgetLoopback.btrc`: NixOS VMs where `USBGadget`
+  `tests/native/usb/USBGadgetLoopback.btrc`: NixOS VMs where `USBGadget`
   puts the emulated device on `dummy_hcd`, a device controller wired to a host
   controller in the same kernel. The kernel enumerates it at high speed on one
   machine and at SuperSpeed on another, binds its HID driver, and

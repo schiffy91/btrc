@@ -22,7 +22,7 @@ implemented in both compilers today and documented there.
   covers decode and reset, a table swap, alias plus `close()` running
   `destroy` once, 1,000 iterations with a live count of 0, null-table and
   null-slot aborts, a call after close, and `-O2` with ASan/UBSan
-  (`src/tests/python/test_native_dispatch_tables.py`, both compilers).
+  (`tests/unit/python/test_native_dispatch_tables.py`, both compilers).
 - Step 2 still owes: three-part `"<R>.<method>.<parameter>"` and two-part
   `"<R>.<method>"` binding-map names (results stay scalar until then),
   private dispatch records with the slot-read rejection and verifier rule 1,
@@ -155,7 +155,7 @@ implemented in both compilers today and documented there.
   a `UITextField` deliver real actions to BTRC receivers on the iOS simulator.
 - Step 4's schema slice (`CL-P2-08`) is implemented in both codecs: the Java
   declarations and types below, decoded and validated identically
-  (`src/tests/python/test_native_header_reader.py`, `java`). It takes
+  (`tests/unit/python/test_native_header_reader.py`, `java`). It takes
   `btrc.native-declarations.v3`, because it lands before step 3's
   Objective-C schema slice; step 3 takes the next version. Reader v1 reports
   `static final` members as read-only `java_field`s; folding them into
@@ -171,19 +171,19 @@ implemented in both compilers today and documented there.
   `"JavaException: java.lang.IllegalStateException: boom"`, 10,000
   object-returning calls with every object collected and no live claim, and a
   spawned thread that attaches and detaches
-  (`src/tests/python/test_native_jni_calls.py`, both compilers). Verifier rule
+  (`tests/unit/python/test_native_jni_calls.py`, both compilers). Verifier rule
   2 has negative cases for both compilers
-  (`src/tests/python/test_jni_adapter_verifier.py`). The emulator round trip
+  (`tests/unit/python/test_jni_adapter_verifier.py`). The emulator round trip
   waits for Stage 25's test host.
 - **Deviation: no `dispatch-records` key.** Generated adapters call JNI
   function-table slots by their JNI-spec names through the thread's env, as
   structured IR (`(*env)->CallIntMethodA(env, ...)`: a call whose callee is a
   field access on the dereferenced env pointer), and the generated C includes
-  Library.Java's `JNI.h`, so the C compiler checks every slot call against
+  Library.Interop.Java's `JNI.h`, so the C compiler checks every slot call against
   `jni.h`. The mapped slots have no BTRC surface, so a manifest allowlist would
   only restate what the compiler itself emits. Verifier rule 2, not rule 1,
   constrains these calls; no BTRC source can name a slot. The env comes from
-  `btrcJavaEnvironment()` in `src/stdlib/Java/`, not from a manifest key, and
+  `btrcJavaEnvironment()` in `src/stdlib/Interop/Java/`, not from a manifest key, and
   only the `...A` (`jvalue*`) variants are emitted.
 - Also as implemented: btrc exceptions are strings, so `JavaException` is the
   message prefix of the thrown string, not a catchable type, and the throwable
@@ -198,20 +198,20 @@ implemented in both compilers today and documented there.
   validation against the real `lpVtbl` layout; AddRef and Release adapters;
   M1 dispatch over `lpVtbl` with `[in]` borrows and one adopted `[out]`
   interface; `status-results` and `owned-outputs.status = "hresult"`; M3
-  QueryInterface casts and `sameObject`; and `src/stdlib/COM/`'s
+  QueryInterface casts and `sameObject`; and `src/stdlib/Interop/COM/`'s
   `COMApartment`, which checks every adapter's thread and counts every claim.
   A Linux/macOS proxy (`ComShape.h` and a counter server) runs through both
   compilers, plain and under ASan/UBSan, at -O0 and -O2, and ends with no live
   object and one Release per claim; the importer also reads zig's MinGW-w64
   `IStream`, `ISequentialStream` and `IUnknown` for windows-x86_64 and
   windows-aarch64 and the generated C links against ole32
-  (`src/tests/python/test_native_com_interfaces.py`).
+  (`tests/unit/python/test_native_com_interfaces.py`).
 - As implemented in step 5's first slice: `status-results` names dispatched
   COM methods only. An `[out]` interface of a method is implicit in COM: the
   status form adopts the method's one `IFoo**` parameter, which the method
   returns (throw form) or stores in its result class. `sameObject` is a class
   method of every COM resource, generated when the binding selects
-  `IID_IUnknown`. Library.COM keeps one apartment per process, and a COM call
+  `IID_IUnknown`. Library.Interop.COM keeps one apartment per process, and a COM call
   on another thread terminates at run time; the compile-time `spawn` rule is
   still owed. The table and slot reads are reloaded and null-checked like
   step 2's; the base-widened call goes through the base's table type, which
@@ -221,7 +221,7 @@ implemented in both compilers today and documented there.
   with `Unadvise` inside an event), `copied-outputs` for BSTR and
   CoTaskMemAlloc strings on dispatched methods, the `pUnkOuter` rejection,
   and link records: the new `native.libraries` table, through which
-  Library.COM names ole32, uuid and oleaut32 for Windows and the plan links
+  Library.Interop.COM names ole32, uuid and oleaut32 for Windows and the plan links
   them. A Linux/macOS proxy (`test_native_com_sinks.py`) runs advise, event
   and unadvise, Unadvise inside an event, a source keeping its sink after
   cancellation, a failed Advise, the dead-state and off-thread aborts,
@@ -256,7 +256,7 @@ implemented in both compilers today and documented there.
   runs in reverse (a JNI failure while converting returns to Java with its
   exception pending, never entering btrc); `failure = "throw"` raises a
   `java.lang.RuntimeException` carrying the btrc message, and `abort`
-  terminates. Library.Java caches an adopted VM's application ClassLoader at
+  terminates. Library.Interop.Java caches an adopted VM's application ClassLoader at
   JNI_OnLoad. A host `java -Xcheck:jni` (classes in their own URLClassLoader)
   runs the round trip with no CheckJNI warning through both compilers, and the
   hosted API 29 and 36 emulators run it under `app_process`
@@ -319,7 +319,7 @@ implemented in both compilers today and documented there.
     generated when the binding's `classes` table sets `weak = true`; its
     `create(referent)` and `get()` are the design's, and its claims are
     `JavaVirtualMachine.liveWeaks()`, separate from `liveClaims()`.
-  - **Main is captured through Library.Java's C, not a Java binding.**
+  - **Main is captured through Library.Interop.Java's C, not a Java binding.**
     `btrcJavaRequireMain` reads `Looper.getMainLooper().getThread()` once
     through checked JNI (a Java binding would need `android.jar` on every
     host), caches the thread as a global reference outside the user count,
@@ -331,7 +331,7 @@ implemented in both compilers today and documented there.
   - **Rule 4 never posts for Java natives.** No Java object holds a natives
     holder, so its final event is never chosen by the SDK: it is a thunk's
     last unpin, on the executor thread, or a cancellation, which
-    Library.Callback already refuses off the context's creating thread. The
+    Library.Interop.Callback already refuses off the context's creating thread. The
     holder still terminates if its last unpin runs on another thread, instead
     of posting the release to the main Looper. A main class's owners release
     on any thread, since `DeleteGlobalRef` is thread-safe.
@@ -354,7 +354,7 @@ cancellation system.
 |---|---|---|---|
 | **R1. btrc owns a foreign claim** | One native claim held by a btrc value: a retain, a unique handle, a COM reference, a JNI global ref or a GObject reference. | Resources declared with `ownership = "unique"` or `"reference-counted"` (package-manifest.md, "Unique C resources" and "Managed reference-counted C resources"), and managed Objective-C instances (native-interop.md:326-332). | A unique resource has one ordinary btrc owner, and aliases retain that owner. A reference-counted resource keeps native identity, and each alias holds its own native claim. Native objects never get a btrc ARC header, and the cycle collector never traverses them. |
 | **R2. A call borrows** | Arguments, results borrowed from an owner, Objective-C autoreleased values, JNI local refs, and temporaries inside one generated adapter. | Native call leases and cleanup slots; read-only call borrows; `borrowed-results`. | A borrowed resource argument holds one claim (or one owner retain) for the duration of the call, released in reverse order by normal cleanup. Nothing borrowed outlives the adapter frame. |
-| **R3. Foreign code holds btrc** | A native object, table, COM sink, Objective-C holder, GObject signal closure or Java peer refers to a btrc receiver. | Callback-table holders (`resources.<R>.table`); `CallbackContext`, `CallbackScope`, `CallbackToken` and `CallbackRequest` in `src/stdlib/Callback.btrc`; generated Objective-C holders. | The foreign holder owns exactly **one external ARC claim** on a btrc `CallbackContext` (or, for tables, on the receiver). That claim changes `rc` only, never `edge_rc` (arc-runtime.md, "Exact-counter invariant"). The holder releases it on the foreign side's own final event: table release, `dealloc`, COM `Release` to zero, `GClosureNotify`, or an explicit Java peer `close()`. |
+| **R3. Foreign code holds btrc** | A native object, table, COM sink, Objective-C holder, GObject signal closure or Java peer refers to a btrc receiver. | Callback-table holders (`resources.<R>.table`); `CallbackContext`, `CallbackScope`, `CallbackToken` and `CallbackRequest` in `src/stdlib/Interop/Callback/Callback.btrc`; generated Objective-C holders. | The foreign holder owns exactly **one external ARC claim** on a btrc `CallbackContext` (or, for tables, on the receiver). That claim changes `rc` only, never `edge_rc` (arc-runtime.md, "Exact-counter invariant"). The holder releases it on the foreign side's own final event: table release, `dealloc`, COM `Release` to zero, `GClosureNotify`, or an explicit Java peer `close()`. |
 
 ### Rules every model inherits
 
@@ -711,7 +711,7 @@ ownership idea.
 **`JNIEnv`.** The env is per thread and is never stored in btrc data.
 
 - `jni.h` is read by Clang through an ordinary C binding owned by the new
-  stdlib package `src/stdlib/Java/`. That binding declares the env table as a
+  stdlib package `src/stdlib/Interop/Java/`. That binding declares the env table as a
   dispatch record, and generated adapters dispatch through it by M1
   environment dispatch:
 
@@ -729,9 +729,9 @@ ownership idea.
   therefore uncallable.
 - *As implemented (step 4b):* no `dispatch-records` key exists. Generated
   adapters call the slots by their JNI-spec names, `(*env)->CallIntMethodA(env,
-  ...)`, and the C compiler checks each against `jni.h` through Library.Java's
+  ...)`, and the C compiler checks each against `jni.h` through Library.Interop.Java's
   `JNI.h`; BTRC source cannot name a slot.
-- The thread's env lives in a `pthread_key_t` owned by `src/stdlib/Java/`.
+- The thread's env lives in a `pthread_key_t` owned by `src/stdlib/Interop/Java/`.
   Lazy attach first calls `GetEnv`, and attaches only on `JNI_EDETACHED`,
   using `AttachCurrentThreadAsDaemon` so `DestroyJavaVM` cannot block on a
   btrc thread.
@@ -740,7 +740,7 @@ ownership idea.
   the main thread, and SDK threads Java attached.
 - POSIX runs key destructors after the thread's start routine returns.
   `__btrc_thread_wrapper` runs ARC thread cleanup before returning
-  (`src/runtime/c/threads.c:43-57`), so the detach ordering is correct
+  (`src/runtime/core/threads.c:43-57`), so the detach ordering is correct
   without a runtime hook. That cleanup may delete global refs and may attach
   lazily to do so; the destructor then detaches, as intended. The destructor
   touches no btrc TLS, which also keeps it correct under emutls on NDK API
@@ -770,7 +770,7 @@ ownership idea.
   that owns the `jweak`. Its `get()` returns `T?`: `NewLocalRef`, then a null
   check, then promotion to a new global owner.
 
-**VM lifetime.** `src/stdlib/Java/` owns a `JavaVirtualMachine` owner.
+**VM lifetime.** `src/stdlib/Interop/Java/` owns a `JavaVirtualMachine` owner.
 - It counts live global and weak claims.
 - It owns the `jclass` cache. Classes are cached as global refs, which keeps
   their method and field IDs valid; IDs are never released. The cache is
@@ -805,7 +805,7 @@ On a pending exception, the adapter:
 The verifier enforces this placement (section 4).
 
 **Strings.** Strings copy through UTF-16 (`GetStringRegion`, `NewString`),
-transcoded to and from real UTF-8 in `src/stdlib/Java/`. `GetStringUTFChars`
+transcoded to and from real UTF-8 in `src/stdlib/Interop/Java/`. `GetStringUTFChars`
 and `NewStringUTF` are not used, because modified UTF-8 corrupts embedded NUL
 characters and supplementary characters.
 
@@ -836,23 +836,23 @@ spans (Stage 29) are released with `JNI_ABORT` when read-only.
   IllegalStateException (see the implementation status).
 
 **Executors.** `executor = "main"` marks UI classes. `main` is the thread of
-`Looper.getMainLooper()`, captured lazily by `src/stdlib/Java/` through its
+`Looper.getMainLooper()`, captured lazily by `src/stdlib/Interop/Java/` through its
 own binding at the first `main` check. If that thread cannot be established
 (the host JVM has no main `Looper`), that first `main` check aborts; bindings
 that never use `main` are unaffected.
 - *As implemented (step 7, second slice):* a binding's `classes` table sets
   `executor = "main"` on a class, and a `natives` table may too
   (package-manifest.md, "Java class options" and "Java natives"); the capture
-  runs in Library.Java's C (see the implementation status).
+  runs in Library.Interop.Java's C (see the implementation status).
 
 **Metadata.** D22 fixes the source: a class-file reader over `android.jar`,
 not C headers.
 - **Output.** The reader's output is the same `native_abi.asdl` document
   (section 3), served through the same batch protocol as
-  `tools/NativeHeaderReader.cpp`: `btrc.native-requests.v1` in,
+  `src/compiler/native_readers/NativeHeaderReader.cpp`: `btrc.native-requests.v1` in,
   `btrc.native-responses.v1` out, with the same ordering, NUL handling and
   size and time limits. Both compilers decode it with their existing codecs.
-- **The tool.** It is a separate build-time tool, `tools/JavaClassReader.c`,
+- **The tool.** It is a separate build-time tool, `src/compiler/native_readers/JavaClassReader.c`,
   written in strict C11 plus zlib for jar inflate. It is built in `flake.nix`
   beside the header reader and needs no JVM and no LLVM.
 - **Wiring in each importer.** Each importer gets a Java branch, inside the
@@ -962,7 +962,7 @@ other models:
 
 **Apartments.** Apartments use `executor = "apartment"` and
 `release-executor = "apartment"`. `CoInitializeEx` and `CoUninitialize`
-belong to a stdlib `COMApartment` owner in `src/stdlib/COM/`. It counts live
+belong to a stdlib `COMApartment` owner in `src/stdlib/Interop/COM/`. It counts live
 claims, and an uninitialize with claims still live aborts.
 
 **Allocators.** `BSTR` (freed with `SysFreeString`) and `CoTaskMemAlloc`
@@ -1170,7 +1170,7 @@ The delta is **purely additive**:
 - no new field reuses an existing field name with a different shape.
 
 The btrc renderer renames any field name used with two shapes
-(`tools/compiler_codegen/ast.py:498-531`), which is why the Java class's
+(`src/compiler/codegen/ast.py:498-531`), which is why the Java class's
 interface list is called `super_interfaces` and the protocol list is called
 `protocol_declarations`. Every step runs `make compiler-codegen-generate` and
 confirms that no existing btrc field was renamed.
@@ -1295,7 +1295,7 @@ not change.
 | Construct | Python owner | btrc twin |
 |---|---|---|
 | ASDL | `src/language/native_abi.asdl` → `abi/native_generated.py` | → `generated/native_abi/Models.btrc` |
-| Readers | `tools/NativeHeaderReader.cpp` (C family); new `tools/JavaClassReader.c` | shared tools |
+| Readers | `src/compiler/native_readers/NativeHeaderReader.cpp` (C family); new `src/compiler/native_readers/JavaClassReader.c` | shared tools |
 | Codec and reader launch | `NativeHeaderCodec` and the reader launch code in `frontend/native_imports.py` | `frontend/NativeImports.btrc` |
 | Manifest keys | `frontend/packages.py` | `frontend/Packages.btrc` |
 | Projection and checks | `NativeDeclarationImporter` (`native_imports.py`), for example `_project_dispatch_tables` beside `_project_callback_tables` | `FeNativeDeclarationImporter` (`NativeImports.btrc`) |
@@ -1364,15 +1364,15 @@ every other key keeps its existing closed set.
 3. A generated R3 entry checks its executor, retains its receiver and pins its
    holder before any btrc call (rules 2 and 3).
 
-**Runtime.** This plan adds no `src/runtime/c` asset and no `manifest.toml`
+**Runtime.** This plan adds no `src/runtime/core` asset and no `manifest.toml`
 rows. The holders reuse the existing thread check and `__btrc_safe_calloc`.
 Step 2 upgrades the thread check to `pthread_t` plus generation, which adds
 one field to the existing TLS record: one D14 re-capture, through the
 `runtime/c` single owner, with both compilers in parity. Callback state stays in
-`src/stdlib/Callback.btrc`. New stdlib packages hold the rest:
-- `src/stdlib/Java/`: `JavaVirtualMachine`, the env key, attach and detach,
+`src/stdlib/Interop/Callback/Callback.btrc`. New stdlib packages hold the rest:
+- `src/stdlib/Interop/Java/`: `JavaVirtualMachine`, the env key, attach and detach,
   exception translation, UTF-16, and the `jni.h` binding;
-- `src/stdlib/COM/`: `COMApartment`;
+- `src/stdlib/Interop/COM/`: `COMApartment`;
 - a GLib main-context owner in the Linux GUI provider.
 
 Each new package needs a row in `src/stdlib/btrc.toml`, a package
@@ -1535,8 +1535,8 @@ Stage 25 test hosts and D8.
 | 1 | Schema v2 | <ul><li>`NativeField.callback_parameters`</li><li>reader emits slot semantics and real conventions</li><li>both codecs</li><li>importers reject conventions other than `c`</li></ul> | <ul><li>Reader goldens for slot names and `no_escape`</li><li>Codec round trip and length-mismatch rejection</li><li>Generated-source check, with no renamed btrc field</li></ul> | Linux |
 | 2 | **Function-table calls** (`platforms-interop-function-table-calls`) | <ul><li>`dispatch` keys and three-part names</li><li>`_project_dispatch_tables`</li><li>private dispatch records</li><li>M1 adapters</li><li>verifier rules 1 and 3</li><li>direct-cycle rule</li><li>R3 entry pinning and the `pthread_t` + generation check for the existing table holder</li></ul> | <ul><li>`Codec` vtable fixture:<ul><li>decode and reset</li><li>a table swap (proves no caching)</li><li>alias plus `close()` runs `destroy` once</li><li>live count 0 after 1,000 iterations</li></ul></li><li>Loopback through the existing `Reader` table in `context = "user_data"` mode, including a method that closes its own stream mid-call</li><li>Negatives: a null slot aborts; a close inside a callback aborts; a slot read is rejected; a self-cycle is rejected</li><li>**Exit: passes at `-O2` and under ASan/UBSan** in both compilers</li><li>The fixture gains a Linux sysroot variant of `native_project`, which today skips off macOS (`native_import_fixtures.py:49`)</li></ul> | Linux, Mac |
 | 3 | **Objective-C slice** (first slice of `platforms-i1-objc-protocol-adapters`) | <ul><li>Schema v3: protocols, properties, requirements, `main_actor`, method flags</li><li>reader extraction and codecs</li><li>required-method, property-ownership and main-actor checks</li><li>derived `main` executors</li><li>slot verification inside the pool</li></ul> | <ul><li>Linux: reader goldens only, invoked directly with `objc_root_class` fixtures. Both importers reject Objective-C bindings off macOS targets (`native_imports.py:1067-1069`), so diagnostics run on the Mac.</li><li>Extend `test_native_objective_c_delegates.py` with:<ul><li>`weak` and `strong` property variants</li><li>an optional method</li><li>a missing-required-method rejection</li><li>a main-actor guard</li><li>an off-thread holder release (rule 4)</li></ul></li><li>**Exit: a checked delegate round trip on macOS and on the iOS simulator.** The same Foundation-only fixture is cross-compiled for `arm64-apple-ios17.0-simulator` and run with `simctl spawn`. It needs Stage 24's iOS target and Stage 25's simulator host. If the iOS 17 runtime cannot be installed, it uses D8's oldest installable runtime, with the iOS 17 deployment target compile-checked.</li></ul> | Linux (reader); Mac; iOS simulator |
-| 4 | **JNI slice** (first slice of `platforms-a1-checked-jni`) | <ul><li>Schema v3 (it landed before step 3): Java constructors</li><li>`tools/JavaClassReader.c` v1 and its flake build</li><li>the importers' Java branch and `language = "java"` validator</li><li>`src/stdlib/Java/` (VM owner, env key, attach/detach, exceptions, UTF-16, `jni.h` binding)</li><li>class resources (global refs), static and instance calls, fields, local frames</li><li>verifier rule 2</li></ul> | <ul><li>Reader goldens over javac-built fixture classes.</li><li>Host-JVM test: `JNI_CreateJavaVM` with `-Xcheck:jni`, where any CheckJNI warning fails. It covers:<ul><li>a string round trip of `"a\0é𝄞"`</li><li>a static field read</li><li>a Java exception becoming `JavaException`</li><li>a btrc-spawned thread attaching and detaching</li><li>10,000 object-returning calls with no frame leak</li><li>user global-ref count 0, then `DestroyJavaVM`</li></ul></li><li>**Exit: a checked JNI call makes one round trip on the emulator test host**: `app_process` with a pushed `.dex` and `.so`, `debug.checkjni 1`, and no CheckJNI abort in logcat, on API 29, the current API and the 16 KiB-page image (D8).</li></ul> | Linux (host JVM); Android emulator |
-| 5 | **COM** (`platforms-w1-win32-com-imports`) | <ul><li>`ownership = "com"`, slot-hook validation, `base`</li><li>`dispatch` over `lpVtbl`</li><li>M3 `QueryInterface`, `sameObject`</li><li>`status-results`, `owned-outputs` status, `copied-outputs`</li><li>`com-sinks` over `CallbackContext`</li><li>`src/stdlib/COM/` `COMApartment`</li></ul> | <ul><li>**Linux proxy** (`ComShape.h`: `int32_t HRESULT`, `uint32_t ULONG`, `GUID`, extern IIDs, a flattened IUnknown prefix, and a counter server with live/AddRef/Release hooks). It proves slot validation, dispatch, claim adoption, QI, the sink holder (including `Unadvise` inside an event), cycle teardown, and exact counts under sanitizers.</li><li>The reader runs with `--target=x86_64-w64-mingw32` over real mingw-w64 headers, to check the actual vtable layouts.</li><li>**Exit: a real COM round trip with exact release counts** on Windows x64 and ARM64 CI (MinGW), after the D4 push. A registry-free fixture server is reached via `DllGetClassObject`. The test creates the object, takes an alias, checks QI identity, calls `Clone`, `Advise`s a btrc sink, fires an event, calls `Unadvise`, and releases everything. It asserts:<ul><li>the server's live count is 0</li><li>releases equal claims</li><li>the sink count peaks at 2 and ends at 0</li><li>the receiver is destroyed once</li></ul>A second test runs `CreateStreamOnHGlobal`, QIs to `ISequentialStream`, and checks that the last `Release` returns 0.</li></ul> | Linux (proxy, layout read); Windows CI |
+| 4 | **JNI slice** (first slice of `platforms-a1-checked-jni`) | <ul><li>Schema v3 (it landed before step 3): Java constructors</li><li>`src/compiler/native_readers/JavaClassReader.c` v1 and its flake build</li><li>the importers' Java branch and `language = "java"` validator</li><li>`src/stdlib/Interop/Java/` (VM owner, env key, attach/detach, exceptions, UTF-16, `jni.h` binding)</li><li>class resources (global refs), static and instance calls, fields, local frames</li><li>verifier rule 2</li></ul> | <ul><li>Reader goldens over javac-built fixture classes.</li><li>Host-JVM test: `JNI_CreateJavaVM` with `-Xcheck:jni`, where any CheckJNI warning fails. It covers:<ul><li>a string round trip of `"a\0é𝄞"`</li><li>a static field read</li><li>a Java exception becoming `JavaException`</li><li>a btrc-spawned thread attaching and detaching</li><li>10,000 object-returning calls with no frame leak</li><li>user global-ref count 0, then `DestroyJavaVM`</li></ul></li><li>**Exit: a checked JNI call makes one round trip on the emulator test host**: `app_process` with a pushed `.dex` and `.so`, `debug.checkjni 1`, and no CheckJNI abort in logcat, on API 29, the current API and the 16 KiB-page image (D8).</li></ul> | Linux (host JVM); Android emulator |
+| 5 | **COM** (`platforms-w1-win32-com-imports`) | <ul><li>`ownership = "com"`, slot-hook validation, `base`</li><li>`dispatch` over `lpVtbl`</li><li>M3 `QueryInterface`, `sameObject`</li><li>`status-results`, `owned-outputs` status, `copied-outputs`</li><li>`com-sinks` over `CallbackContext`</li><li>`src/stdlib/Interop/COM/` `COMApartment`</li></ul> | <ul><li>**Linux proxy** (`ComShape.h`: `int32_t HRESULT`, `uint32_t ULONG`, `GUID`, extern IIDs, a flattened IUnknown prefix, and a counter server with live/AddRef/Release hooks). It proves slot validation, dispatch, claim adoption, QI, the sink holder (including `Unadvise` inside an event), cycle teardown, and exact counts under sanitizers.</li><li>The reader runs with `--target=x86_64-w64-mingw32` over real mingw-w64 headers, to check the actual vtable layouts.</li><li>**Exit: a real COM round trip with exact release counts** on Windows x64 and ARM64 CI (MinGW), after the D4 push. A registry-free fixture server is reached via `DllGetClassObject`. The test creates the object, takes an alias, checks QI identity, calls `Clone`, `Advise`s a btrc sink, fires an event, calls `Unadvise`, and releases everything. It asserts:<ul><li>the server's live count is 0</li><li>releases equal claims</li><li>the sink count peaks at 2 and ends at 0</li><li>the receiver is destroyed once</li></ul>A second test runs `CreateStreamOnHGlobal`, QIs to `ISequentialStream`, and checks that the last `Release` returns 0.</li></ul> | Linux (proxy, layout read); Windows CI |
 | 6 | Stage 29: Objective-C (I1) | <ul><li>`lifetime = "instantiated"` with `scope` and `terminal`</li><li>class-reference IR node</li><li>`superclass` and `overrides`</li><li>`error-outputs`</li><li>M3 downcasts</li><li>generic erasure</li></ul> | <ul><li>A UIKit test-host app with:<ul><li>a process-scoped app delegate</li><li>an instance-scoped scene delegate</li><li>a `UIView` subclass with `layerClass`</li><li>`AVAudioSession` interruption notifications on the main queue</li></ul></li><li>100 scene connect/disconnect cycles without leaks.</li><li>Physical device: awaiting hardware (D8).</li></ul> | iOS simulator; Mac |
 | 7 | Stage 29: JNI (A1) | <ul><li>Reader v2, by the separate agent</li><li>`RegisterNatives` Java→btrc through M2 and the `caller` boundary</li><li>`failure = "throw"`</li><li>`JavaWeak<T>`</li><li>array spans</li><li>`executor = "main"` from the main `Looper`</li><li>the application `ClassLoader`</li></ul> | <ul><li>On the emulator:<ul><li>Java calls btrc, and btrc calls back</li><li>nested Java→btrc→Java→btrc</li><li>weak refs clear under `System.gc()`</li><li>100 activity lifecycle cycles with no leaked global refs</li></ul></li><li>The host JVM covers everything except ART-specific checks.</li><li>Physical arm64 device: awaiting hardware (D8).</li></ul> | Linux (host JVM); Android emulator |
 | 8 | Stage 31: GObject (`ui-1-linux-gobject-binding`) | <ul><li>`sink` and `sunk-results` modes</li><li>`release-executor`</li><li>`type-relation = "subtype"`, `parent`, `implements`</li><li>signal stored callbacks with a weak source and `GClosureNotify`</li><li>the GLib main-context owner</li></ul> | <ul><li>**Tier A** (GLib only, no display):<ul><li>a floating sink: not floating afterwards, count 1, one finalize</li><li>`g_object_new` on a non-floating type adopted at count 1</li><li>transfer-full `g_simple_action_new` with up- and down-casts at exact counts</li><li>an `activate` signal whose receiver cycle is broken by `scope.cancel()`: notify 1, finalize 1</li><li>a weak source finalized while the scope lives</li><li>a bad signal name throws, with no leak</li><li>a handler that cancels itself</li><li>`-O2` and ASan/UBSan through both compilers; the bootstrap is byte-stable</li></ul></li><li>**Tier B** (`gtk_adjustment_new`, a class-field signature, `gtk_window_new` sinking) is required before `ui-1-linux-gtk-spike` starts.</li></ul> | Linux |
@@ -1618,7 +1618,7 @@ here.
 | B6 | btrc has no general IR verifier. | The twin is a new validator in `ir/optimization/Cleanup.btrc`, called from `Optimizer.btrc`. The Python projection citation is corrected to 1565-1686. |
 | B7 | `owned-outputs` requires `result`; `com` is not in the ownership set; `type-check` was missing from the key list. | `ownership = "com"` joins the set; `result` is kept; there is a single `type-query` spelling; the §4 key table is complete. |
 | B8 | Three-part names do not parse. | Accepted only for dispatch resources; btrc counts parts from the right. |
-| B9 | JNIEnv is not a resource and has about 230 slots, including variadic ones. | Environment dispatch; unmapped slots are uncallable; only `...A` variants are mapped; `jni.h` comes through the `src/stdlib/Java/` binding. |
+| B9 | JNIEnv is not a resource and has about 230 slots, including variadic ones. | Environment dispatch; unmapped slots are uncallable; only `...A` variants are mapped; `jni.h` comes through the `src/stdlib/Interop/Java/` binding. |
 | B10 | Objective-C bindings are rejected off macOS targets, so step 3's Linux claim was too broad. | Linux evidence is reader goldens only; diagnostics run on the Mac. |
 | B11 | Detach ordering. | Confirmed against `threads.c:43-57`; lazy attach during cleanup is documented. |
 | B12 | Stdlib package obligations; `ComApartment` spelling. | Rows, README, symbols and lock are listed; the type is `COMApartment`. |

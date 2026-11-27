@@ -1,4 +1,4 @@
-# Library.Java
+# Library.Interop.Java
 
 The process's Java VM and the runtime that compiler-generated Java bindings
 call (interop step 4, [native-interop-ownership.md](../../../docs/design/native-interop-ownership.md)

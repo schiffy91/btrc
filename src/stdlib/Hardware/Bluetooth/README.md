@@ -1,17 +1,17 @@
-# `Library.Bluetooth`
+# `Library.Hardware.Bluetooth`
 
 Bluetooth addresses, L2CAP channels, this machine's adapter, and a HID device
-served over the Bluetooth HID profile. `import Library.Bluetooth;` brings in
+served over the Bluetooth HID profile. `import Library.Hardware.Bluetooth;` brings in
 the whole group.
 
 | Module | Owns |
 |--------|------|
-| `Library.Bluetooth.BluetoothAddress` | A device address as a value. No I/O. |
-| `Library.Bluetooth.HIDP` | `HIDPDevice`, the HID protocol's device side for a `Library.HID` device, and `BluetoothHIDRecord`, the service record a HID device publishes. No I/O. |
-| `Library.Bluetooth.BluetoothPairing` | `IBluetoothPairing`, which devices to let in, and `BluetoothPairingWindow`, which lets them in for a while. No I/O. |
-| `Library.Bluetooth.L2CAP` | `L2CAPChannel` and `L2CAPListener`: Bluetooth's packet connections, with timeouts. |
-| `Library.Bluetooth.BluetoothAdapter` | The adapter: its address and name, whether devices can find and pair with it, the services it advertises, and which devices are bonded. |
-| `Library.Bluetooth.BluetoothHID` | `BluetoothHIDDevice`: serves an `IHIDDevice` to one host over the HID control and interrupt channels. |
+| `Library.Hardware.Bluetooth.BluetoothAddress` | A device address as a value. No I/O. |
+| `Library.Hardware.Bluetooth.HIDP` | `HIDPDevice`, the HID protocol's device side for a `Library.Hardware.HID` device, and `BluetoothHIDRecord`, the service record a HID device publishes. No I/O. |
+| `Library.Hardware.Bluetooth.BluetoothPairing` | `IBluetoothPairing`, which devices to let in, and `BluetoothPairingWindow`, which lets them in for a while. No I/O. |
+| `Library.Hardware.Bluetooth.L2CAP` | `L2CAPChannel` and `L2CAPListener`: Bluetooth's packet connections, with timeouts. |
+| `Library.Hardware.Bluetooth.BluetoothAdapter` | The adapter: its address and name, whether devices can find and pair with it, the services it advertises, and which devices are bonded. |
+| `Library.Hardware.Bluetooth.BluetoothHID` | `BluetoothHIDDevice`: serves an `IHIDDevice` to one host over the HID control and interrupt channels. |
 
 ## A HID device
 
@@ -71,7 +71,7 @@ pairings. `adapter.bonded(peer)` is the fact to rely on, and
 `L2CAP` has a Linux provider: the kernel's Bluetooth sockets
 (`Linux/BluetoothSockets.h` spells the socket ABI, which the kernel's
 exported headers leave out). `BluetoothAdapter` has a Linux provider: BlueZ's
-daemon over the system bus, through `Library.DBus`, the stdlib's own D-Bus
+daemon over the system bus, through `Library.Interop.DBus`, the stdlib's own D-Bus
 client (no D-Bus library is linked). Listening on the HID channels needs root, and BlueZ's own
 HID host (its `input` plugin) must be off, since it holds the same channels.
 The macOS providers report `supported()` false and fail every operation.
@@ -81,15 +81,15 @@ Only Classic Bluetooth (BR/EDR) is covered: no Low Energy, no GATT.
 
 ## Tests
 
-- `src/tests/stdlib/BluetoothHIDP.btrc`: addresses, the HID protocol and the
+- `tests/corpus/stdlib/BluetoothHIDP.btrc`: addresses, the HID protocol and the
   service record, on every target.
-- `src/tests/python/test_bluetooth_runtime.py` with
-  `src/tests/native/bluetooth/BluetoothConformance.btrc`: the values, the
+- `tests/unit/python/test_bluetooth_runtime.py` with
+  `tests/native/bluetooth/BluetoothConformance.btrc`: the values, the
   pairing window and every refusal where there is no Bluetooth, on both
   frontends with gcc, clang and the sanitizers. The runners have no
   controller, so they only build the loopback program.
 - The flake's `bluetooth-hid-loopback` check with
-  `src/tests/native/bluetooth/BluetoothHIDLoopback.btrc`: a NixOS VM with two
+  `tests/native/bluetooth/BluetoothHIDLoopback.btrc`: a NixOS VM with two
   controllers emulated by BlueZ's `btvirt`, under the real kernel stack and
   the real daemon. A host that never paired is refused while the device's
   pairing window is shut; a host that encrypts without bonding is hung up on;

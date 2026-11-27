@@ -1,7 +1,7 @@
 # GUI conformance suite
 
 One portable BTRC program that holds every GUI provider to the same contract.
-It uses the public facade only (`import Library.GUI;` and the exported
+It uses the public facade only (`import Library.UI.Native;` and the exported
 interfaces), so it runs unchanged on every platform a provider exists for, and
 it finds what a white-box test cannot: a type the package forgot to export, an
 operation a provider answers differently.

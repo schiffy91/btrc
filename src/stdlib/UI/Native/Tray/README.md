@@ -1,6 +1,6 @@
 # Native tray
 
-`import Library.Tray;` provides `SystemTray` and the portable model
+`import Library.UI.Native.Tray;` provides `SystemTray` and the portable model
 (`Tray`, `TrayItem`, `TraySignal` in `TrayModel.btrc`). `SystemTray` holds an
 `ITray` (`ITray.btrc`) that the package's `TrayProvider` factory creates for the
 compilation target: `MacOS/MacOSTray` (AppKit) on macOS, `Linux/LinuxTray`
@@ -89,8 +89,8 @@ Check-item probes refresh after command execution.
 `Linux/LinuxTray.btrc` speaks the KDE StatusNotifierItem spec
 (`org.kde.StatusNotifierItem`) plus Canonical's `com.canonical.dbusmenu`, which
 Plasma, GNOME's AppIndicator extension and the wlroots bars consume. It
-reaches the bus through `Library.DBus`, the stdlib's own D-Bus client
-(`../DBus/README.md`): the provider is BTRC from the menu model down to the
+reaches the bus through `Library.Interop.DBus`, the stdlib's own D-Bus client
+(`../../../Interop/DBus/README.md`): the provider is BTRC from the menu model down to the
 socket, the manifest names no pkg-config package for it, and a tray program
 links no D-Bus library. A message that is malformed, or text that is not
 UTF-8, cannot be sent: the writer throws, where a bus would have dropped the

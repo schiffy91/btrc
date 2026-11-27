@@ -1,4 +1,4 @@
-# `Library.LocalApplicationChannel`
+# `Library.Net.IPC`
 
 A bounded same-user request channel for a native application loop. The server
 polls without blocking, delivers one request at a time and queues one response
@@ -28,7 +28,7 @@ macOS declares, so the channel passes `(struct sockaddr*)&address` on both. An
 imported tagged record answers to its C spelling, so `struct sockaddr` and
 `struct pollfd` are the imported records, not the hosted declarations they
 once collided with. Descriptor flags (`fcntl`) belong
-to `Library.IO`'s `DescriptorFlags`. Only `sys/stat.h` (for the `S_ISSOCK` and
+to `Library.System.FileSystem.IO`'s `DescriptorFlags`. Only `sys/stat.h` (for the `S_ISSOCK` and
 `S_ISDIR` function-like macros), `errno.h`, `time.h` and `limits.h` remain
 hosted includes; `geteuid` and `unlink` keep their hosted rows (the compiler
 reserves those names) and are declared by `Socket.h`'s `unistd.h`, which the
@@ -42,7 +42,7 @@ a longer one is refused as invalid. On iOS and iPadOS that is a real bound:
 an app's own directories begin with its container's path, which leaves a few
 dozen bytes for the rest, and a simulator's temporary directory is longer
 than the limit already. The simulator rows
-(`src/tests/python/test_stdlib_ios_programs.py`) make their endpoint under
+(`tests/unit/python/test_stdlib_ios_programs.py`) make their endpoint under
 `/tmp`, and their program forks its client, which an app on a device may not:
 they cover the channel on the system's sockets, not an app's use of it.
 

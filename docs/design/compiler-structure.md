@@ -12,7 +12,7 @@ independent state, invariants, and change reasons justify a separate owner.
 
 1. `src/language/grammar.ebnf`, `src/language/ast.asdl`,
    `src/language/native_abi.asdl`, `src/language/hosted_abi.toml`,
-   `src/language/intrinsic_effects.toml`, and `src/runtime/c/manifest.toml`
+   `src/language/intrinsic_effects.toml`, and `src/runtime/core/manifest.toml`
    remain shared sources of truth.
 2. Both compilers retain lexer, parser, analyzer, structured IR lowering,
    optimizer, and C-emitter stages.
@@ -236,7 +236,7 @@ src/compiler/python/
     selfhost.py                  # SelfhostBundleBuilder
 ```
 
-`src/tests/python/test_python_compiler_structure.py` pins this inventory: the
+`tests/unit/python/test_python_compiler_structure.py` pins this inventory: the
 tree above must match the files on disk, here and in `AGENTS.md`.
 
 `backend/runtime_state.py` is the one sanctioned place where the backend
@@ -472,7 +472,7 @@ src/language/
   intrinsic_effects.toml          # compiler-intrinsic realtime effects and C callees
   package-manifest.md             # package manifest, lock and native link-plan contract
 
-src/runtime/c/
+src/runtime/core/
   manifest.toml
   btrc_rt.h
   core.c
@@ -485,7 +485,7 @@ src/runtime/c/
   trycatch.c
   gpu.c
 
-tools/compiler_codegen/
+src/compiler/codegen/
   __init__.py
   main.py
   asdl.py
@@ -499,7 +499,7 @@ tools/compiler_codegen/
   verification.py
 ```
 
-`src/runtime/c/manifest.toml` owns helper names, dependencies, headers,
+`src/runtime/core/manifest.toml` owns helper names, dependencies, headers,
 realtime-effect summaries, feature flags, source markers, and deterministic catalog order. Its nine
 cohesive pre-authored C assets are `core.c`, `collections.c`, `cycles.c`,
 `mutex.c`, `process.c`, `strings.c`, `threads.c`, `trycatch.c`, and `gpu.c`,
@@ -519,7 +519,7 @@ required by the language and consumers treat them as read-only by convention.
 callee of each compiler-intrinsic method and feeds the runtime catalogs.
 Generated modules contain data/schema declarations; the one exception is the
 self-hosted `Node.btrc`, whose lazily allocated list fields
-(`BtrcAstRenderer._LAZY_LIST_FIELDS` in `tools/compiler_codegen/ast.py`, each
+(`BtrcAstRenderer._LAZY_LIST_FIELDS` in `src/compiler/codegen/ast.py`, each
 validated against the ASDL list fields) carry generated `name()` readers and
 `nameMut()` mutators that own that storage only. Retained repositories own
 indexing and queries.
@@ -541,7 +541,7 @@ src/stdlib/btrc.symbols
 
 `src/stdlib/btrc.symbols` is the root-stdlib symbol index (symbol to defining
 module) that `StdlibSymbolIndex` in `frontend/symbol_index.py` reads; it is
-rendered by `tools/compiler_codegen/stdlib_symbols.py`.
+rendered by `src/compiler/codegen/stdlib_symbols.py`.
 
 ## Exact developer-experience destination
 
@@ -741,7 +741,7 @@ semantic pipeline. The self-host inventory is therefore 100 files.
 The btrc ASDL schema owner and its dump and generation commands
 (`tools/ast/`) were removed in Stage 4 (btrc-D065), taking the inventory to 97.
 No test ran them, and the generator no longer reproduced `Node.btrc`'s lazy
-list storage; `tools/compiler_codegen/ast.py` is the one AST generator, and
+list storage; `src/compiler/codegen/ast.py` is the one AST generator, and
 `compiler_codegen check` keeps both catalogs byte-identical to it.
 
 Checkpoint 2 moved the native adapter lowering out of the Python

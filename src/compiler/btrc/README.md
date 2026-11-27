@@ -56,12 +56,12 @@ adapter lowerers. Ordinary and generic
 paths use these same owners; specialization supplies views rather than a second
 lowering stack.
 
-The small `tools/LexMain.btrc`, `tools/ParseMain.btrc`, and
-`tools/FrontendMain.btrc` programs are stage-boundary inspection drivers. The
+The small `src/compiler/btrc/tools/LexMain.btrc`, `src/compiler/btrc/tools/ParseMain.btrc`, and
+`src/compiler/btrc/tools/FrontendMain.btrc` programs are stage-boundary inspection drivers. The
 AST catalog `generated/ast/Node.btrc` comes from the one generator,
-`tools/compiler_codegen/ast.py`.
+`src/compiler/codegen/ast.py`.
 
-Runtime C is shared with the Python compiler. `src/runtime/c/manifest.toml`
+Runtime C is shared with the Python compiler. `src/runtime/core/manifest.toml`
 describes helper metadata and stable order for the pre-authored `core.c`,
 `cycles.c`, `mutex.c`, `process.c`, `strings.c`, `threads.c`,
 `trycatch.c`, and `gpu.c` assets plus `btrc_rt.h`. Generated immutable rows live
@@ -133,6 +133,6 @@ cc -std=c11 -pedantic-errors /tmp/parse.c -lm -lpthread -o /tmp/btrcparse
 
 `Parser.expect()` and generic-close handling record a sticky fatal diagnostic
 with line/column and expected/actual token details. `parseProgram()` stops at
-that boundary; `tools/ParseMain.btrc` and `BtrccMain.btrc` report the error and
+that boundary; `src/compiler/btrc/tools/ParseMain.btrc` and `BtrccMain.btrc` report the error and
 return nonzero before analysis or IR generation. The built-driver regression
-suite is `src/tests/btrc/test_parser_diagnostics.py`.
+suite is `tests/unit/btrc/test_parser_diagnostics.py`.

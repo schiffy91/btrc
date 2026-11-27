@@ -4,10 +4,10 @@ Add this package to an application's `btrc.toml`. Set the path to the location o
 
 ```toml
 [dependencies]
-embedded = { path = "packages/embedded-web" }
+embedded = { path = "src/stdlib/UI/Native/WebView" }
 ```
 
-Import `embedded.EmbeddedWeb` and call `EmbeddedWeb.create()` after `GUI.initialize()`. The result is the same `Library.GUI.IWebView` used by existing views, bundles, message receivers and navigation handlers.
+Import `embedded.EmbeddedWeb` and call `EmbeddedWeb.create()` after `GUI.initialize()`. The result is the same `Library.UI.Native.IWebView` used by existing views, bundles, message receivers and navigation handlers.
 
 Applications with existing calls to `WebView.create()` can keep those calls. Import `embedded.EmbeddedWeb` in the startup module and call `EmbeddedWeb.install()` once before the first web view is created. Windows, macOS, iOS and Android keep their standard-library providers. The install call on those targets has no effect.
 
