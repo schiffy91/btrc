@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import re
 import tomllib
@@ -107,11 +108,20 @@ class HostedAbiNameSets:
     types: tuple[str, ...]
     typedefs: tuple[str, ...]
     arithmetic_types: tuple[str, ...]
-    owned: tuple[str, ...]
     native: tuple[str, ...]
     native_internal: tuple[str, ...]
     runtime_adopting_helpers: tuple[str, ...]
     noreturn: tuple[str, ...]
+
+    @property
+    def owned(self) -> tuple[str, ...]:
+        """Every name the hosted ABI owns: its functions, macros, objects and types, sorted.
+
+        The spec does not spell this union, and neither do the generated
+        modules: each compiler's hosted-ABI owner takes it the same way.
+        """
+
+        return tuple(sorted({*self.functions, *self.macros, *self.objects, *self.types}))
 
     def canonical(self) -> dict[str, object]:
         return {
@@ -121,7 +131,6 @@ class HostedAbiNameSets:
             "types": list(self.types),
             "typedefs": list(self.typedefs),
             "arithmetic_types": list(self.arithmetic_types),
-            "owned": list(self.owned),
             "native": list(self.native),
             "native_internal": list(self.native_internal),
             "runtime_adopting_helpers": list(self.runtime_adopting_helpers),
@@ -280,26 +289,33 @@ class HostedAbiPlatformTree:
         return tuple(rows)
 
     def factored(self) -> HostedAbiPlatformTree:
-        """The same tree and meaning with canonical lists."""
+        """The same forest and meaning with canonical lists."""
 
-        return self.refactored(self.expanded())
+        return self.factoring(
+            {family.family: family.parent for family in self._families.values()},
+            tuple(replace(row, family=self._targets[row.target].family) for row in self.expanded()),
+        )
 
-    def refactored(self, complete: tuple[HostedAbiPlatformTargetSpec, ...]) -> HostedAbiPlatformTree:
-        """This forest's shape around ``complete`` rows, each listing everything itself, in canonical form.
+    @classmethod
+    def factoring(
+        cls, parents: dict[str, str | None], complete: tuple[HostedAbiPlatformTargetSpec, ...]
+    ) -> HostedAbiPlatformTree:
+        """The canonical tables for ``complete`` rows placed in a forest.
 
-        A row keeps the family this tree gives its label, and a label this tree
-        lacks has none. A family lists what every target under it lacks and its
-        parent does not already list; a target lists what remains.
+        ``parents`` maps every family to its parent. Each row lists everything
+        itself and names the family it is placed in. A family then lists what
+        every target under it lacks and its parent does not already list, and a
+        target lists what remains.
         """
 
-        placed = tuple(
-            replace(row, family=self._targets[row.target].family if row.target in self._targets else None)
-            for row in complete
+        empty = dict.fromkeys(HostedAbiPlatformTargetSpec.KINDS, ())
+        shape = cls(
+            tuple(HostedAbiPlatformFamilySpec(family=name, parent=parent, **empty) for name, parent in parents.items()),
+            complete,
         )
-        shape = HostedAbiPlatformTree(self.families, placed)
-        by_label = {row.target: row for row in placed}
-        members: dict[str, list[str]] = {name: [] for name in self._families}
-        for row in placed:
+        by_label = {row.target: row for row in complete}
+        members: dict[str, list[str]] = {name: [] for name in parents}
+        for row in complete:
             for family in shape.chain(row.family):
                 members[family.family].append(row.target)
         common: dict[str, dict[str, frozenset[str]]] = {}
@@ -322,7 +338,7 @@ class HostedAbiPlatformTree:
                     for kind in HostedAbiPlatformTargetSpec.KINDS
                 },
             )
-            for row in self._families.values()
+            for row in shape.families
         )
         targets = tuple(
             replace(
@@ -332,9 +348,9 @@ class HostedAbiPlatformTree:
                     for kind in HostedAbiPlatformTargetSpec.KINDS
                 },
             )
-            for row in placed
+            for row in complete
         )
-        return HostedAbiPlatformTree(families, targets)
+        return cls(families, targets)
 
     def validate_canonical(self) -> None:
         """Refuse a second spelling of the same tree and meaning (hosted-abi-families.md rules 6, 11, 12)."""
@@ -435,7 +451,6 @@ class HostedAbiManifest:
             "types",
             "typedefs",
             "arithmetic_types",
-            "owned",
             "native",
             "native_internal",
             "runtime_adopting_helpers",
@@ -444,8 +459,10 @@ class HostedAbiManifest:
     )
     _PLATFORM_KEYS = frozenset({"functions", "macros", "objects", "types", "typedefs"})
     _FUNCTION_REQUIRED_KEYS = frozenset({"name", "origin", "result", "parameters"})
-    # What an omitted key means. A record never spells one of these values, and
-    # return_effect has its default only for a scalar result (hosted-abi-families.md).
+    # What an omitted key means. A record never spells one of these values where
+    # it is the default. return_effect has its default only for a scalar result,
+    # and raw_lifetime only for a record that consumes no pointer or is a
+    # runtime-adopting helper (hosted-abi-families.md).
     _FUNCTION_DEFAULTS = MappingProxyType(
         {
             "parameters_known": True,
@@ -539,7 +556,6 @@ class HostedAbiManifest:
             types=cls._name_tuple(names_table, "types", "names"),
             typedefs=cls._name_tuple(names_table, "typedefs", "names"),
             arithmetic_types=cls._name_tuple(names_table, "arithmetic_types", "names"),
-            owned=cls._name_tuple(names_table, "owned", "names"),
             native=cls._name_tuple(names_table, "native", "names"),
             native_internal=cls._name_tuple(names_table, "native_internal", "names"),
             runtime_adopting_helpers=cls._name_tuple(names_table, "runtime_adopting_helpers", "names"),
@@ -559,7 +575,10 @@ class HostedAbiManifest:
         raw_functions = document.get("functions")
         if not isinstance(raw_functions, list) or not raw_functions:
             raise HostedAbiManifestError("functions must be a non-empty array of tables")
-        functions = tuple(cls._function(raw_function, index) for index, raw_function in enumerate(raw_functions))
+        adopting = frozenset(names.runtime_adopting_helpers)
+        functions = tuple(
+            cls._function(raw_function, index, adopting) for index, raw_function in enumerate(raw_functions)
+        )
         platform_families, platform_targets = cls.platform_tables(document)
         manifest = cls(
             schema_version=schema_version,
@@ -643,14 +662,22 @@ class HostedAbiManifest:
         )
 
     @classmethod
+    def family_name(cls, name: str) -> bool:
+        """Whether ``name`` is spelled as a family is: lowercase words joined by hyphens."""
+
+        return cls._FAMILY_NAME.fullmatch(name) is not None
+
+    @classmethod
     def _family_name(cls, table: dict[str, Any], key: str, context: str) -> str:
         value = cls._FIELDS.string(table, key, context)
-        if not cls._FAMILY_NAME.fullmatch(value):
+        if not cls.family_name(value):
             raise HostedAbiManifestError(f"{context}.{key} is not a family name: {value!r}")
         return value
 
     @classmethod
-    def _function(cls, value: Any, index: int) -> HostedAbiFunctionSpec:
+    def _function(cls, value: Any, index: int, adopting: frozenset[str] = frozenset()) -> HostedAbiFunctionSpec:
+        """One ``[[functions]]`` record; ``adopting`` is ``names.runtime_adopting_helpers``."""
+
         context = f"functions[{index}]"
         if not isinstance(value, dict):
             raise HostedAbiManifestError(f"{context} must be a table")
@@ -674,8 +701,21 @@ class HostedAbiManifest:
             return_effect = cls._FIELDS.string(value, "return_effect", context)
         else:
             raise HostedAbiManifestError(f"{context} has a pointer result and must spell return_effect")
+        name = cls._identifier(value, "name", context)
+        # raw_lifetime turns on the raw-lifetime call checks, so a record that takes a
+        # pointer away from its caller says whether they apply. An adopting helper
+        # cannot have a raw lifetime, so for it the key has only its default.
+        consumes = any(
+            parameter.effect == "consume" and parameter.type_shape.pointer_depth > 0 for parameter in parameters
+        )
+        if not consumes or name in adopting:
+            raw_lifetime = cls._defaulted(value, "raw_lifetime", context, cls._FIELDS.boolean)
+        elif "raw_lifetime" in value:
+            raw_lifetime = cls._FIELDS.boolean(value, "raw_lifetime", context)
+        else:
+            raise HostedAbiManifestError(f"{context} consumes a pointer and must spell raw_lifetime")
         return HostedAbiFunctionSpec(
-            name=cls._identifier(value, "name", context),
+            name=name,
             origin=cls._identifier(value, "origin", context),
             result=result,
             parameters_known=cls._defaulted(value, "parameters_known", context, cls._FIELDS.boolean),
@@ -689,7 +729,7 @@ class HostedAbiManifest:
             return_effect=return_effect,
             return_alias_parameter=cls._optional_integer(value, "return_alias_parameter", context),
             return_alias_null_effect=cls._optional_string(value, "return_alias_null_effect", context),
-            raw_lifetime=cls._defaulted(value, "raw_lifetime", context, cls._FIELDS.boolean),
+            raw_lifetime=raw_lifetime,
             return_deallocator=cls._optional_string(value, "return_deallocator", context),
             return_alias_shape=cls._optional_string(value, "return_alias_shape", context),
             consume_deallocator=cls._optional_string(value, "consume_deallocator", context),
@@ -763,17 +803,13 @@ class HostedAbiManifest:
                 raise HostedAbiManifestError(f"hosted ABI provenance marker is not compiler-authenticated: {marker!r}")
 
         function_names = tuple(function.name for function in self.functions)
-        if function_names != tuple(sorted(function_names)):
-            raise HostedAbiManifestError("exact hosted functions must be sorted by name")
+        self._sorted(function_names, "exact hosted functions, by name,")
         self._unique(function_names, "exact hosted function names")
         exact = set(function_names)
         declared_functions = set(self.names.functions)
         if not exact <= declared_functions:
             missing = sorted(exact - declared_functions)
             raise HostedAbiManifestError(f"exact hosted functions missing from owned function names: {missing!r}")
-        expected_owned = declared_functions | set(self.names.macros) | set(self.names.objects) | set(self.names.types)
-        if set(self.names.owned) != expected_owned:
-            raise HostedAbiManifestError("names.owned differs from the hosted namespace union")
         if not set(self.names.typedefs) <= set(self.names.types):
             raise HostedAbiManifestError("hosted typedef names must be included in type names")
         if not set(self.names.arithmetic_types) <= set(self.names.typedefs):
@@ -976,17 +1012,26 @@ class HostedAbiManifest:
         if not isinstance(value, list):
             raise HostedAbiManifestError(f"{context}.{key} must be an array")
         names = tuple(value)
-        if any(not isinstance(name, str) or not cls._IDENTIFIER.fullmatch(name) for name in names):
-            raise HostedAbiManifestError(f"{context}.{key} contains an invalid identifier")
-        if names != tuple(sorted(names)):
-            raise HostedAbiManifestError(f"{context}.{key} must be sorted")
+        invalid = [name for name in names if not isinstance(name, str) or not cls._IDENTIFIER.fullmatch(name)]
+        if invalid:
+            raise HostedAbiManifestError(f"{context}.{key} contains an invalid identifier: {invalid[:5]!r}")
+        cls._sorted(names, f"{context}.{key}")
         cls._unique(names, f"{context}.{key}")
         return names
 
     @staticmethod
+    def _sorted(values: tuple[str, ...], context: str) -> None:
+        """Refuse an unsorted list, naming the first name that sorts before its predecessor."""
+
+        for before, after in itertools.pairwise(values):
+            if after < before:
+                raise HostedAbiManifestError(f"{context} must be sorted: {after!r} follows {before!r}")
+
+    @staticmethod
     def _unique(values: tuple[str, ...], context: str) -> None:
-        if len(values) != len(set(values)):
-            raise HostedAbiManifestError(f"{context} must not contain duplicates")
+        repeated = sorted({value for index, value in enumerate(values) if value in values[:index]})
+        if repeated:
+            raise HostedAbiManifestError(f"{context} must not contain duplicates: {repeated[:5]!r}")
 
 
 class HostedAbiPlatformSection:
@@ -994,25 +1039,26 @@ class HostedAbiPlatformSection:
 
     hosted-abi-families.md, "Landing an extraction". The section runs from its
     header comment to the end of the file and holds every
-    ``[[platform_families]]`` and ``[[platform_targets]]`` table. ``folded``
-    expands the rows along their families, replaces the rows that extractor
-    fragments name, and returns the spec with the section factored canonically.
-    The text before the section is returned as it is, and each table keeps the
-    comment lines directly above it.
+    ``[[platform_families]]`` and ``[[platform_targets]]`` table, canonical and
+    in the form this class writes. ``folded`` never changes what a target lacks
+    except where an extractor fragment says so: it expands every row under the
+    spec's own forest, takes the rows the fragments name, and factors the
+    result under the requested forest. The text before the section is returned
+    as it is, and each table keeps the comment lines directly above it.
     """
 
     HEADER = (
         "# Per-target availability (schema 5, docs/design/hosted-abi-families.md). The C compile of a",
         "# target row does not declare the [platform] names the row lists, kind by kind, nor the names",
         "# its family chain lists: its family, that family's parent, and so on. A family lists what every",
-        "# member lacks, so no list repeats a name an ancestor lists. Rows are extracted by",
-        "# src/runtime/link_plan/hosted_platform.py and merged by",
-        "# `python3 -m src.compiler.codegen.main fold-platform`; the comments above a table are its notes.",
+        "# member lacks, so no list repeats a name an ancestor lists. `python3 -m src.compiler.codegen.main",
+        "# fold-platform` writes this section: it merges the rows src/runtime/link_plan/hosted_platform.py",
+        "# extracts and moves rows between families, and it keeps the comments directly above a table.",
     )
     _ARRAYS = MappingProxyType(
         {"[[platform_families]]": "platform_families", "[[platform_targets]]": "platform_targets"}
     )
-    _LIST_KEYS = tuple(f"unavailable_{kind}" for kind in HostedAbiPlatformTargetSpec.KINDS)
+    _FAILED_SPOT_CHECK = "# spot check failed"
 
     def __init__(self, text: str) -> None:
         lines = text.split("\n")
@@ -1023,47 +1069,154 @@ class HostedAbiPlatformSection:
         while start > 0 and (lines[start - 1].startswith("#") or not lines[start - 1].strip()):
             start -= 1
         self._prefix = "\n".join(lines[:start])
-        document = self._parse("\n".join(lines[start:]), "the availability section")
-        # A family being added by hand needs only its name; folding computes its lists.
-        for family in document.get("platform_families", ()):
-            if isinstance(family, dict):
-                for key in self._LIST_KEYS:
-                    family.setdefault(key, [])
-        families, targets = HostedAbiManifest.platform_tables(document)
+        section = lines[start:]
+        families, targets, notes = self._tables(section, "the availability section")
         self._tree = HostedAbiPlatformTree(families, targets)
-        names = {
-            "platform_families": [family.family for family in families],
-            "platform_targets": [target.target for target in targets],
-        }
-        self._notes = {
-            (array, names[array][index]): notes for (array, index), notes in self._table_notes(lines[start:]).items()
-        }
+        self._notes = notes
+        # A fold reads the forest and the lists as one statement of what each target
+        # lacks. Hand-edited `family` or `parent` keys over lists written for another
+        # forest are a different statement; the canonical rules refuse most such edits.
+        self._tree.validate_canonical()
+        # Whatever this class would not write back, it would drop: a comment that
+        # is not directly above a table, a header that shares its line, a key out of
+        # place. So the section must already be this class's rendering of itself.
+        header = 0
+        while header < len(section) and not section[header].strip():
+            header += 1
+        while header < len(section) and section[header].startswith("#"):
+            header += 1
+        written = self._render(self._tree, notes, sort=False).split("\n")
+        read = [*self.HEADER, *section[header:]]
+        for offset, (expected, found) in enumerate(zip(written, read)):
+            if expected != found:
+                line = start + header + offset - len(self.HEADER) + 1
+                raise HostedAbiManifestError(
+                    f"the availability section is not in the form fold-platform writes, at line {line}: "
+                    f"found {found!r} where it writes {expected!r}"
+                )
+        if len(written) != len(read):
+            raise HostedAbiManifestError(
+                "the availability section is not in the form fold-platform writes: "
+                f"it ends with {len(read) - len(written)} more lines than fold-platform writes"
+            )
 
-    def folded(self, fragments: tuple[str, ...] = ()) -> str:
-        """The spec text with ``fragments``' complete rows merged in and the section canonical."""
+    def folded(
+        self,
+        fragments: tuple[str, ...] = (),
+        families: dict[str, str | None] | None = None,
+        parents: dict[str, str | None] | None = None,
+        removed: tuple[str, ...] = (),
+    ) -> str:
+        """The spec text with the section factored canonically under the requested forest.
+
+        ``fragments`` are complete rows the extractor wrote; each replaces or
+        adds its target's row. ``removed`` names target rows to take out.
+        ``families`` places targets (``None`` for no family) and ``parents``
+        places families, adding the ones the spec lacks. A family of the spec
+        that is left with no target is dropped. A row that no fragment names
+        expands to exactly what it expanded to before, whatever moved.
+        """
 
         complete = {row.target: row for row in self._tree.expanded()}
         notes = dict(self._notes)
+        for label in removed:
+            if label not in complete:
+                raise HostedAbiManifestError(f"--remove {label}: the spec has no row for target {label!r}")
+            del complete[label]
+        named: set[str] = set(removed)
         for fragment in fragments:
-            document = self._parse(fragment, "an availability fragment")
-            if "platform_families" in document:
-                raise HostedAbiManifestError("an availability fragment holds only platform_targets tables")
-            _, rows = HostedAbiManifest.platform_tables(document)
-            fragment_notes = self._table_notes(fragment.split("\n"))
-            for index, row in enumerate(rows):
-                if row.family is not None:
+            rows, fragment_notes = self._fragment(fragment)
+            for row in rows:
+                if row.target in named:
                     raise HostedAbiManifestError(
-                        f"an availability fragment row lists everything itself and names no family: {row.target!r}"
+                        f"target {row.target!r} is named more than once by the fragments and --remove"
                     )
+                named.add(row.target)
                 complete[row.target] = row
-                notes["platform_targets", row.target] = fragment_notes.get(("platform_targets", index), ())
-        folded = self._tree.refactored(tuple(complete[label] for label in sorted(complete)))
-        return f"{self._prefix}\n\n{self._render(folded, notes)}"
+                notes["platform_targets", row.target] = fragment_notes["platform_targets", row.target]
+
+        parent_of = {family.family: family.parent for family in self._tree.families}
+        known = set(parent_of)
+        for name, parent in (parents or {}).items():
+            if not HostedAbiManifest.family_name(name):
+                raise HostedAbiManifestError(f"--parent {name}={parent or ''}: {name!r} is not a family name")
+            parent_of[name] = parent
+        for name, parent in (parents or {}).items():
+            if parent is not None and parent not in parent_of:
+                raise HostedAbiManifestError(
+                    f"--parent {name}={parent}: the spec has no family {parent!r}; add it with --parent {parent}="
+                )
+        family_of: dict[str, str | None] = dict.fromkeys(complete)
+        family_of.update((row.target, row.family) for row in self._tree.targets if row.target in complete)
+        for label, family in (families or {}).items():
+            if label not in complete:
+                raise HostedAbiManifestError(
+                    f"--family {label}={family or ''}: no row or fragment for target {label!r}"
+                )
+            if family is not None and family not in parent_of:
+                raise HostedAbiManifestError(
+                    f"--family {label}={family}: the spec has no family {family!r}; add it with --parent {family}="
+                )
+            family_of[label] = family
+        # A family of the spec that the request leaves without a target goes with
+        # its rows. One the request adds is kept, and refused if it groups nothing.
+        kept: set[str] = set()
+        for family in (*family_of.values(), *(name for name in parent_of if name not in known)):
+            while family is not None and family not in kept:
+                kept.add(family)
+                family = parent_of[family]
+        placed = tuple(replace(complete[label], family=family_of[label]) for label in sorted(complete))
+        folded = HostedAbiPlatformTree.factoring(
+            {name: parent for name, parent in parent_of.items() if name in kept}, placed
+        )
+        text = f"{self._prefix}\n\n{self._render(folded, notes)}"
+
+        # The result, read back as the generator reads it, must mean what went in.
+        after = {row.target: row for row in HostedAbiPlatformSection(text)._tree.expanded()}
+        changed = sorted(label for label in {*complete, *after} if complete.get(label) != after.get(label))
+        if changed:
+            raise HostedAbiManifestError(f"fold-platform would change what these targets lack: {changed!r}")
+        return text
+
+    def _fragment(
+        self, fragment: str
+    ) -> tuple[tuple[HostedAbiPlatformTargetSpec, ...], dict[tuple[str, str], tuple[str, ...]]]:
+        """The complete rows of one extractor fragment and the notes above each."""
+
+        what = "an availability fragment"
+        lines = fragment.split("\n")
+        families, rows, notes = self._tables(lines, what)
+        if families:
+            raise HostedAbiManifestError(f"{what} holds only platform_targets tables")
+        for row in rows:
+            if row.family is not None:
+                raise HostedAbiManifestError(f"{what} row lists everything itself and names no family: {row.target!r}")
+            failed = [
+                note for note in notes["platform_targets", row.target] if note.startswith(self._FAILED_SPOT_CHECK)
+            ]
+            if failed:
+                raise HostedAbiManifestError(
+                    f"the availability fragment for {row.target!r} carries a failed spot check: {failed[0][2:]}"
+                )
+        written = self._render(HostedAbiPlatformTree((), rows), notes, sort=False, header=False)
+        if written != fragment:
+            raise HostedAbiManifestError(
+                f"{what} is not in the form the extractor writes; comments and keys it holds elsewhere would be lost"
+            )
+        return rows, notes
 
     @classmethod
-    def _parse(cls, text: str, what: str) -> dict[str, Any]:
+    def _tables(
+        cls, lines: list[str], what: str
+    ) -> tuple[
+        tuple[HostedAbiPlatformFamilySpec, ...],
+        tuple[HostedAbiPlatformTargetSpec, ...],
+        dict[tuple[str, str], tuple[str, ...]],
+    ]:
+        """The rows of some availability text and the comment lines directly above each table."""
+
         try:
-            document = tomllib.loads(text)
+            document = tomllib.loads("\n".join(lines))
         except tomllib.TOMLDecodeError as error:
             raise HostedAbiManifestError(f"cannot read {what}: {error}") from error
         other = sorted(set(document) - set(cls._ARRAYS.values()))
@@ -1071,42 +1224,61 @@ class HostedAbiPlatformSection:
             raise HostedAbiManifestError(
                 f"{what} holds more than platform_families and platform_targets tables: {other!r}"
             )
-        return document
-
-    @classmethod
-    def _table_notes(cls, lines: list[str]) -> dict[tuple[str, int], tuple[str, ...]]:
-        """The comment lines directly above each table, keyed by array and position in it."""
-
-        notes: dict[tuple[str, int], tuple[str, ...]] = {}
-        counts = dict.fromkeys(cls._ARRAYS.values(), 0)
+        families, targets = HostedAbiManifest.platform_tables(document)
+        names = {
+            "platform_families": [family.family for family in families],
+            "platform_targets": [target.target for target in targets],
+        }
+        headers: dict[str, list[int]] = {array: [] for array in cls._ARRAYS.values()}
         for index, line in enumerate(lines):
-            array = cls._ARRAYS.get(line)
-            if array is None:
-                continue
-            above = index
-            while above > 0 and lines[above - 1].startswith("#"):
-                above -= 1
-            notes[array, counts[array]] = tuple(note for note in lines[above:index] if note not in cls.HEADER)
-            counts[array] += 1
-        return notes
+            if line in cls._ARRAYS:
+                headers[cls._ARRAYS[line]].append(index)
+        notes: dict[tuple[str, str], tuple[str, ...]] = {}
+        for array, positions in headers.items():
+            # A header that shares its line with a comment is a table the scan above
+            # does not see, and every later table would get its neighbour's notes.
+            if len(positions) != len(names[array]):
+                raise HostedAbiManifestError(
+                    f"{what} holds {len(names[array])} {array} tables but {len(positions)} [[{array}]] lines; "
+                    "write each table header alone on its line"
+                )
+            for name, index in zip(names[array], positions):
+                above = index
+                while above > 0 and lines[above - 1].startswith("#"):
+                    above -= 1
+                notes[array, name] = tuple(lines[above:index])
+        return families, targets, notes
 
     @classmethod
-    def _render(cls, tree: HostedAbiPlatformTree, notes: dict[tuple[str, str], tuple[str, ...]]) -> str:
-        lines = list(cls.HEADER)
-        for family in sorted(tree.families, key=lambda row: row.family):
-            lines += ["", *notes.get(("platform_families", family.family), ())]
+    def _render(
+        cls,
+        tree: HostedAbiPlatformTree,
+        notes: dict[tuple[str, str], tuple[str, ...]],
+        *,
+        sort: bool = True,
+        header: bool = True,
+    ) -> str:
+        """The section text: the header comment, then each family table and each target table."""
+
+        tables: list[list[str]] = []
+        families, targets = tree.families, tree.targets
+        if sort:
+            families = tuple(sorted(families, key=lambda row: row.family))
+            targets = tuple(sorted(targets, key=lambda row: row.target))
+        for family in families:
+            lines = [*notes.get(("platform_families", family.family), ())]
             lines += ["[[platform_families]]", f"family = {json.dumps(family.family)}"]
             if family.parent is not None:
                 lines.append(f"parent = {json.dumps(family.parent)}")
-            lines += cls._render_lists(family)
-        for target in sorted(tree.targets, key=lambda row: row.target):
-            lines += ["", *notes.get(("platform_targets", target.target), ())]
+            tables.append(lines + cls._render_lists(family))
+        for target in targets:
+            lines = [*notes.get(("platform_targets", target.target), ())]
             lines += ["[[platform_targets]]", f"target = {json.dumps(target.target)}"]
             if target.family is not None:
                 lines.append(f"family = {json.dumps(target.family)}")
-            lines += cls._render_lists(target)
-            lines.append(f"source = {json.dumps(target.source)}")
-        return "\n".join(lines) + "\n"
+            tables.append([*lines, *cls._render_lists(target), f"source = {json.dumps(target.source)}"])
+        blocks = ([list(cls.HEADER)] if header else []) + tables
+        return "\n\n".join("\n".join(block) for block in blocks) + "\n"
 
     @staticmethod
     def _render_lists(table: HostedAbiPlatformFamilySpec | HostedAbiPlatformTargetSpec) -> list[str]:
@@ -1872,7 +2044,6 @@ class HostedAbiCatalogGenerator:
         GeneratedSourceStyle.append_python_tuple(
             lines, "HOSTED_ARITHMETIC_TYPE_NAMES", self._manifest.names.arithmetic_types
         )
-        GeneratedSourceStyle.append_python_tuple(lines, "HOSTED_OWNED_NAMES", self._manifest.names.owned)
         GeneratedSourceStyle.append_python_tuple(lines, "HOSTED_NATIVE_NAMES", self._manifest.names.native)
         GeneratedSourceStyle.append_python_tuple(
             lines, "HOSTED_NATIVE_INTERNAL_NAMES", self._manifest.names.native_internal
@@ -2579,18 +2750,20 @@ class HostedAbiCatalogGenerator:
         """The name sets the self-hosted analyzer consults (HostedAbiRepository).
 
         The reference tables carry every set; the self-host only ever asks
-        whether a name is a hosted function, macro, type, typedef, owned name,
-        adopting helper, non-returning or realtime-safe function, and its structure contract rejects accessors nothing
-        calls, so the other sets are not emitted for it.
+        whether a name is a hosted function, macro, object, type, typedef,
+        adopting helper, non-returning or realtime-safe function, and its
+        structure contract rejects accessors nothing calls, so the other sets
+        are not emitted for it. Neither rendering spells the owned names: each
+        owner takes the union of the functions, macros, objects and types.
         """
 
         return (
             ("functionNames", self._manifest.names.functions),
             ("macroNames", self._manifest.names.macros),
+            ("objectNames", self._manifest.names.objects),
             ("typeNames", self._manifest.names.types),
             ("typedefNames", self._manifest.names.typedefs),
             ("arithmeticTypeNames", self._manifest.names.arithmetic_types),
-            ("ownedNames", self._manifest.names.owned),
             ("runtimeAdoptingHelpers", self._manifest.names.runtime_adopting_helpers),
             ("noreturnFunctions", self._manifest.names.noreturn),
             (

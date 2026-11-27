@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import tomllib
+import types
 from dataclasses import fields, replace
 from pathlib import Path
 
@@ -202,15 +203,23 @@ def test_function_records_spell_only_what_differs_from_the_default() -> None:
         "realtime_effect": "unknown",
     }
     assert len(records) == len(manifest.functions)
+    adopting = set(manifest.names.runtime_adopting_helpers)
     for record, function in zip(records, manifest.functions, strict=True):
         assert record["name"] == function.name
         pointer = record["result"]["pointer_depth"] > 0
+        # A record that takes a pointer away from its caller says whether the raw-lifetime
+        # checks apply, unless it is an adopting helper, which cannot have a raw lifetime.
+        consumes = any(
+            parameter["effect"] == "consume" and parameter["pointer_depth"] > 0 for parameter in record["parameters"]
+        )
+        chooses_lifetime = consumes and function.name not in adopting
+        assert ("raw_lifetime" in record) == chooses_lifetime, function.name
         # A pointer result has a real choice of lifetime, so it always says which;
         # a scalar result has only "value", which is the default and never spelled.
         assert ("return_effect" in record) == pointer, function.name
         for key, default in defaults.items():
             assert getattr(function, key) == record.get(key, default), (function.name, key)
-            if key != "return_effect" or not pointer:
+            if (key, pointer) != ("return_effect", True) and (key, chooses_lifetime) != ("raw_lifetime", True):
                 assert record.get(key) != default, (function.name, key)
 
 
@@ -233,6 +242,114 @@ def test_function_record_with_a_pointer_result_spells_its_return_effect() -> Non
     assert HostedAbiManifest._function(_function_record(1, return_effect="fresh"), 7).return_effect == "fresh"
     with pytest.raises(HostedAbiManifestError, match=r"functions\[7\]\.variadic must be a boolean"):
         HostedAbiManifest._function(_function_record(0, variadic=0), 7)
+
+
+def test_function_record_that_consumes_a_pointer_spells_raw_lifetime() -> None:
+    """raw_lifetime turns on the raw-lifetime call checks, so its permissive default needs a guard."""
+
+    consumed = {"base": "void", "pointer_depth": 1, "is_const": False, "effect": "consume"}
+    record = _function_record(0, name="probe_free", parameters=[consumed])
+    with pytest.raises(HostedAbiManifestError, match=r"functions\[7\] consumes a pointer and must spell raw_lifetime"):
+        HostedAbiManifest._function(record, 7)
+    # Either answer is a choice there, so false is not a spelled default.
+    assert HostedAbiManifest._function({**record, "raw_lifetime": False}, 7).raw_lifetime is False
+    assert HostedAbiManifest._function({**record, "raw_lifetime": True}, 7).raw_lifetime is True
+    # A runtime-adopting helper cannot have a raw lifetime, so for it the key has only its default.
+    adopting = frozenset({"probe_free"})
+    assert HostedAbiManifest._function(record, 7, adopting).raw_lifetime is False
+    with pytest.raises(HostedAbiManifestError, match=r"functions\[7\]\.raw_lifetime repeats its default; omit it"):
+        HostedAbiManifest._function({**record, "raw_lifetime": False}, 7, adopting)
+    # A scalar is not taken away from anyone, and neither is a borrowed pointer.
+    for parameter in ({**consumed, "pointer_depth": 0}, {**consumed, "effect": "read"}):
+        assert HostedAbiManifest._function({**record, "parameters": [parameter]}, 7).raw_lifetime is False
+
+    # The record the rule exists for: a reallocator stripped of its raw-lifetime contract.
+    records = tomllib.loads((SOURCE_ROOT / "language/hosted_abi.toml").read_text())
+    index, realloc = next(
+        (index, record) for index, record in enumerate(records["functions"]) if record["name"] == "__btrc_safe_realloc"
+    )
+    assert realloc["raw_lifetime"] is True
+    stripped = {key: value for key, value in realloc.items() if key not in ("raw_lifetime", "consume_deallocator")}
+    with pytest.raises(HostedAbiManifestError, match=rf"functions\[{index}\] consumes a pointer and must spell"):
+        HostedAbiManifest._function(stripped, index, frozenset(records["names"]["runtime_adopting_helpers"]))
+
+
+def test_an_opaque_signature_renders_in_both_languages() -> None:
+    """No record has parameters_known = false today, so one row is made opaque and rendered."""
+
+    manifest = _hosted_manifest()
+    targets = TargetManifest.load(SOURCE_ROOT / "language/targets.toml", manifest)
+    opaque = replace(manifest.functions[0], parameters_known=False, parameters=())
+    HostedAbiManifest._validate_function(opaque)
+    artifacts = HostedAbiCatalogGenerator(replace(manifest, functions=(opaque, *manifest.functions[1:])), targets)
+    python, btrc = (
+        next(item for item in artifacts.artifacts() if item.path.suffix == suffix).content.decode()
+        for suffix in (".py", ".btrc")
+    )
+
+    rendered = types.ModuleType("rendered_hosted_abi")
+    exec(compile(python, "rendered_hosted_abi", "exec"), rendered.__dict__)
+    rows = rendered.HOSTED_FUNCTION_ROWS
+    assert rows[0].name == opaque.name and rows[0].parameters is None
+    assert all(row.parameters is not None for row in rows[1:])
+    assert rows[1:] == generated_abi.HOSTED_FUNCTION_ROWS[1:]
+    assert HostedFunction.from_generated(rows[0]).parameters is None
+    assert generated_abi.HOSTED_FUNCTION_ROWS[0].parameters is not None
+
+    # The self-hosted row starts known and with no parameters; the opaque one says so.
+    first = btrc.split("if (index == 0) {", 1)[1].split("if (index == 1) {", 1)[0]
+    assert f'"{opaque.name}"' in first
+    assert "self.emptyParameters());" in first
+    assert "row.parametersKnown = false;" in first
+    assert (
+        first.index("self.emptyParameters());")
+        < first.index("row.parametersKnown = false;")
+        < first.index("return row;")
+    )
+    assert btrc.count("row.parametersKnown = false;") == 1
+    assert "self.parametersKnown = true;" in btrc
+    checked_in = (SOURCE_ROOT / "compiler/btrc/generated/hosted_abi/Tables.btrc").read_text()
+    assert "row.parametersKnown = false;" not in checked_in
+    assert btrc.split("if (index == 1) {", 1)[1] == checked_in.split("if (index == 1) {", 1)[1]
+
+
+def test_owned_names_are_the_union_of_the_four_namespaces(tmp_path: Path) -> None:
+    """The spec spells the hosted functions, macros, objects and types; every reader takes their union."""
+
+    spec = SOURCE_ROOT / "language/hosted_abi.toml"
+    names = tomllib.loads(spec.read_text())["names"]
+    assert "owned" not in names
+    union = {*names["functions"], *names["macros"], *names["objects"], *names["types"]}
+    manifest = _hosted_manifest()
+    assert manifest.names.owned == tuple(sorted(union))
+    assert HOSTED_ABI.owned_names == frozenset(union)
+    assert not hasattr(generated_abi, "HOSTED_OWNED_NAMES")
+    assert "ownedNames" not in (SOURCE_ROOT / "compiler/btrc/generated/hosted_abi/Tables.btrc").read_text()
+    for name in ("printf", "EINVAL", "environ", "FILE", "pid_t", "__btrc_string_adopt"):
+        assert HOSTED_ABI.owned_name(name), name
+    assert not HOSTED_ABI.owned_name("notHosted")
+    assert HOSTED_ABI.source_function_symbol("printf") == "__btrc_source_printf"
+    assert HOSTED_ABI.source_function_symbol("notHosted") == "notHosted"
+    # A typedef is a type, so the typedef names add nothing; the native audit sets are not owned names.
+    assert set(names["typedefs"]) <= union
+    # Spelling the union again is refused, so it cannot drift from the four lists.
+    spelled = tmp_path / "hosted_abi.toml"
+    spelled.write_text(spec.read_text().replace("[names]\n", '[names]\nowned = ["printf"]\n', 1))
+    with pytest.raises(HostedAbiManifestError, match="unknown names keys: owned"):
+        HostedAbiManifest.load(spelled, RuntimeManifest.load(SOURCE_ROOT / "runtime/core/manifest.toml"))
+
+
+def test_self_hosted_owned_names_equal_the_reference_union(selfhost_driver) -> None:
+    """Both self-hosted readers, the repository and the frontend without one, take the same union."""
+
+    driver = selfhost_driver(Path(__file__).parent / "fixtures/HostedOwnedNamesDriver.btrc")
+    result = subprocess.run([str(driver)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
+    assert result.returncode == 0, result.stderr
+    owners: dict[str, set[str]] = {}
+    for line in result.stdout.splitlines():
+        owner, name = line.split(" ")
+        owners.setdefault(owner, set()).add(name)
+    assert owners == {"repository": set(HOSTED_ABI.owned_names), "frontend": set(HOSTED_ABI.owned_names)}
 
 
 def _row_shape(row: generated_abi.GeneratedAbiTypeRow) -> str:

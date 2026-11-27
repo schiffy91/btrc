@@ -67,11 +67,44 @@ class CompilerCodegenCommand:
             default=[],
             help="fold-platform: a complete [[platform_targets]] row the hosted-platform extractor wrote (repeatable)",
         )
+        parser.add_argument(
+            "--remove",
+            action="append",
+            default=[],
+            metavar="TARGET",
+            help="fold-platform: take a target row out of the spec (repeatable)",
+        )
+        parser.add_argument(
+            "--family",
+            action="append",
+            default=[],
+            metavar="TARGET=FAMILY",
+            help="fold-platform: place a target row in a family, or in none with TARGET= (repeatable)",
+        )
+        parser.add_argument(
+            "--parent",
+            action="append",
+            default=[],
+            metavar="FAMILY=PARENT",
+            help="fold-platform: place a family under a parent, or under none with FAMILY=; "
+            "adds a family the spec lacks (repeatable)",
+        )
         arguments = parser.parse_args(argv)
         if arguments.report is not None and arguments.operation != "boundary-check":
             parser.error(f"{arguments.operation} does not accept --report")
-        if arguments.fragment and arguments.operation != "fold-platform":
-            parser.error(f"{arguments.operation} does not accept --fragment")
+        placements: dict[str, dict[str, str | None]] = {}
+        for option in ("fragment", "remove", "family", "parent"):
+            values = getattr(arguments, option)
+            if values and arguments.operation != "fold-platform":
+                parser.error(f"{arguments.operation} does not accept --{option}")
+            if option in ("fragment", "remove"):
+                continue
+            placements[option] = {}
+            for value in values:
+                name, separator, above = value.partition("=")
+                if not separator or not name or name in placements[option]:
+                    parser.error(f"--{option} {value}: expected one NAME=NAME per name, or NAME= for none")
+                placements[option][name] = above or None
         if arguments.selfhost_compiler is not None and (
             arguments.operation != "boundary-check" or arguments.candidate is not None
         ):
@@ -130,7 +163,9 @@ class CompilerCodegenCommand:
             if arguments.source is not None:
                 parser.error(f"{arguments.operation} does not accept SOURCE")
             if arguments.operation == "fold-platform":
-                self._fold_platform(arguments.fragment)
+                self._fold_platform(
+                    arguments.fragment, placements["family"], placements["parent"], tuple(arguments.remove)
+                )
                 return 0
             sources = self._sources()
             if arguments.operation == "generate":
@@ -142,22 +177,36 @@ class CompilerCodegenCommand:
             return 1
         return 0
 
-    def _fold_platform(self, fragments: list[Path]) -> None:
+    def _fold_platform(
+        self,
+        fragments: list[Path],
+        families: dict[str, str | None],
+        parents: dict[str, str | None],
+        removed: tuple[str, ...],
+    ) -> None:
         """Merge extractor fragments into the hosted spec and rewrite its availability section canonically.
 
-        docs/design/hosted-abi-families.md, "Landing an extraction". Run
-        ``generate`` afterwards: it validates the result and renders it.
+        docs/design/hosted-abi-families.md, "Landing an extraction". The folded
+        spec replaces the checked-in one only after the generator's own loaders
+        accept it, so a refusal of any kind leaves the spec as it was. Run
+        ``generate`` afterwards to render it.
         """
 
         spec = self._repository_root / "src/language/hosted_abi.toml"
+        staged = spec.with_name(f".{spec.name}.partial")
         try:
             texts = tuple(path.read_text(encoding="utf-8") for path in (spec, *fragments))
-        except (OSError, UnicodeDecodeError) as error:
-            raise GeneratedSourceError(f"cannot read an availability table: {error}") from error
-        folded = HostedAbiPlatformSection(texts[0]).folded(texts[1:])
-        staged = spec.with_name(f".{spec.name}.partial")
-        staged.write_text(folded, encoding="utf-8")
+            folded_text = HostedAbiPlatformSection(texts[0]).folded(texts[1:], families, parents, removed)
+            staged.write_text(folded_text, encoding="utf-8")
+            runtime = RuntimeManifest.load(self._repository_root / "src/runtime/core/manifest.toml")
+            folded = HostedAbiManifest.load(staged, runtime)
+            TargetManifest.load(self._repository_root / "src/language/targets.toml", folded)
+        except (OSError, UnicodeDecodeError, ValueError) as error:
+            staged.unlink(missing_ok=True)
+            raise GeneratedSourceError(f"fold-platform left the hosted spec as it was: {error}") from error
         staged.replace(spec)
+        names = ", ".join(family.family for family in folded.platform_families) or "none"
+        print(f"folded {len(folded.platform_targets)} target rows into the families {names}")
 
     @staticmethod
     def _write_boundary_report(path: Path, manifest: BoundaryManifest, report: BoundaryCheckReport) -> None:

@@ -453,7 +453,8 @@ platform subsets, runtime-adopting metadata, and provenance markers. Its
 per-target availability tables are factored by OS family
 ([`hosted-abi-families.md`](hosted-abi-families.md)); the generated modules
 carry the family and target rows, and each compiler's `HostedAbiRepository`
-expands a row along its family chain. Generated
+expands a row along its family chain. The owned names are likewise not
+spelled: each owner takes the union of the four hosted namespaces. Generated
 Python rows use immutable value types. Generated btrc rows expose public fields
 required by the language and consumers treat them as read-only by convention.
 `src/language/intrinsic_effects.toml` owns the realtime effect and emitted C

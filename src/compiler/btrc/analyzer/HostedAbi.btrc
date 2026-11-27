@@ -120,11 +120,18 @@ class HostedAbiRepository {
 
 	public bool ownedName(string name) { return self.ownedNameSet().has(name); }
 
-	/* Every hosted-ABI owned name, which #if classifies as foreign. */
+	/* Every hosted-ABI owned name, which #if classifies as foreign: the hosted
+	 * functions, macros, objects and types. The spec spells the four namespaces
+	 * and not their union (hosted-abi-families.md), so this takes it, as
+	 * FeConditionalEnvironment.hostedOwnedNames does for a compile without a
+	 * repository. Mirrors owned_names. */
 	public Map<string, bool> ownedNameSet() {
 		Map<string, bool>? existing = self.ownedNames;
 		if (existing != null) { return existing; }
-		Map<string, bool> built = self.indexNames(self.data.ownedNames());
+		Map<string, bool> built = self.indexNames(self.data.functionNames());
+		for name in self.data.macroNames() { built.put(name, true); }
+		for name in self.data.objectNames() { built.put(name, true); }
+		for name in self.data.typeNames() { built.put(name, true); }
 		self.ownedNames = built;
 		return built;
 	}

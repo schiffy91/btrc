@@ -28,7 +28,6 @@ from .generated import (
     HOSTED_NATIVE_NAMES,
     HOSTED_NORETURN_FUNCTIONS,
     HOSTED_OBJECT_NAMES,
-    HOSTED_OWNED_NAMES,
     HOSTED_PLATFORM_FAMILIES,
     HOSTED_PLATFORM_FUNCTION_NAMES,
     HOSTED_PLATFORM_MACRO_NAMES,
@@ -65,7 +64,8 @@ class HostedAbiRepository:
         self._types = frozenset(HOSTED_TYPE_NAMES)
         self._typedefs = frozenset(HOSTED_TYPEDEF_NAMES)
         self._arithmetic_types = frozenset(HOSTED_ARITHMETIC_TYPE_NAMES)
-        self._owned = frozenset(HOSTED_OWNED_NAMES)
+        # The spec spells the four namespaces and not their union (hosted-abi-families.md).
+        self._owned = self._function_names | self._macros | self._objects | self._types
         self._native = frozenset(HOSTED_NATIVE_NAMES)
         self._native_internal = frozenset(HOSTED_NATIVE_INTERNAL_NAMES)
         self._runtime_adopting = frozenset(HOSTED_RUNTIME_ADOPTING_HELPERS)
