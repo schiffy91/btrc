@@ -1,0 +1,10 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ml"
+exports = ["GGUF", "GGUFHeader", "Kernels", "Optimizers", "Safetensors", "SafetensorsHeader", "Shape", "Tape", "Tensor"]
+
+[dependencies]
+core = { path = "../Core" }
+gpu = { path = "../GPU" }
+system_filesystem = { path = "../System/FileSystem" }
