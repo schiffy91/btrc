@@ -19,6 +19,7 @@ from src.compiler.python.frontend.packages import (
     IncludeResolutionError,
     LockfileError,
     NativeLinkPlan,
+    PackageFileStore,
     PackageNode,
     PackageTarget,
     PackageUniverse,
@@ -27,7 +28,7 @@ from src.compiler.python.frontend.sources import SourceDependencyGraph
 from src.compiler.python.main import main as compiler_main
 from tests.harness.c_toolchains import default_toolchain
 from tests.harness.native_targets import cross_target_environment, plan_target
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 EXAMPLE = REPO / "tests/fixtures/native-package"
@@ -1279,8 +1280,8 @@ def test_every_checked_in_lock_matches_its_manifests():
     leaves a test run with a modified source tree.
     """
 
-    locks = sorted((REPO / "src").rglob("btrc.lock"))
-    assert REPO / "src/stdlib/btrc.lock" in locks
+    locks = sorted(lock for tree in ("src", "tests") for lock in (REPO / tree).rglob("btrc.lock"))
+    assert REPO / "src/stdlib/btrc.lock" in locks and EXAMPLE / "btrc.lock" in locks
     stale = []
     for lock in locks:
         document = json.loads(lock.read_text(encoding="utf-8"))
@@ -1296,3 +1297,71 @@ def test_every_checked_in_lock_matches_its_manifests():
             if hashlib.sha256(manifest.read_bytes()).hexdigest() != package["manifest-hash"]:
                 stale.append(f"{lock.relative_to(REPO)}: {package['name']}")
     assert stale == []
+
+
+class RecordingPackageStore(PackageFileStore):
+    """A package file store that keeps the path of a lock a resolution would publish, and writes nothing."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.published: list[str] = []
+
+    def write_json(self, path: str, payload, *, file_mode: int | None = None) -> None:
+        self.published.append(path)
+
+
+def _listed(name: str, *selection: str) -> list[str]:
+    """The repository's files called ``name`` that ``git ls-files`` selects."""
+
+    # A container mounts the checkout under another uid; git refuses such a
+    # repository unless told the directory is safe.
+    listing = subprocess.run(
+        ["git", "-c", "safe.directory=*", "ls-files", "-z", *selection, "--", name, f"*/{name}"],
+        capture_output=True,
+        check=True,
+        cwd=REPO,
+        text=True,
+        timeout=TOOL_TIMEOUT,
+    ).stdout
+    return sorted(path for path in listing.split("\0") if path)
+
+
+def test_resolving_a_checked_in_package_publishes_no_lock():
+    """Every package in the repository is locked before a test compiles it.
+
+    Tests compile the packages under ``tests/`` where they lie, and a compile
+    publishes the lock of a root package whose lock is absent or stale, so a
+    run that started from a clean tree would end with a modified one. Each
+    manifest therefore has a tracked lock that is byte for byte what a compile
+    writes (the reference compares the parsed document, btrcc the text), or is
+    a path package of an enclosing lock, as a stdlib group is, and publishes
+    none. Nothing in a lock names a host or a target, so one row decides it.
+    """
+
+    listed = _listed("btrc.toml", "--cached", "--others", "--exclude-standard")
+    manifests = [path for path in listed if (REPO / path).is_file()]
+    tracked = set(_listed("btrc.lock", "--cached"))
+    problems = []
+    current = set()
+    for relative in manifests:
+        manifest = REPO / relative
+        lock = manifest.parent / "btrc.lock"
+        name = lock.relative_to(REPO).as_posix()
+        store = RecordingPackageStore()
+        PackageUniverse(file_store=store).resolve_manifest(str(manifest), target="linux-x86_64")
+        if store.published:
+            assert store.published == [os.path.realpath(lock)]
+            problems.append(f"{name}: {'stale' if lock.exists() else 'missing'}")
+        elif lock.exists():
+            current.add(name)
+            document = json.loads(lock.read_text(encoding="utf-8"))
+            written = json.dumps(document, allow_nan=False, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+            if lock.read_bytes() != written.encode():
+                problems.append(f"{name}: not the text a compile writes")
+            if name not in tracked:
+                problems.append(f"{name}: not tracked")
+    # To repair one: compile a module of the package where it lies, then commit the lock that leaves.
+    assert not problems, "\n".join(problems)
+    assert {"src/stdlib/btrc.lock", "tests/fixtures/native-package/btrc.lock"} <= current
+    # An untracked lock is one a run left behind, beside a manifest or not.
+    assert _listed("btrc.lock", "--others", "--exclude-standard") == []

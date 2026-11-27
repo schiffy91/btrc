@@ -1,0 +1,1 @@
+{"manifest-hash":"04c37304ce099fbb8bb0c9668089cd500235bd60c421d602a70db102d4563b63","packages":[{"dependencies":{},"manifest-hash":"65c606119d5623f343fc6f5514e48367ce8da460cb0d1d52ed4189a1532e6c3f","name":"iosSharedFrameTest","source":{"path":"."}}],"root":"iosSharedFrameTest","schema":3}
