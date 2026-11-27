@@ -1,0 +1,4 @@
+PASS: quantized tensors load as blocks
+PASS: Q4_0 weights equal the CPU decode bit for bit
+PASS: Q8_0 weights equal the CPU decode bit for bit
+PASS: blocks that end the file dequantize the same

@@ -1,0 +1,5 @@
+PASS: the saved file lists its tensors, shapes, types and metadata
+PASS: loaded tensors equal the saved ones
+PASS: the page-aligned tensor maps without a copy where the device shares host memory
+PASS: the file round-trips byte for byte
+PASS: a closed file refuses use and closes twice

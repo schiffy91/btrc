@@ -1,0 +1,76 @@
+/* The dequantize kernels against the CPU decode: every weight of a Q4_0 and
+ * a Q8_0 tensor loaded from a GGUF file equals the reference bit for bit,
+ * including a tensor whose blocks end the file. */
+
+import Library.Core.Bytes;
+import Library.Core.Bytes.BitPattern;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.GGUF;
+import Library.ML.GGUFHeader;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./support/GGUFBuilder.btrc
+
+class DequantizeCases {
+	class Bytes hex(string text) {
+		Bytes? bytes = Bytes.fromHex(text);
+		if (bytes == null) { throw "a test vector is not hex"; }
+		return bytes;
+	}
+
+	class void expectBits(Tensor tensor, Array<float> expected, string label) {
+		Expect.isTrue(tensor.type() == TENSOR_FLOAT, label);
+		Array<float> actual = tensor.toFloats();
+		Expect.intEq(actual.length, expected.length, label);
+		for (int index = 0; index < expected.length; index++) {
+			Expect.intEq(BitPattern32.fromFloatingPoint(actual.get(index)), BitPattern32.fromFloatingPoint(expected.get(index)), f"{label} weight {index}");
+		}
+	}
+}
+
+int main() {
+	GPUDevice device = GPUDevice.open();
+	TestDir directory = TestDir("btrc-ml-dequantize-");
+	/* Three Q4_0 blocks (scales 1.0, 0.0999755859375, -2^-24) and two Q8_0
+	 * blocks (scales 0.5, -1.0009765625) with pseudo-random weights. */
+	Bytes q4Blocks = DequantizeCases.hex("003cc67e816b4bfbe2fb54f6bddf7c1ce187662e8c21ff72edd718d94e139513dc1b63fc018053c37d788eb44db7482f6d463d19e570");
+	Bytes q8Blocks = DequantizeCases.hex("00381966fb7f2f908295424b45799d1767e5b593808129caf3107a430f5d8ac7e8e301bcdf097885d16cb8733c681dacfd15e95946d944626f3deaa9808d92097f312211");
+	Bytes tailBlocks = q4Blocks.slice(18, 36);
+
+	GGUFBuilder builder = GGUFBuilder();
+	builder.addString("general.name", "quantized");
+	builder.addTensor("q4", [3, 32], GGML_TYPE_Q4_0, q4Blocks);
+	builder.addTensor("q8", [2, 32], GGML_TYPE_Q8_0, q8Blocks);
+	builder.addTensor("tail", [32], GGML_TYPE_Q4_0, tailBlocks);
+	string path = directory.writeBytes("quantized.gguf", builder.build());
+
+	GGUFFile file = GGUFFile.open(path);
+	Tensor q4 = file.load(device, "q4");
+	Tensor q8 = file.load(device, "q8");
+	Tensor tail = file.load(device, "tail");
+	Expect.isTrue(q4.type() == TENSOR_Q4_0 && q8.type() == TENSOR_Q8_0 && tail.type() == TENSOR_Q4_0);
+	/* 18 bytes round up to 20 as words, past the end of the file, so the
+	 * last tensor is read and uploaded, never mapped. */
+	Expect.isFalse(file.loadedWithoutCopy("tail"));
+	print("PASS: quantized tensors load as blocks");
+
+	GPUCommandBatch batch = GPUCommandBatch.begin(device);
+	Tensor q4Floats = q4.dequantize(batch);
+	Tensor q8Floats = q8.dequantize(batch);
+	Tensor tailFloats = tail.dequantize(batch);
+	batch.submitAndWait();
+	Expect.intEq(q4Floats.shape().length, 2LL);
+	Expect.intEq(q4Floats.shape().get(0), 3LL);
+	Expect.intEq(q4Floats.shape().get(1), 32LL);
+	DequantizeCases.expectBits(q4Floats, GGUFQuantization.decodeQ4(q4Blocks, 96), "Q4_0");
+	print("PASS: Q4_0 weights equal the CPU decode bit for bit");
+	DequantizeCases.expectBits(q8Floats, GGUFQuantization.decodeQ8(q8Blocks, 64), "Q8_0");
+	print("PASS: Q8_0 weights equal the CPU decode bit for bit");
+	DequantizeCases.expectBits(tailFloats, GGUFQuantization.decodeQ4(tailBlocks, 32), "Q4_0 at the end of the file");
+	print("PASS: blocks that end the file dequantize the same");
+	return 0;
+}
