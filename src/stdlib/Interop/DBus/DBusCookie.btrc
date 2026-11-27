@@ -1,5 +1,6 @@
 /* The legacy DBUS_COOKIE_SHA1 challenge, used by buses without Unix peer
  * credentials. This digest is private to the D-Bus authentication protocol. */
+import Library.Core.Bytes;
 import Library.Core.Text.Strings;
 
 class DBusCookie {

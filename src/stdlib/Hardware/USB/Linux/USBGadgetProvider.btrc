@@ -7,6 +7,7 @@
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Hardware.USB.USBDescriptors;
+import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
 
 /* What the function's control file reports, as FunctionFS numbers them. */

@@ -96,7 +96,7 @@ class L2CAPChannel {
 		}
 		if (failure != 0) {
 			btrcBluetoothCloseFd(descriptor);
-			throw f"Cannot connect to {peer.toString()} PSM {psm}: {Strings.copy(btrcBluetoothErrorText(failure))}";
+			throw f"Cannot connect to {peer.toString()} PSM {psm}: {Strings.copy((char*)btrcBluetoothErrorText(failure))}";
 		}
 		return L2CAPChannel(descriptor, peer);
 	}
@@ -186,7 +186,7 @@ class L2CAPListener {
 		local.toWire(near);
 		int err = 0;
 		int descriptor = L2CAPProvider.bound(near, psm, &err);
-		if (descriptor < 0) { throw f"Cannot listen on L2CAP PSM {psm}: {Strings.copy(btrcBluetoothErrorText(err))}"; }
+		if (descriptor < 0) { throw f"Cannot listen on L2CAP PSM {psm}: {Strings.copy((char*)btrcBluetoothErrorText(err))}"; }
 		if (!L2CAPProvider.listen(descriptor)) {
 			btrcBluetoothCloseFd(descriptor);
 			throw f"Cannot listen on L2CAP PSM {psm}";
