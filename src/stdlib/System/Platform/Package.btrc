@@ -1,0 +1,9 @@
+//! What the running program can learn about its platform and its process.
+//!
+//! `Platform` answers which operating system the program was compiled for and
+//! who is running it; `Environment` reads and changes environment variables.
+//! One provider implements the package on the Unix platforms and another on
+//! Windows, chosen by the compilation target.
+//!
+//! @platform web unsupported A browser gives a program no process id, user
+//! id, working directory or environment, and btrc has no web target yet.
