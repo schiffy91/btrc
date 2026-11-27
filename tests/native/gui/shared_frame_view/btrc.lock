@@ -1,0 +1,1 @@
+{"manifest-hash":"572a7cf111041f9f10d12b0c4bd59adcb5ac1c9901996332b36e874ca7606e52","packages":[{"dependencies":{},"manifest-hash":"508d97024ffe2e70c87b2cad48b55c9c7d9380cb80e50462365f1d5a782d8155","name":"sharedFrameViewTest","source":{"path":"."}}],"root":"sharedFrameViewTest","schema":3}

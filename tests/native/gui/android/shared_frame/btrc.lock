@@ -1,0 +1,1 @@
+{"manifest-hash":"d5899c420b958a32794b51bf85124d50fb77cc7d4d886345432637ae9a4382b2","packages":[{"dependencies":{},"manifest-hash":"e71f43a70c933dfbc90c0bc923137a28622242b106ad399d19559b0dd77b5221","name":"androidSharedFrameTest","source":{"path":"."}}],"root":"androidSharedFrameTest","schema":3}

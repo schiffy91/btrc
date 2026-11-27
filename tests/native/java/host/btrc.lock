@@ -1,0 +1,1 @@
+{"manifest-hash":"88dd639cdc4993aad3fba202730fc0cb7b1b33a3502fd2d6a06f75b310d209ff","packages":[{"dependencies":{},"manifest-hash":"54504e501b4425f355e034fae966883da3f27e1380365c7a969a8fce5282272f","name":"btrc_java_host","source":{"path":"."}}],"root":"btrc_java_host","schema":3}
