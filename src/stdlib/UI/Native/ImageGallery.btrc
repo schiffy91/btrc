@@ -110,7 +110,7 @@ class ImageGallery implements IApplicationWork {
 	private IImageGalleryGridOverlayRenderer? _gridOverlayRenderer = null;
 	private IImageGalleryPointerInterceptor? _pointerInterceptor = null;
 	private int _viewerOverrideItem = -1;
-	private GPUTexture? _viewerOverrideTex = null;
+	private GPUTexture2D? _viewerOverrideTex = null;
 	private bool _enableStreaming = true;
 	private bool _verifyCapture = false;
 	private ImageMicroAtlas? _microAtlas = null;
@@ -205,7 +205,7 @@ class ImageGallery implements IApplicationWork {
 
 	public void setPointerInterceptor(IImageGalleryPointerInterceptor? interceptor) { self._pointerInterceptor = interceptor; }
 
-	public void setActiveViewerTextureOverride(int itemIndex, GPUTexture? texture) {
+	public void setActiveViewerTextureOverride(int itemIndex, GPUTexture2D? texture) {
 		self._viewerOverrideItem = texture != null ? itemIndex : -1;
 		self._viewerOverrideTex = texture;
 		self.markInteractive(200.0);
@@ -925,6 +925,8 @@ class ImageGallery implements IApplicationWork {
 				if (g != null && micro != null && thumbs != null && previews != null) {
 					var frame = self._view.beginFrame((double)self._options.bgRed, (double)self._options.bgGreen, (double)self._options.bgBlue, 1.0);
 					if (frame == GPU_SURFACE_FRAME_READY) {
+						/* An offscreen view resizes by making a new renderer at beginFrame. */
+						surface = self._view.frameRenderer();
 						float vw = (float)surface.width();
 						float vh = (float)surface.height();
 						if (vw != self._lastVw || vh != self._lastVh) {
