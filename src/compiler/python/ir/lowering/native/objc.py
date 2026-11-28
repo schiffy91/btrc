@@ -269,7 +269,7 @@ class ObjcNativeLowerer:
                 0,
                 IRIf(
                     condition=IRBinOp(
-                        left=IRCall(callee="pthread_main_np", args=[]), op="==", right=IRLiteral(text="0")
+                        left=self._exceptions.native_value(IRCall(callee="pthread_main_np", args=[]), "int"), op="==", right=IRLiteral(text="0")
                     ),
                     then_block=IRBlock(
                         stmts=[
@@ -584,7 +584,7 @@ class ObjcNativeLowerer:
                 if include not in native.preprocessor_decls:
                     native.preprocessor_decls.append(include)
             release = IRIf(
-                IRBinOp(IRCall("pthread_main_np", []), "!=", IRLiteral("0")),
+                IRBinOp(self._exceptions.native_value(IRCall("pthread_main_np", []), "int"), "!=", IRLiteral("0")),
                 IRBlock([release]),
                 IRBlock(
                     [
@@ -1225,7 +1225,7 @@ class ObjcNativeLowerer:
                 module.preprocessor_decls.append(include)
             body.append(
                 IRIf(
-                    IRBinOp(IRCall("pthread_main_np", []), "==", IRLiteral("0")),
+                    IRBinOp(self._exceptions.native_value(IRCall("pthread_main_np", []), "int"), "==", IRLiteral("0")),
                     IRBlock(
                         [
                             self._boundary.objective_c_null_guard(

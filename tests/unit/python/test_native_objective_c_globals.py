@@ -39,6 +39,8 @@ def test_objective_c_sdk_scalar_globals(objective_c_globals_project, native_comp
         "long shadow(long NSNotFound) { return NSNotFound; }\n"
         "int main() {\n"
         "\tif (NSModalResponseOK != 1L || NSModalResponseCancel != 0L) { return 1; }\n"
+        "\tlong chosen = nativeCounter == 0L ? NSModalResponseOK : NSModalResponseCancel;\n"
+        "\tif (chosen != NSModalResponseOK) { return 7; }\n"
         "\tif (NSNotFound != 9223372036854775807L || sdkValue() != NSNotFound) { return 2; }\n"
         "\tif (&NSNotFound != sdkAddress() || *sdkAddress() != NSNotFound) { return 3; }\n"
         "\tif (shadow(42L) != 42L) { return 4; }\n"

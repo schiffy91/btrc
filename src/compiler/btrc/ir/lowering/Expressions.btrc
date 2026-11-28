@@ -1072,11 +1072,15 @@ class ExpressionLowerer {
 			if (!self.context.sourceLexicalBindings.has(node.name) && self.analyzed.nativeGlobalReturnsOwned(node.name)) {
 				Vector<IRNode> noArguments = [];
 				string prefix = self.analyzed.isObjectiveCGlobal(node.name) ? "__btrc_objc_read_" : "__btrc_native_read_";
-				return IRNode.call(prefix + node.name, noArguments);
+				IRNode call = IRNode.call(prefix + node.name, noArguments);
+				self.managedLifetime.recordValueType(call, self.cTypes.lower(self.analyzed.globalVarTypes.get(node.name)));
+				return call;
 			}
 			if (!self.context.sourceLexicalBindings.has(node.name) && self.analyzed.isObjectiveCGlobal(node.name)) {
 				Vector<IRNode> noArguments = [];
-				return IRNode.dereference(IRNode.call("__btrc_objc_address_" + node.name, noArguments));
+				IRNode address = IRNode.call("__btrc_objc_address_" + node.name, noArguments);
+				self.managedLifetime.recordValueType(address, self.cTypes.lower(self.analyzed.globalVarTypes.get(node.name)) + "*");
+				return IRNode.dereference(address);
 			}
 			if (varTypes.has(node.name)) {
 				Node bindingType = varTypes.get(node.name);

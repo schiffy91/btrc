@@ -2096,9 +2096,13 @@ class ExpressionLowerer:
             return self._source_identifier_var(node, self._ownership.source_binding_c_name(name, provenance))
         if name in self._analyzed.native_owned_globals:
             prefix = "__btrc_objc_read_" if name in self._objective_c_globals else "__btrc_native_read_"
-            return IRCall(callee=prefix + name, args=[])
+            call = IRCall(callee=prefix + name, args=[])
+            self._cleanup_scope.record_value_type(call, self._types.render(self._analyzed.global_var_types[name]))
+            return call
         if name in self._objective_c_globals:
-            return IRDeref(expr=IRCall(callee=f"__btrc_objc_address_{name}", args=[]))
+            address = IRCall(callee=f"__btrc_objc_address_{name}", args=[])
+            self._cleanup_scope.record_value_type(address, self._types.render(self._analyzed.global_var_types[name]) + "*")
+            return IRDeref(expr=address)
         if name in self._source_visible_helpers and (not self._session.local_is_declared(name)):
             self._session.require_helper(name)
             return IRFunctionRef(name=name)
