@@ -5,6 +5,7 @@ import Library.Core.Collections.Vector;
 import Library.Media.Image;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IWindow;
+import Library.UI.Native.Menu;
 import Library.UI.Native.IView;
 import Library.UI.Native.IButton;
 import Library.UI.Native.ITextField;
@@ -327,6 +328,22 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 	public IScrollView createScrollView() { self.requireCreation(); var view = ShimScrollView(self._context); self.rememberView(view); return view; }
 
 	public IGrid createGrid(int columns, int rows, double columnSpacing, double rowSpacing) { self.requireCreation(); var view = ShimGrid(self._context, columns, rows, columnSpacing, rowSpacing); self.rememberView(view); return view; }
+
+	/* The shim's C contract has no menus yet, so menus a window draws itself
+	 * stand in for both. */
+	public bool hasSystemMenuBar() { self.requireUIThread(); return false; }
+
+	public bool hasNativeContextMenus() { self.requireUIThread(); return false; }
+
+	public ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner) {
+		self.requireUIThread();
+		throw "This target has no system menu bar (GUI.hasSystemMenuBar() is false): draw the menus in a window";
+	}
+
+	public ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner) {
+		self.requireUIThread();
+		throw "Native context menus are not available on this target (GUI.hasNativeContextMenus() is false): the shim provider's C contract has no menus yet";
+	}
 
 	public AppKeyModifiers modifierState() { self.requireUIThread(); return ShimKeys.modifiers((unsigned int)btrcShimModState()); }
 

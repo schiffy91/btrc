@@ -1,0 +1,84 @@
+import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+import Library.Testing;
+import Library.UI.Native;
+import Library.UI.Native.App;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.KeyChords;
+import Library.UI.Native.MacOS.AppKitText;
+import Library.UI.Native.Menu;
+
+import ./MenuProbe.btrc;
+
+enum MenuAction {
+	MENU_UNDO = 1,
+	MENU_DISABLED = 2,
+	MENU_CHECKED = 3,
+	MENU_COPY = 5,
+	MENU_SETTINGS = 9
+};
+
+class MenuLog implements IMenuHandler {
+	public Vector<int> chosen = [];
+	public void menuItemChosen(int id) {
+		self.chosen.push(id);
+		if (self.chosen.length == 2) { GUI.requestQuit(); }
+	}
+}
+
+class Timeout implements IApplicationWork {
+	public void run() { throw "native menus did not deliver both choices"; }
+}
+
+class Steps implements IApplicationWork {
+	private MenuLog _log;
+	private IView _view;
+	private CallbackScope _scope;
+	public ICallbackRegistration? bar;
+
+	public Steps(MenuLog log, IView view, CallbackScope scope) { self._log = log; self._view = view; self._scope = scope; }
+
+	public void run() {
+		Expect.isTrue(GUI.hasSystemMenuBar());
+		Expect.isTrue(GUI.hasNativeContextMenus());
+		var more = Menu("More").add((int)MENU_CHECKED, "Checked", true, true);
+		var edit = Menu("Edit").add((int)MENU_UNDO, "Undo", true, false, KeyChord.parse("Cmd+Z")).addSeparator().add((int)MENU_DISABLED, "Disabled", false).addSubmenu(more);
+		self.bar = GUI.setMenuBar(MenuBar("Menus", (int)MENU_SETTINGS).add(edit), self._log, self._scope);
+		Expect.intEq(NativeMenuProbe.menuCount(), 3L, "application, Edit and Window menus");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.menuTitleAt(1L)), "Edit");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.menuTitleAt(2L)), "Window");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.keyOfMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Undo"))), "z:1048576", "Cmd+Z as AppKit's key equivalent");
+		Expect.isFalse(NativeMenuProbe.performMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Disabled")), "a disabled item stays disabled");
+		Expect.isTrue(NativeMenuProbe.performMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Undo")));
+		Expect.intEq(self._log.chosen.length, 0, "a choice is never delivered inside AppKit's dispatch");
+		NativeMenuProbe.chooseInNextTrackedMenu(0L);
+		var context = Menu().add((int)MENU_COPY, "Copy").addSeparator().addSubmenu(Menu("Nested").add(6, "Inner"));
+		GUI.showContextMenu(self._view, 10.0, 12.0, context, self._log, self._scope);
+		Expect.intEq(NativeMenuProbe.trackedMenus(), 0L, "the context menu waits for the next executor turn");
+	}
+}
+
+void duplicateIds() { Menu().add(1, "One").addSubmenu(Menu("Sub").add(1, "Again")).validate(); }
+
+int main() {
+	Expect.throws(duplicateIds, "Menu item id 1 is used twice");
+	GUI.initialize();
+	var scope = CallbackScope();
+	var window = GUI.createWindow("Native menus", 240.0, 160.0);
+	var root = GUI.createContainer();
+	window.attachRoot(root);
+	window.show();
+	var log = MenuLog();
+	var steps = Steps(log, root, scope);
+	GUI.post(steps);
+	var timeout = GUI.postAfter(10.0, Timeout());
+	GUI.run();
+	timeout.cancel();
+	scope.cancel();
+	Expect.strEq(f"{log.chosen.get(0)} {log.chosen.get(1)}", "1 5", "the menu bar's Undo, then the context menu's Copy");
+	Expect.isTrue(NativeMenuProbe.trackedMenus() >= 1L);
+	printf("native menus\n");
+	return 0;
+}

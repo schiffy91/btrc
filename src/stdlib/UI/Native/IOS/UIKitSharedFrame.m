@@ -2,6 +2,14 @@
 #import "SharedFrameXPC.h"
 #import "UIKitShimPrivate.h"
 #import <CoreImage/CoreImage.h>
+#import <dispatch/dispatch.h>
+
+/* Call the out-of-line dispatch_once. The SDK maps dispatch_once to an inline
+ * wrapper ending in __builtin_assume(*predicate == ~0l), but on arm64
+ * libdispatch can leave a quiescence generation in the predicate just after
+ * the first call, so the assumption is false and clang 21's UBSan aborts.
+ * The exported function has the same once-only semantics without it. */
+#undef dispatch_once
 
 @interface BTRCFrameSession : NSObject
 @property(nonatomic) pid_t producer;

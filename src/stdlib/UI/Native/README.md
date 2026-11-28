@@ -176,6 +176,20 @@ another path to anything such a gesture does.
 provider builds frames with; [TouchGestures.btrc](../../../../tests/corpus/stdlib/TouchGestures.btrc)
 is the example.
 
+`Library.UI.Native.Menu` describes native menus: a `Menu` of action items
+(the caller's positive ids, a title, enabled, checked and an optional
+`KeyChord` key equivalent), separators and submenus. `GUI.showContextMenu(view,
+x, y, menu, handler, owner)` pops one up over a view at view-local points on
+the executor turn after the call, never inside the input handler that asks,
+and `GUI.setMenuBar(bar, handler, owner)` installs a `MenuBar` in the system
+menu bar until the registration is cancelled (macOS adds the application menu
+with Settings, Hide and Quit, and the Window menu). The chosen id reaches
+`IMenuHandler.menuItemChosen` on the UI executor after the menu closes. Only
+macOS has both today: the shim provider's C contract has no menus, so on
+Linux, Windows, Android and iOS `GUI.hasSystemMenuBar()` and
+`GUI.hasNativeContextMenus()` are false and the two calls throw; draw menus in
+a window there.
+
 `GUI.chooseDirectory(request)` runs the provider's modal directory picker
 (see `IDirectoryPicker.btrc`). `GUI.chooseFile(request)` runs the provider's
 modal file and folder picker (see `IFilePicker.btrc`), supporting single/multiple

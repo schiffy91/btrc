@@ -38,6 +38,7 @@ APPKIT_TESTS = {
         "test_stored_objective_c_button_action",
     },
     "test_native_ui_shell_macos.py": {"test_macos_native_shell"},
+    "test_native_ui_menus_macos.py": {"test_native_menus"},
 }
 
 

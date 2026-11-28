@@ -1,0 +1,126 @@
+import Library.Core.Collections.Vector;
+import Library.UI.Native.KeyChords;
+
+enum MenuItemKind {
+	MENU_ITEM_ACTION,
+	MENU_ITEM_SEPARATOR,
+	MENU_ITEM_SUBMENU
+};
+
+/* One row of a menu. An action's id is the caller's number for it, passed
+ * back to IMenuHandler.menuItemChosen; it must be positive and unique in the
+ * menu, submenus included. A key equivalent is shown beside the title and,
+ * in a menu bar, triggers the item. */
+class MenuItem {
+	public MenuItemKind kind;
+	public int id;
+	public string title;
+	public bool enabled;
+	public bool checked;
+	public KeyChord? keyEquivalent;
+	public Menu? submenu;
+
+	public MenuItem(MenuItemKind kind, int id, string title, bool enabled = true, bool checked = false, KeyChord? keyEquivalent = null, Menu? submenu = null) {
+		self.kind = kind; self.id = id; self.title = title; self.enabled = enabled; self.checked = checked;
+		self.keyEquivalent = keyEquivalent; self.submenu = submenu;
+	}
+}
+
+/* A native menu's contents, built once and handed to GUI.showContextMenu or
+ * GUI.setMenuBar, which copy it: later edits change nothing shown. */
+class Menu {
+	public string title;
+	public Vector<MenuItem> items = [];
+
+	public Menu(string title = "") { self.title = title; }
+
+	public Menu add(int id, string title, bool enabled = true, bool checked = false, KeyChord? keyEquivalent = null) {
+		self.items.push(MenuItem(MENU_ITEM_ACTION, id, title, enabled, checked, keyEquivalent));
+		return self;
+	}
+
+	public Menu addSeparator() {
+		self.items.push(MenuItem(MENU_ITEM_SEPARATOR, 0, ""));
+		return self;
+	}
+
+	/* A nested menu, titled with the submenu's title. */
+	public Menu addSubmenu(Menu submenu, bool enabled = true) {
+		if (submenu == null) { throw "Submenu is missing"; }
+		self.items.push(MenuItem(MENU_ITEM_SUBMENU, 0, submenu.title, enabled, false, null, submenu));
+		return self;
+	}
+
+	/* Every action's id, depth first. */
+	public Vector<int> actionIds() {
+		Vector<int> ids = [];
+		self.collect(ids, 0);
+		return ids;
+	}
+
+	private void collect(Vector<int> ids, int depth) {
+		if (depth >= Menu.maximumDepth()) { throw f"Menus nest at most {Menu.maximumDepth()} deep"; }
+		for item in self.items {
+			if (item.kind == MENU_ITEM_ACTION) { ids.push(item.id); }
+			var submenu = item.submenu;
+			if (item.kind == MENU_ITEM_SUBMENU && submenu != null) { submenu.collect(ids, depth + 1); }
+		}
+	}
+
+	class int maximumDepth() { return 8; }
+
+	/* Throws unless every action has a title and a positive id no other
+	 * action of the menu uses, and every submenu has a title. */
+	public void validate() {
+		var ids = self.actionIds();
+		for (int index = 0; index < ids.length; index++) {
+			if (ids.get(index) <= 0) { throw f"Menu item ids must be positive, not {ids.get(index)}"; }
+			for (int other = index + 1; other < ids.length; other++) { if (ids.get(other) == ids.get(index)) { throw f"Menu item id {ids.get(index)} is used twice"; } }
+		}
+		self.validateTitles(0);
+	}
+
+	private void validateTitles(int depth) {
+		for item in self.items {
+			if (item.kind == MENU_ITEM_SEPARATOR) { continue; }
+			if (item.title == null || item.title.isEmpty()) { throw "Menu items and submenus need a title"; }
+			var submenu = item.submenu;
+			if (item.kind == MENU_ITEM_SUBMENU) {
+				if (submenu == null) { throw "A submenu item needs its menu"; }
+				submenu.validateTitles(depth + 1);
+			}
+		}
+	}
+}
+
+/* An application's menus for the system menu bar (GUI.hasSystemMenuBar()).
+ * The provider adds the platform's own: on macOS the application menu
+ * (Settings, when `settingsId` is positive, then Hide, Hide Others, Show All
+ * and Quit) before these, and the Window menu after them. */
+class MenuBar {
+	public string applicationName;
+	public int settingsId;
+	public Vector<Menu> menus = [];
+
+	public MenuBar(string applicationName, int settingsId = 0) { self.applicationName = applicationName; self.settingsId = settingsId; }
+
+	public MenuBar add(Menu menu) {
+		if (menu == null) { throw "Menu is missing"; }
+		self.menus.push(menu);
+		return self;
+	}
+
+	public void validate() {
+		var all = Menu();
+		if (self.settingsId > 0) { all.add(self.settingsId, "Settings"); }
+		for menu in self.menus {
+			if (menu.title == null || menu.title.isEmpty()) { throw "Menu bar menus need a title"; }
+			all.addSubmenu(menu);
+		}
+		all.validate();
+	}
+}
+
+/* A chosen item arrives on the UI executor after its menu closes, never
+ * inside native menu tracking. */
+interface IMenuHandler { void menuItemChosen(int id); }

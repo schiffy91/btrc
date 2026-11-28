@@ -20,6 +20,7 @@ import Library.UI.Native.ISelect;
 import Library.UI.Native.IScrollView;
 import Library.UI.Native.IGrid;
 import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.Menu;
 import Library.UI.Fonts.TextRun;
 import Library.UI.Native.App;
 import Library.Media.Image;
@@ -73,6 +74,18 @@ class GUI {
 	class IScrollView createScrollView() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createScrollView(); }
 
 	class IGrid createGrid(int columns, int rows, double columnSpacing = 0.0, double rowSpacing = 0.0) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createGrid(columns, rows, columnSpacing, rowSpacing); }
+
+	class bool hasSystemMenuBar() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().hasSystemMenuBar(); }
+
+	class bool hasNativeContextMenus() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().hasNativeContextMenus(); }
+
+	/* Install the application's menus in the system menu bar until the
+	 * registration is cancelled (see IApplication). */
+	class ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().setMenuBar(bar, handler, owner); }
+
+	/* Pop a native context menu up over `view` at view-local (x, y), never
+	 * inside the input handler that asks (see IApplication). */
+	class ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().showContextMenu(view, x, y, menu, handler, owner); }
 
 	/* The modifier keys held now, for a click or a button that acts
 	 * differently with Option or Shift. */

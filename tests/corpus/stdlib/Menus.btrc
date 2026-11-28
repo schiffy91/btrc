@@ -1,0 +1,47 @@
+import Library.Core.Collections.Vector;
+import Library.Testing;
+import Library.UI.Native.KeyChords;
+import Library.UI.Native.Menu;
+
+void duplicateInSubmenu() { Menu().add(1, "Cut").addSubmenu(Menu("More").add(1, "Cut again")).validate(); }
+
+void zeroId() { Menu().add(0, "Nothing").validate(); }
+
+void untitledSubmenu() { Menu().addSubmenu(Menu("")).validate(); }
+
+void tooDeep() {
+	var menu = Menu("0");
+	for (int depth = 1; depth <= 8; depth++) { menu = Menu(f"{depth}").addSubmenu(menu); }
+	menu.validate();
+}
+
+void settingsCollides() { MenuBar("Editor", 4).add(Menu("Edit").add(4, "Undo")).validate(); }
+
+void untitledBarMenu() { MenuBar("Editor").add(Menu("").add(1, "Undo")).validate(); }
+
+int main() {
+	var arrange = Menu("Arrange").add(20, "Bring Forward", true, false, KeyChord.parse("Cmd+]")).add(21, "Send Backward", false);
+	var menu = Menu("Photo").add(10, "Copy", true, false, KeyChord.parse("Primary+C")).addSeparator().add(11, "Flag", true, true).addSubmenu(arrange, false);
+	menu.validate();
+	Vector<string> ids = [];
+	for id in menu.actionIds() { ids.push(f"{id}"); }
+	Expect.strEq(ids.join(" "), "10 11 20 21", "depth first");
+	Expect.intEq(menu.items.length, 4);
+	Expect.isTrue(menu.items.get(1).kind == MENU_ITEM_SEPARATOR);
+	Expect.isTrue(menu.items.get(2).checked, "checked items keep their state");
+	var submenu = menu.items.get(3);
+	Expect.isTrue(submenu.kind == MENU_ITEM_SUBMENU && !submenu.enabled, "a disabled submenu");
+	Expect.strEq(submenu.title, "Arrange", "a submenu item takes its menu's title");
+	var chord = menu.items.get(0).keyEquivalent;
+	if (chord == null) { Expect.fail("the key equivalent is kept"); return 1; }
+	Expect.boolEq(chord.modifiers.command, KeyChord.primaryIsCommand());
+	Expect.throws(duplicateInSubmenu, "Menu item id 1 is used twice");
+	Expect.throws(zeroId, "ids must be positive");
+	Expect.throws(untitledSubmenu, "need a title");
+	Expect.throws(tooDeep, "nest at most 8 deep");
+	Expect.throws(settingsCollides, "Menu item id 4 is used twice");
+	Expect.throws(untitledBarMenu, "Menu bar menus need a title");
+	MenuBar("Editor", 9).add(menu).validate();
+	printf("PASS: menus %s\n", ids.join(" "));
+	return 0;
+}
