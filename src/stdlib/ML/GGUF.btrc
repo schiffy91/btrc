@@ -1,3 +1,5 @@
+//! Loads named GGUF weights from a local model into GPU tensors. Inspect the header before requesting storage on a device.
+
 /* GGUF files as tensors: the header of `Library.ML.GGUFHeader` plus loading
  * into GPU buffers. Quantized tensors stay quantized. */
 
@@ -10,6 +12,7 @@ import Library.ML.GGUFHeader;
 import Library.ML.Tensor;
 import Library.System.FileSystem.MappedFile;
 
+/// Opens GGUF model metadata on the host and loads named tensor ranges onto a GPU device on demand.
 class GGUFFile {
 	private string _path;
 	private GGUFHeader? _header;
@@ -21,8 +24,8 @@ class GGUFFile {
 		self._withoutCopy = {};
 	}
 
-	/* Reads and validates the header; no tensor data is read. Throws a
-	 * message that names the path and the reason. */
+	/// Reads and validates the header; no tensor data is read. Throws a
+	/// message that names the path and the reason.
 	class GGUFFile open(string path) { return GGUFFile(path, GGUFHeader.read(path)); }
 
 	private GGUFHeader header() {
@@ -31,8 +34,8 @@ class GGUFFile {
 		return header;
 	}
 
-	/* The tensor type of a ggml type. Signed bytes, 16- and 64-bit integers,
-	 * doubles and the other quantizations have none. */
+	/// The tensor type of a ggml type. Signed bytes, 16- and 64-bit integers,
+	/// doubles and the other quantizations have none.
 	class TensorType tensorTypeOf(int type, string name, string path) {
 		if (type == GGML_TYPE_F32) { return TENSOR_FLOAT; }
 		if (type == GGML_TYPE_F16) { return TENSOR_FLOAT16; }
@@ -43,37 +46,39 @@ class GGUFFile {
 		throw f"{path}: tensor '{name}' has type {GGUFHeader.typeName(type)}, which Library.ML has no tensor type for";
 	}
 
-	/* Tensor names in file order. */
+	/// Tensor names in file order.
 	public Vector<string> names() { return self.header().names(); }
 
-	/* Row-major: the reverse of the order the file stores. */
+	/// Row-major: the reverse of the order the file stores.
 	public Vector<int> shapeOf(string name) { return self.header().tensor(name).shape(); }
 
+	/// Returns the Library.ML storage type of the named GGUF tensor. Throws for unsupported ggml encodings.
 	public TensorType typeOf(string name) {
 		GGUFTensorInfo info = self.header().tensor(name);
 		return GGUFFile.tensorTypeOf(info.type(), name, self._path);
 	}
 
+	/// Reports whether the header contains the supplied metadata key.
 	public bool hasMetadata(string key) { return self.header().has(key); }
 
-	/* The string under `key`; null when it is absent or not a string. */
+	/// The string under `key`; null when it is absent or not a string.
 	public string? metadataString(string key) { return self.header().text(key); }
 
-	/* The integer or boolean under `key`; `fallback` when it is absent or of
-	 * another type. `hasMetadata` tells an absent key from a stored fallback. */
+	/// The integer or boolean under `key`; `fallback` when it is absent or of
+	/// another type. `hasMetadata` tells an absent key from a stored fallback.
 	public long metadataInteger(string key, long fallback = 0) { return (long)self.header().integer(key, (long long)fallback); }
 
-	/* The integer or float under `key`; `fallback` when it is absent or of
-	 * another type. */
+	/// The integer or float under `key`; `fallback` when it is absent or of
+	/// another type.
 	public double metadataNumber(string key, double fallback = 0.0) { return self.header().number(key, fallback); }
 
-	/* The array of strings under `key`; empty when it is absent or not one. */
+	/// The array of strings under `key`; empty when it is absent or not one.
 	public Vector<string> metadataStrings(string key) { return self.header().strings(key); }
 
-	/* Q4_0 and Q8_0 stay quantized; use Tensor.dequantize. The bytes are
-	 * mapped: zero-copy with GPU_FEATURE_HOST_NO_COPY when the tensor's file
-	 * offset is page-aligned, one upload otherwise. A mapped tensor is
-	 * read-only. */
+	/// Q4_0 and Q8_0 stay quantized; use Tensor.dequantize. The bytes are
+	/// mapped: zero-copy with GPU_FEATURE_HOST_NO_COPY when the tensor's file
+	/// offset is page-aligned, one upload otherwise. A mapped tensor is
+	/// read-only.
 	public Tensor load(GPUDevice device, string name) {
 		GGUFHeader header = self.header();
 		GGUFTensorInfo info = header.tensor(name);
@@ -103,10 +108,11 @@ class GGUFFile {
 		return Tensor.fromBytes(device, shape, type, data);
 	}
 
-	/* Whether the most recent `load(device, name)` shared the file's pages
-	 * with the GPU instead of uploading them. False before any load. */
+	/// Whether the most recent `load(device, name)` shared the file's pages
+	/// with the GPU instead of uploading them. False before any load.
 	public bool loadedWithoutCopy(string name) { return self._withoutCopy.getOrDefault(name, false); }
 
+	/// Releases the parsed header and the file wrapper's load bookkeeping.
 	public void close() {
 		self._header = null;
 		self._withoutCopy.clear();

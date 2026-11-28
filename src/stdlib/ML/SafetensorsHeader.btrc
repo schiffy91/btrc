@@ -1,3 +1,5 @@
+//! Reads safetensors metadata and verifies byte intervals on the host. SafetensorsWriter publishes a complete file after the declared payloads have been written.
+
 /* The safetensors container, without a GPU: the header's parsing, validation
  * and serialization, and a streaming writer.
  *
@@ -20,17 +22,17 @@ import Library.System.FileSystem;
 import Library.System.FileSystem.IO;
 import Library.System.FileSystem.MappedFile;
 
-/* The data section of a file written here starts at a multiple of this many
- * bytes: the page size of Apple silicon and a multiple of every 4 KiB page, so
- * the file's first tensor can be mapped into a GPU buffer without a copy. The
- * format only asks that the header be padded with spaces. */
+/// The data section of a file written here starts at a multiple of this many
+/// bytes: the page size of Apple silicon and a multiple of every 4 KiB page, so
+/// the file's first tensor can be mapped into a GPU buffer without a copy. The
+/// format only asks that the header be padded with spaces.
 const int SAFETENSORS_DATA_ALIGNMENT = 16384;
 
-/* The reference implementation refuses a larger header. */
+/// The reference implementation refuses a larger header.
 const long long SAFETENSORS_MAXIMUM_HEADER_BYTES = 100000000LL;
 
-/* One tensor of a file: its dtype as the file spells it, its shape, and its
- * byte range inside the data section. */
+/// One tensor of a file: its dtype as the file spells it, its shape, and its
+/// byte range inside the data section.
 class SafetensorsEntry {
 	private string _name;
 	private string _dtype;
@@ -38,6 +40,7 @@ class SafetensorsEntry {
 	private long long _begin;
 	private long long _end;
 
+	/// Records a tensor name, dtype, shape and byte interval in the safetensors data section.
 	public SafetensorsEntry(string name, string dtype, Vector<int> shape, long long begin, long long end) {
 		self._name = name;
 		self._dtype = dtype;
@@ -46,26 +49,35 @@ class SafetensorsEntry {
 		self._end = end;
 	}
 
+	/// Returns the tensor name used as a key in the JSON header.
 	public string name() { return self._name; }
 
+	/// Returns the safetensors dtype spelling stored in the header.
 	public string dtype() { return self._dtype; }
 
+	/// Returns the tensor's ordered extents.
 	public Vector<int> shape() { return self._shape.copy(); }
 
+	/// Returns the inclusive start byte offset relative to the data section.
 	public long long begin() { return self._begin; }
 
+	/// Returns the exclusive end byte offset relative to the data section.
 	public long long end() { return self._end; }
 
+	/// Returns the length of this tensor's byte interval.
 	public long long byteCount() { return self._end - self._begin; }
 
+	/// Returns the number of tensor elements implied by its shape.
 	public long long elementCount() { return SafetensorsHeader.elementCountOf(self._shape); }
 
+	/// Assigns this entry's position in the output byte buffer.
 	public void place(long long begin) {
 		long long size = self._end - self._begin;
 		self._begin = begin;
 		self._end = begin + size;
 	}
 
+	/// Orders entries by start offset, then end offset, then name.
 	class bool before(SafetensorsEntry left, SafetensorsEntry right) {
 		if (left._begin != right._begin) { return left._begin < right._begin; }
 		if (left._end != right._end) { return left._end < right._end; }
@@ -73,13 +85,23 @@ class SafetensorsEntry {
 	}
 }
 
+/// Validated tensor entries and string metadata from the JSON header of a safetensors file.
+///
+/// @example Describe a weight tensor
+/// ```btrc
+/// import Library.ML.SafetensorsHeader;
+///
+/// var header = SafetensorsHeader();
+/// header.add("weight", "F32", [2, 3]);
+/// if (header.entry("weight").byteCount() != 24) { return 1; }
+/// ```
 class SafetensorsHeader {
 	private Map<string, SafetensorsEntry> _entries;
 	private Map<string, string> _metadata;
 	private long long _dataOffset;
 	private long long _dataByteCount;
 
-	/* An empty header, to be filled with `add` and written with `prefix`. */
+	/// An empty header, to be filled with `add` and written with `prefix`.
 	public SafetensorsHeader() {
 		self._entries = {};
 		self._metadata = {};
@@ -87,7 +109,7 @@ class SafetensorsHeader {
 		self._dataByteCount = 0LL;
 	}
 
-	/* Bytes of one element of a dtype, or 0 for a name the format does not have. */
+	/// Bytes of one element of a dtype, or 0 for a name the format does not have.
 	class int dtypeSize(string dtype) {
 		if (dtype == "BOOL" || dtype == "U8" || dtype == "I8") { return 1; }
 		if (dtype == "I16" || dtype == "U16" || dtype == "F16" || dtype == "BF16") { return 2; }
@@ -96,8 +118,8 @@ class SafetensorsHeader {
 		return 0;
 	}
 
-	/* The product of a shape's extents; 1 for a scalar. Throws when an extent
-	 * is negative or the product does not fit 63 bits. */
+	/// The product of a shape's extents; 1 for a scalar. Throws when an extent
+	/// is negative or the product does not fit 63 bits.
 	class long long elementCountOf(Vector<int> shape) {
 		long long count = 1LL;
 		for extent in shape {
@@ -108,7 +130,7 @@ class SafetensorsHeader {
 		return count;
 	}
 
-	/* Adds a tensor. Its byte range is assigned by `prefix`, in name order. */
+	/// Adds a tensor. Its byte range is assigned by `prefix`, in name order.
 	public void add(string name, string dtype, Vector<int> shape) {
 		if (name == null || name.isEmpty()) { throw "a safetensors tensor needs a name"; }
 		if (name == "__metadata__") { throw "'__metadata__' is reserved by the safetensors format"; }
@@ -120,38 +142,43 @@ class SafetensorsHeader {
 		self._entries.put(name, SafetensorsEntry(name, dtype, shape, 0LL, elements * (long long)size));
 	}
 
+	/// Records the string metadata that will be written with the header.
 	public void setMetadata(string key, string value) {
 		if (key == null || value == null) { throw "safetensors metadata keys and values are strings"; }
 		self._metadata.put(key, value);
 	}
 
-	/* Tensor names in byte order of their UTF-8 text. */
+	/// Tensor names in byte order of their UTF-8 text.
 	public Vector<string> names() {
 		Vector<string> names = self._entries.keys();
 		names.sort();
 		return names;
 	}
 
+	/// Reports whether a tensor with the given name is present.
 	public bool has(string name) { return self._entries.has(name); }
 
+	/// Looks up a named tensor entry. An unknown tensor name throws.
 	public SafetensorsEntry entry(string name) {
 		if (!self._entries.has(name)) { throw f"safetensors file has no tensor named '{name}'"; }
 		return self._entries.get(name);
 	}
 
+	/// Returns the container's string metadata map.
 	public Map<string, string> metadata() {
 		Map<string, string> copy = {};
 		for key, value in self._metadata { copy.put(key, value); }
 		return copy;
 	}
 
-	/* The file offset of the data section: 8 plus the header length. Known
-	 * after `read`, `parse` or `prefix`. */
+	/// The file offset of the data section: 8 plus the header length. Known
+	/// after `read`, `parse` or `prefix`.
 	public long long dataOffset() { return self._dataOffset; }
 
+	/// Returns the combined size of the contiguous tensor data section.
 	public long long dataByteCount() { return self._dataByteCount; }
 
-	/* The file offset of a tensor's first byte. */
+	/// The file offset of a tensor's first byte.
 	public long long fileOffsetOf(string name) { return self._dataOffset + self.entry(name).begin(); }
 
 	private string render() {
@@ -179,9 +206,9 @@ class SafetensorsHeader {
 		return root.stringify();
 	}
 
-	/* Lays the tensors out in name order with no holes and returns the bytes
-	 * that precede the data section: the header length and the JSON, padded
-	 * with spaces so the data starts at a multiple of `dataAlignment`. */
+	/// Lays the tensors out in name order with no holes and returns the bytes
+	/// that precede the data section: the header length and the JSON, padded
+	/// with spaces so the data starts at a multiple of `dataAlignment`.
 	public Bytes prefix(int dataAlignment = SAFETENSORS_DATA_ALIGNMENT) {
 		if (dataAlignment < 8 || dataAlignment % 8 != 0) { throw "a safetensors data alignment is a positive multiple of 8"; }
 		long long offset = 0LL;
@@ -205,6 +232,7 @@ class SafetensorsHeader {
 		return prefix;
 	}
 
+	/// Reads an integer JSON field used for extents or offsets. Throws for invalid values.
 	class long long integerOf(JSONValue value, string path, string what) {
 		if (!value.isNumber() || !value.isInt()) { throw f"{path}: {what} is not an integer"; }
 		double number = value.asFloat();
@@ -212,9 +240,9 @@ class SafetensorsHeader {
 		return (long long)number;
 	}
 
-	/* Parses and validates a header. `headerByteCount` is the length the file
-	 * states and `fileByteCount` the size of the whole file; `path` only names
-	 * the file in errors. */
+	/// Parses and validates a header. `headerByteCount` is the length the file
+	/// states and `fileByteCount` the size of the whole file; `path` only names
+	/// the file in errors.
 	class SafetensorsHeader parse(string json, long long headerByteCount, long long fileByteCount, string path) {
 		JSONValue root = JSONValue.parse(json);
 		if (!root.isObject()) { throw f"{path}: the safetensors header is not a JSON object"; }
@@ -271,7 +299,7 @@ class SafetensorsHeader {
 		return header;
 	}
 
-	/* Reads the header of an open mapped file. */
+	/// Reads the header of an open mapped file.
 	class SafetensorsHeader readMapped(MappedFile file, string path) {
 		long long fileByteCount = file.size();
 		if (fileByteCount < 8LL) { throw f"{path}: too short to be a safetensors file"; }
@@ -285,7 +313,7 @@ class SafetensorsHeader {
 		return SafetensorsHeader.parse(json.toString(), headerByteCount, fileByteCount, path);
 	}
 
-	/* Maps `path`, reads its header and unmaps it. */
+	/// Maps `path`, reads its header and unmaps it.
 	class SafetensorsHeader read(string path) {
 		if (path == null || path.isEmpty() || !FileSystem.isFile(path)) { throw f"{path}: no such safetensors file"; }
 		MappedFile file = MappedFile.openReadOnly(path);
@@ -296,8 +324,8 @@ class SafetensorsHeader {
 		}
 	}
 
-	/* A tensor's bytes, copied out of an open mapped file. Throws when the
-	 * tensor is larger than a Bytes can hold (2 GiB). */
+	/// A tensor's bytes, copied out of an open mapped file. Throws when the
+	/// tensor is larger than a Bytes can hold (2 GiB).
 	public Bytes tensorBytes(MappedFile file, string name) {
 		SafetensorsEntry entry = self.entry(name);
 		if (entry.byteCount() > 2147483646LL) { throw f"safetensors tensor '{name}' is too large to copy into memory at once"; }
@@ -305,9 +333,9 @@ class SafetensorsHeader {
 	}
 }
 
-/* Writes a safetensors file tensor by tensor, so no more than one tensor's
- * bytes is in memory. The bytes go to a sibling file that replaces `path`
- * when `finish` succeeds; `discard` (or dropping the writer) removes it. */
+/// Writes a safetensors file tensor by tensor, so no more than one tensor's
+/// bytes is in memory. The bytes go to a sibling file that replaces `path`
+/// when `finish` succeeds; `discard` (or dropping the writer) removes it.
 class SafetensorsWriter {
 	private string _path;
 	private string _partialPath;
@@ -316,7 +344,7 @@ class SafetensorsWriter {
 	private int _next;
 	private File? _file;
 
-	/* `header` holds every tensor that will be appended. */
+	/// `header` holds every tensor that will be appended.
 	public SafetensorsWriter(string path, SafetensorsHeader header, int dataAlignment = SAFETENSORS_DATA_ALIGNMENT) {
 		if (path == null || path.isEmpty()) { throw "a safetensors file needs a path"; }
 		self._path = path;
@@ -334,10 +362,11 @@ class SafetensorsWriter {
 		}
 	}
 
-	/* The name of the tensor the next `append` must supply, or "" when all
-	 * are written. Tensors are written in name order. */
+	/// The name of the tensor the next `append` must supply, or "" when all
+	/// are written. Tensors are written in name order.
 	public string nextName() { return self._next < self._names.length ? self._names.get(self._next) : ""; }
 
+	/// Appends tensor bytes to the temporary output in the order declared by the header.
 	public void append(string name, Bytes data) {
 		File? file = self._file;
 		if (file == null) { throw f"{self._path}: the safetensors writer is closed"; }
@@ -358,7 +387,7 @@ class SafetensorsWriter {
 		self._next = self._next + 1;
 	}
 
-	/* Closes the file and moves it into place. */
+	/// Closes the file and moves it into place.
 	public void finish() {
 		File? file = self._file;
 		if (file == null) { throw f"{self._path}: the safetensors writer is closed"; }
@@ -376,6 +405,7 @@ class SafetensorsWriter {
 		}
 	}
 
+	/// Abandons the pending output and removes its temporary file.
 	public void discard() {
 		File? file = self._file;
 		if (file == null) { return; }

@@ -1,3 +1,5 @@
+//! Captures GPU buffer or texture data for the host. Reusable staging slots avoid allocating a new readback buffer for each snapshot.
+
 import Library.Core.Bytes;
 import Library.Core.Collections.Array;
 import Library.GPU.Driver;
@@ -10,6 +12,7 @@ import Library.GPU.GPUTexture;
 import Library.Interop.Callback;
 import Library.Media.Image;
 
+/// Progress from a recorded copy to readable host data, failure or closure.
 enum GPUReadbackState {
 	GPU_READBACK_ENCODED,
 	GPU_READBACK_MAPPING,
@@ -19,12 +22,28 @@ enum GPUReadbackState {
 	GPU_READBACK_CLOSED
 };
 
-/* A non-blocking capture of a frame, a texture or a buffer range. The copy
- * is recorded when the readback is created; submit() hands its batch to the
- * GPU (for a frame: presents it), poll() reports progress without ever
- * blocking, and takeImage or takeBytes returns the bytes once READY and
- * closes the readback. A readback of a surface frame stays on the UI
- * thread. Nothing calls back into it, so close() completes at once. */
+/// A non-blocking capture of a frame, a texture or a buffer range. The copy
+/// is recorded when the readback is created; submit() hands its batch to the
+/// GPU (for a frame: presents it), poll() reports progress without ever
+/// blocking, and takeImage or takeBytes returns the bytes once READY and
+/// closes the readback. A readback of a surface frame stays on the UI
+/// thread. Nothing calls back into it, so close() completes at once.
+///
+/// @example Capture four bytes
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUBuffer;
+/// import Library.GPU.GPUCommandBatch;
+/// import Library.GPU.GPUReadback;
+///
+/// var device = GPUDevice.openForCompute();
+/// var src = new GPUBuffer<int>(device, 1);
+/// var batch = GPUCommandBatch.begin(device);
+/// var capture = GPUReadback.ofBuffer(batch, src, 0, 4);
+/// capture.submit();
+/// while (capture.poll() == GPU_READBACK_MAPPING) {}
+/// if (capture.takeBytes().length != 4) { return 1; }
+/// ```
 class GPUReadback implements ICallbackRegistration {
 	private GPUDevice _device;
 	private GPUSurfaceRenderer? _surface = null;
@@ -73,8 +92,8 @@ class GPUReadback implements ICallbackRegistration {
 		if (!btrc_gpu_batch_copy_buffer(batch.driverBatch(), source.driverBuffer(), byteOffset, staging.driverBuffer(), 0ULL, self._byteCount, &error)) { throw GPUDriver.describe(error); }
 	}
 
-	/* Ends the frame's drawing and records the copy of its pixels into the
-	 * frame's batch; submit() then presents the frame. */
+	/// Ends the frame's drawing and records the copy of its pixels into the
+	/// frame's batch; submit() then presents the frame.
 	class GPUReadback create(GPUSurfaceRenderer surface, int maximumPixels = 16777216, CallbackScope? owner = null) {
 		var readback = GPUReadback(surface.device());
 		readback.track(owner);
@@ -95,8 +114,8 @@ class GPUReadback implements ICallbackRegistration {
 		return readback;
 	}
 
-	/* Records the copy of `byteCount` bytes at `byteOffset` of `source` into
-	 * the batch. submit() submits the batch unless its owner already has. */
+	/// Records the copy of `byteCount` bytes at `byteOffset` of `source` into
+	/// the batch. submit() submits the batch unless its owner already has.
 	class GPUReadback ofBuffer(GPUCommandBatch batch, IGPUBuffer source, long byteOffset, long byteCount, CallbackScope? owner = null) {
 		var readback = GPUReadback(batch.device());
 		readback.track(owner);
@@ -112,8 +131,8 @@ class GPUReadback implements ICallbackRegistration {
 		return readback;
 	}
 
-	/* Records the copy of the whole texture (mip level 0) into the batch. The
-	 * texture needs GPU_TEXTURE_USE_COPY_SOURCE. */
+	/// Records the copy of the whole texture (mip level 0) into the batch. The
+	/// texture needs GPU_TEXTURE_USE_COPY_SOURCE.
 	class GPUReadback ofTexture(GPUCommandBatch batch, GPUTexture2D source, CallbackScope? owner = null) {
 		var readback = GPUReadback(batch.device());
 		readback.track(owner);
@@ -134,8 +153,8 @@ class GPUReadback implements ICallbackRegistration {
 		self._state = GPU_READBACK_MAPPING;
 	}
 
-	/* Hands the copy to the GPU: presents the frame, or submits the batch
-	 * unless that already happened. False with error() set on failure. */
+	/// Hands the copy to the GPU: presents the frame, or submits the batch
+	/// unless that already happened. False with error() set on failure.
 	public bool submit() {
 		if (self._state != GPU_READBACK_ENCODED) { throw "GPU readback has already been submitted or closed"; }
 		var surface = self._surface;
@@ -160,14 +179,17 @@ class GPUReadback implements ICallbackRegistration {
 		return true;
 	}
 
+	/// Returns the capture state without advancing the transfer.
 	public GPUReadbackState state() { return self._state; }
 
+	/// Reports whether the readback remains in any state other than closed.
 	public bool isOpen() { return self._state != GPU_READBACK_CLOSED; }
 
+	/// Returns the stored capture error message.
 	public string error() { return self._error; }
 
-	/* Never blocks. A batch readback whose batch its owner submitted moves on
-	 * without submit(). */
+	/// Never blocks. A batch readback whose batch its owner submitted moves on
+	/// without submit().
 	public GPUReadbackState poll() {
 		if (self._state == GPU_READBACK_ENCODED) {
 			var batch = self._batch;
@@ -195,8 +217,8 @@ class GPUReadback implements ICallbackRegistration {
 		return staging;
 	}
 
-	/* RGBA pixels of an eight-bit color frame or texture; closes the
-	 * readback. */
+	/// RGBA pixels of an eight-bit color frame or texture; closes the
+	/// readback.
 	public Image takeImage() {
 		var staging = self.readyBytes();
 		try {
@@ -223,8 +245,8 @@ class GPUReadback implements ICallbackRegistration {
 		}
 	}
 
-	/* The bytes as copied: a buffer range, or tightly packed texel rows;
-	 * closes the readback. */
+	/// The bytes as copied: a buffer range, or tightly packed texel rows;
+	/// closes the readback.
 	public Bytes takeBytes() {
 		var staging = self.readyBytes();
 		try {
@@ -250,8 +272,10 @@ class GPUReadback implements ICallbackRegistration {
 		self.close();
 	}
 
+	/// Closes the readback and reports the cancellation result.
 	public CallbackCancellation cancel() { return self.close(); }
 
+	/// Polls for completion without blocking the caller.
 	public CallbackCancellation pollCompletion() {
 		if (self.isOpen()) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
 		return CALLBACK_CANCELLATION_COMPLETE;
@@ -274,8 +298,8 @@ class GPUReadback implements ICallbackRegistration {
 		self._batch = null;
 	}
 
-	/* Idempotent. The copy keeps running when it was submitted; its bytes
-	 * are dropped. */
+	/// Idempotent. The copy keeps running when it was submitted; its bytes
+	/// are dropped.
 	public CallbackCancellation close() {
 		self.dropResources();
 		self._state = GPU_READBACK_CLOSED;
@@ -287,14 +311,17 @@ class GPUReadback implements ICallbackRegistration {
 
 /// One staging allocation and the fence for its most recent copy.
 class GPUStorageReadbackPage {
+	/// Staging allocation reused for captures of the same size.
 	public GPUStagingBuffer staging;
 	private GPUFence? fence = null;
 	private bool unread = false;
 
+	/// Creates a page for a fixed byte count on the specified device.
 	public GPUStorageReadbackPage(GPUDevice device, unsigned long long size) {
 		self.staging = GPUStagingBuffer.readback(device.driverDevice(), size);
 	}
 
+	/// Reports whether the page's outstanding fence has completed.
 	public bool available() {
 		var fence = self.fence;
 		if (fence == null) { return true; }
@@ -309,8 +336,10 @@ class GPUStorageReadbackPage {
 		return true;
 	}
 
+	/// Reports whether an unread result is available on the host.
 	public bool ready() { return self.unread && self.available(); }
 
+	/// Marks the result consumed so the page can be reused.
 	public void discardResult() { self.unread = false; }
 
 	private void recordCopy(GPUCommandBatch batch, IGPUBuffer source) {
@@ -318,6 +347,7 @@ class GPUStorageReadbackPage {
 		if (!btrc_gpu_batch_copy_buffer(batch.driverBatch(), source.driverBuffer(), 0ULL, self.staging.driverBuffer(), 0ULL, self.staging.byteCount(), &error)) { throw GPUDriver.describe(error); }
 	}
 
+	/// Records a buffer copy into this page and tracks its completion fence.
 	public void capture(IGPUBuffer source) {
 		var batch = GPUCommandBatch.begin(source.device());
 		try {
@@ -327,6 +357,7 @@ class GPUStorageReadbackPage {
 		} finally { batch.close(); }
 	}
 
+	/// Releases staging and fence resources retained by this page.
 	public void close() {
 		var fence = self.fence;
 		self.fence = null;
@@ -338,6 +369,24 @@ class GPUStorageReadbackPage {
 
 /// Two reusable staging buffers for sampling a storage buffer without waiting for the GPU.
 /// Submit the work that writes the source before calling beginMapAsync.
+///
+/// @example Read the most recent completed snapshot
+/// ```btrc no-run
+/// import Library.Core.Collections.Array;
+/// import Library.GPU.GPUBuffer;
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUReadback;
+///
+/// var device = GPUDevice.openForCompute();
+/// var source = new GPUBuffer<uint>(device, 4);
+/// source.set(0, 19u);
+/// var slot = GPUStorageReadbackSlot(source);
+/// if (!slot.beginMapAsync()) { return 1; }
+/// while (!slot.isReady()) { device.pumpEvents(); }
+/// Array<uint> values = Array(4);
+/// if (!slot.tryCopyUints(values) || values.get(0) != 19u) { return 1; }
+/// slot.close();
+/// ```
 class GPUStorageReadbackSlot {
 	private IGPUBuffer source;
 	private GPUDevice? device = null;

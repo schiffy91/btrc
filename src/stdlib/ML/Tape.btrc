@@ -1,3 +1,5 @@
+//! Reverse-mode differentiation for device tensors. A tape records forward operations, runs their reverse rules and accumulates parameter gradients.
+
 /* Reverse-mode automatic differentiation on the GPU (docs/design/gpu-native.md 7).
  *
  * Every operation dispatches its forward kernels into the tape's current
@@ -32,14 +34,15 @@ import Library.ML.Kernels;
 import Library.ML.Tensor;
 import Library.ML.TensorShape;
 
-/* A trainable tensor: its value, its accumulated gradient and, for mixed
- * precision, the float master copy the optimizer updates. */
+/// A trainable tensor: its value, its accumulated gradient and, for mixed
+/// precision, the float master copy the optimizer updates.
 class Parameter {
 	private string _name;
 	private Tensor _value;
 	private Tensor _gradient;
 	private Tensor? _master;
 
+	/// Allocates a float gradient for a contiguous floating-point tensor starting at offset zero. Mixed-precision training can also retain float master weights.
 	public Parameter(string name, Tensor value, bool keepFloatMaster = false) {
 		if (!TensorTypes.isFloating(value.type())) { throw f"Parameter '{name}': a {TensorTypes.name(value.type())} tensor cannot be trained"; }
 		if (!value.isContiguous() || value.elementOffset() != 0) { throw f"Parameter '{name}': the value must be contiguous from its first element"; }
@@ -54,56 +57,94 @@ class Parameter {
 		}
 	}
 
+	/// Returns the parameter's stable name.
 	public string name() { return self._name; }
 
+	/// Returns the tensor used in the forward pass.
 	public Tensor value() { return self._value; }
 
+	/// Returns the gradient tensor accumulated during backpropagation.
 	public Tensor gradient() { return self._gradient; }
 
+	/// Returns the float master tensor used for mixed precision, or null when none was allocated.
 	public Tensor? master() { return self._master; }
 
+	/// Clears the parameter's accumulated gradient before another training step.
 	public void zeroGradient(GPUCommandBatch batch) { TapeKernels.fill(batch, self._gradient, 0.0f); }
 }
 
+/// A forward computation the tape can rerun during backpropagation to reduce saved activations.
 interface ICheckpointBlock {
+	/// Computes the block's output from the supplied inputs on the given tape.
 	Tensor forward(Tape tape, Tensor input);
 }
 
+/// Selects the reverse rule for broadcast addition in a recorded tape node.
 const int TAPE_ADD = 0;
+/// Selects the reverse rule for broadcast subtraction in a recorded tape node.
 const int TAPE_SUBTRACT = 1;
+/// Selects the reverse rule for broadcast multiplication in a recorded tape node.
 const int TAPE_MULTIPLY = 2;
+/// Selects the reverse rule for broadcast division in a recorded tape node.
 const int TAPE_DIVIDE = 3;
+/// Selects the reverse rule for scalar multiplication in a recorded tape node.
 const int TAPE_SCALE = 4;
+/// Selects the reverse rule for matrix multiplication in a recorded tape node.
 const int TAPE_MATMUL = 5;
+/// Selects the reverse rule for reshaping a view in a recorded tape node.
 const int TAPE_RESHAPE = 6;
+/// Selects the reverse rule for exchanging axes in a recorded tape node.
 const int TAPE_TRANSPOSE = 7;
+/// Selects the reverse rule for concatenating tensors in a recorded tape node.
 const int TAPE_CONCATENATE = 8;
+/// Selects the reverse rule for a reduction along one axis in a recorded tape node.
 const int TAPE_SUM = 9;
+/// Selects the reverse rule for SiLU activation in a recorded tape node.
 const int TAPE_SILU = 10;
+/// Selects the reverse rule for GELU activation in a recorded tape node.
 const int TAPE_GELU = 11;
+/// Selects the reverse rule for row-wise softmax in a recorded tape node.
 const int TAPE_SOFTMAX = 12;
+/// Selects the reverse rule for root-mean-square normalization in a recorded tape node.
 const int TAPE_RMS_NORM = 13;
+/// Selects the reverse rule for layer normalization in a recorded tape node.
 const int TAPE_LAYER_NORM = 14;
+/// Selects the reverse rule for rotary position encoding in a recorded tape node.
 const int TAPE_ROPE = 15;
+/// Selects the reverse rule for embedding-table lookup in a recorded tape node.
 const int TAPE_EMBEDDING = 16;
+/// Selects the reverse rule for scaled dot-product attention in a recorded tape node.
 const int TAPE_ATTENTION = 17;
+/// Selects the reverse rule for cross-entropy loss in a recorded tape node.
 const int TAPE_CROSS_ENTROPY = 18;
+/// Selects the reverse rule for replaying a checkpoint block in a recorded tape node.
 const int TAPE_CHECKPOINT = 19;
 
-/* One recorded operation. `inputs` are the forward operands as stored;
- * `saved` holds what the backward rule needs beyond them. */
+/// One recorded operation. `inputs` are the forward operands as stored;
+/// `saved` holds what the backward rule needs beyond them.
 class TapeNode {
+	/// Operation tag used to dispatch the reverse rule.
 	public int operation;
+	/// Input tensors in the order expected by the recorded operation.
 	public Vector<Tensor> inputs;
+	/// Tensor produced by the forward operation.
 	public Tensor output;
+	/// Additional tensors needed when computing this node's gradient.
 	public Vector<Tensor> saved;
+	/// Primary dimension selected by an axis-dependent operation.
 	public int axis;
+	/// Second dimension recorded for operations such as transpose.
 	public int secondAxis;
+	/// Boolean option saved by the forward operation for its reverse rule.
 	public bool flag;
+	/// First numeric argument retained for the reverse operation.
 	public float scalar;
+	/// Second numeric argument retained for the reverse operation.
 	public float secondScalar;
+	/// Forward function retained by an activation-checkpoint node.
 	public ICheckpointBlock? block;
 
+	/// Creates the record linking a forward output to its ordered inputs and differentiation rule.
 	public TapeNode(int operation, Vector<Tensor> inputs, Tensor output) {
 		self.operation = operation;
 		self.inputs = inputs;
@@ -118,16 +159,19 @@ class TapeNode {
 	}
 }
 
-/* The launches the tape's rules share, each recorded into a batch. Every
- * tensor here is float. */
+/// The launches the tape's rules share, each recorded into a batch. Every
+/// tensor here is float.
 class TapeKernels {
+	/// Converts a tensor's flat element count into a checked compute-dispatch length.
 	class int count(Tensor tensor, string operation) { return KernelSettings.index(tensor.elementCount(), operation); }
 
+	/// Records a compute dispatch that fills a tensor with one scalar value.
 	class void fill(GPUCommandBatch batch, Tensor target, float value) { batch.dispatch(fillFloats, TapeKernels.count(target, "fill"), value, target.buffer()); }
 
+	/// Allocates a float tensor initialized to zero with the requested shape.
 	class Tensor zeros(GPUDevice device, Vector<int> shape) { return Tensor.zeros(device, shape, TENSOR_FLOAT); }
 
-	/* left op right with broadcasting, into a new tensor. */
+	/// left op right with broadcasting, into a new tensor.
 	class Tensor binary(GPUCommandBatch batch, int operation, Tensor left, Tensor right, string label) {
 		Tensor result = TapeKernels.zeros(left.device(), TensorShape.broadcast(left.shape(), right.shape(), label));
 		BroadcastSettings settings = KernelSettings.broadcast(operation, left.operand(), right.operand(), result.operand(), label);
@@ -135,7 +179,7 @@ class TapeKernels {
 		return result;
 	}
 
-	/* `source` broadcast to `shape`, into a new tensor. */
+	/// `source` broadcast to `shape`, into a new tensor.
 	class Tensor expand(GPUCommandBatch batch, Tensor source, Vector<int> shape) {
 		Tensor result = TapeKernels.zeros(source.device(), shape);
 		BroadcastSettings settings = KernelSettings.broadcast(ML_BROADCAST_MAXIMUM, source.operand(), source.operand(), result.operand(), "expand");
@@ -143,13 +187,14 @@ class TapeKernels {
 		return result;
 	}
 
+	/// Records an elementwise multiplication by a scalar and returns the result tensor.
 	class Tensor scaled(GPUCommandBatch batch, Tensor input, float scale) {
 		Tensor result = TapeKernels.zeros(input.device(), input.shape());
 		batch.dispatch(scaleAdd, TapeKernels.count(input, "scale"), scale, 0.0f, input.buffer(), result.buffer());
 		return result;
 	}
 
-	/* The sum over `axis` of a contiguous input, times `scale`. */
+	/// The sum over `axis` of a contiguous input, times `scale`.
 	class Tensor sum(GPUCommandBatch batch, Tensor input, int axis, bool keepDimension, float scale) {
 		Tensor result = TapeKernels.zeros(input.device(), TensorShape.reduced(input.shape(), axis, keepDimension));
 		ReduceSettings settings = KernelSettings.reduce(input.shape(), axis, input.elementOffset(), scale, 0);
@@ -157,7 +202,7 @@ class TapeKernels {
 		return result;
 	}
 
-	/* A gradient of the broadcast shape summed down to `shape`. */
+	/// A gradient of the broadcast shape summed down to `shape`.
 	class Tensor reduceTo(GPUCommandBatch batch, Tensor gradient, Vector<int> shape) {
 		if (TensorShape.equal(gradient.shape(), shape)) { return gradient; }
 		Tensor current = gradient;
@@ -165,25 +210,25 @@ class TapeKernels {
 		return current.reshape(shape);
 	}
 
-	/* target += source, both contiguous float of one shape. */
+	/// target += source, both contiguous float of one shape.
 	class void accumulate(GPUCommandBatch batch, Tensor target, Tensor source) { batch.dispatch(accumulate, TapeKernels.count(source, "accumulate"), 1.0f, source.buffer(), target.buffer()); }
 
-	/* A zeroed fixed-point accumulator of two words per element. */
+	/// A zeroed fixed-point accumulator of two words per element.
 	class GPUBuffer<uint> bits(GPUDevice device, long elementCount) {
 		GPUBuffer<uint> bits = new GPUBuffer<uint>(device, KernelSettings.index(2 * elementCount, "gradient accumulator"));
 		bits.clearZero();
 		return bits;
 	}
 
-	/* A float tensor of `shape` holding the accumulator's values. */
+	/// A float tensor of `shape` holding the accumulator's values.
 	class Tensor folded(GPUCommandBatch batch, GPUDevice device, GPUBuffer<uint> bits, Vector<int> shape) {
 		Tensor result = TapeKernels.zeros(device, shape);
 		batch.dispatch(accumulateBits, TapeKernels.count(result, "fold"), 1.0f, bits, result.buffer());
 		return result;
 	}
 
-	/* c = op(a) op(b) for contiguous [m, k] x [k, n] operands, batched over
-	 * the first axis of rank-3 operands; a rank-2 b is shared by every batch. */
+	/// c = op(a) op(b) for contiguous [m, k] x [k, n] operands, batched over
+	/// the first axis of rank-3 operands; a rank-2 b is shared by every batch.
 	class Tensor matmul(GPUCommandBatch batch, Tensor a, Tensor b, bool transposeA, bool transposeB) {
 		int aRows = a.dimension(-2);
 		int aColumns = a.dimension(-1);
@@ -212,6 +257,22 @@ class TapeKernels {
 	}
 }
 
+/// Records differentiable GPU tensor operations and accumulates gradients in reverse topological order.
+///
+/// @example Differentiate a scaled parameter
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.ML.Tensor;
+/// import Library.ML.Tape;
+///
+/// var device = GPUDevice.openForCompute();
+/// var weight = Parameter("weight", Tensor.zeros(device, [1], TENSOR_FLOAT));
+/// var tape = Tape(device);
+/// var loss = tape.sum(tape.scale(tape.parameter(weight), 2.0f), 0);
+/// tape.backward(loss);
+/// if (weight.gradient().toFloats()[0] != 2.0f) { return 1; }
+/// tape.close();
+/// ```
 class Tape {
 	private GPUDevice _device;
 	private TensorType _computeType;
@@ -221,6 +282,7 @@ class Tape {
 	private int _nextId;
 	private bool _recording;
 
+	/// Starts recording operations on one GPU device using the chosen forward compute type.
 	public Tape(GPUDevice device, TensorType computeType = TENSOR_FLOAT) {
 		if (computeType != TENSOR_FLOAT && computeType != TENSOR_BFLOAT16) { throw "Tape: the compute type is TENSOR_FLOAT or TENSOR_BFLOAT16"; }
 		self._device = device;
@@ -232,6 +294,7 @@ class Tape {
 		self._recording = true;
 	}
 
+	/// Returns the GPU device that owns this tape's work.
 	public GPUDevice device() { return self._device; }
 
 	/* The batch operations record into, begun on first use. */
@@ -251,8 +314,8 @@ class Tape {
 		return tensor;
 	}
 
-	/* The tracked value of a Parameter: gradients reaching it are added into
-	 * the parameter's gradient by `backward`. */
+	/// The tracked value of a Parameter: gradients reaching it are added into
+	/// the parameter's gradient by `backward`.
 	public Tensor parameter(Parameter parameter) {
 		Tensor value = parameter.value();
 		Tensor tracked = self.track(value.reshape(value.shape()));
@@ -260,7 +323,7 @@ class Tape {
 		return tracked;
 	}
 
-	/* A tracked value no gradient is kept for. */
+	/// A tracked value no gradient is kept for.
 	public Tensor constant(Tensor value) { return self.track(value.reshape(value.shape())); }
 
 	/* A float, contiguous version of an operand, with its tape identity. */
@@ -298,14 +361,19 @@ class Tape {
 		return self.record(self.node(operation, [a, b]), result);
 	}
 
+	/// Records elementwise addition with broadcasting and returns its result.
 	public Tensor add(Tensor a, Tensor b) { return self.binary(TAPE_ADD, ML_BROADCAST_ADD, a, b, "Tape.add"); }
 
+	/// Records elementwise subtraction with broadcasting and returns its result.
 	public Tensor subtract(Tensor a, Tensor b) { return self.binary(TAPE_SUBTRACT, ML_BROADCAST_SUBTRACT, a, b, "Tape.subtract"); }
 
+	/// Records elementwise multiplication with broadcasting and returns its result.
 	public Tensor multiply(Tensor a, Tensor b) { return self.binary(TAPE_MULTIPLY, ML_BROADCAST_MULTIPLY, a, b, "Tape.multiply"); }
 
+	/// Records elementwise division with broadcasting and returns its result.
 	public Tensor divide(Tensor a, Tensor b) { return self.binary(TAPE_DIVIDE, ML_BROADCAST_DIVIDE, a, b, "Tape.divide"); }
 
+	/// Records multiplication of every input value by a scalar.
 	public Tensor scale(Tensor a, float factor) {
 		TapeNode node = self.node(TAPE_SCALE, [a]);
 		node.scalar = factor;
@@ -314,16 +382,17 @@ class Tape {
 
 	/* ---- matrices and shapes ---- */
 
-	/* [m, k] x [k, n], [b, m, k] x [b, k, n], or [b, m, k] x [k, n] through
-	 * Library.GPU.Blas. */
+	/// [m, k] x [k, n], [b, m, k] x [b, k, n], or [b, m, k] x [k, n] through
+	/// Library.GPU.Blas.
 	public Tensor matmul(Tensor a, Tensor b) {
 		Tensor result = TapeKernels.matmul(self.batch(), self.floatOf(a), self.floatOf(b), false, false);
 		return self.record(self.node(TAPE_MATMUL, [a, b]), result);
 	}
 
-	/* A view: no copy. */
+	/// A view: no copy.
 	public Tensor reshape(Tensor a, Vector<int> shape) { return self.record(self.node(TAPE_RESHAPE, [a]), self.floatOf(a).reshape(shape)); }
 
+	/// Exchanges two axes, records a contiguous result and saves the axis pair for backpropagation.
 	public Tensor transpose(Tensor a, int axisA, int axisB) {
 		TapeNode node = self.node(TAPE_TRANSPOSE, [a]);
 		node.axis = axisA;
@@ -331,6 +400,7 @@ class Tape {
 		return self.record(node, self.floatOf(a).transpose(axisA, axisB).contiguous(self.batch()));
 	}
 
+	/// Joins tensors along one axis and records how to split their gradients.
 	public Tensor concatenate(Vector<Tensor> parts, int axis) {
 		if (parts.length == 0) { throw "Tape.concatenate: no parts"; }
 		int normalized = TensorShape.normalizeAxis(axis, parts[0].rank(), "Tape.concatenate");
@@ -355,10 +425,10 @@ class Tape {
 		return self.record(node, result);
 	}
 
-	/* ---- reductions ---- */
-
+	/// Reduces one axis by addition. Set keepDimension to retain the axis with extent one.
 	public Tensor sum(Tensor a, int axis, bool keepDimension = false) { return self.reduce(a, axis, keepDimension, false); }
 
+	/// Reduces the selected axis and divides the sum by the number of contributing elements.
 	public Tensor mean(Tensor a, int axis, bool keepDimension = false) { return self.reduce(a, axis, keepDimension, true); }
 
 	private Tensor reduce(Tensor a, int axis, bool keepDimension, bool mean) {
@@ -371,8 +441,7 @@ class Tape {
 		return self.record(node, TapeKernels.sum(self.batch(), self.floatOf(a), normalized, keepDimension, factor));
 	}
 
-	/* ---- activations ---- */
-
+	/// Records the SiLU activation so the backward pass can use its input to compute derivatives.
 	public Tensor silu(Tensor a) {
 		Tensor input = self.floatOf(a);
 		Tensor result = TapeKernels.zeros(self._device, a.shape());
@@ -380,6 +449,7 @@ class Tape {
 		return self.record(self.node(TAPE_SILU, [a]), result);
 	}
 
+	/// Records the GELU activation and preserves the input needed by its derivative.
 	public Tensor gelu(Tensor a) {
 		Tensor input = self.floatOf(a);
 		Tensor result = TapeKernels.zeros(self._device, a.shape());
@@ -387,7 +457,7 @@ class Tape {
 		return self.record(self.node(TAPE_GELU, [a]), result);
 	}
 
-	/* Over `axis`; an axis other than the last goes through two transposes. */
+	/// Over `axis`; an axis other than the last goes through two transposes.
 	public Tensor softmax(Tensor a, int axis = -1) {
 		int normalized = TensorShape.normalizeAxis(axis, a.rank(), "Tape.softmax");
 		if (normalized != a.rank() - 1) { return self.transpose(self.softmax(self.transpose(a, normalized, -1), -1), normalized, -1); }
@@ -400,8 +470,7 @@ class Tape {
 		return self.record(node, result);
 	}
 
-	/* ---- normalization over the last axis ---- */
-
+	/// Normalizes rows over their last axis and applies the supplied learnable weights.
 	public Tensor rmsNorm(Tensor a, Tensor weight, float epsilon = 1e-6f) {
 		Tensor input = self.floatOf(a);
 		Tensor result = TapeKernels.zeros(self._device, a.shape());
@@ -414,6 +483,7 @@ class Tape {
 		return self.record(node, result);
 	}
 
+	/// Normalizes the final dimension with learned scale and offset and records the reverse rule.
 	public Tensor layerNorm(Tensor a, Tensor weight, Tensor bias, float epsilon = 1e-5f) {
 		Tensor input = self.floatOf(a);
 		Tensor result = TapeKernels.zeros(self._device, a.shape());
@@ -428,8 +498,8 @@ class Tape {
 
 	/* ---- positions, tokens and attention ---- */
 
-	/* Rotates pairs (2i, 2i + 1) of the last axis; a row's position is its
-	 * index along the second-to-last axis plus `positionOffset`. */
+	/// Rotates pairs (2i, 2i + 1) of the last axis; a row's position is its
+	/// index along the second-to-last axis plus `positionOffset`.
 	public Tensor rope(Tensor a, int positionOffset = 0, float base = 10000.0f) {
 		if (a.rank() < 2 || a.dimension(-1) % 2 != 0) { throw "Tape.rope: the last axis must have an even extent and a position axis before it"; }
 		Tensor result = self.rotated(self.floatOf(a), positionOffset, base, 1.0f);
@@ -446,8 +516,8 @@ class Tape {
 		return result;
 	}
 
-	/* Rows of `table` ([vocabulary, width]) for an int tensor of token ids;
-	 * the result has the ids' shape plus the width. */
+	/// Rows of `table` ([vocabulary, width]) for an int tensor of token ids;
+	/// the result has the ids' shape plus the width.
 	public Tensor embedding(Tensor table, Tensor tokenIds) {
 		if (tokenIds.type() != TENSOR_INT || !tokenIds.isContiguous() || tokenIds.elementOffset() != 0) { throw "Tape.embedding: the token ids are an int tensor contiguous from its first element"; }
 		if (table.rank() != 2) { throw "Tape.embedding: the table is [vocabulary, width]"; }
@@ -459,8 +529,8 @@ class Tape {
 		return self.record(self.node(TAPE_EMBEDDING, [table, tokenIds]), result);
 	}
 
-	/* softmax(q k^T / sqrt(width)) v over [.., length, width] operands,
-	 * heads on axis 1, with the tiled kernels. */
+	/// softmax(q k^T / sqrt(width)) v over [.., length, width] operands,
+	/// heads on axis 1, with the tiled kernels.
 	public Tensor attention(Tensor query, Tensor key, Tensor value, bool causal = true) {
 		Tensor q = self.floatOf(query);
 		Tensor k = self.floatOf(key);
@@ -479,8 +549,8 @@ class Tape {
 		return self.record(node, result);
 	}
 
-	/* The mean over rows of -log softmax(logits)[target]: a rank-0 tensor.
-	 * `targetIds` holds one int per row of the last axis. */
+	/// The mean over rows of -log softmax(logits)[target]: a rank-0 tensor.
+	/// `targetIds` holds one int per row of the last axis.
 	public Tensor crossEntropy(Tensor logits, Tensor targetIds) {
 		if (targetIds.type() != TENSOR_INT || !targetIds.isContiguous() || targetIds.elementOffset() != 0) { throw "Tape.crossEntropy: the targets are an int tensor contiguous from its first element"; }
 		Tensor input = self.floatOf(logits);
@@ -495,8 +565,8 @@ class Tape {
 		return self.record(node, loss);
 	}
 
-	/* `block` applied to `input` without recording what happens inside it:
-	 * backward runs the block again and differentiates the rerun. */
+	/// `block` applied to `input` without recording what happens inside it:
+	/// backward runs the block again and differentiates the rerun.
 	public Tensor checkpoint(ICheckpointBlock block, Tensor input) {
 		bool recording = self._recording;
 		self._recording = false;
@@ -510,8 +580,8 @@ class Tape {
 
 	/* ---- backward ---- */
 
-	/* Gradients of `loss` (seeded with ones) for every tracked value, added
-	 * into each Parameter's gradient. Recorded into the current batch. */
+	/// Gradients of `loss` (seeded with ones) for every tracked value, added
+	/// into each Parameter's gradient. Recorded into the current batch.
 	public void backward(Tensor loss) {
 		if (loss.tapeId() == 0) { throw "Tape.backward: the loss was not produced by this tape"; }
 		Map<int, Tensor> gradients = {};
@@ -699,9 +769,9 @@ class Tape {
 
 	/* ---- gradients, batches and the record ---- */
 
-	/* Scales every parameter's gradient so their joint L2 norm is at most
-	 * `maximumNorm`, and returns the norm before scaling. Waits for the
-	 * tape's batch, then reads 512 words per parameter. */
+	/// Scales every parameter's gradient so their joint L2 norm is at most
+	/// `maximumNorm`, and returns the norm before scaling. Waits for the
+	/// tape's batch, then reads 512 words per parameter.
 	public float clipGradients(Vector<Parameter> parameters, float maximumNorm) {
 		self.flush();
 		double squares = 0.0;
@@ -731,19 +801,20 @@ class Tape {
 		return norm;
 	}
 
-	/* Submits the current batch and waits for it. */
+	/// Submits the current batch and waits for it.
 	public void flush(long timeoutMilliseconds = 30000) {
 		GPUCommandBatch? batch = self._batch;
 		self._batch = null;
 		if (batch != null) { batch.submitAndWait(timeoutMilliseconds); }
 	}
 
-	/* Drops the record; parameters keep their gradients. */
+	/// Drops the record; parameters keep their gradients.
 	public void reset() {
 		self._nodes.clear();
 		self._parameters.clear();
 	}
 
+	/// Releases the tape's recorded graph and its outstanding GPU work.
 	public void close() {
 		GPUCommandBatch? batch = self._batch;
 		self._batch = null;

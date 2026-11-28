@@ -1,11 +1,13 @@
+//! Texture formats, sampling capabilities and transfers between host images and GPU textures.
+
 import Library.Core.Collections.Array;
 import Library.GPU.Driver;
 import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
 import Library.Media.Image;
 
-/* Texel formats. The first seven keep their historical order, so existing
- * switches and stored values stay valid. */
+/// Texel formats. The first seven keep their historical order, so existing
+/// switches and stored values stay valid.
 enum GPUTextureFormat {
 	GPU_FORMAT_RGBA8_UNORM,
 	GPU_FORMAT_BGRA8_UNORM,
@@ -27,16 +29,27 @@ enum GPUTextureFormat {
 	GPU_FORMAT_DEPTH32_FLOAT_STENCIL8
 };
 
-/* What a texture may be used for, summed. Every texture is also a copy
- * destination, so the upload methods always work. */
+/// What a texture may be used for, summed. Every texture is also a copy
+/// destination, so the upload methods always work.
 const int GPU_TEXTURE_USE_SAMPLED = 1;
+/// Allows a shader to bind the texture for storage accesses.
 const int GPU_TEXTURE_USE_STORAGE = 2;
+/// Allows the texture to serve as a render attachment.
 const int GPU_TEXTURE_USE_RENDER_TARGET = 4;
+/// Allows a command batch to copy texels from this texture.
 const int GPU_TEXTURE_USE_COPY_SOURCE = 8;
 
+/// Converts between public and native texel formats and handles byte and floating-point encodings.
+///
+/// @example Measure an RGBA8 texel
+/// ```btrc
+/// import Library.GPU.GPUTexture;
+///
+/// if (GPUTextureFormats.bytesPerPixel(GPU_FORMAT_RGBA8_UNORM) != 4) { return 1; }
+/// ```
 class GPUTextureFormats {
-	/* The driver's format: GPUTextureFormat keeps its historical order, so it
-	 * converts by name. */
+	/// The driver's format: GPUTextureFormat keeps its historical order, so it
+	/// converts by name.
 	class uint32_t driverFormat(GPUTextureFormat format) {
 		switch (format) {
 			case GPU_FORMAT_RGBA8_UNORM: return (uint32_t)BTRC_GPU_FORMAT_RGBA8_UNORM;
@@ -60,7 +73,7 @@ class GPUTextureFormats {
 		}
 	}
 
-	/* The inverse of driverFormat; throws on a format Library.GPU does not name. */
+	/// The inverse of driverFormat; throws on a format Library.GPU does not name.
 	class GPUTextureFormat fromDriverFormat(uint32_t format) {
 		for (int index = 0; index <= (int)GPU_FORMAT_DEPTH32_FLOAT_STENCIL8; index++) {
 			var candidate = (GPUTextureFormat)index;
@@ -69,12 +82,13 @@ class GPUTextureFormats {
 		throw f"GPU driver format {format} has no GPUTextureFormat";
 	}
 
+	/// Returns the packed byte size of one texel.
 	class int bytesPerPixel(GPUTextureFormat format) { return (int)btrc_gpu_format_texel_size(GPUTextureFormats.driverFormat(format)); }
 
-	/* Whether a sampler may filter the format linearly everywhere. */
+	/// Whether a sampler may filter the format linearly everywhere.
 	class bool isFilterable(GPUTextureFormat format) { return format != GPU_FORMAT_R16_UINT && format != GPU_FORMAT_RGBA32_FLOAT && format != GPU_FORMAT_R32_UINT && format != GPU_FORMAT_R32_SINT && format != GPU_FORMAT_R32_FLOAT && format != GPU_FORMAT_RG32_FLOAT && format != GPU_FORMAT_DEPTH32_FLOAT && format != GPU_FORMAT_DEPTH32_FLOAT_STENCIL8; }
 
-	/* Floats per texel of a float format; zero for the others. */
+	/// Floats per texel of a float format; zero for the others.
 	class int floatComponents(GPUTextureFormat format) {
 		if (format == GPU_FORMAT_R16_FLOAT || format == GPU_FORMAT_R32_FLOAT) { return 1; }
 		if (format == GPU_FORMAT_RG16_FLOAT || format == GPU_FORMAT_RG32_FLOAT) { return 2; }
@@ -82,14 +96,16 @@ class GPUTextureFormats {
 		return 0;
 	}
 
+	/// Reports whether this texel format stores half-precision components.
 	class bool isHalf(GPUTextureFormat format) { return format == GPU_FORMAT_R16_FLOAT || format == GPU_FORMAT_RG16_FLOAT || format == GPU_FORMAT_RGBA16_FLOAT; }
 
-	/* The four-byte RGBA layouts an Image converts to and from. */
+	/// The four-byte RGBA layouts an Image converts to and from.
 	class bool isEightBitColor(GPUTextureFormat format) { return format == GPU_FORMAT_RGBA8_UNORM || format == GPU_FORMAT_RGBA8_UNORM_SRGB || format == GPU_FORMAT_BGRA8_UNORM || format == GPU_FORMAT_BGRA8_UNORM_SRGB; }
 
+	/// Reports whether the blue channel precedes red in the stored bytes.
 	class bool isBGRA(GPUTextureFormat format) { return format == GPU_FORMAT_BGRA8_UNORM || format == GPU_FORMAT_BGRA8_UNORM_SRGB; }
 
-	/* IEEE-754 binary32 to binary16, rounding to nearest even. */
+	/// IEEE-754 binary32 to binary16, rounding to nearest even.
 	class unsigned short floatToHalf(float value) {
 		uint32_t bits = 0u;
 		memcpy(&bits, &value, sizeof(uint32_t));
@@ -118,7 +134,7 @@ class GPUTextureFormats {
 		return (unsigned short)result;
 	}
 
-	/* IEEE-754 binary16 to binary32, exactly. */
+	/// IEEE-754 binary16 to binary32, exactly.
 	class float halfToFloat(unsigned short halfBits) {
 		uint32_t half = (uint32_t)halfBits;
 		uint32_t sign = (half & 0x8000u) << 16u;
@@ -148,26 +164,35 @@ class GPUTextureFormats {
 	}
 }
 
-/* One driver texture, its default sampler and every host transfer, shared by
- * GPUTexture2D, GPUTexture2DArray and GPUTexture3D. Internal to Library.GPU.
- * A transfer covers whole 2D slices: `layer` is an array layer or, for a 3D
- * texture, the first slice of `layers` consecutive ones. */
+/// One driver texture, its default sampler and every host transfer, shared by
+/// GPUTexture2D, GPUTexture2DArray and GPUTexture3D. Internal to Library.GPU.
+/// A transfer covers whole 2D slices: `layer` is an array layer or, for a 3D
+/// texture, the first slice of `layers` consecutive ones.
 class GPUTextureStorage {
 	private GPUDevice _device;
 	private BtrcGpuTexture* _texture = null;
 	private BtrcGpuSampler* _sampler = null;
 	private bool _borrowed = false;
+	/// Native texture dimension used in the driver descriptor.
 	public uint32_t dimension = 0u;
+	/// Texel format shared by every slice.
 	public GPUTextureFormat format = GPU_FORMAT_RGBA8_UNORM;
+	/// Width of the base image in texels.
 	public int width = 0;
+	/// Height of the base image in texels.
 	public int height = 0;
+	/// Depth for a volume or layer count for an array.
 	public int depthOrLayers = 1;
+	/// Total number of mip levels.
 	public int mipLevels = 1;
+	/// Number of samples per texel.
 	public int sampleCount = 1;
+	/// Bit mask of permitted shader, render and copy operations.
 	public int usage = 0;
 
 	private GPUTextureStorage(GPUDevice device) { self._device = device; }
 
+	/// Allocates native texture storage using the given extents, format, mip levels, sample count and usage.
 	class GPUTextureStorage create(GPUDevice device, uint32_t dimension, int width, int height, int depthOrLayers, GPUTextureFormat format, int usage, bool linearFilter, int mipLevels, int sampleCount) {
 		if (width <= 0 || height <= 0 || depthOrLayers <= 0) { throw f"GPU texture of {width} x {height} x {depthOrLayers} texels has an empty edge"; }
 		if (usage <= 0 || usage > 15) { throw "GPU texture usage must combine the GPU_TEXTURE_USE constants"; }
@@ -208,8 +233,8 @@ class GPUTextureStorage {
 		return storage;
 	}
 
-	/* A texture someone else owns, such as a surface's frame: never destroyed
-	 * here, and without a default sampler. */
+	/// A texture someone else owns, such as a surface's frame: never destroyed
+	/// here, and without a default sampler.
 	class GPUTextureStorage borrow(GPUDevice device, BtrcGpuTexture* texture) {
 		if (texture == null) { throw "GPU texture to borrow is missing"; }
 		var storage = GPUTextureStorage(device);
@@ -235,20 +260,26 @@ class GPUTextureStorage {
 		self.usage = (int)(descriptor.usage & 15u);
 	}
 
+	/// Reports whether the resource still has its native handle.
 	public bool isOpen() { return self._texture != null; }
 
+	/// Throws if the native texture has been released.
 	public void requireOpen() { if (self._texture == null) { throw "GPU texture is closed"; } }
 
+	/// Returns the GPU device that owns this resource.
 	public GPUDevice device() { self.requireOpen(); return self._device; }
 
+	/// Borrows the native texture handle while the resource is open.
 	public BtrcGpuTexture* driverTexture() { self.requireOpen(); return self._texture; }
 
+	/// Borrows the native sampler associated with this resource.
 	public BtrcGpuSampler* driverSampler() {
 		self.requireOpen();
 		if (self._sampler == null) { throw "GPU texture borrowed from a surface has no sampler of its own"; }
 		return self._sampler;
 	}
 
+	/// Validates the slice interval against the layer count or volume depth.
 	public void requireSlices(int layer, int layers) {
 		if (layer < 0 || layers <= 0 || layer > self.depthOrLayers - layers) { throw f"GPU texture slices [{layer}, {layer + layers}) lie outside its {self.depthOrLayers}"; }
 	}
@@ -258,9 +289,9 @@ class GPUTextureStorage {
 		if (self.format == GPU_FORMAT_DEPTH32_FLOAT_STENCIL8) { throw "A combined depth and stencil GPU texture cannot be copied to or from host memory"; }
 	}
 
-	/* Copies `height` rows of `rowBytes` bytes, `sourceBytesPerRow` apart, per
-	 * slice into the region, one block per row. `source` covers
-	 * (slices - 1) * sourceBytesPerSlice plus the rows of one slice. */
+	/// Copies `height` rows of `rowBytes` bytes, `sourceBytesPerRow` apart, per
+	/// slice into the region, one block per row. `source` covers
+	/// (slices - 1) * sourceBytesPerSlice plus the rows of one slice.
 	public void uploadRows(unsigned char* source, int x, int y, int layer, int width, int height, int slices, unsigned long long sourceBytesPerRow, unsigned long long sourceBytesPerSlice) {
 		self.requireOpen();
 		self.requireCopyable();
@@ -278,8 +309,8 @@ class GPUTextureStorage {
 		staging.submitToTexture(GPUDriver.region(self._texture, x, y, layer, width, height, slices), (unsigned int)rowBytes, (unsigned int)height);
 	}
 
-	/* Copies whole slices back into a READBACK staging buffer of tightly
-	 * packed rows and returns it, filled. Blocks. */
+	/// Copies whole slices back into a READBACK staging buffer of tightly
+	/// packed rows and returns it, filled. Blocks.
 	public GPUStagingBuffer readSlices(int layer, int slices, long timeoutMilliseconds) {
 		self.requireOpen();
 		self.requireCopyable();
@@ -296,10 +327,11 @@ class GPUTextureStorage {
 		return staging;
 	}
 
+	/// Calculates the byte count for one tightly packed texture slice.
 	public unsigned long long sliceBytes() { return (unsigned long long)self.width * (unsigned long long)self.height * (unsigned long long)GPUTextureFormats.bytesPerPixel(self.format); }
 
-	/* uploadBytes and uploadRegionBytes: Array bytes, rows `bytesPerRow`
-	 * apart. */
+	/// uploadBytes and uploadRegionBytes: Array bytes, rows `bytesPerRow`
+	/// apart.
 	public void uploadArrayBytes(Array<unsigned char> data, int x, int y, int layer, int width, int height, int slices, int bytesPerRow) {
 		int rowBytes = width * GPUTextureFormats.bytesPerPixel(self.format);
 		if (bytesPerRow < rowBytes) { throw f"GPU texture upload rows of {bytesPerRow} bytes are shorter than the {rowBytes} bytes of {width} texels"; }
@@ -317,7 +349,7 @@ class GPUTextureStorage {
 		}
 	}
 
-	/* An RGBA Image into a region of an eight-bit color texture. */
+	/// An RGBA Image into a region of an eight-bit color texture.
 	public void uploadImageRows(Image image, int x, int y, int layer) {
 		if (!GPUTextureFormats.isEightBitColor(self.format)) { throw "Uploading an Image needs an RGBA8 or BGRA8 GPU texture"; }
 		if (image == null || image.data == null || !Image.validDimensions(image.width, image.height)) { throw "GPU texture upload needs a valid RGBA image"; }
@@ -343,8 +375,8 @@ class GPUTextureStorage {
 		}
 	}
 
-	/* Floats, `components` per texel, into whole slices of a float texture;
-	 * half formats are converted with round-to-nearest-even. */
+	/// Floats, `components` per texel, into whole slices of a float texture;
+	/// half formats are converted with round-to-nearest-even.
 	public void uploadFloatSlices(Array<float> data, int layer, int slices) {
 		int components = GPUTextureFormats.floatComponents(self.format);
 		if (components == 0) { throw "uploadFloats needs a float GPU texture format"; }
@@ -368,6 +400,7 @@ class GPUTextureStorage {
 		}
 	}
 
+	/// Copies packed texel bytes for the requested slices into a host array.
 	public Array<unsigned char> readbackByteSlices(int layer, int slices, long timeoutMilliseconds) {
 		unsigned long long total = self.sliceBytes() * (unsigned long long)slices;
 		if (total > 2147483647ULL) { throw "GPU texture readback exceeds the size of an Array"; }
@@ -382,6 +415,7 @@ class GPUTextureStorage {
 		}
 	}
 
+	/// Reads texels and decodes their components into single-precision host values.
 	public Array<float> readbackFloatSlices(int layer, int slices, long timeoutMilliseconds) {
 		int components = GPUTextureFormats.floatComponents(self.format);
 		if (components == 0) { throw "readbackFloats needs a float GPU texture format"; }
@@ -403,6 +437,7 @@ class GPUTextureStorage {
 		}
 	}
 
+	/// Reads an 8-bit color slice into a host image, accounting for the stored channel order.
 	public Image readbackImageSlice(int layer, long timeoutMilliseconds) {
 		if (!GPUTextureFormats.isEightBitColor(self.format)) { throw "readbackImage needs an RGBA8 or BGRA8 GPU texture"; }
 		Image? allocated = Image.tryCreate(self.width, self.height);
@@ -429,13 +464,14 @@ class GPUTextureStorage {
 		return image;
 	}
 
+	/// Records generation of the remaining mip levels in the supplied command batch.
 	public void generateMipmaps(GPUCommandBatch batch) {
 		self.requireOpen();
 		BtrcGpuError error = GPUDriver.noError();
 		if (!btrc_gpu_batch_generate_mipmaps(batch.driverBatch(), self._texture, &error)) { throw GPUDriver.describe(error); }
 	}
 
-	/* Idempotent; safe while submitted work still uses the texture. */
+	/// Idempotent; safe while submitted work still uses the texture.
 	public void close() {
 		if (self._texture == null) { return; }
 		if (self._sampler != null) { btrc_gpu_sampler_destroy(self._sampler); }
@@ -448,15 +484,27 @@ class GPUTextureStorage {
 	public void __del__() { self.close(); }
 }
 
-/* A 2D texture, optionally with mip levels or multisampled. */
+/// A 2D texture, optionally with mip levels or multisampled.
+///
+/// @example Allocate texture storage
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUTexture;
+///
+/// var device = GPUDevice.openForCompute();
+/// var image = GPUTexture2D.create(device, 2, 4, GPU_FORMAT_RGBA8_UNORM);
+/// if (image.width() != 2 || image.height() != 4) { return 1; }
+/// image.close();
+/// ```
 class GPUTexture2D {
 	private GPUTextureStorage _storage;
 
 	private GPUTexture2D(GPUTextureStorage storage) { self._storage = storage; }
 
+	/// Allocates a two-dimensional texture with the requested usage, sampling and mipmap configuration.
 	class GPUTexture2D create(GPUDevice device, int width, int height, GPUTextureFormat format, int usage = GPU_TEXTURE_USE_SAMPLED, bool linearFilter = true, int mipLevels = 1, int sampleCount = 1) { return GPUTexture2D(GPUTextureStorage.create(device, (uint32_t)BTRC_GPU_TEXTURE_2D, width, height, 1, format, usage, linearFilter, mipLevels, sampleCount)); }
 
-	/* An RGBA8 texture holding the image's pixels. */
+	/// An RGBA8 texture holding the image's pixels.
 	class GPUTexture2D fromImage(GPUDevice device, Image image, bool linearFilter = true) {
 		if (image == null || image.data == null || !Image.validDimensions(image.width, image.height)) { throw "GPU texture needs a valid RGBA image"; }
 		var texture = GPUTexture2D.create(device, image.width, image.height, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED, linearFilter);
@@ -464,199 +512,274 @@ class GPUTexture2D {
 		return texture;
 	}
 
-	/* For GPUSurfaceRenderer: a surface frame or another texture the caller
-	 * owns. Closing it releases nothing. */
+	/// For GPUSurfaceRenderer: a surface frame or another texture the caller
+	/// owns. Closing it releases nothing.
 	class GPUTexture2D driverBorrow(GPUDevice device, BtrcGpuTexture* texture) { return GPUTexture2D(GPUTextureStorage.borrow(device, texture)); }
 
+	/// Returns the GPU device that owns this resource.
 	public GPUDevice device() { return self._storage.device(); }
 
+	/// Reports whether the resource still has its native handle.
 	public bool isOpen() { return self._storage.isOpen(); }
 
+	/// Returns the horizontal extent in pixels.
 	public int width() { self._storage.requireOpen(); return self._storage.width; }
 
+	/// Returns the vertical extent in pixels.
 	public int height() { self._storage.requireOpen(); return self._storage.height; }
 
+	/// Returns the number of mipmap levels allocated.
 	public int mipLevels() { self._storage.requireOpen(); return self._storage.mipLevels; }
 
+	/// Returns the number of samples stored per pixel.
 	public int sampleCount() { self._storage.requireOpen(); return self._storage.sampleCount; }
 
+	/// Returns the storage format used to interpret each texel.
 	public GPUTextureFormat format() { self._storage.requireOpen(); return self._storage.format; }
 
-	/* For Library.GPU: the usage the texture was created with. */
+	/// For Library.GPU: the usage the texture was created with.
 	public int driverUsage() { self._storage.requireOpen(); return self._storage.usage; }
 
-	/* `bytesPerRow` apart, the whole texture. */
+	/// `bytesPerRow` apart, the whole texture.
 	public void uploadBytes(Array<unsigned char> data, int bytesPerRow) {
 		self._storage.requireOpen();
 		self._storage.uploadArrayBytes(data, 0, 0, 0, self._storage.width, self._storage.height, 1, bytesPerRow);
 	}
 
+	/// Copies host rows into a rectangular destination region. Coordinates are measured in texels.
 	public void uploadRegionBytes(Array<unsigned char> data, int dstX, int dstY, int width, int height, int srcBytesPerRow) {
 		self._storage.requireOpen();
 		self._storage.uploadArrayBytes(data, dstX, dstY, 0, width, height, 1, srcBytesPerRow);
 	}
 
-	/* The image must have the texture's size. */
+	/// The image must have the texture's size.
 	public void uploadImage(Image image) {
 		self._storage.requireOpen();
 		if (image == null || image.width != self._storage.width || image.height != self._storage.height) { throw "GPU texture upload needs an image of the texture's size"; }
 		self._storage.uploadImageRows(image, 0, 0, 0);
 	}
 
+	/// Copies an image into a texture at the specified destination origin.
 	public void uploadImageRegion(Image image, int dstX, int dstY) {
 		self._storage.requireOpen();
 		self._storage.uploadImageRows(image, dstX, dstY, 0);
 	}
 
+	/// Converts floating-point component data to the texture format and uploads it.
 	public void uploadFloats(Array<float> data) {
 		self._storage.requireOpen();
 		self._storage.uploadFloatSlices(data, 0, 1);
 	}
 
-	/* Fills every level below the first from it, recorded into the batch. */
+	/// Fills every level below the first from it, recorded into the batch.
 	public void generateMipmaps(GPUCommandBatch batch) { self._storage.generateMipmaps(batch); }
 
-	/* Tightly packed rows. Needs GPU_TEXTURE_USE_COPY_SOURCE. */
+	/// Tightly packed rows. Needs GPU_TEXTURE_USE_COPY_SOURCE.
 	public Array<unsigned char> readbackBytes(long timeoutMilliseconds = 30000) { return self._storage.readbackByteSlices(0, 1, timeoutMilliseconds); }
 
+	/// Reads texels into a new array of single-precision components.
 	public Array<float> readbackFloats(long timeoutMilliseconds = 30000) { return self._storage.readbackFloatSlices(0, 1, timeoutMilliseconds); }
 
+	/// Copies an 8-bit color slice to a new host image.
 	public Image readbackImage(long timeoutMilliseconds = 30000) { return self._storage.readbackImageSlice(0, timeoutMilliseconds); }
 
+	/// Borrows the native texture handle while the resource is open.
 	public BtrcGpuTexture* driverTexture() { return self._storage.driverTexture(); }
 
-	/* The default sampler: clamped, linear or nearest as created. */
+	/// The default sampler: clamped, linear or nearest as created.
 	public BtrcGpuSampler* driverSampler() { return self._storage.driverSampler(); }
 
+	/// Releases this resource and its device reference. Callers must finish using borrowed handles first.
 	public void close() { self._storage.close(); }
 
 	public void __del__() { self.close(); }
 }
 
-/* A 2D texture with `layers` array layers. Every upload and readback names
- * its layer. */
+/// A 2D texture with `layers` array layers. Every upload and readback names
+/// its layer.
+///
+/// @example Allocate texture storage
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUTexture;
+///
+/// var device = GPUDevice.openForCompute();
+/// var image = GPUTexture2DArray.create(device, 2, 4, 3, GPU_FORMAT_RGBA8_UNORM);
+/// if (image.layers() != 3) { return 1; }
+/// image.close();
+/// ```
 class GPUTexture2DArray {
 	private GPUTextureStorage _storage;
 
 	private GPUTexture2DArray(GPUTextureStorage storage) { self._storage = storage; }
 
+	/// Allocates a single-mip array of equally sized two-dimensional textures.
 	class GPUTexture2DArray create(GPUDevice device, int width, int height, int layers, GPUTextureFormat format, int usage = GPU_TEXTURE_USE_SAMPLED, bool linearFilter = true) { return GPUTexture2DArray(GPUTextureStorage.create(device, (uint32_t)BTRC_GPU_TEXTURE_2D_ARRAY, width, height, layers, format, usage, linearFilter, 1, 1)); }
 
+	/// Returns the GPU device that owns this resource.
 	public GPUDevice device() { return self._storage.device(); }
 
+	/// Reports whether the resource still has its native handle.
 	public bool isOpen() { return self._storage.isOpen(); }
 
+	/// Returns the horizontal extent in pixels.
 	public int width() { self._storage.requireOpen(); return self._storage.width; }
 
+	/// Returns the vertical extent in pixels.
 	public int height() { self._storage.requireOpen(); return self._storage.height; }
 
+	/// Returns the number of independently addressable two-dimensional array layers.
 	public int layers() { self._storage.requireOpen(); return self._storage.depthOrLayers; }
 
+	/// Returns the number of mipmap levels allocated.
 	public int mipLevels() { self._storage.requireOpen(); return self._storage.mipLevels; }
 
+	/// Returns the number of samples stored per pixel.
 	public int sampleCount() { self._storage.requireOpen(); return self._storage.sampleCount; }
 
+	/// Returns the storage format used to interpret each texel.
 	public GPUTextureFormat format() { self._storage.requireOpen(); return self._storage.format; }
 
+	/// Returns the usage flags passed to the native texture allocation.
 	public int driverUsage() { self._storage.requireOpen(); return self._storage.usage; }
 
+	/// Copies packed host rows into the base mip level using the supplied source row stride.
 	public void uploadBytes(Array<unsigned char> data, int bytesPerRow, int layer = 0) {
 		self._storage.requireOpen();
 		self._storage.uploadArrayBytes(data, 0, 0, layer, self._storage.width, self._storage.height, 1, bytesPerRow);
 	}
 
+	/// Copies host rows into a rectangular destination region. Coordinates are measured in texels.
 	public void uploadRegionBytes(Array<unsigned char> data, int dstX, int dstY, int width, int height, int srcBytesPerRow, int layer = 0) {
 		self._storage.requireOpen();
 		self._storage.uploadArrayBytes(data, dstX, dstY, layer, width, height, 1, srcBytesPerRow);
 	}
 
+	/// Converts and uploads one host image to the chosen slice.
 	public void uploadImage(Image image, int layer = 0) {
 		self._storage.requireOpen();
 		if (image == null || image.width != self._storage.width || image.height != self._storage.height) { throw "GPU texture upload needs an image of the texture's size"; }
 		self._storage.uploadImageRows(image, 0, 0, layer);
 	}
 
+	/// Copies an image into a texture at the specified destination origin.
 	public void uploadImageRegion(Image image, int dstX, int dstY, int layer = 0) {
 		self._storage.requireOpen();
 		self._storage.uploadImageRows(image, dstX, dstY, layer);
 	}
 
+	/// Converts floating-point component data to the texture format and uploads it.
 	public void uploadFloats(Array<float> data, int layer = 0) {
 		self._storage.requireOpen();
 		self._storage.uploadFloatSlices(data, layer, 1);
 	}
 
+	/// Records generation of the remaining mip levels in the supplied command batch.
 	public void generateMipmaps(GPUCommandBatch batch) { self._storage.generateMipmaps(batch); }
 
+	/// Copies packed texel bytes to a new host array, waiting up to the specified timeout.
 	public Array<unsigned char> readbackBytes(long timeoutMilliseconds = 30000, int layer = 0) { return self._storage.readbackByteSlices(layer, 1, timeoutMilliseconds); }
 
+	/// Reads texels into a new array of single-precision components.
 	public Array<float> readbackFloats(long timeoutMilliseconds = 30000, int layer = 0) { return self._storage.readbackFloatSlices(layer, 1, timeoutMilliseconds); }
 
+	/// Copies an 8-bit color slice to a new host image.
 	public Image readbackImage(long timeoutMilliseconds = 30000, int layer = 0) { return self._storage.readbackImageSlice(layer, timeoutMilliseconds); }
 
+	/// Borrows the native texture handle while the resource is open.
 	public BtrcGpuTexture* driverTexture() { return self._storage.driverTexture(); }
 
+	/// Borrows the native sampler associated with this resource.
 	public BtrcGpuSampler* driverSampler() { return self._storage.driverSampler(); }
 
+	/// Releases this resource and its device reference. Callers must finish using borrowed handles first.
 	public void close() { self._storage.close(); }
 
 	public void __del__() { self.close(); }
 }
 
-/* A volume of `depth` slices. Uploads and readbacks cover the whole volume,
- * slice-major. */
+/// A volume of `depth` slices. Uploads and readbacks cover the whole volume,
+/// slice-major.
+///
+/// @example Allocate texture storage
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUTexture;
+///
+/// var device = GPUDevice.openForCompute();
+/// var image = GPUTexture3D.create(device, 2, 4, 3, GPU_FORMAT_RGBA8_UNORM);
+/// if (image.depth() != 3) { return 1; }
+/// image.close();
+/// ```
 class GPUTexture3D {
 	private GPUTextureStorage _storage;
 
 	private GPUTexture3D(GPUTextureStorage storage) { self._storage = storage; }
 
+	/// Allocates a single-mip volume texture with the given width, height and depth.
 	class GPUTexture3D create(GPUDevice device, int width, int height, int depth, GPUTextureFormat format, int usage = GPU_TEXTURE_USE_SAMPLED, bool linearFilter = true) { return GPUTexture3D(GPUTextureStorage.create(device, (uint32_t)BTRC_GPU_TEXTURE_3D, width, height, depth, format, usage, linearFilter, 1, 1)); }
 
+	/// Returns the GPU device that owns this resource.
 	public GPUDevice device() { return self._storage.device(); }
 
+	/// Reports whether the resource still has its native handle.
 	public bool isOpen() { return self._storage.isOpen(); }
 
+	/// Returns the horizontal extent in pixels.
 	public int width() { self._storage.requireOpen(); return self._storage.width; }
 
+	/// Returns the vertical extent in pixels.
 	public int height() { self._storage.requireOpen(); return self._storage.height; }
 
+	/// Returns the number of texels along the volume's third dimension.
 	public int depth() { self._storage.requireOpen(); return self._storage.depthOrLayers; }
 
+	/// Returns the number of mipmap levels allocated.
 	public int mipLevels() { self._storage.requireOpen(); return self._storage.mipLevels; }
 
+	/// Returns the number of samples stored per pixel.
 	public int sampleCount() { self._storage.requireOpen(); return self._storage.sampleCount; }
 
+	/// Returns the storage format used to interpret each texel.
 	public GPUTextureFormat format() { self._storage.requireOpen(); return self._storage.format; }
 
+	/// Returns the usage flags passed to the native texture allocation.
 	public int driverUsage() { self._storage.requireOpen(); return self._storage.usage; }
 
-	/* `bytesPerRow` apart; slice after slice. */
+	/// `bytesPerRow` apart; slice after slice.
 	public void uploadBytes(Array<unsigned char> data, int bytesPerRow) {
 		self._storage.requireOpen();
 		self._storage.uploadArrayBytes(data, 0, 0, 0, self._storage.width, self._storage.height, self._storage.depthOrLayers, bytesPerRow);
 	}
 
+	/// Converts floating-point component data to the texture format and uploads it.
 	public void uploadFloats(Array<float> data) {
 		self._storage.requireOpen();
 		self._storage.uploadFloatSlices(data, 0, self._storage.depthOrLayers);
 	}
 
+	/// Records generation of the remaining mip levels in the supplied command batch.
 	public void generateMipmaps(GPUCommandBatch batch) { self._storage.generateMipmaps(batch); }
 
+	/// Copies packed texel bytes to a new host array, waiting up to the specified timeout.
 	public Array<unsigned char> readbackBytes(long timeoutMilliseconds = 30000) {
 		self._storage.requireOpen();
 		return self._storage.readbackByteSlices(0, self._storage.depthOrLayers, timeoutMilliseconds);
 	}
 
+	/// Reads texels into a new array of single-precision components.
 	public Array<float> readbackFloats(long timeoutMilliseconds = 30000) {
 		self._storage.requireOpen();
 		return self._storage.readbackFloatSlices(0, self._storage.depthOrLayers, timeoutMilliseconds);
 	}
 
+	/// Borrows the native texture handle while the resource is open.
 	public BtrcGpuTexture* driverTexture() { return self._storage.driverTexture(); }
 
+	/// Borrows the native sampler associated with this resource.
 	public BtrcGpuSampler* driverSampler() { return self._storage.driverSampler(); }
 
+	/// Releases this resource and its device reference. Callers must finish using borrowed handles first.
 	public void close() { self._storage.close(); }
 
 	public void __del__() { self.close(); }

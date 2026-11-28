@@ -1,3 +1,5 @@
+//! Batched row-major matrix products recorded into a GPU command batch. BlasMatrix describes a view into an existing allocation.
+
 /* Matrix multiplication on the GPU (docs/design/gpu-native.md 6.3).
  *
  * c = alpha * op(a) * op(b) + beta * c, recorded into a batch like any other
@@ -18,19 +20,27 @@ import Library.GPU.GPUBuffer;
 import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
 
+/// Element representation used by the matrix multiply. Each buffer must have the matching element size.
 enum BlasType { BLAS_FLOAT, BLAS_FLOAT16, BLAS_BFLOAT16 };
 
-/* One operand: rows x columns, row-major, starting at elementOffset, with
- * rowStride elements between rows (0 means columns). `transpose` makes the
- * operand of the product the matrix's transpose. */
+/// One operand: rows x columns, row-major, starting at elementOffset, with
+/// rowStride elements between rows (0 means columns). `transpose` makes the
+/// operand of the product the matrix's transpose.
 class BlasMatrix {
+	/// Buffer containing the matrix elements. The view keeps a reference to it.
 	public IGPUBuffer buffer;
+	/// Number of stored rows before transposition.
 	public int rows;
+	/// Number of stored columns before transposition.
 	public int columns;
+	/// Index of the first matrix element in the backing buffer.
 	public long elementOffset;
+	/// Distance between consecutive stored rows in elements. Zero uses the stored column count.
 	public int rowStride;
+	/// Whether GEMM reads the stored matrix with its axes exchanged.
 	public bool transpose;
 
+	/// Describes a row-major view into a buffer. Creating the view does not copy its data.
 	public BlasMatrix(IGPUBuffer buffer, int rows, int columns, long elementOffset = 0, int rowStride = 0, bool transpose = false) {
 		self.buffer = buffer;
 		self.rows = rows;
@@ -40,20 +50,22 @@ class BlasMatrix {
 		self.transpose = transpose;
 	}
 
+	/// Returns the row stride in elements, or the column count for packed rows.
 	public int leadingDimension() { return self.rowStride != 0 ? self.rowStride : self.columns; }
 
-	/* The extents of op(matrix). */
+	/// The extents of op(matrix).
 	public int productRows() { return self.transpose ? self.columns : self.rows; }
 
+	/// Returns the column count after applying the transpose flag.
 	public int productColumns() { return self.transpose ? self.rows : self.columns; }
 }
 
 /* ---- the portable kernel ---- */
 
-/* c = alpha op(a) op(b) + beta c over the batches. Element (i, k) of op(a)
- * is a[aOffset + batch aBatchStride + i aRowStride + k aColumnStride], so a
- * transpose is a swap of the two strides; likewise b. c is row-major with
- * cRowStride. With beta 0 the old c is not read. */
+/// c = alpha op(a) op(b) + beta c over the batches. Element (i, k) of op(a)
+/// is a[aOffset + batch aBatchStride + i aRowStride + k aColumnStride], so a
+/// transpose is a swap of the two strides; likewise b. c is row-major with
+/// cRowStride. With beta 0 the old c is not read.
 struct GemmSettings {
 	int m;
 	int n;
@@ -73,10 +85,11 @@ struct GemmSettings {
 	float beta;
 };
 
-/* Dispatched as dispatchGroups(ceil(n / 8), ceil(m / 8), batches).
- * Invocation (x, y) computes c[row y, column x] of the workgroup's tile; the
- * shared tile holds 8 x 8 of op(a) and then 8 x 8 of op(b). */
-@gpu compute(workgroup = [8, 8, 1]) void gemmTiled(WorkgroupPosition position, GemmSettings settings, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> c, SharedMemory<float, 128> tile) {
+@gpu compute(workgroup = [8, 8, 1])
+/// Dispatched as dispatchGroups(ceil(n / 8), ceil(m / 8), batches).
+/// Invocation (x, y) computes c[row y, column x] of the workgroup's tile; the
+/// shared tile holds 8 x 8 of op(a) and then 8 x 8 of op(b).
+void gemmTiled(WorkgroupPosition position, GemmSettings settings, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> c, SharedMemory<float, 128> tile) {
 	int column = position.localIndex.x;
 	int row = position.localIndex.y;
 	int batch = position.groupIndex.z;
@@ -106,16 +119,34 @@ struct GemmSettings {
 	}
 }
 
+/// Encodes general matrix multiplication against a device's native or portable compute implementation.
+///
+/// @example Record a matrix product
+/// ```btrc no-run
+/// import Library.GPU.Blas;
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUCommandBatch;
+/// import Library.GPU.GPUBuffer;
+///
+/// var device = GPUDevice.openForCompute();
+/// var a = new GPUBuffer<float>(device, 6);
+/// var b = new GPUBuffer<float>(device, 6);
+/// var c = new GPUBuffer<float>(device, 4);
+/// var batch = GPUCommandBatch.begin(device);
+/// Blas.gemm(batch, BLAS_FLOAT, BlasMatrix(a, 2, 3), BlasMatrix(b, 3, 2), BlasMatrix(c, 2, 2));
+/// batch.submitAndWait();
+/// ```
 class Blas {
-	/* Whether gemm on this device's batches reaches the vendor GEMM for float. */
+	/// Whether gemm on this device's batches reaches the vendor GEMM for float.
 	class bool usesVendorKernel(GPUDevice device) { return device.supports(GPU_FEATURE_BLAS); }
 
+	/// Records C = alpha × op(A) × op(B) + beta × C for one matrix product. Submit the batch to execute it.
 	class void gemm(GPUCommandBatch batch, BlasType type, BlasMatrix a, BlasMatrix b, BlasMatrix c, float alpha = 1.0f, float beta = 0.0f) {
 		Blas.gemmBatched(batch, type, 1, a, 0, b, 0, c, 0, alpha, beta);
 	}
 
-	/* batchCount multiplications; each operand advances by its batch stride
-	 * in elements. */
+	/// batchCount multiplications; each operand advances by its batch stride
+	/// in elements.
 	class void gemmBatched(GPUCommandBatch batch, BlasType type, int batchCount, BlasMatrix a, long aBatchStride, BlasMatrix b, long bBatchStride, BlasMatrix c, long cBatchStride, float alpha = 1.0f, float beta = 0.0f) {
 		Blas.check(type, batchCount, a, b, c);
 		if (Blas.usesVendorKernel(a.buffer.device()) && Blas.vendor(batch, type, batchCount, a, aBatchStride, b, bBatchStride, c, cBatchStride, alpha, beta)) { return; }
@@ -142,6 +173,7 @@ class Blas {
 		batch.dispatchGroups(gemmTiled, (settings.n + 7) / 8, (settings.m + 7) / 8, batchCount, settings, a.buffer, b.buffer, c.buffer);
 	}
 
+	/// Rejects incompatible product dimensions, a transposed result or a buffer with the wrong element width.
 	class void check(BlasType type, int batchCount, BlasMatrix a, BlasMatrix b, BlasMatrix c) {
 		if (batchCount < 1) { throw f"Blas.gemm: batch count {batchCount} is not positive"; }
 		if (a.productColumns() != b.productRows()) { throw f"Blas.gemm: op(a) is {a.productRows()} x {a.productColumns()} and op(b) is {b.productRows()} x {b.productColumns()}"; }
@@ -151,13 +183,14 @@ class Blas {
 		if (a.buffer.elementSize() != size || b.buffer.elementSize() != size || c.buffer.elementSize() != size) { throw f"Blas.gemm: every operand must have {size}-byte elements for its type"; }
 	}
 
+	/// Converts a nonnegative element offset to a 32-bit shader index. Throws if it exceeds 2,147,483,647.
 	class int index(long value) {
 		if (value < 0 || value > 2147483647) { throw f"Blas.gemm: {value} does not fit a kernel index"; }
 		return (int)value;
 	}
 
-	/* The backend's GEMM. False when it lacks one for this type; a failure
-	 * of any other kind throws. */
+	/// The backend's GEMM. False when it lacks one for this type; a failure
+	/// of any other kind throws.
 	class bool vendor(GPUCommandBatch batch, BlasType type, int batchCount, BlasMatrix a, long aBatchStride, BlasMatrix b, long bBatchStride, BlasMatrix c, long cBatchStride, float alpha, float beta) {
 		long size = type == BLAS_FLOAT ? 4 : 2;
 		BtrcGpuBlasGemm gemm = {0};
@@ -174,6 +207,7 @@ class Blas {
 		throw f"GPU work failed: {Strings.copy(error.message)}";
 	}
 
+	/// Builds a driver operand with byte offsets and strides calculated from the matrix view.
 	class BtrcGpuBlasOperand operand(BlasMatrix matrix, long batchStride, long elementSize) {
 		BtrcGpuBlasOperand operand = {0};
 		operand.buffer = matrix.buffer.driverBuffer();

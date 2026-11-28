@@ -1,42 +1,73 @@
+//! Typed GPU allocations, staged host transfers and file-backed buffer views. Offsets on typed operations count elements. Byte-oriented operations take byte offsets.
+
 import Library.Core.Bytes;
 import Library.Core.Collections.Array;
 import Library.GPU.Driver;
 import Library.GPU.GPUDevice;
 
-/* Where a buffer's bytes live.
- *
- *   GPU_BUFFER_DEVICE    GPU memory only. Host data moves through copies.
- *   GPU_BUFFER_SHARED    One allocation both sides address where memory is
- *                        unified (Apple silicon); elsewhere the backend keeps
- *                        the two sides in step at batch boundaries.
- *   GPU_BUFFER_UPLOAD    Host-written staging for copies into DEVICE buffers.
- *   GPU_BUFFER_READBACK  The destination of copies the host reads afterwards. */
+/// Where a buffer's bytes live.
+///
+/// GPU_BUFFER_DEVICE    GPU memory only. Host data moves through copies.
+/// GPU_BUFFER_SHARED    One allocation both sides address where memory is
+/// unified (Apple silicon); elsewhere the backend keeps
+/// the two sides in step at batch boundaries.
+/// GPU_BUFFER_UPLOAD    Host-written staging for copies into DEVICE buffers.
+/// GPU_BUFFER_READBACK  The destination of copies the host reads afterwards.
 enum GPUBufferStorage { GPU_BUFFER_DEVICE, GPU_BUFFER_SHARED, GPU_BUFFER_UPLOAD, GPU_BUFFER_READBACK };
 
+/// Allows compute shaders to bind the buffer as storage.
 const int GPU_BUFFER_USE_STORAGE = 1;
+/// Allows a render pass to use the buffer for vertex input.
 const int GPU_BUFFER_USE_VERTEX = 2;
+/// Allows a render pass to read index values from the buffer.
 const int GPU_BUFFER_USE_INDEX = 4;
+/// Allows draw or dispatch dimensions to be read from the buffer.
 const int GPU_BUFFER_USE_INDIRECT = 8;
 
-/* A buffer with its element type erased. A typed GPU call accepts one for a
- * ReadBuffer<T> or ReadWriteBuffer<T> parameter and checks the element size
- * when it runs. */
+/// A buffer with its element type erased. A typed GPU call accepts one for a
+/// ReadBuffer<T> or ReadWriteBuffer<T> parameter and checks the element size
+/// when it runs.
+///
+/// @example Inspect an erased buffer
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUBuffer;
+///
+/// var device = GPUDevice.openForCompute();
+/// IGPUBuffer storage = new GPUBuffer<int>(device, 4);
+/// if (storage.elementCount() != 4 || storage.elementSize() != 4) { return 1; }
+/// ```
 interface IGPUBuffer {
+	/// Returns the GPU device that owns this resource.
 	GPUDevice device();
+	/// Reports whether the resource still has its native handle.
 	bool isOpen();
+	/// Returns the size of the accessible buffer range in bytes.
 	unsigned long long byteCount();
+	/// Returns the storage width of one buffer element in bytes.
 	int elementSize();
+	/// Returns the number of addressable elements in this buffer.
 	int elementCount();
+	/// Returns the memory placement used by this buffer.
 	GPUBufferStorage storage();
+	/// Borrows the native buffer handle while the resource is open.
 	BtrcGpuBuffer* driverBuffer();
+	/// Closes the buffer and releases resources held by this view.
 	void close();
 }
 
-/* Range arithmetic shared by every bulk copy, so each bounds error reads the
- * same way. */
+/// Range arithmetic shared by every bulk copy, so each bounds error reads the
+/// same way.
+///
+/// @example Resolve a trailing range
+/// ```btrc
+/// import Library.GPU.GPUBuffer;
+///
+/// if (GPUBufferRanges.resolve("copy", 12, 5, -1) != 7) { return 1; }
+/// ```
 class GPUBufferRanges {
-	/* The element count a copy moves: `count`, or everything from `start` to
-	 * the end of the source when `count` is negative. */
+	/// The element count a copy moves: `count`, or everything from `start` to
+	/// the end of the source when `count` is negative.
 	class int resolve(string operation, int sourceLength, int start, int count) {
 		if (start < 0 || start > sourceLength) { throw f"GPU buffer {operation} starts at element {start} of a source of {sourceLength}"; }
 		int resolved = count < 0 ? sourceLength - start : count;
@@ -44,12 +75,14 @@ class GPUBufferRanges {
 		return resolved;
 	}
 
+	/// Checks a destination element range before copying. Throws when the range extends outside the buffer.
 	class void requireRoom(string operation, int destinationLength, int start, int count) {
 		if (start < 0 || start > destinationLength || count > destinationLength - start) {
 			throw f"GPU buffer {operation} writes elements [{start}, {(long)start + (long)count}) of a destination of {destinationLength}";
 		}
 	}
 
+	/// Resolves a byte range in a source. A negative count requests the remaining bytes.
 	class unsigned long long resolveBytes(string operation, unsigned long long sourceBytes, long start, long count) {
 		if (start < 0L || (unsigned long long)start > sourceBytes) { throw f"GPU buffer {operation} starts at byte {start} of a source of {sourceBytes}"; }
 		unsigned long long available = sourceBytes - (unsigned long long)start;
@@ -58,6 +91,7 @@ class GPUBufferRanges {
 		return (unsigned long long)count;
 	}
 
+	/// Checks a destination byte range before copying and throws when it does not fit.
 	class void requireByteRoom(string operation, unsigned long long destinationBytes, long start, unsigned long long count) {
 		if (start < 0L || (unsigned long long)start > destinationBytes || count > destinationBytes - (unsigned long long)start) {
 			throw f"GPU buffer {operation} writes {count} bytes at byte {start} of a destination of {destinationBytes}";
@@ -65,10 +99,10 @@ class GPUBufferRanges {
 	}
 }
 
-/* One host transfer into or out of a byte range of a driver buffer. It hands
- * out the host address to copy through and hides where that address comes
- * from: the buffer's own contents for SHARED, UPLOAD and READBACK storage, a
- * staging buffer and a GPU copy for DEVICE storage. */
+/// One host transfer into or out of a byte range of a driver buffer. It hands
+/// out the host address to copy through and hides where that address comes
+/// from: the buffer's own contents for SHARED, UPLOAD and READBACK storage, a
+/// staging buffer and a GPU copy for DEVICE storage.
 class GPUBufferTransfer {
 	private GPUDevice _device;
 	private BtrcGpuBuffer* _buffer = null;
@@ -103,7 +137,7 @@ class GPUBufferTransfer {
 		return (void*)(contents + (size_t)offset);
 	}
 
-	/* The destination of a host write of `byteCount` bytes at `offset`. */
+	/// The destination of a host write of `byteCount` bytes at `offset`.
 	class GPUBufferTransfer write(GPUDevice device, BtrcGpuBuffer* buffer, GPUBufferStorage storage, unsigned long long offset, unsigned long long byteCount) {
 		if (storage == GPU_BUFFER_READBACK) { throw "A GPU readback buffer is written only by GPU copies"; }
 		var transfer = GPUBufferTransfer(device, buffer, offset, byteCount);
@@ -117,9 +151,9 @@ class GPUBufferTransfer {
 		return transfer;
 	}
 
-	/* The source of a host read. Blocks until the bytes are current: until
-	 * the device is idle for host-addressable storage, or until a copy out of
-	 * DEVICE storage has completed. */
+	/// The source of a host read. Blocks until the bytes are current: until
+	/// the device is idle for host-addressable storage, or until a copy out of
+	/// DEVICE storage has completed.
 	class GPUBufferTransfer read(GPUDevice device, BtrcGpuBuffer* buffer, GPUBufferStorage storage, unsigned long long offset, unsigned long long byteCount, long timeoutMilliseconds) {
 		var transfer = GPUBufferTransfer(device, buffer, offset, byteCount);
 		if (storage != GPU_BUFFER_DEVICE) {
@@ -146,11 +180,11 @@ class GPUBufferTransfer {
 		return batch;
 	}
 
-	/* The host address of the range: `byteCount` bytes. */
+	/// The host address of the range: `byteCount` bytes.
 	public void* bytes() { return self._bytes; }
 
-	/* Completes a write: tells the backend the host changed the range, or
-	 * submits the copy out of the staging buffer. */
+	/// Completes a write: tells the backend the host changed the range, or
+	/// submits the copy out of the staging buffer.
 	public void commit() {
 		if (self._notify) {
 			btrc_gpu_buffer_did_modify(self._buffer, self._offset, self._byteCount);
@@ -165,6 +199,7 @@ class GPUBufferTransfer {
 		}
 	}
 
+	/// Releases the staging buffer and any outstanding transfer resources.
 	public void close() {
 		self._bytes = null;
 		if (self._staging == null) { return; }
@@ -175,19 +210,33 @@ class GPUBufferTransfer {
 	public void __del__() { self.close(); }
 }
 
-/* A typed GPU buffer. T is any type a ReadBuffer<T> accepts; its layout is
- * the C layout of T, so a GPUBuffer<Particle> and an Array<Particle> hold the
- * same bytes. Built with `new`: `new GPUBuffer<float>(device, count)`.
- *
- * Data moves in ranges. Bytes and file data are copied by the block; an
- * Array<T> is copied element by element through its unchecked accessor,
- * because Core's Array exposes no storage address. */
+/// A typed GPU buffer. T is any type a ReadBuffer<T> accepts; its layout is
+/// the C layout of T, so a GPUBuffer<Particle> and an Array<Particle> hold the
+/// same bytes. Built with `new`: `new GPUBuffer<float>(device, count)`.
+///
+/// Data moves in ranges. Bytes and file data are copied by the block; an
+/// Array<T> is copied element by element through its unchecked accessor,
+/// because Core's Array exposes no storage address.
+///
+/// @example Write and read an element
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUBuffer;
+///
+/// var device = GPUDevice.openForCompute();
+/// var values = new GPUBuffer<int>(device, 4);
+/// values.set(2, 17);
+/// if (values.get(2) != 17) { return 1; }
+/// values.close();
+/// device.close();
+/// ```
 class GPUBuffer<T> implements IGPUBuffer {
 	private GPUDevice _device;
 	private BtrcGpuBuffer* _buffer = null;
 	private GPUBufferStorage _storage = GPU_BUFFER_SHARED;
 	private int _length = 0;
 
+	/// Allocates space for a specified number of elements on the device with the requested storage and usage flags.
 	public GPUBuffer(GPUDevice device, int length, GPUBufferStorage storage = GPU_BUFFER_SHARED, int usage = GPU_BUFFER_USE_STORAGE) {
 		if (length <= 0) { throw "GPU buffer length must be positive"; }
 		if (usage <= 0 || usage > 15) { throw "GPU buffer usage must combine the GPU_BUFFER_USE constants"; }
@@ -211,10 +260,11 @@ class GPUBuffer<T> implements IGPUBuffer {
 
 	private unsigned long long elementBytes(int count) { return (unsigned long long)count * (unsigned long long)sizeof(T); }
 
+	/// Number of elements allocated, independent of the storage mode.
 	public int length { get { return self._length; } }
 
-	/* Copies `count` elements of `source`, from `sourceIndex`, to
-	 * `destinationIndex`. A negative count means to the end of the source. */
+	/// Copies `count` elements of `source`, from `sourceIndex`, to
+	/// `destinationIndex`. A negative count means to the end of the source.
 	public void write(Array<T> source, int sourceIndex = 0, int destinationIndex = 0, int count = -1) {
 		self.requireOpen();
 		int resolved = GPUBufferRanges.resolve("write", source.length, sourceIndex, count);
@@ -226,8 +276,8 @@ class GPUBuffer<T> implements IGPUBuffer {
 		transfer.commit();
 	}
 
-	/* Copies bytes of `source` to a byte offset of the buffer. A negative
-	 * count means to the end of the source. */
+	/// Copies bytes of `source` to a byte offset of the buffer. A negative
+	/// count means to the end of the source.
 	public void writeBytes(Bytes source, long sourceByteOffset = 0, long destinationByteOffset = 0, long byteCount = -1) {
 		self.requireOpen();
 		unsigned long long resolved = GPUBufferRanges.resolveBytes("writeBytes", (unsigned long long)source.length, sourceByteOffset, byteCount);
@@ -238,9 +288,9 @@ class GPUBuffer<T> implements IGPUBuffer {
 		transfer.commit();
 	}
 
-	/* Copies `count` elements, from `sourceIndex`, into `destination` at
-	 * `destinationIndex`. A negative count means to the end of the buffer.
-	 * Blocks until submitted work that may write the buffer has completed. */
+	/// Copies `count` elements, from `sourceIndex`, into `destination` at
+	/// `destinationIndex`. A negative count means to the end of the buffer.
+	/// Blocks until submitted work that may write the buffer has completed.
 	public void read(Array<T> destination, int sourceIndex = 0, int destinationIndex = 0, int count = -1, long timeoutMilliseconds = 30000) {
 		self.requireOpen();
 		int resolved = GPUBufferRanges.resolve("read", self._length, sourceIndex, count);
@@ -252,6 +302,7 @@ class GPUBuffer<T> implements IGPUBuffer {
 		transfer.close();
 	}
 
+	/// Reads the requested range into a new host array. A negative count reads to the end.
 	public Array<T> toArray(int sourceIndex = 0, int count = -1, long timeoutMilliseconds = 30000) {
 		self.requireOpen();
 		int resolved = GPUBufferRanges.resolve("toArray", self._length, sourceIndex, count);
@@ -260,6 +311,7 @@ class GPUBuffer<T> implements IGPUBuffer {
 		return result;
 	}
 
+	/// Copies the specified byte range to a new host buffer, waiting up to the deadline.
 	public Bytes toBytes(long byteOffset = 0, long byteCount = -1, long timeoutMilliseconds = 30000) {
 		self.requireOpen();
 		unsigned long long resolved = GPUBufferRanges.resolveBytes("toBytes", self.byteCount(), byteOffset, byteCount);
@@ -272,6 +324,7 @@ class GPUBuffer<T> implements IGPUBuffer {
 		return result;
 	}
 
+	/// Sets all allocated bytes to zero.
 	public void clearZero() {
 		self.requireOpen();
 		var transfer = GPUBufferTransfer.write(self._device, self._buffer, self._storage, 0ULL, self.byteCount());
@@ -286,9 +339,9 @@ class GPUBuffer<T> implements IGPUBuffer {
 		return elements;
 	}
 
-	/* One element of a SHARED, UPLOAD or READBACK buffer, as the host sees it
-	 * now. Throws on DEVICE storage. It does not wait for submitted work:
-	 * call the device's waitIdle() or use read() when a batch may be writing. */
+	/// One element of a SHARED, UPLOAD or READBACK buffer, as the host sees it
+	/// now. Throws on DEVICE storage. It does not wait for submitted work:
+	/// call the device's waitIdle() or use read() when a batch may be writing.
 	public T get(int index) {
 		self.requireOpen();
 		if (index < 0 || index >= self._length) { throw f"GPU buffer index out of bounds: {index} (length={self._length})"; }
@@ -296,6 +349,7 @@ class GPUBuffer<T> implements IGPUBuffer {
 		return elements[index];
 	}
 
+	/// Writes one element from the host at the given index.
 	public void set(int index, T value) {
 		self.requireOpen();
 		if (index < 0 || index >= self._length) { throw f"GPU buffer index out of bounds: {index} (length={self._length})"; }
@@ -304,21 +358,28 @@ class GPUBuffer<T> implements IGPUBuffer {
 		if (self._storage != GPU_BUFFER_READBACK) { btrc_gpu_buffer_did_modify(self._buffer, self.elementBytes(index), (unsigned long long)sizeof(T)); }
 	}
 
+	/// Returns the GPU device that owns this resource.
 	public GPUDevice device() { self.requireOpen(); return self._device; }
 
+	/// Reports whether the resource still has its native handle.
 	public bool isOpen() { return self._buffer != null; }
 
+	/// Returns the size of the accessible buffer range in bytes.
 	public unsigned long long byteCount() { return self.elementBytes(self._length); }
 
+	/// Returns the storage width of one buffer element in bytes.
 	public int elementSize() { return (int)sizeof(T); }
 
+	/// Returns the number of addressable elements in this buffer.
 	public int elementCount() { return self._length; }
 
+	/// Returns the memory placement used by this buffer.
 	public GPUBufferStorage storage() { return self._storage; }
 
+	/// Borrows the native buffer handle while the resource is open.
 	public BtrcGpuBuffer* driverBuffer() { self.requireOpen(); return self._buffer; }
 
-	/* Idempotent. Safe while submitted work still uses the buffer. */
+	/// Idempotent. Safe while submitted work still uses the buffer.
 	public void close() {
 		if (self._buffer == null) { return; }
 		btrc_gpu_buffer_destroy(self._buffer);
@@ -329,11 +390,22 @@ class GPUBuffer<T> implements IGPUBuffer {
 	public void __del__() { self.close(); }
 }
 
-/* A read-only buffer over a byte range of a file: mapped and shared with the
- * GPU where the device has GPU_FEATURE_HOST_NO_COPY (Apple silicon), read and
- * uploaded once otherwise. The zero-copy path needs a byte offset that is a
- * multiple of the page size; any other offset takes the upload path. It binds
- * to a ReadBuffer<T> parameter as an IGPUBuffer. */
+/// A read-only buffer over a byte range of a file: mapped and shared with the
+/// GPU where the device has GPU_FEATURE_HOST_NO_COPY (Apple silicon), read and
+/// uploaded once otherwise. The zero-copy path needs a byte offset that is a
+/// multiple of the page size; any other offset takes the upload path. It binds
+/// to a ReadBuffer<T> parameter as an IGPUBuffer.
+///
+/// @example Map a file range
+/// ```btrc no-run
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUBuffer;
+///
+/// var device = GPUDevice.openForCompute();
+/// GPUMappedBuffer weights = GPUMappedBuffer.open(device, "weights.bin", 0ULL, 4096ULL, 4);
+/// if (weights.elementCount() != 1024) { return 1; }
+/// weights.close();
+/// ```
 class GPUMappedBuffer implements IGPUBuffer {
 	private GPUDevice _device;
 	private BtrcGpuBuffer* _buffer = null;
@@ -356,27 +428,36 @@ class GPUMappedBuffer implements IGPUBuffer {
 		self._zeroCopy = btrc_gpu_buffer_storage(self._buffer) == (uint32_t)BTRC_GPU_STORAGE_SHARED;
 	}
 
+	/// Maps a range of a file into a GPU buffer. The element width determines the element count.
 	class GPUMappedBuffer open(GPUDevice device, string path, unsigned long long byteOffset, unsigned long long byteCount, int elementSize) { return GPUMappedBuffer(device, path, byteOffset, byteCount, elementSize); }
 
 	private void requireOpen() { if (self._buffer == null) { throw "GPU mapped buffer is closed"; } }
 
-	/* Whether the GPU reads the file's pages themselves. */
+	/// Whether the GPU reads the file's pages themselves.
 	public bool isZeroCopy() { self.requireOpen(); return self._zeroCopy; }
 
+	/// Returns the GPU device that owns this resource.
 	public GPUDevice device() { self.requireOpen(); return self._device; }
 
+	/// Reports whether the resource still has its native handle.
 	public bool isOpen() { return self._buffer != null; }
 
+	/// Returns the size of the accessible buffer range in bytes.
 	public unsigned long long byteCount() { return self._byteCount; }
 
+	/// Returns the storage width of one buffer element in bytes.
 	public int elementSize() { return self._elementSize; }
 
+	/// Returns the number of addressable elements in this buffer.
 	public int elementCount() { return (int)(self._byteCount / (unsigned long long)self._elementSize); }
 
+	/// Returns the memory placement used by this buffer.
 	public GPUBufferStorage storage() { return self._zeroCopy ? GPU_BUFFER_SHARED : GPU_BUFFER_DEVICE; }
 
+	/// Borrows the native buffer handle while the resource is open.
 	public BtrcGpuBuffer* driverBuffer() { self.requireOpen(); return self._buffer; }
 
+	/// Releases the file-backed buffer and its reference to the GPU device.
 	public void close() {
 		if (self._buffer == null) { return; }
 		btrc_gpu_buffer_destroy(self._buffer);

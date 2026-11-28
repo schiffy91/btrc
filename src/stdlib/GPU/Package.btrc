@@ -1,0 +1,7 @@
+//! Device-backed buffers, textures, compute dispatch and rendering.
+//!
+//! Choose a device, allocate its resources and record work in a GPUCommandBatch.
+//! A GPUFence reports when submitted commands finish. GPUReadback and
+//! GPUStorageReadbackSlot move completed results back to the host.
+//! Compute and rendering features vary by adapter. Query GPUDevice.supports
+//! before using an optional feature.

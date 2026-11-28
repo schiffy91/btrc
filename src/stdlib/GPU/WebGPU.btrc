@@ -1,3 +1,5 @@
+//! WebGPU native bindings used for interoperability with the wgpu backend.
+
 /* LEGACY: the webgpu.h binding of the WGSL-string classes, and the interop
  * through which they share the wgpu backend's device. Removed with those
  * classes (slice 3F-a, coordinator amendment A3). */

@@ -1,3 +1,5 @@
+//! Reductions and broadcasts across CUDA devices through NCCL. Opening a group returns null when the backend, library or requested devices are unavailable.
+
 /* Multi-GPU collectives over NCCL.
  *
  * A collective joins several CUDA devices so that one call sums or copies a
@@ -14,6 +16,17 @@ import Library.GPU.Cuda.CollectiveBinding;
 import Library.GPU.GPUBuffer;
 import Library.GPU.GPUDevice;
 
+/// Communication group for reductions and broadcasts across a fixed set of GPU devices.
+///
+/// @example Check an empty device group
+/// ```btrc
+/// import Library.Core.Collections.Vector;
+/// import Library.GPU.Collective;
+/// import Library.GPU.GPUDevice;
+///
+/// Vector<GPUDevice> devices = [];
+/// if (Collective.open(devices) != null) { return 1; }
+/// ```
 class Collective {
 	private CudaCollectiveSession? _session;
 	private Vector<GPUDevice> _devices;
@@ -25,8 +38,8 @@ class Collective {
 		self._timeoutMilliseconds = 30000;
 	}
 
-	/* Null unless every device is an open CUDA device, no device is named
-	 * twice, and NCCL loads and connects them. */
+	/// Null unless every device is an open CUDA device, no device is named
+	/// twice, and NCCL loads and connects them.
 	class Collective? open(Vector<GPUDevice> devices) {
 		if (devices.length == 0) { return null; }
 		for device in devices {
@@ -43,17 +56,18 @@ class Collective {
 		return Collective(session, members);
 	}
 
+	/// Returns the number of devices in the group.
 	public int deviceCount() { return self._devices.length; }
 
-	/* Every device's buffer becomes the element-wise sum of all the buffers.
-	 * `buffers[i]` belongs to device `i` and holds at least `elementCount`
-	 * elements of `type`. */
+	/// Every device's buffer becomes the element-wise sum of all the buffers.
+	/// `buffers[i]` belongs to device `i` and holds at least `elementCount`
+	/// elements of `type`.
 	public void allReduceSum(Vector<IGPUBuffer> buffers, BlasType type, long elementCount) {
 		CudaCollectiveSession session = self.bind(buffers, type, elementCount);
 		self.finish(session, session.allReduceSum(self.elementType(type), (long long)elementCount, self.timeoutNanoseconds()));
 	}
 
-	/* Every device's buffer becomes a copy of the buffer of `rootDevice`. */
+	/// Every device's buffer becomes a copy of the buffer of `rootDevice`.
 	public void broadcast(Vector<IGPUBuffer> buffers, BlasType type, long elementCount, int rootDevice) {
 		if (rootDevice < 0 || rootDevice >= self._devices.length) {
 			throw f"Collective.broadcast: root device {rootDevice} is out of range for {self._devices.length} devices";
@@ -62,6 +76,7 @@ class Collective {
 		self.finish(session, session.broadcast(self.elementType(type), (long long)elementCount, rootDevice, self.timeoutNanoseconds()));
 	}
 
+	/// Releases the driver's communication group.
 	public void close() {
 		CudaCollectiveSession? session = self._session;
 		if (session != null) { session.close(); }

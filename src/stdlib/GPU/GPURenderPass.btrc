@@ -1,3 +1,5 @@
+//! Color and depth attachments and the draw commands that write to them.
+
 import Library.Core.Collections.Vector;
 import Library.GPU.Driver;
 import Library.GPU.GPUBuffer;
@@ -5,18 +7,32 @@ import Library.GPU.GPUDevice;
 import Library.GPU.GPURenderPipeline;
 import Library.GPU.GPUTexture;
 
+/// How a render attachment's initial contents are treated when the pass begins.
 enum GPULoadAction { GPU_LOAD_CLEAR, GPU_LOAD_KEEP, GPU_LOAD_DISCARD };
+/// Width of the unsigned indices in an indexed draw.
 enum GPUIndexFormat { GPU_INDEX_UINT16, GPU_INDEX_UINT32 };
 
-/* The attachments of one render pass: color targets in order, an optional
- * MSAA resolve of the last one added, and an optional depth target. Each
- * call returns the targets, so calls chain. The textures are held until the
- * pass ends. */
+/// The attachments of one render pass: color targets in order, an optional
+/// MSAA resolve of the last one added, and an optional depth target. Each
+/// call returns the targets, so calls chain. The textures are held until the
+/// pass ends.
+///
+/// @example Clear an offscreen color target
+/// ```btrc no-run
+/// import Library.GPU.GPURenderPass;
+/// import Library.GPU.GPUDevice;
+/// import Library.GPU.GPUTexture;
+///
+/// var device = GPUDevice.openForCompute();
+/// var texture = GPUTexture2D.create(device, 64, 32, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_RENDER_TARGET);
+/// var targets = GPURenderTargets().color(texture, GPU_LOAD_CLEAR, 0.0, 0.5, 1.0, 1.0);
+/// ```
 class GPURenderTargets {
 	private BtrcGpuRenderPassDescriptor _descriptor;
 	private Vector<GPUTexture2D> _textures = [];
 	private Vector<GPUTexture2DArray> _layers = [];
 
+	/// Starts with an empty attachment descriptor.
 	public GPURenderTargets() { memset(&self._descriptor, 0, sizeof(BtrcGpuRenderPassDescriptor)); }
 
 	private uint32_t nextColor() {
@@ -37,6 +53,7 @@ class GPURenderTargets {
 		self._descriptor.colorCount = index + 1u;
 	}
 
+	/// Adds a two-dimensional color target with its load action and clear color.
 	public GPURenderTargets color(GPUTexture2D target, GPULoadAction load = GPU_LOAD_CLEAR, double red = 0.0, double green = 0.0, double blue = 0.0, double alpha = 1.0) {
 		uint32_t index = self.nextColor();
 		self.fillColor(index, target.driverTexture(), 0, load, red, green, blue, alpha);
@@ -44,6 +61,7 @@ class GPURenderTargets {
 		return self;
 	}
 
+	/// Selects one array layer as a color target with its load action and clear color.
 	public GPURenderTargets colorLayer(GPUTexture2DArray target, int layer, GPULoadAction load = GPU_LOAD_CLEAR, double red = 0.0, double green = 0.0, double blue = 0.0, double alpha = 1.0) {
 		if (layer < 0 || layer >= target.layers()) { throw f"GPU render target layer {layer} lies outside the array's {target.layers()}"; }
 		uint32_t index = self.nextColor();
@@ -52,8 +70,8 @@ class GPURenderTargets {
 		return self;
 	}
 
-	/* The last color target added is multisampled and resolves into `target`,
-	 * its single-sample twin; the multisampled texels are then discarded. */
+	/// The last color target added is multisampled and resolves into `target`,
+	/// its single-sample twin; the multisampled texels are then discarded.
 	public GPURenderTargets resolveInto(GPUTexture2D target) {
 		uint32_t count = self._descriptor.colorCount;
 		if (count == 0u) { throw "GPU render target resolve needs a color target to resolve"; }
@@ -63,6 +81,7 @@ class GPURenderTargets {
 		return self;
 	}
 
+	/// Adds a depth/stencil attachment and the values used when clearing it.
 	public GPURenderTargets depthStencil(GPUTexture2D target, GPULoadAction load = GPU_LOAD_CLEAR, double depth = 1.0, int stencil = 0) {
 		self._descriptor.depthStencil.texture = target.driverTexture();
 		self._descriptor.depthStencil.depthLoad = (uint32_t)load + 1u;
@@ -75,11 +94,12 @@ class GPURenderTargets {
 		return self;
 	}
 
+	/// Returns the current attachment or pipeline description by value for a native driver call.
 	public BtrcGpuRenderPassDescriptor driverDescriptor() { return self._descriptor; }
 }
 
-/* The open render pass of a GPUCommandBatch, from beginRenderPass until
- * end(). The viewport starts as the whole target. */
+/// The open render pass of a GPUCommandBatch, from beginRenderPass until
+/// end(). The viewport starts as the whole target.
 class GPURenderPass {
 	private GPUDevice _device;
 	private BtrcGpuBatch* _batch = null;
@@ -92,7 +112,7 @@ class GPURenderPass {
 		self._targets = targets;
 	}
 
-	/* For GPUCommandBatch: begins the pass in its driver batch. */
+	/// For GPUCommandBatch: begins the pass in its driver batch.
 	class GPURenderPass driverBegin(GPUDevice device, BtrcGpuBatch* batch, GPURenderTargets targets) {
 		var descriptor = targets.driverDescriptor();
 		BtrcGpuError error = GPUDriver.noError();
@@ -100,6 +120,7 @@ class GPURenderPass {
 		return GPURenderPass(device, batch, targets);
 	}
 
+	/// Reports whether the resource still has its native handle.
 	public bool isOpen() { return self._batch != null; }
 
 	private BtrcGpuBatch* open() {
@@ -109,50 +130,55 @@ class GPURenderPass {
 
 	private void recorded(bool succeeded, BtrcGpuError error) { if (!succeeded) { throw GPUDriver.describe(error); } }
 
+	/// Sets the pixel viewport and the minimum and maximum depth used for subsequent draws.
 	public void setViewport(double x, double y, double width, double height, double minDepth = 0.0, double maxDepth = 1.0) {
 		if (width <= 0.0 || height <= 0.0 || minDepth < 0.0 || maxDepth > 1.0 || minDepth > maxDepth) { throw "GPU viewport needs a positive size and depths with 0 <= min <= max <= 1"; }
 		btrc_gpu_batch_set_viewport(self.open(), (float)x, (float)y, (float)width, (float)height, (float)minDepth, (float)maxDepth);
 	}
 
+	/// Clips subsequent draws to the specified rectangle in attachment pixels.
 	public void setScissor(int x, int y, int width, int height) {
 		if (x < 0 || y < 0 || width < 0 || height < 0) { throw "GPU scissor rectangle must not be negative"; }
 		btrc_gpu_batch_set_scissor(self.open(), (uint32_t)x, (uint32_t)y, (uint32_t)width, (uint32_t)height);
 	}
 
+	/// Sets the reference value for subsequent stencil comparisons.
 	public void setStencilReference(int reference) {
 		if (reference < 0) { throw "GPU stencil reference must not be negative"; }
 		btrc_gpu_batch_set_stencil_reference(self.open(), (uint32_t)reference);
 	}
 
-	/* The buffer feeds the `index`th `@vertex_input` parameter. */
+	/// The buffer feeds the `index`th `@vertex_input` parameter.
 	public void setVertexBuffer(int index, IGPUBuffer buffer, long byteOffset = 0) {
 		if (index < 0 || index >= 8 || byteOffset < 0L) { throw "GPU vertex buffer index must be 0 to 7 and its offset non-negative"; }
 		btrc_gpu_batch_set_vertex_buffer(self.open(), (uint32_t)index, buffer.driverBuffer(), (unsigned long long)byteOffset);
 		self._buffers.push(buffer);
 	}
 
+	/// Binds an index buffer at a byte offset and selects the unsigned index width.
 	public void setIndexBuffer(IGPUBuffer buffer, GPUIndexFormat format, long byteOffset = 0) {
 		if (byteOffset < 0L) { throw "GPU index buffer offset must not be negative"; }
 		btrc_gpu_batch_set_index_buffer(self.open(), buffer.driverBuffer(), (uint32_t)format + 1u, (unsigned long long)byteOffset);
 		self._buffers.push(buffer);
 	}
 
-	/* Typed GPU calls, render form (gpu-native.md, 2.10): the arguments after
-	 * the declared ones bind the pipeline's vertex and pixel parameters. */
+	/// Typed GPU calls, render form (gpu-native.md, 2.10): the arguments after
+	/// the declared ones bind the pipeline's vertex and pixel parameters.
 	public void draw(GPURenderPipeline pipeline, int vertexCount, int instanceCount, GPUArguments arguments) {
 		if (vertexCount < 0 || instanceCount < 0) { throw "GPU draw counts must not be negative"; }
 		BtrcGpuError error = GPUDriver.noError();
 		self.recorded(btrc_gpu_batch_draw(self.open(), pipeline.driverPipeline(), &arguments, (uint32_t)vertexCount, (uint32_t)instanceCount, 0u, 0u, &error), error);
 	}
 
+	/// Records an indexed draw using the bound index buffer, base vertex and shader arguments.
 	public void drawIndexed(GPURenderPipeline pipeline, int indexCount, int instanceCount, int firstIndex, int baseVertex, GPUArguments arguments) {
 		if (indexCount < 0 || instanceCount < 0 || firstIndex < 0) { throw "GPU indexed draw counts and first index must not be negative"; }
 		BtrcGpuError error = GPUDriver.noError();
 		self.recorded(btrc_gpu_batch_draw_indexed(self.open(), pipeline.driverPipeline(), &arguments, (uint32_t)indexCount, (uint32_t)instanceCount, (uint32_t)firstIndex, (int32_t)baseVertex, 0u, &error), error);
 	}
 
-	/* `drawCount` draws of four uint words each (vertex count, instance
-	 * count, first vertex, first instance), packed from `byteOffset`. */
+	/// `drawCount` draws of four uint words each (vertex count, instance
+	/// count, first vertex, first instance), packed from `byteOffset`.
 	public void drawIndirect(GPURenderPipeline pipeline, IGPUBuffer draws, long byteOffset, int drawCount, GPUArguments arguments) {
 		if (byteOffset < 0L || drawCount <= 0) { throw "GPU indirect draw needs a non-negative offset and at least one draw"; }
 		BtrcGpuError error = GPUDriver.noError();
@@ -160,8 +186,8 @@ class GPURenderPass {
 		self._buffers.push(draws);
 	}
 
-	/* `drawCount` draws of five words each (index count, instance count,
-	 * first index, base vertex, first instance), packed from `byteOffset`. */
+	/// `drawCount` draws of five words each (index count, instance count,
+	/// first index, base vertex, first instance), packed from `byteOffset`.
 	public void drawIndexedIndirect(GPURenderPipeline pipeline, IGPUBuffer draws, long byteOffset, int drawCount, GPUArguments arguments) {
 		if (byteOffset < 0L || drawCount <= 0) { throw "GPU indirect draw needs a non-negative offset and at least one draw"; }
 		BtrcGpuError error = GPUDriver.noError();
@@ -169,7 +195,7 @@ class GPURenderPass {
 		self._buffers.push(draws);
 	}
 
-	/* Ends the pass. Idempotent; the batch's submit ends an open pass. */
+	/// Ends the pass. Idempotent; the batch's submit ends an open pass.
 	public void end() {
 		if (self._batch == null) { return; }
 		btrc_gpu_batch_render_end(self._batch);
@@ -177,8 +203,9 @@ class GPURenderPass {
 		self._buffers.clear();
 	}
 
+	/// Returns the GPU device that owns this resource.
 	public GPUDevice device() { return self._device; }
 
-	/* For the legacy WGSL-string classes: the batch while the pass is open. */
+	/// For the legacy WGSL-string classes: the batch while the pass is open.
 	public BtrcGpuBatch* driverBatch() { return self.open(); }
 }

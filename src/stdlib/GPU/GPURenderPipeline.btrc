@@ -1,18 +1,34 @@
+//! Raster state and pipelines assembled from typed vertex and fragment shaders.
+
 import Library.GPU.Driver;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUTexture;
 
+/// Source and destination blend operation for a color attachment.
 enum GPUBlend { GPU_BLEND_NONE, GPU_BLEND_ALPHA, GPU_BLEND_PREMULTIPLIED, GPU_BLEND_ADDITIVE };
+/// Comparison applied to an incoming depth value.
 enum GPUCompare { GPU_COMPARE_NEVER, GPU_COMPARE_LESS, GPU_COMPARE_EQUAL, GPU_COMPARE_LESS_EQUAL, GPU_COMPARE_GREATER, GPU_COMPARE_NOT_EQUAL, GPU_COMPARE_GREATER_EQUAL, GPU_COMPARE_ALWAYS };
+/// How a draw groups consecutive vertices into primitives.
 enum GPUTopology { GPU_TOPOLOGY_TRIANGLE_LIST, GPU_TOPOLOGY_TRIANGLE_STRIP, GPU_TOPOLOGY_LINE_LIST, GPU_TOPOLOGY_POINT_LIST };
+/// Which triangle faces, if any, are discarded before rasterization.
 enum GPUCullMode { GPU_CULL_NONE, GPU_CULL_FRONT, GPU_CULL_BACK };
 
-/* The fixed-function state of a render pipeline: one colorTarget call per
- * color target of the pixel shader, in order, and the depth, primitive and
- * sample settings. Each call returns the state, so calls chain. */
+/// The fixed-function state of a render pipeline: one colorTarget call per
+/// color target of the pixel shader, in order, and the depth, primitive and
+/// sample settings. Each call returns the state, so calls chain.
+///
+/// @example Describe an opaque color target
+/// ```btrc
+/// import Library.GPU.GPURenderPipeline;
+/// import Library.GPU.GPUTexture;
+///
+/// var state = GPURenderState().colorTarget(GPU_FORMAT_RGBA8_UNORM, GPU_BLEND_NONE);
+/// state.cull(GPU_CULL_BACK);
+/// ```
 class GPURenderState {
 	private BtrcGpuRenderPipelineDescriptor _descriptor;
 
+	/// Creates a render configuration with the standard topology, blend, depth and multisample defaults.
 	public GPURenderState() {
 		memset(&self._descriptor, 0, sizeof(BtrcGpuRenderPipelineDescriptor));
 		self._descriptor.depthCompare = (uint32_t)BTRC_GPU_COMPARE_ALWAYS;
@@ -24,6 +40,7 @@ class GPURenderState {
 		self._descriptor.stencilWriteMask = 0xFFu;
 	}
 
+	/// Adds a color attachment format and its blend operation. Returns this state for further configuration.
 	public GPURenderState colorTarget(GPUTextureFormat format, GPUBlend blend = GPU_BLEND_ALPHA) {
 		uint32_t index = self._descriptor.colorTargetCount;
 		if (index >= 8u) { throw "A GPU render pipeline has at most 8 color targets"; }
@@ -34,6 +51,7 @@ class GPURenderState {
 		return self;
 	}
 
+	/// Selects the depth attachment format, comparison and write mask.
 	public GPURenderState depth(GPUTextureFormat format, GPUCompare compare = GPU_COMPARE_LESS, bool write = true) {
 		if (format != GPU_FORMAT_DEPTH32_FLOAT && format != GPU_FORMAT_DEPTH32_FLOAT_STENCIL8) { throw "A GPU depth target needs a depth format"; }
 		self._descriptor.depthStencilFormat = GPUTextureFormats.driverFormat(format);
@@ -42,26 +60,27 @@ class GPURenderState {
 		return self;
 	}
 
+	/// Selects the primitive topology assembled from vertex indices.
 	public GPURenderState topology(GPUTopology topology) {
 		self._descriptor.topology = (uint32_t)topology + 1u;
 		return self;
 	}
 
-	/* Winding is judged as the triangle appears on the target. */
+	/// Winding is judged as the triangle appears on the target.
 	public GPURenderState cull(GPUCullMode mode, bool frontCounterClockwise = true) {
 		self._descriptor.cullMode = (uint32_t)mode + 1u;
 		self._descriptor.frontFace = frontCounterClockwise ? (uint32_t)BTRC_GPU_FRONT_COUNTER_CLOCKWISE : (uint32_t)BTRC_GPU_FRONT_CLOCKWISE;
 		return self;
 	}
 
-	/* The sample count of every attachment the pipeline draws into. */
+	/// The sample count of every attachment the pipeline draws into.
 	public GPURenderState samples(int sampleCount) {
 		if (sampleCount != 1 && sampleCount != 2 && sampleCount != 4 && sampleCount != 8) { throw f"GPU render pipelines take 1, 2, 4 or 8 samples, not {sampleCount}"; }
 		self._descriptor.sampleCount = (uint32_t)sampleCount;
 		return self;
 	}
 
-	/* For GPURenderPipeline: the driver record for two shaders. */
+	/// For GPURenderPipeline: the driver record for two shaders.
 	public BtrcGpuRenderPipelineDescriptor driverDescriptor(GPUVertexShader vertex, GPUPixelShader pixel) {
 		BtrcGpuRenderPipelineDescriptor descriptor = self._descriptor;
 		descriptor.vertex = vertex;
@@ -71,10 +90,10 @@ class GPURenderState {
 	}
 }
 
-/* A vertex and a pixel shader with fixed-function state, compiled for one
- * device. Written GPURenderPipeline<vertexFunction, pixelFunction> where a
- * draw needs to know the shaders (gpu-native.md, 2.10); the compiler checks
- * that refinement and erases it. */
+/// A vertex and a pixel shader with fixed-function state, compiled for one
+/// device. Written GPURenderPipeline<vertexFunction, pixelFunction> where a
+/// draw needs to know the shaders (gpu-native.md, 2.10); the compiler checks
+/// that refinement and erases it.
 class GPURenderPipeline {
 	private GPUDevice _device;
 	private BtrcGpuPipeline* _pipeline = null;
@@ -85,7 +104,7 @@ class GPURenderPipeline {
 		self._pipeline = pipeline;
 	}
 
-	/* Blocks while the backend compiles. */
+	/// Blocks while the backend compiles.
 	class GPURenderPipeline create(GPUDevice device, GPUVertexShader vertex, GPUPixelShader pixel, GPURenderState state) {
 		if (vertex == null || pixel == null) { throw "A GPU render pipeline needs a vertex and a pixel shader"; }
 		var descriptor = state.driverDescriptor(vertex, pixel);
@@ -95,16 +114,19 @@ class GPURenderPipeline {
 		return GPURenderPipeline(device, pipeline);
 	}
 
+	/// Returns the GPU device that owns this resource.
 	public GPUDevice device() { return self._device; }
 
+	/// Reports whether the resource still has its native handle.
 	public bool isOpen() { return self._pipeline != null; }
 
+	/// Borrows the compiled native graphics pipeline while it remains open.
 	public BtrcGpuPipeline* driverPipeline() {
 		if (self._pipeline == null) { throw "GPU render pipeline is closed"; }
 		return self._pipeline;
 	}
 
-	/* Idempotent; safe while submitted draws still use the pipeline. */
+	/// Idempotent; safe while submitted draws still use the pipeline.
 	public void close() {
 		if (self._pipeline == null) { return; }
 		btrc_gpu_pipeline_destroy(self._pipeline);
