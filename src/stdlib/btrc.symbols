@@ -1,4 +1,4 @@
-btrc-symbols 1 a02910e8-3327364-249
+btrc-symbols 1 4734314e-3334390-249
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -1367,6 +1367,7 @@ SliderRange	UI/Native/ControlEvents.btrc
 SliderValue	UI/Native/SliderValue.btrc
 SocketPrimitives	Net/Sockets/Sockets.btrc
 StackAlignment	UI/Native/IStack.btrc
+StagedFile	System/FileSystem/FileSystemHandles.btrc
 Stale	Net/IPC/LocalApplicationChannel.btrc
 StaleAttempt	UI/Native/IWindow.btrc
 StaleRevision	UI/Native/IWindow.btrc
