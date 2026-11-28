@@ -7,6 +7,7 @@ import pytest
 from src.compiler.python.backend.c_emitter import CEmitter
 from src.compiler.python.ir.nodes import (
     CType,
+    IRBinOp,
     IRBlock,
     IRCall,
     IRCase,
@@ -162,6 +163,14 @@ def test_jump_cannot_leave_native_protected_region(boundary, language):
 def test_jump_within_setjmp_branch_and_out_of_plain_block_is_valid():
     body = IRBlock(stmts=[IRBlock(stmts=[IRGoto("done")]), IRLabel("done"), IRReturn(IRLiteral("0"))])
     IRVerifier(_module([IRIf(condition=IRCall(callee="setjmp"), then_block=body)])).validate()
+
+
+def test_jump_validation_handles_a_deep_operand_in_the_same_function():
+    expression = IRLiteral("1")
+    for _ in range(2000):
+        expression = IRBinOp(left=IRLiteral("1"), op="+", right=expression)
+    module = _module([IRGoto("done"), IRLabel("done"), IRReturn(expression)])
+    IRVerifier(module).validate()
 
 
 def test_jump_cannot_enter_another_switch_case():
