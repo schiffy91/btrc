@@ -108,6 +108,12 @@ public final class Shim {
         attached.countDown();
     }
 
+    static boolean presentMenu(int token, boolean bar, int window, double x, double y, int[] fields, String[] labels) {
+        return onUi(() -> ShimMenus.show(activity, windows.get(window), bar, x, y, new ShimMenus(token, fields, labels)));
+    }
+
+    static void dismissMenu(int token) { onUi(() -> ShimMenus.dismiss(activity, token)); }
+
     static Context context() {
         return activity;
     }

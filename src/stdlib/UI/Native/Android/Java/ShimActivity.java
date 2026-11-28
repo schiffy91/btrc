@@ -13,6 +13,8 @@ public final class ShimActivity extends Activity {
     }
 
     private FrameLayout frame;
+    private android.widget.LinearLayout layout;
+    private android.widget.Toolbar menuBar;
     private volatile boolean ended;
 
     /** Run the program's main(arguments) to its end; its result. */
@@ -27,8 +29,11 @@ public final class ShimActivity extends Activity {
         super.onCreate(state);
         frame = new FrameLayout(this);
         /* The windows keep clear of the system's bars. */
-        frame.setFitsSystemWindows(true);
-        setContentView(frame);
+        layout = new android.widget.LinearLayout(this);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        layout.setFitsSystemWindows(true);
+        layout.addView(frame, new android.widget.LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(layout);
         dev.btrc.filesystem.MediaTrash.install(this);
         Shim.attach(this);
         watchBack();
@@ -64,7 +69,24 @@ public final class ShimActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         Shim.observeKey(event);
-        return super.dispatchKeyEvent(event);
+        return ShimMenus.shortcut(event) || super.dispatchKeyEvent(event);
+    }
+
+    void enableMenuBar(boolean enable) {
+        if (enable && getActionBar() == null) {
+            menuBar = new android.widget.Toolbar(this);
+            layout.addView(menuBar, 0, new android.widget.LinearLayout.LayoutParams(-1, -2));
+            setActionBar(menuBar);
+        } else if (!enable && menuBar != null) {
+            setActionBar(null);
+            layout.removeView(menuBar);
+            menuBar = null;
+        }
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(android.view.Menu menu) {
+        return ShimMenus.options(menu) || super.onCreateOptionsMenu(menu);
     }
 
     @Override
