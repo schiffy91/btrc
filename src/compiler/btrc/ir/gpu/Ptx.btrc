@@ -1,0 +1,2349 @@
+/* PTX text for one compute entry of an IRGpuModule (the CUDA payload).
+ *
+ * Mirrors src/compiler/python/backend/ptx_emitter.py function for function;
+ * the two write the same text. The emitter formats: every decision was taken
+ * in Stage 4 and is in the IR. What it owns is the representation of a value
+ * in PTX. A value is its scalar leaves, in layout order, one reg each; a
+ * reference is either the registers of a local that is never indexed by a
+ * computed value or an address in one of PTX's state spaces. Structured
+ * regions become branches to the labels the IR already assigned.
+ *
+ * The kernel's parameters are the uniform block by value, when the entry has
+ * one, then one 64-bit device pointer per buffer in slot order, which is the
+ * order the CUDA driver passes them to cuLaunchKernel. */
+
+import Library.Core.Text.Strings;
+
+import ../Model.btrc;
+import ./Shaders.btrc;
+
+/* The registers of a value, or a reference to storage. A reference with an
+ * empty `space` names the registers of a local. Any other reference is
+ * `[base + offset]` or `[symbol + offset]` in the state space `space`.
+ * `literal` is the text of an integer constant, so an index that is one costs
+ * no address arithmetic. */
+class GpuPtxValue {
+	public IRGpuType type;
+	public Vector<string> registers;
+	public bool isReference;
+	public string space;
+	public string symbol;
+	public string base;
+	public int offset;
+	public string literal;
+
+	public GpuPtxValue(IRGpuType type) {
+		self.type = type;
+		self.registers = [];
+		self.isReference = false;
+		self.space = "";
+		self.symbol = "";
+		self.base = "";
+		self.offset = 0;
+		self.literal = "";
+	}
+}
+
+/* One open `if`, `loop` or `switch` and the labels it branches to. */
+class GpuPtxRegion {
+	public string kind;
+	public int headerLabel;
+	public int elseLabel;
+	public int mergeLabel;
+	public bool hasElse;
+	public bool mergeUsed;
+
+	public GpuPtxRegion(string kind) {
+		self.kind = kind;
+		self.headerLabel = 0;
+		self.elseLabel = 0;
+		self.mergeLabel = 0;
+		self.hasElse = false;
+		self.mergeUsed = false;
+	}
+}
+
+/* Formats one compute entry, its helpers and the math routines it uses. */
+class GpuPtxEmitter {
+	private string zero;
+	private string half;
+	private string one;
+	private string two;
+	private string three;
+	private string infinity;
+	private IRGpuModule module;
+	private IRGpuEntry entry;
+	private Map<string, IRGpuStruct> structs;
+	private Vector<string> lines;
+	private Vector<string> body;
+	private Map<string, int> counts;
+	private Vector<GpuPtxValue> values;
+	private Vector<bool> defined;
+	private Vector<GpuPtxValue> locals;
+	private Vector<string> localLines;
+	private Vector<GpuPtxValue> params;
+	private Vector<GpuPtxRegion> regions;
+	private Vector<string> buffers;
+	private IRGpuFunction current;
+	private int ordinal;
+	private bool isEntry;
+	private bool uniformCopied;
+
+	public GpuPtxEmitter() {
+		self.zero = "0f00000000";
+		self.half = "0f3F000000";
+		self.one = "0f3F800000";
+		self.two = "0f40000000";
+		self.three = "0f40400000";
+		self.infinity = "0f7F800000";
+		self.module = IRGpuModule();
+		self.entry = IRGpuEntry("", IRGPU_STAGE_COMPUTE);
+		self.structs = {};
+		self.lines = [];
+		self.body = [];
+		self.counts = {};
+		self.values = [];
+		self.defined = [];
+		self.locals = [];
+		self.localLines = [];
+		self.params = [];
+		self.regions = [];
+		self.buffers = [];
+		self.current = IRGpuFunction("", IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE));
+		self.ordinal = 0;
+		self.isEntry = false;
+		self.uniformCopied = false;
+	}
+
+	/* The routines of the math prelude in emission order: the four f64
+	 * cores, then the f32 functions of the language's built-in table that
+	 * PTX has no correctly rounded instruction for. */
+	private Vector<string> mathOrder() { return ["exp64", "log64", "trig64", "atan64", "exp", "exp2", "log", "log2", "pow", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh"]; }
+
+	public string emit(IRGpuModule module, IRGpuEntry entry) { return self.emitEntry(module, entry); }
+
+	private string emitEntry(IRGpuModule module, IRGpuEntry entry) {
+		self.module = module;
+		self.entry = entry;
+		if (entry.stage != IRGPU_STAGE_COMPUTE) { self.fail("entry '" + entry.name + "' is not a compute stage"); }
+		for resource in entry.resources {
+			if (resource.kind != IRGPU_RESOURCE_UNIFORM_BLOCK && resource.kind != IRGPU_RESOURCE_BUFFER) {
+				self.fail("entry '" + entry.name + "' binds the texture or sampler '" + resource.name + "'");
+			}
+		}
+		for index in entry.structs {
+			IRGpuStruct record = module.structs.get(index);
+			self.structs.put(record.name, record);
+		}
+		self.lines.push("//");
+		self.lines.push("// btrc PTX: " + entry.name);
+		self.lines.push("//");
+		self.lines.push("");
+		self.lines.push(".version 7.0");
+		self.lines.push(".target sm_60");
+		self.lines.push(".address_size 64");
+		self.lines.push("");
+		self.emitMath();
+		int ordinal = 0;
+		for index in entry.functions {
+			if (index != entry.functionIndex) {
+				self.emitFunction(module.functions.get(index), ordinal, false);
+				ordinal = ordinal + 1;
+			}
+		}
+		int position = 0;
+		for shared in entry.shared {
+			int size = shared.length * self.sizeOf(shared.element);
+			int align = self.alignOf(shared.element);
+			self.lines.push(".shared .align " + Strings.fromInt(align) + " .b8 " + self.sharedSymbol(position) + "[" + Strings.fromInt(size) + "];");
+			position = position + 1;
+		}
+		if (entry.shared.length > 0) { self.lines.push(""); }
+		self.emitFunction(module.functions.get(entry.functionIndex), ordinal, true);
+		self.lines.pop();
+		return self.lines.join("\n") + "\n";
+	}
+
+	private void fail(string message) { GpuShaderEmitters.internalError("PTX: " + message); }
+
+	/* ------------------------------------------------------------------
+	 * Layout: the canonical layout of section 2.6, read from the IR.
+	 * ------------------------------------------------------------------ */
+
+	private IRGpuStruct structNamed(string name) {
+		if (!self.structs.has(name)) { self.fail("struct '" + name + "' is not listed by entry '" + self.entry.name + "'"); }
+		return self.structs.get(name);
+	}
+
+	private int scalarSize(int scalar) {
+		if (scalar == IRGPU_SCALAR_BOOL || scalar == IRGPU_SCALAR_UINT8) { return 1; }
+		if (scalar == IRGPU_SCALAR_FLOAT16 || scalar == IRGPU_SCALAR_BFLOAT16) { return 2; }
+		if (scalar == IRGPU_SCALAR_INT64 || scalar == IRGPU_SCALAR_UINT64) { return 8; }
+		return 4;
+	}
+
+	private int vectorSize(int rows) {
+		if (rows == 2) { return 8; }
+		return 16;
+	}
+
+	private int sizeOf(IRGpuType type) {
+		IRGpuType? element = type.element;
+		if (type.kind == IRGPU_TYPE_SCALAR) { return self.scalarSize(type.scalar); }
+		if (type.kind == IRGPU_TYPE_ATOMIC) { return 4; }
+		if (type.kind == IRGPU_TYPE_VECTOR) { return self.vectorSize(type.rows); }
+		if (type.kind == IRGPU_TYPE_MATRIX) { return type.columns * self.vectorSize(type.rows); }
+		if (type.kind == IRGPU_TYPE_ARRAY && element != null) { return type.length * self.sizeOf(element); }
+		if (type.kind == IRGPU_TYPE_STRUCT) { return self.structNamed(type.structName).size; }
+		self.fail("a void value has no size");
+		return 0;
+	}
+
+	private int alignOf(IRGpuType type) {
+		IRGpuType? element = type.element;
+		if (type.kind == IRGPU_TYPE_SCALAR) { return self.scalarSize(type.scalar); }
+		if (type.kind == IRGPU_TYPE_ATOMIC) { return 4; }
+		if (type.kind == IRGPU_TYPE_VECTOR || type.kind == IRGPU_TYPE_MATRIX) { return self.vectorSize(type.rows); }
+		if (type.kind == IRGPU_TYPE_ARRAY && element != null) { return self.alignOf(element); }
+		if (type.kind == IRGPU_TYPE_STRUCT) { return self.structNamed(type.structName).align; }
+		self.fail("a void value has no alignment");
+		return 0;
+	}
+
+	private void appendLeaves(IRGpuType type, int base, Vector<int> scalars, Vector<int> offsets) {
+		IRGpuType? element = type.element;
+		if (type.kind == IRGPU_TYPE_SCALAR || type.kind == IRGPU_TYPE_ATOMIC) {
+			if (type.scalar == IRGPU_SCALAR_NONE) {
+				self.fail("a scalar type names no scalar");
+				return;
+			}
+			scalars.push(type.scalar);
+			offsets.push(base);
+		} else if (type.kind == IRGPU_TYPE_VECTOR) {
+			if (type.scalar == IRGPU_SCALAR_NONE) {
+				self.fail("a vector type names no scalar");
+				return;
+			}
+			for (int row = 0; row < type.rows; row++) {
+				scalars.push(type.scalar);
+				offsets.push(base + 4 * row);
+			}
+		} else if (type.kind == IRGPU_TYPE_MATRIX) {
+			if (type.scalar == IRGPU_SCALAR_NONE) {
+				self.fail("a matrix type names no scalar");
+				return;
+			}
+			for (int column = 0; column < type.columns; column++) {
+				for (int row = 0; row < type.rows; row++) {
+					scalars.push(type.scalar);
+					offsets.push(base + column * self.vectorSize(type.rows) + 4 * row);
+				}
+			}
+		} else if (type.kind == IRGPU_TYPE_ARRAY && element != null) {
+			int stride = self.sizeOf(element);
+			for (int index = 0; index < type.length; index++) { self.appendLeaves(element, base + index * stride, scalars, offsets); }
+		} else if (type.kind == IRGPU_TYPE_STRUCT) {
+			for field in self.structNamed(type.structName).fields { self.appendLeaves(field.type, base + field.offset, scalars, offsets); }
+		}
+	}
+
+	private int leafCount(IRGpuType type) {
+		Vector<int> scalars = [];
+		Vector<int> offsets = [];
+		self.appendLeaves(type, 0, scalars, offsets);
+		return scalars.length;
+	}
+
+	private IRGpuType scalarType(int scalar) { return IRGpuType(IRGPU_TYPE_SCALAR, scalar); }
+
+	private IRGpuType vectorType(int scalar, int rows) {
+		IRGpuType type = IRGpuType(IRGPU_TYPE_VECTOR, scalar);
+		type.rows = rows;
+		return type;
+	}
+
+	/* ------------------------------------------------------------------
+	 * Registers and text.
+	 * ------------------------------------------------------------------ */
+
+	private string registerClass(int scalar) {
+		if (scalar == IRGPU_SCALAR_BOOL) { return "p"; }
+		if (scalar == IRGPU_SCALAR_INT64 || scalar == IRGPU_SCALAR_UINT64) { return "rd"; }
+		if (scalar == IRGPU_SCALAR_FLOAT) { return "f"; }
+		if (scalar == IRGPU_SCALAR_FLOAT16 || scalar == IRGPU_SCALAR_BFLOAT16) { return "rs"; }
+		return "r";
+	}
+
+	private string newRegister(string registerClass) {
+		int count = 0;
+		if (self.counts.has(registerClass)) { count = self.counts.get(registerClass); }
+		self.counts.put(registerClass, count + 1);
+		return "%" + registerClass + Strings.fromInt(count);
+	}
+
+	private string registerFor(int scalar) { return self.newRegister(self.registerClass(scalar)); }
+
+	private string moveType(string registerClass) {
+		if (registerClass == "p") { return "pred"; }
+		if (registerClass == "rd") { return "b64"; }
+		if (registerClass == "f") { return "f32"; }
+		if (registerClass == "rs") { return "b16"; }
+		return "b32";
+	}
+
+	private string memoryType(int scalar) {
+		if (scalar == IRGPU_SCALAR_BOOL || scalar == IRGPU_SCALAR_UINT8) { return "u8"; }
+		if (scalar == IRGPU_SCALAR_FLOAT16 || scalar == IRGPU_SCALAR_BFLOAT16) { return "u16"; }
+		if (scalar == IRGPU_SCALAR_INT64 || scalar == IRGPU_SCALAR_UINT64) { return "u64"; }
+		if (scalar == IRGPU_SCALAR_FLOAT) { return "f32"; }
+		return "u32";
+	}
+
+	private bool isSigned(int scalar) { return scalar == IRGPU_SCALAR_INT || scalar == IRGPU_SCALAR_INT64; }
+
+	private void emitLine(string text) { self.body.push("    " + text + ";"); }
+
+	private void raw(string text) { self.body.push(text); }
+
+	private string op(string mnemonic, string registerClass, string operands) {
+		string out = self.newRegister(registerClass);
+		self.emitLine(mnemonic + " " + out + ", " + operands);
+		return out;
+	}
+
+	private string label(int number) { return "$L" + Strings.fromInt(self.ordinal) + "_" + Strings.fromInt(number); }
+
+	private string sharedSymbol(int index) { return "__btrc_shared_" + Strings.fromInt(index); }
+
+	private string localSymbol(int index) { return "__btrc_local_" + Strings.fromInt(self.ordinal) + "_" + Strings.fromInt(index); }
+
+	/* ------------------------------------------------------------------
+	 * Memory.
+	 * ------------------------------------------------------------------ */
+
+	private string address(GpuPtxValue reference, int extra) {
+		int total = reference.offset + extra;
+		string name = reference.base;
+		if (name == "") { name = reference.symbol; }
+		if (total == 0) { return "[" + name + "]"; }
+		return "[" + name + "+" + Strings.fromInt(total) + "]";
+	}
+
+	private string loadLeaf(string space, string address, int scalar) {
+		if (scalar == IRGPU_SCALAR_BOOL) {
+			string raw = self.op("ld." + space + ".u8", "r", address);
+			return self.op("setp.ne.b32", "p", raw + ", 0");
+		}
+		return self.op("ld." + space + "." + self.memoryType(scalar), self.registerClass(scalar), address);
+	}
+
+	private void storeLeaf(string space, string address, int scalar, string reg) {
+		if (scalar == IRGPU_SCALAR_BOOL) {
+			string raw = self.op("selp.b32", "r", "1, 0, " + reg);
+			self.emitLine("st." + space + ".u8 " + address + ", " + raw);
+			return;
+		}
+		self.emitLine("st." + space + "." + self.memoryType(scalar) + " " + address + ", " + reg);
+	}
+
+	private string copy(string reg, int scalar) {
+		string registerClass = self.registerClass(scalar);
+		return self.op("mov." + self.moveType(registerClass), registerClass, reg);
+	}
+
+	private GpuPtxValue load(GpuPtxValue reference, IRGpuType type) {
+		GpuPtxValue result = GpuPtxValue(type);
+		Vector<int> scalars = [];
+		Vector<int> offsets = [];
+		self.appendLeaves(reference.type, 0, scalars, offsets);
+		for (int index = 0; index < scalars.length; index++) {
+			if (reference.space == "") {
+				result.registers.push(self.copy(reference.registers.get(index), scalars.get(index)));
+			} else {
+				string address = self.address(reference, offsets.get(index));
+				result.registers.push(self.loadLeaf(reference.space, address, scalars.get(index)));
+			}
+		}
+		return result;
+	}
+
+	private void store(GpuPtxValue reference, GpuPtxValue value) {
+		Vector<int> scalars = [];
+		Vector<int> offsets = [];
+		self.appendLeaves(reference.type, 0, scalars, offsets);
+		if (scalars.length != value.registers.length) { self.fail("a store's value does not have the type of its reference"); }
+		for (int index = 0; index < scalars.length; index++) {
+			if (reference.space == "") {
+				string move = self.moveType(self.registerClass(scalars.get(index)));
+				self.emitLine("mov." + move + " " + reference.registers.get(index) + ", " + value.registers.get(index));
+			} else {
+				string address = self.address(reference, offsets.get(index));
+				self.storeLeaf(reference.space, address, scalars.get(index), value.registers.get(index));
+			}
+		}
+	}
+
+	private GpuPtxValue memoryReference(IRGpuType type, string space, string symbol, string base, int offset) {
+		GpuPtxValue reference = GpuPtxValue(type);
+		reference.isReference = true;
+		reference.space = space;
+		reference.symbol = symbol;
+		reference.base = base;
+		reference.offset = offset;
+		return reference;
+	}
+
+	private GpuPtxValue registerReference(IRGpuType type, Vector<string> registers, int first, int count) {
+		GpuPtxValue reference = GpuPtxValue(type);
+		reference.isReference = true;
+		for (int index = 0; index < count; index++) { reference.registers.push(registers.get(first + index)); }
+		return reference;
+	}
+
+	/* Element `index` of the storage `reference` starts at. */
+	private GpuPtxValue element(GpuPtxValue reference, GpuPtxValue index, int stride, IRGpuType element) {
+		if (index.literal == "") { return self.indexed(reference, index, stride, element); }
+		string text = index.literal;
+		if (text.endsWith("u")) { text = text.substring(0, text.length - 1); }
+		int position = self.decimal(text);
+		if (reference.space == "") {
+			int count = self.leafCount(element);
+			return self.registerReference(element, reference.registers, position * count, count);
+		}
+		int offset = reference.offset + position * stride;
+		return self.memoryReference(element, reference.space, reference.symbol, reference.base, offset);
+	}
+
+	/* The same for a computed index: 64-bit address arithmetic. */
+	private GpuPtxValue indexed(GpuPtxValue reference, GpuPtxValue index, int stride, IRGpuType element) {
+		if (reference.space == "") { self.fail("a local that is indexed was not given memory"); }
+		string base = reference.base;
+		if (base == "") { base = self.op("mov.u64", "rd", reference.symbol); }
+		int scalar = index.type.scalar;
+		string wide = index.registers.get(0);
+		if (scalar == IRGPU_SCALAR_INT) {
+			wide = self.op("cvt.s64.s32", "rd", wide);
+		} else if (scalar != IRGPU_SCALAR_INT64 && scalar != IRGPU_SCALAR_UINT64) {
+			wide = self.op("cvt.u64.u32", "rd", wide);
+		}
+		string scaled = self.op("mul.lo.s64", "rd", wide + ", " + Strings.fromInt(stride));
+		string address = self.op("add.s64", "rd", base + ", " + scaled);
+		return self.memoryReference(element, reference.space, "", address, reference.offset);
+	}
+
+	/* ------------------------------------------------------------------
+	 * Scalar operations.
+	 * ------------------------------------------------------------------ */
+
+	private string maskByte(int scalar, string reg) {
+		if (scalar == IRGPU_SCALAR_UINT8) { return self.op("and.b32", "r", reg + ", 255"); }
+		return reg;
+	}
+
+	private string shiftCount(string registerClass, string count) {
+		if (registerClass == "rd") {
+			string narrow = self.op("cvt.u32.u64", "r", count);
+			return self.op("and.b32", "r", narrow + ", 63");
+		}
+		return self.op("and.b32", "r", count + ", 31");
+	}
+
+	private string unaryLeaf(int op, int scalar, string value) {
+		string registerClass = self.registerClass(scalar);
+		if (op == IRGPU_OP_NOT && registerClass == "p") { return self.op("not.pred", "p", value); }
+		if (op == IRGPU_OP_NEG && registerClass == "f") { return self.op("neg.f32", "f", value); }
+		if (registerClass == "r" || registerClass == "rd") {
+			string width = "32";
+			if (registerClass == "rd") { width = "64"; }
+			if (op == IRGPU_OP_NEG) { return self.maskByte(scalar, self.op("neg.s" + width, registerClass, value)); }
+			if (op == IRGPU_OP_BIT_NOT) { return self.maskByte(scalar, self.op("not.b" + width, registerClass, value)); }
+		}
+		self.fail("a unary operator is not defined for its operand");
+		return value;
+	}
+
+	private string binaryLeaf(int op, int scalar, string left, string right) {
+		string registerClass = self.registerClass(scalar);
+		string operands = left + ", " + right;
+		if (registerClass == "f") {
+			if (op == IRGPU_OP_ADD) { return self.op("add.rn.f32", "f", operands); }
+			if (op == IRGPU_OP_SUB) { return self.op("sub.rn.f32", "f", operands); }
+			if (op == IRGPU_OP_MUL) { return self.op("mul.rn.f32", "f", operands); }
+			if (op == IRGPU_OP_DIV) { return self.op("div.rn.f32", "f", operands); }
+		}
+		if (registerClass == "p") {
+			if (op == IRGPU_OP_LOGICAL_AND || op == IRGPU_OP_BIT_AND) { return self.op("and.pred", "p", operands); }
+			if (op == IRGPU_OP_LOGICAL_OR || op == IRGPU_OP_BIT_OR) { return self.op("or.pred", "p", operands); }
+			if (op == IRGPU_OP_BIT_XOR) { return self.op("xor.pred", "p", operands); }
+		}
+		if (registerClass == "r" || registerClass == "rd") {
+			string width = "32";
+			if (registerClass == "rd") { width = "64"; }
+			string sign = "u";
+			if (self.isSigned(scalar)) { sign = "s"; }
+			if (op == IRGPU_OP_ADD) { return self.maskByte(scalar, self.op("add.s" + width, registerClass, operands)); }
+			if (op == IRGPU_OP_SUB) { return self.maskByte(scalar, self.op("sub.s" + width, registerClass, operands)); }
+			if (op == IRGPU_OP_MUL) { return self.maskByte(scalar, self.op("mul.lo.s" + width, registerClass, operands)); }
+			if (op == IRGPU_OP_DIV) { return self.op("div." + sign + width, registerClass, operands); }
+			if (op == IRGPU_OP_REM) { return self.op("rem." + sign + width, registerClass, operands); }
+			if (op == IRGPU_OP_BIT_AND) { return self.op("and.b" + width, registerClass, operands); }
+			if (op == IRGPU_OP_BIT_OR) { return self.op("or.b" + width, registerClass, operands); }
+			if (op == IRGPU_OP_BIT_XOR) { return self.op("xor.b" + width, registerClass, operands); }
+			if (op == IRGPU_OP_SHL) {
+				string count = self.shiftCount(registerClass, right);
+				return self.maskByte(scalar, self.op("shl.b" + width, registerClass, left + ", " + count));
+			}
+			if (op == IRGPU_OP_SHR) {
+				string count = self.shiftCount(registerClass, right);
+				return self.op("shr." + sign + width, registerClass, left + ", " + count);
+			}
+		}
+		self.fail("an operator is not defined for its operands");
+		return left;
+	}
+
+	private string compareName(int op) {
+		if (op == IRGPU_OP_EQ) { return "eq"; }
+		if (op == IRGPU_OP_NE) { return "ne"; }
+		if (op == IRGPU_OP_LT) { return "lt"; }
+		if (op == IRGPU_OP_LE) { return "le"; }
+		if (op == IRGPU_OP_GT) { return "gt"; }
+		return "ge";
+	}
+
+	private string compareLeaf(int op, int scalar, string left, string right) {
+		string registerClass = self.registerClass(scalar);
+		string operands = left + ", " + right;
+		if (registerClass == "p") {
+			string differs = self.op("xor.pred", "p", operands);
+			if (op == IRGPU_OP_NE) { return differs; }
+			if (op == IRGPU_OP_EQ) { return self.op("not.pred", "p", differs); }
+		}
+		if (registerClass == "f") {
+			if (op == IRGPU_OP_NE) { return self.op("setp.neu.f32", "p", operands); }
+			return self.op("setp." + self.compareName(op) + ".f32", "p", operands);
+		}
+		if (registerClass == "r" || registerClass == "rd") {
+			string width = "32";
+			if (registerClass == "rd") { width = "64"; }
+			if (self.isSigned(scalar) || op == IRGPU_OP_EQ || op == IRGPU_OP_NE) { return self.op("setp." + self.compareName(op) + ".s" + width, "p", operands); }
+			string name = "hs";
+			if (op == IRGPU_OP_LT) {
+				name = "lo";
+			} else if (op == IRGPU_OP_LE) {
+				name = "ls";
+			} else if (op == IRGPU_OP_GT) {
+				name = "hi";
+			}
+			return self.op("setp." + name + ".u" + width, "p", operands);
+		}
+		self.fail("an operator is not defined for its operands");
+		return left;
+	}
+
+	private string selectLeaf(int scalar, string condition, string ifTrue, string ifFalse) {
+		string registerClass = self.registerClass(scalar);
+		if (registerClass == "p") {
+			string taken = self.op("and.pred", "p", condition + ", " + ifTrue);
+			string inverse = self.op("not.pred", "p", condition);
+			string other = self.op("and.pred", "p", inverse + ", " + ifFalse);
+			return self.op("or.pred", "p", taken + ", " + other);
+		}
+		string move = self.moveType(registerClass);
+		return self.op("selp." + move, registerClass, ifTrue + ", " + ifFalse + ", " + condition);
+	}
+
+	private string convertLeaf(int source, int target, string value) {
+		if (source == target) { return value; }
+		if (source == IRGPU_SCALAR_FLOAT16) { return self.convertLeaf(IRGPU_SCALAR_FLOAT, target, self.op("cvt.f32.f16", "f", value)); }
+		if (source == IRGPU_SCALAR_BFLOAT16) {
+			string wide = self.op("cvt.u32.u16", "r", value);
+			string shifted = self.op("shl.b32", "r", wide + ", 16");
+			return self.convertLeaf(IRGPU_SCALAR_FLOAT, target, self.op("mov.b32", "f", shifted));
+		}
+		if (target == IRGPU_SCALAR_FLOAT16) { return self.op("cvt.rn.f16.f32", "rs", self.convertLeaf(source, IRGPU_SCALAR_FLOAT, value)); }
+		if (target == IRGPU_SCALAR_BFLOAT16) { return self.toBFloat16(self.convertLeaf(source, IRGPU_SCALAR_FLOAT, value)); }
+		string sourceClass = self.registerClass(source);
+		string targetClass = self.registerClass(target);
+		if (targetClass == "p") {
+			if (sourceClass == "f") { return self.op("setp.neu.f32", "p", value + ", " + self.zero); }
+			if (sourceClass == "rd") { return self.op("setp.ne.b64", "p", value + ", 0"); }
+			return self.op("setp.ne.b32", "p", value + ", 0");
+		}
+		if (sourceClass == "p") {
+			if (targetClass == "f") { return self.op("selp.f32", "f", self.one + ", " + self.zero + ", " + value); }
+			if (targetClass == "rd") { return self.op("selp.b64", "rd", "1, 0, " + value); }
+			return self.op("selp.b32", "r", "1, 0, " + value);
+		}
+		if (sourceClass == "r") {
+			if (targetClass == "r") { return self.maskByte(target, value); }
+			if (targetClass == "rd") {
+				if (source == IRGPU_SCALAR_INT) { return self.op("cvt.s64.s32", "rd", value); }
+				return self.op("cvt.u64.u32", "rd", value);
+			}
+			if (source == IRGPU_SCALAR_INT) { return self.op("cvt.rn.f32.s32", "f", value); }
+			return self.op("cvt.rn.f32.u32", "f", value);
+		}
+		if (sourceClass == "rd") {
+			if (targetClass == "rd") { return value; }
+			if (targetClass == "r") { return self.maskByte(target, self.op("cvt.u32.u64", "r", value)); }
+			if (source == IRGPU_SCALAR_INT64) { return self.op("cvt.rn.f32.s64", "f", value); }
+			return self.op("cvt.rn.f32.u64", "f", value);
+		}
+		if (targetClass == "rd") {
+			if (target == IRGPU_SCALAR_INT64) { return self.op("cvt.rzi.s64.f32", "rd", value); }
+			return self.op("cvt.rzi.u64.f32", "rd", value);
+		}
+		if (target == IRGPU_SCALAR_INT) { return self.op("cvt.rzi.s32.f32", "r", value); }
+		return self.maskByte(target, self.op("cvt.rzi.u32.f32", "r", value));
+	}
+
+	/* Round to nearest even into the high 16 bits; a NaN stays a quiet NaN. */
+	private string toBFloat16(string value) {
+		string bits = self.op("mov.b32", "r", value);
+		string high = self.op("shr.u32", "r", bits + ", 16");
+		string odd = self.op("and.b32", "r", high + ", 1");
+		string bias = self.op("add.s32", "r", odd + ", 32767");
+		string total = self.op("add.s32", "r", bits + ", " + bias);
+		string rounded = self.op("shr.u32", "r", total + ", 16");
+		string quiet = self.op("or.b32", "r", high + ", 64");
+		string isNan = self.op("setp.nan.f32", "p", value + ", " + value);
+		string chosen = self.op("selp.b32", "r", quiet + ", " + rounded + ", " + isNan);
+		return self.op("cvt.u16.u32", "rs", chosen);
+	}
+
+	private string bitcastLeaf(int source, int target, string value) {
+		string sourceClass = self.registerClass(source);
+		string targetClass = self.registerClass(target);
+		if (sourceClass == targetClass) { return value; }
+		if ((sourceClass == "r" && targetClass == "f") || (sourceClass == "f" && targetClass == "r")) { return self.op("mov.b32", targetClass, value); }
+		self.fail("a bitcast between these types is not defined");
+		return value;
+	}
+
+	/* ------------------------------------------------------------------
+	 * Literals.
+	 * ------------------------------------------------------------------ */
+
+	/* A signed decimal integer; the IR's literals are canonical, so nothing
+	 * else occurs. */
+	private int decimal(string text) {
+		int position = 0;
+		bool negative = false;
+		if (text.startsWith("-") || text.startsWith("+")) {
+			negative = text.startsWith("-");
+			position = 1;
+		}
+		int value = 0;
+		if (position >= text.length) { self.fail("'" + text + "' is not a decimal integer"); }
+		while (position < text.length) {
+			int digit = "0123456789".indexOf(text.substring(position, 1));
+			if (digit < 0) { self.fail("'" + text + "' is not a decimal integer"); }
+			value = value * 10 + digit;
+			position = position + 1;
+		}
+		if (negative) { return -value; }
+		return value;
+	}
+
+	private int hexDigit(string character) {
+		string digits = "0123456789abcdef";
+		return digits.indexOf(character.toLower());
+	}
+
+	private string hex(unsigned long long value, int digits) {
+		string text = "";
+		for (int index = 0; index < digits; index++) {
+			int digit = (int)(value % 16ULL);
+			text = "0123456789ABCDEF".substring(digit, 1) + text;
+			value = value / 16ULL;
+		}
+		return text;
+	}
+
+	/* The binary32 bits of a canonical C99 hexadecimal float literal. */
+	private unsigned long long floatBits(string literal) {
+		string text = literal;
+		unsigned long long sign = 0ULL;
+		if (text.startsWith("-")) {
+			sign = 0x80000000ULL;
+			text = text.substring(1, text.length - 1);
+		}
+		if (text == "inf") { return sign + 0x7F800000ULL; }
+		if (text == "nan") { return 0x7FC00000ULL; }
+		if (!text.startsWith("0x")) { self.fail("'" + text + "' is not a canonical float literal"); }
+		int position = 2;
+		unsigned long long mantissa = 0ULL;
+		int fractionDigits = 0;
+		bool seenPoint = false;
+		while (position < text.length && text.substring(position, 1) != "p") {
+			string character = text.substring(position, 1);
+			position = position + 1;
+			if (character == ".") {
+				seenPoint = true;
+				continue;
+			}
+			int digit = self.hexDigit(character);
+			if (digit < 0 || mantissa >= 0x1000000000000000ULL) { self.fail("'" + text + "' is not a canonical float literal"); }
+			mantissa = mantissa * 16ULL + (unsigned long long)digit;
+			if (seenPoint) { fractionDigits = fractionDigits + 1; }
+		}
+		if (position >= text.length) { self.fail("'" + text + "' is not a canonical float literal"); }
+		int exponent = self.decimal(text.substring(position + 1, text.length - position - 1)) - 4 * fractionDigits;
+		if (mantissa == 0ULL) { return sign; }
+		/* Normalize to a 24-bit mantissa: value = mantissa * 2 ** exponent. */
+		while (mantissa >= 0x1000000ULL) {
+			mantissa = mantissa / 2ULL;
+			exponent = exponent + 1;
+		}
+		while (mantissa < 0x800000ULL) {
+			mantissa = mantissa * 2ULL;
+			exponent = exponent - 1;
+		}
+		while (exponent < -149) {
+			mantissa = mantissa / 2ULL;
+			exponent = exponent + 1;
+		}
+		if (mantissa < 0x800000ULL) { return sign + mantissa; }
+		if (exponent > 104) { return sign + 0x7F800000ULL; }
+		return sign + (unsigned long long)(exponent + 150) * 0x800000ULL + (mantissa - 0x800000ULL);
+	}
+
+	private string constant(IRGpuType type, string text) {
+		int scalar = type.scalar;
+		string registerClass = self.registerClass(scalar);
+		if (registerClass == "p") {
+			if (text == "true") { return self.op("mov.pred", "p", "1"); }
+			return self.op("mov.pred", "p", "0");
+		}
+		if (registerClass == "f") { return self.op("mov.f32", "f", "0f" + self.hex(self.floatBits(text), 8)); }
+		if (registerClass == "rs") { self.fail("a 16-bit float has no literal"); }
+		string literal = text;
+		if (literal.endsWith("u")) { literal = literal.substring(0, literal.length - 1) + "U"; }
+		return self.op("mov." + self.moveType(registerClass), registerClass, literal);
+	}
+
+	/* ------------------------------------------------------------------
+	 * Functions.
+	 * ------------------------------------------------------------------ */
+
+	private string parameter(string name, IRGpuType type) { return ".param .align " + Strings.fromInt(self.alignOf(type)) + " .b8 " + name + "[" + Strings.fromInt(self.sizeOf(type)) + "]"; }
+
+	/* Which locals a `ref.index` with a computed index reaches. Those live in
+	 * memory and the rest in registers. The uniform block is treated the same
+	 * way: when one of its arrays is indexed by a computed value the entry
+	 * copies the block into local memory first, so a parameter is only ever
+	 * read at a constant offset. */
+	private Vector<bool> localRoots(IRGpuFunction fn) {
+		Vector<int> roots = [];
+		Vector<bool> constants = [];
+		for (int index = 0; index < fn.valueCount + 1; index++) {
+			roots.push(-1);
+			constants.push(false);
+		}
+		Vector<bool> indexed = [];
+		for (int index = 0; index < fn.locals.length; index++) { indexed.push(false); }
+		self.uniformCopied = false;
+		for instruction in fn.instructions {
+			if (instruction.op == IRGPU_OP_CONST) {
+				constants.set(instruction.result, true);
+			} else if (instruction.op == IRGPU_OP_REF_LOCAL) {
+				roots.set(instruction.result, instruction.index);
+			} else if (instruction.op == IRGPU_OP_REF_UNIFORM) {
+				roots.set(instruction.result, -2);
+			} else if (instruction.op == IRGPU_OP_REF_FIELD || instruction.op == IRGPU_OP_REF_COMPONENT) {
+				roots.set(instruction.result, roots.get(instruction.operands.get(0)));
+			} else if (instruction.op == IRGPU_OP_REF_INDEX) {
+				int root = roots.get(instruction.operands.get(0));
+				roots.set(instruction.result, root);
+				if (!constants.get(instruction.operands.get(1))) {
+					if (root >= 0) {
+						indexed.set(root, true);
+					} else if (root == -2) {
+						self.uniformCopied = true;
+					}
+				}
+			}
+		}
+		return indexed;
+	}
+
+	private void emitFunction(IRGpuFunction fn, int ordinal, bool isEntry) {
+		self.current = fn;
+		self.ordinal = ordinal;
+		self.isEntry = isEntry;
+		self.body = [];
+		self.counts = {};
+		self.values = [];
+		self.defined = [];
+		self.locals = [];
+		self.localLines = [];
+		self.params = [];
+		self.regions = [];
+		self.buffers = [];
+		GpuPtxValue nothing = GpuPtxValue(IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE));
+		for (int index = 0; index < fn.valueCount + 1; index++) {
+			self.values.push(nothing);
+			self.defined.push(false);
+		}
+		for (int index = 0; index < 64; index++) { self.buffers.push(""); }
+		Vector<string> header = [];
+		Vector<bool> indexed = self.localRoots(fn);
+		if (isEntry) {
+			self.entryHeader(header);
+		} else {
+			self.helperHeader(fn, header);
+		}
+		for (int index = 0; index < fn.locals.length; index++) {
+			IRGpuSlot slot = fn.locals.get(index);
+			if (indexed.get(index)) {
+				string symbol = self.localSymbol(index);
+				self.localLines.push("    .local .align " + Strings.fromInt(self.alignOf(slot.type)) + " .b8 " + symbol + "[" + Strings.fromInt(self.sizeOf(slot.type)) + "];");
+				self.locals.push(self.memoryReference(slot.type, "local", symbol, "", 0));
+			} else {
+				Vector<int> scalars = [];
+				Vector<int> offsets = [];
+				self.appendLeaves(slot.type, 0, scalars, offsets);
+				GpuPtxValue reference = GpuPtxValue(slot.type);
+				reference.isReference = true;
+				for scalar in scalars { reference.registers.push(self.registerFor(scalar)); }
+				self.locals.push(reference);
+			}
+		}
+		for (int position = 0; position < fn.instructions.length; position++) { self.instruction(fn.instructions.get(position), position); }
+		if (self.regions.length != 0) { self.fail("function '" + fn.name + "' leaves a region open"); }
+		int count = fn.instructions.length;
+		if (count == 0 || fn.instructions.get(count - 1).op != IRGPU_OP_RETURN) { self.emitLine("ret"); }
+		for line in header { self.lines.push(line); }
+		self.lines.push("{");
+		self.declare("p", ".pred");
+		self.declare("rs", ".b16");
+		self.declare("r", ".b32");
+		self.declare("rd", ".b64");
+		self.declare("f", ".f32");
+		for line in self.localLines { self.lines.push(line); }
+		for line in self.body { self.lines.push(line); }
+		self.lines.push("}");
+		self.lines.push("");
+	}
+
+	private void declare(string registerClass, string type) {
+		int count = 0;
+		if (self.counts.has(registerClass)) { count = self.counts.get(registerClass); }
+		if (count > 0) { self.lines.push("    .reg " + type + " %" + registerClass + "<" + Strings.fromInt(count) + ">;"); }
+	}
+
+	private void entryHeader(Vector<string> header) {
+		IRGpuEntry entry = self.entry;
+		Vector<string> parameters = [];
+		if (entry.uniformStruct != "") {
+			IRGpuStruct block = self.structNamed(entry.uniformStruct);
+			parameters.push(".param .align 16 .b8 __btrc_uniforms[" + Strings.fromInt(block.size) + "]");
+			if (self.uniformCopied) {
+				self.localLines.push("    .local .align 16 .b8 __btrc_uniform_copy[" + Strings.fromInt(block.size) + "];");
+				int offset = 0;
+				while (offset + 8 <= block.size) {
+					string word = self.op("ld.param.u64", "rd", "[__btrc_uniforms+" + Strings.fromInt(offset) + "]");
+					self.emitLine("st.local.u64 [__btrc_uniform_copy+" + Strings.fromInt(offset) + "], " + word);
+					offset = offset + 8;
+				}
+				while (offset < block.size) {
+					string single = self.op("ld.param.u8", "r", "[__btrc_uniforms+" + Strings.fromInt(offset) + "]");
+					self.emitLine("st.local.u8 [__btrc_uniform_copy+" + Strings.fromInt(offset) + "], " + single);
+					offset = offset + 1;
+				}
+			}
+		}
+		for resource in entry.resources {
+			if (resource.kind == IRGPU_RESOURCE_BUFFER) {
+				string name = "__btrc_buffer_" + Strings.fromInt(resource.slot);
+				parameters.push(".param .u64 " + name);
+				string pointer = self.op("ld.param.u64", "rd", "[" + name + "]");
+				self.buffers.set(resource.slot, self.op("cvta.to.global.u64", "rd", pointer));
+			}
+		}
+		self.signature(".visible .entry " + entry.symbol, parameters, header);
+	}
+
+	private void helperHeader(IRGpuFunction fn, Vector<string> header) {
+		Vector<string> parameters = [];
+		for (int index = 0; index < fn.params.length; index++) {
+			IRGpuSlot slot = fn.params.get(index);
+			string name = "__btrc_p" + Strings.fromInt(index);
+			parameters.push(self.parameter(name, slot.type));
+			self.params.push(self.load(self.memoryReference(slot.type, "param", name, "", 0), slot.type));
+		}
+		string prefix = ".func ";
+		if (fn.returnType.kind != IRGPU_TYPE_VOID) { prefix = ".func (" + self.parameter("__btrc_ret", fn.returnType) + ") "; }
+		self.signature(prefix + fn.name, parameters, header);
+	}
+
+	private void signature(string prefix, Vector<string> parameters, Vector<string> header) {
+		if (parameters.length == 0) {
+			header.push(prefix + "()");
+			return;
+		}
+		header.push(prefix + "(");
+		for (int index = 0; index < parameters.length; index++) {
+			string comma = ",";
+			if (index + 1 == parameters.length) { comma = ""; }
+			header.push("    " + parameters.get(index) + comma);
+		}
+		header.push(")");
+	}
+
+	/* ------------------------------------------------------------------
+	 * Instructions.
+	 * ------------------------------------------------------------------ */
+
+	private GpuPtxValue value(int number) {
+		if (number <= 0 || number >= self.values.length || !self.defined.get(number)) {
+			self.fail("value %" + Strings.fromInt(number) + " is used before it is defined");
+			return GpuPtxValue(IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE));
+		}
+		return self.values.get(number);
+	}
+
+	private IRGpuType resultType(IRGpuInstruction instruction) {
+		IRGpuType? type = instruction.type;
+		if (type == null) {
+			self.fail("an instruction defines a value without a type");
+			return IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE);
+		}
+		return type;
+	}
+
+	private void define(IRGpuInstruction instruction, GpuPtxValue value) {
+		if (instruction.result <= 0 || instruction.result >= self.values.length) {
+			self.fail("an instruction defines a value without a number");
+			return;
+		}
+		self.values.set(instruction.result, value);
+		self.defined.set(instruction.result, true);
+	}
+
+	private bool isTerminator(int op) { return op == IRGPU_OP_BREAK || op == IRGPU_OP_CONTINUE || op == IRGPU_OP_SWITCH_BREAK || op == IRGPU_OP_RETURN || op == IRGPU_OP_DISCARD; }
+
+	private void instruction(IRGpuInstruction instruction, int position) {
+		int op = instruction.op;
+		if (op == IRGPU_OP_CONST) {
+			IRGpuType type = self.resultType(instruction);
+			GpuPtxValue value = GpuPtxValue(type);
+			value.registers.push(self.constant(type, instruction.text));
+			if (type.scalar == IRGPU_SCALAR_INT || type.scalar == IRGPU_SCALAR_UINT) { value.literal = instruction.text; }
+			self.define(instruction, value);
+		} else if (op == IRGPU_OP_PARAM) {
+			if (instruction.index < 0 || instruction.index >= self.params.length) { self.fail("'param' names no parameter of '" + self.current.name + "'"); }
+			self.define(instruction, self.params.get(instruction.index));
+		} else if (op == IRGPU_OP_INPUT) {
+			self.define(instruction, self.input(instruction));
+		} else if (op == IRGPU_OP_REF_LOCAL) {
+			self.define(instruction, self.locals.get(instruction.index));
+		} else if (op == IRGPU_OP_REF_UNIFORM) {
+			IRGpuField field = self.structNamed(self.entry.uniformStruct).fields.get(instruction.index);
+			if (self.uniformCopied) {
+				self.define(instruction, self.memoryReference(field.type, "local", "__btrc_uniform_copy", "", field.offset));
+			} else {
+				self.define(instruction, self.memoryReference(field.type, "param", "__btrc_uniforms", "", field.offset));
+			}
+		} else if (op == IRGPU_OP_REF_BUFFER) {
+			self.define(instruction, self.bufferReference(instruction));
+		} else if (op == IRGPU_OP_REF_SHARED) {
+			IRGpuSharedMemory shared = self.entry.shared.get(instruction.index);
+			string symbol = self.sharedSymbol(instruction.index);
+			GpuPtxValue array = self.memoryReference(shared.element, "shared", symbol, "", 0);
+			GpuPtxValue index = self.value(instruction.operands.get(0));
+			self.define(instruction, self.element(array, index, self.sizeOf(shared.element), shared.element));
+		} else if (op == IRGPU_OP_REF_FIELD) {
+			self.define(instruction, self.fieldReference(instruction));
+		} else if (op == IRGPU_OP_REF_INDEX) {
+			self.define(instruction, self.indexReference(instruction));
+		} else if (op == IRGPU_OP_REF_COMPONENT) {
+			GpuPtxValue reference = self.value(instruction.operands.get(0));
+			IRGpuType scalar = self.scalarType(reference.type.scalar);
+			if (reference.space == "") {
+				self.define(instruction, self.registerReference(scalar, reference.registers, instruction.index, 1));
+			} else {
+				int offset = reference.offset + 4 * instruction.index;
+				self.define(instruction, self.memoryReference(scalar, reference.space, reference.symbol, reference.base, offset));
+			}
+		} else if (op == IRGPU_OP_LOAD || op == IRGPU_OP_ATOMIC_LOAD) {
+			self.define(instruction, self.load(self.value(instruction.operands.get(0)), self.resultType(instruction)));
+		} else if (op == IRGPU_OP_STORE || op == IRGPU_OP_ATOMIC_STORE) {
+			self.store(self.value(instruction.operands.get(0)), self.value(instruction.operands.get(1)));
+		} else if (op == IRGPU_OP_ATOMIC_UPDATE) {
+			self.define(instruction, self.atomicUpdate(instruction));
+		} else if (op == IRGPU_OP_NEG || op == IRGPU_OP_NOT || op == IRGPU_OP_BIT_NOT) {
+			GpuPtxValue operand = self.value(instruction.operands.get(0));
+			GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+			for reg in operand.registers { result.registers.push(self.unaryLeaf(op, operand.type.scalar, reg)); }
+			self.define(instruction, result);
+		} else if (op == IRGPU_OP_EQ || op == IRGPU_OP_NE) {
+			self.define(instruction, self.equality(instruction));
+		} else if (op == IRGPU_OP_LT || op == IRGPU_OP_LE || op == IRGPU_OP_GT || op == IRGPU_OP_GE) {
+			GpuPtxValue left = self.value(instruction.operands.get(0));
+			GpuPtxValue right = self.value(instruction.operands.get(1));
+			GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+			result.registers.push(self.compareLeaf(op, left.type.scalar, left.registers.get(0), right.registers.get(0)));
+			self.define(instruction, result);
+		} else if (op == IRGPU_OP_MAT_MUL) {
+			self.define(instruction, self.matrixMultiply(instruction));
+		} else if (op == IRGPU_OP_SELECT) {
+			GpuPtxValue condition = self.value(instruction.operands.get(0));
+			GpuPtxValue ifTrue = self.value(instruction.operands.get(1));
+			GpuPtxValue ifFalse = self.value(instruction.operands.get(2));
+			GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+			Vector<int> scalars = [];
+			Vector<int> offsets = [];
+			self.appendLeaves(result.type, 0, scalars, offsets);
+			for (int index = 0; index < scalars.length; index++) { result.registers.push(self.selectLeaf(scalars.get(index), condition.registers.get(0), ifTrue.registers.get(index), ifFalse.registers.get(index))); }
+			self.define(instruction, result);
+		} else if (op == IRGPU_OP_CONVERT || op == IRGPU_OP_BITCAST) {
+			GpuPtxValue operand = self.value(instruction.operands.get(0));
+			GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+			for reg in operand.registers {
+				if (op == IRGPU_OP_CONVERT) {
+					result.registers.push(self.convertLeaf(operand.type.scalar, result.type.scalar, reg));
+				} else {
+					result.registers.push(self.bitcastLeaf(operand.type.scalar, result.type.scalar, reg));
+				}
+			}
+			self.define(instruction, result);
+		} else if (op == IRGPU_OP_SPLAT) {
+			GpuPtxValue operand = self.value(instruction.operands.get(0));
+			GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+			for (int index = 0; index < result.type.rows; index++) { result.registers.push(operand.registers.get(0)); }
+			self.define(instruction, result);
+		} else if (op == IRGPU_OP_CONSTRUCT) {
+			GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+			for number in instruction.operands {
+				for reg in self.value(number).registers { result.registers.push(reg); }
+			}
+			if (result.registers.length != self.leafCount(result.type)) { self.fail("a 'construct' does not fill its type"); }
+			self.define(instruction, result);
+		} else if (op == IRGPU_OP_EXTRACT) {
+			self.define(instruction, self.extract(instruction));
+		} else if (op == IRGPU_OP_SWIZZLE) {
+			GpuPtxValue operand = self.value(instruction.operands.get(0));
+			GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+			for (int index = 0; index < instruction.text.length; index++) { result.registers.push(operand.registers.get("xyzw".indexOf(instruction.text.substring(index, 1)))); }
+			self.define(instruction, result);
+		} else if (op == IRGPU_OP_CALL) {
+			self.call(instruction);
+		} else if (op == IRGPU_OP_BUILTIN) {
+			self.builtin(instruction);
+		} else if (op == IRGPU_OP_BARRIER) {
+			self.emitLine("bar.sync 0");
+		} else if (op == IRGPU_OP_IF) {
+			GpuPtxRegion region = GpuPtxRegion("if");
+			region.elseLabel = instruction.labels.get(1);
+			region.mergeLabel = instruction.labels.get(2);
+			self.regions.push(region);
+			GpuPtxValue condition = self.value(instruction.operands.get(0));
+			self.emitLine("@!" + condition.registers.get(0) + " bra " + self.label(region.elseLabel));
+		} else if (op == IRGPU_OP_ELSE) {
+			GpuPtxRegion region = self.innermost("if");
+			region.hasElse = true;
+			if (!self.isTerminator(self.current.instructions.get(position - 1).op)) {
+				self.emitLine("bra " + self.label(region.mergeLabel));
+				region.mergeUsed = true;
+			}
+			self.raw(self.label(region.elseLabel) + ":");
+		} else if (op == IRGPU_OP_END_IF) {
+			GpuPtxRegion region = self.regions.pop();
+			if (!region.hasElse || region.mergeUsed) { self.raw(self.label(region.mergeLabel) + ":"); }
+		} else if (op == IRGPU_OP_LOOP) {
+			GpuPtxRegion region = GpuPtxRegion("loop");
+			region.headerLabel = instruction.labels.get(0);
+			region.mergeLabel = instruction.labels.get(3);
+			self.regions.push(region);
+			self.raw(self.label(region.headerLabel) + ":");
+		} else if (op == IRGPU_OP_END_LOOP) {
+			GpuPtxRegion region = self.regions.pop();
+			if (!self.isTerminator(self.current.instructions.get(position - 1).op)) { self.emitLine("bra " + self.label(region.headerLabel)); }
+			if (region.mergeUsed) { self.raw(self.label(region.mergeLabel) + ":"); }
+		} else if (op == IRGPU_OP_BREAK) {
+			GpuPtxRegion region = self.innermost("loop");
+			region.mergeUsed = true;
+			self.emitLine("bra " + self.label(region.mergeLabel));
+		} else if (op == IRGPU_OP_CONTINUE) {
+			self.emitLine("bra " + self.label(self.innermost("loop").headerLabel));
+		} else if (op == IRGPU_OP_SWITCH) {
+			GpuPtxRegion region = GpuPtxRegion("switch");
+			region.mergeLabel = instruction.labels.get(0);
+			self.regions.push(region);
+			self.switchDispatch(instruction, position);
+		} else if (op == IRGPU_OP_CASE || op == IRGPU_OP_DEFAULT) {
+			GpuPtxRegion region = self.innermost("switch");
+			int previous = self.current.instructions.get(position - 1).op;
+			if (previous != IRGPU_OP_SWITCH && !self.isTerminator(previous)) {
+				self.emitLine("bra " + self.label(region.mergeLabel));
+				region.mergeUsed = true;
+			}
+			self.raw(self.label(instruction.labels.get(0)) + ":");
+		} else if (op == IRGPU_OP_SWITCH_BREAK) {
+			GpuPtxRegion region = self.innermost("switch");
+			region.mergeUsed = true;
+			self.emitLine("bra " + self.label(region.mergeLabel));
+		} else if (op == IRGPU_OP_END_SWITCH) {
+			GpuPtxRegion region = self.regions.pop();
+			if (region.mergeUsed) { self.raw(self.label(region.mergeLabel) + ":"); }
+		} else if (op == IRGPU_OP_RETURN) {
+			if (instruction.operands.length > 0) {
+				GpuPtxValue value = self.value(instruction.operands.get(0));
+				self.store(self.memoryReference(value.type, "param", "__btrc_ret", "", 0), value);
+			}
+			self.emitLine("ret");
+		} else if (op == IRGPU_OP_ADD || op == IRGPU_OP_SUB || op == IRGPU_OP_MUL || op == IRGPU_OP_DIV || op == IRGPU_OP_REM || op == IRGPU_OP_BIT_AND || op == IRGPU_OP_BIT_OR || op == IRGPU_OP_BIT_XOR || op == IRGPU_OP_SHL || op == IRGPU_OP_SHR || op == IRGPU_OP_LOGICAL_AND || op == IRGPU_OP_LOGICAL_OR) {
+			GpuPtxValue left = self.value(instruction.operands.get(0));
+			GpuPtxValue right = self.value(instruction.operands.get(1));
+			GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+			for (int index = 0; index < left.registers.length; index++) { result.registers.push(self.binaryLeaf(op, left.type.scalar, left.registers.get(index), right.registers.get(index))); }
+			self.define(instruction, result);
+		} else {
+			self.fail("a texture or pixel-stage instruction has no PTX form: CUDA runs compute entries only");
+		}
+	}
+
+	private GpuPtxRegion innermost(string kind) {
+		int index = self.regions.length - 1;
+		while (index >= 0) {
+			if (self.regions.get(index).kind == kind) { return self.regions.get(index); }
+			index = index - 1;
+		}
+		self.fail("an instruction closes or leaves a '" + kind + "' that is not open");
+		return GpuPtxRegion(kind);
+	}
+
+	private GpuPtxValue input(IRGpuInstruction instruction) {
+		GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+		Vector<string> axes = ["x", "y", "z"];
+		for axis in axes {
+			if (instruction.text == "local_id") {
+				result.registers.push(self.op("mov.u32", "r", "%tid." + axis));
+			} else if (instruction.text == "group_id") {
+				result.registers.push(self.op("mov.u32", "r", "%ctaid." + axis));
+			} else if (instruction.text == "global_id") {
+				string group = self.op("mov.u32", "r", "%ctaid." + axis);
+				string size = self.op("mov.u32", "r", "%ntid." + axis);
+				string first = self.op("mul.lo.s32", "r", group + ", " + size);
+				string local = self.op("mov.u32", "r", "%tid." + axis);
+				result.registers.push(self.op("add.s32", "r", first + ", " + local));
+			} else {
+				self.fail("input '" + instruction.text + "' does not exist in a compute stage");
+			}
+		}
+		return result;
+	}
+
+	private GpuPtxValue bufferReference(IRGpuInstruction instruction) {
+		for resource in self.entry.resources {
+			if (resource.slot == instruction.index && resource.kind == IRGPU_RESOURCE_BUFFER) {
+				IRGpuType? element = resource.element;
+				if (element == null || instruction.index >= self.buffers.length || self.buffers.get(instruction.index) == "") { break; }
+				GpuPtxValue array = self.memoryReference(element, "global", "", self.buffers.get(instruction.index), 0);
+				GpuPtxValue index = self.value(instruction.operands.get(0));
+				return self.element(array, index, self.sizeOf(element), element);
+			}
+		}
+		self.fail("'ref.buffer' names slot " + Strings.fromInt(instruction.index) + ", which is not a buffer");
+		return GpuPtxValue(IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE));
+	}
+
+	private GpuPtxValue fieldReference(IRGpuInstruction instruction) {
+		GpuPtxValue reference = self.value(instruction.operands.get(0));
+		Vector<IRGpuField> fields = self.structNamed(reference.type.structName).fields;
+		IRGpuField field = fields.get(instruction.index);
+		if (reference.space != "") {
+			int offset = reference.offset + field.offset;
+			return self.memoryReference(field.type, reference.space, reference.symbol, reference.base, offset);
+		}
+		int first = 0;
+		for (int index = 0; index < instruction.index; index++) { first = first + self.leafCount(fields.get(index).type); }
+		return self.registerReference(field.type, reference.registers, first, self.leafCount(field.type));
+	}
+
+	private GpuPtxValue indexReference(IRGpuInstruction instruction) {
+		GpuPtxValue reference = self.value(instruction.operands.get(0));
+		GpuPtxValue index = self.value(instruction.operands.get(1));
+		IRGpuType type = reference.type;
+		IRGpuType? element = type.element;
+		if (type.kind == IRGPU_TYPE_ARRAY && element != null) { return self.element(reference, index, self.sizeOf(element), element); }
+		if (type.kind == IRGPU_TYPE_MATRIX) { return self.element(reference, index, self.vectorSize(type.rows), self.vectorType(type.scalar, type.rows)); }
+		if (type.kind == IRGPU_TYPE_VECTOR) { return self.element(reference, index, 4, self.scalarType(type.scalar)); }
+		self.fail("'ref.index' applies to an array, a matrix or a vector");
+		return reference;
+	}
+
+	private GpuPtxValue atomicUpdate(IRGpuInstruction instruction) {
+		GpuPtxValue reference = self.value(instruction.operands.get(0));
+		string operand = self.value(instruction.operands.get(1)).registers.get(0);
+		if (reference.space != "global" && reference.space != "shared") { self.fail("an atomic lives in a buffer or in shared memory"); }
+		string prefix = "atom." + reference.space + ".";
+		string address = self.address(reference, 0);
+		string sign = "u32";
+		if (reference.type.scalar == IRGPU_SCALAR_INT) { sign = "s32"; }
+		GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+		string name = instruction.text;
+		if (name == "add") {
+			result.registers.push(self.op(prefix + "add." + sign, "r", address + ", " + operand));
+		} else if (name == "sub") {
+			string negated = self.op("neg.s32", "r", operand);
+			result.registers.push(self.op(prefix + "add." + sign, "r", address + ", " + negated));
+		} else if (name == "min" || name == "max") {
+			result.registers.push(self.op(prefix + name + "." + sign, "r", address + ", " + operand));
+		} else if (name == "and" || name == "or" || name == "xor") {
+			result.registers.push(self.op(prefix + name + ".b32", "r", address + ", " + operand));
+		} else if (name == "exchange") {
+			result.registers.push(self.op(prefix + "exch.b32", "r", address + ", " + operand));
+		} else {
+			self.fail("atomic update '" + name + "' does not exist");
+		}
+		return result;
+	}
+
+	private GpuPtxValue equality(IRGpuInstruction instruction) {
+		GpuPtxValue left = self.value(instruction.operands.get(0));
+		GpuPtxValue right = self.value(instruction.operands.get(1));
+		GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+		string combined = "";
+		for (int index = 0; index < left.registers.length; index++) {
+			string single = self.compareLeaf(instruction.op, left.type.scalar, left.registers.get(index), right.registers.get(index));
+			if (combined == "") {
+				combined = single;
+			} else if (instruction.op == IRGPU_OP_EQ) {
+				combined = self.op("and.pred", "p", combined + ", " + single);
+			} else {
+				combined = self.op("or.pred", "p", combined + ", " + single);
+			}
+		}
+		result.registers.push(combined);
+		return result;
+	}
+
+	/* Sum of products in index order, every operation rounded on its own. */
+	private string dot(Vector<string> left, int leftFirst, int leftStep, Vector<string> right, int rightFirst, int count) {
+		string total = "";
+		for (int index = 0; index < count; index++) {
+			string product = self.op("mul.rn.f32", "f", left.get(leftFirst + index * leftStep) + ", " + right.get(rightFirst + index));
+			if (total == "") {
+				total = product;
+			} else {
+				total = self.op("add.rn.f32", "f", total + ", " + product);
+			}
+		}
+		return total;
+	}
+
+	private GpuPtxValue matrixMultiply(IRGpuInstruction instruction) {
+		GpuPtxValue left = self.value(instruction.operands.get(0));
+		GpuPtxValue right = self.value(instruction.operands.get(1));
+		GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+		bool leftMatrix = left.type.kind == IRGPU_TYPE_MATRIX;
+		bool rightMatrix = right.type.kind == IRGPU_TYPE_MATRIX;
+		if (leftMatrix && rightMatrix) {
+			int rows = left.type.rows;
+			for (int column = 0; column < right.type.columns; column++) {
+				for (int row = 0; row < rows; row++) { result.registers.push(self.dot(left.registers, row, rows, right.registers, column * right.type.rows, left.type.columns)); }
+			}
+		} else if (leftMatrix) {
+			int rows = left.type.rows;
+			for (int row = 0; row < rows; row++) { result.registers.push(self.dot(left.registers, row, rows, right.registers, 0, left.type.columns)); }
+		} else if (rightMatrix) {
+			for (int column = 0; column < right.type.columns; column++) { result.registers.push(self.dot(left.registers, 0, 1, right.registers, column * right.type.rows, right.type.rows)); }
+		} else {
+			self.fail("'matmul' needs a matrix operand");
+		}
+		return result;
+	}
+
+	private GpuPtxValue extract(IRGpuInstruction instruction) {
+		GpuPtxValue operand = self.value(instruction.operands.get(0));
+		GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+		IRGpuType type = operand.type;
+		IRGpuType? element = type.element;
+		int first = 0;
+		if (type.kind == IRGPU_TYPE_VECTOR) {
+			first = instruction.index;
+		} else if (type.kind == IRGPU_TYPE_MATRIX) {
+			first = instruction.index * type.rows;
+		} else if (type.kind == IRGPU_TYPE_ARRAY && element != null) {
+			first = instruction.index * self.leafCount(element);
+		} else if (type.kind == IRGPU_TYPE_STRUCT) {
+			Vector<IRGpuField> fields = self.structNamed(type.structName).fields;
+			for (int index = 0; index < instruction.index; index++) { first = first + self.leafCount(fields.get(index).type); }
+		} else {
+			self.fail("'extract' applies to an aggregate");
+		}
+		int count = self.leafCount(result.type);
+		for (int index = 0; index < count; index++) { result.registers.push(operand.registers.get(first + index)); }
+		return result;
+	}
+
+	/* Compares the selector with every case literal, in case order, then
+	 * takes the default. */
+	private void switchDispatch(IRGpuInstruction instruction, int position) {
+		GpuPtxValue selected = self.value(instruction.operands.get(0));
+		string selector = selected.registers.get(0);
+		bool isUnsigned = selected.type.scalar == IRGPU_SCALAR_UINT;
+		Vector<IRGpuInstruction> instructions = self.current.instructions;
+		int depth = 0;
+		int defaultLabel = 0;
+		int scan = position + 1;
+		while (scan < instructions.length) {
+			IRGpuInstruction other = instructions.get(scan);
+			scan = scan + 1;
+			if (other.op == IRGPU_OP_SWITCH) {
+				depth = depth + 1;
+			} else if (other.op == IRGPU_OP_END_SWITCH) {
+				if (depth == 0) { break; }
+				depth = depth - 1;
+			} else if (depth == 0 && other.op == IRGPU_OP_CASE) {
+				for literal in Strings.split(other.text, ",") {
+					string text = literal;
+					if (text.endsWith("u")) { text = text.substring(0, text.length - 1); }
+					string matches = "";
+					if (isUnsigned) {
+						matches = self.op("setp.eq.u32", "p", selector + ", " + text + "U");
+					} else {
+						matches = self.op("setp.eq.s32", "p", selector + ", " + text);
+					}
+					self.emitLine("@" + matches + " bra " + self.label(other.labels.get(0)));
+				}
+			} else if (depth == 0 && other.op == IRGPU_OP_DEFAULT) {
+				defaultLabel = other.labels.get(0);
+			}
+		}
+		if (defaultLabel == 0) { self.fail("a 'switch' has no default region"); }
+		self.emitLine("bra " + self.label(defaultLabel));
+	}
+
+	private void call(IRGpuInstruction instruction) {
+		if (instruction.index < 0 || instruction.index >= self.module.functions.length) {
+			self.fail("'call' names no function of the module");
+			return;
+		}
+		IRGpuFunction callee = self.module.functions.get(instruction.index);
+		self.raw("    {");
+		Vector<string> names = [];
+		for (int index = 0; index < instruction.operands.length; index++) {
+			GpuPtxValue value = self.value(instruction.operands.get(index));
+			string name = "__btrc_a" + Strings.fromInt(index);
+			self.raw("    " + self.parameter(name, callee.params.get(index).type) + ";");
+			self.store(self.memoryReference(callee.params.get(index).type, "param", name, "", 0), value);
+			names.push(name);
+		}
+		if (callee.returnType.kind == IRGPU_TYPE_VOID) {
+			self.emitLine("call.uni " + callee.name + ", (" + names.join(", ") + ")");
+		} else {
+			self.raw("    " + self.parameter("__btrc_r", callee.returnType) + ";");
+			self.emitLine("call.uni (__btrc_r), " + callee.name + ", (" + names.join(", ") + ")");
+			GpuPtxValue returned = self.memoryReference(callee.returnType, "param", "__btrc_r", "", 0);
+			self.define(instruction, self.load(returned, callee.returnType));
+		}
+		self.raw("    }");
+	}
+
+	/* ------------------------------------------------------------------
+	 * Built-in functions (section 2.4).
+	 * ------------------------------------------------------------------ */
+
+	private bool isMath(string name) {
+		if (name.endsWith("64")) { return false; }
+		for candidate in self.mathOrder() {
+			if (candidate == name) { return true; }
+		}
+		return false;
+	}
+
+	private string mathCall(string name, Vector<string> arguments) {
+		self.raw("    {");
+		Vector<string> names = [];
+		for (int index = 0; index < arguments.length; index++) {
+			string parameter = "__btrc_a" + Strings.fromInt(index);
+			self.raw("    .param .f32 " + parameter + ";");
+			self.emitLine("st.param.f32 [" + parameter + "+0], " + arguments.get(index));
+			names.push(parameter);
+		}
+		self.raw("    .param .f32 __btrc_r;");
+		self.emitLine("call.uni (__btrc_r), __btrc_ptx_" + name + ", (" + names.join(", ") + ")");
+		string out = self.op("ld.param.f32", "f", "[__btrc_r+0]");
+		self.raw("    }");
+		return out;
+	}
+
+	private string saturate(string value) {
+		string low = self.op("max.f32", "f", value + ", " + self.zero);
+		return self.op("min.f32", "f", low + ", " + self.one);
+	}
+
+	private string floatBuiltin(string name, Vector<string> a) {
+		if (self.isMath(name)) { return self.mathCall(name, a); }
+		if (name == "abs") { return self.op("abs.f32", "f", a.get(0)); }
+		if (name == "min" || name == "max") { return self.op(name + ".f32", "f", a.get(0) + ", " + a.get(1)); }
+		if (name == "clamp") {
+			string low = self.op("max.f32", "f", a.get(0) + ", " + a.get(1));
+			return self.op("min.f32", "f", low + ", " + a.get(2));
+		}
+		if (name == "sign") {
+			string positive = self.op("setp.gt.f32", "p", a.get(0) + ", " + self.zero);
+			string negative = self.op("setp.lt.f32", "p", a.get(0) + ", " + self.zero);
+			string below = self.op("selp.f32", "f", "0fBF800000, " + self.zero + ", " + negative);
+			return self.op("selp.f32", "f", self.one + ", " + below + ", " + positive);
+		}
+		if (name == "floor") { return self.op("cvt.rmi.f32.f32", "f", a.get(0)); }
+		if (name == "ceil") { return self.op("cvt.rpi.f32.f32", "f", a.get(0)); }
+		if (name == "trunc") { return self.op("cvt.rzi.f32.f32", "f", a.get(0)); }
+		if (name == "round") {
+			string whole = self.op("cvt.rzi.f32.f32", "f", a.get(0));
+			string rest = self.op("sub.rn.f32", "f", a.get(0) + ", " + whole);
+			string distance = self.op("abs.f32", "f", rest);
+			string away = self.op("setp.ge.f32", "p", distance + ", " + self.half);
+			string negative = self.op("setp.lt.f32", "p", a.get(0) + ", " + self.zero);
+			string step = self.op("selp.f32", "f", "0fBF800000, " + self.one + ", " + negative);
+			string next = self.op("add.rn.f32", "f", whole + ", " + step);
+			return self.op("selp.f32", "f", next + ", " + whole + ", " + away);
+		}
+		if (name == "fract") {
+			string whole = self.op("cvt.rmi.f32.f32", "f", a.get(0));
+			return self.op("sub.rn.f32", "f", a.get(0) + ", " + whole);
+		}
+		if (name == "sqrt") { return self.op("sqrt.rn.f32", "f", a.get(0)); }
+		if (name == "inverseSqrt") {
+			string root = self.op("sqrt.rn.f32", "f", a.get(0));
+			return self.op("div.rn.f32", "f", self.one + ", " + root);
+		}
+		if (name == "saturate") { return self.saturate(a.get(0)); }
+		if (name == "mix") {
+			string span = self.op("sub.rn.f32", "f", a.get(1) + ", " + a.get(0));
+			string part = self.op("mul.rn.f32", "f", span + ", " + a.get(2));
+			return self.op("add.rn.f32", "f", a.get(0) + ", " + part);
+		}
+		if (name == "step") {
+			string reached = self.op("setp.ge.f32", "p", a.get(1) + ", " + a.get(0));
+			return self.op("selp.f32", "f", self.one + ", " + self.zero + ", " + reached);
+		}
+		if (name == "smoothstep") {
+			string above = self.op("sub.rn.f32", "f", a.get(2) + ", " + a.get(0));
+			string span = self.op("sub.rn.f32", "f", a.get(1) + ", " + a.get(0));
+			string t = self.saturate(self.op("div.rn.f32", "f", above + ", " + span));
+			string square = self.op("mul.rn.f32", "f", t + ", " + t);
+			string twice = self.op("mul.rn.f32", "f", self.two + ", " + t);
+			string rest = self.op("sub.rn.f32", "f", self.three + ", " + twice);
+			return self.op("mul.rn.f32", "f", square + ", " + rest);
+		}
+		if (name == "fma") { return self.op("fma.rn.f32", "f", a.get(0) + ", " + a.get(1) + ", " + a.get(2)); }
+		self.fail("built-in '" + name + "' is not defined for float operands");
+		return a.get(0);
+	}
+
+	private string integerBuiltin(string name, int scalar, Vector<string> a) {
+		string sign = "u32";
+		if (scalar == IRGPU_SCALAR_INT) { sign = "s32"; }
+		if (name == "abs") {
+			if (scalar == IRGPU_SCALAR_INT) { return self.op("abs.s32", "r", a.get(0)); }
+			return a.get(0);
+		}
+		if (name == "min" || name == "max") { return self.op(name + "." + sign, "r", a.get(0) + ", " + a.get(1)); }
+		if (name == "clamp") {
+			string low = self.op("max." + sign, "r", a.get(0) + ", " + a.get(1));
+			return self.op("min." + sign, "r", low + ", " + a.get(2));
+		}
+		if (name == "sign" && scalar == IRGPU_SCALAR_INT) {
+			string positive = self.op("setp.gt.s32", "p", a.get(0) + ", 0");
+			string negative = self.op("setp.lt.s32", "p", a.get(0) + ", 0");
+			string below = self.op("selp.b32", "r", "-1, 0, " + negative);
+			return self.op("selp.b32", "r", "1, " + below + ", " + positive);
+		}
+		if (name == "countOneBits") { return self.op("popc.b32", "r", a.get(0)); }
+		if (name == "reverseBits") { return self.op("brev.b32", "r", a.get(0)); }
+		self.fail("built-in '" + name + "' is not defined for integer operands");
+		return a.get(0);
+	}
+
+	private string lengthOf(Vector<string> registers) {
+		if (registers.length == 1) { return self.op("abs.f32", "f", registers.get(0)); }
+		return self.op("sqrt.rn.f32", "f", self.dot(registers, 0, 1, registers, 0, registers.length));
+	}
+
+	private string determinant(Vector<string> m, int size) {
+		if (size == 3) {
+			string first = self.minor(m.get(4), m.get(8), m.get(5), m.get(7));
+			string second = self.minor(m.get(3), m.get(8), m.get(5), m.get(6));
+			string third = self.minor(m.get(3), m.get(7), m.get(4), m.get(6));
+			string total = self.op("mul.rn.f32", "f", m.get(0) + ", " + first);
+			total = self.op("sub.rn.f32", "f", total + ", " + self.op("mul.rn.f32", "f", m.get(1) + ", " + second));
+			return self.op("add.rn.f32", "f", total + ", " + self.op("mul.rn.f32", "f", m.get(2) + ", " + third));
+		}
+		string s0 = self.minor(m.get(0), m.get(5), m.get(1), m.get(4));
+		string s1 = self.minor(m.get(0), m.get(6), m.get(2), m.get(4));
+		string s2 = self.minor(m.get(0), m.get(7), m.get(3), m.get(4));
+		string s3 = self.minor(m.get(1), m.get(6), m.get(2), m.get(5));
+		string s4 = self.minor(m.get(1), m.get(7), m.get(3), m.get(5));
+		string s5 = self.minor(m.get(2), m.get(7), m.get(3), m.get(6));
+		string c5 = self.minor(m.get(10), m.get(15), m.get(11), m.get(14));
+		string c4 = self.minor(m.get(9), m.get(15), m.get(11), m.get(13));
+		string c3 = self.minor(m.get(9), m.get(14), m.get(10), m.get(13));
+		string c2 = self.minor(m.get(8), m.get(15), m.get(11), m.get(12));
+		string c1 = self.minor(m.get(8), m.get(14), m.get(10), m.get(12));
+		string c0 = self.minor(m.get(8), m.get(13), m.get(9), m.get(12));
+		string total = self.op("mul.rn.f32", "f", s0 + ", " + c5);
+		total = self.op("sub.rn.f32", "f", total + ", " + self.op("mul.rn.f32", "f", s1 + ", " + c4));
+		total = self.op("add.rn.f32", "f", total + ", " + self.op("mul.rn.f32", "f", s2 + ", " + c3));
+		total = self.op("add.rn.f32", "f", total + ", " + self.op("mul.rn.f32", "f", s3 + ", " + c2));
+		total = self.op("sub.rn.f32", "f", total + ", " + self.op("mul.rn.f32", "f", s4 + ", " + c1));
+		return self.op("add.rn.f32", "f", total + ", " + self.op("mul.rn.f32", "f", s5 + ", " + c0));
+	}
+
+	/* `a * b - c * d`, three rounded operations. */
+	private string minor(string a, string b, string c, string d) {
+		string first = self.op("mul.rn.f32", "f", a + ", " + b);
+		string second = self.op("mul.rn.f32", "f", c + ", " + d);
+		return self.op("sub.rn.f32", "f", first + ", " + second);
+	}
+
+	private void builtin(IRGpuInstruction instruction) {
+		string name = instruction.text;
+		if (name == "workgroupBarrier") {
+			self.emitLine("bar.sync 0");
+			return;
+		}
+		Vector<GpuPtxValue> arguments = [];
+		for number in instruction.operands { arguments.push(self.value(number)); }
+		if (arguments.length == 0) {
+			self.fail("built-in '" + name + "' does not exist in a compute stage");
+			return;
+		}
+		GpuPtxValue result = GpuPtxValue(self.resultType(instruction));
+		GpuPtxValue first = arguments.get(0);
+		if (name == "dot") {
+			result.registers.push(self.dot(first.registers, 0, 1, arguments.get(1).registers, 0, first.registers.length));
+		} else if (name == "cross") {
+			Vector<string> a = first.registers;
+			Vector<string> b = arguments.get(1).registers;
+			result.registers.push(self.minor(a.get(1), b.get(2), a.get(2), b.get(1)));
+			result.registers.push(self.minor(a.get(2), b.get(0), a.get(0), b.get(2)));
+			result.registers.push(self.minor(a.get(0), b.get(1), a.get(1), b.get(0)));
+		} else if (name == "length") {
+			result.registers.push(self.lengthOf(first.registers));
+		} else if (name == "distance") {
+			Vector<string> difference = [];
+			for (int index = 0; index < first.registers.length; index++) { difference.push(self.op("sub.rn.f32", "f", first.registers.get(index) + ", " + arguments.get(1).registers.get(index))); }
+			result.registers.push(self.lengthOf(difference));
+		} else if (name == "normalize") {
+			string length = self.lengthOf(first.registers);
+			for reg in first.registers { result.registers.push(self.op("div.rn.f32", "f", reg + ", " + length)); }
+		} else if (name == "reflect") {
+			Vector<string> normal = arguments.get(1).registers;
+			string along = self.dot(normal, 0, 1, first.registers, 0, normal.length);
+			string twice = self.op("mul.rn.f32", "f", self.two + ", " + along);
+			for (int index = 0; index < normal.length; index++) {
+				string part = self.op("mul.rn.f32", "f", twice + ", " + normal.get(index));
+				result.registers.push(self.op("sub.rn.f32", "f", first.registers.get(index) + ", " + part));
+			}
+		} else if (name == "isNan") {
+			result.registers.push(self.op("setp.nan.f32", "p", first.registers.get(0) + ", " + first.registers.get(0)));
+		} else if (name == "isInf") {
+			string magnitude = self.op("abs.f32", "f", first.registers.get(0));
+			result.registers.push(self.op("setp.eq.f32", "p", magnitude + ", " + self.infinity));
+		} else if (name == "transpose") {
+			int size = first.type.rows;
+			for (int column = 0; column < size; column++) {
+				for (int row = 0; row < size; row++) { result.registers.push(first.registers.get(row * size + column)); }
+			}
+		} else if (name == "determinant") {
+			result.registers.push(self.determinant(first.registers, first.type.rows));
+		} else {
+			bool isFloat = first.type.scalar == IRGPU_SCALAR_FLOAT;
+			for (int index = 0; index < first.registers.length; index++) {
+				Vector<string> leaves = [];
+				for argument in arguments {
+					if (argument.registers.length == 1) {
+						leaves.push(argument.registers.get(0));
+					} else {
+						leaves.push(argument.registers.get(index));
+					}
+				}
+				if (isFloat) {
+					result.registers.push(self.floatBuiltin(name, leaves));
+				} else {
+					result.registers.push(self.integerBuiltin(name, first.type.scalar, leaves));
+				}
+			}
+		}
+		self.define(instruction, result);
+	}
+
+	/* ------------------------------------------------------------------
+	 * The math prelude. PTX on sm_60 has no instruction for these functions
+	 * that stays inside the 4 ULP budget, so each is a routine that evaluates
+	 * in binary64 and rounds once to binary32. The text is fixed.
+	 * ------------------------------------------------------------------ */
+
+	private Vector<string> mathNeeds(string name) {
+		if (name == "exp" || name == "exp2" || name == "sinh" || name == "cosh" || name == "tanh") { return ["exp64"]; }
+		if (name == "log" || name == "log2") { return ["log64"]; }
+		if (name == "pow") { return ["log64", "exp64"]; }
+		if (name == "sin" || name == "cos" || name == "tan") { return ["trig64"]; }
+		if (name == "asin" || name == "acos" || name == "atan" || name == "atan2") { return ["atan64"]; }
+		Vector<string> none = [];
+		return none;
+	}
+
+	private void emitMath() {
+		Map<string, bool> used = {};
+		for index in self.entry.functions { self.collectMath(self.module.functions.get(index), used); }
+		self.collectMath(self.module.functions.get(self.entry.functionIndex), used);
+		for name in self.mathOrder() {
+			if (used.has(name)) {
+				for line in self.mathLines(name) { self.lines.push(line); }
+				self.lines.push("");
+			}
+		}
+	}
+
+	private void collectMath(IRGpuFunction fn, Map<string, bool> used) {
+		for instruction in fn.instructions {
+			if (instruction.op == IRGPU_OP_BUILTIN && self.isMath(instruction.text)) {
+				used.put(instruction.text, true);
+				for needed in self.mathNeeds(instruction.text) { used.put(needed, true); }
+			}
+		}
+	}
+
+	private Vector<string> mathLines(string name) {
+		Vector<string> lines = [];
+		if (name == "exp64") {
+			self.mathExp64(lines);
+		} else if (name == "log64") {
+			self.mathLog64(lines);
+		} else if (name == "trig64") {
+			self.mathTrig64(lines);
+		} else if (name == "atan64") {
+			self.mathAtan64(lines);
+		} else if (name == "exp") {
+			self.mathExp(lines);
+		} else if (name == "exp2") {
+			self.mathExp2(lines);
+		} else if (name == "log") {
+			self.mathLog(lines);
+		} else if (name == "log2") {
+			self.mathLog2(lines);
+		} else if (name == "pow") {
+			self.mathPow(lines);
+		} else if (name == "sin") {
+			self.mathSin(lines);
+		} else if (name == "cos") {
+			self.mathCos(lines);
+		} else if (name == "tan") {
+			self.mathTan(lines);
+		} else if (name == "asin") {
+			self.mathAsin(lines);
+		} else if (name == "acos") {
+			self.mathAcos(lines);
+		} else if (name == "atan") {
+			self.mathAtan(lines);
+		} else if (name == "atan2") {
+			self.mathAtan2(lines);
+		} else if (name == "sinh") {
+			self.mathSinh(lines);
+		} else if (name == "cosh") {
+			self.mathCosh(lines);
+		} else if (name == "tanh") {
+			self.mathTanh(lines);
+		}
+		return lines;
+	}
+
+	/* BEGIN MATH TABLE */
+	private void mathExp64(Vector<string> lines) {
+		lines.push(".func (.param .f64 __btrc_ret) __btrc_ptx_exp64(");
+		lines.push("    .param .f64 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .pred %p<2>;");
+		lines.push("    .reg .b32 %r<2>;");
+		lines.push("    .reg .b64 %rd<2>;");
+		lines.push("    .reg .f64 %fd<30>;");
+		lines.push("    ld.param.f64 %fd0, [__btrc_p0];");
+		lines.push("    setp.gt.f64 %p0, %fd0, 0d4069000000000000;");
+		lines.push("    selp.f64 %fd1, 0d4069000000000000, %fd0, %p0;");
+		lines.push("    setp.lt.f64 %p1, %fd1, 0dC069000000000000;");
+		lines.push("    selp.f64 %fd2, 0dC069000000000000, %fd1, %p1;");
+		lines.push("    mul.rn.f64 %fd3, %fd2, 0d3FF71547652B82FE;");
+		lines.push("    cvt.rni.s32.f64 %r0, %fd3;");
+		lines.push("    cvt.rn.f64.s32 %fd4, %r0;");
+		lines.push("    mul.rn.f64 %fd5, %fd4, 0d3FE62E42FEE00000;");
+		lines.push("    sub.rn.f64 %fd6, %fd2, %fd5;");
+		lines.push("    mul.rn.f64 %fd7, %fd4, 0d3DEA39EF35793C76;");
+		lines.push("    sub.rn.f64 %fd8, %fd6, %fd7;");
+		lines.push("    mov.f64 %fd9, 0d3EC71DE3A556C734;");
+		lines.push("    mul.rn.f64 %fd10, %fd9, %fd8;");
+		lines.push("    add.rn.f64 %fd11, %fd10, 0d3EFA01A01A01A01A;");
+		lines.push("    mul.rn.f64 %fd12, %fd11, %fd8;");
+		lines.push("    add.rn.f64 %fd13, %fd12, 0d3F2A01A01A01A01A;");
+		lines.push("    mul.rn.f64 %fd14, %fd13, %fd8;");
+		lines.push("    add.rn.f64 %fd15, %fd14, 0d3F56C16C16C16C17;");
+		lines.push("    mul.rn.f64 %fd16, %fd15, %fd8;");
+		lines.push("    add.rn.f64 %fd17, %fd16, 0d3F81111111111111;");
+		lines.push("    mul.rn.f64 %fd18, %fd17, %fd8;");
+		lines.push("    add.rn.f64 %fd19, %fd18, 0d3FA5555555555555;");
+		lines.push("    mul.rn.f64 %fd20, %fd19, %fd8;");
+		lines.push("    add.rn.f64 %fd21, %fd20, 0d3FC5555555555555;");
+		lines.push("    mul.rn.f64 %fd22, %fd21, %fd8;");
+		lines.push("    add.rn.f64 %fd23, %fd22, 0d3FE0000000000000;");
+		lines.push("    mul.rn.f64 %fd24, %fd23, %fd8;");
+		lines.push("    add.rn.f64 %fd25, %fd24, 0d3FF0000000000000;");
+		lines.push("    mul.rn.f64 %fd26, %fd25, %fd8;");
+		lines.push("    add.rn.f64 %fd27, %fd26, 0d3FF0000000000000;");
+		lines.push("    add.s32 %r1, %r0, 1023;");
+		lines.push("    cvt.u64.u32 %rd0, %r1;");
+		lines.push("    shl.b64 %rd1, %rd0, 52;");
+		lines.push("    mov.b64 %fd28, %rd1;");
+		lines.push("    mul.rn.f64 %fd29, %fd27, %fd28;");
+		lines.push("    st.param.f64 [__btrc_ret+0], %fd29;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathLog64(Vector<string> lines) {
+		lines.push(".func (.param .f64 __btrc_ret) __btrc_ptx_log64(");
+		lines.push("    .param .f64 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .pred %p<5>;");
+		lines.push("    .reg .b32 %r<4>;");
+		lines.push("    .reg .b64 %rd<5>;");
+		lines.push("    .reg .f64 %fd<34>;");
+		lines.push("    ld.param.f64 %fd0, [__btrc_p0];");
+		lines.push("    mov.b64 %rd0, %fd0;");
+		lines.push("    shr.u64 %rd1, %rd0, 52;");
+		lines.push("    and.b64 %rd2, %rd1, 2047;");
+		lines.push("    cvt.u32.u64 %r0, %rd2;");
+		lines.push("    sub.s32 %r1, %r0, 1023;");
+		lines.push("    and.b64 %rd3, %rd0, 4503599627370495;");
+		lines.push("    or.b64 %rd4, %rd3, 4607182418800017408;");
+		lines.push("    mov.b64 %fd1, %rd4;");
+		lines.push("    setp.gt.f64 %p0, %fd1, 0d3FF6A09E667F3BCD;");
+		lines.push("    mul.rn.f64 %fd2, %fd1, 0d3FE0000000000000;");
+		lines.push("    selp.f64 %fd3, %fd2, %fd1, %p0;");
+		lines.push("    add.s32 %r2, %r1, 1;");
+		lines.push("    selp.b32 %r3, %r2, %r1, %p0;");
+		lines.push("    sub.rn.f64 %fd4, %fd3, 0d3FF0000000000000;");
+		lines.push("    add.rn.f64 %fd5, %fd3, 0d3FF0000000000000;");
+		lines.push("    div.rn.f64 %fd6, %fd4, %fd5;");
+		lines.push("    mul.rn.f64 %fd7, %fd6, %fd6;");
+		lines.push("    mov.f64 %fd8, 0d3FB1111111111111;");
+		lines.push("    mul.rn.f64 %fd9, %fd8, %fd7;");
+		lines.push("    add.rn.f64 %fd10, %fd9, 0d3FB3B13B13B13B14;");
+		lines.push("    mul.rn.f64 %fd11, %fd10, %fd7;");
+		lines.push("    add.rn.f64 %fd12, %fd11, 0d3FB745D1745D1746;");
+		lines.push("    mul.rn.f64 %fd13, %fd12, %fd7;");
+		lines.push("    add.rn.f64 %fd14, %fd13, 0d3FBC71C71C71C71C;");
+		lines.push("    mul.rn.f64 %fd15, %fd14, %fd7;");
+		lines.push("    add.rn.f64 %fd16, %fd15, 0d3FC2492492492492;");
+		lines.push("    mul.rn.f64 %fd17, %fd16, %fd7;");
+		lines.push("    add.rn.f64 %fd18, %fd17, 0d3FC999999999999A;");
+		lines.push("    mul.rn.f64 %fd19, %fd18, %fd7;");
+		lines.push("    add.rn.f64 %fd20, %fd19, 0d3FD5555555555555;");
+		lines.push("    mul.rn.f64 %fd21, %fd20, %fd7;");
+		lines.push("    add.rn.f64 %fd22, %fd21, 0d3FF0000000000000;");
+		lines.push("    add.rn.f64 %fd23, %fd6, %fd6;");
+		lines.push("    mul.rn.f64 %fd24, %fd23, %fd22;");
+		lines.push("    cvt.rn.f64.s32 %fd25, %r3;");
+		lines.push("    mul.rn.f64 %fd26, %fd25, 0d3DEA39EF35793C76;");
+		lines.push("    mul.rn.f64 %fd27, %fd25, 0d3FE62E42FEE00000;");
+		lines.push("    add.rn.f64 %fd28, %fd24, %fd26;");
+		lines.push("    add.rn.f64 %fd29, %fd28, %fd27;");
+		lines.push("    setp.eq.f64 %p1, %fd0, 0d0000000000000000;");
+		lines.push("    selp.f64 %fd30, 0dFFF0000000000000, %fd29, %p1;");
+		lines.push("    setp.lt.f64 %p2, %fd0, 0d0000000000000000;");
+		lines.push("    selp.f64 %fd31, 0d7FF8000000000000, %fd30, %p2;");
+		lines.push("    setp.eq.f64 %p3, %fd0, 0d7FF0000000000000;");
+		lines.push("    selp.f64 %fd32, 0d7FF0000000000000, %fd31, %p3;");
+		lines.push("    setp.nan.f64 %p4, %fd0, %fd0;");
+		lines.push("    selp.f64 %fd33, %fd0, %fd32, %p4;");
+		lines.push("    st.param.f64 [__btrc_ret+0], %fd33;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathTrig64(Vector<string> lines) {
+		lines.push(".func (.param .f64 __btrc_ret) __btrc_ptx_trig64(");
+		lines.push("    .param .f64 __btrc_p0,");
+		lines.push("    .param .b32 __btrc_p1");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .pred %p<3>;");
+		lines.push("    .reg .b32 %r<1>;");
+		lines.push("    .reg .b64 %rd<5>;");
+		lines.push("    .reg .f64 %fd<42>;");
+		lines.push("    ld.param.f64 %fd0, [__btrc_p0];");
+		lines.push("    ld.param.b32 %r0, [__btrc_p1];");
+		lines.push("    abs.f64 %fd1, %fd0;");
+		lines.push("    mul.rn.f64 %fd2, %fd0, 0d3FE45F306DC9C883;");
+		lines.push("    cvt.rni.f64.f64 %fd3, %fd2;");
+		lines.push("    neg.f64 %fd4, %fd3;");
+		lines.push("    fma.rn.f64 %fd5, %fd4, 0d3FF921FB54442D18, %fd0;");
+		lines.push("    fma.rn.f64 %fd6, %fd4, 0d3C91A62633145C07, %fd5;");
+		lines.push("    fma.rn.f64 %fd7, %fd4, 0dB91F1976B7ED8FBC, %fd6;");
+		lines.push("    cvt.rzi.s64.f64 %rd0, %fd3;");
+		lines.push("    cvt.u64.u32 %rd1, %r0;");
+		lines.push("    add.s64 %rd2, %rd0, %rd1;");
+		lines.push("    mul.rn.f64 %fd8, %fd7, %fd7;");
+		lines.push("    mov.f64 %fd9, 0d3DE6124613A86D09;");
+		lines.push("    mul.rn.f64 %fd10, %fd9, %fd8;");
+		lines.push("    add.rn.f64 %fd11, %fd10, 0dBE5AE64567F544E4;");
+		lines.push("    mul.rn.f64 %fd12, %fd11, %fd8;");
+		lines.push("    add.rn.f64 %fd13, %fd12, 0d3EC71DE3A556C734;");
+		lines.push("    mul.rn.f64 %fd14, %fd13, %fd8;");
+		lines.push("    add.rn.f64 %fd15, %fd14, 0dBF2A01A01A01A01A;");
+		lines.push("    mul.rn.f64 %fd16, %fd15, %fd8;");
+		lines.push("    add.rn.f64 %fd17, %fd16, 0d3F81111111111111;");
+		lines.push("    mul.rn.f64 %fd18, %fd17, %fd8;");
+		lines.push("    add.rn.f64 %fd19, %fd18, 0dBFC5555555555555;");
+		lines.push("    mul.rn.f64 %fd20, %fd19, %fd8;");
+		lines.push("    add.rn.f64 %fd21, %fd20, 0d3FF0000000000000;");
+		lines.push("    mul.rn.f64 %fd22, %fd7, %fd21;");
+		lines.push("    mov.f64 %fd23, 0dBDA93974A8C07C9D;");
+		lines.push("    mul.rn.f64 %fd24, %fd23, %fd8;");
+		lines.push("    add.rn.f64 %fd25, %fd24, 0d3E21EED8EFF8D898;");
+		lines.push("    mul.rn.f64 %fd26, %fd25, %fd8;");
+		lines.push("    add.rn.f64 %fd27, %fd26, 0dBE927E4FB7789F5C;");
+		lines.push("    mul.rn.f64 %fd28, %fd27, %fd8;");
+		lines.push("    add.rn.f64 %fd29, %fd28, 0d3EFA01A01A01A01A;");
+		lines.push("    mul.rn.f64 %fd30, %fd29, %fd8;");
+		lines.push("    add.rn.f64 %fd31, %fd30, 0dBF56C16C16C16C17;");
+		lines.push("    mul.rn.f64 %fd32, %fd31, %fd8;");
+		lines.push("    add.rn.f64 %fd33, %fd32, 0d3FA5555555555555;");
+		lines.push("    mul.rn.f64 %fd34, %fd33, %fd8;");
+		lines.push("    add.rn.f64 %fd35, %fd34, 0dBFE0000000000000;");
+		lines.push("    mul.rn.f64 %fd36, %fd35, %fd8;");
+		lines.push("    add.rn.f64 %fd37, %fd36, 0d3FF0000000000000;");
+		lines.push("    and.b64 %rd3, %rd2, 1;");
+		lines.push("    setp.ne.b64 %p0, %rd3, 0;");
+		lines.push("    selp.f64 %fd38, %fd37, %fd22, %p0;");
+		lines.push("    and.b64 %rd4, %rd2, 2;");
+		lines.push("    setp.ne.b64 %p1, %rd4, 0;");
+		lines.push("    neg.f64 %fd39, %fd38;");
+		lines.push("    selp.f64 %fd40, %fd39, %fd38, %p1;");
+		lines.push("    setp.lt.f64 %p2, %fd1, 0d4310000000000000;");
+		lines.push("    selp.f64 %fd41, %fd40, 0d7FF8000000000000, %p2;");
+		lines.push("    st.param.f64 [__btrc_ret+0], %fd41;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathAtan64(Vector<string> lines) {
+		lines.push(".func (.param .f64 __btrc_ret) __btrc_ptx_atan64(");
+		lines.push("    .param .f64 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .pred %p<3>;");
+		lines.push("    .reg .f64 %fd<43>;");
+		lines.push("    ld.param.f64 %fd0, [__btrc_p0];");
+		lines.push("    abs.f64 %fd1, %fd0;");
+		lines.push("    setp.gt.f64 %p0, %fd1, 0d3FF0000000000000;");
+		lines.push("    div.rn.f64 %fd2, 0d3FF0000000000000, %fd1;");
+		lines.push("    selp.f64 %fd3, %fd2, %fd1, %p0;");
+		lines.push("    setp.gt.f64 %p1, %fd3, 0d3FDA827999FCEF34;");
+		lines.push("    sub.rn.f64 %fd4, %fd3, 0d3FF0000000000000;");
+		lines.push("    add.rn.f64 %fd5, %fd3, 0d3FF0000000000000;");
+		lines.push("    div.rn.f64 %fd6, %fd4, %fd5;");
+		lines.push("    selp.f64 %fd7, %fd6, %fd3, %p1;");
+		lines.push("    selp.f64 %fd8, 0d3FE921FB54442D18, 0d0000000000000000, %p1;");
+		lines.push("    mul.rn.f64 %fd9, %fd7, %fd7;");
+		lines.push("    mov.f64 %fd10, 0dBFA2F684BDA12F68;");
+		lines.push("    mul.rn.f64 %fd11, %fd10, %fd9;");
+		lines.push("    add.rn.f64 %fd12, %fd11, 0d3FA47AE147AE147B;");
+		lines.push("    mul.rn.f64 %fd13, %fd12, %fd9;");
+		lines.push("    add.rn.f64 %fd14, %fd13, 0dBFA642C8590B2164;");
+		lines.push("    mul.rn.f64 %fd15, %fd14, %fd9;");
+		lines.push("    add.rn.f64 %fd16, %fd15, 0d3FA8618618618618;");
+		lines.push("    mul.rn.f64 %fd17, %fd16, %fd9;");
+		lines.push("    add.rn.f64 %fd18, %fd17, 0dBFAAF286BCA1AF28;");
+		lines.push("    mul.rn.f64 %fd19, %fd18, %fd9;");
+		lines.push("    add.rn.f64 %fd20, %fd19, 0d3FAE1E1E1E1E1E1E;");
+		lines.push("    mul.rn.f64 %fd21, %fd20, %fd9;");
+		lines.push("    add.rn.f64 %fd22, %fd21, 0dBFB1111111111111;");
+		lines.push("    mul.rn.f64 %fd23, %fd22, %fd9;");
+		lines.push("    add.rn.f64 %fd24, %fd23, 0d3FB3B13B13B13B14;");
+		lines.push("    mul.rn.f64 %fd25, %fd24, %fd9;");
+		lines.push("    add.rn.f64 %fd26, %fd25, 0dBFB745D1745D1746;");
+		lines.push("    mul.rn.f64 %fd27, %fd26, %fd9;");
+		lines.push("    add.rn.f64 %fd28, %fd27, 0d3FBC71C71C71C71C;");
+		lines.push("    mul.rn.f64 %fd29, %fd28, %fd9;");
+		lines.push("    add.rn.f64 %fd30, %fd29, 0dBFC2492492492492;");
+		lines.push("    mul.rn.f64 %fd31, %fd30, %fd9;");
+		lines.push("    add.rn.f64 %fd32, %fd31, 0d3FC999999999999A;");
+		lines.push("    mul.rn.f64 %fd33, %fd32, %fd9;");
+		lines.push("    add.rn.f64 %fd34, %fd33, 0dBFD5555555555555;");
+		lines.push("    mul.rn.f64 %fd35, %fd34, %fd9;");
+		lines.push("    add.rn.f64 %fd36, %fd35, 0d3FF0000000000000;");
+		lines.push("    mul.rn.f64 %fd37, %fd7, %fd36;");
+		lines.push("    add.rn.f64 %fd38, %fd8, %fd37;");
+		lines.push("    sub.rn.f64 %fd39, 0d3FF921FB54442D18, %fd38;");
+		lines.push("    selp.f64 %fd40, %fd39, %fd38, %p0;");
+		lines.push("    setp.lt.f64 %p2, %fd0, 0d0000000000000000;");
+		lines.push("    neg.f64 %fd41, %fd40;");
+		lines.push("    selp.f64 %fd42, %fd41, %fd40, %p2;");
+		lines.push("    st.param.f64 [__btrc_ret+0], %fd42;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathExp(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_exp(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<2>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd0;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_exp64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd1, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd1;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathExp2(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_exp2(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<3>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    mul.rn.f64 %fd1, %fd0, 0d3FE62E42FEFA39EF;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd1;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_exp64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd2, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd2;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathLog(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_log(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<2>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd0;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_log64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd1, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd1;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathLog2(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_log2(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<3>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd0;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_log64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd1, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    mul.rn.f64 %fd2, %fd1, 0d3FF71547652B82FE;");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd2;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathPow(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_pow(");
+		lines.push("    .param .f32 __btrc_p0,");
+		lines.push("    .param .f32 __btrc_p1");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .pred %p<7>;");
+		lines.push("    .reg .b64 %rd<2>;");
+		lines.push("    .reg .f32 %f<3>;");
+		lines.push("    .reg .f64 %fd<14>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    ld.param.f32 %f1, [__btrc_p1];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    cvt.f64.f32 %fd1, %f1;");
+		lines.push("    abs.f64 %fd2, %fd0;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd2;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_log64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd3, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    mul.rn.f64 %fd4, %fd1, %fd3;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd4;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_exp64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd5, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    cvt.rzi.f64.f64 %fd6, %fd1;");
+		lines.push("    setp.eq.f64 %p0, %fd6, %fd1;");
+		lines.push("    cvt.rzi.s64.f64 %rd0, %fd1;");
+		lines.push("    and.b64 %rd1, %rd0, 1;");
+		lines.push("    setp.ne.b64 %p1, %rd1, 0;");
+		lines.push("    abs.f64 %fd7, %fd1;");
+		lines.push("    setp.lt.f64 %p2, %fd7, 0d4170000000000000;");
+		lines.push("    and.pred %p3, %p1, %p2;");
+		lines.push("    setp.lt.f64 %p4, %fd0, 0d0000000000000000;");
+		lines.push("    neg.f64 %fd8, %fd5;");
+		lines.push("    selp.f64 %fd9, %fd8, %fd5, %p3;");
+		lines.push("    selp.f64 %fd10, %fd9, 0d7FF8000000000000, %p0;");
+		lines.push("    selp.f64 %fd11, %fd10, %fd5, %p4;");
+		lines.push("    setp.eq.f64 %p5, %fd0, 0d3FF0000000000000;");
+		lines.push("    selp.f64 %fd12, 0d3FF0000000000000, %fd11, %p5;");
+		lines.push("    setp.eq.f64 %p6, %fd1, 0d0000000000000000;");
+		lines.push("    selp.f64 %fd13, 0d3FF0000000000000, %fd12, %p6;");
+		lines.push("    cvt.rn.f32.f64 %f2, %fd13;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f2;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathSin(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_sin(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<2>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd0;");
+		lines.push("    .param .b32 __btrc_a1;");
+		lines.push("    st.param.b32 [__btrc_a1+0], 0;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_trig64, (__btrc_a0, __btrc_a1);");
+		lines.push("    ld.param.f64 %fd1, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd1;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathCos(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_cos(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<2>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd0;");
+		lines.push("    .param .b32 __btrc_a1;");
+		lines.push("    st.param.b32 [__btrc_a1+0], 1;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_trig64, (__btrc_a0, __btrc_a1);");
+		lines.push("    ld.param.f64 %fd1, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd1;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathTan(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_tan(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<4>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd0;");
+		lines.push("    .param .b32 __btrc_a1;");
+		lines.push("    st.param.b32 [__btrc_a1+0], 0;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_trig64, (__btrc_a0, __btrc_a1);");
+		lines.push("    ld.param.f64 %fd1, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd0;");
+		lines.push("    .param .b32 __btrc_a1;");
+		lines.push("    st.param.b32 [__btrc_a1+0], 1;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_trig64, (__btrc_a0, __btrc_a1);");
+		lines.push("    ld.param.f64 %fd2, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    div.rn.f64 %fd3, %fd1, %fd2;");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd3;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathAsin(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_asin(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<7>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    sub.rn.f64 %fd1, 0d3FF0000000000000, %fd0;");
+		lines.push("    add.rn.f64 %fd2, 0d3FF0000000000000, %fd0;");
+		lines.push("    mul.rn.f64 %fd3, %fd1, %fd2;");
+		lines.push("    sqrt.rn.f64 %fd4, %fd3;");
+		lines.push("    div.rn.f64 %fd5, %fd0, %fd4;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd5;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_atan64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd6, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd6;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathAcos(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_acos(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .pred %p<1>;");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<10>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    sub.rn.f64 %fd1, 0d3FF0000000000000, %fd0;");
+		lines.push("    add.rn.f64 %fd2, 0d3FF0000000000000, %fd0;");
+		lines.push("    mul.rn.f64 %fd3, %fd1, %fd2;");
+		lines.push("    sqrt.rn.f64 %fd4, %fd3;");
+		lines.push("    abs.f64 %fd5, %fd0;");
+		lines.push("    div.rn.f64 %fd6, %fd4, %fd5;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd6;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_atan64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd7, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    setp.lt.f64 %p0, %fd0, 0d0000000000000000;");
+		lines.push("    sub.rn.f64 %fd8, 0d400921FB54442D18, %fd7;");
+		lines.push("    selp.f64 %fd9, %fd8, %fd7, %p0;");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd9;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathAtan(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_atan(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<2>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd0;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_atan64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd1, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd1;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathAtan2(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_atan2(");
+		lines.push("    .param .f32 __btrc_p0,");
+		lines.push("    .param .f32 __btrc_p1");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .pred %p<8>;");
+		lines.push("    .reg .f32 %f<3>;");
+		lines.push("    .reg .f64 %fd<12>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    ld.param.f32 %f1, [__btrc_p1];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    cvt.f64.f32 %fd1, %f1;");
+		lines.push("    abs.f64 %fd2, %fd0;");
+		lines.push("    abs.f64 %fd3, %fd1;");
+		lines.push("    div.rn.f64 %fd4, %fd2, %fd3;");
+		lines.push("    setp.eq.f64 %p0, %fd2, 0d7FF0000000000000;");
+		lines.push("    setp.eq.f64 %p1, %fd3, 0d7FF0000000000000;");
+		lines.push("    and.pred %p2, %p0, %p1;");
+		lines.push("    selp.f64 %fd5, 0d3FF0000000000000, %fd4, %p2;");
+		lines.push("    setp.eq.f64 %p3, %fd2, 0d0000000000000000;");
+		lines.push("    setp.eq.f64 %p4, %fd3, 0d0000000000000000;");
+		lines.push("    and.pred %p5, %p3, %p4;");
+		lines.push("    selp.f64 %fd6, 0d0000000000000000, %fd5, %p5;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd6;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_atan64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd7, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    setp.lt.f64 %p6, %fd1, 0d0000000000000000;");
+		lines.push("    sub.rn.f64 %fd8, 0d400921FB54442D18, %fd7;");
+		lines.push("    selp.f64 %fd9, %fd8, %fd7, %p6;");
+		lines.push("    setp.lt.f64 %p7, %fd0, 0d0000000000000000;");
+		lines.push("    neg.f64 %fd10, %fd9;");
+		lines.push("    selp.f64 %fd11, %fd10, %fd9, %p7;");
+		lines.push("    cvt.rn.f32.f64 %f2, %fd11;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f2;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathSinh(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_sinh(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .pred %p<2>;");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<16>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    abs.f64 %fd1, %fd0;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd1;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_exp64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd2, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    div.rn.f64 %fd3, 0d3FF0000000000000, %fd2;");
+		lines.push("    sub.rn.f64 %fd4, %fd2, %fd3;");
+		lines.push("    mul.rn.f64 %fd5, %fd4, 0d3FE0000000000000;");
+		lines.push("    mul.rn.f64 %fd6, %fd1, %fd1;");
+		lines.push("    mov.f64 %fd7, 0d3F81111111111111;");
+		lines.push("    mul.rn.f64 %fd8, %fd7, %fd6;");
+		lines.push("    add.rn.f64 %fd9, %fd8, 0d3FC5555555555555;");
+		lines.push("    mul.rn.f64 %fd10, %fd9, %fd6;");
+		lines.push("    add.rn.f64 %fd11, %fd10, 0d3FF0000000000000;");
+		lines.push("    mul.rn.f64 %fd12, %fd1, %fd11;");
+		lines.push("    setp.lt.f64 %p0, %fd1, 0d3F50624DD2F1A9FC;");
+		lines.push("    selp.f64 %fd13, %fd12, %fd5, %p0;");
+		lines.push("    setp.lt.f64 %p1, %fd0, 0d0000000000000000;");
+		lines.push("    neg.f64 %fd14, %fd13;");
+		lines.push("    selp.f64 %fd15, %fd14, %fd13, %p1;");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd15;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathCosh(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_cosh(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<6>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    abs.f64 %fd1, %fd0;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd1;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_exp64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd2, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    div.rn.f64 %fd3, 0d3FF0000000000000, %fd2;");
+		lines.push("    add.rn.f64 %fd4, %fd2, %fd3;");
+		lines.push("    mul.rn.f64 %fd5, %fd4, 0d3FE0000000000000;");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd5;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+
+	private void mathTanh(Vector<string> lines) {
+		lines.push(".func (.param .f32 __btrc_ret) __btrc_ptx_tanh(");
+		lines.push("    .param .f32 __btrc_p0");
+		lines.push(")");
+		lines.push("{");
+		lines.push("    .reg .pred %p<2>;");
+		lines.push("    .reg .f32 %f<2>;");
+		lines.push("    .reg .f64 %fd<17>;");
+		lines.push("    ld.param.f32 %f0, [__btrc_p0];");
+		lines.push("    cvt.f64.f32 %fd0, %f0;");
+		lines.push("    abs.f64 %fd1, %fd0;");
+		lines.push("    add.rn.f64 %fd2, %fd1, %fd1;");
+		lines.push("    {");
+		lines.push("    .param .f64 __btrc_a0;");
+		lines.push("    st.param.f64 [__btrc_a0+0], %fd2;");
+		lines.push("    .param .f64 __btrc_r;");
+		lines.push("    call.uni (__btrc_r), __btrc_ptx_exp64, (__btrc_a0);");
+		lines.push("    ld.param.f64 %fd3, [__btrc_r+0];");
+		lines.push("    }");
+		lines.push("    sub.rn.f64 %fd4, %fd3, 0d3FF0000000000000;");
+		lines.push("    add.rn.f64 %fd5, %fd3, 0d3FF0000000000000;");
+		lines.push("    div.rn.f64 %fd6, %fd4, %fd5;");
+		lines.push("    mul.rn.f64 %fd7, %fd1, %fd1;");
+		lines.push("    mov.f64 %fd8, 0d3FC1111111111111;");
+		lines.push("    mul.rn.f64 %fd9, %fd8, %fd7;");
+		lines.push("    add.rn.f64 %fd10, %fd9, 0dBFD5555555555555;");
+		lines.push("    mul.rn.f64 %fd11, %fd10, %fd7;");
+		lines.push("    add.rn.f64 %fd12, %fd11, 0d3FF0000000000000;");
+		lines.push("    mul.rn.f64 %fd13, %fd1, %fd12;");
+		lines.push("    setp.lt.f64 %p0, %fd1, 0d3F50624DD2F1A9FC;");
+		lines.push("    selp.f64 %fd14, %fd13, %fd6, %p0;");
+		lines.push("    setp.lt.f64 %p1, %fd0, 0d0000000000000000;");
+		lines.push("    neg.f64 %fd15, %fd14;");
+		lines.push("    selp.f64 %fd16, %fd15, %fd14, %p1;");
+		lines.push("    cvt.rn.f32.f64 %f1, %fd16;");
+		lines.push("    st.param.f32 [__btrc_ret+0], %f1;");
+		lines.push("    ret;");
+		lines.push("}");
+	}
+	/* END MATH TABLE */
+}

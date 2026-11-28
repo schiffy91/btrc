@@ -1,0 +1,143 @@
+import Library.Core.Text.Strings;
+import Library.System.FileSystem.IO;
+
+import ../../../../src/compiler/btrc/ir/Model.btrc;
+import ../../../../src/compiler/btrc/ir/gpu/Ptx.btrc;
+
+/* Rebuilds an IRGpuModule from the line format written by
+ * tests/unit/python/ptx_emitter_fixtures.py and prints the PTX of one entry,
+ * so the parity test compares the two emitters on one hand-built module. */
+class PtxModuleReader {
+	private IRGpuModule module;
+
+	public PtxModuleReader() { self.module = IRGpuModule(); }
+
+	private int number(string text) {
+		if (text.startsWith("-")) { return -Strings.toInt(text.substring(1, text.length - 1)); }
+		return Strings.toInt(text);
+	}
+
+	private Vector<int> numbers(string text) {
+		Vector<int> values = [];
+		if (text == "-") { return values; }
+		for piece in Strings.split(text, ",") { values.push(self.number(piece)); }
+		return values;
+	}
+
+	/* void | s<scalar> | x<scalar> | v<scalar>x<rows> | m<scalar>x<columns>x<rows> | a<length>[<type>] | t.<name> */
+	private IRGpuType type(string text) {
+		if (text == "void") { return IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE); }
+		string rest = text.substring(1, text.length - 1);
+		if (text.startsWith("s")) { return IRGpuType(IRGPU_TYPE_SCALAR, self.number(rest)); }
+		if (text.startsWith("x")) { return IRGpuType(IRGPU_TYPE_ATOMIC, self.number(rest)); }
+		if (text.startsWith("v")) {
+			Vector<string> parts = Strings.split(rest, "x");
+			IRGpuType vector = IRGpuType(IRGPU_TYPE_VECTOR, self.number(parts.get(0)));
+			vector.rows = self.number(parts.get(1));
+			return vector;
+		}
+		if (text.startsWith("m")) {
+			Vector<string> parts = Strings.split(rest, "x");
+			IRGpuType matrix = IRGpuType(IRGPU_TYPE_MATRIX, self.number(parts.get(0)));
+			matrix.columns = self.number(parts.get(1));
+			matrix.rows = self.number(parts.get(2));
+			return matrix;
+		}
+		if (text.startsWith("a")) {
+			int open = text.indexOf("[");
+			IRGpuType array = IRGpuType(IRGPU_TYPE_ARRAY, IRGPU_SCALAR_NONE);
+			array.length = self.number(text.substring(1, open - 1));
+			array.element = self.type(text.substring(open + 1, text.length - open - 2));
+			return array;
+		}
+		IRGpuType record = IRGpuType(IRGPU_TYPE_STRUCT, IRGPU_SCALAR_NONE);
+		record.structName = text.substring(2, text.length - 2);
+		return record;
+	}
+
+	private string optional(string text) {
+		if (text == "-") { return ""; }
+		return text;
+	}
+
+	public IRGpuModule read(string description) {
+		for line in Strings.split(description, "\n") {
+			if (line == "") { continue; }
+			Vector<string> words = Strings.split(line, " ");
+			string kind = words.get(0);
+			if (kind == "struct") {
+				IRGpuStruct record = IRGpuStruct(words.get(1));
+				record.size = self.number(words.get(2));
+				record.align = self.number(words.get(3));
+				record.cName = self.optional(words.get(4));
+				self.module.structs.push(record);
+			} else if (kind == "field") {
+				IRGpuStruct record = self.module.structs.get(self.module.structs.length - 1);
+				record.fields.push(IRGpuField(words.get(1), self.type(words.get(5)), self.number(words.get(2)), self.number(words.get(3)), self.number(words.get(4))));
+			} else if (kind == "function") {
+				IRGpuFunction fn = IRGpuFunction(words.get(1), self.type(words.get(4)));
+				fn.valueCount = self.number(words.get(2));
+				fn.labelCount = self.number(words.get(3));
+				self.module.functions.push(fn);
+			} else if (kind == "param") {
+				self.module.functions.get(self.module.functions.length - 1).params.push(IRGpuSlot(words.get(1), self.type(words.get(2))));
+			} else if (kind == "local") {
+				self.module.functions.get(self.module.functions.length - 1).locals.push(IRGpuSlot(words.get(1), self.type(words.get(2))));
+			} else if (kind == "ins") {
+				IRGpuInstruction instruction = IRGpuInstruction(self.number(words.get(1)));
+				instruction.result = self.number(words.get(2));
+				instruction.index = self.number(words.get(3));
+				instruction.line = self.number(words.get(4));
+				if (words.get(5) != "-") { instruction.type = self.type(words.get(5)); }
+				instruction.operands = self.numbers(words.get(6));
+				instruction.labels = self.numbers(words.get(7));
+				string text = "";
+				for (int index = 8; index < words.length; index++) {
+					if (index > 8) { text = text + " "; }
+					text = text + words.get(index);
+				}
+				instruction.text = text;
+				self.module.functions.get(self.module.functions.length - 1).instructions.push(instruction);
+			} else if (kind == "entry") {
+				IRGpuEntry entry = IRGpuEntry(words.get(1), self.number(words.get(4)));
+				entry.cName = words.get(2);
+				entry.symbol = words.get(3);
+				entry.functionIndex = self.number(words.get(5));
+				entry.uniformStruct = self.optional(words.get(6));
+				entry.dispatchShape = self.number(words.get(7));
+				entry.workgroupX = self.number(words.get(8));
+				entry.workgroupY = self.number(words.get(9));
+				entry.workgroupZ = self.number(words.get(10));
+				entry.requiredFeatures = self.number(words.get(11));
+				self.module.entries.push(entry);
+			} else if (kind == "functions") {
+				self.module.entries.get(self.module.entries.length - 1).functions = self.numbers(words.get(1));
+			} else if (kind == "structs") {
+				self.module.entries.get(self.module.entries.length - 1).structs = self.numbers(words.get(1));
+			} else if (kind == "resource") {
+				IRGpuResource resource = IRGpuResource(words.get(1), self.number(words.get(2)), self.number(words.get(3)), self.number(words.get(4)));
+				resource.dimension = self.number(words.get(5));
+				resource.sampleType = self.number(words.get(6));
+				resource.format = self.number(words.get(7));
+				resource.elementIndexed = words.get(8) == "1";
+				if (words.get(9) != "-") { resource.element = self.type(words.get(9)); }
+				self.module.entries.get(self.module.entries.length - 1).resources.push(resource);
+			} else if (kind == "shared") {
+				self.module.entries.get(self.module.entries.length - 1).shared.push(IRGpuSharedMemory(words.get(1), self.type(words.get(3)), self.number(words.get(2))));
+			}
+		}
+		return self.module;
+	}
+}
+
+int main(int argc, char** argv) {
+	if (argc != 3) {
+		fprintf(stderr, "usage: PtxEmitterDriver <module description> <entry index>\n");
+		return 2;
+	}
+	IRGpuModule module = PtxModuleReader().read(Path.readAll(Strings.copy(argv[1])));
+	IRGpuEntry entry = module.entries.get(Strings.toInt(Strings.copy(argv[2])));
+	string text = GpuPtxEmitter().emit(module, entry);
+	fputs(text, stdout);
+	return 0;
+}
