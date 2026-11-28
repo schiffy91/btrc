@@ -2614,7 +2614,7 @@ def test_mac_loop_diagnostic_is_opt_in_and_preserves_exact_native_trials() -> No
             for entry in ("desktop", "host")
         ]
     assert "test-e40-macos" not in script and "tests.harness.e40" not in script
-    assert "generated-check gpu-required btrcc" in script
+    assert "generated-check gpu btrcc" in script
     assert 'export BTRC_TEST_BTRCC="$PWD/bin/btrcc"' in script
     assert '"binary_sha256": hashlib.sha256(compiler.read_bytes()).hexdigest()' in script
     assert "--collect-only -q -n 0 -m e40_qualification" in script
@@ -2794,7 +2794,7 @@ def test_unit_make_recipe_reuses_the_compiler_and_preserves_gui_coverage(tmp_pat
         "-o",
         "generated-check",
         "-o",
-        "gpu-required",
+        "gpu",
         "-o",
         "btrcc",
         "-o",

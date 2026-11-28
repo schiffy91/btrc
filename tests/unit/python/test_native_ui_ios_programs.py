@@ -1,6 +1,6 @@
 """GUI and GPU programs on the iOS and iPadOS simulators, beyond the conformance suite.
 
-The triangle fixture (tests/fixtures/gpu/Triangle.btrc) draws through wgpu-native's Metal
+The triangle fixture (tests/fixtures/gpu/Triangle.btrc) draws through the native Metal
 backend into a UIKit window and reads its own pixels back. The screen-order
 fixture (tests/native/gui/ios/ScreenOrder.btrc) holds one control over a
 window's drawn content while the driver looks at the simulator's screen: a

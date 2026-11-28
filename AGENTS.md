@@ -551,7 +551,7 @@ make build                Create bin/btrcpy wrapper script
 make btrcc                Build the self-hosted compiler for this machine -> bin/btrcc
 make btrcc-dist           Build every relocatable btrcc distribution -> dist/
 make package              Build the Python sdist and wheel -> dist/
-make gpu                  Build the headless @gpu compute runtime (skips if WebGPU is missing)
+make gpu                  Build the headless @gpu compute runtime
 make test                 Run unit, LSP, debugger, and both compiler corpora
 make test-fast            Fast tier: tests needing neither btrcc nor a display, and one reference corpus pass
 make test-e40             E40 qualifying bursts: one serial process, 100 repetitions a case
@@ -573,7 +573,7 @@ make clean                Remove build artifacts
 ```
 
 These are the canonical targets. The root `Makefile` defines them, with the
-stages they run (`gpu-required`, `btrcc-test`, `test-suite`, `test-boundaries`
+stages they run (`btrcc-test`, `test-suite`, `test-boundaries`
 and `compiler-codegen-check`), and `make help` prints the list.
 
 Every other target is in `.github/ci/ci.mk`, which the root `Makefile`

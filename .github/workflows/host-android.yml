@@ -51,7 +51,7 @@ on:
       - tests/native/http/**
       - tests/native/gui/conformance/**
       - tests/unit/python/test_native_ui_conformance_android.py
-      - nix/wgpu-native-prebuilt.nix
+      - src/stdlib/GPU/**
       - "**/Android/**"
       - tests/harness/target_runner.py
       - .github/ci/target-applicability.toml
@@ -83,7 +83,7 @@ on:
       - tests/native/http/**
       - tests/native/gui/conformance/**
       - tests/unit/python/test_native_ui_conformance_android.py
-      - nix/wgpu-native-prebuilt.nix
+      - src/stdlib/GPU/**
       - "**/Android/**"
       - tests/harness/target_runner.py
       - .github/ci/target-applicability.toml

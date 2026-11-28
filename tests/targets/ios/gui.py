@@ -1,8 +1,7 @@
 """A BTRC GUI program as an iOS app: built with Xcode's own tools, run on one simulator.
 
 The app is the program itself, linked with the shim provider's UIKit entry
-(src/stdlib/GUI/IOS; ``-e _btrcUIKitMain``) and wgpu-native's static
-library, in a bundle with the Info.plist a scene-based app needs and an
+(src/stdlib/UI/Native/IOS; ``-e _btrcUIKitMain``) and the system Metal frameworks, in a bundle with the Info.plist a scene-based app needs and an
 ad-hoc signature. Nothing is fetched.
 
 A run launches the app with the program's arguments and environment, waits
@@ -37,9 +36,9 @@ class GUIAppBuilder:
     """Packs one linked program into an app bundle for the simulator."""
 
     @staticmethod
-    def link_flags(libraries):
-        """What a program's link needs to be an app: the UIKit entry and wgpu-native's library directory."""
-        return [f"-L{libraries}", f"-Wl,-e,{ENTRY}"]
+    def link_flags():
+        """What a program's link needs to be an app: the UIKit process entry."""
+        return [f"-Wl,-e,{ENTRY}"]
 
     @staticmethod
     def package(*, program, identifier, label, output, resources=None):

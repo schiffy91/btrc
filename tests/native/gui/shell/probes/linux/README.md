@@ -12,5 +12,5 @@ GTK's own accessible objects, and the journey does not read them.
 (`../../../linux/LinuxEventBoundary.btrc`). It queues events in the
 provider's own queue through the shim's private seams (`btrcGtkPush`,
 `btrcGtkQueued`, `btrcGtkQueueFlush`, `btrcGtkQueueFilter`) and wraps
-`btrcShimPollEvent`, `wgpuSurfacePresent` and `btrcShimWindowShowPicture` at
+`btrcShimPollEvent`, `vkQueuePresentKHR` and `btrcShimWindowShowPicture` at
 link time, delegating each call unchanged. Only the provider dequeues.

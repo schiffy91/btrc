@@ -120,8 +120,6 @@ def test_gui_routes_parented_directory_picker_to_portal(frontend, tmp_path, requ
     require_linux_reader()
     if not all(shutil.which(tool) for tool in ("pkg-config", "labwc", "wlr-randr", "dbus-daemon")):
         pytest.skip("requires a private Wayland desktop")
-    if subprocess.run(["pkg-config", "--exists", "wgpu-native"], timeout=TOOL_TIMEOUT).returncode:
-        pytest.skip("the Linux GUI provider's GPU surface needs the wgpu-native SDK")
     if subprocess.run(
         [sys.executable, "-c", "from gi.repository import Gio, GLib"], capture_output=True, timeout=TOOL_TIMEOUT
     ).returncode:

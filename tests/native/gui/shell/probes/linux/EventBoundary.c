@@ -1,6 +1,6 @@
 #include "EventBoundary.h"
-#include "GUI/Shim/Shim.h"
-#include <webgpu.h>
+#include "UI/Native/Shim/Shim.h"
+#include "../../../linux/VulkanPresent.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -22,12 +22,7 @@ static bool armed;
 
 /* Observe successful native presentation without changing the result: a
  * frame presented on the surface, or handed to GTK as a picture. */
-WGPUStatus __real_wgpuSurfacePresent(WGPUSurface surface);
-WGPUStatus __wrap_wgpuSurfacePresent(WGPUSurface surface) {
-    WGPUStatus result = __real_wgpuSurfacePresent(surface);
-    if (result == WGPUStatus_Success) { frames++; }
-    return result;
-}
+static void observedPresent(VkSurfaceKHR surface) { (void)surface; frames++; }
 
 void __real_btrcShimWindowShowPicture(BtrcShimWindow *window, const unsigned char *pixels, int pixelWidth, int pixelHeight);
 void __wrap_btrcShimWindowShowPicture(BtrcShimWindow *window, const unsigned char *pixels, int pixelWidth, int pixelHeight) {

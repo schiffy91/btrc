@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_gpu"
-exports = ["Blas", "Collective", "GPUBuffer", "GPUCommandBatch", "GPUDevice", "GPUFence", "GPUReadback", "GPURenderPass", "GPURenderPipeline", "GPUSampler", "GPUSurfaceRenderer", "GPUTexture", "WebGPU"]
+exports = ["Blas", "Collective", "GPUBuffer", "GPUCommandBatch", "GPUDevice", "GPUFence", "GPUReadback", "GPURenderPass", "GPURenderPipeline", "GPUSampler", "GPUSurfaceRenderer", "GPUTexture"]
 
 [dependencies]
 core = { path = "../Core" }
@@ -10,78 +10,11 @@ media_image = { path = "../Media/Image" }
 media_realtime = { path = "../Media/Realtime" }
 interop_callback = { path = "../Interop/Callback" }
 
-[[native.pkg-config]]
-name = "wgpu-native"
-modules = ["WebGPU", "Driver"]
-os = ["macos", "linux"]
-
-# Windows links wgpu-native v27.0.4.0's pinned prebuilt release DLL
-# (nix/wgpu-native-prebuilt.nix) through a per-slice pkg-config record, so
-# a Windows row never resolves the host's wgpu-native: the x64 slice is the
-# MinGW archive's import library, the ARM64 slice the only ARM64 asset, the
-# MSVC build, whose DLL a MinGW program reaches through its import library.
-[[native.pkg-config]]
-name = "wgpu-native-windows-x86_64"
-modules = ["WebGPU", "Driver"]
-os = ["windows"]
-arch = ["x86_64"]
-
-[[native.pkg-config]]
-name = "wgpu-native-windows-aarch64"
-modules = ["WebGPU", "Driver"]
-os = ["windows"]
-arch = ["aarch64"]
-
-# An Android app has no pkg-config search path: its build gives the compiler
-# and the linker the directories of wgpu-native's pinned prebuilt archive
-# (nix/wgpu-native-prebuilt.nix), and packs libwgpu_native.so into the app.
-[[native.libraries]]
-name = "wgpu_native"
-modules = ["WebGPU", "Driver"]
-os = ["android"]
-
-# An iOS app is in the same position, and wgpu-native's pinned archive there
-# is a static library: the app links it and the frameworks it draws through.
-[[native.libraries]]
-name = "wgpu_native"
-modules = ["WebGPU", "Driver"]
-os = ["ios"]
-
-[[native.frameworks]]
-name = "Metal"
-modules = ["WebGPU", "Driver"]
-os = ["ios"]
-
-[[native.frameworks]]
-name = "QuartzCore"
-modules = ["WebGPU", "Driver"]
-os = ["ios"]
-
-[[native.frameworks]]
-name = "CoreGraphics"
-modules = ["WebGPU", "Driver"]
-os = ["ios"]
-
-[[native.frameworks]]
-name = "Foundation"
-modules = ["WebGPU", "Driver"]
-os = ["ios"]
-
 # The driver front (src/runtime/gpu/btrc_gpu.c), for every OS. It selects among
 # the backends that src/runtime/gpu/btrc_gpu_backends.h switches on, so each
 # record below must stay in step with its switch there.
 [[native.sources]]
 path = "DriverFront.c"
-language = "c"
-standard = "c11"
-modules = ["Driver"]
-os = ["macos", "linux", "windows", "android", "ios"]
-
-# Backend: wgpu (BTRC_GPU_HAVE_WGPU). wgpu-native behind the driver table and
-# the legacy interop of Wgpu/WgpuInterop.h. Removed by slice 3F-b together
-# with the wgpu-native records above.
-[[native.sources]]
-path = "Wgpu/WgpuDriver.c"
 language = "c"
 standard = "c11"
 modules = ["Driver"]
@@ -97,22 +30,22 @@ os = ["macos", "ios"]
 [[native.frameworks]]
 name = "Metal"
 modules = ["Driver"]
-os = ["macos"]
+os = ["macos", "ios"]
 
 [[native.frameworks]]
 name = "QuartzCore"
 modules = ["Driver"]
-os = ["macos"]
+os = ["macos", "ios"]
 
 [[native.frameworks]]
 name = "Foundation"
 modules = ["Driver"]
-os = ["macos"]
+os = ["macos", "ios"]
 
 [[native.frameworks]]
 name = "CoreGraphics"
 modules = ["Driver"]
-os = ["macos"]
+os = ["macos", "ios"]
 
 [[native.frameworks]]
 name = "MetalPerformanceShaders"
@@ -144,15 +77,6 @@ language = "c"
 standard = "c11"
 modules = ["Cuda.CollectiveBinding"]
 os = ["macos", "ios", "linux", "android", "windows"]
-
-# Legacy: the QueueWorkDone adapter of the WebGPU binding the WGSL-string
-# classes use. Removed with them.
-[[native.sources]]
-path = "WebGPUCompat.c"
-language = "c"
-standard = "c11"
-modules = ["WebGPU"]
-os = ["macos", "linux", "windows", "android", "ios"]
 
 [[native.bindings]]
 module = "Cuda.CollectiveBinding"
@@ -214,149 +138,3 @@ symbols = [
 ]
 read-only-borrows = ["btrc_gpu_buffer_map_file.path"]
 os = ["macos", "linux", "windows", "android", "ios"]
-
-# Legacy: the webgpu.h binding of the WGSL-string classes, with the interop
-# functions (Wgpu/WgpuInterop.h) through which they share the driver's wgpu
-# device. Removed with those classes (slice 3F-a).
-
-[[native.bindings]]
-module = "WebGPU"
-header = "WebGPUImports.h"
-language = "c"
-standard = "c11"
-symbols = [
-	"wgpuCreateInstance", "wgpuInstanceRequestAdapter", "WGPURequestAdapterOptions", "WGPUCallbackMode_AllowProcessEvents",
-	"WGPUPowerPreference_HighPerformance", "WGPUPowerPreference_LowPower", "WGPUFeatureLevel_Core",
-	"WGPUInstance", "WGPUSurface", "WGPUAdapter", "WGPUDevice", "WGPUQueue",
-	"wgpuInstanceProcessEvents", "wgpuInstanceAddRef", "wgpuInstanceRelease", "wgpuSurfaceAddRef", "wgpuSurfaceRelease", "wgpuAdapterAddRef", "wgpuDeviceAddRef", "wgpuQueueAddRef",
-	"WGPURequestAdapterCallbackInfo", "WGPURequestDeviceCallbackInfo", "WGPUStringView",
-	"wgpuAdapterRequestDevice", "wgpuAdapterRelease", "wgpuDeviceRelease", "wgpuDeviceGetQueue", "wgpuQueueRelease",
-	"WGPURequestAdapterStatus_Success", "WGPURequestDeviceStatus_Success",
-	"WGPUPopErrorScopeCallbackInfo", "WGPUBufferMapCallbackInfo", "BtrcWGPUQueueWorkDoneCallbackInfo",
-	"WGPUQueueWorkDoneStatus_Success", "btrcWgpuQueueOnSubmittedWorkDone",
-	"wgpuDeviceGetLimits", "WGPULimits", "wgpuSurfaceGetCapabilities", "wgpuSurfaceCapabilitiesFreeMembers", "WGPUStatus_Success",
-	"WGPUTextureFormat_BGRA8Unorm", "WGPUTextureFormat_RGBA8Unorm", "WGPUTextureFormat_R8Unorm",
-	"WGPUTextureFormat_R16Uint", "WGPUTextureFormat_RGBA16Float", "WGPUTextureFormat_RGBA32Float", "WGPUTextureFormat_RGB10A2Unorm",
-	"WGPUTextureUsage_RenderAttachment", "WGPUTextureUsage_CopySrc", "WGPUTextureUsage_StorageBinding",
-	"wgpuSurfaceConfigure", "wgpuSurfaceUnconfigure", "WGPUSurfaceConfiguration", "WGPUPresentMode_Fifo", "WGPUPresentMode_Immediate",
-	"wgpuSurfaceGetCurrentTexture", "WGPUSurfaceTexture", "WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal", "WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal",
-	"WGPUSurfaceGetCurrentTextureStatus_Timeout", "WGPUSurfaceGetCurrentTextureStatus_Outdated",
-	"wgpuTextureCreateView", "WGPUTextureViewDescriptor", "wgpuDeviceCreateCommandEncoder", "wgpuCommandEncoderBeginRenderPass", "WGPURenderPassColorAttachment", "WGPURenderPassDescriptor",
-	"WGPU_DEPTH_SLICE_UNDEFINED", "WGPULoadOp_Clear", "WGPUStoreOp_Store", "wgpuRenderPassEncoderEnd", "wgpuRenderPassEncoderRelease",
-	"wgpuCommandEncoderFinish", "wgpuQueueSubmit", "wgpuSurfacePresent", "wgpuCommandBufferRelease", "wgpuCommandEncoderRelease", "wgpuTextureViewRelease", "wgpuTextureRelease",
-	"WGPUBufferDescriptor", "WGPUBufferUsage_Uniform", "WGPUBufferUsage_Storage", "WGPUBufferUsage_CopySrc", "WGPUBufferUsage_CopyDst", "wgpuDeviceCreateBuffer", "wgpuBufferRelease", "wgpuQueueWriteBuffer",
-	"WGPUTextureDescriptor", "WGPUTextureUsage_TextureBinding", "WGPUTextureUsage_CopyDst", "WGPUTextureDimension_2D", "WGPUTextureDimension_3D", "wgpuDeviceCreateTexture",
-	"WGPUSamplerDescriptor", "WGPUAddressMode_ClampToEdge", "WGPUAddressMode_Repeat", "WGPUFilterMode_Linear", "WGPUFilterMode_Nearest", "WGPUMipmapFilterMode_Nearest", "wgpuDeviceCreateSampler", "wgpuSamplerRelease",
-	"WGPUTexelCopyTextureInfo", "WGPUTexelCopyBufferLayout", "WGPUTextureAspect_All", "wgpuQueueWriteTexture",
-	"wgpuCommandEncoderCopyTextureToTexture", "wgpuCommandEncoderCopyBufferToBuffer", "wgpuCommandEncoderCopyBufferToTexture",
-	"wgpuDevicePushErrorScope", "wgpuDevicePopErrorScope", "WGPUErrorFilter_Validation", "WGPUPopErrorScopeStatus_Success", "WGPUErrorType_NoError",
-	"WGPUShaderSourceWGSL", "WGPUShaderModuleDescriptor", "WGPUSType_ShaderSourceWGSL", "wgpuDeviceCreateShaderModule", "wgpuShaderModuleRelease",
-	"WGPUBindGroupLayoutEntry", "WGPUBindGroupLayoutDescriptor", "WGPUPipelineLayoutDescriptor", "WGPUShaderStage_Vertex", "WGPUShaderStage_Fragment", "WGPUShaderStage_Compute",
-	"WGPUBufferBindingType_Uniform", "WGPUBufferBindingType_Storage", "WGPUBufferBindingType_ReadOnlyStorage",
-	"WGPUTextureSampleType_Float", "WGPUTextureSampleType_UnfilterableFloat", "WGPUTextureSampleType_Uint", "WGPUTextureSampleType_Sint",
-	"WGPUTextureViewDimension_2D", "WGPUTextureViewDimension_2DArray", "WGPUTextureViewDimension_3D",
-	"WGPUStorageTextureAccess_WriteOnly", "WGPUStorageTextureAccess_ReadOnly", "WGPUStorageTextureAccess_ReadWrite",
-	"WGPUSamplerBindingType_Filtering", "WGPUSamplerBindingType_NonFiltering",
-	"wgpuDeviceCreateBindGroupLayout", "wgpuDeviceCreatePipelineLayout", "wgpuBindGroupLayoutRelease", "wgpuPipelineLayoutRelease",
-	"WGPUComputePipelineDescriptor", "WGPUComputePassDescriptor", "wgpuDeviceCreateComputePipeline", "wgpuComputePipelineRelease",
-	"wgpuCommandEncoderBeginComputePass", "wgpuComputePassEncoderSetPipeline", "wgpuComputePassEncoderSetBindGroup", "wgpuComputePassEncoderDispatchWorkgroups", "wgpuComputePassEncoderEnd", "wgpuComputePassEncoderRelease",
-	"WGPUBlendState", "WGPUColorTargetState", "WGPUFragmentState", "WGPURenderPipelineDescriptor", "WGPUBlendOperation_Add", "WGPUBlendFactor_SrcAlpha", "WGPUBlendFactor_OneMinusSrcAlpha", "WGPUBlendFactor_One", "WGPUColorWriteMask_All",
-	"WGPUPrimitiveTopology_TriangleList", "WGPUFrontFace_CCW", "WGPUCullMode_None", "wgpuDeviceCreateRenderPipeline", "wgpuRenderPipelineRelease",
-	"WGPUBindGroupEntry", "WGPUBindGroupDescriptor", "wgpuDeviceCreateBindGroup", "wgpuBindGroupRelease", "wgpuRenderPassEncoderSetPipeline", "wgpuRenderPassEncoderSetBindGroup", "wgpuRenderPassEncoderDraw",
-	"WGPUBufferUsage_MapRead", "WGPUTexelCopyBufferInfo", "WGPUExtent3D", "wgpuCommandEncoderCopyTextureToBuffer",
-	"wgpuBufferMapAsync", "WGPUMapMode_Read", "WGPUMapAsyncStatus_Success", "wgpuBufferGetConstMappedRange", "wgpuBufferUnmap",
-	"WGPUVertexBufferLayout", "WGPUVertexAttribute", "WGPUVertexFormat_Float32x2", "WGPUVertexFormat_Float32x4", "WGPUVertexStepMode_Vertex", "WGPUBufferUsage_Vertex",
-	"wgpuRenderPassEncoderSetVertexBuffer", "wgpuRenderPassEncoderSetScissorRect",
-	"btrc_gpu_wgpu_device_open_on", "btrc_gpu_wgpu_device_instance", "btrc_gpu_wgpu_device_adapter", "btrc_gpu_wgpu_device_handle", "btrc_gpu_wgpu_device_queue",
-	"btrc_gpu_wgpu_surface_adopt", "btrc_gpu_wgpu_buffer", "btrc_gpu_wgpu_texture", "btrc_gpu_wgpu_texture_view", "btrc_gpu_wgpu_texture_layer_view", "btrc_gpu_wgpu_sampler",
-	"btrc_gpu_wgpu_batch_encoder", "btrc_gpu_wgpu_batch_render_pass", "btrc_gpu_wgpu_format_to_native", "btrc_gpu_wgpu_format_from_native"
-]
-owned-results = ["wgpuCreateInstance", "wgpuDeviceGetQueue", "btrc_gpu_wgpu_device_instance", "btrc_gpu_wgpu_device_adapter", "btrc_gpu_wgpu_device_handle", "btrc_gpu_wgpu_device_queue"]
-borrowed-parameters = [
-	"wgpuInstanceRequestAdapter.instance", "wgpuInstanceProcessEvents.instance", "wgpuAdapterRequestDevice.adapter", "wgpuDeviceGetQueue.device",
-	"wgpuDeviceGetLimits.device", "wgpuSurfaceGetCapabilities.surface", "wgpuSurfaceGetCapabilities.adapter", "wgpuSurfaceConfigure.surface", "wgpuSurfaceUnconfigure.surface",
-	"wgpuSurfaceGetCurrentTexture.surface", "wgpuSurfacePresent.surface", "wgpuDeviceCreateCommandEncoder.device", "wgpuQueueSubmit.queue", "btrcWgpuQueueOnSubmittedWorkDone.queue",
-	"wgpuDeviceCreateBuffer.device", "wgpuQueueWriteBuffer.queue", "wgpuDeviceCreateTexture.device", "wgpuDeviceCreateSampler.device", "wgpuQueueWriteTexture.queue",
-	"wgpuDevicePushErrorScope.device", "wgpuDevicePopErrorScope.device", "wgpuDeviceCreateShaderModule.device", "wgpuDeviceCreateBindGroupLayout.device",
-	"btrc_gpu_wgpu_device_open_on.instance", "btrc_gpu_wgpu_device_open_on.compatibleSurface", "btrc_gpu_wgpu_surface_adopt.surface",
-	"wgpuDeviceCreatePipelineLayout.device", "wgpuDeviceCreateRenderPipeline.device", "wgpuDeviceCreateComputePipeline.device", "wgpuDeviceCreateBindGroup.device"
-]
-owned-records = ["WGPURequestAdapterOptions", "WGPURequestAdapterCallbackInfo", "WGPURequestDeviceCallbackInfo", "WGPUSurfaceConfiguration", "WGPUPopErrorScopeCallbackInfo", "WGPUBufferMapCallbackInfo", "BtrcWGPUQueueWorkDoneCallbackInfo"]
-record-inputs = ["wgpuInstanceRequestAdapter.options", "wgpuInstanceRequestAdapter.callbackInfo", "wgpuAdapterRequestDevice.callbackInfo", "wgpuSurfaceConfigure.config", "wgpuDevicePopErrorScope.callbackInfo", "wgpuBufferMapAsync.callbackInfo", "btrcWgpuQueueOnSubmittedWorkDone.callbackInfo"]
-os = ["macos", "linux", "windows", "android", "ios"]
-[native.bindings.resources.WGPUInstance]
-ownership = "reference-counted"
-retain = "wgpuInstanceAddRef"
-release = "wgpuInstanceRelease"
-[native.bindings.resources.WGPUSurface]
-ownership = "reference-counted"
-retain = "wgpuSurfaceAddRef"
-release = "wgpuSurfaceRelease"
-[native.bindings.resources.WGPUAdapter]
-ownership = "reference-counted"
-retain = "wgpuAdapterAddRef"
-release = "wgpuAdapterRelease"
-[native.bindings.resources.WGPUDevice]
-ownership = "reference-counted"
-retain = "wgpuDeviceAddRef"
-release = "wgpuDeviceRelease"
-[native.bindings.resources.WGPUQueue]
-ownership = "reference-counted"
-retain = "wgpuQueueAddRef"
-release = "wgpuQueueRelease"
-[native.bindings.string-views.WGPUStringView]
-data = "data"
-length = "length"
-null-length = "zero-or-max"
-[native.bindings.callbacks."wgpuInstanceRequestAdapter.callbackInfo"]
-field = "callback"
-context = ["userdata1", "userdata2"]
-context-index = [3, 4]
-interface = "IGPUAdapterCompletion"
-lifetime = "one-shot"
-executor = "caller"
-failure = "abort"
-activation-failure = "abort"
-cancellation = "abandon"
-owned-arguments = [1]
-[native.bindings.callbacks."wgpuAdapterRequestDevice.callbackInfo"]
-field = "callback"
-context = ["userdata1", "userdata2"]
-context-index = [3, 4]
-interface = "IGPUDeviceCompletion"
-lifetime = "one-shot"
-executor = "caller"
-failure = "abort"
-activation-failure = "abort"
-cancellation = "abandon"
-owned-arguments = [1]
-[native.bindings.callbacks."wgpuDevicePopErrorScope.callbackInfo"]
-field = "callback"
-context = ["userdata1", "userdata2"]
-context-index = [3, 4]
-interface = "IGPUValidationCompletion"
-lifetime = "one-shot"
-executor = "caller"
-failure = "abort"
-activation-failure = "abort"
-cancellation = "abandon"
-[native.bindings.callbacks."wgpuBufferMapAsync.callbackInfo"]
-field = "callback"
-context = ["userdata1", "userdata2"]
-context-index = [2, 3]
-interface = "IGPUReadbackCompletion"
-lifetime = "one-shot"
-executor = "caller"
-failure = "abort"
-activation-failure = "abort"
-cancellation = "abandon"
-[native.bindings.callbacks."btrcWgpuQueueOnSubmittedWorkDone.callbackInfo"]
-field = "callback"
-context = ["userdata1", "userdata2"]
-context-index = [1, 2]
-interface = "IGPUQueueWorkDoneCompletion"
-lifetime = "one-shot"
-executor = "caller"
-failure = "abort"
-activation-failure = "abort"
-cancellation = "abandon"

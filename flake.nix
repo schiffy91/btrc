@@ -59,7 +59,7 @@
             pugixml sqlite.dev
           ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
             bubblewrap
-            wayland.dev pkg-config            # Wayland test probes (WaylandInput.c etc.) and GPUWire.c runtime dlopen
+            wayland.dev pkg-config            # Wayland test probes (WaylandInput.c etc.) and GPUConnection.c runtime dlopen
             openssh   # ssh-keygen: writes the key files the Library.Crypto driver reads back
             xvfb-run   # .github/ci/virtual-display.sh: CI's X display for legacy virtual-display callers
             # .github/ci/headless-session.sh: a private X (Xvfb) or Wayland
@@ -188,19 +188,12 @@
           hardeningDisable = [ "fortify" "fortify3" ];
           # btrc-lsp on PATH: the VSCode extension launches the language server
           # via `nix develop <workspace> --command btrc-lsp`.
-          # The flake's wgpu-native carries the driver runpath and a pkg-config
-          # file; the bare nixpkgs library lacks both, so it is not added too.
           packages = cfg.packages pkgs ++ [
             pkgs.pkg-config
-            self.packages.${system}.wgpu-native
             self.packages.${system}.btrc-gpu
             self.packages.${system}.btrc-format
             self.packages.${system}.btrc-lsp
           ];
-          GPU_CFLAGS = "-I${pkgs.wgpu-native.dev}/include/webgpu";
-          GPU_LDFLAGS = "-L${self.packages.${system}.wgpu-native}/lib -lwgpu_native -pthread"
-            + lib.optionalString isDarwin
-              " -framework Metal -framework QuartzCore -framework Foundation";
           # The Khronos validation layer the Vulkan driver tests enable
           # (tests/harness/gpu.py); not loaded otherwise.
           BTRC_VULKAN_LAYERS = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
@@ -212,16 +205,18 @@
           BTRC_VULKAN_LOADER = "${pkgs.vulkan-loader}/lib";
           BTRC_MOLTENVK_ICD = "${pkgs.moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json";
         } // lib.optionalAttrs (!isDarwin) {
-          # Mesa's software Vulkan driver (lavapipe) and the loader wgpu-native
+          # Mesa's software Vulkan driver (lavapipe) and the loader Library.GPU
           # dlopens. Only .github/ci/virtual-display.sh selects them, so a developer's
           # shell keeps its real GPU and CI's headless runner still gets an adapter.
           BTRC_LAVAPIPE_ICD = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.${pkgs.stdenv.hostPlatform.uname.processor}.json";
           BTRC_VULKAN_LOADER = "${pkgs.vulkan-loader}/lib";
           # Linux GPU windows lazily dlopen libwayland-client.so.0 through
-          # GUI/Linux/Wayland/GPUWire.c so wgpu-native receives real wl_display
+          # the Wayland provider so Vulkan receives real wl_display
           # and wl_surface objects on the same connection.
           BTRC_WAYLAND_CLIENT_LIB = "${pkgs.wayland}/lib";
-          # wgpu-native also probes OpenGL through EGL. On a virtual display the
+          # Runtime loaders are reached through dlopen in consumer executables.
+          NIX_LDFLAGS = "-Wl,-rpath,/run/opengl-driver/lib -Wl,-rpath,${pkgs.vulkan-loader}/lib -Wl,-rpath,${pkgs.wayland}/lib";
+          # On a virtual display the
           # host's own GPU vendor library has no screen to answer for.
           BTRC_MESA_EGL = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
           # The fonts a private session has (.github/ci/headless-session.sh): one
@@ -261,12 +256,8 @@
         # Enter it with a GC root, which Determinate Nix's collector otherwise
         # sweeps:
         #   nix develop .#platforms --profile ~/.cache/btrc/gcroots/platforms
-        # It also carries wgpu-native's pinned prebuilt release archives for
-        # the cross GPU slices (nix/wgpu-native-prebuilt.nix):
-        #   nix build .#devShells.<system>.platforms.wgpuNativePrebuilt.<slice>
         platforms = pkgs.mkShell (defaultShell // platforms.environment // {
           packages = defaultShell.packages ++ platforms.packages;
-          passthru.wgpuNativePrebuilt = import ./nix/wgpu-native-prebuilt.nix { inherit (pkgs) fetchurl; };
         });
       });
       packages = eachSystem (pkgs: let
@@ -486,10 +477,9 @@
             runHook postInstall
           '';
         };
-        gpuFrameworks = if isDarwin
+        gpuLinkFlags = if isDarwin
           then " -framework Metal -framework MetalPerformanceShaders -framework QuartzCore -framework CoreGraphics -framework Foundation"
-          else " -ldl";
-        gpuCompileFlags = "-I${pkgs.wgpu-native.dev}/include/webgpu";
+          else " -ldl -Wl,-rpath,/run/opengl-driver/lib -Wl,-rpath,${pkgs.vulkan-loader}/lib -Wl,-rpath,${pkgs.wayland}/lib";
         gpuPkgConfig = pkgs.writeText "btrc-gpu.pc.in" ''
           prefix=@out@
           libdir=''${prefix}/lib
@@ -499,39 +489,26 @@
           Description: BTRC GPU driver front and the platform's backends
           Version: 0
           Cflags: -I''${includedir}
-          Libs: -L''${libdir} -lbtrc_gpu -L${wgpuNativeLibrary}/lib -Wl,-rpath,${wgpuNativeLibrary}/lib -lwgpu_native -pthread${gpuFrameworks}
+          Libs: -L''${libdir} -lbtrc_gpu -pthread${gpuLinkFlags}
         '';
         btrcGpu = pkgs.stdenv.mkDerivation {
           pname = "btrc-gpu";
           version = "0";
           src = gpuRuntimeSource;
           strictDeps = true;
-          propagatedBuildInputs = [ pkgs.wgpu-native ];
-          # The front and every backend source of this platform that exists in
-          # the tree (src/runtime/gpu/btrc_gpu_backends.h registers them): wgpu
-          # everywhere until slice 3F-b, Metal on Darwin, Vulkan and CUDA
-          # elsewhere. Each is one translation unit.
           buildPhase = ''
             runHook preBuild
             strict="-std=c11 -pedantic-errors -Wall -Wextra -Werror -O2 -pthread -Isrc/runtime/gpu -Isrc/runtime/core"
             $CC $strict -c src/runtime/gpu/btrc_gpu.c -o btrc_gpu.o
             objects="btrc_gpu.o"
-            $CC $strict ${gpuCompileFlags} -c src/stdlib/GPU/Wgpu/WgpuDriver.c -o wgpu_driver.o
-            objects="$objects wgpu_driver.o"
             ${if isDarwin then ''
-              if [ -f src/stdlib/GPU/Metal/MetalDriver.m ]; then
-                $CC $strict -x objective-c -c src/stdlib/GPU/Metal/MetalDriver.m -o metal_driver.o
-                objects="$objects metal_driver.o"
-              fi
+              $CC $strict -x objective-c -c src/stdlib/GPU/Metal/MetalDriver.m -o metal_driver.o
+              objects="$objects metal_driver.o"
             '' else ''
-              if [ -f src/stdlib/GPU/Vulkan/VulkanDriver.c ]; then
-                $CC $strict -c src/stdlib/GPU/Vulkan/VulkanDriver.c -o vulkan_driver.o
-                objects="$objects vulkan_driver.o"
-              fi
-              if [ -f src/stdlib/GPU/Cuda/CudaDriver.c ]; then
-                $CC $strict -c src/stdlib/GPU/Cuda/CudaDriver.c -o cuda_driver.o
-                objects="$objects cuda_driver.o"
-              fi
+              $CC $strict -c src/stdlib/GPU/Vulkan/VulkanDriver.c -o vulkan_driver.o
+              objects="$objects vulkan_driver.o"
+              $CC $strict -c src/stdlib/GPU/Cuda/CudaDriver.c -o cuda_driver.o
+              objects="$objects cuda_driver.o"
             ''}
             $AR rcs libbtrc_gpu.a $objects
             runHook postBuild
@@ -542,17 +519,12 @@
             mkdir -p \
               "$out/include" \
               "$out/lib/pkgconfig" \
-              "$licenseRoot/third-party/wgpu-native" \
-              "$licenseRoot/third-party/webgpu-headers"
+              "$licenseRoot/third-party/vulkan-headers"
             install -m 0644 src/runtime/gpu/btrc_gpu_driver.h "$out/include/"
             install -m 0644 libbtrc_gpu.a "$out/lib/"
             install -m 0644 ${./LICENSE} "$licenseRoot/LICENSE"
-            install -m 0644 ${pkgs.wgpu-native.src}/LICENSE.APACHE \
-              "$licenseRoot/third-party/wgpu-native/LICENSE.APACHE"
-            install -m 0644 ${pkgs.wgpu-native.src}/LICENSE.MIT \
-              "$licenseRoot/third-party/wgpu-native/LICENSE.MIT"
-            install -m 0644 ${pkgs.wgpu-native.src}/ffi/webgpu-headers/LICENSE \
-              "$licenseRoot/third-party/webgpu-headers/LICENSE"
+            install -m 0644 src/stdlib/GPU/Vulkan/khronos/KHRONOS-LICENSE.txt \
+              "$licenseRoot/third-party/vulkan-headers/LICENSE"
             substitute ${gpuPkgConfig} "$out/lib/pkgconfig/btrc-gpu.pc" \
               --replace-fail @out@ "$out"
             runHook postInstall
@@ -631,21 +603,6 @@
             runHook postInstall
           '';
         };
-        # wgpu-native dlopens the Vulkan loader. A NixOS host whose driver
-        # package carries one (NVIDIA's) has it under the driver prefix, which
-        # comes first; a Mesa-only host such as the Steam Deck has none there,
-        # so nixpkgs' loader follows. Either loader finds the host's drivers
-        # through /run/opengl-driver/share/vulkan/icd.d.
-        wgpuNativeLibrary = if isDarwin then pkgs.wgpu-native else pkgs.runCommand "wgpu-native-driver-runpath" {
-          nativeBuildInputs = [ pkgs.patchelf ];
-        } ''
-          mkdir -p "$out/lib"
-          cp ${pkgs.wgpu-native}/lib/* "$out/lib/"
-          chmod u+w "$out/lib/"*
-          for library in "$out"/lib/*.so; do
-            patchelf --add-rpath /run/opengl-driver/lib:${pkgs.vulkan-loader}/lib:${pkgs.wayland}/lib "$library"
-          done
-        '';
         # JNI headers and HotSpot for the optional JavaHost package: its JNI.h
         # binding and runtime source compile against this, and its tests create
         # a VM under -Xcheck:jni. Android reads jni.h from the NDK sysroot and
@@ -660,18 +617,6 @@
           Cflags: -I${jdk.home}/include -I${jdk.home}/include/${platform}
           Libs: -L${jdk.home}/lib/server -Wl,-rpath,${jdk.home}/lib/server -ljvm
         '';
-        nativeWebGpu = pkgs.symlinkJoin {
-          name = "wgpu-native-${pkgs.wgpu-native.version}";
-          paths = [ wgpuNativeLibrary pkgs.wgpu-native.dev
-            (pkgs.writeTextDir "lib/pkgconfig/wgpu-native.pc" ''
-              Name: wgpu-native
-              Description: Pinned WebGPU native implementation
-              Version: ${pkgs.wgpu-native.version}
-              Cflags: -I${pkgs.wgpu-native.dev}/include/webgpu
-              Libs: -L${wgpuNativeLibrary}/lib -Wl,-rpath,${wgpuNativeLibrary}/lib${lib.optionalString (!isDarwin) " -Wl,-rpath,/run/opengl-driver/lib -Wl,-rpath,${pkgs.wayland}/lib"} -lwgpu_native
-            '')
-          ];
-        };
         # btrcdoc is a btrc program (src/devex/docgen): the reference compiler
         # writes its C and its link plan, and the native plan builds them, as for
         # any package. Its doctests spawn a compiler, so the wrapper names the
@@ -760,13 +705,11 @@
         };
       in {
         inherit btrcpy btrcc btrc-format btrc-lsp btrcdoc;
-        stdlib-windows-sdk = import ./nix/stdlib-windows-sdk.nix { inherit pkgs; };
         btrc-gpu = btrcGpu;
         btrc-native-plan = nativePlan;
         btrc-native-header = nativeHeaderReader;
         btrc-java-class-reader = javaClassReader;
         btrc-jni = javaNativeInterface;
-        wgpu-native = nativeWebGpu;
         btrc-vscode-extension = btrc-vscode;
         inherit btrc;
         default = btrc;
@@ -820,12 +763,8 @@
           pkg-config --validate btrc-gpu
           gpuLicenseRoot=${self.packages.${system}.btrc-gpu}/share/licenses/btrc
           cmp ${./LICENSE} "$gpuLicenseRoot/LICENSE"
-          cmp ${pkgs.wgpu-native.src}/LICENSE.APACHE \
-            "$gpuLicenseRoot/third-party/wgpu-native/LICENSE.APACHE"
-          cmp ${pkgs.wgpu-native.src}/LICENSE.MIT \
-            "$gpuLicenseRoot/third-party/wgpu-native/LICENSE.MIT"
-          cmp ${pkgs.wgpu-native.src}/ffi/webgpu-headers/LICENSE \
-            "$gpuLicenseRoot/third-party/webgpu-headers/LICENSE"
+          cmp ${./src/stdlib/GPU/Vulkan/khronos/KHRONOS-LICENSE.txt} \
+            "$gpuLicenseRoot/third-party/vulkan-headers/LICENSE"
           # Links the front and its backends; needs no device.
           printf '%s\n' \
             '#include <btrc_gpu_driver.h>' \

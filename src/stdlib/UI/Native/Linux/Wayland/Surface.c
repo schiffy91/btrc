@@ -1,7 +1,7 @@
 /* Match ShimWindow's full-window painter. A transparent CPU overlay draws
  * its placed controls, and holes reveal the driver's surface below it. The
- * surface is a subsurface on GPUWire's libwayland connection, because both
- * Vulkan's VK_KHR_wayland_surface and wgpu-native need a libwayland
+ * surface is a subsurface on the window's libwayland connection, because
+ * Vulkan's VK_KHR_wayland_surface needs a libwayland
  * wl_display and wl_surface, which the shim's own wire does not provide. */
 #include "Platform.h"
 #include "../../Shim/ShimSurface.h"

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import platform
-import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -13,7 +12,7 @@ import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.native import NativeBindingPackage
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.process_limits import C_COMPILE_TIMEOUT
 from tests.harness.runner_capabilities import linux_display_error
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -33,9 +32,7 @@ def transpile_provider_program(
     """`data_root` names a data root other than src/ (gui_provider_root for white-box provider fixtures)."""
     environment = {**os.environ, "BTRC_HOME": str(data_root or ROOT / "src")}
     if frontend == "python":
-        entry = (
-            ["src.compiler.python.main"] if data_root is None else ["tests.harness.gui", "provider", str(data_root)]
-        )
+        entry = ["src.compiler.python.main"] if data_root is None else ["tests.harness.gui", "provider", str(data_root)]
         command = [
             sys.executable,
             "-m",
@@ -120,8 +117,7 @@ def build_provider_program(
 
 def provider_environment(sanitized: bool, **extra: str) -> dict[str, str]:
     environment = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", **extra}
-    # libasan intercepts dlopen, so wgpu-native's own runpath no longer reaches
-    # the Vulkan loader; NixOS keeps it under the driver prefix.
+    # On NixOS, sanitized processes must also find the system driver libraries.
     driver = Path("/run/opengl-driver/lib")
     if sanitized and driver.is_dir():
         environment["LD_LIBRARY_PATH"] = ":".join(filter(None, [os.environ.get("LD_LIBRARY_PATH"), str(driver)]))
@@ -163,12 +159,7 @@ def _build_observed_provider_program(
     generated, plan = directory / "Program.c", directory / "Program.json"
     transpile_provider_program(source, generated, plan, frontend, request, data_root=data_root)
     # An observer sees the provider's shim through its header, from the same data root.
-    flags = [
-        f"-I{data_root / 'stdlib'}",
-        *shlex.split(
-            subprocess.check_output(["pkg-config", "--cflags", "wgpu-native"], text=True, timeout=TOOL_TIMEOUT)
-        ),
-    ]
+    flags = [f"-I{data_root / 'stdlib'}"]
     sanitizers = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitized else []
     observer = directory / f"{probe.name}.o"
     subprocess.run(

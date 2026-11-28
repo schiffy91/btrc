@@ -476,7 +476,7 @@ def test_the_hosted_macos_manifest_expects_only_platform_and_hardware_skips():
             "tests/unit/python/test_core_audio_device_runtime.py::test_core_audio_provider_on_both_frontends[python]",
             "SKIP: CoreAudio provider unavailable",
         ),
-        ("tests/unit/python/test_native_gpu_runtime.py::test_x", "WebGPU build flags are unavailable"),
+        ("tests/unit/python/test_native_gpu_runtime.py::test_x", "GPU build flags are unavailable"),
         ("tests/unit/python/test_wgsl_semantics.py::test_x", "naga WGSL validator is not installed"),
         # The burst trials need no presented frame, and a GPU that presented one is not this device gap.
         (
@@ -1369,15 +1369,15 @@ def test_capability_probes_record_their_verdicts(monkeypatch):
 
     assert capabilities.target_capability_error("android-emulator") is not None
 
-    @capabilities.CapabilityGateLog.gate("webgpu-toolchain")
+    @capabilities.CapabilityGateLog.gate("gpu-toolchain")
     def probe():
-        return ["-lwgpu"], None
+        return ["-lbtrc_gpu"], None
 
-    assert probe() == (["-lwgpu"], None)
+    assert probe() == (["-lbtrc_gpu"], None)
     gates = capabilities.CapabilityGateLog.drain()
     assert [(gate["capability"], gate["available"], gate["nodeid"]) for gate in gates] == [
         ("android-emulator", False, "tests/x.py::test_y[a (b)]"),
-        ("webgpu-toolchain", True, "tests/x.py::test_y[a (b)]"),
+        ("gpu-toolchain", True, "tests/x.py::test_y[a (b)]"),
     ]
     assert capabilities.CapabilityGateLog.drain() == []
 

@@ -54,7 +54,7 @@ cd "$repo"
 # job. Each target is its own argument; make would read one quoted string as a
 # single target name.
 if (($# == 0)); then
-  set -- gpu-required test
+  set -- gpu test
 fi
 
 if ! podman image exists "$image"; then

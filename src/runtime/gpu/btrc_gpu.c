@@ -245,7 +245,6 @@ static const char* front_backend_name(uint32_t backend) {
     case BTRC_GPU_BACKEND_METAL: return "metal";
     case BTRC_GPU_BACKEND_VULKAN: return "vulkan";
     case BTRC_GPU_BACKEND_CUDA: return "cuda";
-    case BTRC_GPU_BACKEND_WEBGPU: return "wgpu";
     default: return "auto";
     }
 }
@@ -256,7 +255,6 @@ static const char* front_backend_target(uint32_t backend) {
     case BTRC_GPU_BACKEND_METAL: return "msl";
     case BTRC_GPU_BACKEND_VULKAN: return "spirv";
     case BTRC_GPU_BACKEND_CUDA: return "ptx";
-    case BTRC_GPU_BACKEND_WEBGPU: return "wgsl";
     default: return "auto";
     }
 }
@@ -266,7 +264,6 @@ static bool front_backend_accepts(uint32_t backend, uint32_t format) {
     case BTRC_GPU_BACKEND_METAL: return format == BTRC_GPU_PAYLOAD_MSL_SOURCE || format == BTRC_GPU_PAYLOAD_METALLIB;
     case BTRC_GPU_BACKEND_VULKAN: return format == BTRC_GPU_PAYLOAD_SPIRV;
     case BTRC_GPU_BACKEND_CUDA: return format == BTRC_GPU_PAYLOAD_PTX;
-    case BTRC_GPU_BACKEND_WEBGPU: return format == BTRC_GPU_PAYLOAD_WGSL;
     default: return false;
     }
 }
@@ -399,8 +396,6 @@ static uint32_t front_environment_backend(bool* invalid) {
             state = 3u + (unsigned int)BTRC_GPU_BACKEND_VULKAN;
         } else if (strcmp(value, "cuda") == 0) {
             state = 3u + (unsigned int)BTRC_GPU_BACKEND_CUDA;
-        } else if (strcmp(value, "wgpu") == 0) {
-            state = 3u + (unsigned int)BTRC_GPU_BACKEND_WEBGPU;
         } else {
             state = 2u;
         }
@@ -430,7 +425,7 @@ static const BtrcGpuDriver* front_select(const BtrcGpuDeviceDescriptor* descript
         bool invalid = false;
         requested = front_environment_backend(&invalid);
         if (invalid) {
-            front_fail(error, BTRC_GPU_UNAVAILABLE, "BTRC_GPU_BACKEND is '%.60s'; the accepted values are metal, vulkan, cuda and wgpu", front_text(getenv("BTRC_GPU_BACKEND"), ""));
+            front_fail(error, BTRC_GPU_UNAVAILABLE, "BTRC_GPU_BACKEND is '%.60s'; the accepted values are metal, vulkan and cuda", front_text(getenv("BTRC_GPU_BACKEND"), ""));
             return NULL;
         }
     }
@@ -529,7 +524,7 @@ BtrcGpuDevice* btrc_gpu_device_open(const BtrcGpuDeviceDescriptor* descriptor, B
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "opening a GPU device needs a descriptor");
         return NULL;
     }
-    if (descriptor->backend > BTRC_GPU_BACKEND_WEBGPU) {
+    if (descriptor->backend > BTRC_GPU_BACKEND_CUDA) {
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "GPU device descriptor names backend %u, which does not exist", (unsigned)descriptor->backend);
         return NULL;
     }

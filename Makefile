@@ -1,4 +1,4 @@
-.PHONY: all help build btrcc btrcc-dist package gpu gpu-required btrcc-test \
+.PHONY: all help build btrcc btrcc-dist package gpu btrcc-test \
         test test-suite test-fast test-nightly test-e40 test-boundaries test-c11 bootstrap \
         lint format format-check generate generated-check compiler-codegen-check \
         bench docs lsp-catalog extension linux-ci devcontainer clean
@@ -47,7 +47,7 @@ PYTHON_PATHS := src/ tests/ .github/ci/
 SKIP_GATE := python3 -m tests.harness.skips skip-gate
 # What `make linux-ci` runs inside the container. Override to reproduce a
 # single CI step, e.g. LINUX_CI_TARGETS="lint format-check".
-LINUX_CI_TARGETS ?= gpu-required test
+LINUX_CI_TARGETS ?= gpu test
 # This fixture is deliberately noncanonical input for formatter grouping tests.
 # Keep exclusions exact: btrc-format rejects missing or undiscovered paths.
 BTRC_FORMAT_EXCLUDES := --exclude tests/unit/formatter/fixtures/ImportGroups.btrc
@@ -166,17 +166,13 @@ $(BTRCC_NATIVE): $(BTRCC_NATIVE_C) $(BTRCC_NATIVE_C).compiler-build Makefile
 btrcc-dist: btrcc-macos-arm64 btrcc-macos-x64 btrcc-linux-x64 btrcc-linux-arm64 btrcc-windows-x64 ## Build all relocatable btrcc distributions -> dist/
 	@echo "Relocatable btrcc archives:"; find dist -maxdepth 1 -type f \( -name 'btrcc-*.tar.gz' -o -name 'btrcc-*.zip' -o -name 'btrcc-*.sha256' \) -print | LC_ALL=C sort
 
-gpu: ## Build the GPU driver front and the platform's backends into libbtrc_gpu.a (skips if WebGPU is missing)
+gpu: ## Build the GPU driver front and the platform's backends into libbtrc_gpu.a
 	@$(NIX) bash -c '\
-		D=src/runtime/gpu && W=src/stdlib/GPU/Wgpu && O=build/stdlib/GPU && mkdir -p "$$O" && \
+		D=src/runtime/gpu && O=build/stdlib/GPU && mkdir -p "$$O" && \
 		archive="$$O/libbtrc_gpu.a" && rm -f "$$archive" && \
 		trap "rm -f \"$$archive\"" EXIT && \
-		if ! $(CC) $$GPU_CFLAGS -std=c11 -E "$$W/WgpuDriver.c" -o /dev/null 2>/dev/null; then \
-			echo "GPU driver skipped (missing WebGPU headers)"; exit 0; \
-		fi && \
 		$(CC) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -O2 -c "$$D/btrc_gpu.c" -o "$$O/btrc_gpu.o" && \
-		$(CC) $$GPU_CFLAGS $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -O2 -c "$$W/WgpuDriver.c" -o "$$O/wgpu_driver.o" && \
-		objects=("$$O/btrc_gpu.o" "$$O/wgpu_driver.o") && \
+		objects=("$$O/btrc_gpu.o") && \
 		if [ "$$(uname -s)" = Darwin ]; then \
 			$(CC) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -Isrc/runtime/gpu -O2 -c src/stdlib/GPU/Metal/MetalDriver.m -o "$$O/metal_driver.o" && \
 			objects+=("$$O/metal_driver.o"); \
@@ -187,15 +183,6 @@ gpu: ## Build the GPU driver front and the platform's backends into libbtrc_gpu.
 		fi && \
 		$(HOST_AR) rcs "$$archive" "$${objects[@]}" && \
 		trap - EXIT && echo "Built: $$archive"'
-
-gpu-required: gpu
-	@$(NIX) bash -c 'archive=build/stdlib/GPU/libbtrc_gpu.a; \
-		test -f "$$archive" || { \
-			echo "The GPU driver is required; install WebGPU development dependencies." >&2; \
-			exit 1; \
-		}; \
-		$(HOST_AR) t "$$archive" | grep -q "^btrc_gpu\\.o$$" && \
-		$(HOST_AR) t "$$archive" | grep -q "^wgpu_driver\\.o$$"'
 
 # ─── The suite's self-hosted compiler ───────────────────────────────────────
 # One content-addressed cache serves every gate (tests/harness/cache.py):
@@ -231,8 +218,8 @@ btrcc-test: generated-check
 # The E40 bursts follow alone: they qualify timing and own the machine.
 # A stage's own prerequisites are met by this target, so its make skips them.
 TEST_STAGES := test-suite test-boundaries bootstrap
-STAGE_FLAGS := --no-print-directory -o generated-check -o compiler-codegen-check -o gpu-required -o gpu
-test: generated-check gpu-required ## Run everything: unit + LSP + debugger + language corpus on BOTH compilers
+STAGE_FLAGS := --no-print-directory -o generated-check -o compiler-codegen-check -o gpu
+test: generated-check gpu ## Run everything: unit + LSP + debugger + language corpus on BOTH compilers
 	$(MAKE) $(STAGE_FLAGS) -j$(words $(TEST_STAGES)) $(TEST_STAGES)
 	$(MAKE) $(STAGE_FLAGS) test-e40 E40_BURST_REPETITIONS=$(E40_GATE_BURST_REPETITIONS)
 
@@ -245,7 +232,7 @@ SUITE_DISTRIBUTION ?= --dist worksteal
 ifeq ($(shell uname -s),Linux)
 test-suite test-unit test-shard-unit test-native-gui test-shard-gui: private NIX := nix develop .\#embedded-web --command
 endif
-test-suite: generated-check gpu-required
+test-suite: generated-check gpu
 	$(NIX) $(PYTEST) tests/ \
 		--ignore=tests/unit/btrc/test_bootstrap.py --ignore=tests/targets --skip-report=build/skip-report.json $(PYTEST_ARGS) $(SUITE_DISTRIBUTION) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report.json
@@ -277,7 +264,7 @@ test-fast: generated-check ## Fast tier: in-process tests, LSP, formatter and on
 # quarter of the serial wall clock.
 E40_BURST_REPETITIONS ?= 100
 E40_GATE_BURST_REPETITIONS ?= 25
-test-e40: generated-check gpu-required ## E40 qualifying bursts: one serial process, 100 repetitions a case
+test-e40: generated-check gpu ## E40 qualifying bursts: one serial process, 100 repetitions a case
 	$(NIX) env BTRC_E40_BURST_REPETITIONS=$(E40_BURST_REPETITIONS) .github/ci/virtual-display.sh $(PYTEST) tests/unit/ -m "e40_qualification and not nightly" \
 		--skip-report=build/skip-report-e40.json $(PYTEST_SERIAL_ARGS) -n 0
 	$(NIX) $(SKIP_GATE) build/skip-report-e40.json
@@ -294,7 +281,7 @@ test-e40: generated-check gpu-required ## E40 qualifying bursts: one serial proc
 #     test-c11` used to run beside -O0 and -O2.
 # CI's nightly is the `extended` tier (.github/ci/tiers.toml), which adds the same C11
 # cells to what every push runs.
-test-nightly: generated-check gpu-required ## The nightly set: the 600-second Linux E40 loads, and strict C11 at -O1 and -O3
+test-nightly: generated-check gpu ## The nightly set: the 600-second Linux E40 loads, and strict C11 at -O1 and -O3
 	$(NIX) .github/ci/virtual-display.sh $(PYTEST) tests/unit/ -m "e40_qualification and nightly" \
 		--skip-report=build/skip-report-nightly-e40.json $(PYTEST_SERIAL_ARGS) -n 0
 	$(NIX) $(SKIP_GATE) build/skip-report-nightly-e40.json
@@ -331,7 +318,7 @@ C11_SET ?= gate
 C11_LEVELS := $(if $(filter nightly,$(C11_SET)),$(C11_NIGHTLY_LEVELS),$(C11_GATE_LEVELS))
 C11_CORPUS_C_ROOT := $(abspath build/corpus-c)
 test-c11 test-c11-compiler: export C11_CORPUS_C := $(C11_CORPUS_C_ROOT)
-test-c11: generated-check gpu-required $(TEST_BTRCC_BUILD) ## Strict C11: both compilers with gcc + clang at -O0 and -O2 (-O1 and -O3 are nightly)
+test-c11: generated-check gpu $(TEST_BTRCC_BUILD) ## Strict C11: both compilers with gcc + clang at -O0 and -O2 (-O1 and -O3 are nightly)
 	@for cc in $(C11_COMPILERS); do \
 		for opt in $(C11_LEVELS); do \
 			$(MAKE) --no-print-directory test-c11-one C11_CC=$$cc C11_OPT=$$opt || exit 1; \
@@ -345,7 +332,7 @@ test-c11: generated-check gpu-required $(TEST_BTRCC_BUILD) ## Strict C11: both c
 NATIVE_GUI_TESTS := $(addprefix tests/unit/python/,test_native_gui_runtime.py test_native_gui_appkit.py \
 	test_native_pointer_runtime.py test_native_control_sizing_runtime.py test_native_font_runtime.py \
 	test_native_app_runtime.py test_native_tray_runtime.py test_native_linux_providers.py \
-	test_native_linux_call_shapes.py test_native_webgpu_imports.py test_native_gpu_child.py test_first_party_wayland_window.py \
+	test_native_linux_call_shapes.py test_native_gpu_imports.py test_native_gpu_child.py test_first_party_wayland_window.py \
 	test_linux_portal_picker.py test_gui_shared_frame_view.py test_gui_grapheme.py \
 	test_gui_line_break.py) $(sort $(wildcard tests/unit/python/test_native_ui_*.py tests/unit/python/test_native_ui2_*.py tests/unit/python/test_wayland_*.py))
 

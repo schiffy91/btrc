@@ -239,13 +239,13 @@ class GeneratedGpuData {
 		self.targets.push(GeneratedGpuTargetRow("msl", 1, "metal", 1));
 		self.targets.push(GeneratedGpuTargetRow("spirv", 3, "vulkan", 2));
 		self.targets.push(GeneratedGpuTargetRow("ptx", 4, "cuda", 3));
-		self.targets.push(GeneratedGpuTargetRow("wgsl", 5, "wgpu", 4));
+		self.targets.push(GeneratedGpuTargetRow("wgsl", 5, "", 0));
 		self.platformBackends = [];
 		self.platformBackends.push(GeneratedGpuPlatformBackendRow("macos", "metal", "msl", []));
 		self.platformBackends.push(GeneratedGpuPlatformBackendRow("ios", "metal", "msl", []));
-		self.platformBackends.push(GeneratedGpuPlatformBackendRow("linux", "wgpu", "wgsl", ["spirv"]));
-		self.platformBackends.push(GeneratedGpuPlatformBackendRow("windows", "wgpu", "wgsl", ["spirv"]));
-		self.platformBackends.push(GeneratedGpuPlatformBackendRow("android", "wgpu", "wgsl", ["spirv"]));
+		self.platformBackends.push(GeneratedGpuPlatformBackendRow("linux", "vulkan", "spirv", []));
+		self.platformBackends.push(GeneratedGpuPlatformBackendRow("windows", "vulkan", "spirv", []));
+		self.platformBackends.push(GeneratedGpuPlatformBackendRow("android", "vulkan", "spirv", []));
 		self.signedWrappingOps = ["add", "sub", "mul", "neg"];
 		self.signedWrapping = ["wgsl", "native", "msl", "unsigned", "spirv", "native", "ptx", "native"];
 		self.scalars = [];

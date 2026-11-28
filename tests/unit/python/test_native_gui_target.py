@@ -137,8 +137,8 @@ def test_root_relative_names_cover_only_the_exact_fixture(reference: str) -> Non
 
 
 def test_named_subtree_and_constrained_filename_template_count() -> None:
-    patterns = _driver_patterns('directory = "tests/native/gui/webgpu_child"\nname = f"MacOS{control}Conformance.btrc"')
-    assert _covered("tests/native/gui/webgpu_child/Consumer.btrc", patterns)
+    patterns = _driver_patterns('directory = "tests/native/gui/gpu_child"\nname = f"MacOS{control}Conformance.btrc"')
+    assert _covered("tests/native/gui/gpu_child/Consumer.btrc", patterns)
     assert _covered("tests/native/gui/MacOSScrollConformance.btrc", patterns)
     assert not _covered("tests/native/gui/Unrelated.btrc", patterns)
 

@@ -9,15 +9,15 @@
 #include "front_test.h"
 
 static bool vulkan_present = false;
-static bool wgpu_present = true;
+static bool metal_present = true;
 static bool cuda_present = true;
 
 static bool vulkan_available(void) { return vulkan_present; }
-static bool wgpu_available(void) { return wgpu_present; }
+static bool metal_available(void) { return metal_present; }
 static bool cuda_available(void) { return cuda_present; }
 
 static BtrcGpuDriver vulkan_driver;
-static BtrcGpuDriver wgpu_driver;
+static BtrcGpuDriver metal_driver;
 static BtrcGpuDriver cuda_driver;
 static const BtrcGpuDriver* drivers[3];
 
@@ -28,16 +28,16 @@ static void install(void) {
     vulkan_driver.backend = BTRC_GPU_BACKEND_VULKAN;
     vulkan_driver.name = "vulkan";
     vulkan_driver.available = vulkan_available;
-    wgpu_driver = *btrc_gpu_fake_driver();
-    wgpu_driver.backend = BTRC_GPU_BACKEND_WEBGPU;
-    wgpu_driver.name = "wgpu";
-    wgpu_driver.available = wgpu_available;
+    metal_driver = *btrc_gpu_fake_driver();
+    metal_driver.backend = BTRC_GPU_BACKEND_METAL;
+    metal_driver.name = "metal";
+    metal_driver.available = metal_available;
     cuda_driver = *btrc_gpu_fake_driver();
     cuda_driver.backend = BTRC_GPU_BACKEND_CUDA;
     cuda_driver.name = "cuda";
     cuda_driver.available = cuda_available;
     drivers[0] = &vulkan_driver;
-    drivers[1] = &wgpu_driver;
+    drivers[1] = &metal_driver;
     drivers[2] = &cuda_driver;
     btrc_gpu_override_backends(drivers, 3u);
 }
@@ -67,12 +67,12 @@ static void test_table_order(void) {
     install();
     memset(&error, 0, sizeof error);
     /* Vulkan is first but absent, so the next available backend wins. */
-    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_WEBGPU);
+    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_METAL);
     vulkan_present = true;
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_VULKAN);
     CHECK(btrc_gpu_available(BTRC_GPU_BACKEND_AUTO));
     CHECK(btrc_gpu_available(BTRC_GPU_BACKEND_VULKAN));
-    CHECK(!btrc_gpu_available(BTRC_GPU_BACKEND_METAL));
+    CHECK(btrc_gpu_available(BTRC_GPU_BACKEND_METAL));
     vulkan_present = false;
     printf("PASS table order\n");
 }
@@ -88,26 +88,28 @@ static void test_platform_default(void) {
     memset(&error, 0, sizeof error);
     vulkan_present = true;
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_VULKAN);
-    btrc_gpu_override_default_backend(BTRC_GPU_BACKEND_WEBGPU);
+    btrc_gpu_override_default_backend(BTRC_GPU_BACKEND_METAL);
     /* The default wins over an earlier row. */
-    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_WEBGPU);
+    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_METAL);
     /* A default that cannot open a device falls back to the table order. */
-    wgpu_present = false;
+    metal_present = false;
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_VULKAN);
-    wgpu_present = true;
+    metal_present = true;
     /* A default the table does not hold, and CUDA, are passed over. */
+    btrc_gpu_override_backends(drivers, 1u);
     btrc_gpu_override_default_backend(BTRC_GPU_BACKEND_METAL);
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_VULKAN);
     btrc_gpu_override_default_backend(BTRC_GPU_BACKEND_CUDA);
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_VULKAN);
+    install();
     /* The environment and the descriptor still come first. */
-    btrc_gpu_override_default_backend(BTRC_GPU_BACKEND_WEBGPU);
+    btrc_gpu_override_default_backend(BTRC_GPU_BACKEND_METAL);
     descriptor.backend = BTRC_GPU_BACKEND_VULKAN;
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_VULKAN);
     descriptor.backend = BTRC_GPU_BACKEND_AUTO;
     (void)setenv("BTRC_GPU_BACKEND", "vulkan", 1);
     install();
-    btrc_gpu_override_default_backend(BTRC_GPU_BACKEND_WEBGPU);
+    btrc_gpu_override_default_backend(BTRC_GPU_BACKEND_METAL);
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_VULKAN);
     (void)unsetenv("BTRC_GPU_BACKEND");
     /* Replacing the table again clears the default. */
@@ -123,20 +125,20 @@ static void test_cuda_only_on_request(void) {
     BtrcGpuError error;
     install();
     memset(&error, 0, sizeof error);
-    wgpu_present = false;
+    metal_present = false;
     /* Only CUDA is left, and AUTO does not take it. */
     CHECK(opened_backend(&descriptor, &error) == 0u);
     CHECK(error.status == BTRC_GPU_UNAVAILABLE);
     descriptor.preferCompute = true;
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_CUDA);
-    wgpu_present = true;
+    metal_present = true;
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_CUDA);
     /* A device that must present cannot be CUDA. */
     descriptor.compatibleSurface = &source;
-    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_WEBGPU);
+    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_METAL);
     descriptor.compatibleSurface = NULL;
     cuda_present = false;
-    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_WEBGPU);
+    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_METAL);
     cuda_present = true;
     printf("PASS cuda only on request\n");
 }
@@ -148,10 +150,12 @@ static void test_named_backend_has_no_fallback(void) {
     memset(&error, 0, sizeof error);
     CHECK(opened_backend(&descriptor, &error) == 0u);
     CHECK(error.status == BTRC_GPU_UNAVAILABLE && strstr(error.message, "vulkan") != NULL);
+    btrc_gpu_override_backends(drivers, 1u);
     descriptor.backend = BTRC_GPU_BACKEND_METAL;
     memset(&error, 0, sizeof error);
     CHECK(opened_backend(&descriptor, &error) == 0u);
     CHECK(error.status == BTRC_GPU_UNAVAILABLE && strstr(error.message, "not part of this build") != NULL);
+    install();
     descriptor.backend = BTRC_GPU_BACKEND_CUDA;
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_CUDA);
     descriptor.backend = 99u;
@@ -169,11 +173,11 @@ static void test_environment(void) {
     install();
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_CUDA);
     /* Read once per process: a later change is not seen. */
-    (void)setenv("BTRC_GPU_BACKEND", "wgpu", 1);
+    (void)setenv("BTRC_GPU_BACKEND", "metal", 1);
     CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_CUDA);
     /* The descriptor's own choice comes first. */
-    descriptor.backend = BTRC_GPU_BACKEND_WEBGPU;
-    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_WEBGPU);
+    descriptor.backend = BTRC_GPU_BACKEND_METAL;
+    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_METAL);
     descriptor.backend = BTRC_GPU_BACKEND_AUTO;
     /* Named by the environment, absent on the machine: no fallback. */
     (void)setenv("BTRC_GPU_BACKEND", "vulkan", 1);
@@ -186,10 +190,10 @@ static void test_environment(void) {
     install();
     memset(&error, 0, sizeof error);
     CHECK(opened_backend(&descriptor, &error) == 0u);
-    CHECK(error.status == BTRC_GPU_UNAVAILABLE && strstr(error.message, "opengl") != NULL && strstr(error.message, "metal, vulkan, cuda and wgpu") != NULL);
+    CHECK(error.status == BTRC_GPU_UNAVAILABLE && strstr(error.message, "opengl") != NULL && strstr(error.message, "metal, vulkan and cuda") != NULL);
     (void)setenv("BTRC_GPU_BACKEND", "", 1);
     install();
-    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_WEBGPU);
+    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_METAL);
     (void)unsetenv("BTRC_GPU_BACKEND");
     install();
     printf("PASS environment\n");
@@ -203,7 +207,7 @@ static void test_foreign_abi(void) {
     vulkan_present = true;
     vulkan_driver.abi = BTRC_GPU_DRIVER_ABI + 1u;
     /* AUTO passes over a table it cannot trust. */
-    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_WEBGPU);
+    CHECK(opened_backend(&descriptor, &error) == BTRC_GPU_BACKEND_METAL);
     CHECK(!btrc_gpu_available(BTRC_GPU_BACKEND_VULKAN));
     descriptor.backend = BTRC_GPU_BACKEND_VULKAN;
     CHECK(opened_backend(&descriptor, &error) == 0u);
@@ -233,7 +237,7 @@ static void test_descriptor_and_empty_table(void) {
     CHECK(device != NULL);
     btrc_gpu_device_info(device, &info);
     /* The front reports the backend of the table it chose. */
-    CHECK(info.backend == BTRC_GPU_BACKEND_WEBGPU && strcmp(info.name, "btrc fake GPU") == 0);
+    CHECK(info.backend == BTRC_GPU_BACKEND_METAL && strcmp(info.name, "btrc fake GPU") == 0);
     btrc_gpu_device_close(device);
     btrc_gpu_device_close(NULL);
     /* This program is built without platform backends. */

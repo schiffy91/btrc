@@ -31,7 +31,7 @@ def test_public_wayland_label_layout_and_compositor(frontend, native_wayland_roo
     generated, plan, program = (tmp_path / name for name in ("labels.c", "labels.json", "labels"))
     transpile_provider_program(NATIVE / "WaylandLabels.btrc", generated, plan, frontend, request, native_wayland_root)
     native = json.loads(plan.read_text())
-    assert {item["name"] for item in native["pkg-config"]} <= {"wgpu-native"}
+    assert not native["pkg-config"]
     linked = {unit["path"] for unit in native["units"]}
     sources = [PROVIDER / name for name in ("ControlText.c", "TextLines.c", "Label.c")]
     sources.append(PROVIDER.parent.parent / "Text/LineBreak.c")

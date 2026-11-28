@@ -1,6 +1,5 @@
 param(
     [string]$OutputDirectory = "build/windows-toolchain-msvc",
-    [string]$WgpuArchive,
     [string]$Vswhere,
     [string]$PythonExecutable = "python",
     [switch]$FunctionsOnly
@@ -47,13 +46,6 @@ set
     } finally { Remove-Item -LiteralPath $script -ErrorAction SilentlyContinue }
 }
 
-function Assert-ArchiveDigest([string]$Path) {
-    $expected = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'pins.json') -Raw | ConvertFrom-Json).wgpu.sha256
-    if ((Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
-        throw 'wgpu-native v27.0.4.0 Windows ARM64 MSVC archive SHA-256 mismatch'
-    }
-}
-
 function Invoke-Bounded([string]$File, [string[]]$Arguments, [int]$TimeoutSeconds = 120,
                         [int[]]$AllowedExitCodes = @(0)) {
     $resultPath = [IO.Path]::GetTempFileName()
@@ -98,9 +90,6 @@ try {
     if (-not $IsWindows -or [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'Arm64') {
         throw 'Requires native ARM64 PowerShell on Windows ARM64'
     }
-    if (-not $WgpuArchive) { throw 'Supply the pinned wgpu Windows ARM64 MSVC archive with -WgpuArchive' }
-    Assert-ArchiveDigest $WgpuArchive
-    $report.wgpu_sha256 = (Get-FileHash -LiteralPath $WgpuArchive -Algorithm SHA256).Hash.ToLowerInvariant()
     if (-not $Vswhere) { $Vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe' }
     $installations = @((Invoke-Bounded $Vswhere @('-latest', '-products', '*', '-requires',
         'Microsoft.VisualStudio.Component.VC.Tools.ARM64', 'Microsoft.VisualStudio.Component.VC.Llvm.Clang',
@@ -127,22 +116,18 @@ int main(void) { puts("PASS: Windows ARM64 MSVC CRT"); return 0; }'
     if ($helloRun.stdout.Trim() -ne 'PASS: Windows ARM64 MSVC CRT') { throw 'MSVC-ABI hello output mismatch' }
     $report.hello = 'passed'
     $report.native_execution = 'partial'
-    $extract = Join-Path $output 'wgpu-native-27.0.4.0'
-    Expand-Archive -LiteralPath $WgpuArchive -DestinationPath $extract -Force
-    $header = @(Get-ChildItem -LiteralPath $extract -Recurse -Filter 'webgpu.h')
-    $dll = @(Get-ChildItem -LiteralPath $extract -Recurse -Filter 'wgpu_native.dll')
-    $library = @(Get-ChildItem -LiteralPath $extract -Recurse -Filter 'wgpu_native.dll.lib')
-    if ($library.Count -eq 0) { $library = @(Get-ChildItem -LiteralPath $extract -Recurse -Filter 'wgpu_native.lib') }
-    if ($header.Count -ne 1 -or $dll.Count -ne 1 -or $library.Count -ne 1) { throw 'Ambiguous/missing wgpu header, DLL or import library' }
-    $smoke = Join-Path $output 'wgpu-link-smoke.exe'
-    Invoke-Bounded 'clang.exe' ($flags + @('-I', $header[0].DirectoryName, (Join-Path $PSScriptRoot 'wgpu_link_smoke.c'), $library[0].FullName, '-o', $smoke)) | Out-Null
-    Copy-Item -LiteralPath $dll[0].FullName -Destination (Join-Path $output 'wgpu_native.dll') -Force
+    $smoke = Join-Path $output 'vulkan-link-smoke.exe'
+    $root = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
+    Invoke-Bounded 'clang.exe' ($flags + @('-I', (Join-Path $root 'src/runtime/gpu'),
+        (Join-Path $PSScriptRoot 'vulkan_link_smoke.c'), (Join-Path $root 'src/stdlib/GPU/Vulkan/VulkanDriver.c'),
+        '-o', $smoke)) | Out-Null
     $result = Invoke-Bounded $smoke @() -TimeoutSeconds 30 -AllowedExitCodes @(0, 2)
-    $report.wgpu_exit_code = $result.exit_code
-    $report.wgpu_stdout = $result.stdout
-    $report.wgpu_stderr = $result.stderr
-    $report.wgpu = $result.stdout | ConvertFrom-Json
-    if ($result.exit_code -ne 0 -or -not $report.wgpu.instance_created -or -not $report.wgpu.callback_returned) { throw 'wgpu instance/callback smoke failed' }
+    $report.vulkan_exit_code = $result.exit_code
+    $report.vulkan_stdout = $result.stdout
+    $report.vulkan_stderr = $result.stderr
+    if ($result.exit_code -ne 0) { throw "Vulkan device open failed: $($result.stderr)" }
+    $report.vulkan = $result.stdout | ConvertFrom-Json
+    if (-not $report.vulkan.device_opened -or $report.vulkan.backend -ne 2) { throw 'Vulkan device identity mismatch' }
     $report.native_execution = 'passed'
     $report.status = 'passed'
 } catch {

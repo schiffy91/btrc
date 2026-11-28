@@ -77,8 +77,8 @@ def test_production_test_targets_require_gpu_and_cover_both_compilers() -> None:
     c11_recipe = makefile.split("\ntest-c11:", 1)[1].split("\n\n", 1)[0]
     c11_cell = ci_makefile.split("\ntest-c11-one:", 1)[1].split("\n\n", 1)[0]
 
-    assert "gpu-required" in test_rule
-    assert "gpu-required" in c11_rule and "$(TEST_BTRCC_BUILD)" in c11_rule
+    assert "gpu" in test_rule
+    assert "gpu" in c11_rule and "$(TEST_BTRCC_BUILD)" in c11_rule
     assert 'SHARD_BTRCC := env BTRC_TEST_BTRCC="$(abspath $(TEST_BTRCC))"' in ci_makefile
     assert "test-c11-one C11_CC=$$cc C11_OPT=$$opt" in c11_recipe and "$(SHARD_BTRCC)" in c11_cell
     assert "--compilers=python,btrc" in c11_cell

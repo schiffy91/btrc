@@ -2,7 +2,7 @@
 
 These CX-P1-03 tools separate the GNU compiler route from the MSVC GPU ABI.
 Linux can cross-build an ARM64 PE image and inspect it. Native bootstrap,
-MSVC CRT execution and wgpu callback evidence require a Windows ARM64 runner.
+MSVC CRT execution and a Vulkan device open require a Windows ARM64 runner.
 
 ## Current qualification
 
@@ -19,15 +19,7 @@ or claiming this repair works on Windows. Local process regression coverage is
 
 ## Pinned inputs
 
-`pins.json` records the Zig 0.16.0 Windows ARM64 archive URL, size and SHA-256 from
-`https://ziglang.org/download/index.json`. The Windows ARM64 ZIP digest is
-`aee38316ee4111717900f45dd3130145c39289e105541d737eb8c5ed653c78ef`.
-The wgpu-native 27.0.4.0 Windows ARM64 MSVC digest comes from
-`nix/wgpu-native-prebuilt.nix` (CL-P1-02). Verify each downloaded archive before
-extracting it. The installer must verify the Zig archive digest before adding
-it to PATH; the helper validates its reported version against `pins.json`.
-Linux uses the flake-pinned Zig, so no unused Linux archive pin is retained. The PowerShell probe
-verifies the wgpu archive digest itself.
+The installer checks the size and SHA-256 in `pins.json` before extracting the Windows ARM64 Zig archive. The GPU probe builds the native Vulkan source against the Windows SDK.
 
 ## Linux cross-build
 
@@ -65,7 +57,7 @@ contains either the input executable or its provenance summary.
 ```powershell
 python -m pip install '.[dev]'
 python -m tests.targets.windows_toolchain.arm64 native --cross cross/btrcc.exe --cross-summary cross/summary.json --out build/windows-arm64-native
-pwsh -NoProfile -File tests/targets/windows_toolchain/msvc_probe.ps1 -WgpuArchive downloads/wgpu-windows-aarch64-msvc-release.zip
+pwsh -NoProfile -File tests/targets/windows_toolchain/msvc_probe.ps1
 ```
 
 The native command first validates the Linux cross summary's host, mode, source revision, binary size/machine/hash, and ARM64 Python process architecture. It then builds its own compiler, compares its sample C bytes with
@@ -83,12 +75,7 @@ native developer environment via a temporary `.cmd` script (no nested command-li
 quoting). Developer-command diagnostics go to stderr; paths containing carets,
 percent signs, quotes or line breaks fail before invocation. It records the detected MSVC version even if it is rejected, requires MSVC >= 19.40, records the SDK and
 clang versions, and runs a strict C11 hello with the pinned
-`aarch64-pc-windows-msvc19.40.0` triple. It verifies the wgpu archive digest,
-links its MSVC import library, and runs `wgpu_link_smoke.c` beside the DLL.
-The smoke requires instance creation and a completed adapter callback.
-An unavailable adapter is recorded without claiming rendering support.
-The callback loop has a ten-second window; the launcher has a thirty-second
-process limit. The JSON preserves partial/failed results and exact errors.
+`aarch64-pc-windows-msvc19.40.0` triple. It then opens the native Vulkan device and records its backend ID. An unavailable device fails this probe and preserves the loader error in its JSON report.
 
 ## Portable validation
 
@@ -96,7 +83,7 @@ process limit. The JSON preserves partial/failed results and exact errors.
 python -m unittest tests.targets.windows_toolchain.test_arm64 -v
 pwsh -NoProfile -File tests/targets/windows_toolchain/test_probe.ps1
 cc -std=c11 -Wall -Wextra -Werror -pedantic-errors -fsyntax-only \
-  $(pkg-config --cflags wgpu-native) tests/targets/windows_toolchain/wgpu_link_smoke.c
+  -Isrc/runtime/gpu tests/targets/windows_toolchain/vulkan_link_smoke.c
 ```
 
 PowerShell parsing/version/hash cases are portable stand-ins, not MSVC runs.
@@ -109,7 +96,7 @@ portable mocks do not establish those behaviors.
 `.github/workflows/windows-arm64.yml` owns the lane. It runs portable tooling
 checks and a Linux cross-build, uploads the compiler and provenance, then uses
 `windows-11-arm` with ARM64 Python 3.13 and native PowerShell. The native job
-installs checksum-verified Zig/wgpu archives and `.[dev]`, runs the Python and
+installs the checksum-verified Zig archive and `.[dev]`, runs the Python and
 PowerShell regression suites, qualifies compiler/bootstrap, and separately runs
 the MSVC ABI probe even if compiler qualification fails. Both evidence folders
 are retained on failure. All actions are pinned; the Nix cache disables FlakeHub.
@@ -121,7 +108,7 @@ The runner records its actual image/version; the current `windows-11-arm` image
 is the Visual Studio 2026 ARM64 image, not an x64 emulation substitute.
 
 Matrix/device updates wait for the actual run artifacts. GNU btrcc execution
-does not establish the MSVC GPU ABI route, and linking wgpu does not establish a
+does not establish the MSVC GPU ABI route, and linking a probe does not establish a
 usable GPU adapter or platform GUI implementation.
 
 At revision `957126d6`, [hosted run 37560567746](https://github.com/schiffy91/btrc/actions/runs/37560567746)

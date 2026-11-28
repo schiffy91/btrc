@@ -35,7 +35,7 @@ Instead of forcing every application team to absorb those sins into its own code
 | Fast, tiny native binaries (KB/MB), no GC pauses | Yes | Yes | Yes | No | No (GC) | Yes | Yes |
 | Memory-safe by default, manual override when needed | Yes | Borrow checker | Yes | Yes (GC) | Yes (GC) | No | No |
 | Links existing native libraries (C, C++, ObjC, Java, COM) | Yes | FFI / `unsafe` | Interop layer | Native glue | `cgo` overhead | Partial | C native / partial |
-| Unified CPU + GPU shaders (Metal, Vulkan, CUDA, WebGPU) | Yes | External crates | Metal only | No | No | No | No |
+| Unified CPU + GPU shaders (Metal, Vulkan, CUDA; offline WGSL) | Yes | External crates | Metal only | No | No | No | No |
 | Native UI + batteries-included stdlib (all 7 platforms) | Yes | No | Apple-first | Webview only | Partial | No | No |
 | In-distribution syntax for agents & fast human review | Yes | Steep | Moderate | Yes | Yes | Rough | Moderate |
 | Built-in sandboxed plugins in the same language | Yes | No | No | Partial | No | No | No |
@@ -47,7 +47,7 @@ btrc is a self-hosted six-stage compiler (Lexer, Parser, Analyzer, IR Generator,
 
 - **Strict C11 and WebAssembly output.** For CPU code, btrc emits clean, warning-free C11 across parallel module units compiled by Clang, GCC, MSVC, or Emscripten (`wasm32-web`). You get decades of native codegen optimization, standard debuggers, and sanitizers (ASan, UBSan, TSan) with zero runtime VM overhead.
 - **Memory management without a GC.** Classes use automatic reference counting with a cycle collector, avoiding stop-the-world pauses. The optimizer eliminates most refcount traffic statically through borrowed parameter inference, retain/release elision, escape-analysis stack promotion, and non-atomic thread-local counts. Value `struct`s carry zero header overhead, `@realtime` verifies zero allocations at compile time, and raw pointers remain available when you opt in.
-- **First-class GPU shaders.** Mark functions `@gpu compute`, `@gpu vertex`, or `@gpu pixel` using plain value `struct`s and regular pure btrc helpers. The compiler verifies GPU legality and CPU/GPU struct byte layouts at compile time, then emits native **Metal (MSL)** on Apple, **Vulkan (SPIR-V)** on Linux, Windows, and Android, **CUDA (PTX + cuBLAS)** on NVIDIA, and **WebGPU (WGSL)** on Web.
+- **First-class GPU shaders.** Mark functions `@gpu compute`, `@gpu vertex`, or `@gpu pixel` using plain value `struct`s and regular pure btrc helpers. The compiler verifies GPU legality and CPU/GPU struct byte layouts at compile time, then emits native **Metal (MSL)** on Apple, **Vulkan (SPIR-V)** on Linux, Windows, and Android, **CUDA (PTX + cuBLAS)** on NVIDIA, and **WGSL** for offline validation with `--gpu-target wgsl`.
 - **Native OS integration and zero-copy interop.** The 11-domain standard library is written in btrc and binds directly to each OS (`UI.Native` maps to AppKit, UIKit, Wayland, Win32, Android Views, and real browser DOM; `UI.Canvas` renders directly to native GPU surfaces). Existing C, C++, Objective-C, Java, COM, and DBus libraries link through `btrc.toml`, and `Library.Scripting` embeds a virtualized bytecode VM with JSON-configured permissions for safe user plugins in the same language.
 
 ## There is no free lunch
@@ -164,29 +164,18 @@ operator is a compile error rather than a platform-dependent surprise.
 
 ### GPU compute
 
-Mark a function `@gpu` and the compiler generates a WGSL compute shader, the
-WebGPU buffer setup, the dispatch, and the readback. At the call site it is
-just a function call:
+Mark a compute entry with `@gpu compute`. The compiler checks resource types,
+lays out the scalar arguments and emits the shader for the platform.
 
-```
-/* One thread per weight: descend the gradient, with a little L2 pull. */
-@gpu float[] sgdUpdate(float[] weights, float[] gradients, float lr) {
-    int i = gpu_id();
+~~~btrc
+@gpu compute void sgdUpdate(ElementIndex e, float lr, ReadWriteBuffer<float> weights, ReadBuffer<float> gradients) {
+    int i = e.index;
     float w = weights[i];
-    float g = gradients[i];
-    return w - lr * (g + 0.001 * w);
+    weights[i] = w - lr * (gradients[i] + 0.001f * w);
 }
-```
+~~~
 
-```
-// ...and the WebGPU boilerplate you did not write:
-weights = sgdUpdate(weights, gradients, lr);
-```
-
-Array parameters become storage buffers, scalars become uniforms, `gpu_id()` is
-the global invocation index, and the return value becomes the output buffer.
-Where no GPU adapter is present the compiler has already emitted a CPU
-fallback, so the same program still runs and still produces the same numbers.
+A batch dispatches the entry over the weights and returns a fence on submission.
 
 Here is that kernel fitting `y = 2x + 3` by gradient descent -- gradients on the
 CPU, the weight update on the GPU, 300 epochs:
@@ -226,31 +215,21 @@ return Highway3DProjectionOutcome.ready(Highway3DFrame(clock.session(), clock.ep
     HighwayFretRange(firstFret, lastFret), impacts));
 ```
 
-The WGSL lives beside the btrc that feeds it, as a string the renderer compiles
-through `view.createProgram(...)`. This is the note material -- a curved,
-top-lit face with a dark lower bevel, lit by tile coordinates so the shading
-never depends on which string or beat a note belongs to:
+The BTRSmith image above records the renderer used for that capture. The current
+GPU view accepts typed shader entry points. The Triangle example creates its
+pipeline after the surface reports its pixel format. Each draw passes a color
+value to the pixel shader.
 
 ```
-fn noteMaterial(point: vec2f, noteColor: vec3f, outside: f32) -> vec3f {
-    let up = point.y * 0.5 + 0.5;
-    let dome = max(0.0, 1.0 - point.x * point.x * 0.4 - point.y * point.y * 0.35);
-    var shade = noteColor * (0.54 + 0.27 * up + 0.10 * dome);
-    let glaze = (smoothstep(-0.05, 0.16, point.y) - smoothstep(0.68, 0.94, point.y))
-        * 0.20 * (1.0 - 0.22 * point.x * point.x);
-    shade = mix(shade, vec3f(0.94, 0.97, 1.0), glaze);
-    shade *= 1.0 - 0.28 * (1.0 - smoothstep(-0.8, -0.5, point.y));
-    let rim = smoothstep(-3.1, -0.5, outside);
-    let rimLight = clamp(0.52 + 0.40 * point.y + 0.16 * abs(point.x), 0.0, 1.0);
-    let rimColor = mix(noteColor * 0.22 + vec3f(0.08), vec3f(0.96, 0.98, 1.0), rimLight);
-    return mix(shade, rimColor, rim);
-}
+@gpu pixel Float4 triangleColor(TriangleCorner corner, Float4 color) { return color; }
+
+var pipeline = view.createPipeline(triangleCorner, triangleColor,
+    GPURenderState().colorTarget(renderer.format(), GPU_BLEND_NONE));
+renderer.pass().draw(pipeline, 3, 1, Float4(1.0f, 0.0f, 0.0f, 1.0f));
 ```
 
-The GPU view renders into an offscreen target that the window composites with
-the native controls around it, so the tablature, transport and fretboard above
-are ordinary widgets and the highway is just another child. Closing the window
-drains the GPU work and its callbacks in order.
+The example can also read the frame back and check the red center pixel and
+black background. [Triangle source](tests/fixtures/gpu/Triangle.btrc)
 
 ### Native UI
 
@@ -383,7 +362,7 @@ segmenter this way and
 [`src/stdlib/Core/Text/Grapheme.btrc`](src/stdlib/Core/Text/Grapheme.btrc)
 is the btrc side of it. C++ and Objective-C work the same way, projected
 through one generated `extern "C"` adapter, which is how CoreAudio, AppKit,
-ImageIO and WebGPU are all reached.
+ImageIO and the native GPU library are all reached.
 [docs/design/native-interop.md](docs/design/native-interop.md) inventories the
 hand-written C that remains and tracks its migration.
 

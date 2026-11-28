@@ -113,7 +113,7 @@ and completion fences. The runtime tracks buffer barriers and texture layouts
 for each pass from the declared access of each resource.
 
 `src/runtime/gpu/` holds the runtime that compiled compute dispatches call.
-The WebGPU compatibility backend still links `wgpu-native`. Its removal waits for Vulkan render and compute qualification and the Metal presented-frame trials.
+The driver selects Metal on macOS and iOS, Vulkan on Linux, Windows and Android, and CUDA on request. WGSL is an offline shader target.
 
 ## Testing
 

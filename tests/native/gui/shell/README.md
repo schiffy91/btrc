@@ -71,13 +71,7 @@ These are stand-in test records, not passed acceptance-case catalog slots.
 
 `test_native_ui_shell_windows.py` cross-builds the fixture for
 `windows-x86_64` and `windows-aarch64` through both compilers on a Linux or
-macOS host, with zig and the native header reader, and links it against
-wgpu-native v27.0.4.0's prebuilt DLL: the release asset
-`nix/wgpu-native-prebuilt.nix` pins, fetched and checked against its SHA-256.
-The x64 slice links the MinGW import library and the ARM64 slice the MSVC
-build's import library (the only ARM64 asset), so each program keeps its own
-C runtime. windows.yml's win32-native job runs the published rows on hosted
-Windows x64 and ARM64 runners.
+macOS host with Zig and the native header reader. The program opens the system Vulkan loader at runtime. The hosted runner needs a Vulkan-capable ICD for the GPU frame checks.
 
 `probes/windows/ShellProbe.c` posts input to the queue of the HWND a content
 point hit-tests to (mouse buttons, characters, Tab, Enter, the wheel and

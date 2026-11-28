@@ -61,10 +61,10 @@ class GpuLibraryProgram:
         self.fake = fake
 
     @classmethod
-    def create(cls, name: str, tmp_path: Path, *, fake: bool) -> GpuLibraryProgram:
+    def create(cls, name: str, tmp_path: Path, *, fake: bool, source: Path | None = None) -> GpuLibraryProgram:
         root = tmp_path / name
         (root / "src").mkdir(parents=True)
-        shutil.copyfile(LIBRARY / f"{name}.btrc", root / "src" / "Main.btrc")
+        shutil.copyfile(source or LIBRARY / f"{name}.btrc", root / "src" / "Main.btrc")
         if fake:
             (root / "btrc.toml").write_text(FAKE_MANIFEST, encoding="utf-8")
             shutil.copyfile(LIBRARY / "Fake.btrc", root / "src" / "Fake.btrc")

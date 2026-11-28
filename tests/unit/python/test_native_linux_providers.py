@@ -1,4 +1,4 @@
-"""The Linux stdlib providers on real SDKs: native Wayland GUI with WebGPU,
+"""The Linux stdlib providers on real SDKs: native Wayland GUI with Vulkan,
 first-party PNG and JPEG decoding, and Linux audio duplex sessions. The GUI's portable
 contract is held by the conformance suite (test_native_ui_conformance.py);
 here are the provider's own boundaries.
@@ -18,11 +18,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import configured_c_compiler
 from tests.harness.dependencies import DependencyAudit
 from tests.harness.native import NativeBindingPackage
 from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.harness.runner_capabilities import linux_display_error
+from tests.harness.toolchains import configured_c_compiler
 from tests.unit.python.linux_provider_fixtures import (
     ROOT,
     TARGET,

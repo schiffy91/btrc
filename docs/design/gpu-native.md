@@ -931,7 +931,7 @@ CLI flags, identical in `btrcpy` and `btrcc`:
 
 | Flag | Meaning |
 | --- | --- |
-| `--gpu-target LIST` | Comma-separated subset of `msl`, `spirv`, `ptx`, `wgsl`, or the single word `auto` (default). Given once. `auto` is `msl` for a macOS or iOS target; `spirv,ptx` for Linux and Windows; `spirv` for Android; nothing for a freestanding target. |
+| `--gpu-target LIST` | Comma-separated subset of `msl`, `spirv`, `ptx`, `wgsl`, or the single word `auto` (default). Given once. `auto` is `msl` for a macOS or iOS target; `spirv` for Linux, Windows and Android; nothing for a freestanding target. |
 | `--gpu-metallib` | With `msl`: compile each MSL payload with `xcrun metal` and `xcrun metallib` at build time and embed the `.metallib` instead of the source. Fails when the tools are missing. |
 | `--gpu-unchecked` | Stage 4 lowers no bounds guards (2.9). |
 | `--emit-gpu-ir` | Print the canonical dump (3.4) and stop. |
@@ -2310,7 +2310,7 @@ defensible and changing it later is expensive.
 | 13 | "Typed SSA" means single-assignment values plus explicit local slots, in a flat instruction list with structured regions and pre-assigned labels. No phi nodes, no loop continuing section. | Text emitters need no out-of-SSA pass, SPIR-V needs only `OpVariable` and the given labels, and both IR models are plain records, so the dump can be identical across compilers. |
 | 14 | Payloads and binding slots are per entry; stages get separate descriptor sets; a pipeline's stages are matched by an interface hash. | A vertex and a pixel entry can come from different packages and be paired later without re-emitting either. |
 | 15 | Shader text is embedded as byte arrays, not string literals. | Strict C11 guarantees only 4095 characters per literal and `-pedantic-errors` enforces it. |
-| 16 | **challenge.** `--gpu-target auto` embeds SPIR-V and PTX on Linux and Windows. | An ML program then runs on an NVIDIA box without a build flag. Every Linux build pays the PTX emitter's time and the payload's bytes for compute entries. |
+| 16 | **Amended (A2).** `--gpu-target auto` embeds SPIR-V on Linux, Windows and Android after the native cutover. | Request `--gpu-target ptx` for CUDA, or `--gpu-target spirv,ptx` to ship both payloads. |
 | 17 | The SPIR-V emitter negates clip-space y; the driver uses a positive viewport. | The plan assigns normalization to emitters, and it keeps the driver's viewport, scissor and winding mapping identical across backends. A negative viewport height in the driver is the usual alternative. |
 | 18 | One driver header; the front is the only validator; one translation unit per backend; a static table per platform; CUDA only on request (`preferCompute`, an explicit backend, or `BTRC_GPU_BACKEND`). | Backends stay thin and a wrong argument has one message. Weak symbols and constructor registration are not strict C11. |
 | 19 | Errors are caller-owned out-records; every wait is bounded by monotonic time and reports a timeout distinctly; `device_open` requests adapter maxima. Public waits default to 30 s. | Required by the profiling of photo-editor: pump-count waits expired under load, and default limits capped 2D textures at 8192. |

@@ -20,13 +20,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
-#include <webgpu.h>
+#include "btrc_gpu_driver.h"
 #define BTRC_SHELL_MESSAGE_TRACE_IMPLEMENTATION
 #include "MessageTrace.h"
 
 static int drains;
 static int dumps;
-static void trackWglWorkers(void);
 static void resourcePhase(const char *phase, int cycle);
 static void observationFlush(void);
 /* Diagnostic modes are opt-in. Normal runs retain the original census path. */
@@ -326,7 +325,6 @@ void shellProbeScroll(void) {
 }
 void shellProbeClose(void) {
     resourcePhase("close-before-submit", drains + 1);
-    trackWglWorkers();
     assert(PostMessageW(window(), WM_CLOSE, 0, 0));
     resourcePhase("close-after-submit", drains + 1);
 }
@@ -358,41 +356,6 @@ static Census census(void) {
 }
 int shellProbeNativeCount(void) { return census().provider; }
 int shellProbePrivateCount(void) { return census().other; }
-
-/* wgpu-hal 27.0.4's WGL backend owns a hidden window on a detached worker.
- * Releasing the last instance signals that worker; it destroys the window and
- * exits asynchronously. Observe those exact threads before requesting close,
- * and require completion without mistaking the UIA process worker for a leak. */
-typedef struct WglWorker { DWORD id; HANDLE thread; } WglWorker;
-static WglWorker wglWorkers[32];
-static unsigned wglWorkerCount;
-static BOOL CALLBACK trackWglWindow(HWND target, LPARAM ignored) {
-    (void)ignored;
-    DWORD process = 0;
-    DWORD thread = GetWindowThreadProcessId(target, &process);
-    if (process != GetCurrentProcessId()) return TRUE;
-    WCHAR name[128] = L"";
-    if (GetClassNameW(target, name, 128) <= 0 || wcsncmp(name, L"wgpu Device Class ", 18) != 0) return TRUE;
-    for (unsigned index = 0; index < wglWorkerCount; index++) {
-        if (wglWorkers[index].id == thread && WaitForSingleObject(wglWorkers[index].thread, 0) == WAIT_TIMEOUT) return TRUE;
-    }
-    HANDLE handle = OpenThread(SYNCHRONIZE, FALSE, thread);
-    if (!handle && GetLastError() == ERROR_INVALID_PARAMETER) return TRUE; /* It exited during enumeration. */
-    assert(handle && "Cannot observe WGL worker lifetime");
-    assert(wglWorkerCount < sizeof wglWorkers / sizeof wglWorkers[0]);
-    wglWorkers[wglWorkerCount++] = (WglWorker){thread, handle};
-    return TRUE;
-}
-static void trackWglWorkers(void) { assert(EnumWindows(trackWglWindow, 0)); }
-static unsigned pendingWglWorkers(void) {
-    unsigned pending = 0;
-    for (unsigned index = 0; index < wglWorkerCount; index++) {
-        DWORD result = WaitForSingleObject(wglWorkers[index].thread, 0);
-        assert(result == WAIT_TIMEOUT || result == WAIT_OBJECT_0);
-        if (result == WAIT_TIMEOUT) pending++;
-    }
-    return pending;
-}
 
 /* A process USER count can change on a system worker thread even when the
  * UI thread owns no windows. Record all process windows, including message-only
@@ -556,9 +519,8 @@ void shellProbeDrain(void) {
     resourcePhase("drain-before", drains);
     int tracing = traceMessages();
     ULONGLONG started = GetTickCount64();
-    trackWglWorkers();
     for (;;) {
-        for (unsigned dispatched = 0; dispatched < 256 && GetTickCount64() - started < 2000
+        for (unsigned dispatched = 0; dispatched < 256 && GetTickCount64() - started < 200
                 && (tracing ? btrcShellPeekMessageW : PeekMessageW)(&message, NULL, 0, 0, PM_REMOVE); dispatched++) {
             if (tracing) {
                 btrcShellTranslateMessage(&message);
@@ -568,22 +530,9 @@ void shellProbeDrain(void) {
                 DispatchMessageW(&message);
             }
         }
-        trackWglWorkers();
-        unsigned pending = pendingWglWorkers();
-        ULONGLONG elapsed = GetTickCount64() - started;
-        if (elapsed >= 200 && pending == 0) break;
-        if (elapsed >= 2000) {
-            fprintf(stderr, "SHELL WGL shutdown timed out cycle=%d pending=%u\n", drains, pending);
-            resourceWindows(GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS), GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS));
-            assert(!pending && "GPU shutdown retained a WGL instance worker");
-            break;
-        }
+        if (GetTickCount64() - started >= 200) break;
         MsgWaitForMultipleObjectsEx(0, NULL, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
     }
-    fprintf(stderr, "SHELL WGL drained cycle=%d workers=%u milliseconds=%llu\n", drains, wglWorkerCount,
-        (unsigned long long)(GetTickCount64() - started));
-    for (unsigned index = 0; index < wglWorkerCount; index++) { assert(CloseHandle(wglWorkers[index].thread)); }
-    wglWorkerCount = 0;
     Census counted = census();
     DWORD gdi = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
     DWORD user = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
@@ -690,65 +639,22 @@ static void accessibility(HWND top) {
     free(text);
 }
 
-/* The adapter this process's WebGPU finds, from an instance of the probe's
- * own: metadata for the GPU child's evidence, never a rendering result. */
-typedef struct AdapterRequest { int completed; WGPURequestAdapterStatus status; WGPUAdapter adapter; } AdapterRequest;
-static void adapterReady(WGPURequestAdapterStatus status, WGPUAdapter adapter, WGPUStringView message, void *data, void *unused) {
-    (void)message;
-    (void)unused;
-    AdapterRequest *request = data;
-    request->status = status;
-    request->adapter = adapter;
-    request->completed = 1;
-}
-static void text(WGPUStringView view) {
-    putchar('"');
-    size_t length = view.length == WGPU_STRLEN ? (view.data ? strlen(view.data) : 0) : view.length;
-    for (size_t index = 0; view.data && index < length; index++) {
-        unsigned char unit = (unsigned char)view.data[index];
-        if (unit == '"' || unit == '\\') printf("\\%c", unit);
-        else if (unit < 0x20 || unit > 0x7e) printf("\\u%04x", (unsigned)unit);
-        else putchar(unit);
-    }
-    putchar('"');
-}
+/* Report the adapter selected by the same native driver as the window. */
 static void gpuAdapter(void) {
-    WGPUInstance instance = wgpuCreateInstance(NULL);
-    if (!instance) { printf("{\"instance\":false}"); return; }
-    AdapterRequest request = {0};
-    WGPURequestAdapterCallbackInfo callback = {0};
-    callback.mode = WGPUCallbackMode_AllowProcessEvents;
-    callback.callback = adapterReady;
-    callback.userdata1 = &request;
-    (void)wgpuInstanceRequestAdapter(instance, NULL, callback);
-    ULONGLONG started = GetTickCount64();
-    while (!request.completed && GetTickCount64() - started < 10000) {
-        wgpuInstanceProcessEvents(instance);
-        Sleep(10);
-    }
-    printf("{\"instance\":true,\"callback_returned\":%s,\"status\":%d,\"adapter\":", request.completed ? "true" : "false", (int)request.status);
-    if (request.adapter) {
-        WGPUAdapterInfo info;
-        memset(&info, 0, sizeof info);
-        if (wgpuAdapterGetInfo(request.adapter, &info) == WGPUStatus_Success) {
-            printf("{\"vendor\":");
-            text(info.vendor);
-            printf(",\"device\":");
-            text(info.device);
-            printf(",\"description\":");
-            text(info.description);
-            printf(",\"backend_type\":%d,\"adapter_type\":%d,\"vendor_id\":%u,\"device_id\":%u}", (int)info.backendType,
-                (int)info.adapterType, (unsigned)info.vendorID, (unsigned)info.deviceID);
-            wgpuAdapterInfoFreeMembers(info);
-        } else {
-            printf("\"no info\"");
-        }
-        wgpuAdapterRelease(request.adapter);
-    } else {
-        printf("null");
-    }
-    printf("}");
-    wgpuInstanceRelease(instance);
+    BtrcGpuDeviceDescriptor descriptor = {0};
+    descriptor.backend = BTRC_GPU_BACKEND_VULKAN;
+    descriptor.deviceIndex = -1;
+    BtrcGpuError error = {0};
+    BtrcGpuDevice *device = btrc_gpu_device_open(&descriptor, &error);
+    if (!device) { printf("{\"device_opened\":false,\"status\":%u}", (unsigned)error.status); return; }
+    BtrcGpuDeviceInfo info = {0};
+    btrc_gpu_device_info(device, &info);
+    WCHAR name[128] = L"";
+    MultiByteToWideChar(CP_UTF8, 0, info.name, -1, name, 128);
+    printf("{\"device_opened\":true,\"backend\":%u,\"name\":", (unsigned)info.backend);
+    json(name);
+    putchar('}');
+    btrc_gpu_device_close(device);
 }
 
 void shellProbeDump(void) {

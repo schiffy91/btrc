@@ -824,24 +824,21 @@ cancellation = "abandon"
     ],
 )
 def test_c_completion_copies_borrowed_string(
-    c_string_completion_project, native_compile, sanitize, scenario, sdk=False
+    c_string_completion_project, native_compile, sanitize, scenario, imported=False
 ):
     source = c_string_completion_project
     root = source.parent.parent
     if scenario in {"zero-null", "zero-null-max"}:
         manifest = root / "btrc.toml"
         manifest.write_text(manifest.read_text().replace('null-length = "zero-or-max"', 'null-length = "zero"'))
-    if sdk:
+    if imported:
         header = root / "Text.h"
+        (root / "TextView.h").write_text("typedef struct TextView { const char* data; size_t length; } TextView;\n")
         header.write_text(
             header.read_text().replace(
                 "typedef struct Text { const char* data; size_t length; } Text;",
-                "#include <webgpu.h>\ntypedef WGPUStringView Text;",
+                '#include "TextView.h"\ntypedef TextView Text;',
             )
-        )
-        manifest = root / "btrc.toml"
-        manifest.write_text(
-            manifest.read_text() + '\n[[native.pkg-config]]\nname = "wgpu-native"\nmodules = ["Text"]\n'
         )
     mode = {
         "empty": 1,
@@ -899,8 +896,10 @@ def test_c_completion_copies_borrowed_string(
 
 @pytest.mark.parametrize("sanitize", [False, True])
 @pytest.mark.parametrize("scenario", ["copy", "null-max", "cancel", "nonnull-max"])
-def test_c_completion_copies_webgpu_string(c_string_completion_project, native_compile, sanitize, scenario):
-    test_c_completion_copies_borrowed_string(c_string_completion_project, native_compile, sanitize, scenario, sdk=True)
+def test_c_completion_copies_imported_string_view(c_string_completion_project, native_compile, sanitize, scenario):
+    test_c_completion_copies_borrowed_string(
+        c_string_completion_project, native_compile, sanitize, scenario, imported=True
+    )
 
 
 @pytest.mark.parametrize("conflict", [False, True])
@@ -1041,7 +1040,7 @@ def c_future_project(c_owned_completion_project):
 
 @pytest.mark.parametrize("sanitize", [False, True])
 @pytest.mark.parametrize("indirect", [False, True])
-@pytest.mark.parametrize("result_kind", ["record", "scalar", "nested", "zero", "webgpu"])
+@pytest.mark.parametrize("result_kind", ["record", "scalar", "nested", "zero", "imported"])
 def test_c_completion_preserves_native_future(c_future_project, native_compile, sanitize, indirect, result_kind):
     source = c_future_project
     root = source.parent.parent
@@ -1073,14 +1072,11 @@ def test_c_completion_preserves_native_future(c_future_project, native_compile, 
     elif result_kind == "zero":
         native = native.replace("(RequestTicket){UINT64_C(4294967296) + value}", "(RequestTicket){0}")
         text = text.replace("4294967303ULL", "0ULL").replace("4294967296ULL", "0ULL")
-    elif result_kind == "webgpu":
+    elif result_kind == "imported":
+        (root / "NativeTicket.h").write_text("typedef struct NativeTicket { uint64_t id; } NativeTicket;\n")
         native = native.replace(
             "typedef struct RequestTicket { uint64_t id; } RequestTicket;",
-            "#include <webgpu.h>\ntypedef WGPUFuture RequestTicket;",
-        )
-        manifest = root / "btrc.toml"
-        manifest.write_text(
-            manifest.read_text() + '\n[[native.pkg-config]]\nname = "wgpu-native"\nmodules = ["Completion"]\n'
+            '#include "NativeTicket.h"\ntypedef NativeTicket RequestTicket;',
         )
     header.write_text(native)
     source.write_text(text)

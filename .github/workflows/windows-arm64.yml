@@ -15,7 +15,7 @@ on:
       - tests/unit/python/test_ci_workflow_contracts.py
       - flake.nix
       - flake.lock
-      - nix/wgpu-native-prebuilt.nix
+      - src/stdlib/GPU/**
   pull_request:
     branches: [main]
     paths:
@@ -30,7 +30,7 @@ on:
       - tests/unit/python/test_ci_workflow_contracts.py
       - flake.nix
       - flake.lock
-      - nix/wgpu-native-prebuilt.nix
+      - src/stdlib/GPU/**
   workflow_dispatch:
     inputs:
       focus:
@@ -106,10 +106,6 @@ jobs:
           $binary = @(Get-ChildItem downloads/zig -Filter zig.exe -Recurse)
           if ($binary.Count -ne 1) { throw 'Expected exactly one Zig executable' }
           $binary[0].DirectoryName >> $env:GITHUB_PATH
-          Invoke-WebRequest $pins.wgpu.url -OutFile downloads/wgpu.zip
-          if ((Get-FileHash downloads/wgpu.zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pins.wgpu.sha256) {
-            throw 'Pinned wgpu archive hash mismatch'
-          }
           python -m src.compiler.build stage-package build/python-package && python -m pip install './build/python-package[dev]'
       - name: Verify native process ownership and probe tooling
         run: |
@@ -119,10 +115,10 @@ jobs:
       - name: Qualify native compiler and bootstrap
         timeout-minutes: 210
         run: python -m tests.targets.windows_toolchain.arm64 native --cross build/windows-arm64-input/btrcc.exe --cross-summary build/windows-arm64-input/summary.json --out build/windows-arm64-native
-      - name: Qualify MSVC ABI and wgpu
+      - name: Qualify MSVC ABI and Vulkan
         if: ${{ !cancelled() }}
         timeout-minutes: 15
-        run: ./tests/targets/windows_toolchain/msvc_probe.ps1 -WgpuArchive downloads/wgpu.zip -OutputDirectory build/windows-arm64-msvc
+        run: ./tests/targets/windows_toolchain/msvc_probe.ps1 -OutputDirectory build/windows-arm64-msvc
       - name: Retain native evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

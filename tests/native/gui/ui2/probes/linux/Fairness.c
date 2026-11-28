@@ -1,6 +1,6 @@
 #include "Fairness.h"
-#include "GUI/Shim/Shim.h"
-#include <webgpu.h>
+#include "UI/Native/Shim/Shim.h"
+#include "../../../linux/VulkanPresent.h"
 #include <assert.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -163,12 +163,7 @@ static void presented(const void *presenter) {
         assert(fprintf(presentationFile, "%d,%llu\n", index, (unsigned long long)now) > 0);
     }
 }
-WGPUStatus __real_wgpuSurfacePresent(WGPUSurface surface);
-WGPUStatus __wrap_wgpuSurfacePresent(WGPUSurface surface) {
-    WGPUStatus result = __real_wgpuSurfacePresent(surface);
-    if (result == WGPUStatus_Success) { presented(surface); }
-    return result;
-}
+static void observedPresent(VkSurfaceKHR surface) { presented((const void *)(uintptr_t)surface); }
 void __real_btrcShimWindowShowPicture(BtrcShimWindow *window, const unsigned char *pixels, int pixelWidth, int pixelHeight);
 void __wrap_btrcShimWindowShowPicture(BtrcShimWindow *window, const unsigned char *pixels, int pixelWidth, int pixelHeight) {
     __real_btrcShimWindowShowPicture(window, pixels, pixelWidth, pixelHeight);

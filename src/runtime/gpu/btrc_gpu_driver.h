@@ -10,7 +10,7 @@
  *      nothing else. Its public classes expose only opaque handles from
  *      here, through methods named `driver*` that exist for the compiler and
  *      for platform surface providers.
- *   3. Backends. Metal, Vulkan, CUDA and wgpu each export one
+ *   3. Backends. Metal, Vulkan and CUDA each export one
  *      `BtrcGpuDriver` table. The front (`btrc_gpu.c`) validates, selects a
  *      backend and forwards; a backend never sees an invalid argument.
  *
@@ -92,8 +92,7 @@ typedef enum BtrcGpuBackend {
     BTRC_GPU_BACKEND_AUTO = 0,
     BTRC_GPU_BACKEND_METAL = 1,
     BTRC_GPU_BACKEND_VULKAN = 2,
-    BTRC_GPU_BACKEND_CUDA = 3,
-    BTRC_GPU_BACKEND_WEBGPU = 4
+    BTRC_GPU_BACKEND_CUDA = 3
 } BtrcGpuBackend;
 
 typedef enum BtrcGpuStatus {
@@ -700,7 +699,7 @@ typedef void (*BtrcGpuHostRelease)(void* bytes, uint64_t size, void* context);
 typedef struct BtrcGpuDriver {
     uint32_t abi;     /* BTRC_GPU_DRIVER_ABI */
     uint32_t backend; /* BtrcGpuBackend */
-    const char* name; /* "metal", "vulkan", "cuda", "wgpu" */
+    const char* name; /* "metal", "vulkan", "cuda" */
 
     /* Whether the backend can open a device on this machine at all. Cheap
      * after the first call; loads the vendor library on first use. */
@@ -810,11 +809,6 @@ typedef struct BtrcGpuDriver {
 const BtrcGpuDriver* btrc_gpu_metal_driver(void);
 const BtrcGpuDriver* btrc_gpu_vulkan_driver(void);
 const BtrcGpuDriver* btrc_gpu_cuda_driver(void);
-/* wgpu-native behind the same table (BTRC_GPU_BACKEND_WEBGPU, WGSL payloads):
- * the backend of every platform until its native one lands, and the one the
- * WGSL-string classes run on until they are removed. */
-const BtrcGpuDriver* btrc_gpu_wgpu_driver(void);
-
 /* ------------------------------------------------------------------ */
 /* The front: what Library.GPU binds                                   */
 /* ------------------------------------------------------------------ */

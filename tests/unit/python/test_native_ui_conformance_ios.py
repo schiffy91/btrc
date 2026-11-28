@@ -2,10 +2,8 @@
 
 The suite (tests/native/gui/conformance) is compiled for the simulator
 through both compilers, plain and sanitized, and linked, through its native
-plan, into an app: the shim provider's UIKit entry (src/stdlib/GUI/IOS),
-the suite's own probe (conformance/probes/ios) and wgpu-native's pinned
-static library (tests/targets/ios/gui.py; nothing fetched but that
-pinned archive). Each case then runs as its own process of the installed
+plan, into an app: the shim provider's UIKit entry (src/stdlib/UI/Native/IOS),
+the suite's own probe (conformance/probes/ios) and the native Metal driver. Each case then runs as its own process of the installed
 app on one iPhone and one iPad simulator. The probe's input is real: the
 driver starts the host's injector for the device
 (tests/targets/ios/simhid.m), and a touch, a key and a wheel reach the

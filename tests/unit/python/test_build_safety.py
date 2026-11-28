@@ -138,7 +138,6 @@ def test_the_root_makefile_holds_the_canonical_targets_and_ci_holds_the_rest():
     assert " ## " not in fragment
     # Beside them the root Makefile keeps only the stages its own targets run.
     assert set(root_rules) - set(CANONICAL_TARGETS) == {
-        "gpu-required",
         "btrcc-test",
         "test-suite",
         "test-boundaries",
@@ -374,7 +373,7 @@ def test_the_gate_runs_its_independent_stages_side_by_side_and_the_bursts_alone(
     # The gate met the stages' prerequisites once; a stage's make does not check generated sources again.
     for invocation in (stages, bursts):
         skipped = [invocation[index + 1] for index, flag in enumerate(invocation) if flag == "-o"]
-        assert skipped == ["generated-check", "compiler-codegen-check", "gpu-required", "gpu"]
+        assert skipped == ["generated-check", "compiler-codegen-check", "gpu"]
     assert output.count("python3 -m src.compiler.codegen.main check") == 1
     # All three take the suite's one cached compiler: the check runs it, the bootstrap starts from it.
     # On macOS the shards' compiler is the product's host composition, which the cache does not hold, so the
@@ -505,9 +504,7 @@ def test_devcontainer_policy_and_generated_output_are_unambiguously_filtered():
         "host.nix",
         # The .#platforms shell's additions, which the CI image never imports.
         "platforms.nix",
-        "stdlib-windows-sdk.nix",
         "webview2-sdk-prebuilt.nix",
-        "wgpu-native-prebuilt.nix",
     }
     assert "files = import ./nix" in (REPO_ROOT / "flake.nix").read_text()
     assert "nix/ /tmp/flake/nix/" in (DEVCONTAINER_CONFIG / "containerfile.nix").read_text()
@@ -629,20 +626,11 @@ def test_macos_shell_supplies_the_native_provider_and_proof_sdks():
     assert flake.count("BTRC_NATIVE_PROVIDER_CC") == 1
 
 
-def test_dev_shell_links_the_patched_webgpu_library_once():
+def test_dev_shell_supplies_the_native_gpu_archive_and_vulkan_loader():
     flake = FLAKE.read_text()
     shell = flake.split("devShells = ", 1)[1].split("packages = eachSystem", 1)[0]
-
-    assert "nixd wgpu-native" not in flake
-    assert "self.packages.${system}.wgpu-native" in shell
-    assert 'GPU_LDFLAGS = "-L${self.packages.${system}.wgpu-native}/lib' in shell
-    assert "${pkgs.wgpu-native}/lib" not in shell
-
-
-def test_webgpu_library_finds_a_vulkan_loader_without_a_driver_supplied_one():
-    # A Mesa-only NixOS host (the Steam Deck) has drivers under the driver
-    # prefix and no loader; nixpkgs' loader follows it on the runpath.
-    assert "patchelf --add-rpath /run/opengl-driver/lib:${pkgs.vulkan-loader}/lib" in FLAKE.read_text()
+    assert "self.packages.${system}.btrc-gpu" in shell
+    assert 'BTRC_VULKAN_LOADER = "${pkgs.vulkan-loader}/lib"' in shell
 
 
 def test_flake_exports_no_alias_outputs_or_unused_ports():

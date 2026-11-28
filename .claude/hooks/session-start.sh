@@ -3,7 +3,7 @@
 #
 # Every gate in this repository is defined by the Nix flake: the Makefile
 # prefixes each target with `nix develop --command`, and the dev shell pins the
-# C toolchain, Python, wgpu-native, the native header reader and its sysroot.
+# C toolchain, Python, the native GPU driver, the native header reader and its sysroot.
 # A web session container has none of that, so anything run outside the shell
 # (a distro clang, a distro python3) drifts from CI. This hook installs Nix and
 # warms the dev shell, so `make lint`, `make test-unit`, `make bootstrap` and

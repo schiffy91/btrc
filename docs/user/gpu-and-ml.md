@@ -4,10 +4,7 @@ A btrc function can run on the GPU. You mark it, give it plain value types and
 buffers, and the compiler produces the shader for each platform along with the
 C that binds its arguments.
 
-This page describes the design until the implementation lands. Today the
-compilers accept a bare `@gpu` on one-dimensional `int[]` and `float[]`
-kernels and run them as WGSL through `wgpu-native`; `Library.ML` and the Metal,
-Vulkan and CUDA backends are not written yet.
+Both compilers select Metal on Apple targets and Vulkan on Linux, Windows and Android. CUDA compute requires an NVIDIA driver. Use `--gpu-target wgsl` for offline WGSL output.
 
 ## Three kinds of GPU function
 

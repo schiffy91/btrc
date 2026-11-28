@@ -10,7 +10,6 @@ through the display server, and those sessions are private ones that take it.
 
 import fcntl
 import os
-import shlex
 import subprocess
 import sys
 import tomllib
@@ -142,38 +141,23 @@ def test_wayland_window_and_subtree_capture_without_gpu(programs, request, front
     require_linux_reader()
     if error := linux_display_error():
         pytest.skip(error)
-    guard = tmp_path / "no-gpu.so"
-    # Abort on actual public WebGPU instance allocation, even if a driver could
-    # have satisfied the request. Native Wayland presents controls in software.
+    # The driver loads the system Vulkan library by soname. Supply a guard
+    # loader in its explicit search directory and prove a GPU request hits it.
+    guard = tmp_path / "libvulkan.so.1"
     subprocess.run(
-        [
-            "cc",
-            "-shared",
-            "-fPIC",
-            "-std=c11",
-            "-Werror",
-            *shlex.split(
-                subprocess.check_output(["pkg-config", "--cflags", "wgpu-native"], text=True, timeout=TOOL_TIMEOUT)
-            ),
-            "-x",
-            "c",
-            "-",
-            "-o",
-            guard,
-        ],
-        input="#include <webgpu.h>\n#include <stdio.h>\n#include <stdlib.h>\n"
-        "WGPUInstance wgpuCreateInstance(WGPUInstanceDescriptor const *desc) {"
-        ' (void)desc; fputs("GPU allocation intercepted\\n", stderr); _Exit(91); }\n',
+        ["cc", "-shared", "-fPIC", "-std=c11", "-Werror", "-x", "c", "-", "-o", guard],
+        input="#include <stdio.h>\n#include <stdlib.h>\n"
+        "void (*vkGetInstanceProcAddr(void *instance, const char *name))(void) {"
+        ' (void)instance; (void)name; fputs("GPU allocation intercepted\\n", stderr); _Exit(91); }\n',
         text=True,
         check=True,
         timeout=C_COMPILE_TIMEOUT,
     )
-    preload = os.pathsep.join(filter(None, (str(guard), os.environ.get("LD_PRELOAD"))))
     for case in ("window.state", "capture.subtree"):
-        result = programs.run(request, frontend, False, case, LD_PRELOAD=preload)
+        result = programs.run(request, frontend, False, case, BTRC_VULKAN_LOADER=str(tmp_path))
         assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout.splitlines()[-2:] == [f"CASE {case} PASS", "CONFORMANCE ran=1 failed=0"]
-    requested = programs.run(request, frontend, False, "gpu.frame", LD_PRELOAD=preload)
+    requested = programs.run(request, frontend, False, "gpu.frame", BTRC_VULKAN_LOADER=str(tmp_path))
     assert requested.returncode == 91 and "GPU allocation intercepted" in requested.stderr, (
         requested.stdout + requested.stderr
     )

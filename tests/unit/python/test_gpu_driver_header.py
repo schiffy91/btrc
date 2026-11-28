@@ -44,8 +44,6 @@ LIBRARY_ENUMS = {
     "GPUBackend": ("GPU_BACKEND_", "BtrcGpuBackend", "BTRC_GPU_BACKEND_", ("AUTO",)),
     "GPUFeature": ("GPU_FEATURE_", "BtrcGpuFeature", "BTRC_GPU_FEATURE_", ()),
 }
-# Where Library.GPU and the driver name one thing differently.
-LIBRARY_RENAMES = {"GPU_BACKEND_WGPU": "BTRC_GPU_BACKEND_WEBGPU"}
 # Library.GPU usage constant -> the driver bit it must equal.
 LIBRARY_USAGE_BITS = {
     "GPU_BUFFER_USE_STORAGE": "BTRC_GPU_BUFFER_STORAGE",
@@ -240,7 +238,7 @@ def test_library_enum_lists_its_values_in_the_driver_order(library_enum: str) ->
         for name, value in _driver_enums()[driver_enum].items()
         if name.removeprefix(driver_prefix) not in absent
     }
-    respelled = [LIBRARY_RENAMES.get(name, driver_prefix + name.removeprefix(prefix)) for name in library[library_enum]]
+    respelled = [driver_prefix + name.removeprefix(prefix) for name in library[library_enum]]
     assert respelled == list(driver)
     # Declared without explicit values: zero-based, in declaration order.
     assert list(library[library_enum].values()) == list(range(len(respelled)))

@@ -1,6 +1,6 @@
 #include "Placement.h"
-#include "GUI/Shim/ShimControls.h"
-#include <webgpu.h>
+#include "UI/Native/Shim/ShimControls.h"
+#include "VulkanPresent.h"
 
 static int placed;
 static int passes;
@@ -20,12 +20,7 @@ void __wrap_btrcShimWindowPlace(BtrcShimWindow *window, BtrcShimControl *control
     __real_btrcShimWindowPlace(window, control, x, y, width, height, clipX, clipY, clipWidth, clipHeight);
 }
 
-WGPUStatus __real_wgpuSurfacePresent(WGPUSurface surface);
-WGPUStatus __wrap_wgpuSurfacePresent(WGPUSurface surface) {
-    WGPUStatus result = __real_wgpuSurfacePresent(surface);
-    if (result == WGPUStatus_Success) { frames++; }
-    return result;
-}
+static void observedPresent(VkSurfaceKHR surface) { (void)surface; frames++; }
 
 void __real_btrcShimWindowShowPicture(BtrcShimWindow *window, const unsigned char *pixels, int pixelWidth, int pixelHeight);
 void __wrap_btrcShimWindowShowPicture(BtrcShimWindow *window, const unsigned char *pixels, int pixelWidth, int pixelHeight) {

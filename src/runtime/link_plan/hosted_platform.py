@@ -67,7 +67,6 @@ import datetime
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -747,12 +746,11 @@ class HostedPlatformExtractor:
         """Names declared under ``src/runtime/gpu`` by the GPU runtime headers, best effort.
 
         They are read once with the host clang (the driver header includes
-        only ISO C headers; ``GPU_CFLAGS`` is still passed for a header that
-        needs more); when that fails the set is empty, which loses nothing
+        only ISO C headers); when that fails the set is empty, which loses nothing
         that ``RUNTIME_PREFIXES`` does not already exclude."""
         if self._runtime is None:
             gpu = self.repo / "src" / "runtime" / "gpu"
-            include = ["-I", str(gpu), *shlex.split(os.environ.get("GPU_CFLAGS", ""))]
+            include = ["-I", str(gpu)]
             plan = ProbePlan(("clang", *self._common_flags(), *include), ("clang",), "host")
             source = "".join(f'#include "{header}"\n' for header in GPU_RUNTIME_HEADERS)
             try:

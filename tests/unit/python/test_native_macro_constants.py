@@ -3,8 +3,8 @@
 The header reader evaluates an object-like macro's replacement tokens through
 Clang's Sema, so a macro constant carries the exact C type and value the SDK
 gives it, and btrc code names it directly instead of through a handwritten
-re-spelling in a wrapper header (poll's event flags, WebGPU's
-WGPU_DEPTH_SLICE_UNDEFINED and CoreAudio's string keys, for example). Integer
+re-spelling in a wrapper header (poll's event flags, Vulkan's
+VK_QUEUE_FAMILY_IGNORED and CoreAudio's string keys, for example). Integer
 macros import as `enum_constant` records, ordinary string-literal macros as
 `string_constant` records typed `const char*`, and numeric pointer sentinels as
 `pointer_constant` records with their target type and width. Pointer uses retain
@@ -27,8 +27,8 @@ from src.compiler.python.abi.native_generated import NativePointerConstant
 from src.compiler.python.artifacts.archive import TargetCatalog
 from src.compiler.python.frontend.native_imports import NativeHeaderCodec
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.toolchains import default_c_compiler, default_cxx_compiler
 from tests.harness.process_limits import RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import default_c_compiler, default_cxx_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 MACROS = """#include <stdint.h>
@@ -313,34 +313,20 @@ def test_macro_constant_diagnostics_match_across_compilers(reader, tmp_path, req
     assert reports[0] == reports[1]
 
 
-WEBGPU_PROGRAM = """import Library.GPU.GPUSurfaceRenderer;
-
-void frame(GPUSurfaceRenderer renderer) {
-\trenderer.beginFrame(0.0, 0.0, 0.0);
-}
-
-int main(int argc, char** argv) {
-\tGPUSurfaceRenderer? renderer = null;
-\tif (argc > 100 && renderer != null) { frame(renderer); }
-\tprintf("%u\\n", WGPU_DEPTH_SLICE_UNDEFINED);
-\treturn 0;
-}
-"""
-
-
-@pytest.mark.skipif(sys.platform != "linux", reason="the WebGPU proof builds against the Linux SDK")
+@pytest.mark.skipif(sys.platform != "linux", reason="the macro proof builds against the Linux C toolchain")
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
-def test_webgpu_binding_names_the_sdk_depth_slice_macro(reader, tmp_path, request, frontend) -> None:
-    """The stdlib GPU binding selects WGPU_DEPTH_SLICE_UNDEFINED with no wrapper re-spelling."""
-    del reader  # The compilers locate it through BTRC_NATIVE_HEADER_READER.
-    if (
-        not shutil.which("pkg-config")
-        or subprocess.run(["pkg-config", "--exists", "wgpu-native"], timeout=TOOL_TIMEOUT).returncode
-    ):
-        pytest.skip("requires the optional wgpu-native SDK through pkg-config")
-    assert "WGPU_DEPTH_SLICE_UNDEFINED" not in (REPO / "src/stdlib/GPU/WebGPUImports.h").read_text(encoding="utf-8")
+def test_vulkan_header_queue_family_sentinel(reader, tmp_path, request, frontend) -> None:
+    """Both compilers bind the actual vendor header's 32-bit queue-family sentinel."""
+    del reader
+    (tmp_path / "Vulkan.h").write_text('#include "khronos/vulkan_core.h"\n')
+    shutil.copytree(REPO / "src/stdlib/GPU/Vulkan/khronos", tmp_path / "khronos")
+    (tmp_path / "btrc.toml").write_text(
+        'manifest-version = 1\n[package]\nname = "queueFamily"\n'
+        '[[native.bindings]]\nmodule = "Main"\nheader = "Vulkan.h"\nlanguage = "c"\n'
+        'standard = "c11"\nsymbols = ["VK_QUEUE_FAMILY_IGNORED"]\n'
+    )
     source = tmp_path / "Main.btrc"
-    source.write_text(WEBGPU_PROGRAM, encoding="utf-8")
+    source.write_text('int main() { printf("%u\\n", VK_QUEUE_FAMILY_IGNORED); return 0; }\n')
     generated = tmp_path / "main.c"
     plan = tmp_path / "plan.json"
     flags = ["--no-cache", "--target", "linux-x64", "--emit-link-plan", str(plan), str(source)]
@@ -353,7 +339,7 @@ def test_webgpu_binding_names_the_sdk_depth_slice_macro(reader, tmp_path, reques
     assert compiled.returncode == 0, compiled.stderr
     if frontend == "selfhost":
         generated.write_text(compiled.stdout, encoding="utf-8")
-    assert re.search(r"color\.depthSlice\b.*= WGPU_DEPTH_SLICE_UNDEFINED\)", generated.read_text(encoding="utf-8"))
+    assert "VK_QUEUE_FAMILY_IGNORED" in generated.read_text(encoding="utf-8")
     executable = tmp_path / "program"
     NativePlanBuilder().build(plan_path=plan, generated_c=generated, output=executable, cc="cc", cxx="c++")
     ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
