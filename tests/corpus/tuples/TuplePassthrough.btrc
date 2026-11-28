@@ -1,12 +1,12 @@
-#include <assert.h>
+import Library.Testing;
 
 (int, int) id((int, int) p) { return p; }
 
 int main() {
 	(int, int) r = id((4, 5));
-	assert(r._0 == 4);
-	assert(r._1 == 5);
-	assert(id((4, 5))._1 == 5);
+	Expect.intEq(r._0, 4);
+	Expect.intEq(r._1, 5);
+	Expect.intEq(id((4, 5))._1, 5);
 	print("PASS: test_tuple_passthrough");
 	return 0;
 }

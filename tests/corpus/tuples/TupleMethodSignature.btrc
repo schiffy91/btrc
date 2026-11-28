@@ -3,7 +3,7 @@
  * classes exercise tuple FIELDS, but a tuple in a method signature routes
  * through a distinct collection path (MethodDecl.return_type) that no other
  * test reaches. */
-#include <assert.h>
+import Library.Testing;
 
 class Calc {
 	public Calc() {}
@@ -17,11 +17,11 @@ int main() {
 	Calc c = new Calc();
 
 	(int, int) r = c.divmod(17, 5);
-	assert(r._0 == 3);
-	assert(r._1 == 2);
+	Expect.intEq(r._0, 3);
+	Expect.intEq(r._1, 2);
 
-	assert(c.addpair((4, 5)) == 9);
-	assert(c.addpair(r) == 5);
+	Expect.intEq(c.addpair((4, 5)), 9);
+	Expect.intEq(c.addpair(r), 5);
 
 	print("PASS: test_tuple_method_signature");
 	return 0;

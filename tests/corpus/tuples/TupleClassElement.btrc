@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 class C {
 	public int v;
@@ -10,10 +10,10 @@ int main() {
 	// whose lifetime must cover every tuple use.
 	C owner = new C(7);
 	(string, C) t = ("c", owner);
-	assert(t._0 == "c");
+	Expect.strEq(t._0, "c");
 	// Tuple element is a class instance (C*); bind to a local to access members.
 	C inner = t._1;
-	assert(inner.v == 7);
+	Expect.intEq(inner.v, 7);
 	print("PASS: test_tuple_class_element");
 	return 0;
 }

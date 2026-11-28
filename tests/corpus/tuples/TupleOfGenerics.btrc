@@ -1,5 +1,5 @@
 
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	Vector<int> xs = [1, 2];
@@ -7,9 +7,9 @@ int main() {
 	m.put("a", 1);
 	(Vector<int>, Map<string, int>) t = (xs, m);
 	Vector<int> v = t._0;
-	assert(v.length == 2);
+	Expect.intEq(v.length, 2);
 	Map<string, int> mm = t._1;
-	assert(mm.get("a") == 1);
+	Expect.intEq(mm.get("a"), 1);
 	print("PASS: test_tuple_of_generics");
 	return 0;
 }
