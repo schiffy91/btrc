@@ -731,8 +731,10 @@ class CompilerPipeline {
 		}
 		string entrySource = Strings.join(entryLines, "\n") + "\n";
 		string entryPath = PathTools.join(packageRoot, ".btrc_package_entry.btrc");
+		/* The Core prelude applies as it does to a program build, so a package
+		 * module names Vector or Strings without importing it. */
 		BtrccOptions options = BtrccOptions();
-		options.includeStdlib = false;
+		options.includeStdlib = true;
 		options.strictImports = true;
 		options.useCache = false;
 		options.runDce = false;
