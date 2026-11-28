@@ -173,7 +173,7 @@ PYTHON_ALLOWED = {
     "src/devex/lsp/features/completion.py::CompletionProvider.class_member_items": (1, CLASS_INFO),
     "src/devex/lsp/features/completion.py::CompletionProvider.members_for_type": (1, CLASS_INFO),
     "src/devex/lsp/features/hover.py::HoverProvider._format_class_info": (1, CLASS_INFO),
-    "src/devex/lsp/features/hover.py::HoverProvider._try_member_hover": (3, CLASS_INFO),
+    "src/devex/lsp/features/hover.py::HoverProvider._try_member_hover": (1, CLASS_INFO),
     "src/devex/lsp/features/navigation.py::NavigationProvider._classify_symbol": (3, CLASS_INFO),
 }
 
