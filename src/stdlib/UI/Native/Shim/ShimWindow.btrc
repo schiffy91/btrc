@@ -13,6 +13,7 @@ import Library.UI.Native.ControlEventQueue;
 import Library.UI.Native.Shim;
 import Library.UI.Native.Shim.ShimControls;
 import Library.UI.Native.Shim.ShimView;
+import Library.UI.Native.Shim.ShimMenu;
 import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimContainer;
 import Library.UI.Native.Shim.ShimGPUSurface;
@@ -83,6 +84,8 @@ class ShimKeys {
 		if (key == (unsigned int)BTRC_SHIM_KEY_DELETE) { return APP_KEY_DELETE; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_HOME) { return APP_KEY_HOME; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_END) { return APP_KEY_END; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_PAGE_UP) { return APP_KEY_PAGE_UP; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_PAGE_DOWN) { return APP_KEY_PAGE_DOWN; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_LSHIFT) { return APP_KEY_LEFT_SHIFT; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_RSHIFT) { return APP_KEY_RIGHT_SHIFT; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_LALT) { return APP_KEY_LEFT_ALT; }
@@ -444,6 +447,15 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		if (self._root != null) { self._root.node().refreshInteraction(self._host.eligible); }
 		if (!self._host.eligible) { self.cancelCapture(); if (self._host.focusedId != 0) { self.moveFocus(0); } }
 		self.refreshWindowState();
+	}
+
+	public void showMenu(ShimMenuSession session, IShimView view, double x, double y) {
+		self.requireOpen();
+		var hit = self.locate(view.node().id);
+		if (hit == null) { throw "The context menu view is detached"; }
+		self._callbacks.pollCompletion();
+		self._callbacks.track(session);
+		session.present(self._window, x + hit.originX, y + hit.originY);
 	}
 
 	public bool owns(int viewId) { return self.locate(viewId) != null; }

@@ -201,6 +201,8 @@ static unsigned int btrcUIKitKey(UIKeyboardHIDUsage usage) {
 	case UIKeyboardHIDUsageKeyboardTab: return BTRC_SHIM_KEY_TAB;
 	case UIKeyboardHIDUsageKeyboardDeleteOrBackspace: return BTRC_SHIM_KEY_BACKSPACE;
 	case UIKeyboardHIDUsageKeyboardDeleteForward: return BTRC_SHIM_KEY_DELETE;
+	case UIKeyboardHIDUsageKeyboardPageUp: return BTRC_SHIM_KEY_PAGE_UP;
+	case UIKeyboardHIDUsageKeyboardPageDown: return BTRC_SHIM_KEY_PAGE_DOWN;
 	case UIKeyboardHIDUsageKeyboardHome: return BTRC_SHIM_KEY_HOME;
 	case UIKeyboardHIDUsageKeyboardEnd: return BTRC_SHIM_KEY_END;
 	case UIKeyboardHIDUsageKeyboardLeftShift: return BTRC_SHIM_KEY_LSHIFT;
@@ -214,10 +216,17 @@ static unsigned int btrcUIKitKey(UIKeyboardHIDUsage usage) {
 	}
 }
 
-/* Letters and brackets as their unshifted character; Shim.h's named codes. */
+/* Printable keys as their unshifted character; Shim.h's named codes. */
 static unsigned int btrcUIKitScancode(UIKeyboardHIDUsage usage) {
+	if (usage >= UIKeyboardHIDUsageKeyboard1 && usage <= UIKeyboardHIDUsageKeyboard9) { return '1' + (unsigned int)(usage - UIKeyboardHIDUsageKeyboard1); }
 	if (usage >= UIKeyboardHIDUsageKeyboardA && usage <= UIKeyboardHIDUsageKeyboardZ) { return (unsigned int)'a' + (unsigned int)(usage - UIKeyboardHIDUsageKeyboardA); }
 	switch (usage) {
+	case UIKeyboardHIDUsageKeyboardHyphen: return '-';
+	case UIKeyboardHIDUsageKeyboardEqualSign: return '=';
+	case UIKeyboardHIDUsageKeyboardComma: return ',';
+	case UIKeyboardHIDUsageKeyboardPeriod: return '.';
+	case UIKeyboardHIDUsageKeyboardSlash: return '/';
+	case UIKeyboardHIDUsageKeyboard0: return '0';
 	case UIKeyboardHIDUsageKeyboardOpenBracket: return BTRC_SHIM_SCANCODE_LEFTBRACKET;
 	case UIKeyboardHIDUsageKeyboardCloseBracket: return BTRC_SHIM_SCANCODE_RIGHTBRACKET;
 	case UIKeyboardHIDUsageKeyboardDeleteOrBackspace: return BTRC_SHIM_SCANCODE_BACKSPACE;
@@ -470,7 +479,7 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 	[super dealloc];
 }
 
-/* Every finger of the event as one direct-touch frame, in content points. */
+/* Points are in content coordinates. UIKit identifies pointer and indirect touches separately. */
 - (void)pushTouchFrame:(UIEvent*)event {
 	NSArray<UITouch*>* touches = event.allTouches.allObjects;
 	NSUInteger count = touches.count;
@@ -501,7 +510,12 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 		frame.modifiers = btrcUIKitModifierBits(event.modifierFlags);
 		frame.touchId = number.longLongValue;
 		frame.touchPhase = phase;
-		frame.touchKind = BTRC_SHIM_TOUCH_DIRECT;
+		bool indirect = touch.type == UITouchTypeIndirect || touch.type == UITouchTypeIndirectPointer;
+		frame.touchKind = indirect ? BTRC_SHIM_TOUCH_INDIRECT : BTRC_SHIM_TOUCH_DIRECT;
+		CGSize surface = owner->content.bounds.size;
+		frame.touchWidth = surface.width; frame.touchHeight = surface.height;
+		frame.touchX = surface.width > 0 ? at.x / surface.width : 0;
+		frame.touchY = surface.height > 0 ? at.y / surface.height : 0;
 		frame.touchTime = touch.timestamp;
 		frame.touchRemaining = (unsigned int)(count - ++index);
 		btrcUIKitPush(&frame, NULL);
@@ -818,6 +832,13 @@ static void* btrcUIKitProgram(void* unused) {
 @end
 
 @implementation BtrcUIKitApplication
+- (void)buildMenuWithBuilder:(id<UIMenuBuilder>)builder {
+	[super buildMenuWithBuilder:builder];
+	btrcUIKitBuildMenus(builder);
+}
+
+- (void)btrcChooseMenuCommand:(UIKeyCommand *)command { btrcUIKitMenuCommand(command); }
+
 - (BOOL)application:(UIApplication*)application didFinishLaunchingWithOptions:(NSDictionary<UIApplicationLaunchOptionsKey, id>*)options {
 	(void)application;
 	(void)options;
@@ -1369,9 +1390,8 @@ void btrcShimFileDialogRelease(BtrcShimFileDialog* dialog) {
 
 int btrcShimAutomationDisplay(void) { return BTRC_SHIM_DISPLAY_IOS; }
 
-/* Every finger on the screen, as direct touches (UIKitShim's observeTouches). */
-int btrcShimTouchCapability(void) { return BTRC_SHIM_TOUCH_SUPPORTS_DIRECT; }
-const char* btrcShimTouchLimitation(void) { return "iOS has no indirect touch surface"; }
+int btrcShimTouchCapability(void) { return BTRC_SHIM_TOUCH_SUPPORTS_DIRECT | BTRC_SHIM_TOUCH_SUPPORTS_INDIRECT; }
+const char* btrcShimTouchLimitation(void) { return "UIKit reports indirect pointer interactions, without individual trackpad finger positions"; }
 
 static BtrcUIKitWindow* btrcUIKitWindowWith(unsigned int identifier) {
 	for (BtrcUIKitWindow* window in btrcUIKitWindows) {

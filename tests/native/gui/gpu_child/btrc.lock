@@ -1,1 +1,1 @@
-{"manifest-hash":"eaf23c2ead82358f5df79e77ff3250d64beb9cc024596d5c657fe9b94f236070","packages":[{"dependencies":{},"manifest-hash":"a10c9c195eeb7cb01b9eb3ddb8f4a1501ec7ddea20fafc86de504c5c1e8d5ca9","name":"nativeGpuChild","source":{"path":"."}}],"root":"nativeGpuChild","schema":3}
+{"manifest-hash":"28648a9b6af1b69fc4f3fed0aec99d796f3a664eef1181689ca8778db8f5f868","packages":[{"dependencies":{},"manifest-hash":"e1199eb4ff804e33c856bcdc8c2f44d747b1c331a22be6c8712fe6962ea0f7b7","name":"nativeGpuChild","source":{"path":"."}}],"root":"nativeGpuChild","schema":3}

@@ -22,6 +22,9 @@ _Static_assert(BTRC_SHIM_EVENT_KEY_DOWN == 16 && BTRC_SHIM_EVENT_TEXT_INPUT == 1
 _Static_assert(BTRC_SHIM_EVENT_CONTROL_ACTIVATED == 24 && BTRC_SHIM_EVENT_CONTROL_SLIDER_PRESSED == 27 && BTRC_SHIM_EVENT_CONTROL_SELECT_OPENED == 31, "Shim.java's control events");
 _Static_assert(BTRC_SHIM_EVENT_CONTROL_TEXT_CHANGED == 35 && BTRC_SHIM_EVENT_CONTROL_SCROLLBAR_CHANGED == 38 && BTRC_SHIM_EVENT_CONTROL_WEB_NAVIGATION == 40, "Shim.java's control events");
 _Static_assert(BTRC_SHIM_KEY_ESCAPE == 1 && BTRC_SHIM_KEY_RETURN == 2 && BTRC_SHIM_KEY_SPACE == 4 && BTRC_SHIM_KEY_TAB == 9 && BTRC_SHIM_KEY_END == 13 && BTRC_SHIM_KEY_V == 20, "Shim.java's keys");
+_Static_assert(BTRC_SHIM_KEY_PAGE_UP == 21 && BTRC_SHIM_KEY_PAGE_DOWN == 22, "Shim.java's page keys");
+_Static_assert(BTRC_SHIM_TOUCH_BEGAN == 0 && BTRC_SHIM_TOUCH_MOVED == 1 && BTRC_SHIM_TOUCH_STATIONARY == 2 &&
+               BTRC_SHIM_TOUCH_ENDED == 3 && BTRC_SHIM_TOUCH_CANCELLED == 4, "Shim.java's touch phases");
 _Static_assert(BTRC_SHIM_MOD_SHIFT == 1 && BTRC_SHIM_MOD_CTRL == 2 && BTRC_SHIM_MOD_ALT == 4, "Shim.java's modifiers");
 
 enum { BTRC_ANDROID_QUEUE = 16384 };
@@ -154,6 +157,47 @@ void btrcAndroidQueueFilter(bool (*accept)(const BtrcShimEvent* event)) {
 	pthread_mutex_lock(&btrcAndroidQueue.lock);
 	btrcAndroidQueue.accept = accept;
 	pthread_mutex_unlock(&btrcAndroidQueue.lock);
+}
+
+/* Keep every contact of one native frame together. MotionEvent pointer ids span 0..31. */
+JNIEXPORT void JNICALL Java_dev_btrc_shim_Shim_pushTouches(JNIEnv* env, jclass type, jint window,
+        jintArray contacts, jfloatArray positions, jfloat width, jfloat height,
+        jint modifiers, jdouble timestamp, jboolean indirect) {
+    (void)type;
+    enum { MAX_CONTACTS = 32 };
+    jsize fields = (*env)->GetArrayLength(env, contacts);
+    jsize count = fields / 3;
+    if (!count || count > MAX_CONTACTS || fields != count * 3 ||
+        (*env)->GetArrayLength(env, positions) != count * 2 || width <= 0 || height <= 0) return;
+    jint ids[MAX_CONTACTS * 3];
+    jfloat xy[MAX_CONTACTS * 2];
+    (*env)->GetIntArrayRegion(env, contacts, 0, fields, ids);
+    (*env)->GetFloatArrayRegion(env, positions, 0, count * 2, xy);
+    if ((*env)->ExceptionCheck(env)) return;
+    BtrcShimEvent events[MAX_CONTACTS];
+    for (int i = 0; i < count; i++) {
+        events[i] = (BtrcShimEvent){
+            .type = BTRC_SHIM_EVENT_TOUCH, .window = (unsigned int)window, .modifiers = (unsigned int)modifiers,
+            .x = xy[2*i], .y = xy[2*i+1],
+            .touchId = (long long)((unsigned long long)(unsigned int)ids[3*i] << 32 | (unsigned int)ids[3*i+1]),
+            .touchKind = indirect ? BTRC_SHIM_TOUCH_INDIRECT : BTRC_SHIM_TOUCH_DIRECT, .touchPhase = (unsigned int)ids[3*i+2],
+            .touchX = xy[2*i] / width, .touchY = xy[2*i+1] / height,
+            .touchWidth = width, .touchHeight = height, .touchTime = timestamp, .touchRemaining = (unsigned int)(count - i - 1)
+        };
+    }
+    pthread_mutex_lock(&btrcAndroidQueue.lock);
+    bool accept = (unsigned int)count <= BTRC_ANDROID_QUEUE - btrcAndroidQueue.count;
+    for (int i = 0; accept && btrcAndroidQueue.accept && i < count; i++) accept = btrcAndroidQueue.accept(&events[i]);
+    if (accept) {
+        for (int i = 0; i < count; i++) {
+            unsigned slot = (btrcAndroidQueue.head + btrcAndroidQueue.count++) % BTRC_ANDROID_QUEUE;
+            btrcAndroidQueue.events[slot] = events[i];
+            btrcAndroidQueue.texts[slot] = NULL;
+        }
+        btrcAndroidQueue.serial++;
+        pthread_cond_broadcast(&btrcAndroidQueue.arrived);
+    }
+    pthread_mutex_unlock(&btrcAndroidQueue.lock);
 }
 
 /* Shim.push: what a person did, from the UI thread or the web engine's. */
@@ -450,7 +494,13 @@ void btrcShimWindowSetTextInputArea(BtrcShimWindow* window, int x, int y, int wi
 	(void)height;
 }
 
-unsigned int btrcShimModState(void) { return 0u; }
+unsigned int btrcShimModState(void) {
+    if (!btrcAndroidShim) return 0;
+    BTRC_ANDROID_CALL(env, "modState", "()I");
+    jint state = (*env)->CallStaticIntMethod(env, btrcAndroidShim, method);
+    BTRC_ANDROID_DONE(env);
+    return (unsigned int)state;
+}
 
 bool btrcShimSetClipboardText(const char* text) {
 	BTRC_ANDROID_CALL(env, "clipboardSet", "(Ljava/lang/String;)Z");
@@ -681,11 +731,8 @@ void btrcShimFileDialogRelease(BtrcShimFileDialog* dialog) {
 
 int btrcShimAutomationDisplay(void) { return BTRC_SHIM_DISPLAY_ANDROID; }
 
-/* Shim.java forwards the first pointer of each MotionEvent, as the mouse. */
-int btrcShimTouchCapability(void) { return 0; }
-const char* btrcShimTouchLimitation(void) {
-	return "The Android view bridge forwards only the first pointer of each MotionEvent, as the mouse";
-}
+int btrcShimTouchCapability(void) { return BTRC_SHIM_TOUCH_SUPPORTS_DIRECT | BTRC_SHIM_TOUCH_SUPPORTS_INDIRECT; }
+const char* btrcShimTouchLimitation(void) { return ""; }
 
 unsigned int btrcShimWindowNamed(const char* title) {
 	for (BtrcShimWindow* window = btrcAndroidWindows; window != NULL; window = window->next) {

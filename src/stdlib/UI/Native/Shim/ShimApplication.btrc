@@ -27,6 +27,7 @@ import Library.UI.Native.ApplicationScheduler;
 import Library.UI.Native.Shim.ShimView;
 import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimWindow;
+import Library.UI.Native.Shim.ShimMenu;
 import Library.UI.Native.Shim.ShimContainer;
 import Library.UI.Native.Shim.ShimPanel;
 import Library.UI.Native.Shim.ShimStack;
@@ -112,6 +113,8 @@ interface IShimApplication extends IApplication {
 class ShimApplication implements IShimApplication, IShimDialogPump {
 	private ShimContext _context;
 	private Vector<ShimWindow> _windows = [];
+	private Vector<ShimMenuSession> _menus = [];
+	private int _menuToken = 0;
 	private Vector<IView> _views = [];
 	private Vector<IView> _closingRoots = [];
 	private ApplicationScheduler _scheduler;
@@ -329,20 +332,50 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 
 	public IGrid createGrid(int columns, int rows, double columnSpacing, double rowSpacing) { self.requireCreation(); var view = ShimGrid(self._context, columns, rows, columnSpacing, rowSpacing); self.rememberView(view); return view; }
 
-	/* The shim's C contract has no menus yet, so menus a window draws itself
-	 * stand in for both. */
-	public bool hasSystemMenuBar() { self.requireUIThread(); return false; }
+	public bool hasSystemMenuBar() { self.requireUIThread(); return btrcShimHasMenuBar(); }
 
-	public bool hasNativeContextMenus() { self.requireUIThread(); return false; }
+	public bool hasNativeContextMenus() { self.requireUIThread(); return btrcShimHasContextMenus(); }
+
+	private ShimMenuSession menuSession(bool bar, IMenuHandler handler, CallbackScope owner) {
+		self.requireUIThread();
+		if (self._quitRequested || self._closing || self._closed) { throw "Application shutdown has started"; }
+		if (owner == null || handler == null) { throw "A menu requires a handler and owner"; }
+		for (int i = self._menus.length - 1; i >= 0; i--) { if (!self._menus.get(i).isOpen()) { self._menus.remove(i); } }
+		if (self._menuToken == 2147483647) { throw "Application menu ids exhausted"; }
+		self._menuToken++;
+		var session = ShimMenuSession(self._menuToken, bar, handler);
+		try { owner.track(session); self._menus.push(session); }
+		catch (string error) { session.cancel(); throw error; }
+		return session;
+	}
 
 	public ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner) {
 		self.requireUIThread();
-		throw "This target has no system menu bar (GUI.hasSystemMenuBar() is false): draw the menus in a window";
+		if (bar == null || !self.hasSystemMenuBar()) { throw "A native menu bar is unavailable"; }
+		bar.validate();
+		var root = Menu();
+		if (bar.settingsId > 0) { root.addSubmenu(Menu(bar.applicationName == null || bar.applicationName.isEmpty() ? "Application" : bar.applicationName).add(bar.settingsId, "Settings…")); }
+		for menu in bar.menus { root.addSubmenu(menu); }
+		var session = self.menuSession(true, handler, owner);
+		try {
+			session.append(root, 0); session.present(null, 0.0, 0.0);
+			for previous in self._menus { if (previous != session && previous.bar) { previous.cancel(); } }
+		} catch (string error) { session.cancel(); throw error; }
+		return session;
 	}
 
 	public ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner) {
 		self.requireUIThread();
-		throw "Native context menus are not available on this target (GUI.hasNativeContextMenus() is false): the shim provider's C contract has no menus yet";
+		if (menu == null || !self.hasNativeContextMenus()) { throw "A native context menu is unavailable"; }
+		menu.validate();
+		var native = (IShimView?)view;
+		if (native == null) { throw "A context menu requires a view from this provider"; }
+		var window = self.windowOwning(native);
+		if (window == null) { throw "Attach the view to a window before showing its context menu"; }
+		var session = self.menuSession(false, handler, owner);
+		try { session.append(menu, 0); window.showMenu(session, native, x, y); }
+		catch (string error) { session.cancel(); throw error; }
+		return session;
 	}
 
 	public AppKeyModifiers modifierState() { self.requireUIThread(); return ShimKeys.modifiers((unsigned int)btrcShimModState()); }
@@ -376,6 +409,14 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 			if (event.type == (unsigned int)BTRC_SHIM_EVENT_QUIT) {
 				// Promote existing close transactions before another native callback.
 				self._context.setNativeQuitPending(true); break;
+			}
+			else if (event.type == (unsigned int)BTRC_SHIM_EVENT_MENU_CHOSEN || event.type == (unsigned int)BTRC_SHIM_EVENT_MENU_DISMISSED) {
+				for session in self._menus {
+					if (session.token == event.data1) {
+						session.enqueue(self, event.type == (unsigned int)BTRC_SHIM_EVENT_MENU_CHOSEN ? event.data2 : 0);
+						break;
+					}
+				}
 			}
 			else if (event.window != 0u) {
 				var target = self.windowFor(event.window);
@@ -586,6 +627,8 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 		if (self._turnActive) { return CALLBACK_CANCELLATION_PENDING; }
 		self._quitRequested = true;
 		self._closing = true;
+		for menu in self._menus { if (menu.cancel() != CALLBACK_CANCELLATION_COMPLETE) { return CALLBACK_CANCELLATION_PENDING; } }
+		self._menus.clear();
 		var scheduled = self._scheduler.close();
 		if (scheduled != CALLBACK_CANCELLATION_COMPLETE) { return scheduled; }
 		CallbackCancellation publishers = CALLBACK_CANCELLATION_COMPLETE;

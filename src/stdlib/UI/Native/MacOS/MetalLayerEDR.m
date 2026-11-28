@@ -27,7 +27,14 @@
 	if (view == nil) { return; }
 	[CATransaction begin];
 	[CATransaction setDisableActions:YES];
-	self.frame = view.bounds;
+	if (view.layer == self) {
+		/* AppKit positions the hosting layer in the parent view. */
+		CGRect bounds = self.bounds;
+		bounds.size = view.bounds.size;
+		self.bounds = bounds;
+	} else {
+		self.frame = view.bounds;
+	}
 	if (scale > 0.0) { self.contentsScale = (CGFloat)scale; }
 	if (pixelWidth > 0.0 && pixelHeight > 0.0) { self.drawableSize = CGSizeMake((CGFloat)pixelWidth, (CGFloat)pixelHeight); }
 	[CATransaction commit];

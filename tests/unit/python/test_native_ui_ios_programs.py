@@ -108,3 +108,12 @@ def test_shared_frame_reconnects_and_presents_the_surface(simulators, request, t
     assert top[4] > 5000 and bottom[4] > 5000
     assert abs(top[0] - bottom[0]) < 3 and abs(top[2] - bottom[2]) < 3
     assert abs(top[3] + 1 - bottom[1]) < 3
+
+
+@pytest.mark.parametrize("frontend", FRONTENDS)
+@pytest.mark.parametrize("device_class", ["iphone", "ipad"])
+def test_uikit_menu_tree_on_simulator(simulators, request, device_class, frontend):  # noqa: F811
+    source = REPO / "tests/native/gui/ios/menus/Main.btrc"
+    runner = simulators.runner(device_class, "menus", source, frontend, False, request)
+    status, stdout, stderr = runner.run([device_class], {}, 60)
+    assert status == 0 and "PASS UIKit menus" in stdout, stdout + stderr

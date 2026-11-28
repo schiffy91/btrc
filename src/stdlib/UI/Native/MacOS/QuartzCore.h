@@ -6,7 +6,7 @@
 /* Layer-hosting geometry: drawn centred, never stretched, while a resize
  * waits for the next drawable. */
 - (void)btrcConfigureLayerGeometry;
-/* The layer's frame, scale and drawable size in one transaction without
+/* The layer's geometry, scale and drawable size in one transaction without
  * implicit animation. */
 - (void)btrcSyncGeometryToView:(NSView *)view scale:(double)scale width:(double)pixelWidth height:(double)pixelHeight;
 /* The EDR headroom of the view's screen (the main screen when the view has

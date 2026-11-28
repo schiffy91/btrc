@@ -248,3 +248,47 @@ def test_android_shared_frame_case(frontend, android_device, request, tmp_path, 
             time.sleep(0.2)
         status, stdout, stderr = result.result(timeout=100)
     assert status == 0 and shown and "Shared frame captured after producer exit" in stdout, stdout + stderr
+
+
+def test_android_menu_and_contact_frames(android_device, tmp_path, request):  # noqa: F811
+    device = android_device
+    abi = device.property("ro.product.cpu.abi")
+    tools = AndroidBuildTools(device.sdk, abi)
+    provider = REPO / "src/stdlib/UI/Native"
+    fixture = REPO / "tests/native/gui/android/menus"
+    library = tmp_path / "libbtrcprogram.so"
+    subprocess.run(
+        [
+            tools.readelf.parent / "clang",
+            f"--target={tools.triple}",
+            "-std=c11",
+            "-D_GNU_SOURCE",
+            "-fPIC",
+            "-shared",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-I", provider,
+            fixture / "MenuTouches.c",
+            provider / "Shim/Menu.c",
+            provider / "Android/Menus.c",
+            provider / "Android/AndroidShim.c",
+            provider / "Android/AndroidSurface.c",
+            "-landroid",
+            "-Wl,-z,max-page-size=16384",
+            "-Wl,--no-undefined",
+            "-o", library,
+        ],
+        check=True,
+        timeout=120,
+    )
+    package = "dev.btrc.testhost.menus"
+    apk = GUIAppBuilder(device.sdk, abi=abi).package(
+        program=library, libraries=[], package=package, label="Menus", output=tmp_path / "menus.apk",
+        work=tmp_path / "apk", java=[fixture],
+    )
+    runner = GUIAppRunner(device.sdk, device.serial, package)
+    runner.install(apk)
+    request.addfinalizer(runner.uninstall)
+    status, stdout, stderr = runner.run(timeout=60)
+    assert status == 0 and "PASS Android contact frames and menu choices" in stdout, (status, stdout, stderr)

@@ -1,0 +1,95 @@
+import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.KeyChords;
+import Library.UI.Native.Menu;
+import Library.UI.Native.Shim;
+
+/* Native menu actions enter the shim queue as plain ids. A scheduler turn
+ * delivers the action after tracking ends, on the program's UI executor. */
+class ShimMenuDelivery implements IApplicationWork {
+	private ShimMenuSession session;
+	private int id;
+
+	public ShimMenuDelivery(ShimMenuSession session, int id) { self.session = session; self.id = id; }
+
+	public void run() { self.session.deliver(self.id); }
+}
+
+class ShimMenuSession implements ICallbackRegistration {
+	public int token;
+	public bool bar;
+	private BtrcShimMenu* tree;
+	private IMenuHandler? handler;
+	private bool calling = false;
+	private CallbackScope deliveries = CallbackScope();
+
+	public ShimMenuSession(int token, bool bar, IMenuHandler handler) {
+		if (handler == null) { throw "A menu requires a handler"; }
+		self.token = token;
+		self.bar = bar;
+		self.handler = handler;
+		self.tree = btrcShimMenuCreate(token, bar);
+		if (self.tree == null) { throw "Cannot allocate native menu"; }
+	}
+
+	public void append(Menu menu, int parent) {
+		for item in menu.items {
+			unsigned int mask = 0u;
+			string key = "";
+			string shortcut = "";
+			var chord = item.keyEquivalent;
+			if (chord != null) {
+				key = KeyChord.keyName(chord.key); shortcut = chord.toString();
+				if (chord.modifiers.shift) { mask |= (unsigned int)BTRC_SHIM_MOD_SHIFT; }
+				if (chord.modifiers.control) { mask |= (unsigned int)BTRC_SHIM_MOD_CTRL; }
+				if (chord.modifiers.alt) { mask |= (unsigned int)BTRC_SHIM_MOD_ALT; }
+				if (chord.modifiers.command) { mask |= (unsigned int)BTRC_SHIM_MOD_GUI; }
+			}
+			int row = btrcShimMenuAdd(self.tree, parent, (int)item.kind, item.id, item.title, item.enabled, item.checked, key, mask, shortcut);
+			if (row == 0) { throw "Cannot copy native menu item"; }
+			var submenu = item.submenu;
+			if (submenu != null && item.kind == MENU_ITEM_SUBMENU) { self.append(submenu, row); }
+		}
+	}
+
+	public void present(BtrcShimWindow* window, double x, double y) {
+		if (!btrcShimMenuPresent(self.tree, window, x, y)) { throw "Cannot present native menu"; }
+	}
+
+	/* Action id zero ends a popup after its already queued choices. */
+	public void enqueue(IApplication application, int id) {
+		if (self.isOpen()) {
+			self.deliveries.pollCompletion();
+			self.deliveries.track(application.postAfter(0.0, ShimMenuDelivery(self, id)));
+		}
+	}
+
+	public void deliver(int id) {
+		var handler = self.handler;
+		if (handler == null) { return; }
+		if (id == 0) { self.cancel(); return; }
+		self.calling = true;
+		try { handler.menuItemChosen(id); }
+		finally { self.calling = false; }
+	}
+
+	public bool isOpen() { self.deliveries.requireExecutor(); return self.tree != null; }
+
+	public CallbackCancellation cancel() {
+		self.deliveries.requireExecutor();
+		self.handler = null;
+		if (self.tree != null) { btrcShimMenuDestroy(self.tree); self.tree = null; }
+		self.deliveries.cancel();
+		return self.pollCompletion();
+	}
+
+	public CallbackCancellation pollCompletion() {
+		self.deliveries.requireExecutor();
+		if (self.tree != null) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
+		if (self.calling) { return CALLBACK_CANCELLATION_PENDING; }
+		return self.deliveries.pollCompletion();
+	}
+
+	public void __del__() { if (self.tree != null) { self.cancel(); } }
+}
