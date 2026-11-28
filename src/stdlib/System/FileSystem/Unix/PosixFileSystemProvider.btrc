@@ -731,16 +731,12 @@ class FileSystemHostProvider {
 		var closed = FileSystemHostProvider.closeFile(writer, name);
 		if (code == 0 && !closed.ok()) { code = closed.error().nativeCode(); }
 		NativeFileState handle = NativeFileState(pin);
-		if (code == 0) {
-			var flushed = FileSystemHostProvider.snapshotFile(handle, name);
-			if (flushed.ok() && FileSystemHostProvider.inspectEntryAt(directory, name, name, flushed.value()).ok()) {
-				return NativeFileOpen.Ok(handle, flushed.value());
-			}
-		}
+		var finalVersion = code == 0 ? FileSystemHostProvider.snapshotFile(handle, name) : FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("stage candidate", name, code));
+		if (finalVersion.ok()) { finalVersion = FileSystemHostProvider.inspectEntryAt(directory, name, name, finalVersion.value()); }
+		if (finalVersion.ok()) { return NativeFileOpen.Ok(handle, finalVersion.value()); }
 		FileSystemHostProvider.discardStageAt(parent, name, created.value());
 		FileSystemHostProvider.closeFile(handle, name);
-		if (code != 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("stage candidate", name, code)); }
-		return NativeFileOpen.Err(FileSystemError.changed("validate staged file", name));
+		return NativeFileOpen.Err(finalVersion.error());
 	}
 
 	class DurableReplaceResult publishStageAt(NativeDirectoryState parent, string name, FileSnapshot expected, string destination) {
