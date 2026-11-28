@@ -1,0 +1,3 @@
+import Library.UI.Native.MacOS.MetalLayer;
+
+/* The driver surface record of a view's Metal layer and its generated owning layer input. No application policy. */

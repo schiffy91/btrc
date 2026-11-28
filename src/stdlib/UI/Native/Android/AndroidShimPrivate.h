@@ -25,7 +25,7 @@ struct BtrcShimWindow {
 	jfloat* rectangles;
 	int placed;
 	int capacity;
-	/* The surface's native window, held from when a WebGPU surface is made on it. */
+	/* The surface's native window, held from when a driver surface source names it. */
 	void* native;
 };
 
@@ -71,6 +71,6 @@ void btrcAndroidQueueFilter(bool (*accept)(const BtrcShimEvent* event));
 /* For a kind of control that has a source file of its own (AndroidWeb.c). */
 BtrcShimControl* btrcAndroidControlNew(int kind, unsigned int id, const char* text, const char* more, bool flag);
 int btrcAndroidControlHandle(BtrcShimControl* control);
-/* Let go of the native window a WebGPU surface was made on (AndroidSurface.c). */
+/* Let go of the native window a driver surface source named (AndroidSurface.c). */
 void btrcAndroidReleaseNativeWindow(BtrcShimWindow* window);
 #endif

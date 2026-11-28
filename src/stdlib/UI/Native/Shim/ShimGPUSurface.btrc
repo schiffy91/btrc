@@ -2,14 +2,13 @@ import Library.Core.Math;
 import Library.UI.Native.Shim;
 import Library.UI.Native.Shim.ShimSurface;
 
-/* One window's WebGPU surface, which the shim makes on whatever the
- * platform presents drawn content on. Renderers borrow the handles; the
- * owner releases them after every dependent frame resource. Backing size
- * follows the window's pixel density. */
+/* One window's surface for drawn content, which the shim makes on whatever
+ * the platform presents drawn content on and describes to the GPU driver as
+ * a BtrcGpuSurfaceSource. The driver's backend owns the swapchain; this owner
+ * only names the window system's objects, which the window keeps alive.
+ * Backing size follows the window's pixel density. */
 class ShimGPUSurface {
 	private BtrcShimWindow* _window;
-	private WGPUInstance? _instance;
-	private WGPUSurface? _surface;
 	private int _pixelWidth = 0;
 	private int _pixelHeight = 0;
 	private double _backingScale = 1.0;
@@ -17,10 +16,7 @@ class ShimGPUSurface {
 	public ShimGPUSurface(BtrcShimWindow* window) {
 		if (window == null) { throw "GPU surface requires a native window"; }
 		self._window = window;
-		self._instance = btrcShimCreateInstance();
-		if (self._instance == null) { throw "Cannot create WebGPU instance"; }
-		self._surface = btrcShimWindowCreateSurface(window, self._instance);
-		if (self._surface == null) { self.close(); throw "Cannot create native WebGPU surface"; }
+		self.source();
 		self.refreshBackingSize();
 	}
 
@@ -32,18 +28,13 @@ class ShimGPUSurface {
 
 	public bool isOpen() { return self._window != null; }
 
-	public WGPUInstance nativeInstance() {
-		self.window();
-		var instance = self._instance;
-		if (instance == null) { throw "GPU surface is closed"; }
-		return instance;
-	}
-
-	public WGPUSurface nativeSurface() {
-		self.window();
-		var surface = self._surface;
-		if (surface == null) { throw "GPU surface is closed"; }
-		return surface;
+	/* The driver's description of the window's content surface: GPUDevice.openForSurface
+	 * and GPUSurfaceRenderer.forSurface make their driver surface from it. Each
+	 * call names the same window system objects. */
+	public BtrcGpuSurfaceSource source() {
+		BtrcGpuSurfaceSource source = {0u};
+		if (!btrcShimWindowSurfaceSource(self.window(), &source)) { throw "The native window has no surface for drawn content"; }
+		return source;
 	}
 
 	public int pixelWidth() { self.window(); return self._pixelWidth; }
@@ -64,8 +55,6 @@ class ShimGPUSurface {
 	}
 
 	public void close() {
-		self._surface = null;
-		self._instance = null;
 		self._window = null;
 		self._pixelWidth = 0;
 		self._pixelHeight = 0;

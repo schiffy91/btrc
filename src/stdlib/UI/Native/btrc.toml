@@ -69,11 +69,6 @@ standard = "c11"
 symbols = ["BtrcDialogParent", "btrcDialogParentOpen", "btrcDialogParentIdentifier", "btrcDialogParentRelease"]
 os = ["linux"]
 
-[[native.pkg-config]]
-name = "wgpu-native"
-modules = ["Shim.ShimSurface"]
-os = ["linux"]
-
 [[native.bindings]]
 module = "Shim.Shim"
 header = "Shim/Shim.h"
@@ -327,23 +322,15 @@ path = "EmbeddedWebHost"
 modules = ["Shim.ShimWeb"]
 os = ["linux"]
 
+# The window's surface for drawn content, described for the GPU driver
+# (BtrcGpuSurfaceSource); the driver's backend makes the swapchain on it.
 [[native.bindings]]
 module = "Shim.ShimSurface"
 header = "Shim/ShimSurface.h"
 language = "c"
 standard = "c11"
-symbols = ["WGPUInstance", "WGPUSurface", "btrcShimCreateInstance", "wgpuInstanceAddRef", "wgpuInstanceRelease", "wgpuSurfaceAddRef", "wgpuSurfaceRelease", "btrcShimWindowCreateSurface"]
-owned-results = ["btrcShimCreateInstance", "btrcShimWindowCreateSurface"]
-borrowed-parameters = ["btrcShimWindowCreateSurface.instance"]
+symbols = ["BtrcGpuSurfaceSource", "btrcShimWindowSurfaceSource"]
 os = ["linux", "windows", "android", "ios"]
-[native.bindings.resources.WGPUInstance]
-ownership = "reference-counted"
-retain = "wgpuInstanceAddRef"
-release = "wgpuInstanceRelease"
-[native.bindings.resources.WGPUSurface]
-ownership = "reference-counted"
-retain = "wgpuSurfaceAddRef"
-release = "wgpuSurfaceRelease"
 
 [[native.bindings]]
 module = "MacOS.GUIProvider"
@@ -914,37 +901,29 @@ language = "objective-c"
 standard = "c11"
 os = ["macos"]
 
+# The driver's description of a GPU view's CAMetalLayer (BtrcGpuSurfaceSource).
 [[native.bindings]]
-module = "MacOS.WebGPUSurface"
-header = "MacOS/WebGPUSurface.h"
+module = "MacOS.MetalSurface"
+header = "MacOS/MetalSurface.h"
 language = "c"
 standard = "c11"
-symbols = ["WGPUInstance", "WGPUSurface", "wgpuCreateInstance", "wgpuInstanceAddRef", "wgpuInstanceRelease", "wgpuInstanceCreateSurface", "wgpuSurfaceAddRef", "wgpuSurfaceRelease", "WGPUSurfaceDescriptor", "WGPUSurfaceSourceMetalLayer", "WGPUSType_SurfaceSourceMetalLayer"]
-owned-results = ["wgpuCreateInstance", "wgpuInstanceCreateSurface"]
-borrowed-parameters = ["wgpuInstanceCreateSurface.instance"]
-owned-records = ["WGPUSurfaceDescriptor", "WGPUSurfaceSourceMetalLayer"]
-record-inputs = ["wgpuInstanceCreateSurface.descriptor"]
+symbols = ["BtrcGpuSurfaceSource", "BtrcMetalLayerSurface", "btrcMetalLayerSurfaceSource"]
+owned-records = ["BtrcMetalLayerSurface"]
+record-inputs = ["btrcMetalLayerSurfaceSource.surface"]
 os = ["macos"]
 [native.bindings.object-fields]
-"WGPUSurfaceDescriptor.nextInChain" = "WGPUSurfaceSourceMetalLayer?"
-"WGPUSurfaceSourceMetalLayer.layer" = "CAMetalLayer"
-[native.bindings.resources.WGPUInstance]
-ownership = "reference-counted"
-retain = "wgpuInstanceAddRef"
-release = "wgpuInstanceRelease"
-[native.bindings.resources.WGPUSurface]
-ownership = "reference-counted"
-retain = "wgpuSurfaceAddRef"
-release = "wgpuSurfaceRelease"
+"BtrcMetalLayerSurface.layer" = "CAMetalLayer"
+
+[[native.sources]]
+path = "MacOS/MetalSurface.c"
+language = "c"
+standard = "c11"
+modules = ["MacOS.MetalSurface"]
+os = ["macos"]
 
 [[native.frameworks]]
 name = "QuartzCore"
 modules = ["MacOS.MetalLayer", "MacOS.MacOSPanel", "MacOS.CoreFoundation", "MacOS.MacOSSharedFrameView"]
-os = ["macos"]
-
-[[native.pkg-config]]
-name = "wgpu-native"
-modules = ["MacOS.WebGPUSurface"]
 os = ["macos"]
 
 [[native.frameworks]]
@@ -1241,27 +1220,11 @@ name = "uuid"
 modules = ["Shim.Shim"]
 os = ["windows"]
 
-# The content window's surface over an HWND. Its header includes webgpu.h,
-# which the per-slice wgpu-native records supply, as for Library.GPU's
-# WebGPU module.
-[[native.pkg-config]]
-name = "wgpu-native-windows-x86_64"
-modules = ["Shim.ShimSurface"]
-os = ["windows"]
-arch = ["x86_64"]
-
-[[native.pkg-config]]
-name = "wgpu-native-windows-aarch64"
-modules = ["Shim.ShimSurface"]
-os = ["windows"]
-arch = ["aarch64"]
-
-
 # The shim's contract over Android's own views (android.widget, android.webkit),
 # which dev.btrc.shim makes on the activity's UI thread (Android/Java): the C
-# here reaches it through JNI. An app's build compiles that Java into the app
-# and gives the compiler and linker wgpu-native's directories, for an app has
-# no pkg-config search path.
+# here reaches it through JNI. An app's build compiles that Java into the app.
+# Drawn content reaches the GPU driver as an ANativeWindow (Android/AndroidSurface.c);
+# Library.GPU's manifest names what the driver links.
 [[native.sources]]
 path = "Android/AndroidShim.c"
 language = "c"
@@ -1296,8 +1259,8 @@ os = ["android"]
 # The shim's contract over UIKit, for iOS and iPadOS (IOS/UIKit*.m): windows
 # of the app's scene, the system's own controls, a CAMetalLayer for drawn
 # content and WKWebView for the web view. An app links with
-# -e _btrcUIKitMain, and its build gives the compiler and the linker
-# wgpu-native's directories, for an app has no pkg-config search path.
+# -e _btrcUIKitMain. The layer reaches the GPU driver as a surface source
+# (IOS/UIKitSurface.c); Library.GPU's manifest names what the driver links.
 [[native.sources]]
 path = "IOS/UIKitShim.m"
 language = "objective-c"
@@ -1353,12 +1316,7 @@ os = ["ios"]
 
 [[native.frameworks]]
 name = "QuartzCore"
-modules = ["Shim.Shim", "Shim.ShimSurface"]
-os = ["ios"]
-
-[[native.frameworks]]
-name = "Metal"
-modules = ["Shim.ShimSurface"]
+modules = ["Shim.Shim"]
 os = ["ios"]
 
 [[native.frameworks]]

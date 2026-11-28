@@ -70,7 +70,7 @@ bool btrcWinIsDark(void);
 unsigned long btrcWinCount(void);
 BtrcShimWindow* btrcWinWindowOf(HWND handle);
 
-/* What a WebGPU surface for the window's drawn content is made on (Win32Surface.c). */
+/* What the driver surface of the window's drawn content is made on (Win32Surface.c). */
 void* btrcWinContentWindow(BtrcShimWindow* window);
 void* btrcWinContentModule(void);
 
