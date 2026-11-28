@@ -1,3 +1,38 @@
+//! JSON (RFC 8259) as a tree of `JSONValue` nodes: parse text, read it with
+//! safe defaults, build trees in code and write them back out.
+//!
+//! `JSONValue.parse` accepts strict JSON only: no comments, trailing commas,
+//! single quotes, `NaN` or leading zeros. Malformed input never throws or
+//! crashes; it returns an error value that `isError` reports. Every accessor
+//! has a safe default, so a chain such as `doc.get("a").at(0).asInt()` gives
+//! 0 when any step is missing.
+//!
+//! A tree is reference counted. A parent holds its children, so releasing the
+//! root releases the whole tree. Accessors such as `get`, `at` and `elements`
+//! return the stored child itself, not a copy, so changing it changes the
+//! tree.
+//!
+//! Numbers are stored as C doubles, so integers are exact up to 2^53.
+//! Objects keep their keys in insertion order, and output is deterministic.
+//!
+//! @example
+//!     import Library.Core.Data.JSON;
+//!
+//!     JSONValue doc = JSONValue.parse("{\"name\": \"btrc\", \"tags\": [\"c11\", \"arc\"], \"stars\": 42}");
+//!     if (doc.isError() || !doc.isObject()) { return 1; }
+//!     if (doc.get("name").asString() != "btrc" || doc.get("stars").asInt() != 42) { return 1; }
+//!     if (doc.get("tags").length != 2 || doc.get("tags").at(1).asString() != "arc") { return 1; }
+//!     if (!doc.get("missing").isNull() || !JSONValue.parse("[1,]").isError()) { return 1; }
+//!
+//!     JSONValue out = JSONValue.makeObject();
+//!     out.set("ok", JSONValue.makeBool(true));
+//!     JSONValue values = JSONValue.makeArray();
+//!     values.push(JSONValue.makeInt(1));
+//!     values.push(JSONValue.makeFloat(2.5));
+//!     out.set("values", values);
+//!     if (out.stringify() != "{\"ok\":true,\"values\":[1,2.5]}") { return 1; }
+//!     if (out.stringifyPretty() != "{\n  \"ok\": true,\n  \"values\": [\n    1,\n    2.5\n  ]\n}") { return 1; }
+
 import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
 import Library.Core.Math;
@@ -6,15 +41,34 @@ import Library.Core.Text.Strings;
 
 #include <locale.h>
 
+/// The C library's `localeconv`, declared for the number helpers, which read
+/// the current locale's decimal point so that JSON numbers always use `.`.
+///
+/// @returns the C library's description of the current locale's number
+/// formatting
+/// @see JSONNum
 extern struct lconv* localeconv();
 
+/// Which of the JSON types a `JSONValue` holds.
+///
+/// The values are 0 through 6, so comparisons against those integers hold.
+///
+/// @see JSONValue.kind
 enum JSONKind {
+	/// The JSON literal `null`.
 	JSON_NULL = 0,
+	/// `true` or `false`.
 	JSON_BOOL = 1,
+	/// A number, stored as a double.
 	JSON_NUMBER = 2,
+	/// A string, stored decoded.
 	JSON_STRING = 3,
+	/// An ordered list of values.
 	JSON_ARRAY = 4,
+	/// Members with string keys, in insertion order.
 	JSON_OBJECT = 5,
+	/// The sentinel `JSONValue.parse` returns for malformed input. It
+	/// answers true to `isNull` and is written out as `null`.
 	JSON_ERROR = 6
 };
 
@@ -47,6 +101,15 @@ enum JSONKind {
  * The collections are always allocated in the constructor so release is
  * well-defined regardless of tag.
  * --------------------------------------------------------------------------- */
+/// One node of a JSON tree: null, a boolean, a number, a string, an array or
+/// an object, or the error sentinel that `parse` returns for malformed input.
+///
+/// Make values with the `make` factories or `parse`, read them with the `as`
+/// accessors, which return a default for the wrong kind, and build arrays and
+/// objects with `push` and `set`. A node holds its children by reference
+/// count, so releasing the root releases the whole tree.
+///
+/// @see JSONKind
 class JSONValue {
 	private JSONKind tag;
 	private bool boolVal;
@@ -58,6 +121,10 @@ class JSONValue {
 	private Vector<JSONValue> objVals;
 	private Map<string, int>? keyIndex;
 
+	/// A JSON null.
+	///
+	/// The factories such as `makeObject` say which kind they make, so code
+	/// reads better with them.
 	public JSONValue() {
 		self.tag = JSON_NULL;
 		self.boolVal = false;
@@ -76,18 +143,30 @@ class JSONValue {
 
 	/* ---- Factories ------------------------------------------------------ */
 
+	/// A new JSON null.
+	///
+	/// @returns a value whose `kind` is `JSON_NULL`
 	class JSONValue makeNull() {
 		var v = JSONValue();
 		v.tag = JSON_NULL;
 		return v;
 	}
 
+	/// A new error sentinel, the value `parse` returns for malformed input.
+	///
+	/// It answers true to both `isError` and `isNull`, and is written out as
+	/// `null`.
+	///
+	/// @returns a value whose `kind` is `JSON_ERROR`
 	class JSONValue makeError() {
 		var v = JSONValue();
 		v.tag = JSON_ERROR;
 		return v;
 	}
 
+	/// A new JSON boolean.
+	///
+	/// @returns a value whose `kind` is `JSON_BOOL`
 	class JSONValue makeBool(bool b) {
 		var v = JSONValue();
 		v.tag = JSON_BOOL;
@@ -95,6 +174,10 @@ class JSONValue {
 		return v;
 	}
 
+	/// A new JSON integer.
+	///
+	/// @returns a number for which `isInt` is true, written without a
+	/// decimal point
 	class JSONValue makeInt(int n) {
 		var v = JSONValue();
 		v.tag = JSON_NUMBER;
@@ -103,6 +186,15 @@ class JSONValue {
 		return v;
 	}
 
+	/// A new JSON number from a double.
+	///
+	/// The value is written with up to 17 significant digits, enough for
+	/// `parse` to read back the same double: 2.5 is written `2.5`, 0.1 is
+	/// written `0.10000000000000001`, and 2.0 is written `2`. `isInt` is false
+	/// even for a whole number.
+	///
+	/// @returns the number; the error sentinel when `d` is NaN or infinite,
+	/// which JSON cannot represent
 	class JSONValue makeFloat(double d) {
 		if (!Math.isFinite(d)) { return JSONValue.makeError(); }
 		var v = JSONValue();
@@ -112,7 +204,15 @@ class JSONValue {
 		return v;
 	}
 
-	/* An integral number outside int's range, kept exactly as a double. */
+	/// A new JSON integer outside the range of `int`, kept as a double.
+	///
+	/// Values within the signed 64-bit range are written as plain integers,
+	/// and larger ones with 17 significant digits. Integers above 2^53 cannot
+	/// all be stored exactly. `d` should be a whole number: the value is not
+	/// checked, and a fraction is dropped when it is written out.
+	///
+	/// @returns a number for which `isInt` is true; the error sentinel when
+	/// `d` is NaN or infinite
 	class JSONValue makeIntegral(double d) {
 		if (!Math.isFinite(d)) { return JSONValue.makeError(); }
 		var v = JSONValue();
@@ -122,6 +222,12 @@ class JSONValue {
 		return v;
 	}
 
+	/// A new JSON string.
+	///
+	/// The text is stored as given and escaped only when written out.
+	///
+	/// @param s the decoded text; null stores ""
+	/// @returns a value whose `kind` is `JSON_STRING`
 	class JSONValue makeString(string s) {
 		var v = JSONValue();
 		v.tag = JSON_STRING;
@@ -129,12 +235,20 @@ class JSONValue {
 		return v;
 	}
 
+	/// A new, empty JSON array.
+	///
+	/// @returns a value whose `kind` is `JSON_ARRAY`
+	/// @see push
 	class JSONValue makeArray() {
 		var v = JSONValue();
 		v.tag = JSON_ARRAY;
 		return v;
 	}
 
+	/// A new, empty JSON object.
+	///
+	/// @returns a value whose `kind` is `JSON_OBJECT`
+	/// @see set
 	class JSONValue makeObject() {
 		var v = JSONValue();
 		v.tag = JSON_OBJECT;
@@ -143,8 +257,26 @@ class JSONValue {
 
 	/* ---- Builders (for constructing trees in code) --------------------- */
 
+	/// Appends an element to an array.
+	///
+	/// The array holds a reference to `child`, not a copy. Call it on an
+	/// array: on any other kind the child is stored but never read or
+	/// written out.
+	///
+	/// @param child the element to add
 	public void push(JSONValue child) { self.arr.push(child); }
 
+	/// Adds a member to an object, or replaces the value of an existing key in
+	/// place.
+	///
+	/// New keys go after the existing ones, so output follows insertion
+	/// order. Lookups scan the keys of a small object; once an object has
+	/// more than 8 keys it also keeps a hash index, so `set`, `get` and `has`
+	/// stay fast on large objects. Call it on an object: on any other kind the
+	/// member is stored but never read or written out.
+	///
+	/// @param key the member name
+	/// @param value the member's value, held by reference
 	public void set(string key, JSONValue value) {
 		int position = self.keyPosition(key);
 		if (position >= 0) {
@@ -177,31 +309,73 @@ class JSONValue {
 
 	/* ---- Kind predicates ---------------------------------------------- */
 
+	/// Which JSON type this value holds.
+	///
+	/// @returns the kind; `JSON_ERROR` for the parse error sentinel
 	public JSONKind kind() { return self.tag; }
 
+	/// Whether the value is JSON null or the error sentinel.
+	///
+	/// The sentinel counts as null so that code checking only `isNull` stays
+	/// safe; use `isError` to tell the two apart.
+	///
+	/// @returns true for `JSON_NULL` and `JSON_ERROR`
 	public bool isNull() { return self.tag == JSON_NULL || self.tag == JSON_ERROR; }
 
+	/// Whether the value is the error sentinel that `parse` returns for
+	/// malformed input.
+	///
+	/// @returns true only for `JSON_ERROR`
 	public bool isError() { return self.tag == JSON_ERROR; }
 
+	/// Whether the value is `true` or `false`.
+	///
+	/// @returns true for `JSON_BOOL`
 	public bool isBool() { return self.tag == JSON_BOOL; }
 
+	/// Whether the value is a number, integral or not.
+	///
+	/// @returns true for `JSON_NUMBER`
+	/// @see isInt
 	public bool isNumber() { return self.tag == JSON_NUMBER; }
 
+	/// Whether the value is a string.
+	///
+	/// @returns true for `JSON_STRING`
 	public bool isString() { return self.tag == JSON_STRING; }
 
+	/// Whether the value is an array.
+	///
+	/// @returns true for `JSON_ARRAY`
 	public bool isArray() { return self.tag == JSON_ARRAY; }
 
+	/// Whether the value is an object.
+	///
+	/// @returns true for `JSON_OBJECT`
 	public bool isObject() { return self.tag == JSON_OBJECT; }
 
+	/// Whether the value is an integer number: parsed from a token with no
+	/// fraction or exponent, or made by `makeInt` or `makeIntegral`.
+	///
+	/// `1.0` and `1e2` parse as numbers for which this is false.
+	///
+	/// @returns true for an integral number
 	public bool isInt() { return self.tag == JSON_NUMBER && self.numIsInt; }
 
 	/* ---- Accessors with safe defaults --------------------------------- */
 
+	/// The value of a boolean.
+	///
+	/// @returns the boolean, or false when the value is not a boolean
 	public bool asBool() {
 		if (self.tag == JSON_BOOL) { return self.boolVal; }
 		return false;
 	}
 
+	/// The value of a number as an `int`, truncated toward zero.
+	///
+	/// @returns the integer part; 0 when the value is not a number or lies
+	/// outside the 32-bit range
 	public int asInt() {
 		if (self.tag == JSON_NUMBER && self.numVal >= -2147483648.0 && self.numVal < 2147483648.0) {
 			return (int)self.numVal;
@@ -209,17 +383,26 @@ class JSONValue {
 		return 0;
 	}
 
+	/// The value of a number as a double.
+	///
+	/// @returns the number, or 0.0 when the value is not a number
 	public double asFloat() {
 		if (self.tag == JSON_NUMBER) { return self.numVal; }
 		return 0.0;
 	}
 
+	/// The decoded text of a string.
+	///
+	/// Numbers and other kinds are not converted.
+	///
+	/// @returns the text, or "" when the value is not a string
 	public string asString() {
 		if (self.tag == JSON_STRING) { return self.strVal; }
 		return "";
 	}
 
-	/* length: element count for arrays, key count for objects, else 0. */
+	/// The number of elements of an array or members of an object, and 0 for
+	/// every other kind.
 	public int length {
 		get {
 			if (self.tag == JSON_ARRAY) { return self.arr.length; }
@@ -228,7 +411,11 @@ class JSONValue {
 		}
 	}
 
-	/* at(i): array element, or a null JSONValue if out of range / not array. */
+	/// The element at an index of an array.
+	///
+	/// @param i the zero-based index
+	/// @returns the stored element itself, not a copy; a new JSON null when
+	/// the index is out of range or the value is not an array
 	public JSONValue at(int i) {
 		if (self.tag == JSON_ARRAY && i >= 0 && i < self.arr.length) {
 			return self.arr.get(i);
@@ -236,7 +423,14 @@ class JSONValue {
 		return JSONValue.makeNull();
 	}
 
-	/* get(key): object member, or a null JSONValue if absent / not object. */
+	/// The value of an object member.
+	///
+	/// A missing key and a member whose value is `null` both give a null
+	/// value; use `has` to tell them apart.
+	///
+	/// @param key the member name
+	/// @returns the stored value itself, not a copy; a new JSON null when the
+	/// key is absent or the value is not an object
 	public JSONValue get(string key) {
 		if (self.tag == JSON_OBJECT) {
 			int position = self.keyPosition(key);
@@ -245,9 +439,19 @@ class JSONValue {
 		return JSONValue.makeNull();
 	}
 
+	/// Whether an object has a member with this key.
+	///
+	/// @param key the member name
+	/// @returns false when the key is absent, null, or the value is not an
+	/// object
 	public bool has(string key) { return self.tag == JSON_OBJECT && self.keyPosition(key) >= 0; }
 
-	/* elements(): a fresh Vector of array elements (empty if not an array). */
+	/// The elements of an array, in order.
+	///
+	/// The vector is new, but it holds the stored elements themselves, so
+	/// changing an element changes the tree.
+	///
+	/// @returns the elements; empty when the value is not an array
 	public Vector<JSONValue> elements() {
 		Vector<JSONValue> result = [];
 		if (self.tag == JSON_ARRAY) {
@@ -258,7 +462,10 @@ class JSONValue {
 		return result;
 	}
 
-	/* keys(): a fresh Vector<string> of object keys (empty if not an object). */
+	/// The keys of an object, in insertion order.
+	///
+	/// @returns a new vector of the keys; empty when the value is not an
+	/// object
 	public Vector<string> keys() {
 		Vector<string> result = [];
 		if (self.tag == JSON_OBJECT) {
@@ -271,8 +478,25 @@ class JSONValue {
 
 	/* ---- Parsing ------------------------------------------------------- */
 
-	/* Full recursive-descent parse. Returns an ERROR sentinel JSONValue on
-     * malformed input (never crashes). Trailing non-whitespace is rejected. */
+	/// Parses one JSON document.
+	///
+	/// The grammar is strict RFC 8259. Comments, trailing commas, single
+	/// quotes, unquoted keys, `NaN`, `Infinity`, a leading `+` and leading
+	/// zeros are all errors, and so are a key repeated within one object,
+	/// arrays and objects nested more than 512 deep, a number too large for a
+	/// double, a raw control byte inside a string, and anything but
+	/// whitespace (space, tab, `\n`, `\r`) after the value. The text ends at
+	/// its first NUL byte.
+	///
+	/// String escapes are decoded. A `\u` surrogate pair becomes one code
+	/// point, an unpaired surrogate becomes U+FFFD, and `\u0000` is dropped
+	/// because a string ends at NUL. Other bytes are copied as they are, so
+	/// malformed UTF-8 is kept until the value is written out. The work is
+	/// linear in the length of the text.
+	///
+	/// @param text the JSON text
+	/// @returns the root of a new tree; the error sentinel, which `isError`
+	/// reports, for malformed input or null
 	class JSONValue parse(string text) {
 		if (text == null) { return JSONValue.makeError(); }
 		var p = JSONParser(text);
@@ -285,14 +509,38 @@ class JSONValue {
 
 	/* ---- Stringify ----------------------------------------------------- */
 
+	/// Writes the value as compact JSON, with no whitespace.
+	///
+	/// Object members follow insertion order, so the output is
+	/// deterministic. Null and the error sentinel are written `null`.
+	/// Integral numbers within the signed 64-bit range are written without a
+	/// decimal point, and other numbers with up to 17 significant digits, so
+	/// parsing the output gives back the same doubles. Strings are escaped as
+	/// `encodeString` describes.
+	///
+	/// @returns the JSON text
+	/// @throws a string when arrays and objects nest more than 512 levels deep
+	/// @see stringifyPretty
 	public string stringify() {
 		var output = StringBuilder();
 		self.writeJson(output, 0, false, 0);
 		return output.toString();
 	}
 
-	/* Human-readable JSON with deterministic insertion order and no trailing
-     * newline. Negative indentation widths are treated as zero. */
+	/// Writes the value as indented, human-readable JSON with no trailing
+	/// newline.
+	///
+	/// Each array element and object member goes on its own line, indented
+	/// by `indentWidth` spaces per level, and a key is followed by `": "`.
+	/// Empty arrays and objects are written `[]` and `{}`. Numbers and strings
+	/// are written as `stringify` writes them.
+	///
+	/// @param indentWidth spaces per nesting level; a negative width is
+	/// treated as 0
+	/// @returns the JSON text
+	/// @throws a string when arrays and objects nest more than 512 levels deep,
+	/// or when the indentation of a line would exceed 2147483646 spaces
+	/// @see document
 	public string stringifyPretty(int indentWidth = 2) {
 		if (indentWidth < 0) { indentWidth = 0; }
 		var output = StringBuilder();
@@ -300,7 +548,14 @@ class JSONValue {
 		return output.toString();
 	}
 
-	/* Canonical file form: stringifyPretty(indentWidth) plus one newline. */
+	/// Writes the value in file form: `stringifyPretty(indentWidth)` followed
+	/// by one newline.
+	///
+	/// @param indentWidth spaces per nesting level; a negative width is
+	/// treated as 0
+	/// @returns the JSON text ending in `\n`
+	/// @throws a string when arrays and objects nest more than 512 levels deep,
+	/// or when the indentation of a line would exceed 2147483646 spaces
 	public string document(int indentWidth = 2) {
 		if (indentWidth < 0) { indentWidth = 0; }
 		var output = StringBuilder();
@@ -394,17 +649,28 @@ class JSONValue {
 		output.append("null");
 	}
 
-	/* Escape a string for JSON output, including all control chars < 0x20
-     * (emitted as \uXXXX) and malformed UTF-8. */
+	/// Escapes text for use inside a JSON string literal, without the
+	/// surrounding quotes.
+	///
+	/// `"` and `\` are escaped, `\n`, `\r`, `\t`, backspace and form feed use
+	/// their short escapes, and every other byte below 0x20 becomes `\u00XX`.
+	/// `/` is not escaped. Well-formed UTF-8 is kept byte for byte, and each
+	/// malformed byte becomes one U+FFFD.
+	///
+	/// @param text the text to escape; null gives ""
+	/// @returns the escaped text
+	/// @see appendEncodedString
 	class string encodeString(string text) {
 		var output = StringBuilder();
 		JSONValue.appendEncodedString(output, text);
 		return output.toString();
 	}
 
-	/* Append encoded content without surrounding quotes. Valid UTF-8 scalar
-     * sequences are preserved byte-for-byte. Each rejected byte emits one
-     * U+FFFD, then validation resumes at the following byte. */
+	/// Appends text to a builder escaped as `encodeString` escapes it, without
+	/// the surrounding quotes.
+	///
+	/// @param output the builder to append to; null appends nothing
+	/// @param text the text to escape; null appends nothing
 	class void appendEncodedString(StringBuilder output, string text) {
 		if (output == null || text == null) { return; }
 		string hex = "0123456789abcdef";
@@ -447,15 +713,38 @@ class JSONValue {
 	}
 }
 
-/* Stateful recursive-descent cursor over the source text. On any malformed
- * token it sets ok=false and stops; callers check ok. */
+/// The recursive-descent cursor that `JSONValue.parse` drives over the
+/// source text.
+///
+/// Most code calls `JSONValue.parse` instead, which also rejects trailing
+/// text. On the first malformed token a parse method sets `ok` to false and
+/// returns what it has; `ok` never becomes true again, so check it after
+/// each call.
+///
+/// @example
+///     import Library.Core.Data.JSON;
+///
+///     // Read a value and then inspect what follows it.
+///     JSONParser parser = JSONParser("[1, 2] tail");
+///     JSONValue list = parser.parseValue();
+///     if (!parser.ok || list.length != 2) { return 1; }
+///     parser.skipWs();
+///     if (parser.pos != 7) { return 1; }
 class JSONParser {
+	/// The text being parsed.
 	public string text;
+	/// The byte offset of the next byte to read.
 	public int pos;
+	/// The byte length of `text`.
 	public int length;
+	/// False once a malformed token has been seen.
 	public bool ok;
+	/// How many arrays and objects are open at `pos`; parsing fails past 512.
 	public int depth;
 
+	/// A cursor at the start of `text`.
+	///
+	/// @param text the JSON text; it is read up to its first NUL byte
 	public JSONParser(string text) {
 		self.text = text;
 		self.pos = 0;
@@ -464,6 +753,7 @@ class JSONParser {
 		self.depth = 0;
 	}
 
+	/// Moves `pos` past JSON whitespace: space, tab, `\n` and `\r`.
 	public void skipWs() {
 		while (self.pos < self.length) {
 			char c = self.text[self.pos];
@@ -472,6 +762,12 @@ class JSONParser {
 		}
 	}
 
+	/// Reads one value of any kind at `pos`, after skipping whitespace.
+	///
+	/// Text after the value is left for the caller.
+	///
+	/// @returns the value; on failure `ok` is false and the result is the
+	/// error sentinel or the array or object read so far
 	public JSONValue parseValue() {
 		self.skipWs();
 		if (self.pos >= self.length) { self.ok = false; return JSONValue.makeError(); }
@@ -498,6 +794,12 @@ class JSONParser {
 		return JSONValue.makeError();
 	}
 
+	/// Reads an object whose `{` is at `pos`.
+	///
+	/// A key that repeats within the object is an error.
+	///
+	/// @returns the object; on failure `ok` is false and the object holds the
+	/// members read so far
 	public JSONValue parseObject() {
 		var obj = JSONValue.makeObject();
 		self.pos++;  /* consume '{' */
@@ -535,6 +837,10 @@ class JSONParser {
 		return obj;
 	}
 
+	/// Reads an array whose `[` is at `pos`.
+	///
+	/// @returns the array; on failure `ok` is false and the array holds the
+	/// elements read so far
 	public JSONValue parseArray() {
 		var arr = JSONValue.makeArray();
 		self.pos++;  /* consume '[' */
@@ -557,14 +863,25 @@ class JSONParser {
 		return arr;
 	}
 
+	/// Reads a string whose opening quote is at `pos` as a JSON string value.
+	///
+	/// @returns the string value, or the error sentinel on failure
+	/// @see readString
 	public JSONValue parseStringValue() {
 		var s = self.readString();
 		if (!self.ok) { return JSONValue.makeError(); }
 		return JSONValue.makeString(s);
 	}
 
-	/* Read a quoted string at self.pos, decoding escapes; advances past the
-     * closing quote. Sets ok=false on an unterminated or invalid escape. */
+	/// Reads and decodes a quoted string whose opening quote is at `pos`,
+	/// leaving `pos` after the closing quote.
+	///
+	/// Escapes are decoded as `JSONValue.parse` describes. An unterminated
+	/// string, an unknown escape, a bad `\u` escape or a raw byte below 0x20
+	/// is an error.
+	///
+	/// @returns the decoded text; on failure `ok` is false and the result is
+	/// the text decoded so far
 	public string readString() {
 		self.pos++;  /* consume opening '"' */
 		var output = StringBuilder();
@@ -634,8 +951,14 @@ class JSONParser {
 		return output.toString();
 	}
 
-	/* Read exactly 4 hex digits starting just after the 'u'; leaves self.pos
-     * on the last hex digit so the caller's pos++ moves past it. */
+	/// Reads the four hex digits after the `u` of a `\u` escape, with `pos`
+	/// on the `u`.
+	///
+	/// `pos` is left on the last digit, so the caller's next step moves past
+	/// it.
+	///
+	/// @returns the value, 0 to 0xFFFF; 0 with `ok` false when a digit is
+	/// missing or not hex
 	public int readHex4() {
 		var value = 0;
 		for (int k = 0; k < 4; k++) {
@@ -652,17 +975,30 @@ class JSONParser {
 		return value;
 	}
 
+	/// Reads the literal `true` or `false` at `pos`.
+	///
+	/// @returns the boolean, or the error sentinel with `ok` false
 	public JSONValue parseBool() {
 		if (self.matchLiteral("true")) { return JSONValue.makeBool(true); }
 		if (self.matchLiteral("false")) { return JSONValue.makeBool(false); }
 		self.ok = false; return JSONValue.makeError();
 	}
 
+	/// Reads the literal `null` at `pos`.
+	///
+	/// @returns JSON null, or the error sentinel with `ok` false
 	public JSONValue parseNull() {
 		if (self.matchLiteral("null")) { return JSONValue.makeNull(); }
 		self.ok = false; return JSONValue.makeError();
 	}
 
+	/// Moves past `word` when the text at `pos` starts with it.
+	///
+	/// The byte after the word is not examined, and `ok` is not changed.
+	///
+	/// @param word the exact bytes to expect
+	/// @returns true when the word matched; false with `pos` unchanged
+	/// otherwise
 	public bool matchLiteral(string word) {
 		var n = word.length;
 		if (self.pos + n > self.length) { return false; }
@@ -673,6 +1009,13 @@ class JSONParser {
 		return true;
 	}
 
+	/// Reads a number at `pos` with the JSON grammar: an optional `-`, an
+	/// integer part without leading zeros, an optional fraction and an
+	/// optional exponent.
+	///
+	/// @returns the number, integral when the token has no fraction or
+	/// exponent; the error sentinel with `ok` false when the token is
+	/// malformed or too large for a double
 	public JSONValue parseNumber() {
 		var start = self.pos;
 		var isFloat = false;
@@ -724,9 +1067,19 @@ class JSONParser {
 	}
 }
 
-/* Numeric / byte helpers kept apart from the tree so the tree stays focused. */
+/// The number and UTF-8 helpers that JSON parsing and writing use.
+///
+/// Both number helpers work the same in any C locale: JSON always uses `.` as
+/// its decimal point, and neither helper changes the process locale.
 class JSONNum {
-	/* Parse a JSON numeric token without changing the process locale. */
+	/// Converts a JSON number token to a double.
+	///
+	/// The token is not validated; `JSONParser.parseNumber` checks the
+	/// grammar first.
+	///
+	/// @param token the number text, such as `-12.5e3`
+	/// @returns the value; 0 when the token does not start with a number, and
+	/// infinity when it is too large for a double
 	class double toDouble(string token) {
 		string localized = token;
 		struct lconv* convention = localeconv();
@@ -739,9 +1092,15 @@ class JSONNum {
 		return strtod(localized, NULL);
 	}
 
-	/* Format a number for JSON output. Signed-64-bit integers print without a
-     * decimal point; larger integral doubles and floats use %.17g, which
-     * guarantees parse(stringify(v)) == v for the stored IEEE double value. */
+	/// Formats a number for JSON output.
+	///
+	/// An integral value within the signed 64-bit range is written without a
+	/// decimal point, truncating any fraction. Every other value uses C's
+	/// `%.17g`, so parsing the text gives back the same double.
+	///
+	/// @param value the number
+	/// @param isInt whether to write it as an integer when it fits in 64 bits
+	/// @returns the text; `null` when `value` is NaN or infinite
 	class string format(double value, bool isInt) {
 		if (!Math.isFinite(value)) { return "null"; }
 		if (isInt && value >= -9223372036854775808.0 && value < 9223372036854775808.0) {
@@ -764,7 +1123,12 @@ class JSONNum {
 		return formatted;
 	}
 
-	/* Encode a Unicode code point as a UTF-8 byte string. */
+	/// Encodes a Unicode code point as UTF-8.
+	///
+	/// @param cp the code point
+	/// @returns one to four bytes; "" for U+0000, because a string ends at
+	/// NUL; the bytes of U+FFFD for a negative value, a surrogate, or a value
+	/// above U+10FFFF
 	class string utf8(int cp) {
 		if (cp <= 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
 			if (cp == 0) {

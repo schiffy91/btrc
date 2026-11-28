@@ -1,12 +1,45 @@
-/* btrc standard library — Unicode extended grapheme cluster boundaries (UAX #29). */
+//! Unicode extended grapheme cluster boundaries (UAX #29): where the
+//! user-perceived characters of a UTF-8 string begin and end.
+//!
+//! A cluster keeps a base character together with its combining marks, Indic
+//! conjuncts, emoji ZWJ sequences and regional-indicator flag pairs. Use the
+//! boundaries to move a caret, select text or truncate a string without
+//! splitting a character. All positions are UTF-8 byte offsets. The rules and
+//! property tables follow Unicode 17.0.0 and pass its GraphemeBreakTest
+//! cases.
+//!
+//! @example
+//!     import Library.Core.Text.Grapheme;
+//!
+//!     // "e" plus a combining acute accent, then "x": two clusters.
+//!     Grapheme clusters = Grapheme.analyze("e\xcc\x81x");
+//!     if (clusters.length != 2) { return 1; }
+//!     var edges = clusters.boundaries();
+//!     if (edges.length != 3 || edges.get(1) != 3 || edges.get(2) != 4) { return 1; }
+//!     if (clusters.floor(2) != 0 || clusters.ceil(2) != 3) { return 1; }
 
 import Library.Core.Collections.Vector;
 
+/// The grapheme cluster boundaries of one string, computed once and queried
+/// many times.
+///
+/// The object owns its boundary table and frees it when the last reference
+/// goes away. It keeps no reference to the string it was computed from.
 class Grapheme {
 	private BtrcCoreGraphemeHandle handle;
 
 	private Grapheme(BtrcCoreGraphemeHandle handle) { self.handle = handle; }
 
+	/// Computes the cluster boundaries of a UTF-8 string.
+	///
+	/// The work is linear in the length of the text. The text is read up to
+	/// its first NUL byte.
+	///
+	/// @param text the UTF-8 text to segment
+	/// @returns the boundaries; an empty string has no clusters and one
+	/// boundary at 0
+	/// @throws a string when `text` is null, when it is not well-formed
+	/// UTF-8, or when memory runs out
 	class Grapheme analyze(string text) {
 		if (text == null) { throw "Grapheme text cannot be null"; }
 		var handle = btrcCoreGraphemeCompute(text);
@@ -14,8 +47,15 @@ class Grapheme {
 		return Grapheme(handle);
 	}
 
+	/// The number of grapheme clusters in the text.
 	public int length { get { return btrcCoreGraphemeCount(self.handle); } }
 
+	/// The byte offset of every cluster boundary, in order.
+	///
+	/// The list holds `length + 1` offsets: 0, the start of each later
+	/// cluster, and the text's byte length.
+	///
+	/// @returns a new vector the caller owns
 	public Vector<int> boundaries() {
 		int n = btrcCoreGraphemeCount(self.handle);
 		Vector<int> result = [];
@@ -25,7 +65,21 @@ class Grapheme {
 		return result;
 	}
 
+	/// The nearest cluster boundary at or before a byte offset.
+	///
+	/// @param byteOffset a byte offset into the text; an offset past the end
+	/// is treated as the end, and a negative offset gives 0
+	/// @returns `byteOffset` itself when it is a boundary, otherwise the start
+	/// of the cluster that contains it
+	/// @see ceil
 	public int floor(int byteOffset) { return btrcCoreGraphemeFloorOffset(self.handle, byteOffset); }
 
+	/// The nearest cluster boundary at or after a byte offset.
+	///
+	/// @param byteOffset a byte offset into the text; an offset past the end
+	/// is treated as the end, and a negative offset gives 0
+	/// @returns `byteOffset` itself when it is a boundary, otherwise the end
+	/// of the cluster that contains it
+	/// @see floor
 	public int ceil(int byteOffset) { return btrcCoreGraphemeCeilOffset(self.handle, byteOffset); }
 }

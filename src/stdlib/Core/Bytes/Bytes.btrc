@@ -1,25 +1,45 @@
-/* btrc standard library — Bytes
- *
- * A binary-safe, length-carrying byte buffer. Unlike `string` (which is
- * NUL-terminated and therefore truncates at the first '\0'), Bytes stores an
- * explicit length and may contain any byte value, including embedded NUL.
- *
- * Binary safety is achieved by:
- *   - carrying an explicit `len` rather than relying on strlen()
- *   - copying with memcpy(count) rather than strcpy/strlen
- *
- * Memory: a raw `char* data` buffer grown with realloc, freed in free()/__del__.
- * free() nulls the buffer so it is idempotent; the analyzer auto-releases
- * owning Bytes locals on scope exit (Bytes_destroy runs __del__ then free(self)).
- */
+//! A binary-safe byte buffer that carries its own length.
+//!
+//! `Bytes` holds any byte values, embedded NUL included, which `string`
+//! cannot: a `string` ends at its first NUL. Offsets are byte offsets, every
+//! value read is unsigned (0 to 255) and every value written keeps only its
+//! low 8 bits. Reading or writing outside the current length throws; only
+//! the `append` family, `resize` and `resetZeros` make a buffer longer.
+//!
+//! The integer readers and writers name their width and byte order:
+//! `readU32LE` reads four bytes little-endian and `appendU16BE` writes two
+//! bytes big-endian. A buffer holds at most 2147483646 bytes.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!
+//!     Bytes packet = Bytes();
+//!     packet.appendU16BE(0xCAFE);
+//!     packet.appendU32LE(7u);
+//!     packet.appendBytes(Bytes.fromString("ok"));
+//!     if (packet.length != 8 || packet.toHex() != "cafe070000006f6b") { return 1; }
+//!     if (packet.readU16BE(0) != 0xCAFE || packet.readU32LE(2) != 7u) { return 1; }
+//!     if (packet.slice(-2, packet.length).toString() != "ok") { return 1; }
+//!     Bytes? prefix = Bytes.fromHex("CAFE");
+//!     if (prefix == null || !packet.startsWith(prefix)) { return 1; }
 
 import Library.Core.Text.Strings;
 
+/// A growable byte buffer that carries its own length.
+///
+/// `Bytes` is a class, so assignment and parameter passing share one buffer;
+/// `slice` makes an independent copy. `length` is the byte count. The storage
+/// is released when the last reference goes away, or earlier with `free`.
+/// Capacity doubles as the buffer grows, so appending one byte at a time
+/// costs amortized O(1). `==` and `!=` compare contents.
+///
+/// @see Base64
 class Bytes {
 	private char* data;
 	private int len;
 	private int cap;
 
+	/// Creates an empty buffer; nothing is allocated until a byte is stored.
 	public Bytes() {
 		self.data = null;
 		self.len = 0;
@@ -44,10 +64,22 @@ class Bytes {
 		self.cap = newCap;
 	}
 
+	/// Whether the buffer holds no bytes.
+	///
+	/// @returns true when `length` is 0
 	public bool isEmpty() { return self.len == 0; }
 
+	/// Sets the length to 0 and keeps the allocated capacity.
+	///
+	/// The old bytes stay in memory until they are overwritten; call `wipe`
+	/// first when the buffer held a secret.
 	public void clear() { self.len = 0; }
 
+	/// Replaces the contents with `count` zero bytes.
+	///
+	/// @param count the new length
+	/// @throws "Bytes length overflow" when `count` is negative or above
+	/// 2147483646
 	public void resetZeros(int count) {
 		if (count < 0 || count > 2147483646) {
 			throw "Bytes length overflow";
@@ -60,6 +92,14 @@ class Bytes {
 		}
 	}
 
+	/// Changes the length, filling any new bytes with zero.
+	///
+	/// Shrinking keeps the capacity, and the bytes past the new length stay in
+	/// memory until they are overwritten.
+	///
+	/// @param newLength the new length
+	/// @throws "Bytes length overflow" when `newLength` is negative or above
+	/// 2147483646
 	public void resize(int newLength) {
 		if (newLength < 0 || newLength > 2147483646) {
 			throw "Bytes length overflow";
@@ -71,6 +111,14 @@ class Bytes {
 		self.len = newLength;
 	}
 
+	/// Sets a range of bytes to one value.
+	///
+	/// @param value the byte to store; only its low 8 bits are used
+	/// @param start the first offset to set, from 0 to `length`
+	/// @param count how many bytes to set; -1 sets every byte from `start` to
+	/// the end
+	/// @throws "Bytes fill start out of bounds" or "Bytes fill count out of
+	/// bounds" when the range does not fit inside the buffer
 	public void fill(int value, int start = 0, int count = -1) {
 		if (start < 0 || start > self.len) { throw "Bytes fill start out of bounds"; }
 		int actual = count < 0 ? self.len - start : count;
@@ -80,6 +128,13 @@ class Bytes {
 		}
 	}
 
+	/// Overwrites every byte with zero through volatile writes, which the C
+	/// compiler cannot remove.
+	///
+	/// The length does not change. Only the bytes inside the current length
+	/// are cleared, so wipe a secret before `clear`, `resize` or `free`. A
+	/// buffer that grew may also have left earlier copies in memory that it
+	/// gave back to the allocator; this does not reach them.
 	public void wipe() {
 		if (self.data != null && self.len > 0) {
 			volatile unsigned char* p = (volatile unsigned char*)self.data;
@@ -89,6 +144,11 @@ class Bytes {
 		}
 	}
 
+	/// A new buffer of `count` zero bytes.
+	///
+	/// @param count the length of the new buffer
+	/// @returns the buffer; empty when `count` is 0 or negative
+	/// @throws "Bytes length overflow" when `count` is above 2147483646
 	class Bytes zeros(int count) {
 		Bytes result = Bytes();
 		if (count > 0) {
@@ -97,7 +157,12 @@ class Bytes {
 		return result;
 	}
 
-	/* Return byte i as an unsigned value in 0..255. */
+	/// The byte at an offset, as an unsigned value.
+	///
+	/// @param i the offset, from 0 to `length - 1`
+	/// @returns the byte, 0 to 255
+	/// @throws "Bytes index out of bounds" with the index and length when `i`
+	/// is outside the buffer
 	public int get(int i) {
 		if (i < 0 || i >= self.len) {
 			throw f"Bytes index out of bounds: {i} (length={self.len})";
@@ -105,7 +170,12 @@ class Bytes {
 		return (int)((unsigned char)self.data[i]);
 	}
 
-	/* Store the low 8 bits of b at index i. */
+	/// Replaces the byte at an offset.
+	///
+	/// @param i the offset, from 0 to `length - 1`
+	/// @param b the new byte; only its low 8 bits are stored
+	/// @throws "Bytes index out of bounds" with the index and length when `i`
+	/// is outside the buffer
 	public void set(int i, int b) {
 		if (i < 0 || i >= self.len) {
 			throw f"Bytes index out of bounds: {i} (length={self.len})";
@@ -113,7 +183,11 @@ class Bytes {
 		self.data[i] = (char)(b & 255);
 	}
 
-	/* Append the low 8 bits of b. */
+	/// Adds one byte at the end.
+	///
+	/// @param b the byte; only its low 8 bits are stored
+	/// @throws "Bytes length overflow" when the buffer already holds
+	/// 2147483646 bytes
 	public void append(int b) {
 		if (self.len >= 2147483646) {
 			throw "Bytes length overflow";
@@ -123,28 +197,63 @@ class Bytes {
 		self.len++;
 	}
 
+	/// Adds one byte at the end, exactly as `append` does.
+	///
+	/// @param b the byte; only its low 8 bits are stored
+	/// @throws "Bytes length overflow" when the buffer is full
+	/// @see append
 	public void push(int b) { self.append(b); }
 
+	/// Reads an unsigned 16-bit integer stored little-endian at `offset`.
+	///
+	/// @param offset the offset of the first of its 2 bytes
+	/// @returns the value, 0 to 65535
+	/// @throws "Bytes readU16LE out of bounds" when fewer than 2 bytes
+	/// start at `offset`
 	public int readU16LE(int offset) {
 		if (offset < 0 || offset > self.len - 2) { throw "Bytes readU16LE out of bounds"; }
 		return self.get(offset) | (self.get(offset + 1) << 8);
 	}
 
+	/// Reads an unsigned 16-bit integer stored big-endian at `offset`.
+	///
+	/// @param offset the offset of the first of its 2 bytes
+	/// @returns the value, 0 to 65535
+	/// @throws "Bytes readU16BE out of bounds" when fewer than 2 bytes
+	/// start at `offset`
 	public int readU16BE(int offset) {
 		if (offset < 0 || offset > self.len - 2) { throw "Bytes readU16BE out of bounds"; }
 		return (self.get(offset) << 8) | self.get(offset + 1);
 	}
 
+	/// Reads an unsigned 32-bit integer stored little-endian at `offset`.
+	///
+	/// @param offset the offset of the first of its 4 bytes
+	/// @returns the value as an unsigned 32-bit integer
+	/// @throws "Bytes readU32LE out of bounds" when fewer than 4 bytes
+	/// start at `offset`
 	public unsigned int readU32LE(int offset) {
 		if (offset < 0 || offset > self.len - 4) { throw "Bytes readU32LE out of bounds"; }
 		return (unsigned int)self.get(offset) | ((unsigned int)self.get(offset + 1) << 8) | ((unsigned int)self.get(offset + 2) << 16) | ((unsigned int)self.get(offset + 3) << 24);
 	}
 
+	/// Reads an unsigned 32-bit integer stored big-endian at `offset`.
+	///
+	/// @param offset the offset of the first of its 4 bytes
+	/// @returns the value as an unsigned 32-bit integer
+	/// @throws "Bytes readU32BE out of bounds" when fewer than 4 bytes
+	/// start at `offset`
 	public unsigned int readU32BE(int offset) {
 		if (offset < 0 || offset > self.len - 4) { throw "Bytes readU32BE out of bounds"; }
 		return ((unsigned int)self.get(offset) << 24) | ((unsigned int)self.get(offset + 1) << 16) | ((unsigned int)self.get(offset + 2) << 8) | (unsigned int)self.get(offset + 3);
 	}
 
+	/// Reads an unsigned 64-bit integer stored little-endian at `offset`.
+	///
+	/// @param offset the offset of the first of its 8 bytes
+	/// @returns the value as an unsigned 64-bit integer
+	/// @throws "Bytes readU64LE out of bounds" when fewer than 8 bytes
+	/// start at `offset`
 	public unsigned long long readU64LE(int offset) {
 		if (offset < 0 || offset > self.len - 8) { throw "Bytes readU64LE out of bounds"; }
 		unsigned long long value = 0ULL;
@@ -154,6 +263,12 @@ class Bytes {
 		return value;
 	}
 
+	/// Reads an unsigned 64-bit integer stored big-endian at `offset`.
+	///
+	/// @param offset the offset of the first of its 8 bytes
+	/// @returns the value as an unsigned 64-bit integer
+	/// @throws "Bytes readU64BE out of bounds" when fewer than 8 bytes
+	/// start at `offset`
 	public unsigned long long readU64BE(int offset) {
 		if (offset < 0 || offset > self.len - 8) { throw "Bytes readU64BE out of bounds"; }
 		unsigned long long value = 0ULL;
@@ -163,16 +278,28 @@ class Bytes {
 		return value;
 	}
 
+	/// Appends the low 16 bits of `value` as two bytes, least significant first.
+	///
+	/// @throws "Bytes length overflow" when the buffer would pass 2147483646
+	/// bytes
 	public void appendU16LE(int value) {
 		self.append(value & 255);
 		self.append((value >> 8) & 255);
 	}
 
+	/// Appends the low 16 bits of `value` as two bytes, most significant first.
+	///
+	/// @throws "Bytes length overflow" when the buffer would pass 2147483646
+	/// bytes
 	public void appendU16BE(int value) {
 		self.append((value >> 8) & 255);
 		self.append(value & 255);
 	}
 
+	/// Appends `value` as four bytes, least significant first.
+	///
+	/// @throws "Bytes length overflow" when the buffer would pass 2147483646
+	/// bytes
 	public void appendU32LE(unsigned int value) {
 		self.append((int)(value & 255U));
 		self.append((int)((value >> 8) & 255U));
@@ -180,6 +307,10 @@ class Bytes {
 		self.append((int)((value >> 24) & 255U));
 	}
 
+	/// Appends `value` as four bytes, most significant first.
+	///
+	/// @throws "Bytes length overflow" when the buffer would pass 2147483646
+	/// bytes
 	public void appendU32BE(unsigned int value) {
 		self.append((int)((value >> 24) & 255U));
 		self.append((int)((value >> 16) & 255U));
@@ -187,19 +318,30 @@ class Bytes {
 		self.append((int)(value & 255U));
 	}
 
+	/// Appends `value` as eight bytes, least significant first.
+	///
+	/// @throws "Bytes length overflow" when the buffer would pass 2147483646
+	/// bytes
 	public void appendU64LE(unsigned long long value) {
 		for (int i = 0; i < 8; i++) {
 			self.append((int)((value >> (i * 8)) & 255ULL));
 		}
 	}
 
+	/// Appends `value` as eight bytes, most significant first.
+	///
+	/// @throws "Bytes length overflow" when the buffer would pass 2147483646
+	/// bytes
 	public void appendU64BE(unsigned long long value) {
 		for (int i = 7; i >= 0; i--) {
 			self.append((int)((value >> (i * 8)) & 255ULL));
 		}
 	}
 
-	/* Lowercase hexadecimal representation of all `len` bytes. */
+	/// The bytes as lowercase hexadecimal text, two digits per byte.
+	///
+	/// @returns the text; "" for an empty buffer
+	/// @see fromHex
 	public string toHex() {
 		string digits = "0123456789abcdef";
 		Bytes out = Bytes();
@@ -211,6 +353,11 @@ class Bytes {
 		return out.toString();
 	}
 
+	/// The value of one hexadecimal digit.
+	///
+	/// @param ch a character to read as a digit
+	/// @returns 0 to 15 for `0`-`9`, `a`-`f` and `A`-`F`; -1 for any other
+	/// character
 	class int hexValue(char ch) {
 		if (ch >= '0' && ch <= '9') { return (int)ch - (int)'0'; }
 		if (ch >= 'a' && ch <= 'f') { return (int)ch - (int)'a' + 10; }
@@ -218,7 +365,15 @@ class Bytes {
 		return -1;
 	}
 
-	/* Decode an even-length hexadecimal string into Bytes, or null when malformed. */
+	/// Decodes hexadecimal text into a new buffer.
+	///
+	/// Upper- and lowercase digits are both accepted. Spaces and separators
+	/// are not.
+	///
+	/// @param hex two digits per byte
+	/// @returns the bytes, empty for ""; null when `hex` is null, has an odd
+	/// length or holds a character that is not a hex digit
+	/// @see toHex
 	class Bytes? fromHex(string hex) {
 		if (hex == null || (hex.length % 2) != 0) { return null; }
 		Bytes out = Bytes();
@@ -231,7 +386,13 @@ class Bytes {
 		return out;
 	}
 
-	/* Append all bytes from another Bytes (memcpy — binary-safe). */
+	/// Appends a copy of every byte of another buffer.
+	///
+	/// A buffer may be appended to itself, which doubles it.
+	///
+	/// @param other the bytes to copy; null or empty appends nothing
+	/// @throws "Bytes length overflow" when the result would pass 2147483646
+	/// bytes
 	public void appendBytes(Bytes other) {
 		if (other == null || other.len == 0) { return; }
 		int count = other.len;
@@ -246,10 +407,23 @@ class Bytes {
 		self.len = oldLength + count;
 	}
 
-	/* Read-only pointer to the backing allocation for raw C interop. */
+	/// The address of the backing storage, for passing to C.
+	///
+	/// The pointer is borrowed and meant for reading. Any call that grows the
+	/// buffer may move the storage, and `free` releases it, so do not keep it
+	/// across those calls or past the buffer's lifetime.
+	///
+	/// @returns the address of the first byte; null when no storage has been
+	/// allocated yet
 	public char* rawPointer() { return self.data; }
 
-	/* Append the raw bytes of a C buffer. */
+	/// Appends `n` bytes copied from C memory.
+	///
+	/// @param p the first byte to copy; it may point into this buffer. Null
+	/// appends nothing
+	/// @param n how many bytes to copy; 0 or less appends nothing
+	/// @throws "Bytes length overflow" when the result would pass 2147483646
+	/// bytes
 	public void appendRaw(char* p, int n) {
 		if (p == null || n <= 0) { return; }
 		if (n > 2147483646 - self.len) {
@@ -272,8 +446,15 @@ class Bytes {
 		self.len = newLength;
 	}
 
-	/* Copy of bytes [start, end). Negative indices count from the end;
-     * out-of-range bounds are clamped. */
+	/// A copy of the bytes from `start` up to, not including, `end`.
+	///
+	/// A negative index counts back from the end, so `slice(-4, -1)` copies
+	/// three of the last four bytes. Bounds outside the buffer are clamped to
+	/// it instead of throwing.
+	///
+	/// @param start the first offset to copy
+	/// @param end the offset after the last byte to copy
+	/// @returns a new buffer; empty when the range holds no bytes
 	public Bytes slice(int start, int end) {
 		if (start < 0) { start = self.len + start; }
 		if (end < 0) { end = self.len + end; }
@@ -286,7 +467,13 @@ class Bytes {
 		return result;
 	}
 
-	/* Append count bytes from other starting at start. */
+	/// Appends a copy of `count` bytes of `other`, starting at `start`.
+	///
+	/// @param other the source; null appends nothing
+	/// @param start the offset in `other` of the first byte to copy
+	/// @param count how many bytes to copy; 0 or less appends nothing
+	/// @throws "Bytes slice out of bounds" when the range is not inside
+	/// `other`
 	public void appendSlice(Bytes other, int start, int count) {
 		if (other == null || count <= 0) { return; }
 		if (start < 0 || count > other.len - start) {
@@ -295,7 +482,19 @@ class Bytes {
 		self.appendRaw(other.data + start, count);
 	}
 
-	/* Copy count bytes from self[srcOffset..] into dst[dstOffset..]. */
+	/// Copies `count` bytes of this buffer over bytes that `dst` already holds.
+	///
+	/// Neither buffer grows. The two ranges may overlap, including when `dst`
+	/// is this buffer.
+	///
+	/// @param srcOffset the offset in this buffer of the first byte to copy
+	/// @param dst the buffer to write into
+	/// @param dstOffset the offset in `dst` to write the first byte at
+	/// @param count how many bytes to copy; 0 or less copies nothing
+	/// @throws "Bytes copyInto destination is null" when `dst` is null
+	/// @throws "Bytes copyInto out of bounds" when either range passes the
+	/// end of its buffer
+	/// @see copyFrom
 	public void copyInto(int srcOffset, Bytes dst, int dstOffset, int count) {
 		if (dst == null) { throw "Bytes copyInto destination is null"; }
 		if (count <= 0) { return; }
@@ -305,7 +504,19 @@ class Bytes {
 		memmove(dst.data + dstOffset, self.data + srcOffset, (size_t)count);
 	}
 
-	/* Copy count bytes from src[srcOffset..] into self[dstOffset..]. */
+	/// Copies `count` bytes of `src` over bytes that this buffer already holds.
+	///
+	/// Neither buffer grows. The two ranges may overlap, including when `src`
+	/// is this buffer.
+	///
+	/// @param dstOffset the offset in this buffer to write the first byte at
+	/// @param src the buffer to read from
+	/// @param srcOffset the offset in `src` of the first byte to copy
+	/// @param count how many bytes to copy; 0 or less copies nothing
+	/// @throws "Bytes copyFrom source is null" when `src` is null
+	/// @throws "Bytes copyFrom out of bounds" when either range passes the
+	/// end of its buffer
+	/// @see copyInto
 	public void copyFrom(int dstOffset, Bytes src, int srcOffset, int count) {
 		if (src == null) { throw "Bytes copyFrom source is null"; }
 		if (count <= 0) { return; }
@@ -315,12 +526,27 @@ class Bytes {
 		memmove(self.data + dstOffset, src.data + srcOffset, (size_t)count);
 	}
 
+	/// Whether the buffer begins with the bytes of `prefix`.
+	///
+	/// @param prefix the bytes to look for
+	/// @returns true for an empty prefix; false for a null prefix or one
+	/// longer than this buffer
 	public bool startsWith(Bytes prefix) {
 		if (prefix == null || prefix.len > self.len) { return false; }
 		if (prefix.len == 0) { return true; }
 		return memcmp(self.data, prefix.data, (size_t)prefix.len) == 0;
 	}
 
+	/// Whether a range of this buffer holds the same bytes as a range of
+	/// `other`.
+	///
+	/// @param offset where the range starts in this buffer
+	/// @param other the buffer to compare with
+	/// @param otherOffset where the range starts in `other`
+	/// @param count how many bytes to compare; -1 compares the rest of `other`
+	/// from `otherOffset`
+	/// @returns true when the ranges match, including when they are empty;
+	/// false when `other` is null or either range is outside its buffer
 	public bool matchesBytes(int offset, Bytes other, int otherOffset = 0, int count = -1) {
 		if (other == null || offset < 0 || otherOffset < 0 || otherOffset > other.len) { return false; }
 		int actual = count < 0 ? other.len - otherOffset : count;
@@ -329,7 +555,11 @@ class Bytes {
 		return memcmp(self.data + offset, other.data + otherOffset, (size_t)actual) == 0;
 	}
 
-	/* Index of the first byte matching value at or after start, or -1. */
+	/// The offset of the first byte equal to `value`, searching from `start`.
+	///
+	/// @param value the byte to find; only its low 8 bits are compared
+	/// @param start where the search begins; a negative start searches from 0
+	/// @returns the offset, or -1 when no byte at or after `start` matches
 	public int findByte(int value, int start = 0) {
 		if (start < 0) { start = 0; }
 		if (start >= self.len) { return -1; }
@@ -338,7 +568,14 @@ class Bytes {
 		return (int)(hit - self.data);
 	}
 
-	/* True when all bytes match text[offset, offset + count). */
+	/// Whether the whole buffer equals `count` bytes of `text` starting at
+	/// `offset`.
+	///
+	/// @param text the string to compare with
+	/// @param offset the byte offset in `text` where the comparison starts
+	/// @param count how many bytes of `text` to compare
+	/// @returns false when `text` is null, `length` is not `count`, or the
+	/// range passes the end of `text`
 	public bool matchesSlice(string text, int offset, int count) {
 		if (text == null || offset < 0 || count < 0 || self.len != count) { return false; }
 		int textLength = Strings.checkedLength(text);
@@ -347,7 +584,11 @@ class Bytes {
 		return memcmp(self.data, (char*)text + offset, (size_t)count) == 0;
 	}
 
-	/* True when both buffers hold the same bytes (length + memcmp). */
+	/// Whether both buffers hold the same bytes; `==` compares the same way.
+	///
+	/// @param other the buffer to compare with
+	/// @returns true when the lengths and every byte match; false when `other`
+	/// is null
 	public bool equals(Bytes? other) { return self.__eq__(other); }
 
 	public bool __eq__(Bytes? other) {
@@ -360,9 +601,15 @@ class Bytes {
 
 	public bool __ne__(Bytes? other) { return !self.__eq__(other); }
 
-	/* True when the complete byte sequence is valid UTF-8 and contains no
-     * embedded NUL. This is the safe precondition for converting bounded
-     * external text with toStringLossy(). */
+	/// Whether the bytes are well-formed UTF-8 that contains no NUL byte.
+	///
+	/// Check this before turning external data into a `string` with
+	/// `toStringLossy`: when it holds, the string loses nothing. Overlong
+	/// forms, surrogates, values above U+10FFFF and truncated sequences fail,
+	/// as in `UTF8.width`. Runs of ASCII are checked eight bytes at a time.
+	///
+	/// @returns true for an empty buffer
+	/// @see UTF8.width
 	public bool isNulFreeUtf8() {
 		int index = 0;
 		while (index < self.len) {
@@ -383,10 +630,13 @@ class Bytes {
 		return true;
 	}
 
-	/* NUL-safe view: returns a freshly allocated C string holding the content up
-     * to the first embedded NUL (standard C string semantics). For the full
-     * length-carrying content (NUL bytes preserved up to len), use the Bytes
-     * accessors directly or toStringLossy(). */
+	/// The bytes up to the first NUL, as a new string.
+	///
+	/// Everything from the first NUL on is left out; `toStringLossy` copies
+	/// every byte.
+	///
+	/// @returns the text; "" for an empty buffer or one that starts with NUL
+	/// @see toStringLossy
 	public string toString() {
 		int n = self.len;
 		if (n > 0) {
@@ -399,10 +649,14 @@ class Bytes {
 		return __btrc_string_adopt(out);
 	}
 
-	/* All `len` bytes as a C string with a trailing NUL appended. Embedded NUL
-     * bytes are preserved in the buffer but standard string consumers (strlen,
-     * printf %s) will still stop at the first one — this is unavoidable for the
-     * `string` type. Use it when you need a NUL-terminated copy of binary data. */
+	/// Every byte, copied into a new string with a NUL added at the end.
+	///
+	/// Embedded NUL bytes are copied too, but `string` operations stop at the
+	/// first one. Use it for a NUL-terminated copy of binary data, or for text
+	/// that `isNulFreeUtf8` accepted.
+	///
+	/// @returns the copy; "" for an empty buffer
+	/// @see isNulFreeUtf8
 	public string toStringLossy() {
 		char* out = (char*)__btrc_safe_realloc(NULL, (size_t)self.len + (size_t)1);
 		if (self.len > 0) { memcpy(out, self.data, (size_t)self.len); }
@@ -410,9 +664,15 @@ class Bytes {
 		return __btrc_string_adopt(out);
 	}
 
-	/* Build Bytes from a text string. Copies strlen(s) bytes — correct for text;
-     * a string that already contains an embedded NUL would itself be truncated
-     * before reaching here, so fromString is for text, not arbitrary binary. */
+	/// A new buffer holding the bytes of a string, without its terminating NUL.
+	///
+	/// A `string` ends at its first NUL, so this copies text, not arbitrary
+	/// binary data.
+	///
+	/// @param s the text to copy
+	/// @returns the bytes; empty when `s` is null or ""
+	/// @throws "Bytes source string exceeds supported range" when `s` is
+	/// longer than 2147483646 bytes
 	class Bytes fromString(string s) {
 		Bytes result = Bytes();
 		if (s != null) {
@@ -426,15 +686,23 @@ class Bytes {
 		return result;
 	}
 
-	/* Build Bytes from a raw pointer + explicit byte count (binary-safe). */
+	/// A new buffer holding `n` bytes copied from C memory.
+	///
+	/// @param p the first byte to copy
+	/// @param n how many bytes to copy
+	/// @returns the bytes; empty when `p` is null or `n` is 0 or less
+	/// @throws "Bytes length overflow" when `n` is above 2147483646
 	class Bytes fromRaw(char* p, int n) {
 		Bytes result = Bytes();
 		result.appendRaw(p, n);
 		return result;
 	}
 
-	/* Release the backing buffer. Idempotent: nulls data so a second call (or
-     * __del__ after an explicit free()) is a no-op. */
+	/// Releases the storage now instead of when the last reference goes away.
+	///
+	/// The buffer stays usable and is empty afterwards; a second call does
+	/// nothing. The released bytes are not wiped, so call `wipe` first when
+	/// they held a secret.
 	public void free() {
 		if (self.data != null) {
 			free(self.data);

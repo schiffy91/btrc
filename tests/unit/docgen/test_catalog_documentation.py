@@ -80,8 +80,9 @@ def test_the_placeholders_left_are_the_members_still_to_document() -> None:
     rows = re.findall(r'BuiltinMemberSpec\("(\w+)", [^\n]*?(?:, "|doc=")([^"\n]*)"\),\n', source)
     placeholders = [name for name, doc in rows if doc == name]
 
-    # 871 members echoed their own name before System/Platform was documented.
-    assert len(placeholders) == 847
+    # 871 members echoed their own name before System/Platform was documented,
+    # and 847 before Core was.
+    assert len(placeholders) == 577
 
 
 def test_a_member_neither_file_names_keeps_its_name() -> None:

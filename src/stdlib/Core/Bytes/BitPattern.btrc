@@ -1,29 +1,56 @@
-/* btrc standard library — fixed-width scalar bit patterns.
- *
- * These conversions preserve all 32 bits without relying on implementation-
- * defined numeric casts. Binary readers and writers should use this surface
- * instead of calling C memory functions directly.
- */
+//! Reinterprets the 32 bits of a `uint` as an `int` or a `float`, and back.
+//!
+//! Binary readers and writers use these to move a scalar's exact bit pattern
+//! between types without a numeric conversion and without calling C memory
+//! functions. Every bit is kept, including a NaN's payload and the sign of
+//! zero.
+//!
+//! @example
+//!     import Library.Core.Bytes.BitPattern;
+//!
+//!     if (BitPattern32.fromFloatingPoint(1.0f) != 0x3F800000u) { return 1; }
+//!     if (BitPattern32.floatingPoint(0x40000000u) != 2.0f) { return 1; }
+//!     if (BitPattern32.signedInteger(0xFFFFFFFFu) != -1) { return 1; }
+//!     if (BitPattern32.fromSignedInteger(-2) != 0xFFFFFFFEu) { return 1; }
 
+/// Bit-exact conversions between `uint` and the other 32-bit scalars.
+///
+/// Every member is static.
 class BitPattern32 {
+	/// The `int` whose two's-complement bits are `bits`.
+	///
+	/// @param bits the 32-bit pattern
+	/// @returns the signed value; 0xFFFFFFFF gives -1
 	class int signedInteger(uint bits) {
 		int value = 0;
 		memcpy(&value, &bits, sizeof(value));
 		return value;
 	}
 
+	/// The IEEE 754 single-precision `float` whose bits are `bits`.
+	///
+	/// @param bits the 32-bit pattern
+	/// @returns the float; 0x3F800000 gives 1.0
 	class float floatingPoint(uint bits) {
 		float value = 0.0f;
 		memcpy(&value, &bits, sizeof(value));
 		return value;
 	}
 
+	/// The two's-complement bits of an `int`.
+	///
+	/// @param value the integer
+	/// @returns its 32-bit pattern; -1 gives 0xFFFFFFFF
 	class uint fromSignedInteger(int value) {
 		uint bits = 0u;
 		memcpy(&bits, &value, sizeof(bits));
 		return bits;
 	}
 
+	/// The IEEE 754 bits of a `float`.
+	///
+	/// @param value the float
+	/// @returns its 32-bit pattern; 1.0 gives 0x3F800000
 	class uint fromFloatingPoint(float value) {
 		uint bits = 0u;
 		memcpy(&bits, &value, sizeof(bits));

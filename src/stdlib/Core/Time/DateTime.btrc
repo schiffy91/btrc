@@ -1,23 +1,57 @@
-/* btrc standard library — DateTime
- * Date and time utilities inspired by Python's datetime module.
- *
- * Timezone note: toUnix()/fromUnix() treat the DateTime's fields as UTC, while
- * now() returns LOCAL wall-clock time (via localtime_r) and nowUtc() returns
- * UTC wall-clock time (via gmtime_r).
- */
+//! Calendar dates and times of day, with conversion to and from Unix time.
+//!
+//! A `DateTime` is six public integer fields with no time zone attached.
+//! `now` fills them from local wall-clock time and `nowUtc` from UTC, while
+//! `toUnix` and `fromUnix` always read and write the fields as UTC. The
+//! conversions use Howard Hinnant's civil-calendar algorithms in 64-bit
+//! arithmetic instead of `timegm` or `gmtime`, so they give the same answer
+//! on every target, for dates before 1970 and after 2038 alike. Leap seconds
+//! are not counted, as in POSIX time. Seconds are the finest unit.
+//!
+//! @example
+//!     import Library.Core.Time.DateTime;
+//!
+//!     DateTime moment = DateTime(2024, 2, 29, 13, 5, 9);
+//!     if (moment.format() != "2024-02-29 13:05:09") { return 1; }
+//!     long long seconds = moment.toUnix();
+//!     if (seconds != 1709211909LL) { return 1; }
+//!     DateTime back = DateTime.fromUnix(seconds);
+//!     if (back.dateString() != "2024-02-29" || back.timeString() != "13:05:09") { return 1; }
+//!     if (DateTime.fromUnix(-1LL).format() != "1969-12-31 23:59:59") { return 1; }
 
 import Library.Core.Text.Strings;
 
 #include <time.h>
 
+/// A date and time of day as six integer fields, with no time zone.
+///
+/// The fields are neither validated nor normalized: `DateTime(2024, 2, 30)`
+/// keeps day 30, and `toUnix` counts it as 1 March.
+///
+/// @see Timer
 class DateTime {
+	/// The year in the proleptic Gregorian calendar, such as 2024.
 	public int year;
+	/// The month, 1 for January to 12 for December.
 	public int month;
+	/// The day of the month, from 1.
 	public int day;
+	/// The hour, 0 to 23.
 	public int hour;
+	/// The minute, 0 to 59.
 	public int minute;
+	/// The second, 0 to 59.
 	public int second;
 
+	/// Creates a date and time from its fields; the time defaults to
+	/// midnight.
+	///
+	/// @param year the year, such as 2024
+	/// @param month the month, 1 to 12
+	/// @param day the day of the month, from 1
+	/// @param hour the hour, 0 to 23
+	/// @param minute the minute, 0 to 59
+	/// @param second the second, 0 to 59
 	public DateTime(int year, int month, int day, int hour = 0, int minute = 0, int second = 0) {
 		self.year = year;
 		self.month = month;
@@ -27,6 +61,12 @@ class DateTime {
 		self.second = second;
 	}
 
+	/// The current date and time in the system's local time zone, to the
+	/// second.
+	///
+	/// @returns the local wall-clock time
+	/// @throws "failed to read local time" when the C library cannot convert
+	/// the clock
 	class DateTime now() {
 		time_t t = time(NULL);
 		struct tm local;
@@ -37,6 +77,11 @@ class DateTime {
 		return DateTime(tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
 	}
 
+	/// The current date and time in UTC, to the second.
+	///
+	/// @returns the UTC wall-clock time
+	/// @throws "failed to read UTC time" when the C library cannot convert the
+	/// clock
 	class DateTime nowUtc() {
 		time_t t = time(NULL);
 		struct tm utc;
@@ -47,10 +92,10 @@ class DateTime {
 		return DateTime(tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
 	}
 
-	/* Seconds since the Unix epoch (1970-01-01 00:00:00), interpreting this
-     * DateTime's fields as UTC. Computed with a portable civil-from-days
-     * algorithm (Howard Hinnant's) — no dependence on the non-portable
-     * timegm(), so it builds identically under strict C11 on macOS and Linux. */
+	/// Seconds since 1970-01-01 00:00:00 UTC, reading the fields as UTC.
+	///
+	/// @returns the Unix time; negative before 1970
+	/// @see fromUnix
 	public long long toUnix() {
 		long long y = (long long)self.year;
 		long long m = (long long)self.month;
@@ -66,9 +111,14 @@ class DateTime {
 		return days * 86400LL + (long long)self.hour * 3600LL + (long long)self.minute * 60LL + (long long)self.second;
 	}
 
-	/* Construct a DateTime from seconds since the Unix epoch, interpreted as
-     * UTC.  The inverse civil-from-days calculation avoids time_t width and
-     * platform-specific gmtime variants, including the 32-bit 2038 boundary. */
+	/// The UTC date and time a number of seconds after the Unix epoch.
+	///
+	/// @param seconds seconds since 1970-01-01 00:00:00 UTC; negative for
+	/// earlier moments
+	/// @returns the fields in UTC
+	/// @throws "Unix timestamp is outside DateTime's supported year range"
+	/// when the year does not fit in an `int`
+	/// @see toUnix
 	class DateTime fromUnix(long long seconds) {
 		long long days = seconds / 86400LL;
 		long long remaining = seconds % 86400LL;
@@ -96,6 +146,15 @@ class DateTime {
 		return DateTime((int)year, (int)month, (int)day, (int)(remaining / 3600LL), (int)((remaining % 3600LL) / 60LL), (int)(remaining % 60LL));
 	}
 
+	/// Formats an integer with leading zeros to at least `width` digits.
+	///
+	/// A negative value keeps its minus sign in front of the padded digits,
+	/// and a value with more digits than `width` is not cut.
+	///
+	/// @param value the integer
+	/// @param width the minimum number of digits
+	/// @returns the text, such as "07" for `padInt(7, 2)` and "-005" for
+	/// `padInt(-5, 3)`
 	class string padInt(int value, int width) {
 		bool negative = value < 0;
 		string digits = Strings.fromInt(value);
@@ -106,9 +165,18 @@ class DateTime {
 		return digits.zfill(width);
 	}
 
+	/// The date and time as `YYYY-MM-DD HH:MM:SS`.
+	///
+	/// @returns the text, such as "2024-02-29 13:05:09"
 	public string format() { return f"{self.dateString()} {self.timeString()}"; }
 
+	/// The date as `YYYY-MM-DD`.
+	///
+	/// @returns the text; a year below 1000 is padded to four digits
 	public string dateString() { return f"{DateTime.padInt(self.year, 4)}-{DateTime.padInt(self.month, 2)}-{DateTime.padInt(self.day, 2)}"; }
 
+	/// The time of day as `HH:MM:SS`.
+	///
+	/// @returns the text, such as "13:05:09"
 	public string timeString() { return f"{DateTime.padInt(self.hour, 2)}:{DateTime.padInt(self.minute, 2)}:{DateTime.padInt(self.second, 2)}"; }
 }

@@ -1,23 +1,42 @@
-/* btrc standard library — Set<T>
- * Hash set using open addressing with linear probing over a power-of-two
- * table. Elements compare with __btrc_eq and hash with __btrc_hash, whose value
- * depends on the type: integral keys hash to themselves, strings use djb2,
- * reals FNV-1a over a canonical double, and references a Fibonacci-mixed
- * address. slotOf() applies a Fibonacci multiply and folds the high bits down
- * before reducing to a slot, so keys that share their low bits (multiples of
- * a power of two) still spread across the table.
- *
- * Performance: add/contains O(1) average, O(n) worst case.
- * Resize at 75% load factor. Deletion leaves no tombstones: removing an
- * entry re-inserts every later entry of its probe cluster.
- * Iteration visits slots in table order, which is unspecified.
- * free() releases every entry and leaves an empty 16-slot table, so the
- * set stays usable.
- */
+//! `Set<T>`, a hash set of distinct elements.
+//!
+//! The set uses the same table as `Map`: open addressing with linear
+//! probing over a power-of-two number of slots, starting at 16 and doubling
+//! when an insert would take it past 75% full. Elements compare like `==`:
+//! strings by content, numbers by value and objects by identity, and hash
+//! as `Map` keys do. `add`, `contains` and `remove` are O(1) on average and
+//! O(n) in the worst case. The set operations (`unite`, `intersect`,
+//! `subtract`, `symmetricDifference`) return new sets and leave both inputs
+//! unchanged.
+//!
+//! Iteration order is the table's slot order: stable while the set is
+//! unchanged, but unspecified and not insertion order.
+//!
+//! @example
+//!     import Library.Core.Collections.Set;
+//!
+//!     Set<string> seen = Set();
+//!     seen.add("a");
+//!     seen.add("b");
+//!     seen.add("a");
+//!     if (seen.length != 2 || !seen.contains("b")) { return 1; }
+//!     Set<string> other = Set();
+//!     other.add("b");
+//!     other.add("c");
+//!     if (seen.unite(other).length != 3 || seen.intersect(other).length != 1) { return 1; }
+//!     if (!seen.subtract(other).contains("a") || !other.isSubsetOf(seen.unite(other))) { return 1; }
 
 import Library.Core.Collections.Iterable;
 import Library.Core.Collections.Vector;
 
+/// An unordered collection of distinct `T` with hashed lookup.
+///
+/// A set is an object: assigning it shares the same table, and `copy` makes
+/// an independent one. It holds a reference to every element it stores and
+/// drops it when the element is removed or the set is cleared. A set does no
+/// locking: guard one that several threads use.
+///
+/// @see Map
 class Set<T> implements Iterable {
 	private T* keys;
 	private bool* occupied;
@@ -35,6 +54,7 @@ class Set<T> implements Iterable {
 		return nextCap;
 	}
 
+	/// Creates an empty set with 16 slots.
 	public Set() { self.allocateEmpty(); }
 
 	private void allocateEmpty() {
@@ -50,6 +70,14 @@ class Set<T> implements Iterable {
 		return (mixed ^ (mixed >> 16)) % (unsigned int)self.cap;
 	}
 
+	/// Doubles the number of slots and re-inserts every element, in
+	/// O(capacity).
+	///
+	/// `add` calls this on its own when the table reaches 75% full.
+	///
+	/// @throws "Set capacity overflow" when the table already has more than
+	/// 1073741823 slots, or "Set allocation size overflow" when the doubled
+	/// table does not fit in the address space
 	public void resize() {
 		var oldCap = self.cap;
 		var oldKeys = self.keys;
@@ -67,6 +95,10 @@ class Set<T> implements Iterable {
 		free(oldOccupied);
 	}
 
+	/// Adds an element; adding one the set already holds changes nothing.
+	///
+	/// @param key the element; the set keeps a reference to it when it is new
+	/// @throws the errors of `resize` when the table must grow and cannot
 	public void add(T key) {
 		if (self.len >= self.cap - self.cap / 4) { self.resize(); }
 		self.addRetained(key);
@@ -95,6 +127,10 @@ class Set<T> implements Iterable {
 		self.len++;
 	}
 
+	/// Whether the set holds an element equal to `key`.
+	///
+	/// @param key the element to look for
+	/// @returns true when the element is present
 	public bool contains(T key) {
 		var index = self.slotOf(key);
 		while (self.occupied[index]) {
@@ -104,8 +140,18 @@ class Set<T> implements Iterable {
 		return false;
 	}
 
+	/// Whether the set holds an element equal to `key`; the same as
+	/// `contains`.
+	///
+	/// @param key the element to look for
+	/// @returns true when the element is present
 	public bool has(T key) { return self.contains(key); }
 
+	/// Removes the element equal to `key`, if there is one.
+	///
+	/// The later elements of its probe cluster are re-inserted.
+	///
+	/// @param key the element to remove; a missing element changes nothing
 	public void remove(T key) {
 		var index = self.slotOf(key);
 		while (self.occupied[index]) {
@@ -127,6 +173,12 @@ class Set<T> implements Iterable {
 		}
 	}
 
+	/// Drops every element and shrinks the table back to 16 slots.
+	///
+	/// The set stays usable. The destructor releases the elements on its own,
+	/// so an explicit call is only needed to return memory early.
+	///
+	/// @see clear
 	public void free() {
 		self.releaseStorage();
 		self.allocateEmpty();
@@ -148,6 +200,9 @@ class Set<T> implements Iterable {
 
 	public void __del__() { self.releaseStorage(); }
 
+	/// Removes every element and keeps the current number of slots.
+	///
+	/// @see free
 	public void clear() {
 		for (int i = 0; i < self.cap; i++) {
 			if (self.occupied[i]) {
@@ -158,9 +213,19 @@ class Set<T> implements Iterable {
 		self.len = 0;
 	}
 
+	/// Whether the set has no elements.
+	///
+	/// @returns true when `length` is 0
 	public bool isEmpty() { return self.len == 0; }
 
-	/* Longest circular run of occupied slots in the probe table. */
+	/// The longest circular run of occupied slots in the table, a measure of
+	/// how well the elements spread.
+	///
+	/// Lookups for elements in a run probe through it, so a long run means
+	/// slow lookups. Meant for tests and tuning; it scans the whole table.
+	///
+	/// @returns the run length in slots, 0 for an empty set, at most the
+	/// capacity
 	public int longestProbeRun() {
 		int longest = 0;
 		int run = 0;
@@ -177,6 +242,10 @@ class Set<T> implements Iterable {
 		return longest > self.cap ? self.cap : longest;
 	}
 
+	/// A new set with every element of this set and of `other`: the union.
+	///
+	/// @param other the set to combine with
+	/// @returns the union
 	public Set<T> unite(Set<T> other) {
 		Set<T> result = Set();
 		for (int i = 0; i < self.cap; i++) {
@@ -188,6 +257,11 @@ class Set<T> implements Iterable {
 		return result;
 	}
 
+	/// A new set with the elements this set and `other` both hold: the
+	/// intersection.
+	///
+	/// @param other the set to intersect with
+	/// @returns the common elements; empty when there are none
 	public Set<T> intersect(Set<T> other) {
 		Set<T> result = Set();
 		for (int i = 0; i < self.cap; i++) {
@@ -198,6 +272,11 @@ class Set<T> implements Iterable {
 		return result;
 	}
 
+	/// A new set with the elements of this set that `other` lacks: the
+	/// difference.
+	///
+	/// @param other the elements to leave out
+	/// @returns this set minus `other`
 	public Set<T> subtract(Set<T> other) {
 		Set<T> result = Set();
 		for (int i = 0; i < self.cap; i++) {
@@ -208,6 +287,11 @@ class Set<T> implements Iterable {
 		return result;
 	}
 
+	/// Whether every element of this set is also in `other`.
+	///
+	/// @param other the possible superset
+	/// @returns true when nothing is missing from `other`; true for an empty
+	/// set
 	public bool isSubsetOf(Set<T> other) {
 		for (int i = 0; i < self.cap; i++) {
 			if (self.occupied[i] && !other.contains(self.keys[i])) { return false; }
@@ -215,8 +299,17 @@ class Set<T> implements Iterable {
 		return true;
 	}
 
+	/// Whether this set holds every element of `other`.
+	///
+	/// @param other the possible subset
+	/// @returns true when nothing in `other` is missing from this set
 	public bool isSupersetOf(Set<T> other) { return other.isSubsetOf(self); }
 
+	/// A new set with the elements that are in exactly one of this set and
+	/// `other`.
+	///
+	/// @param other the set to compare with
+	/// @returns the symmetric difference
 	public Set<T> symmetricDifference(Set<T> other) {
 		Set<T> result = Set();
 		for (int i = 0; i < self.cap; i++) {
@@ -232,6 +325,9 @@ class Set<T> implements Iterable {
 		return result;
 	}
 
+	/// A new vector of the elements, in table order.
+	///
+	/// @returns the elements; empty for an empty set
 	public Vector<T> toVector() {
 		Vector<T> result = [];
 		for (int i = 0; i < self.cap; i++) {
@@ -240,6 +336,11 @@ class Set<T> implements Iterable {
 		return result;
 	}
 
+	/// A new set with the same elements.
+	///
+	/// The copy is shallow: object elements are shared, not cloned.
+	///
+	/// @returns the copy
 	public Set<T> copy() {
 		Set<T> result = Set();
 		for (int i = 0; i < self.cap; i++) {
@@ -250,6 +351,13 @@ class Set<T> implements Iterable {
 
 	/* Higher-order methods */
 
+	/// A new set with the elements `pred` accepts.
+	///
+	/// `pred` is a plain function pointer, so the lambda cannot capture local
+	/// variables.
+	///
+	/// @param pred returns true for an element to keep
+	/// @returns the kept elements
 	public Set<T> filter(__fn_ptr<bool, T> pred) {
 		Set<T> result = Set();
 		for (int i = 0; i < self.cap; i++) {
@@ -260,6 +368,10 @@ class Set<T> implements Iterable {
 		return result;
 	}
 
+	/// Whether `pred` accepts at least one element; stops at the first.
+	///
+	/// @param pred the test
+	/// @returns true when some element passes; false for an empty set
 	public bool any(__fn_ptr<bool, T> pred) {
 		for (int i = 0; i < self.cap; i++) {
 			if (self.occupied[i] && pred(self.keys[i])) { return true; }
@@ -267,6 +379,10 @@ class Set<T> implements Iterable {
 		return false;
 	}
 
+	/// Whether `pred` accepts every element; stops at the first rejection.
+	///
+	/// @param pred the test
+	/// @returns true when no element fails; true for an empty set
 	public bool all(__fn_ptr<bool, T> pred) {
 		for (int i = 0; i < self.cap; i++) {
 			if (self.occupied[i] && !pred(self.keys[i])) { return false; }
@@ -274,6 +390,9 @@ class Set<T> implements Iterable {
 		return true;
 	}
 
+	/// Calls `fn` on each element, in table order.
+	///
+	/// @param fn the function to call
 	public void forEach(__fn_ptr<void, T> fn) {
 		for (int i = 0; i < self.cap; i++) {
 			if (self.occupied[i]) { fn(self.keys[i]); }
@@ -282,8 +401,20 @@ class Set<T> implements Iterable {
 
 	/* Iterable<T> protocol — O(n) per iterGet call, O(n²) total */
 
+	/// The number of elements.
+	///
+	/// @returns the length
 	public int iterLen() { return self.len; }
 
+	/// The `n`th element in table order, found by counting from the first
+	/// slot: O(capacity) per call.
+	///
+	/// A `for` loop over a `Set` walks the slots directly instead of calling
+	/// this method, so it stays O(capacity) in all.
+	///
+	/// @param n an element position in `0..length-1`
+	/// @returns the element at that position
+	/// @throws "Set iterGet: index out of bounds" when `n` is not a position
 	public T iterGet(int n) {
 		var count = 0;
 		for (int i = 0; i < self.cap; i++) {

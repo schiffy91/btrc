@@ -1,12 +1,38 @@
-/* Standard base64 (RFC 4648, the `+/` alphabet). Pure btrc, so it is the same
- * on every target. */
+//! Standard base64 encoding and decoding (RFC 4648, the `+/` alphabet).
+//!
+//! The code is pure btrc, so it behaves the same on every target. The
+//! URL-safe `-_` alphabet is not accepted.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Core.Bytes.Base64;
+//!
+//!     if (Base64.encode(Bytes.fromString("hi!")) != "aGkh") { return 1; }
+//!     if (Base64.encode(Bytes.fromString("hi")) != "aGk=") { return 1; }
+//!     if (Base64.encode(Bytes.fromString("hi"), false) != "aGk") { return 1; }
+//!     Bytes? decoded = Base64.decode("aGk=");
+//!     if (decoded == null || decoded.toString() != "hi") { return 1; }
+//!     if (Base64.decode("aG*=") != null) { return 1; }
 
 import Library.Core.Bytes;
 
+/// Encodes bytes as base64 text and decodes the text back.
+///
+/// Every member is static.
+///
+/// @see Bytes
 class Base64 {
+	/// The 64 characters of the standard alphabet, in value order.
+	///
+	/// @returns `A` to `Z`, `a` to `z`, `0` to `9`, then `+` and `/`
 	class string alphabet() { return "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; }
 
-	/* Encode bytes; `padded` appends the `=` that fills the last group. */
+	/// Encodes bytes as base64 text.
+	///
+	/// @param data the bytes to encode; null encodes as ""
+	/// @param padded whether to end with the `=` signs that make the length a
+	/// multiple of 4
+	/// @returns the text; "" for no bytes
 	class string encode(Bytes data, bool padded = true) {
 		string letters = Base64.alphabet();
 		Bytes out = Bytes();
@@ -25,6 +51,10 @@ class Base64 {
 		return out.toString();
 	}
 
+	/// The 6-bit value of one alphabet character.
+	///
+	/// @param letter the character to look up
+	/// @returns 0 to 63; -1 for a character outside the alphabet, `=` included
 	class int value(char letter) {
 		if (letter >= 'A' && letter <= 'Z') { return (int)letter - (int)'A'; }
 		if (letter >= 'a' && letter <= 'z') { return (int)letter - (int)'a' + 26; }
@@ -34,8 +64,17 @@ class Base64 {
 		return -1;
 	}
 
-	/* Decode text, ignoring spaces and line breaks; padding is optional.
-	 * Null when a character or the length is not base64. */
+	/// Decodes base64 text into bytes.
+	///
+	/// Spaces, tabs and line breaks are skipped, and the `=` padding is
+	/// optional. Once a `=` appears only more padding may follow, and the
+	/// unused bits of the last character must be zero, so each byte string
+	/// has one accepted spelling apart from padding and whitespace.
+	///
+	/// @param text the base64 text
+	/// @returns the bytes; null when `text` is null, holds a character outside
+	/// the alphabet, has a character after padding, has a length no encoding
+	/// produces, or ends with unused bits that are not zero
 	class Bytes? decode(string text) {
 		if (text == null) { return null; }
 		Bytes out = Bytes();

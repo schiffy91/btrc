@@ -7,6 +7,431 @@
 schema-version = 1
 
 [[members]]
+type = "Array"
+name = "contains"
+doc = "Whether any slot equals `val`, by a linear scan."
+
+[[members]]
+type = "Array"
+name = "copy"
+doc = "A new array of the same length with the same elements."
+
+[[members]]
+type = "Array"
+name = "copyFrom"
+doc = "Copies `count` elements of `src`, starting at `srcOffset`, into this array starting at `dstOffset`."
+
+[[members]]
+type = "Array"
+name = "fill"
+doc = "Sets every slot to `val`."
+
+[[members]]
+type = "Array"
+name = "free"
+doc = "Drops every element and returns the storage to the allocator."
+
+[[members]]
+type = "Array"
+name = "get"
+doc = "The element at an index; `items[i]` calls this method."
+
+[[members]]
+type = "Array"
+name = "indexOf"
+doc = "The index of the first slot equal to `val`, by a linear scan."
+
+[[members]]
+type = "Array"
+name = "isEmpty"
+doc = "Whether the array has no slots."
+
+[[members]]
+type = "Array"
+name = "iterGet"
+doc = "The element at index `i`, for `for` loops."
+
+[[members]]
+type = "Array"
+name = "iterLen"
+doc = "The number of slots, for `for` loops."
+
+[[members]]
+type = "Array"
+name = "reverse"
+doc = "Reverses the order of the elements in place."
+
+[[members]]
+type = "Array"
+name = "set"
+doc = "Replaces the element at an index; `items[i] = x` calls this method."
+
+[[members]]
+type = "Array"
+name = "slice"
+doc = "A new array with the elements from `start` up to, not including, `end`."
+
+[[members]]
+type = "Array"
+name = "swap"
+doc = "Exchanges the elements at two indexes."
+
+[[members]]
+type = "Base64"
+name = "alphabet"
+doc = "The 64 characters of the standard alphabet, in value order."
+
+[[members]]
+type = "Base64"
+name = "decode"
+doc = "Decodes base64 text into bytes."
+
+[[members]]
+type = "Base64"
+name = "encode"
+doc = "Encodes bytes as base64 text."
+
+[[members]]
+type = "Base64"
+name = "value"
+doc = "The 6-bit value of one alphabet character."
+
+[[members]]
+type = "BitPattern32"
+name = "floatingPoint"
+doc = "The IEEE 754 single-precision `float` whose bits are `bits`."
+
+[[members]]
+type = "BitPattern32"
+name = "fromFloatingPoint"
+doc = "The IEEE 754 bits of a `float`."
+
+[[members]]
+type = "BitPattern32"
+name = "fromSignedInteger"
+doc = "The two's-complement bits of an `int`."
+
+[[members]]
+type = "BitPattern32"
+name = "signedInteger"
+doc = "The `int` whose two's-complement bits are `bits`."
+
+[[members]]
+type = "BrotliDecoder"
+name = "decode"
+doc = "Decompresses the whole stream, which must produce exactly `expected` bytes."
+
+[[members]]
+type = "Bytes"
+name = "append"
+doc = "Adds one byte at the end."
+
+[[members]]
+type = "Bytes"
+name = "appendBytes"
+doc = "Appends a copy of every byte of another buffer."
+
+[[members]]
+type = "Bytes"
+name = "appendRaw"
+doc = "Appends `n` bytes copied from C memory."
+
+[[members]]
+type = "Bytes"
+name = "appendSlice"
+doc = "Appends a copy of `count` bytes of `other`, starting at `start`."
+
+[[members]]
+type = "Bytes"
+name = "appendU16BE"
+doc = "Appends the low 16 bits of `value` as two bytes, most significant first."
+
+[[members]]
+type = "Bytes"
+name = "appendU16LE"
+doc = "Appends the low 16 bits of `value` as two bytes, least significant first."
+
+[[members]]
+type = "Bytes"
+name = "appendU32BE"
+doc = "Appends `value` as four bytes, most significant first."
+
+[[members]]
+type = "Bytes"
+name = "appendU32LE"
+doc = "Appends `value` as four bytes, least significant first."
+
+[[members]]
+type = "Bytes"
+name = "appendU64BE"
+doc = "Appends `value` as eight bytes, most significant first."
+
+[[members]]
+type = "Bytes"
+name = "appendU64LE"
+doc = "Appends `value` as eight bytes, least significant first."
+
+[[members]]
+type = "Bytes"
+name = "clear"
+doc = "Sets the length to 0 and keeps the allocated capacity."
+
+[[members]]
+type = "Bytes"
+name = "copyFrom"
+doc = "Copies `count` bytes of `src` over bytes that this buffer already holds."
+
+[[members]]
+type = "Bytes"
+name = "copyInto"
+doc = "Copies `count` bytes of this buffer over bytes that `dst` already holds."
+
+[[members]]
+type = "Bytes"
+name = "equals"
+doc = "Whether both buffers hold the same bytes; `==` compares the same way."
+
+[[members]]
+type = "Bytes"
+name = "fill"
+doc = "Sets a range of bytes to one value."
+
+[[members]]
+type = "Bytes"
+name = "findByte"
+doc = "The offset of the first byte equal to `value`, searching from `start`."
+
+[[members]]
+type = "Bytes"
+name = "free"
+doc = "Releases the storage now instead of when the last reference goes away."
+
+[[members]]
+type = "Bytes"
+name = "fromHex"
+doc = "Decodes hexadecimal text into a new buffer."
+
+[[members]]
+type = "Bytes"
+name = "fromRaw"
+doc = "A new buffer holding `n` bytes copied from C memory."
+
+[[members]]
+type = "Bytes"
+name = "fromString"
+doc = "A new buffer holding the bytes of a string, without its terminating NUL."
+
+[[members]]
+type = "Bytes"
+name = "get"
+doc = "The byte at an offset, as an unsigned value."
+
+[[members]]
+type = "Bytes"
+name = "hexValue"
+doc = "The value of one hexadecimal digit."
+
+[[members]]
+type = "Bytes"
+name = "isEmpty"
+doc = "Whether the buffer holds no bytes."
+
+[[members]]
+type = "Bytes"
+name = "isNulFreeUtf8"
+doc = "Whether the bytes are well-formed UTF-8 that contains no NUL byte."
+
+[[members]]
+type = "Bytes"
+name = "matchesBytes"
+doc = "Whether a range of this buffer holds the same bytes as a range of `other`."
+
+[[members]]
+type = "Bytes"
+name = "matchesSlice"
+doc = "Whether the whole buffer equals `count` bytes of `text` starting at `offset`."
+
+[[members]]
+type = "Bytes"
+name = "push"
+doc = "Adds one byte at the end, exactly as `append` does."
+
+[[members]]
+type = "Bytes"
+name = "rawPointer"
+doc = "The address of the backing storage, for passing to C."
+
+[[members]]
+type = "Bytes"
+name = "readU16BE"
+doc = "Reads an unsigned 16-bit integer stored big-endian at `offset`."
+
+[[members]]
+type = "Bytes"
+name = "readU16LE"
+doc = "Reads an unsigned 16-bit integer stored little-endian at `offset`."
+
+[[members]]
+type = "Bytes"
+name = "readU32BE"
+doc = "Reads an unsigned 32-bit integer stored big-endian at `offset`."
+
+[[members]]
+type = "Bytes"
+name = "readU32LE"
+doc = "Reads an unsigned 32-bit integer stored little-endian at `offset`."
+
+[[members]]
+type = "Bytes"
+name = "readU64BE"
+doc = "Reads an unsigned 64-bit integer stored big-endian at `offset`."
+
+[[members]]
+type = "Bytes"
+name = "readU64LE"
+doc = "Reads an unsigned 64-bit integer stored little-endian at `offset`."
+
+[[members]]
+type = "Bytes"
+name = "resetZeros"
+doc = "Replaces the contents with `count` zero bytes."
+
+[[members]]
+type = "Bytes"
+name = "resize"
+doc = "Changes the length, filling any new bytes with zero."
+
+[[members]]
+type = "Bytes"
+name = "set"
+doc = "Replaces the byte at an offset."
+
+[[members]]
+type = "Bytes"
+name = "slice"
+doc = "A copy of the bytes from `start` up to, not including, `end`."
+
+[[members]]
+type = "Bytes"
+name = "startsWith"
+doc = "Whether the buffer begins with the bytes of `prefix`."
+
+[[members]]
+type = "Bytes"
+name = "toHex"
+doc = "The bytes as lowercase hexadecimal text, two digits per byte."
+
+[[members]]
+type = "Bytes"
+name = "toString"
+doc = "The bytes up to the first NUL, as a new string."
+
+[[members]]
+type = "Bytes"
+name = "toStringLossy"
+doc = "Every byte, copied into a new string with a NUL added at the end."
+
+[[members]]
+type = "Bytes"
+name = "wipe"
+doc = "Overwrites every byte with zero through volatile writes, which the C compiler cannot remove."
+
+[[members]]
+type = "Bytes"
+name = "zeros"
+doc = "A new buffer of `count` zero bytes."
+
+[[members]]
+type = "CompiledRegex"
+name = "find"
+doc = "The byte offset where the first match in `text` begins."
+
+[[members]]
+type = "CompiledRegex"
+name = "fullMatch"
+doc = "Whether the leftmost match covers the whole of `text`."
+
+[[members]]
+type = "CompiledRegex"
+name = "isValid"
+doc = "Whether the pattern compiled."
+
+[[members]]
+type = "CompiledRegex"
+name = "test"
+doc = "Whether the pattern matches anywhere in `text`."
+
+[[members]]
+type = "DateTime"
+name = "dateString"
+doc = "The date as `YYYY-MM-DD`."
+
+[[members]]
+type = "DateTime"
+name = "day"
+doc = "The day of the month, from 1."
+
+[[members]]
+type = "DateTime"
+name = "format"
+doc = "The date and time as `YYYY-MM-DD HH:MM:SS`."
+
+[[members]]
+type = "DateTime"
+name = "fromUnix"
+doc = "The UTC date and time a number of seconds after the Unix epoch."
+
+[[members]]
+type = "DateTime"
+name = "hour"
+doc = "The hour, 0 to 23."
+
+[[members]]
+type = "DateTime"
+name = "minute"
+doc = "The minute, 0 to 59."
+
+[[members]]
+type = "DateTime"
+name = "month"
+doc = "The month, 1 for January to 12 for December."
+
+[[members]]
+type = "DateTime"
+name = "now"
+doc = "The current date and time in the system's local time zone, to the second."
+
+[[members]]
+type = "DateTime"
+name = "nowUtc"
+doc = "The current date and time in UTC, to the second."
+
+[[members]]
+type = "DateTime"
+name = "padInt"
+doc = "Formats an integer with leading zeros to at least `width` digits."
+
+[[members]]
+type = "DateTime"
+name = "second"
+doc = "The second, 0 to 59."
+
+[[members]]
+type = "DateTime"
+name = "timeString"
+doc = "The time of day as `HH:MM:SS`."
+
+[[members]]
+type = "DateTime"
+name = "toUnix"
+doc = "Seconds since 1970-01-01 00:00:00 UTC, reading the fields as UTC."
+
+[[members]]
+type = "DateTime"
+name = "year"
+doc = "The year in the proleptic Gregorian calendar, such as 2024."
+
+[[members]]
 type = "Environment"
 name = "get"
 doc = "Reads a variable."
@@ -25,6 +450,971 @@ doc = "Sets a variable."
 type = "Environment"
 name = "unset"
 doc = "Removes a variable."
+
+[[members]]
+type = "Glob"
+name = "anyMatches"
+doc = "Whether `text` matches at least one of several patterns."
+
+[[members]]
+type = "Glob"
+name = "matches"
+doc = "Whether `text` matches `pattern` from start to end."
+
+[[members]]
+type = "Grapheme"
+name = "analyze"
+doc = "Computes the cluster boundaries of a UTF-8 string."
+
+[[members]]
+type = "Grapheme"
+name = "boundaries"
+doc = "The byte offset of every cluster boundary, in order."
+
+[[members]]
+type = "Grapheme"
+name = "ceil"
+doc = "The nearest cluster boundary at or after a byte offset."
+
+[[members]]
+type = "Grapheme"
+name = "floor"
+doc = "The nearest cluster boundary at or before a byte offset."
+
+[[members]]
+type = "Grapheme"
+name = "length"
+doc = "The number of grapheme clusters in the text."
+
+[[members]]
+type = "Gzip"
+name = "decode"
+doc = "Decompresses a complete gzip file."
+
+[[members]]
+type = "GzipCRC32"
+name = "crc"
+doc = "The CRC-32 of the bytes from `start` up to, not including, `end`."
+
+[[members]]
+type = "JSONNum"
+name = "format"
+doc = "Formats a number for JSON output."
+
+[[members]]
+type = "JSONNum"
+name = "toDouble"
+doc = "Converts a JSON number token to a double."
+
+[[members]]
+type = "JSONNum"
+name = "utf8"
+doc = "Encodes a Unicode code point as UTF-8."
+
+[[members]]
+type = "JSONParser"
+name = "depth"
+doc = "How many arrays and objects are open at `pos`; parsing fails past 512."
+
+[[members]]
+type = "JSONParser"
+name = "length"
+doc = "The byte length of `text`."
+
+[[members]]
+type = "JSONParser"
+name = "matchLiteral"
+doc = "Moves past `word` when the text at `pos` starts with it."
+
+[[members]]
+type = "JSONParser"
+name = "ok"
+doc = "False once a malformed token has been seen."
+
+[[members]]
+type = "JSONParser"
+name = "parseArray"
+doc = "Reads an array whose `[` is at `pos`."
+
+[[members]]
+type = "JSONParser"
+name = "parseBool"
+doc = "Reads the literal `true` or `false` at `pos`."
+
+[[members]]
+type = "JSONParser"
+name = "parseNull"
+doc = "Reads the literal `null` at `pos`."
+
+[[members]]
+type = "JSONParser"
+name = "parseNumber"
+doc = "Reads a number at `pos` with the JSON grammar: an optional `-`, an integer part without leading zeros, an optional fraction and an optional exponent."
+
+[[members]]
+type = "JSONParser"
+name = "parseObject"
+doc = "Reads an object whose `{` is at `pos`."
+
+[[members]]
+type = "JSONParser"
+name = "parseStringValue"
+doc = "Reads a string whose opening quote is at `pos` as a JSON string value."
+
+[[members]]
+type = "JSONParser"
+name = "parseValue"
+doc = "Reads one value of any kind at `pos`, after skipping whitespace."
+
+[[members]]
+type = "JSONParser"
+name = "pos"
+doc = "The byte offset of the next byte to read."
+
+[[members]]
+type = "JSONParser"
+name = "readHex4"
+doc = "Reads the four hex digits after the `u` of a `\\u` escape, with `pos` on the `u`."
+
+[[members]]
+type = "JSONParser"
+name = "readString"
+doc = "Reads and decodes a quoted string whose opening quote is at `pos`, leaving `pos` after the closing quote."
+
+[[members]]
+type = "JSONParser"
+name = "skipWs"
+doc = "Moves `pos` past JSON whitespace: space, tab, `\\n` and `\\r`."
+
+[[members]]
+type = "JSONParser"
+name = "text"
+doc = "The text being parsed."
+
+[[members]]
+type = "JSONValue"
+name = "appendEncodedString"
+doc = "Appends text to a builder escaped as `encodeString` escapes it, without the surrounding quotes."
+
+[[members]]
+type = "JSONValue"
+name = "asBool"
+doc = "The value of a boolean."
+
+[[members]]
+type = "JSONValue"
+name = "asFloat"
+doc = "The value of a number as a double."
+
+[[members]]
+type = "JSONValue"
+name = "asInt"
+doc = "The value of a number as an `int`, truncated toward zero."
+
+[[members]]
+type = "JSONValue"
+name = "asString"
+doc = "The decoded text of a string."
+
+[[members]]
+type = "JSONValue"
+name = "at"
+doc = "The element at an index of an array."
+
+[[members]]
+type = "JSONValue"
+name = "document"
+doc = "Writes the value in file form: `stringifyPretty(indentWidth)` followed by one newline."
+
+[[members]]
+type = "JSONValue"
+name = "elements"
+doc = "The elements of an array, in order."
+
+[[members]]
+type = "JSONValue"
+name = "encodeString"
+doc = "Escapes text for use inside a JSON string literal, without the surrounding quotes."
+
+[[members]]
+type = "JSONValue"
+name = "get"
+doc = "The value of an object member."
+
+[[members]]
+type = "JSONValue"
+name = "has"
+doc = "Whether an object has a member with this key."
+
+[[members]]
+type = "JSONValue"
+name = "isArray"
+doc = "Whether the value is an array."
+
+[[members]]
+type = "JSONValue"
+name = "isBool"
+doc = "Whether the value is `true` or `false`."
+
+[[members]]
+type = "JSONValue"
+name = "isError"
+doc = "Whether the value is the error sentinel that `parse` returns for malformed input."
+
+[[members]]
+type = "JSONValue"
+name = "isInt"
+doc = "Whether the value is an integer number: parsed from a token with no fraction or exponent, or made by `makeInt` or `makeIntegral`."
+
+[[members]]
+type = "JSONValue"
+name = "isNull"
+doc = "Whether the value is JSON null or the error sentinel."
+
+[[members]]
+type = "JSONValue"
+name = "isNumber"
+doc = "Whether the value is a number, integral or not."
+
+[[members]]
+type = "JSONValue"
+name = "isObject"
+doc = "Whether the value is an object."
+
+[[members]]
+type = "JSONValue"
+name = "isString"
+doc = "Whether the value is a string."
+
+[[members]]
+type = "JSONValue"
+name = "keys"
+doc = "The keys of an object, in insertion order."
+
+[[members]]
+type = "JSONValue"
+name = "kind"
+doc = "Which JSON type this value holds."
+
+[[members]]
+type = "JSONValue"
+name = "length"
+doc = "The number of elements of an array or members of an object, and 0 for every other kind."
+
+[[members]]
+type = "JSONValue"
+name = "makeArray"
+doc = "A new, empty JSON array."
+
+[[members]]
+type = "JSONValue"
+name = "makeBool"
+doc = "A new JSON boolean."
+
+[[members]]
+type = "JSONValue"
+name = "makeError"
+doc = "A new error sentinel, the value `parse` returns for malformed input."
+
+[[members]]
+type = "JSONValue"
+name = "makeFloat"
+doc = "A new JSON number from a double."
+
+[[members]]
+type = "JSONValue"
+name = "makeInt"
+doc = "A new JSON integer."
+
+[[members]]
+type = "JSONValue"
+name = "makeIntegral"
+doc = "A new JSON integer outside the range of `int`, kept as a double."
+
+[[members]]
+type = "JSONValue"
+name = "makeNull"
+doc = "A new JSON null."
+
+[[members]]
+type = "JSONValue"
+name = "makeObject"
+doc = "A new, empty JSON object."
+
+[[members]]
+type = "JSONValue"
+name = "makeString"
+doc = "A new JSON string."
+
+[[members]]
+type = "JSONValue"
+name = "parse"
+doc = "Parses one JSON document."
+
+[[members]]
+type = "JSONValue"
+name = "push"
+doc = "Appends an element to an array."
+
+[[members]]
+type = "JSONValue"
+name = "set"
+doc = "Adds a member to an object, or replaces the value of an existing key in place."
+
+[[members]]
+type = "JSONValue"
+name = "stringify"
+doc = "Writes the value as compact JSON, with no whitespace."
+
+[[members]]
+type = "JSONValue"
+name = "stringifyPretty"
+doc = "Writes the value as indented, human-readable JSON with no trailing newline."
+
+[[members]]
+type = "LineBreak"
+name = "opportunities"
+doc = "Lists every line break opportunity in a UTF-8 string, in text order."
+
+[[members]]
+type = "LineBreakOpportunity"
+name = "byteOffset"
+doc = "The UTF-8 byte offset of the break: the line would end just before this byte."
+
+[[members]]
+type = "LineBreakOpportunity"
+name = "mandatory"
+doc = "Whether the line must break here, as after a newline and at the end of the text, rather than merely may."
+
+[[members]]
+type = "List"
+name = "back"
+doc = "The last element, without removing it, in O(1)."
+
+[[members]]
+type = "List"
+name = "clear"
+doc = "Removes every element."
+
+[[members]]
+type = "List"
+name = "contains"
+doc = "Whether any element equals `val`, by a linear walk."
+
+[[members]]
+type = "List"
+name = "free"
+doc = "Removes every element; the same as `clear`."
+
+[[members]]
+type = "List"
+name = "front"
+doc = "The first element, without removing it."
+
+[[members]]
+type = "List"
+name = "get"
+doc = "The element at an index, found by walking from the front: O(idx)."
+
+[[members]]
+type = "List"
+name = "headNode"
+doc = "The first node of the chain, for walking it by hand."
+
+[[members]]
+type = "List"
+name = "indexOf"
+doc = "The index of the first element equal to `val`, by a linear walk."
+
+[[members]]
+type = "List"
+name = "insert"
+doc = "Inserts an element before index `idx`."
+
+[[members]]
+type = "List"
+name = "isEmpty"
+doc = "Whether the list has no elements."
+
+[[members]]
+type = "List"
+name = "iterGet"
+doc = "The element at index `n`, found by walking from the front: O(n)."
+
+[[members]]
+type = "List"
+name = "iterLen"
+doc = "The number of elements."
+
+[[members]]
+type = "List"
+name = "pop"
+doc = "Removes the last element and returns it; the same as `popBack`, O(n)."
+
+[[members]]
+type = "List"
+name = "popBack"
+doc = "Removes the last element and returns it."
+
+[[members]]
+type = "List"
+name = "popFront"
+doc = "Removes the first element and returns it, in O(1)."
+
+[[members]]
+type = "List"
+name = "push"
+doc = "Appends an element at the end; the same as `pushBack`."
+
+[[members]]
+type = "List"
+name = "pushBack"
+doc = "Appends an element at the end, in O(1)."
+
+[[members]]
+type = "List"
+name = "pushFront"
+doc = "Inserts an element at the front, in O(1)."
+
+[[members]]
+type = "List"
+name = "remove"
+doc = "Removes the element at an index."
+
+[[members]]
+type = "List"
+name = "reverse"
+doc = "Reverses the order of the elements, in O(n)."
+
+[[members]]
+type = "List"
+name = "set"
+doc = "Replaces the element at an index, found by walking from the front: O(idx)."
+
+[[members]]
+type = "List"
+name = "toVector"
+doc = "A new vector with the elements in list order."
+
+[[members]]
+type = "ListNode"
+name = "copiedValue"
+doc = "The node's value, read through a call."
+
+[[members]]
+type = "ListNode"
+name = "next"
+doc = "The following node, or null for the last node."
+
+[[members]]
+type = "ListNode"
+name = "value"
+doc = "The element this node holds."
+
+[[members]]
+type = "Map"
+name = "clear"
+doc = "Removes every entry and keeps the current number of slots."
+
+[[members]]
+type = "Map"
+name = "contains"
+doc = "Whether the map has an entry for `key`; the same as `has`."
+
+[[members]]
+type = "Map"
+name = "containsValue"
+doc = "Whether any entry's value equals `value`, by scanning every slot."
+
+[[members]]
+type = "Map"
+name = "free"
+doc = "Drops every entry and shrinks the table back to 16 slots."
+
+[[members]]
+type = "Map"
+name = "get"
+doc = "The value stored under `key`; `m[key]` calls this method."
+
+[[members]]
+type = "Map"
+name = "getOrDefault"
+doc = "The value stored under `key`, or `fallback` when there is none."
+
+[[members]]
+type = "Map"
+name = "has"
+doc = "Whether the map has an entry for `key`."
+
+[[members]]
+type = "Map"
+name = "isEmpty"
+doc = "Whether the map has no entries."
+
+[[members]]
+type = "Map"
+name = "iterGet"
+doc = "The key of the `n`th entry in table order, found by counting from the first slot: O(capacity) per call."
+
+[[members]]
+type = "Map"
+name = "iterLen"
+doc = "The number of entries."
+
+[[members]]
+type = "Map"
+name = "iterValueAt"
+doc = "The value of the `n`th entry in table order: O(capacity) per call."
+
+[[members]]
+type = "Map"
+name = "keys"
+doc = "A new vector of the keys, in table order."
+
+[[members]]
+type = "Map"
+name = "longestProbeRun"
+doc = "The longest circular run of occupied slots in the table, a measure of how well the keys spread."
+
+[[members]]
+type = "Map"
+name = "merge"
+doc = "Copies every entry of `other` into this map; where both have a key, the value from `other` wins."
+
+[[members]]
+type = "Map"
+name = "put"
+doc = "Stores `value` under `key`, replacing any value the key already has."
+
+[[members]]
+type = "Map"
+name = "putIfAbsent"
+doc = "Stores `value` under `key` only when the key is missing."
+
+[[members]]
+type = "Map"
+name = "remove"
+doc = "Removes the entry for `key`, if there is one."
+
+[[members]]
+type = "Map"
+name = "resize"
+doc = "Doubles the number of slots and re-inserts every entry, in O(capacity)."
+
+[[members]]
+type = "Map"
+name = "set"
+doc = "Stores `value` under `key`; the same as `put`, and what `m[key] = value` calls."
+
+[[members]]
+type = "Map"
+name = "values"
+doc = "A new vector of the values, in table order."
+
+[[members]]
+type = "Math"
+name = "E"
+doc = "Euler's number e, the base of the natural logarithm, as a `float`."
+
+[[members]]
+type = "Math"
+name = "EDouble"
+doc = "Euler's number e as a `double`."
+
+[[members]]
+type = "Math"
+name = "INF"
+doc = "Positive infinity as a `float`."
+
+[[members]]
+type = "Math"
+name = "INFDouble"
+doc = "Positive infinity as a `double`."
+
+[[members]]
+type = "Math"
+name = "PI"
+doc = "pi, the ratio of a circle's circumference to its diameter, as a `float`."
+
+[[members]]
+type = "Math"
+name = "PIDouble"
+doc = "pi as a `double`."
+
+[[members]]
+type = "Math"
+name = "TAU"
+doc = "tau, two times pi, as a `float`."
+
+[[members]]
+type = "Math"
+name = "TAUDouble"
+doc = "tau, two times pi, as a `double`."
+
+[[members]]
+type = "Math"
+name = "abs"
+doc = "The absolute value of an `int`."
+
+[[members]]
+type = "Math"
+name = "absDouble"
+doc = "The absolute value of a `double`."
+
+[[members]]
+type = "Math"
+name = "acos"
+doc = "The arccosine of a `float`, in radians."
+
+[[members]]
+type = "Math"
+name = "acosDouble"
+doc = "The arccosine of a `double`, in radians."
+
+[[members]]
+type = "Math"
+name = "asin"
+doc = "The arcsine of a `float`, in radians."
+
+[[members]]
+type = "Math"
+name = "asinDouble"
+doc = "The arcsine of a `double`, in radians."
+
+[[members]]
+type = "Math"
+name = "atan"
+doc = "The arctangent of a `float`, in radians."
+
+[[members]]
+type = "Math"
+name = "atan2"
+doc = "The angle from the positive x axis to the point (`x`, `y`), in radians, as a `float`."
+
+[[members]]
+type = "Math"
+name = "atan2Double"
+doc = "The angle from the positive x axis to the point (`x`, `y`), in radians, as a `double`."
+
+[[members]]
+type = "Math"
+name = "atanDouble"
+doc = "The arctangent of a `double`, in radians."
+
+[[members]]
+type = "Math"
+name = "ceil"
+doc = "Rounds a `float` up to a whole number."
+
+[[members]]
+type = "Math"
+name = "ceilDouble"
+doc = "Rounds a `double` up to a whole number."
+
+[[members]]
+type = "Math"
+name = "clamp"
+doc = "Limits an `int` to the range from `lo` to `hi`."
+
+[[members]]
+type = "Math"
+name = "clampDouble"
+doc = "Limits a `double` to the range from `lo` to `hi`."
+
+[[members]]
+type = "Math"
+name = "cos"
+doc = "The cosine of an angle in radians, as a `float`."
+
+[[members]]
+type = "Math"
+name = "cosDouble"
+doc = "The cosine of an angle in radians, as a `double`."
+
+[[members]]
+type = "Math"
+name = "exp"
+doc = "e raised to the power `x`, as a `float`."
+
+[[members]]
+type = "Math"
+name = "expDouble"
+doc = "e raised to the power `x`, as a `double`."
+
+[[members]]
+type = "Math"
+name = "fabs"
+doc = "The absolute value of a `float`."
+
+[[members]]
+type = "Math"
+name = "factorial"
+doc = "The factorial of `n`, the product of 1 through `n`."
+
+[[members]]
+type = "Math"
+name = "fclamp"
+doc = "Limits a `float` to the range from `lo` to `hi`."
+
+[[members]]
+type = "Math"
+name = "fibonacci"
+doc = "The `n`th Fibonacci number, counting `fibonacci(0)` as 0 and `fibonacci(1)` as 1."
+
+[[members]]
+type = "Math"
+name = "floor"
+doc = "Rounds a `float` down to a whole number."
+
+[[members]]
+type = "Math"
+name = "floorDouble"
+doc = "Rounds a `double` down to a whole number."
+
+[[members]]
+type = "Math"
+name = "fmax"
+doc = "The larger of two `float` values."
+
+[[members]]
+type = "Math"
+name = "fmin"
+doc = "The smaller of two `float` values."
+
+[[members]]
+type = "Math"
+name = "fsign"
+doc = "The sign of a `float`."
+
+[[members]]
+type = "Math"
+name = "fsum"
+doc = "The sum of a vector of `float` values, added in `double` precision."
+
+[[members]]
+type = "Math"
+name = "gcd"
+doc = "The greatest common divisor of two integers, ignoring their signs."
+
+[[members]]
+type = "Math"
+name = "isEven"
+doc = "Whether `n` is divisible by 2."
+
+[[members]]
+type = "Math"
+name = "isFinite"
+doc = "Whether a `double` is neither infinite nor NaN."
+
+[[members]]
+type = "Math"
+name = "isFiniteFloat"
+doc = "Whether a `float` is neither infinite nor NaN."
+
+[[members]]
+type = "Math"
+name = "isOdd"
+doc = "Whether `n` is not divisible by 2."
+
+[[members]]
+type = "Math"
+name = "isPrime"
+doc = "Whether `n` is a prime number."
+
+[[members]]
+type = "Math"
+name = "lcm"
+doc = "The least common multiple of two integers, ignoring their signs."
+
+[[members]]
+type = "Math"
+name = "log"
+doc = "The natural logarithm of a `float`."
+
+[[members]]
+type = "Math"
+name = "log10"
+doc = "The base-10 logarithm of a `float`."
+
+[[members]]
+type = "Math"
+name = "log10Double"
+doc = "The base-10 logarithm of a `double`."
+
+[[members]]
+type = "Math"
+name = "log2"
+doc = "The base-2 logarithm of a `float`."
+
+[[members]]
+type = "Math"
+name = "log2Double"
+doc = "The base-2 logarithm of a `double`."
+
+[[members]]
+type = "Math"
+name = "logDouble"
+doc = "The natural logarithm of a `double`."
+
+[[members]]
+type = "Math"
+name = "max"
+doc = "The larger of two `int` values."
+
+[[members]]
+type = "Math"
+name = "maxDouble"
+doc = "The larger of two `double` values."
+
+[[members]]
+type = "Math"
+name = "maximumFiniteFloat"
+doc = "The largest finite `float` value, `FLT_MAX`, widened to `double`."
+
+[[members]]
+type = "Math"
+name = "min"
+doc = "The smaller of two `int` values."
+
+[[members]]
+type = "Math"
+name = "minDouble"
+doc = "The smaller of two `double` values."
+
+[[members]]
+type = "Math"
+name = "power"
+doc = "Raises a `float` to an integer power by repeated squaring."
+
+[[members]]
+type = "Math"
+name = "powerDouble"
+doc = "Raises a `double` to an integer power by repeated squaring."
+
+[[members]]
+type = "Math"
+name = "round"
+doc = "Rounds a `float` to the nearest `int`, with halves going away from zero."
+
+[[members]]
+type = "Math"
+name = "roundDouble"
+doc = "Rounds a `double` to the nearest whole number, with halves going away from zero."
+
+[[members]]
+type = "Math"
+name = "sign"
+doc = "The sign of an `int`."
+
+[[members]]
+type = "Math"
+name = "signDouble"
+doc = "The sign of a `double`."
+
+[[members]]
+type = "Math"
+name = "sin"
+doc = "The sine of an angle in radians, as a `float`."
+
+[[members]]
+type = "Math"
+name = "sinDouble"
+doc = "The sine of an angle in radians, as a `double`."
+
+[[members]]
+type = "Math"
+name = "sqrt"
+doc = "The square root of a `float`."
+
+[[members]]
+type = "Math"
+name = "sqrtDouble"
+doc = "The square root of a `double`."
+
+[[members]]
+type = "Math"
+name = "sum"
+doc = "The sum of a vector of `int` values."
+
+[[members]]
+type = "Math"
+name = "sumDouble"
+doc = "The sum of a vector of `double` values."
+
+[[members]]
+type = "Math"
+name = "tan"
+doc = "The tangent of an angle in radians, as a `float`."
+
+[[members]]
+type = "Math"
+name = "tanDouble"
+doc = "The tangent of an angle in radians, as a `double`."
+
+[[members]]
+type = "Math"
+name = "toDegrees"
+doc = "Converts an angle from radians to degrees, as a `float`."
+
+[[members]]
+type = "Math"
+name = "toDegreesDouble"
+doc = "Converts an angle from radians to degrees, as a `double`."
+
+[[members]]
+type = "Math"
+name = "toRadians"
+doc = "Converts an angle from degrees to radians, as a `float`."
+
+[[members]]
+type = "Math"
+name = "toRadiansDouble"
+doc = "Converts an angle from degrees to radians, as a `double`."
+
+[[members]]
+type = "Math"
+name = "truncate"
+doc = "Drops the fraction of a `float`, rounding toward zero, as an `int`."
+
+[[members]]
+type = "Math"
+name = "truncateDouble"
+doc = "Drops the fraction of a `double`, rounding toward zero."
+
+[[members]]
+type = "MonotonicClock"
+name = "before"
+doc = "Whether a deadline is still in the future."
+
+[[members]]
+type = "MonotonicClock"
+name = "deadline"
+doc = "The deadline a duration after a given reading."
+
+[[members]]
+type = "MonotonicClock"
+name = "deadlineAfter"
+doc = "The deadline a duration from now."
+
+[[members]]
+type = "MonotonicClock"
+name = "milliseconds"
+doc = "The current monotonic time in milliseconds."
+
+[[members]]
+type = "MonotonicClock"
+name = "millisecondsFrom"
+doc = "Converts a reading in seconds and nanoseconds to whole milliseconds, rounding down."
+
+[[members]]
+type = "MonotonicClock"
+name = "nanoseconds"
+doc = "The current monotonic time in nanoseconds."
+
+[[members]]
+type = "MonotonicClock"
+name = "remaining"
+doc = "The milliseconds left before a deadline."
 
 [[members]]
 type = "Platform"
@@ -125,3 +1515,713 @@ doc = "The real user id of the process."
 type = "Platform"
 name = "unsetEnv"
 doc = "Removes an environment variable of the running process."
+
+[[members]]
+type = "Random"
+name = "choice"
+doc = "A uniformly chosen element of a vector."
+
+[[members]]
+type = "Random"
+name = "randint"
+doc = "A uniformly distributed integer from `lo` to `hi`, both included."
+
+[[members]]
+type = "Random"
+name = "random"
+doc = "A uniformly distributed `float` from 0 up to, not including, 1."
+
+[[members]]
+type = "Random"
+name = "seed"
+doc = "Restarts the sequence from a fixed seed, so equal seeds give equal sequences."
+
+[[members]]
+type = "Random"
+name = "seedTime"
+doc = "Seeds the generator from the wall clock, the processor time used and the object's address."
+
+[[members]]
+type = "Random"
+name = "shuffle"
+doc = "Shuffles a vector in place with the Fisher-Yates algorithm, so every order is equally likely."
+
+[[members]]
+type = "Random"
+name = "uniform"
+doc = "A uniformly distributed `float` between `lo` and `hi`."
+
+[[members]]
+type = "Regex"
+name = "find"
+doc = "The byte offset where the first match of `pattern` in `text` begins."
+
+[[members]]
+type = "Regex"
+name = "findAll"
+doc = "Every non-overlapping match of `pattern` in `text`, left to right."
+
+[[members]]
+type = "Regex"
+name = "first"
+doc = "The text of the first match of `pattern` in `text`."
+
+[[members]]
+type = "Regex"
+name = "fullMatch"
+doc = "Whether the leftmost match of `pattern` covers the whole of `text`."
+
+[[members]]
+type = "Regex"
+name = "matches"
+doc = "Whether `pattern` matches anywhere in `text`."
+
+[[members]]
+type = "Regex"
+name = "replace"
+doc = "Replaces the first match of `pattern` in `text` with literal text."
+
+[[members]]
+type = "Regex"
+name = "replaceAll"
+doc = "Replaces every non-overlapping match of `pattern` in `text` with literal text."
+
+[[members]]
+type = "Regex"
+name = "subst"
+doc = "The substitution that `replace` and `replaceAll` share: copies the text between matches and inserts `replacement` at each match."
+
+[[members]]
+type = "Set"
+name = "add"
+doc = "Adds an element; adding one the set already holds changes nothing."
+
+[[members]]
+type = "Set"
+name = "all"
+doc = "Whether `pred` accepts every element; stops at the first rejection."
+
+[[members]]
+type = "Set"
+name = "any"
+doc = "Whether `pred` accepts at least one element; stops at the first."
+
+[[members]]
+type = "Set"
+name = "clear"
+doc = "Removes every element and keeps the current number of slots."
+
+[[members]]
+type = "Set"
+name = "contains"
+doc = "Whether the set holds an element equal to `key`."
+
+[[members]]
+type = "Set"
+name = "copy"
+doc = "A new set with the same elements."
+
+[[members]]
+type = "Set"
+name = "filter"
+doc = "A new set with the elements `pred` accepts."
+
+[[members]]
+type = "Set"
+name = "forEach"
+doc = "Calls `fn` on each element, in table order."
+
+[[members]]
+type = "Set"
+name = "free"
+doc = "Drops every element and shrinks the table back to 16 slots."
+
+[[members]]
+type = "Set"
+name = "has"
+doc = "Whether the set holds an element equal to `key`; the same as `contains`."
+
+[[members]]
+type = "Set"
+name = "intersect"
+doc = "A new set with the elements this set and `other` both hold: the intersection."
+
+[[members]]
+type = "Set"
+name = "isEmpty"
+doc = "Whether the set has no elements."
+
+[[members]]
+type = "Set"
+name = "isSubsetOf"
+doc = "Whether every element of this set is also in `other`."
+
+[[members]]
+type = "Set"
+name = "isSupersetOf"
+doc = "Whether this set holds every element of `other`."
+
+[[members]]
+type = "Set"
+name = "iterGet"
+doc = "The `n`th element in table order, found by counting from the first slot: O(capacity) per call."
+
+[[members]]
+type = "Set"
+name = "iterLen"
+doc = "The number of elements."
+
+[[members]]
+type = "Set"
+name = "longestProbeRun"
+doc = "The longest circular run of occupied slots in the table, a measure of how well the elements spread."
+
+[[members]]
+type = "Set"
+name = "remove"
+doc = "Removes the element equal to `key`, if there is one."
+
+[[members]]
+type = "Set"
+name = "resize"
+doc = "Doubles the number of slots and re-inserts every element, in O(capacity)."
+
+[[members]]
+type = "Set"
+name = "subtract"
+doc = "A new set with the elements of this set that `other` lacks: the difference."
+
+[[members]]
+type = "Set"
+name = "symmetricDifference"
+doc = "A new set with the elements that are in exactly one of this set and `other`."
+
+[[members]]
+type = "Set"
+name = "toVector"
+doc = "A new vector of the elements, in table order."
+
+[[members]]
+type = "Set"
+name = "unite"
+doc = "A new set with every element of this set and of `other`: the union."
+
+[[members]]
+type = "StringBuilder"
+name = "append"
+doc = "Appends the bytes of a string, up to its first NUL."
+
+[[members]]
+type = "StringBuilder"
+name = "appendChar"
+doc = "Appends one byte."
+
+[[members]]
+type = "StringBuilder"
+name = "appendRepeat"
+doc = "Appends the same byte several times, as for indentation or padding."
+
+[[members]]
+type = "StringBuilder"
+name = "clear"
+doc = "Empties the builder and keeps its buffer for reuse."
+
+[[members]]
+type = "StringBuilder"
+name = "isEmpty"
+doc = "Whether nothing has been appended since the builder was made or last cleared."
+
+[[members]]
+type = "StringBuilder"
+name = "toString"
+doc = "Copies the contents into a new string."
+
+[[members]]
+type = "Strings"
+name = "checkedLength"
+doc = "The length of a string in bytes, up to its first NUL."
+
+[[members]]
+type = "Strings"
+name = "compare"
+doc = "Orders two strings byte by byte, comparing bytes as unsigned values."
+
+[[members]]
+type = "Strings"
+name = "copy"
+doc = "A new string with the same bytes as `s`."
+
+[[members]]
+type = "Strings"
+name = "count"
+doc = "Counts the non-overlapping occurrences of `sub` in `s`; the same as the built-in `s.count(sub)`."
+
+[[members]]
+type = "Strings"
+name = "find"
+doc = "The byte offset of the first occurrence of `sub` at or after `start`; the same as the built-in `s.find(sub, start)`."
+
+[[members]]
+type = "Strings"
+name = "fromFloat"
+doc = "Formats a float with C's `%g` conversion: six significant digits, in exponent form for very large or small values."
+
+[[members]]
+type = "Strings"
+name = "fromInt"
+doc = "Formats an integer in decimal."
+
+[[members]]
+type = "Strings"
+name = "isAlnum"
+doc = "Whether a byte is an ASCII letter or digit."
+
+[[members]]
+type = "Strings"
+name = "isAlpha"
+doc = "Whether a byte is an ASCII letter, `a` through `z` or `A` through `Z`."
+
+[[members]]
+type = "Strings"
+name = "isDigit"
+doc = "Whether a byte is an ASCII digit, `0` through `9`."
+
+[[members]]
+type = "Strings"
+name = "isSpace"
+doc = "Whether a byte is ASCII whitespace: space, `\\t`, `\\n`, `\\v`, `\\f` or `\\r`."
+
+[[members]]
+type = "Strings"
+name = "join"
+doc = "Joins strings with a separator between each pair; the same as `items.join(sep)`."
+
+[[members]]
+type = "Strings"
+name = "lessThan"
+doc = "Whether `left` sorts before `right` in byte order."
+
+[[members]]
+type = "Strings"
+name = "repeat"
+doc = "`s` written `count` times in a row; the same as the built-in `s.repeat(count)`."
+
+[[members]]
+type = "Strings"
+name = "replace"
+doc = "Replaces every non-overlapping occurrence of `old` with `replacement`; the same as the built-in `s.replace(old, replacement)`."
+
+[[members]]
+type = "Strings"
+name = "rfind"
+doc = "The byte offset of the last occurrence of `sub` in `s`."
+
+[[members]]
+type = "Strings"
+name = "split"
+doc = "Splits a string at every occurrence of a delimiter."
+
+[[members]]
+type = "Strings"
+name = "toInt"
+doc = "Parses a decimal integer from the start of a string, stopping at the first byte that is not a digit."
+
+[[members]]
+type = "TOML"
+name = "appendUtf8"
+doc = "Appends the UTF-8 encoding of a Unicode scalar value."
+
+[[members]]
+type = "TOML"
+name = "hexDigit"
+doc = "The value of one hexadecimal digit."
+
+[[members]]
+type = "TOML"
+name = "isSpace"
+doc = "Whether a byte is ASCII whitespace: space, `\\t`, `\\n`, `\\r`, `\\v` or `\\f`."
+
+[[members]]
+type = "TOML"
+name = "isTrimmed"
+doc = "Whether a string has no whitespace at either end, so trimming it would change nothing."
+
+[[members]]
+type = "TOML"
+name = "key"
+doc = "The key of a `key = value` line, unquoted."
+
+[[members]]
+type = "TOML"
+name = "rootMap"
+doc = "Every `key = value` line before the first header, as a map."
+
+[[members]]
+type = "TOML"
+name = "sectionMap"
+doc = "Every `key = value` line inside one `[section]`, as a map."
+
+[[members]]
+type = "TOML"
+name = "sectionName"
+doc = "The name in a `[section]` header line."
+
+[[members]]
+type = "TOML"
+name = "stripInlineComment"
+doc = "Removes a `#` comment that is outside quotes, then trims the line."
+
+[[members]]
+type = "TOML"
+name = "tableArrayBlocks"
+doc = "Each `[[table]]` block as one map, in document order."
+
+[[members]]
+type = "TOML"
+name = "tableArrayName"
+doc = "The name in a `[[array-of-tables]]` header line."
+
+[[members]]
+type = "TOML"
+name = "unescapeBasic"
+doc = "Decodes the escapes in the body of a TOML basic string, the text between its quotes."
+
+[[members]]
+type = "TOML"
+name = "unquote"
+doc = "The value of a scalar with its quotes removed."
+
+[[members]]
+type = "TOML"
+name = "unquotedPosition"
+doc = "The byte offset of the first `target` that is not inside a quoted string."
+
+[[members]]
+type = "TOML"
+name = "value"
+doc = "The value of a `key = value` line, unquoted as `unquote` does."
+
+[[members]]
+type = "Timer"
+name = "elapsed"
+doc = "The measured time in seconds."
+
+[[members]]
+type = "Timer"
+name = "elapsedMillis"
+doc = "The measured time in milliseconds."
+
+[[members]]
+type = "Timer"
+name = "reset"
+doc = "Stops the timer and clears its measurement, so `elapsed` returns 0."
+
+[[members]]
+type = "Timer"
+name = "sleep"
+doc = "Pauses the calling thread for a number of seconds, fractions included."
+
+[[members]]
+type = "Timer"
+name = "sleepMillis"
+doc = "Pauses the calling thread for a number of milliseconds."
+
+[[members]]
+type = "Timer"
+name = "start"
+doc = "Starts timing from now, discarding any earlier measurement."
+
+[[members]]
+type = "Timer"
+name = "stop"
+doc = "Stops timing, so `elapsed` reports the time from `start` to this call."
+
+[[members]]
+type = "UTF8"
+name = "continuation"
+doc = "Whether a byte value is a UTF-8 continuation byte, 0x80 through 0xBF."
+
+[[members]]
+type = "UTF8"
+name = "decode"
+doc = "Decodes the scalar at `*offset` and advances `*offset` past it."
+
+[[members]]
+type = "UTF8"
+name = "next"
+doc = "The scalar boundary after the scalar that starts at `offset`."
+
+[[members]]
+type = "UTF8"
+name = "nextWord"
+doc = "The end of the word at or after `offset`, as a word-right caret move finds it."
+
+[[members]]
+type = "UTF8"
+name = "previous"
+doc = "The scalar boundary before `offset`, the exact inverse of `next`."
+
+[[members]]
+type = "UTF8"
+name = "previousWord"
+doc = "The start of the word at or before `offset`, as a word-left caret move finds it."
+
+[[members]]
+type = "UTF8"
+name = "valid"
+doc = "Whether `data[0, length)` is well-formed UTF-8 throughout."
+
+[[members]]
+type = "UTF8"
+name = "width"
+doc = "The number of bytes in the well-formed scalar that starts at `offset`."
+
+[[members]]
+type = "UTF8"
+name = "wordScalar"
+doc = "Whether the byte at `offset` starts a word scalar for keyboard navigation: an ASCII letter, digit or `_`, or any non-ASCII byte."
+
+[[members]]
+type = "Vector"
+name = ">"
+doc = "A new vector of `fn` applied to each element, whose element type `U` may differ from `T`."
+
+[[members]]
+type = "Vector"
+name = "all"
+doc = "Whether `pred` accepts every element; stops at the first rejection."
+
+[[members]]
+type = "Vector"
+name = "any"
+doc = "Whether `pred` accepts at least one element; stops at the first."
+
+[[members]]
+type = "Vector"
+name = "clear"
+doc = "Removes every element and keeps the storage for reuse."
+
+[[members]]
+type = "Vector"
+name = "contains"
+doc = "Whether any element equals `val`, by a linear scan."
+
+[[members]]
+type = "Vector"
+name = "copy"
+doc = "A new vector with the same elements in the same order."
+
+[[members]]
+type = "Vector"
+name = "count"
+doc = "How many elements equal `val`."
+
+[[members]]
+type = "Vector"
+name = "distinct"
+doc = "A new vector with the first occurrence of each distinct element, in their original order."
+
+[[members]]
+type = "Vector"
+name = "drop"
+doc = "A new vector with every element after the first `n`."
+
+[[members]]
+type = "Vector"
+name = "extend"
+doc = "Appends every element of `other`, in order."
+
+[[members]]
+type = "Vector"
+name = "fill"
+doc = "Sets every existing element to `val`; the length does not change."
+
+[[members]]
+type = "Vector"
+name = "filter"
+doc = "A new vector with the elements `pred` accepts, in order."
+
+[[members]]
+type = "Vector"
+name = "findIndex"
+doc = "The index of the first element `pred` accepts."
+
+[[members]]
+type = "Vector"
+name = "first"
+doc = "The first element."
+
+[[members]]
+type = "Vector"
+name = "forEach"
+doc = "Calls `fn` on each element, in order."
+
+[[members]]
+type = "Vector"
+name = "free"
+doc = "Drops every element and returns the storage to the allocator."
+
+[[members]]
+type = "Vector"
+name = "get"
+doc = "The element at an index; `values[i]` calls this method."
+
+[[members]]
+type = "Vector"
+name = "indexOf"
+doc = "The index of the first element equal to `val`, by a linear scan."
+
+[[members]]
+type = "Vector"
+name = "insert"
+doc = "Inserts an element before index `idx` and shifts the later elements up one place, in O(length)."
+
+[[members]]
+type = "Vector"
+name = "isEmpty"
+doc = "Whether the vector has no elements."
+
+[[members]]
+type = "Vector"
+name = "iterGet"
+doc = "The element at index `i`, for `for` loops."
+
+[[members]]
+type = "Vector"
+name = "iterLen"
+doc = "The number of elements, for `for` loops."
+
+[[members]]
+type = "Vector"
+name = "join"
+doc = "Concatenates the elements of a string vector with `sep` between each pair."
+
+[[members]]
+type = "Vector"
+name = "last"
+doc = "The last element."
+
+[[members]]
+type = "Vector"
+name = "lastIndexOf"
+doc = "The index of the last element equal to `val`, by a linear scan."
+
+[[members]]
+type = "Vector"
+name = "map"
+doc = "A new vector of `fn` applied to each element, in order."
+
+[[members]]
+type = "Vector"
+name = "max"
+doc = "The largest element, by `>`."
+
+[[members]]
+type = "Vector"
+name = "min"
+doc = "The smallest element, by `<`."
+
+[[members]]
+type = "Vector"
+name = "pop"
+doc = "Removes the last element and returns it."
+
+[[members]]
+type = "Vector"
+name = "push"
+doc = "Appends an element at the end, in amortized O(1)."
+
+[[members]]
+type = "Vector"
+name = "reduce"
+doc = "Folds the elements from the first to the last into one value."
+
+[[members]]
+type = "Vector"
+name = "remove"
+doc = "Removes the element at an index and shifts the later elements down one place, in O(length)."
+
+[[members]]
+type = "Vector"
+name = "removeAll"
+doc = "Removes every element equal to `val`, keeping the order of the rest, in one O(length) pass."
+
+[[members]]
+type = "Vector"
+name = "reserve"
+doc = "Grows the storage so that at least `minCapacity` elements fit without another allocation."
+
+[[members]]
+type = "Vector"
+name = "reverse"
+doc = "Reverses the order of the elements in place."
+
+[[members]]
+type = "Vector"
+name = "reversed"
+doc = "A new vector with the elements in reverse order; this vector is unchanged."
+
+[[members]]
+type = "Vector"
+name = "set"
+doc = "Replaces the element at an index; `values[i] = x` calls this method."
+
+[[members]]
+type = "Vector"
+name = "slice"
+doc = "A new vector with the elements from `start` up to, not including, `end`."
+
+[[members]]
+type = "Vector"
+name = "sort"
+doc = "Sorts the elements in ascending order, in place."
+
+[[members]]
+type = "Vector"
+name = "sortBy"
+doc = "Sorts the elements in place by a comparison function."
+
+[[members]]
+type = "Vector"
+name = "sorted"
+doc = "A new vector with the elements in ascending order; this vector is unchanged."
+
+[[members]]
+type = "Vector"
+name = "sortedBy"
+doc = "A new vector sorted by a comparison function; this vector is unchanged."
+
+[[members]]
+type = "Vector"
+name = "sum"
+doc = "The sum of the elements of a numeric vector."
+
+[[members]]
+type = "Vector"
+name = "swap"
+doc = "Exchanges the elements at two indexes."
+
+[[members]]
+type = "Vector"
+name = "take"
+doc = "A new vector with the first `n` elements."
+
+[[members]]
+type = "ZlibReader"
+name = "finish"
+doc = "Ends the stream and checks its Adler-32 trailer."
+
+[[members]]
+type = "ZlibReader"
+name = "read"
+doc = "Decompresses exactly `count` bytes into C memory."
+
+[[members]]
+type = "ZlibReader"
+name = "readBytes"
+doc = "Decompresses exactly `count` bytes into a new buffer."
+
+[[members]]
+type = "ZlibReader"
+name = "readInto"
+doc = "Decompresses exactly `count` bytes into `target`, starting at `offset`."

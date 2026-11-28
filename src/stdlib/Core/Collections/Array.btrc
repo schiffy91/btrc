@@ -1,15 +1,42 @@
-/* btrc standard library — Array<T>
- * Fixed-size array with bounds checking.
- * Unlike List<T>, the size is set at construction and does not change.
- * Uses raw C for memory management (malloc/free).
- */
+//! `Array<T>`, a bounds-checked array whose length is fixed when it is
+//! created.
+//!
+//! An array allocates all its slots at once and never grows; use `Vector`
+//! when the length changes. Every slot starts zeroed: 0 for numbers, null
+//! for strings and objects.
+//!
+//! @example
+//!     import Library.Core.Collections.Array;
+//!
+//!     Array<int> squares = Array(4);
+//!     for (int i = 0; i < squares.length; i++) { squares[i] = i * i; }
+//!     if (squares.get(3) != 9 || squares.indexOf(4) != 2) { return 1; }
+//!     Array<int> middle = squares.slice(1, 3);
+//!     if (middle.length != 2 || middle[0] != 1) { return 1; }
+//!     Array<int> shifted = Array(4);
+//!     shifted.copyFrom(1, squares, 0, 3);
+//!     if (shifted[0] != 0 || shifted[3] != 4) { return 1; }
 
 import Library.Core.Collections.Iterable;
 
+/// A fixed-length sequence of `T` with bounds-checked access.
+///
+/// An array is an object: assigning it shares the same slots, and `copy`
+/// makes an independent one. It holds a reference to every object it
+/// stores; replacing a slot or freeing the array drops that reference. An
+/// array does no locking: guard one that several threads use.
+///
+/// @see Vector
 class Array<T> implements Iterable {
 	private T* data;
 	private int len;
 
+	/// Creates an array of `size` zeroed slots.
+	///
+	/// @param size the fixed length, 0 or more
+	/// @throws "Array size must be non-negative" when `size` is negative, or
+	/// "Array allocation size overflow" when `size` slots do not fit in the
+	/// address space
 	public Array(int size) {
 		if (size < 0) {
 			throw "Array size must be non-negative";
@@ -21,11 +48,26 @@ class Array<T> implements Iterable {
 		self.data = (T*)__btrc_safe_calloc((size_t)size, sizeof(T));
 	}
 
+	/// The element at an index; `items[i]` calls this method.
+	///
+	/// @param i a zero-based index; negative indexes are out of bounds
+	/// @returns the element at `i`
+	/// @throws "Array index out of bounds: i (length=n)" when `i` is not in
+	/// `0..length-1`
 	public T get(int i) {
 		if (i < 0 || i >= self.len) { throw f"Array index out of bounds: {i} (length={self.len})"; }
 		return self.data[i];
 	}
 
+	/// Replaces the element at an index; `items[i] = x` calls this method.
+	///
+	/// The array keeps a reference to the new element and drops its
+	/// reference to the old one.
+	///
+	/// @param i a zero-based index; negative indexes are out of bounds
+	/// @param val the new element
+	/// @throws "Array index out of bounds: i (length=n)" when `i` is not in
+	/// `0..length-1`
 	public void set(int i, T val) {
 		if (i < 0 || i >= self.len) { throw f"Array index out of bounds: {i} (length={self.len})"; }
 		keep val;
@@ -33,6 +75,10 @@ class Array<T> implements Iterable {
 		self.data[i] = val;
 	}
 
+	/// Sets every slot to `val`.
+	///
+	/// @param val the value each slot receives; for an object, every slot
+	/// refers to the same instance
 	public void fill(T val) {
 		for (int i = 0; i < self.len; i++) {
 			keep val;
@@ -41,6 +87,12 @@ class Array<T> implements Iterable {
 		}
 	}
 
+	/// Whether any slot equals `val`, by a linear scan.
+	///
+	/// Strings compare by content, numbers by value and objects by identity.
+	///
+	/// @param val the value to look for
+	/// @returns true when a slot equals `val`
 	public bool contains(T val) {
 		for (int i = 0; i < self.len; i++) {
 			if (__btrc_eq(self.data[i], val)) { return true; }
@@ -48,6 +100,10 @@ class Array<T> implements Iterable {
 		return false;
 	}
 
+	/// The index of the first slot equal to `val`, by a linear scan.
+	///
+	/// @param val the value to look for
+	/// @returns the lowest matching index, or -1 when none matches
 	public int indexOf(T val) {
 		for (int i = 0; i < self.len; i++) {
 			if (__btrc_eq(self.data[i], val)) { return i; }
@@ -55,6 +111,12 @@ class Array<T> implements Iterable {
 		return -1;
 	}
 
+	/// Exchanges the elements at two indexes.
+	///
+	/// @param i a zero-based index
+	/// @param j another zero-based index; it may equal `i`
+	/// @throws "Array swap index out of bounds" when either index is not in
+	/// `0..length-1`
 	public void swap(int i, int j) {
 		if (i < 0 || i >= self.len || j < 0 || j >= self.len) { throw "Array swap index out of bounds"; }
 		T tmp = self.data[i];
@@ -62,6 +124,7 @@ class Array<T> implements Iterable {
 		self.data[j] = tmp;
 	}
 
+	/// Reverses the order of the elements in place.
 	public void reverse() {
 		for (int i = 0; i < self.len / 2; i++) {
 			T tmp = self.data[i];
@@ -70,6 +133,11 @@ class Array<T> implements Iterable {
 		}
 	}
 
+	/// A new array of the same length with the same elements.
+	///
+	/// The copy is shallow: object elements are shared, not cloned.
+	///
+	/// @returns the copy
 	public Array<T> copy() {
 		Array<T> result = Array(self.len);
 		for (int i = 0; i < self.len; i++) {
@@ -78,6 +146,16 @@ class Array<T> implements Iterable {
 		return result;
 	}
 
+	/// A new array with the elements from `start` up to, not including,
+	/// `end`.
+	///
+	/// A negative index counts back from the end. Bounds past either end are
+	/// clamped, and a range with `start >= end` gives an empty array; this
+	/// method never throws.
+	///
+	/// @param start the first index to copy
+	/// @param end the index to stop before
+	/// @returns the copied range, its length `end - start` after clamping
 	public Array<T> slice(int start, int end) {
 		if (start < 0) { start = self.len + start; }
 		if (end < 0) { end = self.len + end; }
@@ -91,6 +169,18 @@ class Array<T> implements Iterable {
 		return result;
 	}
 
+	/// Copies `count` elements of `src`, starting at `srcOffset`, into this
+	/// array starting at `dstOffset`.
+	///
+	/// `src` may be this array, and overlapping ranges copy correctly, as
+	/// with `memmove`.
+	///
+	/// @param dstOffset the first slot of this array to overwrite
+	/// @param src the array to read; null copies nothing
+	/// @param srcOffset the first slot of `src` to read
+	/// @param count how many elements to copy; 0 or less copies nothing
+	/// @throws "Array copyFrom out of bounds" when an offset is negative or
+	/// either range runs past the end of its array
 	public void copyFrom(int dstOffset, Array<T> src, int srcOffset, int count) {
 		if (src == null || count <= 0) { return; }
 		if (dstOffset < 0 || srcOffset < 0 || count > self.len - dstOffset || count > src.len - srcOffset) {
@@ -113,8 +203,16 @@ class Array<T> implements Iterable {
 		}
 	}
 
+	/// Whether the array has no slots.
+	///
+	/// @returns true when `length` is 0, as after `free`
 	public bool isEmpty() { return self.len == 0; }
 
+	/// Drops every element and returns the storage to the allocator.
+	///
+	/// Afterwards the array has length 0 and every index is out of bounds.
+	/// The destructor calls this method, so an explicit call is only needed
+	/// to release memory early.
 	public void free() {
 		for (int i = 0; i < self.len; i++) {
 			release self.data[i];
@@ -128,7 +226,17 @@ class Array<T> implements Iterable {
 
 	/* Iterable<T> protocol */
 
+	/// The number of slots, for `for` loops.
+	///
+	/// @returns the length
 	public int iterLen() { return self.len; }
 
+	/// The element at index `i`, for `for` loops.
+	///
+	/// Unlike `get`, this method does not check `i`; a `for` loop only asks
+	/// for indexes below `iterLen()`.
+	///
+	/// @param i an index in `0..length-1`
+	/// @returns the element at `i`
 	public T iterGet(int i) { return self.data[i]; }
 }

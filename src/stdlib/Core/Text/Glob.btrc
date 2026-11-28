@@ -1,15 +1,49 @@
-/* btrc standard library — Glob matching */
+//! Shell-style wildcard matching of whole strings, with POSIX `fnmatch`
+//! rules.
+//!
+//! A pattern matches the entire text. `*` matches any run of bytes, `?`
+//! matches one byte, `[abc]`, `[a-z]` and `[!abc]` match one byte from or not
+//! from a set, and a backslash makes the next character literal. No flags are
+//! set: `*` and `?` also match `/`, a leading `.` needs no explicit match, and
+//! case matters. Matching works on bytes in the C locale, so `?` matches one
+//! byte of a multi-byte UTF-8 character. Windows builds use btrc's own
+//! `fnmatch` with the same rules.
+//!
+//! @example
+//!     import Library.Core.Text.Glob;
+//!
+//!     if (!Glob.matches("*.btrc", "src/Main.btrc")) { return 1; }
+//!     if (Glob.matches("*.btrc", "Main.c")) { return 1; }
+//!     if (!Glob.matches("file?.[ch]", "file1.h")) { return 1; }
+//!     if (!Glob.anyMatches(["*.c", "*.h"], "shim.h")) { return 1; }
 
 import Library.Core.Collections.Vector;
 
 #include <fnmatch.h>
 
+/// Matches strings against shell-style wildcard patterns.
+///
+/// Every member is static.
 class Glob {
+	/// Whether `text` matches `pattern` from start to end.
+	///
+	/// @param pattern the wildcard pattern
+	/// @param text the text to test
+	/// @returns false when it does not match or when either argument is null
 	class bool matches(string pattern, string text) {
 		if (pattern == null || text == null) { return false; }
 		return fnmatch(pattern, text, 0) == 0;
 	}
 
+	/// Whether `text` matches at least one of several patterns.
+	///
+	/// The patterns are tried in order and the first match stops the scan.
+	///
+	/// @param patterns the wildcard patterns; a null element never matches
+	/// @param text the text to test
+	/// @returns false when no pattern matches, when `patterns` is empty, or
+	/// when either argument is null
+	/// @see matches
 	class bool anyMatches(Vector<string> patterns, string text) {
 		if (patterns == null || text == null) { return false; }
 		for pattern in patterns {
