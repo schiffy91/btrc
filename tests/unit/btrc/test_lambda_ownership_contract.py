@@ -1,11 +1,12 @@
 """Borrowed ownership contracts for lifted lambda bindings."""
 
+import re
 from pathlib import Path
 
 import pytest
 
 from tests.unit.btrc.dual_frontend_harness import compile_ownership_reference
-from tests.unit.btrc.selfhost_snippet_harness import compile_source, strict_build_and_run
+from tests.unit.btrc.selfhost_snippet_harness import compile_reference_source, compile_source, strict_build_and_run
 
 
 def _assert_rejected_by_both(
@@ -156,6 +157,31 @@ def test_inline_lambda_infers_generic_method_return_type(
         reference_source,
         tmp_path / "reference-generic-lambda",
     )
+
+
+def test_managed_comparator_uses_the_generic_method_signature(semantic_btrcc: Path, tmp_path: Path) -> None:
+    source = """
+        class Item {
+            public int key;
+            public Item(int key) { self.key = key; }
+        }
+
+        int main() {
+            Vector<Item> values = [Item(4), Item(1)];
+            values.sortBy((Item left, Item right) => left.key < right.key);
+            return values.get(0).key == 1 ? 0 : 1;
+        }
+    """
+    signatures = []
+    for result, generated in (
+        compile_reference_source(tmp_path, source, no_stdlib=False),
+        compile_source(semantic_btrcc, tmp_path, source, no_stdlib=False),
+    ):
+        assert result.returncode == 0, result.stderr
+        declarations = re.findall(r"^typedef bool \(\*(\w+)\)\(Item\*, Item\*\);$", generated.read_text(), re.MULTILINE)
+        assert len(declarations) == 1, declarations
+        signatures.append(declarations[0])
+    assert signatures[0] == signatures[1]
 
 
 def test_lambda_managed_returns_transfer_one_reference(
