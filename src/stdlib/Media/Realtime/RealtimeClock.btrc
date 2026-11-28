@@ -1,26 +1,65 @@
-/* btrc standard library — immutable realtime clock values.
- *
- * RealtimeClockMapping is the control/worker-thread projection API. It owns
- * validation, bounded deltas, overflow handling, and clamping without exposing
- * pointer-output helpers. Callback implementations may use equivalent private
- * POD helpers, but every public observation is represented by these values.
- */
+//! Immutable values that relate an audio device's frame count to a
+//! transport position: a frame rate, a playback speed and the mapping
+//! between the two clocks.
+//!
+//! `RealtimeClockMapping` is for control and worker threads. It validates
+//! its inputs, bounds how far from its anchor it will project, detects
+//! overflow and clamps the result to the caller's range, and it reports each
+//! outcome as a `RealtimeClockMapResult` instead of through pointer outputs.
+//! Realtime callbacks may do the same arithmetic with private plain-data
+//! helpers. The values are immutable, so any thread may read them.
+//!
+//! @example A 48 kHz device driving a 96 kHz transport at half speed
+//!     import Library.Media.Realtime.RealtimeClock;
+//!
+//!     RealtimeClockMapping mapping = RealtimeClockMapping(1000LL, 5000LL, RealtimeFrameRate(48000), RealtimeFrameRate(96000), RealtimePlaybackSpeed(0.5), 2000LL, 1LL);
+//!     RealtimeClockMapResult later = mapping.mapDeviceFrame(1480LL, 0LL, 100000LL);
+//!     if (later.tag != RealtimeClockMapResult.Mapped || later.data.Mapped.frame != 5480LL) { return 1; }
+//!     if (mapping.mapDeviceFrame(1480LL, 0LL, 5100LL).data.Mapped.frame != 5100LL) { return 1; }
+//!     if (mapping.mapDeviceFrame(3001LL, 0LL, 100000LL).tag != RealtimeClockMapResult.DeltaOutOfRange) { return 1; }
 
+/// The outcome of mapping a device frame to a transport position.
+///
+/// Test `tag` against a variant and read the frame from `data.Mapped.frame`.
+///
+/// @see RealtimeClockMapping.mapDeviceFrame
 enum class RealtimeClockMapResult {
+	/// The transport position, clamped to the caller's range.
+	///
+	/// @param frame the transport frame
 	Mapped(long long frame),
+	/// The device frame was negative or the range was empty.
 	InvalidArgument,
+	/// The device frame was further from the anchor than the mapping allows.
 	DeltaOutOfRange,
+	/// The projected position does not fit in a `long long`.
 	Overflow
 }
 
+/// A sample rate in frames per second, from 1 to 768,000.
+///
+/// Two rates are equal when their values are.
+///
+/// @example
+///     import Library.Media.Realtime.RealtimeClock;
+///
+///     RealtimeFrameRate rate = RealtimeFrameRate(44100);
+///     if (rate.framesPerSecond() != 44100 || rate != RealtimeFrameRate(44100) || rate == RealtimeFrameRate(48000)) { return 1; }
 class RealtimeFrameRate {
 	private int _framesPerSecond;
 
+	/// Makes a rate.
+	///
+	/// @throws "invalid realtime frame rate" when `framesPerSecond` is 0 or
+	/// less, or above 768000
 	public RealtimeFrameRate(int framesPerSecond) {
 		if (framesPerSecond <= 0 || framesPerSecond > 768000) { throw "invalid realtime frame rate"; }
 		self._framesPerSecond = framesPerSecond;
 	}
 
+	/// The rate.
+	///
+	/// @returns frames per second
 	public int framesPerSecond() { return self._framesPerSecond; }
 
 	public bool __eq__(RealtimeFrameRate? other) {
@@ -32,14 +71,31 @@ class RealtimeFrameRate {
 	public bool __ne__(RealtimeFrameRate? other) { return !self.__eq__(other); }
 }
 
+/// A playback speed as a multiple of normal speed, from 0.1 to 4.0.
+///
+/// Two speeds are equal when their values are exactly equal.
+///
+/// @example
+///     import Library.Media.Realtime.RealtimeClock;
+///
+///     RealtimePlaybackSpeed speed = RealtimePlaybackSpeed(1.5);
+///     if (speed.value() != 1.5 || speed != RealtimePlaybackSpeed(1.5)) { return 1; }
 class RealtimePlaybackSpeed {
 	private double _value;
 
+	/// Makes a speed.
+	///
+	/// @param value the multiple of normal speed: 1.0 is normal, 0.5 half
+	/// @throws "invalid realtime playback speed" when `value` is not finite,
+	/// below 0.1 or above 4.0
 	public RealtimePlaybackSpeed(double value) {
 		if (!isfinite(value) || value < 0.1 || value > 4.0) { throw "invalid realtime playback speed"; }
 		self._value = value;
 	}
 
+	/// The speed.
+	///
+	/// @returns the multiple of normal speed
 	public double value() { return self._value; }
 
 	public bool __eq__(RealtimePlaybackSpeed? other) {
@@ -51,6 +107,17 @@ class RealtimePlaybackSpeed {
 	public bool __ne__(RealtimePlaybackSpeed? other) { return !self.__eq__(other); }
 }
 
+/// A straight-line mapping from a device's frame count to a transport
+/// position, anchored where the two were last known together.
+///
+/// A device frame `d` maps to `anchorTransportFrame + (d -
+/// anchorDeviceFrame) * transportRate * speed / deviceRate`, with the
+/// product truncated toward zero, and then clamped to the range the caller
+/// passes. The mapping refuses device frames more than
+/// `maximumAbsoluteDeviceDelta` from its anchor, so a stale mapping cannot
+/// project far. A new anchor, rate or speed means a new mapping.
+///
+/// @see RealtimeClockMapResult
 class RealtimeClockMapping {
 	private long long _anchorDeviceFrame;
 	private long long _anchorTransportFrame;
@@ -60,6 +127,21 @@ class RealtimeClockMapping {
 	private long long _maximumAbsoluteDeviceDelta;
 	private long long _generation;
 
+	/// Makes a mapping.
+	///
+	/// @param anchorDeviceFrame the device frame at the anchor, 0 or more
+	/// @param anchorTransportFrame the transport position at the anchor; may
+	/// be negative
+	/// @param deviceRate the device's sample rate
+	/// @param transportRate the transport's rate, at most 384,000 frames per
+	/// second
+	/// @param speed how fast the transport moves relative to the device
+	/// @param maximumAbsoluteDeviceDelta the furthest, in device frames, a
+	/// mapped frame may be from the anchor in either direction; at least 1
+	/// @param generation a number the caller assigns to tell successive
+	/// mappings apart, 0 or more; the mapping only stores it
+	/// @throws "invalid realtime clock mapping" when an argument is null or
+	/// out of the ranges above
 	public RealtimeClockMapping(long long anchorDeviceFrame, long long anchorTransportFrame, RealtimeFrameRate deviceRate, RealtimeFrameRate transportRate, RealtimePlaybackSpeed speed, long long maximumAbsoluteDeviceDelta, long long generation) {
 		if (anchorDeviceFrame < 0LL || deviceRate == null || transportRate == null || transportRate.framesPerSecond() > 384000 || speed == null || maximumAbsoluteDeviceDelta <= 0LL || generation < 0LL) { throw "invalid realtime clock mapping"; }
 		self._anchorDeviceFrame = anchorDeviceFrame;
@@ -71,20 +153,51 @@ class RealtimeClockMapping {
 		self._generation = generation;
 	}
 
+	/// The device frame at the anchor.
+	///
+	/// @returns the frame given to the constructor
 	public long long anchorDeviceFrame() { return self._anchorDeviceFrame; }
 
+	/// The transport position at the anchor.
+	///
+	/// @returns the position given to the constructor
 	public long long anchorTransportFrame() { return self._anchorTransportFrame; }
 
+	/// The device's sample rate.
+	///
+	/// @returns the rate given to the constructor
 	public RealtimeFrameRate deviceRate() { return self._deviceRate; }
 
+	/// The transport's rate.
+	///
+	/// @returns the rate given to the constructor
 	public RealtimeFrameRate transportRate() { return self._transportRate; }
 
+	/// The playback speed.
+	///
+	/// @returns the speed given to the constructor
 	public RealtimePlaybackSpeed speed() { return self._speed; }
 
+	/// The furthest a mapped device frame may be from the anchor.
+	///
+	/// @returns the bound, in device frames
 	public long long maximumAbsoluteDeviceDelta() { return self._maximumAbsoluteDeviceDelta; }
 
+	/// The caller's number for this mapping.
+	///
+	/// @returns the generation given to the constructor
 	public long long generation() { return self._generation; }
 
+	/// Maps a device frame to a transport position.
+	///
+	/// @param observedDeviceFrame the device frame to map, 0 or more
+	/// @param minimumTransportFrame the lowest position to return
+	/// @param maximumTransportFrame the highest position to return
+	/// @returns `Mapped` with the position clamped to the range;
+	/// `InvalidArgument` for a negative device frame or a minimum above the
+	/// maximum; `DeltaOutOfRange` when the frame is further from the anchor
+	/// than `maximumAbsoluteDeviceDelta`; `Overflow` when the position does
+	/// not fit in a `long long`
 	public RealtimeClockMapResult mapDeviceFrame(long long observedDeviceFrame, long long minimumTransportFrame, long long maximumTransportFrame) {
 		if (observedDeviceFrame < 0LL || minimumTransportFrame > maximumTransportFrame) { return RealtimeClockMapResult.InvalidArgument(); }
 		long long deviceDelta = observedDeviceFrame - self._anchorDeviceFrame;

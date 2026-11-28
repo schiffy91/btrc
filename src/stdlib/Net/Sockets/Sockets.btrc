@@ -1,41 +1,157 @@
-/* Network: IPv4 addresses and TCP connections.
- *
- * `import Library.Net.Sockets;` brings in the whole group. A program that only
- * handles addresses imports `Library.Net.Sockets.IPv4Address`, which has no
- * socket code and builds on every target. */
+//! IPv4 addresses and TCP connections, imported as one group.
+//!
+//! `import Library.Net.Sockets;` brings in `IPv4Address`, `TCPListener` and
+//! `TCPStream`. A program that only handles addresses imports
+//! `Library.Net.Sockets.IPv4Address`, which has no socket code and builds on
+//! every target.
+//!
+//! @example A request and a reply over loopback
+//!     import Library.Core.Bytes;
+//!     import Library.Net.Sockets;
+//!
+//!     TCPListener listener = TCPListener.listen(IPv4Address.loopback(), 0);
+//!     TCPStream client = TCPStream.connect(IPv4Address.loopback(), listener.port(), 2000);
+//!     TCPStream? server = listener.accept(2000);
+//!     if (server == null) { return 1; }
+//!     if (!client.writeBytes(Bytes.fromString("ping"), 2000) || !client.finishWriting()) { return 1; }
+//!     Bytes? request = server.readExactBytes(4, 2000);
+//!     if (request == null || request.toString() != "ping") { return 1; }
+//!     if (!server.writeBytes(Bytes.fromString("pong"), 2000)) { return 1; }
+//!     Bytes? reply = client.readExactBytes(4, 2000);
+//!     if (reply == null || reply.toString() != "pong") { return 1; }
+//!     client.close();
+//!     server.close();
+//!     listener.close();
 
 import Library.Core.Bytes;
 import Library.Net.Sockets.IPv4Address;
 import Library.Net.Sockets.TCPListener;
 import Library.Net.Sockets.TCPStream;
 
-/* Low-level socket handle helpers shared with Net.HTTP's Windows provider. */
+/// Socket operations on raw handles, for code that keeps its own sockets
+/// instead of `TCPStream` and `TCPListener` objects.
+///
+/// `Library.Net.HTTP` uses these for its server and its first-party client
+/// transports. A handle is a file descriptor on the Unix systems and a token
+/// of the Windows provider's socket registry on Windows; either way it is
+/// valid only for these calls and the classes of this package. Handles from
+/// `openListener` and `acceptConnection` are nonblocking and not inherited by
+/// child processes, and the caller closes them with `closeConnection`.
+///
+/// @platform windows partial A handle is a registry token, not a Winsock
+/// `SOCKET`, so it cannot be passed to other Windows APIs.
+///
+/// @example A raw listener and one connection
+///     import Library.Core.Time.Timer;
+///     import Library.Net.Sockets;
+///
+///     int listener = SocketPrimitives.openListener(0, false);
+///     if (listener < 0) { return 1; }
+///     int port = SocketPrimitives.localPort(listener);
+///     TCPStream client = TCPStream.connect(IPv4Address.loopback(), port, 2000);
+///     int connection = SocketPrimitives.acceptConnection(listener, MonotonicClock.deadlineAfter(2000LL));
+///     bool ok = port > 0 && connection >= 0;
+///     SocketPrimitives.closeConnection(connection);
+///     SocketPrimitives.closeConnection(listener);
+///     client.close();
+///     if (!ok) { return 1; }
 class SocketPrimitives {
+	/// Opens a listening socket on 127.0.0.1 or on every local address.
+	///
+	/// The backlog is 64 connections.
+	///
+	/// @param port the port, or 0 to let the system choose one
+	/// @param bindAny true to listen on 0.0.0.0, false for 127.0.0.1 only
+	/// @returns the listener's handle, or -1 when the port is outside 0 to
+	/// 65535 or the socket cannot be opened, bound or put in listening state
 	class int openListener(int port, bool bindAny) { return TCPListener.openRawListener(port, bindAny); }
 
+	/// Waits for the next connection on a listener.
+	///
+	/// @param listener a handle from `openListener`
+	/// @param deadline a `MonotonicClock` deadline; one already past still
+	/// takes a connection that is waiting
+	/// @returns the connection's handle, or -1 when none arrived before the
+	/// deadline or accepting failed
 	class int acceptConnection(int listener, long long deadline) { return TCPListener.acceptRawConnection(listener, deadline); }
 
+	/// Shuts a socket down in both directions and closes it.
+	///
+	/// @param descriptor the handle; a negative one is ignored
 	class void closeConnection(int descriptor) { TCPStream.closeDescriptor(descriptor); }
 
+	/// Tells the peer no more bytes are coming; it reads end of input after
+	/// everything already sent.
+	///
+	/// @returns false for a negative handle or when the system refuses
 	class bool shutdownSend(int descriptor) { return TCPStream.shutdownSendDescriptor(descriptor); }
 
+	/// The local port a listener or connection is bound to.
+	///
+	/// @returns the port, or -1 for a negative or unknown handle
 	class int localPort(int descriptor) { return TCPListener.rawLocalPort(descriptor); }
 
+	/// Waits until a socket is ready for `events` or the deadline passes.
+	///
+	/// @param events a poll mask: 1 for readable, 4 for writable, or both
+	/// @param deadline a `MonotonicClock` deadline; one already past still
+	/// checks once without waiting
+	/// @returns true when the socket became ready, false at the deadline or on
+	/// failure
 	class bool waitFor(int descriptor, short events, long long deadline) { return TCPStream.waitFor(descriptor, events, deadline); }
 
+	/// Makes a socket nonblocking and not inherited by child processes.
+	///
+	/// @returns whether that succeeded; on Windows, whether the handle is an
+	/// open socket of the registry, which already has both properties
 	class bool configureDescriptor(int descriptor) { return TCPStream.configureDescriptor(descriptor); }
 
+	/// Receives what has arrived, without waiting, and appends it to `into`.
+	///
+	/// @param maximum the most bytes to take; at most 16384 are taken
+	/// @returns the byte count, 0 when the peer closed, -1 when nothing has
+	/// arrived yet, or -2 on failure or bad arguments
 	class int receiveChunk(int descriptor, Bytes into, int maximum) { return TCPStream.receiveChunkDescriptor(descriptor, into, maximum); }
 
+	/// Sends what the socket accepts now from `length` bytes of `data` at
+	/// `offset`, without waiting.
+	///
+	/// @param length how many bytes to offer; at most 16384 are offered
+	/// @returns the bytes sent, -1 when the socket cannot take any now, or -2
+	/// on failure or when the slice is not inside `data`
 	class int sendSlice(int descriptor, Bytes data, int offset, int length) { return TCPStream.sendSliceDescriptor(descriptor, data, offset, length); }
 
+	/// Sends what the socket accepts now from `length` bytes of `text` at
+	/// `offset`, without waiting.
+	///
+	/// The slice is not checked against the text's length; keep
+	/// `offset + length` inside it.
+	///
+	/// @param length how many bytes to offer; at most 16384 are offered
+	/// @returns the bytes sent, -1 when the socket cannot take any now, or -2
+	/// on failure or bad arguments
 	class int sendStringSlice(int descriptor, string text, int offset, int length) { return TCPStream.sendStringSliceDescriptor(descriptor, text, offset, length); }
 
+	/// How many sockets the Windows provider's registry holds open, for leak
+	/// checks.
+	///
+	/// @returns the count on Windows; always 0 on the Unix systems, which keep
+	/// no registry
 	class int liveSockets() { return TCPStream.liveSocketCount(); }
 
+	/// How many times the Windows provider started Winsock.
+	///
+	/// @returns the `WSAStartup` count on Windows; always 0 on the Unix systems
 	class int socketStartups() { return TCPStream.socketStartupCount(); }
 
+	/// How many times the Windows provider shut Winsock down again.
+	///
+	/// @returns the `WSACleanup` count on Windows; always 0 on the Unix systems
 	class int socketCleanups() { return TCPStream.socketCleanupCount(); }
 
+	/// Whether a child process would inherit the socket.
+	///
+	/// @returns the handle's inherit flag on Windows; always false on the Unix
+	/// systems, which do not check
 	class bool isInheritable(int descriptor) { return TCPStream.isDescriptorInheritable(descriptor); }
 }

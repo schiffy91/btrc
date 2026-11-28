@@ -1,15 +1,51 @@
+//! A streaming reader for zlib data (RFC 1950) spread over byte ranges.
+//!
+//! A PNG splits its zlib stream across `IDAT` chunks, and a WOFF font stores
+//! each table's stream at an offset in the file. `ZlibReader` reads such
+//! ranges of one buffer as a single stream without copying them together.
+//! It produces exactly as many bytes as each call asks for, keeps only the
+//! DEFLATE window its header declares (at most 32 KiB), and checks the
+//! Adler-32 trailer in `finish`. There is no compressor.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Core.Collections.Vector;
+//!     import Library.Core.Compression.ZlibReader;
+//!
+//!     Bytes? stream = Bytes.fromHex("7801010500faff68656c6c6f062c0215");
+//!     if (stream == null) { return 1; }
+//!     Vector<int> ranges = [0, stream.length];
+//!     ZlibReader reader = ZlibReader(stream, ranges);
+//!     Bytes text = reader.readBytes(5);
+//!     reader.finish();
+//!     if (text.toString() != "hello") { return 1; }
+
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 
 import ./DeflateStream.btrc;
 
-/* An RFC 1950 stream over the specified half-open byte ranges.
- * Reads exactly the caller's requested output, retaining 32 KiB history. */
+/// Decompresses one zlib stream read from ranges of a buffer, on demand.
+///
+/// Each read produces exactly the bytes asked for or throws. Call `finish`
+/// after the last read to check the trailer.
 class ZlibReader {
 	private DeflateStream stream;
 	private unsigned int low = 1u;
 	private unsigned int high = 0u;
 
+	/// Opens a zlib stream over ranges of `input` and reads its header.
+	///
+	/// The reader keeps a reference to `input`; it copies nothing.
+	///
+	/// @param input the bytes that hold the stream
+	/// @param ranges half-open pairs `[start0, end0, start1, end1, ...]` of
+	/// offsets into `input`, read in order as one stream
+	/// @throws "Invalid zlib header" when the method is not DEFLATE, the
+	/// window is above 32 KiB, the check bits are wrong or the stream needs a
+	/// preset dictionary
+	/// @throws a DEFLATE message when a range is out of bounds or the ranges
+	/// end before the header
 	public ZlibReader(Bytes input, Vector<int> ranges) {
 		self.stream = DeflateStream(input, ranges);
 		var method = self.stream.byte();
@@ -23,6 +59,18 @@ class ZlibReader {
 		self.high = (self.high + self.low) % 65521u;
 	}
 
+	/// Decompresses exactly `count` bytes into `target`, starting at `offset`.
+	///
+	/// `target` does not grow, so it must already hold `offset + count`
+	/// bytes.
+	///
+	/// @param target the buffer to write into
+	/// @param offset the first offset to write
+	/// @param count how many bytes to produce
+	/// @throws "zlib stream is too short" when the stream ends first
+	/// @throws "Invalid DEFLATE output span" when the range is not inside
+	/// `target`
+	/// @throws a DEFLATE message when the compressed data is invalid
 	public void readInto(Bytes target, int offset, int count) {
 		if (self.stream.readInto(target, offset, count) != count) { throw "zlib stream is too short"; }
 		int i = 0;
@@ -38,6 +86,13 @@ class ZlibReader {
 		}
 	}
 
+	/// Decompresses exactly `count` bytes into a new buffer.
+	///
+	/// @param count how many bytes to produce
+	/// @returns the bytes
+	/// @throws "Invalid zlib read count" when `count` is negative
+	/// @throws "zlib stream is too short" when the stream ends first
+	/// @throws a DEFLATE message when the compressed data is invalid
 	public Bytes readBytes(int count) {
 		if (count < 0) { throw "Invalid zlib read count"; }
 		Bytes out = Bytes.zeros(count);
@@ -45,6 +100,13 @@ class ZlibReader {
 		return out;
 	}
 
+	/// Decompresses exactly `count` bytes into C memory.
+	///
+	/// @param target memory with room for `count` bytes; the reader cannot
+	/// check its size
+	/// @param count how many bytes to produce
+	/// @throws "zlib stream is too short" when the stream ends first
+	/// @throws a DEFLATE message when the compressed data is invalid
 	public void read(unsigned char* target, int count) {
 		if (self.stream.readSome(target, count) != count) { throw "zlib stream is too short"; }
 		int i = 0;
@@ -60,6 +122,17 @@ class ZlibReader {
 		}
 	}
 
+	/// Ends the stream and checks its Adler-32 trailer.
+	///
+	/// @param exact true when the reads consumed the whole output: then more
+	/// output, or input after the trailer, throws. False lets a caller stop
+	/// early; the trailer is then checked only when the output ended exactly
+	/// where the reads stopped, and trailing input is allowed
+	/// @throws "Excess DEFLATE output" when `exact` is true and output remains
+	/// @throws "zlib stream fails its Adler-32 check" when the trailer does
+	/// not match the output
+	/// @throws "Trailing zlib input" when `exact` is true and input follows
+	/// the trailer
 	public void finish(bool exact = true) {
 		if (!self.stream.finish(exact)) { return; }
 		unsigned int check = 0u;

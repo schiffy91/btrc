@@ -1,0 +1,26 @@
+//! Images in memory and the codecs that read and write them: RGBA8 and
+//! linear float rasters, PNG, JPEG, DDS, PPM and BMP, and the platform's own
+//! decoders.
+//!
+//! `Image` (in `Pixels`) is the raster the package exchanges: tightly packed,
+//! top row first, four bytes per pixel in the order red, green, blue, alpha,
+//! with straight alpha, and at most 268,435,200 pixels. `FloatImage` holds
+//! linear RGBA32F and `RawMosaic` a camera sensor's raw samples.
+//!
+//! `PNG`, `JPEG` and `DDSEncodedImageDecoder` are written in btrc and give the
+//! same pixels on every platform; `ImageIO` in `Pixels` reads and writes PPM
+//! and BMP fixtures. For untrusted input, `IEncodedImageDecoder` in
+//! `EncodedImage` is the bounded contract: a decoder reports failure as a
+//! status instead of throwing, and holds the input's length and the image's
+//! dimensions to `EncodedImageDecodeLimits` before it allocates a raster.
+//!
+//! Two modules have a provider per platform. `SystemImageDecoder` uses
+//! Apple's ImageIO on macOS and iOS, which adds GIF and TIFF and converts
+//! embedded colour profiles to sRGB, and `PortableEncodedImageDecoder` on
+//! Linux, Windows and Android. `ImageCodec` decodes photographs to linear
+//! float, encodes them and segments a subject; on Apple systems ImageIO and
+//! Vision add HEIC, camera RAW, EXIF orientation, colour management and HDR
+//! gain maps, and elsewhere it falls back to the btrc codecs.
+//!
+//! `import Library.Media.Image;` brings in `Pixels`, `EncodedImage` and
+//! `DDSEncodedImageDecoder`; every other module is imported by name.

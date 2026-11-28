@@ -1,15 +1,44 @@
-/* btrc standard library — Random
- * Random number generation inspired by Python's random module.
- */
+//! A seedable pseudo-random number generator for simulations, games and
+//! tests.
+//!
+//! `Random` is PCG32: a 64-bit linear congruential state with a permuted
+//! 32-bit output. A fixed seed always replays the same sequence. It is NOT
+//! cryptographically secure: its output is predictable, and `seedTime` seeds
+//! it from the clock, so never use it for keys, tokens or nonces; use
+//! `SystemRandom` from `Library.Crypto.Primitives` for those. Each instance
+//! has its own state, and the C library's `rand` state is never touched.
+//!
+//! @example
+//!     import Library.Core.Collections.Vector;
+//!     import Library.Core.Math.Random;
+//!
+//!     Random first = Random();
+//!     Random second = Random();
+//!     first.seed(42);
+//!     second.seed(42);
+//!     int roll = first.randint(1, 6);
+//!     if (roll < 1 || roll > 6 || roll != second.randint(1, 6)) { return 1; }
+//!     float unit = first.random();
+//!     if (unit < 0.0f || unit >= 1.0f) { return 1; }
+//!     Vector<int> deck = [1, 2, 3, 4];
+//!     first.shuffle(deck);
+//!     if (deck.length != 4 || !deck.contains(3)) { return 1; }
+//!     int card = first.choice(deck);
+//!     if (card < 1 || card > 4) { return 1; }
 
 import Library.Core.Collections.Vector;
 
 #include <time.h>
 
+/// A PCG32 pseudo-random generator with its own state.
+///
+/// Not cryptographically secure. A generator is not synchronized, so give
+/// each thread its own.
 class Random {
 	private bool seeded;
 	private unsigned long long state;
 
+	/// Creates an unseeded generator; the first draw seeds it with `seedTime`.
 	public Random() {
 		self.seeded = false;
 		self.state = 0ULL;
@@ -24,8 +53,18 @@ class Random {
 		self.nextU32();
 	}
 
+	/// Restarts the sequence from a fixed seed, so equal seeds give equal
+	/// sequences.
+	///
+	/// @param s the seed; its 32 bits are read as an unsigned value
 	public void seed(int s) { self.initialize((unsigned long long)(unsigned int)s); }
 
+	/// Seeds the generator from the wall clock, the processor time used and
+	/// the object's address.
+	///
+	/// Two generators seeded in the same clock second still differ by
+	/// address. Anyone who knows roughly when the program ran can guess the
+	/// seed, so this is not a source of secrets.
 	public void seedTime() {
 		/* Fold independent process-local entropy into the 64-bit state.  The
          * object address distinguishes instances created during one clock
@@ -45,8 +84,15 @@ class Random {
 		return (shifted >> rotation) | (shifted << ((0u - rotation) & 31u));
 	}
 
-	/* Random integer in [lo, hi] inclusive.
-     * If hi < lo the bounds are swapped, so randint(5, 3) == randint(3, 5). */
+	/// A uniformly distributed integer from `lo` to `hi`, both included.
+	///
+	/// Swapped bounds are put in order, so `randint(5, 3)` draws from 3 to 5.
+	/// Rejection sampling removes the bias of a plain modulo, and the whole
+	/// `int` range is allowed.
+	///
+	/// @param lo one end of the range
+	/// @param hi the other end of the range
+	/// @returns a value in the range
 	public int randint(int lo, int hi) {
 		if (hi < lo) {
 			int tmp = lo;
@@ -67,20 +113,38 @@ class Random {
 		return (int)((long long)lo + (long long)offset);
 	}
 
+	/// A uniformly distributed `float` from 0 up to, not including, 1.
+	///
+	/// @returns a multiple of 2^-24 in [0, 1), the full precision of a `float`
 	public float random() {
 		/* A float has 24 bits of integer precision.  Scaling exactly 24 random
          * bits by 2^-24 guarantees the advertised half-open interval [0, 1). */
 		return (float)(self.nextU32() >> 8) / 16777216.0f;
 	}
 
+	/// A uniformly distributed `float` between `lo` and `hi`.
+	///
+	/// @param lo the lower end
+	/// @param hi the upper end
+	/// @returns `lo + random() * (hi - lo)`: at least `lo` and normally below
+	/// `hi`, though float rounding can give `hi` itself
 	public float uniform(float lo, float hi) { return lo + self.random() * (hi - lo); }
 
+	/// A uniformly chosen element of a vector.
+	///
+	/// @param items the values to choose from
+	/// @returns one of the elements
+	/// @throws "Random choice from empty vector" when `items` is null or empty
 	public int choice(Vector<int> items) {
 		if (items == null || items.length == 0) { throw "Random choice from empty vector"; }
 		int idx = self.randint(0, items.length - 1);
 		return items.get(idx);
 	}
 
+	/// Shuffles a vector in place with the Fisher-Yates algorithm, so every
+	/// order is equally likely.
+	///
+	/// @param items the vector to reorder; null does nothing
 	public void shuffle(Vector<int> items) {
 		if (items == null) { return; }
 		for (int i = items.length - 1; i > 0; i--) {

@@ -1,18 +1,85 @@
-/* What a userspace filesystem is asked and how it answers.
- *
- * The kernel turns every operation on a mounted directory into a request.
- * Each one reaches the filesystem as a method call with the operation's
- * values and a reply object: an obligation to answer exactly once, now or
- * later. A reply that is dropped unanswered fails the operation with an I/O
- * error, so a caller never waits forever on a forgotten request.
- *
- * Nodes are numbers the filesystem chooses; the mounted directory itself is
- * `Userspace.root()`. A node stays known to the kernel from the answer that
- * named it until `forget` gives it back. */
+//! What a userspace file system is asked and how it answers: errors, node
+//! attributes, directory listings and the reply objects.
+//!
+//! The kernel turns every operation on a mounted directory into a request. A
+//! request reaches the file system as a method call that carries the
+//! operation's values and a reply object, which must be answered exactly once,
+//! then or later. Each reply class offers the answers its operation allows,
+//! plus `fail`. Only the first answer counts; later ones are ignored. A reply
+//! dropped unanswered fails its operation with `EIO` when the last reference
+//! to its `UserspaceAnswer` goes, so a caller never waits forever on a
+//! forgotten request.
+//!
+//! Nodes are numbers the file system chooses; the mounted directory itself is
+//! `Userspace.root()`, node 1. A node stays known to the kernel from the answer
+//! that named it until `IUserspaceFileSystem.forget` gives it back.
+//!
+//! These types do no I/O. Answers go to an `IUserspaceChannel`, which the
+//! mount implements; a test can implement one and call a file system's methods
+//! directly, as the example does. Nothing here is synchronized, so answer
+//! replies on the thread that calls `UserspaceMount.step`.
+//!
+//! @example Answering once, and a reply that is never answered
+//! ```btrc
+//! import Library.Core.Bytes;
+//! import Library.Core.Collections.Vector;
+//! import Library.System.FUSE.UserspaceRequest;
+//!
+//! /* Writes each answer down instead of sending it to the kernel. */
+//! class Recorded implements IUserspaceChannel {
+//! 	public Vector<string> answers = [];
+//!
+//! 	public void fail(long unique, int native) { self.answers.push(f"{unique} fail {native}"); }
+//! 	public void done(long unique) { self.answers.push(f"{unique} done"); }
+//! 	public void entry(long unique, UserspaceEntry entry) { self.answers.push(f"{unique} entry {entry.node}"); }
+//! 	public void missing(long unique, long rememberMilliseconds) { self.answers.push(f"{unique} missing"); }
+//! 	public void attributes(long unique, UserspaceAttributes attributes, long rememberMilliseconds) { self.answers.push(f"{unique} attributes"); }
+//! 	public void opened(long unique, long handle, bool keepCache, int direct) { self.answers.push(f"{unique} opened {handle}"); }
+//! 	public void created(long unique, UserspaceEntry entry, long handle, int direct) { self.answers.push(f"{unique} created {entry.node}"); }
+//! 	public void data(long unique, Bytes data) { self.answers.push(f"{unique} data {data.length}"); }
+//! 	public void listing(long unique, Vector<UserspaceListed> names, int capacity, bool withEntries) { self.answers.push(f"{unique} listing {names.length}"); }
+//! 	public void written(long unique, long count) { self.answers.push(f"{unique} written {count}"); }
+//! 	public void statistics(long unique, UserspaceStatistics statistics) { self.answers.push(f"{unique} statistics"); }
+//! 	public void size(long unique, long size) { self.answers.push(f"{unique} size {size}"); }
+//! 	public void offset(long unique, long offset) { self.answers.push(f"{unique} offset {offset}"); }
+//! }
+//!
+//! /* A request the file system never answers. */
+//! void forget(Recorded channel, UserspaceCaller caller) { UserspaceDataReply unanswered = UserspaceDataReply(UserspaceAnswer(4L, caller, channel)); }
+//!
+//! int main() {
+//! 	Recorded channel = Recorded();
+//! 	UserspaceCaller caller = UserspaceCaller(501, 20, 0);
+//!
+//! 	UserspaceEntryReply lookup = UserspaceEntryReply(UserspaceAnswer(1L, caller, channel));
+//! 	lookup.found(UserspaceEntry(2L, UserspaceAttributes(USERSPACE_FILE, 0o644)));
+//! 	lookup.fail(UserspaceError.io());
+//!
+//! 	UserspaceDoneReply remove = UserspaceDoneReply(UserspaceAnswer(2L, caller, channel));
+//! 	remove.fail(UserspaceError.notFound());
+//!
+//! 	/* "." and ".." fill 64 of the 80 bytes offered; "a.txt" needs 32 more. */
+//! 	UserspaceListReply list = UserspaceListReply(UserspaceAnswer(3L, caller, channel), 80, false);
+//! 	bool fitted = list.add(UserspaceListed(".", 1L, USERSPACE_DIRECTORY, 1L)) && list.add(UserspaceListed("..", 1L, USERSPACE_DIRECTORY, 2L));
+//! 	if (!fitted || list.add(UserspaceListed("a.txt", 2L, USERSPACE_FILE, 3L))) { return 1; }
+//! 	list.done();
+//!
+//! 	forget(channel, caller);
+//! 	string expected = f"1 entry 2, 2 fail {UserspaceError.notFound().native()}, 3 listing 2, 4 fail {UserspaceError.io().native()}";
+//! 	if (channel.answers.join(", ") != expected) { return 1; }
+//! 	return 0;
+//! }
+//! ```
 
 import Library.Core.Bytes;
 import Library.Core.Text.Strings;
 import Library.Core.Collections.Vector;
+/// Why an operation failed, in the terms a file system decides on.
+///
+/// Each kind has a `UserspaceError` factory that sends its errno, and
+/// `UserspaceError.fromNative` maps an errno back to a kind.
+///
+/// @see UserspaceError
 enum UserspaceErrorKind {
 	USERSPACE_NOT_FOUND = 0,
 	USERSPACE_EXISTS = 1,
@@ -34,63 +101,162 @@ enum UserspaceErrorKind {
 	USERSPACE_IO = 17
 };
 
-/* Why an operation failed. The kind is for code that decides; the native
- * code is what the calling program sees, kept exact when it came from the
- * system. */
+/// An operation's failure: a kind for code to decide on, and the errno the
+/// calling program sees.
+///
+/// An error made by `fromNative` keeps the system's errno exactly, so a file
+/// system that forwards to a real one passes on the code it got, not the
+/// nearest kind's. `message` is the C library's text for the errno.
+///
+/// @example
+///     import Library.System.FUSE.UserspaceRequest;
+///
+///     UserspaceError missing = UserspaceError.notFound();
+///     if (missing.kind() != USERSPACE_NOT_FOUND || missing.message().isEmpty()) { return 1; }
+///     UserspaceError again = UserspaceError.fromNative(missing.native());
+///     if (again.kind() != USERSPACE_NOT_FOUND || again.native() != missing.native()) { return 1; }
+///     if (UserspaceError.fromNative(0).native() != UserspaceError.io().native()) { return 1; }
 class UserspaceError {
 	private UserspaceErrorKind _kind;
 	private int _native;
 
+	/// Pairs a kind with the errno to send.
+	///
+	/// @param kind what code that inspects the error sees
+	/// @param native the errno the calling program sees, such as `ENOENT`; it is
+	/// sent as given and must be positive, since 0 reports no failure
 	public UserspaceError(UserspaceErrorKind kind, int native) {
 		self._kind = kind;
 		self._native = native;
 	}
 
+	/// The kind of failure.
+	///
+	/// @returns the kind; `USERSPACE_IO` for an errno `fromNative` does not map
 	public UserspaceErrorKind kind() { return self._kind; }
 
+	/// The errno the calling program sees.
+	///
+	/// @returns the errno; positive for every error the factories and
+	/// `fromNative` make
 	public int native() { return self._native; }
 
+	/// The C library's description of the errno, from `strerror`.
+	///
+	/// @returns text such as "No such file or directory", in the platform's
+	/// wording
 	public string message() { return Strings.copy(strerror(self._native)); }
 
+	/// The error for a name that does not exist: `ENOENT`.
+	///
+	/// @returns a `USERSPACE_NOT_FOUND` error
 	class UserspaceError notFound() { return UserspaceError(USERSPACE_NOT_FOUND, ENOENT); }
 
+	/// The error for a name that already exists: `EEXIST`.
+	///
+	/// @returns a `USERSPACE_EXISTS` error
 	class UserspaceError exists() { return UserspaceError(USERSPACE_EXISTS, EEXIST); }
 
+	/// The error for a caller whose permissions do not allow the operation:
+	/// `EACCES`.
+	///
+	/// @returns a `USERSPACE_ACCESS_DENIED` error
 	class UserspaceError accessDenied() { return UserspaceError(USERSPACE_ACCESS_DENIED, EACCES); }
 
+	/// The error for an operation the node does not allow to anyone, such as a
+	/// hard link to a directory: `EPERM`.
+	///
+	/// @returns a `USERSPACE_NOT_PERMITTED` error
 	class UserspaceError notPermitted() { return UserspaceError(USERSPACE_NOT_PERMITTED, EPERM); }
 
+	/// The error for a parent or path step that is not a directory: `ENOTDIR`.
+	///
+	/// @returns a `USERSPACE_NOT_DIRECTORY` error
 	class UserspaceError notDirectory() { return UserspaceError(USERSPACE_NOT_DIRECTORY, ENOTDIR); }
 
+	/// The error for a file operation on a directory: `EISDIR`.
+	///
+	/// @returns a `USERSPACE_IS_DIRECTORY` error
 	class UserspaceError isDirectory() { return UserspaceError(USERSPACE_IS_DIRECTORY, EISDIR); }
 
+	/// The error for removing or replacing a directory that still has names in
+	/// it: `ENOTEMPTY`.
+	///
+	/// @returns a `USERSPACE_NOT_EMPTY` error
 	class UserspaceError notEmpty() { return UserspaceError(USERSPACE_NOT_EMPTY, ENOTEMPTY); }
 
+	/// The error for a request or argument that makes no sense: `EINVAL`.
+	///
+	/// @returns a `USERSPACE_INVALID` error
 	class UserspaceError invalid() { return UserspaceError(USERSPACE_INVALID, EINVAL); }
 
+	/// The error for a file system with no room left: `ENOSPC`.
+	///
+	/// @returns a `USERSPACE_NO_SPACE` error
 	class UserspaceError noSpace() { return UserspaceError(USERSPACE_NO_SPACE, ENOSPC); }
 
+	/// The error for a name longer than the file system allows: `ENAMETOOLONG`.
+	///
+	/// @returns a `USERSPACE_NAME_TOO_LONG` error
 	class UserspaceError nameTooLong() { return UserspaceError(USERSPACE_NAME_TOO_LONG, ENAMETOOLONG); }
 
+	/// The error for a rename or link that would cross file systems: `EXDEV`.
+	///
+	/// @returns a `USERSPACE_OTHER_DEVICE` error
 	class UserspaceError otherDevice() { return UserspaceError(USERSPACE_OTHER_DEVICE, EXDEV); }
 
+	/// The error for an extended attribute the node does not have: `ENODATA`.
+	///
+	/// @returns a `USERSPACE_NO_ATTRIBUTE` error
 	class UserspaceError noAttribute() { return UserspaceError(USERSPACE_NO_ATTRIBUTE, ENODATA); }
 
+	/// The error for an answer larger than the room the caller gave, such as an
+	/// attribute value: `ERANGE`.
+	///
+	/// @returns a `USERSPACE_TOO_SMALL` error
 	class UserspaceError tooSmall() { return UserspaceError(USERSPACE_TOO_SMALL, ERANGE); }
 
+	/// The error for a node that is in use: `EBUSY`.
+	///
+	/// @returns a `USERSPACE_BUSY` error
 	class UserspaceError busy() { return UserspaceError(USERSPACE_BUSY, EBUSY); }
 
-	/* The contents exist but cannot be reached now. */
+	/// The error for contents that exist but cannot be reached now:
+	/// `EHOSTUNREACH`.
+	///
+	/// @returns a `USERSPACE_UNAVAILABLE` error
 	class UserspaceError unavailable() { return UserspaceError(USERSPACE_UNAVAILABLE, EHOSTUNREACH); }
 
-	/* The filesystem does not do this; the kernel stops asking. */
+	/// The error for an operation the file system does not do: `ENOSYS`.
+	///
+	/// The kernel then stops sending that kind of request.
+	///
+	/// @returns a `USERSPACE_UNSUPPORTED` error
 	class UserspaceError unsupported() { return UserspaceError(USERSPACE_UNSUPPORTED, ENOSYS); }
 
+	/// The error for a node the file system no longer knows: `ESTALE`.
+	///
+	/// @returns a `USERSPACE_STALE` error
+	/// @platform windows unsupported Does not build: the Windows hosted ABI has no
+	/// `ESTALE`.
 	class UserspaceError stale() { return UserspaceError(USERSPACE_STALE, ESTALE); }
 
+	/// The error for a failure no other kind describes: `EIO`.
+	///
+	/// @returns a `USERSPACE_IO` error
 	class UserspaceError io() { return UserspaceError(USERSPACE_IO, EIO); }
 
-	/* The error a system call left in errno. */
+	/// The error for an errno a system call left, with the errno kept exactly.
+	///
+	/// `EDQUOT` counts as `USERSPACE_NO_SPACE`, `ENOTSUP` as
+	/// `USERSPACE_UNSUPPORTED`, and `ENETDOWN`, `ENETUNREACH` and `ENOTCONN` as
+	/// `USERSPACE_UNAVAILABLE`, besides the errno of each factory.
+	///
+	/// @param native the errno, such as `errno` after a failed call
+	/// @returns an error of the matching kind; an errno with no kind is
+	/// `USERSPACE_IO` with the errno kept, and 0 or a negative value becomes `EIO`
+	/// @platform windows unsupported Does not build: the Windows hosted ABI has no
+	/// `EDQUOT` or `ESTALE`.
 	class UserspaceError fromNative(int native) {
 		UserspaceErrorKind kind = USERSPACE_IO;
 		if (native == ENOENT) { kind = USERSPACE_NOT_FOUND; }
@@ -114,7 +280,10 @@ class UserspaceError {
 	}
 }
 
-/* The values are the ones directory listings carry. */
+/// What kind of node a name refers to.
+///
+/// The values are the ones directory listings carry (`d_type`); shifted left
+/// by 12 they are the file-type bits of a mode.
 enum UserspaceNodeKind {
 	USERSPACE_PIPE = 1,
 	USERSPACE_CHARACTER_DEVICE = 2,
@@ -125,13 +294,26 @@ enum UserspaceNodeKind {
 	USERSPACE_SOCKET = 12
 };
 
-/* Who asked: the user, group and process of the calling program. The process
- * is 0 when it runs where this one cannot see it. */
+/// The program that made a request: its user, group and process.
+///
+/// Every reply's `caller()` returns one. A file system that makes nodes can
+/// give them the caller's user and group, as `UserspaceMemory` does.
+///
+/// @example
+///     import Library.System.FUSE.UserspaceRequest;
+///
+///     UserspaceCaller caller = UserspaceCaller(501, 20, 0);
+///     if (caller.user != 501 || caller.group != 20 || caller.process != 0) { return 1; }
 class UserspaceCaller {
+	/// The user id of the calling process.
 	public int user;
+	/// The group id of the calling process.
 	public int group;
+	/// The id of the calling process, or 0 when it runs where this process cannot
+	/// see it, such as in another PID namespace.
 	public int process;
 
+	/// Records who asked. The mount makes one per request; a test makes its own.
 	public UserspaceCaller(int user, int group, int process) {
 		self.user = user;
 		self.group = group;
@@ -139,48 +321,108 @@ class UserspaceCaller {
 	}
 }
 
-/* What `stat` reports about a node. */
+/// What `stat` reports about a node, as a file system answers it.
+///
+/// The constructor sets `kind` and `permissions`. Every other field starts at
+/// 0, except `links` at 1 and `blockSize` at 4096. Times are seconds since the
+/// Unix epoch, each with a nanoseconds part.
+///
+/// @example
+///     import Library.System.FUSE.UserspaceRequest;
+///
+///     UserspaceAttributes attributes = UserspaceAttributes(USERSPACE_FILE, 0o644);
+///     attributes.number = 2L;
+///     attributes.size = 5L;
+///     attributes.blocks = 1L;
+///     if (attributes.isDirectory() || attributes.links != 1 || attributes.blockSize != 4096) { return 1; }
 class UserspaceAttributes {
+	/// The inode number `stat` shows, often the node itself.
 	public long number = 0L;
+	/// The node's kind, sent as the file-type bits of the mode.
 	public UserspaceNodeKind kind = USERSPACE_FILE;
+	/// The permission bits, such as `0o644`; bits above `0o7777` are dropped.
 	public int permissions = 0;
+	/// How many names the node has.
 	public int links = 1;
+	/// The owner's user id.
 	public int user = 0;
+	/// The owner's group id.
 	public int group = 0;
+	/// The size in bytes.
 	public long size = 0L;
+	/// How many 512-byte blocks the node takes up.
 	public long blocks = 0L;
+	/// The preferred size for I/O, in bytes (`st_blksize`).
 	public int blockSize = 4096;
+	/// The device number of a character or block device node (`st_rdev`); only
+	/// its low 32 bits are sent.
 	public long device = 0L;
+	/// When the contents were last read, in seconds.
 	public long accessed = 0L;
+	/// The nanoseconds part of `accessed`.
 	public long accessedNanoseconds = 0L;
+	/// When the contents were last changed, in seconds.
 	public long modified = 0L;
+	/// The nanoseconds part of `modified`.
 	public long modifiedNanoseconds = 0L;
+	/// When the node's attributes were last changed (`ctime`), in seconds.
 	public long changed = 0L;
+	/// The nanoseconds part of `changed`.
 	public long changedNanoseconds = 0L;
 
+	/// Starts the attributes of a node, with every other field at its default.
+	///
+	/// @param permissions the permission bits, such as `0o755`
 	public UserspaceAttributes(UserspaceNodeKind kind, int permissions) {
 		self.kind = kind;
 		self.permissions = permissions;
 	}
 
+	/// Whether the node is a directory.
+	///
+	/// @returns true when `kind` is `USERSPACE_DIRECTORY`
 	public bool isDirectory() { return self.kind == USERSPACE_DIRECTORY; }
 }
 
-/* A name's node and attributes, and for how long the kernel may remember
- * each without asking again. A filesystem that changes only through its own
- * mount can let both live long and say when they change. */
+/// A name's answer: its node and attributes, and how long the kernel may
+/// remember each without asking again.
+///
+/// Both times start at 0, so the kernel asks again on every use. A file
+/// system whose contents change only through its own mount can let both live
+/// long; one that also changes behind the kernel's back can say so with
+/// `UserspaceMount.forgetName` and `UserspaceMount.forgetContents`. Each
+/// entry answered counts as one lookup of its node, which the kernel later
+/// gives back through `forget`.
+///
+/// @example
+///     import Library.System.FUSE.UserspaceRequest;
+///
+///     UserspaceEntry entry = UserspaceEntry(2L, UserspaceAttributes(USERSPACE_DIRECTORY, 0o755)).remembered(60000L, 1000L);
+///     if (entry.node != 2L || entry.nameMilliseconds != 60000L || !entry.attributes.isDirectory()) { return 1; }
 class UserspaceEntry {
+	/// The node the name refers to. It must not be 0, which the kernel reads as
+	/// "no such name".
 	public long node;
+	/// The node's attributes.
 	public UserspaceAttributes attributes;
+	/// A number that changes when a node number is reused for a different node.
 	public long generation = 0L;
+	/// How long the kernel may remember that the name leads to this node.
 	public long nameMilliseconds = 0L;
+	/// How long the kernel may remember the attributes.
 	public long attributesMilliseconds = 0L;
 
+	/// Pairs a node with its attributes, to be remembered for no time at all.
 	public UserspaceEntry(long node, UserspaceAttributes attributes) {
 		self.node = node;
 		self.attributes = attributes;
 	}
 
+	/// Sets how long the kernel may remember the name and the attributes.
+	///
+	/// @param nameMilliseconds how long the name may be remembered
+	/// @param attributesMilliseconds how long the attributes may be remembered
+	/// @returns this entry, so the call can end an expression
 	public UserspaceEntry remembered(long nameMilliseconds, long attributesMilliseconds) {
 		self.nameMilliseconds = nameMilliseconds;
 		self.attributesMilliseconds = attributesMilliseconds;
@@ -188,26 +430,65 @@ class UserspaceEntry {
 	}
 }
 
-/* Room and counts, as `statfs` reports them. */
+/// Room and counts of a file system, as `statfs` reports them.
+///
+/// Counts start at 0, `blockSize` at 4096 and `longestName` at 255.
+///
+/// @example
+///     import Library.System.FUSE.UserspaceRequest;
+///
+///     UserspaceStatistics statistics = UserspaceStatistics();
+///     statistics.blocks = 1024L;
+///     statistics.blocksFree = 512L;
+///     statistics.blocksAvailable = 512L;
+///     if (statistics.blockSize != 4096L || statistics.longestName != 255L) { return 1; }
 class UserspaceStatistics {
+	/// The size of a block in bytes, also sent as the fragment size.
 	public long blockSize = 4096L;
+	/// The file system's size, in blocks.
 	public long blocks = 0L;
+	/// Free blocks, counting those kept for root.
 	public long blocksFree = 0L;
+	/// Free blocks an unprivileged user may use.
 	public long blocksAvailable = 0L;
+	/// How many nodes the file system has room for.
 	public long nodes = 0L;
+	/// How many more nodes it can hold.
 	public long nodesFree = 0L;
+	/// The longest name allowed, in bytes.
 	public long longestName = 255L;
 }
 
-/* One name in a directory listing. `next` is what the kernel passes back to
- * continue the listing after this name; it must not be 0. */
+/// One name in a directory listing.
+///
+/// `next` is the offset the kernel passes back to continue the listing after
+/// this name, so it must not be 0, which means "from the start". In a listing
+/// that carries entries (`UserspaceListReply.wantsEntries`), `entry` holds the
+/// name's entry; a name left without one is listed by name only.
+///
+/// @example
+///     import Library.System.FUSE.UserspaceRequest;
+///
+///     UserspaceListed listed = UserspaceListed("notes.txt", 3L, USERSPACE_FILE, 4L);
+///     if (listed.entry != null || listed.next != 4L) { return 1; }
+///     listed.entry = UserspaceEntry(3L, UserspaceAttributes(USERSPACE_FILE, 0o644));
 class UserspaceListed {
+	/// The name.
 	public string name;
+	/// The inode number the listing shows for the name, usually its node.
 	public long node;
+	/// The node's kind.
 	public UserspaceNodeKind kind;
+	/// The offset that continues the listing after this name; never 0.
 	public long next;
+	/// The name's entry, in a listing that carries entries; null otherwise. A name
+	/// listed with an entry counts as one lookup of its node.
 	public UserspaceEntry? entry = null;
 
+	/// Describes one name, without an entry.
+	///
+	/// @param node the inode number to show, usually the node
+	/// @param next the offset that continues after this name; not 0
 	public UserspaceListed(string name, long node, UserspaceNodeKind kind, long next) {
 		self.name = name;
 		self.node = node;
@@ -216,45 +497,102 @@ class UserspaceListed {
 	}
 }
 
-/* Where answers go. The mount implements it; filesystems use replies. */
+/// Where a request's answers go: the mount implements it, and file systems
+/// answer through replies instead.
+///
+/// Each method sends one answer for the request whose id is `unique`, the
+/// `UserspaceAnswer.unique` of its reply. A test can implement the interface
+/// to record answers and drive a file system without a mount, as the module's
+/// example does.
 interface IUserspaceChannel {
+	/// Fails the request with an errno.
+	///
+	/// @param native the errno, positive
 	void fail(long unique, int native);
+	/// Answers success with no data.
 	void done(long unique);
+	/// Answers with a name's entry.
 	void entry(long unique, UserspaceEntry entry);
+	/// Answers that the name does not exist, and that the kernel may remember so.
+	///
+	/// @param rememberMilliseconds how long, above 0
 	void missing(long unique, long rememberMilliseconds);
+	/// Answers with a node's attributes.
+	///
+	/// @param rememberMilliseconds how long the kernel may keep them
 	void attributes(long unique, UserspaceAttributes attributes, long rememberMilliseconds);
+	/// Answers an open with the file system's handle for it.
+	///
+	/// @param keepCache whether the kernel keeps the cached contents from earlier
+	/// opens
+	/// @param direct a descriptor to hand to the kernel, or -1 to serve the file
+	/// in the file system
 	void opened(long unique, long handle, bool keepCache, int direct);
+	/// Answers a create with the new name's entry and the open file's handle.
+	///
+	/// @param direct a descriptor to hand to the kernel, or -1 to serve the file
+	/// in the file system
 	void created(long unique, UserspaceEntry entry, long handle, int direct);
+	/// Answers with bytes.
 	void data(long unique, Bytes data);
+	/// Answers a directory listing.
+	///
+	/// @param capacity the bytes the kernel offered; names that do not fit are
+	/// left out
+	/// @param withEntries whether the names carry entries
 	void listing(long unique, Vector<UserspaceListed> names, int capacity, bool withEntries);
+	/// Answers a write with how many bytes were written.
 	void written(long unique, long count);
+	/// Answers with the file system's room and counts.
 	void statistics(long unique, UserspaceStatistics statistics);
+	/// Answers with how large an attribute's value or the list of attribute names
+	/// is.
 	void size(long unique, long size);
+	/// Answers a seek with the offset found.
 	void offset(long unique, long offset);
 }
 
-/* One request's obligation to answer. Shared by every reply. */
+/// One request's obligation to be answered exactly once, shared by its
+/// replies.
+///
+/// `claim` lets the first answer through and refuses the rest. When the last
+/// reference goes and nothing has answered, the destructor fails the request
+/// with `EIO`. The mount makes one per request; a test makes its own with a
+/// channel of its choosing.
 class UserspaceAnswer {
+	/// The request's id, which every answer quotes.
 	public long unique;
+	/// Who made the request.
 	public UserspaceCaller caller;
+	/// Where the answer goes.
 	public IUserspaceChannel channel;
 	private bool _answered = false;
 
+	/// Starts an unanswered request.
+	///
+	/// @param unique the request's id, passed to every `channel` call
 	public UserspaceAnswer(long unique, UserspaceCaller caller, IUserspaceChannel channel) {
 		self.unique = unique;
 		self.caller = caller;
 		self.channel = channel;
 	}
 
-	/* True for the first answer only. */
+	/// Marks the request answered.
+	///
+	/// @returns true for the first call only; send an answer only when it returns
+	/// true
 	public bool claim() {
 		if (self._answered) { return false; }
 		self._answered = true;
 		return true;
 	}
 
+	/// Whether the request has been answered.
+	///
+	/// @returns true after the first `claim`
 	public bool answered() { return self._answered; }
 
+	/// Fails the request with `error`, unless it was already answered.
 	public void fail(UserspaceError error) {
 		if (self.claim()) { self.channel.fail(self.unique, error.native()); }
 	}
@@ -264,116 +602,204 @@ class UserspaceAnswer {
 	}
 }
 
-/* Answers an operation that returns nothing: remove, rename, close, flush. */
+/// Answers an operation that returns nothing, such as close, remove, rename or
+/// flush.
 class UserspaceDoneReply {
 	private UserspaceAnswer _answer;
 
+	/// Wraps the answer of the request it replies to.
 	public UserspaceDoneReply(UserspaceAnswer answer) { self._answer = answer; }
 
+	/// Who made the request.
+	///
+	/// @returns the calling program's user, group and process
 	public UserspaceCaller caller() { return self._answer.caller; }
 
+	/// Answers that the operation succeeded, unless the request was already
+	/// answered.
 	public void done() {
 		if (self._answer.claim()) { self._answer.channel.done(self._answer.unique); }
 	}
 
+	/// Fails the operation, unless the request was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }
 
-/* Answers an operation that names a node: lookup, make directory, link. */
+/// Answers an operation that names a node: lookup, make directory, symbolic
+/// link and link.
+///
+/// Every entry found counts as one lookup of its node, which the kernel gives
+/// back later through `forget`.
 class UserspaceEntryReply {
 	private UserspaceAnswer _answer;
 
+	/// Wraps the answer of the request it replies to.
 	public UserspaceEntryReply(UserspaceAnswer answer) { self._answer = answer; }
 
+	/// Who made the request.
+	///
+	/// @returns the calling program's user, group and process
 	public UserspaceCaller caller() { return self._answer.caller; }
 
+	/// Answers with the name's node and attributes, unless the request was already
+	/// answered.
 	public void found(UserspaceEntry entry) {
 		if (self._answer.claim()) { self._answer.channel.entry(self._answer.unique, entry); }
 	}
 
-	/* There is no such name. The kernel may remember that for a while. */
+	/// Answers that there is no such name, unless the request was already
+	/// answered.
+	///
+	/// @param rememberMilliseconds how long the kernel may remember that the name
+	/// is missing; 0, the default, answers `ENOENT` and lets it ask again next time
 	public void missing(long rememberMilliseconds = 0L) {
 		if (!self._answer.claim()) { return; }
 		if (rememberMilliseconds > 0L) { self._answer.channel.missing(self._answer.unique, rememberMilliseconds); }
 		else { self._answer.channel.fail(self._answer.unique, ENOENT); }
 	}
 
+	/// Fails the operation, unless the request was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }
 
+/// Answers an operation that reports a node's attributes: reading them, or
+/// changing them.
 class UserspaceAttributesReply {
 	private UserspaceAnswer _answer;
 
+	/// Wraps the answer of the request it replies to.
 	public UserspaceAttributesReply(UserspaceAnswer answer) { self._answer = answer; }
 
+	/// Who made the request.
+	///
+	/// @returns the calling program's user, group and process
 	public UserspaceCaller caller() { return self._answer.caller; }
 
+	/// Answers with the node's attributes, unless the request was already
+	/// answered.
+	///
+	/// @param rememberMilliseconds how long the kernel may keep them without
+	/// asking again; 0 by default
 	public void attributes(UserspaceAttributes attributes, long rememberMilliseconds = 0L) {
 		if (self._answer.claim()) { self._answer.channel.attributes(self._answer.unique, attributes, rememberMilliseconds); }
 	}
 
+	/// Fails the operation, unless the request was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }
 
-/* Answers an open. `handle` comes back with every operation on the open
- * file. */
+/// Answers an open of a file or a directory.
+///
+/// The handle answered comes back with every later operation on the open
+/// file, until its close.
 class UserspaceOpenReply {
 	private UserspaceAnswer _answer;
 
+	/// Wraps the answer of the request it replies to.
 	public UserspaceOpenReply(UserspaceAnswer answer) { self._answer = answer; }
 
+	/// Who made the request.
+	///
+	/// @returns the calling program's user, group and process
 	public UserspaceCaller caller() { return self._answer.caller; }
 
+	/// Answers with the file system's handle for the open file, unless the
+	/// request was already answered.
+	///
+	/// @param handle any number the file system chooses; later calls on the open
+	/// file pass it back
+	/// @param keepCache whether the kernel keeps the file's cached contents from
+	/// earlier opens instead of dropping them
 	public void opened(long handle, bool keepCache = false) {
 		if (self._answer.claim()) { self._answer.channel.opened(self._answer.unique, handle, keepCache, -1); }
 	}
 
-	/* Hand the open file to the kernel: `descriptor` is the real file, and
-	 * reads, writes and mappings then go straight to it without reaching the
-	 * filesystem. `handle` must be unlike that of any other open file. Where
-	 * the kernel does not take files directly the open is answered as usual,
-	 * so the filesystem still has to be able to read and write it. */
+	/// Answers with a real file that the kernel reads and writes directly, unless
+	/// the request was already answered.
+	///
+	/// Reads, writes and memory mappings of the open file then go straight to
+	/// `descriptor` without reaching the file system. The kernel takes the file
+	/// only when the mount asked for `UserspaceOptions.passthrough` and the kernel
+	/// agreed (`UserspaceMount.passthrough`), and only when the kernel accepts
+	/// the descriptor. Otherwise the open is answered as `opened` answers it, and
+	/// so is the open of a directory or of a node with an open the file system
+	/// serves itself; so the file system must still be able to read and write
+	/// the file. All passed-through opens of one node share the
+	/// descriptor of the first. `descriptor` stays the file system's to close,
+	/// normally when the open file's close arrives.
+	///
+	/// @param handle the open file's handle, unlike that of any other open file
+	/// @param descriptor an open descriptor of the real file
 	public void passthrough(long handle, int descriptor) {
 		if (self._answer.claim()) { self._answer.channel.opened(self._answer.unique, handle, false, descriptor); }
 	}
 
+	/// Fails the open, unless the request was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }
 
-/* Answers a create: the new name and its open file together. A `direct`
- * descriptor hands the file to the kernel, as `UserspaceOpenReply.passthrough`
- * does. */
+/// Answers a create: the new name's entry and its open file together.
+///
+/// The entry counts as one lookup of the new node, as a found entry does.
 class UserspaceCreateReply {
 	private UserspaceAnswer _answer;
 
+	/// Wraps the answer of the request it replies to.
 	public UserspaceCreateReply(UserspaceAnswer answer) { self._answer = answer; }
 
+	/// Who made the request.
+	///
+	/// @returns the calling program's user, group and process
 	public UserspaceCaller caller() { return self._answer.caller; }
 
+	/// Answers with the new name's entry and the open file's handle, unless the
+	/// request was already answered.
+	///
+	/// @param handle the open file's handle, as `UserspaceOpenReply.opened` takes
+	/// it
+	/// @param direct a descriptor of the real file to hand to the kernel, with the
+	/// same conditions as `UserspaceOpenReply.passthrough`, or -1, the default, to
+	/// serve the file in the file system
 	public void created(UserspaceEntry entry, long handle, int direct = -1) {
 		if (self._answer.claim()) { self._answer.channel.created(self._answer.unique, entry, handle, direct); }
 	}
 
+	/// Fails the create, unless the request was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }
 
-/* Answers with bytes: a read, a link's target, an attribute's value. */
+/// Answers with bytes: a read, a symbolic link's target, an attribute's value
+/// or a list of attribute names.
 class UserspaceDataReply {
 	private UserspaceAnswer _answer;
 
+	/// Wraps the answer of the request it replies to.
 	public UserspaceDataReply(UserspaceAnswer answer) { self._answer = answer; }
 
+	/// Who made the request.
+	///
+	/// @returns the calling program's user, group and process
 	public UserspaceCaller caller() { return self._answer.caller; }
 
+	/// Answers with `data`, unless the request was already answered.
+	///
+	/// @param data the bytes; for a read, at most the size asked for, and fewer
+	/// when the file ends sooner
 	public void data(Bytes data) {
 		if (self._answer.claim()) { self._answer.channel.data(self._answer.unique, data); }
 	}
 
+	/// Fails the operation, unless the request was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }
 
-/* Answers a directory listing. Add names in order until `add` says the
- * answer is full, then `done`. */
+/// Answers a directory listing, one batch of names at a time.
+///
+/// Add names in order until `add` returns false, then call `done`. The kernel
+/// asks again from the `next` of the last name it took, and a batch with no
+/// names ends the listing. A batch holds as many bytes as the kernel offered:
+/// each name takes 24 bytes plus its length, or 152 plus its length when names
+/// carry entries, rounded up to a multiple of 8.
 class UserspaceListReply {
 	private UserspaceAnswer _answer;
 	private Vector<UserspaceListed> _names = [];
@@ -381,19 +807,35 @@ class UserspaceListReply {
 	private int _used = 0;
 	private bool _withEntries;
 
+	/// Starts an empty batch.
+	///
+	/// @param capacity the bytes the kernel offered for the batch
+	/// @param withEntries whether each name should carry its entry
 	public UserspaceListReply(UserspaceAnswer answer, int capacity, bool withEntries) {
 		self._answer = answer;
 		self._capacity = capacity;
 		self._withEntries = withEntries;
 	}
 
+	/// Who made the request.
+	///
+	/// @returns the calling program's user, group and process
 	public UserspaceCaller caller() { return self._answer.caller; }
 
-	/* Whether each name should carry its entry, saving the kernel a lookup
-	 * per name. A name listed with an entry counts as one lookup of it. */
+	/// Whether each name should carry its entry, which saves the kernel a lookup
+	/// per name.
+	///
+	/// A name listed with an entry counts as one lookup of its node. When `add`
+	/// refuses such a name, give that lookup back, as `UserspaceMemory` does by
+	/// calling its own `forget`.
+	///
+	/// @returns true when the kernel asked for entries (`readdirplus`)
 	public bool wantsEntries() { return self._withEntries; }
 
-	/* False when the name did not fit; list it first in the next answer. */
+	/// Adds a name to the batch if it fits.
+	///
+	/// @returns false when the name did not fit; it is not in the batch, and the
+	/// next request starts from it
 	public bool add(UserspaceListed listed) {
 		int needed = ((self._withEntries ? 152 : 24) + listed.name.length + 7) & ~7;
 		if (self._used + needed > self._capacity) { return false; }
@@ -402,62 +844,89 @@ class UserspaceListReply {
 		return true;
 	}
 
+	/// Sends the batch, unless the request was already answered. A batch with no
+	/// names tells the kernel the listing has ended.
 	public void done() {
 		if (self._answer.claim()) { self._answer.channel.listing(self._answer.unique, self._names, self._capacity, self._withEntries); }
 	}
 
+	/// Fails the listing, unless the request was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }
 
+/// Answers a write.
 class UserspaceWriteReply {
 	private UserspaceAnswer _answer;
 
+	/// Wraps the answer of the request it replies to.
 	public UserspaceWriteReply(UserspaceAnswer answer) { self._answer = answer; }
 
+	/// Who made the request.
+	///
+	/// @returns the calling program's user, group and process
 	public UserspaceCaller caller() { return self._answer.caller; }
 
+	/// Answers with how many bytes were written, unless the request was already
+	/// answered.
+	///
+	/// @param count the bytes written; fewer than were given is a short write the
+	/// calling program sees
 	public void written(long count) {
 		if (self._answer.claim()) { self._answer.channel.written(self._answer.unique, count); }
 	}
 
+	/// Fails the write, unless the request was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }
 
+/// Answers a request for the file system's room and counts (`statfs`).
 class UserspaceStatisticsReply {
 	private UserspaceAnswer _answer;
 
+	/// Wraps the answer of the request it replies to.
 	public UserspaceStatisticsReply(UserspaceAnswer answer) { self._answer = answer; }
 
+	/// Answers with `statistics`, unless the request was already answered.
 	public void statistics(UserspaceStatistics statistics) {
 		if (self._answer.claim()) { self._answer.channel.statistics(self._answer.unique, statistics); }
 	}
 
+	/// Fails the request, unless it was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }
 
-/* Answers with a size: how large an attribute's value or a list of names is,
- * for a caller that asked without room. */
+/// Answers with a size: how large an attribute's value or a list of attribute
+/// names is, for a caller that asked with no room.
+///
+/// It shares its `UserspaceAnswer` with the `UserspaceDataReply` of the same
+/// request, so whichever answers first is the answer.
 class UserspaceSizeReply {
 	private UserspaceAnswer _answer;
 
+	/// Wraps the answer of the request it replies to.
 	public UserspaceSizeReply(UserspaceAnswer answer) { self._answer = answer; }
 
+	/// Answers with the size in bytes, unless the request was already answered.
 	public void size(long size) {
 		if (self._answer.claim()) { self._answer.channel.size(self._answer.unique, size); }
 	}
 
+	/// Fails the request, unless it was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }
 
-/* Answers a seek for the next data or hole. */
+/// Answers a seek for the next data or the next hole in a file.
 class UserspaceOffsetReply {
 	private UserspaceAnswer _answer;
 
+	/// Wraps the answer of the request it replies to.
 	public UserspaceOffsetReply(UserspaceAnswer answer) { self._answer = answer; }
 
+	/// Answers with the offset found, unless the request was already answered.
 	public void offset(long offset) {
 		if (self._answer.claim()) { self._answer.channel.offset(self._answer.unique, offset); }
 	}
 
+	/// Fails the seek, unless the request was already answered.
 	public void fail(UserspaceError error) { self._answer.fail(error); }
 }

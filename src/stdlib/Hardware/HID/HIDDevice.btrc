@@ -1,39 +1,89 @@
-/* What a HID device is to its host: a report descriptor, reports the host
- * asks for, reports the host sends, and a stream of input reports. Nothing
- * here does I/O, so it is the same on every target.
- *
- * A report is passed as it travels: when the descriptor numbers its reports
- * (it has a Report ID item), every report starts with its ID byte. */
+//! What a HID device is to its host: a report descriptor, reports the host
+//! asks for, reports the host sends, and a stream of input reports.
+//!
+//! A report is passed as it travels: when the descriptor numbers its reports
+//! (it has a Report ID item), every report starts with its ID byte. Nothing
+//! here does I/O, so it is the same on every target.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Hardware.HID.HIDDevice;
+//!
+//!     Bytes? numbered = Bytes.fromHex("05010905a1018501750895018100c0");
+//!     Bytes? plain = Bytes.fromHex("05010905a101750895018100c0");
+//!     if (numbered == null || plain == null) { return 1; }
+//!     if (!HIDReportDescriptor.numbered(numbered) || HIDReportDescriptor.numbered(plain)) { return 1; }
+//!     Bytes report = Bytes();
+//!     report.append(1);
+//!     report.append(0x7F);
+//!     if (HIDReportDescriptor.idOf(report, true) != 1 || HIDReportDescriptor.idOf(report, false) != 0) { return 1; }
 
 import Library.Core.Bytes;
 
+/// The three kinds of HID report, numbered as the HID specification and the
+/// Bluetooth HID protocol number them.
 enum HIDReportKind {
+	/// A report the device sends: key, button or axis state.
 	HID_REPORT_INPUT = 1,
+	/// A report the host sends to the device, such as keyboard LEDs.
 	HID_REPORT_OUTPUT = 2,
+	/// A configuration report the host reads or writes on request.
 	HID_REPORT_FEATURE = 3
 };
 
+/// The contract a human interface device implements, whatever bus carries it.
+///
+/// A bus calls these methods from its own loop, so an implementation should
+/// answer at once instead of blocking. The methods that return a report
+/// append it to the `Bytes` they are given.
+///
+/// @see HIDReportDescriptor
 interface IHIDDevice {
-	/* The report descriptor: what the device's reports mean. */
+	/// The report descriptor: what the device's reports mean.
+	///
+	/// @returns the descriptor bytes, the same on every call
 	Bytes reportDescriptor();
 
-	/* The host asks for the report `id` of a HIDReportKind (`id` is 0 when
-	 * reports are not numbered). Append it to `report` and return true;
-	 * false refuses the request. */
+	/// Answers the host's request for one report.
+	///
+	/// @param kind a `HIDReportKind`
+	/// @param id the report ID, or 0 when the descriptor does not number
+	/// reports
+	/// @param report the buffer to append the report to, ID byte first when
+	/// reports are numbered
+	/// @returns true after appending the report; false refuses the request
 	bool getReport(int kind, int id, Bytes report);
 
-	/* The host sends an output or feature report. False refuses it, where
-	 * the bus can still say so. */
+	/// Takes an output or feature report the host sent.
+	///
+	/// @param kind `HID_REPORT_OUTPUT` or `HID_REPORT_FEATURE`
+	/// @param id the report ID, or 0 when the descriptor does not number
+	/// reports
+	/// @param report the report as it travelled, ID byte included
+	/// @returns false to refuse the report, where the bus can still tell the
+	/// host so
 	bool setReport(int kind, int id, Bytes report);
 
-	/* Append the next input report to `report`. False when none is due. */
+	/// Hands over the next input report, if one is due.
+	///
+	/// @param report the buffer to append the report to, ID byte first when
+	/// reports are numbered
+	/// @returns false when no report is due
 	bool nextInput(Bytes report);
 }
 
+/// Reads the facts about a report descriptor that a bus needs to frame
+/// reports.
 class HIDReportDescriptor {
-	/* Whether a report descriptor numbers its reports. Walks the items: a
-	 * short item's first byte holds its size, type and tag, and Report ID is
-	 * the global item with tag 8. */
+	/// Whether a report descriptor numbers its reports.
+	///
+	/// Walks the items: a short item's first byte holds its size, type and
+	/// tag, and Report ID is the global item with tag 8. Long items (prefix
+	/// 0xFE) are skipped. A descriptor that ends inside an item is read up to
+	/// that point.
+	///
+	/// @param descriptor the descriptor bytes
+	/// @returns true when the descriptor holds a Report ID item
 	class bool numbered(Bytes descriptor) {
 		int index = 0;
 		while (index < descriptor.length) {
@@ -50,7 +100,12 @@ class HIDReportDescriptor {
 		return false;
 	}
 
-	/* The ID a report travels under: its first byte when reports are
-	 * numbered, otherwise 0. */
+	/// The ID a report travels under.
+	///
+	/// @param report the report as it travels
+	/// @param numbered whether the descriptor numbers its reports, as
+	/// `numbered` tells
+	/// @returns the report's first byte when reports are numbered and the
+	/// report is not empty, otherwise 0
 	class int idOf(Bytes report, bool numbered) { return numbered && report.length > 0 ? report.get(0) : 0; }
 }

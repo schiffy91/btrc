@@ -1,22 +1,137 @@
-/* Public TLS client stream entry point. */
+//! The TLS client: a verified TLS 1.3 or 1.2 session over a connected byte
+//! stream.
+//!
+//! The session is written in btrc over `Library.Crypto`; no TLS library is
+//! linked. It offers TLS 1.3 (AES-128-GCM, AES-256-GCM or
+//! ChaCha20-Poly1305, with an X25519 key share and P-256 or P-384 on a
+//! retry) and TLS 1.2 (ECDHE with AES-GCM or ChaCha20-Poly1305 only) in one
+//! ClientHello, with ALPN `http/1.1`. There is no session resumption and no
+//! early data. One session should be used by one thread at a time.
+//!
+//! @platform macos unsupported The client reads its trust anchors and parses
+//! IPv6 names through Linux-only native bindings (`Linux/TrustFiles.h`,
+//! `Linux/PeerIdentity.h`), so a program that calls
+//! `TLSClientStream.connect` does not link. `Library.Net.HTTP.HTTPClient`
+//! uses the system's TLS for HTTPS there.
+//! @platform ios unsupported The client reads its trust anchors and parses
+//! IPv6 names through Linux-only native bindings (`Linux/TrustFiles.h`,
+//! `Linux/PeerIdentity.h`), so a program that calls
+//! `TLSClientStream.connect` does not link. `Library.Net.HTTP.HTTPClient`
+//! uses the system's TLS for HTTPS there.
+//! @platform android unsupported The client reads its trust anchors and
+//! parses IPv6 names through Linux-only native bindings
+//! (`Linux/TrustFiles.h`, `Linux/PeerIdentity.h`), so a program that calls
+//! `TLSClientStream.connect` does not link. `Library.Net.HTTP.HTTPClient`
+//! uses the platform's JSSE for HTTPS there.
+//! @platform windows unsupported The client reads its trust anchors and
+//! parses IPv6 names through Linux-only native bindings
+//! (`Linux/TrustFiles.h`, `Linux/PeerIdentity.h`), so a program that calls
+//! `TLSClientStream.connect` does not link. `Library.Net.HTTP.HTTPClient`
+//! uses WinHTTP for HTTPS there.
 
 import Library.Net.TLS.Linux.ClientStream;
 import Library.Net.TLS.TLSStream;
 
+/// A client TLS session over a connected byte stream, which it owns.
+///
+/// After `connect` succeeds the session has verified the server, and `send`
+/// and `receive` carry application data. A failure of any kind (a bad
+/// record, a fatal alert, the transport failing or a deadline passing)
+/// closes the session and its transport for good, and so does `close`.
+///
+/// A session runs over a direct socket, a SOCKS tunnel or an HTTP `CONNECT`
+/// tunnel alike:
+///
+/// ```btrc
+/// TCPStream socket = TCPStream.connectHost("example.com", 443, 10000);
+/// long long deadline = MonotonicClock.deadlineAfter(10000LL);
+/// TLSClientStream? tls = TLSClientStream.connect(SocketTransport(socket), "example.com", deadline);
+/// if (tls == null) { return 1; }
+/// tls.send(Bytes.fromString("HEAD / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n"), deadline);
+/// Bytes reply = Bytes();
+/// while (tls.receive(reply, 16384, deadline) > 0) {}
+/// tls.close();
+/// ```
+///
+/// `SocketTransport` there is the `ITLSByteStream` adapter shown with that
+/// interface. The code is not compiled with the documentation, because it
+/// links only on Linux.
+///
+/// @see ITLSByteStream
 class TLSClientStream implements ITLSByteStream {
 	private LinuxTLSStream inner;
 
 	private TLSClientStream(LinuxTLSStream inner) { self.inner = inner; }
 
+	/// Runs the client handshake over `transport` and verifies the server.
+	///
+	/// `host` is the identity the certificate must prove. A DNS name is sent
+	/// as the server name (SNI) and must match a DNS entry of the
+	/// certificate's subject alternative names, wildcards included; an IPv4
+	/// address (including the numeric forms `inet_aton` accepts, such as
+	/// `0x7f.1`) or an IPv6 literal, with or without brackets and an optional
+	/// zone, is not sent and must match an IP entry. The subject's common name
+	/// is never used. The chain must lead to a trust anchor through the
+	/// certificates' constraints and key usages, and the server must sign the
+	/// handshake and finish it correctly; none of these checks can be turned
+	/// off.
+	///
+	/// The trust anchors come from, in order of preference: the file named by
+	/// `CURL_CA_BUNDLE`; or the file named by `SSL_CERT_FILE` and the
+	/// directories in the colon-separated `SSL_CERT_DIR`, when either is set;
+	/// or the first of `/etc/ssl/certs/ca-certificates.crt`,
+	/// `/etc/pki/tls/certs/ca-bundle.crt`,
+	/// `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`,
+	/// `/etc/ssl/ca-bundle.pem` and `/etc/ssl/cert.pem` that exists, with the
+	/// directory `/etc/ssl/certs`. A configured choice is used alone, never
+	/// merged with the system's. In a directory only files named by OpenSSL's
+	/// subject hash (`<hash>.0`, `<hash>.1`, ...) count. A store that cannot
+	/// be read, or holds no anchor for the server's chain, fails the
+	/// handshake.
+	///
+	/// @param transport the connected stream to the server; the session owns
+	/// it from now on and closes it on failure
+	/// @param host the server's name or address, from the URL rather than
+	/// from DNS or a proxy
+	/// @param deadline an absolute `MonotonicClock` deadline for the whole
+	/// handshake, certificate checks included; `close` sends its closing
+	/// alert only before it
+	/// @param proxyTrust true to ignore the three environment variables and
+	/// use the system's anchors, as for an HTTPS proxy
+	/// @returns the established session, or null when `host` is not a valid
+	/// identity, the deadline passed, or the handshake or any check failed
 	class TLSClientStream? connect(ITLSByteStream transport, string host, long long deadline, bool proxyTrust = false) {
 		var connected = LinuxTLSStream.connect(transport, host, deadline, proxyTrust);
 		if (connected == null) { return null; }
 		return TLSClientStream(connected);
 	}
 
+	/// Encrypts `data` and sends it, in records of at most 16384 bytes.
+	///
+	/// @param deadline an absolute `MonotonicClock` deadline
+	/// @returns false when the session is closed or the server sent its
+	/// closing alert; false also when a record was not sent in time, which
+	/// closes the session
 	public bool send(Bytes data, long long deadline) { return self.inner.send(data, deadline); }
 
+	/// Appends up to `maximum` bytes of the server's data to `into`, reading
+	/// and checking records until some arrive.
+	///
+	/// The end of the stream is reported only after the server's
+	/// authenticated `close_notify` alert; a transport that ends without one
+	/// is a failure, so a truncated response is never taken as complete. Key
+	/// updates and session tickets from the server are handled along the way,
+	/// within fixed limits.
+	///
+	/// @param deadline an absolute `MonotonicClock` deadline
+	/// @returns the byte count; 0 for a `maximum` of 0 or after the server's
+	/// `close_notify`; -1 when the deadline passed, which closes the session
+	/// as any failure does; -2 on any other failure or a closed session
 	public int receive(Bytes into, int maximum, long long deadline) { return self.inner.receive(into, maximum, deadline); }
 
+	/// Sends the closing alert, then closes the session and its transport.
+	///
+	/// The alert goes out only when the handshake finished and the deadline
+	/// given to `connect` has not passed. Calling it again does nothing.
 	public void close() { self.inner.close(); }
 }

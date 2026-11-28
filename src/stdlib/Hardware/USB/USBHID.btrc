@@ -1,17 +1,64 @@
-/* A HID device as a USB interface.
- *
- * USBHIDFunction is the IUSBFunction for an IHIDDevice: it answers the HID
- * class requests from the device's reports and carries input reports on an
- * interrupt IN endpoint, and output reports on an interrupt OUT endpoint when
- * the interface has one. `describe` builds the matching USBInterface. Like
- * the rest of the emulated device it does no I/O, so it builds on every
- * target. */
+//! A HID device as a USB interface.
+//!
+//! `USBHIDFunction` is the `IUSBFunction` for a `Library.Hardware.HID`
+//! `IHIDDevice`. It answers the HID class requests from the device's reports,
+//! carries input reports on an interrupt IN endpoint, and carries output
+//! reports on an interrupt OUT endpoint when the interface has one.
+//! `describe` builds the matching `USBInterface`. Like the rest of the
+//! emulated device it does no I/O, so it builds on every target.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Hardware.HID.HIDDevice;
+//!     import Library.Hardware.USB.USBDescriptors;
+//!     import Library.Hardware.USB.USBHID;
+//!     import Library.Hardware.USB.USBVirtualDevice;
+//!
+//!     class Button implements IHIDDevice {
+//!     	public bool pressed = false;
+//!     	public bool changed = false;
+//!
+//!     	public Bytes reportDescriptor() { return Bytes.fromHex("05010905a1010509190129011500250175019501810275078103c0") ?? Bytes(); }
+//!
+//!     	public bool getReport(int kind, int id, Bytes report) {
+//!     		if (kind != HID_REPORT_INPUT) { return false; }
+//!     		report.append(self.pressed ? 1 : 0);
+//!     		return true;
+//!     	}
+//!
+//!     	public bool setReport(int kind, int id, Bytes report) { return false; }
+//!
+//!     	public bool nextInput(Bytes report) {
+//!     		if (!self.changed) { return false; }
+//!     		self.changed = false;
+//!     		return self.getReport(HID_REPORT_INPUT, 0, report);
+//!     	}
+//!     }
+//!
+//!     int main() {
+//!     	Button button = Button();
+//!     	USBHIDFunction pad = USBHIDFunction(button, 0x81);
+//!     	USBDeviceDescription description = USBDeviceDescription(0x1209, 0x0001, 0x0100).named("btrc", "Button", "").add(pad.describe(0));
+//!     	USBVirtualDevice device = USBVirtualDevice(description, pad);
+//!     	Bytes report = Bytes();
+//!     	if (device.control(USBSetup(0x81, USB_REQUEST_GET_DESCRIPTOR, USB_DESCRIPTOR_HID_REPORT << 8, 0, 255), report) != 27) { return 1; }
+//!     	Bytes packet = Bytes();
+//!     	if (device.produce(0x81, packet)) { return 1; }
+//!     	button.pressed = true;
+//!     	button.changed = true;
+//!     	if (!device.produce(0x81, packet) || packet.get(0) != 1) { return 1; }
+//!     	Bytes polled = Bytes();
+//!     	if (device.control(USBSetup(0xA1, USB_HID_GET_REPORT, HID_REPORT_INPUT << 8, 0, 1), polled) != 1 || polled.get(0) != 1) { return 1; }
+//!     	return 0;
+//!     }
 
 import Library.Core.Bytes;
 import Library.Hardware.HID.HIDDevice;
 import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBVirtualDevice;
 
+/// The HID class request codes (HID 1.11, section 7.2) a `USBSetup.request`
+/// carries when its scope is `USB_REQUEST_CLASS`.
 enum USBHIDRequest {
 	USB_HID_GET_REPORT = 0x01,
 	USB_HID_GET_IDLE = 0x02,
@@ -21,6 +68,13 @@ enum USBHIDRequest {
 	USB_HID_SET_PROTOCOL = 0x0B
 };
 
+/// The `IUSBFunction` of a HID device: its class requests and its reports on
+/// interrupt endpoints.
+///
+/// It keeps the idle rate and protocol a host sets and reports them back, but
+/// does not act on them: input reports go out whenever the device's
+/// `nextInput` has one. Report protocol (1) is in force until a host asks for
+/// boot protocol.
 class USBHIDFunction implements IUSBFunction {
 	private IHIDDevice device;
 	private int inEndpoint;
@@ -29,9 +83,18 @@ class USBHIDFunction implements IUSBFunction {
 	private int idle = 0;
 	private int protocol = 1;
 
-	/* `inEndpoint` carries input reports; `outEndpoint` is the address of an
-	 * interrupt OUT endpoint for output reports, or 0 for none (the host
-	 * then sends them as SET_REPORT requests). */
+	/// Wraps a HID device.
+	///
+	/// Reads the device's report descriptor once to learn whether its reports
+	/// are numbered.
+	///
+	/// @param device the device; the function keeps it
+	/// @param inEndpoint the address of the interrupt IN endpoint for input
+	/// reports
+	/// @param outEndpoint the address of an interrupt OUT endpoint for output
+	/// reports, or 0 for none, in which case the host sends them as SET_REPORT
+	/// requests
+	/// @throws when `device` is null
 	public USBHIDFunction(IHIDDevice device, int inEndpoint = 0x81, int outEndpoint = 0) {
 		if (device == null) { throw "A USB HID function needs a device"; }
 		self.device = device;
@@ -40,8 +103,16 @@ class USBHIDFunction implements IUSBFunction {
 		self.numbered = HIDReportDescriptor.numbered(device.reportDescriptor());
 	}
 
-	/* The interface this function serves, for a USBDeviceDescription.
-	 * `interval` is the polling period in milliseconds. */
+	/// The interface this function serves, to add to a `USBDeviceDescription`.
+	///
+	/// It has class 3 (HID) with no boot subclass or protocol, the HID
+	/// descriptor for the device's report descriptor, the IN endpoint, and the
+	/// OUT endpoint when there is one.
+	///
+	/// @param number the interface number
+	/// @param maxPacket the endpoints' largest packet, in bytes
+	/// @param interval the polling period in milliseconds
+	/// @returns a new interface
 	public USBInterface describe(int number, int maxPacket = 64, int interval = 1) {
 		USBInterface entry = USBInterface(number, 3, 0, 0).hid(self.device.reportDescriptor().length);
 		entry.endpoint(USBEndpoint(self.inEndpoint, USB_TRANSFER_INTERRUPT, maxPacket, interval));
@@ -59,6 +130,17 @@ class USBHIDFunction implements IUSBFunction {
 		return found.length;
 	}
 
+	/// Answers the HID requests that reach the function.
+	///
+	/// A standard GET_DESCRIPTOR returns the report descriptor (type 0x22) or
+	/// the HID descriptor (type 0x21). GET_REPORT and SET_REPORT go to the
+	/// device with the report type from the high byte of `setup.value` and the
+	/// report id from its low byte. GET_IDLE, SET_IDLE, GET_PROTOCOL and
+	/// SET_PROTOCOL are answered here. Everything else is refused.
+	///
+	/// @param setup the request
+	/// @param data the reply buffer, or the report the host sent
+	/// @returns the reply or accepted length, or `USB_CONTROL_STALL`
 	public int control(USBSetup setup, Bytes data) {
 		if (setup.scope() == USB_REQUEST_STANDARD) { return setup.request == USB_REQUEST_GET_DESCRIPTOR ? self.descriptor(setup, data) : USB_CONTROL_STALL; }
 		if (setup.scope() != USB_REQUEST_CLASS) { return USB_CONTROL_STALL; }
@@ -90,8 +172,22 @@ class USBHIDFunction implements IUSBFunction {
 		return USB_CONTROL_STALL;
 	}
 
+	/// Takes the device's next input report for the IN endpoint.
+	///
+	/// @param endpoint the endpoint address
+	/// @param packet the bytes to append the report to
+	/// @returns false for any other endpoint, or when the device has no report
+	/// due
 	public bool produce(int endpoint, Bytes packet) { return endpoint == self.inEndpoint && self.device.nextInput(packet); }
 
+	/// Hands an output report from the OUT endpoint to the device.
+	///
+	/// The report id is the packet's first byte when the device numbers its
+	/// reports. A refusal from the device is dropped: an interrupt transfer
+	/// has no way to report it. Packets for any other endpoint are ignored.
+	///
+	/// @param endpoint the endpoint address
+	/// @param packet the output report
 	public void consume(int endpoint, Bytes packet) {
 		if (endpoint == self.outEndpoint && self.outEndpoint != 0) { self.device.setReport(HID_REPORT_OUTPUT, HIDReportDescriptor.idOf(packet, self.numbered), packet); }
 	}

@@ -1,28 +1,87 @@
-/* Platform-neutral audio-device discovery, negotiation, and lifecycle contract.
- *
- * Providers may use different native backends, but must publish immutable
- * inventory snapshots and return negotiated formats before start(). The
- * realtime program context remains owned by its producer through drain(); a
- * successful drain is the hard barrier after which no callback can touch it.
- */
+//! The portable audio-device contract: device inventories, stream requests,
+//! negotiated formats and one-shot duplex sessions.
+//!
+//! A provider (`IAudioDeviceProvider`; `Audio.createDevice()` opens the
+//! platform's) publishes immutable inventory snapshots, each stamped with a
+//! generation. A caller picks devices from a snapshot, describes what it wants
+//! in a `DuplexAudioOpenRequest` that carries the snapshot's generation, and
+//! passes it to `openDuplex` with the `RealtimeAudioProgram` the device will
+//! call. A request built from an older snapshot fails with
+//! `AUDIO_DEVICE_STALE_INVENTORY`; take a new inventory and choose again.
+//!
+//! A session runs `start`, `suspend`, `drain` and `close`, once each and in that
+//! order. `suspend` stops new callbacks; `drain` waits for those already
+//! running and is the barrier after which nothing touches the program's
+//! context, so the context must stay alive until `drain` has completed. A
+//! device that is lost or fails while running stops calling the program;
+//! `drain` then reports the fault and `close` releases the session as usual. A session cannot be restarted, so pausing playback is the
+//! program's job.
+//!
+//! Failures are `AudioDeviceStatus` values carried in result objects, whose
+//! accessors throw only when asked for a value a failed result lacks. The
+//! value types' constructors throw for out-of-range arguments.
+//!
+//! A provider and every session opened from it belong to one control thread,
+//! and the provider must outlive its sessions. Nothing in this module may be
+//! called from the realtime callback.
+//!
+//! @example Validating a request against a snapshot
+//!     import Library.Media.Audio.AudioDevice;
+//!
+//!     Vector<AudioSampleRateRange> rates = [AudioSampleRateRange.exact(44100), AudioSampleRateRange.exact(48000)];
+//!     var capability = AudioStreamCapability.available(rates, 48000, 32, 1024, 256);
+//!     var microphone = AudioDeviceDescriptor("microphone", "Built-in Microphone", 1, 0, true, false, capability);
+//!     var speakers = AudioDeviceDescriptor("speakers", "Built-in Output", 0, 2, false, true, capability);
+//!     Vector<AudioDeviceDescriptor> devices = [microphone, speakers];
+//!     var inventory = AudioDeviceInventory(3ULL, devices);
+//!
+//!     var request = DuplexAudioOpenRequest.duplex(inventory.generation(), "microphone", AudioChannelSelection.leading(1), "speakers", AudioChannelSelection.leading(2), AudioStreamRequest(48000, 128));
+//!     if (request.validate(inventory) != AUDIO_DEVICE_OK) { return 1; }
+//!     var tooFast = DuplexAudioOpenRequest.outputOnly(inventory.generation(), "speakers", AudioChannelSelection.leading(2), AudioStreamRequest(96000, 128));
+//!     if (tooFast.validate(inventory) != AUDIO_DEVICE_UNSUPPORTED_FORMAT) { return 1; }
+//!     var stale = DuplexAudioOpenRequest.outputOnly(2ULL, "speakers", AudioChannelSelection.leading(2));
+//!     if (stale.validate(inventory) != AUDIO_DEVICE_STALE_INVENTORY) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Media.Audio.RealtimeAudio;
 
+/// The outcome of an audio-device operation.
+///
+/// `audioDeviceStatusMessage` gives each value a short English description.
+/// @see audioDeviceStatusMessage
 enum AudioDeviceStatus {
+	/// The operation succeeded.
 	AUDIO_DEVICE_OK,
+	/// An argument was null or malformed, or the provider was already closed.
 	AUDIO_DEVICE_INVALID_ARGUMENT,
+	/// The request names an inventory generation other than the provider's
+	/// current one.
 	AUDIO_DEVICE_STALE_INVENTORY,
+	/// A named device is not in the inventory, or it disappeared while in use.
 	AUDIO_DEVICE_NOT_FOUND,
+	/// The device cannot give the requested channels, sample rate or buffer size.
 	AUDIO_DEVICE_UNSUPPORTED_FORMAT,
+	/// The system refused access to the device.
 	AUDIO_DEVICE_PERMISSION_DENIED,
+	/// The device exists but cannot serve the stream now.
 	AUDIO_DEVICE_UNAVAILABLE,
+	/// The call is not valid in the session's or provider's current state.
 	AUDIO_DEVICE_WRONG_STATE,
+	/// Another session holds the provider or the device, or a drain did not finish
+	/// before its deadline; the call may be retried.
 	AUDIO_DEVICE_BUSY,
+	/// Any other failure, including exhausted memory.
 	AUDIO_DEVICE_FAILED,
+	/// Native cleanup failed and left it unknown whether the device resource was
+	/// released. This is final: the provider never touches that resource again,
+	/// and retrying does not help.
 	AUDIO_DEVICE_INDETERMINATE
 };
 
+/// A short English description of a status, for messages and logs.
+///
+/// @returns "" for `AUDIO_DEVICE_OK`, and "audio device operation failed" for
+/// `AUDIO_DEVICE_FAILED`
 string audioDeviceStatusMessage(AudioDeviceStatus status) {
 	if (status == AUDIO_DEVICE_OK) { return ""; }
 	if (status == AUDIO_DEVICE_INVALID_ARGUMENT) { return "invalid audio device request"; }
@@ -37,22 +96,48 @@ string audioDeviceStatusMessage(AudioDeviceStatus status) {
 	return "audio device operation failed";
 }
 
+/// An inclusive range of sample rates, in hertz, that a device accepts.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var range = AudioSampleRateRange(44100, 48000);
+///     if (!range.contains(48000) || range.contains(96000)) { return 1; }
+///     if (AudioSampleRateRange.exact(48000) != AudioSampleRateRange(48000, 48000)) { return 1; }
 class AudioSampleRateRange {
 	private int _minimum;
 	private int _maximum;
 
+	/// Makes the range from `minimum` to `maximum`, both included.
+	///
+	/// @throws "invalid audio sample-rate range" when `minimum` is below 8000,
+	/// `maximum` is below `minimum`, or `maximum` is above 768000
 	public AudioSampleRateRange(int minimum, int maximum) {
 		if (minimum < 8000 || maximum < minimum || maximum > 768000) { throw "invalid audio sample-rate range"; }
 		self._minimum = minimum;
 		self._maximum = maximum;
 	}
 
+	/// A range holding one sample rate.
+	///
+	/// @returns the range from `sampleRate` to `sampleRate`
+	/// @throws "invalid audio sample-rate range" when the rate is outside 8000 to
+	/// 768000
 	class AudioSampleRateRange exact(int sampleRate) { return AudioSampleRateRange(sampleRate, sampleRate); }
 
+	/// The lowest rate in the range.
+	///
+	/// @returns the rate in hertz
 	public int minimum() { return self._minimum; }
 
+	/// The highest rate in the range.
+	///
+	/// @returns the rate in hertz
 	public int maximum() { return self._maximum; }
 
+	/// Whether a sample rate lies in the range.
+	///
+	/// @returns true when `minimum() <= sampleRate <= maximum()`
 	public bool contains(int sampleRate) { return sampleRate >= self._minimum && sampleRate <= self._maximum; }
 
 	public bool __eq__(AudioSampleRateRange? other) {
@@ -64,11 +149,31 @@ class AudioSampleRateRange {
 	public bool __ne__(AudioSampleRateRange? other) { return !self.__eq__(other); }
 }
 
+/// Whether a device's stream limits are known.
 enum AudioStreamCapabilityKind {
+	/// The provider could not read the device's limits.
 	AUDIO_STREAM_CAPABILITY_UNKNOWN,
+	/// The limits were read and are published.
 	AUDIO_STREAM_CAPABILITY_AVAILABLE
 };
 
+/// The sample rates and buffer sizes a device advertises, or the fact that they
+/// are unknown.
+///
+/// Buffer sizes are in frames per callback. For an unknown capability every
+/// support check is false and the accessors for current, minimum and maximum
+/// values throw. `DuplexAudioOpenRequest.validate` checks a request against a
+/// known capability only; a device with an unknown one is left to the provider.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     Vector<AudioSampleRateRange> rates = [AudioSampleRateRange.exact(44100), AudioSampleRateRange(48000, 96000)];
+///     var capability = AudioStreamCapability.available(rates, 48000, 32, 2048, 256);
+///     if (!capability.supportsSampleRate(88200) || capability.supportsSampleRate(32000)) { return 1; }
+///     if (!capability.supportsBufferFrames(128) || capability.currentBufferFrames() != 256) { return 1; }
+///     var unknown = AudioStreamCapability.unknown();
+///     if (unknown.isKnown() || unknown.supportsSampleRate(48000) || unknown.sampleRateRangeCount() != 0) { return 1; }
 class AudioStreamCapability {
 	private AudioStreamCapabilityKind _kind;
 	private Vector<AudioSampleRateRange> _sampleRates;
@@ -97,41 +202,109 @@ class AudioStreamCapability {
 		self._currentBufferFrames = currentBufferFrames;
 	}
 
+	/// A capability that claims nothing.
+	///
+	/// @returns a capability whose `isKnown()` is false
 	class AudioStreamCapability unknown() { return AudioStreamCapability(AUDIO_STREAM_CAPABILITY_UNKNOWN, [], 0, 0, 0, 0); }
 
+	/// A capability with known rates and buffer sizes.
+	///
+	/// @param sampleRates the supported rates, sorted from low to high with no
+	/// rate in two ranges; at most 64 ranges. The vector is copied.
+	/// @param currentSampleRate the rate the device runs at now, inside one of the
+	/// ranges
+	/// @param minimumBufferFrames the smallest buffer, at least 1
+	/// @param maximumBufferFrames the largest buffer, at most 65536
+	/// @param currentBufferFrames the buffer the device uses now, between the two
+	/// @returns the capability
+	/// @throws "audio stream capability sample rates are invalid or overbound"
+	/// when `sampleRates` is null or holds more than 64 ranges
+	/// @throws "invalid audio stream capability" when `sampleRates` is empty, the
+	/// current rate is outside 8000 to 768000, or a buffer size is out of range
+	/// @throws "audio sample-rate ranges must be sorted and disjoint" when a range
+	/// does not start above the end of the one before
+	/// @throws "current audio sample rate is outside the advertised ranges" when no
+	/// range holds `currentSampleRate`
 	class AudioStreamCapability available(Vector<AudioSampleRateRange> sampleRates, int currentSampleRate, int minimumBufferFrames, int maximumBufferFrames, int currentBufferFrames) { return AudioStreamCapability(AUDIO_STREAM_CAPABILITY_AVAILABLE, sampleRates, currentSampleRate, minimumBufferFrames, maximumBufferFrames, currentBufferFrames); }
 
+	/// The capability's kind.
+	///
+	/// @returns `AUDIO_STREAM_CAPABILITY_AVAILABLE` or
+	/// `AUDIO_STREAM_CAPABILITY_UNKNOWN`
 	public AudioStreamCapabilityKind kind() { return self._kind; }
 
+	/// Whether the limits are known.
+	///
+	/// @returns true for a capability made by `available`
 	public bool isKnown() { return self._kind == AUDIO_STREAM_CAPABILITY_AVAILABLE; }
 
+	/// The number of sample-rate ranges.
+	///
+	/// @returns 0 for an unknown capability
 	public int sampleRateRangeCount() { return self._sampleRates.length; }
 
+	/// One sample-rate range, in increasing order of rate.
+	///
+	/// @param index from 0 to `sampleRateRangeCount()` - 1
+	/// @returns the range
 	public AudioSampleRateRange sampleRateRangeAt(int index) { return self._sampleRates.get(index); }
 
+	/// Whether the device supports a sample rate.
+	///
+	/// @returns false for an unknown capability or a rate outside every range
 	public bool supportsSampleRate(int sampleRate) {
 		if (!self.isKnown()) { return false; }
 		for (int index = 0; index < self._sampleRates.length; index++) { if (self._sampleRates.get(index).contains(sampleRate)) { return true; } }
 		return false;
 	}
 
+	/// Whether the device supports a buffer size.
+	///
+	/// @param frames frames per callback
+	/// @returns false for an unknown capability or a size outside the minimum and
+	/// maximum
 	public bool supportsBufferFrames(int frames) { return self.isKnown() && frames >= self._minimumBufferFrames && frames <= self._maximumBufferFrames; }
 
+	/// The sample rate the device was running at when the inventory was taken.
+	///
+	/// The macOS provider reports the device's nominal rate. The Linux provider
+	/// reports 48000 or 44100 for a kernel device that supports them (otherwise
+	/// its lowest rate), and the server's rate for a sound server.
+	///
+	/// @returns the rate in hertz
+	/// @throws "audio stream sample rate is unknown" for an unknown capability
 	public int currentSampleRate() {
 		if (!self.isKnown()) { throw "audio stream sample rate is unknown"; }
 		return self._currentSampleRate;
 	}
 
+	/// The smallest buffer the device accepts, in frames.
+	///
+	/// @returns the frame count
+	/// @throws "audio stream buffer range is unknown" for an unknown capability
 	public int minimumBufferFrames() {
 		if (!self.isKnown()) { throw "audio stream buffer range is unknown"; }
 		return self._minimumBufferFrames;
 	}
 
+	/// The largest buffer the device accepts, in frames.
+	///
+	/// @returns the frame count
+	/// @throws "audio stream buffer range is unknown" for an unknown capability
 	public int maximumBufferFrames() {
 		if (!self.isKnown()) { throw "audio stream buffer range is unknown"; }
 		return self._maximumBufferFrames;
 	}
 
+	/// The buffer size the device was using when the inventory was taken, in
+	/// frames.
+	///
+	/// The macOS provider reports the device's buffer frame size. The Linux
+	/// provider reports 256 for a kernel device that allows it (otherwise its
+	/// smallest period) and 256 for a sound server.
+	///
+	/// @returns the frame count
+	/// @throws "audio stream buffer size is unknown" for an unknown capability
 	public int currentBufferFrames() {
 		if (!self.isKnown()) { throw "audio stream buffer size is unknown"; }
 		return self._currentBufferFrames;
@@ -149,6 +322,18 @@ class AudioStreamCapability {
 	public bool __ne__(AudioStreamCapability? other) { return !self.__eq__(other); }
 }
 
+/// One audio device in an inventory: its id, name, channel counts, default
+/// roles and stream limits.
+///
+/// A device may have input channels, output channels or both. The id is what a
+/// `DuplexAudioOpenRequest` names: a CoreAudio device UID on macOS, an ALSA PCM
+/// name such as `hw:0,0` or `default` on Linux.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var device = AudioDeviceDescriptor("hw:0,0", "USB Interface", 2, 2, false, true, AudioStreamCapability.unknown());
+///     if (!device.hasInput() || !device.isDefaultOutput() || device.isDefaultInput()) { return 1; }
 class AudioDeviceDescriptor {
 	private string _id;
 	private string _name;
@@ -158,6 +343,20 @@ class AudioDeviceDescriptor {
 	private bool _defaultOutput;
 	private AudioStreamCapability _streamCapability;
 
+	/// Describes a device.
+	///
+	/// @param id the provider's identifier for the device
+	/// @param name the name to show a person
+	/// @param inputChannels capture channels, 0 to 256
+	/// @param outputChannels playback channels, 0 to 256
+	/// @param defaultInput whether the system uses this device for input by
+	/// default; needs input channels
+	/// @param defaultOutput whether the system uses this device for output by
+	/// default; needs output channels
+	/// @throws "invalid audio device descriptor" when the id or name is empty,
+	/// longer than 511 bytes or not NUL-free UTF-8, a channel count is out of
+	/// range, both counts are 0, a default role has no channels, or
+	/// `streamCapability` is null
 	public AudioDeviceDescriptor(string id, string name, int inputChannels, int outputChannels, bool defaultInput, bool defaultOutput, AudioStreamCapability streamCapability) {
 		if (id.isEmpty() || id.length > 511 || name.isEmpty() || name.length > 511 || !Bytes.fromString(id).isNulFreeUtf8() || !Bytes.fromString(name).isNulFreeUtf8() || inputChannels < 0 || inputChannels > 256 || outputChannels < 0 || outputChannels > 256 || (inputChannels == 0 && outputChannels == 0) || (defaultInput && inputChannels == 0) || (defaultOutput && outputChannels == 0) || streamCapability == null) { throw "invalid audio device descriptor"; }
 		self._id = id;
@@ -169,22 +368,49 @@ class AudioDeviceDescriptor {
 		self._streamCapability = streamCapability;
 	}
 
+	/// The provider's identifier for the device.
+	///
+	/// @returns the id an open request names
 	public string id() { return self._id; }
 
+	/// The name to show a person.
+	///
+	/// @returns the name, never empty
 	public string name() { return self._name; }
 
+	/// The number of capture channels.
+	///
+	/// @returns 0 for an output-only device
 	public int inputChannels() { return self._inputChannels; }
 
+	/// The number of playback channels.
+	///
+	/// @returns 0 for an input-only device
 	public int outputChannels() { return self._outputChannels; }
 
+	/// Whether the device can capture.
+	///
+	/// @returns true when it has input channels
 	public bool hasInput() { return self._inputChannels > 0; }
 
+	/// Whether the device can play.
+	///
+	/// @returns true when it has output channels
 	public bool hasOutput() { return self._outputChannels > 0; }
 
+	/// Whether the system uses this device for input by default.
+	///
+	/// @returns true for at most one device in an inventory
 	public bool isDefaultInput() { return self._defaultInput; }
 
+	/// Whether the system uses this device for output by default.
+	///
+	/// @returns true for at most one device in an inventory
 	public bool isDefaultOutput() { return self._defaultOutput; }
 
+	/// The sample rates and buffer sizes the device advertises.
+	///
+	/// @returns the capability, which may be unknown
 	public AudioStreamCapability streamCapability() { return self._streamCapability; }
 
 	public bool __eq__(AudioDeviceDescriptor? other) {
@@ -198,10 +424,34 @@ class AudioDeviceDescriptor {
 
 /* Generation changes whenever topology, defaults, or selectable capabilities
  * change. Providers reject an open request carrying an older generation. */
+/// An immutable snapshot of a provider's devices, stamped with a generation.
+///
+/// A provider publishes a new generation whenever the devices, the defaults or
+/// the capabilities a caller can select change, and refuses an open request
+/// that carries another one.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var unknown = AudioStreamCapability.unknown();
+///     Vector<AudioDeviceDescriptor> devices = [AudioDeviceDescriptor("mic", "Microphone", 1, 0, true, false, unknown), AudioDeviceDescriptor("out", "Speakers", 0, 2, false, true, unknown)];
+///     var inventory = AudioDeviceInventory(1ULL, devices);
+///     AudioDeviceDescriptor? output = inventory.defaultOutput();
+///     if (inventory.length != 2 || output == null || output.id() != "out" || inventory.find("usb") != null) { return 1; }
+///     if (AudioDeviceInventory.nextGeneration(1ULL, false) != 1ULL || AudioDeviceInventory.nextGeneration(1ULL, true) != 2ULL) { return 1; }
 class AudioDeviceInventory {
 	private unsigned long long _generation;
 	private Vector<AudioDeviceDescriptor> _devices;
 
+	/// Makes a snapshot of `devices`, which is copied.
+	///
+	/// @param generation the snapshot's generation, never 0
+	/// @param devices at most 256 devices with distinct ids
+	/// @throws "invalid audio device inventory" when the generation is 0,
+	/// `devices` is null, or it holds more than 256 devices
+	/// @throws "audio device inventory identities or defaults are ambiguous" when
+	/// two devices share an id, or more than one is the default input or the
+	/// default output
 	public AudioDeviceInventory(unsigned long long generation, Vector<AudioDeviceDescriptor> devices) {
 		if (generation == 0ULL || devices == null || devices.length > 256) { throw "invalid audio device inventory"; }
 		for (int index = 0; index < devices.length; index++) {
@@ -215,44 +465,83 @@ class AudioDeviceInventory {
 		self._devices = devices.copy();
 	}
 
+	/// The snapshot's generation.
+	///
+	/// @returns a nonzero number; a later snapshot from the same provider has the
+	/// same one only if nothing selectable changed
 	public unsigned long long generation() { return self._generation; }
 
 	/* The generation a provider publishes after a refresh: unchanged when the
 	 * descriptors are, else the next one; 0 when the counter is exhausted,
 	 * which the provider reports instead of reusing a generation. */
+	/// The generation a provider publishes after a refresh.
+	///
+	/// @param generation the generation published before, or 0 before the first
+	/// refresh
+	/// @param changed whether the devices differ from the last snapshot
+	/// @returns `generation` when it is nonzero and nothing changed, otherwise
+	/// the next number; 0 when the counter is exhausted, which a provider reports
+	/// as a failure instead of reusing a generation
 	class unsigned long long nextGeneration(unsigned long long generation, bool changed) {
 		if (generation != 0ULL && !changed) { return generation; }
 		return generation == 18446744073709551615ULL ? 0ULL : generation + 1ULL;
 	}
 
+	/// Whether two device lists are equal device by device, in order.
+	///
+	/// @returns false when either list is null or their lengths differ
 	class bool sameDevices(Vector<AudioDeviceDescriptor> left, Vector<AudioDeviceDescriptor> right) {
 		if (left == null || right == null || left.length != right.length) { return false; }
 		for (int index = 0; index < left.length; index++) { if (left.get(index) != right.get(index)) { return false; } }
 		return true;
 	}
 
+	/// The number of devices in the snapshot.
 	public int length {
 		get { return self._devices.length; }
 	}
 
+	/// The device at a position in the snapshot.
+	///
+	/// @param index from 0 to `length` - 1
+	/// @returns the device
 	public AudioDeviceDescriptor at(int index) { return self._devices.get(index); }
 
+	/// Finds a device by its id.
+	///
+	/// @returns the device, or null when none has that id
 	public AudioDeviceDescriptor? find(string id) {
 		for (int index = 0; index < self._devices.length; index++) { if (self._devices.get(index).id() == id) { return self._devices.get(index); } }
 		return null;
 	}
 
+	/// The system's default input device.
+	///
+	/// @returns the device, or null when the snapshot has none
 	public AudioDeviceDescriptor? defaultInput() {
 		for (int index = 0; index < self._devices.length; index++) { if (self._devices.get(index).isDefaultInput()) { return self._devices.get(index); } }
 		return null;
 	}
 
+	/// The system's default output device.
+	///
+	/// @returns the device, or null when the snapshot has none
 	public AudioDeviceDescriptor? defaultOutput() {
 		for (int index = 0; index < self._devices.length; index++) { if (self._devices.get(index).isDefaultOutput()) { return self._devices.get(index); } }
 		return null;
 	}
 }
 
+/// The outcome of reading an inventory: a snapshot, or a status and message.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var failed = AudioDeviceInventoryResult.Failed(AUDIO_DEVICE_PERMISSION_DENIED);
+///     if (failed.succeeded() || failed.message() != "audio device permission was denied") { return 1; }
+///     bool threw = false;
+///     try { failed.inventory(); } catch (string error) { threw = error == "audio device inventory failed"; }
+///     if (!threw) { return 1; }
 class AudioDeviceInventoryResult {
 	private AudioDeviceStatus _status;
 	private string _message;
@@ -264,16 +553,38 @@ class AudioDeviceInventoryResult {
 		self._inventory = inventory;
 	}
 
+	/// A successful result.
+	///
+	/// @returns a result holding `inventory`
 	class AudioDeviceInventoryResult Available(AudioDeviceInventory inventory) { return AudioDeviceInventoryResult(AUDIO_DEVICE_OK, "", inventory); }
 
+	/// A failed result.
+	///
+	/// @param status the failure; not `AUDIO_DEVICE_OK`, which would make a result
+	/// that claims success and holds no inventory
+	/// @param message the text to report; "" uses `audioDeviceStatusMessage`
+	/// @returns a result with no inventory
 	class AudioDeviceInventoryResult Failed(AudioDeviceStatus status, string message = "") { return AudioDeviceInventoryResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null); }
 
+	/// Whether the inventory was read.
+	///
+	/// @returns true when the status is `AUDIO_DEVICE_OK`
 	public bool succeeded() { return self._status == AUDIO_DEVICE_OK; }
 
+	/// The result's status.
+	///
+	/// @returns `AUDIO_DEVICE_OK` on success
 	public AudioDeviceStatus status() { return self._status; }
 
+	/// What went wrong, for a person.
+	///
+	/// @returns "" on success
 	public string message() { return self._message; }
 
+	/// The snapshot.
+	///
+	/// @returns the inventory of a successful result
+	/// @throws "audio device inventory failed" when the result failed
 	public AudioDeviceInventory inventory() {
 		AudioDeviceInventory? inv = self._inventory;
 		if (inv == null) { throw "audio device inventory failed"; }
@@ -281,9 +592,32 @@ class AudioDeviceInventoryResult {
 	}
 }
 
+/// The device channels a stream uses, as zero-based indices in increasing
+/// order.
+///
+/// The callback sees the selected channels densely, in this order: channel 0
+/// of its block is the device channel `at(0)`.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var selection = AudioChannelSelection([1, 3]);
+///     if (selection.length != 2 || selection.at(1) != 3 || !selection.fits(4) || selection.fits(3)) { return 1; }
+///     if (!AudioChannelSelection.leading(2).fits(2)) { return 1; }
+///     bool rejected = false;
+///     try { AudioChannelSelection([3, 1]); } catch (string error) { rejected = error == "audio channel indices must be unique and strictly increasing"; }
+///     if (!rejected) { return 1; }
 class AudioChannelSelection {
 	private Vector<int> _indices;
 
+	/// Selects the device channels in `indices`, which is copied.
+	///
+	/// @param indices 1 to 256 channel indices from 0 to 255, each greater than
+	/// the one before
+	/// @throws "audio channel selection is empty or overbound" when `indices` is
+	/// null, empty or longer than 256
+	/// @throws "audio channel indices must be unique and strictly increasing" when
+	/// an index is out of range or not greater than the one before it
 	public AudioChannelSelection(Vector<int> indices) {
 		if (indices == null || indices.isEmpty() || indices.length > 256) { throw "audio channel selection is empty or overbound"; }
 		for (int index = 0; index < indices.length; index++) {
@@ -293,6 +627,11 @@ class AudioChannelSelection {
 		self._indices = indices.copy();
 	}
 
+	/// Selects the first `count` channels.
+	///
+	/// @returns channels 0 to `count` - 1
+	/// @throws "invalid leading audio channel count" when `count` is outside 1 to
+	/// 256
 	class AudioChannelSelection leading(int count) {
 		if (count <= 0 || count > 256) { throw "invalid leading audio channel count"; }
 		Vector<int> indices = [];
@@ -300,30 +639,74 @@ class AudioChannelSelection {
 		return AudioChannelSelection(indices);
 	}
 
+	/// The number of selected channels.
 	public int length { get { return self._indices.length; } }
 
+	/// The device channel at a position in the selection.
+	///
+	/// @param index from 0 to `length` - 1
+	/// @returns the zero-based device channel
 	public int at(int index) { return self._indices.get(index); }
 
+	/// Whether a device with this many channels has every selected channel.
+	///
+	/// @returns false when `availableChannels` is 0 or less or the highest
+	/// selected index is not below it
 	public bool fits(int availableChannels) { return availableChannels > 0 && self._indices.get(self._indices.length - 1) < availableChannels; }
 }
 
+/// The sample rate and buffer size a caller asks a session for.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var stream = AudioStreamRequest.defaults();
+///     if (stream.sampleRate() != 48000 || stream.bufferFrames() != 128) { return 1; }
+///     if (AudioStreamRequest(44100, 512).bufferFrames() != 512) { return 1; }
 class AudioStreamRequest {
 	private int _sampleRate;
 	private int _bufferFrames;
 
+	/// Asks for a rate and a buffer size.
+	///
+	/// @param sampleRate hertz, 8000 to 768000
+	/// @param bufferFrames frames per callback, 16 to 8192
+	/// @throws "invalid audio stream request" when either is out of range
 	public AudioStreamRequest(int sampleRate, int bufferFrames) {
 		if (sampleRate < 8000 || sampleRate > 768000 || bufferFrames < 16 || bufferFrames > 8192) { throw "invalid audio stream request"; }
 		self._sampleRate = sampleRate;
 		self._bufferFrames = bufferFrames;
 	}
 
+	/// The usual request: 48000 Hz in blocks of 128 frames.
+	///
+	/// @returns a new request
 	class AudioStreamRequest defaults() { return AudioStreamRequest(48000, 128); }
 
+	/// The requested sample rate.
+	///
+	/// @returns hertz
 	public int sampleRate() { return self._sampleRate; }
 
+	/// The requested buffer size.
+	///
+	/// @returns frames per callback
 	public int bufferFrames() { return self._bufferFrames; }
 }
 
+/// What to open: an output device and channels, an optional input device and
+/// channels, the stream settings, and the inventory generation they come from.
+///
+/// Input and output may name the same device or two different ones. The
+/// request opens nothing; `IAudioDeviceProvider.openDuplex` does.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var output = DuplexAudioOpenRequest.outputOnly(4ULL, "speakers", AudioChannelSelection.leading(2));
+///     if (output.hasInput() || output.inputDeviceId() != "" || output.stream().sampleRate() != 48000) { return 1; }
+///     var duplex = DuplexAudioOpenRequest.duplex(4ULL, "interface", AudioChannelSelection([2]), "interface", AudioChannelSelection.leading(2), AudioStreamRequest(96000, 64));
+///     if (!duplex.hasInput() || duplex.inputChannels().at(0) != 2 || duplex.stream().bufferFrames() != 64) { return 1; }
 class DuplexAudioOpenRequest {
 	private unsigned long long _inventoryGeneration;
 	private string _inputDeviceId;
@@ -332,6 +715,18 @@ class DuplexAudioOpenRequest {
 	private AudioChannelSelection _outputChannels;
 	private AudioStreamRequest _stream;
 
+	/// Describes a request in full; `outputOnly` and `duplex` are shorter.
+	///
+	/// @param inventoryGeneration the generation of the snapshot the ids were
+	/// chosen from, never 0
+	/// @param inputDeviceId the input device, or "" for an output-only request
+	/// @param inputChannels the input channels, or null exactly when
+	/// `inputDeviceId` is ""
+	/// @param outputDeviceId the output device
+	/// @throws "invalid duplex audio open request" when the generation is 0,
+	/// only one of `inputDeviceId` and `inputChannels` is given, the output id is
+	/// empty, `outputChannels` or `stream` is null, or an id is longer than 511
+	/// bytes or not NUL-free UTF-8
 	public DuplexAudioOpenRequest(unsigned long long inventoryGeneration, string inputDeviceId, AudioChannelSelection? inputChannels, string outputDeviceId, AudioChannelSelection outputChannels, AudioStreamRequest stream) {
 		if (inventoryGeneration == 0ULL || (inputDeviceId.isEmpty() != (inputChannels == null)) || outputDeviceId.isEmpty() || outputChannels == null || stream == null || inputDeviceId.length > 511 || outputDeviceId.length > 511 || !Bytes.fromString(inputDeviceId).isNulFreeUtf8() || !Bytes.fromString(outputDeviceId).isNulFreeUtf8()) { throw "invalid duplex audio open request"; }
 		self._inventoryGeneration = inventoryGeneration;
@@ -342,27 +737,74 @@ class DuplexAudioOpenRequest {
 		self._stream = stream;
 	}
 
+	/// A request that only plays.
+	///
+	/// @param stream the rate and buffer size, or null for
+	/// `AudioStreamRequest.defaults()`
+	/// @returns the request
+	/// @throws "invalid duplex audio open request" as the constructor does
 	class DuplexAudioOpenRequest outputOnly(unsigned long long inventoryGeneration, string outputDeviceId, AudioChannelSelection outputChannels, AudioStreamRequest? stream = null) { return DuplexAudioOpenRequest(inventoryGeneration, "", null, outputDeviceId, outputChannels, stream == null ? AudioStreamRequest.defaults() : stream); }
 
+	/// A request that captures and plays.
+	///
+	/// @param stream the rate and buffer size, or null for
+	/// `AudioStreamRequest.defaults()`
+	/// @returns the request
+	/// @throws "invalid duplex audio open request" as the constructor does
 	class DuplexAudioOpenRequest duplex(unsigned long long inventoryGeneration, string inputDeviceId, AudioChannelSelection inputChannels, string outputDeviceId, AudioChannelSelection outputChannels, AudioStreamRequest? stream = null) { return DuplexAudioOpenRequest(inventoryGeneration, inputDeviceId, inputChannels, outputDeviceId, outputChannels, stream == null ? AudioStreamRequest.defaults() : stream); }
 
+	/// The generation of the snapshot the request was made from.
+	///
+	/// @returns a nonzero generation
 	public unsigned long long inventoryGeneration() { return self._inventoryGeneration; }
 
+	/// Whether the request captures input.
+	///
+	/// @returns false for an output-only request
 	public bool hasInput() { return self._inputChannels != null; }
 
+	/// The input device.
+	///
+	/// @returns the id, or "" for an output-only request
 	public string inputDeviceId() { return self._inputDeviceId; }
 
+	/// The selected input channels.
+	///
+	/// @returns the selection
+	/// @throws "output-only audio request has no input channels" for an
+	/// output-only request
 	public AudioChannelSelection inputChannels() {
 		if (self._inputChannels == null) { throw "output-only audio request has no input channels"; }
 		return self._inputChannels;
 	}
 
+	/// The output device.
+	///
+	/// @returns the id
 	public string outputDeviceId() { return self._outputDeviceId; }
 
+	/// The selected output channels.
+	///
+	/// @returns the selection
 	public AudioChannelSelection outputChannels() { return self._outputChannels; }
 
+	/// The requested rate and buffer size.
+	///
+	/// @returns the stream request
 	public AudioStreamRequest stream() { return self._stream; }
 
+	/// Checks the request against a snapshot, as a provider does before it opens
+	/// anything.
+	///
+	/// Devices whose capability is unknown accept any rate and buffer size here;
+	/// the provider decides when it opens them.
+	///
+	/// @returns `AUDIO_DEVICE_OK`; `AUDIO_DEVICE_INVALID_ARGUMENT` for a null
+	/// inventory; `AUDIO_DEVICE_STALE_INVENTORY` when its generation is not the
+	/// request's; `AUDIO_DEVICE_NOT_FOUND` when a device id is not in it;
+	/// `AUDIO_DEVICE_UNSUPPORTED_FORMAT` when a selection needs channels the device
+	/// does not have in that direction, or a device with a known capability does
+	/// not support the rate or buffer size
 	public AudioDeviceStatus validate(AudioDeviceInventory inventory) {
 		if (inventory == null) { return AUDIO_DEVICE_INVALID_ARGUMENT; }
 		if (inventory.generation() != self._inventoryGeneration) { return AUDIO_DEVICE_STALE_INVENTORY; }
@@ -386,6 +828,19 @@ class DuplexAudioOpenRequest {
 /* These are callback-facing client formats, not necessarily the devices'
  * native formats. A split-device provider performs conversion before the
  * callback so both spans share one frame domain and one buffer-frame count. */
+/// The formats a session's callback will see, settled before the session
+/// starts.
+///
+/// These are the callback's formats, not necessarily the devices' own: input
+/// and output share one sample rate and one buffer size, and a provider that
+/// joins two devices converts before the callback.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///     import Library.Media.Audio.RealtimeAudio;
+///
+///     var format = DuplexAudioNegotiatedFormat(2ULL, "mic", RealtimeAudioFormat(48000, 1), "speakers", RealtimeAudioFormat(48000, 2), 128);
+///     if (!format.hasInput() || format.inputFormat().channels() != 1 || format.outputFormat().channels() != 2) { return 1; }
 class DuplexAudioNegotiatedFormat {
 	private unsigned long long _inventoryGeneration;
 	private string _inputDeviceId;
@@ -394,6 +849,18 @@ class DuplexAudioNegotiatedFormat {
 	private RealtimeAudioFormat _outputFormat;
 	private int _bufferFrames;
 
+	/// Records a negotiated format; providers make these.
+	///
+	/// @param inventoryGeneration the generation the provider reports for the
+	/// session, never 0
+	/// @param inputDeviceId the input device, or "" for an output-only session
+	/// @param inputFormat the input format, or null exactly when `inputDeviceId`
+	/// is ""
+	/// @param bufferFrames the most frames one block carries, 1 to 65536
+	/// @throws "invalid negotiated duplex audio format" when the generation is 0,
+	/// only one of the input id and format is given, the output id is empty or its
+	/// format null, input and output rates differ, `bufferFrames` is out of range,
+	/// or an id is longer than 511 bytes or not NUL-free UTF-8
 	public DuplexAudioNegotiatedFormat(unsigned long long inventoryGeneration, string inputDeviceId, RealtimeAudioFormat? inputFormat, string outputDeviceId, RealtimeAudioFormat outputFormat, int bufferFrames) {
 		if (inventoryGeneration == 0ULL || (inputDeviceId.isEmpty() != (inputFormat == null)) || outputDeviceId.isEmpty() || outputFormat == null || (inputFormat != null && inputFormat.sampleRate() != outputFormat.sampleRate()) || bufferFrames < 1 || bufferFrames > 65536 || inputDeviceId.length > 511 || outputDeviceId.length > 511 || !Bytes.fromString(inputDeviceId).isNulFreeUtf8() || !Bytes.fromString(outputDeviceId).isNulFreeUtf8()) { throw "invalid negotiated duplex audio format"; }
 		self._inventoryGeneration = inventoryGeneration;
@@ -404,40 +871,133 @@ class DuplexAudioNegotiatedFormat {
 		self._bufferFrames = bufferFrames;
 	}
 
+	/// The inventory generation the provider reports for the session.
+	///
+	/// The macOS provider changes the devices' nominal rate and buffer size while
+	/// it sets a session up, so it reports the generation of the inventory it reads
+	/// afterwards, which can be newer than the request's. The Linux provider
+	/// changes nothing and reports the request's generation.
+	///
+	/// @returns a nonzero generation
 	public unsigned long long inventoryGeneration() { return self._inventoryGeneration; }
 
+	/// Whether the callback receives input.
+	///
+	/// @returns false for an output-only session
 	public bool hasInput() { return self._inputFormat != null; }
 
+	/// The input device.
+	///
+	/// @returns the id, or "" for an output-only session
 	public string inputDeviceId() { return self._inputDeviceId; }
 
+	/// The format of the callback's input samples.
+	///
+	/// @returns the format
+	/// @throws "negotiated audio format has no input" for an output-only session
 	public RealtimeAudioFormat inputFormat() {
 		if (self._inputFormat == null) { throw "negotiated audio format has no input"; }
 		return self._inputFormat;
 	}
 
+	/// The output device.
+	///
+	/// @returns the id
 	public string outputDeviceId() { return self._outputDeviceId; }
 
+	/// The format of the callback's output samples.
+	///
+	/// @returns the format
 	public RealtimeAudioFormat outputFormat() { return self._outputFormat; }
 
+	/// The most frames one callback block carries.
+	///
+	/// The Linux provider always delivers this many; the macOS provider can
+	/// deliver fewer when it splits a larger native callback.
+	///
+	/// @returns the frame count
 	public int bufferFrames() { return self._bufferFrames; }
 }
 
+/// Where a `DuplexAudioSession` is in its one-shot life.
 enum DuplexAudioSessionState {
+	/// Opened and not started.
 	DUPLEX_AUDIO_SESSION_READY,
+	/// Started: the device is calling the program.
 	DUPLEX_AUDIO_SESSION_RUNNING,
+	/// Suspended: no new callbacks are admitted, and `drain` is still to come.
 	DUPLEX_AUDIO_SESSION_SUSPENDED,
+	/// Drained: no callback can touch the program any more.
 	DUPLEX_AUDIO_SESSION_DRAINED,
+	/// Closed: the native stream is released.
 	DUPLEX_AUDIO_SESSION_CLOSED
 };
 
 /* Control-thread backend, retained by the session through native cleanup.
  * A failed close keeps ownership; a successful close leaves no native borrower.
  * Realtime processing remains a separate callback ABI, not interface dispatch. */
+/// The native stream behind a `DuplexAudioSession`: what a provider implements
+/// so a session can drive it.
+///
+/// The session calls each method on its control thread, in order, and only in
+/// the states that allow it, so a backend need not check them again. A backend
+/// whose `close` fails still owns its native resources and keeps them for a
+/// retry; once `close` succeeds, nothing native borrows the program. The
+/// callback itself is not a method here: the backend calls the program's
+/// `RealtimeAudioProcess` directly.
+///
+/// @see DuplexAudioSession
+/// @example A backend that needs no device
+///     import Library.Media.Audio.AudioDevice;
+///     import Library.Media.Audio.RealtimeAudio;
+///
+///     class ImmediateBackend implements IAudioSessionBackend {
+///     	public AudioDeviceStatus start() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus suspend() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus drain() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+///     	public unsigned long long epoch() { return 1ULL; }
+///     }
+///
+///     @realtime void silent(void* context, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) { RealtimeAudioSamples.silence(outputs); }
+///
+///     int main() {
+///     	var format = DuplexAudioNegotiatedFormat(1ULL, "", null, "speakers", RealtimeAudioFormat(48000, 2), 128);
+///     	var session = DuplexAudioSession(format, RealtimeAudioProgram(silent, null), ImmediateBackend());
+///     	if (session.start() != AUDIO_DEVICE_OK || session.state() != DUPLEX_AUDIO_SESSION_RUNNING) { return 1; }
+///     	if (session.drain() != AUDIO_DEVICE_WRONG_STATE) { return 1; }
+///     	if (session.suspend() != AUDIO_DEVICE_OK || session.drain() != AUDIO_DEVICE_OK) { return 1; }
+///     	if (session.close() != AUDIO_DEVICE_OK || session.isOpen()) { return 1; }
+///     	return 0;
+///     }
 interface IAudioSessionBackend {
+	/// Starts the device calling the program.
+	///
+	/// @returns `AUDIO_DEVICE_OK`, or the failure; a failed start leaves the
+	/// stream unstarted
 	AudioDeviceStatus start();
+	/// Stops admitting new callbacks; it may return while one is still running.
+	///
+	/// @returns `AUDIO_DEVICE_OK`, or the failure
 	AudioDeviceStatus suspend();
+	/// Waits for the callbacks already admitted to finish.
+	///
+	/// @returns `AUDIO_DEVICE_OK`; the fault that stopped the stream early
+	/// (`AUDIO_DEVICE_NOT_FOUND`, `AUDIO_DEVICE_UNAVAILABLE`,
+	/// `AUDIO_DEVICE_PERMISSION_DENIED` or `AUDIO_DEVICE_FAILED`) once the wait has
+	/// still completed; `AUDIO_DEVICE_BUSY` when it did not complete before the
+	/// backend's deadline; `AUDIO_DEVICE_INDETERMINATE` when the backend cannot
+	/// tell
 	AudioDeviceStatus drain();
+	/// Releases the native stream.
+	///
+	/// @returns `AUDIO_DEVICE_OK` when nothing native is left; any other status
+	/// means the backend still owns its resources and the call may be repeated
 	AudioDeviceStatus close();
+	/// Identifies the current run of the stream.
+	///
+	/// @returns a nonzero value after a successful `start`; the providers use the
+	/// start time in nanoseconds
 	unsigned long long epoch();
 }
 
@@ -451,6 +1011,56 @@ interface IAudioSessionBackend {
  * completed the barrier: drain() then reports that fault (NOT_FOUND,
  * UNAVAILABLE, PERMISSION_DENIED or FAILED), the session is drained, and
  * close() releases it as usual. */
+/// One opened audio stream: started once, suspended once, drained once and
+/// closed once.
+///
+/// The session holds the negotiated format, the program and the backend.
+/// `suspend` closes callback admission; `drain` waits for every admitted
+/// callback and is the reclamation barrier for the program's context; `close`
+/// then releases the native stream. `close` also works on a session that was
+/// never started. To pause playback, have the program write silence; a session
+/// cannot be restarted.
+///
+/// `drain` reports `AUDIO_DEVICE_BUSY` when the barrier did not complete within
+/// the provider's deadline (about five seconds for both platform providers); the session stays
+/// suspended and `drain` may be called again. A stream that stopped early because
+/// its device was lost or failed has still completed the barrier: `drain`
+/// returns that fault, the session is drained, and `close` releases it as usual.
+/// Until `drain`, a lost device shows only as callbacks that stop arriving.
+///
+/// Destroying a session that is still running suspends, drains and closes it,
+/// and throws "audio session could not suspend during destruction", "audio
+/// session could not drain during destruction" or "audio session could not
+/// close during destruction" when a step fails. Use it from one control thread.
+///
+/// @example A drain that misses its deadline once
+///     import Library.Media.Audio.AudioDevice;
+///     import Library.Media.Audio.RealtimeAudio;
+///
+///     class SlowBackend implements IAudioSessionBackend {
+///     	private int drains = 0;
+///     	public AudioDeviceStatus start() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus suspend() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus drain() {
+///     		self.drains++;
+///     		return self.drains == 1 ? AUDIO_DEVICE_BUSY : AUDIO_DEVICE_OK;
+///     	}
+///     	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+///     	public unsigned long long epoch() { return 7ULL; }
+///     }
+///
+///     @realtime void silent(void* context, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) { RealtimeAudioSamples.silence(outputs); }
+///
+///     int main() {
+///     	var format = DuplexAudioNegotiatedFormat(1ULL, "", null, "speakers", RealtimeAudioFormat(48000, 2), 128);
+///     	var session = DuplexAudioSession(format, RealtimeAudioProgram(silent, null), SlowBackend());
+///     	if (session.start() != AUDIO_DEVICE_OK || session.streamEpoch() != 7ULL) { return 1; }
+///     	if (session.suspend() != AUDIO_DEVICE_OK) { return 1; }
+///     	if (session.drain() != AUDIO_DEVICE_BUSY || session.state() != DUPLEX_AUDIO_SESSION_SUSPENDED) { return 1; }
+///     	if (session.drain() != AUDIO_DEVICE_OK || session.state() != DUPLEX_AUDIO_SESSION_DRAINED) { return 1; }
+///     	if (session.close() != AUDIO_DEVICE_OK) { return 1; }
+///     	return 0;
+///     }
 class DuplexAudioSession {
 	private DuplexAudioNegotiatedFormat _format;
 	private RealtimeAudioProgram _program;
@@ -458,6 +1068,14 @@ class DuplexAudioSession {
 	private DuplexAudioSessionState _state;
 	private unsigned long long _streamEpoch;
 
+	/// Makes a session in the ready state; providers make these in `openDuplex`.
+	///
+	/// @param program the program the backend will call; its context must stay
+	/// alive until `drain` completes
+	/// @param backend the native stream, which the session keeps until `close`
+	/// succeeds
+	/// @throws "duplex audio session backend is incomplete" when an argument is
+	/// null
 	public DuplexAudioSession(DuplexAudioNegotiatedFormat format, RealtimeAudioProgram program, IAudioSessionBackend backend) {
 		if (format == null || program == null || backend == null) { throw "duplex audio session backend is incomplete"; }
 		self._format = format;
@@ -467,12 +1085,24 @@ class DuplexAudioSession {
 		self._streamEpoch = 0ULL;
 	}
 
+	/// The formats the callback sees.
+	///
+	/// @returns the negotiated format
 	public DuplexAudioNegotiatedFormat format() { return self._format; }
 
+	/// Where the session is in its life.
+	///
+	/// @returns the current state
 	public DuplexAudioSessionState state() { return self._state; }
 
+	/// The backend's identifier for the current run.
+	///
+	/// @returns 0 before a successful `start`, then the backend's nonzero epoch
 	public unsigned long long streamEpoch() { return self._streamEpoch; }
 
+	/// Whether the session has not been closed yet.
+	///
+	/// @returns false after a successful `close`
 	public bool isOpen() { return self._state != DUPLEX_AUDIO_SESSION_CLOSED; }
 
 	private IAudioSessionBackend backend() {
@@ -480,6 +1110,13 @@ class DuplexAudioSession {
 		return self._backend;
 	}
 
+	/// Starts the device calling the program.
+	///
+	/// @returns `AUDIO_DEVICE_OK` and the running state; `AUDIO_DEVICE_WRONG_STATE`
+	/// unless the session is ready; otherwise the backend's failure, which leaves
+	/// the session ready
+	/// @throws "audio backend started without a stream epoch" when the backend
+	/// starts but reports epoch 0
 	public AudioDeviceStatus start() {
 		if (self._state != DUPLEX_AUDIO_SESSION_READY) { return AUDIO_DEVICE_WRONG_STATE; }
 		AudioDeviceStatus status = self.backend().start();
@@ -491,6 +1128,13 @@ class DuplexAudioSession {
 		return AUDIO_DEVICE_OK;
 	}
 
+	/// Stops admitting new callbacks.
+	///
+	/// Callbacks already running may continue until `drain`.
+	///
+	/// @returns `AUDIO_DEVICE_OK` and the suspended state;
+	/// `AUDIO_DEVICE_WRONG_STATE` unless the session is running; otherwise the
+	/// backend's failure, which leaves it running
 	public AudioDeviceStatus suspend() {
 		if (self._state != DUPLEX_AUDIO_SESSION_RUNNING) { return AUDIO_DEVICE_WRONG_STATE; }
 		AudioDeviceStatus status = self.backend().suspend();
@@ -498,6 +1142,18 @@ class DuplexAudioSession {
 		return status;
 	}
 
+	/// Waits for every admitted callback to finish: the barrier after which the
+	/// program's context may be released.
+	///
+	/// Blocks the calling thread for up to the provider's deadline.
+	///
+	/// @returns `AUDIO_DEVICE_OK` and the drained state; a device fault
+	/// (`AUDIO_DEVICE_NOT_FOUND`, `AUDIO_DEVICE_UNAVAILABLE`,
+	/// `AUDIO_DEVICE_PERMISSION_DENIED` or `AUDIO_DEVICE_FAILED`) that ended the
+	/// stream early, also with the drained state; `AUDIO_DEVICE_BUSY` when the
+	/// deadline passed, leaving the session suspended for a retry;
+	/// `AUDIO_DEVICE_WRONG_STATE` unless the session is suspended;
+	/// `AUDIO_DEVICE_INDETERMINATE` when the provider cannot tell, which is final
 	public AudioDeviceStatus drain() {
 		if (self._state != DUPLEX_AUDIO_SESSION_SUSPENDED) { return AUDIO_DEVICE_WRONG_STATE; }
 		AudioDeviceStatus status = self.backend().drain();
@@ -506,8 +1162,19 @@ class DuplexAudioSession {
 	}
 
 	/* Whether a backend drain status leaves no callback that can touch the program. */
+	/// Whether a backend's drain status means no callback can touch the program.
+	///
+	/// @returns true for `AUDIO_DEVICE_OK` and for the device faults
+	/// `AUDIO_DEVICE_NOT_FOUND`, `AUDIO_DEVICE_UNAVAILABLE`,
+	/// `AUDIO_DEVICE_PERMISSION_DENIED` and `AUDIO_DEVICE_FAILED`
 	class bool drainCompleted(AudioDeviceStatus status) { return status == AUDIO_DEVICE_OK || status == AUDIO_DEVICE_NOT_FOUND || status == AUDIO_DEVICE_UNAVAILABLE || status == AUDIO_DEVICE_PERMISSION_DENIED || status == AUDIO_DEVICE_FAILED; }
 
+	/// Releases the native stream.
+	///
+	/// @returns `AUDIO_DEVICE_OK` and the closed state, also when already closed;
+	/// `AUDIO_DEVICE_WRONG_STATE` for a running or suspended session; otherwise
+	/// the backend's failure, after which the session keeps the backend and `close`
+	/// may be called again
 	public AudioDeviceStatus close() {
 		if (self._state == DUPLEX_AUDIO_SESSION_CLOSED) { return AUDIO_DEVICE_OK; }
 		if (self._state != DUPLEX_AUDIO_SESSION_READY && self._state != DUPLEX_AUDIO_SESSION_DRAINED) { return AUDIO_DEVICE_WRONG_STATE; }
@@ -526,6 +1193,16 @@ class DuplexAudioSession {
 	}
 }
 
+/// The outcome of `openDuplex`: a ready session, or a status and message.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var busy = DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_BUSY);
+///     if (busy.succeeded() || busy.status() != AUDIO_DEVICE_BUSY || busy.message() != "audio device is busy") { return 1; }
+///     bool threw = false;
+///     try { busy.session(); } catch (string error) { threw = error == "duplex audio session open failed"; }
+///     if (!threw) { return 1; }
 class DuplexAudioSessionOpenResult {
 	private AudioDeviceStatus _status;
 	private string _message;
@@ -537,16 +1214,38 @@ class DuplexAudioSessionOpenResult {
 		self._session = session;
 	}
 
+	/// A successful result.
+	///
+	/// @returns a result holding `session`
 	class DuplexAudioSessionOpenResult Opened(DuplexAudioSession session) { return DuplexAudioSessionOpenResult(AUDIO_DEVICE_OK, "", session); }
 
+	/// A failed result.
+	///
+	/// @param status the failure; not `AUDIO_DEVICE_OK`, which would make a result
+	/// that claims success and holds no session
+	/// @param message the text to report; "" uses `audioDeviceStatusMessage`
+	/// @returns a result with no session
 	class DuplexAudioSessionOpenResult Failed(AudioDeviceStatus status, string message = "") { return DuplexAudioSessionOpenResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null); }
 
+	/// Whether a session was opened.
+	///
+	/// @returns true when the status is `AUDIO_DEVICE_OK`
 	public bool succeeded() { return self._status == AUDIO_DEVICE_OK; }
 
+	/// The result's status.
+	///
+	/// @returns `AUDIO_DEVICE_OK` on success
 	public AudioDeviceStatus status() { return self._status; }
 
+	/// What went wrong, for a person.
+	///
+	/// @returns "" on success
 	public string message() { return self._message; }
 
+	/// The opened session.
+	///
+	/// @returns the session of a successful result
+	/// @throws "duplex audio session open failed" when the result failed
 	public DuplexAudioSession session() {
 		DuplexAudioSession? s = self._session;
 		if (s == null) { throw "duplex audio session open failed"; }
@@ -556,13 +1255,106 @@ class DuplexAudioSessionOpenResult {
 
 /* inventory() is a fresh immutable snapshot. openDuplex() rejects a stale
  * generation and returns authoritative callback-facing formats before start. */
+/// A source of audio devices: inventories and duplex sessions.
+///
+/// `Audio.createDevice()` opens the platform's provider. A provider and every
+/// session it opens belong to one control thread, and the provider must
+/// outlive its sessions. The platform providers hold one open session at a
+/// time.
+///
+/// Playing silence on the default output for one second:
+///
+/// ```
+/// import Library.Core.Time.Timer;
+/// import Library.Media.Audio.Audio;
+/// import Library.Media.Audio.AudioDevice;
+/// import Library.Media.Audio.RealtimeAudio;
+///
+/// @realtime void silent(void* context, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) { RealtimeAudioSamples.silence(outputs); }
+///
+/// int main() {
+/// 	IAudioDeviceProvider provider = Audio.createDevice().provider();
+/// 	AudioDeviceInventory inventory = provider.inventory().inventory();
+/// 	AudioDeviceDescriptor? output = inventory.defaultOutput();
+/// 	if (output == null) { return 1; }
+/// 	var request = DuplexAudioOpenRequest.outputOnly(inventory.generation(), output.id(), AudioChannelSelection.leading(2));
+/// 	var opened = provider.openDuplex(request, RealtimeAudioProgram(silent, null));
+/// 	if (!opened.succeeded()) {
+/// 		print(f"cannot open {output.name()}: {opened.message()}");
+/// 		return 1;
+/// 	}
+/// 	DuplexAudioSession session = opened.session();
+/// 	if (session.start() != AUDIO_DEVICE_OK) { return 1; }
+/// 	Timer.sleepMillis(1000);
+/// 	session.suspend();
+/// 	AudioDeviceStatus drained = session.drain();
+/// 	if (drained != AUDIO_DEVICE_OK) { print(audioDeviceStatusMessage(drained)); }
+/// 	if (session.close() != AUDIO_DEVICE_OK || provider.close() != AUDIO_DEVICE_OK) { return 1; }
+/// 	return 0;
+/// }
+/// ```
+///
+/// @see PlatformAudioDeviceProvider
+/// @example A stand-in provider for tests
+///     import Library.Media.Audio.AudioDevice;
+///     import Library.Media.Audio.RealtimeAudio;
+///
+///     class NoDevices implements IAudioDeviceProvider {
+///     	public bool isOpen() { return true; }
+///     	public AudioDeviceInventoryResult inventory() { return AudioDeviceInventoryResult.Failed(AUDIO_DEVICE_UNAVAILABLE); }
+///     	public DuplexAudioSessionOpenResult openDuplex(DuplexAudioOpenRequest request, RealtimeAudioProgram program) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_UNAVAILABLE); }
+///     	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+///     }
+///
+///     string describe(IAudioDeviceProvider provider) {
+///     	var listed = provider.inventory();
+///     	return listed.succeeded() ? f"{listed.inventory().length} devices" : listed.message();
+///     }
+///
+///     int main() { return describe(NoDevices()) == "audio device is unavailable" ? 0 : 1; }
 interface IAudioDeviceProvider {
+	/// Whether the provider has not been closed.
+	///
+	/// @returns false after a successful `close`
 	bool isOpen();
+	/// Reads a fresh, immutable snapshot of the devices.
+	///
+	/// Blocks while the provider asks the system; on Linux that includes probing
+	/// each kernel PCM device and asking a sound server.
+	///
+	/// @returns the snapshot, or a failure; `AUDIO_DEVICE_WRONG_STATE` after
+	/// `close`
 	AudioDeviceInventoryResult inventory();
+	/// Opens a session for a request, ready to start.
+	///
+	/// The provider takes a fresh inventory, checks the request against it and
+	/// sets the devices up, returning the negotiated formats before anything
+	/// plays. It blocks while it does so.
+	///
+	/// @param program the program the device will call; its context must stay
+	/// alive until the session's `drain` completes
+	/// @returns a ready session, or a failure: `AUDIO_DEVICE_INVALID_ARGUMENT` for
+	/// a null argument or a closed provider; `AUDIO_DEVICE_BUSY` while another
+	/// session is open; any status `DuplexAudioOpenRequest.validate` reports; or
+	/// the failure of setting the devices up
 	DuplexAudioSessionOpenResult openDuplex(DuplexAudioOpenRequest request, RealtimeAudioProgram program);
+	/// Closes the provider.
+	///
+	/// @returns `AUDIO_DEVICE_OK`; `AUDIO_DEVICE_BUSY` while a session is open;
+	/// otherwise the failure of releasing a failed setup, which may be retried
 	AudioDeviceStatus close();
 }
 
+/// The outcome of opening a provider: the provider, or a status and message.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var failed = AudioDeviceProviderOpenResult.Failed(AUDIO_DEVICE_UNAVAILABLE, "no ALSA PCM device could be opened");
+///     if (failed.succeeded() || failed.status() != AUDIO_DEVICE_UNAVAILABLE || failed.message() != "no ALSA PCM device could be opened") { return 1; }
+///     bool threw = false;
+///     try { failed.provider(); } catch (string error) { threw = error == "audio device provider open failed"; }
+///     if (!threw) { return 1; }
 class AudioDeviceProviderOpenResult {
 	private AudioDeviceStatus _status;
 	private string _message;
@@ -574,16 +1366,38 @@ class AudioDeviceProviderOpenResult {
 		self._provider = provider;
 	}
 
+	/// A successful result.
+	///
+	/// @returns a result holding `provider`
 	class AudioDeviceProviderOpenResult Opened(IAudioDeviceProvider provider) { return AudioDeviceProviderOpenResult(AUDIO_DEVICE_OK, "", provider); }
 
+	/// A failed result.
+	///
+	/// @param status the failure; not `AUDIO_DEVICE_OK`, which would make a result
+	/// that claims success and holds no provider
+	/// @param message the text to report; "" uses `audioDeviceStatusMessage`
+	/// @returns a result with no provider
 	class AudioDeviceProviderOpenResult Failed(AudioDeviceStatus status, string message = "") { return AudioDeviceProviderOpenResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null); }
 
+	/// Whether the provider was opened.
+	///
+	/// @returns true when the status is `AUDIO_DEVICE_OK`
 	public bool succeeded() { return self._status == AUDIO_DEVICE_OK; }
 
+	/// The result's status.
+	///
+	/// @returns `AUDIO_DEVICE_OK` on success
 	public AudioDeviceStatus status() { return self._status; }
 
+	/// What went wrong, for a person.
+	///
+	/// @returns "" on success
 	public string message() { return self._message; }
 
+	/// The opened provider.
+	///
+	/// @returns the provider of a successful result
+	/// @throws "audio device provider open failed" when the result failed
 	public IAudioDeviceProvider provider() {
 		IAudioDeviceProvider? p = self._provider;
 		if (p == null) { throw "audio device provider open failed"; }
@@ -593,32 +1407,87 @@ class AudioDeviceProviderOpenResult {
 
 /* A provider publishes at most one session at a time; the session's backend
  * clears the lease only once its native close has succeeded. */
+/// The flag that lets a provider publish one session at a time.
+///
+/// `PlatformAudioDeviceProvider` sets it when it opens a session; the
+/// session's `LeasedAudioSessionBackend` clears it once the native stream has
+/// closed.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var lease = AudioSessionLease();
+///     if (lease.active) { return 1; }
+///     lease.active = true;
 class AudioSessionLease {
+	/// Whether a session is open.
 	public bool active = false;
 }
 
+/// A session backend that clears a provider's lease when its stream closes.
+///
+/// Every call passes through to the wrapped backend; `close` also clears the
+/// lease, but only when the wrapped `close` succeeds.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     class ImmediateBackend implements IAudioSessionBackend {
+///     	public AudioDeviceStatus start() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus suspend() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus drain() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+///     	public unsigned long long epoch() { return 1ULL; }
+///     }
+///
+///     int main() {
+///     	var lease = AudioSessionLease();
+///     	lease.active = true;
+///     	var leased = LeasedAudioSessionBackend(lease, ImmediateBackend());
+///     	if (leased.close() != AUDIO_DEVICE_OK || lease.active) { return 1; }
+///     	return 0;
+///     }
 class LeasedAudioSessionBackend implements IAudioSessionBackend {
 	private AudioSessionLease _lease;
 	private IAudioSessionBackend _backend;
 
+	/// Wraps `backend` so that closing it clears `lease`.
+	///
+	/// @throws "leased audio session backend is incomplete" when an argument is
+	/// null
 	public LeasedAudioSessionBackend(AudioSessionLease lease, IAudioSessionBackend backend) {
 		if (lease == null || backend == null) { throw "leased audio session backend is incomplete"; }
 		self._lease = lease;
 		self._backend = backend;
 	}
 
+	/// Starts the wrapped backend.
+	///
+	/// @returns the wrapped backend's status
 	public AudioDeviceStatus start() { return self._backend.start(); }
 
+	/// Suspends the wrapped backend.
+	///
+	/// @returns the wrapped backend's status
 	public AudioDeviceStatus suspend() { return self._backend.suspend(); }
 
+	/// Drains the wrapped backend.
+	///
+	/// @returns the wrapped backend's status
 	public AudioDeviceStatus drain() { return self._backend.drain(); }
 
+	/// Closes the wrapped backend and, when that succeeds, clears the lease.
+	///
+	/// @returns the wrapped backend's status
 	public AudioDeviceStatus close() {
 		var status = self._backend.close();
 		if (status == AUDIO_DEVICE_OK) { self._lease.active = false; }
 		return status;
 	}
 
+	/// The wrapped backend's epoch.
+	///
+	/// @returns the wrapped backend's value
 	public unsigned long long epoch() { return self._backend.epoch(); }
 }
 
@@ -626,6 +1495,18 @@ class LeasedAudioSessionBackend implements IAudioSessionBackend {
  * resources exist, including after a failure, so the provider can retain and
  * release them; a prepared setup also names the inventory generation its
  * negotiated format reports. */
+/// What a platform's `prepare` produced: a backend ready to become a session,
+/// or a failure.
+///
+/// A failed setup still carries its backend whenever native resources exist,
+/// so the provider can keep and release them; a prepared one also names the
+/// inventory generation its negotiated format reports.
+///
+/// @example
+///     import Library.Media.Audio.AudioDevice;
+///
+///     var setup = AudioSessionSetup.failed(AUDIO_DEVICE_UNAVAILABLE, null);
+///     if (setup.status() != AUDIO_DEVICE_UNAVAILABLE || setup.backend() != null || setup.generation() != 0ULL || setup.message() != "") { return 1; }
 class AudioSessionSetup {
 	private AudioDeviceStatus _status;
 	private string _message;
@@ -640,34 +1521,156 @@ class AudioSessionSetup {
 		self._generation = generation;
 	}
 
+	/// A setup ready to become a session.
+	///
+	/// @param generation the inventory generation the session reports, never 0
+	/// @returns the setup
+	/// @throws "invalid audio session setup" when `backend` is null or the
+	/// generation is 0
 	class AudioSessionSetup prepared(IAudioSessionBackend backend, unsigned long long generation) { return AudioSessionSetup(AUDIO_DEVICE_OK, "", backend, generation); }
 
+	/// A failed setup.
+	///
+	/// @param backend the native resources the attempt created, or null when it
+	/// created none
+	/// @param message the text to report; "" lets the provider use
+	/// `audioDeviceStatusMessage`
+	/// @returns the setup
+	/// @throws "failed audio session setup requires an error status" when
+	/// `status` is `AUDIO_DEVICE_OK`
 	class AudioSessionSetup failed(AudioDeviceStatus status, IAudioSessionBackend? backend, string message = "") {
 		if (status == AUDIO_DEVICE_OK) { throw "failed audio session setup requires an error status"; }
 		return AudioSessionSetup(status, message, backend, 0ULL);
 	}
 
+	/// The setup's status.
+	///
+	/// @returns `AUDIO_DEVICE_OK` for a prepared setup
 	public AudioDeviceStatus status() { return self._status; }
 
+	/// What went wrong, for a person.
+	///
+	/// @returns the message given to `failed`, which may be ""
 	public string message() { return self._message; }
 
+	/// The backend the setup created.
+	///
+	/// @returns the backend, or null for a failure that created no native
+	/// resources
 	public IAudioSessionBackend? backend() { return self._backend; }
 
+	/// The inventory generation the session reports.
+	///
+	/// @returns the generation of a prepared setup, 0 for a failed one
 	public unsigned long long generation() { return self._generation; }
 }
 
 /* The native half of a provider: hardware inventory and session setup.
  * prepare() runs only after inventory() has published the snapshot the
  * request was validated against, and finds its devices in that snapshot. */
+/// The native half of a device provider: the hardware inventory and session
+/// setup. `PlatformAudioDeviceProvider` supplies the rest.
+///
+/// The provider calls these methods on its control thread. It calls `prepare`
+/// only after `inventory` has published the snapshot the request was checked
+/// against, and passes that snapshot.
+///
+/// @see PlatformAudioDeviceProvider
+/// @example A platform with one virtual output
+///     import Library.Media.Audio.AudioDevice;
+///     import Library.Media.Audio.RealtimeAudio;
+///
+///     class ImmediateBackend implements IAudioSessionBackend {
+///     	public AudioDeviceStatus start() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus suspend() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus drain() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+///     	public unsigned long long epoch() { return 1ULL; }
+///     }
+///
+///     class VirtualPlatform implements IAudioDevicePlatform {
+///     	public string name() { return "virtual"; }
+///     	public AudioDeviceInventoryResult inventory() {
+///     		Vector<AudioDeviceDescriptor> devices = [AudioDeviceDescriptor("null", "Null Output", 0, 2, false, true, AudioStreamCapability.unknown())];
+///     		return AudioDeviceInventoryResult.Available(AudioDeviceInventory(1ULL, devices));
+///     	}
+///     	public AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory) { return AudioSessionSetup.prepared(ImmediateBackend(), inventory.generation()); }
+///     }
+///
+///     int main() {
+///     	var opened = PlatformAudioDeviceProvider.open(VirtualPlatform());
+///     	if (!opened.succeeded()) { return 1; }
+///     	AudioDeviceDescriptor? output = opened.provider().inventory().inventory().defaultOutput();
+///     	if (output == null || output.id() != "null") { return 1; }
+///     	return opened.provider().close() == AUDIO_DEVICE_OK ? 0 : 1;
+///     }
 interface IAudioDevicePlatform {
+	/// The platform's name, used in messages.
+	///
+	/// @returns a name such as "CoreAudio"
 	string name();
+	/// Reads the platform's devices.
+	///
+	/// @returns a snapshot, or a failure; the generation must change whenever
+	/// anything selectable does
 	AudioDeviceInventoryResult inventory();
+	/// Sets up the native stream for a request that has passed validation.
+	///
+	/// @param inventory the snapshot the request was checked against
+	/// @returns a prepared setup, or a failed one that carries any native
+	/// resources it created
 	AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory);
 }
 
 /* The provider every platform shares: one control thread, one published
  * session at a time, and failed setups retained until their native cleanup
  * succeeds. The provider must outlive its sessions. */
+/// The device provider every platform shares: one control thread, one open
+/// session at a time, and failed setups kept until their native cleanup
+/// succeeds.
+///
+/// A platform supplies an `IAudioDevicePlatform`; this class adds the session
+/// lease, the checks of `openDuplex` and the order of cleanup. `openDuplex`
+/// first retries the cleanup of an earlier failed setup, takes a fresh
+/// inventory, validates the request, prepares it, and wraps the backend so
+/// that the lease clears when the session closes.
+///
+/// Destroying an open provider closes it and throws "<name> provider destroyed
+/// before its sessions closed" when that fails. The provider must outlive its
+/// sessions.
+///
+/// @example One session at a time
+///     import Library.Media.Audio.AudioDevice;
+///     import Library.Media.Audio.RealtimeAudio;
+///
+///     class ImmediateBackend implements IAudioSessionBackend {
+///     	public AudioDeviceStatus start() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus suspend() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus drain() { return AUDIO_DEVICE_OK; }
+///     	public AudioDeviceStatus close() { return AUDIO_DEVICE_OK; }
+///     	public unsigned long long epoch() { return 1ULL; }
+///     }
+///
+///     class VirtualPlatform implements IAudioDevicePlatform {
+///     	public string name() { return "virtual"; }
+///     	public AudioDeviceInventoryResult inventory() {
+///     		Vector<AudioDeviceDescriptor> devices = [AudioDeviceDescriptor("null", "Null Output", 0, 2, false, true, AudioStreamCapability.unknown())];
+///     		return AudioDeviceInventoryResult.Available(AudioDeviceInventory(1ULL, devices));
+///     	}
+///     	public AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory) { return AudioSessionSetup.prepared(ImmediateBackend(), inventory.generation()); }
+///     }
+///
+///     @realtime void silent(void* context, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) { RealtimeAudioSamples.silence(outputs); }
+///
+///     int main() {
+///     	IAudioDeviceProvider provider = PlatformAudioDeviceProvider.open(VirtualPlatform()).provider();
+///     	var program = RealtimeAudioProgram(silent, null);
+///     	var request = DuplexAudioOpenRequest.outputOnly(1ULL, "null", AudioChannelSelection.leading(2));
+///     	DuplexAudioSession session = provider.openDuplex(request, program).session();
+///     	if (provider.openDuplex(request, program).status() != AUDIO_DEVICE_BUSY || provider.close() != AUDIO_DEVICE_BUSY) { return 1; }
+///     	if (session.close() != AUDIO_DEVICE_OK) { return 1; }
+///     	return provider.close() == AUDIO_DEVICE_OK ? 0 : 1;
+///     }
 class PlatformAudioDeviceProvider implements IAudioDeviceProvider {
 	private bool _open = true;
 	private IAudioDevicePlatform _platform;
@@ -677,6 +1680,10 @@ class PlatformAudioDeviceProvider implements IAudioDeviceProvider {
 	private PlatformAudioDeviceProvider(IAudioDevicePlatform platform) { self._platform = platform; }
 
 	/* Opens a provider whose first inventory succeeds. */
+	/// Opens a provider over `platform` and reads its first inventory.
+	///
+	/// @returns the provider; `AUDIO_DEVICE_INVALID_ARGUMENT` for a null platform;
+	/// or the first inventory's failure
 	class AudioDeviceProviderOpenResult open(IAudioDevicePlatform platform) {
 		if (platform == null) { return AudioDeviceProviderOpenResult.Failed(AUDIO_DEVICE_INVALID_ARGUMENT, audioDeviceStatusMessage(AUDIO_DEVICE_INVALID_ARGUMENT)); }
 		var provider = PlatformAudioDeviceProvider(platform);
@@ -685,13 +1692,32 @@ class PlatformAudioDeviceProvider implements IAudioDeviceProvider {
 		return AudioDeviceProviderOpenResult.Opened(provider);
 	}
 
+	/// Whether the provider has not been closed.
+	///
+	/// @returns false after a successful `close`
 	public bool isOpen() { return self._open; }
 
+	/// Reads a fresh snapshot from the platform.
+	///
+	/// @returns the snapshot, or the platform's failure; `AUDIO_DEVICE_WRONG_STATE`
+	/// after `close`
 	public AudioDeviceInventoryResult inventory() {
 		if (!self._open) { return AudioDeviceInventoryResult.Failed(AUDIO_DEVICE_WRONG_STATE, audioDeviceStatusMessage(AUDIO_DEVICE_WRONG_STATE)); }
 		return self._platform.inventory();
 	}
 
+	/// Opens a session for a request, ready to start.
+	///
+	/// @param program the program the device will call; its context must stay
+	/// alive until the session's `drain` completes
+	/// @returns a ready session; `AUDIO_DEVICE_INVALID_ARGUMENT` for a null
+	/// argument or a closed provider; `AUDIO_DEVICE_BUSY` while another session is
+	/// open; the failure of cleaning up an earlier failed setup, with the message
+	/// "Previous audio setup cleanup is still pending"; any status of the fresh
+	/// inventory or of `DuplexAudioOpenRequest.validate`; or the failure of
+	/// `prepare`
+	/// @throws "prepared audio setup has no backend" when a platform reports a
+	/// prepared setup without a backend
 	public DuplexAudioSessionOpenResult openDuplex(DuplexAudioOpenRequest request, RealtimeAudioProgram program) {
 		if (!self._open || request == null || program == null) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_INVALID_ARGUMENT, audioDeviceStatusMessage(AUDIO_DEVICE_INVALID_ARGUMENT)); }
 		if (self._lease.active) { return DuplexAudioSessionOpenResult.Failed(AUDIO_DEVICE_BUSY, audioDeviceStatusMessage(AUDIO_DEVICE_BUSY)); }
@@ -730,6 +1756,11 @@ class PlatformAudioDeviceProvider implements IAudioDeviceProvider {
 		return DuplexAudioSessionOpenResult.Failed(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message);
 	}
 
+	/// Closes the provider once no session is open.
+	///
+	/// @returns `AUDIO_DEVICE_OK`; `AUDIO_DEVICE_BUSY` while a session is open;
+	/// otherwise the failure of releasing a failed setup, which keeps the provider
+	/// open for a retry
 	public AudioDeviceStatus close() {
 		if (self._lease.active) { return AUDIO_DEVICE_BUSY; }
 		if (self._pending != null) {

@@ -1,10 +1,19 @@
-/* Response-header ownership policy for the HTTP/1.1 server. */
+//! Which response fields `HTTPServer.respond` keeps for itself.
 import Library.Core.Text.Strings;
 
+/// The response fields an application may not supply.
 class HTTPResponseHeaders {
-	/* Framing and connection-lifecycle headers are owned by HTTPServer.respond.
-	 * RFC 9110/9112 hop-by-hop fields must not be forwarded through the
-	 * application-supplied extra-header boundary. */
+	/// Whether a field name is one the server writes itself or that must not
+	/// be forwarded.
+	///
+	/// The framing and connection fields belong to `HTTPServer.respond`, and
+	/// the hop-by-hop fields of RFC 9110 and 9112 must not pass through the
+	/// application's extra fields.
+	///
+	/// @returns true, in any case, for `Content-Type`, `Content-Length`,
+	/// `Cache-Control`, `Connection`, `Keep-Alive`, `Proxy-Authenticate`,
+	/// `Proxy-Authorization`, `Proxy-Connection`, `TE`, `Trailer`,
+	/// `Transfer-Encoding` and `Upgrade`, and for null
 	class bool reserved(string? name) {
 		if (name == null) { return true; }
 		string lower = name.toLower();

@@ -1,13 +1,33 @@
-/* btrc standard library — StringBuilder
- * Amortized-growth text assembly for callers that emit output incrementally.
- * The backing allocation stays private; toString() returns an independent,
- * tracked btrc string, so the builder can be cleared or destroyed afterward. */
+//! A growable byte buffer for assembling text piece by piece.
+//!
+//! Appending costs amortized constant time per byte: the buffer starts at 64
+//! bytes when first used and doubles as it fills. Building a long string with
+//! repeated `+` copies the whole string each time; a builder does not.
+//!
+//! @example
+//!     import Library.Core.Text.StringBuilder;
+//!
+//!     StringBuilder line = StringBuilder();
+//!     line.append("total");
+//!     line.appendChar(':');
+//!     line.appendRepeat(' ', 2);
+//!     line.append("42");
+//!     if (line.toString() != "total:  42") { return 1; }
+//!     line.clear();
+//!     if (!line.isEmpty()) { return 1; }
 
+/// Accumulates text in a private buffer and copies it out on request.
+///
+/// `toString` returns an independent string, so the builder can be cleared,
+/// reused or released afterwards. The buffer is freed when the last
+/// reference to the builder goes away. A builder is not safe to share
+/// between threads without a lock.
 class StringBuilder {
 	private char* data;
 	private int len;
 	private int cap;
 
+	/// An empty builder. No memory is allocated until the first append.
 	public StringBuilder() {
 		self.data = null;
 		self.len = 0;
@@ -33,6 +53,10 @@ class StringBuilder {
 		self.cap = nextCap;
 	}
 
+	/// Appends the bytes of a string, up to its first NUL.
+	///
+	/// @param text the text to add; null and "" add nothing
+	/// @throws a string when the contents would grow past 2147483646 bytes
 	public void append(string text) {
 		if (text == null) { return; }
 		int count = __btrc_string_length(text);
@@ -42,12 +66,24 @@ class StringBuilder {
 		self.len += count;
 	}
 
+	/// Appends one byte.
+	///
+	/// Appending `'\0'` stores the byte, but `toString` then ends the text at
+	/// it.
+	///
+	/// @param value the byte to add
+	/// @throws a string when the contents would grow past 2147483646 bytes
 	public void appendChar(char value) {
 		self.reserveAdditional(1);
 		self.data[self.len] = value;
 		self.len++;
 	}
 
+	/// Appends the same byte several times, as for indentation or padding.
+	///
+	/// @param value the byte to add
+	/// @param count how many copies; 0 or less adds nothing
+	/// @throws a string when the contents would grow past 2147483646 bytes
 	public void appendRepeat(char value, int count) {
 		if (count <= 0) { return; }
 		self.reserveAdditional(count);
@@ -55,10 +91,21 @@ class StringBuilder {
 		self.len += count;
 	}
 
+	/// Whether nothing has been appended since the builder was made or last
+	/// cleared.
+	///
+	/// @returns true when the contents are empty
 	public bool isEmpty() { return self.len == 0; }
 
+	/// Empties the builder and keeps its buffer for reuse.
 	public void clear() { self.len = 0; }
 
+	/// Copies the contents into a new string.
+	///
+	/// The builder is unchanged and can keep growing. Each call copies the
+	/// whole contents.
+	///
+	/// @returns an independent string the caller owns; "" when empty
 	public string toString() {
 		char* result = (char*)__btrc_safe_realloc(null, (size_t)self.len + (size_t)1);
 		if (self.len > 0) {

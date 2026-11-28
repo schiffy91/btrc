@@ -1,12 +1,61 @@
-/* btrc standard library — transport-owned practice-audio values.
- *
- * These immutable values cross the control/worker side of a realtime clip
- * transport. Callback storage and queues are implementation details; callers
- * receive bounded capture and telemetry polls with explicit availability.
- */
+//! Practice settings for a `RealtimeClipTransport`, and the telemetry and
+//! captured input it reports while a clip plays.
+//!
+//! Practice adds a beat grid to playback: an optional count-in before the clip
+//! starts, a metronome click on every beat, the input mixed into the output
+//! (monitoring), and every input frame of one channel captured with the
+//! practice frame it was heard at. The transport applies a configuration at
+//! its next block; the callback then publishes one telemetry snapshot per
+//! block, and one captured sample per input frame while the clip plays, into
+//! bounded queues, which
+//! the control thread drains with `pollPracticeTelemetry` and
+//! `pollPracticeInput`.
+//!
+//! Practice frames count at the configuration's `transportRate()`, while clip
+//! positions count clip frames at the transport format's sample rate; the
+//! transport converts between the two. Every value here is immutable and
+//! belongs to the control thread.
 
 import Library.Media.Realtime.RealtimeClock;
 
+/// Practice settings: the practice timeline's rate, the beat grid, count-in,
+/// metronome, input monitoring and input latency.
+///
+/// Monitoring and the click are added to every output channel, and the sum is
+/// clamped to -1 to 1. The click is a square wave of `clickFrames` device
+/// frames at the metronome gain. Capture records the monitored channel whether
+/// or not monitoring is on.
+///
+/// @see RealtimeClipTransport.configurePractice
+/// @example A one-beat count-in with monitoring
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Realtime.RealtimeClock;
+///     import Library.Media.Transport.RealtimeClipPractice;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var format = RealtimeAudioFormat(8000, 1);
+///     RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(8, 1, 8, 8, 1, 16, 8))).transport();
+///     RealtimeClip silence = RealtimeClip.open(format, 16LL).clip();
+///     RealtimeClipToken token = transport.stage(silence).token();
+///     // Beats every 4 frames, one beat of count-in, a 2-frame click at half scale, input monitored at full scale.
+///     var practice = RealtimeClipPracticeConfiguration(RealtimeFrameRate(8000), 4LL, 1, true, 500, 2, true, 0, 1000);
+///     transport.configurePractice(practice);
+///     transport.activate(token);
+///     transport.play(token);
+///
+///     const float input[8] = {0.25f, 0.25f, 0.25f, 0.25f, 0.25f, 0.25f, 0.25f, 0.25f};
+///     float output[8];
+///     struct AudioBlockView block = {1, 1, 8, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+///     if (!RealtimeClipTransport.render(transport.renderer(), block, Span(input), Span(output))) { return 1; }
+///     // The count-in click (+0.5, -0.5) rides on the monitored input.
+///     if (output[0] != 0.75f || output[1] != -0.25f || output[2] != 0.25f) { return 1; }
+///     RealtimeClipPracticeTelemetry telemetry = transport.pollPracticeTelemetry().telemetry();
+///     if (telemetry.countInClicks() != 1ULL || telemetry.metronomeClicks() != 1ULL || telemetry.phase() != REALTIME_CLIP_PRACTICE_PLAYING) { return 1; }
+///     // Capture starts with the clip, at practice frame 0, after four frames of count-in.
+///     RealtimeClipPracticeInputSample first = transport.pollPracticeInput().sample();
+///     if (first.transportFrame() != 0LL || first.deviceFrame() != 4LL || first.sample() != 0.25f) { return 1; }
+///     transport.suspend();
+///     transport.close();
 class RealtimeClipPracticeConfiguration {
 	private RealtimeFrameRate _transportRate;
 	private long long _beatIntervalFrames;
@@ -20,6 +69,29 @@ class RealtimeClipPracticeConfiguration {
 	private bool _inputLatencyKnown;
 	private long long _inputLatencyFrames;
 
+	/// Makes a practice configuration.
+	///
+	/// @param transportRate the rate practice frames count at, at most 384000
+	/// frames per second
+	/// @param beatIntervalFrames practice frames from one beat to the next, 1 to
+	/// 2^57 - 1
+	/// @param countInBeats beats played before the clip starts, 0 to 64; the clip
+	/// waits through them
+	/// @param metronomeEnabled whether beats click
+	/// @param metronomeGainPermille the click's level in thousandths of full
+	/// scale, 0 to 1000
+	/// @param clickFrames how many device frames one click lasts, 1 to 8192
+	/// @param monitorEnabled whether the input channel is mixed into the output
+	/// @param monitorInputChannel the input channel to monitor and capture, 0 to
+	/// 255
+	/// @param monitorGainPermille the monitored input's level in thousandths, 0
+	/// to 2000
+	/// @param inputLatencyKnown whether `inputLatencyFrames` is a measured value
+	/// @param inputLatencyFrames how many device frames the input lags the output;
+	/// captured input is mapped to the practice frame that was playing that long
+	/// before. Must be 0 when `inputLatencyKnown` is false.
+	/// @throws "invalid realtime practice configuration" when `transportRate` is
+	/// null or a value is out of range
 	public RealtimeClipPracticeConfiguration(RealtimeFrameRate transportRate, long long beatIntervalFrames, int countInBeats, bool metronomeEnabled, int metronomeGainPermille, int clickFrames, bool monitorEnabled, int monitorInputChannel, int monitorGainPermille, bool inputLatencyKnown = false, long long inputLatencyFrames = 0LL) {
 		if (transportRate == null || transportRate.framesPerSecond() > 384000 || beatIntervalFrames <= 0LL || beatIntervalFrames > 144115188075855871LL || countInBeats < 0 || countInBeats > 64 || metronomeGainPermille < 0 || metronomeGainPermille > 1000 || clickFrames <= 0 || clickFrames > 8192 || monitorInputChannel < 0 || monitorInputChannel > 255 || monitorGainPermille < 0 || monitorGainPermille > 2000 || inputLatencyFrames < 0LL || (!inputLatencyKnown && inputLatencyFrames != 0LL)) { throw "invalid realtime practice configuration"; }
 		self._transportRate = transportRate;
@@ -35,48 +107,107 @@ class RealtimeClipPracticeConfiguration {
 		self._inputLatencyFrames = inputLatencyFrames;
 	}
 
+	/// The rate practice frames count at.
+	///
+	/// @returns the frame rate
 	public RealtimeFrameRate transportRate() { return self._transportRate; }
 
+	/// Practice frames from one beat to the next.
+	///
+	/// @returns a positive frame count
 	public long long beatIntervalFrames() { return self._beatIntervalFrames; }
 
+	/// Beats played before the clip starts.
+	///
+	/// @returns 0 to 64
 	public int countInBeats() { return self._countInBeats; }
 
+	/// Whether beats click.
+	///
+	/// @returns true when the metronome is on
 	public bool metronomeEnabled() { return self._metronomeEnabled; }
 
+	/// The click's level.
+	///
+	/// @returns thousandths of full scale, 0 to 1000
 	public int metronomeGainPermille() { return self._metronomeGainPermille; }
 
+	/// How long one click lasts.
+	///
+	/// @returns device frames, 1 to 8192
 	public int clickFrames() { return self._clickFrames; }
 
+	/// Whether the input channel is mixed into the output.
+	///
+	/// @returns true when monitoring is on
 	public bool monitorEnabled() { return self._monitorEnabled; }
 
+	/// The input channel monitored and captured.
+	///
+	/// @returns a zero-based channel
 	public int monitorInputChannel() { return self._monitorInputChannel; }
 
+	/// The monitored input's level.
+	///
+	/// @returns thousandths, 0 to 2000
 	public int monitorGainPermille() { return self._monitorGainPermille; }
 
+	/// Whether the input latency is a measured value.
+	///
+	/// @returns true when `inputLatencyFrames` is used
 	public bool inputLatencyKnown() { return self._inputLatencyKnown; }
 
+	/// How many device frames the input lags the output.
+	///
+	/// @returns 0 when the latency is not known
 	public long long inputLatencyFrames() { return self._inputLatencyFrames; }
 }
 
+/// Where the practice layer is in its cycle.
 enum RealtimeClipPracticePhase {
+	/// No practice running: not configured, no clip playing, or paused.
 	REALTIME_CLIP_PRACTICE_IDLE,
+	/// Count-in beats are playing and the clip waits.
 	REALTIME_CLIP_PRACTICE_COUNT_IN,
+	/// The clip plays on the practice timeline.
 	REALTIME_CLIP_PRACTICE_PLAYING
 };
 
+/// What input monitoring did in the last block.
 enum RealtimeClipInputMonitorState {
+	/// Monitoring is off.
 	REALTIME_CLIP_INPUT_MONITOR_DISABLED,
+	/// The monitored channel is mixed into the output.
 	REALTIME_CLIP_INPUT_MONITOR_ACTIVE,
+	/// Monitoring is on, but the block had no input.
 	REALTIME_CLIP_INPUT_MONITOR_INPUT_UNAVAILABLE,
+	/// Monitoring is on, but the input has fewer channels than the monitored
+	/// channel needs.
 	REALTIME_CLIP_INPUT_MONITOR_CHANNEL_UNAVAILABLE
 };
 
+/// One captured input frame of the monitored channel, with the device frame
+/// it was heard at and the practice frame it maps to.
+///
+/// @example
+///     import Library.Media.Transport.RealtimeClipPractice;
+///
+///     var sample = RealtimeClipPracticeInputSample(4LL, 1LL, 0LL, 0.25f);
+///     if (sample.deviceFrame() != 4LL || sample.transportFrame() != 0LL || sample.sample() != 0.25f) { return 1; }
+///     bool rejected = false;
+///     try { RealtimeClipPracticeInputSample(4LL, 1LL, 0LL, 2.0f); } catch (string error) { rejected = error == "invalid realtime practice input sample"; }
+///     if (!rejected) { return 1; }
 class RealtimeClipPracticeInputSample {
 	private long long _deviceFrame;
 	private long long _mappingGeneration;
 	private long long _transportFrame;
 	private float _sample;
 
+	/// Makes a captured sample; the transport makes them in `pollPracticeInput`.
+	///
+	/// @throws "invalid realtime practice input sample" when a frame is negative,
+	/// `mappingGeneration` is 0 or less, or `sample` is not a finite value from -1
+	/// to 1
 	public RealtimeClipPracticeInputSample(long long deviceFrame, long long mappingGeneration, long long transportFrame, float sample) {
 		if (deviceFrame < 0LL || mappingGeneration <= 0LL || transportFrame < 0LL || !isfinite(sample) || sample < -1.0f || sample > 1.0f) { throw "invalid realtime practice input sample"; }
 		self._deviceFrame = deviceFrame;
@@ -86,22 +217,54 @@ class RealtimeClipPracticeInputSample {
 	}
 
 	/* The block's input device frame plus this frame's offset in the block. */
+	/// The device frame the sample was captured at: the block's input device frame
+	/// plus the frame's offset in the block.
+	///
+	/// @returns a frame of the input device's timeline
 	public long long deviceFrame() { return self._deviceFrame; }
 
+	/// The practice mapping the sample was mapped with.
+	///
+	/// Samples with different generations were mapped from different anchors,
+	/// such as before and after a seek, a loop wrap or a speed change.
+	///
+	/// @returns a positive generation
 	public long long mappingGeneration() { return self._mappingGeneration; }
 
 	/* In frames of the practice configuration's transportRate(). */
+	/// The practice frame the sample maps to, at the configuration's
+	/// `transportRate()`.
+	///
+	/// @returns a frame from 0; with a known input latency, the frame that was
+	/// playing that many device frames earlier
 	public long long transportFrame() { return self._transportFrame; }
 
+	/// The captured value, clamped to -1 to 1.
+	///
+	/// @returns the sample
 	public float sample() { return self._sample; }
 }
 
+/// What polling for captured input found.
 enum RealtimeClipPracticeInputPollKind {
+	/// A captured sample.
 	REALTIME_CLIP_PRACTICE_INPUT_AVAILABLE,
+	/// Nothing has been captured since the last poll.
 	REALTIME_CLIP_PRACTICE_INPUT_EMPTY,
+	/// The transport is closed.
 	REALTIME_CLIP_PRACTICE_INPUT_UNAVAILABLE
 };
 
+/// The result of polling a transport for captured input.
+///
+/// @example
+///     import Library.Media.Transport.RealtimeClipPractice;
+///
+///     var poll = RealtimeClipPracticeInputPoll.empty();
+///     if (poll.kind() != REALTIME_CLIP_PRACTICE_INPUT_EMPTY) { return 1; }
+///     bool threw = false;
+///     try { poll.sample(); } catch (string error) { threw = error == "realtime practice input sample is unavailable"; }
+///     if (!threw) { return 1; }
 class RealtimeClipPracticeInputPoll {
 	private RealtimeClipPracticeInputPollKind _kind;
 	private RealtimeClipPracticeInputSample? _sample;
@@ -112,20 +275,61 @@ class RealtimeClipPracticeInputPoll {
 		self._sample = sample;
 	}
 
+	/// A poll that found a sample.
+	///
+	/// @returns a poll holding `sample`
 	class RealtimeClipPracticeInputPoll available(RealtimeClipPracticeInputSample sample) { return RealtimeClipPracticeInputPoll(REALTIME_CLIP_PRACTICE_INPUT_AVAILABLE, sample); }
 
+	/// A poll that found nothing.
+	///
+	/// @returns an empty poll
 	class RealtimeClipPracticeInputPoll empty() { return RealtimeClipPracticeInputPoll(REALTIME_CLIP_PRACTICE_INPUT_EMPTY, null); }
 
+	/// A poll of a closed transport.
+	///
+	/// @returns an unavailable poll
 	class RealtimeClipPracticeInputPoll unavailable() { return RealtimeClipPracticeInputPoll(REALTIME_CLIP_PRACTICE_INPUT_UNAVAILABLE, null); }
 
+	/// What the poll found.
+	///
+	/// @returns the kind
 	public RealtimeClipPracticeInputPollKind kind() { return self._kind; }
 
+	/// The captured sample.
+	///
+	/// @returns the sample of an available poll
+	/// @throws "realtime practice input sample is unavailable" when the poll is
+	/// empty or unavailable
 	public RealtimeClipPracticeInputSample sample() {
 		if (self._sample == null) { throw "realtime practice input sample is unavailable"; }
 		return self._sample;
 	}
 }
 
+/// A snapshot of the practice layer, published at the end of every block the
+/// transport renders.
+///
+/// The counters run from when the transport opened; `inputPeakPermille` covers
+/// only the block since the previous snapshot.
+///
+/// @example Reading the snapshot of one block
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipPractice;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var format = RealtimeAudioFormat(8000, 1);
+///     RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(8, 1, 4, 4, 1, 8, 4))).transport();
+///     const float noInput[1] = {0.0f};
+///     float output[8];
+///     struct AudioBlockView block = {0, 1, 8, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+///     RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+///     RealtimeClipPracticeTelemetryPoll poll = transport.pollPracticeTelemetry();
+///     if (poll.kind() != REALTIME_CLIP_PRACTICE_TELEMETRY_AVAILABLE) { return 1; }
+///     RealtimeClipPracticeTelemetry telemetry = poll.telemetry();
+///     if (telemetry.callbacks() != 1ULL || telemetry.deviceFrame() != 8LL || telemetry.phase() != REALTIME_CLIP_PRACTICE_IDLE || telemetry.xrunsKnown()) { return 1; }
+///     if (transport.pollPracticeTelemetry().kind() != REALTIME_CLIP_PRACTICE_TELEMETRY_EMPTY) { return 1; }
+///     transport.suspend();
+///     transport.close();
 class RealtimeClipPracticeTelemetry {
 	private long long _deviceFrame;
 	private long long _mappingGeneration;
@@ -146,6 +350,12 @@ class RealtimeClipPracticeTelemetry {
 	private unsigned long long _xruns;
 	private unsigned long long _callbackViolations;
 
+	/// Makes a snapshot; the transport makes them in `pollPracticeTelemetry`.
+	///
+	/// @throws "invalid realtime practice telemetry" when `deviceFrame`,
+	/// `mappingGeneration` or `inputLatencyFrames` is negative, `inputPeakPermille`
+	/// is outside 0 to 1000, or a latency or xrun count is nonzero while marked
+	/// unknown
 	public RealtimeClipPracticeTelemetry(long long deviceFrame, long long mappingGeneration, long long mappedTransportFrame, RealtimeClipPracticePhase phase, RealtimeClipInputMonitorState monitorState, unsigned long long callbacks, unsigned long long capturedInputFrames, unsigned long long monitoredInputFrames, unsigned long long droppedInputFrames, unsigned long long droppedTelemetrySnapshots, unsigned long long countInClicks, unsigned long long metronomeClicks, int inputPeakPermille, bool inputLatencyKnown, long long inputLatencyFrames, bool xrunsKnown, unsigned long long xruns, unsigned long long callbackViolations) {
 		if (deviceFrame < 0LL || mappingGeneration < 0LL || inputPeakPermille < 0 || inputPeakPermille > 1000 || inputLatencyFrames < 0LL || (!inputLatencyKnown && inputLatencyFrames != 0LL) || (!xrunsKnown && xruns != 0ULL)) { throw "invalid realtime practice telemetry"; }
 		self._deviceFrame = deviceFrame;
@@ -168,50 +378,126 @@ class RealtimeClipPracticeTelemetry {
 		self._callbackViolations = callbackViolations;
 	}
 
+	/// The output device frame after the block.
+	///
+	/// @returns a frame of the output device's timeline
 	public long long deviceFrame() { return self._deviceFrame; }
 
+	/// The transport's mapping generation after the block.
+	///
+	/// @returns the generation captured input carries
 	public long long mappingGeneration() { return self._mappingGeneration; }
 
 	/* Negative only while count-in is ahead of transport frame zero. */
+	/// The last practice frame the block mapped.
+	///
+	/// @returns a practice frame; negative only during a count-in that started
+	/// before practice frame 0
 	public long long mappedTransportFrame() { return self._mappedTransportFrame; }
 
+	/// Where the practice layer is.
+	///
+	/// @returns the phase
 	public RealtimeClipPracticePhase phase() { return self._phase; }
 
+	/// What input monitoring did in the block.
+	///
+	/// @returns the monitor state
 	public RealtimeClipInputMonitorState monitorState() { return self._monitorState; }
 
+	/// How many blocks the transport has rendered.
+	///
+	/// @returns the count
 	public unsigned long long callbacks() { return self._callbacks; }
 
+	/// Input frames captured so far.
+	///
+	/// @returns the count
 	public unsigned long long capturedInputFrames() { return self._capturedInputFrames; }
 
+	/// Input frames mixed into the output so far.
+	///
+	/// @returns the count
 	public unsigned long long monitoredInputFrames() { return self._monitoredInputFrames; }
 
+	/// Captured frames lost because the capture queue was full.
+	///
+	/// Poll `pollPracticeInput` more often or raise
+	/// `RealtimeClipTransportLimits.captureCapacity`.
+	///
+	/// @returns the count
 	public unsigned long long droppedInputFrames() { return self._droppedInputFrames; }
 
+	/// Snapshots lost because the telemetry queue was full.
+	///
+	/// @returns the count
 	public unsigned long long droppedTelemetrySnapshots() { return self._droppedTelemetrySnapshots; }
 
+	/// Count-in clicks played so far.
+	///
+	/// @returns the count
 	public unsigned long long countInClicks() { return self._countInClicks; }
 
+	/// Metronome clicks played after the count-in so far.
+	///
+	/// @returns the count
 	public unsigned long long metronomeClicks() { return self._metronomeClicks; }
 
+	/// The loudest monitored-channel sample since the previous snapshot.
+	///
+	/// @returns thousandths of full scale, 0 to 1000
 	public int inputPeakPermille() { return self._inputPeakPermille; }
 
+	/// Whether the configured input latency is a measured value.
+	///
+	/// @returns the configuration's `inputLatencyKnown()`
 	public bool inputLatencyKnown() { return self._inputLatencyKnown; }
 
+	/// The configured input latency.
+	///
+	/// @returns device frames, 0 when not known
 	public long long inputLatencyFrames() { return self._inputLatencyFrames; }
 
+	/// Whether the xrun count is known.
+	///
+	/// @returns always false from `RealtimeClipTransport`, which does not see the
+	/// device's xruns
 	public bool xrunsKnown() { return self._xrunsKnown; }
 
+	/// Device overruns and underruns.
+	///
+	/// @returns 0 unless `xrunsKnown()` is true
 	public unsigned long long xruns() { return self._xruns; }
 
+	/// How often the callback could not keep the practice mapping consistent.
+	///
+	/// It counts frames it could not map, mapping restarts that lost the previous
+	/// anchor, and an exhausted generation counter. It stays 0 in normal use.
+	///
+	/// @returns the count
 	public unsigned long long callbackViolations() { return self._callbackViolations; }
 }
 
+/// What polling for practice telemetry found.
 enum RealtimeClipPracticeTelemetryPollKind {
+	/// A snapshot.
 	REALTIME_CLIP_PRACTICE_TELEMETRY_AVAILABLE,
+	/// No block has been rendered since the last poll.
 	REALTIME_CLIP_PRACTICE_TELEMETRY_EMPTY,
+	/// The transport is closed.
 	REALTIME_CLIP_PRACTICE_TELEMETRY_UNAVAILABLE
 };
 
+/// The result of polling a transport for practice telemetry.
+///
+/// @example
+///     import Library.Media.Transport.RealtimeClipPractice;
+///
+///     var poll = RealtimeClipPracticeTelemetryPoll.unavailable();
+///     if (poll.kind() != REALTIME_CLIP_PRACTICE_TELEMETRY_UNAVAILABLE) { return 1; }
+///     bool threw = false;
+///     try { poll.telemetry(); } catch (string error) { threw = error == "realtime practice telemetry is unavailable"; }
+///     if (!threw) { return 1; }
 class RealtimeClipPracticeTelemetryPoll {
 	private RealtimeClipPracticeTelemetryPollKind _kind;
 	private RealtimeClipPracticeTelemetry? _telemetry;
@@ -222,14 +508,31 @@ class RealtimeClipPracticeTelemetryPoll {
 		self._telemetry = telemetry;
 	}
 
+	/// A poll that found a snapshot.
+	///
+	/// @returns a poll holding `telemetry`
 	class RealtimeClipPracticeTelemetryPoll available(RealtimeClipPracticeTelemetry telemetry) { return RealtimeClipPracticeTelemetryPoll(REALTIME_CLIP_PRACTICE_TELEMETRY_AVAILABLE, telemetry); }
 
+	/// A poll that found nothing.
+	///
+	/// @returns an empty poll
 	class RealtimeClipPracticeTelemetryPoll empty() { return RealtimeClipPracticeTelemetryPoll(REALTIME_CLIP_PRACTICE_TELEMETRY_EMPTY, null); }
 
+	/// A poll of a closed transport.
+	///
+	/// @returns an unavailable poll
 	class RealtimeClipPracticeTelemetryPoll unavailable() { return RealtimeClipPracticeTelemetryPoll(REALTIME_CLIP_PRACTICE_TELEMETRY_UNAVAILABLE, null); }
 
+	/// What the poll found.
+	///
+	/// @returns the kind
 	public RealtimeClipPracticeTelemetryPollKind kind() { return self._kind; }
 
+	/// The snapshot.
+	///
+	/// @returns the telemetry of an available poll
+	/// @throws "realtime practice telemetry is unavailable" when the poll is empty
+	/// or unavailable
 	public RealtimeClipPracticeTelemetry telemetry() {
 		if (self._telemetry == null) { throw "realtime practice telemetry is unavailable"; }
 		return self._telemetry;

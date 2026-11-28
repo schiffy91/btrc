@@ -1,14 +1,88 @@
-/* The host's worker pools. `[[package.providers]]` selects WorkerPoolProvider
- * for the target: forked worker processes on linux and macOS
- * (Unix/WorkerPoolProvider), the owner itself as the only worker on windows
- * and iOS (WorkerPoolProvider). Host entry points hand a HostWorkerPools to
- * their owners and never name a provider. */
+//! The worker pools this host can run: forked worker processes on Linux and
+//! macOS, and the owner as its own single worker where a program cannot fork.
+//!
+//! A program's entry point hands a `HostWorkerPools` to the code that needs
+//! workers, which sees only `IWorkerPoolFactory` and never names a provider.
+//!
+//! On Linux and macOS each worker is a copy of the owner made with `fork`
+//! when the pool opens, so it starts with everything the owner had built,
+//! shared copy-on-write, and keeps what it builds between requests. Owner and
+//! worker talk over a Unix socket pair, written with `MSG_NOSIGNAL`, so a
+//! dead peer shows up as a failed write or end of input and the pool never
+//! changes how the process handles `SIGPIPE`. A worker that exits, is killed
+//! or sends a malformed reply fails the pool: every worker is killed and
+//! reaped. Workers leave through `_exit`, so they never run the owner's exit
+//! handlers or flush its output a second time.
+//!
+//! @platform windows partial There is no `fork`: `open` gives an
+//! `InlineWorkerPool`, whose one worker is the caller, when one worker is
+//! asked for and null otherwise, and `suggestedWorkers` is 1.
+//! @platform ios partial An iOS app may not start another process: `open`
+//! gives an `InlineWorkerPool`, whose one worker is the caller, when one
+//! worker is asked for and null otherwise, and `suggestedWorkers` is 1.
+//! @platform android unsupported No provider: the package selects the forked
+//! pool for Linux and macOS and the inline pool for Windows and iOS, and
+//! neither has been qualified for Android yet.
+//!
+//! @example
+//! ```btrc
+//! import Library.System.Concurrency.HostWorkerPools;
+//! import Library.System.Concurrency.WorkerPools;
+//!
+//! class Doubler implements IWorkerRequestHandler {
+//! 	public Doubler() {}
+//!
+//! 	public string handle(string request) {
+//! 		if (request.isEmpty()) { throw "empty request"; }
+//! 		return request + request;
+//! 	}
+//! }
+//!
+//! int main() {
+//! 	HostWorkerPools pools = HostWorkerPools();
+//! 	IWorkerPool? pool = pools.open(1, Doubler());
+//! 	if (pool == null) { pool = InlineWorkerPool(Doubler()); }
+//! 	if (!pool.send(0, "ab")) { return 1; }
+//! 	WorkerReply reply = pool.awaitReply(5000);
+//! 	if (reply.kind != WorkerReplyKind.WORKER_REPLY_READY || reply.payload != "abab") { return 1; }
+//! 	if (!pool.send(0, "")) { return 1; }
+//! 	WorkerReply raised = pool.awaitReply(5000);
+//! 	if (raised.kind != WorkerReplyKind.WORKER_REPLY_RAISED || raised.error != "empty request") { return 1; }
+//! 	return pool.close() ? 0 : 1;
+//! }
+//! ```
+
 import Library.System.Concurrency.WorkerPools;
 
+/// The `IWorkerPoolFactory` for the host the program was compiled for.
+///
+/// @example
+///     import Library.System.Concurrency.HostWorkerPools;
+///
+///     HostWorkerPools pools = HostWorkerPools();
+///     int workers = pools.suggestedWorkers();
+///     if (workers < 1 || workers > 4) { return 1; }
+/// @see IWorkerPoolFactory
 class HostWorkerPools implements IWorkerPoolFactory {
+	/// Makes the factory; it holds no state.
 	public HostWorkerPools() {}
 
+	/// Starts a pool of workers that run a handler.
+	///
+	/// On Linux and macOS it forks the workers at once, after flushing
+	/// stdout and stderr so buffered output is not written twice.
+	///
+	/// @param workers how many workers, 1 to 64
+	/// @param handler the code every worker runs
+	/// @returns the started pool; null when `workers` is out of range, when
+	/// another thread is running (a lock that thread held at the fork would
+	/// stay held forever in each worker), or when a socket pair or a fork
+	/// fails
 	public IWorkerPool? open(int workers, IWorkerRequestHandler handler) { return WorkerPoolProvider.open(workers, handler); }
 
+	/// How many workers suit this host when the caller has no preference.
+	///
+	/// @returns one per online CPU, from 1 to 4: past four, measured compiles
+	/// gained little and each worker costs its own memory
 	public int suggestedWorkers() { return WorkerPoolProvider.suggestedWorkers(); }
 }

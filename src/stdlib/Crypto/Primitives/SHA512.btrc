@@ -1,21 +1,44 @@
-/* SHA-512 and SHA-384 (FIPS 180-4) over raw buffers.
- *
- * `update` borrows its input for the call; `finish` writes the digest
- * and clears the state, so one instance hashes one message. Ed25519 hashes
- * secret material with it, which is why nothing here branches on the data. */
+//! SHA-512 and SHA-384 (FIPS 180-4).
+//!
+//! `SHA512` and `SHA384` are the two digests, each with raw-buffer and
+//! `Bytes` methods and each an `IBinaryDigest`; `SHA512State` is the engine
+//! they share. An instance hashes one message: `update` borrows its input for
+//! the call, `finish` writes the digest and clears the state, and any use
+//! after that throws. Ed25519 hashes secret material with it, which is why
+//! nothing here branches on the data.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.SHA512;
+//!
+//!     // FIPS 180-4 examples: SHA-512 and SHA-384 of "abc".
+//!     Bytes abc = Bytes.fromString("abc");
+//!     if (SHA512.digestBytes(abc).toHex() != "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+//!         + "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f") { return 1; }
+//!     if (SHA384.digestBytes(abc).toHex() != "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded163"
+//!         + "1a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7") { return 1; }
+//!
+//!     SHA512 hash = SHA512();
+//!     hash.updateBytes(Bytes.fromString("ab"));
+//!     hash.updateBytes(Bytes.fromString("c"));
+//!     if (hash.finishBytes() != SHA512.digestBytes(abc)) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Hash.SHA256;
 
-/* The words a message passes through, kept in one structure so `finish` can
- * clear them. */
+/// The words one SHA-512 message passes through, kept in one structure so
+/// `SHA512State.finish` can clear them.
 struct SHA512Core {
 	unsigned long long state[8];
 	unsigned long long words[80];
 	unsigned char pending[128];
 };
 
+/// The SHA-512 compression engine that `SHA512` and `SHA384` share.
+///
+/// One instance hashes one message; using it after `finish` throws.
+/// Destroying an instance clears its state. An instance holds mutable state
+/// and no lock, so give each thread its own.
 class SHA512State {
 	private struct SHA512Core core;
 	private int pendingLength = 0;
@@ -23,6 +46,10 @@ class SHA512State {
 	private bool finished = false;
 	private int digestWords;
 
+	/// Starts a hash from the SHA-384 or the SHA-512 initial values.
+	///
+	/// @param sha384 true for SHA-384, whose digest is 48 bytes; false for
+	/// SHA-512, whose digest is 64
 	public SHA512State(bool sha384) {
 		static const unsigned long long initial[8] = {
 			0x6a09e667f3bcc908ULL, 0xbb67ae8584caa73bULL, 0x3c6ef372fe94f82bULL, 0xa54ff53a5f1d36f1ULL,
@@ -107,6 +134,10 @@ class SHA512State {
 		self.core.state[7] = self.core.state[7] + h;
 	}
 
+	/// Adds `length` bytes to the message.
+	///
+	/// @param data borrowed for the call only
+	/// @throws when the hash is finished or `length` is negative
 	public void update(unsigned char* data, int length) {
 		if (self.finished) { throw "SHA512 is finished"; }
 		if (length < 0) { throw "negative SHA512 message length"; }
@@ -134,8 +165,11 @@ class SHA512State {
 		}
 	}
 
-	/* Write the digest to `out` and clear everything the message
-	 * left in this instance. */
+	/// Writes the digest to `out` and clears everything the message left in
+	/// this instance.
+	///
+	/// @param out receives 64 bytes for SHA-512 or 48 for SHA-384
+	/// @throws when the hash is already finished
 	public void finish(unsigned char* out) {
 		if (self.finished) { throw "SHA512 is finished"; }
 		self.finished = true;
@@ -171,13 +205,27 @@ class SHA512State {
 	}
 }
 
+/// An incremental SHA-512 hash with a 64-byte digest.
+///
+/// One instance hashes one message; using it after `finish` throws. An
+/// instance holds mutable state and no lock, so give each thread its own.
 class SHA512 implements IBinaryDigest {
 	private SHA512State state = SHA512State(false);
 
+	/// Starts a SHA-512 hash.
 	public SHA512() {}
 
+	/// Adds `length` bytes to the message.
+	///
+	/// @param data borrowed for the call only
+	/// @throws when the hash is finished or `length` is negative
 	public void update(unsigned char* data, int length) { self.state.update(data, length); }
 
+	/// Adds the bytes of `data` to the message, copying them through a stack
+	/// buffer that is wiped afterwards.
+	///
+	/// @param data the bytes to add; null or empty adds nothing
+	/// @throws when the hash is finished and `data` is not empty
 	public void updateBytes(Bytes data) {
 		if (data == null) { return; }
 		unsigned char chunk[128];
@@ -193,9 +241,16 @@ class SHA512 implements IBinaryDigest {
 		ConstantTime.wipe(chunk, 128);
 	}
 
-	/* Write 64 bytes and clear the state. */
+	/// Writes the 64-byte digest and clears the state.
+	///
+	/// @param out receives 64 bytes
+	/// @throws when the hash is already finished
 	public void finish(unsigned char* out) { self.state.finish(out); }
 
+	/// Finishes the hash and returns the digest.
+	///
+	/// @returns a new `Bytes` of 64 bytes
+	/// @throws when the hash is already finished
 	public Bytes finishBytes() {
 		unsigned char out[64];
 		self.state.finish(out);
@@ -204,12 +259,21 @@ class SHA512 implements IBinaryDigest {
 		return result;
 	}
 
+	/// Writes the 64-byte digest of one buffer.
+	///
+	/// @param out receives 64 bytes
+	/// @param data the message, `length` bytes
+	/// @throws when `length` is negative
 	class void digest(unsigned char* out, unsigned char* data, int length) {
 		SHA512 hash = SHA512();
 		hash.update(data, length);
 		hash.finish(out);
 	}
 
+	/// The 64-byte digest of one `Bytes` buffer.
+	///
+	/// @param data the message; null hashes the empty message
+	/// @returns a new `Bytes` of 64 bytes
 	class Bytes digestBytes(Bytes data) {
 		SHA512 hash = SHA512();
 		hash.updateBytes(data);
@@ -217,13 +281,27 @@ class SHA512 implements IBinaryDigest {
 	}
 }
 
+/// An incremental SHA-384 hash with a 48-byte digest.
+///
+/// One instance hashes one message; using it after `finish` throws. An
+/// instance holds mutable state and no lock, so give each thread its own.
 class SHA384 implements IBinaryDigest {
 	private SHA512State state = SHA512State(true);
 
+	/// Starts a SHA-384 hash.
 	public SHA384() {}
 
+	/// Adds `length` bytes to the message.
+	///
+	/// @param data borrowed for the call only
+	/// @throws when the hash is finished or `length` is negative
 	public void update(unsigned char* data, int length) { self.state.update(data, length); }
 
+	/// Adds the bytes of `data` to the message, copying them through a stack
+	/// buffer that is wiped afterwards.
+	///
+	/// @param data the bytes to add; null or empty adds nothing
+	/// @throws when the hash is finished and `data` is not empty
 	public void updateBytes(Bytes data) {
 		if (data == null) { return; }
 		unsigned char chunk[128];
@@ -239,9 +317,16 @@ class SHA384 implements IBinaryDigest {
 		ConstantTime.wipe(chunk, 128);
 	}
 
-	/* Write 48 bytes and clear the state. */
+	/// Writes the 48-byte digest and clears the state.
+	///
+	/// @param out receives 48 bytes
+	/// @throws when the hash is already finished
 	public void finish(unsigned char* out) { self.state.finish(out); }
 
+	/// Finishes the hash and returns the digest.
+	///
+	/// @returns a new `Bytes` of 48 bytes
+	/// @throws when the hash is already finished
 	public Bytes finishBytes() {
 		unsigned char out[48];
 		self.state.finish(out);
@@ -250,12 +335,21 @@ class SHA384 implements IBinaryDigest {
 		return result;
 	}
 
+	/// Writes the 48-byte digest of one buffer.
+	///
+	/// @param out receives 48 bytes
+	/// @param data the message, `length` bytes
+	/// @throws when `length` is negative
 	class void digest(unsigned char* out, unsigned char* data, int length) {
 		SHA384 hash = SHA384();
 		hash.update(data, length);
 		hash.finish(out);
 	}
 
+	/// The 48-byte digest of one `Bytes` buffer.
+	///
+	/// @param data the message; null hashes the empty message
+	/// @returns a new `Bytes` of 48 bytes
 	class Bytes digestBytes(Bytes data) {
 		SHA384 hash = SHA384();
 		hash.updateBytes(data);

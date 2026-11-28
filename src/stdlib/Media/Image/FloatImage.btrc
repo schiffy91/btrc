@@ -1,16 +1,44 @@
-/* Scene-referred linear RGBA32F image buffer and floating-point comparison oracle. */
+//! Linear RGBA32F images, and a floating-point comparison of two of them for
+//! tests.
+//!
+//! A `FloatImage` holds scene-referred linear light, so its values are not
+//! limited to 0..1; `ImageCodec.decodeLinear` on macOS and iOS returns values
+//! outside that range for bright or wide-gamut colours. Converting to and from
+//! an 8-bit `Image` applies or removes the sRGB transfer curve, and converting
+//! to 8 or 16 bits clamps.
 
 import Library.Core.Collections.Array;
 import Library.Media.Image.Pixels;
 
+/// The difference between two float images, channel by channel, for tests.
+///
+/// @example
+///     import Library.Media.Image.FloatImage;
+///
+///     FloatImage a = FloatImage(2, 2);
+///     FloatImage b = FloatImage(2, 2);
+///     b.setPixel(1, 1, 0.01f, 0.0f, 0.0f, 0.0f);
+///     FloatImageDiff diff = FloatImageDiff.compare(a, b);
+///     if (!diff.comparable || diff.pixelCount != 4 || !diff.matches(0.02) || diff.matches(0.001)) { return 1; }
+///     if (FloatImageDiff.compare(a, FloatImage(1, 1)).comparable) { return 1; }
 class FloatImageDiff {
+	/// Whether the images could be compared: false when one was null or their
+	/// sizes differed.
 	public bool comparable;
+	/// "float image dimensions differ" when the images could not be compared,
+	/// otherwise "".
 	public string error;
+	/// How many pixels were compared.
 	public int pixelCount;
+	/// The largest absolute difference in any one channel.
 	public double maxAbsDiff;
+	/// The mean absolute difference over every channel of every pixel.
 	public double meanAbsError;
+	/// The peak signal-to-noise ratio in decibels for a peak of 1.0; 999 when the
+	/// images are identical or empty.
 	public double psnr;
 
+	/// Records the figures of a comparison; `compare` makes these.
 	public FloatImageDiff(bool comparable, string error, int pixelCount, double maxAbsDiff, double meanAbsError, double psnr) {
 		self.comparable = comparable;
 		self.error = error;
@@ -20,8 +48,16 @@ class FloatImageDiff {
 		self.psnr = psnr;
 	}
 
+	/// Whether the images were compared and no channel differs by more than
+	/// `tolerance`.
+	///
+	/// @returns false when `comparable` is false
 	public bool matches(double tolerance) { return self.comparable && self.maxAbsDiff <= tolerance; }
 
+	/// Compares two float images channel by channel, alpha included.
+	///
+	/// @returns the figures, or a result that is not comparable when either image
+	/// is null or their sizes differ
 	class FloatImageDiff compare(FloatImage a, FloatImage b) {
 		if (a == null || b == null || a.width != b.width || a.height != b.height) {
 			return FloatImageDiff(false, "float image dimensions differ", 0, 0.0, 0.0, 0.0);
@@ -45,12 +81,38 @@ class FloatImageDiff {
 	}
 }
 
+/// A linear RGBA32F image: four floats per pixel, in the order red, green,
+/// blue, alpha, top row first.
+///
+/// Alpha is straight. A new image is all zeros, transparent black. The size
+/// follows the rules of `Image.validDimensions`, except that one side may be 0
+/// whatever the other is, which makes an empty image. `setPixel` checks its
+/// coordinates; the reads `red`, `green`, `blue` and `alpha` do not: a column
+/// past the row's end reads the next row, and an index outside the pixels
+/// throws "Array index out of bounds".
+///
+/// @example
+///     import Library.Media.Image.FloatImage;
+///     import Library.Media.Image.Pixels;
+///
+///     Image srgb = Image(2, 1);
+///     srgb.setRGBA(0, 0, 255, 128, 0);
+///     FloatImage linear = FloatImage.fromRGBA8(srgb);
+///     if (linear.red(0, 0) != 1.0f || linear.green(0, 0) < 0.21f || linear.green(0, 0) > 0.22f || linear.alpha(1, 0) != 0.0f) { return 1; }
+///     if (!linear.toRGBA8().diff(srgb).exact()) { return 1; }
 class FloatImage {
+	/// The number of columns; it may be 0.
 	public int width;
+	/// The number of rows; it may be 0.
 	public int height;
-	/* Tightly packed top-to-bottom RGBA32F pixels (width * height * 4 floats). */
+	/// The pixels as `width * height * 4` floats, in the order red, green, blue,
+	/// alpha, top row first.
 	public Array<float> pixels;
 
+	/// Makes a transparent black image of the given size.
+	///
+	/// @throws "Invalid FloatImage dimensions" when a side is negative, or both
+	/// are positive and the size fails `Image.validDimensions`
 	public FloatImage(int width, int height) {
 		if (width < 0 || height < 0 || (width > 0 && height > 0 && !Image.validDimensions(width, height))) {
 			throw "Invalid FloatImage dimensions";
@@ -61,12 +123,19 @@ class FloatImage {
 		self.pixels = storage;
 	}
 
+	/// Removes the sRGB transfer curve from one channel value.
+	///
+	/// @param c an sRGB-encoded value, normally 0 to 1
+	/// @returns the linear value; 0 for 0 or less, and above 1 for a value above 1
 	class float srgbToLinear(float c) {
 		if (c <= 0.0f) { return 0.0f; }
 		if (c <= 0.04045f) { return c / 12.92f; }
 		return (float)pow(((double)c + 0.055) / 1.055, 2.4);
 	}
 
+	/// Applies the sRGB transfer curve to one linear value, clamping it to 0..1.
+	///
+	/// @returns the encoded value, 0 to 1
 	class float linearToSrgb(float c) {
 		if (c <= 0.0f) { return 0.0f; }
 		if (c >= 1.0f) { return 1.0f; }
@@ -74,6 +143,13 @@ class FloatImage {
 		return (float)(1.055 * pow((double)c, 1.0 / 2.4) - 0.055);
 	}
 
+	/// Converts an 8-bit image to float.
+	///
+	/// @param decodeSRGB true to remove the sRGB curve from red, green and blue;
+	/// false to scale them to 0..1 as they are. Alpha is always scaled linearly.
+	/// @returns a new float image of the same size
+	/// @throws "FloatImage.fromRGBA8 requires a valid Image" when `image` is null
+	/// or empty
 	class FloatImage fromRGBA8(Image image, bool decodeSRGB = true) {
 		if (image == null || image.data == null) { throw "FloatImage.fromRGBA8 requires a valid Image"; }
 		FloatImage out = FloatImage(image.width, image.height);
@@ -97,8 +173,16 @@ class FloatImage {
 		return out;
 	}
 
+	/// Whether the image has no pixels.
+	///
+	/// @returns true when either side is 0
 	public bool isEmpty() { return self.width == 0 || self.height == 0; }
 
+	/// Replaces one pixel.
+	///
+	/// @param a the alpha; the default 1 is opaque
+	/// @throws "FloatImage pixel index out of bounds" when the pixel is outside
+	/// the image
 	public void setPixel(int x, int y, float r, float g, float b, float a = 1.0f) {
 		if (x < 0 || y < 0 || x >= self.width || y >= self.height) { throw "FloatImage pixel index out of bounds"; }
 		int off = (y * self.width + x) * 4;
@@ -108,14 +192,41 @@ class FloatImage {
 		self.pixels.set(off + 3, a);
 	}
 
+	/// The red value of one pixel, with no coordinate check.
+	///
+	/// @returns the value
+	/// @throws "Array index out of bounds: <index> (length=<length>)" when the
+	/// pixel's index falls outside the pixels
 	public float red(int x, int y) { return self.pixels.get((y * self.width + x) * 4); }
 
+	/// The green value of one pixel, with no coordinate check.
+	///
+	/// @returns the value
+	/// @throws "Array index out of bounds: <index> (length=<length>)" when the
+	/// pixel's index falls outside the pixels
 	public float green(int x, int y) { return self.pixels.get((y * self.width + x) * 4 + 1); }
 
+	/// The blue value of one pixel, with no coordinate check.
+	///
+	/// @returns the value
+	/// @throws "Array index out of bounds: <index> (length=<length>)" when the
+	/// pixel's index falls outside the pixels
 	public float blue(int x, int y) { return self.pixels.get((y * self.width + x) * 4 + 2); }
 
+	/// The alpha of one pixel, with no coordinate check.
+	///
+	/// @returns the value
+	/// @throws "Array index out of bounds: <index> (length=<length>)" when the
+	/// pixel's index falls outside the pixels
 	public float alpha(int x, int y) { return self.pixels.get((y * self.width + x) * 4 + 3); }
 
+	/// Converts to an 8-bit image, clamping each channel to 0..1 and rounding.
+	///
+	/// @param encodeSRGB true to apply the sRGB curve to red, green and blue
+	/// first; alpha is always scaled linearly
+	/// @returns a new image of the same size
+	/// @throws "Image dimensions out of range: <width> x <height>" when one side is
+	/// 0 and the other is not
 	public Image toRGBA8(bool encodeSRGB = true) {
 		Image out = Image(self.width, self.height);
 		int count = self.width * self.height;
@@ -142,6 +253,11 @@ class FloatImage {
 		return out;
 	}
 
+	/// The pixels as 16-bit integers, each value clamped to 0..1 and scaled to
+	/// 0..65,535, with no transfer curve.
+	///
+	/// @returns a new array of `width * height * 4` values, in the order of
+	/// `pixels`
 	public Array<unsigned short> toU16Linear() {
 		int n = self.width * self.height * 4;
 		Array<unsigned short> out = Array(n);

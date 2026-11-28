@@ -1,10 +1,36 @@
-/* RFC 8017 public-key verification. Every operand of the modular arithmetic
- * is public; these routines must never be used with a private exponent. */
+//! RSA signature verification (RFC 8017) for the TLS signature schemes.
+//!
+//! Verification only. Every operand of the modular arithmetic is public and
+//! the arithmetic is not constant time, so it must never be used with a
+//! private exponent. `RSA.verify` accepts PKCS #1 v1.5 and RSA-PSS signatures
+//! made with an RSA encryption key, with SHA-256, SHA-384 or SHA-512, for
+//! moduli of 2048 to 8192 bits.
+//!
+//! @example Refusing a forged signature
+//!     import Library.Crypto.Primitives.RSA;
+//!
+//!     // A 2048-bit odd modulus, the usual exponent 65537, and a signature
+//!     // of zeros, which no RSA key produces for a real message.
+//!     Bytes modulus = Bytes.zeros(256);
+//!     modulus.set(0, 0xc5);
+//!     modulus.set(255, 0x01);
+//!     Bytes? exponent = Bytes.fromHex("010001");
+//!     if (exponent == null) { return 1; }
+//!     Bytes message = Bytes.fromString("certificate to be signed");
+//!     Bytes signature = Bytes.zeros(256);
+//!     if (RSA.verify(0x0401, modulus, exponent, message, signature)) { return 1; }
+//!     if (RSA.verify(0x0804, modulus, exponent, message, signature)) { return 1; }
+
 import Library.Core.Bytes;
 import Library.Crypto.Primitives.Montgomery;
 import Library.Crypto.Primitives.SHA512;
 import Library.Crypto.Hash.SHA256;
 
+/// RSA signature verification for TLS: PKCS #1 v1.5 and RSA-PSS with
+/// SHA-256, SHA-384 or SHA-512.
+///
+/// Call `RSA.verify`; each call makes its own working instance, so calls may
+/// run on any thread.
 class RSA {
 	private Montgomery arithmetic = Montgomery();
 
@@ -84,9 +110,28 @@ class RSA {
 		return memcmp(h, block, (size_t)hlen) == 0;
 	}
 
-	/* Verify a TLS SignatureScheme (rsa_pkcs1 or rsa_pss_rsae with SHA-256,
-	 * SHA-384 or SHA-512). The modulus and exponent are unsigned big-endian
-	 * integers. A DER sign octet, if present, is accepted only where needed. */
+	/// Whether `signature` is a valid RSA signature of `message` under the
+	/// public key (`modulus`, `exponent`).
+	///
+	/// PKCS #1 v1.5 must match the complete DigestInfo, with its algorithm
+	/// identifier, NULL parameters and digest length, and every padding byte.
+	/// PSS must use MGF1 with the scheme's hash and a salt as long as the
+	/// digest, as TLS 1.3 requires.
+	///
+	/// @param scheme the TLS SignatureScheme: 0x0401, 0x0501 or 0x0601 for
+	/// rsa_pkcs1 with SHA-256, SHA-384 or SHA-512; 0x0804, 0x0805 or 0x0806
+	/// for rsa_pss_rsae with the same hashes
+	/// @param modulus the unsigned big-endian modulus, 2048 to 8192 bits and
+	/// odd; one leading zero byte, as DER writes it, is accepted when the
+	/// next byte has its top bit set
+	/// @param exponent the unsigned big-endian public exponent: odd, at least
+	/// 3, at most 8 bytes and below the modulus; a DER sign byte is accepted
+	/// the same way
+	/// @param message the signed message, hashed here
+	/// @param signature exactly as long as the modulus without its sign byte
+	/// @returns false for an unknown scheme, a null argument, a key or
+	/// signature outside those limits, a signature not below the modulus, or
+	/// one that does not match
 	class bool verify(int scheme, Bytes modulus, Bytes exponent, Bytes message, Bytes signature) {
 		RSA operation = RSA();
 		return operation.verifySignature(scheme, modulus, exponent, message, signature);

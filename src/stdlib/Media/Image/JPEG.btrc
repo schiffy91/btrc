@@ -1,32 +1,162 @@
+//! JPEG decoding and encoding written in btrc, the same on every platform.
+//!
+//! `JPEG.decode` reads 8-bit sequential and progressive DCT frames with
+//! Huffman or arithmetic coding and restart intervals, in grayscale, YCbCr,
+//! RGB, CMYK or Adobe YCCK. It reconstructs samples with an integer inverse
+//! transform and interpolates two-fold chroma subsampling at the sample
+//! centres. Lossless (`SOF3`) Huffman frames of 2 to 8 bits decode too, with
+//! all seven predictors and point transforms. Colour is converted without an
+//! ICC profile. Invalid data and unsupported coding processes throw.
+//!
+//! `JPEG.encode` writes a baseline JFIF file in full-resolution (4:4:4) YCbCr
+//! with the example tables of ITU-T T.81 Annex K, scaled by quality.
+//! `JPEGHeader.inspect` reads the dimensions, EXIF orientation and ICC profile
+//! without decoding pixels, and `JPEGPhoto` decodes once to make several
+//! upright thumbnails. `JPEG.decodeLossless16` and `JPEG.encodeLossless16`
+//! read and write the 2- to 16-bit lossless frames of camera RAW tiles.
+
 import ./JPEG/Reader.btrc;
 import ./JPEG/Writer.btrc;
 
+/// JPEG decoding and encoding.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.JPEG;
+///     import Library.Media.Image.Pixels;
+///
+///     Image image = Image(16, 16);
+///     image.fill(RGBA(200, 60, 20));
+///     Bytes jpeg = JPEG.encode(image, 90);
+///     Image decoded = JPEG.decode(jpeg);
+///     // JPEG is lossy: compare with a tolerance.
+///     if (decoded.width != 16 || !decoded.diff(image, 6).matches()) { return 1; }
 class JPEG {
+	/// Decodes a JPEG to an opaque RGBA image in its stored orientation.
+	///
+	/// The EXIF orientation is not applied: read it with `JPEGHeader.inspect` and
+	/// apply it with `Image.oriented`. A lossless frame's samples keep their
+	/// stored values, so samples of fewer than 8 bits are not scaled up to 0..255.
+	///
+	/// @param maxPixels the most pixels to accept
+	/// @returns a new image whose every pixel has alpha 255
+	/// @throws "JPEG exceeds pixel limit" when the frame has more than `maxPixels`
+	/// pixels or more than an `Image` holds
+	/// @throws "JPEG coefficient storage exceeds limit" when the padded planes
+	/// would hold more than 134,217,728 coefficients (about 44 million pixels of
+	/// 4:4:4 colour; 1,073,741,820 samples for a lossless frame), or a frame has
+	/// more than 10 blocks per minimum coded unit
+	/// @throws "Could not allocate JPEG raster", "Could not allocate JPEG
+	/// coefficients" or "Could not allocate JPEG samples" when memory runs out
+	/// @throws "Invalid JPEG decode request" when `bytes` is null or `maxPixels`
+	/// is 0 or less
+	/// @throws another message, such as "Invalid JPEG signature", "Unsupported
+	/// JPEG coding process" or "Missing JPEG end marker", when the data is
+	/// malformed, truncated or in a coding process this reader lacks
 	class Image decode(Bytes bytes, int maxPixels = 64000000) { return JPEGReader(bytes, maxPixels).decode(); }
 
-	// Unpack 2..16-bit lossless Huffman JPEG (SOF3) used by DNG/TIFF-RAW tiles.
+	/// Decodes a lossless Huffman JPEG (`SOF3`) of 2 to 16 bits, as DNG and TIFF
+	/// camera RAW tiles hold, to its raw samples.
+	///
+	/// The result has the frame's `width`, `height`, `components` and `precision`,
+	/// and `samples`, where sample `c` of pixel (x, y) is at
+	/// `(y * width + x) * components + c`. The sample array is an `Array`, whose
+	/// allocation ends the process if it fails.
+	///
+	/// @param maxPixels the most pixels to accept
+	/// @returns the samples and the frame's layout
+	/// @throws "Expected lossless JPEG frame" when the frame is not lossless
+	/// @throws "JPEG exceeds pixel limit" when the frame has more than `maxPixels`
+	/// pixels
+	/// @throws another message, as `decode` does, when the data is malformed or
+	/// truncated
 	class JPEGLosslessPlane decodeLossless16(Bytes bytes, int maxPixels = 100000000) { return JPEGReader(bytes, maxPixels).decodeLossless16(); }
 
-	// Encode 2..16-bit lossless Huffman JPEG (SOF3) with predictor 1.
+	/// Encodes raw samples as a lossless Huffman JPEG (`SOF3`) with predictor 1
+	/// and no point transform.
+	///
+	/// Every component is at full resolution, and each sample is masked to its low
+	/// `precision` bits. A width or height above 65,535, which a JPEG frame cannot
+	/// state, is not refused and makes a corrupt file.
+	///
+	/// @param components 1 to 4
+	/// @param precision bits per sample, 2 to 16
+	/// @param samples interleaved by component: sample `c` of pixel (x, y) is at
+	/// `(y * width + x) * components + c`
+	/// @returns the file's bytes
+	/// @throws "Invalid lossless JPEG encode parameters" when a dimension is 0 or
+	/// less or `components` or `precision` is out of range
+	/// @throws "Lossless JPEG sample buffer is too small" when `samples` holds
+	/// fewer than `width * height * components` values
+	/// @example
+	///     import Library.Core.Bytes;
+	///     import Library.Core.Collections.Array;
+	///     import Library.Media.Image.JPEG;
+	///
+	///     Array<unsigned short> samples = Array(6);
+	///     for (int i = 0; i < 6; i++) { samples.set(i, (unsigned short)(i * 13000)); }
+	///     Bytes tile = JPEG.encodeLossless16(3, 2, 1, 16, samples);
+	///     var plane = JPEG.decodeLossless16(tile);
+	///     if (plane.width != 3 || plane.height != 2 || plane.components != 1 || plane.precision != 16) { return 1; }
+	///     for (int i = 0; i < 6; i++) { if (plane.samples.get(i) != samples.get(i)) { return 1; } }
 	class Bytes encodeLossless16(int width, int height, int components, int precision, Array<unsigned short> samples) { return JPEGLosslessWriter.encode16(width, height, components, precision, samples); }
 
-	// JPEG stores opaque RGB. The alpha channel is discarded.
+	/// Encodes an image as a baseline JPEG, dropping its alpha.
+	///
+	/// The file is JFIF with 8-bit, full-resolution YCbCr. Every pixel's colour is
+	/// encoded as stored, even where the pixel is transparent. No colour profile
+	/// or EXIF data is written.
+	///
+	/// @param quality from 1 (smallest file) to 100 (best image)
+	/// @returns the file's bytes
+	/// @throws "JPEG quality must be between 1 and 100" when `quality` is out of
+	/// range
+	/// @throws "Invalid JPEG image dimensions" when `image` is null or empty or a
+	/// side is above 65,535
 	class Bytes encode(Image image, int quality = 82) { return JPEGWriter(quality).encode(image); }
 }
 
-// Display dimensions include the TIFF orientation stored in JPEG APP1.
+/// A JPEG's display dimensions, EXIF orientation and ICC profile, read without
+/// decoding pixels.
+///
+/// `width` and `height` are the dimensions once the orientation is applied, so
+/// orientations 5 to 8 swap the stored ones.
+///
+/// @example
+///     import Library.Media.Image.JPEG;
+///     import Library.Media.Image.Pixels;
+///
+///     var header = JPEGHeader.inspect(JPEG.encode(Image(40, 30)));
+///     if (header.width != 40 || header.height != 30 || header.orientation != 1) { return 1; }
+///     var rotated = JPEGHeader(40, 30, 6);
+///     if (rotated.width != 30 || rotated.height != 40) { return 1; }
 class JPEGHeader {
+	/// The width as displayed, after the orientation is applied.
 	public int width;
+	/// The height as displayed, after the orientation is applied.
 	public int height;
+	/// The EXIF orientation, 1 to 8; 1 when the file has none.
 	public int orientation;
+	/// The ICC profile's `APP2` segments in file order, each one's whole payload
+	/// from "ICC_PROFILE" on; empty unless the frame has three components.
 	public Vector<Bytes> colorProfile = [];
 
+	/// Makes a header from the stored dimensions and an orientation, swapping the
+	/// dimensions for orientations 5 to 8.
+	///
+	/// The colour profile is empty.
 	public JPEGHeader(int storedWidth, int storedHeight, int orientation) {
 		self.orientation = orientation;
 		self.width = orientation >= 5 ? storedHeight : storedWidth;
 		self.height = orientation >= 5 ? storedWidth : storedHeight;
 	}
 
+	/// Reads the orientation tag from the payload of an `APP1` segment.
+	///
+	/// @param start where the payload begins, at "Exif"
+	/// @param end where the payload ends
+	/// @returns the orientation, 1 to 8; 1 when the payload is not Exif, has no
+	/// orientation tag or is malformed
 	class int exifOrientation(Bytes bytes, int start, int end) {
 		if (end - start < 14 || bytes.readU32BE(start) != 0x45786966 || bytes.readU16BE(start + 4) != 0) { return 1; }
 		var base = start + 6;
@@ -51,6 +181,16 @@ class JPEGHeader {
 		return 1;
 	}
 
+	/// Reads a JPEG's segments up to its first scan, decoding no pixels.
+	///
+	/// @returns the frame's dimensions, the EXIF orientation and the ICC profile
+	/// @throws "Invalid JPEG signature" when `bytes` is null or does not start
+	/// with 0xff 0xd8
+	/// @throws "Invalid JPEG segment length" when a segment runs past the end
+	/// @throws "Too many JPEG color profile segments" for more than 255 ICC
+	/// segments
+	/// @throws "Missing JPEG dimensions" when no frame header comes before the
+	/// first scan
 	class JPEGHeader inspect(Bytes bytes) {
 		if (bytes == null || bytes.length < 2 || bytes.readU16BE(0) != 0xffd8) { throw "Invalid JPEG signature"; }
 		var cursor = 2;
@@ -86,11 +226,29 @@ class JPEGHeader {
 	}
 }
 
-// Decode once when preparing several sizes. Output pixels are oriented and the
-// original RGB color profile follows them. Camera and location tags do not.
+/// A JPEG decoded once and kept in memory, to make several thumbnails from
+/// one decode.
+///
+/// Thumbnails are upright and carry the original's ICC profile when its frame
+/// has three components. Camera and location tags are not copied.
+///
+/// @example
+///     import Library.Media.Image.JPEG;
+///     import Library.Media.Image.Pixels;
+///
+///     Image image = Image(64, 48);
+///     image.fill(RGBA(30, 120, 200));
+///     JPEGPhoto photo = JPEGPhoto(JPEG.encode(image));
+///     var small = JPEGHeader.inspect(photo.thumbnail(16, 16));
+///     var same = JPEGHeader.inspect(photo.thumbnail(100, 100));
+///     if (small.width != 16 || small.height != 12 || same.width != 64 || same.height != 48) { return 1; }
 class JPEGPhoto {
 	private JPEGHeader header;
 	private Image image;
+	/// Reads the header and decodes the pixels.
+	///
+	/// @param maxPixels the most pixels to accept
+	/// @throws what `JPEGHeader.inspect` and `JPEG.decode` throw for the same bytes
 	public JPEGPhoto(Bytes encoded, int maxPixels = 64000000) {
 		self.header = JPEGHeader.inspect(encoded);
 		self.image = JPEGReader(encoded, maxPixels).decode();
@@ -129,6 +287,20 @@ class JPEGPhoto {
 		result.setRGBA(dx, dy, (int)((red + area / 2) / area), (int)((green + area / 2) / area), (int)((blue + area / 2) / area));
 	}
 
+	/// Encodes an upright thumbnail that fits inside a box.
+	///
+	/// The aspect ratio is kept and the photo is never enlarged, so a box larger
+	/// than the photo gives it at full size. Each output pixel is the average of
+	/// the source area it covers.
+	///
+	/// @param maxWidth the box's width, at least 1
+	/// @param maxHeight the box's height, at least 1
+	/// @param quality the JPEG quality, 1 to 100
+	/// @returns the thumbnail's JPEG bytes
+	/// @throws "Invalid JPEG thumbnail bounds" when a bound is below 1
+	/// @throws "Could not allocate JPEG thumbnail" when memory runs out
+	/// @throws "JPEG quality must be between 1 and 100" when `quality` is out of
+	/// range
 	public Bytes thumbnail(int maxWidth, int maxHeight, int quality = 82) {
 		if (maxWidth < 1 || maxHeight < 1) { throw "Invalid JPEG thumbnail bounds"; }
 		var width = self.header.width;

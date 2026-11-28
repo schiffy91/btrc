@@ -1,30 +1,86 @@
-/* btrc standard library — the process's COM apartment
- *
- * COM objects live in an apartment. initialize() enters a single-threaded
- * apartment on the calling thread, and every compiler-generated COM adapter (a
- * method call, AddRef, Release or QueryInterface) checks that it runs on that
- * thread. Each interface pointer a BTRC value holds is one claim counted here,
- * and uninitialize() with a claim still live terminates
- * (docs/design/native-interop-ownership.md section 2.4).
- */
+//! The process's COM apartment, which every compiler-generated COM binding
+//! runs in.
+//!
+//! COM objects live in an apartment. `COMApartment.initialize` enters a
+//! single-threaded apartment on the calling thread, and every generated COM
+//! adapter (a method call, `AddRef`, `Release` or `QueryInterface`) checks
+//! that it runs on that thread and terminates the process when it does not.
+//! Each interface pointer a btrc value holds is one claim counted here, and
+//! `uninitialize` with a claim still live terminates
+//! (docs/design/native-interop-ownership.md section 2.4). A program with COM
+//! resources must import this module.
+//!
+//! The apartment, its thread and both counts are process-wide state in
+//! `COMRuntime.c`, guarded by one mutex, so the queries are safe from any
+//! thread. Misuse that would corrupt COM state (a second apartment, leaving
+//! from the wrong thread, leaving with live claims) prints a
+//! `Library.COM: ...` line to stderr and aborts instead of throwing.
+//!
+//! Typical use on Windows, with a generated binding's interfaces released
+//! before the apartment is left:
+//!
+//! ```
+//! import Library.Interop.COM.COMApartment;
+//!
+//! COMApartment.initialize();
+//! // ... create and use COM interfaces ...
+//! COMApartment.uninitialize();
+//! ```
+
+/// The single-threaded COM apartment of the process, with the counts that
+/// keep it from closing under live interfaces.
+///
+/// Every member is static. A process holds at most one apartment at a time;
+/// after `uninitialize` it may enter a new one.
 class COMApartment {
-	/* Enters a single-threaded apartment on this thread (CoInitializeEx). A
-	 * process holds at most one apartment at a time. */
+	/// Enters a single-threaded apartment on the calling thread through
+	/// `CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)`.
+	///
+	/// The calling thread becomes the apartment's thread: every COM call,
+	/// and `uninitialize`, must come from it. `S_FALSE` (COM was already
+	/// initialized on this thread outside btrc) counts as success. Calling
+	/// it while this module's apartment is active prints "Library.COM: a COM
+	/// apartment is already initialized" and aborts the process.
+	///
+	/// @throws "COMApartment: CoInitializeEx failed with HRESULT <status>"
+	/// when `CoInitializeEx` returns a failure; no apartment is entered
 	class void initialize() {
 		int status = btrcCOMInitialize();
 		if (status < 0) { throw f"COMApartment: CoInitializeEx failed with HRESULT {status}"; }
 	}
 
+	/// Whether the process is in this module's apartment.
+	///
+	/// @returns true between a successful `initialize` and `uninitialize`,
+	/// from any thread
 	class bool initialized() { return btrcCOMInitialized() != 0; }
 
-	/* Interface pointers that BTRC values hold in the apartment. */
+	/// The number of COM interface pointers that btrc values hold in the
+	/// apartment.
+	///
+	/// Each pointer a generated binding adopts or `AddRef`s is one claim, and
+	/// each `Release` ends one. `uninitialize` requires this to be 0.
+	///
+	/// @returns the live claim count, 0 when nothing is held
 	class long long liveClaims() { return btrcCOMLiveClaims(); }
 
-	/* Generated COM sink holders not yet freed: a sink lives while its source
-	 * holds it, and until its registration has ended. */
+	/// The number of compiler-generated COM sink holders that are not freed
+	/// yet.
+	///
+	/// A sink lives while its source holds it and until its registration has
+	/// ended, and a source may keep a sink past its registration, so the
+	/// count only reports: `uninitialize` does not check it.
+	///
+	/// @returns the live sink count
 	class long long liveSinks() { return btrcCOMLiveSinks(); }
 
-	/* Leaves the apartment (CoUninitialize) from its own thread, after every
-	 * interface has been released. */
+	/// Leaves the apartment through `CoUninitialize`, after every interface
+	/// has been released.
+	///
+	/// It must run on the apartment's thread. Called from another thread, or
+	/// with no apartment active, it prints "Library.COM: uninitialize outside
+	/// the COM apartment's thread" and aborts; called while `liveClaims` is
+	/// not 0, it prints "Library.COM: uninitialize with <n> live COM claims"
+	/// and aborts.
 	class void uninitialize() { btrcCOMUninitialize(); }
 }

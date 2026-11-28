@@ -1,0 +1,20 @@
+//! Running other programs: a child run to completion with its output
+//! captured, a `/bin/sh` command line, a child that runs in the background, a
+//! two-way pipe session, and handing the current process over to another
+//! program.
+//!
+//! `Process` is the entry point most programs need. `ChildProcess`,
+//! `UnixShell`, `BackgroundProcess` and `PipeProcess` do the work behind it;
+//! `Command` and `ShellWords` build and quote command lines. A child receives
+//! its argument vector exactly as given: no shell sits in between unless the
+//! program asks for `/bin/sh`. Every child starts in a process group of its
+//! own, with only its standard streams open and the parent's environment plus
+//! the overrides it was given.
+//!
+//! One provider serves the Unix platforms and another serves Windows. The
+//! Windows provider runs a child to completion through `CreateProcessW` on the
+//! MinGW targets only, and has no shell, background child, pipe session or
+//! `exec`; the members that differ say how. On iOS the Unix provider's launch
+//! path does not build, because an iOS app cannot start a child process. On
+//! Android children run, but the shell members fail: Android's shell is
+//! `/system/bin/sh`, not `/bin/sh`.

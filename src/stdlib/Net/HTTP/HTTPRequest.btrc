@@ -1,21 +1,52 @@
-/* An HTTP request as the server parsed it. */
+//! An HTTP request as `HTTPServer` parsed it.
 import Library.Core.Bytes;
 import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Net.HTTP.HTTPUrl;
 
+/// One parsed HTTP request: its request line, fields and body.
+///
+/// When `valid` is false the request could not be read or parsed, `error`
+/// says why, and the other fields hold their defaults or what was parsed
+/// before the failure.
+///
+/// @example Reading a parsed request
+///     import Library.Net.HTTP.HTTPRequest;
+///     import Library.Net.HTTP.HTTPServer;
+///
+///     HTTPServer server = HTTPServer(0);
+///     HTTPRequest request = server.parse("POST /items?tag=a%20b&flag HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello");
+///     if (!request.valid || !request.isPost() || request.path != "/items" || request.body != "hello") { return 1; }
+///     if (request.header("HOST") != "example.com") { return 1; }
+///     var query = request.queryParams();
+///     if (query.getOrDefault("tag", "") != "a b" || !query.has("flag")) { return 1; }
+///     HTTPRequest missingHost = server.parse("GET / HTTP/1.1\r\n\r\n");
+///     if (missingHost.valid || missingHost.error != "HTTP/1.1 requires exactly one Host header") { return 1; }
 class HTTPRequest {
+	/// Whether the request was read and parsed completely.
 	public bool valid;
+	/// Why the request is not valid; "" when it is.
 	public string error;
+	/// The method as sent, such as "GET"; methods are case-sensitive.
 	public string method;
-	public string path;     /* path without query string */
-	public string query;    /* raw query string, may be "" */
+	/// The request target before any `?`, not percent-decoded.
+	public string path;
+	/// The raw query string after `?`, not decoded; "" when there is none.
+	public string query;
+	/// "HTTP/1.1" or "HTTP/1.0".
 	public string version;
-	public Map<string, string> headers;  /* header names lower-cased */
-	public string body;        /* string view of the body — truncates at NUL */
-	public Bytes bodyBytes;    /* binary-safe body — full bytes, NUL preserved */
+	/// The fields by lower-case name, values trimmed; of repeated fields the
+	/// last one wins.
+	public Map<string, string> headers;
+	/// The body as text: every byte is copied, but string operations stop at
+	/// the first NUL. Use `bodyBytes` for binary bodies.
+	public string body;
+	/// The body's bytes, NUL bytes included; a chunked body is decoded.
+	public Bytes bodyBytes;
 
+	/// An invalid, empty GET request for "/", with the error "request is
+	/// incomplete".
 	public HTTPRequest() {
 		self.valid = false;
 		self.error = "request is incomplete";
@@ -28,16 +59,24 @@ class HTTPRequest {
 		self.bodyBytes = Bytes();
 	}
 
+	/// A field's value, by name in any case.
+	///
+	/// @returns the value, or "" when the request has no such field or `name`
+	/// is null
 	public string header(string? name) {
 		if (name == null || self.headers == null) { return ""; }
 		return self.headers.getOrDefault(name.toLower(), "");
 	}
 
-	/* Parse the raw query string ("a=1&b=hello%20world+x") into a map of
-	 * percent-decoded name -> value pairs. req.query is kept raw (so the
-	 * separators '&' and '=' are interpreted here, not pre-mangled by decoding);
-	 * each individual name and value is urlDecode'd. A bare key ("flag") maps to
-	 * "". Later duplicates win. */
+	/// The query string's parameters, decoded.
+	///
+	/// The raw `query` is split at `&` and each pair at its first `=` before
+	/// decoding, so encoded separators stay part of a name or value. Each
+	/// name and value is decoded with `HTTPUrl.decode` (`+` is a space). A
+	/// name without `=` maps to "", empty pairs are skipped, and of repeated
+	/// names the last one wins.
+	///
+	/// @returns a new map; empty when there is no query
 	public Map<string, string> queryParams() {
 		Map<string, string> out = {};
 		if (self.query == null || self.query.isEmpty()) { return out; }
@@ -55,7 +94,13 @@ class HTTPRequest {
 		return out;
 	}
 
+	/// Whether the method is exactly "GET".
+	///
+	/// @returns false for any other method, including "get"
 	public bool isGet() { return self.method != null && self.method == "GET"; }
 
+	/// Whether the method is exactly "POST".
+	///
+	/// @returns false for any other method, including "post"
 	public bool isPost() { return self.method != null && self.method == "POST"; }
 }

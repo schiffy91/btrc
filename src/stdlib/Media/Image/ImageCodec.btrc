@@ -1,21 +1,62 @@
-/* High-level linear float image decoding, HDR gain map extraction, and hardware export. */
+//! Photographs decoded to linear float or 8-bit sRGB, encoded to the common
+//! formats, and segmented into a foreground matte, through the platform's own
+//! codecs where it has them.
+//!
+//! On macOS and iOS the provider uses ImageIO, CoreGraphics and Vision. It
+//! decodes any format ImageIO reads (JPEG, HEIC, PNG, TIFF, GIF and camera RAW
+//! among them), turns the image upright from its EXIF orientation, converts
+//! its colour to sRGB for 8-bit output and to extended linear sRGB or
+//! Rec. 2020 for float, returns an HDR gain map when the file has one,
+//! encodes HEIC, and segments subjects with Vision.
+//! Importing the module there links ImageIO, CoreGraphics, CoreFoundation,
+//! CoreVideo, Foundation and Vision.
+//!
+//! On Linux, Windows and Android the provider uses btrc's own codecs through
+//! `PortableEncodedImageDecoder`, `PNG` and `JPEG`, and does none of that;
+//! each member says what changes. Every member is static and synchronous, and
+//! decoding and encoding throw when they fail.
 
 import Library.Media.Image.FloatImage;
 import Library.Media.Image.Pixels;
 
+/// The file formats `ImageCodec.encode` writes.
 enum ImageExportFormat {
+	/// Baseline JPEG: 8-bit sRGB, no alpha.
 	IMAGE_EXPORT_JPEG = 0,
+	/// HEIC: 8-bit sRGB, no alpha. Only macOS and iOS write it.
 	IMAGE_EXPORT_HEIC = 1,
+	/// PNG: 8-bit sRGB with alpha.
 	IMAGE_EXPORT_PNG = 2,
+	/// TIFF with 16 bits per channel of linear RGBA.
 	IMAGE_EXPORT_TIFF16 = 3
 };
 
+/// An HDR gain map found in a photo: one byte per pixel that, with
+/// `headroom`, tells a renderer how far above SDR white each region may be
+/// shown.
+///
+/// Only the macOS and iOS provider reads gain maps.
+///
+/// ```btrc
+/// import Library.Core.Bytes;
+/// import Library.Media.Image.FloatImage;
+/// import Library.Media.Image.ImageCodec;
+///
+/// HDRGainMap gain = HDRGainMap(2, 1, 4.0, Bytes.zeros(2));
+/// DecodedPhoto photo = DecodedPhoto(FloatImage(4, 2), 4, 2, 1, false, gain);
+/// if (photo.gainMap == null || photo.gainMap.pixels.length != 2) { return 1; }
+/// ```
 class HDRGainMap {
+	/// The gain map's width in pixels, which need not be the photo's.
 	public int width;
+	/// The gain map's height in pixels, which need not be the photo's.
 	public int height;
+	/// The headroom the file states for the map; 2.0 when it states none.
 	public double headroom;
+	/// The map's samples, `width * height` bytes, one per pixel, top row first.
 	public Bytes pixels;
 
+	/// Pairs a gain map's samples with its size and headroom.
 	public HDRGainMap(int width, int height, double headroom, Bytes pixels) {
 		self.width = width;
 		self.height = height;
@@ -24,14 +65,46 @@ class HDRGainMap {
 	}
 }
 
+/// The result of `ImageCodec.decodeLinear`: a linear float image and what is
+/// known about the original.
+///
+/// ```btrc
+/// import Library.Core.Bytes;
+/// import Library.Media.Image.FloatImage;
+/// import Library.Media.Image.ImageCodec;
+/// import Library.Media.Image.Pixels;
+///
+/// Image image = Image(32, 16);
+/// image.fill(RGBA(255, 128, 0));
+/// Bytes png = ImageCodec.encode(FloatImage.fromRGBA8(image), IMAGE_EXPORT_PNG);
+/// DecodedPhoto photo = ImageCodec.decodeLinear(png, 8);
+/// if (photo.image.width != 8 || photo.image.height != 4 || photo.originalWidth != 32) { return 1; }
+/// if (photo.orientation != 1 || photo.gainMap != null) { return 1; }
+/// ```
 class DecodedPhoto {
+	/// The pixels: straight linear RGBA32F, scaled down when `maxEdge` asked for
+	/// it.
 	public FloatImage image;
+	/// The width of the full-size image, before any scaling: upright on macOS and
+	/// iOS, as stored elsewhere.
 	public int originalWidth;
+	/// The height of the full-size image, before any scaling: upright on macOS and
+	/// iOS, as stored elsewhere.
 	public int originalHeight;
+	/// The EXIF orientation the file declares, 1 to 8, already applied to `image`
+	/// on macOS and iOS; the portable provider always reports 1.
 	public int orientation;
+	/// Whether the caller asked for linear Rec. 2020. On macOS and iOS `image` is
+	/// then in Rec. 2020 primaries; the portable provider sets this from the
+	/// request too but leaves the pixels in sRGB primaries.
 	public bool isWideGamut;
+	/// The photo's HDR gain map, or null when it has none or the provider does
+	/// not read gain maps.
 	public HDRGainMap? gainMap;
 
+	/// Collects the results of a decode; `ImageCodec.decodeLinear` makes these.
+	///
+	/// @param gainMap the gain map, or null
 	public DecodedPhoto(FloatImage image, int originalWidth, int originalHeight, int orientation, bool isWideGamut, HDRGainMap? gainMap = null) {
 		self.image = image;
 		self.originalWidth = originalWidth;
@@ -42,22 +115,171 @@ class DecodedPhoto {
 	}
 }
 
+/// Photograph decoding, encoding and foreground segmentation through the
+/// platform's codecs.
+///
+/// ```btrc
+/// import Library.Core.Bytes;
+/// import Library.Media.Image.FloatImage;
+/// import Library.Media.Image.ImageCodec;
+/// import Library.Media.Image.Pixels;
+///
+/// Image image = Image(32, 16);
+/// image.fill(RGBA(255, 128, 0));
+/// Bytes png = ImageCodec.encode(FloatImage.fromRGBA8(image), IMAGE_EXPORT_PNG);
+/// if (!ImageCodec.decodeRGBA8(png).diff(image, 1).matches()) { return 1; }
+/// DecodedPhoto thumbnail = ImageCodec.decodeLinear(png, 8);
+/// if (thumbnail.image.width != 8 || thumbnail.image.height != 4) { return 1; }
+/// if (ImageCodec.segmentForegroundMask(image, 4, 4).length != 16) { return 1; }
+/// ```
 class ImageCodec {
+	/// Whether this platform decodes and encodes HEIC.
+	///
+	/// @returns true on macOS and iOS, false elsewhere
 	class bool supportsHEIC() { return ImageCodecProvider.supportsHEIC(); }
 
-	/* Decode JPEG, HEIC, PNG, TIFF, or OS-supported RAW into scene-referred linear RGBA32F.
-	 * Pass maxEdge > 0 for hardware-accelerated thumbnail downscale. */
+	/// Decodes a photo to straight, scene-referred linear RGBA32F.
+	///
+	/// On macOS and iOS ImageIO decodes any format it reads, turns the image
+	/// upright from its EXIF orientation, and converts its colour to extended
+	/// linear sRGB, or extended linear Rec. 2020 when asked; extended means values
+	/// may fall outside 0..1. A camera RAW file is decoded at its full bit depth
+	/// and scaled in float, and an HDR gain map comes back in `gainMap`.
+	///
+	/// @param encoded the file's bytes
+	/// @param maxEdge when above 0, the longest side the result may have; a larger
+	/// image is scaled down, keeping its aspect ratio, and a smaller one is left
+	/// as it is
+	/// @param linearRec2020 true for Rec. 2020 primaries instead of sRGB
+	/// @returns the decoded photo
+	/// @throws "ImageCodec.decodeLinear received empty input" on macOS and iOS
+	/// when `encoded` is null or empty
+	/// @throws "Apple ImageIO failed to decode linear image" on macOS and iOS when
+	/// ImageIO cannot decode the bytes
+	/// @throws "Portable ImageCodec failed to decode image" on Linux, Windows and
+	/// Android when the bytes are not a PNG, JPEG or DDS within 256 MiB, 32,768
+	/// pixels a side and 250 million pixels, or do not decode
+	/// @platform linux partial Decodes only PNG, JPEG and DDS, so HEIC, camera
+	/// RAW and the TIFF that `encode` writes here all throw. The EXIF orientation
+	/// is not applied and `orientation` is 1, colour profiles are ignored,
+	/// scaling is nearest neighbour, there is never a gain map, and
+	/// `linearRec2020` leaves the pixels in sRGB primaries. For upright pixels,
+	/// turn `decodeRGBA8`'s result with `Image.oriented` and convert it with
+	/// `FloatImage.fromRGBA8`.
+	/// @platform windows partial Decodes only PNG, JPEG and DDS, so HEIC, camera
+	/// RAW and the TIFF that `encode` writes here all throw. The EXIF orientation
+	/// is not applied and `orientation` is 1, colour profiles are ignored,
+	/// scaling is nearest neighbour, there is never a gain map, and
+	/// `linearRec2020` leaves the pixels in sRGB primaries. For upright pixels,
+	/// turn `decodeRGBA8`'s result with `Image.oriented` and convert it with
+	/// `FloatImage.fromRGBA8`.
+	/// @platform android partial Decodes only PNG, JPEG and DDS, so HEIC, camera
+	/// RAW and the TIFF that `encode` writes here all throw. The EXIF orientation
+	/// is not applied and `orientation` is 1, colour profiles are ignored,
+	/// scaling is nearest neighbour, there is never a gain map, and
+	/// `linearRec2020` leaves the pixels in sRGB primaries. For upright pixels,
+	/// turn `decodeRGBA8`'s result with `Image.oriented` and convert it with
+	/// `FloatImage.fromRGBA8`.
 	class DecodedPhoto decodeLinear(Bytes encoded, int maxEdge = 0, bool linearRec2020 = false) { return ImageCodecProvider.decodeLinear(encoded, maxEdge, linearRec2020); }
 
-	/* Decode into 8-bit straight sRGB RGBA (with optional hardware thumbnail downscale). */
+	/// Decodes a photo to straight 8-bit sRGB RGBA.
+	///
+	/// On macOS and iOS the image is turned upright from its EXIF orientation,
+	/// its colour is converted to sRGB, and `maxEdge` is met by ImageIO's
+	/// thumbnail scaling; when ImageIO cannot make a thumbnail, the full-size
+	/// image comes back.
+	///
+	/// @param maxEdge when above 0, the longest side the result may have; a larger
+	/// image is scaled down, keeping its aspect ratio, and a smaller one is left
+	/// as it is
+	/// @returns a new image
+	/// @throws "ImageCodec.decodeRGBA8 received empty input" on macOS and iOS when
+	/// `encoded` is null or empty
+	/// @throws "Apple ImageIO failed to decode RGBA8 image" on macOS and iOS when
+	/// ImageIO cannot decode the bytes
+	/// @throws "Portable ImageCodec failed to decode image" on Linux, Windows and
+	/// Android when the bytes are not a PNG, JPEG or DDS within 256 MiB, 32,768
+	/// pixels a side and 250 million pixels, or do not decode
+	/// @platform macos partial Pixels pass through a premultiplied 8-bit bitmap,
+	/// so a partly transparent pixel's colour is rounded (more coarsely the lower
+	/// its alpha) and a fully transparent pixel comes back as 0, 0, 0, 0. Use
+	/// `PNG.decode` where exact stored values matter.
+	/// @platform ios partial Pixels pass through a premultiplied 8-bit bitmap, so
+	/// a partly transparent pixel's colour is rounded (more coarsely the lower its
+	/// alpha) and a fully transparent pixel comes back as 0, 0, 0, 0. Use
+	/// `PNG.decode` where exact stored values matter.
+	/// @platform linux partial Decodes only PNG, JPEG and DDS. The EXIF
+	/// orientation is not applied (read it with `JPEGHeader.inspect` and apply it
+	/// with `Image.oriented`), colour profiles are ignored, and scaling is nearest
+	/// neighbour.
+	/// @platform windows partial Decodes only PNG, JPEG and DDS. The EXIF
+	/// orientation is not applied (read it with `JPEGHeader.inspect` and apply it
+	/// with `Image.oriented`), colour profiles are ignored, and scaling is nearest
+	/// neighbour.
+	/// @platform android partial Decodes only PNG, JPEG and DDS. The EXIF
+	/// orientation is not applied (read it with `JPEGHeader.inspect` and apply it
+	/// with `Image.oriented`), colour profiles are ignored, and scaling is nearest
+	/// neighbour.
 	class Image decodeRGBA8(Bytes encoded, int maxEdge = 0) { return ImageCodecProvider.decodeRGBA8(encoded, maxEdge); }
 
-	/* Encode a linear RGBA32F FloatImage to JPEG, HEIC, PNG, or 16-bit linear TIFF. */
+	/// Encodes a linear RGBA32F image as JPEG, HEIC, PNG or 16-bit linear TIFF.
+	///
+	/// Every channel is clamped to 0..1 first. JPEG, HEIC and PNG get the sRGB
+	/// curve and 8 bits per channel, and JPEG and HEIC drop alpha; TIFF16 keeps
+	/// linear values, alpha included, at 16 bits per channel. On macOS and iOS
+	/// ImageIO writes the file, and `quality` divided by 100, clamped to 0.01..1,
+	/// sets the JPEG or HEIC compression.
+	///
+	/// @param quality 1 to 100, for JPEG and HEIC; PNG and TIFF ignore it
+	/// @returns the file's bytes
+	/// @throws "ImageCodec.encode requires a non-empty FloatImage" when `image` is
+	/// null or empty
+	/// @throws "Apple ImageIO failed to encode image" on macOS and iOS when ImageIO
+	/// cannot write the file
+	/// @throws "HEIC export is only supported on Apple platforms" on Linux, Windows
+	/// and Android for `IMAGE_EXPORT_HEIC`
+	/// @throws "JPEG quality must be between 1 and 100" on Linux, Windows and
+	/// Android when a JPEG's `quality` is out of range
+	/// @platform linux partial No HEIC. JPEG and PNG come from btrc's own
+	/// encoders, JPEG at full-resolution YCbCr, and TIFF16 is uncompressed; the
+	/// files carry no colour profile, and a JPEG `quality` outside 1..100 throws
+	/// instead of being clamped.
+	/// @platform windows partial No HEIC. JPEG and PNG come from btrc's own
+	/// encoders, JPEG at full-resolution YCbCr, and TIFF16 is uncompressed; the
+	/// files carry no colour profile, and a JPEG `quality` outside 1..100 throws
+	/// instead of being clamped.
+	/// @platform android partial No HEIC. JPEG and PNG come from btrc's own
+	/// encoders, JPEG at full-resolution YCbCr, and TIFF16 is uncompressed; the
+	/// files carry no colour profile, and a JPEG `quality` outside 1..100 throws
+	/// instead of being clamped.
 	class Bytes encode(FloatImage image, ImageExportFormat format, int quality = 90) { return ImageCodecProvider.encode(image, format, quality); }
 
-	/* Segment foreground subject into an 8-bit single-channel alpha matte (0..255).
-	 * Uses OS-supplied Apple Vision neural foreground segmentation on macOS/iOS and a
-	 * portable center-surround saliency fallback on other platforms (or when no instance matches). */
+	/// Estimates which pixels belong to the photo's foreground subject, as an
+	/// 8-bit matte.
+	///
+	/// On macOS and iOS it asks Vision for a foreground instance mask (macOS 14
+	/// and iOS 17 or later), then for a person segmentation (macOS 12 and iOS 15
+	/// or later), and falls back to a heuristic when neither finds anything. The
+	/// heuristic scores each pixel by its colour distance from the average border
+	/// colour plus a weight toward the centre, so it separates a subject only
+	/// from a fairly plain background.
+	///
+	/// @param image straight RGBA in sRGB
+	/// @param outWidth the matte's width; 0 or less uses the image's
+	/// @param outHeight the matte's height; 0 or less uses the image's
+	/// @returns `outWidth * outHeight` bytes (the image's size where those are 0
+	/// or less), one per pixel from 0 (background) to 255 (foreground), top row
+	/// first; for an empty image, no bytes on macOS and iOS and that many zero
+	/// bytes elsewhere
+	/// @platform linux partial Always the border-and-centre heuristic, with no
+	/// learned segmentation, so expect a usable matte only for a subject in front
+	/// of a plain background.
+	/// @platform windows partial Always the border-and-centre heuristic, with no
+	/// learned segmentation, so expect a usable matte only for a subject in front
+	/// of a plain background.
+	/// @platform android partial Always the border-and-centre heuristic, with no
+	/// learned segmentation, so expect a usable matte only for a subject in front
+	/// of a plain background.
 	class Bytes segmentForegroundMask(Image image, int outWidth = 0, int outHeight = 0) {
 		int dstW = outWidth > 0 ? outWidth : image.width;
 		int dstH = outHeight > 0 ? outHeight : image.height;

@@ -1,0 +1,9 @@
+//! Building blocks for code that runs on a realtime thread, such as an audio
+//! callback, and the threads that feed it.
+//!
+//! `OwnedBuffer` holds fixed-size buffers whose storage never moves, so a
+//! realtime thread can keep a borrowed pointer. `SPSC` is a bounded queue
+//! between one producer and one consumer that never locks or allocates after
+//! it is opened. `RealtimeClock` maps a device's frame count to a transport
+//! position. Everything is btrc source with no native dependency, the same
+//! on every target.

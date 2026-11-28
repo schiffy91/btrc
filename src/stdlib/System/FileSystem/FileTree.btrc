@@ -1,10 +1,15 @@
-/* Deterministic, bounded snapshots of exact filesystem trees.
- *
- * FileTreeSnapshot owns every DirectoryHandle passed to it. Each advance()
- * performs one bounded read, validation, open, close, or state transition.
- * Revisions are cache identities, not authorization tokens; callers still use
- * exact snapshots when deciding whether stale work may publish.
- */
+//! Bounded, deterministic snapshots of a directory tree, and the cache
+//! revisions computed from them.
+//!
+//! `FileTreeSnapshot` walks a tree through exact `DirectoryHandle`s and owns
+//! every handle it opens. Each `advance()` does one bounded piece of work: one
+//! directory read, validation, open, close or state change. When the walk
+//! completes it yields a `FileRevision` that changes whenever a name, an entry's
+//! metadata or the tree's shape changes, so it can key a cache.
+//!
+//! A revision is a 63-bit FNV-1a hash, not cryptographic and not an
+//! authorization token. Work that was started for an old revision should still
+//! check exact snapshots before it publishes anything.
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
@@ -13,14 +18,29 @@ import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.IO;
 
+/// A stable, non-cryptographic identity for some file-system state, used as a
+/// cache key.
+///
+/// Two revisions are equal when their values are, so `==` and `!=` compare
+/// values.
+///
+/// @see FileRevisionBuilder
 class FileRevision {
 	private long long _value;
 
+	/// Wraps a revision value.
+	///
+	/// @param value the value, from `FileRevisionBuilder.revision` or a cache
+	/// @throws "file revision cannot be negative" for a negative value
 	public FileRevision(long long value) {
 		if (value < 0LL) { throw "file revision cannot be negative"; }
 		self._value = value;
 	}
 
+	/// The revision of one entry's snapshot.
+	///
+	/// @returns the revision of the snapshot's `cacheToken()`
+	/// @throws "file revision snapshot is null" when `snapshot` is null
 	class FileRevision fromSnapshot(FileSnapshot snapshot) {
 		if (snapshot == null) { throw "file revision snapshot is null"; }
 		FileRevisionBuilder builder = FileRevisionBuilder();
@@ -28,26 +48,61 @@ class FileRevision {
 		return builder.revision();
 	}
 
+	/// The revision as a number, for storing or printing.
+	///
+	/// @returns a value from 0 to 2^63 - 1
 	public long long value() { return self._value; }
 
+	/// Whether two revisions are equal.
+	///
+	/// @returns as `==`
 	public bool equals(FileRevision? other) { return self.__eq__(other); }
 
+	/// Whether two revisions hold the same value.
+	///
+	/// @returns true for the same object or equal values; false when `other` is null
 	public bool __eq__(FileRevision? other) {
 		if ((void*)self == (void*)other) { return true; }
 		if ((void*)self == null || other == null) { return false; }
 		return self._value == other._value;
 	}
 
+	/// Whether two revisions differ.
+	///
+	/// @returns the opposite of `==`
 	public bool __ne__(FileRevision? other) { return !self.__eq__(other); }
 }
 
-/* A stable non-cryptographic cache-revision builder. The algorithm is part of
- * the serialized cache identity and therefore deliberately explicit. */
+/// Builds a `FileRevision` from a sequence of bytes, texts, numbers and
+/// snapshots.
+///
+/// The hash is 64-bit FNV-1a, starting from 1469598103934665603 with the prime
+/// 1099511628211, and the revision is its low 63 bits. The algorithm is part of
+/// every stored cache identity, so it is fixed and written out here. Feed values
+/// in the same order to get the same revision.
+///
+/// @example
+///     import Library.System.FileSystem.FileTree;
+///
+///     FileRevisionBuilder left = FileRevisionBuilder();
+///     left.appendTerminatedText("schema");
+///     left.appendU64(3ULL);
+///     FileRevisionBuilder right = FileRevisionBuilder();
+///     right.appendTerminatedText("schema");
+///     right.appendU64(3ULL);
+///     FileRevisionBuilder other = FileRevisionBuilder();
+///     other.appendTerminatedText("schema");
+///     other.appendU64(4ULL);
+///     if (left.revision() != right.revision() || left.revision() == other.revision()) { return 1; }
 class FileRevisionBuilder {
 	private unsigned long long _hash;
 
+	/// Starts an empty builder.
 	public FileRevisionBuilder() { self._hash = 1469598103934665603ULL; }
 
+	/// Adds bytes to the hash.
+	///
+	/// @throws "file revision bytes are null" when `bytes` is null
 	public void append(Bytes bytes) {
 		if (bytes == null) { throw "file revision bytes are null"; }
 		for (int index = 0; index < bytes.length; index++) {
@@ -56,11 +111,18 @@ class FileRevisionBuilder {
 		}
 	}
 
+	/// Adds a snapshot's `cacheToken()` to the hash.
+	///
+	/// @throws "file revision snapshot is null" when `snapshot` is null
 	public void appendSnapshot(FileSnapshot snapshot) {
 		if (snapshot == null) { throw "file revision snapshot is null"; }
 		self.append(snapshot.cacheToken());
 	}
 
+	/// Adds text followed by a NUL byte, so "ab" then "c" differs from "a" then
+	/// "bc".
+	///
+	/// @throws "file revision text is null" when `text` is null
 	public void appendTerminatedText(string text) {
 		if (text == null) { throw "file revision text is null"; }
 		self.append(Bytes.fromString(text));
@@ -69,6 +131,7 @@ class FileRevisionBuilder {
 		self.append(terminator);
 	}
 
+	/// Adds a number as eight little-endian bytes.
 	public void appendU64(unsigned long long value) {
 		Bytes bytes = Bytes();
 		for (int shift = 0; shift < 64; shift = shift + 8) {
@@ -77,15 +140,32 @@ class FileRevisionBuilder {
 		self.append(bytes);
 	}
 
+	/// The revision of everything added so far; adding more afterwards is allowed.
+	///
+	/// @returns the revision
 	public FileRevision revision() { return FileRevision((long long)(self._hash & 0x7fffffffffffffffULL)); }
 }
 
+/// The budgets a `FileTreeSnapshot` enforces.
+///
+/// A walk that would exceed one fails with `FS_RESOURCE_EXHAUSTED`; it never
+/// skips the excess.
 class FileTreeLimits {
 	private int _maximumDepth;
 	private int _maximumEntries;
 	private int _maximumNameBytes;
 	private int _maximumPathBytes;
 
+	/// Sets the budgets.
+	///
+	/// @param maximumDepth how many directory levels below the root may be entered;
+	/// 0 allows files directly in the root only
+	/// @param maximumEntries how many entries the whole tree may hold, files and
+	/// directories together
+	/// @param maximumNameBytes the longest entry name, in bytes
+	/// @param maximumPathBytes the longest path, the root's included, in bytes
+	/// @throws "invalid file tree limits" when a depth or entry budget is negative
+	/// or a length budget is not positive
 	public FileTreeLimits(int maximumDepth, int maximumEntries, int maximumNameBytes, int maximumPathBytes) {
 		if (maximumDepth < 0 || maximumEntries < 0 || maximumNameBytes <= 0 || maximumPathBytes <= 0) {
 			throw "invalid file tree limits";
@@ -96,15 +176,28 @@ class FileTreeLimits {
 		self._maximumPathBytes = maximumPathBytes;
 	}
 
+	/// How many levels below the root may be entered.
+	///
+	/// @returns the depth budget
 	public int maximumDepth() { return self._maximumDepth; }
 
+	/// How many entries the tree may hold.
+	///
+	/// @returns the entry budget
 	public int maximumEntries() { return self._maximumEntries; }
 
+	/// The longest entry name allowed.
+	///
+	/// @returns the length in bytes
 	public int maximumNameBytes() { return self._maximumNameBytes; }
 
+	/// The longest path allowed.
+	///
+	/// @returns the length in bytes
 	public int maximumPathBytes() { return self._maximumPathBytes; }
 }
 
+/// A `FileTreeSnapshot` that opened, or the error that stopped it.
 class FileTreeSnapshotOpen {
 	private FileTreeSnapshot? _value;
 	private FileSystemError? _error;
@@ -114,18 +207,35 @@ class FileTreeSnapshotOpen {
 		self._error = error;
 	}
 
+	/// Wraps an open snapshot as a success.
+	///
+	/// @returns the result
 	class FileTreeSnapshotOpen Ok(FileTreeSnapshot value) { return FileTreeSnapshotOpen(value, null); }
 
+	/// Wraps an error as a failed open.
+	///
+	/// @returns the result
 	class FileTreeSnapshotOpen Err(FileSystemError error) { return FileTreeSnapshotOpen(null, error); }
 
+	/// Whether the open succeeded.
+	///
+	/// @returns true when `value` holds the snapshot
 	public bool ok() { return self._value != null; }
 
+	/// The open snapshot.
+	///
+	/// @returns the snapshot
+	/// @throws "FileTreeSnapshotOpen failed" when the open failed
 	public FileTreeSnapshot value() {
 		FileTreeSnapshot? v = self._value;
 		if (v == null) { throw "FileTreeSnapshotOpen failed"; }
 		return v;
 	}
 
+	/// Why the open failed.
+	///
+	/// @returns the error
+	/// @throws "FileTreeSnapshotOpen succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "FileTreeSnapshotOpen succeeded"; }
@@ -133,12 +243,17 @@ class FileTreeSnapshotOpen {
 	}
 }
 
+/// What one `FileTreeSnapshot.advance()` did.
 enum FileTreeSnapshotStepKind {
+	/// Work was done and more remains.
 	FILE_TREE_SNAPSHOT_ADVANCED = 0,
+	/// The walk is complete; the step holds the revision.
 	FILE_TREE_SNAPSHOT_COMPLETE = 1,
+	/// The walk failed and every handle is closed.
 	FILE_TREE_SNAPSHOT_FAILED = 2
 };
 
+/// One step of a tree walk: progress, the final revision, or a failure.
 class FileTreeSnapshotStep {
 	private FileTreeSnapshotStepKind _kind;
 	private FileRevision? _revision;
@@ -150,22 +265,45 @@ class FileTreeSnapshotStep {
 		self._error = error;
 	}
 
+	/// The step for work done with more to do.
+	///
+	/// @returns the step
 	class FileTreeSnapshotStep Advanced() { return FileTreeSnapshotStep(FILE_TREE_SNAPSHOT_ADVANCED, null, null); }
 
+	/// Wraps the revision of a completed walk.
+	///
+	/// @returns the step
 	class FileTreeSnapshotStep Complete(FileRevision revision) { return FileTreeSnapshotStep(FILE_TREE_SNAPSHOT_COMPLETE, revision, null); }
 
+	/// Wraps an error as a failed step.
+	///
+	/// @returns the step
 	class FileTreeSnapshotStep Failed(FileSystemError error) { return FileTreeSnapshotStep(FILE_TREE_SNAPSHOT_FAILED, null, error); }
 
+	/// Which of the three steps this is.
+	///
+	/// @returns the kind
 	public FileTreeSnapshotStepKind kind() { return self._kind; }
 
+	/// Whether the walk has not failed.
+	///
+	/// @returns true for progress and for completion
 	public bool ok() { return self._kind != FILE_TREE_SNAPSHOT_FAILED; }
 
+	/// The revision of the completed tree.
+	///
+	/// @returns the revision
+	/// @throws "file tree snapshot is not complete" unless the walk completed
 	public FileRevision revision() {
 		FileRevision? rev = self._revision;
 		if (rev == null) { throw "file tree snapshot is not complete"; }
 		return rev;
 	}
 
+	/// Why the walk failed.
+	///
+	/// @returns the error
+	/// @throws "file tree snapshot step succeeded" unless the walk failed
 	public FileSystemError error() {
 		FileSystemError? err = self._error;
 		if (err == null) { throw "file tree snapshot step succeeded"; }
@@ -173,6 +311,10 @@ class FileTreeSnapshotStep {
 	}
 }
 
+/// One open directory of a walk in progress: its handle, depth and sorted
+/// entries.
+///
+/// Package plumbing for `FileTreeSnapshot`; it does no I/O itself.
 class FileTreeSnapshotFrame {
 	private DirectoryHandle _directory;
 	private Vector<DirectoryEntry> _entries;
@@ -180,6 +322,11 @@ class FileTreeSnapshotFrame {
 	private int _depth;
 	private bool _reading;
 
+	/// Starts a frame for an open directory.
+	///
+	/// @param depth the directory's level below the root, 0 for the root
+	/// @throws "invalid file tree snapshot frame" for a null or closed handle or a
+	/// negative depth
 	public FileTreeSnapshotFrame(DirectoryHandle directory, int depth) {
 		if (directory == null || !directory.isOpen() || depth < 0) {
 			throw "invalid file tree snapshot frame";
@@ -191,16 +338,33 @@ class FileTreeSnapshotFrame {
 		self._reading = true;
 	}
 
+	/// The frame's directory.
+	///
+	/// @returns the handle the frame was made with
 	public DirectoryHandle directory() { return self._directory; }
 
+	/// The directory's level below the root.
+	///
+	/// @returns the depth, 0 for the root
 	public int depth() { return self._depth; }
 
+	/// Whether the directory's entries are still being read.
+	///
+	/// @returns false after `finishReading`
 	public bool reading() { return self._reading; }
 
+	/// Marks the directory's listing as complete.
 	public void finishReading() { self._reading = false; }
 
+	/// Whether a read entry is still to be visited.
+	///
+	/// @returns true while `nextEntry` has one to give
 	public bool hasEntry() { return self._nextEntry < self._entries.length; }
 
+	/// The next entry to visit, in byte order of the names.
+	///
+	/// @returns the entry
+	/// @throws "file tree entry is unavailable" when every entry was visited
 	public DirectoryEntry nextEntry() {
 		if (!self.hasEntry()) { throw "file tree entry is unavailable"; }
 		DirectoryEntry entry = self._entries.get(self._nextEntry);
@@ -208,6 +372,7 @@ class FileTreeSnapshotFrame {
 		return entry;
 	}
 
+	/// Adds a read entry, keeping the entries sorted by name in byte order.
 	public void insert(DirectoryEntry entry) {
 		int position = self._entries.length;
 		while (position > 0 && Strings.compare(self._entries.get(position - 1).name(), entry.name()) > 0) {
@@ -217,6 +382,49 @@ class FileTreeSnapshotFrame {
 	}
 }
 
+/// A bounded, deterministic walk of a directory tree that yields a
+/// `FileRevision` of it.
+///
+/// Each directory is listed in full first, then its entries are visited in byte
+/// order of their names, so the same tree always gives the same revision. The
+/// revision covers the root's snapshot and, for every entry, its name and a
+/// fresh snapshot, so it changes when an entry is added, removed, renamed,
+/// written or has its mode changed. A copy of the tree elsewhere has a different
+/// revision, because snapshots include device and inode.
+///
+/// Before each step the directory being walked is checked against the version
+/// it was opened at, and once more when it is finished; a change fails the walk
+/// with `FS_CHANGED`. The tree may hold only regular files and directories: a
+/// symbolic link or any other kind fails it with `FS_UNSUPPORTED`. After the walk
+/// completes or fails, every handle is closed and `advance()` keeps returning
+/// that same result.
+///
+/// @example
+/// ```btrc
+/// import Library.System.FileSystem;
+/// import Library.System.FileSystem.FileTree;
+///
+/// string directory = FileSystem.tempDir("tree-");
+/// if (directory.isEmpty()) { return 1; }
+/// bool ok = FileSystem.mkdir(PathTools.join(directory, "src"), 0o700) == 0;
+/// ok = ok && FileSystem.writeText(PathTools.join(directory, "src/main.txt"), "v1");
+/// FileTreeLimits limits = FileTreeLimits(8, 1000, 255, 4096);
+/// long long first = -1LL;
+/// long long second = -2LL;
+/// for (int round = 0; round < 2 && ok; round++) {
+/// 	FileTreeSnapshotOpen opened = FileSystem.openFileTreeSnapshot(directory, limits);
+/// 	if (!opened.ok()) { ok = false; break; }
+/// 	FileTreeSnapshot tree = opened.value();
+/// 	FileTreeSnapshotStep step = tree.advance();
+/// 	while (step.kind() == FILE_TREE_SNAPSHOT_ADVANCED) { step = tree.advance(); }
+/// 	ok = step.kind() == FILE_TREE_SNAPSHOT_COMPLETE;
+/// 	if (ok && round == 0) { first = step.revision().value(); }
+/// 	if (ok && round == 1) { second = step.revision().value(); }
+/// }
+/// FileSystem.removeRecursive(directory);
+/// if (!ok || first != second) { return 1; }
+/// ```
+/// @see FileSystem.openFileTreeSnapshot
 class FileTreeSnapshot {
 	private Vector<FileTreeSnapshotFrame> _frames;
 	private FileTreeLimits _limits;
@@ -238,6 +446,14 @@ class FileTreeSnapshot {
 		self._closed = false;
 	}
 
+	/// Starts a walk at a directory that is already open, taking ownership of its
+	/// handle.
+	///
+	/// @param root the open root directory; it is closed when the walk ends, and at
+	/// once when the call fails
+	/// @returns the snapshot, or `FS_INVALID_ARGUMENT` for a null or closed root,
+	/// null limits, or a root path that is empty or longer than
+	/// `limits.maximumPathBytes()`
 	class FileTreeSnapshotOpen takeOwnership(DirectoryHandle root, FileTreeLimits limits) {
 		if (root == null || limits == null || !root.isOpen() || root.path().isEmpty() || root.path().length > limits.maximumPathBytes()) {
 			if (root != null) { root.close(); }
@@ -246,6 +462,12 @@ class FileTreeSnapshot {
 		return FileTreeSnapshotOpen.Ok(FileTreeSnapshot(root, limits));
 	}
 
+	/// Opens the directory at `path` and starts a walk of it.
+	///
+	/// @returns the snapshot, or `FS_INVALID_ARGUMENT` for a null or empty path,
+	/// null limits or a path over the length budget, and the errors of
+	/// `DirectoryHandle.openExact`
+	/// @see FileSystem.openFileTreeSnapshot
 	class FileTreeSnapshotOpen open(string path, FileTreeLimits limits) {
 		if (limits == null || path == null || path.isEmpty() || path.length > limits.maximumPathBytes()) {
 			return FileTreeSnapshotOpen.Err(FileSystemError.invalid("open file tree snapshot", path));
@@ -281,6 +503,15 @@ class FileTreeSnapshot {
 
 	private FileTreeSnapshotStep limit(string path, string message) { return self.fail(FileSystemError(FS_RESOURCE_EXHAUSTED, "snapshot file tree", path, 0, message)); }
 
+	/// Does the next bounded piece of the walk.
+	///
+	/// @returns progress; the revision once the walk is complete; or the error, after
+	/// which every handle is closed: `FS_CHANGED` when a directory changed,
+	/// `FS_UNSUPPORTED` for a link or another unsupported entry, and
+	/// `FS_RESOURCE_EXHAUSTED` when a budget would be exceeded
+	/// @platform windows partial `DirectoryHandle.next` reports the end of a listing
+	/// as an `FS_IO` failure there, so every walk fails at the end of the first
+	/// directory it reads.
 	public FileTreeSnapshotStep advance() {
 		FileSystemError? failure = self._failure;
 		if (failure != null) {
@@ -359,6 +590,10 @@ class FileTreeSnapshot {
 		return FileTreeSnapshotStep.Complete(revision);
 	}
 
+	/// Stops the walk and closes every handle it holds.
+	///
+	/// @returns `FS_ALREADY_CLOSED` after completion, failure or an earlier
+	/// `close`; otherwise closed, or the first close error
 	public FileSystemCloseResult close() {
 		if (self._closed) {
 			return FileSystemCloseResult.AlreadyClosed();

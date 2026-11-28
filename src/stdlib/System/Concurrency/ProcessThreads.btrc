@@ -1,12 +1,29 @@
-/* How many threads this process is running. `[[package.providers]]` selects
- * the host's count: one /proc/self/task entry per thread on linux, the
- * kernel's task info on macOS, the threads Mach lists for the task on iOS and
- * iPadOS, or a PID-filtered Toolhelp snapshot on Windows.
- * Forking is safe only from a single-threaded
- * process, since a lock another thread held at the fork stays held forever in
- * the child, so the forked worker pool asks before it starts. */
+//! How many threads the running process has.
+//!
+//! Forking is safe only from a single-threaded process, since a lock another
+//! thread held at the fork stays held forever in the child; the forked
+//! worker pool asks this before it starts. Each host counts its own way: one
+//! `/proc/self/task` entry per thread on Linux, `proc_pidinfo` task info on
+//! macOS, the threads Mach lists for the task on iOS, and a Toolhelp snapshot
+//! filtered to this process on Windows.
+//!
+//! @platform android unsupported No provider: the package has thread counts
+//! for Linux, macOS, iOS and Windows, and none has been qualified for Android
+//! yet.
+
+/// The running process's thread count.
+///
+/// @example
+///     import Library.System.Concurrency.ProcessThreads;
+///
+///     int threads = ProcessThreads.count();
+///     if (threads != -1 && threads < 1) { return 1; }
 class ProcessThreads {
-	/* The live thread count, the caller's included, or -1 when the host
-	 * cannot tell. */
+	/// The number of live threads in the process, the caller's included.
+	///
+	/// The count is a snapshot: other threads may start or end right after.
+	///
+	/// @returns the count; -1 when the host cannot tell, as on Linux without
+	/// a readable `/proc`
 	class int count() { return ProcessThreadsProvider.count(); }
 }

@@ -1,5 +1,91 @@
+//! Opens the audio device provider of the platform the program is compiled
+//! for.
+//!
+//! `Audio.createDevice()` returns a `PlatformAudioDeviceProvider` that drives
+//! the platform's own audio API; programs use it through the portable types
+//! in `AudioDevice` and never name a platform module.
+//!
+//! On macOS the provider uses CoreAudio. Devices are the HAL's audio objects,
+//! identified by their device UID. A session runs an AUHAL output unit, and an
+//! input and an output on two different devices are joined in a private
+//! aggregate device for the session's lifetime. The program runs on
+//! CoreAudio's I/O thread, in blocks no larger than the requested buffer size:
+//! a larger native callback is split into several blocks.
+//!
+//! On Linux the provider uses the kernel's ALSA PCM interface directly (no
+//! ALSA or PulseAudio library is linked). It lists the cards in
+//! `/proc/asound`, under ids such as `hw:0,0`, `plughw:CARD=Loopback,DEV=0`
+//! and `sysdefault:CARD=Loopback`. A raw `hw:` device needs a rate and period
+//! the hardware supports and admits one opener; the `plughw:` and
+//! `sysdefault:` entries convert the sample format and rate. `default`,
+//! `pulse` and `pipewire` reach a PulseAudio or PipeWire server over its
+//! native socket, found through `PULSE_SERVER` or
+//! `XDG_RUNTIME_DIR/pulse/native`, and `jack` targets the JACK ports such a
+//! server exposes. Without a server, `default` is the first kernel capture and
+//! playback devices. A self-contained ALSA configuration file named by
+//! `ALSA_CONFIG_PATH` can redefine these ids as a null PCM or a raw float
+//! file. Each session runs one worker thread that reads a capture
+//! period, calls the program and writes a playback period, so every block has
+//! exactly the requested buffer size. The worker asks for `SCHED_FIFO`
+//! priority and keeps normal priority when the system refuses. Opening a
+//! session changes no setting another program sees.
+//!
+//! @platform windows unsupported No provider: the macOS provider is built on
+//! CoreAudio and the Linux one on ALSA's kernel interface and the Pulse
+//! protocol, none of which Windows has. A Windows provider would drive
+//! WASAPI (MMDevice endpoints), and none is written yet.
+//! @platform ios unsupported No provider: the macOS provider selects devices
+//! through the HAL's device list and an AUHAL unit, which iOS does not offer.
+//! An iOS provider would configure an `AVAudioSession` and run the RemoteIO
+//! audio unit, and none is written yet.
+//! @platform android unsupported No provider: the Linux provider is not
+//! selected for Android, whose apps cannot open the kernel's PCM devices and
+//! have no Pulse server. An Android provider would use AAudio, and none is
+//! written yet.
+
 import Library.Media.Audio.AudioDevice;
 
+/// The entry point that opens this platform's audio device provider.
+///
+/// Listing the devices:
+///
+/// ```
+/// import Library.Media.Audio.Audio;
+/// import Library.Media.Audio.AudioDevice;
+///
+/// var opened = Audio.createDevice();
+/// if (!opened.succeeded()) {
+/// 	print(f"no audio: {opened.message()}");
+/// 	return 1;
+/// }
+/// IAudioDeviceProvider provider = opened.provider();
+/// var listed = provider.inventory();
+/// if (!listed.succeeded()) { return 1; }
+/// AudioDeviceInventory inventory = listed.inventory();
+/// for (int index = 0; index < inventory.length; index++) {
+/// 	AudioDeviceDescriptor device = inventory.at(index);
+/// 	print(f"{device.id()}: {device.name()} ({device.inputChannels()} in, {device.outputChannels()} out)");
+/// }
+/// if (provider.close() != AUDIO_DEVICE_OK) { return 1; }
+/// ```
+///
+/// @see PlatformAudioDeviceProvider
 class Audio {
+	/// Opens the device provider for the platform the program was compiled
+	/// for and reads its first inventory.
+	///
+	/// The provider belongs to the calling thread and must outlive the
+	/// sessions it opens: close each session, then the provider. Destroying a
+	/// provider whose session is still open throws.
+	///
+	/// @returns the open provider, or a failure carrying the status of the
+	/// first inventory: `AUDIO_DEVICE_UNAVAILABLE` when the system's device
+	/// list cannot be read, or on Linux when neither a PCM device nor a sound
+	/// server can be opened
+	/// @platform macos partial Opening a session sets the chosen devices'
+	/// nominal sample rate and buffer size to the request's, which every
+	/// other program using those devices hears, and puts the old values back
+	/// when the session closes. To leave a device as it is, request the rate
+	/// and buffer size its `streamCapability()` reports as current.
 	class AudioDeviceProviderOpenResult createDevice() { return AudioProvider.open(); }
 }

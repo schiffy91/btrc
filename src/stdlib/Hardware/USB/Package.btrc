@@ -1,0 +1,19 @@
+//! USB descriptors, emulated devices, USB/IP, and this machine as a USB host
+//! or as a USB device.
+//!
+//! An emulated device is a `USBDeviceDescription` (what the device is) and an
+//! `IUSBFunction` (what it does), joined by a `USBVirtualDevice` that answers
+//! the standard requests. `USBHIDFunction` is the function for a
+//! `Library.Hardware.HID` device. These modules do no I/O and build on every
+//! target.
+//!
+//! Three transports present an emulated device to a host: `USBIPExport` over
+//! any stream to a `USBIPHost` in user space, the same export attached to
+//! Linux's `vhci_hcd` with `USBIPAttachment`, and `USBGadget` on a port of
+//! this machine that can act as a device. `USBHostDevice` opens real devices
+//! the kernel enumerated.
+//!
+//! `USBHost` and `USBGadget` have Linux providers. The Apple providers report
+//! `supported()` false and fail every operation, and Windows and Android have
+//! none. Only single-configuration devices, control, bulk and interrupt
+//! transfers, and ASCII strings are covered.

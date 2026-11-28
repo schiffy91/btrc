@@ -1,17 +1,45 @@
-/* X25519 (RFC 7748): Diffie-Hellman on Curve25519.
- *
- * The scalar is secret. The Montgomery ladder below runs the same field
- * operations for every scalar and chooses with masked swaps, so neither its
- * timing nor its memory accesses depend on the scalar. */
+//! X25519 (RFC 7748): Diffie-Hellman on Curve25519.
+//!
+//! Secret scalars, public keys and shared secrets are all 32 bytes. The
+//! scalar is clamped as RFC 7748 requires, so any 32 bytes are a valid secret.
+//! The Montgomery ladder runs the same field operations for every scalar and
+//! chooses with masked swaps, so neither its timing nor its memory accesses
+//! depend on the scalar.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.X25519;
+//!
+//!     // RFC 7748 section 6.1: Alice and Bob reach the same secret.
+//!     Bytes? alice = Bytes.fromHex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
+//!     Bytes? bob = Bytes.fromHex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb");
+//!     if (alice == null || bob == null) { return 1; }
+//!     Bytes alicePublic = X25519.publicKeyBytes(alice);
+//!     if (alicePublic.toHex() != "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a") { return 1; }
+//!     Bytes? aliceShared = X25519.multiplyBytes(alice, X25519.publicKeyBytes(bob));
+//!     Bytes? bobShared = X25519.multiplyBytes(bob, alicePublic);
+//!     if (aliceShared == null || bobShared == null || aliceShared != bobShared) { return 1; }
+//!     if (aliceShared.toHex() != "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742") { return 1; }
+//!     // A point of small order gives no usable secret.
+//!     if (X25519.multiplyBytes(alice, Bytes.zeros(32)) != null) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.Field25519;
 
+/// X25519 key agreement on raw buffers and on `Bytes`.
+///
+/// Every member is static and keeps no state between calls. The clamped
+/// scalar and the ladder state are wiped before each call returns.
 class X25519 {
-	/* `out = scalar * point`, all 32 bytes. False when the result is all
-	 * zero, which is what a point of small order gives: such a peer key
-	 * yields a secret the peer did not contribute to. */
+	/// Computes `scalar` times `point`: the shared secret of a secret scalar
+	/// and a peer's public key.
+	///
+	/// @param out receives 32 bytes, written even when the call returns false
+	/// @param scalar the 32-byte secret; it is clamped on a copy
+	/// @param point the peer's 32-byte public key; its top bit is ignored
+	/// @returns false when the result is all zero, which a point of small
+	/// order gives: such a peer key yields a secret the peer did not
+	/// contribute to, so it must not be used
 	class bool multiply(unsigned char* out, unsigned char* scalar, unsigned char* point) {
 		unsigned char clamped[32];
 		long long x[16];
@@ -71,7 +99,11 @@ class X25519 {
 		return !ConstantTime.isZero(out, 32);
 	}
 
-	/* The public key of a secret scalar: the scalar times the base point 9. */
+	/// Writes the public key of a secret scalar: the scalar times the base
+	/// point 9.
+	///
+	/// @param out receives 32 bytes
+	/// @param scalar the 32-byte secret
 	class void publicKey(unsigned char* out, unsigned char* scalar) {
 		unsigned char base[32];
 		base[0] = (unsigned char)9;
@@ -79,6 +111,11 @@ class X25519 {
 		X25519.multiply(out, scalar, base);
 	}
 
+	/// The public key of a secret scalar.
+	///
+	/// @param scalar the 32-byte secret
+	/// @returns a new `Bytes` of 32 bytes
+	/// @throws when `scalar` is null or not 32 bytes
 	class Bytes publicKeyBytes(Bytes scalar) {
 		if (scalar == null || scalar.length != 32) { throw "An X25519 scalar is 32 bytes"; }
 		unsigned char rawScalar[32];
@@ -89,6 +126,13 @@ class X25519 {
 		return Bytes.fromRaw((char*)out, 32);
 	}
 
+	/// The shared secret of a secret scalar and a peer's public key.
+	///
+	/// @param scalar the 32-byte secret
+	/// @param point the peer's 32-byte public key
+	/// @returns a new `Bytes` of 32 bytes; null when an argument is null or
+	/// not 32 bytes, or the peer key has small order
+	/// @see multiply
 	class Bytes? multiplyBytes(Bytes scalar, Bytes point) {
 		if (scalar == null || point == null || scalar.length != 32 || point.length != 32) { return null; }
 		unsigned char rawScalar[32];

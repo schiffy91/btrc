@@ -1,19 +1,78 @@
-/* This machine as a USB device.
- *
- * A USBGadget puts a USBVirtualDevice on one of the machine's USB device
- * controllers -- a port that can act as a device, such as a USB-C port in
- * device mode -- so the host at the other end of the cable sees real
- * hardware. The kernel answers enumeration from the device's description;
- * class and vendor requests and the endpoints' packets go to the device's
- * IUSBFunction, as they do over USB/IP.
- *
- * The gadget is driven by a loop: wait on `watch`'s descriptors, then call
- * `step`. Nothing in it blocks, so one loop can serve a gadget beside other
- * work.
- *
- * Linux has the provider (configfs and FunctionFS; it needs root, and the
- * libcomposite and usb_f_fs modules). Other rows report
- * `USBGadget.supported()` false and fail to open. */
+//! This machine as a USB device.
+//!
+//! A `USBGadget` puts a `USBVirtualDevice` on one of the machine's USB device
+//! controllers, a port that can act as a device such as a USB-C port in
+//! device mode, so the host at the other end of the cable sees real hardware.
+//! The kernel answers enumeration from the device's description; class and
+//! vendor requests and the endpoints' packets go to the device's
+//! `IUSBFunction`, as they do over USB/IP.
+//!
+//! The gadget is driven by a loop: wait on the descriptors `watch` or
+//! `watchIn` gives, then call `step`. Nothing in it blocks, so one loop can
+//! serve a gadget beside other work.
+//!
+//! The Linux provider describes the device in configfs
+//! (`/sys/kernel/config/usb_gadget/<name>`), mounts a FunctionFS instance for
+//! its one function at `/run/usb-gadget-<name>`, and binds a controller from
+//! `/sys/class/udc`. It needs root, a mounted configfs, and the
+//! `libcomposite` and `usb_f_fs` modules. Endpoint transfers are queued with
+//! the kernel's asynchronous I/O and their completions arrive on an eventfd.
+//! The function carries descriptors for full, high and SuperSpeed. The
+//! controller chooses the endpoint numbers, so a host reads them from the
+//! configuration descriptor (`USBEndpoint.listed`). Each endpoint transfer
+//! carries at most the endpoint's `maxPacket` bytes, and at most 1024.
+//!
+//! A host-to-device request that carries data is accepted by reading it, so
+//! the device can refuse only a request without data; its answer to a
+//! request with data is ignored.
+//!
+//! @platform macos partial The Apple provider is a stub: a Mac's ports are
+//! hosts and its kernel has no gadget stack. `USBGadget.supported()` is false,
+//! `USBGadget.controllers()` is empty and `USBGadget.open` throws.
+//! @platform ios partial The Apple provider is a stub: an iOS or iPadOS app
+//! cannot define what the device presents on its port.
+//! `USBGadget.supported()` is false, `USBGadget.controllers()` is empty and
+//! `USBGadget.open` throws.
+//! @platform windows unsupported No provider: gadgets are built on Linux's
+//! configfs and FunctionFS, and the package has no Windows implementation. To
+//! present an emulated device to a host, use `USBIPExport` over a stream.
+//! @platform android unsupported No provider: the Linux provider needs root
+//! to write configfs and mount FunctionFS, which an Android app does not
+//! have, so it is not selected for Android. Use `USBIPExport` over a stream
+//! instead.
+//!
+//! @example Waiting for a host to configure the device
+//! ```btrc no-run
+//! import Library.Core.Bytes;
+//! import Library.Hardware.USB.USBDescriptors;
+//! import Library.Hardware.USB.USBGadget;
+//! import Library.Hardware.USB.USBVirtualDevice;
+//! import Library.Net.Sockets;
+//!
+//! class Quiet implements IUSBFunction {
+//! 	public int control(USBSetup setup, Bytes data) { return USB_CONTROL_STALL; }
+//!
+//! 	public bool produce(int endpoint, Bytes packet) { return false; }
+//!
+//! 	public void consume(int endpoint, Bytes packet) {}
+//! }
+//!
+//! int main() {
+//! 	if (!USBGadget.supported() || USBGadget.controllers().isEmpty()) { return 0; }
+//! 	USBDeviceDescription description = USBDeviceDescription(0x1209, 0x0001, 0x0100).named("btrc", "Quiet", "0001");
+//! 	USBGadget gadget = USBGadget.open(USBVirtualDevice(description, Quiet()), "quiet");
+//! 	PollSet waiting = PollSet();
+//! 	for (int round = 0; round < 500 && !gadget.connected(); round++) {
+//! 		waiting.clear();
+//! 		gadget.watchIn(waiting);
+//! 		waiting.wait(10);
+//! 		gadget.step();
+//! 	}
+//! 	bool seen = gadget.connected();
+//! 	gadget.close();
+//! 	return seen ? 0 : 1;
+//! }
+//! ```
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
@@ -21,6 +80,11 @@ import Library.Hardware.USB.USBDescriptors;
 import Library.Hardware.USB.USBVirtualDevice;
 import Library.Net.Sockets;
 
+/// A virtual device presented on one of this machine's USB device
+/// controllers.
+///
+/// The object owns the gadget: `close`, or the destructor, unbinds the
+/// controller and takes the gadget apart. Drive it from one thread.
 class USBGadget {
 	private USBVirtualDevice device;
 	private USBGadgetProvider port;
@@ -32,19 +96,45 @@ class USBGadget {
 		self.port = port;
 	}
 
-	/* Whether this target can act as a USB device at all. */
+	/// Whether this target can act as a USB device at all.
+	///
+	/// @returns true on Linux; false on macOS, iOS and iPadOS
 	class bool supported() { return USBGadgetProvider.supported(); }
 
-	/* The device controllers this machine has now. Empty on a machine whose
-	 * ports are hosts only, or whose port is not in device mode. */
+	/// The device controllers this machine has now.
+	///
+	/// @returns their names in sorted order, such as "dwc3.1.auto" or
+	/// "dummy_udc.0"; empty on a machine whose ports are hosts only, or whose
+	/// port is not in device mode
 	class Vector<string> controllers() { return USBGadgetProvider.controllers(); }
 
-	/* Take apart a gadget of this name that a crashed process left behind. */
+	/// Takes apart a gadget of this name that a crashed process left behind.
+	///
+	/// It unbinds the controller, unmounts the function and removes the
+	/// configfs directories, ignoring what is already gone. It needs root.
+	///
+	/// @param name the gadget's name, as given to `open`
 	class void remove(string name) { USBGadgetProvider.remove(name); }
 
-	/* Present `device` on a controller (the first one when `controller` is
-	 * empty) as the gadget `name`, or throw why not. A gadget of that name
-	 * left behind earlier is replaced. */
+	/// Presents a device on a controller as the gadget `name`.
+	///
+	/// A gadget of that name left behind earlier is replaced. If any step
+	/// fails, what was built is taken apart before the error is thrown.
+	///
+	/// @param device the device; the gadget keeps it
+	/// @param name the gadget's name: its configfs directory and FunctionFS
+	/// instance
+	/// @param controller the controller to bind, or "" for the first of
+	/// `controllers()`
+	/// @returns the open gadget, bound and visible to the host
+	/// @throws when `device` or `name` is missing, when the machine has no
+	/// device controller, when configfs or FunctionFS refuse a step (without
+	/// root, configfs, `libcomposite` or `usb_f_fs`), or when the controller
+	/// refuses the gadget because another one holds it
+	/// @platform macos unsupported Throws: the Apple provider cannot build a
+	/// gadget.
+	/// @platform ios unsupported Throws: the Apple provider cannot build a
+	/// gadget.
 	class USBGadget open(USBVirtualDevice device, string name, string controller = "") {
 		if (device == null || name == null || name.isEmpty()) { throw "A gadget needs a device and a name"; }
 		string chosen = controller;
@@ -65,15 +155,35 @@ class USBGadget {
 		return gadget;
 	}
 
+	/// Whether the gadget is open.
+	///
+	/// @returns true from `open` until `close`
 	public bool isOpen() { return self.open; }
 
-	/* Whether a host has configured the device. */
+	/// Whether a host has configured the device.
+	///
+	/// @returns true from the moment the host enables the function until it
+	/// disables it or the controller unbinds
 	public bool connected() { return self.enabled; }
 
-	/* Fill `descriptors` with what to wait on before the next `step`; the
-	 * number filled. `capacity` must be at least 2. */
+	/// Fills `descriptors` with what to wait on for readability before the next
+	/// `step`.
+	///
+	/// They are the function's control endpoint and the transfer notifier.
+	///
+	/// @param descriptors a borrowed array of at least `capacity` entries
+	/// @param capacity the room in `descriptors`; at least 2
+	/// @returns the number filled: 2, or 0 when the gadget is closed or
+	/// `capacity` is below 2
+	/// @see watchIn
 	public int watch(struct pollfd* descriptors, int capacity) { return self.open ? self.port.watch(descriptors, capacity) : 0; }
 
+	/// Adds what to wait on before the next `step` to a `PollSet`.
+	///
+	/// @param set the set to add to; it needs room for two descriptors
+	/// @returns the number added: 2, or 0 when `set` is null or full or the
+	/// gadget is closed
+	/// @see watch
 	public int watchIn(PollSet set) {
 		if (set == null || !self.open || set.remaining() <= 0) { return 0; }
 		struct pollfd local[16];
@@ -120,8 +230,13 @@ class USBGadget {
 		}
 	}
 
-	/* Do what is due: answer the host's requests, hand arrived packets to the
-	 * device and send the packets it has ready. */
+	/// Does what is due without blocking: answers the host's requests, hands
+	/// arrived packets to the device, and starts the next transfer on every
+	/// idle endpoint.
+	///
+	/// An OUT endpoint always has a read queued; an IN endpoint sends what the
+	/// device's `produce` has ready. Nothing moves until a host configures the
+	/// device.
 	public void step() {
 		if (!self.open) { return; }
 		self.signals();
@@ -141,7 +256,10 @@ class USBGadget {
 		}
 	}
 
-	/* Leave the controller: the host sees the device unplugged. */
+	/// Leaves the controller and takes the gadget apart; the host sees the
+	/// device unplugged.
+	///
+	/// The device is reset. A second call does nothing.
 	public void close() {
 		if (!self.open) { return; }
 		self.open = false;

@@ -1,20 +1,67 @@
-/* HMAC (RFC 2104) and HKDF (RFC 5869). SHA-256 produces 32 bytes,
- * SHA-384 produces 48. Keys and message buffers are borrowed for each call. */
+//! HMAC (RFC 2104) and HKDF (RFC 5869) over SHA-256 or SHA-384.
+//!
+//! Every function takes `useSHA384`: false selects SHA-256, whose output is
+//! 32 bytes, and true selects SHA-384, whose output is 48. Keys and message
+//! buffers are borrowed for each call.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.HKDF;
+//!
+//!     // RFC 5869 appendix A.1.
+//!     Bytes input = Bytes();
+//!     for (int index = 0; index < 22; index++) { input.append(0x0b); }
+//!     Bytes? salt = Bytes.fromHex("000102030405060708090a0b0c");
+//!     Bytes? info = Bytes.fromHex("f0f1f2f3f4f5f6f7f8f9");
+//!     if (salt == null || info == null) { return 1; }
+//!     Bytes key = HKDF.extractBytes(false, salt, input);
+//!     if (key.toHex() != "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5") { return 1; }
+//!     Bytes? output = HKDF.expandBytes(false, 42, key, info);
+//!     if (output == null) { return 1; }
+//!     if (output.toHex() != "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865") { return 1; }
+
 import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.SHA512;
 import Library.Crypto.Hash.SHA256;
 
+/// An incremental HMAC with SHA-256 or SHA-384.
+///
+/// One instance authenticates one message: after `finish`, any further call
+/// throws. An instance holds mutable state and no lock, so give each thread
+/// its own.
+///
+/// @example
+///     import Library.Crypto.Primitives.HKDF;
+///
+///     // RFC 4231 test case 2.
+///     HMAC mac = HMAC.fromBytes(false, Bytes.fromString("Jefe"));
+///     mac.updateBytes(Bytes.fromString("what do ya want "));
+///     mac.updateBytes(Bytes.fromString("for nothing?"));
+///     if (mac.finishBytes().toHex() != "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843") { return 1; }
 class HMAC {
 	private IBinaryDigest inner;
 	private IBinaryDigest outer;
 	private int digestLength;
 
+	/// A new, empty SHA-384 or SHA-256 digest.
+	///
+	/// @param useSHA384 true for SHA-384, false for SHA-256
+	/// @returns a fresh digest
 	class IBinaryDigest newDigest(bool useSHA384) {
 		if (useSHA384) { return SHA384(); }
 		return SHA256State();
 	}
 
+	/// Starts an HMAC under a raw key.
+	///
+	/// A key longer than the hash's block (64 bytes for SHA-256, 128 for
+	/// SHA-384) is hashed first, as RFC 2104 says. The padded key is wiped
+	/// before the constructor returns.
+	///
+	/// @param useSHA384 true for SHA-384, false for SHA-256
+	/// @param key the key, `length` bytes
+	/// @param length the key's length; 0 is the empty key
+	/// @throws when `length` is negative
 	public HMAC(bool useSHA384, unsigned char* key, int length) {
 		if (length < 0) { throw "negative HMAC key length"; }
 		self.inner = HMAC.newDigest(useSHA384);
@@ -36,6 +83,11 @@ class HMAC {
 		ConstantTime.wipe(pad, 128);
 	}
 
+	/// Starts an HMAC under a `Bytes` key.
+	///
+	/// @param useSHA384 true for SHA-384, false for SHA-256
+	/// @param key the key, of any length; null is the empty key
+	/// @returns the new HMAC
 	class HMAC fromBytes(bool useSHA384, Bytes? key) {
 		if (key == null) {
 			unsigned char empty[1];
@@ -68,11 +120,20 @@ class HMAC {
 		return mac;
 	}
 
+	/// Adds `length` bytes to the message.
+	///
+	/// @param data borrowed for the call only
+	/// @throws when `length` is negative or the HMAC is finished
 	public void update(unsigned char* data, int length) {
 		if (length < 0) { throw "negative HMAC message length"; }
 		self.inner.update(data, length);
 	}
 
+	/// Adds the bytes of `data` to the message, copying them through a stack
+	/// buffer that is wiped afterwards.
+	///
+	/// @param data the bytes to add; null or empty adds nothing
+	/// @throws when the HMAC is finished and `data` is not empty
 	public void updateBytes(Bytes? data) {
 		if (data == null) { return; }
 		unsigned char chunk[128];
@@ -88,6 +149,10 @@ class HMAC {
 		ConstantTime.wipe(chunk, 128);
 	}
 
+	/// Writes the tag and finishes the HMAC.
+	///
+	/// @param out receives 32 bytes for SHA-256 or 48 for SHA-384
+	/// @throws when the HMAC is already finished
 	public void finish(unsigned char* out) {
 		unsigned char innerTag[48];
 		self.inner.finish(innerTag);
@@ -96,6 +161,10 @@ class HMAC {
 		self.outer.finish(out);
 	}
 
+	/// Finishes the HMAC and returns the tag.
+	///
+	/// @returns a new `Bytes` of 32 bytes for SHA-256 or 48 for SHA-384
+	/// @throws when the HMAC is already finished
 	public Bytes finishBytes() {
 		unsigned char out[48];
 		self.finish(out);
@@ -105,16 +174,41 @@ class HMAC {
 	}
 }
 
+/// HKDF key derivation (RFC 5869): `extract` concentrates input keying
+/// material into a pseudorandom key, and `expand` stretches that key into
+/// output keying material.
+///
+/// Every member is static and keeps no state between calls.
+///
+/// @see HMAC
 class HKDF {
-	/* An absent salt is equivalent to an empty HMAC key. */
+	/// Writes the pseudorandom key: the HMAC of `input` under `salt`.
+	///
+	/// An absent salt (`saltLength` 0) is the same as an empty HMAC key.
+	///
+	/// @param useSHA384 true for SHA-384, false for SHA-256
+	/// @param out receives 32 bytes for SHA-256 or 48 for SHA-384
+	/// @param input the input keying material, `inputLength` bytes
+	/// @throws when `saltLength` or `inputLength` is negative
 	class void extract(bool useSHA384, unsigned char* out, unsigned char* salt, int saltLength, unsigned char* input, int inputLength) {
 		HMAC mac = HMAC(useSHA384, salt, saltLength);
 		mac.update(input, inputLength);
 		mac.finish(out);
 	}
 
-	/* The output must not overlap the pseudorandom key or info. Reject
-	 * invalid lengths before emitting any bytes (RFC 5869 section 2.3). */
+	/// Writes `length` bytes of output keying material (RFC 5869 section 2.3).
+	///
+	/// Invalid lengths are refused before any byte is written.
+	///
+	/// @param useSHA384 true for SHA-384, false for SHA-256
+	/// @param out receives `length` bytes; it must not overlap `key` or `info`
+	/// @param length at most 255 times the hash length: 8160 bytes for
+	/// SHA-256, 12240 for SHA-384
+	/// @param key the pseudorandom key, at least the hash length
+	/// @param info context that binds the output to its use
+	/// @returns false, writing nothing, when `length` or `infoLength` is
+	/// negative, `length` is too large, or `keyLength` is below the hash
+	/// length
 	class bool expand(bool useSHA384, unsigned char* out, int length, unsigned char* key, int keyLength, unsigned char* info, int infoLength) {
 		int size = useSHA384 ? 48 : 32;
 		if (length < 0 || length > 255 * size || keyLength < size || infoLength < 0) { return false; }
@@ -138,6 +232,12 @@ class HKDF {
 		return true;
 	}
 
+	/// The pseudorandom key of `input` under `salt`.
+	///
+	/// @param useSHA384 true for SHA-384, false for SHA-256
+	/// @param salt the salt, of any length; null is the empty salt
+	/// @param input the input keying material; null is empty
+	/// @returns a new `Bytes` of 32 bytes for SHA-256 or 48 for SHA-384
 	class Bytes extractBytes(bool useSHA384, Bytes? salt, Bytes? input) {
 		int size = useSHA384 ? 48 : 32;
 		int saltLen = salt == null ? 0 : salt.length;
@@ -168,6 +268,19 @@ class HKDF {
 		return result;
 	}
 
+	/// Output keying material of `length` bytes from a pseudorandom key.
+	///
+	/// The copies of the key and the output the call makes are wiped before
+	/// it returns.
+	///
+	/// @param useSHA384 true for SHA-384, false for SHA-256
+	/// @param length at most 255 times the hash length: 8160 bytes for
+	/// SHA-256, 12240 for SHA-384
+	/// @param key the pseudorandom key, from the hash length up to 128 bytes
+	/// @param info context that binds the output to its use, at most 1024
+	/// bytes; null is empty
+	/// @returns a new `Bytes` of `length` bytes; null when `key` is null or a
+	/// length is outside those limits
 	class Bytes? expandBytes(bool useSHA384, int length, Bytes key, Bytes? info) {
 		int size = useSHA384 ? 48 : 32;
 		if (key == null || length < 0 || length > 255 * size || key.length < size || key.length > 128) { return null; }

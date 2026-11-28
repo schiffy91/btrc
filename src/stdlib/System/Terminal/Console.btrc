@@ -1,21 +1,57 @@
-/* btrc standard library — Console
- * Static methods for formatted terminal output.
- */
+//! Plain text output to standard output and standard error.
+//!
+//! Every member is static and writes through the C library's buffered
+//! `stdout` and `stderr`, so output written here and with `print` keeps its
+//! order. A null message prints as the empty string.
+//!
+//! @example
+//!     import Library.System.Terminal.Console;
+//!
+//!     Console.write("progress: ");
+//!     Console.log("done");
+//!     Console.flush();
+//!     if (!Console.isTty()) { Console.log("standard output is redirected"); }
 
+/// Writes lines and text to standard output and standard error, and says
+/// whether each is a terminal.
+///
+/// @see Terminal
 class Console {
+	/// Writes a message and a newline to standard output.
+	///
+	/// @param msg the text; null writes an empty line
 	class void log(string msg) { printf("%s\n", __btrc_string_or_empty(msg)); }
 
+	/// Writes a message and a newline to standard error.
+	///
+	/// @param msg the text; null writes an empty line
 	class void error(string msg) { fprintf(stderr, "%s\n", __btrc_string_or_empty(msg)); }
 
+	/// Writes a message to standard output without a newline.
+	///
+	/// The text may stay in the C library's buffer until `flush`.
+	///
+	/// @param msg the text; null writes nothing
 	class void write(string msg) { printf("%s", __btrc_string_or_empty(msg)); }
 
+	/// Writes a message to standard error without a newline.
+	///
+	/// @param msg the text; null writes nothing
 	class void writeError(string msg) { fprintf(stderr, "%s", __btrc_string_or_empty(msg)); }
 
+	/// Sends what is buffered for standard output to its file or terminal.
 	class void flush() { fflush(stdout); }
 
+	/// Sends what is buffered for standard error to its file or terminal.
 	class void flushError() { fflush(stderr); }
 
+	/// Whether standard output is a terminal.
+	///
+	/// @returns false when it is redirected to a file or a pipe
 	class bool isTty() { return TerminalProvider.isStdoutTty(); }
 
+	/// Whether standard error is a terminal.
+	///
+	/// @returns false when it is redirected to a file or a pipe
 	class bool isErrorTty() { return TerminalProvider.isStderrTty(); }
 }

@@ -1,0 +1,17 @@
+//! IPv4 addresses and TCP connections over the system's sockets.
+//!
+//! `IPv4Address` and `IPv4Network` are values with no socket code, so they
+//! build and behave the same on every target. `TCPStream` is a connected
+//! stream that owns its socket, `TCPListener` a listening socket, and
+//! `PollSet` waits on several sockets at once. `SocketPrimitives` gives
+//! `Library.Net.HTTP` the same operations on raw socket handles.
+//!
+//! Every wait takes a timeout in milliseconds, at most a day, and is bounded
+//! by one monotonic deadline however many partial reads or writes it takes.
+//! Sockets are nonblocking and are not inherited by child processes, and a
+//! write to a peer that went away fails instead of raising `SIGPIPE`.
+//! Failures to connect or listen throw the system's reason; reads and writes
+//! report failure in their return value.
+//!
+//! One provider implements the sockets with BSD sockets on Linux, macOS, iOS
+//! and Android, another with Winsock on Windows. IPv6 is not covered.

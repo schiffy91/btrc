@@ -1,28 +1,62 @@
-/* One D-Bus message: its header fields and its body, with a writer that
- * marshals values into a message to send and a reader that walks the values
- * of a message that arrived.
- *
- * A message is built for sending by one of the four factories and filled
- * through `writer()`. A message that arrived comes from `parse`, which checks
- * every length, offset, alignment, string and signature in it before any of
- * it is read; `reader()` then walks a body known to be well formed. Sent
- * messages are little-endian. Received ones may be either. */
+//! D-Bus messages: their header fields, a writer that marshals values into a
+//! message to send, and a reader that walks the values of one that arrived.
+//!
+//! A message to send is made by one of the four factories (`methodCall`,
+//! `methodReturn`, `error`, `signal`) and filled through `writer()`. A
+//! message that arrived comes from `parse`, which checks every length,
+//! offset, alignment padding, string, object path and signature in it, and
+//! that the body is exactly what its signature describes, before any of it
+//! is read; `reader()` then walks a body known to be well formed. Sent
+//! messages are little-endian; received ones may be either. Everything here
+//! is pure computation and works on every platform; `DBusConnection` sends
+//! and receives.
+//!
+//! The writer throws on what would make a message a bus refuses, because a
+//! bus answers such a message by dropping the connection. The reader never
+//! throws: a read of the wrong type returns the zero of the type asked for.
+//!
+//! @example A round trip through the wire format
+//!     import Library.Core.Bytes;
+//!     import Library.Interop.DBus.DBusMessage;
+//!
+//!     DBusMessage call = DBusMessage.methodCall("org.example.Notes", "/org/example/Notes", "org.example.Notes", "Add");
+//!     DBusWriter arguments = call.writer();
+//!     arguments.appendString("buy milk");
+//!     arguments.appendUInt32(3u);
+//!     Bytes? wire = call.marshal(1u);
+//!     if (wire == null) { return 1; }
+//!     DBusMessage? arrived = DBusMessage.parseBytes(wire);
+//!     if (arrived == null) { return 1; }
+//!     DBusMessage received = arrived;
+//!     if (!received.isMethodCall("org.example.Notes", "Add") || received.signature() != "su") { return 1; }
+//!     DBusReader values = received.reader();
+//!     string text = values.readString();
+//!     values.next();
+//!     if (text != "buy milk" || values.readUInt32() != 3u || values.next()) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Core.Text.Strings;
 import Library.Interop.DBus.DBusWire;
 import Library.Media.Realtime.OwnedBuffer;
 
+/// The kind of a message, as its header's type byte says.
 enum DBusMessageType {
+	/// A type this client does not know; the protocol says to ignore it.
 	DBUS_MESSAGE_TYPE_INVALID = 0,
+	/// A call of a method, which may want a reply.
 	DBUS_MESSAGE_TYPE_METHOD_CALL = 1,
+	/// The successful reply to a call.
 	DBUS_MESSAGE_TYPE_METHOD_RETURN = 2,
+	/// The error reply to a call.
 	DBUS_MESSAGE_TYPE_ERROR = 3,
+	/// A signal an object emits.
 	DBUS_MESSAGE_TYPE_SIGNAL = 4
 };
 
-/* What a reader stands on. The values are the type codes of a signature,
- * except that a struct and a dict entry are named by 'r' and 'e'. */
+/// The type of the value a reader stands on.
+///
+/// The values are the type codes of a signature (`'s'` for a string),
+/// except that a struct and a dict entry are named by `'r'` and `'e'`.
 enum DBusType {
 	DBUS_TYPE_INVALID = 0,
 	DBUS_TYPE_BYTE = 121,
@@ -44,21 +78,59 @@ enum DBusType {
 	DBUS_TYPE_DICT_ENTRY = 101
 };
 
-/* A received message owns its ancillary file descriptors. A reader borrows
- * a descriptor until that message and its readers have been released. */
+/// The Unix file descriptors that arrived with a message.
+///
+/// A received message owns them; a reader borrows one until that message and
+/// its readers have been released.
 interface IDBusDescriptors {
+	/// How many descriptors arrived.
+	///
+	/// @returns the count
 	int count();
+
+	/// One descriptor.
+	///
+	/// @param index from 0
+	/// @returns the descriptor, or -1 for an index out of range
 	int get(int index);
 }
 
+/// One D-Bus message: a method call, a reply, an error or a signal.
+///
+/// A built message can be marshalled but not read; a parsed one can be read
+/// but not written. Header accessors return "" for a field the message does
+/// not carry.
+///
+/// @example Answering a call with an error
+///     import Library.Core.Bytes;
+///     import Library.Interop.DBus.DBusMessage;
+///
+///     DBusMessage call = DBusMessage.methodCall("org.example.Notes", "/org/example/Notes", "org.example.Notes", "Remove");
+///     if (call.marshal(7u) == null) { return 1; }
+///     DBusMessage failure = DBusMessage.error(call, "org.example.Notes.Error.NotFound", "no such note");
+///     Bytes? wire = failure.marshal(8u);
+///     if (wire == null) { return 1; }
+///     DBusMessage? arrived = DBusMessage.parseBytes(wire);
+///     if (arrived == null) { return 1; }
+///     DBusMessage received = arrived;
+///     if (!received.isError("org.example.Notes.Error.NotFound") || received.replySerial() != 7u) { return 1; }
+///     if (received.errorMessage() != "no such note" || !received.noReply()) { return 1; }
 class DBusMessage {
 	private IDBusDescriptors? handles = null;
 
+	/// How many Unix file descriptors arrived with the message.
+	///
+	/// @returns the count; 0 for a built message
 	public int descriptorCount() {
 		if (self.handles == null) { return 0; }
 		return self.handles.count();
 	}
 
+	/// One of the descriptors that arrived with the message, borrowed for the
+	/// message's lifetime.
+	///
+	/// @param index from 0
+	/// @returns the descriptor, or -1 for an index out of range
 	public int descriptorAt(int index) {
 		if (self.handles == null) { return -1; }
 		IDBusDescriptors descriptors = self.handles;
@@ -90,12 +162,28 @@ class DBusMessage {
 		self.outgoing = Bytes();
 	}
 
+	/// The header flag that says no reply is wanted.
+	///
+	/// @returns 1, the flag's bit
 	class int noReplyFlag() { return 1; }
 
-	/* A call of `member` on the object at `path`. `iface` may be empty, and
-	 * so may `destination` on a connection that is not a bus. Throws when a
-	 * name is not one the protocol allows: a bus drops a connection that
-	 * sends it such a message. */
+	/// Makes a call of a method on an object.
+	///
+	/// A name the protocol does not allow throws, since a bus drops a
+	/// connection that sends one.
+	///
+	/// @param destination the bus name to deliver to, such as
+	/// "org.freedesktop.DBus"; null or empty on a connection that is not a bus
+	/// @param path the object path, such as "/org/freedesktop/DBus"
+	/// @param iface the interface; null or empty to leave it out
+	/// @param member the method's name
+	/// @returns the call, with an empty body
+	/// @throws "A D-Bus method call needs a valid object path" for a null or
+	/// malformed path
+	/// @throws "A D-Bus method call needs a valid member name" for a null or
+	/// malformed member
+	/// @throws "A D-Bus method call names an invalid interface" or "A D-Bus
+	/// method call names an invalid destination" for a malformed name
 	class DBusMessage methodCall(string destination, string path, string iface, string member) {
 		if (path == null || !DBusWire.validObjectPath(path, path.length)) { throw "A D-Bus method call needs a valid object path"; }
 		if (member == null || !DBusWire.validMember(member, member.length)) { throw "A D-Bus method call needs a valid member name"; }
@@ -109,7 +197,14 @@ class DBusMessage {
 		return message;
 	}
 
-	/* The successful reply to a call, addressed to its sender. */
+	/// Makes the successful reply to a call, addressed to its sender.
+	///
+	/// The reply asks for no reply of its own.
+	///
+	/// @param call a received call, or a built one that was marshalled
+	/// @returns the reply, with an empty body
+	/// @throws "A D-Bus reply answers a method call that was received" when
+	/// `call` is null, is not a method call or has no serial yet
 	class DBusMessage methodReturn(DBusMessage call) {
 		if (call == null || call.kind != DBUS_MESSAGE_TYPE_METHOD_CALL || call.ownSerial == 0u) { throw "A D-Bus reply answers a method call that was received"; }
 		DBusMessage message = DBusMessage(DBUS_MESSAGE_TYPE_METHOD_RETURN);
@@ -119,8 +214,17 @@ class DBusMessage {
 		return message;
 	}
 
-	/* The error reply to a call: `name` such as
-	 * "org.freedesktop.DBus.Error.UnknownMethod", and one string of text. */
+	/// Makes the error reply to a call, addressed to its sender.
+	///
+	/// @param call a received call, or a built one that was marshalled
+	/// @param name the error, such as "org.freedesktop.DBus.Error.UnknownMethod"
+	/// @param text the message for people, written as the one string
+	/// argument; null leaves the body empty
+	/// @returns the error reply
+	/// @throws "A D-Bus error answers a method call that was received" when
+	/// `call` is null, is not a method call or has no serial yet
+	/// @throws "A D-Bus error needs a valid error name" for a malformed name
+	/// @throws "A D-Bus string must be UTF-8" when `text` is not
 	class DBusMessage error(DBusMessage call, string name, string text) {
 		if (call == null || call.kind != DBUS_MESSAGE_TYPE_METHOD_CALL || call.ownSerial == 0u) { throw "A D-Bus error answers a method call that was received"; }
 		if (name == null || !DBusWire.validInterface(name, name.length)) { throw "A D-Bus error needs a valid error name"; }
@@ -133,7 +237,15 @@ class DBusMessage {
 		return message;
 	}
 
-	/* A signal `member` of `iface`, emitted by the object at `path`. */
+	/// Makes a signal emitted by an object.
+	///
+	/// @param path the emitting object's path
+	/// @param iface the signal's interface
+	/// @param member the signal's name
+	/// @returns the signal, with an empty body
+	/// @throws "A D-Bus signal needs a valid object path", "A D-Bus signal
+	/// needs a valid interface" or "A D-Bus signal needs a valid member name"
+	/// for a null or malformed argument
 	class DBusMessage signal(string path, string iface, string member) {
 		if (path == null || !DBusWire.validObjectPath(path, path.length)) { throw "A D-Bus signal needs a valid object path"; }
 		if (iface == null || !DBusWire.validInterface(iface, iface.length)) { throw "A D-Bus signal needs a valid interface"; }
@@ -146,73 +258,152 @@ class DBusMessage {
 		return message;
 	}
 
-	/* DBUS_MESSAGE_TYPE_INVALID for a type this client does not know, which
-	 * the protocol says to ignore. */
+	/// The kind of message.
+	///
+	/// @returns the type; `DBUS_MESSAGE_TYPE_INVALID` for a received type this
+	/// client does not know, which the protocol says to ignore
 	public DBusMessageType type() { return self.kind; }
 
-	/* Set when the message was sent or received; 0 before. */
+	/// The message's serial number.
+	///
+	/// @returns the serial it was marshalled or received with; 0 before
 	public unsigned int serial() { return self.ownSerial; }
 
-	/* The serial of the call a reply or an error answers; 0 otherwise. */
+	/// The serial of the call a reply or an error answers.
+	///
+	/// @returns the serial; 0 for a call or a signal
 	public unsigned int replySerial() { return self.answered; }
 
-	/* The header fields; empty when the message has none. */
+	/// The object path header field.
+	///
+	/// @returns the path, or "" when the message has none
 	public string path() { return self.objectPath; }
 
+	/// The interface header field.
+	///
+	/// @returns the interface, or "" when the message has none
 	public string interfaceName() { return self.interfaceText; }
 
+	/// The member header field: the method or signal name.
+	///
+	/// @returns the member, or "" when the message has none
 	public string member() { return self.memberText; }
 
+	/// The error name header field.
+	///
+	/// @returns the error name, or "" for anything but an error
 	public string errorName() { return self.errorText; }
 
+	/// The destination header field.
+	///
+	/// @returns the bus name, or "" when the message has none
 	public string destination() { return self.destinationText; }
 
+	/// The sender header field, which the bus fills in.
+	///
+	/// @returns the sender's unique name, or "" for a built message
 	public string sender() { return self.senderText; }
 
+	/// The signature of the body.
+	///
+	/// @returns the types appended or received so far, such as "sa{sv}"; ""
+	/// for an empty body
 	public string signature() { return self.bodySignature; }
 
-	/* The bytes a received message took on the wire. */
+	/// The bytes a received message took on the wire.
+	///
+	/// @returns the length; 0 for a built message
 	public int wireLength() { return self.wireBytes; }
 
-	/* Whether the sender waits for no reply to this call. */
+	/// Whether the sender asked for no reply.
+	///
+	/// @returns true when the no-reply flag is set; replies, errors and
+	/// signals are built with it set
 	public bool noReply() { return (self.flagBits & DBusMessage.noReplyFlag()) != 0; }
 
+	/// Sets or clears the no-reply flag of a message being built.
+	///
+	/// @param none true to ask for no reply
 	public void setNoReply(bool none) { self.flagBits = none ? self.flagBits | DBusMessage.noReplyFlag() : self.flagBits & ~DBusMessage.noReplyFlag(); }
 
+	/// Whether the message is a given signal.
+	///
+	/// @param iface the signal's interface
+	/// @param member the signal's name
+	/// @returns true for a signal with exactly that interface and member
 	public bool isSignal(string iface, string member) { return self.kind == DBUS_MESSAGE_TYPE_SIGNAL && self.interfaceText == iface && self.memberText == member; }
 
+	/// Whether the message is a call of a given method.
+	///
+	/// @param iface the method's interface; "" matches only a call without
+	/// one
+	/// @param member the method's name
+	/// @returns true for a call with exactly that interface and member
 	public bool isMethodCall(string iface, string member) { return self.kind == DBUS_MESSAGE_TYPE_METHOD_CALL && self.interfaceText == iface && self.memberText == member; }
 
+	/// Whether the message is a given error.
+	///
+	/// @param name the error name
+	/// @returns true for an error reply with exactly that name
 	public bool isError(string name) { return self.kind == DBUS_MESSAGE_TYPE_ERROR && self.errorText == name; }
 
-	/* The text an error reply carries: its first argument when that is a
-	 * string, else empty. */
+	/// The text a received error reply carries.
+	///
+	/// @returns its first argument when that is a string; "" otherwise, and
+	/// for a message that was not received
 	public string errorMessage() {
 		if (self.kind != DBUS_MESSAGE_TYPE_ERROR || !self.parsed) { return ""; }
 		return self.reader().readString();
 	}
 
-	/* Appends arguments to a message being built. */
+	/// A writer that appends arguments to the end of a message being built.
+	///
+	/// Each call gives a new writer that continues after what was appended
+	/// before.
+	///
+	/// @returns the writer
+	/// @throws "A received D-Bus message cannot be written to" for a parsed
+	/// message
 	public DBusWriter writer() {
 		if (self.parsed) { throw "A received D-Bus message cannot be written to"; }
 		return DBusWriter(self);
 	}
 
-	/* Walks the arguments of a message that arrived, from the first. */
+	/// A reader over the arguments of a message that arrived, standing on the
+	/// first.
+	///
+	/// @returns the reader
+	/// @throws "Only a received D-Bus message can be read; parse what marshal
+	/// returns to read a message that was built" for a built message
 	public DBusReader reader() {
 		if (!self.parsed) { throw "Only a received D-Bus message can be read; parse what marshal returns to read a message that was built"; }
 		return DBusReader(self, self.bodySignature, 0, self.bodySignature.length, 0, self.receivedLength, false);
 	}
 
-	/* For the writer and the reader. */
+	/// The body being built, which `DBusWriter` appends to.
+	///
+	/// @returns the bytes, shared with the message
 	public Bytes writtenBody() { return self.outgoing; }
 
+	/// The body that arrived, which `DBusReader` reads.
+	///
+	/// @returns the bytes, owned by the message; null for a built message
 	public const unsigned char* receivedBody() { return self.received; }
 
+	/// Whether a received message was marshalled big-endian.
+	///
+	/// @returns false for a built message, which is always little-endian
 	public bool isBigEndian() { return self.bigEndian; }
 
+	/// Records the body's signature; `DBusWriter` calls it.
+	///
+	/// @param signature the signature so far
 	public void noteSignature(string signature) { self.bodySignature = signature; }
 
+	/// Counts containers opened and closed; `DBusWriter` calls it, and
+	/// `marshal` refuses while one is open.
+	///
+	/// @param change 1 when one opens, -1 when one closes
 	public void noteContainer(int change) { self.openContainers += change; }
 
 	private void field(Bytes wire, int code, char type, string value) {
@@ -227,9 +418,17 @@ class DBusMessage {
 		wire.append(0);
 	}
 
-	/* The message as it goes on the wire under `serial`, or null when it
-	 * must not be sent: a container is still open, the body or its
-	 * signature is over the limit, or the serial is 0. */
+	/// The message as it goes on the wire under a serial, little-endian.
+	///
+	/// On success the message takes `serial` as its own, so a reply can be
+	/// built to it.
+	///
+	/// @param serial the serial number, not 0; `DBusConnection.send` picks
+	/// one
+	/// @returns the bytes; null when the message must not be sent: it was
+	/// received, a container is still open, the serial is 0, its signature
+	/// breaks the protocol's limits (such as arrays nested more than 32
+	/// deep), or the message would exceed 128 MiB
 	public Bytes? marshal(unsigned int serial) {
 		if (self.parsed || serial == 0u || self.openContainers != 0 || self.kind == DBUS_MESSAGE_TYPE_INVALID) { return null; }
 		if (!DBusWire.validSignature(self.bodySignature, self.bodySignature.length)) { return null; }
@@ -268,10 +467,13 @@ class DBusMessage {
 		return wire;
 	}
 
-	/* The whole length of the message whose first 16 bytes are at `data`,
-	 * or -1 when those bytes cannot begin a message this client accepts:
-	 * an unknown byte order or protocol version, the invalid message type,
-	 * serial 0, or a length over the limit. */
+	/// The whole length of the message whose first 16 bytes are at `data`.
+	///
+	/// @param data the start of a message
+	/// @param available how many bytes `data` holds; at least 16 are needed
+	/// @returns the length in bytes; -1 when fewer than 16 are available or
+	/// they cannot begin a message this client accepts: an unknown byte order
+	/// or protocol version, message type 0, serial 0, or a length over 128 MiB
 	class int frameLength(const unsigned char* data, int available) {
 		if (data == null || available < 16) { return -1; }
 		if (data[0] != (unsigned char)'l' && data[0] != (unsigned char)'B') { return -1; }
@@ -286,9 +488,14 @@ class DBusMessage {
 		return (int)(header + body);
 	}
 
-	/* The text of a string, object path or signature header field whose
-	 * variant begins at data[at] with the one-letter signature `type`; null
-	 * when the variant holds another type. The field has been validated. */
+	/// The text of a validated string, object path or signature header field.
+	///
+	/// For `parse`; it trusts the bytes it is given.
+	///
+	/// @param data the message
+	/// @param at where the field's variant begins
+	/// @param type the one-letter signature the variant must hold
+	/// @returns the text, or null when the variant holds another type
 	class string? fieldText(const unsigned char* data, int at, char type) {
 		if (data[at] != (unsigned char)1 || data[at + 1] != (unsigned char)type) { return null; }
 		int offset = at + 3;
@@ -297,9 +504,20 @@ class DBusMessage {
 		return Strings.copy((char*)(data + offset));
 	}
 
-	/* The message in the `length` bytes at `data`, which must be exactly
-	 * one whole message; null when anything in it is malformed. Nothing
-	 * past data[length] is read, and the bytes are copied. */
+	/// Parses exactly one whole message from memory, checking all of it.
+	///
+	/// Nothing past `data[length]` is read, and the body is copied, so the
+	/// buffer may be reused at once. Header fields with codes the protocol
+	/// does not define are checked and ignored. A message on the reserved
+	/// `org.freedesktop.DBus.Local` interface or path is refused, since only
+	/// a connection's own notifications may use it.
+	///
+	/// @param data the message's bytes
+	/// @param length how many bytes; it must be the message's whole length
+	/// @param handles the descriptors that arrived with it; their count must
+	/// match the header's
+	/// @returns the message; null when anything in it is malformed, or a
+	/// required header field is missing
 	class DBusMessage? parse(const unsigned char* data, int length, IDBusDescriptors? handles = null) {
 		if (DBusMessage.frameLength(data, length) != length) { return null; }
 		bool big = data[0] == (unsigned char)'B';
@@ -383,7 +601,11 @@ class DBusMessage {
 		return message;
 	}
 
-	/* The same for bytes held in a Bytes. */
+	/// Parses exactly one whole message held in `Bytes`, with no descriptors.
+	///
+	/// @param wire the message's bytes, such as what `marshal` returned
+	/// @returns the message, or null when anything in it is malformed
+	/// @see parse
 	class DBusMessage? parseBytes(Bytes wire) {
 		if (wire == null || wire.length < 16) { return null; }
 		OwnedBuffer<unsigned char> raw = OwnedBuffer((size_t)wire.length);
@@ -401,10 +623,43 @@ class DBusMessage {
 	}
 }
 
-/* A cursor over the values of a received message, or over the values inside
- * one of its containers. It stands on one value at a time: `type` says which,
- * a `read` method returns it, `recurse` opens a container and `next` moves
- * on. A read of the wrong type returns the zero of the type asked for. */
+/// A cursor over the values of a received message, or over the values inside
+/// one of its containers.
+///
+/// It stands on one value at a time: `type` says which, a `read` method
+/// returns it, `recurse` opens a container and `next` moves on. A read of
+/// the wrong type returns the zero of the type asked for (0, false, "" or
+/// -1 for a descriptor). The reader keeps its message alive.
+///
+/// @example Walking a dictionary of variants
+///     import Library.Core.Bytes;
+///     import Library.Interop.DBus.DBusMessage;
+///
+///     DBusMessage signal = DBusMessage.signal("/org/example/Player", "org.example.Player", "Changed");
+///     DBusWriter properties = signal.writer().openArray("{sv}");
+///     properties.dictString("Title", "Overture");
+///     properties.dictInt32("Track", 4);
+///     properties.close();
+///     Bytes? wire = signal.marshal(1u);
+///     if (wire == null) { return 1; }
+///     DBusMessage? arrived = DBusMessage.parseBytes(wire);
+///     if (arrived == null) { return 1; }
+///     DBusMessage received = arrived;
+///     DBusReader top = received.reader();
+///     if (top.type() != DBUS_TYPE_ARRAY || top.elementSignature() != "{sv}") { return 1; }
+///     DBusReader entries = top.recurse();
+///     int track = 0;
+///     string title = "";
+///     while (entries.type() == DBUS_TYPE_DICT_ENTRY) {
+///         DBusReader entry = entries.recurse();
+///         string key = entry.readString();
+///         entry.next();
+///         DBusReader value = entry.recurse();
+///         if (key == "Title") { title = value.readString(); }
+///         if (key == "Track") { track = value.readInt32(); }
+///         entries.next();
+///     }
+///     if (title != "Overture" || track != 4) { return 1; }
 class DBusReader {
 	private DBusMessage owner;  /* keeps the body alive */
 	private string types;
@@ -414,6 +669,17 @@ class DBusReader {
 	private int limit;
 	private bool elements;  /* an array's reader: types[at, end) is each element's type */
 
+	/// Makes a reader over part of a received body; `DBusMessage.reader` and
+	/// `recurse` call it.
+	///
+	/// @param owner the message whose body is read
+	/// @param types the signature the reader walks
+	/// @param at where in `types` the first value's type starts
+	/// @param end where in `types` the reader's types end
+	/// @param position the body offset of the first value
+	/// @param limit the body offset the reader must not pass
+	/// @param elements true for an array's reader, whose every value has the
+	/// type at `types[at, end)`
 	public DBusReader(DBusMessage owner, string types, int at, int end, int position, int limit, bool elements) {
 		self.owner = owner;
 		self.types = types;
@@ -430,8 +696,9 @@ class DBusReader {
 		return self.types[self.at];
 	}
 
-	/* The type of the value the reader stands on; DBUS_TYPE_INVALID past
-	 * the last. */
+	/// The type of the value the reader stands on.
+	///
+	/// @returns the type; `DBUS_TYPE_INVALID` past the last value
 	public DBusType type() {
 		char code = self.code();
 		if (code == '\0') { return DBUS_TYPE_INVALID; }
@@ -442,19 +709,27 @@ class DBusReader {
 
 	private int width() { return self.elements ? self.end - self.at : DBusWire.extent(self.types, self.at, self.end); }
 
-	/* The signature of the value the reader stands on; empty past the last. */
+	/// The complete signature of the value the reader stands on.
+	///
+	/// @returns the signature, such as "a{sv}"; "" past the last value
 	public string signature() {
 		if (self.code() == '\0') { return ""; }
 		return self.types.substring(self.at, self.width());
 	}
 
-	/* The signature of each element of the array the reader stands on. */
+	/// The signature of each element of the array the reader stands on.
+	///
+	/// @returns the element signature, such as "{sv}"; "" when the reader is
+	/// not on an array
 	public string elementSignature() {
 		if (self.code() != 'a') { return ""; }
 		return self.types.substring(self.at + 1, self.width() - 1);
 	}
 
-	/* Move to the next value. False when there is none. */
+	/// Moves to the next value.
+	///
+	/// @returns true when the reader now stands on a value; false when it has
+	/// moved past the last one or already stood past it
 	public bool next() {
 		if (self.code() == '\0') { return false; }
 		int width = self.width();
@@ -477,17 +752,26 @@ class DBusReader {
 		return offset >= 0 && size <= self.limit - offset ? offset : -1;
 	}
 
+	/// Reads a byte (`y`).
+	///
+	/// @returns 0 to 255; 0 at another type
 	public int readByte() {
 		int offset = self.place('y', 1);
 		const unsigned char* body = self.owner.receivedBody();
 		return offset < 0 ? 0 : (int)body[offset];
 	}
 
+	/// Reads a boolean (`b`).
+	///
+	/// @returns the value; false at another type
 	public bool readBool() {
 		int offset = self.place('b', 4);
 		return offset >= 0 && DBusWire.u32(self.owner.receivedBody(), offset, self.owner.isBigEndian()) == 1u;
 	}
 
+	/// Reads a signed 16-bit integer (`n`).
+	///
+	/// @returns the value; 0 at another type
 	public int readInt16() {
 		int offset = self.place('n', 2);
 		if (offset < 0) { return 0; }
@@ -495,11 +779,17 @@ class DBusReader {
 		return value >= 32768 ? value - 65536 : value;
 	}
 
+	/// Reads an unsigned 16-bit integer (`q`).
+	///
+	/// @returns 0 to 65535; 0 at another type
 	public int readUInt16() {
 		int offset = self.place('q', 2);
 		return offset < 0 ? 0 : (int)DBusWire.u16(self.owner.receivedBody(), offset, self.owner.isBigEndian());
 	}
 
+	/// Reads a signed 32-bit integer (`i`).
+	///
+	/// @returns the value; 0 at another type
 	public int readInt32() {
 		int offset = self.place('i', 4);
 		if (offset < 0) { return 0; }
@@ -509,18 +799,29 @@ class DBusReader {
 		return result;
 	}
 
-	/* A borrowed Unix file descriptor, or -1 at any other type. */
+	/// Reads a Unix file descriptor (`h`), borrowed from the message.
+	///
+	/// The descriptor stays open until the message and its readers are
+	/// released; duplicate it to keep it longer.
+	///
+	/// @returns the descriptor; -1 at another type
 	public int readUnixFD() {
 		int offset = self.place('h', 4);
 		if (offset < 0) { return -1; }
 		return self.owner.descriptorAt((int)DBusWire.u32(self.owner.receivedBody(), offset, self.owner.isBigEndian()));
 	}
 
+	/// Reads an unsigned 32-bit integer (`u`).
+	///
+	/// @returns the value; 0 at another type
 	public unsigned int readUInt32() {
 		int offset = self.place('u', 4);
 		return offset < 0 ? 0u : DBusWire.u32(self.owner.receivedBody(), offset, self.owner.isBigEndian());
 	}
 
+	/// Reads a signed 64-bit integer (`x`).
+	///
+	/// @returns the value; 0 at another type
 	public long long readInt64() {
 		int offset = self.place('x', 8);
 		if (offset < 0) { return 0LL; }
@@ -530,11 +831,17 @@ class DBusReader {
 		return result;
 	}
 
+	/// Reads an unsigned 64-bit integer (`t`).
+	///
+	/// @returns the value; 0 at another type
 	public unsigned long long readUInt64() {
 		int offset = self.place('t', 8);
 		return offset < 0 ? 0ULL : DBusWire.u64(self.owner.receivedBody(), offset, self.owner.isBigEndian());
 	}
 
+	/// Reads a double (`d`).
+	///
+	/// @returns the value; 0.0 at another type
 	public double readDouble() {
 		int offset = self.place('d', 8);
 		if (offset < 0) { return 0.0; }
@@ -554,19 +861,34 @@ class DBusReader {
 		return Bytes.fromRaw((char*)(body + start), (int)count).toString();
 	}
 
-	/* The string the reader stands on; empty when it stands on anything else. */
+	/// Reads a string (`s`).
+	///
+	/// @returns the string; "" at another type
 	public string readString() { return self.text('s'); }
 
+	/// Reads an object path (`o`).
+	///
+	/// @returns the path; "" at another type
 	public string readObjectPath() { return self.text('o'); }
 
+	/// Reads a signature (`g`).
+	///
+	/// @returns the signature; "" at another type
 	public string readSignature() { return self.text('g'); }
 
-	/* A string or an object path, whichever the reader stands on. */
+	/// Reads a string or an object path, whichever the reader stands on.
+	///
+	/// @returns the text; "" at another type
 	public string readText() { return self.code() == 'o' ? self.text('o') : self.text('s'); }
 
-	/* A reader over what the container the reader stands on holds: an
-	 * array's elements, a struct's or a dict entry's fields, a variant's
-	 * value. A reader with nothing to read when it stands on no container. */
+	/// Opens the container the reader stands on.
+	///
+	/// The new reader walks an array's elements, a struct's or a dict entry's
+	/// fields, or a variant's one value. This reader does not move; call
+	/// `next` to step over the container.
+	///
+	/// @returns the inner reader; one with nothing to read when the reader is
+	/// not on a container
 	public DBusReader recurse() {
 		char code = self.code();
 		const unsigned char* body = self.owner.receivedBody();
@@ -596,16 +918,39 @@ class DBusReader {
 	}
 }
 
-/* Appends values to a message being built, or to a container inside it. A
- * container is opened from the writer it goes into, filled through the
- * writer that returns, and closed by `close` on that writer before anything
- * else is appended to the first.
- *
- * A value that would make the message one a bus refuses is a mistake in the
- * caller and throws: text that is not UTF-8, an object path or a signature
- * that is not well formed, a value that is not of the type its array or
- * variant was opened for, an empty struct, nesting past the protocol's
- * limit. */
+/// Appends values to a message being built, or to a container inside it.
+///
+/// A container is opened from the writer it goes into, filled through the
+/// writer that returns, and closed by `close` on that writer before anything
+/// else is appended to the first. Values are marshalled little-endian.
+///
+/// A value that would make the message one a bus refuses is a mistake in the
+/// caller and throws: text that is not UTF-8, an object path or a signature
+/// that is not well formed, a value that is not of the type its array or
+/// variant was opened for, an empty struct, nesting past the protocol's
+/// limit. Using a writer while a container opened from it is still open
+/// throws "A D-Bus container opened here is not closed yet", and using one
+/// after `close` throws "This D-Bus container is closed". The writer cannot
+/// append Unix file descriptors.
+///
+/// @example Building a struct inside a variant
+///     import Library.Interop.DBus.DBusMessage;
+///
+///     DBusMessage reply = DBusMessage.signal("/org/example/Window", "org.example.Window", "Resized");
+///     DBusWriter dictionary = reply.writer().openArray("{sv}");
+///     DBusWriter entry = dictionary.openEntry("Size");
+///     DBusWriter variant = entry.openVariant("(ii)");
+///     DBusWriter size = variant.openStruct();
+///     size.appendInt32(640);
+///     size.appendInt32(480);
+///     size.close();
+///     variant.close();
+///     entry.close();
+///     dictionary.close();
+///     if (reply.signature() != "a{sv}" || reply.marshal(1u) == null) { return 1; }
+///     bool refused = false;
+///     try { reply.writer().openArray("s").appendInt32(1); } catch (string message) { refused = true; }
+///     if (!refused) { return 1; }
 class DBusWriter {
 	private DBusMessage message;
 	private Bytes body;
@@ -619,6 +964,10 @@ class DBusWriter {
 	private bool busy = false;  /* a container opened from this writer is not closed yet */
 	private bool closed = false;
 
+	/// Makes a writer that appends to the end of a message's body;
+	/// `DBusMessage.writer` calls it.
+	///
+	/// @param message the message being built
 	public DBusWriter(DBusMessage message) {
 		self.message = message;
 		self.body = message.writtenBody();
@@ -660,12 +1009,16 @@ class DBusWriter {
 		while (self.body.length % boundary != 0) { self.body.append(0); }
 	}
 
+	/// Appends a byte (`y`).
+	///
+	/// @param value 0 to 255; only the low 8 bits are kept
 	public void appendByte(int value) {
 		self.ready();
 		self.note("y");
 		self.body.append(value);
 	}
 
+	/// Appends a boolean (`b`).
 	public void appendBool(bool value) {
 		self.ready();
 		self.note("b");
@@ -673,6 +1026,9 @@ class DBusWriter {
 		self.body.appendU32LE(value ? 1u : 0u);
 	}
 
+	/// Appends a signed 16-bit integer (`n`).
+	///
+	/// @param value -32768 to 32767; only the low 16 bits are kept
 	public void appendInt16(int value) {
 		self.ready();
 		self.note("n");
@@ -680,6 +1036,9 @@ class DBusWriter {
 		self.body.appendU16LE(value & 65535);
 	}
 
+	/// Appends an unsigned 16-bit integer (`q`).
+	///
+	/// @param value 0 to 65535; only the low 16 bits are kept
 	public void appendUInt16(int value) {
 		self.ready();
 		self.note("q");
@@ -687,6 +1046,7 @@ class DBusWriter {
 		self.body.appendU16LE(value & 65535);
 	}
 
+	/// Appends a signed 32-bit integer (`i`).
 	public void appendInt32(int value) {
 		self.ready();
 		self.note("i");
@@ -696,6 +1056,7 @@ class DBusWriter {
 		self.body.appendU32LE(wire);
 	}
 
+	/// Appends an unsigned 32-bit integer (`u`).
 	public void appendUInt32(unsigned int value) {
 		self.ready();
 		self.note("u");
@@ -703,6 +1064,7 @@ class DBusWriter {
 		self.body.appendU32LE(value);
 	}
 
+	/// Appends a signed 64-bit integer (`x`).
 	public void appendInt64(long long value) {
 		self.ready();
 		self.note("x");
@@ -712,6 +1074,7 @@ class DBusWriter {
 		self.body.appendU64LE(wire);
 	}
 
+	/// Appends an unsigned 64-bit integer (`t`).
 	public void appendUInt64(unsigned long long value) {
 		self.ready();
 		self.note("t");
@@ -719,6 +1082,7 @@ class DBusWriter {
 		self.body.appendU64LE(value);
 	}
 
+	/// Appends a double (`d`).
 	public void appendDouble(double value) {
 		self.ready();
 		self.note("d");
@@ -738,13 +1102,27 @@ class DBusWriter {
 		self.body.append(0);
 	}
 
+	/// Appends a string (`s`).
+	///
+	/// @throws "A D-Bus string must be UTF-8" for null or text that is not
+	/// UTF-8
 	public void appendString(string value) { self.text("s", value); }
 
+	/// Appends an object path (`o`).
+	///
+	/// @param value a path such as "/org/example/Thing"
+	/// @throws "A D-Bus object path is not well formed" for null or a
+	/// malformed path
 	public void appendObjectPath(string value) {
 		if (value == null || !DBusWire.validObjectPath(value, value.length)) { throw "A D-Bus object path is not well formed"; }
 		self.text("o", value);
 	}
 
+	/// Appends a signature (`g`).
+	///
+	/// @param value a signature such as "a{sv}"
+	/// @throws "A D-Bus signature is not well formed" for null or a malformed
+	/// signature
 	public void appendSignature(string value) {
 		self.ready();
 		if (value == null || !DBusWire.validSignature(value, value.length)) { throw "A D-Bus signature is not well formed"; }
@@ -754,8 +1132,14 @@ class DBusWriter {
 		self.body.append(0);
 	}
 
-	/* An array whose every element has the one complete type `element`,
-	 * such as "s", "{sv}" or "(ia{sv})". */
+	/// Opens an array whose every element has one complete type.
+	///
+	/// An empty array is opened and closed with nothing appended.
+	///
+	/// @param element the element type, such as "s", "{sv}" or "(ia{sv})"
+	/// @returns the array's writer; append elements to it, then `close` it
+	/// @throws "A D-Bus array needs one complete element type" when `element`
+	/// is null, empty, malformed or more than one type
 	public DBusWriter openArray(string element) {
 		self.ready();
 		if (element == null || DBusWire.typeLength(element, 0, element.length, 0, 0, 0, true) != element.length || element.length == 0 || element.length > DBusWire.maximumSignatureBytes() - 1) { throw "A D-Bus array needs one complete element type"; }
@@ -768,6 +1152,11 @@ class DBusWriter {
 		return inner;
 	}
 
+	/// Opens a struct.
+	///
+	/// @returns the struct's writer; append at least one field, then `close`
+	/// it
+	/// @throws "D-Bus containers nest too deep" past 64 levels of containers
 	public DBusWriter openStruct() {
 		self.ready();
 		DBusWriter inner = self.child('r', "");
@@ -775,7 +1164,13 @@ class DBusWriter {
 		return inner;
 	}
 
-	/* One key and value of a dictionary: an element of an array of "{..}". */
+	/// Opens one key and value of a dictionary, as an element of an array of
+	/// "{..}".
+	///
+	/// @returns the entry's writer; append the key and the value, then
+	/// `close` it
+	/// @throws "A D-Bus dict entry is an element of an array" when this
+	/// writer is not an array's
 	public DBusWriter openDictEntry() {
 		self.ready();
 		if (self.container != 'a') { throw "A D-Bus dict entry is an element of an array"; }
@@ -784,7 +1179,12 @@ class DBusWriter {
 		return inner;
 	}
 
-	/* A variant holding one value of the complete type `type`. */
+	/// Opens a variant holding one value of a complete type.
+	///
+	/// @param type the value's type, such as "s" or "(ii)"
+	/// @returns the variant's writer; append the one value, then `close` it
+	/// @throws "A D-Bus variant holds one complete type" when `type` is null,
+	/// malformed or more than one type
 	public DBusWriter openVariant(string type) {
 		self.ready();
 		if (type == null || !DBusWire.singleType(type, type.length)) { throw "A D-Bus variant holds one complete type"; }
@@ -795,7 +1195,16 @@ class DBusWriter {
 		return inner;
 	}
 
-	/* Close this container; its writer takes no more values. */
+	/// Closes this container; its writer takes no more values and the writer
+	/// it was opened from takes values again.
+	///
+	/// @throws "Only a D-Bus container is closed" on a message's own writer
+	/// @throws "A D-Bus array's last element is incomplete" when an array's
+	/// last element lacks part of its type
+	/// @throws "A D-Bus array is too large" past 64 MiB of elements
+	/// @throws "A D-Bus variant was not given its value" when a variant is
+	/// empty
+	/// @throws "A D-Bus struct needs a field" when a struct is empty
 	public void close() {
 		self.ready();
 		if (self.parent == null) { throw "Only a D-Bus container is closed"; }
@@ -826,74 +1235,94 @@ class DBusWriter {
 		outer.note(type);
 	}
 
-	/* The variants and "{sv}" entries that properties and menus are made of. */
+	/// Appends a variant holding a string.
+	///
+	/// This and the other `variant` and `dict` helpers build the variants and
+	/// "{sv}" entries that properties and menus are made of.
 	public void variantString(string value) {
 		DBusWriter variant = self.openVariant("s");
 		variant.appendString(value);
 		variant.close();
 	}
 
+	/// Appends a variant holding an object path.
 	public void variantObjectPath(string value) {
 		DBusWriter variant = self.openVariant("o");
 		variant.appendObjectPath(value);
 		variant.close();
 	}
 
+	/// Appends a variant holding a boolean.
 	public void variantBool(bool value) {
 		DBusWriter variant = self.openVariant("b");
 		variant.appendBool(value);
 		variant.close();
 	}
 
+	/// Appends a variant holding a signed 32-bit integer.
 	public void variantInt32(int value) {
 		DBusWriter variant = self.openVariant("i");
 		variant.appendInt32(value);
 		variant.close();
 	}
 
+	/// Appends a variant holding an unsigned 32-bit integer.
 	public void variantUInt32(unsigned int value) {
 		DBusWriter variant = self.openVariant("u");
 		variant.appendUInt32(value);
 		variant.close();
 	}
 
-	/* A dict entry with its string key appended, awaiting its value. */
+	/// Opens a dict entry and appends its string key.
+	///
+	/// @param key the entry's key
+	/// @returns the entry's writer, awaiting the value; `close` it after
 	public DBusWriter openEntry(string key) {
 		DBusWriter entry = self.openDictEntry();
 		entry.appendString(key);
 		return entry;
 	}
 
+	/// Appends a "{sv}" entry whose variant holds a string.
 	public void dictString(string key, string value) {
 		DBusWriter entry = self.openEntry(key);
 		entry.variantString(value);
 		entry.close();
 	}
 
+	/// Appends a "{sv}" entry whose variant holds an object path.
 	public void dictObjectPath(string key, string value) {
 		DBusWriter entry = self.openEntry(key);
 		entry.variantObjectPath(value);
 		entry.close();
 	}
 
+	/// Appends a "{sv}" entry whose variant holds a boolean.
 	public void dictBool(string key, bool value) {
 		DBusWriter entry = self.openEntry(key);
 		entry.variantBool(value);
 		entry.close();
 	}
 
+	/// Appends a "{sv}" entry whose variant holds a signed 32-bit integer.
 	public void dictInt32(string key, int value) {
 		DBusWriter entry = self.openEntry(key);
 		entry.variantInt32(value);
 		entry.close();
 	}
 
+	/// Appends a "{sv}" entry whose variant holds an unsigned 32-bit integer.
 	public void dictUInt32(string key, unsigned int value) {
 		DBusWriter entry = self.openEntry(key);
 		entry.variantUInt32(value);
 		entry.close();
 	}
 
+	/// Copies every value a reader has left into a container, then closes the
+	/// container; `appendValue` uses it.
+	///
+	/// @param copy the open container to fill
+	/// @param inner the reader over the values to copy
 	class void fill(DBusWriter copy, DBusReader inner) {
 		while (inner.type() != DBUS_TYPE_INVALID) {
 			copy.appendValue(inner);
@@ -902,7 +1331,14 @@ class DBusWriter {
 		copy.close();
 	}
 
-	/* Append a copy of the value `source` stands on, whatever its type. */
+	/// Appends a copy of the value a reader stands on, whatever its type,
+	/// containers included.
+	///
+	/// The reader does not move.
+	///
+	/// @param source a reader over a received message
+	/// @throws "A D-Bus value of this type cannot be copied" for a Unix file
+	/// descriptor, or when the reader stands past the last value
 	public void appendValue(DBusReader source) {
 		DBusType type = source.type();
 		if (type == DBUS_TYPE_BYTE) { self.appendByte(source.readByte()); }

@@ -1,5 +1,32 @@
-/* Owner-only filesystem boundary for daemon control capabilities. Exported
- * beneath DaemonController (Library.System.Daemon); see DaemonControl.btrc. */
+//! The checks and file operations the Unix daemon controller trusts its
+//! control files and logs through: private directories, owner-only files,
+//! and no symbolic link as the last component of a path.
+//!
+//! A private directory is a real directory owned by the effective user with
+//! mode exactly `0700`. An owner-only file is a regular file owned by the
+//! effective user, with one link and mode exactly `0600`. Every operation on
+//! a file first requires its parent to be a private directory, and reports
+//! failure as false or "" instead of throwing. Applications use
+//! `DaemonController`; this module is exported beneath it.
+//!
+//! @platform windows unsupported Unix only: it calls the POSIX helpers in
+//! `Unix/PosixDaemon.h`, whose binding the package selects only for Android,
+//! iOS, Linux and macOS. The Windows controller keeps its control files in a
+//! native store that checks handles, owners and access control lists instead.
+//!
+//! @example
+//!     import Library.System.Daemon.DaemonControlFiles;
+//!     import Library.System.FileSystem;
+//!
+//!     string state = FileSystem.tempDir("daemon-files-");
+//!     if (state.isEmpty()) { return 1; }
+//!     string control = PathTools.join(state, "worker.control");
+//!     bool ok = DaemonControlFiles.canonicalPrivateDirectory(state) && DaemonControlFiles.absent(control);
+//!     ok = ok && DaemonControlFiles.create(control, "hello\n") && !DaemonControlFiles.create(control, "again\n");
+//!     ok = ok && DaemonControlFiles.read(control) == "hello\n" && DaemonControlFiles.canonicalFilePath(control).endsWith("/worker.control");
+//!     ok = ok && DaemonControlFiles.remove(control) && DaemonControlFiles.absent(control);
+//!     FileSystem.removeRecursive(state);
+//!     if (!ok) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Core.Text.Strings;
@@ -7,25 +34,68 @@ import Library.System.Daemon.DaemonControl;
 import Library.System.FileSystem;
 import Library.System.Platform;
 
+/// Owner-only checks and file operations for daemon control files and logs.
+///
+/// Every member is static.
+///
+/// @example
+///     import Library.System.Daemon.DaemonControlFiles;
+///     import Library.System.FileSystem;
+///
+///     string state = FileSystem.tempDir("daemon-log-");
+///     if (state.isEmpty()) { return 1; }
+///     string log = PathTools.join(state, "worker.log");
+///     bool ok = DaemonControlFiles.safeLogPath(log) && DaemonControlFiles.prepareLog(log) && DaemonControlFiles.safeLogPath(log);
+///     ok = ok && !DaemonControlFiles.secureParent("relative.log");
+///     FileSystem.removeRecursive(state);
+///     if (!ok) { return 1; }
 class DaemonControlFiles {
-	/* A real directory owned by this user whose permission bits, masked by
-	 * `mask`, equal `required`, reached without a symlink at any level. lstat
-	 * already rules out a final symlink, so S_ISDIR is the whole type check. */
+	/// Whether a path is a directory owned by the effective user whose
+	/// permission bits, masked by `mask`, equal `required`.
+	///
+	/// The path's last component must not be a symbolic link, and the
+	/// directory must be the one its real path leads to.
+	///
+	/// @param path an absolute path
+	/// @param mask the permission bits to compare, as in `0o777u`
+	/// @param required the value the masked bits must have
+	/// @returns false for a relative path, for anything else at the path, and
+	/// when it cannot be inspected
 	class bool ownedDirectory(string path, unsigned int mask, unsigned int required) {
 		if (!DaemonControlPaths.absolute(path)) { return false; }
 		return btrcPosixDaemonOwnedDir(path, mask, required) != 0;
 	}
 
+	/// Whether a path is a private directory: owned by the effective user,
+	/// mode exactly `0700`.
+	///
+	/// @returns false otherwise, and for a relative path
 	class bool canonicalPrivateDirectory(string path) { return DaemonControlFiles.ownedDirectory(path, 0o777u, 0o700u); }
 
-	/* HOME may be group- or world-readable but never writable by others. */
+	/// Whether a path is a home directory the default state directory may sit
+	/// in: owned by the effective user and writable by nobody else.
+	///
+	/// It may be readable by the group and by others.
+	///
+	/// @returns false otherwise, and for a relative path
 	class bool ownedHome(string path) { return DaemonControlFiles.ownedDirectory(path, 0o022u, 0u); }
 
+	/// Creates a private directory, or accepts one already there.
+	///
+	/// The parent must exist; nothing above the directory is created.
+	///
+	/// @returns whether a private directory is now at the path; false for an
+	/// existing directory that is not private
 	class bool createPrivateDirectory(string path) {
 		if (!DaemonControlPaths.absolute(path)) { return false; }
 		return btrcPosixDaemonCreatePrivateDir(path) != 0;
 	}
 
+	/// Creates `DaemonControlPaths.defaultDirectory()`, and `$HOME/.btrc`
+	/// above it when the default is under `HOME`, as private directories.
+	///
+	/// @returns false when `HOME` is writable by others or a directory cannot
+	/// be made private
 	class bool ensureDefaultDirectory() {
 		string root = DaemonControlPaths.defaultDirectory();
 		string home = Environment.get("HOME", "");
@@ -39,15 +109,22 @@ class DaemonControlFiles {
 		return DaemonControlFiles.createPrivateDirectory(root);
 	}
 
-	/* Whether `path`'s parent is a private directory. Never creates anything,
-	 * so status and stop leave the filesystem as they found it. */
+	/// Whether a path's parent is a private directory.
+	///
+	/// It never creates anything, so `status` and `stop` leave the filesystem
+	/// as they found it.
+	///
+	/// @returns false for a relative path
 	class bool secureParent(string path) {
 		if (!DaemonControlPaths.absolute(path)) { return false; }
 		return DaemonControlFiles.canonicalPrivateDirectory(PathTools.dirname(path));
 	}
 
-	/* Start's preparation: create the default state hierarchy when `path`
-	 * lives in it, then require a private parent. */
+	/// Prepares the directory a control record or log will go in, as `start`
+	/// does: creates the default state directories when the path is in them,
+	/// then requires a private parent.
+	///
+	/// @returns whether the parent is now a private directory
 	class bool prepareParent(string path) {
 		if (!DaemonControlPaths.absolute(path)) { return false; }
 		if (PathTools.dirname(path) == DaemonControlPaths.defaultDirectory() && !DaemonControlFiles.ensureDefaultDirectory()) {
@@ -56,9 +133,13 @@ class DaemonControlFiles {
 		return DaemonControlFiles.secureParent(path);
 	}
 
-	/* Canonicalize ancestor aliases once at the controller boundary. The
-     * final directory itself must be a real, private directory rather than a
-     * symlink; subsequent opens therefore use the canonical parent path. */
+	/// The path with its parent replaced by the parent's real path, so later
+	/// opens do not pass through symbolic links above it.
+	///
+	/// The parent itself must be a private directory, not a link to one.
+	///
+	/// @returns the canonical path; "" when the parent is not private, the
+	/// last component is empty, "." or "..", or the real path cannot be read
 	class string canonicalFilePath(string path) {
 		if (!DaemonControlFiles.secureParent(path)) { return ""; }
 		string parent = PathTools.dirname(path);
@@ -73,6 +154,10 @@ class DaemonControlFiles {
 		return result;
 	}
 
+	/// Reads a small owner-only file.
+	///
+	/// @returns the text up to its first NUL; "" unless the parent is private
+	/// and the file is owner-only and holds 1 to 128 bytes
 	class string read(string path) {
 		if (!DaemonControlFiles.secureParent(path)) { return ""; }
 		char buffer[130];
@@ -81,6 +166,13 @@ class DaemonControlFiles {
 		return Bytes.fromRaw(buffer, length).toString();
 	}
 
+	/// Creates an owner-only file with the given text and flushes it to disk.
+	///
+	/// It never replaces or follows an existing entry. A file that could not
+	/// be written whole is removed again.
+	///
+	/// @returns false when the parent is not private, something already
+	/// exists at the path, `content` is null, or writing fails
 	class bool create(string path, string content) {
 		if (content == null || !DaemonControlFiles.secureParent(path)) {
 			return false;
@@ -88,18 +180,35 @@ class DaemonControlFiles {
 		return btrcPosixDaemonCreateFile(path, content, (size_t)content.length) != 0;
 	}
 
+	/// Removes an owner-only file.
+	///
+	/// @returns true when the file is gone, or was never there; false when
+	/// the parent is not private or the entry is not an owner-only file
 	class bool remove(string path) {
 		if (!DaemonControlFiles.secureParent(path)) { return false; }
 		return btrcPosixDaemonRemoveFile(path) != 0;
 	}
 
+	/// Creates a log as an owner-only file for appending, or checks the one
+	/// already there.
+	///
+	/// @returns whether an owner-only regular file is now at the path; false
+	/// when the parent is not private
 	class bool prepareLog(string path) {
 		if (!DaemonControlFiles.secureParent(path)) { return false; }
 		return btrcPosixDaemonPrepareLog(path) != 0;
 	}
 
+	/// Whether nothing at all is at a path, not even a dangling symbolic link.
+	///
+	/// @returns false when something is there and also when the path cannot
+	/// be inspected for another reason, such as a permission error
 	class bool absent(string path) { return btrcPosixDaemonPathAbsent(path) != 0; }
 
+	/// Whether a log path can be used: nothing is there yet, or an
+	/// owner-only file in a private directory is.
+	///
+	/// @returns false for anything else at the path
 	class bool safeLogPath(string path) {
 		if (DaemonControlFiles.absent(path)) { return true; }
 		return DaemonControlFiles.secureParent(path) && btrcPosixDaemonSafeFile(path) != 0;

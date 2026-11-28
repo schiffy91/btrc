@@ -1,12 +1,48 @@
+//! Gzip decompression (RFC 1952) with an output limit the caller chooses.
+//!
+//! `Gzip.decode` reads every member of a gzip file, concatenated members
+//! included, checks each member's CRC-32 and size, and returns the joined
+//! output. The whole input and output stay in memory; the DEFLATE window is
+//! 32 KiB. There is no compressor.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Core.Compression.Gzip;
+//!
+//!     Bytes? file = Bytes.fromHex("1f8b0800000000000003010500faff68656c6c6f86a6103605000000");
+//!     if (file == null) { return 1; }
+//!     Bytes text = Gzip.decode(file, 1024);
+//!     if (text.toString() != "hello") { return 1; }
+//!     bool refused = false;
+//!     try {
+//!         Gzip.decode(file, 4);
+//!     } catch (string error) {
+//!         refused = true;
+//!     }
+//!     if (!refused) { return 1; }
+
 import Library.Core.Bytes;
 import Library.Core.Collections.Array;
 import Library.Core.Collections.Vector;
 
 import ./DeflateStream.btrc;
 
+/// The CRC-32 checksum that gzip, zlib's `crc32` and PNG use: the reflected
+/// IEEE 802.3 polynomial 0xEDB88320.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Core.Compression.Gzip;
+///
+///     Bytes digits = Bytes.fromString("123456789");
+///     GzipCRC32 checksum = GzipCRC32();
+///     if (checksum.crc(digits, 0, digits.length) != 0xCBF43926u) { return 1; }
+///     if (checksum.crc(digits, 3, 3) != 0u) { return 1; }
 class GzipCRC32 {
 	private Array<int> table;
 
+	/// Builds the 256-entry lookup table; reuse one instance for many
+	/// checksums.
 	public GzipCRC32() {
 		self.table = Array(256);
 		for (int n = 0; n < 256; n++) {
@@ -16,6 +52,14 @@ class GzipCRC32 {
 		}
 	}
 
+	/// The CRC-32 of the bytes from `start` up to, not including, `end`.
+	///
+	/// @param bytes the data
+	/// @param start the first offset to include
+	/// @param end the offset after the last byte to include
+	/// @returns the finished checksum; 0 for an empty range
+	/// @throws "Invalid CRC-32 input range" when the range is not inside
+	/// `bytes`
 	public unsigned int crc(Bytes bytes, int start, int end) {
 		if (start < 0 || end < start || end > bytes.length) { throw "Invalid CRC-32 input range"; }
 		unsigned int value = 0xffffffffu;
@@ -26,10 +70,28 @@ class GzipCRC32 {
 	}
 }
 
-/* RFC 1952 members, including optional header fields and concatenated
- * streams. Each member's CRC-32 and modulo-2^32 size are checked before
- * returning the complete, caller-bounded output. */
+/// Decompresses gzip data held in memory.
+///
+/// Every member is static.
 class Gzip {
+	/// Decompresses a complete gzip file.
+	///
+	/// The optional header fields (extra data, file name and comment) are
+	/// skipped, and the header CRC is checked when the header has one. Each
+	/// member's CRC-32 and size modulo 2^32 are checked before the output is
+	/// returned. Anything after the last member must be another valid member,
+	/// so trailing padding is rejected.
+	///
+	/// @param input the whole compressed file
+	/// @param maximum the most output bytes to accept, over all members
+	/// together
+	/// @returns the decompressed bytes of every member, joined in order
+	/// @throws "Invalid gzip input" when `input` is null or empty or
+	/// `maximum` is negative
+	/// @throws "gzip exceeds its output limit" when the output would pass
+	/// `maximum`
+	/// @throws a message naming the problem when a member header, the DEFLATE
+	/// data, a checksum or a size is invalid, or the input ends early
 	class Bytes decode(Bytes input, int maximum) {
 		if (input == null || input.length == 0 || maximum < 0) { throw "Invalid gzip input"; }
 		Vector<int> range = [0, input.length];

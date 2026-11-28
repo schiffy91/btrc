@@ -1,67 +1,191 @@
-/* Filesystems served by a program.
- *
- * `Userspace.mount` puts a filesystem this process implements on a
- * directory. From then on the kernel sends every operation on that directory
- * to the filesystem and waits for its answer; when the process stops
- * answering, every use of the directory fails rather than returning
- * something wrong.
- *
- * A filesystem implements `IUserspaceFileSystem` and whichever of the other
- * interfaces in Library.FileSystem.IUserspaceFileSystem it supports. Nodes
- * are numbers it chooses; the mounted directory itself is `Userspace.root()`.
- *
- * The mount is driven by a loop: `serve` runs it until the mount is gone, or
- * wait on `handle` and call `step` to serve it beside other work.
- *
- * Linux has the provider (the kernel's FUSE protocol; mounting needs
- * CAP_SYS_ADMIN). On macOS `supported()` is false and mounting throws.
- * Importing this module for another target is an error. */
+//! Mounting a file system that this process serves.
+//!
+//! `Userspace.mount` puts an `IUserspaceFileSystem` on a directory. From then
+//! on the kernel sends every operation on that directory to the file system
+//! and waits for its answer. If the process dies, every use of the directory
+//! fails with "not connected" (`ENOTCONN`) instead of returning something
+//! wrong, until the mount is detached; mounting again on that directory
+//! detaches the dead mount first.
+//!
+//! A mount is served by a loop on one thread. `UserspaceMount.serve` runs
+//! that loop until the mount is gone; to serve it beside other work, wait
+//! until `UserspaceMount.handle` is readable and call `step`. The file
+//! system's methods run inside `step`.
+//!
+//! The Linux provider speaks the kernel's FUSE protocol itself on `/dev/fuse`
+//! (no libfuse is linked), refuses a kernel older than protocol 7.36, and
+//! mounts with mount(2), which needs `CAP_SYS_ADMIN`.
+//!
+//! @platform macos partial The macOS provider is a placeholder: macOS has no
+//! protocol of its own for a file system served by a process (macFUSE is a
+//! third-party kernel extension, and File Provider is a different model), so
+//! `Userspace.supported()` is false and `Userspace.mount` throws.
+//! @platform windows unsupported No provider, so the module does not build
+//! for Windows: the working provider speaks the Linux kernel's FUSE protocol
+//! on `/dev/fuse`, which Windows does not have, and none wraps a Windows
+//! file-system driver.
+//! @platform ios unsupported No provider, so the module does not build for
+//! iOS: iOS has no `/dev/fuse` and lets no app mount a file system.
+//! @platform android unsupported No provider, so the module does not build for
+//! Android: the Linux provider mounts with mount(2), which needs
+//! `CAP_SYS_ADMIN`, and Android apps do not hold it.
+//!
+//! @example Serving a file system in memory until it is unmounted
+//! ```btrc no-run
+//! import Library.System.FileSystem;
+//! import Library.System.FUSE.IUserspaceFileSystem;
+//! import Library.System.FUSE.Userspace;
+//! import Library.System.FUSE.UserspaceMemory;
+//!
+//! if (!Userspace.supported()) { return 0; }
+//! string directory = FileSystem.tempDir("scratch-");
+//! UserspaceOptions options = UserspaceOptions();
+//! options.name = "scratch";
+//! UserspaceMount mount = Userspace.mount(UserspaceMemory(), directory, options);
+//! mount.serve();
+//! FileSystem.removeRecursive(directory);
+//! ```
 
 import Library.System.FUSE.IUserspaceFileSystem;
 import Library.System.FUSE.UserspaceRequest;
 
-/* A mounted filesystem. Dropping it unmounts. */
+/// A mounted file system; dropping it unmounts.
+///
+/// `Userspace.mount` makes one. `close`, or the destructor, detaches the mount
+/// and closes the device. Serve it from one thread: requests are read, and
+/// the file system's methods called, by whichever thread calls `step`.
+///
+/// @example Serving beside other work, until five seconds pass without a request
+/// ```btrc no-run
+/// import Library.Net.Sockets;
+/// import Library.System.FileSystem;
+/// import Library.System.FUSE.IUserspaceFileSystem;
+/// import Library.System.FUSE.Userspace;
+/// import Library.System.FUSE.UserspaceMemory;
+///
+/// string directory = FileSystem.tempDir("served-");
+/// UserspaceMount mount = Userspace.mount(UserspaceMemory(), directory, UserspaceOptions());
+/// int idle = 0;
+/// while (mount.isOpen() && idle < 50) {
+/// 	if (!PollSet.waitReadable(mount.handle(), 100)) {
+/// 		idle++;
+/// 		continue;
+/// 	}
+/// 	idle = 0;
+/// 	if (!mount.step()) { break; }
+/// }
+/// mount.close();
+/// FileSystem.removeRecursive(directory);
+/// ```
 class UserspaceMount {
 	private IUserspaceMount _mount;
 
+	/// Takes ownership of a provider's mount. `Userspace.mount` calls it.
 	public UserspaceMount(IUserspaceMount mount) { self._mount = mount; }
 
-	/* The descriptor that is readable when a request waits. */
+	/// The descriptor that becomes readable when a request waits.
+	///
+	/// @returns the mount's `/dev/fuse` descriptor, or -1 after `close`
 	public int handle() { return self._mount.handle(); }
 
-	/* Take one request and call the filesystem. False once the mount is gone. */
+	/// Takes one request and calls the file system with it.
+	///
+	/// Blocks until a request arrives, so call it when `handle` is readable to
+	/// avoid waiting. The handshake and the kernel's `forget` messages are served
+	/// here too.
+	///
+	/// @returns false once the mount has been closed or unmounted; true
+	/// otherwise, also when the read was interrupted
 	public bool step() { return self._mount.step(); }
 
-	/* Serve until the mount is gone. */
+	/// Serves requests until the mount is gone.
+	///
+	/// Blocks the calling thread until the directory is unmounted, for example
+	/// with `umount`.
 	public void serve() {
 		while (self._mount.step()) { }
 	}
 
+	/// Whether the mount is still in place.
+	///
+	/// @returns false after `close`, or once `step` found the mount gone
 	public bool isOpen() { return self._mount.isOpen(); }
 
-	/* Whether the kernel agreed to use files directly. Known after the first
-	 * request has been served. */
+	/// Whether the kernel agreed to read and write passed-through files directly.
+	///
+	/// The answer is known once `step` has served the first request, the
+	/// handshake.
+	///
+	/// @returns true when `UserspaceOptions.passthrough` was asked for and the
+	/// kernel agreed; false before the handshake
 	public bool passthrough() { return self._mount.passthrough(); }
 
-	/* The kernel forgets what it remembers of `name` in `parent`. */
+	/// Tells the kernel to forget what it remembers of `name` in the directory
+	/// `parent`.
+	///
+	/// Use it when a name changed without passing through the mount. It does
+	/// nothing before the handshake or after `close`, and a name the kernel does
+	/// not remember is no error.
 	public void forgetName(long parent, string name) { self._mount.forgetName(parent, name); }
 
-	/* The kernel forgets a node's cached contents from `offset` for `length`
-	 * bytes (0 for all of the rest), or with `offset` below 0 only its
-	 * attributes. */
+	/// Tells the kernel to forget a node's cached contents, or only its
+	/// attributes.
+	///
+	/// It does nothing before the handshake or after `close`.
+	///
+	/// @param offset where the forgotten range starts, or below 0 to forget only
+	/// the attributes
+	/// @param length how many bytes to forget, or 0 for everything from `offset`
 	public void forgetContents(long node, long offset, long length) { self._mount.forgetContents(node, offset, length); }
 
+	/// Unmounts the directory and closes the device; calling it again does
+	/// nothing.
+	///
+	/// The unmount is lazy (`MNT_DETACH`), so it succeeds while the directory is
+	/// in use.
 	public void close() { self._mount.close(); }
 
 	public void __del__() { self.close(); }
 }
 
+/// Mounts file systems this process serves.
+///
+/// Every member is static.
+///
+/// @see UserspaceMount
 class Userspace {
-	/* The node of the mounted directory itself. */
+	/// The node of the mounted directory itself.
+	///
+	/// @returns 1
 	class long root() { return 1L; }
 
+	/// Whether this target can mount a file system at all.
+	///
+	/// @returns true on Linux, false on macOS; it does not check that `/dev/fuse`
+	/// exists or that the process may mount
 	class bool supported() { return UserspaceProvider.supported(); }
 
-	/* Mount `files` at `directory`, or throw why not. */
+	/// Mounts `files` at `directory`.
+	///
+	/// Opens `/dev/fuse`, detaches a dead mount left at `directory` by a file
+	/// system that died, and mounts with mount(2), `nosuid` and `nodev`. The
+	/// kernel's first request, the handshake, is served by the first `step`.
+	///
+	/// @param files the file system; the mount keeps it, and asks once which of
+	/// the other interfaces it implements
+	/// @param directory an existing directory to mount on
+	/// @param options how to mount
+	/// @returns the mount
+	/// @throws "No memory for the filesystem's request buffer" when the request
+	/// buffer, a little over 1 MiB, cannot be allocated
+	/// @throws "Cannot open /dev/fuse: <reason>" when the device is missing or the
+	/// process may not open it
+	/// @throws "Cannot mount a filesystem at <directory>: <reason>" when mount(2)
+	/// fails, for example without `CAP_SYS_ADMIN`, or when `options.name` is longer
+	/// than 90 bytes
+	/// @throws "Userspace filesystems need the Linux kernel's FUSE protocol; macOS
+	/// has no counterpart" on macOS
+	/// @platform macos unsupported Always throws: the macOS provider is a
+	/// placeholder.
 	class UserspaceMount mount(IUserspaceFileSystem files, string directory, UserspaceOptions options) { return UserspaceMount(UserspaceProvider.mount(files, directory, options)); }
 }

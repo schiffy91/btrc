@@ -1,9 +1,23 @@
-/* btrc standard library — DBus
- *
- * A first-party D-Bus client: addresses, messages and their marshalling,
- * and a connection to a message bus. The stdlib's own Linux providers use
- * it to reach system services over their sockets; see README.md.
- * Importing Library.DBus selects the whole group. */
+//! The whole D-Bus client in one import: addresses, messages and a
+//! connection to a message bus.
+//!
+//! `import Library.Interop.DBus;` brings in `DBusAddress`, `DBusConnection`
+//! and `DBusMessage`. On a platform without the connection, import
+//! `Library.Interop.DBus.DBusAddress` or `Library.Interop.DBus.DBusMessage`
+//! on its own.
+//!
+//! @platform macos unsupported Importing it brings in `DBusConnection`,
+//! whose only provider is the Linux transport, so the import does not build
+//! for macOS.
+//! @platform windows unsupported Importing it brings in `DBusConnection`,
+//! whose only provider is the Linux transport, so the import does not build
+//! for Windows.
+//! @platform ios unsupported Importing it brings in `DBusConnection`, whose
+//! only provider is the Linux transport, so the import does not build for
+//! iOS.
+//! @platform android unsupported Importing it brings in `DBusConnection`,
+//! whose only provider is the Linux transport, so the import does not build
+//! for Android.
 import Library.Interop.DBus.DBusAddress;
 import Library.Interop.DBus.DBusConnection;
 import Library.Interop.DBus.DBusMessage;

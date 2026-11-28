@@ -1,3 +1,10 @@
-/* btrc standard library — encrypted, mutually authenticated channels. */
+//! Imports `SecureChannel`, an encrypted and mutually authenticated message
+//! channel over TCP.
+//!
+//! @example
+//!     import Library.Crypto.Channel;
+//!
+//!     if (SecureChannel.magic() != "BTRCSC01") { return 1; }
+//!     if (SECURE_CHANNEL_MESSAGE != 16384) { return 1; }
 
 import Library.Crypto.Channel.SecureChannel;

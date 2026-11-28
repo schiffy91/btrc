@@ -1,6 +1,36 @@
-/* btrc standard library — File system helpers
- * Object-oriented filesystem facade backed by OS host providers.
- */
+//! Paths, whole-file reads and writes, directory listings, and `FileSystem`, the
+//! facade over the rest of the package.
+//!
+//! `FileSystem` holds the common operations as class methods (`exists`,
+//! `mkdirp`, `readText`, `writeAtomic`, `removeRecursive`, `tempDir` and so on)
+//! and opens the exact handles of `Library.System.FileSystem.FileSystemHandles`
+//! and the tree snapshots of `Library.System.FileSystem.FileTree`. `PathTools`
+//! joins and splits paths without touching the disk, `FileStatus` is one look
+//! at a path, and `DirectoryStream` and `Directory` list a directory.
+//!
+//! The simple operations report failure the POSIX way, with no reason attached:
+//! an `int` result is 0 or -1, a `bool` is false, a `string` is "". They act on
+//! whatever the path names at the moment of the call, so they are no defence
+//! against another program changing the path; the exact handles are. Relative
+//! paths resolve against `Platform.currentDirectory()`.
+//!
+//! On Windows a Win32 provider serves the same calls. Paths are UTF-8 and may use
+//! `/` or `\`, and permission modes mean little there: see `chmod` and `mkdir`.
+//!
+//! @example
+//!     import Library.Core.Collections.Vector;
+//!     import Library.System.FileSystem;
+//!
+//!     string directory = FileSystem.tempDir("fs-doc-");
+//!     if (directory.isEmpty()) { return 1; }
+//!     string notes = PathTools.join(directory, "notes.txt");
+//!     bool ok = FileSystem.writeText(notes, "first\n") && FileSystem.appendText(notes, "second\n");
+//!     ok = ok && FileSystem.readText(notes) == "first\nsecond\n";
+//!     ok = ok && FileSystem.mkdirp(PathTools.join(directory, "a/b"), 0o700) == 0;
+//!     Vector<string> names = FileSystem.listDir(directory);
+//!     ok = ok && names.length == 2 && FileSystem.isDir(PathTools.join(directory, "a"));
+//!     ok = ok && FileSystem.removeRecursive(directory) == 0 && !FileSystem.exists(directory);
+//!     if (!ok) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
@@ -11,19 +41,54 @@ import Library.System.FileSystem.FileTree;
 import Library.System.FileSystem.IO;
 import Library.System.Platform;
 
+/// One look at a path: what it is, its size, owner, mode and modification time,
+/// both through the link and of the link itself.
+///
+/// The constructor calls `stat` and `lstat` once each and keeps the results in
+/// public fields; nothing is read again later. A dangling symbolic link has
+/// `found` false and `linkFound` true.
+///
+/// @platform windows partial `uid` and `gid` are always 0, and `mode` comes from
+/// the C runtime's `_stat64`, which derives the permission bits from the
+/// read-only attribute, not from the access control list.
+///
+/// @example
+///     import Library.System.FileSystem;
+///
+///     string directory = FileSystem.tempDir("status-");
+///     if (directory.isEmpty()) { return 1; }
+///     FileStatus status = FileSystem.stat(directory);
+///     FileStatus missing = FileSystem.stat(PathTools.join(directory, "missing"));
+///     bool ok = status.isDir() && status.permissions() == 0o700 && missing.isMissing();
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
 class FileStatus {
+	/// The path as given; "" for null.
 	public string path;
+	/// `st_mode` of what the path names once links are followed; 0 when not found.
 	public int mode;
+	/// `st_mode` of the path itself, a final link not followed; 0 when not found.
 	public int linkMode;
+	/// The size in bytes, links followed; 0 when not found.
 	public long long size;
+	/// The owner's user id, links followed; 0 when not found.
 	public int uid;
+	/// The owner's group id, links followed; 0 when not found.
 	public int gid;
+	/// The modification time in whole seconds since 1970, links followed.
 	public long long mtimeSeconds;
+	/// Whether `stat` succeeded.
 	public bool found;
+	/// Whether `lstat` succeeded.
 	public bool linkFound;
+	/// The errno of a failed `stat`, 0 when it succeeded; `EINVAL` for a null path.
 	public int error;
+	/// The errno of a failed `lstat`, 0 when it succeeded; `EINVAL` for a null path.
 	public int linkError;
 
+	/// Looks at `path` now.
+	///
+	/// @param path the path to look at; null records `EINVAL` in both errors
 	public FileStatus(string path) {
 		self.path = path == null ? "" : path;
 		self.size = 0LL;
@@ -63,59 +128,137 @@ class FileStatus {
 		self.linkError = linkErrOut;
 	}
 
+	/// Whether something exists at the path once links are followed.
+	///
+	/// @returns false for a dangling link
 	public bool exists() { return self.found; }
 
+	/// Whether the path, links followed, is a directory.
+	///
+	/// @returns true for a directory or a link to one
 	public bool isDir() { return self.found && FileSystemHostProvider.isDirMode(self.mode); }
 
+	/// Whether the path, links followed, is a regular file.
+	///
+	/// @returns true for a regular file or a link to one
 	public bool isFile() { return self.found && FileSystemHostProvider.isRegMode(self.mode); }
 
+	/// Whether the path itself is a symbolic link.
+	///
+	/// @returns true for a link, dangling or not
 	public bool isSymlink() { return self.linkFound && FileSystemHostProvider.isLinkMode(self.linkMode); }
 
+	/// The permission bits, links followed.
+	///
+	/// @returns `mode & 0o7777`, as in `0o755`, setuid, setgid and sticky bits
+	/// included; 0 when not found
 	public int permissions() { return self.mode & 0o7777; }
 
-	/* Destructive idempotence applies only when both following and no-follow
-	 * metadata probes positively report that the path does not exist. Access,
-	 * malformed-path, and I/O failures must remain visible to the caller. */
+	/// Whether both looks reported that nothing is at the path.
+	///
+	/// Code that deletes only when something exists can treat this as "already
+	/// done". Access, malformed-path and I/O failures are not absence and must stay
+	/// visible to the caller.
+	///
+	/// @returns true only when `stat` and `lstat` both failed with "no such file"
 	public bool isMissing() { return !self.found && !self.linkFound && FileSystemHostProvider.isMissingError(self.error) && FileSystemHostProvider.isMissingError(self.linkError); }
 }
 
-/* One directory read as a stream of names. Callers that only need to inspect
- * or filter entries never have to materialize a whole listing, so traversal
- * cost scales with what the caller keeps rather than with directory size.
- * `close()` reports whether reading or closing failed; a stream dropped
- * without it is closed by its destructor, so the native cursor never leaks. */
+/// One directory read as a stream of names, so a caller that filters entries
+/// never holds the whole listing.
+///
+/// Names arrive in the order the system returns them, without "." and "..".
+/// Check `ok()` after constructing, and call `next()` before each `name()`.
+/// `close()` reports whether reading or closing failed; a stream dropped without
+/// it closes itself. A name is only a name and can change before it is used; use
+/// `DirectoryHandle` when that matters.
+///
+/// @platform windows partial The Windows cursor reads the first entry as it
+/// opens, so the first `next()` moves past that name: read `name()` once before
+/// calling `next()` to get it. An empty directory gives `ok()` false, and
+/// reaching the end sets `failed()`.
+///
+/// @example
+/// ```btrc
+/// import Library.System.FileSystem;
+///
+/// string directory = FileSystem.tempDir("stream-");
+/// if (directory.isEmpty()) { return 1; }
+/// bool ok = FileSystem.writeText(PathTools.join(directory, "a.txt"), "a") && FileSystem.writeText(PathTools.join(directory, "b.log"), "b");
+/// int texts = 0;
+/// DirectoryStream stream = Directory(directory).stream();
+/// while (stream.next()) {
+/// 	if (stream.name().endsWith(".txt")) { texts++; }
+/// }
+/// ok = ok && stream.ok() && stream.close() && texts == 1;
+/// FileSystem.removeRecursive(directory);
+/// if (!ok) { return 1; }
+/// ```
 class DirectoryStream {
 	private NativeDirCursor _cursor;
 
+	/// Opens `path` for reading.
+	///
+	/// @param path the directory; null, or a path that cannot be opened, gives a
+	/// stream whose `ok()` is false
 	public DirectoryStream(string path) { self._cursor = NativeDirCursor(path); }
 
+	/// Whether the directory was opened and the stream is not closed.
+	///
+	/// @returns false when opening failed and after `close`
 	public bool ok() { return self._cursor.ok(); }
 
+	/// Whether opening, reading or closing failed.
+	///
+	/// @returns true after a failure; a stream that ended normally has not failed
 	public bool failed() { return self._cursor.failed(); }
 
-	/* The entry reached by the most recent successful next(). */
+	/// The entry the most recent successful `next()` reached.
+	///
+	/// @returns the name, or "" before the first `next()`
 	public string name() { return self._cursor.name(); }
 
-	/* Advance past "." and ".." to the next real entry. */
+	/// Moves to the next entry, past "." and "..".
+	///
+	/// @returns false at the end, after a read error (see `failed`), and when the
+	/// stream is closed
 	public bool next() { return self._cursor.next(); }
 
+	/// Closes the directory; calling it again does nothing.
+	///
+	/// @returns false when reading or closing failed at any point
 	public bool close() { return self._cursor.close(); }
 
 	public void __del__() { self._cursor.close(); }
 }
 
+/// A directory path whose names can be listed whole or streamed.
 class Directory {
+	/// The directory, as given.
 	public string path;
 	private bool ioFailed;
 
+	/// Names a directory; nothing is opened until `entries` or `stream`.
+	///
+	/// @param path the directory to list
 	public Directory(string path) {
 		self.path = path;
 		self.ioFailed = false;
 	}
 
+	/// Whether the last `entries()` call failed to open, read or close the
+	/// directory.
+	///
+	/// @returns false before the first call
 	public bool failed() { return self.ioFailed; }
 
-	/* Materialize every name in this directory. */
+	/// Every name in the directory except "." and "..", in the order the system
+	/// returns them.
+	///
+	/// @returns the names; empty, with `failed()` true, when the directory cannot be
+	/// opened; the names before the failure when reading fails
+	/// @platform windows partial The first name is missing and an empty directory
+	/// sets `failed()`; see `DirectoryStream`.
 	public Vector<string> entries() {
 		Vector<string> result = [];
 		self.ioFailed = false;
@@ -131,19 +274,51 @@ class Directory {
 		return result;
 	}
 
-	/* Iterate this directory without materializing its listing. */
+	/// Iterates the directory without holding its whole listing.
+	///
+	/// @returns a new stream over the directory
 	public DirectoryStream stream() { return DirectoryStream(self.path); }
 }
 
+/// Path arithmetic on strings, without touching the file system.
+///
+/// Each operation has a `...For(path, windows)` form that applies POSIX rules,
+/// or Windows rules when asked (both `/` and `\` separate, drive letters,
+/// `\\server\share` roots), and a short form that applies the rules of the
+/// compilation target. Nothing is normalized: "." and ".." stay as written.
+///
+/// @example
+///     import Library.System.FileSystem;
+///
+///     bool ok = PathTools.joinFor("/var", "log", false) == "/var/log";
+///     ok = ok && PathTools.joinFor("C:\\Users", "me", true) == "C:\\Users\\me";
+///     ok = ok && PathTools.joinFor("/var", "/etc", false) == "/etc";
+///     ok = ok && PathTools.basenameFor("/a/b.txt", false) == "b.txt";
+///     ok = ok && PathTools.dirnameFor("/a/b.txt", false) == "/a";
+///     ok = ok && PathTools.dirnameFor("b.txt", false) == ".";
+///     ok = ok && PathTools.isAbsoluteFor("\\\\server\\share", true) && !PathTools.isAbsoluteFor("C:file", true);
+///     if (!ok) { return 1; }
 class PathTools {
+	/// Whether a character separates path components.
+	///
+	/// @returns true for `/`, and for `\` when `windows` is true
 	class bool isSeparatorFor(char value, bool windows) { return value == '/' || (windows && value == '\\'); }
 
+	/// Whether a path starts with a drive letter and a colon, as in `C:`.
+	///
+	/// @returns false whenever `windows` is false
 	class bool hasDrivePrefixFor(string path, bool windows) {
 		if (!windows || path == null || path.length < 2) { return false; }
 		char drive = path[0];
 		return ((drive >= 'A' && drive <= 'Z') || (drive >= 'a' && drive <= 'z')) && path[1] == ':';
 	}
 
+	/// Whether a path is absolute.
+	///
+	/// @returns with POSIX rules, true for a leading `/`; with Windows rules, true
+	/// for `C:\` or `C:/` and for two leading separators (a UNC path), but false for
+	/// `C:file` and `\file`, which depend on the current drive or directory; false
+	/// for null and ""
 	class bool isAbsoluteFor(string path, bool windows) {
 		if (path == null || path.isEmpty()) { return false; }
 		if (!windows) { return path[0] == '/'; }
@@ -154,10 +329,22 @@ class PathTools {
 		return length >= 2 && PathTools.isSeparatorFor(path[0], true) && PathTools.isSeparatorFor(path[1], true);
 	}
 
+	/// Whether a path is absolute under the target's rules.
+	///
+	/// @returns `isAbsoluteFor(path, Platform.isWindows())`
 	class bool isAbsolute(string path) { return PathTools.isAbsoluteFor(path, Platform.isWindows()); }
 
+	/// Whether a Windows path starts at the root of the current drive, as `\temp`
+	/// does.
+	///
+	/// @returns false whenever `windows` is false
 	class bool isRootRelativeFor(string path, bool windows) { return windows && path != null && !path.isEmpty() && PathTools.isSeparatorFor(path[0], true) && !PathTools.isAbsoluteFor(path, true); }
 
+	/// The length of a path's root.
+	///
+	/// @returns 1 for a POSIX `/`; with Windows rules, 3 for `C:\`, 2 for `C:`, the
+	/// length through the share name for `\\server\share`, and 1 for a single
+	/// leading separator; 0 for a relative path, null and ""
 	class int rootLengthFor(string path, bool windows) {
 		if (path == null || path.isEmpty()) { return 0; }
 		int length = path.length;
@@ -179,8 +366,15 @@ class PathTools {
 		return PathTools.isSeparatorFor(path[0], true) ? 1 : 0;
 	}
 
+	/// The last component of a path under the target's rules.
+	///
+	/// @returns as `basenameFor`
 	class string basename(string path) { return PathTools.basenameFor(path, Platform.isWindows()); }
 
+	/// The last component of a path, trailing separators ignored.
+	///
+	/// @returns the component; the root itself for a path that is only a root (`/`,
+	/// `C:\`); "" for null and ""
 	class string basenameFor(string path, bool windows) {
 		if (path == null) { return ""; }
 		int len = Strings.checkedLength(path);
@@ -200,8 +394,16 @@ class PathTools {
 		return path.substring(start, outLen);
 	}
 
+	/// Everything before the last component, under the target's rules.
+	///
+	/// @returns as `dirnameFor`
 	class string dirname(string path) { return PathTools.dirnameFor(path, Platform.isWindows()); }
 
+	/// Everything before the last component of a path.
+	///
+	/// @returns the parent without a trailing separator; the root for a component
+	/// directly under it (`/a` gives `/`); "." for a name without a separator, null
+	/// and ""
 	class string dirnameFor(string path, bool windows) {
 		if (path == null) { return "."; }
 		int len = Strings.checkedLength(path);
@@ -220,6 +422,15 @@ class PathTools {
 		return path.substring(0, end);
 	}
 
+	/// Joins two paths.
+	///
+	/// With Windows rules, a `right` on another drive replaces `left`, one on the
+	/// same drive (`C:x`) continues it, and one rooted at the current drive (`\x`)
+	/// keeps only `left`'s drive or share.
+	///
+	/// @returns `right` when it is absolute or `left` is empty; `left` when `right`
+	/// is empty; otherwise both with one separator between them (`\` with Windows
+	/// rules, `/` otherwise), adding none when `left` already ends in one
 	class string joinFor(string left, string right, bool windows) {
 		int leftLength = Strings.checkedLength(left);
 		int rightLength = Strings.checkedLength(right);
@@ -262,8 +473,17 @@ class PathTools {
 		return left + (windows ? "\\" : "/") + right;
 	}
 
+	/// Joins two paths under the target's rules.
+	///
+	/// @returns as `joinFor`
 	class string join(string left, string right) { return PathTools.joinFor(left, right, Platform.isWindows()); }
 
+	/// An absolute form of a path.
+	///
+	/// @returns the canonical path, links resolved, when the path exists; otherwise
+	/// the path itself when absolute, or the working directory joined with it; the
+	/// working directory for ""; "" for null or when the working directory cannot be
+	/// read
 	class string absolute(string path) {
 		if (path == null) { return ""; }
 		string resolved = FileSystem.realPath(path);
@@ -276,16 +496,73 @@ class PathTools {
 	}
 }
 
+/// The package's facade: the simple path operations and the constructors of the
+/// exact handles and tree snapshots, all as class methods.
+///
+/// @example Replacing a file atomically
+///     import Library.System.FileSystem;
+///
+///     string directory = FileSystem.tempDir("atomic-");
+///     if (directory.isEmpty()) { return 1; }
+///     string config = PathTools.join(directory, "app.conf");
+///     string backup = PathTools.join(directory, "app.conf.bak");
+///     bool ok = FileSystem.writeAtomic(config, "port=80\n", 0o600) && FileSystem.copyFile(config, backup);
+///     ok = ok && FileSystem.writeAtomic(config, "port=8080\n", 0o600);
+///     ok = ok && FileSystem.readText(config) == "port=8080\n" && FileSystem.readText(backup) == "port=80\n";
+///     ok = ok && FileSystem.stat(config).permissions() == 0o600;
+///     ok = ok && FileSystem.removeIfExists(backup) && FileSystem.removeIfExists(backup);
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
 class FileSystem {
+	/// The cache revision of one snapshot.
+	///
+	/// @returns `FileRevision.fromSnapshot(snapshot)`
+	/// @throws "file revision snapshot is null" when `snapshot` is null
 	class FileRevision revision(FileSnapshot snapshot) { return FileRevision.fromSnapshot(snapshot); }
 
+	/// Starts a bounded snapshot of the directory tree at `path`.
+	///
+	/// @param limits the depth, entry and length budgets
+	/// @returns the snapshot, which owns its directory handles, or the error:
+	/// `FS_INVALID_ARGUMENT` for a null or empty path, null limits or a path longer
+	/// than `limits.maximumPathBytes()`, and the errors of `openDirectoryExact`
+	/// @see FileTreeSnapshot
 	class FileTreeSnapshotOpen openFileTreeSnapshot(string path, FileTreeLimits limits) { return FileTreeSnapshot.open(path, limits); }
 
+	/// Describes what is at `path`, a final symbolic link not followed.
+	///
+	/// @returns the snapshot, or the error (`FS_NOT_FOUND` when nothing is there)
+	/// @see inspect
 	class FileSnapshotResult inspectExact(string path) { return FileHandle.inspectExact(path); }
 
-	/* What is at `path` now: kind, size, device and inode. A symbolic link
-	 * describes itself unless followLinks resolves it first. Null when nothing
-	 * is there (a dangling link followed included); any other failure throws. */
+	/// What is at `path` now: kind, size, device, inode, mode and times.
+	///
+	/// A symbolic link describes itself unless `followLinks` resolves it first.
+	///
+	/// @param followLinks whether to describe what a link finally points to
+	/// @returns the snapshot, or null when nothing is there, a dangling link
+	/// followed included
+	/// @throws "FileSystem.inspect requires a path" for a null or empty path
+	/// @throws "Cannot resolve the links of <path>" when the path exists but its
+	/// links cannot be resolved
+	/// @throws "Cannot inspect <path>: <reason>" for any other failure, such as a
+	/// directory on the way that cannot be searched
+	///
+	/// @example
+	///     import Library.System.FileSystem;
+	///     import Library.System.FileSystem.IO;
+	///
+	///     string directory = FileSystem.tempDir("inspect-");
+	///     if (directory.isEmpty()) { return 1; }
+	///     string file = PathTools.join(directory, "data.txt");
+	///     string link = PathTools.join(directory, "link");
+	///     bool ok = FileSystem.writeText(file, "abc") && FileSystem.symlink(file, link) == 0;
+	///     FileSnapshot? itself = FileSystem.inspect(link);
+	///     FileSnapshot? target = FileSystem.inspect(link, true);
+	///     ok = ok && itself != null && target != null && FileSystem.inspect(PathTools.join(directory, "missing")) == null;
+	///     FileSystem.removeRecursive(directory);
+	///     if (!ok || itself == null || target == null) { return 1; }
+	///     if (itself.kind() != FILE_SYMLINK || target.kind() != FILE_REGULAR || target.size() != 3LL) { return 1; }
 	class FileSnapshot? inspect(string path, bool followLinks = false) {
 		if (path == null || path.isEmpty()) {
 			throw "FileSystem.inspect requires a path";
@@ -308,48 +585,123 @@ class FileSystem {
 		throw f"Cannot inspect {path}: {error.message()}";
 	}
 
-	/* The error a native file-system call reported as `nativeCode` (errno; a
-	 * Win32 error code on Windows), classified as the stdlib's own calls are,
-	 * with the system's text for it as its message. */
+	/// Classifies a native error code the way the package's own calls do.
+	///
+	/// On Unix, for example, `ENOENT` is `FS_NOT_FOUND`, `EACCES` and `EPERM` are
+	/// `FS_ACCESS_DENIED`, `ELOOP` is `FS_SYMLINK`, and a code without a closer kind
+	/// is `FS_IO`.
+	///
+	/// @param nativeCode errno on Unix, a Win32 error code on Windows
+	/// @returns the error, with the system's text for the code as its message
 	class FileSystemError nativeError(string operation, string path, int nativeCode) { return FileSystemHostProvider.errorFromNative(operation, path, nativeCode); }
 
+	/// Opens a regular file for reading, pinned to the object the path names now.
+	///
+	/// @returns the handle, or the error: `FS_SYMLINK` for a link, `FS_WRONG_TYPE`
+	/// for anything but a regular file, `FS_CHANGED` when the path changed during
+	/// the open
+	/// @see FileHandle
 	class FileHandleOpen openFileExact(string path) { return FileHandle.openExact(path); }
 
+	/// Opens a regular file for reads of an exact length that fail if the file
+	/// changes.
+	///
+	/// @param maximumBytes the largest size accepted
+	/// @returns the snapshot, or the error: `FS_RESOURCE_EXHAUSTED` for a larger
+	/// file, `FS_INVALID_ARGUMENT` for a negative budget, and the errors of
+	/// `openFileExact`
+	/// @see RegularFileSnapshot
 	class RegularFileSnapshotOpen openRegularFileSnapshot(string path, long long maximumBytes) { return RegularFileSnapshot.open(path, maximumBytes); }
 
+	/// Opens a directory for listing, pinned to the object the path names now.
+	///
+	/// @returns the handle, or the error: `FS_SYMLINK` for a link, `FS_WRONG_TYPE`
+	/// for anything but a directory, `FS_CHANGED` when the path changed during the
+	/// open
+	/// @see DirectoryHandle
 	class DirectoryHandleOpen openDirectoryExact(string path) { return DirectoryHandle.openExact(path); }
 
+	/// Creates a private directory in the system's temporary directory that
+	/// `close()` removes again.
+	///
+	/// @param prefix the start of the directory's name: one non-empty component
+	/// without `/`, `\` or `:`
+	/// @returns the directory, or the error; `FS_INVALID_ARGUMENT` for a bad prefix
+	/// @see TemporaryDirectory
 	class TemporaryDirectoryOpen createTemporaryDirectory(string prefix) { return TemporaryDirectory.create(prefix); }
 
+	/// Opens, and creates if its last component is missing, a directory only the
+	/// current user can use.
+	///
+	/// @param absolutePath an absolute path with no "." or ".." component, no
+	/// repeated separator and no trailing separator
+	/// @returns the directory, or the error
+	/// @see PrivateDirectory
 	class PrivateDirectoryOpen openPrivateDirectory(string absolutePath) { return PrivateDirectory.openAbsoluteLeaf(absolutePath); }
 
+	/// How many exact handles the program holds open.
+	///
+	/// @returns the count now
+	/// @see FileSystemHandleInventory
 	class FileSystemHandleInventory ownedHandleInventory() { return FileSystemDiagnostics.ownedHandleInventory(); }
 
+	/// Whether something exists at the path, links followed.
+	///
+	/// @returns false for a dangling link, a null path, and a path that cannot be
+	/// examined
 	class bool exists(string path) {
 		FileStatus status = FileStatus(path);
 		return status.exists();
 	}
 
+	/// Whether the path, links followed, is a directory.
+	///
+	/// @returns false when nothing is there
 	class bool isDir(string path) {
 		FileStatus status = FileStatus(path);
 		return status.isDir();
 	}
 
+	/// Whether the path, links followed, is a regular file.
+	///
+	/// @returns false when nothing is there
 	class bool isFile(string path) {
 		FileStatus status = FileStatus(path);
 		return status.isFile();
 	}
 
+	/// Whether the path itself is a symbolic link.
+	///
+	/// @returns true for a link, dangling or not
 	class bool isSymlink(string path) {
 		FileStatus status = FileStatus(path);
 		return status.isSymlink();
 	}
 
+	/// Changes the permission bits of what the path names, links followed.
+	///
+	/// @param mode the new bits, as in `0o600`
+	/// @returns 0 on success, -1 on failure
+	/// @platform windows partial It calls the C runtime's `_chmod`, which can only
+	/// set or clear the read-only attribute (the owner write bit of `mode`). The
+	/// other bits are ignored; who may open the file is decided by its access
+	/// control list.
 	class int chmod(string path, int mode) { return FileSystemHostProvider.chmodPath(path, mode); }
 
+	/// Creates one directory.
+	///
+	/// @param mode the permission bits, as in `0o755`, reduced by the process umask
+	/// @returns 0 on success; -1 on failure, including a missing parent and an
+	/// existing entry
+	/// @platform windows partial `mode` is ignored: the directory inherits its
+	/// parent's access control list.
 	class int mkdir(string path, int mode) { return FileSystemHostProvider.mkdirPath(path, mode); }
 
-	/* Create one directory unless it already exists as one. */
+	/// Creates one directory unless it already exists as one.
+	///
+	/// @param mode the permission bits, reduced by the umask
+	/// @returns 0 when a directory is there afterwards, and for ""; -1 for null or
+	/// when the path exists as something else; otherwise the failing `mkdir`'s result
 	class int mkdirOne(string path, int mode) {
 		if (path == null) { return -1; }
 		if (path.isEmpty() || FileSystem.isDir(path)) { return 0; }
@@ -359,6 +711,15 @@ class FileSystem {
 		return created;
 	}
 
+	/// Creates a directory and any missing parents.
+	///
+	/// @param mode the bits for the last directory; created parents get `0o755`;
+	/// both are reduced by the umask
+	/// @returns 0 when the directory exists afterwards; -1 when a component exists
+	/// as something other than a directory, cannot be created, or the path is null
+	/// or ""
+	/// @platform windows partial Modes are ignored: each directory inherits its
+	/// parent's access control list.
 	class int mkdirp(string path, int mode = 0o755) {
 		if (path == null || path.isEmpty()) { return -1; }
 		if (FileSystem.isDir(path)) { return 0; }
@@ -374,6 +735,10 @@ class FileSystem {
 		return FileSystem.mkdirOne(path, mode);
 	}
 
+	/// Whether a path resolves to the root of a file system: `/`, a drive root such
+	/// as `C:\`, or a UNC share.
+	///
+	/// @returns false when the path cannot be resolved
 	class bool isCanonicalRoot(string path) {
 		string canonical = FileSystem.realPath(path);
 		if (canonical.isEmpty()) { return false; }
@@ -387,6 +752,21 @@ class FileSystem {
 		return end < rootLength;
 	}
 
+	/// Removes a file, a symbolic link, or a directory and everything in it.
+	///
+	/// Links are removed, never followed, and a path that resolves to a
+	/// file-system root is refused. On Unix a directory inside that lacks owner
+	/// write or search permission is given it so its contents can be removed, and
+	/// every directory above the path must be reached without following a link,
+	/// `/tmp` excepted (it is resolved first): a path below a linked directory,
+	/// such as macOS's `/var`, is refused, so pass its `realPath`.
+	///
+	/// @returns 0 when nothing is at the path afterwards, including when nothing was
+	/// there; -1 on failure, which can leave part of a tree removed
+	/// @platform windows partial The provider's recursive delete expects the
+	/// directory cursor to end with `ERROR_NO_MORE_FILES`; the cursor ends with a
+	/// null name instead, which the delete passes to `strcmp`, so removing a
+	/// directory crashes the program. Removing a file or a link works.
 	class int removeRecursive(string path) {
 		if (path == null || path.isEmpty()) { return -1; }
 		FileStatus status = FileStatus(path);
@@ -399,29 +779,80 @@ class FileSystem {
 		return FileSystemHostProvider.removeRecursivePath(path, parent, name, canonicalRoot);
 	}
 
+	/// Creates a symbolic link.
+	///
+	/// @param target the text the link stores; a relative target resolves against
+	/// the link's directory
+	/// @param linkPath where to create the link
+	/// @returns 0 on success, -1 on failure
+	/// @platform windows partial A link whose target resolves to a directory is
+	/// created as a directory link. Creating any link needs the symbolic-link
+	/// privilege or Developer Mode, and fails without them.
 	class int symlink(string target, string linkPath) { return FileSystemHostProvider.symlinkPath(target, linkPath); }
 
+	/// The text a symbolic link stores, as written and not resolved.
+	///
+	/// On Windows a junction's target is read as well.
+	///
+	/// @returns the text; "" when the path is not a link or cannot be read
 	class string readLink(string path) { return FileSystemHostProvider.readLinkPath(path); }
 
+	/// The canonical absolute path, every link, "." and ".." resolved.
+	///
+	/// On Windows it is the final path of the object, with `\` separators and
+	/// without the `\\?\` prefix.
+	///
+	/// @returns the path; "" when it does not exist or cannot be resolved
 	class string realPath(string path) { return FileSystemHostProvider.realPath(path); }
 
+	/// An absolute form of a path, canonical when the path exists.
+	///
+	/// @returns as `PathTools.absolute`
 	class string absolutePath(string path) { return PathTools.absolute(path); }
 
+	/// Creates a fresh, private directory in the system's temporary directory and
+	/// returns its path; the caller removes it.
+	///
+	/// The name is `prefix`, a dot and six random characters, as `mkdtemp` makes
+	/// it. On Unix the directory is in `$TMPDIR` (else `/tmp`) with mode 0700; on
+	/// Windows it is in the user's temporary directory with an owner-only access
+	/// list.
+	///
+	/// @param prefix the start of the name: one non-empty component without `/`,
+	/// `\` or `:`
+	/// @returns the canonical path, or "" when the prefix is invalid or the
+	/// directory cannot be created
+	/// @see TemporaryDirectory.reserveDirIn
 	class string tempDir(string prefix) {
 		if (!TemporaryDirectory.validPrefix(prefix)) { return ""; }
 		return TemporaryDirectory.reserveDir(prefix);
 	}
 
+	/// The names in a directory.
+	///
+	/// @returns the names except "." and "..", in the order the system returns them;
+	/// empty when the directory cannot be opened
+	/// @platform windows partial The first name is missing; see `DirectoryStream`.
+	/// @see Directory.entries
 	class Vector<string> listDir(string path) {
 		Directory dir = Directory(path);
 		return dir.entries();
 	}
 
+	/// A whole file as text, links followed.
+	///
+	/// @returns the contents, or "" when the file cannot be opened or read. A NUL
+	/// byte ends a string, so read binary data with `readBytes`
 	class string readText(string path) { return Path.readAll(path); }
 
-	/* The whole regular file as bytes, NUL preserved, through a versioned
-	 * snapshot so a file that changes underneath the read is rejected rather
-	 * than returned torn. Empty on any failure. */
+	/// The whole of a regular file as bytes, NUL bytes included.
+	///
+	/// The read goes through a `RegularFileSnapshot`, so a file that changes during
+	/// it is rejected instead of returned torn. A symbolic link is refused, not
+	/// followed.
+	///
+	/// @returns the bytes; empty on any failure: missing, not a regular file, a
+	/// link, changed during the read, or larger than 2147483647 bytes
 	class Bytes readBytes(string path) {
 		RegularFileSnapshotOpen opened = RegularFileSnapshot.open(path, 2147483647LL);
 		if (!opened.ok()) { return Bytes(); }
@@ -431,10 +862,26 @@ class FileSystem {
 		return read.ok() ? read.value() : Bytes();
 	}
 
+	/// Creates or truncates a file and writes text to it.
+	///
+	/// The write is not atomic: a reader can see a partial file, and a failure can
+	/// leave one behind. A new file gets the default mode, reduced by the umask.
+	///
+	/// @returns false when `path` or `content` is null or the file cannot be written
+	/// @see writeAtomic
 	class bool writeText(string path, string content) { return Path.writeAll(path, content); }
 
+	/// Looks at a path once.
+	///
+	/// @returns a `FileStatus` holding both looks
 	class FileStatus stat(string path) { return FileStatus(path); }
 
+	/// Creates or truncates a file and writes bytes to it, NUL bytes included.
+	///
+	/// The write is not atomic.
+	///
+	/// @returns false when `path` or `content` is null or the file cannot be written
+	/// @see writeAtomicBytes
 	class bool writeBytes(string path, Bytes content) {
 		if (path == null || content == null) { return false; }
 		File file = File(path, "wb");
@@ -444,6 +891,9 @@ class FileSystem {
 		return wrote && closed;
 	}
 
+	/// Appends text to a file, creating it if it is missing.
+	///
+	/// @returns false when `path` or `content` is null or the file cannot be written
 	class bool appendText(string path, string content) {
 		if (path == null || content == null) { return false; }
 		File file = File(path, "ab");
@@ -453,18 +903,39 @@ class FileSystem {
 		return wrote && closed;
 	}
 
+	/// Renames or moves an entry, replacing a file already at `destination`.
+	///
+	/// @returns 0 on success; -1 on failure, including a move to another file system
 	class int rename(string source, string destination) { return FileSystemHostProvider.renamePath(source, destination); }
 
+	/// Removes a file or a symbolic link, but not a directory.
+	///
+	/// @returns 0 on success; -1 on failure and for a null or empty path
 	class int removeFile(string path) { return FileSystemHostProvider.removeFilePath(path); }
 
+	/// Removes a file or a symbolic link if one is there.
+	///
+	/// @returns true when nothing is at the path afterwards; false for a null or
+	/// empty path, a directory, and when the removal or the look before it fails
 	class bool removeIfExists(string path) {
 		if (path == null || path.isEmpty()) { return false; }
 		FileStatus status = FileStatus(path);
 		return FileSystemHostProvider.removeIfExistsPath(path, status.isMissing());
 	}
 
-	/* Atomically write `content` to `path` via an exclusive temporary sibling in
-	 * the same directory, explicit permission mode, fsync, and atomic rename. */
+	/// Replaces a file's contents so a reader sees the old file or the new one,
+	/// never a mix.
+	///
+	/// The bytes go to a temporary sibling `.<name>.tmp.<pid>.<n>` in the same
+	/// directory, created with exactly `mode` (the umask does not apply), synced to
+	/// disk and renamed over `path`. A symbolic link at `path` is replaced, not
+	/// followed. The directory is not synced, so the rename may not survive a crash.
+	///
+	/// @param mode the permission bits of the new file
+	/// @returns false for a null or empty path, null content, a last component of
+	/// "." or "..", and any failure, after removing the temporary file
+	/// @platform windows partial `mode` is ignored: the new file inherits the
+	/// directory's access control list.
 	class bool writeAtomicBytes(string path, Bytes content, int mode = 0o644) {
 		if (path == null || path.isEmpty() || content == null) { return false; }
 		string dir = PathTools.dirname(path);
@@ -473,8 +944,25 @@ class FileSystem {
 		return FileSystemHostProvider.writeAtomicBytes(path, dir, base, content, mode);
 	}
 
+	/// Replaces a file's contents with text, as `writeAtomicBytes` does.
+	///
+	/// @param content the text; null writes an empty file
+	/// @param mode the permission bits of the new file
+	/// @returns as `writeAtomicBytes`
+	/// @platform windows partial `mode` is ignored: the new file inherits the
+	/// directory's access control list.
 	class bool writeAtomic(string path, string content, int mode = 0o644) { return FileSystem.writeAtomicBytes(path, Bytes.fromString(content == null ? "" : content), mode); }
 
+	/// Copies a regular file, links followed, to `destination`, which is written as
+	/// `writeAtomicBytes` writes it.
+	///
+	/// The whole file is read into memory first.
+	///
+	/// @param mode the permission bits of the copy
+	/// @returns false when `source` is not a regular file or cannot be read, and
+	/// when the write fails
+	/// @platform windows partial `mode` is ignored: the copy inherits the
+	/// directory's access control list.
 	class bool copyFile(string source, string destination, int mode = 0o644) {
 		if (source == null || destination == null) { return false; }
 		if (!FileSystem.isFile(source)) { return false; }

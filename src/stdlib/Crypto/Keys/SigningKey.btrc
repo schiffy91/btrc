@@ -1,8 +1,30 @@
-/* Ed25519 identities.
- *
- * A PublicKey names a party; a SigningKey proves it is that party. Both read
- * and write OpenSSH's formats, so a machine's SSH host key can be its identity
- * and a peer can be trusted by the line already in `known_hosts`. */
+//! Ed25519 identities in OpenSSH's formats.
+//!
+//! A `PublicKey` names a party; a `SigningKey` proves it is that party. Both
+//! read and write OpenSSH's formats, so a machine's SSH host key can be its
+//! identity and a peer can be trusted by the line already in `known_hosts`.
+//! Signatures are deterministic Ed25519 (RFC 8032): the same key and message
+//! always give the same 64 bytes.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Crypto.Keys.SigningKey;
+//!
+//!     SigningKey key = SigningKey.generate();
+//!     Bytes message = Bytes.fromString("deploy build 42");
+//!     Bytes signature = key.sign(message);
+//!     if (signature.length != SIGNING_KEY_SIGNATURE_BYTES) { return 1; }
+//!     if (!key.publicKey().verify(message, signature)) { return 1; }
+//!     if (key.publicKey().verify(Bytes.fromString("deploy build 43"), signature)) { return 1; }
+//!
+//!     string line = key.publicKey().toOpenSSH("build@ci");
+//!     PublicKey? parsed = PublicKey.fromOpenSSH(line);
+//!     if (parsed == null || parsed != key.publicKey()) { return 1; }
+//!     if (!key.publicKey().fingerprint().startsWith("SHA256:")) { return 1; }
+//!
+//!     SigningKey? restored = SigningKey.fromOpenSSH(key.toOpenSSH("build@ci"));
+//!     if (restored == null || restored.publicKey() != key.publicKey()) { return 1; }
+//!     if (SigningKey.fromSeed(key.seed()).publicKey() != key.publicKey()) { return 1; }
 
 import Library.Core.Bytes.Base64;
 import Library.Core.Bytes;
@@ -13,16 +35,29 @@ import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.Ed25519;
 import Library.Crypto.Primitives.SystemRandom;
 
+/// The sizes, in bytes, of Ed25519 keys and signatures.
 enum SigningKeySize {
+	/// A public key, and also a seed.
 	SIGNING_KEY_PUBLIC_BYTES = 32,
+	/// A secret key: the seed followed by the public key.
 	SIGNING_KEY_SECRET_BYTES = 64,
+	/// A signature.
 	SIGNING_KEY_SIGNATURE_BYTES = 64
 };
 
-/* The length-prefixed fields OpenSSH's key formats are built from. */
+/// The length-prefixed fields OpenSSH's key formats are built from.
+///
+/// A field is a 32-bit big-endian length followed by that many bytes.
 class SSHWire {
+	/// The key type name OpenSSH gives Ed25519 keys.
+	///
+	/// @returns "ssh-ed25519"
 	class string keyType() { return "ssh-ed25519"; }
 
+	/// Appends a 32-bit number, most significant byte first.
+	///
+	/// @param out the buffer to append to
+	/// @param value the number; its low 32 bits are written
 	class void putU32(Bytes out, int value) {
 		out.append((value >> 24) & 0xFF);
 		out.append((value >> 16) & 0xFF);
@@ -30,14 +65,27 @@ class SSHWire {
 		out.append(value & 0xFF);
 	}
 
+	/// Appends `value` as a field: its length, then its bytes.
+	///
+	/// @param out the buffer to append to
+	/// @param value the field's bytes
 	class void putField(Bytes out, Bytes value) {
 		SSHWire.putU32(out, value.length);
 		out.appendBytes(value);
 	}
 
+	/// Appends a string's bytes as a field.
+	///
+	/// @param out the buffer to append to
+	/// @param text the field's text
 	class void putText(Bytes out, string text) { SSHWire.putField(out, Bytes.fromString(text)); }
 
-	/* The 32-bit number at `offset`, or -1 past the end. */
+	/// Reads the big-endian 32-bit number at `offset`.
+	///
+	/// @param data the buffer to read
+	/// @param offset where the number starts
+	/// @returns the number, or -1 when `offset` is negative or fewer than four
+	/// bytes remain
 	class long long u32(Bytes data, int offset) {
 		if (offset < 0 || offset + 4 > data.length) { return -1LL; }
 		long long value = 0LL;
@@ -45,8 +93,14 @@ class SSHWire {
 		return value;
 	}
 
-	/* The field starting at `offset`; null when it runs past the end. The
-	 * next field starts at `offset + 4 + its length`. */
+	/// Reads the field that starts at `offset`.
+	///
+	/// The next field starts at `offset + 4` plus the length of this one.
+	///
+	/// @param data the buffer to read
+	/// @param offset where the field's length starts
+	/// @returns a copy of the field's bytes, or null when the length or the
+	/// bytes run past the end of `data`
 	class Bytes? field(Bytes data, int offset) {
 		long long length = SSHWire.u32(data, offset);
 		if (length < 0LL || length > (long long)(data.length - offset - 4)) { return null; }
@@ -54,17 +108,32 @@ class SSHWire {
 	}
 }
 
+/// An Ed25519 public key: the 32 bytes that name a party.
+///
+/// `==` and `!=` compare the key bytes.
+///
+/// @see SigningKey
 class PublicKey {
 	private Bytes key;
 
-	/* The 32 bytes of an Ed25519 public key. */
+	/// Wraps the 32 bytes of an Ed25519 public key.
+	///
+	/// @param key the key bytes; the key keeps its own copy
+	/// @throws "An Ed25519 public key is 32 bytes" when `key` is null or not
+	/// 32 bytes long
 	public PublicKey(Bytes key) {
 		if (key == null || key.length != SIGNING_KEY_PUBLIC_BYTES) { throw "An Ed25519 public key is 32 bytes"; }
 		self.key = key.slice(0, SIGNING_KEY_PUBLIC_BYTES);
 	}
 
+	/// The key's 32 bytes.
+	///
+	/// @returns a new copy the caller owns
 	public Bytes bytes() { return self.key.slice(0, SIGNING_KEY_PUBLIC_BYTES); }
 
+	/// Whether `other` holds the same key bytes, the same test as `==`.
+	///
+	/// @returns false when `other` is null or a different key
 	public bool equals(PublicKey? other) { return self.__eq__(other); }
 
 	public bool __eq__(PublicKey? other) {
@@ -83,21 +152,35 @@ class PublicKey {
 		return out;
 	}
 
-	/* The `authorized_keys` line: "ssh-ed25519 <base64>" and the comment. */
+	/// The key as an `authorized_keys` line: `ssh-ed25519`, the base64 of the
+	/// key blob and the comment.
+	///
+	/// @param comment text after the key, such as `user@host`; "" writes none
+	/// @returns one line, without a line break
 	public string toOpenSSH(string comment = "") {
 		string line = f"{SSHWire.keyType()} {Base64.encode(self.blob())}";
 		return comment.isEmpty() ? line : f"{line} {comment}";
 	}
 
-	/* The fingerprint `ssh-keygen -l` prints: "SHA256:" and the unpadded
-	 * base64 of the key's SHA-256. */
+	/// The fingerprint `ssh-keygen -l` prints for this key.
+	///
+	/// @returns "SHA256:" followed by the unpadded base64 of the SHA-256 of
+	/// the key blob
 	public string fingerprint() {
 		Bytes digest = SHA256.digestRawBytes(self.blob());
 		return "SHA256:" + Base64.encode(digest, false);
 	}
 
-	/* The key in an `authorized_keys` or `known_hosts` line: whatever follows
-	 * the "ssh-ed25519" word. Null when the line holds no such key. */
+	/// Reads the key from an `authorized_keys` or `known_hosts` line.
+	///
+	/// The key is the word after the first `ssh-ed25519` word, so options
+	/// before the key type, a host name and a trailing comment are all
+	/// skipped.
+	///
+	/// @param line one line of OpenSSH key text
+	/// @returns the key, or null when `line` is null, has no `ssh-ed25519`
+	/// word followed by another word, or that word is not the base64 of an
+	/// Ed25519 key blob
 	class PublicKey? fromOpenSSH(string line) {
 		if (line == null) { return null; }
 		Vector<string> words = [];
@@ -117,13 +200,25 @@ class PublicKey {
 		return null;
 	}
 
-	/* Whether `signature` is this key's signature of `message`. */
+	/// Whether `signature` is this key's Ed25519 signature of `message`.
+	///
+	/// @param message the signed bytes
+	/// @param signature the 64-byte signature to check
+	/// @returns false for a null argument, a signature that is not 64 bytes
+	/// long or a signature that does not match
 	public bool verify(Bytes message, Bytes signature) {
 		if (message == null || signature == null || signature.length != SIGNING_KEY_SIGNATURE_BYTES) { return false; }
 		return Ed25519.verifyBytes(signature, message, self.key);
 	}
 }
 
+/// An Ed25519 private key, which signs as one `PublicKey`.
+///
+/// Make one with `generate`, `fromSeed` or `fromOpenSSH`. The key holds its
+/// 64-byte secret (the seed, then the public key) and overwrites it when the
+/// key is destroyed.
+///
+/// @see PublicKey
 class SigningKey {
 	private Bytes secret;
 	private PublicKey identity;
@@ -133,7 +228,15 @@ class SigningKey {
 		self.identity = identity;
 	}
 
-	/* The key whose 32-byte seed this is. */
+	/// Rebuilds the key that a 32-byte seed determines.
+	///
+	/// The same seed always gives the same key. The caller still owns `seed`
+	/// and should wipe it when done.
+	///
+	/// @param seed the 32 secret bytes
+	/// @returns the key
+	/// @throws "An Ed25519 seed is 32 bytes" when `seed` is null or not 32
+	/// bytes long
 	class SigningKey fromSeed(Bytes seed) {
 		if (seed == null || seed.length != SIGNING_KEY_PUBLIC_BYTES) { throw "An Ed25519 seed is 32 bytes"; }
 		Bytes secret = Ed25519.keysFromSeedBytes(seed);
@@ -141,7 +244,12 @@ class SigningKey {
 		return SigningKey(secret, identity);
 	}
 
-	/* A new random key. */
+	/// Makes a new key from 32 bytes of the operating system's random
+	/// generator.
+	///
+	/// @returns the new key
+	/// @throws "The system random generator failed" when the system cannot
+	/// supply random bytes
 	class SigningKey generate() {
 		Bytes held = SystemRandom.bytes(SIGNING_KEY_PUBLIC_BYTES);
 		SigningKey key = SigningKey.fromSeed(held);
@@ -149,9 +257,18 @@ class SigningKey {
 		return key;
 	}
 
-	/* The key in an unencrypted OpenSSH private key file, such as an SSH host
-	 * key. Null when the text is not one, or the key is passphrase-protected
-	 * or not Ed25519. */
+	/// Reads the key from an unencrypted OpenSSH private key file, such as an
+	/// SSH host key.
+	///
+	/// The text between the `-----BEGIN OPENSSH PRIVATE KEY-----` and
+	/// `-----END OPENSSH PRIVATE KEY-----` lines is decoded; text around them
+	/// is ignored.
+	///
+	/// @param text the file's contents
+	/// @returns the key, or null when `text` is null or holds no such block,
+	/// the key is passphrase-protected, the file holds more than one key or a
+	/// key that is not Ed25519, or the stored public key does not match the
+	/// seed
 	class SigningKey? fromOpenSSH(string text) {
 		if (text == null) { return null; }
 		string opening = "-----BEGIN OPENSSH PRIVATE KEY-----";
@@ -194,8 +311,18 @@ class SigningKey {
 		return key;
 	}
 
-	/* The key as an unencrypted OpenSSH private key file, which `ssh-keygen`
-	 * and `fromOpenSSH` read back. Keep the text as secret as the key. */
+	/// The key as an unencrypted OpenSSH private key file, which `ssh-keygen`
+	/// and `fromOpenSSH` read back.
+	///
+	/// The base64 body is wrapped at 70 characters between the BEGIN and END
+	/// lines, and the text ends with a line break. Four random check bytes
+	/// make the text differ on every call. The text holds the secret
+	/// unencrypted: keep it as secret as the key, in a file of mode `0o600`.
+	///
+	/// @param comment the comment stored with the key; null or "" stores none
+	/// @returns the file's text
+	/// @throws "The system random generator failed" when the system cannot
+	/// supply the check bytes
 	public string toOpenSSH(string comment = "") {
 		Bytes published = Bytes();
 		SSHWire.putText(published, SSHWire.keyType());
@@ -228,12 +355,22 @@ class SigningKey {
 		return text + "-----END OPENSSH PRIVATE KEY-----\n";
 	}
 
+	/// The identity this key signs as.
+	///
+	/// @returns the same `PublicKey` object on every call
 	public PublicKey publicKey() { return self.identity; }
 
-	/* The 32 bytes the key can be rebuilt from. Treat them as the key. */
+	/// The 32 bytes that `fromSeed` rebuilds this key from.
+	///
+	/// @returns a new copy the caller owns; it is the whole secret, so wipe it
+	/// with `ConstantTime.wipeBytes` when done
 	public Bytes seed() { return self.secret.slice(0, SIGNING_KEY_PUBLIC_BYTES); }
 
-	/* This key's 64-byte signature of `message`. */
+	/// Signs `message` with Ed25519.
+	///
+	/// @param message the bytes to sign
+	/// @returns the 64-byte signature, a new `Bytes` the caller owns
+	/// @throws "Nothing to sign" when `message` is null
 	public Bytes sign(Bytes message) {
 		if (message == null) { throw "Nothing to sign"; }
 		return Ed25519.signBytes(message, self.secret);

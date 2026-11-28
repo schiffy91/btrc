@@ -1,18 +1,57 @@
-/* btrc standard library — Unicode line breaking opportunities (UAX #14). */
+//! Unicode line breaking (UAX #14): the places where a UTF-8 string may or
+//! must be wrapped onto a new line.
+//!
+//! The result lists the default, language-independent opportunities. Choosing
+//! which one to wrap at is the caller's job: it depends on the available
+//! width, font measurements and any language-specific tailoring. Dictionary
+//! segmentation for scripts without spaces and hyphenation are not included.
+//! The rules and property tables follow Unicode 17.0.0 and pass its
+//! LineBreakTest cases.
+//!
+//! @example
+//!     import Library.Core.Text.LineBreak;
+//!
+//!     var breaks = LineBreak.opportunities("hello world");
+//!     // A break is allowed before "world", and the end of the text is mandatory.
+//!     if (breaks.length != 2) { return 1; }
+//!     if (breaks.get(0).byteOffset != 6 || breaks.get(0).mandatory) { return 1; }
+//!     if (breaks.get(1).byteOffset != 11 || !breaks.get(1).mandatory) { return 1; }
 
 import Library.Core.Collections.Vector;
 
+/// One place where a line may or must break.
 class LineBreakOpportunity {
+	/// The UTF-8 byte offset of the break: the line would end just before
+	/// this byte.
 	public int byteOffset;
+	/// Whether the line must break here, as after a newline and at the end of
+	/// the text, rather than merely may.
 	public bool mandatory;
 
+	/// Records an opportunity.
+	///
+	/// @param byteOffset the UTF-8 byte offset of the break
+	/// @param mandatory whether the break is required
 	public LineBreakOpportunity(int byteOffset, bool mandatory) {
 		self.byteOffset = byteOffset;
 		self.mandatory = mandatory;
 	}
 }
 
+/// Finds the line break opportunities of a string.
+///
+/// @see LineBreakOpportunity
 class LineBreak {
+	/// Lists every line break opportunity in a UTF-8 string, in text order.
+	///
+	/// The work is linear in the length of the text. The text is read up to
+	/// its first NUL byte.
+	///
+	/// @param text the UTF-8 text to examine
+	/// @returns the opportunities; the last is always a mandatory break at the
+	/// text's byte length, so an empty string gives one opportunity at 0
+	/// @throws a string when `text` is null, when it is not well-formed
+	/// UTF-8, or when memory runs out
 	class Vector<LineBreakOpportunity> opportunities(string text) {
 		if (text == null) { throw "LineBreak text cannot be null"; }
 		var handle = btrcCoreLineBreakCompute(text);

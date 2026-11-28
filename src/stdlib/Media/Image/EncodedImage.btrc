@@ -1,27 +1,55 @@
-/* Provider-neutral decoding of bounded encoded images.
- *
- * Decoders inspect encoded content, never a filename or extension: every
- * decoder recognizes formats through EncodedImageSignature. The portable
- * format set is PNG, JPEG and DDS; macOS additionally decodes GIF and TIFF
- * through ImageIO as a documented platform extension, and other providers
- * report those as ENCODED_IMAGE_DECODE_UNSUPPORTED. decode()
- * is synchronous and may borrow encoded only until it returns. A successful
- * outcome owns one tightly packed, top-down, straight-RGBA Library.Image;
- * failures own no image.
- */
+//! Bounded decoding of encoded images from untrusted bytes, the same contract
+//! on every platform.
+//!
+//! A decoder recognizes a format by its content, never by a file name or
+//! extension; `EncodedImageSignature.sniff` is the one table of signatures they
+//! all use. PNG, JPEG and DDS decode on every platform. GIF and TIFF decode
+//! only through Apple's ImageIO on macOS and iOS, and other decoders report them
+//! as `ENCODED_IMAGE_DECODE_UNSUPPORTED`.
+//!
+//! `IEncodedImageDecoder.decode` is synchronous and reports failure as a status
+//! instead of throwing. It reads the input only until it returns, and checks
+//! the input's length and the image's dimensions against
+//! `EncodedImageDecodeLimits` before it allocates a raster. A successful result
+//! owns one tightly packed, top-down, straight-alpha RGBA `Image`; a failure
+//! owns no image.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Media.Image.EncodedImage;
+//!     import Library.Media.Image.PortableEncodedImageDecoder;
+//!
+//!     IEncodedImageDecoder decoder = PortableEncodedImageDecoder();
+//!     var limits = EncodedImageDecodeLimits(1 << 20, 4096, 4096, 16000000LL);
+//!     EncodedImageDecodeResult result = decoder.decode(Bytes.fromString("not an image"), limits);
+//!     if (result.succeeded() || result.status() != ENCODED_IMAGE_DECODE_UNSUPPORTED) { return 1; }
+//!     if (result.message() != "encoded image format is unsupported") { return 1; }
 
 import Library.Media.Image.Pixels;
 
+/// Why a decode succeeded or failed.
 enum EncodedImageDecodeStatus {
+	/// The image was decoded.
 	ENCODED_IMAGE_DECODE_OK,
+	/// The input was null or empty, or the limits were null.
 	ENCODED_IMAGE_DECODE_INVALID_ARGUMENT,
+	/// The content is in no format the decoder reads, or in a variant of one it
+	/// does not, such as a DDS cube map.
 	ENCODED_IMAGE_DECODE_UNSUPPORTED,
+	/// The content starts like a supported format but is malformed or truncated.
 	ENCODED_IMAGE_DECODE_CORRUPT,
+	/// The input or the image exceeds the limits, or a bound of the codec itself.
 	ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED,
+	/// The raster or a working buffer could not be allocated.
 	ENCODED_IMAGE_DECODE_OUT_OF_MEMORY,
+	/// The platform codec failed for another reason.
 	ENCODED_IMAGE_DECODE_FAILED
 };
 
+/// A short English description of a status, for logs and error messages.
+///
+/// @returns "" for `ENCODED_IMAGE_DECODE_OK`, otherwise a message such as
+/// "encoded image data is corrupt"
 string encodedImageDecodeStatusMessage(EncodedImageDecodeStatus status) {
 	if (status == ENCODED_IMAGE_DECODE_OK) { return ""; }
 	if (status == ENCODED_IMAGE_DECODE_INVALID_ARGUMENT) { return "invalid encoded image request"; }
@@ -32,17 +60,46 @@ string encodedImageDecodeStatusMessage(EncodedImageDecodeStatus status) {
 	return "encoded image decode failed";
 }
 
+/// The formats `EncodedImageSignature.sniff` recognizes.
 enum EncodedImageFormat {
+	/// None of the signatures below.
 	ENCODED_IMAGE_FORMAT_UNKNOWN,
+	/// The 8-byte PNG signature.
 	ENCODED_IMAGE_FORMAT_PNG,
+	/// The JPEG start-of-image marker, the bytes 0xff 0xd8.
 	ENCODED_IMAGE_FORMAT_JPEG,
+	/// "DDS ", a DirectDraw Surface texture.
 	ENCODED_IMAGE_FORMAT_DDS,
+	/// "GIF87a" or "GIF89a".
 	ENCODED_IMAGE_FORMAT_GIF,
+	/// "II*" and a zero byte (little-endian), or "MM", a zero byte and "*"
+	/// (big-endian).
 	ENCODED_IMAGE_FORMAT_TIFF
 };
 
-/* The one table of content signatures every decoder sniffs with. */
+/// The content signatures, request checks and result constructors that every
+/// decoder shares.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.EncodedImage;
+///     import Library.Media.Image.PNG;
+///     import Library.Media.Image.Pixels;
+///
+///     Bytes png = PNG.encode(Image(1, 1));
+///     if (EncodedImageSignature.sniff(png) != ENCODED_IMAGE_FORMAT_PNG) { return 1; }
+///     if (EncodedImageSignature.sniff(Bytes.fromString("GIF89a")) != ENCODED_IMAGE_FORMAT_GIF) { return 1; }
+///     if (EncodedImageSignature.portable(ENCODED_IMAGE_FORMAT_GIF)) { return 1; }
+///     EncodedImageDecodeResult? rejected = EncodedImageSignature.admit(png, EncodedImageDecodeLimits(16, 64, 64, 4096LL));
+///     if (rejected == null || rejected.status() != ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED) { return 1; }
+///     if (EncodedImageSignature.admit(png, EncodedImageDecodeLimits(png.length, 64, 64, 4096LL)) != null) { return 1; }
 class EncodedImageSignature {
+	/// Recognizes a format by the bytes it starts with.
+	///
+	/// Only the signature is checked, not the rest of the content.
+	///
+	/// @returns the format, or `ENCODED_IMAGE_FORMAT_UNKNOWN` for null, short or
+	/// unrecognized input
 	class EncodedImageFormat sniff(Bytes encoded) {
 		int length = encoded == null ? 0 : encoded.length;
 		if (length >= 8 && encoded.readU32BE(0) == 0x89504e47u && encoded.readU32BE(4) == 0x0d0a1a0au) { return ENCODED_IMAGE_FORMAT_PNG; }
@@ -53,23 +110,44 @@ class EncodedImageSignature {
 		return ENCODED_IMAGE_FORMAT_UNKNOWN;
 	}
 
-	/* Formats every provider decodes; anything else is a platform extension. */
+	/// Whether every platform's decoder reads a format.
+	///
+	/// @returns true for PNG, JPEG and DDS; false for GIF and TIFF, which only
+	/// macOS and iOS decode, and for an unknown format
 	class bool portable(EncodedImageFormat format) { return format == ENCODED_IMAGE_FORMAT_PNG || format == ENCODED_IMAGE_FORMAT_JPEG || format == ENCODED_IMAGE_FORMAT_DDS; }
 
+	/// A successful result holding an image.
+	///
+	/// Its `decodedBytes` is `width * height * 4`.
+	///
+	/// @param inputBytes the length of the encoded input
+	/// @returns the result, which owns `image`
+	/// @throws "decoded image is empty" when `image` is null or empty or
+	/// `inputBytes` is 0 or less
 	class EncodedImageDecodeResult decoded(Image image, int inputBytes) {
 		if (image == null || image.isEmpty() || inputBytes <= 0) { throw "decoded image is empty"; }
 		unsigned long long decodedBytes = (unsigned long long)image.width * (unsigned long long)image.height * 4ULL;
 		return EncodedImageDecodeResult.Decoded(image, inputBytes, decodedBytes);
 	}
 
+	/// A failed result, holding no image.
+	///
+	/// @param inputBytes the length of the encoded input; a negative value is
+	/// recorded as 0
+	/// @returns the result
+	/// @throws "rejected image decode requires an error status" when `status` is
+	/// `ENCODED_IMAGE_DECODE_OK`
 	class EncodedImageDecodeResult rejected(EncodedImageDecodeStatus status, int inputBytes) {
 		if (status == ENCODED_IMAGE_DECODE_OK) { throw "rejected image decode requires an error status"; }
 		return EncodedImageDecodeResult.Rejected(status, inputBytes < 0 ? 0 : inputBytes);
 	}
 
-	/* The request checks every decoder applies before reading content: a null
-	 * or empty input or missing limits is INVALID_ARGUMENT, and input beyond
-	 * the limits is LIMIT_EXCEEDED. Returns null when the request is admitted. */
+	/// Makes the checks every decoder makes before it reads the content.
+	///
+	/// @returns null when the request is admitted; otherwise a failed result with
+	/// `ENCODED_IMAGE_DECODE_INVALID_ARGUMENT` for null or empty input or null
+	/// limits, or `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` for input longer than the
+	/// limits allow
 	class EncodedImageDecodeResult? admit(Bytes encoded, EncodedImageDecodeLimits limits) {
 		int inputBytes = encoded == null ? 0 : encoded.length;
 		if (encoded == null || encoded.isEmpty() || limits == null) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_INVALID_ARGUMENT, inputBytes); }
@@ -78,12 +156,34 @@ class EncodedImageSignature {
 	}
 }
 
+/// The largest input and image one decode may accept.
+///
+/// The limits bound the encoded length and the image's width, height and
+/// pixel count. Decoders hold the dimensions in the header to them before
+/// allocating anything. A limits object does not change after it is made.
+///
+/// @example
+///     import Library.Media.Image.EncodedImage;
+///
+///     var limits = EncodedImageDecodeLimits(1048576, 4096, 4096, 8000000LL);
+///     if (!limits.allowsDimensions(4000, 2000) || limits.allowsDimensions(4096, 4096)) { return 1; }
+///     if (limits.allowsInput(0) || !limits.allowsInput(1048576)) { return 1; }
 class EncodedImageDecodeLimits {
 	private int _maximumInputBytes;
 	private int _maximumWidth;
 	private int _maximumHeight;
 	private long long _maximumPixels;
 
+	/// Sets the four limits.
+	///
+	/// @param maximumInputBytes the longest input, 1 to 1,073,740,800 bytes
+	/// (1 GiB - 1024)
+	/// @param maximumWidth the widest image, at least 1
+	/// @param maximumHeight the tallest image, at least 1
+	/// @param maximumPixels the most pixels, 1 to 268,435,200, the most an `Image`
+	/// holds
+	/// @throws "invalid encoded image decode limits" when a value is outside its
+	/// range
 	public EncodedImageDecodeLimits(int maximumInputBytes, int maximumWidth, int maximumHeight, long long maximumPixels) {
 		long long storagePixelLimit = (1073741824LL - 1024LL) / 4LL;
 		if (maximumInputBytes <= 0 || maximumInputBytes > 1073741824 - 1024 || maximumWidth <= 0 || maximumHeight <= 0 || maximumPixels <= 0LL || maximumPixels > storagePixelLimit) { throw "invalid encoded image decode limits"; }
@@ -93,16 +193,35 @@ class EncodedImageDecodeLimits {
 		self._maximumPixels = maximumPixels;
 	}
 
+	/// The longest input accepted.
+	///
+	/// @returns the length in bytes
 	public int maximumInputBytes() { return self._maximumInputBytes; }
 
+	/// The widest image accepted.
+	///
+	/// @returns the width in pixels
 	public int maximumWidth() { return self._maximumWidth; }
 
+	/// The tallest image accepted.
+	///
+	/// @returns the height in pixels
 	public int maximumHeight() { return self._maximumHeight; }
 
+	/// The most pixels an accepted image may have.
+	///
+	/// @returns the pixel count
 	public long long maximumPixels() { return self._maximumPixels; }
 
+	/// Whether an input of this length is within the limits.
+	///
+	/// @returns false for 0 or fewer bytes or more than `maximumInputBytes()`
 	public bool allowsInput(int inputBytes) { return inputBytes > 0 && inputBytes <= self._maximumInputBytes; }
 
+	/// Whether an image of this size is within the limits.
+	///
+	/// @returns false when a side is 0 or less or above its maximum, or the area
+	/// is above `maximumPixels()`
 	public bool allowsDimensions(int width, int height) {
 		if (width <= 0 || height <= 0 || width > self._maximumWidth || height > self._maximumHeight) { return false; }
 		long long pixels = (long long)width * (long long)height;
@@ -110,6 +229,25 @@ class EncodedImageDecodeLimits {
 	}
 }
 
+/// The outcome of one decode: a status, and the image when it succeeded.
+///
+/// Decoders make results with `EncodedImageSignature.decoded` and
+/// `EncodedImageSignature.rejected`. A result owns its image.
+///
+/// @example
+///     import Library.Media.Image.EncodedImage;
+///     import Library.Media.Image.Pixels;
+///
+///     EncodedImageDecodeResult decoded = EncodedImageSignature.decoded(Image(2, 3), 40);
+///     EncodedImageDecodeResult failed = EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_CORRUPT, 40);
+///     if (!decoded.succeeded() || decoded.decodedBytes() != 24ULL || decoded.image().height != 3) { return 1; }
+///     if (failed.succeeded() || failed.inputBytes() != 40 || failed.message() != "encoded image data is corrupt") { return 1; }
+///     try {
+///         failed.image();
+///         return 1;
+///     } catch (string error) {
+///         if (error != "encoded image decode failed") { return 1; }
+///     }
 class EncodedImageDecodeResult {
 	private EncodedImageDecodeStatus _status;
 	private Image? _image;
@@ -123,20 +261,50 @@ class EncodedImageDecodeResult {
 		self._decodedBytes = decodedBytes;
 	}
 
+	/// A successful result, made without the checks of
+	/// `EncodedImageSignature.decoded`, which decoders should use instead.
+	///
+	/// @param decodedBytes the size of the decoded raster in bytes
+	/// @returns the result
 	class EncodedImageDecodeResult Decoded(Image image, int inputBytes, unsigned long long decodedBytes) { return EncodedImageDecodeResult(ENCODED_IMAGE_DECODE_OK, image, inputBytes, decodedBytes); }
 
+	/// A failed result, made without the checks of
+	/// `EncodedImageSignature.rejected`, which decoders should use instead.
+	///
+	/// @returns the result, which holds no image
 	class EncodedImageDecodeResult Rejected(EncodedImageDecodeStatus status, int inputBytes) { return EncodedImageDecodeResult(status, null, inputBytes, 0ULL); }
 
+	/// Whether the decode produced an image.
+	///
+	/// @returns true when `status()` is `ENCODED_IMAGE_DECODE_OK`
 	public bool succeeded() { return self._status == ENCODED_IMAGE_DECODE_OK; }
 
+	/// Why the decode succeeded or failed.
+	///
+	/// @returns the status
 	public EncodedImageDecodeStatus status() { return self._status; }
 
+	/// The status as a short English message.
+	///
+	/// @returns "" on success, otherwise the text of
+	/// `encodedImageDecodeStatusMessage`
 	public string message() { return encodedImageDecodeStatusMessage(self._status); }
 
+	/// The length of the encoded input.
+	///
+	/// @returns the length in bytes; 0 when the input was null
 	public int inputBytes() { return self._inputBytes; }
 
+	/// The size of the decoded raster.
+	///
+	/// @returns `width * height * 4` on success, 0 on failure
 	public unsigned long long decodedBytes() { return self._decodedBytes; }
 
+	/// The decoded image.
+	///
+	/// @returns the image, which the result owns; it stays valid while the caller
+	/// keeps a reference
+	/// @throws "encoded image decode failed" when the decode did not succeed
 	public Image image() {
 		Image? img = self._image;
 		if (img == null) { throw "encoded image decode failed"; }
@@ -144,12 +312,83 @@ class EncodedImageDecodeResult {
 	}
 }
 
+/// A bounded, synchronous decoder of encoded image bytes.
+///
+/// `SystemImageDecoder`, `PortableEncodedImageDecoder` and
+/// `DDSEncodedImageDecoder` implement it.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.EncodedImage;
+///     import Library.Media.Image.PNG;
+///     import Library.Media.Image.Pixels;
+///     import Library.Media.Image.PortableEncodedImageDecoder;
+///
+///     int widthOf(IEncodedImageDecoder decoder, Bytes encoded) {
+///         var result = decoder.decode(encoded, EncodedImageDecodeLimits(encoded.length, 256, 256, 65536LL));
+///         return result.succeeded() ? result.image().width : -1;
+///     }
+///
+///     int main() {
+///         Bytes png = PNG.encode(Image(5, 3));
+///         return widthOf(PortableEncodedImageDecoder(), png) == 5 ? 0 : 1;
+///     }
 interface IEncodedImageDecoder {
+	/// Decodes one image within the limits.
+	///
+	/// An implementation recognizes the format from the content, reports bad
+	/// input as a status without throwing, and reads `encoded` only until it
+	/// returns.
+	///
+	/// @param encoded the encoded bytes, borrowed for the call
+	/// @param limits the largest input and image to accept
+	/// @returns the image, or a result whose status says why there is none
 	EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits);
 }
 
-/* A platform codec behind EncodedImageDispatch: it receives an admitted
- * request whose format has already been sniffed, and is never handed DDS. */
+/// A platform codec behind `EncodedImageDispatch`: it decodes a request the
+/// dispatcher has already admitted and recognized.
+///
+/// The dispatcher never hands it DDS or unknown content.
+///
+/// @see EncodedImageDispatch
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.Media.Image.EncodedImage;
+///     import Library.Media.Image.EncodedImageDispatch;
+///     import Library.Media.Image.PNG;
+///     import Library.Media.Image.Pixels;
+///
+///     class PNGOnly implements IEncodedImageFormatDecoder {
+///         public EncodedImageDecodeResult decodeFormat(EncodedImageFormat format, Bytes encoded, EncodedImageDecodeLimits limits) {
+///             if (format != ENCODED_IMAGE_FORMAT_PNG) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_UNSUPPORTED, encoded.length); }
+///             try {
+///                 var header = PNGHeader.inspect(encoded);
+///                 if (!limits.allowsDimensions(header.width, header.height)) { return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED, encoded.length); }
+///                 return EncodedImageSignature.decoded(PNG.decode(encoded, header.width * header.height), encoded.length);
+///             } catch (string error) {
+///                 return EncodedImageSignature.rejected(ENCODED_IMAGE_DECODE_CORRUPT, encoded.length);
+///             }
+///         }
+///     }
+///
+///     int main() {
+///         Bytes png = PNG.encode(Image(2, 2));
+///         var limits = EncodedImageDecodeLimits(png.length, 16, 16, 256LL);
+///         if (!EncodedImageDispatch.decode(png, limits, PNGOnly()).succeeded()) { return 1; }
+///         if (EncodedImageDispatch.decode(png.slice(0, 40), limits, PNGOnly()).status() != ENCODED_IMAGE_DECODE_CORRUPT) { return 1; }
+///         Bytes text = Bytes.fromString("plain text");
+///         return EncodedImageDispatch.decode(text, limits, PNGOnly()).status() == ENCODED_IMAGE_DECODE_UNSUPPORTED ? 0 : 1;
+///     }
 interface IEncodedImageFormatDecoder {
+	/// Decodes a request whose format the dispatcher recognized.
+	///
+	/// @param format the recognized format: PNG, JPEG, GIF or TIFF
+	/// @param encoded the encoded bytes, not empty and within the input limit,
+	/// borrowed for the call
+	/// @param limits the limits; the input length already passed them, and the
+	/// codec holds the image's dimensions to them
+	/// @returns the image, `ENCODED_IMAGE_DECODE_UNSUPPORTED` for a format the
+	/// codec does not read, or another failure status
 	EncodedImageDecodeResult decodeFormat(EncodedImageFormat format, Bytes encoded, EncodedImageDecodeLimits limits);
 }

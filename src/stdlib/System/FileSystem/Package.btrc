@@ -1,0 +1,26 @@
+//! File-system access: paths, whole-file reads and writes, buffered streams,
+//! exact handles pinned to the object they opened, tree snapshots,
+//! application directories, memory-mapped files and directory watching.
+//!
+//! `FileSystem` (`import Library.System.FileSystem;`) is the facade: path
+//! operations that answer 0 or -1, true or false, or "", and the constructors
+//! of the rest. `IO` holds `File`, a C stdio stream, and `Path`.
+//! `FileSystemHandles` holds the exact handles, which refuse symbolic links,
+//! notice an object swapped under a path, and report each failure as a typed
+//! `FileSystemError` (from `FileSystemTypes`) instead of throwing. `FileTree`
+//! walks a tree into a cache revision, `ApplicationDirectories` names the
+//! per-user state, cache and configuration roots, `MappedFile` reads a file
+//! through memory, and `FileWatcher` reports changes under a directory.
+//!
+//! `IO` and `FileSystemHandles` have one provider for the Unix platforms and
+//! one for Windows, chosen by the compilation target. On Windows, creating a
+//! symbolic link needs a privilege or Developer Mode, access control lists
+//! take the place of permission modes, and locks are mandatory. The current
+//! Windows provider also misreads the end of a directory listing, which breaks
+//! listing and recursive removal there; see `DirectoryHandle.next` and
+//! `FileSystem.removeRecursive`. `FileWatcher` has providers for macOS
+//! (FSEvents) and Linux (inotify); elsewhere a placeholder reports nothing.
+//!
+//! @platform web unsupported btrc has no web compilation target, and every
+//! module here is built on POSIX or Win32 file calls that a browser does not
+//! offer.

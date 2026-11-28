@@ -1,11 +1,22 @@
-/* Daemon-control value types: the control record and paths.
- *
- * Applications use DaemonController (Library.Daemon). This module, with
- * DaemonControlFiles and DaemonControlProtocol, is the exported lower layer
- * that the controller is built from and that conformance tests drive
- * directly. A PID in a control record is informational only: controller code
- * never signals it.
- */
+//! The control record a daemon supervisor writes, and the names of the files
+//! around it.
+//!
+//! Applications use `DaemonController`. This module, with
+//! `DaemonControlFiles` and `DaemonControlProtocol`, is the lower layer the
+//! controller is built from, exported for conformance tests and callers that
+//! speak the protocol themselves. A record is three lines,
+//! `btrc-daemon-v1`, a 32-digit lowercase hex token and the supervisor's
+//! process id, each ending in "\n". The process id is informational: the
+//! controller never signals it.
+//!
+//! @example
+//!     import Library.System.Daemon.DaemonControl;
+//!
+//!     DaemonControlRecord record = DaemonControlRecord.parse("btrc-daemon-v1\n0123456789abcdef0123456789abcdef\n77\n");
+//!     if (!record.valid || record.supervisorPid != 77) { return 1; }
+//!     if (DaemonControlRecord.parse("btrc-daemon-v1\nshort\n77\n").valid) { return 1; }
+//!     string stop = DaemonControlPaths.stop("/state/sync.control", record.token);
+//!     if (stop != "/state/sync.control.0123456789abcdef0123456789abcdef.stop") { return 1; }
 
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
@@ -13,17 +24,35 @@ import Library.System.FileSystem;
 import Library.System.FileSystem.ApplicationDirectories;
 import Library.System.Platform;
 
+/// A parsed control record: the supervisor's token and process id.
+///
+/// @example
+///     import Library.System.Daemon.DaemonControl;
+///
+///     if (DaemonControlRecord().valid) { return 1; }
+///     if (!DaemonControlRecord.validToken("0123456789abcdef0123456789abcdef")) { return 1; }
+///     if (DaemonControlRecord.validToken("0123456789ABCDEF0123456789ABCDEF")) { return 1; }
+///     if (DaemonControlRecord.parsePid("1") != -1 || DaemonControlRecord.parsePid("2147483648") != -1) { return 1; }
 class DaemonControlRecord {
+	/// Whether the record parsed; the other fields mean nothing when it did
+	/// not.
 	public bool valid;
+	/// The supervisor's capability token; "" in an invalid record.
 	public string token;
+	/// The supervisor's process id, for information only; -1 in an invalid
+	/// record.
 	public int supervisorPid;
 
+	/// Makes an invalid record.
 	public DaemonControlRecord() {
 		self.valid = false;
 		self.token = "";
 		self.supervisorPid = -1;
 	}
 
+	/// Whether a string has the form of a capability token.
+	///
+	/// @returns true for exactly 32 lowercase hexadecimal digits
 	class bool validToken(string token) {
 		if (token == null || token.length != 32) { return false; }
 		for value in token {
@@ -34,6 +63,10 @@ class DaemonControlRecord {
 		return true;
 	}
 
+	/// Reads a record's process id.
+	///
+	/// @returns the id; -1 unless the text is decimal digits only, fits in an
+	/// `int` and is above 1
 	class int parsePid(string text) {
 		if (text == null || text.isEmpty()) { return -1; }
 		int result = 0;
@@ -48,6 +81,11 @@ class DaemonControlRecord {
 		return result > 1 ? result : -1;
 	}
 
+	/// Parses a control record's text.
+	///
+	/// @param content the file's text: `btrc-daemon-v1`, the token and the
+	/// process id, each followed by "\n", and nothing else
+	/// @returns the record; one whose `valid` is false for any other text
 	class DaemonControlRecord parse(string content) {
 		DaemonControlRecord record = DaemonControlRecord();
 		Vector<string> fields = Strings.split(content, "\n");
@@ -66,7 +104,25 @@ class DaemonControlRecord {
 	}
 }
 
+/// The rules for daemon names and the paths of the files beside a control
+/// record.
+///
+/// For a control record `<control>` and token `<token>`, the stop request is
+/// `<control>.<token>.stop`, a probe is `<control>.<token>.probe.<challenge>`
+/// and its answer is that name followed by `.ack`.
+///
+/// @example
+///     import Library.System.Daemon.DaemonControl;
+///
+///     if (!DaemonControlPaths.validDaemonName("sync-agent.v2") || DaemonControlPaths.validDaemonName("a/b")) { return 1; }
+///     string probe = DaemonControlPaths.probe("/s/a.control", "t", "c");
+///     if (DaemonControlPaths.acknowledgement(probe) != "/s/a.control.t.probe.c.ack") { return 1; }
+///     if (!DaemonControlPaths.absolute(DaemonControlPaths.defaultDirectory())) { return 1; }
 class DaemonControlPaths {
+	/// Whether a name can name a daemon, and so its files.
+	///
+	/// @returns true for a non-empty name of ASCII letters, digits, "-", "_"
+	/// and ".", other than "." and ".."
 	class bool validDaemonName(string name) {
 		if (name == null || name.isEmpty() || name == "." || name == "..") {
 			return false;
@@ -78,8 +134,21 @@ class DaemonControlPaths {
 		return true;
 	}
 
+	/// Whether a path is absolute under the target's rules.
+	///
+	/// @returns false for null and ""
 	class bool absolute(string path) { return PathTools.isAbsolute(path); }
 
+	/// The directory that holds control records and logs unless a spec names
+	/// others.
+	///
+	/// On Unix it is `$HOME/.btrc/daemons` when `HOME` is absolute, and
+	/// otherwise `btrc-daemons-<euid>` in `$TMPDIR`, or in `/tmp` when that is
+	/// not absolute. On Windows it is `btrc\daemons` in the user's application
+	/// state directory from `ApplicationDirectories`. It creates nothing.
+	///
+	/// @returns the path; "" on Windows when the state directory cannot be
+	/// resolved
 	class string defaultDirectory() {
 		if (Platform.isWindows()) {
 			var roots = ApplicationDirectories.resolveStandard();
@@ -97,11 +166,24 @@ class DaemonControlPaths {
 		return PathTools.join(temporary, f"btrc-daemons-{Platform.euid()}");
 	}
 
+	/// The path of a stop request.
+	///
+	/// @returns `<controlFile>.<token>.stop`
 	class string stop(string controlFile, string token) { return f"{controlFile}.{token}.stop"; }
 
+	/// The prefix every probe of a supervisor shares.
+	///
+	/// @returns `<controlFile>.<token>.probe`
 	class string probePrefix(string controlFile, string token) { return f"{controlFile}.{token}.probe"; }
 
+	/// The path of one probe.
+	///
+	/// @param challenge a fresh random token naming this probe
+	/// @returns `<controlFile>.<token>.probe.<challenge>`
 	class string probe(string controlFile, string token, string challenge) { return f"{DaemonControlPaths.probePrefix(controlFile, token)}.{challenge}"; }
 
+	/// The path where the supervisor answers a probe.
+	///
+	/// @returns the probe's path followed by `.ack`
 	class string acknowledgement(string probe) { return probe + ".ack"; }
 }

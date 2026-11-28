@@ -1,4 +1,27 @@
-/* btrc standard library — ChildProcess, UnixShell, BackgroundProcess, and ProcessStatus. */
+//! Starting a child from an argument vector: `ChildProcess.run` runs one to
+//! completion and captures its output, `UnixShell` runs a `/bin/sh` command
+//! line, and `BackgroundProcess` keeps a handle to a child that runs
+//! alongside the caller.
+//!
+//! A program name that holds a `/` is a path, taken relative to the child's
+//! working directory; any other name is looked up on the `PATH` the child
+//! will have, and on `/usr/bin:/bin` when that is unset. Each child starts in
+//! a new process group with every descriptor above stderr closed, except the
+//! ones it is explicitly given. `ChildProcess.run` reads stdout and stderr as
+//! they become ready and feeds stdin from memory, so no pipe can fill up and
+//! stall the child.
+//!
+//! @example
+//!     import Library.System.Process.ChildProcess;
+//!     import Library.System.Process.Command;
+//!
+//!     ExecResult echoed = ChildProcess.run("/bin/sh", ["-c", "cat"], stdinData="piped text");
+//!     if (!echoed.ok() || echoed.stdout() != "piped text") { return 1; }
+//!     ExecResult flood = ChildProcess.run("/bin/sh", ["-c", "yes"], maxStdoutBytes=1000);
+//!     if (flood.code != 125 || !flood.captureExceeded || flood.capturedStdoutBytes != 1000) { return 1; }
+//!     ExecResult slow = ChildProcess.run("/bin/sh", ["-c", "exec sleep 5"], timeoutMilliseconds=100);
+//!     if (slow.code != 124 || !slow.wasTimedOut()) { return 1; }
+//!     if (ChildProcess.findExecutable("no-such-program", "", [], []) != null) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
@@ -8,30 +31,85 @@ import Library.System.Process.Command;
 import Library.System.Process.ShellWords;
 import Library.System.Terminal.Console;
 
+/// How a waited-for process ended: its exit code, or the signal that ended
+/// it.
+///
+/// @example
+///     import Library.System.Process.ChildProcess;
+///
+///     BackgroundProcess failing = BackgroundProcess.start("/bin/sh", ["-c", "exit 3"]);
+///     failing.wait();
+///     ProcessStatus? status = failing.tryWait();
+///     if (status == null || status.code() != 3 || status.ok() || status.terminatingSignal() != 0) { return 1; }
 class ProcessStatus {
+	/// The status as the system reported it: the `waitpid` status word on
+	/// Unix, the exit code on Windows.
 	public int raw;
 
+	/// Wraps a raw status.
 	public ProcessStatus(int raw) { self.raw = raw; }
 
+	/// The process's exit code.
+	///
+	/// @returns the exit status; 128 + N when signal N ended the process; 127
+	/// for the raw value -1 that a failed wait leaves
 	public int code() { return ProcessHostProvider.exitCode(self.raw); }
 
-	/* The signal that ended the process, or 0 when it exited: code() alone
-	 * cannot tell signal N from an exit status of 128 + N. */
+	/// The signal that ended the process.
+	///
+	/// `code` alone cannot tell signal N from an exit status of 128 + N.
+	///
+	/// @returns the signal number; 0 when the process exited by itself
+	/// @platform windows partial Always 0: a Windows status is the exit code
+	/// alone, with no signal to decode.
 	public int terminatingSignal() { return ProcessHostProvider.terminatingSignal(self.raw); }
 
+	/// Whether the process exited with code 0.
+	///
+	/// @returns false for any other code and for a process a signal ended
 	public bool ok() { return self.code() == 0; }
 }
 
-/* One captured child stream. The parent only reads after poll(2) marks the
- * descriptor ready, so stdout and stderr can both fill without deadlocking. */
+/// One descriptor being read into memory, up to a byte limit.
+///
+/// Call `readReady` when `poll` reports the descriptor readable: it reads
+/// once, so a caller can watch several captures without one blocking the
+/// others. On a descriptor that is not ready, `readReady` blocks. Bytes past
+/// the limit are read and dropped, and the capture stays open so the writer
+/// is not stalled.
+///
+/// @platform windows unsupported The Windows provider reads no descriptors:
+/// `readReady` marks the capture failed and closed without reading, and
+/// `closeCapture` leaves the descriptor open.
+/// @example
+///     import Library.System.Process.ChildProcess;
+///
+///     int descriptors[2];
+///     if (ChildProcess.openPipe(descriptors) != 0) { return 1; }
+///     ChildProcessCapture capture = ChildProcessCapture(descriptors[0], 4);
+///     if (write(descriptors[1], "hello", 5) != 5) { return 1; }
+///     close(descriptors[1]);
+///     while (capture.open) { capture.readReady(); }
+///     if (capture.text() != "hell" || !capture.exceeded || capture.failed) { return 1; }
 class ChildProcessCapture {
+	/// The descriptor being read; -1 once the capture is closed.
 	public int descriptor;
+	/// The most bytes `buffer` keeps.
 	public int limit;
+	/// Whether the descriptor is still being read.
 	public bool open;
+	/// Whether a read failed; the capture is then closed.
 	public bool failed;
+	/// Whether more than `limit` bytes arrived.
 	public bool exceeded;
+	/// The bytes kept so far.
 	public Bytes buffer;
 
+	/// Starts capturing a descriptor, which the capture then owns and closes.
+	///
+	/// @param descriptor the descriptor to read; a negative one gives a
+	/// capture that is already closed
+	/// @param limit the most bytes to keep, clamped to 0 through 2147483646
 	public ChildProcessCapture(int descriptor, int limit = 8388608) {
 		self.descriptor = descriptor;
 		self.limit = limit < 0 ? 0 : (limit > 2147483646 ? 2147483646 : limit);
@@ -41,6 +119,10 @@ class ChildProcessCapture {
 		self.buffer = Bytes();
 	}
 
+	/// Reads one chunk of up to 4096 bytes from the descriptor.
+	///
+	/// At end of file, or after a read error (which also sets `failed`), it
+	/// closes the capture. Does nothing once the capture is closed.
 	public void readReady() {
 		if (!self.open) { return; }
 		int status = ProcessHostProvider.readCaptureChunk(self.descriptor, self.buffer, self.limit);
@@ -53,8 +135,15 @@ class ChildProcessCapture {
 		self.closeCapture();
 	}
 
+	/// The bytes kept so far, as text.
+	///
+	/// @returns a copy of `buffer`; `string` operations stop at an embedded
+	/// NUL
 	public string text() { return self.buffer.toStringLossy(); }
 
+	/// Closes the descriptor and stops capturing.
+	///
+	/// Calling it again does nothing.
 	public void closeCapture() {
 		if (self.open) {
 			ProcessHostProvider.closeCaptureDescriptor(self.descriptor);
@@ -64,12 +153,44 @@ class ChildProcessCapture {
 	}
 }
 
-/* Direct child execution for structured automation. */
+/// Runs a program to completion from an argument vector, and the checks and
+/// helpers that launch uses.
+///
+/// Every member is static.
+///
+/// @example
+///     import Library.System.Process.ChildProcess;
+///     import Library.System.Process.Command;
+///
+///     ExecResult path = ChildProcess.run("/bin/sh", ["-c", "echo $PATH"], environment=["PATH=/bin:/usr/bin"], stderr=COMMAND_OUTPUT_SUPPRESS);
+///     if (path.trimmed() != "/bin:/usr/bin") { return 1; }
+///     if (ChildProcess.findExecutable("sh", "", ["PATH=/bin:/usr/bin"], []) != "/bin/sh") { return 1; }
+///     if (ChildProcess.render("ls", ["a b"]) != "ls 'a b'") { return 1; }
+///     if (!ChildProcess.assignmentHasName("HOME=/root", "HOME")) { return 1; }
+///     if (ChildProcess.descriptorCloseBound() < 3) { return 1; }
+/// @see Process
 class ChildProcess {
+	/// Opens a pipe whose two descriptors are close-on-exec and above stderr.
+	///
+	/// @param descriptors two ints: [0] receives the read end and [1] the
+	/// write end, both -1 on failure
+	/// @returns 0, or -1 when the pipe cannot be made
+	/// @platform windows unsupported Always returns -1: the Windows provider
+	/// has no POSIX pipes.
 	class int openPipe(int* descriptors) { return ProcessHostProvider.openPipeFds(descriptors); }
 
+	/// Closes both ends of a pipe from `openPipe` and sets them to -1.
+	///
+	/// @param descriptors two ints; an entry that is already -1 is skipped
+	/// @platform windows unsupported Sets both entries to -1 and closes
+	/// nothing: the Windows provider has no POSIX pipes.
 	class void closePipe(int* descriptors) { ProcessHostProvider.closePipeFds(descriptors); }
 
+	/// Checks an argument vector before a launch.
+	///
+	/// @throws "child arguments must be a valid vector" for a null vector
+	/// @throws "too many child arguments" for more than 2147483645 entries
+	/// @throws "child arguments cannot contain null" when an entry is null
 	class void validateArguments(Vector<string> arguments) {
 		if (arguments == null || arguments.length < 0) {
 			throw "child arguments must be a valid vector";
@@ -84,12 +205,45 @@ class ChildProcess {
 		}
 	}
 
+	/// Checks a child's environment overrides and unsets before a launch.
+	///
+	/// @param environment `NAME=value` entries, each name a POSIX variable
+	/// name, at most one per name
+	/// @param unsetEnvironment names to remove, none of them also set
+	/// @throws "child environment vectors must be valid vectors" for a null
+	/// vector
+	/// @throws "child environment overrides cannot contain null" or "child
+	/// environment unsets cannot contain null" for a null entry
+	/// @throws "invalid environment assignment: <entry>" for an entry with no
+	/// name before "="
+	/// @throws "invalid environment variable name: <name>" for a name that is
+	/// not a POSIX variable name
+	/// @throws "child environment variable cannot be both set and unset" or
+	/// "duplicate child environment override" for a name given twice
+	/// @platform windows partial A name may hold any character but "=", and
+	/// names are compared without regard to case, as Windows compares them.
 	class void validateEnvironment(Vector<string> environment, Vector<string> unsetEnvironment) { ProcessHostProvider.validateEnvironment(environment, unsetEnvironment); }
 
-	/* The file run() would execute for `executable` in a child started in
-	 * `cwd` with `environment`: a name holding a separator is taken relative
-	 * to `cwd`, any other is searched on the child's PATH. Null when no PATH
-	 * directory holds it. */
+	/// The file `run` would execute for a program name.
+	///
+	/// A name that holds a `/` is returned as a path, relative names joined to
+	/// the working directory, without checking that the file exists. Any
+	/// other name is looked up on the child's `PATH`, whose empty and relative
+	/// entries are taken relative to the working directory, and the first
+	/// executable file wins.
+	///
+	/// @param executable the program name or path
+	/// @param cwd the child's working directory; "" for the current one
+	/// @param environment `NAME=value` entries the child would get, which may
+	/// replace `PATH`
+	/// @param unsetEnvironment names the child would not inherit; unsetting
+	/// `PATH` searches `/usr/bin:/bin`
+	/// @returns the path; null when no `PATH` directory holds an executable
+	/// file of that name, or the current directory cannot be read
+	/// @throws "executable cannot be empty" for a null or empty `executable`
+	/// @throws the messages of `validateEnvironment` for a bad entry
+	/// @platform windows unsupported Always throws
+	/// "ChildProcess.findExecutable is unavailable on Windows".
 	class string? findExecutable(string executable, string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
 		if (executable == null || executable.isEmpty()) {
 			throw "executable cannot be empty";
@@ -99,16 +253,29 @@ class ChildProcess {
 		return found.isEmpty() ? null : found;
 	}
 
-	/* Whether `assignment` is a child environment entry `name=value` for
-	 * `name`, compared as the host compares variable names. */
+	/// Whether an environment entry `NAME=value` sets a given variable.
+	///
+	/// @param assignment the entry, such as "HOME=/root"
+	/// @param name the variable name
+	/// @returns false when either is null or `name` is ""
+	/// @platform windows partial Compares names without regard to case, as
+	/// Windows does.
 	class bool assignmentHasName(string assignment, string name) {
 		if (assignment == null || name == null || name.isEmpty()) { return false; }
 		return ProcessHostProvider.assignmentHasName(assignment, name);
 	}
 
-	/* The descriptor number from which a child must close everything it
-	 * inherited, as run() does after fork, for a native launcher that forks
-	 * on its own. Throws when the process's descriptor limit is unreadable. */
+	/// The number of descriptors a child must close after `fork`, as `run`
+	/// does, for a native launcher that forks on its own.
+	///
+	/// It is the process's hard `RLIMIT_NOFILE` limit; on macOS an unlimited
+	/// or very large limit is replaced by `kern.maxfilesperproc`.
+	///
+	/// @returns the bound, at least 3 and at most 1048576
+	/// @throws "Cannot read the process's descriptor limit" when the limit
+	/// cannot be read, is unlimited, or is above 1048576
+	/// @platform windows unsupported Always throws
+	/// "ChildProcess.descriptorCloseBound is unavailable on Windows".
 	class int descriptorCloseBound() {
 		int bound = ProcessHostProvider.descriptorCloseBound();
 		if (bound < 0) {
@@ -117,14 +284,28 @@ class ChildProcess {
 		return bound;
 	}
 
+	/// A result for a child that could not be started: code 127, no output.
+	///
+	/// @param command the command line to report
+	/// @param message the reason, stored in `err`
+	/// @returns the result
 	class ExecResult failure(string command, string message) { return ExecResult(127, "", message, command); }
 
+	/// Whether `run` accepts a pair of output modes.
+	///
+	/// @returns false when either mode is out of range, when stdout is
+	/// `COMMAND_OUTPUT_COMBINE`, or when stderr is combined into a stdout
+	/// that is not collected
 	class bool validOutputs(CommandOutput stdout, CommandOutput stderr) {
 		if (stdout < COMMAND_OUTPUT_COLLECT || stdout > COMMAND_OUTPUT_SUPPRESS || stderr < COMMAND_OUTPUT_COLLECT || stderr > COMMAND_OUTPUT_SUPPRESS) { return false; }
 		if (stdout == COMMAND_OUTPUT_COMBINE) { return false; }
 		return stderr != COMMAND_OUTPUT_COMBINE || stdout == COMMAND_OUTPUT_COLLECT;
 	}
 
+	/// A program and its arguments as one POSIX shell line, for logs and
+	/// `ExecResult.command`.
+	///
+	/// @returns each word quoted with `ShellWords.quote`, joined by spaces
 	class string render(string executable, Vector<string> arguments) {
 		Vector<string> parts = [ShellWords.quote(executable)];
 		for argument in arguments {
@@ -133,6 +314,79 @@ class ChildProcess {
 		return parts.join(" ");
 	}
 
+	/// Runs a program to completion and returns its exit code and captured
+	/// output.
+	///
+	/// Blocks until the child exits and every captured stream closes, so a
+	/// descendant that keeps the child's stdout or stderr open keeps the run
+	/// waiting until it closes them or the timeout fires. The child's
+	/// `argv[0]` is `executable` as given. A timeout or a capture limit kills
+	/// the child's whole process group with `SIGKILL`.
+	///
+	/// @param executable the program: a path, or a name looked up on the
+	/// child's `PATH`
+	/// @param arguments the arguments after the program name
+	/// @param cwd the child's working directory; "" for the current one
+	/// @param environment `NAME=value` entries that replace or add to the
+	/// inherited environment
+	/// @param unsetEnvironment names the child does not inherit
+	/// @param timeoutMilliseconds how long the child may run before it is
+	/// killed and the code is 124; 0 for no limit
+	/// @param maxStdoutBytes the most stdout bytes to keep, up to 2147483646;
+	/// more kills the child and the code is 125
+	/// @param maxStderrBytes the same limit for stderr
+	/// @param stdinData text written to the child's stdin, which is then
+	/// closed
+	/// @param stdout where the child's stdout goes
+	/// @param stderr where the child's stderr goes
+	/// @param executableDescriptor an open descriptor of the program file,
+	/// executed with `fexecve` instead of looking `executable` up; -1 for none
+	/// @param descriptorMappings parent descriptors the child keeps under
+	/// other numbers
+	/// @param workingDirectoryDescriptor an open directory descriptor the
+	/// child enters instead of `cwd`; -1 for none
+	/// @param foreground whether the child takes over the controlling
+	/// terminal's foreground while it runs; it then inherits stdin unless
+	/// stdin data is given, and without a controlling terminal it runs as
+	/// usual
+	/// @param stdinMode what the child reads when no stdin data is given
+	/// @param stdinBytes bytes written to the child's stdin instead of
+	/// `stdinData`
+	/// @param check whether to throw, as `ExecResult.check` does, when the
+	/// code is not 0
+	/// @returns the result; code 127 with the reason in `err` when the child
+	/// could not be started
+	/// @throws "executable cannot be empty" for a null or empty `executable`
+	/// @throws "executable descriptor cannot be negative" or "working directory
+	/// descriptor cannot be negative" for a descriptor below -1
+	/// @throws "working directory path and descriptor cannot both be set"
+	/// @throws "timeoutMilliseconds cannot be negative" or "child capture
+	/// limits are outside the supported range" for a bad limit
+	/// @throws "invalid child output mode combination" when `validOutputs`
+	/// rejects `stdout` and `stderr`
+	/// @throws "stdinData and stdinBytes cannot both be set", "invalid child
+	/// stdin mode" or "stdinData cannot be combined with CHILD_STDIN_INHERIT"
+	/// @throws "child descriptor mappings must be a valid vector", or a
+	/// message naming the bad source or target, for an invalid mapping
+	/// @throws the messages of `validateArguments` and `validateEnvironment`
+	/// for a bad entry
+	/// @throws "Command failed (<code>): ..." when `check` is true and the
+	/// code is not 0
+	/// @platform macos partial `executableDescriptor`,
+	/// `workingDirectoryDescriptor` and `descriptorMappings` need Linux: with
+	/// any of them set the result is code 127 with "process descriptor
+	/// capabilities require native Linux" or "executable descriptor is invalid
+	/// or unsupported". Pass paths instead.
+	/// @platform windows partial Runs only on the MinGW (`windows-gnu`)
+	/// targets; on `windows-msvc` every call returns code 127 with "the launch
+	/// seam is qualified only for the MinGW (gnu) rows". The descriptor
+	/// parameters and `foreground` return code 127 because a Windows child
+	/// gets only its three standard handles and a console has no foreground
+	/// handoff. A batch file is refused, since no `cmd.exe` is inserted;
+	/// run its interpreter instead. `terminatingSignal` is always 0.
+	/// @platform ios unsupported Does not build: the Unix provider starts
+	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
+	/// marks unavailable, and an iOS app cannot start a child process.
 	class ExecResult run(string executable, Vector<string> arguments, string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, string stdinData = "", CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COLLECT, int executableDescriptor = -1, Vector<ChildDescriptorMapping> descriptorMappings = [], int workingDirectoryDescriptor = -1, bool foreground = false, ChildStdin stdinMode = CHILD_STDIN_NULL, Bytes? stdinBytes = null, bool check = false) {
 		if (executable == null || executable.isEmpty()) {
 			throw "executable cannot be empty";
@@ -181,12 +435,61 @@ class ChildProcess {
 	}
 }
 
-/* Runs a POSIX shell command line through /bin/sh -c. */
+/// Runs command lines through `/bin/sh -c`, with optional logging and
+/// redaction of a secret.
+///
+/// @example
+///     import Library.System.Process.ChildProcess;
+///
+///     UnixShell shell = UnixShell();
+///     ExecResult sum = shell.run("echo $((2 + 3))", logFailure=false);
+///     if (!sum.ok() || sum.trimmed() != "5") { return 1; }
+///     ExecResult failed = shell.run("echo token=abc123; exit 1", logFailure=false, redactSubstring="abc123");
+///     if (failed.code != 1 || failed.command != "echo token=***; exit 1") { return 1; }
+/// @see Process.shell
 class UnixShell {
+	/// Makes a shell runner; it holds no state.
 	public UnixShell() {}
 
+	/// Writes a line to the process's stderr.
 	class void logError(string message) { Console.error(message); }
 
+	/// Runs a command line through `/bin/sh -c` and returns its result.
+	///
+	/// Blocks until the shell exits. The shell inherits the caller's stdin
+	/// unless `stdin` or `stdinBytes` is given. Output modes, limits and the
+	/// timeout work as in `ChildProcess.run`.
+	///
+	/// @param command the command line, passed to the shell unchanged
+	/// @param stdout where the shell's stdout goes
+	/// @param stderr where the shell's stderr goes; merged into stdout by
+	/// default
+	/// @param logCommand whether to log "LOG: <command>" to stderr first
+	/// @param logFailure whether to log "Command failed (<code>): <command>"
+	/// to stderr when the code is not 0; on by default here, unlike in
+	/// `Process.shell`
+	/// @param throwOnFailure whether to throw when the code is not 0; the
+	/// failure is then logged too
+	/// @param redactSubstring a secret to replace with "***", with its
+	/// shell-quoted forms, in the logs and the result's `command`
+	/// @param stdin text written to the shell's stdin
+	/// @param env `NAME=value` entries that replace or add to the shell's
+	/// environment
+	/// @param stdinBytes bytes written to the shell's stdin instead of `stdin`
+	/// @returns the result, whose `command` is the redacted command line
+	/// @throws "shell command cannot be null" for a null `command`
+	/// @throws "Command failed (<code>): <command>" when `throwOnFailure` is
+	/// true and the code is not 0
+	/// @throws the messages `ChildProcess.run` throws for an invalid option
+	/// @platform windows unsupported Returns code 127 with "UnixShell.run is
+	/// unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run
+	/// with an argument vector".
+	/// @platform ios unsupported Does not build: the Unix provider starts
+	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
+	/// marks unavailable, and an iOS app cannot start a child process.
+	/// @platform android unsupported Runs `/bin/sh`, and Android's shell is
+	/// `/system/bin/sh`, so the result is code 127; run `/system/bin/sh` with
+	/// `ChildProcess.run` instead.
 	public ExecResult run(string command, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COMBINE, bool logCommand = false, bool logFailure = true, bool throwOnFailure = false, string redactSubstring = "", string stdin = "", string cwd = "", Vector<string> env = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, bool foreground = false, Bytes? stdinBytes = null) {
 		if (command == null) { throw "shell command cannot be null"; }
 		string visible = ShellWords.redact(command, redactSubstring == null ? "" : redactSubstring);
@@ -222,7 +525,28 @@ class UnixShell {
 	}
 }
 
-/* Managed background child process. */
+/// A handle to a child that runs alongside the caller.
+///
+/// The child starts in its own process group. `terminate`, `kill` and `stop`
+/// signal the child alone, not the rest of its group. Unless it was started
+/// with `killOnDrop`, the child keeps running after the handle is gone, and
+/// it is not reaped. One thread should use a handle at a time.
+///
+/// @platform windows unsupported `start` always throws
+/// "BackgroundProcess.start is unavailable on Windows", so there is never a
+/// handle to use.
+/// @platform ios unsupported Does not build: the Unix provider starts
+/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
+/// marks unavailable, and an iOS app cannot start a child process.
+/// @example
+///     import Library.System.Process.ChildProcess;
+///     import Library.System.Process.Command;
+///
+///     BackgroundProcess sleeper = BackgroundProcess.start("/bin/sh", ["-c", "exec sleep 5"], stdinMode=CHILD_STDIN_NULL);
+///     if (!sleeper.running()) { return 1; }
+///     sleeper.stop(1000);
+///     if (sleeper.running() || sleeper.code() != 143) { return 1; }
+/// @see Process.start
 class BackgroundProcess {
 	private int childPid;
 	private ProcessStatus? exitStatus;
@@ -234,6 +558,36 @@ class BackgroundProcess {
 		self.killOnDrop = killOnDrop;
 	}
 
+	/// Starts a program and returns once it has been executed.
+	///
+	/// The child's `argv[0]` is the path the program was found at.
+	///
+	/// @param executable the program: a path, or a name looked up on the
+	/// child's `PATH`
+	/// @param arguments the arguments after the program name
+	/// @param environment `NAME=value` entries that replace or add to the
+	/// inherited environment
+	/// @param unsetEnvironment names the child does not inherit
+	/// @param cwd the child's working directory; "" for the current one
+	/// @param stdout `COMMAND_OUTPUT_STREAM` to share the caller's stdout or
+	/// `COMMAND_OUTPUT_SUPPRESS` to discard it
+	/// @param stderr `STREAM`, `SUPPRESS`, or `COMMAND_OUTPUT_COMBINE` to send
+	/// it wherever stdout goes
+	/// @param stdinMode whether the child reads the caller's stdin or
+	/// `/dev/null`
+	/// @param killOnDrop whether destroying the handle before the child was
+	/// reaped kills the child's process group with `SIGKILL` and reaps it
+	/// @returns the handle
+	/// @throws "executable cannot be empty" for a null or empty `executable`
+	/// @throws "BackgroundProcess output must be STREAM, SUPPRESS, or COMBINE"
+	/// for a mode it does not take
+	/// @throws "Cannot find <executable>" when the program is not found
+	/// @throws "Cannot start <path>: <reason>" when it cannot be executed
+	/// @throws "Cannot allocate child process arguments", "Cannot open
+	/// /dev/null for background process" or "Cannot open /dev/null for
+	/// background process stdin" when the system runs out of a resource
+	/// @throws the messages of `ChildProcess.validateArguments` and
+	/// `ChildProcess.validateEnvironment` for a bad entry
 	class BackgroundProcess start(string executable, Vector<string> arguments = [], Vector<string> environment = [], Vector<string> unsetEnvironment = [], string cwd = "", CommandOutput stdout = COMMAND_OUTPUT_STREAM, CommandOutput stderr = COMMAND_OUTPUT_STREAM, ChildStdin stdinMode = CHILD_STDIN_INHERIT, bool killOnDrop = false) {
 		if (executable == null || executable.isEmpty()) {
 			throw "executable cannot be empty";
@@ -246,8 +600,18 @@ class BackgroundProcess {
 		return BackgroundProcess(childPid, killOnDrop);
 	}
 
+	/// The child's process id, which is also its process group id.
+	///
+	/// @returns the id
 	public int pid() { return self.childPid; }
 
+	/// The child's exit code, once it has been reaped.
+	///
+	/// `running`, `tryWait`, `wait`, `waitUntil` and `stop` reap a child that
+	/// has exited.
+	///
+	/// @returns the code, 128 + N when signal N ended the child; -1 while it
+	/// has not been reaped
 	public int code() {
 		ProcessStatus? st = self.exitStatus;
 		return st == null ? -1 : st.code();
@@ -263,23 +627,49 @@ class BackgroundProcess {
 		return true;
 	}
 
+	/// Whether the child is still running, reaping it without blocking if it
+	/// has exited.
+	///
+	/// @returns false once the child has exited
+	/// @throws "Cannot wait for child <pid>: <reason>" when `waitpid` fails,
+	/// as when something else reaped the child
 	public bool running() {
 		if (Platform.isWindows()) { return false; }
 		return !self.reap(false);
 	}
 
+	/// Whether the child is still running; the same as `running`.
+	///
+	/// @returns false once the child has exited
+	/// @throws what `running` throws
 	public bool isRunning() { return self.running(); }
 
+	/// How the child ended, without blocking.
+	///
+	/// @returns the status once the child has exited and been reaped; null
+	/// while it runs
+	/// @throws what `running` throws
 	public ProcessStatus? tryWait() {
 		if (!Platform.isWindows()) { self.reap(false); }
 		return self.exitStatus;
 	}
 
+	/// Blocks until the child exits, and reaps it.
+	///
+	/// @returns the exit code, as `code` reports it
+	/// @throws what `running` throws
 	public int wait() {
 		self.reap(true);
 		return self.code();
 	}
 
+	/// Waits for the child to exit, checking every 10 milliseconds until a
+	/// deadline.
+	///
+	/// @param deadline a `MonotonicClock` deadline in milliseconds
+	/// @returns true when the child has exited; false when the deadline passed
+	/// first
+	/// @throws what `running` throws
 	public bool waitUntil(long long deadline) {
 		while (self.running()) {
 			if (!MonotonicClock.before(deadline)) { return false; }
@@ -288,16 +678,31 @@ class BackgroundProcess {
 		return true;
 	}
 
+	/// Asks the child to stop by sending it `SIGTERM`, if it is still running.
+	///
+	/// @throws "Cannot signal child <pid>: <reason>" when the signal cannot be
+	/// sent for a reason other than the child being gone
 	public void terminate() {
 		if (Platform.isWindows() || !self.running()) { return; }
 		ProcessHostProvider.signalBackground(self.childPid, 0);
 	}
 
+	/// Ends the child with `SIGKILL`, if it is still running.
+	///
+	/// It does not reap the child; `wait` does.
+	///
+	/// @throws "Cannot signal child <pid>: <reason>" when the signal cannot be
+	/// sent for a reason other than the child being gone
 	public void kill() {
 		if (Platform.isWindows() || !self.running()) { return; }
 		ProcessHostProvider.signalBackground(self.childPid, 1);
 	}
 
+	/// Stops the child: `SIGTERM`, then `SIGKILL` if it has not exited within
+	/// the grace period, and reaps it.
+	///
+	/// @param graceMilliseconds how long to wait after `SIGTERM`
+	/// @throws what `running` and `terminate` throw
 	public void stop(int graceMilliseconds = 2000) {
 		if (Platform.isWindows() || !self.running()) { return; }
 		ProcessHostProvider.signalBackground(self.childPid, 0);

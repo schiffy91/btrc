@@ -1,4 +1,9 @@
-/* btrc standard library — TLS 1.2/1.3 and X.509 verification. */
+//! The TLS client, its byte-stream contract and the TLS 1.3 key and record
+//! primitives, imported as one group.
+//!
+//! `import Library.Net.TLS;` brings in `ClientStream`, `TLS13Keys`,
+//! `TLS13Records` and `TLSStream`. `TLSClientStream.connect` links only on
+//! Linux.
 
 import Library.Net.TLS.ClientStream;
 import Library.Net.TLS.TLS13Keys;

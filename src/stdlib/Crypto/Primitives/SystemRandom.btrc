@@ -1,11 +1,45 @@
-/* Cryptographically secure random bytes from the operating system's generator.
- * Throws when the system cannot supply them; nothing weaker is substituted. */
+//! Cryptographically secure random bytes from the operating system's
+//! generator.
+//!
+//! Each platform has its own provider. Linux and Android call `getrandom`,
+//! which waits until the kernel has gathered its first seed and retries a
+//! call a signal interrupts. macOS and iOS call `arc4random_buf`, which the
+//! system seeds from the kernel and which cannot fail. Windows calls
+//! `BCryptGenRandom` with the system-preferred generator from bcrypt.dll.
+//! When the system cannot supply the bytes the call throws; nothing weaker is
+//! ever substituted.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.SystemRandom;
+//!
+//!     Bytes key = SystemRandom.bytes(32);
+//!     if (key.length != 32) { return 1; }
+
 import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 
+/// Fills buffers with bytes from the operating system's cryptographic random
+/// generator.
+///
+/// Every member is static and keeps no state, so any thread may call it.
 class SystemRandom {
+	/// Fills a raw buffer with random bytes.
+	///
+	/// @param out the buffer to fill; it must hold at least `length` bytes
+	/// @param length how many bytes to write; zero or less writes nothing
+	/// @throws when the system generator fails on Linux, Android or Windows;
+	/// the generator on macOS and iOS cannot fail
 	class void fill(unsigned char* out, int length) { SystemRandomProvider.fill(out, length); }
 
+	/// A new buffer of random bytes.
+	///
+	/// The bytes pass through a 256-byte stack buffer, which is wiped before
+	/// the call returns.
+	///
+	/// @param length how many bytes to return
+	/// @returns a new `Bytes` of `length` random bytes, empty when `length` is
+	/// zero or less
+	/// @throws when the system generator fails
 	class Bytes bytes(int length) {
 		Bytes out = Bytes();
 		if (length <= 0) { return out; }

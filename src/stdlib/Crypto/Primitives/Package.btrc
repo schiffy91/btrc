@@ -1,0 +1,22 @@
+//! The cryptographic primitives the other Crypto packages and the TLS stack
+//! are built from, written in btrc.
+//!
+//! Hashes (`SHA512`, `SHA384`, `BLAKE2b`), authenticators and key derivation
+//! (`HMAC`, `HKDF`, `Poly1305`), authenticated encryption (`AESGCM`,
+//! `ChaCha20Poly1305`, `SecretStream`), key exchange (`X25519`, `ECDH`),
+//! signatures (`Ed25519`, and verification only for `ECDSA` and `RSA`),
+//! constant-time helpers and the system's random generator. Everything except
+//! `SystemRandom` is btrc source that computes the same bytes on every target;
+//! no native cryptography library is linked.
+//!
+//! Most modules have two layers: methods on raw buffers, which the other
+//! Crypto packages call, and methods on `Bytes` (`sealBytes`, `digestBytes`
+//! and the like), which copy their inputs, wipe their copies and return a new
+//! `Bytes`. Applications usually want `Library.Crypto.Hash`,
+//! `Library.Crypto.Keys` or `Library.Crypto.Channel`, which build on these.
+//!
+//! The code that handles secrets is written so that its branches and memory
+//! addresses do not depend on them. That is a property of the source: nothing
+//! measures the machine code a C compiler makes of it. The primitives are
+//! tested against published vectors and against libsodium. They have not been
+//! audited.

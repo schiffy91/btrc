@@ -1,7 +1,17 @@
-/* btrc standard library — concurrency and background work.
- *
- * Importing Library.System.Concurrency selects the bounded pthread
- * BackgroundJobExecutor and the portable worker-pool contracts.
- */
+//! The package's import for background work: `import
+//! Library.System.Concurrency;` brings in `BackgroundJobExecutor` and the
+//! worker-pool contracts of `WorkerPools`.
+//!
+//! `HostWorkerPools`, `NativeWorker` and `ProcessThreads` have imports of
+//! their own.
+//!
+//! @example
+//!     import Library.System.Concurrency;
+//!
+//!     BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 1);
+//!     if (opened.executor == null) { return 1; }
+//!     BackgroundJobExecutor executor = opened.executor;
+//!     if (executor.close().kind != BACKGROUND_JOBS_CLOSED) { return 1; }
+
 import Library.System.Concurrency.BackgroundJobExecutor;
 import Library.System.Concurrency.WorkerPools;

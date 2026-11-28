@@ -1,56 +1,83 @@
-/* One HTTP/1.1 request and its response, over a byte stream the caller opened.
- *
- * This is the client's own wire work: where the URL points, the request's
- * bytes, and the response's framing under one byte limit and one absolute
- * deadline. It opens nothing itself. A transport hands it a connected
- * IHTTPByteStream (a socket, or a TLS session over one), so the same exchange
- * serves both.
- *
- * Every exchange closes its connection (`Connection: close`) and follows no
- * redirect. A 1xx interim response is skipped. The body is whatever
- * Content-Length or chunked framing delimits, or everything up to the end of
- * the stream when the response names neither. */
+//! One HTTP/1.1 request and its response, over a byte stream the caller
+//! opened.
+//!
+//! This is the client's own wire work: where a URL points, the request's
+//! bytes, and the response's framing under one byte limit and one absolute
+//! deadline. It opens nothing itself. A transport hands it a connected
+//! `IHTTPByteStream` (a socket, or a TLS session over one), so the same
+//! exchange serves both. Every transport of `HTTPClient` runs on it except
+//! Apple's URL loading and WinHTTP, which do their own HTTP.
+//!
+//! Every exchange asks for `Connection: close` and follows no redirect.
+//! Interim 1xx responses are skipped. The body is what `Content-Length` or
+//! chunked framing delimits, or everything up to the end of the stream when
+//! the response names neither.
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Net.HTTP.HTTPFraming;
 import Library.Net.HTTP.HTTPUrl;
 
-/* The bytes under an exchange. */
+/// The connected bytes under an exchange.
 interface IHTTPByteStream {
-	/* Appends up to `maximum` bytes to `into` before the deadline: the count,
-	 * 0 at the end of the stream, -1 when the deadline passed, -2 on failure. */
+	/// Appends up to `maximum` bytes to `into`, waiting until the deadline for
+	/// the first of them.
+	///
+	/// @param deadline an absolute `MonotonicClock` deadline
+	/// @returns the byte count, 0 at the end of the stream, -1 when the
+	/// deadline passed, -2 on failure
 	int receive(Bytes into, int maximum, long long deadline);
 
-	/* Sends every byte before the deadline. */
+	/// Sends every byte of `data` before the deadline.
+	///
+	/// @param deadline an absolute `MonotonicClock` deadline
+	/// @returns false when any byte was not sent in time or the stream failed
 	bool send(Bytes data, long long deadline);
 
+	/// Closes the stream.
 	void close();
 }
 
-/* What a transport reports: a status with its body, or status 0 and why. */
+/// What a transport reports: a status with its body, or status 0 and why.
 class HTTPExchangeResult {
+	/// The response's status code, or 0 when there is no response.
 	public int status;
+	/// The decoded body; empty for a failure, a HEAD request, and 1xx, 204
+	/// and 304 responses.
 	public Bytes body;
+	/// Why there is no response; "" when there is one.
 	public string error;
 
+	/// A result with the given parts.
 	public HTTPExchangeResult(int status, Bytes body, string error) {
 		self.status = status;
 		self.body = body;
 		self.error = error;
 	}
 
+	/// A result with no response.
+	///
+	/// @param error the reason, such as "request timed out"
+	/// @returns status 0, an empty body and `error`
 	class HTTPExchangeResult failed(string error) { return HTTPExchangeResult(0, Bytes(), error); }
 }
 
-/* Where an http or https URL points. */
+/// Where an `http://` or `https://` URL points.
 class HTTPClientAddress {
+	/// Whether the scheme is `https`.
 	public bool secure;
+	/// The text before `@` in the authority, still percent-encoded; "" when
+	/// there is none.
 	public string userInfo;
+	/// The host as written, with the brackets of an IPv6 literal.
 	public string host;
+	/// The port, or the scheme's default.
 	public int port;
+	/// The path and query to request, starting with "/"; the fragment is
+	/// removed.
 	public string target;
 
+	/// An address with the given parts.
 	public HTTPClientAddress(bool secure, string userInfo, string host, int port, string target) {
 		self.secure = secure;
 		self.userInfo = userInfo;
@@ -59,7 +86,12 @@ class HTTPClientAddress {
 		self.target = target;
 	}
 
-	/* A registered name, an IPv4 address or the inside of an IPv6 literal. */
+	/// Whether text can be a URL's host: a registered name, an IPv4 address
+	/// or the inside of an IPv6 literal.
+	///
+	/// @param literal true for the text between an IPv6 literal's brackets
+	/// @returns true for 1 to 253 bytes of letters, digits and dots, with
+	/// hyphens and underscores in a name or colons in a literal
 	class bool hostText(string host, bool literal) {
 		if (host.isEmpty() || host.length > 253) { return false; }
 		for ch in host {
@@ -71,7 +103,16 @@ class HTTPClientAddress {
 		return true;
 	}
 
-	/* Null when the URL is not `http(s)://host[:port][/path][?query]`. */
+	/// Splits a URL of the form `http(s)://[user[:password]@]host[:port][/path][?query][#fragment]`.
+	///
+	/// The scheme is matched in any case. An empty path becomes "/", and a
+	/// query without a path becomes "/?query".
+	///
+	/// @param defaultPort the port to use when the URL names none; 0 or less
+	/// uses 443 for `https` and 80 for `http`
+	/// @returns the address, or null for another scheme, an unclosed IPv6
+	/// literal, a host with other characters, or a port that is not 1 to
+	/// 65535
 	class HTTPClientAddress? parse(string url, int defaultPort = 0) {
 		string lower = url.toLower();
 		bool secure = lower.startsWith("https://");
@@ -121,17 +162,65 @@ class HTTPClientAddress {
 		return HTTPClientAddress(secure, userInfo, literal ? "[" + host + "]" : host, port, target);
 	}
 
-	/* The Host field: the port only when it is not the scheme's own. */
+	/// The `Host` field's value.
+	///
+	/// @returns the host, followed by `:port` only when the port is not the
+	/// scheme's default
 	public string authority() {
 		bool standard = self.port == (self.secure ? 443 : 80);
 		return standard ? self.host : self.host + ":" + Strings.fromInt(self.port);
 	}
 
-	/* The name to resolve: an IPv6 literal without its brackets. */
+	/// The name to resolve or connect to.
+	///
+	/// @returns the host, without the brackets of an IPv6 literal
 	public string resolvable() { return self.host.startsWith("[") ? self.host.substring(1, self.host.length - 2) : self.host; }
 }
 
+/// The request bytes and response framing of one HTTP/1.1 exchange.
+///
+/// @example An exchange over a stream that replays a canned response
+///     import Library.Core.Bytes;
+///     import Library.Core.Collections.Vector;
+///     import Library.Core.Time.Timer;
+///     import Library.Net.HTTP.HTTPExchange;
+///
+///     class CannedStream implements IHTTPByteStream {
+///     	public Bytes sent = Bytes();
+///     	private Bytes reply = Bytes.fromString("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n");
+///     	private int offset = 0;
+///
+///     	public int receive(Bytes into, int maximum, long long deadline) {
+///     		int count = self.reply.length - self.offset;
+///     		if (count > maximum) { count = maximum; }
+///     		into.appendSlice(self.reply, self.offset, count);
+///     		self.offset += count;
+///     		return count;
+///     	}
+///
+///     	public bool send(Bytes data, long long deadline) {
+///     		self.sent.appendBytes(data);
+///     		return true;
+///     	}
+///
+///     	public void close() {}
+///     }
+///
+///     int main() {
+///     	HTTPClientAddress? address = HTTPClientAddress.parse("http://user:secret@example.com:8080/index.html?q=1#top");
+///     	if (address == null || address.port != 8080 || address.target != "/index.html?q=1" || address.authority() != "example.com:8080") { return 1; }
+///     	CannedStream stream = CannedStream();
+///     	Vector<string> headers = [];
+///     	HTTPExchangeResult result = HTTPExchange.run(stream, "GET", address, headers, "", 1024, MonotonicClock.deadlineAfter(1000LL));
+///     	if (result.status != 200 || result.body.toString() != "hello") { return 1; }
+///     	string request = stream.sent.toString();
+///     	if (!request.startsWith("GET /index.html?q=1 HTTP/1.1\r\nHost: example.com:8080\r\n")) { return 1; }
+///     	return request.contains("Authorization: Basic dXNlcjpzZWNyZXQ=\r\n") && request.endsWith("Connection: close\r\n\r\n") ? 0 : 1;
+///     }
 class HTTPExchange {
+	/// Standard Base64 with `=` padding, as Basic authentication uses.
+	///
+	/// @returns the encoding of the text's bytes
 	class string base64(string text) {
 		string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 		var out = StringBuilder();
@@ -148,32 +237,62 @@ class HTTPExchange {
 		return out.toString();
 	}
 
-	/* The lower-case name of a `Name: value` line. */
+	/// The name of a `Name: value` line, trimmed and in lower case.
+	///
+	/// @returns the name, or "" when the line has no colon or starts with one
 	class string fieldName(string line) {
 		int colon = line.find(":", 0);
 		return colon <= 0 ? "" : line.substring(0, colon).trim().toLower();
 	}
 
+	/// Whether any line of `headers` has the field name `name`.
+	///
+	/// @param name the name in lower case
+	/// @returns true when one matches, ignoring case
 	class bool names(Vector<string> headers, string name) {
 		for header in headers { if (HTTPExchange.fieldName(header) == name) { return true; } }
 		return false;
 	}
 
-	/* A field this client frames itself, whatever the caller wrote. A length
-	 * that disagreed with the body would desynchronize the connection. */
+	/// Whether a field is one this client frames itself, whatever the caller
+	/// wrote: `Content-Length`, `Transfer-Encoding`, `Connection` or `Expect`.
+	///
+	/// A length that disagreed with the body would desynchronize the
+	/// connection.
+	///
+	/// @returns true for those four names, in any case
 	class bool framingField(string line) {
 		string name = HTTPExchange.fieldName(line);
 		return name == "content-length" || name == "transfer-encoding" || name == "connection" || name == "expect";
 	}
 
-	/* `user:password` from a URL's user information, decoded. */
+	/// The `user:password` of a URL's user information, percent-decoded.
+	///
+	/// A `+` stays a plus sign, and a user without a password gets an empty
+	/// one (`user:`).
+	///
+	/// @returns the credentials for Basic authentication
 	class string credentials(string userInfo) {
 		string decoded = HTTPUrl.decode(userInfo.replace("+", "%2B"));
 		return decoded.find(":", 0) < 0 ? decoded + ":" : decoded;
 	}
 
-	/* The request's bytes. The caller's fields replace this client's defaults
-	 * of the same name; the framing fields are never the caller's. */
+	/// The request's bytes: the request line, the fields and the body.
+	///
+	/// `Host`, `User-Agent: btrc` and `Accept: */*` are added unless
+	/// `headers` has fields of those names, and so is Basic authentication
+	/// from the URL's user information unless it has `Authorization`. The
+	/// caller's `Content-Length`, `Transfer-Encoding`, `Connection` and
+	/// `Expect` fields are dropped. A non-empty body gets a form
+	/// `Content-Type` unless one is given, `Content-Length` is written for a
+	/// body and for every POST, PUT and PATCH, and the head ends with
+	/// `Connection: close`.
+	///
+	/// @param address where the request goes; its `target` is the request
+	/// target
+	/// @param headers `Name: value` fields, already checked
+	/// @param body the body; "" for none
+	/// @returns the bytes to send
 	class Bytes request(string method, HTTPClientAddress address, Vector<string> headers, string body) {
 		var head = StringBuilder();
 		head.append(method + " " + address.target + " HTTP/1.1\r\n");
@@ -196,7 +315,10 @@ class HTTPExchange {
 		return out;
 	}
 
-	/* The status of `HTTP/1.x NNN …`, or 0. */
+	/// The status code of a status line `HTTP/1.x NNN ...`.
+	///
+	/// @param head the response head, or at least its first line
+	/// @returns the code, 100 to 599, or 0 when the line is malformed
 	class int statusOf(string head) {
 		if (head.length < 12 || !head.startsWith("HTTP/1.") || head[7] < '0' || head[7] > '9' || head[8] != ' ') { return 0; }
 		int status = 0;
@@ -208,7 +330,13 @@ class HTTPExchange {
 		return status >= 100 && status <= 599 ? status : 0;
 	}
 
-	/* Reads more of the response; an empty string, or what went wrong. */
+	/// Reads more of the response into `data`.
+	///
+	/// @param room the most bytes to read
+	/// @param mayEnd true when the end of the stream ends the body
+	/// @returns "" when bytes arrived; "end" when the stream ended and
+	/// `mayEnd` is true; otherwise "connection closed before the response
+	/// ended", "request timed out" or "connection failed"
 	class string more(IHTTPByteStream stream, Bytes data, int room, long long deadline, bool mayEnd) {
 		int count = stream.receive(data, room, deadline);
 		if (count > 0) { return ""; }
@@ -216,8 +344,25 @@ class HTTPExchange {
 		return count == -1 ? "request timed out" : "connection failed";
 	}
 
-	/* Sends the request and reads one response of at most `maxResponseBytes`
-	 * body bytes before the deadline. The stream is the caller's to close. */
+	/// Sends the request and reads one response before the deadline.
+	///
+	/// The response head may be at most 256 KiB, and up to 16 interim 1xx
+	/// responses are skipped (101 counts as final). HEAD requests and 1xx,
+	/// 204 and 304 responses have no body. A body is read by its chunked
+	/// framing (with at most 64 KiB of trailers), by `Content-Length`, or to
+	/// the end of the stream. The stream stays the caller's to close.
+	///
+	/// @param stream a connected stream to the server or proxy
+	/// @param address where the request goes
+	/// @param headers `Name: value` fields, already checked
+	/// @param body the request body; "" for none
+	/// @param maxResponseBytes the largest decoded body accepted
+	/// @param deadline an absolute `MonotonicClock` deadline for all of it
+	/// @returns the status and body, or status 0 with "could not send the
+	/// request", "connection closed before a response", "response headers are
+	/// too large", "invalid HTTP response", "unsupported transfer encoding",
+	/// "response body is too large", "request timed out" or another reason
+	/// from `more`
 	class HTTPExchangeResult run(IHTTPByteStream stream, string method, HTTPClientAddress address, Vector<string> headers, string body, int maxResponseBytes, long long deadline) {
 		if (!stream.send(HTTPExchange.request(method, address, headers, body), deadline)) { return HTTPExchangeResult.failed("could not send the request"); }
 		int headerLimit = 262144;

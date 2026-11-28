@@ -1,4 +1,11 @@
-/* HTTP/1.1 server lifecycle, request parsing, and response emission. */
+//! A small HTTP/1.1 server: listening, reading one bounded request per
+//! connection, and writing one response.
+//!
+//! The server does not loop or spawn on its own. The caller accepts a
+//! connection, reads its request, responds and closes it, so a program
+//! decides how many connections it serves at once. Every response closes
+//! its connection (`Connection: close`); there is no keep-alive, pipelining
+//! or TLS.
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
@@ -9,15 +16,63 @@ import Library.Net.HTTP.HTTPResponseHeaders;
 import Library.Net.HTTP.HTTPSocket;
 import Library.Net.HTTP.HTTPStatus;
 
+/// An HTTP/1.1 listener with request limits, configured through its fields
+/// before `start`.
+///
+/// Connections are raw socket handles of `Library.Net.Sockets`
+/// (`SocketPrimitives`): `acceptConn` returns one, and the caller passes it
+/// to `readRequest` and `respond` and then to `closeConn`. One thread
+/// should drive a connection; the limits are read on every call.
+///
+/// @example Serving one request on a port the system chose
+///     import Library.Core.Bytes;
+///     import Library.Net.HTTP.HTTPRequest;
+///     import Library.Net.HTTP.HTTPResponse;
+///     import Library.Net.HTTP.HTTPServer;
+///     import Library.Net.Sockets.IPv4Address;
+///     import Library.Net.Sockets.TCPStream;
+///
+///     HTTPServer server = HTTPServer(0);
+///     server.timeoutSecs = 5;
+///     if (!server.start()) { return 1; }
+///     TCPStream client = TCPStream.connect(IPv4Address.loopback(), server.boundPort(), 2000);
+///     if (!client.writeBytes(Bytes.fromString("GET /greet?name=btrc HTTP/1.1\r\nHost: localhost\r\n\r\n"), 2000)) { return 1; }
+///
+///     int connection = server.acceptConn();
+///     if (connection < 0) { return 1; }
+///     HTTPRequest request = server.readRequest(connection);
+///     string name = request.queryParams().getOrDefault("name", "nobody");
+///     HTTPResponse response = request.valid ? HTTPResponse.text(f"hello {name}") : HTTPResponse.error(400, request.error);
+///     bool sent = server.respond(connection, response.addHeader("X-Example: 1"));
+///     server.closeConn(connection);
+///     server.stop();
+///
+///     Bytes reply = Bytes();
+///     while (client.readInto(reply, 4096, 2000) > 0) {}
+///     string text = reply.toString();
+///     if (!sent || !text.startsWith("HTTP/1.1 200 OK\r\n") || !text.contains("\r\nX-Example: 1\r\n") || !text.endsWith("\r\n\r\nhello btrc")) { return 1; }
 class HTTPServer {
 	private int fd;
+	/// The port to listen on; 0 lets the system choose, which `boundPort`
+	/// then reports.
 	public int port;
-	public bool bindAny;   /* bind 0.0.0.0 instead of 127.0.0.1 */
+	/// Whether to listen on every interface (0.0.0.0) instead of only
+	/// 127.0.0.1; false by default.
+	public bool bindAny;
+	/// How long `acceptConn` waits for a connection, and how long reading a
+	/// request or writing a response may take, in seconds; 15 by default.
+	/// Values below 1 count as 1, and values above 86400 as 86400.
 	public int timeoutSecs;
+	/// The largest request head, the blank line included, in bytes; 64 KiB by
+	/// default. It also bounds a chunked body's trailers.
 	public int maxHeaderBytes;
+	/// The largest request body in bytes; 8 MiB by default.
 	public int maxBodyBytes;
+	/// The largest whole request in bytes; 16 MiB by default. It must be at
+	/// least `maxHeaderBytes`.
 	public int maxRequestBytes;
 
+	/// A server for `port` with the default limits, not yet listening.
 	public HTTPServer(int port) {
 		self.port = port;
 		self.fd = -1;
@@ -28,22 +83,52 @@ class HTTPServer {
 		self.maxRequestBytes = 16777216;
 	}
 
+	/// Whether `start` succeeded and `stop` has not been called.
+	///
+	/// @returns true while listening
 	public bool isListening() { return self.fd >= 0; }
 
+	/// The port the server listens on.
+	///
+	/// @returns the port, which is the system's choice for port 0; -1 when not
+	/// listening
 	public int boundPort() { return HTTPSocket.localPort(self.fd); }
 
+	/// The listening socket's raw handle, still owned by the server.
+	///
+	/// @returns the handle, or -1 when not listening
 	public int handle() { return self.fd; }
 
+	/// Starts listening on `port`, with a backlog of 64 connections.
+	///
+	/// @returns false when already listening or when the socket cannot be
+	/// opened or bound, such as for a port in use
+	/// @platform windows partial With `bindAny`, it prints to standard error
+	/// that other machines reach the server only after Windows Firewall
+	/// allows it. Keep the loopback default, or add an inbound firewall rule
+	/// when installing.
 	public bool start() {
 		if (self.fd >= 0) { return false; }
 		self.fd = HTTPSocket.openListener(self.port, self.bindAny);
 		return self.fd >= 0;
 	}
 
+	/// Waits up to `timeoutSecs` for the next connection.
+	///
+	/// @returns the connection's raw handle, which the caller closes with
+	/// `closeConn`; -1 when none arrived in time, accepting failed, or the
+	/// server is not listening
 	public int acceptConn() { return HTTPSocket.acceptConnection(self.fd, self.timeoutSecs); }
 
+	/// Shuts a connection down and closes it.
+	///
+	/// @param c a handle from `acceptConn`
 	public void closeConn(int c) { HTTPSocket.closeConnection(c); }
 
+	/// Stops listening.
+	///
+	/// Accepted connections stay open. Calling it again does nothing, and
+	/// `start` may listen again.
 	public void stop() {
 		if (self.fd >= 0) {
 			HTTPSocket.closeConnection(self.fd);
@@ -53,10 +138,25 @@ class HTTPServer {
 
 	public void __del__() { self.stop(); }
 
+	/// Reads the bytes of exactly one request from a connection, within
+	/// `timeoutSecs` and the size limits.
+	///
+	/// @param c a handle from `acceptConn`
+	/// @returns the request's head and body; empty when the time ran out, the
+	/// peer closed early, a limit was exceeded or the framing was invalid
+	/// (see `HTTPSocket.readRequest`)
 	public Bytes readRequestRawBytes(int c) { return HTTPSocket.readRequest(c, self.maxHeaderBytes, self.maxBodyBytes, self.maxRequestBytes, self.timeoutSecs); }
 
+	/// Reads and parses one request from a connection.
+	///
+	/// @param c a handle from `acceptConn`
+	/// @returns the request; invalid with "request is incomplete" when nothing
+	/// usable was read, or with the reason `parseBytes` gives
 	public HTTPRequest readRequest(int c) { return self.parseBytes(self.readRequestRawBytes(c)); }
 
+	/// An invalid request that carries an error.
+	///
+	/// @returns a new request with `valid` false and `error` set to `message`
 	class HTTPRequest invalidRequest(string message) {
 		HTTPRequest request = HTTPRequest();
 		request.error = message;
@@ -111,7 +211,26 @@ class HTTPServer {
 		return true;
 	}
 
-	/* Parse exactly one framed request. Bytes after that request are ignored. */
+	/// Parses exactly one framed request; bytes after it are ignored.
+	///
+	/// The request line must be a token method, a target without spaces or
+	/// control characters, and `HTTP/1.1` or `HTTP/1.0`, separated by single
+	/// spaces. Every field must be a valid `Name: value` line, and an
+	/// HTTP/1.1 request needs exactly one non-empty `Host`. The body is framed
+	/// by `Content-Length` or chunked encoding (not both, and not chunked in
+	/// HTTP/1.0); without either there is none.
+	///
+	/// @param raw the request's bytes, as `readRequestRawBytes` returns them
+	/// @returns the request; when it is invalid, `error` is one of "request is
+	/// incomplete", "server request limits are invalid", "request exceeds
+	/// configured limit", "request headers are incomplete", "request headers
+	/// are malformed or too large", "invalid Content-Length", "unsupported
+	/// Transfer-Encoding", "Content-Length and Transfer-Encoding cannot be
+	/// combined", "request body exceeds configured limit", "missing request
+	/// line", "malformed request line", "malformed header line", "empty Host
+	/// header", "HTTP/1.1 requires exactly one Host header", "HTTP/1.0 does not
+	/// support Transfer-Encoding", "chunked request is incomplete", "chunked
+	/// request is malformed or too large" or "request body is incomplete"
 	public HTTPRequest parseBytes(Bytes? raw) {
 		if (raw == null || raw.length == 0) {
 			return HTTPServer.invalidRequest("request is incomplete");
@@ -176,13 +295,37 @@ class HTTPServer {
 		return request;
 	}
 
+	/// Parses one request given as text.
+	///
+	/// @param raw the request; text cannot hold NUL bytes, so binary bodies
+	/// need `parseBytes`
+	/// @returns the same as `parseBytes`, or an invalid request with "request
+	/// is null"
 	public HTTPRequest parse(string? raw) {
 		if (raw == null) { return HTTPServer.invalidRequest("request is null"); }
 		return self.parseBytes(Bytes.fromString(raw));
 	}
 
-	/* Emit one final response and half-close the connection. False when the
-	 * descriptor is invalid or any byte missed the send deadline. */
+	/// Writes one final response and finishes sending on the connection.
+	///
+	/// The head is the status line with `HTTPStatus.reason`'s phrase, then
+	/// `Content-Type`, `Content-Length`, `Cache-Control: no-store` and
+	/// `Connection: close`, then the response's extra fields that are valid,
+	/// not `HTTPResponseHeaders.reserved`, and fit in a 64 KiB head; others
+	/// are dropped without notice. A status outside 200 to 599 is sent as
+	/// 500, and a null response as 500 "Internal Server Error". 204, 205 and
+	/// 304 responses are sent without a body and with `Content-Length: 0`. A
+	/// content type that is empty, longer than 1024 bytes or invalid is sent
+	/// as `application/octet-stream`. The server does not know the request's
+	/// method: answer HEAD with an empty body.
+	///
+	/// Every byte must be sent within `timeoutSecs`. The connection is then
+	/// shut down for sending but stays open; close it with `closeConn`.
+	///
+	/// @param c a handle from `acceptConn`
+	/// @param resp the response; null sends a 500
+	/// @returns false for a negative handle or when any byte missed the
+	/// deadline or failed to send
 	public bool respond(int c, HTTPResponse? resp) {
 		if (c < 0) { return false; }
 		HTTPResponse response = resp != null ? resp : HTTPResponse.error(500, "Internal Server Error");

@@ -1,0 +1,15 @@
+//! A TLS 1.3 and 1.2 client written in btrc over `Library.Crypto`, with its
+//! own X.509 verification, and the TLS 1.3 key schedule and record layer it
+//! is built on.
+//!
+//! `TLSClientStream` runs a client session over any connected
+//! `ITLSByteStream`: a socket, or a SOCKS or HTTP `CONNECT` tunnel through
+//! one. It links no TLS library. `Library.Net.HTTP` uses it as its Linux
+//! HTTPS transport. Certificate, host name and handshake-signature checks
+//! cannot be turned off. The client reads its trust anchors from the Linux
+//! certificate files, so it builds only for Linux; the other systems'
+//! HTTPS transports in `Library.Net.HTTP` use the system's own TLS.
+//!
+//! `TLS13Keys` and `TLS13Records` are pure computation, so they build and
+//! behave the same on every target. The package does not depend on
+//! `Library.Net.HTTP`.

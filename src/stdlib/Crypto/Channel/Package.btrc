@@ -1,0 +1,8 @@
+//! An encrypted, mutually authenticated message channel over TCP between two
+//! Ed25519 identities.
+//!
+//! `SecureChannel` runs a handshake over a connected `TCPStream`, then carries
+//! messages of up to 16 KiB, each sealed with XChaCha20-Poly1305. It proves
+//! who the peer is and gives both sides a pairing code to compare; deciding
+//! whether to trust that peer is left to the program, for example with the
+//! Keys package's `TrustedKeys`.

@@ -1,9 +1,47 @@
-/* btrc standard library — Iterable<T> interface
- * Any class that implements iterLen() and iterGet() supports for-in loops.
- * Map<K,V> also provides iterValueAt() for two-variable iteration.
- */
+//! `Iterable<T>`, the protocol that lets a class be the subject of a `for`
+//! loop.
+//!
+//! A class with `int iterLen()` and `T iterGet(int)` can be written as
+//! `for item in object`. One that also has `V iterValueAt(int)` supports the
+//! two-variable form, `for key, value in object`, the way `Map` does. The
+//! loop looks for the methods, so declaring `implements Iterable` is
+//! optional; when a generic class declares it, the compiler checks the
+//! method signatures. `implements` takes no type arguments, so a class that
+//! is not generic provides the methods without naming the interface.
+//!
+//! @example
+//!     import Library.Core.Collections.Iterable;
+//!     import Library.Core.Collections.Vector;
+//!
+//!     class Backwards<T> implements Iterable {
+//!         private Vector<T> items;
+//!         public Backwards(Vector<T> items) { self.items = items; }
+//!         public int iterLen() { return self.items.length; }
+//!         public T iterGet(int i) { return self.items.get(self.items.length - 1 - i); }
+//!     }
+//!
+//!     int main() {
+//!         Vector<string> seen = [];
+//!         Vector<string> words = ["a", "b", "c"];
+//!         for word in Backwards(words) { seen.push(word); }
+//!         return seen.join("") == "cba" ? 0 : 1;
+//!     }
 
+/// A sequence that a `for` loop can walk by index.
+///
+/// The loop calls `iterLen()` once, then `iterGet(i)` for each `i` from 0 up
+/// to, not including, that length.
+///
+/// @see Vector
 interface Iterable<T> {
+	/// How many items the loop visits.
+	///
+	/// @returns the item count, 0 or more
 	int iterLen();
+
+	/// The item at a position of the walk.
+	///
+	/// @param i a position in `0..iterLen()-1`
+	/// @returns the item at `i`
 	T iterGet(int i);
 }

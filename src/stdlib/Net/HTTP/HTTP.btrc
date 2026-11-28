@@ -1,10 +1,10 @@
-/* btrc standard library — HTTP
- *
- * HTTP/1.1 is separated by responsibility:
- *   framing (wire boundaries), socket I/O, URL and status codecs, request
- *   and response values, server, and client.
- * Importing Library.Net.HTTP selects the whole group.
- */
+//! The HTTP/1.1 server, client and helpers, imported as one group.
+//!
+//! `import Library.Net.HTTP;` brings in `HTTPClient`, `HTTPFraming`,
+//! `HTTPRequest`, `HTTPResponse`, `HTTPResponseHeaders`, `HTTPServer`,
+//! `HTTPSocket`, `HTTPStatus` and `HTTPUrl`, each separated by
+//! responsibility: wire framing, socket I/O, URL and status codecs, request
+//! and response values, the server and the client.
 import Library.Net.HTTP.HTTPClient;
 import Library.Net.HTTP.HTTPFraming;
 import Library.Net.HTTP.HTTPRequest;

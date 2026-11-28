@@ -1,29 +1,69 @@
-/* btrc standard library — List<T>
- * Singly-linked ownership chain. List owns head/tail; each node owns next.
- * Managed stores provide the retain/release operations, so node removal never
- * leaves an ARC field pointing at manually freed storage.
- */
+//! `List<T>`, a singly linked list with O(1) insertion at both ends and
+//! removal at the front.
+//!
+//! The list owns its first node and each node owns the next, so dropping a
+//! node releases the rest of the chain behind it unless something else
+//! refers to it. Reaching an index walks the chain from the front, so `get`,
+//! `set`, `insert`, `remove` and `popBack` are O(n). A `for` loop over a list
+//! follows the links directly and costs O(n) in all.
+//!
+//! @example
+//!     import Library.Core.Collections.List;
+//!
+//!     List<string> queue = List();
+//!     queue.pushBack("b");
+//!     queue.pushBack("c");
+//!     queue.pushFront("a");
+//!     if (queue.length != 3 || queue.front() != "a" || queue.back() != "c") { return 1; }
+//!     if (queue.popFront() != "a" || queue.get(1) != "c") { return 1; }
+//!     string joined = "";
+//!     for item in queue { joined = joined + item; }
+//!     if (joined != "bc") { return 1; }
 
 import Library.Core.Collections.Iterable;
 import Library.Core.Collections.Vector;
 
+/// One link of a `List`: a value and the node after it.
+///
+/// `List.headNode` hands out the first node for a manual walk. Changing
+/// `next` by hand bypasses the list's length and tail, so treat the chain
+/// as read-only unless the list is no longer used.
 class ListNode<T> {
+	/// The element this node holds.
 	public T value;
+	/// The following node, or null for the last node.
 	public ListNode<T>? next;
 
+	/// Creates an unlinked node holding `val`.
+	///
+	/// @param val the element
 	public ListNode(T val) {
 		self.value = val;
 		self.next = null;
 	}
 
+	/// The node's value, read through a call.
+	///
+	/// `popFront` and `popBack` use it to hand the value out before they drop
+	/// the node.
+	///
+	/// @returns `value`
 	public T copiedValue() { return self.value; }
 }
 
+/// A singly linked sequence of `T` that tracks its first and last node.
+///
+/// A list is an object: assigning it shares the same chain. It holds a
+/// reference to every element it stores. A list does no locking: guard one
+/// that several threads use.
+///
+/// @see Vector
 class List<T> implements Iterable {
 	private ListNode<T>? head;
 	private ListNode<T>? tail;
 	private int len;
 
+	/// Creates an empty list.
 	public List() {
 		self.head = null;
 		self.tail = null;
@@ -51,6 +91,11 @@ class List<T> implements Iterable {
 		}
 	}
 
+	/// Appends an element at the end, in O(1).
+	///
+	/// @param val the element; the list keeps a reference to it
+	/// @throws "List length overflow" when the list already holds 2147483647
+	/// elements
 	public void pushBack(T val) {
 		self.ensureCanGrow();
 		ListNode<T> node = ListNode(val);
@@ -65,6 +110,11 @@ class List<T> implements Iterable {
 		self.len++;
 	}
 
+	/// Inserts an element at the front, in O(1).
+	///
+	/// @param val the element; the list keeps a reference to it
+	/// @throws "List length overflow" when the list already holds 2147483647
+	/// elements
 	public void pushFront(T val) {
 		self.ensureCanGrow();
 		ListNode<T> node = ListNode(val);
@@ -76,8 +126,20 @@ class List<T> implements Iterable {
 		self.len++;
 	}
 
+	/// Appends an element at the end; the same as `pushBack`.
+	///
+	/// @param val the element
+	/// @throws "List length overflow" when the list already holds 2147483647
+	/// elements
 	public void push(T val) { self.pushBack(val); }
 
+	/// Removes the last element and returns it.
+	///
+	/// A singly linked list has no back links, so this walks the whole chain:
+	/// O(n). Use a `Vector` for a stack.
+	///
+	/// @returns the element that was last
+	/// @throws "List popBack from empty list" when the list is empty
 	public T popBack() {
 		ListNode<T>? head = self.head;
 		if (head == null) {
@@ -103,6 +165,10 @@ class List<T> implements Iterable {
 		return val;
 	}
 
+	/// Removes the first element and returns it, in O(1).
+	///
+	/// @returns the element that was first
+	/// @throws "List popFront from empty list" when the list is empty
 	public T popFront() {
 		ListNode<T>? head = self.head;
 		if (head == null) {
@@ -117,8 +183,16 @@ class List<T> implements Iterable {
 		return val;
 	}
 
+	/// Removes the last element and returns it; the same as `popBack`, O(n).
+	///
+	/// @returns the element that was last
+	/// @throws "List popBack from empty list" when the list is empty
 	public T pop() { return self.popBack(); }
 
+	/// The first element, without removing it.
+	///
+	/// @returns the element at the front
+	/// @throws "List.front() on empty list" when the list is empty
 	public T front() {
 		ListNode<T>? head = self.head;
 		if (head == null) {
@@ -127,6 +201,10 @@ class List<T> implements Iterable {
 		return head.value;
 	}
 
+	/// The last element, without removing it, in O(1).
+	///
+	/// @returns the element at the back
+	/// @throws "List.back() on empty list" when the list is empty
 	public T back() {
 		ListNode<T>? tail = self.tail;
 		if (tail == null) {
@@ -135,6 +213,14 @@ class List<T> implements Iterable {
 		return tail.value;
 	}
 
+	/// The element at an index, found by walking from the front: O(idx).
+	///
+	/// `items[i]` calls this method.
+	///
+	/// @param idx a zero-based index
+	/// @returns the element at `idx`
+	/// @throws "List index out of bounds: idx (length=n)" when `idx` is not in
+	/// `0..length-1`
 	public T get(int idx) {
 		if (idx < 0 || idx >= self.len) {
 			throw f"List index out of bounds: {idx} (length={self.len})";
@@ -142,6 +228,13 @@ class List<T> implements Iterable {
 		return self.nodeAt(idx).value;
 	}
 
+	/// Replaces the element at an index, found by walking from the front:
+	/// O(idx).
+	///
+	/// @param idx a zero-based index
+	/// @param val the new element
+	/// @throws "List index out of bounds: idx (length=n)" when `idx` is not in
+	/// `0..length-1`
 	public void set(int idx, T val) {
 		if (idx < 0 || idx >= self.len) {
 			throw f"List index out of bounds: {idx} (length={self.len})";
@@ -150,10 +243,22 @@ class List<T> implements Iterable {
 		cur.value = val;
 	}
 
+	/// Whether the list has no elements.
+	///
+	/// @returns true when `length` is 0
 	public bool isEmpty() { return self.len == 0; }
 
+	/// The first node of the chain, for walking it by hand.
+	///
+	/// @returns the first node, or null for an empty list
 	public ListNode<T>? headNode() { return self.head; }
 
+	/// Whether any element equals `val`, by a linear walk.
+	///
+	/// Strings compare by content, numbers by value and objects by identity.
+	///
+	/// @param val the value to look for
+	/// @returns true when an element equals `val`
 	public bool contains(T val) {
 		ListNode<T>? cur = self.head;
 		while (cur != null) {
@@ -163,6 +268,10 @@ class List<T> implements Iterable {
 		return false;
 	}
 
+	/// The index of the first element equal to `val`, by a linear walk.
+	///
+	/// @param val the value to look for
+	/// @returns the lowest matching index, or -1 when none matches
 	public int indexOf(T val) {
 		ListNode<T>? cur = self.head;
 		int i = 0;
@@ -174,6 +283,15 @@ class List<T> implements Iterable {
 		return -1;
 	}
 
+	/// Inserts an element before index `idx`.
+	///
+	/// Inserting at 0 or at `length` is O(1); anywhere else walks to the node
+	/// before `idx`.
+	///
+	/// @param idx where the element goes; `length` appends
+	/// @param val the element; the list keeps a reference to it
+	/// @throws "List insert index out of bounds: idx (length=n)" when `idx` is
+	/// not in `0..length`, or "List length overflow" when the list is full
 	public void insert(int idx, T val) {
 		if (idx < 0 || idx > self.len) {
 			throw f"List insert index out of bounds: {idx} (length={self.len})";
@@ -188,6 +306,13 @@ class List<T> implements Iterable {
 		self.len++;
 	}
 
+	/// Removes the element at an index.
+	///
+	/// Removing index 0 is O(1); any other index walks to the node before it.
+	///
+	/// @param idx a zero-based index
+	/// @throws "List remove index out of bounds: idx (length=n)" when `idx` is
+	/// not in `0..length-1`
 	public void remove(int idx) {
 		if (idx < 0 || idx >= self.len) {
 			throw f"List remove index out of bounds: {idx} (length={self.len})";
@@ -214,6 +339,10 @@ class List<T> implements Iterable {
 		self.len--;
 	}
 
+	/// Reverses the order of the elements, in O(n).
+	///
+	/// The list gets a new chain of nodes, so a node from an earlier
+	/// `headNode` call no longer belongs to it.
 	public void reverse() {
 		List<T> reversed = List();
 		ListNode<T>? cur = self.head;
@@ -230,6 +359,10 @@ class List<T> implements Iterable {
 		reversed.len = 0;
 	}
 
+	/// Removes every element.
+	///
+	/// The nodes are released one at a time from the front, so clearing a
+	/// long list does not recurse.
 	public void clear() {
 		/* The field store retains next before releasing the old head. The old
          * node destructor then drops its next edge, leaving exactly the new
@@ -241,8 +374,12 @@ class List<T> implements Iterable {
 		self.len = 0;
 	}
 
+	/// Removes every element; the same as `clear`.
 	public void free() { self.clear(); }
 
+	/// A new vector with the elements in list order.
+	///
+	/// @returns the elements, front first
 	public Vector<T> toVector() {
 		Vector<T> result = [];
 		ListNode<T>? cur = self.head;
@@ -255,7 +392,18 @@ class List<T> implements Iterable {
 
 	/* Iterable<T> protocol — O(n) per iterGet call, O(n^2) total. */
 
+	/// The number of elements.
+	///
+	/// @returns the length
 	public int iterLen() { return self.len; }
 
+	/// The element at index `n`, found by walking from the front: O(n).
+	///
+	/// A `for` loop over a `List` follows the links instead of calling this
+	/// method, so it stays O(length) in all.
+	///
+	/// @param n an index in `0..length-1`
+	/// @returns the element at `n`
+	/// @throws "List node n missing (length=len)" when `n` is `length` or more
 	public T iterGet(int n) { return self.nodeAt(n).value; }
 }

@@ -1,10 +1,54 @@
+//! One-shot SHA-256 through the platform's own implementation where the
+//! package has one.
+//!
+//! On macOS and iOS, `NativeSHA256` calls CommonCrypto's `CC_SHA256`. On Linux
+//! and Windows it runs the portable btrc `SHA256`. Both give the same digest
+//! for the same input. Import this module only when you want the platform's
+//! code; `SHA256` is the same everywhere and also hashes incrementally.
+//!
+//! @platform android unsupported No provider selects Android: the package's
+//! manifest lists the portable fallback for Linux and Windows only. Use
+//! `SHA256.digest` and `SHA256.digestBytes`, which give the same digests on
+//! every platform.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Crypto.Hash.NativeSHA256;
+//!     import Library.Crypto.Hash.SHA256;
+//!
+//!     NativeSHA256 native = NativeSHA256();
+//!     string expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+//!     if (native.digest("abc") != expected) { return 1; }
+//!     if (native.digestBytes(Bytes.fromString("abc")) != SHA256.digest("abc")) { return 1; }
+
 import Library.Core.Bytes;
 import Library.Crypto.Hash.SHA256;
 
-/* Explicit target-selected acceleration. Importing ordinary SHA256 retains
- * its SDK-independent portable implementation and incremental API. */
+/// A one-shot SHA-256 digest that uses the platform's implementation.
+///
+/// It holds no state, so one instance can hash any number of messages.
+///
+/// @see SHA256
 class NativeSHA256 implements ISHA256Digest {
+	/// The SHA-256 of a string's bytes.
+	///
+	/// @param text the message, borrowed for the call; null hashes as the
+	/// empty message
+	/// @returns the digest as 64 lowercase hexadecimal digits
+	/// @throws "native SHA256 failed" when CommonCrypto reports a failure, on
+	/// macOS and iOS only
 	public string digest(string text) { return NativeSHA256Provider.digest(text); }
 
+	/// The SHA-256 of a byte buffer.
+	///
+	/// On macOS and iOS, up to 4,096 bytes are hashed in one CommonCrypto
+	/// call and longer input is streamed in 4,096-byte chunks.
+	///
+	/// @param bytes the message, borrowed for the call; null hashes as the
+	/// empty message
+	/// @returns the digest as 64 lowercase hexadecimal digits
+	/// @throws "native SHA256 failed" or "native SHA256 allocation failed"
+	/// when CommonCrypto fails or its state cannot be allocated, on macOS and
+	/// iOS only
 	public string digestBytes(Bytes bytes) { return NativeSHA256Provider.digestBytes(bytes); }
 }

@@ -1,36 +1,47 @@
-/* btrc standard library — Regular expressions (POSIX)
- *
- * A thin, idiomatic wrapper over the C library's POSIX regex engine
- * (regcomp/regexec/regfree). All patterns use POSIX Extended Regular
- * Expression syntax (REG_EXTENDED), i.e. `+`, `?`, `|`, `()`, `[...]`,
- * `{m,n}` work without backslash-escaping.
- *
- * Inspiration: Python's `re` module.
- *
- * MATCH SEMANTICS:
- *   - `matches(p, t)` is a SEARCH (like Python re.search): it returns true
- *     if the pattern occurs ANYWHERE in the text. It is NOT anchored.
- *   - `fullMatch(p, t)` is anchored start-to-end: the pattern must match
- *     the WHOLE string.
- *   - `find`/`findAll`/`replaceAll` walk NON-OVERLAPPING matches.
- *
- * ERROR HANDLING:
- *   The class methods throw for an invalid pattern, naming it and the
- *   engine's reason: `Invalid regular expression '[': brackets ([ ]) not
- *   balanced`. `Regex.isValid(p)` and `Regex.compileError(p)` check a pattern
- *   from outside the program first. A null pattern or text is not an error:
- *   the call returns false / -1 / "" / [] (or the text, for replacements).
- *   `CompiledRegex` reports an invalid pattern through `isValid()` instead,
- *   and its matches then fail.
- *
- * REPLACEMENT TEXT:
- *   `replace`/`replaceAll` insert the replacement LITERALLY. Backreferences
- *   like \1 are NOT expanded — they are emitted verbatim.
- *
- * LIFETIME:
- *   `CompiledRegex` caches the compiled program in an opaque unique native
- *   handle freed automatically when the object is released.
- */
+//! Regular expressions with POSIX Extended syntax, on top of the C library's
+//! `regcomp` and `regexec`.
+//!
+//! Patterns use POSIX Extended Regular Expression syntax (`REG_EXTENDED`):
+//! `.`, `*`, `+`, `?`, `|`, `(...)`, `[...]`, `[^...]`, `{m,n}`, `^` and `$`
+//! work without backslashes, and bracket classes such as `[[:digit:]]` are
+//! available. Perl shorthands such as `\d` and `\w`, lazy quantifiers and
+//! lookaround are not POSIX, and C libraries differ in which of them they
+//! accept. Every engine reports the leftmost, longest match. Matching is
+//! case-sensitive and works on bytes in the C locale. On Windows, where
+//! MinGW-w64 has no regex engine, btrc supplies its own POSIX engine.
+//!
+//! `Regex` compiles the pattern on every call. Use `CompiledRegex` to match
+//! one pattern many times.
+//!
+//! Match rules:
+//!
+//! - `matches` and `find` search: the pattern may match anywhere in the
+//!   text, as with Python's `re.search`.
+//! - `fullMatch` is anchored: the match must cover the whole text.
+//! - `findAll`, `replace` and `replaceAll` walk non-overlapping matches from
+//!   left to right. After an empty match the walk moves on one byte.
+//! - `Regex`'s members throw for a pattern that does not compile, naming the
+//!   pattern and the engine's reason. `isValid` and `compileError` check a
+//!   pattern without throwing. A null pattern or text is not an error: the
+//!   call returns its empty result.
+//! - `CompiledRegex` does not throw: an invalid pattern makes `isValid`
+//!   false, and every match then fails.
+//! - Replacement text is inserted literally: `\1` and `&` are not expanded.
+//!
+//! @example
+//!     import Library.Core.Text.Regex;
+//!
+//!     string text = "id=17, id=4";
+//!     if (!Regex.matches("id=[0-9]+", text)) { return 1; }
+//!     if (Regex.fullMatch("id=[0-9]+", text)) { return 1; }
+//!     if (Regex.find("[0-9]+", text) != 3 || Regex.first("[0-9]+", text) != "17") { return 1; }
+//!     var numbers = Regex.findAll("[0-9]+", text);
+//!     if (numbers.length != 2 || numbers.get(1) != "4") { return 1; }
+//!     if (Regex.replaceAll("[0-9]+", text, "N") != "id=N, id=N") { return 1; }
+//!     if (Regex.isValid("[")) { return 1; }
+//!     bool rejected = false;
+//!     try { Regex.matches("[", text); } catch (string error) { rejected = error.startsWith("Invalid regular expression '['"); }
+//!     if (!rejected) { return 1; }
 
 import Library.Core.Collections.Vector;
 import Library.Core.Text.StringBuilder;
@@ -38,11 +49,28 @@ import Library.Core.Text.Strings;
 
 #include <regex.h>
 
+/// One-call regular expression searches and replacements.
+///
+/// Every member is static and compiles `pattern` afresh, then frees it before
+/// returning. Offsets are byte offsets.
+///
+/// @see CompiledRegex
 class Regex {
-	/* True when `pattern` is a valid POSIX extended regular expression. */
+	/// Whether `pattern` is a valid POSIX extended regular expression.
+	///
+	/// @param pattern the expression to check
+	/// @returns false for a null pattern or one that does not compile
+	/// @see compileError
 	class bool isValid(string pattern) { return Regex.compileError(pattern) == null; }
 
-	/* The engine's reason `pattern` does not compile, or null when it does. */
+	/// The engine's reason that `pattern` does not compile.
+	///
+	/// The text comes from the C library's `regerror`, so its wording differs
+	/// between C libraries.
+	///
+	/// @param pattern the expression to check
+	/// @returns null when the pattern compiles; "the pattern is null" for a
+	/// null pattern
 	class string? compileError(string pattern) {
 		if (pattern == null) { return "the pattern is null"; }
 		regex_t re;
@@ -56,13 +84,22 @@ class Regex {
 		return Strings.copy(reason);
 	}
 
-	/* The message the class methods throw for a pattern that does not compile. */
+	/// The message the other members throw for a pattern that does not
+	/// compile: `Invalid regular expression '<pattern>': <reason>`.
+	///
+	/// @param pattern the expression that failed
+	/// @returns the message, with the reason `compileError` gives
 	class string invalidPattern(string pattern) {
 		string reason = Regex.compileError(pattern) ?? "it does not compile";
 		return f"Invalid regular expression '{pattern}': {reason}";
 	}
 
-	/* Search: true if `pattern` occurs anywhere in `text` (like re.search). */
+	/// Whether `pattern` matches anywhere in `text`.
+	///
+	/// @param pattern a POSIX extended regular expression
+	/// @param text the text to search
+	/// @returns false when there is no match or when either argument is null
+	/// @throws when the pattern does not compile
 	class bool matches(string pattern, string text) {
 		if (pattern == null || text == null) { return false; }
 		regex_t re;
@@ -72,7 +109,16 @@ class Regex {
 		return res == 0;
 	}
 
-	/* Anchored: true only if `pattern` matches the WHOLE of `text`. */
+	/// Whether the leftmost match of `pattern` covers the whole of `text`.
+	///
+	/// The engine reports the leftmost, longest match, so `a|ab` fully
+	/// matches `ab`.
+	///
+	/// @param pattern a POSIX extended regular expression
+	/// @param text the text to test
+	/// @returns false when the match does not start at 0 and end at the text's
+	/// length, or when either argument is null
+	/// @throws when the pattern does not compile
 	class bool fullMatch(string pattern, string text) {
 		if (pattern == null || text == null) { return false; }
 		int textLength = Strings.checkedLength(text);
@@ -90,7 +136,13 @@ class Regex {
 		return ok;
 	}
 
-	/* Index of the first match, or -1 if none. */
+	/// The byte offset where the first match of `pattern` in `text` begins.
+	///
+	/// @param pattern a POSIX extended regular expression
+	/// @param text the text to search
+	/// @returns the offset, or -1 when there is no match or when either
+	/// argument is null
+	/// @throws when the pattern does not compile
 	class int find(string pattern, string text) {
 		if (pattern == null || text == null) { return -1; }
 		int textLength = Strings.checkedLength(text);
@@ -107,7 +159,16 @@ class Regex {
 		return idx;
 	}
 
-	/* The first matched substring, or "" if none. */
+	/// The text of the first match of `pattern` in `text`.
+	///
+	/// An empty match and no match both give "", so use `find` to tell them
+	/// apart.
+	///
+	/// @param pattern a POSIX extended regular expression
+	/// @param text the text to search
+	/// @returns the matched substring, or "" when there is no match or when
+	/// either argument is null
+	/// @throws when the pattern does not compile
 	class string first(string pattern, string text) {
 		if (pattern == null || text == null) { return ""; }
 		int textLength = Strings.checkedLength(text);
@@ -127,7 +188,17 @@ class Regex {
 		return out;
 	}
 
-	/* All non-overlapping matched substrings, left to right. */
+	/// Every non-overlapping match of `pattern` in `text`, left to right.
+	///
+	/// After an empty match the search resumes one byte later, so a pattern
+	/// that can match "" still terminates. When the search resumes inside the
+	/// text, `^` no longer matches there.
+	///
+	/// @param pattern a POSIX extended regular expression
+	/// @param text the text to search
+	/// @returns the matched substrings in order; empty when there is no
+	/// match or when either argument is null
+	/// @throws when the pattern does not compile
 	class Vector<string> findAll(string pattern, string text) {
 		Vector<string> result = [];
 		if (pattern == null || text == null) { return result; }
@@ -154,14 +225,45 @@ class Regex {
 		return result;
 	}
 
-	/* Replace the first match with `replacement` (literal text). */
+	/// Replaces the first match of `pattern` in `text` with literal text.
+	///
+	/// @param pattern a POSIX extended regular expression
+	/// @param text the text to search
+	/// @param replacement the text to insert, used as written; null deletes
+	/// the match
+	/// @returns a new string; a copy of `text` when there is no match or the
+	/// pattern is null; "" when `text` is null
+	/// @throws when the pattern does not compile
+	/// @see replaceAll
 	class string replace(string pattern, string text, string replacement) { return Regex.subst(pattern, text, replacement, false); }
 
-	/* Replace all non-overlapping matches with `replacement` (literal text). */
+	/// Replaces every non-overlapping match of `pattern` in `text` with
+	/// literal text.
+	///
+	/// An empty match inserts the replacement and keeps the byte after it, so
+	/// `replaceAll("x*", "ab", "-")` gives `-a-b-`.
+	///
+	/// @param pattern a POSIX extended regular expression
+	/// @param text the text to search
+	/// @param replacement the text to insert, used as written; null deletes
+	/// each match
+	/// @returns a new string; a copy of `text` when there is no match or the
+	/// pattern is null; "" when `text` is null
+	/// @throws when the pattern does not compile
+	/// @see replace
 	class string replaceAll(string pattern, string text, string replacement) { return Regex.subst(pattern, text, replacement, true); }
 
-	/* Shared substitution engine. Builds the result by copying the spans
-     * between matches and inserting `replacement` at each match. */
+	/// The substitution that `replace` and `replaceAll` share: copies the text
+	/// between matches and inserts `replacement` at each match.
+	///
+	/// @param pattern a POSIX extended regular expression
+	/// @param text the text to search
+	/// @param replacement the text to insert, used as written; null deletes
+	/// each match
+	/// @param all true to replace every match, false to replace only the first
+	/// @returns a new string; a copy of `text` when there is no match or the
+	/// pattern is null; "" when `text` is null
+	/// @throws when the pattern does not compile
 	class string subst(string pattern, string text, string replacement, bool all) {
 		if (text == null) { return ""; }
 		if (pattern == null) { return Strings.copy(text); }
@@ -210,27 +312,56 @@ class Regex {
 	}
 }
 
-/* A pre-compiled pattern for repeated matching. */
+/// A pattern compiled once and matched many times.
+///
+/// The compiled program is freed when the last reference to the object goes
+/// away. The match rules are the ones `Regex` documents.
+///
+/// @example
+///     import Library.Core.Text.Regex;
+///
+///     CompiledRegex version = CompiledRegex("^v[0-9]+\\.[0-9]+$");
+///     if (!version.isValid()) { return 1; }
+///     if (!version.test("v1.20") || version.test("v1.x")) { return 1; }
+///     if (!version.fullMatch("v3.4")) { return 1; }
+///     if (CompiledRegex("[").isValid()) { return 1; }
 class CompiledRegex {
 	private regex_t _re;
 	private bool _ok;
 
+	/// Compiles a POSIX extended regular expression.
+	///
+	/// A pattern that fails to compile does not throw, unlike `Regex`'s
+	/// members; check `isValid`.
+	///
+	/// @param pattern the expression; null gives an invalid object
 	public CompiledRegex(string pattern) {
 		self._ok = false;
 		if (pattern == null) { return; }
 		self._ok = (regcomp(&self._re, pattern, REG_EXTENDED) == 0);
 	}
 
-	/* False when the pattern failed to compile; every match then fails. */
+	/// Whether the pattern compiled.
+	///
+	/// @returns false for a null or malformed pattern, in which case every
+	/// match fails
 	public bool isValid() { return self._ok; }
 
-	/* Search: true if the compiled pattern occurs anywhere in `text`. */
+	/// Whether the pattern matches anywhere in `text`.
+	///
+	/// @param text the text to search
+	/// @returns false when there is no match, when the pattern is invalid, or
+	/// when `text` is null
 	public bool test(string text) {
 		if (!self._ok || text == null) { return false; }
 		return regexec(&self._re, text, 0, NULL, 0) == 0;
 	}
 
-	/* Anchored: true only if the compiled pattern matches the whole `text`. */
+	/// Whether the leftmost match covers the whole of `text`.
+	///
+	/// @param text the text to test
+	/// @returns false when the match does not start at 0 and end at the text's
+	/// length, when the pattern is invalid, or when `text` is null
 	public bool fullMatch(string text) {
 		if (!self._ok || text == null) { return false; }
 		int textLength = Strings.checkedLength(text);
@@ -239,7 +370,11 @@ class CompiledRegex {
 		return (int)m[0].rm_so == 0 && (int)m[0].rm_eo == textLength;
 	}
 
-	/* Index of the first match, or -1. */
+	/// The byte offset where the first match in `text` begins.
+	///
+	/// @param text the text to search
+	/// @returns the offset, or -1 when there is no match, when the pattern is
+	/// invalid, or when `text` is null
 	public int find(string text) {
 		if (!self._ok || text == null) { return -1; }
 		int textLength = Strings.checkedLength(text);

@@ -1,13 +1,64 @@
-/* A connected byte stream underneath a TLS client session. */
+//! The connected byte stream underneath a TLS client session.
+//!
+//! A transport implements `ITLSByteStream` so that `TLSClientStream` can run
+//! over it, and `TLSClientStream` implements it in turn, so a TLS session can
+//! carry another one (TLS to an HTTPS proxy, then TLS to the origin through
+//! it). Every call takes an absolute `MonotonicClock` deadline.
 import Library.Core.Bytes;
 
+/// A connected, ordered byte stream with deadlines.
+///
+/// @example Adapting a TCP stream
+///     import Library.Core.Bytes;
+///     import Library.Core.Time.Timer;
+///     import Library.Net.Sockets.TCPStream;
+///     import Library.Net.TLS.TLSStream;
+///
+///     class SocketTransport implements ITLSByteStream {
+///     	private TCPStream socket;
+///
+///     	public SocketTransport(TCPStream socket) { self.socket = socket; }
+///
+///     	public int receive(Bytes into, int maximum, long long deadline) {
+///     		long long left = MonotonicClock.remaining(deadline);
+///     		return self.socket.readInto(into, maximum, left > 0LL ? (int)left : 0);
+///     	}
+///
+///     	public bool send(Bytes data, long long deadline) {
+///     		long long left = MonotonicClock.remaining(deadline);
+///     		return self.socket.writeBytes(data, left > 0LL ? (int)left : 0);
+///     	}
+///
+///     	public void close() { self.socket.close(); }
+///     }
+///
+///     int main() {
+///     	TCPStreamPair pair = TCPStream.localPair();
+///     	ITLSByteStream near = SocketTransport(pair.first);
+///     	ITLSByteStream far = SocketTransport(pair.second);
+///     	long long deadline = MonotonicClock.deadlineAfter(2000LL);
+///     	if (!near.send(Bytes.fromString("hello"), deadline)) { return 1; }
+///     	near.close();
+///     	Bytes got = Bytes();
+///     	while (far.receive(got, 16, deadline) > 0) {}
+///     	far.close();
+///     	return got.toString() == "hello" ? 0 : 1;
+///     }
 interface ITLSByteStream {
-	/* Appends up to `maximum` bytes to `into` before the deadline: the count,
-	 * 0 at the end of the stream, -1 when the deadline passed, -2 on failure. */
+	/// Appends up to `maximum` bytes to `into`, waiting until the deadline for
+	/// the first of them.
+	///
+	/// @param deadline an absolute `MonotonicClock` deadline
+	/// @returns the byte count, 0 at the end of the stream, -1 when the
+	/// deadline passed, -2 on failure
 	int receive(Bytes into, int maximum, long long deadline);
 
-	/* Sends every byte before the deadline. */
+	/// Sends every byte of `data` before the deadline.
+	///
+	/// @param deadline an absolute `MonotonicClock` deadline
+	/// @returns false when any byte was not sent in time or the stream failed
 	bool send(Bytes data, long long deadline);
 
+	/// Closes the stream and whatever it runs over.
 	void close();
 }

@@ -1,14 +1,33 @@
-/* Poly1305 (RFC 8439): a one-time authenticator under a 32-byte key.
- *
- * The accumulator is five 26-bit limbs in 32-bit words, with 64-bit products,
- * after poly1305-donna. The final reduction selects with a mask, so the tag's
- * computation does not branch on the key or the message. `finish` clears the
- * state: a key authenticates one message. */
+//! Poly1305 (RFC 8439): a one-time authenticator under a 32-byte key.
+//!
+//! A key must authenticate only one message. `finish` clears the key and the
+//! accumulator, so an instance tags one message, and destroying an instance
+//! clears them too. The accumulator is five 26-bit limbs in 32-bit words with
+//! 64-bit products, after poly1305-donna, and the final reduction selects
+//! with a mask, so computing the tag does not branch on the key or the
+//! message. The module works on raw buffers; `ChaCha20Poly1305` and
+//! `SecretStream` derive a fresh key for each message they authenticate.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.Poly1305;
+//!
+//!     // RFC 8439 section 2.5.2.
+//!     Bytes? keyBytes = Bytes.fromHex("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b");
+//!     if (keyBytes == null) { return 1; }
+//!     Bytes text = Bytes.fromString("Cryptographic Forum Research Group");
+//!     unsigned char key[32];
+//!     unsigned char message[34];
+//!     unsigned char tag[16];
+//!     for (int index = 0; index < 32; index++) { key[index] = (unsigned char)keyBytes.get(index); }
+//!     for (int index = 0; index < 34; index++) { message[index] = (unsigned char)text.get(index); }
+//!     Poly1305.tag(tag, key, message, 34);
+//!     if (Bytes.fromRaw((char*)tag, 16).toHex() != "a8061dc1305136c6c22b8baf0c0127a9") { return 1; }
 
 import Library.Crypto.Primitives.ConstantTime;
 
-/* The key halves `r` and `pad`, the accumulator `h` and a partial block,
- * kept in one structure so `finish` can clear them. */
+/// The key halves `r` and `pad`, the accumulator `h` and a partial block of
+/// one Poly1305 computation, kept in one structure so `Poly1305.finish` can
+/// clear them.
 struct Poly1305Core {
 	unsigned int r[5];
 	unsigned int h[5];
@@ -16,11 +35,21 @@ struct Poly1305Core {
 	unsigned char pending[16];
 };
 
+/// An incremental Poly1305 authenticator on raw buffers.
+///
+/// One instance tags one message; using it after `finish` throws. An
+/// instance holds mutable state and no lock, so give each thread its own.
 class Poly1305 {
 	private struct Poly1305Core core;
 	private int pendingLength = 0;
 	private bool finished = false;
 
+	/// Starts an authenticator under a 32-byte one-time key.
+	///
+	/// The first 16 bytes, clamped, are `r` and the last 16 are `pad`. The
+	/// key is copied, so the caller may wipe its buffer at once.
+	///
+	/// @param key 32 bytes, never used for another message
 	public Poly1305(unsigned char* key) {
 		self.core.r[0] = Poly1305.load(key) & 0x3ffffffU;
 		self.core.r[1] = (Poly1305.load(key + 3) >> 2) & 0x3ffff03U;
@@ -31,6 +60,10 @@ class Poly1305 {
 		for (int index = 0; index < 4; index++) { self.core.pad[index] = Poly1305.load(key + 16 + 4 * index); }
 	}
 
+	/// Reads a 32-bit little-endian word.
+	///
+	/// @param bytes the 4 bytes to read
+	/// @returns the word
 	class unsigned int load(unsigned char* bytes) { return (unsigned int)bytes[0] | ((unsigned int)bytes[1] << 8) | ((unsigned int)bytes[2] << 16) | ((unsigned int)bytes[3] << 24); }
 
 	/* Absorb one 16-byte block; `highBit` is 2^128 for a full block and 0
@@ -83,6 +116,11 @@ class Poly1305 {
 		self.core.h[4] = (unsigned int)d4;
 	}
 
+	/// Adds `length` bytes to the message.
+	///
+	/// @param data borrowed for the call only
+	/// @param length how many bytes to add; zero or less adds nothing
+	/// @throws when the authenticator is finished
 	public void update(unsigned char* data, int length) {
 		if (self.finished) { throw "Poly1305 is finished"; }
 		int offset = 0;
@@ -107,7 +145,11 @@ class Poly1305 {
 		}
 	}
 
-	/* Write the 16-byte tag to `out` and clear the key and accumulator. */
+	/// Writes the 16-byte tag and clears the key, the accumulator and any
+	/// partial block.
+	///
+	/// @param out receives 16 bytes
+	/// @throws when the authenticator is already finished
 	public void finish(unsigned char* out) {
 		if (self.finished) { throw "Poly1305 is finished"; }
 		self.finished = true;
@@ -193,6 +235,9 @@ class Poly1305 {
 		self.pendingLength = 0;
 	}
 
+	/// Writes a 32-bit word as 4 little-endian bytes.
+	///
+	/// @param bytes receives 4 bytes
 	class void store(unsigned char* bytes, unsigned int word) {
 		bytes[0] = (unsigned char)(word & 0xffU);
 		bytes[1] = (unsigned char)((word >> 8) & 0xffU);
@@ -200,7 +245,11 @@ class Poly1305 {
 		bytes[3] = (unsigned char)((word >> 24) & 0xffU);
 	}
 
-	/* The tag of one buffer. */
+	/// Writes the 16-byte tag of one buffer.
+	///
+	/// @param out receives 16 bytes
+	/// @param key the 32-byte one-time key
+	/// @param data the message, `length` bytes
 	class void tag(unsigned char* out, unsigned char* key, unsigned char* data, int length) {
 		Poly1305 mac = Poly1305(key);
 		mac.update(data, length);

@@ -1,15 +1,49 @@
-/* btrc standard library — Vector<T>
- * Dynamic array with automatic resizing.
- * Uses raw C for memory management (malloc/realloc/free).
- */
+//! `Vector<T>`, the growable array behind every `[...]` literal.
+//!
+//! A vector keeps its elements in one contiguous block that doubles when it
+//! fills, so `push` is amortized O(1) and `get`, `set` and `values[i]` are
+//! O(1). Inserting or removing anywhere but the end shifts the elements after
+//! it. Equality-based methods (`contains`, `indexOf`, `count`, `removeAll`,
+//! `distinct`) compare strings by content, numbers by value and object
+//! references by identity. Ordering methods (`sort`, `min`, `max`) need
+//! numbers or strings; strings order by byte value.
+//!
+//! @example
+//!     import Library.Core.Collections.Vector;
+//!
+//!     Vector<int> values = [5, 3, 8];
+//!     values.push(1);
+//!     values.sort();
+//!     if (values.length != 4 || values[0] != 1 || values.last() != 8) { return 1; }
+//!     Vector<int> big = values.filter((int value) => value > 4);
+//!     if (big.length != 2 || big.sum() != 13) { return 1; }
+//!     Vector<string> words = ["b", "a"];
+//!     if (words.sorted().join(",") != "a,b") { return 1; }
 
 import Library.Core.Collections.Iterable;
 
+/// A growable, indexable sequence of `T`.
+///
+/// A vector is an object: assigning it to another variable shares the same
+/// elements, and `copy` makes an independent one. It holds a reference to
+/// every element it stores, so an object stays alive while it is in the
+/// vector; removing, replacing or clearing an element drops that reference.
+/// Methods that return a vector (`slice`, `filter`, `copy`, ...) return a new
+/// one that shares the element objects. A vector does no locking: guard one
+/// that several threads use.
+///
+/// The higher-order methods take a plain function pointer, so the lambda
+/// passed to them cannot capture local variables.
+///
+/// @see Array
+/// @see List
 class Vector<T> implements Iterable {
 	private T* data;
 	private int len;
 	private int cap;
 
+	/// Creates an empty vector; storage is allocated on the first `push` or
+	/// `reserve`.
 	public Vector() {
 		self.data = null;
 		self.len = 0;
@@ -36,6 +70,15 @@ class Vector<T> implements Iterable {
 		self.cap = nextCap;
 	}
 
+	/// Grows the storage so that at least `minCapacity` elements fit without
+	/// another allocation.
+	///
+	/// The capacity doubles from its current value (4 when empty) until it is
+	/// large enough. A request at or below the current capacity does nothing.
+	///
+	/// @param minCapacity the number of elements the vector must hold
+	/// @throws "Vector allocation size overflow" when `minCapacity` elements
+	/// do not fit in the address space
 	public void reserve(int minCapacity) {
 		if (minCapacity <= self.cap) { return; }
 		if ((size_t)minCapacity > (size_t)(-1) / sizeof(T)) {
@@ -53,6 +96,12 @@ class Vector<T> implements Iterable {
 		self.cap = nextCap;
 	}
 
+	/// Appends an element at the end, in amortized O(1).
+	///
+	/// @param val the element; the vector keeps a reference to it
+	/// @throws "Vector length overflow" when the vector already holds
+	/// 2147483647 elements, or "Vector capacity overflow" / "Vector allocation
+	/// size overflow" when the storage cannot double
 	public void push(T val) {
 		self.ensureAppendCapacity();
 		keep val;
@@ -60,6 +109,10 @@ class Vector<T> implements Iterable {
 		self.len++;
 	}
 
+	/// Removes the last element and returns it.
+	///
+	/// @returns the element that was last
+	/// @throws "Vector pop from empty vector" when the vector is empty
 	public T pop() {
 		if (self.len <= 0) { throw "Vector pop from empty vector"; }
 		self.len--;
@@ -68,11 +121,26 @@ class Vector<T> implements Iterable {
 		return value;
 	}
 
+	/// The element at an index; `values[i]` calls this method.
+	///
+	/// @param i a zero-based index; negative indexes are out of bounds
+	/// @returns the element at `i`
+	/// @throws "Vector index out of bounds: i (length=n)" when `i` is not in
+	/// `0..length-1`
 	public T get(int i) {
 		if (i < 0 || i >= self.len) { throw f"Vector index out of bounds: {i} (length={self.len})"; }
 		return self.data[i];
 	}
 
+	/// Replaces the element at an index; `values[i] = x` calls this method.
+	///
+	/// The vector keeps a reference to the new element and drops its
+	/// reference to the old one.
+	///
+	/// @param i a zero-based index; negative indexes are out of bounds
+	/// @param val the new element
+	/// @throws "Vector index out of bounds: i (length=n)" when `i` is not in
+	/// `0..length-1`
 	public void set(int i, T val) {
 		if (i < 0 || i >= self.len) { throw f"Vector index out of bounds: {i} (length={self.len})"; }
 		keep val;
@@ -80,6 +148,13 @@ class Vector<T> implements Iterable {
 		self.data[i] = val;
 	}
 
+	/// Drops every element and returns the storage to the allocator.
+	///
+	/// The vector stays usable: it is empty with no capacity, and the next
+	/// `push` allocates again. The destructor calls this method, so an
+	/// explicit call is only needed to release memory early.
+	///
+	/// @see clear
 	public void free() {
 		for (int i = 0; i < self.len; i++) {
 			release self.data[i];
@@ -92,6 +167,13 @@ class Vector<T> implements Iterable {
 
 	public void __del__() { self.free(); }
 
+	/// Removes the element at an index and shifts the later elements down
+	/// one place, in O(length).
+	///
+	/// @param idx a zero-based index
+	/// @throws "Vector remove index out of bounds: idx (length=n)" when `idx`
+	/// is not in `0..length-1`
+	/// @see removeAll
 	public void remove(int idx) {
 		if (idx < 0 || idx >= self.len) { throw f"Vector remove index out of bounds: {idx} (length={self.len})"; }
 		release self.data[idx];
@@ -101,6 +183,9 @@ class Vector<T> implements Iterable {
 		self.len--;
 	}
 
+	/// Reverses the order of the elements in place.
+	///
+	/// @see reversed
 	public void reverse() {
 		for (int i = 0; i < self.len / 2; i++) {
 			T tmp = self.data[i];
@@ -109,6 +194,10 @@ class Vector<T> implements Iterable {
 		}
 	}
 
+	/// A new vector with the elements in reverse order; this vector is
+	/// unchanged.
+	///
+	/// @returns the reversed copy
 	public Vector<T> reversed() {
 		Vector<T> result = [];
 		for (int i = self.len - 1; i >= 0; i--) {
@@ -117,6 +206,12 @@ class Vector<T> implements Iterable {
 		return result;
 	}
 
+	/// Exchanges the elements at two indexes.
+	///
+	/// @param i a zero-based index
+	/// @param j another zero-based index; it may equal `i`
+	/// @throws "Vector swap index out of bounds" when either index is not in
+	/// `0..length-1`
 	public void swap(int i, int j) {
 		if (i < 0 || i >= self.len || j < 0 || j >= self.len) { throw "Vector swap index out of bounds"; }
 		T tmp = self.data[i];
@@ -124,6 +219,9 @@ class Vector<T> implements Iterable {
 		self.data[j] = tmp;
 	}
 
+	/// Removes every element and keeps the storage for reuse.
+	///
+	/// @see free
 	public void clear() {
 		for (int i = 0; i < self.len; i++) {
 			release self.data[i];
@@ -131,6 +229,10 @@ class Vector<T> implements Iterable {
 		self.len = 0;
 	}
 
+	/// Sets every existing element to `val`; the length does not change.
+	///
+	/// @param val the value each slot receives; for an object, every slot
+	/// refers to the same instance
 	public void fill(T val) {
 		for (int i = 0; i < self.len; i++) {
 			keep val;
@@ -139,18 +241,41 @@ class Vector<T> implements Iterable {
 		}
 	}
 
+	/// Whether the vector has no elements.
+	///
+	/// @returns true when `length` is 0
 	public bool isEmpty() { return self.len == 0; }
 
+	/// The first element.
+	///
+	/// @returns the element at index 0
+	/// @throws "Vector.first() called on empty vector" when the vector is empty
 	public T first() {
 		if (self.len == 0) { throw "Vector.first() called on empty vector"; }
 		return self.data[0];
 	}
 
+	/// The last element.
+	///
+	/// @returns the element at index `length - 1`
+	/// @throws "Vector.last() called on empty vector" when the vector is empty
 	public T last() {
 		if (self.len == 0) { throw "Vector.last() called on empty vector"; }
 		return self.data[self.len - 1];
 	}
 
+	/// A new vector with the elements from `start` up to, not including,
+	/// `end`.
+	///
+	/// A negative index counts back from the end, so `slice(-2, length)` is
+	/// the last two elements. Bounds past either end are clamped, and a range
+	/// with `start >= end` gives an empty vector; this method never throws.
+	///
+	/// @param start the first index to copy
+	/// @param end the index to stop before
+	/// @returns the copied range
+	/// @see take
+	/// @see drop
 	public Vector<T> slice(int start, int end) {
 		if (start < 0) { start = self.len + start; }
 		if (end < 0) { end = self.len + end; }
@@ -163,18 +288,31 @@ class Vector<T> implements Iterable {
 		return result;
 	}
 
+	/// A new vector with the first `n` elements.
+	///
+	/// @param n how many to keep, clamped to `0..length`
+	/// @returns the copied prefix
 	public Vector<T> take(int n) {
 		if (n > self.len) { n = self.len; }
 		if (n < 0) { n = 0; }
 		return self.slice(0, n);
 	}
 
+	/// A new vector with every element after the first `n`.
+	///
+	/// @param n how many to skip, clamped to `0..length`
+	/// @returns the copied suffix
 	public Vector<T> drop(int n) {
 		if (n > self.len) { n = self.len; }
 		if (n < 0) { n = 0; }
 		return self.slice(n, self.len);
 	}
 
+	/// Appends every element of `other`, in order.
+	///
+	/// Extending a vector with itself appends one copy of its elements.
+	///
+	/// @param other the elements to append; null appends nothing
 	public void extend(Vector<T> other) {
 		if (other == null) { return; }
 		int originalLength = other.len;
@@ -183,6 +321,13 @@ class Vector<T> implements Iterable {
 		}
 	}
 
+	/// Inserts an element before index `idx` and shifts the later elements up
+	/// one place, in O(length).
+	///
+	/// @param idx where the element goes; `length` appends
+	/// @param val the element; the vector keeps a reference to it
+	/// @throws "Vector insert index out of bounds: idx (length=n)" when `idx`
+	/// is not in `0..length`, and the overflow errors of `push`
 	public void insert(int idx, T val) {
 		if (idx < 0 || idx > self.len) { throw f"Vector insert index out of bounds: {idx} (length={self.len})"; }
 		self.ensureAppendCapacity();
@@ -197,6 +342,10 @@ class Vector<T> implements Iterable {
 	/* Comparison-based methods — __btrc_eq/__btrc_lt are compiler intrinsics
 	 * lowered per element type (string contents vs primitive values). */
 
+	/// Whether any element equals `val`, by a linear scan.
+	///
+	/// @param val the value to look for
+	/// @returns true when an element equals `val`
 	public bool contains(T val) {
 		for (int i = 0; i < self.len; i++) {
 			if (__btrc_eq(self.data[i], val)) { return true; }
@@ -204,6 +353,12 @@ class Vector<T> implements Iterable {
 		return false;
 	}
 
+	/// The index of the first element equal to `val`, by a linear scan.
+	///
+	/// @param val the value to look for
+	/// @returns the lowest matching index, or -1 when none matches
+	/// @see lastIndexOf
+	/// @see findIndex
 	public int indexOf(T val) {
 		for (int i = 0; i < self.len; i++) {
 			if (__btrc_eq(self.data[i], val)) { return i; }
@@ -211,6 +366,10 @@ class Vector<T> implements Iterable {
 		return -1;
 	}
 
+	/// The index of the last element equal to `val`, by a linear scan.
+	///
+	/// @param val the value to look for
+	/// @returns the highest matching index, or -1 when none matches
 	public int lastIndexOf(T val) {
 		for (int i = self.len - 1; i >= 0; i--) {
 			if (__btrc_eq(self.data[i], val)) { return i; }
@@ -218,6 +377,10 @@ class Vector<T> implements Iterable {
 		return -1;
 	}
 
+	/// How many elements equal `val`.
+	///
+	/// @param val the value to count
+	/// @returns the number of matches, 0 when there are none
 	public int count(T val) {
 		int c = 0;
 		for (int i = 0; i < self.len; i++) {
@@ -226,6 +389,10 @@ class Vector<T> implements Iterable {
 		return c;
 	}
 
+	/// Removes every element equal to `val`, keeping the order of the rest,
+	/// in one O(length) pass.
+	///
+	/// @param val the value to remove
 	public void removeAll(T val) {
 		int j = 0;
 		for (int i = 0; i < self.len; i++) {
@@ -239,6 +406,13 @@ class Vector<T> implements Iterable {
 		self.len = j;
 	}
 
+	/// A new vector with the first occurrence of each distinct element, in
+	/// their original order.
+	///
+	/// Each element is checked against the result so far, so the cost is
+	/// O(length squared); use a `Set` for large inputs.
+	///
+	/// @returns the de-duplicated copy
 	public Vector<T> distinct() {
 		Vector<T> result = [];
 		for (int i = 0; i < self.len; i++) {
@@ -253,6 +427,15 @@ class Vector<T> implements Iterable {
 	 * insertion-sorted in place, then merged pairwise through one scratch
 	 * array. Elements move as raw slots, so ownership never changes hands.
 	 * (Generic declarations take no lambdas, so this cannot defer to sortBy.) */
+	/// Sorts the elements in ascending order, in place.
+	///
+	/// The sort is a stable merge sort: O(length log length), and equal
+	/// elements keep their order. Numbers compare by value; strings compare by
+	/// byte value, with null first. Vectors of objects have no `<` and must
+	/// use `sortBy`.
+	///
+	/// @see sorted
+	/// @see sortBy
 	public void sort() {
 		int n = self.len;
 		for (int start = 0; start < n; start += 16) {
@@ -300,6 +483,10 @@ class Vector<T> implements Iterable {
 		free(scratch);
 	}
 
+	/// A new vector with the elements in ascending order; this vector is
+	/// unchanged.
+	///
+	/// @returns the sorted copy, ordered as `sort` orders
 	public Vector<T> sorted() {
 		Vector<T> result = [];
 		for (int i = 0; i < self.len; i++) {
@@ -312,6 +499,19 @@ class Vector<T> implements Iterable {
 	/* Comparator-driven sorting. `less(a, b)` returns true when a should
 	 * come before b. The same stable merge sort as sort(): equal elements
 	 * keep their order. */
+	/// Sorts the elements in place by a comparison function.
+	///
+	/// The same stable merge sort as `sort`: equal elements keep their order.
+	///
+	/// @param less returns true when its first argument belongs before its
+	/// second, as in `(Item a, Item b) => a.key < b.key`
+	///
+	/// @example
+	///     import Library.Core.Collections.Vector;
+	///
+	///     Vector<int> values = [1, 3, 2];
+	///     values.sortBy((int a, int b) => a > b);
+	///     if (values[0] != 3 || values[2] != 1) { return 1; }
 	public void sortBy(__fn_ptr<bool, T, T> less) {
 		int n = self.len;
 		for (int start = 0; start < n; start += 16) {
@@ -359,6 +559,11 @@ class Vector<T> implements Iterable {
 		free(scratch);
 	}
 
+	/// A new vector sorted by a comparison function; this vector is unchanged.
+	///
+	/// @param less returns true when its first argument belongs before its
+	/// second
+	/// @returns the sorted copy, ordered as `sortBy` orders
 	public Vector<T> sortedBy(__fn_ptr<bool, T, T> less) {
 		Vector<T> result = [];
 		for (int i = 0; i < self.len; i++) {
@@ -372,6 +577,20 @@ class Vector<T> implements Iterable {
      * type U. Uses a method-level type parameter (generic method); the concrete
      * U is inferred from fn's return type at each call site and monomorphized
      * per (T, U) combination. For same-type transforms use map() (T -> T). */
+	/// A new vector of `fn` applied to each element, whose element type `U`
+	/// may differ from `T`.
+	///
+	/// `U` is inferred from the return type of `fn`.
+	///
+	/// @param fn the conversion, called once per element in order
+	/// @returns the converted elements, in order
+	/// @see map
+	///
+	/// @example
+	///     import Library.Core.Collections.Vector;
+	///
+	///     Vector<int> lengths = ["one", "three"].mapTo((string word) => word.length);
+	///     if (lengths.sum() != 8) { return 1; }
 	public Vector<U> mapTo<U>(__fn_ptr<U, T> fn) {
 		Vector<U> result = [];
 		for (int i = 0; i < self.len; i++) {
@@ -380,6 +599,10 @@ class Vector<T> implements Iterable {
 		return result;
 	}
 
+	/// The smallest element, by `<`.
+	///
+	/// @returns the first element that no other element is less than
+	/// @throws "Vector min on empty vector" when the vector is empty
 	public T min() {
 		if (self.len <= 0) { throw "Vector min on empty vector"; }
 		T m = self.data[0];
@@ -389,6 +612,10 @@ class Vector<T> implements Iterable {
 		return m;
 	}
 
+	/// The largest element, by `>`.
+	///
+	/// @returns the first element that no other element is greater than
+	/// @throws "Vector max on empty vector" when the vector is empty
 	public T max() {
 		if (self.len <= 0) { throw "Vector max on empty vector"; }
 		T m = self.data[0];
@@ -398,6 +625,11 @@ class Vector<T> implements Iterable {
 		return m;
 	}
 
+	/// The sum of the elements of a numeric vector.
+	///
+	/// The total is accumulated in `T` with no overflow check.
+	///
+	/// @returns the total, 0 for an empty vector
 	public T sum() {
 		T s = (T)0;
 		for (int i = 0; i < self.len; i++) {
@@ -406,6 +638,15 @@ class Vector<T> implements Iterable {
 		return s;
 	}
 
+	/// Concatenates the elements of a string vector with `sep` between each
+	/// pair.
+	///
+	/// A null element contributes nothing.
+	///
+	/// @param sep the separator; null joins with nothing between
+	/// @returns the joined text, "" for an empty vector
+	/// @throws "Vector join size overflow" when the result would be longer
+	/// than 2147483647 bytes
 	public string join(string sep) {
 		if (sep == null) { sep = ""; }
 		/* The empty join has one canonical non-null representation and needs
@@ -446,6 +687,10 @@ class Vector<T> implements Iterable {
 	/* Higher-order methods — use __fn_ptr<RetType, ParamTypes...> for
      * function pointer parameters (lambdas compile to static functions). */
 
+	/// A new vector with the elements `pred` accepts, in order.
+	///
+	/// @param pred returns true for an element to keep
+	/// @returns the kept elements; empty when none passes
 	public Vector<T> filter(__fn_ptr<bool, T> pred) {
 		Vector<T> result = [];
 		for (int i = 0; i < self.len; i++) {
@@ -454,6 +699,10 @@ class Vector<T> implements Iterable {
 		return result;
 	}
 
+	/// The index of the first element `pred` accepts.
+	///
+	/// @param pred returns true for the element to find
+	/// @returns the lowest accepted index, or -1 when none is accepted
 	public int findIndex(__fn_ptr<bool, T> pred) {
 		for (int i = 0; i < self.len; i++) {
 			if (pred(self.data[i])) { return i; }
@@ -461,12 +710,21 @@ class Vector<T> implements Iterable {
 		return -1;
 	}
 
+	/// Calls `fn` on each element, in order.
+	///
+	/// @param fn the function to call
 	public void forEach(__fn_ptr<void, T> fn) {
 		for (int i = 0; i < self.len; i++) {
 			fn(self.data[i]);
 		}
 	}
 
+	/// A new vector of `fn` applied to each element, in order.
+	///
+	/// Use `mapTo` when the result has another element type.
+	///
+	/// @param fn the transformation; it returns the same type it takes
+	/// @returns the transformed elements
 	public Vector<T> map(__fn_ptr<T, T> fn) {
 		Vector<T> result = [];
 		for (int i = 0; i < self.len; i++) {
@@ -475,6 +733,10 @@ class Vector<T> implements Iterable {
 		return result;
 	}
 
+	/// Whether `pred` accepts at least one element; stops at the first.
+	///
+	/// @param pred the test
+	/// @returns true when some element passes; false for an empty vector
 	public bool any(__fn_ptr<bool, T> pred) {
 		for (int i = 0; i < self.len; i++) {
 			if (pred(self.data[i])) { return true; }
@@ -482,6 +744,10 @@ class Vector<T> implements Iterable {
 		return false;
 	}
 
+	/// Whether `pred` accepts every element; stops at the first rejection.
+	///
+	/// @param pred the test
+	/// @returns true when no element fails; true for an empty vector
 	public bool all(__fn_ptr<bool, T> pred) {
 		for (int i = 0; i < self.len; i++) {
 			if (!pred(self.data[i])) { return false; }
@@ -489,6 +755,11 @@ class Vector<T> implements Iterable {
 		return true;
 	}
 
+	/// Folds the elements from the first to the last into one value.
+	///
+	/// @param init the starting value
+	/// @param fn combines the value so far with the next element
+	/// @returns the final value; `init` for an empty vector
 	public T reduce(T init, __fn_ptr<T, T, T> fn) {
 		T acc = init;
 		for (int i = 0; i < self.len; i++) {
@@ -497,6 +768,11 @@ class Vector<T> implements Iterable {
 		return acc;
 	}
 
+	/// A new vector with the same elements in the same order.
+	///
+	/// The copy is shallow: object elements are shared, not cloned.
+	///
+	/// @returns the copy
 	public Vector<T> copy() {
 		Vector<T> result = [];
 		for (int i = 0; i < self.len; i++) {
@@ -507,7 +783,17 @@ class Vector<T> implements Iterable {
 
 	/* Iterable<T> protocol */
 
+	/// The number of elements, for `for` loops.
+	///
+	/// @returns the length
 	public int iterLen() { return self.len; }
 
+	/// The element at index `i`, for `for` loops.
+	///
+	/// Unlike `get`, this method does not check `i`; a `for` loop only asks
+	/// for indexes below `iterLen()`.
+	///
+	/// @param i an index in `0..length-1`
+	/// @returns the element at `i`
 	public T iterGet(int i) { return self.data[i]; }
 }

@@ -1,9 +1,24 @@
-/* Where a D-Bus server listens, as the specification writes it: a list of
- * addresses separated by ";", each a transport, ":", and "key=value" pairs
- * separated by ",", with any other byte of a value written "%xx".
- *
- * The client tries supported transports in order. An explicit GUID pins the
- * authenticated server. Parsing an address opens no sockets or processes. */
+//! D-Bus server addresses: parsing, escaping, and where the session and
+//! system buses are.
+//!
+//! The specification writes an address list as addresses separated by ";",
+//! each a transport, ":", and "key=value" pairs separated by ",", with any
+//! byte of a value other than a letter, a digit or one of `-_/.\*` written
+//! as "%xx". A client tries the addresses it can use in order. An explicit
+//! `guid` pins the server that must answer. Parsing opens no socket and
+//! starts no process, and works on every platform.
+//!
+//! @example
+//!     import Library.Core.Collections.Vector;
+//!     import Library.Interop.DBus.DBusAddress;
+//!
+//!     Vector<DBusAddress> addresses = DBusAddress.parse("unix:path=/run/user/1000/bus;mystery:x=1;tcp:host=localhost,port=4000");
+//!     if (addresses.length != 2) { return 1; }
+//!     DBusAddress local = addresses.get(0);
+//!     DBusAddress remote = addresses.get(1);
+//!     if (local.transport() != "unix" || local.path() != "/run/user/1000/bus" || local.isAbstract()) { return 1; }
+//!     if (remote.transport() != "tcp" || remote.option("port") != "4000" || remote.hasOption("family")) { return 1; }
+//!     if (DBusAddress.escape("/tmp/my bus") != "/tmp/my%20bus") { return 1; }
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Map;
@@ -12,6 +27,13 @@ import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 import Library.System.Platform;
 
+/// One server address this client can connect to.
+///
+/// Values are kept with their escapes undone. Only addresses that pass
+/// `parseOne` exist, so every instance names a transport the client
+/// supports with the options that transport needs.
+///
+/// @see DBusConnection.open
 class DBusAddress {
 	private string kind;
 	private Map<string, string> options;
@@ -25,16 +47,43 @@ class DBusAddress {
 		self.abstractName = abstractName;
 	}
 
+	/// The transport: "unix", "unixexec", "tcp", "nonce-tcp" or
+	/// "autolaunch".
+	///
+	/// @returns the text before the address's ":"
 	public string transport() { return self.kind; }
 
+	/// One of the address's options, unescaped.
+	///
+	/// @param name the key, such as "port" or "guid"
+	/// @returns the value, or "" when the address has no such key
 	public string option(string name) { return self.options.getOrDefault(name, ""); }
 
+	/// Whether the address sets an option.
+	///
+	/// @param name the key
+	/// @returns true when the key is present, even with an empty value
 	public bool hasOption(string name) { return self.options.has(name); }
 
+	/// The socket path of a "unix" address, or the program of a "unixexec"
+	/// one.
+	///
+	/// For `unix:runtime=yes` it is `$XDG_RUNTIME_DIR/bus`, read when the
+	/// address was parsed.
+	///
+	/// @returns the path, or "" for the other transports
 	public string path() { return self.socketPath; }
 
+	/// Whether a "unix" address names a socket in Linux's abstract namespace
+	/// (`abstract=`) rather than a file.
+	///
+	/// @returns true for `abstract=`
 	public bool isAbstract() { return self.abstractName; }
 
+	/// Whether text is a server GUID: 32 hexadecimal digits.
+	///
+	/// @param id the text to check
+	/// @returns true for 32 hexadecimal digits in either case
 	class bool validGuid(string id) {
 		if (id.length != 32) { return false; }
 		for (int i = 0; i < id.length; i++) {
@@ -43,8 +92,11 @@ class DBusAddress {
 		return true;
 	}
 
-	/* What a value stands for once its "%xx" escapes are undone; null when
-	 * an escape is malformed or stands for a NUL, which no path holds. */
+	/// What an address value stands for once its "%xx" escapes are undone.
+	///
+	/// @param value the escaped text
+	/// @returns the plain text; null when an escape is cut short, is not
+	/// hexadecimal, or stands for a NUL, which no path holds
 	class string? unescape(string value) {
 		Bytes plain = Bytes();
 		int at = 0;
@@ -65,7 +117,18 @@ class DBusAddress {
 		return plain.toString();
 	}
 
-	/* The one address `entry`, or null when this client cannot use it. */
+	/// Parses one address, without the ";" that separates a list.
+	///
+	/// An address is refused when an option is not "key=value", a key is
+	/// repeated, an escape is bad or `guid` is not 32 hexadecimal digits. A
+	/// "unix" address needs exactly one of `path`, `abstract` and
+	/// `runtime=yes` (which needs `XDG_RUNTIME_DIR`); "unixexec" needs `path`
+	/// and consecutive `argv1`, `argv2`, ... keys; "tcp" needs a `port` from
+	/// 1 to 65535 and allows `family` "ipv4" or "ipv6"; "nonce-tcp" also needs
+	/// `noncefile`; "autolaunch" must have no options.
+	///
+	/// @param entry the address, such as "unix:path=/run/dbus/system_bus_socket"
+	/// @returns the address, or null when this client cannot use it
 	class DBusAddress? parseOne(string entry) {
 		int colon = entry.indexOf(":");
 		if (colon < 1) { return null; }
@@ -123,8 +186,12 @@ class DBusAddress {
 		return null;
 	}
 
-	/* The addresses in `list` this client can connect to, in the order a
-	 * client is to try them. */
+	/// Parses an address list, keeping the addresses this client can use.
+	///
+	/// @param list addresses separated by ";", as in
+	/// `DBUS_SESSION_BUS_ADDRESS`
+	/// @returns the usable addresses in the order to try them; empty for a
+	/// null list or when none is usable
 	class Vector<DBusAddress> parse(string list) {
 		Vector<DBusAddress> usable = [];
 		if (list == null) { return usable; }
@@ -137,8 +204,12 @@ class DBusAddress {
 		return usable;
 	}
 
-	/* The session bus: DBUS_SESSION_BUS_ADDRESS, or the user's runtime
-	 * directory when that is unset. No bus is ever started to find one. */
+	/// The address list of the user's session bus.
+	///
+	/// No bus is ever started to find one.
+	///
+	/// @returns `DBUS_SESSION_BUS_ADDRESS` when it is set, otherwise
+	/// `unix:path=$XDG_RUNTIME_DIR/bus`; "" when neither variable is set
 	class string session() {
 		string named = Environment.get("DBUS_SESSION_BUS_ADDRESS", "");
 		if (!named.isEmpty()) { return named; }
@@ -147,10 +218,17 @@ class DBusAddress {
 		return "unix:path=" + DBusAddress.escape(directory + "/bus");
 	}
 
-	/* The system bus: DBUS_SYSTEM_BUS_ADDRESS, or its well-known socket. */
+	/// The address list of the system bus.
+	///
+	/// @returns `DBUS_SYSTEM_BUS_ADDRESS` when it is set, otherwise
+	/// "unix:path=/var/run/dbus/system_bus_socket"
 	class string system() { return Environment.get("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/var/run/dbus/system_bus_socket"); }
 
-	/* `value` as an address may carry it. */
+	/// Escapes text so an address can carry it as a value.
+	///
+	/// @param value the plain text, such as a socket path
+	/// @returns the text with every byte other than a letter, a digit or one
+	/// of `-_/.\*` written as a lowercase "%xx"
 	class string escape(string value) {
 		string digits = "0123456789abcdef";
 		StringBuilder escaped = StringBuilder();

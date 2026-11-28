@@ -1,50 +1,65 @@
-/* btrc standard library — Strings
- * String utilities that the built-in string methods do not provide.
- *
- * Built-in string methods (prefer these): .length, ==/!=, .contains(),
- * .startsWith(), .endsWith(), .indexOf(), .lastIndexOf(), .find(), .count(),
- * .charAt(), .substring(), .trim(), .lstrip(), .rstrip(), .toUpper(),
- * .toLower(), .capitalize(), .title(), .swapCase(), .replace(), .repeat(),
- * .reverse(), .padLeft(), .padRight(), .center(), .zfill(), .removePrefix(),
- * .removeSuffix(), .isEmpty(), .isBlank(), .isDigit(), .isAlpha(), .isAlnum(),
- * .isUpper(), .isLower(), .split(), .toInt(), .toFloat(), .toDouble(),
- * .toLong(), .toBool().
- *
- * Owned here: split over Vector<string>, compare/lessThan, rfind, the
- * saturating toInt, fromInt/fromFloat, the char classifiers, copy,
- * checkedLength, and UTF8, the one owner of UTF-8 scalar
- * decoding, validation, boundaries and word navigation. join delegates to
- * Vector.join. repeat, replace, count and find are retained one-line
- * delegates to the built-in of the same meaning, so both spellings share one
- * implementation and one null contract; new code calls the built-ins. Every
- * other transform or classifier (capitalize, title, swapCase, padLeft,
- * padRight, lstrip, rstrip, removePrefix, isDigit, isAlpha, isBlank) is a
- * built-in string method only.
- *
- * === CONTRACT ===
- *  - ENCODING: every Strings operation is BYTE-based, not Unicode-aware. Lengths,
- *    indices, find/rfind/count offsets, and slices are all measured in bytes.
- *    The string is treated as NUL-terminated, so an embedded '\0' ends it (use
- *    Library.Bytes for binary-safe data).
- *  - WHITESPACE is ASCII: space and \t \n \v \f \r, the same set the
- *    built-ins trim and isBlank use.
- *  - CASE OPS are ASCII-ONLY; bytes >= 0x80 pass through unchanged.
- *  - NULL: a null input string behaves as "" (a null replacement deletes the
- *    matched text, as the built-in replace does).
- *  - toInt: parses an optional leading sign then consecutive ASCII digits and
- *    STOPS at the first non-digit byte (after trimming surrounding whitespace).
- *    "12ab" -> 12, "abc" -> 0, "" -> 0, "-7" -> -7. Overflow saturates at
- *    the signed 32-bit bounds instead of invoking C signed-overflow UB.
- *  - repeat(s, n): n <= 0 yields the empty string "".
- */
+//! String helpers that the built-in string methods do not provide, and
+//! `UTF8`, the one owner of the UTF-8 scalar rules.
+//!
+//! Prefer the built-in methods where they exist: `.length`, `==` and `!=`,
+//! `.contains()`, `.startsWith()`, `.endsWith()`, `.indexOf()`,
+//! `.lastIndexOf()`, `.find()`, `.count()`, `.charAt()`, `.substring()`,
+//! `.trim()`, `.lstrip()`, `.rstrip()`, `.toUpper()`, `.toLower()`,
+//! `.capitalize()`, `.title()`, `.swapCase()`, `.replace()`, `.repeat()`,
+//! `.reverse()`, `.padLeft()`, `.padRight()`, `.center()`, `.zfill()`,
+//! `.removePrefix()`, `.removeSuffix()`, `.isEmpty()`, `.isBlank()`,
+//! `.isDigit()`, `.isAlpha()`, `.isAlnum()`, `.isUpper()`, `.isLower()`,
+//! `.split()`, `.toInt()`, `.toFloat()`, `.toDouble()`, `.toLong()` and
+//! `.toBool()`. `Strings.repeat`, `replace`, `count` and `find` call the
+//! built-in of the same name, so both spellings share one implementation and
+//! one null contract; new code calls the built-ins.
+//!
+//! Every `Strings` operation works on bytes, not on Unicode text. Lengths,
+//! indices, offsets and slices count bytes, and a string ends at its first NUL
+//! byte, so use `Bytes` for binary data. Whitespace is the ASCII set: space,
+//! `\t`, `\n`, `\v`, `\f` and `\r`. Character tests are ASCII only. A null
+//! string behaves as "", and a null replacement deletes the matched text.
+//!
+//! `UTF8` holds the rules for walking UTF-8 by scalar value: decoding,
+//! validation, boundaries and word navigation. For user-perceived characters
+//! use `Grapheme`; for wrap points use `LineBreak`.
+//!
+//! @example
+//!     import Library.Core.Text.Strings;
+//!
+//!     var fields = Strings.split("a,,b", ",");
+//!     if (fields.length != 3 || fields.get(1) != "") { return 1; }
+//!     if (Strings.toInt(" -12ab ") != -12) { return 1; }
+//!     if (Strings.rfind("a/b/c", "/") != 3) { return 1; }
+//!     if (!Strings.lessThan("apple", "banana")) { return 1; }
+//!     if (Strings.fromInt(42) != "42") { return 1; }
 
 import Library.Core.Collections.Vector;
 
+/// Byte-based string utilities: splitting, searching from the end, ordering,
+/// saturating integer parsing and number formatting.
+///
+/// Every member is static. Offsets and lengths are in bytes, and a null
+/// string argument behaves as "".
+///
+/// @see UTF8
 class Strings {
+	/// The length of a string in bytes, up to its first NUL.
+	///
+	/// Long strings that the runtime tracks are measured once and the result
+	/// is cached, so repeated calls on a large text stay cheap. The process
+	/// ends with a message if a string is longer than 2147483647 bytes.
+	///
+	/// @param s the string to measure; null counts as 0
+	/// @returns the byte count, never negative
 	/* Raw C memory boundaries repeat this nonnegative postcondition locally so
 	 * strict optimizing compilers can prove every signed-to-size_t conversion. */
 	class int checkedLength(string s) { return __btrc_string_length(s); }
 
+	/// A new string with the same bytes as `s`.
+	///
+	/// @param s the string to copy; null copies as ""
+	/// @returns an independent copy that the caller owns
 	class string copy(string s) {
 		if (s == null) { s = ""; }
 		int length = Strings.checkedLength(s);
@@ -55,13 +70,48 @@ class Strings {
 		return __btrc_string_adopt(result);
 	}
 
+	/// `s` written `count` times in a row; the same as the built-in `s.repeat(count)`.
+	///
+	/// The process ends with a message if the result would be longer than
+	/// 2147483647 bytes.
+	///
+	/// @param s the text to repeat; null gives ""
+	/// @param count how many copies; 0 or less gives ""
+	/// @returns the repeated text
 	class string repeat(string s, int count) { return s.repeat(count); }
 
-	/* Vector.join owns joining; a null vector joins to "". */
+	/// Joins strings with a separator between each pair; the same as `items.join(sep)`.
+	///
+	/// @param items the strings to join; null joins to ""
+	/// @param sep the separator; null joins with nothing between the items
+	/// @returns the joined text, or "" for no items
+	/// @throws a string when the result would be longer than 2147483647 bytes
+	/// @see Vector.join
 	class string join(Vector<string> items, string sep) { return items == null ? "" : items.join(sep); }
 
+	/// Replaces every non-overlapping occurrence of `old` with `replacement`;
+	/// the same as the built-in `s.replace(old, replacement)`.
+	///
+	/// The search runs left to right and does not rescan replaced text. The
+	/// process ends with a message if the result would be longer than
+	/// 2147483647 bytes.
+	///
+	/// @param s the text to search; null gives ""
+	/// @param old the text to find; null or "" leaves `s` unchanged
+	/// @param replacement the text to insert; null deletes each match
+	/// @returns a new string with the replacements made
 	class string replace(string s, string old, string replacement) { return s.replace(old, replacement); }
 
+	/// Splits a string at every occurrence of a delimiter.
+	///
+	/// Pieces keep empty text between adjacent delimiters and at either end,
+	/// so `split("a,,b", ",")` is `["a", "", "b"]` and `split("", ",")` is
+	/// `[""]`. The scan is linear in the length of `s`.
+	///
+	/// @param s the text to split
+	/// @param delim the separator, matched as literal bytes
+	/// @returns the pieces in order; empty when `s` or `delim` is null or
+	/// `delim` is ""
 	class Vector<string> split(string s, string delim) {
 		Vector<string> result = [];
 		if (s == null || delim == null) { return result; }
@@ -99,19 +149,40 @@ class Strings {
 		return result;
 	}
 
+	/// Whether a byte is an ASCII digit, `0` through `9`.
+	///
+	/// @returns false for every other byte, including non-ASCII digits
 	class bool isDigit(char c) { return c >= '0' && c <= '9'; }
 
+	/// Whether a byte is an ASCII letter, `a` through `z` or `A` through `Z`.
+	///
+	/// @returns false for every other byte, including the bytes of non-ASCII
+	/// letters
 	class bool isAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 
+	/// Whether a byte is an ASCII letter or digit.
+	///
+	/// @returns true when `isAlpha(c)` or `isDigit(c)` is true
 	class bool isAlnum(char c) { return Strings.isAlpha(c) || Strings.isDigit(c); }
 
-	/* ASCII whitespace: space and \t \n \v \f \r, as the runtime's built-ins. */
+	/// Whether a byte is ASCII whitespace: space, `\t`, `\n`, `\v`, `\f` or `\r`.
+	///
+	/// This is the same set the built-in `trim` and `isBlank` use.
+	///
+	/// @returns false for every other byte
 	class bool isSpace(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
 
-	/* Parses an optional leading +/- sign then consecutive ASCII digits,
-     * stopping at the first non-digit byte (surrounding whitespace is trimmed
-     * first). Garbage or empty input yields 0; e.g. "12ab" -> 12, "abc" -> 0.
-     * Overflow saturates. See the file header CONTRACT for details. */
+	/// Parses a decimal integer from the start of a string, stopping at the
+	/// first byte that is not a digit.
+	///
+	/// Surrounding whitespace is trimmed first, then an optional `+` or `-`
+	/// sign is read, then consecutive ASCII digits. Anything after the digits
+	/// is ignored: `"12ab"` gives 12, `"-7"` gives -7, and `"abc"` and `""`
+	/// give 0. A value outside the 32-bit range saturates at -2147483648 or
+	/// 2147483647 instead of overflowing.
+	///
+	/// @param s the text to parse; null gives 0
+	/// @returns the parsed value, or 0 when no digit follows the sign
 	class int toInt(string s) {
 		if (s == null) { return 0; }
 		string value = s.trim();
@@ -142,10 +213,32 @@ class Strings {
 
 	/* --- String Analysis --- */
 
+	/// Counts the non-overlapping occurrences of `sub` in `s`; the same as the
+	/// built-in `s.count(sub)`.
+	///
+	/// @param s the text to search
+	/// @param sub the text to count
+	/// @returns the number of matches; 0 when either string is null or `sub`
+	/// is ""
 	class int count(string s, string sub) { return s.count(sub); }
 
+	/// The byte offset of the first occurrence of `sub` at or after `start`;
+	/// the same as the built-in `s.find(sub, start)`.
+	///
+	/// @param s the text to search
+	/// @param sub the text to find; "" is found at `start`
+	/// @param start the byte offset to search from; a negative value searches
+	/// from 0
+	/// @returns the offset of the match, or -1 when there is none, when
+	/// `start` is past the end, or when either string is null
 	class int find(string s, string sub, int start) { return s.find(sub, start); }
 
+	/// The byte offset of the last occurrence of `sub` in `s`.
+	///
+	/// @param s the text to search
+	/// @param sub the text to find
+	/// @returns the offset of the last match; the length of `s` when `sub` is
+	/// ""; -1 when there is no match or either string is null
 	class int rfind(string s, string sub) {
 		if (s == null || sub == null) { return -1; }
 		int slen = Strings.checkedLength(s);
@@ -161,6 +254,16 @@ class Strings {
 		return -1;
 	}
 
+	/// Orders two strings byte by byte, comparing bytes as unsigned values.
+	///
+	/// This is not locale or Unicode collation: uppercase ASCII sorts before
+	/// lowercase, and a string sorts before any longer string it is a prefix
+	/// of. A null string sorts before every non-null string, and two nulls are
+	/// equal.
+	///
+	/// @returns -1 when `left` sorts first, 1 when `right` does, and 0 when
+	/// they are equal
+	/// @see lessThan
 	class int compare(string left, string right) {
 		if (left == null && right == null) { return 0; }
 		if (left == null) { return -1; }
@@ -178,16 +281,32 @@ class Strings {
 		return 1;
 	}
 
+	/// Whether `left` sorts before `right` in byte order.
+	///
+	/// Suitable as the comparison for sorting strings.
+	///
+	/// @returns true when `compare(left, right)` is negative
+	/// @see compare
 	class bool lessThan(string left, string right) { return Strings.compare(left, right) < 0; }
 
 	/* --- Numeric Conversion --- */
 
+	/// Formats an integer in decimal.
+	///
+	/// @returns the digits, with a leading `-` for a negative value
 	class string fromInt(int n) {
 		char* buf = (char*)__btrc_safe_realloc(NULL, 32);
 		snprintf(buf, 32, "%d", n);
 		return __btrc_string_adopt(buf);
 	}
 
+	/// Formats a float with C's `%g` conversion: six significant digits, in
+	/// exponent form for very large or small values.
+	///
+	/// Trailing zeros are dropped, so 2.5 gives `2.5` and 1.0 gives `1`. The
+	/// decimal point follows the C locale of the process.
+	///
+	/// @returns the formatted number, such as `3.14159` or `1e+20`
 	class string fromFloat(float f) {
 		char* buf = (char*)__btrc_safe_realloc(NULL, 64);
 		snprintf(buf, 64, "%g", f);
@@ -195,19 +314,44 @@ class Strings {
 	}
 }
 
-/* The one owner of UTF-8 scalar rules (RFC 3629). A well-formed scalar is one
- * to four bytes with no overlong form, no surrogate (U+D800..U+DFFF) and
- * nothing above U+10FFFF. Any other byte decodes as U+FFFD and advances one
- * byte, so decoding and boundary walks always make progress and agree with
- * each other. Offsets are byte offsets into data[0, length), which lets
- * binary buffers with embedded NUL share these rules; U+0000 is well-formed,
- * so callers that forbid NUL check for it themselves. */
+/// The UTF-8 scalar rules of RFC 3629: decoding, validation, boundaries and
+/// word navigation over a byte range.
+///
+/// A well-formed scalar is one to four bytes with no overlong form, no
+/// surrogate (U+D800 to U+DFFF) and nothing above U+10FFFF. Any other byte
+/// decodes as U+FFFD and counts as a one-byte scalar, so decoding and boundary
+/// walks always make progress and agree with each other.
+///
+/// Every member takes the data and its length in bytes, and offsets are byte
+/// offsets into `data[0, length)`. Passing the length lets binary buffers
+/// with embedded NUL bytes use the same rules. U+0000 is well-formed, so a
+/// caller that forbids NUL checks for it itself. Every member is static.
+///
+/// @example
+///     import Library.Core.Text.Strings;
+///
+///     string text = "h\xc3\xa9!";
+///     int length = text.length;
+///     if (length != 4 || !UTF8.valid(text, length)) { return 1; }
+///     if (UTF8.width(text, length, 1) != 2) { return 1; }
+///     if (UTF8.next(text, length, 1) != 3 || UTF8.previous(text, length, 3) != 1) { return 1; }
+///     if (UTF8.valid("\xff", 1)) { return 1; }
 class UTF8 {
+	/// Whether a byte value is a UTF-8 continuation byte, 0x80 through 0xBF.
+	///
+	/// @param value the byte as an unsigned value, 0 to 255
+	/// @returns true for a continuation byte
 	class bool continuation(int value) { return value >= 0x80 && value <= 0xBF; }
 
-	/* Bytes in the well-formed scalar at offset: 1 to 4, or 0 when the bytes
-	 * there are an invalid lead, a stray continuation, an overlong form, a
-	 * surrogate, beyond U+10FFFF, truncated, or out of range. */
+	/// The number of bytes in the well-formed scalar that starts at `offset`.
+	///
+	/// @param data the bytes to read
+	/// @param length how many bytes of `data` to consider
+	/// @param offset the byte offset of the scalar's first byte
+	/// @returns 1 to 4; or 0 when the bytes there are an invalid lead byte, a
+	/// stray continuation byte, an overlong form, a surrogate, a value above
+	/// U+10FFFF or a truncated sequence, when `offset` is outside
+	/// `[0, length)`, or when `data` is null
 	class int width(string data, int length, int offset) {
 		if (data == null || offset < 0 || offset >= length) { return 0; }
 		int first = (int)(unsigned char)data[offset];
@@ -233,9 +377,16 @@ class UTF8 {
 		return 0;
 	}
 
-	/* The scalar at *offset, advancing *offset past it: U+FFFD for a malformed
-	 * byte, which advances one byte, and -1 (with *offset at length) when
-	 * *offset is outside data[0, length). */
+	/// Decodes the scalar at `*offset` and advances `*offset` past it.
+	///
+	/// A malformed byte decodes as U+FFFD and advances one byte.
+	///
+	/// @param data the bytes to read
+	/// @param length how many bytes of `data` to consider
+	/// @param offset points at the byte offset to read; it is updated to the
+	/// offset after the scalar, or to `length` when it was out of range
+	/// @returns the code point; -1 when `*offset` is outside `[0, length)` or
+	/// `data` is null
 	class int decode(string data, int length, int* offset) {
 		int start = *offset;
 		if (data == null || start < 0 || start >= length) {
@@ -255,7 +406,13 @@ class UTF8 {
 		return codepoint;
 	}
 
-	/* True when data[0, length) is well-formed throughout. */
+	/// Whether `data[0, length)` is well-formed UTF-8 throughout.
+	///
+	/// @param data the bytes to check
+	/// @param length how many bytes of `data` to check; 0 checks nothing and
+	/// is valid
+	/// @returns false when any scalar is malformed, when `data` is null, or
+	/// when `length` is negative
 	class bool valid(string data, int length) {
 		if (data == null || length < 0) { return false; }
 		int offset = 0;
@@ -267,8 +424,16 @@ class UTF8 {
 		return true;
 	}
 
-	/* The boundary after the scalar at offset; a malformed byte is its own
-	 * one-byte scalar. Clamped to [0, length]. */
+	/// The scalar boundary after the scalar that starts at `offset`.
+	///
+	/// A malformed byte is its own one-byte scalar, so the result is always
+	/// past `offset` until the end is reached.
+	///
+	/// @param data the bytes to walk
+	/// @param length how many bytes of `data` to consider
+	/// @param offset a byte offset in the data
+	/// @returns the next boundary, clamped to `[0, length]`
+	/// @see previous
 	class int next(string data, int length, int offset) {
 		if (offset >= length) { return length < 0 ? 0 : length; }
 		if (offset < 0) { return 0; }
@@ -276,9 +441,16 @@ class UTF8 {
 		return offset + (width == 0 ? 1 : width);
 	}
 
-	/* The boundary before offset, the exact inverse of next: the start of the
-	 * well-formed scalar ending at offset, else the single malformed byte
-	 * before it. */
+	/// The scalar boundary before `offset`, the exact inverse of `next`.
+	///
+	/// @param data the bytes to walk
+	/// @param length how many bytes of `data` to consider
+	/// @param offset a byte offset in the data; values past `length` are
+	/// treated as `length`
+	/// @returns the start of the well-formed scalar that ends at `offset`, or
+	/// `offset - 1` when the byte before it is malformed; 0 at the start or
+	/// when `data` is null
+	/// @see next
 	class int previous(string data, int length, int offset) {
 		int bounded = offset > length ? length : offset;
 		if (data == null || bounded <= 0) { return 0; }
@@ -291,15 +463,32 @@ class UTF8 {
 		return UTF8.width(data, length, candidate) == bounded - candidate ? candidate : bounded - 1;
 	}
 
-	/* Word scalars for keyboard navigation: ASCII letters, digits and '_',
-	 * plus every non-ASCII scalar. */
+	/// Whether the byte at `offset` starts a word scalar for keyboard
+	/// navigation: an ASCII letter, digit or `_`, or any non-ASCII byte.
+	///
+	/// @param data the bytes to read
+	/// @param length how many bytes of `data` to consider
+	/// @param offset the byte offset to test
+	/// @returns false for ASCII punctuation, whitespace and control bytes, and
+	/// when `offset` is outside `[0, length)` or `data` is null
 	class bool wordScalar(string data, int length, int offset) {
 		if (data == null || offset < 0 || offset >= length) { return false; }
 		int code = (int)(unsigned char)data[offset];
 		return code >= 0x80 || (code >= '0' && code <= '9') || (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z') || code == '_';
 	}
 
-	/* The start of the word at or before offset, skipping separators first. */
+	/// The start of the word at or before `offset`, as a word-left caret move
+	/// finds it.
+	///
+	/// Separators immediately before `offset` are skipped first, then the
+	/// word scalars before them.
+	///
+	/// @param data the bytes to walk
+	/// @param length how many bytes of `data` to consider
+	/// @param offset the caret's byte offset; values past `length` are
+	/// treated as `length`
+	/// @returns the byte offset of the word's start, or 0
+	/// @see wordScalar
 	class int previousWord(string data, int length, int offset) {
 		int position = offset > length ? length : offset;
 		while (position > 0 && !UTF8.wordScalar(data, length, UTF8.previous(data, length, position))) { position = UTF8.previous(data, length, position); }
@@ -307,7 +496,17 @@ class UTF8 {
 		return position;
 	}
 
-	/* The end of the word at or after offset, skipping separators first. */
+	/// The end of the word at or after `offset`, as a word-right caret move
+	/// finds it.
+	///
+	/// Separators at `offset` are skipped first, then the word scalars after
+	/// them.
+	///
+	/// @param data the bytes to walk
+	/// @param length how many bytes of `data` to consider
+	/// @param offset the caret's byte offset; a negative value is treated as 0
+	/// @returns the byte offset just past the word, or `length`
+	/// @see wordScalar
 	class int nextWord(string data, int length, int offset) {
 		int position = offset < 0 ? 0 : offset;
 		while (position < length && !UTF8.wordScalar(data, length, position)) { position = UTF8.next(data, length, position); }

@@ -1,3 +1,22 @@
+//! Brotli decompression (RFC 7932) into an output of known size.
+//!
+//! It was written for WOFF2 fonts, whose table directory states each
+//! table's decompressed size. The decoder checks every meta-block, literal
+//! run and copy against that size before the output grows, so a hostile
+//! stream cannot make it allocate more than the caller expects. The RFC's
+//! built-in dictionary and transforms are part of the library and are built
+//! the first time a stream refers to them. The whole input and output stay
+//! in memory. There is no compressor.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Core.Compression.Brotli.Decoder;
+//!
+//!     Bytes? stream = Bytes.fromHex("40001068656c6c6f03");
+//!     if (stream == null) { return 1; }
+//!     Bytes text = BrotliDecoder(stream).decode(5);
+//!     if (text.toString() != "hello") { return 1; }
+
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 
@@ -6,9 +25,10 @@ import ./Dictionary.btrc;
 import ./Prefix.btrc;
 import ./Tables.btrc;
 
-/* RFC 7932 decoder for WOFF2 table streams. The caller supplies the exact
- * decompressed size from the table directory. Check each meta-block and
- * each copy against that size before growing the output. */
+/// Decodes one Brotli stream held in memory.
+///
+/// A decoder is single use: create it over the compressed bytes and call
+/// `decode` once.
 class BrotliDecoder {
 	private BrotliBits bits;
 	private Bytes output;
@@ -25,6 +45,13 @@ class BrotliDecoder {
 	private Vector<int> insertGroups;
 	private Vector<int> copyGroups;
 
+	/// Starts decoding `compressed` and reads the window size from its
+	/// header.
+	///
+	/// @param compressed the complete stream; the decoder keeps a reference
+	/// and copies nothing
+	/// @throws "Invalid Brotli window size" for the reserved window code
+	/// @throws "Truncated Brotli stream" when `compressed` is empty
 	public BrotliDecoder(Bytes compressed) {
 		self.bits = BrotliBits(compressed);
 		int width = 16;
@@ -63,6 +90,17 @@ class BrotliDecoder {
 		return result;
 	}
 
+	/// Decompresses the whole stream, which must produce exactly `expected`
+	/// bytes.
+	///
+	/// @param expected the decompressed size the caller knows in advance
+	/// @returns the output; the decoder holds the same buffer, so call this
+	/// once
+	/// @throws "Invalid Brotli output size" when `expected` is negative
+	/// @throws "Wrong Brotli output size" when the stream produces fewer bytes
+	/// @throws "Excess Brotli data" when bytes follow the end of the stream
+	/// @throws a message naming the problem when the stream would produce
+	/// more than `expected`, is malformed or is truncated
 	public Bytes decode(int expected) {
 		if (expected < 0) { throw "Invalid Brotli output size"; }
 		bool last = false;

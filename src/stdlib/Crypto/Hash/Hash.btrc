@@ -1,7 +1,16 @@
-/* btrc standard library — cryptographic and fast non-cryptographic hashes.
- *
- * Importing Library.Crypto.Hash selects Fnv1a32 and SHA256. NativeSHA256
- * stays an explicit import because it selects the target's SDK-backed provider.
- */
+//! Imports the everyday hashes: `SHA256`, cryptographic, and `Fnv1a32`, a
+//! fast change detector.
+//!
+//! `NativeSHA256` and `CRC32` stay separate imports. `NativeSHA256` selects
+//! the target's SDK-backed provider, so a program asks for it by name.
+//!
+//! @example
+//!     import Library.Crypto.Hash;
+//!
+//!     if (SHA256.digest("abc") != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") { return 1; }
+//!     Fnv1a32 hash = Fnv1a32();
+//!     hash.appendUInt32(7u);
+//!     if (hash.value() == Fnv1a32().value()) { return 1; }
+
 import Library.Crypto.Hash.Fnv1a32;
 import Library.Crypto.Hash.SHA256;

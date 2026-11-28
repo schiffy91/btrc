@@ -1,16 +1,46 @@
-/* btrc standard library — POSIX shell quoting and secret redaction. */
+//! Quoting text for a POSIX shell, recognising environment variable names,
+//! and hiding a secret in a command line before it is logged.
+//!
+//! The rules are POSIX `sh` rules on every platform: Windows accepts more
+//! variable names (see `ChildProcess.validateEnvironment`) and quotes command
+//! lines differently.
 
 import Library.Core.Text.Strings;
 
+/// POSIX shell quoting, variable-name checks and secret redaction.
+///
+/// Every member is static and pure.
+///
+/// @example
+///     import Library.System.Process.ShellWords;
+///
+///     if (ShellWords.quote("report.txt") != "report.txt") { return 1; }
+///     if (ShellWords.quote("it's here") != "'it'\\''s here'") { return 1; }
+///     if (ShellWords.quote("") != "''") { return 1; }
+///     string logged = ShellWords.redact("curl -H 'token: s3cr3t' https://example.com", "s3cr3t");
+///     if (logged != "curl -H 'token: ***' https://example.com") { return 1; }
+///     if (ShellWords.redact("echo 'a b'", "a b") != "echo ***") { return 1; }
+///     if (!ShellWords.isEnvName("_PATH2") || ShellWords.isEnvName("2PATH")) { return 1; }
 class ShellWords {
+	/// Whether a character may start a POSIX environment variable name.
+	///
+	/// @returns true for an ASCII letter or "_"
 	class bool isEnvNameStart(char c) {
 		if (c >= 'a' && c <= 'z') { return true; }
 		if (c >= 'A' && c <= 'Z') { return true; }
 		return c == '_';
 	}
 
+	/// Whether a character may appear after the first in a POSIX environment
+	/// variable name.
+	///
+	/// @returns true for an ASCII letter, digit or "_"
 	class bool isEnvNameChar(char c) { return ShellWords.isEnvNameStart(c) || (c >= '0' && c <= '9'); }
 
+	/// Whether a string is a POSIX environment variable name.
+	///
+	/// @returns true for a letter or "_" followed by letters, digits and "_";
+	/// false for null or ""
 	class bool isEnvName(string name) {
 		if (name == null || name.isEmpty()) { return false; }
 		if (!ShellWords.isEnvNameStart(name[0])) { return false; }
@@ -20,6 +50,9 @@ class ShellWords {
 		return true;
 	}
 
+	/// Whether a character needs no quoting in a POSIX shell word.
+	///
+	/// @returns true for an ASCII letter or digit and for `_ - . / : = , +`
 	class bool isSafeArgChar(char c) {
 		if (c >= 'a' && c <= 'z') { return true; }
 		if (c >= 'A' && c <= 'Z') { return true; }
@@ -27,6 +60,11 @@ class ShellWords {
 		return c == '_' || c == '-' || c == '.' || c == '/' || c == ':' || c == '=' || c == ',' || c == '+';
 	}
 
+	/// Whether a word can be passed to a POSIX shell without quoting.
+	///
+	/// @param raw the word, not null
+	/// @returns true when it is non-empty and every character passes
+	/// `isSafeArgChar`
 	class bool isSafeArg(string raw) {
 		int len = raw.length;
 		if (len == 0) { return false; }
@@ -36,12 +74,30 @@ class ShellWords {
 		return true;
 	}
 
+	/// Quotes a word so a POSIX shell reads it back as exactly one word.
+	///
+	/// A word that `isSafeArg` accepts comes back unchanged. Any other is
+	/// wrapped in single quotes, with each single quote inside written as
+	/// `'\''`.
+	///
+	/// @param raw the word, not null
+	/// @returns the quoted word; `''` for ""
 	class string quote(string raw) {
 		if (ShellWords.isSafeArg(raw)) { return Strings.copy(raw); }
 		string escaped = raw.replace("'", "'\\''");
 		return "'" + escaped + "'";
 	}
 
+	/// Replaces a secret in a command line with "***", including the forms
+	/// shell quoting gives it.
+	///
+	/// The secret quoted once or twice by `quote`, and with its single quotes
+	/// escaped once or twice, is replaced before the plain secret, so the
+	/// quoting cannot leave parts of it behind.
+	///
+	/// @param text the command line
+	/// @param sensitive the secret; "" leaves `text` unchanged
+	/// @returns a copy of `text` without the secret
 	class string redact(string text, string sensitive) {
 		if (sensitive.isEmpty()) { return text; }
 		string result = Strings.copy(text);

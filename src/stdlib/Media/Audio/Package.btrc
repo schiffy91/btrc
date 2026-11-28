@@ -1,0 +1,16 @@
+//! Audio devices and the realtime callback that feeds them: device
+//! inventories, duplex sessions, interleaved sample blocks, and a router that
+//! switches one session between several programs.
+//!
+//! `Audio.createDevice()` opens the provider for the compilation target:
+//! CoreAudio on macOS, and on Linux the kernel's ALSA PCM devices plus a
+//! PulseAudio or PipeWire server when one is running. `AudioDevice` is the
+//! portable contract every provider implements, `RealtimeAudio` the callback
+//! ABI and its allocation-free sample helpers, and `RealtimeAudioRouter` a
+//! fixed-capacity selector between programs inside one session. Only `Audio`
+//! depends on the platform; the other modules are plain code that builds and
+//! behaves the same on every target.
+//!
+//! One control thread owns a provider and every session opened from it. The
+//! device calls the realtime program on its own thread, where code must not
+//! allocate, lock or block; the members that may run there say so.

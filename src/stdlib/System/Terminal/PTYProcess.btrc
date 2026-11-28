@@ -1,16 +1,76 @@
+//! A child process with a controlling pseudo-terminal, driven with
+//! deadlines.
+//!
+//! The child sees a real terminal on its standard input, output and error,
+//! so programs that insist on one (password prompts, line editors) can be
+//! scripted. `Unix/PTY.h` owns the POSIX boundary (`forkpty`, `execve`,
+//! `poll`); this module owns the deadline loops. The child gets a new
+//! session, every descriptor above standard error is closed before `execve`,
+//! and the descriptor to the terminal's master side is close-on-exec and
+//! nonblocking.
+//!
+//! The native handle is a compiler-managed unique resource: `close`, scope
+//! exit and exceptions kill the child's process group, reap the child and
+//! close the terminal. That cleanup waits for the child to be reaped after
+//! `SIGKILL`, so it has no hard time bound for a child stuck in
+//! uninterruptible kernel work. Use an instance from one thread at a time.
+//!
+//! Deadlines are `MonotonicClock` readings in milliseconds, such as
+//! `MonotonicClock.deadlineAfter(3000)`.
+//!
+//! @platform windows unsupported No provider: the binding to `Unix/PTY.h`,
+//! which is built on `forkpty`, is declared only for Linux and macOS, and no
+//! provider wraps a Windows pseudo console.
+//! @platform ios unsupported The binding to `Unix/PTY.h` is declared only for
+//! Linux and macOS, so the module does not build for iOS.
+//! @platform android unsupported The binding to `Unix/PTY.h` is declared only
+//! for Linux and macOS, so the module does not build for Android.
+
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
 
-/* A Unix child with a controlling pseudo-terminal. The native handle is a
- * compiler-managed unique resource: scope exit and exceptions kill/reap an
- * unfinished child. Instances are used by one thread at a time. */
+/// A running child process attached to a pseudo-terminal.
+///
+/// Reads return what the child wrote to its terminal, with the terminal's
+/// own processing applied: a newline arrives as "\r\n", and text written to
+/// the child is echoed back unless the child turned echo off.
+///
+/// @example Answering a prompt
+///     import Library.Core.Bytes;
+///     import Library.Core.Time.Timer;
+///     import Library.System.Terminal.PTYProcess;
+///
+///     PTYProcess? started = PTYProcess.start("/bin/sh", ["sh", "-c", "read answer; echo \"got $answer\""], []);
+///     if (started == null) { return 1; }
+///     PTYProcess child = started;
+///     long long deadline = MonotonicClock.deadlineAfter(5000);
+///     if (!child.writeUntil(Bytes.fromString("yes\n"), deadline)) { return 1; }
+///     string seen = "";
+///     while (!seen.contains("got yes")) {
+///     	Bytes? output = child.readUntil(deadline);
+///     	if (output == null || !MonotonicClock.before(deadline)) { return 1; }
+///     	seen = seen + output.toStringLossy();
+///     }
+///     if (child.waitExitUntil(deadline) != 0) { return 1; }
 class PTYProcess {
 	private BtrcPTY session;
 
 	private PTYProcess(BtrcPTY session) { self.session = session; }
 
-	/* arguments includes argv[0]; environment replaces the inherited environment. */
+	/// Starts an executable with a new pseudo-terminal as its controlling
+	/// terminal.
+	///
+	/// The executable is not searched for on `PATH`. An executable that
+	/// cannot be run starts anyway, and its child exits with status 127.
+	///
+	/// @param executable the path of the program to run
+	/// @param arguments the child's `argv`, including `argv[0]`; must not be
+	/// empty
+	/// @param environment `NAME=value` entries that replace the inherited
+	/// environment; empty gives the child none
+	/// @returns the running process, or null when an argument is null or
+	/// empty or the terminal or child cannot be created
 	class PTYProcess? start(string executable, Vector<string> arguments, Vector<string> environment) {
 		if (executable == null || executable.isEmpty() || arguments == null || arguments.isEmpty() || environment == null) { return null; }
 		var session = ptyCreate();
@@ -25,8 +85,17 @@ class PTYProcess {
 		return PTYProcess(session);
 	}
 
-	/* null is EOF/error/closed; empty Bytes is a timeout. Bytes preserve NULs.
-	 * A slice lets interactive callers check their own protocol between reads. */
+	/// Waits for output from the child and returns the next chunk of it.
+	///
+	/// It waits at most `sliceMilliseconds`, and never past `deadline`, so an
+	/// interactive caller can check its own protocol between reads.
+	///
+	/// @param deadline the `MonotonicClock` reading to stop waiting at
+	/// @param sliceMilliseconds the longest this call waits; 0 or less
+	/// returns at once
+	/// @returns up to 4096 bytes, NULs included, which the caller owns; empty
+	/// `Bytes` when nothing arrived in time; null at the end of output (the
+	/// child closed its terminal), on an error, or after `close`
 	public Bytes? readUntil(long long deadline, int sliceMilliseconds = 1000) {
 		if (!self.session.isOpen()) { return null; }
 		if (sliceMilliseconds <= 0) { return Bytes(); }
@@ -43,6 +112,16 @@ class PTYProcess {
 		return Bytes();
 	}
 
+	/// Writes all of the bytes to the child's terminal before the deadline.
+	///
+	/// Any bytes may be written; line limits, password policy and prompt
+	/// recognition belong to the caller. A newline is "\n", as typed.
+	///
+	/// @param bytes what to type into the terminal
+	/// @param deadline the `MonotonicClock` reading to give up at
+	/// @returns true when every byte was written; false on a timeout, an
+	/// error, null `bytes` or after `close`, when some bytes may already have
+	/// been written
 	public bool writeUntil(Bytes bytes, long long deadline) {
 		if (!self.session.isOpen() || bytes == null) { return false; }
 		var offset = 0;
@@ -61,13 +140,29 @@ class PTYProcess {
 		return true;
 	}
 
+	/// Whether the terminal's echo is off now, as it is while the child reads
+	/// a password.
+	///
+	/// @returns true when the `ECHO` flag is clear; false when it is set or
+	/// after `close`
 	public bool echoDisabled() { return self.session.isOpen() && ptyEchoDisabled(self.session) != 0; }
 
-	/* Explicit close and automatic destruction share the generated owner. */
+	/// Kills the child's process group, reaps the child and closes the
+	/// terminal.
+	///
+	/// Calling it again does nothing. Releasing the last reference does the
+	/// same.
 	public void close() { self.session.close(); }
 
-	/* Discard output while waiting so a full PTY cannot prevent exit. Each
-	 * iteration checks the deadline, including continuously noisy children. */
+	/// Waits for the child to exit, reading and discarding its output so a
+	/// full terminal cannot keep it from exiting.
+	///
+	/// Closes the process either way, so the object is finished afterwards.
+	///
+	/// @param deadline the `MonotonicClock` reading to give up at
+	/// @returns the exit status, or 128 plus the signal that ended the child;
+	/// -1 on a timeout (the child is then killed), on an error, or after
+	/// `close`
 	public int waitExitUntil(long long deadline) {
 		if (!self.session.isOpen()) { return -1; }
 		while (true) {

@@ -1,19 +1,45 @@
-/* btrc standard library — Timer
- * The monotonic clock, a monotonic stopwatch and thread sleep helpers.
- */
+//! The monotonic clock, timeout deadlines, a stopwatch and thread sleeps.
+//!
+//! Every reading here comes from `CLOCK_MONOTONIC`, which only moves forward
+//! and does not change when someone sets the system time. It measures
+//! intervals and never tells the date; use `DateTime` for that.
+//! `MonotonicClock` gives millisecond readings and deadlines for timeouts,
+//! `Timer` is a stopwatch, and `Timer.sleep` pauses the calling thread.
+//!
+//! @example
+//!     import Library.Core.Time.Timer;
+//!
+//!     long long deadline = MonotonicClock.deadlineAfter(60000LL);
+//!     if (!MonotonicClock.before(deadline)) { return 1; }
+//!     Timer timer = Timer();
+//!     timer.start();
+//!     Timer.sleepMillis(5);
+//!     timer.stop();
+//!     if (timer.elapsedMillis() < 4.0f) { return 1; }
+//!     if (MonotonicClock.remaining(-1LL) != 0LL) { return 1; }
+
 import Library.Core.Math;
 
 #include <errno.h>
 #include <time.h>
 
-/* The one monotonic clock: saturating milliseconds and deadlines for every
- * timeout in the library. A reading the clock cannot provide (an error, a
- * negative or out-of-range timespec) is -1; a deadline derived from it is -1
- * and is always expired, so waits fail closed. Arithmetic past LLONG_MAX
- * saturates there instead of overflowing. */
+/// Monotonic milliseconds and deadlines, the clock behind every timeout in the
+/// library.
+///
+/// A reading the clock cannot give (an error, or a negative or out-of-range
+/// value) is -1. A deadline built from -1 is -1, and -1 counts as already
+/// expired, so a wait fails closed. Sums that would pass `LLONG_MAX` stop
+/// there instead of overflowing. Every member is static.
+///
+/// @see Timer
 class MonotonicClock {
-	/* Milliseconds for a timespec reading: -1 for an invalid nanosecond
-	 * field, saturating at LLONG_MAX. */
+	/// Converts a reading in seconds and nanoseconds to whole milliseconds,
+	/// rounding down.
+	///
+	/// @param seconds the whole seconds
+	/// @param nanoseconds the fraction, 0 to 999999999
+	/// @returns the milliseconds; -1 when `nanoseconds` is out of range;
+	/// `LLONG_MAX` when the result does not fit
 	class long long millisecondsFrom(uintmax_t seconds, long nanoseconds) {
 		if (nanoseconds < 0L || nanoseconds >= 1000000000L) { return -1LL; }
 		if (seconds > (uintmax_t)(LLONG_MAX / 1000LL)) { return LLONG_MAX; }
@@ -22,7 +48,12 @@ class MonotonicClock {
 		return milliseconds > (long long)LLONG_MAX - fraction ? LLONG_MAX : milliseconds + fraction;
 	}
 
-	/* Current monotonic milliseconds, or -1 when the clock is unavailable. */
+	/// The current monotonic time in milliseconds.
+	///
+	/// The zero point is unspecified, so only differences between readings
+	/// mean anything.
+	///
+	/// @returns the reading; -1 when the clock cannot be read
 	class long long milliseconds() {
 		struct timespec now;
 		now.tv_sec = (time_t)0;
@@ -31,8 +62,13 @@ class MonotonicClock {
 		return MonotonicClock.millisecondsFrom((uintmax_t)now.tv_sec, now.tv_nsec);
 	}
 
-	/* Current monotonic nanoseconds, or -1 when the clock is unavailable or
-	 * the reading does not fit in a long long. */
+	/// The current monotonic time in nanoseconds.
+	///
+	/// The zero point is unspecified, so only differences between readings
+	/// mean anything.
+	///
+	/// @returns the reading; -1 when the clock cannot be read or the reading
+	/// does not fit in a `long long`
 	class long long nanoseconds() {
 		struct timespec now;
 		now.tv_sec = (time_t)0;
@@ -44,33 +80,56 @@ class MonotonicClock {
 		return whole + (long long)now.tv_nsec;
 	}
 
-	/* now plus a duration, saturating at LLONG_MAX. A negative duration is
-	 * zero; an unavailable reading (now < 0) gives the expired deadline -1. */
+	/// The deadline a duration after a given reading.
+	///
+	/// @param now a reading from `milliseconds`; -1 gives the expired
+	/// deadline -1
+	/// @param durationMilliseconds the duration; a negative one counts as 0
+	/// @returns `now` plus the duration, saturated at `LLONG_MAX`
 	class long long deadline(long long now, long long durationMilliseconds) {
 		if (now < 0LL) { return -1LL; }
 		long long duration = durationMilliseconds > 0LL ? durationMilliseconds : 0LL;
 		return duration > (long long)LLONG_MAX - now ? LLONG_MAX : now + duration;
 	}
 
+	/// The deadline a duration from now.
+	///
+	/// @param durationMilliseconds the duration; a negative one counts as 0
+	/// @returns the deadline; the expired -1 when the clock cannot be read
+	/// @see deadline
 	class long long deadlineAfter(long long durationMilliseconds) { return MonotonicClock.deadline(MonotonicClock.milliseconds(), durationMilliseconds); }
 
-	/* Milliseconds left before deadline; 0 once it has passed, when the
-	 * deadline is the expired -1, or when the clock is unavailable. */
+	/// The milliseconds left before a deadline.
+	///
+	/// @param deadline a value from `deadline` or `deadlineAfter`
+	/// @returns the time left; 0 once the deadline has passed, for the
+	/// expired deadline -1, and when the clock cannot be read
 	class long long remaining(long long deadline) {
 		long long now = MonotonicClock.milliseconds();
 		if (now < 0LL || deadline <= now) { return 0LL; }
 		return deadline - now;
 	}
 
+	/// Whether a deadline is still in the future.
+	///
+	/// @param deadline a value from `deadline` or `deadlineAfter`
+	/// @returns true while `remaining(deadline)` is above 0
 	class bool before(long long deadline) { return MonotonicClock.remaining(deadline) > 0LL; }
 }
 
-/* A monotonic wall-clock stopwatch. */
+/// A stopwatch on the monotonic clock, with nanosecond readings.
+///
+/// Call `start`, then read `elapsed` or `elapsedMillis` while it runs or after
+/// `stop`. The class methods `sleep` and `sleepMillis` pause the calling
+/// thread.
+///
+/// @see MonotonicClock
 class Timer {
 	private long long startTime;
 	private long long endTime;
 	private bool running;
 
+	/// Creates a stopped timer that has measured nothing; `elapsed` is 0.
 	public Timer() {
 		self.startTime = 0;
 		self.endTime = 0;
@@ -84,17 +143,35 @@ class Timer {
 		return nanoseconds;
 	}
 
+	/// Starts timing from now, discarding any earlier measurement.
+	///
+	/// @throws "failed to read monotonic clock" when the clock cannot be read
 	public void start() {
 		self.startTime = self.monoNanos();
 		self.running = true;
 	}
 
+	/// Stops timing, so `elapsed` reports the time from `start` to this call.
+	///
+	/// Call `start` first: a timer that was never started measures from the
+	/// clock's zero point.
+	///
+	/// @throws "failed to read monotonic clock" when the clock cannot be read
 	public void stop() {
 		self.endTime = self.monoNanos();
 		self.running = false;
 	}
 
-	/* Elapsed wall time in seconds. */
+	/// The measured time in seconds.
+	///
+	/// While the timer runs it measures up to now; after `stop`, up to the
+	/// stop. The `float` result has about seven significant digits.
+	///
+	/// @returns the seconds; 0 for a timer that never ran
+	/// @throws "failed to read monotonic clock" when the timer runs and the
+	/// clock cannot be read
+	/// @throws "monotonic clock moved backwards" when the end reading is
+	/// earlier than the start
 	public float elapsed() {
 		long long end = self.running ? self.monoNanos() : self.endTime;
 		if (end < self.startTime) {
@@ -103,7 +180,16 @@ class Timer {
 		return (float)(end - self.startTime) / 1000000000.0f;
 	}
 
-	/* Elapsed wall time in milliseconds. */
+	/// The measured time in milliseconds.
+	///
+	/// While the timer runs it measures up to now; after `stop`, up to the
+	/// stop.
+	///
+	/// @returns the milliseconds; 0 for a timer that never ran
+	/// @throws "failed to read monotonic clock" when the timer runs and the
+	/// clock cannot be read
+	/// @throws "monotonic clock moved backwards" when the end reading is
+	/// earlier than the start
 	public float elapsedMillis() {
 		long long end = self.running ? self.monoNanos() : self.endTime;
 		if (end < self.startTime) {
@@ -112,14 +198,19 @@ class Timer {
 		return (float)(end - self.startTime) / 1000000.0f;
 	}
 
+	/// Stops the timer and clears its measurement, so `elapsed` returns 0.
 	public void reset() {
 		self.startTime = 0;
 		self.endTime = 0;
 		self.running = false;
 	}
 
-	/* Suspend the calling thread for the given number of seconds (fractional
-     * seconds allowed), using nanosleep (POSIX). */
+	/// Pauses the calling thread for a number of seconds, fractions included.
+	///
+	/// A sleep interrupted by a signal resumes for the time that is left.
+	///
+	/// @param seconds how long to sleep; NaN, an infinity, 0 or less, and
+	/// 2147483647 or more return at once without sleeping
 	class void sleep(double seconds) {
 		if (!Math.isFinite(seconds) || seconds <= 0.0 || seconds >= 2147483647.0) {
 			return;
@@ -135,7 +226,11 @@ class Timer {
 		}
 	}
 
-	/* Suspend the calling thread for the given number of milliseconds. */
+	/// Pauses the calling thread for a number of milliseconds.
+	///
+	/// A sleep interrupted by a signal resumes for the time that is left.
+	///
+	/// @param ms how long to sleep; 0 or less returns at once
 	class void sleepMillis(int ms) {
 		if (ms <= 0) {
 			return;

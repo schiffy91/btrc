@@ -1,5 +1,77 @@
+//! The platform's bounded image decoder: Apple's ImageIO on macOS and iOS,
+//! btrc's own PNG and JPEG codecs on Linux, Windows and Android.
+//!
+//! Both providers sit behind `EncodedImageDispatch`, so admission, format
+//! sniffing, DDS and the meaning of each status are the same everywhere. They
+//! differ in the formats they add and in how colour reaches the 8-bit sRGB
+//! result; `SystemImageDecoder.decode` lists the differences. On macOS and iOS
+//! importing this module links ImageIO, CoreGraphics and CoreFoundation.
+
 import Library.Media.Image.EncodedImage;
 
+/// The bounded decoder this platform provides: PNG, JPEG and DDS everywhere,
+/// and GIF and TIFF on Apple systems.
+///
+/// It holds no state, so one decoder can decode any number of images, and a
+/// decode runs on the calling thread.
+///
+/// ```btrc
+/// import Library.Core.Bytes;
+/// import Library.Media.Image.EncodedImage;
+/// import Library.Media.Image.PNG;
+/// import Library.Media.Image.Pixels;
+/// import Library.Media.Image.SystemImageDecoder;
+///
+/// Image image = Image(3, 2);
+/// image.fill(RGBA(200, 30, 90));
+/// image.setRGBA(2, 1, 10, 220, 40);
+/// Bytes png = PNG.encode(image);
+/// var decoder = SystemImageDecoder();
+/// EncodedImageDecodeResult result = decoder.decode(png, EncodedImageDecodeLimits(png.length, 16, 16, 256LL));
+/// if (!result.succeeded() || !result.image().diff(image).exact()) { return 1; }
+/// var narrow = EncodedImageDecodeLimits(png.length, 2, 16, 256LL);
+/// if (decoder.decode(png, narrow).status() != ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED) { return 1; }
+/// ```
+///
+/// @see PortableEncodedImageDecoder
 class SystemImageDecoder implements IEncodedImageDecoder {
+	/// Decodes one image within the limits, through the platform's codec.
+	///
+	/// On macOS and iOS, ImageIO decodes PNG, JPEG, GIF and TIFF (the first frame
+	/// of an animated image), checks the dimensions it reports against the
+	/// limits, and draws the image into an 8-bit sRGB bitmap, so an embedded
+	/// colour profile is converted to sRGB; a bitmap it cannot draw is
+	/// `ENCODED_IMAGE_DECODE_FAILED`. Elsewhere `PortableEncodedImageDecoder`
+	/// decodes PNG and JPEG. On every platform a JPEG comes back as stored,
+	/// without its EXIF orientation applied: read the orientation with
+	/// `JPEGHeader.inspect` and apply it with `Image.oriented`.
+	///
+	/// @returns the image, or a failed result whose status says why there is none
+	/// @platform macos partial Pixels pass through a premultiplied 8-bit bitmap,
+	/// so a partly transparent pixel's colour is rounded (more coarsely the lower
+	/// its alpha) and a fully transparent pixel comes back as 0, 0, 0, 0. Decode
+	/// with `PortableEncodedImageDecoder` where exact stored values matter.
+	/// @platform ios partial Pixels pass through a premultiplied 8-bit bitmap, so
+	/// a partly transparent pixel's colour is rounded (more coarsely the lower its
+	/// alpha) and a fully transparent pixel comes back as 0, 0, 0, 0. Decode with
+	/// `PortableEncodedImageDecoder` where exact stored values matter.
+	/// @platform linux partial GIF and TIFF are `ENCODED_IMAGE_DECODE_UNSUPPORTED`.
+	/// Embedded ICC profiles are ignored (a PNG's `gAMA` or `sRGB` chunk is
+	/// honoured), and a JPEG whose coefficient planes would exceed 134,217,728
+	/// coefficients, about 44 million pixels of 4:4:4 colour, is
+	/// `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` whatever the limits allow. Convert
+	/// such images to sRGB PNG or JPEG first.
+	/// @platform windows partial GIF and TIFF are
+	/// `ENCODED_IMAGE_DECODE_UNSUPPORTED`. Embedded ICC profiles are ignored (a
+	/// PNG's `gAMA` or `sRGB` chunk is honoured), and a JPEG whose coefficient
+	/// planes would exceed 134,217,728 coefficients, about 44 million pixels of
+	/// 4:4:4 colour, is `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` whatever the limits
+	/// allow. Convert such images to sRGB PNG or JPEG first.
+	/// @platform android partial GIF and TIFF are
+	/// `ENCODED_IMAGE_DECODE_UNSUPPORTED`. Embedded ICC profiles are ignored (a
+	/// PNG's `gAMA` or `sRGB` chunk is honoured), and a JPEG whose coefficient
+	/// planes would exceed 134,217,728 coefficients, about 44 million pixels of
+	/// 4:4:4 colour, is `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` whatever the limits
+	/// allow. Convert such images to sRGB PNG or JPEG first.
 	public EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits) { return SystemImageDecoderProvider.decode(encoded, limits); }
 }

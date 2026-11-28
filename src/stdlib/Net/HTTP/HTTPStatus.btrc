@@ -1,6 +1,19 @@
-/* HTTP status-code metadata. */
+//! The reason phrases of HTTP status codes.
 
+/// HTTP status-code metadata.
+///
+/// @example Reason phrases
+///     import Library.Net.HTTP.HTTPStatus;
+///
+///     if (HTTPStatus.reason(404) != "Not Found" || HTTPStatus.reason(418) != "Client Error") { return 1; }
+///     if (HTTPStatus.reason(100) != "") { return 1; }
 class HTTPStatus {
+	/// The reason phrase for a status line.
+	///
+	/// @returns the standard phrase for 200, 201, 204, 301, 302, 304, 400,
+	/// 401, 403, 404, 405, 500, 502 and 503; for other codes "OK" (2xx),
+	/// "Redirect" (3xx), "Client Error" (4xx) or "Server Error" (5xx); ""
+	/// for 1xx and anything outside 100 to 599
 	class string reason(int status) {
 		if (status == 200) { return "OK"; }
 		if (status == 201) { return "Created"; }

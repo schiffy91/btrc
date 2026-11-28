@@ -1,77 +1,169 @@
-/* btrc standard library — Math
- * Object-oriented math utilities inspired by Python's math module.
- *
- * Naming convention: the unsuffixed name is the int or float form (`abs`,
- * `sqrt`, `exp`); a `Double` suffix names the double-precision variant
- * (`absDouble`, `sqrtDouble`, `expDouble`). The older f-prefixed float names
- * (`fabs`, `fmax`, `fmin`, `fsum`, `fclamp`, `fsign`) and the all-caps
- * constant methods (`PI`, `E`, `TAU`, `INF`) are retained public API alongside
- * their `Double` counterparts (`PIDouble`, `EDouble`, `TAUDouble`, `INFDouble`).
- */
+//! Integer and floating-point math: constants, rounding, trigonometry,
+//! logarithms and a few number-theory helpers.
+//!
+//! Every member of `Math` is static. The plain name is the `int` or `float`
+//! form (`abs`, `sqrt`, `exp`) and a `Double` suffix names the `double` form
+//! (`absDouble`, `sqrtDouble`, `expDouble`). The older f-prefixed float names
+//! (`fabs`, `fmax`, `fmin`, `fsum`, `fclamp`, `fsign`) and the constants `PI`,
+//! `E`, `TAU` and `INF` remain beside their `Double` counterparts.
+//!
+//! Integer results that do not fit in an `int` saturate at its limits
+//! instead of wrapping. The `float` and `double` functions call the C math
+//! library and follow its rules for NaN, infinities and arguments outside a
+//! function's domain. Angles are in radians.
+//!
+//! @example
+//!     import Library.Core.Math;
+//!
+//!     if (Math.gcd(12, 18) != 6 || Math.lcm(4, 6) != 12) { return 1; }
+//!     if (Math.clamp(15, 0, 10) != 10 || Math.factorial(5) != 120) { return 1; }
+//!     if (Math.round(2.5f) != 3 || Math.truncate(-2.7f) != -2) { return 1; }
+//!     if (Math.powerDouble(2.0, -2) != 0.25 || Math.abs(-7) != 7) { return 1; }
+//!     if (!Math.isPrime(97) || Math.isPrime(91)) { return 1; }
+//!     double hypotenuse = Math.sqrtDouble(3.0 * 3.0 + 4.0 * 4.0);
+//!     if (Math.absDouble(hypotenuse - 5.0) > 1e-12) { return 1; }
 
 import Library.Core.Collections.Vector;
 
 #include <float.h>
 
+/// Static math functions and constants for `int`, `float` and `double`.
+///
+/// @see Random
 class Math {
 	/* Constants */
+	/// pi, the ratio of a circle's circumference to its diameter, as a `float`.
+	///
+	/// @returns 3.1415927
 	class float PI() { return 3.14159265358979323846f; }
 
+	/// Euler's number e, the base of the natural logarithm, as a `float`.
+	///
+	/// @returns 2.7182817
 	class float E() { return 2.71828182845904523536f; }
 
+	/// tau, two times pi, as a `float`.
+	///
+	/// @returns 6.2831855
 	class float TAU() { return 6.28318530717958647692f; }
 
+	/// Positive infinity as a `float`.
+	///
+	/// @returns the IEEE 754 positive infinity
 	class float INF() { return (float)INFINITY; }
 
+	/// pi as a `double`.
+	///
+	/// @returns 3.141592653589793
 	class double PIDouble() { return 3.14159265358979323846; }
 
+	/// Euler's number e as a `double`.
+	///
+	/// @returns 2.718281828459045
 	class double EDouble() { return 2.71828182845904523536; }
 
+	/// tau, two times pi, as a `double`.
+	///
+	/// @returns 6.283185307179586
 	class double TAUDouble() { return 6.28318530717958647692; }
 
+	/// Positive infinity as a `double`.
+	///
+	/// @returns the IEEE 754 positive infinity
 	class double INFDouble() { return (double)INFINITY; }
 
+	/// The largest finite `float` value, `FLT_MAX`, widened to `double`.
+	///
+	/// @returns about 3.4028235e38
 	class double maximumFiniteFloat() { return (double)FLT_MAX; }
 
 	/* Basic operations */
+	/// The absolute value of an `int`.
+	///
+	/// @returns `x` without its sign; 2147483647 for -2147483648, whose
+	/// absolute value does not fit
 	class int abs(int x) {
 		if (x == -2147483647 - 1) { return 2147483647; }
 		if (x < 0) { return -x; }
 		return x;
 	}
 
+	/// The absolute value of a `float`.
+	///
+	/// @returns `x` without its sign
 	class float fabs(float x) { return fabsf(x); }
 
+	/// Whether a `double` is neither infinite nor NaN.
+	///
+	/// @returns false for both infinities and for NaN
 	class bool isFinite(double x) { return isfinite(x); }
 
+	/// Whether a `float` is neither infinite nor NaN.
+	///
+	/// @returns false for both infinities and for NaN
 	class bool isFiniteFloat(float x) { return isfinite(x); }
 
+	/// The larger of two `int` values.
+	///
+	/// @returns `a` or `b`, whichever is larger
 	class int max(int a, int b) {
 		if (a > b) { return a; }
 		return b;
 	}
 
+	/// The smaller of two `int` values.
+	///
+	/// @returns `a` or `b`, whichever is smaller
 	class int min(int a, int b) {
 		if (a < b) { return a; }
 		return b;
 	}
 
+	/// The larger of two `float` values.
+	///
+	/// @returns the larger argument; the other one when an argument is NaN
 	class float fmax(float a, float b) { return fmaxf(a, b); }
 
+	/// The smaller of two `float` values.
+	///
+	/// @returns the smaller argument; the other one when an argument is NaN
 	class float fmin(float a, float b) { return fminf(a, b); }
 
+	/// The absolute value of a `double`.
+	///
+	/// @returns `x` without its sign
 	class double absDouble(double x) { return fabs(x); }
 
+	/// The larger of two `double` values.
+	///
+	/// @returns the larger argument; the other one when an argument is NaN
 	class double maxDouble(double a, double b) { return fmax(a, b); }
 
+	/// The smaller of two `double` values.
+	///
+	/// @returns the smaller argument; the other one when an argument is NaN
 	class double minDouble(double a, double b) { return fmin(a, b); }
 
+	/// Limits an `int` to the range from `lo` to `hi`.
+	///
+	/// @param x the value to limit
+	/// @param lo the lower limit
+	/// @param hi the upper limit, not below `lo`
+	/// @returns `lo` when `x` is below it, `hi` when `x` is above it, otherwise
+	/// `x`
 	class int clamp(int x, int lo, int hi) {
 		if (x < lo) { return lo; }
 		if (x > hi) { return hi; }
 		return x;
 	}
 
+	/// Limits a `double` to the range from `lo` to `hi`.
+	///
+	/// @param x the value to limit; a NaN is returned unchanged
+	/// @param lo the lower limit
+	/// @param hi the upper limit, not below `lo`
+	/// @returns `lo` when `x` is below it, `hi` when `x` is above it, otherwise
+	/// `x`
 	class double clampDouble(double x, double lo, double hi) {
 		if (x < lo) { return lo; }
 		if (x > hi) { return hi; }
@@ -79,6 +171,15 @@ class Math {
 	}
 
 	/* Power and roots */
+	/// Raises a `float` to an integer power by repeated squaring.
+	///
+	/// It takes O(log |exp|) multiplications.
+	///
+	/// @param base the number to raise
+	/// @param exp the exponent; a negative one gives the reciprocal
+	/// @returns `base` to the power `exp`; 1 when `exp` is 0, even for a base
+	/// of 0; positive infinity when `exp` is negative and the positive power
+	/// is 0
 	class float power(float base, int exp) {
 		float result = 1.0f;
 		long long signedExponent = (long long)exp;
@@ -96,6 +197,15 @@ class Math {
 		return result;
 	}
 
+	/// Raises a `double` to an integer power by repeated squaring.
+	///
+	/// It takes O(log |exp|) multiplications.
+	///
+	/// @param base the number to raise
+	/// @param exp the exponent; a negative one gives the reciprocal
+	/// @returns `base` to the power `exp`; 1 when `exp` is 0, even for a base
+	/// of 0; positive infinity when `exp` is negative and the positive power
+	/// is 0
 	class double powerDouble(double base, int exp) {
 		double result = 1.0;
 		long long signedExponent = (long long)exp;
@@ -113,11 +223,21 @@ class Math {
 		return result;
 	}
 
+	/// The square root of a `float`.
+	///
+	/// @returns the non-negative root; NaN for a negative `x`
 	class float sqrt(float x) { return sqrtf(x); }
 
+	/// The square root of a `double`.
+	///
+	/// @returns the non-negative root; NaN for a negative `x`
 	class double sqrtDouble(double x) { return sqrt(x); }
 
 	/* Factorial and combinatorics */
+	/// The factorial of `n`, the product of 1 through `n`.
+	///
+	/// @returns 1 for 0 and 1; 0 for a negative `n`; 2147483647 from `n` = 13 on,
+	/// where the result does not fit in an `int`
 	class int factorial(int n) {
 		if (n < 0) { return 0; }
 		int result = 1;
@@ -128,6 +248,10 @@ class Math {
 		return result;
 	}
 
+	/// The greatest common divisor of two integers, ignoring their signs.
+	///
+	/// @returns a value of 0 or more; 0 when both are 0; 2147483647 when the
+	/// divisor is 2147483648, as for -2147483648 and 0
 	class int gcd(int a, int b) {
 		long long left = (long long)a;
 		long long right = (long long)b;
@@ -141,6 +265,10 @@ class Math {
 		return left > 2147483647LL ? 2147483647 : (int)left;
 	}
 
+	/// The least common multiple of two integers, ignoring their signs.
+	///
+	/// @returns 0 when either is 0; 2147483647 when the result does not fit in
+	/// an `int`
 	class int lcm(int a, int b) {
 		if (a == 0 || b == 0) { return 0; }
 		long long left = (long long)a;
@@ -159,6 +287,13 @@ class Math {
 	}
 
 	/* Fibonacci */
+	/// The `n`th Fibonacci number, counting `fibonacci(0)` as 0 and
+	/// `fibonacci(1)` as 1.
+	///
+	/// It takes O(n) additions.
+	///
+	/// @returns 0 when `n` is 0 or less; 2147483647 from `n` = 47 on, where the
+	/// value does not fit in an `int`
 	class int fibonacci(int n) {
 		if (n <= 0) { return 0; }
 		if (n == 1) { return 1; }
@@ -176,6 +311,11 @@ class Math {
 	}
 
 	/* Integer checks */
+	/// Whether `n` is a prime number.
+	///
+	/// It tries odd divisors up to the square root of `n`, so it costs O(sqrt n).
+	///
+	/// @returns false for every `n` below 2
 	class bool isPrime(int n) {
 		if (n < 2) { return false; }
 		if (n < 4) { return true; }
@@ -188,11 +328,23 @@ class Math {
 		return true;
 	}
 
+	/// Whether `n` is divisible by 2.
+	///
+	/// @returns true for 0 and for even negative numbers
 	class bool isEven(int n) { return n % 2 == 0; }
 
+	/// Whether `n` is not divisible by 2.
+	///
+	/// @returns true for odd negative numbers too
 	class bool isOdd(int n) { return n % 2 != 0; }
 
 	/* Sum and product of lists */
+	/// The sum of a vector of `int` values.
+	///
+	/// The total is kept in 64 bits and saturated to the `int` range at the end.
+	///
+	/// @param items the values to add
+	/// @returns the total; 0 for a null or empty vector
 	class int sum(Vector<int> items) {
 		if (items == null) { return 0; }
 		long long total = 0LL;
@@ -202,6 +354,10 @@ class Math {
 		return (int)total;
 	}
 
+	/// The sum of a vector of `float` values, added in `double` precision.
+	///
+	/// @param items the values to add
+	/// @returns the total rounded to `float`; 0 for a null or empty vector
 	class float fsum(Vector<float> items) {
 		if (items == null) { return 0.0f; }
 		double total = 0.0;
@@ -209,6 +365,10 @@ class Math {
 		return (float)total;
 	}
 
+	/// The sum of a vector of `double` values.
+	///
+	/// @param items the values to add
+	/// @returns the total; 0 for a null or empty vector
 	class double sumDouble(Vector<double> items) {
 		if (items == null) { return 0.0; }
 		double total = 0.0;
@@ -217,43 +377,91 @@ class Math {
 	}
 
 	/* Trigonometric */
+	/// The sine of an angle in radians, as a `float`.
 	class float sin(float x) { return sinf(x); }
 
+	/// The cosine of an angle in radians, as a `float`.
 	class float cos(float x) { return cosf(x); }
 
+	/// The tangent of an angle in radians, as a `float`.
 	class float tan(float x) { return tanf(x); }
 
+	/// The arcsine of a `float`, in radians.
+	///
+	/// @returns an angle from -pi/2 to pi/2; NaN when `x` is outside -1 to 1
 	class float asin(float x) { return asinf(x); }
 
+	/// The arccosine of a `float`, in radians.
+	///
+	/// @returns an angle from 0 to pi; NaN when `x` is outside -1 to 1
 	class float acos(float x) { return acosf(x); }
 
+	/// The arctangent of a `float`, in radians.
+	///
+	/// @returns an angle from -pi/2 to pi/2
 	class float atan(float x) { return atanf(x); }
 
+	/// The angle from the positive x axis to the point (`x`, `y`), in radians, as
+	/// a `float`.
+	///
+	/// @returns an angle from -pi to pi
 	class float atan2(float y, float x) { return atan2f(y, x); }
 
+	/// The sine of an angle in radians, as a `double`.
 	class double sinDouble(double x) { return sin(x); }
 
+	/// The cosine of an angle in radians, as a `double`.
 	class double cosDouble(double x) { return cos(x); }
 
+	/// The tangent of an angle in radians, as a `double`.
 	class double tanDouble(double x) { return tan(x); }
 
+	/// The arcsine of a `double`, in radians.
+	///
+	/// @returns an angle from -pi/2 to pi/2; NaN when `x` is outside -1 to 1
 	class double asinDouble(double x) { return asin(x); }
 
+	/// The arccosine of a `double`, in radians.
+	///
+	/// @returns an angle from 0 to pi; NaN when `x` is outside -1 to 1
 	class double acosDouble(double x) { return acos(x); }
 
+	/// The arctangent of a `double`, in radians.
+	///
+	/// @returns an angle from -pi/2 to pi/2
 	class double atanDouble(double x) { return atan(x); }
 
+	/// The angle from the positive x axis to the point (`x`, `y`), in radians, as
+	/// a `double`.
+	///
+	/// @returns an angle from -pi to pi
 	class double atan2Double(double y, double x) { return atan2(y, x); }
 
 	/* Rounding */
+	/// Rounds a `float` up to a whole number.
+	///
+	/// @returns the smallest whole `float` not below `x`
 	class float ceil(float x) { return ceilf(x); }
 
+	/// Rounds a `float` down to a whole number.
+	///
+	/// @returns the largest whole `float` not above `x`
 	class float floor(float x) { return floorf(x); }
 
+	/// Rounds a `double` up to a whole number.
+	///
+	/// @returns the smallest whole `double` not below `x`
 	class double ceilDouble(double x) { return ceil(x); }
 
+	/// Rounds a `double` down to a whole number.
+	///
+	/// @returns the largest whole `double` not above `x`
 	class double floorDouble(double x) { return floor(x); }
 
+	/// Rounds a `float` to the nearest `int`, with halves going away from zero.
+	///
+	/// @returns the rounded value; 0 for NaN; the `int` limit nearest `x` when
+	/// it is outside the `int` range
 	class int round(float x) {
 		if (isnan(x)) { return 0; }
 		if (x >= (float)2147483647) { return 2147483647; }
@@ -261,6 +469,10 @@ class Math {
 		return (int)roundf(x);
 	}
 
+	/// Drops the fraction of a `float`, rounding toward zero, as an `int`.
+	///
+	/// @returns the whole part; 0 for NaN; the `int` limit nearest `x` when it
+	/// is outside the `int` range
 	class int truncate(float x) {
 		if (isnan(x)) { return 0; }
 		if (x >= (float)2147483647) { return 2147483647; }
@@ -268,61 +480,114 @@ class Math {
 		return (int)truncf(x);
 	}
 
+	/// Rounds a `double` to the nearest whole number, with halves going away
+	/// from zero.
+	///
+	/// @returns the rounded `double`; 0 for NaN; an infinity unchanged
 	class double roundDouble(double x) {
 		if (isnan(x)) { return 0.0; }
 		return round(x);
 	}
 
+	/// Drops the fraction of a `double`, rounding toward zero.
+	///
+	/// @returns the whole part as a `double`; 0 for NaN; an infinity unchanged
 	class double truncateDouble(double x) {
 		if (isnan(x)) { return 0.0; }
 		return trunc(x);
 	}
 
 	/* Logarithmic / Exponential */
+	/// The natural logarithm of a `float`.
+	///
+	/// @returns negative infinity for 0; NaN for a negative `x`
 	class float log(float x) { return logf(x); }
 
+	/// The base-10 logarithm of a `float`.
+	///
+	/// @returns negative infinity for 0; NaN for a negative `x`
 	class float log10(float x) { return log10f(x); }
 
+	/// The base-2 logarithm of a `float`.
+	///
+	/// @returns negative infinity for 0; NaN for a negative `x`
 	class float log2(float x) { return log2f(x); }
 
+	/// e raised to the power `x`, as a `float`.
+	///
+	/// @returns positive infinity when the result is too large for a `float`
 	class float exp(float x) { return expf(x); }
 
+	/// The natural logarithm of a `double`.
+	///
+	/// @returns negative infinity for 0; NaN for a negative `x`
 	class double logDouble(double x) { return log(x); }
 
+	/// The base-10 logarithm of a `double`.
+	///
+	/// @returns negative infinity for 0; NaN for a negative `x`
 	class double log10Double(double x) { return log10(x); }
 
+	/// The base-2 logarithm of a `double`.
+	///
+	/// @returns negative infinity for 0; NaN for a negative `x`
 	class double log2Double(double x) { return log2(x); }
 
+	/// e raised to the power `x`, as a `double`.
+	///
+	/// @returns positive infinity when the result is too large for a `double`
 	class double expDouble(double x) { return exp(x); }
 
 	/* Conversion */
+	/// Converts an angle from degrees to radians, as a `float`.
 	class float toRadians(float degrees) { return degrees * 3.14159265358979323846f / 180.0f; }
 
+	/// Converts an angle from radians to degrees, as a `float`.
 	class float toDegrees(float radians) { return radians * 180.0f / 3.14159265358979323846f; }
 
+	/// Converts an angle from degrees to radians, as a `double`.
 	class double toRadiansDouble(double degrees) { return degrees * 3.14159265358979323846 / 180.0; }
 
+	/// Converts an angle from radians to degrees, as a `double`.
 	class double toDegreesDouble(double radians) { return radians * 180.0 / 3.14159265358979323846; }
 
 	/* Utility */
+	/// Limits a `float` to the range from `lo` to `hi`.
+	///
+	/// @param val the value to limit; a NaN is returned unchanged
+	/// @param lo the lower limit
+	/// @param hi the upper limit, not below `lo`
+	/// @returns `lo` when `val` is below it, `hi` when `val` is above it,
+	/// otherwise `val`
 	class float fclamp(float val, float lo, float hi) {
 		if (val < lo) { return lo; }
 		if (val > hi) { return hi; }
 		return val;
 	}
 
+	/// The sign of an `int`.
+	///
+	/// @returns 1 for a positive `x`, -1 for a negative one, 0 for 0
 	class int sign(int x) {
 		if (x > 0) { return 1; }
 		if (x < 0) { return -1; }
 		return 0;
 	}
 
+	/// The sign of a `float`.
+	///
+	/// @returns 1 for a positive `x`, -1 for a negative one; 0 for either zero
+	/// and for NaN
 	class float fsign(float x) {
 		if (x > 0.0f) { return 1.0f; }
 		if (x < 0.0f) { return -1.0f; }
 		return 0.0f;
 	}
 
+	/// The sign of a `double`.
+	///
+	/// @returns 1 for a positive `x`, -1 for a negative one; 0 for either zero
+	/// and for NaN
 	class double signDouble(double x) {
 		if (x > 0.0) { return 1.0; }
 		if (x < 0.0) { return -1.0; }

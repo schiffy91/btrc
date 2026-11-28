@@ -1,17 +1,44 @@
-/* A Bluetooth device address as a value: six bytes, written
- * "AA:BB:CC:DD:EE:FF". No I/O, so it is the same on every target. */
+//! A Bluetooth device address as a value: six bytes, written
+//! "AA:BB:CC:DD:EE:FF".
+//!
+//! The written form puts the most significant byte first. The kernel's socket
+//! structures hold the same six bytes in the opposite order, which `toWire`
+//! and `fromWire` convert. No I/O, so it is the same on every target.
+//!
+//! @example
+//!     import Library.Hardware.Bluetooth.BluetoothAddress;
+//!
+//!     BluetoothAddress? parsed = BluetoothAddress.parse("00:1a:7d:da:71:0f");
+//!     if (parsed == null) { return 1; }
+//!     BluetoothAddress address = parsed;
+//!     if (address.toString() != "00:1A:7D:DA:71:0F" || address.bytes().get(1) != 0x1A) { return 1; }
+//!     if (address.isAny() || !BluetoothAddress.any().isAny()) { return 1; }
+//!     if (BluetoothAddress.parse("00-1A-7D-DA-71-0F") != null) { return 1; }
+//!     if (!address.equals(BluetoothAddress.parse("00:1A:7D:DA:71:0F"))) { return 1; }
 
 import Library.Core.Bytes;
 
+/// A Bluetooth device address: six bytes, compared by value.
+///
+/// An address never changes after it is made; `bytes` returns a copy.
 class BluetoothAddress {
 	private Bytes octets;
 
-	/* The six bytes in the order they are written. */
+	/// Makes an address from its six bytes in the order they are written.
+	///
+	/// @param octets the six bytes, most significant first; they are copied
+	/// @throws "A Bluetooth address is six bytes" when `octets` is null or not
+	/// six bytes long
 	public BluetoothAddress(Bytes? octets) {
 		if (octets == null || octets.length != 6) { throw "A Bluetooth address is six bytes"; }
 		self.octets = octets.slice(0, 6);
 	}
 
+	/// The value of one hexadecimal digit.
+	///
+	/// @param letter a character of an address's written form
+	/// @returns 0 to 15 for a decimal digit or a letter from a to f in either
+	/// case, or -1 for any other character
 	class int digit(char letter) {
 		if (letter >= '0' && letter <= '9') { return (int)letter - (int)'0'; }
 		if (letter >= 'a' && letter <= 'f') { return (int)letter - (int)'a' + 10; }
@@ -19,8 +46,11 @@ class BluetoothAddress {
 		return -1;
 	}
 
-	/* Read "AA:BB:CC:DD:EE:FF", in either case. Null when the text is not
-	 * an address. */
+	/// Reads an address written "AA:BB:CC:DD:EE:FF", in either case.
+	///
+	/// @param text exactly 17 characters: six pairs of hex digits separated
+	/// by colons
+	/// @returns the address, or null when `text` is null or not in that form
 	class BluetoothAddress? parse(string? text) {
 		if (text == null || text.length != 17) { return null; }
 		Bytes octets = Bytes();
@@ -33,27 +63,48 @@ class BluetoothAddress {
 		return BluetoothAddress(octets);
 	}
 
-	/* The address that stands for any adapter. */
+	/// The all-zero address, which stands for any adapter when binding or
+	/// listening.
+	///
+	/// @returns "00:00:00:00:00:00"
+	/// @see isAny
 	class BluetoothAddress any() {
 		Bytes octets = Bytes();
 		for (int index = 0; index < 6; index++) { octets.append(0); }
 		return BluetoothAddress(octets);
 	}
 
-	/* An address from the six bytes as the kernel orders them: last first. */
+	/// Makes an address from the six bytes as the kernel orders them: last
+	/// written byte first.
+	///
+	/// @param wire six readable bytes, such as the address field of a socket
+	/// address; reading fewer is undefined behaviour
+	/// @returns the address
+	/// @see toWire
 	class BluetoothAddress fromWire(unsigned char* wire) {
 		Bytes octets = Bytes();
 		for (int index = 5; index >= 0; index--) { octets.append((int)wire[index]); }
 		return BluetoothAddress(octets);
 	}
 
-	/* Write the six bytes as the kernel orders them. */
+	/// Writes the six bytes as the kernel orders them: last written byte
+	/// first.
+	///
+	/// @param wire room for six bytes, which are all overwritten
+	/// @see fromWire
 	public void toWire(unsigned char* wire) {
 		for (int index = 0; index < 6; index++) { wire[index] = (unsigned char)self.octets.get(5 - index); }
 	}
 
+	/// The six bytes in the order they are written.
+	///
+	/// @returns a new copy; changing it does not change the address
 	public Bytes bytes() { return self.octets.slice(0, 6); }
 
+	/// Whether two addresses have the same six bytes; the same as `==`.
+	///
+	/// @param other the address to compare with
+	/// @returns false when `other` is null
 	public bool equals(BluetoothAddress? other) { return self.__eq__(other); }
 
 	public bool __eq__(BluetoothAddress? other) {
@@ -64,6 +115,10 @@ class BluetoothAddress {
 
 	public bool __ne__(BluetoothAddress? other) { return !self.__eq__(other); }
 
+	/// Whether this is the all-zero address that stands for any adapter.
+	///
+	/// @returns true for "00:00:00:00:00:00"
+	/// @see any
 	public bool isAny() {
 		for (int index = 0; index < 6; index++) {
 			if (self.octets.get(index) != 0) { return false; }
@@ -71,6 +126,10 @@ class BluetoothAddress {
 		return true;
 	}
 
+	/// The written form of the address.
+	///
+	/// @returns six pairs of upper-case hex digits separated by colons, such
+	/// as "00:1A:7D:DA:71:0F"
 	public string toString() {
 		string digits = "0123456789ABCDEF";
 		string text = "";

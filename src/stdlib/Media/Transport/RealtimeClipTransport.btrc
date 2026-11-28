@@ -1,13 +1,70 @@
-/* btrc standard library — generic clip transport contract.
- *
- * IRealtimeClipTransport is the compile-time contract shared by product
- * adapters and the preallocated stdlib implementation. The control thread owns
- * clips and transport values. realtimeProgram() lends one non-owning callback
- * pair, and renderer() one plain-data render handle, until suspend() returns;
- * neither may be retained across that drain barrier or close(). Commands,
- * events, retirements, capture, and telemetry are all bounded by
- * RealtimeClipTransportLimits.
- */
+//! Plays clips from the realtime audio callback: one clip at a time, with play,
+//! pause, seek, speed, volume and loops, driven by commands from a control
+//! thread.
+//!
+//! `RealtimeClipTransport.open` allocates everything the callback will use,
+//! sized by `RealtimeClipTransportLimits`. `stage` copies a `RealtimeClip` into
+//! the transport and returns a token; `activate` makes that clip the current
+//! one, paused at frame 0; `play`, `pause`, `seek`, `setSpeed`, `setVolume` and
+//! `setLoop` act on the current clip. These calls only queue a command: the
+//! callback applies the queued commands in order at the start of its next
+//! block, so their status says whether the command was queued, and a command
+//! for a clip that is no longer current by then does nothing. What happened
+//! comes back as events (`pollEvent`), the playhead (`clock`) and counters
+//! (`telemetry`).
+//!
+//! The callback side is `realtimeProgram()`, a whole program for an audio
+//! session, or `renderer()` with `RealtimeClipTransport.render` for a
+//! `@realtime` program that mixes the transport with other sources. Rendering
+//! neither allocates, locks nor waits. Both loans end at `suspend()`, the
+//! transport's drain barrier: it closes callback admission, waits for a render
+//! already inside, and from then on a render writes silence and touches no clip
+//! state. Stop calling the transport before `close()`, which frees the callback
+//! state.
+//!
+//! Clip positions (seek, loop bounds, `RealtimeClipClock.frame()`) count clip
+//! frames, at the transport format's sample rate. Between frames the transport
+//! interpolates linearly, so a speed other than 1 changes the pitch. Each
+//! output sample is the clip sample times the volume; with practice configured
+//! (see `RealtimeClipPracticeConfiguration`), monitoring and the click are added
+//! and the sum is clamped to -1 to 1.
+//!
+//! A block that does not follow the previous one (a new `streamEpoch`, a
+//! discontinuity flag, or an `outputDeviceFrame` other than where the last block
+//! ended) re-anchors a playing clip's practice mapping at the block's first
+//! frame under a new mapping generation; the playhead does not move.
+//!
+//! Every member except `render` and `renderWithClock` belongs to one control
+//! thread.
+//!
+//! @example Playing a clip to its end
+//!     import Library.Media.Audio.RealtimeAudio;
+//!     import Library.Media.Transport.RealtimeClipTransport;
+//!
+//!     var format = RealtimeAudioFormat(8000, 1);
+//!     var limits = RealtimeClipTransportLimits(8, 2, 8, 8, 2, 8, 8);
+//!     RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, limits)).transport();
+//!     RealtimeClip clip = RealtimeClip.open(format, 6LL).clip();
+//!     const float samples[6] = {0.5f, 0.25f, 0.125f, -0.125f, -0.25f, -0.5f};
+//!     if (!clip.tryWriteChannel(0, 0LL, Span(samples))) { return 1; }
+//!     RealtimeClipToken token = transport.stage(clip).token();
+//!     clip.close();
+//!     if (transport.activate(token) != REALTIME_CLIP_TRANSPORT_OK || transport.play(token) != REALTIME_CLIP_TRANSPORT_OK) { return 1; }
+//!
+//!     // What the device would do: render two blocks of four frames.
+//!     const float noInput[1] = {0.0f};
+//!     float output[4];
+//!     struct AudioBlockView block = {0, 1, 4, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+//!     RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+//!     if (output[0] != 0.5f || output[3] != -0.125f) { return 1; }
+//!     block.outputDeviceFrame = 4ULL;
+//!     RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+//!     if (output[1] != -0.5f || output[2] != 0.0f) { return 1; }
+//!
+//!     if (transport.pollEvent().value().kind() != REALTIME_CLIP_ACTIVATED || transport.pollEvent().value().kind() != REALTIME_CLIP_COMPLETED) { return 1; }
+//!     RealtimeClipTransportTelemetry counters = transport.telemetry().telemetry();
+//!     if (counters.renderedFrames() != 6ULL || counters.silentFrames() != 2ULL || counters.stagedClips() != 0) { return 1; }
+//!     if (transport.suspend() != REALTIME_CLIP_TRANSPORT_OK || transport.close() != REALTIME_CLIP_TRANSPORT_OK) { return 1; }
 
 import Library.Media.Audio.RealtimeAudio;
 import Library.Media.Realtime.OwnedBuffer;
@@ -15,31 +72,67 @@ import Library.Media.Realtime.RealtimeClock;
 import Library.Media.Transport.RealtimeClipPractice;
 import Library.Media.Transport.RealtimeClipTransportRuntime;
 
+/// The outcome of a transport call.
 enum RealtimeClipTransportStatus {
+	/// Done, or for a command, queued for the next block.
 	REALTIME_CLIP_TRANSPORT_OK,
+	/// A null argument, a clip that is closed or in another format, or a seek or
+	/// loop outside the clip.
 	REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT,
+	/// The transport is suspended or closed, or the clip is not in the state the
+	/// call needs: a clip activated twice, or a command for a clip that was staged
+	/// but never activated.
 	REALTIME_CLIP_TRANSPORT_WRONG_STATE,
+	/// No clip has that token: it was never staged, or it has been retired.
 	REALTIME_CLIP_TRANSPORT_NOT_FOUND,
+	/// Every staged-clip slot is in use, the token counter is used up, or the
+	/// command queue is full.
 	REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED,
+	/// A clip or a capacity too large to allocate.
 	REALTIME_CLIP_TRANSPORT_LIMIT_EXCEEDED,
+	/// Memory ran out.
 	REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY,
+	/// An internal failure, such as a clock read that kept racing the callback or
+	/// a `suspend` whose wait expired.
 	REALTIME_CLIP_TRANSPORT_FAILED
 };
 
+/// Where the current clip's playback is.
 enum RealtimeClipPlaybackState {
+	/// No clip is current.
 	REALTIME_CLIP_STAGED,
+	/// The current clip is stopped at its playhead.
 	REALTIME_CLIP_PAUSED,
+	/// The current clip is playing.
 	REALTIME_CLIP_PLAYING,
+	/// The current clip reached its end and is kept under
+	/// `REALTIME_CLIP_RETAIN_AT_END`.
 	REALTIME_CLIP_ENDED
 };
 
+/// What happened to a clip, as `pollEvent` reports it.
 enum RealtimeClipEventKind {
+	/// The clip became the current clip.
 	REALTIME_CLIP_ACTIVATED,
+	/// The current clip was retired because another clip was activated.
 	REALTIME_CLIP_REPLACED,
+	/// The clip was retired by `cancel`.
 	REALTIME_CLIP_CANCELLED,
+	/// The clip played to its end; it is retired unless the transport keeps
+	/// finished clips.
 	REALTIME_CLIP_COMPLETED
 };
 
+/// The fixed capacities a transport allocates when it opens.
+///
+/// @example
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var limits = RealtimeClipTransportLimits(256, 4, 64, 64, 4, 4096, 64);
+///     if (limits.captureCapacity() != 4096 || limits.maximumStagedClips() != 4) { return 1; }
+///     bool rejected = false;
+///     try { RealtimeClipTransportLimits(256, 4, 64, 64, 2, 4096, 64); } catch (string error) { rejected = error == "invalid realtime clip transport limits"; }
+///     if (!rejected) { return 1; }
 class RealtimeClipTransportLimits {
 	private int _maximumBlockFrames;
 	private int _maximumStagedClips;
@@ -49,6 +142,24 @@ class RealtimeClipTransportLimits {
 	private int _captureCapacity;
 	private int _telemetryCapacity;
 
+	/// Sets the capacities.
+	///
+	/// @param maximumBlockFrames the most frames a rendered block may have, 1 to
+	/// 8192; a larger block renders silence
+	/// @param maximumStagedClips how many clips the transport holds at once,
+	/// staged or current, 1 to 4096
+	/// @param commandCapacity commands that can wait for the next block, 1 to 65536
+	/// @param eventCapacity events that can wait for `pollEvent`, 1 to 65536;
+	/// events beyond it are dropped and counted
+	/// @param retirementCapacity retired clips that can wait for the control
+	/// thread to free them, from `maximumStagedClips` to 65536; a clip whose
+	/// retirement is dropped keeps its slot until `close`
+	/// @param captureCapacity captured input frames that can wait for
+	/// `pollPracticeInput`, from `maximumBlockFrames` to 16777216
+	/// @param telemetryCapacity practice snapshots that can wait for
+	/// `pollPracticeTelemetry`, 1 to 65536
+	/// @throws "invalid realtime clip transport limits" when a value is out of
+	/// range
 	public RealtimeClipTransportLimits(int maximumBlockFrames, int maximumStagedClips, int commandCapacity, int eventCapacity, int retirementCapacity, int captureCapacity, int telemetryCapacity) {
 		if (maximumBlockFrames <= 0 || maximumBlockFrames > 8192 || maximumStagedClips <= 0 || maximumStagedClips > 4096 || commandCapacity <= 0 || commandCapacity > 65536 || eventCapacity <= 0 || eventCapacity > 65536 || retirementCapacity < maximumStagedClips || retirementCapacity > 65536 || captureCapacity < maximumBlockFrames || captureCapacity > 16777216 || telemetryCapacity <= 0 || telemetryCapacity > 65536) { throw "invalid realtime clip transport limits"; }
 		self._maximumBlockFrames = maximumBlockFrames;
@@ -60,31 +171,88 @@ class RealtimeClipTransportLimits {
 		self._telemetryCapacity = telemetryCapacity;
 	}
 
+	/// The most frames a rendered block may have.
+	///
+	/// @returns 1 to 8192
 	public int maximumBlockFrames() { return self._maximumBlockFrames; }
 
+	/// How many clips the transport holds at once.
+	///
+	/// @returns 1 to 4096
 	public int maximumStagedClips() { return self._maximumStagedClips; }
 
+	/// How many commands can wait for the next block.
+	///
+	/// @returns 1 to 65536
 	public int commandCapacity() { return self._commandCapacity; }
 
+	/// How many events can wait for `pollEvent`.
+	///
+	/// @returns 1 to 65536
 	public int eventCapacity() { return self._eventCapacity; }
 
+	/// How many retired clips can wait to be freed.
+	///
+	/// @returns at least `maximumStagedClips()`
 	public int retirementCapacity() { return self._retirementCapacity; }
 
+	/// How many captured input frames can wait for `pollPracticeInput`.
+	///
+	/// @returns at least `maximumBlockFrames()`
 	public int captureCapacity() { return self._captureCapacity; }
 
+	/// How many practice snapshots can wait for `pollPracticeTelemetry`.
+	///
+	/// @returns 1 to 65536
 	public int telemetryCapacity() { return self._telemetryCapacity; }
 }
 
+/// What happens to a clip that plays to its end.
 enum RealtimeClipCompletionPolicy {
+	/// The clip is retired: its token stops working and its samples are freed.
 	REALTIME_CLIP_RETIRE_AT_END,
+	/// The clip stays current in `REALTIME_CLIP_ENDED`: `play` restarts it from
+	/// frame 0 and `seek` moves it back to paused.
 	REALTIME_CLIP_RETAIN_AT_END
 };
 
+/// The format, capacities and completion policy a transport opens with.
+///
+/// @example Keeping a finished clip
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var format = RealtimeAudioFormat(8000, 1);
+///     var configuration = RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4), REALTIME_CLIP_RETAIN_AT_END);
+///     RealtimeClipTransport transport = RealtimeClipTransport.open(configuration).transport();
+///     RealtimeClipToken token = transport.stage(RealtimeClip.open(format, 4LL).clip()).token();
+///     transport.activate(token);
+///     transport.play(token);
+///     const float noInput[1] = {0.0f};
+///     float output[4];
+///     struct AudioBlockView block = {0, 1, 4, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+///     RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+///     RealtimeClipClock ended = transport.clock(token).clock();
+///     if (ended.state() != REALTIME_CLIP_ENDED || ended.frame() != 4LL) { return 1; }
+///     transport.play(token);
+///     block.frameCount = 2;
+///     block.outputDeviceFrame = 4ULL;
+///     RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output, (size_t)2));
+///     if (transport.clock(token).clock().frame() != 2LL) { return 1; }
+///     transport.suspend();
+///     transport.close();
 class RealtimeClipTransportConfiguration {
 	private RealtimeAudioFormat _format;
 	private RealtimeClipTransportLimits _limits;
 	private RealtimeClipCompletionPolicy _completionPolicy;
 
+	/// Makes a configuration.
+	///
+	/// @param completionPolicy what happens to a clip that plays to its end
+	/// @throws "invalid realtime clip transport configuration" when `format` or
+	/// `limits` is null
+	/// @throws "invalid realtime clip completion policy" for a value that is not a
+	/// `RealtimeClipCompletionPolicy`
 	public RealtimeClipTransportConfiguration(RealtimeAudioFormat format, RealtimeClipTransportLimits limits, RealtimeClipCompletionPolicy completionPolicy = REALTIME_CLIP_RETIRE_AT_END) {
 		if (format == null || limits == null) { throw "invalid realtime clip transport configuration"; }
 		if (completionPolicy != REALTIME_CLIP_RETIRE_AT_END && completionPolicy != REALTIME_CLIP_RETAIN_AT_END) { throw "invalid realtime clip completion policy"; }
@@ -93,15 +261,42 @@ class RealtimeClipTransportConfiguration {
 		self._completionPolicy = completionPolicy;
 	}
 
+	/// The sample rate and channel count of every clip and block.
+	///
+	/// @returns the format
 	public RealtimeAudioFormat format() { return self._format; }
 
+	/// The capacities.
+	///
+	/// @returns the limits
 	public RealtimeClipTransportLimits limits() { return self._limits; }
 
 	/* Retained clips keep their token and samples until cancellation,
 	 * replacement, or close. Play restarts at zero; seek preserves pause. */
+	/// What happens to a clip that plays to its end.
+	///
+	/// @returns the policy
 	public RealtimeClipCompletionPolicy completionPolicy() { return self._completionPolicy; }
 }
 
+/// The samples of one clip, filled on the control thread and copied into a
+/// transport by `RealtimeClipTransport.stage`.
+///
+/// The clip stores each channel's frames together, all set to 0 when it opens.
+/// Staging copies them, so a clip can be changed, reused or closed afterwards.
+/// `close` frees the samples, and so does the destructor.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var clip = RealtimeClip.open(RealtimeAudioFormat(48000, 2), 4LL).clip();
+///     const float tail[2] = {0.5f, -0.5f};
+///     if (!clip.tryWriteChannel(0, 2LL, Span(tail)) || clip.tryWriteChannel(2, 0LL, Span(tail))) { return 1; }
+///     float copied[4];
+///     if (!clip.tryCopyChannel(0, 0LL, Span(copied)) || copied[0] != 0.0f || copied[3] != -0.5f) { return 1; }
+///     clip.close();
+///     if (clip.isOpen() || clip.tryCopyChannel(0, 0LL, Span(copied))) { return 1; }
 class RealtimeClip {
 	private RealtimeAudioFormat _format;
 	private long long _frames;
@@ -115,6 +310,12 @@ class RealtimeClip {
 		self._closed = false;
 	}
 
+	/// Allocates a clip of `frames` frames, every sample 0.
+	///
+	/// @returns the clip; `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for a null
+	/// format or `frames` of 0 or less; `REALTIME_CLIP_TRANSPORT_LIMIT_EXCEEDED`
+	/// when the samples are too many to allocate;
+	/// `REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY`
 	class RealtimeClipOpenResult open(RealtimeAudioFormat format, long long frames) {
 		if (format == null || frames <= 0LL) { return RealtimeClipOpenResult.Failed(REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT); }
 		unsigned long long channels = (unsigned long long)format.channels();
@@ -131,12 +332,28 @@ class RealtimeClip {
 		return RealtimeClipOpenResult.Opened(RealtimeClip(format, frames, samples));
 	}
 
+	/// The sample rate and channel count.
+	///
+	/// @returns the format the clip was opened with
 	public RealtimeAudioFormat format() { return self._format; }
 
+	/// The clip's length.
+	///
+	/// @returns frames per channel
 	public long long frames() { return self._frames; }
 
+	/// Whether the samples are still allocated.
+	///
+	/// @returns false after `close`
 	public bool isOpen() { return !self._closed && self._samples != null && self._samples.opened(); }
 
+	/// Copies samples into one channel, starting at a frame.
+	///
+	/// @param channel zero-based, below the format's channel count
+	/// @param firstFrame where the first sample goes, 0 to `frames()`
+	/// @param source the samples; they must fit before the clip's end
+	/// @returns false, writing nothing, when the clip is closed, the channel or
+	/// range is outside the clip, the span is invalid, or a sample is not finite
 	public bool tryWriteChannel(int channel, long long firstFrame, Span<const float> source) {
 		if (!self.isOpen() || channel < 0 || channel >= self._format.channels() || firstFrame < 0LL || firstFrame > self._frames || !source.isValid() || (unsigned long long)source.length > (unsigned long long)(self._frames - firstFrame)) { return false; }
 		for (size_t index = (size_t)0; index < source.length; index++) {
@@ -152,6 +369,14 @@ class RealtimeClip {
 		return true;
 	}
 
+	/// Copies samples out of one channel, starting at a frame.
+	///
+	/// @param channel zero-based, below the format's channel count
+	/// @param firstFrame the first frame to copy, 0 to `frames()`
+	/// @param destination receives one sample per element; it must not reach past
+	/// the clip's end
+	/// @returns false when the clip is closed, the channel or range is outside the
+	/// clip, or the span is invalid
 	public bool tryCopyChannel(int channel, long long firstFrame, Span<float> destination) {
 		if (!self.isOpen() || channel < 0 || channel >= self._format.channels() || firstFrame < 0LL || firstFrame > self._frames || !destination.isValid() || (unsigned long long)destination.length > (unsigned long long)(self._frames - firstFrame)) { return false; }
 		OwnedBuffer<float>? samples = self._samples;
@@ -163,6 +388,9 @@ class RealtimeClip {
 		return true;
 	}
 
+	/// Frees the samples; later calls do nothing.
+	///
+	/// @returns always true
 	public bool close() {
 		if (self._closed) { return true; }
 		OwnedBuffer<float>? samples = self._samples;
@@ -175,6 +403,17 @@ class RealtimeClip {
 	public void __del__() { self.close(); }
 }
 
+/// The outcome of `RealtimeClip.open`: a clip, or a status.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var opened = RealtimeClip.open(RealtimeAudioFormat(48000, 2), 0LL);
+///     if (opened.succeeded() || opened.status() != REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT) { return 1; }
+///     bool threw = false;
+///     try { opened.clip(); } catch (string error) { threw = error == "RealtimeClipOpenResult failed"; }
+///     if (!threw) { return 1; }
 class RealtimeClipOpenResult {
 	private RealtimeClipTransportStatus _status;
 	private RealtimeClip? _value;
@@ -184,14 +423,31 @@ class RealtimeClipOpenResult {
 		self._value = value;
 	}
 
+	/// A successful result.
+	///
+	/// @returns a result holding `value`
 	class RealtimeClipOpenResult Opened(RealtimeClip value) { return RealtimeClipOpenResult(REALTIME_CLIP_TRANSPORT_OK, value); }
 
+	/// A failed result.
+	///
+	/// @param status the failure; not `REALTIME_CLIP_TRANSPORT_OK`
+	/// @returns a result with no clip
 	class RealtimeClipOpenResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipOpenResult(status, null); }
 
+	/// Whether the clip was allocated.
+	///
+	/// @returns true when the status is `REALTIME_CLIP_TRANSPORT_OK`
 	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
 
+	/// The result's status.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` on success
 	public RealtimeClipTransportStatus status() { return self._status; }
 
+	/// The allocated clip.
+	///
+	/// @returns the clip of a successful result
+	/// @throws "RealtimeClipOpenResult failed" when the result failed
 	public RealtimeClip clip() {
 		RealtimeClip? v = self._value;
 		if (v == null) { throw "RealtimeClipOpenResult failed"; }
@@ -199,14 +455,32 @@ class RealtimeClipOpenResult {
 	}
 }
 
+/// Names one staged clip inside one transport.
+///
+/// A transport numbers its clips from 1 and never reuses a number. Two tokens
+/// are equal when their numbers are.
+///
+/// @example
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     if (RealtimeClipToken(3ULL) != RealtimeClipToken(3ULL) || RealtimeClipToken(3ULL).value() != 3ULL) { return 1; }
+///     bool rejected = false;
+///     try { RealtimeClipToken(0ULL); } catch (string error) { rejected = error == "invalid realtime clip token"; }
+///     if (!rejected) { return 1; }
 class RealtimeClipToken {
 	private unsigned long long _value;
 
+	/// Wraps a token number.
+	///
+	/// @throws "invalid realtime clip token" when `value` is 0
 	public RealtimeClipToken(unsigned long long value) {
 		if (value == 0ULL) { throw "invalid realtime clip token"; }
 		self._value = value;
 	}
 
+	/// The token's number.
+	///
+	/// @returns a nonzero number
 	public unsigned long long value() { return self._value; }
 
 	public bool __eq__(RealtimeClipToken? other) {
@@ -218,6 +492,23 @@ class RealtimeClipToken {
 	public bool __ne__(RealtimeClipToken? other) { return !self.__eq__(other); }
 }
 
+/// The outcome of `RealtimeClipTransport.stage`: a token, or a status.
+///
+/// @example Running out of slots
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var format = RealtimeAudioFormat(48000, 2);
+///     RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(128, 1, 8, 8, 1, 128, 8))).transport();
+///     RealtimeClip clip = RealtimeClip.open(format, 16LL).clip();
+///     if (!transport.stage(clip).succeeded()) { return 1; }
+///     var full = transport.stage(clip);
+///     if (full.succeeded() || full.status() != REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED) { return 1; }
+///     bool threw = false;
+///     try { full.token(); } catch (string error) { threw = error == "RealtimeClipStageResult failed"; }
+///     if (!threw) { return 1; }
+///     transport.suspend();
+///     transport.close();
 class RealtimeClipStageResult {
 	private RealtimeClipTransportStatus _status;
 	private RealtimeClipToken? _value;
@@ -227,14 +518,31 @@ class RealtimeClipStageResult {
 		self._value = value;
 	}
 
+	/// A successful result.
+	///
+	/// @returns a result holding `value`
 	class RealtimeClipStageResult Staged(RealtimeClipToken value) { return RealtimeClipStageResult(REALTIME_CLIP_TRANSPORT_OK, value); }
 
+	/// A failed result.
+	///
+	/// @param status the failure; not `REALTIME_CLIP_TRANSPORT_OK`
+	/// @returns a result with no token
 	class RealtimeClipStageResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipStageResult(status, null); }
 
+	/// Whether the clip was staged.
+	///
+	/// @returns true when the status is `REALTIME_CLIP_TRANSPORT_OK`
 	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
 
+	/// The result's status.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` on success
 	public RealtimeClipTransportStatus status() { return self._status; }
 
+	/// The staged clip's token.
+	///
+	/// @returns the token of a successful result
+	/// @throws "RealtimeClipStageResult failed" when the result failed
 	public RealtimeClipToken token() {
 		RealtimeClipToken? v = self._value;
 		if (v == null) { throw "RealtimeClipStageResult failed"; }
@@ -242,22 +550,47 @@ class RealtimeClipStageResult {
 	}
 }
 
+/// Where a transport is in its life.
 enum RealtimeClipTransportLifecycle {
+	/// Open: commands are accepted and the callback may render.
 	REALTIME_CLIP_TRANSPORT_ACTIVE,
+	/// `suspend` has returned: no render touches clip state, commands are refused,
+	/// and the polls and reads still work until `close`.
 	REALTIME_CLIP_TRANSPORT_DRAINED,
+	/// `close` has freed the callback state.
 	REALTIME_CLIP_TRANSPORT_CLOSED
 };
 
+/// A playback volume in thousandths of the clip's level, from silence to the
+/// clip as it is.
+///
+/// @example
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     if (RealtimePlaybackVolume(500).permille() != 500 || RealtimePlaybackVolume.unity() != RealtimePlaybackVolume(1000)) { return 1; }
+///     bool rejected = false;
+///     try { RealtimePlaybackVolume(1001); } catch (string error) { rejected = error == "invalid realtime playback volume"; }
+///     if (!rejected) { return 1; }
 class RealtimePlaybackVolume {
 	private int _permille;
 
+	/// Makes a volume.
+	///
+	/// @param permille 0 (silent) to 1000 (unchanged)
+	/// @throws "invalid realtime playback volume" when `permille` is out of range
 	public RealtimePlaybackVolume(int permille) {
 		if (permille < 0 || permille > 1000) { throw "invalid realtime playback volume"; }
 		self._permille = permille;
 	}
 
+	/// The clip's own level.
+	///
+	/// @returns a volume of 1000
 	class RealtimePlaybackVolume unity() { return RealtimePlaybackVolume(1000); }
 
+	/// The volume in thousandths.
+	///
+	/// @returns 0 to 1000
 	public int permille() { return self._permille; }
 
 	public bool __eq__(RealtimePlaybackVolume? other) {
@@ -269,6 +602,20 @@ class RealtimePlaybackVolume {
 	public bool __ne__(RealtimePlaybackVolume? other) { return !self.__eq__(other); }
 }
 
+/// A loop region of a clip, from a start frame up to but not including an end
+/// frame, or no loop.
+///
+/// The transport checks the region against the clip in `setLoop`.
+///
+/// @example
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var loop = RealtimePlaybackLoop.active(2LL, 6LL);
+///     if (!loop.enabled() || loop.endFrame() - loop.startFrame() != 4LL) { return 1; }
+///     if (RealtimePlaybackLoop.disabled().enabled()) { return 1; }
+///     bool rejected = false;
+///     try { RealtimePlaybackLoop.active(6LL, 2LL); } catch (string error) { rejected = error == "invalid realtime playback loop"; }
+///     if (!rejected) { return 1; }
 class RealtimePlaybackLoop {
 	private bool _enabled;
 	private long long _startFrame;
@@ -281,32 +628,75 @@ class RealtimePlaybackLoop {
 		self._endFrame = endFrame;
 	}
 
+	/// No loop.
+	///
+	/// @returns a loop whose `enabled()` is false
 	class RealtimePlaybackLoop disabled() { return RealtimePlaybackLoop(false, 0LL, 0LL); }
 
+	/// Loops the clip frames from `startFrame` up to `endFrame`.
+	///
+	/// @returns the loop
+	/// @throws "invalid realtime playback loop" when `startFrame` is negative or
+	/// `endFrame` is not above it
 	class RealtimePlaybackLoop active(long long startFrame, long long endFrame) { return RealtimePlaybackLoop(true, startFrame, endFrame); }
 
+	/// Whether the loop is on.
+	///
+	/// @returns false for `disabled()`
 	public bool enabled() { return self._enabled; }
 
+	/// The first frame of the loop.
+	///
+	/// @returns a clip frame; 0 when the loop is off
 	public long long startFrame() { return self._startFrame; }
 
+	/// The frame the loop jumps back from, which never plays.
+	///
+	/// @returns a clip frame; 0 when the loop is off
 	public long long endFrame() { return self._endFrame; }
 }
 
+/// Something that happened to one clip.
+///
+/// @example
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var event = RealtimeClipEvent(REALTIME_CLIP_COMPLETED, RealtimeClipToken(1ULL));
+///     if (event.kind() != REALTIME_CLIP_COMPLETED || event.token().value() != 1ULL) { return 1; }
 class RealtimeClipEvent {
 	private RealtimeClipEventKind _kind;
 	private RealtimeClipToken _token;
 
+	/// Records an event; the transport makes them in `pollEvent`.
+	///
+	/// @throws "invalid realtime clip event" when `token` is null
 	public RealtimeClipEvent(RealtimeClipEventKind kind, RealtimeClipToken token) {
 		if (token == null) { throw "invalid realtime clip event"; }
 		self._kind = kind;
 		self._token = token;
 	}
 
+	/// What happened.
+	///
+	/// @returns the event kind
 	public RealtimeClipEventKind kind() { return self._kind; }
 
+	/// The clip it happened to.
+	///
+	/// @returns the token
 	public RealtimeClipToken token() { return self._token; }
 }
 
+/// The result of polling a transport for events: an event, nothing, or a
+/// failure.
+///
+/// @example
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var nothing = RealtimeClipEventPoll.empty();
+///     if (!nothing.succeeded() || nothing.hasEvent()) { return 1; }
+///     var closed = RealtimeClipEventPoll.failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE);
+///     if (closed.succeeded() || closed.status() != REALTIME_CLIP_TRANSPORT_WRONG_STATE) { return 1; }
 class RealtimeClipEventPoll {
 	private RealtimeClipTransportStatus _status;
 	private RealtimeClipEvent? _event;
@@ -317,27 +707,72 @@ class RealtimeClipEventPoll {
 		self._event = event;
 	}
 
+	/// A poll that found an event.
+	///
+	/// @returns a poll holding `event`
 	class RealtimeClipEventPoll event(RealtimeClipEvent event) { return RealtimeClipEventPoll(REALTIME_CLIP_TRANSPORT_OK, event); }
 
+	/// A poll that found no event.
+	///
+	/// @returns a successful poll with no event
 	class RealtimeClipEventPoll empty() { return RealtimeClipEventPoll(REALTIME_CLIP_TRANSPORT_OK, null); }
 
+	/// A failed poll.
+	///
+	/// @returns a poll with the failure
+	/// @throws "successful realtime clip event poll requires event() or empty()"
+	/// when `status` is `REALTIME_CLIP_TRANSPORT_OK`
 	class RealtimeClipEventPoll failed(RealtimeClipTransportStatus status) {
 		if (status == REALTIME_CLIP_TRANSPORT_OK) { throw "successful realtime clip event poll requires event() or empty()"; }
 		return RealtimeClipEventPoll(status, null);
 	}
 
+	/// The poll's status.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` for an event or an empty poll
 	public RealtimeClipTransportStatus status() { return self._status; }
 
+	/// Whether the poll worked, whether or not it found an event.
+	///
+	/// @returns true when the status is `REALTIME_CLIP_TRANSPORT_OK`
 	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
 
+	/// Whether the poll found an event.
+	///
+	/// @returns false for an empty or failed poll
 	public bool hasEvent() { return self._event != null; }
 
+	/// The event the poll found.
+	///
+	/// @returns the event
+	/// @throws "realtime clip event is unavailable" when the poll found none
 	public RealtimeClipEvent value() {
 		if (self._event == null) { throw "realtime clip event is unavailable"; }
 		return self._event;
 	}
 }
 
+/// Where the current clip's playhead was after the last rendered block.
+///
+/// @example A seek waits for the next block
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Realtime.RealtimeClock;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var format = RealtimeAudioFormat(8000, 1);
+///     RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4))).transport();
+///     RealtimeClipToken token = transport.stage(RealtimeClip.open(format, 64LL).clip()).token();
+///     transport.activate(token);
+///     transport.seek(token, 10LL);
+///     transport.setSpeed(token, RealtimePlaybackSpeed(2.0));
+///     const float noInput[1] = {0.0f};
+///     float output[4];
+///     struct AudioBlockView block = {0, 1, 4, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+///     RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+///     RealtimeClipClock clock = transport.clock(token).clock();
+///     if (clock.state() != REALTIME_CLIP_PAUSED || clock.frame() != 10LL || clock.speed().value() != 2.0 || clock.totalFrames() != 64LL) { return 1; }
+///     transport.suspend();
+///     transport.close();
 class RealtimeClipClock {
 	private RealtimeClipToken _token;
 	private RealtimeClipPlaybackState _state;
@@ -349,6 +784,11 @@ class RealtimeClipClock {
 	private RealtimePlaybackVolume _volume;
 	private RealtimePlaybackLoop _loop;
 
+	/// Records a playhead; the transport makes them in `clock`.
+	///
+	/// @throws "invalid realtime clip clock" when an argument is null or
+	/// negative, `totalFrames` is 0 or less, `frame` is past `totalFrames`, or the
+	/// loop ends past the clip
 	public RealtimeClipClock(RealtimeClipToken token, RealtimeClipPlaybackState state, long long frame, long long deviceFrame, long long mappingGeneration, long long totalFrames, RealtimePlaybackSpeed speed, RealtimePlaybackVolume volume, RealtimePlaybackLoop loop) {
 		if (token == null || frame < 0LL || deviceFrame < 0LL || mappingGeneration < 0LL || totalFrames <= 0LL || frame > totalFrames || speed == null || volume == null || loop == null || (loop.enabled() && loop.endFrame() > totalFrames)) { throw "invalid realtime clip clock"; }
 		self._token = token;
@@ -362,25 +802,74 @@ class RealtimeClipClock {
 		self._loop = loop;
 	}
 
+	/// The clip the clock describes.
+	///
+	/// @returns the token
 	public RealtimeClipToken token() { return self._token; }
 
+	/// Whether the clip was paused, playing or ended.
+	///
+	/// @returns the playback state
 	public RealtimeClipPlaybackState state() { return self._state; }
 
+	/// The playhead in clip frames, rounded down.
+	///
+	/// @returns 0 to `totalFrames()`
 	public long long frame() { return self._frame; }
 
+	/// The output device frame after the last rendered block.
+	///
+	/// @returns a frame of the output device's timeline
 	public long long deviceFrame() { return self._deviceFrame; }
 
+	/// The mapping generation after the last rendered block.
+	///
+	/// It changes on activation, every seek, starting to play from paused or
+	/// ended, a change of speed, entering or wrapping a loop, `configurePractice`
+	/// while playing, and a device discontinuity while playing.
+	///
+	/// @returns the generation captured input carries
 	public long long mappingGeneration() { return self._mappingGeneration; }
 
+	/// The clip's length.
+	///
+	/// @returns frames
 	public long long totalFrames() { return self._totalFrames; }
 
+	/// The playback speed, to a millionth.
+	///
+	/// @returns the speed
 	public RealtimePlaybackSpeed speed() { return self._speed; }
 
+	/// The playback volume.
+	///
+	/// @returns the volume
 	public RealtimePlaybackVolume volume() { return self._volume; }
 
+	/// The loop region.
+	///
+	/// @returns the loop, possibly disabled
 	public RealtimePlaybackLoop loop() { return self._loop; }
 }
 
+/// The outcome of `RealtimeClipTransport.clock`: a playhead, or a status.
+///
+/// @example No clock before the first block
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var format = RealtimeAudioFormat(8000, 1);
+///     RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4))).transport();
+///     RealtimeClipToken token = transport.stage(RealtimeClip.open(format, 8LL).clip()).token();
+///     transport.activate(token);
+///     if (transport.clock(token).status() != REALTIME_CLIP_TRANSPORT_NOT_FOUND) { return 1; }
+///     const float noInput[1] = {0.0f};
+///     float output[4];
+///     struct AudioBlockView block = {0, 1, 4, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+///     RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+///     if (!transport.clock(token).succeeded()) { return 1; }
+///     transport.suspend();
+///     transport.close();
 class RealtimeClipClockResult {
 	private RealtimeClipTransportStatus _status;
 	private RealtimeClipClock? _value;
@@ -390,14 +879,31 @@ class RealtimeClipClockResult {
 		self._value = value;
 	}
 
+	/// A successful result.
+	///
+	/// @returns a result holding `value`
 	class RealtimeClipClockResult Available(RealtimeClipClock value) { return RealtimeClipClockResult(REALTIME_CLIP_TRANSPORT_OK, value); }
 
+	/// A failed result.
+	///
+	/// @param status the failure; not `REALTIME_CLIP_TRANSPORT_OK`
+	/// @returns a result with no clock
 	class RealtimeClipClockResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipClockResult(status, null); }
 
+	/// Whether the playhead was read.
+	///
+	/// @returns true when the status is `REALTIME_CLIP_TRANSPORT_OK`
 	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
 
+	/// The result's status.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` on success
 	public RealtimeClipTransportStatus status() { return self._status; }
 
+	/// The playhead.
+	///
+	/// @returns the clock of a successful result
+	/// @throws "RealtimeClipClockResult failed" when the result failed
 	public RealtimeClipClock clock() {
 		RealtimeClipClock? v = self._value;
 		if (v == null) { throw "RealtimeClipClockResult failed"; }
@@ -405,6 +911,22 @@ class RealtimeClipClockResult {
 	}
 }
 
+/// The transport's counters, as of the last rendered block.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var format = RealtimeAudioFormat(8000, 1);
+///     RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(8, 1, 8, 8, 1, 8, 4))).transport();
+///     const float noInput[1] = {0.0f};
+///     float output[8];
+///     struct AudioBlockView block = {0, 1, 8, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+///     RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output));
+///     RealtimeClipTransportTelemetry counters = transport.telemetry().telemetry();
+///     if (counters.renderCalls() != 1ULL || counters.silentFrames() != 8ULL || counters.renderedFrames() != 0ULL) { return 1; }
+///     transport.suspend();
+///     transport.close();
 class RealtimeClipTransportTelemetry {
 	private int _stagedClips;
 	private unsigned long long _renderCalls;
@@ -415,6 +937,10 @@ class RealtimeClipTransportTelemetry {
 	private unsigned long long _droppedRetirements;
 	private unsigned long long _rejectedCommands;
 
+	/// Records counters; the transport makes them in `telemetry`.
+	///
+	/// @throws "invalid realtime clip transport telemetry" when `stagedClips` is
+	/// negative
 	public RealtimeClipTransportTelemetry(int stagedClips, unsigned long long renderCalls, unsigned long long renderedFrames, unsigned long long silentFrames, unsigned long long completedClips, unsigned long long droppedEvents, unsigned long long droppedRetirements, unsigned long long rejectedCommands) {
 		if (stagedClips < 0) { throw "invalid realtime clip transport telemetry"; }
 		self._stagedClips = stagedClips;
@@ -427,23 +953,64 @@ class RealtimeClipTransportTelemetry {
 		self._rejectedCommands = rejectedCommands;
 	}
 
+	/// Clips the transport holds, staged or current, that are not yet freed.
+	///
+	/// @returns the count
 	public int stagedClips() { return self._stagedClips; }
 
+	/// Blocks the transport has rendered.
+	///
+	/// @returns the count
 	public unsigned long long renderCalls() { return self._renderCalls; }
 
+	/// Frames that played clip audio.
+	///
+	/// @returns the count
 	public unsigned long long renderedFrames() { return self._renderedFrames; }
 
+	/// Frames rendered without clip audio: no clip, paused, count-in, or the rest
+	/// of a block after a clip ended.
+	///
+	/// @returns the count
 	public unsigned long long silentFrames() { return self._silentFrames; }
 
+	/// Clips that played to their end.
+	///
+	/// @returns the count
 	public unsigned long long completedClips() { return self._completedClips; }
 
+	/// Events lost because the event queue was full.
+	///
+	/// @returns the count
 	public unsigned long long droppedEvents() { return self._droppedEvents; }
 
+	/// Retirements lost because the retirement queue was full; each keeps a slot
+	/// until `close`.
+	///
+	/// @returns the count
 	public unsigned long long droppedRetirements() { return self._droppedRetirements; }
 
+	/// Commands refused because the command queue was full.
+	///
+	/// @returns the count
 	public unsigned long long rejectedCommands() { return self._rejectedCommands; }
 }
 
+/// The outcome of `RealtimeClipTransport.telemetry`: counters, or a status.
+///
+/// @example
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var format = RealtimeAudioFormat(8000, 1);
+///     RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(8, 1, 8, 8, 1, 8, 4))).transport();
+///     transport.suspend();
+///     transport.close();
+///     var closed = transport.telemetry();
+///     if (closed.succeeded() || closed.status() != REALTIME_CLIP_TRANSPORT_WRONG_STATE) { return 1; }
+///     bool threw = false;
+///     try { closed.telemetry(); } catch (string error) { threw = error == "RealtimeClipTransportTelemetryResult failed"; }
+///     if (!threw) { return 1; }
 class RealtimeClipTransportTelemetryResult {
 	private RealtimeClipTransportStatus _status;
 	private RealtimeClipTransportTelemetry? _value;
@@ -453,14 +1020,31 @@ class RealtimeClipTransportTelemetryResult {
 		self._value = value;
 	}
 
+	/// A successful result.
+	///
+	/// @returns a result holding `value`
 	class RealtimeClipTransportTelemetryResult Available(RealtimeClipTransportTelemetry value) { return RealtimeClipTransportTelemetryResult(REALTIME_CLIP_TRANSPORT_OK, value); }
 
+	/// A failed result.
+	///
+	/// @param status the failure; not `REALTIME_CLIP_TRANSPORT_OK`
+	/// @returns a result with no counters
 	class RealtimeClipTransportTelemetryResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipTransportTelemetryResult(status, null); }
 
+	/// Whether the counters were read.
+	///
+	/// @returns true when the status is `REALTIME_CLIP_TRANSPORT_OK`
 	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
 
+	/// The result's status.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` on success
 	public RealtimeClipTransportStatus status() { return self._status; }
 
+	/// The counters.
+	///
+	/// @returns the telemetry of a successful result
+	/// @throws "RealtimeClipTransportTelemetryResult failed" when the result failed
 	public RealtimeClipTransportTelemetry telemetry() {
 		RealtimeClipTransportTelemetry? v = self._value;
 		if (v == null) { throw "RealtimeClipTransportTelemetryResult failed"; }
@@ -468,35 +1052,169 @@ class RealtimeClipTransportTelemetryResult {
 	}
 }
 
+/// The clip transport contract, implemented by `RealtimeClipTransport` and by
+/// adapters that stand in for it.
+///
+/// `RealtimeClipTransport` documents each member's behaviour. As there, every
+/// member belongs to one control thread; the realtime side is
+/// `realtimeProgram()`.
+///
+/// @see RealtimeClipTransport
+/// @example Code written against the contract
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     RealtimeClipTransportStatus restart(IRealtimeClipTransport transport, RealtimeClipToken token) {
+///     	RealtimeClipTransportStatus sought = transport.seek(token, 0LL);
+///     	return sought == REALTIME_CLIP_TRANSPORT_OK ? transport.play(token) : sought;
+///     }
+///
+///     int main() {
+///     	var format = RealtimeAudioFormat(8000, 1);
+///     	RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4))).transport();
+///     	RealtimeClipToken token = transport.stage(RealtimeClip.open(format, 8LL).clip()).token();
+///     	if (restart(transport, token) != REALTIME_CLIP_TRANSPORT_WRONG_STATE) { return 1; }
+///     	transport.activate(token);
+///     	if (restart(transport, token) != REALTIME_CLIP_TRANSPORT_OK) { return 1; }
+///     	transport.suspend();
+///     	return transport.close() == REALTIME_CLIP_TRANSPORT_OK ? 0 : 1;
+///     }
 interface IRealtimeClipTransport {
+	/// The sample rate and channel count of every clip and block.
+	///
+	/// @returns the format
 	RealtimeAudioFormat format();
+	/// The capacities.
+	///
+	/// @returns the limits
 	RealtimeClipTransportLimits limits();
+	/// Where the transport is in its life.
+	///
+	/// @returns the lifecycle
 	RealtimeClipTransportLifecycle lifecycle();
+	/// Queues a practice configuration for the next block.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued, or why not
 	RealtimeClipTransportStatus configurePractice(RealtimeClipPracticeConfiguration configuration);
+	/// Queues turning practice off for the next block.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued, or why not
 	RealtimeClipTransportStatus disablePractice();
+	/// Lends the transport's callback as a program for an audio session, until
+	/// `suspend`.
+	///
+	/// @returns the program
 	RealtimeAudioProgram realtimeProgram();
+	/// Copies a clip into the transport.
+	///
+	/// @returns the clip's token, or why it was not staged
 	RealtimeClipStageResult stage(RealtimeClip clip);
+	/// Queues making a staged clip the current one.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued, or why not
 	RealtimeClipTransportStatus activate(RealtimeClipToken token);
+	/// Queues retiring a clip.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued, or why not
 	RealtimeClipTransportStatus cancel(RealtimeClipToken token);
+	/// Queues playing the current clip.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued, or why not
 	RealtimeClipTransportStatus play(RealtimeClipToken token);
+	/// Queues pausing the current clip.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued, or why not
 	RealtimeClipTransportStatus pause(RealtimeClipToken token);
+	/// Queues moving the current clip's playhead.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued, or why not
 	RealtimeClipTransportStatus seek(RealtimeClipToken token, long long frame);
+	/// Queues a playback speed for the current clip.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued, or why not
 	RealtimeClipTransportStatus setSpeed(RealtimeClipToken token, RealtimePlaybackSpeed speed);
+	/// Queues a volume for the current clip.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued, or why not
 	RealtimeClipTransportStatus setVolume(RealtimeClipToken token, RealtimePlaybackVolume volume);
+	/// Queues a loop region for the current clip.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued, or why not
 	RealtimeClipTransportStatus setLoop(RealtimeClipToken token, RealtimePlaybackLoop loop);
+	/// Takes the oldest unread event.
+	///
+	/// @returns the event, an empty poll, or a failure
 	RealtimeClipEventPoll pollEvent();
+	/// Reads the current clip's playhead.
+	///
+	/// @returns the clock, or why it could not be read
 	RealtimeClipClockResult clock(RealtimeClipToken token);
+	/// Reads the transport's counters.
+	///
+	/// @returns the counters, or why they could not be read
 	RealtimeClipTransportTelemetryResult telemetry();
+	/// Takes the oldest unread practice snapshot.
+	///
+	/// @returns the snapshot, an empty poll, or an unavailable one
 	RealtimeClipPracticeTelemetryPoll pollPracticeTelemetry();
+	/// Takes the oldest unread captured input frame.
+	///
+	/// @returns the sample, an empty poll, or an unavailable one
 	RealtimeClipPracticeInputPoll pollPracticeInput();
+	/// Closes callback admission and waits for a render in progress: the drain
+	/// barrier.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` once no render can touch clip state
 	RealtimeClipTransportStatus suspend();
+	/// Frees the callback state after `suspend`.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` once closed
 	RealtimeClipTransportStatus close();
 }
 
 /* A composing @realtime program's borrow of one transport's callback state.
  * It is plain data so the program's own POD context can hold it; pass it to
  * RealtimeClipTransport.render. Its loan ends at the transport's suspend(). */
+/// A plain-data handle to a transport's callback state, for a `@realtime`
+/// program that renders the transport itself.
+///
+/// Being plain data, it can live in a composing program's own context. Pass it
+/// to `RealtimeClipTransport.render`. It is a loan that ends when the
+/// transport's `suspend` returns: a render after that writes silence, and one
+/// after `close` reads freed memory.
+///
+/// @example A program that plays the transport at half level
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     @realtime bool renderHalf(struct RealtimeClipTransportRenderer renderer, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) {
+///     	if (!RealtimeClipTransport.render(renderer, block, inputs, outputs)) { return false; }
+///     	size_t count = outputs.length;
+///     	for (size_t index = 0u; index < count; index++) {
+///     		float sample = 0.0f;
+///     		if (outputs.tryGet(index, &sample)) { outputs.trySet(index, sample * 0.5f); }
+///     	}
+///     	return true;
+///     }
+///
+///     int main() {
+///     	var format = RealtimeAudioFormat(8000, 1);
+///     	RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4))).transport();
+///     	RealtimeClip clip = RealtimeClip.open(format, 4LL).clip();
+///     	const float level[4] = {0.5f, 0.5f, 0.5f, 0.5f};
+///     	clip.tryWriteChannel(0, 0LL, Span(level));
+///     	RealtimeClipToken token = transport.stage(clip).token();
+///     	transport.activate(token);
+///     	transport.play(token);
+///     	const float noInput[1] = {0.0f};
+///     	float output[4];
+///     	struct AudioBlockView block = {0, 1, 4, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+///     	if (!renderHalf(transport.renderer(), block, Span(noInput, (size_t)0), Span(output)) || output[2] != 0.25f) { return 1; }
+///     	transport.suspend();
+///     	return transport.close() == REALTIME_CLIP_TRANSPORT_OK ? 0 : 1;
+///     }
 struct RealtimeClipTransportRenderer {
+	/// The transport's callback context; opaque.
 	void* context;
 };
 
@@ -513,20 +1231,69 @@ struct RealtimeClipTransportRenderer {
  * or ended clip, a change of speed, entering or wrapping a loop,
  * configurePractice while playing, and a device discontinuity while
  * playing. */
+/// Where one render found and left the transport, filled by
+/// `RealtimeClipTransport.renderWithClock` into storage the caller owns.
+///
+/// The first group of fields is the block's start, after the commands queued
+/// before it were applied; the `end` fields are what the next block starts
+/// from. Frames are clip frames rounded down, as in `RealtimeClipClock.frame()`.
+/// A token of 0 means no clip was current. Filling it takes no lock,
+/// allocation or retry, so a composing `@realtime` program can read the
+/// playhead of every block it renders.
+///
+/// @example Reading where a block played
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var format = RealtimeAudioFormat(8000, 1);
+///     RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, RealtimeClipTransportLimits(4, 1, 8, 8, 1, 4, 4))).transport();
+///     RealtimeClipToken token = transport.stage(RealtimeClip.open(format, 16LL).clip()).token();
+///     transport.activate(token);
+///     transport.seek(token, 4LL);
+///     transport.play(token);
+///     const float noInput[1] = {0.0f};
+///     float output[2];
+///     struct AudioBlockView block = {0, 1, 2, 0ULL, 100ULL, 1ULL, 0ULL, 0u};
+///     struct RealtimeClipTransportBlockClock clock;
+///     if (!RealtimeClipTransport.renderWithClock(transport.renderer(), block, Span(noInput, (size_t)0), Span(output), &clock)) { return 1; }
+///     if (clock.token != token.value() || clock.state != REALTIME_CLIP_PLAYING || clock.frame != 4LL || clock.endFrame != 6LL || clock.deviceFrame != 100ULL) { return 1; }
+///     transport.suspend();
+///     transport.close();
 struct RealtimeClipTransportBlockClock {
+	/// The current clip's token at the block's start, or 0 for none.
 	unsigned long long token;
+	/// The playback state at the block's start.
 	RealtimeClipPlaybackState state;
+	/// The playhead at the block's start, in clip frames.
 	long long frame;
+	/// The playback speed at the block's start.
 	double speed;
+	/// The mapping generation at the block's start.
 	unsigned long long mappingGeneration;
+	/// The block's output device frame.
 	unsigned long long deviceFrame;
+	/// The block's stream epoch.
 	unsigned long long streamEpoch;
+	/// The current clip's token after the block, or 0 for none.
 	unsigned long long endToken;
+	/// The playback state after the block.
 	RealtimeClipPlaybackState endState;
+	/// The playhead after the block, in clip frames.
 	long long endFrame;
+	/// The mapping generation after the block.
 	unsigned long long endMappingGeneration;
 };
 
+/// The outcome of `RealtimeClipTransport.open`: a transport, or a status.
+///
+/// @example
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var failed = RealtimeClipTransportOpenResult.Failed(REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY);
+///     if (failed.succeeded() || failed.status() != REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY) { return 1; }
+///     bool threw = false;
+///     try { failed.transport(); } catch (string error) { threw = error == "RealtimeClipTransportOpenResult failed"; }
+///     if (!threw) { return 1; }
 class RealtimeClipTransportOpenResult {
 	private RealtimeClipTransportStatus _status;
 	private RealtimeClipTransport? _value;
@@ -536,14 +1303,31 @@ class RealtimeClipTransportOpenResult {
 		self._value = value;
 	}
 
+	/// A successful result.
+	///
+	/// @returns a result holding `value`
 	class RealtimeClipTransportOpenResult Opened(RealtimeClipTransport value) { return RealtimeClipTransportOpenResult(REALTIME_CLIP_TRANSPORT_OK, value); }
 
+	/// A failed result.
+	///
+	/// @param status the failure; not `REALTIME_CLIP_TRANSPORT_OK`
+	/// @returns a result with no transport
 	class RealtimeClipTransportOpenResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipTransportOpenResult(status, null); }
 
+	/// Whether the transport was opened.
+	///
+	/// @returns true when the status is `REALTIME_CLIP_TRANSPORT_OK`
 	public bool succeeded() { return self._status == REALTIME_CLIP_TRANSPORT_OK; }
 
+	/// The result's status.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` on success
 	public RealtimeClipTransportStatus status() { return self._status; }
 
+	/// The opened transport.
+	///
+	/// @returns the transport of a successful result
+	/// @throws "RealtimeClipTransportOpenResult failed" when the result failed
 	public RealtimeClipTransport transport() {
 		RealtimeClipTransport? v = self._value;
 		if (v == null) { throw "RealtimeClipTransportOpenResult failed"; }
@@ -551,6 +1335,44 @@ class RealtimeClipTransportOpenResult {
 	}
 }
 
+/// The preallocated clip transport: one current clip, played from the realtime
+/// callback and controlled from one control thread.
+///
+/// Its callback state is plain data allocated by `open`. Commands are queued
+/// and applied at the start of the next rendered block; the status a command
+/// method returns says whether it was queued. The control-thread methods that
+/// look at clips (`stage`, `activate`, `cancel`, the playback commands,
+/// `pollEvent`, `clock` and `telemetry`) also free the samples of clips the
+/// callback has retired.
+///
+/// A transport destroyed before `close` suspends and closes itself, and throws
+/// "RealtimeClipTransport destruction did not drain its callback" when that
+/// fails.
+///
+/// @example Looping part of a clip
+///     import Library.Media.Audio.RealtimeAudio;
+///     import Library.Media.Transport.RealtimeClipTransport;
+///
+///     var format = RealtimeAudioFormat(8000, 1);
+///     var limits = RealtimeClipTransportLimits(16, 2, 16, 16, 2, 16, 16);
+///     RealtimeClipTransport transport = RealtimeClipTransport.open(RealtimeClipTransportConfiguration(format, limits)).transport();
+///     RealtimeClip clip = RealtimeClip.open(format, 8LL).clip();
+///     const float ramp[8] = {0.0f, 0.125f, 0.25f, 0.375f, 0.5f, 0.625f, 0.75f, 0.875f};
+///     if (!clip.tryWriteChannel(0, 0LL, Span(ramp))) { return 1; }
+///     RealtimeClipToken token = transport.stage(clip).token();
+///     clip.close();
+///     transport.activate(token);
+///     transport.setLoop(token, RealtimePlaybackLoop.active(2LL, 6LL));
+///     transport.play(token);
+///
+///     const float noInput[1] = {0.0f};
+///     float output[8];
+///     struct AudioBlockView block = {0, 1, 8, 0ULL, 0ULL, 1ULL, 0ULL, 0u};
+///     if (!RealtimeClipTransport.render(transport.renderer(), block, Span(noInput, (size_t)0), Span(output))) { return 1; }
+///     // Play jumps into the loop: frames 2 to 5, twice.
+///     if (output[0] != 0.25f || output[3] != 0.625f || output[4] != 0.25f) { return 1; }
+///     if (transport.clock(token).clock().frame() != 2LL) { return 1; }
+///     if (transport.suspend() != REALTIME_CLIP_TRANSPORT_OK || transport.close() != REALTIME_CLIP_TRANSPORT_OK) { return 1; }
 class RealtimeClipTransport implements IRealtimeClipTransport {
 	private RealtimeClipTransportConfiguration _configuration;
 	private RealtimeClipTransportLifecycle _lifecycle;
@@ -564,6 +1386,12 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 		self._suspendRequested = false;
 	}
 
+	/// Allocates a transport's callback state for a configuration.
+	///
+	/// @returns the transport; `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for a
+	/// null configuration; `REALTIME_CLIP_TRANSPORT_LIMIT_EXCEEDED` when a
+	/// capacity is too large to allocate; `REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY`;
+	/// `REALTIME_CLIP_TRANSPORT_FAILED`
 	class RealtimeClipTransportOpenResult open(RealtimeClipTransportConfiguration configuration) {
 		if (configuration == null) { return RealtimeClipTransportOpenResult.Failed(REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT); }
 		RealtimeAudioFormat format = configuration.format();
@@ -574,23 +1402,58 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 		return RealtimeClipTransportOpenResult.Opened(RealtimeClipTransport(configuration, owner));
 	}
 
+	/// The sample rate and channel count of every clip and block.
+	///
+	/// @returns the configuration's format
 	public RealtimeAudioFormat format() { return self._configuration.format(); }
 
+	/// The capacities.
+	///
+	/// @returns the configuration's limits
 	public RealtimeClipTransportLimits limits() { return self._configuration.limits(); }
 
+	/// Where the transport is in its life.
+	///
+	/// @returns the lifecycle
 	public RealtimeClipTransportLifecycle lifecycle() { return self._lifecycle; }
 
+	/// Queues a practice configuration for the next block.
+	///
+	/// Applying it restarts the practice layer. When the current clip is playing,
+	/// practice continues at the playhead, without a count-in, under a new mapping
+	/// generation; otherwise the count-in comes at the next `play`.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued;
+	/// `REALTIME_CLIP_TRANSPORT_WRONG_STATE` once `suspend` has been called;
+	/// `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for null;
+	/// `REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED` when the command queue is full
 	public RealtimeClipTransportStatus configurePractice(RealtimeClipPracticeConfiguration configuration) {
 		if (!self.acceptsCommands()) { return REALTIME_CLIP_TRANSPORT_WRONG_STATE; }
 		if (configuration == null) { return REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT; }
 		return btrcRealtimeClipTransportOwnerConfigurePractice(self._owner, 1, configuration.transportRate().framesPerSecond(), configuration.beatIntervalFrames(), configuration.countInBeats(), configuration.metronomeEnabled() ? 1 : 0, configuration.metronomeGainPermille(), configuration.clickFrames(), configuration.monitorEnabled() ? 1 : 0, configuration.monitorInputChannel(), configuration.monitorGainPermille(), configuration.inputLatencyKnown() ? 1 : 0, configuration.inputLatencyFrames());
 	}
 
+	/// Queues turning practice off for the next block: no click, monitoring or
+	/// capture.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued;
+	/// `REALTIME_CLIP_TRANSPORT_WRONG_STATE` once `suspend` has been called;
+	/// `REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED` when the command queue is full
 	public RealtimeClipTransportStatus disablePractice() {
 		if (!self.acceptsCommands()) { return REALTIME_CLIP_TRANSPORT_WRONG_STATE; }
 		return btrcRealtimeClipTransportOwnerConfigurePractice(self._owner, 0, self.format().sampleRate(), 1LL, 0, 0, 0, 1, 0, 0, 0, 0, 0LL);
 	}
 
+	/// Lends the transport's callback as a program for an audio session.
+	///
+	/// The loan ends when `suspend` returns: drain the session first, then
+	/// suspend the transport, then close it.
+	///
+	/// @returns a program whose context is the transport's callback state
+	/// @throws "realtime clip transport cannot lend a drained program" once
+	/// `suspend` has been called
+	/// @throws "realtime clip transport callback context is unavailable" when the
+	/// callback state is gone
 	public RealtimeAudioProgram realtimeProgram() {
 		if (!self.acceptsCommands()) { throw "realtime clip transport cannot lend a drained program"; }
 		void* context = btrcRealtimeClipTransportOwnerContext(self._owner);
@@ -601,6 +1464,14 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 	/* The composition seam: a program that mixes this transport with other
 	 * sources keeps the handle in its own context and calls render() for each
 	 * block. Same loan as realtimeProgram(). */
+	/// Lends the transport's callback state to a `@realtime` program that renders
+	/// the transport itself; the same loan as `realtimeProgram()`.
+	///
+	/// @returns the handle to pass to `render`
+	/// @throws "realtime clip transport cannot lend a drained renderer" once
+	/// `suspend` has been called
+	/// @throws "realtime clip transport callback context is unavailable" when the
+	/// callback state is gone
 	public struct RealtimeClipTransportRenderer renderer() {
 		if (!self.acceptsCommands()) { throw "realtime clip transport cannot lend a drained renderer"; }
 		void* context = btrcRealtimeClipTransportOwnerContext(self._owner);
@@ -618,12 +1489,36 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 	 * or limits, another render is inside, or suspend() has closed admission.
 	 * After suspend() returns, render touches no clip state; stop calling it
 	 * before close(). */
+	/// Renders one block of the transport into `outputs`, overwriting them, as its
+	/// `realtimeProgram()` would.
+	///
+	/// Safe on the realtime thread: no allocation, lock or wait. Call it for one
+	/// block at a time; a render that finds another inside writes silence. After
+	/// `suspend` returns it writes silence and touches no clip state; stop calling
+	/// it before `close`.
+	///
+	/// @param renderer the handle from `renderer()`
+	/// @param block the block's sizes and clocks; the output channel count must be
+	/// the transport format's
+	/// @param inputs the block's input, for practice monitoring and capture
+	/// @returns true when the transport rendered the block; false when it wrote
+	/// silence instead, because the block does not match the format or limits or
+	/// its spans, another render was inside, or `suspend` has closed admission
 	class @realtime bool render(struct RealtimeClipTransportRenderer renderer, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) { return RealtimeClipTransport.renderWithClock(renderer, block, inputs, outputs, null); }
 
 	/* render(), also filling `clock` (when not null) with the playhead the
 	 * block was rendered at. When it returns false the transport was not
 	 * entered: `clock` reports no clip, with the block's own device frame and
 	 * epoch. */
+	/// Renders one block like `render` and fills `clock`, when it is not null,
+	/// with the playhead the block was rendered at.
+	///
+	/// Safe on the realtime thread: no allocation, lock or wait.
+	///
+	/// @param clock the caller's storage, or null; when the render returns false
+	/// it reports no clip (token 0) with the block's device frame and epoch
+	/// @returns true when the transport rendered the block, false when it wrote
+	/// silence instead
 	class @realtime bool renderWithClock(struct RealtimeClipTransportRenderer renderer, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs, struct RealtimeClipTransportBlockClock* clock) {
 		struct BtrcRealtimeClipTransportContext* context = (struct BtrcRealtimeClipTransportContext*)renderer.context;
 		if (btrcRealtimeClipTransportRenderRaw(context, block, inputs, outputs, clock) == 0) { return true; }
@@ -631,6 +1526,17 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 		return false;
 	}
 
+	/// Copies a clip into transport-owned storage and returns its token.
+	///
+	/// Allocates, so call it on the control thread only. The clip is not kept:
+	/// it can be closed or changed afterwards.
+	///
+	/// @returns the token; `REALTIME_CLIP_TRANSPORT_WRONG_STATE` once `suspend`
+	/// has been called; `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for a null or
+	/// closed clip, or one whose format is not the transport's;
+	/// `REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED` when `maximumStagedClips`
+	/// clips are held; `REALTIME_CLIP_TRANSPORT_LIMIT_EXCEEDED`;
+	/// `REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY`; `REALTIME_CLIP_TRANSPORT_FAILED`
 	public RealtimeClipStageResult stage(RealtimeClip clip) {
 		if (!self.acceptsCommands()) { return RealtimeClipStageResult.Failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE); }
 		if (clip == null || !clip.isOpen() || clip.format() != self.format()) { return RealtimeClipStageResult.Failed(REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT); }
@@ -648,29 +1554,85 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 		return RealtimeClipStageResult.Staged(RealtimeClipToken(token));
 	}
 
+	/// Queues making a staged clip the current one.
+	///
+	/// At the next block the clip becomes current, paused at frame 0 with speed 1,
+	/// unity volume and no loop, and the clip that was current is retired with
+	/// `REALTIME_CLIP_REPLACED`.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued;
+	/// `REALTIME_CLIP_TRANSPORT_WRONG_STATE` once `suspend` has been called or
+	/// when the clip was already activated or cancelled;
+	/// `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for null;
+	/// `REALTIME_CLIP_TRANSPORT_NOT_FOUND`;
+	/// `REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED` when the command queue is full
 	public RealtimeClipTransportStatus activate(RealtimeClipToken token) {
 		if (!self.acceptsCommands()) { return REALTIME_CLIP_TRANSPORT_WRONG_STATE; }
 		if (token == null) { return REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT; }
 		return btrcRealtimeClipTransportOwnerActivate(self._owner, token.value());
 	}
 
+	/// Queues retiring a clip, current or only staged, with
+	/// `REALTIME_CLIP_CANCELLED`.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued;
+	/// `REALTIME_CLIP_TRANSPORT_WRONG_STATE` once `suspend` has been called;
+	/// `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for null;
+	/// `REALTIME_CLIP_TRANSPORT_NOT_FOUND`;
+	/// `REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED` when the command queue is full
 	public RealtimeClipTransportStatus cancel(RealtimeClipToken token) {
 		if (!self.acceptsCommands()) { return REALTIME_CLIP_TRANSPORT_WRONG_STATE; }
 		if (token == null) { return REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT; }
 		return btrcRealtimeClipTransportOwnerCancel(self._owner, token.value());
 	}
 
+	/// Queues playing the current clip.
+	///
+	/// A clip ended under `REALTIME_CLIP_RETAIN_AT_END` restarts at frame 0. With
+	/// a loop on, a playhead outside the loop jumps to its start. With practice
+	/// configured, the count-in plays first.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK` when queued;
+	/// `REALTIME_CLIP_TRANSPORT_WRONG_STATE` once `suspend` has been called or
+	/// when the clip was staged but not activated;
+	/// `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for null;
+	/// `REALTIME_CLIP_TRANSPORT_NOT_FOUND`;
+	/// `REALTIME_CLIP_TRANSPORT_CAPACITY_EXHAUSTED` when the command queue is full
 	public RealtimeClipTransportStatus play(RealtimeClipToken token) { return self.control(token, BTRC_REALTIME_CLIP_TRANSPORT_COMMAND_PLAY, 0LL, 1.0, 1000, RealtimePlaybackLoop.disabled()); }
 
+	/// Queues pausing the current clip at its playhead; an ended clip stays
+	/// ended.
+	///
+	/// @returns the same statuses as `play`
 	public RealtimeClipTransportStatus pause(RealtimeClipToken token) { return self.control(token, BTRC_REALTIME_CLIP_TRANSPORT_COMMAND_PAUSE, 0LL, 1.0, 1000, RealtimePlaybackLoop.disabled()); }
 
+	/// Queues moving the current clip's playhead.
+	///
+	/// A playing clip keeps playing from there, and wraps into an active loop
+	/// when the new playhead is past the loop's end; an ended clip moved before
+	/// its end becomes paused.
+	///
+	/// @param frame the new playhead, 0 to the clip's length
+	/// @returns the same statuses as `play`, and
+	/// `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` when `frame` is outside the clip
 	public RealtimeClipTransportStatus seek(RealtimeClipToken token, long long frame) { return self.control(token, BTRC_REALTIME_CLIP_TRANSPORT_COMMAND_SEEK, frame, 1.0, 1000, RealtimePlaybackLoop.disabled()); }
 
+	/// Queues a playback speed for the current clip.
+	///
+	/// The clip is resampled by linear interpolation, so its pitch changes with
+	/// the speed.
+	///
+	/// @returns the same statuses as `play`, and
+	/// `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for a null speed
 	public RealtimeClipTransportStatus setSpeed(RealtimeClipToken token, RealtimePlaybackSpeed speed) {
 		if (speed == null) { return REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT; }
 		return self.control(token, BTRC_REALTIME_CLIP_TRANSPORT_COMMAND_SPEED, 0LL, speed.value(), 1000, RealtimePlaybackLoop.disabled());
 	}
 
+	/// Queues a volume for the current clip.
+	///
+	/// @returns the same statuses as `play`, and
+	/// `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for a null volume
 	public RealtimeClipTransportStatus setVolume(RealtimeClipToken token, RealtimePlaybackVolume volume) {
 		if (volume == null) { return REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT; }
 		return self.control(token, BTRC_REALTIME_CLIP_TRANSPORT_COMMAND_VOLUME, 0LL, 1.0, volume.permille(), RealtimePlaybackLoop.disabled());
@@ -678,11 +1640,27 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 
 	/* Paused edits retain the playhead; play enters the interval if outside it.
 	 * During playback, enabling/resizing outside the playhead enters it now. */
+	/// Queues a loop region for the current clip, or turns looping off.
+	///
+	/// Changing the loop while paused keeps the playhead, and `play` enters the
+	/// loop if the playhead is outside it. While playing, a loop that does not
+	/// hold the playhead moves it to the loop's start at once.
+	///
+	/// @returns the same statuses as `play`, and
+	/// `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for a null loop or one that ends
+	/// past the clip
 	public RealtimeClipTransportStatus setLoop(RealtimeClipToken token, RealtimePlaybackLoop loop) {
 		if (loop == null) { return REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT; }
 		return self.control(token, BTRC_REALTIME_CLIP_TRANSPORT_COMMAND_LOOP, 0LL, 1.0, 1000, loop);
 	}
 
+	/// Takes the oldest unread event.
+	///
+	/// Events come in the order the callback made them. Events lost to a full
+	/// queue are counted in `telemetry().droppedEvents()`.
+	///
+	/// @returns the event, or an empty poll; a failed poll with
+	/// `REALTIME_CLIP_TRANSPORT_WRONG_STATE` after `close`
 	public RealtimeClipEventPoll pollEvent() {
 		if (self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED) { return RealtimeClipEventPoll.failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE); }
 		RealtimeClipEventKind kind = REALTIME_CLIP_ACTIVATED;
@@ -693,6 +1671,16 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 		return RealtimeClipEventPoll.event(RealtimeClipEvent(kind, RealtimeClipToken(token)));
 	}
 
+	/// Reads a clip's playhead as the last rendered block left it.
+	///
+	/// The read retries while the callback publishes and gives up after 16 tries.
+	///
+	/// @returns the clock; `REALTIME_CLIP_TRANSPORT_WRONG_STATE` after `close`;
+	/// `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for null;
+	/// `REALTIME_CLIP_TRANSPORT_NOT_FOUND` when the token is unknown, not yet
+	/// activated, or not the clip the last rendered block played (as before the
+	/// first block after `activate`); `REALTIME_CLIP_TRANSPORT_FAILED` when every
+	/// try raced the callback
 	public RealtimeClipClockResult clock(RealtimeClipToken token) {
 		if (self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED) { return RealtimeClipClockResult.Failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE); }
 		if (token == null) { return RealtimeClipClockResult.Failed(REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT); }
@@ -703,6 +1691,11 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 		return RealtimeClipClockResult.Available(RealtimeClipClock(token, snapshot.state, snapshot.frame, self.clampFrame(snapshot.deviceFrame), self.clampFrame(snapshot.mappingGeneration), snapshot.totalFrames, RealtimePlaybackSpeed(snapshot.speed), RealtimePlaybackVolume(snapshot.volumePermille), loop));
 	}
 
+	/// Reads the transport's counters as the last rendered block left them.
+	///
+	/// @returns the counters; `REALTIME_CLIP_TRANSPORT_WRONG_STATE` after
+	/// `close`; `REALTIME_CLIP_TRANSPORT_FAILED` when the read kept racing the
+	/// callback
 	public RealtimeClipTransportTelemetryResult telemetry() {
 		if (self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED) { return RealtimeClipTransportTelemetryResult.Failed(REALTIME_CLIP_TRANSPORT_WRONG_STATE); }
 		struct BtrcRealtimeClipTransportSnapshotValue snapshot = {0};
@@ -714,6 +1707,10 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 		return RealtimeClipTransportTelemetryResult.Available(RealtimeClipTransportTelemetry(stagedClips, snapshot.renderSequence, snapshot.renderedFrames, snapshot.silentFrames, snapshot.completedClips, droppedEvents, droppedRetirements, rejectedCommands));
 	}
 
+	/// Takes the oldest unread practice snapshot.
+	///
+	/// @returns the snapshot; an empty poll when no block has been rendered since
+	/// the last one; an unavailable poll after `close`
 	public RealtimeClipPracticeTelemetryPoll pollPracticeTelemetry() {
 		if (self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED) { return RealtimeClipPracticeTelemetryPoll.unavailable(); }
 		struct BtrcRealtimeClipPracticeTelemetryValue telemetry = {0};
@@ -722,6 +1719,10 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 		return RealtimeClipPracticeTelemetryPoll.available(value);
 	}
 
+	/// Takes the oldest unread captured input frame.
+	///
+	/// @returns the sample; an empty poll when nothing new was captured; an
+	/// unavailable poll after `close`
 	public RealtimeClipPracticeInputPoll pollPracticeInput() {
 		if (self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED) { return RealtimeClipPracticeInputPoll.unavailable(); }
 		struct BtrcRealtimeClipPracticeInputValue sample = {0};
@@ -729,6 +1730,18 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 		return RealtimeClipPracticeInputPoll.available(RealtimeClipPracticeInputSample(self.clampFrame(sample.deviceFrame), self.clampFrame(sample.mappingGeneration), sample.transportFrame, sample.sample));
 	}
 
+	/// Closes callback admission and waits until no render can touch clip state:
+	/// the transport's drain barrier.
+	///
+	/// Blocks the calling thread while a render is in progress; never call it
+	/// from the callback. From the first call, commands are refused and the
+	/// transport lends no more programs or renderers; once it returns
+	/// `REALTIME_CLIP_TRANSPORT_OK`, a render writes silence.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK`, also when already suspended;
+	/// `REALTIME_CLIP_TRANSPORT_WRONG_STATE` after `close`;
+	/// `REALTIME_CLIP_TRANSPORT_FAILED` when a render still counted as in flight
+	/// after five seconds, after which `suspend` may be called again
 	public RealtimeClipTransportStatus suspend() {
 		if (self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED) { return REALTIME_CLIP_TRANSPORT_WRONG_STATE; }
 		if (self._lifecycle == REALTIME_CLIP_TRANSPORT_DRAINED) { return REALTIME_CLIP_TRANSPORT_OK; }
@@ -738,6 +1751,14 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 		return REALTIME_CLIP_TRANSPORT_OK;
 	}
 
+	/// Frees the callback state and every clip the transport holds.
+	///
+	/// Stop calling `render` and the lent program first: a call after `close`
+	/// reads freed memory.
+	///
+	/// @returns `REALTIME_CLIP_TRANSPORT_OK`, also when already closed;
+	/// `REALTIME_CLIP_TRANSPORT_WRONG_STATE` unless `suspend` has returned
+	/// `REALTIME_CLIP_TRANSPORT_OK`
 	public RealtimeClipTransportStatus close() {
 		if (self._lifecycle == REALTIME_CLIP_TRANSPORT_CLOSED) { return REALTIME_CLIP_TRANSPORT_OK; }
 		if (self._lifecycle != REALTIME_CLIP_TRANSPORT_DRAINED) { return REALTIME_CLIP_TRANSPORT_WRONG_STATE; }

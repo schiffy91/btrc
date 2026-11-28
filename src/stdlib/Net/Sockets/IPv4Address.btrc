@@ -1,23 +1,49 @@
-/* IPv4 addresses and networks as values: parsed from and printed as dotted
- * text, compared by number. Nothing here touches a socket, so it is the same
- * on every target. */
+//! IPv4 addresses and networks as values: parsed from and printed as dotted
+//! text, compared by number.
+//!
+//! Nothing here touches a socket, so it builds and behaves the same on every
+//! target.
 
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 
+/// One IPv4 address, held as a host-order number.
+///
+/// @example Parsing and printing
+///     import Library.Net.Sockets.IPv4Address;
+///
+///     IPv4Address? address = IPv4Address.parse("192.168.1.20");
+///     if (address == null || address.number() != 0xC0A80114LL || address.toString() != "192.168.1.20") { return 1; }
+///     if (IPv4Address.parse("256.1.1.1") != null || IPv4Address.parse("1.2.3") != null) { return 1; }
+///     if (!IPv4Address.loopback().isLoopback() || address.isLoopback()) { return 1; }
+///     if (!address.equals(IPv4Address(0xC0A80114LL))) { return 1; }
 class IPv4Address {
 	private long long value;
 
-	/* The address as a host-order number, 0 to 2^32 - 1. */
+	/// An address from its host-order number.
+	///
+	/// @param value the address, 0 to 2^32 - 1; higher bits are dropped
 	public IPv4Address(long long value) { self.value = value & 0xFFFFFFFFLL; }
 
+	/// The loopback address 127.0.0.1.
+	///
+	/// @returns a new address
 	class IPv4Address loopback() { return IPv4Address(0x7F000001LL); }
 
-	/* Every local address, for a listener that accepts on all interfaces. */
+	/// The wildcard address 0.0.0.0, for a listener that accepts on every
+	/// local interface.
+	///
+	/// @returns a new address
 	class IPv4Address any() { return IPv4Address(0LL); }
 
-	/* "a.b.c.d" with each part 0 to 255 and no sign, space or leading
-	 * garbage; null for anything else. */
+	/// Parses dotted text such as "10.0.0.1".
+	///
+	/// The text must be exactly four parts separated by dots, each one to
+	/// three decimal digits with a value up to 255. Leading zeros are read as
+	/// decimal ("010" is 10).
+	///
+	/// @returns the address, or null for null text or anything else, such as
+	/// a sign, a space, a missing part or a host name
 	class IPv4Address? parse(string text) {
 		if (text == null) { return null; }
 		Vector<string> parts = Strings.split(text, ".");
@@ -30,10 +56,19 @@ class IPv4Address {
 		return IPv4Address(value);
 	}
 
+	/// The address as a host-order number.
+	///
+	/// @returns 0 to 2^32 - 1; 127.0.0.1 is 0x7F000001
 	public long long number() { return self.value; }
 
+	/// Whether the address is in 127.0.0.0/8.
+	///
+	/// @returns true for any address whose first part is 127
 	public bool isLoopback() { return (self.value >> 24) == 127LL; }
 
+	/// Whether two addresses are the same number.
+	///
+	/// @returns false when `other` is null
 	public bool equals(IPv4Address? other) { return self.__eq__(other); }
 
 	public bool __eq__(IPv4Address? other) {
@@ -44,23 +79,50 @@ class IPv4Address {
 
 	public bool __ne__(IPv4Address? other) { return !self.__eq__(other); }
 
+	/// The address as dotted text.
+	///
+	/// @returns text such as "192.168.1.20"
 	public string toString() { return f"{(int)((self.value >> 24) & 255LL)}.{(int)((self.value >> 16) & 255LL)}.{(int)((self.value >> 8) & 255LL)}.{(int)(self.value & 255LL)}"; }
 }
 
-/* An address range: a base address and how many leading bits are fixed. */
+/// An IPv4 address range: a network address and how many leading bits are
+/// fixed.
+///
+/// @example Testing membership
+///     import Library.Net.Sockets.IPv4Address;
+///
+///     IPv4Network? lan = IPv4Network.parse("192.168.1.77/24");
+///     if (lan == null || lan.toString() != "192.168.1.0/24" || lan.prefix() != 24) { return 1; }
+///     IPv4Address? inside = IPv4Address.parse("192.168.1.20");
+///     if (inside == null || !lan.contains(inside) || lan.contains(IPv4Address.loopback())) { return 1; }
 class IPv4Network {
 	private IPv4Address base;
 	private int bits;
 
+	/// A network from any address inside it and its prefix length.
+	///
+	/// The address is reduced to the network's first address, so
+	/// 10.1.2.3/8 becomes 10.0.0.0/8.
+	///
+	/// @param bits the prefix length, 0 to 32
+	/// @throws "An IPv4 network needs an address and 0 to 32 prefix bits" when
+	/// `base` is null or `bits` is out of range
 	public IPv4Network(IPv4Address base, int bits) {
 		if (base == null || bits < 0 || bits > 32) { throw "An IPv4 network needs an address and 0 to 32 prefix bits"; }
 		self.bits = bits;
 		self.base = IPv4Address(base.number() & IPv4Network.mask(bits));
 	}
 
+	/// The network mask of a prefix length, as a host-order number.
+	///
+	/// @param bits the prefix length, 0 to 32; other values are not checked
+	/// @returns 0 for 0 bits, 0xFFFFFF00 for 24, 0xFFFFFFFF for 32
 	class long long mask(int bits) { return bits == 0 ? 0LL : (0xFFFFFFFFLL << (32 - bits)) & 0xFFFFFFFFLL; }
 
-	/* "a.b.c.d/bits", or "a.b.c.d" for the one address; null when malformed. */
+	/// Parses "a.b.c.d/bits", or "a.b.c.d" for the single address.
+	///
+	/// @returns the network, or null when the address does not parse or the
+	/// prefix is not one or two digits up to 32
 	class IPv4Network? parse(string text) {
 		if (text == null) { return null; }
 		Vector<string> parts = Strings.split(text, "/");
@@ -76,11 +138,23 @@ class IPv4Network {
 		return IPv4Network(base, bits);
 	}
 
+	/// The network's first address.
+	///
+	/// @returns the address with every bit past the prefix cleared
 	public IPv4Address address() { return self.base; }
 
+	/// The prefix length.
+	///
+	/// @returns 0 to 32
 	public int prefix() { return self.bits; }
 
+	/// Whether an address is inside the network.
+	///
+	/// @returns false when `address` is null
 	public bool contains(IPv4Address address) { return address != null && (address.number() & IPv4Network.mask(self.bits)) == self.base.number(); }
 
+	/// The network as "a.b.c.d/bits".
+	///
+	/// @returns text such as "192.168.1.0/24"
 	public string toString() { return f"{self.base.toString()}/{self.bits}"; }
 }

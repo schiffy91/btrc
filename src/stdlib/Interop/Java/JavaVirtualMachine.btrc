@@ -1,23 +1,94 @@
-/* The Android application owns ART and supplies its VM at JNI_OnLoad. */
+//! The process's Java VM on Android, and the counts of what btrc holds in it.
+//!
+//! The Android application owns ART. A native library it loads hands the VM
+//! over from its `JNI_OnLoad`, which calls `btrcJavaAdopt(machine)` from C and
+//! returns `JNI_VERSION_1_6`; from then on compiler-generated Java bindings
+//! call into that VM. Classes resolve through the application `ClassLoader`
+//! read at adoption, on every thread. The loading thread keeps the
+//! environment the VM gave it; any other thread is attached as a daemon on
+//! its first Java call and detached when it exits. An adopted VM is never
+//! destroyed by btrc.
+//!
+//! The VM and the counts are process-wide state in the C runtime
+//! (`JavaRuntime.h`), guarded by one mutex, so every member may be called
+//! from any thread. Misuse prints a `Library.Java: ...` line to stderr and
+//! aborts the process.
+//!
+//! A program with Java bindings must import this module (on desktop, the
+//! JavaHost package's `JavaVirtualMachine` instead). Checking the counts at
+//! the end of a test, on Android:
+//!
+//! ```
+//! import Library.Interop.Java.JavaVirtualMachine;
+//!
+//! if (!JavaVirtualMachine.adopted()) { throw "JNI_OnLoad has not run"; }
+//! // ... call Java through generated bindings, then drop the owners ...
+//! if (JavaVirtualMachine.liveClaims() != 0 || JavaVirtualMachine.liveWeaks() != 0) { throw "a Java reference leaked"; }
+//! ```
+//!
+//! @platform linux unsupported No provider: the one provider adopts the VM an
+//! Android application hands to `JNI_OnLoad` and compiles against the NDK's
+//! `jni.h`, and the stdlib links no JDK. A desktop program creates a HotSpot
+//! VM with the separate JavaHost package instead.
+//! @platform macos unsupported No provider: the one provider adopts the VM an
+//! Android application hands to `JNI_OnLoad` and compiles against the NDK's
+//! `jni.h`, and the stdlib links no JDK. A desktop program creates a HotSpot
+//! VM with the separate JavaHost package instead.
+//! @platform windows unsupported No provider: the one provider adopts the VM
+//! an Android application hands to `JNI_OnLoad` and compiles against the
+//! NDK's `jni.h`, and the stdlib links no JDK. A desktop program creates a
+//! HotSpot VM with the separate JavaHost package instead.
+//! @platform ios unsupported No provider: iOS runs no Java VM for a program
+//! to adopt.
+
+/// The Java VM that the Android application adopted into btrc.
+///
+/// Every member is static and reads process-wide state.
 class JavaVirtualMachine {
+	/// Whether a Java VM is available to the generated bindings.
+	///
+	/// @returns true once `JNI_OnLoad` has adopted the application's VM
 	class bool running() { return btrcJavaRunning() != 0; }
 
-	/* Whether JNI_OnLoad has adopted the application VM. */
+	/// Whether the running VM was adopted from `JNI_OnLoad` rather than
+	/// created by btrc.
+	///
+	/// @returns true after `btrcJavaAdopt` succeeded, which on Android is the
+	/// only way a VM runs
 	class bool adopted() { return btrcJavaAdopted() != 0; }
 
-	/* Global references held by live Java class and array owners. */
+	/// The number of global references held by live Java class and array
+	/// owners.
+	///
+	/// @returns the live count, 0 when btrc holds no Java object
 	class long long liveClaims() { return btrcJavaLiveClaims(); }
 
-	/* Weak global references held by live JavaWeak owners. */
+	/// The number of weak global references held by live `JavaWeak` owners.
+	///
+	/// @returns the live count
 	class long long liveWeaks() { return btrcJavaLiveWeaks(); }
 
-	/* Threads this library attached that have not exited yet. */
+	/// The number of threads this library attached to the VM that have not
+	/// exited yet.
+	///
+	/// Threads Java started, and the thread that ran `JNI_OnLoad`, are never
+	/// counted.
+	///
+	/// @returns the attached-thread count
 	class int attachedThreads() { return btrcJavaAttachedThreads(); }
 
-	/* Java natives registrations whose holder is not freed yet: live ones,
-	 * and cancelled ones a running call still pins. */
+	/// The number of Java natives registrations whose holder is not freed yet.
+	///
+	/// A cancelled registration still counts while a running call pins it.
+	///
+	/// @returns the live registration count
 	class int liveNatives() { return btrcJavaLiveNatives(); }
 
-	/* ART owns its VM. Calling shutdown on the adopted VM terminates. */
+	/// Destroys a VM that btrc created.
+	///
+	/// ART owns an adopted VM, so on Android this always terminates: it
+	/// prints "Library.Java: an adopted Java VM belongs to its host and is
+	/// never destroyed" (or "Library.Java: no Java VM is running" before
+	/// adoption) and aborts.
 	class void shutdown() { btrcJavaDestroy(); }
 }

@@ -1,0 +1,6 @@
+//! Reading a program's command line: its arguments, options and
+//! subcommands, and the `--help` text that describes them.
+//!
+//! The one module, `Library.System.CLI`, parses strings it is given. Apart
+//! from `CLIHelp.print`, which writes to standard output, it does no I/O,
+//! so it behaves the same on every target btrc compiles for.

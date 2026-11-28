@@ -1,61 +1,153 @@
-/* btrc standard library — command builders and execution result types. */
+//! The values a child launch is described with and the result it returns:
+//! output and stdin modes, descriptor mappings, `ExecResult`, and the
+//! `Command` argument builder.
+//!
+//! @example
+//!     import Library.System.Process.ChildProcess;
+//!     import Library.System.Process.Command;
+//!
+//!     Command echo = Command("/bin/echo").arg("two words").flag("-x", "it's");
+//!     if (echo.render() != "/bin/echo 'two words' -x 'it'\\''s'") { return 1; }
+//!     ExecResult result = ChildProcess.run(echo.command, echo.arguments);
+//!     if (result.stdout() != "two words -x it's\n") { return 1; }
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.System.Process.ShellWords;
 
-/* Where a child's stdout or stderr goes. COMBINE is valid only for stderr,
- * and only when stdout is collected. */
+/// Where a child's stdout or stderr goes.
+///
+/// `COMMAND_OUTPUT_COMBINE` is valid only for stderr. `ChildProcess.run` also
+/// requires stdout to be collected when stderr is combined, and
+/// `BackgroundProcess.start` takes only `STREAM`, `SUPPRESS` and, for stderr,
+/// `COMBINE`.
 enum CommandOutput {
+	/// Captured into the result, up to the run's byte limit.
 	COMMAND_OUTPUT_COLLECT = 0,
+	/// Written straight to the parent's own stream.
 	COMMAND_OUTPUT_STREAM = 1,
+	/// Stderr written to wherever stdout goes.
 	COMMAND_OUTPUT_COMBINE = 2,
+	/// Discarded: the stream is `/dev/null`.
 	COMMAND_OUTPUT_SUPPRESS = 3
 };
 
-/* What a child reads when no stdinData is supplied: /dev/null, or the
- * parent's own stdin. Supplied stdinData always wins, and supplying it
- * together with CHILD_STDIN_INHERIT is a caller error. A foreground child
- * without stdinData always inherits stdin, since the terminal handoff it
- * exists for is interactive. */
+/// What a child reads as stdin when no stdin data is supplied.
+///
+/// Supplied data always wins, and supplying it together with
+/// `CHILD_STDIN_INHERIT` is an error. A foreground child without stdin data
+/// always inherits stdin, since the terminal handoff it exists for is
+/// interactive.
 enum ChildStdin {
+	/// `/dev/null`, so the child reads end of file at once.
 	CHILD_STDIN_NULL = 0,
+	/// The parent's own standard input.
 	CHILD_STDIN_INHERIT = 1
 };
 
+/// One of the parent's descriptors passed to a child under a chosen number.
+///
+/// `ChildProcess.run` duplicates `sourceDescriptor` onto `childDescriptor` in
+/// the child and keeps it open across `exec`, while every other descriptor
+/// above stderr is closed.
+///
+/// @platform macos unsupported `ChildProcess.run` returns code 127 with
+/// "process descriptor capabilities require native Linux" when any mapping is
+/// given.
+/// @platform ios unsupported `ChildProcess.run` does not build for iOS, and
+/// descriptor mappings need Linux.
+/// @platform windows unsupported `ChildProcess.run` returns code 127 with
+/// "exact executable/cwd descriptors and arbitrary descriptor mappings need a
+/// native handle contract": a Windows child gets only its three standard
+/// handles.
+/// @example
+///     import Library.System.Platform;
+///     import Library.System.Process.ChildProcess;
+///     import Library.System.Process.Command;
+///
+///     if (!Platform.isLinux()) { return 0; }
+///     int descriptors[2];
+///     if (ChildProcess.openPipe(descriptors) != 0) { return 1; }
+///     ChildDescriptorMapping toChild = ChildDescriptorMapping(descriptors[1], 3);
+///     ExecResult result = ChildProcess.run("/bin/sh", ["-c", "printf mapped >&3"], descriptorMappings=[toChild]);
+///     close(descriptors[1]);
+///     ChildProcessCapture capture = ChildProcessCapture(descriptors[0]);
+///     while (capture.open) { capture.readReady(); }
+///     if (!result.ok() || capture.text() != "mapped") { return 1; }
 class ChildDescriptorMapping {
+	/// The parent's descriptor; it stays open in the parent.
 	public int sourceDescriptor;
+	/// The number the child sees it as: 3 or more, and below the
+	/// process's descriptor limit minus one.
 	public int childDescriptor;
 
+	/// Pairs a parent descriptor with the number the child should see.
 	public ChildDescriptorMapping(int sourceDescriptor, int childDescriptor) {
 		self.sourceDescriptor = sourceDescriptor;
 		self.childDescriptor = childDescriptor;
 	}
 }
 
+/// What a finished child reported: its exit code, its captured output, and
+/// how the run ended.
+///
+/// The code follows shell conventions: the child's exit status, 128 + N when
+/// signal N ended it, 124 when the run timed out, 125 when output passed a
+/// capture limit, 126 when the child could not be prepared after `fork`, and
+/// 127 when it could not be started or its output could not be read. Every
+/// field is public and can be changed.
+///
+/// @example
+///     import Library.System.Process.ChildProcess;
+///     import Library.System.Process.Command;
+///
+///     ExecResult failed = ChildProcess.run("/bin/sh", ["-c", "echo broken >&2; exit 2"]);
+///     if (failed.ok() || failed.code != 2 || failed.stderrBytes().length != 7) { return 1; }
+///     bool threw = false;
+///     try { failed.check(); } catch (string message) { threw = message == "Command failed (2): /bin/sh -c 'echo broken >&2; exit 2': broken"; }
+///     if (!threw) { return 1; }
 class ExecResult {
+	/// The exit code, with the conventions above.
 	public int code;
+	/// The captured stdout as text; "" when stdout was not collected.
 	public string out;
+	/// The captured stderr as text, followed by any diagnostic line the run
+	/// added; for a child that never started, only the reason.
 	public string err;
+	/// The captured stdout, byte for byte.
 	public Bytes outBytes;
+	/// The captured stderr, byte for byte, without added diagnostics.
 	public Bytes errBytes;
+	/// The command line, each word quoted with `ShellWords.quote`; redacted
+	/// when the run was given a secret.
 	public string command;
+	/// Whether the run's timeout killed the child (code 124).
 	public bool timedOut;
-	/* A committed daemon may exist; callers must reconcile before retrying start. */
+	/// Whether a daemon may have started although its start reported
+	/// failure: check its status before starting it again.
 	public bool startIndeterminate;
-	/* Bytes retained from each capture pipe, before NUL-terminated text access
-	 * or appended process diagnostics. Combined output counts under stdout;
-	 * streamed/suppressed output and synthetic results have no captured bytes. */
+	/// The bytes kept from the stdout capture, combined stderr included; 0
+	/// for streamed or suppressed output and for a result built by hand.
 	public int capturedStdoutBytes;
+	/// The bytes kept from the stderr capture, before any added diagnostic.
 	public int capturedStderrBytes;
-	/* A capture limit was exceeded (code 125) or a capture could not be read
-	 * (code 127); each also appends a diagnostic line to err. */
+	/// Whether output passed a capture limit (code 125); "child output
+	/// exceeded capture limit" is then added to `err`.
 	public bool captureExceeded;
+	/// Whether output could not be read (code 127); "failed to poll child
+	/// output" is then added to `err`.
 	public bool captureFailed;
-	/* The signal that ended the child (code is then 128 + it), or 0. A child
-	 * this API killed for its timeout or capture limit reports 0. */
+	/// The signal that ended the child, or 0; 0 also for a child the run
+	/// killed for its timeout or capture limit.
+	///
+	/// @platform windows partial Always 0: the Windows provider reports a
+	/// process's exit code and nothing else.
 	public int terminatingSignal;
 
+	/// Builds a result by hand, with empty byte buffers and every flag false.
+	///
+	/// @param capturedStdoutBytes the value for `capturedStdoutBytes`
+	/// @param capturedStderrBytes the value for `capturedStderrBytes`
 	public ExecResult(int code, string out, string err, string command, int capturedStdoutBytes = 0, int capturedStderrBytes = 0) {
 		self.code = code;
 		self.out = out;
@@ -72,22 +164,47 @@ class ExecResult {
 		self.captureFailed = false;
 	}
 
+	/// Whether the exit code is 0.
+	///
+	/// @returns true only for code 0
 	public bool ok() { return self.code == 0; }
 
+	/// The captured stdout as text.
+	///
+	/// @returns `out`
 	public string stdout() { return self.out; }
 
+	/// A copy of the captured stdout bytes.
+	///
+	/// @returns a new buffer; empty when stdout was not collected
 	public Bytes stdoutBytes() { return self.outBytes.slice(0, self.outBytes.length); }
 
-	/* Captured stdout with surrounding whitespace removed, the common
-	 * "run a command and read one value" idiom. */
+	/// The captured stdout with surrounding whitespace removed, for a command
+	/// that prints one value.
+	///
+	/// @returns the trimmed text
 	public string trimmed() { return self.out.trim(); }
 
+	/// The captured stderr as text, with any diagnostic the run added.
+	///
+	/// @returns `err`
 	public string stderr() { return self.err; }
 
+	/// A copy of the captured stderr bytes, without added diagnostics.
+	///
+	/// @returns a new buffer; empty when stderr was not collected
 	public Bytes stderrBytes() { return self.errBytes.slice(0, self.errBytes.length); }
 
+	/// Whether the run's timeout killed the child.
+	///
+	/// @returns `timedOut`
 	public bool wasTimedOut() { return self.timedOut; }
 
+	/// Throws unless the exit code is 0.
+	///
+	/// @returns this result, so a call can be chained after `run`
+	/// @throws "Command failed (<code>): <command>", followed by ": " and the
+	/// trimmed `err` when it is not empty
 	public ExecResult check() {
 		if (!self.ok()) {
 			string detail = self.err.trim();
@@ -100,20 +217,42 @@ class ExecResult {
 	}
 }
 
+/// A program and its arguments, built one argument at a time.
+///
+/// A `Command` only holds the vector; run it with
+/// `ChildProcess.run(command.command, command.arguments)` or
+/// `Process.run`.
+///
+/// @example
+///     import Library.System.Process.Command;
+///
+///     Command copy = Command("cp").flag("-R", "my dir").args(["a", "b"]);
+///     if (copy.arguments.length != 4 || copy.toString() != "cp -R 'my dir' a b") { return 1; }
 class Command {
+	/// The program: a path, or a name looked up on the child's `PATH`.
 	public string command;
+	/// The arguments after the program, in order.
 	public Vector<string> arguments;
 
+	/// Starts a command with no arguments.
+	///
+	/// @param command the program
 	public Command(string command) {
 		self.command = command;
 		self.arguments = [];
 	}
 
+	/// Appends one argument.
+	///
+	/// @returns this command, for chaining
 	public Command arg(string value) {
 		self.arguments.push(value);
 		return self;
 	}
 
+	/// Appends several arguments in order.
+	///
+	/// @returns this command, for chaining
 	public Command args(Vector<string> values) {
 		for value in values {
 			self.arguments.push(value);
@@ -121,14 +260,23 @@ class Command {
 		return self;
 	}
 
+	/// Appends an option and its value as two arguments, such as `-o` and a
+	/// path.
+	///
+	/// @returns this command, for chaining
 	public Command flag(string name, string value) {
 		self.arguments.push(name);
 		self.arguments.push(value);
 		return self;
 	}
 
-	/* command is argv[0], quoted like every argument, so the rendered text
-	 * runs exactly the argv that ChildProcess.run would receive. */
+	/// The command as one POSIX shell line.
+	///
+	/// The program and every argument are quoted with `ShellWords.quote`, so
+	/// `/bin/sh -c` given the line runs exactly the vector `ChildProcess.run`
+	/// would receive.
+	///
+	/// @returns the quoted words joined by spaces
 	public string render() {
 		Vector<string> parts = [ShellWords.quote(self.command)];
 		for argument in self.arguments {
@@ -137,5 +285,8 @@ class Command {
 		return parts.join(" ");
 	}
 
+	/// The command as one POSIX shell line; the same as `render`.
+	///
+	/// @returns the quoted words joined by spaces
 	public string toString() { return self.render(); }
 }

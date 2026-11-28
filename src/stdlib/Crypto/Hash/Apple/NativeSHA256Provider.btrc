@@ -1,3 +1,5 @@
+//! The NativeSHA256 provider for macOS and iOS: CommonCrypto's SHA-256.
+
 import Library.Core.Bytes;
 import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;

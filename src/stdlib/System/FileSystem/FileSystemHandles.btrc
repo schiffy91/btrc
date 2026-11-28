@@ -1,10 +1,39 @@
-/* Exact handle-based filesystem primitives backed by OS host providers. */
+//! Handles pinned to the file or directory that was opened, for code that must
+//! not act on a path that changed underneath it.
+//!
+//! A path names whatever is there when it is used; a handle keeps referring to
+//! the object it opened. Every open here refuses a symbolic link as the last
+//! component, checks that the object it opened is the one the path named, and
+//! reports a swap as `FS_CHANGED`. An entry listed by a `DirectoryHandle` is
+//! opened only while its name still holds the version that was listed, and
+//! `RegularFileSnapshot` adds reads of an exact length that fail if the file
+//! changed. `TemporaryDirectory`, `PrivateDirectory` with its
+//! `ExclusiveFileLease`, and `AdvisoryFileLock` build scratch space, owner-only
+//! state and cross-process locks on the same checks.
+//!
+//! No call throws for an expected failure. Each returns an outcome
+//! (`FileHandleOpen`, `DirectoryStep`, `FileSystemCloseResult` and the like)
+//! holding the value or a `FileSystemError`. What leaves a handle is a copy: a
+//! snapshot, a name or bytes, never a native descriptor. Each read or directory
+//! step does one bounded piece of work, and the caller sets the byte and entry
+//! budgets.
+//!
+//! A handle closes itself when it is released, but a destructor cannot report a
+//! failure, so call `close()` where one matters. Handles are not synchronized:
+//! use each from one thread at a time.
+//!
+//! On Windows the provider opens names relative to the open directory's handle,
+//! treats every name-surrogate reparse point (symbolic link, junction, mount
+//! point) as `FS_SYMLINK`, reports a file marked for deletion as `FS_NOT_FOUND`,
+//! refuses a name Windows paths cannot address as `FS_INVALID_ARGUMENT`, and
+//! refuses a file whose ID is wider than 64 bits (ReFS) as `FS_UNSUPPORTED`.
 
 import Library.Core.Bytes;
 import Library.Core.Text.Strings;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.IO;
 
+/// A `FileHandle` that opened, or the error that stopped it.
 class FileHandleOpen {
 	private FileHandle? _value;
 	private FileSystemError? _error;
@@ -14,18 +43,35 @@ class FileHandleOpen {
 		self._error = error;
 	}
 
+	/// Wraps an open handle as a success.
+	///
+	/// @returns the result
 	class FileHandleOpen Ok(FileHandle value) { return FileHandleOpen(value, null); }
 
+	/// Wraps an error as a failed open.
+	///
+	/// @returns the result
 	class FileHandleOpen Err(FileSystemError error) { return FileHandleOpen(null, error); }
 
+	/// Whether the open succeeded.
+	///
+	/// @returns true when `value` holds the handle
 	public bool ok() { return self._value != null; }
 
+	/// The open handle.
+	///
+	/// @returns the handle
+	/// @throws "FileHandleOpen failed" when the open failed
 	public FileHandle value() {
 		FileHandle? v = self._value;
 		if (v == null) { throw "FileHandleOpen failed"; }
 		return v;
 	}
 
+	/// Why the open failed.
+	///
+	/// @returns the error
+	/// @throws "FileHandleOpen succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "FileHandleOpen succeeded"; }
@@ -33,6 +79,7 @@ class FileHandleOpen {
 	}
 }
 
+/// A `DirectoryHandle` that opened, or the error that stopped it.
 class DirectoryHandleOpen {
 	private DirectoryHandle? _value;
 	private FileSystemError? _error;
@@ -42,18 +89,35 @@ class DirectoryHandleOpen {
 		self._error = error;
 	}
 
+	/// Wraps an open handle as a success.
+	///
+	/// @returns the result
 	class DirectoryHandleOpen Ok(DirectoryHandle value) { return DirectoryHandleOpen(value, null); }
 
+	/// Wraps an error as a failed open.
+	///
+	/// @returns the result
 	class DirectoryHandleOpen Err(FileSystemError error) { return DirectoryHandleOpen(null, error); }
 
+	/// Whether the open succeeded.
+	///
+	/// @returns true when `value` holds the handle
 	public bool ok() { return self._value != null; }
 
+	/// The open handle.
+	///
+	/// @returns the handle
+	/// @throws "DirectoryHandleOpen failed" when the open failed
 	public DirectoryHandle value() {
 		DirectoryHandle? v = self._value;
 		if (v == null) { throw "DirectoryHandleOpen failed"; }
 		return v;
 	}
 
+	/// Why the open failed.
+	///
+	/// @returns the error
+	/// @throws "DirectoryHandleOpen succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "DirectoryHandleOpen succeeded"; }
@@ -61,6 +125,7 @@ class DirectoryHandleOpen {
 	}
 }
 
+/// A `RegularFileSnapshot` that opened, or the error that stopped it.
 class RegularFileSnapshotOpen {
 	private RegularFileSnapshot? _value;
 	private FileSystemError? _error;
@@ -70,18 +135,35 @@ class RegularFileSnapshotOpen {
 		self._error = error;
 	}
 
+	/// Wraps an open snapshot as a success.
+	///
+	/// @returns the result
 	class RegularFileSnapshotOpen Ok(RegularFileSnapshot value) { return RegularFileSnapshotOpen(value, null); }
 
+	/// Wraps an error as a failed open.
+	///
+	/// @returns the result
 	class RegularFileSnapshotOpen Err(FileSystemError error) { return RegularFileSnapshotOpen(null, error); }
 
+	/// Whether the open succeeded.
+	///
+	/// @returns true when `value` holds the snapshot
 	public bool ok() { return self._value != null; }
 
+	/// The open snapshot.
+	///
+	/// @returns the snapshot
+	/// @throws "RegularFileSnapshotOpen failed" when the open failed
 	public RegularFileSnapshot value() {
 		RegularFileSnapshot? v = self._value;
 		if (v == null) { throw "RegularFileSnapshotOpen failed"; }
 		return v;
 	}
 
+	/// Why the open failed.
+	///
+	/// @returns the error
+	/// @throws "RegularFileSnapshotOpen succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "RegularFileSnapshotOpen succeeded"; }
@@ -89,12 +171,19 @@ class RegularFileSnapshotOpen {
 	}
 }
 
+/// What one step of a directory listing produced.
 enum DirectoryStepKind {
+	/// An entry.
 	DIRECTORY_STEP_ENTRY = 0,
+	/// The directory has no more entries.
 	DIRECTORY_STEP_DONE = 1,
+	/// Reading the directory failed.
 	DIRECTORY_STEP_ERR = 2
 };
 
+/// One step of a `DirectoryHandle` listing: an entry, the end, or a failure.
+///
+/// @see DirectoryHandle.next
 class DirectoryStep {
 	private DirectoryStepKind _kind;
 	private DirectoryEntry? _entry;
@@ -106,26 +195,55 @@ class DirectoryStep {
 		self._error = error;
 	}
 
+	/// Wraps a listed entry.
+	///
+	/// @returns the step
 	class DirectoryStep Entry(DirectoryEntry entry) { return DirectoryStep(DIRECTORY_STEP_ENTRY, entry, null); }
 
+	/// The step after the last entry.
+	///
+	/// @returns the step
 	class DirectoryStep Done() { return DirectoryStep(DIRECTORY_STEP_DONE, null, null); }
 
+	/// Wraps an error as a failed step.
+	///
+	/// @returns the step
 	class DirectoryStep Err(FileSystemError error) { return DirectoryStep(DIRECTORY_STEP_ERR, null, error); }
 
+	/// Which of the three steps this is.
+	///
+	/// @returns the kind
 	public DirectoryStepKind kind() { return self._kind; }
 
+	/// Whether the step produced an entry.
+	///
+	/// @returns true when `entry` holds one
 	public bool isEntry() { return self._kind == DIRECTORY_STEP_ENTRY; }
 
+	/// Whether the listing is finished.
+	///
+	/// @returns true after the last entry
 	public bool isDone() { return self._kind == DIRECTORY_STEP_DONE; }
 
+	/// Whether reading failed.
+	///
+	/// @returns true on failure
 	public bool isFailed() { return self._kind == DIRECTORY_STEP_ERR; }
 
+	/// The entry this step produced.
+	///
+	/// @returns the entry
+	/// @throws "directory step has no entry" unless `isEntry()`
 	public DirectoryEntry entry() {
 		DirectoryEntry? e = self._entry;
 		if (e == null) { throw "directory step has no entry"; }
 		return e;
 	}
 
+	/// Why reading failed.
+	///
+	/// @returns the error
+	/// @throws "directory step has no error" unless `isFailed()`
 	public FileSystemError error() {
 		FileSystemError? err = self._error;
 		if (err == null) { throw "directory step has no error"; }
@@ -133,6 +251,7 @@ class DirectoryStep {
 	}
 }
 
+/// A `TemporaryDirectory` that was created, or the error that stopped it.
 class TemporaryDirectoryOpen {
 	private TemporaryDirectory? _value;
 	private FileSystemError? _error;
@@ -142,18 +261,35 @@ class TemporaryDirectoryOpen {
 		self._error = error;
 	}
 
+	/// Wraps a created directory as a success.
+	///
+	/// @returns the result
 	class TemporaryDirectoryOpen Ok(TemporaryDirectory value) { return TemporaryDirectoryOpen(value, null); }
 
+	/// Wraps an error as a failure.
+	///
+	/// @returns the result
 	class TemporaryDirectoryOpen Err(FileSystemError error) { return TemporaryDirectoryOpen(null, error); }
 
+	/// Whether the directory was created.
+	///
+	/// @returns true when `value` holds it
 	public bool ok() { return self._value != null; }
 
+	/// The created directory.
+	///
+	/// @returns the directory
+	/// @throws "TemporaryDirectoryOpen failed" when creation failed
 	public TemporaryDirectory value() {
 		TemporaryDirectory? v = self._value;
 		if (v == null) { throw "TemporaryDirectoryOpen failed"; }
 		return v;
 	}
 
+	/// Why creation failed.
+	///
+	/// @returns the error
+	/// @throws "TemporaryDirectoryOpen succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "TemporaryDirectoryOpen succeeded"; }
@@ -161,6 +297,7 @@ class TemporaryDirectoryOpen {
 	}
 }
 
+/// A `PrivateDirectory` that opened, or the error that stopped it.
 class PrivateDirectoryOpen {
 	private PrivateDirectory? _value;
 	private FileSystemError? _error;
@@ -170,18 +307,35 @@ class PrivateDirectoryOpen {
 		self._error = error;
 	}
 
+	/// Wraps an open directory as a success.
+	///
+	/// @returns the result
 	class PrivateDirectoryOpen Ok(PrivateDirectory value) { return PrivateDirectoryOpen(value, null); }
 
+	/// Wraps an error as a failed open.
+	///
+	/// @returns the result
 	class PrivateDirectoryOpen Err(FileSystemError error) { return PrivateDirectoryOpen(null, error); }
 
+	/// Whether the open succeeded.
+	///
+	/// @returns true when `value` holds the directory
 	public bool ok() { return self._value != null; }
 
+	/// The open directory.
+	///
+	/// @returns the directory
+	/// @throws "PrivateDirectoryOpen failed" when the open failed
 	public PrivateDirectory value() {
 		PrivateDirectory? v = self._value;
 		if (v == null) { throw "PrivateDirectoryOpen failed"; }
 		return v;
 	}
 
+	/// Why the open failed.
+	///
+	/// @returns the error
+	/// @throws "PrivateDirectoryOpen succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "PrivateDirectoryOpen succeeded"; }
@@ -189,6 +343,7 @@ class PrivateDirectoryOpen {
 	}
 }
 
+/// An `ExclusiveFileLease` that was acquired, or the error that stopped it.
 class ExclusiveLeaseOpen {
 	private ExclusiveFileLease? _value;
 	private FileSystemError? _error;
@@ -198,18 +353,35 @@ class ExclusiveLeaseOpen {
 		self._error = error;
 	}
 
+	/// Wraps an acquired lease as a success.
+	///
+	/// @returns the result
 	class ExclusiveLeaseOpen Ok(ExclusiveFileLease value) { return ExclusiveLeaseOpen(value, null); }
 
+	/// Wraps an error as a failure.
+	///
+	/// @returns the result
 	class ExclusiveLeaseOpen Err(FileSystemError error) { return ExclusiveLeaseOpen(null, error); }
 
+	/// Whether the lease was acquired.
+	///
+	/// @returns true when `value` holds it
 	public bool ok() { return self._value != null; }
 
+	/// The acquired lease.
+	///
+	/// @returns the lease
+	/// @throws "ExclusiveLeaseOpen failed" when acquiring failed
 	public ExclusiveFileLease value() {
 		ExclusiveFileLease? v = self._value;
 		if (v == null) { throw "ExclusiveLeaseOpen failed"; }
 		return v;
 	}
 
+	/// Why acquiring failed.
+	///
+	/// @returns the error
+	/// @throws "ExclusiveLeaseOpen succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "ExclusiveLeaseOpen succeeded"; }
@@ -217,6 +389,7 @@ class ExclusiveLeaseOpen {
 	}
 }
 
+/// An `AdvisoryFileLock` that was acquired, or the error that stopped it.
 class AdvisoryLockOpen {
 	private AdvisoryFileLock? _value;
 	private FileSystemError? _error;
@@ -226,18 +399,35 @@ class AdvisoryLockOpen {
 		self._error = error;
 	}
 
+	/// Wraps an acquired lock as a success.
+	///
+	/// @returns the result
 	class AdvisoryLockOpen Ok(AdvisoryFileLock value) { return AdvisoryLockOpen(value, null); }
 
+	/// Wraps an error as a failure.
+	///
+	/// @returns the result
 	class AdvisoryLockOpen Err(FileSystemError error) { return AdvisoryLockOpen(null, error); }
 
+	/// Whether the lock was acquired.
+	///
+	/// @returns true when `value` holds it
 	public bool ok() { return self._value != null; }
 
+	/// The acquired lock.
+	///
+	/// @returns the lock
+	/// @throws "AdvisoryLockOpen failed" when acquiring failed
 	public AdvisoryFileLock value() {
 		AdvisoryFileLock? v = self._value;
 		if (v == null) { throw "AdvisoryLockOpen failed"; }
 		return v;
 	}
 
+	/// Why acquiring failed.
+	///
+	/// @returns the error
+	/// @throws "AdvisoryLockOpen succeeded" when it succeeded
 	public FileSystemError error() {
 		FileSystemError? e = self._error;
 		if (e == null) { throw "AdvisoryLockOpen succeeded"; }
@@ -245,12 +435,24 @@ class AdvisoryLockOpen {
 	}
 }
 
+/// One name in a directory, as a `DirectoryHandle` listed it, with a snapshot of
+/// what the name held at that moment.
+///
+/// The snapshot describes a symbolic link itself, not its target. An entry can
+/// be inspected or opened only through the handle that listed it.
 class DirectoryEntry {
 	private DirectoryHandle _owner;
 	private string _name;
 	private string _path;
 	private FileSnapshot _snapshot;
 
+	/// Records a listed entry.
+	///
+	/// Package plumbing: `DirectoryHandle.next` makes entries.
+	///
+	/// @param owner the handle that listed the entry
+	/// @param path the directory's path joined with `name`
+	/// @param snapshot what the name held when it was listed
 	public DirectoryEntry(DirectoryHandle owner, string name, string path, FileSnapshot snapshot) {
 		self._owner = owner;
 		self._name = Strings.copy(name);
@@ -258,15 +460,54 @@ class DirectoryEntry {
 		self._snapshot = snapshot;
 	}
 
+	/// The entry's name.
+	///
+	/// @returns the name alone, never "." or ".."
 	public string name() { return self._name; }
 
+	/// The entry's path.
+	///
+	/// @returns the listing handle's path joined with the name
 	public string path() { return self._path; }
 
+	/// What the name held when it was listed.
+	///
+	/// @returns the snapshot, which does not follow a link
 	public FileSnapshot snapshot() { return self._snapshot; }
 
+	/// Whether `directory` is the handle that listed this entry.
+	///
+	/// @returns false for null and for any other handle, even one open on the same
+	/// directory
 	public bool belongsTo(DirectoryHandle directory) { return directory != null && self._owner == directory; }
 }
 
+/// A regular file open for reading, pinned to the object that was opened.
+///
+/// Each read names its offset, so no file position moves, and returns at most the
+/// bytes asked for. The handle sees later writes to the same file: compare
+/// `snapshot()` with `openedSnapshot()` to notice them, or use
+/// `RegularFileSnapshot`, which checks around every read.
+///
+/// @example
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.FileSystemHandles;
+///     import Library.System.FileSystem.FileSystemTypes;
+///
+///     string directory = FileSystem.tempDir("handle-");
+///     if (directory.isEmpty()) { return 1; }
+///     string path = PathTools.join(directory, "data.txt");
+///     if (!FileSystem.writeText(path, "hello")) { return 1; }
+///     FileHandleOpen opened = FileSystem.openFileExact(path);
+///     bool refused = !FileSystem.openFileExact(directory).ok();
+///     if (!opened.ok()) { return 1; }
+///     FileHandle file = opened.value();
+///     FileReadResult read = file.readAt(1LL, 3);
+///     bool ok = refused && !read.isFailed() && !read.isEnd() && read.bytes().toString() == "ell";
+///     ok = ok && file.readAt(5LL, 16).isEnd() && file.close().kind() == FS_CLOSED_NOW;
+///     ok = ok && file.close().kind() == FS_ALREADY_CLOSED && file.readAt(0LL, 1).isFailed();
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
 class FileHandle {
 	private NativeFileState _state;
 	private string _path;
@@ -279,10 +520,28 @@ class FileHandle {
 		btrcOwnExactFileSystemHandle();
 	}
 
+	/// Wraps a file a provider opened, and counts it as open.
+	///
+	/// Package plumbing for the providers and `DirectoryHandle.openFile`.
+	///
+	/// @returns the handle
 	class FileHandle adoptNativeState(NativeFileState state, string path, FileSnapshot openedSnapshot) { return FileHandle(state, path, openedSnapshot); }
 
+	/// Describes what is at `path` without following a final symbolic link.
+	///
+	/// @returns the snapshot, or the error (`FS_NOT_FOUND` when nothing is there)
+	/// @see FileSystem.inspectExact
 	class FileSnapshotResult inspectExact(string path) { return FileSystemHostProvider.inspectExact(path); }
 
+	/// Opens a regular file for reading.
+	///
+	/// The last component must not be a symbolic link. On Unix the path is examined
+	/// before and after the open, and both looks must match what was opened.
+	///
+	/// @returns the handle, or the error: `FS_SYMLINK` for a link, `FS_WRONG_TYPE`
+	/// for anything but a regular file, `FS_CHANGED` when the path changed during
+	/// the open, `FS_INVALID_ARGUMENT` for a null or empty path
+	/// @see FileSystem.openFileExact
 	class FileHandleOpen openExact(string path) {
 		NativeFileOpen opened = FileSystemHostProvider.openFileExact(path);
 		if (!opened.ok()) {
@@ -291,12 +550,24 @@ class FileHandle {
 		return FileHandleOpen.Ok(FileHandle(opened.state(), path, opened.openedSnapshot()));
 	}
 
+	/// Whether the handle is open.
+	///
+	/// @returns false after `close`
 	public bool isOpen() { return self._state != null && self._state.isOpen(); }
 
+	/// The path the handle was opened with.
+	///
+	/// @returns the path, which may name another object by now
 	public string path() { return self._path; }
 
+	/// The file as it was when it was opened.
+	///
+	/// @returns the snapshot taken through the new handle
 	public FileSnapshot openedSnapshot() { return self._openedSnapshot; }
 
+	/// The file as it is now, read through the handle.
+	///
+	/// @returns the snapshot, or `FS_CLOSED` after `close`
 	public FileSnapshotResult snapshot() {
 		if (!self.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("inspect open file", self._path));
@@ -304,6 +575,16 @@ class FileHandle {
 		return FileSystemHostProvider.snapshotFile(self._state, self._path);
 	}
 
+	/// Reads up to `maximumBytes` bytes at `offset`.
+	///
+	/// @param offset the byte offset to read from
+	/// @param maximumBytes the most bytes to return; a buffer of this size is
+	/// allocated for the call
+	/// @returns the bytes, possibly fewer than asked; `isEnd()` at or past the end of
+	/// the file; `FS_INVALID_ARGUMENT` for a negative offset or a count below 1;
+	/// `FS_CLOSED` after `close`
+	/// @platform windows partial A request for 0 bytes returns `isEnd()`, where Unix
+	/// reports `FS_INVALID_ARGUMENT`.
 	public FileReadResult readAt(long long offset, int maximumBytes) {
 		if (!self.isOpen()) {
 			return FileReadResult.Failed(FileSystemError.closed("read file", self._path));
@@ -311,6 +592,10 @@ class FileHandle {
 		return FileSystemHostProvider.readFileAt(self._state, self._path, offset, maximumBytes);
 	}
 
+	/// Closes the handle.
+	///
+	/// @returns `FS_CLOSED_NOW`, `FS_ALREADY_CLOSED` on a later call, or the error
+	/// closing reported
 	public FileSystemCloseResult close() {
 		if (!self.isOpen()) {
 			return FileSystemCloseResult.AlreadyClosed();
@@ -322,7 +607,17 @@ class FileHandle {
 	public void __del__() { self.close(); }
 }
 
+/// The check that an open entry is still the version it was when opened.
 class ExactFileSnapshot {
+	/// Compares a fresh snapshot with the expected one.
+	///
+	/// @param expected the snapshot taken when the entry was opened
+	/// @param held a fresh snapshot, or the error from taking it
+	/// @param path the path an error names
+	/// @param operation the operation an error names
+	/// @returns null when `held` succeeded and is the same version as `expected`;
+	/// otherwise `held`'s own error (`FS_NOT_FOUND` restated as `FS_CHANGED`) or an
+	/// `FS_CHANGED` error
 	class FileSystemError? validate(FileSnapshot expected, FileSnapshotResult held, string path, string operation) {
 		if (!held.ok()) {
 			FileSystemError error = held.error();
@@ -336,6 +631,35 @@ class ExactFileSnapshot {
 	}
 }
 
+/// A regular file opened for reads of an exact length, each checked against the
+/// version that was opened.
+///
+/// Before and after every read, the file's current snapshot must be the same
+/// version as at the open: the same object, kind, size, mode and times. A read
+/// therefore never returns bytes of a file that changed, and the size is fixed
+/// at the open.
+///
+/// @example
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.FileSystemHandles;
+///     import Library.System.FileSystem.FileSystemTypes;
+///
+///     string directory = FileSystem.tempDir("regular-");
+///     if (directory.isEmpty()) { return 1; }
+///     string path = PathTools.join(directory, "config.txt");
+///     if (!FileSystem.writeText(path, "key=value")) { return 1; }
+///     RegularFileSnapshotOpen tooSmall = FileSystem.openRegularFileSnapshot(path, 4LL);
+///     RegularFileSnapshotOpen opened = FileSystem.openRegularFileSnapshot(path, 1024LL);
+///     bool ok = !tooSmall.ok() && tooSmall.error().kind() == FS_RESOURCE_EXHAUSTED && opened.ok();
+///     if (ok) {
+///     	RegularFileSnapshot snapshot = opened.value();
+///     	ExactBytesRead value = snapshot.readExactAt(4LL, 5);
+///     	ok = snapshot.size() == 9LL && value.ok() && value.value().toString() == "value";
+///     	ok = ok && !snapshot.readExactAt(4LL, 6).ok() && snapshot.close().ok();
+///     }
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
+/// @see FileSystem.readBytes
 class RegularFileSnapshot {
 	private FileHandle? _file;
 	private string _path;
@@ -353,6 +677,15 @@ class RegularFileSnapshot {
 		self._openGeneration = generation;
 	}
 
+	/// Opens a regular file no larger than `maximumBytes`.
+	///
+	/// Nothing is read yet; the open only checks the size.
+	///
+	/// @param maximumBytes the largest size accepted
+	/// @returns the snapshot, or the error: `FS_INVALID_ARGUMENT` for a negative
+	/// budget, `FS_RESOURCE_EXHAUSTED` for a larger file, and the errors of
+	/// `FileHandle.openExact`
+	/// @see FileSystem.openRegularFileSnapshot
 	class RegularFileSnapshotOpen open(string path, long long maximumBytes) {
 		if (maximumBytes < 0LL) {
 			return RegularFileSnapshotOpen.Err(FileSystemError.invalid("open regular file snapshot", path));
@@ -376,17 +709,34 @@ class RegularFileSnapshot {
 		return RegularFileSnapshotOpen.Ok(RegularFileSnapshot(file, path, revision, 1LL));
 	}
 
+	/// Whether the snapshot is open.
+	///
+	/// @returns false after `close`
 	public bool isOpen() {
 		FileHandle? file = self._file;
 		return file != null && self._generation == self._openGeneration && file.isOpen();
 	}
 
+	/// The path the snapshot was opened with.
+	///
+	/// @returns the path
 	public string path() { return self._path; }
 
+	/// The file's size when it was opened.
+	///
+	/// @returns the size in bytes
 	public long long size() { return self._size; }
 
+	/// The version that was opened.
+	///
+	/// @returns the snapshot every read is checked against
 	public FileSnapshot revision() { return self._revision; }
 
+	/// Reads exactly `byteCount` bytes at `offset`, in chunks of up to 64 KiB.
+	///
+	/// @returns the bytes, or the error: `FS_INVALID_ARGUMENT` when the range is not
+	/// within the opened size, `FS_CHANGED` when the file changed before, during or
+	/// after the read, `FS_CLOSED` after `close`
 	public ExactBytesRead readExactAt(long long offset, int byteCount) {
 		FileHandle? file = self._file;
 		if (file == null || !self.isOpen()) {
@@ -427,6 +777,10 @@ class RegularFileSnapshot {
 		return ExactBytesRead.Ok(content);
 	}
 
+	/// Closes the file.
+	///
+	/// @returns `FS_CLOSED_NOW`, `FS_ALREADY_CLOSED` on a later call, or the error
+	/// closing reported
 	public FileSystemCloseResult close() {
 		FileHandle? file = self._file;
 		if (file == null || self._generation != self._openGeneration) {
@@ -440,6 +794,44 @@ class RegularFileSnapshot {
 	public void __del__() { self.close(); }
 }
 
+/// A directory open for listing, pinned to the object that was opened.
+///
+/// `next` returns one entry per call, without "." and "..", in the order the
+/// system returns them, each with a snapshot that does not follow links.
+/// `inspect`, `openFile` and `openDirectory` accept only an entry this handle
+/// listed, and refuse one whose name now holds another version.
+///
+/// @example Counting files and subdirectories
+/// ```btrc
+/// import Library.System.FileSystem;
+/// import Library.System.FileSystem.FileSystemHandles;
+/// import Library.System.FileSystem.FileSystemTypes;
+/// import Library.System.FileSystem.IO;
+///
+/// string directory = FileSystem.tempDir("listing-");
+/// if (directory.isEmpty()) { return 1; }
+/// bool ok = FileSystem.writeText(PathTools.join(directory, "a.txt"), "a") && FileSystem.mkdir(PathTools.join(directory, "sub"), 0o700) == 0;
+/// DirectoryHandleOpen opened = FileSystem.openDirectoryExact(directory);
+/// if (!opened.ok()) { return 1; }
+/// DirectoryHandle listing = opened.value();
+/// int files = 0;
+/// int directories = 0;
+/// while (ok) {
+/// 	DirectoryStep step = listing.next();
+/// 	if (step.isFailed()) { ok = false; }
+/// 	else if (step.isDone()) { break; }
+/// 	else if (step.entry().snapshot().kind() == FILE_REGULAR) {
+/// 		FileHandleOpen file = listing.openFile(step.entry());
+/// 		ok = file.ok() && file.value().close().ok();
+/// 		files++;
+/// 	} else if (step.entry().snapshot().kind() == FILE_DIRECTORY) {
+/// 		directories++;
+/// 	}
+/// }
+/// ok = ok && files == 1 && directories == 1 && listing.close().ok();
+/// FileSystem.removeRecursive(directory);
+/// if (!ok) { return 1; }
+/// ```
 class DirectoryHandle {
 	private NativeDirectoryState _state;
 	private string _path;
@@ -452,8 +844,22 @@ class DirectoryHandle {
 		btrcOwnExactFileSystemHandle();
 	}
 
+	/// Wraps a directory a provider opened, and counts it as open.
+	///
+	/// Package plumbing for the providers and `openDirectory`.
+	///
+	/// @returns the handle
 	class DirectoryHandle adoptNativeState(NativeDirectoryState state, string path, FileSnapshot openedSnapshot) { return DirectoryHandle(state, path, openedSnapshot); }
 
+	/// Opens a directory for listing.
+	///
+	/// The last component must not be a symbolic link. On Unix the path is examined
+	/// before and after the open, and both looks must match what was opened.
+	///
+	/// @returns the handle, or the error: `FS_SYMLINK` for a link, `FS_WRONG_TYPE`
+	/// for anything but a directory, `FS_CHANGED` when the path changed during the
+	/// open, `FS_INVALID_ARGUMENT` for a null or empty path
+	/// @see FileSystem.openDirectoryExact
 	class DirectoryHandleOpen openExact(string path) {
 		NativeDirOpen opened = FileSystemHostProvider.openDirectoryExact(path);
 		if (!opened.ok()) {
@@ -462,14 +868,26 @@ class DirectoryHandle {
 		return DirectoryHandleOpen.Ok(DirectoryHandle(opened.state(), path, opened.openedSnapshot()));
 	}
 
+	/// Whether the handle is open.
+	///
+	/// @returns false after `close`
 	public bool isOpen() { return self._state != null && self._state.isOpen(); }
 
+	/// The path the handle was opened with.
+	///
+	/// @returns the path, which may name another object by now
 	public string path() { return self._path; }
 
+	/// The directory as it was when it was opened.
+	///
+	/// @returns the snapshot taken through the new handle
 	public FileSnapshot openedSnapshot() { return self._openedSnapshot; }
 
 	private bool validEntry(DirectoryEntry? entry) { return entry != null && entry.belongsTo(self) && !entry.name().isEmpty() && entry.name() != "." && entry.name() != ".." && !entry.name().contains("/") && !entry.name().contains("\\"); }
 
+	/// The directory as it is now, read through the handle.
+	///
+	/// @returns the snapshot, or `FS_CLOSED` after `close`
 	public FileSnapshotResult snapshot() {
 		if (!self.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("inspect open directory", self._path));
@@ -477,6 +895,15 @@ class DirectoryHandle {
 		return FileSystemHostProvider.snapshotDirectory(self._state, self._path);
 	}
 
+	/// Reads the next entry and takes a snapshot of it that does not follow links.
+	///
+	/// @returns the entry, `isDone()` after the last one, or the error; on Unix an
+	/// entry removed between the listing and its snapshot is `FS_CHANGED`
+	/// @platform windows partial The provider expects the cursor to end with
+	/// `ERROR_NO_MORE_FILES`, but the cursor ends with status 0 and no name, so the
+	/// step after the last entry is an `FS_IO` failure with native code 0 instead of
+	/// `isDone()`; treat that failure as the end. An entry removed before its
+	/// snapshot is skipped instead of reported.
 	public DirectoryStep next() {
 		if (!self.isOpen()) {
 			return DirectoryStep.Err(FileSystemError.closed("read directory entry", self._path));
@@ -492,6 +919,12 @@ class DirectoryHandle {
 		return DirectoryStep.Entry(entry);
 	}
 
+	/// Takes a fresh snapshot of a listed entry and checks that it is the version
+	/// that was listed.
+	///
+	/// @returns the current snapshot; `FS_CHANGED` when the name now holds something
+	/// else or nothing; `FS_INVALID_ARGUMENT` for an entry another handle listed;
+	/// `FS_CLOSED` after `close`
 	public FileSnapshotResult inspect(DirectoryEntry entry) {
 		if (!self.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("inspect directory entry", entry == null ? self._path : entry.path()));
@@ -502,6 +935,12 @@ class DirectoryHandle {
 		return FileSystemHostProvider.inspectDirectoryEntry(self._state, entry.name(), entry.path(), entry.snapshot());
 	}
 
+	/// Opens a listed regular file.
+	///
+	/// @returns the handle; `FS_SYMLINK` or `FS_WRONG_TYPE` when the entry was not a
+	/// regular file; `FS_CHANGED` when its name now holds another version;
+	/// `FS_INVALID_ARGUMENT` for an entry another handle listed; `FS_CLOSED` after
+	/// `close`
 	public FileHandleOpen openFile(DirectoryEntry entry) {
 		if (!self.isOpen()) {
 			return FileHandleOpen.Err(FileSystemError.closed("open directory file", entry == null ? self._path : entry.path()));
@@ -516,6 +955,12 @@ class DirectoryHandle {
 		return FileHandleOpen.Ok(FileHandle.adoptNativeState(opened.state(), entry.path(), opened.openedSnapshot()));
 	}
 
+	/// Opens a listed subdirectory.
+	///
+	/// @returns the handle; `FS_SYMLINK` or `FS_WRONG_TYPE` when the entry was not a
+	/// directory; `FS_CHANGED` when its name now holds another version;
+	/// `FS_INVALID_ARGUMENT` for an entry another handle listed; `FS_CLOSED` after
+	/// `close`
 	public DirectoryHandleOpen openDirectory(DirectoryEntry entry) {
 		if (!self.isOpen()) {
 			return DirectoryHandleOpen.Err(FileSystemError.closed("open child directory", entry == null ? self._path : entry.path()));
@@ -530,6 +975,10 @@ class DirectoryHandle {
 		return DirectoryHandleOpen.Ok(DirectoryHandle.adoptNativeState(opened.state(), entry.path(), opened.openedSnapshot()));
 	}
 
+	/// Closes the handle.
+	///
+	/// @returns `FS_CLOSED_NOW`, `FS_ALREADY_CLOSED` on a later call, or the error
+	/// closing reported
 	public FileSystemCloseResult close() {
 		if (!self.isOpen()) {
 			return FileSystemCloseResult.AlreadyClosed();
@@ -541,6 +990,28 @@ class DirectoryHandle {
 	public void __del__() { self.close(); }
 }
 
+/// A private directory in the system's temporary directory, removed with
+/// everything in it by `close()` or when the object is released.
+///
+/// The name is the prefix, a dot and six random characters, and the path is
+/// canonical. Only the current user can use the directory: it has mode 0700 in
+/// `$TMPDIR` (else `/tmp`) on Unix, and an owner-only access list in the user's
+/// temporary directory on Windows. The object holds a handle on the directory,
+/// and `close()` removes the tree only while the path still names that
+/// directory, without following any link inside it.
+///
+/// @example
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.FileSystemHandles;
+///
+///     TemporaryDirectoryOpen created = FileSystem.createTemporaryDirectory("scratch-");
+///     if (!created.ok()) { return 1; }
+///     TemporaryDirectory scratch = created.value();
+///     string path = scratch.path();
+///     bool ok = FileSystem.writeText(PathTools.join(path, "work.txt"), "data") && FileSystem.mkdir(PathTools.join(path, "nested"), 0o700) == 0;
+///     ok = ok && scratch.close().ok() && !scratch.isOpen() && !FileSystem.exists(path);
+///     if (!ok) { return 1; }
+/// @see FileSystem.tempDir
 class TemporaryDirectory {
 	private string _path;
 	private NativeDirectoryState _lease;
@@ -555,16 +1026,36 @@ class TemporaryDirectory {
 		btrcOwnExactFileSystemHandle();
 	}
 
+	/// Whether a string can start a temporary directory's name.
+	///
+	/// @returns true for a non-empty name other than "." and ".." with no `/`, `\`
+	/// or `:`
 	class bool validPrefix(string prefix) { return FileSystemHostProvider.validTemporaryPrefix(prefix); }
 
+	/// Creates a fresh private directory in the system's temporary directory and
+	/// returns its path, leaving its removal to the caller.
+	///
+	/// @returns the canonical path, or "" when the prefix is invalid or the
+	/// directory cannot be created
+	/// @see FileSystem.tempDir
 	class string reserveDir(string prefix) { return FileSystemHostProvider.reserveTemporaryDir(prefix); }
 
-	/* Create a fresh private directory named `prefix` plus a random suffix
-	 * inside the existing directory `parent` and return its canonical path.
-	 * reserveDir uses the system's temporary directory; use this one when the
-	 * new directory must share a file system with `parent`, for a rename into
-	 * place. Throws for a prefix that is not one leaf name, or with the
-	 * system's reason when the directory cannot be created. */
+	/// Creates a fresh private directory inside the existing directory `parent` and
+	/// returns its canonical path, leaving its removal to the caller.
+	///
+	/// The name is `prefix`, a dot and six random characters. `reserveDir` uses the
+	/// system's temporary directory; use this one when the new directory must be on
+	/// the same file system as `parent`, for a rename into place.
+	///
+	/// @returns the canonical path
+	/// @throws "TemporaryDirectory.reserveDirIn requires a parent directory" for a
+	/// null or empty `parent`
+	/// @throws "TemporaryDirectory.reserveDirIn requires a prefix" for a null
+	/// `prefix`
+	/// @throws "Invalid temporary directory prefix '<prefix>': it must name one
+	/// entry" for a prefix `validPrefix` refuses
+	/// @throws "Cannot create a temporary directory in <parent>: <reason>" when the
+	/// directory cannot be created
 	class string reserveDirIn(string parent, string prefix) {
 		if (parent == null || parent.isEmpty()) {
 			throw "TemporaryDirectory.reserveDirIn requires a parent directory";
@@ -578,6 +1069,12 @@ class TemporaryDirectory {
 		return FileSystemHostProvider.reserveTemporaryDirIn(parent, prefix);
 	}
 
+	/// Creates a temporary directory and keeps a handle on it.
+	///
+	/// @returns the directory, `FS_INVALID_ARGUMENT` for a bad prefix, or the error
+	/// from creating or opening it; on Windows a creation failure is `FS_IO` with no
+	/// further reason
+	/// @see FileSystem.createTemporaryDirectory
 	class TemporaryDirectoryOpen create(string prefix) {
 		NativeTempDirOpen created = FileSystemHostProvider.createTemporaryDirectory(prefix);
 		if (!created.ok()) {
@@ -586,10 +1083,30 @@ class TemporaryDirectory {
 		return TemporaryDirectoryOpen.Ok(TemporaryDirectory(created.path(), created.state(), created.openedSnapshot()));
 	}
 
+	/// Whether `close` has not run yet.
+	///
+	/// @returns false once `close` has run, whether or not it succeeded
 	public bool isOpen() { return self._open; }
 
+	/// Where the directory is.
+	///
+	/// @returns the canonical path
 	public string path() { return self._path; }
 
+	/// Removes the directory and everything in it, then lets go of the handle.
+	///
+	/// On Unix a directory inside that lacks owner write or search permission is
+	/// given it, so its contents can be removed.
+	///
+	/// @returns `FS_CLOSED_NOW` when the directory is gone, including when someone
+	/// else removed it; `FS_CHANGED` when the path now names another object, which
+	/// is left alone; `FS_IO` when removing fails; `FS_ALREADY_CLOSED` on a later
+	/// call
+	/// @platform windows partial The provider's recursive delete expects the
+	/// directory cursor to end with `ERROR_NO_MORE_FILES`; the cursor ends with a
+	/// null name instead, which the delete passes to `strcmp`, so closing a
+	/// directory crashes the program. This package has no other way to remove a
+	/// directory tree on Windows.
 	public FileSystemCloseResult close() {
 		if (!self._open) {
 			return FileSystemCloseResult.AlreadyClosed();
@@ -602,6 +1119,51 @@ class TemporaryDirectory {
 	public void __del__() { self.close(); }
 }
 
+/// A directory only the current user can use, opened without following symbolic
+/// links, for state such as keys, tokens or control files.
+///
+/// On Unix each component of the absolute path is opened relative to the one
+/// before it, never through a link, and only the last is created if missing,
+/// with mode 0700. The directory must be owned by the effective user and have
+/// mode 0700 exactly, or the open fails with `FS_ACCESS_DENIED`. Its files are
+/// read, replaced and removed under the `ExclusiveFileLease` that
+/// `acquireExclusiveLease` grants; one lease at a time per object.
+///
+/// @platform windows partial Privacy is an access list instead of a mode: the
+/// directory must be owned by the current user and have a protected access list
+/// that grants only that user, and one that grants anyone else is refused as
+/// `FS_ACCESS_DENIED`. The lease behaves differently too; see
+/// `acquireExclusiveLease` and `close`.
+///
+/// @example A secret kept under a lease
+/// ```btrc
+/// import Library.Core.Bytes;
+/// import Library.System.FileSystem;
+/// import Library.System.FileSystem.FileSystemHandles;
+/// import Library.System.FileSystem.FileSystemTypes;
+///
+/// string parent = FileSystem.tempDir("private-");
+/// if (parent.isEmpty()) { return 1; }
+/// string path = PathTools.join(parent, "state");
+/// bool ok = false;
+/// PrivateDirectoryOpen opened = FileSystem.openPrivateDirectory(path);
+/// if (opened.ok()) {
+/// 	PrivateDirectory state = opened.value();
+/// 	ExclusiveLeaseOpen acquired = state.acquireExclusiveLease("owner.lock");
+/// 	if (acquired.ok()) {
+/// 		ExclusiveFileLease lease = acquired.value();
+/// 		ok = lease.readRegularChild("token", 64).isMissing();
+/// 		ok = ok && lease.replaceRegularChildDurably("token", Bytes.fromString("secret")).ok();
+/// 		PrivateFileRead read = lease.readRegularChild("token", 64);
+/// 		ok = ok && read.isRead() && read.bytes().toString() == "secret";
+/// 		ok = ok && lease.removeRegularChildDurably("token").ok() && lease.close().ok();
+/// 	}
+/// 	ok = ok && state.close().ok();
+/// }
+/// FileSystem.removeRecursive(parent);
+/// if (!ok) { return 1; }
+/// ```
+/// @see ExclusiveFileLease
 class PrivateDirectory {
 	private NativePrivateDirectoryState _state;
 	private string _path;
@@ -612,6 +1174,16 @@ class PrivateDirectory {
 		btrcOwnExactFileSystemHandle();
 	}
 
+	/// Opens the private directory at an absolute path, creating its last component
+	/// if it is missing.
+	///
+	/// @param absolutePath an absolute path with no "." or ".." component, no
+	/// repeated separator and no trailing separator
+	/// @returns the directory, or the error: `FS_INVALID_ARGUMENT` for a path that
+	/// breaks those rules, `FS_NOT_FOUND` for a missing ancestor, `FS_SYMLINK` for a
+	/// link anywhere on the path, `FS_WRONG_TYPE` for a component that is not a
+	/// directory, `FS_ACCESS_DENIED` when the directory is not private
+	/// @see FileSystem.openPrivateDirectory
 	class PrivateDirectoryOpen openAbsoluteLeaf(string absolutePath) {
 		NativePrivateDirOpen opened = FileSystemHostProvider.openPrivateDirectory(absolutePath);
 		if (!opened.ok()) {
@@ -620,6 +1192,11 @@ class PrivateDirectory {
 		return PrivateDirectoryOpen.Ok(PrivateDirectory(opened.state(), absolutePath));
 	}
 
+	/// Opens a private directory inside this one, creating it if it is missing.
+	///
+	/// @param name one component, not "." or "..", without a separator
+	/// @returns the directory, whose path is this one's joined with `name`, or the
+	/// error as for `openAbsoluteLeaf`; `FS_CLOSED` after `close`
 	public PrivateDirectoryOpen openChildDirectory(string name) {
 		string childPath = self._path.endsWith("/") || self._path.endsWith("\\") ? self._path + (name == null ? "" : name) : self._path + "/" + (name == null ? "" : name);
 		if (!self.isOpen()) {
@@ -632,10 +1209,22 @@ class PrivateDirectory {
 		return PrivateDirectoryOpen.Ok(PrivateDirectory(opened.state(), childPath));
 	}
 
+	/// Whether the directory is open.
+	///
+	/// @returns false after `close`
 	public bool isOpen() { return self._state != null && self._state.isOpen(); }
 
+	/// The path the directory was opened with.
+	///
+	/// @returns the path
 	public string path() { return self._path; }
 
+	/// Checks that the path still names the directory that was opened and that the
+	/// directory is still private.
+	///
+	/// @returns the directory's snapshot; `FS_CHANGED` when the path names another
+	/// object now; `FS_ACCESS_DENIED` when the owner or mode changed; `FS_CLOSED`
+	/// after `close`
 	public FileSnapshotResult validatePath() {
 		if (!self.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("validate private directory", self._path));
@@ -643,6 +1232,26 @@ class PrivateDirectory {
 		return FileSystemHostProvider.validatePrivateDirectoryPath(self._state, self._path);
 	}
 
+	/// Takes the exclusive lock on a lock file in this directory, creating the file
+	/// if it is missing.
+	///
+	/// On Unix the lock file is `childName` itself: a regular file owned by the
+	/// user, with one link and mode 0600. The lock is `flock`, advisory, and held
+	/// until the lease is closed.
+	///
+	/// @param childName the lock file's name: one component, not "." or ".."
+	/// @param wait whether to block until the lock is free; when false a held lock
+	/// fails at once
+	/// @returns the lease, or the error: `FS_RESOURCE_EXHAUSTED` when another holder
+	/// has the lock or this object already holds a lease, `FS_ACCESS_DENIED` for an
+	/// insecure lock file, `FS_SYMLINK` or `FS_WRONG_TYPE` when the name holds
+	/// something else, `FS_INVALID_ARGUMENT` for a bad name, `FS_CLOSED` after
+	/// `close`
+	/// @platform windows partial The lock file is `childName` with ".lock" appended,
+	/// locked with `LockFileEx`, which is mandatory: other handles cannot read or
+	/// write the file while the lock is held. Contention without `wait` fails with
+	/// the lock-violation error, classified as `FS_ACCESS_DENIED`, and a second
+	/// lease on the same object replaces the first instead of failing.
 	public ExclusiveLeaseOpen acquireExclusiveLease(string childName, bool wait = false) {
 		if (!self.isOpen()) {
 			return ExclusiveLeaseOpen.Err(FileSystemError.closed("acquire exclusive file lease", self._path));
@@ -655,6 +1264,13 @@ class PrivateDirectory {
 		return ExclusiveLeaseOpen.Ok(lease);
 	}
 
+	/// Closes the directory.
+	///
+	/// @returns `FS_CLOSED_NOW`, `FS_ALREADY_CLOSED` on a later call, or the error;
+	/// on Unix `FS_RESOURCE_EXHAUSTED` while a lease is held, leaving the directory
+	/// open, so close the lease first
+	/// @platform windows partial A held lease is released and the directory closed,
+	/// instead of the call failing.
 	public FileSystemCloseResult close() {
 		if (!self.isOpen()) {
 			return FileSystemCloseResult.AlreadyClosed();
@@ -666,27 +1282,80 @@ class PrivateDirectory {
 		return result;
 	}
 
+	/// Package plumbing behind `ExclusiveFileLease.readRegularChild`; call that
+	/// instead.
+	///
+	/// @param generation the lease's generation
+	/// @param lockName the lease's lock file name
+	/// @returns the read, or `FS_CLOSED` when the lease is not the current one
 	public PrivateFileRead readRegularChildForLease(int generation, string lockName, string childName, int maximumBytes) { return FileSystemHostProvider.readRegularChildForLease(self._state, self._path, generation, lockName, childName, maximumBytes); }
 
+	/// Package plumbing behind `ExclusiveFileLease.replaceRegularChildDurably`; call
+	/// that instead.
+	///
+	/// @param generation the lease's generation
+	/// @param lockName the lease's lock file name
+	/// @returns the result, failed with `FS_CLOSED` when the lease is not the
+	/// current one
 	public DurableReplaceResult replaceRegularChildDurablyForLease(int generation, string lockName, string childName, Bytes content) { return FileSystemHostProvider.replaceRegularChildDurablyForLease(self._state, self._path, generation, lockName, childName, content); }
 
+	/// Package plumbing behind `ExclusiveFileLease.removeRegularChildDurably`; call
+	/// that instead.
+	///
+	/// @param generation the lease's generation
+	/// @param lockName the lease's lock file name
+	/// @returns the result, failed with `FS_CLOSED` when the lease is not the
+	/// current one
 	public DurableReplaceResult removeRegularChildDurablyForLease(int generation, string lockName, string childName) { return FileSystemHostProvider.removeRegularChildDurablyForLease(self._state, self._path, generation, lockName, childName); }
 
+	/// Package plumbing behind `ExclusiveFileLease.validate`; call that instead.
+	///
+	/// @param generation the lease's generation
+	/// @param lockName the lease's lock file name
+	/// @returns the lock file's snapshot, or `FS_CLOSED` when the lease is not the
+	/// current one
 	public FileSnapshotResult validateLeaseFor(int generation, string lockName) { return FileSystemHostProvider.validateLeaseFor(self._state, self._path, generation, lockName); }
 
+	/// Whether a lease is the one this directory currently holds.
+	///
+	/// @param generation the lease's generation
+	/// @param lockName the lease's lock file name
+	/// @returns false after the directory or the lease closed, or once a newer lease
+	/// was granted
 	public bool leaseActive(int generation, string lockName) { return self.isOpen() && FileSystemHostProvider.leaseActive(self._state, generation, lockName); }
 
+	/// Package plumbing behind `ExclusiveFileLease.close`; call that instead.
+	///
+	/// @param generation the lease's generation
+	/// @param lockName the lease's lock file name
+	/// @returns `FS_ALREADY_CLOSED` when the lease is not the current one
 	public FileSystemCloseResult releaseExclusiveLease(int generation, string lockName) { return FileSystemHostProvider.releaseExclusiveLease(self._state, self._path, generation, lockName); }
 
 	public void __del__() { self.close(); }
 }
 
+/// The exclusive lock on a lock file in a `PrivateDirectory`, under which the
+/// directory's other files are read, replaced and removed.
+///
+/// Every call first checks that the lease is still the directory's current one.
+/// On Unix the files used under it must be regular, owned by the user, with one
+/// link and mode 0600, or the call fails with `FS_ACCESS_DENIED`. The lock file's
+/// own name cannot be used for data.
+///
+/// @see PrivateDirectory
 class ExclusiveFileLease {
 	private PrivateDirectory _owner;
 	private int _generation;
 	private string _lockName;
 	private bool _open;
 
+	/// Wraps a lease the directory granted, and counts it as open.
+	///
+	/// Package plumbing: `PrivateDirectory.acquireExclusiveLease` makes leases.
+	///
+	/// @param owner the directory that granted the lease
+	/// @param generation the lease's generation in that directory
+	/// @param lockName the lock file's name
 	public ExclusiveFileLease(PrivateDirectory owner, int generation, string lockName) {
 		self._owner = owner;
 		self._generation = generation;
@@ -695,10 +1364,32 @@ class ExclusiveFileLease {
 		btrcOwnExactFileSystemHandle();
 	}
 
+	/// Whether the lease is still held.
+	///
+	/// @returns false after `close`, and once the directory closed or granted a newer
+	/// lease
 	public bool isOpen() { return self._open && self._owner != null && self._owner.leaseActive(self._generation, self._lockName); }
 
+	/// Checks that the lock file is still the one that was locked, and still secure.
+	///
+	/// @returns the lock file's snapshot; `FS_CHANGED` when the file was replaced or
+	/// its owner or mode changed; `FS_CLOSED` when the lease is no longer held
 	public FileSnapshotResult validate() { return self._owner.validateLeaseFor(self._generation, self._lockName); }
 
+	/// Reads a whole file in the directory.
+	///
+	/// On Unix the file is checked before and after it is opened and read, and one
+	/// that changed is `FS_CHANGED`.
+	///
+	/// @param childName the file's name: one component, not the lock file's
+	/// @param maximumBytes the largest size accepted
+	/// @returns the bytes; `isMissing()` when no such file exists; or the error:
+	/// `FS_RESOURCE_EXHAUSTED` for a larger file, `FS_ACCESS_DENIED` for an insecure
+	/// one, `FS_INVALID_ARGUMENT` for a bad name or a negative budget, `FS_CLOSED`
+	/// when the lease is no longer held
+	/// @platform windows partial A file larger than `maximumBytes` is
+	/// `FS_INVALID_ARGUMENT`, and the file is not checked for a change after it is
+	/// read.
 	public PrivateFileRead readRegularChild(string childName, int maximumBytes) {
 		if (!self._open) {
 			return PrivateFileRead.Failed(FileSystemError.closed("read private file", childName));
@@ -706,6 +1397,13 @@ class ExclusiveFileLease {
 		return self._owner.readRegularChildForLease(self._generation, self._lockName, childName, maximumBytes);
 	}
 
+	/// Removes a file in the directory, then syncs the directory.
+	///
+	/// @param childName the file's name: one component, not the lock file's
+	/// @returns committed when the file is gone, including when it never existed;
+	/// uncertain when the removal succeeded but the sync failed; otherwise failed
+	/// @platform windows partial Nothing is flushed after the removal, so the result
+	/// is never `isDurabilityUncertain()` and the removal may not survive a crash.
 	public DurableReplaceResult removeRegularChildDurably(string childName) {
 		if (!self._open) {
 			return DurableReplaceResult.Failed(FileSystemError.closed("remove private file", childName));
@@ -713,6 +1411,21 @@ class ExclusiveFileLease {
 		return self._owner.removeRegularChildDurablyForLease(self._generation, self._lockName, childName);
 	}
 
+	/// Replaces a file's contents so a crash leaves the old contents or the new,
+	/// never a mix.
+	///
+	/// On Unix it writes a 0600 temporary file `.btrc-tmp-<pid>-<seed>-<n>` in the
+	/// directory and syncs it, checks that the target is still the version seen at
+	/// the start (or still absent), renames the temporary file over it and syncs the
+	/// directory.
+	///
+	/// @param childName the file's name: one component, not the lock file's
+	/// @returns committed; failed, with the old file untouched and the temporary
+	/// file removed; or uncertain when only the directory sync failed
+	/// @platform windows partial It writes and flushes an owner-only temporary file
+	/// `.<name>.tmp.<pid>.<ticks>` and renames it over the target by handle. The
+	/// target is not checked for a concurrent change, nothing is flushed after the
+	/// rename, and the result is never `isDurabilityUncertain()`.
 	public DurableReplaceResult replaceRegularChildDurably(string childName, Bytes content) {
 		if (!self._open) {
 			return DurableReplaceResult.Failed(FileSystemError.closed("replace private file", childName));
@@ -720,6 +1433,10 @@ class ExclusiveFileLease {
 		return self._owner.replaceRegularChildDurablyForLease(self._generation, self._lockName, childName, content);
 	}
 
+	/// Releases the lock and the lease's handles; the lock file stays.
+	///
+	/// @returns `FS_CLOSED_NOW`, `FS_ALREADY_CLOSED` on a later call or when the
+	/// lease was no longer held, or the error releasing reported
 	public FileSystemCloseResult close() {
 		if (!self._open) {
 			return FileSystemCloseResult.AlreadyClosed();
@@ -732,6 +1449,36 @@ class ExclusiveFileLease {
 	public void __del__() { self.close(); }
 }
 
+/// An exclusive lock on a coordination file, for processes that agree to take it
+/// before some piece of work.
+///
+/// On Unix the lock is `flock`. It is advisory: it stops only processes that
+/// also take it, and it grants no permission. Two acquisitions in one process
+/// conflict as well. `acquire` creates the file with mode 0600 if it is missing
+/// and never removes it; the file must be a regular file with one link, not a
+/// symbolic link.
+///
+/// @platform windows partial The lock is `LockFileEx` over the whole file and is
+/// mandatory: while it is held, other handles cannot read or write the file. The
+/// file is created with an owner-only access list, and contention without
+/// `wait` fails with the lock-violation error, classified as `FS_ACCESS_DENIED`
+/// instead of `FS_RESOURCE_EXHAUSTED`.
+///
+/// @example
+///     import Library.System.FileSystem;
+///     import Library.System.FileSystem.FileSystemHandles;
+///     import Library.System.FileSystem.FileSystemTypes;
+///
+///     string directory = FileSystem.tempDir("advisory-");
+///     if (directory.isEmpty()) { return 1; }
+///     string path = PathTools.join(directory, "run.lock");
+///     AdvisoryLockOpen first = AdvisoryFileLock.acquire(path);
+///     AdvisoryLockOpen second = AdvisoryFileLock.acquire(path);
+///     bool ok = first.ok() && !second.ok() && second.error().kind() == FS_RESOURCE_EXHAUSTED;
+///     ok = ok && first.value().validate().ok() && first.value().close().ok();
+///     ok = ok && AdvisoryFileLock.acquire(path).ok();
+///     FileSystem.removeRecursive(directory);
+///     if (!ok) { return 1; }
 class AdvisoryFileLock {
 	private NativeAdvisoryLockState _state;
 	private string _path;
@@ -744,6 +1491,14 @@ class AdvisoryFileLock {
 		btrcOwnExactFileSystemHandle();
 	}
 
+	/// Opens or creates the file and takes the exclusive lock.
+	///
+	/// @param wait whether to block until the lock is free; when false a held lock
+	/// fails at once
+	/// @returns the lock, or the error: `FS_RESOURCE_EXHAUSTED` when another holder
+	/// has it, `FS_SYMLINK` for a link, `FS_WRONG_TYPE` for anything but a regular
+	/// file with one link, `FS_CHANGED` when the file was replaced during the open,
+	/// `FS_INVALID_ARGUMENT` for a null or empty path
 	class AdvisoryLockOpen acquire(string path, bool wait = false) {
 		NativeLockOpen acquired = FileSystemHostProvider.acquireAdvisoryLock(path, wait);
 		if (!acquired.ok()) {
@@ -752,12 +1507,25 @@ class AdvisoryFileLock {
 		return AdvisoryLockOpen.Ok(AdvisoryFileLock(acquired.state(), path, acquired.identity()));
 	}
 
+	/// Whether the lock is held.
+	///
+	/// @returns false after `close`
 	public bool isOpen() { return self._state != null && self._state.isOpen(); }
 
+	/// The path the lock was taken on.
+	///
+	/// @returns the path
 	public string path() { return self._path; }
 
+	/// The file that was locked.
+	///
+	/// @returns its snapshot when the lock was taken
 	public FileSnapshot identity() { return self._identity; }
 
+	/// Checks that the path still names the locked file.
+	///
+	/// @returns the file's current snapshot; `FS_CHANGED` when the path names another
+	/// file or the file gained a link; `FS_CLOSED` after `close`
 	public FileSnapshotResult validate() {
 		if (!self.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("validate advisory lock", self._path));
@@ -765,6 +1533,10 @@ class AdvisoryFileLock {
 		return FileSystemHostProvider.validateAdvisoryLock(self._state, self._path, self._identity);
 	}
 
+	/// Releases the lock and closes the file, which stays on disk.
+	///
+	/// @returns `FS_CLOSED_NOW`, `FS_ALREADY_CLOSED` on a later call, or the error
+	/// releasing reported
 	public FileSystemCloseResult close() {
 		if (!self.isOpen()) {
 			return FileSystemCloseResult.AlreadyClosed();
