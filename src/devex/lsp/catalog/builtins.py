@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from src.devex.lsp.catalog.generated import (
-    BUILTIN_FUNCTION_SIGNATURES,
+    BUILTIN_FUNCTIONS,
+    KEYWORDS,
     MEMBER_TABLES,
     STDLIB_STATIC_METHODS,
     BuiltinMemberSpec,
+    KeywordSpec,
 )
 
 
@@ -16,9 +18,8 @@ class BuiltinCatalog:
     def __init__(self) -> None:
         self._members = {name: tuple(members) for name, members in MEMBER_TABLES}
         self._static_methods = {name: tuple(methods) for name, methods in STDLIB_STATIC_METHODS}
-        self._functions = {
-            name: (return_type, tuple(parameters)) for name, (return_type, parameters) in BUILTIN_FUNCTION_SIGNATURES
-        }
+        self._functions = {function.name: function for function in BUILTIN_FUNCTIONS}
+        self._keywords = {keyword.name: keyword for keyword in KEYWORDS}
 
     @property
     def type_names(self) -> frozenset[str]:
@@ -27,6 +28,21 @@ class BuiltinCatalog:
     @property
     def static_class_names(self) -> tuple[str, ...]:
         return tuple(self._static_methods)
+
+    @property
+    def keywords(self) -> tuple[KeywordSpec, ...]:
+        """Every keyword of the grammar, with its editor role and documentation."""
+
+        return tuple(self._keywords.values())
+
+    @property
+    def type_keywords(self) -> frozenset[str]:
+        """The keywords that name a type (``int``, ``string``, ...)."""
+
+        return frozenset(name for name, keyword in self._keywords.items() if keyword.role == "type")
+
+    def keyword(self, name: str) -> KeywordSpec | None:
+        return self._keywords.get(name)
 
     @staticmethod
     def base_type_name(type_name: str) -> str:
@@ -53,10 +69,16 @@ class BuiltinCatalog:
         member = self.member(type_name, member_name)
         if member is None:
             return None
+        return f"```btrc\n{self.signature(member)}\n```\n{member.doc}"
+
+    @staticmethod
+    def signature(member: BuiltinMemberSpec) -> str:
+        """The declaration of one member or function, as btrc spells it."""
+
         if member.kind == "field":
-            return f"```btrc\n{member.return_type} {member.name}\n```\n{member.doc}"
+            return f"{member.return_type} {member.name}"
         parameters = ", ".join(f"{type_name} {name}" for type_name, name in member.params)
-        return f"```btrc\n{member.return_type} {member.name}({parameters})\n```\n{member.doc}"
+        return f"{member.return_type} {member.name}({parameters})"
 
     def signature_parameters(self, type_name: str, method_name: str) -> tuple[tuple[str, str], ...] | None:
         member = self.member(type_name, method_name)
@@ -65,12 +87,16 @@ class BuiltinCatalog:
     def static_methods(self, class_name: str) -> tuple[BuiltinMemberSpec, ...] | None:
         return self._static_methods.get(class_name)
 
+    def static_method(self, class_name: str, method_name: str) -> BuiltinMemberSpec | None:
+        return next((method for method in self._static_methods.get(class_name, ()) if method.name == method_name), None)
+
     def static_signature(self, class_name: str, method_name: str) -> tuple[tuple[str, str], ...] | None:
-        methods = self.static_methods(class_name)
-        if methods is None:
-            return None
-        method = next((candidate for candidate in methods if candidate.name == method_name), None)
+        method = self.static_method(class_name, method_name)
         return None if method is None else method.params
 
-    def function_signature(self, name: str) -> tuple[str, tuple[tuple[str, str], ...]] | None:
+    def function(self, name: str) -> BuiltinMemberSpec | None:
         return self._functions.get(name)
+
+    def function_signature(self, name: str) -> tuple[str, tuple[tuple[str, str], ...]] | None:
+        function = self._functions.get(name)
+        return None if function is None else (function.return_type, function.params)

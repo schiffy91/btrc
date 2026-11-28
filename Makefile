@@ -4,7 +4,7 @@
         skip-gate coverage \
         generated-check compiler-codegen-generate compiler-codegen-check lint stdlib-dependencies format format-check format-btrc format-btrc-check \
         bench \
-        docs \
+        docs lsp-catalog \
         extension \
         devcontainer linux-ci clean \
 	test-e40 test-e40-linux test-e40-macos test-shard-unit test-native-gui test-shard-gui test-shard-gui-macos test-shard-btrc test-shard-corpus-python test-shard-corpus-btrc test-shard-bootstrap test-c11-one test-c11-compiler bench-check bench-baseline perf-budget perf-self \
@@ -689,6 +689,13 @@ docs: build $(BTRCDOC) ## Check the documented packages and build both wikis -> 
 	rm -rf build/docs/user build/docs/compiler
 	$(NIX) $(BTRCDOC) build --out build/docs/user $(BTRCDOC_STDLIB) src/stdlib
 	$(NIX) $(BTRCDOC) build --out build/docs/compiler --kind compiler $(BTRCDOC_COMPILER_ROOTS)
+
+# Rewrite the catalog's strings from every stdlib /// comment, then regenerate
+# src/devex/lsp/catalog/generated.py from them and src/language/builtins_docs.toml.
+# Run it after documenting stdlib members; `docs` fails until it has been run.
+lsp-catalog: $(BTRCDOC) ## Refresh the LSP catalog's documentation from the stdlib's /// comments
+	$(NIX) $(BTRCDOC) catalog --out $(BTRCDOC_CATALOG) $(BTRCDOC_STDLIB) src/stdlib
+	$(NIX) python3 -m src.compiler.codegen.main generate
 
 # ─── VSCode Extension ───────────────────────────────────────────────────────
 

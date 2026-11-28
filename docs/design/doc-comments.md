@@ -325,19 +325,24 @@ written to a temporary directory that is removed afterwards.
 
 ## The LSP catalog
 
-`src/devex/lsp/catalog/generated.py` carries a `doc` string per builtin member.
-Its text comes from two places:
+`src/devex/lsp/catalog/generated.py` carries a `doc` string per builtin member,
+per keyword and per intrinsic free function. Its text comes from two places:
 
 - `src/devex/lsp/catalog/docs.toml`, written by `btrcdoc catalog` from the
-  `///` summaries of the stdlib's public class members. Do not edit it by
-  hand; `btrcdoc check --catalog` fails when it is stale.
-- `src/language/builtins_docs.toml`, written by hand, for members the language
-  defines without stdlib source (`string`, `Atomic`, `Span` and the intrinsic
-  members of the collections).
+  `///` summaries of the stdlib's public class members (schema 1, `[[members]]`
+  tables). Do not edit it by hand; `make docs` fails when it is stale and
+  `make lsp-catalog` writes it again and regenerates the catalog.
+- `src/language/builtins_docs.toml`, written by hand, for what the language
+  defines without stdlib source (schema 2): `[[keywords]]` for every keyword of
+  `grammar.ebnf`, `[[functions]]` for `print`, `len`, `range` and `exit`, and
+  `[[members]]` for the members of `string`, `Atomic` and `Span` and the
+  intrinsic members of the collections (`Map.forEach`).
 
 The catalog generator (`python3 -m src.compiler.codegen.main generate`) reads
-both. A member with no entry keeps its name as a placeholder, so the number of
-placeholders left is the number of members still to document.
+both. A stdlib member with no entry keeps its name as a placeholder, so the
+number of placeholders left is the number of members still to document. A
+language built-in with no entry, or an entry for something that is not one,
+fails generation.
 
 ## Authoring checklist
 
@@ -355,5 +360,5 @@ placeholders left is the number of members still to document.
    write `unsupported`.
 5. Add at least one `@example` per type. Keep it runnable.
 6. Run `btrcdoc check --base src/stdlib --targets src/language/targets.toml
-   <package>` until it prints 100% and no problems, then `btrcdoc catalog` and
-   the generator so editors pick up the new text.
+   <package>` until it prints 100% and no problems, then `make lsp-catalog` so
+   editors pick up the new text.

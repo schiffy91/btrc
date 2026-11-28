@@ -453,8 +453,10 @@ Matrix and every rule `btrcdoc check` enforces. `btrcdoc` is btrc source under
 `make docs` builds it through the reference compiler, holds the packages named
 in the Makefile's `BTRCDOC_CHECKED` to 100% coverage with passing doctests, and
 writes `build/docs/user` and `build/docs/compiler`. The LSP catalog's member
-text comes from `src/devex/lsp/catalog/docs.toml`, which `btrcdoc catalog`
-writes, and from the hand-written `src/language/builtins_docs.toml`.
+text comes from `src/devex/lsp/catalog/docs.toml`, which `make lsp-catalog`
+rewrites with `btrcdoc catalog` before regenerating the catalog, and from the
+hand-written `src/language/builtins_docs.toml`, which documents every keyword,
+intrinsic function and intrinsic member.
 
 ## Verification
 
