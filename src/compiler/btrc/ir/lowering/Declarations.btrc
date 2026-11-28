@@ -705,10 +705,11 @@ class DeclarationLowerer {
 					k = k + 1;
 				}
 				m.functionDecls.push(methodDeclaration);
+			} else if (mem.kind == NK_PROPERTY_DECL) {
+				self.emitGenericPropertyForwardDecls(inst, mem, typeMap, m);
 			}
 			mi = mi + 1;
 		}
-		self.emitGenericPropertyForwardDecls(inst, decl, typeMap, m);
 
 		/* Set context for body lowering: self -> the generic instance type, and
          * mark we're inside a generic method (raw operator lowering). */
@@ -906,10 +907,11 @@ class DeclarationLowerer {
 					self.cycleReturns.installBatchedReleaseBoundary(fn, self.context.hasBatchedCycleRelease);
 				}
 				m.functions.push(fn);
+			} else if (mem.kind == NK_PROPERTY_DECL) {
+				self.emitGenericProperties(inst, mem, typeMap, m);
 			}
 			m2 = m2 + 1;
 		}
-		self.emitGenericProperties(inst, decl, typeMap, m);
 		/* The reference lowers these methods and accessors, and whatever their
 		 * bodies create, only on demand (IRFunction.onDemand). */
 		for (int demandIndex = onDemandStart; demandIndex < m.functions.length; demandIndex++) { m.functions.get(demandIndex).onDemand = true; }
@@ -2102,10 +2104,11 @@ class DeclarationLowerer {
 		return variables;
 	}
 
-	private void emitGenericPropertyForwardDecls(GenInstance instance, Node declaration, Map<string, Node> typeMap, IRModule module) {
+	private void emitGenericPropertyForwardDecls(GenInstance instance, Node member, Map<string, Node> typeMap, IRModule module) {
+		Vector<Node> members = [member];
 		int index = 0;
-		while (index < declaration.members().length) {
-			Node property = declaration.members().get(index);
+		while (index < members.length) {
+			Node property = members.get(index);
 			if (property.kind == NK_PROPERTY_DECL) {
 				Node resolvedType = SemanticTypeSystem.resolveGenericType(property.type, typeMap, self.analyzed);
 				string propertyType = self.cTypes.lowerGeneric(property.type, typeMap);
@@ -2125,14 +2128,15 @@ class DeclarationLowerer {
 		}
 	}
 
-	private void emitGenericProperties(GenInstance instance, Node declaration, Map<string, Node> typeMap, IRModule module) {
+	private void emitGenericProperties(GenInstance instance, Node member, Map<string, Node> typeMap, IRModule module) {
+		Vector<Node> members = [member];
 		string savedReturnCType = self.context.currentReturnCType;
 		Node? savedReturnType = self.context.currentReturnType;
 		bool savedReturnOwned = self.context.currentReturnOwned;
 		string savedPropertyBacking = self.context.currentPropertyBacking;
 		int index = 0;
-		while (index < declaration.members().length) {
-			Node property = declaration.members().get(index);
+		while (index < members.length) {
+			Node property = members.get(index);
 			if (property.kind == NK_PROPERTY_DECL) {
 				Node resolvedType = SemanticTypeSystem.resolveGenericType(property.type, typeMap, self.analyzed);
 				string propertyType = self.cTypes.lowerGeneric(property.type, typeMap);
