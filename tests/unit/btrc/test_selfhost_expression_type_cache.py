@@ -7,12 +7,10 @@ from tests.unit.btrc.selfhost_snippet_harness import compile_source, strict_buil
 REPO = Path(__file__).resolve().parents[3]
 ANALYZER = REPO / "src/compiler/btrc/analyzer/Expressions.btrc"
 MEMO = ANALYZER
-GPU_SEMANTICS = REPO / "src/compiler/btrc/analyzer/GPU.btrc"
 LOWERING = REPO / "src/compiler/btrc/ir/lowering"
 LOWERER = LOWERING / "Lowerer.btrc"
 FUNCTIONS = LOWERING / "Functions.btrc"
 DECLARATIONS = LOWERING / "Declarations.btrc"
-EXPRESSIONS = LOWERING / "Expressions.btrc"
 GPU_PIPELINE = REPO / "src/compiler/btrc/ir/gpu/Pipeline.btrc"
 OWNERSHIP_OPERAND_PLANNER = LOWERING / "ownership/Operands.btrc"
 
@@ -27,7 +25,6 @@ def test_cache_is_epoch_scoped_and_bypasses_mutable_contexts() -> None:
     lowerer = LOWERER.read_text()
     functions = FUNCTIONS.read_text()
     declarations = DECLARATIONS.read_text()
-    expressions = EXPRESSIONS.read_text()
     memo_source = MEMO.read_text()
     reset = _function(
         functions,
@@ -60,23 +57,9 @@ def test_cache_is_epoch_scoped_and_bypasses_mutable_contexts() -> None:
         "private Node lambdaVoidType()",
     )
     lower = lowerer[lowerer.index("public IRModule lower(") :]
-    gpu_fallback = _function(
-        functions,
-        "public void emitGpuCpuFallback(",
-        "public IRFunction lowerFunction(",
-    )
     gpu_pipeline = GPU_PIPELINE.read_text()
-    gpu_return = _function(
-        gpu_pipeline,
-        "public GpuStatementResult materializeStatement(",
-        "public IRNode dispatchExpression(",
-    )
-    gpu_types = GPU_SEMANTICS.read_text()
-    gpu_context = gpu_types[gpu_types.index("public Node? contextualExprType(") :]
 
     assert "self.expressionTypes.beginMemo()" in reset
-    assert "if (environment.usesGpuInference())" in owned_resolver
-    assert "self.gpu.contextualExprType(" in owned_resolver
     assert "if (environment.usesDefaultInference())" in owned_resolver
     assert "self.expressionTypes.inferSpecializationWithoutMemo(" in owned_resolver
     assert "resetExpressionInferenceMemo();" in generic
@@ -96,19 +79,13 @@ def test_cache_is_epoch_scoped_and_bypasses_mutable_contexts() -> None:
             f"{saved} must be restored after the isolated walk"
         )
     assert "self.memoEnabled = enabled" in uncached
-    assert lower.index("self.expressionTypes.disableMemo()") < lower.index(
-        "self.gpuPipeline.registerKernels(program, module)"
-    )
-    assert lower.rindex("self.expressionTypes.disableMemo()") > lower.index("self.cleanupSlots.finalize(module)")
-    assert gpu_fallback.index("self.resetFuncVarDecls();") < gpu_fallback.index("self.lowerBody(")
-    assert "contextualExprTypeUnmemoized(" in gpu_context
-    assert "self.expressions.inferSpecializationWithoutMemo(" in gpu_types
-    assert "expressionInferenceMemo" not in gpu_types
-    assert "self.semantics.contextualExprType(" in gpu_return
-    assert "inferType(" not in gpu_return
-    assert "class GpuStatementPlan {" in gpu_pipeline
-    assert "public GpuStatementPlan planStatement(" in gpu_pipeline
-    assert "tryLowerGpuCpuReturn(" not in expressions
+    first = lower.index("self.expressionTypes.disableMemo()")
+    last = lower.rindex("self.expressionTypes.disableMemo()")
+    assert first < lower.index("module.gpuModule = self.gpu.lowerModule()") < last
+    assert lower.index("self.exceptions.finishErrorFrames(module, self.statements)") < last
+    assert last < lower.index("self.gpu.finishModule(")
+    assert "GpuFunctionBuilder(self, info, entry, taken).build()" in gpu_pipeline
+    assert "ExpressionTypeResolver" not in gpu_pipeline
 
 
 def test_recursive_inference_memo_has_one_miss_per_ast_node() -> None:
