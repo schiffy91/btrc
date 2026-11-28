@@ -1,0 +1,189 @@
+// BTRC_TEST_REQUIRES: gpu
+/* Every Library.ML.Tape operation's gradient against a central finite
+ * difference of the tape's own forward computation, in float on the GPU
+ * (h = 1e-3, relative 2e-2), then gradient accumulation over two backward
+ * passes and clipping. docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+
+const int OPERATION_ADD = 0;
+const int OPERATION_SUBTRACT = 1;
+const int OPERATION_MULTIPLY = 2;
+const int OPERATION_DIVIDE = 3;
+const int OPERATION_SCALE = 4;
+const int OPERATION_MATMUL = 5;
+const int OPERATION_RESHAPE = 6;
+const int OPERATION_TRANSPOSE = 7;
+const int OPERATION_CONCATENATE = 8;
+const int OPERATION_SUM = 9;
+const int OPERATION_MEAN = 10;
+const int OPERATION_SILU = 11;
+const int OPERATION_GELU = 12;
+const int OPERATION_SOFTMAX = 13;
+const int OPERATION_RMS_NORM = 14;
+const int OPERATION_LAYER_NORM = 15;
+const int OPERATION_ROPE = 16;
+const int OPERATION_EMBEDDING = 17;
+const int OPERATION_ATTENTION = 18;
+const int OPERATION_CROSS_ENTROPY = 19;
+const int OPERATION_CHECKPOINT = 20;
+
+/* Two linear layers with a SiLU between, run inside a checkpoint. */
+class SiluBlock implements ICheckpointBlock {
+	public Tensor weight;
+
+	public SiluBlock(Tensor weight) { self.weight = weight; }
+
+	public Tensor forward(Tape tape, Tensor input) { return tape.matmul(tape.silu(tape.matmul(input, self.weight)), self.weight); }
+}
+
+/* One operation, its loss sum(op(inputs) * weights) for fixed weights. */
+class TapeOperation implements ILossFunction {
+	public string name;
+	public int kind;
+	public Array<int> tokens;
+	public bool causal;
+	public GPUDevice device;
+
+	public TapeOperation(GPUDevice device, string name, int kind) {
+		self.device = device;
+		self.name = name;
+		self.kind = kind;
+		self.tokens = Array(0);
+		self.causal = false;
+	}
+
+	public Tensor loss(Tape tape, Vector<Tensor> x) {
+		Tensor output = self.apply(tape, x);
+		if (self.kind == OPERATION_CROSS_ENTROPY) { return output; }
+		RefRandom random = RefRandom(99ULL);
+		RefTensor weights = random.tensor(output.shape(), -1.0, 1.0);
+		Tensor weighted = tape.multiply(output, tape.constant(MLChecks.tensor(self.device, weights)));
+		int count = (int)weighted.elementCount();
+		return tape.sum(tape.reshape(weighted, [count]), 0);
+	}
+
+	public Tensor apply(Tape tape, Vector<Tensor> x) {
+		int kind = self.kind;
+		if (kind == OPERATION_ADD) { return tape.add(x[0], x[1]); }
+		if (kind == OPERATION_SUBTRACT) { return tape.subtract(x[0], x[1]); }
+		if (kind == OPERATION_MULTIPLY) { return tape.multiply(x[0], x[1]); }
+		if (kind == OPERATION_DIVIDE) { return tape.divide(x[0], x[1]); }
+		if (kind == OPERATION_SCALE) { return tape.scale(x[0], -1.5f); }
+		if (kind == OPERATION_MATMUL) { return tape.matmul(x[0], x[1]); }
+		if (kind == OPERATION_RESHAPE) { return tape.silu(tape.reshape(x[0], [4, 3])); }
+		if (kind == OPERATION_TRANSPOSE) { return tape.transpose(x[0], 0, 2); }
+		if (kind == OPERATION_CONCATENATE) { return tape.concatenate(x, 1); }
+		if (kind == OPERATION_SUM) { return tape.sum(x[0], 1); }
+		if (kind == OPERATION_MEAN) { return tape.mean(x[0], -1, true); }
+		if (kind == OPERATION_SILU) { return tape.silu(x[0]); }
+		if (kind == OPERATION_GELU) { return tape.gelu(x[0]); }
+		if (kind == OPERATION_SOFTMAX) { return tape.softmax(x[0]); }
+		if (kind == OPERATION_RMS_NORM) { return tape.rmsNorm(x[0], x[1]); }
+		if (kind == OPERATION_LAYER_NORM) { return tape.layerNorm(x[0], x[1], x[2]); }
+		if (kind == OPERATION_ROPE) { return tape.rope(x[0], 2); }
+		if (kind == OPERATION_EMBEDDING) { return tape.embedding(x[0], tape.constant(MLChecks.ints(self.device, self.tokens))); }
+		if (kind == OPERATION_ATTENTION) { return tape.attention(x[0], x[1], x[2], self.causal); }
+		if (kind == OPERATION_CROSS_ENTROPY) { return tape.crossEntropy(x[0], tape.constant(MLChecks.ints(self.device, self.tokens))); }
+		return tape.checkpoint(SiluBlock(x[1]), x[0]);
+	}
+}
+
+class GradientChecks {
+	class void check(GPUDevice device, TapeOperation operation, Vector<RefTensor> values) {
+		double worst = FiniteDifferences.worstError(device, operation, values, 1.0e-3f);
+		Expect.isTrue(worst <= 1.0, f"{operation.name}: the gradient is off by {worst} tolerances");
+		print(f"PASS: {operation.name} matches its finite difference");
+	}
+
+	class TapeOperation with(GPUDevice device, string name, int kind) { return TapeOperation(device, name, kind); }
+
+	class void operations(GPUDevice device) {
+		RefRandom random = RefRandom(17ULL);
+		GradientChecks.check(device, GradientChecks.with(device, "add with broadcast", OPERATION_ADD), [random.tensor([2, 3], -1.0, 1.0), random.tensor([3], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "subtract with broadcast", OPERATION_SUBTRACT), [random.tensor([2, 1], -1.0, 1.0), random.tensor([2, 3], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "multiply", OPERATION_MULTIPLY), [random.tensor([2, 3], -1.0, 1.0), random.tensor([2, 3], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "divide", OPERATION_DIVIDE), [random.tensor([2, 3], -1.0, 1.0), random.tensor([3], 0.5, 2.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "scale", OPERATION_SCALE), [random.tensor([5], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "matmul", OPERATION_MATMUL), [random.tensor([3, 4], -1.0, 1.0), random.tensor([4, 2], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "batched matmul", OPERATION_MATMUL), [random.tensor([2, 2, 3], -1.0, 1.0), random.tensor([2, 3, 2], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "matmul with shared weights", OPERATION_MATMUL), [random.tensor([2, 2, 3], -1.0, 1.0), random.tensor([3, 2], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "reshape", OPERATION_RESHAPE), [random.tensor([2, 6], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "transpose", OPERATION_TRANSPOSE), [random.tensor([2, 3, 2], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "concatenate", OPERATION_CONCATENATE), [random.tensor([2, 2], -1.0, 1.0), random.tensor([2, 3], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "sum", OPERATION_SUM), [random.tensor([2, 3, 2], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "mean", OPERATION_MEAN), [random.tensor([2, 4], -1.0, 1.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "silu", OPERATION_SILU), [random.tensor([6], -3.0, 3.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "gelu", OPERATION_GELU), [random.tensor([6], -3.0, 3.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "softmax", OPERATION_SOFTMAX), [random.tensor([2, 5], -2.0, 2.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "rmsNorm", OPERATION_RMS_NORM), [random.tensor([2, 6], -1.0, 1.0), random.tensor([6], 0.5, 1.5)]);
+		GradientChecks.check(device, GradientChecks.with(device, "layerNorm", OPERATION_LAYER_NORM), [random.tensor([2, 6], -1.0, 1.0), random.tensor([6], 0.5, 1.5), random.tensor([6], -0.5, 0.5)]);
+		GradientChecks.check(device, GradientChecks.with(device, "rope", OPERATION_ROPE), [random.tensor([3, 4], -1.0, 1.0)]);
+		TapeOperation embedding = GradientChecks.with(device, "embedding", OPERATION_EMBEDDING);
+		embedding.tokens = random.integers(5, 4);
+		GradientChecks.check(device, embedding, [random.tensor([4, 3], -1.0, 1.0)]);
+		for (int causal = 0; causal < 2; causal++) {
+			TapeOperation attention = GradientChecks.with(device, causal == 1 ? "causal attention" : "attention", OPERATION_ATTENTION);
+			attention.causal = causal == 1;
+			GradientChecks.check(device, attention, [random.tensor([1, 2, 3, 4], -1.0, 1.0), random.tensor([1, 2, 3, 4], -1.0, 1.0), random.tensor([1, 2, 3, 4], -1.0, 1.0)]);
+		}
+		TapeOperation entropy = GradientChecks.with(device, "crossEntropy", OPERATION_CROSS_ENTROPY);
+		entropy.tokens = random.integers(3, 5);
+		GradientChecks.check(device, entropy, [random.tensor([3, 5], -2.0, 2.0)]);
+		GradientChecks.check(device, GradientChecks.with(device, "checkpoint", OPERATION_CHECKPOINT), [random.tensor([2, 3], -1.0, 1.0), random.tensor([3, 3], -1.0, 1.0)]);
+	}
+
+	/* Two backward passes add; clipping scales to the bound and reports the
+	 * norm before it. */
+	class void accumulationAndClipping(GPUDevice device) {
+		RefRandom random = RefRandom(23ULL);
+		RefTensor start = random.tensor([4], -1.0, 1.0);
+		Parameter parameter = Parameter("weights", MLChecks.tensor(device, start));
+		Tape tape = Tape(device);
+		for (int pass = 0; pass < 2; pass++) {
+			Tensor weights = tape.parameter(parameter);
+			tape.backward(tape.sum(tape.scale(weights, 3.0f), 0));
+		}
+		tape.flush();
+		Array<float> gradient = parameter.gradient().toFloats();
+		for (int index = 0; index < 4; index++) { Expect.isTrue(Math.absDouble((double)gradient[index] - 6.0) <= 1.0e-5, f"accumulated gradient {index}: {gradient[index]}"); }
+		print("PASS: gradients accumulate over two backward passes");
+		Vector<Parameter> parameters = [parameter];
+		float norm = tape.clipGradients(parameters, 1.0f);
+		Expect.isTrue(Math.absDouble((double)norm - 12.0) <= 1.0e-4, f"the norm before clipping: {norm}");
+		tape.flush();
+		Array<float> clipped = parameter.gradient().toFloats();
+		double total = 0.0;
+		for (int index = 0; index < 4; index++) { total = total + (double)clipped[index] * (double)clipped[index]; }
+		Expect.isTrue(Math.absDouble(Math.sqrtDouble(total) - 1.0) <= 1.0e-4, f"the clipped norm: {Math.sqrtDouble(total)}");
+		print("PASS: clipping scales the gradients to the bound");
+		GPUCommandBatch batch = GPUCommandBatch.begin(device);
+		parameter.zeroGradient(batch);
+		batch.submitAndWait();
+		Array<float> zeroed = parameter.gradient().toFloats();
+		for (int index = 0; index < 4; index++) { Expect.isTrue(zeroed[index] == 0.0f, "zeroGradient clears"); }
+		print("PASS: zeroGradient clears inside a batch");
+		tape.close();
+	}
+}
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	GradientChecks.operations(device);
+	GradientChecks.accumulationAndClipping(device);
+	return 0;
+}

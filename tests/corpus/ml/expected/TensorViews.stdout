@@ -1,0 +1,6 @@
+PASS: reshape keeps row-major order
+PASS: transpose reads through strides
+PASS: slice
+PASS: select
+PASS: views share storage
+PASS: the contiguous copy holds the view's values

@@ -1,0 +1,22 @@
+PASS: rmsNorm forward
+PASS: rmsNorm input gradient
+PASS: rmsNorm weight gradient
+PASS: layerNorm forward
+PASS: layerNorm gradient 0
+PASS: layerNorm gradient 1
+PASS: layerNorm gradient 2
+PASS: softmax forward
+PASS: softmax gradient
+PASS: crossEntropy forward
+PASS: crossEntropy gradient
+PASS: rmsNorm forward (BFloat16 storage)
+PASS: rmsNorm input gradient (BFloat16 storage)
+PASS: rmsNorm weight gradient (BFloat16 storage)
+PASS: layerNorm forward (BFloat16 storage)
+PASS: layerNorm gradient 0 (BFloat16 storage)
+PASS: layerNorm gradient 1 (BFloat16 storage)
+PASS: layerNorm gradient 2 (BFloat16 storage)
+PASS: softmax forward (BFloat16 storage)
+PASS: softmax gradient (BFloat16 storage)
+PASS: crossEntropy forward (BFloat16 storage)
+PASS: crossEntropy gradient (BFloat16 storage)

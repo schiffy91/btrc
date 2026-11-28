@@ -123,9 +123,7 @@ class TapeNode {
 class TapeKernels {
 	class int count(Tensor tensor, string operation) { return KernelSettings.index(tensor.elementCount(), operation); }
 
-	class void fill(GPUCommandBatch batch, Tensor target, float value) {
-		batch.dispatch(fillFloats, TapeKernels.count(target, "fill"), value, target.buffer());
-	}
+	class void fill(GPUCommandBatch batch, Tensor target, float value) { batch.dispatch(fillFloats, TapeKernels.count(target, "fill"), value, target.buffer()); }
 
 	class Tensor zeros(GPUDevice device, Vector<int> shape) { return Tensor.zeros(device, shape, TENSOR_FLOAT); }
 
@@ -168,9 +166,7 @@ class TapeKernels {
 	}
 
 	/* target += source, both contiguous float of one shape. */
-	class void accumulate(GPUCommandBatch batch, Tensor target, Tensor source) {
-		batch.dispatch(accumulate, TapeKernels.count(source, "accumulate"), 1.0f, source.buffer(), target.buffer());
-	}
+	class void accumulate(GPUCommandBatch batch, Tensor target, Tensor source) { batch.dispatch(accumulate, TapeKernels.count(source, "accumulate"), 1.0f, source.buffer(), target.buffer()); }
 
 	/* A zeroed fixed-point accumulator of two words per element. */
 	class GPUBuffer<uint> bits(GPUDevice device, long elementCount) {

@@ -1,3 +1,4 @@
+// BTRC_TEST_REQUIRES: gpu
 /* A GGUF file's metadata and tensors read through GGUFFile: shapes are
  * row-major, float and integer tensors load equal, quantized tensors stay
  * quantized, and a 16 KiB-aligned file maps without a copy where the device

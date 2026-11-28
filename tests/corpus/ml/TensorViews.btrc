@@ -1,0 +1,75 @@
+// BTRC_TEST_REQUIRES: gpu
+/* Tensor views share storage: reshape, transpose, slice and select read the
+ * right elements without a copy, a write through one view shows in the
+ * others, and contiguous copies only a view that needs it.
+ * docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.ML.Tensor;
+import Library.ML.TensorShape;
+import Library.Testing;
+
+import ./support/MLChecks.btrc
+
+class ViewChecks {
+	class void values(string label, Tensor tensor, Vector<float> expected) {
+		Array<float> got = tensor.toFloats();
+		Expect.intEq((long long)got.length, (long long)expected.length, f"{label}: element count");
+		for (int index = 0; index < got.length; index++) { Expect.isTrue(got[index] == expected[index], f"{label}: element {index} is {got[index]}, not {expected[index]}"); }
+		print(f"PASS: {label}");
+	}
+}
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	Array<float> counting = Array(24);
+	for (int index = 0; index < 24; index++) { counting[index] = (float)index; }
+	Tensor base = Tensor.fromFloats(device, [2, 3, 4], counting);
+
+	Tensor reshaped = base.reshape([6, 4]);
+	Expect.isTrue(reshaped.isContiguous() && reshaped.buffer() == base.buffer(), "reshape is a view of the same buffer");
+	Vector<float> all = [];
+	for (int index = 0; index < 24; index++) { all.push((float)index); }
+	ViewChecks.values("reshape keeps row-major order", reshaped, all);
+
+	Tensor transposed = base.transpose(0, 2);
+	Expect.strEq(TensorShape.text(transposed.shape()), "[4, 3, 2]", "transposed shape");
+	Expect.isFalse(transposed.isContiguous(), "a transpose is not contiguous");
+	Vector<float> expected = [];
+	for (int i = 0; i < 4; i++) {
+		for (int j = 0; j < 3; j++) {
+			for (int k = 0; k < 2; k++) { expected.push((float)(k * 12 + j * 4 + i)); }
+		}
+	}
+	ViewChecks.values("transpose reads through strides", transposed, expected);
+
+	Tensor sliced = base.slice(1, 1, 2);
+	Expect.intEq(sliced.elementOffset(), 4LL, "slice offset");
+	ViewChecks.values("slice", sliced, [4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f, 16.0f, 17.0f, 18.0f, 19.0f, 20.0f, 21.0f, 22.0f, 23.0f]);
+	ViewChecks.values("select", base.select(2, 3), [3.0f, 7.0f, 11.0f, 15.0f, 19.0f, 23.0f]);
+
+	Array<float> hundred = Array(1);
+	hundred[0] = 100.0f;
+	reshaped.writeFloats(hundred, 5);
+	Expect.isTrue(base.toFloats()[5] == 100.0f, "a write through a view shows in the base");
+	print("PASS: views share storage");
+
+	GPUCommandBatch batch = GPUCommandBatch.begin(device);
+	Tensor copy = transposed.contiguous(batch);
+	Tensor same = reshaped.contiguous(batch);
+	batch.submitAndWait();
+	Expect.isTrue(copy.isContiguous() && copy.buffer() != base.buffer(), "contiguous copies a strided view");
+	Expect.isTrue(same.buffer() == base.buffer(), "contiguous returns a contiguous view itself");
+	Vector<float> afterWrite = [];
+	Array<float> current = transposed.toFloats();
+	for (int index = 0; index < current.length; index++) { afterWrite.push(current[index]); }
+	ViewChecks.values("the contiguous copy holds the view's values", copy, afterWrite);
+	return 0;
+}

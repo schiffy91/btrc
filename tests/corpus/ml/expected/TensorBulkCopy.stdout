@@ -1,0 +1,5 @@
+PASS: 100000 floats round trip
+PASS: ints round trip
+PASS: bytes round trip
+PASS: the GPU rounds to Float16 and BFloat16 as the CPU encoder does
+PASS: item

@@ -57,9 +57,7 @@ class KernelSettings {
 
 	/* A strided copy of `source` into `destination` of the same shape:
 	 * maximum(x, x) is x, including -0 and NaN. */
-	class BroadcastSettings copy(StridedOperand source, StridedOperand destination, string label) {
-		return KernelSettings.broadcast(ML_BROADCAST_MAXIMUM, source, source, destination, label);
-	}
+	class BroadcastSettings copy(StridedOperand source, StridedOperand destination, string label) { return KernelSettings.broadcast(ML_BROADCAST_MAXIMUM, source, source, destination, label); }
 
 	/* The sum over `axis` of a contiguous `shape` read from `inputOffset`. */
 	class ReduceSettings reduce(Vector<int> shape, int axis, long inputOffset, float scale, long resultOffset) {

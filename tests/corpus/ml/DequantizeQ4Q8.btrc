@@ -1,3 +1,4 @@
+// BTRC_TEST_REQUIRES: gpu
 /* The dequantize kernels against the CPU decode: every weight of a Q4_0 and
  * a Q8_0 tensor loaded from a GGUF file equals the reference bit for bit,
  * including a tensor whose blocks end the file. */

@@ -1,0 +1,4 @@
+PASS: the input gradient through checkpoints equals the full record
+PASS: the up gradient through checkpoints equals the full record
+PASS: the down gradient through checkpoints equals the full record
+PASS: the norm gradient through checkpoints equals the full record

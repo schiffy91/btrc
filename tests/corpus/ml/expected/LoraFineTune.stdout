@@ -1,0 +1,2 @@
+PASS: the LoRA adapter trains
+PASS: the base weights stay frozen

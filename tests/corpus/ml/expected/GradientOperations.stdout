@@ -1,0 +1,27 @@
+PASS: add with broadcast matches its finite difference
+PASS: subtract with broadcast matches its finite difference
+PASS: multiply matches its finite difference
+PASS: divide matches its finite difference
+PASS: scale matches its finite difference
+PASS: matmul matches its finite difference
+PASS: batched matmul matches its finite difference
+PASS: matmul with shared weights matches its finite difference
+PASS: reshape matches its finite difference
+PASS: transpose matches its finite difference
+PASS: concatenate matches its finite difference
+PASS: sum matches its finite difference
+PASS: mean matches its finite difference
+PASS: silu matches its finite difference
+PASS: gelu matches its finite difference
+PASS: softmax matches its finite difference
+PASS: rmsNorm matches its finite difference
+PASS: layerNorm matches its finite difference
+PASS: rope matches its finite difference
+PASS: embedding matches its finite difference
+PASS: attention matches its finite difference
+PASS: causal attention matches its finite difference
+PASS: crossEntropy matches its finite difference
+PASS: checkpoint matches its finite difference
+PASS: gradients accumulate over two backward passes
+PASS: clipping scales the gradients to the bound
+PASS: zeroGradient clears inside a batch

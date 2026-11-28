@@ -1,0 +1,93 @@
+// BTRC_TEST_REQUIRES: gpu
+/* The row kernels through Library.ML.Tape against the double reference:
+ * RMSNorm, LayerNorm, softmax and cross-entropy, forward and backward, in
+ * float and with BFloat16 storage. docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+import ./support/TapeParity.btrc
+
+const int ROWS_RMS_NORM = 0;
+const int ROWS_LAYER_NORM = 1;
+const int ROWS_SOFTMAX = 2;
+
+class RowComputation implements IParityComputation {
+	public int kind;
+
+	public RowComputation(int kind) { self.kind = kind; }
+
+	public Tensor forward(Tape tape, Vector<Tensor> x) {
+		if (self.kind == ROWS_RMS_NORM) { return tape.rmsNorm(x[0], x[1], 1e-6f); }
+		if (self.kind == ROWS_LAYER_NORM) { return tape.layerNorm(x[0], x[1], x[2], 1e-5f); }
+		return tape.softmax(x[0]);
+	}
+}
+
+class EntropyComputation implements IParityComputation {
+	public Tensor targets;
+
+	public EntropyComputation(Tensor targets) { self.targets = targets; }
+
+	public Tensor forward(Tape tape, Vector<Tensor> x) { return tape.reshape(tape.crossEntropy(x[0], tape.constant(self.targets)), [1]); }
+}
+
+class RowCases {
+	class Vector<RefTensor> rounded(GPUDevice device, Vector<RefTensor> values, TensorType computeType) {
+		if (computeType != TENSOR_BFLOAT16) { return values; }
+		Vector<RefTensor> result = [];
+		for value in values { result.push(MLChecks.rounded(device, value, TENSOR_BFLOAT16)); }
+		return result;
+	}
+
+	class void run(GPUDevice device, RefRandom random, TensorType computeType) {
+		double tolerance = TapeParity.tolerance(computeType);
+		string suffix = TapeParity.suffix(computeType);
+		Vector<RefTensor> rms = RowCases.rounded(device, [random.tensor([6, 48], -1.0, 1.0), random.tensor([48], 0.5, 1.5)], computeType);
+		RefTensor upstream = random.tensor([6, 48], -1.0, 1.0);
+		Vector<Tensor> got = TapeParity.run(device, computeType, RowComputation(ROWS_RMS_NORM), rms, upstream);
+		MLChecks.close("rmsNorm forward" + suffix, got[0], Reference.rmsNorm(rms[0], rms[1], 1.0e-6), tolerance);
+		Vector<RefTensor> rmsWant = Reference.rmsNormBackward(rms[0], rms[1], 1.0e-6, upstream);
+		MLChecks.closeAgainst("rmsNorm input gradient" + suffix, got[1], rmsWant[0], MLChecks.scaleOf(rmsWant[0]), tolerance);
+		MLChecks.closeAgainst("rmsNorm weight gradient" + suffix, got[2], rmsWant[1], MLChecks.scaleOf(rmsWant[1]), tolerance);
+		Vector<RefTensor> layer = RowCases.rounded(device, [random.tensor([5, 40], -1.0, 1.0), random.tensor([40], 0.5, 1.5), random.tensor([40], -0.5, 0.5)], computeType);
+		RefTensor layerUpstream = random.tensor([5, 40], -1.0, 1.0);
+		Vector<Tensor> layerGot = TapeParity.run(device, computeType, RowComputation(ROWS_LAYER_NORM), layer, layerUpstream);
+		MLChecks.close("layerNorm forward" + suffix, layerGot[0], Reference.layerNorm(layer[0], layer[1], layer[2], 1.0e-5), tolerance);
+		Vector<RefTensor> layerWant = Reference.layerNormBackward(layer[0], layer[1], 1.0e-5, layerUpstream);
+		for (int input = 0; input < 3; input++) { MLChecks.closeAgainst(f"layerNorm gradient {input}{suffix}", layerGot[input + 1], layerWant[input], MLChecks.scaleOf(layerWant[input]), tolerance); }
+		Vector<RefTensor> logits = RowCases.rounded(device, [random.tensor([7, 33], -3.0, 3.0)], computeType);
+		RefTensor softUpstream = random.tensor([7, 33], -1.0, 1.0);
+		Vector<Tensor> softGot = TapeParity.run(device, computeType, RowComputation(ROWS_SOFTMAX), logits, softUpstream);
+		RefTensor probabilities = Reference.softmax(logits[0]);
+		MLChecks.close("softmax forward" + suffix, softGot[0], probabilities, tolerance);
+		RefTensor softWant = Reference.softmaxBackward(probabilities, softUpstream);
+		MLChecks.closeAgainst("softmax gradient" + suffix, softGot[1], softWant, MLChecks.scaleOf(softWant), tolerance);
+		Array<int> targets = random.integers(7, 33);
+		RefTensor scalar = RefTensor([1]);
+		scalar.values[0] = 1.25;
+		Vector<Tensor> entropyGot = TapeParity.run(device, computeType, EntropyComputation(MLChecks.ints(device, targets)), logits, scalar);
+		RefTensor loss = RefTensor([1]);
+		loss.values[0] = Reference.crossEntropy(logits[0], targets);
+		MLChecks.close("crossEntropy forward" + suffix, entropyGot[0], loss, tolerance);
+		RefTensor entropyWant = Reference.crossEntropyBackward(logits[0], targets, 1.25);
+		MLChecks.closeAgainst("crossEntropy gradient" + suffix, entropyGot[1], entropyWant, MLChecks.scaleOf(entropyWant), tolerance);
+	}
+}
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	RefRandom random = RefRandom(47ULL);
+	RowCases.run(device, random, TENSOR_FLOAT);
+	RowCases.run(device, random, TENSOR_BFLOAT16);
+	return 0;
+}

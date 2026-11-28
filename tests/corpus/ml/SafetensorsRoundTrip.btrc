@@ -1,3 +1,4 @@
+// BTRC_TEST_REQUIRES: gpu
 /* Tensors saved to a safetensors file load back equal, the file round-trips
  * byte for byte, and on a device that shares host memory the page-aligned
  * tensor is mapped without a copy. */

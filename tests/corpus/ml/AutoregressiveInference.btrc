@@ -1,0 +1,87 @@
+// BTRC_TEST_REQUIRES: gpu
+/* A one-layer transformer memorizes a 12-token sequence, then greedy
+ * decoding from its first token reproduces the whole sequence, running the
+ * growing prefix through causal attention each step.
+ * docs/design/gpu-native.md 9.5. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.ML.Optimizers;
+import Library.ML.Tape;
+import Library.ML.Tensor;
+import Library.Testing;
+
+import ./support/MLChecks.btrc
+import ./support/Reference.btrc
+import ./support/TinyTransformer.btrc
+
+const int MEMORY_VOCABULARY = 12;
+const int MEMORY_LENGTH = 12;
+
+class MemoryTask implements ILossModel {
+	public TinyTransformer model;
+	public Array<int> sequence;
+	public Tensor tokens;
+	public Tensor targets;
+
+	public MemoryTask(GPUDevice device, TinyTransformer model) {
+		self.model = model;
+		self.sequence = Array(MEMORY_LENGTH);
+		Vector<int> order = [3, 9, 1, 7, 7, 0, 11, 4, 2, 9, 5, 8];
+		for (int index = 0; index < MEMORY_LENGTH; index++) { self.sequence[index] = order[index]; }
+		Array<int> tokens = Array(MEMORY_LENGTH - 1);
+		Array<int> targets = Array(MEMORY_LENGTH - 1);
+		for (int index = 0; index < MEMORY_LENGTH - 1; index++) {
+			tokens[index] = self.sequence[index];
+			targets[index] = self.sequence[index + 1];
+		}
+		self.tokens = MLChecks.ints(device, tokens);
+		self.targets = MLChecks.ints(device, targets);
+	}
+
+	public Tensor loss(Tape tape) { return tape.crossEntropy(self.model.logits(tape, tape.constant(self.tokens), 1, MEMORY_LENGTH - 1), tape.constant(self.targets)); }
+
+	/* The most likely token after `prefix`. */
+	public int next(GPUDevice device, Array<int> prefix) {
+		Tape tape = Tape(device);
+		self.model.frozen = true;
+		Tensor logits = self.model.logits(tape, tape.constant(Tensor.fromInts(device, [prefix.length], prefix)), 1, prefix.length);
+		tape.flush();
+		Array<float> values = logits.toFloats();
+		self.model.frozen = false;
+		tape.close();
+		int base = (prefix.length - 1) * MEMORY_VOCABULARY;
+		int best = 0;
+		for (int token = 1; token < MEMORY_VOCABULARY; token++) {
+			if (values[base + token] > values[base + best]) { best = token; }
+		}
+		return best;
+	}
+}
+
+int main() {
+	GPUDevice? device = MLChecks.open();
+	if (device == null) {
+		print("SKIP: requires a GPU device");
+		return MLCHECKS_SKIP;
+	}
+	TinyTransformer model = TinyTransformer(device, MEMORY_VOCABULARY, 32, 2, 64, 1, RefRandom(57ULL));
+	MemoryTask task = MemoryTask(device, model);
+	Tape tape = Tape(device);
+	AdamW optimizer = AdamW(model.parameters(), 1.0e-2f);
+	float last = 0.0f;
+	for (int step = 0; step < 200; step++) { last = Training.step(device, tape, optimizer, task); }
+	Expect.isTrue(last < 0.1f, f"the sequence is memorized: loss {last}");
+	print("PASS: training memorizes the sequence");
+	Vector<int> decoded = [task.sequence[0]];
+	for (int length = 1; length < MEMORY_LENGTH; length++) {
+		Array<int> prefix = Array(length);
+		for (int index = 0; index < length; index++) { prefix[index] = decoded[index]; }
+		decoded.push(task.next(device, prefix));
+	}
+	for (int index = 0; index < MEMORY_LENGTH; index++) { Expect.intEq((long long)decoded[index], (long long)task.sequence[index], f"decoded token {index}"); }
+	print("PASS: greedy decoding reproduces the memorized sequence");
+	tape.close();
+	return 0;
+}
