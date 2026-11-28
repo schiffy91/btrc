@@ -8,6 +8,7 @@ during IR generation. The emitter just formats.
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass
 from typing import ClassVar
 
 from ..ir.lowering.types import CodegenError
@@ -85,6 +86,14 @@ from .gpu_shaders import GpuEmissionError, GpuShaderEmitters, GpuShaderPayload, 
 from .runtime_state import RuntimeUnitState
 
 _INLINE_EXPRESSION_LIMIT = 1000
+
+
+@dataclass(slots=True)
+class _BinaryGroup:
+    node: IRBinOp
+    opening: int
+    operator: int = -1
+    left_width: int = 0
 
 
 class CEmitter:
@@ -699,6 +708,39 @@ class CEmitter:
             pieces.append("\\?" if character == "?" and index > 0 and text[index - 1] == "?" else character)
         return "".join(pieces)
 
+    def _binary_expr(self, expression: IRBinOp) -> str:
+        """Lay out each group once, in operand order, without nesting host calls."""
+        parts: list[str] = []
+        groups: list[_BinaryGroup] = []
+        current = expression
+        while True:
+            while isinstance(current, IRBinOp):
+                groups.append(_BinaryGroup(current, len(parts)))
+                parts.append("(")
+                current = current.left
+            leaf = self._expr(current)
+            parts.append(leaf)
+            width = _INLINE_EXPRESSION_LIMIT + 1 if "\n" in leaf else len(leaf)
+            while groups:
+                group = groups[-1]
+                if group.operator < 0:
+                    group.left_width = width
+                    group.operator = len(parts)
+                    parts.append(f" {group.node.op} ")
+                    current = group.node.right
+                    break
+                width += group.left_width + len(group.node.op) + 4
+                if width > _INLINE_EXPRESSION_LIMIT:
+                    parts[group.opening] = "(\n"
+                    parts[group.operator] = f"\n{group.node.op}\n"
+                    parts.append("\n)")
+                    width = _INLINE_EXPRESSION_LIMIT + 1
+                else:
+                    parts.append(")")
+                groups.pop()
+            else:
+                return "".join(parts)
+
     def _expr(self, expression: IRExpr) -> str:
         if expression is None:
             raise TypeError("cannot emit a null IR expression")
@@ -708,16 +750,7 @@ class CEmitter:
         if isinstance(expression, (IRVar, IRFunctionRef)):
             return expression.name
         if isinstance(expression, IRBinOp):
-            return self._compound(
-                "(",
-                [
-                    self._expr(expression.left),
-                    expression.op,
-                    self._expr(expression.right),
-                ],
-                ")",
-                inline_separator=" ",
-            )
+            return self._binary_expr(expression)
         if isinstance(expression, IRCommaExpr):
             return self._delimited(
                 "(",

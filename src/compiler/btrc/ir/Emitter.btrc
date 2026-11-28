@@ -16,6 +16,19 @@ import ./RuntimeState.btrc;
  * formatting. Output ends with a trailing newline (lines joined by "\n" + "\n").
  */
 
+/* One binary group whose closing token has not yet been written. */
+class CBinaryLayoutGroup {
+	public IRNode node;
+	public int opening;
+	public int operatorIndex = -1;
+	public int leftWidth = 0;
+
+	public CBinaryLayoutGroup(IRNode node, int opening) {
+		self.node = node;
+		self.opening = opening;
+	}
+}
+
 class CEmitter {
 	private Vector<string> lines;
 	private int indent;
@@ -525,8 +538,7 @@ class CEmitter {
 			} else if (declaration.kind == IR_PREPROCESSOR_UNDEF) {
 				out.push("#undef " + declaration.name);
 			} else {
-				print("internal compiler error: invalid preprocessor IR declaration");
-				exit(1);
+				throw "internal compiler error: invalid preprocessor IR declaration";
 			}
 			i = i + 1;
 		}
@@ -984,8 +996,7 @@ class CEmitter {
 	}
 
 	private void shapeError(string message) {
-		print("internal compiler error: " + message);
-		exit(1);
+		throw "internal compiler error: " + message;
 	}
 
 	/* An initializer-list element or a positional compound-literal value:
@@ -1359,8 +1370,7 @@ class CEmitter {
 			self.line("}");
 			return;
 		}
-		print(f"internal compiler error: unsupported IR statement {s.kind}");
-		exit(1);
+		throw f"internal compiler error: unsupported IR statement {s.kind}";
 	}
 
 	private string forInitText(IRNode init) {
@@ -1379,9 +1389,7 @@ class CEmitter {
 		if (init.kind == IRK_EXPR_STMT) {
 			return self.discardedExpr(init.expr);
 		}
-		print(f"internal compiler error: unsupported for initializer {init.kind}");
-		exit(1);
-		return "";
+		throw f"internal compiler error: unsupported for initializer {init.kind}";
 	}
 
 	private void recordRegisterBinding(string name, bool isRegister) {
@@ -1495,22 +1503,53 @@ class CEmitter {
 		return result;
 	}
 
+	/* Keep the individual tokens until each enclosing group's width is known.
+	 * Leaves are rendered in evaluation order just as in the recursive walk. */
+	private string binaryExpr(IRNode root) {
+		Vector<string> parts = [];
+		Vector<CBinaryLayoutGroup> groups = [];
+		IRNode current = root;
+		while (true) {
+			while (current != null && current.kind == IRK_BINOP) {
+				groups.push(CBinaryLayoutGroup(current, parts.length));
+				parts.push("(");
+				current = current.left;
+			}
+			string leaf = self.expr(current);
+			parts.push(leaf);
+			int width = leaf.length > 1000 || self.stringHasLineBreak(leaf) ? 1001 : leaf.length;
+			while (!groups.isEmpty()) {
+				var group = groups.last();
+				if (group.operatorIndex < 0) {
+					group.leftWidth = width;
+					group.operatorIndex = parts.length;
+					parts.push(" " + group.node.op + " ");
+					current = group.node.right;
+					break;
+				}
+				width += group.leftWidth + group.node.op.length + 4;
+				if (width > 1000) {
+					parts.set(group.opening, "(\n");
+					parts.set(group.operatorIndex, "\n" + group.node.op + "\n");
+					parts.push("\n)");
+					width = 1001;
+				} else { parts.push(")"); }
+				groups.pop();
+			}
+			if (groups.isEmpty()) { return parts.join(""); }
+		}
+		return "";
+	}
+
 	private string expr(IRNode e) {
 		if (e == null) {
-			print("internal compiler error: null IR expression");
-			exit(1);
-			return "";
+			throw "internal compiler error: null IR expression";
 		}
 		if (e.kind == IRK_LITERAL) { return self.withoutTrigraphs(e.text); }
 		if (e.kind == IRK_VAR || e.kind == IRK_FUNCTION_REF) {
 			return e.name;
 		}
-		if (e.kind == IRK_BINOP) {
-			Vector<string> values = [
-				self.expr(e.left), e.op, self.expr(e.right)
-			];
-			return self.compound("(", values, ")", " ", "\n");
-		}
+		if (e.kind == IRK_BINOP) { return self.binaryExpr(e); }
 		if (e.kind == IRK_COMMA_EXPR) {
 			Vector<string> values = [];
 			int i = 0;
@@ -1630,8 +1669,7 @@ class CEmitter {
 				return self.compound("sizeof(", operand, ")", "", "\n");
 			}
 			if (((IRConversionPayload)e.payload).targetType == "") {
-				print("internal compiler error: IRSizeof has no operand");
-				exit(1);
+				throw "internal compiler error: IRSizeof has no operand";
 			}
 			Vector<string> values = [((IRConversionPayload)e.payload).targetType];
 			return self.compound("sizeof(", values, ")", "", "\n");
@@ -1648,8 +1686,7 @@ class CEmitter {
 		}
 		if (e.kind == IRK_COMPOUND_LITERAL) {
 			if (((IRConversionPayload)e.payload).targetType == "" || e.fieldNames().length != e.args().length) {
-				print("internal compiler error: malformed IRCompoundLiteral");
-				exit(1);
+				throw "internal compiler error: malformed IRCompoundLiteral";
 			}
 			Vector<string> fields = [];
 			if (e.args().length == 0) { fields.push("0"); }
@@ -1702,8 +1739,7 @@ class CEmitter {
 					}
 				}
 				if (declaration.kind != IRK_VAR_DECL || !safeInitializer) {
-					print("internal compiler error: unsafe IRStmtExpr setup");
-					exit(1);
+					throw "internal compiler error: unsafe IRStmtExpr setup";
 				}
 				self.emitStmt(declaration);
 				i = i + 1;
@@ -1711,12 +1747,9 @@ class CEmitter {
 			return self.expr(((IRControlPayload)e.payload).result);
 		}
 		if (e.kind == IRK_INVALID_EXPR) {
-			fprintf(stderr, "error: %s\n", e.text);
-			exit(1);
+			throw e.text;
 		}
-		print(f"internal compiler error: unsupported IR expression {e.kind}");
-		exit(1);
-		return "";
+		throw f"internal compiler error: unsupported IR expression {e.kind}";
 	}
 
 	/* --- output helpers (matches emitter.py _line) --- */
