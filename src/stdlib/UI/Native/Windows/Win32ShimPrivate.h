@@ -88,6 +88,11 @@ void btrcWinPushWindow(BtrcShimWindow* window, unsigned int type);
 bool btrcWinObserve(BtrcShimWindow* window, HWND source, UINT message, WPARAM wide, LPARAM value);
 
 /* The controls (Win32Controls.c). */
+BtrcShimWindow *btrcWinFirstWindow(void);
+bool btrcWinMenuAttach(HWND window);
+void btrcWinMenuDetach(HWND window);
+bool btrcWinMenuMessage(HWND window, UINT message, WPARAM w, LPARAM l);
+bool btrcWinMenuShortcut(MSG *message);
 bool btrcWinRegisterControls(void);
 /* A notification a control sent its parent; true when it was one. */
 bool btrcWinControlMessage(BtrcShimWindow* window, HWND handle, UINT message, WPARAM wide, LPARAM value, LRESULT* result);

@@ -38,6 +38,7 @@ static struct {
 static DWORD btrcWinThread;
 static HINSTANCE btrcWinInstance;
 static BtrcShimWindow* btrcWinWindows;
+BtrcShimWindow *btrcWinFirstWindow(void) { return btrcWinWindows; }
 static unsigned int btrcWinNextId = 1u;
 static unsigned long btrcWinSerial;
 static char btrcWinFailure[160];
@@ -163,6 +164,8 @@ static unsigned int btrcWinKey(WPARAM virtualKey, LPARAM flags) {
 	case VK_TAB: return BTRC_SHIM_KEY_TAB;
 	case VK_BACK: return BTRC_SHIM_KEY_BACKSPACE;
 	case VK_DELETE: return BTRC_SHIM_KEY_DELETE;
+	case VK_PRIOR: return BTRC_SHIM_KEY_PAGE_UP;
+	case VK_NEXT: return BTRC_SHIM_KEY_PAGE_DOWN;
 	case VK_HOME: return BTRC_SHIM_KEY_HOME;
 	case VK_END: return BTRC_SHIM_KEY_END;
 	case VK_SHIFT: return MapVirtualKeyW((UINT)((flags >> 16) & 0xff), MAPVK_VSC_TO_VK_EX) == VK_RSHIFT ? BTRC_SHIM_KEY_RSHIFT : BTRC_SHIM_KEY_LSHIFT;
@@ -176,8 +179,14 @@ static unsigned int btrcWinKey(WPARAM virtualKey, LPARAM flags) {
 
 /* Letters and brackets as their unshifted character, whatever the modifiers. */
 static unsigned int btrcWinScancode(WPARAM virtualKey) {
+	if (virtualKey >= '0' && virtualKey <= '9') return (unsigned int)virtualKey;
 	if (virtualKey >= 'A' && virtualKey <= 'Z') { return (unsigned int)(virtualKey - 'A' + 'a'); }
 	switch (virtualKey) {
+	case VK_OEM_MINUS: return '-';
+	case VK_OEM_PLUS: return '=';
+	case VK_OEM_COMMA: return ',';
+	case VK_OEM_PERIOD: return '.';
+	case VK_OEM_2: return '/';
 	case VK_OEM_4: return BTRC_SHIM_SCANCODE_LEFTBRACKET;
 	case VK_OEM_6: return BTRC_SHIM_SCANCODE_RIGHTBRACKET;
 	case VK_BACK: return BTRC_SHIM_SCANCODE_BACKSPACE;
@@ -323,6 +332,7 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 	BtrcShimWindow* window = btrcWinWindowOf(handle);
 	if (window == NULL) { return DefWindowProcW(handle, message, wide, value); }
 	btrcWinSerial++;
+	if (btrcWinMenuMessage(handle, message, wide, value)) return 0;
 	if (btrcWinObserve(window, handle, message, wide, value)) {
 		if (message == WM_LBUTTONDOWN) { SetFocus(handle); }
 		return message == WM_SYSKEYDOWN || message == WM_SYSKEYUP ? DefWindowProcW(handle, message, wide, value) : 0;
@@ -356,7 +366,7 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 		MINMAXINFO* limits = (MINMAXINFO*)value;
 		double scale = btrcWinScale(handle);
 		RECT frame = {0, 0, (LONG)((double)window->minimumWidth * scale), (LONG)((double)window->minimumHeight * scale)};
-		AdjustWindowRectExForDpi(&frame, (DWORD)GetWindowLongPtrW(handle, GWL_STYLE), FALSE, (DWORD)GetWindowLongPtrW(handle, GWL_EXSTYLE), GetDpiForWindow(handle));
+		AdjustWindowRectExForDpi(&frame, (DWORD)GetWindowLongPtrW(handle, GWL_STYLE), GetMenu(handle) != NULL, (DWORD)GetWindowLongPtrW(handle, GWL_EXSTYLE), GetDpiForWindow(handle));
 		limits->ptMinTrackSize.x = frame.right - frame.left;
 		limits->ptMinTrackSize.y = frame.bottom - frame.top;
 		return 0;
@@ -507,7 +517,7 @@ static void btrcWinFrame(HWND handle, DWORD style, int width, int height, int* f
 	UINT dpi = handle != NULL ? GetDpiForWindow(handle) : GetDpiForSystem();
 	double scale = dpi == 0u ? 1.0 : (double)dpi / 96.0;
 	RECT frame = {0, 0, (LONG)((double)width * scale + 0.5), (LONG)((double)height * scale + 0.5)};
-	AdjustWindowRectExForDpi(&frame, style, FALSE, 0u, dpi == 0u ? 96u : dpi);
+	AdjustWindowRectExForDpi(&frame, style, handle && GetMenu(handle), 0u, dpi == 0u ? 96u : dpi);
 	*frameWidth = frame.right - frame.left;
 	*frameHeight = frame.bottom - frame.top;
 }
@@ -545,6 +555,9 @@ BtrcShimWindow* btrcShimWindowCreate(const char* title, int width, int height) {
 	SetWindowPos(window->handle, NULL, 0, 0, frameWidth, frameHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 	window->width = width;
 	window->height = height;
+	if (!btrcWinMenuAttach(window->handle)) {
+		btrcShimWindowDestroy(window); btrcWinFail("Cannot attach the window menu"); return NULL;
+	}
 	btrcWinQueueDiscardWindow(window->id);
 	return window;
 }
@@ -573,6 +586,7 @@ void btrcShimWindowDestroy(BtrcShimWindow* window) {
 		if (*link == window) { *link = window->next; break; }
 	}
 	HWND handle = window->handle;
+	btrcWinMenuDetach(handle);
 	window->handle = NULL;
 	DestroyWindow(handle);
 	free(window->holes);
@@ -772,6 +786,7 @@ static bool btrcWinPumpOne(void) {
 	MSG message;
 	if (!PeekMessageW(&message, NULL, 0u, 0u, PM_REMOVE)) { return false; }
 	btrcWinSerial++;
+	if (btrcWinMenuShortcut(&message)) return true;
 	TranslateMessage(&message);
 	DispatchMessageW(&message);
 	return true;
