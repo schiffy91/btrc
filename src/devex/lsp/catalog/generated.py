@@ -490,6 +490,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("opportunities", "Vector<LineBreakOpportunity>", "method", (("string", "text"),), "opportunities"),
     )),
     ("Regex", (
+        BuiltinMemberSpec("isValid", "bool", "method", (("string", "pattern"),), "isValid"),
+        BuiltinMemberSpec("compileError", "string?", "method", (("string", "pattern"),), "compileError"),
+        BuiltinMemberSpec("invalidPattern", "string", "method", (("string", "pattern"),), "invalidPattern"),
         BuiltinMemberSpec("matches", "bool", "method", (("string", "pattern"), ("string", "text"),), "matches"),
         BuiltinMemberSpec("fullMatch", "bool", "method", (("string", "pattern"), ("string", "text"),), "fullMatch"),
         BuiltinMemberSpec("find", "int", "method", (("string", "pattern"), ("string", "text"),), "find"),

@@ -15,8 +15,13 @@
  *   - `find`/`findAll`/`replaceAll` walk NON-OVERLAPPING matches.
  *
  * ERROR HANDLING:
- *   An invalid pattern never crashes. Calls return a safe default:
- *   false / -1 / "" / [].
+ *   The class methods throw for an invalid pattern, naming it and the
+ *   engine's reason: `Invalid regular expression '[': brackets ([ ]) not
+ *   balanced`. `Regex.isValid(p)` and `Regex.compileError(p)` check a pattern
+ *   from outside the program first. A null pattern or text is not an error:
+ *   the call returns false / -1 / "" / [] (or the text, for replacements).
+ *   `CompiledRegex` reports an invalid pattern through `isValid()` instead,
+ *   and its matches then fail.
  *
  * REPLACEMENT TEXT:
  *   `replace`/`replaceAll` insert the replacement LITERALLY. Backreferences
@@ -34,11 +39,34 @@ import Library.Core.Text.Strings;
 #include <regex.h>
 
 class Regex {
+	/* True when `pattern` is a valid POSIX extended regular expression. */
+	class bool isValid(string pattern) { return Regex.compileError(pattern) == null; }
+
+	/* The engine's reason `pattern` does not compile, or null when it does. */
+	class string? compileError(string pattern) {
+		if (pattern == null) { return "the pattern is null"; }
+		regex_t re;
+		int status = regcomp(&re, pattern, REG_EXTENDED);
+		if (status == 0) {
+			regfree(&re);
+			return null;
+		}
+		char reason[256];
+		regerror(status, &re, reason, (size_t)256);
+		return Strings.copy(reason);
+	}
+
+	/* The message the class methods throw for a pattern that does not compile. */
+	class string invalidPattern(string pattern) {
+		string reason = Regex.compileError(pattern) ?? "it does not compile";
+		return f"Invalid regular expression '{pattern}': {reason}";
+	}
+
 	/* Search: true if `pattern` occurs anywhere in `text` (like re.search). */
 	class bool matches(string pattern, string text) {
 		if (pattern == null || text == null) { return false; }
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return false; }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		int res = regexec(&re, text, 0, NULL, 0);
 		regfree(&re);
 		return res == 0;
@@ -49,7 +77,7 @@ class Regex {
 		if (pattern == null || text == null) { return false; }
 		int textLength = Strings.checkedLength(text);
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return false; }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		regmatch_t m[1];
 		int res = regexec(&re, text, 1, m, 0);
 		bool ok = false;
@@ -62,12 +90,12 @@ class Regex {
 		return ok;
 	}
 
-	/* Index of the first match, or -1 if none / invalid pattern. */
+	/* Index of the first match, or -1 if none. */
 	class int find(string pattern, string text) {
 		if (pattern == null || text == null) { return -1; }
 		int textLength = Strings.checkedLength(text);
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return -1; }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		regmatch_t m[1];
 		int res = regexec(&re, text, 1, m, 0);
 		int idx = -1;
@@ -79,12 +107,12 @@ class Regex {
 		return idx;
 	}
 
-	/* The first matched substring, or "" if none / invalid pattern. */
+	/* The first matched substring, or "" if none. */
 	class string first(string pattern, string text) {
 		if (pattern == null || text == null) { return ""; }
 		int textLength = Strings.checkedLength(text);
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return ""; }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		regmatch_t m[1];
 		int res = regexec(&re, text, 1, m, 0);
 		string out = "";
@@ -104,7 +132,7 @@ class Regex {
 		Vector<string> result = [];
 		if (pattern == null || text == null) { return result; }
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return result; }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		regmatch_t m[1];
 		int tlen = Strings.checkedLength(text);
 		int offset = 0;
@@ -139,7 +167,7 @@ class Regex {
 		if (pattern == null) { return Strings.copy(text); }
 		if (replacement == null) { replacement = ""; }
 		regex_t re;
-		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { return Strings.copy(text); }
+		if (regcomp(&re, pattern, REG_EXTENDED) != 0) { throw Regex.invalidPattern(pattern); }
 		regmatch_t m[1];
 		int tlen = Strings.checkedLength(text);
 		StringBuilder output = StringBuilder();

@@ -8,5 +8,5 @@ replace: a#b2c3
 replaceAll: a#b#c#
 replaceAll edge: ok
 compiled: ok
-invalid pattern: safe
+invalid pattern: reported
 PASS: test_regex
