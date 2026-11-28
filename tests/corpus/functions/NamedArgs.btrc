@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 int mix(int a, int b = 2, int c = 3) { return a + b * 10 + c * 100; }
 
@@ -15,11 +15,11 @@ class Rect {
 }
 
 int main() {
-	assert(mix(1, c=4) == 421);
-	assert(mix(c=5, a=6, b=7) == 576);
+	Expect.intEq(mix(1, c=4), 421);
+	Expect.intEq(mix(c=5, a=6, b=7), 576);
 
 	Rect rect = new Rect(h=7, w=3);
-	assert(rect.area(bonus=1, scale=2) == 43);
+	Expect.intEq(rect.area(bonus=1, scale=2), 43);
 
 	print("PASS: test_named_args");
 	return 0;

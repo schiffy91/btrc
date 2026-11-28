@@ -1,4 +1,4 @@
-#include <assert.h>
+import Library.Testing;
 
 int add(int a, int b = 10) { return a + b; }
 
@@ -14,17 +14,17 @@ class Rect {
 }
 
 int main() {
-	assert(add(5, 3) == 8);
-	assert(add(5) == 15);
-	assert(compute(1, 4, 5) == 21);
-	assert(compute(1, 4) == 13);
-	assert(compute(1) == 7);
+	Expect.intEq(add(5, 3), 8);
+	Expect.intEq(add(5), 15);
+	Expect.intEq(compute(1, 4, 5), 21);
+	Expect.intEq(compute(1, 4), 13);
+	Expect.intEq(compute(1), 7);
 	Rect a = Rect(10, 20);
-	assert(a.w == 10 && a.h == 20);
+	Expect.isTrue(a.w == 10 && a.h == 20);
 	Rect b = Rect(10);
-	assert(b.w == 10 && b.h == 50);
+	Expect.isTrue(b.w == 10 && b.h == 50);
 	Rect c = Rect();
-	assert(c.w == 100 && c.h == 50);
+	Expect.isTrue(c.w == 100 && c.h == 50);
 	print("PASS: test_default_params");
 	return 0;
 }

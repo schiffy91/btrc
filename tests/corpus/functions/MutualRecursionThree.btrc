@@ -1,5 +1,5 @@
 // Three-way mutual recursion a -> b -> c -> a, all forward-declared.
-#include <assert.h>
+import Library.Testing;
 
 bool a(int n);
 bool b(int n);
@@ -27,23 +27,23 @@ bool b(int n) {
 
 int main() {
 	// a(9): a->b->c repeating; trace the chain.
-	assert(a(0) == true);
-	assert(b(0) == false);
-	assert(c(0) == true);
+	Expect.isTrue(a(0));
+	Expect.isFalse(b(0));
+	Expect.isTrue(c(0));
 
 	// a(9): a->b->c->...->a(0)=true
-	assert(a(9) == true);
+	Expect.isTrue(a(9));
 	// b(9): ...->b(0)=false
-	assert(b(9) == false);
+	Expect.isFalse(b(9));
 	// c(9): ...->c(0)=true
-	assert(c(9) == true);
+	Expect.isTrue(c(9));
 
 	// a(1) -> b(0) -> false
-	assert(a(1) == false);
+	Expect.isFalse(a(1));
 	// b(1) -> c(0) -> true
-	assert(b(1) == true);
+	Expect.isTrue(b(1));
 	// c(1) -> a(0) -> true
-	assert(c(1) == true);
+	Expect.isTrue(c(1));
 
 	print("PASS: test_mutual_recursion_three");
 	return 0;

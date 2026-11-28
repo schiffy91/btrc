@@ -1,13 +1,12 @@
-#include <assert.h>
-#include <string.h>
+import Library.Testing;
 
 string greet(string name, string greeting = "Hello") { return f"{greeting}, {name}!"; }
 
 int main() {
 	string g1 = greet("World");
-	assert(strcmp(g1, "Hello, World!") == 0);
+	Expect.strEq(g1, "Hello, World!");
 	string g2 = greet("btrc", "Hey");
-	assert(strcmp(g2, "Hey, btrc!") == 0);
+	Expect.strEq(g2, "Hey, btrc!");
 
 	print("PASS: test_default_params_extra");
 	return 0;

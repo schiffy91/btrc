@@ -1,5 +1,5 @@
 // Early return out of deeply nested blocks/loops.
-#include <assert.h>
+import Library.Testing;
 
 int firstOver(int lim) {
 	for (int i = 0; i < 100; i = i + 1) {
@@ -25,13 +25,13 @@ int findPair(int target) {
 }
 
 int main() {
-	assert(firstOver(5) == 6);
-	assert(firstOver(0) == 1);
-	assert(firstOver(200) == -1);   // loop exhausts, fall-through return
+	Expect.intEq(firstOver(5), 6);
+	Expect.intEq(firstOver(0), 1);
+	Expect.intEq(firstOver(200), -1);   // loop exhausts, fall-through return
 
 	// 2*6 == 12, first hit scanning i=1.. is i=2,j=6 -> 26
-	assert(findPair(12) == 26);
-	assert(findPair(1000) == 0);
+	Expect.intEq(findPair(12), 26);
+	Expect.intEq(findPair(1000), 0);
 
 	print("PASS: test_early_return_nested");
 	return 0;

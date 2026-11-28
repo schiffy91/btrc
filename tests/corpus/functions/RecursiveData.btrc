@@ -1,5 +1,5 @@
 // Test recursive data structures: linked list, tree
-#include <assert.h>
+import Library.Testing;
 
 class ListNode {
 	public int value;
@@ -100,15 +100,15 @@ int main() {
 	listAppend(head, 30);
 	listAppend(head, 40);
 
-	assert(listLength(head) == 4);
-	assert(listSum(head) == 100);  // 10+20+30+40
+	Expect.intEq(listLength(head), 4);
+	Expect.intEq(listSum(head), 100);  // 10+20+30+40
 
 	// Walk the list
-	assert(head.value == 10);
-	assert(head.next?.value == 20);
-	assert(head.next?.next?.value == 30);
-	assert(head.next?.next?.next?.value == 40);
-	assert(head.next?.next?.next?.next == null);
+	Expect.intEq(head.value, 10);
+	Expect.intEq(head.next?.value, 20);
+	Expect.intEq(head.next?.next?.value, 30);
+	Expect.intEq(head.next?.next?.next?.value, 40);
+	Expect.isTrue(head.next?.next?.next?.next == null);
 
 	// Auto-generated field destruction recursively releases the whole chain.
 	delete head;
@@ -122,18 +122,18 @@ int main() {
 	treeInsert(root, 60);
 	treeInsert(root, 80);
 
-	assert(treeCount(root) == 7);
-	assert(treeContains(root, 50) == true);
-	assert(treeContains(root, 30) == true);
-	assert(treeContains(root, 80) == true);
-	assert(treeContains(root, 25) == false);
-	assert(treeContains(root, 99) == false);
+	Expect.intEq(treeCount(root), 7);
+	Expect.isTrue(treeContains(root, 50));
+	Expect.isTrue(treeContains(root, 30));
+	Expect.isTrue(treeContains(root, 80));
+	Expect.isFalse(treeContains(root, 25));
+	Expect.isFalse(treeContains(root, 99));
 
 	// BST property: left < root < right
-	assert(root.left?.value == 30);
-	assert(root.right?.value == 70);
-	assert(root.left?.left?.value == 20);
-	assert(root.left?.right?.value == 40);
+	Expect.intEq(root.left?.value, 30);
+	Expect.intEq(root.right?.value, 70);
+	Expect.intEq(root.left?.left?.value, 20);
+	Expect.intEq(root.left?.right?.value, 40);
 
 	// Auto-generated field destruction recursively releases the whole tree.
 	delete root;

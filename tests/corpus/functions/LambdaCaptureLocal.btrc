@@ -1,7 +1,7 @@
 // Lambda capturing a LOCAL variable by value (env-struct capture), invoked
 // directly. A capturing lambda cannot be stored in a bare __fn_ptr because that
 // C-compatible pointer has no environment slot; the analyzer rejects the loss.
-#include <assert.h>
+import Library.Testing;
 
 int identity(int value) { return value; }
 
@@ -17,26 +17,26 @@ int plainCall() {
 }
 
 int main() {
-	assert(capturedCall() == 5);
-	assert(plainCall() == 4);
+	Expect.intEq(capturedCall(), 5);
+	Expect.intEq(plainCall(), 4);
 
 	int threshold = 3;
 	var over = (int x) => x > threshold;
-	assert(over(4) == true);
-	assert(over(3) == false);
-	assert(over(2) == false);
+	Expect.isTrue(over(4));
+	Expect.isFalse(over(3));
+	Expect.isFalse(over(2));
 
 	// a different captured local
 	int bump = 100;
 	var add = (int x) => x + bump;
-	assert(add(1) == 101);
-	assert(add(5) == 105);
+	Expect.intEq(add(1), 101);
+	Expect.intEq(add(5), 105);
 
 	// capture inside a nested block scope
 	int factor = 10;
 	{
 		var times = (int x) => x * factor;
-		assert(times(3) == 30);
+		Expect.intEq(times(3), 30);
 	}
 
 	// A nested closure binding shadows, then restores, a plain callable.
@@ -44,9 +44,9 @@ int main() {
 	if (true) {
 		int localBump = 8;
 		var transform = (int x) => x + localBump;
-		assert(transform(2) == 10);
+		Expect.intEq(transform(2), 10);
 	}
-	assert(transform(2) == 2);
+	Expect.intEq(transform(2), 2);
 
 	print("PASS: test_lambda_capture_local");
 	return 0;

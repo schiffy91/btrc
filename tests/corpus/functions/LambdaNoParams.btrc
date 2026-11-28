@@ -1,13 +1,13 @@
 // Zero-parameter lambda used outside spawn(): stored in a `var` and in an
 // explicit __fn_ptr<int> local with no parameters, then called.
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	var k = () => 42;
-	assert(k() == 42);
+	Expect.intEq(k(), 42);
 
 	__fn_ptr<int> f = k;
-	assert(f() == 42);
+	Expect.intEq(f(), 42);
 
 	// zero-param lambda with a block body
 	var blk = () => {
@@ -17,10 +17,10 @@ int main() {
 		}
 		return s;
 	};
-	assert(blk() == 10);
+	Expect.intEq(blk(), 10);
 
 	__fn_ptr<int> g = blk;
-	assert(g() == 10);
+	Expect.intEq(g(), 10);
 
 	print("PASS: test_lambda_no_params");
 	return 0;

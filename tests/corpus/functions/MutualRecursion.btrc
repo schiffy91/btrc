@@ -1,5 +1,5 @@
 // Test recursion patterns: single recursion, deep recursion, Collatz
-#include <assert.h>
+import Library.Testing;
 
 // ---- Single recursion: factorial ----
 int factorial(int n) {
@@ -54,40 +54,40 @@ int gcd(int a, int b) {
 
 int main() {
 	// ---- Factorial ----
-	assert(factorial(0) == 1);
-	assert(factorial(1) == 1);
-	assert(factorial(5) == 120);
-	assert(factorial(10) == 3628800);
+	Expect.intEq(factorial(0), 1);
+	Expect.intEq(factorial(1), 1);
+	Expect.intEq(factorial(5), 120);
+	Expect.intEq(factorial(10), 3628800);
 
 	// ---- Fibonacci ----
-	assert(fib(0) == 0);
-	assert(fib(1) == 1);
-	assert(fib(2) == 1);
-	assert(fib(5) == 5);
-	assert(fib(10) == 55);
+	Expect.intEq(fib(0), 0);
+	Expect.intEq(fib(1), 1);
+	Expect.intEq(fib(2), 1);
+	Expect.intEq(fib(5), 5);
+	Expect.intEq(fib(10), 55);
 
 	// ---- Collatz ----
-	assert(collatzSteps(1) == 0);
-	assert(collatzSteps(2) == 1);
-	assert(collatzSteps(3) == 7);
-	assert(collatzSteps(6) == 8);
-	assert(collatzSteps(27) == 111);
+	Expect.intEq(collatzSteps(1), 0);
+	Expect.intEq(collatzSteps(2), 1);
+	Expect.intEq(collatzSteps(3), 7);
+	Expect.intEq(collatzSteps(6), 8);
+	Expect.intEq(collatzSteps(27), 111);
 
 	// ---- Power ----
-	assert(power(2, 0) == 1);
-	assert(power(2, 10) == 1024);
-	assert(power(3, 5) == 243);
+	Expect.intEq(power(2, 0), 1);
+	Expect.intEq(power(2, 10), 1024);
+	Expect.intEq(power(3, 5), 243);
 
 	// ---- Digit sum ----
-	assert(digitSum(0) == 0);
-	assert(digitSum(9) == 9);
-	assert(digitSum(123) == 6);
-	assert(digitSum(9999) == 36);
+	Expect.intEq(digitSum(0), 0);
+	Expect.intEq(digitSum(9), 9);
+	Expect.intEq(digitSum(123), 6);
+	Expect.intEq(digitSum(9999), 36);
 
 	// ---- GCD ----
-	assert(gcd(12, 8) == 4);
-	assert(gcd(100, 75) == 25);
-	assert(gcd(17, 13) == 1);  // coprime
+	Expect.intEq(gcd(12, 8), 4);
+	Expect.intEq(gcd(100, 75), 25);
+	Expect.intEq(gcd(17, 13), 1);  // coprime
 
 	print("PASS: test_mutual_recursion");
 	return 0;

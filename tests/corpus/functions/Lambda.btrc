@@ -1,30 +1,30 @@
-#include <assert.h>
+import Library.Testing;
 
 int main() {
 	// Verbose lambda assigned to a variable
 	var doubler = int function(int x) { return x * 2; };
-	assert(doubler(5) == 10);
-	assert(doubler(0) == 0);
+	Expect.intEq(doubler(5), 10);
+	Expect.intEq(doubler(0), 0);
 
 	// Arrow lambda (expression body)
 	var tripler = (int x) => x * 3;
-	assert(tripler(4) == 12);
+	Expect.intEq(tripler(4), 12);
 
 	// Arrow lambda with block body
 	var absFn = (int x) => {
 		if (x < 0) { return -x; }
 		return x;
 	};
-	assert(absFn(-7) == 7);
-	assert(absFn(3) == 3);
+	Expect.intEq(absFn(-7), 7);
+	Expect.intEq(absFn(3), 3);
 
 	// Binary arrow lambda
 	var adder = (int a, int b) => a + b;
-	assert(adder(10, 20) == 30);
+	Expect.intEq(adder(10, 20), 30);
 
 	// Verbose binary lambda
 	var mul = int function(int a, int b) { return a * b; };
-	assert(mul(4, 5) == 20);
+	Expect.intEq(mul(4, 5), 20);
 
 	print("PASS: test_lambda");
 	return 0;
