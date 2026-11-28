@@ -232,6 +232,8 @@ class ConcurrencyLowerer:
         call = IRCall(
             callee="__btrc_thread_join", args=[self.consume_thread_handle(obj)], helper_ref="__btrc_thread_join"
         )
+        # The helper's C result, for placement to hold (G1).
+        self._lifetime.record_value_type(call, "void*")
         if return_type is None or return_type.base == "void":
             return call
         return self.unbox_thread_result(

@@ -1,10 +1,11 @@
 """btrcc reads the exception-lowering switch at its process entry, as the reference compiler does.
 
-Steps 6 and 9 of docs/design/error-return-exceptions.md. A unit lowered under
-BTRC_ERROR_RETURN=1 starts with the define. A program with no managed
-temporary and no throw is otherwise today's C; one with them has slots, pads
-and frame exits, and both compilers must emit the same C for it. `try` is
-refused under the switch until step 11.
+Steps 6, 9 and 10 of docs/design/error-return-exceptions.md. A unit lowered
+under BTRC_ERROR_RETURN=1 starts with the define. A program with no managed
+temporary and no throw is otherwise today's C; one with them has slots, pads,
+guards and frame exits, and both compilers must emit the same C for it, row by
+row of the placement table (gate P1). `try` is refused under the switch until
+step 11.
 """
 
 from __future__ import annotations
@@ -20,6 +21,10 @@ from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.application.results import CompilerOutput
 from tests.harness.c_output_parity import TEST_DIRECTORY, COutputParitySurvey
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.unit.python.test_error_return_lowering import (
+    PLACEMENT_ROWS,
+    placement_program,
+)
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="requires the POSIX self-host driver")
 
@@ -159,6 +164,18 @@ def test_both_compilers_emit_the_same_slots_and_pads(immutable_btrcc: Path, tmp_
     assert COutputParitySurvey.normalize(switched.stdout) == COutputParitySurvey.normalize(_reference_c(source))
 
 
+@pytest.mark.parametrize("row", sorted(PLACEMENT_ROWS))
+def test_both_compilers_place_the_same_guards(immutable_btrcc: Path, tmp_path: Path, row: str) -> None:
+    """Gate P1: one program per row of the placement table (section 2.6)."""
+    source = tmp_path / f"Placement{row.title()}.btrc"
+    source.write_text(placement_program(PLACEMENT_ROWS[row][0]), encoding="utf-8")
+    switched = _btrcc(immutable_btrcc, "1", str(source))
+
+    assert switched.returncode == 0, switched.stderr
+    assert "error_pending" in switched.stdout
+    assert COutputParitySurvey.normalize(switched.stdout) == COutputParitySurvey.normalize(_reference_c(source))
+
+
 def test_both_compilers_refuse_try_under_the_switch(immutable_btrcc: Path) -> None:
     reference = Compiler().compile(
         SOURCE.read_text(encoding="utf-8"),
@@ -195,7 +212,11 @@ def test_every_unit_of_a_split_program_starts_with_the_define(immutable_btrcc: P
     ],
 )
 def test_btrcc_refuses_what_the_switch_does_not_lower_yet(
-    immutable_btrcc: Path, tmp_path: Path, setting: str, arguments: tuple[str, ...], message: str
+    immutable_btrcc: Path,
+    tmp_path: Path,
+    setting: str,
+    arguments: tuple[str, ...],
+    message: str,
 ) -> None:
     paths = {"out", "out.c", "archive"}
     resolved = tuple(str(tmp_path / argument) if argument in paths else argument for argument in arguments)

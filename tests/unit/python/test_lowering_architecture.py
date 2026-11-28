@@ -56,6 +56,7 @@ EXPECTED_INTERNAL_IMPORTS = {
     "classes.py": {
         "calls.py",
         "collections.py",
+        "exceptions.py",
         "expressions.py",
         "generics.py",
         "ownership.py",
@@ -73,6 +74,7 @@ EXPECTED_INTERNAL_IMPORTS = {
     },
     "control_flow.py": {
         "calls.py",
+        "exceptions.py",
         "expressions.py",
         "ownership.py",
         "session.py",
@@ -111,7 +113,15 @@ EXPECTED_INTERNAL_IMPORTS = {
     },
     "generics.py": set(),
     "gpu.py": {"calls.py", "ownership.py", "session.py", "storage.py", "types.py"},
-    "iteration.py": {"calls.py", "expressions.py", "ownership.py", "session.py", "storage.py", "types.py"},
+    "iteration.py": {
+        "calls.py",
+        "exceptions.py",
+        "expressions.py",
+        "ownership.py",
+        "session.py",
+        "storage.py",
+        "types.py",
+    },
     "lowerer.py": {
         "calls.py",
         "classes.py",
@@ -219,6 +229,7 @@ EXPECTED_PRIMARY_RETAINED = {
         "CallLowerer",
         "CallableStorageBoundary",
         "CallableSignatureLowerer",
+        "ExceptionLowerer",
     },
     "CollectionLowerer": {
         "LoweringSession",
@@ -246,6 +257,7 @@ EXPECTED_PRIMARY_RETAINED = {
         "OwnershipLowerer",
         "ManagedLifetimeLowerer",
         "CleanupScopeState",
+        "ExceptionLowerer",
     },
     "DeclarationLowerer": {
         "LoweringSession",
@@ -313,6 +325,7 @@ EXPECTED_PRIMARY_RETAINED = {
         "ManagedValueSemantics",
         "ManagedLifetimeLowerer",
         "CleanupScopeState",
+        "ExceptionLowerer",
     },
     "IRLowerer": set(),
     "NativeBoundaryLowerer": {

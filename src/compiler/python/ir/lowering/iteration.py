@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from src.compiler.python.analyzer.program import AnalyzedProgram
 
     from .calls import CallableFlowSnapshot, CallableLoopFlow, CallableProvenance
+    from .exceptions import ExceptionLowerer
     from .expressions import PreparedProjectionStorage, StabilizedProjectionStorage
     from .ownership import (
         CleanupScopeState,
@@ -105,6 +106,7 @@ class IterationLowerer:
         values: ManagedValueSemantics,
         lifetime: ManagedLifetimeLowerer,
         cleanup_scope: CleanupScopeState,
+        exceptions: ExceptionLowerer,
     ) -> None:
         self._session = session
         self._analyzed = analyzed
@@ -115,6 +117,7 @@ class IterationLowerer:
         self._values = values
         self._lifetime = lifetime
         self._cleanup_scope = cleanup_scope
+        self._exceptions = exceptions
 
     def plan_fixed_array_for_in(
         self,
@@ -376,6 +379,7 @@ class IterationLowerer:
         if not plan.managed_scope_active:
             return loop
         scoped_statements = [*plan.prefix, loop]
+        self._exceptions.place(scoped_statements, 0, 0)
         sequence = IRStatementSequence(scoped_statements)
         falls_through = sequence.may_fall_through()
         managed = self._ownership.pop_managed_scope()
@@ -385,7 +389,9 @@ class IterationLowerer:
         if marker_active and marker_referenced:
             scoped_statements[:0] = self._cleanup_scope.entry(plan.cleanup_marker)
         if falls_through:
+            released = len(scoped_statements)
             scoped_statements.extend(self._lifetime.release_scope(managed))
+            self._exceptions.place(scoped_statements, released)
             if marker_active and marker_referenced:
                 scoped_statements.extend(self._cleanup_scope.exit(plan.cleanup_marker))
         if self._cleanup_scope.error_return:

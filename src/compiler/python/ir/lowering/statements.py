@@ -201,15 +201,19 @@ class StatementLowerer:
                 stmts.extend(self._iteration.emit_iteration_bindings(iteration_bindings, provenance))
             if body_prologue:
                 stmts.extend(body_prologue() if callable(body_prologue) else body_prologue)
+            self._exceptions.place(stmts, 0, 0)
             with self._control_flow.jump_frame(block, stmts, provenance, marker):
                 for statement in block.statements:
                     self._emit_line_marker(statement, stmts)
+                    first = len(stmts)
+                    first_slot = self._cleanup_scope.slot_count()
                     stmts.extend(
                         self.lower_item(
                             statement,
                             provenance,
                         )
                     )
+                    self._exceptions.place(stmts, first, first_slot)
             sequence = IRStatementSequence(stmts)
             falls_through = sequence.may_fall_through()
             managed = self._ownership.pop_managed_scope()
@@ -218,7 +222,9 @@ class StatementLowerer:
             if marker_active and marker_referenced:
                 stmts[:0] = self._cleanup_scope.entry(marker)
             if falls_through:
+                released = len(stmts)
                 stmts.extend(self._lifetime.release_scope(managed))
+                self._exceptions.place(stmts, released)
                 if marker_active and marker_referenced:
                     stmts.extend(self._cleanup_scope.exit(marker))
             if self._cleanup_scope.error_return:
@@ -257,6 +263,7 @@ class StatementLowerer:
         self._cleanup_scope.push()
         try:
             statements = self.lower_return(node, provenance)
+            self._exceptions.place(statements, 0, 0)
             statements.extend(self._exceptions.close_block_scope(statements, False))
         finally:
             self._cleanup_scope.pop()
@@ -885,12 +892,15 @@ class StatementLowerer:
                 ) as case:
                     for statement in source_case.body:
                         self._emit_line_marker(statement, case.statements)
+                        first = len(case.statements)
+                        first_slot = self._cleanup_scope.slot_count()
                         case.statements.extend(
                             self.lower_item(
                                 statement,
                                 provenance,
                             )
                         )
+                        self._exceptions.place(case.statements, first, first_slot)
         assert plan.result is not None
         return plan.result
 

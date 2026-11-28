@@ -85,6 +85,8 @@ from src.compiler.python.syntax.ast.generated import (
 from .types import CodegenError, CTypeLowerer
 
 if TYPE_CHECKING:
+    from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
+
     from .session import LoweringSession, TryJumpFrame
 
 ARC_HEADER_FIELD = "__arc"
@@ -911,16 +913,34 @@ class CleanupScopeState:
     (docs/design/error-return-exceptions.md, section 2.5).
     """
 
+    # The mark a placed call carries until its guard's label is named; the
+    # frame finish replaces it with that label (IRCall.unwind, section 2.3).
+    GUARDED = "__btrc_guarded"
+    RAISE = "__btrc_error_raise"
+
     def __init__(
         self,
         session: LoweringSession,
         *,
         cross_function_enabled: bool,
         error_return: bool = False,
+        runtime_catalog: RuntimeHelperCatalog | None = None,
     ) -> None:
         self._session = session
         self._cross_function_enabled = cross_function_enabled
         self.error_return = error_return
+        self._runtime_catalog = runtime_catalog
+        # The C type of a guarded call's value, recorded by the typed lowerer
+        # that made the call, for placement to hold it in a temporary when the
+        # value is used inside a larger expression (G1). By call identity.
+        self._value_types: dict[int, tuple[IRExpr, str]] = {}
+        # Calls to foreign functions whose value has no C type the lowerer
+        # knows, which placement leaves unguarded. By call identity. The value
+        # types are kept until the outermost function body that recorded them
+        # closes, the contained calls for the whole session.
+        self._contained: dict[int, IRExpr] = {}
+        # How many isolated lowerings (a lifted body, a generated function) are open.
+        self._isolation_depth = 0
         self._markers: list[str | None] = []
         self._active_markers: set[str] = set()
         self._control_depths: list[int] = []
@@ -940,9 +960,11 @@ class CleanupScopeState:
         self._control_depths = []
         self._unwind = []
         self._frame = UnwindFrame([])
+        self._isolation_depth += 1
         try:
             yield
         finally:
+            self._isolation_depth -= 1
             self._markers, self._active_markers, self._control_depths, self._unwind, self._frame = previous
 
     def push_control_context(self) -> None:
@@ -994,12 +1016,79 @@ class CleanupScopeState:
         the frame exit releases it."""
         self.frame_slots.setdefault(function, []).append(UnwindSlot(name, c_type, release_function=release_function))
 
-    def unwind_jump(self) -> IRGoto:
-        """The goto of a guard or raise at this point; its stage is named when the scope closes."""
+    def unwind_jump(self, stage: int | None = None) -> IRGoto:
+        """The goto of a guard or raise made after ``stage`` of the innermost
+        scope's slots were declared, by default all of them so far. Its stage
+        is named when the scope closes."""
         scope = self.unwind_scope
         jump = IRGoto(name="")
-        scope.jumps.setdefault(len(scope.slots), []).append(jump)
+        scope.jumps.setdefault(len(scope.slots) if stage is None else stage, []).append(jump)
         return jump
+
+    def slot_count(self) -> int:
+        """How many slots the innermost scope has declared so far."""
+        return len(self.unwind_scope.slots) if self.error_return else 0
+
+    def slot_names(self) -> list[str]:
+        return [slot.name for slot in self.unwind_scope.slots]
+
+    # -- guards, under error returns (section 2.6) -----------------------------
+
+    def guards(self, call: IRExpr) -> bool:
+        """Whether Stage 4 follows ``call`` with a guard: the callee table of section 4.3.
+
+        Not a catalog helper without ``"raise"``, a hosted function that is not
+        callback-capable, a realtime-safe external, or a call in a realtime
+        function. An indirect call is guarded unless it is typed realtime.
+        """
+        if not self.error_return or self._session.realtime_body or not isinstance(call, IRCall):
+            return False
+        if self._contained.get(id(call)) is call:
+            return False
+        callee = call.callee
+        if not isinstance(callee, str):
+            return call.realtime_provenance != "typed-realtime-function"
+        if callee == self.RAISE:
+            # A raise is followed by its own jump to the pad, not by a guard.
+            return False
+        catalog = self._runtime_catalog
+        if catalog is not None and catalog.intrinsic_target(callee):
+            return False
+        if catalog is not None and (
+            catalog.contains(callee) or (call.helper_ref and catalog.contains(call.helper_ref))
+        ):
+            return catalog.raises(callee) or catalog.raises(call.helper_ref)
+        if HOSTED_ABI.function(callee) is not None:
+            return HOSTED_ABI.callback_capable(callee)
+        return callee not in self._session.module.realtime_safe_externals
+
+    def runtime_helper(self, name: str) -> bool:
+        return self._runtime_catalog is not None and self._runtime_catalog.contains(name)
+
+    def unplaced(self, call: IRExpr) -> bool:
+        """A call Stage 4 guards that has no guard yet."""
+        return isinstance(call, IRCall) and not call.unwind and self.guards(call)
+
+    def guard(self, call: IRCall, stage: int | None = None) -> IRIf:
+        """Mark ``call`` placed and return the guard its statement is followed by."""
+        call.unwind = self.GUARDED
+        return IRIf(condition=self.pending(), then_block=IRBlock(stmts=[self.unwind_jump(stage)]))
+
+    def contain(self, call: IRExpr) -> None:
+        """Leave a call with no typed value unguarded: only a foreign function
+        has one, and an error a callback raises under it, with no frame waiting,
+        is reported where the callback returns to it (section 3.2)."""
+        if self.error_return:
+            self._contained[id(call)] = call
+
+    def record_value_type(self, value: IRExpr, c_type: str) -> None:
+        """Note the C type of a guarded call or a conditional, for a temporary placement may need (G1, G2)."""
+        if self.error_return and c_type and c_type != "void":
+            self._value_types[id(value)] = (value, c_type)
+
+    def value_type(self, value: IRExpr) -> str:
+        entry = self._value_types.get(id(value))
+        return entry[1] if entry is not None and entry[0] is value else ""
 
     def continue_unwind(self, scope: UnwindScope, jumps: list[IRGoto]) -> None:
         """Hand the jumps that leave ``scope`` to the stage it continues at.
@@ -1039,6 +1128,10 @@ class CleanupScopeState:
             self.name_frame_exit()
             self.closed_frames.append(frame)
         self._frame = UnwindFrame([])
+        if not self._isolation_depth:
+            # Every value a body recorded was placed when its statement was.
+            # The contained calls stay: the frame finish verifies against them.
+            self._value_types.clear()
 
     def mark_cleanup_registration(self) -> None:
         if not self._markers:
@@ -1610,6 +1703,10 @@ class ManagedLifetimeLowerer:
             self._cleanup_scope.declare_slot(declaration, emitted_name=self._values.runtime_name(type_expr))
             return []
         return [self.register_cleanup_slot(declaration, type_expr)]
+
+    def record_value_type(self, value: IRExpr, c_type: str) -> None:
+        """Note a generated call's C value type for guard placement (G1)."""
+        self._cleanup_scope.record_value_type(value, c_type)
 
     def declare_direct_slot(self, declaration: IRVarDecl, release_function: str) -> None:
         """Under error returns: a slot whose pad passes its value to ``release_function``."""

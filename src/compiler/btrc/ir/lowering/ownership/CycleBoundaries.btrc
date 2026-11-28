@@ -363,6 +363,9 @@ class CycleBoundaryLowerer {
 		visitor.returnType = "void";
 		visitor.isStatic = true;
 		visitor.archiveExport = true;
+		/* Its traversal callback is the runtime's own visitor, which cannot
+		 * raise: never guarded (D12). */
+		if (self.lifetime.errorReturn) { visitor.role = "visit"; }
 		visitor.params.push(IRParam("void*", "object"));
 		visitor.params.push(IRParam("__btrc_field_visit_fn", "fn"));
 		visitor.params.push(IRParam("void*", "context"));

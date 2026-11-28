@@ -117,6 +117,7 @@ class IRLowerer:
             session,
             cross_function_enabled=program_has_exceptions,
             error_return=error_return,
+            runtime_catalog=catalog,
         )
         lifetime = ManagedLifetimeLowerer(
             context=session,
@@ -230,15 +231,6 @@ class IRLowerer:
             program_has_exceptions=program_has_exceptions,
             source_visible_helpers=catalog.source_visible_names,
         )
-        control_flow = ControlFlowLowerer(
-            session,
-            analyzed,
-            types,
-            expressions,
-            ownership,
-            lifetime,
-            cleanup_scope,
-        )
         exceptions = ExceptionLowerer(
             session,
             analyzed,
@@ -247,6 +239,16 @@ class IRLowerer:
             ownership,
             cleanup_scope,
             lifetime,
+        )
+        control_flow = ControlFlowLowerer(
+            session,
+            analyzed,
+            types,
+            expressions,
+            ownership,
+            lifetime,
+            cleanup_scope,
+            exceptions,
         )
         iteration = IterationLowerer(
             session,
@@ -258,6 +260,7 @@ class IRLowerer:
             values,
             lifetime,
             cleanup_scope,
+            exceptions,
         )
         statements = StatementLowerer(
             session,
@@ -322,6 +325,7 @@ class IRLowerer:
             cycles,
             calls,
             callable_boundaries,
+            exceptions,
         )
         declarations = DeclarationLowerer(session, analyzed, types, signatures, expressions)
         specializer = GenericSpecializer(analyzed, identity)

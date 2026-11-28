@@ -29,6 +29,7 @@ from src.compiler.python.ir.nodes import (
     IRParam,
     IRReturn,
     IRSizeof,
+    IRStmt,
     IRStructDef,
     IRStructField,
     IRVar,
@@ -57,6 +58,7 @@ from .types import CTypeLowerer
 if TYPE_CHECKING:
     from .calls import CallableStorageBoundary, CallLowerer
     from .collections import CollectionLowerer
+    from .exceptions import ExceptionLowerer
     from .expressions import ExpressionLowerer
     from .generics import SpecializedDeclarationView
     from .ownership import (
@@ -88,6 +90,7 @@ class ClassLowerer:
         cycles: CycleMetadata,
         calls: CallLowerer,
         callable_boundaries: CallableStorageBoundary,
+        exceptions: ExceptionLowerer,
     ) -> None:
         self._session = session
         self._analyzed = analyzed
@@ -103,6 +106,7 @@ class ClassLowerer:
         self._cycles = cycles
         self._calls = calls
         self._callable_boundaries = callable_boundaries
+        self._exceptions = exceptions
         self._pack_alignments: dict[int, int | None] = {}
 
     def lower_declaration(self, declaration):
@@ -172,7 +176,6 @@ class ClassLowerer:
                 callee=IRFieldAccess(obj=IRVar(name="__btrc_methods"), field=method.name, arrow=True),
                 args=[IRVar(name="self"), *[IRVar(name=param.name) for param in parameters]],
             )
-            terminal = IRExprStmt(expr=call) if str(result) == "void" else IRReturn(value=call)
             # Interface dispatch is part of a library's linkable surface, like
             # the class methods it reaches: the stdlib archive exports it rather
             # than shipping an unused static definition.
@@ -181,7 +184,7 @@ class ClassLowerer:
                     name=function_name,
                     return_type=result,
                     params=dispatch_parameters,
-                    body=IRBlock(stmts=[table, terminal]),
+                    body=IRBlock(stmts=self._exceptions.forward(call, str(result), (table,))),
                     is_static=True,
                     archive_export=True,
                 )
@@ -215,13 +218,12 @@ class ClassLowerer:
                         *[IRVar(name=param.name) for param in parameters],
                     ],
                 )
-                terminal = IRExprStmt(expr=call) if str(result) == "void" else IRReturn(value=call)
                 self._session.module.function_defs.append(
                     IRFunctionDef(
                         name=thunk_name,
                         return_type=result,
                         params=thunk_parameters,
-                        body=IRBlock(stmts=[terminal]),
+                        body=IRBlock(stmts=self._exceptions.forward(call, str(result))),
                         is_static=True,
                     )
                 )
@@ -263,6 +265,67 @@ class ClassLowerer:
             init_provenance.lower_source_param(param) for param in (constructor.params if constructor else [])
         ]
         init_params = [IRParam(c_type=CType(text=f"{name}*"), name="self"), *init_constructor_params]
+        with self._exceptions.generated_frame():
+            init_stmts = self._constructor_initialization(decl, cls_info, name, constructor, init_provenance)
+            self._exceptions.close_generated(init_stmts)
+        self._session.module.function_defs.append(
+            IRFunctionDef(
+                name=f"{name}_init",
+                return_type=CType(text="void"),
+                params=init_params,
+                body=IRBlock(stmts=init_stmts),
+                is_static=self._specialized_linkage(),
+            )
+        )
+        new_provenance = CallableProvenance(
+            self._analyzed, self._session, self._types, self._signatures, self._expressions
+        )
+        new_constructor_params = [
+            new_provenance.lower_source_param(param) for param in (constructor.params if constructor else [])
+        ]
+        self_declaration = IRVarDecl(
+            c_type=CType(text=f"{name}*"),
+            name="self",
+            init=IRCast(
+                target_type=CType(text=f"{name}*"),
+                expr=IRCall(
+                    callee="__btrc_safe_calloc",
+                    args=[IRLiteral(text="1"), IRSizeof(operand=CType(text=name))],
+                    helper_ref="__btrc_safe_calloc",
+                ),
+            ),
+        )
+        self._session.require_helper("__btrc_safe_calloc")
+        with self._exceptions.generated_frame() as frame:
+            if frame is not None:
+                # A partially constructed object is a slot its pad abandons (section 2.5).
+                self._lifetime.declare_direct_slot(self_declaration, "__btrc_arc_abandon")
+            cleanup_before, cleanup_after = self._expressions.constructor_cleanup_guard(self_declaration)
+            new_stmts = [
+                self_declaration,
+                *cleanup_before,
+                IRExprStmt(
+                    expr=IRCall(
+                        callee=f"{name}_init",
+                        args=[IRVar(name="self"), *(IRVar(name=param.name) for param in new_constructor_params)],
+                    )
+                ),
+                *cleanup_after,
+                IRReturn(value=IRVar(name="self")),
+            ]
+            self._exceptions.close_generated(new_stmts)
+        self._session.module.function_defs.append(
+            IRFunctionDef(
+                name=f"{name}_new",
+                return_type=CType(text=f"{name}*"),
+                params=new_constructor_params,
+                body=IRBlock(stmts=new_stmts),
+                is_static=self._specialized_linkage(),
+            )
+        )
+
+    def _constructor_initialization(self, decl, cls_info, name, constructor, init_provenance) -> list[IRStmt]:
+        """``Class_init``'s body: the ARC header, the field initializers, then the constructor's own body."""
         init_stmts = self._ownership.arc_header_initialization(name)
         # Inherited defaults first, root class outward, then this class's own,
         # and only then the constructor body.
@@ -273,6 +336,41 @@ class ClassLowerer:
             for member in [*inherited, *decl.members]
             if isinstance(member, FieldDecl) and member.access != "class" and member.initializer
         ]
+        if initialized_fields and self._parameters_shadow_field_initializers(constructor, initialized_fields):
+            # A field initializer reads class scope, but in ``_init`` a
+            # same-named constructor parameter would shadow the name it means.
+            # Run the initializers in a function that has no such parameter.
+            helper = f"__btrc_{name}_field_initializers"
+            with self._exceptions.generated_frame():
+                field_stmts = self._field_initializers(initialized_fields, init_provenance)
+                self._exceptions.close_generated(field_stmts)
+            self._session.module.function_defs.append(
+                IRFunctionDef(
+                    name=helper,
+                    return_type=CType(text="void"),
+                    params=[IRParam(c_type=CType(text=f"{name}*"), name="self")],
+                    body=IRBlock(stmts=field_stmts),
+                    is_static=self._specialized_linkage(),
+                )
+            )
+            init_stmts.append(IRExprStmt(expr=IRCall(callee=helper, args=[IRVar(name="self")])))
+        else:
+            init_stmts.extend(self._field_initializers(initialized_fields, init_provenance))
+        if constructor and constructor.body:
+            self._session.function_declarations = []
+            self._session.current_return_c_type = "void"
+            init_stmts.extend(
+                self._statements.lower_block(
+                    constructor.body,
+                    init_provenance,
+                    local_bindings=["self", *(parameter.name for parameter in constructor.params)],
+                    callable_bindings=constructor.params,
+                ).stmts
+            )
+        return init_stmts
+
+    def _field_initializers(self, initialized_fields, init_provenance) -> list[IRStmt]:
+        """The statements that store each field initializer's value in ``self``."""
         field_stmts = []
         for member in initialized_fields:
             self._callable_boundaries.reject_persistent_escape(
@@ -313,84 +411,7 @@ class ClassLowerer:
                     else self._lifetime.retain_edge_value(target, member.type, IRVar(name="self"))
                 )
                 field_stmts.append(IRExprStmt(expr=edge_effect))
-        if field_stmts and self._parameters_shadow_field_initializers(constructor, initialized_fields):
-            # A field initializer reads class scope, but in ``_init`` a
-            # same-named constructor parameter would shadow the name it means.
-            # Run the initializers in a function that has no such parameter.
-            helper = f"__btrc_{name}_field_initializers"
-            self._session.module.function_defs.append(
-                IRFunctionDef(
-                    name=helper,
-                    return_type=CType(text="void"),
-                    params=[IRParam(c_type=CType(text=f"{name}*"), name="self")],
-                    body=IRBlock(stmts=field_stmts),
-                    is_static=self._specialized_linkage(),
-                )
-            )
-            init_stmts.append(IRExprStmt(expr=IRCall(callee=helper, args=[IRVar(name="self")])))
-        else:
-            init_stmts.extend(field_stmts)
-        if constructor and constructor.body:
-            self._session.function_declarations = []
-            self._session.current_return_c_type = "void"
-            init_stmts.extend(
-                self._statements.lower_block(
-                    constructor.body,
-                    init_provenance,
-                    local_bindings=["self", *(parameter.name for parameter in constructor.params)],
-                    callable_bindings=constructor.params,
-                ).stmts
-            )
-        self._session.module.function_defs.append(
-            IRFunctionDef(
-                name=f"{name}_init",
-                return_type=CType(text="void"),
-                params=init_params,
-                body=IRBlock(stmts=init_stmts),
-                is_static=self._specialized_linkage(),
-            )
-        )
-        new_provenance = CallableProvenance(
-            self._analyzed, self._session, self._types, self._signatures, self._expressions
-        )
-        new_constructor_params = [
-            new_provenance.lower_source_param(param) for param in (constructor.params if constructor else [])
-        ]
-        self_declaration = IRVarDecl(
-            c_type=CType(text=f"{name}*"),
-            name="self",
-            init=IRCast(
-                target_type=CType(text=f"{name}*"),
-                expr=IRCall(
-                    callee="__btrc_safe_calloc",
-                    args=[IRLiteral(text="1"), IRSizeof(operand=CType(text=name))],
-                    helper_ref="__btrc_safe_calloc",
-                ),
-            ),
-        )
-        self._session.require_helper("__btrc_safe_calloc")
-        cleanup_before, cleanup_after = self._expressions.constructor_cleanup_guard(self_declaration)
-        new_stmts = [
-            self_declaration,
-            *cleanup_before,
-            IRExprStmt(
-                expr=IRCall(
-                    callee=f"{name}_init",
-                    args=[IRVar(name="self"), *(IRVar(name=param.name) for param in new_constructor_params)],
-                )
-            ),
-            *cleanup_after,
-            IRReturn(value=IRVar(name="self")),
-        ]
-        self._session.module.function_defs.append(
-            IRFunctionDef(
-                name=f"{name}_new",
-                return_type=CType(text=f"{name}*"),
-                params=new_constructor_params,
-                body=IRBlock(stmts=new_stmts),
-                is_static=self._specialized_linkage(),
-            )
-        )
+        return field_stmts
 
     def _parameters_shadow_field_initializers(self, constructor, initialized) -> bool:
         """Whether a constructor parameter shares a name an initializer spells."""
@@ -431,7 +452,9 @@ class ClassLowerer:
         )
         if is_empty and field_type and self._types.is_generic_class_type(field_type):
             mangled = self._type_identity.specialization_symbol(field_type.base, field_type.generic_args)
-            return IRCall(callee=f"{mangled}_new", args=[])
+            empty = IRCall(callee=f"{mangled}_new", args=[])
+            self._lifetime.record_value_type(empty, f"{mangled}*")
+            return empty
         return self._expressions.lower_expr(
             initializer,
             provenance,
@@ -725,9 +748,11 @@ class ClassLowerer:
             previous_return_type = self._session.current_return_type
             previous_return_c_type = self._session.current_return_c_type
             previous_return_owned = self._session.current_return_owned
+            previous_realtime = self._session.realtime_body
             self._session.current_return_c_type = ret_type
             self._session.current_return_type = method.return_type
             self._session.current_return_owned = True
+            self._session.realtime_body = method.is_realtime
             try:
                 edge_owner = "self" if collection_instance_method else None
                 with (
@@ -744,6 +769,7 @@ class ClassLowerer:
                     )
                     batched_release = release_batch.deferred
             finally:
+                self._session.realtime_body = previous_realtime
                 self._session.current_return_type = previous_return_type
                 self._session.current_return_c_type = previous_return_c_type
                 self._session.current_return_owned = previous_return_owned
@@ -791,10 +817,7 @@ class ClassLowerer:
                     call_args.append(IRVar(name=provenance.source_binding_c_name(p.name)))
                 ret_type = self._types.render(method.return_type) if method.return_type else "void"
                 call = IRCall(callee=f"{parent_name}_{mname}", args=call_args)
-                if ret_type == "void":
-                    body = IRBlock(stmts=[IRExprStmt(expr=call)])
-                else:
-                    body = IRBlock(stmts=[IRReturn(value=call)])
+                body = IRBlock(stmts=self._exceptions.forward(call, ret_type))
                 self._session.module.function_defs.append(
                     IRFunctionDef(
                         name=f"{decl.name}_{mname}",
@@ -906,7 +929,9 @@ class ClassLowerer:
                         return_type=prop_type,
                         params=[IRParam(c_type=CType(text=f"{declaration.name}*"), name="self")],
                         body=IRBlock(
-                            stmts=[IRReturn(value=IRCall(callee=f"{parent_name}_get_{name}", args=[cast_self]))]
+                            stmts=self._exceptions.forward(
+                                IRCall(callee=f"{parent_name}_get_{name}", args=[cast_self]), str(prop_type)
+                            )
                         ),
                         is_static=self._specialized_linkage(),
                     )
@@ -925,13 +950,10 @@ class ClassLowerer:
                             provenance.lower_named_source_type_param(prop.type, prop_type, "value"),
                         ],
                         body=IRBlock(
-                            stmts=[
-                                IRExprStmt(
-                                    expr=IRCall(
-                                        callee=f"{parent_name}_set_{name}", args=[cast_self, IRVar(name=value_name)]
-                                    )
-                                )
-                            ]
+                            stmts=self._exceptions.forward(
+                                IRCall(callee=f"{parent_name}_set_{name}", args=[cast_self, IRVar(name=value_name)]),
+                                "void",
+                            )
                         ),
                         is_static=self._specialized_linkage(),
                     )
@@ -1188,6 +1210,9 @@ class ClassLowerer:
                 body=IRBlock(stmts=body),
                 is_static=True,
                 archive_export=True,
+                # Its traversal callback is the runtime's own visitor, which
+                # cannot raise: never guarded (D12).
+                role="visit" if self._session.module.error_return else "",
             )
         )
 

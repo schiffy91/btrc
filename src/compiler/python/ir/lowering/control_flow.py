@@ -32,6 +32,7 @@ if TYPE_CHECKING:
         CallableProvenance,
         SwitchCallableCapture,
     )
+    from .exceptions import ExceptionLowerer
     from .expressions import ExpressionLowerer
     from .ownership import CleanupScopeState, ManagedLifetimeLowerer, OwnershipLowerer
     from .session import LoweringSession
@@ -102,6 +103,7 @@ class ControlFlowLowerer:
         ownership: OwnershipLowerer,
         lifetime: ManagedLifetimeLowerer,
         cleanup_scope: CleanupScopeState,
+        exceptions: ExceptionLowerer,
     ) -> None:
         self._session = session
         self._analyzed = analyzed
@@ -110,6 +112,7 @@ class ControlFlowLowerer:
         self._ownership = ownership
         self._lifetime = lifetime
         self._cleanup_scope = cleanup_scope
+        self._exceptions = exceptions
         self._jump_frames: list[JumpLoweringFrame] = []
 
     @contextmanager
@@ -388,7 +391,9 @@ class ControlFlowLowerer:
                 if marker_active and marker_referenced:
                     case.statements[:0] = self._cleanup_scope.entry(marker)
                 if falls_through:
+                    released = len(case.statements)
                     case.statements.extend(self._lifetime.release_scope(managed))
+                    self._exceptions.place(case.statements, released)
                     if marker_active and marker_referenced:
                         case.statements.extend(self._cleanup_scope.exit(marker))
                 if self._cleanup_scope.error_return:

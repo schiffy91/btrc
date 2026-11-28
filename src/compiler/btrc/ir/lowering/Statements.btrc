@@ -171,13 +171,17 @@ class StatementLowerer implements ITryBodyLowering {
 				pi = pi + 1;
 			}
 		}
+		self.exceptions.place(stmts, 0, 0);
 		if (block != null) {
 			bool jumpRoot = self.analyzed.jumpBodyKeys.length > 0 && self.analyzed.jumpBodyKeys.has(AstIdentity.key(block));
 			JumpLoweringFrame? frame = self.controlFlow.beginJumpFrame(block, jumpRoot, stmts, cleanupMarker, self.context.tryCatchDepth, self.managedLifetime, callableFlow);
 			int i = 0;
 			while (i < block.statements().length) {
 				Node s = block.statements().get(i);
+				int first = stmts.length;
+				int firstSlot = self.managedLifetime.slotCount();
 				self.lowerItemInto(s, scopedVarTypes, stmts, callableFlow);
+				self.exceptions.place(stmts, first, firstSlot);
 				i = i + 1;
 			}
 			self.controlFlow.finishJumpFrame(frame, self.managedLifetime);
@@ -196,7 +200,9 @@ class StatementLowerer implements ITryBodyLowering {
 			stmts.insert(0, IRNode.variableDeclaration("int", cleanupMarker, IRNode.call("__btrc_cleanup_mark", markArgs)));
 		}
 		if (fallsThrough) {
+			int released = stmts.length;
 			self.emitScopeRelease(managed, stmts);
+			self.exceptions.place(stmts, released, -1);
 			self.emitCleanupScopeExit(cleanupMarker, stmts);
 		}
 		if (self.managedLifetime.errorReturn) { self.closeBlockScope(stmts, fallsThrough); }
@@ -219,9 +225,17 @@ class StatementLowerer implements ITryBodyLowering {
 		self.managedLifetime.pushCleanupScope();
 		Vector<IRNode> statements = [];
 		self.lowerReturn(returnStatement, varTypes, statements, callableFlow);
+		self.exceptions.place(statements, 0, 0);
 		self.closeBlockScope(statements, false);
 		self.managedLifetime.popCleanupScope();
 		for statement in statements { out.push(statement); }
+	}
+
+	/* Guard a generated body's calls and close its scope's pad (section 2.5). */
+	public void closeGeneratedScope(Vector<IRNode> statements) {
+		if (!self.managedLifetime.errorReturn) { return; }
+		self.exceptions.place(statements, 0, 0);
+		self.unwindPad(IRStatementSequence(statements).mayFallThrough(), statements);
 	}
 
 	/* The pad that closes one lowered block's scope (section 2.5). A
@@ -1378,7 +1392,10 @@ class StatementLowerer implements ITryBodyLowering {
 			JumpLoweringFrame? frame = self.controlFlow.beginJumpFrame(c, false, body, cleanupMarker, self.context.tryCatchDepth, self.managedLifetime, callableFlow);
 			int j = 0;
 			while (j < c.bodyNodeList().length) {
+				int first = body.length;
+				int firstSlot = self.managedLifetime.slotCount();
 				self.lowerItemInto(c.bodyNodeList().get(j), caseTypes, body, callableFlow);
+				self.exceptions.place(body, first, firstSlot);
 				j = j + 1;
 			}
 			self.controlFlow.finishJumpFrame(frame, self.managedLifetime);
@@ -1392,7 +1409,9 @@ class StatementLowerer implements ITryBodyLowering {
 				body.insert(0, IRNode.variableDeclaration("int", cleanupMarker, IRNode.call("__btrc_cleanup_mark", markArgs)));
 			}
 			if (fallsThrough) {
+				int released = body.length;
 				self.emitScopeRelease(managed, body);
+				self.exceptions.place(body, released, -1);
 				self.emitCleanupScopeExit(cleanupMarker, body);
 			}
 			if (self.managedLifetime.errorReturn) { self.unwindPad(fallsThrough, body); }
@@ -1529,6 +1548,7 @@ class StatementLowerer implements ITryBodyLowering {
 		if (declarationScope) {
 			Vector<IRNode> scopedStatements = prefix;
 			scopedStatements.push(lowered);
+			self.exceptions.place(scopedStatements, 0, 0);
 			IRStatementSequence sequence = IRStatementSequence(scopedStatements);
 			bool fallsThrough = sequence.mayFallThrough();
 			Vector<Managed> managed = self.managedLifetime.popManagedScope();
@@ -1539,7 +1559,9 @@ class StatementLowerer implements ITryBodyLowering {
 				scopedStatements.insert(0, IRNode.variableDeclaration("int", cleanupMarker, IRNode.call("__btrc_cleanup_mark", markArgs)));
 			}
 			if (fallsThrough) {
+				int released = scopedStatements.length;
 				self.emitScopeRelease(managed, scopedStatements);
+				self.exceptions.place(scopedStatements, released, -1);
 				self.emitCleanupScopeExit(cleanupMarker, scopedStatements);
 			}
 			if (self.managedLifetime.errorReturn) { self.unwindPad(fallsThrough, scopedStatements); }
