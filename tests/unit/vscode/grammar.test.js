@@ -154,3 +154,63 @@ test('import inside a string literal does not trigger the import rule', async ()
     assert(inString.length > 0);
     assert(tokens.every((token) => !token.scopes.includes('keyword.control.import.btrc')));
 });
+
+function scopesOf(grammar, line, text, occurrence = 1) {
+    let seen = 0;
+    const token = grammar.tokenizeLine(line).tokens.find((candidate) => {
+        if (line.slice(candidate.startIndex, candidate.endIndex) !== text) { return false; }
+        seen += 1;
+        return seen === occurrence;
+    });
+    assert(token, `no token ${JSON.stringify(text)} in ${JSON.stringify(line)}`);
+    return token.scopes;
+}
+
+test('the grammar is generated, never hand-edited', () => {
+    const grammar = JSON.parse(fs.readFileSync(path.join(extensionSource, 'config', 'grammar.json'), 'utf8'));
+    assert.match(grammar.comment, /Generated from src\/language\/grammar\.ebnf/);
+});
+
+test('doc comments are documentation and four slashes are a plain comment', async () => {
+    const grammar = await loadGrammar();
+    assert(scopesOf(grammar, '/// Adds two numbers.', '/// Adds two numbers.')
+        .includes('comment.line.documentation.btrc'));
+    assert(scopesOf(grammar, '//! The module.', '//! The module.')
+        .includes('comment.line.documentation.module.btrc'));
+    assert(scopesOf(grammar, '//// banner', '//// banner')
+        .includes('comment.line.double-slash.btrc'));
+});
+
+test('keywords take the scope of the productions that use them', async () => {
+    const grammar = await loadGrammar();
+    const line = 'public keep int total(string name) { if (self == null) { return sizeof(int); } }';
+    assert(scopesOf(grammar, line, 'public').includes('storage.modifier.btrc'));
+    assert(scopesOf(grammar, line, 'keep').includes('storage.modifier.btrc'));
+    assert(scopesOf(grammar, line, 'int').includes('storage.type.builtin.btrc'));
+    assert(scopesOf(grammar, line, 'string').includes('storage.type.builtin.btrc'));
+    assert(scopesOf(grammar, line, 'total').includes('entity.name.function.definition.btrc'));
+    assert(scopesOf(grammar, line, 'if').includes('keyword.control.btrc'));
+    assert(scopesOf(grammar, line, 'self').includes('constant.language.btrc'));
+    assert(scopesOf(grammar, line, 'null').includes('constant.language.btrc'));
+    assert(scopesOf(grammar, line, 'sizeof').includes('keyword.operator.expression.btrc'));
+});
+
+test('property accessors are words only where the syntax puts them', async () => {
+    const grammar = await loadGrammar();
+    const property = 'public int value { get; set { self.raw = value; } }';
+    assert(scopesOf(grammar, property, 'get').includes('keyword.other.contextual.btrc'));
+    assert(scopesOf(grammar, property, 'set').includes('keyword.other.contextual.btrc'));
+    const call = 'int v = map.get(key);';
+    assert(scopesOf(grammar, call, 'get').includes('entity.name.function.member.btrc'));
+});
+
+test('annotations, numbers and operators come from the grammar', async () => {
+    const grammar = await loadGrammar();
+    const line = '@realtime int f() { return 0x1Fu + .5f >= x ?? y; }';
+    assert(scopesOf(grammar, line, '@realtime').includes('storage.modifier.annotation.btrc'));
+    assert(scopesOf(grammar, line, '0x1Fu').includes('constant.numeric.integer.btrc'));
+    assert(scopesOf(grammar, line, '.5f').includes('constant.numeric.float.btrc'));
+    assert(scopesOf(grammar, line, '>=').includes('keyword.operator.comparison.btrc'));
+    assert(scopesOf(grammar, line, '??').includes('keyword.operator.null-coalescing.btrc'));
+    assert(scopesOf(grammar, line, '{').includes('punctuation.section.brace.begin.btrc'));
+});

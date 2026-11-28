@@ -1,169 +1,229 @@
 {
+  "comment": "Generated from src/language/grammar.ebnf by src/compiler/codegen/textmate.py. Do not edit: change the grammar or the generator, then run `python3 -m src.compiler.codegen.main generate`.",
   "name": "btrc",
   "scopeName": "source.btrc",
-  "fileTypes": ["btrc"],
+  "fileTypes": [
+    "btrc"
+  ],
   "patterns": [
-    { "include": "#import-statement" },
-    { "include": "#comments" },
-    { "include": "#preprocessor" },
-    { "include": "#annotations" },
-    { "include": "#class-declaration" },
-    { "include": "#struct-declaration" },
-    { "include": "#enum-declaration" },
-    { "include": "#static-method-declaration" },
-    { "include": "#function-definition" },
-    { "include": "#fstrings" },
-    { "include": "#strings" },
-    { "include": "#characters" },
-    { "include": "#numbers" },
-    { "include": "#keywords" },
-    { "include": "#generic-type" },
-    { "include": "#types" },
-    { "include": "#c-cast" },
-    { "include": "#constants" },
-    { "include": "#dunder-method" },
-    { "include": "#builtin-functions" },
-    { "include": "#operators" },
-    { "include": "#function-call" },
-    { "include": "#member-access" },
-    { "include": "#user-type" },
-    { "include": "#variables" },
-    { "include": "#punctuation" }
+    {
+      "include": "#import-statement"
+    },
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#preprocessor"
+    },
+    {
+      "include": "#annotations"
+    },
+    {
+      "include": "#declaration-names"
+    },
+    {
+      "include": "#function-definition"
+    },
+    {
+      "include": "#fstrings"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#characters"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#contextual-words"
+    },
+    {
+      "include": "#dunder-method"
+    },
+    {
+      "include": "#builtin-functions"
+    },
+    {
+      "include": "#member-access"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#function-call"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#user-type"
+    },
+    {
+      "include": "#variables"
+    }
   ],
   "repository": {
     "import-statement": {
-      "comment": "Whole-line import statement. Consumes the entire line so glob paths (./dir/*, ./dir/**) never reach the block-comment rule",
+      "comment": "A whole-line import, so glob paths (./dir/*, ./dir/**) never open a block comment",
       "name": "meta.import.btrc",
       "match": "^\\s*(import)\\b(.*)$",
       "captures": {
-        "1": { "name": "keyword.control.import.btrc" },
+        "1": {
+          "name": "keyword.control.import.btrc"
+        },
         "2": {
           "patterns": [
-            { "match": "\"[^\"]*\"", "name": "string.quoted.double.import.btrc" },
-            { "match": "\\{", "name": "punctuation.definition.import-group.begin.btrc" },
-            { "match": "\\}", "name": "punctuation.definition.import-group.end.btrc" },
-            { "match": ",", "name": "punctuation.separator.comma.btrc" },
-            { "match": ";", "name": "punctuation.terminator.statement.btrc" },
-            { "match": "\\*{1,2}", "name": "keyword.operator.wildcard.import.btrc" },
-            { "match": "[^\\s;{},*\"]+", "name": "string.unquoted.import.btrc" }
+            {
+              "match": "\"[^\"]*\"",
+              "name": "string.quoted.double.import.btrc"
+            },
+            {
+              "match": "\\{",
+              "name": "punctuation.definition.import-group.begin.btrc"
+            },
+            {
+              "match": "\\}",
+              "name": "punctuation.definition.import-group.end.btrc"
+            },
+            {
+              "match": ",",
+              "name": "punctuation.separator.comma.btrc"
+            },
+            {
+              "match": ";",
+              "name": "punctuation.terminator.statement.btrc"
+            },
+            {
+              "match": "\\*{1,2}",
+              "name": "keyword.operator.wildcard.import.btrc"
+            },
+            {
+              "match": "[^\\s;{},*\"]+",
+              "name": "string.unquoted.import.btrc"
+            }
           ]
         }
       }
     },
-
     "comments": {
       "patterns": [
         {
-          "name": "comment.line.double-slash.btrc",
-          "match": "//.*$"
+          "comment": "/// documents the declaration that follows (grammar @doc_comments)",
+          "match": "(?:\\/\\/\\/([^\\/\\n][^\\n]*)?)$",
+          "name": "comment.line.documentation.btrc"
+        },
+        {
+          "comment": "//! documents the enclosing file (grammar @doc_comments)",
+          "match": "(?:\\/\\/![^\\n]*)$",
+          "name": "comment.line.documentation.module.btrc"
+        },
+        {
+          "match": "//.*$",
+          "name": "comment.line.double-slash.btrc"
         },
         {
           "name": "comment.block.btrc",
           "begin": "/\\*",
           "end": "\\*/",
-          "beginCaptures": { "0": { "name": "punctuation.definition.comment.begin.btrc" } },
-          "endCaptures": { "0": { "name": "punctuation.definition.comment.end.btrc" } }
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.begin.btrc"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.end.btrc"
+            }
+          }
         }
       ]
     },
-
     "preprocessor": {
       "patterns": [
         {
           "name": "meta.preprocessor.include.btrc",
-          "match": "^\\s*(#include)\\s+(\"[^\"]+\"|<[^>]+>)",
+          "match": "^\\s*(#\\s*include)\\s+(\"[^\"]*\"|<[^>]*>)",
           "captures": {
-            "1": { "name": "keyword.control.directive.include.btrc" },
-            "2": { "name": "string.quoted.other.include.btrc" }
+            "1": {
+              "name": "keyword.control.directive.include.btrc"
+            },
+            "2": {
+              "name": "string.quoted.other.include.btrc"
+            }
           }
         },
         {
           "name": "meta.preprocessor.btrc",
-          "match": "^\\s*(#\\s*(?:define|undef|ifdef|ifndef|if|elif|else|endif|pragma|error|warning))\\b(.*)$",
+          "match": "^\\s*(#\\s*[A-Za-z_]+)\\b(.*)$",
           "captures": {
-            "1": { "name": "keyword.control.directive.btrc" },
-            "2": { "name": "meta.preprocessor.body.btrc" }
+            "1": {
+              "name": "keyword.control.directive.btrc"
+            },
+            "2": {
+              "name": "meta.preprocessor.body.btrc"
+            }
           }
         }
       ]
     },
-
     "annotations": {
-      "match": "(@\\w+)\\b",
-      "captures": {
-        "1": { "name": "storage.modifier.annotation.btrc" }
-      }
+      "patterns": [
+        {
+          "match": "@(?:realtime|gpu)\\b",
+          "name": "storage.modifier.annotation.btrc"
+        }
+      ]
     },
-
-    "class-declaration": {
-      "match": "\\b(class)\\s+([A-Z_]\\w*)(?:\\s*(<)([^>]*)(>))?(?:\\s+(extends)\\s+([A-Z_]\\w*))?",
+    "declaration-names": {
+      "comment": "The name a declaration keyword introduces: class Name, struct Name",
+      "match": "\\b(interface|struct|class|union|enum)\\s+(?!(?:implements|interface|abstract|continue|function|override|parallel|register|unsigned|volatile|default|extends|finally|private|release|typedef|delete|double|extern|import|public|return|signed|sizeof|static|string|struct|switch|break|catch|class|const|false|float|short|spawn|super|throw|union|while|auto|bool|case|char|else|enum|goto|keep|long|null|self|true|void|for|int|new|try|var|do|if|in)\\b)([A-Za-z_][A-Za-z0-9_]*)",
       "captures": {
-        "1": { "name": "storage.type.class.btrc" },
-        "2": { "name": "entity.name.type.class.btrc" },
-        "3": { "name": "punctuation.definition.generic.begin.btrc" },
-        "4": {
-          "patterns": [
-            {
-              "match": "\\b([A-Z_]\\w*)\\b",
-              "name": "entity.name.type.parameter.btrc"
-            },
-            {
-              "match": ",",
-              "name": "punctuation.separator.comma.btrc"
-            }
-          ]
+        "1": {
+          "name": "storage.type.btrc"
         },
-        "5": { "name": "punctuation.definition.generic.end.btrc" },
-        "6": { "name": "storage.modifier.extends.btrc" },
-        "7": { "name": "entity.other.inherited-class.btrc" }
+        "2": {
+          "name": "entity.name.type.btrc"
+        }
       }
     },
-
-    "struct-declaration": {
-      "match": "\\b(struct)\\s+([A-Z_]\\w*)",
-      "captures": {
-        "1": { "name": "storage.type.struct.btrc" },
-        "2": { "name": "entity.name.type.struct.btrc" }
-      }
-    },
-
-    "enum-declaration": {
-      "match": "\\b(enum)\\s+([A-Z_]\\w*)",
-      "captures": {
-        "1": { "name": "storage.type.enum.btrc" },
-        "2": { "name": "entity.name.type.enum.btrc" }
-      }
-    },
-
-    "static-method-declaration": {
-      "comment": "Matches: class ReturnType methodName( -- for static methods inside a class body",
-      "match": "\\b(class)\\s+(?:(int|float|double|char|short|long|void|string|bool|unsigned|signed|List|Map|Set|Array|[A-Z_]\\w*)(?:\\s*<[^>]*>)?\\*?)\\s+([a-zA-Z_]\\w*)\\s*(?=\\()",
-      "captures": {
-        "1": { "name": "storage.modifier.static.btrc" },
-        "2": { "name": "storage.type.btrc" },
-        "3": { "name": "entity.name.function.definition.btrc" }
-      }
-    },
-
     "function-definition": {
-      "comment": "Matches return_type function_name( -- for function/method definitions",
-      "match": "\\b(?:(int|float|double|char|short|long|void|string|bool|unsigned|signed|List|Map|Set|Array|[A-Z_]\\w*)(?:\\s*<[^>]*>)?\\*?)\\s+([a-zA-Z_]\\w*)\\s*(?=\\()",
+      "comment": "A return type, then the name being defined and its parameter list",
+      "match": "\\b(?:(unsigned|double|signed|string|float|short|bool|char|long|void|int)|([A-Z_][A-Za-z0-9_]*))(?:\\s*<[^<>()]*(?:<[^<>()]*>[^<>()]*)*>)?[\\s*?]+([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
       "captures": {
-        "1": { "name": "storage.type.btrc" },
-        "2": { "name": "entity.name.function.definition.btrc" }
+        "1": {
+          "name": "storage.type.builtin.btrc"
+        },
+        "2": {
+          "name": "entity.name.type.btrc"
+        },
+        "3": {
+          "name": "entity.name.function.definition.btrc"
+        }
       }
     },
-
     "fstrings": {
       "name": "string.interpolated.btrc",
       "begin": "f\"",
       "end": "\"",
-      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.btrc" } },
-      "endCaptures": { "0": { "name": "punctuation.definition.string.end.btrc" } },
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.btrc"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.btrc"
+        }
+      },
       "patterns": [
         {
           "name": "constant.character.escape.btrc",
-          "match": "\\\\(?:[abfnrtv\\\\\"'0]|[0-7]{1,3}|x[0-9a-fA-F]{1,2})"
+          "match": "\\\\(?:[abfnrtv\\\\\\\"'?0]|[0-7]{1,3}|x[0-9a-fA-F]+|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})"
         },
         {
           "name": "constant.character.escape.btrc",
@@ -173,345 +233,433 @@
           "name": "meta.interpolation.btrc",
           "begin": "\\{(?!\\{)",
           "end": "(?<!\\})\\}",
-          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.btrc" } },
-          "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.btrc" } },
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.begin.btrc"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.end.btrc"
+            }
+          },
           "patterns": [
-            { "include": "#expression" }
+            {
+              "include": "#expression"
+            }
           ]
         }
       ]
     },
-
     "strings": {
       "name": "string.quoted.double.btrc",
       "begin": "\"",
       "end": "\"",
-      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.btrc" } },
-      "endCaptures": { "0": { "name": "punctuation.definition.string.end.btrc" } },
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.btrc"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.btrc"
+        }
+      },
       "patterns": [
         {
           "name": "constant.character.escape.btrc",
-          "match": "\\\\(?:[abfnrtv\\\\\"'0]|[0-7]{1,3}|x[0-9a-fA-F]{1,2})"
+          "match": "\\\\(?:[abfnrtv\\\\\\\"'?0]|[0-7]{1,3}|x[0-9a-fA-F]+|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})"
         }
       ]
     },
-
     "characters": {
       "name": "string.quoted.single.btrc",
-      "match": "'(?:[^'\\\\]|\\\\(?:[abfnrtv\\\\\"'0]|[0-7]{1,3}|x[0-9a-fA-F]{1,2}))'",
-      "captures": {
-        "0": { "name": "string.quoted.single.btrc" }
-      }
+      "match": "'(?:[^'\\\\]|\\\\(?:[abfnrtv\\\\\\\"'?0]|[0-7]{1,3}|x[0-9a-fA-F]+|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}))'"
     },
-
     "numbers": {
+      "comment": "INT_LIT and FLOAT_LIT from grammar @literals",
       "patterns": [
         {
-          "name": "constant.numeric.hex.btrc",
-          "match": "\\b0[xX][0-9a-fA-F]+(?:[uU]?[lL]{0,2})?\\b"
-        },
-        {
-          "name": "constant.numeric.binary.btrc",
-          "match": "\\b0[bB][01]+\\b"
-        },
-        {
           "name": "constant.numeric.float.btrc",
-          "match": "(?<![\\w.])\\d+\\.(?!\\.)\\d*(?:[eE][+-]?\\d+)?[fF]?(?![\\w.])"
-        },
-        {
-          "name": "constant.numeric.float.btrc",
-          "match": "(?<![\\w)\\].])\\.\\d+(?:[eE][+-]?\\d+)?[fF]?\\b"
-        },
-        {
-          "name": "constant.numeric.float.btrc",
-          "match": "\\b\\d+[eE][+-]?\\d+[fF]?\\b"
-        },
-        {
-          "name": "constant.numeric.float.btrc",
-          "match": "\\b\\d+[fF]\\b"
+          "match": "(?<![\\w.)\\]])(?:[0-9]+\\.[0-9]*([eE][+-]?[0-9]+)?[fF]?|\\.[0-9]+([eE][+-]?[0-9]+)?[fF]?|[0-9]+[eE][+-]?[0-9]+[fF]?)(?![\\w.])"
         },
         {
           "name": "constant.numeric.integer.btrc",
-          "match": "\\b\\d+(?:[uU]?[lL]{0,2})?\\b"
+          "match": "(?<![\\w.])(?:0[xX][0-9a-fA-F]+(([uU]([lL]|ll|LL)?)|(([lL]|ll|LL)[uU]?))?|0[bB][01]+(([uU]([lL]|ll|LL)?)|(([lL]|ll|LL)[uU]?))?|0[oO][0-7]+(([uU]([lL]|ll|LL)?)|(([lL]|ll|LL)[uU]?))?|0(([uU]([lL]|ll|LL)?)|(([lL]|ll|LL)[uU]?))?|0[0-7]+(([uU]([lL]|ll|LL)?)|(([lL]|ll|LL)[uU]?))?|[1-9][0-9]*(([uU]([lL]|ll|LL)?)|(([lL]|ll|LL)[uU]?))?)(?![\\w.])"
         }
       ]
     },
-
     "keywords": {
+      "comment": "Every keyword of grammar @keywords, by the productions that use it",
       "patterns": [
         {
-          "name": "keyword.control.btrc",
-          "match": "\\b(if|else|while|for|do|switch|case|default|break|continue|return|goto|in|try|catch|finally|throw|release|import)\\b"
+          "match": "\\b(?:false|super|null|self|true)\\b",
+          "name": "constant.language.btrc"
         },
         {
-          "name": "storage.type.btrc",
-          "match": "\\b(class|interface|struct|enum|union|typedef)\\b"
+          "match": "\\b(?:interface|function|typedef|struct|class|union|enum)\\b",
+          "name": "storage.type.btrc"
         },
         {
-          "name": "storage.modifier.btrc",
-          "match": "\\b(abstract|public|private|static|extern|const|volatile|register|auto|var|extends|implements|override|keep)\\b"
+          "match": "\\b(?:unsigned|double|signed|string|float|short|bool|char|long|void|int)\\b",
+          "name": "storage.type.builtin.btrc"
         },
         {
-          "name": "keyword.operator.new.btrc",
-          "match": "\\b(new)\\b"
+          "match": "\\b(?:implements|abstract|override|register|volatile|extends|private|extern|public|static|const|auto|keep|var)\\b",
+          "name": "storage.modifier.btrc"
         },
         {
-          "name": "keyword.operator.delete.btrc",
-          "match": "\\b(delete)\\b"
+          "match": "\\b(?:delete|sizeof|spawn|new)\\b",
+          "name": "keyword.operator.expression.btrc"
         },
         {
-          "name": "keyword.operator.sizeof.btrc",
-          "match": "\\b(sizeof)\\b"
-        },
-        {
-          "name": "keyword.other.parallel.btrc",
-          "match": "\\b(parallel|spawn)\\b"
+          "match": "\\b(?:continue|parallel|default|finally|release|import|return|switch|break|catch|throw|while|case|else|goto|for|try|do|if|in)\\b",
+          "name": "keyword.control.btrc"
         }
       ]
     },
-
-    "generic-type": {
-      "comment": "Matches generic types: List<int>, Map<string, int>, Array<float>, etc.",
-      "match": "\\b(List|Map|Set|Array)\\s*(<)([^>]*)(>)",
-      "captures": {
-        "1": { "name": "support.type.builtin.btrc" },
-        "2": { "name": "punctuation.definition.generic.begin.btrc" },
-        "3": {
-          "patterns": [
-            {
-              "comment": "Nested generic type: e.g. List<List<int>>",
-              "match": "\\b(List|Map|Set|Array)\\b",
-              "name": "support.type.builtin.btrc"
-            },
-            {
-              "match": "\\b(int|float|double|char|short|long|void|string|bool|unsigned|signed)\\b",
-              "name": "storage.type.builtin.btrc"
-            },
-            {
-              "match": "\\b([A-Z_]\\w*)\\b",
-              "name": "entity.name.type.btrc"
-            },
-            {
-              "match": ",",
-              "name": "punctuation.separator.comma.btrc"
-            },
-            {
-              "match": "\\*",
-              "name": "keyword.operator.pointer.btrc"
+    "contextual-words": {
+      "comment": "Words the syntax spells without reserving them, where the punctuation around them decides",
+      "patterns": [
+        {
+          "match": "\\b(Library)\\b(?=\\s*(?:\\.))",
+          "captures": {
+            "1": {
+              "name": "keyword.other.contextual.btrc"
             }
-          ]
-        },
-        "4": { "name": "punctuation.definition.generic.end.btrc" }
-      }
-    },
-
-    "types": {
-      "patterns": [
-        {
-          "name": "storage.type.builtin.btrc",
-          "match": "\\b(int|float|double|char|short|long|void|string|bool|unsigned|signed)\\b"
+          }
         },
         {
-          "name": "support.type.builtin.btrc",
-          "match": "\\b(List|Map|Set|Array)\\b"
-        },
-        {
-          "comment": "C standard library types used in stdlib",
-          "name": "support.type.c.btrc",
-          "match": "\\b(FILE|time_t|clock_t|size_t)\\b"
+          "match": "\\b(get|set)\\b(?=\\s*(?:;|\\{))",
+          "captures": {
+            "1": {
+              "name": "keyword.other.contextual.btrc"
+            }
+          }
         }
       ]
     },
-
-    "c-cast": {
-      "comment": "C-style type cast: (int), (float), (char*), (unsigned char), etc.",
-      "match": "(\\()\\s*((?:unsigned\\s+|signed\\s+)?(?:int|float|double|char|short|long|void|string|bool)\\**)\\s*(\\))",
-      "captures": {
-        "1": { "name": "punctuation.section.parens.begin.btrc" },
-        "2": { "name": "storage.type.cast.btrc" },
-        "3": { "name": "punctuation.section.parens.end.btrc" }
-      }
-    },
-
-    "constants": {
-      "patterns": [
-        {
-          "name": "constant.language.boolean.true.btrc",
-          "match": "\\btrue\\b"
-        },
-        {
-          "name": "constant.language.boolean.false.btrc",
-          "match": "\\bfalse\\b"
-        },
-        {
-          "name": "constant.language.null.btrc",
-          "match": "\\b(null|NULL)\\b"
-        },
-        {
-          "name": "variable.language.self.btrc",
-          "match": "\\bself\\b"
-        },
-        {
-          "comment": "C standard library macros and constants",
-          "name": "constant.language.c.btrc",
-          "match": "\\b(SEEK_SET|SEEK_END|SEEK_CUR|CLOCKS_PER_SEC|RAND_MAX|EXIT_SUCCESS|EXIT_FAILURE|EOF)\\b"
-        },
-        {
-          "comment": "ALL_CAPS identifiers as constants (e.g., user-defined macros)",
-          "name": "constant.other.caps.btrc",
-          "match": "\\b[A-Z][A-Z0-9_]{2,}\\b"
-        }
-      ]
-    },
-
     "dunder-method": {
-      "comment": "Dunder/magic method names: __add__, __del__, __eq__, etc.",
-      "match": "\\b(__[a-zA-Z_][a-zA-Z0-9_]*__)\\b",
+      "comment": "Operator and lifecycle methods: __add__, __del__, __eq__",
+      "match": "\\b(__[A-Za-z_][A-Za-z0-9_]*__)\\b",
       "captures": {
-        "1": { "name": "support.function.magic.btrc" }
-      }
-    },
-
-    "builtin-functions": {
-      "comment": "Built-in functions: print, range, printf, scanf, C stdlib functions",
-      "match": "\\b(print|range|printf|scanf|sprintf|snprintf|fprintf|puts|fputs|fputc|fgets|strlen|strcmp|strncmp|strdup|strcpy|strncpy|strcat|strncat|malloc|calloc|realloc|free|memcpy|memset|memmove|fopen|fclose|fread|fwrite|fseek|ftell|feof|fflush|atoi|atof|sqrt|sin|cos|tan|asin|acos|atan|atan2|log|log2|log10|exp|pow|ceil|floor|round|trunc|abs|fabs|rand|srand|time|clock|localtime|toupper|tolower|exit)\\s*(?=\\()",
-      "captures": {
-        "1": { "name": "support.function.builtin.btrc" }
-      }
-    },
-
-    "operators": {
-      "patterns": [
-        {
-          "name": "keyword.operator.assignment.compound.btrc",
-          "match": "<<=|>>=|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^="
-        },
-        {
-          "name": "keyword.operator.comparison.btrc",
-          "match": "==|!=|<=|>="
-        },
-        {
-          "name": "keyword.operator.logical.btrc",
-          "match": "&&|\\|\\||!"
-        },
-        {
-          "name": "keyword.operator.bitwise.btrc",
-          "match": "<<|>>|~"
-        },
-        {
-          "name": "keyword.operator.assignment.btrc",
-          "match": "(?<![=!<>])=(?!=)"
-        },
-        {
-          "name": "keyword.operator.increment-decrement.btrc",
-          "match": "\\+\\+|--"
-        },
-        {
-          "name": "keyword.operator.arrow.btrc",
-          "match": "->"
-        },
-        {
-          "name": "keyword.operator.optional-chaining.btrc",
-          "match": "\\?\\."
-        },
-        {
-          "name": "keyword.operator.null-coalescing.btrc",
-          "match": "\\?\\?"
-        },
-        {
-          "name": "keyword.operator.arithmetic.btrc",
-          "match": "\\+|-|\\*|/|%"
-        },
-        {
-          "name": "keyword.operator.bitwise.btrc",
-          "match": "&|\\||\\^"
-        },
-        {
-          "name": "keyword.operator.comparison.btrc",
-          "match": "<|>"
-        },
-        {
-          "name": "keyword.operator.ternary.btrc",
-          "match": "\\?"
+        "1": {
+          "name": "support.function.magic.btrc"
         }
-      ]
-    },
-
-    "function-call": {
-      "match": "\\b([a-zA-Z_]\\w*)\\s*(?=\\()",
-      "captures": {
-        "1": { "name": "entity.name.function.call.btrc" }
       }
     },
-
+    "builtin-functions": {
+      "comment": "Free functions every program may call without an import",
+      "match": "\\b(print|range|exit|len)\\s*(?=\\()",
+      "captures": {
+        "1": {
+          "name": "support.function.builtin.btrc"
+        }
+      }
+    },
     "member-access": {
       "patterns": [
         {
-          "comment": "Method call on member: .method( or ->method(",
-          "match": "(?:\\.|->|\\?\\.)\\s*([a-zA-Z_]\\w*)\\s*(?=\\()",
+          "comment": "A method call on a member",
+          "match": "(\\->|\\?\\.|\\.)\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
           "captures": {
-            "1": { "name": "entity.name.function.member.btrc" }
+            "1": {
+              "name": "punctuation.accessor.btrc"
+            },
+            "2": {
+              "name": "entity.name.function.member.btrc"
+            }
           }
         },
         {
-          "comment": "Field access: .field or ->field",
-          "match": "(?:\\.|->|\\?\\.)\\s*([a-zA-Z_]\\w*)",
+          "comment": "A field access",
+          "match": "(\\->|\\?\\.|\\.)\\s*([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
-            "1": { "name": "variable.other.member.btrc" }
+            "1": {
+              "name": "punctuation.accessor.btrc"
+            },
+            "2": {
+              "name": "variable.other.member.btrc"
+            }
           }
         }
       ]
     },
-
-    "user-type": {
-      "comment": "User-defined types: identifiers starting with uppercase (e.g., Counter, Node, Complex)",
-      "match": "\\b([A-Z][a-zA-Z0-9_]*)\\b",
-      "captures": {
-        "1": { "name": "entity.name.type.btrc" }
-      }
-    },
-
-    "variables": {
-      "match": "\\b([a-z_][a-zA-Z0-9_]*)\\b",
-      "captures": {
-        "1": { "name": "variable.other.readwrite.btrc" }
-      }
-    },
-
-    "punctuation": {
+    "operators": {
+      "comment": "Every operator and delimiter of grammar @operators, longest first",
       "patterns": [
-        { "match": "\\{", "name": "punctuation.section.block.begin.btrc" },
-        { "match": "\\}", "name": "punctuation.section.block.end.btrc" },
-        { "match": "\\(", "name": "punctuation.section.parens.begin.btrc" },
-        { "match": "\\)", "name": "punctuation.section.parens.end.btrc" },
-        { "match": "\\[", "name": "punctuation.section.bracket.begin.btrc" },
-        { "match": "\\]", "name": "punctuation.section.bracket.end.btrc" },
-        { "match": ";", "name": "punctuation.terminator.statement.btrc" },
-        { "match": ",", "name": "punctuation.separator.comma.btrc" },
-        { "match": ":", "name": "punctuation.separator.colon.btrc" }
+        {
+          "match": "<<=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": ">>=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": "!=",
+          "name": "keyword.operator.comparison.btrc"
+        },
+        {
+          "match": "%=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": "&&",
+          "name": "keyword.operator.logical.btrc"
+        },
+        {
+          "match": "&=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": "\\*=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": "\\+\\+",
+          "name": "keyword.operator.unary.btrc"
+        },
+        {
+          "match": "\\+=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": "\\-\\-",
+          "name": "keyword.operator.unary.btrc"
+        },
+        {
+          "match": "\\-=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": "\\->",
+          "name": "punctuation.accessor.btrc"
+        },
+        {
+          "match": "\\/=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": "<<",
+          "name": "keyword.operator.bitwise.btrc"
+        },
+        {
+          "match": "<=",
+          "name": "keyword.operator.comparison.btrc"
+        },
+        {
+          "match": "==",
+          "name": "keyword.operator.comparison.btrc"
+        },
+        {
+          "match": "=>",
+          "name": "keyword.operator.arrow.btrc"
+        },
+        {
+          "match": ">=",
+          "name": "keyword.operator.comparison.btrc"
+        },
+        {
+          "match": ">>",
+          "name": "keyword.operator.bitwise.btrc"
+        },
+        {
+          "match": "\\?\\.",
+          "name": "punctuation.accessor.btrc"
+        },
+        {
+          "match": "\\?\\?",
+          "name": "keyword.operator.null-coalescing.btrc"
+        },
+        {
+          "match": "\\^=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": "\\|=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": "\\|\\|",
+          "name": "keyword.operator.logical.btrc"
+        },
+        {
+          "match": "!",
+          "name": "keyword.operator.unary.btrc"
+        },
+        {
+          "match": "%",
+          "name": "keyword.operator.arithmetic.btrc"
+        },
+        {
+          "match": "&",
+          "name": "keyword.operator.bitwise.btrc"
+        },
+        {
+          "match": "\\(",
+          "name": "punctuation.section.paren.begin.btrc"
+        },
+        {
+          "match": "\\)",
+          "name": "punctuation.section.paren.end.btrc"
+        },
+        {
+          "match": "\\*",
+          "name": "keyword.operator.arithmetic.btrc"
+        },
+        {
+          "match": "\\+",
+          "name": "keyword.operator.arithmetic.btrc"
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.comma.btrc"
+        },
+        {
+          "match": "\\-",
+          "name": "keyword.operator.arithmetic.btrc"
+        },
+        {
+          "match": "\\.",
+          "name": "punctuation.accessor.btrc"
+        },
+        {
+          "match": "\\/",
+          "name": "keyword.operator.arithmetic.btrc"
+        },
+        {
+          "match": ":",
+          "name": "keyword.operator.ternary.btrc"
+        },
+        {
+          "match": ";",
+          "name": "punctuation.separator.semicolon.btrc"
+        },
+        {
+          "match": "<",
+          "name": "keyword.operator.comparison.btrc"
+        },
+        {
+          "match": "=",
+          "name": "keyword.operator.assignment.btrc"
+        },
+        {
+          "match": ">",
+          "name": "keyword.operator.comparison.btrc"
+        },
+        {
+          "match": "\\?",
+          "name": "keyword.operator.ternary.btrc"
+        },
+        {
+          "match": "\\[",
+          "name": "punctuation.section.bracket.begin.btrc"
+        },
+        {
+          "match": "\\]",
+          "name": "punctuation.section.bracket.end.btrc"
+        },
+        {
+          "match": "\\^",
+          "name": "keyword.operator.bitwise.btrc"
+        },
+        {
+          "match": "\\{",
+          "name": "punctuation.section.brace.begin.btrc"
+        },
+        {
+          "match": "\\|",
+          "name": "keyword.operator.bitwise.btrc"
+        },
+        {
+          "match": "\\}",
+          "name": "punctuation.section.brace.end.btrc"
+        },
+        {
+          "match": "~",
+          "name": "keyword.operator.unary.btrc"
+        }
       ]
     },
-
+    "function-call": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.call.btrc"
+        }
+      }
+    },
+    "constants": {
+      "comment": "ALL_CAPS names of three or more characters are constants and macros",
+      "match": "\\b[A-Z][A-Z0-9_]{2,}\\b",
+      "name": "constant.other.caps.btrc"
+    },
+    "user-type": {
+      "comment": "Capitalized names are types: Counter, Node, Vector",
+      "match": "\\b([A-Z][A-Za-z0-9_]*)\\b",
+      "captures": {
+        "1": {
+          "name": "entity.name.type.btrc"
+        }
+      }
+    },
+    "variables": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\b",
+      "captures": {
+        "1": {
+          "name": "variable.other.readwrite.btrc"
+        }
+      }
+    },
     "expression": {
-      "comment": "Composite rule for nested expression contexts (f-string interpolation, etc.)",
+      "comment": "Everything an expression may hold, for f-string interpolation",
       "patterns": [
-        { "include": "#comments" },
-        { "include": "#fstrings" },
-        { "include": "#strings" },
-        { "include": "#characters" },
-        { "include": "#numbers" },
-        { "include": "#constants" },
-        { "include": "#keywords" },
-        { "include": "#generic-type" },
-        { "include": "#types" },
-        { "include": "#dunder-method" },
-        { "include": "#builtin-functions" },
-        { "include": "#operators" },
-        { "include": "#function-call" },
-        { "include": "#member-access" },
-        { "include": "#user-type" },
-        { "include": "#variables" },
-        { "include": "#punctuation" }
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#fstrings"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#characters"
+        },
+        {
+          "include": "#numbers"
+        },
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#contextual-words"
+        },
+        {
+          "include": "#dunder-method"
+        },
+        {
+          "include": "#builtin-functions"
+        },
+        {
+          "include": "#member-access"
+        },
+        {
+          "include": "#operators"
+        },
+        {
+          "include": "#function-call"
+        },
+        {
+          "include": "#constants"
+        },
+        {
+          "include": "#user-type"
+        },
+        {
+          "include": "#variables"
+        }
       ]
     }
   }

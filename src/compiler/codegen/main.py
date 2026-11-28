@@ -15,6 +15,7 @@ from .hosted_abi import HostedAbiCatalogGenerator, HostedAbiManifest, HostedAbiP
 from .intrinsic_effects import IntrinsicEffectManifest
 from .runtime import RuntimeCatalogGenerator, RuntimeManifest
 from .stdlib_symbols import StdlibSymbolIndexGenerator
+from .textmate import TextMateGrammarGenerator
 from .verification import (
     BoundaryCheckReport,
     BoundaryManifest,
@@ -259,6 +260,7 @@ class CompilerCodegenCommand:
                 *HostedAbiCatalogGenerator(hosted_abi, targets).artifacts(),
                 *BuiltinCatalogGenerator(self._repository_root, targets).artifacts(),
                 *StdlibSymbolIndexGenerator(self._repository_root, targets).artifacts(),
+                *TextMateGrammarGenerator(self._repository_root).artifacts(),
             )
         )
 
