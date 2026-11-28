@@ -422,6 +422,7 @@
       "id": "android-device-bound",
       "files": [
         "tests/unit/python/test_native_jni_android.py",
+        "tests/unit/python/test_native_audio_android.py",
         "tests/unit/python/test_native_ui_conformance_android.py"
       ],
       "reason": "^requires an Android SDK and device: ",

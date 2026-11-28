@@ -22,7 +22,7 @@ from tests.targets.android.executor import ExecutionResult
 
 
 class NativeActivityExecutor:
-    def __init__(self, sdk, serial, *, transport=None):
+    def __init__(self, sdk, serial, *, transport=None, record_audio=False):
         self.adb_path = Path(sdk) / "platform-tools/adb"
         if not re.fullmatch(r"emulator-[0-9]+", serial):
             raise ValueError("select one emulator serial explicitly")
@@ -30,6 +30,7 @@ class NativeActivityExecutor:
         self.transport = transport or subprocess.run
         self.bundle = None
         self.programs = {}
+        self.record_audio = record_audio
 
     def adb(self, *arguments, timeout=30, check=True, input=b""):
         completed = self.transport(
@@ -160,6 +161,8 @@ class NativeActivityExecutor:
             installed = time.monotonic()
             self.adb("install", "-r", str(self.artifact(program, "apk")), timeout=120)
             self.provenance["install_s"] = time.monotonic() - installed
+            if self.record_audio:
+                self.adb("shell", "pm", "grant", package, "android.permission.RECORD_AUDIO")
             self.adb("shell", "run-as", package, "mkdir", "-p", "files")
             for name, payload in (("request.bin", self.configuration(request)), ("stdin", request.stdin)):
                 self.remote("run-as", package, "sh", "-c", f"cat > files/{name}", input=payload)

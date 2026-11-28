@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application android:hasCode="false" android:label="btrc test host" android:debuggable="true">
         <activity android:name="android.app.NativeActivity" android:exported="true">
             <meta-data android:name="android.app.lib_name" android:value="btrcprogram" />
