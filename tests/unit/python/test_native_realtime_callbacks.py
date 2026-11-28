@@ -27,7 +27,7 @@ def realtime_project(unique_project):
 typedef int (*RenderProc)(void* context, unsigned frames, float* samples);
 typedef struct RenderRecord { RenderProc render; void* context; } RenderRecord;
 static RenderRecord savedRender;
-static int stopResult;
+static long long stopResult;
 static int stopCalls;
 static int inputCalls;
 static _Atomic int asyncEntered;
@@ -41,7 +41,7 @@ static inline int InstallRender(WidgetRef owner, unsigned property, const void* 
     float samples[1] = {0};
     return record->render(record->context, 1, samples);
 }
-static inline int StopRender(WidgetRef owner) {
+static inline long long StopRender(WidgetRef owner) {
     assert(owner); stopCalls++;
     if (!stopResult) { savedRender.context = NULL; }
     return stopResult;
@@ -68,7 +68,7 @@ static inline void ReleaseAsyncRender(void) {
     atomic_store(&asyncReleased, 1);
     assert(pthread_join(renderThread, NULL) == 0);
 }
-static inline void FailStop(void) { stopResult = -7; }
+static inline void FailStop(void) { stopResult = -4294967296LL; }
 static inline void VerifyLateSilence(void) {
     float samples[1] = {42}; int before = inputCalls;
     assert(savedRender.context && stopCalls == 1);

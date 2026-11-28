@@ -139,9 +139,12 @@ class CNativeLowerer {
 			arguments = selectedArguments;
 		}
 		IRNode call = IRNode.call(declaration.name, arguments);
-		/* A factory's interface pointer is one claim, counted against the apartment. */
-		if (self.boundary.comResource(contract.resourceResult) && contract.borrowedResultOwner < 0) { call = IRNode.call("__btrc_com_" + contract.resourceResult + "_adopt", [call]); }
-		if (!contract.resourceResult.isEmpty()) { call = IRNode.cast(adapter.returnType, call); }
+		if (!contract.resourceResult.isEmpty()) {
+			call = self.boundary.nativeValue(call, self.boundary.nativeSpellings.get(contract.resourceResult));
+			/* A factory's interface pointer is one claim, counted against the apartment. */
+			if (self.boundary.comResource(contract.resourceResult) && contract.borrowedResultOwner < 0) { call = IRNode.call("__btrc_com_" + contract.resourceResult + "_adopt", [call]); }
+			call = IRNode.cast(adapter.returnType, call);
+		}
 		if (contract.copiedInput != null) {
 			self.nativeCopiedInput(declaration, contract.copiedInput, arguments, parameterNames, statements, releases, cleanup);
 		} else if (contract.recordSnapshot != null) {
@@ -279,8 +282,8 @@ class CNativeLowerer {
 
 	private void emitRealtimeCAdapter(Node declaration, FeNativeCallContract contract, IRModule module) {
 		self.context.referenceHelper("__btrc_safe_calloc"); self.context.referenceHelper("__btrc_interface_methods");
-		var callback = contract.callbacks.get(0); var shape = callback.realtime; var unregister = callback.unregister;
-		if (shape == null || unregister == null) { throw "realtime callback adapter requires its realtime registration and unregister function"; }
+		var callback = contract.callbacks.get(0); var shape = callback.realtime; var unregister = callback.unregister; var unregisterResult = callback.unregisterResult;
+		if (shape == null || unregister == null || unregisterResult == null) { throw "realtime callback adapter requires its realtime registration and unregister function"; }
 		string prefix = contract.adapterSymbol(declaration.name); string contextName = prefix + "_context"; string contextType = "struct " + contextName + "*";
 		Node receiverType = SemanticTypeSystem.namedClass(callback.interfaceName); Node ownerType = SemanticTypeSystem.namedClass(shape.resource);
 		string uniquePrefix = "__btrc_unique_" + shape.resource;
@@ -301,7 +304,8 @@ class CNativeLowerer {
 		module.structForwards.push(IRStructForward(contextName));
 		IRNode loadContext = IRNode.variableDeclaration(contextType, "context", IRNode.cast(contextType, IRNode.variable("raw")));
 		self.boundary.nativeUniqueFunction(module, prefix + "_destroy", "void", [IRParam("void*", "raw")], [loadContext, IRNode.expressionStatement(IRNode.call(uniquePrefix + "_end_borrow", [owner])), IRNode.expressionStatement(self.managedLifetime.releaseValue(receiver, receiverType)), IRNode.expressionStatement(IRNode.call("free", [context]))]);
-		self.boundary.nativeUniqueFunction(module, prefix + "_unregister", "bool", [IRParam("void*", "raw")], [loadContext, IRNode.returnStatement(IRNode.binary(IRNode.call(unregister.name, [unit]), "==", IRNode.literal("0")))]);
+		IRNode unregisterCall = self.boundary.nativeValue(IRNode.call(unregister.name, [unit]), self.cTypes.lower(unregisterResult));
+		self.boundary.nativeUniqueFunction(module, prefix + "_unregister", "bool", [IRParam("void*", "raw")], [loadContext, IRNode.returnStatement(IRNode.binary(unregisterCall, "==", IRNode.literal("0")))]);
 		IRNode denied = IRNode.indirectCall(IRNode.fieldAccess(context, "denied", true), payloadValues); ((IRCallPayload)denied.payload).realtimeProvenance = "typed-realtime-function";
 		Vector<IRNode> invocationArguments = [receiver, IRNode.addressOf(IRNode.variable("invocation"))]; invocationArguments.extend(payloadValues);
 		IRNode invoke = IRNode.indirectCall(IRNode.fieldAccess(context, "invoke", true), invocationArguments); ((IRCallPayload)invoke.payload).realtimeProvenance = "typed-realtime-function";
@@ -349,7 +353,9 @@ class CNativeLowerer {
 			else if (index == shape.sizeIndex) { nativeArguments.push(IRNode.sizeofType(callback.record)); }
 			else { nativeArguments.push(IRNode.variable(adapterParameters.get(visible.indexOf(index)).name)); }
 		}
-		statements.push(IRNode.variableDeclaration(self.cTypes.lower(shape.statusType), "status", IRNode.call(shape.nativeFunction, nativeArguments)));
+		string statusType = self.cTypes.lower(shape.statusType);
+		IRNode activate = self.boundary.nativeValue(IRNode.call(shape.nativeFunction, nativeArguments), statusType);
+		statements.push(IRNode.variableDeclaration(statusType, "status", activate));
 		IRNode failure = self.boundary.nativeNullGuard(IRNode.literal("NULL"), "Realtime callback activation failed with indeterminate publication"); ((IRControlPayload)failure.payload).condition = IRNode.binary(IRNode.variable("status"), "!=", IRNode.literal("0")); statements.push(failure);
 		statements.push(IRNode.expressionStatement(IRNode.call("CallbackState_finishActivation", [IRNode.variable("registration"), IRNode.literal("true")]))); statements.push(IRNode.returnStatement(IRNode.variable("registration")));
 		var adapter = IRFunction(); adapter.name = prefix; adapter.returnType = self.cTypes.lower(declaration.returnType);
@@ -484,7 +490,7 @@ class CNativeLowerer {
 		statements.push(IRNode.variableDeclaration(method.tableType, "table", IRNode.fieldAccess(native, dispatch.table, true)));
 		statements.push(self.boundary.nativeNullGuard(table, f"Native dispatch {what}: null function table"));
 		statements.push(self.boundary.nativeNullGuard(slot, f"Native dispatch {what}: null table slot {method.slot}"));
-		return IRNode.indirectCall(slot, callArguments);
+		return self.boundary.nativeValue(IRNode.indirectCall(slot, callArguments), method.nativeReturn);
 	}
 
 	/* Final owner cleanup runs the table's release slot exactly once. */
@@ -1074,7 +1080,8 @@ class CNativeLowerer {
 		Vector<IRNode> unregisterBody = [IRNode.variableDeclaration(holderType, "holder", IRNode.cast(holderType, rawHolder))];
 		Node? unregisterResult = callback.unregisterResult;
 		if (!callback.unregisterStatus.isEmpty() && unregisterResult != null) {
-			unregisterBody.push(IRNode.variableDeclaration(self.cTypes.lower(unregisterResult), "status", unregisterCall));
+			string unregisterType = self.cTypes.lower(unregisterResult);
+			unregisterBody.push(IRNode.variableDeclaration(unregisterType, "status", self.boundary.nativeValue(unregisterCall, unregisterType)));
 			unregisterBody.push(IRNode.ifStatement(IRNode.unary("!", self.storedStatusSucceeds(IRNode.variable("status"), callback.unregisterStatus), true), IRNode.block([IRNode.returnStatement(IRNode.literal("false"))]), null));
 		} else { unregisterBody.push(IRNode.expressionStatement(unregisterCall)); }
 		unregisterBody.push(IRNode.returnStatement(IRNode.literal("true")));
