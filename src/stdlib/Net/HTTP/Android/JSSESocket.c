@@ -8,7 +8,7 @@
 #include "JSSESocket.h"
 #include "JSSETrust.h"
 #include "JSSEEngine.h"
-#include "../../Java/JNI.h"
+#include "../../../Interop/Java/JNI.h"
 #include <errno.h>
 #include <pthread.h>
 #include <stdint.h>

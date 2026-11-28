@@ -89,7 +89,7 @@ class HTTPNetworkTLS {
 		string outerTlsHost = proxy != null && proxy.secure && socks.isEmpty() ? proxy.resolvable() : "";
 		string innerTlsHost = address.secure ? address.resolvable() : "";
 		HTTPClientAddress requestAddress = address;
-		Vector<string> requestHeaders = headers;
+		Vector<string> requestHeaders = HTTPNetworkTLS.withoutProxyAuthorization(headers);
 		int tunnelKind = 0;
 		Bytes step1 = Bytes();
 		Bytes step2 = Bytes();
@@ -101,7 +101,6 @@ class HTTPNetworkTLS {
 				int colon = proxy.userInfo.find(":", 0);
 				string rawUser = colon < 0 ? proxy.userInfo : proxy.userInfo.substring(0, colon);
 				string user = HTTPUrl.decode(rawUser.replace("+", "%2B"));
-				requestHeaders = HTTPNetworkTLS.withoutProxyAuthorization(headers);
 				if (socks.startsWith("socks4")) {
 					tunnelKind = 2;
 					bool remote = socks == "socks4a";
@@ -162,7 +161,6 @@ class HTTPNetworkTLS {
 			} else if (address.secure) {
 				tunnelKind = 1;
 				step1 = HTTPNetworkTLS.connectRequest(address, proxy, headers);
-				requestHeaders = HTTPNetworkTLS.withoutProxyAuthorization(headers);
 			} else {
 				/* Plain http:// forwarded over an https:// proxy. */
 				requestAddress = HTTPPlainTransport.forwardAddress(address);

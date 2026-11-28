@@ -346,7 +346,6 @@ class NativeDirCursor {
 	private void* dirHandle;
 	private void* cursor;
 	private string currentName;
-	private bool hasCurrent;
 	private bool didFail;
 	private bool closed;
 
@@ -354,7 +353,6 @@ class NativeDirCursor {
 		self.dirHandle = null;
 		self.cursor = null;
 		self.currentName = "";
-		self.hasCurrent = false;
 		self.didFail = false;
 		self.closed = true;
 		if (path == null || path.isEmpty()) {
@@ -382,50 +380,28 @@ class NativeDirCursor {
 		self.dirHandle = handle;
 		self.cursor = cursorHandle;
 		self.closed = false;
-		self.advance();
 	}
 
-	private void advance() {
-		self.hasCurrent = false;
-		self.currentName = "";
-		if (self.cursor == null) { return; }
-		while (true) {
-			char* rawName = null;
-			int status = btrcWinDirectoryNext(self.cursor, &rawName);
-			if (status == ERROR_NO_MORE_FILES) {
-				return;
-			}
-			if (status != 0 || rawName == null) {
-				self.didFail = true;
-				return;
-			}
-			string entryName = Strings.copy(rawName);
-			btrcWinFree(rawName);
-			if (entryName == "." || entryName == "..") {
-				continue;
-			}
-			self.currentName = entryName;
-			self.hasCurrent = true;
-			return;
-		}
-	}
-
-	public bool ok() { return self.hasCurrent && !self.didFail; }
+	public bool ok() { return !self.closed; }
 
 	public bool failed() { return self.didFail; }
 
 	public string name() { return self.currentName; }
 
 	public bool next() {
-		if (self.didFail || !self.hasCurrent) { return false; }
-		self.advance();
-		return self.hasCurrent;
+		if (self.didFail || self.closed) { return false; }
+		char* rawName = null;
+		int status = btrcWinDirectoryNext(self.cursor, &rawName);
+		if (status != 0) { self.didFail = true; return false; }
+		if (rawName == null) { return false; }
+		self.currentName = Strings.copy(rawName);
+		btrcWinFree(rawName);
+		return true;
 	}
 
 	public bool close() {
-		if (self.closed) { return true; }
+		if (self.closed) { return !self.didFail; }
 		self.closed = true;
-		self.hasCurrent = false;
 		if (self.cursor != null) {
 			btrcWinDirectoryClose(self.cursor);
 			self.cursor = null;
@@ -434,7 +410,7 @@ class NativeDirCursor {
 			btrcWinClose(self.dirHandle);
 			self.dirHandle = null;
 		}
-		return true;
+		return !self.didFail;
 	}
 
 	public void __del__() { self.close(); }
@@ -654,10 +630,8 @@ class FileSystemHostProvider {
 		while (true) {
 			char* rawName = null;
 			int status = btrcWinDirectoryNext(state.cursor, &rawName);
-			if (status == ERROR_NO_MORE_FILES) {
-				return NativeDirectoryNext.Done();
-			}
-			if (status != 0 || rawName == null) {
+			if (status == 0 && rawName == null) { return NativeDirectoryNext.Done(); }
+			if (status != 0) {
 				return NativeDirectoryNext.Err(FileSystemHostProvider.errorFromNative("read directory entry", path, status));
 			}
 			string entryName = Strings.copy(rawName);
@@ -1444,10 +1418,11 @@ class FileSystemHostProvider {
 		string roamingData = Strings.copy(roamingRaw);
 		btrcWinFree(roamingRaw);
 
-		if (localData.length > maximumBytes || roamingData.length > maximumBytes) {
+		string suffix = localData.endsWith("\\") ? "Cache" : "\\Cache";
+		if (localData.length > maximumBytes - suffix.length || roamingData.length > maximumBytes) {
 			return NativeAppDirResolve.Err(FileSystemHostProvider.applicationDirectoryTooLong("known folder path exceeds configured limit"));
 		}
-		return NativeAppDirResolve.Ok(localData, roamingData, localData);
+		return NativeAppDirResolve.Ok(localData, roamingData, localData + suffix);
 	}
 
 	class FileSystemError applicationDirectoryTooLong(string message) { return FileSystemError(FS_INVALID_ARGUMENT, "resolve application directories", "", ERROR_FILENAME_EXCED_RANGE, message); }

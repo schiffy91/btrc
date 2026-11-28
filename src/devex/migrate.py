@@ -1516,6 +1516,15 @@ class ExpressionMigrator:
         after_next = spans[index + 2] if index + 2 < len(spans) else None
 
         if tok.value == "len":
+            resolver = context.resolver if context is not None else None
+            if resolver is not None and resolver.index is not None:
+                receiver = resolver.receiver_type(index - 1)
+                if receiver is not None:
+                    is_call = next_span is not None and next_span.token.type is TokenKind.LPAREN
+                    if is_call and resolver.index.declares(receiver, "len"):
+                        return None
+                    if not is_call and resolver.index.declares_open_field(receiver, "len"):
+                        return None
             if next_span and next_span.token.type is TokenKind.LPAREN:
                 if after_next and after_next.token.type is TokenKind.RPAREN:
                     return TextEdit(span.start, after_next.end, "length")

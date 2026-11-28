@@ -32,21 +32,15 @@ import Library.System.Terminal.Console;
 
 /// A program's name and its arguments, the strings after the name.
 ///
-/// Make one with `from`. The constructor that copies `main`'s `argc` and
-/// `argv` is private, so a program copies `argv` into a vector, as the
-/// example does.
+/// Construct from the argument vector passed to `main`, or call `from` with strings.
 ///
 /// @example
 /// ```btrc
-/// import Library.Core.Collections.Vector;
-/// import Library.Core.Text.Strings;
 /// import Library.System.CLI;
 ///
 /// int main(int argc, char** argv) {
-/// 	Vector<string> values = [];
-/// 	for (int i = 1; i < argc; i++) { values.push(Strings.copy(argv[i])); }
-/// 	CLIArgs args = CLIArgs.from(values, argc > 0 ? Strings.copy(argv[0]) : "");
-/// 	if (args.length != values.length || args.program.isEmpty()) { return 1; }
+/// 	CLIArgs args = CLIArgs(argc, argv);
+/// 	if (args.length != argc - 1 || args.program.isEmpty()) { return 1; }
 /// 	if (args.length == 0 && args.command() != "") { return 1; }
 /// 	return 0;
 /// }
@@ -58,7 +52,8 @@ class CLIArgs {
 	/// The arguments, without the program's name.
 	public Vector<string> values;
 
-	private CLIArgs(int argc, char** argv) {
+	/// Copies the program name and arguments from `main`. A missing vector gives empty arguments.
+	public CLIArgs(int argc, char** argv) {
 		int count = argc > 0 && argv != null ? argc : 0;
 		self.program = count > 0 ? Strings.copy(argv[0]) : "";
 		self.values = [];
@@ -696,8 +691,8 @@ class CLIParsed {
 /// After the last token, options that were not given get their defaults, and
 /// missing required options and positionals are errors, as are positionals
 /// beyond those declared unless `allowExtraPositionals` was called or
-/// subcommands are declared. When a subcommand is chosen, this spec's own
-/// required options are not checked and its defaults are not applied.
+/// subcommands are declared. Each command checks its own required options and
+/// applies its own defaults, including the parent of a subcommand.
 ///
 /// @example A command with a subcommand
 ///     import Library.System.CLI;
@@ -978,7 +973,7 @@ class CLISpec {
 				for err in subParsed.errors {
 					parsed.errors.push(err);
 				}
-				return parsed;
+				break;
 			}
 			parsed.positionals.push(token);
 			index++;
@@ -992,6 +987,7 @@ class CLISpec {
 				}
 			}
 		}
+		if (parsed.subcommand != null) { return parsed; }
 		int requiredPositionals = 0;
 		for pos in self.positionals {
 			if (pos.required) { requiredPositionals++; }

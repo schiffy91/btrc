@@ -1,6 +1,7 @@
 // BTRC_TEST_REQUIRES: loopback-listener
 /* Deterministic local-socket coverage for split reads/writes and close framing. */
 import Library.Net.HTTP.HTTPServer;
+import Library.Net.Sockets.Sockets;
 import Library.Net.HTTP.HTTPSocket;
 import Library.Net.HTTP.HTTPRequest;
 import Library.Net.HTTP.HTTPResponse;
@@ -73,6 +74,9 @@ int main() {
 
 	int limitedPair[2];
 	Expect.intEq(socketpair((int)AF_UNIX, (int)SOCK_STREAM, 0, limitedPair), 0);
+	Expect.intEq(SocketPrimitives.sendStringSlice(limitedPair[0], "abc", 3, 1), -2);
+	Expect.intEq(SocketPrimitives.sendStringSlice(limitedPair[0], "abc", 1, 2147483647), -2);
+	Expect.intEq(SocketPrimitives.sendSlice(limitedPair[0], Bytes.fromString("abc"), 2, 2), -2);
 	server.maxBodyBytes = 2;
 	Expect.isTrue(sendText(limitedPair[0], "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\n"));
 	shutdown(limitedPair[0], (int)SHUT_WR);
@@ -241,7 +245,7 @@ int main() {
 	Bytes emptyResponse = readToClose(emptyPair[1]);
 	string emptyText = emptyResponse.toStringLossy();
 	Expect.isTrue(emptyText.contains("HTTP/1.1 204 No Content\r\n"));
-	Expect.isTrue(emptyText.contains("Content-Length: 0\r\n"));
+	Expect.isFalse(emptyText.contains("Content-Length:"));
 	Expect.isFalse(emptyText.contains("must-not-send"));
 	server.closeConn(emptyPair[0]);
 	close(emptyPair[1]);

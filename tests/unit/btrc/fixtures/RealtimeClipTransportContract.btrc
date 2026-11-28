@@ -159,6 +159,9 @@ class DeterministicClipTransportContractFake implements IRealtimeClipTransport {
 }
 
 int main() {
+	bool rejected = false;
+	try { RealtimeClipOpenResult.Failed(REALTIME_CLIP_TRANSPORT_OK); } catch (string error) { rejected = error.contains("requires an error status"); }
+	assert(rejected);
 	RealtimeFrameRate deviceRate = RealtimeFrameRate(1000);
 	RealtimeFrameRate transportRate = RealtimeFrameRate(2000);
 	RealtimeClockMapping mapping = RealtimeClockMapping(1000LL, 200LL, deviceRate, transportRate, RealtimePlaybackSpeed(1.5), 1000LL, 7LL);

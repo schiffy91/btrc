@@ -432,7 +432,11 @@ class RealtimeClipOpenResult {
 	///
 	/// @param status the failure; not `REALTIME_CLIP_TRANSPORT_OK`
 	/// @returns a result with no clip
-	class RealtimeClipOpenResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipOpenResult(status, null); }
+	/// @throws when a success status is supplied
+	class RealtimeClipOpenResult Failed(RealtimeClipTransportStatus status) {
+		if (status == REALTIME_CLIP_TRANSPORT_OK) { throw "RealtimeClipOpenResult requires an error status"; }
+		return RealtimeClipOpenResult(status, null);
+	}
 
 	/// Whether the clip was allocated.
 	///
@@ -527,7 +531,11 @@ class RealtimeClipStageResult {
 	///
 	/// @param status the failure; not `REALTIME_CLIP_TRANSPORT_OK`
 	/// @returns a result with no token
-	class RealtimeClipStageResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipStageResult(status, null); }
+	/// @throws when a success status is supplied
+	class RealtimeClipStageResult Failed(RealtimeClipTransportStatus status) {
+		if (status == REALTIME_CLIP_TRANSPORT_OK) { throw "RealtimeClipStageResult requires an error status"; }
+		return RealtimeClipStageResult(status, null);
+	}
 
 	/// Whether the clip was staged.
 	///
@@ -888,7 +896,11 @@ class RealtimeClipClockResult {
 	///
 	/// @param status the failure; not `REALTIME_CLIP_TRANSPORT_OK`
 	/// @returns a result with no clock
-	class RealtimeClipClockResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipClockResult(status, null); }
+	/// @throws when a success status is supplied
+	class RealtimeClipClockResult Failed(RealtimeClipTransportStatus status) {
+		if (status == REALTIME_CLIP_TRANSPORT_OK) { throw "RealtimeClipClockResult requires an error status"; }
+		return RealtimeClipClockResult(status, null);
+	}
 
 	/// Whether the playhead was read.
 	///
@@ -1029,7 +1041,11 @@ class RealtimeClipTransportTelemetryResult {
 	///
 	/// @param status the failure; not `REALTIME_CLIP_TRANSPORT_OK`
 	/// @returns a result with no counters
-	class RealtimeClipTransportTelemetryResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipTransportTelemetryResult(status, null); }
+	/// @throws when a success status is supplied
+	class RealtimeClipTransportTelemetryResult Failed(RealtimeClipTransportStatus status) {
+		if (status == REALTIME_CLIP_TRANSPORT_OK) { throw "RealtimeClipTransportTelemetryResult requires an error status"; }
+		return RealtimeClipTransportTelemetryResult(status, null);
+	}
 
 	/// Whether the counters were read.
 	///
@@ -1312,7 +1328,11 @@ class RealtimeClipTransportOpenResult {
 	///
 	/// @param status the failure; not `REALTIME_CLIP_TRANSPORT_OK`
 	/// @returns a result with no transport
-	class RealtimeClipTransportOpenResult Failed(RealtimeClipTransportStatus status) { return RealtimeClipTransportOpenResult(status, null); }
+	/// @throws when a success status is supplied
+	class RealtimeClipTransportOpenResult Failed(RealtimeClipTransportStatus status) {
+		if (status == REALTIME_CLIP_TRANSPORT_OK) { throw "RealtimeClipTransportOpenResult requires an error status"; }
+		return RealtimeClipTransportOpenResult(status, null);
+	}
 
 	/// Whether the transport was opened.
 	///

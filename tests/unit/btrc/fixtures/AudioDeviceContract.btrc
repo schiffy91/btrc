@@ -155,6 +155,9 @@ void verifyTerminalStatus() {
 }
 
 int main() {
+	bool rejected = false;
+	try { AudioDeviceInventoryResult.Failed(AUDIO_DEVICE_OK); } catch (string error) { rejected = error.contains("requires an error status"); }
+	assert(rejected);
 	verifyTerminalStatus();
 	FakeAudioDeviceProvider provider = FakeAudioDeviceProvider();
 	AudioDeviceInventoryResult inventoryOutcome = provider.inventory();

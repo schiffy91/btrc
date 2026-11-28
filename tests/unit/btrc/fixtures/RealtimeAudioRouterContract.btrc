@@ -40,6 +40,10 @@ int main() {
 	float output[2] = {-9.0f, -9.0f};
 	Span<const float> inputs = Span((const float*)null, (size_t)0);
 	Span<float> outputs = Span(output);
+	struct AudioBlockView invalid = block;
+	invalid.frameCount = block.frameCount + 1;
+	process(providerProgram.context(), invalid, inputs, outputs);
+	assertSamples(output, 0.0f, 0.0f);
 
 	RealtimeAudioRouteAttachResult firstAttached = router.attach(firstProgram);
 	RealtimeAudioRouteAttachResult secondAttached = router.attach(secondProgram);

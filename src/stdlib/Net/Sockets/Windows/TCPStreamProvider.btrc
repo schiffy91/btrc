@@ -125,7 +125,7 @@ class TCPStreamProvider {
 	}
 
 	class int sendSlice(int descriptor, Bytes data, int offset, int length) {
-		if (descriptor < 0 || data == null || offset < 0 || length <= 0 || offset + length > data.length) { return -2; }
+		if (descriptor < 0 || data == null || offset < 0 || length <= 0 || offset > data.length - length) { return -2; }
 		char chunk[16384];
 		int piece = length < 16384 ? length : 16384;
 		for (int index = 0; index < piece; index++) { chunk[index] = (char)data.get(offset + index); }
@@ -136,7 +136,7 @@ class TCPStreamProvider {
 	}
 
 	class int sendStringSlice(int descriptor, string text, int offset, int length) {
-		if (descriptor < 0 || text == null || offset < 0 || length <= 0) { return -2; }
+		if (descriptor < 0 || text == null || offset < 0 || length <= 0 || offset > text.length - length) { return -2; }
 		char chunk[16384];
 		int piece = length < 16384 ? length : 16384;
 		for (int index = 0; index < piece; index++) { chunk[index] = text[offset + index]; }

@@ -357,7 +357,7 @@ class GraphTraversal {
 	public Set<string> visiting;
 	/// The ids in run order: each after the nodes it depends on.
 	public Vector<string> ordered;
-	/// The first problem found, or "" when there was none.
+	/// The first problem in the last traversal call, or "" when it succeeded.
 	public string error;
 	private Map<string, GraphNode> index;
 
@@ -383,15 +383,15 @@ class GraphTraversal {
 	/// Adds a node and the nodes it depends on to `ordered`, continuing the
 	/// traversal.
 	///
-	/// Nodes already done are not visited again, so several calls build one
-	/// order. Nothing is reset: `error` stays set once a call fails, and the
-	/// failed path stays in `visiting`, so a later `visit` that reaches one of
-	/// its nodes reports a cycle. Call `order` to start over.
+	/// Several calls build one order. A failed visit keeps the dependencies
+	/// already placed in `ordered`. Fix the graph and call `visit` again to
+	/// retry, or call `order` to start over.
 	///
 	/// @param id the node to add
 	/// @returns 0 when the node is placed; 1 with `error` set to "Unknown graph
 	/// node: <id>" or "Cycle in graph at <id>"
 	public int visit(string id) {
+		self.error = "";
 		self.indexNodes();
 		return self.visitIndexed(id);
 	}
@@ -422,10 +422,12 @@ class GraphTraversal {
 				nextParent.set(top, position + 1);
 				if (self.done.contains(parent)) { continue; }
 				if (!self.index.has(parent)) {
+					self.visiting.clear();
 					self.error = "Unknown graph node: " + parent;
 					return 1;
 				}
 				if (self.visiting.contains(parent)) {
+					self.visiting.clear();
 					self.error = "Cycle in graph at " + parent;
 					return 1;
 				}

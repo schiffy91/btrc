@@ -215,6 +215,20 @@ def test_length_rewrites_distinguish_collections_from_files_and_mutations() -> N
     )
 
 
+def test_length_rewrite_preserves_project_fields_and_methods() -> None:
+    source = (
+        "class Header { public int len; public int countBytes() { return self.len; } }\n"
+        "class Packet extends Header {}\n"
+        "class Record { public int len() { return 7; } }\n"
+        "int sum(Packet packet, Record record, Vector<int> values) {\n"
+        "    return packet.len + record.len() + values.len();\n"
+        "}\n"
+    )
+    migrated, _ = _migrate(source)
+    assert "return self.len;" in migrated
+    assert "return packet.len + record.len() + values.length;" in migrated
+
+
 def test_length_rewrites_cover_stdlib_classes_that_replaced_count() -> None:
     source = (
         "int measure(TrustedKeys keys, PollSet polls, UIStyleCache cache, RegularFileSnapshot snapshot, DuplexAudioOpenRequest request, Mixer mixer) {\n"

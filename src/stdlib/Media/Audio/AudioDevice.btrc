@@ -560,11 +560,14 @@ class AudioDeviceInventoryResult {
 
 	/// A failed result.
 	///
-	/// @param status the failure; not `AUDIO_DEVICE_OK`, which would make a result
-	/// that claims success and holds no inventory
+	/// @param status the failure status
 	/// @param message the text to report; "" uses `audioDeviceStatusMessage`
 	/// @returns a result with no inventory
-	class AudioDeviceInventoryResult Failed(AudioDeviceStatus status, string message = "") { return AudioDeviceInventoryResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null); }
+	/// @throws when a success status is supplied
+	class AudioDeviceInventoryResult Failed(AudioDeviceStatus status, string message = "") {
+		if (status == AUDIO_DEVICE_OK) { throw "AudioDeviceInventoryResult requires an error status"; }
+		return AudioDeviceInventoryResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null);
+	}
 
 	/// Whether the inventory was read.
 	///
@@ -1221,11 +1224,14 @@ class DuplexAudioSessionOpenResult {
 
 	/// A failed result.
 	///
-	/// @param status the failure; not `AUDIO_DEVICE_OK`, which would make a result
-	/// that claims success and holds no session
+	/// @param status the failure status
 	/// @param message the text to report; "" uses `audioDeviceStatusMessage`
 	/// @returns a result with no session
-	class DuplexAudioSessionOpenResult Failed(AudioDeviceStatus status, string message = "") { return DuplexAudioSessionOpenResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null); }
+	/// @throws when a success status is supplied
+	class DuplexAudioSessionOpenResult Failed(AudioDeviceStatus status, string message = "") {
+		if (status == AUDIO_DEVICE_OK) { throw "DuplexAudioSessionOpenResult requires an error status"; }
+		return DuplexAudioSessionOpenResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null);
+	}
 
 	/// Whether a session was opened.
 	///
@@ -1373,11 +1379,14 @@ class AudioDeviceProviderOpenResult {
 
 	/// A failed result.
 	///
-	/// @param status the failure; not `AUDIO_DEVICE_OK`, which would make a result
-	/// that claims success and holds no provider
+	/// @param status the failure status
 	/// @param message the text to report; "" uses `audioDeviceStatusMessage`
 	/// @returns a result with no provider
-	class AudioDeviceProviderOpenResult Failed(AudioDeviceStatus status, string message = "") { return AudioDeviceProviderOpenResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null); }
+	/// @throws when a success status is supplied
+	class AudioDeviceProviderOpenResult Failed(AudioDeviceStatus status, string message = "") {
+		if (status == AUDIO_DEVICE_OK) { throw "AudioDeviceProviderOpenResult requires an error status"; }
+		return AudioDeviceProviderOpenResult(status, message.isEmpty() ? audioDeviceStatusMessage(status) : message, null);
+	}
 
 	/// Whether the provider was opened.
 	///

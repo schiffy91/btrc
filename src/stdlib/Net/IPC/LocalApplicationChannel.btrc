@@ -79,6 +79,8 @@ import Library.Core.Time.Timer;
 import Library.Net.IPC.LocalPeerCredentials;
 import Library.System.FileSystem.IO;
 
+#include <errno.h>
+
 /// What `LocalChannelEndpoint.prepare` found at the endpoint's path.
 enum LocalApplicationChannelInternalOpen {
 	/// Nothing is there, or a stale socket of this user was removed.
@@ -522,7 +524,7 @@ class LocalApplicationChannelServer {
 	/// a peer that closes or fails, only close that connection.
 	///
 	/// @returns a request; idle or work remains when there is none; closed
-	/// after `close`; failed when the request numbers ran out
+	/// after `close`; failed on a listener error or when request numbers run out
 	public LocalApplicationChannelPollResult poll() {
 		if (self.closed) { return LocalApplicationChannelPollResult.Closed(); }
 		int err = 0;
@@ -1034,20 +1036,24 @@ class LocalChannelSocket {
 
 	/// Accepts one waiting connection of the effective user, without waiting.
 	///
-	/// @param errOut always set to 0 when no connection is returned
+	/// @param errOut receives a system error, or 0 when no peer is waiting,
+	/// a signal interrupted accept, or the peer belongs to another user
 	/// @returns the connection, configured like `create`'s socket, or null
 	/// when none was waiting, accepting failed, or the peer runs as another
 	/// user (that connection is closed)
 	public LocalChannelSocket? acceptPeer(int* errOut) {
 		int descriptor = btrcIpcAccept(self.descriptor, errOut);
-		if (descriptor < 0) {
-			if (errOut != NULL) { *errOut = 0; }
-			return null;
-		}
+		if (descriptor < 0) { return null; }
 		var peer = LocalChannelSocket();
 		peer.descriptor = descriptor;
 		unsigned long long user = 0ULL;
-		if (!peer.configure() || LocalPeerCredentials.peerUser(descriptor, &user) != 0 || user != btrcIpcCurrentUser()) {
+		if (!peer.configure() || LocalPeerCredentials.peerUser(descriptor, &user) != 0) {
+			int code = errno;
+			peer.close();
+			if (errOut != NULL) { *errOut = code; }
+			return null;
+		}
+		if (user != btrcIpcCurrentUser()) {
 			peer.close();
 			if (errOut != NULL) { *errOut = 0; }
 			return null;
