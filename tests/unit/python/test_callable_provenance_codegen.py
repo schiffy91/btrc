@@ -430,6 +430,26 @@ def test_null_coalescing_joins_callable_return_abi():
     assert owner.return_abi(expression) is CallableReturnABI.AMBIGUOUS
 
 
+def test_nested_coalescing_records_callable_entries_and_joins_return_ownership():
+    owner = _callable_owner(
+        function_table={"owned": FunctionDecl(name="owned", return_type=TypeExpr(base="string"), body=Block())}
+    )
+    expression = Identifier(name="foreign")
+    for _ in range(2000):
+        expression = BinaryExpr(left=Identifier(name="owned"), op="??", right=expression)
+
+    limit = sys.getrecursionlimit()
+    try:
+        sys.setrecursionlimit(500)
+        assert owner.evaluated_return_abi(expression) is CallableReturnABI.AMBIGUOUS
+        plan = owner.plan_evaluation([expression])
+    finally:
+        sys.setrecursionlimit(limit)
+
+    assert len(plan.entries) == 4001
+    assert plan.incoming == plan.outgoing
+
+
 def test_local_shadow_blocks_static_method_callable_provenance():
     owner = _callable_owner(
         class_table={

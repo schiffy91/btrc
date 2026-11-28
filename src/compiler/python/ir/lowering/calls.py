@@ -1474,12 +1474,47 @@ class CallableProvenance:
             raise ValueError("callable call effect does not belong to this call")
         return effect.returns_owned
 
+    def _evaluate_binary(
+        self, root: BinaryExpr, entries: dict[int, CallableFlowSnapshot] | None
+    ) -> CallableReturnABI:
+        """Evaluate the two operands in order and join the skipped short-circuit path."""
+        pending = [(root, 0)]
+        skipped: list[tuple[CallableFlowSnapshot, CallableReturnABI]] = []
+        abi = CallableReturnABI.BORROWED
+        while pending:
+            node, phase = pending.pop()
+            conditional = node.op in {"??", "&&", "||"}
+            if phase == 2:
+                if conditional:
+                    skipped_right, left_abi = skipped.pop()
+                    self.join_flows(skipped_right, self.snapshot())
+                    abi = CallableReturnABI.join(left_abi, abi) if node.op == "??" else CallableReturnABI.BORROWED
+                else:
+                    abi = CallableReturnABI.BORROWED
+                continue
+            pending.append((node, phase + 1))
+            if phase == 0:
+                if entries is not None:
+                    entries.setdefault(id(node), self.snapshot())
+                child = node.left
+            else:
+                if conditional:
+                    skipped.append((self.snapshot(), abi))
+                child = node.right
+            if isinstance(child, BinaryExpr):
+                pending.append((child, 0))
+            else:
+                abi = self._evaluate_expression(child, entries)
+        return abi
+
     def _evaluate_expression(
         self, expression: object | None, entries: dict[int, CallableFlowSnapshot] | None = None
     ) -> CallableReturnABI:
         """Apply only callable-binding effects in language evaluation order."""
         if expression is None:
             return CallableReturnABI.BORROWED
+        if isinstance(expression, BinaryExpr):
+            return self._evaluate_binary(expression, entries)
         if entries is not None:
             entries.setdefault(id(expression), self.snapshot())
         if isinstance(expression, AssignExpr):
@@ -1507,18 +1542,6 @@ class CallableProvenance:
             false_flow = self.snapshot()
             self.join_flows(true_flow, false_flow)
             return CallableReturnABI.join(true_abi, false_abi)
-        if isinstance(expression, BinaryExpr):
-            left_abi = self._evaluate_expression(expression.left, entries)
-            if expression.op in {"??", "&&", "||"}:
-                skipped = self.snapshot()
-                right_abi = self._evaluate_expression(expression.right, entries)
-                executed = self.snapshot()
-                self.join_flows(skipped, executed)
-                if expression.op == "??":
-                    return CallableReturnABI.join(left_abi, right_abi)
-                return CallableReturnABI.BORROWED
-            self._evaluate_expression(expression.right, entries)
-            return CallableReturnABI.BORROWED
         if isinstance(expression, CastExpr):
             return self._evaluate_expression(expression.expr, entries)
         if isinstance(expression, UnaryExpr):
