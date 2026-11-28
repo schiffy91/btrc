@@ -412,9 +412,11 @@ same arguments.
   Each standard-library package states its providers per operating system in
   its `btrc.toml`.
 
-`btrcdoc` will build the two guides and the standard library's doc comments
-into two searchable sites, with a platform support matrix generated from the
-package manifests. Until it lands, read the Markdown.
+`make docs` runs `btrcdoc` over the doc comments of the standard library and
+of the self-hosted compiler, runtime and tools, and writes two searchable sites
+to `build/docs/`, with a platform support matrix generated from the package
+manifests. The guides above are not in those sites yet, so read them as
+Markdown.
 
 ## License
 

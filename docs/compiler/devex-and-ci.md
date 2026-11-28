@@ -9,18 +9,20 @@ to run the gates, and how CI decides what to run.
 | Tool | Location | What it does |
 | --- | --- | --- |
 | `btrc-format` | `src/devex/formatter/` | Checks and rewrites `.btrc` files. It parses with the compiler frontend and proves that the result keeps the same tokens and comments. [Style and exit codes](../devex/formatter.md). |
-| `btrc-lsp` | `src/devex/lsp/` | The language server: completion, hover, navigation, signature help, document symbols, semantic tokens and code actions. Its builtin catalog (`catalog/generated.py`) is generated from the compiler's tables. |
-| Debugger | `src/devex/debug/` | A Debug Adapter Protocol adapter over LLDB. It builds the program with `--debug` so breakpoints and stepping follow btrc lines. [Design](../design/debugger.md). |
-| VS Code extension | `src/devex/vscode/` | The grammar, and the launchers for the language server and the debugger. `make extension` packages it. |
+| `btrc-lsp` | `src/devex/lsp/` | The language server: completion, hover, navigation, signature help, document symbols, semantic tokens, code actions, and document and range formatting through `btrc-format`. Hover, completion and signature help show a declaration's `///` documentation. Its builtin catalog (`catalog/generated.py`) is generated from the compiler's tables, `catalog/docs.toml` and `src/language/builtins_docs.toml`. |
+| Debugger | `src/devex/debug/` | A Debug Adapter Protocol adapter over LLDB. It builds the program with `--debug --emit-link-plan` and the native-plan builder, so breakpoints and stepping follow btrc lines. [Design](../design/debugger.md). |
+| VS Code extension | `src/devex/vscode/` | The TextMate grammar, which the unified generator writes from `grammar.ebnf`, format on save, and the launchers for the language server and the debugger. `make extension` packages it. |
 | Test kit | `src/devex/testkit/` | btrc helpers for tests: `Check`, `TestDirectory`, `CommandLog`, `OwnedProcess`, and the `Lab`, `Guest` and `Framebuffer` types that NixOS VM tests use. |
 | Migration codemod | `src/devex/migrate.py` | `btrc-migrate` rewrites a downstream project's sources and manifests for the standard library's domain layout. |
 
-`btrcdoc` (`src/devex/docgen/`) is designed and not written yet. It will be a
-btrc program that reads `///` and `//!` doc comments, builds two searchable
-sites from them and from `docs/user/` and `docs/compiler/`, runs the examples
-in doc comments as tests, and derives a platform support matrix from each
-package's `btrc.toml` providers and `/// @platform` annotations. `btrcdoc
-check` will fail when a partial or unsupported entry has no explanation.
+`btrcdoc` (`src/devex/docgen/`) is a btrc program that reads `///` and `//!`
+doc comments and builds two searchable sites, one for the standard library and
+one for the self-hosted compiler, runtime and tools. It runs the examples in
+doc comments as tests and derives a platform support matrix from each
+package's `btrc.toml` providers and `/// @platform` annotations; `btrcdoc
+check` fails when a partial or unsupported entry has no explanation. The
+`docs/user/` and `docs/compiler/` guides are not in the sites yet.
+[Doc comments](../design/doc-comments.md) is the specification.
 
 ## The test tree
 
@@ -67,6 +69,8 @@ The ones used most:
 | `make format-check` | `ruff format --check` and `btrc-format check` |
 | `make generate` | Regenerates compiler and devex data from the shared specs |
 | `make generated-check` | Fails if a generated file is stale |
+| `make docs` | Builds `btrcdoc`, checks the packages in `BTRCDOC_CHECKED` and writes both sites to `build/docs/` |
+| `make lsp-catalog` | Rewrites `catalog/docs.toml` from the stdlib's `///` comments and regenerates the LSP catalog |
 | `make linux-ci` | Runs the Linux CI targets in the dev container |
 
 Every other target is in `.github/ci/ci.mk`, which the `Makefile` includes, so
