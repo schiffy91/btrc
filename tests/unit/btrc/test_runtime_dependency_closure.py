@@ -11,16 +11,18 @@ from tests.harness.runner import BTRC_TRANSPILE_TIMEOUT
 from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.btrc.selfhost_snippet_harness import compile_source
 
-# A try block with no managed values still registers cleanup slots, whose helper
-# contains an explanatory comment naming the cleanup runner.  That prose must
-# not make the runner live when no emitted statement can call it.
-CLEANUP_SOURCE = """
+# The ordinary retain helper documents the recoverable retain in a C comment.
+# An alias outside a destructor needs only the ordinary retain.
+RETAIN_SOURCE = """
+class Item {
+    public int value;
+}
+
 int main() {
-    try {
-        print("no error");
-    } catch (string error) {
-        print("should not reach");
-    }
+    Item original = new Item();
+    Item alias = original;
+    alias.value = 7;
+    if (original.value != 7) { return 1; }
     print("PASS");
     return 0;
 }
@@ -36,11 +38,12 @@ def test_helper_comment_does_not_materialize_an_unused_runtime_function(
 ) -> None:
     """Comments cannot create reachability or Clang-O0 unused functions."""
 
-    result, generated = compile_source(semantic_btrcc, tmp_path, CLEANUP_SOURCE, no_stdlib=False)
+    result, generated = compile_source(semantic_btrcc, tmp_path, RETAIN_SOURCE)
     assert result.returncode == 0, result.stderr
     emitted = generated.read_text()
-    assert "static inline void __btrc_register_cleanup_kind(" in emitted
-    assert "static inline void __btrc_run_cleanups(" not in emitted
+    assert "static inline int __btrc_arc_retain_checked(" in emitted
+    assert "__btrc_arc_try_retain raises." in emitted
+    assert "static inline int __btrc_arc_try_retain(" not in emitted
 
     binary = tmp_path / "program"
     compiled = subprocess.run(

@@ -1262,11 +1262,6 @@ class ModuleUnitCompiler {
 		return result;
 	}
 
-	private ModuleUnitGroupState stateNamed(Vector<ModuleUnitGroupState> states, string name) {
-		for state in states { if (state.name == name) { return state; } }
-		return states.get(0);
-	}
-
 	private Map<string, string> exporters(Vector<ModuleUnitGroupState> states) {
 		Map<string, string> result = {};
 		for state in states {

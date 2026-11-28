@@ -12,8 +12,7 @@ import ../../../../src/compiler/btrc/ir/Emitter.btrc;
 import ../../../../src/compiler/btrc/ir/Model.btrc;
 import ../../../../src/compiler/btrc/ir/lowering/Lowerer.btrc;
 import ../../../../src/compiler/btrc/ir/optimization/Optimizer.btrc;
-import ../../../../src/compiler/btrc/ir/optimization/setjmp/Analysis.btrc;
-import ../../../../src/compiler/btrc/ir/optimization/setjmp/Safety.btrc;
+import ../../../../src/compiler/btrc/ir/optimization/exceptions/Effects.btrc;
 import ../../../../src/compiler/btrc/ir/runtime/Catalog.btrc;
 import ../../../../src/compiler/btrc/lexer/Lexer.btrc;
 import ../../../../src/compiler/btrc/parser/Parser.btrc;
@@ -117,8 +116,7 @@ class JumpValidationFixture {
 			Vector<FeLine> lines = [];
 			var lowerer = IRLowerer(analyzed, abi, analyzer.declarationRegistry(), analyzer.operatorSemantics(), analyzer.expressionTypes(), analyzer.gpuSemantics(), analyzer.managedValueSemantics(), analyzer.cycleSemantics(), helpers, "Jump.btrc", 0, lines);
 			IRModule module = lowerer.lower(program);
-			var safety = SetjmpSafetyPlanner(SetjmpEffectAnalysis(abi), abi);
-			IROptimizer(safety, helpers).optimize(module, true);
+			IROptimizer(helpers, ErrorEffectAnalysis(abi, helpers)).optimize(module, true);
 			print(CEmitter().emit(module));
 		}
 		return analyzed;

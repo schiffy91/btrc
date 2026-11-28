@@ -397,8 +397,6 @@ class LoweringContext {
 
 	public bool sourceHelperVisible(string name) { return self.sourceVisibleHelpers.has(name); }
 
-	public bool referencesHelper(string name) { return self.helperReferences.has(name); }
-
 	public void beginFunction() {
 		while (self.localDeclarations.length > 0) {
 			self.localDeclarations.pop();

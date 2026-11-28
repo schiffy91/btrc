@@ -258,16 +258,6 @@ class CycleSemantics {
 		return false;
 	}
 
-	public string visitorSymbol(string emittedName) {
-		if (emittedName == self.values.mutexRuntimeType()) {
-			return "__btrc_mutex_arc_visit";
-		}
-		if (self.emittedTypeNeedsVisitor(emittedName)) {
-			return self.visitorName(emittedName);
-		}
-		return "";
-	}
-
 	private bool computeRuntimeTypeMayCycle(string runtimeType) {
 		/* An interface value is one of its implementers at run time, so it may
 		 * cycle exactly when one of them may, as the reference compiler
