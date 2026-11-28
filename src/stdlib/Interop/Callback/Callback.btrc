@@ -199,7 +199,9 @@ class CallbackState implements ICallbackRegistration {
 	private bool _retryableUnregister;
 	private AtomicBuffer<uint> _gateState;
 	private Atomic<uint> _state;
-	private pthread_mutex_t _closingThreadMutex;
+	/* Heap storage behind a pointer: glibc's pthread_mutex_t is a union, and a
+	 * native union is usable only as an opaque pointee, never as a value. */
+	private pthread_mutex_t* _closingThreadMutex = null;
 	private bool _closingMutexInitialized;
 	private bool _closingThreadReady;
 	private pthread_t _closingThread;
@@ -213,8 +215,14 @@ class CallbackState implements ICallbackRegistration {
 		self._state.init(6u);
 		self._closingThread = pthread_self();
 		self._closingThreadReady = true;
-		self._closingMutexInitialized = pthread_mutex_init(&self._closingThreadMutex, null) == 0;
-		if (!self._closingMutexInitialized) { throw "CallbackRegistration cannot initialize its operation guard"; }
+		self._closingThreadMutex = (pthread_mutex_t*)calloc(1, sizeof(pthread_mutex_t));
+		if (self._closingThreadMutex == null) { throw "CallbackRegistration cannot allocate its operation guard"; }
+		self._closingMutexInitialized = pthread_mutex_init(self._closingThreadMutex, null) == 0;
+		if (!self._closingMutexInitialized) {
+			free(self._closingThreadMutex);
+			self._closingThreadMutex = null;
+			throw "CallbackRegistration cannot initialize its operation guard";
+		}
 	}
 
 	/* Activation owns the sole publication path. Cancellation during an inline
@@ -252,23 +260,23 @@ class CallbackState implements ICallbackRegistration {
 	/* Only thread identity is protected here. Never hold this guard across an
 	 * adapter call or drain: reentrant cancellation must be able to return. */
 	private void beginOperation() {
-		pthread_mutex_lock(&self._closingThreadMutex);
+		pthread_mutex_lock(self._closingThreadMutex);
 		self._closingThread = pthread_self();
 		self._closingThreadReady = true;
-		pthread_mutex_unlock(&self._closingThreadMutex);
+		pthread_mutex_unlock(self._closingThreadMutex);
 	}
 
 	private void endOperation(uint state) {
-		pthread_mutex_lock(&self._closingThreadMutex);
+		pthread_mutex_lock(self._closingThreadMutex);
 		self._closingThreadReady = false;
 		self._state.store(state, MemoryOrder.RELEASE);
-		pthread_mutex_unlock(&self._closingThreadMutex);
+		pthread_mutex_unlock(self._closingThreadMutex);
 	}
 
 	private void rejectReentrantClose() {
-		pthread_mutex_lock(&self._closingThreadMutex);
+		pthread_mutex_lock(self._closingThreadMutex);
 		bool reentrant = self._closingThreadReady && pthread_equal(self._closingThread, pthread_self()) != 0;
-		pthread_mutex_unlock(&self._closingThreadMutex);
+		pthread_mutex_unlock(self._closingThreadMutex);
 		if (reentrant) { throw "CallbackRegistration.close cannot re-enter unregister or destroy"; }
 	}
 
@@ -332,9 +340,11 @@ class CallbackState implements ICallbackRegistration {
 			if (!self.close()) { throw "CallbackRegistration destruction did not complete"; }
 		} finally {
 			if (self._closingMutexInitialized) {
-				pthread_mutex_destroy(&self._closingThreadMutex);
+				pthread_mutex_destroy(self._closingThreadMutex);
 				self._closingMutexInitialized = false;
 			}
+			free(self._closingThreadMutex);
+			self._closingThreadMutex = null;
 		}
 	}
 }
