@@ -883,12 +883,12 @@ class IROptimizer:
         self._scan_macro_replacements(value_pattern, self._module.preprocessor_decls, referenced_values)
         keep = self._provider_keys(referenced_types, type_providers)
         keep.update(self._provider_keys(referenced_values, value_providers))
-        keep.update(
+        proofs = [
             key
             for key, declaration in declarations.items()
             if isinstance(declaration, IREnumDef)
             and any(value.name.startswith("__btrc_atomic_lock_free_") for value in declaration.values)
-        )
+        ]
         worklist = list(keep)
         while worklist:
             declaration = declarations[worklist.pop()]
@@ -901,6 +901,20 @@ class IROptimizer:
             for key in required - keep:
                 keep.add(key)
                 worklist.append(key)
+        # The lock-free proofs guard `_Atomic` types the output still spells;
+        # an Atomic<T> that only a pruned declaration used needs none.
+        atomic_pattern = self._identifier_pattern({"_Atomic"})
+        atomic_uses: set[str] = set()
+        for root in (
+            *self._module.function_defs,
+            *self._module.global_decls,
+            *self._module.function_decls,
+            *self._module.objective_c_classes,
+            *(declarations[key] for key in keep),
+        ):
+            self._collect_c_type_references(root, atomic_pattern, atomic_uses)
+        if atomic_uses:
+            keep.update(proofs)
         for kind, field_name in _DECLARATION_GROUPS:
             values = getattr(self._module, field_name)
             setattr(

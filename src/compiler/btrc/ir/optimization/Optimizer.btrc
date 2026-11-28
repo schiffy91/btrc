@@ -1144,6 +1144,7 @@ class IROptimizer {
 		Map<string, Vector<string>> valueProviders = {};
 		Map<string, bool> keepSet = {};
 		Vector<string> worklist = [];
+		Vector<string> proofKeys = [];
 		int declarationCount = 0;
 		for (int index = 0; index < m.enumDefs.length; index++) {
 			IREnumDef definition = m.enumDefs.get(index);
@@ -1151,10 +1152,7 @@ class IROptimizer {
 			self.provideDeclarationName(typeProviders, definition.name, key);
 			for value in definition.values {
 				self.provideDeclarationName(valueProviders, value.name, key);
-				if (value.name.startsWith("__btrc_atomic_lock_free_") && !keepSet.has(key)) {
-					keepSet.put(key, true);
-					worklist.push(key);
-				}
+				if (value.name.startsWith("__btrc_atomic_lock_free_") && !proofKeys.contains(key)) { proofKeys.push(key); }
 			}
 			declarationCount = declarationCount + 1;
 		}
@@ -1186,6 +1184,9 @@ class IROptimizer {
 		if (declarationCount == 0) { return; }
 		Map<string, bool> typeNames = {};
 		for name in typeProviders.keys() { typeNames.put(name, true); }
+		/* The lock-free proofs guard the `_Atomic` types the output still
+		 * spells, so a reference to `_Atomic` in a kept declaration keeps them. */
+		typeNames.put("_Atomic", true);
 		Map<string, bool> valueNames = {};
 		for name in valueProviders.keys() { valueNames.put(name, true); }
 
@@ -1223,14 +1224,19 @@ class IROptimizer {
 				self.scanTextForKnownNames(declaration.replacement, valueNames, values);
 			}
 		}
+		bool atomicUsed = types.has("_Atomic");
 		self.keepProviders(types, typeProviders, keepSet, worklist);
 		self.keepProviders(values, valueProviders, keepSet, worklist);
 		while (worklist.length > 0) {
 			Map<string, bool> dependencyTypes = {};
 			Map<string, bool> dependencyValues = {};
 			self.collectDeclarationRefs(m, worklist.pop(), typeNames, valueNames, dependencyTypes, dependencyValues);
+			if (dependencyTypes.has("_Atomic")) { atomicUsed = true; }
 			self.keepProviders(dependencyTypes, typeProviders, keepSet, worklist);
 			self.keepProviders(dependencyValues, valueProviders, keepSet, worklist);
+		}
+		if (atomicUsed) {
+			for key in proofKeys { keepSet.put(key, true); }
 		}
 		if (keepSet.length == declarationCount) { return; }
 
