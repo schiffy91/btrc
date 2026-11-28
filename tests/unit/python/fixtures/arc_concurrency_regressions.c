@@ -1,6 +1,7 @@
 #include <limits.h>
 #include <pthread.h>
 #include <setjmp.h>
+#define BTRC_ERROR_RETURN 1
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -61,7 +62,6 @@ typedef struct Node {
 static const __btrc_arc_type node_type;
 static _Atomic int hook_counts[MAX_NODE_IDS];
 static _Atomic int destroy_counts[MAX_NODE_IDS];
-static _Thread_local jmp_buf* raise_target;
 static _Thread_local int release_thread_index = -1;
 static _Thread_local int* cascade_trace;
 static _Thread_local int cascade_trace_length;
@@ -138,11 +138,7 @@ static int node_hook_guard(
     return 0;
 }
 
-static _Noreturn void node_raise(const char* message) {
-    (void)message;
-    if (!raise_target) abort();
-    longjmp(*raise_target, 1);
-}
+static void node_raise(const char* message) { __btrc_error_raise(message); }
 
 static void node_destroy(void* raw) {
     Node* node = (Node*)raw;
@@ -395,17 +391,14 @@ static void* transaction_retain_worker(void* raw) {
     RootTransactionArgs* args = (RootTransactionArgs*)raw;
     void* volatile topology = __btrc_arc_topology_begin();
     barrier_wait(args->phases);
-    jmp_buf jump;
-    raise_target = &jump;
-    if (setjmp(jump) == 0) {
-        __btrc_arc_retain(args->object);
-        atomic_store_explicit(
-            &args->retain_success, 1, memory_order_relaxed);
-    } else {
-        atomic_store_explicit(
-            &args->retain_error, 1, memory_order_relaxed);
+    int failed = __btrc_arc_try_retain(args->object);
+    if (failed != __btrc_tls.error_pending) abort();
+    if (failed) {
+        if (strcmp(__btrc_tls.error_msg, "cannot retain destroying managed object") != 0) abort();
+        __btrc_tls.error_pending = 0;
     }
-    raise_target = NULL;
+    atomic_store_explicit(failed ? &args->retain_error : &args->retain_success,
+        1, memory_order_relaxed);
     barrier_wait(args->phases);
     __btrc_arc_topology_complete(&topology);
     return NULL;
@@ -415,18 +408,16 @@ static void* transaction_delete_worker(void* raw) {
     RootTransactionArgs* args = (RootTransactionArgs*)raw;
     void* volatile topology = __btrc_arc_topology_begin();
     barrier_wait(args->phases);
-    jmp_buf jump;
-    raise_target = &jump;
-    if (setjmp(jump) == 0) {
-        __btrc_arc_destroy_slot(
+    __btrc_arc_destroy_slot(
             (volatile void*)args->slot, node_slot_access, &node_type);
-        atomic_store_explicit(
-            &args->delete_success, 1, memory_order_relaxed);
-    } else {
-        atomic_store_explicit(
-            &args->delete_error, 1, memory_order_relaxed);
+    int failed = __btrc_tls.error_pending;
+    if (failed != __btrc_tls.error_pending) abort();
+    if (failed) {
+        if (strcmp(__btrc_tls.error_msg, "cannot delete shared managed object") != 0) abort();
+        __btrc_tls.error_pending = 0;
     }
-    raise_target = NULL;
+    atomic_store_explicit(failed ? &args->delete_error : &args->delete_success,
+        1, memory_order_relaxed);
     barrier_wait(args->phases);
     __btrc_arc_topology_complete(&topology);
     return NULL;
@@ -487,19 +478,16 @@ static void* transaction_replace_worker(void* raw) {
     EdgeTransactionArgs* args = (EdgeTransactionArgs*)raw;
     void* volatile topology = __btrc_arc_topology_begin();
     barrier_wait(args->phases);
-    jmp_buf jump;
-    raise_target = &jump;
-    if (setjmp(jump) == 0) {
-        __btrc_arc_replace_edge(
+    int failed = __btrc_arc_try_replace_edge(
             (volatile void*)&args->owner->next, node_slot_access,
             args->replacement, args->owner, &node_type, 1);
-        atomic_store_explicit(
-            &args->replace_success, 1, memory_order_relaxed);
-    } else {
-        atomic_store_explicit(
-            &args->replace_error, 1, memory_order_relaxed);
+    if (failed != __btrc_tls.error_pending) abort();
+    if (failed) {
+        if (strcmp(__btrc_tls.error_msg, "cannot retain destroying managed object") != 0) abort();
+        __btrc_tls.error_pending = 0;
     }
-    raise_target = NULL;
+    atomic_store_explicit(failed ? &args->replace_error : &args->replace_success,
+        1, memory_order_relaxed);
     barrier_wait(args->phases);
     __btrc_arc_topology_complete(&topology);
     return NULL;
@@ -509,19 +497,17 @@ static void* transaction_edge_delete_worker(void* raw) {
     EdgeTransactionArgs* args = (EdgeTransactionArgs*)raw;
     void* volatile topology = __btrc_arc_topology_begin();
     barrier_wait(args->phases);
-    jmp_buf jump;
-    raise_target = &jump;
-    if (setjmp(jump) == 0) {
-        __btrc_arc_destroy_edge(
+    __btrc_arc_destroy_edge(
             (volatile void*)&args->owner->next, node_slot_access,
             args->owner, &node_type);
-        atomic_store_explicit(
-            &args->delete_success, 1, memory_order_relaxed);
-    } else {
-        atomic_store_explicit(
-            &args->delete_error, 1, memory_order_relaxed);
+    int failed = __btrc_tls.error_pending;
+    if (failed != __btrc_tls.error_pending) abort();
+    if (failed) {
+        if (strcmp(__btrc_tls.error_msg, "cannot delete shared managed object") != 0) abort();
+        __btrc_tls.error_pending = 0;
     }
-    raise_target = NULL;
+    atomic_store_explicit(failed ? &args->delete_error : &args->delete_success,
+        1, memory_order_relaxed);
     barrier_wait(args->phases);
     __btrc_arc_topology_complete(&topology);
     return NULL;

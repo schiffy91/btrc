@@ -144,15 +144,13 @@ def test_result_storage_preserves_throwing_suffix_and_owned_result_cleanup(
             return 0;
         }
     """
-    scalar = re.compile(r"\bvolatile int __btrc_(?:call|boundary)_result_\d+;")
-    managed = re.compile(r"\bTracked\s*\*\s*volatile __btrc_(?:call|boundary)_result_\d+;")
     for index, generated in enumerate(_compile_success_pair(semantic_btrcc, tmp_path, source)):
-        emitted = generated.read_text()
-        assert scalar.search(emitted)
-        assert managed.search(emitted)
         for optimization in ("-O2", "-O3"):
             strict_build_and_run(
-                generated, tmp_path / f"cleanup-results-{index}{optimization}", optimization=optimization
+                generated,
+                tmp_path / f"cleanup-results-{index}{optimization}",
+                optimization=optimization,
+                fatal_error="argument cleanup",
             )
 
 

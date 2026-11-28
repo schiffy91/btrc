@@ -130,6 +130,7 @@ def test_throwing_return_and_initialization_paths_reclaim_every_allocation(
         semantic_btrcc,
         tmp_path,
         THROWING_CLEANUP_RUNTIME,
+        fatal_error="return cleanup failed",
     )
 
 

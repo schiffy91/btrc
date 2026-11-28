@@ -1210,21 +1210,25 @@ def test_managed_compound_physical_slots_commit_once_and_unwind_safely(
     strict_build_and_run(
         selfhost_c,
         tmp_path / "selfhost-managed-compound-slots",
+        fatal_error="destructor failed",
     )
     strict_build_and_run(
         reference_c,
         tmp_path / "reference-managed-compound-slots",
+        fatal_error="destructor failed",
     )
     toolchain = require_sanitizers(tmp_path)
     sanitized_build_and_run(
         selfhost_c,
         tmp_path / "selfhost-managed-compound-slots-san",
         toolchain,
+        fatal_error="destructor failed",
     )
     sanitized_build_and_run(
         reference_c,
         tmp_path / "reference-managed-compound-slots-san",
         toolchain,
+        fatal_error="destructor failed",
     )
 
 

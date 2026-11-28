@@ -770,7 +770,15 @@ int main() {
 """)
     compiled = native_compile(source)
     assert compiled.successful, (compiled.failure, compiled.diagnostics)
-    run_native_executable(compiled.c_source, root, sdk, triple, sanitized, frameworks=())
+    run_native_executable(
+        compiled.c_source,
+        root,
+        sdk,
+        triple,
+        sanitized,
+        frameworks=(),
+        fatal_error="receiver destruction",
+    )
 
 
 @pytest.fixture

@@ -65,6 +65,7 @@ from tests.harness.c_toolchains import HOST_C_COMPILERS, HOST_CLANG, host_c_comp
 from tests.harness.native_bindings import NativeBindingPackage
 from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.unit.btrc.runtime_ownership_harness import require_sanitizers, sanitizer_environment
+from tests.unit.btrc.selfhost_snippet_harness import assert_runtime_exit
 from tests.unit.python.core_audio_fixtures import audio_provider_data_root, fault_package
 from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.native_import_fixtures import native_project as native_project
@@ -2507,6 +2508,7 @@ def _compile_and_run_native_frontends(
     *,
     module_units,
     no_stdlib=False,
+    fatal_error=None,
     strict_compilers=None,
     strict_optimizations=(2,),
 ):
@@ -2582,7 +2584,13 @@ def _compile_and_run_native_frontends(
                 text=True,
                 timeout=30,
             )
-            assert ran.returncode == 0 and ran.stdout == expected_stdout, (frontend, mode, ran.stdout, ran.stderr)
+            assert_runtime_exit(ran, fatal_error)
+            assert ran.stdout == expected_stdout, (
+                frontend,
+                mode,
+                ran.stdout,
+                ran.stderr,
+            )
     return generated
 
 
@@ -5339,7 +5347,12 @@ int main() {
 }
 """)
     generated = _compile_and_run_native_frontends(
-        source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
+        source,
+        tmp_path,
+        immutable_btrcc,
+        "",
+        module_units=module_units,
+        fatal_error="destructor",
     )
     assert generated["reference"] == generated["selfhost"]
 
@@ -5347,7 +5360,15 @@ int main() {
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize(
     "operation",
-    ["vector", "nullable-vector", "list-front", "list-back", "return-from-try", "no-mutation", "no-mutation-try"],
+    [
+        "vector",
+        "nullable-vector",
+        "list-front",
+        "list-back",
+        "return-from-try",
+        "no-mutation",
+        "no-mutation-try",
+    ],
 )
 def test_collection_return_owner_survives_throwing_epilogue(tmp_path, immutable_btrcc, module_units, operation):
     source = tmp_path / "src"
@@ -5448,6 +5469,12 @@ int main() {{
     )
     (source / "Main.btrc").write_text(program)
     generated = _compile_and_run_native_frontends(
-        source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units, no_stdlib=custom
+        source,
+        tmp_path,
+        immutable_btrcc,
+        "",
+        module_units=module_units,
+        fatal_error="pending cycle",
+        no_stdlib=custom,
     )
     assert generated["reference"] == generated["selfhost"]

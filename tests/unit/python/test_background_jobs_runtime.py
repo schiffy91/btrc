@@ -15,6 +15,7 @@ from tests.targets.windows.bundle import TARGETS
 from tests.targets.windows.executor import ExecutionRequest, WindowsNativeExecutor
 from tests.targets.windows_toolchain.process_runner import Result
 from tests.targets.windows_toolchain.process_runner import run as run_process
+from tests.unit.btrc.selfhost_snippet_harness import assert_runtime_exit
 
 ROOT = Path(__file__).resolve().parents[3]
 RUNTIME = ROOT / "src" / "stdlib" / "System" / "Concurrency"
@@ -286,6 +287,35 @@ def test_background_jobs_sdk_failures_and_retry(compiler, tmp_path, request, san
     assert result.returncode == 0, result.stderr
     assert result.stdout == "PASS: background jobs failure recovery\n"
     assert result.stderr == ""
+
+
+@pytest.mark.parametrize("sanitized", [False, True])
+@pytest.mark.parametrize(
+    "fixture, message",
+    [
+        ("BackgroundJobTemporaryFailure", "temporary cleanup failed"),
+        ("BackgroundJobDisposalFailure", "work disposal failed"),
+    ],
+)
+def test_background_job_destructor_is_fatal(compiler, tmp_path, request, sanitized, fixture, message):
+    if sanitized and sys.platform not in {"darwin", "linux"}:
+        pytest.skip("requires a supported POSIX sanitizer toolchain")
+    generated = tmp_path / f"{fixture}.c"
+    executable = tmp_path / fixture
+    _transpile(compiler, generated, request, FIXTURE / f"{fixture}.btrc")
+    _compile(
+        "/usr/bin/clang" if sanitized and sys.platform == "darwin" else "clang",
+        generated,
+        executable,
+        sanitized=sanitized,
+    )
+    ran = subprocess.run(
+        [str(executable)],
+        capture_output=True,
+        text=True,
+        timeout=RUN_TIMEOUT,
+    )
+    assert_runtime_exit(ran, message)
 
 
 @pytest.mark.parametrize("sanitized", [False, True])

@@ -22,6 +22,7 @@ from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.frontend.sources import StdlibRepository
 from src.compiler.python.frontend.stage import FrontendStage
 from tests.harness.process_limits import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.unit.btrc.selfhost_snippet_harness import assert_runtime_exit
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -190,7 +191,15 @@ def native_compile(request):
 
 
 def run_native_executable(
-    c_source, tmp_path, sdk, triple, sanitized, frameworks=("CoreFoundation",), expected_failure=None
+    c_source,
+    tmp_path,
+    sdk,
+    triple,
+    sanitized,
+    frameworks=("CoreFoundation",),
+    expected_failure=None,
+    *,
+    fatal_error=None,
 ):
     generated = tmp_path / "Main.c"
     generated.write_text(c_source, encoding="utf-8")
@@ -223,7 +232,7 @@ def run_native_executable(
     assert built.returncode == 0, built.stderr
     ran = subprocess.run([str(binary)], capture_output=True, text=True, timeout=15)
     if expected_failure is None:
-        assert ran.returncode == 0, (ran.stdout, ran.stderr)
+        assert_runtime_exit(ran, fatal_error)
     else:
         assert ran.returncode < 0, (ran.returncode, ran.stderr)
         assert expected_failure in ran.stderr

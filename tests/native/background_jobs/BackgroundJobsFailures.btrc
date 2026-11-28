@@ -6,11 +6,9 @@ import Library.System.Concurrency;
  * which the harness binds through [[native.bindings]]. */
 
 class FaultProbeWork extends BackgroundJobWork {
-	private bool throwing;
+	public FaultProbeWork() {}
 
-	public FaultProbeWork(bool throwing = false) { self.throwing = throwing; }
-
-	public void __del__() { job_fault_dispose(); if (self.throwing) { throw "work disposal failed"; } }
+	public void __del__() { job_fault_dispose(); }
 }
 
 class ReentrantCloseWork extends BackgroundJobWork {
@@ -95,10 +93,10 @@ int main() {
 	BackgroundJobExecutor cleanupExecutor = cleanup.executor;
 	assert(cleanupExecutor.submit(BackgroundJobGeneration(1ULL), ReentrantCloseWork(cleanupExecutor), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
 	for (int index = 0; index < 3; index++) {
-		assert(cleanupExecutor.submit(BackgroundJobGeneration(1ULL), FaultProbeWork(true), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
+		assert(cleanupExecutor.submit(BackgroundJobGeneration(1ULL), FaultProbeWork(), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
 	}
 	BackgroundJobsClose disposed = cleanupExecutor.close(BACKGROUND_JOBS_DRAIN);
-	assert(disposed.kind == BACKGROUND_JOBS_CLOSE_WORKER_FAILED);
+	assert(disposed.kind == BACKGROUND_JOBS_CLOSED);
 	assert(disposed.completed == 4 && disposed.disposed == 4);
 	assert(job_fault_disposals() == 4);
 	assert(cleanupExecutor.close().kind == BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED);

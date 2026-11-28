@@ -65,6 +65,7 @@ def assert_tracked_strict_pair(
     *,
     include_stdlib: bool = False,
     expected_stdout: str | None = None,
+    fatal_error: str | None = None,
 ) -> None:
     """Compile and execute a fixture under strict GCC and Clang."""
     compiled = compile_pair(
@@ -79,6 +80,7 @@ def assert_tracked_strict_pair(
             artifact,
             tmp_path,
             expected_stdout=expected_stdout,
+            fatal_error=fatal_error,
         )
 
 

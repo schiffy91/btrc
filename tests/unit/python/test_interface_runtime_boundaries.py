@@ -14,6 +14,7 @@ from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from tests.harness.c_toolchains import sanitizer_clang
+from tests.unit.btrc.selfhost_snippet_harness import assert_runtime_exit
 
 
 def _analyze(source: str):
@@ -191,7 +192,7 @@ def _translation_unit(text: str) -> str:
     return text if text.endswith("\n") else text + "\n"
 
 
-def _run_interface_program(tmp_path, emitted, sanitized, *, other_units=()):
+def _run_interface_program(tmp_path, emitted, sanitized, *, other_units=(), fatal_error=None):
     compiler = sanitizer_clang()
     if compiler is None:
         pytest.skip("requires clang")
@@ -225,7 +226,7 @@ def _run_interface_program(tmp_path, emitted, sanitized, *, other_units=()):
     )
     assert compiled.returncode == 0, compiled.stderr
     result = subprocess.run([str(binary)], env=environment, capture_output=True, text=True, timeout=20)
-    assert result.returncode == 0, result.stderr
+    assert_runtime_exit(result, fatal_error)
 
 
 @pytest.mark.parametrize("sanitized", [False, True])
@@ -560,7 +561,7 @@ def test_nullable_interface_query_unwinds_failed_temporary_cleanup(tmp_path, san
             return 0;
         }
     """
-    _run_interface_program(tmp_path, interface_compile(source), sanitized)
+    _run_interface_program(tmp_path, interface_compile(source), sanitized, fatal_error="cleanup failed")
 
 
 @pytest.mark.parametrize(

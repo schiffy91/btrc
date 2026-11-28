@@ -23,9 +23,6 @@ class MutexSetCycleNode {
 		if (throwFromMutexSetCycle && self.id == 1) {
 			throw "first mutex set failure";
 		}
-		if (throwFromMutexSetCycle && self.id == 2) {
-			throw "second mutex set failure";
-		}
 	}
 }
 

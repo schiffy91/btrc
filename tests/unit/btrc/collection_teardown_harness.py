@@ -57,10 +57,12 @@ def compile_stdlib_pair(
 def run_strict_matrix(
     artifacts: tuple[tuple[str, Path], ...],
     output: Path,
+    *,
+    fatal_error: str | None = None,
 ) -> None:
     """Build and execute both frontend outputs with every strict C compiler."""
     for artifact in artifacts:
-        strict_c11_matrix(artifact, output)
+        strict_c11_matrix(artifact, output, fatal_error=fatal_error)
 
 
 __all__ = ["compile_stdlib_pair", "run_strict_matrix"]

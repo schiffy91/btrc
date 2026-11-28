@@ -5,15 +5,6 @@ import Library.System.Concurrency;
 /* job_probe_* and JobProbeBehavior come from background_job_probe.h,
  * which the harness binds through [[native.bindings]]. */
 
-class JobProbeTemporary {
-	public JobProbeTemporary() {}
-
-	public void __del__() {
-		job_probe_record_disposal(17);
-		throw "temporary cleanup failed";
-	}
-}
-
 class JobProbeWork extends BackgroundJobWork {
 	private int _identity;
 	private JobProbeBehavior _behavior;
@@ -33,9 +24,6 @@ class JobProbeWork extends BackgroundJobWork {
 			while (!cancellation.requested()) { job_probe_yield(); }
 		} else if (self._behavior == JOB_PROBE_THROW) {
 			throw "background job probe failure";
-		} else if (self._behavior == JOB_PROBE_CLEANUP_THROW) {
-			JobProbeTemporary temporary = JobProbeTemporary();
-			assert(temporary != null);
 		}
 		job_probe_mark_finished(self._identity);
 		if (self._behavior == JOB_PROBE_CANCEL) {
@@ -229,16 +217,6 @@ int main() {
 	assert(thrownCompletion.kind == BACKGROUND_JOB_FAILED);
 	delete thrownCompletion;
 	assert(job_probe_disposals(15) == 1);
-	/* A throwing temporary destructor cannot escape the foreign thread entry,
-	 * strand its work, or poison the next invocation on the same worker. */
-	for (int attempt = 0; attempt < 64; attempt++) {
-		assert(submitProbe(executor, firstGeneration, 16, JOB_PROBE_CLEANUP_THROW).kind == BACKGROUND_JOB_SUBMITTED);
-		BackgroundJobCompletion cleanupFailure = waitCompletion(executor);
-		assert(cleanupFailure.kind == BACKGROUND_JOB_FAILED);
-		delete cleanupFailure;
-		assert(job_probe_disposals(16) == attempt + 1);
-		assert(job_probe_disposals(17) == attempt + 1);
-	}
 	assert(submitProbe(executor, firstGeneration, 18, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
 	BackgroundJobCompletion recovered = waitCompletion(executor);
 	assert(recovered.kind == BACKGROUND_JOB_COMPLETED);

@@ -142,8 +142,16 @@ def test_macos_ui2_common_mode_source(native_project, native_compile, sanitized)
     ("fixture", "marker"),
     [
         ("UI2MacOSSignal", "PASS: UI2 macOS scoped common-mode wake and worker signal"),
-        pytest.param("UI2MacOSFinalRelease", "UI2 final release worker entered", marks=pytest.mark.macos_gui),
-        pytest.param("UI2MacOSClosedRelease", "UI2 closed final release worker entered", marks=pytest.mark.macos_gui),
+        pytest.param(
+            "UI2MacOSFinalRelease",
+            "UI2 final release worker entered",
+            marks=pytest.mark.macos_gui,
+        ),
+        pytest.param(
+            "UI2MacOSClosedRelease",
+            "UI2 closed final release worker entered",
+            marks=pytest.mark.macos_gui,
+        ),
         pytest.param(
             "UI2MacOSViewInput",
             "PASS: UI2 macOS pointer admission follows effective eligibility",
@@ -159,12 +167,18 @@ def test_macos_ui2_common_mode_source(native_project, native_compile, sanitized)
             "PASS: native button cleanup completed around button receiver cleanup failed",
             marks=pytest.mark.macos_gui,
         ),
-        ("UI2MacOSViewState", "PASS: UI2 macOS native view state subtree eligibility and deferred observations"),
+        (
+            "UI2MacOSViewState",
+            "PASS: UI2 macOS native view state subtree eligibility and deferred observations",
+        ),
         (
             "UI2MacOSNativeSettlement",
             "PASS: UI2 macOS native settlements defer coalesce and drain with contained errors",
         ),
-        ("UI2MacOSDetachFault", "PASS: UI2 macOS detach failures retain actual attachment ownership"),
+        (
+            "UI2MacOSDetachFault",
+            "PASS: UI2 macOS detach failures retain actual attachment ownership",
+        ),
         pytest.param(
             "UI2MacOSContainer",
             "PASS: UI2 macOS container batches preserve order ownership and marked editing",
@@ -175,9 +189,18 @@ def test_macos_ui2_common_mode_source(native_project, native_compile, sanitized)
             "PASS: UI2 macOS native reorder preserves the active editor and marked text",
             marks=pytest.mark.macos_gui,
         ),
-        ("UI2MacOSPublisher", "PASS: UI2 macOS worker publication and cancellation drain"),
-        ("UI2MacOSExecutor", "PASS: UI2 macOS executor worker delivery timers suspension and callback drain"),
-        ("UI2MacOSScheduler", "PASS: UI2 macOS scheduled work uses common-mode deadlines and later turns"),
+        (
+            "UI2MacOSPublisher",
+            "PASS: UI2 macOS worker publication and cancellation drain",
+        ),
+        (
+            "UI2MacOSExecutor",
+            "PASS: UI2 macOS executor worker delivery timers suspension and callback drain",
+        ),
+        (
+            "UI2MacOSScheduler",
+            "PASS: UI2 macOS scheduled work uses common-mode deadlines and later turns",
+        ),
         pytest.param(
             "UI2MacOSApplicationHost",
             "PASS: UI2 macOS host attachment preserves delegate and drains application work",
@@ -343,8 +366,12 @@ def test_macos_ui2_scoped_worker_signal(
         assert "Callback scope destruction requires its creating thread" in ran.stderr
         assert "UI2 final release unexpectedly returned" not in ran.stdout
     elif fixture == "UI2MacOSButtonCloseFailure":
-        assert ran.returncode == -6, ran.stdout + ran.stderr
-        assert "Callback scope released before cancellation completed" in ran.stderr
+        assert (ran.returncode, ran.stderr) == (
+            1,
+            "Unhandled exception: button receiver cleanup failed\n",
+        )
+        assert marker not in ran.stdout
+        return
     else:
         assert ran.returncode == 0, ran.stdout + ran.stderr
     assert marker in ran.stdout

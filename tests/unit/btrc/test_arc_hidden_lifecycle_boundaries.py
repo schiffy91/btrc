@@ -9,6 +9,16 @@ import pytest
 from tests.unit.btrc.allocation_tracking_harness import FIXTURES, tracked_strict_matrix
 from tests.unit.btrc.dual_frontend_harness import compile_snippet_pair, strict_c11_matrix
 
+FATAL_ERRORS = {
+    "ThreadThrowingCycleBoundaryRuntime.btrc": "thread cycle hook failure",
+    "MutexThrowingCycleBoundaryRuntime.btrc": "mutex cycle hook failure",
+    "ThreadWorkerCleanupErrorRuntime.btrc": "worker cleanup failure",
+    "ThreadWorkerEntryErrorRuntime.btrc": "capture cleanup failure",
+    "MutexSetCycleBoundaryRuntime.btrc": "first mutex set failure",
+    "MutexRetainFailureRuntime.btrc": "cannot retain destroying managed object",
+    "ThreadMutexEmptyErrorRuntime.btrc": "",
+}
+
 BOUNDARY_CASES = (
     "ThreadUnjoinedCycleBoundaryRuntime.btrc",
     "MutexCycleBoundaryRuntime.btrc",
@@ -57,7 +67,7 @@ def test_hidden_arc_boundaries_free_wrappers_before_rethrow(
         fixture.stem,
     )
     for artifact in compiled:
-        tracked_strict_matrix(artifact, tmp_path)
+        tracked_strict_matrix(artifact, tmp_path, fatal_error=FATAL_ERRORS.get(fixture.name))
 
 
 def test_worker_arc_cleanup_precedes_final_try_state_cleanup(
@@ -72,7 +82,7 @@ def test_worker_arc_cleanup_precedes_final_try_state_cleanup(
         fixture.stem,
     )
     for artifact in compiled:
-        tracked_strict_matrix(artifact, tmp_path)
+        tracked_strict_matrix(artifact, tmp_path, fatal_error=FATAL_ERRORS.get(fixture.name))
 
 
 def test_worker_arc_cleanup_error_transfers_after_reclaiming_results(
@@ -87,7 +97,7 @@ def test_worker_arc_cleanup_error_transfers_after_reclaiming_results(
         fixture.stem,
     )
     for artifact in compiled:
-        tracked_strict_matrix(artifact, tmp_path)
+        tracked_strict_matrix(artifact, tmp_path, fatal_error=FATAL_ERRORS.get(fixture.name))
 
 
 def test_worker_entry_and_capture_errors_transfer_after_full_cleanup(
@@ -102,7 +112,7 @@ def test_worker_entry_and_capture_errors_transfer_after_full_cleanup(
         fixture.stem,
     )
     for artifact in compiled:
-        tracked_strict_matrix(artifact, tmp_path)
+        tracked_strict_matrix(artifact, tmp_path, fatal_error=FATAL_ERRORS.get(fixture.name))
 
 
 def test_mutex_set_forces_old_cycle_and_preserves_callback_error(
@@ -117,7 +127,7 @@ def test_mutex_set_forces_old_cycle_and_preserves_callback_error(
         fixture.stem,
     )
     for artifact in compiled:
-        tracked_strict_matrix(artifact, tmp_path)
+        tracked_strict_matrix(artifact, tmp_path, fatal_error=FATAL_ERRORS.get(fixture.name))
 
 
 @pytest.mark.parametrize(
@@ -141,4 +151,4 @@ def test_guarded_thread_mutex_failures_release_all_resources(
         fixture.stem,
     )
     for artifact in compiled:
-        tracked_strict_matrix(artifact, tmp_path)
+        tracked_strict_matrix(artifact, tmp_path, fatal_error=FATAL_ERRORS.get(fixture.name))

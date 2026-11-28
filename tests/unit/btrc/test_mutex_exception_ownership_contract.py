@@ -76,7 +76,7 @@ def test_owned_mutex_return_is_cleaned_if_local_cleanup_throws(
         "mutex-throwing-return-cleanup",
     )
     for artifact in compiled:
-        strict_c11_matrix(artifact, tmp_path)
+        strict_c11_matrix(artifact, tmp_path, fatal_error="return cleanup")
 
 
 def test_call_result_is_cleaned_if_owned_argument_cleanup_throws(
@@ -140,7 +140,7 @@ def test_call_result_is_cleaned_if_owned_argument_cleanup_throws(
         "mutex-throwing-call-suffix",
     )
     for artifact in compiled:
-        strict_c11_matrix(artifact, tmp_path)
+        strict_c11_matrix(artifact, tmp_path, fatal_error="argument cleanup")
 
 
 def test_optional_call_result_is_cleaned_if_receiver_cleanup_throws(
@@ -185,4 +185,4 @@ def test_optional_call_result_is_cleaned_if_receiver_cleanup_throws(
         "optional-throwing-receiver-cleanup",
     )
     for artifact in compiled:
-        strict_c11_matrix(artifact, tmp_path)
+        strict_c11_matrix(artifact, tmp_path, fatal_error="receiver cleanup")

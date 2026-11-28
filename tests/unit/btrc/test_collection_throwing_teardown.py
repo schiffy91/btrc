@@ -17,13 +17,13 @@ from tests.unit.btrc.runtime_ownership_harness import (
 )
 
 FIXTURES = Path(__file__).with_name("fixtures")
-CASES = (
-    "CollectionThrowingVectorRuntime.btrc",
-    "CollectionThrowingArrayRuntime.btrc",
-    "CollectionThrowingMapRuntime.btrc",
-    "CollectionThrowingSetRuntime.btrc",
-    "CollectionThrowingListRuntime.btrc",
-)
+CASES = {
+    "CollectionThrowingVectorRuntime.btrc": "vector-first",
+    "CollectionThrowingArrayRuntime.btrc": "array-first",
+    "CollectionThrowingMapRuntime.btrc": "map-key-first",
+    "CollectionThrowingSetRuntime.btrc": "set-failure",
+    "CollectionThrowingListRuntime.btrc": "list-first",
+}
 
 
 @pytest.fixture(scope="module")
@@ -56,7 +56,7 @@ def test_throwing_free_is_strict_and_has_dual_frontend_parity(
     fixture_name: str,
 ) -> None:
     output, artifacts = compiled_cases[fixture_name]
-    run_strict_matrix(artifacts, output)
+    run_strict_matrix(artifacts, output, fatal_error=CASES[fixture_name])
 
 
 @pytest.mark.parametrize("fixture_name", CASES)
@@ -65,13 +65,11 @@ def test_throwing_free_is_sanitizer_clean(
     sanitizer_toolchain: SanitizerToolchain,
     fixture_name: str,
 ) -> None:
-    # LeakSanitizer is disabled by the shared portable harness. The fixtures
-    # prove logical reclamation with counters and cleared backing topology;
-    # ASan/UBSan still detect double-free, use-after-free, and invalid access.
     output, artifacts = compiled_cases[fixture_name]
     for frontend, generated in artifacts:
         sanitized_build_and_run(
             generated,
             output / f"{frontend}-{Path(fixture_name).stem}-san",
             sanitizer_toolchain,
+            fatal_error=CASES[fixture_name],
         )

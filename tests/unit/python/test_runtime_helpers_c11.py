@@ -55,16 +55,17 @@ CLANG = HOST_CLANG
 NO_C11_RUNTIME = not HOST_C_COMPILERS or sys.platform == "win32"
 
 
-def _source(main: str) -> str:
+def _source(main: str, *, error_return=False) -> str:
     roots = {name for _registry, name in HELPER_ORDER}
     helpers = "\n\n".join(helper.c_source for helper in RUNTIME_CATALOG.definitions_for(roots))
-    return f"{RUNTIME_HELPER_HEADERS}\n{helpers}\n\n{main}\n"
+    define = "#define BTRC_ERROR_RETURN 1\n" if error_return else ""
+    return f"{define}{RUNTIME_HELPER_HEADERS}\n{helpers}\n\n{main}\n"
 
 
-def _compile(tmp_path: Path, compiler: str, main: str, *, ubsan=False) -> Path:
+def _compile(tmp_path: Path, compiler: str, main: str, *, ubsan=False, error_return=False) -> Path:
     source = tmp_path / "runtime_helpers.c"
     binary = tmp_path / ("runtime_helpers_ubsan" if ubsan else "runtime_helpers")
-    source.write_text(_source(main))
+    source.write_text(_source(main, error_return=error_return))
     command = [
         compiler,
         "-std=c11",
@@ -93,51 +94,29 @@ def _compile(tmp_path: Path, compiler: str, main: str, *, ubsan=False) -> Path:
 @pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS)
 def test_foreign_thread_boundary_cleans_tls_and_contains_exceptions(tmp_path: Path, c_compiler: str):
     main = r"""
-static int disposed;
-static int cleanup_throws;
-static void* take_slot(void* raw) {
-    void* volatile* slot = (void* volatile*)raw;
-    void* value = *slot;
-    *slot = NULL;
-    return value;
-}
-static void dispose_slot(void* value) {
-    (void)value;
-    disposed++;
-    if (cleanup_throws) __btrc_throw("cleanup failure");
-}
 static int action(void* raw) {
     int mode = *(int*)raw;
-    __btrc_destroyed_tracking_begin();
-    __btrc_mark_destroyed(raw);
-    __btrc_destroyed_tracking_end();
+    if (__btrc_tls.native_entry_depth != 1) return -1;
     if (mode == 2) {
         int result = 73;
-        int level = __btrc_tls.try_top;
         if (__btrc_native_thread_invoke(action, raw, &result) != 1
-                || result != 73 || __btrc_tls.try_top != level) return -2;
+                || result != 73 || __btrc_tls.native_entry_depth != 1) return -2;
     }
-    if (mode == 1 || mode == 3) {
-        void* volatile slot = raw;
-        cleanup_throws = mode == 3;
-        __btrc_register_direct_cleanup((void*)&slot, take_slot, dispose_slot);
-        __btrc_throw("callback failure");
-    }
+    if (mode == 1) __btrc_error_raise("callback failure");
     return 42;
 }
 static int clean(void) {
-    return __btrc_tls.try_stack == NULL && __btrc_tls.cleanup_stack == NULL
-        && __btrc_tls.try_top == -1 && __btrc_tls.cleanup_top == -1
-        && __btrc_tls.destroyed == NULL && __btrc_tls.destroyed_cap == 0;
+    return __btrc_tls.error_pending == 0 && __btrc_tls.foreign_wait == 0
+        && __btrc_tls.native_entry_depth == 0;
 }
 static void* worker(void* unused) {
     (void)unused;
     if (!clean()) return (void*)1;
     for (int index = 0; index < 256; index++) {
-        int mode = index % 4;
+        int mode = index % 3;
         int result = 73;
         int status = __btrc_native_thread_invoke(action, &mode, &result);
-        int failed = mode == 1 || mode == 3;
+        int failed = mode == 1;
         if (status != failed || result != (failed ? 0 : 42) || !clean()) return (void*)2;
     }
     int result = 73;
@@ -151,10 +130,10 @@ int main(void) {
     if (pthread_create(&thread, NULL, worker, NULL) != 0) return 1;
     void* result = NULL;
     if (pthread_join(thread, &result) != 0 || result != NULL) return 2;
-    return disposed == 128 ? 0 : 3;
+    return 0;
 }
 """
-    binary = _compile(tmp_path, c_compiler, main)
+    binary = _compile(tmp_path, c_compiler, main, error_return=True)
     result = subprocess.run([binary], capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, (result.returncode, result.stderr)
 
