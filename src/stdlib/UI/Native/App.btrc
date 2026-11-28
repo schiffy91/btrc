@@ -167,18 +167,47 @@ class AppTouch {
 	public bool isActive() { return self.phase != APP_TOUCH_ENDED && self.phase != APP_TOUCH_CANCELLED; }
 }
 
+enum AppTouchGestureKind {
+	APP_TOUCH_GESTURE_SWIPE = 1,
+	APP_TOUCH_GESTURE_PINCH = 2,
+	APP_TOUCH_GESTURE_HOLD = 3
+};
+
+/// Compositor measurements when individual trackpad contacts are unavailable.
+/// The origin is the pointer at begin. Translation is cumulative logical points,
+/// scale is relative to begin, and rotation is cumulative counterclockwise radians.
+class AppTouchGesture {
+	public AppTouchGestureKind kind;
+	public AppGesturePhase phase;
+	public int fingers;
+	public double originX;
+	public double originY;
+	public double translationX;
+	public double translationY;
+	public double scale;
+	public double rotation;
+
+	public AppTouchGesture(AppTouchGestureKind kind, AppGesturePhase phase, int fingers, double x, double y, double dx, double dy, double scale, double rotation) {
+		self.kind = kind; self.phase = phase; self.fingers = fingers;
+		self.originX = x; self.originY = y; self.translationX = dx; self.translationY = dy;
+		self.scale = scale; self.rotation = rotation;
+	}
+}
+
 /* Every touch on one view's surface at one instant, including those that
  * end in this frame. The timestamp is monotonic seconds; the surface size is
  * in points. */
 class AppTouchEvent {
 	public double timestamp;
+	/// Present for a compositor gesture. In this case touches is empty.
+	public AppTouchGesture? gesture;
 	public Vector<AppTouch> touches;
 	public double surfaceWidth;
 	public double surfaceHeight;
 	public AppKeyModifiers modifiers;
 
-	public AppTouchEvent(double timestamp, Vector<AppTouch> touches, double surfaceWidth, double surfaceHeight, AppKeyModifiers? modifiers = null) {
-		self.timestamp = timestamp;
+	public AppTouchEvent(double timestamp, Vector<AppTouch> touches, double surfaceWidth, double surfaceHeight, AppKeyModifiers? modifiers = null, AppTouchGesture? gesture = null) {
+		self.timestamp = timestamp; self.gesture = gesture;
 		self.touches = touches;
 		self.surfaceWidth = surfaceWidth;
 		self.surfaceHeight = surfaceHeight;
@@ -186,6 +215,8 @@ class AppTouchEvent {
 	}
 
 	public int activeCount() {
+		var gesture = self.gesture;
+		if (gesture != null) { return gesture.phase == APP_GESTURE_ENDED || gesture.phase == APP_GESTURE_CANCELLED ? 0 : gesture.fingers; }
 		int count = 0;
 		for touch in self.touches { if (touch.isActive()) { count++; } }
 		return count;
@@ -199,6 +230,8 @@ class AppTouchEvent {
 	/* True when a touch of this frame was cancelled: the system or the
 	 * provider took the sequence away rather than the fingers lifting. */
 	public bool isCancelled() {
+		var gesture = self.gesture;
+		if (gesture != null) { return gesture.phase == APP_GESTURE_CANCELLED; }
 		for touch in self.touches { if (touch.phase == APP_TOUCH_CANCELLED) { return true; } }
 		return false;
 	}

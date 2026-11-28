@@ -31,11 +31,11 @@ from tests.unit.python.linux_provider_fixtures import require_linux_reader, tran
 from tests.unit.python.test_headless_session import ROOT, SESSION, _require_session_tools
 
 NATIVE = ROOT / "tests/native/gui/linux"
-PROVIDER = ROOT / "src/stdlib/GUI/Linux/Wayland"
+PROVIDER = ROOT / "src/stdlib/UI/Native/Linux/Wayland"
 PROBE = NATIVE.parent / "conformance/probes/linux"
 CLIENT_SOURCES = tuple(
     PROVIDER / f"{name}.c"
-    for name in ("Wire", "Window", "Input", "Keymap", "GPUWire", "Cursor", "TextInput", "Clipboard")
+    for name in ("Wire", "Window", "Input", "TouchInput", "Keymap", "GPUWire", "Cursor", "TextInput", "Clipboard")
 )
 
 PLATFORM_SOURCES = tuple(
@@ -55,8 +55,8 @@ PLATFORM_SOURCES = tuple(
         "TextField",
         "AccessibleField",
     )
-) + (PROVIDER.parent.parent / "Text/LineBreak.c", PROVIDER.parent.parent / "Text/Grapheme.c")
-SYSTEM_TEXT = PROVIDER.parent.parent / "Text/SystemText.c"
+) + (ROOT / "src/stdlib/Core/Text/Unicode/LineBreak.c", ROOT / "src/stdlib/Core/Text/Unicode/Grapheme.c")
+SYSTEM_TEXT = ROOT / "src/stdlib/UI/Fonts/Linux/Fonts/SystemText.c"
 
 
 def wayland_client_libdir() -> str | None:

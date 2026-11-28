@@ -6,6 +6,7 @@
 #include "Cursor.h"
 #include "Clipboard.h"
 #include "TextInput.h"
+#include "TouchInput.h"
 
 #include <linux/input-event-codes.h>
 #include <stdlib.h>
@@ -24,6 +25,7 @@ struct BtrcWaylandSeat {
     BtrcWaylandCursor cursor;
     BtrcWaylandClipboard clipboard;
     BtrcWaylandTextInput text;
+    BtrcWaylandTouchInput touches;
     uint32_t keyboard;
     uint32_t modifiers;
     uint32_t active;
@@ -266,6 +268,7 @@ static bool seatEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEven
         dropDevice(s, &s->pointer, 1);
         s->pointerFocus = NULL;
     }
+    if (!btrcWaylandTouchDevices(&s->touches,(capabilities & 4) != 0,s->pointer,s->version)) return false;
     if ((capabilities & 2) && !s->keyboard) {
         s->keyboard = btrcWaylandObject(event->wire, "wl_keyboard", s, keyboardEvent, 1u);
         if (!s->keyboard || !btrcWaylandSend(event->wire, id, 1, "u", s->keyboard)) { return false; }
@@ -282,6 +285,7 @@ bool btrcWaylandSeatBind(BtrcWaylandDisplay *d, uint32_t name, uint32_t version)
     s->repeatRate = 25;
     s->version = version < 7 ? version : 7;
     s->object = btrcWaylandObject(d->wire, "wl_seat", s, seatEvent, 0);
+    s->touches = (BtrcWaylandTouchInput){.display=d,.seat=s->object,.name=name};
     s->next = d->seats;
     d->seats = s;
     return s->object && btrcWaylandSend(d->wire, d->registry, 0, "usuu", name, "wl_seat", s->version, s->object) &&
@@ -297,6 +301,8 @@ void btrcWaylandSeatRemove(BtrcWaylandDisplay *d, uint32_t name) {
     for (BtrcWaylandWindow *w = d->windows; w; w = w->next) {
         if (w->activationSeat == s->object) { w->activationSeat = 0; w->activationSerial = 0; }
     }
+    btrcWaylandTouchDevices(&s->touches,false,0,s->version);
+    btrcWaylandTouchForget(&s->touches,NULL);
     btrcWaylandTextClose(&s->text);
     btrcWaylandClipboardClose(&s->clipboard);
     btrcWaylandCursorClose(s->display, &s->cursor);
@@ -306,6 +312,13 @@ void btrcWaylandSeatRemove(BtrcWaylandDisplay *d, uint32_t name) {
     btrcWaylandRetire(d->wire, s->object);
     btrcWaylandKeymapFree(s->keymap);
     free(s);
+}
+
+bool btrcWaylandBindGestures(BtrcWaylandDisplay *d) {
+    for (BtrcWaylandSeat *s=d->seats; s; s=s->next) {
+        if (!btrcWaylandTouchDevices(&s->touches,s->touches.touch != 0,s->pointer,s->version)) return false;
+    }
+    return true;
 }
 
 bool btrcWaylandBindClipboards(BtrcWaylandDisplay *d) {
@@ -358,6 +371,7 @@ bool btrcWaylandPointerPosition(BtrcWaylandDisplay *d, uint32_t window, double *
 void btrcWaylandSeatForget(BtrcWaylandDisplay *d, BtrcWaylandWindow *w) {
     for (BtrcWaylandSeat *s = d->seats; s; s = s->next) {
         if (s->pointerFocus == w) { s->pointerFocus = NULL; }
+        btrcWaylandTouchForget(&s->touches,w);
         btrcWaylandTextForget(&s->text, w);
         if (s->keyboardFocus == w) { s->keyboardFocus = NULL; s->nextRepeat = 0; }
     }

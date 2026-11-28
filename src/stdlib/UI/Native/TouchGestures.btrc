@@ -42,6 +42,8 @@ interface ITouchGestureRecognizer {
 
 /* The active touches of one frame, reduced to what gestures measure. */
 class TouchCluster {
+	private AppTouchGesture? _gesture;
+	private int _count = 0;
 	public Vector<AppTouch> touches = [];
 	public double centroidX = 0.0;
 	public double centroidY = 0.0;
@@ -52,6 +54,14 @@ class TouchCluster {
 	class TouchCluster of(AppTouchEvent event) {
 		var cluster = TouchCluster();
 		cluster.timestamp = event.timestamp;
+		cluster._count = event.activeCount();
+		var gesture = event.gesture;
+		if (gesture != null) {
+			cluster._gesture = gesture;
+			cluster.centroidX = gesture.originX + gesture.translationX;
+			cluster.centroidY = gesture.originY + gesture.translationY;
+			return cluster;
+		}
 		for touch in event.touches { if (touch.isActive()) { cluster.touches.push(touch); } }
 		int count = cluster.touches.length;
 		if (count == 0) { return cluster; }
@@ -68,7 +78,7 @@ class TouchCluster {
 
 	class double length(double x, double y) { return Math.sqrtDouble(x * x + y * y); }
 
-	public int count() { return self.touches.length; }
+	public int count() { return self._count; }
 
 	public AppTouch? find(long long id) {
 		for touch in self.touches { if (touch.id == id) { return touch; } }
@@ -77,6 +87,9 @@ class TouchCluster {
 
 	/* The same fingers, whatever their order. */
 	public bool sameTouches(TouchCluster other) {
+		var gesture = self._gesture;
+		var before = other._gesture;
+		if (gesture != null || before != null) { return gesture != null && before != null && gesture.kind == before.kind && gesture.phase != APP_GESTURE_BEGAN; }
 		if (other.touches.length != self.touches.length) { return false; }
 		for touch in self.touches { if (other.find(touch.id) == null) { return false; } }
 		return true;
@@ -86,6 +99,9 @@ class TouchCluster {
 	 * radians, counterclockwise on screen positive. Zero unless both frames
 	 * hold the same two or more touches. */
 	public double rotationSince(TouchCluster previous) {
+		var gesture = self._gesture;
+		var before = previous._gesture;
+		if (gesture != null && before != null) { return gesture.rotation - before.rotation; }
 		if (self.touches.length < 2 || !self.sameTouches(previous)) { return 0.0; }
 		double total = 0.0;
 		int counted = 0;
@@ -239,7 +255,9 @@ class PinchGestureRecognizer implements ITouchGestureRecognizer {
 			self._velocity.reset(); self._velocity.add(event.timestamp, 1.0);
 			return;
 		}
-		if (cluster.sameTouches(self._previous) && self._previous.spread > 0.5) { self._scale *= cluster.spread / self._previous.spread; }
+		var gesture = event.gesture;
+		if (gesture != null) { self._scale = gesture.scale; }
+		else if (cluster.sameTouches(self._previous) && self._previous.spread > 0.5) { self._scale *= cluster.spread / self._previous.spread; }
 		self._previous = cluster;
 		self._velocity.add(event.timestamp, self._scale);
 		if (self._state == TOUCH_GESTURE_POSSIBLE) {

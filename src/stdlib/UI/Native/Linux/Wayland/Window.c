@@ -372,6 +372,13 @@ static bool registryEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
     BtrcWaylandDisplay *d = owner;
     uint32_t name = btrcWaylandUint(event);
     if (opcode == 1) {
+        if (name == d->gesturesName) {
+            uint32_t manager=d->gestures;
+            d->gestures=d->gesturesName=0;
+            if (!btrcWaylandBindGestures(d)) return false;
+            if (d->gestureVersion>=2) destroyRequest(d->wire,manager,2);
+            else btrcWaylandRetire(d->wire,manager);
+        }
         if (name == d->dialogManagerName) { d->dialogManagerName = 0; }
         if (name == d->subcompositorName) { d->subcompositorName = 0; }
         for (int i = 0; i < 2; ++i) {
@@ -402,6 +409,12 @@ static bool registryEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
     if (!strcmp(interface, "xdg_wm_dialog_v1")) { d->dialogManagerName = name; return true; }
     if (!strcmp(interface, "wp_cursor_shape_manager_v1") && !d->cursorManager) {
         return (d->cursorManager = bindGlobal(d, name, "wp_cursor_shape_manager_v1", 1, d, NULL)) != 0;
+    }
+    if (!strcmp(interface,"zwp_pointer_gestures_v1") && !d->gestures) {
+        d->gestureVersion = version < 3 ? version : 3;
+        d->gesturesName = name;
+        d->gestures = bindGlobal(d,name,interface,d->gestureVersion,d,NULL);
+        return d->gestures && btrcWaylandBindGestures(d);
     }
     if (!strcmp(interface, "zwp_text_input_manager_v3") && !d->textManager) {
         d->textManager = bindGlobal(d, name, "zwp_text_input_manager_v3", 1, d, NULL);

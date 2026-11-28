@@ -219,7 +219,24 @@ void recordingText() {
 	Expect.throws(parseWithoutSurface, "surface comes first");
 }
 
+void compositorGestures() {
+	var log = Log();
+	var gestures = TouchGestureSet().add(PinchGestureRecognizer(PinchLog(log))).add(RotateGestureRecognizer(RotateLog(log))).add(PanGestureRecognizer(PanLog(log), 2)).add(SwipeGestureRecognizer(SwipeLog(log), 2));
+	Vector<AppTouch> contacts = [];
+	var start = AppTouchGesture(APP_TOUCH_GESTURE_PINCH, APP_GESTURE_BEGAN, 2, 50.0, 40.0, 0.0, 0.0, 1.0, 0.0);
+	gestures.touches(AppTouchEvent(0.0, contacts, 100.0, 80.0, null, start));
+	var update = AppTouchGesture(APP_TOUCH_GESTURE_PINCH, APP_GESTURE_CHANGED, 2, 50.0, 40.0, 35.0, 1.0, 1.4, 0.3);
+	gestures.touches(AppTouchEvent(0.1, contacts, 100.0, 80.0, null, update));
+	var cancel = AppTouchGesture(APP_TOUCH_GESTURE_PINCH, APP_GESTURE_CANCELLED, 2, 50.0, 40.0, 35.0, 1.0, 1.4, 0.3);
+	gestures.touches(AppTouchEvent(0.11, contacts, 100.0, 80.0, null, cancel));
+	Expect.contains(log.last("pinch cancelled"), "scale=1.40");
+	Expect.contains(log.last("rotate cancelled"), "rotation=0.30");
+	Expect.contains(log.last("pan cancelled"), "translation=35.00,1.00");
+	Expect.intEq(log.count("swipe "), 1);
+}
+
 int main() {
+	compositorGestures();
 	pinchAndRotate();
 	swipeAndPager();
 	panAcrossFingerCounts();

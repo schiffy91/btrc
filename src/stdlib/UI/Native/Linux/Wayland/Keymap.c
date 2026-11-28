@@ -422,6 +422,8 @@ static unsigned special(uint32_t sym) {
     case 0xff08: return BTRC_SHIM_KEY_BACKSPACE;
     case 0xffff: case 0xff9f: return BTRC_SHIM_KEY_DELETE;
     case 0xff50: case 0xff95: return BTRC_SHIM_KEY_HOME;
+    case 0xff55: case 0xff9a: return BTRC_SHIM_KEY_PAGE_UP;
+    case 0xff56: case 0xff9b: return BTRC_SHIM_KEY_PAGE_DOWN;
     case 0xff57: case 0xff9c: return BTRC_SHIM_KEY_END;
     case 0xffe1: return BTRC_SHIM_KEY_LSHIFT;
     case 0xffe2: return BTRC_SHIM_KEY_RSHIFT;
