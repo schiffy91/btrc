@@ -972,7 +972,8 @@ class CNativeLowerer {
 		}
 		IRNode nativeCall = IRNode.call(declaration.name, nativeArguments);
 		if (returnsValue) {
-			body.push(IRNode.assignment(IRNode.fieldAccess(result, "value", true), nativeCall));
+			string valueType = self.cTypes.lower(declaration.returnType.genericArgs().get(0));
+			body.push(IRNode.assignment(IRNode.fieldAccess(result, "value", true), self.boundary.nativeValue(nativeCall, valueType)));
 		} else { body.push(IRNode.expressionStatement(nativeCall)); }
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [context])));
 		if (returnsValue) { self.boundary.releaseStoredLocal(context, contextType, body); }
@@ -1129,7 +1130,8 @@ class CNativeLowerer {
 		IRNode registration = IRNode.call(declaration.name, nativeArguments);
 		Node? registrationResult = callback.registrationResult;
 		if (!callback.registrationStatus.isEmpty() && registrationResult != null) {
-			body.push(IRNode.variableDeclaration(self.cTypes.lower(registrationResult), "registrationStatus", registration));
+			string statusType = self.cTypes.lower(registrationResult);
+			body.push(IRNode.variableDeclaration(statusType, "registrationStatus", self.boundary.nativeValue(registration, statusType)));
 			body.push(IRNode.ifStatement(IRNode.unary("!", self.storedStatusSucceeds(IRNode.variable("registrationStatus"), callback.registrationStatus), true), self.boundary.storedActivationFailure(callback, contextSymbol, context, f"Stored callback {declaration.name}: registration failed"), null));
 		} else { body.push(IRNode.expressionStatement(registration)); }
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_publish", [context, token])));
