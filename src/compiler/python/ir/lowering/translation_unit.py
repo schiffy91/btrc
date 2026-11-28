@@ -216,7 +216,13 @@ class TranslationUnitLowerer:
         self._emit_fn_ptr_typedefs()
         self._session.module.enum_defs = self._types.atomic_lock_free_proofs() + self._session.module.enum_defs
         self._cleanup_slots.finalize()
-        self._exceptions.finish_error_frames(self._session.module)
+        if self._session.module.error_return and self._session.owned_group is not None:
+            if not self._session.declarations_elsewhere:
+                self._facts.error_definitions = {
+                    f.name: f for f in self._session.module.function_defs if f.name in self._session.definition_owners
+                }
+            self._session.module.error_definitions = frozenset(self._facts.error_definitions)
+        self._exceptions.finish_error_frames(self._session.module, self._facts.error_definitions)
         if self._session.owned_group is None:
             self._exceptions.apply_setjmp_volatility(self._session.module)
         else:

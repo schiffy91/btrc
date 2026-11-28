@@ -30,6 +30,7 @@ from ..ir.lowering.exceptions import ExceptionLowerer, FunctionEffect, Parameter
 from ..ir.lowering.session import ModuleLoweringFacts, ProgramLoweringFacts
 from ..ir.lowering.types import CodegenError
 from ..ir.nodes import CType, IRCall, IRFunctionRef, IRInclude, IRModule, IRNode, IRVar
+from ..ir.optimization.exceptions.effects import ErrorClause, ErrorEffectAnalysis, ErrorEffectSolution
 from ..ir.optimization.optimizer import IROptimizer
 from ..ir.verifier import IRVerifier
 from ..runtime.catalog import RuntimeHelperCatalog
@@ -189,6 +190,10 @@ class ModuleUnitRecord:
     kept_instances: frozenset[str] = frozenset()
     declaration_roots: tuple[str, ...] = ()
     declaration_digest: str = ""
+    error_return: bool = False
+    has_raise: bool = False
+    effect_clauses: tuple[ErrorClause, ...] = ()
+    effect_reads: Mapping[str, bool] = field(default_factory=dict)
 
     @staticmethod
     def _name(value: str) -> str:
@@ -236,7 +241,10 @@ class ModuleUnitRecord:
     def to_text(self) -> str:
         """Encode the shared metadata; generated C travels separately."""
         try:
-            lines = ["btrc-module-unit-record\t6", "group\t" + self._name(self.group)]
+            lines = [
+                "btrc-module-unit-record\t" + ("7" if self.error_return else "6"),
+                "group\t" + self._name(self.group),
+            ]
             flags = (
                 self.kept,
                 self.has_setjmp,
@@ -245,6 +253,8 @@ class ModuleUnitRecord:
                 self.defines_entry,
                 self.program_release,
             )
+            if self.error_return:
+                flags = (self.kept, self.releases_cyclable, self.defines_entry, self.program_release, self.has_raise)
             lines.append("flags\t" + "\t".join("1" if flag else "0" for flag in flags))
             for name, values in (
                 ("exports", self.exports),
@@ -268,6 +278,15 @@ class ModuleUnitRecord:
                 ("graph-edges", self.graph.edges),
                 ("consulted-sources", self.consulted_sources),
             )
+            if self.error_return:
+                rows = sorted({clause.row() for clause in self.effect_clauses})
+                for row in rows:
+                    ErrorClause.from_row(row)
+                lines.extend((f"@effect-clauses\t{len(rows)}", *rows))
+                reads = {atom: "1" if value else "0" for atom, value in self.effect_reads.items()}
+                if any(atom == "1" or not ErrorClause.valid_atom(atom) for atom in reads):
+                    return ""
+                sections = (("effect-reads", reads), *sections[2:])
             for section, entries in sections:
                 lines.append(f"@{section}\t{len(entries)}")
                 for name, value in sorted(entries.items()):
@@ -294,10 +313,19 @@ class ModuleUnitRecord:
                 return None
             cls._name(group)
             lines = metadata.split("\n")
-            if len(lines) < 9 or lines[:2] != ["btrc-module-unit-record\t6", "group\t" + group]:
+            if (
+                len(lines) < 9
+                or lines[0] not in {"btrc-module-unit-record\t6", "btrc-module-unit-record\t7"}
+                or lines[1] != "group\t" + group
+            ):
                 return None
+            error_return = lines[0].endswith("\t7")
             flags = lines[2].split("\t")
-            if len(flags) != 7 or flags[0] != "flags" or any(flag not in ("0", "1") for flag in flags[1:]):
+            if (
+                len(flags) != (6 if error_return else 7)
+                or flags[0] != "flags"
+                or any(flag not in ("0", "1") for flag in flags[1:])
+            ):
                 return None
             lists = []
             for line, name in zip(
@@ -311,13 +339,20 @@ class ModuleUnitRecord:
                 lists.append(tuple(cls._name(value) for value in values))
             cursor = 9
             sections = []
-            for name in (
-                "exported-effects",
-                "consulted-effects",
-                "realtime-proofs",
-                "graph-edges",
-                "consulted-sources",
-            ):
+            clauses = ()
+            if error_return:
+                label, count_text = lines[cursor].split("\t")
+                count = cls._number(count_text)
+                cursor += 1
+                if label != "@effect-clauses" or count > len(lines) - cursor:
+                    return None
+                rows = lines[cursor : cursor + count]
+                if rows != sorted(set(rows)):
+                    return None
+                clauses = tuple(map(ErrorClause.from_row, rows))
+                cursor += count
+            effect_sections = ("effect-reads",) if error_return else ("exported-effects", "consulted-effects")
+            for name in (*effect_sections, "realtime-proofs", "graph-edges", "consulted-sources"):
                 label, count = lines[cursor].split("\t")
                 count = cls._number(count)
                 cursor += 1
@@ -329,6 +364,11 @@ class ModuleUnitRecord:
                     cls._name(key)
                     if key in entries:
                         return None
+                    if name == "effect-reads":
+                        if key == "1" or not ErrorClause.valid_atom(key) or values not in (["0"], ["1"]):
+                            return None
+                        entries[key] = values == ["1"]
+                        continue
                     if name in ("exported-effects", "consulted-effects", "consulted-sources"):
                         if len(values) != 1:
                             return None
@@ -352,7 +392,12 @@ class ModuleUnitRecord:
             ):
                 return None
             exports, helpers, roots, kept, graph_roots, instances = lists
-            exported, consulted, proofs, edges, sources = sections
+            reads = {}
+            if error_return:
+                reads, proofs, edges, sources = sections
+                exported, consulted = {}, {}
+            else:
+                exported, consulted, proofs, edges, sources = sections
             instance_set, kept_set = frozenset(instances), frozenset(kept)
             if (
                 len(instance_set) != len(instances)
@@ -366,13 +411,17 @@ class ModuleUnitRecord:
                 text=text,
                 kept=flags[1] == "1",
                 exports=exports,
-                has_setjmp=flags[2] == "1",
-                effects_solved=flags[3] == "1",
+                has_setjmp=not error_return and flags[2] == "1",
+                effects_solved=not error_return and flags[3] == "1",
                 exported_effects=exported,
                 consulted_effects=consulted,
-                releases_cyclable=flags[4] == "1",
-                defines_entry=flags[5] == "1",
-                program_release=flags[6] == "1",
+                releases_cyclable=flags[2 if error_return else 4] == "1",
+                defines_entry=flags[3 if error_return else 5] == "1",
+                program_release=flags[4 if error_return else 6] == "1",
+                error_return=error_return,
+                has_raise=error_return and flags[5] == "1",
+                effect_clauses=clauses,
+                effect_reads=reads,
                 helpers=helpers,
                 realtime_roots=roots,
                 realtime_proofs=proofs,
@@ -410,6 +459,9 @@ class _GroupState:
     key: str
     lines: int = 0
     record: ModuleUnitRecord | None = None
+    effect_clauses: tuple[ErrorClause, ...] = ()
+    has_raise: bool = False
+    mentions: frozenset[str] = frozenset()
     stale: bool = False
     worker: int = -1
     exports: tuple[str, ...] = ()
@@ -968,6 +1020,7 @@ class SharedDeclarations:
                 declaration for declaration in unit.preprocessor_decls if not self._native_include(declaration)
             ],
             freestanding=unit.freestanding,
+            error_return=unit.error_return,
             needs_runtime=unit.needs_runtime,
             helper_decls=list(unit.helper_decls),
         )
@@ -1136,7 +1189,7 @@ class ModuleUnitCompiler:
 
     @classmethod
     def _cache_key(cls, context: str, group: str, source: str, program: str) -> str:
-        digest = hashlib.sha256(b"btrc-module-unit-v8\n")
+        digest = hashlib.sha256(b"btrc-module-unit-v9\n")
         for value in (context, group, source, program):
             cls._append_key_field(digest, value)
         return digest.hexdigest()
@@ -1180,6 +1233,8 @@ class ModuleUnitCompiler:
     def program_facts_digest(cls, sections: dict[str, list[str]]) -> str:
         digest = hashlib.sha256(b"btrc-module-program-v1\n")
         for name in cls._PROGRAM_FACT_SECTIONS:
+            if name == "trycatch" and name not in sections:
+                continue
             values = sections[name]
             for value in (name, str(len(values)), *values):
                 cls._append_key_field(digest, value)
@@ -1193,7 +1248,9 @@ class ModuleUnitCompiler:
         return digest.hexdigest()
 
     @classmethod
-    def _program_facts_digest(cls, analyzed, facts: ProgramLoweringFacts, source: ResolvedSource) -> str:
+    def _program_facts_digest(
+        cls, analyzed, facts: ProgramLoweringFacts, source: ResolvedSource, *, error_return: bool = False
+    ) -> str:
         renderer = AstCanonicalRenderer.position_free_renderer()
 
         def arguments(values) -> list[str]:
@@ -1252,6 +1309,8 @@ class ModuleUnitCompiler:
                 and plan.reaches(declaration)
             ],
         }
+        if error_return:
+            del sections["trycatch"]
         return cls.program_facts_digest(sections)
 
     def compile(
@@ -1301,10 +1360,12 @@ class ModuleUnitCompiler:
         )
         shared.merge_into(program_unit)
         program_graph = ModuleUnitGraph.from_unit(program_unit, program_facts)
-        program_setjmp = self.setjmp_functions(program_unit)
+        program_setjmp = frozenset() if options.error_return else self.setjmp_functions(program_unit)
+        program_rules, program_raises, program_mentions = self.error_inputs(program_unit, "unit-program")
+        program_solution = None
         program_releases = IROptimizer.releases_cyclable_values(program_unit)
         dependencies = interfaces.dependencies(source, groups)
-        program_digest = self._program_facts_digest(analyzed, facts, source)
+        program_digest = self._program_facts_digest(analyzed, facts, source, error_return=options.error_return)
         group_sources, group_lines = self._group_sources(source, groups)
         context = self._cache_context(options, source.native_plan.target.label, self._native_defines)
         # Preserve both existing semantic authorities until their contents,
@@ -1321,7 +1382,8 @@ class ModuleUnitCompiler:
                 ModuleUnitRecord.from_text(payload.record, payload.text, name) if payload is not None else None
             )
             if state.record is not None and (
-                payload.interface_header != interfaces.group_header(name)
+                state.record.error_return != options.error_return
+                or payload.interface_header != interfaces.group_header(name)
                 or payload.link_plan_fragment
                 != NativeLinkPlan.module_fragment(self.unit_name(name), state.record.text, state.record.kept)
             ):
@@ -1368,6 +1430,22 @@ class ModuleUnitCompiler:
                     if (state.record.defines_entry and state.record.program_release != releases)
                     or (needs_solve and not state.record.effects_solved)
                 ]
+                error_solution = None
+                if options.error_return:
+                    inputs = [(self.unit_name(state.name), state if state.stale else state.record) for state in states]
+                    rules = [("unit-program", program_rules), *((name, row.effect_clauses) for name, row in inputs)]
+                    error_solution, owned_entries = self._solve_errors(
+                        rules, program_raises or any(row.has_raise for _, row in inputs), facts
+                    )
+                    for state in reused:
+                        recorded = {name for name in state.record.exports if name.startswith("__btrc_entry_")}
+                        if recorded != owned_entries.get(self.unit_name(state.name), set()):
+                            relower.append(state)
+                    relower.extend(
+                        state
+                        for state in reused
+                        if any(error_solution.holds(atom) != old for atom, old in state.record.effect_reads.items())
+                    )
                 if relower:
                     self._mark_stale(relower)
                     continue
@@ -1379,13 +1457,13 @@ class ModuleUnitCompiler:
                 if needs_solve:
                     workers = self._pool(local, lowering, shared, options, len(stale))
                     program_effects = self._solve_setjmp(workers, program_unit, stale, fixed, solved)
-                exporters = self._exporters(states)
                 relower = [
                     state
                     for state in reused
                     if any(solved.get(name) != effect for name, effect in state.record.consulted_effects.items())
                 ]
-                relower.extend(self._summary_cycles(states, exporters, relower))
+                if needs_solve:
+                    relower.extend(self._summary_cycles(states, self._exporters(states), relower))
                 if relower:
                     self._mark_stale(relower)
                     continue
@@ -1432,6 +1510,10 @@ class ModuleUnitCompiler:
                             "group": state.name,
                             "releases": releases,
                             "solve": needs_solve,
+                            "entries": frozenset(owned_entries.get(self.unit_name(state.name), ()))
+                            if error_solution
+                            else frozenset(),
+                            "error_atoms": error_solution.project(state.mentions) if error_solution else frozenset(),
                             "solved": delta,
                             "reset": reset,
                             "realtime_safe": state.realtime_reached,
@@ -1450,6 +1532,10 @@ class ModuleUnitCompiler:
                     text=reply["text"],
                     kept=reply["kept"],
                     exports=reply["exports"],
+                    error_return=options.error_return,
+                    has_raise=state.has_raise,
+                    effect_clauses=state.effect_clauses,
+                    effect_reads=reply["effect_reads"],
                     has_setjmp=state.has_setjmp,
                     effects_solved=needs_solve,
                     exported_effects={name: solved[name] for name in state.exports if name in solved},
@@ -1503,10 +1589,15 @@ class ModuleUnitCompiler:
         for state in states:
             helpers.update(state.record.helpers)
         program_unit.runtime_roots.update(helpers)
-        ExceptionLowerer.apply_setjmp_volatility(
-            program_unit, solved, call_effects=program_effects, setjmp_functions=program_setjmp
-        )
-        self.optimize_unit(program_unit, options, releases)
+        if error_solution is not None:
+            analysis = ErrorEffectAnalysis(program_unit, self._runtime_catalog, HOSTED_ABI)
+            program_solution = analysis.unit_solution("unit-program", error_solution.project(program_mentions))
+            program_solution.owned_entries = frozenset(owned_entries.get("unit-program", ()))
+        else:
+            ExceptionLowerer.apply_setjmp_volatility(
+                program_unit, solved, call_effects=program_effects, setjmp_functions=program_setjmp
+            )
+        self.optimize_unit(program_unit, options, releases, error_solution=program_solution)
         # Only this owner refuses, over every unit's surviving references.
         hosted.extend(IROptimizer.unavailable_hosted_references(program_unit, self.unavailable_hosted()))
         IROptimizer.refuse_unavailable_references(hosted, self._target)
@@ -1600,6 +1691,7 @@ class ModuleUnitCompiler:
             state.worker = worker
             state.exports = reply["exports"]
             state.graph = reply["graph"]
+            state.effect_clauses, state.has_raise, state.mentions = reply["error_inputs"]
             state.has_setjmp = reply["setjmp"]
             state.releases_cyclable = reply["releases"]
             state.realtime_roots = reply["realtime_roots"]
@@ -1971,6 +2063,29 @@ class ModuleUnitCompiler:
         for state in states:
             state.record = None
 
+    @staticmethod
+    def _solve_errors(units: list[tuple[str, tuple[ErrorClause, ...]]], raises: bool, facts: ProgramLoweringFacts):
+        clauses = [rule for _, rules in units for rule in rules]
+        if raises:
+            clauses.append(ErrorClause("E", "1"))
+        solution = ErrorEffectAnalysis.solve_units(clauses)
+        owners = {}
+        for owner, rules in units:
+            for rule in rules:
+                if rule.head == "R" and rule.first.startswith("T:") and rule.first[2:] in facts.error_definitions:
+                    owners.setdefault(rule.first[2:], owner)
+        entries: dict[str, set[str]] = {}
+        for target, owner in owners.items():
+            thunk = "__btrc_entry_" + target
+            if solution.may_throw(target) or solution.holds(ErrorEffectAnalysis.entry_handler(thunk)):
+                entries.setdefault(owner, set()).add(thunk)
+        return solution, entries
+
+    def error_inputs(self, unit: IRModule, name: str) -> tuple[tuple[ErrorClause, ...], bool, frozenset[str]]:
+        if not unit.error_return:
+            return (), False, frozenset()
+        return ErrorEffectAnalysis(unit, self._runtime_catalog, HOSTED_ABI).unit_inputs(name)
+
     def optimize_unit(
         self,
         unit: IRModule,
@@ -1978,6 +2093,7 @@ class ModuleUnitCompiler:
         releases: bool,
         *,
         unneeded_instances: frozenset[str] = frozenset(),
+        error_solution: ErrorEffectSolution | None = None,
     ) -> None:
         """Stage-five optimization of one module unit."""
         IRVerifier(unit).validate_schema()
@@ -1989,6 +2105,7 @@ class ModuleUnitCompiler:
             module_unit=True,
             program_cyclable_release=releases,
             unneeded_instances=unneeded_instances,
+            error_solution=error_solution,
         ).optimize()
 
     def finalize_unit(self, unit: IRModule) -> None:
@@ -2154,12 +2271,13 @@ class ModuleUnitWorker:
                 f"native adapters belong to the program unit; group {group!r} lowered {sorted(unit.native_units)}"
             )
         self._declaration_roots[group] = self._shared.merge_into(unit)
-        setjmp_functions = self._compiler.setjmp_functions(unit)
+        setjmp_functions = frozenset() if unit.error_return else self._compiler.setjmp_functions(unit)
         self._units[group] = (unit, setjmp_functions)
         return {
             "exports": tuple(function.name for function in unit.function_defs if not function.is_static),
             "graph": ModuleUnitGraph.from_unit(unit, unit_facts),
             "setjmp": bool(setjmp_functions),
+            "error_inputs": self._compiler.error_inputs(unit, self._compiler.unit_name(group)),
             "releases": IROptimizer.releases_cyclable_values(unit),
             "realtime_roots": tuple(function.name for function in unit.function_defs if function.is_realtime),
             "realtime_safe": frozenset(unit.realtime_safe_externals),
@@ -2196,9 +2314,21 @@ class ModuleUnitWorker:
         self._solved.update(request["solved"])
         solved = self._solved if request["solve"] else {}
         effects = self._effects.get(group, {}) if request["solve"] else {}
-        ExceptionLowerer.apply_setjmp_volatility(unit, solved, call_effects=effects, setjmp_functions=setjmp_functions)
+        error_solution = None
+        if unit.error_return:
+            analysis = ErrorEffectAnalysis(unit, self._compiler._runtime_catalog, HOSTED_ABI)
+            error_solution = analysis.unit_solution(self._compiler.unit_name(group), request["error_atoms"])
+            error_solution.owned_entries = request["entries"]
+        else:
+            ExceptionLowerer.apply_setjmp_volatility(
+                unit, solved, call_effects=effects, setjmp_functions=setjmp_functions
+            )
         self._compiler.optimize_unit(
-            unit, options, request["releases"], unneeded_instances=request["unneeded_instances"]
+            unit,
+            options,
+            request["releases"],
+            unneeded_instances=request["unneeded_instances"],
+            error_solution=error_solution,
         )
         # The owner refuses these over the whole program; a worker only reports.
         hosted = IROptimizer.unavailable_hosted_references(unit, self._compiler.unavailable_hosted())
@@ -2221,6 +2351,7 @@ class ModuleUnitWorker:
         consulted = {groups.group_of(source) for source in sources if isinstance(source, str) and source}
         return {
             "kept": kept,
+            "effect_reads": error_solution.reads if error_solution else {},
             "text": CEmitter().emit_module_unit(unit) if kept else "",
             "exports": tuple(sorted(function.name for function in unit.function_defs if not function.is_static)),
             "entry": any(function.name in {"main", "btrc_main"} for function in unit.function_defs),

@@ -422,8 +422,9 @@ compilers reject that today (reviewer B, reproduced). Q4 records this.
 - **Summary** of a declaration: one of `consumed` (parameter indices),
   `diverges`, `raw-borrow` (per parameter), `local-invocation`,
   `owned-default` (per parameter), `rich-enum-default`, and, for lowering
-  only, its setjmp effect. Summaries are compared by value, so a body edit
-  that leaves them unchanged stops there (early cutoff).
+  only, its error-effect clauses. Module-unit deletion records the solved atoms
+  it read. Summaries are compared by value, so a body edit that leaves them
+  unchanged stops there (early cutoff).
 - **Subtree digest** of a member: the position-free rendering of the member's
   subtree, such as a default expression, a field initializer or a typedef
   target. In debug mode the digest includes positions.

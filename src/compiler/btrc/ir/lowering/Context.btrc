@@ -36,6 +36,7 @@ class DeclarationOwnershipScope {
  * program shares. Each is a pure function of the analyzed program, computed
  * by the first lowering that needs it and then only read. */
 class LoweringProgramFacts {
+	public Map<string, IRFunction> errorDefinitions = {};
 	public bool sourceConfigured = false;
 	public string sourceFile = "";
 	public int stdlibLineCount = 0;

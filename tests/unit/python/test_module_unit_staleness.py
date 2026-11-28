@@ -886,3 +886,47 @@ def test_a_newly_visible_flexible_struct_refuses_an_unchanged_generic(compiler: 
     clean = _build(command, source, output, root / "fresh-cache", succeeds=False)
     assert incremental.diagnostics == clean.diagnostics
     assert any(refusal in line for line in clean.diagnostics), clean.diagnostics
+
+
+@pytest.mark.parametrize("starts_throwing", [False, True])
+def test_module_error_effect_edits_rebuild_only_their_readers(
+    compiler, request, tmp_path, monkeypatch, starts_throwing
+):
+    monkeypatch.setenv("BTRC_ERROR_RETURN", "1")
+    throwing = 'if (x > 0) { throw "leaf"; } '
+    before, after = (throwing, "") if starts_throwing else ("return x;", throwing + "return x;")
+    files = {
+        "Leaf.btrc": "int leaf(int x) { " + (throwing if starts_throwing else "") + "return x; }",
+        "Middle.btrc": "import ./Leaf.btrc;\nint middle(int x) { return leaf(x); }",
+        "Independent.btrc": "int independent() { return 7; }",
+        "Main.btrc": """import ./Middle.btrc;
+import ./Independent.btrc;
+int main() { try { middle(1); } catch (string e) { print(e); } return independent(); }""",
+    }
+    _, incremental, _ = _incremental_matches_clean(
+        compiler, request, tmp_path, files, {"Leaf.btrc": (before, after)}, "--no-stdlib"
+    )
+    _lowered(incremental, 3)
+
+
+def test_external_function_values_share_a_thunk_after_its_first_owner_changes(compiler, request, tmp_path, monkeypatch):
+    monkeypatch.setenv("BTRC_ERROR_RETURN", "1")
+    files = {
+        "Target.btrc": 'int target(int x) { if (x > 0) { throw "target"; } return x; }',
+        "A.btrc": "import ./Target.btrc;\nCFunction<int, int> pickA() { return target; }",
+        "B.btrc": "import ./Target.btrc;\nCFunction<int, int> pickB() { return target; }",
+        "Main.btrc": """import ./A.btrc;
+import ./B.btrc;
+int main() { CFunction<int, int> a = pickA(); CFunction<int, int> b = pickB(); return a != b; }""",
+    }
+    cold, edited, _ = _incremental_matches_clean(
+        compiler, request, tmp_path, files, {"A.btrc": ("return target;", "return null;")}, "--no-stdlib"
+    )
+    for build in (cold, edited):
+        definitions = [
+            name
+            for name, text in build.units.items()
+            if any("__btrc_entry_target(" in line and line.rstrip().endswith("{") for line in text.splitlines())
+        ]
+        assert len(definitions) == 1, definitions
+    assert any("__btrc_entry_target(" in text for name, text in edited.units.items() if ".unit-B-" in name)

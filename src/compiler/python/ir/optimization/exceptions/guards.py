@@ -49,9 +49,9 @@ class ErrorGuardPruner:
 
         for module in (self._module, *self._module.native_units.values()):
             for function in module.function_defs:
-                function.may_throw = self._solution.may_throw(function.name)
+                function.may_throw = self._solution.declaration_effect(function.name)
             for declaration in module.function_decls:
-                declaration.may_throw = self._solution.may_throw(declaration.name)
+                declaration.may_throw = self._solution.declaration_effect(declaration.name)
 
     # -- deletion ----------------------------------------------------------
 
@@ -69,7 +69,7 @@ class ErrorGuardPruner:
                 edge.call.unwind = ""
         # The rethrow after a `finally` no error enters is dead with its handler.
         dead.update(id(statement) for statement, armed in flow.rethrows if not holds(armed))
-        if not holds("E"):
+        if flow.epilogues and not holds("E"):
             # Rule 7: nothing in the program can set the flag.
             dead.update(id(statement) for statement in flow.epilogues)
         referenced = self._goto_names(function)
@@ -205,11 +205,27 @@ class ErrorGuardPruner:
             and flow.thunk_target
             and not self._solution.may_throw(flow.thunk_target)
             and flow.thunk_target not in observing
+            and not self._solution.holds(self._analysis.entry_handler(flow.function.name))
         }
-        if not aliases:
+        # All units taking an external function's address use the same
+        # symbol. One referring unit owns the thunk, even when it only sees
+        # the target through a prototype. The other units keep its declaration.
+        nonowners = set()
+        for thunk, target in self._module.error_entries.items():
+            if self._solution.may_throw(target) or self._solution.holds(self._analysis.entry_handler(thunk)):
+                aliases.pop(thunk, None)
+                if thunk not in self._solution.owned_entries:
+                    nonowners.add(thunk)
+            else:
+                aliases[thunk] = target
+        if not aliases and not nonowners:
             return
         for module in (self._module, *self._module.native_units.values()):
-            module.function_defs[:] = [function for function in module.function_defs if function.name not in aliases]
+            module.function_defs[:] = [
+                function
+                for function in module.function_defs
+                if function.name not in aliases and function.name not in nonowners
+            ]
             module.function_decls[:] = [
                 declaration for declaration in module.function_decls if declaration.name not in aliases
             ]
@@ -258,6 +274,8 @@ class ErrorGuardPruner:
                 function.role == "foreign_entry"
                 and flow.thunk_target
                 and not self._solution.may_throw(flow.thunk_target)
+                and not self._solution.holds(self._analysis.entry_handler(function.name))
+                and flow.thunk_target not in self._observers()
             ):
                 raise ErrorEffectError(
                     f"internal compiler error: foreign-entry thunk '{function.name}' has a clean target"

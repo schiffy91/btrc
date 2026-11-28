@@ -1636,6 +1636,14 @@ class IRModule(IRNode):
     consulted_sources: set[str] = field(
         default_factory=set, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
     )
+    # Program definitions visible to this Stage 4 unit through prototypes.
+    error_definitions: frozenset[str] = field(
+        default_factory=frozenset, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
+    # Candidate external thunks this unit needs for a source function value.
+    error_entries: dict[str, str] = field(
+        default_factory=dict, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
     # What Stage 5 solved for --emit-error-effects: the true effect atoms,
     # sorted bytewise; None when the effects were not computed. Bookkeeping only.
     error_effects: tuple[str, ...] | None = field(

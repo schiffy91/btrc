@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 from src.compiler.python.runtime.catalog import RuntimeHelperSelection
 from src.compiler.python.syntax.ast.generated import ClassDecl, MethodDecl, TypeExpr
 
-from ..nodes import IRFunctionDecl, IRModule, IRVarDecl
+from ..nodes import IRFunctionDecl, IRFunctionDef, IRModule, IRVarDecl
 
 if TYPE_CHECKING:
     from src.compiler.python.analyzer.flow import JumpScopeIndex
@@ -43,6 +43,7 @@ class ProgramLoweringFacts:
     repeat whole-program walks.
     """
 
+    error_definitions: dict[str, IRFunctionDef] = field(default_factory=dict)
     uses_trycatch: bool | None = None
     stdlib_reachability: StdlibReachabilityPlan | None = None
     stdlib_reachability_computed: bool = False

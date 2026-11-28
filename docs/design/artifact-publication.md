@@ -214,7 +214,7 @@ primary path, and the number of native defines. The debug paths use the same
 resolution as the generated source labels, so changing the working directory
 cannot reuse labels pointing to another output. Define name/value pairs follow
 in name order. Release contexts use empty output paths. The outer digest starts with
-`btrc-module-unit-v8\n` and frames context digest, group, source digest and
+`btrc-module-unit-v9\n` and frames context digest, group, source digest and
 program identity.
 
 The program-facts digest starts with `btrc-module-program-v1\n`. Its sections,

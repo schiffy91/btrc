@@ -73,6 +73,8 @@ class IROptimizer {
 		self.errorEffects = errorEffects;
 	}
 
+	public ErrorEffectSolution? unitErrorSolution = null;
+
 	public void requestErrorEffects() { self.errorEffectsRequested = true; }
 
 	/* Step 3: solve the module's error effects and delete what they prove
@@ -87,7 +89,8 @@ class IROptimizer {
 		ErrorEffectAnalysis? analysis = self.errorEffects;
 		if (analysis == null || !(module.errorReturn || self.errorEffectsRequested)) { return; }
 		Vector<ErrorFunctionFlow> flows = analysis.flows(module);
-		ErrorEffectSolution solution = analysis.solve(flows);
+		ErrorEffectSolution? supplied = self.unitErrorSolution;
+		ErrorEffectSolution solution = supplied != null ? supplied : analysis.solve(flows);
 		if (module.errorReturn) { ErrorGuardPruner(module, analysis, solution).prune(flows); }
 		module.errorEffects = solution.lines();
 	}

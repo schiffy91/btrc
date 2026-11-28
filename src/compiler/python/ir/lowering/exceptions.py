@@ -2157,7 +2157,7 @@ class ExceptionLowerer:
             return IRLiteral(text="0")
         return IRCompoundLiteral(c_type=CType(text=text), fields=[])
 
-    def finish_error_frames(self, module: IRModule) -> None:
+    def finish_error_frames(self, module: IRModule, external: Mapping[str, IRFunctionDef] | None = None) -> None:
         """Give each function its frame exit and error-state local (sections 2.5 and 3.3).
 
         Lowering left the jumps that reach a function's frame exit naming the
@@ -2170,7 +2170,7 @@ class ExceptionLowerer:
         if not module.error_return:
             return
         self._finish_native_frames(module)
-        self._emit_foreign_entries(module)
+        self._emit_foreign_entries(module, external or {})
         self._finish_guards(module)
         scope = self._cleanup_scope
         by_exit = {frame.exit: frame for frame in scope.closed_frames if frame.exit}
@@ -2422,7 +2422,7 @@ class ExceptionLowerer:
             result.append(self._restore_native_error(*local_ambient[0]))
         return IRBlock(result)
 
-    def _emit_foreign_entries(self, module: IRModule) -> None:
+    def _emit_foreign_entries(self, module: IRModule, external: Mapping[str, IRFunctionDef]) -> None:
         """Build the foreign-entry thunk of each function a source function value
         names (section 3.2), now that every target's signature is lowered.
 
@@ -2435,17 +2435,24 @@ class ExceptionLowerer:
         definitions = {function.name: function for function in module.function_defs}
         renamed: dict[str, str] = {}
         for target, thunk in self._cleanup_scope.foreign_entries.items():
-            definition = definitions.get(target)
+            definition = definitions.get(target) or external.get(target)
             if definition is None or definition.is_realtime:
                 renamed[thunk] = target
                 continue
             params = [IRParam(c_type=CType(text=param.c_type.text), name=param.name) for param in definition.params]
             module.function_decls.append(
                 IRFunctionDecl(
-                    name=thunk, return_type=CType(text=definition.return_type.text), params=params, is_static=True
+                    name=thunk,
+                    return_type=CType(text=definition.return_type.text),
+                    params=params,
+                    is_static=target not in external,
                 )
             )
-            module.function_defs.append(self._foreign_entry(thunk, definition))
+            entry = self._foreign_entry(thunk, definition)
+            if target in external:
+                entry.is_static = False
+                module.error_entries[thunk] = target
+            module.function_defs.append(entry)
         if renamed:
             for node in module.walk():
                 if isinstance(node, IRFunctionRef) and node.name in renamed:
@@ -2515,7 +2522,9 @@ class ExceptionLowerer:
             node = refused.node
             callee = node.callee if isinstance(node, IRCall) and isinstance(node.callee, str) else "<indirect>"
             raise CodegenError(refused.template.format(function=self._function_holding(module, node), callee=callee))
-        defined = {function.name for function in module.function_defs if function.body is not None}
+        defined = set(module.error_definitions) | {
+            function.name for function in module.function_defs if function.body is not None
+        }
         for function in module.function_defs:
             if function.body is None:
                 continue

@@ -261,7 +261,6 @@ class Compiler:
 
     # While the compiler carries two exception lowerings, one program is
     # lowered with exactly one of them (error-return-exceptions.md, section 4.8).
-    ERROR_RETURN_MODULE_UNITS = "BTRC_ERROR_RETURN does not support --module-units yet"
     ERROR_RETURN_ARCHIVES = "BTRC_ERROR_RETURN does not support precompiled archives yet"
 
     @classmethod
@@ -270,8 +269,6 @@ class Compiler:
 
         if not options.error_return:
             return None
-        if options.module_units:
-            return CompilerFailure(CompilerFailureKind.INPUT, cls.ERROR_RETURN_MODULE_UNITS)
         if options.stdlib_archive is not None or options.package_archives:
             return CompilerFailure(CompilerFailureKind.INPUT, cls.ERROR_RETURN_ARCHIVES)
         return None

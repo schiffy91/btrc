@@ -268,17 +268,12 @@ class CompilerCommand:
 
         The switch exists while the compiler carries two lowerings
         (docs/design/error-return-exceptions.md, sections 4.8 and 7.2); unset,
-        empty and 0 keep the setjmp one. A module-unit program and a
-        precompiled archive would link units of both lowerings against one
-        runtime, so each is refused until it is lowered under the switch too.
+        empty and 0 keep the setjmp one.
         """
 
         setting = self._error_return or "0"
         if setting not in ("0", "1"):
             print("error: BTRC_ERROR_RETURN must be 0 or 1", file=self._diagnostics.stderr)
-            raise SystemExit(1)
-        if setting == "1" and module_units:
-            print(f"error: {Compiler.ERROR_RETURN_MODULE_UNITS}", file=self._diagnostics.stderr)
             raise SystemExit(1)
         if setting == "1" and archives:
             print(f"error: {Compiler.ERROR_RETURN_ARCHIVES}", file=self._diagnostics.stderr)
