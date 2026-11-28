@@ -574,6 +574,21 @@ def test_windows_native_shell_builds(tmp_path, request, monkeypatch, frontend, t
         [executable, dll] if sanitized else [executable, build_uia_client(tmp_path, frontend, target, request), dll]
     )
     published.append(build_observer(tmp_path, frontend, target, dll, sanitized))
+    if frontend == "python" and not sanitized:
+        provider = REPO / "src/stdlib/UI/Native"
+        probe = tmp_path / "menu-contacts.exe"
+        subprocess.run(
+            [
+                "zig", "cc", "-target", f"{TARGETS[target][2]}-windows-gnu", "-std=c11",
+                "-O2", "-UNDEBUG", "-Wall", "-Wextra", "-Werror", "-I", provider,
+                PROBE / "MenuContacts.c", provider / "Shim/Menu.c", provider / "Windows/Menus.c",
+                provider / "Windows/Touches.c", provider / "Windows/Win32Shim.c", provider / "Windows/Win32Controls.c",
+                "-lhid", "-luser32", "-lgdi32", "-lcomctl32", "-lole32", "-lshell32", "-ldwmapi", "-luuid", "-luxtheme",
+                "-o", probe,
+            ],
+            check=True, timeout=C_COMPILE_TIMEOUT,
+        )
+        published.append(probe)
     publish(target, published)
 
 
@@ -721,6 +736,9 @@ def test_windows_native_shell_runs(tmp_path, monkeypatch, frontend, target, sani
     if not evidence:
         pytest.skip("BTRC_WIN32_EVIDENCE_DIR names no published Windows shell executables")
     directory = (Path(evidence) / f"native-shell-{target}").resolve()
+    if frontend == "python" and not sanitized:
+        result = subprocess.run([directory / "menu-contacts.exe"], capture_output=True, text=True, timeout=30)
+        assert result.returncode == 0 and "PASS Windows menus and two contacts" in result.stdout, result.stderr
     executable = directory / shell_name(frontend, target, sanitized)
     assert executable.is_file(), sorted(path.name for path in directory.iterdir()) if directory.is_dir() else directory
     diagnostic_mode = os.environ.get("BTRC_UI_SHELL_USER_DIAGNOSTIC", "")

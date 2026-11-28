@@ -1,0 +1,72 @@
+#include "Windows/Win32ShimPrivate.h"
+#include "Shim/Menu.h"
+#include <assert.h>
+#include <stdio.h>
+
+static void inject(POINTER_FLAGS flags, POINT origin) {
+    POINTER_TOUCH_INFO contacts[2] = {0};
+    for (unsigned i = 0; i < 2; i++) {
+        contacts[i].pointerInfo.pointerType = PT_TOUCH;
+        contacts[i].pointerInfo.pointerId = i + 1;
+        contacts[i].pointerInfo.pointerFlags = flags;
+        contacts[i].pointerInfo.ptPixelLocation = (POINT){origin.x + 40 + (LONG)i*40, origin.y + 40};
+        contacts[i].touchMask = TOUCH_MASK_CONTACTAREA;
+        POINT p = contacts[i].pointerInfo.ptPixelLocation;
+        contacts[i].rcContact = (RECT){p.x-2,p.y-2,p.x+2,p.y+2};
+    }
+    assert(InjectTouchInput(2, contacts));
+}
+
+static void touches(unsigned phase) {
+    unsigned seen = 0;
+    ULONGLONG deadline = GetTickCount64() + 3000;
+    while (seen < 2 && GetTickCount64() < deadline) {
+        BtrcShimEvent event;
+        if (btrcShimWaitEvent(&event, 50) && event.type == BTRC_SHIM_EVENT_TOUCH && event.touchPhase == phase) {
+            assert(event.touchKind == BTRC_SHIM_TOUCH_DIRECT);
+            assert(event.x > 0 && event.y > 0 && event.touchWidth > 0 && event.touchHeight > 0);
+            assert(event.touchRemaining <= 1);
+            seen++;
+        }
+    }
+    assert(seen == 2);
+}
+
+int main(void) {
+    assert(btrcShimInit());
+    BtrcShimMenu *tree = btrcShimMenuCreate(41,true);
+    assert(tree);
+    assert(btrcShimMenuAdd(tree,0,BTRC_MENU_SUBMENU,0,"File",true,false,"",0,"") == 1);
+    assert(btrcShimMenuAdd(tree,1,BTRC_MENU_ACTION,90000,"Save & Keep",true,true,"S",BTRC_SHIM_MOD_CTRL,"Ctrl+S"));
+    assert(btrcShimMenuAdd(tree,1,BTRC_MENU_SEPARATOR,0,"",false,false,"",0,""));
+    assert(btrcShimMenuAdd(tree,1,BTRC_MENU_ACTION,2,"Unavailable",false,false,"",0,""));
+    assert(btrcShimMenuPresent(tree,NULL,0,0));
+    BtrcShimWindow *window = btrcShimWindowCreate("Menu and contacts",320,240);
+    assert(window);
+    btrcShimWindowShow(window);
+    HMENU root = GetMenu(window->handle), file = GetSubMenu(root,0);
+    assert(root && file && GetMenuItemCount(file) == 3);
+    assert(GetMenuState(file,0,MF_BYPOSITION) & MF_CHECKED);
+    assert(GetMenuState(file,1,MF_BYPOSITION) & MF_SEPARATOR);
+    assert(GetMenuState(file,2,MF_BYPOSITION) & (MF_DISABLED | MF_GRAYED));
+    SendMessageW(window->handle,WM_MENUCOMMAND,0,(LPARAM)file);
+    BtrcShimEvent event;
+    bool chosen = false;
+    while (btrcShimPollEvent(&event)) if (event.type == BTRC_SHIM_EVENT_MENU_CHOSEN) {
+        assert(event.data1 == 41 && event.data2 == 90000);
+        chosen = true;
+    }
+    assert(chosen);
+    btrcShimMenuDestroy(tree);
+    assert(!GetMenu(window->handle));
+    assert(InitializeTouchInjection(2,TOUCH_FEEDBACK_NONE));
+    POINT origin = {0,0};
+    assert(ClientToScreen(window->handle,&origin));
+    inject(POINTER_FLAG_DOWN | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT,origin);
+    touches(BTRC_SHIM_TOUCH_BEGAN);
+    inject(POINTER_FLAG_UP,origin);
+    touches(BTRC_SHIM_TOUCH_ENDED);
+    btrcShimWindowDestroy(window);
+    puts("PASS Windows menus and two contacts");
+    return 0;
+}

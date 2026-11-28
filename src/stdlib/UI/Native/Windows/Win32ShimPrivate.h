@@ -43,6 +43,10 @@ struct BtrcShimWindow {
 	/* Whether the window is the one the keyboard goes to. */
 	bool active;
 	bool textInput;
+	struct BtrcWinPad *pads;
+	bool pointerPadActive;
+	HANDLE lastPointerDevice;
+	UINT32 lastPointerFrame;
 	int cursor;
 	wchar_t surrogate;
 	/* The pointer: whether it is over the window, where, and which of the
@@ -78,6 +82,7 @@ void* btrcWinContentModule(void);
  * what happened; the other three are for tests that watch the queue being
  * drained. */
 bool btrcWinPush(const BtrcShimEvent* event, const char* text);
+void btrcWinPushTouchFrame(const BtrcShimEvent *events, unsigned int count);
 int btrcWinQueued(unsigned int firstType, unsigned int lastType);
 void btrcWinQueueFlush(void);
 void btrcWinQueueFilter(bool (*accept)(const BtrcShimEvent* event));
@@ -88,6 +93,10 @@ void btrcWinPushWindow(BtrcShimWindow* window, unsigned int type);
 bool btrcWinObserve(BtrcShimWindow* window, HWND source, UINT message, WPARAM wide, LPARAM value);
 
 /* The controls (Win32Controls.c). */
+void btrcWinTouchInit(void);
+void btrcWinTouchAttach(BtrcShimWindow *window);
+void btrcWinTouchReset(BtrcShimWindow *window);
+void btrcWinObserveTouch(BtrcShimWindow *window, UINT message, WPARAM w, LPARAM l);
 BtrcShimWindow *btrcWinFirstWindow(void);
 bool btrcWinMenuAttach(HWND window);
 void btrcWinMenuDetach(HWND window);
