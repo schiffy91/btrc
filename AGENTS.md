@@ -378,7 +378,7 @@ prove the strict-import path.
 
 ### File Structure
 
-The exact 110-file production inventory, with each file's owner, is normative
+The exact 117-file production inventory, with each file's owner, is normative
 in [`docs/design/compiler-structure.md`](docs/design/compiler-structure.md);
 `src/tests/python/test_python_compiler_structure.py` checks it against the tree.
 
@@ -391,7 +391,7 @@ and their golden output live alongside the topic-organized corpus in
 ## btrc Compiler (src/compiler/btrc/)
 
 The self-hosted compiler implements the same six-stage pipeline with fat tagged
-AST and IR nodes. Its destination contains exactly 117 `.btrc` files: 114
+AST and IR nodes. Its destination contains exactly 124 `.btrc` files: 121
 compiler/generated files (including the three `cli/` host entries) and three
 stage-inspection tool files. Only
 `Compiler.btrc` and the thin `BtrccMain.btrc` process entry point remain at the
@@ -403,6 +403,7 @@ artifacts/                        package archive publisher, manifest and reposi
 pipeline/                         stage manifest, mutable options/results, CompilerPipeline, ModuleUnitCompiler
 syntax/                           grammar, tokens, identity/canonical rendering, types, literals
 generated/ast/                    ASDL-generated Node data/schema plus lazy list accessors
+generated/gpu/                    generated GPU catalog data
 generated/hosted_abi/             generated ABI data
 generated/native_abi/             ASDL-generated native-header semantic data
 generated/runtime/                generated runtime catalog data
@@ -418,7 +419,7 @@ ir/runtime/                       runtime catalog and reference collector
 ir/lowering/                      context, composition, and domain lowerers
 ir/lowering/ownership/            six ownership lowerers
 ir/lowering/native/               shared boundary owner and the C, COM, C++, Java and Objective-C adapter lowerers
-ir/gpu/                           WGSL emitter and GPU pipeline
+ir/gpu/                           GPU catalog, IR lowering and verification, shader emitters
 ir/optimization/                  optimizer, cleanup, and realtime validation
 ir/optimization/exceptions/       error effects and guard deletion
 ir/optimization/setjmp/           effect analysis and safety planning
@@ -435,7 +436,7 @@ and the parse inspection tool calls that owner; generated `Node` data owns no
 formatting behavior. The unified generator check structurally verifies that
 the handwritten renderer covers every ASDL constructor and field.
 
-The exact 117-file inventory is normative in
+The exact 124-file inventory is normative in
 `docs/design/compiler-structure.md`. Stage manifests contain imports only;
 implementation behavior belongs to the concrete owner. The unified language
 runner executes the corpus through both compilers, and the bootstrap suite

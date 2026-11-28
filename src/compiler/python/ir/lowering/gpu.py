@@ -67,6 +67,7 @@ from src.compiler.python.ir.nodes import (
     IRTernary,
     IRVar,
 )
+from src.compiler.python.ir.verifier import GpuModuleVerifier
 from src.compiler.python.syntax.ast.generated import FieldAccessExpr, Identifier
 
 
@@ -942,6 +943,7 @@ class GpuModuleBuilder:
                 if key not in self.function_index:
                     self._add_function(self.program.functions[key], None, names)
             self._add_entry(entry, names)
+        GpuModuleVerifier(self.module).validate()
         return self.module
 
     def source_line(self, line: int) -> int:
@@ -1193,9 +1195,26 @@ class GpuLowerer:
         program = self._analyzed.gpu_program
         if program is None:
             return None
-        return GpuModuleBuilder(
+        module = GpuModuleBuilder(
             program, unchecked=self._unchecked, owns=owns, source_map=self._session.source_map
         ).build()
+        if module is not None and owns is not None:
+            by_name = {entry.c_name: entry for entry in program.entries}
+            for entry in module.entries:
+                for key in by_name[entry.c_name].helpers:
+                    self._consult_declaration(program.functions[key].declaration)
+            for record in module.structs:
+                self._consult_declaration(self._analyzed.struct_table.get(record.c_name))
+        return module
+
+    def _consult_declaration(self, declaration) -> None:
+        if declaration is None:
+            return
+        file = getattr(declaration, "source_file", None)
+        if file is None and self._session.source_map:
+            location = self._session.source_map.combined(declaration.line)
+            file = location[0] if location else None
+        self._session.consult_source(file)
 
     # ---- entry names ----------------------------------------------------
 
@@ -1255,6 +1274,7 @@ class GpuLowerer:
             if entry.uniform_struct is None:
                 literal_uniforms.append(IRLiteral(text="NULL"))
                 continue
+            self._session.consult_source(entry.source_file)
             self._packed[entry.c_name] = entry
             literal_uniforms.append(
                 IRAddressOf(expr=IRCompoundLiteral(c_type=CType(text=self.uniform_c_type(entry)), fields=fields))

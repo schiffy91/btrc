@@ -133,7 +133,8 @@ def test_cast_and_sizeof_require_typed_operands():
         "struct_defs",
         "global_decls",
         "function_defs",
-        "gpu_kernels",
+        "static_asserts",
+        "gpu_descriptors",
     ),
 )
 def test_module_rejects_raw_top_level_declarations(field_name: str):

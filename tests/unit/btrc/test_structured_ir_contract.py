@@ -147,10 +147,10 @@ def test_gpu_translation_unit_records_belong_to_the_ir_model() -> None:
     schema = _source("ir/Model.btrc")
     pipeline = _source("ir/gpu/Pipeline.btrc")
 
-    for record in ("IRGpuBuffer", "IRGpuUniform", "IRGpuKernel"):
+    for record in ("IRGpuModule", "IRGpuFunction", "IRGpuInstruction", "IRGpuEntry", "IRGpuDescriptor"):
         assert f"class {record} {{" in schema
         assert f"class {record} {{" not in pipeline
-    assert "public Vector<IRGpuKernel> gpuKernels;" in schema
+    assert "public IRGpuModule? gpuModule = null;" in schema
 
 
 def test_selfhost_emits_struct_array_bounds_and_indirect_calls_only_from_ir() -> None:

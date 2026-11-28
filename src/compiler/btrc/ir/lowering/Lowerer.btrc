@@ -12,6 +12,7 @@ import ../../analyzer/ownership/Values.btrc;
 import ../../frontend/Models.btrc;
 import ../../generated/ast/Node.btrc;
 import ../gpu/Pipeline.btrc;
+import ../gpu/Verifier.btrc;
 import ../Model.btrc;
 import ../runtime/Catalog.btrc;
 import ./Aggregates.btrc;
@@ -251,6 +252,7 @@ class IRLowerer {
 		/* The entry points this unit defines (module-unit lowering gives each
 		 * to the unit of the file that declares it). */
 		module.gpuModule = self.gpu.lowerModule();
+		GpuModuleVerifier.validate(module.gpuModule);
 		BtrccPhaseTimer.mark("l-types");
 
 		Vector<GenericClassLoweringPlan> classPlans = self.genericPlans.classPlans();

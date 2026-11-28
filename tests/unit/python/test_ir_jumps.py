@@ -15,8 +15,9 @@ from src.compiler.python.ir.nodes import (
     IRExprStmt,
     IRFunctionDef,
     IRGoto,
-    IRGpuKernel,
-    IRGpuShaderModule,
+    IRGpuFunction,
+    IRGpuModule,
+    IRGpuType,
     IRIf,
     IRLabel,
     IRLineMarker,
@@ -173,12 +174,11 @@ def test_jump_cannot_enter_another_switch_case():
 
 
 def test_gpu_shader_cannot_contain_jump_ir():
-    kernel = IRGpuKernel(
-        name="kernel", shader_module=IRGpuShaderModule(body=IRBlock(stmts=[IRGoto("x"), IRLabel("x")]))
-    )
     module = _module([])
-    module.gpu_kernels.append(kernel)
-    with pytest.raises(ValueError, match="GPU kernels"):
+    module.gpu_module = IRGpuModule(
+        functions=[IRGpuFunction(name="kernel", return_type=IRGpuType(), instructions=[IRGoto("x"), IRLabel("x")])]
+    )
+    with pytest.raises(ValueError, match="invalid GPU instruction"):
         IRVerifier(module).validate()
 
 

@@ -71,11 +71,18 @@ EXPECTED_BTRC_FILES = frozenset(
     frontend/Timing.btrc
     frontend/Visibility.btrc
     generated/ast/Node.btrc
+    generated/gpu/Tables.btrc
     generated/hosted_abi/Tables.btrc
     generated/native_abi/Models.btrc
     generated/runtime/Catalog.btrc
     ir/Emitter.btrc
+    ir/gpu/Catalog.btrc
+    ir/gpu/Msl.btrc
     ir/gpu/Pipeline.btrc
+    ir/gpu/Ptx.btrc
+    ir/gpu/Shaders.btrc
+    ir/gpu/Spirv.btrc
+    ir/gpu/Verifier.btrc
     ir/gpu/Wgsl.btrc
     ir/lowering/Aggregates.btrc
     ir/lowering/Assignments.btrc
@@ -206,7 +213,7 @@ REQUIRED_OWNER_BY_PATH = {
     "analyzer/Realtime.btrc": "RealtimeAnalyzer",
     "analyzer/HostedAbi.btrc": "HostedAbiRepository",
     "analyzer/SourceMacros.btrc": "SourceMacroNamespace",
-    "analyzer/GPU.btrc": "GpuSemantics",
+    "analyzer/GPU.btrc": "GpuAnalyzer",
     "analyzer/ownership/Values.btrc": "ManagedValueSemantics",
     "analyzer/ownership/Cycles.btrc": "CycleSemantics",
     "analyzer/validation/Validator.btrc": "SemanticValidator",
@@ -252,7 +259,13 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/lowering/ownership/ManagedTypes.btrc": "ManagedTypeLowerer",
     "ir/lowering/ownership/CycleBoundaries.btrc": "CycleBoundaryLowerer",
     "ir/gpu/Wgsl.btrc": "GpuWgslEmitter",
-    "ir/gpu/Pipeline.btrc": "GpuPipeline",
+    "ir/gpu/Pipeline.btrc": "GpuLowerer",
+    "ir/gpu/Catalog.btrc": "GpuCatalog",
+    "ir/gpu/Msl.btrc": "GpuMslEmitter",
+    "ir/gpu/Ptx.btrc": "GpuPtxEmitter",
+    "ir/gpu/Shaders.btrc": "GpuShaderEmitters",
+    "ir/gpu/Spirv.btrc": "GpuSpirvEmitter",
+    "ir/gpu/Verifier.btrc": "GpuModuleVerifier",
     "ir/optimization/Optimizer.btrc": "IROptimizer",
     "ir/optimization/Realtime.btrc": "RealtimeIRVerifier",
     "ir/optimization/Cleanup.btrc": "CleanupSlotValidator",
@@ -541,7 +554,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 117
+    assert len(actual) == 124
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 
@@ -723,37 +736,16 @@ def test_default_helpers_share_call_claim_and_function_body_owners(environment: 
     assert lowerer.count("self.functions.materializeDeferredClosure()") == 1
 
 
-def test_gpu_call_classification_has_one_semantic_owner(environment: ConditionalEnvironment) -> None:
-    definitions: dict[str, list[str]] = {
-        "callResolvesToIntrinsic": [],
-        "callResolvesToSourceSymbol": [],
-    }
-    for relative in EXPECTED_BTRC_FILES:
-        for declaration in _program(relative, environment).declarations:
-            if type(declaration).__name__ != "ClassDecl":
-                continue
-            for member in declaration.members:
-                if type(member).__name__ == "MethodDecl" and member.name in definitions:
-                    definitions[member.name].append(f"{relative}:{declaration.name}")
-
-    assert definitions == {
-        "callResolvesToIntrinsic": ["analyzer/GPU.btrc:GpuSemantics"],
-        "callResolvesToSourceSymbol": ["analyzer/GPU.btrc:GpuSemantics"],
-    }
+def test_gpu_calls_resolve_source_helpers_before_catalog_builtins() -> None:
     semantics = _path("analyzer/GPU.btrc").read_text()
-    calls = _path("analyzer/validation/Calls.btrc").read_text()
-    wgsl = _path("ir/gpu/Wgsl.btrc").read_text()
-    contextual = semantics[semantics.index("public string contextualExprBase(") :]
-    assert contextual.count("callResolvesToIntrinsic(") == 2
-    assert "callResolvesToBuiltin(" not in contextual
-    kernels = semantics[semantics.index("class GpuKernelValidator {") :]
-    assert calls.count("self.gpu.callResolvesToIntrinsic(") == 2
-    assert "callResolvesToSourceSymbol(" not in calls
-    assert "self.state.gpuCallable && !self.state.inParameterDefault" in " ".join(calls.split())
-    assert kernels.count("self.semantics.callResolvesToSourceSymbol(") == 1
-    assert "callResolvesToSourceSymbol(" not in wgsl
-    assert "callResolvesToBuiltin(" not in calls
-    assert "callResolvesToBuiltin(" not in wgsl
+    call = semantics.split("private GpuNode? call(Node call) {", 1)[1].split("private GpuNode? builtinCall", 1)[0]
+    assert call.index("return self.helperCall(") < call.index("self.catalog.builtinFunction(name)")
+    assert "return self.builtinCall(" in call
+    for path in ("Wgsl", "Msl", "Ptx", "Spirv"):
+        source = _path(f"ir/gpu/{path}.btrc").read_text()
+        assert "IRGpuModule" in source
+        assert "GpuBodyTyper" not in source
+        assert "generated.ast.Node" not in source
 
 
 def test_member_indexes_share_analyzed_canonical_identity(environment: ConditionalEnvironment) -> None:
@@ -1101,7 +1093,6 @@ def test_hosted_abi_is_pipeline_owned_and_injected_only_into_query_owners() -> N
     expected_owners = {
         "analyzer/Declarations.btrc",
         "analyzer/Expressions.btrc",
-        "analyzer/GPU.btrc",
         "analyzer/Realtime.btrc",
         # The source-macro namespace asks which directives are the stdlib's (M2).
         "analyzer/SourceMacros.btrc",
@@ -1113,7 +1104,6 @@ def test_hosted_abi_is_pipeline_owned_and_injected_only_into_query_owners() -> N
         "analyzer/validation/Ownership.btrc",
         # Goto's plain-C-object policy queries the generated hosted type names.
         "analyzer/validation/Types.btrc",
-        "ir/gpu/Pipeline.btrc",
         "ir/lowering/Callables.btrc",
         "ir/lowering/Calls.btrc",
         "ir/lowering/Concurrency.btrc",
@@ -1243,7 +1233,8 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
         "RealtimeIRVerifier(module).validate(module);",
         "self.setjmpSafety.apply(module)",
         "CleanupSlotValidator(",
-        "self.eliminateUnreachable(module)",
+        "self.eliminateUnreachable(module",
+        "GpuModuleVerifier.validate(module.gpuModule)",
         # Step 3: error effects, then the program entries' cycle drains.
         "self.applyErrorEffects(module)",
         "self.deleteUnneededProgramBoundaries(module, ",
@@ -1269,7 +1260,7 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
     declarations = optimizer[
         optimizer.index("private void eliminateDeadDeclarations(") : optimizer.index("class bool isUnitLocalAdapter(")
     ]
-    assert "GpuPipeline.eliminateUnreachable(module);" in reachability
+    assert "if (gpuEntries) { self.pruneGpuEntries(module); }" in reachability
     assert "eliminateDeadExterns" not in reachability and "eliminateDeadTypeDeclarations" not in reachability
     assert declarations.index("self.eliminateDeadExterns(module);") < declarations.index(
         "self.eliminateDeadTypeDeclarations(module);"

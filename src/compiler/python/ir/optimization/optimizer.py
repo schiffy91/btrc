@@ -632,7 +632,7 @@ class IROptimizer:
             return
         names = {entry.c_name for entry in gpu.entries}
         named: set[str] = set()
-        for root in (*module.function_defs, *module.global_decls):
+        for root in (*module.function_defs, *module.global_decls, *module.objective_c_classes):
             for node in IRNode.walk_value(root):
                 if isinstance(node, IRVar) and node.name in names:
                     named.add(node.name)
@@ -669,6 +669,7 @@ class IROptimizer:
             *module.typedef_defs,
             *module.function_pointer_typedefs,
             *module.static_asserts,
+            *module.objective_c_classes,
         ):
             for node in IRNode.walk_value(root):
                 if isinstance(node, CType) and ("BtrcGpu" in node.text or "BTRC_GPU_" in node.text):

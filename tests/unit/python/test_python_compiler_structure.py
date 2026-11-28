@@ -14,9 +14,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 PYTHON_COMPILER = REPO / "src/compiler/python"
-EXPECTED_FILE_COUNT = 110
+EXPECTED_FILE_COUNT = 117
 INVENTORY_DOCUMENTS = {
-    "docs/design/compiler-structure.md": "The Python compiler contains exactly 110 production `.py` files:",
+    "docs/design/compiler-structure.md": "The Python compiler contains exactly 117 production `.py` files:",
 }
 # Thin process and package entry points are the only module-level functions.
 MODULE_LEVEL_FUNCTIONS = {
@@ -101,7 +101,8 @@ def test_stage_five_runs_the_normative_order() -> None:
     relative = "ir/optimization/optimizer.py"
     assert _self_calls(_owner_method(relative, "IROptimizer", "optimize")) == [
         "_prune_externs",  # a module unit's early pass; step 4 prunes again
-        "_prune_reachability",
+        "_prune_program_reachability",
+        "_prune_gpu_entries",
         # Step 3: error effects, then the program entries' cycle drains.
         "_apply_error_effects",
         "_delete_unneeded_program_boundaries",
@@ -116,10 +117,6 @@ def test_stage_five_runs_the_normative_order() -> None:
         "_materialize_runtime_support",
         "_remove_generated_preprocessor",
         "_refresh_hosted_runtime_headers",
-    ]
-    assert _self_calls(_owner_method(relative, "IROptimizer", "_prune_reachability")) == [
-        "_prune_program_reachability",
-        "_prune_gpu_kernels",
     ]
     assert _self_calls(_owner_method(relative, "IROptimizer", "_prune_declarations")) == [
         "_prune_externs",

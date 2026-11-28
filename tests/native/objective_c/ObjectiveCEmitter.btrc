@@ -23,11 +23,19 @@ void verifyContextRoots() {
 	context.methods.push(IRObjectiveCMethod("dealloc", "void", noParameters, IRNode.block([
 		IRNode.expressionStatement(IRNode.call("releaseContext", noArguments)),
 		IRNode.expressionStatement(IRNode.variable("generation")),
-		IRNode.expressionStatement(IRNode.variable("nativeSurface_wgsl")),
+		IRNode.expressionStatement(IRNode.variable("nativeSurface__gpu")),
 		IRNode.expressionStatement(IRNode.call("nativeCleanup", noArguments))
 	])));
 	module.objectiveCClasses.push(context);
-	module.gpuKernels = [IRGpuKernel("nativeSurface", null), IRGpuKernel("unusedSurface", null)];
+	var gpu = IRGpuModule();
+	for name in ["nativeSurface", "unusedSurface"] {
+		var entry = IRGpuEntry(name, IRGPU_STAGE_COMPUTE);
+		entry.cName = name + "__gpu";
+		entry.functionIndex = gpu.functions.length;
+		gpu.functions.push(IRGpuFunction(name, IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE)));
+		gpu.entries.push(entry);
+	}
+	module.gpuModule = gpu;
 	var state = IRStructDef();
 	state.name = "ContextState";
 	state.fields = [IRStructField("int", "count")];
@@ -55,7 +63,7 @@ void verifyContextRoots() {
 	if (module.globalDecls.length != 1 || module.globalDecls.get(0).name != "generation") { throw "Objective-C method lost reachable global"; }
 	if (module.structDefs.length != 1 || module.structDefs.get(0).name != "ContextState") { throw "Objective-C field lost reachable type"; }
 	if (module.helpers.length != 1 || !module.helpers.get(0).contains("nativeCleanup")) { throw "Objective-C method lost runtime helper"; }
-	if (module.gpuKernels.length != 1 || module.gpuKernels.get(0).name != "nativeSurface") { throw "Objective-C method lost GPU dependency"; }
+	if (module.gpuModule == null || module.gpuModule.entries.length != 1 || module.gpuModule.entries.get(0).name != "nativeSurface") { throw "Objective-C method lost GPU dependency"; }
 	printf("roots-ok\n");
 }
 
