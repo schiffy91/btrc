@@ -1,4 +1,4 @@
-btrc-symbols 1 25cc2a4b-3109921-247
+btrc-symbols 1 a02910e8-3327364-249
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -110,6 +110,9 @@ APP_TOUCH_BEGAN	UI/Native/App.btrc
 APP_TOUCH_CANCELLED	UI/Native/App.btrc
 APP_TOUCH_DIRECT	UI/Native/App.btrc
 APP_TOUCH_ENDED	UI/Native/App.btrc
+APP_TOUCH_GESTURE_HOLD	UI/Native/App.btrc
+APP_TOUCH_GESTURE_PINCH	UI/Native/App.btrc
+APP_TOUCH_GESTURE_SWIPE	UI/Native/App.btrc
 APP_TOUCH_INDIRECT	UI/Native/App.btrc
 APP_TOUCH_MOVED	UI/Native/App.btrc
 APP_TOUCH_STATIONARY	UI/Native/App.btrc
@@ -155,6 +158,8 @@ AppScrollPhase	UI/Native/App.btrc
 AppTouch	UI/Native/App.btrc
 AppTouchCapability	UI/Native/App.btrc
 AppTouchEvent	UI/Native/App.btrc
+AppTouchGesture	UI/Native/App.btrc
+AppTouchGestureKind	UI/Native/App.btrc
 AppTouchKind	UI/Native/App.btrc
 AppTouchPhase	UI/Native/App.btrc
 ApplicationActivity	UI/Native/IWindow.btrc
@@ -282,6 +287,7 @@ BluetoothBondedPeers	Hardware/Bluetooth/BluetoothAdapter.btrc
 BluetoothHIDChannel	Hardware/Bluetooth/BluetoothHID.btrc
 BluetoothHIDDevice	Hardware/Bluetooth/BluetoothHID.btrc
 BluetoothHIDRecord	Hardware/Bluetooth/HIDP.btrc
+BluetoothLEEndpoint	Hardware/Bluetooth/LowEnergy.btrc
 BluetoothPairingWindow	Hardware/Bluetooth/BluetoothPairing.btrc
 BoundedLineRead	System/FileSystem/IO.btrc
 BoundedLineReadKind	System/FileSystem/IO.btrc
@@ -628,6 +634,8 @@ GPURenderPipeline	GPU/GPURenderPipeline.btrc
 GPURenderState	GPU/GPURenderPipeline.btrc
 GPURenderTargets	GPU/GPURenderPass.btrc
 GPUSampler	GPU/GPUSampler.btrc
+GPUStorageReadbackPage	GPU/GPUReadback.btrc
+GPUStorageReadbackSlot	GPU/GPUReadback.btrc
 GPUSurfaceRenderer	GPU/GPUSurfaceRenderer.btrc
 GPUTexture2D	GPU/GPUTexture.btrc
 GPUTexture2DArray	GPU/GPUTexture.btrc
@@ -854,6 +862,7 @@ IMAGE_SHAPE_SQUIRCLE	UI/Native/ImageGrid.btrc
 IMAGE_TILE_MICRO	UI/Native/ImageTileCache.btrc
 IMAGE_TILE_PREVIEW	UI/Native/ImageTileCache.btrc
 IMAGE_TILE_THUMBNAIL	UI/Native/ImageTileCache.btrc
+IMacOSRunLoopFailure	UI/Native/MacOS/MacOSRunLoop.btrc
 IMappedBytes	Core/Bytes/BitReader.btrc
 IMenuHandler	UI/Native/Menu.btrc
 INSTALLED_ALL_FILES	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
@@ -899,6 +908,7 @@ IViewInteractionStateHandler	UI/Native/IView.btrc
 IViewMagnifyHandler	UI/Native/IView.btrc
 IViewPointerHandler	UI/Native/IView.btrc
 IViewScrollHandler	UI/Native/IView.btrc
+IViewTouchGestureHandler	UI/Native/IView.btrc
 IViewTouchHandler	UI/Native/IView.btrc
 IWebMessageHandler	UI/Native/IWebView.btrc
 IWebNavigationHandler	UI/Native/IWebView.btrc
@@ -1077,6 +1087,8 @@ Menu	UI/Native/Menu.btrc
 MenuBar	UI/Native/Menu.btrc
 MenuItem	UI/Native/Menu.btrc
 MenuItemKind	UI/Native/Menu.btrc
+MenuRecording	UI/Native/Menu.btrc
+MenuSelection	UI/Native/Menu.btrc
 MonotonicClock	Core/Time/Timer.btrc
 NATIVE_WORKER_STARTED	System/Concurrency/NativeWorker.btrc
 NATIVE_WORKER_START_INVALID	System/Concurrency/NativeWorker.btrc
@@ -1809,6 +1821,7 @@ WindowCloseState	UI/Native/IWindow.btrc
 WindowExposure	UI/Native/IView.btrc
 WindowExposureReason	UI/Native/IView.btrc
 WindowState	UI/Native/IWindow.btrc
+WindowsRFCOMM	Hardware/Bluetooth/WindowsRFCOMM.btrc
 WinsockDiagnostics	Net/HTTP/HTTPSocket.btrc
 WorkSuspensionPolicy	UI/Native/IApplication.btrc
 WorkerReply	System/Concurrency/WorkerPools.btrc

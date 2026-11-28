@@ -1109,6 +1109,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("decodeBytes", "uint", "method", (("Bytes", "header"),), "Reads the first four bytes of `header` as a big-endian length."),
     )),
     ("LocalPeerCredentials", (
+        BuiltinMemberSpec("namedPipeClientSid", "string", "method", (("unsigned long long", "pipe"),), "namedPipeClientSid"),
         BuiltinMemberSpec("peerUser", "int", "method", (("int", "descriptor"), ("unsigned long long*", "user"),), "Reads the user id of a connected Unix-domain socket's peer."),
     )),
     ("SocketPrimitives", (
