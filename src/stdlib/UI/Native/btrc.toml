@@ -542,7 +542,7 @@ standard = "c11"
 symbols = [
 	"+[NSThread isMainThread]", "+[NSString stringWithUTF8String:]", "+[NSUUID UUID]", "-[NSUUID UUIDString]",
 	"+[NSNotificationCenter defaultCenter]", "-[NSNotificationCenter addObserverForName:object:queue:usingBlock:]", "-[NSNotificationCenter removeObserver:]", "-[NSNotificationCenter postNotificationName:object:]",
-	"-[NSApplication isRunning]", "-[NSApplication stop:]", "-[NSApplication postEvent:atStart:]",
+	"+[NSApplication sharedApplication]", "-[NSApplication isRunning]", "-[NSApplication stop:]", "-[NSApplication postEvent:atStart:]",
 	"+[NSEvent otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:]", "NSEventTypeApplicationDefined"
 ]
 os = ["macos"]

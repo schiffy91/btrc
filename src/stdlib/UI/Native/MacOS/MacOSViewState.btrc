@@ -13,10 +13,12 @@ class MacOSSemanticWake implements IControlEventWake {
 }
 
 /* Shared first-error state has no back-reference to either execution owner. */
-class MacOSNativeFailure {
+class MacOSNativeFailure implements IMacOSRunLoopFailure {
 	private bool _failed = false;
 	private string _error = "";
 	private void requireMainThread() { if (!NSThread.isMainThread()) { throw "Native failure state requires the main thread"; } }
+
+	public void failWork(string error) { self.record(error); }
 
 	public bool record(string error) { self.requireMainThread(); if (self._failed) { return false; } self._failed = true; self._error = error; return true; }
 

@@ -14,7 +14,7 @@ class MacOSTrayWake {
 	private NSString _name;
 	private struct MacOSTrayWakeContext* _context = null;
 	private bool _closed = false;
-	private bool _subscribed = false;
+	private TrayCommands? _commands;
 
 	public MacOSTrayWake() {
 		if (!NSThread.isMainThread()) { throw "Native tray wake requires the main thread"; }
@@ -37,16 +37,17 @@ class MacOSTrayWake {
 
 	class void perform(void* raw) {
 		MacOSTrayWake state = ((struct MacOSTrayWakeContext*)raw)->state;
-		if (!state._closed) {
-			NSNotificationCenter.defaultCenter().postNotificationName(state._name, null);
-		}
+		var commands = state._commands;
+		if (state._closed || commands == null) { return; }
+		try { NSNotificationCenter.defaultCenter().postNotificationName(state._name, null); }
+		catch (string error) { commands.failWork(error); }
 	}
 
-	public void subscribe(IAppKitTrayNotificationObserver receiver, CallbackScope scope) {
+	public void subscribe(TrayCommands receiver, CallbackScope scope) {
 		if (self._closed) { throw "Native tray wake is closed"; }
-		if (self._subscribed) { throw "Native tray wake already has a subscriber"; }
+		if (self._commands != null) { throw "Native tray wake already has a subscriber"; }
 		NSNotificationCenter.defaultCenter().addObserverForName(self._name, null, null, receiver, scope);
-		self._subscribed = true;
+		self._commands = receiver;
 	}
 
 	public void wake() {
@@ -70,6 +71,7 @@ class MacOSTrayWake {
 	public void close() {
 		if (self._closed) { return; }
 		self._closed = true;
+		self._commands = null;
 		if (self._source != null) {
 			CFRunLoopSourceInvalidate(self._source);
 			CFRelease(self._source);
@@ -100,6 +102,7 @@ class TrayCommands implements IAppKitTrayNotificationObserver {
 	private bool _ownsLoop = false;
 	private bool _dispatching = false;
 	public bool quitRequested = false;
+	public bool failed = false;
 	public string failure = "";
 
 	public TrayCommands(Tray model, Vector<NSMenuItem> items, MacOSTrayWake signal) {
@@ -145,17 +148,22 @@ class TrayCommands implements IAppKitTrayNotificationObserver {
 				if (command == TraySignal.quit()) { self.quit(); }
 				else { self._shell.run(command, stdout=COMMAND_OUTPUT_STREAM, stderr=COMMAND_OUTPUT_STREAM, logFailure=false); self.refresh(); }
 			}
-		} catch (string error) { self.failure = error; self.quit(); }
+		} catch (string error) { self.failWork(error); }
 		finally { self._dispatching = false; }
 	}
 
 	public void invoke(NSNotification notification) { self.dispatch(); }
 
+	public void failWork(string error) {
+		if (!self.failed) { self.failed = true; self.failure = error; }
+		try { self.quit(); } catch (string secondary) { /* run and pump report the first error. */ }
+	}
+
 	public void ownLoop(bool ownsLoop) { self._ownsLoop = ownsLoop; }
 
 	public void quit() {
 		self.quitRequested = true;
-		if (self._ownsLoop && !MacOSTrayWake.stopApplication(NSApplication.sharedApplication()) && self.failure.isEmpty()) { self.failure = "Cannot wake the native application for shutdown"; }
+		if (self._ownsLoop && !MacOSTrayWake.stopApplication(NSApplication.sharedApplication()) && !self.failed) { self.failed = true; self.failure = "Cannot wake the native application for shutdown"; }
 	}
 }
 
@@ -273,20 +281,20 @@ class MacOSTray implements ITray {
 
 	public bool pump(int timeoutMs) {
 		self.requireMainThread();
-		if (!self._commands.failure.isEmpty()) { throw self._commands.failure; }
+		if (self._commands.failed) { throw self._commands.failure; }
 		if (self._status == null || self._commands.quitRequested) { return false; }
 		var app = NSApplication.sharedApplication();
 		var until = timeoutMs < 0 ? NSDate.distantFuture() : NSDate.dateWithTimeIntervalSinceNow((double)timeoutMs / 1000.0);
 		var event = app.nextEventMatchingMask(NSEventMaskAny, until, NSDefaultRunLoopMode, true);
 		if (event != null) { app.sendEvent(event); }
 		self._commands.dispatch();
-		if (!self._commands.failure.isEmpty()) { throw self._commands.failure; }
+		if (self._commands.failed) { throw self._commands.failure; }
 		return !self._commands.quitRequested;
 	}
 
 	public void run() {
 		self.requireMainThread();
-		if (!self._commands.failure.isEmpty()) { throw self._commands.failure; }
+		if (self._commands.failed) { throw self._commands.failure; }
 		if (self._status == null) { throw "Native tray is closed"; }
 		if (self._commands.quitRequested) { return; }
 		var app = NSApplication.sharedApplication();
@@ -294,7 +302,7 @@ class MacOSTray implements ITray {
 		self._commands.ownLoop(true);
 		try { app.finishLaunching(); app.run(); }
 		finally { self._commands.ownLoop(false); }
-		if (!self._commands.failure.isEmpty()) { throw self._commands.failure; }
+		if (self._commands.failed) { throw self._commands.failure; }
 	}
 
 	public void close() {
