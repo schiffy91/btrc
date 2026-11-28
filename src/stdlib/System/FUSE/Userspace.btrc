@@ -1,11 +1,9 @@
 //! Mounting a file system that this process serves.
 //!
 //! `Userspace.mount` puts an `IUserspaceFileSystem` on a directory. From then
-//! on the kernel sends every operation on that directory to the file system
-//! and waits for its answer. If the process dies, every use of the directory
-//! fails with "not connected" (`ENOTCONN`) instead of returning something
-//! wrong, until the mount is detached; mounting again on that directory
-//! detaches the dead mount first.
+//! on, reads and directory lookups on the mount reach that implementation.
+//! Linux and macOS also route writes to filesystems implementing
+//! `IUserspaceWriter`. Windows serves a read-only ProjFS projection.
 //!
 //! A mount is served by a loop on one thread. `UserspaceMount.serve` runs
 //! that loop until the mount is gone; to serve it beside other work, wait
@@ -16,10 +14,7 @@
 //! (no libfuse is linked), refuses a kernel older than protocol 7.36, and
 //! mounts with mount(2), which needs `CAP_SYS_ADMIN`.
 //!
-//! @platform macos partial The macOS provider is a placeholder: macOS has no
-//! protocol of its own for a file system served by a process (macFUSE is a
-//! third-party kernel extension, and File Provider is a different model), so
-//! `Userspace.supported()` is false and `Userspace.mount` throws.
+//! @platform macos partial FSKit on macOS 15.4 or later requires the signed, enabled BTRC FSKit extension. See the package README for deployment and cache semantics.
 //! @platform windows partial ProjFS on NTFS projects directories and read-only files. The optional Windows Projected File System feature must be enabled.
 //! @platform ios unsupported iOS gives apps no userspace mount API.
 //! @platform android unsupported Android app processes lack the CAP_SYS_ADMIN capability needed by mount(2).
@@ -79,7 +74,7 @@ class UserspaceMount {
 
 	/// The descriptor that becomes readable when a request waits.
 	///
-	/// @returns the mount's `/dev/fuse` descriptor, or -1 after `close`
+	/// @returns the provider readiness handle, or -1 after `close`
 	public int handle() { return self._mount.handle(); }
 
 	/// Takes one request and calls the file system with it.
@@ -135,8 +130,7 @@ class UserspaceMount {
 	/// Unmounts the directory and closes the device; calling it again does
 	/// nothing.
 	///
-	/// The unmount is lazy (`MNT_DETACH`), so it succeeds while the directory is
-	/// in use.
+	/// Linux detaches lazily. macOS can report that the volume is busy.
 	public void close() { self._mount.close(); }
 
 	public void __del__() { self.close(); }
@@ -155,8 +149,7 @@ class Userspace {
 
 	/// Whether this target can mount a file system at all.
 	///
-	/// @returns true on Linux, false on macOS; it does not check that `/dev/fuse`
-	/// exists or that the process may mount
+	/// @returns true on Linux, on macOS with the FSKit service enabled, and on Windows with ProjFS installed
 	class bool supported() { return UserspaceProvider.supported(); }
 
 	/// Mounts `files` at `directory`.
@@ -177,9 +170,5 @@ class Userspace {
 	/// @throws "Cannot mount a filesystem at <directory>: <reason>" when mount(2)
 	/// fails, for example without `CAP_SYS_ADMIN`, or when `options.name` is longer
 	/// than 90 bytes
-	/// @throws "Userspace filesystems need the Linux kernel's FUSE protocol; macOS
-	/// has no counterpart" on macOS
-	/// @platform macos unsupported Always throws: the macOS provider is a
-	/// placeholder.
 	class UserspaceMount mount(IUserspaceFileSystem files, string directory, UserspaceOptions options) { return UserspaceMount(UserspaceProvider.mount(files, directory, options)); }
 }

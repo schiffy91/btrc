@@ -1,11 +1,27 @@
 #include "Host.h"
 #ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#define openPipe(fds) _pipe(fds, 4096, _O_BINARY | _O_NOINHERIT)
-#define readSignal _read
-#define writeSignal _write
-#define closeSignal _close
+#include "../../../Net/Sockets/Windows/Win32Sockets.h"
+static int openPipe(int pair[2]) {
+    if (!btrcWinSocketPair(btrcWinSocketDefaultRegistry(), &pair[0], &pair[1]))
+        return 0;
+    errno = btrcWinSocketLastErrno();
+    return -1;
+}
+static int readSignal(int token, char *bytes, int length) {
+    int count = 0;
+    if (!btrcWinSocketReceive(btrcWinSocketDefaultRegistry(), token, bytes, length, &count))
+        return count;
+    errno = EIO;
+    return -1;
+}
+static int writeSignal(int token, const char *bytes, int length) {
+    int count = 0;
+    if (!btrcWinSocketSend(btrcWinSocketDefaultRegistry(), token, (char *)bytes, length, &count))
+        return count;
+    errno = EIO;
+    return -1;
+}
+static void closeSignal(int token) { btrcWinSocketClose(btrcWinSocketDefaultRegistry(), token); }
 #else
 #include <fcntl.h>
 #include <unistd.h>
@@ -111,14 +127,39 @@ int btrcFSDispatch(BtrcFSHost host, const BtrcFSRequest *request, BtrcFSResult *
     }
     return error;
 }
-long btrcFSNext(BtrcFSHost host, BtrcFSRequest *request) {
+void btrcFSStarted(BtrcFSHost host, int error) {
+    pthread_mutex_lock(&host->mutex);
+    host->mountError = error;
+    host->opening = 0;
+    pthread_cond_broadcast(&host->changed);
+    pthread_mutex_unlock(&host->mutex);
+}
+void btrcFSDisconnected(BtrcFSHost host) {
+    pthread_mutex_lock(&host->mutex);
+    if (!host->disconnected) {
+        host->disconnected = 1;
+        int n;
+        do {
+            n = (int)writeSignal(host->signal[1], "x", 1);
+        } while (n < 0 && errno == EINTR);
+        pthread_cond_broadcast(&host->changed);
+    }
+    pthread_mutex_unlock(&host->mutex);
+}
+int btrcFSStartStatus(BtrcFSHost host) {
+    pthread_mutex_lock(&host->mutex);
+    int e = host->mountError;
+    pthread_mutex_unlock(&host->mutex);
+    return e;
+}
+long btrcFSNext(BtrcFSHost host, BtrcFSRequest *request, int opening) {
     if (!host || !request)
         return 0;
     pthread_mutex_lock(&host->mutex);
-    while (!host->closing && !host->first)
+    while (!host->closing && !host->disconnected && !host->first && (!opening || host->opening))
         pthread_cond_wait(&host->changed, &host->mutex);
     long id = 0;
-    if (!host->closing) {
+    if (!host->closing && !host->disconnected && host->first && (!opening || host->opening)) {
         struct BtrcFSCall *call = host->first;
         host->first = call->queueNext;
         if (!host->first) {

@@ -4,8 +4,7 @@
 //! The module declares nothing itself. `UserspaceMemory` and
 //! `UserspaceForwarding` are imported on their own.
 //!
-//! @platform macos partial Imports `Userspace`, whose macOS provider is a
-//! placeholder: `Userspace.supported()` is false and `Userspace.mount` throws.
+//! @platform macos partial FSKit mounts require macOS 15.4 or later and the signed, enabled extension.
 //! @platform windows partial ProjFS on NTFS projects directories and read-only files. The optional Windows Projected File System feature must be enabled.
 //! @platform ios unsupported iOS gives apps no userspace mount API.
 //! @platform android unsupported Android app processes lack the CAP_SYS_ADMIN capability needed by mount(2).

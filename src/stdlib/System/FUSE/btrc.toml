@@ -6,6 +6,7 @@ exports = ["FUSE", "IUserspaceFileSystem", "Userspace", "UserspaceForwarding", "
 
 [dependencies]
 Core = { path = "../../Core" }
+Net_Sockets = { path = "../../Net/Sockets" }
 
 [[package.providers]]
 module = "Userspace"
@@ -15,12 +16,7 @@ os = ["linux"]
 [[package.providers]]
 module = "Userspace"
 implementation = "Native.UserspaceProvider"
-os = ["windows"]
-
-[[package.providers]]
-module = "Userspace"
-implementation = "MacOS.UserspaceProvider"
-os = ["macos"]
+os = ["macos", "windows"]
 
 [[package.providers]]
 module = "Userspace"
@@ -99,7 +95,7 @@ module = "Native.UserspaceProvider"
 header = "Native/Requests.h"
 language = "c"
 standard = "c11"
-os = ["windows"]
+os = ["macos", "windows"]
 symbols = [
     "BtrcFSHost", "BtrcFSAttributes", "BtrcFSRequest", "BtrcFSReply",
     "BTRC_FS_LOOKUP", "BTRC_FS_FORGET", "BTRC_FS_ATTRIBUTES", "BTRC_FS_OPEN",
@@ -108,14 +104,14 @@ symbols = [
     "BTRC_FS_MKDIR", "BTRC_FS_REMOVE", "BTRC_FS_RMDIR", "BTRC_FS_RENAME",
     "BTRC_FS_CHANGE", "BTRC_FS_LINK", "BTRC_FS_SYMLINK", "BTRC_FS_READLINK",
     "BTRC_FS_SYNC", "BTRC_FS_ALLOCATE", "BTRC_FS_GET_XATTR", "BTRC_FS_LIST_XATTR",
-    "BTRC_FS_SET_XATTR", "BTRC_FS_REMOVE_XATTR", "btrcFSSupported", "btrcFSCreate", "btrcFSOpen",
-    "btrcFSRelease", "btrcFSUnmount", "btrcFSHandle", "btrcFSNext",
+    "BTRC_FS_SET_XATTR", "BTRC_FS_REMOVE_XATTR", "BTRC_FS_SEEK", "btrcFSSupported", "btrcFSCreate", "btrcFSOpen",
+    "btrcFSRelease", "btrcFSBeginUnmount", "btrcFSUnmount", "btrcFSHandle", "btrcFSNext", "btrcFSStartStatus",
     "btrcFSFinish", "btrcFSListItem", "btrcFSForgetName", "btrcFSForgetContents",
 ]
 read-only-borrows = ["btrcFSOpen.directory", "btrcFSOpen.name", "btrcFSListItem.name", "btrcFSForgetName.name"]
 owned-results = ["btrcFSCreate"]
 borrowed-parameters = [
-    "btrcFSOpen.host", "btrcFSUnmount.host", "btrcFSHandle.host", "btrcFSNext.host", "btrcFSFinish.host",
+    "btrcFSOpen.host", "btrcFSBeginUnmount.host", "btrcFSUnmount.host", "btrcFSHandle.host", "btrcFSNext.host", "btrcFSStartStatus.host", "btrcFSFinish.host",
     "btrcFSListItem.host", "btrcFSForgetName.host", "btrcFSForgetContents.host"
 ]
 
@@ -128,7 +124,7 @@ path = "Native/Host.c"
 language = "c"
 standard = "c11"
 modules = ["Native.UserspaceProvider"]
-os = ["windows"]
+os = ["macos", "windows"]
 
 [[native.sources]]
 path = "Windows/ProjectedFS.c"
@@ -146,3 +142,15 @@ os = ["windows"]
 name = "ole32"
 modules = ["Native.UserspaceProvider"]
 os = ["windows"]
+
+[[native.sources]]
+path = "MacOS/FSKitHost.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Native.UserspaceProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["Native.UserspaceProvider"]
+os = ["macos"]

@@ -1,4 +1,5 @@
 import Library.System.FUSE;
+import Library.System.FUSE.UserspaceMemory;
 
 import "./HeldFiles.btrc";
 
@@ -6,14 +7,19 @@ int main(int argc, char** argv) {
 	if (argc != 2 && argc != 3) { return 2; }
 	if (!Userspace.supported()) { printf("Native filesystem service unavailable\n"); return 77; }
 	var options = UserspaceOptions();
+#if defined(_WIN32)
 	options.allowOthers = true;
+#endif
 	try {
 		var files = HeldFiles();
 		files.announceWait = true;
-		var mounted = Userspace.mount(files, argv[1], options);
+		bool memory = argc == 3 && strcmp(argv[2], "memory") == 0;
+		IUserspaceFileSystem filesystem = files;
+		if (memory) { filesystem = UserspaceMemory(); }
+		var mounted = Userspace.mount(filesystem, argv[1], options);
 		printf("READY\n");
 		fflush(stdout);
-		if (argc == 2) { mounted.serve(); }
+		if (argc == 2 || memory) { mounted.serve(); }
 		mounted.close();
 		return mounted.isOpen() ? 1 : 0;
 	} catch (string error) { printf("FAIL: %s\n", error); return 1; }

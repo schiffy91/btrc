@@ -27,7 +27,8 @@ enum BtrcFSOperation {
     BTRC_FS_GET_XATTR,
     BTRC_FS_LIST_XATTR,
     BTRC_FS_SET_XATTR,
-    BTRC_FS_REMOVE_XATTR
+    BTRC_FS_REMOVE_XATTR,
+    BTRC_FS_SEEK
 };
 typedef struct BtrcFSAttributes {
     long number, size, blocks, device, accessed, accessedNanos, modified, modifiedNanos, changed, changedNanos;
@@ -49,9 +50,11 @@ BtrcFSHost btrcFSCreate(int *error);
 int btrcFSOpen(BtrcFSHost host, const char *directory, const char *name, int writable, int links, int xattrs,
                int allowOthers, int permissions, int uid, int gid);
 void btrcFSRelease(BtrcFSHost host);
+int btrcFSBeginUnmount(BtrcFSHost host);
 int btrcFSUnmount(BtrcFSHost host);
 int btrcFSHandle(BtrcFSHost host);
-long btrcFSNext(BtrcFSHost host, BtrcFSRequest *request);
+long btrcFSNext(BtrcFSHost host, BtrcFSRequest *request, int opening);
+int btrcFSStartStatus(BtrcFSHost host);
 void btrcFSFinish(BtrcFSHost host, long id, int error, const BtrcFSReply *reply, const void *data, int size);
 int btrcFSListItem(BtrcFSHost host, long id, const char *name, long node, int kind, long next);
 int btrcFSForgetName(BtrcFSHost host, long parent, const char *name);

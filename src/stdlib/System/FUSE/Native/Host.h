@@ -23,9 +23,11 @@ struct BtrcFSHostState {
     pthread_cond_t changed;
     struct BtrcFSCall *first, *last, *pending;
     long next;
-    int signal[2], closing, closed;
+    int signal[2], closing, closed, opening, mountError, disconnected;
     struct BtrcFSPlatform *platform;
 };
+void btrcFSStarted(BtrcFSHost host, int error);
+void btrcFSDisconnected(BtrcFSHost host);
 int btrcFSDispatch(BtrcFSHost host, const BtrcFSRequest *request, BtrcFSResult *result);
 int btrcFSPlatformOpen(BtrcFSHost host, const char *directory, const char *name, int writable, int links, int xattrs,
                        int allowOthers, int permissions, int uid, int gid);

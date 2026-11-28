@@ -5,6 +5,38 @@
   "description": "GitHub's hosted macos-15 runners: every macos.yml job sets BTRC_TEST_RUNNER=macos-hosted (Stage 38, CL-R-36). A hosted runner expects only platform skips (tests for another OS or toolchain) and hardware skips (a device the image lacks, covered by the acceptance Mac); tests/harness/skips.py enforces both. Classified from macOS runs 37110991739 (main, 5b57618) and 37099829848 (stage30/ci-codex-lanes, 379ab93): unit 86 and btrc 3 skips, the corpus, bootstrap and strict-C11 shards none, all of them platform. Unlike the acceptance Mac, a hosted runner has no capability or runtime-probe rule: macos.yml enables developer mode, so a DAP session skip is a defect, ThreadSanitizer starts there, and clang's ASan+UBSan runtime runs. The two hardware rules matched nothing in those runs.",
   "rules": [
     {
+      "id": "fskit-extension-signing",
+      "files": [
+        "tests/unit/python/test_native_fskit.py"
+      ],
+      "reason": "^the signed BTRC FSKit extension is not installed and enabled$",
+      "category": "platform",
+      "gating": {
+        "capabilities": [
+          "signed, enabled FSKit module"
+        ]
+      },
+      "covered_by": [],
+      "note": "FSKit requires a signed extension registered with the operating system."
+    },
+    {
+      "id": "fskit-module-sdk",
+      "files": [
+        "tests/unit/python/test_native_fskit.py"
+      ],
+      "reason": "^the FSKit extension requires the macOS 27 SDK$",
+      "category": "missing-sdk",
+      "gating": {
+        "tools": [
+          "xcrun"
+        ]
+      },
+      "covered_by": [
+        "macos"
+      ],
+      "note": "The extension builds its cache and sparse-seek handlers against FSKit v3."
+    },
+    {
       "id": "windows-artifact-storage",
       "files": [
         "tests/unit/python/test_artifact_storage.py"
@@ -530,7 +562,7 @@
       "covered_by": [
         "linux-devcontainer"
       ],
-      "note": "Userspace filesystems have a Linux provider only; test_windows_has_no_userspace_filesystems runs on every host and pins the refusal. The Linux shard builds the mount program on both frontends and runs the unprivileged refusal, and the flake's userspace-filesystem check serves the filesystems in a VM."
+      "note": "The Linux shard builds the FUSE mount program with both compilers. The userspace-filesystem flake check serves it in a VM."
     },
     {
       "id": "windows-daemon-native",
