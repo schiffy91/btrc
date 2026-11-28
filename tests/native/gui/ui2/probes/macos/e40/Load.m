@@ -254,8 +254,16 @@ static id<CAMetalDrawable> observedNextDrawable(id receiver, SEL selector) {
     }
     return drawable;
 }
-void e40LoadObserveSurfaces(void) {
+void e40LoadObserveSurfaces(const char *firstBackend, const char *firstAdapter, const char *secondBackend, const char *secondAdapter) {
     assert(NSThread.isMainThread && !originalNextDrawable);
+    NSArray *devices = @[
+        @{@"window": @0, @"backend": @(firstBackend), @"adapter": @(firstAdapter)},
+        @{@"window": @1, @"backend": @(secondBackend), @"adapter": @(secondAdapter)}
+    ];
+    NSString *receipt = [[outputPath stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"gpu-devices.json"];
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:devices options:0 error:&error];
+    assert(data && !error && [data writeToFile:receipt options:NSDataWritingAtomic error:&error] && !error);
     for (int window = 0; window < 2; window++) { layers[window] = [findMetalLayer(windows[window].contentView) retain]; assert(layers[window]); }
     drawableClass = object_getClass(layers[0]); assert(drawableClass == object_getClass(layers[1]));
     Method method = class_getInstanceMethod(drawableClass, @selector(nextDrawable)); assert(method);

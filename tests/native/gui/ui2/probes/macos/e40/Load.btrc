@@ -9,6 +9,7 @@ import Library.UI.Native.IView;
 import Library.UI.Native.ISelect;
 import Library.UI.Native.ISlider;
 import Library.UI.Native.ControlEvents;
+import Library.GPU.GPUDevice;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.UI.Native.MacOS.MacOSApplication;
 
@@ -140,7 +141,10 @@ class E40LoadRun implements IApplicationWork {
 			bool first = self._first.poll(); bool second = self._second.poll();
 			assert(self._first.error().isEmpty() && self._second.error().isEmpty());
 			if (first && second && e40LoadReady()) {
-				e40LoadObserveSurfaces(); self._deadline = e40LoadBegin() + (self._trial == 0 ? 600000000000ULL : 10000000000ULL);
+				GPUDevice firstDevice = self._first.frameRenderer().device();
+				GPUDevice secondDevice = self._second.frameRenderer().device();
+				e40LoadObserveSurfaces(firstDevice.backend().toString(), firstDevice.name(), secondDevice.backend().toString(), secondDevice.name());
+				self._deadline = e40LoadBegin() + (self._trial == 0 ? 600000000000ULL : 10000000000ULL);
 				self._timer.arm(); self._immediate.arm(); self._delayed.arm();
 				assert(self._worker.start(self._producer) == NATIVE_WORKER_STARTED); self._stage = 1; e40TrackingStart();
 			}

@@ -10,7 +10,7 @@ bool e40TrackingDone(void);
 void e40TrackingSemantic(int phase, long long generation, long long interaction, long long sequence, long long revision, double value);
 bool e40TrackingPointer(void);
 bool e40LoadReady(void);
-void e40LoadObserveSurfaces(void);
+void e40LoadObserveSurfaces(const char *firstBackend, const char *firstAdapter, const char *secondBackend, const char *secondAdapter);
 unsigned long long e40LoadNow(void);
 unsigned long long e40LoadBegin(void);
 void e40LoadProducerTick(void);
