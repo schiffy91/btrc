@@ -381,6 +381,13 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("fromSignedInteger", "uint", "method", (("int", "value"),), "fromSignedInteger"),
         BuiltinMemberSpec("fromFloatingPoint", "uint", "method", (("float", "value"),), "fromFloatingPoint"),
     )),
+    ("Bits", (
+        BuiltinMemberSpec("countLeadingZeros", "int", "method", (("unsigned long long", "value"),), "countLeadingZeros"),
+        BuiltinMemberSpec("countTrailingZeros", "int", "method", (("unsigned long long", "value"),), "countTrailingZeros"),
+        BuiltinMemberSpec("byteSwap16", "int", "method", (("int", "value"),), "byteSwap16"),
+        BuiltinMemberSpec("byteSwap32", "uint", "method", (("uint", "value"),), "byteSwap32"),
+        BuiltinMemberSpec("byteSwap64", "unsigned long long", "method", (("unsigned long long", "value"),), "byteSwap64"),
+    )),
     ("Gzip", (
         BuiltinMemberSpec("decode", "Bytes", "method", (("Bytes", "input"), ("int", "maximum"),), "decode"),
     )),

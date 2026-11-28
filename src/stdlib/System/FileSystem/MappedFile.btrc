@@ -1,15 +1,27 @@
-/* Read-only memory-mapped file reader with bounds-checked binary accessors. */
+/* Read-only memory-mapped file reader with bounds-checked binary accessors.
+ *
+ * The accessors copy out of the mapping and belong to the owner's thread.
+ * BitReader.ofMapped reads a range in place instead: it pins the range, and
+ * the mapping outlives close() until every pinned reader is dropped. Pinning
+ * and unpinning may happen on any thread. */
 
 import Library.Core.Bytes;
+import Library.Core.Bytes.BitReader;
 import Library.Core.Collections.Array;
 
-class MappedFile {
+class MappedFile implements IMappedBytes {
 	private BtrcMappedRegion? _region;
 	private long long _size;
+	/* One hold while open plus one per pinned range; the mapping is released
+	 * when the count reaches zero. */
+	private Atomic<int> _holds;
+	private Atomic<bool> _open;
 
 	private MappedFile(BtrcMappedRegion region) {
 		self._size = btrcMappedFileSize(region);
 		self._region = region;
+		self._holds.init(1);
+		self._open.init(true);
 	}
 
 	class MappedFile openReadOnly(string path) {
@@ -19,19 +31,43 @@ class MappedFile {
 		return MappedFile(region);
 	}
 
-	public bool isOpen() { return self._region != null; }
+	public bool isOpen() { return self._open.load(MemoryOrder.ACQUIRE); }
 
-	public long long size() { return self._region != null ? self._size : 0LL; }
+	public long long size() { return self.isOpen() ? self._size : 0LL; }
 
+	/* Closes the file for its accessors. A pinned range stays mapped until its
+	 * reader is dropped. */
 	public void close() {
-		self._region = null;
-		self._size = 0LL;
+		if (!self._open.exchange(false, MemoryOrder.ACQ_REL)) { return; }
+		self.releaseHold();
 	}
 
 	public void __del__() { self.close(); }
 
+	/* IMappedBytes: the address of [offset, offset + length), mapped until
+	 * the matching unpinBytes(). */
+	public const unsigned char* pinBytes(long long offset, long long length) {
+		if (!self.isOpen()) { throw "MappedFile is closed"; }
+		if (offset < 0LL || length < 0LL || offset > self._size || length > self._size - offset) {
+			throw f"MappedFile range {offset}+{length} is out of bounds (size={self._size})";
+		}
+		int held = self._holds.load(MemoryOrder.ACQUIRE);
+		while (true) {
+			if (held == 0) { throw "MappedFile is closed"; }
+			if (self._holds.compareExchangeStrong(&held, held + 1, MemoryOrder.ACQ_REL, MemoryOrder.ACQUIRE)) { break; }
+		}
+		const unsigned char* base = btrcMappedFileData(self._region);
+		return base == null ? base : base + offset;
+	}
+
+	public void unpinBytes() { self.releaseHold(); }
+
+	private void releaseHold() {
+		if (self._holds.fetchSub(1, MemoryOrder.ACQ_REL) == 1) { self._region = null; }
+	}
+
 	private void checkRange(long long offset, long long count) {
-		if (self._region == null) { throw "MappedFile is closed"; }
+		if (!self.isOpen()) { throw "MappedFile is closed"; }
 		if (offset < 0LL || count < 0LL || offset > self._size || count > self._size - offset) {
 			throw "MappedFile read out of bounds";
 		}
@@ -217,7 +253,7 @@ class MappedFile {
 	}
 
 	public bool matchesAscii(long long offset, string text) {
-		if (self._region == null || text == null) { return false; }
+		if (!self.isOpen() || text == null) { return false; }
 		return btrcMappedFileMatches(self._region, offset, text, (size_t)text.length) != 0;
 	}
 
@@ -234,7 +270,7 @@ class MappedFile {
 	}
 
 	public long long findPair(long long start, long long end, int b0, int b1) {
-		if (self._region == null) { throw "MappedFile is closed"; }
+		if (!self.isOpen()) { throw "MappedFile is closed"; }
 		return btrcMappedFileFindPair(self._region, start, end, b0, b1);
 	}
 }

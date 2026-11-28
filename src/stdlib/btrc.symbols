@@ -1,4 +1,4 @@
-btrc-symbols 1 e0de8c9c-1744978-227
+btrc-symbols 1 a57e9fd8-1763144-229
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -216,7 +216,10 @@ BackgroundProcess	System/Process/ChildProcess.btrc
 BackgroundQueueInitState	System/Concurrency/BackgroundJobExecutor.btrc
 Base64	Core/Bytes/Base64.btrc
 BayerPattern	Media/Image/RawMosaic.btrc
+BitOrder	Core/Bytes/BitReader.btrc
 BitPattern32	Core/Bytes/BitPattern.btrc
+BitReader	Core/Bytes/BitReader.btrc
+Bits	Core/Bytes/Bits.btrc
 BluetoothAdapter	Hardware/Bluetooth/BluetoothAdapter.btrc
 BluetoothAddress	Hardware/Bluetooth/BluetoothAddress.btrc
 BluetoothBondedPeers	Hardware/Bluetooth/BluetoothAdapter.btrc
@@ -697,6 +700,7 @@ IMAGE_SHAPE_SQUIRCLE	UI/Native/ImageGrid.btrc
 IMAGE_TILE_MICRO	UI/Native/ImageTileCache.btrc
 IMAGE_TILE_PREVIEW	UI/Native/ImageTileCache.btrc
 IMAGE_TILE_THUMBNAIL	UI/Native/ImageTileCache.btrc
+IMappedBytes	Core/Bytes/BitReader.btrc
 INSTALLED_ALL_FILES	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
 INSTALLED_DESKTOP_FILES	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
 INSTALLED_WEB_FILES	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
@@ -785,6 +789,7 @@ Iterable	Core/Collections/Iterable.btrc
 JPEG	Media/Image/JPEG.btrc
 JPEGHeader	Media/Image/JPEG.btrc
 JPEGPhoto	Media/Image/JPEG.btrc
+JPEG_STUFFED	Core/Bytes/BitReader.btrc
 JSONKind	Core/Data/JSON.btrc
 JSONNum	Core/Data/JSON.btrc
 JSONParser	Core/Data/JSON.btrc
@@ -839,6 +844,7 @@ LOCAL_CHANNEL_INTERNAL_OPENED	Net/IPC/LocalApplicationChannel.btrc
 LOCAL_CHANNEL_INTERNAL_PATH_CONFLICT	Net/IPC/LocalApplicationChannel.btrc
 LOCAL_CHANNEL_READY	Net/IPC/LocalApplicationChannel.btrc
 LOCAL_CHANNEL_WRITING	Net/IPC/LocalApplicationChannel.btrc
+LSB_FIRST	Core/Bytes/BitReader.btrc
 LeasedAudioSessionBackend	Media/Audio/AudioDevice.btrc
 LineBreak	Core/Text/LineBreak.btrc
 LineBreakOpportunity	Core/Text/LineBreak.btrc
@@ -863,6 +869,7 @@ LocalChannelPeer	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelPeerState	Net/IPC/LocalApplicationChannel.btrc
 LocalChannelSocket	Net/IPC/LocalApplicationChannel.btrc
 LocalPeerCredentials	Net/IPC/LocalPeerCredentials.btrc
+MSB_FIRST	Core/Bytes/BitReader.btrc
 MacOSRunLoopContext	UI/Native/MacOS/MacOSRunLoop.btrc
 MacOSRunLoopSignal	UI/Native/MacOS/MacOSRunLoop.btrc
 MacOSRunLoopState	UI/Native/MacOS/MacOSRunLoop.btrc

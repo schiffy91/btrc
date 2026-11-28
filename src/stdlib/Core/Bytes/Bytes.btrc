@@ -163,6 +163,40 @@ class Bytes {
 		return value;
 	}
 
+	/* Fixed-width loads for binary formats. Each checks its range once and
+	 * reads the buffer directly, so a decoder loop pays no per-byte check;
+	 * an offset whose bytes fall outside the buffer throws. The messages are
+	 * literals: a formatted one would make the loads too large to inline. */
+	public int loadU16BE(long long offset) {
+		if (offset < 0LL || offset > (long long)self.len - 2LL) { throw "Bytes loadU16BE offset is out of bounds"; }
+		return ((int)(unsigned char)self.data[offset] << 8) | (int)(unsigned char)self.data[offset + 1LL];
+	}
+
+	public int loadU16LE(long long offset) {
+		if (offset < 0LL || offset > (long long)self.len - 2LL) { throw "Bytes loadU16LE offset is out of bounds"; }
+		return (int)(unsigned char)self.data[offset] | ((int)(unsigned char)self.data[offset + 1LL] << 8);
+	}
+
+	public uint loadU32BE(long long offset) {
+		if (offset < 0LL || offset > (long long)self.len - 4LL) { throw "Bytes loadU32BE offset is out of bounds"; }
+		return ((uint)(unsigned char)self.data[offset] << 24) | ((uint)(unsigned char)self.data[offset + 1LL] << 16) | ((uint)(unsigned char)self.data[offset + 2LL] << 8) | (uint)(unsigned char)self.data[offset + 3LL];
+	}
+
+	public uint loadU32LE(long long offset) {
+		if (offset < 0LL || offset > (long long)self.len - 4LL) { throw "Bytes loadU32LE offset is out of bounds"; }
+		return (uint)(unsigned char)self.data[offset] | ((uint)(unsigned char)self.data[offset + 1LL] << 8) | ((uint)(unsigned char)self.data[offset + 2LL] << 16) | ((uint)(unsigned char)self.data[offset + 3LL] << 24);
+	}
+
+	public unsigned long long loadU64BE(long long offset) {
+		if (offset < 0LL || offset > (long long)self.len - 8LL) { throw "Bytes loadU64BE offset is out of bounds"; }
+		return ((unsigned long long)(unsigned char)self.data[offset] << 56) | ((unsigned long long)(unsigned char)self.data[offset + 1LL] << 48) | ((unsigned long long)(unsigned char)self.data[offset + 2LL] << 40) | ((unsigned long long)(unsigned char)self.data[offset + 3LL] << 32) | ((unsigned long long)(unsigned char)self.data[offset + 4LL] << 24) | ((unsigned long long)(unsigned char)self.data[offset + 5LL] << 16) | ((unsigned long long)(unsigned char)self.data[offset + 6LL] << 8) | (unsigned long long)(unsigned char)self.data[offset + 7LL];
+	}
+
+	public unsigned long long loadU64LE(long long offset) {
+		if (offset < 0LL || offset > (long long)self.len - 8LL) { throw "Bytes loadU64LE offset is out of bounds"; }
+		return (unsigned long long)(unsigned char)self.data[offset] | ((unsigned long long)(unsigned char)self.data[offset + 1LL] << 8) | ((unsigned long long)(unsigned char)self.data[offset + 2LL] << 16) | ((unsigned long long)(unsigned char)self.data[offset + 3LL] << 24) | ((unsigned long long)(unsigned char)self.data[offset + 4LL] << 32) | ((unsigned long long)(unsigned char)self.data[offset + 5LL] << 40) | ((unsigned long long)(unsigned char)self.data[offset + 6LL] << 48) | ((unsigned long long)(unsigned char)self.data[offset + 7LL] << 56);
+	}
+
 	public void appendU16LE(int value) {
 		self.append(value & 255);
 		self.append((value >> 8) & 255);
