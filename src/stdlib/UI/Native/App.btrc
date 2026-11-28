@@ -345,6 +345,8 @@ class AppKeyboardEvent {
 	public AppKeyCode key;
 	public AppKeyModifiers modifiers;
 	public AppScanCode? scanCode;
+	/// True when the focused text editor owns editing and composition for this key.
+	public bool textEditing = false;
 
 	public AppKeyboardEvent(AppKeyAction action, AppKeyCode key, AppKeyModifiers modifiers, AppScanCode? scanCode = null) {
 		self.scanCode = scanCode;

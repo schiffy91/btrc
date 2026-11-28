@@ -961,6 +961,12 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	}
 
 	private void deliverKey(AppKeyboardEvent event) {
+		if (self._host.focusedId != 0) {
+			var target = self.locate(self._host.focusedId);
+			if (target != null && target.view.node().effectiveEligible()) {
+				event.textEditing = (IShimTextTarget?)target.view != null;
+			}
+		}
 		for (int index = self._keys.length - 1; index >= 0; index--) {
 			var keys = self._keys.get(index);
 			if (!keys.isOpen()) { self._keys.remove(index); continue; }

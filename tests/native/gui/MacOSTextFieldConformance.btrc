@@ -1,3 +1,4 @@
+import Library.Interop.Callback;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IView;
@@ -9,7 +10,13 @@ import ./ControlProbe.btrc;
 #include <assert.h>
 
 /* A queued key reaches the field editor through the running native loop. */
-class KeyDelivery implements IApplicationWork {
+class KeyDelivery implements IApplicationWork, IWindowKeyHandler {
+	private bool editingKey = false;
+
+	public bool key(AppKeyboardEvent event) {
+		if (event.action == APP_KEY_PRESSED) { self.editingKey = event.textEditing; }
+		return !event.textEditing;
+	}
 	private IWindow _window;
 	private IContainer _root;
 	private ITextField _field;
@@ -25,6 +32,7 @@ class KeyDelivery implements IApplicationWork {
 			GUI.postAfter(0.01, self);
 			return;
 		}
+		assert(self.editingKey);
 		self.finish();
 	}
 
@@ -98,7 +106,10 @@ int main() {
 	assert(field.text() == "Library Música 🎸");
 	assert(NativeTextFieldProbe.redo());
 	assert(field.text() == "Guitar 🎸");
-	GUI.post(KeyDelivery(window, root, field));
+	var keys = KeyDelivery(window, root, field);
+	var scope = CallbackScope();
+	window.onKey(keys, scope);
+	GUI.post(keys);
 	GUI.run();
 	print("PASS: AppKit text field editing from BTRC");
 	return 0;

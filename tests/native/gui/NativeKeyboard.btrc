@@ -53,7 +53,7 @@ int main() {
 	// The B key sits at virtual keycode 11, even when the layout types another character.
 	sendKey(native, 11, "x");
 	physical = receiver.physical;
-	assert(receiver.calls == 3 && receiver.last == APP_KEY_UNKNOWN && physical != null && physical.code == 11);
+	assert(receiver.calls == 3 && receiver.last == APP_KEY_B && physical != null && physical.code == 11);
 	sendKey(native, 11, "x", NSEventTypeKeyUp);
 	assert(receiver.calls == 4 && receiver.action == APP_KEY_RELEASED);
 	sendKey(native, kVK_RightControl, "", NSEventTypeFlagsChanged, (unsigned long)NX_DEVICERCTLKEYMASK | (unsigned long)NSEventModifierFlagControl);

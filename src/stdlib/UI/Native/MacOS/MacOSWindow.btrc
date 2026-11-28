@@ -170,7 +170,10 @@ class MacOSWindowKeys implements IAppKitEventMonitor {
 		AppKeyAction action = down ? APP_KEY_PRESSED : APP_KEY_RELEASED;
 		if (type == NSEventTypeKeyDown && native.isARepeat()) { action = APP_KEY_REPEATED; }
 		var modifiers = AppKeyModifiers((flags & NSEventModifierFlagShift) != 0UL, (flags & NSEventModifierFlagControl) != 0UL, (flags & NSEventModifierFlagOption) != 0UL, (flags & NSEventModifierFlagCommand) != 0UL);
-		return self._handler.key(AppKeyboardEvent(action, key, modifiers, AppScanCode(APP_SCAN_MAC_VIRTUAL, (int)physical))) ? null : native;
+		var event = AppKeyboardEvent(action, key, modifiers, AppScanCode(APP_SCAN_MAC_VIRTUAL, (int)physical));
+		var editor = (NSTextView?)self._window.firstResponder();
+		event.textEditing = editor != null && editor.isEditable();
+		return self._handler.key(event) ? null : native;
 	}
 }
 
