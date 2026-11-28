@@ -38,6 +38,7 @@ static struct {
 static DWORD btrcWinThread;
 static HINSTANCE btrcWinInstance;
 static BtrcShimWindow* btrcWinWindows;
+BtrcShimWindow *btrcWinFirstWindow(void) { return btrcWinWindows; }
 static unsigned int btrcWinNextId = 1u;
 static unsigned long btrcWinSerial;
 static char btrcWinFailure[160];
@@ -90,6 +91,21 @@ bool btrcWinPush(const BtrcShimEvent* event, const char* text) {
 	}
 	LeaveCriticalSection(&btrcWinQueue.lock);
 	return queued;
+}
+
+void btrcWinPushTouchFrame(const BtrcShimEvent *events, unsigned int count) {
+	EnterCriticalSection(&btrcWinQueue.lock);
+	if (count > BTRC_WIN_QUEUE - btrcWinQueue.count) goto done;
+	for (unsigned int i = 0; i < count; i++) {
+		if (btrcWinQueue.accept && !btrcWinQueue.accept(&events[i])) goto done;
+	}
+	for (unsigned int i = 0; i < count; i++) {
+		unsigned int slot = (btrcWinQueue.head + btrcWinQueue.count++) % BTRC_WIN_QUEUE;
+		btrcWinQueue.events[slot] = events[i];
+		btrcWinQueue.texts[slot] = NULL;
+	}
+done:
+	LeaveCriticalSection(&btrcWinQueue.lock);
 }
 
 int btrcWinQueued(unsigned int firstType, unsigned int lastType) {
@@ -163,6 +179,8 @@ static unsigned int btrcWinKey(WPARAM virtualKey, LPARAM flags) {
 	case VK_TAB: return BTRC_SHIM_KEY_TAB;
 	case VK_BACK: return BTRC_SHIM_KEY_BACKSPACE;
 	case VK_DELETE: return BTRC_SHIM_KEY_DELETE;
+	case VK_PRIOR: return BTRC_SHIM_KEY_PAGE_UP;
+	case VK_NEXT: return BTRC_SHIM_KEY_PAGE_DOWN;
 	case VK_HOME: return BTRC_SHIM_KEY_HOME;
 	case VK_END: return BTRC_SHIM_KEY_END;
 	case VK_SHIFT: return MapVirtualKeyW((UINT)((flags >> 16) & 0xff), MAPVK_VSC_TO_VK_EX) == VK_RSHIFT ? BTRC_SHIM_KEY_RSHIFT : BTRC_SHIM_KEY_LSHIFT;
@@ -176,8 +194,14 @@ static unsigned int btrcWinKey(WPARAM virtualKey, LPARAM flags) {
 
 /* Letters and brackets as their unshifted character, whatever the modifiers. */
 static unsigned int btrcWinScancode(WPARAM virtualKey) {
+	if (virtualKey >= '0' && virtualKey <= '9') return (unsigned int)virtualKey;
 	if (virtualKey >= 'A' && virtualKey <= 'Z') { return (unsigned int)(virtualKey - 'A' + 'a'); }
 	switch (virtualKey) {
+	case VK_OEM_MINUS: return '-';
+	case VK_OEM_PLUS: return '=';
+	case VK_OEM_COMMA: return ',';
+	case VK_OEM_PERIOD: return '.';
+	case VK_OEM_2: return '/';
 	case VK_OEM_4: return BTRC_SHIM_SCANCODE_LEFTBRACKET;
 	case VK_OEM_6: return BTRC_SHIM_SCANCODE_RIGHTBRACKET;
 	case VK_BACK: return BTRC_SHIM_SCANCODE_BACKSPACE;
@@ -265,6 +289,7 @@ void btrcWinPushWheel(BtrcShimWindow* window, LPARAM position, double deltaX, do
  * true when the message is the window's to queue. The caller still gives
  * the message to whoever it was for. */
 bool btrcWinObserve(BtrcShimWindow* window, HWND source, UINT message, WPARAM wide, LPARAM value) {
+	btrcWinObserveTouch(window, message, wide, value);
 	switch (message) {
 	case WM_MOUSEMOVE:
 		if (!window->tracking) {
@@ -323,6 +348,7 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 	BtrcShimWindow* window = btrcWinWindowOf(handle);
 	if (window == NULL) { return DefWindowProcW(handle, message, wide, value); }
 	btrcWinSerial++;
+	if (btrcWinMenuMessage(handle, message, wide, value)) return 0;
 	if (btrcWinObserve(window, handle, message, wide, value)) {
 		if (message == WM_LBUTTONDOWN) { SetFocus(handle); }
 		return message == WM_SYSKEYDOWN || message == WM_SYSKEYUP ? DefWindowProcW(handle, message, wide, value) : 0;
@@ -356,13 +382,14 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 		MINMAXINFO* limits = (MINMAXINFO*)value;
 		double scale = btrcWinScale(handle);
 		RECT frame = {0, 0, (LONG)((double)window->minimumWidth * scale), (LONG)((double)window->minimumHeight * scale)};
-		AdjustWindowRectExForDpi(&frame, (DWORD)GetWindowLongPtrW(handle, GWL_STYLE), FALSE, (DWORD)GetWindowLongPtrW(handle, GWL_EXSTYLE), GetDpiForWindow(handle));
+		AdjustWindowRectExForDpi(&frame, (DWORD)GetWindowLongPtrW(handle, GWL_STYLE), GetMenu(handle) != NULL, (DWORD)GetWindowLongPtrW(handle, GWL_EXSTYLE), GetDpiForWindow(handle));
 		limits->ptMinTrackSize.x = frame.right - frame.left;
 		limits->ptMinTrackSize.y = frame.bottom - frame.top;
 		return 0;
 	}
 	case WM_ACTIVATE: {
 		bool active = LOWORD(wide) != WA_INACTIVE;
+		if (!active) btrcWinTouchReset(window);
 		if (active != window->active) {
 			window->active = active;
 			btrcWinPushWindow(window, active ? BTRC_SHIM_EVENT_WINDOW_FOCUS_GAINED : BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST);
@@ -477,6 +504,7 @@ bool btrcShimInit(void) {
 		return false;
 	}
 	btrcWinSizeMove = RegisterWindowMessageW(L"BtrcShimSizeMove");
+	btrcWinTouchInit();
 	btrcWinThread = GetCurrentThreadId();
 	return true;
 }
@@ -507,7 +535,7 @@ static void btrcWinFrame(HWND handle, DWORD style, int width, int height, int* f
 	UINT dpi = handle != NULL ? GetDpiForWindow(handle) : GetDpiForSystem();
 	double scale = dpi == 0u ? 1.0 : (double)dpi / 96.0;
 	RECT frame = {0, 0, (LONG)((double)width * scale + 0.5), (LONG)((double)height * scale + 0.5)};
-	AdjustWindowRectExForDpi(&frame, style, FALSE, 0u, dpi == 0u ? 96u : dpi);
+	AdjustWindowRectExForDpi(&frame, style, handle && GetMenu(handle), 0u, dpi == 0u ? 96u : dpi);
 	*frameWidth = frame.right - frame.left;
 	*frameHeight = frame.bottom - frame.top;
 }
@@ -545,6 +573,10 @@ BtrcShimWindow* btrcShimWindowCreate(const char* title, int width, int height) {
 	SetWindowPos(window->handle, NULL, 0, 0, frameWidth, frameHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 	window->width = width;
 	window->height = height;
+	btrcWinTouchAttach(window);
+	if (!btrcWinMenuAttach(window->handle)) {
+		btrcShimWindowDestroy(window); btrcWinFail("Cannot attach the window menu"); return NULL;
+	}
 	btrcWinQueueDiscardWindow(window->id);
 	return window;
 }
@@ -573,6 +605,8 @@ void btrcShimWindowDestroy(BtrcShimWindow* window) {
 		if (*link == window) { *link = window->next; break; }
 	}
 	HWND handle = window->handle;
+	btrcWinTouchReset(window);
+	btrcWinMenuDetach(handle);
 	window->handle = NULL;
 	DestroyWindow(handle);
 	free(window->holes);
@@ -772,6 +806,7 @@ static bool btrcWinPumpOne(void) {
 	MSG message;
 	if (!PeekMessageW(&message, NULL, 0u, 0u, PM_REMOVE)) { return false; }
 	btrcWinSerial++;
+	if (btrcWinMenuShortcut(&message)) return true;
 	TranslateMessage(&message);
 	DispatchMessageW(&message);
 	return true;
@@ -1092,14 +1127,6 @@ void btrcShimFileDialogRelease(BtrcShimFileDialog* dialog) {
 }
 
 int btrcShimAutomationDisplay(void) { return BTRC_SHIM_DISPLAY_WIN32; }
-
-/* A precision touchpad's contacts reach an application only as Raw Input HID
- * reports, which the provider does not parse; touchscreen WM_POINTER input
- * arrives as the mouse. */
-int btrcShimTouchCapability(void) { return 0; }
-const char* btrcShimTouchLimitation(void) {
-	return "Windows delivers precision touchpad contacts only as Raw Input HID reports, which the provider does not parse, and touchscreens arrive as the mouse";
-}
 
 unsigned int btrcShimWindowNamed(const char* title) {
 	wchar_t* wanted = btrcWinWide(title);

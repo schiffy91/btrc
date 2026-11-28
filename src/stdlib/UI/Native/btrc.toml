@@ -1210,6 +1210,25 @@ os = ["macos"]
 # The shim's contract over Win32 and Common Controls 6 (user32, gdi32,
 # comctl32), with the shell's folder picker (ole32, shell32) and the title
 # bar's dark mode (dwmapi).
+[[native.libraries]]
+name = "hid"
+modules = ["Shim.Shim"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/Touches.c"
+language = "c"
+standard = "c11"
+modules = ["Shim.Shim"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/Menus.c"
+language = "c"
+standard = "c11"
+modules = ["Shim.Shim"]
+os = ["windows"]
+
 [[native.sources]]
 path = "Windows/Win32Shim.c"
 language = "c"
