@@ -1,19 +1,21 @@
 import Library.UI.Native.IView;
+import Library.GPU.GPURenderPipeline;
 import Library.GPU.GPUSurfaceRenderer;
-import Library.GPU.GPUProgram;
 import Library.GPU.GPUReadback;
 
-/* A WebGPU child view. It owns its frame renderer and the asynchronous
- * programs/readbacks created through it; where the device comes from is the
- * provider's choice (macOS gives each view its own device and surface, Linux
- * renders into an offscreen target on the window's device and the window
- * composites it). UI-thread poll() advances preparation without blocking and
+/* A GPU child view. It owns its frame renderer and the pipelines and
+ * readbacks created through it; where the device comes from is the
+ * provider's choice (macOS gives each view its own device and Metal layer,
+ * Linux renders into an offscreen texture on the window's device and the
+ * window composites it). UI-thread poll() opens what the view needs and
  * returns false until the view is ready (on Linux, until it is attached under
  * a window whose device is ready); error() names a preparation failure.
  * beginFrame refreshes backing dimensions after layout and skips hidden or
- * empty views. Renderer aliases are borrowed capabilities: the view closes
- * them on shutdown. Create programs and readbacks here so subtree teardown
- * retains them until drained. On a surface-backed view (macOS) readback()
+ * empty views; an offscreen-backed view resizes by making a new renderer
+ * there, so take frameRenderer() after beginFrame for the frame's drawing.
+ * Renderer aliases are borrowed capabilities: the view closes them on
+ * shutdown. Create pipelines and readbacks here so subtree teardown
+ * closes them before the device. On a surface-backed view (macOS) readback()
  * needs a capturable frame: capture=true keeps every frame capturable and
  * requestCapture() makes the next one so. Offscreen-backed views (Linux)
  * are always capturable. */
@@ -25,7 +27,12 @@ interface IGPUView extends IView {
 	int pixelHeight();
 	GPUSurfaceRenderer frameRenderer();
 	GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0);
-	GPUProgram createProgram(string source, int uniformFloatCount, bool textured = true, bool sourceOver = true, string vertexEntry = "vs_main", string fragmentEntry = "fs_main");
+	/* A pipeline of a `@gpu vertex` and a `@gpu pixel` function on the view's
+	 * device. `state` names the color target: the frame renderer's format()
+	 * once a frame has begun, for a surface may settle on another format than
+	 * it asked for. Passing the two functions by name gives the result the
+	 * refined type GPURenderPipeline<vertex, pixel> that draws need. */
+	GPURenderPipeline createPipeline(GPUVertexShader vertex, GPUPixelShader pixel, GPURenderState state);
 	GPUReadback readback(int maximumPixels = 16777216);
 	/* Make the next frame capturable by readback(); see capture above. */
 	void requestCapture();

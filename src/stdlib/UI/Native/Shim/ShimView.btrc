@@ -9,7 +9,7 @@ import Library.UI.Native.Shim.ShimActionQueue;
 import Library.UI.Native.Shim.ShimPainter;
 import Library.UI.Native.Shim;
 import Library.GPU.GPUDevice;
-import Library.GPU.WebGPU;
+import Library.GPU.GPUTexture;
 
 /* The monotonic clock in nanoseconds. Delays are clamped to a billion
  * seconds so the conversion and the deadline sum stay in range; a longer
@@ -42,7 +42,7 @@ class ShimViewHost {
 	public ShimInvalidation invalidation;
 	public IShimDevicePoller? poller = null;
 	public GPUDevice? device = null;
-	public WGPUTextureFormat format;
+	public GPUTextureFormat format = GPU_FORMAT_BGRA8_UNORM;
 	public double scale = 1.0;
 	public int focusedId = 0;
 	public int focusRequest = 0;

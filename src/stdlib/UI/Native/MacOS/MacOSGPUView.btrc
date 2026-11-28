@@ -1,19 +1,26 @@
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.Interop.Callback;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPURenderPipeline;
+import Library.GPU.GPUSurfaceRenderer;
+import Library.GPU.GPUReadback;
 import Library.UI.Native.IGPUView;
 import Library.UI.Native.MacOS.MacOSView;
 import Library.UI.Native.MacOS.MacOSGPUSurface;
 
 interface IMacOSGPUView extends IGPUView { MacOSGPUSurface captureSurface(); }
 
-/* Construction publishes no asynchronous work. The application remembers this
- * owner before poll() can start device creation. Existing CallbackScope owns
- * programs/readbacks; the native subtree owns this view throughout shutdown. */
+/* Construction publishes no GPU work. The first poll() opens a Metal device
+ * for the view's layer and the renderer that presents on it. The existing
+ * CallbackScope owns readbacks, the pipeline list closes before the device,
+ * and the native subtree owns this view throughout shutdown. */
 class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 	private MacOSGPUSurface _target = MacOSGPUSurface();
 	private MacOSView _view;
 	private GPUDevice? _device;
 	private GPUSurfaceRenderer? _renderer;
+	private Vector<GPURenderPipeline> _pipelines = [];
 	private CallbackScope _work = CallbackScope();
 	private bool _capture;
 	private bool _preferHDR = false;
@@ -77,7 +84,7 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 		if (!self._error.isEmpty()) { return false; }
 		self._work.pollCompletion();
 		try {
-			if (self._device == null) { self._device = GPUDevice(self._target.nativeInstance(), self._target.nativeSurface()); }
+			if (self._device == null) { self._device = GPUDevice.openForSurface(self._target.surfaceSource()); }
 			var device = self._device;
 			if (device == null) { throw "GPU device construction returned no owner"; }
 			var state = device.poll();
@@ -85,7 +92,7 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 			if (state != GPU_DEVICE_READY) { return false; }
 			if (self._renderer == null) {
 				bool wantHDR = self._preferHDR && !self._capture;
-				var renderer = GPUSurfaceRenderer(device, self._target.nativeSurface(), self._capture, null, wantHDR);
+				var renderer = GPUSurfaceRenderer.forSurface(device, self._target.surfaceSource(), self._capture, wantHDR);
 				self._renderer = renderer;
 				if (wantHDR && renderer.isHDR()) {
 					self._target.setExtendedDynamicRange(true);
@@ -110,9 +117,11 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 		return renderer.beginFrame(red, green, blue, alpha);
 	}
 
-	public GPUProgram createProgram(string source, int uniformFloatCount, bool textured = true, bool sourceOver = true, string vertexEntry = "vs_main", string fragmentEntry = "fs_main") {
+	public GPURenderPipeline createPipeline(GPUVertexShader vertex, GPUPixelShader pixel, GPURenderState state) {
 		var renderer = self.frameRenderer();
-		return GPUProgram.create(renderer.device(), renderer.nativeFormat(), source, uniformFloatCount, textured, sourceOver, vertexEntry, fragmentEntry, self._work);
+		var pipeline = GPURenderPipeline.create(renderer.device(), vertex, pixel, state);
+		self._pipelines.push(pipeline);
+		return pipeline;
 	}
 
 	public void requestCapture() {
@@ -149,6 +158,8 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 			try {
 				self._view.cancelInput();
 				if (self._renderer != null) { self._renderer.close(); }
+				for pipeline in self._pipelines { pipeline.close(); }
+				self._pipelines.clear();
 				self._work.cancel();
 			} catch (string error) { self._error = error; self._closeFailed = true; }
 		}
