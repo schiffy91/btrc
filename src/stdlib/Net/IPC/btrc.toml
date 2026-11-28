@@ -16,7 +16,7 @@ os = ["macos", "ios"]
 [[package.providers]]
 module = "LocalPeerCredentials"
 implementation = "Linux.LocalPeerCredentialsProvider"
-os = ["linux"]
+os = ["linux", "android"]
 
 [[native.bindings]]
 module = "LocalApplicationChannel"
@@ -51,7 +51,7 @@ read-only-borrows = [
     "btrcIpcProbe.path",
     "btrcIpcBindAndSecure.path",
 ]
-os = ["linux", "macos", "ios"]
+os = ["linux", "android", "macos", "ios"]
 
 [[native.bindings]]
 module = "Apple.LocalPeerCredentialsProvider"
@@ -67,10 +67,35 @@ header = "Linux/PeerCredentials.h"
 language = "c"
 standard = "c11"
 symbols = ["btrcIpcPeerUser"]
-os = ["linux"]
+os = ["linux", "android"]
 
 [[native.defines]]
 name = "_GNU_SOURCE"
 value = "1"
 modules = ["LocalApplicationChannel", "Linux.LocalPeerCredentialsProvider"]
-os = ["linux"]
+os = ["linux", "android"]
+
+[[package.providers]]
+module = "LocalPeerCredentials"
+implementation = "Windows.LocalPeerCredentialsProvider"
+os = ["windows"]
+
+[[native.bindings]]
+module = "Windows.LocalPeerCredentialsProvider"
+header = "Windows/PeerCredentials.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcIpcNamedPipeClientSid"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Windows/PeerCredentials.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.LocalPeerCredentialsProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "advapi32"
+modules = ["Windows.LocalPeerCredentialsProvider"]
+os = ["windows"]

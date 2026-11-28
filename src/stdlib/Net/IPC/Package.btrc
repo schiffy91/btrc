@@ -9,15 +9,9 @@
 //! message is a four-byte big-endian length and that many bytes; empty and
 //! binary messages are valid.
 //!
-//! Both ends refuse a peer that runs as another user, checked with
-//! `LocalPeerCredentials`, whose provider asks the kernel: `getpeereid` on
-//! macOS and iOS, `SO_PEERCRED` on Linux.
+//! Both ends check the peer's user ID with `getpeereid` on macOS and iOS,
+//! or `SO_PEERCRED` on Linux and Android.
 //!
-//! @platform windows unsupported No provider: the channel is built on POSIX
-//! Unix-domain socket and `poll` calls (`Socket.h`) and the peer check on
-//! `getpeereid` or `SO_PEERCRED`, and no manifest row selects a Windows
-//! implementation, so the package does not build for Windows.
-//! @platform android unsupported No provider: the package's binding and
-//! provider rows list only Linux, macOS and iOS, so the package does not
-//! build for Android, although Android has Unix-domain sockets and
-//! `SO_PEERCRED`.
+//! @platform windows partial `LocalPeerCredentials.namedPipeClientSid` reads
+//! the client account on a connected named pipe. Winsock AF_UNIX has no
+//! numeric peer UID, and the private-directory request channel requires one.
