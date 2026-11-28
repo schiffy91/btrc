@@ -56,9 +56,9 @@ class StagedFile {
 
 	/// Creates an exclusive candidate on the same filesystem as `destination`.
 	/// Package plumbing for `FileSystem.stageText`.
-	class StagedFile? prepare(string directory, string destination, string text, int mode) {
-		if (directory == null || directory.isEmpty() || !FileSystemHostProvider.validPublicationName(destination) || text == null || mode < 0 || mode > 0o7777) { return null; }
-		directory = FileSystemHostProvider.absolutePublicationDirectory(directory);
+	class StagedFile? prepare(string parentPath, string destination, string text, int mode) {
+		if (parentPath == null || parentPath.isEmpty() || !FileSystemHostProvider.validPublicationName(destination) || text == null || mode < 0 || mode > 0o7777) { return null; }
+		string directory = FileSystemHostProvider.absolutePublicationDirectory(parentPath);
 		if (directory.isEmpty()) { return null; }
 		var parent = FileSystemHostProvider.openPublicationDirectory(directory, destination, mode);
 		if (!parent.ok()) { return null; }
