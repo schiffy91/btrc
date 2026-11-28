@@ -822,7 +822,14 @@ class ExpressionLowerer {
 			Node? expectedType = null;
 			if (index < expectedTypes.length) { expectedType = expectedTypes.get(index); }
 			callableFlow.restore(entries.get(index));
-			PreparedValue prepared = self.prepareCallTargetValue(operand, expectedType, varTypes, callableFlow);
+			/* A leaf is staged at its own type; the push widens it to the element
+			 * type where it is used, unless a string conversion needs the target. */
+			Node? leafType = self.resolvedExpressionType(operand, varTypes);
+			Node? stagedTarget = expectedType;
+			if (expectedType != null && leafType != null && !self.strings.requiresTargetStringConversion(expectedType, leafType) && (self.analyzed.isClass(leafType.base) || self.analyzed.isInterface(leafType.base)) && (self.analyzed.isClass(expectedType.base) || self.analyzed.isInterface(expectedType.base))) {
+				stagedTarget = leafType;
+			}
+			PreparedValue prepared = self.prepareCallTargetValue(operand, stagedTarget, varTypes, callableFlow);
 			Node preparedType = self.operandPlanner.requireType(prepared.effectiveType, operand);
 			bool laterEffect = false;
 			int laterIndex = index + 1;
