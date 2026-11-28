@@ -1,1 +1,0 @@
-{"manifest-hash":"f4742f25d56e408ae4fe19ef83442090620a133b9efc74b7965c731c327aa0b6","packages":[{"dependencies":{},"manifest-hash":"7e69d71ed7adafd979bdc7a08e8db084030fc14560408510b5aa8beb2ee2828a","name":"nativeGpuChild","source":{"path":"."}}],"root":"nativeGpuChild","schema":3}

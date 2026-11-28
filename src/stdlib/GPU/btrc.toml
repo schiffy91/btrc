@@ -2,15 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_gpu"
-# The public modules of section 6.1 of docs/design/gpu-native.md. "Driver" is the
-# internal binding of btrc_gpu_driver.h. Slice 3E adds "Blas" and "Collective"
-# to the first line when it adds those files. The second line is the legacy
-# WGSL-string surface, which runs on the wgpu backend and leaves with its last
-# in-tree user (slice 3F-a, coordinator amendment A3).
-exports = [
-	"GPUBuffer", "GPUCommandBatch", "GPUDevice", "GPUFence", "GPUReadback", "GPURenderPass", "GPURenderPipeline", "GPUSampler", "GPUSurfaceRenderer", "GPUTexture",
-	"GPUCompletionPump", "GPUComputeProgram", "GPUImageTexture", "GPUOffscreenTarget", "GPUProgram", "GPUStorageBuffer", "GPUUniformBuffer", "WebGPU"
-]
+exports = ["Blas", "Collective", "GPUBuffer", "GPUCommandBatch", "GPUDevice", "GPUFence", "GPUReadback", "GPURenderPass", "GPURenderPipeline", "GPUSampler", "GPUSurfaceRenderer", "GPUTexture", "WebGPU"]
 
 [dependencies]
 core = { path = "../Core" }
@@ -95,74 +87,63 @@ standard = "c11"
 modules = ["Driver"]
 os = ["macos", "linux", "windows", "android", "ios"]
 
-# Backend: Metal (BTRC_GPU_HAVE_METAL). Slice 3C uncomments this block in the
-# commit that adds the file and sets the switch. CoreGraphics carries the
-# extended-range colour space of an HDR CAMetalLayer.
-# [[native.sources]]
-# path = "Metal/MetalDriver.m"
-# language = "objective-c"
-# standard = "c11"
-# modules = ["Driver"]
-# os = ["macos", "ios"]
-#
-# [[native.frameworks]]
-# name = "Metal"
-# modules = ["Driver"]
-# os = ["macos"]
-#
-# [[native.frameworks]]
-# name = "QuartzCore"
-# modules = ["Driver"]
-# os = ["macos"]
-#
-# [[native.frameworks]]
-# name = "Foundation"
-# modules = ["Driver"]
-# os = ["macos"]
-#
-# [[native.frameworks]]
-# name = "CoreGraphics"
-# modules = ["Driver"]
-# os = ["macos"]
-#
-# [[native.frameworks]]
-# name = "MetalPerformanceShaders"
-# modules = ["Driver"]
-# os = ["macos", "ios"]
-#
-# On iOS the Metal, QuartzCore, CoreGraphics and Foundation records above
-# already exist for the wgpu static archive; they cover both modules.
+[[native.sources]]
+path = "Metal/MetalDriver.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Driver"]
+os = ["macos", "ios"]
 
-# Backend: Vulkan (BTRC_GPU_HAVE_VULKAN). Slice 3D uncomments this block. The
-# loader is opened at run time, so there is no library record besides libdl.
-# [[native.sources]]
-# path = "Vulkan/VulkanDriver.c"
-# language = "c"
-# standard = "c11"
-# modules = ["Driver"]
-# os = ["linux", "android", "windows"]
-#
-# [[native.libraries]]
-# name = "dl"
-# modules = ["Driver"]
-# os = ["linux", "android"]
+[[native.frameworks]]
+name = "Metal"
+modules = ["Driver"]
+os = ["macos"]
 
-# Backend: CUDA and the NCCL collectives (BTRC_GPU_HAVE_CUDA). Slice 3E
-# uncomments this block and adds its Collective binding (header
-# Cuda/CudaCollective.h, module "Cuda.CollectiveBinding") below it.
-# [[native.sources]]
-# path = "Cuda/CudaDriver.c"
-# language = "c"
-# standard = "c11"
-# modules = ["Driver"]
-# os = ["linux", "windows"]
-#
-# [[native.sources]]
-# path = "Cuda/CudaCollective.c"
-# language = "c"
-# standard = "c11"
-# modules = ["Collective"]
-# os = ["linux", "windows"]
+[[native.frameworks]]
+name = "QuartzCore"
+modules = ["Driver"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["Driver"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "CoreGraphics"
+modules = ["Driver"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "MetalPerformanceShaders"
+modules = ["Driver"]
+os = ["macos", "ios"]
+
+[[native.sources]]
+path = "Vulkan/VulkanDriver.c"
+language = "c"
+standard = "c11"
+modules = ["Driver"]
+os = ["linux", "android", "windows"]
+
+[[native.libraries]]
+name = "dl"
+modules = ["Driver"]
+os = ["linux", "android"]
+
+[[native.sources]]
+path = "Cuda/CudaDriver.c"
+language = "c"
+standard = "c11"
+modules = ["Driver"]
+os = ["linux", "windows"]
+
+[[native.sources]]
+path = "Cuda/CudaCollective.c"
+language = "c"
+standard = "c11"
+modules = ["Cuda.CollectiveBinding"]
+os = ["macos", "ios", "linux", "android", "windows"]
 
 # Legacy: the QueueWorkDone adapter of the WebGPU binding the WGSL-string
 # classes use. Removed with them.
@@ -172,6 +153,27 @@ language = "c"
 standard = "c11"
 modules = ["WebGPU"]
 os = ["macos", "linux", "windows", "android", "ios"]
+
+[[native.bindings]]
+module = "Cuda.CollectiveBinding"
+header = "Cuda/CudaCollective.h"
+language = "c"
+standard = "c11"
+symbols = [
+    "BtrcCudaCollectiveHandle", "btrcCudaCollectiveCreate", "btrcCudaCollectiveClose",
+    "btrcCudaCollectiveAddDevice", "btrcCudaCollectiveConnect", "btrcCudaCollectiveDeviceCount",
+    "btrcCudaCollectiveSetBuffer", "btrcCudaCollectiveAllReduceSum", "btrcCudaCollectiveBroadcast", "btrcCudaCollectiveError",
+]
+owned-results = ["btrcCudaCollectiveCreate"]
+borrowed-parameters = [
+    "btrcCudaCollectiveAddDevice.collective", "btrcCudaCollectiveConnect.collective",
+    "btrcCudaCollectiveDeviceCount.collective", "btrcCudaCollectiveSetBuffer.collective",
+    "btrcCudaCollectiveAllReduceSum.collective", "btrcCudaCollectiveBroadcast.collective", "btrcCudaCollectiveError.collective",
+]
+
+[native.bindings.resources.BtrcCudaCollectiveHandle]
+ownership = "unique"
+release = "btrcCudaCollectiveClose"
 
 [[native.bindings]]
 module = "Driver"

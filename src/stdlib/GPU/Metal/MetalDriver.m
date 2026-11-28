@@ -32,7 +32,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "btrc_gpu_driver.h"
+#include "../../../runtime/gpu/btrc_gpu_driver.h"
 
 #if __has_feature(objc_arc)
 #define BTRC_METAL_KEEP(object) (object)

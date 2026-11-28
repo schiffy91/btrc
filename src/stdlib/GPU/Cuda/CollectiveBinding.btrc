@@ -4,6 +4,8 @@
  * holds the one native handle and turns each native function into a method.
  * Policy, messages and argument checks belong to Collective. */
 
+import Library.GPU.Driver;
+
 enum CudaCollectiveOutcome {
 	CUDA_COLLECTIVE_DONE = 0,
 	CUDA_COLLECTIVE_TIMED_OUT = 1,
@@ -11,9 +13,9 @@ enum CudaCollectiveOutcome {
 };
 
 class CudaCollectiveSession {
-	private BtrcCudaCollective? _collective;
+	private BtrcCudaCollectiveHandle? _collective;
 
-	private CudaCollectiveSession(BtrcCudaCollective collective) { self._collective = collective; }
+	private CudaCollectiveSession(BtrcCudaCollectiveHandle collective) { self._collective = collective; }
 
 	/* Null when NCCL cannot be loaded on this machine. */
 	class CudaCollectiveSession? open(int deviceCount) {
@@ -24,7 +26,7 @@ class CudaCollectiveSession {
 
 	public bool isOpen() { return self._collective != null; }
 
-	public bool addDevice(BtrcGpuDevice device) {
+	public bool addDevice(BtrcGpuDevice* device) {
 		if (self._collective == null) { return false; }
 		return btrcCudaCollectiveAddDevice(self._collective, device);
 	}
@@ -39,7 +41,7 @@ class CudaCollectiveSession {
 		return btrcCudaCollectiveDeviceCount(self._collective);
 	}
 
-	public bool setBuffer(int index, BtrcGpuBuffer buffer) {
+	public bool setBuffer(int index, BtrcGpuBuffer* buffer) {
 		if (self._collective == null) { return false; }
 		return btrcCudaCollectiveSetBuffer(self._collective, index, buffer);
 	}

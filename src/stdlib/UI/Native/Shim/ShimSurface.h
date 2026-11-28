@@ -1,16 +1,15 @@
 #ifndef BTRC_SHIM_SURFACE_H
 #define BTRC_SHIM_SURFACE_H
-/* The WebGPU surface a window's drawn content is presented on. It is a
- * header of its own because it names WebGPU's types. */
-#include <webgpu.h>
+/* The surface a window's drawn content is presented on, described for the
+ * GPU driver (docs/design/gpu-native.md, section 5.7). The driver's backend
+ * makes and owns the swapchain; the shim only names the window system's
+ * objects. It is a header of its own because it names the driver's records. */
+#include <stdbool.h>
+#include "../../../../runtime/gpu/btrc_gpu_driver.h"
 #include "Shim.h"
 
-/* The WebGPU instance a window's surface is made in: the platform's choice
- * of the graphics APIs it may use. NULL when there is none. */
-WGPUInstance btrcShimCreateInstance(void);
-
-/* A surface on `instance` for the window's drawn content, or NULL when the
- * window has nothing a surface can be made on. The caller releases it
- * before the window is destroyed. */
-WGPUSurface btrcShimWindowCreateSurface(BtrcShimWindow* window, WGPUInstance instance);
+/* Fills `source` for the window's content surface. False when the window has
+ * no native surface yet. The handles are borrowed: the window must outlive
+ * every driver surface made from them. UI thread. */
+bool btrcShimWindowSurfaceSource(BtrcShimWindow* window, BtrcGpuSurfaceSource* source);
 #endif

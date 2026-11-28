@@ -18,7 +18,7 @@ import Library.UI.Native.Shim.ShimGPUSurface;
 import Library.UI.Native.Shim.ShimPainter;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUSurfaceRenderer;
-import Library.GPU.GPUOffscreenTarget;
+import Library.GPU.GPUTexture;
 import Library.GPU.GPUReadback;
 
 /* One synchronous key subscription; the window and the caller's scope share
@@ -117,7 +117,7 @@ interface IShimWindow extends IWindow {
 	unsigned int nativeId();
 }
 
-/* A GTK window whose whole content is one WebGPU surface below it. The root view
+/* A GTK window whose whole content is one GPU driver surface below it. The root view
  * tree is painted by the window's painter, pointer input is routed by
  * hit-testing that tree, and keyboard input goes to window subscriptions,
  * then the focused control. Closing drains the subtree, then the GPU
@@ -129,7 +129,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	private ShimViewHost _host;
 	private ShimGPUSurface? _surface = null;
 	private GPUDevice? _device = null;
-	private GPUOffscreenTarget? _captureTarget = null;
+	private GPUTexture2D? _captureTarget = null;
 	private GPUSurfaceRenderer? _captureRenderer = null;
 	private GPUSurfaceRenderer? _renderer = null;
 	private ShimPainter? _painter = null;
@@ -425,9 +425,11 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 
 	public void requestNativeClose() { self._closeRequested = true; self._host.invalidation.mark(); }
 
+	/* Opening the device blocks until the driver has one that can present
+	 * on the window's surface. */
 	private void startGPU() {
 		var surface = ShimGPUSurface(self._window);
-		var device = GPUDevice(surface.nativeInstance(), surface.nativeSurface());
+		var device = GPUDevice.openForSurface(surface.source());
 		self._surface = surface;
 		self._device = device;
 		self._host.scale = surface.backingScale();
@@ -441,7 +443,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		return self.pollDevice() || self._software;
 	}
 
-	/* Advance device creation; true once frames can render. */
+	/* Open the device and the window's renderer; true once frames can render. */
 	public bool pollDevice() {
 		if (self._closing || self._closed) { return false; }
 		if (self._surface == null) { self.startGPU(); }
@@ -452,11 +454,11 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		var state = device.poll();
 		if (state == GPU_DEVICE_FAILED) { throw "GPU device unavailable for the native window: " + device.error(); }
 		if (state != GPU_DEVICE_READY) { return false; }
-		var renderer = GPUSurfaceRenderer(device, surface.nativeSurface(), false);
+		var renderer = GPUSurfaceRenderer.forSurface(device, surface.source(), false);
 		self._renderer = renderer;
-		self._painter = ShimPainter(device, renderer.nativeFormat());
+		self._painter = ShimPainter(device, renderer.format());
 		self._host.device = device;
-		self._host.format = renderer.nativeFormat();
+		self._host.format = renderer.format();
 		self._host.invalidation.mark();
 		return true;
 	}
@@ -475,16 +477,28 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 
 	private RGBA background() { return self._dark ? RGBA(30, 30, 33, 255) : RGBA(238, 238, 240, 255); }
 
-	/* Captures paint into an offscreen target: no mapped surface is needed, so
-	 * a window captures before it is shown and never disturbs presentation. */
-	private GPUSurfaceRenderer captureRenderer(GPUDevice device, WGPUTextureFormat format) {
+	/* Captures paint into an offscreen texture: no mapped surface is needed,
+	 * so a window captures before it is shown and never disturbs presentation.
+	 * An offscreen renderer has its texture's fixed size, so another backing
+	 * size makes a new texture and renderer. */
+	private GPUSurfaceRenderer captureRenderer(GPUDevice device, GPUTextureFormat format, int width, int height) {
 		var renderer = self._captureRenderer;
-		if (renderer != null) { return renderer; }
-		var target = GPUOffscreenTarget(device, format);
-		self._captureTarget = target;
-		var created = GPUSurfaceRenderer.offscreen(device, target, true);
-		self._captureRenderer = created;
-		return created;
+		var target = self._captureTarget;
+		if (renderer != null && target != null && target.width() == width && target.height() == height && target.format() == format) { return renderer; }
+		self.releaseCapture();
+		int usage = GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_RENDER_TARGET + GPU_TEXTURE_USE_COPY_SOURCE;
+		var created = GPUTexture2D.create(device, width, height, format, usage);
+		self._captureTarget = created;
+		var offscreen = GPUSurfaceRenderer.offscreen(device, created, true);
+		self._captureRenderer = offscreen;
+		return offscreen;
+	}
+
+	private void releaseCapture() {
+		var renderer = self._captureRenderer;
+		if (renderer != null) { renderer.close(); self._captureRenderer = null; }
+		var target = self._captureTarget;
+		if (target != null) { target.close(); self._captureTarget = null; }
 	}
 
 	private Image? renderSoftware(bool capture) {
@@ -522,8 +536,9 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		 * every frame is drawn off screen and handed to GTK as a picture. */
 		bool pictured = btrcShimWindowShowsPictures(self._window);
 		bool offscreen = capture || pictured;
-		var renderer = offscreen ? self.captureRenderer(device, presenter.nativeFormat()) : presenter;
-		renderer.resize(surface.pixelWidth(), surface.pixelHeight());
+		if (offscreen && (surface.pixelWidth() <= 0 || surface.pixelHeight() <= 0)) { return null; }
+		var renderer = offscreen ? self.captureRenderer(device, presenter.format(), surface.pixelWidth(), surface.pixelHeight()) : presenter;
+		if (!offscreen) { renderer.resize(surface.pixelWidth(), surface.pixelHeight()); }
 		var background = self.background();
 		var availability = renderer.beginFrame((double)background.red / 255.0, (double)background.green / 255.0, (double)background.blue / 255.0, 1.0);
 		if (availability == GPU_SURFACE_FRAME_UNAVAILABLE) {
@@ -1083,10 +1098,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 			if (painter != null) { painter.close(); self._painter = null; }
 			var renderer = self._renderer;
 			if (renderer != null) { renderer.close(); self._renderer = null; }
-			var captureRenderer = self._captureRenderer;
-			if (captureRenderer != null) { captureRenderer.close(); self._captureRenderer = null; }
-			var captureTarget = self._captureTarget;
-			if (captureTarget != null) { captureTarget.close(); self._captureTarget = null; }
+			self.releaseCapture();
 			var device = self._device;
 			if (device != null) {
 				if (!self._deviceClosing) { self._deviceClosing = true; device.close(); }

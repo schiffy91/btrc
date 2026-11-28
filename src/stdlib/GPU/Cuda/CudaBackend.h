@@ -11,7 +11,7 @@
 #define BTRC_GPU_CUDA_BACKEND_H
 
 #include "CudaApi.h"
-#include "btrc_gpu_driver.h"
+#include "../../../runtime/gpu/btrc_gpu_driver.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -176,7 +176,16 @@ gpu: ## Build the GPU driver front and the platform's backends into libbtrc_gpu.
 		fi && \
 		$(CC) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -O2 -c "$$D/btrc_gpu.c" -o "$$O/btrc_gpu.o" && \
 		$(CC) $$GPU_CFLAGS $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -O2 -c "$$W/WgpuDriver.c" -o "$$O/wgpu_driver.o" && \
-		$(HOST_AR) rcs "$$archive" "$$O/btrc_gpu.o" "$$O/wgpu_driver.o" && \
+		objects=("$$O/btrc_gpu.o" "$$O/wgpu_driver.o") && \
+		if [ "$$(uname -s)" = Darwin ]; then \
+			$(CC) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -Isrc/runtime/gpu -O2 -c src/stdlib/GPU/Metal/MetalDriver.m -o "$$O/metal_driver.o" && \
+			objects+=("$$O/metal_driver.o"); \
+		else \
+			$(CC) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -Isrc/runtime/gpu -O2 -c src/stdlib/GPU/Vulkan/VulkanDriver.c -o "$$O/vulkan_driver.o" && \
+			$(CC) $(GPU_THREAD_FLAGS) $(NATIVE_CFLAGS) -Isrc/runtime/gpu -O2 -c src/stdlib/GPU/Cuda/CudaDriver.c -o "$$O/cuda_driver.o" && \
+			objects+=("$$O/vulkan_driver.o" "$$O/cuda_driver.o"); \
+		fi && \
+		$(HOST_AR) rcs "$$archive" "$${objects[@]}" && \
 		trap - EXIT && echo "Built: $$archive"'
 
 gpu-required: gpu
@@ -336,7 +345,7 @@ test-c11: generated-check gpu-required $(TEST_BTRCC_BUILD) ## Strict C11: both c
 NATIVE_GUI_TESTS := $(addprefix tests/unit/python/,test_native_gui_runtime.py test_native_gui_appkit.py \
 	test_native_pointer_runtime.py test_native_control_sizing_runtime.py test_native_font_runtime.py \
 	test_native_app_runtime.py test_native_tray_runtime.py test_native_linux_providers.py \
-	test_native_linux_call_shapes.py test_native_webgpu_imports.py test_first_party_wayland_window.py \
+	test_native_linux_call_shapes.py test_native_webgpu_imports.py test_native_gpu_child.py test_first_party_wayland_window.py \
 	test_linux_portal_picker.py test_gui_shared_frame_view.py test_gui_grapheme.py \
 	test_gui_line_break.py) $(sort $(wildcard tests/unit/python/test_native_ui_*.py tests/unit/python/test_native_ui2_*.py tests/unit/python/test_wayland_*.py))
 

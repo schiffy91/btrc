@@ -143,12 +143,14 @@ pixels to a native image on any thread, before or after `GUI.initialize`.
 
 `GUI.createGPUView(capture = false)` returns `IGPUView`, an ordinary native child
 for `IContainer`/`IWindow`. The view owns its frame renderer and the
-asynchronous programs and readbacks created through it. Call `poll()` from
-scheduled UI work until it returns true, then `beginFrame(...)` refreshes
-backing-pixel dimensions after layout and skips hidden/empty views.
-`frameRenderer()` supplies the existing portable GPU drawing API. Create
-programs with `view.createProgram(...)` and captures with `view.readback(...)`
-so their pending native callbacks belong to this subtree. On macOS a frame is
+pipelines and readbacks created through it. Call `poll()` from scheduled UI
+work until it returns true, then `beginFrame(...)` refreshes backing-pixel
+dimensions after layout and skips hidden/empty views; take `frameRenderer()`
+after it, because an offscreen-backed view resizes by making a new renderer.
+`frameRenderer().pass()` is the frame's render pass. Create pipelines of
+`@gpu vertex` and `@gpu pixel` functions with
+`view.createPipeline(vertexFunction, pixelFunction, state)` and captures with
+`view.readback(...)` so the view closes them before its device. On macOS a frame is
 capturable only when the view was created with `capture = true` or after
 `requestCapture()`; Linux GPU views render offscreen and are always
 capturable. Shutdown closes renderer aliases immediately, drains asynchronous
@@ -285,12 +287,14 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
   hands `Scene.c` each control's frame and ancestor clip rectangle. Controls
   paint in software onto the window's shared-memory surface from `show()`
   onward, without starting a GPU driver until a GPU view requests one.
-- `IGPUView` content is drawn by the window's WebGPU device onto a subsurface
+- `IGPUView` content is drawn by the window's GPU device onto a subsurface
   placed below the window, and `Scene.c` punches a transparent hole where each
   GPU view sits so controls placed before it stay behind it and controls placed
   after it draw over it. Only when a window creates a GPU surface does
   `Linux/Wayland/GPUWire.c` open `libwayland-client.so.0` at runtime to supply
-  the `wl_display` and `wl_surface` pointers required by `wgpu-native`.
+  the `wl_display` and `wl_surface` pointers the driver's backend needs
+  (wgpu-native and Vulkan's `VK_KHR_wayland_surface` both take libwayland's).
+  The window hands them to the driver as a `BtrcGpuSurfaceSource`.
 - `GUI.capture` composites the window's controls directly onto the software
   background or read-back GPU frame, preserving exact z-order and clipping.
 - Keyboard handling reads physical key types, keypad bindings, Shift, Caps
@@ -383,9 +387,9 @@ the system's own views through JNI (`Android/Java`, package `dev.btrc.shim`):
   list) in a slot that clips it to its ancestors and cuts out the GPU views
   placed after it. Drawn content is presented on a `SurfaceView` beneath
   the controls.
-- A window's surface is made in one graphics API, Vulkan where the device
-  has it and OpenGL ES where it does not: a native window is connected to
-  the first API that makes a surface on it.
+- A window's surface is its `ANativeWindow`, handed to the GPU driver as a
+  `BtrcGpuSurfaceSource` and held until the window is destroyed. The
+  driver's backend chooses the graphics API that presents on it.
 - The web view is `android.webkit.WebView`. Its engine fetches only over
   http and https, so the bundle's page lives at a host that resolves to
   nothing and whose every request the provider answers; the program is told
@@ -396,8 +400,8 @@ the system's own views through JNI (`Android/Java`, package `dev.btrc.shim`):
   appearance changed keeps the one it has. There is no folder to choose by
   path, so the directory picker reports that it is unavailable.
 - An app has no pkg-config search path, so its build gives the compiler and
-  the linker wgpu-native's directories and packs `libwgpu_native.so` and the
-  shim's Java into the app (`tests/targets/android/gui.py` does this
+  the linker the GPU driver's libraries (Library.GPU's manifest names them)
+  and packs them and the shim's Java into the app (`tests/targets/android/gui.py` does this
   for tests, with the SDK's own tools).
 
 On iOS and iPadOS the same provider runs over `IOS/UIKit*.m`:
@@ -419,8 +423,8 @@ On iOS and iPadOS the same provider runs over `IOS/UIKit*.m`:
   `UIActivityIndicatorView`, `UIProgressView`, `UIImageView`; a select is a
   button that opens a list) in a slot that clips it to its ancestors and
   cuts out the GPU views placed after it. Drawn content is presented on the
-  content view's own `CAMetalLayer`, beneath the controls, through
-  wgpu-native's Metal backend.
+  content view's own `CAMetalLayer`, beneath the controls, which the GPU
+  driver's Metal backend presents on.
 - A text field keeps what is typed as typed: it does not capitalize,
   correct or substitute. A slider shows the value the program gives it and
   reports where a finger asks it to go.
@@ -442,7 +446,7 @@ On iOS and iPadOS the same provider runs over `IOS/UIKit*.m`:
   When the system takes that scene away, its windows are asked to close and
   move to another scene if one is connected.
 - An app has no pkg-config search path, so its build gives the compiler and
-  the linker wgpu-native's directories and links its static library
+  the linker the GPU driver's libraries and frameworks
   (`tests/targets/ios/gui.py` does this for tests, with Xcode's own
   tools, and packs the bundle a scene-based app needs). `BTRC_SHIM_OUTPUT`
   names a directory that receives what the program prints and its result.
@@ -486,7 +490,8 @@ destruction; there is no opaque `Surface.handle` or native surface destructor.
 | `IButton.btrc`, `ITextField.btrc`, `ILabel.btrc`, `ISelect.btrc`, `ISlider.btrc` | Control contracts, with the portable `ButtonTypography` and `SelectTypography` limits. |
 | `IImageView.btrc`, `IImageHandle.btrc` | Image presentation and worker-safe native image handles. |
 | `IProgressIndicator.btrc`, `ILevelIndicator.btrc` | Indicator contracts. |
-| `IGPUView.btrc` | WebGPU child view contract. |
+| `IGPUView.btrc` | GPU child view contract: frames, `@gpu` pipelines, readbacks. |
+| `GPUFrameStream.btrc` | `GPUFrameStream<T>`: host-written per-frame GPU buffers, three deep so a frame never overwrites what an earlier frame still reads. |
 | `IDirectoryPicker.btrc` | Directory-picker request/outcome values and contract. |
 | `IFilePicker.btrc` | File- and folder-picker modes, filters, request/outcome values and contract. |
 | `GUICaptureLayer.btrc` | `GUICaptureLayer`: completed GPU readback pixels for `GUI.capture`. |
@@ -497,7 +502,7 @@ destruction; there is no opaque `Surface.handle` or native surface destructor.
 | `../Fonts/Font.btrc` / `../Fonts/IFontFace.btrc` | Managed per-surface selection, the `IFontFace` contract and owned glyph/metric snapshots; scalable rasterization lives in `Raster.btrc`. |
 | `../Fonts/Fonts.btrc` | First-party `Fonts.load` factory dispatching by magic bytes to `OpenType/` and `Bitmap/` readers without `libfreetype`. |
 | `MacOS/` | AppKit provider: `GUIProvider`, `MacOS*` views and application, run-loop signal, composed capture, SDK headers. |
-| `Shim/` | The provider for platforms whose toolkit is reached through a C contract: `GUIProvider`, `WebViewProvider`, `Shim*` views and application, and the contract's headers. |
+| `Shim/` | The provider for platforms whose toolkit is reached through a C contract: `GUIProvider`, `WebViewProvider`, `Shim*` views and application, the window compositor `ShimPainter` and its shaders (`ShimPainterShaders`), and the contract's headers (`ShimSurface.h` describes a window's surface to the GPU driver). |
 | `Linux/` | Native Wayland provider (`Wayland/`: wire protocol, windows, controls, software scene, AT-SPI accessibility, shared-frame DMA-BUF receiver, lazy GPU subsurface bridge), portal directory picker, and desktop font configuration. |
 | `Android/` | The contract over Android's views through JNI: `AndroidShim` (windows, events, controls, text), `AndroidSurface`, `AndroidWeb`, and `Java`, package `dev.btrc.shim` (`ShimActivity`, `Shim`, `ShimWeb`, `Slot`), the Java an app compiles in. |
 | `IOS/` | The contract in UIKit, for iOS and iPadOS: `UIKitShim` (the app's entry, scenes, windows, events, text), `UIKitControls` (UIKit's controls in clipping slots), `UIKitSurface` (the content's `CAMetalLayer`), `UIKitWeb` (`WKWebView`). |

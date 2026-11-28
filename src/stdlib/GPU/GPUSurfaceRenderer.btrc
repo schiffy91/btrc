@@ -5,7 +5,6 @@ import Library.GPU.GPUDevice;
 import Library.GPU.GPUFence;
 import Library.GPU.GPURenderPass;
 import Library.GPU.GPUTexture;
-import Library.GPU.WebGPU;
 
 enum GPUFrameAvailability {
 	GPU_SURFACE_FRAME_READY,
@@ -80,20 +79,6 @@ class GPUSurfaceRenderer {
 		renderer._width = target.width();
 		renderer._height = target.height();
 		renderer._configured = true;
-		return renderer;
-	}
-
-	/* LEGACY (removed with the WGSL-string classes, slice 3F-a): presents to
-	 * a WGPUSurface made from the instance of a device of the wgpu backend.
-	 * New code calls forSurface. */
-	class GPUSurfaceRenderer forWebGPUSurface(GPUDevice device, WGPUSurface surface, bool capture = false, bool preferHDR = false) {
-		var renderer = GPUSurfaceRenderer(device, capture, preferHDR);
-		BtrcGpuError error = GPUDriver.noError();
-		renderer._surface = btrc_gpu_wgpu_surface_adopt(device.driverDevice(), surface, &error);
-		if (renderer._surface == null) {
-			renderer.close();
-			throw GPUDriver.describe(error);
-		}
 		return renderer;
 	}
 
@@ -366,33 +351,4 @@ class GPUSurfaceRenderer {
 	}
 
 	public void __del__() { self.close(); }
-
-	/* ---- LEGACY: removed with the WGSL-string classes (slice 3F-a) ----
-	 * The webgpu.h objects of the active frame on a device of the wgpu
-	 * backend, for GPUProgram and the UI painters that still draw with raw
-	 * WebGPU calls. */
-
-	public WGPURenderPassEncoder nativePass() {
-		var pass = self.pass();
-		WGPURenderPassEncoder encoder = btrc_gpu_wgpu_batch_render_pass(pass.driverBatch());
-		if (encoder == null) { throw "GPU frame does not run on the wgpu backend"; }
-		return encoder;
-	}
-
-	public WGPUCommandEncoder nativeEncoder() {
-		var batch = self.activeBatch();
-		var pass = self._pass;
-		if (pass != null && pass.isOpen()) { throw "Finish GPU drawing before encoding additional commands"; }
-		WGPUCommandEncoder encoder = btrc_gpu_wgpu_batch_encoder(batch.driverBatch());
-		if (encoder == null) { throw "GPU frame does not run on the wgpu backend"; }
-		return encoder;
-	}
-
-	public WGPUTexture nativeTexture() {
-		WGPUTexture texture = btrc_gpu_wgpu_texture(self.frameTexture().driverTexture());
-		if (texture == null) { throw "GPU frame does not run on the wgpu backend"; }
-		return texture;
-	}
-
-	public WGPUTextureFormat nativeFormat() { return btrc_gpu_wgpu_format_to_native(GPUTextureFormats.driverFormat(self.format())); }
 }

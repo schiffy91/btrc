@@ -6,22 +6,25 @@ import Library.UI.Native.IView;
 import Library.UI.Native.Shim.ShimView;
 import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimPainter;
+import Library.Core.Collections.Vector;
 import Library.GPU.GPUDevice;
-import Library.GPU.GPUOffscreenTarget;
+import Library.GPU.GPURenderPipeline;
 import Library.GPU.GPUSurfaceRenderer;
-import Library.GPU.GPUProgram;
+import Library.GPU.GPUTexture;
 import Library.GPU.GPUReadback;
 
-/* A GPU child rendered into an offscreen target on the window's device and
+/* A GPU child rendered into an offscreen texture on the window's device and
  * composited by the window's painter. The device belongs to the window, so
  * poll() reports not-ready until the view is attached under a ready window.
- * Programs and readbacks are tracked here so teardown drains them. */
+ * The texture has the view's backing size: a frame at another size makes a
+ * new texture and renderer. Pipelines and readbacks are tracked here so
+ * teardown closes them before the window closes its device. */
 class ShimGPUView extends ShimNodeView implements IGPUView {
-	private GPUOffscreenTarget? _target = null;
+	private GPUTexture2D? _target = null;
 	private GPUDevice? _targetDevice = null;
+	private GPUTextureFormat _targetFormat = GPU_FORMAT_BGRA8_UNORM;
 	private GPUSurfaceRenderer? _renderer = null;
-	private ShimTexture? _sampled = null;
-	private unsigned long long _sampledGeneration = 0ULL;
+	private Vector<GPURenderPipeline> _pipelines = [];
 	private CallbackScope _work = CallbackScope();
 	private bool _capture;
 	private bool _captureRequestPending = false;
@@ -31,10 +34,7 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 
 	public ShimGPUView(ShimContext context, bool capture) { self.adoptNode(ShimViewNode(context)); self._capture = capture; }
 
-	public void attachTo(ShimViewHost? host) {
-		if (host == null) { self._sampled = null; }
-		self.node().setHost(host);
-	}
+	public void attachTo(ShimViewHost? host) { self.node().setHost(host); }
 
 	private double scale() { return self.node().scale(); }
 
@@ -52,14 +52,8 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 		if (gpu == null || host == null || host.device == null || host.device != self._targetDevice) { return; }
 		var target = self._target;
 		var renderer = self._renderer;
-		if (target == null || renderer == null || !target.hasTexture() || renderer.presentedCount() == 0ULL) { return; }
-		var sampled = self._sampled;
-		if (sampled == null || self._sampledGeneration != target.generation()) {
-			sampled = gpu.borrowTexture(target.nativeView(), target.width(), target.height());
-			self._sampled = sampled;
-			self._sampledGeneration = target.generation();
-		}
-		gpu.texture(sampled, x, y, self.node().width, self.node().height, RGBA(255, 255, 255, 255));
+		if (target == null || renderer == null || renderer.presentedCount() == 0ULL) { return; }
+		gpu.texture(target, x, y, self.node().width, self.node().height, RGBA(255, 255, 255, 255));
 		/* Its pixels are drawn content: they show through the controls behind it. */
 		painter.hole(x, y, self.node().width, self.node().height);
 	}
@@ -94,7 +88,7 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 
 	/* True once the view can render on its window's device. After the view
 	 * moves to a window with another device, the first true poll() rebuilds the
-	 * target and renderer there: programs and readbacks created earlier belong
+	 * target and renderer there: pipelines and readbacks created earlier belong
 	 * to the old device and must be created again. */
 	public bool poll() {
 		self.requireOpen();
@@ -106,28 +100,41 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 		if (device == null) { return false; }
 		try {
 			/* Reparented under another window: its device owns the target now. */
-			if (self._target != null && self._targetDevice != device) { self.releaseTarget(); }
-			if (self._target == null) { self._target = GPUOffscreenTarget(device, host.format); self._targetDevice = device; }
-			var target = self._target;
-			if (target == null) { throw "GPU offscreen target construction returned no owner"; }
-			if (self._renderer == null) {
-				var renderer = GPUSurfaceRenderer.offscreen(device, target, self._capture);
-				self._renderer = renderer;
-				if (self._captureRequestPending) { self._captureRequestPending = false; renderer.requestCapture(); }
-			}
+			if (self._target != null && self._targetDevice != device) { self.releaseTarget(); self.closePipelines(); }
+			if (self._renderer == null) { self.makeTarget(device, host.format, self.pixelWidth(), self.pixelHeight()); }
 		} catch (string error) { self._error = error; return false; }
 		return true;
+	}
+
+	/* An offscreen renderer draws into one texture of a fixed size, so a new
+	 * size is a new texture and renderer. A hidden or empty view keeps a
+	 * one-pixel target: pipelines read the renderer's device and format before
+	 * the first frame. */
+	private void makeTarget(GPUDevice device, GPUTextureFormat format, int width, int height) {
+		self.releaseTarget();
+		int usage = GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_RENDER_TARGET + GPU_TEXTURE_USE_COPY_SOURCE;
+		var target = GPUTexture2D.create(device, width > 0 ? width : 1, height > 0 ? height : 1, format, usage);
+		self._target = target;
+		self._targetDevice = device;
+		self._targetFormat = format;
+		var renderer = GPUSurfaceRenderer.offscreen(device, target, self._capture);
+		self._renderer = renderer;
+		if (self._captureRequestPending) { self._captureRequestPending = false; renderer.requestCapture(); }
 	}
 
 	private void releaseTarget() {
 		var renderer = self._renderer;
 		self._renderer = null;
-		self._sampled = null;
 		if (renderer != null) { renderer.close(); }
 		var target = self._target;
 		self._target = null;
 		self._targetDevice = null;
 		if (target != null) { target.close(); }
+	}
+
+	private void closePipelines() {
+		for pipeline in self._pipelines { pipeline.close(); }
+		self._pipelines.clear();
 	}
 
 	public GPUSurfaceRenderer frameRenderer() {
@@ -139,15 +146,26 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 
 	public GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0) {
 		var renderer = self.frameRenderer();
-		bool visible = self.exposed();
-		renderer.resize(visible ? self.pixelWidth() : 0, visible ? self.pixelHeight() : 0);
+		var target = self._target;
+		var device = self._targetDevice;
+		if (target == null || device == null) { throw "GPU view is not ready"; }
+		if (!self.exposed()) { return GPU_SURFACE_FRAME_EMPTY; }
+		int width = self.pixelWidth();
+		int height = self.pixelHeight();
+		if (width <= 0 || height <= 0) { return GPU_SURFACE_FRAME_EMPTY; }
+		if (width != target.width() || height != target.height()) {
+			self.makeTarget(device, self._targetFormat, width, height);
+			renderer = self.frameRenderer();
+		}
 		self.node().invalidate();
 		return renderer.beginFrame(red, green, blue, alpha);
 	}
 
-	public GPUProgram createProgram(string source, int uniformFloatCount, bool textured = true, bool sourceOver = true, string vertexEntry = "vs_main", string fragmentEntry = "fs_main") {
+	public GPURenderPipeline createPipeline(GPUVertexShader vertex, GPUPixelShader pixel, GPURenderState state) {
 		var renderer = self.frameRenderer();
-		return GPUProgram.create(renderer.device(), renderer.nativeFormat(), source, uniformFloatCount, textured, sourceOver, vertexEntry, fragmentEntry, self._work);
+		var pipeline = GPURenderPipeline.create(renderer.device(), vertex, pixel, state);
+		self._pipelines.push(pipeline);
+		return pipeline;
 	}
 
 	public void requestCapture() {
@@ -176,6 +194,7 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 				self.node().cancelInput();
 				var renderer = self._renderer;
 				if (renderer != null) { renderer.close(); }
+				self.closePipelines();
 				self._work.cancel();
 			} catch (string error) { self._error = error; self._closeFailed = true; }
 		}
@@ -189,7 +208,6 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 		try {
 			var work = self._work.pollCompletion();
 			if (work != CALLBACK_CANCELLATION_COMPLETE) { return work; }
-			self._sampled = null;
 			self._renderer = null;
 			var target = self._target;
 			if (target != null) { target.close(); }

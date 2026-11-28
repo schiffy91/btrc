@@ -68,12 +68,12 @@ SLICE_ROWS = {
 }
 # Package modules that no ordinary compile resolves, by program key, with why.
 EXPECTED_REFUSALS = {
-    "package:tests/native/gui/webgpu_child/Main.btrc": (
-        "imports the GUI package's private MacOS modules; test_native_webgpu_imports.py compiles it "
+    "package:tests/native/gui/gpu_child/Main.btrc": (
+        "imports the GUI package's private MacOS modules; test_native_gpu_child.py compiles it "
         "against the GUI provider data root, not the stdlib"
     ),
-    "package:tests/native/gui/webgpu_child/Ownership.btrc": (
-        "imports the GUI package's private MacOS modules; test_native_webgpu_imports.py compiles it "
+    "package:tests/native/gui/gpu_child/Ownership.btrc": (
+        "imports the GUI package's private MacOS modules; test_native_gpu_child.py compiles it "
         "against the GUI provider data root, not the stdlib"
     ),
 }

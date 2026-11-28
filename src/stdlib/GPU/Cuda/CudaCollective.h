@@ -13,13 +13,14 @@
 #ifndef BTRC_GPU_CUDA_COLLECTIVE_H
 #define BTRC_GPU_CUDA_COLLECTIVE_H
 
-#include "btrc_gpu_driver.h"
+#include "../../../runtime/gpu/btrc_gpu_driver.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 typedef struct BtrcCudaCollective BtrcCudaCollective;
+typedef struct BtrcCudaCollective *BtrcCudaCollectiveHandle;
 
 /* What an operation returns. */
 #define BTRC_CUDA_COLLECTIVE_DONE 0
@@ -28,30 +29,30 @@ typedef struct BtrcCudaCollective BtrcCudaCollective;
 
 /* A collective for `deviceCount` devices, or NULL when NCCL cannot be loaded
  * on this machine or the count is not positive. Owned by the caller. */
-BtrcCudaCollective* btrcCudaCollectiveCreate(int deviceCount);
-void btrcCudaCollectiveClose(BtrcCudaCollective* collective);
+BtrcCudaCollectiveHandle btrcCudaCollectiveCreate(int deviceCount);
+void btrcCudaCollectiveClose(BtrcCudaCollectiveHandle collective);
 
 /* Adds the next device. False when it is not an open CUDA device, when it
  * was added already, or when the collective is full. */
-bool btrcCudaCollectiveAddDevice(BtrcCudaCollective* collective, BtrcGpuDevice* device);
+bool btrcCudaCollectiveAddDevice(BtrcCudaCollectiveHandle collective, BtrcGpuDevice* device);
 /* Creates one NCCL communicator per device, once all were added. Blocks while
  * NCCL connects the devices. */
-bool btrcCudaCollectiveConnect(BtrcCudaCollective* collective);
-int btrcCudaCollectiveDeviceCount(BtrcCudaCollective* collective);
+bool btrcCudaCollectiveConnect(BtrcCudaCollectiveHandle collective);
+int btrcCudaCollectiveDeviceCount(BtrcCudaCollectiveHandle collective);
 
 /* Names the buffer device `index` contributes to the next operation. False
  * when the buffer does not belong to that device. */
-bool btrcCudaCollectiveSetBuffer(BtrcCudaCollective* collective, int index, BtrcGpuBuffer* buffer);
+bool btrcCudaCollectiveSetBuffer(BtrcCudaCollectiveHandle collective, int index, BtrcGpuBuffer* buffer);
 
 /* Every device's buffer becomes the element-wise sum of all of them.
  * `type` is a BtrcGpuBlasType. A negative time limit waits without bound. */
-int btrcCudaCollectiveAllReduceSum(BtrcCudaCollective* collective, int type, long long elementCount, long long timeoutNanoseconds);
+int btrcCudaCollectiveAllReduceSum(BtrcCudaCollectiveHandle collective, int type, long long elementCount, long long timeoutNanoseconds);
 /* Every device's buffer becomes a copy of device `rootDevice`'s. */
-int btrcCudaCollectiveBroadcast(BtrcCudaCollective* collective, int type, long long elementCount, int rootDevice,
+int btrcCudaCollectiveBroadcast(BtrcCudaCollectiveHandle collective, int type, long long elementCount, int rootDevice,
                                 long long timeoutNanoseconds);
 
 /* The message of the last failure; valid until the next call on the collective. */
-const char* btrcCudaCollectiveError(BtrcCudaCollective* collective);
+const char* btrcCudaCollectiveError(BtrcCudaCollectiveHandle collective);
 
 #ifdef __cplusplus
 }

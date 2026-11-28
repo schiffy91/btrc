@@ -391,7 +391,7 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 	return DefWindowProcW(handle, message, wide, value);
 }
 
-/* The content window: where the window's WebGPU surface is. It takes no
+/* The content window: where the window's driver surface is. It takes no
  * input; what falls on it falls on the window. */
 static LRESULT CALLBACK btrcWinContentProcedure(HWND handle, UINT message, WPARAM wide, LPARAM value) {
 	switch (message) {

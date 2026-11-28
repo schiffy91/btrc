@@ -38,13 +38,13 @@
 /* ---- Presence switches: one line per backend slice ------------------- */
 
 /* Slice 3C (src/stdlib/GPU/Metal/MetalDriver.m, btrc_gpu_metal_driver). */
-#define BTRC_GPU_HAVE_METAL 0
+#define BTRC_GPU_HAVE_METAL 1
 
 /* Slice 3D (src/stdlib/GPU/Vulkan/VulkanDriver.c, btrc_gpu_vulkan_driver). */
-#define BTRC_GPU_HAVE_VULKAN 0
+#define BTRC_GPU_HAVE_VULKAN 1
 
 /* Slice 3E (src/stdlib/GPU/Cuda/CudaDriver.c, btrc_gpu_cuda_driver). */
-#define BTRC_GPU_HAVE_CUDA 0
+#define BTRC_GPU_HAVE_CUDA 1
 
 /* Slice 3B (src/stdlib/GPU/Wgpu/WgpuDriver.c, btrc_gpu_wgpu_driver). Slice
  * 3F-b sets it to 0 when it deletes the wgpu backend. */

@@ -192,7 +192,7 @@ class ImageMicroAtlas {
 	public int cellsPerLayer;
 	public int layerCount;
 	public int totalSlots;
-	public GPUTexture texture;
+	public GPUTexture2DArray texture;
 
 	public ImageMicroAtlas(GPUDevice device, int itemCapacity, int pageSize = 4096, int cellSize = 32) {
 		self.pageSize = pageSize;
@@ -203,7 +203,7 @@ class ImageMicroAtlas {
 		if (layers < 1) { layers = 1; }
 		self.layerCount = layers;
 		self.totalSlots = layers * self.cellsPerLayer;
-		self.texture = GPUTexture.createArray(device, pageSize, pageSize, layers, GPU_FORMAT_RGBA8_UNORM, true, true, true);
+		self.texture = GPUTexture2DArray.create(device, pageSize, pageSize, layers, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_STORAGE + GPU_TEXTURE_USE_COPY_SOURCE, true);
 	}
 
 	public int layerOf(int slot) { return slot / self.cellsPerLayer; }
@@ -301,7 +301,7 @@ class ImageThumbnailAtlas {
 	public int pageSize;
 	public int cellSize;
 	public int layerCount;
-	public GPUTexture texture;
+	public GPUTexture2DArray texture;
 	public ImageAtlasAllocator allocator;
 
 	public ImageThumbnailAtlas(GPUDevice device, int layerCount = 4, int pageSize = 4096, int cellSize = 256) {
@@ -309,7 +309,7 @@ class ImageThumbnailAtlas {
 		self.cellSize = cellSize;
 		self.layerCount = layerCount;
 		self.allocator = ImageAtlasAllocator(pageSize, cellSize, layerCount);
-		self.texture = GPUTexture.createArray(device, pageSize, pageSize, layerCount, GPU_FORMAT_RGBA8_UNORM, true, true, true);
+		self.texture = GPUTexture2DArray.create(device, pageSize, pageSize, layerCount, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_STORAGE + GPU_TEXTURE_USE_COPY_SOURCE, true);
 	}
 
 	public int lookupSlot(int itemIndex) { return self.allocator.lookupSlot(itemIndex); }
@@ -341,11 +341,11 @@ class ImageThumbnailAtlas {
 
 class ImagePreviewEntry {
 	public int itemIndex;
-	public GPUTexture texture;
+	public GPUTexture2D texture;
 	public unsigned long long lastUsedTick;
 	public bool pinned;
 
-	public ImagePreviewEntry(int itemIndex, GPUTexture texture, unsigned long long tick, bool pinned) {
+	public ImagePreviewEntry(int itemIndex, GPUTexture2D texture, unsigned long long tick, bool pinned) {
 		self.itemIndex = itemIndex;
 		self.texture = texture;
 		self.lastUsedTick = tick;
@@ -404,7 +404,7 @@ class ImagePreviewCache {
 		return false;
 	}
 
-	public GPUTexture? getTexture(int itemIndex) {
+	public GPUTexture2D? getTexture(int itemIndex) {
 		for (int i = 0; i < self._entries.length; i++) {
 			var e = self._entries.get(i);
 			if (e.itemIndex == itemIndex) {
@@ -426,13 +426,13 @@ class ImagePreviewCache {
 		}
 	}
 
-	public GPUTexture uploadImage(int itemIndex, Image img) {
+	public GPUTexture2D uploadImage(int itemIndex, Image img) {
 		bool shouldPin = (itemIndex == self._activeItem);
 		for (int i = 0; i < self._entries.length; i++) {
 			var e = self._entries.get(i);
 			if (e.itemIndex == itemIndex) {
 				if (e.texture.width() == img.width && e.texture.height() == img.height) {
-					e.texture.uploadImage(img, 0);
+					e.texture.uploadImage(img);
 					self._tick++;
 					e.lastUsedTick = self._tick;
 					e.pinned = shouldPin;
@@ -458,8 +458,8 @@ class ImagePreviewCache {
 			self._entries.get(victimIdx).texture.close();
 			self._entries.remove(victimIdx);
 		}
-		GPUTexture tex = GPUTexture.create2D(self._device, img.width, img.height, GPU_FORMAT_RGBA8_UNORM, false, false, true, true);
-		tex.uploadImage(img, 0);
+		GPUTexture2D tex = GPUTexture2D.create(self._device, img.width, img.height, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED + GPU_TEXTURE_USE_COPY_SOURCE, true);
+		tex.uploadImage(img);
 		self._tick++;
 		self._entries.push(ImagePreviewEntry(itemIndex, tex, self._tick, shouldPin));
 		return tex;

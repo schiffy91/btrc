@@ -1,7 +1,7 @@
 /* Native window affordances for a real Library.GPU surface-renderer test. */
 #include "WaylandGPUPresentation.h"
 #include "Platform.h"
-#include "../../../../src/stdlib/GUI/Shim/ShimSurface.h"
+#include "../../../../src/stdlib/UI/Native/Shim/ShimSurface.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -29,16 +29,13 @@ bool openSoftwareWindow(void) {
     return getchar() == '\n';
 }
 
-WGPUInstance createGPUInstance(void) { return btrcShimCreateInstance(); }
-
-WGPUSurface attachGPUView(WGPUInstance instance) {
-    WGPUSurface surface = btrcShimWindowCreateSurface(window, instance);
-    if (!surface) { return NULL; }
+bool attachGPUView(BtrcGpuSurfaceSource *source) {
+    if (!btrcShimWindowSurfaceSource(window, source)) { return false; }
     btrcShimWindowBeginPlacement(window);
     btrcShimWindowPlace(window, fill, 0, 0, 160, 100, 0, 0, 160, 100);
     btrcShimWindowPlaceHole(window, 40, 25, 80, 50, 0, 0, 160, 100);
     btrcShimWindowEndPlacement(window);
-    return surface;
+    return true;
 }
 
 bool waitForInput(void) {

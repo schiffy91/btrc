@@ -3,18 +3,33 @@ import Library.UI.Native;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.IGPUView;
-import Library.GPU.GPUProgram;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPURenderPipeline;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.GPUReadback;
-import Library.GPU.GPUUniformBuffer;
 
-/* Native application work schedules frames while the view owns asynchronous
- * preparation/readback and drains them during ordinary window shutdown. */
+struct TriangleCorner {
+	@position Float4 position;
+};
+
+/* The triangle (0, 0.5), (-0.5, -0.5), (0.5, -0.5) in clip space. */
+@gpu vertex TriangleCorner triangleCorner(VertexContext context) {
+	Float2 corner = Float2(0.0f, 0.5f);
+	if (context.vertexIndex == 1) { corner = Float2(-0.5f, -0.5f); }
+	if (context.vertexIndex == 2) { corner = Float2(0.5f, -0.5f); }
+	TriangleCorner placed;
+	placed.position = Float4(corner, 0.0f, 1.0f);
+	return placed;
+}
+
+@gpu pixel Float4 triangleColor(TriangleCorner corner, Float4 color) { return color; }
+
+/* Native application work schedules frames while the view owns its pipeline
+ * and readback and closes them during ordinary window shutdown. */
 class Triangle implements IApplicationWork {
 	private IWindow _window;
 	private IGPUView _view;
-	private GPUProgram? _program;
-	private GPUUniformBuffer? _uniform;
+	private GPURenderPipeline<triangleCorner, triangleColor>? _pipeline;
 	private GPUReadback? _readback;
 	private bool _verify;
 	private Timer _clock;
@@ -29,31 +44,11 @@ class Triangle implements IApplicationWork {
 	}
 
 	public void run() {
-		if (!self._window.isOpen()) { self.close(); GUI.requestQuit(); return; }
+		if (!self._window.isOpen()) { GUI.requestQuit(); return; }
 		if (self._verify && self._clock.elapsed() > 20.0f) { throw "Triangle verification timed out"; }
 		bool ready = self._view.poll();
 		if (!self._view.error().isEmpty()) { throw self._view.error(); }
 		if (ready) {
-			if (self._program == null) {
-				self._program = self._view.createProgram("""
-                    struct Color { rgba: vec4f }
-                    @group(0) @binding(0) var<uniform> color: Color;
-                    @vertex fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
-                        var positions = array<vec2f, 3>(vec2f(0.0, 0.5), vec2f(-0.5, -0.5), vec2f(0.5, -0.5));
-                        return vec4f(positions[i], 0.0, 1.0);
-                    }
-                    @fragment fn fs_main() -> @location(0) vec4f { return color.rgba; }
-                """, 4, false, false);
-				var uniform = GPUUniformBuffer(self._view.frameRenderer().device(), 4);
-				uniform.set(0, 1.0f);
-				uniform.set(3, 1.0f);
-				self._uniform = uniform;
-			}
-			var program = self._program;
-			var uniform = self._uniform;
-			if (program == null || uniform == null) { throw "Triangle resources are missing"; }
-			var state = program.poll();
-			if (state == GPU_PROGRAM_FAILED) { throw program.error(); }
 			var readback = self._readback;
 			if (readback != null) {
 				if (readback.poll() == GPU_READBACK_FAILED) { throw readback.error(); }
@@ -63,29 +58,28 @@ class Triangle implements IApplicationWork {
 					var corner = pixels.pixel(0, 0);
 					if (center.red != 255 || center.green != 0 || center.blue != 0 || center.alpha != 255 || corner.red != 0 || corner.green != 0 || corner.blue != 0) { throw "Triangle pixel verification failed"; }
 					self.verified = true;
-					self.close();
 					GUI.requestQuit();
 					return;
 				}
-			} else if (state == GPU_PROGRAM_READY) {
+			} else {
 				var frame = self._view.beginFrame(0.0, 0.0, 0.0);
 				if (frame == GPU_SURFACE_FRAME_READY) {
 					var renderer = self._view.frameRenderer();
-					program.draw(renderer, uniform, 3);
+					/* The pipeline follows the format the surface settled on at its first frame. */
+					if (self._pipeline == null) { self._pipeline = self._view.createPipeline(triangleCorner, triangleColor, GPURenderState().colorTarget(renderer.format(), GPU_BLEND_NONE)); }
+					var pipeline = self._pipeline;
+					if (pipeline == null) { throw "Triangle pipeline is missing"; }
+					renderer.pass().draw(pipeline, 3, 1, Float4(1.0f, 0.0f, 0.0f, 1.0f));
 					if (self._verify) {
-						var readback = self._view.readback();
-						self._readback = readback;
-						if (!readback.submit()) { throw readback.error(); }
+						var created = self._view.readback();
+						self._readback = created;
+						if (!created.submit()) { throw created.error(); }
 					} else if (!renderer.present()) { throw renderer.error(); }
 				} else if (frame == GPU_SURFACE_FRAME_UNAVAILABLE) { throw self._view.error(); }
 			}
 		}
 		GUI.postAfter(1.0 / 60.0, self);
 	}
-
-	public void close() { if (self._uniform != null) { self._uniform.close(); self._uniform = null; } }
-
-	public void __del__() { self.close(); }
 }
 
 int main(int argc, char** argv) {
@@ -106,6 +100,6 @@ int main(int argc, char** argv) {
 			if (triangle == null || !triangle.verified) { throw "Triangle verification ended before pixel readback"; }
 			print("PASS: native triangle pixels and shutdown");
 		}
-	} finally { if (triangle != null) { triangle.close(); } GUI.close(); }
+	} finally { GUI.close(); }
 	return 0;
 }

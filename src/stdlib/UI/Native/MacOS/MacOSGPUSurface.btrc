@@ -1,16 +1,16 @@
 import Library.Core.Math;
 import Library.UI.Native.MacOS.MetalLayer;
-import Library.UI.Native.MacOS.WebGPUSurface;
+import Library.UI.Native.MacOS.MetalSurface;
 
-/* A native child rendering target, not a renderer. The layout owner refreshes
- * backing size after attachment, frame changes and display-scale changes.
- * Renderers borrow the WebGPU handles and release device/frame resources before
- * closing this owner. All operations and final release belong to the UI thread. */
+/* A native child rendering target, not a renderer: an AppKit view backed by
+ * a CAMetalLayer, which the GPU driver presents on through surfaceSource().
+ * The layout owner refreshes backing size after attachment, frame changes
+ * and display-scale changes. Renderers borrow the layer and release their
+ * driver surface before closing this owner. All operations and final release
+ * belong to the UI thread. */
 class MacOSGPUSurface {
 	private NSView? _view;
 	private CAMetalLayer? _layer;
-	private WGPUInstance? _instance;
-	private WGPUSurface? _surface;
 	private int _pixelWidth;
 	private int _pixelHeight;
 	private double _backingScale;
@@ -18,8 +18,6 @@ class MacOSGPUSurface {
 	public MacOSGPUSurface() {
 		self._view = null;
 		self._layer = null;
-		self._instance = null;
-		self._surface = null;
 		self._pixelWidth = 0;
 		self._pixelHeight = 0;
 		self._backingScale = 1.0;
@@ -34,15 +32,6 @@ class MacOSGPUSurface {
 			// NSView defaults to unclipped on macOS 14+, unlike a rendering surface.
 			view.setClipsToBounds(true);
 			view.setLayer(layer);
-			self._instance = wgpuCreateInstance(null);
-			if (self._instance == null) { throw "Cannot create WebGPU instance"; }
-			var source = WGPUSurfaceSourceMetalLayerInput();
-			source.chain.sType = WGPUSType_SurfaceSourceMetalLayer;
-			source.layer = layer;
-			var descriptor = WGPUSurfaceDescriptorInput();
-			descriptor.nextInChain = source;
-			self._surface = wgpuInstanceCreateSurface(self._instance, descriptor);
-			if (self._surface == null) { throw "Cannot create native WebGPU surface"; }
 		} catch (string error) {
 			self.close();
 			throw error;
@@ -57,18 +46,16 @@ class MacOSGPUSurface {
 		return self._view;
 	}
 
-	public WGPUInstance nativeInstance() {
+	/* The driver's description of the layer: GPUDevice.openForSurface and
+	 * GPUSurfaceRenderer.forSurface make their driver surface from it. It
+	 * borrows the layer, which lives until close(). */
+	public BtrcGpuSurfaceSource surfaceSource() {
 		self.nativeView();
-		var instance = self._instance;
-		if (instance == null) { throw "GPU surface is closed"; }
-		return instance;
-	}
-
-	public WGPUSurface nativeSurface() {
-		self.nativeView();
-		var surface = self._surface;
-		if (surface == null) { throw "GPU surface is closed"; }
-		return surface;
+		var layer = self._layer;
+		if (layer == null) { throw "GPU surface is closed"; }
+		var input = BtrcMetalLayerSurfaceInput();
+		input.layer = layer;
+		return btrcMetalLayerSurfaceSource(input);
 	}
 
 	public int pixelWidth() { self.nativeView(); return self._pixelWidth; }
@@ -114,8 +101,6 @@ class MacOSGPUSurface {
 
 	public void close() {
 		self.requireMainThread();
-		self._surface = null;
-		self._instance = null;
 		var view = self._view;
 		if (view != null) { view.setLayer(null); view.removeFromSuperview(); }
 		self._layer = null;

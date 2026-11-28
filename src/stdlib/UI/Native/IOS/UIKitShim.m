@@ -631,7 +631,7 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 
 UIViewController* btrcUIKitPresenter(BtrcUIKitWindow* window) { return window->native.rootViewController; }
 
-/* The layer a WebGPU surface is made on (UIKitSurface.c). */
+/* The layer the driver surface is made on (UIKitSurface.c). */
 void* btrcUIKitContentLayer(BtrcShimWindow* handle) {
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
 	__block void* layer = NULL;

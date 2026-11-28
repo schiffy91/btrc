@@ -1,0 +1,88 @@
+/* The shaders of ShimPainter: the window compositor's vertex and pixel
+ * stages and their value structs. They name no native control, so a program
+ * on any platform can compile and validate them. */
+
+/* How a painter vertex is shaded (ShimPainterVertex.mode). */
+const int SHIM_PAINT_SOLID = 0;
+/* The tint times the texture. */
+const int SHIM_PAINT_TEXTURE = 1;
+/* The tint, its alpha times the texture's red channel (a glyph mask). */
+const int SHIM_PAINT_MASK = 2;
+/* The tint inside a rounded rectangle. */
+const int SHIM_PAINT_ROUNDED = 3;
+/* The tint on a rounded rectangle's border, `inset` pixels wide. */
+const int SHIM_PAINT_BORDER = 4;
+/* The tint times the texture inside a rounded rectangle. */
+const int SHIM_PAINT_ROUNDED_TEXTURE = 5;
+
+/* One vertex of the painter's stream, in backing pixels from the window's
+ * top-left: 64 bytes, the vertex buffer's stride. */
+struct ShimPainterVertex {
+	Float2 position;
+	Float2 uv;
+	/* Straight alpha, each channel from 0 to 1. */
+	Float4 color;
+	/* The quad's x, y, width and height, for the rounded modes. */
+	Float4 rect;
+	float radius;
+	float inset;
+	int mode;
+};
+
+struct ShimPainterVaryings {
+	@position Float4 position;
+	Float2 uv;
+	Float4 color;
+	Float4 rect;
+	float radius;
+	float inset;
+	@flat int mode;
+};
+
+@gpu vertex ShimPainterVaryings shimPainterVertex(@vertex_input ShimPainterVertex point, Float2 viewport) {
+	ShimPainterVaryings varyings;
+	varyings.position = Float4(point.position.x / viewport.x * 2.0f - 1.0f, 1.0f - point.position.y / viewport.y * 2.0f, 0.0f, 1.0f);
+	varyings.uv = point.uv;
+	varyings.color = point.color;
+	varyings.rect = point.rect;
+	varyings.radius = point.radius;
+	varyings.inset = point.inset;
+	varyings.mode = point.mode;
+	return varyings;
+}
+
+/* How much of the pixel centred at `pixel` lies inside the rounded
+ * rectangle `rect` (x, y, width, height): 1 inside, 0 outside, a one-pixel
+ * ramp across the edge. */
+float shimPainterCoverage(Float2 pixel, Float4 rect, float radius) {
+	Float2 halfSize = rect.zw * 0.5f;
+	Float2 offset = pixel - (rect.xy + halfSize);
+	float corner = min(radius, min(halfSize.x, halfSize.y));
+	Float2 q = max(offset, -offset) - halfSize + Float2(corner, corner);
+	float edge = length(max(q, Float2(0.0f, 0.0f))) + min(max(q.x, q.y), 0.0f) - corner;
+	return clamp(0.5f - edge, 0.0f, 1.0f);
+}
+
+@gpu pixel Float4 shimPainterPixel(ShimPainterVaryings varyings, ReadTexture2D atlas, Sampler atlasSampler) {
+	Float4 sampled = atlas.sample(atlasSampler, varyings.uv);
+	Float4 color = varyings.color;
+	Float2 pixel = varyings.position.xy;
+	int mode = varyings.mode;
+	if (mode == SHIM_PAINT_TEXTURE) {
+		color = color * sampled;
+	} else if (mode == SHIM_PAINT_MASK) {
+		color.a = color.a * sampled.r;
+	} else if (mode == SHIM_PAINT_ROUNDED) {
+		color.a = color.a * shimPainterCoverage(pixel, varyings.rect, varyings.radius);
+	} else if (mode == SHIM_PAINT_BORDER) {
+		float inset = varyings.inset;
+		float outer = shimPainterCoverage(pixel, varyings.rect, varyings.radius);
+		Float4 innerRect = Float4(varyings.rect.x + inset, varyings.rect.y + inset, varyings.rect.z - 2.0f * inset, varyings.rect.w - 2.0f * inset);
+		float inner = shimPainterCoverage(pixel, innerRect, max(varyings.radius - inset, 0.0f));
+		color.a = color.a * clamp(outer - inner, 0.0f, 1.0f);
+	} else if (mode == SHIM_PAINT_ROUNDED_TEXTURE) {
+		color = color * sampled;
+		color.a = color.a * shimPainterCoverage(pixel, varyings.rect, varyings.radius);
+	}
+	return color;
+}

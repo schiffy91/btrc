@@ -1,0 +1,60 @@
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUDevice;
+
+/* How many frames a surface keeps in flight on the GPU: the drawables a
+ * Metal layer or a swapchain holds while earlier frames are still being
+ * drawn and presented. */
+const int GPU_FRAME_STREAM_DEPTH = 3;
+
+/* Elements the host writes once per frame for that frame's draws to read
+ * (tile instances, painter vertices). Frames overlap on the GPU, so the
+ * frame being recorded must not overwrite bytes an earlier frame still
+ * reads: each upload writes the next of GPU_FRAME_STREAM_DEPTH buffers,
+ * grown to fit, and returns it for this frame's draws. Draws within one
+ * frame that need different elements use different streams. UI thread. */
+class GPUFrameStream<T> {
+	private GPUDevice _device;
+	private int _usage;
+	private Vector<GPUBuffer<T>> _buffers = [];
+	private int _next = 0;
+	private bool _closed = false;
+
+	public GPUFrameStream(GPUDevice device, int initialLength, int usage = GPU_BUFFER_USE_STORAGE) {
+		if (initialLength < 1) { throw "A GPU frame stream needs room for at least one element"; }
+		self._device = device;
+		self._usage = usage;
+		for (int index = 0; index < GPU_FRAME_STREAM_DEPTH; index++) {
+			var buffer = new GPUBuffer<T>(device, initialLength, GPU_BUFFER_SHARED, usage);
+			self._buffers.push(buffer);
+		}
+	}
+
+	/* Elements 0 to count - 1 of `elements`, in a buffer no earlier frame
+	 * still reads. */
+	public GPUBuffer<T> upload(Array<T> elements, int count) {
+		if (self._closed) { throw "GPU frame stream is closed"; }
+		if (count < 0 || count > elements.length) { throw "GPU frame stream upload is outside its elements"; }
+		var buffer = self._buffers.get(self._next);
+		if (buffer.length < count) {
+			int length = buffer.length;
+			while (length < count) { length *= 2; }
+			buffer.close();
+			buffer = new GPUBuffer<T>(self._device, length, GPU_BUFFER_SHARED, self._usage);
+			self._buffers.set(self._next, buffer);
+		}
+		if (count > 0) { buffer.write(elements, 0, 0, count); }
+		self._next = (self._next + 1) % GPU_FRAME_STREAM_DEPTH;
+		return buffer;
+	}
+
+	public void close() {
+		if (self._closed) { return; }
+		self._closed = true;
+		for buffer in self._buffers { buffer.close(); }
+		self._buffers.clear();
+	}
+
+	public void __del__() { self.close(); }
+}
