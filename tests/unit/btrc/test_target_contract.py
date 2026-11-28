@@ -30,7 +30,7 @@ from src.compiler.python.application.results import (
 from src.compiler.python.artifacts.archive import TargetCatalog
 from src.compiler.python.cli.compiler import CompilerCommand, CompilerDiagnostics
 from src.compiler.python.frontend.packages import PackageTarget
-from tests.harness.native_targets import plan_target
+from tests.harness.native import plan_target
 
 REPO = Path(__file__).resolve().parents[3]
 DRIVER = REPO / "tests/unit/btrc/fixtures/TargetContractDriver.btrc"

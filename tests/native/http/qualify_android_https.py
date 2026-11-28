@@ -22,7 +22,7 @@ from pathlib import Path
 
 from src.compiler.python.frontend.packages import PackageTarget
 from tests.harness.dependencies import DependencyAudit
-from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.native import NativeCorpusBuild
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.native.http.socks_peer import SocksPeer, check_android_tunnels
 from tests.unit.python.jni_adoption_fixtures import SharedLibraryRunner

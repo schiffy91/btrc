@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "tests/native/image"

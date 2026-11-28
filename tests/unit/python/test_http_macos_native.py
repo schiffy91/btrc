@@ -19,7 +19,7 @@ import pytest
 
 from src.compiler.python.frontend.packages import PackageTarget
 from tests.harness.dependencies import DependencyAudit
-from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.native import NativeCorpusBuild
 from tests.native.http.socks_peer import SocksPeer
 
 ROOT = Path(__file__).resolve().parents[3]

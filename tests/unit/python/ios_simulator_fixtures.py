@@ -27,7 +27,7 @@ import pytest
 
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 from tests.targets.ios.gui import GUIAppBuilder, GUIAppRunner
 from tests.targets.ios.simhost import AppleEnvironment, IOSSimulatorHost
 from tests.unit.python import test_native_ui_shell_windows as shell

@@ -40,7 +40,7 @@ from tests.harness.c_toolchains import default_c_compiler as default_c_compiler 
 from tests.harness.corpus_c_cache import CorpusCCache
 from tests.harness.corpus_files import language_test_files
 from tests.harness.line_coverage import LineCoverage
-from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.native import NativeCorpusBuild
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.harness.runner_capabilities import (
     TARGET_CAPABILITIES,

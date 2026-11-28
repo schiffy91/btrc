@@ -21,7 +21,7 @@ from pathlib import Path
 
 from src.compiler.python.frontend.packages import PackageTarget
 from tests.harness.dependencies import DependencyAudit
-from tests.harness.native_build import NativeCorpusBuild
+from tests.harness.native import NativeCorpusBuild
 from tests.harness.process_limits import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.targets.ios.simhost import AppleEnvironment, IOSSimulatorHost
 

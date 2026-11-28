@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from tests.harness.dependencies import BinaryImports, DependencyAudit
-from tests.harness.native_bindings import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage
 from tests.unit.python import test_native_ui_shell_windows as shell
 from tests.unit.python.native_ui_shell_fixtures import transpile
 
