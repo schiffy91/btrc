@@ -398,7 +398,7 @@ class Compiler:
         )
 
     def build_stdlib_archive(
-        self, output_directory: str, target: str | None = None, *, error_return: bool = False
+        self, output_directory: str, target: str | None = None, *, error_return: bool = True
     ) -> CompilerActionResult:
         """Build the canonical stdlib through the configured application pipeline."""
 
@@ -410,7 +410,7 @@ class Compiler:
         output_directory: str,
         target: str | None = None,
         *,
-        error_return: bool = False,
+        error_return: bool = True,
     ) -> CompilerActionResult:
         """Build one user package into a linkable archive through the configured pipeline."""
 

@@ -1,10 +1,4 @@
-"""The exception-lowering switch and the IR fields error returns use.
-
-Step 6 of docs/design/error-return-exceptions.md. The switch is the
-environment variable BTRC_ERROR_RETURN, read at the process entry. Lowering
-does not change yet: a unit lowered under the switch is today's C behind
-`#define BTRC_ERROR_RETURN 1`.
-"""
+"""The default exception ABI, its temporary opt-out and the IR contracts."""
 
 from __future__ import annotations
 
@@ -77,12 +71,12 @@ def _compile(tmp_path: Path, **options: object) -> str:
 
 def test_a_unit_lowered_under_the_switch_starts_with_the_define(tmp_path: Path) -> None:
     default = _compile(tmp_path)
-    switched = _compile(tmp_path, error_return=True)
+    legacy = _compile(tmp_path, error_return=False)
 
-    assert default.startswith(MARKER)
-    assert DEFINE not in default
-    assert switched.startswith(DEFINE + MARKER)
-    assert "__btrc_error_raise(" in switched
+    assert legacy.startswith(MARKER)
+    assert DEFINE not in legacy
+    assert default.startswith(DEFINE + MARKER)
+    assert "__btrc_error_raise(" in default
 
 
 def test_every_unit_of_a_split_program_starts_with_the_define(tmp_path: Path) -> None:
@@ -115,7 +109,7 @@ def _cli(tmp_path: Path, setting: str | None, *arguments: str) -> subprocess.Com
 def test_the_process_entry_reads_the_switch_from_the_environment(tmp_path: Path) -> None:
     output = tmp_path / "out.c"
 
-    for setting, switched in ((None, False), ("", False), ("0", False), ("1", True)):
+    for setting, switched in ((None, True), ("", True), ("0", False), ("1", True)):
         result = _cli(tmp_path, setting, "-o", str(output))
         assert result.returncode == 0, result.stderr
         assert output.read_text().startswith(DEFINE) == switched, setting
@@ -135,29 +129,29 @@ def test_the_process_entry_accepts_module_units_under_the_switch(tmp_path: Path)
 def test_a_command_without_the_entry_keeps_the_default_lowering(tmp_path: Path, monkeypatch) -> None:
     """An embedding host builds its own command: the variable is not read behind its back."""
 
-    monkeypatch.setenv("BTRC_ERROR_RETURN", "1")
+    monkeypatch.setenv("BTRC_ERROR_RETURN", "0")
     source = tmp_path / "Switch.btrc"
     source.write_text(PROGRAM)
     output = tmp_path / "out.c"
 
     assert CompilerCommand(Compiler()).run([str(source), "--no-cache", "-o", str(output)]) == 0
-    assert output.read_text().startswith(MARKER)
+    assert output.read_text().startswith(DEFINE + MARKER)
 
 
 def test_the_switch_is_part_of_every_cache_key(tmp_path: Path) -> None:
     source = tmp_path / "Switch.btrc"
     source.write_text(PROGRAM)
     compiler = Compiler()
-    default, switched = CompilerOptions(), CompilerOptions(error_return=True)
-    resolved = compiler.pipeline.resolve(PROGRAM, str(source), default, None)
+    legacy, switched = CompilerOptions(error_return=False), CompilerOptions()
+    resolved = compiler.pipeline.resolve(PROGRAM, str(source), legacy, None)
 
     # The whole-program artifact cache.
-    default_settings = json.loads(compiler._cache_inputs(resolved, default)[1])
+    legacy_settings = json.loads(compiler._cache_inputs(resolved, legacy)[1])
     switched_settings = json.loads(compiler._cache_inputs(resolved, switched)[1])
-    assert (default_settings["error_return"], switched_settings["error_return"]) == (False, True)
-    assert {key for key in default_settings if default_settings[key] != switched_settings[key]} == {"error_return"}
+    assert (legacy_settings["error_return"], switched_settings["error_return"]) == (False, True)
+    assert {key for key in legacy_settings if legacy_settings[key] != switched_settings[key]} == {"error_return"}
     # The module-unit context, which keys every unit of a module-unit program.
-    assert ModuleUnitCompiler._cache_context(default, "linux-x86_64", ()) != ModuleUnitCompiler._cache_context(
+    assert ModuleUnitCompiler._cache_context(legacy, "linux-x86_64", ()) != ModuleUnitCompiler._cache_context(
         switched, "linux-x86_64", ()
     )
 

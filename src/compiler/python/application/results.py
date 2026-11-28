@@ -112,7 +112,7 @@ class CompilerOptions:
     # Transitional: lower exceptions as error returns in place of setjmp
     # (docs/design/error-return-exceptions.md, section 7.2). The process entry
     # reads it from BTRC_ERROR_RETURN.
-    error_return: bool = False
+    error_return: bool = True
 
     @property
     def parses_program(self) -> bool:
