@@ -208,10 +208,10 @@ class GpuFunctionBuilder {
 	private int zero(GpuType gpuType) {
 		if (gpuType.kind == "scalar" || gpuType.kind == "atomic") {
 			GpuType scalar = GpuType.scalarOf(gpuType.scalar);
-			if (scalar.equals(GpuType.boolType())) { return self.constant(scalar, "false"); }
+			if (scalar == GpuType.boolType()) { return self.constant(scalar, "false"); }
 			if (scalar.scalar == "f32" || scalar.scalar == "f16" || scalar.scalar == "bf16") {
 				int zero = self.constant(GpuType.floatType(), GpuLiterals.floatText(0.0));
-				if (scalar.equals(GpuType.floatType())) { return zero; }
+				if (scalar == GpuType.floatType()) { return zero; }
 				return self.emitOp(IRGPU_OP_CONVERT, scalar, [zero]);
 			}
 			return self.constant(scalar, GpuLiterals.integerText(0LL, scalar.scalar));
@@ -264,7 +264,7 @@ class GpuFunctionBuilder {
 	/* Whether an index, read as unsigned, lies below a u32 extent. */
 	private int inRange(int index, int extent) {
 		int asUnsigned = index;
-		if (!self.valueTypes.get(index).equals(GpuType.uintType())) { asUnsigned = self.emitOp(IRGPU_OP_BITCAST, GpuType.uintType(), [index]); }
+		if (self.valueTypes.get(index) != GpuType.uintType()) { asUnsigned = self.emitOp(IRGPU_OP_BITCAST, GpuType.uintType(), [index]); }
 		return self.emitOp(IRGPU_OP_LT, GpuType.boolType(), [asUnsigned, extent]);
 	}
 
@@ -503,7 +503,7 @@ class GpuFunctionBuilder {
 		if (op == "param") { return GpuPlace(IRGPU_OP_REF_LOCAL, self.paramLocals.get(node.index), node.type, 0, node.type); }
 		if (op == "uniform") {
 			GpuParameter parameter = self.parameter(node.index);
-			GpuType stored = node.type.equals(GpuType.boolType()) ? GpuType.uintType() : node.type;
+			GpuType stored = node.type == GpuType.boolType() ? GpuType.uintType() : node.type;
 			return GpuPlace(IRGPU_OP_REF_UNIFORM, parameter.uniformField, stored, 0, stored);
 		}
 		if (op == "buffer" || op == "shared") {
@@ -668,7 +668,7 @@ class GpuFunctionBuilder {
 		if (op == "incdec") {
 			GpuPlace place = self.place(node.child(0));
 			int before = self.read(place);
-			int one = node.type.equals(GpuType.floatType()) ? self.constant(node.type, GpuLiterals.floatText(1.0)) : self.integer(node.type, 1LL);
+			int one = node.type == GpuType.floatType() ? self.constant(node.type, GpuLiterals.floatText(1.0)) : self.integer(node.type, 1LL);
 			int after = self.emitLine(GpuFunctionBuilder.binaryOpcode(node.text), node.type, [before, one], line);
 			self.write(place, after);
 			return node.flag ? after : before;
@@ -708,7 +708,7 @@ class GpuFunctionBuilder {
 		string op = node.op;
 		if (self.isStorage(node)) {
 			int value = self.read(self.place(node));
-			if (op == "uniform" && node.type.equals(GpuType.boolType())) {
+			if (op == "uniform" && node.type == GpuType.boolType()) {
 				/* A bool uniform travels as a uint (section 2.8). */
 				int zero = self.integer(GpuType.uintType(), 0LL);
 				value = self.emitLine(IRGPU_OP_NE, GpuType.boolType(), [value, zero], node.line);
@@ -1420,7 +1420,7 @@ class GpuLowerer {
 				}
 				if (binding.form == "uniform") {
 					IRNode stored = value;
-					if (parameter.type.equals(GpuType.boolType())) { stored = IRNode.cast("uint32_t", value); }
+					if (parameter.type == GpuType.boolType()) { stored = IRNode.cast("uint32_t", value); }
 					uniformNames.get(stage).push(parameter.name);
 					uniformValues.get(stage).push(stored);
 					continue;
@@ -1514,7 +1514,7 @@ class GpuLowerer {
 	private string fieldCType(GpuType gpuType, Map<string, string> structNames) {
 		if (gpuType.kind == "array") { return self.fieldCType(gpuType.elementType(), structNames); }
 		if (gpuType.kind == "struct") { return structNames.get(gpuType.structName); }
-		if (gpuType.equals(GpuType.uintType())) { return "uint32_t"; }
+		if (gpuType == GpuType.uintType()) { return "uint32_t"; }
 		if (gpuType.kind == "vector" || gpuType.kind == "matrix") { self.context.referenceHelper("__btrc_gpu_value_types"); }
 		return self.catalog.cType(gpuType);
 	}

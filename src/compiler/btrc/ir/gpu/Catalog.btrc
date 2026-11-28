@@ -8,8 +8,8 @@ import ../../generated/gpu/Tables.btrc;
 /* One GPU value type as Stage 3 sees it; Stage 4 copies it into IRGpuType.
  * `kind` is "void", "scalar", "vector", "matrix", "array", "struct" or
  * "atomic"; `scalar` an IRGpuScalar spelling; `rows` a vector's width or a
- * matrix's row count. Two types are the same type exactly when `equals` says
- * so; identity means nothing. */
+ * matrix's row count. Equality compares the full shape, including array
+ * elements and nominal structure names. */
 class GpuType {
 	public string kind;
 	public string scalar;
@@ -60,15 +60,16 @@ class GpuType {
 
 	class GpuType atomicOf(string scalar) { return GpuType("atomic", scalar, 0, 0); }
 
-	public bool equals(GpuType other) {
+	public bool __eq__(GpuType? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
 		if (self.kind != other.kind || self.scalar != other.scalar || self.rows != other.rows || self.columns != other.columns || self.length != other.length || self.structName != other.structName) {
 			return false;
 		}
-		GpuType? mine = self.element;
-		GpuType? theirs = other.element;
-		if (mine == null || theirs == null) { return mine == null && theirs == null; }
-		return mine.equals(theirs);
+		return self.element == other.element;
 	}
+
+	public bool __ne__(GpuType? other) { return !self.__eq__(other); }
 
 	public bool isVoid() { return self.kind == "void"; }
 
@@ -464,7 +465,7 @@ class GpuCatalog {
 			if (bound.has(param)) { continue; }
 			GpuType expected = self.valueTypes.get(param);
 			GpuType argument = arguments.get(index);
-			if (!argument.equals(expected) && !(expected.isNumericScalar() && self.isArithmetic(argument))) { return null; }
+			if (argument != expected && !(expected.isNumericScalar() && self.isArithmetic(argument))) { return null; }
 		}
 		return bound;
 	}
@@ -487,7 +488,7 @@ class GpuCatalog {
 		if (typeClass == "M") {
 			if (!first.isMatrix()) { return null; }
 			for member in members {
-				if (!member.equals(first)) { return null; }
+				if (member != first) { return null; }
 			}
 			return first;
 		}
@@ -508,7 +509,7 @@ class GpuCatalog {
 		}
 		if (!first.isVector() || !scalars.contains(first.scalar)) { return null; }
 		for member in members {
-			if (!member.equals(first)) { return null; }
+			if (member != first) { return null; }
 		}
 		return first;
 	}
@@ -676,9 +677,9 @@ class GpuCatalog {
 		Vector<GpuType> operands = [left, right];
 		for operand in operands {
 			if (operand.isScalar()) {
-				if (!operand.equals(vector.component())) { return null; }
+				if (operand != vector.component()) { return null; }
 				arguments.push(GpuCpuArgument(operand, self.cpuHelper("splat", vector)));
-			} else if (!operand.equals(vector)) {
+			} else if (operand != vector) {
 				return null;
 			} else {
 				arguments.push(GpuCpuArgument(vector));
@@ -692,13 +693,13 @@ class GpuCatalog {
 
 	private GpuCpuOperation? cpuMatrixBinary(string mnemonic, GpuType left, GpuType right) {
 		bool both = left.isMatrix() && right.isMatrix();
-		if ((mnemonic == "add" || mnemonic == "sub") && both && left.equals(right)) { return self.pair(self.cpuHelper(mnemonic, left), left, right, left); }
+		if ((mnemonic == "add" || mnemonic == "sub") && both && left == right) { return self.pair(self.cpuHelper(mnemonic, left), left, right, left); }
 		if (mnemonic != "mul") { return null; }
-		if (both && left.equals(right)) { return self.pair(self.cpuHelper("mul", left), left, right, left); }
-		if (left.isMatrix() && right.equals(left.column())) { return self.pair(self.cpuHelper("mulvec", left), left, right, right); }
-		if (right.isMatrix() && left.equals(right.column())) { return self.pair(self.cpuHelper("vecmul", right), left, right, left); }
-		if (left.isMatrix() && right.equals(GpuType.floatType())) { return self.pair(self.cpuHelper("scale", left), left, right, left); }
-		if (right.isMatrix() && left.equals(GpuType.floatType())) { return self.pair(self.cpuHelper("scale", right), left, right, right, true); }
+		if (both && left == right) { return self.pair(self.cpuHelper("mul", left), left, right, left); }
+		if (left.isMatrix() && right == left.column()) { return self.pair(self.cpuHelper("mulvec", left), left, right, right); }
+		if (right.isMatrix() && left == right.column()) { return self.pair(self.cpuHelper("vecmul", right), left, right, left); }
+		if (left.isMatrix() && right == GpuType.floatType()) { return self.pair(self.cpuHelper("scale", left), left, right, left); }
+		if (right.isMatrix() && left == GpuType.floatType()) { return self.pair(self.cpuHelper("scale", right), left, right, right, true); }
 		return null;
 	}
 
@@ -734,7 +735,7 @@ class GpuCatalog {
 		if (arguments.length == target.columns) {
 			bool columns = true;
 			for argument in arguments {
-				if (!argument.equals(column)) { columns = false; }
+				if (argument != column) { columns = false; }
 			}
 			if (columns) { return self.repeated(self.cpuHelper("make", target), column, arguments.length, target); }
 		}
@@ -745,7 +746,7 @@ class GpuCatalog {
 		GpuType component = target.component();
 		if (arguments.length == 1 && arguments.get(0).isNumericScalar()) { return self.repeated(self.cpuHelper("splat", target), component, 1, target); }
 		if (arguments.length == 1 && arguments.get(0).isVector() && arguments.get(0).rows == target.rows) {
-			if (arguments.get(0).equals(target)) { return self.repeated("", target, 1, target); }
+			if (arguments.get(0) == target) { return self.repeated("", target, 1, target); }
 			return self.repeated("__btrc_gpu_convert_" + self.cpuTypeName(target) + "_" + self.cpuTypeName(arguments.get(0)), arguments.get(0), 1, target);
 		}
 		bool scalars = true;
@@ -787,7 +788,7 @@ class GpuCatalog {
 		for (int index = 0; index < match.params.length; index++) {
 			GpuType parameter = match.params.get(index);
 			string splat = "";
-			if (named.isVector() && parameter.equals(named.component()) && signature.params.get(index) == "float") { splat = self.cpuHelper("splat", named); }
+			if (named.isVector() && parameter == named.component() && signature.params.get(index) == "float") { splat = self.cpuHelper("splat", named); }
 			converted.push(GpuCpuArgument(parameter, splat));
 		}
 		return GpuCpuOperation(self.cpuHelper(name, named), converted, match.returns);

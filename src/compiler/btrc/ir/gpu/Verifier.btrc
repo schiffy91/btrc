@@ -362,8 +362,8 @@ class GpuModuleVerifier {
 			Vector<GpuType> types = [];
 			for operand in operands { types.push(GpuModuleVerifier.catalogType(operand)); }
 			var resolved = GpuCatalog.shared().resolve(i.text, types);
-			if (resolved == null || resolved.row.op != "builtin" || !resolved.returns.equals(GpuModuleVerifier.catalogType(target))) { throw "invalid GPU IR: invalid builtin signature"; }
-			for (int n = 0; n < types.length; n++) { GpuModuleVerifier.require(types.get(n).equals(resolved.params.get(n)), "invalid builtin signature"); }
+			if (resolved == null || resolved.row.op != "builtin" || resolved.returns != GpuModuleVerifier.catalogType(target)) { throw "invalid GPU IR: invalid builtin signature"; }
+			for (int n = 0; n < types.length; n++) { GpuModuleVerifier.require(types.get(n) == resolved.params.get(n), "invalid builtin signature"); }
 		} else if (op == IRGPU_OP_ATOMIC_LOAD || op == IRGPU_OP_ATOMIC_STORE || op == IRGPU_OP_ATOMIC_UPDATE) {
 			GpuModuleVerifier.require(operands.length == (op == IRGPU_OP_ATOMIC_LOAD ? 1 : 2) && operands.get(0).kind == IRGPU_TYPE_ATOMIC, "invalid atomic reference");
 			var scalar = IRGpuType(IRGPU_TYPE_SCALAR, operands.get(0).scalar);
