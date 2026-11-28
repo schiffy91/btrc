@@ -29,12 +29,17 @@ def _module(source: str) -> IRModule:
     return IRLowerer(analyzed).lower()
 
 
+PLACED_SETUP_SOURCES = (
+    "int main() { Vector<int> xs = [1, 2]; return xs.len; }",
+    'int main() { Map<string, int> m = {"x": 1}; return m.len; }',
+)
+
+
 @pytest.mark.parametrize(
     "source",
     [
         'int main() { string s = f"{1}"; return s.len(); }',
-        "int main() { Vector<int> xs = [1, 2]; return xs.len; }",
-        'int main() { Map<string, int> m = {"x": 1}; return m.len; }',
+        *PLACED_SETUP_SOURCES,
         'int main() { string x = null; string y = x ?? "y"; return y.len(); }',
         "int main() { int n = 1; var t = spawn(() => n); return t.join(); }",
         """
@@ -46,7 +51,10 @@ def _module(source: str) -> IRModule:
 )
 def test_generated_setups_are_declarations_only(source):
     stmt_exprs = [node for node in IRNode.walk_value(_module(source)) if isinstance(node, IRStmtExpr)]
-    assert stmt_exprs
+    # Under error returns a collection literal's guarded pushes are placed in
+    # statement position (G1), so its setup reaches the block with no
+    # statement expression; every other source still builds one.
+    assert stmt_exprs or source in PLACED_SETUP_SOURCES
     for expression in stmt_exprs:
         assert expression.stmts
         assert all(

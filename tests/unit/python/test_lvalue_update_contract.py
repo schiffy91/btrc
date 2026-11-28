@@ -332,7 +332,12 @@ def test_value_struct_field_assignment_preserves_the_original_lvalue():
     generated = _emit_value_struct_field_runtime()
     main = generated[generated.index("int main(void) {") :]
     assert "Cell __btrc_call_operand_" not in main
-    assert "(cell.value = probe())" in main
+    # Under error returns the guarded call is placed first (G1); the field of
+    # the original lvalue then receives its value.
+    staged = re.search(r"\((?P<result>__btrc_call_result_\d+) = probe\(\)\)", main)
+    assert "(cell.value = probe())" in main or (
+        staged is not None and f"(cell.value = {staged.group('result')})" in main
+    )
 
 
 @requires_host_c_compiler
