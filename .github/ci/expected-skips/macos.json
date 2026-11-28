@@ -392,7 +392,7 @@
       "covered_by": [
         "linux-devcontainer"
       ],
-      "note": "The Linux btrc shard checks refusal at a 16 MiB hard stack limit and successful startup at 64 MiB. Only the launcher child changes its resource limits; macOS uses a separate compiler stack."
+      "note": "The Linux btrc shard compiles both 2,000-term expression shapes with an 8 MiB hard stack limit set in the launcher child."
     },
     {
       "id": "linux-process-thread-read-errors",

@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import platform
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -23,8 +22,8 @@ from src.compiler.python.frontend.packages import NativeLinkPlan, PackageTarget
 from src.compiler.python.frontend.sources import ResolvedSource, SourceDependencyGraph, SourceDependencyKind
 from src.compiler.python.frontend.stage import FrontendStage
 from src.compiler.python.ir.lowering.exceptions import FunctionEffect, ParameterEffect
-from src.compiler.python.ir.optimization.exceptions.effects import ErrorClause
 from src.compiler.python.ir.nodes import CType, IRFunctionDecl, IRModule
+from src.compiler.python.ir.optimization.exceptions.effects import ErrorClause
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from src.compiler.python.syntax.ast.codec import AstCanonicalRenderer
@@ -67,8 +66,6 @@ def _record(group="/work/Module.btrc"):
 @pytest.fixture(scope="module")
 def module_record_driver(selfhost_driver):
     flags = ["-O0", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
-    if platform.system() == "Darwin":
-        flags.append("-Wl,-stack_size,0x20000000")
     return selfhost_driver(ROOT / "tests/unit/btrc/fixtures/ModuleRecordDriver.btrc", compile_flags=flags)
 
 

@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import platform
 import subprocess
 from pathlib import Path
 
@@ -42,8 +41,6 @@ class _Stamp:
 @pytest.fixture(scope="module")
 def archive_driver(selfhost_driver) -> Path:
     flags = ["-O0", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
-    if platform.system() == "Darwin":
-        flags.append("-Wl,-stack_size,0x20000000")
     return selfhost_driver(REPO / "tests/unit/btrc/fixtures/PackageArchiveDriver.btrc", compile_flags=flags)
 
 

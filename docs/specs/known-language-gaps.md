@@ -97,12 +97,8 @@ The reference parser has a 2,200-level grouped-expression regression. Numeric
 binary lowering and binary C emission also use explicit stacks. Other compiler
 passes still depend on the process stack.
 
-The Unix self-host entries compile on the original main thread so forked
-module workers run single-threaded. The macOS build reserves a 512 MiB main
-stack with `-Wl,-stack_size,0x20000000`. On Linux, `BtrccCompilerStack` raises
-the process-local soft limit to at most 512 MiB, subject to the hard limit,
-and requires at least 64 MiB. Windows uses its existing main stack. The
-reference compiler has a 40,000-frame recursion limit and reports
+The self-hosted compiler uses the stack its host provides. Unix module workers
+fork from a single-threaded process. The reference compiler has a 40,000-frame recursion limit and reports
 `expression or declaration nested too deeply to compile` if it is reached.
 The compiler parity test covers left and right nesting at 2,000 levels in
 both compilers. Depths beyond that still need end-to-end qualification.

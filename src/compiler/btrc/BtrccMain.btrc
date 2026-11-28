@@ -7,6 +7,5 @@ import ./cli/Driver.btrc;
 import ./frontend/NativeHeaderProcess.btrc;
 
 int main(Vector<string> arguments) {
-	if (!BtrccCompilerStack.prepare()) { return 1; }
 	return BtrccDriver(arguments, FeNativeHeaderProcess.read, null, HostWorkerPools(), Environment.get("BTRC_ERROR_RETURN", "")).run();
 }
