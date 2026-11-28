@@ -8,9 +8,8 @@ import ../../../src/compiler/btrc/analyzer/HostedAbi.btrc;
 import ../../../src/compiler/btrc/generated/hosted_abi/Tables.btrc;
 import ../../../src/compiler/btrc/generated/runtime/Catalog.btrc;
 import ../../../src/compiler/btrc/ir/optimization/Optimizer.btrc;
+import ../../../src/compiler/btrc/ir/optimization/exceptions/Effects.btrc;
 import ../../../src/compiler/btrc/ir/optimization/Cleanup.btrc;
-import ../../../src/compiler/btrc/ir/optimization/setjmp/Analysis.btrc;
-import ../../../src/compiler/btrc/ir/optimization/setjmp/Safety.btrc;
 import ../../../src/compiler/btrc/ir/runtime/Catalog.btrc;
 
 void verifyContextRoots() {
@@ -57,8 +56,7 @@ void verifyContextRoots() {
 	var row = GeneratedRuntimeHelperRow("native", "nativeCleanup", ["static void nativeCleanup(void) {}"], empty, empty, empty, empty, false, "unknown", null);
 	var runtime = RuntimeHelperCatalog([row]);
 	var hostedAbi = HostedAbiRepository(GeneratedHostedAbiData());
-	var safety = SetjmpSafetyPlanner(SetjmpEffectAnalysis(hostedAbi), hostedAbi);
-	IROptimizer(safety, runtime).optimize(module, true);
+	IROptimizer(runtime, ErrorEffectAnalysis(hostedAbi, runtime)).optimize(module, true);
 	if (module.functions.length != 2 || module.functions.get(0).name != "releaseContext" || module.functions.get(1).name != "transitive") { throw "Objective-C method lost reachable functions"; }
 	if (module.globalDecls.length != 1 || module.globalDecls.get(0).name != "generation") { throw "Objective-C method lost reachable global"; }
 	if (module.structDefs.length != 1 || module.structDefs.get(0).name != "ContextState") { throw "Objective-C field lost reachable type"; }

@@ -21,13 +21,12 @@ FIXTURE = REPO / "tests/unit/btrc/fixtures/PolymorphicExceptionCycleCleanupRunti
 
 def test_both_cleanup_runtimes_dispatch_through_concrete_arc_metadata() -> None:
     helpers = {row.name: row for row in RUNTIME_HELPER_ROWS}
-    cleanup = helpers["__btrc_run_cleanup_guarded"]
-
-    assert "__btrc_arc_release(object, &type);" in cleanup.c_source
-    assert "if (entry.visit)" not in cleanup.c_source
-    assert "__btrc_arc_release_acyclic" not in cleanup.c_source
-    assert "__btrc_arc_release" in cleanup.depends_on
-    assert "__btrc_arc_release_acyclic" not in cleanup.depends_on
+    release = helpers["__btrc_arc_release"].c_source
+    concrete = release.index("__btrc_arc_type_of(object, type)")
+    dispatch = release.index("if (!runtime_type->visit)")
+    leaf = release.index("__btrc_arc_release_leaf_obj(object, 0)")
+    cycle = release.index("__btrc_arc_release_locked_obj(object, type, 0, &suspect_type)")
+    assert concrete < dispatch < leaf < cycle
 
 
 @pytest.mark.skipif(

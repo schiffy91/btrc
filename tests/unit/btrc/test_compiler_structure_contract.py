@@ -116,14 +116,11 @@ EXPECTED_BTRC_FILES = frozenset(
     ir/lowering/Types.btrc
     ir/Model.btrc
     ir/RuntimeState.btrc
-    ir/optimization/Cleanup.btrc
     ir/optimization/exceptions/Effects.btrc
     ir/optimization/exceptions/Guards.btrc
     ir/optimization/JavaAdapters.btrc
     ir/optimization/Optimizer.btrc
     ir/optimization/Realtime.btrc
-    ir/optimization/setjmp/Analysis.btrc
-    ir/optimization/setjmp/Safety.btrc
     ir/runtime/Catalog.btrc
     ir/runtime/References.btrc
     ir/Stage.btrc
@@ -268,12 +265,9 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/gpu/Verifier.btrc": "GpuModuleVerifier",
     "ir/optimization/Optimizer.btrc": "IROptimizer",
     "ir/optimization/Realtime.btrc": "RealtimeIRVerifier",
-    "ir/optimization/Cleanup.btrc": "CleanupSlotValidator",
     "ir/optimization/JavaAdapters.btrc": "JavaAdapterValidator",
     "ir/optimization/exceptions/Effects.btrc": "ErrorEffectAnalysis",
     "ir/optimization/exceptions/Guards.btrc": "ErrorGuardPruner",
-    "ir/optimization/setjmp/Analysis.btrc": "SetjmpEffectAnalysis",
-    "ir/optimization/setjmp/Safety.btrc": "SetjmpSafetyPlanner",
     "ir/RuntimeState.btrc": "RuntimeUnitState",
     "ir/Emitter.btrc": "CEmitter",
 }
@@ -554,7 +548,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 124
+    assert len(actual) == 121
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 
@@ -1116,8 +1110,6 @@ def test_hosted_abi_is_pipeline_owned_and_injected_only_into_query_owners() -> N
         "ir/lowering/Types.btrc",
         # Callee classification asks whether a hosted function is callback-capable.
         "ir/optimization/exceptions/Effects.btrc",
-        "ir/optimization/setjmp/Analysis.btrc",
-        "ir/optimization/setjmp/Safety.btrc",
         "pipeline/Pipeline.btrc",
     }
     actual_owners = {
@@ -1147,7 +1139,7 @@ def test_hosted_abi_is_pipeline_owned_and_injected_only_into_query_owners() -> N
     assert "HostedAbiRepository" not in analyzer.split("public SemanticAnalyzer(", 1)[0]
     assert "HostedAbiRepository" not in lowerer.split("public IRLowerer(", 1)[0]
     assert "HostedAbiRepository" not in _path("ir/optimization/Optimizer.btrc").read_text()
-    assert "SetjmpSafetyPlanner(setjmpEffects, self.hostedAbi)" in pipeline
+    assert "IROptimizer(runtimeHelpers, ErrorEffectAnalysis(self.hostedAbi, runtimeHelpers))" in pipeline
     assert "lexicalBindingCName" not in models
     assert "string name, bool typeConflict" in hosted_abi
     assert "public string sourceFunctionSymbol(string name)" in declarations
@@ -1200,8 +1192,8 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
     lowerer = _path("ir/lowering/Lowerer.btrc").read_text()
     optimizer = _path("ir/optimization/Optimizer.btrc").read_text()
     runtime_catalog = _path("ir/runtime/Catalog.btrc").read_text()
-    setjmp_analysis = _path("ir/optimization/setjmp/Analysis.btrc").read_text()
-    setjmp_safety = _path("ir/optimization/setjmp/Safety.btrc").read_text()
+    effects = _path("ir/optimization/exceptions/Effects.btrc").read_text()
+    guards = _path("ir/optimization/exceptions/Guards.btrc").read_text()
     cycle_boundaries = _path("ir/lowering/ownership/CycleBoundaries.btrc").read_text()
     context = _path("ir/lowering/Context.btrc").read_text()
     model = _path("ir/Model.btrc").read_text()
@@ -1231,8 +1223,7 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
     # test_python_compiler_structure.py pins for the reference optimizer too.
     stage_five = (
         "RealtimeIRVerifier(module).validate(module);",
-        "self.setjmpSafety.apply(module)",
-        "CleanupSlotValidator(",
+        "JavaAdapterValidator(module).validate();",
         "self.eliminateUnreachable(module",
         "GpuModuleVerifier.validate(module.gpuModule)",
         # Step 3: error effects, then the program entries' cycle drains.
@@ -1249,7 +1240,7 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
     module_unit = optimize[
         optimize.index("public void optimizeModuleUnit(") : optimize.index("public Vector<string> unavailableHosted")
     ]
-    for cascade in (whole_program, module_unit.replace("applySolved(module, setjmpEffects)", "apply(module)")):
+    for cascade in (whole_program, module_unit):
         positions = [cascade.index(step) for step in stage_five]
         assert positions == sorted(positions), cascade
     reachability = optimizer[
@@ -1295,10 +1286,7 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
     assert "private IRTemporaryNames temporaryNameState;" in context
     assert "module.temporaryNames = self.temporaryNameState;" in context
 
-    assert "GeneratedHostedAbiData" not in setjmp_analysis
-    assert "HostedAbiRepository hostedAbi" in setjmp_analysis
-    assert "GeneratedHostedAbiData" not in setjmp_safety
-    assert "HostedAbiRepository hostedAbi" in setjmp_safety
-    assert "self.hostedAbi.arithmeticTypes()" in setjmp_safety
-    assert "private SetjmpEffectAnalysis effectAnalysis;" in setjmp_safety
-    assert "self.effectAnalysis.analyze(module, roots)" in setjmp_safety
+    assert "private HostedAbiRepository hostedAbi;" in effects
+    assert "GeneratedHostedAbiData" not in effects
+    assert "ErrorGuardPruner(module, analysis, solution).prune(flows)" in optimizer
+    assert "ErrorEffectSolution solution" in guards

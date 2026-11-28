@@ -38,75 +38,56 @@ def test_managed_owner_modules_have_no_loose_behavior() -> None:
         "analyzer/ownership/Values.btrc",
         "analyzer/ownership/Cycles.btrc",
         "ir/lowering/ownership/Lifetime.btrc",
-        "ir/optimization/Cleanup.btrc",
+        "ir/optimization/exceptions/Guards.btrc",
     ):
         source = _source(name)
         loose = re.findall(
-            r"^(?:bool|void|string|Node\??|IRNode|IRFunction\??|"
-            r"IRCleanupSlot)\s+[A-Za-z_]\w*\s*\(",
+            r"^(?:bool|void|string|Node\??|IRNode|IRFunction\??|UnwindSlot)\s+[A-Za-z_]\w*\s*\(",
             source,
             flags=re.MULTILINE,
         )
         assert loose == [], f"{name} has unowned behavior: {loose}"
 
 
-def test_cleanup_registry_is_per_generation_and_uses_parse_safe_api() -> None:
-    registry = _source("ir/lowering/ownership/Lifetime.btrc")
-    validator = _source("ir/optimization/Cleanup.btrc")
-    optimizer = _source("ir/optimization/Optimizer.btrc")
+def test_typed_access_adapters_are_owned_by_one_lowering_run() -> None:
+    lifetime = _source("ir/lowering/ownership/Lifetime.btrc")
     lowerer = _source("ir/lowering/Lowerer.btrc")
+    adapters = lifetime[lifetime.index("class TypedSlotAdapters {") : lifetime.index("class ManagedLifetimeLowerer {")]
     lower = lowerer[lowerer.index("public IRModule lower(") :]
-    optimize = optimizer[
-        optimizer.index("public void optimize(") : optimizer.index("private void eliminateUnreachable(")
-    ]
 
-    assert "class CleanupSlotRegistry {" in registry
-    assert "public IRNode registerSlot(" in registry
-    assert "public IRNode register(" not in registry
-    assert ".register(" not in "\n".join(path.read_text() for path in SELFHOST.rglob("*.btrc"))
-    assert "private CleanupSlotRegistry cleanupSlots;" in lowerer
-    assert "self.cleanupSlots = CleanupSlotRegistry();" in lowerer
-    reset = lower.index("self.cleanupSlots.reset();")
-    finalize = lower.index("self.cleanupSlots.finalize(module);")
-    assert reset < finalize
-    assert "CleanupSlotValidator(module).validate();" not in lower
-    assert "CleanupSlotValidator(module).validate();" in optimize
-    for obsolete_field in (
-        "cleanupTakeAdapters",
-        "arcSlotAdapters",
-        "mutexValueAdapters",
-        "cleanupTakeAdapterDefinitions",
-        "cleanupSlotCounter",
-        "cleanupTakeAdaptersFinalized",
-    ):
-        assert f"public {obsolete_field}" not in lowerer
-
-    assert "class CleanupSlotValidator {" in validator
-    # A backward goto may register a slot again; its declaration stays unique.
-    duplicate_check = validator.index("if (self.attached.has(metadata.site))")
-    record_declaration = validator.index("self.attached.put(metadata.site, state.functionName)")
-    assert duplicate_check < record_declaration
-    assert "metadata.cType != declared.cType" in validator
-    assert "metadata.takeFunction" in validator
-    assert "!= declared.takeFunction" in validator
+    assert "private TypedSlotAdapters slotAdapters;" in lowerer
+    assert "self.slotAdapters = TypedSlotAdapters();" in lowerer
+    assert lower.index("self.slotAdapters.reset();") < lower.index("self.slotAdapters.finalize(module);")
+    reset = adapters[adapters.index("public void reset()") : adapters.index("private void fail(")]
+    assert "self.arcSlotAdapters = {};" in reset
+    assert "self.mutexValueAdapters = {};" in reset
+    assert "self.adapterDefinitions = [];" in reset
+    assert "self.finalized = false;" in reset
+    finalize = adapters[adapters.index("public void finalize(IRModule module)") :]
+    assert finalize.index("if (self.finalized)") < finalize.index("module.functions = definitions;")
+    assert (
+        "self.unwindScope().slots.push(UnwindSlot(declaration.name, payload.cType, emittedName, releaseFunction));"
+        in lifetime
+    )
 
 
-def test_isolated_scope_snapshots_active_cleanup_markers_exactly() -> None:
+def test_isolated_scope_preserves_the_outer_unwind_frame_and_slots() -> None:
     functions = _source("ir/lowering/Functions.btrc")
     lifetime = _source("ir/lowering/ownership/Lifetime.btrc")
-    snapshot = lifetime[
-        lifetime.index("class ManagedLifetimeSnapshot {") : lifetime.index("class CleanupSlotRegistry {")
-    ]
     isolate = lifetime[
-        lifetime.index("public ManagedLifetimeSnapshot isolate()") : lifetime.index("private void clearState()")
+        lifetime.index("public ManagedLifetimeSnapshot isolate()") : lifetime.index("public void restore(")
+    ]
+    restore = lifetime[
+        lifetime.index("public void restore(ManagedLifetimeSnapshot") : lifetime.index("private void clearState()")
     ]
 
-    assert "public Vector<string> activeCleanupMarkers;" in snapshot
     assert "public ManagedLifetimeSnapshot lifetime;" in functions
     assert "snap.lifetime = self.managedLifetime.isolate();" in functions
     assert "self.managedLifetime.restore(snap.lifetime);" in functions
-    assert "snapshot.activeCleanupMarkers" in isolate
-    assert "self.activeCleanupMarkers.put(" in isolate
+    assert isolate.index("snapshot.unwindScopes.push(scope)") < isolate.index("self.clearState();")
+    assert isolate.index("snapshot.frame = self.frame;") < isolate.index("self.frame = UnwindFrame();")
+    assert restore.index("self.clearState();") < restore.index("self.unwindScopes.push(scope)")
+    assert "self.frame = snapshot.frame;" in restore
 
 
 def test_old_global_managed_and_cycle_query_apis_are_absent() -> None:

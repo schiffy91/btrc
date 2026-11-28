@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
 	if (mode == "duplicate") { statements.push(IRNode.labelStatement("done", false)); }
 	if (mode == "nested") { statements = [IRNode.gotoStatement("done"), IRNode.block([IRNode.labelStatement("done", false)])]; }
 	if (mode == "sibling") { statements = [IRNode.block([IRNode.gotoStatement("done")]), IRNode.block([IRNode.labelStatement("done", false)])]; }
-	if (mode == "setjmp") { statements = [IRNode.ifStatement(IRNode.call("setjmp", []), IRNode.block([IRNode.gotoStatement("done")]), null), IRNode.labelStatement("done", false)]; }
+	if (mode == "autorelease") { statements = [IRNode.objectiveCAutoreleasePool(IRNode.block([IRNode.gotoStatement("done")])), IRNode.labelStatement("done", false)]; }
 	if (mode == "realtime") { statements = [IRNode.labelStatement("again", false), IRNode.gotoStatement("again")]; }
 	IRFunction definition = IRFunction();
 	definition.name = "main";

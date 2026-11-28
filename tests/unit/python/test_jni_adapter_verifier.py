@@ -3,7 +3,7 @@
 In a JNI adapter every throwing env call is immediately followed by its
 ExceptionCheck branch, every path a successful PushLocalFrame dominates passes
 PopLocalFrame (the translation that pops counts), and an owner created inside
-the frame is registered in a cleanup slot before the next throwing env call.
+the frame has a lexical cleanup slot before the next throwing env call.
 Each case below breaks one clause of a well-formed adapter; the self-hosted
 compiler's JavaAdapterValidator gives the same messages (JniAdapterVerifier.btrc).
 """
@@ -16,18 +16,14 @@ import pytest
 
 from src.compiler.python.ir.nodes import (
     CType,
-    IRAddressOf,
     IRAssign,
     IRBinOp,
     IRBlock,
     IRCall,
-    IRCast,
-    IRCleanupSlot,
     IRDeref,
     IRExprStmt,
     IRFieldAccess,
     IRFunctionDef,
-    IRFunctionRef,
     IRGoto,
     IRIf,
     IRLabel,
@@ -55,8 +51,14 @@ def translate(pop, before=()):
         [
             *before,
             IRVarDecl(CType("char"), "message", array_size=IRLiteral("1024")),
-            IRExprStmt(IRCall("btrcJavaTakeException", [IRVar(ENV), IRLiteral(pop), message, IRLiteral("1024")])),
-            IRExprStmt(IRCall("__btrc_throw", [message], helper_ref="__btrc_throw", never_returns=True)),
+            IRExprStmt(
+                IRCall(
+                    "btrcJavaTakeException",
+                    [IRVar(ENV), IRLiteral(pop), message, IRLiteral("1024")],
+                )
+            ),
+            IRExprStmt(IRCall("__btrc_error_raise", [message], helper_ref="__btrc_error_raise")),
+            IRGoto("error_exit"),
         ]
     )
 
@@ -72,28 +74,22 @@ def push(pop="0", then=None):
     )
 
 
-def owner_slot():
-    slot = IRVarDecl(CType("struct Owner*"), "object", init=IRLiteral("NULL"), is_volatile=True)
-    slot.cleanup_slot = IRCleanupSlot("object", slot.c_type, "take")
-    registration = IRCall(
-        "__btrc_register_direct_cleanup",
-        [IRCast(CType("void*"), IRAddressOf(IRVar("object"))), IRFunctionRef("take"), IRFunctionRef("release")],
-        helper_ref="__btrc_register_direct_cleanup",
-        cleanup_slot=slot.cleanup_slot,
-    )
-    return slot, IRExprStmt(registration)
-
-
 def guarded_adapter(case):
     frame = IRVarDecl(CType("JNIEnv*"), "frame", init=IRVar(ENV), native_slot=True)
     call = env_call("NewStringUTF")
     call.unwind = "pad"
-    guard = IRIf(IRFieldAccess(IRVar("state"), "error_pending", arrow=True), IRBlock([IRGoto("pad")]))
+    guard = IRIf(
+        IRFieldAccess(IRVar("state"), "error_pending", arrow=True),
+        IRBlock([IRGoto("pad")]),
+    )
     if case == "guard-wrong-label":
         call.unwind = "other"
     pop = IRExprStmt(env_call("PopLocalFrame", IRLiteral("NULL")))
     release = IRExprStmt(
-        IRCall("btrcJavaDiscardLocalFrame", [IRVar("wrong" if case == "guard-wrong-handle" else "frame")])
+        IRCall(
+            "btrcJavaDiscardLocalFrame",
+            [IRVar("wrong" if case == "guard-wrong-handle" else "frame")],
+        )
     )
     path = [
         IRVarDecl(CType("JNIEnv*"), ENV, init=IRCall("btrcJavaEnvironment", [])),
@@ -110,7 +106,7 @@ def guarded_adapter(case):
         path.append(release)
     if case == "guard-double-pop":
         path.append(release)
-    path.extend([IRLabel("done"), IRReturn(None)])
+    path.extend([IRLabel("done"), IRReturn(None), IRLabel("error_exit"), IRReturn(None)])
     return IRFunctionDef("adapter", CType("void"), body=IRBlock(path), error_state="state")
 
 
@@ -120,7 +116,12 @@ def adapter(case):
         return guarded_adapter(case)
     statements = [IRVarDecl(CType("JNIEnv*"), ENV, init=IRCall("btrcJavaEnvironment", []))]
     if case == "outside-frame":
-        statements.extend([IRVarDecl(CType("jobject"), "early", init=env_call("NewStringUTF")), check()])
+        statements.extend(
+            [
+                IRVarDecl(CType("jobject"), "early", init=env_call("NewStringUTF")),
+                check(),
+            ]
+        )
     statements.append(
         IRExprStmt(env_call("PushLocalFrame", IRLiteral("2")))
         if case == "unchecked-push"
@@ -133,7 +134,13 @@ def adapter(case):
     statements.append(IRVarDecl(CType("jclass"), "owner", init=IRCall("btrcJavaClass", [IRVar(ENV)])))
     if case != "unchecked-helper":
         statements.append(check())
-    statements.append(IRVarDecl(CType("jobject"), "result", init=env_call("CallStaticObjectMethodA", IRVar("owner"))))
+    statements.append(
+        IRVarDecl(
+            CType("jobject"),
+            "result",
+            init=env_call("CallStaticObjectMethodA", IRVar("owner")),
+        )
+    )
     if case != "unchecked-call":
         statements.append(check())
     if case == "critical":
@@ -151,22 +158,37 @@ def adapter(case):
     if case == "unchecked-copy":
         # A natives thunk's string copy leaves its Java exception pending, as a JNI call does.
         statements.append(
-            IRVarDecl(CType("char*"), "text", init=IRCall("btrcJavaCopyString", [IRVar(ENV), IRVar("result")]))
+            IRVarDecl(
+                CType("char*"),
+                "text",
+                init=IRCall("btrcJavaCopyString", [IRVar(ENV), IRVar("result")]),
+            )
         )
-    slot, registration = owner_slot()
+    slot = IRVarDecl(
+        CType("struct Owner*"),
+        "object",
+        init=IRLiteral("NULL"),
+        native_slot=case != "unregistered-owner",
+    )
     created = IRAssign(IRVar("object"), IRCall("__btrc_unique_Owner_new", []))
     global_reference = IRVarDecl(CType("jobject"), "global", init=env_call("NewGlobalRef", IRVar("result")))
-    if case == "unregistered-owner":
-        statements.extend([slot, created, global_reference, check(), registration])
-    else:
-        statements.extend([slot, registration, created, global_reference, check()])
-    if case == "throw-pushed":
-        statements.append(
-            IRExprStmt(IRCall("__btrc_throw", [IRLiteral('"boom"')], helper_ref="__btrc_throw", never_returns=True))
+    statements.extend([slot, created, global_reference, check()])
+    if case == "raise-pushed":
+        statements.extend(
+            [
+                IRExprStmt(
+                    IRCall(
+                        "__btrc_error_raise",
+                        [IRLiteral('"boom"')],
+                        helper_ref="__btrc_error_raise",
+                    )
+                ),
+                IRGoto("error_exit"),
+            ]
         )
     if case != "missing-pop":
         statements.append(IRExprStmt(env_call("PopLocalFrame", IRLiteral("NULL"))))
-    statements.append(IRReturn(IRVar("object")))
+    statements.extend([IRReturn(IRVar("object")), IRLabel("error_exit"), IRReturn(IRLiteral("NULL"))])
     return IRFunctionDef("adapter", CType("struct Owner*"), body=IRBlock(statements), is_static=True)
 
 
@@ -174,19 +196,49 @@ CASES = [
     ("valid", None),
     ("guard-valid", None),
     ("guard-leak", "Java adapter adapter returns with its local frame pushed"),
-    ("guard-wrong-handle", "Java adapter adapter: local frame cleanup does not own its frame"),
-    ("guard-double-pop", "Java adapter adapter: local frame cleanup does not own its frame"),
-    ("guard-wrong-label", "Java adapter adapter: NewStringUTF is not followed by its ExceptionCheck branch"),
-    ("unchecked-call", "Java adapter adapter: CallStaticObjectMethodA is not followed by its ExceptionCheck branch"),
-    ("unchecked-helper", "Java adapter adapter: btrcJavaClass is not followed by its ExceptionCheck branch"),
-    ("unchecked-copy", "Java adapter adapter: btrcJavaCopyString is not followed by its ExceptionCheck branch"),
-    ("outside-frame", "Java adapter adapter: NewStringUTF runs outside its local frame"),
-    ("unchecked-push", "Java adapter adapter: PushLocalFrame must be checked by its failure branch"),
-    ("push-pops", "Java adapter adapter: an exception translation pops a frame it did not push"),
+    (
+        "guard-wrong-handle",
+        "Java adapter adapter: local frame cleanup does not own its frame",
+    ),
+    (
+        "guard-double-pop",
+        "Java adapter adapter: local frame cleanup does not own its frame",
+    ),
+    (
+        "guard-wrong-label",
+        "Java adapter adapter: NewStringUTF is not followed by its ExceptionCheck branch",
+    ),
+    (
+        "unchecked-call",
+        "Java adapter adapter: CallStaticObjectMethodA is not followed by its ExceptionCheck branch",
+    ),
+    (
+        "unchecked-helper",
+        "Java adapter adapter: btrcJavaClass is not followed by its ExceptionCheck branch",
+    ),
+    (
+        "unchecked-copy",
+        "Java adapter adapter: btrcJavaCopyString is not followed by its ExceptionCheck branch",
+    ),
+    (
+        "outside-frame",
+        "Java adapter adapter: NewStringUTF runs outside its local frame",
+    ),
+    (
+        "unchecked-push",
+        "Java adapter adapter: PushLocalFrame must be checked by its failure branch",
+    ),
+    (
+        "push-pops",
+        "Java adapter adapter: an exception translation pops a frame it did not push",
+    ),
     ("push-continues", "Java adapter adapter: a failed PushLocalFrame continues"),
     ("missing-pop", "Java adapter adapter returns with its local frame pushed"),
-    ("throw-pushed", "Java adapter adapter throws with its local frame pushed"),
-    ("unregistered-owner", "Java adapter adapter: owner object is not registered before NewGlobalRef"),
+    ("raise-pushed", "Java adapter adapter returns with its local frame pushed"),
+    (
+        "unregistered-owner",
+        "Java adapter adapter: owner object is not registered before NewGlobalRef",
+    ),
     (
         "critical",
         "Java adapter adapter: GetPrimitiveArrayCritical is rejected; a critical region forbids the adapter's "
@@ -197,7 +249,7 @@ CASES = [
 
 @pytest.mark.parametrize(("case", "message"), CASES, ids=[case for case, _ in CASES])
 def test_rule_two_rejects_each_malformed_adapter(case, message):
-    verifier = IRVerifier(IRModule(function_defs=[adapter(case)], error_return=case.startswith("guard-")))
+    verifier = IRVerifier(IRModule(function_defs=[adapter(case)]))
     if message is None:
         verifier.validate_java_adapters()
         return

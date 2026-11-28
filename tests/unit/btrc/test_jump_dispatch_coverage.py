@@ -164,11 +164,7 @@ NAME_READ_CONTRACTS = {
     ),
     "btrc/ir/lowering/ownership/Calls.btrc:OwnershipBoundary.registerCleanup": (
         {"declaration"},
-        "Receives the materialized owner's variable declaration; registerCleanupSlot validates its kind.",
-    ),
-    "btrc/ir/lowering/ownership/Lifetime.btrc:CleanupSlotRegistry.registerSlot": (
-        {"declaration"},
-        "An entry guard calls fail for every kind except IRK_VAR_DECL.",
+        "Receives the materialized owner's variable declaration; its name identifies that slot on the static unwind path.",
     ),
     "btrc/ir/lowering/ownership/Lifetime.btrc:ManagedLifetimeLowerer.declareSlot": (
         {"declaration"},
@@ -188,26 +184,6 @@ NAME_READ_CONTRACTS = {
         {"node"},
         "Callers pass IRK_GOTO, IRK_LABEL or IRK_VAR, and a name is read only from a node of that kind, "
         "into a set that holds that kind's names alone.",
-    ),
-    "btrc/ir/optimization/setjmp/Analysis.btrc:SetjmpPointerFlow.declare": (
-        {"declaration"},
-        "Called from the IRK_VAR_DECL flow branch; global declarations are materialized as the same kind.",
-    ),
-    "btrc/ir/optimization/setjmp/Analysis.btrc:SetjmpEffectAnalysis.flowSequence": (
-        {"statement"},
-        "The earlier non-label arm continues; this name identifies the backward label's pending edge.",
-    ),
-    "btrc/ir/optimization/setjmp/Safety.btrc:SetjmpSafetyPlanner.visibleAutomatic": (
-        {"declaration"},
-        "The visible vector is populated only with IRK_VAR_DECL nodes by scanBlock and scanFor.",
-    ),
-    "btrc/ir/optimization/setjmp/Safety.btrc:SetjmpSafetyPlanner.registerDeclaration": (
-        {"declaration"},
-        "Only the declaration visibility path calls this storage-specific helper.",
-    ),
-    "btrc/ir/optimization/setjmp/Safety.btrc:SetjmpSafetyPlanner.markVisible": (
-        {"declaration"},
-        "The visible vector contains automatic variable declarations, not arbitrary statements.",
     ),
 }
 

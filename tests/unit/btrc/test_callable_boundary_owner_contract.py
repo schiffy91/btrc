@@ -218,7 +218,7 @@ def test_callable_persistent_storage_consumes_flow_owned_risk_facts() -> None:
     assert "CallableValueSemantics callableValues," in declarations
     assert declarations.count("self.callableValues,") == 3
     normalized_lowerer = " ".join(lowerer.split())
-    assert "self.cleanupSlots, callableValues, callableBoundaries," in normalized_lowerer
+    assert "self.slotAdapters, callableValues, callableBoundaries," in normalized_lowerer
     assert statements.count("callableFlow.persistentStorageUnsafe(") == 3
 
 

@@ -35,7 +35,7 @@ def test_jump_ir_fixture_analyzes_without_building():
         ("duplicate", "Duplicate IR label"),
         ("nested", "nested statement list"),
         ("sibling", "nested statement list"),
-        ("setjmp", "exception or autorelease boundary"),
+        ("autorelease", "exception or autorelease boundary"),
         ("realtime", "backward goto"),
     ],
 )
