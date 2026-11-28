@@ -215,7 +215,8 @@
           # and wl_surface objects on the same connection.
           BTRC_WAYLAND_CLIENT_LIB = "${pkgs.wayland}/lib";
           # Runtime loaders are reached through dlopen in consumer executables.
-          NIX_LDFLAGS = "-Wl,-rpath,/run/opengl-driver/lib -Wl,-rpath,${pkgs.vulkan-loader}/lib -Wl,-rpath,${pkgs.wayland}/lib";
+          # NIX_LDFLAGS holds options for ld itself, so no -Wl, prefix.
+          NIX_LDFLAGS = "-rpath /run/opengl-driver/lib -rpath ${pkgs.vulkan-loader}/lib -rpath ${pkgs.wayland}/lib";
           # On a virtual display the
           # host's own GPU vendor library has no screen to answer for.
           BTRC_MESA_EGL = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
