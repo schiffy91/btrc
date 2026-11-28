@@ -69,7 +69,7 @@ The ones used most:
 | `make format-check` | `ruff format --check` and `btrc-format check` |
 | `make generate` | Regenerates compiler and devex data from the shared specs |
 | `make generated-check` | Fails if a generated file is stale |
-| `make docs` | Builds `btrcdoc`, checks the packages in `BTRCDOC_CHECKED` and writes both sites to `build/docs/` |
+| `make docs` | Builds `btrcdoc`, checks every stdlib package and writes both sites to `build/docs/` |
 | `make lsp-catalog` | Rewrites `catalog/docs.toml` from the stdlib's `///` comments and regenerates the LSP catalog |
 | `make linux-ci` | Runs the Linux CI targets in the dev container |
 

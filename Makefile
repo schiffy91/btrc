@@ -373,16 +373,10 @@ bench: generated-check btrcc ## Measure compile time, startup, emitted-C size, c
 	$(NIX) $(BENCH) run $(BENCH_OPTIONS)
 
 # ─── Documentation (btrcdoc) ────────────────────────────────────────────────
-# btrcdoc is btrc source under src/devex/docgen, built here the way any btrc
-# program is: the reference compiler writes its C and link plan, and the native
-# plan builds them. `docs` holds the packages named in BTRCDOC_CHECKED to every
-# rule of docs/design/doc-comments.md, doctests included, proves the committed
-# LSP catalog strings are what the stdlib's comments say, and writes both wikis.
-# Add a package to BTRCDOC_CHECKED when its documentation is complete; once it
-# names all of src/stdlib, give `check` the catalog (--catalog) instead of the cmp.
+# Build btrcdoc through the reference compiler and its native link plan.
+# The check covers every stdlib domain, runs examples and compares the LSP catalog.
 BTRCDOC := build/docs/bin/btrcdoc
 BTRCDOC_SOURCES := $(shell find src/devex/docgen -type f -name '*.btrc' -print | LC_ALL=C sort)
-BTRCDOC_CHECKED := src/stdlib/Core src/stdlib/Crypto src/stdlib/Hardware src/stdlib/Testing src/stdlib/System src/stdlib/Net src/stdlib/Media src/stdlib/Interop
 BTRCDOC_STDLIB := --base src/stdlib --targets src/language/targets.toml
 BTRCDOC_CATALOG := src/devex/lsp/catalog/docs.toml
 BTRCDOC_COMPILER_ROOTS := src/compiler/btrc src/runtime src/devex
@@ -399,10 +393,8 @@ $(BTRCDOC): $(BTRCDOC_SOURCES) $(BTRCC_STDLIB_SOURCES) $(BTRCC_BOOTSTRAP_SOURCES
 	$(NIX) python3 -m src.compiler.python.main --emit-link-plan $@.plan.json src/devex/docgen/BtrcdocMain.btrc -o $@.c
 	$(NIX) $(BTRCDOC_NATIVE_PLAN) --plan $@.plan.json --generated-c $@.c --output $@
 
-docs: build $(BTRCDOC) ## Check the documented packages and build both wikis -> build/docs/
-	$(NIX) $(BTRCDOC) check $(BTRCDOC_STDLIB) --compiler bin/btrcpy --native-plan $(BTRCDOC_NATIVE_PLAN) $(BTRCDOC_CHECKED)
-	$(NIX) $(BTRCDOC) catalog --out build/docs/lsp-catalog-docs.toml $(BTRCDOC_STDLIB) src/stdlib
-	cmp build/docs/lsp-catalog-docs.toml $(BTRCDOC_CATALOG)
+docs: build $(BTRCDOC) ## Check every stdlib package and build both wikis -> build/docs/
+	$(NIX) $(BTRCDOC) check $(BTRCDOC_STDLIB) --compiler bin/btrcpy --native-plan $(BTRCDOC_NATIVE_PLAN) --catalog $(BTRCDOC_CATALOG) src/stdlib
 	rm -rf build/docs/user build/docs/compiler
 	$(NIX) $(BTRCDOC) build --out build/docs/user $(BTRCDOC_STDLIB) src/stdlib
 	$(NIX) $(BTRCDOC) build --out build/docs/compiler --kind compiler $(BTRCDOC_COMPILER_ROOTS)
