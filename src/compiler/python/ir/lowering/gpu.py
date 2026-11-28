@@ -1278,8 +1278,10 @@ class GpuLowerer:
                         stored = IRCall("btrc_gpu_specialization_f32", [value])
                     elif scalar in ("f16", "bf16"):
                         stored = IRFieldAccess(value, "bits")
-                    elif scalar == "i32":
-                        stored = IRCast(CType("uint32_t"), value)
+                    elif scalar != "u64":
+                        stored = IRCast(CType(self._catalog.c_type(parameter.type)), value)
+                        if scalar == "i32":
+                            stored = IRCast(CType("uint32_t"), stored)
                     constants[stage][parameter.specialization_index] = IRCast(CType("uint64_t"), stored)
                     self._session.consult_source(entry.source_file)
                     continue

@@ -1410,7 +1410,10 @@ class GpuLowerer {
 					string scalar = parameter.type.scalar;
 					if (scalar == "f32") { stored = IRNode.call("btrc_gpu_specialization_f32", [value]); }
 					else if (scalar == "f16" || scalar == "bf16") { stored = IRNode.fieldAccess(value, "bits", false); }
-					else if (scalar == "i32") { stored = IRNode.cast("uint32_t", value); }
+					else if (scalar != "u64") {
+						stored = IRNode.cast(self.catalog.cType(parameter.type), value);
+						if (scalar == "i32") { stored = IRNode.cast("uint32_t", stored); }
+					}
 					constants.get(stage).set(parameter.specializationIndex, IRNode.cast("uint64_t", stored));
 					self.context.consultSource(self.context.sourceFileForLine(plan.entries.get(stage).sourceLine));
 					continue;

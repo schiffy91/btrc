@@ -1,0 +1,9 @@
+import ./Bindings.btrc;
+
+@gpu compute void narrow(ElementIndex e, @specialize unsigned char byteValue, @specialize uint word) {}
+
+int main() {
+	var batch = GPUCommandBatch();
+	batch.dispatch(narrow, 1, 258, -1);
+	return 0;
+}

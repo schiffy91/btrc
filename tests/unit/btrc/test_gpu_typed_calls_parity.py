@@ -64,3 +64,19 @@ def test_specialization_payload_parity(semantic_btrcc: Path, tmp_path: Path) -> 
         assert re.findall(r"0x[0-9a-fA-F]+|[0-9]+", source[1]) == re.findall(r"0x[0-9a-fA-F]+|[0-9]+", actual[1]), (
             suffix
         )
+
+
+def test_specialization_declared_width_parity(semantic_btrcc: Path) -> None:
+    from src.compiler.python import Compiler, CompilerOptions
+
+    path = SOURCES / "SpecializationWidths.btrc"
+    reference = Compiler().compile(path.read_text(), str(path), CompilerOptions(use_cache=False, gpu_target="msl"))
+    assert reference.successful, reference.diagnostics
+    result = subprocess.run(
+        [str(semantic_btrcc), "--no-cache", "--gpu-target", "msl", str(path)],
+        capture_output=True,
+        text=True,
+        timeout=TRANSPILE_TIMEOUT,
+    )
+    assert result.returncode == 0, result.stderr
+    assert binding_lines(result.stdout) == binding_lines(reference.c_source)

@@ -52,7 +52,7 @@ def test_shader_pack_layout(name: str) -> None:
         assert ".specializationCount = {1u, 2u}" in calls[1]
         captured = re.findall(r"btrc_gpu_specialization_f32\((\w+)\)", calls[1])
         assert len(captured) == 2 and captured[0] == captured[1]
-        assert "((uint64_t)true), ((uint64_t)btrc_gpu_specialization_f32(" + captured[0] + "))" in calls[1]
+        assert "((uint64_t)((bool)true)), ((uint64_t)btrc_gpu_specialization_f32(" + captured[0] + "))" in calls[1]
     else:
         for call in calls:
             assert ".shaders = {(&placeCorner__gpu), (&colorPixel__gpu)}" in call
@@ -95,3 +95,12 @@ def run_c(c_source: str, c_compiler: list[str], tmp_path: Path) -> str:
 @pytest.mark.parametrize("name", OUTPUT)
 def test_argument_packs_run_as_strict_c11(c_compiler: str, name: str, tmp_path: Path) -> None:
     assert run_c(reference_c(name), [c_compiler], tmp_path) == OUTPUT[name]
+
+
+def test_specialization_declared_widths() -> None:
+    path = SOURCES / "SpecializationWidths.btrc"
+    result = Compiler().compile(path.read_text(), str(path), CompilerOptions(use_cache=False, gpu_target="msl"))
+    assert result.successful, result.diagnostics
+    (pack,) = binding_lines(result.c_source)
+    assert "((uint64_t)((unsigned char)258))" in pack
+    assert "((uint64_t)((unsigned int)(-1)))" in pack
