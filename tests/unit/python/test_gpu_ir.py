@@ -47,11 +47,15 @@ def instruction(op, result=0, type=None, args=(), **rest):
     return IRGpuInstruction(op, result, type, list(args), **rest)
 
 
-def validate(body, **kwargs):
+def probe_module(body, **kwargs):
     function = IRGpuFunction(
         "probe", IRGpuType(), locals=[IRGpuSlot("local", I32)], instructions=body, value_count=4, label_count=3
     )
-    GpuModuleVerifier(IRGpuModule(functions=[function], **kwargs)).validate()
+    return IRGpuModule(functions=[function], **kwargs)
+
+
+def validate(body, **kwargs):
+    GpuModuleVerifier(probe_module(body, **kwargs)).validate()
 
 
 CONST = instruction(IRGpuOp.CONST, 1, I32, text="42")
@@ -61,28 +65,28 @@ THEN = instruction(IRGpuOp.CONST, 2, I32, text="1")
 END = instruction(IRGpuOp.END_IF)
 
 
-@pytest.mark.parametrize(
-    ("instructions", "reason"),
-    [
-        ([instruction(IRGpuOp.CONST, 1, text="0")], "untyped result"),
-        ([CONST, CONST], "invalid value definition"),
-        ([instruction(IRGpuOp.ADD, 1, I32, [2, 2])], "value outside its region"),
-        (
-            [CONDITION, IF, THEN, instruction(IRGpuOp.ELSE), instruction(IRGpuOp.NEG, 3, I32, [2]), END],
-            "value outside its region",
-        ),
-        (
-            [instruction(IRGpuOp.REF_LOCAL, 1, I32, index=0), instruction(IRGpuOp.NEG, 2, I32, [1])],
-            "invalid reference use",
-        ),
-        ([END], "mismatched region end"),
-        ([instruction(IRGpuOp.RETURN), CONST], "instruction after terminator"),
-        ([instruction(IRGpuOp.CONTINUE)], "continue outside loop"),
-        ([CONDITION, instruction(IRGpuOp.IF, args=[1], index=1, labels=[1, 1, 2])], "invalid block label"),
-        ([instruction(IRGpuOp.CALL, index=0)], "call does not target an earlier function"),
-        ([instruction(IRGpuOp.CONST, 1, I32, text="042")], "invalid constant"),
-    ],
-)
+INVALID_INSTRUCTIONS = [
+    ([instruction(IRGpuOp.CONST, 1, text="0")], "untyped result"),
+    ([CONST, CONST], "invalid value definition"),
+    ([instruction(IRGpuOp.ADD, 1, I32, [2, 2])], "value outside its region"),
+    (
+        [CONDITION, IF, THEN, instruction(IRGpuOp.ELSE), instruction(IRGpuOp.NEG, 3, I32, [2]), END],
+        "value outside its region",
+    ),
+    (
+        [instruction(IRGpuOp.REF_LOCAL, 1, I32, index=0), instruction(IRGpuOp.NEG, 2, I32, [1])],
+        "invalid reference use",
+    ),
+    ([END], "mismatched region end"),
+    ([instruction(IRGpuOp.RETURN), CONST], "instruction after terminator"),
+    ([instruction(IRGpuOp.CONTINUE)], "continue outside loop"),
+    ([CONDITION, instruction(IRGpuOp.IF, args=[1], index=1, labels=[1, 1, 2])], "invalid block label"),
+    ([instruction(IRGpuOp.CALL, index=0)], "call does not target an earlier function"),
+    ([instruction(IRGpuOp.CONST, 1, I32, text="042")], "invalid constant"),
+]
+
+
+@pytest.mark.parametrize(("instructions", "reason"), INVALID_INSTRUCTIONS)
 def test_invalid_instruction_sequence(instructions, reason):
     with pytest.raises(ValueError, match=reason):
         validate(instructions)

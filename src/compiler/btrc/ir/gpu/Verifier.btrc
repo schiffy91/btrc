@@ -7,6 +7,7 @@ class GpuVerificationRegion {
 	public int opener;
 	public int arm = -1;
 	public bool terminated = false;
+	public bool hasElseLabel = false;
 	public int merge;
 	public int id;
 
@@ -45,12 +46,20 @@ class GpuModuleVerifier {
 			GpuModuleVerifier.require(index >= 0 && index < module.functions.length && !functions.has(index), "invalid entry function list");
 			functions.put(index, true);
 		}
-		functions.put(entry.functionIndex, true);
-		for index in functions.keys() {
+		Map<int, bool> seen = {};
+		for index in entry.functions {
 			for instruction in module.functions.get(index).instructions {
-				if (instruction.op == IRGPU_OP_CALL) { GpuModuleVerifier.require(functions.has(instruction.index), "entry omits a called function"); }
+				if (instruction.op == IRGPU_OP_CALL) {
+					GpuModuleVerifier.require(functions.has(instruction.index), "entry omits a called function");
+					GpuModuleVerifier.require(seen.has(instruction.index), "entry functions are not in call order");
+				}
 			}
+			seen.put(index, true);
 		}
+		for instruction in module.functions.get(entry.functionIndex).instructions {
+			if (instruction.op == IRGPU_OP_CALL) { GpuModuleVerifier.require(seen.has(instruction.index), "entry omits a called function"); }
+		}
+		functions.put(entry.functionIndex, true);
 		int mask = 0;
 		Map<string, bool> records = {};
 		Map<int, bool> structs = {};
@@ -71,12 +80,40 @@ class GpuModuleVerifier {
 			for slot in body.locals { mask = mask | GpuModuleVerifier.typeFeatures(slot.type, records, catalog, false); }
 			for instruction in body.instructions { mask = mask | GpuModuleVerifier.typeFeatures(instruction.type, records, catalog, false); }
 		}
+		Map<int, IRGpuResource> bindings = {};
+		Map<string, bool> samplers = {};
+		for resource in entry.resources {
+			bindings.put(resource.slot, resource);
+			if (resource.kind == IRGPU_RESOURCE_SAMPLER) { samplers.put(f"{resource.slot}", true); }
+			if (resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) { int slot = resource.slot + 1; samplers.put(f"{slot}", true); }
+		}
+		IRGpuStruct? uniforms = null;
+		for record in module.structs { if (record.name == entry.uniformStruct) { uniforms = record; } }
+		for index in functions.keys() {
+			Map<int, IRGpuType> values = {};
+			for instruction in module.functions.get(index).instructions {
+				if (instruction.type != null) { values.put(instruction.result, instruction.type); }
+				int op = instruction.op;
+				int slot = instruction.index;
+				if (op == IRGPU_OP_REF_UNIFORM) {
+					GpuModuleVerifier.require(uniforms != null && slot >= 0 && slot < uniforms.fields.length && GpuModuleVerifier.same(instruction.type, uniforms.fields.get(slot).type), "invalid uniform reference");
+				} else if (op == IRGPU_OP_REF_SHARED) {
+					GpuModuleVerifier.require(slot >= 0 && slot < entry.shared.length && GpuModuleVerifier.same(instruction.type, entry.shared.get(slot).element), "invalid shared reference");
+				} else if (op == IRGPU_OP_REF_BUFFER) {
+					GpuModuleVerifier.require(bindings.has(slot) && bindings.get(slot).kind == IRGPU_RESOURCE_BUFFER && GpuModuleVerifier.same(instruction.type, bindings.get(slot).element), "invalid buffer reference");
+				} else if (op >= IRGPU_OP_TEXTURE_SIZE && op <= IRGPU_OP_TEXTURE_SAMPLE_LEVEL) {
+					GpuModuleVerifier.require(bindings.has(slot), "invalid texture slot");
+					GpuModuleVerifier.texture(entry, bindings.get(slot), samplers, instruction, values);
+				} else if (op == IRGPU_OP_BARRIER) { GpuModuleVerifier.require(entry.stage == IRGPU_STAGE_COMPUTE, "barrier outside compute stage"); }
+				else if (op == IRGPU_OP_DISCARD) { GpuModuleVerifier.require(entry.stage == IRGPU_STAGE_PIXEL, "discard outside pixel stage"); }
+			}
+		}
 		Map<int, bool> slots = {};
 		for resource in entry.resources {
-			GpuModuleVerifier.require(resource.slot >= 0 && resource.slot < 16 && !slots.has(resource.slot), "invalid binding slot");
+			GpuModuleVerifier.require(resource.slot >= 0 && resource.slot < catalog.limit("binding_slots") && !slots.has(resource.slot), "invalid binding slot");
 			slots.put(resource.slot, true);
 			if (resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) {
-				GpuModuleVerifier.require(resource.slot + 1 < 16 && !slots.has(resource.slot + 1), "invalid binding slot");
+				GpuModuleVerifier.require(resource.slot + 1 < catalog.limit("binding_slots") && !slots.has(resource.slot + 1), "invalid binding slot");
 				slots.put(resource.slot + 1, true);
 			}
 			if (resource.kind == IRGPU_RESOURCE_STORAGE_TEXTURE && resource.format == 0) { mask = mask | catalog.featureBit("FORMATLESS_STORAGE"); }
@@ -85,6 +122,37 @@ class GpuModuleVerifier {
 		for shared in entry.shared { mask = mask | GpuModuleVerifier.typeFeatures(shared.element, records, catalog, true); }
 		GpuModuleVerifier.require((entry.requiredFeatures & mask) == mask, "entry omits a required feature");
 		GpuModuleVerifier.require(uniformFound, "entry omits its uniform block");
+	}
+
+	class IRGpuType vectorType(int scalar, int width) {
+		var value = IRGpuType(IRGPU_TYPE_VECTOR, scalar);
+		value.rows = width;
+		return value;
+	}
+
+	class void texture(IRGpuEntry entry, IRGpuResource resource, Map<string, bool> samplers, IRGpuInstruction i, Map<int, IRGpuType> values) {
+		GpuModuleVerifier.require(resource.kind == IRGPU_RESOURCE_TEXTURE || resource.kind == IRGPU_RESOURCE_STORAGE_TEXTURE || resource.kind == IRGPU_RESOURCE_SAMPLED_TEXTURE, "invalid texture slot");
+		int axes = resource.dimension == 1 ? 2 : 3;
+		var i32 = IRGpuType(IRGPU_TYPE_SCALAR, IRGPU_SCALAR_INT);
+		var color = GpuModuleVerifier.vectorType(resource.sampleType == IRGPU_SCALAR_NONE ? IRGPU_SCALAR_FLOAT : resource.sampleType, 4);
+		Vector<IRGpuType> expected = [];
+		if (i.op == IRGPU_OP_TEXTURE_SIZE) {
+			GpuModuleVerifier.require(GpuModuleVerifier.same(i.type, GpuModuleVerifier.vectorType(IRGPU_SCALAR_INT, axes)), "invalid texture extent");
+		} else if (i.op == IRGPU_OP_TEXTURE_LOAD || i.op == IRGPU_OP_TEXTURE_STORE) {
+			for (int n = 0; n < axes; n++) { expected.push(i32); }
+			if (i.op == IRGPU_OP_TEXTURE_STORE) {
+				GpuModuleVerifier.require(resource.kind == IRGPU_RESOURCE_STORAGE_TEXTURE, "invalid texture store");
+				expected.push(color);
+			} else { GpuModuleVerifier.require(resource.kind != IRGPU_RESOURCE_STORAGE_TEXTURE && GpuModuleVerifier.same(i.type, color), "invalid texture load"); }
+		} else {
+			expected.push(GpuModuleVerifier.vectorType(IRGPU_SCALAR_FLOAT, resource.dimension == 3 ? 3 : 2));
+			if (resource.dimension == 2) { expected.push(i32); }
+			if (i.op == IRGPU_OP_TEXTURE_SAMPLE_LEVEL) { expected.push(IRGpuType(IRGPU_TYPE_SCALAR, IRGPU_SCALAR_FLOAT)); }
+			GpuModuleVerifier.require(samplers.has(i.text) && GpuModuleVerifier.same(i.type, GpuModuleVerifier.vectorType(IRGPU_SCALAR_FLOAT, 4)), "invalid sampled texture");
+			GpuModuleVerifier.require(i.op == IRGPU_OP_TEXTURE_SAMPLE_LEVEL || entry.stage == IRGPU_STAGE_PIXEL, "texture sample outside pixel stage");
+		}
+		GpuModuleVerifier.require(expected.length == i.operands.length, "invalid texture operands");
+		for (int n = 0; n < expected.length; n++) { GpuModuleVerifier.require(GpuModuleVerifier.same(values.get(i.operands.get(n)), expected.get(n)), "invalid texture operands"); }
 	}
 
 	class int typeFeatures(IRGpuType? value, Map<string, bool> records, GpuCatalog catalog, bool stored) {
@@ -142,6 +210,7 @@ class GpuModuleVerifier {
 				if (closing) {
 					int opener = op == IRGPU_OP_END_IF ? IRGPU_OP_IF : op == IRGPU_OP_END_LOOP ? IRGPU_OP_LOOP : IRGPU_OP_SWITCH;
 					GpuModuleVerifier.require(frame.opener == opener, "mismatched region end");
+					if (opener == IRGPU_OP_IF) { GpuModuleVerifier.require((frame.arm == IRGPU_OP_ELSE) == frame.hasElseLabel, "if labels disagree with else arm"); }
 					if (opener == IRGPU_OP_SWITCH) { GpuModuleVerifier.require(frame.arm == IRGPU_OP_DEFAULT, "switch has no final default"); }
 					frames.pop();
 					frames.get(depth - 1).terminated = frame.merge == 0;
@@ -154,6 +223,7 @@ class GpuModuleVerifier {
 				}
 				continue;
 			}
+			GpuModuleVerifier.require(frame.opener != IRGPU_OP_SWITCH || frame.arm != -1, "instruction before switch arm");
 			GpuModuleVerifier.require(!frame.terminated, "instruction after terminator");
 			Vector<IRGpuType> operands = [];
 			for (int j = 0; j < instruction.operands.length; j++) {
@@ -169,7 +239,9 @@ class GpuModuleVerifier {
 			GpuModuleVerifier.checkTypes(module, index, body, instruction, operands);
 			if (op == IRGPU_OP_IF || op == IRGPU_OP_LOOP || op == IRGPU_OP_SWITCH) {
 				GpuModuleVerifier.require(instruction.index == 0 || instruction.index == 1, "invalid merge reachability");
-				frames.push(GpuVerificationRegion(op, instruction.index, sequence));
+				var next = GpuVerificationRegion(op, instruction.index, sequence);
+				if (op == IRGPU_OP_IF) { next.hasElseLabel = instruction.labels.get(1) != instruction.labels.get(2); }
+				frames.push(next);
 			} else if (op == IRGPU_OP_BREAK || op == IRGPU_OP_CONTINUE || op == IRGPU_OP_SWITCH_BREAK || op == IRGPU_OP_RETURN || op == IRGPU_OP_DISCARD) {
 				if (op != IRGPU_OP_RETURN && op != IRGPU_OP_DISCARD) {
 					int wanted = op == IRGPU_OP_SWITCH_BREAK ? IRGPU_OP_SWITCH : IRGPU_OP_LOOP;
@@ -241,8 +313,9 @@ class GpuModuleVerifier {
 
 	class void checkTypes(IRGpuModule module, int index, IRGpuFunction body, IRGpuInstruction i, Vector<IRGpuType> operands) {
 		int op = i.op;
+		IRGpuType? target = i.type;
 		bool hasValue = i.result != 0;
-		GpuModuleVerifier.require((i.type != null) == hasValue, "untyped result");
+		GpuModuleVerifier.require((target != null) == hasValue, "untyped result");
 		if (op >= IRGPU_OP_IF || op == IRGPU_OP_STORE || op == IRGPU_OP_ATOMIC_STORE || op == IRGPU_OP_TEXTURE_STORE || op == IRGPU_OP_BARRIER) {
 			GpuModuleVerifier.require(!hasValue, "statement defines a value");
 		} else if (op != IRGPU_OP_CALL && op != IRGPU_OP_BUILTIN) {
@@ -253,21 +326,21 @@ class GpuModuleVerifier {
 		} else if (op == IRGPU_OP_CONST) {
 			GpuModuleVerifier.require(operands.length == 0 && GpuModuleVerifier.canonicalLiteral(i), "invalid constant");
 		} else if (op >= IRGPU_OP_ADD && op <= IRGPU_OP_LOGICAL_OR) {
-			GpuModuleVerifier.require(operands.length == 2 && GpuModuleVerifier.same(operands.get(0), i.type) && GpuModuleVerifier.same(operands.get(1), i.type), "invalid binary operands");
+			GpuModuleVerifier.require(operands.length == 2 && GpuModuleVerifier.same(operands.get(0), target) && GpuModuleVerifier.same(operands.get(1), target), "invalid binary operands");
 		} else if (op >= IRGPU_OP_EQ && op <= IRGPU_OP_GE) {
-			GpuModuleVerifier.require(operands.length == 2 && GpuModuleVerifier.same(operands.get(0), operands.get(1)) && i.type != null && i.type.kind == IRGPU_TYPE_SCALAR && i.type.scalar == IRGPU_SCALAR_BOOL, "invalid comparison");
+			GpuModuleVerifier.require(operands.length == 2 && GpuModuleVerifier.same(operands.get(0), operands.get(1)) && target != null && target.kind == IRGPU_TYPE_SCALAR && target.scalar == IRGPU_SCALAR_BOOL, "invalid comparison");
 		} else if (op == IRGPU_OP_NEG || op == IRGPU_OP_NOT || op == IRGPU_OP_BIT_NOT) {
-			GpuModuleVerifier.require(operands.length == 1 && GpuModuleVerifier.same(operands.get(0), i.type), "invalid unary operand");
+			GpuModuleVerifier.require(operands.length == 1 && GpuModuleVerifier.same(operands.get(0), target), "invalid unary operand");
 		} else if (op == IRGPU_OP_SPLAT) {
-			GpuModuleVerifier.require(i.type != null && i.type.kind == IRGPU_TYPE_VECTOR && operands.length == 1 && operands.get(0).kind == IRGPU_TYPE_SCALAR && operands.get(0).scalar == i.type.scalar, "invalid splat");
+			GpuModuleVerifier.require(target != null && target.kind == IRGPU_TYPE_VECTOR && operands.length == 1 && operands.get(0).kind == IRGPU_TYPE_SCALAR && operands.get(0).scalar == target.scalar, "invalid splat");
 		} else if (op == IRGPU_OP_INPUT) {
 			bool scalar = i.text == "vertex_index" || i.text == "instance_index";
 			GpuModuleVerifier.require(scalar || i.text == "global_id" || i.text == "local_id" || i.text == "group_id", "invalid stage input");
-			GpuModuleVerifier.require(operands.length == 0 && i.type != null && i.type.scalar == IRGPU_SCALAR_UINT && (scalar ? i.type.kind == IRGPU_TYPE_SCALAR : i.type.kind == IRGPU_TYPE_VECTOR && i.type.rows == 3), "invalid stage input");
+			GpuModuleVerifier.require(operands.length == 0 && target != null && target.scalar == IRGPU_SCALAR_UINT && ((scalar && target.kind == IRGPU_TYPE_SCALAR) || (!scalar && target.kind == IRGPU_TYPE_VECTOR && target.rows == 3)), "invalid stage input");
 		} else if (op == IRGPU_OP_CONSTRUCT) {
-			if (i.type == null) { throw "invalid GPU IR: untyped constructor"; }
-			GpuModuleVerifier.require(operands.length == GpuModuleVerifier.aggregateCount(module, i.type), "invalid constructor");
-			for (int n = 0; n < operands.length; n++) { GpuModuleVerifier.require(GpuModuleVerifier.same(operands.get(n), GpuModuleVerifier.aggregateElement(module, i.type, n)), "invalid constructor"); }
+			if (target == null) { throw "invalid GPU IR: untyped constructor"; }
+			GpuModuleVerifier.require(operands.length == GpuModuleVerifier.aggregateCount(module, target), "invalid constructor");
+			for (int n = 0; n < operands.length; n++) { GpuModuleVerifier.require(GpuModuleVerifier.same(operands.get(n), GpuModuleVerifier.aggregateElement(module, target, n)), "invalid constructor"); }
 		} else if (op == IRGPU_OP_EXTRACT || op == IRGPU_OP_REF_FIELD || op == IRGPU_OP_REF_COMPONENT || op == IRGPU_OP_REF_INDEX) {
 			bool dynamic = op == IRGPU_OP_REF_INDEX;
 			GpuModuleVerifier.require(operands.length == (dynamic ? 2 : 1), "invalid extraction");
@@ -277,30 +350,35 @@ class GpuModuleVerifier {
 			int count = GpuModuleVerifier.aggregateCount(module, base);
 			if (dynamic) { GpuModuleVerifier.require(base.kind != IRGPU_TYPE_STRUCT && GpuModuleVerifier.indexType(operands.get(1)), "invalid index reference"); }
 			else { GpuModuleVerifier.require(i.index >= 0 && i.index < count, "invalid aggregate index"); }
-			GpuModuleVerifier.require(GpuModuleVerifier.same(i.type, GpuModuleVerifier.aggregateElement(module, base, dynamic ? 0 : i.index)), "invalid element type");
+			GpuModuleVerifier.require(GpuModuleVerifier.same(target, GpuModuleVerifier.aggregateElement(module, base, dynamic ? 0 : i.index)), "invalid element type");
 		} else if (op == IRGPU_OP_REF_SHARED || op == IRGPU_OP_REF_BUFFER) {
 			GpuModuleVerifier.require(operands.length == 1 && GpuModuleVerifier.indexType(operands.get(0)), "invalid resource index");
 		} else if (op == IRGPU_OP_BUILTIN) {
 			Vector<GpuType> types = [];
 			for operand in operands { types.push(GpuModuleVerifier.catalogType(operand)); }
 			var resolved = GpuCatalog.shared().resolve(i.text, types);
-			if (resolved == null || resolved.row.op != "builtin" || !resolved.returns.equals(GpuModuleVerifier.catalogType(i.type))) { throw "invalid GPU IR: invalid builtin signature"; }
+			if (resolved == null || resolved.row.op != "builtin" || !resolved.returns.equals(GpuModuleVerifier.catalogType(target))) { throw "invalid GPU IR: invalid builtin signature"; }
 			for (int n = 0; n < types.length; n++) { GpuModuleVerifier.require(types.get(n).equals(resolved.params.get(n)), "invalid builtin signature"); }
 		} else if (op == IRGPU_OP_ATOMIC_LOAD || op == IRGPU_OP_ATOMIC_STORE || op == IRGPU_OP_ATOMIC_UPDATE) {
 			GpuModuleVerifier.require(operands.length == (op == IRGPU_OP_ATOMIC_LOAD ? 1 : 2) && operands.get(0).kind == IRGPU_TYPE_ATOMIC, "invalid atomic reference");
 			var scalar = IRGpuType(IRGPU_TYPE_SCALAR, operands.get(0).scalar);
-			GpuModuleVerifier.require((op == IRGPU_OP_ATOMIC_STORE || GpuModuleVerifier.same(scalar, i.type)) && (operands.length == 1 || GpuModuleVerifier.same(scalar, operands.get(1))), "invalid atomic operand");
+			GpuModuleVerifier.require((op == IRGPU_OP_ATOMIC_STORE || GpuModuleVerifier.same(scalar, target)) && (operands.length == 1 || GpuModuleVerifier.same(scalar, operands.get(1))), "invalid atomic operand");
 			if (op == IRGPU_OP_ATOMIC_UPDATE) { GpuModuleVerifier.require(i.text == "add" || i.text == "sub" || i.text == "and" || i.text == "or" || i.text == "xor" || i.text == "min" || i.text == "max" || i.text == "exchange", "invalid atomic operation"); }
+		} else if (op == IRGPU_OP_MAT_MUL) {
+			GpuModuleVerifier.require(operands.length == 2, "invalid matrix product");
+			var left = operands.get(0);
+			var right = operands.get(1);
+			GpuModuleVerifier.require(left.scalar == IRGPU_SCALAR_FLOAT && right.scalar == IRGPU_SCALAR_FLOAT && left.rows == right.rows && (left.kind == IRGPU_TYPE_MATRIX || left.kind == IRGPU_TYPE_VECTOR) && (right.kind == IRGPU_TYPE_MATRIX || right.kind == IRGPU_TYPE_VECTOR) && (left.kind == IRGPU_TYPE_MATRIX || right.kind == IRGPU_TYPE_MATRIX) && GpuModuleVerifier.same(target, left.kind == IRGPU_TYPE_MATRIX ? right : left), "invalid matrix product");
 		} else if (op == IRGPU_OP_CONVERT || op == IRGPU_OP_BITCAST) {
-			if (i.type == null) { throw "invalid GPU IR: untyped conversion"; }
-			GpuModuleVerifier.require(operands.length == 1 && operands.get(0).kind == i.type.kind && (i.type.kind == IRGPU_TYPE_SCALAR || i.type.kind == IRGPU_TYPE_VECTOR) && operands.get(0).rows == i.type.rows, "invalid conversion");
-			if (op == IRGPU_OP_BITCAST) { var catalog = GpuCatalog.shared(); GpuModuleVerifier.require(catalog.scalarRow(IRGpuModuleRenderer.scalarText(i.type.scalar)).size == catalog.scalarRow(IRGpuModuleRenderer.scalarText(operands.get(0).scalar)).size, "invalid bitcast size"); }
+			if (target == null) { throw "invalid GPU IR: untyped conversion"; }
+			GpuModuleVerifier.require(operands.length == 1 && operands.get(0).kind == target.kind && (target.kind == IRGPU_TYPE_SCALAR || target.kind == IRGPU_TYPE_VECTOR) && operands.get(0).rows == target.rows, "invalid conversion");
+			if (op == IRGPU_OP_BITCAST) { var catalog = GpuCatalog.shared(); GpuModuleVerifier.require(catalog.scalarRow(IRGpuModuleRenderer.scalarText(target.scalar)).size == catalog.scalarRow(IRGpuModuleRenderer.scalarText(operands.get(0).scalar)).size, "invalid bitcast size"); }
 		} else if (op == IRGPU_OP_LOOP || op == IRGPU_OP_BREAK || op == IRGPU_OP_CONTINUE || op == IRGPU_OP_SWITCH_BREAK || op == IRGPU_OP_BARRIER || op == IRGPU_OP_DISCARD || op == IRGPU_OP_REF_UNIFORM || op == IRGPU_OP_TEXTURE_SIZE) {
 			GpuModuleVerifier.require(operands.length == 0, "unexpected operands");
 		} else if (op == IRGPU_OP_SWITCH) {
 			GpuModuleVerifier.require(operands.length == 1 && operands.get(0).kind == IRGPU_TYPE_SCALAR && (operands.get(0).scalar == IRGPU_SCALAR_INT || operands.get(0).scalar == IRGPU_SCALAR_UINT), "invalid switch selector");
 		} else if (op == IRGPU_OP_SWIZZLE) {
-			GpuModuleVerifier.require(operands.length == 1 && operands.get(0).kind == IRGPU_TYPE_VECTOR && i.text.length >= 2 && i.text.length <= 4 && i.type != null && i.type.kind == IRGPU_TYPE_VECTOR && i.type.scalar == operands.get(0).scalar && i.type.rows == i.text.length, "invalid swizzle");
+			GpuModuleVerifier.require(operands.length == 1 && operands.get(0).kind == IRGPU_TYPE_VECTOR && i.text.length >= 2 && i.text.length <= 4 && target != null && target.kind == IRGPU_TYPE_VECTOR && target.scalar == operands.get(0).scalar && target.rows == i.text.length, "invalid swizzle");
 			string alphabet = "xyzw".substring(0, operands.get(0).rows);
 			for (int n = 0; n < i.text.length; n++) { GpuModuleVerifier.require(alphabet.contains(i.text.substring(n, 1)), "invalid swizzle"); }
 		} else if (op == IRGPU_OP_CALL) {
@@ -308,18 +386,20 @@ class GpuModuleVerifier {
 			var callee = module.functions.get(i.index);
 			GpuModuleVerifier.require(operands.length == callee.params.length, "invalid call signature");
 			for (int n = 0; n < operands.length; n++) { GpuModuleVerifier.require(GpuModuleVerifier.same(operands.get(n), callee.params.get(n).type), "invalid call signature"); }
-			GpuModuleVerifier.require(callee.returnType.kind == IRGPU_TYPE_VOID ? !hasValue : GpuModuleVerifier.same(i.type, callee.returnType), "invalid call signature");
+			if (callee.returnType.kind == IRGPU_TYPE_VOID) { GpuModuleVerifier.require(!hasValue, "invalid call signature"); }
+			else { GpuModuleVerifier.require(GpuModuleVerifier.same(target, callee.returnType), "invalid call signature"); }
 		} else if (op == IRGPU_OP_RETURN) {
-			GpuModuleVerifier.require(body.returnType.kind == IRGPU_TYPE_VOID ? operands.length == 0 : operands.length == 1 && GpuModuleVerifier.same(body.returnType, operands.get(0)), "invalid return type");
+			if (body.returnType.kind == IRGPU_TYPE_VOID) { GpuModuleVerifier.require(operands.length == 0, "invalid return type"); }
+			else { GpuModuleVerifier.require(operands.length == 1 && GpuModuleVerifier.same(body.returnType, operands.get(0)), "invalid return type"); }
 		} else if (op == IRGPU_OP_PARAM || op == IRGPU_OP_REF_LOCAL) {
 			Vector<IRGpuSlot> slots = op == IRGPU_OP_PARAM ? body.params : body.locals;
-			GpuModuleVerifier.require(operands.length == 0 && i.index >= 0 && i.index < slots.length && GpuModuleVerifier.same(i.type, slots.get(i.index).type), "invalid local or parameter");
+			GpuModuleVerifier.require(operands.length == 0 && i.index >= 0 && i.index < slots.length && GpuModuleVerifier.same(target, slots.get(i.index).type), "invalid local or parameter");
 		} else if (op == IRGPU_OP_LOAD) {
-			GpuModuleVerifier.require(operands.length == 1 && GpuModuleVerifier.same(operands.get(0), i.type), "invalid load");
+			GpuModuleVerifier.require(operands.length == 1 && GpuModuleVerifier.same(operands.get(0), target), "invalid load");
 		} else if (op == IRGPU_OP_STORE) {
 			GpuModuleVerifier.require(operands.length == 2 && GpuModuleVerifier.same(operands.get(0), operands.get(1)), "invalid store");
 		} else if (op == IRGPU_OP_SELECT) {
-			GpuModuleVerifier.require(operands.length == 3 && operands.get(0).scalar == IRGPU_SCALAR_BOOL && GpuModuleVerifier.same(operands.get(1), i.type) && GpuModuleVerifier.same(operands.get(2), i.type), "invalid select");
+			GpuModuleVerifier.require(operands.length == 3 && operands.get(0).scalar == IRGPU_SCALAR_BOOL && GpuModuleVerifier.same(operands.get(1), target) && GpuModuleVerifier.same(operands.get(2), target), "invalid select");
 		}
 	}
 }

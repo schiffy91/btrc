@@ -3,6 +3,7 @@ import Library.System.FileSystem.IO;
 
 import ../../../../src/compiler/btrc/ir/Model.btrc;
 import ../../../../src/compiler/btrc/ir/gpu/Shaders.btrc;
+import ../../../../src/compiler/btrc/ir/gpu/Verifier.btrc;
 import ../../../../src/compiler/btrc/ir/gpu/Wgsl.btrc;
 
 /* Rebuilds the IRGpuModule values of tests/unit/python/test_wgsl_emitter.py
@@ -122,7 +123,7 @@ class WgslEmitterDriver {
 		}
 	}
 
-	class void run(string text) {
+	class void run(string text, bool verify) {
 		string name = "";
 		IRGpuModule module = IRGpuModule();
 		for line in Strings.split(text, "\n") {
@@ -181,17 +182,24 @@ class WgslEmitterDriver {
 				int stride = reader.number();
 				module.entries.last().vertexBuffers.push(IRGpuVertexBuffer(structName, stride, reader.flag()));
 			} else if (record == "end") {
-				WgslEmitterDriver.emit(name, module);
+				if (verify) {
+					try {
+						GpuModuleVerifier.validate(module);
+						print(f"{name} valid");
+					} catch (string error) {
+						print(f"{name} {error}");
+					}
+				} else { WgslEmitterDriver.emit(name, module); }
 			}
 		}
 	}
 }
 
 int main(Vector<string> args) {
-	if (args.length != 1) {
-		fprintf(stderr, "usage: WgslEmitterDriver MODULES\n");
+	if (args.length != 1 && (args.length != 2 || args.get(1) != "--verify")) {
+		fprintf(stderr, "usage: WgslEmitterDriver MODULES [--verify]\n");
 		return 2;
 	}
-	WgslEmitterDriver.run(Path.readAll(args.get(0)));
+	WgslEmitterDriver.run(Path.readAll(args.get(0)), args.length == 2);
 	return 0;
 }

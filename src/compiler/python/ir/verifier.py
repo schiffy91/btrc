@@ -44,6 +44,7 @@ from .nodes import (
     IRGpuOp,
     IRGpuResourceKind,
     IRGpuScalar,
+    IRGpuStage,
     IRGpuType,
     IRGpuTypeKind,
     IRHelperDecl,
@@ -202,12 +203,17 @@ class GpuModuleVerifier:
             len(functions) == len(entry.functions) and all(0 <= i < len(self.module.functions) for i in functions),
             "invalid entry function list",
         )
-        functions.add(entry.function_index)
-        for index in functions:
-            self._require(
-                all(i.index in functions for i in self.module.functions[index].instructions if i.op is IRGpuOp.CALL),
-                "entry omits a called function",
-            )
+        order = list(entry.functions)
+        if entry.function_index not in functions:
+            order.append(entry.function_index)
+            functions.add(entry.function_index)
+        seen: set[int] = set()
+        for index in order:
+            for instruction in self.module.functions[index].instructions:
+                if instruction.op is IRGpuOp.CALL:
+                    self._require(instruction.index in functions, "entry omits a called function")
+                    self._require(instruction.index in seen, "entry functions are not in call order")
+            seen.add(index)
         self._require(
             len(set(entry.structs)) == len(entry.structs)
             and all(0 <= i < len(self.module.structs) for i in entry.structs),
@@ -228,6 +234,95 @@ class GpuModuleVerifier:
                 mask |= self._type_features(slot.type, structs)
             for instruction in function.instructions:
                 mask |= self._type_features(instruction.type, structs)
+        resources = {resource.slot: resource for resource in entry.resources}
+        samplers = {str(r.slot + 1) for r in entry.resources if r.kind is IRGpuResourceKind.SAMPLED_TEXTURE}
+        samplers.update(str(r.slot) for r in entry.resources if r.kind is IRGpuResourceKind.SAMPLER)
+        uniform = next((record for record in self.module.structs if record.name == entry.uniform_struct), None)
+        for number in functions:
+            values = {i.result: i.type for i in self.module.functions[number].instructions if i.result}
+            for i in self.module.functions[number].instructions:
+                op = i.op
+                if op is IRGpuOp.REF_UNIFORM:
+                    self._require(
+                        uniform is not None
+                        and 0 <= i.index < len(uniform.fields)
+                        and i.type == uniform.fields[i.index].type,
+                        "invalid uniform reference",
+                    )
+                elif op is IRGpuOp.REF_SHARED:
+                    self._require(
+                        0 <= i.index < len(entry.shared) and i.type == entry.shared[i.index].element,
+                        "invalid shared reference",
+                    )
+                elif op is IRGpuOp.REF_BUFFER:
+                    resource = resources.get(i.index)
+                    self._require(
+                        resource is not None
+                        and resource.kind is IRGpuResourceKind.BUFFER
+                        and i.type == resource.element,
+                        "invalid buffer reference",
+                    )
+                elif op in (
+                    IRGpuOp.TEXTURE_SIZE,
+                    IRGpuOp.TEXTURE_LOAD,
+                    IRGpuOp.TEXTURE_STORE,
+                    IRGpuOp.TEXTURE_SAMPLE,
+                    IRGpuOp.TEXTURE_SAMPLE_LEVEL,
+                ):
+                    resource = resources.get(i.index)
+                    self._require(
+                        resource is not None
+                        and resource.kind
+                        in (
+                            IRGpuResourceKind.TEXTURE,
+                            IRGpuResourceKind.STORAGE_TEXTURE,
+                            IRGpuResourceKind.SAMPLED_TEXTURE,
+                        ),
+                        "invalid texture slot",
+                    )
+                    axes = 2 if resource.dimension == 1 else 3
+                    i32 = IRGpuType(IRGpuTypeKind.SCALAR, IRGpuScalar.INT)
+                    color = IRGpuType(IRGpuTypeKind.VECTOR, resource.sample_type or IRGpuScalar.FLOAT, rows=4)
+                    operands = [values[n] for n in i.operands]
+                    if op is IRGpuOp.TEXTURE_SIZE:
+                        self._require(
+                            i.type == IRGpuType(IRGpuTypeKind.VECTOR, IRGpuScalar.INT, rows=axes),
+                            "invalid texture extent",
+                        )
+                    elif op is IRGpuOp.TEXTURE_STORE:
+                        self._require(
+                            resource.kind is IRGpuResourceKind.STORAGE_TEXTURE and operands == [i32] * axes + [color],
+                            "invalid texture store",
+                        )
+                    elif op is IRGpuOp.TEXTURE_LOAD:
+                        self._require(
+                            resource.kind is not IRGpuResourceKind.STORAGE_TEXTURE
+                            and i.type == color
+                            and operands == [i32] * axes,
+                            "invalid texture load",
+                        )
+                    else:
+                        expected = [
+                            IRGpuType(IRGpuTypeKind.VECTOR, IRGpuScalar.FLOAT, rows=3 if resource.dimension == 3 else 2)
+                        ]
+                        if resource.dimension == 2:
+                            expected.append(i32)
+                        if op is IRGpuOp.TEXTURE_SAMPLE_LEVEL:
+                            expected.append(IRGpuType(IRGpuTypeKind.SCALAR, IRGpuScalar.FLOAT))
+                        self._require(
+                            i.text in samplers
+                            and i.type == IRGpuType(IRGpuTypeKind.VECTOR, IRGpuScalar.FLOAT, rows=4)
+                            and expected == operands,
+                            "invalid sampled texture",
+                        )
+                        self._require(
+                            op is IRGpuOp.TEXTURE_SAMPLE_LEVEL or entry.stage is IRGpuStage.PIXEL,
+                            "texture sample outside pixel stage",
+                        )
+                elif op is IRGpuOp.BARRIER:
+                    self._require(entry.stage is IRGpuStage.COMPUTE, "barrier outside compute stage")
+                elif op is IRGpuOp.DISCARD:
+                    self._require(entry.stage is IRGpuStage.PIXEL, "discard outside pixel stage")
         slots = []
         for resource in entry.resources:
             slots.append(resource.slot)
@@ -239,7 +334,10 @@ class GpuModuleVerifier:
         for shared in entry.shared:
             mask |= self._type_features(shared.element, structs, stored=True)
         self._require(entry.required_features & mask == mask, "entry omits a required feature")
-        self._require(len(set(slots)) == len(slots) and all(0 <= slot < 16 for slot in slots), "invalid binding slot")
+        self._require(
+            len(set(slots)) == len(slots) and all(0 <= slot < self.catalog.limit("binding_slots") for slot in slots),
+            "invalid binding slot",
+        )
         self._require(
             not entry.uniform_struct or any(self.module.structs[i].name == entry.uniform_struct for i in entry.structs),
             "entry omits its uniform block",
@@ -279,6 +377,11 @@ class GpuModuleVerifier:
             frame = frames[-1]
             if op in self._OPEN.values():
                 self._require(frame.opener is not None and self._OPEN[frame.opener.op] is op, "mismatched region end")
+                if frame.opener.op is IRGpuOp.IF:
+                    self._require(
+                        (frame.arm is IRGpuOp.ELSE) == (frame.opener.labels[1] != frame.opener.labels[2]),
+                        "if labels disagree with else arm",
+                    )
                 if frame.opener.op is IRGpuOp.SWITCH:
                     self._require(frame.arm is IRGpuOp.DEFAULT, "switch has no final default")
                 frames.pop()
@@ -293,6 +396,10 @@ class GpuModuleVerifier:
                 )
                 frames[-1] = _GpuRegion(frame.opener, op)
                 continue
+            self._require(
+                frame.opener is None or frame.opener.op is not IRGpuOp.SWITCH or frame.arm is not None,
+                "instruction before switch arm",
+            )
             self._require(not frame.terminated, "instruction after terminator")
             operands = []
             for position, number in enumerate(instruction.operands):
@@ -461,6 +568,18 @@ class GpuModuleVerifier:
                 self._require(
                     i.text in ("add", "sub", "and", "or", "xor", "min", "max", "exchange"), "invalid atomic operation"
                 )
+        elif op is IRGpuOp.MAT_MUL:
+            self._require(len(operands) == 2, "invalid matrix product")
+            left, right = operands
+            self._require(
+                left.scalar is IRGpuScalar.FLOAT
+                and right.scalar is IRGpuScalar.FLOAT
+                and left.rows == right.rows
+                and {left.kind, right.kind} <= {IRGpuTypeKind.MATRIX, IRGpuTypeKind.VECTOR}
+                and IRGpuTypeKind.MATRIX in (left.kind, right.kind)
+                and i.type == (right if left.kind is IRGpuTypeKind.MATRIX else left),
+                "invalid matrix product",
+            )
         elif op in (IRGpuOp.CONVERT, IRGpuOp.BITCAST):
             self._require(
                 len(operands) == 1
