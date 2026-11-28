@@ -250,9 +250,7 @@ class CNativeLowerer:
                     IRExprStmt(expr=self._lifetime.retain_value(IRVar(name=result), declaration.return_type))
                 )
             if cleanup and contract.resource_result:
-                statements.append(
-                    IRExprStmt(expr=self._lifetime.register_cleanup_slot(result_slot, declaration.return_type))
-                )
+                statements.append(self._boundary.protect_slot(result_slot, declaration.return_type))
             statements.extend(releases)
             if contract.nonnull_return:
                 statements.append(
@@ -289,7 +287,7 @@ class CNativeLowerer:
         statements.extend(
             [
                 slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(slot, result_type)),
+                self._boundary.protect_slot(slot, result_type),
                 IRVarDecl(
                     CType("const char*" if projection.kind == "string" else "const void*"),
                     locals[1],
@@ -369,7 +367,7 @@ class CNativeLowerer:
             statements.extend(
                 [
                     slot,
-                    IRExprStmt(self._lifetime.register_cleanup_slot(slot, owner_type)),
+                    self._boundary.protect_slot(slot, owner_type),
                     IRVarDecl(
                         CType(self._boundary.native_spellings[output.resource]), interface.name, init=IRLiteral("NULL")
                     ),
@@ -397,7 +395,7 @@ class CNativeLowerer:
         statements.extend(
             [
                 slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(slot, owner_type)),
+                self._boundary.protect_slot(slot, owner_type),
                 IRAssign(child, IRCall(f"__btrc_unique_{output.resource}_new", [])),
             ]
         )
@@ -533,7 +531,7 @@ class CNativeLowerer:
         statements.extend(
             [
                 slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(slot, owner_type)),
+                self._boundary.protect_slot(slot, owner_type),
                 IRAssign(child, IRCall(f"__btrc_unique_{output.resource}_new", [])),
                 IRAssign(storage, IRCall("calloc", [IRLiteral("1"), IRSizeof(operand=IRDeref(storage))])),
             ]
@@ -643,9 +641,9 @@ class CNativeLowerer:
         statements.extend(
             [
                 owner_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(owner_slot, owner_type)),
+                self._boundary.protect_slot(owner_slot, owner_type),
                 value_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(value_slot, value_type)),
+                self._boundary.protect_slot(value_slot, value_type),
                 size_slot,
             ]
         )
@@ -742,9 +740,7 @@ class CNativeLowerer:
             owner_name,
             init=IRCall(snapshot.result_name + "_new", []),
         )
-        statements.extend(
-            [owner_slot, IRExprStmt(self._lifetime.register_cleanup_slot(owner_slot, declaration.return_type))]
-        )
+        statements.extend([owner_slot, self._boundary.protect_slot(owner_slot, declaration.return_type)])
         for field, value in zip(snapshot.fields, values, strict=True):
             statements.append(IRAssign(IRFieldAccess(owner, field.name, arrow=True), value))
         if strings:
@@ -933,7 +929,7 @@ class CNativeLowerer:
         statements.extend(
             [
                 owner_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(owner_slot, owner_type)),
+                self._boundary.protect_slot(owner_slot, owner_type),
                 IRVarDecl(CType(output.record.native_spelling), native_name, init=IRInitializerList([IRLiteral("0")])),
             ]
         )
@@ -1484,7 +1480,7 @@ class CNativeLowerer:
             [
                 result,
                 IRExprStmt(self._lifetime.retain_value(value, target_type)),
-                IRExprStmt(self._lifetime.register_cleanup_slot(result, target_type)),
+                self._boundary.protect_slot(result, target_type),
                 *releases,
                 *cleanup,
                 IRReturn(value),
@@ -1582,7 +1578,7 @@ class CNativeLowerer:
         statements.extend(
             [
                 slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(slot, declaration.return_type)),
+                self._boundary.protect_slot(slot, declaration.return_type),
                 IRAssign(value, call),
             ]
         )
@@ -1757,7 +1753,7 @@ class CNativeLowerer:
         body.extend(
             [
                 context_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(context_slot, context_type)),
+                self._boundary.protect_slot(context_slot, context_type),
             ]
         )
         result = context
@@ -1768,7 +1764,7 @@ class CNativeLowerer:
             result_symbol = result_c.text.removesuffix("*").strip()
             result_slot = IRVarDecl(result_c, result_name, init=IRCall(f"{result_symbol}_new", [context]))
             result = IRVar(result_name)
-            body.extend([result_slot, IRExprStmt(self._lifetime.register_cleanup_slot(result_slot, result_type))])
+            body.extend([result_slot, self._boundary.protect_slot(result_slot, result_type)])
         body.extend(
             [
                 IRExprStmt(IRCall(f"{context_symbol}_activate", [context, arguments[-1]])),
@@ -2000,12 +1996,12 @@ class CNativeLowerer:
                 ],
             ),
         )
-        body.extend([token_slot, IRExprStmt(self._lifetime.register_cleanup_slot(token_slot, token_type))])
+        body.extend([token_slot, self._boundary.protect_slot(token_slot, token_type)])
         context = IRVar("context")
         context_slot = IRVarDecl(
             context_c, context.name, init=IRCall(f"{context_symbol}_new", [receiver, IRFunctionRef(f"{prefix}_cancel")])
         )
-        body.extend([context_slot, IRExprStmt(self._lifetime.register_cleanup_slot(context_slot, context_type))])
+        body.extend([context_slot, self._boundary.protect_slot(context_slot, context_type)])
         # The SDK holds one external claim from here until destroy.
         body.extend(
             [

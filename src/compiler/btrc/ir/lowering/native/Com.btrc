@@ -357,7 +357,7 @@ class ComNativeLowerer {
 			IRNode eventCleanup = self.boundary.nativeCleanupScope(eventNames, inner);
 			IRNode receiverSlot = IRNode.variableDeclaration(self.cTypes.lower(receiverType), "receiver", IRNode.call(contextSymbol + "_enter", [context]));
 			inner.push(receiverSlot);
-			inner.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(receiverSlot, self.managedValues.runtimeType(receiverType))));
+			inner.push(self.boundary.protectSlot(receiverSlot, self.managedValues.runtimeType(receiverType)));
 			inner.push(IRNode.variableDeclaration(method.nativeReturn, "result", IRNode.cast(method.nativeReturn, IRNode.literal("0"))));
 			inner.push(IRNode.ifStatement(eventReceiver, IRNode.block([
 				IRNode.assignment(result, IRNode.cast(method.nativeReturn, IRNode.call(sink.handler + "_" + method.name, callArguments))),
@@ -441,9 +441,9 @@ class ComNativeLowerer {
 		IRNode contextValue = IRNode.variable("context");
 		IRNode contextSlot = IRNode.variableDeclaration(contextC, "context", IRNode.call(contextSymbol + "_new", [receiver, IRNode.functionReference(prefix + "_cancel")]));
 		body.push(tokenSlot);
-		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(tokenSlot, self.managedValues.runtimeType(tokenType))));
+		body.push(self.boundary.protectSlot(tokenSlot, self.managedValues.runtimeType(tokenType)));
 		body.push(contextSlot);
-		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(contextSlot, self.managedValues.runtimeType(contextType))));
+		body.push(self.boundary.protectSlot(contextSlot, self.managedValues.runtimeType(contextType)));
 		body.push(IRNode.expressionStatement(IRNode.call(contextSymbol + "_activate", [contextValue, scope])));
 		body.push(IRNode.variableDeclaration(holderType, "holder", IRNode.cast(holderType, IRNode.call("__btrc_safe_calloc", [IRNode.literal("1"), IRNode.sizeofType("struct " + holderName)]))));
 		body.push(IRNode.expressionStatement(IRNode.call("btrcCOMSinkOpened", noArguments)));

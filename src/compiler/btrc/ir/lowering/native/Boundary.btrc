@@ -63,6 +63,13 @@ class NativeBoundaryLowerer {
 		return IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block(failure), null);
 	}
 
+	/* Protect the claim the adapter owns from this point until it clears or transfers the slot. */
+	public IRNode protectSlot(IRNode declaration, string runtimeType, string releaseFunction = "") {
+		IRNode call = self.managedLifetime.registerCleanupSlot(declaration, runtimeType);
+		if (releaseFunction != "") { call.argsMut().set(2, IRNode.functionReference(releaseFunction)); }
+		return IRNode.expressionStatement(call);
+	}
+
 	public IRNode nativeCleanupScope(Map<string, bool> parameterNames, Vector<IRNode> statements) {
 		string marker = "__btrc_native_cleanup_mark";
 		while (parameterNames.has(marker)) { marker = marker + "_"; }
@@ -82,13 +89,11 @@ class NativeBoundaryLowerer {
 		if (locals == null) { statements.push(slot); }
 		else { locals.push(slot); statements.push(IRNode.assignment(value, argument)); }
 		if (!owned) { statements.push(IRNode.expressionStatement(self.managedLifetime.retainValue(value, valueType))); }
-		IRNode registration = self.managedLifetime.registerCleanupSlot(slot, self.managedValues.runtimeType(valueType));
 		string operation = attachment ? "attachment" : "borrow";
 		if (self.uniqueResource(valueType.base)) {
 			string prefix = "__btrc_unique_" + valueType.base;
 			statements.push(IRNode.expressionStatement(IRNode.call(prefix + "_begin_" + operation, [value])));
-			registration.argsMut().set(2, IRNode.functionReference(prefix + "_end_" + operation));
-			statements.push(IRNode.expressionStatement(registration));
+			statements.push(self.protectSlot(slot, self.managedValues.runtimeType(valueType), prefix + "_end_" + operation));
 			string releasedName = f"__btrc_native_released_{index}";
 			while (parameterNames.has(releasedName)) { releasedName = releasedName + "_"; }
 			releases.push([
@@ -98,7 +103,7 @@ class NativeBoundaryLowerer {
 			]);
 			return value;
 		}
-		statements.push(IRNode.expressionStatement(registration));
+		statements.push(self.protectSlot(slot, self.managedValues.runtimeType(valueType)));
 		Vector<IRNode> releaseStatements = [];
 		Vector<IRNode> releaseExpressions = self.managedLifetime.releaseAndClear(value, valueType, valueCType, releaseStatements);
 		for expression in releaseExpressions { releaseStatements.push(IRNode.expressionStatement(expression)); }
@@ -455,12 +460,12 @@ class NativeBoundaryLowerer {
 			body.push(guard);
 		}
 		body.push(receiverSlot);
-		body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(receiverSlot, self.managedValues.runtimeType(receiverType))));
+		body.push(self.protectSlot(receiverSlot, self.managedValues.runtimeType(receiverType)));
 		if (returnsValue) {
 			body.push(self.objectiveCNullGuard(receiver, f"Stored callback {prefix}: query after cancellation"));
 			IRNode resultSlot = IRNode.variableDeclaration(thunk.returnType, "result", IRNode.literal("0"));
 			body.push(resultSlot);
-			if (self.managedValues.isNative(callback.returnType)) { body.push(IRNode.expressionStatement(self.managedLifetime.registerCleanupSlot(resultSlot, self.managedValues.runtimeType(callback.returnType)))); }
+			if (self.managedValues.isNative(callback.returnType)) { body.push(self.protectSlot(resultSlot, self.managedValues.runtimeType(callback.returnType))); }
 		}
 		Vector<IRNode> arguments = [receiver];
 		Vector<Vector<IRNode>> releases = [];

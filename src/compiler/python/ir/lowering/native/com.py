@@ -567,7 +567,7 @@ class ComNativeLowerer:
             inner.extend(
                 [
                     receiver_slot,
-                    IRExprStmt(self._lifetime.register_cleanup_slot(receiver_slot, receiver_type)),
+                    self._boundary.protect_slot(receiver_slot, receiver_type),
                     IRVarDecl(result_c, result.name, init=IRCast(result_c, IRLiteral("0"))),
                     IRIf(
                         receiver,
@@ -743,9 +743,9 @@ class ComNativeLowerer:
         body.extend(
             [
                 token_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(token_slot, token_type)),
+                self._boundary.protect_slot(token_slot, token_type),
                 context_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(context_slot, context_type)),
+                self._boundary.protect_slot(context_slot, context_type),
                 IRExprStmt(IRCall(f"{context_symbol}_activate", [context_value, scope])),
                 IRVarDecl(
                     holder_type,

@@ -320,7 +320,7 @@ class JavaNativeLowerer:
         statements.extend(
             [
                 slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(slot, value_type)),
+                self._boundary.protect_slot(slot, value_type),
                 IRIf(
                     IRBinOp(outcome, "!=", IRLiteral("NULL")),
                     IRBlock(
@@ -516,7 +516,7 @@ class JavaNativeLowerer:
             statements.extend(
                 [
                     slot,
-                    IRExprStmt(self._lifetime.register_cleanup_slot(slot, value_type)),
+                    self._boundary.protect_slot(slot, value_type),
                     IRAssign(result, IRCall(f"__btrc_unique_{symbol}_new", [])),
                     IRVarDecl(
                         CType("jweak"),
@@ -979,9 +979,9 @@ class JavaNativeLowerer:
                     ),
                 ),
                 token_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(token_slot, token_type)),
+                self._boundary.protect_slot(token_slot, token_type),
                 context_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(context_slot, context_type)),
+                self._boundary.protect_slot(context_slot, context_type),
                 IRExprStmt(IRCall(f"{context_symbol}_activate", [context_value, scope])),
                 IRVarDecl(
                     holder_type,
@@ -1223,7 +1223,7 @@ class JavaNativeLowerer:
                 inner.extend(
                     [
                         slot,
-                        IRExprStmt(self._lifetime.register_cleanup_slot(slot, owner_type)),
+                        self._boundary.protect_slot(slot, owner_type),
                         IRIf(
                             IRBinOp(value, "!=", IRLiteral("NULL")),
                             IRBlock(
@@ -1239,7 +1239,7 @@ class JavaNativeLowerer:
                 arguments.append(owner)
                 managed.append((owner, owner_type))
             elif kind == "string":
-                inner.append(IRExprStmt(self._lifetime.register_cleanup_slot(strings[position], string_type)))
+                inner.append(self._boundary.protect_slot(strings[position], string_type))
                 arguments.append(value)
                 managed.append((value, string_type))
             elif kind.startswith("["):
@@ -1250,7 +1250,7 @@ class JavaNativeLowerer:
             CType(self._types.render(receiver_type)), "receiver", init=IRCall(f"{context_symbol}_enter", [context])
         )
         receiver = IRVar(receiver_slot.name)
-        inner.extend([receiver_slot, IRExprStmt(self._lifetime.register_cleanup_slot(receiver_slot, receiver_type))])
+        inner.extend([receiver_slot, self._boundary.protect_slot(receiver_slot, receiver_type)])
         result_type = signature.return_type
         result = IRVar("__btrc_java_value")
         returns_managed = method.result in ("string", "object")
@@ -1264,7 +1264,7 @@ class JavaNativeLowerer:
             )
             inner.append(result_slot)
             if returns_managed:
-                inner.append(IRExprStmt(self._lifetime.register_cleanup_slot(result_slot, result_type)))
+                inner.append(self._boundary.protect_slot(result_slot, result_type))
         entered = IRVar("__btrc_java_entered")
         inner.append(IRVarDecl(CType("bool"), entered.name, init=IRBinOp(receiver, "!=", IRLiteral("NULL"))))
         call = IRCall(f"{natives.interface}_{method.name}", [receiver, *arguments])

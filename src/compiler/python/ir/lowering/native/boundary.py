@@ -121,6 +121,13 @@ class NativeBoundaryLowerer:
             ),
         )
 
+    def protect_slot(self, declaration, value_type, release: str = "") -> IRExprStmt:
+        """Protect the claim the adapter owns from this point until it clears or transfers the slot."""
+        call = self._lifetime.register_cleanup_slot(declaration, value_type)
+        if release:
+            call.args[2] = IRFunctionRef(release)
+        return IRExprStmt(call)
+
     def native_cleanup_scope(self, parameters, statements):
         marker = "__btrc_native_cleanup_mark"
         while any(parameter.name == marker for parameter in parameters):
@@ -163,13 +170,11 @@ class NativeBoundaryLowerer:
             statements.append(IRAssign(value, argument))
         if not owned:
             statements.append(IRExprStmt(expr=self._lifetime.retain_value(value, value_type)))
-        registration = self._lifetime.register_cleanup_slot(slot, value_type)
         if self.unique_resource(value_type.base):
             prefix = f"__btrc_unique_{value_type.base}"
             operation = "attachment" if attachment else "borrow"
             statements.append(IRExprStmt(IRCall(prefix + "_begin_" + operation, [value])))
-            registration.args[2] = IRFunctionRef(prefix + "_end_" + operation)
-            statements.append(IRExprStmt(registration))
+            statements.append(self.protect_slot(slot, value_type, prefix + "_end_" + operation))
             released = f"__btrc_native_released_{index}"
             while any(parameter.name == released for parameter in parameters):
                 released += "_"
@@ -179,7 +184,7 @@ class NativeBoundaryLowerer:
                 IRExprStmt(IRCall(prefix + "_end_" + operation, [IRVar(released)])),
             ]
             return value
-        statements.append(IRExprStmt(expr=registration))
+        statements.append(self.protect_slot(slot, value_type))
         release_statements = []
         release_expressions = self._lifetime.release_and_clear(
             value, value_type, release_statements, self._types.render(value_type)
@@ -766,7 +771,7 @@ class NativeBoundaryLowerer:
                 )
                 guard.condition = IRBinOp(IRVar(parameters[index].name), "!=", IRVar(parameters[context_index].name))
                 body.append(guard)
-        body.extend([receiver_slot, IRExprStmt(self._lifetime.register_cleanup_slot(receiver_slot, receiver_type))])
+        body.extend([receiver_slot, self.protect_slot(receiver_slot, receiver_type)])
         if returns_value:
             # A cancelled query has no valid default answer. Use the binding's
             # terminal failure boundary, rather than silently returning zero.
@@ -777,7 +782,7 @@ class NativeBoundaryLowerer:
             if info is not None and info.native_language:
                 # The callback returns one ordinary managed claim. Unwinding
                 # releases it; normal return transfers it to the native block.
-                body.append(IRExprStmt(self._lifetime.register_cleanup_slot(result_slot, result_value_type)))
+                body.append(self.protect_slot(result_slot, result_value_type))
         payload_indices = [index for index in range(len(value_types)) if not callback.is_context(index)]
         argument_types = [value_types[index] for index in payload_indices]
         arguments = [IRVar(parameters[index].name) for index in payload_indices]

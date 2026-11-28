@@ -556,7 +556,7 @@ class ObjcNativeLowerer:
                 )
             )
             if leases and object_return is not None and object_return.native_language:
-                statements.append(IRExprStmt(self._lifetime.register_cleanup_slot(statements[0], method.return_type)))
+                statements.append(self._boundary.protect_slot(statements[0], method.return_type))
             statements.extend(releases)
             flush = self._lifetime.flush_release_batch(type_exprs=[argument_types[index] for index in leases])
             if flush is not None:
@@ -774,7 +774,7 @@ class ObjcNativeLowerer:
         body.extend(
             [
                 context_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(context_slot, context_type)),
+                self._boundary.protect_slot(context_slot, context_type),
                 IRExprStmt(IRCall(f"{context_symbol}_activate", [context, arguments[-1]])),
             ]
         )
@@ -1047,7 +1047,7 @@ class ObjcNativeLowerer:
                 slot = IRVarDecl(
                     CType(self._types.render(value_type)), accessor, init=IRCall(f"{token_symbol}_{accessor}", [token])
                 )
-                unregister_body.extend([slot, IRExprStmt(self._lifetime.register_cleanup_slot(slot, value_type))])
+                unregister_body.extend([slot, self._boundary.protect_slot(slot, value_type)])
                 value = IRVar(slot.name)
                 unregister_values.append(value)
                 release_locals = []
@@ -1264,7 +1264,7 @@ class ObjcNativeLowerer:
                 )
         if paired:
             pair_slot = IRVarDecl(token_c, "cancellationToken", init=IRCall(f"{token_symbol}_new", [arguments[0]]))
-            body.extend([pair_slot, IRExprStmt(self._lifetime.register_cleanup_slot(pair_slot, token_type))])
+            body.extend([pair_slot, self._boundary.protect_slot(pair_slot, token_type)])
         context_slot = IRVarDecl(
             context_c,
             "context",
@@ -1274,10 +1274,10 @@ class ObjcNativeLowerer:
             ),
         )
         context = IRVar(context_slot.name)
-        body.extend([context_slot, IRExprStmt(self._lifetime.register_cleanup_slot(context_slot, context_type))])
+        body.extend([context_slot, self._boundary.protect_slot(context_slot, context_type)])
         body.append(IRExprStmt(IRCall(f"{context_symbol}_activate", [context, arguments[-1]])))
         token_slot = IRVarDecl(native_token_c, "nativeResult", init=IRLiteral("NULL"))
-        body.extend([token_slot, IRExprStmt(self._lifetime.register_cleanup_slot(token_slot, native_token_type))])
+        body.extend([token_slot, self._boundary.protect_slot(token_slot, native_token_type)])
         adapter_arguments = []
         for index, argument in enumerate(arguments[:-1]):
             adapter_arguments.extend(
@@ -1551,7 +1551,7 @@ class ObjcNativeLowerer:
             "root",
             init=IRCall(f"{root_symbol}_new", [arguments[callback.parameter_index]]),
         )
-        body.extend([root_slot, IRExprStmt(self._lifetime.register_cleanup_slot(root_slot, root_type))])
+        body.extend([root_slot, self._boundary.protect_slot(root_slot, root_type)])
         adapter_arguments = [argument for index, argument in enumerate(arguments) if index != callback.parameter_index]
         adapter_arguments.extend(
             [
@@ -1631,9 +1631,9 @@ class ObjcNativeLowerer:
         body.extend(
             [
                 factory_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(factory_slot, factory_type)),
+                self._boundary.protect_slot(factory_slot, factory_type),
                 receiver_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(receiver_slot, receiver_type)),
+                self._boundary.protect_slot(receiver_slot, receiver_type),
                 IRIf(
                     factory,
                     IRBlock(
@@ -2167,7 +2167,7 @@ class ObjcNativeLowerer:
         body.extend(
             [
                 context_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(context_slot, context_type)),
+                self._boundary.protect_slot(context_slot, context_type),
             ]
         )
         callbacks = [prefix + "_retain", prefix + "_release", cancel, finish, failure]
@@ -2208,7 +2208,7 @@ class ObjcNativeLowerer:
                         ]
                     ),
                 ),
-                IRExprStmt(self._lifetime.register_cleanup_slot(body[0], method.return_type)),
+                self._boundary.protect_slot(body[0], method.return_type),
                 IRExprStmt(
                     IRCall(f"{context_symbol}_publish", [context, IRCast(CType("void*"), IRVar("nativeResult"))])
                 ),
@@ -2580,12 +2580,12 @@ class ObjcNativeLowerer:
         statements.extend(
             [
                 root_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(root_slot, factory_root)),
+                self._boundary.protect_slot(root_slot, factory_root),
                 IRExprStmt(IRCall(prefix, adapter_arguments)),
             ]
         )
         if subclass:
-            statements.append(IRExprStmt(self._lifetime.register_cleanup_slot(statements[0], method.return_type)))
+            statements.append(self._boundary.protect_slot(statements[0], method.return_type))
         release_locals = []
         root_release = self._lifetime.release_and_clear(
             IRVar(root_slot.name), factory_root, release_locals, self._types.render(factory_root)
@@ -2668,9 +2668,9 @@ class ObjcNativeLowerer:
         body.extend(
             [
                 factory_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(factory_slot, factory_type)),
+                self._boundary.protect_slot(factory_slot, factory_type),
                 name_slot,
-                IRExprStmt(self._lifetime.register_cleanup_slot(name_slot, text_type)),
+                self._boundary.protect_slot(name_slot, text_type),
                 IRIf(
                     factory,
                     IRBlock(
@@ -2784,7 +2784,7 @@ class ObjcNativeLowerer:
             [
                 result,
                 IRExprStmt(self._lifetime.retain_value(value, target_type)),
-                IRExprStmt(self._lifetime.register_cleanup_slot(result, target_type)),
+                self._boundary.protect_slot(result, target_type),
                 *releases,
                 *cleanup,
                 IRReturn(value),
