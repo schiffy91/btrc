@@ -24,7 +24,7 @@ from src.compiler.python.frontend.packages import NativeLinkPlan
 from src.runtime.link_plan.native_plan import NativeBuildReport, NativePlanBuilder
 from tests.harness.c_toolchains import configured_c_compiler, selfhost_link_flags
 from tests.harness.process_limits import TOOL_TIMEOUT
-from tests.harness.selfhost_cache import ENTRY, SelfhostCompilerCache, reference_compiler_flags
+from tests.harness.cache import ENTRY, SelfhostCompilerCache, reference_compiler_flags
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 CC = configured_c_compiler()

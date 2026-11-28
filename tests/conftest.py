@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from tests.harness.c_toolchains import HOST_COMPILER_DIAGNOSTICS
-from tests.harness.selfhost_cache import REFERENCE, SELFHOST, SelfhostCompilerCache
+from tests.harness.cache import REFERENCE, SELFHOST, SelfhostCompilerCache
 from tests.harness.skip_ledger import SkipLedger
 
 REPO = Path(__file__).resolve().parents[1]
@@ -392,7 +392,7 @@ def immutable_btrcc(request, _selfhost_runtime_data) -> Path:
     """Return one strict immutable self-host compiler for the whole run.
 
     Building it costs minutes -- a 431k-line single translation unit -- so it is
-    content-addressed and built at most once (tests/harness/selfhost_cache.py).
+    content-addressed and built at most once (tests/harness/cache.py).
     Every xdist worker, every gate and every later run over unchanged sources
     reuses the same binary; any source edit changes the key and forces a
     rebuild.

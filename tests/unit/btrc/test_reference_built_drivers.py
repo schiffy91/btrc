@@ -1,7 +1,7 @@
 """A sample of helper drivers is still built by the reference compiler.
 
 Every helper driver is transpiled by the session's self-hosted compiler
-(tests/harness/selfhost_cache.py), so the reference compiler would otherwise
+(tests/harness/cache.py), so the reference compiler would otherwise
 build only one program that imports compiler modules: the compiler itself.
 These two tool drivers are built through both, and each pair must agree on
 real input, which keeps the reference path covered on such programs and
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.selfhost_cache import REFERENCE
+from tests.harness.cache import REFERENCE
 from tests.unit.btrc.selfhost_snippet_harness import run_in_repo
 
 REPO = Path(__file__).resolve().parents[3]

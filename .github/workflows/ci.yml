@@ -298,7 +298,7 @@ jobs:
   # .github/ci/ci-prepared.sh saves them in one artifact; the jobs that need them
   # restore it where they used to run `make devcontainer`, and `make
   # btrcc-test` there finds the compiler in its cache by fingerprint
-  # (tests/harness/selfhost_cache.py), so an artifact from another tree could
+  # (tests/harness/cache.py), so an artifact from another tree could
   # only cost a rebuild. It runs whenever one of those jobs does.
   prepare:
     needs: scope

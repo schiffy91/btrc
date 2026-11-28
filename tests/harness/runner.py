@@ -37,7 +37,7 @@ from src.compiler.python import Compiler, CompilerOptions
 from src.runtime.link_plan.native_plan import RuntimeObjects
 from tests.harness.c_toolchains import configured_c_compiler
 from tests.harness.c_toolchains import default_c_compiler as default_c_compiler  # re-exported for CI steps
-from tests.harness.corpus_c_cache import CorpusCCache
+from tests.harness.cache import CorpusCCache
 from tests.harness.corpus_files import language_test_files
 from tests.harness.line_coverage import LineCoverage
 from tests.harness.native import NativeCorpusBuild

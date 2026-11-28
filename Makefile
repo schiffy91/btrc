@@ -198,7 +198,7 @@ gpu-required: gpu
 		$(HOST_AR) t "$$archive" | grep -q "^wgpu_driver\\.o$$"'
 
 # ─── The suite's self-hosted compiler ───────────────────────────────────────
-# One content-addressed cache serves every gate (tests/harness/selfhost_cache.py):
+# One content-addressed cache serves every gate (tests/harness/cache.py):
 # `make test` takes its compiler from it through the fixture, and the shard,
 # strict-C11 and E40 targets through `btrcc-test`, which builds or reuses the
 # tree's compiler there and points build/btrcc-test at it. So `make test`,
@@ -216,7 +216,7 @@ gpu-required: gpu
 TEST_BTRCC_BUILD := $(if $(filter Darwin,$(shell uname -s)),btrcc,btrcc-test)
 TEST_BTRCC := $(if $(filter Darwin,$(shell uname -s)),$(BTRCC_NATIVE),build/btrcc-test/btrcc)
 btrcc-test: generated-check
-	$(NIX) python3 -m tests.harness.selfhost_cache ensure
+	$(NIX) python3 -m tests.harness.cache ensure
 
 # ─── Test ────────────────────────────────────────────────────────────────────
 
@@ -319,7 +319,7 @@ bootstrap: generated-check ## Prove the self-hosted compiler reproduces itself b
 # clang; -O1 and -O3 are in the nightly set (`make test-nightly`).
 #
 # The cells of one `test-c11` or `test-c11-compiler` run share their generated
-# C (tests/harness/corpus_c_cache.py): it does not depend on the C compiler or its
+# C (tests/harness/cache.py): it does not depend on the C compiler or its
 # flags, so each program is transpiled once per frontend and every further
 # cell compiles and runs what the first one generated. A cell run on its own
 # (`make test-c11-one`) shares nothing.

@@ -26,7 +26,7 @@ from pathlib import Path
 
 from tests.harness.c_toolchains import configured_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
-from tests.harness.selfhost_cache import ENTRY
+from tests.harness.cache import ENTRY
 
 REPO = Path(__file__).resolve().parents[2]
 # One file's lines: line number -> how often it ran; 0 is a line that carries code and did not run.
