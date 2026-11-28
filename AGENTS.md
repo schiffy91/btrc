@@ -174,6 +174,8 @@ PIPELINE:
 - Reads keywords + operators from `src/language/grammar.ebnf` via EBNF parser
 - Builds keyword lookup table and operator trie at init time
 - Tokenizes source into typed Token stream
+- Records `///` and `//!` documentation blocks beside the stream, never in it
+  (`docs/design/doc-comments.md`)
 - NO hardcoded keyword or operator lists anywhere in the codebase
 
 #### Stage 2: Parser
@@ -181,6 +183,8 @@ PIPELINE:
 - Produces typed AST nodes generated from `src/language/ast.asdl`
 - Handles disambiguation: generic `<` vs comparison, cast vs grouping,
   for-in vs C-for, tuple type vs paren group
+- Binds each `///` block to the declaration it precedes and stores every block
+  in the `Program.doc_comments` side table; no later stage reads it
 - ASDL wrapper types: ElseBlock/ElseIf, ForInitVar/ForInitExpr,
   SizeofType/SizeofExprOp, MapEntry, FStringText/FStringExpr,
   LambdaBlock/LambdaExprBody, Capture, EnumValue, MethodSig
@@ -448,6 +452,21 @@ remains usable without SDK hashing, including cross releases.
 Build and bootstrap the entry point for the compiler's
 host, not for the target of an arbitrary program it later compiles.
 
+## Documentation (btrcdoc)
+
+`///` documents the declaration that follows and `//!` the enclosing file.
+[`docs/design/doc-comments.md`](docs/design/doc-comments.md) is the
+specification and the authoring guide: the tag grammar, the Platform Support
+Matrix and every rule `btrcdoc check` enforces. `btrcdoc` is btrc source under
+`src/devex/docgen/`, one file per owner (`CommentScanner`, `DeclExtractor`,
+`DocModel`, `SiteRenderer`, `LspCatalogEmitter`, `DoctestRunner`) and the thin
+`BtrcdocMain.btrc`; it reads sources itself and never links a compiler.
+`make docs` builds it through the reference compiler, holds the packages named
+in the Makefile's `BTRCDOC_CHECKED` to 100% coverage with passing doctests, and
+writes `build/docs/user` and `build/docs/compiler`. The LSP catalog's member
+text comes from `src/devex/lsp/catalog/docs.toml`, which `btrcdoc catalog`
+writes, and from the hand-written `src/language/builtins_docs.toml`.
+
 ## Verification
 
 The architecture destination is established, so every gate applies to claimed
@@ -542,6 +561,7 @@ make lint                 Run generated-policy checks, the stdlib dependency rul
 make format               Format Python (ruff) and BTRC (btrc-format) sources
 make format-check         Check both formattings without modifying files
 make bench                Measure compile time, startup, emitted-C size, cc time and generated-code speed
+make docs                 Build btrcdoc, check the documented packages and write both wikis
 make extension            Package VSCode extension (.vsix)
 make devcontainer         Generate .devcontainer/ and build image
 make linux-ci             Run LINUX_CI_TARGETS in that container, as Linux CI does

@@ -753,6 +753,11 @@ class Lexer:
         self.line = line
         self.col = col
         self.tokens: list[Token] = []
+        # Documentation comment blocks in source order (grammar @doc_comments),
+        # kept beside the token stream: a DOC_COMMENT or MODULE_DOC_COMMENT
+        # token whose value is the block's text and whose position is its
+        # first marker.
+        self.doc_comments: list[Token] = []
         self._failure: LexerError | None = None
         self._literal_scanner = LiteralScanner(self)
         self._complete = False
@@ -766,6 +771,7 @@ class Lexer:
             self._scan_tokens()
         except LexerError as error:
             self.tokens.clear()
+            self.doc_comments.clear()
             self._failure = error
             raise
         self.tokens.append(Token(TokenKind.EOF, "", self.line, self.col))
@@ -882,10 +888,38 @@ class Lexer:
                 break
 
     def _skip_line_comment(self):
+        line, col = self.line, self.col
         self._advance()  # /
         self._advance()  # /
+        marker = self._peek()
+        kind = None
+        if marker == "!":
+            kind = TokenKind.MODULE_DOC_COMMENT
+        elif marker == "/" and self._peek(1) != "/":
+            kind = TokenKind.DOC_COMMENT
+        if kind is not None:
+            self._advance()  # the marker's third character
+        start = self.pos
         while self.pos < len(self.source) and self._peek() != "\n":
             self._advance()
+        if kind is not None:
+            self._record_doc_comment(kind, self.source[start : self.pos], line, col)
+
+    _DOC_TRAILING_SPACE = " \t\r\f\v"
+
+    def _record_doc_comment(self, kind: TokenKind, raw: str, line: int, col: int) -> None:
+        """Add one doc line to its block: the lines of one kind between two tokens."""
+        text = raw[1:] if raw.startswith(" ") else raw
+        text = text.rstrip(self._DOC_TRAILING_SPACE)
+        last_token = self.tokens[-1] if self.tokens else None
+        # Between two tokens there is at most one block of each kind, so the
+        # open block of this kind is one of the last two records.
+        for block in self.doc_comments[-2:]:
+            follows_token = last_token is not None and (last_token.line, last_token.col) > (block.line, block.col)
+            if block.type is kind and not follows_token:
+                block.value = block.value + "\n" + text
+                return
+        self.doc_comments.append(Token(kind, text, line, col))
 
     def _skip_block_comment(self):
         start_line = self.line

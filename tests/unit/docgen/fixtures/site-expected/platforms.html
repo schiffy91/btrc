@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform support · Sample reference</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-root="">
+<header class="top">
+<a class="brand" href="index.html">Sample reference</a>
+<nav><a href="index.html">Packages</a><a href="platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Shapes</h2>
+<ul>
+<li><a href="Shapes/Kit/index.html">Shapes.Kit</a>
+</li>
+</ul>
+<h2>Text</h2>
+<ul>
+<li><a href="Text/Words/index.html">Text.Words</a>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Platform support</h1>
+<p class="legend"><span class="badge full">full</span> works as documented. <span class="badge partial">partial</span> works with the limits listed below. <span class="badge unsupported">unsupported</span> is not available.</p>
+<table class="matrix">
+<thead><tr><th>Domain and package</th><th>Linux</th><th>macOS</th><th>Windows</th><th>iOS</th><th>Android</th><th>Web</th></tr></thead>
+<tbody>
+<tr class="domain"><th>Shapes</th><td class="cell partial" title="Linux: partial">partial</td><td class="cell full" title="macOS: full">full</td><td class="cell partial" title="Windows: partial">partial</td><td class="cell partial" title="iOS: partial">partial</td><td class="cell partial" title="Android: partial">partial</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+<tr><td><a href="Shapes/Kit/index.html">Shapes.Kit</a></td><td class="cell partial" title="Linux: partial">partial</td><td class="cell full" title="macOS: full">full</td><td class="cell partial" title="Windows: partial">partial</td><td class="cell partial" title="iOS: partial">partial</td><td class="cell partial" title="Android: partial">partial</td><td class="cell unsupported" title="Web: unsupported">unsupported</td></tr>
+<tr class="domain"><th>Text</th><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+<tr><td><a href="Text/Words/index.html">Text.Words</a></td><td class="cell full" title="Linux: full">full</td><td class="cell full" title="macOS: full">full</td><td class="cell full" title="Windows: full">full</td><td class="cell full" title="iOS: full">full</td><td class="cell full" title="Android: full">full</td><td class="cell full" title="Web: full">full</td></tr>
+</tbody>
+</table>
+<h2>Limits</h2>
+<ul class="callouts">
+<li class="unsupported"><span class="badge unsupported" title="Web: unsupported">Web</span> <a href="Shapes/Kit/index.html"><code>Shapes.Kit</code></a> <strong>unsupported</strong> The canvas needs a native surface, which a browser does not give a program.</li>
+<li class="unsupported"><span class="badge unsupported" title="Windows: unsupported">Windows</span> <a href="Shapes/Kit/Canvas.html"><code>Shapes.Kit.Canvas</code></a> <strong>unsupported</strong> No provider yet: the Direct3D surface is not written. Draw into an image and present it yourself.</li>
+<li class="unsupported"><span class="badge unsupported" title="Android: unsupported">Android</span> <a href="Shapes/Kit/Canvas.html"><code>Shapes.Kit.Canvas</code></a> <strong>unsupported</strong> No provider yet. Draw into an image and hand it to an <code>ImageView</code>.</li>
+<li class="partial"><span class="badge partial" title="iOS: partial">iOS</span> <a href="Shapes/Kit/Canvas.html#Canvas.outline"><code>Canvas.outline</code></a> <strong>partial</strong> <code>STROKE_DASHED</code> is drawn solid: the shared Metal pipeline on iOS has no dash pattern.</li>
+<li class="partial"><span class="badge partial" title="Linux: partial">Linux</span> <a href="Shapes/Kit/Canvas.html#Canvas.present"><code>Canvas.present</code></a> <strong>partial</strong> Returns false under a compositor without the presentation protocol; the drawing is kept and may be read back.</li>
+<li class="partial"><span class="badge partial" title="Android: partial">Android</span> <a href="Shapes/Kit/Kit.html#scaled"><code>scaled</code></a> <strong>partial</strong> Overflow is not trapped: Android builds pass <code>-fwrapv</code>, so a product past the range of <code>int</code> wraps.</li>
+</ul>
+</main>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/search.js"></script>
+</body>
+</html>

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath
 from types import MappingProxyType
@@ -157,24 +159,13 @@ INTRINSIC_TYPE_MEMBERS = MappingProxyType(
                 "Strong compare-exchange with exact C11 ordering",
             ),
         ),
+        # An empty documentation string is read from src/language/builtins_docs.toml.
         "Span": (
-            ("length", "size_t", "method", (), "Borrowed element count"),
-            ("isEmpty", "bool", "method", (), "Whether the borrowed extent is empty"),
-            ("isValid", "bool", "method", (), "Whether pointer and extent form a valid view"),
-            (
-                "tryGet",
-                "bool",
-                "method",
-                (("size_t", "index"), ("T*", "output")),
-                "Copy an in-range element without changing output on failure",
-            ),
-            (
-                "trySet",
-                "bool",
-                "method",
-                (("size_t", "index"), ("T", "value")),
-                "Replace an in-range element",
-            ),
+            ("length", "size_t", "method", (), ""),
+            ("isEmpty", "bool", "method", (), ""),
+            ("isValid", "bool", "method", (), ""),
+            ("tryGet", "bool", "method", (("size_t", "index"), ("T*", "output")), ""),
+            ("trySet", "bool", "method", (("size_t", "index"), ("T", "value")), ""),
         ),
     }
 )
@@ -229,6 +220,81 @@ class BuiltinCatalogSpec:
 
     collections: tuple[BuiltinClassSpec, ...]
     static_classes: tuple[BuiltinClassSpec, ...]
+
+
+class BuiltinMemberDocumentation:
+    """Documentation text for catalog members, from the two files that hold it.
+
+    ``src/devex/lsp/catalog/docs.toml`` is written by ``btrcdoc catalog`` from
+    the stdlib's ``///`` comments. ``src/language/builtins_docs.toml`` is
+    written by hand for members the language defines without stdlib source.
+    Both hold ``[[members]]`` tables with ``type``, ``name`` and ``doc``
+    (docs/design/doc-comments.md). A member neither file names keeps its own
+    name as its text, which is what an undocumented member looks like.
+    """
+
+    STDLIB_PATH = PurePosixPath("src/devex/lsp/catalog/docs.toml")
+    INTRINSIC_PATH = PurePosixPath("src/language/builtins_docs.toml")
+
+    def __init__(
+        self,
+        stdlib: Mapping[tuple[str, str], str] | None = None,
+        intrinsic: Mapping[tuple[str, str], str] | None = None,
+    ) -> None:
+        self._stdlib = MappingProxyType(dict(stdlib or {}))
+        self._intrinsic = MappingProxyType(dict(intrinsic or {}))
+
+    @classmethod
+    def load(cls, repository_root: Path) -> BuiltinMemberDocumentation:
+        return cls(
+            cls._read(repository_root / cls.STDLIB_PATH, required=False),
+            cls._read(repository_root / cls.INTRINSIC_PATH, required=True),
+        )
+
+    @staticmethod
+    def _read(path: Path, *, required: bool) -> dict[tuple[str, str], str]:
+        if not path.exists() and not required:
+            return {}
+        try:
+            document = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+            raise BuiltinCatalogGenerationError(f"cannot read member documentation {path}: {error}") from error
+        if document.get("schema-version") != 1 or set(document) - {"schema-version", "members"}:
+            raise BuiltinCatalogGenerationError(f"{path} must hold schema-version = 1 and [[members]] tables only")
+        entries: dict[tuple[str, str], str] = {}
+        for member in document.get("members", ()):
+            if set(member) != {"type", "name", "doc"} or not all(isinstance(value, str) for value in member.values()):
+                raise BuiltinCatalogGenerationError(f"{path}: a [[members]] table holds the strings type, name and doc")
+            key = (member["type"], member["name"])
+            if key in entries or not member["doc"].strip():
+                raise BuiltinCatalogGenerationError(f"{path}: {key[0]}.{key[1]} is documented twice or with no text")
+            entries[key] = member["doc"]
+        return entries
+
+    def member(self, type_name: str, member_name: str) -> str:
+        """The text of a member declared in stdlib source; its name when it has none."""
+
+        return self._stdlib.get((type_name, member_name), member_name)
+
+    def intrinsic(self, type_name: str, member_name: str) -> str:
+        """The text of a member with no stdlib source, which must be documented."""
+
+        try:
+            return self._intrinsic[(type_name, member_name)]
+        except KeyError:
+            raise BuiltinCatalogGenerationError(
+                f"{self.INTRINSIC_PATH} does not document the intrinsic member {type_name}.{member_name}"
+            ) from None
+
+    def verify_intrinsic(self, documented_here: frozenset[tuple[str, str]]) -> None:
+        """Reject a hand-written entry that names no intrinsic member awaiting its text."""
+
+        stale = sorted(set(self._intrinsic) - documented_here)
+        if stale:
+            names = ", ".join(f"{type_name}.{member_name}" for type_name, member_name in stale)
+            raise BuiltinCatalogGenerationError(
+                f"{self.INTRINSIC_PATH} documents {names}: not an intrinsic member whose text this file owns"
+            )
 
 
 class BuiltinStdlibScanner:
@@ -423,7 +489,18 @@ class BuiltinStdlibScanner:
 class BuiltinCatalogRenderer:
     """Render a scanned builtin catalog as one immutable Python data module."""
 
+    def __init__(self, documentation: BuiltinMemberDocumentation | None = None) -> None:
+        self._documentation = documentation or BuiltinMemberDocumentation()
+
     def render(self, catalog: BuiltinCatalogSpec) -> str:
+        self._documentation.verify_intrinsic(
+            frozenset(
+                (type_name, name)
+                for type_name, members in INTRINSIC_TYPE_MEMBERS.items()
+                for name, _return_type, _kind, _parameters, documentation in members
+                if not documentation
+            )
+        )
         lines = [
             '"""Generated immutable builtin declarations for the btrc LSP.',
             "",
@@ -460,7 +537,7 @@ class BuiltinCatalogRenderer:
             lines.extend(
                 (
                     f"# {type_name} is a compiler intrinsic (not defined in stdlib source)",
-                    self._intrinsic_members(f"{type_name.upper()}_MEMBERS", members),
+                    self._intrinsic_members(f"{type_name.upper()}_MEMBERS", members, type_name),
                     "",
                 )
             )
@@ -525,10 +602,11 @@ class BuiltinCatalogRenderer:
     ) -> str:
         lines = [f"{variable_name}: tuple[BuiltinMemberSpec, ...] = ("]
         lines.extend(
-            f'    BuiltinMemberSpec("{field.name}", "{field.type_name}", "field", doc="{field.name}"),'
+            f'    BuiltinMemberSpec("{field.name}", "{field.type_name}", "field", '
+            f'doc="{self._escape(self._documentation.member(collection.name, field.name))}"),'
             for field in collection.fields
         )
-        lines.extend(self._method_row(method, indent="    ") for method in collection.methods)
+        lines.extend(self._method_row(collection.name, method, indent="    ") for method in collection.methods)
         for name, return_type, _kind, parameters, documentation in intrinsics:
             lines.append(
                 self._raw_method_row(
@@ -562,10 +640,10 @@ class BuiltinCatalogRenderer:
             entries.append((name, method.return_type, kind, parameters, documentation))
         return tuple(entries)
 
-    def _intrinsic_members(self, variable_name: str, entries: tuple) -> str:
+    def _intrinsic_members(self, variable_name: str, entries: tuple, type_name: str = "string") -> str:
         lines = [f"{variable_name}: tuple[BuiltinMemberSpec, ...] = ("]
         for name, return_type, kind, parameters, documentation in entries:
-            escaped = self._escape(documentation)
+            escaped = self._escape(documentation or self._documentation.intrinsic(type_name, name))
             lines.append(
                 f'    BuiltinMemberSpec("{name}", "{return_type}", "{kind}", '
                 f'{self._format_parameters(parameters)}, "{escaped}"),'
@@ -575,16 +653,16 @@ class BuiltinCatalogRenderer:
 
     def _static_methods(self, class_spec: BuiltinClassSpec) -> str:
         lines = [f'    ("{class_spec.name}", (']
-        lines.extend(self._method_row(method, indent="        ") for method in class_spec.methods)
+        lines.extend(self._method_row(class_spec.name, method, indent="        ") for method in class_spec.methods)
         lines.append("    )),")
         return "\n".join(lines)
 
-    def _method_row(self, method: BuiltinMethodSpec, *, indent: str) -> str:
+    def _method_row(self, type_name: str, method: BuiltinMethodSpec, *, indent: str) -> str:
         return self._raw_method_row(
             method.name,
             method.return_type,
             method.parameters,
-            method.name,
+            self._documentation.member(type_name, method.name),
             indent=indent,
         )
 
@@ -624,7 +702,7 @@ class BuiltinCatalogGenerator:
         if targets is None:
             targets = TargetManifest.load_repository(repository_root)
         self._scanner = BuiltinStdlibScanner(repository_root / "src/stdlib", targets)
-        self._renderer = BuiltinCatalogRenderer()
+        self._renderer = BuiltinCatalogRenderer(BuiltinMemberDocumentation.load(repository_root))
 
     def artifacts(self) -> tuple[GeneratedArtifact, ...]:
         catalog = self._scanner.scan()

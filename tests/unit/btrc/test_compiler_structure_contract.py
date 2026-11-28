@@ -1018,9 +1018,10 @@ def test_lexer_owns_its_cursor_and_literal_scanning(environment: ConditionalEnvi
         "line",
         "col",
         "tokens",
+        "docBlocks",
         "complete",
     }
-    assert {method.name for method in methods if method.access == "public"} == {"Lexer", "tokenize"}
+    assert {method.name for method in methods if method.access == "public"} == {"Lexer", "tokenize", "docComments"}
     assert {"readNumber", "readString", "readChar", "readFstring", "appendEscape"} <= {
         method.name for method in methods if method.access == "private"
     }

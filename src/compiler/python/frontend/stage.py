@@ -173,25 +173,30 @@ class FrontendStage:
 
         if use_cached_stdlib_ast:
             start = time.perf_counter()
-            tokens = Lexer(source.user_source, filename).tokenize()
+            lexer = Lexer(source.user_source, filename)
+            tokens = lexer.tokenize()
             self._timed(profile, "lex", start)
 
             start = time.perf_counter()
-            user_program = Parser(tokens).parse()
+            user_program = Parser(tokens, lexer.doc_comments).parse()
             stdlib_declarations = self.stdlib.cached_declarations(source.stdlib_source)
             self._stamp_declaration_files(user_program.declarations, source, "user")
             self._stamp_declaration_files(stdlib_declarations, source, "stdlib")
-            program = Program(declarations=stdlib_declarations + user_program.declarations)
+            program = Program(
+                declarations=stdlib_declarations + user_program.declarations,
+                doc_comments=user_program.doc_comments,
+            )
             self._timed(profile, "parse", start)
         else:
             start = time.perf_counter()
-            tokens = Lexer(source.source, filename).tokenize()
+            lexer = Lexer(source.source, filename)
+            tokens = lexer.tokenize()
             self._timed(profile, "lex", start)
             if not parse:
                 return FrontendParseResult(tokens=tuple(tokens))
 
             start = time.perf_counter()
-            program = Parser(tokens).parse()
+            program = Parser(tokens, lexer.doc_comments).parse()
             user_program = program if not source.stdlib_source else None
             self._stamp_declaration_files(program.declarations, source, "combined")
             if source.stdlib_source:

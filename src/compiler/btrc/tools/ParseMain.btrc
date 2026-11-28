@@ -30,6 +30,7 @@ class ParserInspectionCommand {
 			return 1;
 		}
 		Parser parser = Parser(tokens, grammar);
+		parser.documentWith(lexer.docComments());
 		Node program = parser.parseProgram();
 		if (parser.failed) {
 			fprintf(stderr, "error: %s\n", parser.diagnostic);

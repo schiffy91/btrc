@@ -1,0 +1,16 @@
+//! Counting words.
+
+/// Counts the words of a line.
+///
+/// @param line text with words separated by single spaces
+/// @returns the number of words; zero for an empty line
+/// @example
+///     if (wordCount("one two") != 2) { return 1; }
+int wordCount(string line) {
+	if (line.isEmpty()) { return 0; }
+	int count = 1;
+	for (int index = 0; index < line.length; index++) {
+		if (line[index] == ' ') { count++; }
+	}
+	return count;
+}

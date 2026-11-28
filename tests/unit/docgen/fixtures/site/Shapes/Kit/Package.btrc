@@ -1,0 +1,7 @@
+//! Shapes and a canvas to draw them on.
+//!
+//! The package is a fixture: it exists to exercise every part of `btrcdoc`,
+//! from a `<tag>` that must be escaped to a platform that has no provider.
+//!
+//! @platform web unsupported The canvas needs a native surface, which a
+//! browser does not give a program.

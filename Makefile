@@ -1,7 +1,7 @@
 .PHONY: all help build btrcc btrcc-dist package gpu gpu-required btrcc-test \
         test test-suite test-fast test-nightly test-e40 test-boundaries test-c11 bootstrap \
         lint format format-check generate generated-check compiler-codegen-check \
-        bench extension linux-ci devcontainer clean
+        bench docs extension linux-ci devcontainer clean
 
 # The targets `make help` lists are the canonical ones, and each is defined in
 # this file with the stages it runs. CI's shards, the per-platform release
@@ -369,6 +369,41 @@ BENCH_OPTIONS := --btrcc "$(abspath $(BTRCC_NATIVE))" --cc "$(HOST_CC)" --json b
 bench: generated-check btrcc ## Measure compile time, startup, emitted-C size, cc time and generated-code speed
 	$(NIX) $(BENCH) run $(BENCH_OPTIONS)
 
+# ─── Documentation (btrcdoc) ────────────────────────────────────────────────
+# btrcdoc is btrc source under src/devex/docgen, built here the way any btrc
+# program is: the reference compiler writes its C and link plan, and the native
+# plan builds them. `docs` holds the packages named in BTRCDOC_CHECKED to every
+# rule of docs/design/doc-comments.md, doctests included, proves the committed
+# LSP catalog strings are what the stdlib's comments say, and writes both wikis.
+# Add a package to BTRCDOC_CHECKED when its documentation is complete; once it
+# names all of src/stdlib, give `check` the catalog (--catalog) instead of the cmp.
+BTRCDOC := build/docs/bin/btrcdoc
+BTRCDOC_SOURCES := $(shell find src/devex/docgen -type f -name '*.btrc' -print | LC_ALL=C sort)
+BTRCDOC_CHECKED := src/stdlib/System/Platform
+BTRCDOC_STDLIB := --base src/stdlib --targets src/language/targets.toml
+BTRCDOC_CATALOG := src/devex/lsp/catalog/docs.toml
+BTRCDOC_COMPILER_ROOTS := src/compiler/btrc src/runtime src/devex
+
+# The link-plan builder as one executable, for btrcdoc's doctests to spawn.
+BTRCDOC_NATIVE_PLAN := build/docs/bin/btrc-native-plan
+
+$(BTRCDOC_NATIVE_PLAN): Makefile
+	@mkdir -p $(dir $@)
+	@printf '%s\n' '#!/bin/sh' 'PYTHONPATH="$(CURDIR)" exec python3 -P -m src.runtime.link_plan.native_plan "$$@"' > $@
+	@chmod +x $@
+
+$(BTRCDOC): $(BTRCDOC_SOURCES) $(BTRCC_STDLIB_SOURCES) $(BTRCC_BOOTSTRAP_SOURCES) $(BTRCC_GENERATED_AST) $(BTRCDOC_NATIVE_PLAN)
+	$(NIX) python3 -m src.compiler.python.main --emit-link-plan $@.plan.json src/devex/docgen/BtrcdocMain.btrc -o $@.c
+	$(NIX) $(BTRCDOC_NATIVE_PLAN) --plan $@.plan.json --generated-c $@.c --output $@
+
+docs: build $(BTRCDOC) ## Check the documented packages and build both wikis -> build/docs/
+	$(NIX) $(BTRCDOC) check $(BTRCDOC_STDLIB) --compiler bin/btrcpy --native-plan $(BTRCDOC_NATIVE_PLAN) $(BTRCDOC_CHECKED)
+	$(NIX) $(BTRCDOC) catalog --out build/docs/lsp-catalog-docs.toml $(BTRCDOC_STDLIB) src/stdlib
+	cmp build/docs/lsp-catalog-docs.toml $(BTRCDOC_CATALOG)
+	rm -rf build/docs/user build/docs/compiler
+	$(NIX) $(BTRCDOC) build --out build/docs/user $(BTRCDOC_STDLIB) src/stdlib
+	$(NIX) $(BTRCDOC) build --out build/docs/compiler --kind compiler $(BTRCDOC_COMPILER_ROOTS)
+
 # ─── VSCode Extension ───────────────────────────────────────────────────────
 
 extension: generated-check ## Package VSCode extension (.vsix)
@@ -399,7 +434,7 @@ devcontainer: ## Generate .devcontainer/ and build image (DEVCONTAINER_OUTPUT=de
 clean: ## Remove all build artifacts
 	rm -rf bin/ dist/ .btrc-cache/ .devcontainer/
 	rm -rf .pytest_cache/ .ruff_cache/ htmlcov/ .coverage .coverage.* coverage.json coverage.xml
-	rm -rf build/generated/ build/devex/vscode/ build/stdlib/ build/out/ build/lib/ build/bdist.*/ build/btrcc/ build/test-btrcc/ build/btrcc-test build/corpus-c/ build/python-package/ build/temp.*/
+	rm -rf build/generated/ build/devex/vscode/ build/stdlib/ build/out/ build/lib/ build/bdist.*/ build/btrcc/ build/test-btrcc/ build/btrcc-test build/corpus-c/ build/docs/ build/python-package/ build/temp.*/
 	rm -rf btrc.egg-info/ src/btrc.egg-info/
 	find src tests -type d \( -name __pycache__ -o -name .pytest_cache \) -prune -exec rm -rf {} +
 	find src tests -type d -name '*.dSYM' -prune -exec rm -rf {} +

@@ -340,14 +340,16 @@ class BtrcAstRenderer:
             "fields",
             "declarations",
             "members",
+            "docComments",
         }
     )
 
     # Lazy fields this compiler only ever reads. `Node.captures` is one: lambda
     # capture names are recomputed by CallableValueSemantics rather than stored
     # on the node, so emitting a mutator for it would be dead code. Move a name
-    # out of here the moment a site needs to write it.
-    _LAZY_READ_ONLY_FIELDS: ClassVar[frozenset[str]] = frozenset({"captures"})
+    # out of here the moment a site needs to write it. `Node.docComments` is
+    # another: the parser builds the whole side table and stores it once.
+    _LAZY_READ_ONLY_FIELDS: ClassVar[frozenset[str]] = frozenset({"captures", "docComments"})
 
     def _lazy_list_names(self) -> frozenset[str]:
         """Lazy list fields, which only the source AST node carries."""

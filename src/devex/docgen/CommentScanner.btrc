@@ -1,0 +1,640 @@
+//! The lexical layer of btrcdoc.
+//!
+//! `CommentScanner` splits one source file into the code tokens declarations
+//! are read from and the documentation comment blocks written beside them,
+//! by the rules the compilers' lexers follow (docs/design/doc-comments.md).
+//! `DocTagReader` then reads one block's text into its description and tags.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+
+enum SourceTokenKind {
+	SOURCE_WORD,
+	SOURCE_NUMBER,
+	SOURCE_TEXT,
+	SOURCE_SYMBOL,
+	SOURCE_ANNOTATION
+};
+
+/// One code token: a word, a number, a string or character literal, a single
+/// punctuation character, or an `@annotation`.
+class SourceToken {
+	public SourceTokenKind kind;
+	public string text;
+	public int line;
+	public int col;
+
+	public SourceToken(SourceTokenKind kind, string text, int line, int col) {
+		self.kind = kind;
+		self.text = text;
+		self.line = line;
+		self.col = col;
+	}
+
+	public bool isWord(string text) { return self.kind == SOURCE_WORD && self.text == text; }
+
+	public bool isSymbol(string text) { return self.kind == SOURCE_SYMBOL && self.text == text; }
+}
+
+/// One block of `///` or `//!` lines: the lines of one kind between two tokens.
+class DocBlock {
+	public bool isModule;
+	/// The lines joined by "\n", markers removed.
+	public string text;
+	/// The source line of each line of `text`.
+	public Vector<int> lines;
+	public int line;
+	public int col;
+	/// The index of the token that follows the block.
+	public int anchor;
+	/// Whether a declaration took the block.
+	public bool claimed = false;
+
+	public DocBlock(bool isModule, string text, int line, int col, int anchor) {
+		self.isModule = isModule;
+		self.text = text;
+		self.lines = [line];
+		self.line = line;
+		self.col = col;
+		self.anchor = anchor;
+	}
+}
+
+/// What `CommentScanner` found in one file.
+class ScannedSource {
+	public string path;
+	public Vector<SourceToken> tokens;
+	public Vector<DocBlock> blocks;
+
+	public ScannedSource(string path) {
+		self.path = path;
+		self.tokens = [];
+		self.blocks = [];
+	}
+
+	/// The `///` block written directly before token `index`, marked as taken.
+	///
+	/// @param index the first token of a declaration
+	/// @returns the block, or null when the declaration has none
+	public DocBlock? claim(int index) {
+		for block in self.blocks {
+			if (!block.isModule && block.anchor == index && !block.claimed) {
+				block.claimed = true;
+				return block;
+			}
+		}
+		return null;
+	}
+
+	/// Every `//!` block of the file as one block, or null when there is none.
+	public DocBlock? moduleBlock() {
+		DocBlock? merged = null;
+		for block in self.blocks {
+			if (!block.isModule) { continue; }
+			if (merged == null) {
+				merged = DocBlock(true, block.text, block.line, block.col, 0);
+				merged.lines = block.lines.copy();
+				continue;
+			}
+			merged.text = merged.text + "\n\n" + block.text;
+			merged.lines.push(block.line);
+			for line in block.lines { merged.lines.push(line); }
+		}
+		return merged;
+	}
+}
+
+/// Scans one source text. A scanner is used once.
+class CommentScanner {
+	private string source;
+	private int length;
+	private int pos = 0;
+	private int line = 1;
+	private int col = 1;
+	private ScannedSource result;
+
+	public CommentScanner(string source, string path) {
+		self.source = source;
+		self.length = source.length;
+		self.result = ScannedSource(path);
+	}
+
+	/// @returns the tokens and documentation blocks of the source
+	public ScannedSource scan() {
+		while (self.pos < self.length) {
+			char c = self.peek(0);
+			if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v') {
+				self.advance();
+			} else if (c == '/' && self.peek(1) == '/') {
+				self.lineComment();
+			} else if (c == '/' && self.peek(1) == '*') {
+				self.blockComment();
+			} else if (c == '#' && self.atLineStart()) {
+				self.directive();
+			} else if (c == '"') {
+				self.literal('"', self.line, self.col, self.pos);
+			} else if (c == '\'') {
+				self.literal('\'', self.line, self.col, self.pos);
+			} else if (c == '@' && (Strings.isAlpha(self.peek(1)) || self.peek(1) == '_')) {
+				self.word(SOURCE_ANNOTATION);
+			} else if (Strings.isDigit(c)) {
+				self.number();
+			} else if (Strings.isAlpha(c) || c == '_') {
+				self.word(SOURCE_WORD);
+			} else {
+				self.result.tokens.push(SourceToken(SOURCE_SYMBOL, f"{c}", self.line, self.col));
+				self.advance();
+			}
+		}
+		return self.result;
+	}
+
+	private char peek(int offset) {
+		int at = self.pos + offset;
+		if (at < 0 || at >= self.length) { return '\0'; }
+		return self.source[at];
+	}
+
+	private void advance() {
+		if (self.pos >= self.length) { return; }
+		if (self.source[self.pos] == '\n') {
+			self.line = self.line + 1;
+			self.col = 1;
+		} else {
+			self.col = self.col + 1;
+		}
+		self.pos = self.pos + 1;
+	}
+
+	private bool atLineStart() {
+		int at = self.pos - 1;
+		while (at >= 0) {
+			char c = self.source[at];
+			if (c == '\n') { return true; }
+			if (c != ' ' && c != '\t' && c != '\f' && c != '\v' && c != '\r') { return false; }
+			at = at - 1;
+		}
+		return true;
+	}
+
+	private void lineComment() {
+		int line = self.line;
+		int col = self.col;
+		self.advance();
+		self.advance();
+		bool moduleDoc = self.peek(0) == '!';
+		bool declarationDoc = self.peek(0) == '/' && self.peek(1) != '/';
+		if (moduleDoc || declarationDoc) { self.advance(); }
+		int start = self.pos;
+		while (self.pos < self.length && self.peek(0) != '\n') { self.advance(); }
+		if (moduleDoc || declarationDoc) { self.record(moduleDoc, self.source.substring(start, self.pos - start), line, col); }
+	}
+
+	/* One doc line joins the open block of its kind: the lines of one kind
+	 * between two tokens. The text drops one leading space and all trailing
+	 * whitespace, exactly as the compilers' lexers do. */
+	private void record(bool isModule, string raw, int line, int col) {
+		int from = 0;
+		if (raw.length > 0 && raw[0] == ' ') { from = 1; }
+		int end = raw.length;
+		while (end > from) {
+			char c = raw[end - 1];
+			if (c != ' ' && c != '\t' && c != '\r' && c != '\f' && c != '\v') { break; }
+			end = end - 1;
+		}
+		string text = raw.substring(from, end - from);
+		int anchor = self.result.tokens.length;
+		for block in self.result.blocks {
+			if (block.isModule == isModule && block.anchor == anchor) {
+				block.text = block.text + "\n" + text;
+				block.lines.push(line);
+				return;
+			}
+		}
+		self.result.blocks.push(DocBlock(isModule, text, line, col, anchor));
+	}
+
+	private void blockComment() {
+		self.advance();
+		self.advance();
+		while (self.pos < self.length && !(self.peek(0) == '*' && self.peek(1) == '/')) { self.advance(); }
+		self.advance();
+		self.advance();
+	}
+
+	/* A directive owns its whole line, spliced lines included, and is never
+	 * a token: both branches of a conditional are read as declarations. */
+	private void directive() {
+		while (self.pos < self.length) {
+			if (self.peek(0) == '\\' && self.peek(1) == '\n') {
+				self.advance();
+				self.advance();
+			} else if (self.peek(0) == '\\' && self.peek(1) == '\r' && self.peek(2) == '\n') {
+				self.advance();
+				self.advance();
+				self.advance();
+			} else if (self.peek(0) == '\n') {
+				return;
+			} else {
+				self.advance();
+			}
+		}
+	}
+
+	/* A string or character literal from `start`; `interpolated` keeps the
+	 * quotes inside an f-string's braces from ending it. */
+	private void literal(char quote, int line, int col, int start) {
+		bool interpolated = start < self.pos;
+		int depth = 0;
+		self.advance();
+		while (self.pos < self.length) {
+			char c = self.peek(0);
+			if (c == '\\') {
+				self.advance();
+				self.advance();
+				continue;
+			}
+			if (c == '\n') { break; }
+			if (interpolated && c == '{') {
+				if (depth == 0 && self.peek(1) == '{') { self.advance(); } else { depth = depth + 1; }
+			} else if (interpolated && c == '}') {
+				if (depth == 0 && self.peek(1) == '}') { self.advance(); } else if (depth > 0) { depth = depth - 1; }
+			} else if (c == quote && depth == 0) {
+				self.advance();
+				break;
+			}
+			self.advance();
+		}
+		self.result.tokens.push(SourceToken(SOURCE_TEXT, self.source.substring(start, self.pos - start), line, col));
+	}
+
+	private void word(SourceTokenKind kind) {
+		int line = self.line;
+		int col = self.col;
+		int start = self.pos;
+		self.advance();
+		while (self.pos < self.length && (Strings.isAlnum(self.peek(0)) || self.peek(0) == '_')) { self.advance(); }
+		if (kind == SOURCE_WORD && self.pos - start == 1 && self.source[start] == 'f' && self.peek(0) == '"') {
+			self.literal('"', line, col, start);
+			return;
+		}
+		self.result.tokens.push(SourceToken(kind, self.source.substring(start, self.pos - start), line, col));
+	}
+
+	private void number() {
+		int line = self.line;
+		int col = self.col;
+		int start = self.pos;
+		while (self.pos < self.length && (Strings.isAlnum(self.peek(0)) || self.peek(0) == '_' || (self.peek(0) == '.' && Strings.isDigit(self.peek(1))))) {
+			self.advance();
+		}
+		self.result.tokens.push(SourceToken(SOURCE_NUMBER, self.source.substring(start, self.pos - start), line, col));
+	}
+}
+
+enum DocTagKind {
+	DOC_TAG_PARAM,
+	DOC_TAG_RETURNS,
+	DOC_TAG_THROWS,
+	DOC_TAG_SEE,
+	DOC_TAG_EXAMPLE,
+	DOC_TAG_PLATFORM
+};
+
+/// One structured tag of a documentation comment.
+class DocTag {
+	public DocTagKind kind;
+	/// The parameter of `@param`, the symbol of `@see`, the platform of
+	/// `@platform`, or the title of `@example`.
+	public string name = "";
+	/// The support level of `@platform`.
+	public string level = "";
+	/// The description, the reason, or the example's code.
+	public string text = "";
+	/// Whether an `@example` is run as well as compiled.
+	public bool runnable = true;
+	public int line;
+
+	public DocTag(DocTagKind kind, int line) {
+		self.kind = kind;
+		self.line = line;
+	}
+}
+
+/// One part of a description: a paragraph of prose or a fenced code block.
+class DocSegment {
+	public bool isCode;
+	public string text;
+
+	public DocSegment(bool isCode, string text) {
+		self.isCode = isCode;
+		self.text = text;
+	}
+}
+
+/// A violation of the tag grammar, at its source line.
+class DocSyntaxProblem {
+	public int line;
+	public string message;
+
+	public DocSyntaxProblem(int line, string message) {
+		self.line = line;
+		self.message = message;
+	}
+}
+
+/// A documentation block read into its description and tags.
+class DocComment {
+	public bool isModule;
+	public int line;
+	/// The first paragraph, on one line.
+	public string summary = "";
+	public Vector<DocSegment> description;
+	public Vector<DocTag> tags;
+	public Vector<DocSyntaxProblem> problems;
+
+	public DocComment(bool isModule, int line) {
+		self.isModule = isModule;
+		self.line = line;
+		self.description = [];
+		self.tags = [];
+		self.problems = [];
+	}
+
+	/// @param kind the kind of tag wanted
+	/// @returns the tags of that kind, in source order
+	public Vector<DocTag> tagsOf(DocTagKind kind) {
+		Vector<DocTag> matches = [];
+		for tag in self.tags {
+			if (tag.kind == kind) { matches.push(tag); }
+		}
+		return matches;
+	}
+
+	/// @returns whether the block says anything at all
+	public bool isEmpty() { return self.description.isEmpty() && self.tags.isEmpty(); }
+}
+
+/// Reads a block's text by the tag grammar of docs/design/doc-comments.md.
+class DocTagReader {
+	private DocBlock block;
+	private Vector<string> lines;
+	private DocComment comment;
+
+	public DocTagReader(DocBlock block) {
+		self.block = block;
+		self.lines = Strings.split(block.text, "\n");
+		self.comment = DocComment(block.isModule, block.line);
+	}
+
+	class DocComment read(DocBlock block) { return DocTagReader(block).parse(); }
+
+	class Vector<string> platforms() { return ["linux", "macos", "windows", "ios", "android", "web"]; }
+
+	class Vector<string> levels() { return ["full", "partial", "unsupported"]; }
+
+	private int sourceLine(int index) {
+		if (index < self.block.lines.length) { return self.block.lines.get(index); }
+		return self.block.line;
+	}
+
+	private void problem(int index, string message) { self.comment.problems.push(DocSyntaxProblem(self.sourceLine(index), message)); }
+
+	class bool opensFence(string line) { return line.trim().startsWith("```"); }
+
+	/* A tag line starts with "@" and a lowercase name in its first column. */
+	class string tagName(string line) {
+		if (line.length < 2 || line[0] != '@') { return ""; }
+		int end = 1;
+		while (end < line.length && line[end] >= 'a' && line[end] <= 'z') { end = end + 1; }
+		if (end == 1) { return ""; }
+		if (end < line.length && line[end] != ' ' && line[end] != '\t') { return ""; }
+		return line.substring(1, end - 1);
+	}
+
+	private DocComment parse() {
+		Vector<string> description = [];
+		int index = 0;
+		bool fenced = false;
+		while (index < self.lines.length) {
+			string line = self.lines.get(index);
+			if (DocTagReader.opensFence(line)) {
+				fenced = !fenced;
+			} else if (!fenced && !DocTagReader.tagName(line).isEmpty()) {
+				break;
+			}
+			description.push(line);
+			index = index + 1;
+		}
+		if (fenced) { self.problem(0, "a code fence in the description is never closed"); }
+		self.describe(description);
+		while (index < self.lines.length) {
+			int start = index;
+			index = index + 1;
+			fenced = false;
+			while (index < self.lines.length) {
+				string line = self.lines.get(index);
+				if (DocTagReader.opensFence(line)) {
+					fenced = !fenced;
+				} else if (!fenced && !DocTagReader.tagName(line).isEmpty()) {
+					break;
+				}
+				index = index + 1;
+			}
+			self.tag(start, index);
+		}
+		return self.comment;
+	}
+
+	private void describe(Vector<string> lines) {
+		Vector<string> paragraph = [];
+		Vector<string> code = [];
+		bool fenced = false;
+		for line in lines {
+			if (DocTagReader.opensFence(line)) {
+				if (fenced) {
+					self.comment.description.push(DocSegment(true, code.join("\n")));
+					code = [];
+				} else if (!paragraph.isEmpty()) {
+					self.comment.description.push(DocSegment(false, paragraph.join("\n")));
+					paragraph = [];
+				}
+				fenced = !fenced;
+			} else if (fenced) {
+				code.push(line);
+			} else if (line.trim().isEmpty()) {
+				if (!paragraph.isEmpty()) {
+					self.comment.description.push(DocSegment(false, paragraph.join("\n")));
+					paragraph = [];
+				}
+			} else {
+				paragraph.push(line);
+			}
+		}
+		if (!paragraph.isEmpty()) { self.comment.description.push(DocSegment(false, paragraph.join("\n"))); }
+		for segment in self.comment.description {
+			if (!segment.isCode) {
+				self.comment.summary = DocTagReader.oneLine(segment.text);
+				break;
+			}
+		}
+	}
+
+	/// @param text prose that may span lines
+	/// @returns the words of `text` separated by single spaces
+	class string oneLine(string text) {
+		Vector<string> words = [];
+		for line in Strings.split(text, "\n") {
+			string trimmed = line.trim();
+			if (!trimmed.isEmpty()) { words.push(trimmed); }
+		}
+		return words.join(" ");
+	}
+
+	/* The text after the tag name on line `start`, then every later line of
+	 * the tag, on one line. */
+	private string prose(int start, int end, string rest) {
+		Vector<string> parts = [rest];
+		for (int index = start + 1; index < end; index++) { parts.push(self.lines.get(index)); }
+		return DocTagReader.oneLine(parts.join("\n"));
+	}
+
+	class string firstWord(string text) {
+		string trimmed = text.trim();
+		int end = 0;
+		while (end < trimmed.length && trimmed[end] != ' ' && trimmed[end] != '\t') { end = end + 1; }
+		return trimmed.substring(0, end);
+	}
+
+	class string afterFirstWord(string text) {
+		string trimmed = text.trim();
+		string first = DocTagReader.firstWord(trimmed);
+		return trimmed.substring(first.length, trimmed.length - first.length).trim();
+	}
+
+	private void tag(int start, int end) {
+		string header = self.lines.get(start);
+		string name = DocTagReader.tagName(header);
+		string rest = header.substring(name.length + 1, header.length - name.length - 1).trim();
+		int line = self.sourceLine(start);
+		if (name == "param") {
+			DocTag tag = DocTag(DOC_TAG_PARAM, line);
+			tag.name = DocTagReader.firstWord(rest);
+			tag.text = self.prose(start, end, DocTagReader.afterFirstWord(rest));
+			if (self.comment.isModule) {
+				self.problem(start, "@param cannot document a file");
+			} else if (tag.name.isEmpty()) {
+				self.problem(start, "@param needs a parameter name");
+			} else if (tag.text.isEmpty()) {
+				self.problem(start, f"@param {tag.name} needs a description");
+			} else {
+				self.comment.tags.push(tag);
+			}
+		} else if (name == "returns" || name == "throws") {
+			DocTag tag = DocTag(name == "returns" ? DOC_TAG_RETURNS : DOC_TAG_THROWS, line);
+			tag.text = self.prose(start, end, rest);
+			if (self.comment.isModule) {
+				self.problem(start, f"@{name} cannot document a file");
+			} else if (tag.text.isEmpty()) {
+				self.problem(start, f"@{name} needs a description");
+			} else {
+				self.comment.tags.push(tag);
+			}
+		} else if (name == "see") {
+			DocTag tag = DocTag(DOC_TAG_SEE, line);
+			tag.name = DocTagReader.firstWord(rest);
+			if (tag.name.isEmpty() || !self.prose(start, end, DocTagReader.afterFirstWord(rest)).isEmpty()) {
+				self.problem(start, "@see takes exactly one symbol");
+			} else {
+				self.comment.tags.push(tag);
+			}
+		} else if (name == "platform") {
+			self.platform(start, end, rest);
+		} else if (name == "example") {
+			self.example(start, end, rest);
+		} else {
+			self.problem(start, f"unknown tag '@{name}'");
+		}
+	}
+
+	private void platform(int start, int end, string rest) {
+		DocTag tag = DocTag(DOC_TAG_PLATFORM, self.sourceLine(start));
+		tag.name = DocTagReader.firstWord(rest);
+		string afterName = DocTagReader.afterFirstWord(rest);
+		tag.level = DocTagReader.firstWord(afterName);
+		tag.text = self.prose(start, end, DocTagReader.afterFirstWord(afterName));
+		if (!DocTagReader.platforms().contains(tag.name)) {
+			self.problem(start, f"@platform names '{tag.name}', which is not one of linux, macos, windows, ios, android, web");
+			return;
+		}
+		if (!DocTagReader.levels().contains(tag.level)) {
+			self.problem(start, f"@platform {tag.name} needs a level: full, partial or unsupported");
+			return;
+		}
+		for earlier in self.comment.tags {
+			if (earlier.kind == DOC_TAG_PLATFORM && earlier.name == tag.name) {
+				self.problem(start, f"@platform {tag.name} is given twice");
+				return;
+			}
+		}
+		self.comment.tags.push(tag);
+	}
+
+	private void example(int start, int end, string title) {
+		DocTag tag = DocTag(DOC_TAG_EXAMPLE, self.sourceLine(start));
+		tag.name = title;
+		int first = start + 1;
+		while (first < end && self.lines.get(first).trim().isEmpty()) { first = first + 1; }
+		int last = end;
+		while (last > first && self.lines.get(last - 1).trim().isEmpty()) { last = last - 1; }
+		if (first >= last) {
+			self.problem(start, "@example needs an indented or fenced block of code");
+			return;
+		}
+		Vector<string> code = [];
+		if (DocTagReader.opensFence(self.lines.get(first))) {
+			string info = self.lines.get(first).trim();
+			info = info.substring(3, info.length - 3).trim();
+			if (info == "btrc no-run" || info == "no-run") {
+				tag.runnable = false;
+			} else if (info != "" && info != "btrc") {
+				self.problem(first, f"an @example fence is 'btrc' or 'btrc no-run', not '{info}'");
+				return;
+			}
+			int close = first + 1;
+			while (close < last && !DocTagReader.opensFence(self.lines.get(close))) {
+				code.push(self.lines.get(close));
+				close = close + 1;
+			}
+			if (close >= last) {
+				self.problem(first, "the @example fence is never closed");
+				return;
+			}
+			if (close + 1 < last) {
+				self.problem(close + 1, "nothing may follow the closing fence of an @example");
+				return;
+			}
+		} else {
+			for (int index = first; index < last; index++) {
+				string line = self.lines.get(index);
+				if (line.trim().isEmpty()) {
+					code.push("");
+				} else if (line.startsWith("\t")) {
+					code.push(line.substring(1, line.length - 1));
+				} else if (line.startsWith("    ")) {
+					code.push(line.substring(4, line.length - 4));
+				} else {
+					self.problem(index, "an @example line is indented by four spaces or a tab, or the block is fenced");
+					return;
+				}
+			}
+		}
+		tag.text = code.join("\n");
+		if (tag.text.trim().isEmpty()) {
+			self.problem(start, "@example needs an indented or fenced block of code");
+			return;
+		}
+		self.comment.tags.push(tag);
+	}
+}

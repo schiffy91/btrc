@@ -1,0 +1,114 @@
+//! Plane shapes and their measures.
+//!
+//! Everything here is pure arithmetic, so it behaves the same on every
+//! platform the compiler targets.
+//!
+//! ```
+//! Circle unit = Circle(1);
+//! ```
+
+/// The ratio of a circle's circumference to its diameter, times one thousand.
+static const int PI_THOUSANDTHS = 3142;
+
+/// A length in whole units.
+typedef int Length;
+
+/// How a shape is drawn.
+enum Stroke {
+	/// An unbroken outline.
+	STROKE_SOLID,
+	/// A dashed outline.
+	STROKE_DASHED
+};
+
+/// The result of measuring a shape.
+enum class Measure {
+	/// The shape's area, in thousandths of a square unit.
+	Area(int thousandths),
+	/// The shape has no area: a line or a point.
+	Degenerate
+}
+
+/// A position on the plane.
+struct Point {
+	/// Distance from the left edge.
+	int x;
+	/// Distance from the top edge.
+	int y;
+};
+
+/// Anything that has an area.
+///
+/// @see Circle
+interface IShape {
+	/// Measures the shape.
+	///
+	/// @returns the area, or `Measure.Degenerate` for a shape without one
+	Measure measure();
+}
+
+/// A circle, by its centre and radius.
+///
+/// @example
+///     Circle unit = Circle(1);
+///     if (unit.diameter != 2) { return 1; }
+/// @see IShape
+/// @see scaled
+class Circle implements IShape {
+	/// The centre of the circle.
+	public Point centre;
+	private Length radius;
+
+	/// Twice the radius.
+	public Length diameter {
+		get { return self.radius * 2; }
+	}
+
+	/// Builds a circle around the origin.
+	///
+	/// @param radius the radius, zero or more
+	/// @throws when `radius` is negative
+	public Circle(Length radius) {
+		if (radius < 0) { throw "a radius cannot be negative"; }
+		self.radius = radius;
+	}
+
+	/// Measures the circle with `PI_THOUSANDTHS`.
+	///
+	/// @returns the area, or `Measure.Degenerate` when the radius is zero
+	/// @see diameter
+	public Measure measure() {
+		if (self.radius == 0) { return Measure.Degenerate(); }
+		return Measure.Area(self.radius * self.radius * PI_THOUSANDTHS);
+	}
+
+	/// The circle of radius one.
+	///
+	/// @returns a new circle each time
+	class Circle unit() { return Circle(1); }
+
+	private void reset() { self.radius = 0; }
+}
+
+/// Scales a length by a whole factor.
+///
+/// A factor below one is an error: use `Vector<int>` & friends for anything
+/// that shrinks.
+///
+/// @param length the length to scale
+/// @param factor how many times longer the result is, one by
+/// default
+/// @returns `length` times `factor`
+/// @throws when `factor` is below one
+/// @example Doubling
+/// ```btrc
+/// int main() {
+///     return scaled(2, 2) == 4 ? 0 : 1;
+/// }
+/// ```
+/// @platform android partial Overflow is not trapped: Android builds pass
+/// `-fwrapv`, so a product past the range of `int` wraps.
+Length scaled(Length length, int factor = 1) {
+	if (factor < 1) { throw "a factor is one or more"; }
+	return length * factor;
+}

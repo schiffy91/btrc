@@ -42,6 +42,7 @@ CANONICAL_TARGETS = (
     "format",
     "format-check",
     "bench",
+    "docs",
     "extension",
     "linux-ci",
     "devcontainer",

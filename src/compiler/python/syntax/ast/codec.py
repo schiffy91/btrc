@@ -62,7 +62,7 @@ class AstCanonicalRenderer:
             if type(value).__module__ != generated_ast.__name__:
                 raise TypeError(f"unsupported canonical AST value: {type(value).__name__}")
             template = template or bool(getattr(value, "generic_params", None))
-            node_fields = [item for item in fields(value) if self._positions or item.name not in self._POSITIONS]
+            node_fields = [item for item in fields(value) if self._renders(value, item.name)]
             if not node_fields:
                 return f"({type(value).__name__})"
             body = "\n".join(
@@ -71,6 +71,13 @@ class AstCanonicalRenderer:
             )
             return f"({type(value).__name__}\n{body})"
         raise TypeError(f"unsupported canonical AST value: {type(value).__name__}")
+
+    def _renders(self, node: Any, name: str) -> bool:
+        if name == "doc_comments":
+            # The side table renders only when it holds a block, so a program
+            # without doc comments keeps its text; an identity never holds it.
+            return self._positions and bool(node.doc_comments)
+        return self._positions or name not in self._POSITIONS
 
     def _field(self, node: Any, name: str, depth: int, template: bool) -> str:
         value = None if name == "source_file" else getattr(node, name)

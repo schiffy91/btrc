@@ -25,6 +25,7 @@ class AstIdentity {
 class AstStructure {
 	class void children(Node node, Vector<Node> out) {
 		if (node.declarationsStorage != null) { for child in node.declarationsStorage { out.push(child); } }
+		if (node.docCommentsStorage != null) { for child in node.docCommentsStorage { out.push(child); } }
 		if (node.spec != null) { out.push(node.spec); }
 		if (node.membersStorage != null) { for child in node.membersStorage { out.push(child); } }
 		if (node.methodsStorage != null) { for child in node.methodsStorage { out.push(child); } }
@@ -178,6 +179,9 @@ class AstCanonicalRenderer {
 		if (node.kind == NK_PROGRAM) {
 			string out = "(Program";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "declarations=" + self.canonNodeList(node.declarations(), d + 1);
+			/* The side table renders only when it holds a block, so a program
+			 * without doc comments keeps its text; an identity never holds it. */
+			if (self.positions && node.docComments().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "doc_comments=" + self.canonNodeList(node.docComments(), d + 1); }
 			return out + ")";
 		} else if (node.kind == NK_PREPROCESSOR_DIRECTIVE) {
 			string out = "(PreprocessorDirective";
@@ -823,6 +827,15 @@ class AstCanonicalRenderer {
 		} else if (node.kind == NK_INDEX_DESIGNATOR) {
 			string out = "(IndexDesignator";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "index=" + self.canonNode(node.index, d + 1);
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
+			return out + ")";
+		} else if (node.kind == NK_DOC_COMMENT) {
+			string out = "(DocComment";
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "text=" + self.canonStr(node.text);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_module=" + self.canonBool(node.isModule);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "target_line=" + self.canonInt(node.targetLine);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "target_col=" + self.canonInt(node.targetCol);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
 			return out + ")";

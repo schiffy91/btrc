@@ -151,6 +151,11 @@ class TokenKind(Enum):
     PATH_SPEC = auto()  # raw import path: ./x.btrc, ../y, /abs, ~/home
     EOF = auto()
 
+    # Documentation comment blocks (grammar @doc_comments). The lexer records
+    # them beside the token stream; neither kind is ever a stream token.
+    DOC_COMMENT = auto()  # /// lines: the text, markers removed
+    MODULE_DOC_COMMENT = auto()  # //! lines
+
 
 @dataclass
 class Token:

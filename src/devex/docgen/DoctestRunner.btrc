@@ -1,0 +1,154 @@
+//! Doctests: every `@example` compiled and run.
+//!
+//! `DoctestRunner` does not link a compiler. It spawns the one it is given,
+//! builds each example through the native link plan and runs the result, so
+//! the examples are tested against whichever compiler the caller chooses.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
+import Library.System.Process;
+
+import ./CommentScanner.btrc;
+import ./DocModel.btrc;
+
+/// One example and where it was written.
+class Doctest {
+	public string path;
+	public int line;
+	public string subject;
+	public string code;
+	public bool runnable;
+
+	public Doctest(string path, string subject, DocTag tag) {
+		self.path = path;
+		self.line = tag.line;
+		self.subject = subject;
+		self.code = tag.text;
+		self.runnable = tag.runnable;
+	}
+}
+
+/// Builds and runs a model's examples and reports each failure to the model.
+class DoctestRunner {
+	private string compiler;
+	private string nativePlan;
+	/// How many examples passed in the last `run`.
+	public int passed = 0;
+
+	/// @param compiler the compiler executable: `btrcc` or `btrcpy`
+	/// @param nativePlan the `btrc-native-plan` executable
+	public DoctestRunner(string compiler, string nativePlan) {
+		self.compiler = compiler;
+		self.nativePlan = nativePlan;
+	}
+
+	/// @param model a loaded model
+	/// @returns its examples in package, module and source order
+	class Vector<Doctest> collect(DocModel model) {
+		Vector<Doctest> tests = [];
+		for package in model.packages {
+			DoctestRunner.add(tests, package.docPath, f"package {package.name}", package.doc);
+			for module in package.modules {
+				DoctestRunner.add(tests, module.path, f"module {module.name}", module.doc);
+				for symbol in module.symbols { DoctestRunner.addSymbol(tests, module.path, symbol); }
+			}
+		}
+		return tests;
+	}
+
+	class void addSymbol(Vector<Doctest> tests, string path, DocSymbol symbol) {
+		DoctestRunner.add(tests, path, symbol.qualifiedName, symbol.doc);
+		for member in symbol.members { DoctestRunner.addSymbol(tests, path, member); }
+	}
+
+	class void add(Vector<Doctest> tests, string path, string subject, DocComment? doc) {
+		if (doc == null) { return; }
+		for tag in doc.tagsOf(DOC_TAG_EXAMPLE) { tests.push(Doctest(path, subject, tag)); }
+	}
+
+	/// The program an example is compiled as. An example that defines `main`
+	/// is the program; any other becomes the body of `main`, with its imports
+	/// moved above it and `return 0;` after it unless its last line returns.
+	///
+	/// @param code the example as written
+	/// @returns the source of a complete program
+	class string program(string code) {
+		Vector<string> lines = Strings.split(code, "\n");
+		Vector<string> imports = [];
+		Vector<string> body = [];
+		for line in lines {
+			if (line.startsWith("int main(") || line.startsWith("void main(")) { return code + "\n"; }
+			if (line.trim().startsWith("import ")) {
+				imports.push(line.trim());
+			} else {
+				body.push(line.isEmpty() ? "" : "\t" + line);
+			}
+		}
+		while (!body.isEmpty() && body.last().isEmpty()) { body.pop(); }
+		while (!body.isEmpty() && body.first().isEmpty()) { body.remove(0); }
+		bool returns = !body.isEmpty() && body.last().trim().startsWith("return");
+		string header = imports.isEmpty() ? "" : imports.join("\n") + "\n\n";
+		return header + "int main() {\n" + body.join("\n") + (returns ? "\n}\n" : "\n\treturn 0;\n}\n");
+	}
+
+	/* The first lines of a tool's output, enough to name the failure. */
+	class string excerpt(ExecResult result) {
+		string text = result.err.trim().isEmpty() ? result.out.trim() : result.err.trim();
+		Vector<string> lines = Strings.split(text, "\n");
+		if (lines.length > 6) { lines = lines.slice(0, 6); }
+		return lines.join(" | ");
+	}
+
+	private ExecResult launch(string executable, Vector<string> arguments, int timeoutMilliseconds) {
+		try {
+			return Process.run(executable, arguments, timeoutMilliseconds=timeoutMilliseconds);
+		} catch (string error) {
+			return ExecResult(127, "", error, executable);
+		}
+	}
+
+	/// Builds and runs every example of `model`; each failure becomes a
+	/// `doctest-failed` problem of the model.
+	///
+	/// @param model a loaded model
+	public void run(DocModel model) {
+		self.passed = 0;
+		Vector<Doctest> tests = DoctestRunner.collect(model);
+		if (tests.isEmpty()) { return; }
+		string work = FileSystem.tempDir("btrcdoc-");
+		if (work.isEmpty()) {
+			model.report(tests.first().path, tests.first().line, "doctest-failed", "cannot create a temporary directory for the examples");
+			return;
+		}
+		for (int index = 0; index < tests.length; index++) {
+			Doctest test = tests.get(index);
+			string failure = self.failure(test, PathTools.joinFor(work, f"example-{index}", false));
+			if (failure.isEmpty()) {
+				self.passed = self.passed + 1;
+			} else {
+				model.report(test.path, test.line, "doctest-failed", f"the example of {test.subject} {failure}");
+			}
+		}
+		FileSystem.removeRecursive(work);
+	}
+
+	/* Why `test` fails, or "" when it passes. */
+	private string failure(Doctest test, string directory) {
+		if (FileSystem.mkdirp(directory, 0o700) != 0) { return "has no working directory"; }
+		string source = PathTools.joinFor(directory, "Example.btrc", false);
+		string generated = PathTools.joinFor(directory, "example.c", false);
+		string plan = PathTools.joinFor(directory, "example.plan.json", false);
+		string executable = PathTools.joinFor(directory, "example", false);
+		if (!FileSystem.writeText(source, DoctestRunner.program(test.code))) { return "cannot be written to disk"; }
+		ExecResult compiled = self.launch(self.compiler, ["--emit-link-plan", plan, source, "-o", generated], 600000);
+		if (!compiled.ok()) { return f"does not compile: {DoctestRunner.excerpt(compiled)}"; }
+		ExecResult linked = self.launch(self.nativePlan, ["--plan", plan, "--generated-c", generated, "--output", executable], 600000);
+		if (!linked.ok()) { return f"does not link: {DoctestRunner.excerpt(linked)}"; }
+		if (!test.runnable) { return ""; }
+		ExecResult ran = self.launch(executable, [], 60000);
+		if (ran.timedOut) { return "did not finish within 60 seconds"; }
+		if (!ran.ok()) { return f"exits with status {ran.code}: {DoctestRunner.excerpt(ran)}"; }
+		return "";
+	}
+}

@@ -17,7 +17,10 @@ module Btrc {
     -- Top-level program
     -- ================================================================
 
-    program = Program(decl* declarations)
+    -- doc_comments is a side table (docs/design/doc-comments.md), in source
+    -- order: documentation is never a field of the declaration it describes,
+    -- so declarations compare, hash and render the same with or without it.
+    program = Program(decl* declarations, doc_comment* doc_comments)
 
     -- ================================================================
     -- Declarations
@@ -250,4 +253,17 @@ module Btrc {
     designator   = FieldDesignator(identifier field)
                  | IndexDesignator(expr index)
                  attributes(int line, int col)
+
+    -- ================================================================
+    -- Documentation comments
+    -- ================================================================
+
+    -- One block of `///` lines (is_module=false) or `//!` lines
+    -- (is_module=true); text is the lines joined by "\n", markers removed.
+    -- line/col is the block's first marker. target_line/target_col is the
+    -- line/col of the declaration node the block documents, or 0:0 when it
+    -- documents none; a module block's target is always 0:0.
+    doc_comment  = DocComment(string text, bool is_module,
+                              int target_line, int target_col)
+                   attributes(int line, int col)
 }

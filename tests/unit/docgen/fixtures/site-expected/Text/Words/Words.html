@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Words · Sample reference</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../">
+<header class="top">
+<a class="brand" href="../../index.html">Sample reference</a>
+<nav><a href="../../index.html">Packages</a><a href="../../platforms.html">Platform support</a></nav>
+<div class="search"><input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search the documentation"><ol id="results" hidden></ol></div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<h2>Shapes</h2>
+<ul>
+<li><a href="../../Shapes/Kit/index.html">Shapes.Kit</a>
+</li>
+</ul>
+<h2>Text</h2>
+<ul>
+<li class="current"><a href="../../Text/Words/index.html">Text.Words</a>
+<ul>
+<li><a href="../../Text/Words/Words.html">Words</a></li>
+</ul>
+</li>
+</ul>
+</aside>
+<main>
+<h1>Words</h1>
+<p class="crumbs"><a href="../../Text/Words/index.html">Text.Words</a></p>
+<pre class="import"><code>import Library.Text.Words;</code></pre>
+<p class="badges"><span class="badge full" title="Linux: full">Linux</span><span class="badge full" title="macOS: full">macOS</span><span class="badge full" title="Windows: full">Windows</span><span class="badge full" title="iOS: full">iOS</span><span class="badge full" title="Android: full">Android</span><span class="badge full" title="Web: full">Web</span></p>
+<p>Counting words.</p>
+<ul class="contents">
+<li><a href="#wordCount"><code>wordCount</code></a> <span class="kind">function</span> Counts the words of a line.</li>
+</ul>
+<section class="symbol" id="wordCount">
+<h2><span class="kind">function</span> wordCount</h2>
+<pre class="signature"><code>int wordCount(string line)</code></pre>
+<p>Counts the words of a line.</p>
+<h4>Parameters</h4>
+<dl class="params">
+<dt><code>line</code></dt><dd>text with words separated by single spaces</dd>
+</dl>
+<h4>Returns</h4>
+<p>the number of words; zero for an empty line</p>
+<h4>Example</h4>
+<pre class="example"><code>if (wordCount(&quot;one two&quot;) != 2) { return 1; }</code></pre>
+</section>
+</main>
+</div>
+<script src="../../assets/search-index.js"></script>
+<script src="../../assets/search.js"></script>
+</body>
+</html>

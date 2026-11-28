@@ -1,62 +1,176 @@
-/* btrc standard library — Platform
- * Platform probes, process identity, and environment access.
- */
+//! Platform probes, process identity and environment access.
+//!
+//! Every member is static: `Platform.isWindows()`, `Environment.get("HOME", "")`.
+//! The platform probes report the compilation target, not the machine that
+//! ran the compiler, so a program cross-compiled for Windows answers true to
+//! `isWindows()` wherever it was built.
+//!
+//! @example
+//!     import Library.System.Platform;
+//!
+//!     string separator = Platform.pathSeparator();
+//!     string home = Environment.get("HOME", "");
+//!     if (separator.isEmpty() || Platform.pid() <= 0) { return 1; }
+//!     print(f"running as process {Platform.pid()} with home '{home}'");
 
 import Library.Core.Text.Strings;
 
+/// Facts about the platform the program was compiled for and the process it
+/// runs in.
+///
+/// @see Environment
 class Platform {
 	/* The C compiler's target, not the transpiling host: 0 = other, 1 = macOS,
 	 * 2 = Linux, 3 = Windows, 4 = iOS (device or simulator), 5 = Android.
 	 * Fixed at C compile time, so no probe or cache. */
+
+	/// Whether the program was compiled for macOS.
+	///
+	/// @returns true on macOS, false on iOS and everywhere else
 	class bool isMacOS() { return __btrc_target_platform() == 1; }
 
+	/// Whether the program was compiled for Linux.
+	///
+	/// @returns true on desktop and server Linux, false on Android
 	class bool isLinux() { return __btrc_target_platform() == 2; }
 
+	/// Whether the program was compiled for Windows.
+	///
+	/// @returns true on Windows
 	class bool isWindows() { return __btrc_target_platform() == 3; }
 
+	/// Whether the program was compiled for iOS or iPadOS.
+	///
+	/// @returns true on a device and in the simulator
 	class bool isIOS() { return __btrc_target_platform() == 4; }
 
+	/// Whether the program was compiled for Android.
+	///
+	/// @returns true on Android
 	class bool isAndroid() { return __btrc_target_platform() == 5; }
 
-	/* macOS or iOS: the Darwin kernel and Apple's frameworks. */
+	/// Whether the platform is one of Apple's: the Darwin kernel and Apple's
+	/// frameworks.
+	///
+	/// @returns true on macOS and iOS
+	/// @see isMacOS
+	/// @see isIOS
 	class bool isApple() { return __btrc_target_platform() == 1 || __btrc_target_platform() == 4; }
 
+	/// Whether the platform is a phone or tablet system.
+	///
+	/// @returns true on iOS and Android
 	class bool isMobile() { return Platform.isIOS() || Platform.isAndroid(); }
 
+	/// Whether the platform has POSIX paths, permissions and process identity.
+	///
+	/// @returns true everywhere but Windows
 	class bool isUnix() { return !Platform.isWindows(); }
 
+	/// The character that separates the directories of a path.
+	///
+	/// @returns a backslash on Windows and a slash elsewhere
 	class string pathSeparator() { return Platform.isWindows() ? "\\" : "/"; }
 
+	/// The id of the running process.
+	///
+	/// @returns the process id, always positive
 	class int pid() { return PlatformProvider.pid(); }
 
+	/// The real user id of the process.
+	///
+	/// @returns the id of the user who started the process
+	/// @platform windows partial Always 0: Windows has no POSIX user ids. The
+	/// value is a placeholder and must never grant privileges; use `isRoot`.
+	/// @see euid
 	class int uid() { return PlatformProvider.uid(); }
 
+	/// The effective user id of the process: the identity its permissions are
+	/// checked against.
+	///
+	/// @returns the effective user id
+	/// @platform windows partial Always 0: Windows has no POSIX user ids. The
+	/// value is a placeholder and must never grant privileges; use `isRoot`.
+	/// @see uid
 	class int euid() { return PlatformProvider.euid(); }
 
+	/// Whether the process runs with POSIX root privileges.
+	///
+	/// @returns true when the effective user id is 0 on a Unix platform
+	/// @platform windows partial Always false: Windows has no POSIX root
+	/// identity, and an elevated process is not reported as root.
 	class bool isRoot() {
 		/* Windows has no POSIX root identity; the compatibility getuid/euid
 		 * value is only a sentinel and must never grant privileges. */
 		return !Platform.isWindows() && Platform.euid() == 0;
 	}
 
+	/// The name of the machine.
+	///
+	/// @returns the host name, or "" when it cannot be read
+	/// @platform windows partial Reads the `COMPUTERNAME` environment variable
+	/// instead of asking the system, so the result is "" in a process whose
+	/// environment was cleared.
 	class string hostname() { return PlatformProvider.hostname(); }
 
+	/// Replaces the mask that removes permission bits from the files and
+	/// directories the process creates.
+	///
+	/// @param mask the permission bits to remove, as in `0o077`
+	/// @returns the mask that was in force before the call
 	class int setUmask(int mask) { return PlatformProvider.setUmask(mask); }
 
+	/// Stops the system from writing a core file if the process crashes, so
+	/// secrets held in memory do not reach the disk.
+	///
+	/// @returns whether the limit was lowered
+	/// @platform windows partial Changes nothing and returns true: a Windows
+	/// process has no core-file size limit to lower.
 	class bool disableCoreDumps() { return PlatformProvider.disableCoreDumps(); }
 
+	/// Sets an environment variable of the running process.
+	///
+	/// @param name the variable, non-empty and without "="
+	/// @param value the new value; null sets the empty string
+	/// @param overwrite whether to replace a value the variable already has
+	/// @returns whether the environment now holds the variable
+	/// @see Environment.set
 	class bool setEnv(string name, string value, bool overwrite = true) { return Environment.set(name, value, overwrite); }
 
+	/// Removes an environment variable of the running process.
+	///
+	/// @param name the variable, non-empty and without "="
+	/// @returns whether the variable is gone
+	/// @see Environment.unset
 	class bool unsetEnv(string name) { return Environment.unset(name); }
 
-	/* The process working directory, or "" when it cannot be read. */
+	/// The working directory of the process.
+	///
+	/// @returns the absolute path, or "" when it cannot be read
 	class string currentDirectory() { return PlatformProvider.currentDirectory(); }
 
-	/* The invoked program name or executable path, or "" when unavailable. */
+	/// The name the program was started under.
+	///
+	/// @returns the invoked program name or the executable's path, or "" when
+	/// neither is available
 	class string programName() { return PlatformProvider.programName(); }
 }
 
+/// The environment variables of the running process.
+///
+/// @example
+///     import Library.System.Platform;
+///
+///     if (!Environment.set("BTRC_DOC_EXAMPLE", "on")) { return 1; }
+///     if (Environment.get("BTRC_DOC_EXAMPLE", "off") != "on") { return 1; }
+///     if (!Environment.unset("BTRC_DOC_EXAMPLE")) { return 1; }
+///     if (Environment.has("BTRC_DOC_EXAMPLE")) { return 1; }
 class Environment {
+	/// Reads a variable.
+	///
+	/// @param name the variable to read
+	/// @param fallback what to return when the variable is unset or empty
+	/// @returns the variable's value, or `fallback`
 	class string get(string name, string fallback) {
 		if (name == null) { return fallback; }
 		char* value = getenv(name);
@@ -64,17 +178,33 @@ class Environment {
 		return Strings.copy(value);
 	}
 
+	/// Whether a variable is set to a non-empty value.
+	///
+	/// @param name the variable to look for
+	/// @returns false when the variable is unset or empty
 	class bool has(string name) {
 		if (name == null) { return false; }
 		char* value = getenv(name);
 		return value != NULL && value[0] != '\0';
 	}
 
+	/// Sets a variable.
+	///
+	/// @param name the variable, non-empty and without "="
+	/// @param value the new value; null sets the empty string
+	/// @param overwrite whether to replace a value the variable already has
+	/// @returns whether the environment now holds the variable; false for a
+	/// name that is null, empty or contains "="
 	class bool set(string name, string value, bool overwrite = true) {
 		if (name == null || name.isEmpty() || name.contains("=")) { return false; }
 		return PlatformProvider.setEnv(name, value == null ? "" : value, overwrite);
 	}
 
+	/// Removes a variable.
+	///
+	/// @param name the variable, non-empty and without "="
+	/// @returns whether the variable is gone; false for a name that is null,
+	/// empty or contains "="
 	class bool unset(string name) {
 		if (name == null || name.isEmpty() || name.contains("=")) { return false; }
 		return PlatformProvider.unsetEnv(name);

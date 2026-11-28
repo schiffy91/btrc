@@ -1,0 +1,556 @@
+//! The static wiki.
+//!
+//! `SiteRenderer` turns a loaded `DocModel` into HTML pages, one stylesheet,
+//! one script and a search index. The pages load nothing from the network and
+//! hold no time or host name: the same model always renders the same bytes.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
+
+import ./CommentScanner.btrc;
+import ./DeclExtractor.btrc;
+import ./DocModel.btrc;
+
+/// One file of the rendered site, by its path under the output directory.
+class SiteFile {
+	public string path;
+	public string content;
+
+	public SiteFile(string path, string content) {
+		self.path = path;
+		self.content = content;
+	}
+}
+
+/// Renders a model as a site.
+class SiteRenderer {
+	private DocModel model;
+	private string title;
+	private Vector<SiteFile> files;
+
+	/// @param model a loaded model
+	/// @param title the site's name, shown on every page
+	public SiteRenderer(DocModel model, string title) {
+		self.model = model;
+		self.title = title;
+		self.files = [];
+	}
+
+	/// @returns every file of the site, sorted by path
+	public Vector<SiteFile> render() {
+		self.files = [];
+		self.files.push(SiteFile("assets/style.css", SiteRenderer.stylesheet()));
+		self.files.push(SiteFile("assets/search.js", SiteRenderer.script()));
+		self.files.push(SiteFile("assets/search-index.js", self.searchIndex()));
+		self.files.push(SiteFile("index.html", self.page("index.html", "Packages", null, self.overview())));
+		self.files.push(SiteFile("platforms.html", self.page("platforms.html", "Platform support", null, self.matrix())));
+		for package in self.model.packages {
+			self.files.push(SiteFile(package.link, self.page(package.link, package.name, package, self.packageBody(package))));
+			for module in package.modules {
+				self.files.push(SiteFile(module.link, self.page(module.link, module.name, package, self.moduleBody(package, module))));
+			}
+		}
+		self.files.sortBy((SiteFile left, SiteFile right) => Strings.lessThan(left.path, right.path));
+		return self.files;
+	}
+
+	/// Renders the site into `directory`, creating it as needed.
+	///
+	/// @param directory the output directory
+	/// @returns whether every file was written
+	public bool write(string directory) {
+		for file in self.render() {
+			string path = PathTools.joinFor(directory, file.path, false);
+			if (FileSystem.mkdirp(PathTools.dirnameFor(path, false), 0o755) != 0) { return false; }
+			if (!FileSystem.writeText(path, file.content)) { return false; }
+		}
+		return true;
+	}
+
+	/* ---- Text ---- */
+
+	/// @param text any text
+	/// @returns `text` with the characters HTML reserves escaped
+	class string escape(string text) { return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;"); }
+
+	/* Prose on one line: escaped, with `code` spans. */
+	class string prose(string text) {
+		string escaped = SiteRenderer.escape(DocTagReader.oneLine(text));
+		Vector<string> parts = Strings.split(escaped, "`");
+		if (parts.length % 2 == 0) { return escaped; }
+		StringBuilder out = StringBuilder();
+		for (int index = 0; index < parts.length; index++) {
+			if (index % 2 == 1) {
+				out.append("<code>" + parts.get(index) + "</code>");
+			} else {
+				out.append(parts.get(index));
+			}
+		}
+		return out.toString();
+	}
+
+	/* "../" once per directory between `page` and the site root. */
+	class string rootOf(string page) { return Strings.repeat("../", Strings.count(page, "/")); }
+
+	class string anchor(string href, string text) { return "<a href=\"" + href + "\">" + text + "</a>"; }
+
+	class string badge(string platform, string level) { return "<span class=\"badge " + level + "\" title=\"" + Platforms.title(platform) + ": " + level + "\">" + Platforms.title(platform) + "</span>"; }
+
+	class string cells(Vector<string> levels) {
+		Vector<string> platforms = Platforms.names();
+		StringBuilder out = StringBuilder();
+		for (int slot = 0; slot < platforms.length; slot++) {
+			string level = levels.get(slot);
+			out.append("<td class=\"cell " + level + "\" title=\"" + Platforms.title(platforms.get(slot)) + ": " + level + "\">" + level + "</td>");
+		}
+		return out.toString();
+	}
+
+	class string platformHeads() {
+		StringBuilder out = StringBuilder();
+		for platform in Platforms.names() { out.append("<th>" + Platforms.title(platform) + "</th>"); }
+		return out.toString();
+	}
+
+	/* ---- Page shell ---- */
+
+	private string page(string path, string heading, DocPackage? current, string body) {
+		string root = SiteRenderer.rootOf(path);
+		Vector<string> lines = [
+			"<!DOCTYPE html>",
+			"<html lang=\"en\">",
+			"<head>",
+			"<meta charset=\"utf-8\">",
+			"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+			"<title>" + SiteRenderer.escape(heading) + " · " + SiteRenderer.escape(self.title) + "</title>",
+			"<link rel=\"stylesheet\" href=\"" + root + "assets/style.css\">",
+			"</head>",
+			"<body data-root=\"" + root + "\">",
+			"<header class=\"top\">",
+			"<a class=\"brand\" href=\"" + root + "index.html\">" + SiteRenderer.escape(self.title) + "</a>",
+			"<nav>" + SiteRenderer.anchor(root + "index.html", "Packages") + SiteRenderer.anchor(root + "platforms.html", "Platform support") + "</nav>",
+			"<div class=\"search\"><input id=\"search\" type=\"search\" placeholder=\"Search\" autocomplete=\"off\" aria-label=\"Search the documentation\"><ol id=\"results\" hidden></ol></div>",
+			"</header>",
+			"<div class=\"layout\">",
+			"<aside class=\"sidebar\">",
+			self.sidebar(root, current),
+			"</aside>",
+			"<main>",
+			body,
+			"</main>",
+			"</div>",
+			"<script src=\"" + root + "assets/search-index.js\"></script>",
+			"<script src=\"" + root + "assets/search.js\"></script>",
+			"</body>",
+			"</html>"
+		];
+		return lines.join("\n") + "\n";
+	}
+
+	private string sidebar(string root, DocPackage? current) {
+		Vector<string> lines = [];
+		for domain in self.model.domains() {
+			lines.push("<h2>" + SiteRenderer.escape(domain) + "</h2>");
+			lines.push("<ul>");
+			for package in self.model.packages {
+				if (package.domain != domain) { continue; }
+				bool open = current != null && current.path == package.path;
+				lines.push("<li" + (open ? " class=\"current\"" : "") + ">" + SiteRenderer.anchor(root + package.link, SiteRenderer.escape(package.name)));
+				if (open) {
+					lines.push("<ul>");
+					for module in package.modules { lines.push("<li>" + SiteRenderer.anchor(root + module.link, SiteRenderer.escape(module.name)) + "</li>"); }
+					lines.push("</ul>");
+				}
+				lines.push("</li>");
+			}
+			lines.push("</ul>");
+		}
+		return lines.join("\n");
+	}
+
+	/* ---- Documentation ---- */
+
+	private string description(DocComment? doc) {
+		if (doc == null) { return ""; }
+		Vector<string> lines = [];
+		for segment in doc.description {
+			if (segment.isCode) {
+				lines.push("<pre><code>" + SiteRenderer.escape(segment.text) + "</code></pre>");
+			} else {
+				lines.push("<p>" + SiteRenderer.prose(segment.text) + "</p>");
+			}
+		}
+		return lines.join("\n");
+	}
+
+	/* The tags of a comment, in a fixed order whatever order they were written in. */
+	private string tags(string root, DocModule? module, string owner, DocComment? doc) {
+		if (doc == null) { return ""; }
+		Vector<string> lines = [];
+		Vector<DocTag> parameters = doc.tagsOf(DOC_TAG_PARAM);
+		if (!parameters.isEmpty()) {
+			lines.push("<h4>Parameters</h4>");
+			lines.push("<dl class=\"params\">");
+			for tag in parameters { lines.push("<dt><code>" + SiteRenderer.escape(tag.name) + "</code></dt><dd>" + SiteRenderer.prose(tag.text) + "</dd>"); }
+			lines.push("</dl>");
+		}
+		for tag in doc.tagsOf(DOC_TAG_RETURNS) { lines.push("<h4>Returns</h4>\n<p>" + SiteRenderer.prose(tag.text) + "</p>"); }
+		Vector<DocTag> throws = doc.tagsOf(DOC_TAG_THROWS);
+		if (!throws.isEmpty()) {
+			lines.push("<h4>Throws</h4>");
+			lines.push("<ul>");
+			for tag in throws { lines.push("<li>" + SiteRenderer.prose(tag.text) + "</li>"); }
+			lines.push("</ul>");
+		}
+		for tag in doc.tagsOf(DOC_TAG_PLATFORM) {
+			if (tag.level == "full" && tag.text.isEmpty()) { continue; }
+			lines.push("<p class=\"callout " + tag.level + "\">" + SiteRenderer.badge(tag.name, tag.level) + " <strong>" + tag.level + "</strong> " + SiteRenderer.prose(tag.text) + "</p>");
+		}
+		for tag in doc.tagsOf(DOC_TAG_EXAMPLE) {
+			string heading = tag.name.isEmpty() ? "Example" : "Example: " + SiteRenderer.prose(tag.name);
+			lines.push("<h4>" + heading + "</h4>");
+			lines.push("<pre class=\"example\"><code>" + SiteRenderer.escape(tag.text) + "</code></pre>");
+		}
+		Vector<DocTag> references = doc.tagsOf(DOC_TAG_SEE);
+		if (!references.isEmpty()) {
+			Vector<string> links = [];
+			for tag in references {
+				string target = self.model.resolve(module, owner, tag.name);
+				string label = "<code>" + SiteRenderer.escape(tag.name) + "</code>";
+				links.push(target.isEmpty() ? label : SiteRenderer.anchor(root + target, label));
+			}
+			lines.push("<p class=\"see\">See also: " + links.join(", ") + "</p>");
+		}
+		return lines.join("\n");
+	}
+
+	private string summaryOf(DocComment? doc) {
+		if (doc == null) { return ""; }
+		return SiteRenderer.prose(doc.summary);
+	}
+
+	/* ---- Pages ---- */
+
+	private string overview() {
+		Vector<string> lines = ["<h1>" + SiteRenderer.escape(self.title) + "</h1>"];
+		for domain in self.model.domains() {
+			lines.push("<h2 id=\"" + SiteRenderer.escape(domain) + "\">" + SiteRenderer.escape(domain) + "</h2>");
+			lines.push("<table class=\"listing\">");
+			lines.push("<thead><tr><th>Package</th><th>Summary</th>" + SiteRenderer.platformHeads() + "</tr></thead>");
+			lines.push("<tbody>");
+			for package in self.model.packages {
+				if (package.domain != domain) { continue; }
+				lines.push("<tr><td>" + SiteRenderer.anchor(package.link, SiteRenderer.escape(package.name)) + "</td><td>" + self.summaryOf(package.doc) + "</td>" + SiteRenderer.cells(package.cells) + "</tr>");
+			}
+			lines.push("</tbody>");
+			lines.push("</table>");
+		}
+		return lines.join("\n");
+	}
+
+	private string matrix() {
+		Vector<string> platforms = Platforms.names();
+		Vector<string> lines = [
+			"<h1>Platform support</h1>",
+			"<p class=\"legend\"><span class=\"badge full\">full</span> works as documented. <span class=\"badge partial\">partial</span> works with the limits listed below. <span class=\"badge unsupported\">unsupported</span> is not available.</p>",
+			"<table class=\"matrix\">",
+			"<thead><tr><th>Domain and package</th>" + SiteRenderer.platformHeads() + "</tr></thead>",
+			"<tbody>"
+		];
+		for domain in self.model.domains() {
+			Vector<string> levels = [];
+			for (int slot = 0; slot < platforms.length; slot++) { levels.push(self.model.domainCell(domain, slot)); }
+			lines.push("<tr class=\"domain\"><th>" + SiteRenderer.escape(domain) + "</th>" + SiteRenderer.cells(levels) + "</tr>");
+			for package in self.model.packages {
+				if (package.domain != domain) { continue; }
+				lines.push("<tr><td>" + SiteRenderer.anchor(package.link, SiteRenderer.escape(package.name)) + "</td>" + SiteRenderer.cells(package.cells) + "</tr>");
+			}
+		}
+		lines.push("</tbody>");
+		lines.push("</table>");
+		lines.push("<h2>Limits</h2>");
+		if (self.model.notes.isEmpty()) { lines.push("<p>No package documents a limit.</p>"); }
+		lines.push(self.callouts("", self.model.notes));
+		return lines.join("\n");
+	}
+
+	/* One list item per note, with the annotation's text as written. */
+	private string callouts(string root, Vector<PlatformNote> notes) {
+		if (notes.isEmpty()) { return ""; }
+		Vector<string> lines = ["<ul class=\"callouts\">"];
+		for note in notes {
+			string subject = "<code>" + SiteRenderer.escape(note.subject) + "</code>";
+			if (!note.link.isEmpty()) { subject = SiteRenderer.anchor(root + note.link, subject); }
+			lines.push("<li class=\"" + note.level + "\">" + SiteRenderer.badge(note.platform, note.level) + " " + subject + " <strong>" + note.level + "</strong> " + SiteRenderer.prose(note.text) + "</li>");
+		}
+		lines.push("</ul>");
+		return lines.join("\n");
+	}
+
+	private Vector<PlatformNote> notesUnder(string link) {
+		Vector<PlatformNote> matches = [];
+		for note in self.model.notes {
+			if (note.link.startsWith(link)) { matches.push(note); }
+		}
+		return matches;
+	}
+
+	private string packageBody(DocPackage package) {
+		string root = SiteRenderer.rootOf(package.link);
+		Vector<string> platforms = Platforms.names();
+		Vector<string> lines = ["<h1>" + SiteRenderer.escape(package.name) + "</h1>"];
+		StringBuilder badges = StringBuilder();
+		for (int slot = 0; slot < platforms.length; slot++) { badges.append(SiteRenderer.badge(platforms.get(slot), package.cells.get(slot))); }
+		lines.push("<p class=\"badges\">" + badges.toString() + "</p>");
+		if (!package.backends.isEmpty()) {
+			StringBuilder backends = StringBuilder();
+			for backend in package.backends {
+				Vector<string> titles = [];
+				for platform in platforms {
+					if (backend.platforms.contains(platform)) { titles.push(Platforms.title(platform)); }
+				}
+				backends.append("<span class=\"badge backend\" title=\"" + titles.join(", ") + "\">" + SiteRenderer.escape(backend.name) + " <small>" + titles.join(", ") + "</small></span>");
+			}
+			lines.push("<p class=\"badges\">GPU backends: " + backends.toString() + "</p>");
+		}
+		lines.push(self.description(package.doc));
+		lines.push(self.tags(root, null, "", package.doc));
+		lines.push("<h2>Modules</h2>");
+		lines.push("<table class=\"listing\">");
+		lines.push("<thead><tr><th>Module</th><th>Summary</th>" + SiteRenderer.platformHeads() + "</tr></thead>");
+		lines.push("<tbody>");
+		for module in package.modules {
+			lines.push("<tr><td>" + SiteRenderer.anchor(root + module.link, SiteRenderer.escape(module.name)) + "</td><td>" + self.summaryOf(module.doc) + "</td>" + SiteRenderer.cells(module.cells) + "</tr>");
+		}
+		lines.push("</tbody>");
+		lines.push("</table>");
+		lines.push(self.providers(package));
+		lines.push(self.bindings(package));
+		Vector<PlatformNote> notes = self.notesUnder(package.path + "/");
+		if (!notes.isEmpty()) {
+			lines.push("<h2>Limits</h2>");
+			lines.push(self.callouts(root, notes));
+		}
+		return SiteRenderer.joined(lines);
+	}
+
+	/* The lines that hold something, one per line. */
+	class string joined(Vector<string> lines) {
+		Vector<string> kept = [];
+		for line in lines {
+			if (!line.isEmpty()) { kept.push(line); }
+		}
+		return kept.join("\n");
+	}
+
+	/* Which implementation each platform selects, for modules with providers. */
+	private string providers(DocPackage package) {
+		Vector<string> rows = [];
+		for module in package.modules {
+			if (!module.hasProviders) { continue; }
+			StringBuilder row = StringBuilder();
+			row.append("<tr><td><code>" + SiteRenderer.escape(module.name) + "</code></td>");
+			for platform in Platforms.names() {
+				string implementation = module.implementationOn(platform);
+				row.append(implementation.isEmpty() ? "<td class=\"none\">none</td>" : "<td><code>" + SiteRenderer.escape(implementation) + "</code></td>");
+			}
+			row.append("</tr>");
+			rows.push(row.toString());
+		}
+		if (rows.isEmpty()) { return ""; }
+		return "<h2>Providers</h2>\n<table class=\"listing\">\n<thead><tr><th>Module</th>" + SiteRenderer.platformHeads() + "</tr></thead>\n<tbody>\n" + rows.join("\n") + "\n</tbody>\n</table>";
+	}
+
+	private string bindings(DocPackage package) {
+		PackageManifest? manifest = package.manifest;
+		if (manifest == null) { return ""; }
+		Vector<string> rows = [];
+		for table in manifest.named("native.bindings") {
+			Vector<string> titles = [];
+			for platform in table.list("os") { titles.push(Platforms.title(platform)); }
+			string where = titles.isEmpty() ? "every platform" : titles.join(", ");
+			rows.push("<tr><td><code>" + SiteRenderer.escape(table.value("module")) + "</code></td><td><code>" + SiteRenderer.escape(table.value("header")) + "</code></td><td>" + SiteRenderer.escape(table.value("language")) + "</td><td>" + where + "</td></tr>");
+		}
+		if (rows.isEmpty()) { return ""; }
+		return "<h2>Native bindings</h2>\n<table class=\"listing\">\n<thead><tr><th>Module</th><th>Header</th><th>Language</th><th>Platforms</th></tr></thead>\n<tbody>\n" + rows.join("\n") + "\n</tbody>\n</table>";
+	}
+
+	private string moduleBody(DocPackage package, DocModule module) {
+		string root = SiteRenderer.rootOf(module.link);
+		Vector<string> platforms = Platforms.names();
+		Vector<string> lines = ["<h1>" + SiteRenderer.escape(module.name) + "</h1>"];
+		lines.push("<p class=\"crumbs\">" + SiteRenderer.anchor(root + package.link, SiteRenderer.escape(package.name)) + (module.exported ? "" : " · not exported") + "</p>");
+		if (!module.importPath.isEmpty()) { lines.push("<pre class=\"import\"><code>import " + SiteRenderer.escape(module.importPath) + ";</code></pre>"); }
+		StringBuilder badges = StringBuilder();
+		for (int slot = 0; slot < platforms.length; slot++) { badges.append(SiteRenderer.badge(platforms.get(slot), module.cells.get(slot))); }
+		lines.push("<p class=\"badges\">" + badges.toString() + "</p>");
+		lines.push(self.description(module.doc));
+		lines.push(self.tags(root, module, "", module.doc));
+		if (!module.symbols.isEmpty()) {
+			lines.push("<ul class=\"contents\">");
+			for symbol in module.symbols {
+				lines.push("<li>" + SiteRenderer.anchor("#" + SiteRenderer.escape(symbol.qualifiedName), "<code>" + SiteRenderer.escape(symbol.qualifiedName) + "</code>") + " <span class=\"kind\">" + symbol.declaration.kindName() + "</span> " + self.summaryOf(symbol.doc) + "</li>");
+			}
+			lines.push("</ul>");
+		}
+		for symbol in module.symbols { lines.push(self.symbol(root, module, symbol, "", 2)); }
+		return SiteRenderer.joined(lines);
+	}
+
+	private string symbol(string root, DocModule module, DocSymbol symbol, string owner, int depth) {
+		Declaration declaration = symbol.declaration;
+		string heading = depth == 2 ? "h2" : "h3";
+		Vector<string> lines = ["<section class=\"symbol\" id=\"" + SiteRenderer.escape(symbol.qualifiedName) + "\">"];
+		lines.push("<" + heading + "><span class=\"kind\">" + declaration.kindName() + "</span> " + SiteRenderer.escape(symbol.qualifiedName) + "</" + heading + ">");
+		lines.push("<pre class=\"signature\"><code>" + SiteRenderer.escape(declaration.signature) + "</code></pre>");
+		if (!symbol.isDocumented()) { lines.push("<p class=\"undocumented\">Not documented yet.</p>"); }
+		lines.push(self.description(symbol.doc));
+		lines.push(self.tags(root, module, declaration.isType() ? symbol.qualifiedName : owner, symbol.doc));
+		for member in symbol.members { lines.push(self.symbol(root, module, member, symbol.qualifiedName, 3)); }
+		lines.push("</section>");
+		return SiteRenderer.joined(lines);
+	}
+
+	/* ---- Search ---- */
+
+	class string json(string text) { return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("<", "\\u003c") + "\""; }
+
+	private void searchSymbol(Vector<string> rows, DocSymbol symbol) {
+		DocComment? doc = symbol.doc;
+		string summary = doc == null ? "" : doc.summary;
+		rows.push("[" + SiteRenderer.json(symbol.qualifiedName) + "," + SiteRenderer.json(symbol.declaration.kindName()) + "," + SiteRenderer.json(symbol.link) + "," + SiteRenderer.json(summary) + "]");
+		for member in symbol.members { self.searchSymbol(rows, member); }
+	}
+
+	private string searchIndex() {
+		Vector<string> rows = [];
+		for package in self.model.packages {
+			DocComment? packageDoc = package.doc;
+			rows.push("[" + SiteRenderer.json(package.name) + ",\"package\"," + SiteRenderer.json(package.link) + "," + SiteRenderer.json(packageDoc == null ? "" : packageDoc.summary) + "]");
+			for module in package.modules {
+				DocComment? moduleDoc = module.doc;
+				rows.push("[" + SiteRenderer.json(module.name) + ",\"module\"," + SiteRenderer.json(module.link) + "," + SiteRenderer.json(moduleDoc == null ? "" : moduleDoc.summary) + "]");
+				for symbol in module.symbols { self.searchSymbol(rows, symbol); }
+			}
+		}
+		return "window.BTRCDOC_INDEX = [\n" + rows.join(",\n") + "\n];\n";
+	}
+
+	/* ---- Assets ---- */
+
+	class string stylesheet() {
+		Vector<string> lines = [
+			":root { --ink: #1c2330; --muted: #5b6577; --line: #d9dee7; --ground: #ffffff; --panel: #f5f7fa; --link: #0b5cad; --full: #1f8a4c; --partial: #b7791f; --unsupported: #c0392b; }",
+			"@media (prefers-color-scheme: dark) { :root { --ink: #e6e9ef; --muted: #9aa5b8; --line: #2c3442; --ground: #12161d; --panel: #1a202a; --link: #7db7f5; --full: #3fbf74; --partial: #e0a93b; --unsupported: #ef6b5b; } }",
+			"* { box-sizing: border-box; }",
+			"body { margin: 0; color: var(--ink); background: var(--ground); font: 16px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif; }",
+			"a { color: var(--link); text-decoration: none; }",
+			"a:hover { text-decoration: underline; }",
+			"code, pre { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 0.92em; }",
+			"pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.7em 0.9em; overflow-x: auto; }",
+			".top { display: flex; align-items: center; gap: 1.5em; padding: 0.7em 1.2em; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }",
+			".brand { font-weight: 700; color: var(--ink); }",
+			".top nav { display: flex; gap: 1em; }",
+			".search { margin-left: auto; position: relative; width: min(28em, 45vw); }",
+			".search input { width: 100%; padding: 0.45em 0.7em; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); color: var(--ink); font: inherit; }",
+			"#results { position: absolute; right: 0; left: 0; margin: 0.3em 0 0; padding: 0; list-style: none; max-height: 70vh; overflow-y: auto; background: var(--ground); border: 1px solid var(--line); border-radius: 6px; }",
+			"#results li a { display: block; padding: 0.45em 0.7em; color: var(--ink); }",
+			"#results li a:hover, #results li a:focus { background: var(--panel); text-decoration: none; }",
+			"#results small { color: var(--muted); display: block; }",
+			".layout { display: grid; grid-template-columns: 17em minmax(0, 1fr); }",
+			".sidebar { border-right: 1px solid var(--line); padding: 1em 1.2em; font-size: 0.93em; position: sticky; top: 3.3em; align-self: start; max-height: calc(100vh - 3.3em); overflow-y: auto; }",
+			".sidebar h2 { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 1.1em 0 0.3em; }",
+			".sidebar ul { list-style: none; margin: 0; padding: 0; }",
+			".sidebar ul ul { padding-left: 1em; }",
+			".sidebar .current > a { font-weight: 700; }",
+			"main { padding: 1.5em 2.2em 4em; max-width: 62em; }",
+			"h1 { margin-top: 0; }",
+			"h2 { margin-top: 2em; padding-bottom: 0.2em; border-bottom: 1px solid var(--line); }",
+			"table { border-collapse: collapse; width: 100%; margin: 0.8em 0; }",
+			"th, td { text-align: left; padding: 0.4em 0.6em; border-bottom: 1px solid var(--line); vertical-align: top; }",
+			"td.cell { text-align: center; font-size: 0.8em; font-weight: 600; color: #ffffff; white-space: nowrap; }",
+			"tr.domain th { background: var(--panel); }",
+			".full { background: var(--full); }",
+			".partial { background: var(--partial); }",
+			".unsupported { background: var(--unsupported); }",
+			".none { color: var(--muted); }",
+			".badge { display: inline-block; margin: 0 0.35em 0.35em 0; padding: 0.1em 0.6em; border-radius: 999px; font-size: 0.8em; font-weight: 600; color: #ffffff; }",
+			".badge.backend { background: var(--muted); }",
+			".badge small { font-weight: 400; opacity: 0.85; }",
+			".callout, .callouts li { background: var(--panel); border-left: 4px solid var(--line); padding: 0.5em 0.8em; margin: 0.6em 0; list-style: none; }",
+			".callout.partial, .callouts li.partial { border-left-color: var(--partial); }",
+			".callout.unsupported, .callouts li.unsupported { border-left-color: var(--unsupported); }",
+			".callout.full, .callouts li.full { border-left-color: var(--full); }",
+			".callouts { padding: 0; }",
+			".kind { color: var(--muted); font-size: 0.8em; font-weight: 400; text-transform: uppercase; letter-spacing: 0.05em; }",
+			".symbol { margin-top: 1.6em; }",
+			".symbol .symbol { margin-left: 1.2em; padding-left: 1em; border-left: 2px solid var(--line); }",
+			".undocumented, .crumbs { color: var(--muted); }",
+			".contents { list-style: none; padding: 0; }",
+			"dl.params dt { float: left; clear: left; min-width: 9em; }",
+			"dl.params dd { margin: 0 0 0.3em 10em; }",
+			"@media (max-width: 52em) { .layout { grid-template-columns: 1fr; } .sidebar { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 1em; } }"
+		];
+		return lines.join("\n") + "\n";
+	}
+
+	class string script() {
+		Vector<string> lines = [
+			"(function () {",
+			"  'use strict';",
+			"  var input = document.getElementById('search');",
+			"  var list = document.getElementById('results');",
+			"  var root = document.body.getAttribute('data-root') || '';",
+			"  var index = window.BTRCDOC_INDEX || [];",
+			"  function rank(entry, query) {",
+			"    var name = entry[0].toLowerCase();",
+			"    if (name === query) { return 0; }",
+			"    if (name.indexOf(query) === 0) { return 1; }",
+			"    if (name.indexOf(query) > 0) { return 2; }",
+			"    return 3;",
+			"  }",
+			"  function show() {",
+			"    var query = input.value.trim().toLowerCase();",
+			"    var words = query.split(/\\s+/).filter(Boolean);",
+			"    list.textContent = '';",
+			"    if (!words.length) { list.hidden = true; return; }",
+			"    var hits = index.filter(function (entry) {",
+			"      var text = (entry[0] + ' ' + entry[3]).toLowerCase();",
+			"      return words.every(function (word) { return text.indexOf(word) >= 0; });",
+			"    });",
+			"    hits.sort(function (left, right) { return rank(left, query) - rank(right, query) || left[0].localeCompare(right[0]); });",
+			"    hits.slice(0, 40).forEach(function (entry) {",
+			"      var item = document.createElement('li');",
+			"      var link = document.createElement('a');",
+			"      var detail = document.createElement('small');",
+			"      link.href = root + entry[2];",
+			"      link.textContent = entry[0];",
+			"      detail.textContent = entry[1] + (entry[3] ? ' · ' + entry[3] : '');",
+			"      link.appendChild(detail);",
+			"      item.appendChild(link);",
+			"      list.appendChild(item);",
+			"    });",
+			"    if (!hits.length) {",
+			"      var none = document.createElement('li');",
+			"      none.textContent = 'Nothing matches.';",
+			"      none.style.padding = '0.45em 0.7em';",
+			"      list.appendChild(none);",
+			"    }",
+			"    list.hidden = false;",
+			"  }",
+			"  input.addEventListener('input', show);",
+			"  input.addEventListener('focus', show);",
+			"  document.addEventListener('keydown', function (event) {",
+			"    if (event.key === '/' && document.activeElement !== input) { event.preventDefault(); input.focus(); }",
+			"    if (event.key === 'Escape') { input.value = ''; list.hidden = true; input.blur(); }",
+			"  });",
+			"  document.addEventListener('click', function (event) {",
+			"    if (!event.target.closest('.search')) { list.hidden = true; }",
+			"  });",
+			"})();"
+		];
+		return lines.join("\n") + "\n";
+	}
+}

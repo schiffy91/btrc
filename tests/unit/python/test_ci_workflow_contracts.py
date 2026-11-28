@@ -317,7 +317,7 @@ def _parsed(name: str) -> dict[str, object]:
 CORE_WORKFLOWS = ("ci.yml", "macos.yml", "windows.yml")
 PUBLISHING_WORKFLOWS = ("cache.yml",)
 LANE_WORKFLOWS = ("host-*.yml", "windows-*.yml", "ios.yml", "android.yml", "stdlib.yml")
-DISPATCH_ONLY_WORKFLOWS = ("windows-msvc-probe.yml", "acceptance-x86.yml")
+DISPATCH_ONLY_WORKFLOWS = ("windows-msvc-probe.yml", "acceptance-x86.yml", "docs.yml")
 TAG_WORKFLOWS = ("release.yml",)
 
 

@@ -14,6 +14,7 @@ from typing import Optional, Union
 @dataclass(kw_only=True)
 class Program:
     declarations: list[decl] = _dc_field(default_factory=list)
+    doc_comments: list[DocComment] = _dc_field(default_factory=list)
 
 
 @dataclass(kw_only=True)
@@ -746,6 +747,16 @@ class IndexDesignator:
     col: int = _dc_field(default=0, compare=False)
 
 
+@dataclass(kw_only=True)
+class DocComment:
+    text: str = ""
+    is_module: bool = False
+    target_line: int = 0
+    target_col: int = 0
+    line: int = _dc_field(default=0, compare=False)
+    col: int = _dc_field(default=0, compare=False)
+
+
 # --- Union type aliases for sum types ---
 
 decl = Union[PreprocessorDirective, ImportDecl, ClassDecl, InterfaceDecl, FunctionDecl, StructDecl, EnumDecl, RichEnumDecl, TypedefDecl]
@@ -776,3 +787,4 @@ case_clause = CaseClause
 map_entry = MapEntry
 capture = Capture
 designation = Designation
+doc_comment = DocComment
