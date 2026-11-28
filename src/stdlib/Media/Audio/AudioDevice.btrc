@@ -1266,7 +1266,7 @@ class DuplexAudioSessionOpenResult {
 ///
 /// ```
 /// import Library.Core.Time.Timer;
-/// import Library.Media.Audio.Audio;
+/// import Library.Media.Audio;
 /// import Library.Media.Audio.AudioDevice;
 /// import Library.Media.Audio.RealtimeAudio;
 ///

@@ -9,4 +9,4 @@
 //! provider for the Unix platforms (termios, ioctl and the C library) and one
 //! for Windows (the Win32 console API). `PTYProcess` runs a child on a
 //! pseudo-terminal, on Linux and macOS only; import it on its own, since
-//! `Library.System.Terminal.Terminal` does not bring it in.
+//! `Library.System.Terminal` does not bring it in.

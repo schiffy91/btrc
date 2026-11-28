@@ -50,7 +50,7 @@ import Library.Media.Audio.AudioDevice;
 /// Listing the devices:
 ///
 /// ```
-/// import Library.Media.Audio.Audio;
+/// import Library.Media.Audio;
 /// import Library.Media.Audio.AudioDevice;
 ///
 /// var opened = Audio.createDevice();

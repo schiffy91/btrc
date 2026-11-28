@@ -9,7 +9,7 @@
 //! both. Every read blocks until its line or key arrives or input ends.
 //!
 //! @example
-//!     import Library.System.Terminal.Terminal;
+//!     import Library.System.Terminal;
 //!
 //!     TerminalSize? size = Terminal.size();
 //!     int columns = size == null ? 80 : size.columns;
@@ -23,7 +23,7 @@ import Library.System.Terminal.TerminalPasswordInput;
 /// The visible size of a terminal, in character cells.
 ///
 /// @example
-///     import Library.System.Terminal.Terminal;
+///     import Library.System.Terminal;
 ///
 ///     TerminalSize size = TerminalSize(80, 24);
 ///     if (size.columns * size.rows != 1920) { return 1; }
@@ -52,7 +52,7 @@ class TerminalSize {
 ///
 /// @example Reading keys until q
 /// ```btrc no-run
-/// import Library.System.Terminal.Terminal;
+/// import Library.System.Terminal;
 ///
 /// TerminalRawMode? opened = Terminal.enterRawMode();
 /// if (opened == null) { return 0; }
@@ -116,7 +116,7 @@ class TerminalRawMode {
 ///
 /// @example Asking for a name and a password
 /// ```btrc no-run
-/// import Library.System.Terminal.Terminal;
+/// import Library.System.Terminal;
 ///
 /// string name = Terminal.prompt("Name: ");
 /// string password = Terminal.promptPassword("Password: ");

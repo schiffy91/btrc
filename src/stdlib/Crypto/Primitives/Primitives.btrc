@@ -7,7 +7,7 @@
 //! instead, which build on these.
 //!
 //! @example
-//!     import Library.Crypto.Primitives.Primitives;
+//!     import Library.Crypto.Primitives;
 //!
 //!     Bytes digest = SHA512.digestBytes(Bytes.fromString("abc"));
 //!     Bytes key = SystemRandom.bytes(32);
