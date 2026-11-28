@@ -10,6 +10,7 @@
  *     to commit pagination, dismiss back to the grid tile, or snap back. */
 
 import Library.UI.Native.App;
+import Library.UI.Native.TouchGestures;
 import Library.Core.Math;
 import Library.Core.Collections.Vector;
 
@@ -90,6 +91,12 @@ class MediaPagerInteraction {
 	private bool _pointerActive = false;
 	private bool _swipeActive = false;
 	private bool _pinchActive = false;
+	private TouchCluster? _contacts = null;
+	private double _measuredScale = 1.0;
+	private double _initialSpread = 1.0;
+	private bool _touchZoom = false;
+	private double _touchAnchorX = 0.0;
+	private double _touchAnchorY = 0.0;
 	/* The OS's post-lift scroll momentum, followed while a zoomed photo glides. */
 	private bool _momentumActive = false;
 	private bool _isTap = false;
@@ -157,6 +164,7 @@ class MediaPagerInteraction {
 	}
 
 	public void resetToFitted() {
+		self._contacts = null;
 		self.zoom = 1.0;
 		self.x = 0.0;
 		self.y = 0.0;
@@ -602,6 +610,91 @@ class MediaPagerInteraction {
 		}
 		self.setPullGrabAndCursor(ev.logicalX * scale, ev.logicalY * scale, stageW, stageH);
 		self.dragBy(dx, dy, stageW, stageH);
+		self.recordSample(nowMs);
+		return true;
+	}
+
+	/// Whether the viewer owns a multi-contact gesture, including its last remaining finger.
+	public bool ownsTouches() { return self._contacts != null; }
+
+	/// Applies the scale and centroid displacement of one contact or compositor frame.
+	/// Direct contacts use view coordinates. An indirect gesture starts at the pointer.
+	public bool touches(AppTouchEvent event, double scale, double stageW, double stageH, double pointerX, double pointerY, double nowMs) {
+		var previous = self._contacts;
+		var gesture = event.gesture;
+		if (gesture != null && gesture.kind == APP_TOUCH_GESTURE_HOLD) { return false; }
+		int count = event.activeCount();
+		bool cancelled = event.isCancelled();
+		if (count == 0 || cancelled || self.closing) {
+			if (previous == null) { return false; }
+			self._contacts = null;
+			self._pinchActive = false;
+			self._swipeActive = false;
+			if (!self.closing) { self.settleAfterRelease(stageW, stageH, nowMs, cancelled); }
+			return true;
+		}
+		if (previous == null && count < 2) { return false; }
+		var cluster = TouchCluster.of(event);
+		double measured = gesture != null ? gesture.scale : cluster.spread;
+		self._contacts = cluster;
+		bool direct = !cluster.touches.isEmpty() && cluster.touches.get(0).kind == APP_TOUCH_DIRECT;
+		if (previous == null) {
+			self.cancelAnimation();
+			self._pointerActive = false;
+			self._isTap = false;
+			self._momentumActive = false;
+			self._swipeActive = true;
+			self._pinchActive = true;
+			self._axis = PAGER_AXIS_NONE;
+			self._touchZoom = self.zoom > self.pageZoomLimit || (gesture != null && gesture.kind == APP_TOUCH_GESTURE_PINCH);
+			self._swipeAccumX = 0.0;
+			self._swipeAccumY = 0.0;
+			self._history = [PagerSample(nowMs, self.page, self._pullDist)];
+			self._touchAnchorX = direct || gesture != null ? cluster.centroidX * scale : pointerX;
+			self._touchAnchorY = direct || gesture != null ? cluster.centroidY * scale : pointerY;
+		}
+		double before = self._measuredScale;
+		self._measuredScale = measured;
+		if (previous == null || count < 2 || !cluster.sameTouches(previous)) {
+			self._initialSpread = measured;
+			if (direct || gesture != null) {
+				self._touchAnchorX = cluster.centroidX * scale;
+				self._touchAnchorY = cluster.centroidY * scale;
+			}
+			return true;
+		}
+		double dx = (cluster.centroidX - previous.centroidX) * scale;
+		double dy = (cluster.centroidY - previous.centroidY) * scale;
+		double factor = before > 0.0 && measured > 0.0 ? measured / before : 1.0;
+		if (!self._touchZoom && self._initialSpread > 0.0) {
+			double cumulative = measured / self._initialSpread;
+			if (Math.fabs(cumulative - 1.0) >= 0.05) { self._touchZoom = true; factor = cumulative; }
+			else { factor = 1.0; }
+		}
+		if (factor != 1.0) {
+			self._pullActive = false;
+			self._pullDist = 0.0;
+			self.x += self.page;
+			self.y += self.pull;
+			self.page = 0.0;
+			self.pull = 0.0;
+			self.scaleAt(self.zoom * factor, self._touchAnchorX - stageW * 0.5, self._touchAnchorY - stageH * 0.5, stageH);
+		}
+		self._touchAnchorX += dx;
+		self._touchAnchorY += dy;
+		if (self._touchZoom) { self.x += dx; self.y += dy; }
+		else {
+			self._swipeAccumX += dx;
+			self._swipeAccumY += dy;
+			if (self._axis == PAGER_AXIS_NONE) {
+				if (self._swipeAccumX * self._swipeAccumX + self._swipeAccumY * self._swipeAccumY < self.deadzonePx * self.deadzonePx) { return true; }
+				self._axis = Math.fabs(self._swipeAccumX) >= Math.fabs(self._swipeAccumY) ? PAGER_AXIS_HORIZONTAL : PAGER_AXIS_VERTICAL;
+				dx = self._swipeAccumX;
+				dy = self._swipeAccumY;
+			}
+			self.setPullGrabAndCursor(self._touchAnchorX, self._touchAnchorY, stageW, stageH);
+			self.dragBy(dx, dy, stageW, stageH);
+		}
 		self.recordSample(nowMs);
 		return true;
 	}

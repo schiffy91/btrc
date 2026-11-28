@@ -108,7 +108,7 @@ class ImageGalleryKeyAdapter implements IWindowKeyHandler {
 	public bool key(AppKeyboardEvent event) { return self._gallery.onKey(event); }
 }
 
-class ImageGallery implements IApplicationWork {
+class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGestureHandler {
 	private IWindow _window;
 	private IGPUView _view;
 	private CallbackScope _scope;
@@ -158,6 +158,11 @@ class ImageGallery implements IApplicationWork {
 	private double _lastViewerTapMs = -10000.0;
 	private float _lastViewerTapX = 0.0f;
 	private float _lastViewerTapY = 0.0f;
+	private double _pointerX = -1.0;
+	private double _pointerY = -1.0;
+	private bool _toolDrag = false;
+	private bool _touchScrollTail = false;
+	private bool _touchMagnifyTail = false;
 	private bool _viewerSawScroll = false;
 	private bool _viewerSawMagnify = false;
 	private bool _suppressGridScrollUntilNewGesture = false;
@@ -190,6 +195,8 @@ class ImageGallery implements IApplicationWork {
 			view.onPointer(ImageGalleryPointerAdapter(self), self._scope);
 			view.onScroll(ImageGalleryScrollAdapter(self), self._scope);
 			view.onMagnify(ImageGalleryMagnifyAdapter(self), self._scope);
+			var touch = GUI.touchCapability();
+			if (touch.direct || touch.indirect) { view.onTouch(self, self._scope); }
 			window.onKey(ImageGalleryKeyAdapter(self), self._scope);
 		} catch (string error) {
 			try { self._scope.cancel(); } catch (string ignored) {}
@@ -637,6 +644,9 @@ class ImageGallery implements IApplicationWork {
 	}
 
 	public bool onPointer(AppPointerEvent ev) {
+		self._pointerX = ev.logicalX;
+		self._pointerY = ev.logicalY;
+		if (ev.action == APP_POINTER_RELEASED || ev.action == APP_POINTER_CANCELLED) { self._toolDrag = false; }
 		var g = self._grid;
 		if (g == null) { return false; }
 		double scale = self._lastScale > 0.0 ? self._lastScale : 1.0;
@@ -715,11 +725,13 @@ class ImageGallery implements IApplicationWork {
 		/* Optional interactive tool interceptor (Crop handles, Mask brush/gradients, Eyedropper). */
 		if (self._pointerInterceptor != null) {
 			if (self._pointerInterceptor.handleViewerPointer(self, ev, g.lastViewerPhotoX, g.lastViewerPhotoY, g.lastViewerPhotoW, g.lastViewerPhotoH, self._lastVw, self._lastVh, scale)) {
+				if (ev.action == APP_POINTER_PRESSED || ev.action == APP_POINTER_DRAGGED) { self._toolDrag = true; }
 				self.markInteractive(250.0);
 				return true;
 			}
 		}
 
+		if (self._pager.ownsTouches()) { return true; }
 		/* Direct-manipulation viewer drag pagination & pull-down dismiss. */
 		if (ev.button == APP_POINTER_BUTTON_PRIMARY || ev.action == APP_POINTER_CANCELLED) {
 			self.markInteractive(300.0);
@@ -767,7 +779,34 @@ class ImageGallery implements IApplicationWork {
 		return false;
 	}
 
+	/// Handles viewer contacts in the gallery's own subscription scope.
+	public bool touches(AppTouchEvent event) {
+		if (self.mode != GALLERY_MODE_VIEWER || self._toolDrag || self._lastVw <= 0 || self._lastVh <= 0) { return false; }
+		double scale = self._lastScale > 0.0 ? self._lastScale : 1.0;
+		double x = self._pointerX < 0.0 ? (double)self._lastVw * 0.5 : self._pointerX * scale;
+		double y = self._pointerY < 0.0 ? (double)self._lastVh * 0.5 : self._pointerY * scale;
+		if (!self._pager.touches(event, scale, (double)self._lastVw, (double)self._lastVh, x, y, self.nowMs())) { return false; }
+		self._touchScrollTail = true;
+		self._touchMagnifyTail = true;
+		if (self._pager.isDismissPending()) { self.dismissViewer(); }
+		self.notifyZoomIfChanged();
+		self.markInteractive(300.0);
+		return true;
+	}
+
+	/// Routes a compositor's simultaneous pan and pinch through the same pager.
+	public bool touchGesture(AppTouchEvent event) { return self.touches(event); }
+
 	public bool onScroll(AppScrollEvent ev) {
+		if (ev.precise && self._touchScrollTail) {
+			if (self._pager.ownsTouches()) { return true; }
+			if (ev.momentumPhase != APP_SCROLL_NONE) {
+				if (ev.momentumPhase == APP_SCROLL_ENDED || ev.momentumPhase == APP_SCROLL_CANCELLED) { self._touchScrollTail = false; }
+				return true;
+			}
+			if (ev.phase == APP_SCROLL_BEGAN || ev.phase == APP_SCROLL_MAY_BEGIN || ev.phase == APP_SCROLL_NONE) { self._touchScrollTail = false; }
+			else { return true; }
+		}
 		var g = self._grid;
 		if (g == null) { return false; }
 		double scale = self._lastScale > 0.0 ? self._lastScale : 1.0;
@@ -830,6 +869,14 @@ class ImageGallery implements IApplicationWork {
 	}
 
 	public bool onMagnify(AppMagnifyEvent ev) {
+		if (self._touchMagnifyTail) {
+			if (self._pager.ownsTouches()) { return true; }
+			if (ev.phase == APP_GESTURE_BEGAN || ev.phase == APP_GESTURE_NONE) { self._touchMagnifyTail = false; }
+			else {
+				if (ev.phase == APP_GESTURE_ENDED || ev.phase == APP_GESTURE_CANCELLED) { self._touchMagnifyTail = false; }
+				return true;
+			}
+		}
 		var g = self._grid;
 		if (g == null) { return false; }
 		double scale = self._lastScale > 0.0 ? self._lastScale : 1.0;

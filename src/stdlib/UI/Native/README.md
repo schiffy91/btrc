@@ -137,6 +137,12 @@ numbers to chords, rebinds and unbinds them, and as an `IWindowKeyHandler`
 calls its `IKeyChordHandler` for the first chord a key press matches.
 `AppKeyCode` covers every letter and digit, `- = , . /` and the page keys on keyboards that provide them.
 
+In the viewer, `ImageGallery` registers its own touch handler. A contact or
+compositor frame can change both pan and zoom. The viewer takes a multi-touch
+sequence through release and consumes its matching precise scroll and magnify
+events. A discrete wheel remains available. Single-pointer editing tools and
+the grid keep their existing handlers.
+
 `IView.onTouch` delivers contact frames with stable IDs, phases, positions
 and a monotonic timestamp. The view that consumes the first frame keeps
 the stream until it ends or the system cancels it. Direct positions are

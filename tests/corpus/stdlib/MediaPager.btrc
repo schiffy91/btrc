@@ -1,3 +1,4 @@
+import Library.Core.Collections.Vector;
 import Library.Core.Math;
 import Library.Testing;
 import Library.UI.Native.App;
@@ -17,7 +18,34 @@ double settle(MediaPagerInteraction pager, double now) {
 
 AppScrollEvent momentum(AppScrollPhase phase, double deltaX) { return AppScrollEvent(deltaX, 0.0, 500.0, 400.0, true, APP_SCROLL_NONE, phase, null); }
 
+AppTouchEvent pair(double time, double left, double right) {
+	Vector<AppTouch> contacts = [
+		AppTouch(1LL, APP_TOUCH_MOVED, 0.0, 0.0, left, 400.0, APP_TOUCH_DIRECT),
+		AppTouch(2LL, APP_TOUCH_MOVED, 0.0, 0.0, right, 400.0, APP_TOUCH_DIRECT)
+	];
+	return AppTouchEvent(time, contacts, 1000.0, 800.0);
+}
+
+void simultaneousPanAndZoom() {
+	var pager = MediaPagerInteraction();
+	pager.open(2, 5, 1.25);
+	Expect.isTrue(pager.touches(pair(1.0, 400.0, 600.0), 1.0, 1000.0, 800.0, 0.0, 0.0, 1000.0));
+	pager.touches(pair(1.1, 350.0, 750.0), 1.0, 1000.0, 800.0, 0.0, 0.0, 1100.0);
+	Expect.isTrue(Math.fabs(pager.zoom - 2.0) < 0.00001 && Math.fabs(pager.x - 50.0) < 0.00001, "one transform per frame");
+	Vector<AppTouch> empty = [];
+	pager.touches(AppTouchEvent(1.2, empty, 1000.0, 800.0), 1.0, 1000.0, 800.0, 0.0, 0.0, 1200.0);
+	Expect.isFalse(pager.ownsTouches(), "release contacts");
+
+	pager.open(2, 5, 1.25);
+	var begin = AppTouchGesture(APP_TOUCH_GESTURE_PINCH, APP_GESTURE_BEGAN, 2, 500.0, 400.0, 0.0, 0.0, 1.0, 0.0);
+	var move = AppTouchGesture(APP_TOUCH_GESTURE_PINCH, APP_GESTURE_CHANGED, 2, 500.0, 400.0, 50.0, 0.0, 2.0, 0.0);
+	pager.touches(AppTouchEvent(1.0, empty, 1000.0, 800.0, null, begin), 1.0, 1000.0, 800.0, 0.0, 0.0, 1000.0);
+	pager.touches(AppTouchEvent(1.1, empty, 1000.0, 800.0, null, move), 1.0, 1000.0, 800.0, 0.0, 0.0, 1100.0);
+	Expect.isTrue(Math.fabs(pager.zoom - 2.0) < 0.00001 && Math.fabs(pager.x - 50.0) < 0.00001, "compositor transform");
+}
+
 int main() {
+	simultaneousPanAndZoom();
 	var pager = MediaPagerInteraction();
 	pager.open(2, 5, 1.25);
 	Expect.isFalse(pager.pansWithoutPaging(), "fitted, a drag pages");
