@@ -211,7 +211,9 @@ Three sources decide a cell, in this order of authority:
 2. **Providers.** A module with `[[package.providers]]` rows in its package's
    `btrc.toml` is implemented on exactly the platforms those rows select (a row
    without `os` selects all of them). On any other platform it is
-   `unsupported`.
+   `unsupported`. A row whose implementation is in the `Unsupported` namespace
+   only refuses, so it selects nothing and the module needs an
+   `@platform os unsupported` explanation there.
 3. **Annotations.** Everything else comes from `@platform`; a platform nobody
    annotates is `full`.
 
