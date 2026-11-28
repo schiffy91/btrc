@@ -958,31 +958,14 @@ class DeclarationLowerer {
 		}
 	}
 
-	private void collectCallees(IRNode? node, Map<string, bool> out) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_CALL && !((IRCallPayload)node.payload).callee.isEmpty()) { out.put(((IRCallPayload)node.payload).callee, true); }
-		if (node.kind == IRK_FUNCTION_REF && !node.name.isEmpty()) { out.put(node.name, true); }
-		self.collectCallees(node.left, out);
-		self.collectCallees(node.right, out);
-		self.collectCallees((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), out);
-		self.collectCallees(node.expr, out);
-		self.collectCallees((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), out);
-		self.collectCallees((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).arraySize : null), out);
-		for argument in node.args() { self.collectCallees(argument, out); }
-		for statement in node.stmts() { self.collectCallees(statement, out); }
+	private void collectCallees(IRNode? root, Map<string, bool> out) {
+		if (root == null) { return; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending, true);
+			if (node.kind == IRK_CALL && !((IRCallPayload)node.payload).callee.isEmpty()) { out.put(((IRCallPayload)node.payload).callee, true); }
+			if (node.kind == IRK_FUNCTION_REF && !node.name.isEmpty()) { out.put(node.name, true); }
+		}
 	}
 
 	private void emitInterface(string name, IRModule module) {

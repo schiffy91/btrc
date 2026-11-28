@@ -337,17 +337,29 @@ class IRNode {
 	}
 
 	/* Pop the next node in field order. Reuse the worklist for child storage. */
-	class IRNode nextInPreorder(Vector<IRNode> pending) {
+	class IRNode nextInPreorder(Vector<IRNode> pending, bool initializerFirst = false) {
 		IRNode node = pending.pop();
+		node.pushChildrenInReverse(pending, initializerFirst);
+		return node;
+	}
+
+	/* First-use and type-dependency passes can visit a declaration's initializer
+	 * before its array bound. The ordinary field walk visits the bound first. */
+	public void pushChildrenInReverse(Vector<IRNode> pending, bool initializerFirst = false) {
+		if (initializerFirst && self.kind == IRK_VAR_DECL) {
+			var declaration = (IRDeclarationPayload)self.payload;
+			if (declaration.arraySize != null) { pending.push(declaration.arraySize); }
+			if (declaration.init != null) { pending.push(declaration.init); }
+			return;
+		}
 		int first = pending.length;
-		node.appendChildren(pending);
+		self.appendChildren(pending);
 		int last = pending.length - 1;
 		while (first < last) {
 			pending.swap(first, last);
 			first++;
 			last--;
 		}
-		return node;
 	}
 
 	public Vector<IRNode> children() {
