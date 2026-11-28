@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_ml"
-exports = ["GGUF", "GGUFHeader", "Kernels", "Optimizers", "Safetensors", "SafetensorsHeader", "Shape", "Tape", "Tensor"]
+exports = ["GGUF", "GGUFHeader", "KernelMath", "Kernels", "Optimizers", "Safetensors", "SafetensorsHeader", "Tape", "Tensor", "TensorShape"]
 
 [dependencies]
 core = { path = "../Core" }

@@ -1,0 +1,214 @@
+/* Every backward rule of the double-precision reference against a central
+ * finite difference of its forward. The loss is sum(upstream * output) for a
+ * random upstream, so the analytic gradient of an input is the rule's
+ * vector-Jacobian product. Library.ML.Tape implements these rules on the
+ * GPU; this checks the rules themselves, with no GPU. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.Testing;
+
+import ./support/Reference.btrc
+
+const int CASE_BINARY = 0;
+const int CASE_SCALE = 1;
+const int CASE_MATMUL = 2;
+const int CASE_TRANSPOSE = 3;
+const int CASE_CONCATENATE = 4;
+const int CASE_SUM = 5;
+const int CASE_ACTIVATION = 6;
+const int CASE_SOFTMAX = 7;
+const int CASE_RMS_NORM = 8;
+const int CASE_LAYER_NORM = 9;
+const int CASE_ROPE = 10;
+const int CASE_EMBEDDING = 11;
+const int CASE_ATTENTION = 12;
+const int CASE_CROSS_ENTROPY = 13;
+
+/* One reference operation with its parameters, run forward or backward. */
+class GradientCase {
+	public string name;
+	public int kind;
+	public int operation;
+	public int axis;
+	public bool flag;
+	public bool transposeA;
+	public bool transposeB;
+	public double factor;
+	public Array<int> tokens;
+	public Vector<RefTensor> inputs;
+
+	public GradientCase(string name, int kind, Vector<RefTensor> inputs) {
+		self.name = name;
+		self.kind = kind;
+		self.operation = 0;
+		self.axis = -1;
+		self.flag = false;
+		self.transposeA = false;
+		self.transposeB = false;
+		self.factor = 1.0;
+		self.tokens = Array(0);
+		self.inputs = inputs;
+	}
+
+	public RefTensor forward() {
+		Vector<RefTensor> x = self.inputs;
+		if (self.kind == CASE_BINARY) { return Reference.binary(self.operation, x[0], x[1]); }
+		if (self.kind == CASE_SCALE) { return Reference.scale(x[0], self.factor); }
+		if (self.kind == CASE_MATMUL) { return Reference.matmul(x[0], x[1], self.transposeA, self.transposeB); }
+		if (self.kind == CASE_TRANSPOSE) { return Reference.transpose(x[0], self.axis, self.operation); }
+		if (self.kind == CASE_CONCATENATE) { return Reference.concatenate(x, self.axis); }
+		if (self.kind == CASE_SUM) { return Reference.sum(x[0], self.axis, self.flag, self.factor); }
+		if (self.kind == CASE_ACTIVATION) { return Reference.activation(x[0], self.flag); }
+		if (self.kind == CASE_SOFTMAX) { return Reference.softmax(x[0]); }
+		if (self.kind == CASE_RMS_NORM) { return Reference.rmsNorm(x[0], x[1], self.factor); }
+		if (self.kind == CASE_LAYER_NORM) { return Reference.layerNorm(x[0], x[1], x[2], self.factor); }
+		if (self.kind == CASE_ROPE) { return Reference.rope(x[0], self.axis, self.factor, false); }
+		if (self.kind == CASE_EMBEDDING) { return Reference.embedding(x[0], self.tokens); }
+		if (self.kind == CASE_ATTENTION) { return Reference.attention(x[0], x[1], x[2], self.flag); }
+		RefTensor loss = RefTensor([1]);
+		loss.values[0] = Reference.crossEntropy(x[0], self.tokens);
+		return loss;
+	}
+
+	public Vector<RefTensor> backward(RefTensor upstream) {
+		Vector<RefTensor> x = self.inputs;
+		if (self.kind == CASE_BINARY) { return Reference.binaryBackward(self.operation, x[0], x[1], upstream); }
+		if (self.kind == CASE_SCALE) { return [Reference.scale(upstream, self.factor)]; }
+		if (self.kind == CASE_MATMUL) { return GradientCase.matmulBackward(x[0], x[1], self.transposeA, self.transposeB, upstream); }
+		if (self.kind == CASE_TRANSPOSE) { return [Reference.transpose(upstream, self.axis, self.operation)]; }
+		if (self.kind == CASE_CONCATENATE) { return Reference.concatenateBackward(x, self.axis, upstream); }
+		if (self.kind == CASE_SUM) { return [Reference.sumBackward(x[0], self.axis, self.factor, upstream)]; }
+		if (self.kind == CASE_ACTIVATION) { return [Reference.activationBackward(x[0], self.flag, upstream)]; }
+		if (self.kind == CASE_SOFTMAX) { return [Reference.softmaxBackward(Reference.softmax(x[0]), upstream)]; }
+		if (self.kind == CASE_RMS_NORM) { return Reference.rmsNormBackward(x[0], x[1], self.factor, upstream); }
+		if (self.kind == CASE_LAYER_NORM) { return Reference.layerNormBackward(x[0], x[1], self.factor, upstream); }
+		if (self.kind == CASE_ROPE) { return [Reference.rope(upstream, self.axis, self.factor, true)]; }
+		if (self.kind == CASE_EMBEDDING) { return [Reference.embeddingBackward(x[0], self.tokens, upstream)]; }
+		if (self.kind == CASE_ATTENTION) { return Reference.attentionBackward(x[0], x[1], x[2], self.flag, upstream); }
+		return [Reference.crossEntropyBackward(x[0], self.tokens, upstream.values[0])];
+	}
+
+	/* The transposed products reduce to the plain rule on transposed operands. */
+	class Vector<RefTensor> matmulBackward(RefTensor a, RefTensor b, bool transposeA, bool transposeB, RefTensor gradient) {
+		RefTensor left = transposeA ? Reference.transpose(a, -1, -2) : a;
+		RefTensor right = transposeB ? Reference.transpose(b, -1, -2) : b;
+		Vector<RefTensor> plain = Reference.matmulBackward(left, right, gradient);
+		RefTensor leftGradient = transposeA ? Reference.transpose(plain[0], -1, -2) : plain[0];
+		RefTensor rightGradient = transposeB ? Reference.transpose(plain[1], -1, -2) : plain[1];
+		return [leftGradient, rightGradient];
+	}
+
+	public double loss(RefTensor upstream) {
+		RefTensor output = self.forward();
+		double total = 0.0;
+		for (int index = 0; index < output.count(); index++) { total = total + output.values[index] * upstream.values[index]; }
+		return total;
+	}
+
+	/* The worst |analytic - numeric| / (1e-6 (|analytic| + |numeric|) + 1e-8)
+	 * over every element of every input; at most 1 passes. */
+	public double worstError(RefRandom random) {
+		RefTensor upstream = random.tensor(self.forward().shape, -1.0, 1.0);
+		Vector<RefTensor> analytic = self.backward(upstream);
+		Expect.intEq(analytic.length, self.kind == CASE_EMBEDDING || self.kind == CASE_CROSS_ENTROPY ? 1 : self.inputs.length, f"{self.name}: one gradient per input");
+		double step = 1.0e-6;
+		double worst = 0.0;
+		for (int input = 0; input < analytic.length; input++) {
+			RefTensor tensor = self.inputs[input];
+			Expect.intEq(analytic[input].count(), tensor.count(), f"{self.name}: gradient {input} has the input's shape");
+			for (int index = 0; index < tensor.count(); index++) {
+				double saved = tensor.values[index];
+				tensor.values[index] = saved + step;
+				double above = self.loss(upstream);
+				tensor.values[index] = saved - step;
+				double below = self.loss(upstream);
+				tensor.values[index] = saved;
+				double numeric = (above - below) / (2.0 * step);
+				double exact = analytic[input].values[index];
+				double error = Math.absDouble(exact - numeric) / (1.0e-6 * (Math.absDouble(exact) + Math.absDouble(numeric)) + 1.0e-8);
+				worst = Math.maxDouble(worst, error);
+			}
+		}
+		return worst;
+	}
+}
+
+class GradientCases {
+	class GradientCase binary(string name, int operation, RefTensor left, RefTensor right) {
+		GradientCase test = GradientCase(name, CASE_BINARY, [left, right]);
+		test.operation = operation;
+		return test;
+	}
+
+	class GradientCase matmul(string name, RefTensor a, RefTensor b, bool transposeA, bool transposeB) {
+		GradientCase test = GradientCase(name, CASE_MATMUL, [a, b]);
+		test.transposeA = transposeA;
+		test.transposeB = transposeB;
+		return test;
+	}
+
+	class GradientCase withAxis(GradientCase test, int axis, bool flag, double factor) {
+		test.axis = axis;
+		test.flag = flag;
+		test.factor = factor;
+		return test;
+	}
+
+	class GradientCase withTokens(GradientCase test, Array<int> tokens) {
+		test.tokens = tokens;
+		return test;
+	}
+
+	class Vector<GradientCase> all() {
+		RefRandom random = RefRandom(7ULL);
+		Vector<GradientCase> cases = [];
+		cases.push(GradientCases.binary("add with broadcast", REF_ADD, random.tensor([2, 3, 4], -1.0, 1.0), random.tensor([3, 1], -1.0, 1.0)));
+		cases.push(GradientCases.binary("subtract with broadcast", REF_SUBTRACT, random.tensor([4], -1.0, 1.0), random.tensor([2, 3, 4], -1.0, 1.0)));
+		cases.push(GradientCases.binary("multiply with broadcast", REF_MULTIPLY, random.tensor([2, 1, 4], -1.0, 1.0), random.tensor([3, 1], -1.0, 1.0)));
+		cases.push(GradientCases.binary("divide", REF_DIVIDE, random.tensor([3, 4], -1.0, 1.0), random.tensor([3, 4], 0.5, 2.0)));
+		cases.push(GradientCases.binary("maximum", REF_MAXIMUM, random.tensor([3, 4], -1.0, 1.0), random.tensor([3, 4], -1.0, 1.0)));
+		cases.push(GradientCases.binary("minimum", REF_MINIMUM, random.tensor([3, 4], -1.0, 1.0), random.tensor([1, 4], -1.0, 1.0)));
+		GradientCase scaled = GradientCase("scale", CASE_SCALE, [random.tensor([5], -1.0, 1.0)]);
+		cases.push(GradientCases.withAxis(scaled, 0, false, -1.75));
+		cases.push(GradientCases.matmul("matmul", random.tensor([3, 4], -1.0, 1.0), random.tensor([4, 5], -1.0, 1.0), false, false));
+		cases.push(GradientCases.matmul("matmul transposed", random.tensor([4, 3], -1.0, 1.0), random.tensor([5, 4], -1.0, 1.0), true, true));
+		cases.push(GradientCases.matmul("matmul batched", random.tensor([2, 3, 4], -1.0, 1.0), random.tensor([2, 4, 2], -1.0, 1.0), false, false));
+		cases.push(GradientCases.matmul("matmul with shared weights", random.tensor([2, 3, 4], -1.0, 1.0), random.tensor([4, 2], -1.0, 1.0), false, false));
+		GradientCase transposed = GradientCase("transpose", CASE_TRANSPOSE, [random.tensor([2, 3, 4], -1.0, 1.0)]);
+		transposed.axis = 0;
+		transposed.operation = 2;
+		cases.push(transposed);
+		GradientCase joined = GradientCase("concatenate", CASE_CONCATENATE, [random.tensor([2, 3], -1.0, 1.0), random.tensor([2, 2], -1.0, 1.0)]);
+		cases.push(GradientCases.withAxis(joined, 1, false, 1.0));
+		cases.push(GradientCases.withAxis(GradientCase("sum", CASE_SUM, [random.tensor([2, 3, 4], -1.0, 1.0)]), 1, false, 1.0));
+		cases.push(GradientCases.withAxis(GradientCase("mean keeping the axis", CASE_SUM, [random.tensor([2, 3, 4], -1.0, 1.0)]), -1, true, 0.25));
+		cases.push(GradientCases.withAxis(GradientCase("silu", CASE_ACTIVATION, [random.tensor([3, 5], -3.0, 3.0)]), 0, false, 1.0));
+		cases.push(GradientCases.withAxis(GradientCase("gelu", CASE_ACTIVATION, [random.tensor([3, 5], -3.0, 3.0)]), 0, true, 1.0));
+		cases.push(GradientCase("softmax", CASE_SOFTMAX, [random.tensor([3, 6], -2.0, 2.0)]));
+		cases.push(GradientCases.withAxis(GradientCase("rmsNorm", CASE_RMS_NORM, [random.tensor([3, 8], -1.0, 1.0), random.tensor([8], 0.5, 1.5)]), 0, false, 1.0e-6));
+		GradientCase layer = GradientCase("layerNorm", CASE_LAYER_NORM, [random.tensor([3, 8], -1.0, 1.0), random.tensor([8], 0.5, 1.5), random.tensor([8], -0.5, 0.5)]);
+		cases.push(GradientCases.withAxis(layer, 0, false, 1.0e-5));
+		cases.push(GradientCases.withAxis(GradientCase("rope", CASE_ROPE, [random.tensor([2, 5, 8], -1.0, 1.0)]), 3, false, 10000.0));
+		cases.push(GradientCases.withTokens(GradientCase("embedding", CASE_EMBEDDING, [random.tensor([6, 4], -1.0, 1.0)]), random.integers(9, 6)));
+		GradientCase causal = GradientCase("causal attention", CASE_ATTENTION, [random.tensor([1, 2, 5, 4], -1.0, 1.0), random.tensor([1, 2, 5, 4], -1.0, 1.0), random.tensor([1, 2, 5, 4], -1.0, 1.0)]);
+		cases.push(GradientCases.withAxis(causal, 0, true, 1.0));
+		GradientCase full = GradientCase("attention", CASE_ATTENTION, [random.tensor([2, 1, 3, 4], -1.0, 1.0), random.tensor([2, 1, 6, 4], -1.0, 1.0), random.tensor([2, 1, 6, 4], -1.0, 1.0)]);
+		cases.push(GradientCases.withAxis(full, 0, false, 1.0));
+		GradientCase cached = GradientCase("causal attention over a longer cache", CASE_ATTENTION, [random.tensor([1, 1, 2, 4], -1.0, 1.0), random.tensor([1, 1, 5, 4], -1.0, 1.0), random.tensor([1, 1, 5, 4], -1.0, 1.0)]);
+		cases.push(GradientCases.withAxis(cached, 0, true, 1.0));
+		cases.push(GradientCases.withTokens(GradientCase("crossEntropy", CASE_CROSS_ENTROPY, [random.tensor([4, 7], -2.0, 2.0)]), random.integers(4, 7)));
+		return cases;
+	}
+}
+
+int main() {
+	RefRandom random = RefRandom(11ULL);
+	for test in GradientCases.all() {
+		double worst = test.worstError(random);
+		Expect.isTrue(worst <= 1.0, f"{test.name}: the backward rule is off by {worst} tolerances");
+		print(f"PASS: {test.name} matches its finite difference");
+	}
+	return 0;
+}

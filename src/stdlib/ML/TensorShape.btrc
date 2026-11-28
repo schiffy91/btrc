@@ -1,0 +1,139 @@
+/* Shape arithmetic for row-major tensors: element counts, strides, axes and
+ * broadcasting. Shared by Library.ML.Tensor, Library.ML.Tape and the CPU
+ * reference the ML tests compare against. A shape is a Vector<int> of
+ * extents, outermost first; a rank-0 tensor has the empty shape and one
+ * element. */
+
+import Library.Core.Collections.Vector;
+
+class TensorShape {
+	class long elementCount(Vector<int> shape) {
+		long count = 1;
+		for extent in shape { count = count * (long)extent; }
+		return count;
+	}
+
+	/* Throws unless every extent is positive. */
+	class void requireValid(Vector<int> shape, string operation) {
+		for extent in shape {
+			if (extent <= 0) { throw f"{operation}: shape {TensorShape.text(shape)} has an extent that is not positive"; }
+		}
+	}
+
+	/* Element strides of a contiguous tensor of `shape`. */
+	class Vector<int> contiguousStrides(Vector<int> shape) {
+		Vector<int> strides = [];
+		for (int axis = 0; axis < shape.length; axis++) { strides.push(1); }
+		int stride = 1;
+		for (int axis = shape.length - 1; axis >= 0; axis--) {
+			strides[axis] = stride;
+			stride = stride * shape[axis];
+		}
+		return strides;
+	}
+
+	/* Whether `strides` are those of a contiguous tensor of `shape`. Axes of
+	 * extent 1 may have any stride. */
+	class bool isContiguous(Vector<int> shape, Vector<int> strides) {
+		int expected = 1;
+		for (int axis = shape.length - 1; axis >= 0; axis--) {
+			if (shape[axis] != 1 && strides[axis] != expected) { return false; }
+			expected = expected * shape[axis];
+		}
+		return true;
+	}
+
+	/* `axis` counted from the end when negative, checked against `rank`. */
+	class int normalizeAxis(int axis, int rank, string operation) {
+		int normalized = axis < 0 ? axis + rank : axis;
+		if (normalized < 0 || normalized >= rank) { throw f"{operation}: axis {axis} is out of range for rank {rank}"; }
+		return normalized;
+	}
+
+	class bool equal(Vector<int> left, Vector<int> right) {
+		if (left.length != right.length) { return false; }
+		for (int axis = 0; axis < left.length; axis++) {
+			if (left[axis] != right[axis]) { return false; }
+		}
+		return true;
+	}
+
+	/* The NumPy broadcast of two shapes: aligned at the last axis, an extent
+	 * of 1 stretches to the other. Throws on any other mismatch. */
+	class Vector<int> broadcast(Vector<int> left, Vector<int> right, string operation) {
+		int rank = left.length > right.length ? left.length : right.length;
+		Vector<int> result = [];
+		for (int axis = 0; axis < rank; axis++) {
+			int leftAxis = axis - (rank - left.length);
+			int rightAxis = axis - (rank - right.length);
+			int leftExtent = leftAxis >= 0 ? left[leftAxis] : 1;
+			int rightExtent = rightAxis >= 0 ? right[rightAxis] : 1;
+			if (leftExtent != rightExtent && leftExtent != 1 && rightExtent != 1) {
+				throw f"{operation}: shapes {TensorShape.text(left)} and {TensorShape.text(right)} do not broadcast";
+			}
+			result.push(leftExtent == 1 ? rightExtent : leftExtent);
+		}
+		return result;
+	}
+
+	/* The strides that read an operand of `shape` and `strides` at every
+	 * element of the broadcast `resultShape`: one per result axis, 0 where
+	 * the operand is stretched or has no axis. */
+	class Vector<int> broadcastStrides(Vector<int> shape, Vector<int> strides, Vector<int> resultShape) {
+		Vector<int> result = [];
+		for (int axis = 0; axis < resultShape.length; axis++) {
+			int operandAxis = axis - (resultShape.length - shape.length);
+			if (operandAxis < 0 || shape[operandAxis] == 1) {
+				result.push(0);
+			} else {
+				result.push(strides[operandAxis]);
+			}
+		}
+		return result;
+	}
+
+	/* The axes of `resultShape` an operand of `shape` was stretched along:
+	 * the axes it lacks and the axes where it has extent 1 and the result
+	 * does not. Summing a gradient over them gives the operand's gradient. */
+	class Vector<int> stretchedAxes(Vector<int> shape, Vector<int> resultShape) {
+		Vector<int> axes = [];
+		for (int axis = 0; axis < resultShape.length; axis++) {
+			int operandAxis = axis - (resultShape.length - shape.length);
+			if (operandAxis < 0 || (shape[operandAxis] == 1 && resultShape[axis] != 1)) { axes.push(axis); }
+		}
+		return axes;
+	}
+
+	/* `shape` without `axis`, or with extent 1 there when `keepDimension`. */
+	class Vector<int> reduced(Vector<int> shape, int axis, bool keepDimension) {
+		Vector<int> result = [];
+		for (int index = 0; index < shape.length; index++) {
+			if (index != axis) {
+				result.push(shape[index]);
+			} else if (keepDimension) {
+				result.push(1);
+			}
+		}
+		return result;
+	}
+
+	/* The product of the extents before `axis`, and after it. */
+	class int outerCount(Vector<int> shape, int axis) {
+		int count = 1;
+		for (int index = 0; index < axis; index++) { count = count * shape[index]; }
+		return count;
+	}
+
+	class int innerCount(Vector<int> shape, int axis) {
+		int count = 1;
+		for (int index = axis + 1; index < shape.length; index++) { count = count * shape[index]; }
+		return count;
+	}
+
+	/* "[2, 3, 4]". */
+	class string text(Vector<int> shape) {
+		Vector<string> extents = [];
+		for extent in shape { extents.push(f"{extent}"); }
+		return "[" + extents.join(", ") + "]";
+	}
+}

@@ -1,0 +1,5 @@
+PASS: activations and their derivatives match the reference
+PASS: rotary frequencies match the reference
+PASS: every half bit pattern decodes exactly
+PASS: bytes come out of little-endian words
+PASS: fixed-point accumulation sums exactly in any order

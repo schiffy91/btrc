@@ -1,0 +1,110 @@
+/* The scalar helpers of Library.ML.Kernels on the CPU, against the double
+ * reference: activations and their derivatives, the rotary frequency, half
+ * decoding (every bit pattern, exactly), byte extraction, and the
+ * fixed-point accumulation the gradient kernels do with 32-bit atomics. */
+
+import Library.Core.Bytes.BitPattern;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.ML.KernelMath;
+import Library.Testing;
+
+import ./support/Reference.btrc
+
+class HelperChecks {
+	/* |got - want| <= 4 float ulps of |want| plus 1e-6, the absolute floor of the
+	 * ML tolerances: tanh saturates in float, so a derivative far from 0
+	 * loses what is below that. */
+	class void close(float got, double want, string label) {
+		double bound = 4.0 * 1.1920928955078125e-7 * Math.absDouble(want) + 1.0e-6;
+		Expect.isTrue(Math.absDouble((double)got - want) <= bound, f"{label}: {got} against {want}");
+	}
+
+	class void activations() {
+		for (int step = -400; step <= 400; step++) {
+			float x = (float)step * 0.025f;
+			double exact = (double)x;
+			HelperChecks.close(mlSilu(x), Reference.silu(exact), f"silu({x})");
+			HelperChecks.close(mlSiluDerivative(x), Reference.siluDerivative(exact), f"silu'({x})");
+			HelperChecks.close(mlGelu(x), Reference.gelu(exact), f"gelu({x})");
+			HelperChecks.close(mlGeluDerivative(x), Reference.geluDerivative(exact), f"gelu'({x})");
+		}
+		Expect.isTrue(mlSigmoid(-100.0f) >= 0.0f && mlSigmoid(100.0f) == 1.0f, "sigmoid saturates without overflow");
+		print("PASS: activations and their derivatives match the reference");
+	}
+
+	class void rope() {
+		for (int pair = 0; pair < 32; pair++) {
+			double exact = Math.expDouble(-((double)(2 * pair) / 64.0) * Math.logDouble(10000.0));
+			HelperChecks.close(mlRopeFrequency(pair, 64, 10000.0f), exact, f"rope frequency {pair}");
+		}
+		print("PASS: rotary frequencies match the reference");
+	}
+
+	class void halves() {
+		for (int exponent = -24; exponent <= 15; exponent++) {
+			Expect.isTrue((double)mlPowerOfTwo(exponent) == Math.powerDouble(2.0, exponent), f"2^{exponent}");
+		}
+		for (int bits = 0; bits < 65536; bits++) {
+			float got = mlHalfToFloat((uint)bits);
+			if (((bits >> 10) & 31) == 31) {
+				if ((bits & 1023) == 0) {
+					Expect.isTrue(got > 3.0e38f || got < -3.0e38f, f"half {bits} is infinite");
+				} else {
+					Expect.isTrue(got != got, f"half {bits} is NaN");
+				}
+			} else {
+				Expect.isTrue((double)got == Reference.halfToDouble(bits), f"half {bits}");
+			}
+		}
+		print("PASS: every half bit pattern decodes exactly");
+	}
+
+	class void bytes() {
+		uint word = 0x80C1027Fu;
+		Expect.intEq((long long)mlByteOf(word, 0), 127LL, "byte 0");
+		Expect.intEq((long long)mlByteOf(word, 1), 2LL, "byte 1");
+		Expect.intEq((long long)mlByteOf(word, 6), 193LL, "byte 2 of the second word's offset");
+		Expect.intEq((long long)mlByteOf(word, 7), 128LL, "byte 3");
+		print("PASS: bytes come out of little-endian words");
+	}
+
+	/* What the kernels do with two Atomic<uint> words per element: add the
+	 * low word, learn the carry from the previous value, add the high word. */
+	class void fixedPoint() {
+		RefRandom random = RefRandom(3ULL);
+		for (int trial = 0; trial < 2000; trial++) {
+			float value = (float)random.uniform(-1000.0, 1000.0) * (trial % 3 == 0 ? 1.0e-6f : 1.0f);
+			MLFixedPoint fixed = mlFixedEncode(value);
+			float decoded = mlFixedDecode(fixed.low, fixed.high);
+			Expect.isTrue(Math.absDouble((double)decoded - (double)value) <= 2.4e-10 + 1.2e-7 * Math.absDouble((double)value), f"round trip of {value}");
+		}
+		Array<uint> words = Array(2);
+		words[0] = 0u;
+		words[1] = 0u;
+		double exact = 0.0;
+		for (int term = 0; term < 5000; term++) {
+			float value = (float)random.uniform(-3.0, 3.0);
+			exact = exact + (double)value;
+			MLFixedPoint part = mlFixedEncode(value);
+			uint previous = words[0];
+			words[0] = previous + part.low;
+			words[1] = words[1] + part.high + mlFixedCarry(previous, part.low);
+		}
+		double sum = (double)mlFixedDecode(words[0], words[1]);
+		Expect.isTrue(Math.absDouble(sum - exact) <= 5000.0 * 2.4e-10 + 1.2e-7 * Math.absDouble(exact), f"a sum of 5000 terms: {sum} against {exact}");
+		MLFixedPoint large = mlFixedEncode(1.0e12f);
+		Expect.isTrue(mlFixedDecode(large.low, large.high) > 2.0e9f, "a value beyond the range saturates");
+		print("PASS: fixed-point accumulation sums exactly in any order");
+	}
+}
+
+int main() {
+	HelperChecks.activations();
+	HelperChecks.rope();
+	HelperChecks.halves();
+	HelperChecks.bytes();
+	HelperChecks.fixedPoint();
+	return 0;
+}

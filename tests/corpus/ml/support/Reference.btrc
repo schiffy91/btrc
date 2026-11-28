@@ -1,0 +1,770 @@
+/* The double-precision CPU reference of Library.ML: every kernel, every
+ * autograd rule of Library.ML.Tape and every optimizer step, written as
+ * plainly as possible. The ML tests compare the GPU against it, and
+ * ReferenceGradients checks each backward rule here against a central
+ * finite difference of its forward, so the rules themselves are checked
+ * without a GPU. Tensors are dense and row-major. */
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.ML.TensorShape;
+
+/* A dense row-major tensor of doubles. */
+class RefTensor {
+	public Vector<int> shape;
+	public Array<double> values;
+
+	public RefTensor(Vector<int> shape) {
+		self.shape = shape.copy();
+		int count = (int)TensorShape.elementCount(shape);
+		self.values = Array(count);
+		for (int index = 0; index < count; index++) { self.values[index] = 0.0; }
+	}
+
+	class RefTensor fromFloats(Vector<int> shape, Array<float> values) {
+		RefTensor tensor = RefTensor(shape);
+		if (values.length != tensor.count()) { throw f"reference: {values.length} values for shape {TensorShape.text(shape)}"; }
+		for (int index = 0; index < values.length; index++) { tensor.values[index] = (double)values[index]; }
+		return tensor;
+	}
+
+	public int count() { return self.values.length; }
+
+	public int rank() { return self.shape.length; }
+
+	public int dimension(int axis) { return self.shape[TensorShape.normalizeAxis(axis, self.shape.length, "reference")]; }
+
+	public RefTensor copy() {
+		RefTensor result = RefTensor(self.shape);
+		for (int index = 0; index < self.count(); index++) { result.values[index] = self.values[index]; }
+		return result;
+	}
+
+	public RefTensor reshaped(Vector<int> shape) {
+		RefTensor result = self.copy();
+		if (TensorShape.elementCount(shape) != (long)self.count()) { throw "reference: reshape changes the element count"; }
+		result.shape = shape.copy();
+		return result;
+	}
+
+	/* The values rounded to float, in order. */
+	public Array<float> toFloats() {
+		Array<float> result = Array(self.count());
+		for (int index = 0; index < self.count(); index++) { result[index] = (float)self.values[index]; }
+		return result;
+	}
+
+	public double sum() {
+		double total = 0.0;
+		for (int index = 0; index < self.count(); index++) { total = total + self.values[index]; }
+		return total;
+	}
+}
+
+/* A reproducible generator: the same sequence on every machine. */
+class RefRandom {
+	private unsigned long long _state;
+
+	public RefRandom(unsigned long long seed) { self._state = seed * 6364136223846793005ULL + 1442695040888963407ULL; }
+
+	/* Uniform in [0, 1), with 53 random bits. */
+	public double next() {
+		self._state = self._state * 6364136223846793005ULL + 1442695040888963407ULL;
+		return (double)(self._state >> 11) / 9007199254740992.0;
+	}
+
+	/* Uniform in [low, high), rounded to float so the GPU sees the same value. */
+	public double uniform(double low, double high) { return (double)(float)(low + (high - low) * self.next()); }
+
+	public int below(int bound) { return (int)(self.next() * (double)bound); }
+
+	public RefTensor tensor(Vector<int> shape, double low, double high) {
+		RefTensor tensor = RefTensor(shape);
+		for (int index = 0; index < tensor.count(); index++) { tensor.values[index] = self.uniform(low, high); }
+		return tensor;
+	}
+
+	public Array<int> integers(int count, int bound) {
+		Array<int> values = Array(count);
+		for (int index = 0; index < count; index++) { values[index] = self.below(bound); }
+		return values;
+	}
+}
+
+const int REF_ADD = 0;
+const int REF_SUBTRACT = 1;
+const int REF_MULTIPLY = 2;
+const int REF_DIVIDE = 3;
+const int REF_MAXIMUM = 4;
+const int REF_MINIMUM = 5;
+
+/* The reference operations and their vector-Jacobian products. */
+class Reference {
+	/* ---- elementwise and broadcast ---- */
+
+	class double apply(int operation, double left, double right) {
+		if (operation == REF_ADD) { return left + right; }
+		if (operation == REF_SUBTRACT) { return left - right; }
+		if (operation == REF_MULTIPLY) { return left * right; }
+		if (operation == REF_DIVIDE) { return left / right; }
+		if (operation == REF_MAXIMUM) { return left > right ? left : right; }
+		return left < right ? left : right;
+	}
+
+	/* The flat index into an operand of `operandShape` that broadcasting
+	 * reads at result element `element`. */
+	class int broadcastIndex(Vector<int> resultShape, Vector<int> operandShape, int element) {
+		Vector<int> strides = TensorShape.broadcastStrides(operandShape, TensorShape.contiguousStrides(operandShape), resultShape);
+		int remaining = element;
+		int index = 0;
+		for (int axis = resultShape.length - 1; axis >= 0; axis--) {
+			int coordinate = remaining % resultShape[axis];
+			remaining = remaining / resultShape[axis];
+			index = index + coordinate * strides[axis];
+		}
+		return index;
+	}
+
+	class RefTensor binary(int operation, RefTensor left, RefTensor right) {
+		Vector<int> shape = TensorShape.broadcast(left.shape, right.shape, "reference");
+		RefTensor result = RefTensor(shape);
+		for (int element = 0; element < result.count(); element++) {
+			double a = left.values[Reference.broadcastIndex(shape, left.shape, element)];
+			double b = right.values[Reference.broadcastIndex(shape, right.shape, element)];
+			result.values[element] = Reference.apply(operation, a, b);
+		}
+		return result;
+	}
+
+	/* `gradient` (of the broadcast shape) summed down to `shape`. */
+	class RefTensor reduceTo(RefTensor gradient, Vector<int> shape) {
+		RefTensor result = RefTensor(shape);
+		for (int element = 0; element < gradient.count(); element++) {
+			int index = Reference.broadcastIndex(gradient.shape, shape, element);
+			result.values[index] = result.values[index] + gradient.values[element];
+		}
+		return result;
+	}
+
+	/* The gradients of `left op right` for upstream `gradient`. */
+	class Vector<RefTensor> binaryBackward(int operation, RefTensor left, RefTensor right, RefTensor gradient) {
+		RefTensor leftGradient = RefTensor(gradient.shape);
+		RefTensor rightGradient = RefTensor(gradient.shape);
+		for (int element = 0; element < gradient.count(); element++) {
+			double a = left.values[Reference.broadcastIndex(gradient.shape, left.shape, element)];
+			double b = right.values[Reference.broadcastIndex(gradient.shape, right.shape, element)];
+			double g = gradient.values[element];
+			double da = 0.0;
+			double db = 0.0;
+			if (operation == REF_ADD) {
+				da = g;
+				db = g;
+			} else if (operation == REF_SUBTRACT) {
+				da = g;
+				db = -g;
+			} else if (operation == REF_MULTIPLY) {
+				da = g * b;
+				db = g * a;
+			} else if (operation == REF_DIVIDE) {
+				da = g / b;
+				db = -g * a / (b * b);
+			} else if (operation == REF_MAXIMUM) {
+				da = a >= b ? g : 0.0;
+				db = a >= b ? 0.0 : g;
+			} else {
+				da = a <= b ? g : 0.0;
+				db = a <= b ? 0.0 : g;
+			}
+			leftGradient.values[element] = da;
+			rightGradient.values[element] = db;
+		}
+		return [Reference.reduceTo(leftGradient, left.shape), Reference.reduceTo(rightGradient, right.shape)];
+	}
+
+	class RefTensor scale(RefTensor input, double factor) {
+		RefTensor result = input.copy();
+		for (int index = 0; index < result.count(); index++) { result.values[index] = result.values[index] * factor; }
+		return result;
+	}
+
+	/* ---- matrix multiplication ---- */
+
+	/* op(a) * op(b) for rank-2 operands, or batched over the first axis when
+	 * `a` has rank 3; a rank-2 `b` is then shared by every batch. */
+	class RefTensor matmul(RefTensor a, RefTensor b, bool transposeA, bool transposeB) {
+		int batches = a.rank() == 3 ? a.shape[0] : 1;
+		int aRows = a.dimension(-2);
+		int aColumns = a.dimension(-1);
+		int bRows = b.dimension(-2);
+		int bColumns = b.dimension(-1);
+		int m = transposeA ? aColumns : aRows;
+		int k = transposeA ? aRows : aColumns;
+		int kb = transposeB ? bColumns : bRows;
+		int n = transposeB ? bRows : bColumns;
+		if (k != kb) { throw "reference: matmul inner extents differ"; }
+		bool sharedB = b.rank() == 2;
+		Vector<int> shape = a.rank() == 3 ? [batches, m, n] : [m, n];
+		RefTensor result = RefTensor(shape);
+		for (int batch = 0; batch < batches; batch++) {
+			int aBase = batch * aRows * aColumns;
+			int bBase = sharedB ? 0 : batch * bRows * bColumns;
+			for (int row = 0; row < m; row++) {
+				for (int column = 0; column < n; column++) {
+					double total = 0.0;
+					for (int inner = 0; inner < k; inner++) {
+						double left = transposeA ? a.values[aBase + inner * aColumns + row] : a.values[aBase + row * aColumns + inner];
+						double right = transposeB ? b.values[bBase + column * bColumns + inner] : b.values[bBase + inner * bColumns + column];
+						total = total + left * right;
+					}
+					result.values[(batch * m + row) * n + column] = total;
+				}
+			}
+		}
+		return result;
+	}
+
+	/* dA = G B^T and dB = A^T G, summed over batches for a shared B. */
+	class Vector<RefTensor> matmulBackward(RefTensor a, RefTensor b, RefTensor gradient) {
+		RefTensor aGradient = Reference.matmul(gradient, b, false, true);
+		if (b.rank() == 2 && a.rank() == 3) {
+			RefTensor flatA = a.reshaped([a.shape[0] * a.shape[1], a.shape[2]]);
+			RefTensor flatG = gradient.reshaped([gradient.shape[0] * gradient.shape[1], gradient.shape[2]]);
+			return [aGradient, Reference.matmul(flatA, flatG, true, false)];
+		}
+		return [aGradient, Reference.matmul(a, gradient, true, false)];
+	}
+
+	/* ---- shape operations ---- */
+
+	class RefTensor transpose(RefTensor input, int axisA, int axisB) {
+		int first = TensorShape.normalizeAxis(axisA, input.rank(), "reference");
+		int second = TensorShape.normalizeAxis(axisB, input.rank(), "reference");
+		Vector<int> shape = input.shape.copy();
+		shape[first] = input.shape[second];
+		shape[second] = input.shape[first];
+		Vector<int> inputStrides = TensorShape.contiguousStrides(input.shape);
+		RefTensor result = RefTensor(shape);
+		for (int element = 0; element < result.count(); element++) {
+			int remaining = element;
+			int index = 0;
+			for (int axis = shape.length - 1; axis >= 0; axis--) {
+				int coordinate = remaining % shape[axis];
+				remaining = remaining / shape[axis];
+				int source = axis == first ? second : (axis == second ? first : axis);
+				index = index + coordinate * inputStrides[source];
+			}
+			result.values[element] = input.values[index];
+		}
+		return result;
+	}
+
+	class RefTensor concatenate(Vector<RefTensor> parts, int axis) {
+		int normalized = TensorShape.normalizeAxis(axis, parts[0].rank(), "reference");
+		Vector<int> shape = parts[0].shape.copy();
+		int total = 0;
+		for part in parts { total = total + part.shape[normalized]; }
+		shape[normalized] = total;
+		RefTensor result = RefTensor(shape);
+		int outer = TensorShape.outerCount(shape, normalized);
+		int inner = TensorShape.innerCount(shape, normalized);
+		int start = 0;
+		for part in parts {
+			int extent = part.shape[normalized];
+			for (int o = 0; o < outer; o++) {
+				for (int a = 0; a < extent; a++) {
+					for (int i = 0; i < inner; i++) {
+						result.values[(o * total + start + a) * inner + i] = part.values[(o * extent + a) * inner + i];
+					}
+				}
+			}
+			start = start + extent;
+		}
+		return result;
+	}
+
+	class Vector<RefTensor> concatenateBackward(Vector<RefTensor> parts, int axis, RefTensor gradient) {
+		int normalized = TensorShape.normalizeAxis(axis, parts[0].rank(), "reference");
+		int total = gradient.shape[normalized];
+		int outer = TensorShape.outerCount(gradient.shape, normalized);
+		int inner = TensorShape.innerCount(gradient.shape, normalized);
+		Vector<RefTensor> gradients = [];
+		int start = 0;
+		for part in parts {
+			int extent = part.shape[normalized];
+			RefTensor piece = RefTensor(part.shape);
+			for (int o = 0; o < outer; o++) {
+				for (int a = 0; a < extent; a++) {
+					for (int i = 0; i < inner; i++) {
+						piece.values[(o * extent + a) * inner + i] = gradient.values[(o * total + start + a) * inner + i];
+					}
+				}
+			}
+			gradients.push(piece);
+			start = start + extent;
+		}
+		return gradients;
+	}
+
+	/* ---- reductions ---- */
+
+	class RefTensor sum(RefTensor input, int axis, bool keepDimension, double scale) {
+		int normalized = TensorShape.normalizeAxis(axis, input.rank(), "reference");
+		int outer = TensorShape.outerCount(input.shape, normalized);
+		int extent = input.shape[normalized];
+		int inner = TensorShape.innerCount(input.shape, normalized);
+		RefTensor result = RefTensor(TensorShape.reduced(input.shape, normalized, keepDimension));
+		for (int o = 0; o < outer; o++) {
+			for (int i = 0; i < inner; i++) {
+				double total = 0.0;
+				for (int a = 0; a < extent; a++) { total = total + input.values[(o * extent + a) * inner + i]; }
+				result.values[o * inner + i] = total * scale;
+			}
+		}
+		return result;
+	}
+
+	/* The gradient of `sum(input, axis) * scale`: the upstream value repeated. */
+	class RefTensor sumBackward(RefTensor input, int axis, double scale, RefTensor gradient) {
+		int normalized = TensorShape.normalizeAxis(axis, input.rank(), "reference");
+		int outer = TensorShape.outerCount(input.shape, normalized);
+		int extent = input.shape[normalized];
+		int inner = TensorShape.innerCount(input.shape, normalized);
+		RefTensor result = RefTensor(input.shape);
+		for (int o = 0; o < outer; o++) {
+			for (int a = 0; a < extent; a++) {
+				for (int i = 0; i < inner; i++) { result.values[(o * extent + a) * inner + i] = gradient.values[o * inner + i] * scale; }
+			}
+		}
+		return result;
+	}
+
+	/* ---- activations ---- */
+
+	class double sigmoid(double x) { return 1.0 / (1.0 + Math.expDouble(-x)); }
+
+	class double tanh(double x) {
+		if (x > 20.0) { return 1.0; }
+		if (x < -20.0) { return -1.0; }
+		double e = Math.expDouble(2.0 * x);
+		return (e - 1.0) / (e + 1.0);
+	}
+
+	class double silu(double x) { return x * Reference.sigmoid(x); }
+
+	class double siluDerivative(double x) {
+		double s = Reference.sigmoid(x);
+		return s * (1.0 + x * (1.0 - s));
+	}
+
+	class double gelu(double x) {
+		double inner = 0.7978845608028654 * (x + 0.044715 * x * x * x);
+		return 0.5 * x * (1.0 + Reference.tanh(inner));
+	}
+
+	class double geluDerivative(double x) {
+		double inner = 0.7978845608028654 * (x + 0.044715 * x * x * x);
+		double t = Reference.tanh(inner);
+		return 0.5 * (1.0 + t) + 0.5 * x * (1.0 - t * t) * 0.7978845608028654 * (1.0 + 3.0 * 0.044715 * x * x);
+	}
+
+	/* silu when `gelu` is false. */
+	class RefTensor activation(RefTensor input, bool gelu) {
+		RefTensor result = RefTensor(input.shape);
+		for (int index = 0; index < input.count(); index++) {
+			double x = input.values[index];
+			result.values[index] = gelu ? Reference.gelu(x) : Reference.silu(x);
+		}
+		return result;
+	}
+
+	class RefTensor activationBackward(RefTensor input, bool gelu, RefTensor gradient) {
+		RefTensor result = RefTensor(input.shape);
+		for (int index = 0; index < input.count(); index++) {
+			double x = input.values[index];
+			result.values[index] = gradient.values[index] * (gelu ? Reference.geluDerivative(x) : Reference.siluDerivative(x));
+		}
+		return result;
+	}
+
+	/* ---- softmax over the last axis ---- */
+
+	class RefTensor softmax(RefTensor input) {
+		int width = input.dimension(-1);
+		int rows = input.count() / width;
+		RefTensor result = RefTensor(input.shape);
+		for (int row = 0; row < rows; row++) {
+			double largest = input.values[row * width];
+			for (int j = 1; j < width; j++) { largest = Math.maxDouble(largest, input.values[row * width + j]); }
+			double total = 0.0;
+			for (int j = 0; j < width; j++) { total = total + Math.expDouble(input.values[row * width + j] - largest); }
+			for (int j = 0; j < width; j++) { result.values[row * width + j] = Math.expDouble(input.values[row * width + j] - largest) / total; }
+		}
+		return result;
+	}
+
+	/* dx = y * (g - sum(g * y)) per row. */
+	class RefTensor softmaxBackward(RefTensor probabilities, RefTensor gradient) {
+		int width = probabilities.dimension(-1);
+		int rows = probabilities.count() / width;
+		RefTensor result = RefTensor(probabilities.shape);
+		for (int row = 0; row < rows; row++) {
+			double dot = 0.0;
+			for (int j = 0; j < width; j++) { dot = dot + gradient.values[row * width + j] * probabilities.values[row * width + j]; }
+			for (int j = 0; j < width; j++) {
+				int index = row * width + j;
+				result.values[index] = probabilities.values[index] * (gradient.values[index] - dot);
+			}
+		}
+		return result;
+	}
+
+	/* ---- normalization over the last axis ---- */
+
+	/* y = x * r * w with r = 1 / sqrt(mean(x^2) + epsilon). */
+	class RefTensor rmsNorm(RefTensor input, RefTensor weight, double epsilon) {
+		int width = input.dimension(-1);
+		int rows = input.count() / width;
+		RefTensor result = RefTensor(input.shape);
+		for (int row = 0; row < rows; row++) {
+			double squares = 0.0;
+			for (int j = 0; j < width; j++) { squares = squares + input.values[row * width + j] * input.values[row * width + j]; }
+			double r = 1.0 / Math.sqrtDouble(squares / (double)width + epsilon);
+			for (int j = 0; j < width; j++) { result.values[row * width + j] = input.values[row * width + j] * r * weight.values[j]; }
+		}
+		return result;
+	}
+
+	/* dx_j = r w_j g_j - x_j r^3 / n * sum_k(w_k g_k x_k); dw_j = sum over rows of g_j x_j r. */
+	class Vector<RefTensor> rmsNormBackward(RefTensor input, RefTensor weight, double epsilon, RefTensor gradient) {
+		int width = input.dimension(-1);
+		int rows = input.count() / width;
+		RefTensor inputGradient = RefTensor(input.shape);
+		RefTensor weightGradient = RefTensor(weight.shape);
+		for (int row = 0; row < rows; row++) {
+			double squares = 0.0;
+			double dot = 0.0;
+			for (int j = 0; j < width; j++) {
+				double x = input.values[row * width + j];
+				squares = squares + x * x;
+				dot = dot + weight.values[j] * gradient.values[row * width + j] * x;
+			}
+			double r = 1.0 / Math.sqrtDouble(squares / (double)width + epsilon);
+			for (int j = 0; j < width; j++) {
+				int index = row * width + j;
+				double x = input.values[index];
+				inputGradient.values[index] = r * weight.values[j] * gradient.values[index] - x * r * r * r / (double)width * dot;
+				weightGradient.values[j] = weightGradient.values[j] + gradient.values[index] * x * r;
+			}
+		}
+		return [inputGradient, weightGradient];
+	}
+
+	/* y = (x - mean) r w + b with r = 1 / sqrt(variance + epsilon). */
+	class RefTensor layerNorm(RefTensor input, RefTensor weight, RefTensor bias, double epsilon) {
+		int width = input.dimension(-1);
+		int rows = input.count() / width;
+		RefTensor result = RefTensor(input.shape);
+		for (int row = 0; row < rows; row++) {
+			double mean = 0.0;
+			for (int j = 0; j < width; j++) { mean = mean + input.values[row * width + j]; }
+			mean = mean / (double)width;
+			double variance = 0.0;
+			for (int j = 0; j < width; j++) {
+				double centered = input.values[row * width + j] - mean;
+				variance = variance + centered * centered;
+			}
+			double r = 1.0 / Math.sqrtDouble(variance / (double)width + epsilon);
+			for (int j = 0; j < width; j++) {
+				int index = row * width + j;
+				result.values[index] = (input.values[index] - mean) * r * weight.values[j] + bias.values[j];
+			}
+		}
+		return result;
+	}
+
+	/* dx = r / n * (n h - sum(h) - xhat * sum(h xhat)) with h = g w;
+	 * dw = sum over rows of g xhat; db = sum over rows of g. */
+	class Vector<RefTensor> layerNormBackward(RefTensor input, RefTensor weight, double epsilon, RefTensor gradient) {
+		int width = input.dimension(-1);
+		int rows = input.count() / width;
+		RefTensor inputGradient = RefTensor(input.shape);
+		RefTensor weightGradient = RefTensor(weight.shape);
+		RefTensor biasGradient = RefTensor(weight.shape);
+		for (int row = 0; row < rows; row++) {
+			double mean = 0.0;
+			for (int j = 0; j < width; j++) { mean = mean + input.values[row * width + j]; }
+			mean = mean / (double)width;
+			double variance = 0.0;
+			for (int j = 0; j < width; j++) {
+				double centered = input.values[row * width + j] - mean;
+				variance = variance + centered * centered;
+			}
+			double r = 1.0 / Math.sqrtDouble(variance / (double)width + epsilon);
+			double sumH = 0.0;
+			double sumHX = 0.0;
+			for (int j = 0; j < width; j++) {
+				int index = row * width + j;
+				double xhat = (input.values[index] - mean) * r;
+				double h = gradient.values[index] * weight.values[j];
+				sumH = sumH + h;
+				sumHX = sumHX + h * xhat;
+				weightGradient.values[j] = weightGradient.values[j] + gradient.values[index] * xhat;
+				biasGradient.values[j] = biasGradient.values[j] + gradient.values[index];
+			}
+			for (int j = 0; j < width; j++) {
+				int index = row * width + j;
+				double xhat = (input.values[index] - mean) * r;
+				double h = gradient.values[index] * weight.values[j];
+				inputGradient.values[index] = r / (double)width * ((double)width * h - sumH - xhat * sumHX);
+			}
+		}
+		return [inputGradient, weightGradient, biasGradient];
+	}
+
+	/* ---- rotary position embedding ---- */
+
+	/* Rotates pairs (2i, 2i + 1) of the last axis by position * base^(-2i/width),
+	 * where position is the index along the second-to-last axis plus
+	 * `positionOffset`. `inverse` rotates back, which is the backward rule. */
+	class RefTensor rope(RefTensor input, int positionOffset, double base, bool inverse) {
+		int width = input.dimension(-1);
+		int positions = input.dimension(-2);
+		RefTensor result = RefTensor(input.shape);
+		int rows = input.count() / width;
+		for (int row = 0; row < rows; row++) {
+			int position = row % positions + positionOffset;
+			for (int pair = 0; pair < width / 2; pair++) {
+				double angle = (double)position * Math.expDouble(-((double)(2 * pair) / (double)width) * Math.logDouble(base));
+				double c = Math.cosDouble(angle);
+				double s = inverse ? -Math.sinDouble(angle) : Math.sinDouble(angle);
+				int index = row * width + 2 * pair;
+				double x0 = input.values[index];
+				double x1 = input.values[index + 1];
+				result.values[index] = x0 * c - x1 * s;
+				result.values[index + 1] = x0 * s + x1 * c;
+			}
+		}
+		return result;
+	}
+
+	/* ---- embedding ---- */
+
+	class RefTensor embedding(RefTensor table, Array<int> tokens) {
+		int width = table.dimension(-1);
+		RefTensor result = RefTensor([tokens.length, width]);
+		for (int t = 0; t < tokens.length; t++) {
+			for (int j = 0; j < width; j++) { result.values[t * width + j] = table.values[tokens[t] * width + j]; }
+		}
+		return result;
+	}
+
+	class RefTensor embeddingBackward(RefTensor table, Array<int> tokens, RefTensor gradient) {
+		int width = table.dimension(-1);
+		RefTensor result = RefTensor(table.shape);
+		for (int t = 0; t < tokens.length; t++) {
+			for (int j = 0; j < width; j++) {
+				int index = tokens[t] * width + j;
+				result.values[index] = result.values[index] + gradient.values[t * width + j];
+			}
+		}
+		return result;
+	}
+
+	/* ---- attention over [batch, heads, length, width] ---- */
+
+	/* softmax(q k^T / sqrt(width)) v. With `causal`, query i sees key j only
+	 * when j <= i + (keys - queries), so a single new query attends to the
+	 * whole cache. */
+	class RefTensor attentionProbabilities(RefTensor query, RefTensor key, bool causal) {
+		int heads = query.count() / (query.dimension(-2) * query.dimension(-1));
+		int queries = query.dimension(-2);
+		int keys = key.dimension(-2);
+		int width = query.dimension(-1);
+		double scale = 1.0 / Math.sqrtDouble((double)width);
+		RefTensor probabilities = RefTensor([heads, queries, keys]);
+		for (int h = 0; h < heads; h++) {
+			for (int i = 0; i < queries; i++) {
+				double largest = -1.0e300;
+				for (int j = 0; j < keys; j++) {
+					double score = -1.0e300;
+					if (!causal || j <= i + (keys - queries)) {
+						score = 0.0;
+						for (int d = 0; d < width; d++) { score = score + query.values[(h * queries + i) * width + d] * key.values[(h * keys + j) * width + d]; }
+						score = score * scale;
+					}
+					probabilities.values[(h * queries + i) * keys + j] = score;
+					largest = Math.maxDouble(largest, score);
+				}
+				double total = 0.0;
+				for (int j = 0; j < keys; j++) {
+					int index = (h * queries + i) * keys + j;
+					double score = probabilities.values[index];
+					double p = score <= -1.0e299 ? 0.0 : Math.expDouble(score - largest);
+					probabilities.values[index] = p;
+					total = total + p;
+				}
+				for (int j = 0; j < keys; j++) {
+					int index = (h * queries + i) * keys + j;
+					probabilities.values[index] = probabilities.values[index] / total;
+				}
+			}
+		}
+		return probabilities;
+	}
+
+	class RefTensor attention(RefTensor query, RefTensor key, RefTensor value, bool causal) {
+		RefTensor probabilities = Reference.attentionProbabilities(query, key, causal);
+		int heads = probabilities.shape[0];
+		int queries = query.dimension(-2);
+		int keys = key.dimension(-2);
+		int width = value.dimension(-1);
+		RefTensor result = RefTensor(query.shape);
+		for (int h = 0; h < heads; h++) {
+			for (int i = 0; i < queries; i++) {
+				for (int d = 0; d < width; d++) {
+					double total = 0.0;
+					for (int j = 0; j < keys; j++) { total = total + probabilities.values[(h * queries + i) * keys + j] * value.values[(h * keys + j) * width + d]; }
+					result.values[(h * queries + i) * width + d] = total;
+				}
+			}
+		}
+		return result;
+	}
+
+	/* dV = P^T dO; dP = dO V^T; dS = P (dP - rowsum(dP P)); dQ = dS K s; dK = dS^T Q s. */
+	class Vector<RefTensor> attentionBackward(RefTensor query, RefTensor key, RefTensor value, bool causal, RefTensor gradient) {
+		RefTensor probabilities = Reference.attentionProbabilities(query, key, causal);
+		int heads = probabilities.shape[0];
+		int queries = query.dimension(-2);
+		int keys = key.dimension(-2);
+		int width = query.dimension(-1);
+		double scale = 1.0 / Math.sqrtDouble((double)width);
+		RefTensor queryGradient = RefTensor(query.shape);
+		RefTensor keyGradient = RefTensor(key.shape);
+		RefTensor valueGradient = RefTensor(value.shape);
+		for (int h = 0; h < heads; h++) {
+			for (int i = 0; i < queries; i++) {
+				Array<double> dp = Array(keys);
+				double rowDot = 0.0;
+				for (int j = 0; j < keys; j++) {
+					double total = 0.0;
+					for (int d = 0; d < width; d++) { total = total + gradient.values[(h * queries + i) * width + d] * value.values[(h * keys + j) * width + d]; }
+					dp[j] = total;
+					rowDot = rowDot + total * probabilities.values[(h * queries + i) * keys + j];
+				}
+				for (int j = 0; j < keys; j++) {
+					double p = probabilities.values[(h * queries + i) * keys + j];
+					double ds = p * (dp[j] - rowDot);
+					for (int d = 0; d < width; d++) {
+						int q = (h * queries + i) * width + d;
+						int k = (h * keys + j) * width + d;
+						queryGradient.values[q] = queryGradient.values[q] + ds * key.values[k] * scale;
+						keyGradient.values[k] = keyGradient.values[k] + ds * query.values[q] * scale;
+						valueGradient.values[k] = valueGradient.values[k] + p * gradient.values[q];
+					}
+				}
+			}
+		}
+		return [queryGradient, keyGradient, valueGradient];
+	}
+
+	/* ---- cross-entropy, the mean over rows ---- */
+
+	class double crossEntropy(RefTensor logits, Array<int> targets) {
+		RefTensor probabilities = Reference.softmax(logits);
+		int width = logits.dimension(-1);
+		int rows = logits.count() / width;
+		double total = 0.0;
+		for (int row = 0; row < rows; row++) { total = total - Math.logDouble(probabilities.values[row * width + targets[row]]); }
+		return total / (double)rows;
+	}
+
+	/* (softmax - onehot) / rows, times the upstream scalar. */
+	class RefTensor crossEntropyBackward(RefTensor logits, Array<int> targets, double gradient) {
+		RefTensor result = Reference.softmax(logits);
+		int width = logits.dimension(-1);
+		int rows = logits.count() / width;
+		for (int row = 0; row < rows; row++) {
+			int target = row * width + targets[row];
+			result.values[target] = result.values[target] - 1.0;
+		}
+		return Reference.scale(result, gradient / (double)rows);
+	}
+
+	/* ---- dequantization ---- */
+
+	/* GGUF Q4_0 and Q8_0 decode, as Library.ML.GGUFHeader's GGUFQuantization. */
+	class double halfToDouble(int bits) {
+		int exponent = (bits >> 10) & 31;
+		int mantissa = bits & 1023;
+		double magnitude = exponent == 0 ? (double)mantissa * Math.powerDouble(2.0, -24) : (double)(1024 + mantissa) * Math.powerDouble(2.0, exponent - 25);
+		return (bits & 32768) != 0 ? -magnitude : magnitude;
+	}
+}
+
+/* One AdamW or SGD parameter in double precision. */
+class RefParameter {
+	public RefTensor value;
+	public RefTensor firstMoment;
+	public RefTensor secondMoment;
+
+	public RefParameter(RefTensor value) {
+		self.value = value.copy();
+		self.firstMoment = RefTensor(value.shape);
+		self.secondMoment = RefTensor(value.shape);
+	}
+
+	/* One AdamW step `step` (counted from 1), weight decay decoupled:
+	 * w -= lr * (mhat / (sqrt(vhat) + epsilon) + weightDecay * w). */
+	public void adamW(RefTensor gradient, int step, double learningRate, double beta1, double beta2, double epsilon, double weightDecay) {
+		double correction1 = 1.0 - Math.powerDouble(beta1, step);
+		double correction2 = 1.0 - Math.powerDouble(beta2, step);
+		for (int index = 0; index < self.value.count(); index++) {
+			double g = gradient.values[index];
+			double m = beta1 * self.firstMoment.values[index] + (1.0 - beta1) * g;
+			double v = beta2 * self.secondMoment.values[index] + (1.0 - beta2) * g * g;
+			self.firstMoment.values[index] = m;
+			self.secondMoment.values[index] = v;
+			double w = self.value.values[index];
+			self.value.values[index] = w - learningRate * ((m / correction1) / (Math.sqrtDouble(v / correction2) + epsilon) + weightDecay * w);
+		}
+	}
+
+	/* velocity = momentum * velocity + g; w -= lr * velocity. The first
+	 * moment holds the velocity. */
+	public void sgd(RefTensor gradient, double learningRate, double momentum) {
+		for (int index = 0; index < self.value.count(); index++) {
+			double velocity = momentum * self.firstMoment.values[index] + gradient.values[index];
+			self.firstMoment.values[index] = velocity;
+			self.value.values[index] = self.value.values[index] - learningRate * velocity;
+		}
+	}
+}
+
+/* Comparisons the ML tests share. */
+class RefCompare {
+	/* The largest |got - want| / (tolerance * (|want| + floor)), so a value
+	 * at most 1 passes. */
+	class double worstError(Array<float> got, RefTensor want, double tolerance, double floor) {
+		if (got.length != want.count()) { throw f"compare: {got.length} values against {want.count()}"; }
+		double worst = 0.0;
+		for (int index = 0; index < got.length; index++) {
+			double expected = want.values[index];
+			double error = Math.absDouble((double)got[index] - expected) / (tolerance * (Math.absDouble(expected) + floor));
+			worst = Math.maxDouble(worst, error);
+		}
+		return worst;
+	}
+
+	/* The same against the size of the terms instead of the result, for sums
+	 * that cancel: |got - want| <= tolerance * scale + floor. */
+	class double worstErrorAgainst(Array<float> got, RefTensor want, RefTensor magnitude, double tolerance, double floor) {
+		double worst = 0.0;
+		for (int index = 0; index < got.length; index++) {
+			double error = Math.absDouble((double)got[index] - want.values[index]) / (tolerance * magnitude.values[index] + floor);
+			worst = Math.maxDouble(worst, error);
+		}
+		return worst;
+	}
+}

@@ -1,0 +1,36 @@
+/* The reference optimizer steps against their closed forms: AdamW's first
+ * step moves each weight by learningRate * (g / (|g| + epsilon) + decay * w),
+ * and SGD with momentum accumulates a geometric sum of the gradients. */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math.Math;
+import Library.Testing;
+
+import ./support/Reference.btrc
+
+int main() {
+	RefRandom random = RefRandom(5ULL);
+	RefTensor weights = random.tensor([3, 4], -1.0, 1.0);
+	RefTensor gradient = random.tensor([3, 4], -0.5, 0.5);
+	RefParameter adam = RefParameter(weights);
+	adam.adamW(gradient, 1, 0.01, 0.9, 0.999, 1.0e-8, 0.1);
+	for (int index = 0; index < weights.count(); index++) {
+		double g = gradient.values[index];
+		double w = weights.values[index];
+		double expected = w - 0.01 * (g / (Math.absDouble(g) + 1.0e-8) + 0.1 * w);
+		Expect.isTrue(Math.absDouble(adam.value.values[index] - expected) <= 1.0e-12, f"AdamW step 1, weight {index}");
+	}
+	adam.adamW(gradient, 2, 0.01, 0.9, 0.999, 1.0e-8, 0.0);
+	Expect.isTrue(Math.absDouble(adam.firstMoment.values[0] - 0.19 * gradient.values[0]) <= 1.0e-12, "the first moment after two steps");
+	print("PASS: AdamW matches its closed form");
+
+	RefParameter sgd = RefParameter(weights);
+	for (int step = 0; step < 3; step++) { sgd.sgd(gradient, 0.1, 0.5); }
+	for (int index = 0; index < weights.count(); index++) {
+		double g = gradient.values[index];
+		double expected = weights.values[index] - 0.1 * g * (1.0 + 1.5 + 1.75);
+		Expect.isTrue(Math.absDouble(sgd.value.values[index] - expected) <= 1.0e-12, f"SGD, weight {index}");
+	}
+	print("PASS: SGD with momentum matches its closed form");
+	return 0;
+}

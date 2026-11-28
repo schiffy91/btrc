@@ -1,0 +1,2 @@
+PASS: AdamW matches its closed form
+PASS: SGD with momentum matches its closed form

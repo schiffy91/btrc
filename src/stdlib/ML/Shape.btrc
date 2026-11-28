@@ -1,3 +1,0 @@
-class Probe {
-	class int answer() { return 42; }
-}
