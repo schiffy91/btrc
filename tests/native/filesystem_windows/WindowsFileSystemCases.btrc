@@ -547,6 +547,15 @@ void caseTextFiles(string root) {
 	check(raw.close() && bytes.length == 7 && bytes.toStringLossy() == text, "the bytes on disk are the string's");
 	check(Path.readAll(path) == text && FileSystem.readText(path) == text, "the whole-file reads return them unchanged");
 	check(FileSystem.writeText(path, "\n\n") && FileSystem.readBytes(path).length == 2, "a rewrite stays two bytes");
+	var candidate = FileSystem.stageText(path, text, 0o600);
+	check(candidate != null && FileSystem.readText(path) == "\n\n", "stage without publishing");
+	committed(candidate.publish(), "publish and flush NTFS directory");
+	check(btrcTestOwnerOnly(path) == 1 && FileSystem.readText(path) == text, "owner-only staged bytes");
+	check(candidate.discard() && candidate.publish().isFailed(), "consume staged owner");
+	var expected = FileSystem.inspectExact(path).value();
+	check(FileSystem.syncExact(path, expected).ok(), "flush exact regular file");
+	check(FileSystem.syncExact(root, FileSystem.inspectExact(root).value()).ok(), "flush exact directory");
+	check(FileSystem.writeText(path, "new version") && !FileSystem.syncExact(path, expected).ok(), "refuse stale flush");
 	print("case=text-files ok");
 }
 

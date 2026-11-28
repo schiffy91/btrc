@@ -305,8 +305,13 @@ class NativeFileState {
 
 class NativeDirectoryState {
 	public void* directory;
+	public int stagingDirectory = -1;
+	public string stagingName = "";
+	public bool removeStagingDirectory = false;
 
 	public NativeDirectoryState(void* directory) { self.directory = directory; }
+
+	public int publicationSource() { return self.stagingDirectory < 0 ? dirfd(self.directory) : self.stagingDirectory; }
 
 	public bool isOpen() { return self.directory != null; }
 }
@@ -608,6 +613,177 @@ class FileSystemHostProvider {
 		return NativeDirOpen.Ok(NativeDirectoryState(directory), openedSnapshot);
 	}
 
+	class bool validPublicationName(string name) { return name != null && !name.isEmpty() && name != "." && name != ".." && !name.contains("/"); }
+
+	class string absolutePublicationDirectory(string path) {
+		if (path.startsWith("/")) { return path; }
+		string cwd = Platform.currentDirectory();
+		if (cwd.isEmpty()) { return ""; }
+		return (cwd.endsWith("/") ? cwd : cwd + "/") + path;
+	}
+
+	class string publicationSeed() { return f"{(int)getpid()}-{btrcPosixMonotonicSeed()}"; }
+
+	class bool isStageCollision(int code) { return code == EEXIST; }
+
+	class NativeDirOpen openPublicationDirectory(string path, string destination, int mode) {
+		var parent = FileSystemHostProvider.openDirectoryExact(path);
+		if (!parent.ok()) { return parent; }
+		var state = parent.state();
+		int fd = dirfd(state.directory);
+		bool protectedParent = btrcPosixProtectedStageSource(fd, 0) != 0;
+		if (protectedParent && ((mode & 0o022) == 0 || btrcPosixProtectedStageSource(fd, 1) != 0)) { return parent; }
+
+		string name = f".btrc-staging-{(unsigned long long)geteuid()}";
+		if (destination.toLower() == name) { name = name + "-files"; }
+		int status = -1;
+		if (protectedParent) {
+			string prefix = name + "-" + FileSystemHostProvider.publicationSeed() + "-";
+			for attempt in range(128) {
+				name = prefix + Strings.fromInt(attempt);
+				if (name == destination.toLower()) { continue; }
+				status = mkdirat(fd, name, (mode_t)0o700);
+				if (status == 0 || errno != EEXIST) { break; }
+			}
+		} else {
+			status = mkdirat(fd, name, (mode_t)0o700);
+		}
+		if (status == 0 || (!protectedParent && errno == EEXIST)) {
+			int area = openat(fd, name, (int)O_RDONLY | (int)O_DIRECTORY | (int)O_CLOEXEC | (int)O_NOFOLLOW);
+			if (area >= 0) {
+				if (btrcPosixProtectedStageSource(area, 1) != 0) {
+					state.stagingDirectory = area;
+					state.stagingName = name;
+					state.removeStagingDirectory = protectedParent;
+					return parent;
+				}
+				close(area);
+				errno = EPERM;
+			}
+		}
+		int code = errno;
+		FileSystemHostProvider.closeDirectory(state, path);
+		return NativeDirOpen.Err(FileSystemHostProvider.errorFromNative("open private publication directory", path, code));
+	}
+
+	class bool protectedStageSource(NativeDirectoryState parent) { return btrcPosixProtectedStageSource(parent.publicationSource(), parent.stagingDirectory < 0 ? 0 : 1) != 0; }
+
+	class FileSystemCloseResult closePublicationDirectory(NativeDirectoryState parent, string path) {
+		int code = 0;
+		if (parent.stagingDirectory >= 0) {
+			/* Only remove an exclusive pocket in a still-protected parent.
+			 * A public parent cannot condition rmdir on the expected inode. */
+			int directory = dirfd(parent.directory);
+			if (parent.removeStagingDirectory && btrcPosixProtectedStageSource(directory, 0) != 0) {
+				struct stat held;
+				struct stat named;
+				if (fstat(parent.stagingDirectory, &held) != 0) { code = errno; }
+				else if (fstatat(directory, parent.stagingName, &named, AT_SYMLINK_NOFOLLOW) != 0) { code = errno == ENOENT ? 0 : errno; }
+				else if (btrcPosixStatSameIdentity(&held, &named) != 0 && unlinkat(directory, parent.stagingName, AT_REMOVEDIR) != 0) { code = errno; }
+			}
+			if (close(parent.stagingDirectory) != 0 && code == 0) { code = errno; }
+			parent.stagingDirectory = -1;
+		}
+		var closed = FileSystemHostProvider.closeDirectory(parent, path);
+		if (code != 0) { return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("close staging directory", path, code)); }
+		return closed;
+	}
+
+	class bool discardStageAt(NativeDirectoryState parent, string name, FileSnapshot expected) {
+		if (!FileSystemHostProvider.protectedStageSource(parent)) { return false; }
+		int directory = parent.publicationSource();
+		struct stat named;
+		if (fstatat(directory, name, &named, AT_SYMLINK_NOFOLLOW) != 0) { return errno == ENOENT; }
+		if (!expected.sameObject(FileSystemHostProvider.snapshotFromStat(&named))) { return false; }
+		return unlinkat(directory, name, 0) == 0 || errno == ENOENT;
+	}
+
+	class NativeFileOpen stageTextAt(NativeDirectoryState parent, string name, string text, int mode) {
+		if (!FileSystemHostProvider.protectedStageSource(parent)) { return NativeFileOpen.Err(FileSystemError.changed("validate staging directory", name)); }
+		int directory = parent.publicationSource();
+		int fd = openat(directory, name, (int)O_WRONLY | (int)O_CREAT | (int)O_EXCL | (int)O_CLOEXEC | (int)O_NOFOLLOW, (mode_t)0o600);
+		if (fd < 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("create candidate", name, errno)); }
+		NativeFileState writer = NativeFileState(fd);
+		var created = FileSystemHostProvider.snapshotFile(writer, name);
+		if (!created.ok()) {
+			if (FileSystemHostProvider.protectedStageSource(parent)) { unlinkat(directory, name, 0); }
+			FileSystemHostProvider.closeFile(writer, name);
+			return NativeFileOpen.Err(created.error());
+		}
+		int pin = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+		if (pin < 0) {
+			int nativeCode = errno;
+			FileSystemHostProvider.discardStageAt(parent, name, created.value());
+			FileSystemHostProvider.closeFile(writer, name);
+			return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("retain candidate", name, nativeCode));
+		}
+		int code = 0;
+		int offset = 0;
+		int length = text.length;
+		while (offset < length) {
+			ssize_t count = write(fd, (char*)text + offset, (size_t)(length - offset));
+			if (count > (ssize_t)0) { offset += (int)count; }
+			else if (count < (ssize_t)0 && errno == EINTR) { continue; }
+			else { code = count < (ssize_t)0 ? errno : EIO; break; }
+		}
+		if (code == 0 && fchmod(fd, (mode_t)mode) != 0) { code = errno; }
+		if (code == 0 && !FileSystemHostProvider.syncDescriptor(fd)) { code = errno; }
+		var closed = FileSystemHostProvider.closeFile(writer, name);
+		if (code == 0 && !closed.ok()) { code = closed.error().nativeCode(); }
+		NativeFileState handle = NativeFileState(pin);
+		if (code == 0) {
+			var flushed = FileSystemHostProvider.snapshotFile(handle, name);
+			if (flushed.ok() && FileSystemHostProvider.inspectEntryAt(directory, name, name, flushed.value()).ok()) {
+				return NativeFileOpen.Ok(handle, flushed.value());
+			}
+		}
+		FileSystemHostProvider.discardStageAt(parent, name, created.value());
+		FileSystemHostProvider.closeFile(handle, name);
+		if (code != 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("stage candidate", name, code)); }
+		return NativeFileOpen.Err(FileSystemError.changed("validate staged file", name));
+	}
+
+	class DurableReplaceResult publishStageAt(NativeDirectoryState parent, string name, FileSnapshot expected, string destination) {
+		int directory = dirfd(parent.directory);
+		int source = parent.publicationSource();
+		if (!FileSystemHostProvider.protectedStageSource(parent)) { return DurableReplaceResult.Failed(FileSystemError.changed("validate staging directory", name)); }
+		if (parent.stagingDirectory >= 0) {
+			struct stat held;
+			struct stat named;
+			if (fstat(source, &held) != 0) { return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("inspect staging directory", parent.stagingName, errno)); }
+			if (fstatat(directory, parent.stagingName, &named, AT_SYMLINK_NOFOLLOW) != 0) { return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("inspect named staging directory", parent.stagingName, errno)); }
+			if (btrcPosixStatSameIdentity(&held, &named) == 0) { return DurableReplaceResult.Failed(FileSystemError.changed("validate staging directory", parent.stagingName)); }
+		}
+		var current = FileSystemHostProvider.inspectEntryAt(source, name, name, expected);
+		if (!current.ok()) { return DurableReplaceResult.Failed(current.error()); }
+		if (renameat(source, name, directory, destination) != 0) { return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("publish candidate", destination, errno)); }
+		return DurableReplaceResult.Committed();
+	}
+
+	class FileSystemError? flushExact(string path, FileSnapshot expected) {
+		int flags = (int)O_RDONLY | (int)O_NONBLOCK | (int)O_CLOEXEC | (int)O_NOFOLLOW;
+		if (expected.kind() == FILE_DIRECTORY) { flags |= (int)O_DIRECTORY; }
+		int fd = open(path, flags);
+		if (fd < 0) { return FileSystemHostProvider.errorFromNative("open flush barrier", path, errno); }
+		NativeFileState handle = NativeFileState(fd);
+		var opened = FileSystemHostProvider.snapshotFile(handle, path);
+		FileSystemError? error = null;
+		if (!opened.ok()) { error = opened.error(); }
+		else if (!expected.sameVersion(opened.value())) { error = FileSystemError.changed("open flush barrier", path); }
+		else if (!FileSystemHostProvider.syncDescriptor(fd)) { error = FileSystemHostProvider.errorFromNative("flush", path, errno); }
+		var closed = FileSystemHostProvider.closeFile(handle, path);
+		if (error == null && !closed.ok()) { return closed.error(); }
+		return error;
+	}
+
+	class FileSystemError? flushPublicationDirectory(NativeDirectoryState parent, string path) {
+		int sourceError = 0;
+		if (parent.stagingDirectory >= 0 && !FileSystemHostProvider.syncDescriptor(parent.stagingDirectory)) { sourceError = errno; }
+		if (!FileSystemHostProvider.syncDescriptor(dirfd(parent.directory))) { return FileSystemHostProvider.errorFromNative("flush directory", path, errno); }
+		if (sourceError != 0) { return FileSystemHostProvider.errorFromNative("flush staging directory", parent.stagingName, sourceError); }
+		return null;
+	}
+
 	class FileSnapshotResult snapshotDirectory(NativeDirectoryState state, string path) {
 		if (!state.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("inspect open directory", path));
@@ -656,9 +832,13 @@ class FileSystemHostProvider {
 		if (!state.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("inspect directory entry", entryPath));
 		}
+		return FileSystemHostProvider.inspectEntryAt(dirfd(state.directory), entryName, entryPath, expected);
+	}
+
+	class FileSnapshotResult inspectEntryAt(int directory, string entryName, string entryPath, FileSnapshot expected) {
 		struct stat status;
 		errno = 0;
-		if (fstatat(dirfd(state.directory), entryName, &status, AT_SYMLINK_NOFOLLOW) != 0) {
+		if (fstatat(directory, entryName, &status, AT_SYMLINK_NOFOLLOW) != 0) {
 			int nativeCode = errno;
 			return FileSnapshotResult.Err(nativeCode == ENOENT ? FileSystemError.changed("inspect directory entry", entryPath, nativeCode) : FileSystemHostProvider.errorFromNative("inspect directory entry", entryPath, nativeCode));
 		}

@@ -1,10 +1,9 @@
 import Library.System.FileSystem;
 import Library.System.FileSystem.FileSystemHandles;
+import Library.System.Platform;
 
 import ../../../../src/compiler/btrc/frontend/Packages.btrc;
 #include <assert.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 string stagedPath(string directory) {
 	string result = "";
@@ -29,7 +28,7 @@ int main() {
 	assert(candidate.discard());
 	assert(candidate.publish().isFailed());
 	assert(FileSystem.readText(path) == "replacement");
-	assert((FileStatus(path).mode & 0o777) == 0o640);
+	if (!Platform.isWindows()) { assert((FileStatus(path).mode & 0o777) == 0o640); }
 	assert(stagedPath(root.path()).isEmpty());
 
 	var canceled = store.stage(path, "canceled");
@@ -50,23 +49,75 @@ int main() {
 	assert(substituted != null);
 	string stage = stagedPath(root.path());
 	string moved = root.path() + "/moved-candidate";
-	assert(rename(stage, moved) == 0);
+	assert(FileSystem.rename(stage, moved) == 0);
 	assert(FileSystem.writeText(stage, "unrelated replacement"));
 	assert(substituted.publish().isFailed());
 	assert(!substituted.discard());
 	assert(FileSystem.readText(stage) == "unrelated replacement");
-	assert(unlink(stage) == 0);
+	assert(FileSystem.removeFile(stage) == 0);
 	assert(substituted.discard());
-	assert(unlink(moved) == 0);
+	assert(FileSystem.removeFile(moved) == 0);
 
 	string directoryTarget = root.path() + "/directory";
-	assert(mkdir(directoryTarget, (mode_t)0o700) == 0);
+	assert(FileSystem.mkdirOne(directoryTarget, 0o700) == 0);
 	var rejected = store.stage(directoryTarget, "candidate");
 	assert(rejected != null);
 	assert(rejected.publish().isFailed());
 	assert(rejected.discard());
 	assert(stagedPath(root.path()).isEmpty());
 	assert(FileSystem.isDir(directoryTarget));
+
+	string parent = PathTools.join(root.path(), "parent");
+	string movedParent = PathTools.join(root.path(), "moved-parent");
+	assert(FileSystem.mkdirOne(parent, 0o700) == 0);
+	string target = PathTools.join(parent, "result");
+	var pinned = FileSystem.stageText(target, "original directory");
+	assert(pinned != null);
+	string child = PathTools.basename(stagedPath(parent));
+	assert(FileSystem.rename(parent, movedParent) == 0);
+	assert(FileSystem.mkdirOne(parent, 0o700) == 0);
+	assert(FileSystem.writeText(PathTools.join(parent, child), "unrelated candidate"));
+	assert(pinned.publish().isFailed());
+	assert(pinned.discard());
+	assert(!FileSystem.exists(PathTools.join(movedParent, child)));
+	assert(FileSystem.readText(PathTools.join(parent, child)) == "unrelated candidate");
+	assert(!FileSystem.exists(target));
+
+	if (!Platform.isWindows()) {
+		string shared = PathTools.join(root.path(), "shared");
+		assert(FileSystem.mkdirOne(shared, 0o700) == 0 && FileSystem.chmod(shared, 0o777) == 0);
+		string destination = PathTools.join(shared, "output");
+		var candidateInShared = FileSystem.stageText(destination, "held payload");
+		assert(candidateInShared != null && !FileSystem.exists(destination));
+		string area = "";
+		for name in FileSystem.listDir(shared) {
+			if (name.startsWith(".btrc-staging-")) { area = PathTools.join(shared, name); }
+		}
+		assert(!area.isEmpty() && (FileStatus(area).mode & 0o777) == 0o700);
+		string tempName = PathTools.basename(stagedPath(area));
+		string movedArea = PathTools.join(root.path(), "moved-area");
+		assert(FileSystem.rename(area, movedArea) == 0 && FileSystem.mkdirOne(area, 0o700) == 0);
+		string unrelated = PathTools.join(area, tempName);
+		assert(FileSystem.writeText(unrelated, "replacement"));
+		assert(candidateInShared.publish().isFailed() && candidateInShared.discard());
+		assert(!FileSystem.exists(PathTools.join(movedArea, tempName)) && FileSystem.readText(unrelated) == "replacement");
+		var other = FileSystem.stageText(destination, "published from private area");
+		assert(other != null && other.publish().ok());
+		assert(FileSystem.readText(destination) == "published from private area" && FileSystem.readText(unrelated) == "replacement");
+	}
+
+	var first = FileSystem.stageText(path, "first");
+	var second = FileSystem.stageText(path, "second");
+	assert(first != null && second != null);
+	assert(second.publish().ok() && first.publish().ok());
+	assert(FileSystem.readText(path) == "first");
+	assert(stagedPath(root.path()).isEmpty());
+	var observed = FileSystem.inspectExact(path).value();
+	assert(FileSystem.syncExact(path, observed).ok());
+	assert(FileSystem.syncExact(root.path(), FileSystem.inspectExact(root.path()).value()).ok());
+	assert(FileSystem.writeText(path, "another version"));
+	var stale = FileSystem.syncExact(path, observed);
+	assert(!stale.ok() && stale.error().kind() == FS_CHANGED);
 
 	assert(store.stage(path, "bad mode", -1) == null);
 	assert(store.stage(root.path() + "/missing/output", "missing parent") == null);
