@@ -805,9 +805,7 @@ jobs:
   # globs in .github/ci/tiers.toml select, so a new file joins its lane by its
   # name, and ends with the skip gate against the hosted Linux manifest: a test
   # that skips because the validator or the driver is missing fails the lane.
-  # While no tracked file matches a lane's globs the job says so and runs
-  # nothing; test_ci_workflow_contracts.py lists that allowance and fails once a
-  # file matches, so the allowance goes when the tests land.
+  # The Vulkan lane also checks every driver case and retains its JUnit evidence.
   #
   # gpu-spirv validates the SPIR-V the compilers emit: spirv-val comes from the
   # flake's own nixpkgs and joins PATH before the dev shell starts.
@@ -889,8 +887,9 @@ jobs:
           tests=$(python3 .github/ci/tiers.py --workflow "$CI_WORKFLOW" --tests gpu-vulkan | tr '\n' ' ')
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
           if [ -z "$tests" ]; then
-            echo "::warning::no tracked test matches the gpu-vulkan globs in .github/ci/tiers.toml; the lane ran nothing"
+            echo "::error::no tracked test matches the gpu-vulkan globs in .github/ci/tiers.toml"
             echo "No tracked test matches this lane's globs in \`.github/ci/tiers.toml\`; nothing ran." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
         if: steps.select.outputs.tests != ''
@@ -903,13 +902,30 @@ jobs:
         env:
           TESTS: ${{ steps.select.outputs.tests }}
         run: |
-          nix develop --command sh -euc 'test -f "$BTRC_LAVAPIPE_ICD"'
-          # One argument for each selected file.
-          # shellcheck disable=SC2086
-          nix develop --command .github/ci/virtual-display.sh python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs $TESTS --skip-report=build/skip-report-gpu-vulkan.json
+          nix develop --command bash -euc '
+            unset PYTEST_ADDOPTS
+            export VK_DRIVER_FILES="$BTRC_LAVAPIPE_ICD"
+            test -f "$VK_DRIVER_FILES"
+            mkdir -p build
+            python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q --collect-only tests/unit/python/test_gpu_vulkan_driver.py > build/gpu-vulkan-required.txt
+            # The tier selector supplies one tracked test file per word.
+            # shellcheck disable=SC2086
+            .github/ci/virtual-display.sh python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs $TESTS --skip-report=build/skip-report-gpu-vulkan.json --junitxml=build/junit-gpu-vulkan.xml -n 0
+            python3 -m tests.harness.lavapipe build/gpu-vulkan-required.txt build/junit-gpu-vulkan.xml
+          '
       - name: Gate the lane's skips
         if: steps.select.outputs.tests != ''
         run: nix develop --command python3 -m tests.harness.skips skip-gate build/skip-report-gpu-vulkan.json
+      - name: Retain the Vulkan driver cases and JUnit evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: junit-ci-gpu-vulkan
+          path: |
+            build/junit-gpu-vulkan.xml
+            build/gpu-vulkan-required.txt
+          if-no-files-found: error
+          retention-days: 14
       - name: Retain the skip report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

@@ -946,16 +946,6 @@ def _selects_a_tracked_file(pattern: str) -> bool:
     return any(_github_paths_match([pattern.removeprefix("!")], path) for path in _tracked_files())
 
 
-# Selectors that legitimately match no tracked file, each with its reason. A
-# selector outside this table that matches nothing names content that moved or
-# was deleted, and silently stops selecting its lane.
-UNMATCHED_SELECTORS: dict[str, str] = {
-    "tests/unit/python/test_gpu_spirv*.py": "the SPIR-V emitter's tests are being written; gpu-spirv runs them once they exist",
-    "tests/unit/python/test_gpu_vulkan*.py": "the Vulkan backend's tests are being written; gpu-vulkan runs them once they exist",
-    "tests/unit/python/test_gpu_metal*.py": "the Metal backend's tests are being written; gpu-metal runs them once they exist",
-}
-
-
 def _tier_selectors() -> dict[str, list[str]]:
     """Every path glob of .github/ci/tiers.toml, with the entries that carry it."""
 
@@ -998,13 +988,9 @@ def test_every_tier_selector_and_workflow_paths_filter_matches_a_tracked_file() 
         pattern: sorted(set(owners))
         for source in (selectors, filters)
         for pattern, owners in source.items()
-        if pattern not in UNMATCHED_SELECTORS and not _selects_a_tracked_file(pattern)
+        if not _selects_a_tracked_file(pattern)
     }
     assert not stale, f"path selectors that match no tracked file: {stale}"
-    for pattern, reason in UNMATCHED_SELECTORS.items():
-        assert reason.strip(), pattern
-        assert pattern in selectors or pattern in filters, f"{pattern} is allowed but nothing names it"
-        assert not _selects_a_tracked_file(pattern), f"{pattern} matches a tracked file; drop its allowance"
 
 
 def test_every_example_changed_path_is_tracked() -> None:
@@ -2972,11 +2958,13 @@ def test_a_gpu_lane_runs_the_tests_its_globs_select_and_gates_their_skips(
     # The manifest's globs are the lane's whole selection: a new file joins by its name.
     assert tiered.tests == (selector,) and tiered.key is None
     assert tiered.condition.tiers == ("main", "extended", "release")
-    assert tiered.condition.changed_tiers == ("pr", "lane") and tiered.condition.changed_paths == (selector,)
-    assert tiered.reports == ("skip-report",)
+    assert tiered.condition.changed_tiers == ("pr", "lane") and selector in tiered.condition.changed_paths
+    if name in {"gpu-vulkan", "gpu-metal"}:
+        assert "tests/harness/gpu.py" in tiered.condition.changed_paths
+    assert tiered.reports == (("skip-report", "junit") if name == "gpu-vulkan" else ("skip-report",))
     selected = TIERS.test_files(tiered)
     assert selected == sorted(path for path in _tracked_files() if _github_paths_match([selector], path))
-    assert (selector in UNMATCHED_SELECTORS) == (not selected)
+    assert selected
 
     document = _parsed(workflow)
     job = document["jobs"][name]
@@ -2988,11 +2976,17 @@ def test_a_gpu_lane_runs_the_tests_its_globs_select_and_gates_their_skips(
     select = next(step for step in steps if step.get("id") == "select")
     assert f'python3 .github/ci/tiers.py --workflow "$CI_WORKFLOW" --tests {name}' in select["run"]
     assert 'echo "tests=$tests" >> "$GITHUB_OUTPUT"' in select["run"]
-    # An empty selection is said aloud, on the run and in its summary.
-    assert "::warning::" in select["run"] and '>> "$GITHUB_STEP_SUMMARY"' in select["run"]
+    # The Vulkan lane cannot qualify an empty selection.
+    severity = "::error::" if name == "gpu-vulkan" else "::warning::"
+    if name == "gpu-vulkan":
+        assert "exit 1" in select["run"]
+    assert severity in select["run"] and '>> "$GITHUB_STEP_SUMMARY"' in select["run"]
     assert "if" not in select and "nix" not in select["run"]
     after = steps[steps.index(select) + 1 :]
-    for step in after[:-1]:
+    for step in after:
+        if step.get("uses") == UPLOAD_ARTIFACT:
+            assert step["if"] == "always()"
+            continue
         assert step["if"] == "steps.select.outputs.tests != ''", step
         assert "continue-on-error" not in step
     report = f"build/skip-report-{name}.json"
@@ -3013,11 +3007,16 @@ def test_a_gpu_lane_runs_the_tests_its_globs_select_and_gates_their_skips(
         assert 'test -x "$RUNNER_TEMP/spirv-tools/bin/spirv-val"' in code
         assert code.index('>> "$GITHUB_PATH"') < code.index("-m pytest")
     if name == "gpu-vulkan":
-        # Mesa's software driver: the wrapper names the dev shell's lavapipe ICD, which must exist.
-        assert "nix develop --command sh -euc 'test -f \"$BTRC_LAVAPIPE_ICD\"'" in run["run"]
-        assert "nix develop --command .github/ci/virtual-display.sh python3 -m pytest" in run["run"]
-        wrapper = (REPO / ".github/ci/virtual-display.sh").read_text(encoding="utf-8")
-        assert 'export VK_DRIVER_FILES="$BTRC_LAVAPIPE_ICD"' in wrapper
+        assert 'export VK_DRIVER_FILES="$BTRC_LAVAPIPE_ICD"' in run["run"]
+        assert 'test -f "$VK_DRIVER_FILES"' in run["run"]
+        assert "--collect-only tests/unit/python/test_gpu_vulkan_driver.py" in run["run"]
+        assert ".github/ci/virtual-display.sh python3 -m pytest" in run["run"]
+        assert (
+            "python3 -m tests.harness.lavapipe build/gpu-vulkan-required.txt build/junit-gpu-vulkan.xml" in run["run"]
+        )
+        junit = after[-2]["with"]
+        assert junit["name"] == "junit-ci-gpu-vulkan" and junit["if-no-files-found"] == "error"
+        assert junit["path"].splitlines() == ["build/junit-gpu-vulkan.xml", "build/gpu-vulkan-required.txt"]
 
 
 def test_the_tests_option_prints_a_lanes_selection(capsys: pytest.CaptureFixture[str]) -> None:
