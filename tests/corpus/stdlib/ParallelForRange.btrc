@@ -1,0 +1,190 @@
+/* Parallel.forRange runs every index exactly once within the budget's core
+ * count, rethrows the first error after the running units finish, nests, and
+ * serves calls from several threads at once. On a target without a pool
+ * every call runs inline, and the same checks hold. */
+import Library.System.Concurrency.Parallel;
+
+#include <assert.h>
+
+/* Each index writes only its own slot; the counters are atomics. */
+class CoverageWork implements IParallelWork {
+	private int _runs[4096];
+	private long long _sink[4096];
+	private Atomic<int> _active;
+	private Atomic<int> _peak;
+
+	public CoverageWork() {
+		for (int index = 0; index < 4096; index++) {
+			self._runs[index] = 0;
+			self._sink[index] = 0LL;
+		}
+		self._active.init(0);
+		self._peak.init(0);
+	}
+
+	public void run(int index) {
+		int now = self._active.fetchAdd(1, MemoryOrder.ACQ_REL) + 1;
+		int seen = self._peak.load(MemoryOrder.ACQUIRE);
+		while (now > seen && !self._peak.compareExchangeStrong(&seen, now, MemoryOrder.ACQ_REL, MemoryOrder.ACQUIRE)) {}
+		long long value = 0LL;
+		for (int step = 0; step < 3000; step++) { value = value * 31LL + (long long)(step ^ index); }
+		self._sink[index] = value;
+		self._runs[index]++;
+		self._active.fetchSub(1, MemoryOrder.ACQ_REL);
+	}
+
+	public bool ranEachOnce(int count) {
+		for (int index = 0; index < 4096; index++) {
+			if (self._runs[index] != (index < count ? 1 : 0)) { return false; }
+		}
+		return true;
+	}
+
+	public int peak() { return self._peak.load(MemoryOrder.ACQUIRE); }
+}
+
+/* Many cheap units: the chunked counter must hand out each index once. */
+class SumWork implements IParallelWork {
+	private Atomic<uint> _sum;
+	private Atomic<int> _calls;
+
+	public SumWork() {
+		self._sum.init(0u);
+		self._calls.init(0);
+	}
+
+	public void run(int index) {
+		self._sum.fetchAdd((uint)index, MemoryOrder.RELAXED);
+		self._calls.fetchAdd(1, MemoryOrder.RELAXED);
+	}
+
+	public uint sum() { return self._sum.load(MemoryOrder.ACQUIRE); }
+
+	public int calls() { return self._calls.load(MemoryOrder.ACQUIRE); }
+}
+
+/* With one core the caller runs the indices in order. */
+class OrderWork implements IParallelWork {
+	private int _order[64];
+	private int _next = 0;
+
+	public OrderWork() {}
+
+	public void run(int index) {
+		self._order[self._next] = index;
+		self._next++;
+	}
+
+	public bool inOrder(int count) {
+		if (self._next != count) { return false; }
+		for (int index = 0; index < count; index++) {
+			if (self._order[index] != index) { return false; }
+		}
+		return true;
+	}
+}
+
+class FailingWork implements IParallelWork {
+	private Atomic<int> _calls;
+
+	public FailingWork() { self._calls.init(0); }
+
+	public void run(int index) {
+		self._calls.fetchAdd(1, MemoryOrder.RELAXED);
+		if (index % 100 == 37) { throw f"unit {index % 100} failed"; }
+	}
+
+	public int calls() { return self._calls.load(MemoryOrder.ACQUIRE); }
+}
+
+/* Each outer index runs an inner range of its own. */
+class NestedWork implements IParallelWork {
+	private Atomic<int> _innerCalls;
+
+	public NestedWork() { self._innerCalls.init(0); }
+
+	public void run(int index) {
+		SumWork inner = SumWork();
+		Parallel.forRange(50, ParallelBudget.all(), inner);
+		assert(inner.calls() == 50);
+		assert(inner.sum() == 1225u);
+		self._innerCalls.fetchAdd(inner.calls(), MemoryOrder.RELAXED);
+	}
+
+	public int innerCalls() { return self._innerCalls.load(MemoryOrder.ACQUIRE); }
+}
+
+uint triangle(int count) { return (uint)(((unsigned long long)count * (unsigned long long)(count - 1) / 2ULL) & 0xFFFFFFFFULL); }
+
+int main() {
+	int machine = Parallel.machineCores();
+	assert(machine >= 1);
+
+	var all = CoverageWork();
+	Parallel.forRange(4000, ParallelBudget.all(), all);
+	assert(all.ranEachOnce(4000));
+	assert(all.peak() >= 1 && all.peak() <= machine);
+
+	var two = CoverageWork();
+	Parallel.forRange(1000, ParallelBudget.cores(2), two);
+	assert(two.ranEachOnce(1000));
+	assert(two.peak() >= 1 && two.peak() <= 2);
+
+	var many = SumWork();
+	Parallel.forRange(1000000, ParallelBudget.all(), many);
+	assert(many.calls() == 1000000);
+	assert(many.sum() == triangle(1000000));
+
+	var ordered = OrderWork();
+	Parallel.forRange(64, ParallelBudget.cores(1), ordered);
+	assert(ordered.inOrder(64));
+
+	var none = SumWork();
+	Parallel.forRange(0, ParallelBudget.all(), none);
+	Parallel.forRange(-5, ParallelBudget.all(), none);
+	assert(none.calls() == 0);
+
+	var failing = FailingWork();
+	string caught = "";
+	try {
+		Parallel.forRange(5000, ParallelBudget.all(), failing);
+	} catch (string error) {
+		caught = error;
+	}
+	assert(caught == "unit 37 failed");
+	assert(failing.calls() >= 1 && failing.calls() <= 5000);
+
+	var nested = NestedWork();
+	Parallel.forRange(40, ParallelBudget.all(), nested);
+	assert(nested.innerCalls() == 2000);
+
+	/* Two other threads call forRange while this one does. */
+	var left = CoverageWork();
+	var right = CoverageWork();
+	var middle = SumWork();
+	Thread<int> first = spawn(() => {
+			Parallel.forRange(3000, ParallelBudget.cores(3), left);
+			return 0;
+		});
+	Thread<int> second = spawn(() => {
+			Parallel.forRange(3500, ParallelBudget.all(), right);
+			return 0;
+		});
+	Parallel.forRange(200000, ParallelBudget.all(), middle);
+	assert(first.join() == 0);
+	assert(second.join() == 0);
+	assert(left.ranEachOnce(3000));
+	assert(left.peak() <= 3);
+	assert(right.ranEachOnce(3500));
+	assert(middle.sum() == triangle(200000));
+
+	string refused = "";
+	try { ParallelBudget.cores(0); } catch (string error) { refused = error; }
+	assert(refused == "ParallelBudget.cores needs at least one core, not 0");
+
+	print("indices: each once, within budget");
+	print(f"first error: {caught}");
+	print(f"nested inner calls: {nested.innerCalls()}");
+	print("PASS: test_stdlib_parallel_for_range");
+	return 0;
+}

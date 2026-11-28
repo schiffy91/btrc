@@ -1,0 +1,29 @@
+/* The contracts of Library.System.Concurrency.Parallel: the work one
+ * Parallel.forRange call runs, and its core budget. Parallel and both of its
+ * providers import them. */
+
+/* The work of one Parallel.forRange call. run(index) is called once per
+ * index, on the calling thread or a pool worker, concurrently with other
+ * indices. */
+interface IParallelWork {
+	void run(int index);
+}
+
+/* How many cores one Parallel call may occupy, the calling thread included. */
+class ParallelBudget {
+	/* 0 for every core of the machine. */
+	private int _cores;
+
+	private ParallelBudget(int cores) { self._cores = cores; }
+
+	class ParallelBudget cores(int count) {
+		if (count < 1) { throw f"ParallelBudget.cores needs at least one core, not {count}"; }
+		return ParallelBudget(count);
+	}
+
+	class ParallelBudget all() { return ParallelBudget(0); }
+
+	/* The most threads a call with this budget runs on, on a machine with
+	 * machineCores cores. */
+	public int limit(int machineCores) { return self._cores == 0 || self._cores > machineCores ? machineCores : self._cores; }
+}

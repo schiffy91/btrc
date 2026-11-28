@@ -1,0 +1,10 @@
+/* Parallel's provider where no pool exists yet (Windows and Android): one
+ * core, so every Parallel.forRange call runs inline on its caller. */
+import Library.System.Concurrency.ParallelWork;
+
+class ParallelPoolProvider {
+	class int machineCores() { return 1; }
+
+	/* Never takes a call; Parallel runs it inline. */
+	class bool run(int count, int threads, IParallelWork worker) { return false; }
+}

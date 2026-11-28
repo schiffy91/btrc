@@ -1,0 +1,292 @@
+/* Parallel's provider on Linux, macOS and iOS: one process-wide pool of
+ * NativeWorker threads, started by the first call that can use it.
+ *
+ * Jobs sit in 64 slots guarded by one mutex; a call that finds the table full
+ * runs inline. A slot is open while helpers may still join, and closed once a
+ * participant has found no index left (or the caller is waiting for its
+ * helpers); the caller frees it after the last helper has left. A worker's
+ * wait for work touches only the mutex, the conditions and the slot integers,
+ * never a managed value, so an idle worker woken while the process exits makes
+ * no ARC operation; it releases every managed value of a job before leaving
+ * the job, so a caller that returns from forRange, even out of main, never
+ * races a worker's release. */
+import Library.Core.Collections.Vector;
+import Library.System.Concurrency.NativeWorker;
+import Library.System.Concurrency.ParallelWork;
+
+class ParallelPoolProvider {
+	class int machineCores() {
+		long online = sysconf(_SC_NPROCESSORS_ONLN);
+		if (online < 1L) { return 1; }
+		return online > 1024L ? 1024 : (int)online;
+	}
+
+	/* Runs the call on the shared pool, false when there is none to run it
+	 * on: the pool has no worker, or another thread is starting it. */
+	class bool run(int count, int threads, IParallelWork worker) {
+		ParallelPool? pool = ParallelPool.shared();
+		if (pool == null) { return false; }
+		return pool.run(count, threads, worker);
+	}
+}
+
+/* One forRange call's shared state: the next unclaimed index and the first
+ * error. The caller and every helper run runUnits() on it. */
+class ParallelJob {
+	private IParallelWork _work;
+	private int _count;
+	private uint _chunk;
+	private Atomic<uint> _next;
+	private Atomic<bool> _failed;
+	private string _error;
+
+	public ParallelJob(IParallelWork work, int count, int threads) {
+		self._work = work;
+		self._count = count;
+		int chunk = count / (threads * 8);
+		self._chunk = chunk < 1 ? 1u : (uint)chunk;
+		self._next.init(0u);
+		self._failed.init(false);
+		self._error = "";
+	}
+
+	/* Claims chunks and runs them until none is left or a unit has failed;
+	 * the first error is kept for the caller. The counter overshoots the
+	 * count by at most one chunk per thread, far inside uint for an int
+	 * count. */
+	public void runUnits() {
+		IParallelWork work = self._work;
+		uint count = (uint)self._count;
+		uint chunk = self._chunk;
+		try {
+			while (!self._failed.load(MemoryOrder.ACQUIRE)) {
+				uint start = self._next.fetchAdd(chunk, MemoryOrder.RELAXED);
+				if (start >= count) { return; }
+				uint end = count - start > chunk ? start + chunk : count;
+				for (uint index = start; index < end; index++) { work.run((int)index); }
+			}
+		} catch (string error) {
+			self.recordFailure(error);
+		}
+	}
+
+	/* The first failure wins; later ones only stop their thread. Kept out of
+	 * runUnits, whose try frame forbids taking a local's address. */
+	private void recordFailure(string error) {
+		bool expected = false;
+		if (self._failed.compareExchangeStrong(&expected, true, MemoryOrder.ACQ_REL, MemoryOrder.ACQUIRE)) { self._error = error; }
+	}
+
+	public void rethrow() {
+		if (self._failed.load(MemoryOrder.ACQUIRE)) { throw self._error; }
+	}
+}
+
+/* 0 before the pool starts, 1 while one thread starts it, 2 once
+ * ParallelPool.instance is final (null when no worker could start). */
+static Atomic<int> parallelPoolState;
+
+/* The process-wide pool. Internal: callers use Parallel. */
+class ParallelPool implements INativeWorkerBody {
+	class ParallelPool? instance = null;
+	private pthread_mutex_t* _mutex;
+	private pthread_cond_t* _wake;
+	private pthread_cond_t* _left;
+	private bool _ready;
+	private int _workerCount;
+	private Vector<NativeWorker> _workers;
+	private Vector<ParallelJob?> _jobs;
+	/* Per slot: 0 free, 1 open to helpers, 2 closed. */
+	private int _states[64];
+	/* Helpers inside the job, and how many more it may take. */
+	private int _helpers[64];
+	private int _wanted[64];
+	private int _scan;
+
+	public ParallelPool() {
+		self._mutex = null;
+		self._wake = null;
+		self._left = null;
+		self._ready = false;
+		self._workerCount = 0;
+		self._workers = [];
+		self._jobs = [];
+		self._scan = 0;
+		for (int slot = 0; slot < 64; slot++) {
+			self._jobs.push(null);
+			self._states[slot] = 0;
+			self._helpers[slot] = 0;
+			self._wanted[slot] = 0;
+		}
+		self._mutex = (pthread_mutex_t*)calloc(1, sizeof(pthread_mutex_t));
+		self._wake = (pthread_cond_t*)calloc(1, sizeof(pthread_cond_t));
+		self._left = (pthread_cond_t*)calloc(1, sizeof(pthread_cond_t));
+		if (self._mutex == null || self._wake == null || self._left == null) { return; }
+		if (pthread_mutex_init(self._mutex, null) != 0) { return; }
+		if (pthread_cond_init(self._wake, null) != 0) {
+			pthread_mutex_destroy(self._mutex);
+			return;
+		}
+		if (pthread_cond_init(self._left, null) != 0) {
+			pthread_cond_destroy(self._wake);
+			pthread_mutex_destroy(self._mutex);
+			return;
+		}
+		self._ready = true;
+	}
+
+	/* Only a pool none of whose workers started is ever destroyed. */
+	public void __del__() {
+		if (self._ready) {
+			pthread_cond_destroy(self._left);
+			pthread_cond_destroy(self._wake);
+			pthread_mutex_destroy(self._mutex);
+			self._ready = false;
+		}
+		free(self._left);
+		free(self._wake);
+		free(self._mutex);
+		self._left = null;
+		self._wake = null;
+		self._mutex = null;
+	}
+
+	/* The shared pool, started on first use; null while another thread is
+	 * starting it or when it has no worker. */
+	class ParallelPool? shared() {
+		int state = parallelPoolState.load(MemoryOrder.ACQUIRE);
+		if (state == 2) { return ParallelPool.instance; }
+		if (state == 1) { return null; }
+		int expected = 0;
+		if (!parallelPoolState.compareExchangeStrong(&expected, 1, MemoryOrder.ACQ_REL, MemoryOrder.ACQUIRE)) {
+			return expected == 2 ? ParallelPool.instance : null;
+		}
+		ParallelPool? pool = ParallelPool.start(ParallelPoolProvider.machineCores() - 1);
+		ParallelPool.instance = pool;
+		parallelPoolState.store(2, MemoryOrder.RELEASE);
+		return pool;
+	}
+
+	class ParallelPool? start(int workers) {
+		if (workers < 1) { return null; }
+		ParallelPool pool = ParallelPool();
+		if (!pool._ready) { return null; }
+		for (int index = 0; index < workers; index++) {
+			NativeWorker worker = NativeWorker();
+			if (worker.start(pool) != NativeWorkerStartKind.NATIVE_WORKER_STARTED) { break; }
+			pool._workers.push(worker);
+			pool._workerCount++;
+		}
+		return pool._workerCount > 0 ? pool : null;
+	}
+
+	/* One call on the pool: publish the job, work on it, wait for the helpers
+	 * that joined, then report the first error. False when the slot table is
+	 * full. */
+	public bool run(int count, int threads, IParallelWork worker) {
+		ParallelJob job = ParallelJob(worker, count, threads);
+		int slot = self.publish(job, threads - 1);
+		if (slot < 0) { return false; }
+		try {
+			job.runUnits();
+		} finally {
+			self.retire(slot);
+		}
+		job.rethrow();
+		return true;
+	}
+
+	private int publish(ParallelJob job, int helpers) {
+		if (pthread_mutex_lock(self._mutex) != 0) { return -1; }
+		int slot = -1;
+		for (int index = 0; index < 64; index++) {
+			if (self._states[index] == 0) {
+				slot = index;
+				break;
+			}
+		}
+		if (slot >= 0) {
+			self._jobs.set(slot, job);
+			self._states[slot] = 1;
+			self._helpers[slot] = 0;
+			self._wanted[slot] = helpers;
+			int signals = helpers < self._workerCount ? helpers : self._workerCount;
+			for (int signal = 0; signal < signals; signal++) { pthread_cond_signal(self._wake); }
+		}
+		pthread_mutex_unlock(self._mutex);
+		return slot;
+	}
+
+	/* Closes the slot to new helpers, waits until the ones inside have left,
+	 * and frees it. */
+	private void retire(int slot) {
+		if (pthread_mutex_lock(self._mutex) != 0) { throw "Parallel.forRange lost its pool synchronization"; }
+		self._states[slot] = 2;
+		self._wanted[slot] = 0;
+		while (self._helpers[slot] > 0) {
+			if (pthread_cond_wait(self._left, self._mutex) != 0) {
+				pthread_mutex_unlock(self._mutex);
+				throw "Parallel.forRange lost its pool synchronization";
+			}
+		}
+		self._states[slot] = 0;
+		self._jobs.set(slot, null);
+		pthread_mutex_unlock(self._mutex);
+	}
+
+	/* Internal: a pool worker's loop, entered once per worker thread by
+	 * NativeWorker. */
+	public int workLoop() {
+		while (true) {
+			if (pthread_mutex_lock(self._mutex) != 0) { return 1; }
+			int slot = self.claimLocked();
+			while (slot < 0) {
+				if (pthread_cond_wait(self._wake, self._mutex) != 0) {
+					pthread_mutex_unlock(self._mutex);
+					return 1;
+				}
+				slot = self.claimLocked();
+			}
+			pthread_mutex_unlock(self._mutex);
+			self.participate(slot);
+			self.leave(slot);
+		}
+		return 1;
+	}
+
+	/* An open slot that still wants a helper, taken round-robin. */
+	private int claimLocked() {
+		for (int step = 0; step < 64; step++) {
+			int slot = (self._scan + step) & 63;
+			if (self._states[slot] == 1 && self._wanted[slot] > 0) {
+				self._wanted[slot]--;
+				self._helpers[slot]++;
+				self._scan = (slot + 1) & 63;
+				return slot;
+			}
+		}
+		return -1;
+	}
+
+	/* Runs a claimed job. Every managed value it touches is released when it
+	 * returns, before leave() lets the caller go on. */
+	private void participate(int slot) {
+		if (pthread_mutex_lock(self._mutex) != 0) { return; }
+		ParallelJob? job = self._jobs.get(slot);
+		pthread_mutex_unlock(self._mutex);
+		if (job != null) { job.runUnits(); }
+	}
+
+	/* A helper returns only when no index is left or a unit failed, so the
+	 * slot takes no more helpers. A failed lock cannot happen on a mutex
+	 * that initialized; were it to, the helper keeps its place and the
+	 * caller waits. */
+	private void leave(int slot) {
+		if (pthread_mutex_lock(self._mutex) != 0) { return; }
+		self._helpers[slot]--;
+		self._states[slot] = 2;
+		self._wanted[slot] = 0;
+		pthread_cond_broadcast(self._left);
+		pthread_mutex_unlock(self._mutex);
+	}
+}

@@ -912,6 +912,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("WorkerFailed", "BackgroundJobsClose", "method", (("int", "completed"), ("int", "failed"), ("int", "cancelled"), ("int", "disposed"), ("string", "error"),), "WorkerFailed"),
         BuiltinMemberSpec("SyncFailed", "BackgroundJobsClose", "method", (("int", "completed"), ("int", "failed"), ("int", "cancelled"), ("int", "disposed"), ("string", "error"),), "SyncFailed"),
     )),
+    ("Parallel", (
+        BuiltinMemberSpec("forRange", "void", "method", (("int", "count"), ("ParallelBudget", "budget"), ("IParallelWork", "worker"),), "forRange"),
+        BuiltinMemberSpec("machineCores", "int", "method", (), "machineCores"),
+    )),
     ("ProcessThreads", (
         BuiltinMemberSpec("count", "int", "method", (), "count"),
     )),
