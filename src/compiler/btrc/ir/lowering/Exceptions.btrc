@@ -871,6 +871,7 @@ class ExceptionLowerer {
 	public Vector<TryJumpFrame> tryJumpStack;
 	private ErrorGuardPlacement placement;
 	private Map<IRNode, string> nativeTypes = {};
+	private Map<IRNode, IRNode> nativeDeclarations = {};
 	private Map<IRNode, NativeAdapterSlot> nativeSlots = {};
 	private Map<IRNode, IRNode> nativeHandlers = {};
 	private Map<IRNode, IRNode> nativeFailures = {};
@@ -993,6 +994,8 @@ class ExceptionLowerer {
 	public IRNode nativeSlot(IRNode declaration, string runtimeType, string releaseFunction) {
 		Vector<IRNode> empty = [];
 		IRNode marker = IRNode.block(empty);
+		var payload = (IRDeclarationPayload)declaration.payload;
+		if (payload.init == null) { payload.init = IRNode.literal("NULL"); }
 		self.nativeSlots.put(marker, NativeAdapterSlot(declaration, runtimeType, releaseFunction));
 		return marker;
 	}
@@ -1006,6 +1009,7 @@ class ExceptionLowerer {
 			UnwindIsolation saved = self.managedLifetime.isolateUnwind();
 			self.managedLifetime.pushCleanupScope();
 			Vector<NativeCallbackError> ambient = [];
+			definition.body = self.nativeCopy(definition.body);
 			if (self.hasNativeHandler(definition.body)) {
 				definition.body = self.lowerNativeHandler(definition.body, self.abortNativeFailure(), signatures, definition.returnType, ambient, statements);
 			} else {
@@ -1038,6 +1042,23 @@ class ExceptionLowerer {
 		]);
 	}
 
+	private IRNode nativeCopy(IRNode source) {
+		Map<IRNode, IRNode> origins = {};
+		IRNode copy = source.copyForEvaluation(origins);
+		for node in origins.keys() {
+			IRNode origin = origins.get(node);
+			if (node.kind == IRK_VAR_DECL) { self.nativeDeclarations.put(node, origin); }
+			if (self.nativeTypes.has(origin)) { self.nativeTypes.put(node, self.nativeTypes.get(origin)); }
+			if (self.managedLifetime.contained(origin)) { self.managedLifetime.contain(node); }
+			if (self.nativeSlots.has(origin)) { self.nativeSlots.put(node, self.nativeSlots.get(origin)); }
+			if (self.nativeHandlers.has(origin)) {
+				self.nativeHandlers.put(node, self.nativeHandlers.get(origin));
+				self.nativeFailures.put(node, self.nativeFailures.get(origin));
+			}
+		}
+		return copy;
+	}
+
 	private void recordNativeTypes(IRNode node, Map<string, string> signatures) {
 		if (self.nativeTypes.has(node)) { self.managedLifetime.recordValueType(node, self.nativeTypes.get(node)); }
 		else if (node.kind == IRK_CALL) {
@@ -1055,7 +1076,8 @@ class ExceptionLowerer {
 				IRNode following = body.get(position + 1);
 				IRDeclarationPayload declaration = (IRDeclarationPayload)statement.payload;
 				IRNode? value = declaration.init;
-				if (value != null && self.nativeSlots.has(following) && self.nativeSlots.get(following).declaration == statement && self.placement.holds(value)) {
+				declaration.nativeSlot = self.nativeSlots.has(following) && self.nativeDeclarations.has(statement) && self.nativeSlots.get(following).declaration == self.nativeDeclarations.get(statement);
+				if (value != null && declaration.nativeSlot && self.placement.holds(value)) {
 					declaration.init = IRNode.literal("NULL");
 					output.push(statement);
 					body.set(position + 1, IRNode.assignment(IRNode.variable(statement.name), value));
@@ -1068,7 +1090,7 @@ class ExceptionLowerer {
 				continue;
 			}
 			if (self.nativeHandlers.has(statement)) {
-				output.push(self.lowerNativeHandler(self.nativeHandlers.get(statement), self.nativeFailures.get(statement), signatures, returnType, ambient, statements));
+				output.push(self.lowerNativeHandler(self.nativeCopy(self.nativeHandlers.get(statement)), self.nativeCopy(self.nativeFailures.get(statement)), signatures, returnType, ambient, statements));
 				continue;
 			}
 			if (statement.kind == IRK_BLOCK && statement.stmts().length == 0) { continue; }

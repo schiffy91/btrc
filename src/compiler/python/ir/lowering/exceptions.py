@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 from collections.abc import Collection, Mapping, Sequence
 from contextlib import contextmanager
@@ -2037,8 +2038,9 @@ class ExceptionLowerer:
         self._cleanup_scope = cleanup_scope
         self._lifetime = lifetime
         self._placement = ErrorGuardPlacement(session, cleanup_scope)
+        self._native_declarations: dict[int, IRVarDecl] = {}
         self._native_types: dict[int, tuple[IRExpr, str]] = {}
-        self._native_slots: dict[int, tuple[IRBlock, IRVarDecl, TypeExpr, str]] = {}
+        self._native_slots: dict[int, tuple[IRBlock, IRVarDecl, TypeExpr | None, str]] = {}
         self._native_handlers: dict[int, tuple[IRBlock, IRBlock, IRBlock]] = {}
 
     # -- error returns: scopes, frames, program entries ----------------------
@@ -2216,15 +2218,21 @@ class ExceptionLowerer:
                 )
                 function.error_state = state
 
+    def native_leaf(self, call: IRCall) -> None:
+        """The selected native operation cannot reenter the language."""
+        self._cleanup_scope.contain(call)
+
     def native_value(self, expression: IRExpr, c_type: str) -> IRExpr:
         """Keep a native ABI result type until the generated function is placed."""
         if self._cleanup_scope.error_return:
             self._native_types[id(expression)] = expression, c_type
         return expression
 
-    def native_slot(self, declaration: IRVarDecl, value_type: TypeExpr, release: str) -> IRBlock:
+    def native_slot(self, declaration: IRVarDecl, value_type: TypeExpr | None, release: str) -> IRBlock:
         """A slot starts when the adapter acquires its claim, which may follow its declaration."""
         marker = IRBlock()
+        if declaration.init is None:
+            declaration.init = IRLiteral("NULL")
         self._native_slots[id(marker)] = marker, declaration, value_type, release
         return marker
 
@@ -2237,6 +2245,7 @@ class ExceptionLowerer:
             if function.is_realtime or function.body is None:
                 continue
             with self.generated_frame():
+                function.body = self._native_copy(function.body)
                 # Pinning a context and setting up JNI can call out before the receiver's
                 # policy starts. Park the incoming error before those operations too.
                 if any(id(node) in self._native_handlers for node in function.body.walk()):
@@ -2245,6 +2254,28 @@ class ExceptionLowerer:
                     )
                 else:
                     self._native_sequence(function.body.stmts, signatures, function.return_type, [])
+
+    def _native_copy(self, value):
+        """A native template can be used on several paths, each with its own unwind edge."""
+        if isinstance(value, list):
+            return [self._native_copy(item) for item in value]
+        if isinstance(value, tuple):
+            return tuple(self._native_copy(item) for item in value)
+        if not isinstance(value, (IRStmt, IRExpr)):
+            return value
+        if id(value) in self._native_slots or id(value) in self._native_handlers:
+            return value
+        result = copy.copy(value)
+        for item in dataclasses.fields(value):
+            if item.metadata.get("ir_traverse", True):
+                setattr(result, item.name, self._native_copy(getattr(value, item.name)))
+        if isinstance(value, IRVarDecl):
+            self._native_declarations[id(result)] = value
+        if id(value) in self._native_types:
+            self._native_types[id(result)] = result, self._native_types[id(value)][1]
+        if isinstance(value, IRCall) and self._cleanup_scope.contained(value):
+            self._cleanup_scope.contain(result)
+        return result
 
     def _native_sequence(self, statements, signatures, return_type, ambient):
         """Place one generated lexical block in source order, activating each slot at its acquisition."""
@@ -2256,11 +2287,13 @@ class ExceptionLowerer:
             # the foreign callee returns a non-null, owned result.
             if isinstance(statement, IRVarDecl) and statement.init is not None and index + 1 < len(statements):
                 following = self._native_slots.get(id(statements[index + 1]))
-                if following is not None and following[1] is statement and self._placement.holds(statement.init):
-                    value, statement.init = statement.init, IRLiteral("NULL")
-                    output.append(statement)
-                    statements[index + 1] = IRAssign(IRVar(statement.name), value)
-                    statement = following[0]
+                if following is not None and following[1] is self._native_declarations.get(id(statement)):
+                    statement.native_slot = True
+                    if self._placement.holds(statement.init):
+                        value, statement.init = statement.init, IRLiteral("NULL")
+                        output.append(statement)
+                        statements[index + 1] = IRAssign(IRVar(statement.name), value)
+                        statement = following[0]
             slot = self._native_slots.get(id(statement))
             if slot is not None:
                 _, declaration, value_type, release = slot
@@ -2271,7 +2304,11 @@ class ExceptionLowerer:
                 continue
             handler = self._native_handlers.get(id(statement))
             if handler is not None:
-                output.append(self._native_handler(handler[1], handler[2], signatures, return_type, ambient))
+                output.append(
+                    self._native_handler(
+                        self._native_copy(handler[1]), self._native_copy(handler[2]), signatures, return_type, ambient
+                    )
+                )
                 continue
             if isinstance(statement, IRBlock) and not statement.stmts:
                 continue
@@ -2294,13 +2331,13 @@ class ExceptionLowerer:
                     name = self._session.fresh_temp("__btrc_callback_result" if ambient else "__btrc_call_result")
                     output.append(IRVarDecl(return_type, name, init=value))
                     value = IRVar(name)
-                self.place(output, first)
+                self._placement.place(output, first)
                 for pending, message in reversed(ambient):
                     output.append(self._restore_native_error(pending, message))
                 output.append(IRReturn(value))
                 continue
             output.append(statement)
-            self.place(output, first)
+            self._placement.place(output, first)
             if (
                 isinstance(statement, IRExprStmt)
                 and isinstance(statement.expr, IRCall)

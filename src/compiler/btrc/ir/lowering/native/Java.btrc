@@ -35,7 +35,19 @@ class JavaNativeLowerer {
 		IRNode environment = IRNode.variable("__btrc_java_env");
 		Vector<IRNode> callArguments = [environment];
 		callArguments.extend(arguments);
-		return IRNode.indirectCall(IRNode.fieldAccess(IRNode.dereference(environment), slot, true), callArguments);
+		IRNode call = IRNode.indirectCall(IRNode.fieldAccess(IRNode.dereference(environment), slot, true), callArguments);
+		if (!self.managedLifetime.errorReturn) { return call; }
+		/* VM-only calls. None executes Java code or a native user hook. */
+		if (slot == "ExceptionCheck" || slot == "PushLocalFrame" || slot == "PopLocalFrame") { self.managedLifetime.contain(call); }
+		if (slot == "PopLocalFrame") { return IRNode.commaExpression([IRNode.binary(IRNode.variable("__btrc_java_frame"), "=", IRNode.literal("NULL")), call]); }
+		return call;
+	}
+
+	private void javaFrameSlot(Vector<IRNode> statements) {
+		if (!self.managedLifetime.errorReturn) { return; }
+		IRNode frame = IRNode.variableDeclaration("JNIEnv*", "__btrc_java_frame", IRNode.variable("__btrc_java_env"));
+		statements.push(frame);
+		statements.push(self.boundary.protectSlot(frame, "", "btrcJavaDiscardLocalFrame"));
 	}
 
 	/* F1: clear the pending Java exception, pop the frame when `pop`, and throw its message. */
@@ -44,6 +56,7 @@ class JavaNativeLowerer {
 		IRNode message = IRNode.variable("__btrc_java_message");
 		Vector<IRNode> statements = [];
 		statements.extend(before);
+		if (pop && self.managedLifetime.errorReturn) { statements.push(IRNode.assignment(IRNode.variable("__btrc_java_frame"), IRNode.literal("NULL"))); }
 		statements.push(IRNode.arrayDeclaration("char", "__btrc_java_message", IRNode.literal("1024"), null));
 		statements.push(IRNode.expressionStatement(IRNode.call("btrcJavaTakeException", [IRNode.variable("__btrc_java_env"), IRNode.literal(pop ? "1" : "0"), message, IRNode.sizeofExpression(IRNode.variable("__btrc_java_message"))])));
 		IRNode failure = self.boundary.throwCall(message);
@@ -152,6 +165,7 @@ class JavaNativeLowerer {
 		string element = letter.isEmpty() ? "" : self.javaCType(letter);
 		statements.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", noArguments)));
 		statements.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal("2")]), "!=", IRNode.literal("0")), self.javaTranslate(false, nothing), null));
+		self.javaFrameSlot(statements);
 		IRNode returned = IRNode.literal("NULL");
 		bool returns = false;
 		IRNode count = IRNode.cast("jsize", IRNode.fieldAccess(span, "length", false));
@@ -267,6 +281,7 @@ class JavaNativeLowerer {
 		statements.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", noArguments)));
 		statements.extend(self.javaExecutorCheck(java.executor, what));
 		statements.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal(Strings.fromInt(capacity))]), "!=", IRNode.literal("0")), self.javaTranslate(false, nothing), null));
+		self.javaFrameSlot(statements);
 		statements.push(IRNode.variableDeclaration("jclass", "__btrc_java_owner", IRNode.call("btrcJavaClass", [environment, IRNode.addressOf(IRNode.variable("__btrc_java_class")), IRNode.literal("\"" + java.binaryName + "\"")])));
 		statements.push(self.javaCheck(nothing));
 		statements.push(IRNode.variableDeclaration(identifierType, "__btrc_java_id", IRNode.call(field ? "btrcJavaField" : "btrcJavaMethod", [environment, IRNode.variable("__btrc_java_owner"), IRNode.addressOf(IRNode.variable("__btrc_java_member")), IRNode.literal("\"" + java.memberName + "\""), IRNode.literal("\"" + java.descriptor + "\""), IRNode.literal(java.staticMember ? "1" : "0")])));
@@ -282,8 +297,16 @@ class JavaNativeLowerer {
 			IRNode slot = IRNode.fieldAccess(IRNode.indexAccess(arguments, IRNode.literal(Strings.fromInt(index))), self.javaValueMember(kind), false);
 			IRNode value = IRNode.variable(member.params().get(index).name);
 			if (kind == "string") {
-				statements.push(IRNode.assignment(slot, IRNode.call("btrcJavaNewString", [environment, value])));
-				statements.push(self.javaCheck(nothing));
+				IRNode conversion = IRNode.call("btrcJavaNewString", [environment, value]);
+				if (self.managedLifetime.errorReturn) {
+					string text = f"__btrc_java_argument_{index}";
+					statements.push(IRNode.variableDeclaration("jstring", text, conversion));
+					statements.push(self.javaCheck(nothing));
+					statements.push(IRNode.assignment(slot, IRNode.variable(text)));
+				} else {
+					statements.push(IRNode.assignment(slot, conversion));
+					statements.push(self.javaCheck(nothing));
+				}
 			} else if (kind == "object") {
 				IRNode lease = leases.get(index);
 				statements.push(IRNode.assignment(slot, IRNode.ternary(IRNode.binary(lease, "!=", IRNode.literal("NULL")), IRNode.fieldAccess(lease, "value", true), IRNode.literal("NULL"))));
@@ -547,6 +570,7 @@ class JavaNativeLowerer {
 		/* executor = "main": the registering thread, and so every call's, is the main Looper's. */
 		body.extend(self.javaExecutorCheck(natives.executor, "Java natives " + natives.className));
 		body.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal("2")]), "!=", IRNode.literal("0")), self.javaTranslate(false, nothing), null));
+		self.javaFrameSlot(body);
 		body.push(IRNode.variableDeclaration("jclass", "__btrc_java_owner", IRNode.call("btrcJavaClass", [environment, IRNode.addressOf(IRNode.variable("__btrc_java_class")), IRNode.literal("\"" + natives.binaryName + "\"")])));
 		body.push(self.javaCheck(nothing));
 		body.push(IRNode.arrayDeclaration("JNINativeMethod", "__btrc_java_methods", IRNode.literal(Strings.fromInt(thunks.length)), null));
@@ -641,6 +665,7 @@ class JavaNativeLowerer {
 		body.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_previous", IRNode.call("btrcJavaEnter", [IRNode.variable("env")])));
 		body.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", noArguments)));
 		body.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal("2")]), "!=", IRNode.literal("0")), IRNode.block([unpin, restore, back]), null));
+		self.javaFrameSlot(body);
 		Vector<IRNode> undo = [];
 		Vector<IRNode> converted = [];
 		Map<int, IRNode> strings = {};

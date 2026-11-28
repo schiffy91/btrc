@@ -1126,6 +1126,9 @@ class CleanupScopeState:
         call.unwind = self.GUARDED
         return IRIf(condition=self.pending(), then_block=IRBlock(stmts=[self.unwind_jump(stage)]))
 
+    def contained(self, call: IRExpr) -> bool:
+        return self._contained.get(id(call)) is call
+
     def contain(self, call: IRExpr) -> None:
         """Leave a call with no typed value unguarded: only a foreign function
         has one, and an error a callback raises under it, with no frame waiting,

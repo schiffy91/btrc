@@ -28,7 +28,9 @@ from src.compiler.python.ir.nodes import (
     IRFieldAccess,
     IRFunctionDef,
     IRFunctionRef,
+    IRGoto,
     IRIf,
+    IRLabel,
     IRLiteral,
     IRModule,
     IRReturn,
@@ -82,8 +84,40 @@ def owner_slot():
     return slot, IRExprStmt(registration)
 
 
+def guarded_adapter(case):
+    frame = IRVarDecl(CType("JNIEnv*"), "frame", init=IRVar(ENV), native_slot=True)
+    call = env_call("NewStringUTF")
+    call.unwind = "pad"
+    guard = IRIf(IRFieldAccess(IRVar("state"), "error_pending", arrow=True), IRBlock([IRGoto("pad")]))
+    if case == "guard-wrong-label":
+        call.unwind = "other"
+    pop = IRExprStmt(env_call("PopLocalFrame", IRLiteral("NULL")))
+    release = IRExprStmt(
+        IRCall("btrcJavaDiscardLocalFrame", [IRVar("wrong" if case == "guard-wrong-handle" else "frame")])
+    )
+    path = [
+        IRVarDecl(CType("JNIEnv*"), ENV, init=IRCall("btrcJavaEnvironment", [])),
+        push(),
+        frame,
+        IRExprStmt(call),
+        guard,
+        check(),
+        pop,
+        IRGoto("done"),
+        IRLabel("pad"),
+    ]
+    if case != "guard-leak":
+        path.append(release)
+    if case == "guard-double-pop":
+        path.append(release)
+    path.extend([IRLabel("done"), IRReturn(None)])
+    return IRFunctionDef("adapter", CType("void"), body=IRBlock(path), error_state="state")
+
+
 def adapter(case):
     """A well-formed object-returning adapter, with one clause broken per `case`."""
+    if case.startswith("guard-"):
+        return guarded_adapter(case)
     statements = [IRVarDecl(CType("JNIEnv*"), ENV, init=IRCall("btrcJavaEnvironment", []))]
     if case == "outside-frame":
         statements.extend([IRVarDecl(CType("jobject"), "early", init=env_call("NewStringUTF")), check()])
@@ -138,6 +172,11 @@ def adapter(case):
 
 CASES = [
     ("valid", None),
+    ("guard-valid", None),
+    ("guard-leak", "Java adapter adapter returns with its local frame pushed"),
+    ("guard-wrong-handle", "Java adapter adapter: local frame cleanup does not own its frame"),
+    ("guard-double-pop", "Java adapter adapter: local frame cleanup does not own its frame"),
+    ("guard-wrong-label", "Java adapter adapter: NewStringUTF is not followed by its ExceptionCheck branch"),
     ("unchecked-call", "Java adapter adapter: CallStaticObjectMethodA is not followed by its ExceptionCheck branch"),
     ("unchecked-helper", "Java adapter adapter: btrcJavaClass is not followed by its ExceptionCheck branch"),
     ("unchecked-copy", "Java adapter adapter: btrcJavaCopyString is not followed by its ExceptionCheck branch"),
@@ -158,7 +197,7 @@ CASES = [
 
 @pytest.mark.parametrize(("case", "message"), CASES, ids=[case for case, _ in CASES])
 def test_rule_two_rejects_each_malformed_adapter(case, message):
-    verifier = IRVerifier(IRModule(function_defs=[adapter(case)]))
+    verifier = IRVerifier(IRModule(function_defs=[adapter(case)], error_return=case.startswith("guard-")))
     if message is None:
         verifier.validate_java_adapters()
         return

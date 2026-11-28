@@ -852,6 +852,8 @@ class IRVarDecl(IRStmt):
     is_cycle_return_temp: bool = False
     effective_is_volatile: bool = False
     is_register: bool = False
+    # The native adapter owns this slot from its declaration onward.
+    native_slot: bool = False
 
 
 @dataclass

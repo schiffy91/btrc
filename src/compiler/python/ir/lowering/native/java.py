@@ -12,6 +12,7 @@ from src.compiler.python.ir.nodes import (
     IRBinOp,
     IRBlock,
     IRCall,
+    IRCommaExpr,
     IRCast,
     IRDeref,
     IRExprStmt,
@@ -88,11 +89,25 @@ class JavaNativeLowerer:
 
     _JAVA_ENVIRONMENT = "__btrc_java_env"
 
-    @classmethod
-    def _java_env_call(cls, slot, *arguments):
-        """A call through the thread's JNI function table, by its JNI-spec slot name."""
-        environment = IRVar(cls._JAVA_ENVIRONMENT)
-        return IRCall(IRFieldAccess(IRDeref(environment), slot, arrow=True), [environment, *arguments])
+    def _java_env_call(self, slot, *arguments):
+        """A call through the current thread's JNI function table."""
+        environment = IRVar(self._JAVA_ENVIRONMENT)
+        call = IRCall(IRFieldAccess(IRDeref(environment), slot, arrow=True), [environment, *arguments])
+        if not self._session.module.error_return:
+            return call
+        # These three JNI operations inspect the environment or manage local
+        # handles. They never execute Java code or invoke a native user hook.
+        if slot in {"ExceptionCheck", "PushLocalFrame", "PopLocalFrame"}:
+            self._exceptions.native_leaf(call)
+        if slot == "PopLocalFrame":
+            return IRCommaExpr([IRBinOp(IRVar("__btrc_java_frame"), "=", IRLiteral("NULL")), call])
+        return call
+
+    def _java_frame_slot(self):
+        if not self._session.module.error_return:
+            return []
+        frame = IRVarDecl(CType("JNIEnv*"), "__btrc_java_frame", init=IRVar(self._JAVA_ENVIRONMENT))
+        return [frame, self._exceptions.native_slot(frame, None, "btrcJavaDiscardLocalFrame")]
 
     def _java_translate(self, pop, before=()):
         """F1: clear the pending Java exception, pop the frame when `pop`, and throw its message."""
@@ -100,6 +115,11 @@ class JavaNativeLowerer:
         return IRBlock(
             [
                 *before,
+                *(
+                    [IRAssign(IRVar("__btrc_java_frame"), IRLiteral("NULL"))]
+                    if pop and self._session.module.error_return
+                    else []
+                ),
                 IRVarDecl(CType("char"), message.name, array_size=IRLiteral("1024")),
                 IRExprStmt(
                     IRCall(
@@ -202,6 +222,7 @@ class JavaNativeLowerer:
                     IRBinOp(self._java_env_call("PushLocalFrame", IRLiteral(str(capacity))), "!=", IRLiteral("0")),
                     self._java_translate(False),
                 ),
+                *self._java_frame_slot(),
                 IRVarDecl(
                     CType("jclass"),
                     "__btrc_java_owner",
@@ -240,9 +261,14 @@ class JavaNativeLowerer:
             slot = IRFieldAccess(IRIndex(arguments, IRLiteral(str(index))), self._JAVA_VALUES[kind][2])
             value = IRVar(parameter.name)
             if kind == "string":
-                statements.extend(
-                    [IRAssign(slot, IRCall("btrcJavaNewString", [environment, value])), self._java_check()]
-                )
+                call = IRCall("btrcJavaNewString", [environment, value])
+                if self._session.module.error_return:
+                    text = IRVar(f"__btrc_java_argument_{index}")
+                    statements.extend(
+                        [IRVarDecl(CType("jstring"), text.name, init=call), self._java_check(), IRAssign(slot, text)]
+                    )
+                else:
+                    statements.extend([IRAssign(slot, call), self._java_check()])
             elif kind == "object":
                 lease = leases[index]
                 statements.append(
@@ -491,6 +517,7 @@ class JavaNativeLowerer:
                     IRBinOp(self._java_env_call("PushLocalFrame", IRLiteral("2")), "!=", IRLiteral("0")),
                     self._java_translate(False),
                 ),
+                *self._java_frame_slot(),
             ]
         )
         returned = None
@@ -879,6 +906,7 @@ class JavaNativeLowerer:
                     IRBinOp(self._java_env_call("PushLocalFrame", IRLiteral("2")), "!=", IRLiteral("0")),
                     self._java_translate(False),
                 ),
+                *self._java_frame_slot(),
                 IRVarDecl(
                     CType("jclass"),
                     "__btrc_java_owner",
@@ -1060,6 +1088,7 @@ class JavaNativeLowerer:
                     IRBinOp(self._java_env_call("PushLocalFrame", IRLiteral("2")), "!=", IRLiteral("0")),
                     IRBlock([unpin, restore, IRReturn(zero)]),
                 ),
+                *self._java_frame_slot(),
             ]
         )
         undo = []
