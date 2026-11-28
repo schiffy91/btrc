@@ -35,8 +35,10 @@ from src.compiler.python.syntax.ast.generated import (
     FieldAccessExpr,
     FunctionDecl,
     Identifier,
+    IntLiteral,
     Program,
     TypeExpr,
+    UnaryExpr,
 )
 from tests.harness.c_toolchains import HOST_C_COMPILERS, HOST_GCC, sanitizer_clang
 from tests.unit.python.reference_pipeline import analyze, emit_c
@@ -878,6 +880,15 @@ def test_typedef_receiver_property_is_observable_for_sequencing():
     )
     expression = FieldAccessExpr(obj=receiver, field="next")
 
+    assert owner.has_observable_effect(expression)
+
+    pure = IntLiteral(value=1)
+    for _ in range(2200):
+        pure = UnaryExpr(op="-", operand=pure)
+    assert owner.reorder_inert(pure)
+    assert not owner.has_observable_effect(pure)
+    for _ in range(2200):
+        expression = BinaryExpr(left=IntLiteral(value=0), op="+", right=expression)
     assert owner.has_observable_effect(expression)
 
 

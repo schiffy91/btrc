@@ -3617,72 +3617,86 @@ class OwnershipLowerer:
         return not isinstance(node, (SelfExpr, SuperExpr))
 
     def has_observable_effect(self, node) -> bool:
-        """Whether evaluating ``node`` can change a later operand's value."""
-        if node is None:
-            return False
-        if isinstance(node, Identifier):
-            if self._enum_constant_identifier(node):
-                return False
-            if node.name in self._analyzed.native_owned_globals and not self._session.local_is_declared(node.name):
+        """Whether evaluating an operand or one of its projections can change a sibling."""
+        pending = [node]
+        projections = []
+        while pending:
+            node = pending.pop()
+            if isinstance(node, Identifier):
+                if self._enum_constant_identifier(node):
+                    continue
+                if node.name in self._analyzed.native_owned_globals and not self._session.local_is_declared(node.name):
+                    return True
+                if self._session.type_of(node) is None:
+                    return True
+            elif isinstance(
+                node,
+                (
+                    AssignExpr,
+                    BraceInitializer,
+                    CallExpr,
+                    FStringLiteral,
+                    LambdaExpr,
+                    ListLiteral,
+                    MapLiteral,
+                    NewExpr,
+                    SpawnExpr,
+                ),
+            ):
                 return True
-            return self._session.type_of(node) is None
-        if isinstance(
-            node,
-            (
-                AssignExpr,
-                BraceInitializer,
-                CallExpr,
-                FStringLiteral,
-                LambdaExpr,
-                ListLiteral,
-                MapLiteral,
-                NewExpr,
-                SpawnExpr,
-            ),
-        ):
-            return True
-        if isinstance(node, UnaryExpr):
-            return node.op in {"++", "--"} or self.has_observable_effect(node.operand)
-        if isinstance(node, BinaryExpr):
-            return self.has_observable_effect(node.left) or self.has_observable_effect(node.right)
-        if isinstance(node, TernaryExpr):
-            return any(self.has_observable_effect(child) for child in (node.condition, node.true_expr, node.false_expr))
-        if isinstance(node, CastExpr):
-            return self.has_observable_effect(node.expr)
-        if isinstance(node, TupleLiteral):
-            return any(self.has_observable_effect(child) for child in node.elements)
-        if isinstance(node, FieldAccessExpr):
-            if self._rich_enum_variant_tag(node):
-                return False
-            if node.optional or self.has_observable_effect(node.obj):
-                return True
-            receiver_type = self._canonical_receiver_type(self._session.type_of(node.obj))
-            class_info = self._analyzed.class_table.get(receiver_type.base) if receiver_type is not None else None
-            return bool(class_info is not None and node.field in class_info.properties)
-        if isinstance(node, IndexExpr):
-            if self.has_observable_effect(node.obj):
-                return True
-            if self.has_observable_effect(node.index):
-                return True
-            receiver_type = self._canonical_receiver_type(self._session.type_of(node.obj))
-            return bool(receiver_type is not None and self._index_protocols.class_info(receiver_type, method="get"))
+            elif isinstance(node, UnaryExpr):
+                if node.op in {"++", "--"}:
+                    return True
+                pending.append(node.operand)
+            elif isinstance(node, BinaryExpr):
+                pending.extend((node.right, node.left))
+            elif isinstance(node, TernaryExpr):
+                pending.extend((node.false_expr, node.true_expr, node.condition))
+            elif isinstance(node, CastExpr):
+                pending.append(node.expr)
+            elif isinstance(node, TupleLiteral):
+                pending.extend(reversed(node.elements))
+            elif isinstance(node, FieldAccessExpr):
+                if self._rich_enum_variant_tag(node):
+                    continue
+                if node.optional:
+                    return True
+                projections.append(node)
+                pending.append(node.obj)
+            elif isinstance(node, IndexExpr):
+                projections.append(node)
+                pending.extend((node.index, node.obj))
+        # Resolve getter types only if evaluating the operands did not already
+        # establish an effect. Inner receiver types are consulted first.
+        for node in reversed(projections):
+            receiver = self._canonical_receiver_type(self._session.type_of(node.obj))
+            if receiver is None:
+                continue
+            if isinstance(node, IndexExpr):
+                if self._index_protocols.class_info(receiver, method="get"):
+                    return True
+            else:
+                owner = self._analyzed.class_table.get(receiver.base)
+                if owner is not None and node.field in owner.properties:
+                    return True
         return False
 
     def reorder_inert(self, node) -> bool:
         """Whether evaluating ``node`` cannot observe or change sibling state."""
-        if isinstance(node, (BoolLiteral, CharLiteral, FloatLiteral, IntLiteral, NullLiteral, *STRING_CONSTANT_NODES)):
+        while isinstance(node, (CastExpr, UnaryExpr)):
+            if isinstance(node, CastExpr):
+                node = node.expr
+            elif node.op in {"+", "-", "!", "~"}:
+                node = node.operand
+            else:
+                return False
+        if isinstance(
+            node, (BoolLiteral, CharLiteral, FloatLiteral, IntLiteral, NullLiteral, SizeofExpr, *STRING_CONSTANT_NODES)
+        ):
             return True
         if isinstance(node, Identifier):
             return self._enum_constant_identifier(node)
-        if isinstance(node, FieldAccessExpr):
-            return self._rich_enum_variant_tag(node)
-        if isinstance(node, CastExpr):
-            return self.reorder_inert(node.expr)
-        if isinstance(node, SizeofExpr):
-            return True
-        if isinstance(node, UnaryExpr) and node.op in {"+", "-", "!", "~"}:
-            return self.reorder_inert(node.operand)
-        return False
+        return isinstance(node, FieldAccessExpr) and self._rich_enum_variant_tag(node)
 
     def _canonical_receiver_type(self, type_expr):
         return self._types.canonical_type(type_expr)

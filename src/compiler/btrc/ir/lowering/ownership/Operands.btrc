@@ -107,69 +107,67 @@ class OwnershipOperandPlanner {
 
 	public bool hasEffect(Node? expression, OwnershipOperandEnvironment environment) {
 		if (expression == null) { return false; }
-		int kind = expression.kind;
-		if (kind == NK_IDENTIFIER) {
-			if (self.analyzed.nativeGlobalReturnsOwned(expression.name)) { return true; }
-			if (!environment.hasVariable(expression.name) && self.analyzed.funcTable.has(expression.name)) {
-				return false;
-			}
-			return self.expressionType(expression, environment) == null;
-		}
-		if (kind == NK_ASSIGN_EXPR || kind == NK_CALL_EXPR || kind == NK_NEW_EXPR || kind == NK_SPAWN_EXPR || kind == NK_F_STRING_LITERAL || kind == NK_LIST_LITERAL || kind == NK_MAP_LITERAL || kind == NK_BRACE_INITIALIZER || kind == NK_LAMBDA_EXPR) {
-			return true;
-		}
-		if (kind == NK_UNARY_EXPR) {
-			return expression.op == "++" || expression.op == "--" || self.hasEffect(expression.operand, environment);
-		}
-		if (kind == NK_BINARY_EXPR) {
-			return self.hasEffect(expression.left, environment) || self.hasEffect(expression.right, environment);
-		}
-		if (kind == NK_TERNARY_EXPR) {
-			return self.hasEffect(expression.condition, environment) || self.hasEffect(expression.trueExpr, environment) || self.hasEffect(expression.falseExpr, environment);
-		}
-		if (kind == NK_CAST_EXPR) {
-			return self.hasEffect(expression.expr, environment);
-		}
-		if (kind == NK_TUPLE_LITERAL) {
-			for element in expression.elements() {
-				if (self.hasEffect(element, environment)) { return true; }
-			}
-			return false;
-		}
-		if (kind == NK_FIELD_ACCESS_EXPR) {
-			if (self.richEnumVariantTag(expression, environment)) { return false; }
-			if (expression.optional || self.hasEffect(expression.obj, environment)) {
+		Vector<Node> pending = [expression];
+		Vector<Node> projections = [];
+		while (!pending.isEmpty()) {
+			Node node = pending.pop();
+			int kind = node.kind;
+			if (kind == NK_IDENTIFIER) {
+				if (self.analyzed.nativeGlobalReturnsOwned(node.name) && !environment.hasVariable(node.name)) { return true; }
+				if (!environment.hasVariable(node.name) && self.analyzed.funcTable.has(node.name)) { continue; }
+				if (self.expressionType(node, environment) == null) { return true; }
+			} else if (kind == NK_ASSIGN_EXPR || kind == NK_CALL_EXPR || kind == NK_NEW_EXPR || kind == NK_SPAWN_EXPR || kind == NK_F_STRING_LITERAL || kind == NK_LIST_LITERAL || kind == NK_MAP_LITERAL || kind == NK_BRACE_INITIALIZER || kind == NK_LAMBDA_EXPR) {
 				return true;
+			} else if (kind == NK_UNARY_EXPR) {
+				if (node.op == "++" || node.op == "--") { return true; }
+				pending.push(node.operand);
+			} else if (kind == NK_BINARY_EXPR) {
+				pending.push(node.right);
+				pending.push(node.left);
+			} else if (kind == NK_TERNARY_EXPR) {
+				pending.push(node.falseExpr);
+				pending.push(node.trueExpr);
+				pending.push(node.condition);
+			} else if (kind == NK_CAST_EXPR) {
+				pending.push(node.expr);
+			} else if (kind == NK_TUPLE_LITERAL) {
+				for (int i = node.elements().length - 1; i >= 0; i--) { pending.push(node.elements().get(i)); }
+			} else if (kind == NK_FIELD_ACCESS_EXPR) {
+				if (self.richEnumVariantTag(node, environment)) { continue; }
+				if (node.optional) { return true; }
+				projections.push(node);
+				pending.push(node.obj);
+			} else if (kind == NK_INDEX_EXPR) {
+				projections.push(node);
+				pending.push(node.index);
+				pending.push(node.obj);
 			}
-			Node? receiverType = self.expressionType(expression.obj, environment);
-			Node? member = DeclarationRegistry.instanceMemberForType(self.analyzed, receiverType, expression.field);
-			return member != null && member.kind == NK_PROPERTY_DECL;
 		}
-		if (kind == NK_INDEX_EXPR) {
-			if (self.hasEffect(expression.obj, environment) || self.hasEffect(expression.index, environment)) {
-				return true;
+		while (!projections.isEmpty()) {
+			Node node = projections.pop();
+			Node? receiverType = self.expressionType(node.obj, environment);
+			if (receiverType == null) { continue; }
+			if (node.kind == NK_INDEX_EXPR) {
+				if (!StorageValidator.rawIndexedPointer(receiverType, self.analyzed) && StorageValidator.validIndexedGetter(StorageValidator.indexedMethod(receiverType, "get", self.analyzed))) { return true; }
+			} else {
+				Node? member = DeclarationRegistry.instanceMemberForType(self.analyzed, receiverType, node.field);
+				if (member != null && member.kind == NK_PROPERTY_DECL) { return true; }
 			}
-			Node? receiverType = self.expressionType(expression.obj, environment);
-			if (receiverType == null) { return false; }
-			return !StorageValidator.rawIndexedPointer(receiverType, self.analyzed) && StorageValidator.validIndexedGetter(StorageValidator.indexedMethod(receiverType, "get", self.analyzed));
 		}
 		return false;
 	}
 
 	public bool reorderInert(Node expression, OwnershipOperandEnvironment environment) {
-		int kind = expression.kind;
-		if (kind == NK_INT_LITERAL || kind == NK_FLOAT_LITERAL || kind == NK_STRING_LITERAL || kind == NK_STRING_CONCAT || kind == NK_CHAR_LITERAL || kind == NK_BOOL_LITERAL || kind == NK_NULL_LITERAL) {
-			return true;
+		Node node = expression;
+		while (node.kind == NK_CAST_EXPR || node.kind == NK_UNARY_EXPR) {
+			if (node.kind == NK_CAST_EXPR) { node = node.expr; }
+			else if (node.op == "+" || node.op == "-" || node.op == "!" || node.op == "~") { node = node.operand; }
+			else { return false; }
 		}
-		if (kind == NK_CAST_EXPR) {
-			return self.reorderInert(expression.expr, environment);
-		}
-		if (kind == NK_SIZEOF_EXPR) { return true; }
-		if (kind == NK_FIELD_ACCESS_EXPR) { return self.richEnumVariantTag(expression, environment); }
-		if (kind == NK_UNARY_EXPR && (expression.op == "+" || expression.op == "-" || expression.op == "!" || expression.op == "~")) {
-			return self.reorderInert(expression.operand, environment);
-		}
-		return kind == NK_IDENTIFIER && (self.analyzed.isEnumValue(expression.name) || (!environment.hasVariable(expression.name) && self.analyzed.funcTable.has(expression.name)));
+		int kind = node.kind;
+		if (kind == NK_INT_LITERAL || kind == NK_FLOAT_LITERAL || kind == NK_STRING_LITERAL || kind == NK_STRING_CONCAT || kind == NK_CHAR_LITERAL || kind == NK_BOOL_LITERAL || kind == NK_NULL_LITERAL || kind == NK_SIZEOF_EXPR) { return true; }
+		if (kind == NK_FIELD_ACCESS_EXPR) { return self.richEnumVariantTag(node, environment); }
+		return kind == NK_IDENTIFIER && (self.analyzed.isEnumValue(node.name) || (!environment.hasVariable(node.name) && self.analyzed.funcTable.has(node.name)));
 	}
 
 	/* Whether one projection names a rich enum variant's tag constant, as
