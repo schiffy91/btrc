@@ -96,6 +96,20 @@ int main() {
 	var closedSocket = LocalChannelSocket();
 	assert(closedSocket.acceptPeer(&acceptError) == null);
 	assert(acceptError == EBADF);
+	var invalidRead = closedSocket.readChunk(0, -1LL);
+	assert(invalidRead.kind == LOCAL_CHANNEL_READ_FAILED && invalidRead.nativeError == EINVAL && invalidRead.bytes == null);
+	var closedRead = closedSocket.readChunk(1, -1LL);
+	assert(closedRead.kind == LOCAL_CHANNEL_READ_FAILED && closedRead.nativeError == EBADF && closedRead.bytes == null);
+
+	/* A pipe without a writer reports a bare POLLHUP on systems where a local
+	 * stream also sets POLLIN. The read path must let recv classify the wake. */
+	int pipeEnds[2];
+	assert(pipe(pipeEnds) == 0);
+	assert(close(pipeEnds[1]) == 0);
+	int pollError = 0;
+	assert(btrcIpcPollOne(pipeEnds[0], 0, 0, &pollError) == 1);
+	assert(close(pipeEnds[0]) == 0);
+	assert(btrcIpcPollOne(pipeEnds[0], 0, 0, &pollError) == -1 && pollError == EBADF);
 
 	int before = ServerPeer.descriptorCount();
 	string directory = FileSystem.tempDir("btrc-channel-server");
@@ -246,8 +260,41 @@ int main() {
 	var rest = reader.readAvailable();
 	assert(firstByte != null && firstByte == binary.slice(0, 1));
 	assert(rest != null && rest == binary.slice(1, 3));
+	var expired = reader.readChunk(64, MonotonicClock.deadlineAfter(5));
+	assert(expired.kind == LOCAL_CHANNEL_READ_TIMED_OUT && expired.nativeError == ETIMEDOUT && expired.bytes == null);
+	Thread<bool> sender = spawn(() => {
+		ServerPeer.pause(10);
+		return writer.writeBytes(Bytes.fromString("Q"), MonotonicClock.deadlineAfter(2000));
+	});
+	var late = reader.readChunk(16384, MonotonicClock.deadlineAfter(2000));
+	assert(sender.join());
+	assert(late.kind == LOCAL_CHANNEL_READ_DATA && late.nativeError == 0 && late.bytes == Bytes.fromString("Q"));
+
+	assert(writer.writeBytes(Bytes.zeros(16385), MonotonicClock.deadlineAfter(2000)));
+	int received = 0;
+	while (received < 16385) {
+		var part = reader.readChunk(1000000, MonotonicClock.deadlineAfter(1000));
+		var bytes = part.bytes;
+		assert(part.kind == LOCAL_CHANNEL_READ_DATA && bytes != null);
+		if (bytes == null || bytes.length < 1 || bytes.length > 16384) { throw "socket chunk exceeded its byte bound"; }
+		received += bytes.length;
+	}
+	assert(received == 16385);
+
+	assert(writer.writeBytes(binary, MonotonicClock.deadlineAfter(1000)));
 	writer.close();
+	var queued = reader.readChunk(1, -1LL);
+	assert(queued.kind == LOCAL_CHANNEL_READ_TIMED_OUT && queued.bytes == null);
+	var head = reader.readChunk(1, MonotonicClock.deadlineAfter(1000));
+	assert(head.kind == LOCAL_CHANNEL_READ_DATA && head.bytes == binary.slice(0, 1) && head.nativeError == 0);
+	for index in range(1, 3) {
+		var tail = reader.readChunk(1, MonotonicClock.deadlineAfter(1000));
+		assert(tail.kind == LOCAL_CHANNEL_READ_DATA && tail.bytes == binary.slice(index, index + 1) && tail.nativeError == 0);
+	}
+	var end = reader.readChunk(64, MonotonicClock.deadlineAfter(1000));
+	assert(end.kind == LOCAL_CHANNEL_READ_EOF && end.bytes == null && end.nativeError == 0);
 	assert(reader.readAvailable() == null);
+	assert(head.bytes == binary.slice(0, 1));
 	reader.close(); rawListener.close();
 	assert(FileSystem.removeRecursive(directory) == 0);
 	assert(ServerPeer.descriptorCount() == before);
