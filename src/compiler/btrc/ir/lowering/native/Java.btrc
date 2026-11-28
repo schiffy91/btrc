@@ -440,7 +440,7 @@ class JavaNativeLowerer {
 		IRNode pins = IRNode.fieldAccess(holder, "pins", true);
 		IRNode registered = IRNode.fieldAccess(holder, "registered", true);
 		IRNode context = IRNode.cast(contextC, IRNode.fieldAccess(holder, "context", true));
-		IRNode onThread = IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
+		IRNode onThread = self.boundary.threadToken();
 		IRNode lockAddress = IRNode.addressOf(IRNode.variable(lockName));
 		string notRegistered = "Java natives " + natives.className + " are not registered";
 		IRNode abortCall = IRNode.call("abort", noArguments);

@@ -113,6 +113,7 @@ class CollectionLowerer:
     _ASSIGNMENT_OPERATORS = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="})
     _MUTATING_CALL_SLOT: ClassVar[dict[str, int]] = {
         "__btrc_arc_replace_edge": 0,
+        "__btrc_arc_try_replace_edge": 0,
         "__btrc_safe_realloc": 0,
         "free": 0,
         "memcpy": 0,
@@ -487,7 +488,7 @@ class CollectionLowerer:
                 else tree
             )
         if plan.constructor is not None:
-            return IRCall(callee=f"{plan.constructor}_new", args=[])
+            return self._empty_collection(plan.constructor)
         if plan.c_type is not None:
             return IRCompoundLiteral(
                 c_type=CType(text=plan.c_type),
@@ -850,7 +851,7 @@ class CollectionLowerer:
         # An empty literal evaluates nothing between its allocation and its
         # consumer, so it needs no temporary and no cleanup of its own.
         if not node.elements:
-            return IRCall(callee=f"{mangled}_new", args=[])
+            return self._empty_collection(mangled)
         declarations, sequence, collection, result = self._collection_storage(list_type, mangled, "__list")
         for lowered in lowered_elements:
             sequence.append(
@@ -880,7 +881,7 @@ class CollectionLowerer:
             map_type = TypeExpr(base="Map", generic_args=[key_type, value_type])
         mangled = self._type_identity.specialization_symbol(map_type.base, map_type.generic_args)
         if not node.entries:
-            return IRCall(callee=f"{mangled}_new", args=[])
+            return self._empty_collection(mangled)
         declarations, sequence, collection, result = self._collection_storage(map_type, mangled, "__map")
         for key, value in lowered_entries:
             sequence.append(
@@ -891,6 +892,12 @@ class CollectionLowerer:
             )
         CollectionLowerer._finish_collection(sequence, collection, result)
         return IRStmtExpr(stmts=declarations, result=IRCommaExpr(expressions=sequence))
+
+    def _empty_collection(self, mangled: str) -> IRCall:
+        """``T_new()`` for a literal with no elements; placement may hold its value (G1)."""
+        call = IRCall(callee=f"{mangled}_new", args=[])
+        self._cleanup_scope.record_value_type(call, f"{mangled}*")
+        return call
 
     def _collection_storage(self, type_expr, mangled, prefix):
         temporary = IRVarDecl(c_type=CType(text=f"{mangled}*"), name=self._session.fresh_temp(prefix))

@@ -77,6 +77,10 @@ class ConcurrencyLowerer {
 		return IRNode.ifStatement(IRNode.binary(guarded, "&&", IRNode.unary("!", IRNode.variable("__has_error"), true)), IRNode.block(first), null);
 	}
 
+	/* The raise a runtime record carries: under error returns the
+	 * pending-error raise, as in every descriptor (section 2.2). */
+	private string raiseCallback() { return self.managedLifetime.errorReturn ? "__btrc_error_raise" : "__btrc_throw"; }
+
 	public string emitSpawnCaptureDisposer(Vector<string> capNames, Map<string, Node> varTypes, string envName, int spawnId) {
 		if (capNames.length == 0) { return ""; }
 		IRModule module = self.context.activeModule();
@@ -102,7 +106,13 @@ class ConcurrencyLowerer {
 		Vector<IRNode> body = [];
 		string envType = envName + "*";
 		body.push(IRNode.variableDeclaration(envType, "__env", IRNode.cast(envType, IRNode.variable("__raw"))));
-		if (adapters.length > 0) {
+		/* Under error returns a capture release cannot raise (D2): each
+		 * adapter is a plain release, with no guard and no first error (2.7). */
+		bool guarded = adapters.length > 0 && !self.managedLifetime.errorReturn;
+		if (!guarded) {
+			for adapter in adapters { body.push(IRNode.expressionStatement(self.managedLifetime.releaseCall(adapter, [IRNode.variable("__env")]))); }
+		}
+		if (guarded) {
 			self.context.referenceHelper("__btrc_arc_guard_hook");
 			self.context.referenceHelper("__btrc_raise_captured");
 			self.context.referenceHelper("__btrc_throw");
@@ -118,7 +128,7 @@ class ConcurrencyLowerer {
 		Vector<IRNode> freeArguments = [];
 		freeArguments.push(IRNode.variable("__env"));
 		body.push(IRNode.expressionStatement(IRNode.call("free", freeArguments)));
-		if (adapters.length > 0) {
+		if (guarded) {
 			Vector<IRNode> raiseArguments = [];
 			raiseArguments.push(IRNode.functionReference("__btrc_throw"));
 			raiseArguments.push(IRNode.variable("__first_error"));
@@ -270,9 +280,9 @@ class ConcurrencyLowerer {
 				context = self.managedLifetime.runtimeDescriptor(self.managedValues.runtimeType(self.cTypes.resolveBodyType(resolved, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)));
 				contextSize = self.managedLifetime.runtimeDescriptorSize(self.managedValues.runtimeType(self.cTypes.resolveBodyType(resolved, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)));
 				self.context.referenceHelper("__btrc_thread_arc_dispose");
-				self.context.referenceHelper("__btrc_throw");
+				self.context.referenceHelper(self.raiseCallback());
 				callback = IRNode.functionReference("__btrc_thread_arc_dispose");
-				raiseCallback = IRNode.functionReference("__btrc_throw");
+				raiseCallback = IRNode.functionReference(self.raiseCallback());
 			} else if (self.threadResultRequiresBox(resolved)) {
 				self.context.referenceHelper("__btrc_thread_box_dispose");
 				callback = IRNode.functionReference("__btrc_thread_box_dispose");
@@ -340,6 +350,8 @@ class ConcurrencyLowerer {
 			Vector<IRNode> jargs = [];
 			jargs.push(self.consumeThreadHandle(obj));
 			IRNode joinCall = IRNode.call("__btrc_thread_join", jargs);
+			/* The helper's C result, for placement to hold (G1). */
+			self.managedLifetime.recordValueType(joinCall, "void*");
 			Node? ret = null;
 			if (ot.genericArgs().length > 0) { ret = ot.genericArgs().get(0); }
 			if (ret == null || ret.base == "void") { return joinCall; }
@@ -469,11 +481,11 @@ class ConcurrencyLowerer {
 			self.context.referenceHelper("__btrc_mutex_arc_retain");
 			self.context.referenceHelper("__btrc_mutex_arc_release");
 			self.context.referenceHelper("__btrc_mutex_arc_finalize");
-			self.context.referenceHelper("__btrc_throw");
+			self.context.referenceHelper(self.raiseCallback());
 			retain = IRNode.functionReference("__btrc_mutex_arc_retain");
 			releaseCallback = IRNode.functionReference("__btrc_mutex_arc_release");
 			finalizeCallback = IRNode.functionReference("__btrc_mutex_arc_finalize");
-			raiseCallback = IRNode.functionReference("__btrc_throw");
+			raiseCallback = IRNode.functionReference(self.raiseCallback());
 		}
 		Vector<IRNode> cargs = [];
 		cargs.push(boxed);

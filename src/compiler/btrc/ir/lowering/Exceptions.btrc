@@ -76,6 +76,749 @@ interface ITryBodyLowering {
 	void releaseSlot(UnwindSlot slot, Vector<IRNode> out);
 }
 
+/* One expression position a placement may read and replace: child `index`
+ * of `owner` in print order (ErrorGuardPlacement.childPlaces). */
+class GuardPlace {
+	public IRNode owner;
+	public int index;
+
+	public GuardPlace(IRNode owner, int index) {
+		self.owner = owner;
+		self.index = index;
+	}
+}
+
+/* Put the guarded calls of lowered statements in statement position
+ * (section 2.6; Python's ErrorGuardPlacement). Stage 4 lowers a statement
+ * first. Then, only if the statement holds a call the callee table guards,
+ * this owner rewrites it into a statement list in C evaluation order as the
+ * emitter prints it (post-order, children left to right), and follows each
+ * such call's statement with its guard: a jump to the pad stage covering the
+ * innermost scope's slots declared before it. A rewritten statement's
+ * statement-expression declarations come first, as the emitter hoists them.
+ * Nested statement bodies are entered only for what lowering generated
+ * there without placing it.
+ *
+ * A guarded call whose value a larger expression uses is held in a
+ * temporary of the C type its typed lowerer recorded (G1); && and || hold
+ * their value in a bool and a conditional in the type recorded for it (G2). */
+class ErrorGuardPlacement {
+	private LoweringContext context;
+	private ManagedLifetimeLowerer scope;
+	private Vector<string> slots = [];
+	private int declared = 0;
+	private Map<string, bool> pendingSlots = {};
+	private int nesting = 0;
+	private IRNode? refusing = null;
+	/* The first refused statement's obligation and node, reported once the
+	 * function that holds it is known. */
+	public string refusedTemplate = "";
+	public IRNode? refusedNode = null;
+
+	public ErrorGuardPlacement(LoweringContext context, ManagedLifetimeLowerer scope) {
+		self.context = context;
+		self.scope = scope;
+	}
+
+	class string reorderText() { return "internal compiler error: guard placement would reorder evaluation in '{function}'"; }
+
+	class string conditionalText() { return "internal compiler error: conditional operand in '{function}' needs statement position"; }
+
+	class string untypedText() { return "internal compiler error: the value of guarded call '{callee}' in '{function}' has no recorded type"; }
+
+	class string slotOrderText() { return "internal compiler error: error-return slots declared out of order in '{function}'"; }
+
+	/* Place statements from start on, lowered when firstSlot of the innermost
+	 * scope's slots were declared (-1: all of them). */
+	public void place(Vector<IRNode> statements, int start, int firstSlot) {
+		if (!self.scope.errorReturn || start >= statements.length) { return; }
+		Vector<IRNode> tail = [];
+		int index = start;
+		bool any = false;
+		while (index < statements.length) {
+			IRNode statement = statements.get(index);
+			tail.push(statement);
+			if (self.statementHolds(statement)) { any = true; }
+			index = index + 1;
+		}
+		if (!any) { return; }
+		self.slots = self.scope.slotNames();
+		self.declared = firstSlot < 0 ? self.slots.length : firstSlot;
+		self.pendingSlots.clear();
+		Vector<IRNode> placed = [];
+		for statement in tail {
+			if (!self.statementHolds(statement)) {
+				self.noteStatement(statement);
+				placed.push(statement);
+				continue;
+			}
+			Vector<IRNode> out = [];
+			bool refused = false;
+			try {
+				self.statement(statement, out);
+			} catch (string template) {
+				refused = true;
+				if (self.refusedTemplate == "") {
+					self.refusedTemplate = template;
+					self.refusedNode = self.refusing;
+				}
+			}
+			if (refused) {
+				placed.push(statement);
+				continue;
+			}
+			for item in out { placed.push(item); }
+		}
+		while (statements.length > start) { statements.pop(); }
+		for item in placed { statements.push(item); }
+	}
+
+	private void refuse(string template, IRNode node) {
+		self.refusing = node;
+		throw template;
+	}
+
+	/* -- what needs placing ---------------------------------------------- */
+
+	/* Whether expression evaluates a guarded call with no guard yet. */
+	public bool holds(IRNode? expression) {
+		if (expression == null) { return false; }
+		if (self.scope.unplaced(expression)) { return true; }
+		for child in ErrorGuardPlacement.evaluatedChildren(expression) {
+			if (self.holds(child)) { return true; }
+		}
+		return false;
+	}
+
+	/* Whether statement evaluates an unplaced guarded call, itself or in a
+	 * nested statement list outside the pads there. */
+	public bool statementHolds(IRNode statement) {
+		for expression in ErrorGuardPlacement.shallow(statement) {
+			if (self.holds(expression)) { return true; }
+		}
+		for holder in ExceptionLowerer.nestedLists(statement) {
+			for nested in ErrorGuardPlacement.outsidePads(holder.stmts()) {
+				if (self.statementHolds(nested)) { return true; }
+			}
+		}
+		return false;
+	}
+
+	/* The statements of a list that are not in a pad: a pad runs from a
+	 * stage label to the label after the pad region, or to the list's end. */
+	class Vector<IRNode> outsidePads(Vector<IRNode> statements) {
+		Vector<IRNode> kept = [];
+		bool pad = false;
+		for statement in statements {
+			if (statement.kind == IRK_LABEL) {
+				if (statement.name.startsWith("__btrc_unwind_")) { pad = true; }
+				else if (statement.name.startsWith("__btrc_scope_end_")) { pad = false; }
+			}
+			if (!pad) { kept.push(statement); }
+		}
+		return kept;
+	}
+
+	/* The expressions a statement evaluates itself, outside nested bodies. */
+	class Vector<IRNode> shallow(IRNode statement) {
+		Vector<IRNode> result = [];
+		for place in ErrorGuardPlacement.shallowPlaces(statement) {
+			IRNode? value = ErrorGuardPlacement.placeValue(place);
+			if (value != null) { result.push(value); }
+		}
+		return result;
+	}
+
+	/* A statement's own expression positions: an initializer's array size
+	 * and value, an expression, an assignment's target and value, a returned
+	 * value, a condition, a switch value, and a for loop's init, condition
+	 * and update. */
+	class Vector<GuardPlace> shallowPlaces(IRNode statement) {
+		Vector<GuardPlace> places = [];
+		int kind = statement.kind;
+		if (kind == IRK_VAR_DECL || kind == IRK_ASSIGN) {
+			places.push(GuardPlace(statement, 0));
+			places.push(GuardPlace(statement, 1));
+		} else if (kind == IRK_EXPR_STMT || kind == IRK_RETURN || kind == IRK_IF || kind == IRK_WHILE || kind == IRK_DO_WHILE || kind == IRK_SWITCH) {
+			places.push(GuardPlace(statement, 0));
+		} else if (kind == IRK_FOR) {
+			IRNode? init = ((IRControlPayload)statement.payload).init;
+			if (init != null) {
+				for place in ErrorGuardPlacement.shallowPlaces(init) { places.push(place); }
+			}
+			places.push(GuardPlace(statement, 0));
+			places.push(GuardPlace(statement, 1));
+		}
+		return places;
+	}
+
+	/* An expression's children as assignable places, in print order. */
+	class Vector<GuardPlace> childPlaces(IRNode node) {
+		Vector<GuardPlace> places = [];
+		int kind = node.kind;
+		int count = 0;
+		if (kind == IRK_BINOP || kind == IRK_DESIGNATION || kind == IRK_INDEX) { count = 2; }
+		else if (kind == IRK_TERNARY) { count = 3; }
+		else if (kind == IRK_UNARYOP || kind == IRK_FIELD_ACCESS || kind == IRK_CAST || kind == IRK_ADDRESS_OF || kind == IRK_DEREF || kind == IRK_STMT_EXPR) { count = 1; }
+		else if (kind == IRK_COMMA_EXPR || kind == IRK_INITIALIZER_LIST || kind == IRK_COMPOUND_LITERAL) { count = node.args().length; }
+		else if (kind == IRK_CALL) {
+			count = node.args().length;
+			if (((IRCallPayload)node.payload).callee.isEmpty()) { count = count + 1; }
+		}
+		int index = 0;
+		while (index < count) {
+			places.push(GuardPlace(node, index));
+			index = index + 1;
+		}
+		return places;
+	}
+
+	/* What evaluating node evaluates first: its child places, and for a
+	 * statement expression its declarations' initializers before its result.
+	 * A sizeof operand is not evaluated. */
+	class Vector<IRNode> evaluatedChildren(IRNode node) {
+		Vector<IRNode> children = [];
+		if (node.kind == IRK_STMT_EXPR) {
+			for statement in node.stmts() {
+				if (statement.kind == IRK_VAR_DECL && ((IRDeclarationPayload)statement.payload).init != null) {
+					children.push(((IRDeclarationPayload)statement.payload).init);
+				}
+			}
+		}
+		for place in ErrorGuardPlacement.childPlaces(node) {
+			IRNode? value = ErrorGuardPlacement.placeValue(place);
+			if (value != null) { children.push(value); }
+		}
+		return children;
+	}
+
+	class IRNode? placeValue(GuardPlace place) {
+		IRNode owner = place.owner;
+		int index = place.index;
+		int kind = owner.kind;
+		if (kind == IRK_VAR_DECL) { return index == 0 ? ((IRDeclarationPayload)owner.payload).arraySize : ((IRDeclarationPayload)owner.payload).init; }
+		if (kind == IRK_EXPR_STMT || kind == IRK_CAST || kind == IRK_ADDRESS_OF || kind == IRK_DEREF) { return owner.expr; }
+		if (kind == IRK_ASSIGN) { return index == 0 ? ((IRValuePayload)owner.payload).target : ((IRValuePayload)owner.payload).value; }
+		if (kind == IRK_RETURN) { return ((IRValuePayload)owner.payload).value; }
+		if (kind == IRK_IF || kind == IRK_WHILE || kind == IRK_DO_WHILE) { return ((IRControlPayload)owner.payload).condition; }
+		if (kind == IRK_SWITCH) { return ((IRControlPayload)owner.payload).value; }
+		if (kind == IRK_FOR) { return index == 0 ? ((IRControlPayload)owner.payload).condition : ((IRControlPayload)owner.payload).update; }
+		if (kind == IRK_BINOP) { return index == 0 ? owner.left : owner.right; }
+		if (kind == IRK_UNARYOP) { return ((IRUnaryPayload)owner.payload).operand; }
+		if (kind == IRK_FIELD_ACCESS) { return ((IRProjectionPayload)owner.payload).obj; }
+		if (kind == IRK_INDEX) { return index == 0 ? ((IRProjectionPayload)owner.payload).obj : ((IRProjectionPayload)owner.payload).index; }
+		if (kind == IRK_DESIGNATION) { return index == 0 ? ((IRProjectionPayload)owner.payload).index : ((IRProjectionPayload)owner.payload).value; }
+		if (kind == IRK_TERNARY) {
+			if (index == 0) { return ((IRControlPayload)owner.payload).condition; }
+			return index == 1 ? ((IRControlPayload)owner.payload).trueExpr : ((IRControlPayload)owner.payload).falseExpr;
+		}
+		if (kind == IRK_STMT_EXPR) { return ((IRControlPayload)owner.payload).result; }
+		if (kind == IRK_CALL && ((IRCallPayload)owner.payload).callee.isEmpty()) {
+			if (index == 0) { return owner.expr; }
+			return owner.args().get(index - 1);
+		}
+		if (kind == IRK_CALL || kind == IRK_COMMA_EXPR || kind == IRK_INITIALIZER_LIST || kind == IRK_COMPOUND_LITERAL) { return owner.args().get(index); }
+		return null;
+	}
+
+	class void setPlace(GuardPlace place, IRNode value) {
+		IRNode owner = place.owner;
+		int index = place.index;
+		int kind = owner.kind;
+		if (kind == IRK_VAR_DECL) {
+			if (index == 0) { ((IRDeclarationPayload)owner.payload).arraySize = value; }
+			else { ((IRDeclarationPayload)owner.payload).init = value; }
+		} else if (kind == IRK_EXPR_STMT || kind == IRK_CAST || kind == IRK_ADDRESS_OF || kind == IRK_DEREF) {
+			owner.expr = value;
+		} else if (kind == IRK_ASSIGN) {
+			if (index == 0) { ((IRValuePayload)owner.payload).target = value; }
+			else { ((IRValuePayload)owner.payload).value = value; }
+		} else if (kind == IRK_RETURN) {
+			((IRValuePayload)owner.payload).value = value;
+		} else if (kind == IRK_IF || kind == IRK_WHILE || kind == IRK_DO_WHILE) {
+			((IRControlPayload)owner.payload).condition = value;
+		} else if (kind == IRK_SWITCH) {
+			((IRControlPayload)owner.payload).value = value;
+		} else if (kind == IRK_FOR) {
+			if (index == 0) { ((IRControlPayload)owner.payload).condition = value; }
+			else { ((IRControlPayload)owner.payload).update = value; }
+		} else if (kind == IRK_BINOP) {
+			if (index == 0) { owner.left = value; }
+			else { owner.right = value; }
+		} else if (kind == IRK_UNARYOP) {
+			((IRUnaryPayload)owner.payload).operand = value;
+		} else if (kind == IRK_FIELD_ACCESS) {
+			((IRProjectionPayload)owner.payload).obj = value;
+		} else if (kind == IRK_INDEX) {
+			if (index == 0) { ((IRProjectionPayload)owner.payload).obj = value; }
+			else { ((IRProjectionPayload)owner.payload).index = value; }
+		} else if (kind == IRK_DESIGNATION) {
+			if (index == 0) { ((IRProjectionPayload)owner.payload).index = value; }
+			else { ((IRProjectionPayload)owner.payload).value = value; }
+		} else if (kind == IRK_TERNARY) {
+			if (index == 0) { ((IRControlPayload)owner.payload).condition = value; }
+			else if (index == 1) { ((IRControlPayload)owner.payload).trueExpr = value; }
+			else { ((IRControlPayload)owner.payload).falseExpr = value; }
+		} else if (kind == IRK_STMT_EXPR) {
+			((IRControlPayload)owner.payload).result = value;
+		} else if (kind == IRK_CALL && ((IRCallPayload)owner.payload).callee.isEmpty()) {
+			if (index == 0) { owner.expr = value; }
+			else { owner.argsMut().set(index - 1, value); }
+		} else if (kind == IRK_CALL || kind == IRK_COMMA_EXPR || kind == IRK_INITIALIZER_LIST || kind == IRK_COMPOUND_LITERAL) {
+			owner.argsMut().set(index, value);
+		}
+	}
+
+	/* -- slots ----------------------------------------------------------- */
+
+	/* Note declaration if it is one of the innermost scope's slots not yet
+	 * declared. A declaration in a nested statement list is another scope's.
+	 * The declarations a statement hoists come in print order, which can
+	 * differ from the order lowering made the slots; only the slots declared
+	 * before a guard as a whole must be a first part of the scope's list. */
+	private void noteSlot(IRNode declaration) {
+		string name = "";
+		if (declaration.kind == IRK_VAR_DECL) { name = declaration.name; }
+		if (self.nesting > 0 || name == "") { return; }
+		int index = self.declared;
+		bool found = false;
+		while (index < self.slots.length) {
+			if (self.slots.get(index) == name) { found = true; }
+			index = index + 1;
+		}
+		if (!found) { return; }
+		self.pendingSlots.put(name, true);
+		while (self.declared < self.slots.length && self.pendingSlots.has(self.slots.get(self.declared))) {
+			self.pendingSlots.remove(self.slots.get(self.declared));
+			self.declared = self.declared + 1;
+		}
+	}
+
+	/* The pad stage a guard placed now names: the slots declared before it. */
+	private int stage(IRNode node) {
+		if (!self.pendingSlots.isEmpty()) { self.refuse(ErrorGuardPlacement.slotOrderText(), node); }
+		return self.declared;
+	}
+
+	private void noteStatement(IRNode statement) {
+		Vector<IRNode> declarations = [];
+		self.hoisted(statement, false, declarations);
+		for declaration in declarations { self.noteSlot(declaration); }
+		if (statement.kind == IRK_VAR_DECL) { self.noteSlot(statement); }
+	}
+
+	/* The statement-expression declarations statement evaluates, in print
+	 * order; with strip each statement expression is replaced by its result. */
+	private void hoisted(IRNode statement, bool strip, Vector<IRNode> declarations) {
+		for place in ErrorGuardPlacement.shallowPlaces(statement) { self.hoist(place, declarations, strip); }
+	}
+
+	private void hoist(GuardPlace place, Vector<IRNode> declarations, bool strip) {
+		IRNode? node = ErrorGuardPlacement.placeValue(place);
+		if (node == null) { return; }
+		if (node.kind == IRK_STMT_EXPR) {
+			for statement in node.stmts() {
+				if (statement.kind == IRK_VAR_DECL) { declarations.push(statement); }
+			}
+			if (strip) {
+				ErrorGuardPlacement.setPlace(place, ((IRControlPayload)node.payload).result);
+				self.hoist(place, declarations, strip);
+			} else {
+				self.hoist(GuardPlace(node, 0), declarations, strip);
+			}
+			return;
+		}
+		for child in ErrorGuardPlacement.childPlaces(node) { self.hoist(child, declarations, strip); }
+	}
+
+	/* -- statements ------------------------------------------------------ */
+
+	/* Place one statement's own expressions, then the statements nested in
+	 * it that lowering generated without placing them; their guards name the
+	 * stage of the scope placing them. */
+	private void statement(IRNode statement, Vector<IRNode> out) {
+		int first = out.length;
+		self.ownStatement(statement, out);
+		self.nesting = self.nesting + 1;
+		int index = first;
+		while (index < out.length) {
+			for holder in ExceptionLowerer.nestedLists(out.get(index)) { self.nested(holder.stmtsMut()); }
+			index = index + 1;
+		}
+		self.nesting = self.nesting - 1;
+	}
+
+	private void nested(Vector<IRNode> statements) {
+		Vector<IRNode> placed = [];
+		bool pad = false;
+		for statement in statements {
+			if (statement.kind == IRK_LABEL) {
+				if (statement.name.startsWith("__btrc_unwind_")) { pad = true; }
+				else if (statement.name.startsWith("__btrc_scope_end_")) { pad = false; }
+			}
+			if (pad || !self.statementHolds(statement)) {
+				placed.push(statement);
+				continue;
+			}
+			self.statement(statement, placed);
+		}
+		while (statements.length > 0) { statements.pop(); }
+		for item in placed { statements.push(item); }
+	}
+
+	private void ownStatement(IRNode statement, Vector<IRNode> out) {
+		Vector<IRNode> declarations = [];
+		self.hoisted(statement, true, declarations);
+		for declaration in declarations {
+			out.push(declaration);
+			self.noteSlot(declaration);
+		}
+		int kind = statement.kind;
+		if (kind == IRK_VAR_DECL) {
+			IRDeclarationPayload payload = (IRDeclarationPayload)statement.payload;
+			IRNode? arraySize = payload.arraySize;
+			if (arraySize != null) { payload.arraySize = self.value(arraySize, out); }
+			IRNode? init = payload.init;
+			if (init != null && self.scope.unplaced(init)) {
+				self.operands(init, out);
+				out.push(statement);
+				self.noteSlot(statement);
+				out.push(self.scope.guard(init, self.stage(init)));
+				return;
+			}
+			if (init != null) { payload.init = self.value(init, out); }
+			out.push(statement);
+			self.noteSlot(statement);
+			return;
+		}
+		if (kind == IRK_EXPR_STMT) {
+			/* The statement discards its value: it is placed as one comma element. */
+			self.element(statement.expr, out);
+			return;
+		}
+		if (kind == IRK_ASSIGN) {
+			IRValuePayload payload = (IRValuePayload)statement.payload;
+			payload.target = self.value(payload.target, out);
+			IRNode value = payload.value;
+			if (self.scope.unplaced(value) && ErrorGuardPlacement.temporary(payload.target)) {
+				self.operands(value, out);
+				out.push(statement);
+				out.push(self.scope.guard(value, self.stage(value)));
+				return;
+			}
+			payload.value = self.value(value, out);
+			out.push(statement);
+			return;
+		}
+		if (kind == IRK_RETURN) {
+			IRNode? returned = ((IRValuePayload)statement.payload).value;
+			if (returned != null) { ((IRValuePayload)statement.payload).value = self.value(returned, out); }
+			out.push(statement);
+			return;
+		}
+		if (kind == IRK_IF) {
+			((IRControlPayload)statement.payload).condition = self.value(((IRControlPayload)statement.payload).condition, out);
+			out.push(statement);
+			return;
+		}
+		if (kind == IRK_SWITCH) {
+			((IRControlPayload)statement.payload).value = self.value(((IRControlPayload)statement.payload).value, out);
+			out.push(statement);
+			return;
+		}
+		if ((kind == IRK_WHILE || kind == IRK_DO_WHILE) && !self.holds(((IRControlPayload)statement.payload).condition)) {
+			out.push(statement);
+			return;
+		}
+		if (kind == IRK_WHILE) {
+			Vector<IRNode> body = [];
+			ErrorGuardPlacement.exitUnless(self.value(((IRControlPayload)statement.payload).condition, body), body);
+			body.push(((IRControlPayload)statement.payload).body);
+			out.push(IRNode.whileStatement(IRNode.literal("1"), IRNode.block(body)));
+			return;
+		}
+		if (kind == IRK_DO_WHILE) {
+			string first = self.firstFlag(out);
+			Vector<IRNode> check = [];
+			ErrorGuardPlacement.exitUnless(self.value(((IRControlPayload)statement.payload).condition, check), check);
+			Vector<IRNode> body = [];
+			body.push(ErrorGuardPlacement.unlessFirst(first, check));
+			body.push(ErrorGuardPlacement.clearFirst(first));
+			body.push(((IRControlPayload)statement.payload).body);
+			out.push(ErrorGuardPlacement.loop(null, null, null, IRNode.block(body), false));
+			return;
+		}
+		if (kind == IRK_FOR) {
+			self.forLoop(statement, out);
+			return;
+		}
+		out.push(statement);
+	}
+
+	/* The two loop rows of the table: a guarded condition, a guarded update. */
+	private void forLoop(IRNode statement, Vector<IRNode> out) {
+		IRControlPayload payload = (IRControlPayload)statement.payload;
+		IRNode? init = payload.init;
+		Vector<IRNode> hoistedInit = [];
+		bool wrap = false;
+		if (init != null && self.statementHolds(init)) {
+			self.statement(init, hoistedInit);
+			wrap = true;
+		} else if (init != null) {
+			self.noteStatement(init);
+		}
+		IRNode? kept = wrap ? null : init;
+		Vector<IRNode> target = wrap ? hoistedInit : out;
+		IRNode? condition = payload.condition;
+		IRNode? update = payload.update;
+		if (update != null && self.holds(update)) {
+			string first = self.firstFlag(target);
+			Vector<IRNode> updateStatements = [];
+			IRNode residue = self.value(update, updateStatements);
+			if (!ErrorGuardPlacement.inert(residue)) { updateStatements.push(IRNode.expressionStatement(residue)); }
+			Vector<IRNode> body = [];
+			body.push(ErrorGuardPlacement.unlessFirst(first, updateStatements));
+			body.push(ErrorGuardPlacement.clearFirst(first));
+			if (condition != null) { ErrorGuardPlacement.exitUnless(self.value(condition, body), body); }
+			body.push(payload.body);
+			target.push(ErrorGuardPlacement.loop(kept, null, null, IRNode.block(body), payload.realtimeBounded));
+		} else if (condition != null && self.holds(condition)) {
+			Vector<IRNode> body = [];
+			ErrorGuardPlacement.exitUnless(self.value(condition, body), body);
+			body.push(payload.body);
+			target.push(ErrorGuardPlacement.loop(kept, null, update, IRNode.block(body), payload.realtimeBounded));
+		} else if (wrap) {
+			target.push(ErrorGuardPlacement.loop(null, condition, update, payload.body, payload.realtimeBounded));
+		} else {
+			target.push(statement);
+		}
+		if (wrap) { out.push(IRNode.block(hoistedInit)); }
+	}
+
+	/* for (init; condition; update) body; a missing part is left empty. */
+	class IRNode loop(IRNode? init, IRNode? condition, IRNode? update, IRNode body, bool realtimeBounded) {
+		IRNode node = IRNode(IRK_FOR);
+		IRControlPayload payload = (IRControlPayload)node.payload;
+		if (init != null) { payload.init = init; }
+		if (condition != null) { payload.condition = condition; }
+		if (update != null) { payload.update = update; }
+		payload.body = body;
+		payload.realtimeBounded = realtimeBounded;
+		return node;
+	}
+
+	/* bool __btrc_loop_first_N = true;, declared before the loop. */
+	private string firstFlag(Vector<IRNode> out) {
+		string name = self.context.freshTemporary("__btrc_loop_first");
+		IRNode declaration = IRNode.variableDeclaration("bool", name, IRNode.literal("true"));
+		self.context.recordLocal(declaration);
+		out.push(declaration);
+		return name;
+	}
+
+	class IRNode unlessFirst(string first, Vector<IRNode> statements) { return IRNode.ifStatement(IRNode.unary("!", IRNode.variable(first), true), IRNode.block(statements), null); }
+
+	class IRNode clearFirst(string first) { return IRNode.assignment(IRNode.variable(first), IRNode.literal("false")); }
+
+	class void exitUnless(IRNode condition, Vector<IRNode> out) {
+		Vector<IRNode> exit = [];
+		exit.push(IRNode.breakStatement());
+		out.push(IRNode.ifStatement(IRNode.unary("!", condition, true), IRNode.block(exit), null));
+	}
+
+	/* -- expressions ----------------------------------------------------- */
+
+	/* A comma element the table places whole: a guarded call, or t = call. */
+	private bool held(IRNode? expression) {
+		if (expression == null) { return false; }
+		if (self.scope.unplaced(expression)) { return true; }
+		return expression.kind == IRK_BINOP && expression.op == "=" && self.scope.unplaced(expression.right) && ErrorGuardPlacement.temporary(expression.left);
+	}
+
+	/* A compiler temporary: only lowering declares names that start with __. */
+	class bool temporary(IRNode? target) { return target != null && target.kind == IRK_VAR && target.name.startsWith("__"); }
+
+	/* Place one comma element whose value is unused. */
+	private void element(IRNode? expression, Vector<IRNode> out) {
+		if (expression == null) { return; }
+		if (!self.holds(expression)) {
+			if (!ErrorGuardPlacement.inert(expression)) { out.push(IRNode.expressionStatement(expression)); }
+			return;
+		}
+		if (expression.kind == IRK_CAST && ((IRConversionPayload)expression.payload).targetType.trim() == "void") {
+			self.element(expression.expr, out);
+			return;
+		}
+		if (self.scope.unplaced(expression)) {
+			self.operands(expression, out);
+			UnwindSlot? slot = self.scope.retainedSlot(expression);
+			if (slot != null) {
+				self.retainThroughScratch(expression, slot, out);
+				return;
+			}
+			out.push(IRNode.expressionStatement(expression));
+			out.push(self.scope.guard(expression, self.stage(expression)));
+			return;
+		}
+		if (self.held(expression)) {
+			IRNode call = expression.right;
+			self.operands(call, out);
+			out.push(IRNode.expressionStatement(expression));
+			out.push(self.scope.guard(call, self.stage(call)));
+			return;
+		}
+		if (expression.kind == IRK_TERNARY && (self.holds(((IRControlPayload)expression.payload).trueExpr) || self.holds(((IRControlPayload)expression.payload).falseExpr))) {
+			IRNode condition = self.value(((IRControlPayload)expression.payload).condition, out);
+			Vector<IRNode> thenStatements = [];
+			self.element(((IRControlPayload)expression.payload).trueExpr, thenStatements);
+			Vector<IRNode> elseStatements = [];
+			self.element(((IRControlPayload)expression.payload).falseExpr, elseStatements);
+			IRNode? elseBlock = null;
+			if (elseStatements.length > 0) { elseBlock = IRNode.block(elseStatements); }
+			out.push(IRNode.ifStatement(condition, IRNode.block(thenStatements), elseBlock));
+			return;
+		}
+		if (expression.kind == IRK_COMMA_EXPR) {
+			for element in expression.args() { self.element(element, out); }
+			return;
+		}
+		IRNode residue = self.value(expression, out);
+		if (!ErrorGuardPlacement.inert(residue)) { out.push(IRNode.expressionStatement(residue)); }
+	}
+
+	/* Slot rule 2 at a try retain (sections 2.5 and 2.8): the borrowed value
+	 * is out of its slot while the retain can fail, so a pad the failure
+	 * reaches never releases a reference nobody counted. s holds the value:
+	 * scratch = s; s = NULL; try_retain(scratch); <guard>; s = scratch;.
+	 * After a failure the slot stays NULL. */
+	private void retainThroughScratch(IRNode call, UnwindSlot slot, Vector<IRNode> out) {
+		string scratch = self.declare("__btrc_retain_scratch", slot.cType, out);
+		out.push(IRNode.assignment(IRNode.variable(scratch), IRNode.variable(slot.name)));
+		out.push(IRNode.assignment(IRNode.variable(slot.name), IRNode.literal("NULL")));
+		call.argsMut().set(0, IRNode.variable(scratch));
+		out.push(IRNode.expressionStatement(call));
+		out.push(self.scope.guard(call, self.stage(call)));
+		out.push(IRNode.assignment(IRNode.variable(slot.name), IRNode.variable(scratch)));
+	}
+
+	/* Place expression whose value is used; return what is left of it. */
+	private IRNode value(IRNode expression, Vector<IRNode> out) {
+		if (!self.holds(expression)) { return expression; }
+		if (expression.kind == IRK_COMMA_EXPR) {
+			Vector<IRNode> elements = expression.args();
+			int index = 0;
+			while (index + 1 < elements.length) {
+				self.element(elements.get(index), out);
+				index = index + 1;
+			}
+			return self.value(elements.get(elements.length - 1), out);
+		}
+		if (self.scope.unplaced(expression)) {
+			string cType = self.scope.valueType(expression);
+			if (cType == "") { self.refuse(ErrorGuardPlacement.untypedText(), expression); }
+			self.operands(expression, out);
+			string result = self.declare("__btrc_call_result", cType, out);
+			out.push(IRNode.expressionStatement(IRNode.binary(IRNode.variable(result), "=", expression)));
+			out.push(self.scope.guard(expression, self.stage(expression)));
+			return IRNode.variable(result);
+		}
+		if (self.held(expression)) {
+			self.element(expression, out);
+			return expression.left;
+		}
+		if (expression.kind == IRK_BINOP && (expression.op == "&&" || expression.op == "||") && self.holds(expression.right)) {
+			return self.logical(expression, out);
+		}
+		if (expression.kind == IRK_TERNARY && (self.holds(((IRControlPayload)expression.payload).trueExpr) || self.holds(((IRControlPayload)expression.payload).falseExpr))) {
+			return self.conditional(expression, out);
+		}
+		self.operands(expression, out);
+		return expression;
+	}
+
+	/* Place node's children left to right; an earlier child left with a side
+	 * effect cannot run after a later child's statements (G3). */
+	private void operands(IRNode node, Vector<IRNode> out) {
+		Vector<IRNode> earlier = [];
+		for place in ErrorGuardPlacement.childPlaces(node) {
+			IRNode? child = ErrorGuardPlacement.placeValue(place);
+			if (child == null) { continue; }
+			int before = out.length;
+			IRNode residue = self.value(child, out);
+			if (out.length != before) {
+				for previous in earlier {
+					if (ErrorGuardPlacement.effect(previous)) { self.refuse(ErrorGuardPlacement.reorderText(), node); }
+				}
+			}
+			ErrorGuardPlacement.setPlace(place, residue);
+			earlier.push(residue);
+		}
+	}
+
+	/* a && b with a guarded call in b: v = !!(a); if (v) { b; v = !!(b'); } (G2). */
+	private IRNode logical(IRNode expression, Vector<IRNode> out) {
+		string value = self.declare("__btrc_cond_value", "bool", out);
+		IRNode left = self.value(expression.left, out);
+		out.push(IRNode.assignment(IRNode.variable(value), ErrorGuardPlacement.truth(left)));
+		Vector<IRNode> right = [];
+		IRNode residue = self.value(expression.right, right);
+		right.push(IRNode.assignment(IRNode.variable(value), ErrorGuardPlacement.truth(residue)));
+		IRNode condition = expression.op == "&&" ? IRNode.variable(value) : IRNode.unary("!", IRNode.variable(value), true);
+		out.push(IRNode.ifStatement(condition, IRNode.block(right), null));
+		return IRNode.variable(value);
+	}
+
+	/* c ? x : y with a guarded call in an arm, held in the type its lowerer recorded (G2). */
+	private IRNode conditional(IRNode expression, Vector<IRNode> out) {
+		string cType = self.scope.valueType(expression);
+		if (cType == "") { self.refuse(ErrorGuardPlacement.conditionalText(), expression); }
+		string value = self.declare("__btrc_cond_value", cType, out);
+		IRControlPayload payload = (IRControlPayload)expression.payload;
+		IRNode condition = self.value(payload.condition, out);
+		Vector<IRNode> thenStatements = [];
+		IRNode thenResidue = self.value(payload.trueExpr, thenStatements);
+		thenStatements.push(IRNode.assignment(IRNode.variable(value), thenResidue));
+		Vector<IRNode> elseStatements = [];
+		IRNode elseResidue = self.value(payload.falseExpr, elseStatements);
+		elseStatements.push(IRNode.assignment(IRNode.variable(value), elseResidue));
+		out.push(IRNode.ifStatement(condition, IRNode.block(thenStatements), IRNode.block(elseStatements)));
+		return IRNode.variable(value);
+	}
+
+	class IRNode truth(IRNode value) { return IRNode.unary("!", IRNode.unary("!", value, true), true); }
+
+	private string declare(string prefix, string cType, Vector<IRNode> out) {
+		string name = self.context.freshTemporary(prefix);
+		IRNode declaration = IRNode.variableDeclaration(cType, name, null);
+		self.context.recordLocal(declaration);
+		out.push(declaration);
+		return name;
+	}
+
+	/* A residue with nothing left to evaluate: a literal, or a cast of one. */
+	class bool inert(IRNode? expression) {
+		IRNode? current = expression;
+		while (current != null && current.kind == IRK_CAST) { current = current.expr; }
+		return current == null || current.kind == IRK_LITERAL;
+	}
+
+	/* Whether evaluating expression changes anything: a call, an assignment, ++ or --. */
+	class bool effect(IRNode? expression) {
+		if (expression == null) { return false; }
+		int kind = expression.kind;
+		if (kind == IRK_CALL || kind == IRK_OBJECTIVE_C_MESSAGE || kind == IRK_CXX_NEW) { return true; }
+		if (kind == IRK_BINOP) {
+			string op = expression.op;
+			if (op == "=" || op == "+=" || op == "-=" || op == "*=" || op == "/=" || op == "%=" || op == "&=" || op == "|=" || op == "^=" || op == "<<=" || op == ">>=") { return true; }
+		}
+		if (kind == IRK_UNARYOP && (expression.op == "++" || expression.op == "--")) { return true; }
+		for child in ErrorGuardPlacement.evaluatedChildren(expression) {
+			if (ErrorGuardPlacement.effect(child)) { return true; }
+		}
+		return false;
+	}
+}
+
 class ExceptionLowerer {
 	private Analyzed analyzed;
 	private ManagedValueSemantics managedValues;
@@ -88,6 +831,7 @@ class ExceptionLowerer {
 	 * is inside of; StatementLowerer reads the innermost for return, break
 	 * and continue. */
 	public Vector<TryJumpFrame> tryJumpStack;
+	private ErrorGuardPlacement placement;
 
 	public ExceptionLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, LoweringContext context, ManagedLifetimeLowerer managedLifetime, CTypeLowerer cTypes, ExpressionLowerer expressions, ControlFlowLowerer controlFlow) {
 		self.analyzed = analyzed;
@@ -98,11 +842,13 @@ class ExceptionLowerer {
 		self.expressions = expressions;
 		self.controlFlow = controlFlow;
 		self.tryJumpStack = [];
+		self.placement = ErrorGuardPlacement(context, managedLifetime);
 	}
 
-	class string tryUnsupported() { return "BTRC_ERROR_RETURN does not support try yet"; }
-
-	class string unwindArrayUnsupported() { return "BTRC_ERROR_RETURN does not support a runtime-sized array in a scope that unwinds yet"; }
+	/* Guard the calls of statements from start on, just lowered in the
+	 * innermost scope when firstSlot of its slots were declared (-1: all of
+	 * them; section 2.6). */
+	public void place(Vector<IRNode> statements, int start, int firstSlot) { self.placement.place(statements, start, firstSlot); }
 
 	/* __btrc_error_raise(message) and the jump to the pad stage covering this point. */
 	public void raiseError(IRNode message, Vector<IRNode> out) {
@@ -149,6 +895,8 @@ class ExceptionLowerer {
 	 * returns is preceded by a check of the flag no guard observed. */
 	public void finishErrorFrames(IRModule module, ITryBodyLowering statements) {
 		if (!self.managedLifetime.errorReturn) { return; }
+		self.emitForeignEntries(module);
+		self.finishGuards(module);
 		Map<string, UnwindFrame> byExit = {};
 		Map<string, UnwindFrame> byState = {};
 		for frame in self.managedLifetime.closedFrames {
@@ -183,6 +931,227 @@ class ExceptionLowerer {
 				definition.errorState = state;
 			}
 		}
+	}
+
+	/* Build the foreign-entry thunk of each function a source function value
+	 * names (section 3.2), now that every target's signature is lowered. A
+	 * thunk entered with the flag set returns zero without running its
+	 * target (A). One that leaves with the flag set and no btrc frame waiting
+	 * on a foreign call reports the error (B); with a frame waiting it
+	 * returns zero and leaves the flag to that frame's guard. A realtime
+	 * target cannot throw (I12), so its references keep its own name. */
+	private void emitForeignEntries(IRModule module) {
+		Map<string, IRFunction> definitions = {};
+		for definition in module.functions { definitions.put(definition.name, definition); }
+		Map<string, string> renamed = {};
+		for target in self.managedLifetime.foreignEntryTargets {
+			string thunk = ManagedLifetimeLowerer.entryName(target);
+			if (!definitions.has(target) || definitions.get(target).isRealtime) {
+				renamed.put(thunk, target);
+				continue;
+			}
+			IRFunction definition = definitions.get(target);
+			IRFunctionDecl declaration = IRFunctionDecl(thunk, definition.returnType, true);
+			for parameter in definition.params { declaration.params.push(IRParam(parameter.cType, parameter.name)); }
+			module.functionDecls.push(declaration);
+			module.functions.push(self.foreignEntryThunk(thunk, definition));
+		}
+		if (renamed.length == 0) { return; }
+		for definition in module.functions {
+			IRNode? body = definition.body;
+			if (body != null) { ExceptionLowerer.renameReferences(body, renamed); }
+		}
+		for global in module.globalDecls {
+			IRNode? init = global.init;
+			if (init != null) { ExceptionLowerer.renameReferences(init, renamed); }
+		}
+		for objectiveCClass in module.objectiveCClasses {
+			for method in objectiveCClass.methods { ExceptionLowerer.renameReferences(method.body, renamed); }
+		}
+	}
+
+	class void renameReferences(IRNode node, Map<string, string> renamed) {
+		if (node.kind == IRK_FUNCTION_REF && renamed.has(node.name)) { node.name = renamed.get(node.name); }
+		for child in node.children() { ExceptionLowerer.renameReferences(child, renamed); }
+	}
+
+	/* __btrc_entry_F: F's signature, role foreign_entry (section 3.2). */
+	private IRFunction foreignEntryThunk(string thunk, IRFunction target) {
+		self.context.referenceHelper("__btrc_tls_state");
+		string state = self.context.freshTemporary("__btrc_error_state");
+		string exitLabel = self.context.freshTemporary("__btrc_error_exit");
+		Vector<IRNode> arguments = [];
+		for parameter in target.params { arguments.push(IRNode.variable(parameter.name)); }
+		IRNode call = IRNode.call(target.name, arguments);
+		((IRCallPayload)call.payload).unwind = ManagedLifetimeLowerer.guardedMark();
+		IRNode guard = IRNode.ifStatement(IRNode.fieldAccess(IRNode.variable(state), "error_pending", true), IRNode.block([IRNode.gotoStatement(exitLabel)]), null);
+		Vector<IRNode> body = [];
+		body.push(IRNode.variableDeclaration("__btrc_tls_record*", state, IRNode.addressOf(IRNode.variable("__btrc_tls"))));
+		body.push(IRNode.ifStatement(IRNode.fieldAccess(IRNode.variable(state), "error_pending", true), IRNode.block([IRNode.returnStatement(ExceptionLowerer.frameZero(target.returnType))]), null));
+		if (target.returnType.trim() == "void") {
+			body.push(IRNode.expressionStatement(call));
+			body.push(guard);
+			body.push(IRNode.returnStatement(null));
+		} else {
+			string result = self.context.freshTemporary("__btrc_call_result");
+			body.push(IRNode.variableDeclaration(target.returnType, result, call));
+			body.push(guard);
+			body.push(IRNode.returnStatement(IRNode.variable(result)));
+		}
+		body.push(IRNode.labelStatement(exitLabel));
+		body.push(IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(IRNode.variable(state), "foreign_wait", true), "==", IRNode.literal("0")), IRNode.block([self.unhandled()]), null));
+		body.push(IRNode.returnStatement(ExceptionLowerer.frameZero(target.returnType)));
+		IRFunction definition = IRFunction();
+		definition.name = thunk;
+		definition.returnType = target.returnType;
+		definition.isStatic = true;
+		for parameter in target.params { definition.params.push(IRParam(parameter.cType, parameter.name)); }
+		definition.body = IRNode.block(body);
+		definition.role = "foreign_entry";
+		definition.errorExit = exitLabel;
+		definition.errorState = state;
+		return definition;
+	}
+
+	/* Name each placed call's unwind after its guard's label and bracket the
+	 * calls that may enter foreign code (sections 2.3 and 3.2). The guards'
+	 * labels are named when their scopes close, so this runs once every
+	 * function is lowered. It also refuses what placement refused and a
+	 * guarded call that no placement reached, naming the function. */
+	private void finishGuards(IRModule module) {
+		IRNode? refusedNode = self.placement.refusedNode;
+		if (self.placement.refusedTemplate != "" && refusedNode != null) {
+			string callee = "<indirect>";
+			if (refusedNode.kind == IRK_CALL && !((IRCallPayload)refusedNode.payload).callee.isEmpty()) { callee = ((IRCallPayload)refusedNode.payload).callee; }
+			string text = self.placement.refusedTemplate.replace("{function}", self.functionHolding(module, refusedNode)).replace("{callee}", callee);
+			fprintf(stderr, "error: %s\n", text);
+			exit(1);
+		}
+		Map<string, bool> defined = {};
+		for definition in module.functions {
+			if (definition.body != null) { defined.put(definition.name, true); }
+		}
+		for unitName in module.nativeUnits.keys() {
+			for definition in module.nativeUnits.get(unitName).functions {
+				if (definition.body != null) { defined.put(definition.name, true); }
+			}
+		}
+		for definition in module.functions {
+			if (definition.body == null) { continue; }
+			self.pairGuards(definition, definition.body.stmtsMut(), defined);
+			if (definition.isRealtime) { continue; }
+			IRNode? unguarded = self.unguardedCall(definition.body.stmts(), definition.role == "visit");
+			if (unguarded != null) {
+				string callee = ((IRCallPayload)unguarded.payload).callee;
+				if (callee.isEmpty()) { callee = "<indirect>"; }
+				fprintf(stderr, "error: internal compiler error: guarded call '%s' in '%s' has no guard\n", callee, definition.name);
+				exit(1);
+			}
+		}
+	}
+
+	private string functionHolding(IRModule module, IRNode node) {
+		for definition in module.functions {
+			if (definition.body != null && ExceptionLowerer.reaches(definition.body, node)) { return definition.name; }
+		}
+		return "<unknown>";
+	}
+
+	class bool reaches(IRNode root, IRNode node) {
+		if (root == node) { return true; }
+		for child in root.children() {
+			if (ExceptionLowerer.reaches(child, node)) { return true; }
+		}
+		return false;
+	}
+
+	/* The label of a guard Stage 4 placed, or "". */
+	class string guardTarget(IRNode statement) {
+		if (statement.kind != IRK_IF) { return ""; }
+		IRControlPayload payload = (IRControlPayload)statement.payload;
+		if (payload.elseBlock != null || payload.thenBlock == null) { return ""; }
+		Vector<IRNode> then = payload.thenBlock.stmts();
+		IRNode condition = payload.condition;
+		if (then.length != 1 || then.get(0).kind != IRK_GOTO || condition.kind != IRK_FIELD_ACCESS) { return ""; }
+		IRProjectionPayload access = (IRProjectionPayload)condition.payload;
+		if (access.field != "error_pending" || !access.arrow || access.obj.kind != IRK_VAR) { return ""; }
+		return then.get(0).name;
+	}
+
+	private void pairGuards(IRFunction definition, Vector<IRNode> statements, Map<string, bool> defined) {
+		int index = 0;
+		while (index < statements.length) {
+			IRNode statement = statements.get(index);
+			string label = ExceptionLowerer.guardTarget(statement);
+			if (label == "") {
+				for holder in ExceptionLowerer.nestedLists(statement) { self.pairGuards(definition, holder.stmtsMut(), defined); }
+				index = index + 1;
+				continue;
+			}
+			Vector<IRNode> calls = [];
+			if (index > 0) { ExceptionLowerer.collectGuarded(statements.get(index - 1), calls); }
+			if (calls.length != 1) {
+				fprintf(stderr, "error: internal compiler error: unpaired error guard '%s' in '%s'\n", label, definition.name);
+				exit(1);
+			}
+			IRNode call = calls.get(0);
+			((IRCallPayload)call.payload).unwind = label;
+			if (self.entersForeignCode(call, defined)) {
+				string state = ((IRProjectionPayload)((IRControlPayload)statement.payload).condition.payload).obj.name;
+				statements.insert(index, IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable(state), "foreign_wait", true), true)));
+				statements.insert(index - 1, IRNode.expressionStatement(IRNode.unary("++", IRNode.fieldAccess(IRNode.variable(state), "foreign_wait", true), true)));
+				index = index + 2;
+			}
+			index = index + 1;
+		}
+	}
+
+	class void collectGuarded(IRNode node, Vector<IRNode> calls) {
+		if (node.kind == IRK_CALL && ((IRCallPayload)node.payload).unwind == ManagedLifetimeLowerer.guardedMark()) { calls.push(node); }
+		for child in node.children() { ExceptionLowerer.collectGuarded(child, calls); }
+	}
+
+	/* An indirect call, a callback-capable hosted function, or a callee with
+	 * no definition in the program (sections 2.6 and 4.3). */
+	private bool entersForeignCode(IRNode call, Map<string, bool> defined) {
+		string callee = ((IRCallPayload)call.payload).callee;
+		if (callee.isEmpty()) { return true; }
+		if (self.managedLifetime.hostedFunction(callee)) { return true; }
+		return !defined.has(callee) && !self.managedLifetime.runtimeHelper(callee);
+	}
+
+	/* A call Stage 4 guards with no guard, outside the pads. In a visit
+	 * function the traversal callback is clean (D12). */
+	private IRNode? unguardedCall(Vector<IRNode> statements, bool visit) {
+		bool pad = false;
+		for statement in statements {
+			if (statement.kind == IRK_LABEL) {
+				if (statement.name.startsWith("__btrc_unwind_")) { pad = true; }
+				else if (statement.name.startsWith("__btrc_scope_end_")) { pad = false; }
+				continue;
+			}
+			if (pad) { continue; }
+			for holder in ExceptionLowerer.nestedLists(statement) {
+				IRNode? found = self.unguardedCall(holder.stmts(), visit);
+				if (found != null) { return found; }
+			}
+			for expression in ErrorGuardPlacement.shallow(statement) {
+				IRNode? found = self.unguardedIn(expression, visit);
+				if (found != null) { return found; }
+			}
+		}
+		return null;
+	}
+
+	private IRNode? unguardedIn(IRNode node, bool visit) {
+		if (node.kind == IRK_CALL && !(visit && ((IRCallPayload)node.payload).callee.isEmpty())) {
+			if (((IRCallPayload)node.payload).unwind.isEmpty() && self.managedLifetime.guardsCall(node)) { return node; }
+		}
+		for child in ErrorGuardPlacement.evaluatedChildren(node) {
+			IRNode? found = self.unguardedIn(child, visit);
+			if (found != null) { return found; }
+		}
+		return null;
 	}
 
 	/* The closed frame whose exit label a goto of body names, or whose state
@@ -287,7 +1256,8 @@ class ExceptionLowerer {
 	public void emitReturnTryPop(Vector<IRNode> out) { self.emitTryPopDepth(self.context.tryDepth, out); }
 
 	public void emitTryPopDepth(int depth, Vector<IRNode> out) {
-		if (depth <= 0) { return; }
+		/* Under error returns a try statement has no frame and no registrations. */
+		if (depth <= 0 || self.managedLifetime.errorReturn) { return; }
 		/* Only discard cleanups if any were registered (mirrors the gate the
          * try's normal-exit tail uses); a try with no managed locals registers
          * none. */
@@ -320,7 +1290,8 @@ class ExceptionLowerer {
      * runtime; only applied to managed class-pointer returns inside a try/catch.
      * Mirrors arc._maybe_launder_return. */
 	public IRNode maybeLaunderReturn(IRNode value) {
-		if (self.context.tryCatchDepth <= 0) { return value; }
+		/* Under error returns there is no setjmp to fold across. */
+		if (self.context.tryCatchDepth <= 0 || self.managedLifetime.errorReturn) { return value; }
 		if (self.context.currentReturnType == null) { return value; }
 		if (!self.managedValues.isManaged(self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
 			return value;
@@ -430,10 +1401,6 @@ class ExceptionLowerer {
 	/* Lower try/catch to setjmp/longjmp boilerplate (mirrors
      * control_flow._lower_try_catch, common catch-present subset). */
 	public void lowerTryCatch(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow, ITryBodyLowering statements) {
-		if (self.managedLifetime.errorReturn) {
-			fprintf(stderr, "error: %s\n", ExceptionLowerer.tryUnsupported());
-			exit(1);
-		}
 		/* Mark that everything lowered for this construct (try body, catch,
          * finally) lives inside a try/catch, so class-pointer returns get
          * laundered against the gcc -O2 setjmp cross-branch miscompile (see
@@ -445,17 +1412,22 @@ class ExceptionLowerer {
 	}
 
 	private void lowerTryCatchInner(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow, ITryBodyLowering statements) {
-		self.context.referenceHelper("__btrc_trycatch_globals");
-		self.context.referenceHelper("__btrc_push_try");
-		self.context.referenceHelper("__btrc_throw");
-		/* Its setjmp call makes helper materialization include <setjmp.h>. */
+		bool errorReturn = self.managedLifetime.errorReturn;
+		if (!errorReturn) {
+			self.context.referenceHelper("__btrc_trycatch_globals");
+			self.context.referenceHelper("__btrc_push_try");
+			self.context.referenceHelper("__btrc_throw");
+			/* Its setjmp call makes helper materialization include <setjmp.h>. */
+		}
 
 		bool finallyOnly = node.catchBlock == null && node.finallyBlock != null;
 		bool tryTerminates = finallyOnly && ControlFlowValidator.blockTerminates(node.tryBlock, self.controlFlow.targetedNames());
 		string pendingName = "";
 		string errorName = "";
 		if (finallyOnly) {
-			if (!tryTerminates) {
+			/* Under error returns the rethrow after a finally always reads the
+			 * pending flag, the shape Stage 5 recognizes (section 4.5). */
+			if (errorReturn || !tryTerminates) {
 				pendingName = self.context.freshTemporary("__btrc_finally_pending");
 			}
 			errorName = self.context.freshTemporary("__btrc_finally_error");
@@ -508,16 +1480,33 @@ class ExceptionLowerer {
 				self.context.recordLocal(decl);
 				txStmts.push(decl);
 				returnDecl = decl;
+				if (errorReturn && returnSlotManaged && resolvedBodyReturn != null) {
+					/* D13: the return slot holds its own reference, as a slot of
+					 * the scope that holds the try statement (section 2.7). */
+					self.managedLifetime.cleanupSlotExpressions(decl, self.managedValues.runtimeType(resolvedBodyReturn));
+				} else if (errorReturn && returnSlotIsThread) {
+					self.managedLifetime.declareDirectSlot(decl, "__btrc_thread_free");
+				}
 			}
 			jumpFrame = TryJumpFrame(interceptReturn, interceptBreak, interceptContinue, hasReturnSlot, actionName, returnName, returnDecl, tryExitLabel, catchExitLabel, self.managedLifetime.managedScopeDepth(), self.managedLifetime.cleanupDepth(), self.managedLifetime.controlDepth(), callableFlow.scopeDepth());
 		}
 
 		CallableFlowSnapshot incoming = callableFlow.snapshot();
 
-		Vector<IRNode> pushTryArgs = [];
-		txStmts.push(IRNode.expressionStatement(IRNode.call("__btrc_push_try", pushTryArgs)));
+		/* Under error returns: the handler's entry label and the label after
+		 * it (section 2.7). */
+		string handlerLabel = "";
+		string resumeLabel = "";
+		if (errorReturn) {
+			handlerLabel = self.context.freshTemporary(finallyOnly ? "__btrc_finally_entry" : "__btrc_catch");
+			resumeLabel = self.context.freshTemporary(finallyOnly ? "__btrc_finally_body" : "__btrc_try_end");
+		} else {
+			Vector<IRNode> pushTryArgs = [];
+			txStmts.push(IRNode.expressionStatement(IRNode.call("__btrc_push_try", pushTryArgs)));
+		}
 
-		/* try block. */
+		/* try block. Under error returns its outermost scope continues at the
+		 * statement's handler. */
 		self.context.tryDepth = self.context.tryDepth + 1;
 		self.managedLifetime.pushControl("try");
 		if (jumpFrame != null) {
@@ -526,7 +1515,10 @@ class ExceptionLowerer {
 			self.tryJumpStack.push(active);
 		}
 		CallableExceptionalCapture exceptionalCapture = callableFlow.beginExceptionalCapture(varTypes, self.analyzed.typedefTable);
+		if (errorReturn) { self.managedLifetime.pushHandler(); }
 		IRNode tryBody = statements.lowerBlock(node.tryBlock, varTypes, callableFlow);
+		Vector<IRNode> handlerJumps = [];
+		if (errorReturn) { handlerJumps = self.managedLifetime.popHandler(); }
 		CallableFlowSnapshot tryFlow = callableFlow.snapshot();
 		bool tryContinues = IRStatementSequence(tryBody.stmts()).mayFallThrough();
 		callableFlow.finishExceptionalCapture(exceptionalCapture);
@@ -536,13 +1528,13 @@ class ExceptionLowerer {
 		self.context.tryDepth = self.context.tryDepth - 1;
 
 		Vector<IRNode> tryTail = [];
-		if (self.context.referencesHelper("__btrc_register_cleanup") || self.context.referencesHelper("__btrc_register_direct_cleanup")) {
+		if (!errorReturn && (self.context.referencesHelper("__btrc_register_cleanup") || self.context.referencesHelper("__btrc_register_direct_cleanup"))) {
 			self.context.referenceHelper("__btrc_discard_cleanups");
 			Vector<IRNode> dargs = [];
 			dargs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
 			tryTail.push(IRNode.expressionStatement(IRNode.call("__btrc_discard_cleanups", dargs)));
 		}
-		tryTail.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		if (!errorReturn) { tryTail.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false))); }
 		if (jumpFrame != null && jumpFrame.tryExitUsed) {
 			TryJumpFrame active = jumpFrame;
 			Vector<IRNode> wrappedTry = [tryBody, IRNode.labelStatement(active.tryExitLabel)];
@@ -562,8 +1554,11 @@ class ExceptionLowerer {
 		callableFlow.join(exceptionalFlows);
 		CallableFlowSnapshot exceptionalEntry = callableFlow.snapshot();
 
-		/* Pending-exception flag + message buffer, declared before the if. */
-		if (finallyOnly) {
+		/* Pending-exception flag + message buffer, declared before the if.
+		 * Under error returns a finally-only statement's error entry exists
+		 * only when an error reaches it. */
+		bool parked = finallyOnly && (!errorReturn || handlerJumps.length > 0);
+		if (parked) {
 			if (pendingName != "") {
 				txStmts.push(IRNode.variableDeclaration("bool", pendingName, IRNode.literal("false")));
 			}
@@ -577,14 +1572,17 @@ class ExceptionLowerer {
 		bool catchContinues = true;
 		if (finallyOnly) {
 			Vector<IRNode> cstmts = [];
-			if (pendingName != "") {
-				cstmts.push(IRNode.assignment(IRNode.variable(pendingName), IRNode.literal("true")));
+			if (parked) {
+				if (pendingName != "") {
+					cstmts.push(IRNode.assignment(IRNode.variable(pendingName), IRNode.literal("true")));
+				}
+				Vector<IRNode> copyArgs = [];
+				copyArgs.push(IRNode.cast("char*", IRNode.variable(errorName)));
+				copyArgs.push(IRNode.sizeofExpression(IRNode.variable(errorName)));
+				copyArgs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false));
+				cstmts.push(IRNode.expressionStatement(IRNode.call("__btrc_copy_error_message", copyArgs)));
+				if (errorReturn) { cstmts.push(self.caught()); }
 			}
-			Vector<IRNode> copyArgs = [];
-			copyArgs.push(IRNode.cast("char*", IRNode.variable(errorName)));
-			copyArgs.push(IRNode.sizeofExpression(IRNode.variable(errorName)));
-			copyArgs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false));
-			cstmts.push(IRNode.expressionStatement(IRNode.call("__btrc_copy_error_message", copyArgs)));
 			catchBody = IRNode.block(cstmts);
 		} else if (node.catchBlock != null) {
 			Vector<IRNode> catchBindings = [];
@@ -616,7 +1614,11 @@ class ExceptionLowerer {
 				active.inTryBranch = false;
 				self.tryJumpStack.push(active);
 			}
-			catchBody = statements.lowerBlockWithBindings(node.catchBlock, catchVarTypes, catchBindings, catchSourceNames, catchTypes, catchOwned, callableFlow, null, null);
+			/* Under error returns the catch body enters the handler after its
+			 * binding copied the message. */
+			Vector<IRNode>? catchPrologue = null;
+			if (errorReturn) { catchPrologue = [self.caught()]; }
+			catchBody = statements.lowerBlockWithBindings(node.catchBlock, catchVarTypes, catchBindings, catchSourceNames, catchTypes, catchOwned, callableFlow, null, catchPrologue);
 			catchFlow = callableFlow.snapshot();
 			if (jumpFrame != null) { self.tryJumpStack.pop(); }
 			catchContinues = IRStatementSequence(catchBody.stmts()).mayFallThrough();
@@ -629,11 +1631,15 @@ class ExceptionLowerer {
 			self.context.restoreSourceBindings(catchSourceBindings);
 		}
 
-		IRNode frame = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_stack", false), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
-		Vector<IRNode> setjmpArgs = [];
-		setjmpArgs.push(IRNode.fieldAccess(frame, "env", true));
-		IRNode tcIf = self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.call("setjmp", setjmpArgs), "==", IRNode.literal("0")), tryBody, catchBody));
-		txStmts.push(tcIf);
+		if (errorReturn) {
+			ExceptionLowerer.handledLayout(tryBody, catchBody, finallyOnly, handlerJumps, handlerLabel, resumeLabel, txStmts);
+		} else {
+			IRNode frame = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_stack", false), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
+			Vector<IRNode> setjmpArgs = [];
+			setjmpArgs.push(IRNode.fieldAccess(frame, "env", true));
+			IRNode tcIf = self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.call("setjmp", setjmpArgs), "==", IRNode.literal("0")), tryBody, catchBody));
+			txStmts.push(tcIf);
+		}
 
 		Vector<CallableFlowSnapshot> continuationFlows = [];
 		if (tryContinues) { continuationFlows.push(tryFlow); }
@@ -670,14 +1676,17 @@ class ExceptionLowerer {
 			Vector<IRNode> regStmts = [];
 			if (guardReturn && jumpFrame != null) {
 				TryJumpFrame active = jumpFrame;
-				retCleanupMarker = self.managedLifetime.pushCleanupScope();
+				/* Under error returns the slot is already a slot of the scope
+				 * holding the try statement (D13); here it is only an owner a
+				 * return, break or continue in the finally body releases. */
+				if (!errorReturn) { retCleanupMarker = self.managedLifetime.pushCleanupScope(); }
 				self.managedLifetime.pushManagedScope();
 				if (returnSlotManaged && self.context.currentReturnType != null) {
 					Node? resolvedRet = self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 					if (resolvedRet != null) {
 						string runtimeType = self.managedValues.runtimeType(resolvedRet);
 						self.managedLifetime.registerManaged(active.returnName, active.returnName, runtimeType, resolvedRet, self.context.currentReturnCType);
-						if (self.context.exceptionsAreEnabled() && active.returnDecl != null) {
+						if (!errorReturn && self.context.exceptionsAreEnabled() && active.returnDecl != null) {
 							Vector<IRNode> scratch = [active.returnDecl];
 							self.managedLifetime.maybeRegisterCleanup(active.returnName, runtimeType, scratch);
 							int ri = 1;
@@ -686,7 +1695,7 @@ class ExceptionLowerer {
 					}
 				} else {
 					self.managedLifetime.registerThread(active.returnName, active.returnName);
-					if (self.context.exceptionsAreEnabled() && active.returnDecl != null) {
+					if (!errorReturn && self.context.exceptionsAreEnabled() && active.returnDecl != null) {
 						self.context.referenceHelper("__btrc_thread_free");
 						Vector<IRNode> scratch = [active.returnDecl];
 						self.managedLifetime.maybeRegisterDirectCleanup(active.returnName, "__btrc_thread_free", scratch);
@@ -701,7 +1710,9 @@ class ExceptionLowerer {
 			mutatedBindings = callableFlow.finishMutationCapture(finallyMutations);
 			finBody = fin;
 			finallyFallsThrough = IRStatementSequence(fin.stmts()).mayFallThrough();
-			if (guardReturn) {
+			if (guardReturn && errorReturn) {
+				self.managedLifetime.popManagedScope();
+			} else if (guardReturn) {
 				self.managedLifetime.popManagedScope();
 				bool markerActive = self.managedLifetime.cleanupScopeIsActive(retCleanupMarker);
 				bool markerReferenced = finallyFallsThrough || IRStatementSequence(fin.stmts()).referencesVariable(retCleanupMarker);
@@ -757,6 +1768,11 @@ class ExceptionLowerer {
 		}
 
 		bool anyEscape = jumpFrame != null && (jumpFrame.returnFlows.length > 0 || jumpFrame.breakFlows.length > 0 || jumpFrame.continueFlows.length > 0);
+		if (errorReturn) {
+			self.materializeHandled(node, jumpFrame, finBody, finallyFallsThrough, anyEscape, returnSlotManaged || returnSlotIsThread, finallyOnly && handlerJumps.length > 0, pendingName, errorName, dispatchStmts, continuationFlows, finallyExit, mutatedBindings, incoming, txStmts, callableFlow);
+			for ts in txStmts { out.push(ts); }
+			return;
+		}
 		if (node.finallyBlock != null && finBody != null) {
 			if (jumpFrame != null && (!finallyFallsThrough || !anyEscape)) {
 				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
@@ -825,5 +1841,99 @@ class ExceptionLowerer {
 			txStmts.push(IRNode.expressionStatement(abortCall));
 		}
 		for ts in txStmts { out.push(ts); }
+	}
+
+	/* __btrc_error_caught(): a handler's entry, after it copied the message
+	 * (section 2.7). */
+	private IRNode caught() {
+		self.context.referenceHelper("__btrc_error_caught");
+		self.context.referenceHelper("__btrc_tls_state");
+		Vector<IRNode> none = [];
+		return IRNode.expressionStatement(IRNode.call("__btrc_error_caught", none));
+	}
+
+	/* The body and its handler under error returns (section 2.7):
+	 * B; goto R; H: <handler>; R: where H is the catch block or a
+	 * finally-only statement's error entry. The jumps that leave the body's
+	 * outermost scope name H. A body that cannot fall through needs no
+	 * goto R and no R; a handler no error reaches is not emitted. */
+	class void handledLayout(IRNode tryBody, IRNode catchBody, bool finallyOnly, Vector<IRNode> handlerJumps, string handlerLabel, string resumeLabel, Vector<IRNode> out) {
+		out.push(tryBody);
+		if (handlerJumps.length == 0) { return; }
+		for jump in handlerJumps { jump.name = handlerLabel; }
+		Vector<IRNode> body = [tryBody];
+		bool fallsThrough = IRStatementSequence(body).mayFallThrough();
+		if (fallsThrough) { out.push(IRNode.gotoStatement(resumeLabel)); }
+		out.push(IRNode.labelStatement(handlerLabel));
+		if (finallyOnly) {
+			for statement in catchBody.stmts() { out.push(statement); }
+		} else {
+			out.push(catchBody);
+		}
+		if (fallsThrough) { out.push(IRNode.labelStatement(resumeLabel)); }
+	}
+
+	/* The rest of a try statement under error returns (section 2.7). The
+	 * finally body follows the layout. After it, a finally-only statement
+	 * whose error entry exists raises the parked message again when the flag
+	 * was pending, and jumps to the stage covering the statement; then the
+	 * return, break and continue dispatch. A throw in a catch leaves through
+	 * its own scope and skips the sibling finally. */
+	private void materializeHandled(Node node, TryJumpFrame? jumpFrame, IRNode? finBody, bool finallyFallsThrough, bool anyEscape, bool managedReturnSlot, bool parked, string pendingName, string errorName, Vector<IRNode> dispatchStmts, Vector<CallableFlowSnapshot> continuationFlows, CallableFlowSnapshot? finallyExit, Vector<string> mutatedBindings, CallableFlowSnapshot incoming, Vector<IRNode> txStmts, CallableFlowState callableFlow) {
+		if (node.finallyBlock != null && finBody != null) {
+			if (jumpFrame != null && (!finallyFallsThrough || !anyEscape)) {
+				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
+				if (jumpFrame.hasReturnSlot && !managedReturnSlot) {
+					txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.returnName))));
+				}
+			}
+			for fs in finBody.stmts() { txStmts.push(fs); }
+			if (finallyFallsThrough) {
+				if (parked) {
+					Vector<IRNode> rethrow = [];
+					self.raiseError(IRNode.cast("const char*", IRNode.variable(errorName)), rethrow);
+					txStmts.push(IRNode.ifStatement(IRNode.variable(pendingName), IRNode.block(rethrow), null));
+				}
+				for ds in dispatchStmts { txStmts.push(ds); }
+			} else if (parked) {
+				/* Nothing reads the flag after a finally body that cannot fall
+				 * through; the read goes beside its declaration, which code
+				 * after that body could not keep reachable. */
+				int position = 0;
+				while (position < txStmts.length && !(txStmts.get(position).kind == IRK_VAR_DECL && txStmts.get(position).name == pendingName)) { position = position + 1; }
+				txStmts.insert(position + 1, IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(pendingName))));
+			}
+			ExceptionLowerer.closeUnreachableEnd(continuationFlows.length > 0, txStmts);
+			if (continuationFlows.length > 0 && IRStatementSequence(txStmts).mayFallThrough() && finallyExit != null) {
+				CallableFlowSnapshot continuationEntry = callableFlow.merged(continuationFlows);
+				CallableFlowSnapshot projected = callableFlow.projectMutations(finallyExit, continuationEntry, mutatedBindings);
+				callableFlow.restore(projected);
+			} else {
+				callableFlow.restore(incoming);
+			}
+			return;
+		}
+		if (jumpFrame != null) {
+			if (!anyEscape) {
+				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
+				if (jumpFrame.hasReturnSlot && !managedReturnSlot) {
+					txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.returnName))));
+				}
+			} else {
+				for ds in dispatchStmts { txStmts.push(ds); }
+			}
+		}
+		ExceptionLowerer.closeUnreachableEnd(continuationFlows.length > 0, txStmts);
+	}
+
+	/* End with abort() a statement no source path leaves normally but whose
+	 * C may still fall through, after a return, break or continue dispatch
+	 * or a parked error's rethrow, so strict C sees no fall-through. */
+	class void closeUnreachableEnd(bool continues, Vector<IRNode> txStmts) {
+		if (continues || !IRStatementSequence(txStmts).mayFallThrough()) { return; }
+		Vector<IRNode> abortArgs = [];
+		IRNode abortCall = IRNode.call("abort", abortArgs);
+		((IRCallPayload)abortCall.payload).neverReturns = true;
+		txStmts.push(IRNode.expressionStatement(abortCall));
 	}
 }

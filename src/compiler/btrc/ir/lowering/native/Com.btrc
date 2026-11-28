@@ -291,7 +291,7 @@ class ComNativeLowerer {
 		IRNode registered = IRNode.fieldAccess(holder, "registered", true);
 		IRNode context = IRNode.cast(contextC, IRNode.fieldAccess(holder, "context", true));
 		string what = "Native COM sink " + sink.resource;
-		IRNode onThread = IRNode.binary(IRNode.fieldAccess(holder, "thread", true), "!=", IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false)));
+		IRNode onThread = IRNode.binary(IRNode.fieldAccess(holder, "thread", true), "!=", self.boundary.threadToken());
 		/* QueryInterface: IID_IUnknown, the sink's IID and its bases', by memcmp. */
 		Vector<string> queryNames = ["This", "riid", "ppvObject"];
 		Vector<IRParam> queryParameters = [];
@@ -450,7 +450,7 @@ class ComNativeLowerer {
 		body.push(IRNode.assignment(IRNode.fieldAccess(holder, "lpVtbl", true), IRNode.cast(sink.tableType, IRNode.addressOf(IRNode.variable(prefix + "_table")))));
 		/* The factory's own reference, ended after Advise. */
 		body.push(IRNode.assignment(count, IRNode.literal("1u")));
-		body.push(IRNode.assignment(IRNode.fieldAccess(holder, "thread", true), IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false))));
+		body.push(IRNode.assignment(IRNode.fieldAccess(holder, "thread", true), self.boundary.threadToken()));
 		body.push(IRNode.assignment(registered, IRNode.literal("true")));
 		/* The holder's one external claim on the context. */
 		body.push(IRNode.expressionStatement(self.managedLifetime.retainValue(contextValue, contextType)));

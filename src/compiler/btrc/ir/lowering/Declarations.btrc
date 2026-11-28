@@ -731,6 +731,8 @@ class DeclarationLowerer {
 		/* An instance whose class another group defines shares only its
 		 * signatures here; that group's unit lowers the bodies. */
 		bool foreign = self.context.foreignBody;
+		/* Under error returns _init is a scope of its own (section 2.5). */
+		UnwindIsolation? initFrame = foreign ? null : self.functions.openGeneratedBody();
 		if (!foreign) { self.managedTypes.appendHeaderInitialization(mangled, ibody); }
 		self.context.currentReturnCType = "void";
 		self.context.currentReturnType = null;
@@ -745,9 +747,11 @@ class DeclarationLowerer {
 		 * neither shadowed nor captured there. */
 		if (!foreign) {
 			Map<string, Node> genericFieldVars = self.genericInitializerVarTypes(inst, null);
+			UnwindIsolation? fieldFrame = self.parametersShadowFieldInitializers(decl, ctor) ? self.functions.openGeneratedBody() : null;
 			Vector<IRNode> fieldStatements = [];
 			self.appendInheritedFieldInitializers(decl, genericFieldVars, fieldStatements);
 			self.appendInstanceFieldInitializers(decl, genericFieldVars, true, typeMap, fieldStatements);
+			self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
 			self.appendFieldInitialization(mangled, decl, ctor, fieldStatements, true, m, ibody);
 		}
 		if (ctor != null) {
@@ -764,6 +768,7 @@ class DeclarationLowerer {
 		 * ARC header; the optimizer normalizes any parameter left unused. */
 		int cb = 0;
 		while (cb < ctorBodyStmts.length) { ibody.push(ctorBodyStmts.get(cb)); cb = cb + 1; }
+		self.functions.closeGeneratedBody(ibody, initFrame);
 		initFn.body = IRNode.block(ibody);
 		m.functions.push(initFn);
 
@@ -780,7 +785,11 @@ class DeclarationLowerer {
 			Vector<IRNode> callocArgs = [];
 			callocArgs.push(IRNode.literal("1"));
 			callocArgs.push(IRNode.sizeofType(mangled));
-			nbody.push(IRNode.variableDeclaration(mangled + "*", "self", IRNode.cast(mangled + "*", IRNode.call("__btrc_safe_calloc", callocArgs))));
+			UnwindIsolation? newFrame = self.functions.openGeneratedBody();
+			IRNode selfDeclaration = IRNode.variableDeclaration(mangled + "*", "self", IRNode.cast(mangled + "*", IRNode.call("__btrc_safe_calloc", callocArgs)));
+			nbody.push(selfDeclaration);
+			/* A partially constructed object is a slot its pad abandons (section 2.5). */
+			if (newFrame != null) { self.managedLifetime.declareDirectSlot(selfDeclaration, "__btrc_arc_abandon"); }
 			string cleanupMark = self.beginConstructorCleanup("self", nbody);
 			Vector<IRNode> initArgs = [];
 			initArgs.push(IRNode.variable("self"));
@@ -789,6 +798,7 @@ class DeclarationLowerer {
 			nbody.push(IRNode.expressionStatement(IRNode.call(mangled + "_init", initArgs)));
 			self.endConstructorCleanup(cleanupMark, nbody);
 			nbody.push(IRNode.returnStatement(IRNode.variable("self")));
+			self.functions.closeGeneratedBody(nbody, newFrame);
 		}
 		newFn.body = IRNode.block(nbody);
 		m.functions.push(newFn);
@@ -804,7 +814,10 @@ class DeclarationLowerer {
 			self.context.currentReturnOwned = true;
 			self.functions.resetFuncVarDecls();
 			Map<string, Node> destructorTypes = self.functions.genericMethodVarTypes(inst, genericDestructor);
+			/* Its retains take the try form under error returns (section 2.8). */
+			self.managedLifetime.destructorBody = true;
 			IRNode destructorBlock = self.functions.lowerBody(genericDestructor.bodyNode, destructorTypes);
+			self.managedLifetime.destructorBody = false;
 			Vector<IRNode> hookBody = [];
 			int hookStatement = 0;
 			while (hookStatement < destructorBlock.stmts().length) {
@@ -825,7 +838,12 @@ class DeclarationLowerer {
 		dFn.params.push(IRParam("void*", "object"));
 		Vector<IRNode> dbody = [];
 		dbody.push(IRNode.variableDeclaration(mangled + "*", "self", IRNode.cast(mangled + "*", IRNode.variable("object"))));
+		/* A destroy function's retains would take the try form too (section
+		 * 2.8); its field releases make none (D10). */
+		if (self.managedLifetime.errorReturn) { dFn.role = "destroy"; }
+		self.managedLifetime.destructorBody = true;
 		bool hasGenericFieldReleases = !foreign && self.functions.emitGenericFieldReleases(decl, typeMap, dbody);
+		self.managedLifetime.destructorBody = false;
 		if (hasGenericFieldReleases) {
 			self.context.referenceHelper("__btrc_mark_destroyed");
 			Vector<IRNode> markArgs = [];
@@ -873,7 +891,10 @@ class DeclarationLowerer {
 					Vector<string> methodSourceBindings = self.functions.replaceSourceLexicalParameters(mem.params());
 					self.functions.resetFuncVarDecls();
 					Map<string, Node> vt = self.functions.genericMethodVarTypes(inst, mem);
+					bool previousRealtime = self.managedLifetime.realtimeBody;
+					self.managedLifetime.realtimeBody = mem.isRealtime;
 					IRNode blk = self.functions.lowerBody(mem.bodyNode, vt);
+					self.managedLifetime.realtimeBody = previousRealtime;
 					int b = 0;
 					while (b < blk.stmts().length) { mbody.push(blk.stmts().get(b)); b = b + 1; }
 					self.context.restoreSourceBindings(methodSourceBindings);
@@ -987,7 +1008,9 @@ class DeclarationLowerer {
 			string tableType = "const struct " + tableName + "*";
 			IRNode methods = IRNode.variableDeclaration(tableType, "__btrc_methods", IRNode.cast(tableType, lookup));
 			IRNode call = IRNode.indirectCall(IRNode.fieldAccess(IRNode.variable("__btrc_methods"), method.name, true), arguments);
-			dispatch.body = IRNode.block([methods, dispatch.returnType == "void" ? IRNode.expressionStatement(call) : IRNode.returnStatement(call)]);
+			dispatch.body = IRNode.block(self.functions.forwardingBody(call, dispatch.returnType, [methods]));
+			/* D11: its guard reads one effect atom per interface method. */
+			if (self.managedLifetime.errorReturn) { dispatch.role = "interface_dispatch"; }
 			self.cTypes.appendFunction(dispatch, module);
 		}
 		if (table.fields.length > 0) { module.structDefs.push(table); }
@@ -1014,7 +1037,10 @@ class DeclarationLowerer {
 					arguments.push(IRNode.variable(lowered.name));
 				}
 				IRNode call = IRNode.call(emittedName + "_" + requirement.name, arguments);
-				thunk.body = IRNode.block([thunk.returnType == "void" ? IRNode.expressionStatement(call) : IRNode.returnStatement(call)]);
+				Vector<IRNode> noPrefix = [];
+				thunk.body = IRNode.block(self.functions.forwardingBody(call, thunk.returnType, noPrefix));
+				/* D11: every implementation feeds its dispatcher's atom. */
+				if (self.managedLifetime.errorReturn) { thunk.implementsDispatcher = name + "_" + requirement.name; }
 				self.cTypes.appendFunction(thunk, module);
 				methods.push(IRNode.functionReference(thunk.name));
 			}
@@ -1240,6 +1266,8 @@ class DeclarationLowerer {
 			self.emitAllocatingConstructor(decl, ctor, m);
 			return;
 		}
+		/* Under error returns _init is a scope of its own (section 2.5). */
+		UnwindIsolation? initFrame = self.functions.openGeneratedBody();
 		self.managedTypes.appendHeaderInitialization(name, body);
 		self.context.currentReturnCType = "void";
 		self.context.currentReturnType = null;
@@ -1254,9 +1282,11 @@ class DeclarationLowerer {
 		 * own, and only then the constructor body. Field initializers belong
 		 * to the class scope, without the constructor's parameters. */
 		Map<string, Node> fieldVars = self.ctorVarTypes(decl, null);
+		UnwindIsolation? fieldFrame = self.parametersShadowFieldInitializers(decl, ctor) ? self.functions.openGeneratedBody() : null;
 		Vector<IRNode> fieldStatements = [];
 		self.appendInheritedFieldInitializers(decl, fieldVars, fieldStatements);
 		self.appendInstanceFieldInitializers(decl, fieldVars, false, noTypeMap, fieldStatements);
+		self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
 		self.appendFieldInitialization(name, decl, ctor, fieldStatements, false, m, body);
 		if (ctor != null) {
 			self.functions.activateSourceLexicalParameters(ctor.params());
@@ -1268,6 +1298,7 @@ class DeclarationLowerer {
 			while (k < blk.stmts().length) { body.push(blk.stmts().get(k)); k = k + 1; }
 		}
 		self.context.restoreSourceBindings(sourceBindings);
+		self.functions.closeGeneratedBody(body, initFrame);
 		initFn.body = IRNode.block(body);
 		m.functions.push(initFn);
 		self.emitAllocatingConstructor(decl, ctor, m);
@@ -1291,7 +1322,11 @@ class DeclarationLowerer {
 		callocArgs.push(IRNode.literal("1"));
 		callocArgs.push(IRNode.sizeofType(name));
 		IRNode callocCall = IRNode.cast(name + "*", IRNode.call("__btrc_safe_calloc", callocArgs));
-		nbody.push(IRNode.variableDeclaration(name + "*", "self", callocCall));
+		UnwindIsolation? newFrame = self.functions.openGeneratedBody();
+		IRNode selfDeclaration = IRNode.variableDeclaration(name + "*", "self", callocCall);
+		nbody.push(selfDeclaration);
+		/* A partially constructed object is a slot its pad abandons (section 2.5). */
+		if (newFrame != null) { self.managedLifetime.declareDirectSlot(selfDeclaration, "__btrc_arc_abandon"); }
 		string cleanupMark = self.beginConstructorCleanup("self", nbody);
 		Vector<IRNode> initArgs = [];
 		initArgs.push(IRNode.variable("self"));
@@ -1306,6 +1341,7 @@ class DeclarationLowerer {
 		nbody.push(IRNode.expressionStatement(IRNode.call(name + "_init", initArgs)));
 		self.endConstructorCleanup(cleanupMark, nbody);
 		nbody.push(IRNode.returnStatement(IRNode.variable("self")));
+		self.functions.closeGeneratedBody(nbody, newFrame);
 		newFn.body = IRNode.block(nbody);
 		m.functions.push(newFn);
 	}
@@ -1347,7 +1383,10 @@ class DeclarationLowerer {
 			self.functions.resetFuncVarDecls();
 			Map<string, Node> vt = self.functions.bodyVarTypes();
 			vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+			/* Its retains take the try form under error returns (section 2.8). */
+			self.managedLifetime.destructorBody = true;
 			IRNode blk = self.functions.lowerBody(dtor.bodyNode, vt);
+			self.managedLifetime.destructorBody = false;
 			Vector<IRNode> hookBody = [];
 			int k = 0;
 			while (k < blk.stmts().length) {
@@ -1358,7 +1397,10 @@ class DeclarationLowerer {
 		}
 		/* Release class-instance fields (own + inherited), in source order;
 		 * a class another group defines shares only the signature. */
+		if (self.managedLifetime.errorReturn) { fn.role = "destroy"; }
+		self.managedLifetime.destructorBody = true;
 		bool hasFieldReleases = !self.context.foreignBody && self.emitFieldReleases(name, body);
+		self.managedLifetime.destructorBody = false;
 		/* Mark cascade destruction before freeing. The helper itself checks
          * the process-wide unwind scope under the ARC mutation lock. */
 		if (hasFieldReleases) {
@@ -1399,6 +1441,9 @@ class DeclarationLowerer {
 		fn.returnType = "void";
 		fn.isStatic = true;
 		fn.archiveExport = true;
+		/* Its traversal callback is the runtime's own visitor, which cannot
+		 * raise: never guarded (D12). */
+		if (self.managedLifetime.errorReturn) { fn.role = "visit"; }
 		fn.params.push(IRParam("void*", "object"));
 		fn.params.push(IRParam("__btrc_field_visit_fn", "fn"));
 		fn.params.push(IRParam("void*", "context"));
@@ -1480,8 +1525,11 @@ class DeclarationLowerer {
 		self.functions.resetFuncVarDecls();
 		if (method.bodyNode != null) {
 			Vector<string> sourceBindings = self.functions.replaceSourceLexicalParameters(method.params());
+			bool previousRealtime = self.managedLifetime.realtimeBody;
+			self.managedLifetime.realtimeBody = method.isRealtime;
 			/* Hoist to a local: btrcpy double-evaluates `field = call()`. */
 			IRNode mb = self.functions.lowerBody(method.bodyNode, vt);
+			self.managedLifetime.realtimeBody = previousRealtime;
 			fn.body = mb;
 			self.context.restoreSourceBindings(sourceBindings);
 		} else {
@@ -1634,13 +1682,8 @@ class DeclarationLowerer {
 					j = j + 1;
 				}
 				IRNode call = IRNode.call(par + "_" + e.name, callArgs);
-				Vector<IRNode> wbody = [];
-				if (ret == "void") {
-					wbody.push(IRNode.expressionStatement(call));
-				} else {
-					wbody.push(IRNode.returnStatement(call));
-				}
-				fn.body = IRNode.block(wbody);
+				Vector<IRNode> noPrefix = [];
+				fn.body = IRNode.block(self.functions.forwardingBody(call, ret, noPrefix));
 				m.functions.push(fn);
 			}
 			i = i + 1;
@@ -2039,9 +2082,8 @@ class DeclarationLowerer {
 					getter.params.push(IRParam(declaration.name + "*", "self"));
 					Vector<IRNode> arguments = [];
 					arguments.push(IRNode.cast(parent + "*", IRNode.variable("self")));
-					Vector<IRNode> body = [];
-					body.push(IRNode.returnStatement(IRNode.call(parent + "_get_" + property.name, arguments)));
-					getter.body = IRNode.block(body);
+					Vector<IRNode> noPrefix = [];
+					getter.body = IRNode.block(self.functions.forwardingBody(IRNode.call(parent + "_get_" + property.name, arguments), propertyType, noPrefix));
 					module.functions.push(getter);
 				}
 				if (property.hasSetter) {
@@ -2054,9 +2096,8 @@ class DeclarationLowerer {
 					Vector<IRNode> arguments = [];
 					arguments.push(IRNode.cast(parent + "*", IRNode.variable("self")));
 					arguments.push(IRNode.variable(valueCName));
-					Vector<IRNode> body = [];
-					body.push(IRNode.expressionStatement(IRNode.call(parent + "_set_" + property.name, arguments)));
-					setter.body = IRNode.block(body);
+					Vector<IRNode> noPrefix = [];
+					setter.body = IRNode.block(self.functions.forwardingBody(IRNode.call(parent + "_set_" + property.name, arguments), "void", noPrefix));
 					module.functions.push(setter);
 				}
 			}
@@ -2244,6 +2285,7 @@ class DeclarationLowerer {
 		hook.body = IRNode.block(hookBody);
 		hook.isStatic = true;
 		hook.archiveExport = true;
+		if (self.managedLifetime.errorReturn) { hook.role = "destructor_hook"; }
 		return hook;
 	}
 

@@ -17,10 +17,12 @@ from src.compiler.python.ir.nodes import (
     IRAssign,
     IRBinOp,
     IRBlock,
+    IRBreak,
     IRCall,
     IRCast,
     IRCommaExpr,
     IRCompoundLiteral,
+    IRCxxNew,
     IRDeref,
     IRDesignation,
     IRDoWhile,
@@ -39,6 +41,8 @@ from src.compiler.python.ir.nodes import (
     IRLabel,
     IRLiteral,
     IRModule,
+    IRNode,
+    IRObjectiveCMessage,
     IRParam,
     IRReturn,
     IRSizeof,
@@ -84,7 +88,7 @@ if TYPE_CHECKING:
         ExceptionalCallableCapture,
     )
     from .expressions import ExpressionLowerer
-    from .ownership import CleanupScopeState, ManagedLifetimeLowerer, OwnershipLowerer
+    from .ownership import CleanupScopeState, ManagedLifetimeLowerer, OwnershipLowerer, UnwindSlot
     from .session import LoweringSession, TryJumpFrame
 # Every field name per dataclass type, or None for a type that is not one; the
 # setjmp search reflects over each type once instead of once per node.
@@ -139,6 +143,13 @@ class TryCatchPlan:
     return_slot_managed: bool = False
     return_slot_is_thread: bool = False
     return_cleanup_exit: tuple[IRStmt, ...] = ()
+    # Under error returns (section 2.7): the handler's entry label and the
+    # label after it (``__btrc_catch``/``__btrc_try_end``, or for a
+    # finally-only statement ``__btrc_finally_entry``/``__btrc_finally_body``),
+    # and the jumps of the body that reach the handler.
+    handler_label: str = ""
+    resume_label: str = ""
+    handler_jumps: tuple[IRGoto, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1336,15 +1347,667 @@ class _LexicalVisibilityPass:
         self.block(statement.body, loop_visible)
 
 
+class _PlacementRefused(Exception):
+    """A statement breaks an obligation of section 2.6; reported with its function."""
+
+    def __init__(self, template: str, node: IRNode) -> None:
+        super().__init__(template)
+        self.template = template
+        self.node = node
+
+
+class ErrorGuardPlacement:
+    """Put the guarded calls of lowered statements in statement position (section 2.6).
+
+    Stage 4 lowers a statement first. Then, only if the statement holds a call
+    the callee table guards, this owner rewrites it into a statement list in C
+    evaluation order as the emitter prints it (post-order, children left to
+    right), and follows each such call's statement with its guard: a jump to
+    the pad stage covering the innermost scope's slots declared before it. A
+    rewritten statement's statement-expression declarations come first, as the
+    emitter hoists them. Nested statement bodies are not entered: each was
+    placed when its own scope lowered it.
+
+    A guarded call whose value a larger expression uses is held in a temporary
+    of the C type its typed lowerer recorded (G1); ``&&`` and ``||`` hold their
+    value in a ``bool`` and a conditional in the type recorded for it (G2).
+    """
+
+    CALL_RESULT = "__btrc_call_result"
+    COND_VALUE = "__btrc_cond_value"
+    LOOP_FIRST = "__btrc_loop_first"
+    RETAIN_SCRATCH = "__btrc_retain_scratch"
+    REORDER = "internal compiler error: guard placement would reorder evaluation in '{function}'"
+    CONDITIONAL = "internal compiler error: conditional operand in '{function}' needs statement position"
+    UNTYPED = "internal compiler error: the value of guarded call '{callee}' in '{function}' has no recorded type"
+    SLOT_ORDER = "internal compiler error: error-return slots declared out of order in '{function}'"
+    _ASSIGNMENTS = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="})
+
+    def __init__(self, session: LoweringSession, cleanup_scope: CleanupScopeState) -> None:
+        self._session = session
+        self._scope = cleanup_scope
+        self._slots: list[str] = []
+        self._declared = 0
+        self._pending_slots: set[str] = set()
+        self._nesting = 0
+        # The first refused statement's obligation and node, reported once the
+        # function that holds it is known.
+        self.refused: _PlacementRefused | None = None
+
+    # -- entry ------------------------------------------------------------------
+
+    def place(self, statements: list[IRStmt], start: int = 0, first_slot: int | None = None) -> None:
+        """Place ``statements[start:]``, lowered when ``first_slot`` of the
+        innermost scope's slots were declared (by default all of them)."""
+        scope = self._scope
+        if not scope.error_return or start >= len(statements):
+            return
+        tail = statements[start:]
+        if not any(self._statement_holds(statement) for statement in tail):
+            return
+        self._slots = scope.slot_names()
+        self._declared = len(self._slots) if first_slot is None else first_slot
+        self._pending_slots = set()
+        placed: list[IRStmt] = []
+        for statement in tail:
+            if not self._statement_holds(statement):
+                self._note_statement(statement)
+                placed.append(statement)
+                continue
+            out: list[IRStmt] = []
+            try:
+                self._statement(statement, out)
+            except _PlacementRefused as refused:
+                if self.refused is None:
+                    self.refused = refused
+                out = [statement]
+            placed.extend(out)
+        statements[start:] = placed
+
+    # -- what needs placing -----------------------------------------------------
+
+    def holds(self, expression: object) -> bool:
+        """Whether ``expression`` evaluates a guarded call with no guard yet."""
+        return any(self._scope.unplaced(node) for node in self._evaluated(expression))
+
+    def _statement_holds(self, statement: object) -> bool:
+        """Whether ``statement`` evaluates an unplaced guarded call, itself or in
+        a nested statement list outside the pads there."""
+        if any(self.holds(expression) for expression in self._shallow(statement)):
+            return True
+        return any(
+            self._statement_holds(nested)
+            for statements in self.nested_lists(statement)
+            for nested in self.outside_pads(statements)
+        )
+
+    @staticmethod
+    def nested_lists(statement: object) -> list[list[IRStmt]]:
+        """The statement lists directly inside ``statement``."""
+        if isinstance(statement, IRBlock):
+            return [statement.stmts]
+        if isinstance(statement, IRIf):
+            return [block.stmts for block in (statement.then_block, statement.else_block) if block is not None]
+        if isinstance(statement, (IRWhile, IRDoWhile, IRFor)):
+            return [statement.body.stmts] if statement.body is not None else []
+        if isinstance(statement, IRSwitch):
+            return [case.body for case in statement.cases]
+        return []
+
+    @staticmethod
+    def outside_pads(statements: list[IRStmt]) -> list[IRStmt]:
+        """The statements of a list that are not in a pad: a pad runs from a
+        stage label to the label after the pad region, or to the list's end."""
+        kept: list[IRStmt] = []
+        pad = False
+        for statement in statements:
+            if isinstance(statement, IRLabel):
+                if statement.name.startswith("__btrc_unwind_"):
+                    pad = True
+                elif statement.name.startswith("__btrc_scope_end_"):
+                    pad = False
+            if not pad:
+                kept.append(statement)
+        return kept
+
+    @classmethod
+    def _shallow(cls, statement: object) -> list[object]:
+        """The expressions a statement evaluates itself, outside nested bodies."""
+        if isinstance(statement, IRVarDecl):
+            return [statement.array_size, statement.init]
+        if isinstance(statement, IRExprStmt):
+            return [statement.expr]
+        if isinstance(statement, IRAssign):
+            return [statement.target, statement.value]
+        if isinstance(statement, IRReturn):
+            return [statement.value]
+        if isinstance(statement, (IRIf, IRWhile, IRDoWhile)):
+            return [statement.condition]
+        if isinstance(statement, IRSwitch):
+            return [statement.value]
+        if isinstance(statement, IRFor):
+            return [*cls._shallow(statement.init), statement.condition, statement.update]
+        return []
+
+    @classmethod
+    def _evaluated(cls, expression: object) -> list[object]:
+        """Every node ``expression`` evaluates, pre-order; ``sizeof`` operands are not evaluated."""
+        found: list[object] = []
+        stack = [expression]
+        while stack:
+            node = stack.pop()
+            if node is None:
+                continue
+            found.append(node)
+            stack.extend(reversed(cls._children(node)))
+        return found
+
+    @staticmethod
+    def _children(node: object) -> list[object]:
+        """``node``'s evaluated children in print order."""
+        if isinstance(node, IRBinOp):
+            return [node.left, node.right]
+        if isinstance(node, IRCommaExpr):
+            return list(node.expressions)
+        if isinstance(node, IRUnaryOp):
+            return [node.operand]
+        if isinstance(node, IRCall):
+            return [*([] if isinstance(node.callee, str) else [node.callee]), *node.args]
+        if isinstance(node, IRFieldAccess):
+            return [node.obj]
+        if isinstance(node, (IRCast, IRAddressOf, IRDeref)):
+            return [node.expr]
+        if isinstance(node, IRTernary):
+            return [node.condition, node.true_expr, node.false_expr]
+        if isinstance(node, IRInitializerList):
+            return list(node.elements)
+        if isinstance(node, IRCompoundLiteral):
+            return [value for _name, value in node.fields]
+        if isinstance(node, IRDesignation):
+            return [node.index, node.value]
+        if isinstance(node, IRIndex):
+            return [node.obj, node.index]
+        if isinstance(node, IRStmtExpr):
+            return [*(statement.init for statement in node.stmts if isinstance(statement, IRVarDecl)), node.result]
+        return []
+
+    # -- slots ------------------------------------------------------------------
+
+    def _note_slot(self, declaration: IRVarDecl) -> None:
+        """Note ``declaration`` if it is one of the innermost scope's slots not
+        yet declared. A declaration in a nested statement list is another scope's.
+
+        The declarations a statement hoists come in print order, which can
+        differ from the order lowering made the slots; only the slots declared
+        before a guard as a whole must be a first part of the scope's list.
+        """
+        if self._nesting:
+            return
+        if declaration.name in self._slots[self._declared :]:
+            self._pending_slots.add(declaration.name)
+            while self._declared < len(self._slots) and self._slots[self._declared] in self._pending_slots:
+                self._pending_slots.discard(self._slots[self._declared])
+                self._declared += 1
+
+    def _stage(self, node: object) -> int:
+        """The pad stage a guard placed now names: the slots declared before it."""
+        if self._pending_slots:
+            raise _PlacementRefused(self.SLOT_ORDER, node)
+        return self._declared
+
+    def _note_statement(self, statement: object) -> None:
+        for declaration in self._hoisted(statement, strip=False):
+            self._note_slot(declaration)
+        if isinstance(statement, IRVarDecl):
+            self._note_slot(statement)
+
+    def _hoisted(self, statement: object, *, strip: bool) -> list[IRVarDecl]:
+        """The statement-expression declarations ``statement`` evaluates, in print
+        order; with ``strip`` each statement expression is replaced by its result."""
+        declarations: list[IRVarDecl] = []
+        for owner, key in self._shallow_slots(statement):
+            self._hoist(owner, key, declarations, strip)
+        return declarations
+
+    @staticmethod
+    def _shallow_slots(statement: object) -> list[tuple[object, object]]:
+        if isinstance(statement, IRVarDecl):
+            return [(statement, "array_size"), (statement, "init")]
+        if isinstance(statement, IRExprStmt):
+            return [(statement, "expr")]
+        if isinstance(statement, IRAssign):
+            return [(statement, "target"), (statement, "value")]
+        if isinstance(statement, IRReturn):
+            return [(statement, "value")]
+        if isinstance(statement, (IRIf, IRWhile, IRDoWhile)):
+            return [(statement, "condition")]
+        if isinstance(statement, IRSwitch):
+            return [(statement, "value")]
+        if isinstance(statement, IRFor):
+            init = statement.init
+            return [
+                *ErrorGuardPlacement._shallow_slots(init),
+                (statement, "condition"),
+                (statement, "update"),
+            ]
+        return []
+
+    @staticmethod
+    def _get(owner: object, key: object) -> object:
+        return owner[key] if isinstance(key, int) else getattr(owner, key)
+
+    @staticmethod
+    def _set(owner: object, key: object, value: object) -> None:
+        if isinstance(key, int):
+            owner[key] = value
+        else:
+            setattr(owner, key, value)
+
+    @staticmethod
+    def _child_slots(node: object) -> list[tuple[object, object]]:
+        """``_children`` as assignable places."""
+        if isinstance(node, IRBinOp):
+            return [(node, "left"), (node, "right")]
+        if isinstance(node, IRCommaExpr):
+            return [(node.expressions, index) for index in range(len(node.expressions))]
+        if isinstance(node, IRUnaryOp):
+            return [(node, "operand")]
+        if isinstance(node, IRCall):
+            callee = [] if isinstance(node.callee, str) else [(node, "callee")]
+            return [*callee, *((node.args, index) for index in range(len(node.args)))]
+        if isinstance(node, IRFieldAccess):
+            return [(node, "obj")]
+        if isinstance(node, (IRCast, IRAddressOf, IRDeref)):
+            return [(node, "expr")]
+        if isinstance(node, IRTernary):
+            return [(node, "condition"), (node, "true_expr"), (node, "false_expr")]
+        if isinstance(node, IRInitializerList):
+            return [(node.elements, index) for index in range(len(node.elements))]
+        if isinstance(node, IRCompoundLiteral):
+            return [(node, ("field", index)) for index in range(len(node.fields))]
+        if isinstance(node, IRDesignation):
+            return [(node, "index"), (node, "value")]
+        if isinstance(node, IRIndex):
+            return [(node, "obj"), (node, "index")]
+        if isinstance(node, IRStmtExpr):
+            return [(node, "result")]
+        return []
+
+    def _child(self, owner: object, key: object) -> object:
+        if isinstance(key, tuple):
+            return owner.fields[key[1]][1]
+        return self._get(owner, key)
+
+    def _replace(self, owner: object, key: object, value: object) -> None:
+        if isinstance(key, tuple):
+            name, _old = owner.fields[key[1]]
+            owner.fields[key[1]] = (name, value)
+        else:
+            self._set(owner, key, value)
+
+    def _hoist(self, owner: object, key: object, declarations: list[IRVarDecl], strip: bool) -> None:
+        node = self._child(owner, key)
+        if node is None:
+            return
+        if isinstance(node, IRStmtExpr):
+            declarations.extend(statement for statement in node.stmts if isinstance(statement, IRVarDecl))
+            if strip:
+                self._replace(owner, key, node.result)
+                self._hoist(owner, key, declarations, strip)
+            else:
+                self._hoist(node, "result", declarations, strip)
+            return
+        for child_owner, child_key in self._child_slots(node):
+            self._hoist(child_owner, child_key, declarations, strip)
+
+    # -- statements -------------------------------------------------------------
+
+    def _statement(self, statement: IRStmt, out: list[IRStmt]) -> None:
+        """Place one statement's own expressions, then the statements nested in it
+        that lowering generated without placing them; their guards name the
+        stage of the scope placing them."""
+        first = len(out)
+        self._own_statement(statement, out)
+        self._nesting += 1
+        try:
+            for placed in out[first:]:
+                for nested in self.nested_lists(placed):
+                    self._nested(nested)
+        finally:
+            self._nesting -= 1
+
+    def _nested(self, statements: list[IRStmt]) -> None:
+        placed: list[IRStmt] = []
+        pad = False
+        for statement in statements:
+            if isinstance(statement, IRLabel):
+                if statement.name.startswith("__btrc_unwind_"):
+                    pad = True
+                elif statement.name.startswith("__btrc_scope_end_"):
+                    pad = False
+            if pad or not self._statement_holds(statement):
+                placed.append(statement)
+                continue
+            self._statement(statement, placed)
+        statements[:] = placed
+
+    def _own_statement(self, statement: IRStmt, out: list[IRStmt]) -> None:
+        for declaration in self._hoisted(statement, strip=True):
+            out.append(declaration)
+            self._note_slot(declaration)
+        if isinstance(statement, IRVarDecl):
+            if statement.array_size is not None:
+                statement.array_size = self._value(statement.array_size, out)
+            init = statement.init
+            if self._scope.unplaced(init):
+                self._operands(init, out)
+                out.append(statement)
+                self._note_slot(statement)
+                out.append(self._scope.guard(init, self._stage(init)))
+                return
+            statement.init = self._value(init, out) if init is not None else None
+            out.append(statement)
+            self._note_slot(statement)
+            return
+        if isinstance(statement, IRExprStmt):
+            # The statement discards its value: it is placed as one comma element.
+            self._element(statement.expr, out)
+            return
+        if isinstance(statement, IRAssign):
+            statement.target = self._value(statement.target, out)
+            value = statement.value
+            if self._scope.unplaced(value) and self._temporary(statement.target):
+                self._operands(value, out)
+                out.append(statement)
+                out.append(self._scope.guard(value, self._stage(value)))
+                return
+            statement.value = self._value(value, out)
+            out.append(statement)
+            return
+        if isinstance(statement, IRReturn):
+            statement.value = self._value(statement.value, out)
+            out.append(statement)
+            return
+        if isinstance(statement, IRIf):
+            statement.condition = self._value(statement.condition, out)
+            out.append(statement)
+            return
+        if isinstance(statement, IRSwitch):
+            statement.value = self._value(statement.value, out)
+            out.append(statement)
+            return
+        if isinstance(statement, (IRWhile, IRDoWhile)) and not self.holds(statement.condition):
+            out.append(statement)
+            return
+        if isinstance(statement, IRWhile):
+            body: list[IRStmt] = []
+            self._exit_unless(self._value(statement.condition, body), body)
+            body.append(statement.body)
+            out.append(IRWhile(condition=IRLiteral(text="1"), body=IRBlock(stmts=body)))
+            return
+        if isinstance(statement, IRDoWhile):
+            first = self._first_flag(out)
+            check: list[IRStmt] = []
+            self._exit_unless(self._value(statement.condition, check), check)
+            body = [self._unless_first(first, check), self._clear_first(first), statement.body]
+            out.append(IRFor(body=IRBlock(stmts=body)))
+            return
+        if isinstance(statement, IRFor):
+            self._for(statement, out)
+            return
+        out.append(statement)
+
+    def _for(self, statement: IRFor, out: list[IRStmt]) -> None:
+        """The two loop rows of the table: a guarded condition, a guarded update."""
+        init = statement.init
+        target = out
+        if init is not None and self._statement_holds(init):
+            target = []
+            self._statement(init, target)
+            init = None
+        elif init is not None:
+            self._note_statement(init)
+        condition = statement.condition
+        if self.holds(statement.update):
+            first = self._first_flag(target)
+            update: list[IRStmt] = []
+            residue = self._value(statement.update, update)
+            if not self._inert(residue):
+                update.append(IRExprStmt(expr=residue))
+            body = [self._unless_first(first, update), self._clear_first(first)]
+            if condition is not None:
+                self._exit_unless(self._value(condition, body), body)
+            body.append(statement.body)
+            target.append(IRFor(init=init, body=IRBlock(stmts=body), realtime_bounded=statement.realtime_bounded))
+        elif self.holds(condition):
+            body = []
+            self._exit_unless(self._value(condition, body), body)
+            body.append(statement.body)
+            target.append(
+                IRFor(
+                    init=init,
+                    update=statement.update,
+                    body=IRBlock(stmts=body),
+                    realtime_bounded=statement.realtime_bounded,
+                )
+            )
+        else:
+            statement.init = init
+            target.append(statement)
+        if target is not out:
+            out.append(IRBlock(stmts=target))
+
+    def _first_flag(self, out: list[IRStmt]) -> str:
+        """``bool __btrc_loop_first_N = true;``, declared before the loop."""
+        name = self._session.fresh_temp(self.LOOP_FIRST)
+        declaration = IRVarDecl(c_type=CType(text="bool"), name=name, init=IRLiteral(text="true"))
+        self._session.record_declaration(declaration)
+        out.append(declaration)
+        return name
+
+    @staticmethod
+    def _unless_first(first: str, statements: list[IRStmt]) -> IRIf:
+        return IRIf(condition=IRUnaryOp(op="!", operand=IRVar(name=first)), then_block=IRBlock(stmts=statements))
+
+    @staticmethod
+    def _clear_first(first: str) -> IRAssign:
+        return IRAssign(target=IRVar(name=first), value=IRLiteral(text="false"))
+
+    @staticmethod
+    def _exit_unless(condition: IRExpr, out: list[IRStmt]) -> None:
+        out.append(IRIf(condition=IRUnaryOp(op="!", operand=condition), then_block=IRBlock(stmts=[IRBreak()])))
+
+    # -- expressions ------------------------------------------------------------
+
+    def _held(self, expression: object) -> bool:
+        """A comma element the table places whole: a guarded call, or ``t = call``."""
+        if self._scope.unplaced(expression):
+            return True
+        return (
+            isinstance(expression, IRBinOp)
+            and expression.op == "="
+            and self._scope.unplaced(expression.right)
+            and self._temporary(expression.left)
+        )
+
+    @staticmethod
+    def _temporary(target: object) -> bool:
+        """A compiler temporary: only lowering declares names that start with ``__``."""
+        return isinstance(target, IRVar) and target.name.startswith("__")
+
+    def _element(self, expression: object, out: list[IRStmt]) -> None:
+        """Place one comma element whose value is unused."""
+        if expression is None or not self.holds(expression):
+            if expression is not None and not self._inert(expression):
+                out.append(IRExprStmt(expr=expression))
+            return
+        if isinstance(expression, IRCast) and expression.target_type.text.strip() == "void":
+            self._element(expression.expr, out)
+            return
+        if self._scope.unplaced(expression):
+            self._operands(expression, out)
+            slot = self._scope.retained_slot(expression)
+            if slot is not None:
+                self._retain_through_scratch(expression, slot, out)
+                return
+            out.append(IRExprStmt(expr=expression))
+            out.append(self._scope.guard(expression, self._stage(expression)))
+            return
+        if self._held(expression):
+            call = expression.right
+            self._operands(call, out)
+            out.append(IRExprStmt(expr=expression))
+            out.append(self._scope.guard(call, self._stage(call)))
+            return
+        if isinstance(expression, IRTernary) and (
+            self.holds(expression.true_expr) or self.holds(expression.false_expr)
+        ):
+            condition = self._value(expression.condition, out)
+            then_statements: list[IRStmt] = []
+            self._element(expression.true_expr, then_statements)
+            else_statements: list[IRStmt] = []
+            self._element(expression.false_expr, else_statements)
+            out.append(
+                IRIf(
+                    condition=condition,
+                    then_block=IRBlock(stmts=then_statements),
+                    else_block=IRBlock(stmts=else_statements) if else_statements else None,
+                )
+            )
+            return
+        if isinstance(expression, IRCommaExpr):
+            for element in expression.expressions:
+                self._element(element, out)
+            return
+        residue = self._value(expression, out)
+        if not self._inert(residue):
+            out.append(IRExprStmt(expr=residue))
+
+    def _retain_through_scratch(self, call: IRCall, slot: UnwindSlot, out: list[IRStmt]) -> None:
+        """Slot rule 2 at a try retain (sections 2.5 and 2.8): the borrowed value
+        is out of its slot while the retain can fail, so a pad the failure
+        reaches never releases a reference nobody counted.
+
+        ``s`` holds the value: ``scratch = s; s = NULL; try_retain(scratch);
+        <guard>; s = scratch;``. After a failure the slot stays ``NULL``.
+        """
+        held = IRVar(name=slot.name)
+        scratch = self._declare(self.RETAIN_SCRATCH, slot.c_type, out)
+        out.append(IRAssign(target=IRVar(name=scratch), value=held))
+        out.append(IRAssign(target=IRVar(name=slot.name), value=IRLiteral(text="NULL")))
+        call.args[0] = IRVar(name=scratch)
+        out.append(IRExprStmt(expr=call))
+        out.append(self._scope.guard(call, self._stage(call)))
+        out.append(IRAssign(target=IRVar(name=slot.name), value=IRVar(name=scratch)))
+
+    def _value(self, expression: object, out: list[IRStmt]) -> object:
+        """Place ``expression`` whose value is used; return what is left of it."""
+        if expression is None or not self.holds(expression):
+            return expression
+        if isinstance(expression, IRCommaExpr):
+            for element in expression.expressions[:-1]:
+                self._element(element, out)
+            return self._value(expression.expressions[-1], out)
+        if self._scope.unplaced(expression):
+            c_type = self._scope.value_type(expression)
+            if not c_type:
+                raise _PlacementRefused(self.UNTYPED, expression)
+            self._operands(expression, out)
+            result = self._declare(self.CALL_RESULT, c_type, out)
+            out.append(IRExprStmt(expr=IRBinOp(left=IRVar(name=result), op="=", right=expression)))
+            out.append(self._scope.guard(expression, self._stage(expression)))
+            return IRVar(name=result)
+        if self._held(expression):
+            self._element(expression, out)
+            return expression.left
+        if isinstance(expression, IRBinOp) and expression.op in {"&&", "||"} and self.holds(expression.right):
+            return self._logical(expression, out)
+        if isinstance(expression, IRTernary) and (
+            self.holds(expression.true_expr) or self.holds(expression.false_expr)
+        ):
+            return self._conditional(expression, out)
+        self._operands(expression, out)
+        return expression
+
+    def _operands(self, node: object, out: list[IRStmt]) -> None:
+        """Place ``node``'s children left to right; an earlier child left with a
+        side effect cannot run after a later child's statements (G3)."""
+        earlier: list[object] = []
+        for owner, key in self._child_slots(node):
+            child = self._child(owner, key)
+            before = len(out)
+            residue = self._value(child, out)
+            if len(out) != before and any(self._effect(previous) for previous in earlier):
+                raise _PlacementRefused(self.REORDER, node)
+            self._replace(owner, key, residue)
+            earlier.append(residue)
+
+    def _logical(self, expression: IRBinOp, out: list[IRStmt]) -> IRVar:
+        """``a && b`` with a guarded call in ``b``: ``v = !!(a); if (v) { b; v = !!(b'); }`` (G2)."""
+        value = self._declare(self.COND_VALUE, "bool", out)
+        left = self._value(expression.left, out)
+        out.append(IRAssign(target=IRVar(name=value), value=self._truth(left)))
+        right: list[IRStmt] = []
+        residue = self._value(expression.right, right)
+        right.append(IRAssign(target=IRVar(name=value), value=self._truth(residue)))
+        condition = IRVar(name=value) if expression.op == "&&" else IRUnaryOp(op="!", operand=IRVar(name=value))
+        out.append(IRIf(condition=condition, then_block=IRBlock(stmts=right)))
+        return IRVar(name=value)
+
+    def _conditional(self, expression: IRTernary, out: list[IRStmt]) -> IRVar:
+        """``c ? x : y`` with a guarded call in an arm, held in the type its lowerer recorded (G2)."""
+        c_type = self._scope.value_type(expression)
+        if not c_type:
+            raise _PlacementRefused(self.CONDITIONAL, expression)
+        value = self._declare(self.COND_VALUE, c_type, out)
+        condition = self._value(expression.condition, out)
+        arms: list[IRBlock] = []
+        for arm in (expression.true_expr, expression.false_expr):
+            statements: list[IRStmt] = []
+            residue = self._value(arm, statements)
+            statements.append(IRAssign(target=IRVar(name=value), value=residue))
+            arms.append(IRBlock(stmts=statements))
+        out.append(IRIf(condition=condition, then_block=arms[0], else_block=arms[1]))
+        return IRVar(name=value)
+
+    @staticmethod
+    def _truth(value: object) -> IRExpr:
+        return IRUnaryOp(op="!", operand=IRUnaryOp(op="!", operand=value))
+
+    def _declare(self, prefix: str, c_type: str, out: list[IRStmt]) -> str:
+        declaration = IRVarDecl(c_type=CType(text=c_type), name=self._session.fresh_temp(prefix))
+        self._session.record_declaration(declaration)
+        out.append(declaration)
+        return declaration.name
+
+    @staticmethod
+    def _inert(expression: object) -> bool:
+        """A residue with nothing left to evaluate: a literal, or a cast of one."""
+        while isinstance(expression, IRCast):
+            expression = expression.expr
+        return expression is None or isinstance(expression, IRLiteral)
+
+    @classmethod
+    def _effect(cls, expression: object) -> bool:
+        """Whether evaluating ``expression`` changes anything: a call, an assignment, ``++`` or ``--``."""
+        for node in cls._evaluated(expression):
+            if isinstance(node, (IRCall, IRObjectiveCMessage, IRCxxNew)):
+                return True
+            if isinstance(node, IRBinOp) and node.op in cls._ASSIGNMENTS:
+                return True
+            if isinstance(node, IRUnaryOp) and node.op in {"++", "--"}:
+                return True
+        return False
+
+
 class ExceptionLowerer:
     """Own exceptions lowering for one run."""
 
     # The error-return runtime (docs/design/error-return-exceptions.md, 2.2).
     RAISE = "__btrc_error_raise"
     UNHANDLED = "__btrc_error_unhandled"
+    CAUGHT = "__btrc_error_caught"
     TLS_RECORD = "__btrc_tls_state"
-    TRY_UNSUPPORTED = "BTRC_ERROR_RETURN does not support try yet"
-    UNWIND_ARRAY_UNSUPPORTED = "BTRC_ERROR_RETURN does not support a runtime-sized array in a scope that unwinds yet"
 
     def __init__(
         self,
@@ -1363,25 +2026,97 @@ class ExceptionLowerer:
         self._ownership = ownership
         self._cleanup_scope = cleanup_scope
         self._lifetime = lifetime
+        self._placement = ErrorGuardPlacement(session, cleanup_scope)
 
     # -- error returns: scopes, frames, program entries ----------------------
 
-    def close_block_scope(self, statements: list[IRStmt], falls_through: bool) -> list[IRStmt]:
-        """The pad that closes one lowered block's scope (section 2.5).
+    def place(self, statements: list[IRStmt], start: int = 0, first_slot: int | None = None) -> None:
+        """Guard the calls of ``statements[start:]``, just lowered in the innermost scope (section 2.6)."""
+        self._placement.place(statements, start, first_slot)
 
-        A runtime-sized array nests the rest of its block in a scope of its
-        own, which the pad of the enclosing block cannot enter; that shape is
-        refused until such a block closes a pad of its own.
+    @contextmanager
+    def generated_frame(self):
+        """Build one function the compiler writes itself as a scope of its own.
+
+        Under error returns, yields the scope state: the builder declares its
+        slots while the scope is open and ends with ``close_generated``.
+        Otherwise yields ``None``.
         """
-        pad = self._lifetime.unwind_pad(falls_through)
-        if pad and any(
-            isinstance(statement, IRVarDecl)
+        if not self._cleanup_scope.error_return:
+            yield None
+            return
+        with self._cleanup_scope.isolated():
+            self._cleanup_scope.push()
+            try:
+                yield self._cleanup_scope
+            finally:
+                self._cleanup_scope.pop()
+
+    def forward(self, call: IRCall, result: str, prefix: Sequence[IRStmt] = ()) -> list[IRStmt]:
+        """The body of a generated forwarder: ``prefix``, then ``return call;``
+        or, for ``void``, ``call;``. Under error returns it is a scope of its
+        own and the call is guarded."""
+        statements = [*prefix, IRExprStmt(expr=call) if result.strip() == "void" else IRReturn(value=call)]
+        with self.generated_frame() as frame:
+            if frame is not None:
+                frame.record_value_type(call, result)
+                self.close_generated(statements)
+        return statements
+
+    def close_generated(self, statements: list[IRStmt]) -> None:
+        """Guard a generated body's calls and close its scope's pad (section 2.5)."""
+        if not self._cleanup_scope.error_return:
+            return
+        self.place(statements, 0, 0)
+        statements.extend(self._lifetime.unwind_pad(IRStatementSequence(statements).may_fall_through()))
+
+    def close_block_scope(self, statements: list[IRStmt], falls_through: bool) -> list[IRStmt]:
+        """The pad that closes one lowered block's scope (section 2.5)."""
+        return self._lifetime.unwind_pad(falls_through)
+
+    def open_array_scopes(self, statements: Sequence[IRStmt]) -> int:
+        """Under error returns, open one scope for each runtime-sized array that
+        ``statements``, just lowered at a block's top level, declare: each nests
+        the rest of its block in a C block of its own (section 2.5)."""
+        if not self._cleanup_scope.error_return:
+            return 0
+        arrays = sum(
+            1
+            for statement in statements
+            if isinstance(statement, IRVarDecl)
             and statement.array_size is not None
             and not isinstance(statement.array_size, IRLiteral)
-            for statement in statements
-        ):
-            raise CodegenError(self.UNWIND_ARRAY_UNSUPPORTED)
-        return pad
+        )
+        for _ in range(arrays):
+            self._cleanup_scope.push_array_scope()
+        return arrays
+
+    def close_array_scopes(self, statements: list[IRStmt], falls_through: bool, arrays: int) -> list[list[IRStmt]]:
+        """Close the scopes the block's runtime-sized arrays opened, innermost
+        first (section 2.5). The innermost pad ends ``statements``, inside the
+        last array's block; each other pad, the block's own last, follows the
+        array block it encloses, as ``place_array_pads`` puts it."""
+        pads: list[list[IRStmt]] = []
+        for _ in range(arrays):
+            pads.append(self._lifetime.unwind_pad(falls_through))
+            self._cleanup_scope.pop_array_scope()
+        pads.append(self._lifetime.unwind_pad(falls_through))
+        statements.extend(pads[0])
+        return pads[1:]
+
+    @staticmethod
+    def place_array_pads(block: IRBlock, pads: list[list[IRStmt]]) -> IRBlock:
+        """Put each enclosing scope's pad after the array block it encloses:
+        the last statement of its own block, as ``lexical_block`` nests them."""
+        holders = [block]
+        for _ in pads:
+            nested = holders[-1].stmts[-1] if holders[-1].stmts else None
+            if not isinstance(nested, IRBlock):
+                raise CodegenError("internal compiler error: a runtime-sized array's block is not where its pad goes")
+            holders.append(nested)
+        for pad, holder in zip(pads, reversed(holders[:-1]), strict=True):
+            holder.stmts.extend(pad)
+        return block
 
     def raise_error(self, message: IRExpr) -> list[IRStmt]:
         """``__btrc_error_raise(message)`` and the jump to the pad stage covering this point."""
@@ -1419,6 +2154,8 @@ class ExceptionLowerer:
         """
         if not module.error_return:
             return
+        self._emit_foreign_entries(module)
+        self._finish_guards(module)
         scope = self._cleanup_scope
         by_exit = {frame.exit: frame for frame in scope.closed_frames if frame.exit}
         by_state = {frame.state: frame for frame in scope.closed_frames if frame.state}
@@ -1464,6 +2201,201 @@ class ExceptionLowerer:
                     ),
                 )
                 function.error_state = state
+
+    def _emit_foreign_entries(self, module: IRModule) -> None:
+        """Build the foreign-entry thunk of each function a source function value
+        names (section 3.2), now that every target's signature is lowered.
+
+        A thunk entered with the flag set returns zero without running its
+        target (A). One that leaves with the flag set and no btrc frame
+        waiting on a foreign call reports the error (B); with a frame waiting
+        it returns zero and leaves the flag to that frame's guard. A realtime
+        target cannot throw (I12), so its references keep its own name.
+        """
+        definitions = {function.name: function for function in module.function_defs}
+        renamed: dict[str, str] = {}
+        for target, thunk in self._cleanup_scope.foreign_entries.items():
+            definition = definitions.get(target)
+            if definition is None or definition.is_realtime:
+                renamed[thunk] = target
+                continue
+            params = [IRParam(c_type=CType(text=param.c_type.text), name=param.name) for param in definition.params]
+            module.function_decls.append(
+                IRFunctionDecl(
+                    name=thunk, return_type=CType(text=definition.return_type.text), params=params, is_static=True
+                )
+            )
+            module.function_defs.append(self._foreign_entry(thunk, definition))
+        if renamed:
+            for node in module.walk():
+                if isinstance(node, IRFunctionRef) and node.name in renamed:
+                    node.name = renamed[node.name]
+
+    def _foreign_entry(self, thunk: str, target: IRFunctionDef) -> IRFunctionDef:
+        """``__btrc_entry_F``: F's signature, role ``foreign_entry`` (section 3.2)."""
+        self._session.require_helper(self.TLS_RECORD)
+        state = self._session.fresh_temp("__btrc_error_state")
+        exit_label = self._session.fresh_temp("__btrc_error_exit")
+
+        def record(field: str) -> IRFieldAccess:
+            return IRFieldAccess(obj=IRVar(name=state), field=field, arrow=True)
+
+        def zero() -> IRReturn:
+            return IRReturn(value=self.frame_zero(target.return_type))
+
+        call = IRCall(callee=target.name, args=[IRVar(name=param.name) for param in target.params])
+        call.unwind = self._cleanup_scope.GUARDED
+        guard = IRIf(condition=record("error_pending"), then_block=IRBlock(stmts=[IRGoto(name=exit_label)]))
+        body: list[IRStmt] = [
+            IRVarDecl(
+                c_type=CType(text="__btrc_tls_record*"), name=state, init=IRAddressOf(expr=IRVar(name="__btrc_tls"))
+            ),
+            IRIf(condition=record("error_pending"), then_block=IRBlock(stmts=[zero()])),
+        ]
+        if target.return_type.text.strip() == "void":
+            body.extend([IRExprStmt(expr=call), guard, IRReturn(value=None)])
+        else:
+            result = self._session.fresh_temp(ErrorGuardPlacement.CALL_RESULT)
+            body.extend(
+                [
+                    IRVarDecl(c_type=CType(text=target.return_type.text), name=result, init=call),
+                    guard,
+                    IRReturn(value=IRVar(name=result)),
+                ]
+            )
+        waiting = IRBinOp(left=record("foreign_wait"), op="==", right=IRLiteral(text="0"))
+        body.extend(
+            [
+                IRLabel(name=exit_label),
+                IRIf(condition=waiting, then_block=IRBlock(stmts=[self.unhandled()])),
+                zero(),
+            ]
+        )
+        return IRFunctionDef(
+            name=thunk,
+            return_type=CType(text=target.return_type.text),
+            params=[IRParam(c_type=CType(text=param.c_type.text), name=param.name) for param in target.params],
+            body=IRBlock(stmts=body),
+            is_static=True,
+            role="foreign_entry",
+            error_exit=exit_label,
+            error_state=state,
+        )
+
+    def _finish_guards(self, module: IRModule) -> None:
+        """Name each placed call's ``unwind`` after its guard's label and bracket
+        the calls that may enter foreign code (sections 2.3 and 3.2).
+
+        The guards' labels are named when their scopes close, so this runs once
+        every function is lowered. It also refuses what placement refused and a
+        guarded call that no placement reached, naming the function.
+        """
+        refused = self._placement.refused
+        if refused is not None:
+            node = refused.node
+            callee = node.callee if isinstance(node, IRCall) and isinstance(node.callee, str) else "<indirect>"
+            raise CodegenError(refused.template.format(function=self._function_holding(module, node), callee=callee))
+        defined = {function.name for function in module.function_defs if function.body is not None}
+        for unit in module.native_units.values():
+            defined.update(function.name for function in unit.function_defs if function.body is not None)
+        for function in module.function_defs:
+            if function.body is None:
+                continue
+            self._pair_guards(function, function.body.stmts, defined)
+            if function.is_realtime:
+                continue
+            unguarded = self._unguarded_call(function.body.stmts, function.role == "visit")
+            if unguarded is not None:
+                callee = unguarded.callee if isinstance(unguarded.callee, str) else "<indirect>"
+                raise CodegenError(
+                    f"internal compiler error: guarded call '{callee}' in '{function.name}' has no guard"
+                )
+
+    @staticmethod
+    def _function_holding(module: IRModule, node: object) -> str:
+        for function in module.function_defs:
+            if function.body is not None and any(candidate is node for candidate in function.walk()):
+                return function.name
+        return "<unknown>"
+
+    def _guard_target(self, statement: object) -> str:
+        """The label of a guard Stage 4 placed, or ""."""
+        if (
+            isinstance(statement, IRIf)
+            and statement.else_block is None
+            and statement.then_block is not None
+            and len(statement.then_block.stmts) == 1
+            and isinstance(statement.then_block.stmts[0], IRGoto)
+            and isinstance(statement.condition, IRFieldAccess)
+            and statement.condition.field == "error_pending"
+            and statement.condition.arrow
+            and isinstance(statement.condition.obj, IRVar)
+        ):
+            return statement.then_block.stmts[0].name
+        return ""
+
+    def _pair_guards(self, function: IRFunctionDef, statements: list[IRStmt], defined: set[str]) -> None:
+        index = 0
+        while index < len(statements):
+            statement = statements[index]
+            label = self._guard_target(statement)
+            if not label:
+                for nested in self._nested_statement_lists(statement):
+                    self._pair_guards(function, nested, defined)
+                index += 1
+                continue
+            owner = statements[index - 1] if index > 0 else None
+            calls = [
+                node
+                for node in IRNode.walk_value(owner)
+                if isinstance(node, IRCall) and node.unwind == self._cleanup_scope.GUARDED
+            ]
+            if len(calls) != 1:
+                raise CodegenError(f"internal compiler error: unpaired error guard '{label}' in '{function.name}'")
+            call = calls[0]
+            call.unwind = label
+            if self._enters_foreign_code(call, defined):
+                wait = IRFieldAccess(obj=statement.condition.obj, field="foreign_wait", arrow=True)
+                statements.insert(index, IRExprStmt(expr=IRUnaryOp(op="--", operand=wait)))
+                statements.insert(index - 1, IRExprStmt(expr=IRUnaryOp(op="++", operand=wait)))
+                index += 2
+            index += 1
+
+    def _enters_foreign_code(self, call: IRCall, defined: set[str]) -> bool:
+        """An indirect call, a callback-capable hosted function, or a callee with
+        no definition in the program (sections 2.6 and 4.3)."""
+        callee = call.callee
+        if not isinstance(callee, str):
+            return True
+        if HOSTED_ABI.function(callee) is not None:
+            return True
+        return callee not in defined and not self._cleanup_scope.runtime_helper(callee)
+
+    def _unguarded_call(self, statements: list[IRStmt], visit: bool) -> IRCall | None:
+        """A call Stage 4 guards with no guard, outside the pads. In a visit
+        function the traversal callback is clean (D12)."""
+        pad = False
+        for statement in statements:
+            if isinstance(statement, IRLabel):
+                if statement.name.startswith("__btrc_unwind_"):
+                    pad = True
+                elif statement.name.startswith("__btrc_scope_end_"):
+                    pad = False
+                continue
+            if pad:
+                continue
+            nested_lists = self._nested_statement_lists(statement)
+            for nested in nested_lists:
+                found = self._unguarded_call(nested, visit)
+                if found is not None:
+                    return found
+            for expression in ErrorGuardPlacement._shallow(statement):
+                for node in ErrorGuardPlacement._evaluated(expression):
+                    if visit and isinstance(node, IRCall) and not isinstance(node.callee, str):
+                        continue
+                    if isinstance(node, IRCall) and not node.unwind and self._cleanup_scope.guards(node):
+                        return node
+        return None
 
     def _epilogue_check(self, state: str) -> IRIf:
         """``if (state->error_pending) __btrc_error_unhandled();``"""
@@ -2138,8 +3070,6 @@ class ExceptionLowerer:
     @contextmanager
     def try_catch_scope(self, node: TryCatchStmt, provenance: CallableProvenance):
         """Own the lifetime of one structured try/catch lowering transaction."""
-        if self._cleanup_scope.error_return:
-            raise CodegenError(self.TRY_UNSUPPORTED)
         self._session.in_trycatch_depth += 1
         try:
             yield self._create_try_catch_plan(node, provenance)
@@ -2149,15 +3079,21 @@ class ExceptionLowerer:
     def _create_try_catch_plan(self, node: TryCatchStmt, provenance: CallableProvenance) -> TryCatchPlan:
         from .session import TryJumpFrame
 
-        self._require_setjmp()
-        self._session.require_helper("__btrc_trycatch_globals")
-        self._session.require_helper("__btrc_push_try")
-        self._session.require_helper("__btrc_throw")
+        error_return = self._cleanup_scope.error_return
+        if not error_return:
+            self._require_setjmp()
+            self._session.require_helper("__btrc_trycatch_globals")
+            self._session.require_helper("__btrc_push_try")
+            self._session.require_helper("__btrc_throw")
         finally_only = node.catch_block is None and node.finally_block is not None
         targeted = self._session.jump_index.targeted_names if self._session.jump_index is not None else frozenset()
         try_terminates = finally_only and ControlFlowAnalyzer.block_must_terminate(node.try_block, targeted)
+        # Under error returns the rethrow after a `finally` always reads the
+        # pending flag, the shape Stage 5 recognizes (section 4.5).
         pending_name = (
-            self._session.fresh_temp("__btrc_finally_pending") if finally_only and (not try_terminates) else None
+            self._session.fresh_temp("__btrc_finally_pending")
+            if finally_only and (error_return or not try_terminates)
+            else None
         )
         error_name = self._session.fresh_temp("__btrc_finally_error") if finally_only else ""
         raw_return = self._escapes_return(node.try_block) or self._escapes_return(node.catch_block)
@@ -2215,6 +3151,12 @@ class ExceptionLowerer:
                 return_decl = IRVarDecl(c_type=CType(text=return_c_type), name=return_name, init=return_init)
                 self._session.record_declaration(return_decl)
                 statements.append(return_decl)
+                if error_return and return_slot_managed:
+                    # D13: the return slot holds its own reference, as a slot
+                    # of the scope that holds the try statement (section 2.7).
+                    self._lifetime.cleanup_slot_expressions(return_decl, self._session.current_return_type)
+                elif error_return and return_slot_is_thread:
+                    self._lifetime.declare_direct_slot(return_decl, "__btrc_thread_free")
             jump_frame = TryJumpFrame(
                 intercept_return=intercept_return,
                 intercept_break=intercept_break,
@@ -2230,7 +3172,15 @@ class ExceptionLowerer:
                 control_depth=len(self._session.control_context),
                 callable_depth=provenance.scope_depth,
             )
-        statements.append(IRExprStmt(expr=IRCall(callee="__btrc_push_try", args=[], helper_ref="__btrc_push_try")))
+        handler_label = resume_label = ""
+        if error_return:
+            prefixes = (
+                ("__btrc_finally_entry", "__btrc_finally_body") if finally_only else ("__btrc_catch", "__btrc_try_end")
+            )
+            handler_label = self._session.fresh_temp(prefixes[0])
+            resume_label = self._session.fresh_temp(prefixes[1])
+        else:
+            statements.append(IRExprStmt(expr=IRCall(callee="__btrc_push_try", args=[], helper_ref="__btrc_push_try")))
         return TryCatchPlan(
             source=node,
             incoming=provenance.snapshot(),
@@ -2242,23 +3192,34 @@ class ExceptionLowerer:
             jump_frame=jump_frame,
             return_slot_managed=return_slot_managed,
             return_slot_is_thread=return_slot_is_thread,
+            handler_label=handler_label,
+            resume_label=resume_label,
         )
 
     @contextmanager
     def try_body_scope(self, plan: TryCatchPlan, provenance: CallableProvenance):
-        """Isolate the ordinary statement traversal for a try branch."""
+        """Isolate the ordinary statement traversal for a try branch.
+
+        Under error returns the body's outermost scope continues at the
+        statement's handler (section 2.7), whose jumps the plan keeps.
+        """
+        error_return = self._cleanup_scope.error_return
         self._session.in_try_depth += 1
         self._ownership.push_control_context("try")
         if plan.jump_frame is not None:
             plan.jump_frame.in_try_branch = True
             self._session.try_jump_stack.append(plan.jump_frame)
         plan.exceptional_capture = provenance.begin_exception_capture()
+        if error_return:
+            self._cleanup_scope.push_handler()
         try:
             with provenance.isolated_flow() as try_isolation:
                 yield
             assert try_isolation.outgoing is not None
             plan.try_flow = try_isolation.outgoing
         finally:
+            if error_return:
+                plan.handler_jumps = tuple(self._cleanup_scope.pop_handler())
             if plan.jump_frame is not None:
                 self._session.try_jump_stack.pop()
             if plan.exceptional_capture is None:
@@ -2270,6 +3231,9 @@ class ExceptionLowerer:
         if plan.try_body is None or plan.try_flow is None:
             raise CodegenError("try branch was not materialized")
         plan.user_try_falls_through = IRStatementSequence(plan.try_body.stmts).may_fall_through()
+        if error_return:
+            self._finish_handled_body(plan, provenance, exceptional_flows)
+            return
         try_tail: list[IRStmt] = []
         if self._session.uses_any_helper({"__btrc_register_cleanup", "__btrc_register_direct_cleanup"}):
             self._session.require_helper("__btrc_discard_cleanups")
@@ -2296,6 +3260,37 @@ class ExceptionLowerer:
             plan.user_catch_falls_through = True
         else:
             plan.catch_bindings = tuple(self._catch_bindings(plan.source))
+
+    def _finish_handled_body(
+        self, plan: TryCatchPlan, provenance: CallableProvenance, exceptional_flows: Sequence[CallableFlowSnapshot]
+    ) -> None:
+        """The end of a try branch under error returns: no frame to pop, and a
+        finally-only statement's error entry exists only when an error reaches it."""
+        if plan.jump_frame is not None and plan.jump_frame.try_exit_used:
+            plan.try_body = IRBlock(stmts=[plan.try_body, IRLabel(name=plan.jump_frame.try_exit_label)])
+        provenance.join_flows(*exceptional_flows, plan.try_flow)
+        plan.exceptional_entry = provenance.snapshot()
+        if plan.finally_only:
+            entry: list[IRStmt] = []
+            if plan.handler_jumps:
+                plan.statements.extend(ExceptionLowerer.finally_state_declarations(plan.error_name, plan.pending_name))
+                entry = [*ExceptionLowerer.capture_finally_error(plan.error_name, plan.pending_name), self.caught()]
+            plan.catch_body = IRBlock(stmts=entry)
+            plan.catch_flow = plan.exceptional_entry
+            plan.user_catch_falls_through = True
+        else:
+            plan.catch_bindings = tuple(self._catch_bindings(plan.source))
+
+    def caught(self) -> IRExprStmt:
+        """``__btrc_error_caught();``: a handler's entry, after it copied the message (section 2.7)."""
+        self._session.require_helper(self.CAUGHT)
+        self._session.require_helper(self.TLS_RECORD)
+        return IRExprStmt(expr=IRCall(callee=self.CAUGHT, args=[], helper_ref=self.CAUGHT))
+
+    def catch_prologue(self) -> list[IRStmt]:
+        """What a catch body runs after its binding: under error returns the
+        handler entry, before the source statements."""
+        return [self.caught()] if self._cleanup_scope.error_return else []
 
     @contextmanager
     def catch_body_scope(self, plan: TryCatchPlan, provenance: CallableProvenance):
@@ -2325,13 +3320,16 @@ class ExceptionLowerer:
             raise CodegenError("try branch was not completed")
         if plan.catch_body is None or plan.catch_flow is None:
             raise CodegenError("catch branch was not completed")
-        plan.statements.append(
-            IRIf(
-                condition=ExceptionLowerer.setjmp_success_condition(),
-                then_block=plan.try_body,
-                else_block=plan.catch_body,
+        if self._cleanup_scope.error_return:
+            plan.statements.extend(self._handled_layout(plan))
+        else:
+            plan.statements.append(
+                IRIf(
+                    condition=ExceptionLowerer.setjmp_success_condition(),
+                    then_block=plan.try_body,
+                    else_block=plan.catch_body,
+                )
             )
-        )
         continuation_flows: list[CallableFlowSnapshot] = []
         if plan.user_try_falls_through:
             continuation_flows.append(plan.try_flow)
@@ -2355,6 +3353,32 @@ class ExceptionLowerer:
         else:
             provenance.restore(plan.incoming)
 
+    @staticmethod
+    def _handled_layout(plan: TryCatchPlan) -> list[IRStmt]:
+        """The body and its handler under error returns (section 2.7).
+
+        ``B; goto R; H: <handler>; R:`` where ``H`` is the catch block or a
+        finally-only statement's error entry. The jumps that leave the body's
+        outermost scope name ``H``. A body that cannot fall through needs no
+        ``goto R`` and no ``R``; a handler no error reaches is not emitted.
+        """
+        statements: list[IRStmt] = [plan.try_body]
+        if not plan.handler_jumps:
+            return statements
+        for jump in plan.handler_jumps:
+            jump.name = plan.handler_label
+        falls_through = IRStatementSequence(statements).may_fall_through()
+        if falls_through:
+            statements.append(IRGoto(name=plan.resume_label))
+        statements.append(IRLabel(name=plan.handler_label))
+        if plan.finally_only:
+            statements.extend(plan.catch_body.stmts)
+        else:
+            statements.append(plan.catch_body)
+        if falls_through:
+            statements.append(IRLabel(name=plan.resume_label))
+        return statements
+
     @contextmanager
     def finally_body_scope(self, plan: TryCatchPlan, provenance: CallableProvenance):
         """Capture mutations made by an ordinary lowered finally block."""
@@ -2375,6 +3399,8 @@ class ExceptionLowerer:
         """Materialize a completed try/catch/finally transaction."""
         if plan.try_body is None or plan.catch_body is None:
             raise CodegenError("try/catch branches were not materialized")
+        if self._cleanup_scope.error_return:
+            return self._materialize_handled(plan, provenance, dispatch_stmts)
         frame = plan.jump_frame
         any_escape = bool(frame is not None and (frame.return_flows or frame.break_flows or frame.continue_flows))
         if plan.source.finally_block:
@@ -2444,6 +3470,93 @@ class ExceptionLowerer:
                 )
             )
         return plan.statements
+
+    def _materialize_handled(
+        self,
+        plan: TryCatchPlan,
+        provenance: CallableProvenance,
+        dispatch_stmts: Sequence[IRStmt],
+    ) -> list[IRStmt]:
+        """``materialize_try_catch`` under error returns (section 2.7).
+
+        The `finally` body follows the layout. After it, a finally-only
+        statement whose error entry exists raises the parked message again
+        when the flag was pending, and jumps to the stage covering the
+        statement; then the return, break and continue dispatch. A throw in a
+        `catch` leaves through its own scope and skips the sibling `finally`.
+        """
+        frame = plan.jump_frame
+        any_escape = bool(frame is not None and (frame.return_flows or frame.break_flows or frame.continue_flows))
+        statements = plan.statements
+        if plan.source.finally_block:
+            if plan.finally_body is None or plan.finally_result is None:
+                raise CodegenError("finally branch was not materialized")
+            if frame is not None and (not plan.finally_falls_through or not any_escape):
+                statements.append(
+                    IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.action_name)))
+                )
+                if frame.has_return_slot and not (plan.return_slot_managed or plan.return_slot_is_thread):
+                    statements.append(
+                        IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.return_name)))
+                    )
+            statements.extend(plan.finally_body.stmts)
+            parked = plan.finally_only and bool(plan.handler_jumps)
+            if plan.finally_falls_through:
+                if parked:
+                    statements.append(
+                        IRIf(
+                            condition=IRVar(name=plan.pending_name),
+                            then_block=IRBlock(stmts=self.raise_error(self.finally_error_message(plan.error_name))),
+                        )
+                    )
+                statements.extend(dispatch_stmts)
+            elif parked:
+                # Nothing reads the flag after a finally body that cannot fall
+                # through; the read goes beside its declaration, which code after
+                # that body could not keep reachable.
+                position = next(
+                    index
+                    for index, statement in enumerate(statements)
+                    if isinstance(statement, IRVarDecl) and statement.name == plan.pending_name
+                )
+                statements.insert(
+                    position + 1,
+                    IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=plan.pending_name))),
+                )
+            self._close_unreachable_end(plan, statements)
+            if plan.continuation_flows and IRStatementSequence(statements).may_fall_through():
+                continuation_entry = provenance.merge_flows(*plan.continuation_flows)
+                provenance.restore(
+                    provenance.project_mutations(
+                        all_result=plan.finally_result,
+                        continuation_entry=continuation_entry,
+                        mutated=plan.finally_mutations,
+                    )
+                )
+            else:
+                provenance.restore(plan.incoming)
+            return statements
+        if frame is not None:
+            if not any_escape:
+                statements.append(
+                    IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.action_name)))
+                )
+                if frame.has_return_slot and not (plan.return_slot_managed or plan.return_slot_is_thread):
+                    statements.append(
+                        IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name=frame.return_name)))
+                    )
+            else:
+                statements.extend(dispatch_stmts)
+        self._close_unreachable_end(plan, statements)
+        return statements
+
+    @staticmethod
+    def _close_unreachable_end(plan: TryCatchPlan, statements: list[IRStmt]) -> None:
+        """End with ``abort()`` a statement no source path leaves normally but
+        whose C may still fall through, after a return, break or continue
+        dispatch or a parked error's rethrow, so strict C sees no fall-through."""
+        if not plan.continuation_flows and IRStatementSequence(statements).may_fall_through():
+            statements.append(IRExprStmt(expr=IRCall(callee="abort", args=[], never_returns=True)))
 
     def _catch_bindings(self, node):
         if not node.catch_var:

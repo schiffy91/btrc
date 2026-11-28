@@ -362,7 +362,7 @@ class CNativeLowerer {
 		Vector<IRNode> noArguments = [];
 		IRNode abortCall = IRNode.call("abort", noArguments);
 		((IRCallPayload)abortCall.payload).neverReturns = true;
-		return IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(holder, "thread", true), "!=", IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false))), IRNode.block([
+		return IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(holder, "thread", true), "!=", self.boundary.threadToken()), IRNode.block([
 			IRNode.expressionStatement(IRNode.call("fputs", [IRNode.literal("\"BTRC native callback delivered on the wrong thread\\n\""), IRNode.variable("stderr")])),
 			IRNode.expressionStatement(abortCall)
 		]), null);
@@ -440,7 +440,7 @@ class CNativeLowerer {
 			IRNode.variableDeclaration(holderType, "holder", IRNode.cast(holderType, IRNode.call("__btrc_safe_calloc", [IRNode.literal("1"), IRNode.sizeofType("struct " + holderName)]))),
 			IRNode.assignment(receiver, IRNode.variable("receiver")),
 			IRNode.expressionStatement(self.managedLifetime.retainValue(IRNode.variable("receiver"), receiverType)),
-			IRNode.assignment(IRNode.fieldAccess(holder, "thread", true), IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false)))
+			IRNode.assignment(IRNode.fieldAccess(holder, "thread", true), self.boundary.threadToken())
 		];
 		if (!table.label.isEmpty()) {
 			createParameters.push(IRParam("char*", "label"));

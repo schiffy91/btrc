@@ -10,6 +10,7 @@ class RuntimeHelperCatalog {
 	private Map<string, int> indices;
 	private Map<string, int> intrinsicIndices;
 	private Map<string, string> realtimeIntrinsicTargets;
+	private Map<string, bool> intrinsicTargets;
 	private Map<string, string> typeProviders;
 	private Map<string, string> objectProviders;
 	private Map<string, string> materializedSources;
@@ -20,6 +21,7 @@ class RuntimeHelperCatalog {
 		self.indices = {};
 		self.intrinsicIndices = {};
 		self.realtimeIntrinsicTargets = {};
+		self.intrinsicTargets = {};
 		self.typeProviders = {};
 		self.objectProviders = {};
 		self.materializedSources = {};
@@ -67,6 +69,7 @@ class RuntimeHelperCatalog {
 				exit(1);
 			}
 			self.intrinsicIndices.put(effect.provenance, index);
+			if (effect.cCallee != "") { self.intrinsicTargets.put(effect.cCallee, true); }
 			if (effect.realtimeEffect == "safe" && effect.cCallee != "") {
 				if (self.realtimeIntrinsicTargets.has(effect.cCallee)) {
 					fprintf(stderr, "internal compiler error: compiler intrinsic C callee '%s' is owned by both '%s' and '%s'\n", effect.cCallee, self.realtimeIntrinsicTargets.get(effect.cCallee), effect.provenance);
@@ -79,6 +82,10 @@ class RuntimeHelperCatalog {
 	}
 
 	public bool has(string name) { return self.indices.has(name); }
+
+	/* Whether name is the C11 form a typed compiler intrinsic lowers to. Such
+	 * a call runs no btrc code, so error returns never guard it. */
+	public bool intrinsicTarget(string name) { return self.intrinsicTargets.has(name); }
 
 	/* Whether a call to helper `name` can return with the thread's error
 	 * pending. Lowering follows such a call with a guard; a helper that

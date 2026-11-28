@@ -442,7 +442,7 @@ class ComNativeLowerer:
                     IRBinOp(
                         IRFieldAccess(holder, "thread", arrow=True),
                         "!=",
-                        IRAddressOf(IRFieldAccess(IRVar("__btrc_tls"), "try_top")),
+                        self._boundary.thread_token(),
                     ),
                     f"{what}.{slot}: foreign holder released on the wrong thread"
                     if released
@@ -764,7 +764,7 @@ class ComNativeLowerer:
                 IRAssign(count, IRLiteral("1u")),
                 IRAssign(
                     IRFieldAccess(holder, "thread", arrow=True),
-                    IRAddressOf(IRFieldAccess(IRVar("__btrc_tls"), "try_top")),
+                    self._boundary.thread_token(),
                 ),
                 IRAssign(registered, IRLiteral("true")),
                 # The holder's one external claim on the context.

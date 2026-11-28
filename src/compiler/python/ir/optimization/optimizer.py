@@ -55,7 +55,9 @@ from .exceptions.guards import ErrorGuardPruner
 
 PUBLIC_COLLECTION_BASES = frozenset({"Array", "List", "Map", "Set", "Vector"})
 _ENTRY_POINTS = frozenset({"main", "btrc_main"})
-_CYCLABLE_RELEASE_HELPERS = frozenset({"__btrc_arc_release", "__btrc_arc_release_edge", "__btrc_arc_replace_edge"})
+_CYCLABLE_RELEASE_HELPERS = frozenset(
+    {"__btrc_arc_release", "__btrc_arc_release_edge", "__btrc_arc_replace_edge", "__btrc_arc_try_replace_edge"}
+)
 _MUTATING_UNARY_OPERATORS = frozenset({"++", "--"})
 _ASSIGNMENT_OPERATORS = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="})
 _MUTATING_CALL_SLOT = {

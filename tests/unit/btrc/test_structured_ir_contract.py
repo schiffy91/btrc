@@ -401,7 +401,11 @@ def test_type_declarations_follow_the_reference_plan() -> None:
     prototypes = unit.index("self.emitFunctionDecl(")
     globals_ = unit.index("self.emitGlobal(")
     assert forwards < planned < prototypes < globals_
-    assert emitter.count("IRTypeDeclarationPlanner.plan(m)") == 4
+    # One plan per emitter entry, as the reference emits the module's one recorded
+    # plan in each: emit, emitModuleUnit, emitRuntimeUnit, emitUnits (once for
+    # every unit) and emitHeader (the precompiled archive header, Python's
+    # emit_header).
+    assert emitter.count("IRTypeDeclarationPlanner.plan(m)") == 5
     for retired in ("emitOrderedAliases", "self.emitStruct(m.", "self.emitEnum(m.", "self.emitTaggedUnion(m."):
         assert retired not in unit
     assert "class IRTypeDeclarationPlanner {" in optimizer

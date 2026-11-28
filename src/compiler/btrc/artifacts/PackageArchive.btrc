@@ -75,7 +75,8 @@ class PackageArchiveManifest {
 
 	class Vector<string> listFields() { return ["exports", "function_declarations", "functions", "generated_units", "global_decl_names", "gpu_kernels", "helpers", "native_units", "shared_helpers", "source_files", "types"]; }
 
-	class Vector<string> fields() {
+	/* Every top-level manifest key, as Python's PackageArchiveManifest._FIELDS. */
+	class Vector<string> allFields() {
 		Vector<string> names = ["artifacts", "header_name", "impl_name", "link_plan_name", "macros", "package", "package_root", "package_source", "schema", "target", "target_spec", "toolchain"];
 		names.extend(PackageArchiveManifest.listFields());
 		return names;
@@ -167,7 +168,7 @@ class PackageArchiveManifest {
 	}
 
 	public bool valid(JSONValue manifest) {
-		Vector<string> fields = PackageArchiveManifest.fields();
+		Vector<string> fields = PackageArchiveManifest.allFields();
 		if (!manifest.isObject() || manifest.length != fields.length) { return false; }
 		for field in fields {
 			if (!manifest.has(field)) { return false; }

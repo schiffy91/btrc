@@ -359,9 +359,11 @@ class FunctionLowerer:
         previous_return_c_type = self._session.current_return_c_type
         previous_return_owned = self._session.current_return_owned
         previous_void_main = self._normalizing_void_main
+        previous_realtime = self._session.realtime_body
         self._session.current_return_c_type = ret_type
         self._session.current_return_type = decl.return_type
         self._session.current_return_owned = True
+        self._session.realtime_body = decl.is_realtime
         self._normalizing_void_main = bool(name == "main" and decl.return_type.base == "void")
         try:
             if is_vector_main and vec_param is not None:
@@ -420,6 +422,7 @@ class FunctionLowerer:
                 )
         finally:
             self._normalizing_void_main = previous_void_main
+            self._session.realtime_body = previous_realtime
             self._session.current_return_type = previous_return_type
             self._session.current_return_c_type = previous_return_c_type
             self._session.current_return_owned = previous_return_owned

@@ -631,7 +631,7 @@ class ExpressionLowerer {
 		bool convertsHostedResult = self.context.hasHostedConversion(call);
 		bool projectionRoots = self.callHasProjectionRoots(call, plan, varTypes, callableFlow);
 		if (!plan.requiresBoundary() && !projectionRoots) {
-			return self.strings.lowerRequestedHostedStringResult(call, self.lowerCallCore(call, varTypes, callableFlow));
+			return self.strings.lowerRequestedHostedStringResult(call, self.recordCallValue(self.lowerCallCore(call, varTypes, callableFlow), plan.resultType));
 		}
 		OwnershipBoundary boundary = self.callOwnership.boundary();
 		Node? receiver = plan.receiver;
@@ -667,7 +667,7 @@ class ExpressionLowerer {
 		self.completeCallPlan(plan, varTypes);
 		bool projectionRoots = self.callHasProjectionRoots(expression, plan, varTypes, callableFlow);
 		if (!plan.requiresBoundary() && !projectionRoots) {
-			return self.lowerNewCore(expression, varTypes, callableFlow);
+			return self.recordCallValue(self.lowerNewCore(expression, varTypes, callableFlow), plan.resultType);
 		}
 		OwnershipBoundary boundary = self.callOwnership.boundary();
 		int index = 0;
@@ -1031,7 +1031,7 @@ class ExpressionLowerer {
 				return IRNode.variable(owner + node.name);
 			}
 			if (self.analyzed.funcTable.has(node.name) && !varTypes.has(node.name)) {
-				return IRNode.functionReference(self.declarations.sourceFunctionSymbol(node.name));
+				return IRNode.functionReference(self.managedLifetime.foreignEntry(self.declarations.sourceFunctionSymbol(node.name)));
 			}
 			Node? constant = self.context.sourceLexicalBindings.has(node.name) ? null : self.analyzed.foldedNativeConstant(node.name);
 			if (constant != null) {
@@ -1127,7 +1127,9 @@ class ExpressionLowerer {
 			return IRNode.commaExpression(operands);
 		}
 		if (node.kind == NK_TERNARY_EXPR) {
-			return self.lowerTypedTernary(node, varTypes, callableFlow);
+			IRNode ternary = self.lowerTypedTernary(node, varTypes, callableFlow);
+			self.recordValueType(ternary, self.resolvedExpressionType(node, varTypes));
+			return ternary;
 		}
 		if (node.kind == NK_INDEX_EXPR) {
 			return self.lowerOwnedIndex(node, varTypes, callableFlow);
@@ -1149,6 +1151,9 @@ class ExpressionLowerer {
 		}
 		if (node.kind == NK_LAMBDA_EXPR) {
 			CallableLambdaPlan lambda = self.callableLowering.prepareLambda(node, varTypes, self.callableContext(varTypes, callableFlow));
+			/* A capturing lambda has an environment and is no bare function
+			 * pointer; only one without captures can reach foreign code. */
+			if (self.managedLifetime.errorReturn && !lambda.hasEnvironment) { return IRNode.functionReference(self.managedLifetime.foreignEntry(lambda.functionName)); }
 			return lambda.value;
 		}
 		if (node.kind == NK_TUPLE_LITERAL) {
@@ -1902,10 +1907,16 @@ class ExpressionLowerer {
 		}
 
 		IRNode? overloaded = self.lowerOverloadedValues(op, left, right, leftType, rightType);
-		if (overloaded != null) { return overloaded; }
+		if (overloaded != null) {
+			self.recordValueType(overloaded, self.resolvedExpressionType(node, varTypes));
+			return overloaded;
+		}
 
 		IRNode? typed = self.lowerTypedBinaryValues(op, left, right, leftType, rightType);
-		if (typed != null) { return typed; }
+		if (typed != null) {
+			if (op == "??") { self.recordValueType(typed, self.resolvedExpressionType(node, varTypes)); }
+			return typed;
+		}
 
 		/* Null coalescing evaluates `a` once at the expression site. Only its
          * declaration may be hoisted out of an enclosing control expression. */
@@ -1914,6 +1925,7 @@ class ExpressionLowerer {
 				if (!self.replaceOptionalFallback(left, right)) {
 					self.typedOperatorFail("optional-chain coalescing requires a presence ternary");
 				}
+				self.recordValueType(left, self.resolvedExpressionType(node, varTypes));
 				return left;
 			}
 			string tmp = self.context.freshTemporary("__nc");
@@ -1928,9 +1940,46 @@ class ExpressionLowerer {
 			Vector<IRNode> sequence = [];
 			sequence.push(IRNode.binary(IRNode.variable(tmp), "=", left));
 			sequence.push(IRNode.ternary(IRNode.binary(IRNode.variable(tmp), "!=", IRNode.literal("NULL")), IRNode.variable(tmp), right));
-			return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+			IRNode coalesced = IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+			self.recordValueType(coalesced, self.resolvedExpressionType(node, varTypes));
+			return coalesced;
 		}
 		return IRNode.binary(left, op, right);
+	}
+
+	/* Note the C type of a call or conditional value, for guard placement
+	 * (G1, G2): on the value itself, or on the last value of a sequence or
+	 * statement expression around it (Python's _record_value_type). */
+	/* T_new() for a literal with no elements; placement may hold its value (G1). */
+	private IRNode emptyCollection(string mangled, Vector<IRNode> noArguments) {
+		IRNode call = IRNode.call(mangled + "_new", noArguments);
+		self.managedLifetime.recordValueType(call, mangled + "*");
+		return call;
+	}
+
+	public void recordValueType(IRNode lowered, Node? type) {
+		if (type == null || !self.managedLifetime.errorReturn) { return; }
+		IRNode value = lowered;
+		while (value.kind == IRK_STMT_EXPR || value.kind == IRK_COMMA_EXPR) {
+			if (value.kind == IRK_STMT_EXPR) { value = ((IRControlPayload)value.payload).result; }
+			else { value = value.args().get(value.args().length - 1); }
+		}
+		if (value.kind == IRK_CALL || value.kind == IRK_TERNARY) {
+			self.managedLifetime.recordValueType(value, self.cTypes.lower(self.cTypes.resolveBodyType(type, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)));
+		}
+	}
+
+	/* A call's value, recorded for guard placement with the type its plan
+	 * resolved (G1); a call with no resolved type is a foreign call left
+	 * unguarded. */
+	private IRNode recordCallValue(IRNode lowered, Node? resultType) {
+		if (!self.managedLifetime.errorReturn) { return lowered; }
+		if (resultType == null) {
+			self.managedLifetime.contain(lowered);
+			return lowered;
+		}
+		self.managedLifetime.recordValueType(lowered, self.cTypes.lower(resultType));
+		return lowered;
 	}
 
 	public IRNode lowerUnary(Node node, Map<string, Node> varTypes, CallableFlowState callableFlow) {
@@ -2121,7 +2170,7 @@ class ExpressionLowerer {
 		 * consumer, so it needs no temporary and no cleanup of its own. */
 		if (node.elements().length == 0) {
 			Vector<IRNode> noArguments = [];
-			return IRNode.call(mangled + "_new", noArguments);
+			return self.emptyCollection(mangled, noArguments);
 		}
 		Vector<Node> expectedTypes = [];
 		if (elementExpected != null) {
@@ -2308,7 +2357,7 @@ class ExpressionLowerer {
 		}
 		if (node.entries().length == 0) {
 			Vector<IRNode> newArgs = [];
-			return IRNode.call(mangled + "_new", newArgs);
+			return self.emptyCollection(mangled, newArgs);
 		}
 		Vector<Node> operands = [];
 		Vector<Node> expectedTypes = [];
@@ -2429,7 +2478,7 @@ class ExpressionLowerer {
 			if (collection != null && collection.genericArgs().length > 0 && self.analyzed.isGenericClass(collection.base)) {
 				string mangled = TypeIdentity.mangleGenericType(collection.base, collection.genericArgs());
 				Vector<IRNode> newArgs = [];
-				return IRNode.call(mangled + "_new", newArgs);
+				return self.emptyCollection(mangled, newArgs);
 			}
 			return IRNode.literal("NULL");
 		}
@@ -2922,7 +2971,7 @@ class ExpressionLowerer {
 		if (node.obj != null && node.obj.kind == NK_IDENTIFIER && !varTypes.has(node.obj.name) && self.analyzed.isClass(node.obj.name)) {
 			Node? staticMethod = self.analyzed.classMethod(node.obj.name, node.field);
 			if (staticMethod != null && staticMethod.kind == NK_METHOD_DECL && staticMethod.access == "class") {
-				return IRNode.functionReference(node.obj.name + "_" + node.field);
+				return IRNode.functionReference(self.managedLifetime.foreignEntry(node.obj.name + "_" + node.field));
 			}
 		}
 		IRNode obj = self.lowerExpr(node.obj, varTypes, callableFlow);
@@ -2986,7 +3035,11 @@ class ExpressionLowerer {
 			declarations.push(IRNode.variableDeclaration(receiverType, receiverName, null));
 			Vector<IRNode> sequence = [];
 			sequence.push(IRNode.binary(receiver, "=", obj));
-			sequence.push(IRNode.ternary(IRNode.binary(receiver, "!=", IRNode.literal("NULL")), access, IRNode.literal("0")));
+			IRNode conditional = IRNode.ternary(IRNode.binary(receiver, "!=", IRNode.literal("NULL")), access, IRNode.literal("0"));
+			Node? accessType = self.resolvedExpressionType(node, varTypes);
+			self.recordValueType(access, accessType);
+			self.recordValueType(conditional, accessType);
+			sequence.push(conditional);
 			return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
 		}
 		/* Property access on a class instance. */
@@ -2994,7 +3047,9 @@ class ExpressionLowerer {
 			Vector<IRNode> gargs = [];
 			gargs.push(obj);
 			string prefix = DeclarationRegistry.instanceFunctionPrefix(self.analyzed, ot);
-			return IRNode.call(prefix + "_get_" + node.field, gargs);
+			IRNode getter = IRNode.call(prefix + "_get_" + node.field, gargs);
+			self.recordValueType(getter, self.resolvedExpressionType(node, varTypes));
+			return getter;
 		}
 		bool arrow = node.arrow;
 		/* Class and generic-class (collection) instances are heap pointers, so a

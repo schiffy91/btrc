@@ -34,6 +34,7 @@ class ScopeSnapshot {
 	public bool retOwned;
 	public int tryDepth;
 	public int trycatchDepth;
+	public bool destructorBody = false;
 	public Vector<string> borrowedLocalBindings;
 	public Vector<string> sourceLexicalBindings;
 	/* COPIES of the func-var-decl accumulator (the IRNode handles), so a lambda
@@ -141,6 +142,7 @@ class FunctionLowerer {
 		snap.retOwned = self.context.currentReturnOwned;
 		snap.tryDepth = self.context.tryDepth;
 		snap.trycatchDepth = self.context.tryCatchDepth;
+		snap.destructorBody = self.managedLifetime.destructorBody;
 		snap.lifetime = self.managedLifetime.isolate();
 		snap.jumps = self.controlFlow.isolateJumps();
 		snap.tryJumps = self.statements.isolateTryJumps();
@@ -164,6 +166,9 @@ class FunctionLowerer {
 		self.context.restoreSourceBindings(noSourceBindings);
 		self.context.tryDepth = 0;
 		self.context.tryCatchDepth = 0;
+		/* A lambda or thread entry lifted out of a destructor hook is a
+		 * function of its own: its retains take the plain form (section 2.8). */
+		self.managedLifetime.destructorBody = false;
 		self.context.currentReturnCType = retC;
 		self.context.currentReturnType = retType;
 		self.context.currentReturnOwned = true;
@@ -185,6 +190,7 @@ class FunctionLowerer {
 		self.context.currentReturnOwned = snap.retOwned;
 		self.context.tryDepth = snap.tryDepth;
 		self.context.tryCatchDepth = snap.trycatchDepth;
+		self.managedLifetime.destructorBody = snap.destructorBody;
 		self.resetExpressionInferenceMemo();
 	}
 
@@ -648,6 +654,8 @@ class FunctionLowerer {
 		self.context.currentReturnOwned = true;
 		self.context.currentClass = "";
 		self.resetFuncVarDecls();
+		bool previousRealtime = self.managedLifetime.realtimeBody;
+		self.managedLifetime.realtimeBody = d.isRealtime;
 		if (d.bodyNode != null) {
 			if (isVectorMain && vecParamType != null) {
 				Vector<Node> noParams = [];
@@ -665,11 +673,47 @@ class FunctionLowerer {
 				self.context.restoreSourceBindings(sourceBindings);
 			}
 		}
+		self.managedLifetime.realtimeBody = previousRealtime;
 		if (self.cycleReturns.isProgramEntry(fn.name)) {
 			self.cycleReturns.installProgramBoundary(fn);
 			/* An error that reaches it is reported there (section 3.3). */
 			if (self.managedLifetime.errorReturn) { fn.role = "program_entry"; }
 		}
 		return fn;
+	}
+
+	/* -- functions the compiler writes itself, under error returns --------- */
+
+	/* Open a generated function's body as a scope of its own (Python's
+	 * ExceptionLowerer.generated_frame). The builder declares its slots while
+	 * the scope is open and ends with closeGeneratedBody. Returns null
+	 * without error returns. */
+	public UnwindIsolation? openGeneratedBody() {
+		if (!self.managedLifetime.errorReturn) { return null; }
+		UnwindIsolation saved = self.managedLifetime.isolateUnwind();
+		self.managedLifetime.pushCleanupScope();
+		return saved;
+	}
+
+	/* Guard a generated body's calls, close its scope's pad, and restore the
+	 * scopes it set aside. */
+	public void closeGeneratedBody(Vector<IRNode> statements, UnwindIsolation? saved) {
+		if (saved == null) { return; }
+		self.statements.closeGeneratedScope(statements);
+		self.managedLifetime.popCleanupScope();
+		self.managedLifetime.restoreUnwind(saved);
+	}
+
+	/* The body of a generated forwarder: prefix, then return call; or, for
+	 * void, call;. Under error returns the call is guarded. */
+	public Vector<IRNode> forwardingBody(IRNode call, string result, Vector<IRNode> prefix) {
+		Vector<IRNode> body = [];
+		for statement in prefix { body.push(statement); }
+		if (result.trim() == "void") { body.push(IRNode.expressionStatement(call)); }
+		else { body.push(IRNode.returnStatement(call)); }
+		UnwindIsolation? saved = self.openGeneratedBody();
+		if (saved != null) { self.managedLifetime.recordValueType(call, result); }
+		self.closeGeneratedBody(body, saved);
+		return body;
 	}
 }

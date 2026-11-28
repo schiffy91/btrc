@@ -192,12 +192,66 @@ class ErrorGuardPruner {
 		for child in node.children() { self.renameReferences(child, aliases); }
 	}
 
-	/* Rule 5: a foreign-entry thunk whose target cannot throw only forwards.
-	 * It is deleted and every reference to it names the target. */
+	/* The functions that still read the flag after deletion, and every
+	 * function that calls one of them directly. A clean target among them
+	 * would act on an error an earlier callback left pending, a catch in it
+	 * taking that error over, so its thunk keeps the entry check (A) of
+	 * section 3.2. */
+	private Map<string, bool> observers() {
+		Map<string, bool> defined = {};
+		for unit in self.units() {
+			for definition in unit.functions {
+				if (definition.body != null) { defined.put(definition.name, true); }
+			}
+		}
+		Map<string, Vector<string>> callers = {};
+		Map<string, bool> observing = {};
+		Vector<string> pending = [];
+		for unit in self.units() {
+			for definition in unit.functions {
+				IRNode? body = definition.body;
+				if (body == null) { continue; }
+				Vector<string> callees = [];
+				ErrorGuardPruner.collectCallees(body, defined, callees);
+				for callee in callees {
+					if (!callers.has(callee)) {
+						Vector<string> none = [];
+						callers.put(callee, none);
+					}
+					callers.get(callee).push(definition.name);
+				}
+				if (!definition.errorState.isEmpty() && definition.role != "foreign_entry" && !observing.has(definition.name)) {
+					observing.put(definition.name, true);
+					pending.push(definition.name);
+				}
+			}
+		}
+		while (pending.length > 0) {
+			string name = pending.pop();
+			if (!callers.has(name)) { continue; }
+			for caller in callers.get(name) {
+				if (!observing.has(caller)) {
+					observing.put(caller, true);
+					pending.push(caller);
+				}
+			}
+		}
+		return observing;
+	}
+
+	class void collectCallees(IRNode node, Map<string, bool> defined, Vector<string> callees) {
+		if (node.kind == IRK_CALL && defined.has(((IRCallPayload)node.payload).callee)) { callees.push(((IRCallPayload)node.payload).callee); }
+		for child in node.children() { ErrorGuardPruner.collectCallees(child, defined, callees); }
+	}
+
+	/* Rule 5: a foreign-entry thunk whose target cannot throw and reads no
+	 * flag only forwards. It is deleted and every reference to it names the
+	 * target. */
 	private void deleteForwarderThunks(Vector<ErrorFunctionFlow> flows) {
+		Map<string, bool> observing = self.observers();
 		Map<string, string> aliases = {};
 		for flow in flows {
-			if (flow.owner.role == "foreign_entry" && !flow.thunkTarget.isEmpty() && !self.solution.mayThrow(flow.thunkTarget)) { aliases.put(flow.owner.name, flow.thunkTarget); }
+			if (flow.owner.role == "foreign_entry" && !flow.thunkTarget.isEmpty() && !self.solution.mayThrow(flow.thunkTarget) && !observing.has(flow.thunkTarget)) { aliases.put(flow.owner.name, flow.thunkTarget); }
 		}
 		if (aliases.length == 0) { return; }
 		for unit in self.units() {
@@ -254,7 +308,7 @@ class ErrorGuardPruner {
 			if (owner.isRealtime && (flow.edges.length > 0 || flow.raises)) { throw f"internal compiler error: realtime function '{owner.name}' has an error edge"; }
 			if (owner.role == "visit" && flow.edges.length > 0) { throw f"internal compiler error: visit function '{owner.name}' has an error edge"; }
 			self.verifyTryRetains(owner, body);
-			if (owner.role == "foreign_entry" && !self.solution.mayThrow(flow.thunkTarget)) { throw f"internal compiler error: foreign-entry thunk '{owner.name}' has a clean target"; }
+			if (owner.role == "foreign_entry" && !flow.thunkTarget.isEmpty() && !self.solution.mayThrow(flow.thunkTarget)) { throw f"internal compiler error: foreign-entry thunk '{owner.name}' has a clean target"; }
 		}
 	}
 }

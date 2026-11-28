@@ -1,10 +1,12 @@
 import Library.Core.Text.Strings;
 
+import ../../../analyzer/HostedAbi.btrc;
 import ../../../analyzer/Models.btrc;
 import ../../../analyzer/ownership/Cycles.btrc;
 import ../../../analyzer/ownership/Values.btrc;
 import ../../../generated/ast/Node.btrc;
 import ../../Model.btrc;
+import ../../runtime/Catalog.btrc;
 import ../Context.btrc;
 import ../Types.btrc;
 
@@ -82,6 +84,15 @@ class UnwindScope {
 		self.jumps.push(jump);
 		self.jumpStages.push(stage);
 	}
+}
+
+/* The cleanup-scope state a hand-built function's lowering sets aside. */
+class UnwindIsolation {
+	public Vector<string> cleanupMarkers = [];
+	public Vector<string> activeCleanupMarkers = [];
+	public Vector<int> controlCleanupStarts = [];
+	public Vector<UnwindScope> unwindScopes = [];
+	public UnwindFrame frame = UnwindFrame();
 }
 
 /* The error exit of one function body under error returns. exits are the
@@ -321,8 +332,32 @@ class ManagedLifetimeLowerer {
 	private UnwindFrame frame = UnwindFrame();
 	/* Every frame that reached its exit or read the flag, in close order. */
 	public Vector<UnwindFrame> closedFrames = [];
+	/* The targets of the foreign-entry thunks source function values name,
+	 * in first-reference order (section 3.2). */
+	public Vector<string> foreignEntryTargets = [];
+	private Map<string, bool> foreignEntryNamed = {};
 	/* The slots each function's frame exit releases, by function name. */
 	public Map<string, Vector<UnwindSlot>> frameSlots = {};
+	/* The callee table of section 4.3: which calls Stage 4 guards. */
+	private HostedAbiRepository? errorHostedAbi = null;
+	private RuntimeHelperCatalog? errorRuntime = null;
+	/* Whether the body being lowered is a realtime function's: under error
+	 * returns none of its calls is guarded (section 2.6). */
+	public bool realtimeBody = false;
+	/* Whether the body being lowered is a destructor hook's or a destroy
+	 * function's: under error returns its retains take the try form
+	 * (section 2.8). */
+	public bool destructorBody = false;
+	/* The C type of a guarded call's value, recorded by the typed lowerer
+	 * that made the call, for placement to hold it in a temporary when the
+	 * value is used inside a larger expression (G1); also a conditional's
+	 * (G2). Kept until the outermost function body that recorded it closes. */
+	private Map<IRNode, string> valueTypes = {};
+	/* Calls to foreign functions whose value has no C type the lowerer knows,
+	 * which placement leaves unguarded; kept for the whole session. */
+	private Map<IRNode, bool> containedCalls = {};
+	/* How many isolated lowerings (a lifted body, a generated function) are open. */
+	private int isolationDepth = 0;
 
 	public ManagedLifetimeLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, CycleSemantics cycles, CleanupSlotRegistry cleanupSlots, LoweringContext context, CTypeLowerer cTypes) {
 		self.analyzed = analyzed;
@@ -394,32 +429,44 @@ class ManagedLifetimeLowerer {
 			arguments.push(value);
 			return IRNode.call("__btrc_string_retain", arguments);
 		}
-		self.context.referenceHelper("__btrc_arc_retain");
+		string helper = self.retainForm("__btrc_arc_retain");
+		self.context.referenceHelper(helper);
 		Vector<IRNode> arguments = [];
 		arguments.push(value);
-		return IRNode.call("__btrc_arc_retain", arguments);
+		return IRNode.call(helper, arguments);
+	}
+
+	/* The retain helper for this point (section 2.8): under error returns the
+	 * try form in the body of a destructor hook or a destroy function, whose
+	 * failure raises and is guarded; the plain form, fatal on a destroying
+	 * object, everywhere else. */
+	private string retainForm(string plain) {
+		if (self.errorReturn && self.destructorBody) { return plain.replace("__btrc_arc_", "__btrc_arc_try_"); }
+		return plain;
 	}
 
 	public IRNode retainEdge(IRNode value, Node resolvedType, IRNode owner) {
 		if (self.managedValues.isString(resolvedType) || self.managedValues.isNative(resolvedType)) {
 			return self.retainValue(value, resolvedType);
 		}
-		self.context.referenceHelper("__btrc_arc_retain_edge");
+		string helper = self.retainForm("__btrc_arc_retain_edge");
+		self.context.referenceHelper(helper);
 		Vector<IRNode> arguments = [];
 		arguments.push(value);
 		arguments.push(owner);
-		return IRNode.call("__btrc_arc_retain_edge", arguments);
+		return IRNode.call(helper, arguments);
 	}
 
 	public IRNode adoptEdge(IRNode value, Node resolvedType, IRNode owner) {
 		if (self.managedValues.isString(resolvedType) || self.managedValues.isNative(resolvedType)) {
 			return self.noOp();
 		}
-		self.context.referenceHelper("__btrc_arc_adopt_edge");
+		string helper = self.retainForm("__btrc_arc_adopt_edge");
+		self.context.referenceHelper(helper);
 		Vector<IRNode> arguments = [];
 		arguments.push(value);
 		arguments.push(owner);
-		return IRNode.call("__btrc_arc_adopt_edge", arguments);
+		return IRNode.call(helper, arguments);
 	}
 
 	public IRNode unlinkEdge(IRNode value, Node resolvedType, IRNode owner) {
@@ -482,7 +529,10 @@ class ManagedLifetimeLowerer {
 			exit(1);
 		}
 		string access = self.cleanupSlots.ensureArcSlotAdapter(slotCType);
-		self.context.referenceHelper("__btrc_arc_replace_edge");
+		/* Clearing the edge is a release, never a try retain (D10). */
+		bool releasing = replacement.kind == IRK_LITERAL && replacement.text == "NULL";
+		string helper = releasing ? "__btrc_arc_replace_edge" : self.retainForm("__btrc_arc_replace_edge");
+		self.context.referenceHelper(helper);
 		Vector<IRNode> arguments = [];
 		arguments.push(IRNode.cast("volatile void*", IRNode.addressOf(slot)));
 		arguments.push(IRNode.functionReference(access));
@@ -490,7 +540,7 @@ class ManagedLifetimeLowerer {
 		arguments.push(owner);
 		arguments.push(self.runtimeDescriptor(self.managedValues.runtimeType(resolvedType)));
 		arguments.push(IRNode.literal(adopt ? "1" : "0"));
-		return IRNode.call("__btrc_arc_replace_edge", arguments);
+		return IRNode.call(helper, arguments);
 	}
 
 	public IRNode replaceEdge(IRNode slot, IRNode replacement, Node resolvedType, IRNode owner, bool adopt) { return self.replaceEdgeWithSlotType(slot, replacement, resolvedType, self.cTypes.lower(resolvedType), owner, adopt); }
@@ -944,11 +994,165 @@ class ManagedLifetimeLowerer {
 
 	/* The goto of a guard or raise at this point; its stage is named when
 	 * the scope closes. */
-	public IRNode unwindJump() {
+	public IRNode unwindJump() { return self.unwindJumpAt(self.unwindScope().slots.length); }
+
+	/* The goto of a guard or raise made after stage of the innermost scope's
+	 * slots were declared. */
+	public IRNode unwindJumpAt(int stage) {
 		UnwindScope scope = self.unwindScope();
 		IRNode jump = IRNode.gotoStatement("");
-		scope.addJump(scope.slots.length, jump);
+		scope.addJump(stage, jump);
 		return jump;
+	}
+
+	/* Open the handler of one try statement (section 2.7): the scope the
+	 * outermost scope of its body continues at. It has no slots. */
+	public void pushHandler() { self.unwindScopes.push(UnwindScope(self.unwindScope().slots.length)); }
+
+	/* Open the scope that a runtime-sized array declared in the middle of a
+	 * block starts (section 2.5). The array's nested block closes its pad, so
+	 * no jump from before the array enters its scope. */
+	public void pushArrayScope() { self.unwindScopes.push(UnwindScope(self.unwindScope().slots.length)); }
+
+	public void popArrayScope() { self.unwindScopes.pop(); }
+
+	/* Close the handler the innermost try opened and return the jumps that
+	 * reach it, for the statement to name after its entry label. */
+	public Vector<IRNode> popHandler() {
+		UnwindScope scope = self.unwindScopes.pop();
+		Vector<IRNode> jumps = [];
+		for jump in scope.jumps { jumps.push(jump); }
+		return jumps;
+	}
+
+	/* How many slots the innermost scope has declared so far. */
+	public int slotCount() {
+		if (!self.errorReturn) { return 0; }
+		return self.unwindScope().slots.length;
+	}
+
+	public Vector<string> slotNames() {
+		Vector<string> names = [];
+		for slot in self.unwindScope().slots { names.push(slot.name); }
+		return names;
+	}
+
+	/* -- guards, under error returns (section 2.6) ----------------------- */
+
+	class string guardedMark() { return "__btrc_guarded"; }
+
+	public void useCalleeTable(HostedAbiRepository hostedAbi, RuntimeHelperCatalog runtimeHelpers) {
+		self.errorHostedAbi = hostedAbi;
+		self.errorRuntime = runtimeHelpers;
+	}
+
+	public bool hostedFunction(string name) {
+		HostedAbiRepository? hosted = self.errorHostedAbi;
+		return hosted != null && hosted.exactFunction(name);
+	}
+
+	public bool runtimeHelper(string name) {
+		RuntimeHelperCatalog? runtime = self.errorRuntime;
+		return runtime != null && runtime.has(name);
+	}
+
+	class string entryName(string target) { return "__btrc_entry_" + target; }
+
+	/* The name a function value the source wrote refers to (section 3.2):
+	 * under error returns its target's foreign-entry thunk, which the frame
+	 * finish builds once the target's signature is lowered. */
+	public string foreignEntry(string target) {
+		if (!self.errorReturn) { return target; }
+		if (!self.foreignEntryNamed.has(target)) {
+			self.foreignEntryNamed.put(target, true);
+			self.foreignEntryTargets.push(target);
+		}
+		return ManagedLifetimeLowerer.entryName(target);
+	}
+
+	/* The open slot whose borrowed value a counting try retain counts, by its
+	 * first operand naming it, or null (slot rule 2). An adopt leaves the value
+	 * owned where it was when it fails; a replacement's failure leaves the
+	 * edge unchanged. */
+	public UnwindSlot? retainedSlot(IRNode call) {
+		if (call.kind != IRK_CALL) { return null; }
+		string callee = ((IRCallPayload)call.payload).callee;
+		if (!(callee == "__btrc_arc_try_retain" || callee == "__btrc_arc_try_retain_edge") || call.args().length == 0) { return null; }
+		IRNode held = call.args().get(0);
+		if (held.kind == IRK_VAR) {
+			int index = self.unwindScopes.length - 1;
+			while (index >= 0) {
+				for slot in self.unwindScopes.get(index).slots {
+					if (slot.name == held.name) { return slot; }
+				}
+				index = index - 1;
+			}
+		}
+		return null;
+	}
+
+	/* Whether Stage 4 follows call with a guard: the callee table of section
+	 * 4.3. Not a catalog helper without "raise", a typed intrinsic's C11
+	 * form, a hosted function that is not callback-capable, a realtime-safe
+	 * external, or a call in a realtime function. An indirect call is
+	 * guarded unless it is typed realtime. A raise has its own jump. */
+	public bool guardsCall(IRNode call) {
+		if (!self.errorReturn || self.realtimeBody || call.kind != IRK_CALL) { return false; }
+		if (self.containedCalls.has(call)) { return false; }
+		IRCallPayload payload = (IRCallPayload)call.payload;
+		string callee = payload.callee;
+		if (callee.isEmpty()) { return payload.realtimeProvenance != "typed-realtime-function"; }
+		if (callee == "__btrc_error_raise") { return false; }
+		RuntimeHelperCatalog? runtime = self.errorRuntime;
+		if (runtime != null && runtime.intrinsicTarget(callee)) { return false; }
+		if (runtime != null && (runtime.has(callee) || (!payload.helperRef.isEmpty() && runtime.has(payload.helperRef)))) {
+			return runtime.raises(callee) || runtime.raises(payload.helperRef);
+		}
+		HostedAbiRepository? hosted = self.errorHostedAbi;
+		if (hosted != null && hosted.exactFunction(callee)) { return hosted.callbackCapable(callee); }
+		IRModule? module = self.context.module;
+		return module == null || !module.realtimeSafeExternals.has(callee);
+	}
+
+	/* A call Stage 4 guards that has no guard yet. */
+	public bool unplaced(IRNode? node) {
+		if (node == null || node.kind != IRK_CALL) { return false; }
+		return ((IRCallPayload)node.payload).unwind.isEmpty() && self.guardsCall(node);
+	}
+
+	/* Mark call placed and return the guard its statement is followed by. */
+	public IRNode guard(IRNode call, int stage) {
+		((IRCallPayload)call.payload).unwind = ManagedLifetimeLowerer.guardedMark();
+		Vector<IRNode> jump = [];
+		jump.push(self.unwindJumpAt(stage));
+		return IRNode.ifStatement(self.pending(), IRNode.block(jump), null);
+	}
+
+	/* Leave a call with no typed value unguarded: only a foreign function has
+	 * one, and an error a callback raises under it, with no frame waiting, is
+	 * reported where the callback returns to it (section 3.2). */
+	public void contain(IRNode call) {
+		if (self.errorReturn) { self.containedCalls.put(call, true); }
+	}
+
+	/* A call to a compiler-generated release function, never guarded: a
+	 * release cannot raise (D2), and the hand-built function making it has
+	 * no scope. */
+	public IRNode releaseCall(string callee, Vector<IRNode> arguments) {
+		IRNode call = IRNode.call(callee, arguments);
+		if (self.errorReturn) { self.containedCalls.put(call, true); }
+		return call;
+	}
+
+	/* Note the C type of a guarded call or a conditional, for a temporary
+	 * placement may need (G1, G2). */
+	public void recordValueType(IRNode value, string cType) {
+		if (self.errorReturn && cType != "" && cType != "void") { self.valueTypes.put(value, cType); }
+	}
+
+	public string valueType(IRNode value) {
+		if (!self.valueTypes.has(value)) { return ""; }
+		return self.valueTypes.get(value);
 	}
 
 	/* Hand the jumps that leave the innermost scope to the stage it continues
@@ -982,6 +1186,42 @@ class ManagedLifetimeLowerer {
 			self.closedFrames.push(closing);
 		}
 		self.frame = UnwindFrame();
+		if (self.isolationDepth == 0) {
+			/* Every value a body recorded was placed when its statement was.
+			 * The contained calls stay: the frame finish verifies against them. */
+			self.valueTypes.clear();
+		}
+	}
+
+	/* Isolate the cleanup scopes and the frame while lowering a function the
+	 * compiler builds by hand (Python's CleanupScopeState.isolated). */
+	public UnwindIsolation isolateUnwind() {
+		UnwindIsolation saved = UnwindIsolation();
+		for marker in self.cleanupMarkers { saved.cleanupMarkers.push(marker); }
+		for marker in self.activeCleanupMarkers.keys() { saved.activeCleanupMarkers.push(marker); }
+		for start in self.controlCleanupStarts { saved.controlCleanupStarts.push(start); }
+		for scope in self.unwindScopes { saved.unwindScopes.push(scope); }
+		saved.frame = self.frame;
+		while (self.cleanupMarkers.length > 0) { self.cleanupMarkers.pop(); }
+		self.activeCleanupMarkers.clear();
+		while (self.controlCleanupStarts.length > 0) { self.controlCleanupStarts.pop(); }
+		while (self.unwindScopes.length > 0) { self.unwindScopes.pop(); }
+		self.frame = UnwindFrame();
+		self.isolationDepth = self.isolationDepth + 1;
+		return saved;
+	}
+
+	public void restoreUnwind(UnwindIsolation saved) {
+		self.isolationDepth = self.isolationDepth - 1;
+		while (self.cleanupMarkers.length > 0) { self.cleanupMarkers.pop(); }
+		self.activeCleanupMarkers.clear();
+		while (self.controlCleanupStarts.length > 0) { self.controlCleanupStarts.pop(); }
+		while (self.unwindScopes.length > 0) { self.unwindScopes.pop(); }
+		for marker in saved.cleanupMarkers { self.cleanupMarkers.push(marker); }
+		for marker in saved.activeCleanupMarkers { self.activeCleanupMarkers.put(marker, true); }
+		for start in saved.controlCleanupStarts { self.controlCleanupStarts.push(start); }
+		for scope in saved.unwindScopes { self.unwindScopes.push(scope); }
+		self.frame = saved.frame;
 	}
 
 	public void markCleanupRegistration() {
@@ -1051,6 +1291,7 @@ class ManagedLifetimeLowerer {
 		snapshot.frame = self.frame;
 		self.clearState();
 		self.frame = UnwindFrame();
+		self.isolationDepth = self.isolationDepth + 1;
 		return snapshot;
 	}
 
@@ -1070,6 +1311,7 @@ class ManagedLifetimeLowerer {
 		self.copyInts(snapshot.controlCleanupStarts, self.controlCleanupStarts);
 		for scope in snapshot.unwindScopes { self.unwindScopes.push(scope); }
 		self.frame = snapshot.frame;
+		self.isolationDepth = self.isolationDepth - 1;
 	}
 
 	private void clearState() {

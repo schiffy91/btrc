@@ -968,10 +968,13 @@ class ExpressionLowerer:
                 arguments.append(self._callable_environment_argument(callable_environment))
             if plan.dispatch is CallDispatch.SPAN_CONSTRUCTOR and len(arguments) == 1:
                 arguments.append(self._span_extent(plan.source.args[0], provenance))
-            return self._calls.materialize_requested_hosted_result(
-                plan.source,
-                self._calls.materialize(plan, callee, receiver, arguments),
-            )
+            call = self._calls.materialize(plan, callee, receiver, arguments)
+            if plan.result_type is not None:
+                # Placement holds a guarded call's value in a temporary of this type (G1).
+                self._cleanup_scope.record_value_type(call, self._types.render(plan.result_type))
+            else:
+                self._cleanup_scope.contain(call)
+            return self._calls.materialize_requested_hosted_result(plan.source, call)
 
         evaluation = self._call_boundary.start()
         row_values: dict[object, IRExpr] = {}
@@ -2126,13 +2129,15 @@ class ExpressionLowerer:
                     provenance,
                     source_owned=branch_ownership[1],
                 )
-            return self._types.lower_typed_ternary(
+            ternary = self._types.lower_typed_ternary(
                 condition,
                 true_expr,
                 false_expr,
                 self._session.type_of(node.true_expr),
                 self._session.type_of(node.false_expr),
             )
+            self._record_value_type(ternary, self._session.type_of(node))
+            return ternary
         if isinstance(node, NewExpr):
             instance_type = self._types.resolve_active_type(self._default_arguments.resolve_type(node.type))
             if instance_type is None:
@@ -2156,7 +2161,11 @@ class ExpressionLowerer:
             capture_abis = tuple((capture, provenance.return_abi_for_name(capture.name)) for capture in node.captures)
             self._session.pending_lambdas.append(LambdaPlan(node, function_name, capture_abis))
             self._declare_deferred_lambda(node, function_name, provenance)
-            return IRFunctionRef(name=function_name)
+            # A capturing lambda has an environment and is no bare function
+            # pointer; only one without captures can reach foreign code.
+            if node.captures:
+                return IRFunctionRef(name=function_name)
+            return IRFunctionRef(name=self._cleanup_scope.foreign_entry(function_name))
         if isinstance(node, TupleLiteral):
             return self._lower_aggregate(
                 self._collections.plan_tuple(node, provenance),
@@ -2212,7 +2221,7 @@ class ExpressionLowerer:
                 prefix = f"{enum_name}_" if enum_name else ""
                 return IRVar(name=f"{prefix}{name}")
         if name in self._analyzed.function_table and (not self._session.local_is_declared(name)):
-            return IRFunctionRef(name=provenance.source_function_c_name(name))
+            return IRFunctionRef(name=self._cleanup_scope.foreign_entry(provenance.source_function_c_name(name)))
         constant = self._folded_native_constants.get(name)
         if constant is not None:
             return IRCast(
@@ -2656,7 +2665,7 @@ class ExpressionLowerer:
             method = class_info.methods.get(node.field)
             symbol = f"{node.obj.name}_{node.field}"
             if method is not None and method.access == "class":
-                return IRFunctionRef(name=symbol)
+                return IRFunctionRef(name=self._cleanup_scope.foreign_entry(symbol))
             return IRVar(name=symbol)
         if obj_type and obj_type.base in self._analyzed.class_table:
             cls_info = self._analyzed.class_table[obj_type.base]
@@ -2672,7 +2681,9 @@ class ExpressionLowerer:
                         self._session.type_of(node),
                         OptionalAccessPlan(callee=f"{callee_prefix}_get_{node.field}"),
                     )
-                return IRCall(callee=f"{callee_prefix}_get_{node.field}", args=[obj])
+                getter = IRCall(callee=f"{callee_prefix}_get_{node.field}", args=[obj])
+                self._record_value_type(getter, self._session.type_of(node))
+                return getter
         if node.optional:
             return self._lower_optional_access(
                 obj,
@@ -2707,18 +2718,21 @@ class ExpressionLowerer:
             access = IRFieldAccess(obj=temporary, field=plan.field, arrow=True)
         else:
             raise ValueError("optional access plan requires a field or callee")
+        conditional = IRTernary(
+            condition=IRBinOp(left=temporary, op="!=", right=IRLiteral(text="NULL")),
+            true_expr=access,
+            false_expr=self._optional_zero(
+                result_type,
+            ),
+        )
+        self._record_value_type(access, result_type)
+        self._record_value_type(conditional, result_type)
         return IRStmtExpr(
             stmts=[IRVarDecl(c_type=CType(text=c_type), name=name)],
             result=IRCommaExpr(
                 expressions=[
                     IRBinOp(left=temporary, op="=", right=receiver),
-                    IRTernary(
-                        condition=IRBinOp(left=temporary, op="!=", right=IRLiteral(text="NULL")),
-                        true_expr=access,
-                        false_expr=self._optional_zero(
-                            result_type,
-                        ),
-                    ),
+                    conditional,
                 ]
             ),
         )
@@ -3107,6 +3121,7 @@ class ExpressionLowerer:
             right,
         )
         if overloaded is not None:
+            self._record_value_type(overloaded, self._session.type_of(node))
             return overloaded
         lowered = self._types.lower_typed_binary(
             op,
@@ -3118,8 +3133,24 @@ class ExpressionLowerer:
             left_is_optional_value=self._is_optional_value_expression(node.left),
         )
         if lowered is not None:
+            if op == "??":
+                self._record_value_type(lowered, self._session.type_of(node))
             return lowered
         return IRBinOp(left=left, op=op, right=right)
+
+    def _record_value_type(self, lowered: IRExpr, type_expr: TypeExpr | None) -> None:
+        """Note the C type of a call or conditional value, for guard placement (G1, G2).
+
+        The note lands on the value itself, or on the last value of a sequence
+        or statement expression around it.
+        """
+        if type_expr is None or not self._cleanup_scope.error_return:
+            return
+        value = lowered
+        while isinstance(value, (IRStmtExpr, IRCommaExpr)):
+            value = value.result if isinstance(value, IRStmtExpr) else value.expressions[-1]
+        if isinstance(value, (IRCall, IRTernary)):
+            self._cleanup_scope.record_value_type(value, self._types.render(type_expr))
 
     def lower_overloaded_values(self, left_type, right_type, op: str, left: IRExpr, right: IRExpr) -> IRExpr | None:
         """Lower one class operation from already-resolved operand types."""
@@ -3412,6 +3443,16 @@ class ExpressionLowerer:
             )
         assert executed.outgoing is not None
         provenance.join_flows(skipped_flow, executed.outgoing)
+        conditional = IRTernary(
+            condition=IRBinOp(
+                left=receiver,
+                op="!=",
+                right=IRLiteral(text="NULL"),
+            ),
+            true_expr=guarded,
+            false_expr=self._types.optional_zero_value(result_type),
+        )
+        self._record_value_type(conditional, result_type)
         return IRStmtExpr(
             stmts=[declaration],
             result=IRCommaExpr(
@@ -3421,15 +3462,7 @@ class ExpressionLowerer:
                         op="=",
                         right=receiver_value,
                     ),
-                    IRTernary(
-                        condition=IRBinOp(
-                            left=receiver,
-                            op="!=",
-                            right=IRLiteral(text="NULL"),
-                        ),
-                        true_expr=guarded,
-                        false_expr=self._types.optional_zero_value(result_type),
-                    ),
+                    conditional,
                 ]
             ),
         )

@@ -1246,7 +1246,7 @@ class CNativeLowerer:
                 IRBinOp(
                     IRFieldAccess(holder, "thread", arrow=True),
                     "!=",
-                    IRAddressOf(IRFieldAccess(IRVar("__btrc_tls"), "try_top")),
+                    self._boundary.thread_token(),
                 ),
                 IRBlock(
                     [
@@ -1372,9 +1372,7 @@ class CNativeLowerer:
             ),
             IRAssign(receiver, IRVar("receiver")),
             IRExprStmt(self._lifetime.retain_value(IRVar("receiver"), receiver_type)),
-            IRAssign(
-                IRFieldAccess(holder, "thread", arrow=True), IRAddressOf(IRFieldAccess(IRVar("__btrc_tls"), "try_top"))
-            ),
+            IRAssign(IRFieldAccess(holder, "thread", arrow=True), self._boundary.thread_token()),
         ]
         if table.label:
             create_params.append(IRParam(CType("char*"), "label"))

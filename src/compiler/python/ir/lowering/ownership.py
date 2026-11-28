@@ -85,6 +85,8 @@ from src.compiler.python.syntax.ast.generated import (
 from .types import CodegenError, CTypeLowerer
 
 if TYPE_CHECKING:
+    from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
+
     from .session import LoweringSession, TryJumpFrame
 
 ARC_HEADER_FIELD = "__arc"
@@ -911,16 +913,34 @@ class CleanupScopeState:
     (docs/design/error-return-exceptions.md, section 2.5).
     """
 
+    # The mark a placed call carries until its guard's label is named; the
+    # frame finish replaces it with that label (IRCall.unwind, section 2.3).
+    GUARDED = "__btrc_guarded"
+    RAISE = "__btrc_error_raise"
+
     def __init__(
         self,
         session: LoweringSession,
         *,
         cross_function_enabled: bool,
         error_return: bool = False,
+        runtime_catalog: RuntimeHelperCatalog | None = None,
     ) -> None:
         self._session = session
         self._cross_function_enabled = cross_function_enabled
         self.error_return = error_return
+        self._runtime_catalog = runtime_catalog
+        # The C type of a guarded call's value, recorded by the typed lowerer
+        # that made the call, for placement to hold it in a temporary when the
+        # value is used inside a larger expression (G1). By call identity.
+        self._value_types: dict[int, tuple[IRExpr, str]] = {}
+        # Calls to foreign functions whose value has no C type the lowerer
+        # knows, which placement leaves unguarded. By call identity. The value
+        # types are kept until the outermost function body that recorded them
+        # closes, the contained calls for the whole session.
+        self._contained: dict[int, IRExpr] = {}
+        # How many isolated lowerings (a lifted body, a generated function) are open.
+        self._isolation_depth = 0
         self._markers: list[str | None] = []
         self._active_markers: set[str] = set()
         self._control_depths: list[int] = []
@@ -928,6 +948,9 @@ class CleanupScopeState:
         self._frame = UnwindFrame([])
         # Every frame that reached its exit or read the flag, in close order.
         self.closed_frames: list[UnwindFrame] = []
+        # The foreign-entry thunk of each function a source function value
+        # names, by target, in first-reference order (section 3.2).
+        self.foreign_entries: dict[str, str] = {}
         # The slots each function's frame exit releases, by function name.
         self.frame_slots: dict[str, list[UnwindSlot]] = {}
 
@@ -940,9 +963,11 @@ class CleanupScopeState:
         self._control_depths = []
         self._unwind = []
         self._frame = UnwindFrame([])
+        self._isolation_depth += 1
         try:
             yield
         finally:
+            self._isolation_depth -= 1
             self._markers, self._active_markers, self._control_depths, self._unwind, self._frame = previous
 
     def push_control_context(self) -> None:
@@ -994,12 +1019,134 @@ class CleanupScopeState:
         the frame exit releases it."""
         self.frame_slots.setdefault(function, []).append(UnwindSlot(name, c_type, release_function=release_function))
 
-    def unwind_jump(self) -> IRGoto:
-        """The goto of a guard or raise at this point; its stage is named when the scope closes."""
+    def unwind_jump(self, stage: int | None = None) -> IRGoto:
+        """The goto of a guard or raise made after ``stage`` of the innermost
+        scope's slots were declared, by default all of them so far. Its stage
+        is named when the scope closes."""
         scope = self.unwind_scope
         jump = IRGoto(name="")
-        scope.jumps.setdefault(len(scope.slots), []).append(jump)
+        scope.jumps.setdefault(len(scope.slots) if stage is None else stage, []).append(jump)
         return jump
+
+    def push_handler(self) -> None:
+        """Open the handler of one ``try`` statement (section 2.7): the scope
+        the outermost scope of its body continues at. It has no slots."""
+        self._unwind.append(UnwindScope(len(self.unwind_scope.slots), [], {}))
+
+    def push_array_scope(self) -> None:
+        """Open the scope that a runtime-sized array declared in the middle of
+        a block starts (section 2.5). The array's nested block closes its pad,
+        so no jump from before the array enters its scope."""
+        self._unwind.append(UnwindScope(len(self.unwind_scope.slots), [], {}))
+
+    def pop_array_scope(self) -> None:
+        self._unwind.pop()
+
+    def pop_handler(self) -> list[IRGoto]:
+        """Close the handler the innermost ``try`` opened and return the jumps
+        that reach it, for the statement to name after its entry label."""
+        scope = self._unwind.pop()
+        return [jump for stage in sorted(scope.jumps) for jump in scope.jumps[stage]]
+
+    def slot_count(self) -> int:
+        """How many slots the innermost scope has declared so far."""
+        return len(self.unwind_scope.slots) if self.error_return else 0
+
+    def slot_names(self) -> list[str]:
+        return [slot.name for slot in self.unwind_scope.slots]
+
+    # -- guards, under error returns (section 2.6) -----------------------------
+
+    def guards(self, call: IRExpr) -> bool:
+        """Whether Stage 4 follows ``call`` with a guard: the callee table of section 4.3.
+
+        Not a catalog helper without ``"raise"``, a hosted function that is not
+        callback-capable, a realtime-safe external, or a call in a realtime
+        function. An indirect call is guarded unless it is typed realtime.
+        """
+        if not self.error_return or self._session.realtime_body or not isinstance(call, IRCall):
+            return False
+        if self._contained.get(id(call)) is call:
+            return False
+        callee = call.callee
+        if not isinstance(callee, str):
+            return call.realtime_provenance != "typed-realtime-function"
+        if callee == self.RAISE:
+            # A raise is followed by its own jump to the pad, not by a guard.
+            return False
+        catalog = self._runtime_catalog
+        if catalog is not None and catalog.intrinsic_target(callee):
+            return False
+        if catalog is not None and (
+            catalog.contains(callee) or (call.helper_ref and catalog.contains(call.helper_ref))
+        ):
+            return catalog.raises(callee) or catalog.raises(call.helper_ref)
+        if HOSTED_ABI.function(callee) is not None:
+            return HOSTED_ABI.callback_capable(callee)
+        return callee not in self._session.module.realtime_safe_externals
+
+    def runtime_helper(self, name: str) -> bool:
+        return self._runtime_catalog is not None and self._runtime_catalog.contains(name)
+
+    ENTRY_PREFIX = "__btrc_entry_"
+
+    def foreign_entry(self, target: str) -> str:
+        """The name a function value the source wrote refers to (section 3.2):
+        under error returns its target's foreign-entry thunk, which the frame
+        finish builds once the target's signature is lowered."""
+        if not self.error_return:
+            return target
+        return self.foreign_entries.setdefault(target, f"{self.ENTRY_PREFIX}{target}")
+
+    # The try retains that count a borrowed value (section 2.8). An adopt
+    # leaves the value owned where it was when it fails; a replacement's
+    # failure leaves the edge unchanged.
+    COUNTING_TRY_RETAINS = frozenset({"__btrc_arc_try_retain", "__btrc_arc_try_retain_edge"})
+
+    def retained_slot(self, call: IRExpr) -> UnwindSlot | None:
+        """The open slot whose borrowed value a counting try retain counts, by
+        its first operand naming it, or None (slot rule 2)."""
+        if not (
+            isinstance(call, IRCall)
+            and isinstance(call.callee, str)
+            and call.callee in self.COUNTING_TRY_RETAINS
+            and call.args
+            and isinstance(call.args[0], IRVar)
+        ):
+            return None
+        name = call.args[0].name
+        return next((slot for scope in reversed(self._unwind) for slot in scope.slots if slot.name == name), None)
+
+    def unplaced(self, call: IRExpr) -> bool:
+        """A call Stage 4 guards that has no guard yet."""
+        return isinstance(call, IRCall) and not call.unwind and self.guards(call)
+
+    def guard(self, call: IRCall, stage: int | None = None) -> IRIf:
+        """Mark ``call`` placed and return the guard its statement is followed by."""
+        call.unwind = self.GUARDED
+        return IRIf(condition=self.pending(), then_block=IRBlock(stmts=[self.unwind_jump(stage)]))
+
+    def contain(self, call: IRExpr) -> None:
+        """Leave a call with no typed value unguarded: only a foreign function
+        has one, and an error a callback raises under it, with no frame waiting,
+        is reported where the callback returns to it (section 3.2)."""
+        if self.error_return:
+            self._contained[id(call)] = call
+
+    def mark_release(self, call: IRExpr) -> None:
+        """Leave a call to a compiler-generated release unguarded: a release
+        cannot raise (D2), and the hand-built function making it has no scope."""
+        if self.error_return:
+            self._contained[id(call)] = call
+
+    def record_value_type(self, value: IRExpr, c_type: str) -> None:
+        """Note the C type of a guarded call or a conditional, for a temporary placement may need (G1, G2)."""
+        if self.error_return and c_type and c_type != "void":
+            self._value_types[id(value)] = (value, c_type)
+
+    def value_type(self, value: IRExpr) -> str:
+        entry = self._value_types.get(id(value))
+        return entry[1] if entry is not None and entry[0] is value else ""
 
     def continue_unwind(self, scope: UnwindScope, jumps: list[IRGoto]) -> None:
         """Hand the jumps that leave ``scope`` to the stage it continues at.
@@ -1039,6 +1186,10 @@ class CleanupScopeState:
             self.name_frame_exit()
             self.closed_frames.append(frame)
         self._frame = UnwindFrame([])
+        if not self._isolation_depth:
+            # Every value a body recorded was placed when its statement was.
+            # The contained calls stay: the frame finish verifies against them.
+            self._value_types.clear()
 
     def mark_cleanup_registration(self) -> None:
         if not self._markers:
@@ -1266,26 +1417,35 @@ class ManagedLifetimeLowerer:
     def require_helper(self, name: str) -> None:
         self._session.require_helper(name)
 
+    def _retain_form(self, plain: str) -> str:
+        """The retain helper for this point (section 2.8): under error returns
+        the try form in the body of a destructor hook or a destroy function,
+        whose failure raises and is guarded; the plain form, fatal on a
+        destroying object, everywhere else."""
+        if self._cleanup_scope.error_return and self._session.destructor_body:
+            return plain.replace("__btrc_arc_", "__btrc_arc_try_", 1)
+        return plain
+
     def retain_value(self, value, type_expr):
         if self._values.is_native(type_expr):
             return IRCall(
                 callee=self._values.native_lifetime_symbol(self._values.runtime_name(type_expr), "retain"), args=[value]
             )
-        helper = "__btrc_string_retain" if self._values.is_string(type_expr) else "__btrc_arc_retain"
+        helper = "__btrc_string_retain" if self._values.is_string(type_expr) else self._retain_form("__btrc_arc_retain")
         self._session.require_helper(helper)
         return IRCall(callee=helper, args=[value], helper_ref=helper)
 
     def retain_edge_value(self, value, type_expr, owner):
         if self._values.is_string(type_expr) or self._values.is_native(type_expr):
             return self.retain_value(value, type_expr)
-        helper = "__btrc_arc_retain_edge"
+        helper = self._retain_form("__btrc_arc_retain_edge")
         self._session.require_helper(helper)
         return IRCall(callee=helper, args=[value, owner], helper_ref=helper)
 
     def adopt_edge_value(self, value, type_expr, owner):
         if self._values.is_string(type_expr) or self._values.is_native(type_expr):
             return self._no_op()
-        helper = "__btrc_arc_adopt_edge"
+        helper = self._retain_form("__btrc_arc_adopt_edge")
         self._session.require_helper(helper)
         return IRCall(callee=helper, args=[value, owner], helper_ref=helper)
 
@@ -1303,7 +1463,9 @@ class ManagedLifetimeLowerer:
         if not self._values.is_arc(type_expr):
             raise ValueError("transactional edge replacement requires an ARC type")
         access = self._cleanup_slots.ensure_arc_slot_adapter(CType(text=self._types.render(type_expr)))
-        helper = "__btrc_arc_replace_edge"
+        # Clearing the edge is a release, never a try retain (D10).
+        releasing = isinstance(replacement, IRLiteral) and replacement.text == "NULL"
+        helper = "__btrc_arc_replace_edge" if releasing else self._retain_form("__btrc_arc_replace_edge")
         self._session.require_helper(helper)
         return IRCall(
             callee=helper,
@@ -1610,6 +1772,16 @@ class ManagedLifetimeLowerer:
             self._cleanup_scope.declare_slot(declaration, emitted_name=self._values.runtime_name(type_expr))
             return []
         return [self.register_cleanup_slot(declaration, type_expr)]
+
+    def release_call(self, callee: str, args: list[IRExpr]) -> IRCall:
+        """A call to a compiler-generated release function, never guarded (D2)."""
+        call = IRCall(callee=callee, args=args)
+        self._cleanup_scope.mark_release(call)
+        return call
+
+    def record_value_type(self, value: IRExpr, c_type: str) -> None:
+        """Note a generated call's C value type for guard placement (G1)."""
+        self._cleanup_scope.record_value_type(value, c_type)
 
     def declare_direct_slot(self, declaration: IRVarDecl, release_function: str) -> None:
         """Under error returns: a slot whose pad passes its value to ``release_function``."""
@@ -2367,6 +2539,7 @@ class OwnershipLowerer:
             self._session.c_array_scopes,
             self._session.jump_index,
             self._session.variable_length_declarations,
+            self._session.destructor_body,
         )
         self._managed_vars_stack = []
         self._local_c_name_scopes = []
@@ -2388,6 +2561,9 @@ class OwnershipLowerer:
         self._session.c_array_scopes = []
         self._session.jump_index = None
         self._session.variable_length_declarations = set()
+        # A lambda or thread entry lifted out of a destructor hook is a
+        # function of its own: its retains take the plain form (section 2.8).
+        self._session.destructor_body = False
         try:
             with self._cleanup_scope.isolated(), self._session.explicit_release_scope(False):
                 yield
@@ -2415,6 +2591,7 @@ class OwnershipLowerer:
                 self._session.c_array_scopes,
                 self._session.jump_index,
                 self._session.variable_length_declarations,
+                self._session.destructor_body,
             ) = session_state
 
     def push_control_context(self, kind: str) -> None:
@@ -2511,12 +2688,38 @@ class OwnershipLowerer:
 
     @contextmanager
     def finally_return_slot_guard(self, plan):
-        """Guard a finally block's intercepted return slot with managed/exception cleanup."""
+        """Guard a finally block's intercepted return slot with managed/exception cleanup.
+
+        Under error returns the slot is already a slot of the scope holding
+        the try statement (D13); here it is only an owner a `return`, `break`
+        or `continue` in the finally body releases.
+        """
         guard_return = bool(
             plan.jump_frame is not None
             and plan.jump_frame.has_return_slot
             and (plan.return_slot_managed or plan.return_slot_is_thread)
         )
+        if self._cleanup_scope.error_return:
+            if guard_return:
+                self.push_managed_scope()
+                if plan.return_slot_managed and self._session.current_return_type is not None:
+                    return_type = self._session.current_return_type
+                    self.register_synthetic_managed_slot(
+                        plan.jump_frame.return_name,
+                        self._values.runtime_name(return_type),
+                        return_type,
+                        cycle_seed=self._cycles.type_may_cycle(return_type),
+                    )
+                else:
+                    self.register_synthetic_thread_slot(plan.jump_frame.return_name)
+            try:
+                yield
+            finally:
+                if guard_return:
+                    self.pop_managed_scope()
+                if plan.finally_body is not None:
+                    plan.finally_falls_through = IRStatementSequence(plan.finally_body.stmts).may_fall_through()
+            return
         marker: str | None = None
         reg_stmts: list[IRStmt] = []
         if guard_return and plan.jump_frame is not None:
@@ -3016,6 +3219,10 @@ class OwnershipLowerer:
             force=True,
         )
         prefix: list[IRStmt] = [IRAssign(target=IRVar(name=frame.return_name), value=value)]
+        if moved_branch_c_name is not None and self._cleanup_scope.error_return:
+            # D13: the branch local moves into the return slot, which then
+            # holds the only reference (section 2.7).
+            prefix.append(IRAssign(target=IRVar(name=moved_branch_c_name), value=IRLiteral(text="NULL")))
         if moved_outer_thread_c_name is not None:
             prefix.append(IRAssign(target=IRVar(name=moved_outer_thread_c_name), value=IRLiteral(text="NULL")))
         if promote_borrowed and plan.return_type is not None:
@@ -3133,8 +3340,9 @@ class OwnershipLowerer:
         return self._cleanup_scope.exit(self._cleanup_scope.return_marker())
 
     def _emit_try_pop(self, depth: int) -> list[IRStmt]:
-        """Discard cleanup registrations and pop ``depth`` active try frames."""
-        if depth <= 0:
+        """Discard cleanup registrations and pop ``depth`` active try frames.
+        Under error returns a try statement has neither."""
+        if depth <= 0 or self._cleanup_scope.error_return:
             return []
         stmts: list[IRStmt] = []
         if self._session.uses_any_helper({"__btrc_register_cleanup", "__btrc_register_direct_cleanup"}):
@@ -3167,8 +3375,9 @@ class OwnershipLowerer:
         return [IRExprStmt(expr=expression)]
 
     def _maybe_launder_return(self, value):
-        """Prevent setjmp branch folding for managed returns inside try/catch."""
-        if self._session.in_trycatch_depth <= 0:
+        """Prevent setjmp branch folding for managed returns inside try/catch.
+        Under error returns there is no setjmp to fold across."""
+        if self._session.in_trycatch_depth <= 0 or self._cleanup_scope.error_return:
             return value
         return_type = self._session.current_return_type
         if not self._values.is_managed(return_type):

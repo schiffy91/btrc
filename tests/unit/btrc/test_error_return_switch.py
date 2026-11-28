@@ -1,15 +1,20 @@
 """btrcc reads the exception-lowering switch at its process entry, as the reference compiler does.
 
-Steps 6 and 9 of docs/design/error-return-exceptions.md. A unit lowered under
-BTRC_ERROR_RETURN=1 starts with the define. A program with no managed
-temporary and no throw is otherwise today's C; one with them has slots, pads
-and frame exits, and both compilers must emit the same C for it. `try` is
-refused under the switch until step 11.
+Steps 6 and 9 to 12 of docs/design/error-return-exceptions.md. A unit
+lowered under BTRC_ERROR_RETURN=1 starts with the define. A program with no
+managed temporary and no throw is otherwise today's C; one with them has slots,
+pads, guards, handlers and frame exits, and both compilers must emit the same C
+for it: row by row of the placement table (gate P1), for every corpus program
+with a `try` in control_flow, the nested statements of gate E2, a `return`
+through `finally` (D13), the retain forms of gate A5, and step 12's foreign
+entries, thread records, interface roles and array pads, whose solved
+effects must match too.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +25,25 @@ from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.application.results import CompilerOutput
 from tests.harness.c_output_parity import TEST_DIRECTORY, COutputParitySurvey
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.unit.python.test_error_return_lowering import (
+    A5_CAUGHT,
+    A5_ESCAPES,
+    A5_PLAIN,
+    FOREIGN_THREAD,
+    FUNCTION_VALUES,
+    INTERFACE_DISPATCH,
+    PLACEMENT_ROWS,
+    QSORT_COMPARATOR,
+    RETURN_THROUGH_FINALLY,
+    RUNTIME_ARRAY,
+    THREAD_ENTRY_THROWS,
+    THREAD_RECORDS,
+    TRY,
+    TWO_CALLBACKS,
+    e2_cases,
+    e2_source,
+    placement_program,
+)
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="requires the POSIX self-host driver")
 
@@ -33,7 +57,12 @@ SOURCE = TEST_DIRECTORY / PARITY_PROGRAM
 UNCHANGED_PROGRAM = "algorithms/LinkedList.btrc"
 # Also listed: its string temporaries become slots under the switch.
 SLOT_PROGRAM = "basics/IntToString.btrc"
-TRY_REFUSAL = "error: BTRC_ERROR_RETURN does not support try yet\n"
+# Step 11: every control_flow corpus program with a try statement.
+TRY_PROGRAMS = sorted(
+    f"control_flow/{path.name}"
+    for path in (TEST_DIRECTORY / "control_flow").glob("*.btrc")
+    if path.name[0].isupper() and re.search(r"\btry\s*\{", path.read_text(encoding="utf-8"))
+)
 # Step 9 under the switch: a throw at each scope depth, owned temporaries in
 # its operand and its scopes, a throw in a loop, an uncaught throw from main.
 STEP9_SNIPPETS = {
@@ -159,15 +188,132 @@ def test_both_compilers_emit_the_same_slots_and_pads(immutable_btrcc: Path, tmp_
     assert COutputParitySurvey.normalize(switched.stdout) == COutputParitySurvey.normalize(_reference_c(source))
 
 
-def test_both_compilers_refuse_try_under_the_switch(immutable_btrcc: Path) -> None:
-    reference = Compiler().compile(
-        SOURCE.read_text(encoding="utf-8"),
-        str(SOURCE),
-        CompilerOptions(map_stdlib_positions=True, use_cache=False, error_return=True),
+@pytest.mark.parametrize("row", sorted(PLACEMENT_ROWS))
+def test_both_compilers_place_the_same_guards(immutable_btrcc: Path, tmp_path: Path, row: str) -> None:
+    """Gate P1: one program per row of the placement table (section 2.6)."""
+    source = tmp_path / f"Placement{row.title()}.btrc"
+    source.write_text(placement_program(PLACEMENT_ROWS[row][0]), encoding="utf-8")
+    switched = _btrcc(immutable_btrcc, "1", str(source))
+
+    assert switched.returncode == 0, switched.stderr
+    assert "error_pending" in switched.stdout
+    assert COutputParitySurvey.normalize(switched.stdout) == COutputParitySurvey.normalize(_reference_c(source))
+
+
+def test_the_try_programs_are_found() -> None:
+    assert PARITY_PROGRAM in TRY_PROGRAMS and len(TRY_PROGRAMS) == 35
+
+
+@pytest.mark.parametrize("program", TRY_PROGRAMS)
+def test_both_compilers_lower_try_alike(immutable_btrcc: Path, program: str) -> None:
+    source = TEST_DIRECTORY / program
+    switched = _btrcc(immutable_btrcc, "1", str(source))
+
+    assert switched.returncode == 0, switched.stderr
+    assert "setjmp" not in switched.stdout
+    assert COutputParitySurvey.normalize(switched.stdout) == COutputParitySurvey.normalize(_reference_c(source))
+
+
+@pytest.mark.parametrize(
+    "name, text",
+    [("Try", TRY), ("ReturnThroughFinally", RETURN_THROUGH_FINALLY), ("NestedTry", e2_source(e2_cases()))],
+)
+def test_both_compilers_emit_the_same_handlers(immutable_btrcc: Path, tmp_path: Path, name: str, text: str) -> None:
+    source = tmp_path / f"{name}.btrc"
+    source.write_text(text, encoding="utf-8")
+    switched = _btrcc(immutable_btrcc, "1", str(source))
+
+    assert switched.returncode == 0, switched.stderr
+    assert "__btrc_error_caught" in switched.stdout
+    assert COutputParitySurvey.normalize(switched.stdout) == COutputParitySurvey.normalize(_reference_c(source))
+
+
+@pytest.mark.parametrize("name, text", [("Caught", A5_CAUGHT), ("Escapes", A5_ESCAPES), ("Plain", A5_PLAIN)])
+def test_both_compilers_choose_the_same_retain_forms(
+    immutable_btrcc: Path, tmp_path: Path, name: str, text: str
+) -> None:
+    """Gate A5: the try form only in a destructor hook, through a scratch temporary (section 2.8)."""
+    source = tmp_path / f"Retain{name}.btrc"
+    source.write_text(text, encoding="utf-8")
+    switched = _btrcc(immutable_btrcc, "1", str(source))
+
+    assert switched.returncode == 0, switched.stderr
+    assert ("__btrc_arc_try_retain(" in switched.stdout) == (name != "Plain")
+    assert COutputParitySurvey.normalize(switched.stdout) == COutputParitySurvey.normalize(_reference_c(source))
+
+
+STEP12_SNIPPETS = {
+    "FunctionValues": FUNCTION_VALUES,
+    "QsortComparator": QSORT_COMPARATOR,
+    "TwoCallbacks": TWO_CALLBACKS,
+    "ForeignThread": FOREIGN_THREAD,
+    "ThreadEntryThrows": THREAD_ENTRY_THROWS,
+    "ThreadRecords": THREAD_RECORDS,
+    "InterfaceDispatch": INTERFACE_DISPATCH,
+    "RuntimeArray": RUNTIME_ARRAY,
+}
+
+# Three with interfaces: one throwing implementation, one clean, and one in a
+# program that takes no function's address (D11).
+EFFECT_SNIPPETS = {
+    "ThrowingImplementation": INTERFACE_DISPATCH,
+    "CleanImplementation": INTERFACE_DISPATCH.replace(
+        'public int area() { throw "broken area"; }', "public int area() { return 0; }"
+    ),
+    "NoAddressTaken": """
+interface ICounter {
+    int next();
+}
+
+class Steady implements ICounter {
+    public Steady() {}
+    public int next() { return 1; }
+}
+
+class Failing implements ICounter {
+    public Failing() {}
+    public int next() { throw "no next"; }
+}
+
+int total(ICounter counter) { return counter.next() + counter.next(); }
+
+int main() {
+    try { print(f"{total(new Steady())} {total(new Failing())}"); } catch (string e) { print(e); }
+    return 0;
+}
+""",
+    "FunctionValues": FUNCTION_VALUES,
+    "TwoCallbacks": TWO_CALLBACKS,
+    "ThreadEntryThrows": THREAD_ENTRY_THROWS,
+}
+
+
+@pytest.mark.parametrize("name", sorted(STEP12_SNIPPETS))
+def test_both_compilers_emit_the_same_foreign_entries(immutable_btrcc: Path, tmp_path: Path, name: str) -> None:
+    """Step 12: thunks, the wait bracket, thread records, interface roles and array pads."""
+    source = tmp_path / f"{name}.btrc"
+    source.write_text(STEP12_SNIPPETS[name], encoding="utf-8")
+    switched = _btrcc(immutable_btrcc, "1", str(source))
+
+    assert switched.returncode == 0, switched.stderr
+    assert COutputParitySurvey.normalize(switched.stdout) == COutputParitySurvey.normalize(_reference_c(source))
+
+
+@pytest.mark.parametrize("name", sorted(EFFECT_SNIPPETS))
+def test_both_compilers_solve_the_same_effects(immutable_btrcc: Path, tmp_path: Path, name: str) -> None:
+    """Step 12: --emit-error-effects matches on six snippets, three with interfaces (D11)."""
+    source = tmp_path / f"{name}.btrc"
+    source.write_text(EFFECT_SNIPPETS[name], encoding="utf-8")
+    options = CompilerOptions(
+        map_stdlib_positions=True, use_cache=False, output=CompilerOutput.ERROR_EFFECTS, error_return=True
     )
-    assert reference.failure is not None and f"error: {reference.failure.message}\n" == TRY_REFUSAL
-    refused = _btrcc(immutable_btrcc, "1", str(SOURCE))
-    assert (refused.returncode, refused.stdout, refused.stderr) == (1, "", TRY_REFUSAL)
+    reference = Compiler().compile(EFFECT_SNIPPETS[name], str(source), options)
+    assert reference.failure is None, reference.failure
+    expected = "".join(f"{line}\n" for line in reference.error_effect_lines())
+
+    selfhost = _btrcc(immutable_btrcc, "1", str(source), "--emit-error-effects")
+
+    assert (selfhost.returncode, selfhost.stdout) == (0, expected), selfhost.stderr
 
 
 def test_every_unit_of_a_split_program_starts_with_the_define(immutable_btrcc: Path, tmp_path: Path) -> None:
@@ -195,7 +341,11 @@ def test_every_unit_of_a_split_program_starts_with_the_define(immutable_btrcc: P
     ],
 )
 def test_btrcc_refuses_what_the_switch_does_not_lower_yet(
-    immutable_btrcc: Path, tmp_path: Path, setting: str, arguments: tuple[str, ...], message: str
+    immutable_btrcc: Path,
+    tmp_path: Path,
+    setting: str,
+    arguments: tuple[str, ...],
+    message: str,
 ) -> None:
     paths = {"out", "out.c", "archive"}
     resolved = tuple(str(tmp_path / argument) if argument in paths else argument for argument in arguments)

@@ -54,6 +54,9 @@ class RuntimeHelperCatalog:
         self._intrinsic_effects = intrinsic_effects
         self._intrinsic_index: dict[tuple[str, str], GeneratedIntrinsicEffectRow] = {}
         self._realtime_intrinsic_targets: dict[str, str] = {}
+        self._intrinsic_targets = frozenset(
+            definition.c_callee for definition in intrinsic_effects if definition.c_callee is not None
+        )
         for definition in intrinsic_effects:
             key = (definition.receiver, definition.method)
             if key in self._intrinsic_index:
@@ -135,6 +138,14 @@ class RuntimeHelperCatalog:
         """Whether source code may name this runtime helper directly."""
 
         return name in self._source_visible_names
+
+    def intrinsic_target(self, name: str) -> bool:
+        """Whether ``name`` is the C11 form a typed compiler intrinsic lowers to.
+
+        Such a call runs no btrc code, so error returns never guard it.
+        """
+
+        return name in self._intrinsic_targets
 
     def raises(self, name: str) -> bool:
         """Whether a call to helper ``name`` can return with the thread's error pending.
