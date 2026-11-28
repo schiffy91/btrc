@@ -25,6 +25,14 @@ validated `AudioDeviceProviderOpenOutcome`. Interleaved channel selection and si
 `RealtimeAudioSamples` in `RealtimeAudio.btrc`, which composing programs can
 use too.
 
+On Windows, the endpoint ID from MMDevice identifies a capture or render
+device. The provider reads format and period capabilities from WASAPI. A
+dedicated MTA thread opens the clients, joins the MMCSS Pro Audio task, queues
+capture packets and renders on the endpoint event. It tries a low-latency
+IAudioClient3 period in shared mode. Pass `true` as the third argument to
+`AudioStreamRequest` to require exclusive access. A removed endpoint signals
+the worker through IMMNotificationClient and reports device loss at drain.
+
 On iOS, AVAudioSession supplies route UIDs and RemoteIO supplies interleaved
 float PCM. The provider exposes the current output route and available input
 ports. A known capability reports the current route's observed sample rate and

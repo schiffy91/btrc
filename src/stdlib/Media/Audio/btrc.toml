@@ -208,14 +208,14 @@ os = ["macos"]
 [[package.providers]]
 module = "Audio"
 implementation = "Native.AudioProvider"
-os = ["ios"]
+os = ["ios", "windows"]
 
 [[native.bindings]]
 module = "Native.AudioProvider"
 header = "Native/Device.h"
 language = "c"
 standard = "c11"
-os = ["ios"]
+os = ["ios", "windows"]
 symbols = [
     "BtrcAudioInventory", "BtrcAudioSession", "BtrcAudioDeviceRow", "BtrcAudioPeriod", "BtrcAudioCallback",
     "btrcAudioEnumerate", "btrcAudioFreeDevices", "btrcAudioDeviceCount", "btrcAudioDeviceAt", "btrcAudioOpen",
@@ -264,7 +264,7 @@ path = "Native/Device.c"
 language = "c"
 standard = "c11"
 modules = ["Native.AudioProvider"]
-os = ["ios"]
+os = ["ios", "windows"]
 
 [[native.sources]]
 path = "IOS/RemoteIO.m"
@@ -287,3 +287,25 @@ os = ["ios"]
 name = "Foundation"
 modules = ["Native.AudioProvider"]
 os = ["ios"]
+
+[[native.sources]]
+path = "Windows/WASAPI.c"
+language = "c"
+standard = "c11"
+modules = ["Native.AudioProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "ole32"
+modules = ["Native.AudioProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "avrt"
+modules = ["Native.AudioProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "uuid"
+modules = ["Native.AudioProvider"]
+os = ["windows"]
