@@ -206,9 +206,13 @@
 
   class_member = access_modifier member_body ;
 
-  access_modifier = "public" | "private" | "class" | "static"
+  access_modifier = [ "public" | "private" ] ( "class" | "static" )
+                  | "public" | "private"
                   (* "class" and "static" both mark a static member; the
-                     parser maps both to access "class". *) ;
+                     parser maps both to access "class". A static member is
+                     public unless "private" precedes it: "private class" and
+                     "private static" members are usable only inside their
+                     class (is_private_static), as "private" ones are. *) ;
 
   member_body = [ "abstract" ] [ "override" ] [ "@gpu" ] [ "@realtime" ]
                 [ "keep" ] method_or_field_or_property

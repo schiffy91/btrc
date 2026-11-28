@@ -645,3 +645,35 @@ class TestForHeaderComma:
     def test_condition_takes_one_expression(self):
         with pytest.raises(ParseError, match="Expected SEMICOLON, got COMMA"):
             parse_stmt("for (i = 0; i < 2, j < 3; i++) {}")
+
+
+# ---- access_modifier: a static member may say its visibility ----
+
+
+class TestStaticMemberVisibility:
+    @pytest.mark.parametrize(
+        "modifier, private",
+        [
+            ("class", False),
+            ("static", False),
+            ("public class", False),
+            ("private class", True),
+            ("private static", True),
+        ],
+    )
+    def test_static_members_record_their_visibility(self, modifier, private):
+        members = (
+            parse(f"class C {{ {modifier} int f() {{ return 0; }} {modifier} int x, y; {modifier} int p {{ get; }} }}")
+            .declarations[0]
+            .members
+        )
+        assert [member.access for member in members] == ["class"] * 4
+        assert [member.is_private_static for member in members] == [private] * 4
+        assert not members[0].return_type.is_static
+
+    def test_instance_members_keep_their_access(self):
+        members = parse("class C { private int f() { return 0; } public int x; }").declarations[0].members
+        assert [(member.access, member.is_private_static) for member in members] == [
+            ("private", False),
+            ("public", False),
+        ]

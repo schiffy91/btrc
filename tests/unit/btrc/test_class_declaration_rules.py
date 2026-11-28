@@ -1,10 +1,54 @@
-"""Class declaration rules both compilers enforce alike."""
+"""Class declaration rules both compilers enforce alike: private static members and generic interface binding."""
 
 from pathlib import Path
 
 import pytest
 
-from tests.unit.btrc.dual_frontend_harness import compile_both
+from tests.unit.btrc.dual_frontend_harness import compile_both, strict_dual_frontend_runtime
+
+PRIVATE_STATIC_CLASS = """
+    class Counter {
+        private class int created = 0;
+        private class int bump(int value) { return value + 1; }
+        private static int twice(int value) { return value * 2; }
+        public class int next() {
+            Counter.created = Counter.bump(Counter.created);
+            return Counter.twice(Counter.created);
+        }
+    }
+"""
+
+
+def test_private_static_members_are_usable_inside_their_class(semantic_btrcc: Path, tmp_path: Path) -> None:
+    source = (
+        "#include <assert.h>\n"
+        + PRIVATE_STATIC_CLASS
+        + """
+    int main() {
+        assert(Counter.next() == 2);
+        assert(Counter.next() == 4);
+        return 0;
+    }
+    """
+    )
+    strict_dual_frontend_runtime(semantic_btrcc, tmp_path, source, "private-static")
+
+
+@pytest.mark.parametrize(
+    "use, message",
+    [
+        ("Counter.bump(1)", "Cannot access private method 'bump' of class 'Counter'"),
+        ("Counter.twice(1)", "Cannot access private method 'twice' of class 'Counter'"),
+        ("Counter.created", "Cannot access private field 'created' of class 'Counter'"),
+    ],
+)
+def test_private_static_members_are_refused_outside_their_class(
+    semantic_btrcc: Path, tmp_path: Path, use: str, message: str
+) -> None:
+    source = PRIVATE_STATIC_CLASS + f"int main() {{ return {use}; }}\n"
+    for result, _ in compile_both(semantic_btrcc, tmp_path, source):
+        assert result.returncode != 0
+        assert message in result.stderr
 
 
 @pytest.mark.parametrize(

@@ -350,7 +350,7 @@ class StorageValidator {
 	}
 
 	private void validateMethodAccess(string className, Node method, Node site) {
-		if (method.access != "private") { return; }
+		if (method.access != "private" && !method.isPrivateStatic) { return; }
 		string owner = className;
 		string current = className;
 		Map<string, bool> visited = {};

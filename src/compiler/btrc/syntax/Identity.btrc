@@ -333,6 +333,7 @@ class AstCanonicalRenderer {
 		} else if (node.kind == NK_FIELD_DECL) {
 			string out = "(FieldDecl";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "access=" + self.canonStr(node.access);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_private_static=" + self.canonBool(node.isPrivateStatic);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "type=" + self.canonNode(node.type, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "initializer=" + self.canonNode(node.initializer, d + 1);
@@ -344,6 +345,7 @@ class AstCanonicalRenderer {
 		} else if (node.kind == NK_METHOD_DECL) {
 			string out = "(MethodDecl";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "access=" + self.canonStr(node.access);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_private_static=" + self.canonBool(node.isPrivateStatic);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "return_type=" + self.canonNode(node.returnType, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_constructor=" + self.canonBool(node.isConstructor);
@@ -364,6 +366,7 @@ class AstCanonicalRenderer {
 		} else if (node.kind == NK_PROPERTY_DECL) {
 			string out = "(PropertyDecl";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "access=" + self.canonStr(node.access);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_private_static=" + self.canonBool(node.isPrivateStatic);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "type=" + self.canonNode(node.type, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "has_getter=" + self.canonBool(node.hasGetter);

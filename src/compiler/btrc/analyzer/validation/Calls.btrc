@@ -186,7 +186,7 @@ class CallValidator {
 	}
 
 	private void validateMethodAccess(string className, Node method, Node site) {
-		if (method.access != "private") { return; }
+		if (method.access != "private" && !method.isPrivateStatic) { return; }
 		if (!self.state.owner.startsWith(className + ".")) {
 			TypeValidator.fail("Cannot access private method '" + method.name + "' of class '" + className + "'", site);
 		}

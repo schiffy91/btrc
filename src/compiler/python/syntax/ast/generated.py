@@ -183,6 +183,7 @@ class Param:
 @dataclass(kw_only=True)
 class FieldDecl:
     access: str = ""
+    is_private_static: bool = False
     type: TypeExpr
     name: str = ""
     initializer: Optional[expr] = None
@@ -195,6 +196,7 @@ class FieldDecl:
 @dataclass(kw_only=True)
 class MethodDecl:
     access: str = ""
+    is_private_static: bool = False
     return_type: TypeExpr
     name: str = ""
     is_constructor: bool = False
@@ -215,6 +217,7 @@ class MethodDecl:
 @dataclass(kw_only=True)
 class PropertyDecl:
     access: str = ""
+    is_private_static: bool = False
     type: TypeExpr
     name: str = ""
     has_getter: bool = False

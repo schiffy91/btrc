@@ -2809,7 +2809,7 @@ class ExpressionAnalyzer:
         )
 
     def _validate_private_member_access(self, member, owner, kind, name, expression):
-        if member.access == "private" and (
+        if (member.access == "private" or member.is_private_static) and (
             self.session.current_class is None or self.session.current_class.name != owner
         ):
             self.session.error(
