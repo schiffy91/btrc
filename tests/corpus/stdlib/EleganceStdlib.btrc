@@ -107,6 +107,16 @@ void testDeclarativeCli() {
 	Expect.isTrue(sub.flag("verbose"));
 	Expect.strEq(sub.command, "deploy");
 	Expect.isTrue(sub.subcommand != null && sub.subcommand.option("host") == "box1");
+	root.option("--profile", "NAME", "", "", "local");
+	root.option("--owner", "NAME", "", "", "", true);
+	CLIParsed missing = root.parse(["deploy"]);
+	Expect.isTrue(missing.errorMessage().contains("--owner"));
+	Expect.isTrue(missing.errorMessage().contains("--host"));
+	CLIParsed complete = root.parse(["--owner", "user", "deploy", "--host=box1"]);
+	Expect.isTrue(complete.ok());
+	Expect.strEq(complete.option("profile"), "local");
+	Expect.strEq(complete.option("owner"), "user");
+	Expect.isTrue(root.parse(["deploy", "--help"]).helpRequested);
 }
 
 void testFileSystemAndTestDir() {
