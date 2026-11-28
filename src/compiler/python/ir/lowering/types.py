@@ -1059,7 +1059,10 @@ class CTypeLowerer:
     @staticmethod
     def _replace_value_fallback(expr: IRExpr, fallback: IRExpr) -> IRExpr | None:
         if isinstance(expr, IRTernary):
-            return replace(expr, false_expr=fallback)
+            # In place, as btrcc does: the conditional keeps the value type its
+            # lowerer recorded for guard placement (G2).
+            expr.false_expr = fallback
+            return expr
         if isinstance(expr, IRStmtExpr):
             result = CTypeLowerer._replace_value_fallback(expr.result, fallback)
             return replace(expr, result=result) if result is not None else None
