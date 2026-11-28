@@ -464,7 +464,10 @@ class FeNativeDeclarationImporter {
 			var arguments = self.readerArguments(binding, plan, target, sysroot);
 			commands.push(arguments);
 			string key = self.readerGroupKey(arguments);
-			if (!groups.has(key)) { groups.put(key, new Vector<int>()); }
+			if (!groups.has(key)) {
+				Vector<int> members = [];
+				groups.put(key, members);
+			}
 			groups.get(key).push(index);
 		}
 

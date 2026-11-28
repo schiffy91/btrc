@@ -9,7 +9,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #if defined(__APPLE__)
+#include <crt_externs.h>
 #include <stdint.h>
+#include <string.h>
 #include <mach-o/dyld.h>
 #endif
 
@@ -115,6 +117,13 @@ static inline char *btrcPosixProgramName(void) {
 	}
 	return NULL;
 #elif defined(__APPLE__)
+	char **arguments = *_NSGetArgv();
+	if (arguments && arguments[0]) {
+		size_t size = strlen(arguments[0]) + 1;
+		char *name = (char *)malloc(size);
+		if (name) { memcpy(name, arguments[0], size); }
+		return name;
+	}
 	uint32_t size = 0;
 	(void)_NSGetExecutablePath(NULL, &size);
 	if (size == 0 || size > 1048576u) { return NULL; }

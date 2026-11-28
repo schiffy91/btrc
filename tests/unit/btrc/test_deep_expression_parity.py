@@ -127,7 +127,7 @@ class StackWorker implements IWorkerRequestHandler {
     public string handle(string request) { return Strings.fromInt((int)getpid()); }
 }
 
-int runCompiler(int argc, char** argv) {
+int runCompiler() {
     if (ProcessThreads.count() != 1) { return 10; }
     var pools = HostWorkerPools();
     IWorkerPool? opened = pools.open(2, StackWorker());
@@ -147,8 +147,9 @@ int runCompiler(int argc, char** argv) {
     return 0;
 }
 
-int main(int argc, char** argv) {
-    return BtrccCompilerStack.run(runCompiler, argc, argv);
+int main() {
+    if (!BtrccCompilerStack.prepare()) { return 1; }
+    return runCompiler();
 }
 """
     )

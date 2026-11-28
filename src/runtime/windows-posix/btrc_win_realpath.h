@@ -27,6 +27,7 @@ unsigned long GetFileAttributesW(const wchar_t *name);
 /* Platform.programName's source. windows.h spells the module handle
    `struct HINSTANCE__ *`; NULL names the process's own executable. */
 struct HINSTANCE__;
+wchar_t *GetCommandLineW(void);
 unsigned long GetModuleFileNameW(struct HINSTANCE__ *module, wchar_t *path,
                                  unsigned long capacity);
 int MultiByteToWideChar(unsigned int code_page, unsigned long flags,

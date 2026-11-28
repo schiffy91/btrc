@@ -8,6 +8,7 @@
  * includes/imports.
  */
 
+import Library.System.Platform;
 import Library.System.Terminal.Console;
 
 import ../cli/Driver.btrc;
@@ -30,8 +31,8 @@ class FrontendInspectionCommand {
 
 	private string usage() { return "usage: frontend [--strict-imports | --relaxed-imports] " + "[--no-stdlib] [--target OS-ARCH[-ENV]] <file.btrc>\n" + "--target selects one of " + Strings.join(FePackageTarget.labels(), ", ") + "; default: this host"; }
 
-	public int run(int argc, char** argv) {
-		if (argc < 2) {
+	public int run(Vector<string> arguments) {
+		if (arguments.length == 0) {
 			Console.error(self.usage());
 			return 1;
 		}
@@ -41,9 +42,9 @@ class FrontendInspectionCommand {
 		string target = "";
 		bool targetGiven = false;
 		bool targetRepeated = false;
-		int argumentIndex = 1;
-		while (argumentIndex < argc) {
-			string option = Strings.copy(argv[argumentIndex]);
+		int argumentIndex = 0;
+		while (argumentIndex < arguments.length) {
+			string option = arguments[argumentIndex];
 			if (option == "--no-stdlib") {
 				includeStdlib = false;
 			} else if (option == "--strict-imports") {
@@ -52,19 +53,19 @@ class FrontendInspectionCommand {
 				strictImports = false;
 			} else if (option == "--target") {
 				argumentIndex++;
-				if (argumentIndex >= argc) {
+				if (argumentIndex >= arguments.length) {
 					Console.error("--target requires OS-ARCH[-ENV]");
 					return 1;
 				}
 				if (targetGiven) { targetRepeated = true; }
 				targetGiven = true;
-				target = Strings.copy(argv[argumentIndex]);
+				target = arguments[argumentIndex];
 			} else {
 				break;
 			}
 			argumentIndex++;
 		}
-		if (argumentIndex >= argc) {
+		if (argumentIndex >= arguments.length) {
 			Console.error(self.usage());
 			return 1;
 		}
@@ -88,9 +89,9 @@ class FrontendInspectionCommand {
 			return 1;
 		}
 		target = selected.label();
-		string path = Strings.copy(argv[argumentIndex]);
+		string path = arguments[argumentIndex];
 		string source = self.sourceFiles.readRequired(path);
-		BtrccRuntimePaths runtimePaths = BtrccRuntimePaths(Strings.copy(argv[0]));
+		BtrccRuntimePaths runtimePaths = BtrccRuntimePaths(Platform.programName());
 		BtrccDataPaths dataPaths = runtimePaths.resolve();
 		if (!dataPaths.valid) {
 			Console.error(dataPaths.diagnostic);
@@ -110,4 +111,4 @@ class FrontendInspectionCommand {
 	}
 }
 
-int main(int argc, char** argv) { return FrontendInspectionCommand(BtrccOutput(stdout)).run(argc, argv); }
+int main(Vector<string> arguments) { return FrontendInspectionCommand(BtrccOutput(stdout)).run(arguments); }

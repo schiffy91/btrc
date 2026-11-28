@@ -3489,7 +3489,7 @@ class FeNativeLinkPlan {
 				}
 			}
 		}
-		var names = new Map<string, bool>();
+		Map<string, bool> names = {};
 		if (document.has("generated-units")) {
 			var records = document.get("generated-units");
 			if (!records.isArray()) { return null; }

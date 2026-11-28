@@ -400,11 +400,30 @@ static inline char *btrc_win_getcwd(char *buffer, size_t capacity) {
 #endif
 #define getcwd btrc_win_getcwd
 
-/* The executable's path as UTF-8, or NULL. The CRT's wide program name
-   (_get_wpgmptr) exists only in a program entered through wmain, and a btrc
-   program's entry is main, so ask the loader. A result that fills the buffer
-   was truncated: double it, up to the longest path Windows can name. */
+/* Read the invoked name before falling back to the loader's executable path.
+   The CRT parses argv[0] separately: quotes group whitespace and backslashes
+   are literal. Read the UTF-16 command line to preserve non-ASCII names. */
 static inline char *btrcWinProgramName(void) {
+    const wchar_t *command = GetCommandLineW();
+    if (command && *command) {
+        const wchar_t *end = command;
+        int quoted = 0;
+        while (*end && (quoted || (*end != L' ' && *end != L'\t'))) {
+            if (*end == L'"') { quoted = !quoted; }
+            end++;
+        }
+        wchar_t *name = (wchar_t *)malloc(((size_t)(end - command) + 1) * sizeof(wchar_t));
+        if (!name) { return NULL; }
+        size_t length = 0;
+        while (command != end) {
+            if (*command != L'"') { name[length++] = *command; }
+            command++;
+        }
+        name[length] = 0;
+        char *text = btrc_win_path_to_utf8(name);
+        free(name);
+        return text;
+    }
     for (unsigned long capacity = 260; capacity <= 65536; capacity *= 2) {
         wchar_t *wide = (wchar_t *)malloc((size_t)capacity * sizeof(wchar_t));
         if (!wide) { return NULL; }

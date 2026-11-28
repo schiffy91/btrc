@@ -132,7 +132,7 @@ class BtrccOptions {
 		self.showStdlibDirectory = false;
 		self.target = "";
 		self.linkPlanPath = "";
-		self.inputIndex = 1;
+		self.inputIndex = -1;
 		self.diagnostic = "";
 	}
 }
