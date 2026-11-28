@@ -33,6 +33,18 @@ def _emit_with_stdlib(source: str) -> str:
     return compiler.pipeline.emit(compiler.pipeline.optimize(module, options))
 
 
+def _statement_at(text: str, position: int) -> str:
+    """The emitted line holding ``position``.
+
+    Under error returns guard placement puts each guarded call in a statement
+    of its own (G1), so an evaluation order spans lines; the order checks read
+    the function body and use this only for facts of one statement.
+    """
+    start = text.rfind("\n", 0, position) + 1
+    end = text.find("\n", position)
+    return text[start : end if end >= 0 else len(text)]
+
+
 def _compile_and_run_strict_c11(generated: str, tmp_path: Path, c_compiler: str, stem: str) -> None:
     source = tmp_path / f"{stem}.c"
     executable = tmp_path / stem
@@ -190,12 +202,11 @@ def test_mutex_set_evaluates_receiver_before_value_under_strict_c11(tmp_path: Pa
             return step == 2 && result == 7 ? 0 : 1;
         }
     """)
-    setter = next(
-        line for line in generated.splitlines() if "__btrc_mutex_val_set(" in line and not line.startswith("static ")
-    )
+    main = generated[generated.index("int main(void)") :]
+    store = main.index("__btrc_mutex_val_set(")
 
-    assert setter.index("step = 1") < setter.index("nextValue()")
-    assert re.search(r"__btrc_mutex_receiver_\d+ = ", setter)
+    assert main.index("step = 1") < main.index("nextValue()") < store
+    assert re.search(r"__btrc_mutex_receiver_\d+ = ", _statement_at(main, store))
 
     source = tmp_path / "mutex_set_order.c"
     executable = tmp_path / "mutex_set_order"
@@ -268,15 +279,14 @@ def test_owned_temporary_mutex_set_and_get_release_receiver_under_strict_c11(
         }
     """)
     main = generated[generated.index("int main(void)") :]
-    setter = next(line for line in main.splitlines() if "__btrc_mutex_val_set(" in line)
-    getter = next(line for line in main.splitlines() if "__btrc_mutex_val_get(" in line)
+    store = main.index("__btrc_mutex_val_set(", main.index("makeMutex(1)"))
+    store_release = main.index("__btrc_arc_release_acyclic(", store)
+    load = main.index("__btrc_mutex_val_get(", main.index("makeMutex(3)"))
+    load_release = main.index("__btrc_arc_release_acyclic(", load)
 
-    assert setter.index("makeMutex(1)") < setter.index("__btrc_mutex_val_set(")
-    assert setter.index("__btrc_mutex_val_set(") < setter.index("__btrc_arc_release_acyclic(")
-    assert "(&__btrc_mutex_arc_descriptor)" in setter
-    assert getter.index("__btrc_mutex_val_get(") < getter.index("__btrc_arc_release_acyclic(")
-    assert re.search(r"__btrc_call_result_\d+ = .*__btrc_mutex_val_get", getter)
-    assert "(&__btrc_mutex_arc_descriptor)" in getter
+    assert "(&__btrc_mutex_arc_descriptor)" in _statement_at(main, store_release)
+    assert re.search(r"__btrc_call_result_\d+ = .*__btrc_mutex_val_get", _statement_at(main, load))
+    assert "(&__btrc_mutex_arc_descriptor)" in _statement_at(main, load_release)
 
     _compile_and_run_strict_c11(generated, tmp_path, c_compiler, "mutex_owned_receiver")
 
@@ -304,13 +314,11 @@ def test_mutex_set_releases_owned_managed_rhs_under_strict_c11(tmp_path: Path, c
             return alive == 0 ? 0 : 1;
         }
     """)
-    setter = next(
-        line for line in generated.splitlines() if "__btrc_mutex_val_set(" in line and not line.startswith("static ")
-    )
-
-    assert setter.index("Box_new(2)") < setter.index("__btrc_mutex_val_set(")
-    assert setter.index("__btrc_mutex_val_set(") < setter.rindex("__btrc_arc_release_acyclic(")
-    assert setter.count("__btrc_arc_release_acyclic(") >= 2
+    main = generated[generated.index("int main(void)") :]
+    store = main.index("__btrc_mutex_val_set(", main.index("Box_new(2)"))
+    # The kept receiver and the owned right-hand side are both released after the store.
+    after_store = main[store : main.index("__btrc_release_slot", store)]
+    assert after_store.count("__btrc_arc_release_acyclic(") >= 2
 
     _compile_and_run_strict_c11(generated, tmp_path, c_compiler, "mutex_owned_rhs")
 
@@ -384,12 +392,14 @@ def test_new_mutex_constructor_shares_the_owned_call_boundary(tmp_path: Path, c_
         }
     """)
     main = generated[generated.index("int main(void)") :]
-    constructors = [line for line in main.splitlines() if "__btrc_mutex_val_create(" in line]
 
-    assert len(constructors) == 2
-    for constructor in constructors:
-        assert constructor.index("Box_new()") < constructor.index("__btrc_mutex_val_create(")
-        assert constructor.index("__btrc_mutex_val_create(") < constructor.index("__btrc_arc_release_acyclic(")
+    assert main.count("__btrc_mutex_val_create(") == 2
+    position = 0
+    for _ in range(2):
+        payload = main.index("Box_new()", position)
+        create = main.index("__btrc_mutex_val_create(", payload)
+        # The owned payload operand is released only after the constructor took it.
+        position = main.index("__btrc_arc_release_acyclic(", create)
 
     _compile_and_run_strict_c11(generated, tmp_path, c_compiler, "new_mutex_owned_boundary")
 
@@ -539,9 +549,9 @@ def test_mutex_evaluates_initializer_before_transport_allocation():
             return 0;
         }
     """)
-    initializer = next(line for line in generated.splitlines() if "__btrc_mutex_val_t* value =" in line)
+    main = generated[generated.index("int main(void)") :]
 
-    assert initializer.index("nextValue()") < initializer.index("__btrc_safe_realloc")
+    assert main.index("nextValue()") < main.index("__btrc_safe_realloc") < main.index("__btrc_mutex_val_t* value =")
 
 
 def test_mutex_destroy_clears_and_releases_an_owned_arc_slot():
