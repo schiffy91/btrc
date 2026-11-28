@@ -681,6 +681,8 @@ class ExpressionTypeResolver {
 		if (node.kind == NK_TERNARY_EXPR) {
 			Node? trueType = self.inferTypeRawMemoized(node.trueExpr, a, operators, varTypes);
 			Node? falseType = self.inferTypeRawMemoized(node.falseExpr, a, operators, varTypes);
+			/* C promotes two _Bool arms to int; a btrc conditional over two bools stays bool. */
+			if (self.boolScalar(trueType, a) && self.boolScalar(falseType, a)) { return SemanticTypeSystem.primitive("bool"); }
 			Node? numericType = NumericSemantics.resultType(SemanticTypeSystem.resolveOuterTypedefType(trueType, a.typedefTable), SemanticTypeSystem.resolveOuterTypedefType(falseType, a.typedefTable), a);
 			if (numericType != null) { return numericType; }
 			if (operators.isNullType(trueType) && falseType != null) {

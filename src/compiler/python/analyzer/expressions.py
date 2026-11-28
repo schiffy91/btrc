@@ -1480,6 +1480,9 @@ class ExpressionAnalyzer:
             return replace(false_type, is_nullable=True)
         if false_is_null and self.types.is_pointer_value(true_type):
             return replace(true_type, is_nullable=True)
+        # C promotes two _Bool arms to int; a btrc conditional over two bools stays bool.
+        if self._is_bool_scalar(true_type) and self._is_bool_scalar(false_type):
+            return TypeExpr(base="bool")
         numeric = self.types.numeric_result_type(
             self.types.canonical_type(true_type),
             self.types.canonical_type(false_type),
