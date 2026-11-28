@@ -306,6 +306,12 @@ def test_every_golden_belongs_to_a_corpus_source() -> None:
     assert not orphans, "golden output with no source: " + ", ".join(sorted(orphans))
 
 
+# The Khronos Vulkan headers are vendored unchanged (docs/design/gpu-native.md,
+# decision 24). Their directory names are the headers' own include paths:
+# vulkan_core.h includes "vk_video/...", so they keep the upstream spelling.
+_VENDORED_HEADER_TREES = (Path("GPU/Vulkan/khronos"),)
+
+
 def test_stdlib_package_directories_and_modules_use_pascal_case_acronyms() -> None:
     """Owned packages use exact case; the Windows POSIX overlays live in src/runtime/windows-posix."""
     library = REPO / "src/stdlib"
@@ -318,6 +324,8 @@ def test_stdlib_package_directories_and_modules_use_pascal_case_acronyms() -> No
             if directory == Path("."):
                 continue
             package_directories.add(directory)
+            if any(directory == tree or tree in directory.parents for tree in _VENDORED_HEADER_TREES):
+                continue
             if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", directory.name) or acronyms.search(directory.name):
                 offenders.append(str(directory))
         if source.suffix == ".btrc" and acronyms.search(source.stem):
