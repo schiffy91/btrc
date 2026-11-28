@@ -7,6 +7,81 @@
 schema-version = 1
 
 [[members]]
+type = "AESBlock"
+name = "doubleByte"
+doc = "Multiplies a byte by x in GF(2^8), modulo x^8 + x^4 + x^3 + x + 1, without a branch."
+
+[[members]]
+type = "AESBlock"
+name = "encrypt"
+doc = "Encrypts one 16-byte block and wipes the working state."
+
+[[members]]
+type = "AESBlock"
+name = "expand"
+doc = "Expands a key into its round keys."
+
+[[members]]
+type = "AESBlock"
+name = "product"
+doc = "Multiplies two bytes in GF(2^8), selecting with masks instead of branches."
+
+[[members]]
+type = "AESBlock"
+name = "square"
+doc = "Squares a byte in GF(2^8)."
+
+[[members]]
+type = "AESBlock"
+name = "substitute"
+doc = "The AES S-box entry of one byte, computed without a table."
+
+[[members]]
+type = "AESGCM"
+name = "absorb"
+doc = "Folds `length` bytes into a GHASH accumulator, 16 at a time, with the last block padded with zeros."
+
+[[members]]
+type = "AESGCM"
+name = "authenticate"
+doc = "Computes the 16-byte tag over the associated data and the ciphertext, and wipes the hash key and accumulator."
+
+[[members]]
+type = "AESGCM"
+name = "counterBlock"
+doc = "Writes a 16-byte counter block: the 12-byte nonce, then `counter` as a 32-bit big-endian number."
+
+[[members]]
+type = "AESGCM"
+name = "crypt"
+doc = "Encrypts or decrypts `length` bytes in counter mode, starting at counter 2 as GCM does."
+
+[[members]]
+type = "AESGCM"
+name = "multiply"
+doc = "Multiplies a 16-byte GHASH accumulator by the hash key in GF(2^128), in place, with masks instead of branches."
+
+[[members]]
+type = "AESGCM"
+name = "open"
+doc = "Checks the tag and decrypts only when it matches."
+
+[[members]]
+type = "AESGCM"
+name = "openBytes"
+doc = "Checks and decrypts what `sealBytes` returned."
+
+[[members]]
+type = "AESGCM"
+name = "seal"
+doc = "Encrypts `length` bytes and writes the detached 16-byte tag."
+
+[[members]]
+type = "AESGCM"
+name = "sealBytes"
+doc = "Encrypts a message and returns the ciphertext followed by the 16-byte tag."
+
+[[members]]
 type = "Array"
 name = "contains"
 doc = "Whether any slot equals `val`, by a linear scan."
@@ -75,6 +150,41 @@ doc = "A new array with the elements from `start` up to, not including, `end`."
 type = "Array"
 name = "swap"
 doc = "Exchanges the elements at two indexes."
+
+[[members]]
+type = "BLAKE2b"
+name = "digest"
+doc = "Writes the `digestLength`-byte digest of one buffer."
+
+[[members]]
+type = "BLAKE2b"
+name = "digestBytes"
+doc = "The `digestLength`-byte digest of one `Bytes` buffer."
+
+[[members]]
+type = "BLAKE2b"
+name = "finish"
+doc = "Writes the digest to `out` and clears everything the message left in this instance."
+
+[[members]]
+type = "BLAKE2b"
+name = "finishBytes"
+doc = "Finishes the hash and returns the digest."
+
+[[members]]
+type = "BLAKE2b"
+name = "initial"
+doc = "One of the eight 64-bit initialization words, which BLAKE2b shares with SHA-512."
+
+[[members]]
+type = "BLAKE2b"
+name = "update"
+doc = "Adds `length` bytes to the message."
+
+[[members]]
+type = "BLAKE2b"
+name = "updateBytes"
+doc = "Adds the bytes of `data` to the message, copying them through a stack buffer that is wiped afterwards."
 
 [[members]]
 type = "Base64"
@@ -342,6 +452,81 @@ name = "zeros"
 doc = "A new buffer of `count` zero bytes."
 
 [[members]]
+type = "CRC32"
+name = "crc"
+doc = "The CRC-32 of the bytes from `start` up to, not including, `end`."
+
+[[members]]
+type = "ChaCha20"
+name = "keystream"
+doc = "Writes `length` bytes of keystream, starting at block `counter`."
+
+[[members]]
+type = "ChaCha20"
+name = "load"
+doc = "Reads a 32-bit little-endian word."
+
+[[members]]
+type = "ChaCha20"
+name = "permute"
+doc = "Applies the 20 ChaCha rounds to a 16-word state, in place, without the final addition of the input."
+
+[[members]]
+type = "ChaCha20"
+name = "quarterRound"
+doc = "Applies the ChaCha quarter round to four words of a state, in place."
+
+[[members]]
+type = "ChaCha20"
+name = "rotateLeft"
+doc = "Rotates a 32-bit word left."
+
+[[members]]
+type = "ChaCha20"
+name = "setKey"
+doc = "Writes the constant \"expand 32-byte k\" and a 32-byte key into the first 12 words of a state."
+
+[[members]]
+type = "ChaCha20"
+name = "store"
+doc = "Writes a 32-bit word as 4 little-endian bytes."
+
+[[members]]
+type = "ChaCha20"
+name = "subkey"
+doc = "HChaCha20: derives a 32-byte subkey from a 32-byte key and 16 nonce bytes."
+
+[[members]]
+type = "ChaCha20"
+name = "xorKeystream"
+doc = "Exclusive-ors `length` bytes with the keystream that starts at block `counter`; encryption and decryption are the same call."
+
+[[members]]
+type = "ChaCha20Poly1305"
+name = "authenticate"
+doc = "Computes the 16-byte tag over the associated data and the ciphertext."
+
+[[members]]
+type = "ChaCha20Poly1305"
+name = "open"
+doc = "Checks the tag and decrypts only when it matches."
+
+[[members]]
+type = "ChaCha20Poly1305"
+name = "openBytes"
+doc = "Checks and decrypts what `sealBytes` returned."
+
+[[members]]
+type = "ChaCha20Poly1305"
+name = "seal"
+doc = "Encrypts `length` bytes and writes the detached 16-byte tag."
+
+[[members]]
+type = "ChaCha20Poly1305"
+name = "sealBytes"
+doc = "Encrypts a message and returns the ciphertext followed by the 16-byte tag."
+
+[[members]]
 type = "CompiledRegex"
 name = "find"
 doc = "The byte offset where the first match in `text` begins."
@@ -360,6 +545,36 @@ doc = "Whether the pattern compiled."
 type = "CompiledRegex"
 name = "test"
 doc = "Whether the pattern matches anywhere in `text`."
+
+[[members]]
+type = "ConstantTime"
+name = "equal"
+doc = "Whether two raw buffers hold the same `length` bytes."
+
+[[members]]
+type = "ConstantTime"
+name = "equalBytes"
+doc = "Whether two `Bytes` buffers hold the same bytes."
+
+[[members]]
+type = "ConstantTime"
+name = "isZero"
+doc = "Whether all `length` bytes are zero, reading every byte without a branch on the data."
+
+[[members]]
+type = "ConstantTime"
+name = "wipe"
+doc = "Overwrites `length` bytes with zeros."
+
+[[members]]
+type = "ConstantTime"
+name = "wipeBytes"
+doc = "Zeroes every byte of a `Bytes` buffer and keeps its length."
+
+[[members]]
+type = "ConstantTime"
+name = "wipeLimbs"
+doc = "Overwrites `count` 64-bit limbs with zeros through a volatile view."
 
 [[members]]
 type = "DateTime"
@@ -432,6 +647,116 @@ name = "year"
 doc = "The year in the proleptic Gregorian calendar, such as 2024."
 
 [[members]]
+type = "ECDH"
+name = "publicKey"
+doc = "The public point of a secret scalar."
+
+[[members]]
+type = "ECDH"
+name = "sharedSecret"
+doc = "The shared secret of a secret scalar and a peer's public point: the x coordinate of their product."
+
+[[members]]
+type = "ECDSA"
+name = "verify"
+doc = "Whether (`r`, `s`) is a valid signature of `message` under a public point."
+
+[[members]]
+type = "Ed25519"
+name = "clamp"
+doc = "Clamps a 32-byte scalar as RFC 8032 requires: clears the low three bits and the top bit, and sets bit 254."
+
+[[members]]
+type = "Ed25519"
+name = "keysFromSeed"
+doc = "Derives the key pair of a 32-byte seed."
+
+[[members]]
+type = "Ed25519"
+name = "keysFromSeedBytes"
+doc = "Derives the 64-byte secret key of a 32-byte seed."
+
+[[members]]
+type = "Ed25519"
+name = "sign"
+doc = "Writes the 64-byte signature of a message."
+
+[[members]]
+type = "Ed25519"
+name = "signBytes"
+doc = "Signs a message of any length."
+
+[[members]]
+type = "Ed25519"
+name = "verify"
+doc = "Whether `signature` is `publicKey`'s signature of `message`."
+
+[[members]]
+type = "Ed25519"
+name = "verifyBytes"
+doc = "Whether `signature` is `publicKey`'s signature of `message`, a message of any length."
+
+[[members]]
+type = "Edwards25519"
+name = "add"
+doc = "Adds `q` to `p` in place."
+
+[[members]]
+type = "Edwards25519"
+name = "base"
+doc = "Writes the base point, whose y is 4/5."
+
+[[members]]
+type = "Edwards25519"
+name = "constantD"
+doc = "Writes the curve constant d as a field element."
+
+[[members]]
+type = "Edwards25519"
+name = "constantRootOfMinusOne"
+doc = "Writes a square root of -1 in the field."
+
+[[members]]
+type = "Edwards25519"
+name = "constantTwoD"
+doc = "Writes 2d, twice the curve constant, as a field element."
+
+[[members]]
+type = "Edwards25519"
+name = "hasSmallOrder"
+doc = "Whether 32 bytes encode one of the eight points of small order, in any of the encodings a decoder accepts for them."
+
+[[members]]
+type = "Edwards25519"
+name = "isCanonical"
+doc = "Whether the y coordinate of an encoding is below the field prime, so the point has no second spelling."
+
+[[members]]
+type = "Edwards25519"
+name = "multiply"
+doc = "Sets `p` to `scalar` times `q`."
+
+[[members]]
+type = "Edwards25519"
+name = "multiplyBase"
+doc = "Sets `p` to `scalar` times the base point."
+
+[[members]]
+type = "Edwards25519"
+name = "pack"
+doc = "Writes the 32-byte encoding of a point: y, with the sign of x in the top bit."
+
+[[members]]
+type = "Edwards25519"
+name = "swap"
+doc = "Exchanges two points when `bit` is 1 and leaves them when it is 0, with masks instead of a branch."
+
+[[members]]
+type = "Edwards25519"
+name = "unpackNegated"
+doc = "Decodes a 32-byte encoding into the negation of its point, the -A that verification needs."
+
+[[members]]
 type = "Environment"
 name = "get"
 doc = "Reads a variable."
@@ -450,6 +775,31 @@ doc = "Sets a variable."
 type = "Environment"
 name = "unset"
 doc = "Removes a variable."
+
+[[members]]
+type = "Fnv1a32"
+name = "appendByte"
+doc = "Folds in one byte."
+
+[[members]]
+type = "Fnv1a32"
+name = "appendBytes"
+doc = "Folds in every byte of `values`, first to last."
+
+[[members]]
+type = "Fnv1a32"
+name = "appendFloat"
+doc = "Folds in the 32-bit pattern of a float, least significant byte first."
+
+[[members]]
+type = "Fnv1a32"
+name = "appendUInt32"
+doc = "Folds in a 32-bit value as four bytes, least significant first."
+
+[[members]]
+type = "Fnv1a32"
+name = "value"
+doc = "The hash of everything appended so far."
 
 [[members]]
 type = "Glob"
@@ -495,6 +845,56 @@ doc = "Decompresses a complete gzip file."
 type = "GzipCRC32"
 name = "crc"
 doc = "The CRC-32 of the bytes from `start` up to, not including, `end`."
+
+[[members]]
+type = "HKDF"
+name = "expand"
+doc = "Writes `length` bytes of output keying material (RFC 5869 section 2.3)."
+
+[[members]]
+type = "HKDF"
+name = "expandBytes"
+doc = "Output keying material of `length` bytes from a pseudorandom key."
+
+[[members]]
+type = "HKDF"
+name = "extract"
+doc = "Writes the pseudorandom key: the HMAC of `input` under `salt`."
+
+[[members]]
+type = "HKDF"
+name = "extractBytes"
+doc = "The pseudorandom key of `input` under `salt`."
+
+[[members]]
+type = "HMAC"
+name = "finish"
+doc = "Writes the tag and finishes the HMAC."
+
+[[members]]
+type = "HMAC"
+name = "finishBytes"
+doc = "Finishes the HMAC and returns the tag."
+
+[[members]]
+type = "HMAC"
+name = "fromBytes"
+doc = "Starts an HMAC under a `Bytes` key."
+
+[[members]]
+type = "HMAC"
+name = "newDigest"
+doc = "A new, empty SHA-384 or SHA-256 digest."
+
+[[members]]
+type = "HMAC"
+name = "update"
+doc = "Adds `length` bytes to the message."
+
+[[members]]
+type = "HMAC"
+name = "updateBytes"
+doc = "Adds the bytes of `data` to the message, copying them through a stack buffer that is wiped afterwards."
 
 [[members]]
 type = "JSONNum"
@@ -1417,6 +1817,16 @@ name = "remaining"
 doc = "The milliseconds left before a deadline."
 
 [[members]]
+type = "NativeSHA256"
+name = "digest"
+doc = "The SHA-256 of a string's bytes."
+
+[[members]]
+type = "NativeSHA256"
+name = "digestBytes"
+doc = "The SHA-256 of a byte buffer."
+
+[[members]]
 type = "Platform"
 name = "currentDirectory"
 doc = "The working directory of the process."
@@ -1517,6 +1927,66 @@ name = "unsetEnv"
 doc = "Removes an environment variable of the running process."
 
 [[members]]
+type = "Poly1305"
+name = "finish"
+doc = "Writes the 16-byte tag and clears the key, the accumulator and any partial block."
+
+[[members]]
+type = "Poly1305"
+name = "load"
+doc = "Reads a 32-bit little-endian word."
+
+[[members]]
+type = "Poly1305"
+name = "store"
+doc = "Writes a 32-bit word as 4 little-endian bytes."
+
+[[members]]
+type = "Poly1305"
+name = "tag"
+doc = "Writes the 16-byte tag of one buffer."
+
+[[members]]
+type = "Poly1305"
+name = "update"
+doc = "Adds `length` bytes to the message."
+
+[[members]]
+type = "PublicKey"
+name = "bytes"
+doc = "The key's 32 bytes."
+
+[[members]]
+type = "PublicKey"
+name = "equals"
+doc = "Whether `other` holds the same key bytes, the same test as `==`."
+
+[[members]]
+type = "PublicKey"
+name = "fingerprint"
+doc = "The fingerprint `ssh-keygen -l` prints for this key."
+
+[[members]]
+type = "PublicKey"
+name = "fromOpenSSH"
+doc = "Reads the key from an `authorized_keys` or `known_hosts` line."
+
+[[members]]
+type = "PublicKey"
+name = "toOpenSSH"
+doc = "The key as an `authorized_keys` line: `ssh-ed25519`, the base64 of the key blob and the comment."
+
+[[members]]
+type = "PublicKey"
+name = "verify"
+doc = "Whether `signature` is this key's Ed25519 signature of `message`."
+
+[[members]]
+type = "RSA"
+name = "verify"
+doc = "Whether `signature` is a valid RSA signature of `message` under the public key (`modulus`, `exponent`)."
+
+[[members]]
 type = "Random"
 name = "choice"
 doc = "A uniformly chosen element of a vector."
@@ -1590,6 +2060,316 @@ doc = "Replaces every non-overlapping match of `pattern` in `text` with literal 
 type = "Regex"
 name = "subst"
 doc = "The substitution that `replace` and `replaceAll` share: copies the text between matches and inserts `replacement` at each match."
+
+[[members]]
+type = "SHA256"
+name = "appendBytes"
+doc = "Appends bytes to the message."
+
+[[members]]
+type = "SHA256"
+name = "appendText"
+doc = "Appends a string's bytes to the message, without a terminating NUL."
+
+[[members]]
+type = "SHA256"
+name = "digest"
+doc = "The SHA-256 of a string's bytes."
+
+[[members]]
+type = "SHA256"
+name = "digestBytes"
+doc = "The SHA-256 of a byte buffer."
+
+[[members]]
+type = "SHA256"
+name = "digestRawBytes"
+doc = "The SHA-256 of a byte buffer, as bytes."
+
+[[members]]
+type = "SHA256"
+name = "finish"
+doc = "Ends the message and returns its digest."
+
+[[members]]
+type = "SHA256State"
+name = "finish"
+doc = "Writes the 32-byte digest and wipes the state."
+
+[[members]]
+type = "SHA256State"
+name = "finishBytes"
+doc = "Ends the message and returns its digest."
+
+[[members]]
+type = "SHA256State"
+name = "update"
+doc = "Hashes the next `count` bytes of the message."
+
+[[members]]
+type = "SHA256State"
+name = "updateBytes"
+doc = "Hashes every byte of `bytes`, copied through a 64-byte buffer that is wiped afterwards."
+
+[[members]]
+type = "SHA384"
+name = "digest"
+doc = "Writes the 48-byte digest of one buffer."
+
+[[members]]
+type = "SHA384"
+name = "digestBytes"
+doc = "The 48-byte digest of one `Bytes` buffer."
+
+[[members]]
+type = "SHA384"
+name = "finish"
+doc = "Writes the 48-byte digest and clears the state."
+
+[[members]]
+type = "SHA384"
+name = "finishBytes"
+doc = "Finishes the hash and returns the digest."
+
+[[members]]
+type = "SHA384"
+name = "update"
+doc = "Adds `length` bytes to the message."
+
+[[members]]
+type = "SHA384"
+name = "updateBytes"
+doc = "Adds the bytes of `data` to the message, copying them through a stack buffer that is wiped afterwards."
+
+[[members]]
+type = "SHA512"
+name = "digest"
+doc = "Writes the 64-byte digest of one buffer."
+
+[[members]]
+type = "SHA512"
+name = "digestBytes"
+doc = "The 64-byte digest of one `Bytes` buffer."
+
+[[members]]
+type = "SHA512"
+name = "finish"
+doc = "Writes the 64-byte digest and clears the state."
+
+[[members]]
+type = "SHA512"
+name = "finishBytes"
+doc = "Finishes the hash and returns the digest."
+
+[[members]]
+type = "SHA512"
+name = "update"
+doc = "Adds `length` bytes to the message."
+
+[[members]]
+type = "SHA512"
+name = "updateBytes"
+doc = "Adds the bytes of `data` to the message, copying them through a stack buffer that is wiped afterwards."
+
+[[members]]
+type = "SHA512State"
+name = "finish"
+doc = "Writes the digest to `out` and clears everything the message left in this instance."
+
+[[members]]
+type = "SHA512State"
+name = "update"
+doc = "Adds `length` bytes to the message."
+
+[[members]]
+type = "SSHWire"
+name = "field"
+doc = "Reads the field that starts at `offset`."
+
+[[members]]
+type = "SSHWire"
+name = "keyType"
+doc = "The key type name OpenSSH gives Ed25519 keys."
+
+[[members]]
+type = "SSHWire"
+name = "putField"
+doc = "Appends `value` as a field: its length, then its bytes."
+
+[[members]]
+type = "SSHWire"
+name = "putText"
+doc = "Appends a string's bytes as a field."
+
+[[members]]
+type = "SSHWire"
+name = "putU32"
+doc = "Appends a 32-bit number, most significant byte first."
+
+[[members]]
+type = "SSHWire"
+name = "u32"
+doc = "Reads the big-endian 32-bit number at `offset`."
+
+[[members]]
+type = "Scalar25519"
+name = "isCanonical"
+doc = "Whether 32 little-endian bytes are a number below L, compared without a branch on the bytes."
+
+[[members]]
+type = "Scalar25519"
+name = "multiplyAdd"
+doc = "Computes (a * b + c) mod L; every operand and the result are 32 little-endian bytes."
+
+[[members]]
+type = "Scalar25519"
+name = "order"
+doc = "One byte of L."
+
+[[members]]
+type = "Scalar25519"
+name = "reduce"
+doc = "Reduces a 64-byte little-endian number modulo L in place."
+
+[[members]]
+type = "Scalar25519"
+name = "reduceLimbs"
+doc = "Reduces a number of 64 limbs modulo L into 32 bytes."
+
+[[members]]
+type = "SecretStream"
+name = "advance"
+doc = "Moves a state past one message: folds the message's authenticator into the nonce and counts the message."
+
+[[members]]
+type = "SecretStream"
+name = "authenticate"
+doc = "Computes the 16-byte authenticator of one sealed message."
+
+[[members]]
+type = "SecretStream"
+name = "begin"
+doc = "Keys one direction of a stream from its 24-byte header and a 32-byte key."
+
+[[members]]
+type = "SecretStream"
+name = "open"
+doc = "Opens the next sealed message of the stream and advances the state."
+
+[[members]]
+type = "SecretStream"
+name = "rekey"
+doc = "Replaces the key and chained nonce of a state with keystream of themselves, so the old key cannot be recovered from the new state, and resets the counter."
+
+[[members]]
+type = "SecretStream"
+name = "resetCounter"
+doc = "Sets the 4-byte message counter of a state back to 1."
+
+[[members]]
+type = "SecretStream"
+name = "seal"
+doc = "Seals the next message of the stream and advances the state."
+
+[[members]]
+type = "SecretStreamSession"
+name = "beginPull"
+doc = "Keys the session for receiving, from the header the sender's `beginPush` returned."
+
+[[members]]
+type = "SecretStreamSession"
+name = "beginPush"
+doc = "Keys the session for sending and returns the header the receiver needs."
+
+[[members]]
+type = "SecretStreamSession"
+name = "openBytes"
+doc = "Opens the next sealed message of the stream."
+
+[[members]]
+type = "SecretStreamSession"
+name = "sealBytes"
+doc = "Seals the next message of the stream."
+
+[[members]]
+type = "SecretStreamSession"
+name = "wipe"
+doc = "Zeroes the state and leaves the session with no key."
+
+[[members]]
+type = "SecureChannel"
+name = "abandon"
+doc = "Gives up this process's copy of the channel without ending the connection: for after a fork, when another process carries it on."
+
+[[members]]
+type = "SecureChannel"
+name = "accept"
+doc = "Opens the channel as the side that was connected to."
+
+[[members]]
+type = "SecureChannel"
+name = "close"
+doc = "Closes the connection and wipes both directions' keys and any buffered input."
+
+[[members]]
+type = "SecureChannel"
+name = "codeFor"
+doc = "The pairing code for a handshake: six digits from the transcript and both identities."
+
+[[members]]
+type = "SecureChannel"
+name = "connect"
+doc = "Opens the channel as the side that connected."
+
+[[members]]
+type = "SecureChannel"
+name = "handle"
+doc = "The stream's socket, to wait on in a poll set; the channel still owns it."
+
+[[members]]
+type = "SecureChannel"
+name = "isOpen"
+doc = "Whether the connection is still open."
+
+[[members]]
+type = "SecureChannel"
+name = "magic"
+doc = "The protocol name the initiator sends first."
+
+[[members]]
+type = "SecureChannel"
+name = "open"
+doc = "Runs the handshake on `stream` in the given role."
+
+[[members]]
+type = "SecureChannel"
+name = "pairingCode"
+doc = "Six digits that are the same on both sides of an untampered handshake."
+
+[[members]]
+type = "SecureChannel"
+name = "peer"
+doc = "The identity the peer proved it holds."
+
+[[members]]
+type = "SecureChannel"
+name = "proofMessage"
+doc = "What one side signs to prove its identity: its role, then the transcript."
+
+[[members]]
+type = "SecureChannel"
+name = "receive"
+doc = "Waits for the next message and appends it to `out`."
+
+[[members]]
+type = "SecureChannel"
+name = "send"
+doc = "Encrypts one message as a frame and sends it."
+
+[[members]]
+type = "SecureChannel"
+name = "transcript"
+doc = "The hash both sides sign: BLAKE2b-256 of the protocol name and both X25519 exchange keys."
 
 [[members]]
 type = "Set"
@@ -1705,6 +2485,41 @@ doc = "A new vector of the elements, in table order."
 type = "Set"
 name = "unite"
 doc = "A new set with every element of this set and of `other`: the union."
+
+[[members]]
+type = "SigningKey"
+name = "fromOpenSSH"
+doc = "Reads the key from an unencrypted OpenSSH private key file, such as an SSH host key."
+
+[[members]]
+type = "SigningKey"
+name = "fromSeed"
+doc = "Rebuilds the key that a 32-byte seed determines."
+
+[[members]]
+type = "SigningKey"
+name = "generate"
+doc = "Makes a new key from 32 bytes of the operating system's random generator."
+
+[[members]]
+type = "SigningKey"
+name = "publicKey"
+doc = "The identity this key signs as."
+
+[[members]]
+type = "SigningKey"
+name = "seed"
+doc = "The 32 bytes that `fromSeed` rebuilds this key from."
+
+[[members]]
+type = "SigningKey"
+name = "sign"
+doc = "Signs `message` with Ed25519."
+
+[[members]]
+type = "SigningKey"
+name = "toOpenSSH"
+doc = "The key as an unencrypted OpenSSH private key file, which `ssh-keygen` and `fromOpenSSH` read back."
 
 [[members]]
 type = "StringBuilder"
@@ -1827,6 +2642,16 @@ name = "toInt"
 doc = "Parses a decimal integer from the start of a string, stopping at the first byte that is not a digit."
 
 [[members]]
+type = "SystemRandom"
+name = "bytes"
+doc = "A new buffer of random bytes."
+
+[[members]]
+type = "SystemRandom"
+name = "fill"
+doc = "Fills a raw buffer with random bytes."
+
+[[members]]
 type = "TOML"
 name = "appendUtf8"
 doc = "Appends the UTF-8 encoding of a Unicode scalar value."
@@ -1935,6 +2760,51 @@ doc = "Starts timing from now, discarding any earlier measurement."
 type = "Timer"
 name = "stop"
 doc = "Stops timing, so `elapsed` reports the time from `start` to this call."
+
+[[members]]
+type = "TrustedKey"
+name = "key"
+doc = "The trusted key."
+
+[[members]]
+type = "TrustedKey"
+name = "label"
+doc = "A name for the key, such as the comment of its OpenSSH line; may be empty."
+
+[[members]]
+type = "TrustedKeys"
+name = "add"
+doc = "Trusts `key`, or relabels it when it is already trusted, and saves."
+
+[[members]]
+type = "TrustedKeys"
+name = "addLine"
+doc = "Trusts the key in an OpenSSH key line, labelled as the line labels it, and saves."
+
+[[members]]
+type = "TrustedKeys"
+name = "contains"
+doc = "Whether `key` is trusted."
+
+[[members]]
+type = "TrustedKeys"
+name = "labelOf"
+doc = "The label a trusted key was given."
+
+[[members]]
+type = "TrustedKeys"
+name = "length"
+doc = "How many keys are trusted."
+
+[[members]]
+type = "TrustedKeys"
+name = "list"
+doc = "The trusted keys with their labels."
+
+[[members]]
+type = "TrustedKeys"
+name = "remove"
+doc = "Stops trusting `key` and saves."
 
 [[members]]
 type = "UTF8"
@@ -2205,6 +3075,26 @@ doc = "Exchanges the elements at two indexes."
 type = "Vector"
 name = "take"
 doc = "A new vector with the first `n` elements."
+
+[[members]]
+type = "X25519"
+name = "multiply"
+doc = "Computes `scalar` times `point`: the shared secret of a secret scalar and a peer's public key."
+
+[[members]]
+type = "X25519"
+name = "multiplyBytes"
+doc = "The shared secret of a secret scalar and a peer's public key."
+
+[[members]]
+type = "X25519"
+name = "publicKey"
+doc = "Writes the public key of a secret scalar: the scalar times the base point 9."
+
+[[members]]
+type = "X25519"
+name = "publicKeyBytes"
+doc = "The public key of a secret scalar."
 
 [[members]]
 type = "ZlibReader"

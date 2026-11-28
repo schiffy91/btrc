@@ -1,0 +1,7 @@
+//! Ed25519 identities and the list of public keys a program trusts, in
+//! OpenSSH's formats.
+//!
+//! `SigningKey` makes, reads and writes private keys and signs with them;
+//! `PublicKey` verifies signatures and reads and writes `authorized_keys`
+//! lines; `TrustedKeys` keeps labelled public keys in a file. An SSH host key
+//! and its `known_hosts` lines work as they are.

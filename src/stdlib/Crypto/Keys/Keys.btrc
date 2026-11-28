@@ -1,4 +1,16 @@
-/* btrc standard library — Ed25519 identities and trusted-key stores. */
+//! Imports Ed25519 identities: `SigningKey` and `PublicKey`, and the
+//! `TrustedKeys` list of peers a program trusts.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Crypto.Keys;
+//!
+//!     SigningKey identity = SigningKey.generate();
+//!     TrustedKeys trusted = TrustedKeys("");
+//!     trusted.add(identity.publicKey(), "self");
+//!     Bytes signature = identity.sign(Bytes.fromString("hello"));
+//!     if (!trusted.contains(identity.publicKey())) { return 1; }
+//!     if (!identity.publicKey().verify(Bytes.fromString("hello"), signature)) { return 1; }
 
 import Library.Crypto.Keys.SigningKey;
 import Library.Crypto.Keys.TrustedKeys;

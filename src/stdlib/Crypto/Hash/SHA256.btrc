@@ -1,33 +1,82 @@
-/* btrc standard library — SHA-256
- *
- * Incremental byte-oriented hashing with bounded retained storage. appendBytes
- * and appendText borrow their input only for the call. finish is idempotent;
- * appending after finish throws. Each instance belongs to one caller/thread.
- * Static digest/digestBytes preserve the one-shot API and null-as-empty rule.
- * Digests are 64-character lowercase hexadecimal strings. */
+//! SHA-256 (FIPS 180-4), written in btrc, so it is the same on every
+//! platform.
+//!
+//! A digest is 32 bytes. `SHA256.digest` and `SHA256.digestBytes` hash a
+//! whole message at once and return the digest as 64 lowercase hexadecimal
+//! digits; a `SHA256` instance hashes a message appended in pieces. Inputs are
+//! borrowed only for the call, and a null input is the empty message. Storage
+//! stays fixed however long the message is, up to 2^61 - 1 bytes. Each
+//! instance belongs to one caller at a time.
+//!
+//! @example
+//!     import Library.Core.Bytes;
+//!     import Library.Crypto.Hash.SHA256;
+//!
+//!     string abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+//!     if (SHA256.digest("abc") != abc) { return 1; }
+//!     if (SHA256.digest(null) != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") { return 1; }
+//!     SHA256 hash = SHA256();
+//!     hash.appendText("a");
+//!     hash.appendBytes(Bytes.fromString("bc"));
+//!     if (hash.finish() != abc || hash.finish() != abc) { return 1; }
+//!     if (SHA256.digestRawBytes(Bytes.fromString("abc")).toHex() != abc) { return 1; }
 
 import Library.Core.Bytes;
 
-/* One-shot SHA-256 providers return owned lowercase hexadecimal text and
- * borrow their input only for the call. Null inputs denote empty messages. */
+/// A one-shot SHA-256 implementation, such as `NativeSHA256`.
+///
+/// Implementations borrow their input only for the call, treat null as the
+/// empty message and return new lowercase hexadecimal text.
+///
+/// @see NativeSHA256
 interface ISHA256Digest {
+	/// The SHA-256 of a string's bytes.
+	///
+	/// @param text the message; null is the empty message
+	/// @returns the digest as 64 lowercase hexadecimal digits
 	string digest(string text);
+
+	/// The SHA-256 of a byte buffer.
+	///
+	/// @param bytes the message; null is the empty message
+	/// @returns the digest as 64 lowercase hexadecimal digits
 	string digestBytes(Bytes bytes);
 }
 
-/* A binary digest borrows each input until update returns. finish writes
- * the algorithm's output and clears the state. */
+/// A hash fed raw byte ranges, for keyed constructions such as HMAC.
+///
+/// `SHA256State` implements it here, and the SHA-512 of the Primitives
+/// package implements it too. The caller owns every buffer.
 interface IBinaryDigest {
+	/// Hashes the next `length` bytes of the message.
+	///
+	/// @param data at least `length` readable bytes, borrowed until the call
+	/// returns
+	/// @param length how many bytes to hash
 	void update(unsigned char* data, int length);
+
+	/// Writes the digest and clears the state.
+	///
+	/// @param out room for the algorithm's whole digest
 	void finish(unsigned char* out);
 }
 
+/// The working storage of a `SHA256State`: the eight hash words, the
+/// 64-word message schedule and one partial 64-byte block.
 struct SHA256Buffers {
 	unsigned int hashState[8];
 	unsigned int words[64];
 	unsigned char pending[64];
 };
 
+/// SHA-256 over raw bytes with fixed storage, for keyed hashes.
+///
+/// Every byte of state lives inside the object, so no key-derived data is
+/// left behind in a freed heap buffer. `finish` and the destructor overwrite
+/// that state with volatile writes. After `finish`, `update` and `finish`
+/// throw.
+///
+/// @see SHA256
 class SHA256State implements IBinaryDigest {
 	private struct SHA256Buffers buffers;
 	private unsigned int constants[64];
@@ -35,6 +84,7 @@ class SHA256State implements IBinaryDigest {
 	private unsigned long long byteCount = 0ULL;
 	private bool finished = false;
 
+	/// Starts an empty message.
 	public SHA256State() {
 		unsigned int initialHash[8] = {
 			0x6a09e667U, 0xbb67ae85U, 0x3c6ef372U, 0xa54ff53aU,
@@ -114,8 +164,17 @@ class SHA256State implements IBinaryDigest {
 		self.buffers.hashState[7] = self.buffers.hashState[7] + h;
 	}
 
-	/* Incremental binary digest for keyed hashes. The fixed message buffer
-	 * avoids leaving key pads in discarded heap allocations. */
+	/// Hashes the next `count` bytes of the message.
+	///
+	/// The fixed message buffer avoids leaving key pads in discarded heap
+	/// allocations.
+	///
+	/// @param source at least `count` readable bytes, borrowed until the call
+	/// returns; may be null when `count` is 0
+	/// @param count how many bytes to hash
+	/// @throws "SHA256 is finalized" after `finish`
+	/// @throws "SHA256 message is too large" when `count` is negative or the
+	/// message would pass 2^61 - 1 bytes
 	public void update(unsigned char* source, int count) {
 		if (self.finished) { throw "SHA256 is finalized"; }
 		if (count < 0 || (unsigned long long)count > 2305843009213693951ULL - self.byteCount) { throw "SHA256 message is too large"; }
@@ -129,6 +188,10 @@ class SHA256State implements IBinaryDigest {
 		while (offset < count) { self.buffers.pending[self.pendingLength++] = source[offset++]; }
 	}
 
+	/// Writes the 32-byte digest and wipes the state.
+	///
+	/// @param out room for 32 bytes
+	/// @throws "SHA256 is finalized" when called a second time
 	public void finish(unsigned char* out) {
 		if (self.finished) { throw "SHA256 is finalized"; }
 		self.finished = true;
@@ -149,6 +212,13 @@ class SHA256State implements IBinaryDigest {
 		self.wipe((unsigned char*)self.buffers.hashState, (int)sizeof(self.buffers.hashState));
 	}
 
+	/// Hashes every byte of `bytes`, copied through a 64-byte buffer that is
+	/// wiped afterwards.
+	///
+	/// @param bytes the next part of the message, borrowed for the call; null
+	/// appends nothing
+	/// @throws "SHA256 is finalized" when `bytes` is not empty and `finish`
+	/// has run
 	public void updateBytes(Bytes bytes) {
 		if (bytes == null) { return; }
 		unsigned char chunk[64];
@@ -164,6 +234,10 @@ class SHA256State implements IBinaryDigest {
 		self.wipe(chunk, 64);
 	}
 
+	/// Ends the message and returns its digest.
+	///
+	/// @returns the 32 digest bytes, a new `Bytes` the caller owns
+	/// @throws "SHA256 is finalized" when the digest was already finished
 	public Bytes finishBytes() {
 		unsigned char raw[32];
 		self.finish(raw);
@@ -183,19 +257,38 @@ class SHA256State implements IBinaryDigest {
 	}
 }
 
+/// An incremental SHA-256 hash that reports its digest as hexadecimal text.
+///
+/// @see SHA256State
 class SHA256 {
 	private SHA256State state = SHA256State();
 	private string finalizedDigest = "";
 
+	/// Starts an empty message.
 	public SHA256() {}
 
+	/// Appends bytes to the message.
+	///
+	/// @param bytes the next part of the message, borrowed for the call; null
+	/// appends nothing
+	/// @throws "SHA256 is finalized" after `finish`
 	public void appendBytes(Bytes bytes) {
 		if (bytes == null) { self.state.update(null, 0); }
 		else { self.state.updateBytes(bytes); }
 	}
 
+	/// Appends a string's bytes to the message, without a terminating NUL.
+	///
+	/// @param text the next part of the message, borrowed for the call; null
+	/// appends nothing
+	/// @throws "SHA256 is finalized" after `finish`
 	public void appendText(string text) { self.state.update((unsigned char*)text, text == null ? 0 : text.length); }
 
+	/// Ends the message and returns its digest.
+	///
+	/// Calling it again returns the same digest. Appending after it throws.
+	///
+	/// @returns the digest as 64 lowercase hexadecimal digits
 	public string finish() {
 		if (self.finalizedDigest.isEmpty()) {
 			self.finalizedDigest = self.state.finishBytes().toHex();
@@ -203,10 +296,25 @@ class SHA256 {
 		return self.finalizedDigest;
 	}
 
+	/// The SHA-256 of a string's bytes.
+	///
+	/// @param text the message, borrowed for the call; null is the empty
+	/// message
+	/// @returns the digest as 64 lowercase hexadecimal digits
 	class string digest(string text) { var hash = SHA256(); hash.appendText(text); return hash.finish(); }
 
+	/// The SHA-256 of a byte buffer.
+	///
+	/// @param bytes the message, borrowed for the call; null is the empty
+	/// message
+	/// @returns the digest as 64 lowercase hexadecimal digits
 	class string digestBytes(Bytes bytes) { var hash = SHA256(); hash.appendBytes(bytes); return hash.finish(); }
 
+	/// The SHA-256 of a byte buffer, as bytes.
+	///
+	/// @param bytes the message, borrowed for the call; null is the empty
+	/// message
+	/// @returns the 32 digest bytes, a new `Bytes` the caller owns
 	class Bytes digestRawBytes(Bytes bytes) {
 		var state = SHA256State();
 		state.updateBytes(bytes);

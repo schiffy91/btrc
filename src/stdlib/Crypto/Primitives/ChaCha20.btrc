@@ -1,15 +1,56 @@
-/* ChaCha20 (RFC 8439) with a 32-byte key, a 12-byte nonce and a 32-bit block
- * counter, and HChaCha20, which turns a key and 16 nonce bytes into a subkey
- * (the X in XChaCha20). Only additions, rotations and exclusive-ors of whole
- * words: nothing depends on the key or the data being enciphered. */
+//! The ChaCha20 stream cipher (RFC 8439), HChaCha20, and the
+//! ChaCha20-Poly1305 authenticated cipher built from them.
+//!
+//! ChaCha20 here takes a 32-byte key, a 12-byte nonce and a 32-bit block
+//! counter. HChaCha20 (`ChaCha20.subkey`) turns a key and 16 nonce bytes into
+//! a subkey, the X in XChaCha20. The cipher uses only additions, rotations and
+//! exclusive-ors of whole words, so nothing depends on the key or the data
+//! being enciphered. `ChaCha20Poly1305` is the AEAD of RFC 8439 section 2.8.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.ChaCha20;
+//!
+//!     // RFC 8439 section 2.8.2.
+//!     Bytes? key = Bytes.fromHex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
+//!     Bytes? nonce = Bytes.fromHex("070000004041424344454647");
+//!     Bytes? associated = Bytes.fromHex("50515253c0c1c2c3c4c5c6c7");
+//!     if (key == null || nonce == null || associated == null) { return 1; }
+//!     Bytes message = Bytes.fromString("Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.");
+//!     Bytes? sealed = ChaCha20Poly1305.sealBytes(message, associated, nonce, key);
+//!     if (sealed == null || sealed.length != message.length + 16) { return 1; }
+//!     if (sealed.slice(sealed.length - 16, sealed.length).toHex() != "1ae10b594f09e26a7e902ecbd0600691") { return 1; }
+//!     Bytes? opened = ChaCha20Poly1305.openBytes(sealed, associated, nonce, key);
+//!     if (opened == null || opened != message) { return 1; }
+//!     if (ChaCha20Poly1305.openBytes(sealed, Bytes(), nonce, key) != null) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.Poly1305;
 
+/// The ChaCha20 block function, stream cipher and HChaCha20, on raw buffers.
+///
+/// Every member is static and keeps no state between calls.
+///
+/// @example
+///     import Library.Crypto.Primitives.ChaCha20;
+///
+///     // RFC 8439 section 2.3.2: key 00..1f, block counter 1.
+///     unsigned char key[32];
+///     unsigned char nonce[12] = {0, 0, 0, 9, 0, 0, 0, 0x4a, 0, 0, 0, 0};
+///     unsigned char block[64];
+///     for (int index = 0; index < 32; index++) { key[index] = (unsigned char)index; }
+///     ChaCha20.keystream(block, 64, nonce, 1U, key);
+///     if (Bytes.fromRaw((char*)block, 8).toHex() != "10f1e7e4d13b5915") { return 1; }
 class ChaCha20 {
+	/// Reads a 32-bit little-endian word.
+	///
+	/// @param bytes the 4 bytes to read
+	/// @returns the word
 	class unsigned int load(unsigned char* bytes) { return (unsigned int)bytes[0] | ((unsigned int)bytes[1] << 8) | ((unsigned int)bytes[2] << 16) | ((unsigned int)bytes[3] << 24); }
 
+	/// Writes a 32-bit word as 4 little-endian bytes.
+	///
+	/// @param bytes receives 4 bytes
 	class void store(unsigned char* bytes, unsigned int word) {
 		bytes[0] = (unsigned char)(word & 0xffU);
 		bytes[1] = (unsigned char)((word >> 8) & 0xffU);
@@ -17,8 +58,19 @@ class ChaCha20 {
 		bytes[3] = (unsigned char)((word >> 24) & 0xffU);
 	}
 
+	/// Rotates a 32-bit word left.
+	///
+	/// @param count 1 to 31; 0 would shift by 32, which C leaves undefined
+	/// @returns the rotated word
 	class unsigned int rotateLeft(unsigned int value, int count) { return (value << count) | (value >> (32 - count)); }
 
+	/// Applies the ChaCha quarter round to four words of a state, in place.
+	///
+	/// @param x the 16-word state
+	/// @param a the index of the first word
+	/// @param b the index of the second word
+	/// @param c the index of the third word
+	/// @param d the index of the fourth word
 	class void quarterRound(unsigned int* x, int a, int b, int c, int d) {
 		x[a] = x[a] + x[b];
 		x[d] = ChaCha20.rotateLeft(x[d] ^ x[a], 16);
@@ -30,7 +82,10 @@ class ChaCha20 {
 		x[b] = ChaCha20.rotateLeft(x[b] ^ x[c], 7);
 	}
 
-	/* The 20 rounds, in place on 16 words. */
+	/// Applies the 20 ChaCha rounds to a 16-word state, in place, without the
+	/// final addition of the input.
+	///
+	/// @param x the 16-word state
 	class void permute(unsigned int* x) {
 		for (int round = 0; round < 10; round++) {
 			ChaCha20.quarterRound(x, 0, 4, 8, 12);
@@ -44,7 +99,11 @@ class ChaCha20 {
 		}
 	}
 
-	/* "expand 32-byte k", then the key. */
+	/// Writes the constant "expand 32-byte k" and a 32-byte key into the first
+	/// 12 words of a state.
+	///
+	/// @param x the 16-word state
+	/// @param key the 32-byte key
 	class void setKey(unsigned int* x, unsigned char* key) {
 		x[0] = 0x61707865U;
 		x[1] = 0x3320646eU;
@@ -53,8 +112,17 @@ class ChaCha20 {
 		for (int index = 0; index < 8; index++) { x[4 + index] = ChaCha20.load(key + 4 * index); }
 	}
 
-	/* `out = input XOR keystream`, for the keystream that starts at block
-	 * `counter`. `out` may be `input`. */
+	/// Exclusive-ors `length` bytes with the keystream that starts at block
+	/// `counter`; encryption and decryption are the same call.
+	///
+	/// The working state and keystream block are wiped before the call
+	/// returns.
+	///
+	/// @param out receives `length` bytes; it may be `input`
+	/// @param nonce the 12-byte nonce, never used before with this key
+	/// @param counter the first 64-byte block; the 32-bit counter wraps after
+	/// block 2^32 - 1
+	/// @param key the 32-byte key
 	class void xorKeystream(unsigned char* out, unsigned char* input, int length, unsigned char* nonce, unsigned int counter, unsigned char* key) {
 		unsigned int initial[16];
 		unsigned int x[16];
@@ -79,13 +147,23 @@ class ChaCha20 {
 		ConstantTime.wipe(block, 64);
 	}
 
-	/* `length` bytes of keystream starting at block `counter`. */
+	/// Writes `length` bytes of keystream, starting at block `counter`.
+	///
+	/// @param out receives `length` bytes
+	/// @param nonce the 12-byte nonce
+	/// @param counter the first 64-byte block
+	/// @param key the 32-byte key
 	class void keystream(unsigned char* out, int length, unsigned char* nonce, unsigned int counter, unsigned char* key) {
 		for (int index = 0; index < length; index++) { out[index] = (unsigned char)0; }
 		ChaCha20.xorKeystream(out, out, length, nonce, counter, key);
 	}
 
-	/* HChaCha20: a 32-byte subkey from a key and 16 bytes of nonce. */
+	/// HChaCha20: derives a 32-byte subkey from a 32-byte key and 16 nonce
+	/// bytes.
+	///
+	/// @param out receives the 32-byte subkey
+	/// @param nonce 16 bytes
+	/// @param key the 32-byte key
 	class void subkey(unsigned char* out, unsigned char* nonce, unsigned char* key) {
 		unsigned int x[16];
 		ChaCha20.setKey(x, key);
@@ -99,10 +177,25 @@ class ChaCha20 {
 	}
 }
 
-/* RFC 8439 section 2.8. Each nonce is twelve bytes and must be unique
- * for its 32-byte key. Ciphertext and plaintext may be the same buffer.
- * The detached 16-byte tag must have its own storage. */
+/// ChaCha20-Poly1305 authenticated encryption (RFC 8439 section 2.8) with a
+/// 32-byte key, a 12-byte nonce and a 16-byte tag.
+///
+/// Each nonce must be unique for its key. On the raw-buffer methods the
+/// ciphertext and plaintext may be the same buffer; the detached tag needs
+/// its own storage. Every member is static and keeps no state between calls.
+///
+/// @see ChaCha20
+/// @see Poly1305
 class ChaCha20Poly1305 {
+	/// Computes the 16-byte tag over the associated data and the ciphertext.
+	///
+	/// The Poly1305 key is the first 32 bytes of keystream block 0, wiped once
+	/// the authenticator holds it.
+	///
+	/// @param tag receives 16 bytes
+	/// @param associated data that is authenticated but not encrypted
+	/// @param nonce the 12-byte nonce
+	/// @param key the 32-byte key
 	class void authenticate(unsigned char* tag, unsigned char* ciphertext, int length, unsigned char* associated, int associatedLength, unsigned char* nonce, unsigned char* key) {
 		unsigned char oneTimeKey[32];
 		unsigned char zeros[16] = {0};
@@ -122,6 +215,16 @@ class ChaCha20Poly1305 {
 		mac.finish(tag);
 	}
 
+	/// Encrypts `length` bytes and writes the detached 16-byte tag.
+	///
+	/// @param ciphertext receives `length` bytes; it may be `plaintext`
+	/// @param tag receives 16 bytes, in storage of its own
+	/// @param associated data that is authenticated but not encrypted; null
+	/// when `associatedLength` is 0
+	/// @param nonce 12 bytes, never used before with this key
+	/// @param key the 32-byte key
+	/// @returns false, writing nothing, when a length is negative or a buffer
+	/// that the call needs is null
 	class bool seal(unsigned char* ciphertext, unsigned char* tag, unsigned char* plaintext, int length, unsigned char* associated, int associatedLength, unsigned char* nonce, unsigned char* key) {
 		if (length < 0 || associatedLength < 0 || tag == null || nonce == null || key == null || (length > 0 && (ciphertext == null || plaintext == null)) || (associatedLength > 0 && associated == null)) { return false; }
 		ChaCha20.xorKeystream(ciphertext, plaintext, length, nonce, 1U, key);
@@ -129,7 +232,18 @@ class ChaCha20Poly1305 {
 		return true;
 	}
 
-	/* A failed authentication leaves the caller's plaintext untouched. */
+	/// Checks the tag and decrypts only when it matches.
+	///
+	/// The tag is compared in constant time before anything is decrypted.
+	///
+	/// @param plaintext receives `length` bytes; it may be `ciphertext`
+	/// @param tag the 16-byte tag `seal` wrote
+	/// @param associated the associated data the message was sealed with
+	/// @param nonce the 12-byte nonce the message was sealed with
+	/// @param key the 32-byte key
+	/// @returns true when the tag matches and the plaintext is written; false,
+	/// leaving `plaintext` untouched, when it does not or an argument is
+	/// invalid as for `seal`
 	class bool open(unsigned char* plaintext, unsigned char* ciphertext, int length, unsigned char* tag, unsigned char* associated, int associatedLength, unsigned char* nonce, unsigned char* key) {
 		if (length < 0 || associatedLength < 0 || tag == null || nonce == null || key == null || (length > 0 && (plaintext == null || ciphertext == null)) || (associatedLength > 0 && associated == null)) { return false; }
 		unsigned char expected[16];
@@ -140,6 +254,19 @@ class ChaCha20Poly1305 {
 		return verified;
 	}
 
+	/// Encrypts a message and returns the ciphertext followed by the 16-byte
+	/// tag.
+	///
+	/// The sizes fit one TLS record. The copies of the plaintext, nonce and
+	/// key the call makes are wiped before it returns.
+	///
+	/// @param plaintext at most 16624 bytes
+	/// @param associated data that is authenticated but not encrypted, at
+	/// most 256 bytes; pass an empty `Bytes` when there is none
+	/// @param nonce 12 bytes, never used before with this key
+	/// @param key 32 bytes
+	/// @returns a new `Bytes`, 16 bytes longer than `plaintext`; null when an
+	/// argument is null or a size is outside those limits
 	class Bytes? sealBytes(Bytes plaintext, Bytes associated, Bytes nonce, Bytes key) {
 		if (plaintext == null || associated == null || nonce == null || key == null || nonce.length != 12 || key.length != 32) { return null; }
 		int length = plaintext.length;
@@ -162,6 +289,17 @@ class ChaCha20Poly1305 {
 		return Bytes.fromRaw((char*)cipherBuf, length + 16);
 	}
 
+	/// Checks and decrypts what `sealBytes` returned.
+	///
+	/// @param ciphertextAndTag the ciphertext followed by its 16-byte tag, 16
+	/// to 16640 bytes
+	/// @param associated the associated data the message was sealed with, at
+	/// most 256 bytes
+	/// @param nonce the 12-byte nonce the message was sealed with
+	/// @param key the 32-byte key
+	/// @returns a new `Bytes` holding the plaintext; null when the tag does not
+	/// match (altered bytes, another key, nonce or associated data), an
+	/// argument is null, or a size is outside those limits
 	class Bytes? openBytes(Bytes ciphertextAndTag, Bytes associated, Bytes nonce, Bytes key) {
 		if (ciphertextAndTag == null || associated == null || nonce == null || key == null || nonce.length != 12 || key.length != 32) { return null; }
 		int total = ciphertextAndTag.length;

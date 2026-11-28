@@ -1,11 +1,37 @@
-/* SEC 1 ECDH for the TLS named groups secp256r1 (23) and secp384r1 (24).
- * Scalars, uncompressed public points and shared x coordinates are big-endian. */
+//! Elliptic-curve Diffie-Hellman (SEC 1) on the TLS named groups secp256r1
+//! (23, P-256) and secp384r1 (24, P-384).
+//!
+//! Scalars, uncompressed public points and shared x coordinates are
+//! big-endian `Bytes`. The scalar multiplication runs complete addition
+//! formulas for every bit of the scalar and chooses with masks, and the field
+//! arithmetic selects with full-word masks, so the work does not depend on
+//! the secret. The scalar's copies and the ladder state are wiped afterwards.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.ECDH;
+//!
+//!     // NIST CAVS ECC CDH, P-256.
+//!     Bytes? scalar = Bytes.fromHex("8087ab163864bfa81001c72f736b6d94e7612559ac4c847d06ba2171840684d6");
+//!     Bytes? peer = Bytes.fromHex("045a3955c54a49645ed818f3774ea10971a1db88c370d8966c5a6e88234ed5d820"
+//!         + "03b13f0dad73f64532f42b8b2fa6d1450d9ab24896e95c24674298f2da07ccda");
+//!     if (scalar == null || peer == null) { return 1; }
+//!     Bytes? own = ECDH.publicKey(23, scalar);
+//!     if (own == null || own.length != 65 || own.get(0) != 4) { return 1; }
+//!     Bytes? shared = ECDH.sharedSecret(23, scalar, peer);
+//!     if (shared == null || shared.toHex() != "0cb890a0dcc277c3dde0f91b4322a32e6365d7ec85316185d3286b4977849410") { return 1; }
+
 import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 import Library.Crypto.Primitives.ECDHField;
 
+/// A point in homogeneous projective coordinates (X : Y : Z), with x = X/Z
+/// and y = Y/Z; (0 : 1 : 0) is the point at infinity.
 struct ECDHPoint { struct ECDHValue x; struct ECDHValue y; struct ECDHValue z; };
 
+/// ECDH key pairs and shared secrets on P-256 and P-384.
+///
+/// Every public member is static; each call builds its own curve, so calls
+/// may run on any thread.
 class ECDH {
 	private ECDHField field;
 	private struct ECDHValue order;
@@ -108,14 +134,34 @@ class ECDH {
 		return material;
 	}
 
-	/* Require the full-width unsigned scalar in [1,n-1]. Do not reduce a
-	 * caller's random input: rejection sampling preserves a uniform scalar. */
+	/// The public point of a secret scalar.
+	///
+	/// The scalar is not reduced: a random scalar outside [1, n - 1] is
+	/// refused rather than wrapped, so a caller that draws again on null
+	/// keeps the scalar uniform.
+	///
+	/// @param group the TLS named group: 23 for P-256, 24 for P-384
+	/// @param scalar the secret, unsigned big-endian and full width: 32 bytes
+	/// for P-256, 48 for P-384
+	/// @returns a new `Bytes` holding the uncompressed SEC 1 point (0x04, X,
+	/// Y), 65 or 97 bytes; null for an unknown group, a scalar of the wrong
+	/// length, or a scalar that is zero or not below the group order
 	class Bytes? publicKey(int group, Bytes scalar) {
 		if (group != 23 && group != 24) { return null; }
 		var curve = ECDH(group);
 		return curve.multiply(scalar, curve.generator, true);
 	}
 
+	/// The shared secret of a secret scalar and a peer's public point: the x
+	/// coordinate of their product.
+	///
+	/// @param group the TLS named group: 23 for P-256, 24 for P-384
+	/// @param scalar the secret, as `publicKey` takes it
+	/// @param peer the peer's uncompressed SEC 1 point on the same curve
+	/// @returns a new `Bytes` of 32 bytes for P-256 or 48 for P-384; null for
+	/// an unknown group, an invalid scalar, a peer point that is not
+	/// uncompressed, has a coordinate not below the field prime or is not on
+	/// the curve, or a product at infinity
 	class Bytes? sharedSecret(int group, Bytes scalar, Bytes peer) {
 		if (group != 23 && group != 24) { return null; }
 		var curve = ECDH(group);

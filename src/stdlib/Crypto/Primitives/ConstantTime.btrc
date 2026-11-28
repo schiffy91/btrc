@@ -1,37 +1,72 @@
-/* Operations on secret bytes whose timing and effect must not depend on the
- * bytes: comparison without an early exit, and zeroing the C compiler cannot
- * remove as a dead store. */
+//! Operations on secret bytes whose timing and effect do not depend on the
+//! bytes: comparison without an early exit, and zeroing that the C compiler
+//! cannot remove as a dead store.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.ConstantTime;
+//!
+//!     Bytes expected = Bytes.fromString("authenticator");
+//!     Bytes received = Bytes.fromString("authenticator");
+//!     if (!ConstantTime.equalBytes(expected, received)) { return 1; }
+//!     ConstantTime.wipeBytes(received);
+//!     if (received.length != 13 || received.get(0) != 0) { return 1; }
 
 import Library.Core.Bytes;
 
+/// Comparison and zeroing of secret bytes in time that does not depend on
+/// their values.
+///
+/// Every member is static and keeps no state.
 class ConstantTime {
-	/* Overwrite `length` bytes with zeros. Every store goes through a
-	 * volatile view, which makes it observable, so the loop survives
-	 * optimization even when the memory is never read again. */
+	/// Overwrites `length` bytes with zeros.
+	///
+	/// Every store goes through a volatile view, which makes it observable,
+	/// so the loop survives optimization even when the memory is never read
+	/// again.
+	///
+	/// @param data the bytes to clear
+	/// @param length how many bytes to clear; zero or less clears nothing
 	class void wipe(volatile unsigned char* data, int length) {
 		for (int index = 0; index < length; index++) { data[index] = (unsigned char)0; }
 	}
 
-	/* Zero every byte of a Bytes buffer without reading internal pointers. */
+	/// Zeroes every byte of a `Bytes` buffer and keeps its length.
+	///
+	/// The stores go through `Bytes.set`, not through a volatile view.
+	///
+	/// @param data the buffer to clear; null does nothing
 	class void wipeBytes(Bytes data) {
 		if (data == null) { return; }
 		for (int index = 0; index < data.length; index++) { data.set(index, 0); }
 	}
 
-	/* Zero `count` 64-bit limbs. */
+	/// Overwrites `count` 64-bit limbs with zeros through a volatile view.
+	///
+	/// @param limbs the limbs to clear
+	/// @param count how many limbs to clear
 	class void wipeLimbs(volatile long long* limbs, int count) {
 		for (int index = 0; index < count; index++) { limbs[index] = 0LL; }
 	}
 
-	/* Whether two buffers hold the same `length` bytes; every byte is read
-	 * whatever the earlier ones were. */
+	/// Whether two raw buffers hold the same `length` bytes.
+	///
+	/// Every byte is read whatever the earlier ones were, and the result is
+	/// computed without a branch on the data.
+	///
+	/// @returns true when the bytes match, and for a `length` of zero
 	class bool equal(unsigned char* left, unsigned char* right, int length) {
 		unsigned int difference = 0U;
 		for (int index = 0; index < length; index++) { difference |= (unsigned int)left[index] ^ (unsigned int)right[index]; }
 		return ((difference - 1U) >> 8) != 0U;
 	}
 
-	/* Constant-time equality over Bytes buffers. */
+	/// Whether two `Bytes` buffers hold the same bytes.
+	///
+	/// The contents are compared as `equal` compares them. The lengths are
+	/// treated as public: buffers of different lengths return false at once.
+	///
+	/// @returns false when either buffer is null or the lengths differ
+	/// @see equal
 	class bool equalBytes(Bytes left, Bytes right) {
 		if (left == null || right == null || left.length != right.length) { return false; }
 		unsigned int difference = 0U;
@@ -39,7 +74,10 @@ class ConstantTime {
 		return ((difference - 1U) >> 8) != 0U;
 	}
 
-	/* Whether all `length` bytes are zero. */
+	/// Whether all `length` bytes are zero, reading every byte without a
+	/// branch on the data.
+	///
+	/// @returns true when every byte is zero, and for a `length` of zero
 	class bool isZero(unsigned char* data, int length) {
 		unsigned int seen = 0U;
 		for (int index = 0; index < length; index++) { seen |= (unsigned int)data[index]; }

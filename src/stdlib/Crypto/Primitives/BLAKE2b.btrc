@@ -1,14 +1,27 @@
-/* BLAKE2b (RFC 7693), unkeyed, with a digest of 1 to 64 bytes.
- *
- * `update` borrows its input for the call; `finish` writes the digest and
- * clears the state, so one instance hashes one message. The key exchange
- * hashes its shared secret with it, so nothing here branches on the data. */
+//! BLAKE2b hashing (RFC 7693), unkeyed, with a digest of 1 to 64 bytes.
+//!
+//! An instance hashes one message: `update` borrows its input for the call,
+//! and `finish` writes the digest and clears the state. The key exchange
+//! hashes its shared secret with it, so nothing here branches on the data.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.BLAKE2b;
+//!
+//!     // BLAKE2b-256 of "abc". The digest length is part of the parameters,
+//!     // so this is not the first half of BLAKE2b-512.
+//!     Bytes digest = BLAKE2b.digestBytes(32, Bytes.fromString("abc"));
+//!     if (digest.toHex() != "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319") { return 1; }
+//!
+//!     BLAKE2b hash = BLAKE2b(32);
+//!     hash.updateBytes(Bytes.fromString("a"));
+//!     hash.updateBytes(Bytes.fromString("bc"));
+//!     if (hash.finishBytes() != digest) { return 1; }
 
 import Library.Core.Bytes;
 import Library.Crypto.Primitives.ConstantTime;
 
-/* The words a message passes through, kept in one structure so `finish` can
- * clear them. */
+/// The words one BLAKE2b message passes through, kept in one structure so
+/// `BLAKE2b.finish` can clear them.
 struct BLAKE2bCore {
 	unsigned long long state[8];
 	unsigned long long work[16];
@@ -16,6 +29,10 @@ struct BLAKE2bCore {
 	unsigned char pending[128];
 };
 
+/// An incremental, unkeyed BLAKE2b hash with a digest of 1 to 64 bytes.
+///
+/// One instance hashes one message; using it after `finish` throws. An
+/// instance holds mutable state and no lock, so give each thread its own.
 class BLAKE2b {
 	private struct BLAKE2bCore core;
 	private int pendingLength = 0;
@@ -23,6 +40,10 @@ class BLAKE2b {
 	private int digestLength;
 	private bool finished = false;
 
+	/// Starts a hash whose digest is `digestLength` bytes.
+	///
+	/// @param digestLength 1 to 64
+	/// @throws when `digestLength` is outside 1 to 64
 	public BLAKE2b(int digestLength) {
 		if (digestLength < 1 || digestLength > 64) { throw "A BLAKE2b digest is 1 to 64 bytes"; }
 		self.digestLength = digestLength;
@@ -31,6 +52,11 @@ class BLAKE2b {
 		self.core.state[0] = self.core.state[0] ^ 0x01010000ULL ^ (unsigned long long)digestLength;
 	}
 
+	/// One of the eight 64-bit initialization words, which BLAKE2b shares
+	/// with SHA-512.
+	///
+	/// @param index 0 to 7
+	/// @returns the word
 	class unsigned long long initial(int index) {
 		static const unsigned long long values[8] = {
 			0x6a09e667f3bcc908ULL, 0xbb67ae8584caa73bULL, 0x3c6ef372fe94f82bULL, 0xa54ff53a5f1d36f1ULL,
@@ -91,6 +117,11 @@ class BLAKE2b {
 		for (int index = 0; index < 8; index++) { self.core.state[index] = self.core.state[index] ^ self.core.work[index] ^ self.core.work[index + 8]; }
 	}
 
+	/// Adds `length` bytes to the message.
+	///
+	/// @param data borrowed for the call only
+	/// @param length how many bytes to add; zero or less adds nothing
+	/// @throws when the hash is finished
 	public void update(unsigned char* data, int length) {
 		if (self.finished) { throw "BLAKE2b is finished"; }
 		/* A full block stays pending until more input shows it is not the last. */
@@ -105,8 +136,12 @@ class BLAKE2b {
 		}
 	}
 
-	/* Write the digest to `out` and clear everything the message left in
-	 * this instance. */
+	/// Writes the digest to `out` and clears everything the message left in
+	/// this instance.
+	///
+	/// @param out receives the digest, as many bytes as the constructor's
+	/// `digestLength`
+	/// @throws when the hash is already finished
 	public void finish(unsigned char* out) {
 		if (self.finished) { throw "BLAKE2b is finished"; }
 		self.finished = true;
@@ -121,13 +156,22 @@ class BLAKE2b {
 		self.pendingLength = 0;
 	}
 
-	/* The `digestLength`-byte digest of one buffer. */
+	/// Writes the `digestLength`-byte digest of one buffer.
+	///
+	/// @param out receives `digestLength` bytes
+	/// @param digestLength 1 to 64
+	/// @throws when `digestLength` is outside 1 to 64
 	class void digest(unsigned char* out, int digestLength, unsigned char* data, int length) {
 		BLAKE2b hash = BLAKE2b(digestLength);
 		hash.update(data, length);
 		hash.finish(out);
 	}
 
+	/// Adds the bytes of `data` to the message, copying them through a stack
+	/// buffer that is wiped afterwards.
+	///
+	/// @param data the bytes to add; null or empty adds nothing
+	/// @throws when the hash is finished and `data` is not empty
 	public void updateBytes(Bytes data) {
 		if (data == null) { return; }
 		unsigned char chunk[128];
@@ -143,6 +187,10 @@ class BLAKE2b {
 		ConstantTime.wipe(chunk, 128);
 	}
 
+	/// Finishes the hash and returns the digest.
+	///
+	/// @returns a new `Bytes` of the constructor's `digestLength` bytes
+	/// @throws when the hash is already finished
 	public Bytes finishBytes() {
 		unsigned char out[64];
 		int size = self.digestLength;
@@ -152,6 +200,12 @@ class BLAKE2b {
 		return result;
 	}
 
+	/// The `digestLength`-byte digest of one `Bytes` buffer.
+	///
+	/// @param digestLength 1 to 64
+	/// @param data the message; null hashes the empty message
+	/// @returns a new `Bytes` of `digestLength` bytes
+	/// @throws when `digestLength` is outside 1 to 64
 	class Bytes digestBytes(int digestLength, Bytes data) {
 		BLAKE2b hash = BLAKE2b(digestLength);
 		hash.updateBytes(data);

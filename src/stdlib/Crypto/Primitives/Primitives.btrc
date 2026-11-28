@@ -1,8 +1,18 @@
-/* Internal cryptographic primitives facade.
- *
- * Consumers should prefer Library.Crypto.Hash, Library.Crypto.Keys, and
- * Library.Crypto.Channel.
- */
+//! Imports every primitive of the package with one line.
+//!
+//! The modules it brings in are AESGCM, BLAKE2b, ChaCha20, ConstantTime,
+//! ECDH, ECDSA, Ed25519, HKDF, Poly1305, RSA, SHA512, SecretStream,
+//! SecretStreamSession, SystemRandom and X25519. Applications usually want
+//! `Library.Crypto.Hash`, `Library.Crypto.Keys` or `Library.Crypto.Channel`
+//! instead, which build on these.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.Primitives;
+//!
+//!     Bytes digest = SHA512.digestBytes(Bytes.fromString("abc"));
+//!     Bytes key = SystemRandom.bytes(32);
+//!     if (digest.length != 64 || key.length != 32) { return 1; }
+
 import Library.Crypto.Primitives.AESGCM;
 import Library.Crypto.Primitives.BLAKE2b;
 import Library.Crypto.Primitives.ChaCha20;

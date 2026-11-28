@@ -1,0 +1,7 @@
+//! Hashes and checksums: SHA-256, FNV-1a and CRC-32.
+//!
+//! `SHA256` is the cryptographic hash, written in btrc and the same on every
+//! platform, with one-shot and incremental forms. `NativeSHA256` gives the
+//! same digests through CommonCrypto on macOS and iOS. `Fnv1a32` and `CRC32`
+//! are fast checks against accidental change and offer no protection against
+//! an attacker.

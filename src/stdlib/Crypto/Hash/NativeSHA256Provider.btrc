@@ -1,3 +1,5 @@
+//! The NativeSHA256 provider for Linux and Windows: the portable `SHA256`.
+
 import Library.Core.Bytes;
 import Library.Crypto.Hash.SHA256;
 

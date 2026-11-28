@@ -1,13 +1,39 @@
-/* FIPS 186-5 ECDSA verification using the named prime-order curves of
- * SEC 2. The key, signature, and scalars here are public; no secret-key
- * operations may use this variable-time implementation. */
+//! ECDSA signature verification (FIPS 186-5) on the SEC 2 curves P-256 and
+//! P-384.
+//!
+//! Verification only. The key, the signature and the scalars are public, and
+//! the arithmetic is variable time, so no secret-key operation may use it.
+//!
+//! @example
+//!     import Library.Crypto.Primitives.ECDSA;
+//!
+//!     // NIST CAVP SigVer, P-256 with SHA-256: a signature that verifies.
+//!     Bytes? point = Bytes.fromHex("04e424dc61d4bb3cb7ef4344a7f8957a0c5134e16f7a67c074f82e6e12f49abf3c"
+//!         + "970eed7aa2bc48651545949de1dddaf0127e5965ac85d1243d6f60e7dfaee927");
+//!     Bytes? message = Bytes.fromHex("e1130af6a38ccb412a9c8d13e15dbfc9e69a16385af3c3f1e5da954fd5e7c45f"
+//!         + "d75e2b8c36699228e92840c0562fbf3772f07e17f1add56588dd45f7450e1217"
+//!         + "ad239922dd9c32695dc71ff2424ca0dec1321aa47064a044b7fe3c2b97d03ce4"
+//!         + "70a592304c5ef21eed9f93da56bb232d1eeb0035f9bf0dfafdcc4606272b20a3");
+//!     Bytes? r = Bytes.fromHex("bf96b99aa49c705c910be33142017c642ff540c76349b9dab72f981fd9347f4f");
+//!     Bytes? s = Bytes.fromHex("17c55095819089c2e03b9cd415abdf12444e323075d98f31920b9e0f57ec871c");
+//!     if (point == null || message == null || r == null || s == null) { return 1; }
+//!     if (!ECDSA.verify(23, 0x0403, point, message, r, s)) { return 1; }
+//!     message.append(0);
+//!     if (ECDSA.verify(23, 0x0403, point, message, r, s)) { return 1; }
+
 import Library.Core.Bytes;
 import Library.Crypto.Primitives.ECPrimeField;
 import Library.Crypto.Primitives.SHA512;
 import Library.Crypto.Hash.SHA256;
 
+/// A point in Jacobian coordinates (X, Y, Z), with x = X/Z^2 and y = Y/Z^3;
+/// Z = 0 is the point at infinity.
 struct ECPoint { struct ECValue x; struct ECValue y; struct ECValue z; };
 
+/// ECDSA verification for the TLS signature schemes on P-256 and P-384.
+///
+/// Call `ECDSA.verify`; each call builds its own curve, so calls may run on
+/// any thread.
 class ECDSA {
 	private ECPrimeField field;
 	private ECPrimeField order;
@@ -146,9 +172,23 @@ class ECDSA {
 		return ECPrimeField.equal(x, r);
 	}
 
-	/* Uncompressed SEC 1 public point and unsigned, big-endian r and s.
-	 * Named group and hash are independent in X.509. TLS CertificateVerify
-	 * enforces the curve/signature-scheme pairing at its protocol layer. */
+	/// Whether (`r`, `s`) is a valid signature of `message` under a public
+	/// point.
+	///
+	/// The curve and the hash are independent here, as they are in X.509;
+	/// TLS CertificateVerify enforces their pairing at its own layer.
+	///
+	/// @param group the TLS named group: 23 for P-256, 24 for P-384
+	/// @param scheme selects the hash by TLS SignatureScheme code: 0x0403 for
+	/// SHA-256, 0x0503 for SHA-384, 0x0603 for SHA-512
+	/// @param point the public key as an uncompressed SEC 1 point: 0x04, then
+	/// X and Y, 65 bytes for P-256 and 97 for P-384
+	/// @param message the signed message, hashed here
+	/// @param r unsigned big-endian, at most 32 bytes for P-256 or 48 for P-384
+	/// @param s unsigned big-endian, at most 32 bytes for P-256 or 48 for P-384
+	/// @returns false for an unknown group or scheme, a null argument, a point
+	/// that is not on the curve, an `r` or `s` that is zero or not below the
+	/// group order, or a signature that does not match
 	class bool verify(int group, int scheme, Bytes point, Bytes message, Bytes r, Bytes s) {
 		if ((group != 23 && group != 24) || (scheme != 0x0403 && scheme != 0x0503 && scheme != 0x0603)) { return false; }
 		if (point == null || message == null || r == null || s == null) { return false; }
