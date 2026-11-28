@@ -1,12 +1,14 @@
 """btrcc reads the exception-lowering switch at its process entry, as the reference compiler does.
 
-Steps 6, 9, 10 and 11 of docs/design/error-return-exceptions.md. A unit
+Steps 6 and 9 to 12 of docs/design/error-return-exceptions.md. A unit
 lowered under BTRC_ERROR_RETURN=1 starts with the define. A program with no
 managed temporary and no throw is otherwise today's C; one with them has slots,
 pads, guards, handlers and frame exits, and both compilers must emit the same C
 for it: row by row of the placement table (gate P1), for every corpus program
 with a `try` in control_flow, the nested statements of gate E2, a `return`
-through `finally` (D13) and the retain forms of gate A5.
+through `finally` (D13), the retain forms of gate A5, and step 12's foreign
+entries, thread records, interface roles and array pads, whose solved
+effects must match too.
 """
 
 from __future__ import annotations
@@ -27,9 +29,17 @@ from tests.unit.python.test_error_return_lowering import (
     A5_CAUGHT,
     A5_ESCAPES,
     A5_PLAIN,
+    FOREIGN_THREAD,
+    FUNCTION_VALUES,
+    INTERFACE_DISPATCH,
     PLACEMENT_ROWS,
+    QSORT_COMPARATOR,
     RETURN_THROUGH_FINALLY,
+    RUNTIME_ARRAY,
+    THREAD_ENTRY_THROWS,
+    THREAD_RECORDS,
     TRY,
+    TWO_CALLBACKS,
     e2_cases,
     e2_source,
     placement_program,
@@ -230,6 +240,80 @@ def test_both_compilers_choose_the_same_retain_forms(
     assert switched.returncode == 0, switched.stderr
     assert ("__btrc_arc_try_retain(" in switched.stdout) == (name != "Plain")
     assert COutputParitySurvey.normalize(switched.stdout) == COutputParitySurvey.normalize(_reference_c(source))
+
+
+STEP12_SNIPPETS = {
+    "FunctionValues": FUNCTION_VALUES,
+    "QsortComparator": QSORT_COMPARATOR,
+    "TwoCallbacks": TWO_CALLBACKS,
+    "ForeignThread": FOREIGN_THREAD,
+    "ThreadEntryThrows": THREAD_ENTRY_THROWS,
+    "ThreadRecords": THREAD_RECORDS,
+    "InterfaceDispatch": INTERFACE_DISPATCH,
+    "RuntimeArray": RUNTIME_ARRAY,
+}
+
+# Three with interfaces: one throwing implementation, one clean, and one in a
+# program that takes no function's address (D11).
+EFFECT_SNIPPETS = {
+    "ThrowingImplementation": INTERFACE_DISPATCH,
+    "CleanImplementation": INTERFACE_DISPATCH.replace(
+        'public int area() { throw "broken area"; }', "public int area() { return 0; }"
+    ),
+    "NoAddressTaken": """
+interface ICounter {
+    int next();
+}
+
+class Steady implements ICounter {
+    public Steady() {}
+    public int next() { return 1; }
+}
+
+class Failing implements ICounter {
+    public Failing() {}
+    public int next() { throw "no next"; }
+}
+
+int total(ICounter counter) { return counter.next() + counter.next(); }
+
+int main() {
+    try { print(f"{total(new Steady())} {total(new Failing())}"); } catch (string e) { print(e); }
+    return 0;
+}
+""",
+    "FunctionValues": FUNCTION_VALUES,
+    "TwoCallbacks": TWO_CALLBACKS,
+    "ThreadEntryThrows": THREAD_ENTRY_THROWS,
+}
+
+
+@pytest.mark.parametrize("name", sorted(STEP12_SNIPPETS))
+def test_both_compilers_emit_the_same_foreign_entries(immutable_btrcc: Path, tmp_path: Path, name: str) -> None:
+    """Step 12: thunks, the wait bracket, thread records, interface roles and array pads."""
+    source = tmp_path / f"{name}.btrc"
+    source.write_text(STEP12_SNIPPETS[name], encoding="utf-8")
+    switched = _btrcc(immutable_btrcc, "1", str(source))
+
+    assert switched.returncode == 0, switched.stderr
+    assert COutputParitySurvey.normalize(switched.stdout) == COutputParitySurvey.normalize(_reference_c(source))
+
+
+@pytest.mark.parametrize("name", sorted(EFFECT_SNIPPETS))
+def test_both_compilers_solve_the_same_effects(immutable_btrcc: Path, tmp_path: Path, name: str) -> None:
+    """Step 12: --emit-error-effects matches on six snippets, three with interfaces (D11)."""
+    source = tmp_path / f"{name}.btrc"
+    source.write_text(EFFECT_SNIPPETS[name], encoding="utf-8")
+    options = CompilerOptions(
+        map_stdlib_positions=True, use_cache=False, output=CompilerOutput.ERROR_EFFECTS, error_return=True
+    )
+    reference = Compiler().compile(EFFECT_SNIPPETS[name], str(source), options)
+    assert reference.failure is None, reference.failure
+    expected = "".join(f"{line}\n" for line in reference.error_effect_lines())
+
+    selfhost = _btrcc(immutable_btrcc, "1", str(source), "--emit-error-effects")
+
+    assert (selfhost.returncode, selfhost.stdout) == (0, expected), selfhost.stderr
 
 
 def test_every_unit_of_a_split_program_starts_with_the_define(immutable_btrcc: Path, tmp_path: Path) -> None:

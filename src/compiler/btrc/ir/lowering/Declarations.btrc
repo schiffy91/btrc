@@ -1009,6 +1009,8 @@ class DeclarationLowerer {
 			IRNode methods = IRNode.variableDeclaration(tableType, "__btrc_methods", IRNode.cast(tableType, lookup));
 			IRNode call = IRNode.indirectCall(IRNode.fieldAccess(IRNode.variable("__btrc_methods"), method.name, true), arguments);
 			dispatch.body = IRNode.block(self.functions.forwardingBody(call, dispatch.returnType, [methods]));
+			/* D11: its guard reads one effect atom per interface method. */
+			if (self.managedLifetime.errorReturn) { dispatch.role = "interface_dispatch"; }
 			self.cTypes.appendFunction(dispatch, module);
 		}
 		if (table.fields.length > 0) { module.structDefs.push(table); }
@@ -1037,6 +1039,8 @@ class DeclarationLowerer {
 				IRNode call = IRNode.call(emittedName + "_" + requirement.name, arguments);
 				Vector<IRNode> noPrefix = [];
 				thunk.body = IRNode.block(self.functions.forwardingBody(call, thunk.returnType, noPrefix));
+				/* D11: every implementation feeds its dispatcher's atom. */
+				if (self.managedLifetime.errorReturn) { thunk.implementsDispatcher = name + "_" + requirement.name; }
 				self.cTypes.appendFunction(thunk, module);
 				methods.push(IRNode.functionReference(thunk.name));
 			}

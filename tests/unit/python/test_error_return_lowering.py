@@ -15,7 +15,11 @@ parks the error and raises it again after the `finally` body, a `return`
 through `finally` moves its branch local into a return slot that holds its
 own reference (D13), nested statements to depth 3 match a model of the
 language (gate E2), and a retain takes the try form only in a destructor
-hook, where it goes through a scratch temporary (gate A5). tests/unit/btrc/test_error_return_switch.py compares the
+hook, where it goes through a scratch temporary (gate A5). Step 12 (sections
+2.5, 2.7 and 3.2): a function value names a foreign-entry thunk (gates B2,
+B3, B4), a thread entry's error reaches its joiner (B7), a dispatcher keeps
+its guard while an implementation may throw (D11), and a runtime-sized
+array's block closes its own pad. tests/unit/btrc/test_error_return_switch.py compares the
 self-hosted compiler's C for the same shapes.
 """
 
@@ -428,6 +432,342 @@ def test_a_retain_of_a_destroying_object_fails_by_its_form(
     result = run(compile_c(source), compiler, tmp_path)
 
     assert (result.returncode, result.stdout, result.stderr) == expected
+
+
+# -- step 12: foreign entries, threads, interfaces, runtime-sized arrays -----
+
+# Function values a source wrote (a function, a static method, a lambda) name
+# a foreign-entry thunk; a clean target's thunk is deleted (section 3.2).
+FUNCTION_VALUES = """
+class Util {
+    class int twice(int x) {
+        if (x < 0) { throw "negative twice"; }
+        return x * 2;
+    }
+}
+
+int risky(int x) {
+    if (x > 2) { throw f"risky {x}"; }
+    return x + 1;
+}
+
+int clean(int x) { return x - 1; }
+
+int apply(CFunction<int, int> f, int x) { return f(x); }
+
+int main() {
+    print(f"{risky(1)} {apply(risky, 2)} {apply(clean, 5)} {apply(Util.twice, 4)}");
+    var lam = (int x) => {
+        if (x == 7) { throw "seven"; }
+        return x;
+    };
+    try { apply(risky, 3); } catch (string e) { print(f"caught {e}"); }
+    try { apply(Util.twice, -1); } catch (string e) { print(f"caught {e}"); }
+    try { print(f"{lam(1)}"); lam(7); } catch (string e) { print(f"caught {e}"); }
+    try { apply(lam, 7); } catch (string e) { print(f"caught {e}"); }
+    return 0;
+}
+"""
+
+# Gate B2: a qsort comparator that throws on its third call, inside a try.
+QSORT_COMPARATOR = """
+#include <stdlib.h>
+
+int calls = 0;
+
+int cmpInt(const void* a, const void* b) {
+	calls = calls + 1;
+	if (calls == 3) { throw "comparator failed"; }
+	int x = *(const int*)a;
+	int y = *(const int*)b;
+	return x < y ? -1 : (x > y ? 1 : 0);
+}
+
+int main() {
+	int arr[6] = {5, 3, 1, 4, 2, 0};
+	CFunction<int, const void*, const void*> comparator = cmpInt;
+	try {
+		qsort(arr, 6, sizeof(int), comparator);
+		print("not reached");
+	} catch (string e) {
+		print(f"caught {e} after {calls} calls");
+	}
+	int sum = 0;
+	for (int i = 0; i < 6; i++) { sum = sum + arr[i]; }
+	print(f"sum {sum}");
+	return 0;
+}
+"""
+
+# Gate B4: two callbacks under one foreign call; the first throws, the second
+# reads the flag (its try body makes a call that may throw).
+TWO_CALLBACKS = """
+void callTwice(void (*first)(void), void (*second)(void));
+
+int secondRan = 0;
+
+void mayFail(int n) {
+	if (n > 0) { throw "second failed"; }
+}
+
+void first() { throw "first failed"; }
+
+void second() {
+	try {
+		secondRan = 1;
+		mayFail(0);
+		print("second body");
+	} catch (string e) {
+		print(f"second caught {e}");
+	}
+}
+
+int main() {
+	try {
+		callTwice(first, second);
+		print("not reached");
+	} catch (string e) {
+		print(f"main caught {e} secondRan {secondRan}");
+	}
+	second();
+	print(f"secondRan {secondRan}");
+	return 0;
+}
+"""
+
+# Gate B3: a callback a foreign thread runs with no btrc frame waiting.
+FOREIGN_THREAD = """
+void runOnThread(void (*entry)(void));
+
+void entry() {
+	print("entry runs");
+	throw "foreign thread failure";
+}
+
+int main() {
+	runOnThread(entry);
+	print("not reached");
+	return 0;
+}
+"""
+
+# The C side of B3 and B4: foreign code calling btrc callbacks.
+CALLBACK_HARNESS = """
+#include <pthread.h>
+#include <stdio.h>
+void callTwice(void (*first)(void), void (*second)(void)) { first(); second(); }
+static void (*threadEntry)(void);
+static void* runEntry(void* unused) { (void)unused; threadEntry(); return NULL; }
+void runOnThread(void (*entry)(void)) {
+    pthread_t thread;
+    threadEntry = entry;
+    if (pthread_create(&thread, NULL, runEntry, NULL) != 0) return;
+    pthread_join(thread, NULL);
+    printf("thread returned\\n");
+}
+"""
+
+# Gate B7: a thread whose entry throws, joined and left unjoined.
+THREAD_ENTRY_THROWS = """
+int work(int n) {
+	if (n > 1) { throw f"worker {n} failed"; }
+	return n * 10;
+}
+
+int main() {
+	try {
+		var good = spawn(() => work(1));
+		print(f"good {good.join()}");
+		var bad = spawn(() => work(2));
+		print(f"bad {bad.join()}");
+		print("not reached");
+	} catch (string e) {
+		print(f"joined caught {e}");
+	}
+	try {
+		var unjoined = spawn(() => work(3));
+		print("leaving scope");
+	} catch (string e) {
+		print(f"unjoined caught {e}");
+	}
+	return 0;
+}
+"""
+
+# D11: an interface whose only throwing implementation keeps its dispatcher's guard.
+INTERFACE_DISPATCH = """
+interface IShape {
+    int area();
+}
+
+class Square implements IShape {
+    public int side;
+    public Square(int side) { self.side = side; }
+    public int area() { return self.side * self.side; }
+}
+
+class Broken implements IShape {
+    public Broken() {}
+    public int area() { throw "broken area"; }
+}
+
+int measure(IShape shape) { return shape.area(); }
+
+int main() {
+    print(f"{measure(new Square(3))}");
+    try { print(f"{measure(new Broken())}"); } catch (string e) { print(f"caught {e}"); }
+    return 0;
+}
+"""
+
+# A pad in a scope holding a runtime-sized array: the array's block closes its own.
+RUNTIME_ARRAY = """
+class Token {
+    public int id;
+    public Token(int id) { self.id = id; }
+    public void __del__() { print(f"release {self.id}"); }
+}
+
+int risky(int n) {
+    if (n > 2) { throw f"risky {n}"; }
+    return n;
+}
+
+int fill(int n) {
+    Token before = new Token(n);
+    int values[n];
+    Token after = new Token(n + 100);
+    for (int i = 0; i < n; i++) { values[i] = risky(i + n - 2); }
+    int total = 0;
+    for (int i = 0; i < n; i++) { total = total + values[i]; }
+    return total + before.id + after.id;
+}
+
+int main() {
+    print(f"fill {fill(2)}");
+    try { print(f"fill {fill(4)}"); } catch (string e) { print(f"caught {e}"); }
+    return 0;
+}
+"""
+
+
+def run_with_harness(c_source: str, compiler: str, directory: Path) -> subprocess.CompletedProcess[str]:
+    path = directory / "program.c"
+    path.write_text(c_source)
+    harness = directory / "harness.c"
+    harness.write_text(CALLBACK_HARNESS)
+    binary = directory / f"program-{Path(compiler).name}"
+    built = subprocess.run(
+        [compiler, *FLAGS, str(path), str(harness), "-o", str(binary), "-lm", "-pthread"],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert built.returncode == 0, built.stderr
+    return subprocess.run([str(binary)], capture_output=True, text=True, timeout=60)
+
+
+def test_a_function_value_names_a_foreign_entry_thunk() -> None:
+    c_source = compile_c(FUNCTION_VALUES)
+    thunk = function_text(c_source, "static int __btrc_entry_risky(int x)")
+
+    # A: entered with the flag set, the target does not run; B: an error with
+    # no btrc frame waiting is reported.
+    assert re.search(
+        r"if \(__btrc_error_state_\d+->error_pending\) \{\n\s+return 0;\n\s+\}\n\s+int __btrc_call_result_\d+ = risky\(x\);",
+        thunk,
+    )
+    assert re.search(
+        r"if \(__btrc_error_state_\d+->foreign_wait == 0\) \{\n\s+\(void\)\(__btrc_error_unhandled\(\)\);", thunk
+    )
+    main = function_text(c_source, "int main(void)")
+    assert "apply(__btrc_entry_risky, 2)" in main and "apply(__btrc_entry_Util_twice, 4)" in main
+    # A clean target's thunk only forwards: Stage 5 deleted it and renamed its references.
+    assert "__btrc_entry_clean" not in c_source and "apply(clean, 5)" in main
+    # The indirect call in apply is bracketed by the wait count.
+    apply = function_text(c_source, "int apply(__btrc_fn_int_int f, int x)")
+    assert re.search(r"\+\+__btrc_error_state_\d+->foreign_wait", apply)
+
+
+def test_the_dispatcher_of_a_throwing_implementation_keeps_its_guard() -> None:
+    dispatcher = function_text(compile_c(INTERFACE_DISPATCH), "static int IShape_area(IShape* self)")
+
+    assert re.search(r"if \(__btrc_error_state_\d+->error_pending\) \{\n\s+goto __btrc_error_exit_\d+;", dispatcher)
+
+
+# A thread result and a Mutex value of a class type carry a raise callback.
+THREAD_RECORDS = """
+class Box {
+    public int v;
+    public Box(int v) { self.v = v; }
+}
+
+int main() {
+    Box held = new Box(5);
+    var t = spawn(() => new Box(held.v - 1));
+    Box b = t.join();
+    Mutex<Box> m = Mutex(held);
+    print(f"{b.v}");
+    return 0;
+}
+"""
+
+
+def test_thread_and_mutex_records_raise_through_the_pending_error() -> None:
+    main = function_text(compile_c(THREAD_RECORDS), "int main(void)")
+
+    assert "__btrc_error_raise" in main and "__btrc_throw" not in main
+
+
+@pytest.mark.skipif(NO_C11, reason="requires a host C11 compiler")
+@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("values", "2 3 4 8\ncaught risky 3\ncaught negative twice\n1\ncaught seven\ncaught seven\n"),
+        # The catch runs; later comparator calls skip the body (A); the array is a permutation.
+        ("qsort", "caught comparator failed after 3 calls\nsum 15\n"),
+        ("threads", "good 10\njoined caught worker 2 failed\nleaving scope\nunjoined caught worker 3 failed\n"),
+        ("interface", "9\ncaught broken area\n"),
+        ("array", "release 102\nrelease 2\nfill 105\nrelease 104\nrelease 4\ncaught risky 3\n"),
+    ],
+)
+def test_foreign_entries_threads_interfaces_and_arrays_run(
+    compiler: str, tmp_path: Path, name: str, expected: str
+) -> None:
+    source = {
+        "values": FUNCTION_VALUES,
+        "qsort": QSORT_COMPARATOR,
+        "threads": THREAD_ENTRY_THROWS,
+        "interface": INTERFACE_DISPATCH,
+        "array": RUNTIME_ARRAY,
+    }[name]
+    result = run(compile_c(source), compiler, tmp_path)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.skipif(NO_C11 or sys.platform == "win32", reason="requires a host C11 compiler and pthreads")
+@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
+def test_a_callback_entered_with_an_error_pending_does_not_run(compiler: str, tmp_path: Path) -> None:
+    """Gate B4: the second callback's body does not run and its catch does not see the first's error."""
+    result = run_with_harness(compile_c(TWO_CALLBACKS), compiler, tmp_path)
+
+    assert (result.returncode, result.stderr) == (0, "")
+    assert result.stdout == "main caught first failed secondRan 0\nsecond body\nsecondRan 1\n"
+
+
+@pytest.mark.skipif(NO_C11 or sys.platform == "win32", reason="requires a host C11 compiler and pthreads")
+@pytest.mark.parametrize("compiler", HOST_C_COMPILERS)
+def test_a_foreign_thread_reports_its_callback_error(compiler: str, tmp_path: Path) -> None:
+    """Gate B3: no btrc frame waits on that thread, so the thunk reports the error."""
+    result = run_with_harness(compile_c(FOREIGN_THREAD), compiler, tmp_path)
+
+    assert (result.returncode, result.stdout, result.stderr) == (
+        1,
+        "entry runs\n",
+        "Unhandled exception: foreign thread failure\n",
+    )
 
 
 # -- gate E2: nested try, catch and finally ----------------------------------

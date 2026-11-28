@@ -2008,7 +2008,6 @@ class ExceptionLowerer:
     UNHANDLED = "__btrc_error_unhandled"
     CAUGHT = "__btrc_error_caught"
     TLS_RECORD = "__btrc_tls_state"
-    UNWIND_ARRAY_UNSUPPORTED = "BTRC_ERROR_RETURN does not support a runtime-sized array in a scope that unwinds yet"
 
     def __init__(
         self,
@@ -2072,21 +2071,52 @@ class ExceptionLowerer:
         statements.extend(self._lifetime.unwind_pad(IRStatementSequence(statements).may_fall_through()))
 
     def close_block_scope(self, statements: list[IRStmt], falls_through: bool) -> list[IRStmt]:
-        """The pad that closes one lowered block's scope (section 2.5).
+        """The pad that closes one lowered block's scope (section 2.5)."""
+        return self._lifetime.unwind_pad(falls_through)
 
-        A runtime-sized array nests the rest of its block in a scope of its
-        own, which the pad of the enclosing block cannot enter; that shape is
-        refused until such a block closes a pad of its own.
-        """
-        pad = self._lifetime.unwind_pad(falls_through)
-        if pad and any(
-            isinstance(statement, IRVarDecl)
+    def open_array_scopes(self, statements: Sequence[IRStmt]) -> int:
+        """Under error returns, open one scope for each runtime-sized array that
+        ``statements``, just lowered at a block's top level, declare: each nests
+        the rest of its block in a C block of its own (section 2.5)."""
+        if not self._cleanup_scope.error_return:
+            return 0
+        arrays = sum(
+            1
+            for statement in statements
+            if isinstance(statement, IRVarDecl)
             and statement.array_size is not None
             and not isinstance(statement.array_size, IRLiteral)
-            for statement in statements
-        ):
-            raise CodegenError(self.UNWIND_ARRAY_UNSUPPORTED)
-        return pad
+        )
+        for _ in range(arrays):
+            self._cleanup_scope.push_array_scope()
+        return arrays
+
+    def close_array_scopes(self, statements: list[IRStmt], falls_through: bool, arrays: int) -> list[list[IRStmt]]:
+        """Close the scopes the block's runtime-sized arrays opened, innermost
+        first (section 2.5). The innermost pad ends ``statements``, inside the
+        last array's block; each other pad, the block's own last, follows the
+        array block it encloses, as ``place_array_pads`` puts it."""
+        pads: list[list[IRStmt]] = []
+        for _ in range(arrays):
+            pads.append(self._lifetime.unwind_pad(falls_through))
+            self._cleanup_scope.pop_array_scope()
+        pads.append(self._lifetime.unwind_pad(falls_through))
+        statements.extend(pads[0])
+        return pads[1:]
+
+    @staticmethod
+    def place_array_pads(block: IRBlock, pads: list[list[IRStmt]]) -> IRBlock:
+        """Put each enclosing scope's pad after the array block it encloses:
+        the last statement of its own block, as ``lexical_block`` nests them."""
+        holders = [block]
+        for _ in pads:
+            nested = holders[-1].stmts[-1] if holders[-1].stmts else None
+            if not isinstance(nested, IRBlock):
+                raise CodegenError("internal compiler error: a runtime-sized array's block is not where its pad goes")
+            holders.append(nested)
+        for pad, holder in zip(pads, reversed(holders[:-1]), strict=True):
+            holder.stmts.extend(pad)
+        return block
 
     def raise_error(self, message: IRExpr) -> list[IRStmt]:
         """``__btrc_error_raise(message)`` and the jump to the pad stage covering this point."""
@@ -2124,6 +2154,7 @@ class ExceptionLowerer:
         """
         if not module.error_return:
             return
+        self._emit_foreign_entries(module)
         self._finish_guards(module)
         scope = self._cleanup_scope
         by_exit = {frame.exit: frame for frame in scope.closed_frames if frame.exit}
@@ -2170,6 +2201,86 @@ class ExceptionLowerer:
                     ),
                 )
                 function.error_state = state
+
+    def _emit_foreign_entries(self, module: IRModule) -> None:
+        """Build the foreign-entry thunk of each function a source function value
+        names (section 3.2), now that every target's signature is lowered.
+
+        A thunk entered with the flag set returns zero without running its
+        target (A). One that leaves with the flag set and no btrc frame
+        waiting on a foreign call reports the error (B); with a frame waiting
+        it returns zero and leaves the flag to that frame's guard. A realtime
+        target cannot throw (I12), so its references keep its own name.
+        """
+        definitions = {function.name: function for function in module.function_defs}
+        renamed: dict[str, str] = {}
+        for target, thunk in self._cleanup_scope.foreign_entries.items():
+            definition = definitions.get(target)
+            if definition is None or definition.is_realtime:
+                renamed[thunk] = target
+                continue
+            params = [IRParam(c_type=CType(text=param.c_type.text), name=param.name) for param in definition.params]
+            module.function_decls.append(
+                IRFunctionDecl(
+                    name=thunk, return_type=CType(text=definition.return_type.text), params=params, is_static=True
+                )
+            )
+            module.function_defs.append(self._foreign_entry(thunk, definition))
+        if renamed:
+            for node in module.walk():
+                if isinstance(node, IRFunctionRef) and node.name in renamed:
+                    node.name = renamed[node.name]
+
+    def _foreign_entry(self, thunk: str, target: IRFunctionDef) -> IRFunctionDef:
+        """``__btrc_entry_F``: F's signature, role ``foreign_entry`` (section 3.2)."""
+        self._session.require_helper(self.TLS_RECORD)
+        state = self._session.fresh_temp("__btrc_error_state")
+        exit_label = self._session.fresh_temp("__btrc_error_exit")
+
+        def record(field: str) -> IRFieldAccess:
+            return IRFieldAccess(obj=IRVar(name=state), field=field, arrow=True)
+
+        def zero() -> IRReturn:
+            return IRReturn(value=self.frame_zero(target.return_type))
+
+        call = IRCall(callee=target.name, args=[IRVar(name=param.name) for param in target.params])
+        call.unwind = self._cleanup_scope.GUARDED
+        guard = IRIf(condition=record("error_pending"), then_block=IRBlock(stmts=[IRGoto(name=exit_label)]))
+        body: list[IRStmt] = [
+            IRVarDecl(
+                c_type=CType(text="__btrc_tls_record*"), name=state, init=IRAddressOf(expr=IRVar(name="__btrc_tls"))
+            ),
+            IRIf(condition=record("error_pending"), then_block=IRBlock(stmts=[zero()])),
+        ]
+        if target.return_type.text.strip() == "void":
+            body.extend([IRExprStmt(expr=call), guard, IRReturn(value=None)])
+        else:
+            result = self._session.fresh_temp(ErrorGuardPlacement.CALL_RESULT)
+            body.extend(
+                [
+                    IRVarDecl(c_type=CType(text=target.return_type.text), name=result, init=call),
+                    guard,
+                    IRReturn(value=IRVar(name=result)),
+                ]
+            )
+        waiting = IRBinOp(left=record("foreign_wait"), op="==", right=IRLiteral(text="0"))
+        body.extend(
+            [
+                IRLabel(name=exit_label),
+                IRIf(condition=waiting, then_block=IRBlock(stmts=[self.unhandled()])),
+                zero(),
+            ]
+        )
+        return IRFunctionDef(
+            name=thunk,
+            return_type=CType(text=target.return_type.text),
+            params=[IRParam(c_type=CType(text=param.c_type.text), name=param.name) for param in target.params],
+            body=IRBlock(stmts=body),
+            is_static=True,
+            role="foreign_entry",
+            error_exit=exit_label,
+            error_state=state,
+        )
 
     def _finish_guards(self, module: IRModule) -> None:
         """Name each placed call's ``unwind`` after its guard's label and bracket

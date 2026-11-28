@@ -161,16 +161,50 @@ class ErrorGuardPruner:
         if unread:
             self._delete(function.body.stmts, unread)
 
-    def _delete_forwarder_thunks(self, flows: tuple[ErrorFunctionFlow, ...]) -> None:
-        """Rule 5: a foreign-entry thunk whose target cannot throw only forwards.
-        It is deleted and every reference to it names the target."""
+    def _observers(self) -> set[str]:
+        """The functions that still read the flag after deletion, and every
+        function that calls one of them directly.
 
+        A clean target among them would act on an error an earlier callback
+        left pending, a catch in it taking that error over, so its thunk keeps
+        the entry check (A) of section 3.2.
+        """
+
+        functions = {
+            function.name: function
+            for module in (self._module, *self._module.native_units.values())
+            for function in module.function_defs
+            if function.body is not None
+        }
+        callers: dict[str, set[str]] = {}
+        for function in functions.values():
+            for node in function.walk():
+                if isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in functions:
+                    callers.setdefault(node.callee, set()).add(function.name)
+        observing = {
+            name for name, function in functions.items() if function.error_state and function.role != "foreign_entry"
+        }
+        pending = list(observing)
+        while pending:
+            for caller in callers.get(pending.pop(), ()):
+                if caller not in observing:
+                    observing.add(caller)
+                    pending.append(caller)
+        return observing
+
+    def _delete_forwarder_thunks(self, flows: tuple[ErrorFunctionFlow, ...]) -> None:
+        """Rule 5: a foreign-entry thunk whose target cannot throw and reads no
+        flag only forwards. It is deleted and every reference to it names the
+        target."""
+
+        observing = self._observers()
         aliases = {
             flow.function.name: flow.thunk_target
             for flow in flows
             if flow.function.role == "foreign_entry"
             and flow.thunk_target
             and not self._solution.may_throw(flow.thunk_target)
+            and flow.thunk_target not in observing
         }
         if not aliases:
             return
@@ -220,7 +254,11 @@ class ErrorGuardPruner:
                     raise ErrorEffectError(
                         f"internal compiler error: try retain '{node.callee}' outside a destructor in '{function.name}'"
                     )
-            if function.role == "foreign_entry" and not self._solution.may_throw(flow.thunk_target):
+            if (
+                function.role == "foreign_entry"
+                and flow.thunk_target
+                and not self._solution.may_throw(flow.thunk_target)
+            ):
                 raise ErrorEffectError(
                     f"internal compiler error: foreign-entry thunk '{function.name}' has a clean target"
                 )

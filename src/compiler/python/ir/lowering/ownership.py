@@ -948,6 +948,9 @@ class CleanupScopeState:
         self._frame = UnwindFrame([])
         # Every frame that reached its exit or read the flag, in close order.
         self.closed_frames: list[UnwindFrame] = []
+        # The foreign-entry thunk of each function a source function value
+        # names, by target, in first-reference order (section 3.2).
+        self.foreign_entries: dict[str, str] = {}
         # The slots each function's frame exit releases, by function name.
         self.frame_slots: dict[str, list[UnwindSlot]] = {}
 
@@ -1030,6 +1033,15 @@ class CleanupScopeState:
         the outermost scope of its body continues at. It has no slots."""
         self._unwind.append(UnwindScope(len(self.unwind_scope.slots), [], {}))
 
+    def push_array_scope(self) -> None:
+        """Open the scope that a runtime-sized array declared in the middle of
+        a block starts (section 2.5). The array's nested block closes its pad,
+        so no jump from before the array enters its scope."""
+        self._unwind.append(UnwindScope(len(self.unwind_scope.slots), [], {}))
+
+    def pop_array_scope(self) -> None:
+        self._unwind.pop()
+
     def pop_handler(self) -> list[IRGoto]:
         """Close the handler the innermost ``try`` opened and return the jumps
         that reach it, for the statement to name after its entry label."""
@@ -1076,6 +1088,16 @@ class CleanupScopeState:
     def runtime_helper(self, name: str) -> bool:
         return self._runtime_catalog is not None and self._runtime_catalog.contains(name)
 
+    ENTRY_PREFIX = "__btrc_entry_"
+
+    def foreign_entry(self, target: str) -> str:
+        """The name a function value the source wrote refers to (section 3.2):
+        under error returns its target's foreign-entry thunk, which the frame
+        finish builds once the target's signature is lowered."""
+        if not self.error_return:
+            return target
+        return self.foreign_entries.setdefault(target, f"{self.ENTRY_PREFIX}{target}")
+
     # The try retains that count a borrowed value (section 2.8). An adopt
     # leaves the value owned where it was when it fails; a replacement's
     # failure leaves the edge unchanged.
@@ -1108,6 +1130,12 @@ class CleanupScopeState:
         """Leave a call with no typed value unguarded: only a foreign function
         has one, and an error a callback raises under it, with no frame waiting,
         is reported where the callback returns to it (section 3.2)."""
+        if self.error_return:
+            self._contained[id(call)] = call
+
+    def mark_release(self, call: IRExpr) -> None:
+        """Leave a call to a compiler-generated release unguarded: a release
+        cannot raise (D2), and the hand-built function making it has no scope."""
         if self.error_return:
             self._contained[id(call)] = call
 
@@ -1744,6 +1772,12 @@ class ManagedLifetimeLowerer:
             self._cleanup_scope.declare_slot(declaration, emitted_name=self._values.runtime_name(type_expr))
             return []
         return [self.register_cleanup_slot(declaration, type_expr)]
+
+    def release_call(self, callee: str, args: list[IRExpr]) -> IRCall:
+        """A call to a compiler-generated release function, never guarded (D2)."""
+        call = IRCall(callee=callee, args=args)
+        self._cleanup_scope.mark_release(call)
+        return call
 
     def record_value_type(self, value: IRExpr, c_type: str) -> None:
         """Note a generated call's C value type for guard placement (G1)."""

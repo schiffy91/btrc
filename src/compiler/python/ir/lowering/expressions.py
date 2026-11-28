@@ -2161,7 +2161,11 @@ class ExpressionLowerer:
             capture_abis = tuple((capture, provenance.return_abi_for_name(capture.name)) for capture in node.captures)
             self._session.pending_lambdas.append(LambdaPlan(node, function_name, capture_abis))
             self._declare_deferred_lambda(node, function_name, provenance)
-            return IRFunctionRef(name=function_name)
+            # A capturing lambda has an environment and is no bare function
+            # pointer; only one without captures can reach foreign code.
+            if node.captures:
+                return IRFunctionRef(name=function_name)
+            return IRFunctionRef(name=self._cleanup_scope.foreign_entry(function_name))
         if isinstance(node, TupleLiteral):
             return self._lower_aggregate(
                 self._collections.plan_tuple(node, provenance),
@@ -2217,7 +2221,7 @@ class ExpressionLowerer:
                 prefix = f"{enum_name}_" if enum_name else ""
                 return IRVar(name=f"{prefix}{name}")
         if name in self._analyzed.function_table and (not self._session.local_is_declared(name)):
-            return IRFunctionRef(name=provenance.source_function_c_name(name))
+            return IRFunctionRef(name=self._cleanup_scope.foreign_entry(provenance.source_function_c_name(name)))
         constant = self._folded_native_constants.get(name)
         if constant is not None:
             return IRCast(
@@ -2661,7 +2665,7 @@ class ExpressionLowerer:
             method = class_info.methods.get(node.field)
             symbol = f"{node.obj.name}_{node.field}"
             if method is not None and method.access == "class":
-                return IRFunctionRef(name=symbol)
+                return IRFunctionRef(name=self._cleanup_scope.foreign_entry(symbol))
             return IRVar(name=symbol)
         if obj_type and obj_type.base in self._analyzed.class_table:
             cls_info = self._analyzed.class_table[obj_type.base]

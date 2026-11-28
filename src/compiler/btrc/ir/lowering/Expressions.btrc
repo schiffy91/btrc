@@ -1031,7 +1031,7 @@ class ExpressionLowerer {
 				return IRNode.variable(owner + node.name);
 			}
 			if (self.analyzed.funcTable.has(node.name) && !varTypes.has(node.name)) {
-				return IRNode.functionReference(self.declarations.sourceFunctionSymbol(node.name));
+				return IRNode.functionReference(self.managedLifetime.foreignEntry(self.declarations.sourceFunctionSymbol(node.name)));
 			}
 			Node? constant = self.context.sourceLexicalBindings.has(node.name) ? null : self.analyzed.foldedNativeConstant(node.name);
 			if (constant != null) {
@@ -1151,6 +1151,9 @@ class ExpressionLowerer {
 		}
 		if (node.kind == NK_LAMBDA_EXPR) {
 			CallableLambdaPlan lambda = self.callableLowering.prepareLambda(node, varTypes, self.callableContext(varTypes, callableFlow));
+			/* A capturing lambda has an environment and is no bare function
+			 * pointer; only one without captures can reach foreign code. */
+			if (self.managedLifetime.errorReturn && !lambda.hasEnvironment) { return IRNode.functionReference(self.managedLifetime.foreignEntry(lambda.functionName)); }
 			return lambda.value;
 		}
 		if (node.kind == NK_TUPLE_LITERAL) {
@@ -2968,7 +2971,7 @@ class ExpressionLowerer {
 		if (node.obj != null && node.obj.kind == NK_IDENTIFIER && !varTypes.has(node.obj.name) && self.analyzed.isClass(node.obj.name)) {
 			Node? staticMethod = self.analyzed.classMethod(node.obj.name, node.field);
 			if (staticMethod != null && staticMethod.kind == NK_METHOD_DECL && staticMethod.access == "class") {
-				return IRNode.functionReference(node.obj.name + "_" + node.field);
+				return IRNode.functionReference(self.managedLifetime.foreignEntry(node.obj.name + "_" + node.field));
 			}
 		}
 		IRNode obj = self.lowerExpr(node.obj, varTypes, callableFlow);

@@ -187,6 +187,8 @@ class ClassLowerer:
                     body=IRBlock(stmts=self._exceptions.forward(call, str(result), (table,))),
                     is_static=True,
                     archive_export=True,
+                    # D11: its guard reads one effect atom per interface method.
+                    role="interface_dispatch" if self._session.module.error_return else "",
                 )
             )
         if fields:
@@ -225,6 +227,8 @@ class ClassLowerer:
                         params=thunk_parameters,
                         body=IRBlock(stmts=self._exceptions.forward(call, str(result))),
                         is_static=True,
+                        # D11: every implementation feeds its dispatcher's atom.
+                        implements=f"{name}_{method.name}" if self._session.module.error_return else "",
                     )
                 )
                 methods.append(IRFunctionRef(name=thunk_name))

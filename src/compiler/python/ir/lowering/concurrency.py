@@ -207,7 +207,7 @@ class ConcurrencyLowerer:
                 self._callback("__btrc_mutex_arc_retain"),
                 self._callback("__btrc_mutex_arc_release"),
                 self._callback("__btrc_mutex_arc_finalize"),
-                self._callback("__btrc_throw"),
+                self._callback(self._raise_callback()),
             )
         null = IRLiteral(text="NULL")
         return (null, null, null, IRLiteral(text="0"), null, null, null, null)
@@ -223,6 +223,11 @@ class ConcurrencyLowerer:
     def _callback(self, name: str):
         self._session.require_helper(name)
         return IRFunctionRef(name=name)
+
+    def _raise_callback(self) -> str:
+        """The ``raise`` a runtime record carries: under error returns the
+        pending-error raise, as in every descriptor (section 2.2)."""
+        return "__btrc_error_raise" if self._session.module.error_return else "__btrc_throw"
 
     def lower_thread_method(self, obj, method_name, obj_type):
         if method_name != "join":
@@ -405,7 +410,12 @@ class ConcurrencyLowerer:
                 init=IRCast(target_type=CType(text=f"{env_name}*"), expr=IRVar(name="__raw")),
             )
         ]
-        if adapters:
+        # Under error returns a capture release cannot raise (D2): each
+        # adapter is a plain release, with no guard and no first error (2.7).
+        guarded = bool(adapters) and not self._session.module.error_return
+        if not guarded:
+            body.extend(IRExprStmt(expr=self._lifetime.release_call(adapter, [env])) for adapter in adapters)
+        if guarded:
             self._session.require_helper("__btrc_arc_guard_hook")
             self._session.require_helper("__btrc_raise_captured")
             self._session.require_helper("__btrc_throw")
@@ -420,7 +430,7 @@ class ConcurrencyLowerer:
                 ConcurrencyLowerer._guard_capture(adapter, env, has_error, first_error, error) for adapter in adapters
             )
         body.append(IRExprStmt(expr=IRCall(callee="free", args=[env])))
-        if adapters:
+        if guarded:
             body.append(
                 IRIf(
                     condition=has_error,
@@ -566,7 +576,7 @@ class ConcurrencyLowerer:
                 self._lifetime.arc_type_descriptor(canonical),
                 self._lifetime.arc_type_descriptor_size(canonical),
                 self._disposal_callback("__btrc_thread_arc_dispose"),
-                self._disposal_callback("__btrc_throw"),
+                self._disposal_callback(self._raise_callback()),
             ]
         if self._requires_box(canonical):
             return [null, zero, self._disposal_callback("__btrc_thread_box_dispose"), null]

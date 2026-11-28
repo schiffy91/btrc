@@ -850,8 +850,6 @@ class ExceptionLowerer {
 	 * them; section 2.6). */
 	public void place(Vector<IRNode> statements, int start, int firstSlot) { self.placement.place(statements, start, firstSlot); }
 
-	class string unwindArrayUnsupported() { return "BTRC_ERROR_RETURN does not support a runtime-sized array in a scope that unwinds yet"; }
-
 	/* __btrc_error_raise(message) and the jump to the pad stage covering this point. */
 	public void raiseError(IRNode message, Vector<IRNode> out) {
 		self.context.referenceHelper("__btrc_error_raise");
@@ -897,6 +895,7 @@ class ExceptionLowerer {
 	 * returns is preceded by a check of the flag no guard observed. */
 	public void finishErrorFrames(IRModule module, ITryBodyLowering statements) {
 		if (!self.managedLifetime.errorReturn) { return; }
+		self.emitForeignEntries(module);
 		self.finishGuards(module);
 		Map<string, UnwindFrame> byExit = {};
 		Map<string, UnwindFrame> byState = {};
@@ -932,6 +931,86 @@ class ExceptionLowerer {
 				definition.errorState = state;
 			}
 		}
+	}
+
+	/* Build the foreign-entry thunk of each function a source function value
+	 * names (section 3.2), now that every target's signature is lowered. A
+	 * thunk entered with the flag set returns zero without running its
+	 * target (A). One that leaves with the flag set and no btrc frame waiting
+	 * on a foreign call reports the error (B); with a frame waiting it
+	 * returns zero and leaves the flag to that frame's guard. A realtime
+	 * target cannot throw (I12), so its references keep its own name. */
+	private void emitForeignEntries(IRModule module) {
+		Map<string, IRFunction> definitions = {};
+		for definition in module.functions { definitions.put(definition.name, definition); }
+		Map<string, string> renamed = {};
+		for target in self.managedLifetime.foreignEntryTargets {
+			string thunk = ManagedLifetimeLowerer.entryName(target);
+			if (!definitions.has(target) || definitions.get(target).isRealtime) {
+				renamed.put(thunk, target);
+				continue;
+			}
+			IRFunction definition = definitions.get(target);
+			IRFunctionDecl declaration = IRFunctionDecl(thunk, definition.returnType, true);
+			for parameter in definition.params { declaration.params.push(IRParam(parameter.cType, parameter.name)); }
+			module.functionDecls.push(declaration);
+			module.functions.push(self.foreignEntryThunk(thunk, definition));
+		}
+		if (renamed.length == 0) { return; }
+		for definition in module.functions {
+			IRNode? body = definition.body;
+			if (body != null) { ExceptionLowerer.renameReferences(body, renamed); }
+		}
+		for global in module.globalDecls {
+			IRNode? init = global.init;
+			if (init != null) { ExceptionLowerer.renameReferences(init, renamed); }
+		}
+		for objectiveCClass in module.objectiveCClasses {
+			for method in objectiveCClass.methods { ExceptionLowerer.renameReferences(method.body, renamed); }
+		}
+	}
+
+	class void renameReferences(IRNode node, Map<string, string> renamed) {
+		if (node.kind == IRK_FUNCTION_REF && renamed.has(node.name)) { node.name = renamed.get(node.name); }
+		for child in node.children() { ExceptionLowerer.renameReferences(child, renamed); }
+	}
+
+	/* __btrc_entry_F: F's signature, role foreign_entry (section 3.2). */
+	private IRFunction foreignEntryThunk(string thunk, IRFunction target) {
+		self.context.referenceHelper("__btrc_tls_state");
+		string state = self.context.freshTemporary("__btrc_error_state");
+		string exitLabel = self.context.freshTemporary("__btrc_error_exit");
+		Vector<IRNode> arguments = [];
+		for parameter in target.params { arguments.push(IRNode.variable(parameter.name)); }
+		IRNode call = IRNode.call(target.name, arguments);
+		((IRCallPayload)call.payload).unwind = ManagedLifetimeLowerer.guardedMark();
+		IRNode guard = IRNode.ifStatement(IRNode.fieldAccess(IRNode.variable(state), "error_pending", true), IRNode.block([IRNode.gotoStatement(exitLabel)]), null);
+		Vector<IRNode> body = [];
+		body.push(IRNode.variableDeclaration("__btrc_tls_record*", state, IRNode.addressOf(IRNode.variable("__btrc_tls"))));
+		body.push(IRNode.ifStatement(IRNode.fieldAccess(IRNode.variable(state), "error_pending", true), IRNode.block([IRNode.returnStatement(ExceptionLowerer.frameZero(target.returnType))]), null));
+		if (target.returnType.trim() == "void") {
+			body.push(IRNode.expressionStatement(call));
+			body.push(guard);
+			body.push(IRNode.returnStatement(null));
+		} else {
+			string result = self.context.freshTemporary("__btrc_call_result");
+			body.push(IRNode.variableDeclaration(target.returnType, result, call));
+			body.push(guard);
+			body.push(IRNode.returnStatement(IRNode.variable(result)));
+		}
+		body.push(IRNode.labelStatement(exitLabel));
+		body.push(IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(IRNode.variable(state), "foreign_wait", true), "==", IRNode.literal("0")), IRNode.block([self.unhandled()]), null));
+		body.push(IRNode.returnStatement(ExceptionLowerer.frameZero(target.returnType)));
+		IRFunction definition = IRFunction();
+		definition.name = thunk;
+		definition.returnType = target.returnType;
+		definition.isStatic = true;
+		for parameter in target.params { definition.params.push(IRParam(parameter.cType, parameter.name)); }
+		definition.body = IRNode.block(body);
+		definition.role = "foreign_entry";
+		definition.errorExit = exitLabel;
+		definition.errorState = state;
+		return definition;
 	}
 
 	/* Name each placed call's unwind after its guard's label and bracket the
