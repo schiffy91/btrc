@@ -5,7 +5,6 @@ import ../../generated/ast/Node.btrc;
 import ../../parser/SourceMacros.btrc;
 import ../Declarations.btrc;
 import ../Expressions.btrc;
-import ../GPU.btrc;
 import ../HostedAbi.btrc;
 import ../Models.btrc;
 import ../Operators.btrc;
@@ -38,22 +37,22 @@ class SemanticValidator {
 	private DeclarationValidator declarations;
 	private IValidationRecords? records = null;
 
-	public SemanticValidator(Node program, Analyzed analyzed, HostedAbiRepository hostedAbi, SourceMacroRules macroRules, OperatorSemantics operators, GpuSemantics gpu, CycleSemantics cycles, SourceRuntimeSymbols sourceRuntimeSymbols, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes) {
+	public SemanticValidator(Node program, Analyzed analyzed, HostedAbiRepository hostedAbi, SourceMacroRules macroRules, OperatorSemantics operators, CycleSemantics cycles, SourceRuntimeSymbols sourceRuntimeSymbols, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes) {
 		self.program = program;
 		self.state = SemanticValidationState(analyzed);
 		SourceMacroNamespace sourceMacros = SourceMacroNamespace(program, hostedAbi, macroRules);
 		analyzed.sourceMacros = sourceMacros;
 
-		self.types = TypeValidator(self.state, operators, gpu, semanticTypes, declarationRegistry, expressionTypes, hostedAbi);
+		self.types = TypeValidator(self.state, operators, semanticTypes, declarationRegistry, expressionTypes, hostedAbi);
 		self.constants = ConstantValidator(self.state, self.types, sourceMacros);
 		self.storage = StorageValidator(self.state, operators, self.types, self.constants);
 		self.ownership = OwnershipValidator(self.state, hostedAbi, operators, self.types, self.storage);
 		self.borrows = BorrowValidator(self.state, hostedAbi, self.types, self.storage, self.ownership);
-		self.calls = CallValidator(self.state, hostedAbi, operators, gpu, sourceMacros, sourceRuntimeSymbols, self.types, self.storage, self.ownership, self.borrows);
+		self.calls = CallValidator(self.state, hostedAbi, operators, sourceMacros, sourceRuntimeSymbols, self.types, self.storage, self.ownership, self.borrows);
 		self.names = NameValidator(self.state, hostedAbi, cycles, sourceRuntimeSymbols, self.types, self.storage, self.calls);
 		self.expressions = ExpressionValidator(self.state, operators, sourceMacros, sourceRuntimeSymbols, expressionTypes, self.types, self.constants, self.names, self.storage, self.ownership, self.borrows, self.calls);
 		self.controlFlow = ControlFlowValidator(self.state, operators, self.types, self.constants, self.names, self.storage, self.ownership, self.borrows, self.expressions, NullableFlow(self.state, self.types, hostedAbi));
-		self.declarations = DeclarationValidator(self.state, hostedAbi, operators, self.types, self.constants, self.names, self.storage, self.ownership, self.expressions, self.controlFlow, GpuKernelValidator(analyzed, gpu));
+		self.declarations = DeclarationValidator(self.state, hostedAbi, operators, self.types, self.constants, self.names, self.storage, self.ownership, self.expressions, self.controlFlow);
 	}
 
 	public void validate() {

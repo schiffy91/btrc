@@ -1014,50 +1014,6 @@ class IREnumDef {
 	}
 }
 
-/* GPU translation-unit declarations are IR schema. The GPU pipeline builds
- * these values; optimizers and emitters consume them without depending on the
- * pipeline implementation. */
-class IRGpuBuffer {
-	public string name;
-	public string elemType;
-	public int binding;
-
-	public IRGpuBuffer(string name, string elemType, int binding) {
-		self.name = name;
-		self.elemType = elemType;
-		self.binding = binding;
-	}
-}
-
-class IRGpuUniform {
-	public string name;
-	public string storageType;
-
-	public IRGpuUniform(string name, string storageType) {
-		self.name = name;
-		self.storageType = storageType;
-	}
-}
-
-class IRGpuKernel {
-	public string name;
-	public string wgslSource;
-	public int workgroupSize;
-	public Vector<IRGpuBuffer> paramBuffers;
-	public IRGpuBuffer? outputBuffer;
-	public Vector<IRGpuUniform> uniformParams;
-	public Node declaration;
-
-	public IRGpuKernel(string name, Node declaration) {
-		self.name = name;
-		self.wgslSource = "";
-		self.workgroupSize = 64;
-		self.paramBuffers = [];
-		self.uniformParams = [];
-		self.declaration = declaration;
-	}
-}
-
 /* IRGpuModule: the backend-neutral GPU IR (docs/design/gpu-native.md;
  * mirrors the IRGpu* records in src/compiler/python/ir/nodes.py field for
  * field). Stage 4 builds one module per translation unit and Stage 6 formats
@@ -1469,6 +1425,289 @@ class IRGpuModule {
 	}
 }
 
+/* Prints an IRGpuModule in the canonical form both compilers share, byte for
+ * byte (mirrors IRGpuModuleRenderer in src/compiler/python/ir/nodes.py;
+ * docs/design/gpu-native.md, section 3.4). The text is the whole of
+ * `--emit-gpu-ir`, is embedded in the two C IR dumps, and is what an entry's
+ * interface hash is computed over. */
+class IRGpuModuleRenderer {
+	class string scalarText(int scalar) {
+		switch (scalar) {
+			case IRGPU_SCALAR_BOOL: return "bool";
+			case IRGPU_SCALAR_UINT8: return "u8";
+			case IRGPU_SCALAR_INT: return "i32";
+			case IRGPU_SCALAR_UINT: return "u32";
+			case IRGPU_SCALAR_INT64: return "i64";
+			case IRGPU_SCALAR_UINT64: return "u64";
+			case IRGPU_SCALAR_FLOAT: return "f32";
+			case IRGPU_SCALAR_FLOAT16: return "f16";
+			case IRGPU_SCALAR_BFLOAT16: return "bf16";
+			default: return "-";
+		}
+		return "-";
+	}
+
+	class string typeText(IRGpuType? gpuType) {
+		if (gpuType == null) { return "-"; }
+		int kind = gpuType.kind;
+		if (kind == IRGPU_TYPE_VOID) { return "void"; }
+		string scalar = IRGpuModuleRenderer.scalarText(gpuType.scalar);
+		if (kind == IRGPU_TYPE_SCALAR) { return scalar; }
+		if (kind == IRGPU_TYPE_VECTOR) { return f"{scalar}x{gpuType.rows}"; }
+		if (kind == IRGPU_TYPE_MATRIX) { return f"{scalar}x{gpuType.columns}x{gpuType.rows}"; }
+		if (kind == IRGPU_TYPE_ARRAY) { return f"[{IRGpuModuleRenderer.typeText(gpuType.element)};{gpuType.length}]"; }
+		if (kind == IRGPU_TYPE_STRUCT) { return f"struct.{gpuType.structName}"; }
+		return f"atomic.{scalar}";
+	}
+
+	/* The mnemonic of an opcode (section 3.2). */
+	class string opText(int op) {
+		switch (op) {
+			case IRGPU_OP_CONST: return "const";
+			case IRGPU_OP_PARAM: return "param";
+			case IRGPU_OP_INPUT: return "input";
+			case IRGPU_OP_REF_LOCAL: return "ref.local";
+			case IRGPU_OP_REF_UNIFORM: return "ref.uniform";
+			case IRGPU_OP_REF_BUFFER: return "ref.buffer";
+			case IRGPU_OP_REF_SHARED: return "ref.shared";
+			case IRGPU_OP_REF_FIELD: return "ref.field";
+			case IRGPU_OP_REF_INDEX: return "ref.index";
+			case IRGPU_OP_REF_COMPONENT: return "ref.component";
+			case IRGPU_OP_LOAD: return "load";
+			case IRGPU_OP_STORE: return "store";
+			case IRGPU_OP_NEG: return "neg";
+			case IRGPU_OP_NOT: return "not";
+			case IRGPU_OP_BIT_NOT: return "bitnot";
+			case IRGPU_OP_ADD: return "add";
+			case IRGPU_OP_SUB: return "sub";
+			case IRGPU_OP_MUL: return "mul";
+			case IRGPU_OP_DIV: return "div";
+			case IRGPU_OP_REM: return "rem";
+			case IRGPU_OP_BIT_AND: return "bitand";
+			case IRGPU_OP_BIT_OR: return "bitor";
+			case IRGPU_OP_BIT_XOR: return "bitxor";
+			case IRGPU_OP_SHL: return "shl";
+			case IRGPU_OP_SHR: return "shr";
+			case IRGPU_OP_LOGICAL_AND: return "and";
+			case IRGPU_OP_LOGICAL_OR: return "or";
+			case IRGPU_OP_EQ: return "eq";
+			case IRGPU_OP_NE: return "ne";
+			case IRGPU_OP_LT: return "lt";
+			case IRGPU_OP_LE: return "le";
+			case IRGPU_OP_GT: return "gt";
+			case IRGPU_OP_GE: return "ge";
+			case IRGPU_OP_MAT_MUL: return "matmul";
+			case IRGPU_OP_SELECT: return "select";
+			case IRGPU_OP_CONVERT: return "convert";
+			case IRGPU_OP_BITCAST: return "bitcast";
+			case IRGPU_OP_SPLAT: return "splat";
+			case IRGPU_OP_CONSTRUCT: return "construct";
+			case IRGPU_OP_EXTRACT: return "extract";
+			case IRGPU_OP_SWIZZLE: return "swizzle";
+			case IRGPU_OP_CALL: return "call";
+			case IRGPU_OP_BUILTIN: return "builtin";
+			case IRGPU_OP_TEXTURE_SIZE: return "texture.size";
+			case IRGPU_OP_TEXTURE_LOAD: return "texture.load";
+			case IRGPU_OP_TEXTURE_STORE: return "texture.store";
+			case IRGPU_OP_TEXTURE_SAMPLE: return "texture.sample";
+			case IRGPU_OP_TEXTURE_SAMPLE_LEVEL: return "texture.samplelevel";
+			case IRGPU_OP_ATOMIC_LOAD: return "atomic.load";
+			case IRGPU_OP_ATOMIC_STORE: return "atomic.store";
+			case IRGPU_OP_ATOMIC_UPDATE: return "atomic.update";
+			case IRGPU_OP_BARRIER: return "barrier";
+			case IRGPU_OP_IF: return "if";
+			case IRGPU_OP_ELSE: return "else";
+			case IRGPU_OP_END_IF: return "endif";
+			case IRGPU_OP_LOOP: return "loop";
+			case IRGPU_OP_END_LOOP: return "endloop";
+			case IRGPU_OP_BREAK: return "break";
+			case IRGPU_OP_CONTINUE: return "continue";
+			case IRGPU_OP_SWITCH: return "switch";
+			case IRGPU_OP_CASE: return "case";
+			case IRGPU_OP_DEFAULT: return "default";
+			case IRGPU_OP_END_SWITCH: return "endswitch";
+			case IRGPU_OP_SWITCH_BREAK: return "switchbreak";
+			case IRGPU_OP_RETURN: return "return";
+			case IRGPU_OP_DISCARD: return "discard";
+			default: fprintf(stderr, "internal compiler error: unknown GPU opcode %d\n", op);
+			exit(1);
+		}
+		return "";
+	}
+
+	class string stageText(int stage) {
+		if (stage == IRGPU_STAGE_VERTEX) { return "vertex"; }
+		if (stage == IRGPU_STAGE_PIXEL) { return "pixel"; }
+		return "compute";
+	}
+
+	class string roleText(int role) {
+		if (role == IRGPU_ROLE_POSITION) { return "position"; }
+		if (role == IRGPU_ROLE_VARYING) { return "varying"; }
+		if (role == IRGPU_ROLE_FLAT) { return "flat"; }
+		if (role == IRGPU_ROLE_ATTRIBUTE) { return "attribute"; }
+		return "color";
+	}
+
+	class string resourceKindText(int kind) {
+		if (kind == IRGPU_RESOURCE_UNIFORM_BLOCK) { return "uniform"; }
+		if (kind == IRGPU_RESOURCE_BUFFER) { return "buffer"; }
+		if (kind == IRGPU_RESOURCE_TEXTURE) { return "texture"; }
+		if (kind == IRGPU_RESOURCE_STORAGE_TEXTURE) { return "storage"; }
+		if (kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) { return "sampled"; }
+		return "sampler";
+	}
+
+	class string accessText(int access) {
+		if (access == IRGPU_ACCESS_WRITE) { return "write"; }
+		if (access == IRGPU_ACCESS_READ_WRITE) { return "readwrite"; }
+		return "read";
+	}
+
+	class string shapeText(int shape) {
+		if (shape == IRGPU_DISPATCH_PIXELS) { return "pixels"; }
+		if (shape == IRGPU_DISPATCH_GROUPS) { return "groups"; }
+		return "elements";
+	}
+
+	/* Lower-case hexadecimal without padding. */
+	class string hexText(unsigned long long value) {
+		string alphabet = "0123456789abcdef";
+		Vector<string> digits = [];
+		unsigned long long rest = value;
+		while (rest != 0ULL || digits.length == 0) {
+			digits.push(alphabet.substring((int)(rest & 15ULL), 1));
+			rest = rest >> 4;
+		}
+		digits.reverse();
+		return Strings.join(digits, "");
+	}
+
+	class Vector<string> structLines(IRGpuStruct structure) {
+		string head = f"struct {structure.name} size={structure.size} align={structure.align}";
+		if (!structure.cName.isEmpty()) { head = head + f" c={structure.cName}"; }
+		Vector<string> lines = [head];
+		for member in structure.fields { lines.push(f"  field {member.name} {IRGpuModuleRenderer.typeText(member.type)} offset={member.offset} size={member.size} align={member.align}"); }
+		return lines;
+	}
+
+	class string instructionText(IRGpuInstruction instruction) {
+		Vector<string> parts = [];
+		if (instruction.result != 0) { parts.push(f"%{instruction.result} = "); }
+		parts.push(IRGpuModuleRenderer.opText(instruction.op));
+		if (instruction.type != null) { parts.push(" " + IRGpuModuleRenderer.typeText(instruction.type)); }
+		for operand in instruction.operands { parts.push(f" %{operand}"); }
+		if (instruction.index != -1) { parts.push(f" #{instruction.index}"); }
+		if (!instruction.text.isEmpty()) { parts.push(" \"" + instruction.text + "\""); }
+		if (instruction.labels.length > 0) {
+			Vector<string> labels = [];
+			for label in instruction.labels { labels.push(f"{label}"); }
+			parts.push(" ^" + Strings.join(labels, ","));
+		}
+		if (instruction.line != 0) { parts.push(f" @{instruction.line}"); }
+		return Strings.join(parts, "");
+	}
+
+	class bool opener(int op) { return op == IRGPU_OP_IF || op == IRGPU_OP_LOOP || op == IRGPU_OP_SWITCH; }
+
+	class bool closer(int op) { return op == IRGPU_OP_END_IF || op == IRGPU_OP_END_LOOP || op == IRGPU_OP_END_SWITCH; }
+
+	class bool divider(int op) { return op == IRGPU_OP_ELSE || op == IRGPU_OP_CASE || op == IRGPU_OP_DEFAULT; }
+
+	class Vector<string> functionLines(int index, IRGpuFunction gpuFunction) {
+		Vector<string> params = [];
+		for slot in gpuFunction.params { params.push(IRGpuModuleRenderer.typeText(slot.type) + " " + slot.name); }
+		Vector<string> lines = [f"function {index} {gpuFunction.name}({Strings.join(params, ", ")}) -> {IRGpuModuleRenderer.typeText(gpuFunction.returnType)} values={gpuFunction.valueCount} labels={gpuFunction.labelCount}"];
+		for (int number = 0; number < gpuFunction.locals.length; number++) {
+			IRGpuSlot slot = gpuFunction.locals.get(number);
+			lines.push(f"  local {number} {slot.name} {IRGpuModuleRenderer.typeText(slot.type)}");
+		}
+		int depth = 0;
+		for instruction in gpuFunction.instructions {
+			if (IRGpuModuleRenderer.closer(instruction.op)) { depth = depth - 1; }
+			int shift = IRGpuModuleRenderer.divider(instruction.op) ? depth - 1 : depth;
+			lines.push("  " + "  ".repeat(shift) + IRGpuModuleRenderer.instructionText(instruction));
+			if (IRGpuModuleRenderer.opener(instruction.op)) { depth = depth + 1; }
+		}
+		return lines;
+	}
+
+	class string interfaceLine(string direction, IRGpuInterfaceField field) {
+		string line = f"  {direction} {field.name} {IRGpuModuleRenderer.typeText(field.type)} {IRGpuModuleRenderer.roleText(field.role)} location={field.location} field={field.fieldIndex}";
+		if (direction == "input") { line = line + f" buffer={field.buffer} offset={field.offset}"; }
+		return line;
+	}
+
+	class Vector<string> entryLines(int index, IRGpuEntry entry) {
+		string head = f"entry {index} {IRGpuModuleRenderer.stageText(entry.stage)} {entry.name}";
+		if (!entry.cName.isEmpty()) { head = head + f" c={entry.cName}"; }
+		head = head + f" symbol={entry.symbol} function={entry.functionIndex} features=0x" + IRGpuModuleRenderer.hexText((unsigned long long)entry.requiredFeatures);
+		Vector<string> lines = [head];
+		if (entry.functions.length > 0) {
+			Vector<string> numbers = [];
+			for number in entry.functions { numbers.push(f"{number}"); }
+			lines.push("  functions " + Strings.join(numbers, " "));
+		}
+		if (entry.structs.length > 0) {
+			Vector<string> numbers = [];
+			for number in entry.structs { numbers.push(f"{number}"); }
+			lines.push("  structs " + Strings.join(numbers, " "));
+		}
+		if (!entry.uniformStruct.isEmpty()) { lines.push("  uniform " + entry.uniformStruct); }
+		if (entry.dispatchShape != IRGPU_DISPATCH_NONE) { lines.push(f"  workgroup {entry.workgroupX} {entry.workgroupY} {entry.workgroupZ} shape={IRGpuModuleRenderer.shapeText(entry.dispatchShape)}"); }
+		for resource in entry.resources {
+			string sample = resource.sampleType == IRGPU_SCALAR_NONE ? "-" : IRGpuModuleRenderer.scalarText(resource.sampleType);
+			string indexed = resource.elementIndexed ? "1" : "0";
+			lines.push(f"  resource {resource.slot} {resource.name} {IRGpuModuleRenderer.resourceKindText(resource.kind)} {IRGpuModuleRenderer.accessText(resource.access)} element={IRGpuModuleRenderer.typeText(resource.element)} dimension={resource.dimension} sample={sample} format={resource.format} indexed={indexed}");
+		}
+		for (int number = 0; number < entry.shared.length; number++) {
+			IRGpuSharedMemory shared = entry.shared.get(number);
+			lines.push(f"  shared {number} {shared.name} {IRGpuModuleRenderer.typeText(shared.element)} length={shared.length}");
+		}
+		for (int number = 0; number < entry.vertexBuffers.length; number++) {
+			IRGpuVertexBuffer buffer = entry.vertexBuffers.get(number);
+			string step = buffer.perInstance ? "instance" : "vertex";
+			lines.push(f"  vertexbuffer {number} {buffer.structName} stride={buffer.stride} step={step}");
+		}
+		for field in entry.inputs { lines.push(IRGpuModuleRenderer.interfaceLine("input", field)); }
+		for field in entry.outputs { lines.push(IRGpuModuleRenderer.interfaceLine("output", field)); }
+		if (entry.stage != IRGPU_STAGE_COMPUTE) { lines.push("  hash=0x" + IRGpuModuleRenderer.hexText(entry.interfaceHash)); }
+		return lines;
+	}
+
+	class Vector<string> lines(IRGpuModule module) {
+		Vector<string> lines = ["gpu-module"];
+		for structure in module.structs { lines.extend(IRGpuModuleRenderer.structLines(structure)); }
+		for (int index = 0; index < module.functions.length; index++) { lines.extend(IRGpuModuleRenderer.functionLines(index, module.functions.get(index))); }
+		for (int index = 0; index < module.entries.length; index++) { lines.extend(IRGpuModuleRenderer.entryLines(index, module.entries.get(index))); }
+		return lines;
+	}
+
+	class string render(IRGpuModule module) { return Strings.join(IRGpuModuleRenderer.lines(module), "\n") + "\n"; }
+
+	/* 64-bit FNV-1a over the interface struct's lines and the stage's
+	 * interface lines. `fields` are a vertex entry's outputs or a pixel
+	 * entry's inputs. Each is hashed in the output form with the word
+	 * `input`, so the two stages hash the same text; an input line's `buffer`
+	 * and `offset` do not exist on the vertex side and take no part. */
+	class unsigned long long interfaceHash(IRGpuStruct structure, Vector<IRGpuInterfaceField> fields) {
+		Vector<string> lines = IRGpuModuleRenderer.structLines(structure);
+		string outputPrefix = "  output";
+		for field in fields {
+			string line = IRGpuModuleRenderer.interfaceLine("output", field);
+			lines.push("  input" + line.substring(outputPrefix.length, line.length - outputPrefix.length));
+		}
+		unsigned long long value = 14695981039346656037ULL;
+		for line in lines {
+			string text = line + "\n";
+			for (int index = 0; index < text.length; index++) {
+				value = (value ^ (unsigned long long)(unsigned char)text[index]) * 1099511628211ULL;
+			}
+		}
+		return value;
+	}
+}
+
 /* Deterministic temporary-name state shared by every transformation of one
  * module.  Lowering and later IR normalization both allocate from this owner,
  * so stage boundaries never exchange a lowering context or guess at names. */
@@ -1504,7 +1743,12 @@ class IRModule {
 	public Vector<IRGlobalDecl> globalDecls;
 	public Vector<IRObjectiveCClass> objectiveCClasses;
 	public Vector<IRFunction> functions;
-	public Vector<IRGpuKernel> gpuKernels;
+	/* The unit's GPU entry points, helpers and structs; null when it has none. */
+	public IRGpuModule? gpuModule = null;
+	/* Descriptor names of GPU entry points a consumed package archive
+	 * defines: this unit declares them extern instead of defining them.
+	 * Bookkeeping only; the canonical dump leaves it out. */
+	public Map<string, bool> externalGpuEntries = {};
 	public Map<string, bool> realtimeSafeExternals;
 	public Map<string, string> realtimeIntrinsicTargets;
 	public IRTemporaryNames temporaryNames;
@@ -1528,7 +1772,6 @@ class IRModule {
 		self.globalDecls = [];
 		self.objectiveCClasses = [];
 		self.functions = [];
-		self.gpuKernels = [];
 		self.realtimeSafeExternals = {};
 		self.realtimeIntrinsicTargets = {};
 		self.temporaryNames = IRTemporaryNames();
@@ -1558,7 +1801,7 @@ class IRModule {
  * compilers' IR models differ, so the formats differ too; each is
  * deterministic and names every IR field that differs from a fresh node's,
  * so two dumps from one compiler are equal exactly when the IR is. Left out:
- * the temporary-name counter and a GPU kernel's source AST declaration. */
+ * the temporary-name counter and the archive-defined GPU entry names. */
 class IRCanonicalRenderer {
 	private Vector<string> lines = [];
 
@@ -1649,12 +1892,13 @@ class IRCanonicalRenderer {
 			self.params(depth + 2, owner.params);
 			self.child(depth + 2, "body", owner.body);
 		}
-		for kernel in module.gpuKernels {
-			IRGpuBuffer? output = kernel.outputBuffer;
-			string outputText = output == null ? "" : f" output={self.quoted(output.name)}:{self.quoted(output.elemType)}:{output.binding}";
-			self.line(depth + 1, f"gpuKernel name={self.quoted(kernel.name)} workgroupSize={kernel.workgroupSize}{outputText} wgsl={self.quoted(kernel.wgslSource)}");
-			for buffer in kernel.paramBuffers { self.line(depth + 2, f"buffer name={self.quoted(buffer.name)} elemType={self.quoted(buffer.elemType)} binding={buffer.binding}"); }
-			for uniform in kernel.uniformParams { self.line(depth + 2, f"uniform name={self.quoted(uniform.name)} storageType={self.quoted(uniform.storageType)}"); }
+		/* Absent from the dump of a unit without GPU code, so every other
+		 * program's dump keeps its bytes. The module's own canonical lines
+		 * (IRGpuModuleRenderer) follow their `gpu-module` heading. */
+		IRGpuModule? gpu = module.gpuModule;
+		if (gpu != null) {
+			Vector<string> gpuLines = IRGpuModuleRenderer.lines(gpu);
+			for (int index = 0; index < gpuLines.length; index++) { self.line(index == 0 ? depth + 1 : depth + 2, gpuLines.get(index)); }
 		}
 		for name in module.realtimeSafeExternals.keys().sorted() {
 			self.line(depth + 1, f"realtimeSafeExternal name={self.quoted(name)} value={module.realtimeSafeExternals.get(name)}");

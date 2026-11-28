@@ -119,15 +119,6 @@ class ExpressionAnalyzer:
         """Reject array-object rebinding while preserving pointer-valued slots."""
         target = self.aggregates.array_target_value_type(expression.target, target)
         canonical = self.types.canonical_type(target)
-        if self.gpu.is_output_assignment(expression):
-            if self.aggregates.array_target_has_capacity(expression.target, target):
-                return False
-            self.session.error(
-                "Array-returning @gpu assignment target has no provable writable capacity",
-                expression.line,
-                expression.col,
-            )
-            return True
         if canonical is None or not canonical.is_array:
             return False
         if self.aggregates.is_pointer_backed_array_target(expression.target, canonical):
@@ -731,7 +722,7 @@ class ExpressionAnalyzer:
         self._validate_property_update(
             expression.target,
             require_getter=expression.op != "=",
-            allow_getter_storage=self.gpu.is_output_assignment(expression),
+            allow_getter_storage=False,
             line=expression.line,
             col=expression.col,
         )
@@ -812,17 +803,6 @@ class ExpressionAnalyzer:
             if canonical_target and canonical_target.base == "Thread":
                 self.session.error(
                     "Thread owner variables are single-assignment; declare a new owner for a fresh Thread result",
-                    expression.line,
-                    expression.col,
-                )
-                return
-            if self.gpu.is_output_assignment(expression) and self.aggregates.array_target_has_capacity(
-                expression.target, target
-            ):
-                if self.gpu.output_element_compatible(target, source):
-                    return
-                self.session.error(
-                    "Array-returning @gpu output element type is not compatible with the target storage",
                     expression.line,
                     expression.col,
                 )

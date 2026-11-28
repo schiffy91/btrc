@@ -9,7 +9,6 @@ import ../../syntax/Types.btrc;
 import ../Declarations.btrc;
 import ../Expressions.btrc;
 import ../Generics.btrc;
-import ../GPU.btrc;
 import ../HostedAbi.btrc;
 import ../Models.btrc;
 import ../Operators.btrc;
@@ -24,11 +23,9 @@ class SemanticValidationState {
 	public Map<string, Node> interfaces;
 	public int loopDepth;
 	public int breakDepth;
-	public bool gpuCallable;
 	public Node? callable;
 	public Node? previousStatement;
 	public Node? standaloneExpression;
-	public Node? gpuArrayResultBoundary;
 	public Map<string, bool> parameterNames;
 	public Map<string, bool> borrowedBindings;
 	/* Lexical binding identity reduced to the property needed by capture
@@ -64,11 +61,9 @@ class SemanticValidationState {
 		self.interfaces = {};
 		self.loopDepth = 0;
 		self.breakDepth = 0;
-		self.gpuCallable = false;
 		self.callable = null;
 		self.previousStatement = null;
 		self.standaloneExpression = null;
-		self.gpuArrayResultBoundary = null;
 		self.parameterNames = {};
 		self.borrowedBindings = {};
 		self.localBindings = {};
@@ -87,16 +82,14 @@ class SemanticValidationState {
 class TypeValidator {
 	private SemanticValidationState state;
 	private OperatorSemantics operators;
-	private GpuSemantics gpu;
 	private SemanticTypeSystem semanticTypes;
 	private HostedAbiRepository hostedAbi;
 	private DeclarationRegistry declarationRegistry;
 	private ExpressionTypeResolver expressionTypes;
 
-	public TypeValidator(SemanticValidationState state, OperatorSemantics operators, GpuSemantics gpu, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes, HostedAbiRepository hostedAbi) {
+	public TypeValidator(SemanticValidationState state, OperatorSemantics operators, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes, HostedAbiRepository hostedAbi) {
 		self.state = state;
 		self.operators = operators;
-		self.gpu = gpu;
 		self.semanticTypes = semanticTypes;
 		self.hostedAbi = hostedAbi;
 		self.declarationRegistry = declarationRegistry;
@@ -298,9 +291,6 @@ class TypeValidator {
 		if (expression != null && expression.kind == NK_INDEX_EXPR) {
 			Node? objectType = self.inferType(expression.obj,  vars);
 			return self.resolveAliases(self.indexResultType(objectType));
-		}
-		if (self.state.gpuCallable) {
-			return self.resolveAliases(self.gpu.contextualExprType(expression, vars));
 		}
 		return self.resolveAliases(self.expressionTypes.infer(expression, vars));
 	}
@@ -659,20 +649,6 @@ class TypeValidator {
 	public Node arrayElementType(Node arrayType) { return TypeShape.valueType(TypeShape.withoutOuterArray(arrayType)); }
 
 	public bool contextualAggregateInitializer(Node? initializer) { return initializer != null && (initializer.kind == NK_BRACE_INITIALIZER || initializer.kind == NK_LIST_LITERAL || initializer.kind == NK_MAP_LITERAL); }
-
-	public bool gpuArrayResultCall(Node? expression, Map<string, Node> variables) {
-		if (expression == null || expression.kind != NK_CALL_EXPR || expression.callee == null || expression.callee.kind != NK_IDENTIFIER) {
-			return false;
-		}
-		string name = expression.callee.name;
-		if (variables.has(name) || !self.state.analyzed.funcTable.has(name)) {
-			return false;
-		}
-		Node declaration = self.state.analyzed.funcTable.get(name);
-		return declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null && declaration.returnType != null && declaration.returnType.isArray;
-	}
-
-	public bool gpuOutputCollectionType(Node? typeExpr) { return self.gpu.outputCollectionType(typeExpr); }
 
 	public Node? binaryOverloadMethod(Node? leftType, string op) {
 		string magic = self.operators.binaryMethodName(op);

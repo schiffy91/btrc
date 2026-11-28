@@ -218,10 +218,10 @@ class DeclarationLowerer {
 		if (d.kind == NK_CLASS_DECL) {
 			if (d.genericParams().length == 0) { self.emitClassDecl(d, m); }
 		} else if (d.kind == NK_FUNCTION_DECL) {
-			if (d.gpu != null) {
-				self.functions.emitGpuCpuFallback(d, m);
-				return;
-			}
+			/* An entry point's body is never compiled to C (section 2.9 of
+			 * docs/design/gpu-native.md); GpuLowerer builds it into the
+			 * unit's IRGpuModule. */
+			if (d.gpu != null) { return; }
 			/* Bodyless FunctionDecl (e.g. `bool is_even(int n);`) is a
                  * forward declaration, NOT a definition. Emit a typed callable
                  * declaration and skip function_defs — otherwise we'd emit an
@@ -687,7 +687,7 @@ class DeclarationLowerer {
 		while (mi < decl.members().length) {
 			Node mem = decl.members().get(mi);
 			bool lowered = reachability == null || mem.kind != NK_METHOD_DECL || reachability.reachesMethod(decl, mem);
-			if (lowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().length == 0 && GenericLowerer.selects(self.analyzed, inst, "method", mem.name)) {
+			if (lowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().length == 0 && mem.gpu == null && GenericLowerer.selects(self.analyzed, inst, "method", mem.name)) {
 				string retC = self.cTypes.lowerGeneric(mem.returnType, typeMap);
 				IRFunctionDecl methodDeclaration = IRFunctionDecl(mangled + "_" + mem.name, retC, true);
 				methodDeclaration.params.push(IRParam(mangled + "*", "self"));
@@ -1052,7 +1052,8 @@ class DeclarationLowerer {
 			if (mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__") {
 				ownMethods.put(mem.name, true);
 				bool lowered = reachability == null || reachability.reachesMethod(decl, mem);
-				if (lowered && mem.genericParams().length == 0 && !mem.isAbstract && mem.bodyNode != null) {
+				/* An entry point's body is never compiled to C (section 2.9). */
+				if (lowered && mem.genericParams().length == 0 && !mem.isAbstract && mem.bodyNode != null && mem.gpu == null) {
 					m.functions.push(self.lowerMethod(decl, mem));
 				}
 			} else if (mem.kind == NK_PROPERTY_DECL) {
@@ -1148,7 +1149,7 @@ class DeclarationLowerer {
 			Node mem = decl.members().get(i);
 			if (mem.kind == NK_METHOD_DECL) { own.put(mem.name, true); }
 			bool lowered = reachability == null || mem.kind != NK_METHOD_DECL || reachability.reachesMethod(decl, mem);
-			if (lowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().length == 0) {
+			if (lowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().length == 0 && mem.gpu == null) {
 				bool isStatic = mem.access == "class";
 				string ret = self.cTypes.lower(mem.returnType);
 				IRFunctionDecl methodDeclaration = IRFunctionDecl(name + "_" + mem.name, ret, false);

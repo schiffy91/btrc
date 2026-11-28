@@ -470,8 +470,10 @@ class PackageArchiveAdapter {
 		Map<string, bool> nativeUnits = {};
 		JSONValue units = JSONValue.parse(linkPlanJson).get("units");
 		for (int index = 0; index < units.length; index++) { nativeUnits.put(FeCanonicalPath.absolute(units.at(index).get("path").asString()), true); }
+		/* The descriptor names of the archive unit's GPU entry points. */
 		Vector<string> kernels = [];
-		for kernel in module.gpuKernels { kernels.push(kernel.name); }
+		IRGpuModule? gpuModule = module.gpuModule;
+		if (gpuModule != null) { for entry in gpuModule.entries { kernels.push(entry.cName); } }
 		Vector<string> generatedUnits = [];
 		for unit in nativePlan.generatedUnits { generatedUnits.push(unit.name); }
 		JSONValue metadata = self.stdlibAdapter.metadata(module, shared);
@@ -525,16 +527,10 @@ class PackageArchiveAdapter {
 			JSONValue names = manifest.get(field);
 			for (int index = 0; index < names.length; index++) { archiveHelpers.put(names.at(index).asString(), true); }
 		}
+		/* The archive defines the descriptors of its own entry points; this
+		 * unit declares them. */
 		JSONValue archived = manifest.get("gpu_kernels");
-		if (archived.length > 0) {
-			Map<string, bool> archivedKernels = {};
-			for (int index = 0; index < archived.length; index++) { archivedKernels.put(archived.at(index).asString(), true); }
-			Vector<IRGpuKernel> kernels = [];
-			for kernel in module.gpuKernels {
-				if (!archivedKernels.has(kernel.name)) { kernels.push(kernel); }
-			}
-			module.gpuKernels = kernels;
-		}
+		for (int index = 0; index < archived.length; index++) { module.externalGpuEntries.put(archived.at(index).asString(), true); }
 		return nextIndex;
 	}
 }
@@ -619,9 +615,15 @@ class CompilerPipeline {
 		return Strings.join(rendered, "\n");
 	}
 
-	/* --emit-ir / --emit-optimized-ir: the module's canonical dump in place of C. */
-	private BtrccCompilationResult irDump(IRModule module, Analyzed analyzed, FeResolvedSource resolved, BtrccResolvedCompilation input, FeResolvedPackages packages) {
-		string dump = IRCanonicalRenderer().render(module);
+	/* --emit-ir / --emit-optimized-ir: the module's canonical dump in place of
+	 * C; --emit-gpu-ir: the canonical dump of its GPU module alone, which is
+	 * just the `gpu-module` heading when the program has no entry point. */
+	private BtrccCompilationResult irDump(IRModule module, Analyzed analyzed, FeResolvedSource resolved, BtrccResolvedCompilation input, FeResolvedPackages packages, bool gpuOnly) {
+		string dump = "";
+		IRGpuModule? gpu = module.gpuModule;
+		if (!gpuOnly) { dump = IRCanonicalRenderer().render(module); }
+		else if (gpu != null) { dump = IRGpuModuleRenderer.render(gpu); }
+		else { dump = IRGpuModuleRenderer.render(IRGpuModule()); }
 		keep module;
 		BtrccPhaseTimer.print();
 		BtrccCompilationResult result = BtrccCompilationResult(true, dump, self.renderedWarnings(analyzed, resolved, input.sourcePath), packages.linkPlan.canonicalJson());
@@ -949,10 +951,11 @@ class CompilerPipeline {
 			return moduleResult;
 		}
 
-		IRLowerer lowerer = IRLowerer(analyzed, self.hostedAbi, analyzer.declarationRegistry(), analyzer.operatorSemantics(), analyzer.expressionTypes(), analyzer.gpuSemantics(), analyzer.managedValueSemantics(), analyzer.cycleSemantics(), runtimeHelpers, sourcePath, resolved.stdlibLineCount, resolved.userLines);
+		IRLowerer lowerer = IRLowerer(analyzed, self.hostedAbi, analyzer.declarationRegistry(), analyzer.operatorSemantics(), analyzer.expressionTypes(), analyzer.gpuProgram(), analyzer.managedValueSemantics(), analyzer.cycleSemantics(), runtimeHelpers, sourcePath, resolved.stdlibLineCount, resolved.userLines);
 		if (options.runDce && !usesArchive) { lowerer.setStdlibKeys(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
 		lowerer.setNativeDefines(packages.linkPlan.preprocessorDefinitions());
 		lowerer.setDebug(options.debug);
+		lowerer.setGpuUnchecked(options.gpuUnchecked);
 		IRModule module = lowerer.lower(program);
 		module.debug = options.debug;
 		if (options.debug && !options.outputPath.isEmpty()) { module.debugCfile = FeCanonicalPath.absolute(options.outputPath); }
@@ -964,7 +967,7 @@ class CompilerPipeline {
 			keep analyzer;
 			keep analyzed;
 			keep lowerer;
-			return self.irDump(module, analyzed, resolved, input, packages);
+			return self.irDump(module, analyzed, resolved, input, packages, false);
 		}
 		bool hasRealtimeRoot = false;
 		int realtimeIndex = 0;
@@ -1020,14 +1023,14 @@ class CompilerPipeline {
 			keep module;
 			return self.failure("error: " + unavailable);
 		}
-		if (options.irDump == "optimized-ir") {
+		if (options.irDump == "optimized-ir" || options.irDump == "gpu-ir") {
 			/* As below: the graphs stay alive until the process exits. */
 			keep program;
 			keep resolved;
 			keep analyzer;
 			keep analyzed;
 			keep lowerer;
-			return self.irDump(module, analyzed, resolved, input, packages);
+			return self.irDump(module, analyzed, resolved, input, packages, options.irDump == "gpu-ir");
 		}
 		if (usesArchive) {
 			string archiveFailure = self.consumePackageArchives(module, sourceDeclarations, resolved, options, optimizer, runtimeHelpers, target);

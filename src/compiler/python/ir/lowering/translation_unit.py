@@ -194,7 +194,7 @@ class TranslationUnitLowerer:
         self._emit_fn_ptr_typedefs()
         if not shared:
             self._emit_structs()
-        self._gpu.emit_gpu_functions()
+        self._session.module.gpu_module = self._gpu.lower_module(owns=lambda entry: not self._foreign(entry))
         for view in class_views:
             with self._session.specialization(view):
                 self._classes.declare_specialization(view)

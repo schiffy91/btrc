@@ -1,11 +1,10 @@
-/* Callable, hosted, generated, GPU, string, and source-macro call contracts. */
+/* Callable, hosted, generated, string, and source-macro call contracts. */
 
 import Library.Core.Text.Strings;
 
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
-import ../GPU.btrc;
 import ../HostedAbi.btrc;
 import ../Models.btrc;
 import ../Operators.btrc;
@@ -34,7 +33,6 @@ class CallValidator {
 	private SemanticValidationState state;
 	private HostedAbiRepository hostedAbi;
 	private OperatorSemantics operators;
-	private GpuSemantics gpu;
 	private SourceMacroNamespace sourceMacros;
 	private SourceRuntimeSymbols sourceRuntimeSymbols;
 	private TypeValidator types;
@@ -43,11 +41,10 @@ class CallValidator {
 	private BorrowValidator borrows;
 	private Vector<CallInitializerArgument> initializerArguments = [];
 
-	public CallValidator(SemanticValidationState state, HostedAbiRepository hostedAbi, OperatorSemantics operators, GpuSemantics gpu, SourceMacroNamespace sourceMacros, SourceRuntimeSymbols sourceRuntimeSymbols, TypeValidator types, StorageValidator storage, OwnershipValidator ownership, BorrowValidator borrows) {
+	public CallValidator(SemanticValidationState state, HostedAbiRepository hostedAbi, OperatorSemantics operators, SourceMacroNamespace sourceMacros, SourceRuntimeSymbols sourceRuntimeSymbols, TypeValidator types, StorageValidator storage, OwnershipValidator ownership, BorrowValidator borrows) {
 		self.state = state;
 		self.hostedAbi = hostedAbi;
 		self.operators = operators;
-		self.gpu = gpu;
 		self.sourceMacros = sourceMacros;
 		self.sourceRuntimeSymbols = sourceRuntimeSymbols;
 		self.types = types;
@@ -260,14 +257,13 @@ class CallValidator {
 			}
 			if (self.state.analyzed.nativeLifetimeOperations.has(name)) { TypeValidator.fail("Native resource lifetime operations are reserved for managed cleanup", call); }
 			if (self.validateCallableValueCall(call, name, vars)) { return; }
-			if (self.validateGpuBuiltinCall(call, vars)) { return; }
 			if (self.validateHostedIdentifierCall(call, vars)) {
 				return;
 			}
 			if (self.state.analyzed.funcTable.has(name)) {
 				Node functionDecl = self.state.analyzed.funcTable.get(name);
 				self.borrows.validateOpaqueCallArguments(functionDecl, functionDecl.params(), call, name, noSubstitutions, functionDecl.bodyNode == null, vars);
-				self.validateSignature(name, functionDecl.params(), call, noSubstitutions, functionDecl.gpu != null, vars, self.state.analyzed.isNativeDeclaration(functionDecl));
+				self.validateSignature(name, functionDecl.params(), call, noSubstitutions, vars, self.state.analyzed.isNativeDeclaration(functionDecl));
 				self.ownership.validateTransferredArguments(functionDecl, call, vars);
 				return;
 			}
@@ -346,7 +342,7 @@ class CallValidator {
 				} else {
 					self.validateConstructorAccess(constructorName, constructor, call);
 					self.borrows.validateOpaqueCallArguments(constructor, constructor.params(), call, constructorName, noSubstitutions, false, vars);
-					self.validateSignature(constructorName, constructor.params(), call, noSubstitutions, false, vars);
+					self.validateSignature(constructorName, constructor.params(), call, noSubstitutions, vars);
 					self.ownership.validateTransferredArguments(constructor, call, vars);
 					if (constructorName == "CallbackRegistration") {
 						self.validateDirectRealtimeCallback(constructorName, constructor, call, vars, "invoke");
@@ -374,7 +370,7 @@ class CallValidator {
 				self.validateConstructorAccess(constructorName, constructor, call);
 				Map<string, Node> substitutions = SemanticTypeSystem.genericTypeMap(self.state.analyzed, concreteInstance);
 				self.borrows.validateOpaqueCallArguments(constructor, constructor.params(), call, constructorName, substitutions, false, vars);
-				self.validateSignature(constructorName, constructor.params(), call, substitutions, false, vars);
+				self.validateSignature(constructorName, constructor.params(), call, substitutions, vars);
 				self.ownership.validateTransferredArguments(constructor, call, vars);
 				if (constructorName == "CallbackRegistration") {
 					self.validateDirectRealtimeCallback(constructorName, constructor, call, vars, "invoke");
@@ -386,7 +382,7 @@ class CallValidator {
 		}
 		if (callee.kind == NK_LAMBDA_EXPR) {
 			self.borrows.validateOpaqueCallArguments(null, callee.params(), call, "lambda", noSubstitutions, false, vars);
-			self.validateSignature("lambda", callee.params(), call, noSubstitutions, false, vars);
+			self.validateSignature("lambda", callee.params(), call, noSubstitutions, vars);
 			return;
 		}
 		if (callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_IDENTIFIER && !vars.has(callee.obj.name) && self.state.analyzed.isRichEnum(callee.obj.name)) {
@@ -395,7 +391,7 @@ class CallValidator {
 				TypeValidator.fail("Rich enum '" + callee.obj.name + "' has no variant '" + callee.field + "'", call);
 			}
 			Node concreteVariant = variant;
-			self.validateSignature(callee.obj.name + "." + callee.field, concreteVariant.params(), call, noSubstitutions, false, vars);
+			self.validateSignature(callee.obj.name + "." + callee.field, concreteVariant.params(), call, noSubstitutions, vars);
 			self.borrows.validateOpaqueCallArguments(null, concreteVariant.params(), call, callee.obj.name + "." + callee.field, noSubstitutions, false, vars);
 			return;
 		}
@@ -415,7 +411,7 @@ class CallValidator {
 				callableParams.push(callableParam);
 				callableIndex = callableIndex + 1;
 			}
-			self.validateSignature("callable", callableParams, call, noSubstitutions, false, vars);
+			self.validateSignature("callable", callableParams, call, noSubstitutions, vars);
 			self.borrows.validateOpaqueCallArguments(null, callableParams, call, "callable", noSubstitutions, false, vars);
 			return;
 		}
@@ -437,7 +433,7 @@ class CallValidator {
 				TypeValidator.fail("Method '" + className + "." + methodName + "' is not a class method", call);
 			}
 			self.validateMethodAccess(className, concreteMethod, call);
-			self.validateSignature(className + "." + methodName, concreteMethod.params(), call, noSubstitutions, false, vars);
+			self.validateSignature(className + "." + methodName, concreteMethod.params(), call, noSubstitutions, vars);
 			self.borrows.validateOpaqueCallArguments(concreteMethod, concreteMethod.params(), call, className + "." + methodName, noSubstitutions, false, vars);
 			self.ownership.validateTransferredArguments(concreteMethod, call, vars);
 			return;
@@ -466,7 +462,7 @@ class CallValidator {
 				TypeValidator.fail("Rich enum '" + canonicalReceiver.base + "' has no method '" + methodName + "'", call);
 			}
 			Vector<Node> noParameters = [];
-			self.validateSignature(canonicalReceiver.base + ".toString", noParameters, call, noSubstitutions, false, vars);
+			self.validateSignature(canonicalReceiver.base + ".toString", noParameters, call, noSubstitutions, vars);
 			return;
 		}
 		if (SemanticTypeSystem.isString(receiver)) {
@@ -483,7 +479,7 @@ class CallValidator {
 		} else if (self.state.interfaces.has(receiver.base)) {
 			method = self.interfaceMethod( receiver.base, methodName);
 			if (method == null) { TypeValidator.fail("Interface '" + receiver.base + "' has no method '" + methodName + "'", call); return; }
-			self.validateSignature(receiver.base + "." + methodName, method.params(), call, substitutions, false, vars);
+			self.validateSignature(receiver.base + "." + methodName, method.params(), call, substitutions, vars);
 			self.borrows.validateOpaqueCallArguments(method, method.params(), call, receiver.base + "." + methodName, substitutions, false, vars);
 			self.ownership.validateTransferredArguments(method, call, vars);
 			return;
@@ -500,7 +496,7 @@ class CallValidator {
 		self.validateMethodAccess(receiver.base, concreteMethod, call);
 		self.addMethodSubstitutions(concreteMethod, call, substitutions);
 		self.borrows.validateOpaqueCallArguments(concreteMethod, concreteMethod.params(), call, receiver.base + "." + methodName, substitutions, false, vars);
-		self.validateSignature(receiver.base + "." + methodName, concreteMethod.params(), call, substitutions, false, vars);
+		self.validateSignature(receiver.base + "." + methodName, concreteMethod.params(), call, substitutions, vars);
 		self.ownership.validateTransferredArguments(concreteMethod, call, vars);
 	}
 
@@ -547,37 +543,8 @@ class CallValidator {
 			index = index + 1;
 		}
 		Map<string, Node> noSubstitutions = {};
-		self.validateSignature(name, params, call, noSubstitutions, false, vars);
+		self.validateSignature(name, params, call, noSubstitutions, vars);
 		self.borrows.validateOpaqueCallArguments(null, params, call, name, noSubstitutions, false, vars);
-		return true;
-	}
-
-	public bool validateGpuBuiltinCall(Node call, Map<string, Node> vars) {
-		string name = call.callee.name;
-		bool gpuBody = self.state.gpuCallable && !self.state.inParameterDefault;
-		if (!gpuBody) {
-			if (name == "gpu_id" && self.gpu.callResolvesToIntrinsic(call, vars)) {
-				TypeValidator.fail("gpu_id() can only be called inside @gpu functions", call);
-			}
-			return false;
-		}
-		if (!self.gpu.callResolvesToIntrinsic(call, vars)) {
-			return false;
-		}
-		/* Named arguments, arity and argument types belong to the analyzer's
-		 * GpuKernelValidator, which checks every kernel after its body. */
-		if (name == "gpu_id") {
-			for argumentName in call.argNames() {
-				if (argumentName != "") { TypeValidator.fail("WGSL built-ins do not accept named arguments", call); }
-			}
-			if (call.args().length != 0) { TypeValidator.fail("gpu_id() takes no arguments", call); }
-		}
-		if (self.state.analyzed.funcTable.has(name)) {
-			/* A canonical bodyless hosted prototype is superseded by the GPU
-             * intrinsic here. Retain the existing non-source call identity used by
-             * CPU-fallback and WGSL lowering. */
-			self.state.analyzed.recordHostedCall(call);
-		}
 		return true;
 	}
 
@@ -760,7 +727,7 @@ class CallValidator {
 
 	/* `nativeC`: the callee is a function a native binding imports from a C
 	 * header, whose function-pointer parameters take null. */
-	public void validateSignature(string label, Vector<Node> params, Node call, Map<string, Node> substitutions, bool gpuDispatch, Map<string, Node> vars, bool nativeC = false) {
+	public void validateSignature(string label, Vector<Node> params, Node call, Map<string, Node> substitutions, Map<string, Node> vars, bool nativeC = false) {
 		Map<string, bool> supplied = {};
 		int positional = 0;
 		bool sawNamed = false;
@@ -809,22 +776,13 @@ class CallValidator {
 				}
 			}
 			self.types.validateRealtimeFunctionValue(expected, argument, vars);
-			Node? resolvedGpuExpected = self.types.resolveAliases(expected);
-			bool gpuArrayParameter = gpuDispatch && resolvedGpuExpected != null && resolvedGpuExpected.isArray;
-			if (!gpuArrayParameter && !self.types.contextualAggregateInitializer(argument)) {
+			if (!self.types.contextualAggregateInitializer(argument)) {
 				Node? parameterValueType = self.storage.arrayParameterValueType(expected);
 				if (parameterValueType != null) {
 					expected = parameterValueType;
 				}
 			}
-			/* GPU arrays have a stricter storage ABI that diagnoses volatile
-             * outer/element qualification together with capacity and element
-             * shape. Let that owned boundary report the domain-specific error
-             * instead of terminating early with the generic pointer-conversion
-             * diagnostic. */
-			if (!gpuArrayParameter) {
-				self.storage.validateReferenceQualifiers(expected, argument, "Argument '" + parameter.name + "' to '" + label + "()'", vars);
-			}
+			self.storage.validateReferenceQualifiers(expected, argument, "Argument '" + parameter.name + "' to '" + label + "()'", vars);
 			/* Parameters receive expression values.  Apply initializer-shape
              * validation only when the argument is an aggregate literal; an
              * existing array expression is passed through the normal type-
@@ -834,14 +792,7 @@ class CallValidator {
 				self.storage.validateCharArrayElements(expected, argument, vars);
 			}
 			Node? actual = self.types.inferType(argument,  vars);
-			if (actual != null && gpuArrayParameter) {
-				if (!self.storage.arrayTargetHasCapacity(argument, actual, vars)) {
-					TypeValidator.fail("Argument '" + parameter.name + "' to '" + label + "()' has no provable readable " + "GPU buffer capacity", argument);
-				}
-				if (!self.storage.gpuInputHasCompatibleStorage(argument, expected, actual, vars)) {
-					TypeValidator.fail("Argument '" + parameter.name + "' to '" + label + "()' does not have an " + "ABI-compatible GPU buffer element type", argument);
-				}
-			} else if (actual != null && !self.types.contextualAggregateInitializer(argument) && !(nativeC && self.cCallbackAcceptsNull(expected, actual)) && (!self.types.assignmentCompatible(expected, actual) || !self.types.argumentConstLayersMatch(expected, argument, vars))) {
+			if (actual != null && !self.types.contextualAggregateInitializer(argument) && !(nativeC && self.cCallbackAcceptsNull(expected, actual)) && (!self.types.assignmentCompatible(expected, actual) || !self.types.argumentConstLayersMatch(expected, argument, vars))) {
 				TypeValidator.fail("Argument '" + parameter.name + "' to '" + label + "()' expects '" + self.types.formatType(expected) + "' but got '" + self.types.formatType(actual) + "'" + self.types.functionObjectPointerHint(expected, actual), argument);
 			}
 			argumentIndex = argumentIndex + 1;
@@ -1260,6 +1211,6 @@ class CallValidator {
 			TypeValidator.fail("No semantic signature for string method '" + method + "'", call);
 		}
 		Map<string, Node> substitutions = {};
-		self.validateSignature("string." + method, params, call, substitutions, false, vars);
+		self.validateSignature("string." + method, params, call, substitutions, vars);
 	}
 }

@@ -164,8 +164,10 @@ class SemanticAnalyzer:
         self.ownership.validate_generic_type_facts()
         self.generated_symbols.validate_program_symbols(program)
         self.ownership.settle_raw_borrow_obligations()
+        gpu_program = self.gpu.analyze_program(program)
         return AnalyzedProgram(
             program=program,
+            gpu_program=gpu_program,
             unreached_stdlib_bodies=state.unreached_stdlib_bodies,
             generic_instances=state.generic_instances,
             class_table=self.index.class_table,

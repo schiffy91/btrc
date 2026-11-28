@@ -16,7 +16,6 @@ from src.compiler.python.analyzer.aggregates import (
     InitializerValueCheck,
 )
 from src.compiler.python.analyzer.generics import GenericMethodInferencePlan
-from src.compiler.python.analyzer.gpu import WGSL_SAME_TYPE_BUILTINS
 from src.compiler.python.analyzer.ownership import ConsumptionArgumentPlan
 from src.compiler.python.analyzer.program import DeclarationIndex
 from src.compiler.python.analyzer.types import (
@@ -521,7 +520,6 @@ class CallAnalyzer:
         col,
         substitutions=None,
         unresolved=(),
-        gpu_dispatch=False,
         declaration=None,
         bodyless_ffi=False,
     ):
@@ -544,11 +542,6 @@ class CallAnalyzer:
                 expected = self.types.substitute_type(expected, substitutions)
             if expected.base in unresolved:
                 continue
-            gpu_array_parameter = bool(
-                gpu_dispatch
-                and (canonical_expected := self.types.canonical_type(expected))
-                and canonical_expected.is_array
-            )
             argument = args[arg_index]
             if isinstance(argument, (BraceInitializer, ListLiteral)):
                 self.aggregates.validate_array_object_initializer(
@@ -557,10 +550,8 @@ class CallAnalyzer:
                     f"Argument '{params[param_index].name}' to '{name}()'",
                     getattr(argument, "line", line),
                     getattr(argument, "col", col),
-                    is_gpu_array_result=self.gpu.is_array_result(argument),
                 )
-            if not gpu_array_parameter:
-                expected = self.aggregates.array_parameter_initializer_type(expected, argument)
+            expected = self.aggregates.array_parameter_initializer_type(expected, argument)
             self.ownership.validate_opaque_call_argument(
                 declaration, param_index, expected, argument, name, bodyless_ffi=bodyless_ffi
             )
@@ -607,20 +598,6 @@ class CallAnalyzer:
             ):
                 continue
             actual = self.type_of(argument)
-            if actual and gpu_array_parameter:
-                if not self.aggregates.array_target_has_capacity(argument, actual):
-                    self.session.error(
-                        f"Argument '{params[param_index].name}' to '{name}()' has no provable readable GPU buffer capacity",
-                        argument_line,
-                        argument_col,
-                    )
-                elif not self.gpu.input_has_compatible_storage(expected, actual):
-                    self.session.error(
-                        f"Argument '{params[param_index].name}' to '{name}()' does not have an ABI-compatible GPU buffer element type",
-                        argument_line,
-                        argument_col,
-                    )
-                continue
             compatible = actual and (
                 self.types.types_compatible(expected, actual)
                 or (native_c_declaration and self._c_callback_accepts_null(expected, actual))
@@ -766,10 +743,6 @@ class CallAnalyzer:
                 return signature[0]
             if symbol is not None and symbol.kind != "function":
                 return None
-            if self.gpu.call_uses_intrinsic(expr):
-                if name in WGSL_SAME_TYPE_BUILTINS and expr.args:
-                    return self.type_of(expr.args[0])
-                return TypeExpr(base="float")
             if self.ownership.hosted_call_uses_owned_symbol(expr):
                 result = HOSTED_ABI.semantic_result(name)
                 if result is not None:
@@ -810,8 +783,6 @@ class CallAnalyzer:
                 return TypeExpr(base="bool")
             if name == "__btrc_hash":
                 return TypeExpr(base="uint")
-            if name == "gpu_id":
-                return TypeExpr(base="int")
         if isinstance(expr.callee, FieldAccessExpr):
             result = self._infer_method_call_type(expr)
             if (
@@ -944,7 +915,6 @@ class CallAnalyzer:
                 )
 
     def analyze_call(self, expr):
-        self.gpu.validate_result_context(expr)
         raw_lifetime = self.ownership.is_raw_lifetime_call(expr)
         for index, arg in enumerate(expr.args):
             if not raw_lifetime or index != 0:
@@ -957,18 +927,6 @@ class CallAnalyzer:
         ):
             for arg in expr.args:
                 self.types.validate_formatted_value(self.type_of(arg), arg.line, arg.col)
-        if (
-            isinstance(expr.callee, Identifier)
-            and expr.callee.name == "gpu_id"
-            and (expr.callee.name not in self.index.function_table)
-            and ((symbol := self.session.scope.lookup(expr.callee.name)) is None or symbol.kind == "function")
-        ):
-            if not self.session.in_gpu_function:
-                self.session.error("gpu_id() can only be called inside @gpu functions", expr.line, expr.col)
-            if any(expr.arg_names or []):
-                self.session.error("WGSL built-ins do not accept named arguments", expr.line, expr.col)
-            elif expr.args:
-                self.session.error("gpu_id() takes no arguments", expr.line, expr.col)
         if isinstance(expr.callee, Identifier):
             self._validate_source_macro_call(expr)
             self._validate_identifier_call(expr)
@@ -1027,10 +985,6 @@ class CallAnalyzer:
             return
         if self.ownership.is_raw_lifetime_call(expr):
             self.ownership.validate_raw_lifetime_call(expr)
-        if self.gpu.call_uses_intrinsic(expr):
-            if name in self.index.function_table:
-                self.session.record_hosted_call(expr)
-            return
         hosted_call_validated = self._validate_hosted_abi_call(expr)
         if self.ownership.hosted_call_bypasses_source_definition(expr):
             return
@@ -1051,7 +1005,6 @@ class CallAnalyzer:
                 expr.arg_names,
                 expr.line,
                 expr.col,
-                gpu_dispatch=(function.gpu is not None),
                 declaration=function,
                 bodyless_ffi=function.body is None,
             )

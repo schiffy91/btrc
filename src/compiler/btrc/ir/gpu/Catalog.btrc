@@ -1,0 +1,563 @@
+/* Lookup, overload resolution and naming over the generated GPU tables
+ * (mirrors src/compiler/python/gpu/catalog.py). */
+
+import Library.Core.Text.Strings;
+
+import ../../generated/gpu/Tables.btrc;
+
+/* One GPU value type as Stage 3 sees it; Stage 4 copies it into IRGpuType.
+ * `kind` is "void", "scalar", "vector", "matrix", "array", "struct" or
+ * "atomic"; `scalar` an IRGpuScalar spelling; `rows` a vector's width or a
+ * matrix's row count. Two types are the same type exactly when `equals` says
+ * so; identity means nothing. */
+class GpuType {
+	public string kind;
+	public string scalar;
+	public int rows;
+	public int columns;
+	public GpuType? element;
+	public int length;
+	public string structName;
+
+	public GpuType(string kind, string scalar, int rows, int columns) {
+		self.kind = kind;
+		self.scalar = scalar;
+		self.rows = rows;
+		self.columns = columns;
+		self.element = null;
+		self.length = 0;
+		self.structName = "";
+	}
+
+	class GpuType voidType() { return GpuType("void", "", 0, 0); }
+
+	class GpuType boolType() { return GpuType("scalar", "bool", 0, 0); }
+
+	class GpuType intType() { return GpuType("scalar", "i32", 0, 0); }
+
+	class GpuType uintType() { return GpuType("scalar", "u32", 0, 0); }
+
+	class GpuType floatType() { return GpuType("scalar", "f32", 0, 0); }
+
+	class GpuType scalarOf(string scalar) { return GpuType("scalar", scalar, 0, 0); }
+
+	class GpuType vectorOf(string scalar, int rows) { return GpuType("vector", scalar, rows, 0); }
+
+	class GpuType matrixOf(int size) { return GpuType("matrix", "f32", size, size); }
+
+	class GpuType arrayOf(GpuType element, int length) {
+		GpuType result = GpuType("array", "", 0, 0);
+		result.element = element;
+		result.length = length;
+		return result;
+	}
+
+	class GpuType structOf(string name) {
+		GpuType result = GpuType("struct", "", 0, 0);
+		result.structName = name;
+		return result;
+	}
+
+	class GpuType atomicOf(string scalar) { return GpuType("atomic", scalar, 0, 0); }
+
+	public bool equals(GpuType other) {
+		if (self.kind != other.kind || self.scalar != other.scalar || self.rows != other.rows || self.columns != other.columns || self.length != other.length || self.structName != other.structName) {
+			return false;
+		}
+		GpuType? mine = self.element;
+		GpuType? theirs = other.element;
+		if (mine == null || theirs == null) { return mine == null && theirs == null; }
+		return mine.equals(theirs);
+	}
+
+	public bool isVoid() { return self.kind == "void"; }
+
+	public bool isScalar() { return self.kind == "scalar"; }
+
+	public bool isVector() { return self.kind == "vector"; }
+
+	public bool isMatrix() { return self.kind == "matrix"; }
+
+	public bool isNumericScalar() { return self.kind == "scalar" && self.scalar != "bool"; }
+
+	/* An integer scalar or a vector of them. */
+	public bool isInteger() { return (self.kind == "scalar" || self.kind == "vector") && (self.scalar == "u8" || self.scalar == "i32" || self.scalar == "u32" || self.scalar == "i64" || self.scalar == "u64"); }
+
+	/* A float scalar or a vector of them. */
+	public bool isFloat() { return (self.kind == "scalar" || self.kind == "vector") && self.scalar == "f32"; }
+
+	/* Float16 and BFloat16: read as float, never computed on. */
+	public bool isStorageOnly() { return self.kind == "scalar" && (self.scalar == "f16" || self.scalar == "bf16"); }
+
+	/* The scalar type of a vector's or matrix's components. */
+	public GpuType component() { return GpuType("scalar", self.scalar, 0, 0); }
+
+	/* The vector type of one matrix column. */
+	public GpuType column() { return GpuType("vector", self.scalar, self.rows, 0); }
+
+	/* The element of an array type; an internal error on any other kind. */
+	public GpuType elementType() {
+		GpuType? element = self.element;
+		if (element == null) {
+			fprintf(stderr, "internal compiler error: GPU type '%s' has no element\n", self.spelling());
+			exit(1);
+		}
+		return element;
+	}
+
+	/* The type's spelling in the canonical dump (section 3.1). */
+	public string spelling() {
+		if (self.kind == "void") { return "void"; }
+		if (self.kind == "scalar") { return self.scalar; }
+		if (self.kind == "vector") { return f"{self.scalar}x{self.rows}"; }
+		if (self.kind == "matrix") { return f"{self.scalar}x{self.columns}x{self.rows}"; }
+		if (self.kind == "array") { return f"[{self.elementType().spelling()};{self.length}]"; }
+		if (self.kind == "struct") { return f"struct.{self.structName}"; }
+		return f"atomic.{self.scalar}";
+	}
+}
+
+/* The (size, align) of a type by the layout rule of section 2.6. */
+class GpuSizeAlign {
+	public int size;
+	public int align;
+
+	public GpuSizeAlign(int size, int align) {
+		self.size = size;
+		self.align = align;
+	}
+}
+
+/* A component or swizzle of a vector: its `xyzw` letters and its type. */
+class GpuSwizzle {
+	public string letters;
+	public GpuType type;
+
+	public GpuSwizzle(string letters, GpuType type) {
+		self.letters = letters;
+		self.type = type;
+	}
+}
+
+/* A built-in call resolved against one signature row. */
+class GpuFunctionMatch {
+	public GeneratedGpuFunctionRow row;
+	public int signature;
+	public Vector<GpuType> params;
+	public GpuType returns;
+
+	public GpuFunctionMatch(GeneratedGpuFunctionRow row, int signature, Vector<GpuType> params, GpuType returns) {
+		self.row = row;
+		self.signature = signature;
+		self.params = params;
+		self.returns = returns;
+	}
+
+	public string name() { return self.row.name; }
+}
+
+/* The one reader of the generated GPU tables. Every lookup a compiler stage
+ * or a shader emitter needs is answered here, so no stage holds a table of
+ * built-in names of its own. */
+class GpuCatalog {
+	class GpuCatalog? sharedCatalog = null;
+	private GeneratedGpuData data;
+	private Map<string, GeneratedGpuScalarRow> scalars = {};
+	private Map<string, GeneratedGpuValueTypeRow> valueRows = {};
+	private Map<string, GpuType> valueTypes = {};
+	/* A type's spelling -> the first btrc name that spells it. */
+	private Map<string, string> valueNames = {};
+	private Map<string, GeneratedGpuContextRow> contexts = {};
+	private Map<string, GeneratedGpuResourceRow> resources = {};
+	private Map<string, GeneratedGpuCallTypeRow> callTypes = {};
+	private Map<string, GeneratedGpuFormatRow> formats = {};
+	private Map<string, GeneratedGpuFunctionRow> functions = {};
+	private Map<string, int> featureBits = {};
+	private Map<string, int> limits = {};
+	private Map<string, GeneratedGpuTargetRow> targets = {};
+	private Map<string, GeneratedGpuPlatformBackendRow> platforms = {};
+	private Map<string, bool> reserved = {};
+	private Map<string, bool> builtinTypes = {};
+
+	public GpuCatalog() {
+		self.data = GeneratedGpuData();
+		Vector<string> orderedNames = [];
+		for row in self.data.scalars {
+			self.scalars.put(row.ir, row);
+			for name in row.names {
+				if (!self.valueTypes.has(name)) { orderedNames.push(name); }
+				self.valueTypes.put(name, GpuType.scalarOf(row.ir));
+			}
+		}
+		for row in self.data.valueTypes {
+			self.valueRows.put(row.name, row);
+			string kind = row.columns != 0 ? "matrix" : "vector";
+			if (!self.valueTypes.has(row.name)) { orderedNames.push(row.name); }
+			self.valueTypes.put(row.name, GpuType(kind, row.scalar, row.rows, row.columns));
+		}
+		for name in orderedNames { self.valueNames.putIfAbsent(self.valueTypes.get(name).spelling(), name); }
+		for row in self.data.contextTypes { self.contexts.put(row.name, row); }
+		for row in self.data.resourceTypes { self.resources.put(row.name, row); }
+		for row in self.data.callTypes { self.callTypes.put(row.name, row); }
+		for row in self.data.formats { self.formats.put(row.name, row); }
+		for row in self.data.functions { self.functions.put(row.name, row); }
+		for (int index = 0; index < self.data.featureNames.length; index++) { self.featureBits.put(self.data.featureNames.get(index), index); }
+		for (int index = 0; index < self.data.limitNames.length; index++) { self.limits.put(self.data.limitNames.get(index), self.data.limitValues.get(index)); }
+		for row in self.data.targets { self.targets.put(row.name, row); }
+		for row in self.data.platformBackends { self.platforms.put(row.platform, row); }
+		for word in self.data.reservedWords { self.reserved.put(word, true); }
+		Vector<string> hosted = ["bool", "int", "uint", "float", "byte", "unsigned char", "unsigned int", "int64_t", "uint64_t"];
+		for name in orderedNames {
+			if (!hosted.contains(name)) { self.builtinTypes.put(name, true); }
+		}
+		for name in self.contexts.keys() { self.builtinTypes.put(name, true); }
+		for name in self.resources.keys() { self.builtinTypes.put(name, true); }
+		for name in self.callTypes.keys() { self.builtinTypes.put(name, true); }
+		for name in self.formats.keys() { self.builtinTypes.put(name, true); }
+	}
+
+	class GpuCatalog shared() {
+		GpuCatalog? existing = GpuCatalog.sharedCatalog;
+		if (existing != null) { return existing; }
+		GpuCatalog built = GpuCatalog();
+		GpuCatalog.sharedCatalog = built;
+		return built;
+	}
+
+	/* ---- types ---- */
+
+	/* The GPU scalar, vector or matrix type a btrc type name spells. */
+	public GpuType? valueType(string name) {
+		if (!self.valueTypes.has(name)) { return null; }
+		return self.valueTypes.get(name);
+	}
+
+	public bool isVectorOrMatrixName(string name) { return self.valueRows.has(name); }
+
+	/* A name section 2 puts always in scope, which no declaration may take (D35). */
+	public bool isBuiltinTypeName(string name) { return self.builtinTypes.has(name); }
+
+	public Map<string, bool> builtinTypeNames() { return self.builtinTypes; }
+
+	/* The btrc name of a scalar, vector or matrix type. */
+	private string valueName(GpuType gpuType) {
+		string spelling = gpuType.spelling();
+		if (!self.valueNames.has(spelling)) {
+			fprintf(stderr, "internal compiler error: GPU type '%s' has no source name\n", spelling);
+			exit(1);
+		}
+		return self.valueNames.get(spelling);
+	}
+
+	/* A type as source code writes it, for diagnostics. */
+	public string typeName(GpuType gpuType) {
+		if (gpuType.kind == "void") { return "void"; }
+		if (gpuType.kind == "array") { return f"{self.typeName(gpuType.elementType())}[{gpuType.length}]"; }
+		if (gpuType.kind == "struct") { return gpuType.structName; }
+		if (gpuType.kind == "atomic") { return f"Atomic<{self.typeName(GpuType.scalarOf(gpuType.scalar))}>"; }
+		return self.valueName(gpuType);
+	}
+
+	/* The C twin of a scalar, vector or matrix type. */
+	public string cType(GpuType gpuType) {
+		if (gpuType.kind == "scalar") { return self.scalars.get(gpuType.scalar).c; }
+		return self.valueRows.get(self.valueName(gpuType)).c;
+	}
+
+	/* (size, align) of a scalar, vector, matrix or atomic by section 2.3. */
+	public GpuSizeAlign layout(GpuType gpuType) {
+		if (gpuType.kind == "scalar" || gpuType.kind == "atomic") {
+			GeneratedGpuScalarRow row = self.scalars.get(gpuType.scalar);
+			return GpuSizeAlign(row.size, row.align);
+		}
+		GeneratedGpuValueTypeRow row = self.valueRows.get(self.valueName(gpuType));
+		return GpuSizeAlign(row.size, row.align);
+	}
+
+	public GeneratedGpuScalarRow scalarRow(string scalar) { return self.scalars.get(scalar); }
+
+	/* The BtrcGpuFeature mask a value of the type needs, or a stored one. */
+	public int features(GpuType gpuType, bool stored) {
+		if (gpuType.kind == "array") { return self.features(gpuType.elementType(), stored); }
+		if (gpuType.kind == "void" || gpuType.kind == "struct") { return 0; }
+		GeneratedGpuScalarRow row = self.scalars.get(gpuType.scalar);
+		return stored ? row.storageFeatures : row.features;
+	}
+
+	public int featureBit(string name) { return 1 << self.featureBits.get(name); }
+
+	public Vector<string> featureNames(int mask) {
+		Vector<string> names = [];
+		for (int bit = 0; bit < self.data.featureNames.length; bit++) {
+			if ((mask & (1 << bit)) != 0) { names.push(self.data.featureNames.get(bit)); }
+		}
+		return names;
+	}
+
+	public int limit(string name) { return self.limits.get(name); }
+
+	public GeneratedGpuContextRow? context(string name) {
+		if (!self.contexts.has(name)) { return null; }
+		return self.contexts.get(name);
+	}
+
+	public GeneratedGpuResourceRow? resource(string name) {
+		if (!self.resources.has(name)) { return null; }
+		return self.resources.get(name);
+	}
+
+	public GeneratedGpuCallTypeRow? callType(string name) {
+		if (!self.callTypes.has(name)) { return null; }
+		return self.callTypes.get(name);
+	}
+
+	public string shaderTypeForStage(string stage) {
+		for row in self.data.callTypes {
+			if (row.stage == stage) { return row.name; }
+		}
+		return "";
+	}
+
+	public GeneratedGpuFormatRow? format(string name) {
+		if (!self.formats.has(name)) { return null; }
+		return self.formats.get(name);
+	}
+
+	/* `render_pipeline`, `erased_buffer` or `erased_buffer_handle`. */
+	public string typedCallName(string role) {
+		if (role == "render_pipeline") { return self.data.renderPipeline; }
+		if (role == "erased_buffer") { return self.data.erasedBuffer; }
+		if (role == "erased_buffer_handle") { return self.data.erasedBufferHandle; }
+		return "";
+	}
+
+	/* ---- members ---- */
+
+	/* The type of a context member, or "" when the context has none of that name. */
+	public string contextMemberType(GeneratedGpuContextRow row, string name) {
+		int index = row.memberNames.indexOf(name);
+		return index < 0 ? "" : row.memberTypes.get(index);
+	}
+
+	/* The type of a resource member, or "" when the resource has none of that name. */
+	public string resourceMemberType(GeneratedGpuResourceRow row, string name) {
+		int index = row.memberNames.indexOf(name);
+		return index < 0 ? "" : row.memberTypes.get(index);
+	}
+
+	public GeneratedGpuMethodRow? resourceMethod(GeneratedGpuResourceRow row, string name) {
+		for method in row.methods {
+			if (method.name == name) { return method; }
+		}
+		return null;
+	}
+
+	/* A component or swizzle of a vector: its `xyzw` letters and type. One
+	 * letter is a component (assignable); two to four letters, all from
+	 * `xyzw` or all from `rgba`, are a read-only swizzle. */
+	public GpuSwizzle? swizzle(GpuType gpuType, string name) {
+		if (gpuType.kind != "vector" || name.length < 1 || name.length > 4) { return null; }
+		Vector<string> sets = ["xyzw", "rgba"];
+		for letters in sets {
+			string usable = letters.substring(0, gpuType.rows);
+			bool matches = true;
+			for (int index = 0; index < name.length; index++) {
+				if (usable.indexOf(name.substring(index, 1)) < 0) { matches = false; }
+			}
+			if (!matches) { continue; }
+			Vector<string> canonical = [];
+			for (int index = 0; index < name.length; index++) { canonical.push("xyzw".substring(letters.indexOf(name.substring(index, 1)), 1)); }
+			string spelled = Strings.join(canonical, "");
+			if (name.length == 1) { return GpuSwizzle(spelled, gpuType.component()); }
+			return GpuSwizzle(spelled, GpuType.vectorOf(gpuType.scalar, name.length));
+		}
+		return null;
+	}
+
+	/* ---- built-in functions ---- */
+
+	public GeneratedGpuFunctionRow? builtinFunction(string name) {
+		if (!self.functions.has(name)) { return null; }
+		return self.functions.get(name);
+	}
+
+	/* The first signature row of `name` the argument types match. Every
+	 * occurrence of a class in a row binds one type. Scalar arguments of one
+	 * class unify by C's usual arithmetic conversions; vector and matrix
+	 * arguments must be identical. A scalar argument converts to a concrete
+	 * scalar parameter as in a C call. */
+	public GpuFunctionMatch? resolve(string name, Vector<GpuType> arguments) {
+		if (!self.functions.has(name)) { return null; }
+		GeneratedGpuFunctionRow row = self.functions.get(name);
+		for (int index = 0; index < row.signatures.length; index++) {
+			GeneratedGpuSignatureRow signature = row.signatures.get(index);
+			if (signature.params.length != arguments.length) { continue; }
+			Map<string, GpuType>? bound = self.bind(signature.params, arguments);
+			if (bound == null) { continue; }
+			Vector<GpuType> params = [];
+			bool complete = true;
+			for param in signature.params {
+				GpuType? instantiated = self.instantiate(param, bound);
+				if (instantiated == null) { complete = false; }
+				else { params.push(instantiated); }
+			}
+			if (!complete) { continue; }
+			GpuType? returns = self.instantiate(signature.returns, bound);
+			if (returns == null) { continue; }
+			return GpuFunctionMatch(row, index, params, returns);
+		}
+		return null;
+	}
+
+	private bool isTypeClass(string param) { return param == "F" || param == "I" || param == "N" || param == "G" || param == "M"; }
+
+	private Map<string, GpuType>? bind(Vector<string> params, Vector<GpuType> arguments) {
+		Map<string, GpuType> bound = {};
+		Vector<string> classes = [];
+		for param in params {
+			if (self.isTypeClass(param) && !classes.contains(param)) { classes.push(param); }
+		}
+		for typeClass in classes {
+			Vector<GpuType> members = [];
+			for (int index = 0; index < params.length; index++) {
+				if (params.get(index) == typeClass) { members.push(arguments.get(index)); }
+			}
+			GpuType? unified = self.unify(typeClass, members);
+			if (unified == null) { return null; }
+			bound.put(typeClass, unified);
+		}
+		for (int index = 0; index < params.length; index++) {
+			string param = params.get(index);
+			if (bound.has(param)) { continue; }
+			GpuType expected = self.valueTypes.get(param);
+			GpuType argument = arguments.get(index);
+			if (!argument.equals(expected) && !(expected.isNumericScalar() && self.isArithmetic(argument))) { return null; }
+		}
+		return bound;
+	}
+
+	private int scalarRank(string scalar) {
+		if (scalar == "i32") { return 1; }
+		if (scalar == "u32") { return 2; }
+		return 3;
+	}
+
+	private Vector<string> classScalars(string typeClass) {
+		if (typeClass == "F") { return ["f32"]; }
+		if (typeClass == "I") { return ["i32", "u32"]; }
+		if (typeClass == "N") { return ["f32", "i32", "u32"]; }
+		return ["f32", "i32"];
+	}
+
+	private GpuType? unify(string typeClass, Vector<GpuType> members) {
+		GpuType first = members.get(0);
+		if (typeClass == "M") {
+			if (!first.isMatrix()) { return null; }
+			for member in members {
+				if (!member.equals(first)) { return null; }
+			}
+			return first;
+		}
+		Vector<string> scalars = self.classScalars(typeClass);
+		bool arithmetic = true;
+		for member in members {
+			if (!self.isArithmetic(member)) { arithmetic = false; }
+		}
+		if (arithmetic) {
+			GpuType best = first;
+			for member in members {
+				if (self.scalarRank(member.scalar) > self.scalarRank(best.scalar)) { best = member; }
+			}
+			if (scalars.contains(best.scalar)) { return best; }
+			/* C converts an integer argument to a floating parameter. */
+			if (scalars.contains("f32") && scalars.length == 1) { return GpuType.floatType(); }
+			return null;
+		}
+		if (!first.isVector() || !scalars.contains(first.scalar)) { return null; }
+		for member in members {
+			if (!member.equals(first)) { return null; }
+		}
+		return first;
+	}
+
+	private bool isArithmetic(GpuType gpuType) { return gpuType.kind == "scalar" && (gpuType.scalar == "i32" || gpuType.scalar == "u32" || gpuType.scalar == "f32"); }
+
+	private GpuType? instantiate(string name, Map<string, GpuType> bound) {
+		if (bound.has(name)) { return bound.get(name); }
+		if (name == "void") { return GpuType.voidType(); }
+		return self.valueType(name);
+	}
+
+	/* The spelling-table key of an operand type (`f`, `fv`, `i`, ...). */
+	class string operandClass(GpuType gpuType) {
+		if (gpuType.kind == "matrix") { return "m"; }
+		string letter = "f";
+		if (gpuType.scalar == "i32") { letter = "i"; }
+		else if (gpuType.scalar == "u32") { letter = "u"; }
+		return gpuType.kind == "vector" ? letter + "v" : letter;
+	}
+
+	/* A function's spelling for one backend and the class of its operand. */
+	public string spelling(GeneratedGpuFunctionRow row, string backend, GpuType? operand) {
+		Vector<string> table = row.wgsl;
+		if (backend == "msl") { table = row.msl; }
+		else if (backend == "spirv") { table = row.spirv; }
+		else if (backend == "ptx") { table = row.ptx; }
+		string fallback = "";
+		string wanted = operand == null ? "" : GpuCatalog.operandClass(operand);
+		for (int index = 0; index + 1 < table.length; index = index + 2) {
+			if (!wanted.isEmpty() && table.get(index) == wanted) { return table.get(index + 1); }
+			if (table.get(index) == "default") { fallback = table.get(index + 1); }
+		}
+		return fallback;
+	}
+
+	/* ---- names ---- */
+
+	public bool isReserved(string name) { return self.reserved.has(name); }
+
+	/* A source name as the module spells it: legal and unreserved in WGSL, MSL and C. */
+	public string safeName(string name) {
+		string safe = name;
+		if (name.startsWith("__")) {
+			int start = 0;
+			while (start < name.length && name[start] == '_') { start++; }
+			safe = name.substring(start, name.length - start);
+		}
+		if (safe.isEmpty()) { safe = "value"; }
+		while (self.reserved.has(safe)) { safe = safe + "_"; }
+		return safe;
+	}
+
+	/* ---- targets ---- */
+
+	public GeneratedGpuTargetRow? target(string name) {
+		if (!self.targets.has(name)) { return null; }
+		return self.targets.get(name);
+	}
+
+	/* Every payload target, in the order an entry's payloads are embedded. */
+	public Vector<string> targetNames() {
+		Vector<string> names = [];
+		for row in self.data.targets { names.push(row.name); }
+		return names;
+	}
+
+	public GeneratedGpuPlatformBackendRow? platformBackend(string platform) {
+		if (!self.platforms.has(platform)) { return null; }
+		return self.platforms.get(platform);
+	}
+
+	/* Whether a backend's signed `add`, `sub`, `mul` or `neg` wraps as section
+	 * 2.9 requires. False means the emitter computes on the unsigned type of
+	 * the same width and converts back. */
+	public bool signedWrapsNatively(string backend, string op) {
+		if (!self.data.signedWrappingOps.contains(op)) { return true; }
+		for (int index = 0; index + 1 < self.data.signedWrapping.length; index = index + 2) {
+			if (self.data.signedWrapping.get(index) == backend) { return self.data.signedWrapping.get(index + 1) == "native"; }
+		}
+		return false;
+	}
+
+	public Vector<string> bfloat16Steps(bool toFloat) { return toFloat ? self.data.bfloat16ToFloat : self.data.bfloat16FromFloat; }
+}

@@ -245,6 +245,7 @@ class Compiler:
                     "generated_c_path": options.generated_c_path if options.debug else None,
                     "units_prefix": options.units_prefix,
                     "module_units": options.module_units,
+                    "gpu_unchecked": options.gpu_unchecked,
                     "unit_lines": os.environ.get("BTRC_UNIT_LINES", "40000")
                     if options.units_prefix is not None
                     else None,

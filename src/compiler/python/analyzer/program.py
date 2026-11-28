@@ -497,6 +497,9 @@ class AnalyzedProgram:
     warnings: list[str] = field(default_factory=list)
     diags: list[Diag] = field(default_factory=list)
     occurrences: dict[int, Occurrence] = field(default_factory=dict)
+    # The typed GPU entry points and call graphs (analyzer/gpu.py), or None
+    # for an analysis that ran no GPU pass.
+    gpu_program: object | None = None
 
     def declares_type_name(self, name: str) -> bool:
         """Whether a class, struct, enum, interface or typedef is named ``name``."""
@@ -555,7 +558,6 @@ class AnalysisSession(AnalysisContext):
         self._standalone_expression_root = None
         self.in_virtual_setter: bool = False
         self.current_return_type: TypeExpr | None = None
-        self.in_gpu_function: bool = False
         self.node_types: dict[int, TypeExpr] = {}
         self.loop_depth: int = 0
         self.break_depth: int = 0
@@ -582,7 +584,6 @@ class AnalysisSession(AnalysisContext):
         self.known_nonnull_expression_ids: set[int] = set()
         self.source_visible_runtime_names: frozenset[str] = frozenset()
         self.reported_type_shape_errors: set[tuple[str, int, int]] = set()
-        self._gpu_result_boundary: object | None = None
         # An inferred collection literal's first mismatch (literal, message,
         # line, col) waits for the end of its statement, where it is reported
         # unless a typed position claimed the literal (contextual_literal_ids).
@@ -621,24 +622,8 @@ class AnalysisSession(AnalysisContext):
         self.known_nonnull_expression_ids = set()
         self._address_escaped_symbols = {}
         self.reported_type_shape_errors = set()
-        self._gpu_result_boundary = None
         self.inferred_literal_mismatches = []
         self.contextual_literal_ids = set()
-
-    @property
-    def gpu_result_boundary(self) -> object | None:
-        """The GPU result call authorized by the current outward value boundary."""
-        return self._gpu_result_boundary
-
-    @contextmanager
-    def gpu_result_context(self, boundary: object | None) -> Iterator[None]:
-        """Install one GPU materialization boundary for recursive expression analysis."""
-        previous = self._gpu_result_boundary
-        self._gpu_result_boundary = boundary
-        try:
-            yield
-        finally:
-            self._gpu_result_boundary = previous
 
     @contextmanager
     def scope_frame(self) -> Iterator[Scope]:

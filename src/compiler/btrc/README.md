@@ -37,7 +37,7 @@ public stages.
 | Semantic analysis | `analyzer/Stage.btrc`, `analyzer/Analyzer.btrc` |
 | IR lowering | `ir/Stage.btrc`, `ir/lowering/Lowerer.btrc`, `ir/lowering/Context.btrc` |
 | IR optimization | `ir/optimization/Optimizer.btrc`, `ir/optimization/Cleanup.btrc` |
-| C and WGSL emission | `ir/Emitter.btrc`, `ir/gpu/Wgsl.btrc` |
+| C emission | `ir/Emitter.btrc` |
 
 The exact owner packages are `cli/`, `pipeline/`, `syntax/`, `lexer/`,
 `frontend/`, `parser/`, `analyzer/`, `analyzer/ownership/`,
@@ -69,12 +69,12 @@ in `generated/runtime/Catalog.btrc`; handwritten lookup, selection, dependency,
 and reference behavior lives in `ir/runtime/Catalog.btrc` and
 `ir/runtime/References.btrc`. Lowerers and emitters never assemble runtime C.
 
-Reachable top-level `@gpu` functions follow the same checked WGSL and structured
-host-dispatch model as the Python compiler. Unsupported GPU syntax fails closed;
-unreachable kernels and shader constants are removed by DCE. Pre-submit GPU
-failures execute per-invocation C fallbacks, including array outputs. Failures
-after a successful submission clean up and terminate without applying a
-fallback to partially transferred data.
+`@gpu compute`, `@gpu vertex` and `@gpu pixel` entry points follow
+docs/design/gpu-native.md, as in the Python compiler: `analyzer/GPU.btrc` types
+each entry and the functions it reaches, `ir/gpu/Pipeline.btrc` builds the
+unit's `IRGpuModule`, and `ir/gpu/Catalog.btrc` reads the generated GPU tables.
+An entry's body is never compiled to C, and there is no implicit dispatch or
+CPU fallback. `--emit-gpu-ir` prints the module's canonical dump.
 
 ## Build and verify
 

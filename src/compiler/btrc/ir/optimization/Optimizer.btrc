@@ -3,7 +3,6 @@
 import Library.Core.Text.Strings;
 
 import ../../frontend/Timing.btrc;
-import ../gpu/Pipeline.btrc;
 import ../lowering/ownership/CycleBoundaries.btrc;
 import ../Model.btrc;
 import ../runtime/Catalog.btrc;
@@ -292,7 +291,6 @@ class IROptimizer {
 	private void eliminateUnreachable(IRModule module) {
 		self.eliminateDeadGlobals(module);
 		self.eliminateDeadFunctions(module);
-		GpuPipeline.eliminateUnreachable(module);
 		self.eliminateDeadExterns(module);
 		self.eliminateDeadTypeDeclarations(module);
 	}

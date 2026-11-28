@@ -18,6 +18,8 @@ from .generated import (
     GPU_RESERVED_WORDS,
     GPU_RESOURCE_ROWS,
     GPU_SCALAR_ROWS,
+    GPU_SIGNED_WRAPPING,
+    GPU_SIGNED_WRAPPING_OPS,
     GPU_TARGET_ROWS,
     GPU_TYPED_CALL_NAMES,
     GPU_VALUE_TYPE_ROWS,
@@ -433,6 +435,14 @@ class GpuCatalog:
 
     def platform_backend(self, platform: str) -> GeneratedGpuPlatformBackendRow | None:
         return self._platforms.get(platform)
+
+    def signed_wraps_natively(self, backend: str, op: str) -> bool:
+        """Whether a backend's signed ``add``, ``sub``, ``mul`` or ``neg`` wraps as section 2.9 requires.
+
+        False means the emitter computes on the unsigned type of the same
+        width and converts back.
+        """
+        return op not in GPU_SIGNED_WRAPPING_OPS or dict(GPU_SIGNED_WRAPPING)[backend] == "native"
 
     def bfloat16_steps(self, *, to_float: bool) -> tuple[str, ...]:
         return GPU_BFLOAT16_TO_FLOAT if to_float else GPU_BFLOAT16_FROM_FLOAT

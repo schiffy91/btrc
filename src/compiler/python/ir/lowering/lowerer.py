@@ -69,6 +69,7 @@ class IRLowerer:
         unit_facts: ModuleLoweringFacts | None = None,
         declarations_elsewhere: bool = False,
         native_defines: tuple[tuple[str, str], ...] = (),
+        gpu_unchecked: bool = False,
     ) -> None:
         if (groups is None) != (owned_group is None):
             raise ValueError("module-unit lowering needs both the groups and the owned group")
@@ -190,18 +191,7 @@ class IRLowerer:
             operand_order,
             concurrency,
         )
-        gpu = GpuLowerer(
-            session,
-            analyzed,
-            types,
-            ownership,
-            values,
-            lifetime,
-            cleanup_scope,
-            operand_order,
-            calls,
-            storage,
-        )
+        gpu = GpuLowerer(session, analyzed, types, unchecked=gpu_unchecked)
         expressions = ExpressionLowerer(
             session,
             analyzed,

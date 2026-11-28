@@ -214,6 +214,9 @@ class GeneratedGpuData {
 	public Vector<string> featureNames;
 	public Vector<GeneratedGpuTargetRow> targets;
 	public Vector<GeneratedGpuPlatformBackendRow> platformBackends;
+	/* The operations of [signed_wrapping], then alternating backend and rule. */
+	public Vector<string> signedWrappingOps;
+	public Vector<string> signedWrapping;
 	public Vector<GeneratedGpuScalarRow> scalars;
 	public Vector<GeneratedGpuValueTypeRow> valueTypes;
 	public Vector<GeneratedGpuContextRow> contextTypes;
@@ -238,11 +241,13 @@ class GeneratedGpuData {
 		self.targets.push(GeneratedGpuTargetRow("ptx", 4, "cuda", 3));
 		self.targets.push(GeneratedGpuTargetRow("wgsl", 5, "wgpu", 4));
 		self.platformBackends = [];
-		self.platformBackends.push(GeneratedGpuPlatformBackendRow("macos", "wgpu", "wgsl", []));
-		self.platformBackends.push(GeneratedGpuPlatformBackendRow("ios", "wgpu", "wgsl", []));
+		self.platformBackends.push(GeneratedGpuPlatformBackendRow("macos", "metal", "msl", []));
+		self.platformBackends.push(GeneratedGpuPlatformBackendRow("ios", "metal", "msl", []));
 		self.platformBackends.push(GeneratedGpuPlatformBackendRow("linux", "wgpu", "wgsl", ["spirv"]));
 		self.platformBackends.push(GeneratedGpuPlatformBackendRow("windows", "wgpu", "wgsl", ["spirv"]));
 		self.platformBackends.push(GeneratedGpuPlatformBackendRow("android", "wgpu", "wgsl", ["spirv"]));
+		self.signedWrappingOps = ["add", "sub", "mul", "neg"];
+		self.signedWrapping = ["wgsl", "native", "msl", "unsigned", "spirv", "native", "ptx", "native"];
 		self.scalars = [];
 		self.scalars.push(GeneratedGpuScalarRow("bool", ["bool"], "bool", 1, 1, 0, 8, "bool", "bool", "OpTypeBool", "u8"));
 		self.scalars.push(GeneratedGpuScalarRow("u8", ["unsigned char", "byte"], "unsigned char", 1, 1, 8, 8, "", "uchar", "OpTypeInt 8 0", "u8"));

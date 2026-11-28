@@ -941,8 +941,7 @@ class ExpressionTypeResolver {
 		self.memoEnabled = true;
 	}
 
-	/* Module prepasses (notably WGSL registration) use their own contextual type
-     * domains. Start every generate() call with no persistent inference context;
+	/* Module prepasses use their own contextual type domains. Start every generate() call with no persistent inference context;
      * individual lowered bodies opt in through beginExpressionInferenceMemo. */
 	private void disableExpressionInferenceMemo() {
 		self.memoKnown = {};

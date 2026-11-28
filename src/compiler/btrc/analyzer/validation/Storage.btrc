@@ -666,16 +666,9 @@ class StorageValidator {
 		return TypeShape.withOuterPointer(TypeShape.withoutOuterArray(canonical));
 	}
 
-	/* The type a parameter name is bound to inside its body.  A @gpu body
-	 * addresses a parameter spelled with an array declarator as its whole
-	 * buffer, so that binding keeps the declarator; `return xs;` from an
-	 * array-returning kernel then names the buffer, not a decayed pointer.
-	 * Every other parameter, including an array reached only through an
-	 * alias, binds as the value its C ABI receives. */
-	public Node? parameterBindingType(Node? typeExpr) {
-		if (self.state.gpuCallable && typeExpr != null && typeExpr.isArray) { return typeExpr; }
-		return self.arrayParameterValueType(typeExpr);
-	}
+	/* The type a parameter name is bound to inside its body: the value its
+	 * C ABI receives, an array declarator included. */
+	public Node? parameterBindingType(Node? typeExpr) { return self.arrayParameterValueType(typeExpr); }
 
 	public Node? arrayTargetMember(Node? expression, Map<string, Node> vars) {
 		if (expression == null || expression.kind != NK_FIELD_ACCESS_EXPR || expression.optional || expression.obj == null) {
@@ -790,9 +783,6 @@ class StorageValidator {
 		if (resolvedType == null || !resolvedType.isArray || initializer == null || initializer.kind == NK_BRACE_INITIALIZER || initializer.kind == NK_LIST_LITERAL) {
 			return inferredType;
 		}
-		if (self.types.gpuArrayResultCall(initializer, vars)) {
-			return resolvedType;
-		}
 		return TypeShape.withOuterPointer(TypeShape.withoutOuterArray(resolvedType));
 	}
 
@@ -800,7 +790,7 @@ class StorageValidator {
 		Node? resolvedType = self.types.resolveAliases(inferredType);
 		if (expression == null || resolvedType == null) { return false; }
 		if ((resolvedType.base == "Array" || resolvedType.base == "Vector") && resolvedType.genericArgs().length > 0) {
-			return self.types.gpuOutputCollectionType(resolvedType);
+			return self.heapCollectionHasCapacity(resolvedType);
 		}
 		if (!resolvedType.isArray) { return false; }
 		if (expression.kind == NK_FIELD_ACCESS_EXPR) {
@@ -831,54 +821,22 @@ class StorageValidator {
 		return !self.pointerBackedArrayTarget(target, resolvedType, vars);
 	}
 
-	public bool gpuOutputCollectionTarget(Node? expression, Node? inferredType, Map<string, Node> vars) {
-		if (!self.types.gpuOutputCollectionType(inferredType) || expression == null) {
+	/* Whether a heap collection exposes the canonical data/length buffer view. */
+	public bool heapCollectionHasCapacity(Node? typeExpr) {
+		Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, self.state.analyzed.typedefTable);
+		if (canonical == null || (canonical.base != "Array" && canonical.base != "Vector") || canonical.genericArgs().length != 1 || !self.state.analyzed.isGenericClass(canonical.base)) {
 			return false;
 		}
-		if (expression.kind == NK_IDENTIFIER) { return true; }
-		if (expression.kind != NK_FIELD_ACCESS_EXPR || expression.obj == null) {
+		Node? data = SemanticTypeSystem.genericMember(self.state.analyzed, canonical.base, "data");
+		Node? length = SemanticTypeSystem.genericMember(self.state.analyzed, canonical.base, "len");
+		if (data == null || length == null || data.kind != NK_FIELD_DECL || length.kind != NK_FIELD_DECL || data.access == "class" || length.access == "class") {
 			return false;
 		}
-		Node? member = self.arrayTargetMember(expression, vars);
-		if (member != null && member.kind == NK_PROPERTY_DECL && member.access != "class" && member.hasGetter) {
-			return true;
-		}
-		Node? receiverType = self.types.inferType(expression.obj, vars);
-		receiverType = self.types.resolveAliases(receiverType);
-		return receiverType != null && self.types.managedOwnershipType(receiverType) && member != null && member.kind == NK_FIELD_DECL && member.access != "class";
-	}
-
-	public Node? gpuBufferElementType(Node? typeExpr) {
-		Node? canonical = self.types.resolveAliases(typeExpr);
-		if (canonical == null) { return null; }
-		if ((canonical.base == "Array" || canonical.base == "Vector") && canonical.genericArgs().length == 1) {
-			return self.types.resolveAliases(canonical.genericArgs().get(0));
-		}
-		if (canonical.isArray) {
-			return self.types.resolveAliases(self.types.arrayElementType(canonical));
-		}
-		return null;
-	}
-
-	public bool gpuBufferElementsExact(Node? expectedType, Node? actualType) {
-		Node? expected = self.gpuBufferElementType(expectedType);
-		Node? actual = self.gpuBufferElementType(actualType);
-		return expected != null && actual != null && TypeIdentity.shapeKey(expected) == TypeIdentity.shapeKey(actual);
-	}
-
-	public bool gpuInputHasCompatibleStorage(Node? expression, Node? expectedType, Node? actualType, Map<string, Node> vars) {
-		Node? actual = self.types.resolveAliases(actualType);
-		Node? element = self.gpuBufferElementType(actual);
-		return actual != null && element != null && !actual.isVolatile && !element.isVolatile && self.arrayTargetHasCapacity(expression, actual, vars) && self.gpuBufferElementsExact(expectedType, actual);
-	}
-
-	public bool gpuOutputElementCompatible(Node? targetType, Node? sourceType) {
-		Node? target = self.types.resolveAliases(targetType);
-		Node? targetElement = self.gpuBufferElementType(target);
-		if (target == null || targetElement == null || target.isConst || target.isVolatile || targetElement.isConst || targetElement.isVolatile) {
-			return false;
-		}
-		return self.gpuBufferElementsExact(target, sourceType);
+		Map<string, Node> substitutions = SemanticTypeSystem.genericTypeMap(self.state.analyzed, canonical);
+		Node dataType = SemanticTypeSystem.resolveGenericType(data.type, substitutions, self.state.analyzed);
+		Node lengthType = SemanticTypeSystem.resolveGenericType(length.type, substitutions, self.state.analyzed);
+		Node expectedData = TypeShape.withOuterPointer(canonical.genericArgs().get(0));
+		return TypeIdentity.shapeKey(dataType) == TypeIdentity.shapeKey(expectedData) && lengthType.base == "int" && lengthType.pointerDepth == 0 && !lengthType.isArray;
 	}
 
 	public void validateThreadVariableOwner(Node declaration, Node? typeExpr, bool isGlobal) {
@@ -972,7 +930,7 @@ class StorageValidator {
 			if (declaration.type.isArray && declaration.type.arraySize == null && declaration.initializer == null && !declaration.type.isExtern) {
 				TypeValidator.fail(subject + " requires an array bound or initializer", declaration);
 			}
-			if (declaration.type.isArray && declaration.type.arraySize != null && declaration.initializer != null && !self.types.gpuArrayResultCall(declaration.initializer, vars)) {
+			if (declaration.type.isArray && declaration.type.arraySize != null && declaration.initializer != null) {
 				Map<string, bool> unrestricted = {};
 				SemanticIntegerConstant bound = self.constants.integerConstant(declaration.type.arraySize, false, "", unrestricted);
 				if (!bound.valid) {
@@ -1566,12 +1524,6 @@ class StorageValidator {
 			TypeValidator.fail("Struct '" + flexibleStruct + "' with a flexible array member cannot be assigned or copied", expression);
 		}
 		self.rejectNonescapingRichEnumStore(expression, canonicalStorageTarget, vars);
-		bool gpuArrayOutput = expression.op == "=" && self.types.gpuArrayResultCall(expression.valueNode, vars);
-		bool gpuCollectionOutput = gpuArrayOutput && self.gpuOutputCollectionTarget(expression.target, storageTarget, vars);
-		bool gpuTargetHasCapacity = gpuArrayOutput && self.arrayTargetHasCapacity(expression.target, storageTarget, vars) && (!self.types.gpuOutputCollectionType(storageTarget) || gpuCollectionOutput);
-		if (gpuArrayOutput && !gpuTargetHasCapacity) {
-			TypeValidator.fail("Array-returning @gpu assignment target has no provable " + "writable capacity", expression.target);
-		}
 		Node? target = storageTarget;
 		target = self.assignmentTargetValueType(expression.target, target, vars);
 		Node? source = self.types.inferType(expression.valueNode,  vars);
@@ -1601,17 +1553,17 @@ class StorageValidator {
 			self.validateReferenceQualifiers(qualifiedTarget, expression.valueNode, "Assignment", vars);
 			/* A value of the wrong type is reported as such before any
 			 * representation or ownership rule for the stored value. */
-			if (target != null && source != null && !gpuTargetHasCapacity && !genericNull && !self.types.contextualAggregateInitializer(expression.valueNode) && !self.types.assignmentCompatible(target, source)) {
+			if (target != null && source != null && !genericNull && !self.types.contextualAggregateInitializer(expression.valueNode) && !self.types.assignmentCompatible(target, source)) {
 				TypeValidator.fail("Cannot assign '" + self.types.formatType(source) + "' to '" + self.types.formatType(target) + "'" + TypeValidator.commaTupleHint(expression.valueNode, target) + self.types.functionObjectPointerHint(target, source), expression);
 			}
-			if (!gpuTargetHasCapacity && !genericNull) {
+			if (!genericNull) {
 				self.types.validateTypedInitializer(target, expression.valueNode, "Assignment", vars, expression);
 				self.validateCharArrayElements(target, expression.valueNode, vars);
 			}
 		}
-		self.validatePropertyMutation(expression.target, expression.op != "=", gpuTargetHasCapacity, vars, expression);
+		self.validatePropertyMutation(expression.target, expression.op != "=", false, vars, expression);
 		self.validateIndexedMutation(expression.target, expression.op != "=", vars, expression);
-		self.validateMutableTarget(target, expression, gpuTargetHasCapacity);
+		self.validateMutableTarget(target, expression, false);
 		self.validateTargetReceiverMutability(expression.target, vars, expression);
 		if (target == null || source == null) { return; }
 		if (expression.op == "=") {
@@ -1621,10 +1573,7 @@ class StorageValidator {
 			if (resolvedTarget != null && resolvedTarget.base == "Thread" && !copiedThread) {
 				TypeValidator.fail("Thread owner variables are single-assignment; declare a " + "new owner for a fresh Thread result", expression);
 			}
-			if (gpuTargetHasCapacity && !self.gpuOutputElementCompatible(storageTarget, source)) {
-				TypeValidator.fail("Array-returning @gpu output element type is not compatible " + "with the target storage", expression);
-			}
-			if (!gpuTargetHasCapacity && !genericNull && !self.types.contextualAggregateInitializer(expression.valueNode) && !self.types.assignmentCompatible(target, source)) {
+			if (!genericNull && !self.types.contextualAggregateInitializer(expression.valueNode) && !self.types.assignmentCompatible(target, source)) {
 				TypeValidator.fail("Cannot assign '" + self.types.formatType(source) + "' to '" + self.types.formatType(target) + "'" + TypeValidator.commaTupleHint(expression.valueNode, target) + self.types.functionObjectPointerHint(target, source), expression);
 			}
 			return;

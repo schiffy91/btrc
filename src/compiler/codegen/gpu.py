@@ -136,6 +136,8 @@ class GpuManifest:
     limits: tuple[tuple[str, int], ...]
     targets: tuple[GpuTargetSpec, ...]
     platform_backends: tuple[GpuPlatformBackendSpec, ...]
+    signed_wrapping_ops: tuple[str, ...]
+    signed_wrapping: tuple[tuple[str, str], ...]
     features: tuple[tuple[str, int], ...]
     scalars: tuple[GpuScalarSpec, ...]
     value_types: tuple[GpuValueTypeSpec, ...]
@@ -155,6 +157,7 @@ class GpuManifest:
             "limits",
             "targets",
             "platform_backends",
+            "signed_wrapping",
             "features",
             "scalars",
             "value_types",
@@ -180,7 +183,9 @@ class GpuManifest:
     _SCALAR_ORDER = ("bool", "u8", "i32", "u32", "i64", "u64", "f32", "f16", "bf16")
     _STAGES = frozenset({"compute", "vertex", "pixel"})
     _SHAPES = frozenset({"", "elements", "pixels", "groups"})
-    _RESOURCE_KINDS = frozenset({"buffer", "texture", "storage", "sampled", "sampler", "shared"})
+    _RESOURCE_KINDS = frozenset(
+        {"buffer", "texture", "storage", "sampled", "sampler", "shared"}
+    )
     _ACCESSES = frozenset({"read", "write", "readwrite"})
     _ARGUMENTS = frozenset({"", "element", "texel", "format", "element_length"})
     _FUNCTION_OPS = frozenset({"builtin", "barrier", "discard"})
@@ -189,7 +194,9 @@ class GpuManifest:
     _MEMBER_PLACEHOLDERS = frozenset({"T", "C"})
     _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
     _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-    _SIGNATURE = re.compile(r"(?P<returns>[A-Za-z_][A-Za-z0-9_]*)\((?P<params>[^()]*)\)\Z")
+    _SIGNATURE = re.compile(
+        r"(?P<returns>[A-Za-z_][A-Za-z0-9_]*)\((?P<params>[^()]*)\)\Z"
+    )
     _STEP = re.compile(r"[a-z_]+ = [a-z_]+( [a-z_0-9]+)+\Z")
     _BACKENDS = ("wgsl", "msl", "spirv", "ptx")
     # The order an entry's payloads are embedded in (section 4.2).
@@ -201,66 +208,122 @@ class GpuManifest:
         try:
             data = path.read_bytes()
             if b"\x00" in data or b"\r" in data:
-                raise GpuManifestError(f"GPU manifest must be NUL-free UTF-8 with LF endings: {path}")
+                raise GpuManifestError(
+                    f"GPU manifest must be NUL-free UTF-8 with LF endings: {path}"
+                )
             document = tomllib.loads(data.decode("utf-8"))
         except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
-            raise GpuManifestError(f"cannot read GPU manifest {path}: {error}") from error
+            raise GpuManifestError(
+                f"cannot read GPU manifest {path}: {error}"
+            ) from error
         cls._FIELDS.require_keys(document, cls._ROOT_KEYS, "GPU manifest")
-        if document["schema_version"] != 1 or type(document["schema_version"]) is not int:
-            raise GpuManifestError(f"unsupported GPU manifest schema version: {document['schema_version']!r}")
+        if (
+            document["schema_version"] != 1
+            or type(document["schema_version"]) is not int
+        ):
+            raise GpuManifestError(
+                f"unsupported GPU manifest schema version: {document['schema_version']!r}"
+            )
         limits_table = cls._FIELDS.table(document, "limits", "GPU manifest")
         cls._FIELDS.require_keys(limits_table, frozenset(cls._LIMIT_KEYS), "limits")
-        limits = tuple((key, cls._positive(limits_table, key, "limits")) for key in cls._LIMIT_KEYS)
+        limits = tuple(
+            (key, cls._positive(limits_table, key, "limits")) for key in cls._LIMIT_KEYS
+        )
 
-        targets = tuple(cls._target(value, index) for index, value in enumerate(cls._rows(document, "targets")))
+        targets = tuple(
+            cls._target(value, index)
+            for index, value in enumerate(cls._rows(document, "targets"))
+        )
         if tuple(target.name for target in targets) != cls._TARGET_ORDER:
-            raise GpuManifestError("targets must be listed in payload order: " + ", ".join(cls._TARGET_ORDER))
+            raise GpuManifestError(
+                "targets must be listed in payload order: "
+                + ", ".join(cls._TARGET_ORDER)
+            )
         platform_backends = tuple(
             cls._platform_backend(value, index, targets)
             for index, value in enumerate(cls._rows(document, "platform_backends"))
         )
         if tuple(row.platform for row in platform_backends) != cls._PLATFORMS:
-            raise GpuManifestError("platform_backends must list exactly: " + ", ".join(cls._PLATFORMS))
-        features = tuple(cls._feature(value, index) for index, value in enumerate(cls._rows(document, "features")))
+            raise GpuManifestError(
+                "platform_backends must list exactly: " + ", ".join(cls._PLATFORMS)
+            )
+        wrapping = cls._FIELDS.table(document, "signed_wrapping", "GPU manifest")
+        cls._FIELDS.require_keys(
+            wrapping, frozenset({"ops", *cls._BACKENDS}), "signed_wrapping"
+        )
+        signed_wrapping_ops = cls._strings(wrapping, "ops", "signed_wrapping")
+        signed_wrapping = tuple(
+            (
+                backend,
+                cls._choice(
+                    wrapping,
+                    backend,
+                    "signed_wrapping",
+                    frozenset({"native", "unsigned"}),
+                ),
+            )
+            for backend in cls._BACKENDS
+        )
+        features = tuple(
+            cls._feature(value, index)
+            for index, value in enumerate(cls._rows(document, "features"))
+        )
         if tuple(bit for _, bit in features) != tuple(range(len(features))):
             raise GpuManifestError("features must be listed in bit order from 0")
         cls._unique(tuple(name for name, _ in features), "feature")
         feature_bits = dict(features)
 
         scalars = tuple(
-            cls._scalar(value, index, feature_bits) for index, value in enumerate(cls._rows(document, "scalars"))
+            cls._scalar(value, index, feature_bits)
+            for index, value in enumerate(cls._rows(document, "scalars"))
         )
         if tuple(scalar.ir for scalar in scalars) != cls._SCALAR_ORDER:
-            raise GpuManifestError("scalars must be listed in IRGpuScalar order: " + ", ".join(cls._SCALAR_ORDER))
+            raise GpuManifestError(
+                "scalars must be listed in IRGpuScalar order: "
+                + ", ".join(cls._SCALAR_ORDER)
+            )
         scalar_names = tuple(name for scalar in scalars for name in scalar.names)
         cls._unique(scalar_names, "scalar")
 
         value_types = tuple(
-            cls._value_type(value, index, scalars) for index, value in enumerate(cls._rows(document, "value_types"))
+            cls._value_type(value, index, scalars)
+            for index, value in enumerate(cls._rows(document, "value_types"))
         )
         value_names = scalar_names + tuple(value.name for value in value_types)
         known = frozenset(value_names) | frozenset({"void"})
 
         context_types = tuple(
-            cls._context(value, index, known) for index, value in enumerate(cls._rows(document, "context_types"))
+            cls._context(value, index, known)
+            for index, value in enumerate(cls._rows(document, "context_types"))
         )
         resource_types = tuple(
-            cls._resource(value, index, known) for index, value in enumerate(cls._rows(document, "resource_types"))
+            cls._resource(value, index, known)
+            for index, value in enumerate(cls._rows(document, "resource_types"))
         )
         call_types = tuple(
-            cls._call_type(value, index) for index, value in enumerate(cls._rows(document, "call_types"))
+            cls._call_type(value, index)
+            for index, value in enumerate(cls._rows(document, "call_types"))
         )
         typed_calls_table = cls._FIELDS.table(document, "typed_calls", "GPU manifest")
         typed_call_keys = ("render_pipeline", "erased_buffer", "erased_buffer_handle")
-        cls._FIELDS.require_keys(typed_calls_table, frozenset(typed_call_keys), "typed_calls")
-        typed_calls = tuple((key, cls._identifier(typed_calls_table, key, "typed_calls")) for key in typed_call_keys)
-        formats = tuple(
-            cls._format(value, index, scalars) for index, value in enumerate(cls._rows(document, "formats"))
+        cls._FIELDS.require_keys(
+            typed_calls_table, frozenset(typed_call_keys), "typed_calls"
         )
-        if tuple(sorted(spec.value for spec in formats)) != tuple(spec.value for spec in formats):
+        typed_calls = tuple(
+            (key, cls._identifier(typed_calls_table, key, "typed_calls"))
+            for key in typed_call_keys
+        )
+        formats = tuple(
+            cls._format(value, index, scalars)
+            for index, value in enumerate(cls._rows(document, "formats"))
+        )
+        if tuple(sorted(spec.value for spec in formats)) != tuple(
+            spec.value for spec in formats
+        ):
             raise GpuManifestError("formats must be listed in BtrcGpuFormat order")
         functions = tuple(
-            cls._function(value, index, known) for index, value in enumerate(cls._rows(document, "functions"))
+            cls._function(value, index, known)
+            for index, value in enumerate(cls._rows(document, "functions"))
         )
         cls._unique(
             value_names
@@ -273,7 +336,9 @@ class GpuManifest:
         cls._unique(tuple(spec.name for spec in functions), "function")
 
         bfloat = cls._FIELDS.table(document, "bfloat16", "GPU manifest")
-        cls._FIELDS.require_keys(bfloat, frozenset({"to_float", "from_float"}), "bfloat16")
+        cls._FIELDS.require_keys(
+            bfloat, frozenset({"to_float", "from_float"}), "bfloat16"
+        )
         reserved = cls._FIELDS.table(document, "reserved", "GPU manifest")
         cls._FIELDS.require_keys(reserved, frozenset({"words"}), "reserved")
         words = cls._strings(reserved, "words", "reserved")
@@ -285,6 +350,8 @@ class GpuManifest:
             limits=limits,
             targets=targets,
             platform_backends=platform_backends,
+            signed_wrapping_ops=signed_wrapping_ops,
+            signed_wrapping=signed_wrapping,
             features=features,
             scalars=scalars,
             value_types=value_types,
@@ -296,7 +363,9 @@ class GpuManifest:
             functions=functions,
             bfloat16_to_float=cls._steps(bfloat, "to_float"),
             bfloat16_from_float=cls._steps(bfloat, "from_float"),
-            reserved_words=cls._reserved(words, scalars, value_types, formats, functions),
+            reserved_words=cls._reserved(
+                words, scalars, value_types, formats, functions
+            ),
         )
 
     @classmethod
@@ -318,20 +387,28 @@ class GpuManifest:
         spellings.extend(spec.wgsl for spec in formats)
         for function in functions:
             spellings.extend(text for _, text in function.wgsl + function.msl)
-        derived = {word for spelling in spellings for word in cls._WORD.findall(spelling)}
+        derived = {
+            word for spelling in spellings for word in cls._WORD.findall(spelling)
+        }
         return tuple(sorted(set(words) | derived))
 
     @classmethod
     def _rows(cls, document: dict[str, Any], key: str) -> list[dict[str, Any]]:
         rows = document.get(key)
-        if not isinstance(rows, list) or not rows or not all(isinstance(row, dict) for row in rows):
+        if (
+            not isinstance(rows, list)
+            or not rows
+            or not all(isinstance(row, dict) for row in rows)
+        ):
             raise GpuManifestError(f"{key} must be a non-empty array of tables")
         return rows
 
     @classmethod
     def _target(cls, value: dict[str, Any], index: int) -> GpuTargetSpec:
         context = f"targets[{index}]"
-        cls._FIELDS.require_keys(value, frozenset({"name", "format", "backend", "backend_value"}), context)
+        cls._FIELDS.require_keys(
+            value, frozenset({"name", "format", "backend", "backend_value"}), context
+        )
         return GpuTargetSpec(
             cls._identifier(value, "name", context),
             cls._positive(value, "format", context),
@@ -344,11 +421,15 @@ class GpuManifest:
         cls, value: dict[str, Any], index: int, targets: tuple[GpuTargetSpec, ...]
     ) -> GpuPlatformBackendSpec:
         context = f"platform_backends[{index}]"
-        cls._FIELDS.require_keys(value, frozenset({"platform", "backend", "runtime_targets"}), context)
+        cls._FIELDS.require_keys(
+            value, frozenset({"platform", "backend", "runtime_targets"}), context
+        )
         backend = cls._identifier(value, "backend", context)
         target = next((spec.name for spec in targets if spec.backend == backend), None)
         if target is None:
-            raise GpuManifestError(f"{context}.backend names no target's backend: {backend}")
+            raise GpuManifestError(
+                f"{context}.backend names no target's backend: {backend}"
+            )
         runtime_targets = cls._strings(value, "runtime_targets", context)
         names = tuple(spec.name for spec in targets)
         if any(name not in names or name == target for name in runtime_targets):
@@ -364,10 +445,14 @@ class GpuManifest:
     def _feature(cls, value: dict[str, Any], index: int) -> tuple[str, int]:
         context = f"features[{index}]"
         cls._FIELDS.require_keys(value, frozenset({"name", "bit"}), context)
-        return cls._identifier(value, "name", context), cls._FIELDS.integer(value, "bit", context)
+        return cls._identifier(value, "name", context), cls._FIELDS.integer(
+            value, "bit", context
+        )
 
     @classmethod
-    def _scalar(cls, value: dict[str, Any], index: int, feature_bits: dict[str, int]) -> GpuScalarSpec:
+    def _scalar(
+        cls, value: dict[str, Any], index: int, feature_bits: dict[str, int]
+    ) -> GpuScalarSpec:
         context = f"scalars[{index}]"
         keys = frozenset(
             {
@@ -395,7 +480,9 @@ class GpuManifest:
             size=cls._positive(value, "size", context),
             align=cls._positive(value, "align", context),
             features=cls._feature_mask(value, "features", context, feature_bits),
-            storage_features=cls._feature_mask(value, "storage_features", context, feature_bits),
+            storage_features=cls._feature_mask(
+                value, "storage_features", context, feature_bits
+            ),
             wgsl=cls._FIELDS.string(value, "wgsl", context),
             msl=cls._nonempty(value, "msl", context),
             spirv=cls._nonempty(value, "spirv", context),
@@ -403,9 +490,13 @@ class GpuManifest:
         )
 
     @classmethod
-    def _value_type(cls, value: dict[str, Any], index: int, scalars: tuple[GpuScalarSpec, ...]) -> GpuValueTypeSpec:
+    def _value_type(
+        cls, value: dict[str, Any], index: int, scalars: tuple[GpuScalarSpec, ...]
+    ) -> GpuValueTypeSpec:
         context = f"value_types[{index}]"
-        keys = frozenset({"name", "c", "scalar", "rows", "columns", "size", "align", "wgsl", "msl"})
+        keys = frozenset(
+            {"name", "c", "scalar", "rows", "columns", "size", "align", "wgsl", "msl"}
+        )
         cls._FIELDS.require_keys(value, keys, context)
         scalar = cls._identifier(value, "scalar", context)
         component = next((spec for spec in scalars if spec.ir == scalar), None)
@@ -414,7 +505,9 @@ class GpuManifest:
         rows = cls._FIELDS.integer(value, "rows", context)
         columns = cls._FIELDS.integer(value, "columns", context)
         if rows not in (2, 3, 4) or columns not in (0, rows):
-            raise GpuManifestError(f"{context} must be a vector of 2 to 4 rows or a square matrix")
+            raise GpuManifestError(
+                f"{context} must be a vector of 2 to 4 rows or a square matrix"
+            )
         # The C11 layout of the definitions in btrc_rt.h: a vector is aligned
         # to its size and a three-component vector occupies four components.
         padded = 4 if rows == 3 else rows
@@ -431,11 +524,15 @@ class GpuManifest:
             msl=cls._nonempty(value, "msl", context),
         )
         if spec.size != size or spec.align != padded * component.size:
-            raise GpuManifestError(f"{context}: size and align must be those of the C definition ({size})")
+            raise GpuManifestError(
+                f"{context}: size and align must be those of the C definition ({size})"
+            )
         return spec
 
     @classmethod
-    def _context(cls, value: dict[str, Any], index: int, known: frozenset[str]) -> GpuContextSpec:
+    def _context(
+        cls, value: dict[str, Any], index: int, known: frozenset[str]
+    ) -> GpuContextSpec:
         context = f"context_types[{index}]"
         cls._FIELDS.require_keys(
             value,
@@ -448,7 +545,9 @@ class GpuManifest:
             or len(workgroup) not in (0, 3)
             or not all(type(extent) is int and extent > 0 for extent in workgroup)
         ):
-            raise GpuManifestError(f"{context}.workgroup must be empty or three positive integers")
+            raise GpuManifestError(
+                f"{context}.workgroup must be empty or three positive integers"
+            )
         return GpuContextSpec(
             name=cls._identifier(value, "name", context),
             stage=cls._choice(value, "stage", context, cls._STAGES),
@@ -458,7 +557,9 @@ class GpuManifest:
         )
 
     @classmethod
-    def _resource(cls, value: dict[str, Any], index: int, known: frozenset[str]) -> GpuResourceSpec:
+    def _resource(
+        cls, value: dict[str, Any], index: int, known: frozenset[str]
+    ) -> GpuResourceSpec:
         context = f"resource_types[{index}]"
         keys = frozenset(
             {
@@ -477,7 +578,9 @@ class GpuManifest:
         )
         cls._FIELDS.require_keys(value, keys, context)
         raw_methods = value["methods"]
-        if not isinstance(raw_methods, list) or not all(isinstance(method, dict) for method in raw_methods):
+        if not isinstance(raw_methods, list) or not all(
+            isinstance(method, dict) for method in raw_methods
+        ):
             raise GpuManifestError(f"{context}.methods must be an array of tables")
         member_types = known | cls._MEMBER_PLACEHOLDERS | {"Sampler"}
         methods = []
@@ -492,7 +595,9 @@ class GpuManifest:
             returns = cls._nonempty(method, "returns", method_context)
             for type_name in (*params, returns):
                 if type_name not in member_types:
-                    raise GpuManifestError(f"{method_context} names an unknown type: {type_name}")
+                    raise GpuManifestError(
+                        f"{method_context} names an unknown type: {type_name}"
+                    )
             methods.append(
                 GpuMethodSpec(
                     cls._identifier(method, "name", method_context),
@@ -504,7 +609,9 @@ class GpuManifest:
         slots = cls._FIELDS.integer(value, "slots", context)
         dimension = cls._FIELDS.integer(value, "dimension", context)
         if slots not in (0, 1, 2) or dimension not in (0, 1, 2, 3):
-            raise GpuManifestError(f"{context}: slots must be 0 to 2 and dimension 0 to 3")
+            raise GpuManifestError(
+                f"{context}: slots must be 0 to 2 and dimension 0 to 3"
+            )
         stages = cls._stages(value, context)
         if not stages:
             raise GpuManifestError(f"{context}.stages must not be empty")
@@ -533,7 +640,9 @@ class GpuManifest:
         )
 
     @classmethod
-    def _format(cls, value: dict[str, Any], index: int, scalars: tuple[GpuScalarSpec, ...]) -> GpuFormatSpec:
+    def _format(
+        cls, value: dict[str, Any], index: int, scalars: tuple[GpuScalarSpec, ...]
+    ) -> GpuFormatSpec:
         context = f"formats[{index}]"
         cls._FIELDS.require_keys(
             value,
@@ -551,7 +660,9 @@ class GpuManifest:
         )
 
     @classmethod
-    def _function(cls, value: dict[str, Any], index: int, known: frozenset[str]) -> GpuFunctionSpec:
+    def _function(
+        cls, value: dict[str, Any], index: int, known: frozenset[str]
+    ) -> GpuFunctionSpec:
         context = f"functions[{index}]"
         keys = frozenset({"name", "signatures", "stage", "op", *cls._BACKENDS})
         cls._FIELDS.require_keys(value, keys, context)
@@ -560,13 +671,21 @@ class GpuManifest:
             match = cls._SIGNATURE.fullmatch(text)
             if match is None:
                 raise GpuManifestError(f"{context}: malformed signature {text!r}")
-            params = tuple(part.strip() for part in match.group("params").split(",") if part.strip())
+            params = tuple(
+                part.strip()
+                for part in match.group("params").split(",")
+                if part.strip()
+            )
             for type_name in (match.group("returns"), *params):
                 if type_name not in known and type_name not in cls._TYPE_CLASSES:
-                    raise GpuManifestError(f"{context}: signature {text!r} names an unknown type {type_name}")
+                    raise GpuManifestError(
+                        f"{context}: signature {text!r} names an unknown type {type_name}"
+                    )
             returns = match.group("returns")
             if returns in cls._TYPE_CLASSES and returns not in params:
-                raise GpuManifestError(f"{context}: signature {text!r} returns a class no parameter binds")
+                raise GpuManifestError(
+                    f"{context}: signature {text!r} returns a class no parameter binds"
+                )
             signatures.append(GpuSignatureSpec(returns, params))
         if not signatures:
             raise GpuManifestError(f"{context}.signatures must not be empty")
@@ -575,43 +694,66 @@ class GpuManifest:
             signatures=tuple(signatures),
             stage=cls._choice(value, "stage", context, cls._STAGES | {""}),
             op=cls._choice(value, "op", context, cls._FUNCTION_OPS),
-            **{backend: cls._spelling(value, backend, context) for backend in cls._BACKENDS},
+            **{
+                backend: cls._spelling(value, backend, context)
+                for backend in cls._BACKENDS
+            },
         )
 
     @classmethod
-    def _spelling(cls, table: dict[str, Any], key: str, context: str) -> tuple[tuple[str, str], ...]:
+    def _spelling(
+        cls, table: dict[str, Any], key: str, context: str
+    ) -> tuple[tuple[str, str], ...]:
         value = table[key]
         if isinstance(value, str):
             return (("default", value),)
         if not isinstance(value, dict) or "default" not in value:
-            raise GpuManifestError(f"{context}.{key} must be a string or a table with a default")
+            raise GpuManifestError(
+                f"{context}.{key} must be a string or a table with a default"
+            )
         pairs = []
         for operand_class, text in value.items():
             if operand_class not in cls._OPERAND_CLASSES or not isinstance(text, str):
-                raise GpuManifestError(f"{context}.{key}.{operand_class} is not an operand class spelling")
+                raise GpuManifestError(
+                    f"{context}.{key}.{operand_class} is not an operand class spelling"
+                )
             pairs.append((operand_class, text))
         return tuple(sorted(pairs, key=lambda pair: (pair[0] != "default", pair[0])))
 
     @classmethod
-    def _members(cls, table: dict[str, Any], context: str, known: frozenset[str]) -> tuple[tuple[str, str], ...]:
+    def _members(
+        cls, table: dict[str, Any], context: str, known: frozenset[str]
+    ) -> tuple[tuple[str, str], ...]:
         raw = table["members"]
-        if not isinstance(raw, list) or not all(isinstance(member, dict) for member in raw):
+        if not isinstance(raw, list) or not all(
+            isinstance(member, dict) for member in raw
+        ):
             raise GpuManifestError(f"{context}.members must be an array of tables")
         members = []
         for number, member in enumerate(raw):
             member_context = f"{context}.members[{number}]"
-            cls._FIELDS.require_keys(member, frozenset({"name", "type"}), member_context)
+            cls._FIELDS.require_keys(
+                member, frozenset({"name", "type"}), member_context
+            )
             type_name = cls._nonempty(member, "type", member_context)
             if type_name not in known:
-                raise GpuManifestError(f"{member_context} names an unknown type: {type_name}")
+                raise GpuManifestError(
+                    f"{member_context} names an unknown type: {type_name}"
+                )
             members.append((cls._identifier(member, "name", member_context), type_name))
         return tuple(members)
 
     @classmethod
     def _steps(cls, table: dict[str, Any], key: str) -> tuple[str, ...]:
         steps = cls._strings(table, key, "bfloat16")
-        if not steps or not all(cls._STEP.fullmatch(step) for step in steps) or not steps[-1].startswith("result = "):
-            raise GpuManifestError(f"bfloat16.{key} must be 'name = operation operands' steps ending in result")
+        if (
+            not steps
+            or not all(cls._STEP.fullmatch(step) for step in steps)
+            or not steps[-1].startswith("result = ")
+        ):
+            raise GpuManifestError(
+                f"bfloat16.{key} must be 'name = operation operands' steps ending in result"
+            )
         return steps
 
     @classmethod
@@ -622,19 +764,27 @@ class GpuManifest:
         return stages
 
     @classmethod
-    def _feature_mask(cls, table: dict[str, Any], key: str, context: str, feature_bits: dict[str, int]) -> int:
+    def _feature_mask(
+        cls, table: dict[str, Any], key: str, context: str, feature_bits: dict[str, int]
+    ) -> int:
         mask = 0
         for name in cls._strings(table, key, context):
             if name not in feature_bits:
-                raise GpuManifestError(f"{context}.{key} names an unknown feature: {name}")
+                raise GpuManifestError(
+                    f"{context}.{key} names an unknown feature: {name}"
+                )
             mask |= 1 << feature_bits[name]
         return mask
 
     @classmethod
     def _strings(cls, table: dict[str, Any], key: str, context: str) -> tuple[str, ...]:
         value = table.get(key)
-        if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
-            raise GpuManifestError(f"{context}.{key} must be an array of non-empty strings")
+        if not isinstance(value, list) or not all(
+            isinstance(item, str) and item for item in value
+        ):
+            raise GpuManifestError(
+                f"{context}.{key} must be an array of non-empty strings"
+            )
         return tuple(value)
 
     @classmethod
@@ -659,10 +809,14 @@ class GpuManifest:
         return value
 
     @classmethod
-    def _choice(cls, table: dict[str, Any], key: str, context: str, choices: frozenset[str]) -> str:
+    def _choice(
+        cls, table: dict[str, Any], key: str, context: str, choices: frozenset[str]
+    ) -> str:
         value = table.get(key)
         if not isinstance(value, str) or value not in choices:
-            raise GpuManifestError(f"{context}.{key} must be one of: {', '.join(sorted(choices))}")
+            raise GpuManifestError(
+                f"{context}.{key} must be one of: {', '.join(sorted(choices))}"
+            )
         return value
 
     @staticmethod
@@ -740,8 +894,12 @@ class GpuCatalogGenerator:
         keyword = "#if"
         for platform, test in self._C_PLATFORM_TESTS:
             lines.append(f"{keyword} {test}")
-            lines.append(f"#define BTRC_GPU_DEFAULT_BACKEND BTRC_GPU_DEFAULT_BACKEND_{platform.upper()}")
-            lines.append(f'#define BTRC_GPU_DEFAULT_BACKEND_NAME "{rows[platform].backend}"')
+            lines.append(
+                f"#define BTRC_GPU_DEFAULT_BACKEND BTRC_GPU_DEFAULT_BACKEND_{platform.upper()}"
+            )
+            lines.append(
+                f'#define BTRC_GPU_DEFAULT_BACKEND_NAME "{rows[platform].backend}"'
+            )
             keyword = "#elif"
         lines.extend(
             [
@@ -883,6 +1041,10 @@ class GpuCatalogGenerator:
             ),
             ")",
             "",
+            f"GPU_SIGNED_WRAPPING_OPS: tuple[str, ...] = {manifest.signed_wrapping_ops!r}",
+            "",
+            f"GPU_SIGNED_WRAPPING: tuple[tuple[str, str], ...] = {manifest.signed_wrapping!r}",
+            "",
             "GPU_SCALAR_ROWS: tuple[GeneratedGpuScalarRow, ...] = (",
         ]
         for scalar in manifest.scalars:
@@ -891,19 +1053,25 @@ class GpuCatalogGenerator:
                 f"{scalar.align}, {scalar.features}, {scalar.storage_features}, {scalar.wgsl!r}, {scalar.msl!r}, "
                 f"{scalar.spirv!r}, {scalar.ptx!r}),"
             )
-        lines.extend([")", "", "GPU_VALUE_TYPE_ROWS: tuple[GeneratedGpuValueTypeRow, ...] = ("])
+        lines.extend(
+            [")", "", "GPU_VALUE_TYPE_ROWS: tuple[GeneratedGpuValueTypeRow, ...] = ("]
+        )
         for value in manifest.value_types:
             lines.append(
                 f"    GeneratedGpuValueTypeRow({value.name!r}, {value.c!r}, {value.scalar!r}, {value.rows}, "
                 f"{value.columns}, {value.size}, {value.align}, {value.wgsl!r}, {value.msl!r}),"
             )
-        lines.extend([")", "", "GPU_CONTEXT_ROWS: tuple[GeneratedGpuContextRow, ...] = ("])
+        lines.extend(
+            [")", "", "GPU_CONTEXT_ROWS: tuple[GeneratedGpuContextRow, ...] = ("]
+        )
         for context in manifest.context_types:
             lines.append(
                 f"    GeneratedGpuContextRow({context.name!r}, {context.stage!r}, {context.shape!r}, "
                 f"{context.workgroup!r}, {context.members!r}),"
             )
-        lines.extend([")", "", "GPU_RESOURCE_ROWS: tuple[GeneratedGpuResourceRow, ...] = ("])
+        lines.extend(
+            [")", "", "GPU_RESOURCE_ROWS: tuple[GeneratedGpuResourceRow, ...] = ("]
+        )
         for resource in manifest.resource_types:
             lines.extend(
                 [
@@ -927,9 +1095,13 @@ class GpuCatalogGenerator:
                     f"{method.stages!r}),"
                 )
             lines.extend(["        ),", "    ),"])
-        lines.extend([")", "", "GPU_CALL_TYPE_ROWS: tuple[GeneratedGpuCallTypeRow, ...] = ("])
+        lines.extend(
+            [")", "", "GPU_CALL_TYPE_ROWS: tuple[GeneratedGpuCallTypeRow, ...] = ("]
+        )
         for call_type in manifest.call_types:
-            lines.append(f"    GeneratedGpuCallTypeRow({call_type.name!r}, {call_type.stage!r}, {call_type.c!r}),")
+            lines.append(
+                f"    GeneratedGpuCallTypeRow({call_type.name!r}, {call_type.stage!r}, {call_type.c!r}),"
+            )
         lines.extend(
             [
                 ")",
@@ -944,7 +1116,9 @@ class GpuCatalogGenerator:
                 f"    GeneratedGpuFormatRow({spec.name!r}, {spec.value}, {spec.sample!r}, {spec.wgsl!r}, "
                 f"{spec.msl!r}, {spec.spirv!r}),"
             )
-        lines.extend([")", "", "GPU_FUNCTION_ROWS: tuple[GeneratedGpuFunctionRow, ...] = ("])
+        lines.extend(
+            [")", "", "GPU_FUNCTION_ROWS: tuple[GeneratedGpuFunctionRow, ...] = ("]
+        )
         for function in manifest.functions:
             lines.extend(
                 [
@@ -954,7 +1128,9 @@ class GpuCatalogGenerator:
                 ]
             )
             for signature in function.signatures:
-                lines.append(f"            GeneratedGpuSignatureRow({signature.returns!r}, {signature.params!r}),")
+                lines.append(
+                    f"            GeneratedGpuSignatureRow({signature.returns!r}, {signature.params!r}),"
+                )
             lines.extend(
                 [
                     "        ),",
@@ -968,9 +1144,15 @@ class GpuCatalogGenerator:
                 ]
             )
         lines.extend([")", ""])
-        GeneratedSourceStyle.append_python_tuple(lines, "GPU_BFLOAT16_TO_FLOAT", manifest.bfloat16_to_float)
-        GeneratedSourceStyle.append_python_tuple(lines, "GPU_BFLOAT16_FROM_FLOAT", manifest.bfloat16_from_float)
-        GeneratedSourceStyle.append_python_tuple(lines, "GPU_RESERVED_WORDS", manifest.reserved_words)
+        GeneratedSourceStyle.append_python_tuple(
+            lines, "GPU_BFLOAT16_TO_FLOAT", manifest.bfloat16_to_float
+        )
+        GeneratedSourceStyle.append_python_tuple(
+            lines, "GPU_BFLOAT16_FROM_FLOAT", manifest.bfloat16_from_float
+        )
+        GeneratedSourceStyle.append_python_tuple(
+            lines, "GPU_RESERVED_WORDS", manifest.reserved_words
+        )
         return "\n".join(lines)
 
     def _render_btrc(self) -> str:
@@ -1135,6 +1317,9 @@ class GpuCatalogGenerator:
                 "    public Vector<string> featureNames;",
                 "    public Vector<GeneratedGpuTargetRow> targets;",
                 "    public Vector<GeneratedGpuPlatformBackendRow> platformBackends;",
+                "    /* The operations of [signed_wrapping], then alternating backend and rule. */",
+                "    public Vector<string> signedWrappingOps;",
+                "    public Vector<string> signedWrapping;",
                 "    public Vector<GeneratedGpuScalarRow> scalars;",
                 "    public Vector<GeneratedGpuValueTypeRow> valueTypes;",
                 "    public Vector<GeneratedGpuContextRow> contextTypes;",
@@ -1166,6 +1351,8 @@ class GpuCatalogGenerator:
                     f"{self._btrc_strings(row.runtime_targets)}));"
                     for row in manifest.platform_backends
                 ),
+                f"        self.signedWrappingOps = {self._btrc_strings(manifest.signed_wrapping_ops)};",
+                f"        self.signedWrapping = {self._btrc_pairs(manifest.signed_wrapping)};",
                 "        self.scalars = [];",
             ]
         )
@@ -1223,7 +1410,9 @@ class GpuCatalogGenerator:
         # One constructor holding every row compiles into a single large C
         # function; the rows are spread across methods, in order, as the
         # runtime catalog's are.
-        blocks = [self._btrc_function_block(function) for function in manifest.functions]
+        blocks = [
+            self._btrc_function_block(function) for function in manifest.functions
+        ]
         methods: list[str] = []
         for start in range(0, len(blocks), self._BTRC_ROWS_PER_METHOD):
             name = f"pushFunctions{start // self._BTRC_ROWS_PER_METHOD}"
@@ -1294,17 +1483,28 @@ class GpuCatalogGenerator:
     @staticmethod
     def _btrc_row_class(name: str, fields: tuple[tuple[str, str], ...]) -> list[str]:
         lines = [f"class {name} {{"]
-        lines.extend(f"    public {field_type} {field_name};" for field_type, field_name in fields)
+        lines.extend(
+            f"    public {field_type} {field_name};"
+            for field_type, field_name in fields
+        )
         lines.append("")
-        parameters = ", ".join(f"{field_type} {field_name}" for field_type, field_name in fields)
+        parameters = ", ".join(
+            f"{field_type} {field_name}" for field_type, field_name in fields
+        )
         lines.append(f"    public {name}({parameters}) {{")
-        lines.extend(f"        self.{field_name} = {field_name};" for _, field_name in fields)
+        lines.extend(
+            f"        self.{field_name} = {field_name};" for _, field_name in fields
+        )
         lines.extend(["    }", "}", ""])
         return lines
 
     @staticmethod
     def _btrc_strings(values: tuple[str, ...]) -> str:
-        return "[" + ", ".join(GeneratedSourceStyle.btrc_string(value) for value in values) + "]"
+        return (
+            "["
+            + ", ".join(GeneratedSourceStyle.btrc_string(value) for value in values)
+            + "]"
+        )
 
     @staticmethod
     def _btrc_ints(values: tuple[int, ...]) -> str:

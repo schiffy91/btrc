@@ -270,7 +270,6 @@ class CEmitter {
 			definedNativeNames.put(declaration.name, true);
 		}
 		for declaration in m.objectiveCClasses { self.emitObjectiveCImplementation(declaration); }
-		self.emitGpuKernels(m);
 
 		/* Function definitions. */
 		i = first;
@@ -343,10 +342,6 @@ class CEmitter {
 				self.emitGlobal(declaration);
 			}
 		}
-		if (exportAllGlobals && m.gpuKernels.length > 0) {
-			self.declarationsOnly = true;
-			self.emitGpuKernels(m);
-		}
 		self.declarationsOnly = false;
 		self.line("#endif");
 		return self.joinLines();
@@ -371,9 +366,6 @@ class CEmitter {
 		}
 		for declaration in m.globalDecls { self.emitGlobal(declaration); }
 		if (m.globalDecls.length > 0) { self.line(""); }
-		self.sharedLinkage = exportKernels;
-		self.emitGpuKernels(m);
-		self.sharedLinkage = false;
 		for fn in m.functions { self.emitFunction(fn); }
 		return self.joinLines();
 	}
@@ -455,39 +447,6 @@ class CEmitter {
 		}
 		self.line("@end");
 		self.line("");
-	}
-
-	private string escapedGpuShader(string source) {
-		string escaped = "";
-		int index = 0;
-		while (index < source.length) {
-			char value = source[index];
-			if (value == '\\') { escaped = escaped + "\\\\"; }
-			else if (value == '"') { escaped = escaped + "\\\""; }
-			else if (value == '\n') { escaped = escaped + "\\n"; }
-			else if (value == '\r') { escaped = escaped + "\\r"; }
-			else if (value == '\t') { escaped = escaped + "\\t"; }
-			else { escaped = escaped + source.substring(index, 1); }
-			index++;
-		}
-		return escaped;
-	}
-
-	private void emitGpuKernels(IRModule module) {
-		int index = 0;
-		while (index < module.gpuKernels.length) {
-			IRGpuKernel kernel = module.gpuKernels.get(index);
-			if (kernel.declaration != null) {
-				for node in AstStructure.preorder(kernel.declaration) {
-					if (node.kind == NK_GOTO_STMT || node.kind == NK_LABEL_STMT) { throw "IR goto and label are not allowed in GPU kernels"; }
-				}
-			}
-			if (self.declarationsOnly) { self.line("extern char* " + kernel.name + "_wgsl;"); }
-			else if (self.sharedLinkage) { self.line("char* " + kernel.name + "_wgsl = \"" + self.escapedGpuShader(kernel.wgslSource) + "\";"); }
-			else { self.line("static char* " + kernel.name + "_wgsl = \"" + self.escapedGpuShader(kernel.wgslSource) + "\";"); }
-			self.line("");
-			index++;
-		}
 	}
 
 	private Vector<string> buildPreprocessorLines(IRModule m) {
@@ -637,7 +596,7 @@ class CEmitter {
 
 	private void emitStruct(IRStructDef s) {
 		if (s.name.isEmpty()) { self.shapeError("an untagged record is legal only as an anonymous member"); }
-		self.validateRecordShape(s.fields, !s.isUnion, s.name.startsWith("__btrc_gpu_") && s.name.endsWith("_uniforms"));
+		self.validateRecordShape(s.fields, !s.isUnion, false);
 		if (s.packAlignment > 0) {
 			self.line("#pragma pack(push, " + Strings.fromInt(s.packAlignment) + ")");
 		}

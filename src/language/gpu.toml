@@ -75,12 +75,12 @@ backend_value = 4
 # the driver front, as src/runtime/core/btrc_gpu_backend_defaults.h.
 [[platform_backends]]
 platform = "macos"
-backend = "wgpu"
+backend = "metal"
 runtime_targets = []
 
 [[platform_backends]]
 platform = "ios"
-backend = "wgpu"
+backend = "metal"
 runtime_targets = []
 
 [[platform_backends]]
@@ -97,6 +97,17 @@ runtime_targets = ["spirv"]
 platform = "android"
 backend = "wgpu"
 runtime_targets = ["spirv"]
+
+# Integer arithmetic wraps (section 2.9). `add`, `sub`, `mul` and `neg` on a
+# signed type are "native" where the backend defines signed overflow as
+# wrapping, and "unsigned" where it is undefined there: the emitter then
+# computes on the unsigned type of the same width and converts back.
+[signed_wrapping]
+ops = ["add", "sub", "mul", "neg"]
+wgsl = "native"
+msl = "unsigned"
+spirv = "native"
+ptx = "native"
 
 # BtrcGpuFeature bits an entry point can require, in bit order.
 [[features]]

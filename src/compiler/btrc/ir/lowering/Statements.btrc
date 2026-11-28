@@ -10,7 +10,6 @@ import ../../analyzer/validation/Types.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
-import ../gpu/Pipeline.btrc;
 import ../Model.btrc;
 import ./Aggregates.btrc;
 import ./CallableFlow.btrc;
@@ -103,14 +102,16 @@ class StatementLowerer {
 	private ManagedLifetimeLowerer managedLifetime;
 	private ManagedTypeLowerer managedTypes;
 	private AggregateValueLowerer aggregateValues;
-	private GpuPipeline gpuPipeline;
+	/* The element count of each local array whose capacity lowering knows,
+	 * which a for-in over it iterates; lexically scoped like the arrays. */
+	private Map<string, IRNode> arrayCapacities = {};
 	private CTypeLowerer cTypes;
 	private ExpressionLowerer expressions;
 	private ConcurrencyLowerer concurrency;
 	private ControlFlowLowerer controlFlow;
 	private Vector<TryJumpFrame> tryJumpStack;
 
-	public StatementLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, ManagedValueSemantics managedValues, CycleSemantics cycles, CallableValueSemantics callableValues, CallableBoundaryPolicy callableBoundaries, CallableValueLowerer callableLowering, LoweringContext context, OwnershipOperandPlanner operandPlanner, OwnershipSemantics ownershipSemantics, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, AggregateValueLowerer aggregateValues, GpuPipeline gpuPipeline, CTypeLowerer cTypes, ExpressionLowerer expressions, ConcurrencyLowerer concurrency, ControlFlowLowerer controlFlow) {
+	public StatementLowerer(Analyzed analyzed, HostedAbiRepository hostedAbi, ManagedValueSemantics managedValues, CycleSemantics cycles, CallableValueSemantics callableValues, CallableBoundaryPolicy callableBoundaries, CallableValueLowerer callableLowering, LoweringContext context, OwnershipOperandPlanner operandPlanner, OwnershipSemantics ownershipSemantics, ManagedLifetimeLowerer managedLifetime, ManagedTypeLowerer managedTypes, AggregateValueLowerer aggregateValues, CTypeLowerer cTypes, ExpressionLowerer expressions, ConcurrencyLowerer concurrency, ControlFlowLowerer controlFlow) {
 		self.analyzed = analyzed;
 		self.hostedAbi = hostedAbi;
 		self.managedValues = managedValues; self.cycles = cycles;
@@ -122,7 +123,6 @@ class StatementLowerer {
 		self.managedLifetime = managedLifetime;
 		self.managedTypes = managedTypes;
 		self.aggregateValues = aggregateValues;
-		self.gpuPipeline = gpuPipeline;
 		self.cTypes = cTypes; self.expressions = expressions;
 		self.concurrency = concurrency;
 		self.controlFlow = controlFlow;
@@ -155,6 +155,18 @@ class StatementLowerer {
 		return self.lowerBlockWithBindings(block, varTypes, declarations, sourceNames, types, owned, callableFlow);
 	}
 
+	/* Each function starts knowing no local array capacity. */
+	public void resetArrayCapacities() { self.arrayCapacities = {}; }
+
+	/* A local array or parameter whose element count lowering cannot know. */
+	public void forgetArrayCapacity(string name) { self.arrayCapacities.remove(name); }
+
+	private Map<string, IRNode> snapshotArrayCapacities() {
+		Map<string, IRNode> snapshot = {};
+		for name in self.arrayCapacities.keys() { snapshot.put(name, self.arrayCapacities.get(name)); }
+		return snapshot;
+	}
+
 	/* Lower a lexical block with synthetic for-in bindings declared after the
      * cleanup marker and managed-scope entry. Managed iterGet results are local
      * +1 owners for one iteration, so ordinary scope/control/return/throw paths
@@ -168,7 +180,7 @@ class StatementLowerer {
 		/* Type bindings are lexical just like C declarations.  Nested blocks,
          * loop initializers, and shadowing must not mutate the caller's view. */
 		Map<string, Node> scopedVarTypes = TypeValidator.cloneTypes(varTypes);
-		GpuHostSnapshot gpuHostSnapshot = self.gpuPipeline.snapshotHostCapacities();
+		Map<string, IRNode> enclosingCapacities = self.snapshotArrayCapacities();
 		CallableFlowSnapshot enclosingCallables = callableFlow.beginScope();
 		Vector<string> borrowedBindings = self.context.snapshotBorrowedBindings();
 		Vector<string> sourceBindings = self.context.snapshotSourceBindings();
@@ -248,7 +260,7 @@ class StatementLowerer {
 		callableFlow.finishScope(enclosingCallables);
 		self.context.restoreBorrowedBindings(borrowedBindings);
 		self.context.restoreSourceBindings(sourceBindings);
-		self.gpuPipeline.restoreHostCapacities(gpuHostSnapshot);
+		self.arrayCapacities = enclosingCapacities;
 		return IRStatementSequence(stmts).lexicalBlock();
 	}
 
@@ -446,40 +458,6 @@ class StatementLowerer {
 			self.controlFlow.lowerLabel(node, self.lexicalBindingCName(node.name), self.managedLifetime, callableFlow, out);
 			return;
 		}
-		GpuStatementPlan gpuPlan = self.gpuPipeline.planStatement(node, varTypes);
-		if (gpuPlan.handled) {
-			GpuStatementOperands gpuOperands = GpuStatementOperands();
-			Node? plannedCall = gpuPlan.call;
-			if (gpuPlan.cpuReturn && gpuPlan.value != null) {
-				gpuOperands.cpuReturnValue = self.expressions.lowerExpr(gpuPlan.value, varTypes, callableFlow);
-			} else if (plannedCall != null) {
-				if (gpuPlan.outputCollection && gpuPlan.outputTarget != null && gpuPlan.outputType != null) {
-					Node collectionTarget = gpuPlan.outputTarget;
-					Node collectionType = gpuPlan.outputType;
-					gpuOperands.collectionOutput = self.expressions.lowerGpuCollectionOutputTarget(collectionTarget, collectionType, varTypes, callableFlow);
-				} else if (gpuPlan.outputAssignment && gpuPlan.outputTarget != null && !gpuPlan.outputManagedProjection) {
-					gpuOperands.outputTarget = self.expressions.lowerExpr(gpuPlan.outputTarget, varTypes, callableFlow);
-				}
-				if (gpuPlan.outputManagedProjection && gpuPlan.outputReceiver != null && gpuPlan.outputReceiverType != null) {
-					Node outputReceiver = gpuPlan.outputReceiver;
-					Node outputReceiverType = gpuPlan.outputReceiverType;
-					gpuOperands.outputReceiver = self.expressions.lowerGpuProjectionReceiver(outputReceiver, outputReceiverType, varTypes, callableFlow);
-				}
-				if ((gpuPlan.outputDeclaration || gpuPlan.outputProjection) && gpuPlan.outputSize != null) {
-					gpuOperands.outputSize = self.expressions.lowerExpr(gpuPlan.outputSize, varTypes, callableFlow);
-				}
-				Node gpuCall = plannedCall;
-				GpuArgumentLedger arguments = self.expressions.lowerGpuArguments(gpuCall, varTypes, callableFlow);
-				gpuOperands.callInputs = self.gpuPipeline.loweredCallInputs(gpuPlan, arguments);
-			}
-			GpuStatementResult gpuResult = self.gpuPipeline.materializeStatement(gpuPlan, gpuOperands, self.context.activeModule(), varTypes);
-			int gpuStatementIndex = 0;
-			while (gpuStatementIndex < gpuResult.statements.length) {
-				out.push(gpuResult.statements.get(gpuStatementIndex));
-				gpuStatementIndex = gpuStatementIndex + 1;
-			}
-			return;
-		}
 		if (node.kind == NK_VAR_DECL_STMT) {
 			bool externalDeclaration = node.type != null && node.type.isExtern && node.initializer == null;
 			/* C array local: `int arr[] = {5,3,1}` / `int buf[N]`. The element
@@ -493,7 +471,7 @@ class StatementLowerer {
 				/* Direct GPU result declarations return through the pipeline
                  * plan above. Every declaration reaching this
                  * branch is therefore an ordinary C array. */
-				self.aggregateValues.rejectVariableArrayInitializer(node.type, node.initializer, false, "Variable '" + node.name + "'");
+				self.aggregateValues.rejectVariableArrayInitializer(node.type, node.initializer, "Variable '" + node.name + "'");
 				Node baseType = TypeShape.withoutOuterArray(node.type);
 				string baseC = self.cTypes.lower(baseType);
 				if (self.context.genericBody || self.context.callDefaultTypeDepth > 0) {
@@ -558,12 +536,13 @@ class StatementLowerer {
 				if (logicalArrayLength != null) {
 					arrayLength = logicalArrayLength;
 				} else if (node.type.arraySize != null || (node.initializer != null && (node.initializer.kind == NK_LIST_LITERAL || node.initializer.kind == NK_BRACE_INITIALIZER))) {
-					arrayLength = self.gpuPipeline.bareArrayCapacity(IRNode.variable(self.context.sourceCName(node.name)));
+					IRNode array = IRNode.variable(self.context.sourceCName(node.name));
+					arrayLength = IRNode.binary(IRNode.sizeofExpression(array), "/", IRNode.sizeofExpression(IRNode.indexAccess(array, IRNode.literal("0"))));
 				}
 				if (arrayLength != null) {
-					self.gpuPipeline.recordHostCapacity(node.name, arrayLength);
+					self.arrayCapacities.put(node.name, arrayLength);
 				} else {
-					self.gpuPipeline.recordUnknownHostCapacity(node.name);
+					self.forgetArrayCapacity(node.name);
 				}
 				if (externalDeclaration) {
 					out.push(IRNode.expressionStatement(IRNode.sizeofExpression(IRNode.addressOf(IRNode.variable(node.name)))));
@@ -598,7 +577,7 @@ class StatementLowerer {
 			/* Preserve inferred typedef storage spelling without changing the canonical
 			 * type used for operators, null comparisons or ownership decisions. */
 			if (node.type == null && node.initializer != null) {
-				Node? storageType = self.operandPlanner.expressionStorageType(node.initializer, self.context.ownershipEnvironment(varTypes, self.gpuPipeline.cpuActive()));
+				Node? storageType = self.operandPlanner.expressionStorageType(node.initializer, self.context.ownershipEnvironment(varTypes));
 				if (storageType != null && (self.analyzed.typedefTable.has(storageType.base) || self.analyzed.isNativeTypedef(storageType.base))) { ct = self.cTypes.lower(storageType); }
 			}
 			IRNode? init = null;
@@ -756,9 +735,9 @@ class StatementLowerer {
 				Vector<IRNode> freeArgs = [];
 				freeArgs.push(IRNode.variable(discardedName));
 				out.push(IRNode.expressionStatement(IRNode.call("__btrc_thread_free", freeArgs)));
-			} else if (self.managedValues.isManaged(self.cTypes.resolveBodyType(discardedType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && self.ownershipSemantics.expressionOwnsResult(e, self.context.ownershipEnvironment(varTypes, self.gpuPipeline.cpuActive()), callableFlow)) {
+			} else if (self.managedValues.isManaged(self.cTypes.resolveBodyType(discardedType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && self.ownershipSemantics.expressionOwnsResult(e, self.context.ownershipEnvironment(varTypes), callableFlow)) {
 				string discardedName = self.context.freshTemporary("__btrc_discarded");
-				Node? storageType = self.operandPlanner.expressionStorageType(e, self.context.ownershipEnvironment(varTypes, self.gpuPipeline.cpuActive()));
+				Node? storageType = self.operandPlanner.expressionStorageType(e, self.context.ownershipEnvironment(varTypes));
 				IRNode discardedDeclaration = IRNode.variableDeclaration(self.cTypes.lower(storageType == null ? discardedType : storageType), discardedName, loweredExpression);
 				self.context.recordLocal(discardedDeclaration);
 				out.push(discardedDeclaration);
@@ -1404,7 +1383,7 @@ class StatementLowerer {
 		if (self.context.genericBody) {
 			ot = SemanticTypeSystem.resolveGenericType(ot, self.context.activeTypeMap, self.analyzed);
 		}
-		ManagedReleaseSlotPlan deletePlan = self.managedTypes.planRelease(node.expr, self.context.ownershipEnvironment(varTypes, self.gpuPipeline.cpuActive()));
+		ManagedReleaseSlotPlan deletePlan = self.managedTypes.planRelease(node.expr, self.context.ownershipEnvironment(varTypes));
 		ManagedReleaseSlot deleteSlot = self.expressions.lowerManagedReleaseSlot(deletePlan, varTypes, out, callableFlow);
 		self.expressions.lowerTakenDelete(deleteSlot.target, ot, deleteSlot.owner, deleteSlot.persistent, out);
 		deleteSlot.emitAfter(out);
@@ -1429,7 +1408,7 @@ class StatementLowerer {
 			print("internal compiler error: non-managed release reached IR generation");
 			exit(1);
 		}
-		ManagedReleaseSlotPlan releasePlan = self.managedTypes.planRelease(expression, self.context.ownershipEnvironment(varTypes, self.gpuPipeline.cpuActive()));
+		ManagedReleaseSlotPlan releasePlan = self.managedTypes.planRelease(expression, self.context.ownershipEnvironment(varTypes));
 		ManagedReleaseSlot releaseSlot = self.expressions.lowerManagedReleaseSlot(releasePlan, varTypes, out, callableFlow);
 		IRNode target = releaseSlot.target;
 		string slotName = self.context.freshTemporary("__btrc_release_slot");
@@ -2455,7 +2434,7 @@ class StatementLowerer {
 		Vector<Node> roots = [];
 		Vector<bool> owned = [];
 		Vector<bool> kept = [];
-		self.ownershipSemantics.collectProjectionStorage(statement.iterable, self.context.ownershipEnvironment(varTypes, self.gpuPipeline.cpuActive()), roots, owned, kept, callableFlow);
+		self.ownershipSemantics.collectProjectionStorage(statement.iterable, self.context.ownershipEnvironment(varTypes), roots, owned, kept, callableFlow);
 		Vector<string> rootNames = [];
 		Vector<string> runtimeTypes = [];
 		Vector<string> overrideKeys = [];
@@ -2503,8 +2482,8 @@ class StatementLowerer {
 		string index = self.context.freshTemporary("__i");
 		output.push(IRNode.variableDeclaration(self.cTypes.lower(arrayType), iterable, projected));
 		IRNode iterationLength = self.fixedArrayIterationCapacity(projected);
-		if (statement.iterable.kind == NK_IDENTIFIER && self.gpuPipeline.hasHostCapacity(statement.iterable.name)) {
-			iterationLength = self.gpuPipeline.hostCapacity(statement.iterable.name);
+		if (statement.iterable.kind == NK_IDENTIFIER && self.arrayCapacities.has(statement.iterable.name)) {
+			iterationLength = self.arrayCapacities.get(statement.iterable.name);
 		}
 		output.push(IRNode.variableDeclaration("size_t", length, iterationLength));
 

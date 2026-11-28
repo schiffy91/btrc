@@ -638,22 +638,7 @@ class IROptimizer:
             worklist.append((kind, reference))
 
     def _prune_runtime_support(self) -> None:
-        self._prune_gpu_kernels()
         self._prune_helpers()
-
-    def _prune_gpu_kernels(self) -> None:
-        if not self._module.gpu_kernels:
-            return
-        kernels_by_symbol = {f"{kernel.name}_wgsl": kernel for kernel in self._module.gpu_kernels}
-        live_symbols = {
-            node.name
-            for root in (*self._module.function_defs, *self._module.objective_c_classes)
-            for node in IRNode.walk_value(root)
-            if isinstance(node, IRVar) and node.name in kernels_by_symbol
-        }
-        self._module.gpu_kernels = [
-            kernel for kernel in self._module.gpu_kernels if f"{kernel.name}_wgsl" in live_symbols
-        ]
 
     def _prune_helpers(self) -> None:
         if not self._module.helper_decls:

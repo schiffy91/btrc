@@ -1001,7 +1001,7 @@ class SharedDeclarations:
             for declaration in getattr(unit, field_name):
                 names.update(self._provided(field_name, declaration))
                 roots.update(self._referenced(declaration))
-        for root in (*unit.function_defs, *unit.objective_c_classes, *unit.gpu_kernels):
+        for root in (*unit.function_defs, *unit.objective_c_classes):
             roots.update(self._referenced(root))
         for helper in unit.helper_decls:
             # Catalog assets cannot reference application declarations merely
@@ -2178,7 +2178,7 @@ class ModuleUnitWorker:
 
     def _finish(self, group: str, unit: IRModule, setjmp_functions: frozenset[str], request: dict) -> dict:
         """Optimize and emit the unit with the program facts the owner settled."""
-        analyzed, _filename, options, _source_map, groups, _facts = self._lowering
+        _analyzed, _filename, options, _source_map, groups, _facts = self._lowering
         unit.realtime_safe_externals.update(request["realtime_safe"])
         if request["reset"]:
             self._solved = {}
@@ -2205,11 +2205,8 @@ class ModuleUnitWorker:
         )
         if kept:
             self._shared.trim_native_includes(unit)
-        # The groups whose bodies or positions the unit copied; the WGSL of
-        # each kernel it dispatches is built from the kernel's body.
+        # The groups whose bodies or positions the unit copied.
         sources = set(unit.consulted_sources)
-        for kernel in unit.gpu_kernels:
-            sources.add(getattr(analyzed.function_table.get(kernel.name), "source_file", None))
         consulted = {groups.group_of(source) for source in sources if isinstance(source, str) and source}
         return {
             "kept": kept,

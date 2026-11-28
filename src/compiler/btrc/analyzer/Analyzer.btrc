@@ -27,7 +27,7 @@ class SemanticAnalyzer {
 	private OperatorSemantics operators;
 	private ExpressionTypeResolver expressions;
 	private GenericSpecializer generics;
-	private GpuSemantics gpu;
+	private GpuProgram gpu;
 	private ManagedValueSemantics managedValues;
 	private CycleSemantics cycles;
 	private SourceRuntimeSymbols sourceRuntimeSymbols;
@@ -42,6 +42,7 @@ class SemanticAnalyzer {
 		self.analysis.longBits = target.sizeofLong * 8;
 		self.sourceRuntimeSymbols = sourceRuntimeSymbols;
 		self.macroRules = macroRules;
+		self.gpu = GpuProgram();
 	}
 
 	public Analyzed analyze(Node program, HostedAbiRepository hostedAbi) {
@@ -51,7 +52,6 @@ class SemanticAnalyzer {
 		self.expressions = ExpressionTypeResolver(self.analysis, hostedAbi, self.operators, self.types, self.declarations);
 		self.generics = GenericSpecializer(self.analysis, self.operators, self.expressions, hostedAbi.genericArgumentNestingLimit());
 		self.generics.useRecords(self.validationRecords);
-		self.gpu = GpuSemantics(self.analysis, hostedAbi, self.expressions);
 		self.managedValues = ManagedValueSemantics(self.analysis);
 		self.cycles = CycleSemantics(self.analysis, self.managedValues);
 		self.declarations.registerProgram(program);
@@ -66,7 +66,7 @@ class SemanticAnalyzer {
 			self.generics.discover(expanded);
 		}
 		BtrccPhaseTimer.mark("a-generics");
-		SemanticValidator validator = SemanticValidator(program, self.analysis, hostedAbi, self.macroRules, self.operators, self.gpu, self.cycles, self.sourceRuntimeSymbols, self.types, self.declarations, self.expressions);
+		SemanticValidator validator = SemanticValidator(program, self.analysis, hostedAbi, self.macroRules, self.operators, self.cycles, self.sourceRuntimeSymbols, self.types, self.declarations, self.expressions);
 		validator.useRecords(self.validationRecords);
 		validator.validate();
 		BtrccPhaseTimer.mark("a-validate");
@@ -85,6 +85,9 @@ class SemanticAnalyzer {
 		realtime.validate();
 		validator.validateCompletedGeneratedSymbols();
 		BtrccPhaseTimer.mark("a-realtime");
+		/* Entry points and the functions they reach, typed under the GPU
+		 * rules after ordinary analysis, which skips entry bodies. */
+		self.gpu = GpuAnalyzer(self.analysis).analyzeProgram(program);
 		/* The validator and realtime analyzer index most of the program. One
 		 * compile is one process, and releasing those indices costs the ARC
 		 * runtime a reverse-reachability proof per entry (minutes on a large
@@ -180,7 +183,8 @@ class SemanticAnalyzer {
 
 	public ManagedValueSemantics managedValueSemantics() { return self.managedValues; }
 
-	public GpuSemantics gpuSemantics() { return self.gpu; }
+	/* The typed GPU entry points and call graphs of the last analysis. */
+	public GpuProgram gpuProgram() { return self.gpu; }
 
 	public CycleSemantics cycleSemantics() { return self.cycles; }
 }

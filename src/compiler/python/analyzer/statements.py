@@ -145,8 +145,6 @@ class StatementAnalyzer:
         canonical = self.types.canonical_type(inferred)
         if canonical is None or not canonical.is_array or isinstance(initializer, (BraceInitializer, ListLiteral)):
             return inferred
-        if self.gpu.is_array_result(initializer):
-            return canonical
         return self.types.add_outer_pointer(canonical, clear_array=True)
 
     def _validate_enum_declaration(self, declaration) -> None:
@@ -577,12 +575,7 @@ class StatementAnalyzer:
             self.session.error(
                 f"{subject} cannot infer an array bound from an empty initializer", declaration.line, declaration.col
             )
-        if (
-            type_expr.is_array
-            and type_expr.array_size is not None
-            and (declaration.initializer is not None)
-            and (not self.gpu.is_array_result(declaration.initializer))
-        ):
+        if type_expr.is_array and type_expr.array_size is not None and (declaration.initializer is not None):
             constant_bound, _ = self.expressions.integer_constant_expression(type_expr.array_size)
             if not constant_bound:
                 self.session.error(
@@ -1672,6 +1665,9 @@ class StatementAnalyzer:
             self._validate_array_bound(declaration.type, f"Global '{declaration.name}'", "global")
 
     def _validate_function_signature_types(self, function) -> None:
+        if function.gpu is not None:
+            # GpuAnalyzer validates an entry point's signature (section 2.8).
+            return
         self.declarations.validate_hosted_function(function)
         self._reject_bodyless_realtime_function_signature(
             function,
@@ -1719,6 +1715,9 @@ class StatementAnalyzer:
                     active_type_params=class_parameters,
                 )
                 self._validate_property_storage(declaration, member)
+            elif isinstance(member, MethodDecl) and member.gpu is not None:
+                # GpuAnalyzer validates an entry point's signature (section 2.8).
+                self.declarations.validate_class_shape(declaration, member)
             elif isinstance(member, MethodDecl):
                 self._reject_bodyless_realtime_function_signature(
                     member,
@@ -1806,11 +1805,7 @@ class StatementAnalyzer:
 
     def _param_symbol(self, param) -> SymbolInfo:
         """Build a parameter symbol using its represented runtime value."""
-        value_type = (
-            param.type
-            if self.session.in_gpu_function and param.type.is_array
-            else self.aggregates.array_parameter_value_type(param.type)
-        )
+        value_type = self.aggregates.array_parameter_value_type(param.type)
         return self.session.local_symbol(
             param.name, value_type, "param", param.name_line or param.line, param.name_col or param.col
         )
@@ -1925,6 +1920,9 @@ class StatementAnalyzer:
         self.session.current_class_callable = prev_class_callable
 
     def _analyze_method(self, method, *, decl_reached: bool = True):
+        if method.gpu is not None:
+            # As for a free entry point: GpuAnalyzer owns the body.
+            return
         prev_method = self.session.current_method
         prev_class_callable = self.session.current_class_callable
         prev_callable = self.session.current_callable
@@ -1936,15 +1934,7 @@ class StatementAnalyzer:
             else ClassCallableIdentity.method(owner, method.name)
         )
         self.session.current_callable = method
-        prev_gpu = self.session.in_gpu_function
-        self.session.in_gpu_function = method.gpu is not None
         prev_return_type = self.session.current_return_type
-        if method.gpu is not None:
-            self.session.error(
-                "@gpu is only supported on top-level functions; methods have no WGSL dispatch lowering",
-                method.line,
-                method.col,
-            )
         for param in method.params:
             param.type = self.types.upgrade_class_type(param.type)
         is_constructor = method.is_constructor
@@ -1960,7 +1950,6 @@ class StatementAnalyzer:
         self.session.current_method = prev_method
         self.session.current_class_callable = prev_class_callable
         self.session.current_callable = prev_callable
-        self.session.in_gpu_function = prev_gpu
         self.session.current_return_type = prev_return_type
 
     def _analyze_method_body(self, method, is_constructor: bool, *, decl_reached: bool = True) -> None:
@@ -2087,10 +2076,12 @@ class StatementAnalyzer:
         self.session.current_return_type = prev_return_type
 
     def _analyze_function(self, func):
+        if func.gpu is not None:
+            # An entry point's body is GPU code: GpuAnalyzer types it, and it
+            # is never compiled to C.
+            return
         prev_callable = self.session.current_callable
         self.session.current_callable = func
-        prev_gpu = self.session.in_gpu_function
-        self.session.in_gpu_function = func.gpu is not None
         prev_return_type = self.session.current_return_type
         self.session.current_return_type = func.return_type
         for param in func.params:
@@ -2101,7 +2092,6 @@ class StatementAnalyzer:
         with self.session.scope_frame(), self.session.nonnull_frame((), reachable=True):
             self._analyze_function_body(func)
         self.session.current_callable = prev_callable
-        self.session.in_gpu_function = prev_gpu
         self.session.current_return_type = prev_return_type
 
     def _is_direct_stdlib_for_in(self, iter_type) -> bool:
@@ -2194,8 +2184,6 @@ class StatementAnalyzer:
         if id(func.body) in self.session.unreached_stdlib_bodies:
             return
         self._analyze_callable_root(func.body)
-        if func.gpu is not None:
-            self.gpu.validate_kernel(func)
         if (
             func.return_type
             and (not self.types.is_nonpointer_void_object(func.return_type))
@@ -2522,9 +2510,7 @@ class StatementAnalyzer:
             self._analyze_switch(stmt)
         elif isinstance(stmt, ExprStmt):
             with self.session.standalone_expression(stmt.expr):
-                boundary = self.gpu.result_statement_boundary(stmt.expr)
-                with self.session.gpu_result_context(boundary):
-                    self.analyze_expression(stmt.expr)
+                self.analyze_expression(stmt.expr)
             self.aggregates.validate_thread_expression_discard(stmt.expr)
         elif isinstance(stmt, DeleteStmt):
             self.analyze_expression(stmt.expr)
@@ -2548,19 +2534,6 @@ class StatementAnalyzer:
 
     def _return_type_compatible(self, expected, actual) -> bool:
         expected = self.aggregates.array_value_type(expected)
-        if self.session.in_gpu_function and expected.is_array:
-            element_type = TypeExpr(
-                base=expected.base,
-                generic_args=expected.generic_args,
-                pointer_depth=expected.pointer_depth,
-                is_const=expected.is_const,
-                is_nullable=expected.is_nullable,
-                nullable_outer_depth=expected.nullable_outer_depth,
-                is_static=expected.is_static,
-                is_extern=expected.is_extern,
-                is_volatile=expected.is_volatile,
-            )
-            return self.types.types_compatible(expected, actual) or self.types.types_compatible(element_type, actual)
         return self.types.types_compatible(expected, actual)
 
     def _analyze_var_decl(self, stmt):
@@ -2576,9 +2549,7 @@ class StatementAnalyzer:
                 if define_binding:
                     self.session.scope.define(stmt.name, self._var_symbol(stmt))
                 return
-            boundary = self.gpu.array_initializer_boundary(stmt.initializer, stmt.type)
-            with self.session.gpu_result_context(boundary):
-                self.analyze_expression(stmt.initializer)
+            self.analyze_expression(stmt.initializer)
             if self._report_inferred_literal(stmt.initializer) or self._report_undeclared_collection_literal(
                 stmt.initializer
             ):
@@ -2587,8 +2558,6 @@ class StatementAnalyzer:
                     self.session.scope.define(stmt.name, self._var_symbol(stmt))
                 return
             inferred = self.expressions.infer_type(stmt.initializer)
-            if inferred is not None and self.session.in_gpu_function:
-                inferred = self.gpu.contextual_local_type(stmt.initializer)
             if inferred is None:
                 # An unresolved name is the cause; report it, not its consequence.
                 if not self.generated_symbols.report_unresolved_value(stmt.initializer):
@@ -2646,9 +2615,7 @@ class StatementAnalyzer:
                 context = "global" if is_global else "static" if stmt.type.is_static else "local"
                 self._validate_array_bound(stmt.type, subject, context)
             self.expressions.contextualize_ternary_literals(stmt.initializer, stmt.type)
-            boundary = self.gpu.array_initializer_boundary(stmt.initializer, stmt.type)
-            with self.session.gpu_result_context(boundary):
-                self.analyze_expression(stmt.initializer)
+            self.analyze_expression(stmt.initializer)
             # An unresolved element is the cause of any mismatch it makes, so it
             # is reported instead, first, as the self-hosted validator does.
             if isinstance(
@@ -2664,7 +2631,6 @@ class StatementAnalyzer:
                 f"Initializer for '{stmt.name}'",
                 stmt.line,
                 stmt.col,
-                is_gpu_array_result=self.gpu.is_array_result(stmt.initializer),
             )
             self.expressions.apply_initializer_plan(
                 self.aggregates.plan_aggregate_initializer(

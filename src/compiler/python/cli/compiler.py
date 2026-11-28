@@ -105,6 +105,16 @@ class CompilerCommand:
             action="store_true",
             help="Print IR after optimization",
         )
+        emit_group.add_argument(
+            "--emit-gpu-ir",
+            action="store_true",
+            help="Print the canonical GPU IR of the program's entry points and stop",
+        )
+        parser.add_argument(
+            "--gpu-unchecked",
+            action="store_true",
+            help="Lower no bounds guards in GPU code; out-of-range access is then undefined",
+        )
         parser.add_argument(
             "--no-stdlib",
             action="store_true",
@@ -173,6 +183,8 @@ class CompilerCommand:
             return CompilerOutput.IR
         if args.emit_optimized_ir:
             return CompilerOutput.OPTIMIZED_IR
+        if args.emit_gpu_ir:
+            return CompilerOutput.GPU_IR
         return CompilerOutput.C
 
     @staticmethod
@@ -291,6 +303,7 @@ class CompilerCommand:
             module_units=args.module_units,
             module_jobs=args.jobs or ForkedModuleUnitWorkers.suggested_count(),
             target=target,
+            gpu_unchecked=args.gpu_unchecked,
         )
 
         result = self.compiler.compile(input_source, args.input, options)
@@ -331,6 +344,10 @@ class CompilerCommand:
             raise SystemExit(1)
         if output in (CompilerOutput.IR, CompilerOutput.OPTIMIZED_IR):
             self._diagnostics.dump_ir(result)
+            return 0
+        if output is CompilerOutput.GPU_IR:
+            for line in result.gpu_ir_dump_lines():
+                print(line)
             return 0
 
         if result.c_source is None or out_path is None:

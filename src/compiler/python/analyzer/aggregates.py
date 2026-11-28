@@ -928,26 +928,18 @@ class AggregateAnalyzer:
         if count > bound.value:
             self.session.error(f"{subject} has {count} elements but fixed array bound is {bound.value}", line, col)
 
-    def validate_array_object_initializer(
-        self, expected, initializer, subject, line, col, *, is_gpu_array_result: bool
-    ) -> None:
-        """Validate array representation using an outward GPU-result fact."""
+    def validate_array_object_initializer(self, expected, initializer, subject, line, col) -> None:
+        """Validate array representation."""
         canonical = self.types.canonical_type(expected)
         represented = self.types.canonical_type(self.array_value_type(expected))
         aggregate = isinstance(initializer, (BraceInitializer, ListLiteral))
         if canonical is not None and canonical.is_array and represented is not None and not represented.is_array:
-            if is_gpu_array_result:
-                self.session.error(
-                    f"{subject} cannot materialize an array-returning @gpu result through a pointer-valued array alias",
-                    line,
-                    col,
-                )
-            elif aggregate:
+            if aggregate:
                 self.session.error(
                     f"{subject} cannot use an array initializer for a pointer-valued array alias", line, col
                 )
             return
-        if canonical is not None and canonical.is_array and not aggregate and not is_gpu_array_result:
+        if canonical is not None and canonical.is_array and not aggregate:
             if self.char_array_string_initializer(expected, initializer):
                 return
             self.session.error(f"{subject} requires an array initializer", line, col)

@@ -70,7 +70,6 @@ from src.compiler.python.syntax.ast.generated import (
 )
 
 from .calls import CallableReturnABI, CallDispatch, CallOperand, CallResultPlan, ValuePreparationPlan
-from .gpu import GpuSourceArguments
 from .ownership import ManagedSlotTarget, ProjectionStorageOperand
 from .storage import StorageKind
 from .types import CodegenError, CTypeLowerer
@@ -367,100 +366,6 @@ class ExpressionLowerer:
             assignments=tuple(evaluation.before_value),
             value=value,
             storage=tuple(stabilized),
-        )
-
-    def lower_gpu_arguments(
-        self,
-        call: CallExpr,
-        provenance: CallableProvenance,
-    ) -> GpuSourceArguments:
-        """Stabilize GPU source operands and raw-projection storage in order."""
-        plans = self._gpu.plan_source_arguments(call, provenance)
-        if not any(plan.projection_storage for plan in plans):
-            return GpuSourceArguments(
-                declarations=(),
-                assignments=(),
-                cleanup=(),
-                values=tuple(self.lower_expr(plan.source, provenance) for plan in plans),
-                capacities=tuple(None for _plan in plans),
-                stabilized=tuple(False for _plan in plans),
-                owned=tuple(plan.owned for plan in plans),
-                pinned=tuple(plan.pin for plan in plans),
-            )
-        evaluation = self._call_boundary.start()
-        fact_types = {id(plan.source): plan.type_expr for plan in plans if plan.type_expr is not None}
-        for plan in plans:
-            for storage in plan.projection_storage:
-                storage_type = self._types.resolve_active_type(self._session.type_of(storage.expression))
-                if storage_type is None:
-                    self._ownership.reject_opaque_ordering(storage.expression, "GPU projection storage")
-                fact_types[id(storage.expression)] = storage_type
-
-        values = []
-        capacities = []
-        for plan in plans:
-            for storage in plan.projection_storage:
-                storage_type = fact_types[id(storage.expression)]
-                with self._session.operand_scope(evaluation.values, fact_types, evaluation.ownership):
-                    lowered_storage = self.lower_expr(storage.expression, provenance)
-                self._call_boundary.append(
-                    evaluation,
-                    CallOperand(
-                        node=storage.expression,
-                        type_expr=storage_type,
-                        c_type=self._operand_order.operand_c_type(storage.expression, storage_type),
-                        keep=storage.keep,
-                        owned=storage.owned,
-                        lowered=lowered_storage,
-                    ),
-                )
-
-            if plan.type_expr is None:
-                self._ownership.reject_opaque_ordering(plan.source, "GPU argument")
-            with self._session.operand_scope(evaluation.values, fact_types, evaluation.ownership):
-                lowered = self.lower_expr(plan.source, provenance)
-                capacity = (
-                    self._gpu.source_array_capacity(plan.source, lowered, provenance)
-                    if plan.requires_capacity
-                    else None
-                )
-            self._call_boundary.append(
-                evaluation,
-                CallOperand(
-                    node=plan.source,
-                    type_expr=plan.type_expr,
-                    c_type=self._operand_order.operand_c_type(plan.source, plan.type_expr),
-                    pin=plan.pin,
-                    owned=plan.owned,
-                    lowered=lowered,
-                ),
-            )
-            values.append(evaluation.values[id(plan.source)])
-            if capacity is None:
-                capacities.append(None)
-                continue
-            capacity_slot = object()
-            int_type = TypeExpr(base="int")
-            self._call_boundary.append(
-                evaluation,
-                CallOperand(
-                    node=capacity_slot,
-                    type_expr=int_type,
-                    c_type="int",
-                    lowered=capacity,
-                ),
-            )
-            capacities.append(evaluation.values[id(capacity_slot)])
-
-        return GpuSourceArguments(
-            declarations=tuple(evaluation.declarations),
-            assignments=tuple(evaluation.before_value),
-            cleanup=tuple(evaluation.suffix),
-            values=tuple(values),
-            capacities=tuple(capacities),
-            stabilized=tuple(True for _plan in plans),
-            owned=tuple(plan.owned for plan in plans),
-            pinned=tuple(plan.pin for plan in plans),
         )
 
     def _sequence_operands(
@@ -1925,10 +1830,7 @@ class ExpressionLowerer:
         if isinstance(node, IntLiteral):
             return IRLiteral(text=self._types.format_c_integer_literal(node.raw, node.value))
         if isinstance(node, FloatLiteral):
-            text = node.raw or str(node.value)
-            if self._session.gpu_cpu_index and (not text.endswith(("f", "F"))):
-                text += "f"
-            return IRLiteral(text=text)
+            return IRLiteral(text=node.raw or str(node.value))
         if isinstance(node, StringLiteral):
             return IRLiteral(text=node.value)
         if isinstance(node, StringConcat):
@@ -1967,24 +1869,6 @@ class ExpressionLowerer:
                 provenance,
             )
         if isinstance(node, CallExpr):
-            if isinstance(node.callee, Identifier) and self._gpu.is_gpu_cpu_builtin(node.callee.name):
-                return self._gpu.lower_gpu_cpu_builtin(
-                    node.callee.name,
-                    node.args,
-                    [
-                        self.lower_expr(
-                            argument,
-                            provenance,
-                        )
-                        for argument in node.args
-                    ],
-                )
-            if self._gpu.is_direct_gpu_call(node, provenance):
-                return self._gpu.materialize_direct_gpu_call(
-                    node,
-                    self.lower_gpu_arguments(node, provenance),
-                    provenance,
-                )
             if isinstance(node.callee, FieldAccessExpr):
                 receiver_type = self._session.type_of(node.callee.obj)
                 synchronization = self._concurrency.plan_sync_method(
@@ -2331,35 +2215,6 @@ class ExpressionLowerer:
     def _lower_assignment(self, node: AssignExpr, provenance: CallableProvenance) -> IRExpr:
         """Stabilize target owners while preserving the final assignable projection."""
         self._callable_boundaries.reject_assignment(node, provenance)
-        if isinstance(node.value, CallExpr) and self._gpu.output_gpu_call_name(node.value, provenance) is not None:
-            target_type = self._types.canonical_type(self._session.type_of(node.target))
-            target_nodes = (
-                self._ownership.assignment_target_operands(node.target, provenance)
-                if (
-                    target_type is not None
-                    and target_type.is_array
-                    and isinstance(node.target, (FieldAccessExpr, IndexExpr))
-                    and not self._storage.is_static_field_target(node.target)
-                )
-                else []
-            )
-            if target_nodes:
-                result_type = self._session.type_of(node)
-                result_is_owned = self._ownership.owns_result(node, provenance=provenance)
-                sequenced = self._sequence_operands(
-                    target_nodes,
-                    provenance,
-                    materialization=AssignmentMaterialization(node),
-                    result_type=result_type,
-                    result_owned=result_is_owned,
-                    promote_result=False,
-                    keep_nodes=self._ownership.kept_target_operands(node.target, target_nodes, provenance),
-                    force=bool(self._operand_order.operands_require_order([*target_nodes, node.value])),
-                    opaque_context="GPU output assignment target",
-                )
-                if sequenced is not None:
-                    return sequenced
-            return self._lower_assignment_plain(node, provenance)
         storage_plan = self._storage.plan_store(
             node.target,
             node.value,
@@ -2409,23 +2264,6 @@ class ExpressionLowerer:
 
     def _lower_assignment_plain(self, node: AssignExpr, provenance: CallableProvenance) -> IRExpr:
         """Materialize an assignment after target-owner stabilization."""
-        if isinstance(node.value, CallExpr) and self._gpu.output_gpu_call_name(node.value, provenance) is not None:
-            target_type = self._session.type_of(node.target)
-            target = self.lower_expr(node.target, provenance)
-            target_capacity = (
-                self.lower_expr(target_type.array_size, provenance)
-                if target_type is not None and target_type.array_size is not None
-                else None
-            )
-            return self._gpu.lower_gpu_output_assignment(
-                node.value,
-                node.target,
-                target,
-                target_capacity,
-                self.lower_gpu_arguments(node.value, provenance),
-                provenance,
-                result_owned=self._ownership.owns_result(node, provenance=provenance),
-            )
         plan = self._storage.plan_store(
             node.target,
             node.value,
@@ -2829,14 +2667,6 @@ class ExpressionLowerer:
             node.index,
             provenance,
         )
-        gpu_length = self._gpu.cpu_array_length(node.obj.name) if isinstance(node.obj, Identifier) else None
-        if gpu_length is not None:
-            self._session.require_helper("__btrc_gpu_index_check")
-            index = IRCall(
-                callee="__btrc_gpu_index_check",
-                args=[index, IRVar(name=gpu_length)],
-                helper_ref="__btrc_gpu_index_check",
-            )
         return obj, index
 
     def lower_fstring(self, node: FStringLiteral, provenance: CallableProvenance):

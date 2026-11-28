@@ -581,7 +581,7 @@ class PackageArchiveAdapter:
         metadata = {
             **self.stdlib_adapter.metadata(module, shared),
             "exports": sorted(exports),
-            "gpu_kernels": sorted(kernel.name for kernel in module.gpu_kernels),
+            "gpu_kernels": sorted(entry.c_name for entry in module.gpu_module.entries) if module.gpu_module else [],
             "native_units": sorted({os.path.realpath(unit["path"]) for unit in plan_dict["units"]}),
             "generated_units": sorted(unit.name for unit in native_plan.generated_units),
         }
@@ -625,9 +625,9 @@ class PackageArchiveAdapter:
             header_include=manifest["header_name"],
             include_index=include_index,
         )
-        gpu_kernels = set(manifest["gpu_kernels"])
-        if gpu_kernels:
-            module.gpu_kernels = [kernel for kernel in module.gpu_kernels if kernel.name not in gpu_kernels]
+        # The archive defines the descriptors of its own entry points; this
+        # unit declares them.
+        module.external_gpu_entries.update(manifest["gpu_kernels"])
         return next_index
 
     def reject_user_overrides(self, program, manifest: dict) -> None:
@@ -928,6 +928,7 @@ class CompilationPipeline:
             unit_facts=unit_facts,
             declarations_elsewhere=declarations_elsewhere,
             native_defines=native_defines,
+            gpu_unchecked=options.gpu_unchecked,
         )
 
     @staticmethod
@@ -1179,7 +1180,7 @@ class CompilationPipeline:
             # takes its own, so its program is checked after the partition.
             label = source.native_plan.target.label
             module = self.optimize(module, options, profile, None if uses_archive else label)
-            if options.output is CompilerOutput.OPTIMIZED_IR:
+            if options.output in (CompilerOutput.OPTIMIZED_IR, CompilerOutput.GPU_IR):
                 return self._result(source, options, profile, ir_module=module, **common)
             if uses_archive:
                 start = time.perf_counter()

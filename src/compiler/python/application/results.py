@@ -12,7 +12,7 @@ from src.compiler.python.syntax.ast.generated import Program
 from ..analyzer.program import AnalyzedProgram
 from ..frontend.packages import NativeLinkPlan
 from ..frontend.sources import ResolvedSource, SourceDependencyGraph, SourceReadIdentity
-from ..ir.nodes import IRCanonicalRenderer, IRModule
+from ..ir.nodes import IRCanonicalRenderer, IRGpuModule, IRGpuModuleRenderer, IRModule
 from ..syntax.ast.codec import AstCanonicalRenderer
 from ..syntax.tokens import Token
 
@@ -25,6 +25,8 @@ class CompilerOutput(Enum):
     AST = "ast"
     IR = "ir"
     OPTIMIZED_IR = "optimized-ir"
+    # The canonical dump of the optimized module's IRGpuModule alone.
+    GPU_IR = "gpu-ir"
 
 
 class CompilerFailureKind(Enum):
@@ -108,6 +110,8 @@ class CompilerOptions:
     # which is what an embedding host with threads needs; the CLI, a process
     # of its own, asks for one per online CPU, at most four, as btrcc does.
     module_jobs: int = 1
+    # --gpu-unchecked: Stage 4 lowers no bounds guards in GPU code (section 2.9).
+    gpu_unchecked: bool = False
 
     @property
     def parses_program(self) -> bool:
@@ -219,6 +223,13 @@ class CompilerResult:
         if module is None:
             return ()
         return tuple(IRCanonicalRenderer().render(module).splitlines())
+
+    def gpu_ir_dump_lines(self) -> tuple[str, ...]:
+        """The canonical dump of the module's GPU entry points: just the heading when it has none."""
+        module = self.ir_module
+        if module is None:
+            return ()
+        return tuple(IRGpuModuleRenderer.lines(module.gpu_module or IRGpuModule()))
 
     @classmethod
     def profile_snapshot(cls, profile: dict[str, float] | None) -> Mapping[str, float]:

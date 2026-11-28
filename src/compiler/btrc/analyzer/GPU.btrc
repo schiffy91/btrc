@@ -1,686 +1,2984 @@
+/* Stage 3 GPU analysis: entry points, the GPU call graph, struct layout and
+ * typed bodies (mirrors src/compiler/python/analyzer/gpu.py).
+ *
+ * GpuAnalyzer runs after ordinary analysis. It classifies every `@gpu` entry
+ * point's parameters, types the body of each entry and of every function its
+ * call graph reaches under the GPU rules of docs/design/gpu-native.md
+ * (section 2.9), and reports the diagnostics of section 2.12. Its result, a
+ * GpuProgram, holds one typed tree per GPU function, so Stage 4 lowers
+ * without consulting the source AST or checking anything again. Line numbers
+ * on the typed nodes are combined source lines; Stage 4 maps them to file
+ * lines. */
+
 import Library.Core.Text.Strings;
 
-import ../generated/ast/Node.btrc;
 import ../frontend/Models.btrc;
-import ../syntax/Identity.btrc;
+import ../generated/ast/Node.btrc;
+import ../generated/gpu/Tables.btrc;
+import ../ir/gpu/Catalog.btrc;
 import ../syntax/Literals.btrc;
-import ../syntax/Types.btrc;
-import ./Expressions.btrc;
-import ./HostedAbi.btrc;
 import ./Models.btrc;
-import ./Types.btrc;
 
-/* Per-module GPU semantic policy.  This owner deliberately retains the
- * analyzed symbol/type universe: contextual GPU typing is not a vocabulary
- * lookup, because source and hosted declarations can shadow WGSL builtins. */
+/* One node of a GPU function's typed tree. `op` names the node; which of
+ * `children`, `index`, `text`, `flag` and `extra` it uses is stated beside
+ * each construction in GpuBodyTyper. Every conversion is explicit: the
+ * children of an operator already have the operand types Stage 4 needs. */
+class GpuNode {
+	public string op;
+	public GpuType type;
+	public Vector<GpuNode> children;
+	public int index;
+	public string text;
+	public int line;
+	public bool flag;
+	public int extra;
 
-class GpuSemantics {
-	private Analyzed analyzed;
-	private HostedAbiRepository hostedAbi;
-	private ExpressionTypeResolver expressions;
-
-	public GpuSemantics(Analyzed analyzed, HostedAbiRepository hostedAbi, ExpressionTypeResolver expressions) {
-		self.analyzed = analyzed;
-		self.hostedAbi = hostedAbi;
-		self.expressions = expressions;
+	public GpuNode(string op, GpuType type, int line) {
+		self.op = op;
+		self.type = type;
+		self.children = [];
+		self.index = -1;
+		self.text = "";
+		self.line = line;
+		self.flag = false;
+		self.extra = -1;
 	}
 
-	public bool builtin(string name) { return name == "abs" || name == "ceil" || name == "clamp" || name == "cos" || name == "exp" || name == "floor" || name == "log" || name == "max" || name == "min" || name == "pow" || name == "round" || name == "sin" || name == "sqrt" || name == "tan"; }
+	class GpuNode leaf(string op, int line) { return GpuNode(op, GpuType.voidType(), line); }
 
-	public int builtinArity(string name) {
-		if (name == "clamp") { return 3; }
-		if (name == "max" || name == "min" || name == "pow") { return 2; }
-		return 1;
+	class GpuNode constant(GpuType type, string text, int line) {
+		GpuNode node = GpuNode("const", type, line);
+		node.text = text;
+		return node;
 	}
 
-	public bool floatBuiltin(string name) { return name == "ceil" || name == "cos" || name == "exp" || name == "floor" || name == "log" || name == "pow" || name == "round" || name == "sin" || name == "sqrt" || name == "tan"; }
-
-	public bool sameTypeBuiltin(string name) { return name == "abs" || name == "clamp" || name == "max" || name == "min"; }
-
-	public bool outputCollectionType(Node? typeExpr) {
-		Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, self.analyzed.typedefTable);
-		if (canonical == null || (canonical.base != "Array" && canonical.base != "Vector") || canonical.genericArgs().length != 1 || !self.analyzed.isGenericClass(canonical.base)) {
-			return false;
-		}
-		Node? data = SemanticTypeSystem.genericMember(self.analyzed, canonical.base, "data");
-		Node? length = SemanticTypeSystem.genericMember(self.analyzed, canonical.base, "len");
-		if (data == null || length == null || data.kind != NK_FIELD_DECL || length.kind != NK_FIELD_DECL || data.access == "class" || length.access == "class") {
-			return false;
-		}
-		Map<string, Node> substitutions = SemanticTypeSystem.genericTypeMap(self.analyzed, canonical);
-		Node dataType = SemanticTypeSystem.resolveGenericType(data.type, substitutions, self.analyzed);
-		Node lengthType = SemanticTypeSystem.resolveGenericType(length.type, substitutions, self.analyzed);
-		Node expectedData = TypeShape.withOuterPointer(canonical.genericArgs().get(0));
-		return TypeIdentity.shapeKey(dataType) == TypeIdentity.shapeKey(expectedData) && lengthType.base == "int" && lengthType.pointerDepth == 0 && !lengthType.isArray;
+	class GpuNode unary(string op, GpuType type, GpuNode child, int line) {
+		GpuNode node = GpuNode(op, type, line);
+		node.children.push(child);
+		return node;
 	}
 
-	private bool callResolvesToBuiltin(Node? expression, Map<string, Node> varTypes) {
-		if (expression == null || expression.kind != NK_CALL_EXPR || expression.callee == null || expression.callee.kind != NK_IDENTIFIER) { return false; }
-		string name = expression.callee.name;
-		if (!self.builtin(name) || varTypes.has(name)) { return false; }
-		if (!self.analyzed.funcTable.has(name)) { return true; }
-		if (self.analyzed.hostedCallKeys.has(AstIdentity.key(expression))) { return true; }
-		Node declaration = self.analyzed.funcTable.get(name);
-		return declaration.bodyNode == null && self.hostedAbi.exactFunction(name);
+	class GpuNode binary(string op, GpuType type, GpuNode first, GpuNode second, int line) {
+		GpuNode node = GpuNode(op, type, line);
+		node.children.push(first);
+		node.children.push(second);
+		return node;
 	}
 
-	public bool callResolvesToIntrinsic(Node? expression, Map<string, Node> varTypes) {
-		if (expression == null || expression.kind != NK_CALL_EXPR || expression.callee == null || expression.callee.kind != NK_IDENTIFIER) {
-			return false;
-		}
-		string name = expression.callee.name;
-		if (name == "gpu_id") {
-			return !varTypes.has(name) && !self.analyzed.funcTable.has(name);
-		}
-		return self.callResolvesToBuiltin(expression, varTypes);
-	}
-
-	public bool callResolvesToSourceSymbol(Node? expression, Map<string, Node> varTypes) {
-		if (expression == null || expression.kind != NK_CALL_EXPR || expression.callee == null || expression.callee.kind != NK_IDENTIFIER) {
-			return false;
-		}
-		string name = expression.callee.name;
-		return self.analyzed.funcTable.has(name) && !self.callResolvesToIntrinsic(expression, varTypes);
-	}
-
-	public string contextualExprBase(Node? expression, Map<string, Node> varTypes) {
-		if (expression == null) { return ""; }
-		if (expression.kind == NK_FLOAT_LITERAL) { return "float"; }
-		if (expression.kind == NK_INT_LITERAL) { return "int"; }
-		if (expression.kind == NK_BOOL_LITERAL) { return "bool"; }
-		if (expression.kind == NK_BINARY_EXPR) {
-			string op = expression.op;
-			if (op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">=" || op == "&&" || op == "||") {
-				return "bool";
-			}
-			string left = self.contextualExprBase(expression.left, varTypes);
-			string right = self.contextualExprBase(expression.right, varTypes);
-			if (left == "float" || right == "float") { return "float"; }
-			if (left == right && left != "") { return left; }
-		}
-		if (expression.kind == NK_UNARY_EXPR) {
-			if (expression.op == "!") { return "bool"; }
-			return self.contextualExprBase(expression.operand, varTypes);
-		}
-		if (expression.kind == NK_TERNARY_EXPR) {
-			string whenTrue = self.contextualExprBase(expression.trueExpr, varTypes);
-			string whenFalse = self.contextualExprBase(expression.falseExpr, varTypes);
-			if (whenTrue == whenFalse) { return whenTrue; }
-			if ((whenTrue == "int" && whenFalse == "float") || (whenTrue == "float" && whenFalse == "int")) {
-				return "float";
-			}
-		}
-		if (expression.kind == NK_CAST_EXPR && expression.targetType != null) {
-			return expression.targetType.base;
-		}
-		if (expression.kind == NK_CALL_EXPR && expression.callee != null && expression.callee.kind == NK_IDENTIFIER) {
-			string name = expression.callee.name;
-			bool intrinsic = self.callResolvesToIntrinsic(expression, varTypes);
-			if (intrinsic && name == "gpu_id") { return "int"; }
-			if (intrinsic && self.floatBuiltin(name)) { return "float"; }
-			if (intrinsic && self.sameTypeBuiltin(name) && expression.args().length > 0) {
-				return self.contextualExprBase(expression.args().get(0), varTypes);
-			}
-		}
-		Node? inferred = self.expressions.inferSpecializationWithoutMemo(expression, varTypes);
-		if (inferred != null) { return inferred.base; }
-		return "";
-	}
-
-	private Node? contextualExprTypeUnmemoized(Node? expression, Map<string, Node> varTypes) {
-		if (expression == null) { return null; }
-		if (expression.kind == NK_TERNARY_EXPR) {
-			/* A ternary over whole buffers keeps the array type, so the kernel
-			 * contract can reject it instead of typing it as one element. */
-			Node? whenTrue = self.contextualExprTypeUnmemoized(expression.trueExpr, varTypes);
-			if (whenTrue != null && whenTrue.isArray) { return whenTrue; }
-		}
-		bool contextual = expression.kind == NK_FLOAT_LITERAL || expression.kind == NK_INT_LITERAL || expression.kind == NK_BOOL_LITERAL || expression.kind == NK_BINARY_EXPR || expression.kind == NK_UNARY_EXPR || expression.kind == NK_TERNARY_EXPR || expression.kind == NK_CAST_EXPR;
-		if (expression.kind == NK_CALL_EXPR && expression.callee != null && expression.callee.kind == NK_IDENTIFIER) {
-			contextual = self.callResolvesToIntrinsic(expression, varTypes);
-		}
-		if (contextual) {
-			string base = self.contextualExprBase(expression, varTypes);
-			if (base != "") { return SemanticTypeSystem.primitive(base); }
-		}
-		return self.expressions.infer(expression, varTypes);
-	}
-
-	public Node? contextualExprType(Node? expression, Map<string, Node> varTypes) { return self.contextualExprTypeUnmemoized(expression, varTypes); }
+	public GpuNode child(int position) { return self.children.get(position); }
 }
 
-/* One lexical binding a kernel body introduced, with the type it shadowed. */
-
-class GpuKernelBinding {
+/* One struct field with its place in the canonical layout. */
+class GpuFieldLayout {
 	public string name;
-	public Node? previousType;
+	public string sourceName;
+	public GpuType type;
+	public int offset;
+	public int size;
+	public int align;
+	public bool isPosition;
+	public bool isFlat;
 
-	public GpuKernelBinding(string name) {
+	public GpuFieldLayout(string name, string sourceName, GpuType type) {
 		self.name = name;
-		self.previousType = null;
+		self.sourceName = sourceName;
+		self.type = type;
+		self.offset = 0;
+		self.size = 0;
+		self.align = 0;
+		self.isPosition = false;
+		self.isFlat = false;
 	}
 }
 
-/* The complete WGSL kernel contract, checked in the analyzer stage for every
- * @gpu declaration whether or not a dispatch reaches it.  Each rule and
- * diagnostic mirrors the Python compiler's GpuKernelValidator. */
+/* A GPU-legal struct and its layout: that of its C11 twin (section 2.6).
+ * `compilerMade` marks a uniform block, which has no source declaration. */
+class GpuStructInfo {
+	public string name;
+	public string cName;
+	public Vector<GpuFieldLayout> fields;
+	public int size;
+	public int align;
+	public bool compilerMade;
 
-class GpuKernelValidator {
-	private Analyzed analyzed;
-	private GpuSemantics semantics;
-	private string functionName;
-	private Map<string, bool> scalarParams;
-	private Map<string, bool> arrayParams;
-	private Map<string, bool> locals;
-	private Map<string, Node> varTypes;
-	private Vector<GpuKernelBinding> bindings;
-	private Vector<int> scopeStarts;
-
-	public GpuKernelValidator(Analyzed analyzed, GpuSemantics semantics) {
-		self.analyzed = analyzed;
-		self.semantics = semantics;
-		self.functionName = "";
-		self.scalarParams = {};
-		self.arrayParams = {};
-		self.locals = {};
-		self.varTypes = {};
-		self.bindings = [];
-		self.scopeStarts = [];
+	public GpuStructInfo(string name, string cName) {
+		self.name = name;
+		self.cName = cName;
+		self.fields = [];
+		self.size = 0;
+		self.align = 1;
+		self.compilerMade = false;
 	}
 
-	class void fail(string message, Node site) { FeDiagnosticSources.fail(message, site.line, site.col); }
+	public int fieldIndex(string name) {
+		for (int index = 0; index < self.fields.length; index++) {
+			if (self.fields.get(index).sourceName == name) { return index; }
+		}
+		return -1;
+	}
+}
 
-	private void error(string message, Node site) { GpuKernelValidator.fail("@gpu function '" + self.functionName + "': " + message, site); }
+/* One entry-point parameter after classification (section 2.8). `role` is
+ * "context", "input" (a `@vertex_input` struct or a pixel stage's interface
+ * struct), "uniform", "resource" or "shared". */
+class GpuParameter {
+	public string name;
+	public string safeName;
+	public string role;
+	public int line;
+	public int col;
+	public GpuType type;
+	public string typeText;
+	public string resource;
+	public string kind;
+	public string access;
+	public int dimension;
+	public string sample;
+	public int format;
+	public int length;
+	public bool perInstance;
+	/* Assigned when the entry's body has been typed. */
+	public int slot;
+	public int uniformField;
+	public int lengthField;
+	public int inputIndex;
+	public int sharedIndex;
+	/* Body facts. */
+	public bool lengthRead;
+	public bool guarded;
+	public int elementIndexedReads;
+	public int otherReads;
 
-	/* Validate one analyzed kernel.  `variables` holds the globals and the
-	 * parameters as the body binds them; it is copied, never mutated. */
-	public void validate(Node kernel, Map<string, Node> variables) {
-		self.functionName = kernel.name;
-		self.scalarParams = {};
-		self.arrayParams = {};
-		self.locals = {};
-		self.varTypes = {};
-		self.varTypes.merge(variables);
-		self.bindings = [];
-		self.scopeStarts = [];
-		for parameter in kernel.params() {
-			self.validateType(parameter.type, "parameter '" + parameter.name + "'", kernel, true);
-			if (parameter.type.isArray) {
-				self.arrayParams.put(parameter.name, true);
-			} else {
-				self.scalarParams.put(parameter.name, true);
-			}
-		}
-		Node? returnType = kernel.returnType;
-		bool voidResult = returnType != null && returnType.base == "void" && returnType.pointerDepth == 0 && !returnType.isArray && returnType.genericArgs().length == 0;
-		if (returnType != null && !voidResult) {
-			if (!returnType.isArray) {
-				self.error("return type must be void, int[], or float[], got '" + returnType.base + "'", kernel);
-			} else if (returnType.base != "int" && returnType.base != "float") {
-				self.error("return type must be void, int[], or float[], got '" + returnType.base + "[]'", kernel);
-			}
-		}
-		if (kernel.bodyNode == null) {
-			self.error("GPU kernels require a body", kernel);
-		}
-		self.validateBlock(kernel.bodyNode);
+	public GpuParameter(string name, string safeName, string role, int line, int col, string typeText) {
+		self.name = name;
+		self.safeName = safeName;
+		self.role = role;
+		self.line = line;
+		self.col = col;
+		self.type = GpuType.voidType();
+		self.typeText = typeText;
+		self.resource = "";
+		self.kind = "";
+		self.access = "";
+		self.dimension = 0;
+		self.sample = "";
+		self.format = 0;
+		self.length = 0;
+		self.perInstance = false;
+		self.slot = -1;
+		self.uniformField = -1;
+		self.lengthField = -1;
+		self.inputIndex = -1;
+		self.sharedIndex = -1;
+		self.lengthRead = false;
+		self.guarded = false;
+		self.elementIndexedReads = 0;
+		self.otherReads = 0;
 	}
 
-	private void pushScope() { self.scopeStarts.push(self.bindings.length); }
+	public bool elementIndexed() { return self.kind == "buffer" && self.elementIndexedReads > 0 && self.otherReads == 0; }
 
-	private void popScope() {
-		int start = self.scopeStarts.pop();
-		while (self.bindings.length > start) {
-			GpuKernelBinding binding = self.bindings.pop();
-			self.locals.remove(binding.name);
-			Node? previousType = binding.previousType;
-			if (previousType != null) {
-				self.varTypes.put(binding.name, previousType);
-			} else {
-				self.varTypes.remove(binding.name);
-			}
-		}
-		int index = 0;
-		while (index < self.bindings.length) {
-			self.locals.put(self.bindings.get(index).name, true);
-			index = index + 1;
-		}
+	public bool needsLength() { return self.kind == "buffer" && (self.lengthRead || self.guarded); }
+
+	/* Whether a typed GPU call passes an argument for it (section 2.10). */
+	public bool binds() { return self.role == "uniform" || self.role == "resource"; }
+}
+
+/* A named, typed parameter or local of a GPU function. */
+class GpuVariable {
+	public string name;
+	public GpuType type;
+
+	public GpuVariable(string name, GpuType type) {
+		self.name = name;
+		self.type = type;
+	}
+}
+
+/* One function of the GPU call graph with its typed body. `writtenParams`
+ * are the parameters the body assigns: Stage 4 copies each into a local.
+ * `callees` are the keys of the helpers the body calls, in first-call order. */
+class GpuFunctionInfo {
+	public string key;
+	public string name;
+	public string sourceName;
+	public Node declaration;
+	public Vector<GpuVariable> params;
+	public Map<int, bool> writtenParams;
+	public GpuType returnType;
+	public Vector<GpuVariable> locals;
+	public GpuNode? body;
+	public Vector<string> callees;
+	public bool usesDiscard;
+	public int features;
+	public Vector<string> structs;
+	public bool valid;
+
+	public GpuFunctionInfo(string key, string name, string sourceName, Node declaration) {
+		self.key = key;
+		self.name = name;
+		self.sourceName = sourceName;
+		self.declaration = declaration;
+		self.params = [];
+		self.writtenParams = {};
+		self.returnType = GpuType.voidType();
+		self.locals = [];
+		self.body = null;
+		self.callees = [];
+		self.usesDiscard = false;
+		self.features = 0;
+		self.structs = [];
+		self.valid = true;
 	}
 
-	private void declare(string name, Node? type) {
-		GpuKernelBinding binding = GpuKernelBinding(name);
-		if (self.varTypes.has(name)) {
-			binding.previousType = self.varTypes.get(name);
+	public GpuNode typedBody() {
+		GpuNode? body = self.body;
+		if (body == null) {
+			fprintf(stderr, "internal compiler error: GPU function '%s' has no typed body\n", self.name);
+			exit(1);
 		}
-		self.bindings.push(binding);
-		self.locals.put(name, true);
-		if (type != null) {
-			self.varTypes.put(name, type);
-		} else {
-			self.varTypes.remove(name);
-		}
+		return body;
+	}
+}
+
+/* One `@gpu` entry point. `interfaceStruct` is the struct a vertex stage
+ * returns and a pixel stage takes; `outputType` a pixel stage's return type;
+ * `helpers` the keys of every helper the entry reaches, callees first.
+ * `sourceLine` is the combined line of the declaration that decides the
+ * module unit defining the entry's descriptor: the function's, or its
+ * class's for a method. */
+class GpuEntryInfo {
+	public string name;
+	public string key;
+	public string stage;
+	public Node declaration;
+	public string cFunction;
+	public string cName;
+	public string symbol;
+	public string context;
+	public string shape;
+	public int workgroupX;
+	public int workgroupY;
+	public int workgroupZ;
+	public Vector<GpuParameter> params;
+	public string interfaceStruct;
+	public GpuType outputType;
+	public GpuStructInfo? uniformStruct;
+	public int slots;
+	public GpuFunctionInfo? functionInfo;
+	public Vector<string> helpers;
+	public int requiredFeatures;
+	public bool valid;
+	public int sourceLine;
+
+	public GpuEntryInfo(string name, string key, string stage, Node declaration, string cFunction) {
+		self.name = name;
+		self.key = key;
+		self.stage = stage;
+		self.declaration = declaration;
+		self.cFunction = cFunction;
+		self.cName = cFunction + "__gpu";
+		self.symbol = "btrc_" + cFunction;
+		self.context = "";
+		self.shape = "";
+		self.workgroupX = 1;
+		self.workgroupY = 1;
+		self.workgroupZ = 1;
+		self.params = [];
+		self.interfaceStruct = "";
+		self.outputType = GpuType.voidType();
+		self.uniformStruct = null;
+		self.slots = 0;
+		self.functionInfo = null;
+		self.helpers = [];
+		self.requiredFeatures = 0;
+		self.valid = true;
+		self.sourceLine = 0;
 	}
 
-	private bool knows(string name) { return self.scalarParams.has(name) || self.arrayParams.has(name) || self.locals.has(name); }
-
-	private Node? typeOf(Node? expression) { return self.semantics.contextualExprType(expression, self.varTypes); }
-
-	private string formatType(Node type) {
-		string result = type.base;
-		if (type.genericArgs().length > 0) {
-			result = result + "<";
-			int index = 0;
-			while (index < type.genericArgs().length) {
-				if (index > 0) { result = result + ", "; }
-				result = result + self.formatType(type.genericArgs().get(index));
-				index = index + 1;
-			}
-			result = result + ">";
+	/* The uniform and resource parameters a typed call binds, in order. */
+	public Vector<GpuParameter> bindings() {
+		Vector<GpuParameter> result = [];
+		for parameter in self.params {
+			if (parameter.binds()) { result.push(parameter); }
 		}
-		int depth = 0;
-		while (depth < type.pointerDepth) {
-			result = result + "*";
-			depth = depth + 1;
-		}
-		if (type.isArray) { result = result + "[]"; }
 		return result;
 	}
 
-	private void validateType(Node? type, string subject, Node site, bool allowArray) {
-		if (type == null) { return; }
-		Node resolved = type;
-		if (resolved.isNullable) {
-			self.error("nullable types not allowed in " + subject, site);
+	public GpuFunctionInfo typedFunction() {
+		GpuFunctionInfo? typed = self.functionInfo;
+		if (typed == null) {
+			fprintf(stderr, "internal compiler error: GPU entry '%s' has no typed function\n", self.name);
+			exit(1);
 		}
-		if (resolved.pointerDepth > 0) {
-			self.error("pointer types not allowed in " + subject, site);
-		}
-		if (resolved.isArray && allowArray) {
-			if (resolved.isConst || resolved.isVolatile) {
-				self.error("GPU array buffers are read-write and cannot be const- or volatile-qualified in " + subject, site);
-			}
-			if (resolved.base != "int" && resolved.base != "float") {
-				self.error("array element type must be int or float in " + subject + ", got '" + resolved.base + "'", site);
-			}
-			return;
-		}
-		if (resolved.isArray) {
-			self.error("array types not allowed in " + subject, site);
-		}
-		if (resolved.genericArgs().length > 0) {
-			self.error("generic types not allowed in " + subject, site);
-		}
-		if (resolved.base != "int" && resolved.base != "float" && resolved.base != "bool") {
-			self.error("type '" + resolved.base + "' not allowed in " + subject + " (use int, float, or bool)", site);
-		}
+		return typed;
+	}
+}
+
+/* Everything Stage 4 needs to build one IRGpuModule. `structs` is keyed by
+ * the struct's C name; `structOrder` lists those keys in registration order. */
+class GpuProgram {
+	public Vector<GpuEntryInfo> entries;
+	public Map<string, GpuFunctionInfo> functions;
+	public Map<string, GpuStructInfo> structs;
+	public Vector<string> structOrder;
+
+	public GpuProgram() {
+		self.entries = [];
+		self.functions = {};
+		self.structs = {};
+		self.structOrder = [];
 	}
 
-	private void validateBlock(Node? block) {
-		if (block == null) { return; }
-		self.pushScope();
-		for statement in block.statements() {
-			self.validateStatement(statement);
+	public GpuEntryInfo? entry(string key) {
+		for candidate in self.entries {
+			if (candidate.key == key) { return candidate; }
 		}
-		self.popScope();
+		return null;
 	}
 
-	private string statementLabel(Node statement) {
-		if (statement.kind == NK_GOTO_STMT) { return "goto"; }
-		if (statement.kind == NK_LABEL_STMT) { return "labeled"; }
-		if (statement.kind == NK_BLOCK) { return "nested block"; }
-		if (statement.kind == NK_DO_WHILE_STMT) { return "do-while"; }
-		if (statement.kind == NK_FOR_IN_STMT) { return "for-in"; }
-		if (statement.kind == NK_PARALLEL_FOR_STMT) { return "parallel for"; }
-		if (statement.kind == NK_SWITCH_STMT) { return "switch"; }
-		if (statement.kind == NK_DELETE_STMT) { return "delete"; }
-		if (statement.kind == NK_TRY_CATCH_STMT) { return "try/catch"; }
-		if (statement.kind == NK_THROW_STMT) { return "throw"; }
-		if (statement.kind == NK_KEEP_STMT) { return "keep"; }
-		if (statement.kind == NK_RELEASE_STMT) { return "release"; }
-		return "this";
+	public void addStruct(string cName, GpuStructInfo info) {
+		if (!self.structs.has(cName)) { self.structOrder.push(cName); }
+		self.structs.put(cName, info);
 	}
 
-	private void validateStatement(Node statement) {
-		if (statement.kind == NK_VAR_DECL_STMT) {
-			if (statement.initializer != null) {
-				self.validateExpression(statement.initializer, false);
-			}
-			Node? localType = statement.type;
-			if (localType == null) { localType = self.inferredLocalType(statement.initializer); }
-			self.validateType(localType, "variable '" + statement.name + "'", statement, false);
-			self.declare(statement.name, localType);
-			return;
+	/* The first registered struct whose module name is `name`, or null. */
+	public GpuStructInfo? structNamed(string name) {
+		for key in self.structOrder {
+			GpuStructInfo info = self.structs.get(key);
+			if (info.name == name) { return info; }
 		}
-		if (statement.kind == NK_RETURN_STMT) {
-			if (statement.valueNode != null) { self.validateExpression(statement.valueNode, false); }
-			return;
-		}
-		if (statement.kind == NK_IF_STMT) {
-			self.validateExpression(statement.condition, false);
-			self.validateCondition(statement.condition);
-			self.validateBlock(statement.thenBlock);
-			if (statement.elseBlock != null && statement.elseBlock.kind == NK_ELSE_BLOCK) {
-				self.validateBlock(statement.elseBlock.bodyNode);
-			} else if (statement.elseBlock != null && statement.elseBlock.kind == NK_ELSE_IF) {
-				self.validateStatement(statement.elseBlock.ifStmt);
-			}
-			return;
-		}
-		if (statement.kind == NK_WHILE_STMT) {
-			self.validateExpression(statement.condition, false);
-			self.validateCondition(statement.condition);
-			self.validateBlock(statement.bodyNode);
-			return;
-		}
-		if (statement.kind == NK_C_FOR_STMT) {
-			self.pushScope();
-			if (statement.init != null && statement.init.kind == NK_FOR_INIT_VAR) {
-				for declaration in statement.init.declarations() { self.validateStatement(declaration); }
-			} else if (statement.init != null && statement.init.kind == NK_FOR_INIT_EXPR) {
-				self.validateUpdate(statement.init.expression);
-			}
-			if (statement.condition != null) {
-				self.validateExpression(statement.condition, false);
-				self.validateCondition(statement.condition);
-			}
-			if (statement.update != null) { self.validateUpdate(statement.update); }
-			self.validateBlock(statement.bodyNode);
-			self.popScope();
-			return;
-		}
-		if (statement.kind == NK_EXPR_STMT) {
-			if (!self.isExpressionStatement(statement.expr)) {
-				self.error("expression statement must be an assignment, increment, decrement, or WGSL built-in call", statement.expr);
-			}
-			self.validateExpression(statement.expr, self.isUpdateStatement(statement.expr));
-			return;
-		}
-		if (statement.kind == NK_BREAK_STMT || statement.kind == NK_CONTINUE_STMT) { return; }
-		self.error(self.statementLabel(statement) + " statement is not allowed in GPU functions", statement);
+		return null;
+	}
+}
+
+/* An integer constant expression's value, or none. */
+class GpuIntegerConstant {
+	public bool known;
+	public long long value;
+
+	public GpuIntegerConstant(bool known, long long value) {
+		self.known = known;
+		self.value = value;
 	}
 
-	/* `var alias = buffer` binds a pointer to the buffer, as it does in host
-	 * code; only an aggregate literal infers array storage. */
-	private Node? inferredLocalType(Node? initializer) {
-		Node? inferred = self.typeOf(initializer);
-		if (initializer == null || inferred == null || !inferred.isArray || initializer.kind == NK_BRACE_INITIALIZER || initializer.kind == NK_LIST_LITERAL) {
-			return inferred;
-		}
-		return TypeShape.withOuterPointer(TypeShape.withoutOuterArray(inferred));
+	class GpuIntegerConstant none() { return GpuIntegerConstant(false, 0LL); }
+
+	class GpuIntegerConstant of(long long value) { return GpuIntegerConstant(true, value); }
+}
+
+/* One `@gpu` declaration found in source order, with the owner a method
+ * belongs to ("" for a free function) and the line that decides its module
+ * unit. */
+class GpuEntryDeclaration {
+	public string owner;
+	public Node declaration;
+	public int sourceLine;
+
+	public GpuEntryDeclaration(string owner, Node declaration, int sourceLine) {
+		self.owner = owner;
+		self.declaration = declaration;
+		self.sourceLine = sourceLine;
+	}
+}
+
+/* A scope entry of a typed body: `kind` is "local", "param" or "binding". */
+class GpuScopeBinding {
+	public string kind;
+	public int index;
+
+	public GpuScopeBinding(string kind, int index) {
+		self.kind = kind;
+		self.index = index;
+	}
+}
+
+/* The one layout rule: fields in declaration order, each at the next
+ * multiple of its alignment; the struct is as aligned as its widest field and
+ * its size is rounded up to that alignment. */
+class GpuStructLayout {
+	private GpuCatalog catalog;
+	private GpuProgram program;
+
+	public GpuStructLayout(GpuCatalog catalog, GpuProgram program) {
+		self.catalog = catalog;
+		self.program = program;
 	}
 
-	private void validateUpdate(Node expression) {
-		if (expression.kind == NK_COMMA_EXPR) {
-			// A for-header comma list: each operand is its own update.
-			for element in expression.elements() { self.validateUpdate(element); }
-			return;
+	public GpuSizeAlign sizeAlign(GpuType gpuType) {
+		if (gpuType.kind == "array") {
+			GpuSizeAlign element = self.sizeAlign(gpuType.elementType());
+			return GpuSizeAlign(element.size * gpuType.length, element.align);
 		}
-		bool update = self.isUpdateStatement(expression);
-		if (!update) {
-			self.error("for-loop initializer/update must update a variable or buffer element", expression);
-		}
-		self.validateExpression(expression, update);
-	}
-
-	private void validateCondition(Node? expression) {
-		Node? type = self.typeOf(expression);
-		if (expression != null && type != null && type.base != "bool") {
-			self.error("control-flow condition must be bool, got '" + type.base + "'", expression);
-		}
-	}
-
-	private bool isUpdateStatement(Node? expression) { return expression != null && (expression.kind == NK_ASSIGN_EXPR || (expression.kind == NK_UNARY_EXPR && (expression.op == "++" || expression.op == "--"))); }
-
-	private bool isExpressionStatement(Node? expression) { return self.isUpdateStatement(expression) || (expression != null && expression.kind == NK_CALL_EXPR); }
-
-	private string expressionLabel(Node expression) {
-		if (StringConstant.isNode(expression)) { return "string literal"; }
-		if (expression.kind == NK_CHAR_LITERAL) { return "character literal"; }
-		if (expression.kind == NK_SELF_EXPR) { return "self"; }
-		if (expression.kind == NK_SUPER_EXPR) { return "super"; }
-		if (expression.kind == NK_SIZEOF_EXPR) { return "sizeof"; }
-		if (expression.kind == NK_LIST_LITERAL) { return "list literal"; }
-		if (expression.kind == NK_MAP_LITERAL) { return "map literal"; }
-		if (expression.kind == NK_BRACE_INITIALIZER) { return "brace initializer"; }
-		if (expression.kind == NK_F_STRING_LITERAL) { return "f-string"; }
-		if (expression.kind == NK_NEW_EXPR) { return "new expression"; }
-		if (expression.kind == NK_TUPLE_LITERAL) { return "tuple literal"; }
-		if (expression.kind == NK_LAMBDA_EXPR) { return "lambda"; }
-		if (expression.kind == NK_SPAWN_EXPR) { return "spawn"; }
-		return "expression";
-	}
-
-	private void validateExpression(Node? expression, bool update) {
-		if (expression == null) { return; }
-		if (expression.kind == NK_INT_LITERAL) {
-			IntegerLiteral literal = IntegerLiteral(expression.raw);
-			if (literal.details().magnitude > 2147483647ULL) {
-				self.error("integer literal is outside the WGSL i32 range", expression);
+		if (gpuType.kind == "struct") {
+			GpuStructInfo? info = self.program.structNamed(gpuType.structName);
+			if (info == null) {
+				fprintf(stderr, "internal compiler error: GPU struct '%s' has no layout\n", gpuType.structName);
+				exit(1);
 			}
-			string typeName = literal.typeName(self.analyzed.longBits);
-			if (typeName != "int") {
-				self.error("integer literal must be int, got '" + typeName + "'", expression);
-			}
-			return;
+			return GpuSizeAlign(info.size, info.align);
 		}
-		if (expression.kind == NK_FLOAT_LITERAL) {
-			FloatLiteral literal = FloatLiteral(expression.raw);
-			if (literal.narrowingProblem(literal.doubleValue()) != "") {
-				self.error("floating literal is outside the WGSL f32 range", expression);
-			}
-			return;
+		return self.catalog.layout(gpuType);
+	}
+
+	/* Assign every field's offset, then the struct's size and alignment. */
+	public void place(GpuStructInfo info, int roundTo) {
+		int offset = 0;
+		int widest = 1;
+		for member in info.fields {
+			GpuSizeAlign measured = self.sizeAlign(member.type);
+			member.size = measured.size;
+			member.align = measured.align;
+			offset = GpuStructLayout.roundUp(offset, member.align);
+			member.offset = offset;
+			offset = offset + member.size;
+			if (member.align > widest) { widest = member.align; }
 		}
-		if (expression.kind == NK_BOOL_LITERAL) { return; }
-		if (expression.kind == NK_NULL_LITERAL) {
-			self.error("null has no WGSL value representation", expression);
+		info.align = widest;
+		info.size = GpuStructLayout.roundUp(GpuStructLayout.roundUp(offset, widest), roundTo);
+	}
+
+	class int roundUp(int value, int multiple) { return (value + multiple - 1) / multiple * multiple; }
+}
+
+/* Canonical literal spellings of the GPU IR (section 3.2). */
+class GpuLiterals {
+	class string hexDigits(unsigned long long value, int width) {
+		string alphabet = "0123456789abcdef";
+		Vector<string> digits = [];
+		unsigned long long rest = value;
+		while (rest != 0ULL || digits.length < width) {
+			digits.push(alphabet.substring((int)(rest & 15ULL), 1));
+			rest = rest >> 4;
+		}
+		digits.reverse();
+		return Strings.join(digits, "");
+	}
+
+	/* A value rounded to binary32, as a C99 hexadecimal float. A value at or
+	 * past the overflow midpoint 2^128 - 2^103 rounds to infinity. */
+	class string floatText(double value) {
+		double overflow = 340282356779733661637539395458142568448.0;
+		if (value >= overflow) { return "inf"; }
+		if (value <= -overflow) { return "-inf"; }
+		float narrowed = (float)value;
+		unsigned int bits = 0;
+		memcpy(&bits, &narrowed, sizeof(float));
+		string sign = (bits >> 31) != 0 ? "-" : "";
+		unsigned int exponent = (bits >> 23) & 255;
+		unsigned int mantissa = bits & 8388607;
+		if (exponent == 255) { return mantissa != 0 ? "nan" : sign + "inf"; }
+		if (exponent == 0 && mantissa == 0) { return sign + "0x0p+0"; }
+		int power = 0;
+		if (exponent == 0) {
+			/* Subnormal: shift the leading one up to the implicit position. */
+			power = -126;
+			while ((mantissa & 8388608) == 0) {
+				mantissa = mantissa << 1;
+				power = power - 1;
+			}
+			mantissa = mantissa & 8388607;
+		} else {
+			power = (int)exponent - 127;
+		}
+		string digits = GpuLiterals.hexDigits((unsigned long long)(mantissa << 1), 6);
+		int end = digits.length;
+		while (end > 0 && digits[end - 1] == '0') { end--; }
+		string point = end > 0 ? "." + digits.substring(0, end) : "";
+		string direction = power >= 0 ? "+" : "-";
+		int magnitude = power >= 0 ? power : -power;
+		return f"{sign}0x1{point}p{direction}{magnitude}";
+	}
+
+	/* An integer wrapped to its type's width: decimal, with `u` when unsigned. */
+	class string integerText(long long value, string scalar) {
+		unsigned long long raw = (unsigned long long)value;
+		if (scalar == "u64") { return f"{raw}u"; }
+		if (scalar == "i64") { return f"{value}"; }
+		unsigned long long masked = raw & (scalar == "u8" ? 255ULL : 4294967295ULL);
+		if (scalar == "u8" || scalar == "u32") { return f"{masked}u"; }
+		long long wrapped = masked >= 2147483648ULL ? (long long)masked - 4294967296LL : (long long)masked;
+		return f"{wrapped}";
+	}
+
+	class long long integerValue(string text) {
+		int end = text.length;
+		while (end > 0 && text[end - 1] == 'u') { end--; }
+		int index = 0;
+		bool negative = false;
+		if (end > 0 && text[0] == '-') {
+			negative = true;
+			index = 1;
+		}
+		unsigned long long magnitude = 0ULL;
+		while (index < end) {
+			magnitude = magnitude * 10ULL + (unsigned long long)((int)text[index] - (int)'0');
+			index++;
+		}
+		return negative ? (long long)(0ULL - magnitude) : (long long)magnitude;
+	}
+}
+
+/* Find the entry points, walk their call graphs and type every body. */
+class GpuAnalyzer {
+	private Analyzed analyzed;
+	public GpuCatalog catalog;
+	public GpuProgram program;
+	public GpuStructLayout layout;
+	private Map<string, bool> structStates = {};
+	private Map<string, Node> entryDecls = {};
+	private Vector<string> inProgress = [];
+	private Map<string, bool> functionNames = {};
+	/* The program's functions and globals as the reference declaration index
+	 * keeps them: a definition supersedes a prototype, and a global's first
+	 * definition supersedes its declarations. */
+	private Map<string, Node> functions = {};
+	private Map<string, Node> globals = {};
+
+	public GpuAnalyzer(Analyzed analyzed) {
+		self.analyzed = analyzed;
+		self.catalog = GpuCatalog.shared();
+		self.program = GpuProgram();
+		self.layout = GpuStructLayout(self.catalog, self.program);
+	}
+
+	/* ---- discovery ---- */
+
+	class string callableKey(string owner, string name) { return owner.isEmpty() ? name : owner + "." + name; }
+
+	/* Every `@gpu` declaration of the program, in source order. */
+	public Vector<GpuEntryDeclaration> entryDeclarations(Node program) {
+		Vector<GpuEntryDeclaration> found = [];
+		for declaration in program.declarations() {
+			if (declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null) {
+				found.push(GpuEntryDeclaration("", declaration, declaration.line));
+			} else if (declaration.kind == NK_CLASS_DECL) {
+				for member in declaration.members() {
+					if (member.kind == NK_METHOD_DECL && member.gpu != null) { found.push(GpuEntryDeclaration(declaration.name, member, declaration.line)); }
+				}
+			}
+		}
+		return found;
+	}
+
+	private void indexDeclarations(Node program) {
+		Map<string, Node> definitions = {};
+		for declaration in program.declarations() {
+			if (declaration.kind == NK_FUNCTION_DECL) {
+				if (!self.functions.has(declaration.name) || (declaration.bodyNode != null && self.functions.get(declaration.name).bodyNode == null)) { self.functions.put(declaration.name, declaration); }
+			} else if (declaration.kind == NK_VAR_DECL_STMT) {
+				bool externOnly = declaration.type != null && declaration.type.isExtern && declaration.initializer == null;
+				if (!externOnly && !definitions.has(declaration.name)) { definitions.put(declaration.name, declaration); }
+				if (!self.globals.has(declaration.name)) { self.globals.put(declaration.name, declaration); }
+			}
+		}
+		for name in definitions.keys() { self.globals.put(name, definitions.get(name)); }
+	}
+
+	/* Classify every entry, then type the entries and what they reach. */
+	public GpuProgram analyzeProgram(Node program) {
+		self.indexDeclarations(program);
+		Vector<GpuEntryDeclaration> declarations = self.entryDeclarations(program);
+		for found in declarations { self.entryDecls.put(GpuAnalyzer.callableKey(found.owner, found.declaration.name), found.declaration); }
+		Vector<GpuEntryInfo> entries = [];
+		for found in declarations {
+			GpuEntryInfo entry = self.classifyEntry(found.owner, found.declaration);
+			entry.sourceLine = found.sourceLine;
+			entries.push(entry);
+		}
+		for entry in entries {
+			self.program.entries.push(entry);
+			if (!entry.valid || entry.declaration.bodyNode == null) {
+				entry.valid = false;
+				continue;
+			}
+			GpuBodyTyper(self, entry, null).typeEntry();
+			self.finishEntry(entry);
+		}
+		return self.program;
+	}
+
+	/* ---- diagnostics ---- */
+
+	public void error(string message, Node node) { FeDiagnosticSources.fail(message, node.line, node.col); }
+
+	public void entryError(string entryName, string detail, Node node) { self.error(f"@gpu function '{entryName}': {detail}", node); }
+
+	/* ---- declarations ---- */
+
+	public bool isEntryKey(string key) { return self.entryDecls.has(key); }
+
+	/* The function a name declares, or null. */
+	public Node? functionDeclaration(string name) {
+		if (self.functions.has(name)) { return self.functions.get(name); }
+		if (self.analyzed.funcTable.has(name)) { return self.analyzed.funcTable.get(name); }
+		return null;
+	}
+
+	public bool declaresFunction(string name) { return self.functions.has(name) || self.analyzed.funcTable.has(name); }
+
+	public Node? globalDeclaration(string name) {
+		if (!self.globals.has(name)) { return null; }
+		return self.globals.get(name);
+	}
+
+	public bool isClass(string name) { return self.analyzed.classTable.has(name) || self.analyzed.genericClassTable.has(name); }
+
+	/* A method of a class, inherited ones included, as the class index keeps it. */
+	public Node? classMethod(string owner, string name) {
+		if (self.analyzed.classTable.has(owner)) { return self.analyzed.classMethod(owner, name); }
+		return self.analyzed.genericClassMethod(owner, name);
+	}
+
+	/* Whether a struct is known not to be GPU-legal yet; true when unknown. */
+	public bool structStateOrUnknown(string name) { return !self.structStates.has(name) || self.structStates.get(name); }
+
+	/* ---- types ---- */
+
+	/* A type as written, for diagnostics. */
+	public string typeText(Node? typeExpr) {
+		if (typeExpr == null) { return "var"; }
+		string text = typeExpr.base;
+		if (typeExpr.genericArgs().length > 0) {
+			Vector<string> arguments = [];
+			for argument in typeExpr.genericArgs() { arguments.push(self.typeText(argument)); }
+			text = text + "<" + Strings.join(arguments, ", ") + ">";
+		}
+		text = text + "*".repeat(typeExpr.pointerDepth);
+		if (typeExpr.isNullable) { text = text + "?"; }
+		if (typeExpr.isArray) { text = text + "[]"; }
+		return text;
+	}
+
+	/* Follow typedefs of a plain named type to the type they name. */
+	public Node resolveAlias(Node typeExpr) {
+		Map<string, bool> seen = {};
+		Node current = typeExpr;
+		while (self.analyzed.typedefTable.has(current.base) && !seen.has(current.base) && current.genericArgs().length == 0 && self.catalog.valueType(current.base) == null) {
+			seen.put(current.base, true);
+			Node target = self.analyzed.typedefTable.get(current.base);
+			if (target.pointerDepth != 0 || target.isArray || target.isNullable) {
+				return (current.pointerDepth != 0 || current.isArray) ? current : target;
+			}
+			if (current.pointerDepth != 0 || current.isArray || current.isNullable) {
+				Node merged = Node();
+				merged.kind = NK_TYPE_EXPR;
+				merged.base = target.base;
+				for argument in target.genericArgs() { merged.genericArgsMut().push(argument); }
+				merged.pointerDepth = current.pointerDepth;
+				merged.isArray = current.isArray;
+				merged.arraySize = current.arraySize;
+				for element in current.elements() { merged.elementsMut().push(element); }
+				merged.isNullable = current.isNullable;
+				current = merged;
+			} else {
+				current = target;
+			}
+		}
+		return current;
+	}
+
+	/* The declared struct a type base names, with or without `struct`; "" when none. */
+	public string structName(string base) {
+		string name = base.startsWith("struct ") ? base.substring(7, base.length - 7) : base;
+		if (!self.analyzed.structTable.has(name) || base.startsWith("union ") || base.startsWith("enum ")) { return ""; }
+		return name;
+	}
+
+	/* Why a type is not a GPU type: "double", or a D14 construct. */
+	public string nonGpuReason(Node typeExpr) {
+		Node resolved = self.resolveAlias(typeExpr);
+		if (resolved.pointerDepth != 0 || resolved.arrayPointerDepth != 0 || resolved.base == "__fn_ptr" || resolved.base == "__realtime_fn_ptr") { return "a pointer"; }
+		if (resolved.isNullable) { return "a nullable value"; }
+		if (resolved.base == "double" || resolved.base == "long double") { return "double"; }
+		if (resolved.base == "string") { return "a string"; }
+		if (resolved.base == "Tuple") { return "a tuple"; }
+		if (self.analyzed.classTable.has(resolved.base)) { return "a class value"; }
+		if (self.analyzed.genericClassTable.has(resolved.base)) { return "a collection"; }
+		return "";
+	}
+
+	/* The GPU value type a source type spells, or null. A struct type is
+	 * returned only when the struct is GPU-legal; asking registers the struct
+	 * and reports D10 to D12 once when it is not. */
+	public GpuType? valueType(Node? typeExpr, bool allowAtomic) {
+		if (typeExpr == null) { return null; }
+		Node resolved = self.resolveAlias(typeExpr);
+		if (resolved.pointerDepth != 0 || resolved.arrayPointerDepth != 0 || resolved.isNullable) { return null; }
+		GpuType? element = self.elementType(resolved, allowAtomic);
+		if (element == null) { return null; }
+		if (!resolved.isArray) { return element; }
+		if (resolved.elements().length > 0 || resolved.arraySize == null) { return null; }
+		GpuIntegerConstant length = self.constantInteger(resolved.arraySize);
+		if (!length.known || length.value <= 0LL) { return null; }
+		return GpuType.arrayOf(element, (int)length.value);
+	}
+
+	public GpuType? plainValueType(Node? typeExpr) { return self.valueType(typeExpr, false); }
+
+	private GpuType? elementType(Node resolved, bool allowAtomic) {
+		if (resolved.base == "Atomic" && resolved.genericArgs().length == 1) {
+			GpuType? inner = self.catalog.valueType(self.resolveAlias(resolved.genericArgs().get(0)).base);
+			if (allowAtomic && inner != null && (inner.equals(GpuType.intType()) || inner.equals(GpuType.uintType()))) { return GpuType.atomicOf(inner.scalar); }
+			return null;
+		}
+		if (resolved.genericArgs().length > 0) { return null; }
+		GpuType? direct = self.catalog.valueType(resolved.base);
+		if (direct != null) { return direct; }
+		string name = self.structName(resolved.base);
+		if (!name.isEmpty() && self.structIsLegal(name)) { return GpuType.structOf(self.program.structs.get(name).name); }
+		return null;
+	}
+
+	private long long wrapped(unsigned long long value) { return (long long)value; }
+
+	/* An integer constant expression's value, or none. */
+	public GpuIntegerConstant constantInteger(Node? expression) {
+		if (expression == null) { return GpuIntegerConstant.none(); }
+		if (expression.kind == NK_INT_LITERAL) { return GpuIntegerConstant.of(GpuAnalyzer.literalValue(expression)); }
+		if (expression.kind == NK_UNARY_EXPR && (expression.op == "-" || expression.op == "+" || expression.op == "~")) {
+			GpuIntegerConstant value = self.constantInteger(expression.operand);
+			if (!value.known) { return value; }
+			if (expression.op == "-") { return GpuIntegerConstant.of(self.wrapped(0ULL - (unsigned long long)value.value)); }
+			if (expression.op == "~") { return GpuIntegerConstant.of(~value.value); }
+			return value;
+		}
+		if (expression.kind == NK_BINARY_EXPR) {
+			GpuIntegerConstant left = self.constantInteger(expression.left);
+			GpuIntegerConstant right = self.constantInteger(expression.right);
+			if (!left.known || !right.known) { return GpuIntegerConstant.none(); }
+			long long l = left.value;
+			long long r = right.value;
+			unsigned long long ul = (unsigned long long)l;
+			unsigned long long ur = (unsigned long long)r;
+			if (expression.op == "+") { return GpuIntegerConstant.of(self.wrapped(ul + ur)); }
+			if (expression.op == "-") { return GpuIntegerConstant.of(self.wrapped(ul - ur)); }
+			if (expression.op == "*") { return GpuIntegerConstant.of(self.wrapped(ul * ur)); }
+			if (expression.op == "<<" && r >= 0LL && r < 63LL) { return GpuIntegerConstant.of(self.wrapped(ul << (int)r)); }
+			if (expression.op == ">>" && r >= 0LL && r < 63LL) {
+				/* Python's shift floors; so does shifting the complement. */
+				if (l >= 0LL) { return GpuIntegerConstant.of(l >> (int)r); }
+				return GpuIntegerConstant.of(~((~l) >> (int)r));
+			}
+			if ((expression.op == "/" || expression.op == "%") && r != 0LL) {
+				long long quotient = r == -1LL ? self.wrapped(0ULL - ul) : l / r;
+				if (expression.op == "/") { return GpuIntegerConstant.of(quotient); }
+				return GpuIntegerConstant.of(self.wrapped(ul - (unsigned long long)quotient * ur));
+			}
+			return GpuIntegerConstant.none();
 		}
 		if (expression.kind == NK_IDENTIFIER) {
-			if (!self.knows(expression.name)) {
-				self.error("identifier '" + expression.name + "' is not a GPU parameter or local", expression);
-			}
-			return;
+			Node? declaration = self.globalDeclaration(expression.name);
+			if (declaration != null && declaration.type != null && declaration.type.isConst && declaration.initializer != null) { return self.constantInteger(declaration.initializer); }
 		}
-		if (expression.kind == NK_BINARY_EXPR) { self.validateBinary(expression); return; }
-		if (expression.kind == NK_UNARY_EXPR) { self.validateUnary(expression, update); return; }
-		if (expression.kind == NK_CALL_EXPR) { self.validateCall(expression); return; }
-		if (expression.kind == NK_INDEX_EXPR) {
-			self.validateExpression(expression.obj, false);
-			self.validateExpression(expression.index, false);
-			self.requireExactType(expression.index, "int", "", "array index");
-			Node? objectType = self.typeOf(expression.obj);
-			if (objectType != null && !objectType.isArray) {
-				self.error("only GPU array parameters may be indexed", expression.obj);
-			}
-			return;
-		}
-		if (expression.kind == NK_ASSIGN_EXPR) {
-			if (!update) {
-				self.error("assignment is only supported as a standalone update statement", expression);
-			}
-			self.validateUpdateTarget(expression.target, expression);
-			self.validateExpression(expression.valueNode, false);
-			if (expression.op != "=") { self.validateCompoundAssignment(expression); }
-			return;
-		}
-		if (expression.kind == NK_TERNARY_EXPR) { self.validateTernary(expression); return; }
-		if (expression.kind == NK_CAST_EXPR) {
-			self.validateExpression(expression.expr, false);
-			Node target = expression.targetType;
-			if (!GpuKernelValidator.gpuScalar(target, "int", "float", "bool")) {
-				self.error("cast target '" + self.formatType(target) + "' has no WGSL scalar representation", expression);
-			}
-			return;
-		}
-		if (expression.kind == NK_FIELD_ACCESS_EXPR) {
-			self.error("field and method access has no WGSL lowering", expression);
-		}
-		self.error(self.expressionLabel(expression) + " has no WGSL lowering", expression);
+		return GpuIntegerConstant.none();
 	}
 
-	private void validateBinary(Node expression) {
-		self.validateExpression(expression.left, false);
-		self.validateExpression(expression.right, false);
-		string op = expression.op;
-		bool known = op == "+" || op == "-" || op == "*" || op == "/" || op == "%" || op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">=" || op == "&&" || op == "||" || op == "&" || op == "|" || op == "^" || op == "<<" || op == ">>";
-		if (!known) {
-			self.error("operator '" + op + "' has no WGSL lowering", expression);
+	/* An integer literal's value: its full magnitude, which the raw spelling keeps. */
+	class long long literalValue(Node literal) {
+		if (!literal.raw.isEmpty()) {
+			IntegerLiteralInfo details = IntegerLiteral(literal.raw).details();
+			if (details.valid) { return (long long)details.magnitude; }
 		}
-		if (op == "%") {
-			self.requireExactType(expression.left, "int", "", "remainder operand");
-			self.requireExactType(expression.right, "int", "", "remainder operand");
-		} else if (op == "<<" || op == ">>") {
-			self.requireExactType(expression.left, "int", "", "shift operand");
-			self.requireExactType(expression.right, "int", "", "shift count");
-		} else if (op == "&" || op == "|" || op == "^") {
-			Node? left = self.typeOf(expression.left);
-			Node? right = self.typeOf(expression.right);
-			if (left != null && right != null && ((left.base != "int" && left.base != "bool") || right.base != left.base)) {
-				self.error("bitwise operands must have the same int or bool GPU type", expression);
+		return (long long)literal.valueInt;
+	}
+
+	/* ---- structs ---- */
+
+	private string structShapeText(string name) { return f"struct '{name}' crosses the GPU boundary but is a union, is packed, or has an anonymous member, a bit-field or a flexible array member"; }
+
+	private string structExtentText(string name, string member) { return f"struct '{name}' crosses the GPU boundary but its array field '{name}.{member}' has no constant extent"; }
+
+	/* Whether a struct is GPU-legal (section 2.5); lays it out when it is. */
+	public bool structIsLegal(string name) {
+		if (self.structStates.has(name)) { return self.structStates.get(name); }
+		Node declaration = self.analyzed.structTable.get(name);
+		/* A struct that reaches itself is refused by ordinary analysis. */
+		self.structStates.put(name, false);
+		GpuStructInfo info = GpuStructInfo(self.catalog.safeName(name), name);
+		bool legal = true;
+		if (declaration.isUnion || declaration.isForward) {
+			self.error(self.structShapeText(name), declaration);
+			legal = false;
+		}
+		Vector<Node> members = declaration.fields();
+		for (int position = 0; position < members.length && legal; position++) {
+			Node member = members.get(position);
+			if (member.kind == NK_ANONYMOUS_MEMBER || member.valueNode != null || member.name.isEmpty()) {
+				self.error(self.structShapeText(name), member);
+				legal = false;
+				break;
 			}
+			Node resolved = self.resolveAlias(member.type);
+			if (resolved.isArray && resolved.arraySize == null) {
+				if (position == members.length - 1) { self.error(self.structShapeText(name), member); }
+				else { self.error(self.structExtentText(name, member.name), member); }
+				legal = false;
+				break;
+			}
+			if (resolved.isArray && resolved.elements().length == 0) {
+				GpuIntegerConstant extent = self.constantInteger(resolved.arraySize);
+				if (!extent.known || extent.value <= 0LL) {
+					self.error(self.structExtentText(name, member.name), member);
+					legal = false;
+					break;
+				}
+			}
+			GpuType? memberType = self.plainValueType(member.type);
+			if (memberType == null) {
+				self.error(f"struct '{name}' crosses the GPU boundary but field '{name}.{member.name}' has type '{self.typeText(member.type)}'; a GPU struct holds only bool, int, uint, float, Float16, BFloat16, 64-bit integers, vectors, matrices, fixed arrays and GPU structs", member);
+				legal = false;
+				break;
+			}
+			GpuFieldLayout field = GpuFieldLayout(self.catalog.safeName(member.name), member.name, memberType);
+			field.isPosition = member.isPosition;
+			field.isFlat = member.isFlat;
+			info.fields.push(field);
+		}
+		if (legal && info.fields.length == 0) {
+			self.error(self.structShapeText(name), declaration);
+			legal = false;
+		}
+		if (legal) {
+			self.layout.place(info, 1);
+			self.program.addStruct(name, info);
+		}
+		self.structStates.put(name, legal);
+		return legal;
+	}
+
+	public GpuStructInfo structInfo(GpuType gpuType) {
+		GpuStructInfo? info = self.program.structNamed(gpuType.structName);
+		if (info == null) {
+			fprintf(stderr, "internal compiler error: GPU struct '%s' is not registered\n", gpuType.structName);
+			exit(1);
+		}
+		return info;
+	}
+
+	/* The features the stored fields of a type need, transitively. */
+	public int structFeatures(GpuType gpuType) {
+		if (gpuType.kind == "array") { return self.structFeatures(gpuType.elementType()); }
+		if (gpuType.kind != "struct") { return self.catalog.features(gpuType, true); }
+		int mask = 0;
+		for member in self.structInfo(gpuType).fields { mask = mask | self.structFeatures(member.type); }
+		return mask;
+	}
+
+	/* ---- entry signatures ---- */
+
+	private GpuEntryInfo classifyEntry(string owner, Node declaration) {
+		string stage = declaration.gpu.kind_;
+		string name = declaration.name;
+		string cFunction = owner.isEmpty() ? name : owner + "_" + name;
+		GpuEntryInfo entry = GpuEntryInfo(name, GpuAnalyzer.callableKey(owner, name), stage, declaration, cFunction);
+		bool isMethod = declaration.kind == NK_METHOD_DECL;
+		bool defaultsOrKeep = false;
+		for parameter in declaration.params() {
+			if (parameter.default_ != null || parameter.keep_) { defaultsOrKeep = true; }
+		}
+		if (declaration.bodyNode == null || (isMethod && (declaration.access != "class" || declaration.genericParams().length > 0 || declaration.isConstructor)) || declaration.keepReturn || defaultsOrKeep) {
+			self.entryError(name, "an entry point must be a free function or a static method with a body", declaration);
+			entry.valid = false;
+			return entry;
+		}
+		Map<string, bool> names = {};
+		Vector<Node> params = declaration.params();
+		for (int position = 0; position < params.length; position++) {
+			GpuParameter? classified = self.classifyParameter(entry, position, params.get(position));
+			if (classified == null) {
+				entry.valid = false;
+				continue;
+			}
+			while (names.has(classified.safeName)) { classified.safeName = classified.safeName + "_"; }
+			names.put(classified.safeName, true);
+			entry.params.push(classified);
+		}
+		if (!entry.valid) { return entry; }
+		if (stage == "compute") { self.checkCompute(entry, declaration); }
+		else if (stage == "vertex") { self.checkVertex(entry, declaration); }
+		else { self.checkPixel(entry, declaration); }
+		return entry;
+	}
+
+	private GpuParameter? classifyParameter(GpuEntryInfo entry, int position, Node parameter) {
+		Node resolved = self.resolveAlias(parameter.type);
+		GpuParameter result = GpuParameter(parameter.name, self.catalog.safeName(parameter.name), "uniform", parameter.line, parameter.col, self.typeText(parameter.type));
+		bool plain = !(resolved.pointerDepth != 0 || resolved.isArray || resolved.isNullable);
+		GeneratedGpuContextRow? context = plain ? self.catalog.context(resolved.base) : null;
+		if (context != null) {
+			result.role = "context";
+			result.resource = context.name;
+			return result;
+		}
+		GeneratedGpuResourceRow? resource = plain ? self.catalog.resource(resolved.base) : null;
+		if (resource != null) { return self.classifyResource(entry, parameter, resolved, resource, result); }
+		if (!parameter.vertexInput.isEmpty()) {
+			result.role = "input";
+			result.perInstance = parameter.vertexInput == "instance";
+			GpuType? value = self.plainValueType(parameter.type);
+			if (value == null || value.kind != "struct" || !self.isAttributeStruct(value)) {
+				self.entryError(entry.name, f"'@vertex_input' parameter '{parameter.name}' must be a struct of float, int, uint and vector fields", parameter);
+				return null;
+			}
+			result.type = value;
+			return result;
+		}
+		string reason = self.nonGpuReason(parameter.type);
+		if (reason == "double") {
+			self.entryError(entry.name, "'double' is not a GPU type; use 'float'", parameter);
+			return null;
+		}
+		GpuType? value = reason.isEmpty() ? self.plainValueType(parameter.type) : null;
+		if (value == null || value.kind == "array" || value.kind == "atomic") {
+			string name = plain ? self.structName(resolved.base) : "";
+			if (name.isEmpty() || self.structStateOrUnknown(name)) {
+				self.entryError(entry.name, f"parameter '{parameter.name}' has the non-GPU type '{self.typeText(parameter.type)}'", parameter);
+			}
+			return null;
+		}
+		result.type = value;
+		return result;
+	}
+
+	private bool positiveDecimal(string text) {
+		if (text.isEmpty()) { return false; }
+		bool nonzero = false;
+		for (int index = 0; index < text.length; index++) {
+			if (text[index] < '0' || text[index] > '9') { return false; }
+			if (text[index] != '0') { nonzero = true; }
+		}
+		return nonzero;
+	}
+
+	private GpuParameter? classifyResource(GpuEntryInfo entry, Node parameter, Node resolved, GeneratedGpuResourceRow resource, GpuParameter result) {
+		result.role = resource.kind == "shared" ? "shared" : "resource";
+		result.resource = resource.name;
+		result.kind = resource.kind;
+		result.access = resource.access;
+		result.dimension = resource.dimension;
+		Vector<Node> arguments = resolved.genericArgs();
+		if (!resource.stages.contains(entry.stage)) {
+			self.entryError(entry.name, f"parameter '{parameter.name}' is a {resource.name}, which only a compute entry may take", parameter);
+			return null;
+		}
+		string malformed = f"'{self.typeText(parameter.type)}' is not a GPU resource type";
+		if (resource.argument == "element" || resource.argument == "element_length") {
+			int expected = resource.argument == "element" ? 1 : 2;
+			if (arguments.length != expected) {
+				self.entryError(entry.name, malformed, parameter);
+				return null;
+			}
+			GpuType? element = self.valueType(arguments.get(0), resource.access == "readwrite");
+			if (element == null || element.kind == "array") {
+				string name = self.structName(self.resolveAlias(arguments.get(0)).base);
+				if (name.isEmpty() || self.structStateOrUnknown(name)) { self.entryError(entry.name, malformed, parameter); }
+				return null;
+			}
+			result.type = element;
+			if (expected == 2) {
+				string length = arguments.get(1).base;
+				if (!self.positiveDecimal(length)) {
+					self.entryError(entry.name, malformed, parameter);
+					return null;
+				}
+				result.length = (int)GpuLiterals.integerValue(length);
+			}
+		} else if (resource.argument == "texel") {
+			GpuType texel = GpuType.vectorOf("f32", 4);
+			if (arguments.length > 1) {
+				self.entryError(entry.name, malformed, parameter);
+				return null;
+			}
+			if (arguments.length > 0) {
+				GpuType? written = self.catalog.valueType(arguments.get(0).base);
+				if (written == null || !written.isVector() || written.rows != 4 || !(written.scalar == "f32" || written.scalar == "i32" || written.scalar == "u32")) {
+					self.entryError(entry.name, malformed, parameter);
+					return null;
+				}
+				texel = written;
+			}
+			result.sample = texel.scalar;
+		} else if (resource.argument == "format") {
+			result.sample = "f32";
+			if (arguments.length > 1) {
+				self.entryError(entry.name, malformed, parameter);
+				return null;
+			}
+			if (arguments.length > 0) {
+				GeneratedGpuFormatRow? row = self.catalog.format(arguments.get(0).base);
+				if (row == null) {
+					self.entryError(entry.name, malformed, parameter);
+					return null;
+				}
+				result.format = row.value;
+				result.sample = row.sample;
+			}
+		} else {
+			if (arguments.length > 0) {
+				self.entryError(entry.name, malformed, parameter);
+				return null;
+			}
+			if (resource.kind == "sampled") { result.sample = "f32"; }
+		}
+		return result;
+	}
+
+	private bool isAttributeStruct(GpuType structType) {
+		for member in self.structInfo(structType).fields {
+			if (!GpuAnalyzer.isInterfaceValue(member.type)) { return false; }
+		}
+		return true;
+	}
+
+	class bool isInterfaceValue(GpuType gpuType) { return (gpuType.kind == "scalar" || gpuType.kind == "vector") && (gpuType.scalar == "f32" || gpuType.scalar == "i32" || gpuType.scalar == "u32"); }
+
+	private void checkCompute(GpuEntryInfo entry, Node declaration) {
+		int contexts = 0;
+		for parameter in entry.params {
+			if (parameter.role == "context") { contexts++; }
+		}
+		GeneratedGpuContextRow? row = null;
+		if (entry.params.length > 0 && entry.params.get(0).role == "context") { row = self.catalog.context(entry.params.get(0).resource); }
+		if (row == null || row.stage != "compute" || contexts != 1) {
+			self.entryError(entry.name, "the first parameter of a compute entry must be ElementIndex, PixelCoordinate or WorkgroupPosition", declaration);
+			entry.valid = false;
+			return;
+		}
+		if (self.resolveAlias(declaration.returnType).base != "void" || declaration.returnType.pointerDepth != 0) {
+			self.entryError(entry.name, "a compute entry must return void", declaration);
+			entry.valid = false;
+		}
+		entry.context = row.name;
+		entry.shape = row.shape;
+		Node stage = declaration.gpu;
+		if (stage.workgroup().length > 0) {
+			Vector<int> extents = [];
+			bool positive = true;
+			for extent in stage.workgroup() {
+				GpuIntegerConstant value = self.constantInteger(extent);
+				if (!value.known || value.value <= 0LL) { positive = false; }
+				extents.push(value.known ? (int)value.value : 0);
+			}
+			if (!positive) {
+				self.error("'@gpu compute' workgroup must have one to three positive integer constants", stage);
+				entry.valid = false;
+				return;
+			}
+			while (extents.length < 3) { extents.push(1); }
+			entry.workgroupX = extents.get(0);
+			entry.workgroupY = extents.get(1);
+			entry.workgroupZ = extents.get(2);
+		} else if (row.workgroup.length == 0) {
+			self.entryError(entry.name, "a WorkgroupPosition kernel must state its size: '@gpu compute(workgroup = [x, y, z])'", declaration);
+			entry.valid = false;
+		} else {
+			entry.workgroupX = row.workgroup.get(0);
+			entry.workgroupY = row.workgroup.get(1);
+			entry.workgroupZ = row.workgroup.get(2);
 		}
 	}
 
-	private void validateUnary(Node expression, bool update) {
+	/* A struct with exactly one `@position Float4` field, or null. */
+	private GpuStructInfo? interfaceStruct(Node typeExpr) {
+		Node resolved = self.resolveAlias(typeExpr);
+		string name = (resolved.pointerDepth != 0 || resolved.isArray) ? "" : self.structName(resolved.base);
+		if (name.isEmpty() || !self.structIsLegal(name)) { return null; }
+		GpuStructInfo info = self.program.structs.get(name);
+		int positions = 0;
+		GpuType? position = null;
+		for member in info.fields {
+			if (member.isPosition) {
+				positions++;
+				position = member.type;
+			}
+		}
+		if (positions != 1 || position == null || !position.equals(GpuType.vectorOf("f32", 4))) { return null; }
+		return info;
+	}
+
+	private bool checkInterfaceFields(string name, GpuStructInfo info, Node declaration) {
+		bool legal = true;
+		Node source = self.analyzed.structTable.get(info.cName);
+		for (int index = 0; index < info.fields.length; index++) {
+			GpuFieldLayout member = info.fields.get(index);
+			if (member.isPosition) { continue; }
+			if (!GpuAnalyzer.isInterfaceValue(member.type)) {
+				self.entryError(name, f"varying '{info.cName}.{member.sourceName}' must be a float, int, uint or vector", declaration);
+				legal = false;
+			} else if (member.type.scalar != "f32" && !member.isFlat) {
+				self.error(f"struct '{info.cName}': varying '{info.cName}.{member.sourceName}' has an integer type and must be '@flat'", source.fields().get(index));
+				legal = false;
+			}
+		}
+		return legal;
+	}
+
+	private void checkVertex(GpuEntryInfo entry, Node declaration) {
+		Vector<int> contexts = [];
+		for (int index = 0; index < entry.params.length; index++) {
+			if (entry.params.get(index).role == "context") { contexts.push(index); }
+		}
+		if (contexts.length > 0 && (contexts.length != 1 || contexts.get(0) != 0 || entry.params.get(0).resource != "VertexContext")) {
+			self.entryError(entry.name, "'VertexContext' must be the first parameter of a vertex entry", declaration);
+			entry.valid = false;
+			return;
+		}
+		if (contexts.length > 0) { entry.context = "VertexContext"; }
+		GpuStructInfo? info = self.interfaceStruct(declaration.returnType);
+		if (info == null) {
+			self.entryError(entry.name, "a vertex entry must return a struct with one '@position Float4' field", declaration);
+			entry.valid = false;
+			return;
+		}
+		if (!self.checkInterfaceFields(entry.name, info, declaration)) { entry.valid = false; }
+		entry.interfaceStruct = info.cName;
+		int buffers = 0;
+		int attributes = 0;
+		for parameter in entry.params {
+			if (parameter.role != "input") { continue; }
+			buffers++;
+			attributes = attributes + self.structInfo(parameter.type).fields.length;
+		}
+		int bufferLimit = self.catalog.limit("vertex_buffers");
+		int attributeLimit = self.catalog.limit("vertex_attributes");
+		if (buffers > bufferLimit || attributes > attributeLimit) {
+			self.entryError(entry.name, f"a vertex entry takes at most {bufferLimit} '@vertex_input' parameters and {attributeLimit} attributes", declaration);
+			entry.valid = false;
+		}
+	}
+
+	private void checkPixel(GpuEntryInfo entry, Node declaration) {
+		GpuStructInfo? info = declaration.params().length > 0 ? self.interfaceStruct(declaration.params().get(0).type) : null;
+		bool context = false;
+		for parameter in entry.params {
+			if (parameter.role == "context") { context = true; }
+		}
+		if (info == null || context) {
+			self.entryError(entry.name, "the first parameter of a pixel entry must be the struct its vertex stage returns", declaration);
+			entry.valid = false;
+			return;
+		}
+		if (!self.checkInterfaceFields(entry.name, info, declaration)) { entry.valid = false; }
+		entry.params.get(0).role = "input";
+		entry.interfaceStruct = info.cName;
+		GpuType? output = self.plainValueType(declaration.returnType);
+		bool legal = output != null && output.equals(GpuType.vectorOf("f32", 4));
+		if (output != null && output.kind == "struct") {
+			Vector<GpuFieldLayout> targets = self.structInfo(output).fields;
+			legal = targets.length >= 1 && targets.length <= self.catalog.limit("color_targets");
+			for target in targets {
+				if (!(target.type.isVector() && target.type.rows == 4 && (target.type.scalar == "f32" || target.type.scalar == "i32" || target.type.scalar == "u32"))) { legal = false; }
+			}
+		}
+		if (!legal || output == null) {
+			self.entryError(entry.name, "a pixel entry must return Float4 or a struct of color targets", declaration);
+			entry.valid = false;
+			return;
+		}
+		entry.outputType = output;
+	}
+
+	/* Number the binding slots and build the uniform block (section 2.8). */
+	private void finishEntry(GpuEntryInfo entry) {
+		GpuFunctionInfo? found = entry.functionInfo;
+		if (found == null || !found.valid) {
+			entry.valid = false;
+			return;
+		}
+		GpuFunctionInfo typed = found;
+		GpuStructInfo block = GpuStructInfo(typed.name + "_GpuUniforms", entry.cName + "__GpuUniforms");
+		block.compilerMade = true;
+		if (entry.stage == "compute") { block.fields.push(GpuFieldLayout("btrc_dispatch", "btrc_dispatch", GpuType.arrayOf(GpuType.uintType(), 4))); }
+		for parameter in entry.params {
+			if (parameter.needsLength()) {
+				parameter.lengthField = block.fields.length;
+				string name = "btrc_length_" + parameter.name;
+				block.fields.push(GpuFieldLayout(name, name, GpuType.uintType()));
+			}
+		}
+		for parameter in entry.params {
+			if (parameter.role == "uniform") {
+				parameter.uniformField = block.fields.length;
+				GpuType stored = parameter.type.equals(GpuType.boolType()) ? GpuType.uintType() : parameter.type;
+				block.fields.push(GpuFieldLayout(parameter.safeName, parameter.name, stored));
+			}
+		}
+		int slot = 0;
+		if (block.fields.length > 0) {
+			self.layout.place(block, self.catalog.limit("uniform_block_alignment"));
+			entry.uniformStruct = block;
+			slot = 1;
+		}
+		int inputs = 0;
+		int shared = 0;
+		int features = typed.features;
+		for parameter in entry.params {
+			if (parameter.role == "resource") {
+				parameter.slot = slot;
+				GeneratedGpuResourceRow? row = self.catalog.resource(parameter.resource);
+				if (row != null) { slot = slot + row.slots; }
+				if (parameter.kind == "buffer") { features = features | self.structFeatures(parameter.type); }
+				if (parameter.kind == "storage" && parameter.format == 0) { features = features | self.catalog.featureBit("FORMATLESS_STORAGE"); }
+			} else if (parameter.role == "input") {
+				parameter.inputIndex = inputs;
+				inputs++;
+			} else if (parameter.role == "shared") {
+				parameter.sharedIndex = shared;
+				shared++;
+				features = features | self.structFeatures(parameter.type);
+			} else if (parameter.role == "uniform") {
+				if (parameter.type.kind == "struct") { features = features | self.structFeatures(parameter.type); }
+				if (!parameter.type.equals(GpuType.boolType())) { features = features | self.catalog.features(parameter.type, parameter.type.kind != "struct"); }
+			}
+		}
+		entry.slots = slot;
+		int limit = self.catalog.limit("binding_slots");
+		if (slot > limit) {
+			self.error(f"@gpu function '{entry.name}' needs {slot} binding slots; the limit is {limit}", entry.declaration);
+			entry.valid = false;
+		}
+		Vector<string> helpers = [];
+		self.collectHelpers(typed, helpers);
+		entry.helpers = helpers;
+		for key in helpers {
+			GpuFunctionInfo helper = self.program.functions.get(key);
+			features = features | helper.features;
+			if (helper.usesDiscard && entry.stage != "pixel") {
+				self.entryError(entry.name, "discardPixel is only available in a pixel stage", entry.declaration);
+				entry.valid = false;
+			}
+		}
+		entry.requiredFeatures = features;
+	}
+
+	private void collectHelpers(GpuFunctionInfo info, Vector<string> order) {
+		for key in info.callees {
+			if (!self.program.functions.has(key) || order.contains(key)) { continue; }
+			self.collectHelpers(self.program.functions.get(key), order);
+			if (!order.contains(key)) { order.push(key); }
+		}
+	}
+
+	/* ---- helpers of the call graph ---- */
+
+	public string uniqueFunctionName(string name) {
+		string safe = self.catalog.safeName(name);
+		while (self.functionNames.has(safe) || self.program.structNamed(safe) != null) { safe = safe + "_"; }
+		self.functionNames.put(safe, true);
+		return safe;
+	}
+
+	/* The typed helper a call names, typed on first use; null after an error. */
+	public GpuFunctionInfo? helper(string key, Node declaration, GpuBodyTyper typer, Node call) {
+		if (self.program.functions.has(key)) {
+			GpuFunctionInfo known = self.program.functions.get(key);
+			return known.valid ? known : null;
+		}
+		if (self.inProgress.contains(key)) {
+			typer.plainError(f"'{declaration.name}' is recursive, and GPU code cannot recurse", call);
+			return null;
+		}
+		self.inProgress.push(key);
+		GpuFunctionInfo info = GpuBodyTyper(self, typer.entry, declaration).typeHelper(key);
+		self.inProgress.pop();
+		self.program.functions.put(key, info);
+		return info.valid ? info : null;
+	}
+
+	/* ---- typed GPU calls (section 2.10) ---- */
+
+	/* The stage of the entry point a name denotes, or "". */
+	public string entryStage(string name) {
+		Node? declaration = self.functionDeclaration(name);
+		if (declaration != null && declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null) { return declaration.gpu.kind_; }
+		return "";
+	}
+}
+
+/* Type one function body for the GPU and build its typed tree. */
+class GpuBodyTyper {
+	private GpuAnalyzer analyzer;
+	private GpuCatalog catalog;
+	public GpuEntryInfo entry;
+	private Node declaration;
+	private bool isEntry;
+	private GpuFunctionInfo info;
+	private Vector<Map<string, GpuScopeBinding>> scopes = [];
+	private Map<string, bool> localNames = {};
+	private int loopDepth = 0;
+	private int switchDepth = 0;
+	private bool failed = false;
+
+	public GpuBodyTyper(GpuAnalyzer analyzer, GpuEntryInfo entry, Node? helperDeclaration) {
+		self.analyzer = analyzer;
+		self.catalog = analyzer.catalog;
+		self.entry = entry;
+		self.isEntry = helperDeclaration == null;
+		Node declaration = entry.declaration;
+		if (helperDeclaration != null) { declaration = helperDeclaration; }
+		self.declaration = declaration;
+		self.info = GpuFunctionInfo(entry.key, "", entry.name, entry.declaration);
+	}
+
+	/* ---- diagnostics ---- */
+
+	private string subject() {
+		if (self.isEntry) { return f"@gpu function '{self.entry.name}'"; }
+		return f"function '{self.declaration.name}', called from @gpu function '{self.entry.name}'";
+	}
+
+	/* A diagnostic that names the helper when the fault lies in one. */
+	private void error(string detail, Node node) {
+		self.failed = true;
+		self.analyzer.error(f"{self.subject()}: {detail}", node);
+	}
+
+	/* A diagnostic that always names the entry point. */
+	public void plainError(string detail, Node node) {
+		self.failed = true;
+		self.analyzer.entryError(self.entry.name, detail, node);
+	}
+
+	private void notAllowed(string construct, Node node) { self.error(f"{construct} is not allowed in GPU code", node); }
+
+	private void noOperator(string op, GpuType left, GpuType? right, Node node) {
+		string names = f"'{self.catalog.typeName(left)}'";
+		if (right != null) { names = names + f" and '{self.catalog.typeName(right)}'"; }
+		self.error(f"operator '{op}' is not defined for {names}", node);
+	}
+
+	/* Report why a declared type is not a GPU type. */
+	private void badType(Node? typeExpr, Node node) {
+		string reason = typeExpr != null ? self.analyzer.nonGpuReason(typeExpr) : "";
+		Node? resolved = typeExpr != null ? self.analyzer.resolveAlias(typeExpr) : null;
+		if (reason == "double") {
+			self.error("'double' is not a GPU type; use 'float'", node);
+		} else if (!reason.isEmpty()) {
+			self.notAllowed(reason, node);
+		} else if (resolved != null && (self.catalog.resource(resolved.base) != null || self.catalog.context(resolved.base) != null)) {
+			self.plainError(f"'{resolved.base}' is only allowed as a parameter of an entry point", node);
+		} else {
+			string name = resolved != null ? self.analyzer.structName(resolved.base) : "";
+			self.failed = true;
+			/* An illegal struct was already reported with D10 to D12. */
+			if (name.isEmpty() || self.analyzer.structStateOrUnknown(name)) { self.error(f"'{self.analyzer.typeText(typeExpr)}' is not a GPU type", node); }
+		}
+	}
+
+	/* ---- functions ---- */
+
+	public void typeEntry() {
+		GpuEntryInfo entry = self.entry;
+		GpuFunctionInfo info = GpuFunctionInfo(entry.key, self.analyzer.uniqueFunctionName(entry.cFunction), entry.name, entry.declaration);
+		self.info = info;
+		entry.functionInfo = info;
+		self.analyzer.program.functions.put(entry.key, info);
+		Map<string, GpuScopeBinding> outer = {};
+		self.scopes.push(outer);
+		for (int position = 0; position < entry.params.length; position++) {
+			GpuParameter parameter = entry.params.get(position);
+			outer.put(parameter.name, GpuScopeBinding("binding", position));
+			self.localNames.put(parameter.safeName, true);
+			if (parameter.role == "input") {
+				parameter.inputIndex = info.params.length;
+				info.params.push(GpuVariable(parameter.safeName, parameter.type));
+				self.useStruct(parameter.type);
+			}
+		}
+		if (entry.stage == "vertex") { info.returnType = GpuType.structOf(self.analyzer.program.structs.get(entry.interfaceStruct).name); }
+		else if (entry.stage == "pixel") { info.returnType = entry.outputType; }
+		self.useStruct(info.returnType);
+		GpuNode body = self.block(entry.declaration.bodyNode, true);
+		info.body = body;
+		if (!info.returnType.isVoid() && !self.terminates(body)) { self.error(f"'{entry.name}' must return a value on every path", entry.declaration); }
+		info.valid = !self.failed;
+	}
+
+	public GpuFunctionInfo typeHelper(string key) {
+		Node declaration = self.declaration;
+		int dot = key.lastIndexOf(".");
+		string owner = dot < 0 ? "" : key.substring(0, dot);
+		GpuFunctionInfo info = GpuFunctionInfo(key, self.analyzer.uniqueFunctionName(owner.isEmpty() ? declaration.name : owner + "_" + declaration.name), declaration.name, declaration);
+		self.info = info;
+		Map<string, GpuScopeBinding> outer = {};
+		self.scopes.push(outer);
+		Vector<Node> params = declaration.params();
+		for (int position = 0; position < params.length; position++) {
+			Node parameter = params.get(position);
+			GpuType? parameterType = self.analyzer.plainValueType(parameter.type);
+			if (parameterType == null || parameterType.kind == "array" || parameterType.kind == "atomic") {
+				self.badType(parameter.type, parameter);
+				parameterType = GpuType.intType();
+			}
+			string name = self.freshName(parameter.name);
+			outer.put(parameter.name, GpuScopeBinding("param", position));
+			info.params.push(GpuVariable(name, parameterType));
+			self.useValue(parameterType, parameter);
+		}
+		Node resolved = self.analyzer.resolveAlias(declaration.returnType);
+		if (resolved.base != "void" || resolved.pointerDepth != 0) {
+			GpuType? returned = self.analyzer.plainValueType(declaration.returnType);
+			if (returned == null || returned.kind == "array" || returned.kind == "atomic") {
+				self.badType(declaration.returnType, declaration);
+				returned = GpuType.intType();
+			}
+			info.returnType = returned;
+			self.useValue(returned, declaration);
+		}
+		info.body = self.block(declaration.bodyNode, true);
+		info.valid = !self.failed;
+		return info;
+	}
+
+	private string freshName(string sourceName) {
+		string name = self.catalog.safeName(sourceName);
+		while (self.localNames.has(name)) { name = name + "_"; }
+		self.localNames.put(name, true);
+		return name;
+	}
+
+	private int newLocal(string sourceName, GpuType gpuType) {
+		self.info.locals.push(GpuVariable(self.freshName(sourceName), gpuType));
+		return self.info.locals.length - 1;
+	}
+
+	/* Record every struct a type holds, members first. */
+	private void useStruct(GpuType gpuType) {
+		if (gpuType.kind == "array") {
+			self.useStruct(gpuType.elementType());
+		} else if (gpuType.kind == "struct" && !self.info.structs.contains(gpuType.structName)) {
+			for member in self.analyzer.structInfo(gpuType).fields { self.useStruct(member.type); }
+			if (!self.info.structs.contains(gpuType.structName)) { self.info.structs.push(gpuType.structName); }
+		}
+	}
+
+	/* Record the features and structs a value of the type needs. */
+	private void useValue(GpuType gpuType, Node node) {
+		self.useStruct(gpuType);
+		if (gpuType.kind == "struct" || (gpuType.kind == "array" && gpuType.elementType().kind == "struct")) {
+			self.info.features = self.info.features | self.analyzer.structFeatures(gpuType);
+		} else {
+			self.info.features = self.info.features | self.catalog.features(gpuType, false);
+		}
+	}
+
+	private GpuScopeBinding? lookup(string name) {
+		for (int index = self.scopes.length - 1; index >= 0; index--) {
+			Map<string, GpuScopeBinding> scope = self.scopes.get(index);
+			if (scope.has(name)) { return scope.get(name); }
+		}
+		return null;
+	}
+
+	private void pushScope() {
+		Map<string, GpuScopeBinding> scope = {};
+		self.scopes.push(scope);
+	}
+
+	private void popScope() { self.scopes.pop(); }
+
+	private Map<string, GpuScopeBinding> innerScope() { return self.scopes.get(self.scopes.length - 1); }
+
+	/* ---- statements ---- */
+
+	/* op "block": children are the statements. */
+	private GpuNode block(Node block, bool newScope) {
+		if (newScope) { self.pushScope(); }
+		GpuNode node = GpuNode.leaf("block", block.line);
+		for statement in block.statements() { node.children.extend(self.statement(statement)); }
+		if (newScope) { self.popScope(); }
+		return node;
+	}
+
+	private string forbiddenStatement(Node statement) {
+		int kind = statement.kind;
+		if (kind == NK_GOTO_STMT) { return "goto"; }
+		if (kind == NK_LABEL_STMT) { return "a labeled statement"; }
+		if (kind == NK_FOR_IN_STMT || kind == NK_PARALLEL_FOR_STMT) { return "for-in"; }
+		if (kind == NK_TRY_CATCH_STMT) { return "try/catch"; }
+		if (kind == NK_THROW_STMT) { return "throw"; }
+		if (kind == NK_DELETE_STMT) { return "delete"; }
+		if (kind == NK_KEEP_STMT) { return "keep"; }
+		if (kind == NK_RELEASE_STMT) { return "release"; }
+		return "";
+	}
+
+	private Vector<GpuNode> statement(Node statement) {
+		Vector<GpuNode> result = [];
+		string construct = self.forbiddenStatement(statement);
+		if (!construct.isEmpty()) {
+			self.notAllowed(construct, statement);
+			return result;
+		}
+		int kind = statement.kind;
+		if (kind == NK_BLOCK) {
+			result.push(self.block(statement, true));
+		} else if (kind == NK_VAR_DECL_STMT) {
+			return self.declarationStatement(statement);
+		} else if (kind == NK_EXPR_STMT) {
+			result.push(GpuNode.unary("expr", GpuType.voidType(), self.discarded(statement.expr), statement.line));
+		} else if (kind == NK_IF_STMT) {
+			result.push(self.ifStatement(statement));
+		} else if (kind == NK_WHILE_STMT) {
+			/* op "while": children are the condition and the body. */
+			GpuNode condition = self.condition(statement.condition);
+			GpuNode body = self.loopBody(statement.bodyNode);
+			result.push(GpuNode.binary("while", GpuType.voidType(), condition, body, statement.line));
+		} else if (kind == NK_DO_WHILE_STMT) {
+			/* op "dowhile": children are the body and the condition. */
+			GpuNode body = self.loopBody(statement.bodyNode);
+			GpuNode condition = self.condition(statement.condition);
+			result.push(GpuNode.binary("dowhile", GpuType.voidType(), body, condition, statement.line));
+		} else if (kind == NK_C_FOR_STMT) {
+			result.push(self.forStatement(statement));
+		} else if (kind == NK_SWITCH_STMT) {
+			result.push(self.switchStatement(statement));
+		} else if (kind == NK_BREAK_STMT) {
+			if (self.switchDepth == 0 && self.loopDepth == 0) { self.error("'break' is outside a loop or switch", statement); }
+			/* op "break": flag is set when it leaves a switch, not a loop. */
+			GpuNode node = GpuNode.leaf("break", statement.line);
+			node.flag = self.switchDepth > 0;
+			result.push(node);
+		} else if (kind == NK_CONTINUE_STMT) {
+			if (self.loopDepth == 0) { self.error("'continue' is outside a loop", statement); }
+			result.push(GpuNode.leaf("continue", statement.line));
+		} else if (kind == NK_RETURN_STMT) {
+			result.push(self.returnStatement(statement));
+		} else {
+			self.notAllowed("this statement", statement);
+		}
+		return result;
+	}
+
+	/* op "var": index is the local; the child, when present, is its initial value. */
+	private Vector<GpuNode> declarationStatement(Node statement) {
+		Vector<GpuNode> none = [];
+		GpuType? declared = null;
+		if (statement.type != null) {
+			declared = self.analyzer.plainValueType(statement.type);
+			if (declared == null || declared.kind == "atomic") {
+				self.badType(statement.type, statement);
+				return none;
+			}
+		}
+		Node? initializer = statement.initializer;
+		GpuNode? value = null;
+		if (initializer != null) {
+			if (initializer.kind == NK_BRACE_INITIALIZER) {
+				if (declared == null) {
+					self.error(f"'{statement.name}' needs a type to be initialized from braces", statement);
+					return none;
+				}
+				value = self.braces(initializer, declared);
+			} else {
+				GpuNode? read = self.value(initializer);
+				if (read == null) { return none; }
+				if (declared == null) {
+					declared = read.type;
+					if (read.type.isVoid() || read.type.kind == "atomic") {
+						self.error(f"'{statement.name}' cannot be initialized from a value of no type", statement);
+						return none;
+					}
+					value = read;
+				} else {
+					value = self.convert(read, declared, initializer);
+				}
+			}
+		} else if (declared == null) {
+			self.error(f"'{statement.name}' needs a type or an initializer", statement);
+			return none;
+		}
+		if (value == null && initializer != null) { return none; }
+		if (declared == null) { return none; }
+		self.useValue(declared, statement);
+		int local = self.newLocal(statement.name, declared);
+		self.innerScope().put(statement.name, GpuScopeBinding("local", local));
+		GpuNode node = GpuNode("var", declared, statement.line);
+		node.index = local;
+		if (value != null) { node.children.push(value); }
+		Vector<GpuNode> result = [];
+		result.push(node);
+		return result;
+	}
+
+	/* op "if": children are the condition, the then block and, when written, the else block. */
+	private GpuNode ifStatement(Node statement) {
+		GpuNode node = GpuNode.leaf("if", statement.line);
+		node.children.push(self.condition(statement.condition));
+		node.children.push(self.block(statement.thenBlock, true));
+		Node? other = statement.elseBlock;
+		if (other != null && other.kind == NK_ELSE_BLOCK) {
+			node.children.push(self.block(other.bodyNode, true));
+		} else if (other != null && other.kind == NK_ELSE_IF) {
+			GpuNode nested = GpuNode.leaf("block", other.ifStmt.line);
+			nested.children.extend(self.statement(other.ifStmt));
+			node.children.push(nested);
+		}
+		return node;
+	}
+
+	private GpuNode loopBody(Node body) {
+		self.loopDepth++;
+		int saved = self.switchDepth;
+		self.switchDepth = 0;
+		GpuNode node = self.block(body, true);
+		self.switchDepth = saved;
+		self.loopDepth--;
+		return node;
+	}
+
+	/* op "for": children are an init block, the condition, an update block and
+	 * the body. An absent condition is a "none" node; absent init and update
+	 * are empty blocks. */
+	private GpuNode forStatement(Node statement) {
+		self.pushScope();
+		GpuNode init = GpuNode.leaf("block", statement.line);
+		Node? initializer = statement.init;
+		if (initializer != null && initializer.kind == NK_FOR_INIT_VAR) {
+			for declaration in initializer.declarations() { init.children.extend(self.statement(declaration)); }
+		} else if (initializer != null && initializer.kind == NK_FOR_INIT_EXPR) {
+			init.children.push(GpuNode.unary("expr", GpuType.voidType(), self.discarded(initializer.expression), 0));
+		}
+		GpuNode condition = statement.condition == null ? GpuNode.leaf("none", 0) : self.condition(statement.condition);
+		GpuNode update = GpuNode.leaf("block", statement.line);
+		if (statement.update != null) { update.children.push(GpuNode.unary("expr", GpuType.voidType(), self.discarded(statement.update), 0)); }
+		GpuNode body = self.loopBody(statement.bodyNode);
+		self.popScope();
+		GpuNode node = GpuNode.leaf("for", statement.line);
+		node.children.push(init);
+		node.children.push(condition);
+		node.children.push(update);
+		node.children.push(body);
+		return node;
+	}
+
+	/* op "switch": the first child is the selector, the rest are "case" nodes.
+	 * A "case" node's text is its comma-separated literals, or "default"; its
+	 * children are its statements. The default case comes last. */
+	private GpuNode switchStatement(Node statement) {
+		GpuNode? selector = self.value(statement.valueNode);
+		GpuNode node = GpuNode.leaf("switch", statement.line);
+		if (selector == null) { return node; }
+		if (!selector.type.equals(GpuType.intType()) && !selector.type.equals(GpuType.uintType())) {
+			self.error(f"a switch selects on int or uint, not '{self.catalog.typeName(selector.type)}'", statement.valueNode);
+			return node;
+		}
+		node.children.push(selector);
+		self.switchDepth++;
+		Vector<string> labels = [];
+		bool hasDefault = false;
+		GpuNode? defaultCase = null;
+		Map<string, bool> seen = {};
+		Vector<Node> cases = statement.cases();
+		for (int position = 0; position < cases.length; position++) {
+			Node clause = cases.get(position);
+			if (clause.valueNode == null) {
+				hasDefault = true;
+			} else {
+				GpuIntegerConstant constant = self.analyzer.constantInteger(clause.valueNode);
+				if (!constant.known) {
+					self.error("a case label must be an integer constant", clause);
+					continue;
+				}
+				string text = GpuLiterals.integerText(constant.value, selector.type.scalar);
+				if (seen.has(text)) { self.error(f"duplicate case label {text}", clause); }
+				seen.put(text, true);
+				labels.push(text);
+			}
+			bool last = position == cases.length - 1;
+			if (clause.bodyNodeList().length == 0 && !last) { continue; }
+			self.pushScope();
+			GpuNode current = GpuNode.leaf("case", clause.line);
+			for inner in clause.bodyNodeList() { current.children.extend(self.statement(inner)); }
+			self.popScope();
+			if (!last && !self.terminates(current)) { self.notAllowed("a switch case that falls through", clause); }
+			if (hasDefault) {
+				/* A default that shares its body with labels takes them all. */
+				current.text = "default";
+				defaultCase = current;
+			} else {
+				current.text = Strings.join(labels, ",");
+				node.children.push(current);
+			}
+			labels = [];
+			hasDefault = false;
+		}
+		self.switchDepth--;
+		if (defaultCase != null) {
+			node.children.push(defaultCase);
+		} else {
+			GpuNode empty = GpuNode.leaf("case", statement.line);
+			empty.text = "default";
+			node.children.push(empty);
+		}
+		return node;
+	}
+
+	/* op "return": the child, when present, is the returned value. */
+	private GpuNode returnStatement(Node statement) {
+		GpuNode node = GpuNode.leaf("return", statement.line);
+		GpuType expected = self.info.returnType;
+		Node? returned = statement.valueNode;
+		if (returned == null) {
+			if (!expected.isVoid()) { self.error("a value must be returned", statement); }
+			return node;
+		}
+		if (expected.isVoid()) {
+			self.error("a void function cannot return a value", statement);
+			return node;
+		}
+		GpuNode? value = null;
+		if (returned.kind == NK_BRACE_INITIALIZER) {
+			value = self.braces(returned, expected);
+		} else {
+			GpuNode? read = self.value(returned);
+			if (read != null) { value = self.convert(read, expected, returned); }
+		}
+		if (value != null) { node.children.push(value); }
+		return node;
+	}
+
+	/* Whether control cannot run past a statement node. */
+	private bool terminates(GpuNode node) {
+		if (node.op == "return" || node.op == "continue" || node.op == "discard" || node.op == "break") { return true; }
+		if (node.op == "block" || node.op == "case") {
+			for child in node.children {
+				if (self.terminates(child)) { return true; }
+			}
+			return false;
+		}
+		if (node.op == "if") { return node.children.length == 3 && self.terminates(node.child(1)) && self.terminates(node.child(2)); }
+		if (node.op == "expr" && node.children.length > 0) { return node.child(0).op == "discard"; }
+		return false;
+	}
+
+	/* ---- expressions: entry points ---- */
+
+	/* An expression statement; its value, if any, is dropped. */
+	private GpuNode discarded(Node expression) {
+		GpuNode? node = self.expression(expression);
+		if (node == null) { return GpuNode.leaf("none", 0); }
+		return node;
+	}
+
+	/* An expression read as a value. */
+	private GpuNode? value(Node expression) {
+		GpuNode? node = self.expression(expression);
+		if (node == null) { return null; }
+		if (node.op == "binding") {
+			GpuParameter parameter = self.entry.params.get(node.index);
+			self.plainError(f"'{parameter.typeText}' is only allowed as a parameter of an entry point", expression);
+			return null;
+		}
+		if (node.type.isVoid()) {
+			self.error("this expression has no value", expression);
+			return null;
+		}
+		if (node.type.kind == "atomic") {
+			self.error("an Atomic is read with load()", expression);
+			return null;
+		}
+		if (node.type.isStorageOnly()) {
+			/* Float16 and BFloat16 convert to float wherever they are read. */
+			return GpuNode.unary("convert", GpuType.floatType(), node, node.line);
+		}
+		return node;
+	}
+
+	private GpuNode condition(Node expression) {
+		GpuNode? node = self.value(expression);
+		if (node == null) { return GpuNode.constant(GpuType.boolType(), "false", 0); }
+		return self.toBool(node, expression);
+	}
+
+	private GpuNode toBool(GpuNode node, Node expression) {
+		if (node.type.equals(GpuType.boolType())) { return node; }
+		if (!node.type.isNumericScalar()) {
+			self.error(f"cannot convert '{self.catalog.typeName(node.type)}' to 'bool'", expression);
+			return GpuNode.constant(GpuType.boolType(), "false", 0);
+		}
+		GpuNode zero = self.zero(node.type);
+		GpuNode compare = GpuNode.binary("compare", GpuType.boolType(), node, zero, node.line);
+		compare.text = "ne";
+		return compare;
+	}
+
+	private GpuNode zero(GpuType scalarType) {
+		if (scalarType.equals(GpuType.boolType())) { return GpuNode.constant(scalarType, "false", 0); }
+		if (scalarType.scalar == "f32") { return GpuNode.constant(scalarType, GpuLiterals.floatText(0.0), 0); }
+		return GpuNode.constant(scalarType, GpuLiterals.integerText(0LL, scalarType.scalar), 0);
+	}
+
+	/* An implicit conversion as in a C assignment; scalars convert, nothing else does. */
+	private GpuNode? convert(GpuNode node, GpuType target, Node expression) {
+		if (node.type.equals(target)) { return node; }
+		if (target.equals(GpuType.boolType()) && node.type.isNumericScalar()) { return self.toBool(node, expression); }
+		if (target.isScalar() && node.type.isScalar()) {
+			GpuNode source = node;
+			if (target.isStorageOnly() && !node.type.equals(GpuType.floatType())) {
+				GpuNode? widened = self.convert(node, GpuType.floatType(), expression);
+				if (widened != null) { source = widened; }
+			}
+			GpuNode? folded = self.fold(source, target);
+			if (folded != null) { return folded; }
+			return GpuNode.unary("convert", target, source, source.line);
+		}
+		self.error(f"cannot convert '{self.catalog.typeName(node.type)}' to '{self.catalog.typeName(target)}'", expression);
+		return null;
+	}
+
+	/* A literal converted at compile time: integers to integers and to float. */
+	private GpuNode? fold(GpuNode node, GpuType target) {
+		if (node.op != "const" || (node.type.scalar != "i32" && node.type.scalar != "u32")) { return null; }
+		long long value = GpuLiterals.integerValue(node.text);
+		if (target.scalar == "i32" || target.scalar == "u32" || target.scalar == "i64" || target.scalar == "u64" || target.scalar == "u8") { return GpuNode.constant(target, GpuLiterals.integerText(value, target.scalar), node.line); }
+		if (target.scalar == "f32") { return GpuNode.constant(target, GpuLiterals.floatText((double)value), node.line); }
+		return null;
+	}
+
+	/* The value of an integer literal node, through a negation. */
+	private GpuIntegerConstant constant(GpuNode node) {
+		if (node.op == "const" && node.type.isInteger()) { return GpuIntegerConstant.of(GpuLiterals.integerValue(node.text)); }
+		if (node.op == "unary" && node.text == "neg") {
+			GpuIntegerConstant inner = self.constant(node.child(0));
+			if (!inner.known) { return inner; }
+			return GpuIntegerConstant.of((long long)(0ULL - (unsigned long long)inner.value));
+		}
+		return GpuIntegerConstant.none();
+	}
+
+	/* ---- expressions ---- */
+
+	private string forbiddenExpression(Node expression) {
+		int kind = expression.kind;
+		if (kind == NK_STRING_LITERAL || kind == NK_STRING_CONCAT || kind == NK_F_STRING_LITERAL || kind == NK_CHAR_LITERAL) { return "a string"; }
+		if (kind == NK_NULL_LITERAL) { return "a pointer"; }
+		if (kind == NK_SELF_EXPR || kind == NK_SUPER_EXPR) { return "self"; }
+		if (kind == NK_LAMBDA_EXPR) { return "a lambda"; }
+		if (kind == NK_SPAWN_EXPR) { return "spawn"; }
+		if (kind == NK_NEW_EXPR) { return "a class value"; }
+		if (kind == NK_TUPLE_LITERAL) { return "a tuple"; }
+		if (kind == NK_LIST_LITERAL || kind == NK_MAP_LITERAL) { return "a collection"; }
+		return "";
+	}
+
+	private GpuNode? expression(Node expression) {
+		string construct = self.forbiddenExpression(expression);
+		if (!construct.isEmpty()) {
+			self.notAllowed(construct, expression);
+			return null;
+		}
+		int line = expression.line;
+		int kind = expression.kind;
+		if (kind == NK_INT_LITERAL) { return self.integerLiteral(expression); }
+		if (kind == NK_FLOAT_LITERAL) {
+			/* op "const": text is the canonical literal. */
+			return GpuNode.constant(GpuType.floatType(), GpuLiterals.floatText(expression.valueDouble), line);
+		}
+		if (kind == NK_BOOL_LITERAL) { return GpuNode.constant(GpuType.boolType(), expression.valueBool ? "true" : "false", line); }
+		if (kind == NK_IDENTIFIER) { return self.identifier(expression); }
+		if (kind == NK_UNARY_EXPR) { return self.unary(expression); }
+		if (kind == NK_BINARY_EXPR) { return self.binary(expression); }
+		if (kind == NK_TERNARY_EXPR) { return self.ternary(expression); }
+		if (kind == NK_ASSIGN_EXPR) { return self.assignment(expression); }
+		if (kind == NK_CAST_EXPR) { return self.cast(expression); }
+		if (kind == NK_FIELD_ACCESS_EXPR) { return self.member(expression); }
+		if (kind == NK_INDEX_EXPR) { return self.subscript(expression); }
+		if (kind == NK_CALL_EXPR) { return self.call(expression); }
+		if (kind == NK_SIZEOF_EXPR) { return self.sizeofValue(expression); }
+		if (kind == NK_COMMA_EXPR) {
+			/* op "comma": the children are evaluated in order; the value is the last one's. */
+			Vector<Node> elements = expression.elements();
+			Vector<GpuNode> children = [];
+			for (int index = 0; index + 1 < elements.length; index++) { children.push(self.discarded(elements.get(index))); }
+			GpuNode? last = self.expression(elements.get(elements.length - 1));
+			if (last == null) { return null; }
+			GpuNode node = GpuNode("comma", last.type, line);
+			node.children.extend(children);
+			node.children.push(last);
+			return node;
+		}
+		if (kind == NK_COMPOUND_LITERAL) {
+			GpuType? literalType = self.analyzer.plainValueType(expression.targetType);
+			if (literalType == null || literalType.kind == "atomic") {
+				self.badType(expression.targetType, expression);
+				return null;
+			}
+			self.useValue(literalType, expression);
+			return self.braces(expression.initializer, literalType);
+		}
+		if (kind == NK_BRACE_INITIALIZER) {
+			self.error("a brace initializer needs a declared type", expression);
+			return null;
+		}
+		self.notAllowed("this expression", expression);
+		return null;
+	}
+
+	private bool literalSuffixCharacter(char letter) { return (letter >= '0' && letter <= '9') || (letter >= 'a' && letter <= 'f') || letter == 'x'; }
+
+	private GpuNode integerLiteral(Node expression) {
+		string lowered = expression.raw.toLower();
+		int start = 0;
+		while (start < lowered.length && self.literalSuffixCharacter(lowered[start])) { start++; }
+		string suffix = lowered.substring(start, lowered.length - start);
+		unsigned long long value = (unsigned long long)GpuAnalyzer.literalValue(expression);
+		string scalar = "i32";
+		if (suffix.contains("l") || value > 4294967295ULL) {
+			scalar = (suffix.contains("u") || value > 9223372036854775807ULL) ? "u64" : "i64";
+		} else if (suffix.contains("u") || value > 2147483647ULL) {
+			scalar = "u32";
+		}
+		GpuType gpuType = GpuType.scalarOf(scalar);
+		self.useValue(gpuType, expression);
+		return GpuNode.constant(gpuType, GpuLiterals.integerText((long long)value, scalar), expression.line);
+	}
+
+	private GpuNode? identifier(Node expression) {
+		GpuScopeBinding? symbol = self.lookup(expression.name);
+		int line = expression.line;
+		if (symbol != null) {
+			int index = symbol.index;
+			if (symbol.kind == "local") {
+				/* op "local": index is the local slot. Storage. */
+				GpuNode local = GpuNode("local", self.info.locals.get(index).type, line);
+				local.index = index;
+				return local;
+			}
+			if (symbol.kind == "param") {
+				/* op "param": index is the parameter. Storage once assigned. */
+				GpuNode param = GpuNode("param", self.info.params.get(index).type, line);
+				param.index = index;
+				return param;
+			}
+			GpuParameter parameter = self.entry.params.get(index);
+			if (parameter.role == "input") {
+				GpuNode input = GpuNode("param", parameter.type, line);
+				input.index = parameter.inputIndex;
+				return input;
+			}
+			if (parameter.role == "uniform") {
+				/* op "uniform": index is the entry parameter. Read-only storage. */
+				GpuNode uniform = GpuNode("uniform", parameter.type, line);
+				uniform.index = index;
+				return uniform;
+			}
+			/* op "binding": a context, resource or shared parameter; only a
+			 * member access, an index or a method call may consume it. */
+			GpuNode binding = GpuNode.leaf("binding", line);
+			binding.index = index;
+			return binding;
+		}
+		Node? declaration = self.analyzer.globalDeclaration(expression.name);
+		if (declaration != null && declaration.type != null) {
+			Node declared = declaration.type;
+			GpuType? constantType = self.analyzer.plainValueType(declared);
+			Node? initializer = declaration.initializer;
+			if (!declared.isConst || initializer == null || constantType == null) {
+				self.notAllowed("a global variable", expression);
+				return null;
+			}
+			self.useValue(constantType, expression);
+			if (initializer.kind == NK_BRACE_INITIALIZER) { return self.braces(initializer, constantType); }
+			GpuNode? value = self.value(initializer);
+			if (value == null) { return null; }
+			return self.convert(value, constantType, expression);
+		}
+		if (self.analyzer.declaresFunction(expression.name) || self.analyzer.isEntryKey(expression.name)) {
+			self.notAllowed("an indirect call", expression);
+			return null;
+		}
+		self.error(f"'{expression.name}' is not declared", expression);
+		return null;
+	}
+
+	private GpuNode? unary(Node expression) {
 		string op = expression.op;
 		if (op == "++" || op == "--") {
-			if (!update) {
-				self.error("'" + op + "' is only supported as a standalone update statement", expression);
+			/* op "incdec": text is "add" or "sub"; flag is set for the prefix
+			 * form; the child is the storage. Its value is the storage's value
+			 * after (prefix) or before the step. */
+			GpuNode? target = self.storage(expression.operand);
+			if (target == null) { return null; }
+			if (!target.type.isNumericScalar() || target.type.isStorageOnly()) {
+				self.noOperator(op, target.type, null, expression);
+				return null;
 			}
-			self.validateUpdateTarget(expression.operand, expression);
-			self.requireExactType(expression.operand, "float", "int", "increment/decrement target");
-			return;
+			GpuNode node = GpuNode.unary("incdec", target.type, target, expression.line);
+			node.text = op == "++" ? "add" : "sub";
+			node.flag = expression.prefix;
+			return node;
 		}
-		bool minimumLiteral = op == "-" && expression.operand != null && expression.operand.kind == NK_INT_LITERAL && IntegerLiteral(expression.operand.raw).details().magnitude == 2147483648ULL;
-		if (!minimumLiteral) {
-			self.validateExpression(expression.operand, false);
+		if (op == "&" || op == "*") {
+			self.notAllowed("a pointer", expression);
+			return null;
 		}
+		GpuNode? read = self.value(expression.operand);
+		if (read == null) { return null; }
+		GpuNode operand = read;
 		if (op == "!") {
-			self.requireExactType(expression.operand, "bool", "", "logical-not operand");
-		} else if (op == "~") {
-			self.requireExactType(expression.operand, "int", "", "bitwise-not operand");
-		} else if (op == "+" || op == "-") {
-			if (!minimumLiteral) { self.requireExactType(expression.operand, "float", "int", "unary numeric operand"); }
-		} else {
-			self.error("unary operator '" + op + "' has no WGSL lowering", expression);
+			GpuNode node = GpuNode.unary("unary", GpuType.boolType(), self.toBool(operand, expression), expression.line);
+			node.text = "not";
+			return node;
 		}
+		if (operand.type.isScalar() && (operand.type.scalar == "bool" || operand.type.scalar == "u8")) {
+			GpuNode? promoted = self.convert(operand, GpuType.intType(), expression);
+			if (promoted == null) { return null; }
+			operand = promoted;
+		}
+		bool numeric = operand.type.isNumericScalar() || operand.type.isVector();
+		if (op == "+" && numeric) { return operand; }
+		/* op "unary": text is "neg", "not" or "bitnot". */
+		if (op == "-" && numeric) {
+			GpuNode node = GpuNode.unary("unary", operand.type, operand, expression.line);
+			node.text = "neg";
+			return node;
+		}
+		if (op == "~" && operand.type.isInteger()) {
+			GpuNode node = GpuNode.unary("unary", operand.type, operand, expression.line);
+			node.text = "bitnot";
+			return node;
+		}
+		self.noOperator(op, operand.type, null, expression);
+		return null;
 	}
 
-	private void validateCall(Node call) {
+	class string binaryOp(string spelling) {
+		if (spelling == "+") { return "add"; }
+		if (spelling == "-") { return "sub"; }
+		if (spelling == "*") { return "mul"; }
+		if (spelling == "/") { return "div"; }
+		if (spelling == "%") { return "rem"; }
+		if (spelling == "&") { return "bitand"; }
+		if (spelling == "|") { return "bitor"; }
+		if (spelling == "^") { return "bitxor"; }
+		if (spelling == "<<") { return "shl"; }
+		if (spelling == ">>") { return "shr"; }
+		if (spelling == "==") { return "eq"; }
+		if (spelling == "!=") { return "ne"; }
+		if (spelling == "<") { return "lt"; }
+		if (spelling == "<=") { return "le"; }
+		if (spelling == ">") { return "gt"; }
+		if (spelling == ">=") { return "ge"; }
+		if (spelling == "&&") { return "and"; }
+		if (spelling == "||") { return "or"; }
+		return "";
+	}
+
+	class bool comparison(string op) { return op == "eq" || op == "ne" || op == "lt" || op == "le" || op == "gt" || op == "ge"; }
+
+	class bool integerOnly(string op) { return op == "rem" || op == "bitand" || op == "bitor" || op == "bitxor" || op == "shl" || op == "shr"; }
+
+	private GpuNode? binary(Node expression) {
+		string op = GpuBodyTyper.binaryOp(expression.op);
+		if (op.isEmpty()) {
+			self.notAllowed("this expression", expression);
+			return null;
+		}
+		GpuNode? left = self.value(expression.left);
+		GpuNode? right = self.value(expression.right);
+		if (left == null || right == null) { return null; }
+		if (op == "and" || op == "or") {
+			/* ops "and", "or": lazy; both children are bool. */
+			GpuNode first = self.toBool(left, expression.left);
+			GpuNode second = self.toBool(right, expression.right);
+			return GpuNode.binary(op, GpuType.boolType(), first, second, expression.line);
+		}
+		return self.operate(op, expression.op, left, right, expression);
+	}
+
+	/* One binary operator on typed operands (section 2.3, "Operators"). */
+	private GpuNode? operate(string op, string spelling, GpuNode left, GpuNode right, Node node) {
+		int line = node.line;
+		if (left.type.isScalar() && right.type.isScalar()) { return self.scalarOperate(op, spelling, left, right, node); }
+		if (left.type.isMatrix() || right.type.isMatrix()) { return self.matrixOperate(op, spelling, left, right, node); }
+		GpuType vector = left.type.isVector() ? left.type : right.type;
+		if (!vector.isVector()) {
+			self.noOperator(spelling, left.type, right.type, node);
+			return null;
+		}
+		/* A scalar operand must have exactly the component type; it is splatted. */
+		GpuNode leftOperand = left;
+		GpuNode rightOperand = right;
+		if (left.type.isScalar()) {
+			if (!left.type.equals(vector.component())) {
+				self.noOperator(spelling, left.type, right.type, node);
+				return null;
+			}
+			/* op "splat": the child is the scalar. */
+			leftOperand = GpuNode.unary("splat", vector, left, left.line);
+		}
+		if (right.type.isScalar()) {
+			if (!right.type.equals(vector.component())) {
+				self.noOperator(spelling, leftOperand.type, right.type, node);
+				return null;
+			}
+			rightOperand = GpuNode.unary("splat", vector, right, right.line);
+		}
+		if (!leftOperand.type.equals(rightOperand.type)) {
+			self.noOperator(spelling, leftOperand.type, rightOperand.type, node);
+			return null;
+		}
+		if (op == "eq" || op == "ne") {
+			/* op "compare": text is the comparison; the result is bool. */
+			GpuNode compare = GpuNode.binary("compare", GpuType.boolType(), leftOperand, rightOperand, line);
+			compare.text = op;
+			return compare;
+		}
+		if (GpuBodyTyper.comparison(op) || (GpuBodyTyper.integerOnly(op) && !vector.isInteger())) {
+			self.noOperator(spelling, leftOperand.type, rightOperand.type, node);
+			return null;
+		}
+		/* op "binary": text is the IR mnemonic; both children have the result type. */
+		GpuNode result = GpuNode.binary("binary", vector, leftOperand, rightOperand, line);
+		result.text = op;
+		return result;
+	}
+
+	private GpuNode? scalarOperate(string op, string spelling, GpuNode left, GpuNode right, Node node) {
+		int line = node.line;
+		if ((op == "eq" || op == "ne") && left.type.equals(GpuType.boolType()) && right.type.equals(GpuType.boolType())) {
+			GpuNode compare = GpuNode.binary("compare", GpuType.boolType(), left, right, line);
+			compare.text = op;
+			return compare;
+		}
+		GpuType? common = (op == "shl" || op == "shr") ? GpuBodyTyper.promoted(left.type) : self.commonType(left.type, right.type);
+		if (common == null || (GpuBodyTyper.integerOnly(op) && !common.isInteger())) {
+			self.noOperator(spelling, left.type, right.type, node);
+			return null;
+		}
+		if ((op == "shl" || op == "shr") && !GpuBodyTyper.promoted(right.type).isInteger()) {
+			self.noOperator(spelling, left.type, right.type, node);
+			return null;
+		}
+		self.useValue(common, node);
+		GpuNode? first = self.convert(left, common, node);
+		GpuNode? second = self.convert(right, common, node);
+		if (first == null || second == null) { return null; }
+		if (GpuBodyTyper.comparison(op)) {
+			GpuNode compare = GpuNode.binary("compare", GpuType.boolType(), first, second, line);
+			compare.text = op;
+			return compare;
+		}
+		GpuNode result = GpuNode.binary("binary", common, first, second, line);
+		result.text = op;
+		return result;
+	}
+
+	/* C's integer promotion: bool and unsigned char become int. */
+	class GpuType promoted(GpuType gpuType) { return (gpuType.scalar == "bool" || gpuType.scalar == "u8") ? GpuType.intType() : gpuType; }
+
+	private int rank(string scalar) {
+		if (scalar == "i32") { return 1; }
+		if (scalar == "u32") { return 2; }
+		if (scalar == "i64") { return 3; }
+		if (scalar == "u64") { return 4; }
+		if (scalar == "f32") { return 5; }
+		return 0;
+	}
+
+	/* C's usual arithmetic conversions over the GPU scalars. */
+	private GpuType? commonType(GpuType left, GpuType right) {
+		GpuType first = GpuBodyTyper.promoted(left);
+		GpuType second = GpuBodyTyper.promoted(right);
+		if (self.rank(first.scalar) == 0 || self.rank(second.scalar) == 0) { return null; }
+		return self.rank(first.scalar) >= self.rank(second.scalar) ? first : second;
+	}
+
+	private GpuNode? matrixOperate(string op, string spelling, GpuNode left, GpuNode right, Node node) {
+		int line = node.line;
+		bool both = left.type.isMatrix() && right.type.isMatrix();
+		if ((op == "add" || op == "sub") && both && left.type.equals(right.type)) {
+			GpuNode result = GpuNode.binary("binary", left.type, left, right, line);
+			result.text = op;
+			return result;
+		}
+		if (op == "mul") {
+			/* op "matmul": the linear-algebra product; the type is the result's. */
+			if (both && left.type.equals(right.type)) { return GpuNode.binary("matmul", left.type, left, right, line); }
+			if (left.type.isMatrix() && right.type.equals(left.type.column())) { return GpuNode.binary("matmul", right.type, left, right, line); }
+			if (right.type.isMatrix() && left.type.equals(right.type.column())) { return GpuNode.binary("matmul", left.type, left, right, line); }
+			/* op "scale": the children are the matrix and the float, in that order. */
+			if (left.type.isMatrix() && right.type.equals(GpuType.floatType())) { return GpuNode.binary("scale", left.type, left, right, line); }
+			if (right.type.isMatrix() && left.type.equals(GpuType.floatType())) { return GpuNode.binary("scale", right.type, right, left, line); }
+		}
+		self.noOperator(spelling, left.type, right.type, node);
+		return null;
+	}
+
+	/* op "ternary": lazy; children are the condition and the two values, of one type. */
+	private GpuNode? ternary(Node expression) {
+		GpuNode condition = self.condition(expression.condition);
+		GpuNode? whenTrue = self.value(expression.trueExpr);
+		GpuNode? whenFalse = self.value(expression.falseExpr);
+		if (whenTrue == null || whenFalse == null) { return null; }
+		GpuNode first = whenTrue;
+		GpuNode second = whenFalse;
+		if (!first.type.equals(second.type)) {
+			GpuType? common = null;
+			if (first.type.isScalar() && second.type.isScalar()) { common = self.commonType(first.type, second.type); }
+			if (common == null) {
+				self.noOperator("?:", first.type, second.type, expression);
+				return null;
+			}
+			GpuNode? convertedTrue = self.convert(first, common, expression);
+			GpuNode? convertedFalse = self.convert(second, common, expression);
+			if (convertedTrue == null || convertedFalse == null) { return null; }
+			first = convertedTrue;
+			second = convertedFalse;
+		}
+		GpuNode node = GpuNode("ternary", first.type, expression.line);
+		node.children.push(condition);
+		node.children.push(first);
+		node.children.push(second);
+		return node;
+	}
+
+	private GpuNode? cast(Node expression) {
+		GpuType? target = self.analyzer.plainValueType(expression.targetType);
+		if (target == null || !target.isScalar()) {
+			if (target == null) { self.badType(expression.targetType, expression); }
+			else { self.error(f"a cast converts between GPU scalars, not to '{self.catalog.typeName(target)}'", expression); }
+			return null;
+		}
+		GpuNode? operand = self.value(expression.expr);
+		if (operand == null) { return null; }
+		if (!operand.type.isScalar()) {
+			self.error(f"cannot convert '{self.catalog.typeName(operand.type)}' to '{self.catalog.typeName(target)}'", expression);
+			return null;
+		}
+		self.useValue(target, expression);
+		GpuNode? converted = self.convert(operand, target, expression);
+		if (converted != null && target.isStorageOnly()) { return GpuNode.unary("convert", GpuType.floatType(), converted, expression.line); }
+		return converted;
+	}
+
+	private GpuNode? sizeofValue(Node expression) {
+		Node? operand = expression.operand;
+		GpuType? measured = (operand != null && operand.kind == NK_SIZEOF_TYPE) ? self.analyzer.plainValueType(operand.type) : null;
+		if (measured == null || measured.kind == "atomic") {
+			self.notAllowed("sizeof", expression);
+			return null;
+		}
+		GpuSizeAlign size = self.analyzer.layout.sizeAlign(measured);
+		return GpuNode.constant(GpuType.uintType(), GpuLiterals.integerText((long long)size.size, "u32"), expression.line);
+	}
+
+	/* ---- storage and assignment ---- */
+
+	/* An expression that must denote assignable storage. */
+	private GpuNode? storage(Node expression) {
+		GpuNode? found = self.expression(expression);
+		if (found == null) { return null; }
+		GpuNode node = found;
+		GpuNode root = node;
+		while (root.op == "field" || root.op == "index" || root.op == "component") { root = root.child(0); }
+		if (root.op == "uniform") {
+			string name = self.entry.params.get(root.index).name;
+			self.plainError(f"parameter '{name}' is a uniform and cannot be assigned", expression);
+			return null;
+		}
+		if (root.op == "buffer" && self.entry.params.get(root.index).access == "read") {
+			string name = self.entry.params.get(root.index).name;
+			self.plainError(f"parameter '{name}' is a ReadBuffer and cannot be written", expression);
+			return null;
+		}
+		if (root.op == "param") {
+			self.info.writtenParams.put(root.index, true);
+		} else if (root.op != "local" && root.op != "buffer" && root.op != "shared") {
+			self.error("this expression cannot be assigned", expression);
+			return null;
+		}
+		if (node.type.kind == "atomic") {
+			self.error("an Atomic is written with store()", expression);
+			return null;
+		}
+		return node;
+	}
+
+	private GpuNode? assignment(Node expression) {
+		GpuNode? target = self.storage(expression.target);
+		if (expression.op == "=") {
+			if (target == null) {
+				self.expression(expression.valueNode);
+				return null;
+			}
+			GpuNode? value = null;
+			if (expression.valueNode.kind == NK_BRACE_INITIALIZER) {
+				value = self.braces(expression.valueNode, target.type);
+			} else {
+				GpuNode? read = self.value(expression.valueNode);
+				if (read != null) { value = self.convert(read, target.type, expression.valueNode); }
+			}
+			if (value == null) { return null; }
+			/* op "assign": children are the storage and the value. */
+			return GpuNode.binary("assign", target.type, target, value, expression.line);
+		}
+		string spelling = expression.op.substring(0, expression.op.length - 1);
+		string op = GpuBodyTyper.binaryOp(spelling);
+		GpuNode? value = self.value(expression.valueNode);
+		if (target == null || value == null || op.isEmpty()) { return null; }
+		/* A compound assignment computes on the value the storage holds, read
+		 * once; a "load" child stands for that value. */
+		GpuNode current = GpuNode("load", target.type, expression.line);
+		GpuNode read = current;
+		if (target.type.isStorageOnly()) { read = GpuNode.unary("convert", GpuType.floatType(), current, expression.line); }
+		GpuNode? computed = self.operate(op, spelling, read, value, expression);
+		if (computed == null) { return null; }
+		GpuNode? result = computed.type.isScalar() ? self.convert(computed, target.type, expression) : computed;
+		if (result == null || !result.type.equals(target.type)) {
+			if (result != null) { self.noOperator(expression.op, target.type, value.type, expression); }
+			return null;
+		}
+		/* op "compound": children are the storage and the new value, in which
+		 * the one "load" node denotes the storage's current value. */
+		return GpuNode.binary("compound", target.type, target, result, expression.line);
+	}
+
+	/* op "construct": one child per component, column, field or element, in order. */
+	private GpuNode? braces(Node initializer, GpuType target) {
+		int line = initializer.line;
+		Vector<Node> elements = initializer.elements();
+		if (target.isScalar()) {
+			if (elements.length != 1) {
+				self.error("a scalar takes one initializer", initializer);
+				return null;
+			}
+			GpuNode? value = self.value(elements.get(0));
+			if (value == null) { return null; }
+			return self.convert(value, target, initializer);
+		}
+		Vector<GpuType> slots = [];
+		GpuStructInfo? info = null;
+		if (target.kind == "struct") {
+			GpuStructInfo found = self.analyzer.structInfo(target);
+			info = found;
+			for member in found.fields { slots.push(member.type); }
+		} else if (target.kind == "array") {
+			for (int index = 0; index < target.length; index++) { slots.push(target.elementType()); }
+		} else if (target.isVector()) {
+			for (int index = 0; index < target.rows; index++) { slots.push(target.component()); }
+		} else {
+			for (int index = 0; index < target.columns; index++) { slots.push(target.column()); }
+		}
+		Vector<GpuNode?> values = [];
+		for (int index = 0; index < slots.length; index++) { values.push(null); }
+		int position = 0;
+		Vector<Node> entries = initializer.entries();
+		for (int number = 0; number < elements.length; number++) {
+			Node element = elements.get(number);
+			Node? designation = entries.length > 0 ? entries.get(number) : null;
+			if (designation != null && designation.parts().length > 0) {
+				Node part = designation.parts().get(0);
+				if (designation.parts().length != 1) {
+					self.error("a GPU initializer designates one field or element at a time", initializer);
+					return null;
+				}
+				if (part.kind == NK_FIELD_DESIGNATOR && info != null) {
+					position = info.fieldIndex(part.field);
+				} else if (part.kind == NK_INDEX_DESIGNATOR && target.kind == "array") {
+					GpuIntegerConstant constant = self.analyzer.constantInteger(part.index);
+					position = constant.known ? (int)constant.value : -1;
+				} else {
+					position = -1;
+				}
+			}
+			if (position < 0 || position >= slots.length) {
+				self.error("an initializer does not name a field or element of its type", initializer);
+				return null;
+			}
+			GpuNode? item = null;
+			if (element.kind == NK_BRACE_INITIALIZER) {
+				item = self.braces(element, slots.get(position));
+			} else {
+				GpuNode? read = self.value(element);
+				if (read != null) { item = self.convert(read, slots.get(position), element); }
+			}
+			if (item == null) { return null; }
+			values.set(position, item);
+			position++;
+		}
+		GpuNode node = GpuNode("construct", target, line);
+		for (int index = 0; index < slots.length; index++) {
+			GpuNode? value = values.get(index);
+			if (value != null) { node.children.push(value); }
+			else { node.children.push(self.zeroValue(slots.get(index), line)); }
+		}
+		return node;
+	}
+
+	/* The zero of any GPU value type, as a typed node. */
+	private GpuNode zeroValue(GpuType gpuType, int line) {
+		if (gpuType.isScalar()) {
+			GpuNode node = self.zero(gpuType.isStorageOnly() ? GpuType.floatType() : gpuType);
+			node.line = line;
+			if (!gpuType.isStorageOnly()) { return node; }
+			return GpuNode.unary("convert", gpuType, node, line);
+		}
+		if (gpuType.isVector()) { return GpuNode.unary("splat", gpuType, self.zero(gpuType.component()), line); }
+		GpuNode node = GpuNode("construct", gpuType, line);
+		if (gpuType.isMatrix()) {
+			for (int index = 0; index < gpuType.columns; index++) { node.children.push(self.zeroValue(gpuType.column(), line)); }
+		} else if (gpuType.kind == "array") {
+			for (int index = 0; index < gpuType.length; index++) { node.children.push(self.zeroValue(gpuType.elementType(), line)); }
+		} else {
+			for member in self.analyzer.structInfo(gpuType).fields { node.children.push(self.zeroValue(member.type, line)); }
+		}
+		return node;
+	}
+
+	/* ---- members and indices ---- */
+
+	private GpuNode? member(Node expression) {
+		if (expression.arrow) {
+			self.notAllowed("a pointer", expression);
+			return null;
+		}
+		if (expression.optional) {
+			self.notAllowed("a nullable value", expression);
+			return null;
+		}
+		GpuNode? found = self.expression(expression.obj);
+		if (found == null) { return null; }
+		GpuNode target = found;
+		int line = expression.line;
+		string name = expression.field;
+		if (target.op == "binding") { return self.bindingMember(target, name, expression); }
+		if (target.type.isVector()) {
+			GpuSwizzle? swizzle = self.catalog.swizzle(target.type, name);
+			if (swizzle == null) {
+				self.error(f"'{self.catalog.typeName(target.type)}' has no member '{name}'", expression);
+				return null;
+			}
+			if (swizzle.letters.length == 1) {
+				/* op "component": index is the component; storage when the child is. */
+				GpuNode component = GpuNode.unary("component", swizzle.type, target, line);
+				component.index = "xyzw".indexOf(swizzle.letters);
+				return component;
+			}
+			/* op "swizzle": text is the letters from xyzw. Never storage. */
+			GpuNode node = GpuNode.unary("swizzle", swizzle.type, target, line);
+			node.text = swizzle.letters;
+			return node;
+		}
+		if (target.type.kind == "struct") {
+			GpuStructInfo info = self.analyzer.structInfo(target.type);
+			int position = info.fieldIndex(name);
+			if (position < 0) {
+				self.error(f"'{info.cName}' has no member '{name}'", expression);
+				return null;
+			}
+			/* op "field": index is the field; storage when the child is. */
+			GpuNode field = GpuNode.unary("field", info.fields.get(position).type, target, line);
+			field.index = position;
+			return field;
+		}
+		if (target.type.kind == "array" && name == "length") { return GpuNode.constant(GpuType.intType(), GpuLiterals.integerText((long long)target.type.length, "i32"), line); }
+		if (target.type.isVoid()) { self.error("this expression has no value", expression); }
+		else { self.error(f"'{self.catalog.typeName(target.type)}' has no member '{name}'", expression); }
+		return null;
+	}
+
+	private GpuNode? bindingMember(GpuNode target, string name, Node expression) {
+		GpuParameter parameter = self.entry.params.get(target.index);
+		int line = expression.line;
+		if (parameter.role == "context") {
+			GeneratedGpuContextRow? row = self.catalog.context(parameter.resource);
+			string memberType = row != null ? self.catalog.contextMemberType(row, name) : "";
+			GpuType? valueType = memberType.isEmpty() ? null : self.catalog.valueType(memberType);
+			if (row == null || valueType == null) {
+				self.error(f"'{parameter.resource}' has no member '{name}'", expression);
+				return null;
+			}
+			/* op "context": text is the member of the entry's context type. */
+			GpuNode node = GpuNode("context", valueType, line);
+			node.text = name;
+			return node;
+		}
+		GeneratedGpuResourceRow? row = self.catalog.resource(parameter.resource);
+		string memberType = row != null ? self.catalog.resourceMemberType(row, name) : "";
+		if (memberType.isEmpty()) {
+			self.error(f"'{parameter.resource}' has no member '{name}'", expression);
+			return null;
+		}
+		if (parameter.role == "shared") { return GpuNode.constant(GpuType.intType(), GpuLiterals.integerText((long long)parameter.length, "i32"), line); }
+		if (parameter.kind == "buffer") {
+			parameter.lengthRead = true;
+			/* op "length": index is the buffer's entry parameter. */
+			GpuNode length = GpuNode("length", GpuType.intType(), line);
+			length.index = target.index;
+			return length;
+		}
+		/* op "texture.size": index is the texture's entry parameter; text the member. */
+		GpuNode size = GpuNode("texture.size", GpuType.intType(), line);
+		size.index = target.index;
+		size.text = name;
+		return size;
+	}
+
+	private GpuNode? indexValue(Node expression) {
+		GpuNode? node = self.value(expression);
+		if (node == null) { return null; }
+		if (!node.type.equals(GpuType.intType()) && !node.type.equals(GpuType.uintType())) {
+			self.error(f"an index is int or uint, not '{self.catalog.typeName(node.type)}'", expression);
+			return null;
+		}
+		return node;
+	}
+
+	private GpuNode? subscript(Node expression) {
+		GpuNode? found = self.expression(expression.obj);
+		GpuNode? index = self.indexValue(expression.index);
+		if (found == null || index == null) { return null; }
+		GpuNode target = found;
+		GpuNode position = index;
+		int line = expression.line;
+		if (target.op == "binding") {
+			GpuParameter parameter = self.entry.params.get(target.index);
+			if (parameter.role == "shared") {
+				GpuIntegerConstant constant = self.constant(position);
+				bool guarded = !constant.known || !(constant.value >= 0LL && constant.value < (long long)parameter.length);
+				/* op "shared": index is the entry parameter; the child is the
+				 * element index; flag asks for a bounds guard; extra is the length. */
+				GpuNode shared = GpuNode.unary("shared", parameter.type, position, line);
+				shared.index = target.index;
+				shared.flag = guarded;
+				shared.extra = parameter.length;
+				return shared;
+			}
+			if (parameter.kind != "buffer") {
+				self.error(f"'{parameter.resource}' cannot be indexed", expression);
+				return null;
+			}
+			bool byElement = position.op == "context" && position.text == "index" && self.entry.context == "ElementIndex";
+			if (byElement) {
+				parameter.elementIndexedReads++;
+			} else {
+				parameter.otherReads++;
+				parameter.guarded = true;
+			}
+			/* op "buffer": index is the entry parameter; the child is the
+			 * element index; flag asks for a bounds guard. */
+			GpuNode buffer = GpuNode.unary("buffer", parameter.type, position, line);
+			buffer.index = target.index;
+			buffer.flag = !byElement;
+			return buffer;
+		}
+		GpuType element = GpuType.voidType();
+		int extent = 0;
+		if (target.type.kind == "array") {
+			element = target.type.elementType();
+			extent = target.type.length;
+		} else if (target.type.isVector()) {
+			element = target.type.component();
+			extent = target.type.rows;
+		} else if (target.type.isMatrix()) {
+			element = target.type.column();
+			extent = target.type.columns;
+		} else {
+			if (target.type.isVoid()) { self.error("this expression has no value", expression); }
+			else { self.error(f"'{self.catalog.typeName(target.type)}' cannot be indexed", expression); }
+			return null;
+		}
+		GpuIntegerConstant constant = self.constant(position);
+		if (constant.known && !(constant.value >= 0LL && constant.value < (long long)extent)) {
+			self.error(f"index {constant.value} is outside the {extent} elements of its operand", expression);
+			return null;
+		}
+		/* op "index": children are the aggregate and the index; flag asks for
+		 * a bounds guard; extra is the extent. Storage when the first child is. */
+		GpuNode node = GpuNode.binary("index", element, target, position, line);
+		node.flag = !constant.known;
+		node.extra = extent;
+		return node;
+	}
+
+	/* ---- calls ---- */
+
+	private bool namedArguments(Node call) {
+		for name in call.argNames() {
+			if (!name.isEmpty()) { return true; }
+		}
+		return false;
+	}
+
+	private Vector<GpuNode>? arguments(Node call) {
+		if (self.namedArguments(call)) {
+			self.error("named arguments are not available in GPU code", call);
+			return null;
+		}
+		Vector<GpuNode> values = [];
+		bool complete = true;
 		for argument in call.args() {
-			self.validateExpression(argument, false);
+			GpuNode? value = self.value(argument);
+			if (value == null) { complete = false; }
+			else { values.push(value); }
 		}
-		bool named = false;
-		for argumentName in call.argNames() {
-			if (argumentName != "") { named = true; }
+		return complete ? values : null;
+	}
+
+	private GpuNode? call(Node call) {
+		Node callee = call.callee;
+		if (callee.kind == NK_FIELD_ACCESS_EXPR) { return self.memberCall(call, callee); }
+		if (callee.kind != NK_IDENTIFIER) {
+			self.notAllowed("an indirect call", call);
+			return null;
 		}
-		if (named) {
-			self.error("WGSL built-ins do not accept named arguments", call);
+		string name = callee.name;
+		if (self.lookup(name) != null) {
+			self.notAllowed("an indirect call", call);
+			return null;
 		}
-		if (call.callee == null || call.callee.kind != NK_IDENTIFIER) {
-			self.error("indirect and method calls have no WGSL definition", call.callee == null ? call : call.callee);
+		GpuType? constructed = self.catalog.valueType(name);
+		if ((constructed != null && !constructed.isScalar()) || name == "Float16" || name == "BFloat16") { return self.construct(call, constructed); }
+		if (self.analyzer.isEntryKey(name)) {
+			self.analyzer.error(f"@gpu function '{name}' cannot be called; dispatch it through GPUCommandBatch or draw it through GPURenderPass", call);
+			self.failed = true;
+			return null;
 		}
+		Node? declaration = self.analyzer.functionDeclaration(name);
+		if (declaration != null && declaration.kind == NK_FUNCTION_DECL && declaration.bodyNode != null) { return self.helperCall(call, name, declaration); }
+		Vector<GpuNode>? arguments = self.arguments(call);
+		if (arguments == null) { return null; }
+		if (self.catalog.builtinFunction(name) != null) { return self.builtinCall(call, name, arguments); }
+		if (declaration != null) {
+			self.plainError(f"call to '{name}' cannot be compiled for the GPU because it has no body", call);
+			return null;
+		}
+		self.error(f"'{name}' is not declared", call);
+		return null;
+	}
+
+	private GpuNode? builtinCall(Node call, string name, Vector<GpuNode> arguments) {
+		Vector<GpuType> types = [];
+		for argument in arguments { types.push(argument.type); }
+		GpuFunctionMatch? match = self.catalog.resolve(name, types);
+		if (match == null) {
+			Vector<string> names = [];
+			for argument in arguments { names.push(f"'{self.catalog.typeName(argument.type)}'"); }
+			self.error(f"no built-in '{name}' takes ({Strings.join(names, ", ")})", call);
+			return null;
+		}
+		GeneratedGpuFunctionRow row = match.row;
+		if (row.stage == "compute" && !(self.isEntry && self.entry.stage == "compute")) {
+			self.plainError("workgroupBarrier and SharedMemory are only available in a compute entry", call);
+			return null;
+		}
+		if (row.op == "discard") {
+			if (self.isEntry && self.entry.stage != "pixel") {
+				self.plainError("discardPixel is only available in a pixel stage", call);
+				return null;
+			}
+			self.info.usesDiscard = true;
+			return GpuNode.leaf("discard", call.line);
+		}
+		if (row.op == "barrier") { return GpuNode.leaf("barrier", call.line); }
+		Vector<GpuNode> converted = [];
+		for (int index = 0; index < arguments.length; index++) {
+			GpuNode argument = arguments.get(index);
+			GpuType expected = match.params.get(index);
+			if (!argument.type.equals(expected) && expected.isVector() && argument.type.equals(expected.component())) {
+				converted.push(GpuNode.unary("splat", expected, argument, argument.line));
+			} else {
+				GpuNode? value = self.convert(argument, expected, call);
+				if (value == null) { return null; }
+				converted.push(value);
+			}
+		}
+		/* A row whose last parameter is a scalar blend factor is formatted
+		 * through the all-vector row: the factor is splatted. */
+		if (match.signature > 0 && match.params.length > 0 && match.params.get(0).isVector() && match.params.get(match.params.length - 1).equals(GpuType.floatType())) {
+			int last = converted.length - 1;
+			converted.set(last, GpuNode.unary("splat", match.params.get(0), converted.get(last), call.line));
+		}
+		/* op "builtin": text is the function's name; children are the arguments. */
+		GpuNode node = GpuNode("builtin", match.returns, call.line);
+		node.children.extend(converted);
+		node.text = name;
+		return node;
+	}
+
+	private GpuNode? helperCall(Node call, string key, Node declaration) {
+		Vector<GpuNode>? arguments = self.arguments(call);
+		string name = declaration.name;
+		string reason = "";
+		if (declaration.genericParams().length > 0) {
+			reason = "it is generic";
+		} else if (declaration.bodyNode == null) {
+			reason = "it has no body";
+		} else {
+			Vector<Node> typed = [declaration.returnType];
+			for parameter in declaration.params() { typed.push(parameter.type); }
+			for (int index = 0; index < typed.length; index++) {
+				Node written = typed.get(index);
+				Node resolved = self.analyzer.resolveAlias(written);
+				if (resolved.base == "void" && resolved.pointerDepth == 0 && index == 0) { continue; }
+				if (self.catalog.resource(resolved.base) != null || self.catalog.context(resolved.base) != null) {
+					self.plainError(f"'{resolved.base}' is only allowed as a parameter of an entry point", call);
+					return null;
+				}
+				GpuType? gpuType = self.analyzer.plainValueType(written);
+				if (gpuType == null || gpuType.kind == "array" || gpuType.kind == "atomic") {
+					if (self.analyzer.nonGpuReason(written) == "double") { continue; }
+					reason = f"its signature uses the non-GPU type '{self.analyzer.typeText(written)}'";
+					break;
+				}
+			}
+		}
+		if (!reason.isEmpty()) {
+			self.plainError(f"call to '{name}' cannot be compiled for the GPU because {reason}", call);
+			return null;
+		}
+		GpuFunctionInfo? helper = self.analyzer.helper(key, declaration, self, call);
+		if (helper == null || arguments == null) {
+			self.failed = true;
+			return null;
+		}
+		if (arguments.length != helper.params.length) {
+			self.error(f"'{name}' expects {helper.params.length} arguments, got {arguments.length}", call);
+			return null;
+		}
+		Vector<GpuNode> converted = [];
+		bool complete = true;
+		for (int index = 0; index < arguments.length; index++) {
+			GpuNode? value = self.convert(arguments.get(index), helper.params.get(index).type, call);
+			if (value == null) { complete = false; }
+			else { converted.push(value); }
+		}
+		if (!complete) { return null; }
+		if (!self.info.callees.contains(key)) { self.info.callees.push(key); }
+		if (helper.usesDiscard) { self.info.usesDiscard = true; }
+		/* op "call": text is the helper's key; children are the arguments. */
+		GpuNode node = GpuNode("call", helper.returnType, call.line);
+		node.children.extend(converted);
+		node.text = key;
+		return node;
+	}
+
+	private GpuNode? memberCall(Node call, Node callee) {
+		Node target = callee.obj;
+		if (target.kind == NK_IDENTIFIER && self.lookup(target.name) == null && self.analyzer.isClass(target.name)) {
+			string key = GpuAnalyzer.callableKey(target.name, callee.field);
+			if (self.analyzer.isEntryKey(key)) {
+				self.analyzer.error(f"@gpu function '{callee.field}' cannot be called; dispatch it through GPUCommandBatch or draw it through GPURenderPass", call);
+				self.failed = true;
+				return null;
+			}
+			Node? method = self.analyzer.classMethod(target.name, callee.field);
+			if (method == null || method.access != "class") {
+				self.plainError(f"call to '{callee.field}' cannot be compiled for the GPU because it is a method of a class instance", call);
+				return null;
+			}
+			return self.helperCall(call, key, method);
+		}
+		GpuNode? receiver = self.expression(target);
+		if (receiver == null) { return null; }
+		if (receiver.op == "binding") { return self.resourceCall(call, receiver, callee.field); }
+		if (receiver.type.kind == "atomic") { return self.atomicCall(call, receiver, callee.field); }
+		self.notAllowed("a method call", call);
+		return null;
+	}
+
+	private GpuNode? resourceCall(Node call, GpuNode receiver, string name) {
+		GpuParameter parameter = self.entry.params.get(receiver.index);
+		GeneratedGpuResourceRow? row = parameter.role == "resource" ? self.catalog.resource(parameter.resource) : null;
+		GeneratedGpuMethodRow? method = row != null ? self.catalog.resourceMethod(row, name) : null;
+		if (method == null) {
+			self.error(f"'{parameter.resource}' has no method '{name}'", call);
+			return null;
+		}
+		if (method.stages.length > 0 && !method.stages.contains(self.entry.stage)) {
+			self.plainError("'sample' needs screen-space derivatives and is only available in a pixel stage; use 'sampleLevel'", call);
+			return null;
+		}
+		if (call.args().length != method.params.length || self.namedArguments(call)) {
+			self.error(f"'{name}' expects {method.params.length} arguments, got {call.args().length}", call);
+			return null;
+		}
+		GpuType texel = GpuType.vectorOf(parameter.sample, 4);
+		int sampler = parameter.kind == "sampled" ? receiver.index : -1;
+		Vector<GpuNode> values = [];
+		for (int index = 0; index < call.args().length; index++) {
+			Node argument = call.args().get(index);
+			string expectedName = method.params.get(index);
+			if (expectedName == "Sampler") {
+				GpuNode? bound = self.expression(argument);
+				bool isSampler = bound != null && bound.op == "binding" && self.entry.params.get(bound.index).kind == "sampler";
+				if (!isSampler || bound == null) {
+					self.error(f"'{name}' takes a Sampler parameter of the entry point first", argument);
+					return null;
+				}
+				sampler = bound.index;
+				continue;
+			}
+			GpuType? expected = expectedName == "C" ? texel : self.catalog.valueType(expectedName);
+			GpuNode? read = self.value(argument);
+			if (read == null || expected == null) { return null; }
+			GpuNode? value = self.convert(read, expected, argument);
+			if (value == null) { return null; }
+			values.push(value);
+		}
+		GpuType returns = GpuType.voidType();
+		if (method.returns == "C") { returns = texel; }
+		else {
+			GpuType? named = self.catalog.valueType(method.returns);
+			if (named != null) { returns = named; }
+		}
+		if (method.returns == "void") { returns = GpuType.voidType(); }
+		/* op "texture": text is "load", "store", "sample" or "sampleLevel";
+		 * index is the texture's entry parameter and extra the entry parameter
+		 * that supplies the sampler; children are the arguments. */
+		GpuNode node = GpuNode("texture", returns, call.line);
+		node.children.extend(values);
+		node.index = receiver.index;
+		node.text = name;
+		node.extra = sampler;
+		return node;
+	}
+
+	class string atomicMethod(string name) {
+		if (name == "load") { return "load"; }
+		if (name == "store") { return "store"; }
+		if (name == "exchange") { return "exchange"; }
+		if (name == "fetchAdd") { return "add"; }
+		if (name == "fetchSub") { return "sub"; }
+		if (name == "fetchAnd") { return "and"; }
+		if (name == "fetchOr") { return "or"; }
+		if (name == "fetchXor") { return "xor"; }
+		if (name == "fetchMin") { return "min"; }
+		if (name == "fetchMax") { return "max"; }
+		return "";
+	}
+
+	private GpuNode? atomicCall(Node call, GpuNode receiver, string name) {
+		if (name == "compareExchangeStrong") {
+			self.plainError("'compareExchangeStrong' is not available on a GPU Atomic", call);
+			return null;
+		}
+		string operation = GpuBodyTyper.atomicMethod(name);
+		int expected = name == "load" ? 0 : 1;
+		if (operation.isEmpty() || call.args().length != expected) {
+			self.error(f"a GPU Atomic has no method '{name}' taking {call.args().length} arguments", call);
+			return null;
+		}
+		GpuType scalar = GpuType.scalarOf(receiver.type.scalar);
+		GpuNode node = GpuNode("atomic", name == "store" ? GpuType.voidType() : scalar, call.line);
+		node.children.push(receiver);
+		if (expected > 0) {
+			GpuNode? read = self.value(call.args().get(0));
+			if (read == null) { return null; }
+			GpuNode? value = self.convert(read, scalar, call.args().get(0));
+			if (value == null) { return null; }
+			node.children.push(value);
+		}
+		/* op "atomic": text is "load", "store" or an update operation; the
+		 * children are the atomic storage and, except for a load, the operand. */
+		node.text = operation;
+		return node;
+	}
+
+	/* A constructor of section 2.3. */
+	private GpuNode? construct(Node call, GpuType? constructed) {
+		Vector<GpuNode>? found = self.arguments(call);
+		if (found == null) { return null; }
+		Vector<GpuNode> arguments = found;
+		int line = call.line;
 		string name = call.callee.name;
-		if (self.knows(name) || self.semantics.callResolvesToSourceSymbol(call, self.varTypes)) {
-			self.error("call to '" + name + "' has no WGSL definition because it resolves to a source symbol", call);
-		}
-		if (name == "gpu_id") {
-			if (call.args().length != 0) { self.error("gpu_id() takes no arguments", call); }
-			return;
-		}
-		if (!self.semantics.builtin(name)) {
-			self.error("call to '" + name + "' has no WGSL definition; only gpu_id() and WGSL built-ins are allowed", call);
-		}
-		int expected = self.semantics.builtinArity(name);
-		if (call.args().length != expected) {
-			self.error(name + "() expects " + Strings.fromInt(expected) + " argument(s), got " + Strings.fromInt(call.args().length), call);
-		}
-		string firstBase = "";
-		for argument in call.args() {
-			Node? actual = self.typeOf(argument);
-			if (actual == null) { continue; }
-			if (self.semantics.floatBuiltin(name) && !GpuKernelValidator.gpuScalar(actual, "float", "", "")) {
-				self.error(name + "() requires float arguments in GPU functions", call);
+		if (constructed == null || constructed.isScalar()) {
+			GpuType? scalar = self.catalog.valueType(name);
+			if (scalar == null || arguments.length != 1 || !arguments.get(0).type.isNumericScalar()) {
+				self.constructorError(name, arguments, call);
+				return null;
 			}
-			if (self.semantics.sameTypeBuiltin(name)) {
-				if (!GpuKernelValidator.gpuScalar(actual, "float", "int", "")) {
-					self.error(name + "() requires int or float arguments in GPU functions", call);
+			self.useValue(scalar, call);
+			return self.convert(arguments.get(0), scalar, call);
+		}
+		GpuType target = constructed;
+		self.useValue(target, call);
+		if (target.isVector()) {
+			GpuType component = target.component();
+			if (arguments.length == 0) {
+				self.constructorError(name, arguments, call);
+				return null;
+			}
+			GpuNode first = arguments.get(0);
+			if (arguments.length == 1 && first.type.isScalar()) {
+				GpuNode? value = self.convert(first, component, call);
+				if (value == null) { return null; }
+				return GpuNode.unary("splat", target, value, line);
+			}
+			if (arguments.length == 1 && first.type.isVector() && first.type.rows == target.rows) {
+				if (first.type.equals(target)) { return first; }
+				return GpuNode.unary("convert", target, first, line);
+			}
+			bool allScalar = true;
+			int pieces = 0;
+			Vector<int> shape = [];
+			bool componentsMatch = true;
+			for argument in arguments {
+				if (!argument.type.isScalar()) { allScalar = false; }
+				int width = argument.type.isVector() ? argument.type.rows : 1;
+				shape.push(width);
+				pieces = pieces + width;
+				if (!argument.type.isScalar() && argument.type.scalar != target.scalar) { componentsMatch = false; }
+			}
+			if (allScalar && arguments.length == target.rows) {
+				GpuNode node = GpuNode("construct", target, line);
+				for argument in arguments {
+					GpuNode? value = self.convert(argument, component, call);
+					if (value == null) { return null; }
+					node.children.push(value);
 				}
-				if (firstBase == "") {
-					firstBase = actual.base;
-				} else if (actual.base != firstBase) {
-					self.error(name + "() arguments must have the same GPU scalar type", call);
+				return node;
+			}
+			bool knownShape = (shape.length == 2 && ((shape.get(0) == 2 && shape.get(1) == 1) || (shape.get(0) == 3 && shape.get(1) == 1) || (shape.get(0) == 2 && shape.get(1) == 2))) || (shape.length == 3 && shape.get(0) == 2 && shape.get(1) == 1 && shape.get(2) == 1);
+			bool concatenation = arguments.length > 1 && first.type.isVector() && first.type.scalar == target.scalar && pieces == target.rows && knownShape && componentsMatch;
+			if (concatenation) {
+				/* op "concat": the children are vectors and scalars of the
+				 * component type whose components, in order, fill the result. */
+				GpuNode node = GpuNode("concat", target, line);
+				for argument in arguments {
+					if (argument.type.isVector()) {
+						node.children.push(argument);
+					} else {
+						GpuNode? value = self.convert(argument, component, call);
+						if (value == null) { return null; }
+						node.children.push(value);
+					}
 				}
+				return node;
 			}
+			self.constructorError(name, arguments, call);
+			return null;
 		}
+		GpuType column = target.column();
+		if (arguments.length == 1 && arguments.get(0).type.isNumericScalar()) {
+			/* op "diagonal": a matrix with the child on its diagonal. */
+			GpuNode? value = self.convert(arguments.get(0), GpuType.floatType(), call);
+			if (value == null) { return null; }
+			return GpuNode.unary("diagonal", target, value, line);
+		}
+		if (arguments.length == 1 && arguments.get(0).type.isMatrix() && arguments.get(0).type.columns > target.columns) {
+			/* op "resize": the upper-left part of the child matrix. */
+			return GpuNode.unary("resize", target, arguments.get(0), line);
+		}
+		bool columns = arguments.length == target.columns;
+		for argument in arguments {
+			if (!argument.type.equals(column)) { columns = false; }
+		}
+		if (columns) {
+			GpuNode node = GpuNode("construct", target, line);
+			node.children.extend(arguments);
+			return node;
+		}
+		self.constructorError(name, arguments, call);
+		return null;
 	}
 
-	private void validateTernary(Node expression) {
-		self.validateExpression(expression.condition, false);
-		Node? condition = self.typeOf(expression.condition);
-		if (condition != null && condition.base != "bool") {
-			self.error("ternary condition must be bool, got '" + condition.base + "'", expression.condition);
-		}
-		self.validateExpression(expression.trueExpr, false);
-		self.validateExpression(expression.falseExpr, false);
-		Node? result = self.typeOf(expression);
-		if (result != null && result.isArray) {
-			self.error("ternary expressions cannot select whole GPU arrays", expression);
-		}
-	}
-
-	private void validateCompoundAssignment(Node expression) {
-		string op = expression.op;
-		if (op == "%=") {
-			self.requireExactType(expression.target, "int", "", "remainder assignment target");
-			self.requireExactType(expression.valueNode, "int", "", "remainder assignment operand");
-		} else if (op == "+=" || op == "-=" || op == "*=" || op == "/=") {
-			self.requireExactType(expression.target, "float", "int", "arithmetic compound-assignment operand");
-			self.requireExactType(expression.valueNode, "float", "int", "arithmetic compound-assignment operand");
-		} else if (op == "&=" || op == "|=" || op == "^=") {
-			self.requireExactType(expression.target, "bool", "int", "bitwise compound-assignment operand");
-			self.requireExactType(expression.valueNode, "bool", "int", "bitwise compound-assignment operand");
-		} else if (op == "<<=" || op == ">>=") {
-			self.requireExactType(expression.target, "int", "", "shift assignment target");
-			self.requireExactType(expression.valueNode, "int", "", "shift assignment count");
-		} else {
-			self.error("compound operator '" + op + "' has no WGSL lowering", expression);
-		}
-		Node? target = self.typeOf(expression.target);
-		Node? value = self.typeOf(expression.valueNode);
-		if (target != null && value != null && target.base != value.base) {
-			self.error("compound assignment operands must have the same GPU scalar type", expression);
-		}
-	}
-
-	private void validateUpdateTarget(Node? target, Node updateSite) {
-		if (target != null && target.kind == NK_IDENTIFIER) {
-			self.validateExpression(target, false);
-			Node? type = self.typeOf(target);
-			if (self.scalarParams.has(target.name)) {
-				self.error("scalar parameter '" + target.name + "' is a read-only uniform", target);
-			} else if (type != null && type.isArray) {
-				self.error("whole GPU arrays cannot be assigned or incremented", target);
-			}
-			return;
-		}
-		if (target != null && target.kind == NK_INDEX_EXPR) {
-			self.validateExpression(target, false);
-			return;
-		}
-		self.error("update target must be a local scalar or an indexed GPU buffer", target != null ? target : updateSite);
-	}
-
-	/* `first` and `second` name the allowed bases in sorted order, so the
-	 * diagnostic reads exactly as the Python compiler sorts its allowed set. */
-	private void requireExactType(Node? expression, string first, string second, string role) {
-		Node? type = self.typeOf(expression);
-		if (expression == null || type == null || GpuKernelValidator.gpuScalar(type, first, second, "")) { return; }
-		string expected = second == "" ? first : first + " or " + second;
-		self.error(role + " must be " + expected + ", got '" + type.base + "'", expression);
-	}
-
-	class bool gpuScalar(Node type, string first, string second, string third) {
-		bool allowed = type.base == first || (second != "" && type.base == second) || (third != "" && type.base == third);
-		return allowed && !type.isArray && type.pointerDepth == 0 && type.genericArgs().length == 0 && !type.isNullable;
+	private void constructorError(string name, Vector<GpuNode> arguments, Node call) {
+		Vector<string> types = [];
+		for argument in arguments { types.push(f"'{self.catalog.typeName(argument.type)}'"); }
+		self.error(f"no constructor '{name}' takes ({Strings.join(types, ", ")})", call);
 	}
 }

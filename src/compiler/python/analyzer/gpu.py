@@ -1,14 +1,22 @@
-"""GPU kernel, intrinsic, dispatch, and WGSL semantic validation."""
+"""Stage 3 GPU analysis: entry points, the GPU call graph, struct layout and typed bodies.
+
+``GpuAnalyzer`` runs after ordinary analysis. It classifies every ``@gpu``
+entry point's parameters, types the body of each entry and of every function
+its call graph reaches under the GPU rules of docs/design/gpu-native.md
+(section 2.9), and reports the diagnostics of section 2.12. Its result, a
+``GpuProgram``, holds one typed tree per GPU function, so Stage 4 lowers
+without consulting the source AST or checking anything again.
+"""
 
 from __future__ import annotations
 
-from src.compiler.python.abi.hosted import HOSTED_ABI
-from src.compiler.python.analyzer.aggregates import AggregateAnalyzer
-from src.compiler.python.analyzer.program import AnalysisContext, AnalysisSession, DeclarationIndex, Scope
-from src.compiler.python.analyzer.types import TypeSystem
-from src.compiler.python.frontend.sources import CompilerStdlibSource
-from src.compiler.python.lexer.lexer import LiteralDecoder
+import struct
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, ClassVar
+
+from src.compiler.python.gpu.catalog import GpuCatalog, GpuType
 from src.compiler.python.syntax.ast.generated import (
+    AnonymousMember,
     AssignExpr,
     BinaryExpr,
     Block,
@@ -19,12 +27,17 @@ from src.compiler.python.syntax.ast.generated import (
     CastExpr,
     CForStmt,
     CharLiteral,
+    ClassDecl,
     CommaExpr,
+    CompoundLiteral,
     ContinueStmt,
     DeleteStmt,
     DoWhileStmt,
+    ElseBlock,
+    ElseIf,
     ExprStmt,
     FieldAccessExpr,
+    FieldDesignator,
     FloatLiteral,
     ForInitExpr,
     ForInitVar,
@@ -34,6 +47,7 @@ from src.compiler.python.syntax.ast.generated import (
     GotoStmt,
     Identifier,
     IfStmt,
+    IndexDesignator,
     IndexExpr,
     IntLiteral,
     KeepStmt,
@@ -41,6 +55,7 @@ from src.compiler.python.syntax.ast.generated import (
     LambdaExpr,
     ListLiteral,
     MapLiteral,
+    MethodDecl,
     NewExpr,
     NullLiteral,
     ParallelForStmt,
@@ -48,9 +63,11 @@ from src.compiler.python.syntax.ast.generated import (
     ReturnStmt,
     SelfExpr,
     SizeofExpr,
+    SizeofType,
     SpawnExpr,
     StringConcat,
     StringLiteral,
+    StructDecl,
     SuperExpr,
     SwitchStmt,
     TernaryExpr,
@@ -63,908 +80,2371 @@ from src.compiler.python.syntax.ast.generated import (
     WhileStmt,
 )
 
-
-class GpuKernelValidator:
-    """Own the complete post-analysis contract for WGSL kernels."""
-
-    def __init__(
-        self,
-        context: AnalysisContext,
-        index: DeclarationIndex,
-        node_types: dict[int, TypeExpr],
-        types: TypeSystem,
-        aggregates: AggregateAnalyzer,
-    ) -> None:
-        self._context = context
-        self._index = index
-        self._node_types = node_types
-        self._types = types
-        self._aggregates = aggregates
-        self._intrinsics = GpuIntrinsicResolver(context, index)
-        self._expressions = GpuExpressionValidator(self._intrinsics)
-
-    def validate(self, function: FunctionDecl, scope: Scope) -> None:
-        """Validate one analyzed function without retaining function-local state."""
-        name = function.name
-        line, col = (function.line, function.col)
-        prior_array_params: set[str] = set()
-        for parameter in function.params:
-            self._validate_type(parameter.type, f"parameter '{parameter.name}'", name, line, col, allow_array=True)
-            canonical = self.canonical_type(parameter.type)
-            if canonical is not None and canonical.is_array and (parameter.default is not None):
-                actual = self._node_types.get(id(parameter.default))
-                inherited_capacity = (
-                    isinstance(parameter.default, Identifier) and parameter.default.name in prior_array_params
-                )
-                if (
-                    actual is not None
-                    and (not inherited_capacity)
-                    and (not self._aggregates.array_target_has_capacity(parameter.default, actual))
-                ):
-                    self._context.error(
-                        f"Default for parameter '{parameter.name}' has no provable readable GPU buffer capacity",
-                        getattr(parameter.default, "line", line),
-                        getattr(parameter.default, "col", col),
-                    )
-            if canonical is not None and canonical.is_array:
-                prior_array_params.add(parameter.name)
-        return_type = function.return_type
-        if return_type and (not self._types.is_void_value(return_type)):
-            if not return_type.is_array or return_type.base not in _GPU_ARRAY_ELEM_TYPES:
-                spelled = f"{return_type.base}[]" if return_type.is_array else return_type.base
-                self._context.error(
-                    f"@gpu function '{name}': return type must be void, int[], or float[], got '{spelled}'", line, col
-                )
-        if function.body is None:
-            self._context.error(f"@gpu function '{name}': GPU kernels require a body", line, col)
-        validation = GpuKernelValidation(
-            self._context,
-            self._index.typedef_table,
-            self._node_types,
-            scope,
-            function_name=name,
-            scalar_params=frozenset(parameter.name for parameter in function.params if not parameter.type.is_array),
-            array_params=frozenset(parameter.name for parameter in function.params if parameter.type.is_array),
-        )
-        if function.body:
-            self._validate_block(validation, function.body)
-
-    def call_uses_intrinsic(self, call: CallExpr, scope: Scope, *, in_gpu_function: bool) -> bool:
-        """Resolve a WGSL-shaped call for ordinary expression analysis."""
-        return self._intrinsics.call_uses_intrinsic(call, scope, in_gpu_function=in_gpu_function)
-
-    def canonical_type(self, type_expr: TypeExpr | None) -> TypeExpr | None:
-        return TypeSystem.canonical_declaration_type(type_expr, self._index.typedef_table)
-
-    def _validate_type(
-        self,
-        type_expr: TypeExpr | None,
-        subject: str,
-        function_name: str,
-        line: int,
-        col: int,
-        *,
-        allow_array: bool = False,
-    ) -> None:
-        if type_expr is None:
-            return
-        if type_expr.is_nullable:
-            self._context.error(f"@gpu function '{function_name}': nullable types not allowed in {subject}", line, col)
-            return
-        implicit_pointer = 1 if getattr(type_expr, "auto_upgraded", False) else 0
-        if type_expr.pointer_depth > implicit_pointer:
-            self._context.error(f"@gpu function '{function_name}': pointer types not allowed in {subject}", line, col)
-            return
-        if type_expr.is_array and allow_array:
-            if type_expr.is_const or type_expr.is_volatile:
-                self._context.error(
-                    f"@gpu function '{function_name}': GPU array buffers are read-write and cannot be const- or volatile-qualified in {subject}",
-                    line,
-                    col,
-                )
-                return
-            if type_expr.base not in _GPU_ARRAY_ELEM_TYPES:
-                self._context.error(
-                    f"@gpu function '{function_name}': array element type must be int or float in {subject}, got '{type_expr.base}'",
-                    line,
-                    col,
-                )
-            return
-        if type_expr.is_array:
-            self._context.error(f"@gpu function '{function_name}': array types not allowed in {subject}", line, col)
-            return
-        if type_expr.generic_args:
-            self._context.error(f"@gpu function '{function_name}': generic types not allowed in {subject}", line, col)
-            return
-        if type_expr.base not in _GPU_SCALAR_TYPES:
-            self._context.error(
-                f"@gpu function '{function_name}': type '{type_expr.base}' not allowed in {subject} (use int, float, or bool)",
-                line,
-                col,
-            )
-
-    def _validate_block(self, validation: GpuKernelValidation, block: Block | None) -> None:
-        if block is None:
-            return
-        validation.push_scope()
-        try:
-            for statement in block.statements:
-                self._validate_statement(validation, statement)
-        finally:
-            validation.pop_scope()
-
-    def _validate_statement(self, validation: GpuKernelValidation, statement) -> None:
-        line = getattr(statement, "line", 0)
-        col = getattr(statement, "col", 0)
-        if isinstance(statement, VarDeclStmt):
-            if statement.initializer:
-                self._expressions.validate(validation, statement.initializer)
-            self._validate_type(statement.type, f"variable '{statement.name}'", validation.function_name, line, col)
-            validation.declare(statement.name)
-            return
-        if isinstance(statement, ReturnStmt):
-            if statement.value:
-                self._expressions.validate(validation, statement.value)
-            return
-        if isinstance(statement, IfStmt):
-            self._expressions.validate(validation, statement.condition)
-            self._validate_condition(validation, statement.condition)
-            self._validate_block(validation, statement.then_block)
-            if statement.else_block:
-                else_block = statement.else_block
-                if hasattr(else_block, "body"):
-                    self._validate_block(validation, else_block.body)
-                if hasattr(else_block, "if_stmt"):
-                    self._validate_statement(validation, else_block.if_stmt)
-            return
-        if isinstance(statement, WhileStmt):
-            self._expressions.validate(validation, statement.condition)
-            self._validate_condition(validation, statement.condition)
-            self._validate_block(validation, statement.body)
-            return
-        if isinstance(statement, CForStmt):
-            validation.push_scope()
-            try:
-                if statement.init:
-                    initializer = statement.init
-                    if isinstance(initializer, ForInitVar):
-                        for declaration in initializer.declarations:
-                            self._validate_statement(validation, declaration)
-                    if isinstance(initializer, ForInitExpr):
-                        self._validate_update(validation, initializer.expression)
-                if statement.condition:
-                    self._expressions.validate(validation, statement.condition)
-                    self._validate_condition(validation, statement.condition)
-                if statement.update:
-                    self._validate_update(validation, statement.update)
-                self._validate_block(validation, statement.body)
-            finally:
-                validation.pop_scope()
-            return
-        if isinstance(statement, ExprStmt):
-            if not self._expressions.is_expression_statement(statement.expr):
-                validation.error(
-                    "expression statement must be an assignment, increment, decrement, or WGSL built-in call",
-                    statement.expr,
-                )
-            self._expressions.validate(
-                validation, statement.expr, update=self._expressions.is_update_statement(statement.expr)
-            )
-            return
-        if isinstance(statement, (BreakStmt, ContinueStmt)):
-            return
-        label = _STATEMENT_LABELS.get(type(statement), "this")
-        validation.error(f"{label} statement is not allowed in GPU functions", statement)
-
-    def _validate_update(self, validation: GpuKernelValidation, expression) -> None:
-        if isinstance(expression, CommaExpr):
-            # A for-header comma list: each operand is its own update.
-            for element in expression.elements:
-                self._validate_update(validation, element)
-            return
-        update = self._expressions.is_update_statement(expression)
-        if not update:
-            validation.error("for-loop initializer/update must update a variable or buffer element", expression)
-        self._expressions.validate(validation, expression, update=update)
-
-    def _validate_condition(self, validation: GpuKernelValidation, expression) -> None:
-        type_expr = validation.type_of(expression)
-        if type_expr is not None and type_expr.base != "bool":
-            validation.error(f"control-flow condition must be bool, got '{type_expr.base}'", expression)
+if TYPE_CHECKING:
+    from src.compiler.python.analyzer.program import AnalysisSession, DeclarationIndex
 
 
-class GpuDispatchValidator:
-    """Own host storage and materialization rules for GPU dispatches."""
+@dataclass
+class GpuNode:
+    """One node of a GPU function's typed tree.
 
-    def __init__(
-        self,
-        context: AnalysisContext,
-        index: DeclarationIndex,
-        types: TypeSystem,
-    ) -> None:
-        self._context = context
-        self._index = index
-        self._types = types
+    ``op`` names the node; which of ``children``, ``index``, ``text``,
+    ``flag`` and ``extra`` it uses is stated beside each constructor call in
+    ``GpuBodyTyper``. Every conversion is explicit: the children of an
+    operator already have the operand types Stage 4 needs.
+    """
 
-    def is_array_result(self, expression: object, scope: Scope) -> bool:
-        """Whether ``expression`` invokes an array-returning GPU kernel."""
-        if not isinstance(expression, CallExpr) or not isinstance(expression.callee, Identifier):
-            return False
-        name = expression.callee.name
-        symbol = scope.lookup(name)
-        if symbol is not None and symbol.kind != "function":
-            return False
-        function = self._index.function_table.get(name)
-        return bool(function and (function.gpu is not None) and function.return_type.is_array)
-
-    def is_output_assignment(self, expression: object, scope: Scope) -> bool:
-        """Whether an assignment materializes a GPU result into host storage."""
-        return bool(
-            isinstance(expression, AssignExpr)
-            and expression.op == "="
-            and self.is_array_result(expression.value, scope)
-        )
-
-    def validate_result_context(self, expression: object, scope: Scope, boundary: object | None = None) -> None:
-        """Reject an output dispatch unless this exact call owns the boundary."""
-        if self.is_array_result(expression, scope) and expression is not boundary:
-            self._context.error(
-                GPU_ARRAY_RESULT_CONTEXT_DIAGNOSTIC, getattr(expression, "line", 0), getattr(expression, "col", 0)
-            )
-
-    def array_initializer_boundary(
-        self, expression: object, declared_type: TypeExpr | None, scope: Scope
-    ) -> object | None:
-        """Return the GPU result call permitted by an array initializer."""
-        declared = self._types.canonical_type(declared_type)
-        array_storage = declared_type is None or bool(declared and declared.is_array)
-        return expression if array_storage and self.is_array_result(expression, scope) else None
-
-    def result_statement_boundary(self, expression: object, scope: Scope) -> object | None:
-        """Return the direct output RHS permitted by an expression statement."""
-        return expression.value if self.is_output_assignment(expression, scope) else None
-
-    def input_has_compatible_storage(self, expected: TypeExpr, actual: TypeExpr) -> bool:
-        """Whether an input buffer has the exact unqualified GPU ABI shape."""
-        canonical = self._types.canonical_type(actual)
-        element = self._buffer_element_type(actual)
-        return bool(
-            canonical is not None
-            and element is not None
-            and (not canonical.is_volatile)
-            and (not element.is_volatile)
-            and self._buffer_elements_exact(expected, actual)
-        )
-
-    def output_element_compatible(self, target: TypeExpr, source: TypeExpr) -> bool:
-        """Whether a writable host target exactly matches a GPU result element."""
-        canonical = self._types.canonical_type(target)
-        element = self._buffer_element_type(target)
-        return bool(
-            canonical is not None
-            and element is not None
-            and (not canonical.is_const)
-            and (not canonical.is_volatile)
-            and (not element.is_const)
-            and (not element.is_volatile)
-            and self._buffer_elements_exact(target, source)
-        )
-
-    def _buffer_element_type(self, type_expr: TypeExpr) -> TypeExpr | None:
-        canonical = self._types.canonical_type(type_expr)
-        if canonical is None:
-            return None
-        if canonical.base in {"Array", "Vector"} and len(canonical.generic_args) == 1:
-            element = self._types.canonical_type(canonical.generic_args[0])
-        elif canonical.is_array:
-            element = self._types.canonical_type(TypeSystem.strip_outer_storage(canonical, array=True))
-        else:
-            return None
-        if element is None:
-            return None
-        return self._types.value_type(element)
-
-    def _buffer_elements_exact(self, expected: TypeExpr, actual: TypeExpr) -> bool:
-        expected_element = self._buffer_element_type(expected)
-        actual_element = self._buffer_element_type(actual)
-        return bool(
-            expected_element is not None
-            and actual_element is not None
-            and (self._types.type_shape_key(expected_element) == self._types.type_shape_key(actual_element))
-        )
+    op: str
+    type: GpuType = GpuType.VOID
+    children: list[GpuNode] = field(default_factory=list)
+    index: int = -1
+    text: str = ""
+    line: int = 0
+    flag: bool = False
+    extra: int = -1
 
 
-class GpuKernelValidation:
-    """Mutable lexical and type state for exactly one kernel validation."""
+@dataclass
+class GpuFieldLayout:
+    """One struct field with its place in the canonical layout."""
 
-    def __init__(
-        self,
-        context: AnalysisContext,
-        typedefs: dict[str, TypeExpr],
-        node_types: dict[int, TypeExpr],
-        scope: Scope,
-        *,
-        function_name: str,
-        scalar_params: frozenset[str],
-        array_params: frozenset[str],
-    ) -> None:
-        self._context = context
-        self._typedefs = typedefs
-        self._node_types = node_types
-        self.scope = scope
-        self.function_name = function_name
-        self.scalar_params = scalar_params
-        self.array_params = array_params
-        self._scopes: list[set[str]] = []
-
-    def push_scope(self) -> None:
-        self._scopes.append(set())
-
-    def pop_scope(self) -> None:
-        self._scopes.pop()
-
-    def declare(self, name: str) -> None:
-        self._scopes[-1].add(name)
-
-    def knows(self, name: str) -> bool:
-        return (
-            name in self.scalar_params
-            or name in self.array_params
-            or any(name in scope for scope in reversed(self._scopes))
-        )
-
-    def error(self, message: str, node) -> None:
-        self._context.error(
-            f"@gpu function '{self.function_name}': {message}", getattr(node, "line", 0), getattr(node, "col", 0)
-        )
-
-    def type_of(self, expression) -> TypeExpr | None:
-        """Return the type recorded by ordinary body analysis."""
-        return self._node_types.get(id(expression))
-
-    def record_type(self, expression, base: str) -> None:
-        canonical = TypeSystem.canonical_declaration_type(TypeExpr(base=base), self._typedefs)
-        if canonical is not None:
-            self._node_types[id(expression)] = canonical
-
-    def format_type(self, type_expr: TypeExpr) -> str:
-        result = type_expr.base
-        if type_expr.generic_args:
-            arguments = ", ".join(self.format_type(argument) for argument in type_expr.generic_args)
-            result += f"<{arguments}>"
-        result += "*" * type_expr.pointer_depth
-        if type_expr.is_array:
-            result += "[]"
-        return result
+    name: str
+    source_name: str
+    type: GpuType
+    offset: int = 0
+    size: int = 0
+    align: int = 0
+    is_position: bool = False
+    is_flat: bool = False
 
 
-class GpuExpressionValidator:
-    """Own the recursive WGSL expression contract."""
+@dataclass
+class GpuStructInfo:
+    """A GPU-legal struct and its layout: that of its C11 twin (section 2.6)."""
 
-    def __init__(self, intrinsics: GpuIntrinsicResolver) -> None:
-        self._intrinsics = intrinsics
+    name: str
+    c_name: str
+    fields: list[GpuFieldLayout] = field(default_factory=list)
+    size: int = 0
+    align: int = 1
+    # A uniform block the compiler made; it has no source declaration.
+    compiler_made: bool = False
 
-    def validate(self, validation: GpuKernelValidation, expression, *, update: bool = False) -> None:
-        """Validate one expression, allowing an update at statement level."""
-        if expression is None:
-            return
-        if isinstance(expression, IntLiteral):
-            if expression.value > 2147483647:
-                validation.error("integer literal is outside the WGSL i32 range", expression)
-            else:
-                self._require_exact_type(validation, expression, {"int"}, "integer literal")
-            return
-        if isinstance(expression, FloatLiteral):
-            if LiteralDecoder.float32_problem(expression.raw, expression.value):
-                validation.error("floating literal is outside the WGSL f32 range", expression)
-            validation.record_type(expression, "float")
-            return
-        if isinstance(expression, BoolLiteral):
-            return
-        if isinstance(expression, NullLiteral):
-            validation.error("null has no WGSL value representation", expression)
-            return
-        if isinstance(expression, Identifier):
-            if not validation.knows(expression.name):
-                validation.error(f"identifier '{expression.name}' is not a GPU parameter or local", expression)
-            return
-        if isinstance(expression, BinaryExpr):
-            self._validate_binary(validation, expression)
-            return
-        if isinstance(expression, UnaryExpr):
-            self._validate_unary(validation, expression, update=update)
-            return
-        if isinstance(expression, CallExpr):
-            self._validate_call(validation, expression)
-            return
-        if isinstance(expression, IndexExpr):
-            self.validate(validation, expression.obj)
-            self.validate(validation, expression.index)
-            self._require_exact_type(validation, expression.index, {"int"}, "array index")
-            object_type = validation.type_of(expression.obj)
-            if object_type is not None and (not object_type.is_array):
-                validation.error("only GPU array parameters may be indexed", expression.obj)
-            return
-        if isinstance(expression, AssignExpr):
-            if not update:
-                validation.error("assignment is only supported as a standalone update statement", expression)
-            self._validate_update_target(validation, expression.target)
-            self.validate(validation, expression.value)
-            if expression.op != "=":
-                self._validate_compound_assignment(validation, expression)
-            self._copy_type(validation, expression, expression.target)
-            return
-        if isinstance(expression, TernaryExpr):
-            self._validate_ternary(validation, expression)
-            return
-        if isinstance(expression, CastExpr):
-            self.validate(validation, expression.expr)
-            self._validate_cast(validation, expression)
-            validation.record_type(expression, expression.target_type.base)
-            return
-        if isinstance(expression, FieldAccessExpr):
-            validation.error("field and method access has no WGSL lowering", expression)
-            return
-        validation.error(f"{_EXPRESSION_LABELS.get(type(expression), 'expression')} has no WGSL lowering", expression)
+    def field_index(self, name: str) -> int:
+        for index, candidate in enumerate(self.fields):
+            if candidate.source_name == name:
+                return index
+        return -1
 
-    def is_update_statement(self, expression) -> bool:
-        return isinstance(expression, AssignExpr) or (
-            isinstance(expression, UnaryExpr) and expression.op in ("++", "--")
-        )
 
-    def is_expression_statement(self, expression) -> bool:
-        return self.is_update_statement(expression) or isinstance(expression, CallExpr)
+@dataclass
+class GpuParameter:
+    """One entry-point parameter after classification (section 2.8).
 
-    def _validate_binary(self, validation: GpuKernelValidation, expression: BinaryExpr) -> None:
-        self.validate(validation, expression.left)
-        self.validate(validation, expression.right)
-        if expression.op not in _BINARY_OPERATORS:
-            validation.error(f"operator '{expression.op}' has no WGSL lowering", expression)
-        elif expression.op == "%":
-            self._require_exact_type(validation, expression.left, {"int"}, "remainder operand")
-            self._require_exact_type(validation, expression.right, {"int"}, "remainder operand")
-        elif expression.op in ("<<", ">>"):
-            self._require_exact_type(validation, expression.left, {"int"}, "shift operand")
-            self._require_exact_type(validation, expression.right, {"int"}, "shift count")
-        elif expression.op in ("&", "|", "^"):
-            left_type = validation.type_of(expression.left)
-            right_type = validation.type_of(expression.right)
-            if (
-                left_type is not None
-                and right_type is not None
-                and (left_type.base not in ("int", "bool") or right_type.base != left_type.base)
-            ):
-                validation.error("bitwise operands must have the same int or bool GPU type", expression)
-            elif left_type is not None and left_type.base == "bool":
-                validation.record_type(expression, "bool")
-        self._set_binary_result_type(validation, expression)
+    ``role`` is "context", "input" (a ``@vertex_input`` struct or a pixel
+    stage's interface struct), "uniform", "resource" or "shared".
+    """
 
-    def _validate_unary(self, validation: GpuKernelValidation, expression: UnaryExpr, *, update: bool) -> None:
-        if expression.op in ("++", "--"):
-            if not update:
-                validation.error(f"'{expression.op}' is only supported as a standalone update statement", expression)
-            self._validate_update_target(validation, expression.operand)
-            self._require_exact_type(validation, expression.operand, {"int", "float"}, "increment/decrement target")
-            self._copy_type(validation, expression, expression.operand)
-            return
-        if (
-            expression.op == "-"
-            and isinstance(expression.operand, IntLiteral)
-            and (expression.operand.value == 2147483648)
-        ):
-            validation.record_type(expression.operand, "int")
-        else:
-            self.validate(validation, expression.operand)
-        if expression.op not in _VALUE_UNARY_OPERATORS:
-            validation.error(f"unary operator '{expression.op}' has no WGSL lowering", expression)
-        elif expression.op == "!":
-            self._require_exact_type(validation, expression.operand, {"bool"}, "logical-not operand")
-        elif expression.op == "~":
-            self._require_exact_type(validation, expression.operand, {"int"}, "bitwise-not operand")
-        else:
-            self._require_exact_type(validation, expression.operand, {"int", "float"}, "unary numeric operand")
-        if expression.op == "!":
-            validation.record_type(expression, "bool")
-        else:
-            self._copy_type(validation, expression, expression.operand)
+    name: str
+    safe_name: str
+    role: str
+    line: int = 0
+    col: int = 0
+    type: GpuType = GpuType.VOID
+    type_text: str = ""
+    # The declared type of a uniform, before a bool is widened to uint.
+    resource: str = ""
+    kind: str = ""
+    access: str = ""
+    dimension: int = 0
+    sample: str = ""
+    format: int = 0
+    length: int = 0
+    per_instance: bool = False
+    # Assigned when the entry's body has been typed.
+    slot: int = -1
+    uniform_field: int = -1
+    length_field: int = -1
+    input_index: int = -1
+    shared_index: int = -1
+    # Body facts.
+    length_read: bool = False
+    guarded: bool = False
+    element_indexed_reads: int = 0
+    other_reads: int = 0
 
-    def _validate_call(self, validation: GpuKernelValidation, call: CallExpr) -> None:
-        for argument in call.args:
-            self.validate(validation, argument)
-        if any(call.arg_names):
-            validation.error("WGSL built-ins do not accept named arguments", call)
-        if not isinstance(call.callee, Identifier):
-            validation.error("indirect and method calls have no WGSL definition", call.callee)
-            return
-        name = call.callee.name
-        source_function = self._intrinsics.call_resolves_to_source_symbol(call, validation.scope, in_gpu_function=True)
-        if validation.knows(name) or source_function:
-            validation.error(f"call to '{name}' has no WGSL definition because it resolves to a source symbol", call)
-            return
-        if name == "gpu_id":
-            if call.args:
-                validation.error("gpu_id() takes no arguments", call)
-            return
-        if name not in WGSL_CALL_BUILTINS:
-            validation.error(
-                f"call to '{name}' has no WGSL definition; only gpu_id() and WGSL built-ins are allowed", call
-            )
-            return
-        expected = WGSL_BUILTIN_ARITY[name]
-        if len(call.args) != expected:
-            validation.error(f"{name}() expects {expected} argument(s), got {len(call.args)}", call)
-            return
-        argument_types = [validation.type_of(argument) for argument in call.args]
-        bases = [type_expr.base for type_expr in argument_types if type_expr is not None]
-        if name in WGSL_FLOAT_UNARY_BUILTINS or name == "pow":
-            if any(
-                not self._is_gpu_scalar(type_expr, {"float"}) for type_expr in argument_types if type_expr is not None
-            ):
-                validation.error(f"{name}() requires float arguments in GPU functions", call)
-            result_base = "float"
-        elif name in WGSL_SAME_TYPE_BUILTINS:
-            if any(
-                not self._is_gpu_scalar(type_expr, {"int", "float"})
-                for type_expr in argument_types
-                if type_expr is not None
-            ):
-                validation.error(f"{name}() requires int or float arguments in GPU functions", call)
-            if bases and any(base != bases[0] for base in bases[1:]):
-                validation.error(f"{name}() arguments must have the same GPU scalar type", call)
-            result_base = bases[0] if bases else "float"
-        else:
-            result_base = "float"
-        validation.record_type(call, result_base)
+    @property
+    def element_indexed(self) -> bool:
+        return self.kind == "buffer" and self.element_indexed_reads > 0 and self.other_reads == 0
 
-    def _validate_ternary(self, validation: GpuKernelValidation, expression: TernaryExpr) -> None:
-        self.validate(validation, expression.condition)
-        condition_type = validation.type_of(expression.condition)
-        if condition_type is not None and condition_type.base != "bool":
-            validation.error(f"ternary condition must be bool, got '{condition_type.base}'", expression.condition)
-        self.validate(validation, expression.true_expr)
-        self.validate(validation, expression.false_expr)
-        result_type = validation.type_of(expression)
-        if result_type is not None and result_type.is_array:
-            validation.error("ternary expressions cannot select whole GPU arrays", expression)
-        self._set_ternary_result_type(validation, expression)
+    @property
+    def needs_length(self) -> bool:
+        return self.kind == "buffer" and (self.length_read or self.guarded)
 
-    def _validate_cast(self, validation: GpuKernelValidation, cast: CastExpr) -> None:
-        target = cast.target_type
-        if not self._is_gpu_scalar(target, {"int", "float", "bool"}):
-            validation.error(f"cast target '{validation.format_type(target)}' has no WGSL scalar representation", cast)
+    @property
+    def binds(self) -> bool:
+        """Whether a typed GPU call passes an argument for it (section 2.10)."""
+        return self.role in ("uniform", "resource")
 
-    def _validate_compound_assignment(self, validation: GpuKernelValidation, expression: AssignExpr) -> None:
-        if expression.op == "%=":
-            self._require_exact_type(validation, expression.target, {"int"}, "remainder assignment target")
-            self._require_exact_type(validation, expression.value, {"int"}, "remainder assignment operand")
-        elif expression.op in _COMPOUND_ARITHMETIC:
-            for operand in (expression.target, expression.value):
-                self._require_exact_type(
-                    validation, operand, {"int", "float"}, "arithmetic compound-assignment operand"
-                )
-        elif expression.op in _COMPOUND_BITWISE:
-            for operand in (expression.target, expression.value):
-                self._require_exact_type(validation, operand, {"int", "bool"}, "bitwise compound-assignment operand")
-        elif expression.op in _COMPOUND_SHIFTS:
-            self._require_exact_type(validation, expression.target, {"int"}, "shift assignment target")
-            self._require_exact_type(validation, expression.value, {"int"}, "shift assignment count")
-        else:
-            validation.error(f"compound operator '{expression.op}' has no WGSL lowering", expression)
-            return
-        target_type = validation.type_of(expression.target)
-        value_type = validation.type_of(expression.value)
-        if target_type is not None and value_type is not None and (target_type.base != value_type.base):
-            validation.error("compound assignment operands must have the same GPU scalar type", expression)
 
-    def _validate_update_target(self, validation: GpuKernelValidation, target) -> None:
-        if isinstance(target, Identifier):
-            self.validate(validation, target)
-            target_type = validation.type_of(target)
-            if target.name in validation.scalar_params:
-                validation.error(f"scalar parameter '{target.name}' is a read-only uniform", target)
-            elif target_type is not None and target_type.is_array:
-                validation.error("whole GPU arrays cannot be assigned or incremented", target)
-            return
-        if isinstance(target, IndexExpr):
-            self.validate(validation, target)
-            return
-        validation.error("update target must be a local scalar or an indexed GPU buffer", target)
+@dataclass
+class GpuFunctionInfo:
+    """One function of the GPU call graph with its typed body."""
 
-    def _require_exact_type(self, validation: GpuKernelValidation, expression, allowed: set[str], role: str) -> None:
-        type_expr = validation.type_of(expression)
-        if type_expr is not None and (not self._is_gpu_scalar(type_expr, allowed)):
-            expected = " or ".join(sorted(allowed))
-            validation.error(f"{role} must be {expected}, got '{type_expr.base}'", expression)
+    key: str
+    name: str
+    source_name: str
+    declaration: object
+    params: list[tuple[str, GpuType]] = field(default_factory=list)
+    # Parameters the body assigns: Stage 4 copies each into a local.
+    written_params: set[int] = field(default_factory=set)
+    return_type: GpuType = GpuType.VOID
+    locals: list[tuple[str, GpuType]] = field(default_factory=list)
+    body: GpuNode | None = None
+    # Keys of the helpers the body calls, in first-call order.
+    callees: list[str] = field(default_factory=list)
+    uses_discard: bool = False
+    features: int = 0
+    structs: list[str] = field(default_factory=list)
+    valid: bool = True
 
-    def _copy_type(self, validation: GpuKernelValidation, result, operand) -> None:
-        operand_type = validation.type_of(operand)
-        if operand_type is not None:
-            validation.record_type(result, operand_type.base)
 
-    def _set_binary_result_type(self, validation: GpuKernelValidation, expression: BinaryExpr) -> None:
-        if expression.op in {"==", "!=", "<", ">", "<=", ">=", "&&", "||"}:
-            validation.record_type(expression, "bool")
-            return
-        left_type = validation.type_of(expression.left)
-        right_type = validation.type_of(expression.right)
-        if left_type is None or right_type is None:
-            return
-        if expression.op in {"&", "|", "^"} and left_type.base == right_type.base == "bool":
-            validation.record_type(expression, "bool")
-        elif "float" in {left_type.base, right_type.base}:
-            validation.record_type(expression, "float")
-        else:
-            validation.record_type(expression, "int")
+@dataclass
+class GpuEntryInfo:
+    """One ``@gpu`` entry point."""
 
-    def _set_ternary_result_type(self, validation: GpuKernelValidation, expression: TernaryExpr) -> None:
-        true_type = validation.type_of(expression.true_expr)
-        false_type = validation.type_of(expression.false_expr)
-        if true_type is None or false_type is None:
-            return
-        if true_type.base == false_type.base:
-            validation.record_type(expression, true_type.base)
-        elif {true_type.base, false_type.base} == {"int", "float"}:
-            validation.record_type(expression, "float")
+    name: str
+    key: str
+    stage: str
+    declaration: object
+    c_function: str
+    c_name: str
+    symbol: str
+    context: str = ""
+    shape: str = ""
+    workgroup: tuple[int, int, int] = (1, 1, 1)
+    params: list[GpuParameter] = field(default_factory=list)
+    # The struct a vertex stage returns and a pixel stage takes.
+    interface_struct: str = ""
+    # A pixel stage's return type: Float4 or a struct of color targets.
+    output_type: GpuType = GpuType.VOID
+    uniform_struct: GpuStructInfo | None = None
+    slots: int = 0
+    function: GpuFunctionInfo | None = None
+    # Keys of every helper the entry reaches, callees first.
+    helpers: list[str] = field(default_factory=list)
+    required_features: int = 0
+    valid: bool = True
+    # The file that declares the entry (its class's file for a method), which
+    # decides the module unit that defines its descriptor.
+    source_file: str | None = None
+
+    def bindings(self) -> list[GpuParameter]:
+        """The uniform and resource parameters a typed call binds, in order."""
+        return [parameter for parameter in self.params if parameter.binds]
+
+
+@dataclass
+class GpuProgram:
+    """Everything Stage 4 needs to build one ``IRGpuModule``."""
+
+    entries: list[GpuEntryInfo] = field(default_factory=list)
+    functions: dict[str, GpuFunctionInfo] = field(default_factory=dict)
+    structs: dict[str, GpuStructInfo] = field(default_factory=dict)
+
+    def entry(self, key: str) -> GpuEntryInfo | None:
+        return next((entry for entry in self.entries if entry.key == key), None)
+
+
+class GpuStructLayout:
+    """The one layout rule: fields in declaration order, each at the next
+    multiple of its alignment; the struct is as aligned as its widest field
+    and its size is rounded up to that alignment."""
+
+    def __init__(self, catalog: GpuCatalog, structs: dict[str, GpuStructInfo]) -> None:
+        self._catalog = catalog
+        self._structs = structs
+
+    def size_align(self, gpu_type: GpuType) -> tuple[int, int]:
+        if gpu_type.kind == "array":
+            size, align = self.size_align(gpu_type.element)
+            return size * gpu_type.length, align
+        if gpu_type.kind == "struct":
+            # Keyed by C name; a GPU type names the struct by its module name.
+            info = next(info for info in self._structs.values() if info.name == gpu_type.struct_name)
+            return info.size, info.align
+        return self._catalog.layout(gpu_type)
+
+    def place(self, info: GpuStructInfo, *, round_to: int = 1) -> None:
+        """Assign every field's offset, then the struct's size and alignment."""
+        offset = 0
+        widest = 1
+        for member in info.fields:
+            member.size, member.align = self.size_align(member.type)
+            offset = self.round_up(offset, member.align)
+            member.offset = offset
+            offset += member.size
+            widest = max(widest, member.align)
+        info.align = widest
+        info.size = self.round_up(self.round_up(offset, widest), round_to)
 
     @staticmethod
-    def _is_gpu_scalar(type_expr: TypeExpr, allowed: set[str]) -> bool:
-        return bool(
-            type_expr.base in allowed
-            and (not type_expr.is_array)
-            and (type_expr.pointer_depth == 0)
-            and (not type_expr.generic_args)
-            and (not type_expr.is_nullable)
-        )
+    def round_up(value: int, multiple: int) -> int:
+        return (value + multiple - 1) // multiple * multiple
 
 
-class GpuIntrinsicResolver:
-    """Own source-symbol versus WGSL-intrinsic call resolution."""
+class GpuLiterals:
+    """Canonical literal spellings of the GPU IR (section 3.2)."""
 
-    def __init__(self, context: AnalysisContext, index: DeclarationIndex) -> None:
-        self._context = context
-        self._index = index
+    @staticmethod
+    def float_text(value: float) -> str:
+        """A value rounded to binary32, as a C99 hexadecimal float."""
+        try:
+            (bits,) = struct.unpack("<I", struct.pack("<f", value))
+        except OverflowError:
+            return "-inf" if value < 0 else "inf"
+        sign = "-" if bits >> 31 else ""
+        exponent = (bits >> 23) & 0xFF
+        mantissa = bits & 0x7FFFFF
+        if exponent == 0xFF:
+            return "nan" if mantissa else sign + "inf"
+        if exponent == 0 and mantissa == 0:
+            return sign + "0x0p+0"
+        if exponent == 0:
+            # Subnormal: shift the leading one up to the implicit position.
+            power = -126
+            while mantissa & 0x800000 == 0:
+                mantissa <<= 1
+                power -= 1
+            mantissa &= 0x7FFFFF
+        else:
+            power = exponent - 127
+        digits = f"{mantissa << 1:06x}".rstrip("0")
+        point = "." + digits if digits else ""
+        return f"{sign}0x1{point}p{'+' if power >= 0 else '-'}{abs(power)}"
 
-    def call_uses_intrinsic(self, call: CallExpr, scope: Scope, *, in_gpu_function: bool) -> bool:
-        """Whether a direct call resolves to the GPU intrinsic."""
-        if not in_gpu_function or not isinstance(call.callee, Identifier):
-            return False
-        name = call.callee.name
-        if name not in WGSL_CALL_BUILTINS:
-            return False
-        symbol = scope.lookup(name)
-        if symbol is not None and symbol.kind != "function":
-            return False
-        declaration = self._index.function_table.get(name)
-        return declaration is None or self._hosted_call_uses_owned_symbol(name, scope)
+    @staticmethod
+    def integer_text(value: int, scalar: str) -> str:
+        """An integer wrapped to its type's width: decimal, with ``u`` when unsigned."""
+        bits = 64 if scalar in ("i64", "u64") else 8 if scalar == "u8" else 32
+        value &= (1 << bits) - 1
+        if scalar in ("u8", "u32", "u64"):
+            return f"{value}u"
+        if value >= 1 << (bits - 1):
+            value -= 1 << bits
+        return str(value)
 
-    def call_resolves_to_source_symbol(self, call: CallExpr, scope: Scope, *, in_gpu_function: bool) -> bool:
-        """Whether a WGSL-shaped call is owned by a source declaration."""
-        return bool(
-            isinstance(call.callee, Identifier)
-            and call.callee.name in self._index.function_table
-            and (not self.call_uses_intrinsic(call, scope, in_gpu_function=in_gpu_function))
-        )
-
-    def _hosted_call_uses_owned_symbol(self, name: str, scope: Scope) -> bool:
-        if not HOSTED_ABI.owned_name(name):
-            return False
-        symbol = scope.lookup(name)
-        if symbol is not None and symbol.kind != "function":
-            return False
-        declaration = self._index.function_table.get(name)
-        return bool(
-            declaration is None or declaration.body is None or self._hosted_name_bypasses_source_definition(name)
-        )
-
-    def _hosted_name_bypasses_source_definition(self, name: str) -> bool:
-        declaration = self._index.function_table.get(name)
-        return bool(
-            declaration is not None
-            and declaration.body is not None
-            and HOSTED_ABI.owned_name(name)
-            and CompilerStdlibSource.authenticated(self._context.current_source_file)
-            and (not CompilerStdlibSource.authenticated(getattr(declaration, "source_file", None)))
-        )
-
-
-_STATEMENT_LABELS = {
-    GotoStmt: "goto",
-    LabelStmt: "labeled",
-    Block: "nested block",
-    DoWhileStmt: "do-while",
-    ForInStmt: "for-in",
-    ParallelForStmt: "parallel for",
-    SwitchStmt: "switch",
-    DeleteStmt: "delete",
-    TryCatchStmt: "try/catch",
-    ThrowStmt: "throw",
-    KeepStmt: "keep",
-    ReleaseStmt: "release",
-}
-_EXPRESSION_LABELS = {
-    StringLiteral: "string literal",
-    StringConcat: "string literal",
-    CharLiteral: "character literal",
-    SelfExpr: "self",
-    SuperExpr: "super",
-    SizeofExpr: "sizeof",
-    ListLiteral: "list literal",
-    MapLiteral: "map literal",
-    BraceInitializer: "brace initializer",
-    FStringLiteral: "f-string",
-    NewExpr: "new expression",
-    TupleLiteral: "tuple literal",
-    LambdaExpr: "lambda",
-    SpawnExpr: "spawn",
-}
-_GPU_SCALAR_TYPES = frozenset({"int", "float", "bool"})
-_GPU_ARRAY_ELEM_TYPES = frozenset({"int", "float"})
-GPU_ARRAY_RESULT_CONTEXT_DIAGNOSTIC = (
-    "Array-returning @gpu call is only valid as an array declaration initializer or direct array assignment statement"
-)
-_BINARY_OPERATORS = frozenset(
-    {"+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "&", "|", "^", "<<", ">>"}
-)
-_VALUE_UNARY_OPERATORS = frozenset({"!", "~", "+", "-"})
-_COMPOUND_ARITHMETIC = frozenset({"+=", "-=", "*=", "/="})
-_COMPOUND_BITWISE = frozenset({"&=", "|=", "^="})
-_COMPOUND_SHIFTS = frozenset({"<<=", ">>="})
-WGSL_FLOAT_UNARY_BUILTINS = frozenset({"ceil", "cos", "exp", "floor", "log", "round", "sin", "sqrt", "tan"})
-WGSL_SAME_TYPE_BUILTINS = frozenset({"abs", "clamp", "max", "min"})
-WGSL_BUILTIN_ARITY = {
-    "abs": 1,
-    "ceil": 1,
-    "clamp": 3,
-    "cos": 1,
-    "exp": 1,
-    "floor": 1,
-    "log": 1,
-    "max": 2,
-    "min": 2,
-    "pow": 2,
-    "round": 1,
-    "sin": 1,
-    "sqrt": 1,
-    "tan": 1,
-}
-WGSL_CALL_BUILTINS = frozenset(WGSL_BUILTIN_ARITY)
-GPU_STATUS_BOUNDS = 1
-GPU_STATUS_DIV_ZERO = 2
-GPU_STATUS_MOD_ZERO = 3
-GPU_STATUS_DIV_OVERFLOW = 4
-GPU_UNKNOWN_STATUS_MESSAGE = "[btrc-gpu] GPU kernel reported an unknown failure status\n"
-GPU_TRANSFER_FAILURE_MESSAGE = "[btrc-gpu] GPU dispatch or result transfer failed after submission\n"
-GPU_STATUS_MESSAGES = {
-    GPU_STATUS_BOUNDS: "GPU array index out of bounds\n",
-    GPU_STATUS_DIV_ZERO: "Division by zero\n",
-    GPU_STATUS_MOD_ZERO: "Modulo by zero\n",
-    GPU_STATUS_DIV_OVERFLOW: "Integer division overflow\n",
-}
+    @staticmethod
+    def integer_value(text: str) -> int:
+        return int(text.rstrip("u"))
 
 
 class GpuAnalyzer:
-    """GPU kernel, intrinsic, dispatch, and WGSL semantic validation."""
+    """Find the entry points, walk their call graphs and type every body."""
 
-    def __init__(
-        self,
-        session: AnalysisSession,
-        index: DeclarationIndex,
-        types: TypeSystem,
-        aggregates: AggregateAnalyzer,
-    ) -> None:
+    BINARY_OPS: ClassVar[dict[str, str]] = {
+        "+": "add",
+        "-": "sub",
+        "*": "mul",
+        "/": "div",
+        "%": "rem",
+        "&": "bitand",
+        "|": "bitor",
+        "^": "bitxor",
+        "<<": "shl",
+        ">>": "shr",
+        "==": "eq",
+        "!=": "ne",
+        "<": "lt",
+        "<=": "le",
+        ">": "gt",
+        ">=": "ge",
+        "&&": "and",
+        "||": "or",
+    }
+    COMPARISONS: ClassVar[frozenset[str]] = frozenset({"eq", "ne", "lt", "le", "gt", "ge"})
+    INTEGER_ONLY: ClassVar[frozenset[str]] = frozenset({"rem", "bitand", "bitor", "bitxor", "shl", "shr"})
+    ATOMIC_METHODS: ClassVar[dict[str, str]] = {
+        "load": "load",
+        "store": "store",
+        "exchange": "exchange",
+        "fetchAdd": "add",
+        "fetchSub": "sub",
+        "fetchAnd": "and",
+        "fetchOr": "or",
+        "fetchXor": "xor",
+        "fetchMin": "min",
+        "fetchMax": "max",
+    }
+    STRUCT_LEGALITY_TEXT: ClassVar[str] = (
+        "a GPU struct holds only bool, int, uint, float, Float16, BFloat16, 64-bit integers, vectors, "
+        "matrices, fixed arrays and GPU structs"
+    )
+
+    def __init__(self, session: AnalysisSession, index: DeclarationIndex, types=None, aggregates=None) -> None:
         self.session = session
         self.index = index
-        self.types = types
-        self._dispatch = GpuDispatchValidator(
-            session,
-            index,
-            types,
-        )
-        self._kernels = GpuKernelValidator(
-            session,
-            index,
-            session.node_types,
-            types,
-            aggregates,
-        )
+        self.catalog = GpuCatalog.shared()
+        self.program = GpuProgram()
+        self.layout = GpuStructLayout(self.catalog, self.program.structs)
+        self._struct_states: dict[str, bool] = {}
+        self._struct_files: dict[str, str | None] = {}
+        self._entry_decls: dict[str, object] = {}
+        self._class_files: dict[str, str | None] = {}
+        self._in_progress: list[str] = []
+        self._function_names: set[str] = set()
 
-    def is_array_result(self, expression: object) -> bool:
-        return self._dispatch.is_array_result(expression, self.session.scope)
+    # ---- discovery -----------------------------------------------------
 
-    def is_output_assignment(self, expression: object) -> bool:
-        return self._dispatch.is_output_assignment(expression, self.session.scope)
+    @staticmethod
+    def callable_key(owner: str | None, name: str) -> str:
+        return f"{owner}.{name}" if owner else name
 
-    def array_initializer_boundary(self, expression: object, declared_type: TypeExpr | None) -> object | None:
-        return self._dispatch.array_initializer_boundary(expression, declared_type, self.session.scope)
+    def entry_declarations(self, program) -> list[tuple[str | None, object, str | None]]:
+        """Every ``@gpu`` declaration of the program, in source order."""
+        found = []
+        for declaration in program.declarations:
+            source_file = getattr(declaration, "source_file", None)
+            if isinstance(declaration, FunctionDecl) and declaration.gpu is not None:
+                found.append((None, declaration, source_file))
+            elif isinstance(declaration, ClassDecl):
+                for member in declaration.members:
+                    if isinstance(member, MethodDecl) and member.gpu is not None:
+                        found.append((declaration.name, member, source_file))
+        return found
 
-    def result_statement_boundary(self, expression: object) -> object | None:
-        return self._dispatch.result_statement_boundary(expression, self.session.scope)
+    def analyze_program(self, program) -> GpuProgram:
+        """Classify every entry, then type the entries and what they reach."""
+        declarations = self.entry_declarations(program)
+        for declaration in program.declarations:
+            if isinstance(declaration, ClassDecl):
+                self._class_files[declaration.name] = getattr(declaration, "source_file", None)
+        for owner, declaration, _ in declarations:
+            self._entry_decls[self.callable_key(owner, declaration.name)] = declaration
+        entries = []
+        for owner, declaration, source_file in declarations:
+            with self.session.source(source_file):
+                entry = self._classify_entry(owner, declaration)
+            entry.source_file = source_file
+            entries.append((entry, source_file))
+        for entry, source_file in entries:
+            self.program.entries.append(entry)
+            if not entry.valid or entry.declaration.body is None:
+                entry.valid = False
+                continue
+            with self.session.source(source_file):
+                GpuBodyTyper(self, entry, None).type_entry()
+                self._finish_entry(entry)
+        return self.program
 
-    def validate_result_context(self, expression: object) -> None:
-        self._dispatch.validate_result_context(expression, self.session.scope, self.session.gpu_result_boundary)
+    # ---- diagnostics ---------------------------------------------------
 
-    def input_has_compatible_storage(self, expected: TypeExpr, actual: TypeExpr) -> bool:
-        return self._dispatch.input_has_compatible_storage(expected, actual)
+    def error(self, message: str, node) -> None:
+        self.session.error(message, getattr(node, "line", 0), getattr(node, "col", 0))
 
-    def output_element_compatible(self, target: TypeExpr, source: TypeExpr) -> bool:
-        return self._dispatch.output_element_compatible(target, source)
+    def entry_error(self, entry_name: str, detail: str, node) -> None:
+        self.error(f"@gpu function '{entry_name}': {detail}", node)
 
-    def call_uses_intrinsic(self, call: CallExpr) -> bool:
-        return self._kernels.call_uses_intrinsic(call, self.session.scope, in_gpu_function=self.session.in_gpu_function)
+    # ---- types ---------------------------------------------------------
 
-    def validate_kernel(self, function: FunctionDecl) -> None:
-        self._kernels.validate(function, self.session.scope)
+    def type_text(self, type_expr: TypeExpr | None) -> str:
+        """A type as written, for diagnostics."""
+        if type_expr is None:
+            return "var"
+        text = type_expr.base
+        if type_expr.generic_args:
+            text += "<" + ", ".join(self.type_text(argument) for argument in type_expr.generic_args) + ">"
+        text += "*" * type_expr.pointer_depth
+        if type_expr.is_nullable:
+            text += "?"
+        if type_expr.is_array:
+            text += "[]"
+        return text
 
-    def contextual_local_type(self, expression) -> TypeExpr | None:
-        """Type an analyzed kernel ``var`` initializer in the GPU domain, where a floating literal is f32.
+    def resolve_alias(self, type_expr: TypeExpr) -> TypeExpr:
+        """Follow typedefs of a plain named type to the type they name."""
+        seen = set()
+        while (
+            type_expr.base in self.index.typedef_table
+            and type_expr.base not in seen
+            and not type_expr.generic_args
+            and self.catalog.value_type(type_expr.base) is None
+        ):
+            seen.add(type_expr.base)
+            target = self.index.typedef_table[type_expr.base]
+            if target.pointer_depth or target.is_array or target.is_nullable:
+                return type_expr if type_expr.pointer_depth or type_expr.is_array else target
+            if type_expr.pointer_depth or type_expr.is_array or type_expr.is_nullable:
+                merged = TypeExpr(base=target.base, generic_args=list(target.generic_args))
+                merged.pointer_depth = type_expr.pointer_depth
+                merged.is_array = type_expr.is_array
+                merged.array_size = type_expr.array_size
+                merged.elements = type_expr.elements
+                merged.is_nullable = type_expr.is_nullable
+                type_expr = merged
+            else:
+                type_expr = target
+        return type_expr
 
-        Operands the GPU domain does not retype keep the host type body analysis recorded.
+    def struct_name(self, base: str) -> str | None:
+        """The declared struct a type base names, with or without ``struct``."""
+        name = base[len("struct ") :] if base.startswith("struct ") else base
+        declaration = self.index.struct_table.get(name)
+        if declaration is None or base.startswith(("union ", "enum ")):
+            return None
+        return name
+
+    def non_gpu_reason(self, type_expr: TypeExpr) -> str:
+        """Why a type is not a GPU type: "double", or a D14 construct."""
+        resolved = self.resolve_alias(type_expr)
+        if resolved.pointer_depth or resolved.array_pointer_depth or resolved.base in ("__fn_ptr", "__realtime_fn_ptr"):
+            return "a pointer"
+        if resolved.is_nullable:
+            return "a nullable value"
+        if resolved.base in ("double", "long double"):
+            return "double"
+        if resolved.base == "string":
+            return "a string"
+        if resolved.base == "Tuple":
+            return "a tuple"
+        if resolved.base in self.index.class_table:
+            info = self.index.class_table[resolved.base]
+            return "a collection" if info.generic_params else "a class value"
+        return ""
+
+    def value_type(self, type_expr: TypeExpr | None, *, allow_atomic: bool = False) -> GpuType | None:
+        """The GPU value type a source type spells, or None.
+
+        A struct type is returned only when the struct is GPU-legal; asking
+        registers the struct and reports D10 to D12 once when it is not.
         """
-        if isinstance(expression, TernaryExpr):
-            when_true = self._host_type(expression.true_expr)
-            if when_true is not None and when_true.is_array:
-                return self._host_type(expression)
-        contextual = isinstance(
-            expression, (FloatLiteral, IntLiteral, BoolLiteral, BinaryExpr, UnaryExpr, TernaryExpr, CastExpr)
-        ) or (isinstance(expression, CallExpr) and self.call_uses_intrinsic(expression))
-        if contextual:
-            base = self._contextual_base(expression)
-            if base:
-                return TypeExpr(base=base)
-        return self._host_type(expression)
+        if type_expr is None:
+            return None
+        resolved = self.resolve_alias(type_expr)
+        if resolved.pointer_depth or resolved.array_pointer_depth or resolved.is_nullable:
+            return None
+        element = self._element_type(resolved, allow_atomic)
+        if element is None:
+            return None
+        if not resolved.is_array:
+            return element
+        if resolved.elements or resolved.array_size is None:
+            return None
+        length = self.constant_integer(resolved.array_size)
+        if length is None or length <= 0:
+            return None
+        return GpuType.array_of(element, length)
 
-    def _host_type(self, expression) -> TypeExpr | None:
-        return self.session.node_types.get(id(expression))
+    def _element_type(self, resolved: TypeExpr, allow_atomic: bool) -> GpuType | None:
+        if resolved.base == "Atomic" and len(resolved.generic_args) == 1:
+            inner = self.catalog.value_type(self.resolve_alias(resolved.generic_args[0]).base)
+            if allow_atomic and inner in (GpuType.INT, GpuType.UINT):
+                return GpuType.atomic_of(inner.scalar)
+            return None
+        if resolved.generic_args:
+            return None
+        direct = self.catalog.value_type(resolved.base)
+        if direct is not None:
+            return direct
+        name = self.struct_name(resolved.base)
+        if name is not None and self.struct_is_legal(name):
+            return GpuType.struct_of(self.program.structs[name].name)
+        return None
 
-    def _contextual_base(self, expression) -> str:
-        if expression is None:
-            return ""
-        if isinstance(expression, FloatLiteral):
-            return "float"
+    def constant_integer(self, expression) -> int | None:
+        """An integer constant expression's value, or None."""
         if isinstance(expression, IntLiteral):
-            return "int"
-        if isinstance(expression, BoolLiteral):
-            return "bool"
+            return expression.value
+        if isinstance(expression, UnaryExpr) and expression.op in ("-", "+", "~"):
+            value = self.constant_integer(expression.operand)
+            if value is None:
+                return None
+            return -value if expression.op == "-" else ~value if expression.op == "~" else value
         if isinstance(expression, BinaryExpr):
-            if expression.op in ("==", "!=", "<", ">", "<=", ">=", "&&", "||"):
-                return "bool"
-            left = self._contextual_base(expression.left)
-            right = self._contextual_base(expression.right)
-            if "float" in (left, right):
-                return "float"
-            if left == right and left:
-                return left
+            left = self.constant_integer(expression.left)
+            right = self.constant_integer(expression.right)
+            if left is None or right is None:
+                return None
+            if expression.op == "+":
+                return left + right
+            if expression.op == "-":
+                return left - right
+            if expression.op == "*":
+                return left * right
+            if expression.op == "<<" and 0 <= right < 63:
+                return left << right
+            if expression.op == ">>" and 0 <= right < 63:
+                return left >> right
+            if expression.op in ("/", "%") and right != 0:
+                quotient = abs(left) // abs(right) * (1 if (left < 0) == (right < 0) else -1)
+                return quotient if expression.op == "/" else left - quotient * right
+            return None
+        if isinstance(expression, Identifier):
+            declaration = self.index.global_declarations.get(expression.name)
+            declared = getattr(declaration, "type", None)
+            initializer = getattr(declaration, "initializer", None)
+            if declared is not None and declared.is_const and initializer is not None:
+                return self.constant_integer(initializer)
+        return None
+
+    # ---- structs -------------------------------------------------------
+
+    def struct_is_legal(self, name: str) -> bool:
+        """Whether a struct is GPU-legal (section 2.5); lays it out when it is."""
+        if name in self._struct_states:
+            return self._struct_states[name]
+        declaration: StructDecl = self.index.struct_table[name]
+        # A struct that reaches itself is refused by ordinary analysis.
+        self._struct_states[name] = False
+        info = GpuStructInfo(name=self.catalog.safe_name(name), c_name=name)
+        legal = True
+        with self.session.source(getattr(declaration, "source_file", None)):
+            if declaration.is_union or declaration.is_forward:
+                self.error(self._struct_shape_text(name), declaration)
+                legal = False
+            for position, member in enumerate(declaration.fields):
+                if not legal:
+                    break
+                if isinstance(member, AnonymousMember) or member.value is not None or not member.name:
+                    self.error(self._struct_shape_text(name), member)
+                    legal = False
+                    break
+                resolved = self.resolve_alias(member.type)
+                if resolved.is_array and resolved.array_size is None:
+                    if position == len(declaration.fields) - 1:
+                        self.error(self._struct_shape_text(name), member)
+                    else:
+                        self.error(self._struct_extent_text(name, member.name), member)
+                    legal = False
+                    break
+                if resolved.is_array and not resolved.elements:
+                    extent = self.constant_integer(resolved.array_size)
+                    if extent is None or extent <= 0:
+                        self.error(self._struct_extent_text(name, member.name), member)
+                        legal = False
+                        break
+                member_type = self.value_type(member.type)
+                if member_type is None:
+                    self.error(
+                        f"struct '{name}' crosses the GPU boundary but field '{name}.{member.name}' has type "
+                        f"'{self.type_text(member.type)}'; {self.STRUCT_LEGALITY_TEXT}",
+                        member,
+                    )
+                    legal = False
+                    break
+                info.fields.append(
+                    GpuFieldLayout(
+                        name=self.catalog.safe_name(member.name),
+                        source_name=member.name,
+                        type=member_type,
+                        is_position=member.is_position,
+                        is_flat=member.is_flat,
+                    )
+                )
+        if legal and not info.fields:
+            self.error(self._struct_shape_text(name), declaration)
+            legal = False
+        if legal:
+            self.layout.place(info)
+            self.program.structs[name] = info
+        self._struct_states[name] = legal
+        return legal
+
+    @staticmethod
+    def _struct_shape_text(name: str) -> str:
+        return (
+            f"struct '{name}' crosses the GPU boundary but is a union, is packed, or has an anonymous member, "
+            "a bit-field or a flexible array member"
+        )
+
+    @staticmethod
+    def _struct_extent_text(name: str, member: str) -> str:
+        return f"struct '{name}' crosses the GPU boundary but its array field '{name}.{member}' has no constant extent"
+
+    def struct_info(self, gpu_type: GpuType) -> GpuStructInfo:
+        return next(info for info in self.program.structs.values() if info.name == gpu_type.struct_name)
+
+    def struct_features(self, gpu_type: GpuType) -> int:
+        """The features the stored fields of a type need, transitively."""
+        if gpu_type.kind == "array":
+            return self.struct_features(gpu_type.element)
+        if gpu_type.kind != "struct":
+            return self.catalog.features(gpu_type, stored=True)
+        mask = 0
+        for member in self.struct_info(gpu_type).fields:
+            mask |= self.struct_features(member.type)
+        return mask
+
+    # ---- entry signatures ---------------------------------------------
+
+    def _classify_entry(self, owner: str | None, declaration) -> GpuEntryInfo:
+        stage = declaration.gpu.kind
+        name = declaration.name
+        c_function = f"{owner}_{name}" if owner else name
+        entry = GpuEntryInfo(
+            name=name,
+            key=self.callable_key(owner, name),
+            stage=stage,
+            declaration=declaration,
+            c_function=c_function,
+            c_name=f"{c_function}__gpu",
+            symbol=f"btrc_{c_function}",
+        )
+        is_method = isinstance(declaration, MethodDecl)
+        if (
+            declaration.body is None
+            or (
+                is_method
+                and (declaration.access != "class" or declaration.generic_params or declaration.is_constructor)
+            )
+            or declaration.keep_return
+            or any(parameter.default is not None or parameter.keep for parameter in declaration.params)
+        ):
+            self.entry_error(name, "an entry point must be a free function or a static method with a body", declaration)
+            entry.valid = False
+            return entry
+        names: set[str] = set()
+        for position, parameter in enumerate(declaration.params):
+            classified = self._classify_parameter(entry, position, parameter)
+            if classified is None:
+                entry.valid = False
+                continue
+            while classified.safe_name in names:
+                classified.safe_name += "_"
+            names.add(classified.safe_name)
+            entry.params.append(classified)
+        if not entry.valid:
+            return entry
+        if stage == "compute":
+            self._check_compute(entry, declaration)
+        elif stage == "vertex":
+            self._check_vertex(entry, declaration)
+        else:
+            self._check_pixel(entry, declaration)
+        return entry
+
+    def _classify_parameter(self, entry: GpuEntryInfo, position: int, parameter) -> GpuParameter | None:
+        resolved = self.resolve_alias(parameter.type)
+        result = GpuParameter(
+            name=parameter.name,
+            safe_name=self.catalog.safe_name(parameter.name),
+            role="uniform",
+            line=parameter.line,
+            col=parameter.col,
+            type_text=self.type_text(parameter.type),
+        )
+        plain = not (resolved.pointer_depth or resolved.is_array or resolved.is_nullable)
+        context = self.catalog.context(resolved.base) if plain else None
+        if context is not None:
+            result.role = "context"
+            result.resource = context.name
+            return result
+        resource = self.catalog.resource(resolved.base) if plain else None
+        if resource is not None:
+            return self._classify_resource(entry, parameter, resolved, resource, result)
+        if parameter.vertex_input:
+            result.role = "input"
+            result.per_instance = parameter.vertex_input == "instance"
+            value = self.value_type(parameter.type)
+            if value is None or value.kind != "struct" or not self._is_attribute_struct(value):
+                self.entry_error(
+                    entry.name,
+                    f"'@vertex_input' parameter '{parameter.name}' must be a struct of float, int, uint and vector fields",
+                    parameter,
+                )
+                return None
+            result.type = value
+            return result
+        reason = self.non_gpu_reason(parameter.type)
+        if reason == "double":
+            self.entry_error(entry.name, "'double' is not a GPU type; use 'float'", parameter)
+            return None
+        value = None if reason else self.value_type(parameter.type)
+        if value is None or value.kind in ("array", "atomic"):
+            name = self.struct_name(resolved.base) if plain else None
+            if name is None or self._struct_states.get(name, True):
+                self.entry_error(
+                    entry.name,
+                    f"parameter '{parameter.name}' has the non-GPU type '{self.type_text(parameter.type)}'",
+                    parameter,
+                )
+            return None
+        result.type = value
+        return result
+
+    def _classify_resource(self, entry: GpuEntryInfo, parameter, resolved: TypeExpr, resource, result: GpuParameter):
+        result.role = "shared" if resource.kind == "shared" else "resource"
+        result.resource = resource.name
+        result.kind = resource.kind
+        result.access = resource.access
+        result.dimension = resource.dimension
+        arguments = resolved.generic_args
+        if entry.stage not in resource.stages:
+            self.entry_error(
+                entry.name,
+                f"parameter '{parameter.name}' is a {resource.name}, which only a compute entry may take",
+                parameter,
+            )
+            return None
+        malformed = f"'{self.type_text(parameter.type)}' is not a GPU resource type"
+        if resource.argument in ("element", "element_length"):
+            expected = 1 if resource.argument == "element" else 2
+            if len(arguments) != expected:
+                self.entry_error(entry.name, malformed, parameter)
+                return None
+            element = self.value_type(arguments[0], allow_atomic=resource.access == "readwrite")
+            if element is None or element.kind == "array":
+                name = self.struct_name(self.resolve_alias(arguments[0]).base)
+                if name is None or self._struct_states.get(name, True):
+                    self.entry_error(entry.name, malformed, parameter)
+                return None
+            result.type = element
+            if expected == 2:
+                length = arguments[1].base
+                if not length.isdigit() or int(length) <= 0:
+                    self.entry_error(entry.name, malformed, parameter)
+                    return None
+                result.length = int(length)
+        elif resource.argument == "texel":
+            texel = GpuType.vector_of("f32", 4)
+            if len(arguments) > 1:
+                self.entry_error(entry.name, malformed, parameter)
+                return None
+            if arguments:
+                texel = self.catalog.value_type(arguments[0].base)
+                if texel is None or not texel.is_vector or texel.rows != 4 or texel.scalar not in ("f32", "i32", "u32"):
+                    self.entry_error(entry.name, malformed, parameter)
+                    return None
+            result.sample = texel.scalar
+        elif resource.argument == "format":
+            result.sample = "f32"
+            if len(arguments) > 1:
+                self.entry_error(entry.name, malformed, parameter)
+                return None
+            if arguments:
+                row = self.catalog.format(arguments[0].base)
+                if row is None:
+                    self.entry_error(entry.name, malformed, parameter)
+                    return None
+                result.format = row.value
+                result.sample = row.sample
+        else:
+            if arguments:
+                self.entry_error(entry.name, malformed, parameter)
+                return None
+            if resource.kind == "sampled":
+                result.sample = "f32"
+        return result
+
+    def _is_attribute_struct(self, struct_type: GpuType) -> bool:
+        return all(self._is_interface_value(member.type) for member in self.struct_info(struct_type).fields)
+
+    @staticmethod
+    def _is_interface_value(gpu_type: GpuType) -> bool:
+        return gpu_type.kind in ("scalar", "vector") and gpu_type.scalar in ("f32", "i32", "u32")
+
+    def _check_compute(self, entry: GpuEntryInfo, declaration) -> None:
+        contexts = [parameter for parameter in entry.params if parameter.role == "context"]
+        first = entry.params[0] if entry.params else None
+        row = self.catalog.context(first.resource) if first is not None and first.role == "context" else None
+        if row is None or row.stage != "compute" or len(contexts) != 1:
+            self.entry_error(
+                entry.name,
+                "the first parameter of a compute entry must be ElementIndex, PixelCoordinate or WorkgroupPosition",
+                declaration,
+            )
+            entry.valid = False
+            return
+        if self.resolve_alias(declaration.return_type).base != "void" or declaration.return_type.pointer_depth:
+            self.entry_error(entry.name, "a compute entry must return void", declaration)
+            entry.valid = False
+        entry.context = row.name
+        entry.shape = row.shape
+        stage = declaration.gpu
+        if stage.workgroup:
+            extents = [self.constant_integer(extent) for extent in stage.workgroup]
+            if any(extent is None or extent <= 0 for extent in extents):
+                self.error("'@gpu compute' workgroup must have one to three positive integer constants", stage)
+                entry.valid = False
+                return
+            extents += [1] * (3 - len(extents))
+            entry.workgroup = (extents[0], extents[1], extents[2])
+        elif not row.workgroup:
+            self.entry_error(
+                entry.name,
+                "a WorkgroupPosition kernel must state its size: '@gpu compute(workgroup = [x, y, z])'",
+                declaration,
+            )
+            entry.valid = False
+        else:
+            entry.workgroup = (row.workgroup[0], row.workgroup[1], row.workgroup[2])
+
+    def _interface_struct(self, type_expr: TypeExpr) -> GpuStructInfo | None:
+        """A struct with exactly one ``@position Float4`` field, or None."""
+        resolved = self.resolve_alias(type_expr)
+        name = None if resolved.pointer_depth or resolved.is_array else self.struct_name(resolved.base)
+        if name is None or not self.struct_is_legal(name):
+            return None
+        info = self.program.structs[name]
+        positions = [member for member in info.fields if member.is_position]
+        if len(positions) != 1 or positions[0].type != GpuType.vector_of("f32", 4):
+            return None
+        return info
+
+    def _check_interface_fields(self, name: str, info: GpuStructInfo, declaration) -> bool:
+        legal = True
+        source: StructDecl = self.index.struct_table[info.c_name]
+        for member, source_field in zip(info.fields, source.fields, strict=True):
+            if member.is_position:
+                continue
+            if not self._is_interface_value(member.type):
+                self.entry_error(
+                    name,
+                    f"varying '{info.c_name}.{member.source_name}' must be a float, int, uint or vector",
+                    declaration,
+                )
+                legal = False
+            elif member.type.scalar != "f32" and not member.is_flat:
+                with self.session.source(getattr(source, "source_file", None)):
+                    self.error(
+                        f"struct '{info.c_name}': varying '{info.c_name}.{member.source_name}' has an integer type "
+                        "and must be '@flat'",
+                        source_field,
+                    )
+                legal = False
+        return legal
+
+    def _check_vertex(self, entry: GpuEntryInfo, declaration) -> None:
+        contexts = [index for index, parameter in enumerate(entry.params) if parameter.role == "context"]
+        if contexts and (contexts != [0] or entry.params[0].resource != "VertexContext"):
+            self.entry_error(entry.name, "'VertexContext' must be the first parameter of a vertex entry", declaration)
+            entry.valid = False
+            return
+        if contexts:
+            entry.context = "VertexContext"
+        info = self._interface_struct(declaration.return_type)
+        if info is None:
+            self.entry_error(
+                entry.name, "a vertex entry must return a struct with one '@position Float4' field", declaration
+            )
+            entry.valid = False
+            return
+        if not self._check_interface_fields(entry.name, info, declaration):
+            entry.valid = False
+        entry.interface_struct = info.c_name
+        buffers = [parameter for parameter in entry.params if parameter.role == "input"]
+        attributes = sum(len(self.struct_info(parameter.type).fields) for parameter in buffers)
+        if len(buffers) > self.catalog.limit("vertex_buffers") or attributes > self.catalog.limit("vertex_attributes"):
+            self.entry_error(
+                entry.name,
+                f"a vertex entry takes at most {self.catalog.limit('vertex_buffers')} '@vertex_input' parameters "
+                f"and {self.catalog.limit('vertex_attributes')} attributes",
+                declaration,
+            )
+            entry.valid = False
+
+    def _check_pixel(self, entry: GpuEntryInfo, declaration) -> None:
+        first = declaration.params[0] if declaration.params else None
+        info = self._interface_struct(first.type) if first is not None else None
+        if info is None or any(parameter.role == "context" for parameter in entry.params):
+            self.entry_error(
+                entry.name,
+                "the first parameter of a pixel entry must be the struct its vertex stage returns",
+                declaration,
+            )
+            entry.valid = False
+            return
+        if not self._check_interface_fields(entry.name, info, declaration):
+            entry.valid = False
+        entry.params[0].role = "input"
+        entry.interface_struct = info.c_name
+        output = self.value_type(declaration.return_type)
+        color = GpuType.vector_of("f32", 4)
+        legal = output == color
+        if output is not None and output.kind == "struct":
+            targets = self.struct_info(output).fields
+            legal = 1 <= len(targets) <= self.catalog.limit("color_targets") and all(
+                target.type.is_vector and target.type.rows == 4 and target.type.scalar in ("f32", "i32", "u32")
+                for target in targets
+            )
+        if not legal:
+            self.entry_error(entry.name, "a pixel entry must return Float4 or a struct of color targets", declaration)
+            entry.valid = False
+            return
+        entry.output_type = output
+
+    def _finish_entry(self, entry: GpuEntryInfo) -> None:
+        """Number the binding slots and build the uniform block (section 2.8)."""
+        function = entry.function
+        if function is None or not function.valid:
+            entry.valid = False
+            return
+        block = GpuStructInfo(
+            name=f"{function.name}_GpuUniforms", c_name=f"{entry.c_name}__GpuUniforms", compiler_made=True
+        )
+        if entry.stage == "compute":
+            block.fields.append(GpuFieldLayout("btrc_dispatch", "btrc_dispatch", GpuType.array_of(GpuType.UINT, 4)))
+        for parameter in entry.params:
+            if parameter.needs_length:
+                parameter.length_field = len(block.fields)
+                name = f"btrc_length_{parameter.name}"
+                block.fields.append(GpuFieldLayout(name, name, GpuType.UINT))
+        for parameter in entry.params:
+            if parameter.role == "uniform":
+                parameter.uniform_field = len(block.fields)
+                stored = GpuType.UINT if parameter.type == GpuType.BOOL else parameter.type
+                block.fields.append(GpuFieldLayout(parameter.safe_name, parameter.name, stored))
+        slot = 0
+        if block.fields:
+            self.layout.place(block, round_to=self.catalog.limit("uniform_block_alignment"))
+            entry.uniform_struct = block
+            slot = 1
+        inputs = 0
+        shared = 0
+        features = function.features
+        for parameter in entry.params:
+            if parameter.role == "resource":
+                parameter.slot = slot
+                slot += self.catalog.resource(parameter.resource).slots
+                if parameter.kind == "buffer":
+                    features |= self.struct_features(parameter.type)
+                if parameter.kind == "storage" and parameter.format == 0:
+                    features |= self.catalog.feature_bit("FORMATLESS_STORAGE")
+            elif parameter.role == "input":
+                parameter.input_index = inputs
+                inputs += 1
+            elif parameter.role == "shared":
+                parameter.shared_index = shared
+                shared += 1
+                features |= self.struct_features(parameter.type)
+            elif parameter.role == "uniform":
+                features |= self.struct_features(parameter.type) if parameter.type.kind == "struct" else 0
+                if parameter.type != GpuType.BOOL:
+                    features |= self.catalog.features(parameter.type, stored=parameter.type.kind != "struct")
+        entry.slots = slot
+        limit = self.catalog.limit("binding_slots")
+        if slot > limit:
+            self.error(
+                f"@gpu function '{entry.name}' needs {slot} binding slots; the limit is {limit}", entry.declaration
+            )
+            entry.valid = False
+        helpers: list[str] = []
+        self._collect_helpers(function, helpers)
+        entry.helpers = helpers
+        for key in helpers:
+            helper = self.program.functions[key]
+            features |= helper.features
+            if helper.uses_discard and entry.stage != "pixel":
+                self.entry_error(entry.name, "discardPixel is only available in a pixel stage", entry.declaration)
+                entry.valid = False
+        entry.required_features = features
+
+    def _collect_helpers(self, function: GpuFunctionInfo, order: list[str]) -> None:
+        for key in function.callees:
+            callee = self.program.functions.get(key)
+            if callee is None or key in order:
+                continue
+            self._collect_helpers(callee, order)
+            if key not in order:
+                order.append(key)
+
+    # ---- helpers of the call graph -------------------------------------
+
+    def unique_function_name(self, name: str) -> str:
+        safe = self.catalog.safe_name(name)
+        while safe in self._function_names or any(info.name == safe for info in self.program.structs.values()):
+            safe += "_"
+        self._function_names.add(safe)
+        return safe
+
+    def helper(self, key: str, declaration, typer: GpuBodyTyper, call) -> GpuFunctionInfo | None:
+        """The typed helper a call names, typed on first use; None after an error."""
+        known = self.program.functions.get(key)
+        if known is not None:
+            return known if known.valid else None
+        if key in self._in_progress:
+            typer.plain_error(f"'{declaration.name}' is recursive, and GPU code cannot recurse", call)
+            return None
+        self._in_progress.append(key)
+        owner = key.rpartition(".")[0]
+        source_file = self._class_files.get(owner) if owner else getattr(declaration, "source_file", None)
+        with self.session.source(source_file if source_file is not None else self.session.current_source_file):
+            info = GpuBodyTyper(self, typer.entry, declaration).type_helper(key)
+        self._in_progress.pop()
+        self.program.functions[key] = info
+        return info if info.valid else None
+
+    # ---- typed GPU calls (section 2.10) --------------------------------
+
+    def entry_stage(self, name: str) -> str:
+        """The stage of the entry point a name denotes, or ""."""
+        declaration = self.index.function_table.get(name)
+        if isinstance(declaration, FunctionDecl) and declaration.gpu is not None:
+            return declaration.gpu.kind
+        return ""
+
+
+class GpuBodyTyper:
+    """Type one function body for the GPU and build its typed tree."""
+
+    D14_STATEMENTS: ClassVar[dict[type, str]] = {
+        GotoStmt: "goto",
+        LabelStmt: "a labeled statement",
+        ForInStmt: "for-in",
+        ParallelForStmt: "for-in",
+        TryCatchStmt: "try/catch",
+        ThrowStmt: "throw",
+        DeleteStmt: "delete",
+        KeepStmt: "keep",
+        ReleaseStmt: "release",
+    }
+    D14_EXPRESSIONS: ClassVar[dict[type, str]] = {
+        StringLiteral: "a string",
+        StringConcat: "a string",
+        FStringLiteral: "a string",
+        CharLiteral: "a string",
+        NullLiteral: "a pointer",
+        SelfExpr: "self",
+        SuperExpr: "self",
+        LambdaExpr: "a lambda",
+        SpawnExpr: "spawn",
+        NewExpr: "a class value",
+        TupleLiteral: "a tuple",
+        ListLiteral: "a collection",
+        MapLiteral: "a collection",
+    }
+
+    def __init__(self, analyzer: GpuAnalyzer, entry: GpuEntryInfo, helper_declaration) -> None:
+        self.analyzer = analyzer
+        self.catalog = analyzer.catalog
+        self.entry = entry
+        self.declaration = helper_declaration if helper_declaration is not None else entry.declaration
+        self.is_entry = helper_declaration is None
+        self.info: GpuFunctionInfo | None = None
+        self.scopes: list[dict[str, tuple[str, int]]] = []
+        self.local_names: set[str] = set()
+        self.loop_depth = 0
+        self.switch_depth = 0
+        self.failed = False
+
+    # ---- diagnostics ---------------------------------------------------
+
+    def subject(self) -> str:
+        if self.is_entry:
+            return f"@gpu function '{self.entry.name}'"
+        return f"function '{self.declaration.name}', called from @gpu function '{self.entry.name}'"
+
+    def error(self, detail: str, node) -> None:
+        """A diagnostic that names the helper when the fault lies in one."""
+        self.failed = True
+        self.analyzer.error(f"{self.subject()}: {detail}", node)
+
+    def plain_error(self, detail: str, node) -> None:
+        """A diagnostic that always names the entry point."""
+        self.failed = True
+        self.analyzer.entry_error(self.entry.name, detail, node)
+
+    def not_allowed(self, construct: str, node) -> None:
+        self.error(f"{construct} is not allowed in GPU code", node)
+
+    def no_operator(self, op: str, left: GpuType, right: GpuType | None, node) -> None:
+        names = f"'{self.catalog.type_name(left)}'"
+        if right is not None:
+            names += f" and '{self.catalog.type_name(right)}'"
+        self.error(f"operator '{op}' is not defined for {names}", node)
+
+    def bad_type(self, type_expr: TypeExpr | None, node) -> None:
+        """Report why a declared type is not a GPU type."""
+        reason = self.analyzer.non_gpu_reason(type_expr) if type_expr is not None else ""
+        resolved = self.analyzer.resolve_alias(type_expr) if type_expr is not None else None
+        if reason == "double":
+            self.error("'double' is not a GPU type; use 'float'", node)
+        elif reason:
+            self.not_allowed(reason, node)
+        elif resolved is not None and (
+            self.catalog.resource(resolved.base) is not None or self.catalog.context(resolved.base) is not None
+        ):
+            self.plain_error(f"'{resolved.base}' is only allowed as a parameter of an entry point", node)
+        else:
+            name = self.analyzer.struct_name(resolved.base) if resolved is not None else None
+            self.failed = True
+            # An illegal struct was already reported with D10 to D12.
+            if name is None or self.analyzer._struct_states.get(name, True):
+                self.error(f"'{self.analyzer.type_text(type_expr)}' is not a GPU type", node)
+
+    # ---- functions -----------------------------------------------------
+
+    def type_entry(self) -> None:
+        entry = self.entry
+        info = GpuFunctionInfo(
+            key=entry.key,
+            name=self.analyzer.unique_function_name(entry.c_function),
+            source_name=entry.name,
+            declaration=entry.declaration,
+        )
+        self.info = info
+        entry.function = info
+        self.analyzer.program.functions[entry.key] = info
+        self.scopes.append({})
+        for position, parameter in enumerate(entry.params):
+            self.scopes[0][parameter.name] = ("binding", position)
+            self.local_names.add(parameter.safe_name)
+            if parameter.role == "input":
+                parameter.input_index = len(info.params)
+                info.params.append((parameter.safe_name, parameter.type))
+                self.use_struct(parameter.type)
+        if entry.stage == "vertex":
+            info.return_type = GpuType.struct_of(self.analyzer.program.structs[entry.interface_struct].name)
+        elif entry.stage == "pixel":
+            info.return_type = entry.output_type
+        self.use_struct(info.return_type)
+        info.body = self.block(entry.declaration.body, new_scope=True)
+        if not info.return_type.is_void and not self.terminates(info.body):
+            self.error(f"'{entry.name}' must return a value on every path", entry.declaration)
+        info.valid = not self.failed
+
+    def type_helper(self, key: str) -> GpuFunctionInfo:
+        declaration = self.declaration
+        owner = key.rpartition(".")[0]
+        info = GpuFunctionInfo(
+            key=key,
+            name=self.analyzer.unique_function_name(f"{owner}_{declaration.name}" if owner else declaration.name),
+            source_name=declaration.name,
+            declaration=declaration,
+        )
+        self.info = info
+        self.scopes.append({})
+        for position, parameter in enumerate(declaration.params):
+            parameter_type = self.analyzer.value_type(parameter.type)
+            if parameter_type is None or parameter_type.kind in ("array", "atomic"):
+                self.bad_type(parameter.type, parameter)
+                parameter_type = GpuType.INT
+            name = self.fresh_name(parameter.name)
+            self.scopes[0][parameter.name] = ("param", position)
+            info.params.append((name, parameter_type))
+            self.use_value(parameter_type, parameter)
+        resolved = self.analyzer.resolve_alias(declaration.return_type)
+        if resolved.base != "void" or resolved.pointer_depth:
+            returned = self.analyzer.value_type(declaration.return_type)
+            if returned is None or returned.kind in ("array", "atomic"):
+                self.bad_type(declaration.return_type, declaration)
+                returned = GpuType.INT
+            info.return_type = returned
+            self.use_value(returned, declaration)
+        info.body = self.block(declaration.body, new_scope=True)
+        info.valid = not self.failed
+        return info
+
+    def fresh_name(self, source_name: str) -> str:
+        name = self.catalog.safe_name(source_name)
+        while name in self.local_names:
+            name += "_"
+        self.local_names.add(name)
+        return name
+
+    def new_local(self, source_name: str, gpu_type: GpuType) -> int:
+        self.info.locals.append((self.fresh_name(source_name), gpu_type))
+        return len(self.info.locals) - 1
+
+    def use_struct(self, gpu_type: GpuType) -> None:
+        """Record every struct a type holds, members first."""
+        if gpu_type.kind == "array":
+            self.use_struct(gpu_type.element)
+        elif gpu_type.kind == "struct" and gpu_type.struct_name not in self.info.structs:
+            for member in self.analyzer.struct_info(gpu_type).fields:
+                self.use_struct(member.type)
+            if gpu_type.struct_name not in self.info.structs:
+                self.info.structs.append(gpu_type.struct_name)
+
+    def use_value(self, gpu_type: GpuType, node) -> None:
+        """Record the features and structs a value of the type needs."""
+        self.use_struct(gpu_type)
+        if gpu_type.kind == "struct" or (gpu_type.kind == "array" and gpu_type.element.kind == "struct"):
+            self.info.features |= self.analyzer.struct_features(gpu_type)
+        else:
+            self.info.features |= self.catalog.features(gpu_type, stored=False)
+
+    def lookup(self, name: str) -> tuple[str, int] | None:
+        for scope in reversed(self.scopes):
+            if name in scope:
+                return scope[name]
+        return None
+
+    # ---- statements ----------------------------------------------------
+
+    def block(self, block: Block, *, new_scope: bool) -> GpuNode:
+        """op "block": children are the statements."""
+        if new_scope:
+            self.scopes.append({})
+        node = GpuNode("block", line=block.line)
+        for statement in block.statements:
+            node.children.extend(self.statement(statement))
+        if new_scope:
+            self.scopes.pop()
+        return node
+
+    def statement(self, statement) -> list[GpuNode]:
+        construct = self.D14_STATEMENTS.get(type(statement))
+        if construct is not None:
+            self.not_allowed(construct, statement)
+            return []
+        if isinstance(statement, Block):
+            return [self.block(statement, new_scope=True)]
+        if isinstance(statement, VarDeclStmt):
+            return self.declaration_statement(statement)
+        if isinstance(statement, ExprStmt):
+            return [GpuNode("expr", children=[self.discarded(statement.expr)], line=statement.line)]
+        if isinstance(statement, IfStmt):
+            return [self.if_statement(statement)]
+        if isinstance(statement, WhileStmt):
+            # op "while": children are the condition and the body.
+            condition = self.condition(statement.condition)
+            return [GpuNode("while", children=[condition, self.loop_body(statement.body)], line=statement.line)]
+        if isinstance(statement, DoWhileStmt):
+            # op "dowhile": children are the body and the condition.
+            body = self.loop_body(statement.body)
+            return [GpuNode("dowhile", children=[body, self.condition(statement.condition)], line=statement.line)]
+        if isinstance(statement, CForStmt):
+            return [self.for_statement(statement)]
+        if isinstance(statement, SwitchStmt):
+            return [self.switch_statement(statement)]
+        if isinstance(statement, BreakStmt):
+            if self.switch_depth == 0 and self.loop_depth == 0:
+                self.error("'break' is outside a loop or switch", statement)
+            # op "break": flag is set when it leaves a switch, not a loop.
+            return [GpuNode("break", line=statement.line, flag=self.breaks_switch)]
+        if isinstance(statement, ContinueStmt):
+            if self.loop_depth == 0:
+                self.error("'continue' is outside a loop", statement)
+            return [GpuNode("continue", line=statement.line)]
+        if isinstance(statement, ReturnStmt):
+            return [self.return_statement(statement)]
+        self.not_allowed("this statement", statement)
+        return []
+
+    def declaration_statement(self, statement: VarDeclStmt) -> list[GpuNode]:
+        """op "var": index is the local; the child, when present, is its initial value."""
+        declared = None
+        if statement.type is not None:
+            declared = self.analyzer.value_type(statement.type)
+            if declared is None or declared.kind == "atomic":
+                self.bad_type(statement.type, statement)
+                return []
+        initializer = statement.initializer
+        value = None
+        if initializer is not None:
+            if isinstance(initializer, BraceInitializer):
+                if declared is None:
+                    self.error(f"'{statement.name}' needs a type to be initialized from braces", statement)
+                    return []
+                value = self.braces(initializer, declared)
+            else:
+                value = self.value(initializer)
+                if value is None:
+                    return []
+                if declared is None:
+                    declared = value.type
+                    if declared.is_void or declared.kind == "atomic":
+                        self.error(f"'{statement.name}' cannot be initialized from a value of no type", statement)
+                        return []
+                else:
+                    value = self.convert(value, declared, initializer)
+        elif declared is None:
+            self.error(f"'{statement.name}' needs a type or an initializer", statement)
+            return []
+        if value is None and initializer is not None:
+            return []
+        self.use_value(declared, statement)
+        local = self.new_local(statement.name, declared)
+        self.scopes[-1][statement.name] = ("local", local)
+        node = GpuNode("var", declared, index=local, line=statement.line)
+        if value is not None:
+            node.children.append(value)
+        return [node]
+
+    def if_statement(self, statement: IfStmt) -> GpuNode:
+        """op "if": children are the condition, the then block and, when written, the else block."""
+        node = GpuNode("if", line=statement.line)
+        node.children.append(self.condition(statement.condition))
+        node.children.append(self.block(statement.then_block, new_scope=True))
+        other = statement.else_block
+        if isinstance(other, ElseBlock):
+            node.children.append(self.block(other.body, new_scope=True))
+        elif isinstance(other, ElseIf):
+            nested = GpuNode("block", line=other.if_stmt.line)
+            nested.children.extend(self.statement(other.if_stmt))
+            node.children.append(nested)
+        return node
+
+    def loop_body(self, body: Block) -> GpuNode:
+        self.loop_depth += 1
+        saved, self.switch_depth = self.switch_depth, 0
+        node = self.block(body, new_scope=True)
+        self.switch_depth = saved
+        self.loop_depth -= 1
+        return node
+
+    @property
+    def breaks_switch(self) -> bool:
+        return self.switch_depth > 0
+
+    def for_statement(self, statement: CForStmt) -> GpuNode:
+        """op "for": children are an init block, the condition, an update block and the body.
+
+        An absent condition is a "none" node; absent init and update are empty blocks.
+        """
+        self.scopes.append({})
+        init = GpuNode("block", line=statement.line)
+        if isinstance(statement.init, ForInitVar):
+            for declaration in statement.init.declarations:
+                init.children.extend(self.statement(declaration))
+        elif isinstance(statement.init, ForInitExpr):
+            init.children.append(GpuNode("expr", children=[self.discarded(statement.init.expression)]))
+        condition = GpuNode("none") if statement.condition is None else self.condition(statement.condition)
+        update = GpuNode("block", line=statement.line)
+        if statement.update is not None:
+            update.children.append(GpuNode("expr", children=[self.discarded(statement.update)]))
+        body = self.loop_body(statement.body)
+        self.scopes.pop()
+        return GpuNode("for", children=[init, condition, update, body], line=statement.line)
+
+    def switch_statement(self, statement: SwitchStmt) -> GpuNode:
+        """op "switch": the first child is the selector, the rest are "case" nodes.
+
+        A "case" node's text is its comma-separated literals, or "default";
+        its children are its statements. The default case comes last.
+        """
+        selector = self.value(statement.value)
+        node = GpuNode("switch", line=statement.line)
+        if selector is None:
+            return node
+        if selector.type not in (GpuType.INT, GpuType.UINT):
+            self.error(
+                f"a switch selects on int or uint, not '{self.catalog.type_name(selector.type)}'", statement.value
+            )
+            return node
+        node.children.append(selector)
+        self.switch_depth += 1
+        labels: list[str] = []
+        has_default = False
+        default: GpuNode | None = None
+        seen: set[str] = set()
+        for position, clause in enumerate(statement.cases):
+            if clause.value is None:
+                has_default = True
+            else:
+                constant = self.analyzer.constant_integer(clause.value)
+                if constant is None:
+                    self.error("a case label must be an integer constant", clause)
+                    continue
+                text = GpuLiterals.integer_text(constant, selector.type.scalar)
+                if text in seen:
+                    self.error(f"duplicate case label {text}", clause)
+                seen.add(text)
+                labels.append(text)
+            last = position == len(statement.cases) - 1
+            if not clause.body and not last:
+                continue
+            self.scopes.append({})
+            case = GpuNode("case", line=clause.line)
+            for inner in clause.body:
+                case.children.extend(self.statement(inner))
+            self.scopes.pop()
+            if not last and not self.terminates(case):
+                self.not_allowed("a switch case that falls through", clause)
+            if has_default:
+                # A default that shares its body with labels takes them all.
+                case.text = "default"
+                default = case
+            else:
+                case.text = ",".join(labels)
+                node.children.append(case)
+            labels = []
+            has_default = False
+        self.switch_depth -= 1
+        node.children.append(default if default is not None else GpuNode("case", text="default", line=statement.line))
+        return node
+
+    def return_statement(self, statement: ReturnStmt) -> GpuNode:
+        """op "return": the child, when present, is the returned value."""
+        node = GpuNode("return", line=statement.line)
+        expected = self.info.return_type
+        if statement.value is None:
+            if not expected.is_void:
+                self.error("a value must be returned", statement)
+            return node
+        if expected.is_void:
+            self.error("a void function cannot return a value", statement)
+            return node
+        if isinstance(statement.value, BraceInitializer):
+            value = self.braces(statement.value, expected)
+        else:
+            value = self.value(statement.value)
+            if value is not None:
+                value = self.convert(value, expected, statement.value)
+        if value is not None:
+            node.children.append(value)
+        return node
+
+    def terminates(self, node: GpuNode) -> bool:
+        """Whether control cannot run past a statement node."""
+        if node.op in ("return", "continue", "discard"):
+            return True
+        if node.op == "break":
+            return True
+        if node.op in ("block", "case"):
+            return any(self.terminates(child) for child in node.children)
+        if node.op == "if":
+            return len(node.children) == 3 and self.terminates(node.children[1]) and self.terminates(node.children[2])
+        if node.op == "expr" and node.children and node.children[0] is not None:
+            return node.children[0].op == "discard"
+        return False
+
+    # ---- expressions: entry points --------------------------------------
+
+    def discarded(self, expression) -> GpuNode:
+        """An expression statement; its value, if any, is dropped."""
+        node = self.expression(expression)
+        return node if node is not None else GpuNode("none")
+
+    def value(self, expression) -> GpuNode | None:
+        """An expression read as a value."""
+        node = self.expression(expression)
+        if node is None:
+            return None
+        if node.op == "binding":
+            parameter = self.entry.params[node.index]
+            self.plain_error(f"'{parameter.type_text}' is only allowed as a parameter of an entry point", expression)
+            return None
+        if node.type.is_void:
+            self.error("this expression has no value", expression)
+            return None
+        if node.type.kind == "atomic":
+            self.error("an Atomic is read with load()", expression)
+            return None
+        if node.type.is_storage_only:
+            # Float16 and BFloat16 convert to float wherever they are read.
+            return GpuNode("convert", GpuType.FLOAT, [node], line=node.line)
+        return node
+
+    def condition(self, expression) -> GpuNode:
+        node = self.value(expression)
+        if node is None:
+            return GpuNode("const", GpuType.BOOL, text="false")
+        return self.to_bool(node, expression)
+
+    def to_bool(self, node: GpuNode, expression) -> GpuNode:
+        if node.type == GpuType.BOOL:
+            return node
+        if not node.type.is_numeric_scalar:
+            self.error(f"cannot convert '{self.catalog.type_name(node.type)}' to 'bool'", expression)
+            return GpuNode("const", GpuType.BOOL, text="false")
+        zero = self.zero(node.type)
+        return GpuNode("compare", GpuType.BOOL, [node, zero], text="ne", line=node.line)
+
+    def zero(self, scalar_type: GpuType) -> GpuNode:
+        if scalar_type == GpuType.BOOL:
+            return GpuNode("const", scalar_type, text="false")
+        if scalar_type.scalar == "f32":
+            return GpuNode("const", scalar_type, text=GpuLiterals.float_text(0.0))
+        return GpuNode("const", scalar_type, text=GpuLiterals.integer_text(0, scalar_type.scalar))
+
+    def convert(self, node: GpuNode, target: GpuType, expression) -> GpuNode | None:
+        """An implicit conversion as in a C assignment; scalars convert, nothing else does."""
+        if node.type == target:
+            return node
+        if target == GpuType.BOOL and node.type.is_numeric_scalar:
+            return self.to_bool(node, expression)
+        if target.is_scalar and node.type.is_scalar:
+            if target.is_storage_only and node.type != GpuType.FLOAT:
+                node = self.convert(node, GpuType.FLOAT, expression)
+            folded = self.fold(node, target)
+            if folded is not None:
+                return folded
+            return GpuNode("convert", target, [node], line=node.line)
+        self.error(
+            f"cannot convert '{self.catalog.type_name(node.type)}' to '{self.catalog.type_name(target)}'", expression
+        )
+        return None
+
+    def fold(self, node: GpuNode, target: GpuType) -> GpuNode | None:
+        """A literal converted at compile time: integers to integers and to float."""
+        if node.op != "const" or node.type.scalar not in ("i32", "u32"):
+            return None
+        value = GpuLiterals.integer_value(node.text)
+        if target.scalar in ("i32", "u32", "i64", "u64", "u8"):
+            return GpuNode("const", target, text=GpuLiterals.integer_text(value, target.scalar), line=node.line)
+        if target.scalar == "f32":
+            return GpuNode("const", target, text=GpuLiterals.float_text(float(value)), line=node.line)
+        return None
+
+    def constant(self, node: GpuNode) -> int | None:
+        """The value of an integer literal node, through a negation."""
+        if node.op == "const" and node.type.is_integer:
+            return GpuLiterals.integer_value(node.text)
+        if node.op == "unary" and node.text == "neg":
+            inner = self.constant(node.children[0])
+            return None if inner is None else -inner
+        return None
+
+    # ---- expressions ---------------------------------------------------
+
+    def expression(self, expression) -> GpuNode | None:
+        construct = self.D14_EXPRESSIONS.get(type(expression))
+        if construct is not None:
+            self.not_allowed(construct, expression)
+            return None
+        line = getattr(expression, "line", 0)
+        if isinstance(expression, IntLiteral):
+            return self.integer_literal(expression)
+        if isinstance(expression, FloatLiteral):
+            # op "const": text is the canonical literal.
+            return GpuNode("const", GpuType.FLOAT, text=GpuLiterals.float_text(expression.value), line=line)
+        if isinstance(expression, BoolLiteral):
+            return GpuNode("const", GpuType.BOOL, text="true" if expression.value else "false", line=line)
+        if isinstance(expression, Identifier):
+            return self.identifier(expression)
         if isinstance(expression, UnaryExpr):
-            if expression.op == "!":
-                return "bool"
-            return self._contextual_base(expression.operand)
+            return self.unary(expression)
+        if isinstance(expression, BinaryExpr):
+            return self.binary(expression)
         if isinstance(expression, TernaryExpr):
-            when_true = self._contextual_base(expression.true_expr)
-            when_false = self._contextual_base(expression.false_expr)
-            if when_true == when_false:
-                return when_true
-            if {when_true, when_false} == {"int", "float"}:
-                return "float"
-        if isinstance(expression, CastExpr) and expression.target_type is not None:
-            return expression.target_type.base
-        if isinstance(expression, CallExpr) and isinstance(expression.callee, Identifier):
-            name = expression.callee.name
-            intrinsic = self.call_uses_intrinsic(expression)
-            if intrinsic and name == "gpu_id":
-                return "int"
-            if intrinsic and (name in WGSL_FLOAT_UNARY_BUILTINS or name == "pow"):
-                return "float"
-            if intrinsic and name in WGSL_SAME_TYPE_BUILTINS and expression.args:
-                return self._contextual_base(expression.args[0])
-        inferred = self._host_type(expression)
-        return inferred.base if inferred is not None else ""
+            return self.ternary(expression)
+        if isinstance(expression, AssignExpr):
+            return self.assignment(expression)
+        if isinstance(expression, CastExpr):
+            return self.cast(expression)
+        if isinstance(expression, FieldAccessExpr):
+            return self.member(expression)
+        if isinstance(expression, IndexExpr):
+            return self.subscript(expression)
+        if isinstance(expression, CallExpr):
+            return self.call(expression)
+        if isinstance(expression, SizeofExpr):
+            return self.sizeof(expression)
+        if isinstance(expression, CommaExpr):
+            # op "comma": the children are evaluated in order; the value is the last one's.
+            children = [self.discarded(element) for element in expression.elements[:-1]]
+            last = self.expression(expression.elements[-1])
+            if last is None:
+                return None
+            return GpuNode("comma", last.type, [*children, last], line=line)
+        if isinstance(expression, CompoundLiteral):
+            literal_type = self.analyzer.value_type(expression.target_type)
+            if literal_type is None or literal_type.kind == "atomic":
+                self.bad_type(expression.target_type, expression)
+                return None
+            self.use_value(literal_type, expression)
+            return self.braces(expression.initializer, literal_type)
+        if isinstance(expression, BraceInitializer):
+            self.error("a brace initializer needs a declared type", expression)
+            return None
+        self.not_allowed("this expression", expression)
+        return None
 
+    def integer_literal(self, expression: IntLiteral) -> GpuNode:
+        suffix = expression.raw.lower().lstrip("0123456789abcdefx")
+        value = expression.value
+        if "l" in suffix or value > 0xFFFFFFFF:
+            scalar = "u64" if "u" in suffix or value > 0x7FFFFFFFFFFFFFFF else "i64"
+        elif "u" in suffix or value > 0x7FFFFFFF:
+            scalar = "u32"
+        else:
+            scalar = "i32"
+        gpu_type = GpuType.scalar_of(scalar)
+        self.use_value(gpu_type, expression)
+        return GpuNode("const", gpu_type, text=GpuLiterals.integer_text(value, scalar), line=expression.line)
 
-__all__ = [
-    "GpuAnalyzer",
-    "GpuDispatchValidator",
-    "GpuExpressionValidator",
-    "GpuIntrinsicResolver",
-    "GpuKernelValidation",
-    "GpuKernelValidator",
-]
+    def identifier(self, expression: Identifier) -> GpuNode | None:
+        symbol = self.lookup(expression.name)
+        line = expression.line
+        if symbol is not None:
+            kind, index = symbol
+            if kind == "local":
+                # op "local": index is the local slot. Storage.
+                return GpuNode("local", self.info.locals[index][1], index=index, line=line)
+            if kind == "param":
+                # op "param": index is the parameter. Storage once assigned.
+                return GpuNode("param", self.info.params[index][1], index=index, line=line)
+            parameter = self.entry.params[index]
+            if parameter.role == "input":
+                return GpuNode("param", parameter.type, index=parameter.input_index, line=line)
+            if parameter.role == "uniform":
+                # op "uniform": index is the entry parameter. Read-only storage.
+                return GpuNode("uniform", parameter.type, index=index, line=line)
+            # op "binding": a context, resource or shared parameter; only a
+            # member access, an index or a method call may consume it.
+            return GpuNode("binding", index=index, line=line)
+        declaration = self.analyzer.index.global_declarations.get(expression.name)
+        declared = getattr(declaration, "type", None)
+        initializer = getattr(declaration, "initializer", None)
+        if declaration is not None and declared is not None:
+            constant_type = self.analyzer.value_type(declared)
+            if not declared.is_const or initializer is None or constant_type is None:
+                self.not_allowed("a global variable", expression)
+                return None
+            self.use_value(constant_type, expression)
+            if isinstance(initializer, BraceInitializer):
+                return self.braces(initializer, constant_type)
+            value = self.value(initializer)
+            return None if value is None else self.convert(value, constant_type, expression)
+        if expression.name in self.analyzer.index.function_table or expression.name in self.analyzer._entry_decls:
+            self.not_allowed("an indirect call", expression)
+            return None
+        self.error(f"'{expression.name}' is not declared", expression)
+        return None
+
+    def unary(self, expression: UnaryExpr) -> GpuNode | None:
+        op = expression.op
+        if op in ("++", "--"):
+            # op "incdec": text is "add" or "sub"; flag is set for the
+            # prefix form; the child is the storage. Its value is the
+            # storage's value after (prefix) or before the step.
+            target = self.storage(expression.operand)
+            if target is None:
+                return None
+            if not target.type.is_numeric_scalar or target.type.is_storage_only:
+                self.no_operator(op, target.type, None, expression)
+                return None
+            return GpuNode(
+                "incdec",
+                target.type,
+                [target],
+                text="add" if op == "++" else "sub",
+                flag=expression.prefix,
+                line=expression.line,
+            )
+        if op in ("&", "*"):
+            self.not_allowed("a pointer", expression)
+            return None
+        operand = self.value(expression.operand)
+        if operand is None:
+            return None
+        if op == "!":
+            return GpuNode("unary", GpuType.BOOL, [self.to_bool(operand, expression)], text="not", line=expression.line)
+        if operand.type.is_scalar and operand.type.scalar in ("bool", "u8"):
+            operand = self.convert(operand, GpuType.INT, expression)
+        numeric = operand.type.is_numeric_scalar or operand.type.is_vector
+        if op == "+" and numeric:
+            return operand
+        # op "unary": text is "neg", "not" or "bitnot".
+        if op == "-" and numeric:
+            return GpuNode("unary", operand.type, [operand], text="neg", line=expression.line)
+        if op == "~" and operand.type.is_integer:
+            return GpuNode("unary", operand.type, [operand], text="bitnot", line=expression.line)
+        self.no_operator(op, operand.type, None, expression)
+        return None
+
+    def binary(self, expression: BinaryExpr) -> GpuNode | None:
+        op = GpuAnalyzer.BINARY_OPS.get(expression.op)
+        if op is None:
+            self.not_allowed("this expression", expression)
+            return None
+        left = self.value(expression.left)
+        right = self.value(expression.right)
+        if left is None or right is None:
+            return None
+        if op in ("and", "or"):
+            # ops "and", "or": lazy; both children are bool.
+            children = [self.to_bool(left, expression.left), self.to_bool(right, expression.right)]
+            return GpuNode(op, GpuType.BOOL, children, line=expression.line)
+        return self.operate(op, expression.op, left, right, expression)
+
+    def operate(self, op: str, spelling: str, left: GpuNode, right: GpuNode, node) -> GpuNode | None:
+        """One binary operator on typed operands (section 2.3, "Operators")."""
+        line = getattr(node, "line", 0)
+        if left.type.is_scalar and right.type.is_scalar:
+            return self.scalar_operate(op, spelling, left, right, node)
+        if left.type.is_matrix or right.type.is_matrix:
+            return self.matrix_operate(op, spelling, left, right, node)
+        vector = left.type if left.type.is_vector else right.type
+        if not vector.is_vector:
+            self.no_operator(spelling, left.type, right.type, node)
+            return None
+        # A scalar operand must have exactly the component type; it is splatted.
+        for side, operand in (("left", left), ("right", right)):
+            if operand.type.is_scalar:
+                if operand.type != vector.component:
+                    self.no_operator(spelling, left.type, right.type, node)
+                    return None
+                # op "splat": the child is the scalar.
+                splat = GpuNode("splat", vector, [operand], line=operand.line)
+                if side == "left":
+                    left = splat
+                else:
+                    right = splat
+        if left.type != right.type:
+            self.no_operator(spelling, left.type, right.type, node)
+            return None
+        if op in ("eq", "ne"):
+            # op "compare": text is the comparison; the result is bool.
+            return GpuNode("compare", GpuType.BOOL, [left, right], text=op, line=line)
+        if op in GpuAnalyzer.COMPARISONS or (op in GpuAnalyzer.INTEGER_ONLY and not vector.is_integer):
+            self.no_operator(spelling, left.type, right.type, node)
+            return None
+        # op "binary": text is the IR mnemonic; both children have the result type.
+        return GpuNode("binary", vector, [left, right], text=op, line=line)
+
+    def scalar_operate(self, op: str, spelling: str, left: GpuNode, right: GpuNode, node) -> GpuNode | None:
+        line = getattr(node, "line", 0)
+        if op in ("eq", "ne") and left.type == GpuType.BOOL and right.type == GpuType.BOOL:
+            return GpuNode("compare", GpuType.BOOL, [left, right], text=op, line=line)
+        if op in ("shl", "shr"):
+            common = self.promoted(left.type)
+        else:
+            common = self.common_type(left.type, right.type)
+        if common is None or (op in GpuAnalyzer.INTEGER_ONLY and not common.is_integer):
+            self.no_operator(spelling, left.type, right.type, node)
+            return None
+        if op in ("shl", "shr") and not self.promoted(right.type).is_integer:
+            self.no_operator(spelling, left.type, right.type, node)
+            return None
+        self.use_value(common, node)
+        left = self.convert(left, common, node)
+        right = self.convert(right, common, node)
+        if op in GpuAnalyzer.COMPARISONS:
+            return GpuNode("compare", GpuType.BOOL, [left, right], text=op, line=line)
+        return GpuNode("binary", common, [left, right], text=op, line=line)
+
+    @staticmethod
+    def promoted(gpu_type: GpuType) -> GpuType:
+        """C's integer promotion: bool and unsigned char become int."""
+        return GpuType.INT if gpu_type.scalar in ("bool", "u8") else gpu_type
+
+    def common_type(self, left: GpuType, right: GpuType) -> GpuType | None:
+        """C's usual arithmetic conversions over the GPU scalars."""
+        ranks = {"i32": 1, "u32": 2, "i64": 3, "u64": 4, "f32": 5}
+        left = self.promoted(left)
+        right = self.promoted(right)
+        if left.scalar not in ranks or right.scalar not in ranks:
+            return None
+        return left if ranks[left.scalar] >= ranks[right.scalar] else right
+
+    def matrix_operate(self, op: str, spelling: str, left: GpuNode, right: GpuNode, node) -> GpuNode | None:
+        line = getattr(node, "line", 0)
+        both = left.type.is_matrix and right.type.is_matrix
+        if op in ("add", "sub") and both and left.type == right.type:
+            return GpuNode("binary", left.type, [left, right], text=op, line=line)
+        if op == "mul":
+            if both and left.type == right.type:
+                # op "matmul": the linear-algebra product; the type is the result's.
+                return GpuNode("matmul", left.type, [left, right], line=line)
+            if left.type.is_matrix and right.type == left.type.column:
+                return GpuNode("matmul", right.type, [left, right], line=line)
+            if right.type.is_matrix and left.type == right.type.column:
+                return GpuNode("matmul", left.type, [left, right], line=line)
+            # op "scale": the children are the matrix and the float, in that order.
+            if left.type.is_matrix and right.type == GpuType.FLOAT:
+                return GpuNode("scale", left.type, [left, right], line=line)
+            if right.type.is_matrix and left.type == GpuType.FLOAT:
+                return GpuNode("scale", right.type, [right, left], line=line)
+        self.no_operator(spelling, left.type, right.type, node)
+        return None
+
+    def ternary(self, expression: TernaryExpr) -> GpuNode | None:
+        """op "ternary": lazy; children are the condition and the two values, of one type."""
+        condition = self.condition(expression.condition)
+        when_true = self.value(expression.true_expr)
+        when_false = self.value(expression.false_expr)
+        if when_true is None or when_false is None:
+            return None
+        if when_true.type != when_false.type:
+            common = None
+            if when_true.type.is_scalar and when_false.type.is_scalar:
+                common = self.common_type(when_true.type, when_false.type)
+            if common is None:
+                self.no_operator("?:", when_true.type, when_false.type, expression)
+                return None
+            when_true = self.convert(when_true, common, expression)
+            when_false = self.convert(when_false, common, expression)
+        return GpuNode("ternary", when_true.type, [condition, when_true, when_false], line=expression.line)
+
+    def cast(self, expression: CastExpr) -> GpuNode | None:
+        target = self.analyzer.value_type(expression.target_type)
+        if target is None or not target.is_scalar:
+            if target is None:
+                self.bad_type(expression.target_type, expression)
+            else:
+                self.error(
+                    f"a cast converts between GPU scalars, not to '{self.catalog.type_name(target)}'", expression
+                )
+            return None
+        operand = self.value(expression.expr)
+        if operand is None:
+            return None
+        if not operand.type.is_scalar:
+            self.error(
+                f"cannot convert '{self.catalog.type_name(operand.type)}' to '{self.catalog.type_name(target)}'",
+                expression,
+            )
+            return None
+        self.use_value(target, expression)
+        converted = self.convert(operand, target, expression)
+        if converted is not None and target.is_storage_only:
+            return GpuNode("convert", GpuType.FLOAT, [converted], line=expression.line)
+        return converted
+
+    def sizeof(self, expression: SizeofExpr) -> GpuNode | None:
+        operand = expression.operand
+        measured = self.analyzer.value_type(operand.type) if isinstance(operand, SizeofType) else None
+        if measured is None or measured.kind == "atomic":
+            self.not_allowed("sizeof", expression)
+            return None
+        size, _ = self.analyzer.layout.size_align(measured)
+        return GpuNode("const", GpuType.UINT, text=GpuLiterals.integer_text(size, "u32"), line=expression.line)
+
+    # ---- storage and assignment ----------------------------------------
+
+    def storage(self, expression) -> GpuNode | None:
+        """An expression that must denote assignable storage."""
+        node = self.expression(expression)
+        if node is None:
+            return None
+        root = node
+        while root.op in ("field", "index", "component"):
+            root = root.children[0]
+        if root.op == "uniform":
+            name = self.entry.params[root.index].name
+            self.plain_error(f"parameter '{name}' is a uniform and cannot be assigned", expression)
+            return None
+        if root.op == "buffer" and self.entry.params[root.index].access == "read":
+            name = self.entry.params[root.index].name
+            self.plain_error(f"parameter '{name}' is a ReadBuffer and cannot be written", expression)
+            return None
+        if root.op == "param":
+            self.info.written_params.add(root.index)
+        elif root.op not in ("local", "buffer", "shared"):
+            self.error("this expression cannot be assigned", expression)
+            return None
+        if node.type.kind == "atomic":
+            self.error("an Atomic is written with store()", expression)
+            return None
+        return node
+
+    def assignment(self, expression: AssignExpr) -> GpuNode | None:
+        target = self.storage(expression.target)
+        if expression.op == "=":
+            if target is None:
+                self.expression(expression.value)
+                return None
+            if isinstance(expression.value, BraceInitializer):
+                value = self.braces(expression.value, target.type)
+            else:
+                value = self.value(expression.value)
+                value = None if value is None else self.convert(value, target.type, expression.value)
+            if value is None:
+                return None
+            # op "assign": children are the storage and the value.
+            return GpuNode("assign", target.type, [target, value], line=expression.line)
+        op = GpuAnalyzer.BINARY_OPS.get(expression.op[:-1])
+        value = self.value(expression.value)
+        if target is None or value is None or op is None:
+            return None
+        # A compound assignment computes on the value the storage holds,
+        # read once; a "load" child stands for that value.
+        current = GpuNode("load", target.type, line=expression.line)
+        read = current
+        if target.type.is_storage_only:
+            read = GpuNode("convert", GpuType.FLOAT, [current], line=expression.line)
+        result = self.operate(op, expression.op[:-1], read, value, expression)
+        if result is None:
+            return None
+        result = self.convert(result, target.type, expression) if result.type.is_scalar else result
+        if result is None or result.type != target.type:
+            if result is not None:
+                self.no_operator(expression.op, target.type, value.type, expression)
+            return None
+        # op "compound": children are the storage and the new value, in
+        # which the one "load" node denotes the storage's current value.
+        return GpuNode("compound", target.type, [target, result], line=expression.line)
+
+    def braces(self, initializer: BraceInitializer, target: GpuType) -> GpuNode | None:
+        """op "construct": one child per component, column, field or element, in order."""
+        line = initializer.line
+        if target.is_scalar:
+            if len(initializer.elements) != 1:
+                self.error("a scalar takes one initializer", initializer)
+                return None
+            value = self.value(initializer.elements[0])
+            return None if value is None else self.convert(value, target, initializer)
+        if target.kind == "struct":
+            info = self.analyzer.struct_info(target)
+            slots = [member.type for member in info.fields]
+        elif target.kind == "array":
+            slots = [target.element] * target.length
+        elif target.is_vector:
+            slots = [target.component] * target.rows
+        else:
+            slots = [target.column] * target.columns
+        values: list[GpuNode | None] = [None] * len(slots)
+        position = 0
+        for number, element in enumerate(initializer.elements):
+            designation = initializer.entries[number] if initializer.entries else None
+            if designation is not None and designation.parts:
+                part = designation.parts[0]
+                if len(designation.parts) != 1:
+                    self.error("a GPU initializer designates one field or element at a time", initializer)
+                    return None
+                if isinstance(part, FieldDesignator) and target.kind == "struct":
+                    position = info.field_index(part.field)
+                elif isinstance(part, IndexDesignator) and target.kind == "array":
+                    constant = self.analyzer.constant_integer(part.index)
+                    position = -1 if constant is None else constant
+                else:
+                    position = -1
+            if not 0 <= position < len(slots):
+                self.error("an initializer does not name a field or element of its type", initializer)
+                return None
+            if isinstance(element, BraceInitializer):
+                item = self.braces(element, slots[position])
+            else:
+                item = self.value(element)
+                item = None if item is None else self.convert(item, slots[position], element)
+            if item is None:
+                return None
+            values[position] = item
+            position += 1
+        children = [
+            value if value is not None else self.zero_value(slot, line)
+            for value, slot in zip(values, slots, strict=True)
+        ]
+        return GpuNode("construct", target, children, line=line)
+
+    def zero_value(self, gpu_type: GpuType, line: int) -> GpuNode:
+        """The zero of any GPU value type, as a typed node."""
+        if gpu_type.is_scalar:
+            node = self.zero(GpuType.FLOAT if gpu_type.is_storage_only else gpu_type)
+            node.line = line
+            return node if not gpu_type.is_storage_only else GpuNode("convert", gpu_type, [node], line=line)
+        if gpu_type.is_vector:
+            return GpuNode("splat", gpu_type, [self.zero(gpu_type.component)], line=line)
+        if gpu_type.is_matrix:
+            return GpuNode(
+                "construct",
+                gpu_type,
+                [self.zero_value(gpu_type.column, line) for _ in range(gpu_type.columns)],
+                line=line,
+            )
+        if gpu_type.kind == "array":
+            return GpuNode(
+                "construct",
+                gpu_type,
+                [self.zero_value(gpu_type.element, line) for _ in range(gpu_type.length)],
+                line=line,
+            )
+        members = self.analyzer.struct_info(gpu_type).fields
+        return GpuNode("construct", gpu_type, [self.zero_value(member.type, line) for member in members], line=line)
+
+    # ---- members and indices -------------------------------------------
+
+    def member(self, expression: FieldAccessExpr) -> GpuNode | None:
+        if expression.arrow:
+            self.not_allowed("a pointer", expression)
+            return None
+        if expression.optional:
+            self.not_allowed("a nullable value", expression)
+            return None
+        target = self.expression(expression.obj)
+        if target is None:
+            return None
+        line = expression.line
+        name = expression.field
+        if target.op == "binding":
+            return self.binding_member(target, name, expression)
+        if target.type.is_vector:
+            found = self.catalog.swizzle(target.type, name)
+            if found is None:
+                self.error(f"'{self.catalog.type_name(target.type)}' has no member '{name}'", expression)
+                return None
+            letters, result = found
+            if len(letters) == 1:
+                # op "component": index is the component; storage when the child is.
+                return GpuNode("component", result, [target], index="xyzw".index(letters), line=line)
+            # op "swizzle": text is the letters from xyzw. Never storage.
+            return GpuNode("swizzle", result, [target], text=letters, line=line)
+        if target.type.kind == "struct":
+            info = self.analyzer.struct_info(target.type)
+            position = info.field_index(name)
+            if position < 0:
+                self.error(f"'{info.c_name}' has no member '{name}'", expression)
+                return None
+            # op "field": index is the field; storage when the child is.
+            return GpuNode("field", info.fields[position].type, [target], index=position, line=line)
+        if target.type.kind == "array" and name == "length":
+            return GpuNode("const", GpuType.INT, text=GpuLiterals.integer_text(target.type.length, "i32"), line=line)
+        if target.type.is_void:
+            self.error("this expression has no value", expression)
+        else:
+            self.error(f"'{self.catalog.type_name(target.type)}' has no member '{name}'", expression)
+        return None
+
+    def binding_member(self, target: GpuNode, name: str, expression) -> GpuNode | None:
+        parameter = self.entry.params[target.index]
+        line = expression.line
+        if parameter.role == "context":
+            row = self.catalog.context(parameter.resource)
+            member_type = dict(row.members).get(name)
+            if member_type is None:
+                self.error(f"'{row.name}' has no member '{name}'", expression)
+                return None
+            # op "context": text is the member of the entry's context type.
+            return GpuNode("context", self.catalog.value_type(member_type), text=name, line=line)
+        row = self.catalog.resource(parameter.resource)
+        member_type = dict(row.members).get(name)
+        if member_type is None:
+            self.error(f"'{row.name}' has no member '{name}'", expression)
+            return None
+        if parameter.role == "shared":
+            return GpuNode("const", GpuType.INT, text=GpuLiterals.integer_text(parameter.length, "i32"), line=line)
+        if parameter.kind == "buffer":
+            parameter.length_read = True
+            # op "length": index is the buffer's entry parameter.
+            return GpuNode("length", GpuType.INT, index=target.index, line=line)
+        # op "texture.size": index is the texture's entry parameter; text the member.
+        return GpuNode("texture.size", GpuType.INT, index=target.index, text=name, line=line)
+
+    def index_value(self, expression) -> GpuNode | None:
+        node = self.value(expression)
+        if node is None:
+            return None
+        if node.type not in (GpuType.INT, GpuType.UINT):
+            self.error(f"an index is int or uint, not '{self.catalog.type_name(node.type)}'", expression)
+            return None
+        return node
+
+    def subscript(self, expression: IndexExpr) -> GpuNode | None:
+        target = self.expression(expression.obj)
+        position = self.index_value(expression.index)
+        if target is None or position is None:
+            return None
+        line = expression.line
+        if target.op == "binding":
+            parameter = self.entry.params[target.index]
+            if parameter.role == "shared":
+                constant = self.constant(position)
+                guarded = constant is None or not 0 <= constant < parameter.length
+                # op "shared": index is the entry parameter; the child is the
+                # element index; flag asks for a bounds guard; extra is the length.
+                return GpuNode(
+                    "shared",
+                    parameter.type,
+                    [position],
+                    index=target.index,
+                    flag=guarded,
+                    extra=parameter.length,
+                    line=line,
+                )
+            if parameter.kind != "buffer":
+                self.error(f"'{parameter.resource}' cannot be indexed", expression)
+                return None
+            by_element = position.op == "context" and position.text == "index" and self.entry.context == "ElementIndex"
+            if by_element:
+                parameter.element_indexed_reads += 1
+            else:
+                parameter.other_reads += 1
+                parameter.guarded = True
+            # op "buffer": index is the entry parameter; the child is the
+            # element index; flag asks for a bounds guard.
+            return GpuNode("buffer", parameter.type, [position], index=target.index, flag=not by_element, line=line)
+        if target.type.kind == "array":
+            element, extent = target.type.element, target.type.length
+        elif target.type.is_vector:
+            element, extent = target.type.component, target.type.rows
+        elif target.type.is_matrix:
+            element, extent = target.type.column, target.type.columns
+        else:
+            if target.type.is_void:
+                self.error("this expression has no value", expression)
+            else:
+                self.error(f"'{self.catalog.type_name(target.type)}' cannot be indexed", expression)
+            return None
+        constant = self.constant(position)
+        if constant is not None and not 0 <= constant < extent:
+            self.error(f"index {constant} is outside the {extent} elements of its operand", expression)
+            return None
+        # op "index": children are the aggregate and the index; flag asks
+        # for a bounds guard; extra is the extent. Storage when the first child is.
+        return GpuNode("index", element, [target, position], flag=constant is None, extra=extent, line=line)
+
+    # ---- calls ---------------------------------------------------------
+
+    def arguments(self, call: CallExpr) -> list[GpuNode] | None:
+        if any(call.arg_names):
+            self.error("named arguments are not available in GPU code", call)
+            return None
+        values = [self.value(argument) for argument in call.args]
+        return None if any(value is None for value in values) else values
+
+    def call(self, call: CallExpr) -> GpuNode | None:
+        callee = call.callee
+        if isinstance(callee, FieldAccessExpr):
+            return self.member_call(call, callee)
+        if not isinstance(callee, Identifier):
+            self.not_allowed("an indirect call", call)
+            return None
+        name = callee.name
+        if self.lookup(name) is not None:
+            self.not_allowed("an indirect call", call)
+            return None
+        constructed = self.catalog.value_type(name)
+        if (constructed is not None and not constructed.is_scalar) or name in ("Float16", "BFloat16"):
+            return self.construct(call, constructed)
+        if name in self.analyzer._entry_decls:
+            self.analyzer.error(
+                f"@gpu function '{name}' cannot be called; dispatch it through GPUCommandBatch or draw it through "
+                "GPURenderPass",
+                call,
+            )
+            self.failed = True
+            return None
+        declaration = self.analyzer.index.function_table.get(name)
+        if isinstance(declaration, FunctionDecl) and declaration.body is not None:
+            return self.helper_call(call, name, declaration)
+        arguments = self.arguments(call)
+        if arguments is None:
+            return None
+        if self.catalog.function(name) is not None:
+            return self.builtin_call(call, name, arguments)
+        if declaration is not None:
+            self.plain_error(f"call to '{name}' cannot be compiled for the GPU because it has no body", call)
+            return None
+        self.error(f"'{name}' is not declared", call)
+        return None
+
+    def builtin_call(self, call: CallExpr, name: str, arguments: list[GpuNode]) -> GpuNode | None:
+        match = self.catalog.resolve(name, [argument.type for argument in arguments])
+        if match is None:
+            types = ", ".join(f"'{self.catalog.type_name(argument.type)}'" for argument in arguments)
+            self.error(f"no built-in '{name}' takes ({types})", call)
+            return None
+        row = match.row
+        if row.stage == "compute" and not (self.is_entry and self.entry.stage == "compute"):
+            self.plain_error("workgroupBarrier and SharedMemory are only available in a compute entry", call)
+            return None
+        if row.op == "discard":
+            if self.is_entry and self.entry.stage != "pixel":
+                self.plain_error("discardPixel is only available in a pixel stage", call)
+                return None
+            self.info.uses_discard = True
+            return GpuNode("discard", line=call.line)
+        if row.op == "barrier":
+            return GpuNode("barrier", line=call.line)
+        converted = []
+        for argument, expected in zip(arguments, match.params, strict=True):
+            if argument.type != expected and expected.is_vector and argument.type == expected.component:
+                converted.append(GpuNode("splat", expected, [argument], line=argument.line))
+            else:
+                converted.append(self.convert(argument, expected, call))
+        # A row whose last parameter is a scalar blend factor is formatted
+        # through the all-vector row: the factor is splatted.
+        if match.signature > 0 and match.params and match.params[0].is_vector and match.params[-1] == GpuType.FLOAT:
+            converted[-1] = GpuNode("splat", match.params[0], [converted[-1]], line=call.line)
+        # op "builtin": text is the function's name; children are the arguments.
+        return GpuNode("builtin", match.returns, converted, text=name, line=call.line)
+
+    def helper_call(self, call: CallExpr, key: str, declaration) -> GpuNode | None:
+        arguments = self.arguments(call)
+        name = declaration.name
+        reason = ""
+        if getattr(declaration, "generic_params", None):
+            reason = "it is generic"
+        elif declaration.body is None:
+            reason = "it has no body"
+        else:
+            for typed in (declaration.return_type, *(parameter.type for parameter in declaration.params)):
+                resolved = self.analyzer.resolve_alias(typed)
+                if resolved.base == "void" and not resolved.pointer_depth and typed is declaration.return_type:
+                    continue
+                if self.catalog.resource(resolved.base) is not None or self.catalog.context(resolved.base) is not None:
+                    self.plain_error(f"'{resolved.base}' is only allowed as a parameter of an entry point", call)
+                    return None
+                gpu_type = self.analyzer.value_type(typed)
+                if gpu_type is None or gpu_type.kind in ("array", "atomic"):
+                    if self.analyzer.non_gpu_reason(typed) == "double":
+                        continue
+                    reason = f"its signature uses the non-GPU type '{self.analyzer.type_text(typed)}'"
+                    break
+        if reason:
+            self.plain_error(f"call to '{name}' cannot be compiled for the GPU because {reason}", call)
+            return None
+        helper = self.analyzer.helper(key, declaration, self, call)
+        if helper is None or arguments is None:
+            self.failed = True
+            return None
+        if len(arguments) != len(helper.params):
+            self.error(f"'{name}' expects {len(helper.params)} arguments, got {len(arguments)}", call)
+            return None
+        converted = [
+            self.convert(argument, expected, call)
+            for argument, (_, expected) in zip(arguments, helper.params, strict=True)
+        ]
+        if any(argument is None for argument in converted):
+            return None
+        if key not in self.info.callees:
+            self.info.callees.append(key)
+        if helper.uses_discard:
+            self.info.uses_discard = True
+        # op "call": text is the helper's key; children are the arguments.
+        return GpuNode("call", helper.return_type, converted, text=key, line=call.line)
+
+    def member_call(self, call: CallExpr, callee: FieldAccessExpr) -> GpuNode | None:
+        target = callee.obj
+        if isinstance(target, Identifier) and self.lookup(target.name) is None:
+            owner = self.analyzer.index.class_table.get(target.name)
+            if owner is not None:
+                key = GpuAnalyzer.callable_key(target.name, callee.field)
+                if key in self.analyzer._entry_decls:
+                    self.analyzer.error(
+                        f"@gpu function '{callee.field}' cannot be called; dispatch it through GPUCommandBatch or "
+                        "draw it through GPURenderPass",
+                        call,
+                    )
+                    self.failed = True
+                    return None
+                method = owner.methods.get(callee.field)
+                if method is None or method.access != "class":
+                    self.plain_error(
+                        f"call to '{callee.field}' cannot be compiled for the GPU because it is a method of a class "
+                        "instance",
+                        call,
+                    )
+                    return None
+                return self.helper_call(call, key, method)
+        receiver = self.expression(target)
+        if receiver is None:
+            return None
+        if receiver.op == "binding":
+            return self.resource_call(call, receiver, callee.field)
+        if receiver.type.kind == "atomic":
+            return self.atomic_call(call, receiver, callee.field)
+        self.not_allowed("a method call", call)
+        return None
+
+    def resource_call(self, call: CallExpr, receiver: GpuNode, name: str) -> GpuNode | None:
+        parameter = self.entry.params[receiver.index]
+        row = self.catalog.resource(parameter.resource) if parameter.role == "resource" else None
+        method = None if row is None else next((item for item in row.methods if item.name == name), None)
+        if method is None:
+            self.error(f"'{parameter.resource}' has no method '{name}'", call)
+            return None
+        if method.stages and self.entry.stage not in method.stages:
+            self.plain_error(
+                "'sample' needs screen-space derivatives and is only available in a pixel stage; use 'sampleLevel'",
+                call,
+            )
+            return None
+        if len(call.args) != len(method.params) or any(call.arg_names):
+            self.error(f"'{name}' expects {len(method.params)} arguments, got {len(call.args)}", call)
+            return None
+        texel = GpuType.vector_of(parameter.sample, 4)
+        sampler = receiver.index if parameter.kind == "sampled" else -1
+        values: list[GpuNode] = []
+        for argument, expected_name in zip(call.args, method.params, strict=True):
+            if expected_name == "Sampler":
+                bound = self.expression(argument)
+                is_sampler = (
+                    bound is not None and bound.op == "binding" and self.entry.params[bound.index].kind == "sampler"
+                )
+                if not is_sampler:
+                    self.error(f"'{name}' takes a Sampler parameter of the entry point first", argument)
+                    return None
+                sampler = bound.index
+                continue
+            expected = texel if expected_name == "C" else self.catalog.value_type(expected_name)
+            value = self.value(argument)
+            value = None if value is None else self.convert(value, expected, argument)
+            if value is None:
+                return None
+            values.append(value)
+        returns = texel if method.returns == "C" else self.catalog.value_type(method.returns) or GpuType.VOID
+        if method.returns == "void":
+            returns = GpuType.VOID
+        # op "texture": text is "load", "store", "sample" or "sampleLevel";
+        # index is the texture's entry parameter and extra the entry
+        # parameter that supplies the sampler; children are the arguments.
+        return GpuNode("texture", returns, values, index=receiver.index, text=name, extra=sampler, line=call.line)
+
+    def atomic_call(self, call: CallExpr, receiver: GpuNode, name: str) -> GpuNode | None:
+        if name == "compareExchangeStrong":
+            self.plain_error("'compareExchangeStrong' is not available on a GPU Atomic", call)
+            return None
+        operation = GpuAnalyzer.ATOMIC_METHODS.get(name)
+        expected = 0 if name == "load" else 1
+        if operation is None or len(call.args) != expected:
+            self.error(f"a GPU Atomic has no method '{name}' taking {len(call.args)} arguments", call)
+            return None
+        scalar = GpuType.scalar_of(receiver.type.scalar)
+        children = [receiver]
+        if expected:
+            value = self.value(call.args[0])
+            value = None if value is None else self.convert(value, scalar, call.args[0])
+            if value is None:
+                return None
+            children.append(value)
+        # op "atomic": text is "load", "store" or an update operation; the
+        # children are the atomic storage and, except for a load, the operand.
+        return GpuNode("atomic", GpuType.VOID if name == "store" else scalar, children, text=operation, line=call.line)
+
+    def construct(self, call: CallExpr, target: GpuType | None) -> GpuNode | None:
+        """A constructor of section 2.3."""
+        arguments = self.arguments(call)
+        if arguments is None:
+            return None
+        line = call.line
+        name = call.callee.name
+        if target is None or target.is_scalar:
+            target = self.catalog.value_type(name)
+            if len(arguments) != 1 or not arguments[0].type.is_numeric_scalar:
+                self.constructor_error(name, arguments, call)
+                return None
+            self.use_value(target, call)
+            return self.convert(arguments[0], target, call)
+        self.use_value(target, call)
+        types = [argument.type for argument in arguments]
+        if target.is_vector:
+            component = target.component
+            if len(arguments) == 1 and types[0].is_scalar:
+                return GpuNode("splat", target, [self.convert(arguments[0], component, call)], line=line)
+            if len(arguments) == 1 and types[0].is_vector and types[0].rows == target.rows:
+                if types[0] == target:
+                    return arguments[0]
+                return GpuNode("convert", target, arguments, line=line)
+            if all(item.is_scalar for item in types) and len(arguments) == target.rows:
+                children = [self.convert(argument, component, call) for argument in arguments]
+                if any(child is None for child in children):
+                    return None
+                return GpuNode("construct", target, children, line=line)
+            pieces = [item.rows if item.is_vector else 1 for item in types]
+            concatenation = (
+                len(arguments) > 1
+                and types[0].is_vector
+                and types[0].scalar == target.scalar
+                and sum(pieces) == target.rows
+                and pieces in ([2, 1], [3, 1], [2, 2], [2, 1, 1])
+                and all(item.is_scalar or item.scalar == target.scalar for item in types)
+            )
+            if concatenation:
+                # op "concat": the children are vectors and scalars of the
+                # component type whose components, in order, fill the result.
+                children = [
+                    argument if argument.type.is_vector else self.convert(argument, component, call)
+                    for argument in arguments
+                ]
+                return GpuNode("concat", target, children, line=line)
+            self.constructor_error(name, arguments, call)
+            return None
+        column = target.column
+        if len(arguments) == 1 and types[0].is_numeric_scalar:
+            # op "diagonal": a matrix with the child on its diagonal.
+            return GpuNode("diagonal", target, [self.convert(arguments[0], GpuType.FLOAT, call)], line=line)
+        if len(arguments) == 1 and types[0].is_matrix and types[0].columns > target.columns:
+            # op "resize": the upper-left part of the child matrix.
+            return GpuNode("resize", target, arguments, line=line)
+        if len(arguments) == target.columns and all(item == column for item in types):
+            return GpuNode("construct", target, arguments, line=line)
+        self.constructor_error(name, arguments, call)
+        return None
+
+    def constructor_error(self, name: str, arguments: list[GpuNode], call) -> None:
+        types = ", ".join(f"'{self.catalog.type_name(argument.type)}'" for argument in arguments)
+        self.error(f"no constructor '{name}' takes ({types})", call)

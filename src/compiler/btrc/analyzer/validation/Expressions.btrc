@@ -291,18 +291,6 @@ class ExpressionValidator {
 		TypeValidator.fail(kind + " literal needs the " + collection + " class; add 'import Library.Core.Collections." + collection + ";'", expression);
 	}
 
-	public bool gpuArrayResultCall(Node? expression, Map<string, Node> vars) {
-		if (expression == null || expression.kind != NK_CALL_EXPR || expression.callee == null || expression.callee.kind != NK_IDENTIFIER) {
-			return false;
-		}
-		string name = expression.callee.name;
-		if (vars.has(name) || !self.state.analyzed.funcTable.has(name)) {
-			return false;
-		}
-		Node declaration = self.state.analyzed.funcTable.get(name);
-		return declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null && declaration.returnType != null && declaration.returnType.isArray;
-	}
-
 	public void validateInitializerElements(Node expected, Vector<Node> elements, string subject, Map<string, Node> vars) {
 		int index = 0;
 		while (index < elements.length) {
@@ -401,10 +389,7 @@ class ExpressionValidator {
 		if (canonical.isArray) {
 			self.markContextualLiteral(value);
 			if (value.kind != NK_BRACE_INITIALIZER && value.kind != NK_LIST_LITERAL) {
-				/* Array-valued GPU dispatch is the sole expression form that
-                 * materializes array storage. Ordinary C arrays remain
-                 * non-copyable and must still use a contextual initializer. */
-				if (self.gpuArrayResultCall(value, vars)) { return; }
+				/* C arrays are non-copyable and must use a contextual initializer. */
 				if (self.storage.charArrayStringInitializer(canonical, value, vars)) {
 					self.storage.validateCharArrayInitializer(canonical, value, vars);
 					return;
@@ -491,37 +476,6 @@ class ExpressionValidator {
 			return;
 		}
 		self.validateInitializerValue(representedExpected, initializer, subject, vars);
-	}
-
-	public void validateGpuArrayResultContext(Node expression, Map<string, Node> vars) {
-		if (self.gpuArrayResultCall(expression, vars) && self.state.gpuArrayResultBoundary != expression) {
-			TypeValidator.fail("Array-returning @gpu call is only valid as an array declaration " + "initializer or direct array assignment statement", expression);
-		}
-	}
-
-	public void validateGpuResultBoundary(Node? expression, Node? boundary, Map<string, Node> vars) {
-		Node? previous = self.state.gpuArrayResultBoundary;
-		self.state.gpuArrayResultBoundary = boundary;
-		self.validateExpr(expression,  vars);
-		self.state.gpuArrayResultBoundary = previous;
-	}
-
-	public void validateGpuArrayInitializer(Node? expression, Node? declaredType, Map<string, Node> vars) {
-		Node? boundary = null;
-		Node? canonical = self.types.resolveAliases(declaredType);
-		bool arrayStorage = declaredType == null || (canonical != null && canonical.isArray);
-		if (arrayStorage && self.gpuArrayResultCall(expression, vars)) {
-			boundary = expression;
-		}
-		self.validateGpuResultBoundary(expression, boundary, vars);
-	}
-
-	public void validateGpuResultStatement(Node expression, Map<string, Node> vars) {
-		Node? boundary = null;
-		if (expression.kind == NK_ASSIGN_EXPR && expression.op == "=" && self.gpuArrayResultCall(expression.valueNode, vars)) {
-			boundary = expression.valueNode;
-		}
-		self.validateGpuResultBoundary(expression, boundary, vars);
 	}
 
 	public void validateClassProjection(Node expression, string className) {
@@ -809,7 +763,6 @@ class ExpressionValidator {
 			Node expression = expressions.pop();
 			int stage = stages.pop();
 			if (stage == 0) {
-				self.validateGpuArrayResultContext(expression, vars);
 				expressions.push(expression);
 				stages.push(1);
 				if (expression.left != null && expression.left.kind == NK_BINARY_EXPR) {
@@ -842,7 +795,6 @@ class ExpressionValidator {
 			self.validateBinaryTree(expression, vars);
 			return;
 		}
-		self.validateGpuArrayResultContext(expression,  vars);
 		if (expression.kind == NK_UNARY_EXPR) {
 			self.validateExpr(expression.operand,  vars);
 			self.validateUnary(expression,  vars);
@@ -1291,7 +1243,7 @@ class ExpressionValidator {
 			return;
 		}
 		self.calls.validateConstructorAccess(className, constructor, expression);
-		self.calls.validateSignature(className, constructor.params(), expression, substitutions, false, vars);
+		self.calls.validateSignature(className, constructor.params(), expression, substitutions, vars);
 		self.validateInitializerArguments(vars);
 		if (className == "CallbackRegistration") {
 			self.calls.validateDirectRealtimeCallback(className, constructor, expression, vars, "invoke");

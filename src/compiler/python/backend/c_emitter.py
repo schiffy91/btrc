@@ -38,7 +38,6 @@ from ..ir.nodes import (
     IRFunctionRef,
     IRGlobalDecl,
     IRGoto,
-    IRGpuKernel,
     IRIf,
     IRInclude,
     IRIndex,
@@ -74,7 +73,6 @@ from ..ir.nodes import (
 )
 from ..ir.verifier import IRVerifier
 from .runtime_state import RuntimeUnitState
-from .wgsl_emitter import WgslEmitter
 
 _INLINE_EXPRESSION_LIMIT = 1000
 
@@ -277,10 +275,6 @@ class CEmitter:
         for declaration in module.objective_c_classes:
             self._emit_objective_c_implementation(declaration)
 
-        # GPU kernel WGSL string constants
-        for kernel in module.gpu_kernels:
-            self._emit_gpu_kernel(kernel)
-
         # Function definitions
         for func in module.function_defs[first:end]:
             self._emit_function(func)
@@ -396,10 +390,6 @@ class CEmitter:
                 elif export_all_globals and not declaration.is_static:
                     self._declarations_only = True
                     self._emit_global_decl(declaration)
-            if export_all_globals and module.gpu_kernels:
-                self._declarations_only = True
-                for kernel in module.gpu_kernels:
-                    self._emit_gpu_kernel(kernel)
         finally:
             self._declarations_only = prev_decls_only
 
@@ -441,15 +431,6 @@ class CEmitter:
             self._emit_global_decl(declaration)
         if module.global_decls:
             self._line("")
-
-        prev_shared = self._shared_linkage
-        if export_kernels:
-            self._shared_linkage = True
-        try:
-            for kernel in module.gpu_kernels:
-                self._emit_gpu_kernel(kernel)
-        finally:
-            self._shared_linkage = prev_shared
 
         for function in module.function_defs:
             self._emit_function(function)
@@ -1003,8 +984,6 @@ class CEmitter:
             self._line("break;")
         elif isinstance(statement, IRContinue):
             self._line("continue;")
-        elif isinstance(statement, IRGpuKernel):
-            self._emit_gpu_kernel(statement)
         else:
             raise TypeError(f"unsupported IR statement: {type(statement).__name__}")
 
@@ -1214,14 +1193,3 @@ class CEmitter:
             self._line(self._preprocessor_text(declaration))
         if module.preprocessor_decls:
             self._line("")
-
-    def _emit_gpu_kernel(self, kernel: IRGpuKernel):
-        if self._declarations_only:
-            self._line(f"extern const char* {kernel.name}_wgsl;")
-            self._line("")
-            return
-        source = WgslEmitter.emit_ir_kernel(kernel)
-        escaped = source.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
-        storage = "" if self._shared_linkage else "static "
-        self._line(f'{storage}const char* {kernel.name}_wgsl = "{escaped}";')
-        self._line("")

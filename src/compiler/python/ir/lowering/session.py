@@ -112,7 +112,6 @@ class LoweringSession:
     enum_lowering_members: frozenset[str] = field(default_factory=frozenset)
     current_property_backing: str | None = None
     current_class: object | None = None
-    gpu_cpu_index: str | None = None
     current_class_name: str = ""
     current_return_c_type: str = "int"
     current_return_type: TypeExpr | None = field(default_factory=lambda: TypeExpr(base="int"))

@@ -1,1485 +1,1303 @@
+/* Stage 4 GPU lowering: typed GPU trees to IRGpuModule (mirrors
+ * src/compiler/python/ir/lowering/gpu.py).
+ *
+ * GpuModuleBuilder turns the GpuProgram Stage 3 typed into one IRGpuModule:
+ * flat instruction lists with structured regions, explicit local slots, and
+ * every guard, lazy operator and context member already lowered
+ * (docs/design/gpu-native.md, sections 2.9 and 3). GpuLowerer attaches that
+ * module to the C translation unit. */
+
 import Library.Core.Text.Strings;
 
-import ../../analyzer/Declarations.btrc;
 import ../../analyzer/GPU.btrc;
-import ../../analyzer/HostedAbi.btrc;
-import ../../analyzer/Models.btrc;
-import ../../analyzer/ownership/Values.btrc;
-import ../../analyzer/Types.btrc;
-import ../../generated/ast/Node.btrc;
-import ../lowering/Calls.btrc;
-import ../lowering/ownership/Operands.btrc;
-import ../lowering/ownership/Lifetime.btrc;
-import ../lowering/Types.btrc;
+import ../lowering/Context.btrc;
 import ../Model.btrc;
-import ./Wgsl.btrc;
+import ./Catalog.btrc;
 
-class GpuPreparedCall {
-	public Vector<IRNode> declarations;
-	public Vector<IRNode> sequence;
-	public Vector<IRNode> cleanup;
-	public Vector<IRNode> helperArgs;
-	public IRNode dispatchLength;
+/* One step of an access path: the reference opcode, the field or component
+ * number, the index value of a `ref.index`, and the type of the storage the
+ * step denotes. */
+class GpuPlaceStep {
+	public int op;
+	public int number;
+	public int position;
+	public GpuType type;
 
-	public GpuPreparedCall() {
-		self.declarations = [];
-		self.sequence = [];
-		self.cleanup = [];
-		self.helperArgs = [];
-		self.dispatchLength = IRNode.literal("1");
-	}
-}
-
-class GpuHostSnapshot {
-	public Map<string, IRNode> known;
-	public Map<string, bool> unknown;
-
-	public GpuHostSnapshot() {
-		self.known = {};
-		self.unknown = {};
-	}
-}
-
-class GpuCpuLoweringPlan {
-	public Node declaration;
-	public IRFunction worker;
-	public Map<string, Node> variableTypes;
-	public bool returnsArray;
-
-	public GpuCpuLoweringPlan(Node declaration) {
-		self.declaration = declaration;
-		self.worker = IRFunction();
-		self.variableTypes = {};
-		self.returnsArray = false;
-	}
-}
-
-class GpuCallInputs {
-	public Vector<IRNode> declarations;
-	public Vector<IRNode> sequence;
-	public Vector<IRNode> cleanup;
-	public Map<string, IRNode> values;
-	public Map<string, IRNode> lengths;
-
-	public GpuCallInputs() {
-		self.declarations = [];
-		self.sequence = [];
-		self.cleanup = [];
-		self.values = {};
-		self.lengths = {};
-	}
-}
-
-class GpuArgumentProjectionRoot {
-	public RawProjectionStorageRoot storage;
-	public Node type;
-	public bool owned;
-	public Vector<IRNode> declarations;
-	public Vector<IRNode> prefix;
-	public Vector<IRNode> cleanup;
-
-	public GpuArgumentProjectionRoot(RawProjectionStorageRoot storage, Node type, bool owned) {
-		self.storage = storage;
+	public GpuPlaceStep(int op, int number, int position, GpuType type) {
+		self.op = op;
+		self.number = number;
+		self.position = position;
 		self.type = type;
-		self.owned = owned;
-		self.declarations = [];
-		self.prefix = [];
-		self.cleanup = [];
 	}
 }
 
-class GpuArgumentLedger {
-	public CallArgumentPlan binding;
-	public Vector<IRNode> explicitValues;
-	public Map<string, Node> sourceTypes;
-	public Map<string, bool> sourceOwned;
-	public Map<string, GpuArgumentProjectionRoot> sourceProjectionRoots;
+/* Storage an access path denotes, before its reference is emitted. Index
+ * operands are already evaluated; the reference instructions are emitted
+ * where the storage is read or written, inside the guard's region when
+ * `condition` names one (a bool value that is true when every guarded index
+ * is in range; 0 when unguarded). */
+class GpuPlace {
+	public int root;
+	public int rootIndex;
+	public GpuType rootType;
+	public int rootOperand;
+	public Vector<GpuPlaceStep> steps;
+	public GpuType type;
+	public int condition;
 
-	public GpuArgumentLedger(CallArgumentPlan binding) {
-		self.binding = binding;
-		self.explicitValues = [];
-		self.sourceTypes = {};
-		self.sourceOwned = {};
-		self.sourceProjectionRoots = {};
-	}
-}
-
-class GpuProjectionReceiver {
-	public IRNode value;
-	public Node type;
-	public bool owned;
-
-	public GpuProjectionReceiver(IRNode value, Node type, bool owned) {
-		self.value = value;
+	public GpuPlace(int root, int rootIndex, GpuType rootType, int rootOperand, GpuType type) {
+		self.root = root;
+		self.rootIndex = rootIndex;
+		self.rootType = rootType;
+		self.rootOperand = rootOperand;
+		self.steps = [];
 		self.type = type;
-		self.owned = owned;
+		self.condition = 0;
 	}
 }
 
-class GpuCollectionOutputTarget {
-	public IRNode value;
-	public Node type;
-	public bool owned;
+/* An open loop or switch that a `break` or `continue` targets. `step` is a
+ * "for" loop's update block or a "dowhile" loop's condition, lowered again
+ * before every `continue`. */
+class GpuControl {
+	public string kind;
+	public IRGpuInstruction instruction;
+	public GpuNode? step;
+	public bool left;
 
-	public GpuCollectionOutputTarget(IRNode value, Node type, bool owned) {
-		self.value = value;
-		self.type = type;
-		self.owned = owned;
+	public GpuControl(string kind, IRGpuInstruction instruction, GpuNode? step) {
+		self.kind = kind;
+		self.instruction = instruction;
+		self.step = step;
+		self.left = false;
 	}
 }
 
+/* Lower one typed function to an IRGpuFunction. */
+class GpuFunctionBuilder {
+	private GpuModuleBuilder module;
+	private GpuFunctionInfo info;
+	private GpuEntryInfo? entry;
+	private bool unchecked;
+	private IRGpuFunction built;
+	private Map<string, bool> taken;
+	private Map<int, GpuType> valueTypes = {};
+	private Vector<GpuType> localTypes = [];
+	private Map<int, int> locals = {};
+	private Map<int, int> paramLocals = {};
+	private Vector<GpuControl> control = [];
+	private Vector<int> current = [];
+	private int temporaries = 0;
 
-class GpuStatementPlan {
-	public bool handled;
-	public bool cpuReturn;
-	public bool outputDeclaration;
-	public bool outputAssignment;
-	public bool outputProjection;
-	public bool outputManagedProjection;
-	public bool outputCollection;
-	public bool outputProperty;
-	public bool outputPhysicalCollection;
-	public bool outputTranslationUnit;
-	public Node statement;
-	public Node? call;
-	public Node? value;
-	public Node? outputTarget;
-	public Node? outputReceiver;
-	public Node? outputReceiverType;
-	public Node? outputType;
-	public Node? outputSize;
-	public string outputName;
-	public string outputField;
-	public string kernelName;
-
-	public GpuStatementPlan(Node statement) {
-		self.handled = false;
-		self.cpuReturn = false;
-		self.outputDeclaration = false;
-		self.outputAssignment = false;
-		self.outputProjection = false;
-		self.outputManagedProjection = false;
-		self.outputCollection = false;
-		self.outputProperty = false;
-		self.outputPhysicalCollection = false;
-		self.outputTranslationUnit = false;
-		self.statement = statement;
-		self.call = null;
-		self.value = null;
-		self.outputTarget = null;
-		self.outputReceiver = null;
-		self.outputReceiverType = null;
-		self.outputType = null;
-		self.outputSize = null;
-		self.outputName = "";
-		self.outputField = "";
-		self.kernelName = "";
-	}
-}
-
-class GpuStatementOperands {
-	public GpuCallInputs callInputs;
-	public IRNode? cpuReturnValue;
-	public IRNode? outputTarget;
-	public IRNode? outputSize;
-	public GpuProjectionReceiver? outputReceiver;
-	public GpuCollectionOutputTarget? collectionOutput;
-
-	public GpuStatementOperands() {
-		self.callInputs = GpuCallInputs();
-		self.cpuReturnValue = null;
-		self.outputTarget = null;
-		self.outputSize = null;
-		self.outputReceiver = null;
-		self.collectionOutput = null;
-	}
-}
-
-class GpuStatementResult {
-	public bool handled;
-	public Vector<IRNode> statements;
-
-	public GpuStatementResult() {
-		self.handled = false;
-		self.statements = [];
-	}
-}
-
-
-
-/* Per-module GPU lowering and host-dispatch owner.  Recursive AST lowering is
- * supplied through typed plans; the pipeline has no general lowering dependency. */
-
-class GpuPipeline {
-	private Analyzed analyzed;
-	private HostedAbiRepository hostedAbi;
-	private GpuSemantics semantics;
-	private ManagedValueSemantics managedValues;
-	private OwnershipOperandPlanner operandPlanner;
-	private ManagedLifetimeLowerer managedLifetime;
-	private CallLowerer calls;
-	private CTypeLowerer cTypes;
-	private Map<string, IRGpuKernel> kernels;
-	private bool cpuActiveState;
-	private bool cpuReturnsArrayState;
-	private string cpuIndex;
-	private Map<string, string> cpuArrayLengths;
-	private Map<string, IRNode> hostArrayLengths;
-	private Map<string, bool> unknownHostArrayLengths;
-	private Map<string, Node> translationUnitOutputTypes;
-	private int helperCounter;
-	private int outputCounter;
-	private int inputCounter;
-
-	public GpuPipeline(Analyzed analyzed, HostedAbiRepository hostedAbi, GpuSemantics semantics, ManagedValueSemantics managedValues, OwnershipOperandPlanner operandPlanner, ManagedLifetimeLowerer managedLifetime, CallLowerer calls, CTypeLowerer cTypes) {
-		self.analyzed = analyzed;
-		self.hostedAbi = hostedAbi;
-		self.semantics = semantics;
-		self.managedValues = managedValues;
-		self.operandPlanner = operandPlanner;
-		self.managedLifetime = managedLifetime;
-		self.calls = calls;
-		self.cTypes = cTypes;
-		self.kernels = {};
-		self.cpuActiveState = false;
-		self.cpuReturnsArrayState = false;
-		self.cpuIndex = "";
-		self.cpuArrayLengths = {};
-		self.hostArrayLengths = {};
-		self.unknownHostArrayLengths = {};
-		self.translationUnitOutputTypes = {};
-		self.helperCounter = 0;
-		self.outputCounter = 0;
-		self.inputCounter = 0;
+	public GpuFunctionBuilder(GpuModuleBuilder module, GpuFunctionInfo info, GpuEntryInfo? entry, Map<string, bool> taken) {
+		self.module = module;
+		self.info = info;
+		self.entry = entry;
+		self.unchecked = module.unchecked;
+		self.built = IRGpuFunction(info.name, module.irType(info.returnType));
+		self.taken = {};
+		for name in taken.keys() { self.taken.put(name, true); }
 	}
 
-	private string lexicalBindingCName(string name) { return self.hostedAbi.lexicalBindingCName(name, self.hostedAbi.typedefName(name) || self.analyzed.lexicalBindingConflictsType(name)); }
-
-	public void reject(Node? at, string message) {
-		int line = 0;
-		int col = 0;
-		if (at != null) { line = at.line; col = at.col; }
-		fprintf(stderr, "error: @gpu lowering at %d:%d: %s\n", line, col, message);
-		exit(1);
-	}
-
-	public string arrayLengthParameter(string parameter) { return "__gpu_len_" + parameter; }
-
-	public string outputElementCType(IRGpuKernel kernel) {
-		if (kernel.outputBuffer != null && kernel.outputBuffer.elemType == "f32") {
-			return "float";
+	private GpuEntryInfo entryInfo() {
+		GpuEntryInfo? entry = self.entry;
+		if (entry == null) {
+			fprintf(stderr, "internal compiler error: GPU helper '%s' reads an entry parameter\n", self.info.name);
+			exit(1);
 		}
-		return "int";
+		return entry;
 	}
 
-	public IRNode bareArrayCapacity(IRNode target) { return IRNode.binary(IRNode.sizeofExpression(target), "/", IRNode.sizeofExpression(IRNode.indexAccess(target, IRNode.literal("0")))); }
+	private GpuParameter parameter(int index) { return self.entryInfo().params.get(index); }
 
-	public bool hasKernel(string name) { return self.kernels.has(name); }
+	/* ---- emission ---- */
 
-	public IRGpuKernel kernel(string name) { return self.kernels.get(name); }
+	/* Append one instruction that defines a value and return the value. */
+	private int emit(int op, GpuType gpuType, Vector<int> operands, int index, string text, int line) {
+		IRGpuInstruction instruction = IRGpuInstruction(op);
+		instruction.type = self.module.irType(gpuType);
+		instruction.operands = operands;
+		instruction.index = index;
+		instruction.text = text;
+		instruction.line = self.module.sourceLine(line);
+		self.built.valueCount = self.built.valueCount + 1;
+		instruction.result = self.built.valueCount;
+		self.valueTypes.put(instruction.result, gpuType);
+		self.built.instructions.push(instruction);
+		return instruction.result;
+	}
 
-	public GpuStatementPlan planStatement(Node statement, Map<string, Node> variableTypes) {
-		GpuStatementPlan plan = GpuStatementPlan(statement);
-		if (self.cpuActiveState && self.cpuReturnsArrayState && statement.kind == NK_RETURN_STMT) {
-			plan.handled = true;
-			plan.cpuReturn = true;
-			plan.value = statement.valueNode;
-			return plan;
-		}
-		Node? expression = null;
-		Node? assignmentTarget = null;
-		if (statement.kind == NK_EXPR_STMT) {
-			expression = statement.expr;
-		} else if (statement.kind == NK_VAR_DECL_STMT) {
-			expression = statement.initializer;
-		}
-		if (expression != null && expression.kind == NK_ASSIGN_EXPR && expression.op == "=") {
-			assignmentTarget = expression.target;
-			expression = expression.valueNode;
-		}
-		if (expression == null || expression.kind != NK_CALL_EXPR || expression.callee == null || expression.callee.kind != NK_IDENTIFIER || variableTypes.has(expression.callee.name) || !self.hasKernel(expression.callee.name)) {
-			return plan;
-		}
-		plan.handled = true;
-		plan.call = expression;
-		plan.kernelName = expression.callee.name;
-		IRGpuKernel target = self.kernel(plan.kernelName);
-		if (target.outputBuffer != null && statement.kind == NK_VAR_DECL_STMT) {
-			Node? outputType = statement.type;
-			if (outputType == null) {
-				outputType = target.declaration.returnType;
+	private int emitOp(int op, GpuType gpuType, Vector<int> operands) { return self.emit(op, gpuType, operands, -1, "", 0); }
+
+	private int emitLine(int op, GpuType gpuType, Vector<int> operands, int line) { return self.emit(op, gpuType, operands, -1, "", line); }
+
+	/* Append an instruction that defines no value and return it. */
+	private IRGpuInstruction mark(int op, Vector<int> operands, int index, string text, Vector<int> labels, int line) {
+		IRGpuInstruction instruction = IRGpuInstruction(op);
+		instruction.operands = operands;
+		instruction.index = index;
+		instruction.text = text;
+		instruction.labels = labels;
+		instruction.line = self.module.sourceLine(line);
+		self.built.instructions.push(instruction);
+		return instruction;
+	}
+
+	private IRGpuInstruction markOp(int op) { return self.mark(op, [], -1, "", [], 0); }
+
+	private IRGpuInstruction markLine(int op, int line) { return self.mark(op, [], -1, "", [], line); }
+
+	private int label() {
+		self.built.labelCount = self.built.labelCount + 1;
+		return self.built.labelCount;
+	}
+
+	private string unique(string name) {
+		string chosen = name;
+		while (self.taken.has(chosen)) { chosen = chosen + "_"; }
+		self.taken.put(chosen, true);
+		return chosen;
+	}
+
+	private int addLocal(string name, GpuType gpuType) {
+		self.built.locals.push(IRGpuSlot(self.unique(name), self.module.irType(gpuType)));
+		self.localTypes.push(gpuType);
+		return self.built.locals.length - 1;
+	}
+
+	/* A compiler-made local; `btrc_` names are closed to source code. */
+	private int temporary(GpuType gpuType) {
+		self.temporaries = self.temporaries + 1;
+		return self.addLocal(f"btrc_t{self.temporaries}", gpuType);
+	}
+
+	private int constant(GpuType gpuType, string text) { return self.emit(IRGPU_OP_CONST, gpuType, [], -1, text, 0); }
+
+	/* An integer constant of a scalar type, splatted for a vector type. */
+	private int integer(GpuType gpuType, long long value) {
+		GpuType scalar = gpuType.isVector() ? gpuType.component() : gpuType;
+		int constant = self.constant(scalar, GpuLiterals.integerText(value, scalar.scalar));
+		if (!gpuType.isVector()) { return constant; }
+		return self.emitOp(IRGPU_OP_SPLAT, gpuType, [constant]);
+	}
+
+	private int localReference(int local) { return self.emit(IRGPU_OP_REF_LOCAL, self.localTypes.get(local), [], local, "", 0); }
+
+	private void storeLocal(int local, int value) {
+		int reference = self.localReference(local);
+		self.mark(IRGPU_OP_STORE, [reference, value], -1, "", [], 0);
+	}
+
+	private int loadLocal(int local) {
+		int reference = self.localReference(local);
+		return self.emitOp(IRGPU_OP_LOAD, self.localTypes.get(local), [reference]);
+	}
+
+	/* Open an `if` region; its `index` is set when it closes. */
+	private IRGpuInstruction openIf(int condition, bool withElse, int line) {
+		int thenLabel = self.label();
+		int elseLabel = withElse ? self.label() : 0;
+		int merge = self.label();
+		return self.mark(IRGPU_OP_IF, [condition], 1, "", [thenLabel, withElse ? elseLabel : merge, merge], line);
+	}
+
+	/* The zero of a type: what a guarded read yields outside its extent. */
+	private int zero(GpuType gpuType) {
+		if (gpuType.kind == "scalar" || gpuType.kind == "atomic") {
+			GpuType scalar = GpuType.scalarOf(gpuType.scalar);
+			if (scalar.equals(GpuType.boolType())) { return self.constant(scalar, "false"); }
+			if (scalar.scalar == "f32" || scalar.scalar == "f16" || scalar.scalar == "bf16") {
+				int zero = self.constant(GpuType.floatType(), GpuLiterals.floatText(0.0));
+				if (scalar.equals(GpuType.floatType())) { return zero; }
+				return self.emitOp(IRGPU_OP_CONVERT, scalar, [zero]);
 			}
-			if (outputType == null || !outputType.isArray) {
-				self.reject(statement, "array-returning GPU declaration requires an array type");
-			}
-			Node concreteOutputType = outputType;
-			plan.outputDeclaration = true;
-			plan.outputType = concreteOutputType;
-			plan.outputSize = concreteOutputType.arraySize;
-			plan.outputName = statement.name;
-		} else if (target.outputBuffer != null && assignmentTarget != null && assignmentTarget.kind == NK_IDENTIFIER && variableTypes.has(assignmentTarget.name)) {
-			Node assignmentType = variableTypes.get(assignmentTarget.name);
-			if (assignmentType.isArray && self.hasHostCapacity(assignmentTarget.name)) {
-				plan.outputAssignment = true;
-				plan.outputTarget = assignmentTarget;
-				plan.outputName = assignmentTarget.name;
-			} else if (self.semantics.outputCollectionType(assignmentType)) {
-				plan.outputAssignment = true;
-				plan.outputCollection = true;
-				plan.outputTarget = assignmentTarget;
-				plan.outputType = assignmentType;
-			} else if (assignmentType.isArray && !self.unknownHostArrayLengths.has(assignmentTarget.name) && self.translationUnitOutputTypes.has(assignmentTarget.name)) {
-				plan.outputAssignment = true;
-				plan.outputTranslationUnit = true;
-				plan.outputTarget = assignmentTarget;
-				plan.outputType = self.translationUnitOutputTypes.get(assignmentTarget.name);
-			}
-		} else if (target.outputBuffer != null && assignmentTarget != null && assignmentTarget.kind == NK_FIELD_ACCESS_EXPR && assignmentTarget.obj != null) {
-			Node projectionObject = assignmentTarget.obj;
-			string translationUnitKey = "";
-			if (projectionObject.kind == NK_IDENTIFIER && !variableTypes.has(projectionObject.name)) {
-				translationUnitKey = projectionObject.name + "." + assignmentTarget.field;
-			}
-			if (translationUnitKey != "" && self.translationUnitOutputTypes.has(translationUnitKey)) {
-				plan.outputAssignment = true;
-				plan.outputTranslationUnit = true;
-				plan.outputTarget = assignmentTarget;
-				plan.outputType = self.translationUnitOutputTypes.get(translationUnitKey);
-			} else {
-				Node? receiverType = self.semantics.contextualExprType(projectionObject, variableTypes);
-				Node? projectionType = self.semantics.contextualExprType(assignmentTarget, variableTypes);
-				bool structProjection = SemanticTypeSystem.resolvedStructName(receiverType, self.analyzed) != "";
-				Node? receiverMember = DeclarationRegistry.instanceMemberForType(self.analyzed, receiverType, assignmentTarget.field);
-				bool propertyCollection = receiverMember != null && receiverMember.kind == NK_PROPERTY_DECL && receiverMember.access != "class" && receiverMember.hasGetter && projectionType != null && self.semantics.outputCollectionType(projectionType);
-				bool managedProjection = receiverType != null && self.managedValues.isManaged(receiverType) && receiverMember != null && receiverMember.kind == NK_FIELD_DECL && receiverMember.access != "class";
-				bool physicalCollection = managedProjection && projectionType != null && self.semantics.outputCollectionType(projectionType);
-				if ((propertyCollection || physicalCollection) && projectionType != null) {
-					Node concreteProjectionType = projectionType;
-					plan.outputAssignment = true;
-					plan.outputCollection = true;
-					plan.outputProperty = propertyCollection;
-					plan.outputPhysicalCollection = physicalCollection;
-					plan.outputTarget = assignmentTarget;
-					plan.outputType = concreteProjectionType;
-				} else if ((structProjection || managedProjection) && projectionType != null && projectionType.isArray && projectionType.arraySize != null) {
-					Node concreteProjectionType = projectionType;
-					plan.outputAssignment = true;
-					plan.outputProjection = true;
-					plan.outputTarget = assignmentTarget;
-					plan.outputType = concreteProjectionType;
-					plan.outputSize = concreteProjectionType.arraySize;
-					if (managedProjection && receiverType != null) {
-						Node concreteReceiverType = receiverType;
-						plan.outputManagedProjection = true;
-						plan.outputReceiver = projectionObject;
-						plan.outputReceiverType = concreteReceiverType;
-						plan.outputField = assignmentTarget.field;
-					}
-				}
-			}
+			return self.constant(scalar, GpuLiterals.integerText(0LL, scalar.scalar));
 		}
-		return plan;
+		if (gpuType.isVector()) {
+			int component = self.zero(gpuType.component());
+			return self.emitOp(IRGPU_OP_SPLAT, gpuType, [component]);
+		}
+		Vector<int> parts = [];
+		if (gpuType.isMatrix()) {
+			for (int index = 0; index < gpuType.columns; index++) { parts.push(self.zero(gpuType.column())); }
+		} else if (gpuType.kind == "array") {
+			for (int index = 0; index < gpuType.length; index++) { parts.push(self.zero(gpuType.elementType())); }
+		} else {
+			for member in self.module.structInfo(gpuType.structName).fields { parts.push(self.zero(member.type)); }
+		}
+		return self.emitOp(IRGPU_OP_CONSTRUCT, gpuType, parts);
 	}
 
-	private int inheritedDefaultArrayParameter(CallArgumentPlan binding, CallArgumentSlot slot) {
-		if (!slot.usesDefault || slot.expression.kind != NK_IDENTIFIER) {
+	/* Guarded work runs only where `condition` holds; a guarded read yields
+	 * zero elsewhere. beginGuard opens the region and returns the result
+	 * local (or -1); the caller emits the guarded instructions, then
+	 * endGuard closes the region with their value. A guard without a value
+	 * (a write) passes a null type. */
+	private int beginGuard(int condition, GpuType? gpuType) {
+		if (condition == 0) { return -1; }
+		if (gpuType == null) {
+			self.openIf(condition, false, 0);
 			return -1;
 		}
-		int index = 0;
-		while (index < slot.parameterIndex) {
-			Node parameter = binding.target.signature.parameters.get(index);
-			if (parameter.name == slot.expression.name && parameter.type != null && parameter.type.isArray) {
-				return index;
-			}
-			index = index + 1;
-		}
-		return -1;
-	}
-
-	private IRNode inputArrayCapacity(GpuArgumentLedger ledger, CallArgumentSlot slot, IRNode loweredValue, GpuCallInputs inputs) {
-		int inherited = self.inheritedDefaultArrayParameter(ledger.binding, slot);
-		if (inherited >= 0) {
-			string inheritedKey = Strings.fromInt(inherited);
-			if (!inputs.lengths.has(inheritedKey)) {
-				self.reject(slot.expression, "default GPU array dependency has no stable capacity");
-			}
-			return inputs.lengths.get(inheritedKey);
-		}
-		if (slot.expression.kind == NK_IDENTIFIER) {
-			string name = slot.expression.name;
-			if (self.hasHostCapacity(name)) {
-				return self.hostCapacity(name);
-			}
-			if (self.translationUnitOutputTypes.has(name)) {
-				return self.bareArrayCapacity(IRNode.variable(self.lexicalBindingCName(name)));
-			}
-		}
-		return self.bareArrayCapacity(loweredValue);
-	}
-
-	public GpuCallInputs loweredCallInputs(GpuStatementPlan plan, GpuArgumentLedger ledger) {
-		GpuCallInputs inputs = GpuCallInputs();
-		if (plan.call == null || plan.kernelName == "") {
-			return inputs;
-		}
-		Node call = plan.call;
-		IRGpuKernel target = self.kernel(plan.kernelName);
-		if (ledger.explicitValues.length != call.args().length) {
-			self.reject(call, "GPU explicit arguments were not evaluated exactly once");
-		}
-		int evaluationIndex = 0;
-		while (evaluationIndex < ledger.binding.evaluations.length) {
-			CallArgumentSlot slot = ledger.binding.evaluations.get(evaluationIndex);
-			if (slot.parameterIndex < 0 || slot.parameterIndex >= target.declaration.params().length) {
-				self.reject(slot.expression, "GPU argument binding has no declaration parameter");
-			}
-			string key = Strings.fromInt(slot.parameterIndex);
-			IRNode value = IRNode.literal("0");
-			Node? argumentType = slot.parameter.type;
-			bool argumentOwned = false;
-			if (slot.usesDefault) {
-				value = self.calls.materializeDefaultArgument(ledger.binding, slot, null, inputs.values);
-				argumentOwned = argumentType != null && self.managedValues.isManaged(argumentType);
-			} else {
-				string sourceKey = Strings.fromInt(slot.sourceIndex);
-				if (slot.sourceIndex < 0 || slot.sourceIndex >= ledger.explicitValues.length) {
-					self.reject(slot.expression, "GPU explicit argument binding is out of range");
-				}
-				value = ledger.explicitValues.get(slot.sourceIndex);
-				if (ledger.sourceTypes.has(sourceKey)) {
-					argumentType = ledger.sourceTypes.get(sourceKey);
-				}
-				argumentOwned = ledger.sourceOwned.has(sourceKey) && ledger.sourceOwned.get(sourceKey);
-				if (ledger.sourceProjectionRoots.has(sourceKey)) {
-					GpuArgumentProjectionRoot projection = ledger.sourceProjectionRoots.get(sourceKey);
-					int declarationIndex = 0;
-					while (declarationIndex < projection.declarations.length) {
-						inputs.declarations.push(projection.declarations.get(declarationIndex));
-						declarationIndex = declarationIndex + 1;
-					}
-					int prefixIndex = 0;
-					while (prefixIndex < projection.prefix.length) {
-						inputs.sequence.push(projection.prefix.get(prefixIndex));
-						prefixIndex = prefixIndex + 1;
-					}
-				}
-			}
-			if (argumentType == null) {
-				self.reject(slot.expression, "GPU argument has no resolved source type");
-			}
-			Node concreteArgumentType = argumentType;
-			Node parameter = target.declaration.params().get(slot.parameterIndex);
-			if (parameter.type.isArray && self.semantics.outputCollectionType(concreteArgumentType)) {
-				Node collectionType = concreteArgumentType;
-				string suffix = Strings.fromInt(self.inputCounter);
-				self.inputCounter = self.inputCounter + 1;
-				string stableName = "__gpu_arg_" + suffix;
-				string releasedName = "__gpu_arg_released_" + suffix;
-				string dataName = "__gpu_data_" + suffix;
-				string lengthName = "__gpu_len_" + suffix;
-				string stableType = self.operandPlanner.operandCType(slot.expression, collectionType);
-				IRNode stableDeclaration = IRNode.variableDeclaration(stableType, stableName, IRNode.literal("NULL"));
-				inputs.declarations.push(stableDeclaration);
-				inputs.declarations.push(IRNode.variableDeclaration(stableType, releasedName, null));
-				Node elementType = TypeShape.withoutOuterArray(parameter.type);
-				inputs.declarations.push(IRNode.variableDeclaration(self.cTypes.lower(elementType) + "*", dataName, null));
-				inputs.declarations.push(IRNode.variableDeclaration("int", lengthName, null));
-				string runtimeType = self.managedValues.runtimeType(collectionType);
-				IRNode? registration = self.managedLifetime.cleanupRegistration(stableDeclaration, runtimeType);
-				if (registration != null) {
-					IRNode concreteRegistration = registration;
-					inputs.sequence.push(concreteRegistration);
-				}
-				IRNode stable = IRNode.variable(stableName);
-				inputs.sequence.push(IRNode.binary(stable, "=", value));
-				if (!argumentOwned) {
-					inputs.sequence.push(self.managedLifetime.retainValue(stable, collectionType));
-				}
-				inputs.sequence.push(IRNode.binary(IRNode.variable(dataName), "=", IRNode.fieldAccess(stable, "data", true)));
-				inputs.sequence.push(IRNode.binary(IRNode.variable(lengthName), "=", IRNode.fieldAccess(stable, "len", true)));
-				inputs.values.put(key, IRNode.variable(dataName));
-				inputs.lengths.put(key, IRNode.variable(lengthName));
-				IRNode released = IRNode.variable(releasedName);
-				inputs.cleanup.push(IRNode.binary(released, "=", stable));
-				inputs.cleanup.push(IRNode.binary(stable, "=", IRNode.literal("NULL")));
-				inputs.cleanup.push(self.managedLifetime.releaseValue(released, collectionType));
-			} else {
-				string suffix = Strings.fromInt(self.inputCounter);
-				self.inputCounter = self.inputCounter + 1;
-				string stableName = "__gpu_arg_" + suffix;
-				inputs.declarations.push(IRNode.variableDeclaration(self.operandPlanner.operandCType(slot.expression, concreteArgumentType), stableName, null));
-				IRNode stable = IRNode.variable(stableName);
-				inputs.sequence.push(IRNode.binary(stable, "=", value));
-				inputs.values.put(key, stable);
-				if (parameter.type.isArray) {
-					string lengthName = "__gpu_len_" + suffix;
-					inputs.declarations.push(IRNode.variableDeclaration("int", lengthName, null));
-					inputs.sequence.push(IRNode.binary(IRNode.variable(lengthName), "=", self.inputArrayCapacity(ledger, slot, value, inputs)));
-					inputs.lengths.put(key, IRNode.variable(lengthName));
-				}
-			}
-			if (!slot.usesDefault) {
-				string sourceKey = Strings.fromInt(slot.sourceIndex);
-				if (ledger.sourceProjectionRoots.has(sourceKey)) {
-					GpuArgumentProjectionRoot projection = ledger.sourceProjectionRoots.get(sourceKey);
-					int cleanupIndex = 0;
-					while (cleanupIndex < projection.cleanup.length) {
-						inputs.cleanup.push(projection.cleanup.get(cleanupIndex));
-						cleanupIndex = cleanupIndex + 1;
-					}
-				}
-			}
-			evaluationIndex = evaluationIndex + 1;
-		}
-		return inputs;
-	}
-
-	public GpuStatementResult materializeStatement(GpuStatementPlan plan, GpuStatementOperands operands, IRModule module, Map<string, Node> variableTypes) {
-		GpuStatementResult result = GpuStatementResult();
-		if (!plan.handled) { return result; }
-		result.handled = true;
-		if (plan.cpuReturn) {
-			if (plan.value == null) {
-				self.reject(plan.statement, "array-returning GPU invocation must return an element value");
-			}
-			Node value = plan.value;
-			/* The worker's own bindings type the value: a returned array
-			 * parameter is the whole buffer and yields this item's element. */
-			Node? valueType = self.semantics.contextualExprType(value, variableTypes);
-			if (valueType != null && valueType.isArray) {
-				if (value.kind != NK_IDENTIFIER) {
-					self.reject(plan.statement, "whole-array @gpu return must name a source buffer");
-				}
-				if (!self.hasCpuArrayLength(value.name)) {
-					self.reject(plan.statement, "whole-array @gpu return '" + value.name + "' has no source length");
-				}
-				Vector<IRNode> checked = [];
-				checked.push(IRNode.variable(self.cpuIndexName()));
-				checked.push(IRNode.variable(self.cpuArrayLength(value.name)));
-				result.statements.push(IRNode.returnStatement(IRNode.indexAccess(IRNode.variable(self.lexicalBindingCName(value.name)), self.checkedIndex(checked))));
-			} else {
-				result.statements.push(IRNode.returnStatement(operands.cpuReturnValue));
-			}
-			return result;
-		}
-		Node? call = plan.call;
-		if (call == null) {
-			self.reject(plan.statement, "handled GPU statement has no kernel call");
-		}
-		IRGpuKernel target = self.kernel(plan.kernelName);
-		GpuPreparedCall prepared = self.prepareCall(target, call, operands.callInputs);
-		if (target.outputBuffer != null) {
-			if (!plan.outputDeclaration && !plan.outputAssignment) {
-				self.reject(call, "GPU array result requires a declaration output target");
-			}
-			if (plan.outputTranslationUnit) {
-				if (operands.outputTarget == null) {
-					self.reject(plan.outputTarget, "GPU translation-unit output target is incomplete");
-				}
-				IRNode concreteTranslationUnitTarget = operands.outputTarget;
-				self.appendPreparedPrefix(result, prepared);
-				self.appendOutputDispatch(result, target, prepared, concreteTranslationUnitTarget, self.bareArrayCapacity(concreteTranslationUnitTarget), module);
-				self.appendPreparedCleanup(result, prepared);
-				return result;
-			}
-			if (plan.outputCollection) {
-				if (operands.collectionOutput == null || plan.outputTarget == null || plan.outputType == null) {
-					self.reject(plan.outputTarget, "GPU collection output target is incomplete");
-				}
-				GpuCollectionOutputTarget collection = operands.collectionOutput;
-				IRNode concreteCollection = collection.value;
-				Node collectionTarget = plan.outputTarget;
-				Node collectionType = collection.type;
-				string suffix = Strings.fromInt(self.outputCounter);
-				self.outputCounter = self.outputCounter + 1;
-				string targetName = "__gpu_output_target_" + suffix;
-				string releasedName = "__gpu_output_target_released_" + suffix;
-				string dataName = "__gpu_output_data_" + suffix;
-				string lengthName = "__gpu_output_len_" + suffix;
-				IRNode targetDeclaration = IRNode.variableDeclaration(self.operandPlanner.operandCType(collectionTarget, collectionType), targetName, IRNode.literal("NULL"));
-				result.statements.push(targetDeclaration);
-				result.statements.push(IRNode.variableDeclaration(self.operandPlanner.operandCType(collectionTarget, collectionType), releasedName, null));
-				result.statements.push(IRNode.variableDeclaration(self.outputElementCType(target) + "*", dataName, null));
-				result.statements.push(IRNode.variableDeclaration("int", lengthName, null));
-				string runtimeType = self.managedValues.runtimeType(collectionType);
-				IRNode? registration = self.managedLifetime.cleanupRegistration(targetDeclaration, runtimeType);
-				if (registration != null) { result.statements.push(IRNode.expressionStatement(registration)); }
-				IRNode stable = IRNode.variable(targetName);
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(stable, "=", concreteCollection)));
-				if (!collection.owned) {
-					result.statements.push(IRNode.expressionStatement(self.managedLifetime.retainValue(stable, collectionType)));
-				}
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(IRNode.variable(dataName), "=", IRNode.fieldAccess(stable, "data", true))));
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(IRNode.variable(lengthName), "=", IRNode.fieldAccess(stable, "len", true))));
-				self.appendPreparedPrefix(result, prepared);
-				self.appendOutputDispatch(result, target, prepared, IRNode.variable(dataName), IRNode.variable(lengthName), module);
-				self.appendPreparedCleanup(result, prepared);
-				IRNode released = IRNode.variable(releasedName);
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(released, "=", stable)));
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(stable, "=", IRNode.literal("NULL"))));
-				result.statements.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(released, collectionType)));
-				return result;
-			}
-			if (plan.outputManagedProjection) {
-				if (operands.outputReceiver == null || operands.outputSize == null || plan.outputReceiver == null || plan.outputReceiverType == null || plan.outputField == "") {
-					self.reject(plan.outputTarget, "GPU managed array projection is incomplete");
-				}
-				GpuProjectionReceiver receiver = operands.outputReceiver;
-				IRNode concreteProjectionSize = operands.outputSize;
-				Node receiverExpression = plan.outputReceiver;
-				Node receiverType = plan.outputReceiverType;
-				string suffix = Strings.fromInt(self.outputCounter);
-				self.outputCounter = self.outputCounter + 1;
-				string receiverName = "__gpu_output_receiver_" + suffix;
-				string releasedName = "__gpu_output_receiver_released_" + suffix;
-				string dataName = "__gpu_output_data_" + suffix;
-				string lengthName = "__gpu_output_len_" + suffix;
-				string receiverCType = self.operandPlanner.operandCType(receiverExpression, receiverType);
-				IRNode receiverDeclaration = IRNode.variableDeclaration(receiverCType, receiverName, IRNode.literal("NULL"));
-				result.statements.push(receiverDeclaration);
-				result.statements.push(IRNode.variableDeclaration(receiverCType, releasedName, null));
-				result.statements.push(IRNode.variableDeclaration(self.outputElementCType(target) + "*", dataName, null));
-				result.statements.push(IRNode.variableDeclaration("int", lengthName, null));
-				string runtimeType = self.managedValues.runtimeType(receiverType);
-				IRNode? registration = self.managedLifetime.cleanupRegistration(receiverDeclaration, runtimeType);
-				if (registration != null) { result.statements.push(IRNode.expressionStatement(registration)); }
-				IRNode stable = IRNode.variable(receiverName);
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(stable, "=", receiver.value)));
-				if (!receiver.owned) {
-					result.statements.push(IRNode.expressionStatement(self.managedLifetime.retainValue(stable, receiverType)));
-				}
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(IRNode.variable(dataName), "=", IRNode.fieldAccess(stable, plan.outputField, true))));
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(IRNode.variable(lengthName), "=", concreteProjectionSize)));
-				self.appendPreparedPrefix(result, prepared);
-				self.appendOutputDispatch(result, target, prepared, IRNode.variable(dataName), IRNode.variable(lengthName), module);
-				self.appendPreparedCleanup(result, prepared);
-				IRNode released = IRNode.variable(releasedName);
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(released, "=", stable)));
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(stable, "=", IRNode.literal("NULL"))));
-				result.statements.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(released, receiverType)));
-				return result;
-			}
-			if (plan.outputProjection) {
-				if (operands.outputTarget == null || operands.outputSize == null) {
-					self.reject(plan.outputTarget, "GPU array projection has no proven capacity");
-				}
-				IRNode concreteProjection = operands.outputTarget;
-				IRNode concreteProjectionSize = operands.outputSize;
-				string suffix = Strings.fromInt(self.outputCounter);
-				self.outputCounter = self.outputCounter + 1;
-				string dataName = "__gpu_output_data_" + suffix;
-				string lengthName = "__gpu_output_len_" + suffix;
-				result.statements.push(IRNode.variableDeclaration(self.outputElementCType(target) + "*", dataName, null));
-				result.statements.push(IRNode.variableDeclaration("int", lengthName, null));
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(IRNode.variable(dataName), "=", concreteProjection)));
-				result.statements.push(IRNode.expressionStatement(IRNode.binary(IRNode.variable(lengthName), "=", concreteProjectionSize)));
-				self.appendPreparedPrefix(result, prepared);
-				self.appendOutputDispatch(result, target, prepared, IRNode.variable(dataName), IRNode.variable(lengthName), module);
-				self.appendPreparedCleanup(result, prepared);
-				return result;
-			}
-			string outputSuffix = Strings.fromInt(self.outputCounter);
-			bool declaredOutputBound = !plan.outputAssignment && operands.outputSize != null;
-			/* `int out[bound()] = kernel(arg())` evaluates the declared bound
-             * before the kernel's own arguments, so it is bound to a local
-             * ahead of the prepared argument sequence. */
-			string boundName = "__gpu_output_size_" + outputSuffix;
-			if (declaredOutputBound) {
-				result.statements.push(IRNode.variableDeclaration("int", boundName, operands.outputSize));
-			}
-			self.appendPreparedPrefix(result, prepared);
-			if (plan.outputAssignment) {
-				IRNode? outputTarget = operands.outputTarget;
-				if (outputTarget == null || !self.hasHostCapacity(plan.outputName)) {
-					self.reject(plan.outputTarget, "GPU array assignment target has no proven capacity");
-				}
-				IRNode concreteOutputTarget = outputTarget;
-				self.appendOutputDispatch(result, target, prepared, concreteOutputTarget, self.hostCapacity(plan.outputName), module);
-				self.appendPreparedCleanup(result, prepared);
-				return result;
-			}
-			string outputName = self.lexicalBindingCName(plan.outputName);
-			self.outputCounter = self.outputCounter + 1;
-			/* The declared bound is the writable capacity; the dispatch length
-             * is how much of it the kernel fills. Iteration and chained
-             * dispatch read the dispatch length, never the capacity. Without a
-             * declared bound the length also sizes the storage, so it is bound
-             * to a local rather than repeated. */
-			IRNode length = prepared.dispatchLength;
-			if (!declaredOutputBound) {
-				string lengthName = "__gpu_output_len_" + outputSuffix;
-				result.statements.push(IRNode.variableDeclaration("int", lengthName, prepared.dispatchLength));
-				length = IRNode.variable(lengthName);
-			}
-			IRNode capacity = declaredOutputBound ? IRNode.variable(boundName) : length;
-			IRNode physicalLength = IRNode.ternary(IRNode.binary(capacity, ">", IRNode.literal("0")), capacity, IRNode.literal("1"));
-			result.statements.push(IRNode.arrayDeclaration(self.outputElementCType(target), outputName, physicalLength, null));
-			self.appendOutputDispatch(result, target, prepared, IRNode.variable(outputName), capacity, module);
-			self.appendPreparedCleanup(result, prepared);
-			Node? outputType = plan.outputType;
-			if (outputType == null) {
-				self.reject(plan.outputTarget, "GPU array declaration output has no resolved type");
-			}
-			variableTypes.put(plan.outputName, outputType);
-			self.recordHostCapacity(plan.outputName, length);
-			return result;
-		}
-		result.statements.push(IRNode.expressionStatement(self.voidDispatch(target, prepared, module)));
+		int result = self.temporary(gpuType);
+		self.openIf(condition, true, 0);
 		return result;
 	}
 
-	private void appendPreparedPrefix(GpuStatementResult result, GpuPreparedCall prepared) {
-		int declarationIndex = 0;
-		while (declarationIndex < prepared.declarations.length) {
-			result.statements.push(prepared.declarations.get(declarationIndex));
-			declarationIndex = declarationIndex + 1;
+	private int endGuard(int condition, GpuType? gpuType, int local, int produced) {
+		if (condition == 0) { return produced; }
+		if (gpuType == null) {
+			self.markOp(IRGPU_OP_END_IF);
+			return 0;
 		}
-		int setupIndex = 0;
-		while (setupIndex < prepared.sequence.length) {
-			result.statements.push(IRNode.expressionStatement(prepared.sequence.get(setupIndex)));
-			setupIndex = setupIndex + 1;
-		}
+		self.storeLocal(local, produced);
+		self.markOp(IRGPU_OP_ELSE);
+		int zero = self.zero(gpuType);
+		self.storeLocal(local, zero);
+		self.markOp(IRGPU_OP_END_IF);
+		return self.loadLocal(local);
 	}
 
-	private void appendOutputDispatch(GpuStatementResult result, IRGpuKernel target, GpuPreparedCall prepared, IRNode output, IRNode capacity, IRModule module) {
-		prepared.helperArgs.push(output);
-		prepared.helperArgs.push(capacity);
-		string helper = self.ensureDispatchHelper(target, module);
-		result.statements.push(IRNode.expressionStatement(IRNode.call(helper, prepared.helperArgs)));
+	/* Whether an index, read as unsigned, lies below a u32 extent. */
+	private int inRange(int index, int extent) {
+		int asUnsigned = index;
+		if (!self.valueTypes.get(index).equals(GpuType.uintType())) { asUnsigned = self.emitOp(IRGPU_OP_BITCAST, GpuType.uintType(), [index]); }
+		return self.emitOp(IRGPU_OP_LT, GpuType.boolType(), [asUnsigned, extent]);
 	}
 
-	private void appendPreparedCleanup(GpuStatementResult result, GpuPreparedCall prepared) {
-		int cleanupIndex = 0;
-		while (cleanupIndex < prepared.cleanup.length) {
-			result.statements.push(IRNode.expressionStatement(prepared.cleanup.get(cleanupIndex)));
-			cleanupIndex = cleanupIndex + 1;
+	private int both(int first, int second) {
+		if (first == 0) { return second; }
+		if (second == 0) { return first; }
+		return self.emitOp(IRGPU_OP_LOGICAL_AND, GpuType.boolType(), [first, second]);
+	}
+
+	/* ---- function ---- */
+
+	public IRGpuFunction build() {
+		GpuFunctionInfo info = self.info;
+		for param in info.params { self.built.params.push(IRGpuSlot(self.unique(param.name), self.module.irType(param.type))); }
+		for (int index = 0; index < info.locals.length; index++) {
+			GpuVariable local = info.locals.get(index);
+			self.locals.put(index, self.addLocal(local.name, local.type));
 		}
-	}
-
-	public IRNode dispatchExpression(string name, Node call, GpuArgumentLedger ledger, IRModule module) {
-		IRGpuKernel target = self.kernel(name);
-		if (target.outputBuffer != null) {
-			self.reject(call, "GPU array result requires a statement output target");
+		for (int index = 0; index < info.params.length; index++) {
+			if (!info.writtenParams.has(index)) { continue; }
+			GpuVariable param = info.params.get(index);
+			self.paramLocals.put(index, self.addLocal(param.name, param.type));
+			int value = self.emit(IRGPU_OP_PARAM, param.type, [], index, "", 0);
+			self.storeLocal(self.paramLocals.get(index), value);
 		}
-		GpuStatementPlan plan = GpuStatementPlan(call);
-		plan.handled = true;
-		plan.call = call;
-		plan.kernelName = name;
-		GpuCallInputs inputs = self.loweredCallInputs(plan, ledger);
-		GpuPreparedCall prepared = self.prepareCall(target, call, inputs);
-		return self.voidDispatch(target, prepared, module);
+		if (self.entry != null) { self.dispatchGuard(); }
+		self.statement(info.typedBody());
+		return self.built;
 	}
 
-	public IRNode cpuIndexExpression(Node expression, IRNode array, IRNode index) {
-		if (expression.obj == null || expression.obj.kind != NK_IDENTIFIER || !self.hasCpuArrayLength(expression.obj.name)) {
-			self.reject(expression, "CPU GPU fallback index must target an array parameter");
+	/* Return at once from an invocation outside the dispatched extent (section 2.7). */
+	private void dispatchGuard() {
+		GpuEntryInfo entry = self.entryInfo();
+		if (entry.context != "ElementIndex" && entry.context != "PixelCoordinate") { return; }
+		int position = self.emit(IRGPU_OP_INPUT, GpuType.vectorOf("u32", 3), [], -1, "global_id", 0);
+		int outside = 0;
+		int axes = entry.context == "ElementIndex" ? 1 : 2;
+		for (int axis = 0; axis < axes; axis++) {
+			int component = self.emit(IRGPU_OP_EXTRACT, GpuType.uintType(), [position], axis, "", 0);
+			int extent = self.dispatchExtent(axis);
+			int beyond = self.emitOp(IRGPU_OP_GE, GpuType.boolType(), [component, extent]);
+			outside = outside == 0 ? beyond : self.emitOp(IRGPU_OP_LOGICAL_OR, GpuType.boolType(), [outside, beyond]);
 		}
-		Vector<IRNode> checked = [];
-		checked.push(index);
-		checked.push(IRNode.variable(self.cpuArrayLength(expression.obj.name)));
-		return IRNode.indexAccess(array, self.checkedIndex(checked));
+		self.openIf(outside, false, 0);
+		self.markOp(IRGPU_OP_RETURN);
+		self.markOp(IRGPU_OP_END_IF);
 	}
 
-	public IRNode? cpuBuiltin(string name, Node call, Vector<IRNode> arguments, string firstType) {
-		if (!self.cpuActiveState) { return null; }
-		if (name == "gpu_id") {
-			if (arguments.length != 0) {
-				self.reject(call, "gpu_id() takes no arguments");
+	/* One word of the dispatch header that starts a compute uniform block. */
+	private int dispatchExtent(int axis) {
+		GpuType header = GpuType.arrayOf(GpuType.uintType(), 4);
+		int block = self.emit(IRGPU_OP_REF_UNIFORM, header, [], 0, "", 0);
+		int word = self.constant(GpuType.intType(), GpuLiterals.integerText((long long)axis, "i32"));
+		int element = self.emitOp(IRGPU_OP_REF_INDEX, GpuType.uintType(), [block, word]);
+		return self.emitOp(IRGPU_OP_LOAD, GpuType.uintType(), [element]);
+	}
+
+	/* ---- statements ---- */
+
+	/* Lower one statement; return whether control runs past it. */
+	private bool statement(GpuNode node) {
+		string op = node.op;
+		if (op == "block" || op == "case") {
+			for child in node.children {
+				/* What follows is unreachable and is not lowered. */
+				if (!self.statement(child)) { return false; }
 			}
-			return IRNode.variable(self.cpuIndexName());
+			return true;
 		}
-		if (!self.semantics.builtin(name)) { return null; }
-		if (arguments.length != self.semantics.builtinArity(name)) {
-			self.reject(call, name + "() has invalid arity");
-		}
-		if (name == "abs") {
-			return IRNode.call(firstType == "float" ? "fabsf" : "abs", arguments);
-		}
-		if (name == "min" || name == "max") {
-			if (firstType == "float") {
-				return IRNode.call(name == "min" ? "fminf" : "fmaxf", arguments);
+		if (op == "var") {
+			if (node.children.length > 0) {
+				int value = self.value(node.child(0));
+				self.storeLocal(self.locals.get(node.index), value);
 			}
-			string op = name == "min" ? "<" : ">";
-			return IRNode.ternary(IRNode.binary(arguments.get(0), op, arguments.get(1)), arguments.get(0), arguments.get(1));
+			return true;
 		}
-		if (name == "clamp") {
-			IRNode low = arguments.get(1);
-			IRNode high = arguments.get(2);
-			if (firstType == "float") {
-				Vector<IRNode> lower = [];
-				lower.push(arguments.get(0));
-				lower.push(low);
-				Vector<IRNode> upper = [];
-				upper.push(IRNode.call("fmaxf", lower));
-				upper.push(high);
-				return IRNode.call("fminf", upper);
-			}
-			IRNode raised = IRNode.ternary(IRNode.binary(arguments.get(0), ">", low), arguments.get(0), low);
-			return IRNode.ternary(IRNode.binary(raised, "<", high), raised, high);
-		}
-		return IRNode.call(name + "f", arguments);
-	}
-
-	public void registerKernels(Node program, IRModule module) {
-		/* The analyzer has already rejected @gpu methods and bodyless kernels. */
-		self.indexTranslationUnitOutputs(program);
-		int declarationIndex = 0;
-		while (declarationIndex < program.declarations().length) {
-			Node declaration = program.declarations().get(declarationIndex);
-			if (declaration.kind == NK_FUNCTION_DECL && declaration.gpu != null) {
-				if (self.kernels.has(declaration.name)) {
-					self.reject(declaration, "duplicate @gpu kernel '" + declaration.name + "'");
-				}
-				IRGpuKernel kernel = IRGpuKernel(declaration.name, declaration);
-				GpuWgslEmitter emitter = GpuWgslEmitter(self.semantics, kernel);
-				kernel.wgslSource = emitter.emit();
-				self.kernels.put(declaration.name, kernel);
-				module.gpuKernels.push(kernel);
-			}
-			declarationIndex = declarationIndex + 1;
-		}
-	}
-
-	private bool physicalArrayBacking(Node? typeExpr, Node? initializer) { return typeExpr != null && typeExpr.isArray && (typeExpr.arraySize != null || (initializer != null && (initializer.kind == NK_LIST_LITERAL || initializer.kind == NK_BRACE_INITIALIZER))); }
-
-	private void indexTranslationUnitOutputs(Node program) {
-		self.translationUnitOutputTypes = {};
-		int declarationIndex = 0;
-		while (declarationIndex < program.declarations().length) {
-			Node declaration = program.declarations().get(declarationIndex);
-			if (declaration.kind == NK_VAR_DECL_STMT && self.physicalArrayBacking(declaration.type, declaration.initializer)) {
-				self.translationUnitOutputTypes.put(declaration.name, declaration.type);
-			} else if (declaration.kind == NK_CLASS_DECL && declaration.genericParams().length == 0) {
-				int memberIndex = 0;
-				while (memberIndex < declaration.members().length) {
-					Node member = declaration.members().get(memberIndex);
-					if (member.kind == NK_FIELD_DECL && member.access == "class" && self.physicalArrayBacking(member.type, member.initializer)) {
-						self.translationUnitOutputTypes.put(declaration.name + "." + member.name, member.type);
-					}
-					memberIndex = memberIndex + 1;
+		if (op == "expr") { return self.effect(node.child(0)); }
+		if (op == "if") { return self.ifStatement(node); }
+		if (op == "while" || op == "dowhile" || op == "for") { return self.loop(node); }
+		if (op == "switch") { return self.switchStatement(node); }
+		if (op == "break") {
+			for (int index = self.control.length - 1; index >= 0; index--) {
+				GpuControl target = self.control.get(index);
+				if ((target.kind == "switch") == node.flag) {
+					target.left = true;
+					break;
 				}
 			}
-			declarationIndex = declarationIndex + 1;
+			self.markLine(node.flag ? IRGPU_OP_SWITCH_BREAK : IRGPU_OP_BREAK, node.line);
+			return false;
 		}
-	}
-
-	public void resetHostCapacities() {
-		self.hostArrayLengths = {};
-		self.unknownHostArrayLengths = {};
-	}
-
-	public void recordHostCapacity(string name, IRNode capacity) {
-		self.hostArrayLengths.put(name, capacity);
-		self.unknownHostArrayLengths.remove(name);
-	}
-
-	public void recordUnknownHostCapacity(string name) {
-		self.hostArrayLengths.remove(name);
-		self.unknownHostArrayLengths.put(name, true);
-	}
-
-	public bool hasHostCapacity(string name) { return self.hostArrayLengths.has(name); }
-
-	public IRNode hostCapacity(string name) { return self.hostArrayLengths.get(name); }
-
-	public GpuHostSnapshot snapshotHostCapacities() {
-		GpuHostSnapshot result = GpuHostSnapshot();
-		Vector<string> known = self.hostArrayLengths.keys();
-		int index = 0;
-		while (index < known.length) {
-			string name = known.get(index);
-			result.known.put(name, self.hostArrayLengths.get(name));
-			index = index + 1;
-		}
-		Vector<string> unknown = self.unknownHostArrayLengths.keys();
-		index = 0;
-		while (index < unknown.length) {
-			result.unknown.put(unknown.get(index), true);
-			index = index + 1;
-		}
-		return result;
-	}
-
-	public void restoreHostCapacities(GpuHostSnapshot snapshot) {
-		self.hostArrayLengths = snapshot.known;
-		self.unknownHostArrayLengths = snapshot.unknown;
-	}
-
-	public bool cpuActive() { return self.cpuActiveState; }
-
-	public string cpuIndexName() { return self.cpuIndex; }
-
-	public bool hasCpuArrayLength(string name) { return self.cpuArrayLengths.has(name); }
-
-	public string cpuArrayLength(string name) { return self.cpuArrayLengths.get(name); }
-
-	/* The CPU fallback bounds-checks an index through the runtime catalog's
-	 * __btrc_gpu_index_check, as Python's GpuLowerer does. */
-	private IRNode checkedIndex(Vector<IRNode> arguments) { return IRNode.call("__btrc_gpu_index_check", arguments); }
-
-	public GpuCpuLoweringPlan beginCpuFallback(Node declaration, IRModule module, Map<string, Node> seededTypes) {
-		GpuCpuLoweringPlan plan = GpuCpuLoweringPlan(declaration);
-		plan.returnsArray = declaration.returnType != null && declaration.returnType.isArray;
-		plan.worker.name = declaration.name + "__gpuitem";
-		plan.worker.returnType = plan.returnsArray ? (declaration.returnType.base == "float" ? "float" : "int") : "void";
-		plan.worker.isStatic = true;
-		plan.variableTypes = seededTypes;
-		self.cpuArrayLengths = {};
-		int index = 0;
-		while (index < declaration.params().length) {
-			Node parameter = declaration.params().get(index);
-			plan.worker.params.push(self.cTypes.lowerParameter(parameter));
-			plan.variableTypes.put(parameter.name, parameter.type);
-			if (parameter.type.isArray) {
-				string length = self.arrayLengthParameter(parameter.name);
-				plan.worker.params.push(IRParam("int", length));
-				self.cpuArrayLengths.put(parameter.name, length);
-				plan.variableTypes.put(length, SemanticTypeSystem.primitive("int"));
-			}
-			index = index + 1;
-		}
-		plan.worker.params.push(IRParam("int", "__gid"));
-		plan.variableTypes.put("__gid", SemanticTypeSystem.primitive("int"));
-		self.cpuActiveState = true;
-		self.cpuReturnsArrayState = plan.returnsArray;
-		self.cpuIndex = "__gid";
-		return plan;
-	}
-
-	public void finishCpuFallback(GpuCpuLoweringPlan plan, IRNode workerBody, IRModule module) {
-		plan.worker.body = workerBody;
-		self.cpuActiveState = false;
-		self.cpuReturnsArrayState = false;
-		self.cpuIndex = "";
-		IRFunctionDecl workerPrototype = IRFunctionDecl(plan.worker.name, plan.worker.returnType, true);
-		int parameterIndex = 0;
-		while (parameterIndex < plan.worker.params.length) {
-			workerPrototype.params.push(self.cTypes.copyParameter(plan.worker.params.get(parameterIndex)));
-			parameterIndex = parameterIndex + 1;
-		}
-		module.functionDecls.push(workerPrototype);
-		module.functions.push(plan.worker);
-
-		Node declaration = plan.declaration;
-		IRFunction wrapper = IRFunction();
-		wrapper.name = declaration.name + "__gpucpu";
-		wrapper.returnType = "void";
-		wrapper.isStatic = true;
-		Vector<IRNode> invocationArgs = [];
-		parameterIndex = 0;
-		while (parameterIndex < declaration.params().length) {
-			Node parameter = declaration.params().get(parameterIndex);
-			wrapper.params.push(self.cTypes.lowerParameter(parameter));
-			invocationArgs.push(IRNode.variable(self.lexicalBindingCName(parameter.name)));
-			if (parameter.type.isArray) {
-				string length = self.arrayLengthParameter(parameter.name);
-				wrapper.params.push(IRParam("int", length));
-				invocationArgs.push(IRNode.variable(length));
-			}
-			parameterIndex = parameterIndex + 1;
-		}
-		if (plan.returnsArray) {
-			wrapper.params.push(IRParam(plan.worker.returnType + "*", "__gpu_output"));
-			wrapper.params.push(IRParam("int", "__gpu_output_capacity"));
-		}
-		wrapper.params.push(IRParam("int", "__gpu_n"));
-		invocationArgs.push(IRNode.variable("__gid"));
-		IRNode invocation = IRNode.call(plan.worker.name, invocationArgs);
-		IRNode invocationStatement = IRNode.expressionStatement(invocation);
-		if (plan.returnsArray) {
-			invocationStatement = IRNode.assignment(IRNode.indexAccess(IRNode.variable("__gpu_output"), IRNode.variable("__gid")), invocation);
-		}
-		IRNode loop = IRNode.forStatement(IRNode.variableDeclaration("int", "__gid", IRNode.literal("0")), IRNode.binary(IRNode.variable("__gid"), "<", IRNode.variable("__gpu_n")), IRNode.unary("++", IRNode.variable("__gid"), false), IRNode.block([invocationStatement]));
-		Vector<IRNode> body = [];
-		if (plan.returnsArray) {
-			IRNode invalidOutput = IRNode.binary(IRNode.binary(IRNode.variable("__gpu_n"), ">", IRNode.literal("0")), "&&", IRNode.binary(IRNode.binary(IRNode.variable("__gpu_output"), "==", IRNode.variable("NULL")), "||", IRNode.binary(IRNode.variable("__gpu_output_capacity"), "<", IRNode.variable("__gpu_n"))));
-			Vector<IRNode> invalidBody = [];
-			invalidBody.push(self.gpuCallStatement("fputs", [
-				IRNode.literal("\"[btrc-gpu] output capacity is smaller than dispatch length\\n\""),
-				IRNode.variable("stderr")]));
-			invalidBody.push(self.gpuCallStatement("abort", self.gpuNoArgs()));
-			body.push(IRNode.ifStatement(invalidOutput, IRNode.block(invalidBody), null));
-		}
-		body.push(loop);
-		wrapper.body = IRNode.block(body);
-		IRFunctionDecl prototype = IRFunctionDecl(wrapper.name, "void", true);
-		parameterIndex = 0;
-		while (parameterIndex < wrapper.params.length) {
-			prototype.params.push(self.cTypes.copyParameter(wrapper.params.get(parameterIndex)));
-			parameterIndex = parameterIndex + 1;
-		}
-		module.functionDecls.push(prototype);
-		module.functions.push(wrapper);
-	}
-
-	public GpuPreparedCall prepareCall(IRGpuKernel kernel, Node call, GpuCallInputs inputs) {
-		GpuPreparedCall prepared = GpuPreparedCall();
-		prepared.declarations = inputs.declarations;
-		prepared.sequence = inputs.sequence;
-		prepared.cleanup = inputs.cleanup;
-		bool hasDispatchLength = false;
-		int parameterIndex = 0;
-		while (parameterIndex < kernel.declaration.params().length) {
-			string key = Strings.fromInt(parameterIndex);
-			Node parameter = kernel.declaration.params().get(parameterIndex);
-			if (!inputs.values.has(key)) {
-				self.reject(call, "missing GPU argument '" + parameter.name + "'");
-			}
-			prepared.helperArgs.push(inputs.values.get(key));
-			if (parameter.type.isArray) {
-				if (!inputs.lengths.has(key)) {
-					self.reject(call, "GPU array length is unavailable");
-				}
-				prepared.helperArgs.push(inputs.lengths.get(key));
-				if (!hasDispatchLength) {
-					prepared.dispatchLength = inputs.lengths.get(key);
-					hasDispatchLength = true;
+		if (op == "continue") {
+			for (int index = self.control.length - 1; index >= 0; index--) {
+				GpuControl loop = self.control.get(index);
+				if (loop.kind != "switch") {
+					if (self.loopStep(loop)) { self.markLine(IRGPU_OP_CONTINUE, node.line); }
+					break;
 				}
 			}
-			parameterIndex = parameterIndex + 1;
+			return false;
 		}
-		return prepared;
+		if (op == "return") {
+			Vector<int> operands = [];
+			if (node.children.length > 0) { operands.push(self.value(node.child(0))); }
+			self.mark(IRGPU_OP_RETURN, operands, -1, "", [], node.line);
+			return false;
+		}
+		fprintf(stderr, "internal compiler error: GPU lowering met an unknown statement '%s'\n", op);
+		exit(1);
+		return false;
 	}
 
-	public string ensureDispatchHelper(IRGpuKernel kernel, IRModule module) {
-		string prefix = "__btrc_gpu_" + kernel.name + "_" + Strings.fromInt(self.helperCounter);
-		self.helperCounter = self.helperCounter + 1;
-		string helperName = prefix + "_run";
-		string uniformStruct = prefix + "_uniforms";
-		IRStructDef uniforms = IRStructDef();
-		uniforms.name = uniformStruct;
-		int parameterIndex = 0;
-		while (parameterIndex < kernel.declaration.params().length) {
-			Node parameter = kernel.declaration.params().get(parameterIndex);
-			if (!parameter.type.isArray) {
-				string cType = self.cTypes.lower(parameter.type);
-				if (parameter.type.base == "bool") { cType = "uint32_t"; }
-				uniforms.fields.push(IRStructField(cType, self.hostedAbi.lexicalBindingCName(parameter.name, false)));
-			}
-			parameterIndex = parameterIndex + 1;
+	/* Lower an expression statement; return whether control runs past it. */
+	private bool effect(GpuNode node) {
+		if (node.op == "none") { return true; }
+		if (node.op == "discard") {
+			self.markLine(IRGPU_OP_DISCARD, node.line);
+			return false;
 		}
-		int bufferIndex = 0;
-		while (bufferIndex < kernel.paramBuffers.length) {
-			uniforms.fields.push(IRStructField("int", self.arrayLengthParameter(kernel.paramBuffers.get(bufferIndex).name)));
-			bufferIndex = bufferIndex + 1;
+		if (node.op == "barrier") {
+			self.markLine(IRGPU_OP_BARRIER, node.line);
+			return true;
 		}
-		uniforms.fields.push(IRStructField("int", "__gpu_off"));
-		uniforms.fields.push(IRStructField("int", "__gpu_n"));
-		module.structDefs.push(uniforms);
-		module.functions.push(self.buildGpuDispatchHelper(kernel, helperName, uniformStruct));
-		return helperName;
+		self.value(node);
+		return true;
 	}
 
-	public IRNode voidDispatch(IRGpuKernel kernel, GpuPreparedCall prepared, IRModule module) {
-		string helper = self.ensureDispatchHelper(kernel, module);
-		Vector<IRNode> sequence = prepared.sequence;
-		sequence.push(IRNode.call(helper, prepared.helperArgs));
-		int index = 0;
-		while (index < prepared.cleanup.length) {
-			sequence.push(prepared.cleanup.get(index));
-			index = index + 1;
-		}
-		return IRNode.statementExpression(prepared.declarations, IRNode.commaExpression(sequence));
-	}
-
-	private IRNode gpuCallStatement(string name, Vector<IRNode> args) { return IRNode.expressionStatement(IRNode.call(name, args)); }
-
-	private Vector<IRNode> gpuOneArg(IRNode value) {
-		Vector<IRNode> args = [];
-		args.push(value);
-		return args;
-	}
-
-	private Vector<IRNode> gpuNoArgs() {
-		Vector<IRNode> args = [];
-		return args;
-	}
-
-	private IRNode gpuUsage(bool uniform, bool readback) {
-		IRNode value = IRNode.variable(uniform ? "BTRC_GPU_UNIFORM" : "BTRC_GPU_STORAGE");
-		value = IRNode.binary(value, "|", IRNode.variable("BTRC_GPU_COPY_DST"));
-		if (readback) { value = IRNode.binary(value, "|", IRNode.variable("BTRC_GPU_COPY_SRC")); }
-		return value;
-	}
-
-	private void gpuAppendUnavailable(IRGpuKernel kernel, Vector<IRNode> body, bool withReturn) {
-		Vector<IRNode> cpuArgs = [];
-		int p = 0;
-		while (p < kernel.declaration.params().length) {
-			Node parameter = kernel.declaration.params().get(p);
-			cpuArgs.push(IRNode.variable(self.lexicalBindingCName(parameter.name)));
-			if (parameter.type.isArray) {
-				cpuArgs.push(IRNode.variable(self.arrayLengthParameter(parameter.name)));
-			}
-			p = p + 1;
-		}
-		if (kernel.outputBuffer != null) {
-			cpuArgs.push(IRNode.variable("__gpu_output"));
-			cpuArgs.push(IRNode.variable("__gpu_output_capacity"));
-		}
-		cpuArgs.push(IRNode.variable("__gpu_n"));
-		body.push(self.gpuCallStatement(kernel.name + "__gpucpu", cpuArgs));
-		if (withReturn) { body.push(IRNode.returnStatement(null)); }
-	}
-
-	private void gpuAppendCleanup(Vector<IRNode> body, Vector<string> buffers, string uniformBuffer, string statusBuffer, string bindGroup, string pipeline, string shader) {
-		Vector<string> bufferDestroy = buffers;
-		bufferDestroy.push(uniformBuffer);
-		bufferDestroy.push(statusBuffer);
-		int b = 0;
-		while (b < bufferDestroy.length) {
-			string name = bufferDestroy.get(b);
-			Vector<IRNode> destroy = [];
-			destroy.push(self.gpuCallStatement("btrc_gpu_buffer_destroy", self.gpuOneArg(IRNode.variable(name))));
-			body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable(name), "!=", IRNode.variable("NULL")), IRNode.block(destroy), null));
-			b = b + 1;
-		}
-		Vector<IRNode> bgDestroy = [];
-		bgDestroy.push(self.gpuCallStatement("btrc_gpu_bind_group_destroy", self.gpuOneArg(IRNode.variable(bindGroup))));
-		body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable(bindGroup), "!=", IRNode.variable("NULL")), IRNode.block(bgDestroy), null));
-		Vector<IRNode> pipelineDestroy = [];
-		pipelineDestroy.push(self.gpuCallStatement("btrc_gpu_compute_pipeline_destroy", self.gpuOneArg(IRNode.variable(pipeline))));
-		body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable(pipeline), "!=", IRNode.variable("NULL")), IRNode.block(pipelineDestroy), null));
-		Vector<IRNode> shaderDestroy = [];
-		shaderDestroy.push(self.gpuCallStatement("btrc_gpu_shader_destroy", self.gpuOneArg(IRNode.variable(shader))));
-		body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable(shader), "!=", IRNode.variable("NULL")), IRNode.block(shaderDestroy), null));
-	}
-
-	private void gpuAppendStatusFailures(Vector<IRNode> body, string status) {
-		Vector<string> diagnostics = [
-			"GPU array index out of bounds\\n",
-			"Division by zero\\n",
-			"Modulo by zero\\n",
-			"Integer division overflow\\n"
-		];
-		int code = 1;
-		while (code <= diagnostics.length) {
-			Vector<IRNode> failed = [];
-			Vector<IRNode> message = [];
-			message.push(IRNode.literal("\"" + diagnostics.get(code - 1) + "\""));
-			message.push(IRNode.variable("stderr"));
-			failed.push(self.gpuCallStatement("fputs", message));
-			failed.push(self.gpuCallStatement("exit", self.gpuOneArg(IRNode.literal("1"))));
-			body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable(status), "==", IRNode.literal(Strings.fromInt(code))), IRNode.block(failed), null));
-			code = code + 1;
-		}
-		Vector<IRNode> unknown = [];
-		Vector<IRNode> unknownMessage = [];
-		unknownMessage.push(IRNode.literal("\"[btrc-gpu] GPU kernel reported an unknown failure status\\n\""));
-		unknownMessage.push(IRNode.variable("stderr"));
-		unknown.push(self.gpuCallStatement("fputs", unknownMessage));
-		unknown.push(self.gpuCallStatement("exit", self.gpuOneArg(IRNode.literal("1"))));
-		body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable(status), "!=", IRNode.literal("0U")), IRNode.block(unknown), null));
-	}
-
-	private void gpuAppendPostSubmitFailure(Vector<IRNode> body, string ok, string started) {
-		Vector<IRNode> failed = [];
-		Vector<IRNode> message = [];
-		message.push(IRNode.literal("\"[btrc-gpu] GPU dispatch or result transfer failed after submission\\n\""));
-		message.push(IRNode.variable("stderr"));
-		failed.push(self.gpuCallStatement("fputs", message));
-		failed.push(self.gpuCallStatement("exit", self.gpuOneArg(IRNode.literal("1"))));
-		body.push(IRNode.ifStatement(IRNode.binary(IRNode.unary("!", IRNode.variable(ok), true), "&&", IRNode.variable(started)), IRNode.block(failed), null));
-	}
-
-	private IRFunction buildGpuDispatchHelper(IRGpuKernel kernel, string helperName, string uniformStruct) {
-		IRFunction fn = IRFunction();
-		fn.name = helperName;
-		fn.returnType = "void";
-		fn.isStatic = true;
-		Node declaration = kernel.declaration;
-		int p = 0;
-		while (p < declaration.params().length) {
-			Node parameter = declaration.params().get(p);
-			fn.params.push(self.cTypes.lowerParameter(parameter));
-			if (parameter.type.isArray) {
-				fn.params.push(IRParam("int", self.arrayLengthParameter(parameter.name)));
-			}
-			p = p + 1;
-		}
-		if (kernel.outputBuffer != null) {
-			fn.params.push(IRParam(self.outputElementCType(kernel) + "*", "__gpu_output"));
-			fn.params.push(IRParam("int", "__gpu_output_capacity"));
-		}
-		Vector<IRNode> body = [];
-		string gpu = helperName + "_gpu";
-		string ok = helperName + "_ok";
-		string started = helperName + "_dispatch_started";
-		string uniforms = helperName + "_uniforms";
-		string uniformBuffer = helperName + "_buf_uniforms";
-		string statusBuffer = helperName + "_buf_status";
-		string status = helperName + "_status";
-		string shader = helperName + "_shader";
-		string pipeline = helperName + "_pipeline";
-		string bindings = helperName + "_bindings";
-		string bindGroup = helperName + "_bind_group";
-		IRNode dispatchLength = IRNode.literal("1");
-		if (kernel.paramBuffers.length > 0) {
-			dispatchLength = IRNode.variable(self.arrayLengthParameter(kernel.paramBuffers.get(0).name));
-		}
-		body.push(IRNode.variableDeclaration("int", "__gpu_n", dispatchLength));
-		body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable("__gpu_n"), "<=", IRNode.literal("0")), IRNode.block([IRNode.returnStatement(null)]), null));
-		if (kernel.outputBuffer != null) {
-			Vector<IRNode> badCapacity = [];
-			Vector<IRNode> message = [];
-			message.push(IRNode.literal("\"[btrc-gpu] output capacity is smaller than dispatch length\\n\""));
-			message.push(IRNode.variable("stderr"));
-			badCapacity.push(self.gpuCallStatement("fputs", message));
-			badCapacity.push(self.gpuCallStatement("abort", self.gpuNoArgs()));
-			IRNode invalidOutput = IRNode.binary(IRNode.binary(IRNode.variable("__gpu_output"), "==", IRNode.variable("NULL")), "||", IRNode.binary(IRNode.variable("__gpu_output_capacity"), "<", IRNode.variable("__gpu_n")));
-			body.push(IRNode.ifStatement(invalidOutput, IRNode.block(badCapacity), null));
-		}
-		body.push(IRNode.variableDeclaration("void*", gpu, IRNode.call("btrc_gpu_acquire_compute", self.gpuNoArgs())));
-		Vector<IRNode> noGpu = [];
-		self.gpuAppendUnavailable(kernel, noGpu, true);
-		body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable(gpu), "==", IRNode.variable("NULL")), IRNode.block(noGpu), null));
-		body.push(IRNode.variableDeclaration("bool", ok, IRNode.literal("true")));
-		body.push(IRNode.variableDeclaration("bool", started, IRNode.literal("false")));
-		Vector<string> bufferNames = [];
-		int b = 0;
-		while (b < kernel.paramBuffers.length) {
-			IRGpuBuffer buffer = kernel.paramBuffers.get(b);
-			string name = helperName + "_buf_" + buffer.name;
-			bufferNames.push(name);
-			Vector<IRNode> create = [];
-			create.push(IRNode.variable(gpu));
-			create.push(IRNode.binary(IRNode.variable(self.arrayLengthParameter(buffer.name)), "*", IRNode.sizeofType(buffer.elemType == "f32" ? "float" : "int")));
-			create.push(self.gpuUsage(false, true));
-			body.push(IRNode.variableDeclaration("void*", name, IRNode.call("btrc_gpu_create_buffer", create)));
-			body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable(name), "==", IRNode.variable("NULL")), IRNode.block([IRNode.assignment(IRNode.variable(ok), IRNode.literal("false"))]), null));
-			Vector<IRNode> write = [];
-			write.push(IRNode.variable(gpu)); write.push(IRNode.variable(name));
-			write.push(IRNode.cast("void*", IRNode.variable(self.lexicalBindingCName(buffer.name))));
-			write.push(IRNode.binary(IRNode.variable(self.arrayLengthParameter(buffer.name)), "*", IRNode.sizeofType(buffer.elemType == "f32" ? "float" : "int")));
-			body.push(IRNode.ifStatement(IRNode.variable(ok), IRNode.block([self.gpuCheckedWrite(write, ok)]), null));
-			b = b + 1;
-		}
-		self.gpuAppendDispatchPipeline(kernel, helperName, uniformStruct, body, bufferNames, gpu, ok, uniforms, uniformBuffer, statusBuffer, status, shader, pipeline, bindings, bindGroup, started);
-		fn.body = IRNode.block(body);
-		return fn;
-	}
-
-	private void gpuMarkNull(Vector<IRNode> body, string name, string ok) { body.push(IRNode.ifStatement(IRNode.binary(IRNode.variable(name), "==", IRNode.variable("NULL")), IRNode.block([IRNode.assignment(IRNode.variable(ok), IRNode.literal("false"))]), null)); }
-
-	/* Upload, failing the dispatch rather than running on stale data. */
-	private IRNode gpuCheckedWrite(Vector<IRNode> args, string ok) { return IRNode.ifStatement(IRNode.unary("!", IRNode.call("btrc_gpu_write_buffer", args), true), IRNode.block([IRNode.assignment(IRNode.variable(ok), IRNode.literal("false"))]), null); }
-
-	private void gpuAppendCheckedRead(Vector<IRNode> body, Vector<IRNode> args, string ok) { body.push(IRNode.ifStatement(IRNode.unary("!", IRNode.call("btrc_gpu_read_buffer_checked", args), true), IRNode.block([IRNode.assignment(IRNode.variable(ok), IRNode.literal("false"))]), null)); }
-
-	private void gpuAppendDispatchPipeline(IRGpuKernel kernel, string helperName, string uniformStruct, Vector<IRNode> body, Vector<string> bufferNames, string gpu, string ok, string uniforms, string uniformBuffer, string statusBuffer, string status, string shader, string pipeline, string bindings, string bindGroup, string started) {
-		string outputBuffer = helperName + "_buf_output";
-		if (kernel.outputBuffer != null) {
-			Vector<IRNode> createOutput = [];
-			createOutput.push(IRNode.variable(gpu));
-			createOutput.push(IRNode.binary(IRNode.variable("__gpu_n"), "*", IRNode.sizeofType(self.outputElementCType(kernel))));
-			createOutput.push(self.gpuUsage(false, true));
-			body.push(IRNode.variableDeclaration("void*", outputBuffer, IRNode.call("btrc_gpu_create_buffer", createOutput)));
-			self.gpuMarkNull(body, outputBuffer, ok);
-			bufferNames.push(outputBuffer);
-		}
-		body.push(IRNode.variableDeclaration("struct " + uniformStruct, uniforms, null));
-		int p = 0;
-		while (p < kernel.declaration.params().length) {
-			Node parameter = kernel.declaration.params().get(p);
-			if (!parameter.type.isArray) {
-				IRNode value = IRNode.variable(self.lexicalBindingCName(parameter.name));
-				if (parameter.type.base == "bool") {
-					value = IRNode.ternary(value, IRNode.literal("1U"), IRNode.literal("0U"));
-				}
-				body.push(IRNode.assignment(IRNode.fieldAccess(IRNode.variable(uniforms), self.hostedAbi.lexicalBindingCName(parameter.name, false), false), value));
-			}
-			p = p + 1;
-		}
-		int a = 0;
-		while (a < kernel.paramBuffers.length) {
-			string source = kernel.paramBuffers.get(a).name;
-			body.push(IRNode.assignment(IRNode.fieldAccess(IRNode.variable(uniforms), self.arrayLengthParameter(source), false), IRNode.variable(self.arrayLengthParameter(source))));
-			a = a + 1;
-		}
-		body.push(IRNode.assignment(IRNode.fieldAccess(IRNode.variable(uniforms), "__gpu_off", false), IRNode.literal("0")));
-		body.push(IRNode.assignment(IRNode.fieldAccess(IRNode.variable(uniforms), "__gpu_n", false), IRNode.variable("__gpu_n")));
-		Vector<IRNode> createUniform = [];
-		createUniform.push(IRNode.variable(gpu));
-		createUniform.push(IRNode.sizeofType("struct " + uniformStruct));
-		createUniform.push(self.gpuUsage(true, false));
-		body.push(IRNode.variableDeclaration("void*", uniformBuffer, IRNode.call("btrc_gpu_create_buffer", createUniform)));
-		self.gpuMarkNull(body, uniformBuffer, ok);
-		Vector<IRNode> writeUniform = [];
-		writeUniform.push(IRNode.variable(gpu)); writeUniform.push(IRNode.variable(uniformBuffer));
-		writeUniform.push(IRNode.cast("void*", IRNode.addressOf(IRNode.variable(uniforms))));
-		writeUniform.push(IRNode.sizeofType("struct " + uniformStruct));
-		body.push(IRNode.ifStatement(IRNode.variable(ok), IRNode.block([self.gpuCheckedWrite(writeUniform, ok)]), null));
-		body.push(IRNode.variableDeclaration("uint32_t", status, IRNode.literal("0U")));
-		Vector<IRNode> createStatus = [];
-		createStatus.push(IRNode.variable(gpu));
-		createStatus.push(IRNode.sizeofType("uint32_t"));
-		createStatus.push(self.gpuUsage(false, true));
-		body.push(IRNode.variableDeclaration("void*", statusBuffer, IRNode.call("btrc_gpu_create_buffer", createStatus)));
-		self.gpuMarkNull(body, statusBuffer, ok);
-		Vector<IRNode> writeStatus = [];
-		writeStatus.push(IRNode.variable(gpu)); writeStatus.push(IRNode.variable(statusBuffer));
-		writeStatus.push(IRNode.cast("void*", IRNode.addressOf(IRNode.variable(status))));
-		writeStatus.push(IRNode.sizeofType("uint32_t"));
-		body.push(IRNode.ifStatement(IRNode.variable(ok), IRNode.block([self.gpuCheckedWrite(writeStatus, ok)]), null));
-		body.push(IRNode.variableDeclaration("void*", shader, IRNode.variable("NULL")));
-		body.push(IRNode.variableDeclaration("void*", pipeline, IRNode.variable("NULL")));
-		body.push(IRNode.variableDeclaration("void*", bindGroup, IRNode.variable("NULL")));
-		Vector<IRNode> createShader = [];
-		createShader.push(IRNode.variable(gpu));
-		createShader.push(IRNode.variable(kernel.name + "_wgsl"));
-		body.push(IRNode.ifStatement(IRNode.variable(ok), IRNode.block([
-			IRNode.assignment(IRNode.variable(shader),
-			IRNode.call("btrc_gpu_create_shader", createShader))]), null));
-		self.gpuMarkNull(body, shader, ok);
-		Vector<IRNode> createPipeline = [];
-		createPipeline.push(IRNode.variable(gpu)); createPipeline.push(IRNode.variable(shader));
-		createPipeline.push(IRNode.literal("\"main\""));
-		body.push(IRNode.ifStatement(IRNode.variable(ok), IRNode.block([
-			IRNode.assignment(IRNode.variable(pipeline),
-			IRNode.call("btrc_gpu_create_compute_pipeline", createPipeline))]), null));
-		self.gpuMarkNull(body, pipeline, ok);
-		int totalBindings = kernel.paramBuffers.length + (kernel.outputBuffer != null ? 1 : 0) + 2;
-		body.push(IRNode.arrayDeclaration("void*", bindings, IRNode.literal(Strings.fromInt(totalBindings)), null));
-		int binding = 0;
-		int b = 0;
-		while (b < kernel.paramBuffers.length) {
-			body.push(IRNode.assignment(IRNode.indexAccess(IRNode.variable(bindings), IRNode.literal(Strings.fromInt(binding))), IRNode.variable(bufferNames.get(b))));
-			binding = binding + 1;
-			b = b + 1;
-		}
-		if (kernel.outputBuffer != null) {
-			body.push(IRNode.assignment(IRNode.indexAccess(IRNode.variable(bindings), IRNode.literal(Strings.fromInt(binding))), IRNode.variable(outputBuffer)));
-			binding = binding + 1;
-		}
-		body.push(IRNode.assignment(IRNode.indexAccess(IRNode.variable(bindings), IRNode.literal(Strings.fromInt(binding))), IRNode.variable(uniformBuffer)));
-		binding = binding + 1;
-		body.push(IRNode.assignment(IRNode.indexAccess(IRNode.variable(bindings), IRNode.literal(Strings.fromInt(binding))), IRNode.variable(statusBuffer)));
-		Vector<IRNode> createBind = [];
-		createBind.push(IRNode.variable(gpu)); createBind.push(IRNode.variable(pipeline));
-		createBind.push(IRNode.variable(bindings));
-		createBind.push(IRNode.literal(Strings.fromInt(totalBindings)));
-		body.push(IRNode.ifStatement(IRNode.variable(ok), IRNode.block([
-			IRNode.assignment(IRNode.variable(bindGroup),
-			IRNode.call("btrc_gpu_create_bind_group", createBind))]), null));
-		self.gpuMarkNull(body, bindGroup, ok);
-		self.gpuAppendDispatchExecution(kernel, uniformStruct, body, bufferNames, gpu, ok, uniforms, uniformBuffer, statusBuffer, status, pipeline, bindGroup, outputBuffer, started);
-		self.gpuAppendCleanup(body, bufferNames, uniformBuffer, statusBuffer, bindGroup, pipeline, shader);
-		self.gpuAppendStatusFailures(body, status);
-		self.gpuAppendPostSubmitFailure(body, ok, started);
-		Vector<IRNode> failedSetup = [];
-		self.gpuAppendUnavailable(kernel, failedSetup, true);
-		body.push(IRNode.ifStatement(IRNode.binary(IRNode.unary("!", IRNode.variable(ok), true), "&&", IRNode.unary("!", IRNode.variable(started), true)), IRNode.block(failedSetup), null));
-	}
-
-	private void gpuAppendDispatchExecution(IRGpuKernel kernel, string uniformStruct, Vector<IRNode> body, Vector<string> bufferNames, string gpu, string ok, string uniforms, string uniformBuffer, string statusBuffer, string status, string pipeline, string bindGroup, string outputBuffer, string started) {
-		string offset = "__gpu_offset";
-		string items = "__gpu_work_items";
-		string groups = "__gpu_workgroups";
-		Vector<IRNode> loop = [];
-		loop.push(IRNode.variableDeclaration("int", items, IRNode.ternary(IRNode.binary(IRNode.binary(IRNode.variable("__gpu_n"), "-", IRNode.variable(offset)), ">", IRNode.literal("4194240")), IRNode.literal("4194240"), IRNode.binary(IRNode.variable("__gpu_n"), "-", IRNode.variable(offset)))));
-		loop.push(IRNode.assignment(IRNode.fieldAccess(IRNode.variable(uniforms), "__gpu_off", false), IRNode.variable(offset)));
-		Vector<IRNode> writeUniform = [];
-		writeUniform.push(IRNode.variable(gpu)); writeUniform.push(IRNode.variable(uniformBuffer));
-		writeUniform.push(IRNode.cast("void*", IRNode.addressOf(IRNode.variable(uniforms))));
-		writeUniform.push(IRNode.sizeofType("struct " + uniformStruct));
-		loop.push(self.gpuCheckedWrite(writeUniform, ok));
-		loop.push(IRNode.variableDeclaration("int", groups, IRNode.binary(IRNode.binary(IRNode.variable(items), "+", IRNode.literal("63")), "/", IRNode.literal("64"))));
-		Vector<IRNode> dispatch = [];
-		dispatch.push(IRNode.variable(gpu)); dispatch.push(IRNode.variable(pipeline));
-		dispatch.push(IRNode.variable(bindGroup)); dispatch.push(IRNode.variable(groups));
-		loop.push(IRNode.ifStatement(IRNode.variable(ok), IRNode.block([IRNode.ifStatement(IRNode.call("btrc_gpu_dispatch", dispatch), IRNode.block([IRNode.assignment(IRNode.variable(started), IRNode.literal("true"))]), IRNode.block([IRNode.assignment(IRNode.variable(ok), IRNode.literal("false"))]))]), null));
-		loop.push(IRNode.assignment(IRNode.variable(offset), IRNode.binary(IRNode.variable(offset), "+", IRNode.variable(items))));
-		Vector<IRNode> execute = [];
-		execute.push(IRNode.variableDeclaration("int", offset, IRNode.literal("0")));
-		execute.push(IRNode.whileStatement(IRNode.binary(IRNode.variable(ok), "&&", IRNode.binary(IRNode.variable(offset), "<", IRNode.variable("__gpu_n"))), IRNode.block(loop)));
-		Vector<IRNode> readStatus = [];
-		readStatus.push(IRNode.variable(gpu)); readStatus.push(IRNode.variable(statusBuffer));
-		readStatus.push(IRNode.cast("void*", IRNode.addressOf(IRNode.variable(status))));
-		readStatus.push(IRNode.sizeofType("uint32_t"));
-		Vector<IRNode> afterDispatch = [];
-		self.gpuAppendCheckedRead(afterDispatch, readStatus, ok);
-		Vector<IRNode> readUser = [];
-		if (kernel.outputBuffer != null) {
-			Vector<IRNode> read = [];
-			read.push(IRNode.variable(gpu)); read.push(IRNode.variable(outputBuffer));
-			read.push(IRNode.cast("void*", IRNode.variable("__gpu_output")));
-			read.push(IRNode.binary(IRNode.variable("__gpu_n"), "*", IRNode.sizeofType(self.outputElementCType(kernel))));
-			self.gpuAppendCheckedRead(readUser, read, ok);
+	private bool ifStatement(GpuNode node) {
+		int condition = self.value(node.child(0));
+		bool withElse = node.children.length == 3;
+		IRGpuInstruction opener = self.openIf(condition, withElse, node.line);
+		bool reaches = self.statement(node.child(1));
+		if (withElse) {
+			self.markOp(IRGPU_OP_ELSE);
+			bool other = self.statement(node.child(2));
+			reaches = other || reaches;
 		} else {
-			int b = 0;
-			while (b < kernel.paramBuffers.length) {
-				IRGpuBuffer buffer = kernel.paramBuffers.get(b);
-				Vector<IRNode> read = [];
-				read.push(IRNode.variable(gpu)); read.push(IRNode.variable(bufferNames.get(b)));
-				read.push(IRNode.cast("void*", IRNode.variable(self.lexicalBindingCName(buffer.name))));
-				read.push(IRNode.binary(IRNode.variable(self.arrayLengthParameter(buffer.name)), "*", IRNode.sizeofType(buffer.elemType == "f32" ? "float" : "int")));
-				self.gpuAppendCheckedRead(readUser, read, ok);
-				b = b + 1;
+			reaches = true;
+		}
+		self.markOp(IRGPU_OP_END_IF);
+		opener.index = reaches ? 1 : 0;
+		return reaches;
+	}
+
+	/* `if !condition { break }`; return whether control can stay in the loop. */
+	private bool leaveUnless(GpuNode conditionNode, GpuControl loop) {
+		if (conditionNode.op == "none" || (conditionNode.op == "const" && conditionNode.text == "true")) { return true; }
+		int condition = self.value(conditionNode);
+		int stop = self.emitOp(IRGPU_OP_NOT, GpuType.boolType(), [condition]);
+		self.openIf(stop, false, conditionNode.line);
+		self.markOp(IRGPU_OP_BREAK);
+		self.markOp(IRGPU_OP_END_IF);
+		loop.left = true;
+		return !(conditionNode.op == "const" && conditionNode.text == "false");
+	}
+
+	/* What runs between a loop body and its next iteration; false when it always leaves. */
+	private bool loopStep(GpuControl loop) {
+		GpuNode? step = loop.step;
+		if (step == null) { return true; }
+		if (loop.kind == "for") { return self.statement(step); }
+		if (loop.kind == "dowhile") { return self.leaveUnless(step, loop); }
+		return true;
+	}
+
+	private bool loop(GpuNode node) {
+		GpuNode? condition = null;
+		GpuNode? step = null;
+		GpuNode body = node.child(0);
+		if (node.op == "for") {
+			if (!self.statement(node.child(0))) { return false; }
+			condition = node.child(1);
+			step = node.child(2);
+			body = node.child(3);
+		} else if (node.op == "while") {
+			condition = node.child(0);
+			body = node.child(1);
+		} else {
+			step = node.child(1);
+			body = node.child(0);
+		}
+		int header = self.label();
+		int bodyLabel = self.label();
+		int continueLabel = self.label();
+		int merge = self.label();
+		IRGpuInstruction opener = self.mark(IRGPU_OP_LOOP, [], 1, "", [header, bodyLabel, continueLabel, merge], node.line);
+		GpuControl loop = GpuControl(node.op, opener, step);
+		self.control.push(loop);
+		bool stays = true;
+		if (condition != null) { stays = self.leaveUnless(condition, loop); }
+		if (stays && self.statement(body)) { self.loopStep(loop); }
+		self.control.pop();
+		self.markOp(IRGPU_OP_END_LOOP);
+		opener.index = loop.left ? 1 : 0;
+		return loop.left;
+	}
+
+	private bool switchStatement(GpuNode node) {
+		int selector = self.value(node.child(0));
+		IRGpuInstruction opener = self.mark(IRGPU_OP_SWITCH, [selector], 1, "", [self.label()], node.line);
+		GpuControl control = GpuControl("switch", opener, null);
+		self.control.push(control);
+		for (int index = 1; index < node.children.length; index++) {
+			GpuNode current = node.child(index);
+			if (current.text == "default") { self.mark(IRGPU_OP_DEFAULT, [], -1, "", [self.label()], current.line); }
+			else { self.mark(IRGPU_OP_CASE, [], -1, current.text, [self.label()], current.line); }
+			if (self.statement(current)) {
+				/* A case that runs off its end leaves the switch. */
+				control.left = true;
+				self.markOp(IRGPU_OP_SWITCH_BREAK);
 			}
 		}
-		afterDispatch.push(IRNode.ifStatement(IRNode.binary(IRNode.binary(IRNode.variable(status), "==", IRNode.literal("0U")), "&&", IRNode.variable(ok)), IRNode.block(readUser), null));
-		execute.push(IRNode.ifStatement(IRNode.variable(ok), IRNode.block(afterDispatch), null));
-		body.push(IRNode.ifStatement(IRNode.variable(ok), IRNode.block(execute), null));
+		self.control.pop();
+		self.markOp(IRGPU_OP_END_SWITCH);
+		opener.index = control.left ? 1 : 0;
+		return control.left;
 	}
 
-	class void collectGpuRefs(IRNode? node, Map<string, bool> shaderNames, Map<string, bool> used) {
-		if (node == null) { return; }
-		int domain = node.payloadDomain();
-		if (node.kind == IRK_VAR && shaderNames.has(node.name)) {
-			used.put(node.name, true);
+	/* ---- storage ---- */
+
+	class bool storageOp(string op) { return op == "local" || op == "param" || op == "uniform" || op == "buffer" || op == "shared"; }
+
+	class bool pathOp(string op) { return op == "field" || op == "index" || op == "component"; }
+
+	/* Whether an access path is rooted in storage rather than in a value. */
+	private bool isStorage(GpuNode node) {
+		GpuNode root = node;
+		while (GpuFunctionBuilder.pathOp(root.op)) { root = root.child(0); }
+		if (root.op == "param") { return self.paramLocals.has(root.index); }
+		return GpuFunctionBuilder.storageOp(root.op);
+	}
+
+	private GpuPlace place(GpuNode node) {
+		string op = node.op;
+		if (op == "local") { return GpuPlace(IRGPU_OP_REF_LOCAL, self.locals.get(node.index), node.type, 0, node.type); }
+		if (op == "param") { return GpuPlace(IRGPU_OP_REF_LOCAL, self.paramLocals.get(node.index), node.type, 0, node.type); }
+		if (op == "uniform") {
+			GpuParameter parameter = self.parameter(node.index);
+			GpuType stored = node.type.equals(GpuType.boolType()) ? GpuType.uintType() : node.type;
+			return GpuPlace(IRGPU_OP_REF_UNIFORM, parameter.uniformField, stored, 0, stored);
 		}
-		GpuPipeline.collectGpuRefs(node.left, shaderNames, used);
-		GpuPipeline.collectGpuRefs(node.right, shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs(node.expr, shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).obj : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).index : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).condition : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).trueExpr : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).falseExpr : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).init : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)node.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).value : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)node.payload).target : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).thenBlock : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).elseBlock : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).body : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).update : null), shaderNames, used);
-		GpuPipeline.collectGpuRefs((domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)node.payload).result : null), shaderNames, used);
-		int index = 0;
-		while (index < node.args().length) {
-			GpuPipeline.collectGpuRefs(node.args().get(index), shaderNames, used);
-			index = index + 1;
+		if (op == "buffer" || op == "shared") {
+			GpuParameter parameter = self.parameter(node.index);
+			int position = self.value(node.child(0));
+			int condition = 0;
+			if (node.flag && !self.unchecked) {
+				int extent = op == "buffer" ? self.bufferLength(parameter) : self.integer(GpuType.uintType(), (long long)parameter.length);
+				condition = self.inRange(position, extent);
+			}
+			GpuPlace place = op == "buffer" ? GpuPlace(IRGPU_OP_REF_BUFFER, parameter.slot, node.type, position, node.type) : GpuPlace(IRGPU_OP_REF_SHARED, parameter.sharedIndex, node.type, position, node.type);
+			place.condition = condition;
+			return place;
 		}
-		index = 0;
-		while (index < node.stmts().length) {
-			GpuPipeline.collectGpuRefs(node.stmts().get(index), shaderNames, used);
-			index = index + 1;
+		GpuPlace base = self.place(node.child(0));
+		if (op == "field") {
+			base.steps.push(GpuPlaceStep(IRGPU_OP_REF_FIELD, node.index, 0, node.type));
+		} else if (op == "component") {
+			base.steps.push(GpuPlaceStep(IRGPU_OP_REF_COMPONENT, node.index, 0, node.type));
+		} else {
+			int position = self.value(node.child(1));
+			if (node.flag && !self.unchecked) {
+				int extent = self.integer(GpuType.uintType(), (long long)node.extra);
+				int inRange = self.inRange(position, extent);
+				base.condition = self.both(base.condition, inRange);
+			}
+			base.steps.push(GpuPlaceStep(IRGPU_OP_REF_INDEX, -1, position, node.type));
+		}
+		base.type = node.type;
+		return base;
+	}
+
+	/* A buffer's bound element count, read from the uniform block. */
+	private int bufferLength(GpuParameter parameter) {
+		int word = self.emit(IRGPU_OP_REF_UNIFORM, GpuType.uintType(), [], parameter.lengthField, "", 0);
+		return self.emitOp(IRGPU_OP_LOAD, GpuType.uintType(), [word]);
+	}
+
+	/* Emit the reference instructions of a place; each is typed as the storage it denotes. */
+	private int reference(GpuPlace place) {
+		Vector<int> operands = [];
+		if (place.root == IRGPU_OP_REF_BUFFER || place.root == IRGPU_OP_REF_SHARED) { operands.push(place.rootOperand); }
+		int reference = self.emit(place.root, place.rootType, operands, place.rootIndex, "", 0);
+		for step in place.steps {
+			if (step.op == IRGPU_OP_REF_INDEX) { reference = self.emitOp(step.op, step.type, [reference, step.position]); }
+			else { reference = self.emit(step.op, step.type, [reference], step.number, "", 0); }
+		}
+		return reference;
+	}
+
+	private int read(GpuPlace place) {
+		int local = self.beginGuard(place.condition, place.type);
+		int reference = self.reference(place);
+		int loaded = self.emitOp(IRGPU_OP_LOAD, place.type, [reference]);
+		return self.endGuard(place.condition, place.type, local, loaded);
+	}
+
+	private void write(GpuPlace place, int value) {
+		self.beginGuard(place.condition, null);
+		int reference = self.reference(place);
+		self.mark(IRGPU_OP_STORE, [reference, value], -1, "", [], 0);
+		self.endGuard(place.condition, null, -1, 0);
+	}
+
+	/* ---- expressions ---- */
+
+	class int binaryOpcode(string text) {
+		if (text == "add") { return IRGPU_OP_ADD; }
+		if (text == "sub") { return IRGPU_OP_SUB; }
+		if (text == "mul") { return IRGPU_OP_MUL; }
+		if (text == "div") { return IRGPU_OP_DIV; }
+		if (text == "rem") { return IRGPU_OP_REM; }
+		if (text == "bitand") { return IRGPU_OP_BIT_AND; }
+		if (text == "bitor") { return IRGPU_OP_BIT_OR; }
+		if (text == "bitxor") { return IRGPU_OP_BIT_XOR; }
+		if (text == "shl") { return IRGPU_OP_SHL; }
+		return IRGPU_OP_SHR;
+	}
+
+	class int compareOpcode(string text) {
+		if (text == "eq") { return IRGPU_OP_EQ; }
+		if (text == "ne") { return IRGPU_OP_NE; }
+		if (text == "lt") { return IRGPU_OP_LT; }
+		if (text == "le") { return IRGPU_OP_LE; }
+		if (text == "gt") { return IRGPU_OP_GT; }
+		return IRGPU_OP_GE;
+	}
+
+	class int unaryOpcode(string text) {
+		if (text == "neg") { return IRGPU_OP_NEG; }
+		if (text == "not") { return IRGPU_OP_NOT; }
+		return IRGPU_OP_BIT_NOT;
+	}
+
+	private Vector<int> values(GpuNode node) {
+		Vector<int> operands = [];
+		for child in node.children { operands.push(self.value(child)); }
+		return operands;
+	}
+
+	/* Lower an expression; return its value, or 0 when it has none. */
+	private int value(GpuNode node) {
+		string op = node.op;
+		int line = node.line;
+		if (op == "const") { return self.emit(IRGPU_OP_CONST, node.type, [], -1, node.text, line); }
+		if (op == "load") { return self.current.get(self.current.length - 1); }
+		if (GpuFunctionBuilder.storageOp(op) || GpuFunctionBuilder.pathOp(op)) { return self.access(node); }
+		if (op == "swizzle") {
+			int vector = self.value(node.child(0));
+			return self.emit(IRGPU_OP_SWIZZLE, node.type, [vector], -1, node.text, line);
+		}
+		if (op == "unary") {
+			int operand = self.value(node.child(0));
+			return self.emitLine(GpuFunctionBuilder.unaryOpcode(node.text), node.type, [operand], line);
+		}
+		if (op == "binary") { return self.binary(node); }
+		if (op == "compare") {
+			Vector<int> operands = self.values(node);
+			return self.emitLine(GpuFunctionBuilder.compareOpcode(node.text), GpuType.boolType(), operands, line);
+		}
+		if (op == "matmul") {
+			Vector<int> operands = self.values(node);
+			return self.emitLine(IRGPU_OP_MAT_MUL, node.type, operands, line);
+		}
+		if (op == "and" || op == "or") { return self.lazy(node); }
+		if (op == "ternary") { return self.ternary(node); }
+		if (op == "convert") {
+			int operand = self.value(node.child(0));
+			return self.emitLine(IRGPU_OP_CONVERT, node.type, [operand], line);
+		}
+		if (op == "splat") {
+			int operand = self.value(node.child(0));
+			return self.emitLine(IRGPU_OP_SPLAT, node.type, [operand], line);
+		}
+		if (op == "construct") {
+			Vector<int> operands = self.values(node);
+			return self.emitLine(IRGPU_OP_CONSTRUCT, node.type, operands, line);
+		}
+		if (op == "concat") { return self.concat(node); }
+		if (op == "diagonal") { return self.diagonal(node); }
+		if (op == "resize") { return self.resize(node); }
+		if (op == "scale") { return self.scale(node); }
+		if (op == "comma") {
+			for (int index = 0; index + 1 < node.children.length; index++) { self.effect(node.child(index)); }
+			return self.value(node.child(node.children.length - 1));
+		}
+		if (op == "assign") {
+			GpuPlace place = self.place(node.child(0));
+			int value = self.value(node.child(1));
+			self.write(place, value);
+			return value;
+		}
+		if (op == "compound") {
+			GpuPlace place = self.place(node.child(0));
+			self.current.push(self.read(place));
+			int value = self.value(node.child(1));
+			self.current.pop();
+			self.write(place, value);
+			return value;
+		}
+		if (op == "incdec") {
+			GpuPlace place = self.place(node.child(0));
+			int before = self.read(place);
+			int one = node.type.equals(GpuType.floatType()) ? self.constant(node.type, GpuLiterals.floatText(1.0)) : self.integer(node.type, 1LL);
+			int after = self.emitLine(GpuFunctionBuilder.binaryOpcode(node.text), node.type, [before, one], line);
+			self.write(place, after);
+			return node.flag ? after : before;
+		}
+		if (op == "call") {
+			Vector<int> operands = self.values(node);
+			int callee = self.module.functionIndex.get(node.text);
+			if (node.type.isVoid()) {
+				self.mark(IRGPU_OP_CALL, operands, callee, "", [], line);
+				return 0;
+			}
+			return self.emit(IRGPU_OP_CALL, node.type, operands, callee, "", line);
+		}
+		if (op == "builtin") {
+			Vector<int> operands = self.values(node);
+			return self.emit(IRGPU_OP_BUILTIN, node.type, operands, -1, node.text, line);
+		}
+		if (op == "context") { return self.context(node); }
+		if (op == "length") {
+			int count = self.bufferLength(self.parameter(node.index));
+			return self.emitLine(IRGPU_OP_CONVERT, GpuType.intType(), [count], line);
+		}
+		if (op == "texture.size") {
+			int size = self.textureSize(self.parameter(node.index));
+			int member = node.text == "width" ? 0 : node.text == "height" ? 1 : 2;
+			return self.emit(IRGPU_OP_EXTRACT, GpuType.intType(), [size], member, "", line);
+		}
+		if (op == "texture") { return self.texture(node); }
+		if (op == "atomic") { return self.atomic(node); }
+		fprintf(stderr, "internal compiler error: GPU lowering met an unknown expression '%s'\n", op);
+		exit(1);
+		return 0;
+	}
+
+	/* Read a local, parameter, uniform, element, field or component. */
+	private int access(GpuNode node) {
+		string op = node.op;
+		if (self.isStorage(node)) {
+			int value = self.read(self.place(node));
+			if (op == "uniform" && node.type.equals(GpuType.boolType())) {
+				/* A bool uniform travels as a uint (section 2.8). */
+				int zero = self.integer(GpuType.uintType(), 0LL);
+				value = self.emitLine(IRGPU_OP_NE, GpuType.boolType(), [value, zero], node.line);
+			}
+			return value;
+		}
+		if (op == "param") { return self.emit(IRGPU_OP_PARAM, node.type, [], node.index, "", node.line); }
+		int whole = self.value(node.child(0));
+		if (op == "field" || op == "component") { return self.emit(IRGPU_OP_EXTRACT, node.type, [whole], node.index, "", node.line); }
+		GpuNode positionNode = node.child(1);
+		if (positionNode.op == "const") {
+			int position = (int)GpuLiterals.integerValue(positionNode.text);
+			return self.emit(IRGPU_OP_EXTRACT, node.type, [whole], position, "", node.line);
+		}
+		/* A value indexed by a run-time index is held in a local first. */
+		GpuType held = node.child(0).type;
+		int holder = self.temporary(held);
+		self.storeLocal(holder, whole);
+		GpuPlace place = GpuPlace(IRGPU_OP_REF_LOCAL, holder, held, 0, node.type);
+		int position = self.value(positionNode);
+		if (node.flag && !self.unchecked) {
+			int extent = self.integer(GpuType.uintType(), (long long)node.extra);
+			place.condition = self.inRange(position, extent);
+		}
+		place.steps.push(GpuPlaceStep(IRGPU_OP_REF_INDEX, -1, position, node.type));
+		return self.read(place);
+	}
+
+	private int binary(GpuNode node) {
+		int left = self.value(node.child(0));
+		int right = self.value(node.child(1));
+		string op = node.text;
+		if ((op == "div" || op == "rem") && node.type.isInteger()) { return self.integerDivide(op, left, right, node); }
+		if (op == "shl" || op == "shr") {
+			long long bits = (node.type.scalar == "i64" || node.type.scalar == "u64") ? 64LL : 32LL;
+			GpuIntegerConstant count = GpuFunctionBuilder.constantOperand(node.child(1));
+			if (!count.known || !(count.value >= 0LL && count.value < bits)) {
+				/* A shift count is taken modulo the operand's width. */
+				int mask = self.integer(node.type, bits - 1LL);
+				right = self.emitOp(IRGPU_OP_BIT_AND, node.type, [right, mask]);
+			}
+		}
+		return self.emitLine(GpuFunctionBuilder.binaryOpcode(op), node.type, [left, right], node.line);
+	}
+
+	/* The value of a literal operand, or of a splat of one. */
+	class GpuIntegerConstant constantOperand(GpuNode node) {
+		GpuNode operand = node.op == "splat" ? node.child(0) : node;
+		if (operand.op == "const" && operand.type.isInteger()) { return GpuIntegerConstant.of(GpuLiterals.integerValue(operand.text)); }
+		return GpuIntegerConstant.none();
+	}
+
+	/* Integer `/` and `%`: a zero divisor yields 0 and the one overflow wraps. */
+	private int integerDivide(string op, int left, int right, GpuNode node) {
+		GpuType gpuType = node.type;
+		bool isSigned = gpuType.scalar == "i32" || gpuType.scalar == "i64";
+		GpuIntegerConstant divisor = GpuFunctionBuilder.constantOperand(node.child(1));
+		if (divisor.known && divisor.value != 0LL && !(isSigned && divisor.value == -1LL)) { return self.emitLine(GpuFunctionBuilder.binaryOpcode(op), gpuType, [left, right], node.line); }
+		if (gpuType.isVector()) {
+			/* Guards are per component and the IR has no vectors of bool. */
+			GpuType scalar = gpuType.component();
+			Vector<int> parts = [];
+			for (int component = 0; component < gpuType.rows; component++) {
+				int dividend = self.emit(IRGPU_OP_EXTRACT, scalar, [left], component, "", 0);
+				int by = self.emit(IRGPU_OP_EXTRACT, scalar, [right], component, "", 0);
+				parts.push(self.guardedDivide(op, dividend, by, scalar, isSigned, node.line));
+			}
+			return self.emitLine(IRGPU_OP_CONSTRUCT, gpuType, parts, node.line);
+		}
+		return self.guardedDivide(op, left, right, gpuType, isSigned, node.line);
+	}
+
+	private int guardedDivide(string op, int left, int right, GpuType scalar, bool isSigned, int line) {
+		int zero = self.integer(scalar, 0LL);
+		int byZero = self.emitOp(IRGPU_OP_EQ, GpuType.boolType(), [right, zero]);
+		int unsafe = byZero;
+		if (isSigned) {
+			long long lowestValue = scalar.scalar == "i64" ? (long long)(1ULL << 63) : -2147483648LL;
+			int lowest = self.integer(scalar, lowestValue);
+			int isLowest = self.emitOp(IRGPU_OP_EQ, GpuType.boolType(), [left, lowest]);
+			int minusOne = self.integer(scalar, -1LL);
+			int byMinusOne = self.emitOp(IRGPU_OP_EQ, GpuType.boolType(), [right, minusOne]);
+			int overflows = self.emitOp(IRGPU_OP_LOGICAL_AND, GpuType.boolType(), [isLowest, byMinusOne]);
+			unsafe = self.emitOp(IRGPU_OP_LOGICAL_OR, GpuType.boolType(), [byZero, overflows]);
+		}
+		/* Dividing by 1 instead gives the defined result of the overflow case
+		 * for both operators and of a zero divisor for the remainder. */
+		int one = self.integer(scalar, 1LL);
+		int safe = self.emitOp(IRGPU_OP_SELECT, scalar, [unsafe, one, right]);
+		int result = self.emitLine(GpuFunctionBuilder.binaryOpcode(op), scalar, [left, safe], line);
+		if (op == "div") { result = self.emitOp(IRGPU_OP_SELECT, scalar, [byZero, zero, result]); }
+		return result;
+	}
+
+	class bool effectOp(string op) { return op == "assign" || op == "compound" || op == "incdec" || op == "call" || op == "atomic" || op == "discard" || op == "barrier"; }
+
+	/* Whether evaluating a node writes something, calls, or runs a guarded access. */
+	private bool hasEffects(GpuNode node) {
+		if (GpuFunctionBuilder.effectOp(node.op) || (node.op == "texture" && node.text == "store")) { return true; }
+		if (!self.unchecked && (((node.op == "buffer" || node.op == "shared" || node.op == "index") && node.flag) || node.op == "texture")) { return true; }
+		for child in node.children {
+			if (self.hasEffects(child)) { return true; }
+		}
+		return false;
+	}
+
+	/* `&&` and `||`: an `if` region when the right operand must not always run. */
+	private int lazy(GpuNode node) {
+		int left = self.value(node.child(0));
+		if (!self.hasEffects(node.child(1))) {
+			int op = node.op == "and" ? IRGPU_OP_LOGICAL_AND : IRGPU_OP_LOGICAL_OR;
+			int right = self.value(node.child(1));
+			return self.emitLine(op, GpuType.boolType(), [left, right], node.line);
+		}
+		int result = self.temporary(GpuType.boolType());
+		self.storeLocal(result, left);
+		int decides = node.op == "and" ? left : self.emitOp(IRGPU_OP_NOT, GpuType.boolType(), [left]);
+		self.openIf(decides, false, node.line);
+		int right = self.value(node.child(1));
+		self.storeLocal(result, right);
+		self.markOp(IRGPU_OP_END_IF);
+		return self.loadLocal(result);
+	}
+
+	private int ternary(GpuNode node) {
+		int condition = self.value(node.child(0));
+		bool selectable = node.type.kind == "scalar" || node.type.kind == "vector";
+		if (selectable && !self.hasEffects(node.child(1)) && !self.hasEffects(node.child(2))) {
+			int whenTrue = self.value(node.child(1));
+			int whenFalse = self.value(node.child(2));
+			return self.emitLine(IRGPU_OP_SELECT, node.type, [condition, whenTrue, whenFalse], node.line);
+		}
+		int result = self.temporary(node.type);
+		self.openIf(condition, true, node.line);
+		int whenTrue = self.value(node.child(1));
+		self.storeLocal(result, whenTrue);
+		self.markOp(IRGPU_OP_ELSE);
+		int whenFalse = self.value(node.child(2));
+		self.storeLocal(result, whenFalse);
+		self.markOp(IRGPU_OP_END_IF);
+		return self.loadLocal(result);
+	}
+
+	private int concat(GpuNode node) {
+		GpuType component = node.type.component();
+		Vector<int> parts = [];
+		for child in node.children {
+			int piece = self.value(child);
+			if (child.type.isVector()) {
+				for (int number = 0; number < child.type.rows; number++) { parts.push(self.emit(IRGPU_OP_EXTRACT, component, [piece], number, "", 0)); }
+			} else {
+				parts.push(piece);
+			}
+		}
+		return self.emitLine(IRGPU_OP_CONSTRUCT, node.type, parts, node.line);
+	}
+
+	private int diagonal(GpuNode node) {
+		int on = self.value(node.child(0));
+		int off = self.constant(GpuType.floatType(), GpuLiterals.floatText(0.0));
+		Vector<int> columns = [];
+		for (int column = 0; column < node.type.columns; column++) {
+			Vector<int> parts = [];
+			for (int row = 0; row < node.type.rows; row++) { parts.push(row == column ? on : off); }
+			columns.push(self.emitOp(IRGPU_OP_CONSTRUCT, node.type.column(), parts));
+		}
+		return self.emitLine(IRGPU_OP_CONSTRUCT, node.type, columns, node.line);
+	}
+
+	private int resize(GpuNode node) {
+		int source = self.value(node.child(0));
+		GpuType wide = node.child(0).type.column();
+		Vector<int> columns = [];
+		for (int column = 0; column < node.type.columns; column++) {
+			int whole = self.emit(IRGPU_OP_EXTRACT, wide, [source], column, "", 0);
+			columns.push(self.emit(IRGPU_OP_SWIZZLE, node.type.column(), [whole], -1, "xyzw".substring(0, node.type.rows), 0));
+		}
+		return self.emitLine(IRGPU_OP_CONSTRUCT, node.type, columns, node.line);
+	}
+
+	private int scale(GpuNode node) {
+		int matrix = self.value(node.child(0));
+		int scalar = self.value(node.child(1));
+		int factor = self.emitOp(IRGPU_OP_SPLAT, node.type.column(), [scalar]);
+		Vector<int> columns = [];
+		for (int column = 0; column < node.type.columns; column++) {
+			int whole = self.emit(IRGPU_OP_EXTRACT, node.type.column(), [matrix], column, "", 0);
+			columns.push(self.emitOp(IRGPU_OP_MUL, node.type.column(), [whole, factor]));
+		}
+		return self.emitLine(IRGPU_OP_CONSTRUCT, node.type, columns, node.line);
+	}
+
+	/* ---- context and resources ---- */
+
+	class string contextInput(string name) {
+		if (name == "globalIndex") { return "global_id"; }
+		if (name == "localIndex") { return "local_id"; }
+		if (name == "groupIndex") { return "group_id"; }
+		if (name == "vertexIndex") { return "vertex_index"; }
+		if (name == "instanceIndex") { return "instance_index"; }
+		return "";
+	}
+
+	/* A context member, as arithmetic on stage inputs and the dispatch header. */
+	private int context(GpuNode node) {
+		string name = node.text;
+		int line = node.line;
+		GpuType vector = GpuType.vectorOf("u32", 3);
+		string input = GpuFunctionBuilder.contextInput(name);
+		if (!input.isEmpty()) {
+			GpuType source = node.type.isVector() ? vector : GpuType.uintType();
+			int value = self.emit(IRGPU_OP_INPUT, source, [], -1, input, 0);
+			return self.emitLine(IRGPU_OP_CONVERT, node.type, [value], line);
+		}
+		if (name == "groupSize") {
+			GpuEntryInfo entry = self.entryInfo();
+			Vector<int> parts = [];
+			parts.push(self.integer(GpuType.intType(), (long long)entry.workgroupX));
+			parts.push(self.integer(GpuType.intType(), (long long)entry.workgroupY));
+			parts.push(self.integer(GpuType.intType(), (long long)entry.workgroupZ));
+			return self.emitLine(IRGPU_OP_CONSTRUCT, node.type, parts, line);
+		}
+		if (name == "groupCount") {
+			Vector<int> parts = [];
+			for (int axis = 0; axis < 3; axis++) {
+				int extent = self.dispatchExtent(axis);
+				parts.push(self.emitOp(IRGPU_OP_CONVERT, GpuType.intType(), [extent]));
+			}
+			return self.emitLine(IRGPU_OP_CONSTRUCT, node.type, parts, line);
+		}
+		if (name == "count" || name == "width" || name == "height") {
+			int extent = self.dispatchExtent(name == "height" ? 1 : 0);
+			return self.emitLine(IRGPU_OP_CONVERT, GpuType.intType(), [extent], line);
+		}
+		int axis = (name == "row" || name == "normalizedY") ? 1 : 0;
+		int position = self.emit(IRGPU_OP_INPUT, vector, [], -1, "global_id", 0);
+		int along = self.emit(IRGPU_OP_EXTRACT, GpuType.uintType(), [position], axis, "", 0);
+		if (name == "index" || name == "column" || name == "row") { return self.emitLine(IRGPU_OP_CONVERT, GpuType.intType(), [along], line); }
+		/* normalizedX and normalizedY: the pixel centre over the extent. */
+		int converted = self.emitOp(IRGPU_OP_CONVERT, GpuType.floatType(), [along]);
+		int half = self.constant(GpuType.floatType(), GpuLiterals.floatText(0.5));
+		int centre = self.emitOp(IRGPU_OP_ADD, GpuType.floatType(), [converted, half]);
+		int header = self.dispatchExtent(axis);
+		int extent = self.emitOp(IRGPU_OP_CONVERT, GpuType.floatType(), [header]);
+		return self.emitLine(IRGPU_OP_DIV, GpuType.floatType(), [centre, extent], line);
+	}
+
+	private int textureSize(GpuParameter parameter) {
+		GpuType sizeType = GpuType.vectorOf("i32", parameter.dimension == 1 ? 2 : 3);
+		return self.emit(IRGPU_OP_TEXTURE_SIZE, sizeType, [], parameter.slot, "", 0);
+	}
+
+	private int texture(GpuNode node) {
+		GpuParameter parameter = self.parameter(node.index);
+		Vector<int> operands = self.values(node);
+		int line = node.line;
+		int slot = parameter.slot;
+		if (node.text == "sample" || node.text == "sampleLevel") {
+			GpuParameter supplier = self.parameter(node.extra);
+			int sampler = supplier.kind == "sampled" ? supplier.slot + 1 : supplier.slot;
+			int op = node.text == "sample" ? IRGPU_OP_TEXTURE_SAMPLE : IRGPU_OP_TEXTURE_SAMPLE_LEVEL;
+			return self.emit(op, node.type, operands, slot, f"{sampler}", line);
+		}
+		/* A load outside the texture yields zero and a store outside it is dropped. */
+		int coordinates = node.text == "store" ? operands.length - 1 : operands.length;
+		int condition = 0;
+		if (!self.unchecked) {
+			int size = self.textureSize(parameter);
+			for (int axis = 0; axis < coordinates; axis++) {
+				int extent = self.emit(IRGPU_OP_EXTRACT, GpuType.intType(), [size], axis, "", 0);
+				int asUnsigned = self.emitOp(IRGPU_OP_BITCAST, GpuType.uintType(), [extent]);
+				condition = self.both(condition, self.inRange(operands.get(axis), asUnsigned));
+			}
+		}
+		if (node.text == "store") {
+			self.beginGuard(condition, null);
+			self.mark(IRGPU_OP_TEXTURE_STORE, operands, slot, "", [], line);
+			self.endGuard(condition, null, -1, 0);
+			return 0;
+		}
+		int local = self.beginGuard(condition, node.type);
+		int loaded = self.emit(IRGPU_OP_TEXTURE_LOAD, node.type, operands, slot, "", line);
+		return self.endGuard(condition, node.type, local, loaded);
+	}
+
+	private int atomic(GpuNode node) {
+		GpuPlace place = self.place(node.child(0));
+		int line = node.line;
+		if (node.text == "load") {
+			int local = self.beginGuard(place.condition, node.type);
+			int reference = self.reference(place);
+			int loaded = self.emitLine(IRGPU_OP_ATOMIC_LOAD, node.type, [reference], line);
+			return self.endGuard(place.condition, node.type, local, loaded);
+		}
+		int operand = self.value(node.child(1));
+		if (node.text == "store") {
+			self.beginGuard(place.condition, null);
+			int reference = self.reference(place);
+			self.mark(IRGPU_OP_ATOMIC_STORE, [reference, operand], -1, "", [], line);
+			self.endGuard(place.condition, null, -1, 0);
+			return 0;
+		}
+		int local = self.beginGuard(place.condition, node.type);
+		int reference = self.reference(place);
+		int updated = self.emit(IRGPU_OP_ATOMIC_UPDATE, node.type, [reference, operand], -1, node.text, line);
+		return self.endGuard(place.condition, node.type, local, updated);
+	}
+}
+
+/* Build one IRGpuModule from a typed GpuProgram. */
+class GpuModuleBuilder {
+	/* The name every backend gives an entry's uniform block. */
+	class string uniformsName() { return "uniforms"; }
+
+	public GpuProgram program;
+	public bool unchecked;
+	/* Combined source line -> line in its file, as the C lowering maps them. */
+	private Map<int, int> sourceLines;
+	public IRGpuModule module;
+	public Map<string, int> functionIndex = {};
+	private Map<string, int> structIndex = {};
+	private Map<string, GpuStructInfo> structInfos = {};
+	private Map<string, IRGpuType> types = {};
+
+	public GpuModuleBuilder(GpuProgram program, bool unchecked, Map<int, int> sourceLines) {
+		self.program = program;
+		self.unchecked = unchecked;
+		self.sourceLines = sourceLines;
+		self.module = IRGpuModule();
+		for key in program.structOrder {
+			GpuStructInfo info = program.structs.get(key);
+			self.structInfos.put(info.name, info);
 		}
 	}
 
-	class void eliminateUnreachable(IRModule module) {
+	public int sourceLine(int line) {
+		if (line != 0 && self.sourceLines.has(line)) { return self.sourceLines.get(line); }
+		return line;
+	}
+
+	/* The module of `entries`: the valid entry points this unit defines. */
+	public IRGpuModule build(Vector<GpuEntryInfo> entries) {
+		for entry in entries {
+			GpuStructInfo? block = entry.uniformStruct;
+			if (block != null) { self.structInfos.put(block.name, block); }
+		}
 		Map<string, bool> names = {};
-		int kernelIndex = 0;
-		while (kernelIndex < module.gpuKernels.length) {
-			names.put(module.gpuKernels.get(kernelIndex).name + "_wgsl", true);
-			kernelIndex = kernelIndex + 1;
+		names.put(GpuModuleBuilder.uniformsName(), true);
+		for name in self.structInfos.keys() { names.put(name, true); }
+		for info in self.program.functions.values() { names.put(info.name, true); }
+		for entry in entries {
+			for key in entry.helpers {
+				if (!self.functionIndex.has(key)) { self.addFunction(self.program.functions.get(key), null, names); }
+			}
+			self.addEntry(entry, names);
 		}
-		Map<string, bool> used = {};
-		for declaration in module.objectiveCClasses {
-			for method in declaration.methods { GpuPipeline.collectGpuRefs(method.body, names, used); }
+		return self.module;
+	}
+
+	/* ---- types and structs ---- */
+
+	class int kindOf(string kind) {
+		if (kind == "scalar") { return IRGPU_TYPE_SCALAR; }
+		if (kind == "vector") { return IRGPU_TYPE_VECTOR; }
+		if (kind == "matrix") { return IRGPU_TYPE_MATRIX; }
+		if (kind == "array") { return IRGPU_TYPE_ARRAY; }
+		if (kind == "struct") { return IRGPU_TYPE_STRUCT; }
+		if (kind == "atomic") { return IRGPU_TYPE_ATOMIC; }
+		return IRGPU_TYPE_VOID;
+	}
+
+	class int scalarOf(string scalar) {
+		if (scalar == "bool") { return IRGPU_SCALAR_BOOL; }
+		if (scalar == "u8") { return IRGPU_SCALAR_UINT8; }
+		if (scalar == "i32") { return IRGPU_SCALAR_INT; }
+		if (scalar == "u32") { return IRGPU_SCALAR_UINT; }
+		if (scalar == "i64") { return IRGPU_SCALAR_INT64; }
+		if (scalar == "u64") { return IRGPU_SCALAR_UINT64; }
+		if (scalar == "f32") { return IRGPU_SCALAR_FLOAT; }
+		if (scalar == "f16") { return IRGPU_SCALAR_FLOAT16; }
+		if (scalar == "bf16") { return IRGPU_SCALAR_BFLOAT16; }
+		return IRGPU_SCALAR_NONE;
+	}
+
+	public IRGpuType irType(GpuType gpuType) {
+		string key = gpuType.spelling();
+		if (self.types.has(key)) { return self.types.get(key); }
+		IRGpuType known = IRGpuType(GpuModuleBuilder.kindOf(gpuType.kind), GpuModuleBuilder.scalarOf(gpuType.scalar));
+		known.rows = gpuType.rows;
+		known.columns = gpuType.columns;
+		GpuType? element = gpuType.element;
+		if (element != null) { known.element = self.irType(element); }
+		known.length = gpuType.length;
+		known.structName = gpuType.structName;
+		self.types.put(key, known);
+		return known;
+	}
+
+	public GpuStructInfo structInfo(string name) { return self.structInfos.get(name); }
+
+	/* Add a type's structs to the module and to an entry's list, members first. */
+	public void useStruct(GpuType gpuType, Vector<int> used) {
+		if (gpuType.kind == "array") {
+			self.useStruct(gpuType.elementType(), used);
+			return;
 		}
-		int functionIndex = 0;
-		while (functionIndex < module.functions.length) {
-			GpuPipeline.collectGpuRefs(module.functions.get(functionIndex).body, names, used);
-			functionIndex = functionIndex + 1;
+		if (gpuType.kind != "struct") { return; }
+		GpuStructInfo info = self.structInfos.get(gpuType.structName);
+		for member in info.fields { self.useStruct(member.type, used); }
+		int index = -1;
+		if (self.structIndex.has(info.name)) {
+			index = self.structIndex.get(info.name);
+		} else {
+			index = self.module.structs.length;
+			self.structIndex.put(info.name, index);
+			IRGpuStruct record = IRGpuStruct(info.name);
+			for member in info.fields { record.fields.push(IRGpuField(member.name, self.irType(member.type), member.offset, member.size, member.align)); }
+			record.size = info.size;
+			record.align = info.align;
+			record.cName = info.cName;
+			self.module.structs.push(record);
 		}
-		Vector<IRGpuKernel> kept = [];
-		kernelIndex = 0;
-		while (kernelIndex < module.gpuKernels.length) {
-			IRGpuKernel kernel = module.gpuKernels.get(kernelIndex);
-			if (used.has(kernel.name + "_wgsl")) { kept.push(kernel); }
-			kernelIndex = kernelIndex + 1;
+		if (!used.contains(index)) { used.push(index); }
+	}
+
+	/* ---- functions and entries ---- */
+
+	private int addFunction(GpuFunctionInfo info, GpuEntryInfo? entry, Map<string, bool> taken) {
+		IRGpuFunction built = GpuFunctionBuilder(self, info, entry, taken).build();
+		self.functionIndex.put(info.key, self.module.functions.length);
+		self.module.functions.push(built);
+		return self.functionIndex.get(info.key);
+	}
+
+	class int resourceKind(string kind) {
+		if (kind == "texture") { return IRGPU_RESOURCE_TEXTURE; }
+		if (kind == "storage") { return IRGPU_RESOURCE_STORAGE_TEXTURE; }
+		if (kind == "sampled") { return IRGPU_RESOURCE_SAMPLED_TEXTURE; }
+		if (kind == "sampler") { return IRGPU_RESOURCE_SAMPLER; }
+		return IRGPU_RESOURCE_BUFFER;
+	}
+
+	class int access(string access) {
+		if (access == "write") { return IRGPU_ACCESS_WRITE; }
+		if (access == "readwrite") { return IRGPU_ACCESS_READ_WRITE; }
+		return IRGPU_ACCESS_READ;
+	}
+
+	class int shape(string shape) {
+		if (shape == "pixels") { return IRGPU_DISPATCH_PIXELS; }
+		if (shape == "groups") { return IRGPU_DISPATCH_GROUPS; }
+		return IRGPU_DISPATCH_ELEMENTS;
+	}
+
+	class int stage(string stage) {
+		if (stage == "vertex") { return IRGPU_STAGE_VERTEX; }
+		if (stage == "pixel") { return IRGPU_STAGE_PIXEL; }
+		return IRGPU_STAGE_COMPUTE;
+	}
+
+	private void addEntry(GpuEntryInfo entry, Map<string, bool> names) {
+		GpuFunctionInfo info = entry.typedFunction();
+		Map<string, bool> taken = {};
+		for name in names.keys() { taken.put(name, true); }
+		Vector<IRGpuResource> resources = [];
+		Vector<IRGpuSharedMemory> shared = [];
+		Vector<int> used = [];
+		for key in entry.helpers {
+			for name in self.program.functions.get(key).structs { self.useStruct(GpuType.structOf(name), used); }
 		}
-		module.gpuKernels = kept;
+		for name in info.structs { self.useStruct(GpuType.structOf(name), used); }
+		GpuStructInfo? block = entry.uniformStruct;
+		if (block != null) {
+			IRGpuResource uniforms = IRGpuResource(GpuModuleBuilder.uniformsName(), 0, IRGPU_RESOURCE_UNIFORM_BLOCK, IRGPU_ACCESS_READ);
+			uniforms.element = self.irType(GpuType.structOf(block.name));
+			resources.push(uniforms);
+		}
+		for parameter in entry.params {
+			if (parameter.role != "resource" && parameter.role != "shared") { continue; }
+			string name = parameter.safeName;
+			while (taken.has(name)) { name = name + "_"; }
+			taken.put(name, true);
+			self.useStruct(parameter.type, used);
+			if (parameter.role == "shared") {
+				shared.push(IRGpuSharedMemory(name, self.irType(parameter.type), parameter.length));
+				continue;
+			}
+			IRGpuResource resource = IRGpuResource(name, parameter.slot, GpuModuleBuilder.resourceKind(parameter.kind), GpuModuleBuilder.access(parameter.access));
+			if (parameter.kind == "buffer") { resource.element = self.irType(parameter.type); }
+			resource.dimension = parameter.dimension;
+			resource.sampleType = GpuModuleBuilder.scalarOf(parameter.sample);
+			resource.format = parameter.format;
+			resource.elementIndexed = parameter.elementIndexed();
+			resources.push(resource);
+		}
+		if (block != null) { self.useStruct(GpuType.structOf(block.name), used); }
+		int index = self.addFunction(info, entry, taken);
+		IRGpuEntry record = IRGpuEntry(entry.name, GpuModuleBuilder.stage(entry.stage));
+		record.cName = entry.cName;
+		record.symbol = entry.symbol;
+		record.functionIndex = index;
+		for key in entry.helpers { record.functions.push(self.functionIndex.get(key)); }
+		record.structs = used;
+		record.uniformStruct = block != null ? block.name : "";
+		record.resources = resources;
+		record.shared = shared;
+		record.requiredFeatures = entry.requiredFeatures;
+		if (entry.stage == "compute") {
+			record.dispatchShape = GpuModuleBuilder.shape(entry.shape);
+			record.workgroupX = entry.workgroupX;
+			record.workgroupY = entry.workgroupY;
+			record.workgroupZ = entry.workgroupZ;
+		} else {
+			self.stageInterface(entry, record);
+		}
+		self.module.entries.push(record);
+	}
+
+	/* The stage inputs and outputs of a vertex or pixel entry, and its interface hash. */
+	private void stageInterface(GpuEntryInfo entry, IRGpuEntry record) {
+		GpuStructInfo interfaceStruct = self.program.structs.get(entry.interfaceStruct);
+		Vector<IRGpuInterfaceField> stageFields = [];
+		int location = 0;
+		for (int number = 0; number < interfaceStruct.fields.length; number++) {
+			GpuFieldLayout member = interfaceStruct.fields.get(number);
+			int role = IRGPU_ROLE_POSITION;
+			int where = 0;
+			if (!member.isPosition) {
+				role = member.isFlat ? IRGPU_ROLE_FLAT : IRGPU_ROLE_VARYING;
+				where = location;
+				location++;
+			}
+			stageFields.push(IRGpuInterfaceField(member.name, self.irType(member.type), role, where, number));
+		}
+		if (entry.stage == "vertex") {
+			record.outputs = stageFields;
+			int attribute = 0;
+			for parameter in entry.params {
+				if (parameter.role != "input") { continue; }
+				GpuStructInfo info = self.structInfos.get(parameter.type.structName);
+				int buffer = record.vertexBuffers.length;
+				record.vertexBuffers.push(IRGpuVertexBuffer(info.name, info.size, parameter.perInstance));
+				for (int number = 0; number < info.fields.length; number++) {
+					GpuFieldLayout member = info.fields.get(number);
+					IRGpuInterfaceField input = IRGpuInterfaceField(member.name, self.irType(member.type), IRGPU_ROLE_ATTRIBUTE, attribute, number);
+					input.buffer = buffer;
+					input.offset = member.offset;
+					record.inputs.push(input);
+					attribute++;
+				}
+			}
+		} else {
+			record.inputs = stageFields;
+			if (entry.outputType.kind == "struct") {
+				Vector<GpuFieldLayout> targets = self.structInfos.get(entry.outputType.structName).fields;
+				for (int number = 0; number < targets.length; number++) {
+					GpuFieldLayout target = targets.get(number);
+					record.outputs.push(IRGpuInterfaceField(target.name, self.irType(target.type), IRGPU_ROLE_COLOR, number, number));
+				}
+			} else {
+				record.outputs.push(IRGpuInterfaceField("color", self.irType(entry.outputType), IRGPU_ROLE_COLOR, 0, 0));
+			}
+		}
+		IRGpuStruct structure = self.module.structs.get(self.structIndex.get(interfaceStruct.name));
+		record.interfaceHash = IRGpuModuleRenderer.interfaceHash(structure, stageFields);
+	}
+}
+
+/* Build the unit's IRGpuModule from the analyzed GPU program. */
+class GpuLowerer {
+	private GpuProgram program;
+	private LoweringContext context;
+	private bool unchecked = false;
+
+	public GpuLowerer(GpuProgram program, LoweringContext context) {
+		self.program = program;
+		self.context = context;
+	}
+
+	/* --gpu-unchecked: Stage 4 lowers no bounds guards (section 2.9). */
+	public void setUnchecked(bool enabled) { self.unchecked = enabled; }
+
+	/* Whether module-unit lowering gives an entry to another group: the
+	 * group of the file that declares it (its class's file for a method). */
+	private bool foreign(GpuEntryInfo entry) { return self.context.moduleUnits && self.context.groupOfLine(entry.sourceLine) != self.context.ownedGroup; }
+
+	/* The module of the entry points this unit defines, or null when it defines none. */
+	public IRGpuModule? lowerModule() {
+		Vector<GpuEntryInfo> owned = [];
+		for entry in self.program.entries {
+			if (entry.valid && !self.foreign(entry)) { owned.push(entry); }
+		}
+		if (owned.length == 0) { return null; }
+		return GpuModuleBuilder(self.program, self.unchecked, self.context.sourceLines).build(owned);
 	}
 }
