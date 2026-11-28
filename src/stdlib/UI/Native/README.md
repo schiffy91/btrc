@@ -209,7 +209,7 @@ pipelines and readbacks created through it. Call `poll()` from scheduled UI
 work until it returns true, then `beginFrame(...)` refreshes backing-pixel
 dimensions after layout and skips hidden/empty views; take `frameRenderer()`
 after it, because an offscreen-backed view resizes by making a new renderer.
-`frameRenderer().pass()` is the frame's render pass. Create pipelines of
+`frameRenderer().pass()` is the frame's render pass. `setExtendedDynamicRange(true)` asks for an HDR swapchain on macOS; `currentEdrHeadroom()` and `potentialEdrHeadroom()` report how far above SDR white the view's display can go now and at most (1.0 on SDR displays and on the shim provider). Create pipelines of
 `@gpu vertex` and `@gpu pixel` functions with
 `view.createPipeline(vertexFunction, pixelFunction, state)` and captures with
 `view.readback(...)` so the view closes them before its device. On macOS a frame is

@@ -106,7 +106,12 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 			var focus = MacOSSliderFocus(self);
 			NSNotificationCenter.defaultCenter().addObserverForName(NSWindowDidResignKeyNotification, null, null, focus, self._native);
 			NSNotificationCenter.defaultCenter().addObserverForName(NSApplicationDidResignActiveNotification, null, null, focus, self._native);
-		} catch (string error) { self._native.cancel(); self._view.close(); self._slider = null; throw error; }
+		} catch (string error) {
+			try { self._native.cancel(); } catch (string ignored) {}
+			try { self._view.close(); } catch (string ignored) {}
+			self._slider = null;
+			throw error;
+		}
 	}
 
 	private NSSlider control() {
@@ -377,7 +382,8 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 			self._closing = true;
 			try { self.cancelTracking(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_SOURCE_CLOSING); }
 			catch (string error) { var context = self.stateNode().context(); if (context != null) { context.recordNativeFailure(error); } }
-			self._native.cancel(); self._view.close();
+			try { self._native.cancel(); }
+			finally { self._view.close(); }
 		}
 		return self.pollClose();
 	}

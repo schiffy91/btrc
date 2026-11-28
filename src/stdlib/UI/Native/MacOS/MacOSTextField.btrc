@@ -64,7 +64,12 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 			 * rounded bezel while constructing the scoped native subclass. */
 			control.setBezelStyle(NSTextFieldRoundedBezel);
 			self.setPlaceholder(placeholder); control.setDelegate(self, self._native);
-		} catch (string error) { self._native.cancel(); if (view != null) { view.close(); } self._control = null; throw error; }
+		} catch (string error) {
+			try { self._native.cancel(); } catch (string ignored) {}
+			if (view != null) { try { view.close(); } catch (string ignored) {} }
+			self._control = null;
+			throw error;
+		}
 	}
 
 	private void requireMainThread() {
@@ -282,8 +287,9 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 
 	private void finishEditing() {
 		if (self._focusDepth > 0) { self._focusCancelled = true; }
-		self._editing = false; self._interacting = false; self._composing = false; self.releaseTickets();
-		if (self._editorCallbacks.cancel() == CALLBACK_CANCELLATION_COMPLETE) { self._editor = null; }
+		self._editing = false; self._interacting = false; self._composing = false;
+		try { self.releaseTickets(); }
+		finally { if (self._editorCallbacks.cancel() == CALLBACK_CANCELLATION_COMPLETE) { self._editor = null; } }
 	}
 
 	private void endEditing(bool preserveFocus) {
@@ -345,9 +351,16 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 		var storage = editor.textStorage(); if (storage == null) { throw "Native text storage is unavailable"; }
 		var callbacks = CallbackScope(); self._editor = editor; self._editing = true;
 		self._plainDraft = AppKitText.ownedValue(editor.string()); self._editorCallbacks = callbacks;
-		var center = NSNotificationCenter.defaultCenter();
-		center.addObserverForName(NSTextStorageDidProcessEditingNotification, storage, null, self, callbacks);
-		center.addObserverForName(NSTextViewDidChangeSelectionNotification, editor, null, self, callbacks);
+		try {
+			var center = NSNotificationCenter.defaultCenter();
+			center.addObserverForName(NSTextStorageDidProcessEditingNotification, storage, null, self, callbacks);
+			center.addObserverForName(NSTextViewDidChangeSelectionNotification, editor, null, self, callbacks);
+		} catch (string error) {
+			try { callbacks.cancel(); } catch (string ignored) {}
+			self._editing = false;
+			self._editor = null;
+			throw error;
+		}
 		self.rememberSelection();
 		if (!self._interacting && self._plainDraft != self._accepted) {
 			self.beginInteraction();
@@ -489,9 +502,12 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 
 	public CallbackCancellation pollClose() {
 		self.requireMainThread(); if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
-		var editor = self._editorCallbacks.pollCompletion(); if (editor != CALLBACK_CANCELLATION_COMPLETE) { return editor; }
-		var native = self._native.pollCompletion(); if (native != CALLBACK_CANCELLATION_COMPLETE) { return native; }
-		var state = self._view.pollClose(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self._control = null; self._editor = null; } return state;
+		var editor = self._editorCallbacks.pollCompletion();
+		var native = self._native.pollCompletion();
+		var state = self._view.pollClose();
+		var combined = MacOSView.combineClose(MacOSView.combineClose(editor, native), state);
+		if (combined == CALLBACK_CANCELLATION_COMPLETE) { self._control = null; self._editor = null; }
+		return combined;
 	}
 
 	public CallbackCancellation close() {
@@ -503,8 +519,12 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 			self._changingNative = true;
 			try { var control = self._control; if (control != null) { control.abortEditing(); } }
 			catch (string error) { self.nativeFailure(error); }
-			finally { self._changingNative = false; self.finishEditing(); }
-			self._native.cancel(); self._view.close();
+			finally {
+				self._changingNative = false;
+				try { self.finishEditing(); } catch (string error) { self.nativeFailure(error); }
+				try { self._native.cancel(); } catch (string error) { self.nativeFailure(error); }
+				try { self._view.close(); } catch (string error) { self.nativeFailure(error); }
+			}
 		}
 		return self.pollClose();
 	}

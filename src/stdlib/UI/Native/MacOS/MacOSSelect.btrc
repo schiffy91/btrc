@@ -116,6 +116,8 @@ class MacOSSelect implements ISelect, IMacOSView, IMacOSViewEligibility, IAppKit
 	private NSMenuItem? _presentation;
 	private CallbackScope _native = CallbackScope();
 	private CallbackScope _menuCallbacks = CallbackScope();
+	/* Replaced menus whose callbacks were still entered when cancelled. */
+	private Vector<CallbackScope> _retiringMenuCallbacks = [];
 	private NSMenu? _failedMenu;
 	private CallbackScope? _failedMenuCallbacks;
 	private Vector<string> _titles = [];
@@ -158,7 +160,14 @@ class MacOSSelect implements ISelect, IMacOSView, IMacOSViewEligibility, IAppKit
 			if (cell == null) { throw "Cannot create native selection cell"; }
 			button.setCell(cell); self.setItems([], -1); NSButton native = button; native.setTarget(self, self._native);
 		}
-		catch (string error) { self._native.cancel(); self._menuCallbacks.cancel(); self._view.close(); self._button = null; throw error; }
+		catch (string error) {
+			/* Each cleanup runs; the construction error is the one reported. */
+			try { self._native.cancel(); } catch (string ignored) {}
+			try { self._menuCallbacks.cancel(); } catch (string ignored) {}
+			try { self._view.close(); } catch (string ignored) {}
+			self._button = null;
+			throw error;
+		}
 	}
 
 	private NSPopUpButton control() {
@@ -504,16 +513,30 @@ class MacOSSelect implements ISelect, IMacOSView, IMacOSViewEligibility, IAppKit
 
 	public void setVisible(bool visible) { self._view.setVisible(visible); }
 
+	private CallbackCancellation pollRetiringMenuCallbacks() {
+		CallbackCancellation combined = CALLBACK_CANCELLATION_COMPLETE;
+		for (int index = self._retiringMenuCallbacks.length - 1; index >= 0; index--) {
+			var state = self._retiringMenuCallbacks.get(index).pollCompletion();
+			if (state == CALLBACK_CANCELLATION_COMPLETE) { self._retiringMenuCallbacks.remove(index); }
+			else { combined = MacOSView.combineClose(combined, state); }
+		}
+		return combined;
+	}
+
+	/* Every owner is polled each time, so one still draining never hides
+	 * another's progress. */
 	public CallbackCancellation pollClose() {
 		if (!NSThread.isMainThread()) { throw "Native selections require the main thread"; }
 		if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
-		var menu = self._menuCallbacks.pollCompletion(); if (menu != CALLBACK_CANCELLATION_COMPLETE) { return menu; }
-		var failed = self._failedMenuCallbacks;
-		if (failed != null) { var status = failed.pollCompletion(); if (status != CALLBACK_CANCELLATION_COMPLETE) { return status; } }
-		var native = self._native.pollCompletion(); if (native != CALLBACK_CANCELLATION_COMPLETE) { return native; }
+		var menu = self._menuCallbacks.pollCompletion();
+		var retiring = self.pollRetiringMenuCallbacks();
+		var failedMenu = self._failedMenuCallbacks;
+		var failed = failedMenu != null ? failedMenu.pollCompletion() : CALLBACK_CANCELLATION_COMPLETE;
+		var native = self._native.pollCompletion();
 		var state = self._view.pollClose();
-		if (state == CALLBACK_CANCELLATION_COMPLETE) { self._button = null; self._menu = null; self._presentation = null; self._settlement = null; self._failedMenu = null; self._failedMenuCallbacks = null; }
-		return state;
+		var combined = MacOSView.combineClose(MacOSView.combineClose(MacOSView.combineClose(menu, retiring), MacOSView.combineClose(failed, native)), state);
+		if (combined == CALLBACK_CANCELLATION_COMPLETE) { self._button = null; self._menu = null; self._presentation = null; self._settlement = null; self._failedMenu = null; self._failedMenuCallbacks = null; }
+		return combined;
 	}
 
 	public SelectModel optionsState() {
@@ -544,17 +567,32 @@ class MacOSSelect implements ISelect, IMacOSView, IMacOSViewEligibility, IAppKit
 		if (identical) { return; }
 		if (self._modelRevision == 9223372036854775807LL) { throw "Selection model revisions exhausted"; }
 		var callbacks = CallbackScope();
-		var menu = NSMenu.initWithTitle(MacOSSelectMenu(self, self._modelRevision + 1LL), callbacks, AppKitText.nativeValue("")); if (menu == null) { throw "Cannot create native selection menu"; }
-		menu.setAutoenablesItems(false);
-		for (int itemIndex = 0; itemIndex < titles.length; itemIndex++) {
-			var receiver = MacOSSelectItem(self, self._modelRevision + 1LL, itemIndex); callbacks.track(receiver);
-			var item = NSMenuItem.initWithTitle(MacOSSelectItemFactory(receiver), AppKitText.nativeValue(titles.get(itemIndex)), null, AppKitText.nativeValue("")); if (item == null) { throw "Cannot create native selection item"; }
-			item.setEnabled(enabled.get(itemIndex) && model.availability == SELECT_AVAILABILITY_READY); menu.addItem(item);
+		NSMenu? built = null;
+		NSMenuItem? builtPresentation = null;
+		NSPopUpButtonCell? builtCell = null;
+		/* A menu that fails half-built takes its callbacks with it. */
+		try {
+			var candidate = NSMenu.initWithTitle(MacOSSelectMenu(self, self._modelRevision + 1LL), callbacks, AppKitText.nativeValue("")); if (candidate == null) { throw "Cannot create native selection menu"; }
+			built = candidate;
+			candidate.setAutoenablesItems(false);
+			for (int itemIndex = 0; itemIndex < titles.length; itemIndex++) {
+				var receiver = MacOSSelectItem(self, self._modelRevision + 1LL, itemIndex); callbacks.track(receiver);
+				var item = NSMenuItem.initWithTitle(MacOSSelectItemFactory(receiver), AppKitText.nativeValue(titles.get(itemIndex)), null, AppKitText.nativeValue("")); if (item == null) { throw "Cannot create native selection item"; }
+				item.setEnabled(enabled.get(itemIndex) && model.availability == SELECT_AVAILABILITY_READY); candidate.addItem(item);
+			}
+			var status = NSMenuItem.new(); if (status == null) { throw "Cannot create selection status presentation"; }
+			builtPresentation = status;
+			status.setTitle(AppKitText.nativeValue(selected < 0 ? model.statusText : titles.get(selected)));
+			builtCell = self.cell();
+			candidate.setDelegate(self, callbacks);
+		} catch (string error) {
+			try { callbacks.cancel(); } catch (string ignored) {}
+			throw error;
 		}
-		var presentation = NSMenuItem.new(); if (presentation == null) { throw "Cannot create selection status presentation"; }
-		presentation.setTitle(AppKitText.nativeValue(selected < 0 ? model.statusText : titles.get(selected)));
-		var cell = self.cell();
-		menu.setDelegate(self, callbacks);
+		var menu = built;
+		var presentation = builtPresentation;
+		var cell = builtCell;
+		if (menu == null || presentation == null || cell == null) { throw "Cannot prepare native selection menu"; }
 		self._publishingModel = true;
 		try {
 			try {
@@ -568,10 +606,14 @@ class MacOSSelect implements ISelect, IMacOSView, IMacOSViewEligibility, IAppKit
 					self._failedMenu = menu; self._failedMenuCallbacks = callbacks;
 					self.stateNode().quarantine(); self.nativeFailure(rollback);
 				}
-				if (restored) { callbacks.cancel(); }
+				if (restored) { try { callbacks.cancel(); } catch (string ignored) {} }
 				throw error;
 			}
-			self._menuCallbacks.cancel(); self._menuCallbacks = callbacks; self._menu = menu; self._presentation = presentation;
+			/* The replaced menu's callbacks may still be entered: keep them until they drain. */
+			try { if (self._menuCallbacks.cancel() != CALLBACK_CANCELLATION_COMPLETE) { self._retiringMenuCallbacks.push(self._menuCallbacks); } }
+			catch (string ignored) { self._retiringMenuCallbacks.push(self._menuCallbacks); }
+			self.pollRetiringMenuCallbacks();
+			self._menuCallbacks = callbacks; self._menu = menu; self._presentation = presentation;
 			self._keys = keys; self._titles = titles; self._enabledItems = enabled; self._selected = selected;
 			self._availability = model.availability; self._statusText = model.statusText; self._modelRevision++; self._highlight = selected;
 		} finally { self._publishingModel = false; }
@@ -629,10 +671,30 @@ class MacOSSelect implements ISelect, IMacOSView, IMacOSViewEligibility, IAppKit
 		self._view.requireDetached();
 		if (!self._closing) {
 			self._closing = true;
-			try { self.cancelMenu(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_SOURCE_CLOSING); } catch (string error) { self.nativeFailure(error); }
-			self._menuCallbacks.cancel();
-			if (self._failedMenuCallbacks != null) { self._failedMenuCallbacks.cancel(); }
-			self._native.cancel(); self._view.close();
+			/* Every owner starts closing even when one before it fails; the
+			 * first error is reported once all have. */
+			string firstError = "";
+			try { self.cancelMenu(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_SOURCE_CLOSING); }
+			catch (string error) { self.nativeFailure(error); if (firstError == "") { firstError = error; } }
+			try { self._menuCallbacks.cancel(); }
+			catch (string error) { self.nativeFailure(error); if (firstError == "") { firstError = error; } }
+			for (int index = self._retiringMenuCallbacks.length - 1; index >= 0; index--) {
+				try { self._retiringMenuCallbacks.get(index).cancel(); }
+				catch (string error) { self.nativeFailure(error); if (firstError == "") { firstError = error; } }
+			}
+			var failedMenu = self._failedMenuCallbacks;
+			if (failedMenu != null) {
+				try { failedMenu.cancel(); }
+				catch (string error) { self.nativeFailure(error); if (firstError == "") { firstError = error; } }
+			}
+			try { self._native.cancel(); }
+			catch (string error) { self.nativeFailure(error); if (firstError == "") { firstError = error; } }
+			try { self._view.close(); }
+			catch (string error) { self.nativeFailure(error); if (firstError == "") { firstError = error; } }
+			if (firstError != "") {
+				try { self.pollClose(); } catch (string ignored) {}
+				throw firstError;
+			}
 		}
 		return self.pollClose();
 	}

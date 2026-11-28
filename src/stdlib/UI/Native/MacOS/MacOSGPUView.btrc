@@ -57,7 +57,12 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 
 	public double fittingHeight() { self.requireOpen(); return self._view.fittingHeight(); }
 
-	public void arrange(double x, double y, double width, double height) { self.requireOpen(); self._view.arrange(x, y, width, height); }
+	/* The layer follows the frame at once, so a resize never shows a stretched drawable. */
+	public void arrange(double x, double y, double width, double height) {
+		self.requireOpen();
+		self._view.arrange(x, y, width, height);
+		self._target.refreshBackingSize();
+	}
 
 	public bool isVisible() { self.requireOpen(); return self._view.isVisible(); }
 
@@ -116,6 +121,8 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 		self._target.refreshBackingSize();
 		bool visible = !self.nativeView().isHiddenOrHasHiddenAncestor();
 		renderer.resize(visible ? self._target.pixelWidth() : 0, visible ? self._target.pixelHeight() : 0);
+		/* A reconfigured surface may have reset the layer's EDR state. */
+		if (renderer.isHDR() && self._target.extendedDynamicRangeEnabled() != self._preferHDR) { self._target.setExtendedDynamicRange(self._preferHDR); }
 		return renderer.beginFrame(red, green, blue, alpha);
 	}
 
@@ -149,6 +156,10 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 		return renderer != null && renderer.isHDR();
 	}
 
+	public double currentEdrHeadroom() { self.requireOpen(); return self._target.currentEdrHeadroom(); }
+
+	public double potentialEdrHeadroom() { self.requireOpen(); return self._target.potentialEdrHeadroom(); }
+
 	public GPUReadback readback(int maximumPixels = 16777216) { return GPUReadback.create(self.frameRenderer(), maximumPixels, self._work); }
 
 	public CallbackCancellation close() {
@@ -157,22 +168,38 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 		if (!self._closing) {
 			self._view.requireDetached();
 			self._closing = true;
-			try {
-				self._view.cancelInput();
-				if (self._renderer != null) { self._renderer.close(); }
-				for pipeline in self._pipelines { pipeline.close(); }
-				self._pipelines.clear();
-				self._work.cancel();
-			} catch (string error) { self._error = error; self._closeFailed = true; }
+			/* Every step runs even when one before it fails; the first error is kept. */
+			try { self._view.cancelInput(); }
+			catch (string error) { self.closeFailed(error); }
+			if (self._renderer != null) {
+				try { self._renderer.close(); }
+				catch (string error) { self.closeFailed(error); }
+			}
+			for pipeline in self._pipelines {
+				try { pipeline.close(); }
+				catch (string error) { self.closeFailed(error); }
+			}
+			self._pipelines.clear();
+			try { self._work.cancel(); }
+			catch (string error) { self.closeFailed(error); }
 		}
 		return self.pollClose();
+	}
+
+	private void closeFailed(string error) {
+		if (self._error == "") { self._error = error; }
+		self._closeFailed = true;
 	}
 
 	public CallbackCancellation pollClose() {
 		self.requireExecutor();
 		if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }
 		if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
-		if (self._closeFailed) { return CALLBACK_CANCELLATION_FAILED; }
+		if (self._closeFailed) {
+			/* Still drain admitted work, so its callbacks do not outlive a failed close. */
+			try { self._work.pollCompletion(); } catch (string ignored) {}
+			return CALLBACK_CANCELLATION_FAILED;
+		}
 		try {
 			var work = self._work.pollCompletion();
 			if (work != CALLBACK_CANCELLATION_COMPLETE) { return work; }

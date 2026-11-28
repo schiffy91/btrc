@@ -29,6 +29,14 @@ class MacOSViewEligibility implements IMacOSViewEligibility {
 /* Main-thread view ownership shared by native leaf controls and containers.
  * Managed attachment reserves close for the owning container. */
 class MacOSView implements IMacOSView, IMacOSViewEligibility {
+	/* Two close states as one: a failure wins, then a retryable failure,
+	 * and the pair completes only when both have. */
+	class CallbackCancellation combineClose(CallbackCancellation current, CallbackCancellation next) {
+		if (current == CALLBACK_CANCELLATION_FAILED || next == CALLBACK_CANCELLATION_FAILED) { return CALLBACK_CANCELLATION_FAILED; }
+		if (current == CALLBACK_CANCELLATION_RETRYABLE_FAILURE || next == CALLBACK_CANCELLATION_RETRYABLE_FAILURE) { return CALLBACK_CANCELLATION_RETRYABLE_FAILURE; }
+		return current == CALLBACK_CANCELLATION_COMPLETE && next == CALLBACK_CANCELLATION_COMPLETE ? CALLBACK_CANCELLATION_COMPLETE : CALLBACK_CANCELLATION_PENDING;
+	}
+
 	private MacOSViewEligibility _eligibility = MacOSViewEligibility();
 	private MacOSViewState _state;
 	private NSView? _view;
@@ -199,7 +207,11 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 		self.requireDetached();
 		var view = self._view;
 		if (view == null) { return CALLBACK_CANCELLATION_COMPLETE; }
-		if (!self._closing) { self._closing = true; self._state.close(); self._input.cancel(); }
+		if (!self._closing) {
+			self._closing = true;
+			try { self._state.close(); }
+			finally { self._input.cancel(); }
+		}
 		return self.pollClose();
 	}
 }

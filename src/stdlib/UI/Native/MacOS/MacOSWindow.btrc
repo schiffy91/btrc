@@ -224,7 +224,8 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 			window.setDelegate(self._events, self._callbacks);
 			self.refreshWindowState();
 		} catch (string error) {
-			self.close();
+			/* The construction error is the one to report, not a close failure it caused. */
+			try { self.close(); } catch (string ignored) {}
 			throw error;
 		}
 	}

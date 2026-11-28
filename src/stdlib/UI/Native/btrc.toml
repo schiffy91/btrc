@@ -932,7 +932,8 @@ symbols = [
 	"-[NSView setWantsLayer:]", "-[NSView setClipsToBounds:]", "-[NSView setLayer:]", "-[NSView removeFromSuperview]",
 	"-[NSView convertRectToBacking:]", "+[CAMetalLayer layer]", "-[CAMetalLayer setDrawableSize:]", "-[CAMetalLayer setContentsScale:]",
 	"-[CAMetalLayer setWantsExtendedDynamicRangeContent:]", "-[CAMetalLayer wantsExtendedDynamicRangeContent]",
-	"-[CAMetalLayer btrcSetExtendedSRGB:]"
+	"-[CAMetalLayer btrcSetExtendedSRGB:]", "-[CAMetalLayer btrcConfigureLayerGeometry]", "-[CAMetalLayer btrcSyncGeometryToView:scale:width:height:]",
+	"-[CAMetalLayer btrcCurrentEdrHeadroomForView:]", "-[CAMetalLayer btrcPotentialEdrHeadroomForView:]"
 ]
 os = ["macos"]
 
