@@ -1723,7 +1723,7 @@ method. The numbers come from the Python compiler's optimized IR. BTRSmith
 was not measured.
 
 **Audit.** The registration and write-before-register sites are listed in
-`/Users/alexanderschiffhauer/.cache/btrc/clones/c2-wave4-scratch/step0/audit/`:
+`~/.cache/btrc/clones/c2-wave4-scratch/step0/audit/`:
 `python-sites.tsv` (149 registration rows, 87 write-before-register rows),
 `btrc-sites.tsv` (175 and 73), and a notes file for each. The largest kind
 in both is native adapter state, 64 rows each. The write-before-register
