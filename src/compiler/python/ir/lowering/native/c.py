@@ -375,7 +375,12 @@ class CNativeLowerer:
             arguments.insert(output.parameter_index, IRAddressOf(interface))
             statements.extend(
                 [
-                    IRAssign(IRFieldAccess(owner, "status", arrow=True), IRCall(declaration.name, arguments)),
+                    IRAssign(
+                        IRFieldAccess(owner, "status", arrow=True),
+                        self._exceptions.native_value(
+                            IRCall(declaration.name, arguments), self._types.render(output.status_type)
+                        ),
+                    ),
                     IRAssign(
                         IRFieldAccess(owner, "value", arrow=True),
                         IRCast(
@@ -428,7 +433,14 @@ class CNativeLowerer:
             arguments = [native_arguments[index] for index in range(len(native_arguments))]
         else:
             arguments.insert(output.parameter_index, IRAddressOf(native))
-        statements.append(IRAssign(IRFieldAccess(owner, "status", arrow=True), IRCall(declaration.name, arguments)))
+        statements.append(
+            IRAssign(
+                IRFieldAccess(owner, "status", arrow=True),
+                self._exceptions.native_value(
+                    IRCall(declaration.name, arguments), self._types.render(output.status_type)
+                ),
+            )
+        )
         if offset:
             difference = IRBinOp(address, "-", base)
             valid = IRBinOp(
@@ -587,7 +599,12 @@ class CNativeLowerer:
                 ready,
                 IRBlock(
                     [
-                        IRAssign(status, IRCall(declaration.name, arguments)),
+                        IRAssign(
+                            status,
+                            self._exceptions.native_value(
+                                IRCall(declaration.name, arguments), self._types.render(output.status_type)
+                            ),
+                        ),
                         IRAssign(called, IRLiteral("true")),
                         IRIf(
                             IRBinOp(
@@ -662,7 +679,10 @@ class CNativeLowerer:
             [
                 IRAssign(
                     IRFieldAccess(owner, "status", arrow=True),
-                    IRCall(output.sized_resource.native_function, native_arguments),
+                    self._exceptions.native_value(
+                        IRCall(output.sized_resource.native_function, native_arguments),
+                        self._types.render(output.status_type),
+                    ),
                 ),
                 IRAssign(IRFieldAccess(owner, "size", arrow=True), size),
                 IRAssign(

@@ -997,6 +997,37 @@ int main() {
     run_native_executable(compiled.c_source, root, sdk, triple, True, frameworks=())
 
 
+def test_owned_output_preserves_wide_status_and_releases_native_field_on_throw(unique_project, native_compile):
+    source, sdk, triple = unique_project
+    root = source.parent.parent
+    header, _ = configure_owned_output(source)
+    header.write_text(
+        header.read_text()
+        .replace("static inline int WidgetAcquire(", "static inline long long WidgetAcquire(")
+        .replace("return mode == 0 ? 0 : -37;", "return mode == 0 ? 0 : -4294967333LL;")
+    )
+    source.write_text("""import ./Foundation.btrc;
+class Holder {
+    public WidgetRef? field;
+    public Holder() {
+        var result = WidgetAcquire(1);
+        self.field = result.value;
+        assert(result.status == -4294967333LL);
+        throw "after adoption";
+    }
+}
+int main() {
+    try { var owner = Holder(); assert(owner == null); }
+    catch (string error) { assert(error == "after adoption"); }
+    assert(WidgetDestroyed() == 1 && WidgetLive() == 0);
+    return 0;
+}
+""")
+    compiled = native_compile(source)
+    assert compiled.successful, str(compiled.failure) + str(compiled.diagnostics)
+    run_native_executable(compiled.c_source, root, sdk, triple, True, frameworks=())
+
+
 @pytest.mark.parametrize(
     "mutation, diagnostic",
     [

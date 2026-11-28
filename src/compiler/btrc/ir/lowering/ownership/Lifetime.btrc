@@ -482,7 +482,7 @@ class ManagedLifetimeLowerer {
 
 	public IRNode releaseRuntime(IRNode value, string runtimeType) {
 		if (self.managedValues.isNativeName(runtimeType)) {
-			return IRNode.call(self.managedValues.cleanupSymbol(runtimeType), [value]);
+			return self.releaseCall(self.managedValues.cleanupSymbol(runtimeType), [value]);
 		}
 		if (runtimeType == self.managedValues.stringRuntimeType()) {
 			self.context.referenceHelper("__btrc_string_release");

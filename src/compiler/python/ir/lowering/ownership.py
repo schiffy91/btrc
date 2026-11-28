@@ -1575,7 +1575,7 @@ class ManagedLifetimeLowerer:
 
     def release_emitted_value(self, value, emitted_name: str):
         if self._values.is_native_name(emitted_name):
-            return IRCall(callee=self._values.native_lifetime_symbol(emitted_name, "release"), args=[value])
+            return self.release_call(self._values.native_lifetime_symbol(emitted_name, "release"), [value])
         if emitted_name == STRING_RUNTIME_NAME:
             helper = "__btrc_string_release"
             self._session.require_helper(helper)
