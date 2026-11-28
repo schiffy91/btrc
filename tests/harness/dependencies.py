@@ -13,7 +13,10 @@ Four sources are read, none of which needs a compiler or a toolchain:
   module includes, followed through first-party `#include "…"` lines;
 - literal run-time loads (`dlopen`, `LoadLibrary`) and literal process
   launches;
-- source that carries someone else's copyright notice (bundled code).
+- source that carries someone else's copyright notice (bundled code), unless
+  an `os-interfaces` row names it as the declarations of an interface the
+  operating system provides, copied from its vendor so that no SDK is needed
+  at compile time (the Khronos Vulkan headers, gpu-native decision 24).
 
 `binary` reads a built ELF, PE or Mach-O file's own import list and classifies
 it by the same policy, so a test can prove what a program really links.
@@ -137,6 +140,13 @@ class DependencyPolicy:
         }
         self.dependencies = tuple(document.get("dependencies", ()))
         self.bundled = tuple(document.get("bundled", ()))
+        self.os_interfaces = tuple(document.get("os-interfaces", ()))
+        for row in self.os_interfaces:
+            for key in ("name", "path", "os", "source"):
+                if key not in row:
+                    raise ValueError(f"{path}: an os-interfaces row lacks {key!r}: {row}")
+            if not row["path"].startswith("src/") or not row["path"].endswith("/"):
+                raise ValueError(f"{path}: an os-interfaces path is a directory under src/: {row['path']}")
         self.standard_data = tuple(document.get("standard-data", ()))
         self.pending = tuple(document.get("pending", ()))
         self.decisions = tuple(document.get("decisions", ()))
@@ -621,6 +631,8 @@ class DependencyAudit:
                     continue
                 noticed = path.name.upper().startswith(NOTICE_FILES) or NOTICE.search(path.read_text(errors="replace"))
                 if not noticed:
+                    continue
+                if any(relative.startswith(row["path"]) for row in self.policy.os_interfaces):
                     continue
                 row = next((row for row in self.policy.bundled if relative.startswith(row["path"])), None)
                 if row is None:

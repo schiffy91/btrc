@@ -135,6 +135,16 @@ libraries = ["wgpu_native"]
 headers = ["webgpu.h", "wgpu.h"]
 binaries = ["libwgpu_native.so", "libwgpu_native.dylib", "*/libwgpu_native.dylib", "wgpu_native.dll"]
 
+# Declarations of an interface the operating system provides, copied from its
+# vendor so that compiling needs no SDK (docs/design/gpu-native.md, decision 24).
+# They carry the vendor's notice, which is not bundled code: the system's own
+# loader implements what they declare, and the backend loads it at run time.
+[[os-interfaces]]
+name = "Vulkan API headers (Khronos Vulkan-Headers, Apache-2.0 OR MIT)"
+path = "src/stdlib/GPU/Vulkan/khronos/"
+os = ["linux", "android", "windows"]
+source = "https://github.com/KhronosGroup/Vulkan-Headers"
+
 # A Linux GPU driver needs actual wl_display and wl_surface objects on the
 # same connection. Ordinary Wayland windows must work without this load.
 [[feature-loads]]
@@ -275,8 +285,8 @@ title = "The display client library a Linux GPU surface needs"
 text = """
 Target native Wayland. Ordinary windows and controls use a first-party client of the
 compositor protocol. GPU presentation may use libwayland-client as part of the
-wgpu-native surface integration. The driver requires a real wl_display and wl_surface
-owned by the same connection. Limit the allowance to GPU windows and verify actual loads.
+GPU driver's surface integration (wgpu-native, and Vulkan's VK_KHR_wayland_surface).
+The driver requires a real wl_display and wl_surface owned by the same connection. Limit the allowance to GPU windows and verify actual loads.
 Preserve X11 compatibility where inexpensive. Do not undertake a new X11 backend or
 require Xwayland for a Wayland session.
 """

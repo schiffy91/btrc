@@ -191,6 +191,23 @@ def test_a_header_load_launch_and_bundled_notice_are_each_reported(tmp_path: Pat
     )
 
 
+def test_os_interface_declarations_are_not_bundled_code(tmp_path: Path) -> None:
+    """A vendor's notice under an os-interfaces path is an OS interface; the same file elsewhere is bundled."""
+    stdlib, runtime = _copy(tmp_path)
+    rows = DependencyPolicy().os_interfaces
+    assert [row["path"] for row in rows] == ["src/stdlib/GPU/Vulkan/khronos/"]
+    declared = tmp_path / rows[0]["path"] / "vulkan_probe.h"
+    declared.parent.mkdir(parents=True, exist_ok=True)
+    declared.write_text(
+        "/* Copyright 2015-2026 The Khronos Group Inc.\n * SPDX-License-Identifier: Apache-2.0 OR MIT */\n"
+    )
+    elsewhere = stdlib / "GPU" / "vulkan_probe.h"
+    elsewhere.write_text(declared.read_text())
+    findings = {item.name for item in DependencyAudit(stdlib=stdlib, runtime=runtime)._bundled()}
+    assert "src/stdlib/GPU/vulkan_probe.h" in findings
+    assert not any(name.startswith(rows[0]["path"]) for name in findings)
+
+
 def test_a_removed_requirement_makes_its_pending_row_stale(tmp_path: Path) -> None:
     pending = DependencyPolicy().pending
     if not pending:
