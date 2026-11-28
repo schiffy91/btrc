@@ -34,10 +34,9 @@
 //! CoreAudio and the Linux one on ALSA's kernel interface and the Pulse
 //! protocol, none of which Windows has. A Windows provider would drive
 //! WASAPI (MMDevice endpoints), and none is written yet.
-//! @platform ios unsupported No provider: the macOS provider selects devices
-//! through the HAL's device list and an AUHAL unit, which iOS does not offer.
-//! An iOS provider would configure an `AVAudioSession` and run the RemoteIO
-//! audio unit, and none is written yet.
+//! On iOS the provider uses AVAudioSession and a RemoteIO output unit. An
+//! input stream requires microphone permission. Ports on the current route
+//! supply output; available input ports can be selected by their UIDs.
 //! @platform android unsupported No provider: the Linux provider is not
 //! selected for Android, whose apps cannot open the kernel's PCM devices and
 //! have no Pulse server. An Android provider would use AAudio, and none is

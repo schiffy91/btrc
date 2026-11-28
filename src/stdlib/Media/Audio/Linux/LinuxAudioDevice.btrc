@@ -773,6 +773,7 @@ class AlsaPlatform implements IAudioDevicePlatform {
 		var output = self._inventory.find(request.outputDeviceId());
 		var input = request.hasInput() ? self._inventory.find(request.inputDeviceId()) : null;
 		if (output == null || (request.hasInput() && input == null)) { return AudioSessionSetup.failed(AUDIO_DEVICE_NOT_FOUND, null); }
+		if (request.stream().exclusive() && (!output.path(false).startsWith("/dev/snd/pcm") || (input != null && !input.path(true).startsWith("/dev/snd/pcm")))) { return AudioSessionSetup.failed(AUDIO_DEVICE_UNSUPPORTED_FORMAT, null, "Exclusive access requires a kernel PCM endpoint"); }
 		var stream = AlsaStream();
 		self._stream = stream;
 		var status = stream.prepare(input, output, request, program);

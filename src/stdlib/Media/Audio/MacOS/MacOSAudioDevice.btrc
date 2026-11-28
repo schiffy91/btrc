@@ -1015,6 +1015,7 @@ class CoreAudioPlatform implements IAudioDevicePlatform {
 	public AudioDeviceInventoryResult inventory() { return self._inventory.refresh(); }
 
 	public AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory) {
+		if (request.stream().exclusive()) { return AudioSessionSetup.failed(AUDIO_DEVICE_UNSUPPORTED_FORMAT, null, "This provider cannot guarantee exclusive access"); }
 		var output = self._inventory.find(request.outputDeviceId());
 		var input = request.hasInput() ? self._inventory.find(request.inputDeviceId()) : null;
 		if (output == null || (request.hasInput() && input == null)) { return AudioSessionSetup.failed(AUDIO_DEVICE_NOT_FOUND, null); }

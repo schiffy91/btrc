@@ -204,3 +204,86 @@ os = ["macos"]
 name = "AudioToolbox"
 modules = ["MacOS.MacOSAudioDevice"]
 os = ["macos"]
+
+[[package.providers]]
+module = "Audio"
+implementation = "Native.AudioProvider"
+os = ["ios"]
+
+[[native.bindings]]
+module = "Native.AudioProvider"
+header = "Native/Device.h"
+language = "c"
+standard = "c11"
+os = ["ios"]
+symbols = [
+    "BtrcAudioInventory", "BtrcAudioSession", "BtrcAudioDeviceRow", "BtrcAudioPeriod", "BtrcAudioCallback",
+    "btrcAudioEnumerate", "btrcAudioFreeDevices", "btrcAudioDeviceCount", "btrcAudioDeviceAt", "btrcAudioOpen",
+    "btrcAudioSetCallback", "btrcAudioStart", "btrcAudioStop", "btrcAudioFault", "btrcAudioEpoch", "btrcAudioClose"
+]
+read-only-borrows = ["btrcAudioOpen.inputId", "btrcAudioOpen.outputId"]
+borrowed-parameters = ["btrcAudioDeviceCount.devices", "btrcAudioDeviceAt.devices", "btrcAudioStart.stream",
+    "btrcAudioStop.stream", "btrcAudioFault.stream", "btrcAudioEpoch.stream", "btrcAudioSetCallback.stream"]
+realtime-safe = ["btrcAudioEpoch"]
+
+[native.bindings.resources.BtrcAudioInventory]
+ownership = "unique"
+release = "btrcAudioFreeDevices"
+[native.bindings.owned-outputs."btrcAudioEnumerate.devices"]
+result = "NativeAudioDevicesResult"
+
+[native.bindings.resources.BtrcAudioSession]
+ownership = "unique"
+release = "btrcAudioClose"
+release-consumption = "success-or-indeterminate"
+cleanup-status = "abort"
+[native.bindings.owned-outputs."btrcAudioOpen.stream"]
+result = "NativeAudioOpenResult"
+
+[native.bindings.callbacks."btrcAudioSetCallback.data"]
+name = "installNativeAudioRender"
+record = "BtrcAudioCallback"
+field = "process"
+context = "context"
+context-index = 0
+size = "size"
+interface = "INativeAudioRender"
+invocation = "NativeAudioInvocation"
+lifetime = "stored"
+executor = "realtime"
+failure = "abort"
+owner = "stream"
+unregister = "btrcAudioStop"
+cancellation = "entry-barrier"
+activation-failure = "abort"
+[native.bindings.callbacks."btrcAudioSetCallback.data".operations]
+epoch = "btrcAudioEpoch.stream"
+
+[[native.sources]]
+path = "Native/Device.c"
+language = "c"
+standard = "c11"
+modules = ["Native.AudioProvider"]
+os = ["ios"]
+
+[[native.sources]]
+path = "IOS/RemoteIO.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Native.AudioProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "AVFAudio"
+modules = ["Native.AudioProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "AudioToolbox"
+modules = ["Native.AudioProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["Native.AudioProvider"]
+os = ["ios"]

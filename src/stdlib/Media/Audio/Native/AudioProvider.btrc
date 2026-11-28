@@ -1,0 +1,186 @@
+import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
+import Library.Interop.Callback;
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+import Library.Media.Realtime.OwnedBuffer;
+
+class NativeAudioReceiver implements INativeAudioRender {
+	private float* _inputData;
+	private float* _outputData;
+	private int* _inputMapData;
+	private int* _outputMapData;
+	private RealtimeAudioProgram _program;
+	private RealtimeAudioProcess _process;
+	private void* _context;
+	private int _frames;
+	private int _ins;
+	private int _outs;
+	private OwnedBuffer<int> _inputMap;
+	private OwnedBuffer<int> _outputMap;
+	private OwnedBuffer<float> _input;
+	private OwnedBuffer<float> _output;
+
+	public NativeAudioReceiver(DuplexAudioOpenRequest request, RealtimeAudioProgram program) {
+		self._program = program;
+		self._process = program.invokePointer();
+		self._context = program.context();
+		self._frames = request.stream().bufferFrames();
+		self._ins = request.hasInput() ? request.inputChannels().length : 0;
+		self._outs = request.outputChannels().length;
+		int inputs = self._ins > 0 ? self._ins : 1;
+		self._inputMap = new OwnedBuffer<int>((size_t)inputs);
+		self._outputMap = new OwnedBuffer<int>((size_t)self._outs);
+		self._input = new OwnedBuffer<float>((size_t)(inputs * self._frames));
+		self._output = new OwnedBuffer<float>((size_t)(self._outs * self._frames));
+		if (!self.opened()) { return; }
+		self._inputData = self._input.borrow();
+		self._outputData = self._output.borrow();
+		self._inputMapData = self._inputMap.borrow();
+		self._outputMapData = self._outputMap.borrow();
+		for (int i = 0; i < self._ins; i++) { self._inputMap.set((size_t)i, request.inputChannels().at(i)); }
+		for (int i = 0; i < self._outs; i++) { self._outputMap.set((size_t)i, request.outputChannels().at(i)); }
+	}
+
+	public bool opened() { return self._inputMap.opened() && self._outputMap.opened() && self._input.opened() && self._output.opened(); }
+
+	public @realtime int invoke(NativeAudioInvocation invocation, const BtrcAudioPeriod* period) {
+		int ins = self._ins;
+		int outs = self._outs;
+		int frames = period->frames;
+		var input = Span(self._inputData, (size_t)(ins * frames));
+		var output = Span(self._outputData, (size_t)(outs * frames));
+		if (ins > 0 && period->input != null) {
+			RealtimeAudioSamples.gather(Span(period->input, (size_t)(frames * period->inputChannels)), period->inputChannels, Span((const int*)self._inputMapData, (size_t)ins), input, frames);
+		} else { RealtimeAudioSamples.silence(input); }
+		RealtimeAudioSamples.silence(output);
+		struct AudioBlockView block = {ins, outs, frames, ins > 0 ? period->inputFrame : 0ULL, period->outputFrame, invocation.epoch(), period->hostNanoseconds, period->flags};
+		self._process(self._context, block, Span((const float*)self._inputData, (size_t)(frames * ins)), output);
+		RealtimeAudioSamples.scatter(Span((const float*)self._outputData, (size_t)(frames * outs)), Span((const int*)self._outputMapData, (size_t)outs), Span(period->output, (size_t)(frames * period->outputChannels)), period->outputChannels, frames);
+		return 0;
+	}
+}
+
+@realtime int nativeAudioSilence(const BtrcAudioPeriod* period) { return 0; }
+
+class NativeAudioBackend implements IAudioSessionBackend {
+	private BtrcAudioSession? _stream;
+	private NativeAudioReceiver _receiver;
+	private CallbackScope? _scope;
+	private unsigned long long _epoch;
+	private bool _indeterminate;
+
+	public NativeAudioBackend(NativeAudioReceiver receiver) { self._receiver = receiver; }
+
+	public AudioDeviceStatus open(DuplexAudioOpenRequest request, int inputs, int outputs) {
+		unsigned long long epoch = 0ULL;
+		var result = btrcAudioOpen(request.inputDeviceId(), request.outputDeviceId(), inputs, outputs, request.stream().sampleRate(), request.stream().bufferFrames(), request.stream().exclusive() ? 1 : 0, &epoch);
+		self._epoch = epoch;
+		self._stream = result.value;
+		return (AudioDeviceStatus)result.status;
+	}
+	public unsigned long long epoch() { return self._epoch; }
+	public AudioDeviceStatus start() {
+		if (self._stream == null) { return AUDIO_DEVICE_WRONG_STATE; }
+		if (self._scope == null) {
+			var scope = new CallbackScope();
+			installNativeAudioRender(self._stream, self._receiver, nativeAudioSilence, scope);
+			self._scope = scope;
+		}
+		return (AudioDeviceStatus)btrcAudioStart(self._stream);
+	}
+	public AudioDeviceStatus suspend() {
+		if (self._scope == null) { return AUDIO_DEVICE_WRONG_STATE; }
+		if (self._scope.cancel() == CALLBACK_CANCELLATION_FAILED) { self._indeterminate = true; return AUDIO_DEVICE_INDETERMINATE; }
+		return AUDIO_DEVICE_OK;
+	}
+	public AudioDeviceStatus drain() {
+		var scope = self._scope;
+		if (scope == null || self._stream == null) { return AUDIO_DEVICE_WRONG_STATE; }
+		for (int i = 0; i < 5000; i++) {
+			var state = scope.pollCompletion();
+			if (state == CALLBACK_CANCELLATION_FAILED) { self._indeterminate = true; return AUDIO_DEVICE_INDETERMINATE; }
+			if (state == CALLBACK_CANCELLATION_COMPLETE) { return (AudioDeviceStatus)btrcAudioFault(self._stream); }
+			Timer.sleepMillis(1);
+		}
+		return AUDIO_DEVICE_BUSY;
+	}
+	public AudioDeviceStatus close() {
+		if (self._indeterminate) { return AUDIO_DEVICE_INDETERMINATE; }
+		if (self._scope != null) {
+			var state = self._scope.cancel();
+			if (state == CALLBACK_CANCELLATION_FAILED) { self._indeterminate = true; return AUDIO_DEVICE_INDETERMINATE; }
+			if (state != CALLBACK_CANCELLATION_COMPLETE) { return AUDIO_DEVICE_BUSY; }
+			self._scope = null;
+		}
+		if (self._stream != null) {
+			if (self._stream.close() != 0) { self._indeterminate = true; return AUDIO_DEVICE_INDETERMINATE; }
+			self._stream = null;
+		}
+		return AUDIO_DEVICE_OK;
+	}
+}
+
+class NativeAudioPlatform implements IAudioDevicePlatform {
+	private Vector<AudioDeviceDescriptor> _previous = [];
+	private unsigned long long _generation;
+
+	public string name() {
+#if defined(_WIN32)
+		return "WASAPI";
+#elif defined(__ANDROID__)
+		return "AAudio";
+#else
+		return "RemoteIO";
+#endif
+	}
+
+	public AudioDeviceInventoryResult inventory() {
+		var result = btrcAudioEnumerate();
+		var devices = result.value;
+		if (result.status != 0 || devices == null) {
+#if defined(__ANDROID__)
+			if (result.status == -26) { return AudioDeviceInventoryResult.Failed(AUDIO_DEVICE_UNAVAILABLE, "AAudio requires Android API level 26 or later"); }
+#endif
+			return AudioDeviceInventoryResult.Failed(result.status == 0 ? AUDIO_DEVICE_FAILED : (AudioDeviceStatus)result.status, self.name() + " could not enumerate audio devices");
+		}
+		Vector<AudioDeviceDescriptor> rows = [];
+		for (int i = 0; i < btrcAudioDeviceCount(devices); i++) {
+			BtrcAudioDeviceRow row;
+			if (btrcAudioDeviceAt(devices, i, &row) != 0) { return AudioDeviceInventoryResult.Failed(AUDIO_DEVICE_FAILED, "Audio device descriptor disappeared"); }
+			var capability = AudioStreamCapability.unknown();
+			if (row.rateCount > 0) {
+				Vector<AudioSampleRateRange> rates = [];
+				for (int j = 0; j < row.rateCount; j++) { rates.push(AudioSampleRateRange.exact(row.rates[j])); }
+				capability = AudioStreamCapability.available(rates, row.rate, row.minimumFrames, row.maximumFrames, row.currentFrames);
+			}
+			rows.push(AudioDeviceDescriptor(Strings.copy(row.id), Strings.copy(row.name), row.inputs, row.outputs, row.defaultInput != 0, row.defaultOutput != 0, capability));
+		}
+		self._generation = AudioDeviceInventory.nextGeneration(self._generation, !AudioDeviceInventory.sameDevices(rows, self._previous));
+		if (self._generation == 0ULL) { return AudioDeviceInventoryResult.Failed(AUDIO_DEVICE_FAILED, "Audio inventory generation exhausted"); }
+		self._previous = rows;
+		return AudioDeviceInventoryResult.Available(AudioDeviceInventory(self._generation, rows));
+	}
+
+	public AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory) {
+		var receiver = new NativeAudioReceiver(request, program);
+		if (!receiver.opened()) { return AudioSessionSetup.failed(AUDIO_DEVICE_FAILED, null); }
+		var backend = new NativeAudioBackend(receiver);
+		int inputs = 0;
+		int outputs = 0;
+		for (int i = 0; i < inventory.length; i++) {
+			var row = inventory.at(i);
+			if (request.hasInput() && row.id() == request.inputDeviceId()) { inputs = row.inputChannels(); }
+			if (row.id() == request.outputDeviceId()) { outputs = row.outputChannels(); }
+		}
+		var status = backend.open(request, inputs, outputs);
+		if (status != AUDIO_DEVICE_OK) { return AudioSessionSetup.failed(status, backend); }
+		var refreshed = self.inventory();
+		if (!refreshed.succeeded()) { return AudioSessionSetup.failed(refreshed.status(), backend, refreshed.message()); }
+		return AudioSessionSetup.prepared(backend, refreshed.inventory().generation());
+	}
+}
+
+class AudioProvider {
+	class AudioDeviceProviderOpenResult open() { return PlatformAudioDeviceProvider.open(NativeAudioPlatform()); }
+}
