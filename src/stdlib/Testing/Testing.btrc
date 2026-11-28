@@ -1,25 +1,94 @@
-/* btrc standard library: structured assertions, isolated test directories, and test suites. */
+//! Assertions, scratch directories and test suites for btrc test programs.
+//!
+//! A failed check throws a string that says what was expected and what was
+//! found. A `TestSuite` runs named cases, catches each case's failure, prints
+//! one line per failure and a summary, and returns the exit status for
+//! `main`. `TestDir` gives a case its own temporary directory and removes it
+//! when the last reference goes away.
+//!
+//! @example
+//!     import Library.Testing;
+//!
+//!     void addsUp() {
+//!         Expect.intEq(2 + 2, 4, "sum");
+//!         Expect.strEq(f"{2 + 2}", "4");
+//!     }
+//!
+//!     void writesAFile() {
+//!         TestDir dir = TestDir("doc-example-");
+//!         string written = dir.writeFile("notes/today.txt", "hello");
+//!         Expect.isTrue(written.endsWith("today.txt"));
+//!     }
+//!
+//!     int main() {
+//!         TestSuite suite = TestSuite("doc_example");
+//!         suite.add("adds_up", addsUp).add("writes_a_file", writesAFile);
+//!         return suite.run();
+//!     }
 
 import Library.System.FileSystem;
 import Library.System.Terminal.Console;
 
+/// Checks that throw a descriptive string when they fail.
+///
+/// Most checks are class methods: `Expect.intEq(actual, expected)`. The
+/// generic checks `eq`, `ne`, `isNull`, `notNull` and `throwsWith` are
+/// instance methods, so call them on an `Expect()` value. Every check takes an
+/// optional `message`; when it is given, the thrown text starts with it.
+///
+/// @example
+///     import Library.Testing;
+///
+///     Expect.isTrue(3 > 2);
+///     Expect.contains("btrc test", "test");
+///     Expect check = Expect();
+///     check.eq(7, 7);
+///     string? missing = null;
+///     check.isNull(missing);
+///     try {
+///         Expect.intEq(1, 2, "counter");
+///         return 1;
+///     } catch (string failure) {
+///         if (failure != "counter: expected 2, got 1") { return 1; }
+///     }
 class Expect {
+	/// Creates a value to call the generic checks on; it holds no state.
 	public Expect() {}
 
+	/// Fails unconditionally.
+	///
+	/// @param message what to throw; null or "" throws "assertion failed"
+	/// @throws `message`, always
 	class void fail(string message = "assertion failed") { throw message == null || message.isEmpty() ? "assertion failed" : message; }
 
+	/// Checks that a condition holds.
+	///
+	/// @param message what to throw when it does not; "" throws "assertion
+	/// failed"
+	/// @throws `message` when `condition` is false
 	class void isTrue(bool condition, string message = "expected condition to be true") {
 		if (!condition) {
 			Expect.fail(message);
 		}
 	}
 
+	/// Checks that a condition does not hold.
+	///
+	/// @param message what to throw when it does; "" throws "assertion failed"
+	/// @throws `message` when `condition` is true
 	class void isFalse(bool condition, string message = "expected condition to be false") {
 		if (condition) {
 			Expect.fail(message);
 		}
 	}
 
+	/// Checks that two strings have the same contents.
+	///
+	/// Two nulls are equal; null and any string, "" included, are not.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected "<expected>", got "<actual>"` when they differ, with
+	/// `<null>` shown for a null side and `message: ` in front when given
 	class void strEq(string actual, string expected, string message = "") {
 		if (actual != expected) {
 			string shownActual = actual == null ? "<null>" : f"\"{actual}\"";
@@ -29,6 +98,12 @@ class Expect {
 		}
 	}
 
+	/// Checks that a string differs from one it must not equal.
+	///
+	/// @param unexpected the value `actual` must not have; null matches only
+	/// null
+	/// @param message a prefix for the failure text
+	/// @throws `expected value different from "<actual>"` when they are equal
 	class void strNe(string actual, string unexpected, string message = "") {
 		if (actual == unexpected) {
 			string shown = actual == null ? "<null>" : f"\"{actual}\"";
@@ -37,6 +112,13 @@ class Expect {
 		}
 	}
 
+	/// Checks that two integers are equal.
+	///
+	/// Both sides are `long long`; cast unsigned and pointer-sized values
+	/// explicitly, as in `Expect.intEq((long long)items.length, 3LL)`.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected <expected>, got <actual>` when they differ
 	class void intEq(long long actual, long long expected, string message = "") {
 		if (actual != expected) {
 			string detail = f"expected {expected}, got {actual}";
@@ -44,6 +126,11 @@ class Expect {
 		}
 	}
 
+	/// Checks that an integer differs from one it must not equal.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected integer different from <unexpected>` when they are
+	/// equal
 	class void intNe(long long actual, long long unexpected, string message = "") {
 		if (actual == unexpected) {
 			string detail = f"expected integer different from {unexpected}";
@@ -51,6 +138,10 @@ class Expect {
 		}
 	}
 
+	/// Checks that two booleans are equal.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected <expected>, got <actual>` when they differ
 	class void boolEq(bool actual, bool expected, string message = "") {
 		if (actual != expected) {
 			string detail = f"expected {expected}, got {actual}";
@@ -58,6 +149,16 @@ class Expect {
 		}
 	}
 
+	/// Checks that two `Bytes` values hold the same bytes.
+	///
+	/// This compares contents; the generic `eq` compares `Bytes` by identity.
+	/// Two nulls are equal.
+	///
+	/// @param message a prefix for the failure text; when exactly one side is
+	/// null, `message` alone is thrown if given
+	/// @throws `expected <n> bytes (<hex>), got <m> bytes (<hex>)` when the
+	/// contents differ, and `expected equal Bytes values, got null mismatch`
+	/// when exactly one side is null and no message was given
 	class void bytesEq(Bytes actual, Bytes expected, string message = "") {
 		if (actual == null || expected == null) {
 			if (actual != expected) {
@@ -71,6 +172,11 @@ class Expect {
 		}
 	}
 
+	/// Checks that a string contains a substring.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected "<haystack>" to contain "<needle>"` when it does not,
+	/// or when either side is null
 	class void contains(string haystack, string needle, string message = "") {
 		if (haystack == null || needle == null || !haystack.contains(needle)) {
 			string shownHaystack = haystack == null ? "<null>" : f"\"{haystack}\"";
@@ -80,6 +186,12 @@ class Expect {
 		}
 	}
 
+	/// Checks that a string does not contain a substring.
+	///
+	/// A null on either side passes.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected "<haystack>" not to contain "<needle>"` when it does
 	class void notContains(string haystack, string needle, string message = "") {
 		if (haystack != null && needle != null && haystack.contains(needle)) {
 			string detail = f"expected \"{haystack}\" not to contain \"{needle}\"";
@@ -87,6 +199,11 @@ class Expect {
 		}
 	}
 
+	/// Checks that a string starts with a prefix.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected "<text>" to start with "<prefix>"` when it does not,
+	/// or when either side is null
 	class void startsWith(string text, string prefix, string message = "") {
 		if (text == null || prefix == null || !text.startsWith(prefix)) {
 			string shownText = text == null ? "<null>" : f"\"{text}\"";
@@ -96,6 +213,11 @@ class Expect {
 		}
 	}
 
+	/// Checks that a string ends with a suffix.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected "<text>" to end with "<suffix>"` when it does not, or
+	/// when either side is null
 	class void endsWith(string text, string suffix, string message = "") {
 		if (text == null || suffix == null || !text.endsWith(suffix)) {
 			string shownText = text == null ? "<null>" : f"\"{text}\"";
@@ -105,6 +227,21 @@ class Expect {
 		}
 	}
 
+	/// Runs an action and checks that it throws.
+	///
+	/// `action` is a plain function or a lambda that captures nothing; a
+	/// capturing lambda does not compile here. To pass a value in, use
+	/// `throwsWith`.
+	///
+	/// @param action the code expected to throw
+	/// @param expectedSubstring text the thrown message must contain; "" or
+	/// null accepts any message
+	/// @param message replaces the failure text when the action returns
+	/// normally, and prefixes it when the message does not match
+	/// @returns the message the action threw
+	/// @throws `expected action to throw, got normal return` when it returns
+	/// normally, and `expected thrown message "<caught>" to contain "<text>"`
+	/// when the message does not contain `expectedSubstring`
 	class string throws(CFunction<void> action, string expectedSubstring = "", string message = "") {
 		bool raised = false;
 		string caught = "";
@@ -124,30 +261,71 @@ class Expect {
 		return caught;
 	}
 
+	/// Checks that two values of any type are equal, the way `==` compares
+	/// them.
+	///
+	/// Numbers and strings compare by value. Class instances, `Bytes`
+	/// included, compare by identity, so two separate objects with the same
+	/// contents are not equal; use `bytesEq` or `strEq` for contents.
+	///
+	/// @param message what to throw instead of the default text
+	/// @throws `expected values to be equal`, or `message`, when they differ
+	/// @see bytesEq
 	public void eq<T>(T actual, T expected, string message = "") {
 		if (!__btrc_eq(actual, expected)) {
 			Expect.fail(message == null || message.isEmpty() ? "expected values to be equal" : message);
 		}
 	}
 
+	/// Checks that two values of any type differ, the way `==` compares them.
+	///
+	/// @param unexpected the value `actual` must not equal
+	/// @param message what to throw instead of the default text
+	/// @throws `expected values to differ`, or `message`, when they are equal
 	public void ne<T>(T actual, T unexpected, string message = "") {
 		if (__btrc_eq(actual, unexpected)) {
 			Expect.fail(message == null || message.isEmpty() ? "expected values to differ" : message);
 		}
 	}
 
+	/// Checks that a nullable value is null.
+	///
+	/// @param message what to throw when it is not; "" throws "assertion
+	/// failed"
+	/// @throws `message` when `value` is not null
 	public void isNull<T>(T? value, string message = "expected null") {
 		if (value != null) {
 			Expect.fail(message);
 		}
 	}
 
+	/// Checks that a nullable value is not null.
+	///
+	/// @param message what to throw when it is; "" throws "assertion failed"
+	/// @throws `message` when `value` is null
 	public void notNull<T>(T? value, string message = "expected non-null") {
 		if (value == null) {
 			Expect.fail(message);
 		}
 	}
 
+	/// Runs an action on a value and checks that it throws.
+	///
+	/// This is `throws` for an action that needs input: the action is called
+	/// as `action(context)`, so it can be a non-capturing lambda such as
+	/// `(Bytes b) => { b.readU32LE(26); }`.
+	///
+	/// @param context the value passed to `action`
+	/// @param action the code expected to throw
+	/// @param expectedSubstring text the thrown message must contain; "" or
+	/// null accepts any message
+	/// @param message replaces the failure text when the action returns
+	/// normally, and prefixes it when the message does not match
+	/// @returns the message the action threw
+	/// @throws `expected action to throw, got normal return` when it returns
+	/// normally, and `expected thrown message "<caught>" to contain "<text>"`
+	/// when the message does not contain `expectedSubstring`
+	/// @see throws
 	public string throwsWith<T>(T context, CFunction<void, T> action, string expectedSubstring = "", string message = "") {
 		bool raised = false;
 		string caught = "";
@@ -168,11 +346,40 @@ class Expect {
 	}
 }
 
-/* Scope-owned isolated temporary directory that removes its tree on drop. */
+/// A fresh temporary directory for one test, removed with everything in it
+/// when the last reference to it is released.
+///
+/// The directory is created empty with a unique name, `<prefix>.XXXXXX`. On
+/// Unix it lives in `TMPDIR` (or `/tmp` when that is unset) and is created
+/// with mode `0o700`; on Windows it lives in the user's temporary directory.
+/// Keep the `TestDir` in a local of the test so the tree goes away when the
+/// test returns, or call `cleanup` to remove it earlier.
+///
+/// @example
+///     import Library.System.FileSystem;
+///     import Library.Testing;
+///
+///     string root = "";
+///     {
+///         TestDir dir = TestDir("doc-testdir-");
+///         root = dir.path;
+///         dir.writeFile("config/app.toml", "name = \"demo\"\n", 0o600);
+///         string logs = dir.mkdir("logs");
+///         if (!FileSystem.isDir(logs) || !FileSystem.isFile(dir.join("config/app.toml"))) { return 1; }
+///     }
+///     if (FileSystem.exists(root)) { return 1; }
 class TestDir {
+	/// The absolute path of the directory; on Unix symbolic links in it are
+	/// resolved.
 	public string path;
 	private bool cleaned;
 
+	/// Creates the directory.
+	///
+	/// @param prefix the start of the directory's name; it must be non-empty,
+	/// not "." or "..", and contain no "/", "\" or ":"
+	/// @throws `Cannot create temporary test directory with prefix: <prefix>`
+	/// when the prefix is invalid or the directory cannot be created
 	public TestDir(string prefix = "btrc-test-") {
 		string created = FileSystem.tempDir(prefix);
 		if (created.isEmpty()) {
@@ -182,11 +389,34 @@ class TestDir {
 		self.cleaned = false;
 	}
 
+	/// The path of an entry inside the directory.
+	///
+	/// The path is only computed; nothing is created. It is not confined to
+	/// the directory: an absolute `relative` is returned as it is, and ".."
+	/// segments are kept.
+	///
+	/// @param relative a path relative to the directory, in `/` form
+	/// @returns `path` joined with `relative`, or `path` when `relative` is
+	/// null or ""
 	public string join(string relative) {
 		if (relative == null || relative.isEmpty()) { return self.path; }
 		return PathTools.join(self.path, relative);
 	}
 
+	/// Creates a directory inside the test directory, with any missing
+	/// parents.
+	///
+	/// Missing parents get mode `0o755`. A directory that already exists is
+	/// accepted as it is.
+	///
+	/// @param relative the directory to create, relative to `path`
+	/// @param mode the permission bits of the last directory, before the
+	/// process umask applies
+	/// @returns the full path of the directory
+	/// @throws `Cannot create test directory: <path>` when it cannot be
+	/// created, for example because a file has that name
+	/// @platform windows partial `mode` is ignored: the directory gets the
+	/// permissions it inherits from its parent.
 	public string mkdir(string relative, int mode = 0o755) {
 		string target = self.join(relative);
 		if (FileSystem.mkdirp(target, mode) != 0) {
@@ -195,6 +425,22 @@ class TestDir {
 		return target;
 	}
 
+	/// Writes a text file inside the test directory, creating its parent
+	/// directories.
+	///
+	/// The file is written to a temporary sibling, flushed and renamed over
+	/// the target, so a reader sees the old file or the new one, never part of
+	/// it. Missing parents get mode `0o755`.
+	///
+	/// @param relative the file to write, relative to `path`
+	/// @param content the text to write; null writes an empty file
+	/// @param mode the file's permission bits
+	/// @returns the full path of the file
+	/// @throws `Cannot create parent directory for test file: <path>` or
+	/// `Cannot write test file: <path>` when the write fails
+	/// @platform windows partial `mode` is ignored: the file gets the
+	/// permissions it inherits from its directory.
+	/// @see writeBytes
 	public string writeFile(string relative, string content, int mode = 0o644) {
 		string target = self.join(relative);
 		string parent = PathTools.dirname(target);
@@ -207,6 +453,22 @@ class TestDir {
 		return target;
 	}
 
+	/// Writes a binary file inside the test directory, creating its parent
+	/// directories.
+	///
+	/// The write is atomic in the same way as `writeFile`, and every byte is
+	/// kept, NUL included.
+	///
+	/// @param relative the file to write, relative to `path`
+	/// @param content the bytes to write; null fails
+	/// @param mode the file's permission bits
+	/// @returns the full path of the file
+	/// @throws `Cannot create parent directory for test file: <path>` or
+	/// `Cannot write binary test file: <path>` when the write fails or
+	/// `content` is null
+	/// @platform windows partial `mode` is ignored: the file gets the
+	/// permissions it inherits from its directory.
+	/// @see writeFile
 	public string writeBytes(string relative, Bytes content, int mode = 0o644) {
 		string target = self.join(relative);
 		string parent = PathTools.dirname(target);
@@ -219,6 +481,11 @@ class TestDir {
 		return target;
 	}
 
+	/// Removes the directory and everything in it now.
+	///
+	/// Only the first call removes anything; later calls and the release of
+	/// the last reference do nothing. A failure to remove is ignored. `path`
+	/// keeps its value afterwards.
 	public void cleanup() {
 		if (!self.cleaned && !self.path.isEmpty()) {
 			self.cleaned = true;
@@ -226,33 +493,76 @@ class TestDir {
 		}
 	}
 
+	/// Calls `cleanup` when the last reference to the directory is released.
 	public void __del__() { self.cleanup(); }
 }
 
+/// One named test: a function that passes by returning and fails by
+/// throwing.
+///
+/// @see TestSuite
 class TestCase {
+	/// The name printed when the case fails.
 	public string name;
+	/// The test; a plain function or a lambda that captures nothing.
 	public CFunction<void> body;
 
+	/// Creates a case.
+	///
+	/// @param name the name printed when the case fails
+	/// @param body the test to run
 	public TestCase(string name, CFunction<void> body) {
 		self.name = name;
 		self.body = body;
 	}
 }
 
+/// A named list of test cases that runs them all and reports the result.
+///
+/// @example
+///     import Library.Testing;
+///
+///     void passes() { Expect.isTrue(true); }
+///
+///     int main() {
+///         TestSuite suite = TestSuite("doc_suite").add("passes", passes);
+///         return suite.cases.length == 1 ? suite.run() : 1;
+///     }
 class TestSuite {
+	/// The name printed in the summary and in each failure line.
 	public string name;
+	/// The cases in the order they run.
 	public Vector<TestCase> cases;
 
+	/// Creates a suite with no cases.
+	///
+	/// @param name the suite's name in the output
 	public TestSuite(string name) {
 		self.name = name;
 		self.cases = [];
 	}
 
+	/// Adds a case to the end of the suite.
+	///
+	/// @param name the case's name in a failure line
+	/// @param body the test; a plain function or a lambda that captures
+	/// nothing
+	/// @returns this suite, so calls can be chained
 	public TestSuite add(string name, CFunction<void> body) {
 		self.cases.push(TestCase(name, body));
 		return self;
 	}
 
+	/// Runs every case in order and prints the outcome.
+	///
+	/// A case fails when it throws a string. A failing case does not stop the
+	/// others. Each failure prints `FAIL [<suite> :: <case>]: <message>` to
+	/// standard error. At the end, the suite prints `FAILED: <suite> (<n> of
+	/// <total> failed)` to standard error or `PASS: <suite> (<total> cases)`
+	/// to standard output.
+	///
+	/// @returns 1 when any case failed and 0 otherwise, ready to return from
+	/// `main`
 	public int run() {
 		int failures = 0;
 		for item in self.cases {
@@ -272,7 +582,24 @@ class TestSuite {
 	}
 }
 
+/// Helpers that structure a test without building a `TestSuite` by hand.
+///
+/// @example
+///     import Library.Testing;
+///
+///     try {
+///         Test.section("parsing", () => { Expect.strEq("a", "b"); });
+///         return 1;
+///     } catch (string failure) {
+///         if (!failure.startsWith("[parsing] ")) { return 1; }
+///     }
 class Test {
+	/// Runs a part of a test and labels its failure with the part's name.
+	///
+	/// @param name the label put in front of a failure
+	/// @param body the code to run; a plain function or a lambda that
+	/// captures nothing
+	/// @throws `[<name>] <message>` when `body` throws `message`
 	class void section(string name, CFunction<void> body) {
 		try {
 			body();
@@ -281,6 +608,12 @@ class Test {
 		}
 	}
 
+	/// Runs a list of cases as one suite.
+	///
+	/// @param suiteName the name printed in the summary and failure lines
+	/// @param cases the cases, run in order
+	/// @returns 1 when any case failed and 0 otherwise
+	/// @see TestSuite.run
 	class int run(string suiteName, Vector<TestCase> cases) {
 		TestSuite suite = TestSuite(suiteName);
 		for item in cases {

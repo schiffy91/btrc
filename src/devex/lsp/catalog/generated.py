@@ -1124,8 +1124,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("signalWriteDescriptor", "int", "method", (), "signalWriteDescriptor"),
     )),
     ("Test", (
-        BuiltinMemberSpec("section", "void", "method", (("string", "name"), ("__fn_ptr<void>", "body"),), "section"),
-        BuiltinMemberSpec("run", "int", "method", (("string", "suiteName"), ("Vector<TestCase>", "cases"),), "run"),
+        BuiltinMemberSpec("section", "void", "method", (("string", "name"), ("__fn_ptr<void>", "body"),), "Runs a part of a test and labels its failure with the part's name."),
+        BuiltinMemberSpec("run", "int", "method", (("string", "suiteName"), ("Vector<TestCase>", "cases"),), "Runs a list of cases as one suite."),
     )),
     ("UIStyle", (
         BuiltinMemberSpec("decimal", "bool", "method", (("string", "value"), ("bool", "allowZero"),), "decimal"),

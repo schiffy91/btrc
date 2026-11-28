@@ -1,0 +1,8 @@
+//! Assertions, temporary test directories and test suites for btrc programs.
+//!
+//! `Expect` holds the checks, each of which throws a descriptive string when
+//! it fails. `TestSuite` and `Test` run named cases and turn their failures
+//! into a printed report and an exit status. `TestDir` gives a test a private
+//! temporary directory that is removed when the test is done. The package
+//! uses `Library.System.FileSystem` for the directories and
+//! `Library.System.Terminal` for the report.

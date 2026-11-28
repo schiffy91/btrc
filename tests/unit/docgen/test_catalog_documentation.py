@@ -81,8 +81,9 @@ def test_the_placeholders_left_are_the_members_still_to_document() -> None:
     placeholders = [name for name, doc in rows if doc == name]
 
     # 871 members echoed their own name before System/Platform was documented,
-    # 847 before Core was, 577 before Crypto was, and 495 before Hardware was.
-    assert len(placeholders) == 475
+    # 847 before Core was, 577 before Crypto, 495 before Hardware and 475
+    # before Testing.
+    assert len(placeholders) == 473
 
 
 def test_a_member_neither_file_names_keeps_its_name() -> None:

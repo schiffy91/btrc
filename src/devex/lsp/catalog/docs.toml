@@ -1087,6 +1087,81 @@ name = "unset"
 doc = "Removes a variable."
 
 [[members]]
+type = "Expect"
+name = ">"
+doc = "Checks that two values of any type are equal, the way `==` compares them."
+
+[[members]]
+type = "Expect"
+name = "boolEq"
+doc = "Checks that two booleans are equal."
+
+[[members]]
+type = "Expect"
+name = "bytesEq"
+doc = "Checks that two `Bytes` values hold the same bytes."
+
+[[members]]
+type = "Expect"
+name = "contains"
+doc = "Checks that a string contains a substring."
+
+[[members]]
+type = "Expect"
+name = "endsWith"
+doc = "Checks that a string ends with a suffix."
+
+[[members]]
+type = "Expect"
+name = "fail"
+doc = "Fails unconditionally."
+
+[[members]]
+type = "Expect"
+name = "intEq"
+doc = "Checks that two integers are equal."
+
+[[members]]
+type = "Expect"
+name = "intNe"
+doc = "Checks that an integer differs from one it must not equal."
+
+[[members]]
+type = "Expect"
+name = "isFalse"
+doc = "Checks that a condition does not hold."
+
+[[members]]
+type = "Expect"
+name = "isTrue"
+doc = "Checks that a condition holds."
+
+[[members]]
+type = "Expect"
+name = "notContains"
+doc = "Checks that a string does not contain a substring."
+
+[[members]]
+type = "Expect"
+name = "startsWith"
+doc = "Checks that a string starts with a prefix."
+
+[[members]]
+type = "Expect"
+name = "strEq"
+doc = "Checks that two strings have the same contents."
+
+[[members]]
+type = "Expect"
+name = "strNe"
+doc = "Checks that a string differs from one it must not equal."
+
+[[members]]
+type = "Expect"
+name = "throws"
+doc = "Runs an action and checks that it throws."
+
+[[members]]
 type = "Fnv1a32"
 name = "appendByte"
 doc = "Folds in one byte."
@@ -3180,6 +3255,76 @@ doc = "The byte offset of the first `target` that is not inside a quoted string.
 type = "TOML"
 name = "value"
 doc = "The value of a `key = value` line, unquoted as `unquote` does."
+
+[[members]]
+type = "Test"
+name = "run"
+doc = "Runs a list of cases as one suite."
+
+[[members]]
+type = "Test"
+name = "section"
+doc = "Runs a part of a test and labels its failure with the part's name."
+
+[[members]]
+type = "TestCase"
+name = "body"
+doc = "The test; a plain function or a lambda that captures nothing."
+
+[[members]]
+type = "TestCase"
+name = "name"
+doc = "The name printed when the case fails."
+
+[[members]]
+type = "TestDir"
+name = "cleanup"
+doc = "Removes the directory and everything in it now."
+
+[[members]]
+type = "TestDir"
+name = "join"
+doc = "The path of an entry inside the directory."
+
+[[members]]
+type = "TestDir"
+name = "mkdir"
+doc = "Creates a directory inside the test directory, with any missing parents."
+
+[[members]]
+type = "TestDir"
+name = "path"
+doc = "The absolute path of the directory; on Unix symbolic links in it are resolved."
+
+[[members]]
+type = "TestDir"
+name = "writeBytes"
+doc = "Writes a binary file inside the test directory, creating its parent directories."
+
+[[members]]
+type = "TestDir"
+name = "writeFile"
+doc = "Writes a text file inside the test directory, creating its parent directories."
+
+[[members]]
+type = "TestSuite"
+name = "add"
+doc = "Adds a case to the end of the suite."
+
+[[members]]
+type = "TestSuite"
+name = "cases"
+doc = "The cases in the order they run."
+
+[[members]]
+type = "TestSuite"
+name = "name"
+doc = "The name printed in the summary and in each failure line."
+
+[[members]]
+type = "TestSuite"
+name = "run"
+doc = "Runs every case in order and prints the outcome."
 
 [[members]]
 type = "Timer"
