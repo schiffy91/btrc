@@ -1,0 +1,50 @@
+import Library.Hardware.Bluetooth.BluetoothAddress;
+import Library.Hardware.Bluetooth.BluetoothPairing;
+
+class BluetoothAdapterProvider {
+	private long long radio = -1;
+
+	class bool supported() { return btrcBluetoothRadioAvailable() != 0; }
+
+	public BluetoothAdapterProvider(string name, IBluetoothPairing policy) {
+		self.radio = btrcBluetoothRadioOpen(name);
+		if (self.radio < 0) { throw f"Cannot open Bluetooth adapter {name}"; }
+	}
+
+	public string text(string property) {
+		if (self.radio < 0) { return ""; }
+		char* value = btrcBluetoothRadioText(self.radio, property);
+		return value == null ? "" : __btrc_string_adopt(value);
+	}
+
+	public bool flag(string property) { return self.radio >= 0 && btrcBluetoothRadioFlag(self.radio, property) != 0; }
+
+	public bool deviceFlag(BluetoothAddress peer, string property) { return self.radio >= 0 && btrcBluetoothRadioDeviceFlag(self.radio, peer.toString(), property) != 0; }
+
+	public bool setFlag(string property, bool value) { return self.radio >= 0 && btrcBluetoothRadioSetFlag(self.radio, property, value ? 1 : 0) != 0; }
+
+	public bool setNumber(string property, int value) { return property == "DiscoverableTimeout" && value == 0; }
+
+	public bool setText(string property, string value) { return self.radio >= 0 && btrcBluetoothRadioSetText(self.radio, property, value) != 0; }
+
+	public bool publish(string uuid, string record) { return false; }
+
+	public void withdraw() {}
+
+	public bool arbitrate() { return false; }
+
+	public void dismiss() {}
+
+	public bool forget(BluetoothAddress peer) { return self.radio >= 0 && btrcBluetoothRadioForget(self.radio, peer.toString()) != 0; }
+
+	public int watch(struct pollfd* descriptors, int capacity) { return 0; }
+
+	public bool step() { return self.radio >= 0; }
+
+	public void close() {
+		if (self.radio >= 0) { btrcBluetoothRadioClose(self.radio); }
+		self.radio = -1;
+	}
+
+	public void __del__() { self.close(); }
+}

@@ -74,8 +74,25 @@ exported headers leave out). `BluetoothAdapter` has a Linux provider: BlueZ's
 daemon over the system bus, through `Library.Interop.DBus`, the stdlib's own D-Bus
 client (no D-Bus library is linked). Listening on the HID channels needs root, and BlueZ's own
 HID host (its `input` plugin) must be off, since it holds the same channels.
-The macOS providers report `supported()` false and fail every operation.
-Windows has no rows.
+On macOS, Classic L2CAP uses IOBluetoothL2CAPChannel. A listener registers a
+transient SDP record with its requested PSM. A channel's descriptor can be
+polled for incoming SDUs. Each write stays within the remote MTU. Encrypted
+channels require an encrypted link. The public API cannot verify the Classic
+link key's MITM property, so the authenticated security level is refused.
+
+The other radio providers take `"default"` as the adapter name.
+
+| Target | Adapter operations |
+| --- | --- |
+| macOS | IOBluetoothHostController exposes the Classic controller's name, address and power. IOBluetoothDevice reports known peers' pairing and connection state. |
+| iOS | CBCentralManager exposes power state. Include `NSBluetoothAlwaysUsageDescription` in the app. Core Bluetooth keeps local and peer MAC addresses private. |
+| Windows | Bluetooth radio handles expose the name, address, power state, discovery setting and known devices. Windows can change discoverability and remove a remembered peer. |
+| Android | BluetoothManager and BluetoothAdapter expose state, alias and bonds. Android 12+ requires runtime `BLUETOOTH_CONNECT` permission. Package `Android/BluetoothRadio.java` and call `dev.btrc.hardware.BluetoothRadio.install(context)` after loading the program. The bundled activity does this. |
+
+A withheld local address is returned as `BluetoothAddress.any()`. Operations
+the platform reserves for system UI, including becoming the global pairing
+agent, report failure. Only BlueZ accepts the service-record XML supplied by
+`BluetoothAdapter.publish`.
 
 Only Classic Bluetooth (BR/EDR) is covered: no Low Energy, no GATT.
 

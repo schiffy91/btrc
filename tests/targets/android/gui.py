@@ -22,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SHIM_JAVA = ROOT / "src/stdlib/UI/Native/Android/Java"
+BLUETOOTH_JAVA = ROOT / "src/stdlib/Hardware/Bluetooth/Android"
 USB_HOST_JAVA = ROOT / "src/stdlib/Hardware/USB/Android"
 MEDIA_TRASH_JAVA = ROOT / "src/stdlib/System/FileSystem/Android"
 ACTIVITY = "dev.btrc.shim.ShimActivity"
@@ -151,7 +152,7 @@ class GUIAppBuilder:
             MANIFEST.format(package=package, label=label, activity=ACTIVITY, target=self.api, instrumentation=declared),
             encoding="utf-8",
         )
-        dex = self.dex([SHIM_JAVA, MEDIA_TRASH_JAVA, USB_HOST_JAVA, *java], work)
+        dex = self.dex([SHIM_JAVA, MEDIA_TRASH_JAVA, USB_HOST_JAVA, BLUETOOTH_JAVA, *java], work)
         linked = work / "linked.apk"
         self.run(
             [

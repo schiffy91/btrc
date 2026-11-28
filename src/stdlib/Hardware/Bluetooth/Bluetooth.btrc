@@ -8,18 +8,11 @@
 //! `Library.Hardware.Bluetooth.HIDP` instead, which do no I/O and build on
 //! every target.
 //!
-//! @platform macos partial Builds, but the adapter and L2CAP providers are
-//! placeholders: `BluetoothAdapter.supported()` and `L2CAP.supported()` are
-//! false, and opening an adapter, a channel or a HID device throws.
-//! @platform windows unsupported Does not build: `L2CAP` and
-//! `BluetoothAdapter` have no Windows provider. Import `BluetoothAddress`,
-//! `HIDP` or `BluetoothPairing` directly; they build everywhere.
-//! @platform android unsupported Does not build: `L2CAP` and
-//! `BluetoothAdapter` have no Android provider. Import `BluetoothAddress`,
-//! `HIDP` or `BluetoothPairing` directly; they build everywhere.
-//! @platform ios unsupported Does not build: `L2CAP` and `BluetoothAdapter`
-//! have no iOS provider. Import `BluetoothAddress`, `HIDP` or
-//! `BluetoothPairing` directly; they build everywhere.
+//! @platform macos partial IOBluetooth exposes the controller and known peers.
+//! @platform windows partial Bluetooth radio access is available. Winsock's
+//! AF_BTH supports RFCOMM. User-mode apps cannot open Classic L2CAP sockets.
+//! @platform android partial BluetoothAdapter exposes the radio and known bonds.
+//! @platform ios partial Core Bluetooth exposes radio state and protects device addresses.
 //!
 //! @example
 //!     import Library.Hardware.Bluetooth;

@@ -11,19 +11,15 @@
 //! Pairing requests come back as calls from the daemon, so a program that
 //! lets devices pair waits on `watch`'s descriptor and calls `step`.
 //!
-//! @platform macos partial The macOS provider is not written: the adapter
-//! there is IOBluetooth's host controller, and a program cannot publish a HID
-//! service on it. `BluetoothAdapter.supported()` is false and
-//! `BluetoothAdapter.open` throws.
-//! @platform windows unsupported No provider: the Linux provider asks BlueZ's
-//! daemon over D-Bus, Windows has neither, and no provider wraps a Windows
-//! Bluetooth API, so the module does not build for Windows.
-//! @platform android unsupported No provider: Android does not run BlueZ, and
-//! apps reach its adapter through the Java `BluetoothAdapter` API, which no
-//! provider wraps.
-//! @platform ios unsupported No provider: iOS does not run BlueZ, and Core
-//! Bluetooth gives apps no control of the adapter's power, name, pairing or
-//! service records.
+//! @platform macos partial IOBluetoothHostController reports the default radio's
+//! address, name and power state. IOBluetoothDevice reports paired and connected peers.
+//! @platform ios partial CBCentralManager reports power state. Core Bluetooth keeps
+//! the adapter address private. Apps cannot change global power or pairing settings.
+//! @platform windows partial Bluetooth radio handles expose identity, discovery,
+//! connection and bond information. Windows owns the pairing UI.
+//! @platform android partial BluetoothAdapter reports state, name and bonds.
+//! Android 12+ requires runtime BLUETOOTH_CONNECT permission for these queries.
+//! Discoverability requires the system activity and user consent.
 //!
 //! @example Letting devices pair for two minutes
 //! ```btrc no-run
@@ -102,9 +98,8 @@ class BluetoothAdapter {
 	/// daemon is not running or has no such adapter
 	/// @throws "The Bluetooth adapter <name> has no address" when the daemon's
 	/// address for it is not a Bluetooth address
-	/// @throws "This target has no Bluetooth adapter control" on macOS
-	/// @platform macos unsupported Always throws: the macOS provider is a
-	/// placeholder.
+	/// @throws when the OS cannot open the selected adapter. Use "default" on
+	/// macOS, iOS, Windows or Android. Windows also accepts "hci" plus a radio index.
 	class BluetoothAdapter open(string name, IBluetoothPairing policy) {
 		if (name == null || name.isEmpty() || policy == null) { throw "An adapter needs a name and a pairing policy"; }
 		BluetoothAdapterProvider daemon = BluetoothAdapterProvider(name, policy);
@@ -123,7 +118,7 @@ class BluetoothAdapter {
 
 	/// The adapter's own address, read once when it was opened.
 	///
-	/// @returns the address
+	/// @returns the address, or BluetoothAddress.any() when the OS withholds it
 	public BluetoothAddress address() { return self.own; }
 
 	/// The name other devices see.
@@ -310,8 +305,7 @@ class BluetoothAdapter {
 /// Give it to `BluetoothHIDDevice.open` so that only hosts which paired, and
 /// kept the keys, are served.
 ///
-/// @platform macos unsupported Needs an open adapter, and
-/// `BluetoothAdapter.open` always throws on macOS.
+/// @platform ios partial Core Bluetooth does not expose a list of bonded device addresses.
 class BluetoothBondedPeers implements IBluetoothPairing {
 	private BluetoothAdapter adapter;
 

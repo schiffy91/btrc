@@ -14,7 +14,7 @@ class L2CAPProvider {
 
 	/* Start a connection: 0 when it is already up, 1 while it proceeds, -1
 	 * with errOut when refused. */
-	class int connect(int descriptor, unsigned char* peer, int psm, int* errOut) { return btrcL2CAPConnectStatus(descriptor, peer, psm, errOut); }
+	class int connect(int descriptor, unsigned char* peer, int psm, int timeout, int* errOut) { return btrcL2CAPConnectStatus(descriptor, peer, psm, errOut); }
 
 	class int failure(int descriptor) { return btrcL2CAPError(descriptor); }
 

@@ -1,32 +1,20 @@
-/* L2CAP on macOS: not written. Channels there are IOBluetooth objects, not
- * sockets. Every operation reports that, with ENOTSUP where it reports a
- * code, so a program can ask `L2CAP.supported()` first. */
-
+/* Classic L2CAP channels and SDP-backed listeners presented through pollable descriptors. */
 class L2CAPProvider {
-	class bool supported() { return false; }
+	class bool supported() { return btrcMacClassicAvailable() != 0; }
 
-	class int bound(unsigned char* local, int psm, int* errOut) {
-		errOut[0] = btrcBluetoothUnsupportedCode();
-		return -1;
-	}
+	class int bound(unsigned char* local, int psm, int* errOut) { return btrcMacClassicBound(local, psm, errOut); }
 
-	class bool listen(int descriptor) { return false; }
+	class bool listen(int descriptor) { return btrcMacClassicListen(descriptor) != 0; }
 
-	class int accept(int descriptor, unsigned char* peer) { return -2; }
+	class int accept(int descriptor, unsigned char* peer) { return btrcMacClassicAccept(descriptor, peer); }
 
-	class int connect(int descriptor, unsigned char* peer, int psm, int* errOut) {
-		errOut[0] = btrcBluetoothUnsupportedCode();
-		return -1;
-	}
+	class int connect(int descriptor, unsigned char* peer, int psm, int timeout, int* errOut) { return btrcMacClassicConnect(descriptor, peer, psm, timeout, errOut); }
 
 	class int failure(int descriptor) { return 0; }
 
-	class bool secure(int descriptor, int level, int* errOut) {
-		errOut[0] = btrcBluetoothUnsupportedCode();
-		return false;
-	}
+	class bool secure(int descriptor, int level, int* errOut) { return btrcMacClassicSecure(descriptor, level, errOut) != 0; }
 
 	class bool prioritize(int descriptor, int priority) { return false; }
 
-	class int unsent(int descriptor) { return 0; }
+	class int unsent(int descriptor) { return btrcMacClassicUnsent(descriptor); }
 }

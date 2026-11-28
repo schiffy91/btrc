@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanReader
+from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.test_dbus_runtime import assert_links_no_dbus_library, private_bus
 from tests.unit.python.test_network_runtime import _transpile
 
@@ -70,20 +71,52 @@ def test_bluetooth_values_and_refusals_on_both_frontends(
     assert ran.stderr == ""
 
 
-def test_macos_placeholder_refuses_channels_with_a_reason(
+def test_macos_classic_provider_preserves_adopted_packets(
     compiler: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """The macOS L2CAP placeholder sets an error code, so a refused listener names ENOTSUP."""
+    """The IOBluetooth provider keeps existing caller-owned socket adoption working."""
     if sys.platform != "darwin":
-        pytest.skip("requires macOS: the placeholder L2CAP provider is selected there")
+        pytest.skip("requires macOS: links the IOBluetooth Classic provider")
     generated = tmp_path / f"macos-refusals-{compiler}.c"
     executable = tmp_path / f"macos-refusals-{compiler}"
-    plan = _transpile(compiler, FIXTURE / "BluetoothMacOSRefusals.btrc", generated, request)
-    _build("clang", plan, generated, executable)
+    plan = _transpile(compiler, FIXTURE / "BluetoothMacOSChannels.btrc", generated, request)
+    assert any(unit.path.name == "Classic.m" for unit in NativePlanReader().read(plan).units)
+
+    def apple_run(command, **options):
+        return subprocess.run(command, env=apple_environment(), **options)
+
+    NativePlanBuilder(runner=apple_run).build(
+        plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang"
+    )
     ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
     assert ran.returncode == 0, ran.stderr
-    assert ran.stdout == "PASS: no L2CAP channels here, and the refusal says why\n"
+    assert ran.stdout == "PASS: macOS L2CAP keeps adopted packets and closes its descriptor\n"
     assert ran.stderr == ""
+
+
+def test_macos_packet_delegate_delivers_each_sdu(tmp_path: Path) -> None:
+    if sys.platform != "darwin":
+        pytest.skip("requires macOS: IOBluetooth delivers channel delegate messages")
+    executable = tmp_path / "packet-delegate"
+    subprocess.run(
+        [
+            "/usr/bin/clang",
+            *STRICT,
+            str(FIXTURE / "MacOSPacketDelegate.m"),
+            "-framework",
+            "Foundation",
+            "-framework",
+            "IOBluetooth",
+            "-o",
+            str(executable),
+        ],
+        env=apple_environment(),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=COMPILE_TIMEOUT,
+    )
+    subprocess.run([str(executable)], check=True, timeout=RUN_TIMEOUT)
 
 
 def test_loopback_program_builds_and_plans_alike(compiler: str, tmp_path: Path, request: pytest.FixtureRequest) -> None:
@@ -347,34 +380,36 @@ def test_adapter_drives_a_stand_in_bluez_over_the_bus(
     assert list(log[14][4][2]) == list(options)
 
 
-def test_windows_builds_bluetooth_values_but_no_channels(
-    compiler: str, tmp_path: Path, request: pytest.FixtureRequest
+@pytest.mark.parametrize("target", ["windows-x86_64", "android-aarch64", "ios-aarch64-simulator"])
+def test_native_radio_and_classic_channel_selection(
+    compiler: str, target: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """Addresses, HIDP and the pairing window are portable; channels and the adapter need a provider."""
-    environment = {**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache"), "BTRC_HOME": str(ROOT / "src")}
+    from src.runtime.link_plan.native_plan import TargetToolchain
+    from tests.harness.target_runner import TargetEnvironment, TargetRows
 
-    def transpile(source: Path) -> subprocess.CompletedProcess[str]:
-        if compiler == "python":
-            command = [sys.executable, "-m", "src.compiler.python.main", str(source), "--strict-imports"]
-            command += ["--target", "windows-x86_64", "--no-cache", "-o", str(source.with_suffix(".c"))]
-        else:
-            btrcc = request.getfixturevalue("immutable_btrcc")
-            command = [str(btrcc), "--strict-imports", "--target", "windows-x86_64", str(source)]
-        return subprocess.run(
-            command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=COMPILE_TIMEOUT
-        )
-
-    values = tmp_path / "Values.btrc"
-    values.write_text(
-        "import Library.Hardware.Bluetooth.BluetoothAddress;\nimport Library.Hardware.Bluetooth.BluetoothPairing;\n"
-        "import Library.Hardware.Bluetooth.HIDP;\n\n"
-        "int main() { return BluetoothAddress.any().isAny() && !BluetoothPairingWindow().isOpen() ? 0 : 1; }\n"
+    source = tmp_path / "Radio.btrc"
+    source.write_text(
+        "import Library.Hardware.Bluetooth;\n"
+        "int main() { return L2CAP.supported() ? 1 : (BluetoothAdapter.supported() ? 0 : 0); }\n"
     )
-    portable = transpile(values)
-    assert portable.returncode == 0, portable.stderr
-    for module in ("L2CAP", "BluetoothAdapter", "BluetoothHID", "Bluetooth"):
-        source = tmp_path / f"{module}.btrc"
-        source.write_text(f"import Library.Hardware.Bluetooth.{module};\n\nint main() {{ return 0; }}\n")
-        refused = transpile(source)
-        assert refused.returncode != 0
-        assert "provider" in refused.stderr
+    plan = source.with_suffix(".json")
+    row = TargetRows.row(target)
+    with TargetEnvironment(row, TargetToolchain(row), tmp_path / "env").applied():
+        if compiler == "python":
+            command = [
+                sys.executable,
+                "-m",
+                "src.compiler.python.main",
+                "--no-cache",
+                "-o",
+                str(source.with_suffix(".c")),
+            ]
+        else:
+            command = [str(request.getfixturevalue("immutable_btrcc"))]
+        command += ["--target", target, "--strict-imports", "--emit-link-plan", str(plan), str(source)]
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=COMPILE_TIMEOUT)
+        assert result.returncode == 0, result.stderr
+        platform = {"windows": "Windows/Radio.c", "ios": "Apple/Radio.m", "android": "Android/Radio.c"}[
+            row.operating_system
+        ]
+        assert platform in plan.read_text()

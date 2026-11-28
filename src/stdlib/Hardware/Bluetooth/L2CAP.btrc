@@ -12,19 +12,13 @@
 //! are kept. A channel or listener owns its socket and closes it in `close`
 //! or when it is destroyed.
 //!
-//! @platform macos partial The macOS provider is not written: there, channels
-//! are IOBluetooth objects, not sockets. `L2CAP.supported()` is false,
-//! `L2CAPChannel.connect` and `L2CAPListener.listen` throw, and nothing else
-//! can open a channel. Check `L2CAP.supported()` before using the module.
-//! @platform windows unsupported No provider: the Linux provider is the
-//! kernel's Bluetooth sockets, and none wraps a Windows Bluetooth API, so
-//! the module does not build for Windows.
-//! @platform android unsupported No provider: Android's Bluetooth stack is
-//! not the Linux kernel's, and apps reach it through the Java
-//! `BluetoothSocket` API, which no provider wraps.
-//! @platform ios unsupported No provider: Core Bluetooth, the Bluetooth API
-//! iOS gives apps, covers Low Energy only, and these are Classic (BR/EDR)
-//! channels.
+//! @platform macos partial IOBluetooth opens Classic L2CAP channels. Incoming
+//! SDUs retain their packet boundaries. A listener publishes its PSM through
+//! SDP. The OS can withhold a PSM another service owns.
+//! @platform windows unsupported Winsock AF_BTH offers RFCOMM only.
+//! @platform android unsupported App BluetoothSocket L2CAP channels use LE
+//! credit-based transport. Classic PSMs are reserved for the system stack.
+//! @platform ios unsupported Core Bluetooth provides LE channels only.
 //!
 //! @example Connecting to a peer's service
 //! ```btrc no-run
@@ -86,8 +80,7 @@ class L2CAP {
 	/// On Linux this opens and closes a socket to see whether the kernel has
 	/// Bluetooth.
 	///
-	/// @returns false on macOS, and on Linux when the kernel cannot create
-	/// Bluetooth sockets
+	/// @returns whether the OS exposes Classic L2CAP to this process
 	class bool supported() { return L2CAPProvider.supported(); }
 
 	/// The monotonic deadline a timeout ends at.
@@ -128,8 +121,8 @@ class L2CAP {
 /// the peer closes it too, so `isOpen` tells whether it is still usable. One
 /// thread should use a channel at a time; nothing in it locks.
 ///
-/// @platform macos unsupported No channel can be opened: the macOS provider
-/// is a placeholder, so `connect` throws. Check `L2CAP.supported()` first.
+/// @platform macos partial IOBluetooth reports link encryption. Authenticated
+/// (MITM-protected) security and kernel traffic priority are unavailable.
 /// @see L2CAPListener
 class L2CAPChannel {
 	private int descriptor = -1;
@@ -188,7 +181,7 @@ class L2CAPChannel {
 			if (failure == 0) { failure = 1; }
 		}
 		if (failure == 0) {
-			int started = L2CAPProvider.connect(descriptor, far, psm, &failure);
+			int started = L2CAPProvider.connect(descriptor, far, psm, timeoutMilliseconds, &failure);
 			if (started > 0) {
 				failure = btrcBluetoothTimedOutCode();
 				if (L2CAP.waitFor(descriptor, true, L2CAP.deadlineAfter(timeoutMilliseconds))) { failure = L2CAPProvider.failure(descriptor); }
@@ -309,8 +302,8 @@ class L2CAPChannel {
 /// The listener owns its socket, closed by `close` or the destructor. Each
 /// accepted channel owns its own socket and outlives the listener.
 ///
-/// @platform macos unsupported No listener can be opened: the macOS provider
-/// is a placeholder, so `listen` throws. Check `L2CAP.supported()` first.
+/// @platform macos partial Each listener registers an SDP record for the
+/// requested PSM and withdraws that record on close.
 ///
 /// @example Echoing a peer's packets
 /// ```btrc no-run
