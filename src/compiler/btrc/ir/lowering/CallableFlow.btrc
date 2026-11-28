@@ -639,9 +639,7 @@ class CallableFlowState {
 		return operands;
 	}
 
-	private void pushEvaluation(Vector<CallableEvaluationFrame> frames, Node? operand) {
-		frames.push(CallableEvaluationFrame(operand, 0));
-	}
+	private void pushEvaluation(Vector<CallableEvaluationFrame> frames, Node? operand) { frames.push(CallableEvaluationFrame(operand, 0)); }
 
 	/* Evaluate the operands left to right with an explicit frame stack, so
 	 * nesting depth costs heap rather than the host stack. A frame returns
