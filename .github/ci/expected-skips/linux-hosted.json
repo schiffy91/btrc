@@ -5,6 +5,15 @@
   "description": "Direct pytest sessions on GitHub's hosted Ubuntu runners, including Android JNI and Windows cross-builds. Native reports separately identify their execution target. Only the exact Windows runtime-only cases below may skip; Android JNI admits no skips. This does not claim podman execution or physical Linux desktop qualification.",
   "rules": [
     {
+      "id": "vulkan-metal-parity-needs-macos",
+      "files": ["tests/unit/python/test_gpu_vulkan_metal_parity.py"],
+      "nodes": ["*::test_hand_built_kernels_agree", "*::test_corpus_kernels_agree*"],
+      "reason": "^requires both a Metal and a Vulkan device$",
+      "category": "platform",
+      "covered_by": ["macos"],
+      "note": "The comparison runs Metal and Vulkan on the same Mac with MoltenVK."
+    },
+    {
       "id": "macos-only-fskit",
       "files": [
         "tests/unit/python/test_native_fskit.py"

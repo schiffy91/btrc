@@ -524,8 +524,7 @@ tiers = ["extended", "release"]
 # gpu-spirv` prints them), so a new file joins its lane by its name alone. Each
 # runs on every push and nightly tier, and on a pull request or lane that
 # changes one of its own test files; a compiler or runtime change is already
-# the main tier. src/stdlib/GPU does not select them: add it here when a
-# backend's stdlib side has tests in a lane.
+# the main tier. The Vulkan lane also tracks its driver and probe sources.
 # gpu-spirv holds the emitted SPIR-V to spirv-val; gpu-vulkan runs the Vulkan
 # backend on Mesa's software driver (lavapipe).
 [[jobs]]
@@ -542,9 +541,17 @@ workflow = "ci.yml"
 job = "gpu-vulkan"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
-changed_paths = ["tests/unit/python/test_gpu_vulkan*.py", "tests/harness/gpu.py"]
+changed_paths = [
+  "tests/unit/python/test_gpu_vulkan*.py",
+  "tests/harness/gpu.py",
+  "tests/harness/lavapipe.py",
+  "tests/native/gpu/vulkan/**",
+  "tests/unit/python/gpu_vulkan_kernels.py",
+  "tests/unit/python/gpu_spirv_fixtures.py",
+  "src/stdlib/GPU/Vulkan/**",
+]
 tests = ["tests/unit/python/test_gpu_vulkan*.py"]
-reports = ["skip-report"]
+reports = ["skip-report", "junit"]
 
 # ------------------------------------------------------------- macos.yml ---
 

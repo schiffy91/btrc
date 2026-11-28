@@ -521,7 +521,8 @@ def test_expected_reports_name_every_artifact_a_tier_leaves() -> None:
     # Five shards and four C11 rows, each row's artifact holding its two cells' reports.
     assert len([name for name in expected["ci.yml/tests"] if name.startswith("skip-report-")]) == 9
     assert len([name for name in expected["macos.yml/tests"] if name.startswith("skip-report-")]) == 9
-    for workflow, lane in (("ci", "gpu-spirv"), ("ci", "gpu-vulkan"), ("macos", "gpu-metal")):
+    assert expected["ci.yml/gpu-vulkan"] == ["skip-report-ci-gpu-vulkan", "junit-ci-gpu-vulkan"]
+    for workflow, lane in (("ci", "gpu-spirv"), ("macos", "gpu-metal")):
         assert expected[f"{workflow}.yml/{lane}"] == [f"skip-report-{workflow}-{lane}"]
     assert expected["windows.yml/windows"] == ["skip-report-windows-windows"]
     assert expected["windows.yml/bootstrap"] == ["skip-report-windows-bootstrap"]

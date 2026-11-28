@@ -81,13 +81,16 @@ def probe(tmp_path_factory: pytest.TempPathFactory) -> VulkanProbe:
 
 
 @pytest.fixture(scope="module")
-def device(probe: VulkanProbe, runtime: VulkanRuntime) -> dict[str, str]:
+def device(probe: VulkanProbe, runtime: VulkanRuntime, record_testsuite_property) -> dict[str, str]:
     """The opened device's BtrcGpuDeviceInfo, or a skip without one."""
     result = probe.run("available", runtime.environment)
     if result.returncode == UNAVAILABLE:
         pytest.skip(NO_VULKAN)
     assert result.returncode == 0 and "PASS available" in result.stdout, result.stdout + result.stderr
-    return dict(line.split("=", 1) for line in result.lines("INFO "))
+    info = dict(line.split("=", 1) for line in result.lines("INFO "))
+    record_testsuite_property("vulkan.device", info["name"])
+    record_testsuite_property("vulkan.icd", runtime.environment.get("VK_DRIVER_FILES", ""))
+    return info
 
 
 @pytest.fixture(scope="module")
