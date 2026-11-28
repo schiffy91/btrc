@@ -631,6 +631,7 @@ stdlib/DateTimeTime.btrc
 stdlib/DateTimeWideEpoch.btrc
 stdlib/Digest.btrc
 stdlib/Environment.btrc
+stdlib/ExpectModule.btrc
 stdlib/HttpListenerPort.btrc
 stdlib/Math.btrc
 stdlib/MathAbs.btrc

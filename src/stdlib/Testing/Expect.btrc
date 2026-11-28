@@ -1,0 +1,320 @@
+//! Assertions for tests that do not need the file system.
+
+import Library.Core.Bytes;
+
+/// Checks that throw a descriptive string when they fail.
+///
+/// Most checks are class methods: `Expect.intEq(actual, expected)`. The
+/// generic checks `eq`, `ne`, `isNull`, `notNull` and `throwsWith` are
+/// instance methods, so call them on an `Expect()` value. Every check takes an
+/// optional `message`; when it is given, the thrown text starts with it.
+///
+/// @example
+///     import Library.Testing.Expect;
+///
+///     Expect.isTrue(3 > 2);
+///     Expect.contains("btrc test", "test");
+///     Expect check = Expect();
+///     check.eq(7, 7);
+///     string? missing = null;
+///     check.isNull(missing);
+///     try {
+///         Expect.intEq(1, 2, "counter");
+///         return 1;
+///     } catch (string failure) {
+///         if (failure != "counter: expected 2, got 1") { return 1; }
+///     }
+class Expect {
+	/// Creates a value to call the generic checks on; it holds no state.
+	public Expect() {}
+
+	/// Fails unconditionally.
+	///
+	/// @param message what to throw; null or "" throws "assertion failed"
+	/// @throws `message`, always
+	class void fail(string message = "assertion failed") { throw message == null || message.isEmpty() ? "assertion failed" : message; }
+
+	/// Checks that a condition holds.
+	///
+	/// @param message what to throw when it does not; "" throws "assertion
+	/// failed"
+	/// @throws `message` when `condition` is false
+	class void isTrue(bool condition, string message = "expected condition to be true") {
+		if (!condition) {
+			Expect.fail(message);
+		}
+	}
+
+	/// Checks that a condition does not hold.
+	///
+	/// @param message what to throw when it does; "" throws "assertion failed"
+	/// @throws `message` when `condition` is true
+	class void isFalse(bool condition, string message = "expected condition to be false") {
+		if (condition) {
+			Expect.fail(message);
+		}
+	}
+
+	/// Checks that two strings have the same contents.
+	///
+	/// Two nulls are equal; null and any string, "" included, are not.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected "<expected>", got "<actual>"` when they differ, with
+	/// `<null>` shown for a null side and `message: ` in front when given
+	class void strEq(string actual, string expected, string message = "") {
+		if (actual != expected) {
+			string shownActual = actual == null ? "<null>" : f"\"{actual}\"";
+			string shownExpected = expected == null ? "<null>" : f"\"{expected}\"";
+			string detail = f"expected {shownExpected}, got {shownActual}";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+	}
+
+	/// Checks that a string differs from one it must not equal.
+	///
+	/// @param unexpected the value `actual` must not have; null matches only
+	/// null
+	/// @param message a prefix for the failure text
+	/// @throws `expected value different from "<actual>"` when they are equal
+	class void strNe(string actual, string unexpected, string message = "") {
+		if (actual == unexpected) {
+			string shown = actual == null ? "<null>" : f"\"{actual}\"";
+			string detail = f"expected value different from {shown}";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+	}
+
+	/// Checks that two integers are equal.
+	///
+	/// Both sides are `long long`; cast unsigned and pointer-sized values
+	/// explicitly, as in `Expect.intEq((long long)items.length, 3LL)`.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected <expected>, got <actual>` when they differ
+	class void intEq(long long actual, long long expected, string message = "") {
+		if (actual != expected) {
+			string detail = f"expected {expected}, got {actual}";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+	}
+
+	/// Checks that an integer differs from one it must not equal.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected integer different from <unexpected>` when they are
+	/// equal
+	class void intNe(long long actual, long long unexpected, string message = "") {
+		if (actual == unexpected) {
+			string detail = f"expected integer different from {unexpected}";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+	}
+
+	/// Checks that two booleans are equal.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected <expected>, got <actual>` when they differ
+	class void boolEq(bool actual, bool expected, string message = "") {
+		if (actual != expected) {
+			string detail = f"expected {expected}, got {actual}";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+	}
+
+	/// Checks that two `Bytes` values hold the same bytes.
+	///
+	/// This compares contents; the generic `eq` compares `Bytes` by identity.
+	/// Two nulls are equal.
+	///
+	/// @param message a prefix for the failure text; when exactly one side is
+	/// null, `message` alone is thrown if given
+	/// @throws `expected <n> bytes (<hex>), got <m> bytes (<hex>)` when the
+	/// contents differ, and `expected equal Bytes values, got null mismatch`
+	/// when exactly one side is null and no message was given
+	class void bytesEq(Bytes actual, Bytes expected, string message = "") {
+		if (actual == null || expected == null) {
+			if (actual != expected) {
+				Expect.fail(message == null || message.isEmpty() ? "expected equal Bytes values, got null mismatch" : message);
+			}
+			return;
+		}
+		if (actual != expected) {
+			string detail = f"expected {expected.length} bytes ({expected.toHex()}), got {actual.length} bytes ({actual.toHex()})";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+	}
+
+	/// Checks that a string contains a substring.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected "<haystack>" to contain "<needle>"` when it does not,
+	/// or when either side is null
+	class void contains(string haystack, string needle, string message = "") {
+		if (haystack == null || needle == null || !haystack.contains(needle)) {
+			string shownHaystack = haystack == null ? "<null>" : f"\"{haystack}\"";
+			string shownNeedle = needle == null ? "<null>" : f"\"{needle}\"";
+			string detail = f"expected {shownHaystack} to contain {shownNeedle}";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+	}
+
+	/// Checks that a string does not contain a substring.
+	///
+	/// A null on either side passes.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected "<haystack>" not to contain "<needle>"` when it does
+	class void notContains(string haystack, string needle, string message = "") {
+		if (haystack != null && needle != null && haystack.contains(needle)) {
+			string detail = f"expected \"{haystack}\" not to contain \"{needle}\"";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+	}
+
+	/// Checks that a string starts with a prefix.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected "<text>" to start with "<prefix>"` when it does not,
+	/// or when either side is null
+	class void startsWith(string text, string prefix, string message = "") {
+		if (text == null || prefix == null || !text.startsWith(prefix)) {
+			string shownText = text == null ? "<null>" : f"\"{text}\"";
+			string shownPrefix = prefix == null ? "<null>" : f"\"{prefix}\"";
+			string detail = f"expected {shownText} to start with {shownPrefix}";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+	}
+
+	/// Checks that a string ends with a suffix.
+	///
+	/// @param message a prefix for the failure text
+	/// @throws `expected "<text>" to end with "<suffix>"` when it does not, or
+	/// when either side is null
+	class void endsWith(string text, string suffix, string message = "") {
+		if (text == null || suffix == null || !text.endsWith(suffix)) {
+			string shownText = text == null ? "<null>" : f"\"{text}\"";
+			string shownSuffix = suffix == null ? "<null>" : f"\"{suffix}\"";
+			string detail = f"expected {shownText} to end with {shownSuffix}";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+	}
+
+	/// Runs an action and checks that it throws.
+	///
+	/// `action` is a plain function or a lambda that captures nothing; a
+	/// capturing lambda does not compile here. To pass a value in, use
+	/// `throwsWith`.
+	///
+	/// @param action the code expected to throw
+	/// @param expectedSubstring text the thrown message must contain; "" or
+	/// null accepts any message
+	/// @param message replaces the failure text when the action returns
+	/// normally, and prefixes it when the message does not match
+	/// @returns the message the action threw
+	/// @throws `expected action to throw, got normal return` when it returns
+	/// normally, and `expected thrown message "<caught>" to contain "<text>"`
+	/// when the message does not contain `expectedSubstring`
+	class string throws(CFunction<void> action, string expectedSubstring = "", string message = "") {
+		bool raised = false;
+		string caught = "";
+		try {
+			action();
+		} catch (string err) {
+			raised = true;
+			caught = err;
+		}
+		if (!raised) {
+			Expect.fail(message == null || message.isEmpty() ? "expected action to throw, got normal return" : message);
+		}
+		if (expectedSubstring != null && !expectedSubstring.isEmpty() && !caught.contains(expectedSubstring)) {
+			string detail = f"expected thrown message \"{caught}\" to contain \"{expectedSubstring}\"";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+		return caught;
+	}
+
+	/// Checks that two values of any type are equal, the way `==` compares
+	/// them.
+	///
+	/// Numbers and strings compare by value. Class instances, `Bytes`
+	/// included, compare by identity, so two separate objects with the same
+	/// contents are not equal; use `bytesEq` or `strEq` for contents.
+	///
+	/// @param message what to throw instead of the default text
+	/// @throws `expected values to be equal`, or `message`, when they differ
+	/// @see bytesEq
+	public void eq<T>(T actual, T expected, string message = "") {
+		if (!__btrc_eq(actual, expected)) {
+			Expect.fail(message == null || message.isEmpty() ? "expected values to be equal" : message);
+		}
+	}
+
+	/// Checks that two values of any type differ, the way `==` compares them.
+	///
+	/// @param unexpected the value `actual` must not equal
+	/// @param message what to throw instead of the default text
+	/// @throws `expected values to differ`, or `message`, when they are equal
+	public void ne<T>(T actual, T unexpected, string message = "") {
+		if (__btrc_eq(actual, unexpected)) {
+			Expect.fail(message == null || message.isEmpty() ? "expected values to differ" : message);
+		}
+	}
+
+	/// Checks that a nullable value is null.
+	///
+	/// @param message what to throw when it is not; "" throws "assertion
+	/// failed"
+	/// @throws `message` when `value` is not null
+	public void isNull<T>(T? value, string message = "expected null") {
+		if (value != null) {
+			Expect.fail(message);
+		}
+	}
+
+	/// Checks that a nullable value is not null.
+	///
+	/// @param message what to throw when it is; "" throws "assertion failed"
+	/// @throws `message` when `value` is null
+	public void notNull<T>(T? value, string message = "expected non-null") {
+		if (value == null) {
+			Expect.fail(message);
+		}
+	}
+
+	/// Runs an action on a value and checks that it throws.
+	///
+	/// This is `throws` for an action that needs input: the action is called
+	/// as `action(context)`, so it can be a non-capturing lambda such as
+	/// `(Bytes b) => { b.readU32LE(26); }`.
+	///
+	/// @param context the value passed to `action`
+	/// @param action the code expected to throw
+	/// @param expectedSubstring text the thrown message must contain; "" or
+	/// null accepts any message
+	/// @param message replaces the failure text when the action returns
+	/// normally, and prefixes it when the message does not match
+	/// @returns the message the action threw
+	/// @throws `expected action to throw, got normal return` when it returns
+	/// normally, and `expected thrown message "<caught>" to contain "<text>"`
+	/// when the message does not contain `expectedSubstring`
+	/// @see throws
+	public string throwsWith<T>(T context, CFunction<void, T> action, string expectedSubstring = "", string message = "") {
+		bool raised = false;
+		string caught = "";
+		try {
+			action(context);
+		} catch (string err) {
+			raised = true;
+			caught = err;
+		}
+		if (!raised) {
+			Expect.fail(message == null || message.isEmpty() ? "expected action to throw, got normal return" : message);
+		}
+		if (expectedSubstring != null && !expectedSubstring.isEmpty() && !caught.contains(expectedSubstring)) {
+			string detail = f"expected thrown message \"{caught}\" to contain \"{expectedSubstring}\"";
+			Expect.fail(message == null || message.isEmpty() ? detail : f"{message}: {detail}");
+		}
+		return caught;
+	}
+}

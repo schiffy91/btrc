@@ -24,6 +24,18 @@ from tests.harness.selfhost_cache import (
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="the stand-in compilers are shell scripts")
 
 
+@pytest.fixture(autouse=True)
+def _no_shared_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A cache made without a root is its stand-in checkout's own, as `configured_root` reads it.
+
+    A gate that shares one root between checkouts sets ``BTRC_TEST_COMPILER_CACHE``
+    for the whole session. Left in place, it would point these caches at that
+    real root and fill it with stand-in compilers and drivers.
+    """
+
+    monkeypatch.delenv(SelfhostCompilerCache.ROOT_VARIABLE, raising=False)
+
+
 def _script(path: Path, body: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("#!/bin/sh\n" + body)
@@ -122,7 +134,6 @@ def test_fingerprint_follows_the_exception_lowering_switch(tmp_path: Path, monke
 
 
 def test_cache_root_is_the_checkouts_unless_one_is_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(SelfhostCompilerCache.ROOT_VARIABLE, raising=False)
     assert SelfhostCompilerCache.configured_root(tmp_path) == tmp_path / "build" / "test-btrcc"
     monkeypatch.setenv(SelfhostCompilerCache.ROOT_VARIABLE, str(tmp_path / "shared"))
     assert SelfhostCompilerCache.configured_root(tmp_path) == tmp_path / "shared"
@@ -146,13 +157,73 @@ def test_checkouts_sharing_a_root_build_each_compiler_and_driver_once(tmp_path: 
     )
     assert again == built
     assert log.read_text().splitlines() == [str(first.repo / "tests/Driver.btrc")]
-    # Other flags, another frontend or an edited source are other drivers.
-    assert first.driver(first.repo / "tests/Driver.btrc", selfhost_compiler=btrcc) != built
+    # Other flags are another driver compiled from the same C: nothing is transpiled for them.
+    other = first.driver(first.repo / "tests/Driver.btrc", selfhost_compiler=btrcc)
+    assert other != built and other.read_text() == "built\n"
+    assert len(log.read_text().splitlines()) == 1
+    # An edited source is another driver.
     (second.repo / "tests/Driver.btrc").write_text("edited\n")
     edited = second.driver(
         second.repo / "tests/Driver.btrc", compile_flags=("-pedantic-errors",), selfhost_compiler=btrcc
     )
-    assert edited != built and len(log.read_text().splitlines()) == 3
+    assert edited != built and len(log.read_text().splitlines()) == 2
+
+
+def test_each_flag_set_compiles_the_one_transpiled_c(tmp_path: Path) -> None:
+    """A driver is transpiled once; every flag set it is asked for compiles that C."""
+
+    log, compiled = tmp_path / "transpiled", tmp_path / "compiled"
+    cc = _script(
+        tmp_path / "tools" / "cc",
+        'if [ "$1" = --version ]; then echo "stand-in cc 1.0"; exit 0; fi\n'
+        f'echo "$*" >> "{compiled}"\n'
+        'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then shift; echo built > "$1"; fi; shift; done\n',
+    )
+    btrcc = _transpiler(tmp_path / "tools", log)
+    cache = _cache(cc, _checkout(tmp_path / "checkout"), tmp_path / "cache")
+    source = cache.repo / "tests/Driver.btrc"
+
+    plain = cache.driver(source, selfhost_compiler=btrcc)
+    strict = cache.driver(source, compile_flags=("-pedantic-errors",), selfhost_compiler=btrcc)
+
+    assert plain != strict and len(log.read_text().splitlines()) == 1
+    generated = {line.split()[-5] for line in compiled.read_text().splitlines()}
+    assert len(generated) == 1 and Path(generated.pop()).read_text() == "c\n"
+    assert [line.split()[:-5] for line in compiled.read_text().splitlines()] == [
+        ["-std=c11"],
+        ["-std=c11", "-pedantic-errors"],
+    ]
+    # Each binary is built once.
+    assert cache.driver(source, compile_flags=("-pedantic-errors",), selfhost_compiler=btrcc) == strict
+    assert len(compiled.read_text().splitlines()) == 2
+
+
+def test_a_compiler_variant_compiles_the_cached_compiler_c_again(tmp_path: Path) -> None:
+    """A `-D` seam costs a C compile of the cached compiler, not a transpile of its entry point."""
+
+    log, compiled = tmp_path / "transpiled", tmp_path / "compiled"
+    cc = _script(
+        tmp_path / "tools" / "cc",
+        'if [ "$1" = --version ]; then echo "stand-in cc 1.0"; exit 0; fi\n'
+        f'echo "$*" >> "{compiled}"\n'
+        'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then shift; echo built > "$1"; fi; shift; done\n',
+    )
+    btrcc = _transpiler(tmp_path / "tools", log)
+    cache = _cache(cc, _checkout(tmp_path / "checkout"), tmp_path / "cache")
+    output = cache.root / cache.fingerprint()
+    output.mkdir(parents=True)
+    (output / "btrcc.c").write_text("compiler c\n")
+    session = _script(output / "btrcc", "exit 0\n")
+
+    variant = cache.compiler_variant(("-DSEAM=0",), selfhost_compiler=session)
+
+    assert variant.read_text() == "built\n" and not log.exists()
+    assert compiled.read_text().split()[:3] == ["-std=c11", "-DSEAM=0", str(output / "btrcc.c")]
+    assert cache.compiler_variant(("-DSEAM=0",), selfhost_compiler=session) == variant
+    assert cache.compiler_variant(("-DSEAM=1",), selfhost_compiler=session) != variant
+    # A session compiler from outside the cache has no C beside it here: its entry point is transpiled with it.
+    outside = cache.compiler_variant(("-DSEAM=0",), selfhost_compiler=btrcc)
+    assert outside != variant and log.read_text().splitlines() == [str(cache.repo / ENTRY)]
 
 
 def test_helper_drivers_are_transpiled_by_the_selfhost_compiler_unless_the_reference_is_asked_for(
@@ -202,7 +273,7 @@ def test_a_failed_driver_build_is_reported_to_the_whole_run_and_tried_again_by_t
     monkeypatch.setenv("PYTEST_XDIST_TESTRUNUID", "second-run")
     built = cache.driver(source, selfhost_compiler=_transpiler(tmp_path / "tools", log))
     assert built.read_text() == "built\n" and len(log.read_text().splitlines()) == 2
-    assert not list(built.parent.glob("failure-*"))
+    assert not list((cache.root / "drivers").glob("*/failure-*"))
 
 
 def test_ensure_points_the_checkout_at_the_compiler_it_resolved(tmp_path: Path) -> None:

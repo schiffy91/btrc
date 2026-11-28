@@ -415,11 +415,12 @@ def selfhost_driver(immutable_btrcc: Path):
     drivers, and they were the seven most expensive setups in the suite -- one
     module's fixture alone accounted for 472s.
 
-    The shared cache keys each driver on the compiler's fingerprint plus the
-    driver's own bytes and flags, so one build serves every module, every
-    worker, and every later run over unchanged sources. The session's
-    self-hosted compiler transpiles it; `frontend=REFERENCE` asks for the
-    reference compiler instead.
+    The shared cache keys each driver's C on the compiler's fingerprint plus
+    the driver's own bytes, and each binary on that C and its flags, so one
+    transpile serves every flag set, every module, every worker, and every
+    later run over unchanged sources. The session's self-hosted compiler
+    transpiles it; `frontend=REFERENCE` asks for the reference compiler
+    instead.
     """
 
     cache = SelfhostCompilerCache.configured()
@@ -436,6 +437,22 @@ def selfhost_driver(immutable_btrcc: Path):
             frontend=frontend,
             selfhost_compiler=immutable_btrcc,
         )
+
+    return build
+
+
+@pytest.fixture(scope="session")
+def selfhost_compiler_variant(immutable_btrcc: Path):
+    """The session's self-hosted compiler compiled again with extra C flags, such as one ``-D`` seam.
+
+    The variant is compiled from the compiler's cached C, so it costs a C
+    compile where a second transpile of the whole compiler took minutes.
+    """
+
+    cache = SelfhostCompilerCache.configured()
+
+    def build(compile_flags: Sequence[str]) -> Path:
+        return cache.compiler_variant(compile_flags, selfhost_compiler=immutable_btrcc)
 
     return build
 

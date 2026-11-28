@@ -344,12 +344,10 @@ def test_reference_cli_refuses_an_unknown_host_before_reading_the_input(
     assert Compiler.select_target("android-x64") == "android-x86_64"
 
 
-def test_selfhost_refuses_an_unknown_host_before_reading_the_input(selfhost_driver, tmp_path: Path) -> None:
+def test_selfhost_refuses_an_unknown_host_before_reading_the_input(selfhost_compiler_variant, tmp_path: Path) -> None:
     """A btrcc whose runtime reports platform code 0, the unknown-host seam."""
 
-    unknown = selfhost_driver(
-        REPO / "src/compiler/btrc/BtrccMain.btrc", compile_flags=("-DBTRC_TARGET_PLATFORM_OVERRIDE=0",)
-    )
+    unknown = selfhost_compiler_variant(("-DBTRC_TARGET_PLATFORM_OVERRIDE=0",))
     result = _btrcc(unknown, tmp_path, str(tmp_path / "Missing.btrc"))
     assert result.returncode == 1
     assert result.stderr == f"error: {UNKNOWN_HOST}\n"

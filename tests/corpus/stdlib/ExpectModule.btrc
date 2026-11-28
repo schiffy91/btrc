@@ -1,0 +1,16 @@
+/* Library.Testing.Expect on its own: the assertions without the test
+ * directories and suites, so the program reaches no file-system module. */
+
+import Library.Testing.Expect;
+
+void failingSum() { Expect.intEq(2LL, 3LL, "sum"); }
+
+int main() {
+	Expect.isTrue(1 + 1 == 2);
+	Expect.isFalse(1 == 2);
+	Expect.intEq(42LL, 42LL);
+	Expect.strEq("btrc", "btrc");
+	Expect.contains("structured assertions", "assert");
+	print(Expect.throws(failingSum, "sum"));
+	return 0;
+}

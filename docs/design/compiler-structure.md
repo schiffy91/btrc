@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 110 production Python compiler files and 116
+normative inventory is exactly 110 production Python compiler files and 117
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -269,7 +269,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 116 `.btrc` files: 113
+The self-hosted compiler contains exactly 117 `.btrc` files: 114
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -281,7 +281,8 @@ src/compiler/btrc/
   Compiler.btrc                   # public Compiler application object
 
   cli/
-    Driver.btrc                   # BtrccDriver, command line, paths, output, publication; Unix compile stack
+    Driver.btrc                   # BtrccDriver, command line, paths, publication; Unix compile stack
+    Output.btrc                   # BtrccOutput: checked writes to a process stream
     WindowsMain.btrc              # Windows host composition without Unix SDK scanning
     MacOSMain.btrc                # Native macOS host with SDK-backed artifact hashing
 
@@ -912,3 +913,10 @@ Checkpoint 2 also split the native declaration importers into
 eight `.btrc` files, which with the error-return steps above take the
 inventories to 110 and 116. Method bodies moved unchanged apart from
 receivers, state access and the `abi_scalar` rename.
+
+`BtrccOutput` moves from `cli/Driver.btrc` to `cli/Output.btrc`, taking the
+self-hosted inventory to 117. It is the checked process output the driver and
+the inspection tools share, and it depends on nothing else of the driver, so
+`tools/LexMain.btrc` and `tools/ParseMain.btrc` import it alone instead of the
+whole compiler behind `cli/Driver.btrc`. `tools/FrontendMain.btrc` keeps the
+driver import for its runtime data paths. The move changes no emitted C.

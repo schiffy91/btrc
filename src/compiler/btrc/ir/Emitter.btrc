@@ -18,6 +18,8 @@ import ./RuntimeState.btrc;
 class CEmitter {
 	private Vector<string> lines;
 	private int indent;
+	/* The indentation of each depth reached so far, by depth. */
+	private Vector<string> indents;
 	private string language;
 	/* Several units share one program: functions and globals lose internal
 	 * linkage, and a secondary unit only declares the globals and kernels. */
@@ -57,6 +59,7 @@ class CEmitter {
 	public CEmitter() {
 		self.lines = [];
 		self.indent = 0;
+		self.indents = [];
 		self.language = "c";
 		self.lineFilenames = {};
 		self.registerBindings = {};
@@ -555,16 +558,12 @@ class CEmitter {
 		return out;
 	}
 
-	/* Insert `ins` lines into self.lines at index `at`. */
+	/* Insert `ins` lines into self.lines at index `at`. The lines from `at`
+	 * on shift in place, where rebuilding the vector retained and released
+	 * every line of the unit. */
 	private void spliceLines(int at, Vector<string> ins) {
-		Vector<string> rebuilt = [];
-		int i = 0;
-		while (i < at) { rebuilt.push(self.lines.get(i)); i = i + 1; }
 		int j = 0;
-		while (j < ins.length) { rebuilt.push(ins.get(j)); j = j + 1; }
-		int k = at;
-		while (k < self.lines.length) { rebuilt.push(self.lines.get(k)); k = k + 1; }
-		self.lines = rebuilt;
+		while (j < ins.length) { self.lines.insert(at + j, ins.get(j)); j = j + 1; }
 	}
 
 	private string joinLines() {
@@ -1169,30 +1168,15 @@ class CEmitter {
 
 	/* --- expression emission (matches backend/c_emitter.py exactly) --- */
 
+	/* Every expression's text passes through here, once per enclosing
+	 * expression, so the values are joined in one pass rather than appended
+	 * piece by piece, each piece copying the text built so far. */
 	private string compound(string opening, Vector<string> values, string closing, string inlineSeparator, string lineSeparator) {
-		string inlineText = opening;
-		int index = 0;
-		while (index < values.length) {
-			if (index > 0) {
-				inlineText = inlineText + inlineSeparator;
-			}
-			inlineText = inlineText + values.get(index);
-			index = index + 1;
-		}
-		inlineText = inlineText + closing;
+		string inlineText = opening + (values.length == 1 ? values.get(0) : values.join(inlineSeparator)) + closing;
 		if (inlineText.length <= 1000 && !self.stringHasLineBreak(inlineText)) {
 			return inlineText;
 		}
-		string multiline = opening + "\n";
-		index = 0;
-		while (index < values.length) {
-			if (index > 0) {
-				multiline = multiline + lineSeparator;
-			}
-			multiline = multiline + values.get(index);
-			index = index + 1;
-		}
-		return multiline + "\n" + closing;
+		return opening + "\n" + (values.length == 1 ? values.get(0) : values.join(lineSeparator)) + "\n" + closing;
 	}
 
 	private string delimited(string opening, Vector<string> values, string closing) { return self.compound(opening, values, closing, ", ", ",\n"); }
@@ -1477,19 +1461,28 @@ class CEmitter {
 
 	/* --- output helpers (matches emitter.py _line) --- */
 
+	/* Text is split only when it spans lines; most of it is one line. */
 	private void line(string text) {
+		if (!text.contains("\n")) {
+			self.physicalLine(text);
+			return;
+		}
 		Vector<string> parts = self.splitLines(text);
 		int index = 0;
 		while (index < parts.length) {
-			string part = parts.get(index);
-			if (self.stripped(part) != "") {
-				if (self.dbgEnabled) { self.emitLineDirective(); }
-				self.append(self.indentation(self.indent) + part);
-			} else {
-				self.append("");
-			}
+			self.physicalLine(parts.get(index));
 			index = index + 1;
 		}
+	}
+
+	/* One line of `line`'s text: indented, or empty when it is blank. */
+	private void physicalLine(string part) {
+		if (self.blank(part)) {
+			self.append("");
+			return;
+		}
+		if (self.dbgEnabled) { self.emitLineDirective(); }
+		self.append(self.indent > 0 ? self.indentation(self.indent) + part : part);
 	}
 
 	/* Emit raw text without indentation (mirrors emitter.py _raw): strip
@@ -1507,48 +1500,33 @@ class CEmitter {
 		return s.substring(0, end);
 	}
 
-	private bool stringHasLineBreak(string value) {
-		int index = 0;
-		while (index < value.length) {
-			if (value[index] == '\n' || value[index] == '\r') { return true; }
-			index = index + 1;
-		}
-		return false;
-	}
+	/* Searched, not indexed: indexing a string measures it on every
+	 * character, which makes scanning a long expression quadratic. */
+	private bool stringHasLineBreak(string value) { return value.contains("\n") || value.contains("\r"); }
 
 	/* Split a string on '\n' into its lines (no trailing empty element unless
      * the original ended with a separator, matching Python str.split("\n")). */
-	private Vector<string> splitLines(string s) {
-		Vector<string> out = [];
-		int n = s.length;
-		int start = 0;
-		int i = 0;
-		while (i < n) {
-			if (s[i] == '\n') {
-				out.push(s.substring(start, i - start));
-				start = i + 1;
-			}
-			i = i + 1;
-		}
-		out.push(s.substring(start, n - start));
-		return out;
-	}
+	private Vector<string> splitLines(string s) { return Strings.split(s, "\n"); }
 
+	/* Four spaces per depth, built once for each depth. */
 	private string indentation(int n) {
-		string s = "";
-		int i = 0;
-		while (i < n) { s = s + "    "; i = i + 1; }
-		return s;
+		if (n <= 0) { return ""; }
+		while (self.indents.length <= n) {
+			self.indents.push(self.indents.isEmpty() ? "" : self.indents.get(self.indents.length - 1) + "    ");
+		}
+		return self.indents.get(n);
 	}
 
-	/* Whitespace-stripped copy, used to detect blank lines. */
-	private string stripped(string s) {
+	/* Whether the line is whitespace only. The scan stops at the first other
+	 * character, which on an ordinary line is the first one. */
+	private bool blank(string s) {
 		int n = s.length;
-		int start = 0;
-		while (start < n && self.whitespace(s[start])) { start = start + 1; }
-		int end = n;
-		while (end > start && self.whitespace(s[end - 1])) { end = end - 1; }
-		return s.substring(start, end - start);
+		int index = 0;
+		while (index < n) {
+			if (!self.whitespace(s[index])) { return false; }
+			index = index + 1;
+		}
+		return true;
 	}
 
 	private bool whitespace(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }

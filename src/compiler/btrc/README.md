@@ -20,7 +20,7 @@ orchestration, and `pipeline/Pipeline.btrc` owns ordered compilation.
 `BtrccOptions` defaults to strict imports before any of those owners can observe
 it.
 
-The destination contains exactly 116 `.btrc` files: 113 compiler/generated files
+The destination contains exactly 117 `.btrc` files: 114 compiler/generated files
 and three stage-inspection tool files. `Compiler.btrc` and
 `BtrccMain.btrc` are the only `.btrc` files at this package root.
 
@@ -44,7 +44,7 @@ The exact owner packages are `cli/`, `pipeline/`, `syntax/`, `lexer/`,
 `analyzer/validation/`, `ir/`, `ir/runtime/`, `ir/lowering/`,
 `ir/lowering/ownership/`, `ir/lowering/native/`, `ir/gpu/`, `ir/optimization/`,
 `ir/optimization/exceptions/`, `ir/optimization/setjmp/`, `generated/`, and
-`tools/`. The complete 116-file
+`tools/`. The complete 117-file
 inventory is recorded in
 [`docs/design/compiler-structure.md`](../../../docs/design/compiler-structure.md).
 

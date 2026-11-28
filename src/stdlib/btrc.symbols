@@ -1,4 +1,4 @@
-btrc-symbols 1 2335d3d1-2871565-231
+btrc-symbols 1 4bf43286-2871690-232
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -414,7 +414,7 @@ ExclusiveFileLease	System/FileSystem/FileSystemHandles.btrc
 ExclusiveLeaseOpen	System/FileSystem/FileSystemHandles.btrc
 ExecResult	System/Process/Command.btrc
 ExecutionGraph	System/Graph/Graph.btrc
-Expect	Testing/Testing.btrc
+Expect	Testing/Expect.btrc
 FILE_DIRECTORY	System/FileSystem/IO.btrc
 FILE_LINE_READ_END	System/FileSystem/IO.btrc
 FILE_LINE_READ_IO_FAILED	System/FileSystem/IO.btrc
