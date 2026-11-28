@@ -1175,7 +1175,7 @@ C4 omitted `__SIZEOF_LONG__`, `__SIZEOF_WCHAR_T__`, `__LP64__` and `_LP64` becau
   - `abi/hosted.py` and `analyzer/HostedAbi.btrc`.
   - `CIntegerWidths` and `NumericLiteralSemantics` (`types.py:108-230`), and their construction sites (`application/pipeline.py:470`, `analyzer/analyzer.py:40`).
   - `IntegerLiteral.typeName` (`syntax/Literals.btrc:98`) and `builtinCastRange`/`abiCastRange` (`Constants.btrc:296-408`).
-  - The native importer's layout index (`native_imports.py`, `NativeImports.btrc`), and `AnalyzedProgram`/`Analyzed`.
+  - The native importer's layout index (`NativeBindingState` in `frontend/native/`), and `AnalyzedProgram`/`Analyzed`.
 - **Evaluator.** `ExpressionAnalyzer.integer_constant_expression` and `_apply_constant_binary` (`expressions.py:1477-1640`); `_validate_array_bound` (`statements.py:509-511`); btrc's `ConstantValidator` and `SemanticIntegerConstant` (`Constants.btrc:11`).
 - **`sizeof` operands.** `_lower_sizeof` (`ir/lowering/expressions.py:2109-2131`) and btrc's sizeof lowering in `ExpressionLowerer` both call `SizeofOperand`.
 - **Constant lowering and cross-check:**

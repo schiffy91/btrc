@@ -1,0 +1,666 @@
+/* Callback parameter projection shared by C functions and Objective-C methods. */
+
+import Library.Core.Text.Strings;
+
+import ../../generated/native_abi/Models.btrc;
+import ../../generated/ast/Node.btrc;
+import ../Models.btrc;
+import ./State.btrc;
+import ./Types.btrc;
+
+/* Projects the callback parameters of a native function or method. One
+ * projector serves C function pointers and Objective-C blocks, delegates,
+ * actions and instantiated classes, because a binding names them all in its
+ * callbacks table. It sits below the C and Objective-C owners, which both
+ * call it. */
+class NativeCallbackImporter {
+	private NativeBindingState state;
+	private NativeTypeImporter types;
+
+	public NativeCallbackImporter(NativeBindingState state, NativeTypeImporter types) {
+		self.state = state;
+		self.types = types;
+	}
+
+	public Vector<FeNativeCallbackProjection> projectCallbacks(NativeNode declaration) {
+		Vector<FeNativeCallbackProjection> projections = [];
+		Map<int, bool> occupied = {};
+		string prefix = declaration.name + ".";
+		Map<string, bool> known = {};
+		for parameter in declaration.parameterSemantics { known.put(prefix + parameter.name, true); }
+		for key in self.state.callbacks.keys() {
+			if (key.startsWith(prefix) && !known.has(key)) { self.state.fail(f"callbacks names an unknown function parameter: {key}"); }
+		}
+		for index in range(declaration.parameterSemantics.length) {
+			string key = declaration.name + "." + declaration.parameterSemantics.get(index).name;
+			if (!self.state.callbacks.has(key)) { continue; }
+			var binding = self.state.callbacks.get(key);
+			if (binding.realtime != null) { continue; }
+			self.state.callbacks.remove(key);
+			if (!binding.actionParameter.isEmpty()) {
+				if (occupied.has(index)) { self.state.fail("callback parameters must be distinct"); }
+				occupied.put(index, true);
+				projections.push(self.projectControlAction(declaration, binding, index));
+				continue;
+			}
+			if (!binding.actionSetter.isEmpty()) {
+				if (occupied.has(index)) { self.state.fail("callback parameters must be distinct"); }
+				occupied.put(index, true);
+				projections.push(self.projectAction(declaration, binding, index));
+				continue;
+			}
+			if (binding.lifetime == "instantiated") {
+				if (occupied.has(index)) { self.state.fail("callback parameters must be distinct"); }
+				occupied.put(index, true);
+				projections.push(self.projectInstantiated(declaration, binding, index));
+				continue;
+			}
+			if (binding.methods.length > 0) {
+				if (occupied.has(index)) { self.state.fail("callback parameters must be distinct"); }
+				occupied.put(index, true);
+				projections.push(self.projectDelegate(declaration, binding, index));
+				continue;
+			}
+			NativeNode native = self.types.unqualifiedNative(declaration.signature.parameters.get(index));
+			string recordName = "";
+			Vector<NativeNode> recordContexts = [];
+			if (!binding.field.isEmpty()) {
+				if (native.kind != NNK_NATIVE_RECORD_TYPE || !self.state.layouts.has(native.identity)) { self.state.fail("callback field requires a complete by-value record parameter"); }
+				NativeNode layout = self.state.layouts.get(native.identity);
+				Map<string, NativeNode> fields = {};
+				for field in layout.fields { fields.put(field.name, field.fieldType); }
+				if (layout.recordKind != "struct" || !fields.has(binding.field)) { self.state.fail("callback field/context must identify fields of the native struct"); }
+				if (binding.contexts.contains(binding.field)) { self.state.fail("callback field and context must be distinct"); }
+				Vector<NativeNode> fieldTypes = [fields.get(binding.field)];
+				for context in binding.contexts {
+					if (!fields.has(context)) { self.state.fail("callback field/context must identify fields of the native struct"); }
+					fieldTypes.push(fields.get(context));
+					recordContexts.push(fields.get(context));
+				}
+				for fieldType in fieldTypes {
+					NativeNode storage = fieldType;
+					while (true) {
+						if (storage.qualifiers.isConst || storage.qualifiers.isVolatile || storage.qualifiers.isRestrict) { self.state.fail("callback fields require assignable unqualified storage"); }
+						if (storage.kind != NNK_NATIVE_ALIAS && storage.kind != NNK_NATIVE_QUALIFIED_TYPE) { break; }
+						storage = storage.underlying;
+					}
+				}
+				recordName = self.types.callType(declaration.signature.parameters.get(index)).base;
+				native = self.types.unqualifiedNative(fields.get(binding.field));
+			}
+			bool isBlock = native.kind == NNK_NATIVE_OBJECTIVE_C_BLOCK;
+			if (isBlock != (declaration.kind == NNK_NATIVE_OBJECTIVE_C_METHOD)) { self.state.fail("Objective-C method callbacks require block parameters"); }
+			int contextIndex = -1;
+			Vector<int> callbackContextIndices = binding.contextIndices;
+			int callbackContextIndex = callbackContextIndices.length > 0 ? callbackContextIndices.get(0) : -1;
+			NativeNode? signature = null;
+			if (isBlock) {
+				NativeNode qualified = declaration.signature.parameters.get(index);
+				while (true) {
+					if (qualified.qualifiers.isVolatile || qualified.qualifiers.isRestrict) { self.state.fail("unsupported Objective-C block qualifiers"); }
+					string nullability = qualified.qualifiers.nullability;
+					if (nullability != "unannotated" && nullability != "nullable" && nullability != "nonnull") { self.state.fail("unsupported Objective-C block nullability"); }
+					if (qualified.kind != NNK_NATIVE_ALIAS && qualified.kind != NNK_NATIVE_QUALIFIED_TYPE) { break; }
+					qualified = qualified.underlying;
+				}
+				if (binding.contexts.length > 0 || binding.contextIndices.length > 0) { self.state.fail("block context is compiler-owned; omit context/context-index"); }
+				signature = self.types.unqualifiedNative(native.signature);
+			} else {
+				for position in range(binding.field.isEmpty() ? declaration.parameterSemantics.length : 0) {
+					if (declaration.parameterSemantics.get(position).name != binding.contexts.get(0)) { continue; }
+					if (contextIndex >= 0) { self.state.fail("callback context must identify one native parameter"); }
+					contextIndex = position;
+				}
+				if (contextIndex < 0 && binding.field.isEmpty()) { self.state.fail("callback context must identify one native parameter"); }
+				if (native.kind != NNK_NATIVE_POINTER) { self.state.fail("callback expected a nonvariadic function pointer"); }
+				signature = self.types.unqualifiedNative(native.pointee);
+			}
+			bool storedC = binding.lifetime == "stored" && !isBlock;
+			Vector<int> registrationContexts = [];
+			if (storedC) {
+				Vector<string> registrationNames = self.types.parameterNames(declaration);
+				for context in binding.contexts {
+					int found = -1;
+					for position in range(registrationNames.length) {
+						if (registrationNames.get(position) != context) { continue; }
+						if (found >= 0) { self.state.fail("callback context must identify one native parameter"); }
+						found = position;
+					}
+					if (found < 0) { self.state.fail("callback context must identify one native parameter"); }
+					registrationContexts.push(found);
+				}
+			}
+			if (index == contextIndex || occupied.has(index) || (contextIndex >= 0 && occupied.has(contextIndex))) { self.state.fail("callback and context parameters must be distinct and unshared"); }
+			occupied.put(index, true);
+			if (contextIndex >= 0) { occupied.put(contextIndex, true); }
+			for position in registrationContexts {
+				if (position == index || (position != contextIndex && occupied.has(position))) { self.state.fail("callback and context parameters must be distinct and unshared"); }
+				occupied.put(position, true);
+			}
+			if (signature.kind != NNK_NATIVE_FUNCTION_TYPE || signature.variadic) { self.state.fail("callback expected a nonvariadic function pointer"); }
+			if (isBlock) { callbackContextIndex = signature.parameters.length; callbackContextIndices = [callbackContextIndex]; }
+			string contextSpelling = "";
+			if (!isBlock) {
+				Vector<NativeNode> contexts = [];
+				if (!binding.field.isEmpty()) { contexts.extend(recordContexts); }
+				else if (storedC) { for position in registrationContexts { contexts.push(declaration.signature.parameters.get(position)); } }
+				else { contexts.push(declaration.signature.parameters.get(contextIndex)); }
+				for position in callbackContextIndices {
+					if (position < 0 || position >= signature.parameters.length) { self.state.fail("callback context-index is outside the native signature"); }
+					contexts.push(signature.parameters.get(position));
+				}
+				string slotMessage = storedC ? "callback context must be an unqualified void pointer or a pointer-width integer" : "callback context must be an unqualified void pointer";
+				for context in contexts {
+					string spelling = "pointer";
+					if (storedC && self.pointerWidthInteger(context)) {
+						/* Slots may spell different typedefs of one integer
+						 * (UINT_PTR, DWORD_PTR); conversions use the shared type. */
+						spelling = self.types.unqualifiedNative(context).name;
+					} else {
+						NativeNode pointer = self.types.unqualifiedNative(context);
+						if (pointer.kind != NNK_NATIVE_POINTER) { self.state.fail(slotMessage); }
+						NativeNode pointee = self.types.unqualifiedNative(pointer.pointee);
+						if (pointee.kind != NNK_NATIVE_BUILTIN || pointee.name != "void" || pointee.qualifiers.isConst) { self.state.fail(slotMessage); }
+					}
+					if (!contextSpelling.isEmpty() && spelling != contextSpelling) { self.state.fail("callback context slots must share one type"); }
+					contextSpelling = spelling;
+				}
+			}
+			NativeNode result = self.types.unqualifiedNative(signature.returnType);
+			bool objectResult = isBlock && result.kind == NNK_NATIVE_OBJECTIVE_C_OBJECT;
+			if (objectResult && binding.lifetime != "stored") { self.state.fail("object callback results require a stored Objective-C block"); }
+			if (!objectResult && result.kind != NNK_NATIVE_BUILTIN && result.kind != NNK_NATIVE_ENUM_TYPE) { self.state.fail("callback non-scalar results require an ownership mapping"); }
+			var projection = FeNativeCallbackProjection(binding.interfaceName, index, contextIndex, callbackContextIndex, objectResult ? self.types.objectiveCType(signature.returnType) : isBlock ? self.types.abiScalar(signature.returnType) : self.types.callType(signature.returnType));
+			projection.field = binding.field;
+			projection.record = recordName;
+			if (!binding.field.isEmpty()) { projection.contextFields = binding.contexts; }
+			projection.callbackContextIndices = callbackContextIndices;
+			if (binding.lifetime == "one-shot") {
+				NativeNode nativeResult = self.types.unqualifiedNative(declaration.signature.returnType);
+				if (isBlock && declaration.parameterSemantics.get(index).noEscape) { self.state.fail("one-shot requires an escaping Objective-C block"); }
+				if (result.kind != NNK_NATIVE_BUILTIN || result.name != "void") { self.state.fail(isBlock ? "one-shot currently requires void native and callback results" : "one-shot currently requires void callback results"); }
+				if (isBlock) {
+					if (nativeResult.kind != NNK_NATIVE_BUILTIN || nativeResult.name != "void") { self.state.fail("one-shot currently requires void native and callback results"); }
+				} else { self.requireCompletionValue(declaration.signature.returnType); }
+				projection.oneShot = true;
+				projection.activationFailure = binding.activationFailure;
+			}
+			if (storedC) {
+				projection.registrationContexts = registrationContexts;
+				projection.contextSpelling = contextSpelling;
+				projection.registrationStatus = binding.registrationStatus;
+				projection.unregisterStatus = binding.unregisterStatus;
+				projection.activationFailure = binding.activationFailure;
+				self.storedCUnregister(declaration, binding, index, registrationContexts, projection);
+			} else if (binding.lifetime == "stored") {
+				if (!isBlock || declaration.parameterSemantics.get(index).noEscape) { self.state.fail("stored callbacks require an escaping Objective-C block"); }
+				if (!self.state.callbackExports.has(binding.unregister)) { self.state.fail("stored callback unregister must be a selected instance method"); }
+				NativeNode unregister = self.state.callbackExports.get(binding.unregister);
+				if (unregister.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || unregister.signature.variadic || unregister.signature.parameters.length > 1) { self.state.fail("stored callback unregister must be a method with at most one token argument"); }
+				NativeNode cancelled = self.types.unqualifiedNative(unregister.signature.returnType);
+				if (cancelled.kind != NNK_NATIVE_BUILTIN || cancelled.name != "void" || unregister.consumesSelf) { self.state.fail("stored callback unregister must return void without consuming its receiver"); }
+				for parameter in unregister.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.state.fail("stored callback unregister requires a non-consuming token"); } }
+				NativeNode token = self.types.unqualifiedNative(declaration.signature.returnType);
+				string owner = declaration.relatedResult ? declaration.receiver : token.name;
+				if (token.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT) { self.state.fail("stored callback requires a native object cancellation token"); }
+				if (unregister.signature.parameters.length == 1) {
+					self.types.objectiveCType(unregister.signature.parameters.get(0), true);
+					NativeNode argument = self.types.unqualifiedNative(unregister.signature.parameters.get(0));
+					if (declaration.classMethod != unregister.classMethod || declaration.receiver != unregister.receiver || argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || argument.classObject || argument.protocols.length > 0 || argument.typeArguments.length > 0 || (argument.name != owner && argument.name != "id" && !argument.name.isEmpty())) { self.state.fail("stored callback unregister must accept the token on its registration receiver"); }
+				} else if (unregister.classMethod || !declaration.classMethod || owner != unregister.receiver) { self.state.fail("stored callback factory must return the unregister receiver type"); }
+				projection.unregister = unregister;
+				projection.activationFailure = binding.activationFailure;
+			}
+			if (binding.executor == "main" && (!isBlock || binding.lifetime != "stored")) { self.state.fail(f"callback {binding.parameter}: executor main requires a stored Objective-C block"); }
+			projection.mainExecutor = binding.executor == "main";
+			Node method = self.types.node(NK_METHOD_SIG);
+			method.name = "invoke";
+			method.returnType = projection.returnType;
+			for position in binding.ownedArguments {
+				if (position >= signature.parameters.length || callbackContextIndices.contains(position)) { self.state.fail("callback owned-arguments must identify resource payload parameters"); }
+				if (self.types.resourceName(signature.parameters.get(position)).isEmpty()) { self.state.fail("callback owned-arguments requires a declared native resource"); }
+			}
+			projection.ownedArguments = binding.ownedArguments;
+			string identity = "callback-interface:" + self.types.typeIdentity(signature.returnType);
+			for position in range(signature.parameters.length) {
+				Node parameter = self.types.node(NK_PARAM);
+				parameter.name = f"argument{method.params().length}";
+				if (callbackContextIndices.contains(position)) {
+					if (!contextSpelling.isEmpty() && contextSpelling != "pointer") { parameter.type = self.types.callType(signature.parameters.get(position), true); }
+					else {
+						parameter.type = self.types.node(NK_TYPE_EXPR);
+						parameter.type.base = "void";
+						parameter.type.pointerDepth = 1;
+					}
+				} else {
+					NativeNode scalar = self.types.unqualifiedNative(signature.parameters.get(position));
+					if (storedC && self.opaqueHandle(signature.parameters.get(position))) {
+						/* Borrowed for the call: BTRC can neither dereference nor own it. */
+						parameter.type = self.types.callType(signature.parameters.get(position), true);
+					} else if (scalar.kind == NNK_NATIVE_RECORD_TYPE && self.state.stringViews.has(scalar.identity)) {
+						if (isBlock || binding.lifetime != "one-shot") { self.state.fail("string-views currently requires a C one-shot callback"); }
+						projection.stringArguments.put(position, self.state.stringViews.get(scalar.identity));
+						self.state.usedStringViews.put(scalar.identity, true);
+						parameter.type = self.types.node(NK_TYPE_EXPR);
+						parameter.type.base = "string";
+					} else if (binding.ownedArguments.contains(position)) {
+						parameter.type = self.types.resourceCallType(signature.parameters.get(position));
+					} else if (isBlock && scalar.kind == NNK_NATIVE_OBJECTIVE_C_OBJECT) {
+						parameter.type = self.types.objectiveCType(signature.parameters.get(position), true);
+					}
+					else {
+						if (scalar.kind != NNK_NATIVE_BUILTIN && scalar.kind != NNK_NATIVE_ENUM_TYPE) { self.state.fail("callback non-scalar arguments require a borrow mapping"); }
+						parameter.type = isBlock ? self.types.abiScalar(signature.parameters.get(position)) : self.types.callType(signature.parameters.get(position), true);
+					}
+					method.paramsMut().push(parameter);
+					identity = identity + ":" + self.types.typeIdentity(signature.parameters.get(position));
+				}
+				projection.parameters.push(parameter.type);
+			}
+			if (isBlock) {
+				Node context = self.types.node(NK_TYPE_EXPR);
+				context.base = "void";
+				context.pointerDepth = 1;
+				projection.parameters.push(context);
+				for parameter in signature.parameters { projection.nativeParameters.push(self.types.blockTypeSpelling(parameter)); }
+				projection.nativeReturn = self.types.blockTypeSpelling(signature.returnType);
+			}
+			Node projectedInterface = self.types.node(NK_INTERFACE_DECL);
+			projectedInterface.name = binding.interfaceName;
+			projectedInterface.methodsMut().push(method);
+			self.types.add(binding.interfaceName, projectedInterface, identity);
+			projections.push(projection);
+		}
+		return projections;
+	}
+
+	/* An unqualified, non-enum integer of the target's pointer width (uintptr_t, DWORD_PTR). */
+	private bool pointerWidthInteger(NativeNode native) {
+		if (native.qualifiers.isConst || native.qualifiers.isVolatile) { return false; }
+		NativeNode scalar = self.types.unqualifiedNative(native);
+		return scalar.kind == NNK_NATIVE_BUILTIN && !["bool", "_Bool", "char", "signed char", "unsigned char", "float", "double"].contains(scalar.name) && (scalar.signedness == "signed" || scalar.signedness == "unsigned") && scalar.bits == self.state.pointerBits;
+	}
+
+	/* A pointer to an SDK record reached only through pointers (HWND, ALooper*). */
+	private bool opaqueHandle(NativeNode native) {
+		NativeNode pointer = self.types.unqualifiedNative(native);
+		if (pointer.kind != NNK_NATIVE_POINTER) { return false; }
+		NativeNode record = self.types.unqualifiedNative(pointer.pointee);
+		return record.kind == NNK_NATIVE_RECORD_TYPE && (record.opaque || !record.complete);
+	}
+
+	/* Check a stored C registration's unregister call and how each argument is
+	 * supplied. Each unregister parameter repeats the registration parameter of
+	 * the same name and type: the callback becomes the same generated function,
+	 * a context slot the same context, and any other parameter a value the
+	 * registration captures (`captured-handles`). */
+	private void storedCUnregister(NativeNode declaration, FeNativeCallbackBinding binding, int index, Vector<int> registrationContexts, FeNativeCallbackProjection projection) {
+		if (declaration.parameterSemantics.get(index).noEscape) { self.state.fail("a stored C registration requires an escaping callback parameter"); }
+		if (!self.state.callbackExports.has(binding.unregister) || self.state.callbackExports.get(binding.unregister).kind != NNK_NATIVE_FUNCTION || self.state.callbackExports.get(binding.unregister).signature.variadic) { self.state.fail("stored C registration unregister requires a selected C function"); }
+		NativeNode unregister = self.state.callbackExports.get(binding.unregister);
+		self.types.requireQualifiedConvention(unregister.signature);
+		Vector<NativeNode> functions = [declaration, unregister];
+		Vector<string> statuses = [binding.registrationStatus, binding.unregisterStatus];
+		Vector<string> keys = ["registration-status", "unregister-status"];
+		for position in range(2) {
+			NativeNode operation = functions.get(position);
+			NativeNode result = self.types.unqualifiedNative(operation.signature.returnType);
+			bool isVoid = result.kind == NNK_NATIVE_BUILTIN && result.name == "void";
+			bool integral = !isVoid && (result.kind == NNK_NATIVE_ENUM_TYPE || (result.kind == NNK_NATIVE_BUILTIN && (result.signedness == "signed" || result.signedness == "unsigned")));
+			string status = statuses.get(position);
+			if ((isVoid && !status.isEmpty()) || (integral && status.isEmpty()) || !(isVoid || integral)) { self.state.fail(f"{operation.name}: {keys.get(position)} must describe an integral result, or be omitted for void"); }
+			if (operation.returnedOwnership != "unspecified") { self.state.fail(f"{operation.name}: stored C registrations require non-consuming functions"); }
+			for parameter in operation.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.state.fail(f"{operation.name}: stored C registrations require non-consuming functions"); } }
+		}
+		Vector<string> names = self.types.parameterNames(declaration);
+		Vector<string> unregisterNames = self.types.parameterNames(unregister);
+		Map<string, bool> captured = {};
+		for position in range(unregisterNames.length) {
+			string name = unregisterNames.get(position);
+			int source = -1;
+			for candidate in range(names.length) { if (names.get(candidate) == name) { source = candidate; } }
+			if (source < 0) { self.state.fail(f"unregister parameter {name} must repeat a registration parameter"); }
+			if (self.types.typeIdentity(unregister.signature.parameters.get(position)) != self.types.typeIdentity(declaration.signature.parameters.get(source))) { self.state.fail(f"unregister parameter {name} must have its registration parameter's type"); }
+			if (source == index) { projection.unregisterArguments.push("callback"); }
+			else if (registrationContexts.contains(source)) { projection.unregisterArguments.push("context"); }
+			else {
+				if (!binding.capturedHandles.contains(name)) { self.state.fail(f"unregister parameter {name} must be listed in captured-handles"); }
+				NativeNode native = declaration.signature.parameters.get(source);
+				NativeNode scalar = self.types.unqualifiedNative(native);
+				if (!self.opaqueHandle(native) && scalar.kind != NNK_NATIVE_BUILTIN && scalar.kind != NNK_NATIVE_ENUM_TYPE) { self.state.fail(f"captured-handles.{name} must be a scalar or an opaque handle"); }
+				captured.put(name, true);
+				projection.unregisterArguments.push(f"captured:{source}");
+			}
+		}
+		for name in binding.capturedHandles { if (!captured.has(name)) { self.state.fail("captured-handles must name registration parameters the unregister call takes"); } }
+		projection.unregister = unregister;
+		projection.registrationResult = self.types.callType(declaration.signature.returnType);
+		projection.unregisterResult = self.types.callType(unregister.signature.returnType);
+	}
+
+	private FeNativeCallbackProjection projectAction(NativeNode declaration, FeNativeCallbackBinding binding, int index) {
+		if (!self.state.callbackExports.has(binding.slotGetter) || !self.state.callbackExports.has(binding.actionSetter) || !self.state.callbackExports.has(binding.actionGetter)) { self.state.fail("action binding requires selected target/action accessors"); }
+		NativeNode getter = self.state.callbackExports.get(binding.slotGetter);
+		NativeNode setter = self.state.callbackExports.get(binding.actionSetter);
+		NativeNode actionGetter = self.state.callbackExports.get(binding.actionGetter);
+		Vector<NativeNode> operations = [declaration, getter, setter, actionGetter];
+		Vector<int> arities = [1, 0, 1, 0];
+		Map<string, bool> names = {};
+		for position in range(operations.length) {
+			NativeNode operation = operations.get(position);
+			if (index != 0 || operation.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || operation.classMethod || operation.protocolOwner || operation.optional || operation.receiver != declaration.receiver || operation.signature.variadic || operation.signature.parameters.length != arities.get(position) || operation.consumesSelf || operation.returnsInnerPointer || operation.returnedOwnership != "unspecified" || names.has(operation.name)) { self.state.fail("action binding requires distinct non-consuming instance target/action accessors"); }
+			names.put(operation.name, true);
+			for parameter in operation.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.state.fail("action accessors must not consume their parameters"); } }
+		}
+		if (self.types.abiScalar(declaration.signature.returnType).base != "void" || self.types.abiScalar(setter.signature.returnType).base != "void") { self.state.fail("action setters must return void"); }
+		for native in [declaration.signature.parameters.get(0), getter.signature.returnType] {
+			NativeNode value = self.types.unqualifiedNative(native);
+			if (value.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || (!value.name.isEmpty() && value.name != "id") || value.protocols.length > 0 || value.classObject || value.typeArguments.length > 0 || self.types.callNullability(native) != "nullable") { self.state.fail("action target requires nullable id setter and getter"); }
+			self.types.objectiveCType(native, false, "", false, true);
+		}
+		for native in [setter.signature.parameters.get(0), actionGetter.signature.returnType] {
+			NativeNode value = self.types.unqualifiedNative(native);
+			if (value.kind != NNK_NATIVE_POINTER || value.pointee.kind != NNK_NATIVE_BUILTIN || value.pointee.name != "SEL" || self.types.callNullability(native) != "nullable") { self.state.fail("action selector requires nullable SEL setter and getter"); }
+		}
+		Node returnType = self.types.node(NK_TYPE_EXPR);
+		returnType.base = "void";
+		Node signature = self.types.node(NK_METHOD_SIG);
+		signature.name = "invoke";
+		signature.returnType = returnType;
+		Node projectedInterface = self.types.node(NK_INTERFACE_DECL);
+		projectedInterface.name = binding.interfaceName;
+		projectedInterface.methodsStorage = [signature];
+		self.types.add(binding.interfaceName, projectedInterface, "action-interface");
+		var projection = FeNativeCallbackProjection(binding.interfaceName, index, -1, -1, returnType);
+		projection.unregister = declaration;
+		projection.activationFailure = binding.activationFailure;
+		projection.slotGetter = getter;
+		projection.actionSetter = setter;
+		projection.actionGetter = actionGetter;
+		var invocation = FeNativeCallbackProjection(binding.interfaceName, index, -1, 0, returnType);
+		Node context = self.types.node(NK_TYPE_EXPR);
+		context.base = "void";
+		context.pointerDepth = 1;
+		invocation.parameters = [context];
+		invocation.nativeReturn = "void";
+		projection.delegateMethods = [invocation];
+		return projection;
+	}
+
+	/* A control that keeps any number of target/action pairs (UIKit's
+	 * addTarget:action:forControlEvents:). The remove call repeats every
+	 * registration parameter by name; the compiler supplies the selector. */
+	private FeNativeCallbackProjection projectControlAction(NativeNode declaration, FeNativeCallbackBinding binding, int index) {
+		if (!self.state.callbackExports.has(binding.unregister)) { self.state.fail("control action requires void instance add and remove methods with the same parameters"); }
+		NativeNode unregister = self.state.callbackExports.get(binding.unregister);
+		Vector<string> names = [];
+		for parameter in declaration.parameterSemantics { names.push(parameter.name); }
+		bool valid = declaration.kind == NNK_NATIVE_OBJECTIVE_C_METHOD && unregister.kind == NNK_NATIVE_OBJECTIVE_C_METHOD && unregister.receiver == declaration.receiver && unregister.name != declaration.name && unregister.parameterSemantics.length == names.length;
+		for operation in [declaration, unregister] {
+			if (!valid) { break; }
+			if (operation.classMethod || operation.protocolOwner || operation.optional || operation.signature.variadic || operation.consumesSelf || operation.returnsInnerPointer || operation.returnedOwnership != "unspecified" || self.types.abiScalar(operation.signature.returnType).base != "void") { valid = false; }
+			for parameter in operation.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { valid = false; } }
+		}
+		if (valid) { for position in range(names.length) { if (unregister.parameterSemantics.get(position).name != names.get(position)) { valid = false; } } }
+		if (!valid) { self.state.fail("control action requires void instance add and remove methods with the same parameters"); }
+		int actionIndex = names.indexOf(binding.actionParameter);
+		if (actionIndex < 0 || actionIndex == index) { self.state.fail("control action-parameter must name the registration's selector parameter"); }
+		for operation in [declaration, unregister] {
+			NativeNode target = self.types.unqualifiedNative(operation.signature.parameters.get(index));
+			if (target.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || (!target.name.isEmpty() && target.name != "id") || target.protocols.length > 0 || target.classObject || target.typeArguments.length > 0 || self.types.callNullability(operation.signature.parameters.get(index)) != "nullable") { self.state.fail("control action target requires nullable id"); }
+			self.types.objectiveCType(operation.signature.parameters.get(index), false, "", false, true);
+			NativeNode action = self.types.unqualifiedNative(operation.signature.parameters.get(actionIndex));
+			if (action.kind != NNK_NATIVE_POINTER || action.pointee.kind != NNK_NATIVE_BUILTIN || action.pointee.name != "SEL") { self.state.fail("control action-parameter requires SEL"); }
+		}
+		Vector<int> captured = [];
+		Map<string, bool> capturedNames = {};
+		for position in range(names.length) {
+			if (position == index || position == actionIndex) { continue; }
+			string name = names.get(position);
+			if (!binding.capturedHandles.contains(name)) { self.state.fail(f"control action parameter {name} must be listed in captured-handles"); }
+			NativeNode native = declaration.signature.parameters.get(position);
+			if (self.types.typeIdentity(native) != self.types.typeIdentity(unregister.signature.parameters.get(position))) { self.state.fail(f"unregister parameter {name} must repeat the registration's type"); }
+			NativeNode scalar = self.types.unqualifiedNative(native);
+			if (scalar.kind != NNK_NATIVE_BUILTIN && scalar.kind != NNK_NATIVE_ENUM_TYPE) { self.state.fail(f"captured-handles.{name} must be a scalar"); }
+			captured.push(position);
+			capturedNames.put(name, true);
+		}
+		for name in binding.capturedHandles { if (!capturedNames.has(name)) { self.state.fail("captured-handles must name registration parameters the unregister call takes"); } }
+		Node returnType = self.types.node(NK_TYPE_EXPR);
+		returnType.base = "void";
+		Node signature = self.types.node(NK_METHOD_SIG);
+		signature.name = "invoke";
+		signature.returnType = returnType;
+		Node projectedInterface = self.types.node(NK_INTERFACE_DECL);
+		projectedInterface.name = binding.interfaceName;
+		projectedInterface.methodsStorage = [signature];
+		self.types.add(binding.interfaceName, projectedInterface, "action-interface");
+		var projection = FeNativeCallbackProjection(binding.interfaceName, index, -1, -1, returnType);
+		projection.unregister = unregister;
+		projection.activationFailure = binding.activationFailure;
+		projection.controlActionIndex = actionIndex;
+		projection.capturedPositions = captured;
+		var invocation = FeNativeCallbackProjection(binding.interfaceName, index, -1, 0, returnType);
+		Node context = self.types.node(NK_TYPE_EXPR);
+		context.base = "void";
+		context.pointerDepth = 1;
+		invocation.parameters = [context];
+		invocation.nativeReturn = "void";
+		projection.delegateMethods = [invocation];
+		return projection;
+	}
+
+	private FeNativeCallbackProjection projectDelegate(NativeNode declaration, FeNativeCallbackBinding binding, int index) {
+		if (!self.state.callbackExports.has(binding.slotGetter)) { self.state.fail("delegate slot requires a selected getter"); }
+		NativeNode getter = self.state.callbackExports.get(binding.slotGetter);
+		if (declaration.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || declaration.classMethod || index != 0 || declaration.signature.parameters.length != 1 || self.types.abiScalar(declaration.signature.returnType).base != "void" || getter.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || getter.classMethod || getter.optional || getter.signature.parameters.length != 0 || getter.signature.variadic || getter.receiver != declaration.receiver || getter.consumesSelf || getter.returnsInnerPointer || getter.returnedOwnership != "unspecified") { self.state.fail("delegate slot requires an instance void setter and matching non-consuming getter"); }
+		NativeNode argument = self.types.unqualifiedNative(declaration.signature.parameters.get(0));
+		NativeNode result = self.types.unqualifiedNative(getter.signature.returnType);
+		if (argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || (!argument.name.isEmpty() && argument.name != "id") || argument.classObject || argument.typeArguments.length > 0 || argument.protocols.length != 1 || result.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || self.types.typeIdentity(argument) != self.types.typeIdentity(result) || !self.types.objectiveCType(declaration.signature.parameters.get(0), false, "", false, true).isNullable || !self.types.objectiveCType(getter.signature.returnType, false, "", false, true).isNullable) { self.state.fail("delegate slot requires matching nullable id<Protocol> setter and getter"); }
+		var projection = FeNativeCallbackProjection(binding.interfaceName, index, -1, -1, self.types.abiScalar(declaration.signature.returnType));
+		projection.unregister = declaration;
+		projection.activationFailure = binding.activationFailure;
+		projection.slotGetter = getter;
+		projection.delegateProtocol = argument.protocols.get(0);
+		Vector<NativeNode> noOverrides = [];
+		self.protocolMethods(binding, index, projection, false, noOverrides);
+		return projection;
+	}
+
+	/* The SDK instantiates a generated adapter class from its name or its class
+	 * object. With scope = "process" the NSString class-name parameter of a C
+	 * entry (UIApplicationMain) names the class. With scope = "instance" the
+	 * Class parameter of a void Objective-C instance method
+	 * (-[UISceneConfiguration setDelegateClass:]) receives it, and BTRC passes
+	 * I<Interface>Factory, a generated interface whose create() supplies each
+	 * instance's receiver.
+	 *
+	 * Either form may extend an SDK class (`superclass`, such as a
+	 * UIResponder app delegate). Its instance overrides join the receiver
+	 * interface after the protocol methods; class overrides join the factory,
+	 * so only the instance form takes them. */
+	private FeNativeCallbackProjection projectInstantiated(NativeNode declaration, FeNativeCallbackBinding binding, int index) {
+		NativeNode argument = self.types.unqualifiedNative(declaration.signature.parameters.get(index));
+		Node voidType = self.types.node(NK_TYPE_EXPR);
+		voidType.base = "void";
+		Vector<NativeNode> instanceOverrides = [];
+		Vector<NativeNode> classOverrides = [];
+		if (binding.scope == "instance") {
+			NativeNode result = self.types.unqualifiedNative(declaration.signature.returnType);
+			if (declaration.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || declaration.classMethod || declaration.signature.parameters.length != 1 || result.kind != NNK_NATIVE_BUILTIN || result.name != "void" || argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || !argument.classObject || argument.protocols.length > 0 || argument.typeArguments.length > 0) { self.state.fail("instance-scoped instantiated adapters require a Class parameter of a void Objective-C instance method"); }
+			if (!binding.superclass.isEmpty()) { self.superclassOverrides(binding, instanceOverrides, classOverrides); }
+			var instance = FeNativeCallbackProjection(binding.interfaceName, index, -1, -1, voidType);
+			instance.instantiatedScope = binding.scope;
+			self.protocolMethods(binding, index, instance, true, instanceOverrides);
+			self.instantiatedTerminal(binding, instance);
+			self.instantiatedFactory(binding, instance, classOverrides);
+			instance.superclass = binding.superclass;
+			return instance;
+		}
+		if (declaration.kind != NNK_NATIVE_FUNCTION || argument.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || argument.name != "NSString" || argument.protocols.length > 0 || argument.classObject || argument.typeArguments.length > 0) { self.state.fail("instantiated adapters require an NSString class-name parameter of a C function"); }
+		if (!binding.superclass.isEmpty()) { self.superclassOverrides(binding, instanceOverrides, classOverrides); }
+		/* The process form has no factory to answer a class method. */
+		if (classOverrides.length > 0) { self.state.fail(f"class-method overrides require an instance-scoped adapter: {classOverrides.get(0).name}"); }
+		var projection = FeNativeCallbackProjection(binding.interfaceName, index, -1, -1, voidType);
+		projection.instantiatedScope = binding.scope;
+		self.protocolMethods(binding, index, projection, true, instanceOverrides);
+		projection.superclass = binding.superclass;
+		return projection;
+	}
+
+	private string callbackMethodName(FeNativeCallbackBinding binding, NativeNode method) {
+		if (!binding.methodNames.has(method.name)) { return Strings.split(method.selector, ":").get(0); }
+		string name = binding.methodNames.get(method.name);
+		if (!self.state.grammar.vocabulary.keywordToken(name).isEmpty() || name.startsWith("__") || (name.length > 1 && name[0] == '_' && name[1] >= 'A' && name[1] <= 'Z')) { self.state.fail(f"callback method-names requires a nonreserved BTRC identifier: {name}"); }
+		return name;
+	}
+
+	/* Project the selected protocol methods into the binding's interface. Each
+	 * is a non-consuming instance requirement of the projection's protocol; an
+	 * empty protocol takes the first method's. Instantiated adapters may also
+	 * return managed Objective-C objects (`objectResults`): the receiver's
+	 * claim is transferred to the SDK. A subclass adapter's checked instance
+	 * `overrides` join the same interface after the protocol methods. */
+	public void protocolMethods(FeNativeCallbackBinding binding, int index, FeNativeCallbackProjection projection, bool objectResults, Vector<NativeNode> overrides) {
+		Node projectedInterface = self.types.node(NK_INTERFACE_DECL);
+		projectedInterface.name = binding.interfaceName;
+		Map<string, bool> names = {};
+		string identity = "delegate-interface";
+		Vector<NativeNode> selected = [];
+		for symbol in binding.methods {
+			if (!self.state.callbackExports.has(symbol)) { self.state.fail(f"delegate method not selected: {symbol}"); }
+			NativeNode method = self.state.callbackExports.get(symbol);
+			if (projection.delegateProtocol.isEmpty() && method.kind == NNK_NATIVE_OBJECTIVE_C_METHOD && method.protocolOwner) { projection.delegateProtocol = method.receiver; }
+			if (method.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || !method.protocolOwner || method.receiver != projection.delegateProtocol || method.classMethod || method.signature.variadic || method.consumesSelf || method.returnsInnerPointer || method.returnedOwnership != "unspecified") { self.state.fail(f"delegate method requires a non-consuming instance method of {projection.delegateProtocol}: {symbol}"); }
+			for parameter in method.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.state.fail("delegate method parameters must not consume"); } }
+			selected.push(method);
+		}
+		selected.extend(overrides);
+		for method in selected {
+			string name = self.callbackMethodName(binding, method);
+			if (names.has(name)) { self.state.fail(f"ambiguous delegate method projection: {name}"); }
+			names.put(name, true);
+			Node returnType = objectResults && self.types.unqualifiedNative(method.signature.returnType).kind == NNK_NATIVE_OBJECTIVE_C_OBJECT ? self.types.objectiveCType(method.signature.returnType) : self.types.abiScalar(method.signature.returnType);
+			var callback = FeNativeCallbackProjection(binding.interfaceName, index, -1, method.signature.parameters.length, returnType);
+			callback.methodName = name;
+			callback.nativeMethod = method;
+			callback.nativeReturn = self.types.blockTypeSpelling(method.signature.returnType);
+			Node signature = self.types.node(NK_METHOD_SIG);
+			signature.name = name;
+			signature.returnType = returnType;
+			for position in range(method.signature.parameters.length) {
+				NativeNode parameter = method.signature.parameters.get(position);
+				Node value = self.types.objectiveCType(parameter, true);
+				callback.parameters.push(value);
+				callback.nativeParameters.push(self.types.blockTypeSpelling(parameter));
+				Node projected = self.types.node(NK_PARAM);
+				projected.name = f"argument{position}";
+				projected.type = value;
+				signature.paramsMut().push(projected);
+			}
+			Node context = self.types.node(NK_TYPE_EXPR);
+			context.base = "void";
+			context.pointerDepth = 1;
+			callback.parameters.push(context);
+			projectedInterface.methodsMut().push(signature);
+			projection.delegateMethods.push(callback);
+			identity = identity + ":" + method.name + ":" + name + ":" + self.types.typeIdentity(method.signature);
+		}
+		self.types.add(binding.interfaceName, projectedInterface, identity);
+	}
+
+	private void requireCompletionValue(NativeNode native) {
+		NativeNode value = self.types.unqualifiedNative(native);
+		if (value.kind == NNK_NATIVE_BUILTIN || value.kind == NNK_NATIVE_ENUM_TYPE) { return; }
+		if (value.kind == NNK_NATIVE_RECORD_TYPE && value.complete && !value.opaque) {
+			NativeNode layout = self.state.layouts.get(value.identity);
+			if (layout.recordKind == "struct" && layout.fields.length > 0) {
+				for field in layout.fields { self.requireCompletionValue(field.fieldType); }
+				return;
+			}
+		}
+		self.state.fail("C one-shot native result requires a pointer-free scalar or record value");
+	}
+
+	/* The checked instance and class overrides of an adapter that extends
+	 * `binding.superclass`. The superclass needs a complete interface. Each
+	 * override is selected on the superclass (including inherited methods and
+	 * adopted protocol requirements) outside the init, alloc, new, copy and
+	 * dealloc families, non-variadic and non-consuming. A class override
+	 * returns Class and takes no parameters; an override the SDK marks
+	 * NS_REQUIRES_SUPER returns void. */
+	public void superclassOverrides(FeNativeCallbackBinding binding, Vector<NativeNode> instanceOverrides, Vector<NativeNode> classOverrides) {
+		string superclass = binding.superclass;
+		if (!self.state.nativeInterfaces.has(superclass) || !self.state.nativeInterfaces.get(superclass).complete) { self.state.fail(f"subclass adapters require a complete superclass interface: {superclass}"); }
+		for symbol in binding.overrides {
+			if (!self.state.callbackExports.has(symbol)) { self.state.fail(f"overrides require a method of the superclass {superclass}: {symbol}"); }
+			NativeNode method = self.state.callbackExports.get(symbol);
+			// Clang checks the selected class receiver through its superclass,
+			// categories and adopted protocols; the declaration keeps its owner.
+			if (method.kind != NNK_NATIVE_OBJECTIVE_C_METHOD || method.receiver != superclass) { self.state.fail(f"overrides require a method of the superclass {superclass}: {symbol}"); }
+			if (method.methodFamily != "none") { self.state.fail(f"overrides cannot name an initializer, allocator, copy or dealloc method: {symbol}"); }
+			bool consuming = method.signature.variadic || method.consumesSelf || method.returnsInnerPointer || method.returnedOwnership != "unspecified";
+			for parameter in method.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { consuming = true; } }
+			if (consuming) { self.state.fail(f"overrides require a non-consuming, non-variadic method: {symbol}"); }
+			NativeNode result = self.types.unqualifiedNative(method.signature.returnType);
+			if (method.classMethod) {
+				if (method.signature.parameters.length > 0 || result.kind != NNK_NATIVE_OBJECTIVE_C_OBJECT || !result.classObject || result.protocols.length > 0) { self.state.fail(f"class-method overrides require a Class result and no parameters: {symbol}"); }
+				if (method.requiresSuper) { self.state.fail(f"overrides that require super must return void: {symbol}"); }
+				classOverrides.push(method);
+			} else {
+				if (method.requiresSuper && (result.kind != NNK_NATIVE_BUILTIN || result.name != "void")) { self.state.fail(f"overrides that require super must return void: {symbol}"); }
+				instanceOverrides.push(method);
+			}
+		}
+	}
+
+	/* The position of `binding.terminal` among the projected instance
+	 * methods, which an instance releases its receiver after. */
+	public void instantiatedTerminal(FeNativeCallbackBinding binding, FeNativeCallbackProjection projection) {
+		if (binding.terminal.isEmpty()) { return; }
+		for position in range(projection.delegateMethods.length) {
+			var nativeMethod = projection.delegateMethods.get(position).nativeMethod;
+			if (nativeMethod != null && nativeMethod.name == binding.terminal) { projection.terminalIndex = position; }
+		}
+		if (projection.terminalIndex < 0) { self.state.fail(f"terminal must name an instance method: {binding.terminal}"); }
+	}
+
+	/* I<Interface>Factory: create() and one class-name method per class
+	 * override. A class override returns the runtime name of the
+	 * Objective-C class it answers; the factory is the class's receiver. */
+	public void instantiatedFactory(FeNativeCallbackBinding binding, FeNativeCallbackProjection projection, Vector<NativeNode> classOverrides) {
+		projection.factoryInterface = binding.interfaceName + "Factory";
+		Node receiver = self.types.node(NK_TYPE_EXPR);
+		receiver.base = binding.interfaceName;
+		Node create = self.types.node(NK_METHOD_SIG);
+		create.name = "create";
+		create.returnType = receiver;
+		Node factory = self.types.node(NK_INTERFACE_DECL);
+		factory.name = projection.factoryInterface;
+		factory.methodsStorage = [create];
+		Map<string, bool> names = {"create": true};
+		string identity = "instantiated-factory:" + binding.interfaceName;
+		for method in classOverrides {
+			string name = self.callbackMethodName(binding, method);
+			if (names.has(name)) { self.state.fail(f"ambiguous delegate method projection: {name}"); }
+			names.put(name, true);
+			Node text = self.types.node(NK_TYPE_EXPR);
+			text.base = "string";
+			Node signature = self.types.node(NK_METHOD_SIG);
+			signature.name = name;
+			signature.returnType = text;
+			factory.methodsMut().push(signature);
+			var classMethod = FeNativeCallbackProjection(projection.factoryInterface, 0, -1, 0, text);
+			classMethod.methodName = name;
+			classMethod.nativeMethod = method;
+			classMethod.nativeReturn = "Class";
+			Node context = self.types.node(NK_TYPE_EXPR);
+			context.base = "void";
+			context.pointerDepth = 1;
+			classMethod.parameters.push(context);
+			projection.classMethods.push(classMethod);
+			identity = identity + ":" + method.name + ":" + name;
+		}
+		self.types.add(projection.factoryInterface, factory, identity);
+	}
+}

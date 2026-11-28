@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from src.compiler.python.analyzer.reachability import StdlibReachability
 from src.compiler.python.analyzer.storage import StorageModel
 from src.compiler.python.analyzer.types import TypeIdentity, TypeSystem
-from src.compiler.python.frontend.native_imports import NativeHeaderSource
+from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.frontend.sources import CompilationGroups, SourceConditionals, SourceMacroRules
 from src.compiler.python.ir.nodes import (
     CType,

@@ -6,7 +6,7 @@ import dataclasses
 from dataclasses import dataclass, field
 
 from src.compiler.python.abi.hosted import HOSTED_ABI
-from src.compiler.python.frontend.native_imports import NativeHeaderSource
+from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 from src.compiler.python.syntax.ast import generated as ast
 

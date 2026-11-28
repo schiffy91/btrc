@@ -16,7 +16,7 @@ from src.compiler.python.analyzer.program import (
     SymbolInfo,
 )
 from src.compiler.python.analyzer.types import NONESCAPING_RICH_ENUM_REASON
-from src.compiler.python.frontend.native_imports import NativeHeaderSource
+from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.syntax.ast.generated import (
     AssignExpr,
     BinaryExpr,

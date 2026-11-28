@@ -18,7 +18,8 @@ from dataclasses import dataclass
 from src.compiler.python.abi.generated import GeneratedTargetRow
 from src.compiler.python.abi.hosted import TargetSelectionError
 from src.compiler.python.frontend.imports import ImportResolver
-from src.compiler.python.frontend.native_imports import NativeDeclarationImporter, NativeHeaderSource
+from src.compiler.python.frontend.native.models import NativeHeaderSource
+from src.compiler.python.frontend.native_imports import NativeDeclarationImporter
 from src.compiler.python.frontend.packages import IncludeResolutionError, PackageTarget, ResolvedPackages
 from src.compiler.python.frontend.sources import (
     ConditionalEnvironment,

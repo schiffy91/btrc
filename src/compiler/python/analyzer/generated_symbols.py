@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from src.compiler.python.abi.hosted import HOSTED_ABI
 from src.compiler.python.analyzer.program import DeclarationIndex
 from src.compiler.python.analyzer.types import GENERIC_INTRINSICS
-from src.compiler.python.frontend.native_imports import NativeHeaderSource
+from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 from src.compiler.python.syntax.ast.generated import (
     ClassDecl,

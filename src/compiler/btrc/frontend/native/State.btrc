@@ -1,0 +1,105 @@
+/* Binding-scoped state the native import owners share. */
+
+import ../../generated/native_abi/Models.btrc;
+import ../../generated/ast/Node.btrc;
+import ../../syntax/Grammar.btrc;
+import ../Models.btrc;
+import ../Packages.btrc;
+
+/* The facts one resolution accumulates and every import owner reads and
+ * consumes. The importer resets the per-binding facts before each binding and
+ * checks afterwards that the owners consumed every one the manifest named.
+ * The declaration table and the layouts span the whole resolution. */
+class NativeBindingState {
+	public GrammarInfo grammar;
+	public Vector<FeNativeImportedDeclaration> declarations;
+	public Map<string, string> typeIdentities;
+	public string module;
+	public string header;
+	public string language;
+	public Map<string, NativeNode> layouts;
+	public Map<string, Node> records;
+	public Map<string, bool> expandedRecords;
+	public Map<string, bool> borrows;
+	public Map<string, bool> realtime;
+	public Map<string, string> layoutIdentities;
+	public Map<string, NativeNode> nativeInterfaces;
+	public Map<string, string> interfaceNames;
+	public Map<string, NativeNode> recordLayouts;
+	public Vector<FeNativeImportedDeclaration> inputClasses;
+	public bool requiresSelector = false;
+	public Map<string, FeNativeResourceBinding> resources = {};
+	public Map<string, NativeNode> resourceTypes = {};
+	public Map<string, string> resourceRecords = {};
+	public Map<string, string> ownedOutputs = {};
+	public Map<string, string> ownedOutputStatuses = {};
+	public Map<string, string> statusResults = {};
+	public Map<string, string> copiedOutputs = {};
+
+	/* The binding's Objective-C NSError** outputs not yet consumed (F1). */
+	public Map<string, bool> errorOutputs = {};
+
+	/* Generated COM adapters count their claims and check their apartment
+	 * through Library.COM's COM.h (native-interop-ownership.md section 2.4). */
+	public bool comRuntime = false;
+
+	/* A binding with COM interfaces never aggregates: no call may pass pUnkOuter. */
+	public bool comBinding = false;
+
+	/* Each COM interface's record, lpVtbl table layout and lpVtbl field, which
+	 * COM sinks implement (projectComSinks). */
+	public Map<string, NativeNode> comRecords = {};
+	public Map<string, NativeNode> comTables = {};
+	public Map<string, NativeNode> comFirsts = {};
+	public Map<string, FeNativeInitializerBinding> initializers = {};
+	public Map<string, FeNativeInitializerBinding> resourceInitializers = {};
+	public Map<string, FeNativeCopiedInputBinding> copiedInputs = {};
+	public Map<string, bool> attachedResources = {};
+	public Map<string, FeNativeResourceOutputBinding> ownedOutputResources = {};
+	public Map<string, FeNativeVariadicBinding> variadicCalls = {};
+	public Map<string, FeNativeOutputOffsetBinding> outputOffsets = {};
+	public Map<string, FeNativeCopiedResultBinding> copiedResults = {};
+	public Map<string, bool> resourceOperations = {};
+	public Map<string, bool> bindingOperations = {};
+	public int pointerBits = 64;
+	public Map<string, string> unmanagedHandles = {};
+	public Map<string, string> unmanagedOwners = {};
+	public Map<string, bool> ownedResults = {};
+	public Map<string, string> borrowedResults = {};
+	public Map<string, bool> resourceBorrows = {};
+	public Map<string, FeNativeCallbackBinding> callbacks = {};
+	public Map<string, bool> callbackOperations = {};
+	public Map<string, NativeNode> callbackExports = {};
+	public Map<string, bool> mainThreadGlobals = {};
+	public Map<string, bool> staticGlobals = {};
+	public Map<string, string> resourceParameters = {};
+	public Map<string, string> resourceResults = {};
+	public Map<string, bool> recordPrivateFields = {};
+	public Map<string, FeNativeRecordInputField> recordResourceFields = {};
+	public Map<string, FeNativeStringView> stringViews = {};
+	public Map<string, bool> usedStringViews = {};
+
+	/* The array owners already projected, by element descriptor letter. */
+	public Map<string, bool> javaArrays = {};
+
+	public NativeBindingState(GrammarInfo grammar) {
+		self.grammar = grammar;
+		self.nativeInterfaces = {};
+		self.interfaceNames = {};
+		self.recordLayouts = {};
+		self.inputClasses = [];
+		self.declarations = [];
+		self.typeIdentities = {};
+		self.module = "";
+		self.header = "";
+		self.language = "c";
+		self.layouts = {};
+		self.records = {};
+		self.expandedRecords = {};
+		self.borrows = {};
+		self.realtime = {};
+		self.layoutIdentities = {};
+	}
+
+	public void fail(string message) { throw f"{self.module}: native header: {message}"; }
+}

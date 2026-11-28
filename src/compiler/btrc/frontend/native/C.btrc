@@ -1,0 +1,1627 @@
+/* C declaration import owner. */
+
+import Library.Core.Text.Strings;
+
+import ../../generated/native_abi/Models.btrc;
+import ../../generated/ast/Node.btrc;
+import ../Models.btrc;
+import ../Packages.btrc;
+import ./State.btrc;
+import ./Types.btrc;
+import ./Callbacks.btrc;
+import ./Com.btrc;
+import ./Objc.btrc;
+
+/* Imports C declarations: functions, globals, constants, records, resources
+ * and tables. A selected declaration is dispatched here, so this owner sits
+ * above the COM and Objective-C owners it hands their declarations to. */
+class CNativeImporter {
+	private NativeBindingState state;
+	private NativeTypeImporter types;
+	private NativeCallbackImporter callbackImporter;
+	private ComNativeImporter com;
+	private ObjcNativeImporter objc;
+
+	public CNativeImporter(NativeBindingState state, NativeTypeImporter types, NativeCallbackImporter callbackImporter, ComNativeImporter com, ObjcNativeImporter objc) {
+		self.state = state;
+		self.types = types;
+		self.callbackImporter = callbackImporter;
+		self.com = com;
+		self.objc = objc;
+	}
+
+	public void prepareRecordFields(FeNativeBinding binding) {
+		self.state.recordPrivateFields = {};
+		for name in binding.ownedRecords {
+			if (!self.state.callbackExports.has(name)) { continue; }
+			NativeNode declaration = self.state.callbackExports.get(name);
+			if (declaration.kind != NNK_NATIVE_TYPEDEF && declaration.kind != NNK_NATIVE_RECORD_DECLARATION) { continue; }
+			NativeNode record = self.types.unqualifiedNative(declaration.kind == NNK_NATIVE_TYPEDEF ? declaration.underlying : declaration.recordType);
+			if (record.kind != NNK_NATIVE_RECORD_TYPE || !self.state.layouts.has(record.identity)) { continue; }
+			for field in self.state.layouts.get(record.identity).fields {
+				string resource = self.types.resourceName(field.fieldType);
+				if (resource.isEmpty()) { continue; }
+				if (field.fieldType.qualifiers.isConst || self.types.unqualifiedNative(field.fieldType).qualifiers.isConst) { self.state.fail("owning resource fields require assignable storage"); }
+				var projected = FeNativeRecordInputField(field.name, self.types.resourceCallType(field.fieldType));
+				projected.resourceType = resource;
+				string key = record.identity + "\x1f" + field.name;
+				self.state.recordResourceFields.put(binding.module + "\x1f" + key, projected);
+				self.state.recordPrivateFields.put(key, true);
+			}
+		}
+		for key in binding.callbacks.keys() {
+			var callback = binding.callbacks.get(key);
+			if (callback.field.isEmpty()) { continue; }
+			if (callback.realtime != null) {
+				string name = callback.realtime.record;
+				if (!self.state.callbackExports.has(name) || self.state.callbackExports.get(name).kind != NNK_NATIVE_TYPEDEF) { self.state.fail("realtime callback record requires a complete selected SDK struct typedef"); }
+				NativeNode record = self.types.unqualifiedNative(self.state.callbackExports.get(name).underlying);
+				if (record.kind != NNK_NATIVE_RECORD_TYPE || !self.state.layouts.has(record.identity)) { self.state.fail("realtime callback record requires a complete selected SDK struct typedef"); }
+				self.state.recordPrivateFields.put(record.identity + "\x1f" + callback.field, true);
+				for context in callback.contexts { self.state.recordPrivateFields.put(record.identity + "\x1f" + context, true); }
+				continue;
+			}
+			var parts = Strings.split(callback.parameter, ".");
+			if (!self.state.callbackExports.has(parts.get(0))) { self.state.fail("callback field requires a selected native function"); }
+			NativeNode declaration = self.state.callbackExports.get(parts.get(0));
+			if (declaration.kind != NNK_NATIVE_FUNCTION) { self.state.fail("callback field requires a selected native function"); }
+			for index in range(declaration.parameterSemantics.length) {
+				if (declaration.parameterSemantics.get(index).name != parts.get(1)) { continue; }
+				NativeNode record = self.types.unqualifiedNative(declaration.signature.parameters.get(index));
+				if (record.kind != NNK_NATIVE_RECORD_TYPE) { continue; }
+				self.state.recordPrivateFields.put(record.identity + "\x1f" + callback.field, true);
+				for context in callback.contexts { self.state.recordPrivateFields.put(record.identity + "\x1f" + context, true); }
+			}
+		}
+		for name in self.state.callbackExports.keys() {
+			NativeNode declaration = self.state.callbackExports.get(name);
+			if (declaration.kind != NNK_NATIVE_FUNCTION) { continue; }
+			if (self.recordContainsResources(declaration.signature.returnType)) { self.state.fail("resource-bearing record results require a checked output ownership mapping"); }
+			for index in range(declaration.signature.parameters.length) {
+				string key = declaration.name + "." + declaration.parameterSemantics.get(index).name;
+				if (self.recordContainsResources(declaration.signature.parameters.get(index)) && !binding.recordInputs.contains(key) && !binding.recordOutputs.contains(key) && !binding.ownedOutputs.has(key)) { self.state.fail("resource-bearing record parameters require record-inputs or record-outputs"); }
+			}
+		}
+	}
+
+	private bool recordContainsResources(NativeNode input, Vector<string> active = []) {
+		if (!self.types.resourceName(input).isEmpty()) { return false; }
+		NativeNode native = self.types.unqualifiedNative(input);
+		while (native.kind == NNK_NATIVE_POINTER || native.kind == NNK_NATIVE_ARRAY_TYPE) { native = self.types.unqualifiedNative(native.kind == NNK_NATIVE_POINTER ? native.pointee : native.element); }
+		if (native.kind != NNK_NATIVE_RECORD_TYPE || active.contains(native.identity) || !self.state.layouts.has(native.identity)) { return false; }
+		Vector<string> ancestors = [];
+		ancestors.extend(active); ancestors.push(native.identity);
+		for field in self.state.layouts.get(native.identity).fields { if (!self.types.resourceName(field.fieldType).isEmpty() || self.recordContainsResources(field.fieldType, ancestors)) { return true; } }
+		return false;
+	}
+
+	public void prepareStringViews(FeNativeBinding binding) {
+		self.state.stringViews = {};
+		self.state.usedStringViews = {};
+		for name in binding.stringViews.keys() {
+			var facts = binding.stringViews.get(name);
+			NativeNode declaration = self.state.callbackExports.get(name);
+			if (declaration.kind != NNK_NATIVE_TYPEDEF && declaration.kind != NNK_NATIVE_RECORD_DECLARATION) { self.state.fail("string-views requires a complete selected struct"); }
+			NativeNode record = self.types.unqualifiedNative(declaration.kind == NNK_NATIVE_TYPEDEF ? declaration.underlying : declaration.recordType);
+			if (record.kind != NNK_NATIVE_RECORD_TYPE || !self.state.layouts.has(record.identity)) { self.state.fail("string-views requires a complete selected struct"); }
+			NativeNode layout = self.state.layouts.get(record.identity);
+			if (layout.recordKind != "struct" || layout.fields.length != 2) { self.state.fail("string-views requires a complete two-field struct"); }
+			Map<string, NativeNode> fields = {};
+			for field in layout.fields {
+				if (field.isAnonymous || field.isBitfield) { self.state.fail("string-view data/length must name its two ordinary fields"); }
+				fields.put(field.name, field.fieldType);
+			}
+			if (!fields.has(facts.data) || !fields.has(facts.length)) { self.state.fail("string-view data/length must name its two ordinary fields"); }
+			NativeNode data = self.types.unqualifiedNative(fields.get(facts.data));
+			if (data.kind != NNK_NATIVE_POINTER) { self.state.fail("string-view data requires a char pointer"); }
+			NativeNode element = self.types.unqualifiedNative(data.pointee);
+			if (element.kind != NNK_NATIVE_BUILTIN || element.name != "char") { self.state.fail("string-view data requires a char pointer"); }
+			NativeNode length = self.types.unqualifiedNative(fields.get(facts.length));
+			Vector<string> unsignedTypes = ["unsigned char", "unsigned short", "unsigned int", "unsigned long", "unsigned long long"];
+			if (length.kind != NNK_NATIVE_BUILTIN || length.signedness != "unsigned" || !unsignedTypes.contains(length.name)) { self.state.fail("string-view length requires an unsigned integer byte count"); }
+			for field in layout.fields {
+				NativeNode value = field.fieldType;
+				while (true) {
+					if (value.qualifiers.isVolatile || value.qualifiers.isRestrict) { self.state.fail("string-view fields cannot be volatile or restrict-qualified"); }
+					if (value.kind == NNK_NATIVE_ALIAS || value.kind == NNK_NATIVE_QUALIFIED_TYPE) { value = value.underlying; }
+					else if (value.kind == NNK_NATIVE_POINTER) { value = value.pointee; }
+					else { break; }
+				}
+			}
+			var view = FeNativeStringView(name, facts.data, facts.length, facts.nullMaximum);
+			view.nativeSpelling = record.tagName.isEmpty() ? name : "struct " + record.tagName;
+			view.lengthSpelling = length.name;
+			if (self.state.stringViews.has(record.identity) && self.state.stringViews.get(record.identity).identity() != view.identity()) { self.state.fail("conflicting string-view mappings for the same native record"); }
+			self.state.stringViews.put(record.identity, view);
+		}
+	}
+
+	public void projectRealtimeCallbacks(FeNativeBinding binding) {
+		for selectedKey in binding.callbacks.keys() {
+			FeNativeCallbackBinding selected = binding.callbacks.get(selectedKey);
+			FeNativeRealtimeCallbackBinding? shape = selected.realtime;
+			if (shape == null) { continue; }
+			var parts = Strings.split(selected.parameter, ".");
+			if (!self.state.callbackExports.has(parts.get(0))) { self.state.fail("realtime registration requires a selected fixed-arity status function"); }
+			NativeNode native = self.state.callbackExports.get(parts.get(0));
+			if (native.kind != NNK_NATIVE_FUNCTION || native.signature.variadic || !self.types.realtimeScalar(native.signature.returnType)) { self.state.fail("realtime registration requires a selected fixed-arity status function"); }
+			var names = self.types.parameterNames(native);
+			int index = names.indexOf(parts.get(1)); int ownerIndex = names.indexOf(shape.owner); int sizeIndex = names.indexOf(shape.size);
+			if (index < 0 || ownerIndex < 0 || sizeIndex < 0 || index == ownerIndex || index == sizeIndex || ownerIndex == sizeIndex) { self.state.fail("realtime registration requires distinct callback, owner and size parameters"); }
+			NativeNode storage = self.types.unqualifiedNative(native.signature.parameters.get(index));
+			NativeNode? pointee = storage.kind == NNK_NATIVE_POINTER ? self.types.unqualifiedNative(storage.pointee) : null;
+			if (pointee == null || pointee.kind != NNK_NATIVE_BUILTIN || pointee.name != "void" || !pointee.qualifiers.isConst) { self.state.fail("realtime callback record requires const void* SDK input storage"); }
+			NativeNode size = self.types.unqualifiedNative(native.signature.parameters.get(sizeIndex));
+			if (size.kind != NNK_NATIVE_BUILTIN || size.signedness != "unsigned" || !self.types.realtimeScalar(size)) { self.state.fail("realtime callback record requires an unsigned SDK size parameter"); }
+			string resource = self.types.resourceName(native.signature.parameters.get(ownerIndex));
+			if (resource.isEmpty() || self.state.resources.get(resource).ownership != "unique") { self.state.fail("realtime callback owner requires a declared unique resource"); }
+			if (selected.contexts.length != 1 || selected.contextIndices.length != 1) { self.state.fail("realtime callback requires one compiler-owned context slot"); }
+			NativeNode record = self.types.unqualifiedNative(self.state.callbackExports.get(shape.record).underlying);
+			Map<string, NativeNode> fields = {};
+			for field in self.state.layouts.get(record.identity).fields { fields.put(field.name, field.fieldType); }
+			if (fields.length != 2 || !fields.has(selected.field) || !fields.has(selected.contexts.get(0)) || selected.field == selected.contexts.get(0)) { self.state.fail("realtime callback field/context must identify distinct SDK fields"); }
+			NativeNode callbackPointer = self.types.unqualifiedNative(fields.get(selected.field));
+			NativeNode? signature = callbackPointer.kind == NNK_NATIVE_POINTER ? self.types.unqualifiedNative(callbackPointer.pointee) : null;
+			if (signature == null || signature.kind != NNK_NATIVE_FUNCTION_TYPE || signature.variadic || !self.types.realtimeScalar(signature.returnType)) { self.state.fail("realtime callback requires a fixed-arity scalar-result function pointer"); }
+			int contextIndex = selected.contextIndices.get(0);
+			NativeNode context = self.types.unqualifiedNative(fields.get(selected.contexts.get(0)));
+			NativeNode? contextType = context.kind == NNK_NATIVE_POINTER ? self.types.unqualifiedNative(context.pointee) : null;
+			if (contextIndex >= signature.parameters.length || contextType == null || contextType.kind != NNK_NATIVE_BUILTIN || contextType.name != "void" || contextType.qualifiers.isConst) { self.state.fail("realtime callback context requires unqualified void* SDK storage"); }
+			NativeNode callbackContext = self.types.unqualifiedNative(signature.parameters.get(contextIndex));
+			NativeNode? callbackPointee = callbackContext.kind == NNK_NATIVE_POINTER ? self.types.unqualifiedNative(callbackContext.pointee) : null;
+			if (callbackPointee == null || callbackPointee.kind != NNK_NATIVE_BUILTIN || callbackPointee.name != "void" || callbackPointee.qualifiers.isConst) { self.state.fail("realtime callback context-index must identify an unqualified void* argument"); }
+			var invocation = FeNativeRealtimeRegistration(shape.name, shape.invocation, resource, native.name, ownerIndex, sizeIndex, self.types.callType(native.signature.returnType));
+			for parameter in native.signature.parameters { invocation.nativeParameters.push(self.types.realtimeNativeSpelling(parameter)); }
+			for method in shape.operations.keys() {
+				string key = shape.operations.get(method); var operationParts = Strings.split(key, ".");
+				if (!self.state.callbackExports.has(operationParts.get(0))) { self.state.fail("callback operation requires an explicitly realtime-safe fixed-arity SDK function"); }
+				NativeNode operation = self.state.callbackExports.get(operationParts.get(0));
+				if (operation.kind != NNK_NATIVE_FUNCTION || operation.signature.variadic || !self.state.realtime.has(operation.name)) { self.state.fail("callback operation requires an explicitly realtime-safe fixed-arity SDK function"); }
+				var operationNames = self.types.parameterNames(operation); int position = operationNames.indexOf(operationParts.get(1));
+				if (position < 0) { self.state.fail("callback operation owner names an unknown SDK parameter"); }
+				if (self.types.resourceName(operation.signature.parameters.get(position)) != resource || !self.state.resourceBorrows.has(key) || !self.types.resourcePointerAccepts(operation.signature.parameters.get(position), self.state.resourceTypes.get(resource))) { self.state.fail("callback operation requires a borrowed parameter of its registration owner"); }
+				if (!self.types.realtimeScalar(operation.signature.returnType)) { self.state.fail("callback operations require non-consuming scalar-result calls"); }
+				for parameter in operation.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.state.fail("callback operations require non-consuming scalar-result calls"); } }
+				var projected = FeNativeRealtimeOperation(method, operation.name, position, self.types.callType(operation.signature.returnType));
+				for slot in range(operation.signature.parameters.length) { if (slot != position) { Node parameter = self.types.node(NK_PARAM); parameter.name = operationNames.get(slot); parameter.type = self.types.realtimeParameter(operation.signature.parameters.get(slot)); projected.parameters.push(parameter); } }
+				invocation.operations.push(projected); self.state.resourceBorrows.remove(key); self.state.realtime.remove(operation.name);
+			}
+			if (!self.state.callbackExports.has(selected.unregister)) { self.state.fail("realtime unregister requires one borrowed owner and a scalar status"); }
+			NativeNode unregister = self.state.callbackExports.get(selected.unregister);
+			if (unregister.kind != NNK_NATIVE_FUNCTION || unregister.signature.variadic || unregister.signature.parameters.length != 1 || !self.types.realtimeScalar(unregister.signature.returnType)) { self.state.fail("realtime unregister requires one borrowed owner and a scalar status"); }
+			string unregisterKey = unregister.name + "." + self.types.parameterNames(unregister).get(0);
+			if (self.types.resourceName(unregister.signature.parameters.get(0)) != resource || !self.state.resourceBorrows.has(unregisterKey) || !self.types.resourcePointerAccepts(unregister.signature.parameters.get(0), self.state.resourceTypes.get(resource))) { self.state.fail("realtime unregister must borrow its registration owner without consumption"); }
+			for parameter in unregister.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.state.fail("realtime unregister must borrow its registration owner without consumption"); } }
+			self.state.resourceBorrows.remove(unregisterKey);
+			Node result = self.types.callType(signature.returnType);
+			var projection = FeNativeCallbackProjection(selected.interfaceName, index, -1, contextIndex, result);
+			projection.unregister = unregister; projection.activationFailure = selected.activationFailure; projection.field = selected.field; projection.record = shape.record; projection.contextFields = selected.contexts; projection.callbackContextIndices = selected.contextIndices; projection.realtime = invocation;
+			Node callbackMethod = self.types.node(NK_METHOD_SIG); callbackMethod.name = "invoke"; callbackMethod.returnType = result;
+			Node capability = self.types.node(NK_PARAM); capability.name = "invocation"; capability.type = self.types.node(NK_TYPE_EXPR); capability.type.base = shape.invocation; callbackMethod.paramsMut().push(capability);
+			Node fallback = self.types.node(NK_TYPE_EXPR); fallback.base = "__realtime_fn_ptr"; fallback.genericArgsMut().push(result);
+			for slot in range(signature.parameters.length) {
+				Node value = slot == contextIndex ? self.types.node(NK_TYPE_EXPR) : self.types.realtimeParameter(signature.parameters.get(slot));
+				if (slot == contextIndex) { value.base = "void"; value.pointerDepth = 1; }
+				projection.parameters.push(value);
+				if (slot != contextIndex) { Node parameter = self.types.node(NK_PARAM); parameter.name = f"argument{slot}"; parameter.type = value; callbackMethod.paramsMut().push(parameter); fallback.genericArgsMut().push(value); }
+			}
+			Node projectedInterface = self.types.node(NK_INTERFACE_DECL); projectedInterface.name = selected.interfaceName; projectedInterface.methodsMut().push(callbackMethod);
+			self.types.add(selected.interfaceName, projectedInterface, "realtime-callback:" + self.types.typeIdentity(signature));
+			Node owner = self.types.node(NK_CLASS_DECL); owner.name = shape.invocation; owner.isAbstract = true; owner.sourceFile = self.state.module;
+			Node contextField = self.types.node(NK_FIELD_DECL); contextField.access = "private"; contextField.name = "_context"; contextField.type = self.types.node(NK_TYPE_EXPR); contextField.type.base = "void"; contextField.type.pointerDepth = 1; owner.membersMut().push(contextField);
+			var generated = FeNativeImportedDeclaration(owner, self.state.module, self.state.header); generated.language = ""; generated.invocation = shape.invocation;
+			for operation in invocation.operations {
+				Node method = self.types.node(NK_METHOD_DECL); method.access = "public"; method.name = operation.name; method.returnType = operation.returnType; method.paramsStorage = operation.parameters; method.sourceFile = self.state.module; owner.membersMut().push(method);
+				var contract = FeNativeCallContract(); contract.realtimeSafe = true; generated.methods.put(method.name, contract);
+			}
+			self.state.inputClasses.push(generated);
+			Node alias = self.types.node(NK_FUNCTION_DECL); alias.name = shape.name; alias.returnType = self.types.node(NK_TYPE_EXPR); alias.returnType.base = "CallbackState";
+			for slot in range(names.length) {
+				if (slot == index || slot == sizeIndex) { continue; }
+				Node parameter = self.types.node(NK_PARAM); parameter.name = names.get(slot); parameter.type = slot == ownerIndex ? self.types.resourceCallType(native.signature.parameters.get(slot)) : self.types.callType(native.signature.parameters.get(slot), true); alias.paramsMut().push(parameter);
+			}
+			Vector<string> additionalNames = ["receiver", "denied", "scope"];
+			Node receiverType = self.types.node(NK_TYPE_EXPR); receiverType.base = selected.interfaceName;
+			Node scopeType = self.types.node(NK_TYPE_EXPR); scopeType.base = "CallbackScope";
+			Vector<Node> additionalTypes = [receiverType, fallback, scopeType];
+			for slot in range(3) { string name = additionalNames.get(slot); while (names.contains(name)) { name = name + "_"; } names.push(name); Node parameter = self.types.node(NK_PARAM); parameter.name = name; parameter.type = additionalTypes.get(slot); alias.paramsMut().push(parameter); }
+			var contract = FeNativeCallContract(); contract.callbacks.push(projection); self.types.add(shape.name, alias, "realtime-registration:" + selected.parameter, "", false, contract);
+			self.state.callbacks.remove(selected.parameter);
+		}
+	}
+
+	private NativeNode tableFunctionType(NativeNode fieldType, string what) {
+		NativeNode pointer = self.types.unqualifiedNative(fieldType);
+		if (pointer.kind != NNK_NATIVE_POINTER) { self.state.fail(f"callback table {what} requires a fixed-arity function pointer field"); }
+		NativeNode signature = self.types.unqualifiedNative(pointer.pointee);
+		if (signature.kind != NNK_NATIVE_FUNCTION_TYPE || signature.variadic) { self.state.fail(f"callback table {what} requires a fixed-arity function pointer field"); }
+		return signature;
+	}
+
+	private void tableContextArgument(NativeNode native, string what) {
+		NativeNode pointer = self.types.unqualifiedNative(native);
+		if (pointer.kind != NNK_NATIVE_POINTER) { self.state.fail(f"callback table {what} requires an unqualified void* context"); }
+		NativeNode pointee = self.types.unqualifiedNative(pointer.pointee);
+		if (pointee.kind != NNK_NATIVE_BUILTIN || pointee.name != "void" || pointee.qualifiers.isConst) { self.state.fail(f"callback table {what} requires an unqualified void* context"); }
+	}
+
+	private void tableRecordPointer(NativeNode native, string identity, string what) {
+		NativeNode pointer = self.types.unqualifiedNative(native);
+		if (pointer.kind != NNK_NATIVE_POINTER) { self.state.fail(f"callback table {what} requires a mutable pointer to the table record"); }
+		NativeNode pointee = self.types.unqualifiedNative(pointer.pointee);
+		if (pointee.kind != NNK_NATIVE_RECORD_TYPE || pointee.identity != identity || self.types.nativeIsConst(pointer.pointee)) { self.state.fail(f"callback table {what} requires a mutable pointer to the table record"); }
+	}
+
+	private void tableTextPointer(NativeNode native, string what) {
+		NativeNode pointer = self.types.unqualifiedNative(native);
+		if (pointer.kind != NNK_NATIVE_POINTER) { self.state.fail(f"callback table {what} requires const char* text"); }
+		NativeNode pointee = self.types.unqualifiedNative(pointer.pointee);
+		if (pointee.kind != NNK_NATIVE_BUILTIN || pointee.name != "char" || !self.types.nativeIsConst(pointer.pointee)) { self.state.fail(f"callback table {what} requires const char* text"); }
+	}
+
+	/* A unique SDK callback record becomes one ordinary interface plus a factory
+	 * returning the ordinary unique owner; every live native table holds one
+	 * receiver claim, so SDK reopen clones outlive the BTRC-side close. */
+	public void projectCallbackTables(FeNativeBinding binding) {
+		for name in binding.resources.keys() {
+			FeNativeResourceBinding resource = binding.resources.get(name);
+			FeNativeCallbackTable? table = resource.table;
+			if (table == null) { continue; }
+			NativeNode pointer = self.state.resourceTypes.get(name);
+			NativeNode record = self.types.unqualifiedNative(pointer.pointee);
+			if (resource.ownership != "unique" || !resource.storage.isEmpty() || record.kind != NNK_NATIVE_RECORD_TYPE || !self.state.layouts.has(record.identity) || !self.state.resourceRecords.has(record.identity)) { self.state.fail("callback table requires a unique pointer resource over a complete SDK struct"); }
+			NativeNode layout = self.state.layouts.get(record.identity);
+			if (layout.recordKind != "struct") { self.state.fail("callback table requires a unique pointer resource over a complete SDK struct"); }
+			Map<string, NativeNode> fields = {};
+			for field in layout.fields {
+				if (field.isAnonymous || field.isBitfield) { self.state.fail("callback table fields must be ordinary named SDK fields"); }
+				fields.put(field.name, field.fieldType);
+			}
+			Vector<string> mapped = [table.context];
+			mapped.extend(table.methodFields);
+			for optional in [table.label, table.reopen, table.releaseField] { if (!optional.isEmpty()) { mapped.push(optional); } }
+			Map<string, bool> seen = {};
+			for mappedName in mapped {
+				if (!fields.has(mappedName) || seen.has(mappedName)) { self.state.fail("callback table must map every SDK field exactly once"); }
+				seen.put(mappedName, true);
+			}
+			if (mapped.length != layout.fields.length) { self.state.fail("callback table must map every SDK field exactly once"); }
+			for mappedName in mapped {
+				NativeNode storage = fields.get(mappedName);
+				while (true) {
+					if (storage.qualifiers.isConst || storage.qualifiers.isVolatile || storage.qualifiers.isRestrict) { self.state.fail("callback table fields require assignable unqualified storage"); }
+					if (storage.kind != NNK_NATIVE_ALIAS && storage.kind != NNK_NATIVE_QUALIFIED_TYPE) { break; }
+					storage = storage.underlying;
+				}
+			}
+			self.tableContextArgument(fields.get(table.context), "context field");
+			NativeNode exported = self.state.callbackExports.get(name);
+			string nativeType = exported.kind == NNK_NATIVE_TYPEDEF ? name : record.recordKind + " " + record.tagName;
+			var projection = FeNativeCallbackTableProjection(name, table.interfaceName, nativeType, table.context, table.contextIndex);
+			projection.label = table.label; projection.reopen = table.reopen; projection.releaseField = table.releaseField;
+			Node projectedInterface = self.types.node(NK_INTERFACE_DECL); projectedInterface.name = table.interfaceName;
+			for index in range(table.methodNames.length) {
+				string method = table.methodNames.get(index); string field = table.methodFields.get(index);
+				NativeNode signature = self.tableFunctionType(fields.get(field), "method " + method);
+				if (table.contextIndex >= signature.parameters.length) { self.state.fail("callback table context-index is outside a method signature"); }
+				self.tableContextArgument(signature.parameters.get(table.contextIndex), "method " + method);
+				NativeNode result = self.types.unqualifiedNative(signature.returnType);
+				bool voidResult = result.kind == NNK_NATIVE_BUILTIN && result.name == "void";
+				if (!voidResult && !self.types.realtimeScalar(signature.returnType)) { self.state.fail("callback table methods require scalar or void results"); }
+				var projected = FeNativeCallbackTableMethod(method, field, self.types.callType(signature.returnType), self.types.realtimeNativeSpelling(signature.returnType));
+				Node callbackMethod = self.types.node(NK_METHOD_SIG); callbackMethod.name = method; callbackMethod.returnType = projected.returnType;
+				int position = 0;
+				for slot in range(signature.parameters.length) {
+					projected.nativeParameters.push(self.types.realtimeNativeSpelling(signature.parameters.get(slot)));
+					if (slot == table.contextIndex) { continue; }
+					Node value = self.types.tableParameter(signature.parameters.get(slot));
+					projected.parameters.push(value);
+					Node parameter = self.types.node(NK_PARAM); parameter.name = f"argument{position}"; parameter.type = value; callbackMethod.paramsMut().push(parameter);
+					position = position + 1;
+				}
+				projection.methods.push(projected); projectedInterface.methodsMut().push(callbackMethod);
+			}
+			if (!table.label.isEmpty()) {
+				NativeNode signature = self.tableFunctionType(fields.get(table.label), "label");
+				if (signature.parameters.length != 1) { self.state.fail("callback table label requires exactly the context argument"); }
+				self.tableContextArgument(signature.parameters.get(0), "label");
+				self.tableTextPointer(signature.returnType, "label result");
+			}
+			if (!table.reopen.isEmpty()) {
+				NativeNode signature = self.tableFunctionType(fields.get(table.reopen), "reopen");
+				if (signature.parameters.length != 2) { self.state.fail("callback table reopen requires context and name arguments"); }
+				self.tableContextArgument(signature.parameters.get(0), "reopen");
+				self.tableTextPointer(signature.parameters.get(1), "reopen name");
+				self.tableRecordPointer(signature.returnType, record.identity, "reopen result");
+			}
+			if (!table.releaseField.isEmpty()) {
+				NativeNode signature = self.tableFunctionType(fields.get(table.releaseField), "release");
+				NativeNode result = self.types.unqualifiedNative(signature.returnType);
+				if (signature.parameters.length != 1 || result.kind != NNK_NATIVE_BUILTIN || result.name != "void") { self.state.fail("callback table release requires one table argument and void result"); }
+				self.tableRecordPointer(signature.parameters.get(0), record.identity, "release");
+			}
+			self.types.add(table.interfaceName, projectedInterface, "callback-table:" + name + ":" + self.types.typeIdentity(pointer));
+			Node factory = self.types.node(NK_FUNCTION_DECL); factory.name = table.name;
+			factory.returnType = self.types.node(NK_TYPE_EXPR); factory.returnType.base = name;
+			var contract = FeNativeCallContract(); contract.nonnullReturn = true; contract.resourceResult = name; contract.callbackTable = projection;
+			Node receiverParameter = self.types.node(NK_PARAM); receiverParameter.name = "receiver"; receiverParameter.type = self.types.node(NK_TYPE_EXPR); receiverParameter.type.base = table.interfaceName; factory.paramsMut().push(receiverParameter);
+			contract.nonnullParameters.push(true); contract.readOnlyBorrows.push(false); contract.resourceParameters.push(""); contract.recordInputs.push(null);
+			if (!table.label.isEmpty()) {
+				Node labelParameter = self.types.node(NK_PARAM); labelParameter.name = "label"; labelParameter.type = self.types.node(NK_TYPE_EXPR); labelParameter.type.base = "string"; factory.paramsMut().push(labelParameter);
+				contract.nonnullParameters.push(true); contract.readOnlyBorrows.push(false); contract.resourceParameters.push(""); contract.recordInputs.push(null);
+			}
+			self.types.add(table.name, factory, "callback-table-factory:" + name, "", false, contract);
+		}
+	}
+
+	/* The argument at context-index takes the context field, or the object itself. */
+	private void dispatchContext(string resourceName, FeNativeDispatchTable dispatch, NativeNode record, NativeNode signature, string what) {
+		if (dispatch.contextIndex >= signature.parameters.length) { self.state.fail(f"resource {resourceName}: dispatch context-index is outside {what}"); }
+		NativeNode argument = signature.parameters.get(dispatch.contextIndex);
+		if (!dispatch.context.isEmpty()) { self.tableContextArgument(argument, what); return; }
+		NativeNode pointer = self.types.unqualifiedNative(argument);
+		NativeNode? pointee = pointer.kind == NNK_NATIVE_POINTER ? self.types.unqualifiedNative(pointer.pointee) : null;
+		if (pointee == null || pointee.kind != NNK_NATIVE_RECORD_TYPE || pointee.identity != record.identity) { self.state.fail(f"resource {resourceName}: {what} must take the object at context-index"); }
+	}
+
+	/* Project each mapped slot of an SDK-owned table as a method of its unique
+	 * owner. The object owns its table: every call reloads the table pointer
+	 * and the slot and checks both for null, so a table swapped by the SDK is
+	 * honored and nothing is cached (native-interop-ownership.md section 2.1). */
+	public void projectDispatchTables(FeNativeBinding binding) {
+		for name in binding.resources.keys() {
+			FeNativeResourceBinding resource = binding.resources.get(name);
+			FeNativeDispatchTable? selected = resource.dispatch;
+			if (selected == null) { continue; }
+			FeNativeDispatchTable dispatch = selected;
+			NativeNode pointer = self.state.resourceTypes.get(name);
+			NativeNode record = self.types.unqualifiedNative(pointer.pointee);
+			if (!resource.storage.isEmpty() || record.kind != NNK_NATIVE_RECORD_TYPE || !self.state.layouts.has(record.identity) || self.state.layouts.get(record.identity).recordKind != "struct") { self.state.fail(f"resource {name}: dispatch requires a unique pointer resource over a complete SDK struct"); }
+			Map<string, NativeNode> fields = {};
+			for field in self.state.layouts.get(record.identity).fields { fields.put(field.name, field); }
+			NativeNode? tableLayout = null;
+			if (fields.has(dispatch.table)) {
+				NativeNode tablePointer = self.types.unqualifiedNative(fields.get(dispatch.table).fieldType);
+				if (tablePointer.kind == NNK_NATIVE_POINTER) {
+					NativeNode tableRecord = self.types.unqualifiedNative(tablePointer.pointee);
+					if (tableRecord.kind == NNK_NATIVE_RECORD_TYPE && self.state.layouts.has(tableRecord.identity) && self.state.layouts.get(tableRecord.identity).recordKind == "struct") { tableLayout = self.state.layouts.get(tableRecord.identity); }
+				}
+			}
+			if (tableLayout == null) { self.state.fail(f"resource {name}: dispatch table {dispatch.table} must point to a complete SDK struct"); }
+			if (!dispatch.context.isEmpty()) {
+				if (!fields.has(dispatch.context)) { self.state.fail(f"resource {name}: dispatch context {dispatch.context} is not a field"); }
+				self.tableContextArgument(fields.get(dispatch.context).fieldType, "dispatch context field");
+			}
+			string tableType = self.types.realtimeNativeSpelling(fields.get(dispatch.table).fieldType);
+			Map<string, NativeNode> slots = {};
+			for field in tableLayout.fields { slots.put(field.name, field); }
+			var owner = self.types.resourceDeclaration(name);
+			for index in range(dispatch.methodNames.length) {
+				string method = dispatch.methodNames.get(index); string slot = dispatch.methodSlots.get(index);
+				if (!slots.has(slot)) { self.state.fail(f"resource {name}: dispatch slot {slot} is not a table field"); }
+				NativeNode field = slots.get(slot);
+				NativeNode signature = self.tableFunctionType(field.fieldType, "dispatch method " + method);
+				self.types.requireQualifiedConvention(signature);
+				self.dispatchContext(name, dispatch, record, signature, "dispatch method " + method);
+				NativeNode result = self.types.unqualifiedNative(signature.returnType);
+				bool voidResult = result.kind == NNK_NATIVE_BUILTIN && result.name == "void";
+				if (!voidResult && !self.types.realtimeScalar(signature.returnType)) { self.state.fail("dispatch methods require scalar or void results"); }
+				Vector<string> names = field.callbackParameters.length > 0 ? self.types.semanticNames(field.callbackParameters) : [];
+				var projected = FeNativeDispatchMethod(method, slot, self.types.callType(signature.returnType), self.types.realtimeNativeSpelling(signature.returnType), tableType);
+				Vector<int> outputs = [];
+				Vector<int> copies = [];
+				for position in range(signature.parameters.length) {
+					if (position == dispatch.contextIndex) { continue; }
+					NativeNode native = signature.parameters.get(position);
+					string borrowed = "";
+					if (resource.ownership == "com") {
+						/* Aggregation is never supported, so no call passes an outer IUnknown. */
+						string parameterName = names.length > 0 ? names.get(position) : f"argument{position}";
+						if (parameterName == "pUnkOuter") { self.state.fail(f"dispatch method {name}.{method}: COM aggregation is not supported; pUnkOuter must be hidden or null"); }
+						/* A copied [out] string is hidden and returned as a BTRC string. */
+						if (self.state.copiedOutputs.has(name + "." + method + "." + parameterName)) { copies.push(position); continue; }
+						/* An [in] interface is borrowed for the call; an [out] IFoo**
+						 * is adopted under a declared status form. */
+						borrowed = self.types.resourceName(native);
+						if (!borrowed.isEmpty() && self.state.resources.get(borrowed).ownership != "com") { borrowed = ""; }
+						if (borrowed.isEmpty() && !self.com.comOutput(native).isEmpty()) { outputs.push(position); continue; }
+					}
+					Node value = borrowed.isEmpty() ? self.types.tableParameter(native, "dispatch method") : self.types.resourceCallType(native, borrowed);
+					if (resource.ownership == "com") { projected.resources.push(borrowed); }
+					projected.names.push(names.length > 0 ? names.get(position) : f"argument{position}");
+					projected.parameters.push(value);
+					projected.nativeParameters.push(self.types.realtimeNativeSpelling(native));
+				}
+				if (resource.ownership == "com") { self.com.comMethodStatus(name, projected, signature, names, outputs, copies); }
+				Node member = self.types.node(NK_METHOD_DECL); member.access = "public"; member.name = method; member.returnType = projected.returnType;
+				for index in range(projected.names.length) {
+					Node parameter = self.types.node(NK_PARAM); parameter.name = projected.names.get(index); parameter.type = projected.parameters.get(index); member.paramsMut().push(parameter);
+				}
+				var contract = FeNativeCallContract(); contract.dispatchMethod = projected;
+				owner.methods.put(method, contract);
+				owner.declaration.membersMut().push(member);
+			}
+			if (!dispatch.releaseSlot.isEmpty()) {
+				if (!slots.has(dispatch.releaseSlot)) { self.state.fail(f"resource {name}: dispatch release slot {dispatch.releaseSlot} is not a table field"); }
+				NativeNode signature = self.tableFunctionType(slots.get(dispatch.releaseSlot).fieldType, "dispatch release");
+				self.types.requireQualifiedConvention(signature);
+				NativeNode result = self.types.unqualifiedNative(signature.returnType);
+				if (signature.parameters.length != 1 || result.kind != NNK_NATIVE_BUILTIN || result.name != "void") { self.state.fail("dispatch release requires one object argument and a void result"); }
+				self.dispatchContext(name, dispatch, record, signature, "dispatch release");
+				Node voidType = self.types.node(NK_TYPE_EXPR); voidType.base = "void";
+				var contract = FeNativeCallContract(); contract.dispatchMethod = FeNativeDispatchMethod("", dispatch.releaseSlot, voidType, "void", tableType);
+				owner.methods.put("", contract);
+			}
+		}
+	}
+
+	/* A raw record-pointer handle released directly by one selected lifetime
+	 * operation. The release joins the reserved operations, so it is never an
+	 * ordinary call; the analyzer admits only a call passing such a handle. */
+	public void prepareUnmanagedHandles(FeNativeBinding binding) {
+		for name in binding.resources.keys() {
+			var resource = binding.resources.get(name);
+			if (!resource.retainFunction.isEmpty()) { self.state.bindingOperations.put(resource.retainFunction, true); }
+			if (!resource.releaseFunction.isEmpty()) { self.state.bindingOperations.put(resource.releaseFunction, true); }
+		}
+		for handle in binding.unmanagedHandles.keys() {
+			string releaseName = binding.unmanagedHandles.get(handle);
+			self.state.unmanagedHandles.put(handle, releaseName);
+			bool handleRecord = false;
+			if (self.state.callbackExports.has(handle) && self.state.callbackExports.get(handle).kind == NNK_NATIVE_TYPEDEF) {
+				NativeNode pointer = self.types.unqualifiedNative(self.state.callbackExports.get(handle).underlying);
+				handleRecord = pointer.kind == NNK_NATIVE_POINTER && self.types.unqualifiedNative(pointer.pointee).kind == NNK_NATIVE_RECORD_TYPE;
+			}
+			if (!handleRecord) { self.state.fail(f"unmanaged-handles.{handle} requires a selected record-pointer typedef that is not a resource"); }
+			bool valid = false;
+			if (self.state.callbackExports.has(releaseName)) {
+				NativeNode releaser = self.state.callbackExports.get(releaseName);
+				if (releaser.kind == NNK_NATIVE_FUNCTION && releaser.signature.parameters.length == 1 && !releaser.signature.variadic && self.types.unqualifiedNative(releaser.signature.parameters.get(0)).kind == NNK_NATIVE_POINTER && releaser.returnedOwnership == "unspecified") {
+					NativeNode result = self.types.unqualifiedNative(releaser.signature.returnType);
+					valid = result.kind == NNK_NATIVE_BUILTIN && result.name == "void";
+					for parameter in releaser.parameterSemantics { if (parameter.nsConsumed) { valid = false; } }
+					if (valid) { self.types.requireQualifiedConvention(releaser.signature); }
+				}
+			}
+			if (!valid) { self.state.fail(f"unmanaged-handles.{handle}: release {releaseName} must take one pointer and return void"); }
+			if (self.state.unmanagedOwners.has(handle) && self.state.unmanagedOwners.get(handle) != releaseName) { self.state.fail(f"unmanaged handle '{handle}' declares releases {self.state.unmanagedOwners.get(handle)} and {releaseName}"); }
+			self.state.unmanagedOwners.put(handle, releaseName);
+			self.state.resourceOperations.put(releaseName, true);
+			self.state.bindingOperations.put(releaseName, true);
+		}
+	}
+
+	public void prepareResources(FeNativeBinding binding, NativeNode header) {
+		self.state.copiedInputs = {}; self.state.resourceInitializers = {}; self.state.attachedResources = {};
+		for name in binding.copiedInputs.keys() { self.state.copiedInputs.put(name, binding.copiedInputs.get(name)); }
+		for name in binding.initializers.keys() { var initializer = binding.initializers.get(name); self.state.resourceInitializers.put(initializer.resource, initializer); }
+		self.state.initializers = {};
+		for name in binding.initializers.keys() { self.state.initializers.put(name, binding.initializers.get(name)); }
+		self.state.variadicCalls = {};
+		for name in binding.variadicCalls.keys() { self.state.variadicCalls.put(name, binding.variadicCalls.get(name)); }
+		self.state.resourceParameters = {};
+		for name in binding.resourceParameters.keys() { self.state.resourceParameters.put(name, binding.resourceParameters.get(name)); }
+		self.state.resourceResults = {};
+		for name in binding.resourceResults.keys() { self.state.resourceResults.put(name, binding.resourceResults.get(name)); }
+		self.state.ownedOutputs = {};
+		for name in binding.ownedOutputs.keys() { self.state.ownedOutputs.put(name, binding.ownedOutputs.get(name)); }
+		self.state.ownedOutputStatuses = {};
+		for name in binding.ownedOutputStatuses.keys() { self.state.ownedOutputStatuses.put(name, binding.ownedOutputStatuses.get(name)); }
+		self.state.statusResults = {};
+		for name in binding.statusResults.keys() { self.state.statusResults.put(name, binding.statusResults.get(name)); }
+		self.state.copiedOutputs = {};
+		for name in binding.copiedOutputs.keys() { self.state.copiedOutputs.put(name, binding.copiedOutputs.get(name)); }
+		self.state.comBinding = false;
+		for name in binding.resources.keys() { if (binding.resources.get(name).ownership == "com") { self.state.comBinding = true; } }
+		self.state.ownedOutputResources = {};
+		for name in binding.ownedOutputResources.keys() { self.state.ownedOutputResources.put(name, binding.ownedOutputResources.get(name)); }
+		self.state.outputOffsets = {};
+		self.state.copiedResults = {};
+		for name in binding.copiedResults.keys() { self.state.copiedResults.put(name, binding.copiedResults.get(name)); }
+		for name in binding.outputOffsets.keys() { self.state.outputOffsets.put(name, binding.outputOffsets.get(name)); }
+		self.state.resources = binding.resources;
+		self.state.resourceTypes = {};
+		self.state.resourceRecords = {};
+		self.state.ownedResults = {};
+		self.state.borrowedResults = {};
+		for name in binding.borrowedResults.keys() { self.state.borrowedResults.put(name, binding.borrowedResults.get(name)); }
+		self.state.resourceBorrows = {};
+		for name in binding.ownedResults { self.state.ownedResults.put(name, true); }
+		for name in binding.borrowedParameters { self.state.resourceBorrows.put(name, true); }
+		Map<string, NativeNode> exports = {};
+		for declaration in header.exports { exports.put(declaration.name, declaration); }
+		Vector<string> resourceNames = [];
+		for name in binding.resources.keys() { resourceNames.push(name); }
+		resourceNames.sortBy((string left, string right) => Strings.lessThan(left, right));
+		for name in resourceNames {
+			FeNativeResourceBinding resource = binding.resources.get(name);
+			if (resource.ownership == "com") {
+				/* A COM interface is a record typedef: `typedef struct IStream IStream;`
+				 * represents IStream* (native-interop-ownership.md section 2.4). */
+				if (!exports.has(name) || exports.get(name).kind != NNK_NATIVE_TYPEDEF || self.types.unqualifiedNative(exports.get(name).underlying).kind != NNK_NATIVE_RECORD_TYPE) { self.state.fail(f"resource {name}: com resources require a record typedef"); }
+				if (!self.state.comRuntime) { self.state.fail("COM resources require import Library.Interop.COM.COMApartment"); }
+			}
+			if (!exports.has(name)) { self.state.fail(f"resource {name}: expected a selected pointer typedef or unique record"); }
+			NativeNode declaration = exports.get(name);
+			NativeNode native = declaration.underlying;
+			string spelling = name;
+			if (resource.ownership == "unique" && declaration.kind == NNK_NATIVE_RECORD_DECLARATION) {
+				native = declaration.recordType; spelling = native.recordKind + " " + native.tagName;
+			} else if (declaration.kind != NNK_NATIVE_TYPEDEF) { self.state.fail(f"resource {name}: expected a selected pointer typedef or unique record"); }
+			NativeNode pointer = self.types.unqualifiedNative(native);
+			string recordSpelling = "";
+			if ((resource.ownership == "unique" || resource.ownership == "com") && pointer.kind == NNK_NATIVE_RECORD_TYPE) {
+				if (self.state.resourceRecords.has(pointer.identity)) { self.state.fail("one SDK record cannot declare multiple unique owners"); }
+				self.state.resourceRecords.put(pointer.identity, name);
+				pointer = NativeNode(); pointer.kind = NNK_NATIVE_POINTER; pointer.pointee = native;
+				pointer.qualifiers = NativeNode(); pointer.qualifiers.kind = NNK_NATIVE_QUALIFIERS; pointer.qualifiers.nullability = "unannotated";
+				recordSpelling = spelling + "*";
+			}
+			if (pointer.kind != NNK_NATIVE_POINTER || (self.types.unqualifiedNative(pointer.pointee).kind != NNK_NATIVE_RECORD_TYPE && !(resource.ownership == "reference-counted" && self.types.unqualifiedNative(pointer.pointee).kind == NNK_NATIVE_BUILTIN && self.types.unqualifiedNative(pointer.pointee).name == "void"))) { self.state.fail(f"resource {name}: expected a record-pointer typedef"); }
+			self.state.resourceTypes.put(name, pointer);
+			if (!resource.storage.isEmpty()) {
+				bool complete = false;
+				for record in header.records { if (record.identity == self.types.unqualifiedNative(pointer.pointee).identity) { complete = true; } }
+				if (self.types.nativeIsConst(pointer.pointee) || !complete) { self.state.fail("inline resource storage requires a complete mutable SDK record"); }
+			}
+			if (resource.ownership == "unique") {
+				if (binding.ownedRecords.length > 0 || binding.recordInputs.length > 0 || binding.recordOutputs.length > 0) { self.state.fail("unique resource records and completion payloads require owning projections"); }
+				for callbackName in binding.callbacks.keys() { if (binding.callbacks.get(callbackName).realtime == null && (binding.callbacks.get(callbackName).ownedArguments.length > 0 || binding.callbacks.get(callbackName).lifetime != "call")) { self.state.fail("unique resource records and completion payloads require owning projections"); } }
+			}
+			Node closeType = self.types.node(NK_TYPE_EXPR); closeType.base = "void";
+			string resourceIdentity = self.types.typeIdentity(pointer);
+			/* AddRef and Release are table slots, checked with the table when the interface is projected. */
+			if (resource.ownership == "com") { resourceIdentity = resourceIdentity + ":com:" + resource.iid + ":" + resource.base; }
+			for operation in [resource.retainFunction, resource.releaseFunction] {
+				if ((resource.ownership == "unique" || resource.ownership == "com") && operation.isEmpty()) { continue; }
+				if (!exports.has(operation) || exports.get(operation).kind != NNK_NATIVE_FUNCTION) { self.state.fail(f"resource {name}: lifetime operation {operation} requires one pointer parameter"); }
+				NativeNode nativeFunction = exports.get(operation);
+				if (nativeFunction.signature.variadic || nativeFunction.signature.parameters.length != 1) { self.state.fail(f"resource {name}: lifetime operation {operation} requires one pointer parameter"); }
+				if (!self.types.resourcePointerAccepts(nativeFunction.signature.parameters.get(0), pointer)) { self.state.fail(f"resource {name}: incompatible lifetime parameter in {operation}"); }
+				NativeNode result = self.types.unqualifiedNative(nativeFunction.signature.returnType);
+				bool returnsVoid = result.kind == NNK_NATIVE_BUILTIN && result.name == "void";
+				bool statusRelease = resource.ownership == "unique" && !resource.releaseConsumption.isEmpty();
+				if (statusRelease) {
+					NativeNode scalar = result.kind == NNK_NATIVE_ENUM_TYPE ? self.types.unqualifiedNative(result.underlying) : result;
+					if (scalar.kind != NNK_NATIVE_BUILTIN || !["bool", "_Bool", "char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned int", "long", "unsigned long", "long long", "unsigned long long"].contains(scalar.name)) { self.state.fail(f"resource {name}: status policy requires an integral or enum destructor result"); }
+					closeType = self.types.type(nativeFunction.signature.returnType);
+				} else if (!returnsVoid && (operation == resource.releaseFunction || !self.types.resourcePointerAccepts(result, pointer))) { self.state.fail(f"resource {name}: unsupported lifetime result in {operation}"); }
+				if (resource.ownership == "unique") { resourceIdentity = resourceIdentity + ":" + self.types.typeIdentity(nativeFunction.signature); }
+				if (nativeFunction.returnedOwnership != "unspecified" && nativeFunction.returnedOwnership != "cf_retained") { self.state.fail(f"resource {name}: conflicting lifetime ownership in {operation}"); }
+				for parameter in nativeFunction.parameterSemantics { if (parameter.nsConsumed || (parameter.cfConsumed && operation != resource.releaseFunction)) { self.state.fail(f"resource {name}: conflicting lifetime ownership in {operation}"); } }
+				self.state.resourceOperations.put(operation, true);
+			}
+			Node imported = self.types.node(NK_CLASS_DECL);
+			imported.name = name;
+			imported.isAbstract = true;
+			if (resource.ownership == "unique") {
+				for methodName in ["close", "isOpen"] {
+					Node method = self.types.node(NK_METHOD_DECL);
+					method.name = methodName;
+					method.access = "public";
+					method.returnType = self.types.node(NK_TYPE_EXPR);
+					method.returnType.base = "bool";
+					if (methodName == "close") { method.returnType = closeType; }
+					imported.membersMut().push(method);
+				}
+			}
+			self.types.add(name, imported, resourceIdentity, recordSpelling, false, null, resource);
+		}
+	}
+
+	public void prepareResourceConversions(FeNativeBinding binding, NativeNode header) {
+		Map<string, NativeNode> exports = {};
+		for declaration in header.exports { exports.put(declaration.name, declaration); }
+		for name in binding.resources.keys() {
+			var resource = binding.resources.get(name);
+			if (resource.ownership == "com") {
+				/* A COM interface widens statically along its declared base chain;
+				 * the table prefix is checked when the interface is projected. */
+				Vector<string> ancestors = [];
+				string base = resource.base;
+				while (!base.isEmpty()) { ancestors.push(base); base = binding.resources.get(base).base; }
+				self.types.resourceDeclaration(name).nativeAncestors = ancestors;
+				continue;
+			}
+			if (resource.ownership != "reference-counted") { continue; }
+			var origin = self.types.resourceDeclaration(name);
+			origin.nativeAncestors = [];
+			for otherName in binding.resources.keys() {
+				var other = binding.resources.get(otherName);
+				if (otherName != name && other.ownership == "reference-counted" && other.retainFunction == resource.retainFunction && other.releaseFunction == resource.releaseFunction && self.types.resourcePointerAccepts(self.state.resourceTypes.get(otherName), self.state.resourceTypes.get(name))) { origin.nativeAncestors.push(otherName); }
+			}
+			if (resource.typeQuery.isEmpty()) { continue; }
+			if (!exports.has(resource.typeQuery) || !exports.has(resource.typeTag)) { self.state.fail("resource type-query/type-tag require selected functions"); }
+			NativeNode query = exports.get(resource.typeQuery); NativeNode tag = exports.get(resource.typeTag);
+			if (query.kind != NNK_NATIVE_FUNCTION || tag.kind != NNK_NATIVE_FUNCTION || query.signature.variadic || tag.signature.variadic || query.signature.parameters.length != 1 || tag.signature.parameters.length != 0 || self.types.typeIdentity(query.signature.returnType) != self.types.typeIdentity(tag.signature.returnType)) { self.state.fail("resource type-query/type-tag require one-parameter/zero-parameter functions with the same scalar result"); }
+			NativeNode result = self.types.unqualifiedNative(query.signature.returnType);
+			if (result.kind == NNK_NATIVE_ENUM_TYPE) { result = self.types.unqualifiedNative(result.underlying); }
+			if (result.kind != NNK_NATIVE_BUILTIN || !["bool", "_Bool", "char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned int", "long", "unsigned long", "long long", "unsigned long long"].contains(result.name)) { self.state.fail("resource type discriminator must return an integral SDK type"); }
+			string source = self.types.resourceName(query.signature.parameters.get(0));
+			if (source.isEmpty() || self.state.resources.get(source).ownership != "reference-counted" || self.state.resources.get(source).retainFunction != resource.retainFunction || self.state.resources.get(source).releaseFunction != resource.releaseFunction || !self.types.resourcePointerAccepts(query.signature.parameters.get(0), self.state.resourceTypes.get(name)) || !self.state.resourceBorrows.has(query.name + "." + self.types.parameterNames(query).get(0))) { self.state.fail("resource type-query requires a compatible borrowed reference-counted source"); }
+			origin.resourceQueryType = source;
+		}
+	}
+
+	private string projectResourcePosition(string key, NativeNode native, bool result = false, bool consume = true) {
+		Map<string, string> mappings = result ? self.state.resourceResults : self.state.resourceParameters;
+		string inferred = self.types.resourceName(native);
+		if (!mappings.has(key)) { return inferred; }
+		string selected = mappings.get(key);
+		if (consume) { mappings.remove(key); }
+		var resource = self.state.resources.get(selected);
+		NativeNode pointer = self.types.unqualifiedNative(native);
+		if (resource.ownership != "reference-counted" || !inferred.isEmpty() || pointer.kind != NNK_NATIVE_POINTER || self.types.unqualifiedNative(pointer.pointee).kind != NNK_NATIVE_BUILTIN || self.types.unqualifiedNative(pointer.pointee).name != "void" || !self.types.resourcePointerAccepts(native, self.state.resourceTypes.get(selected))) { self.state.fail("resource projection requires an unprojected compatible erased pointer and reference-counted resource"); }
+		return selected;
+	}
+
+	private void validateCopyQualifiers(NativeNode value) {
+		NativeNode native = value;
+		while (true) {
+			if (native.qualifiers.isVolatile || native.qualifiers.isRestrict) { self.state.fail("copied-results/output-offsets does not support volatile or restrict storage"); }
+			if (native.kind == NNK_NATIVE_ALIAS || native.kind == NNK_NATIVE_QUALIFIED_TYPE) { native = native.underlying; }
+			else if (native.kind == NNK_NATIVE_POINTER) { native = native.pointee; }
+			else { return; }
+		}
+	}
+
+	private FeNativeCopiedResult? projectCopiedResult(NativeNode declaration, Vector<string> parameterNames) {
+		if (!self.state.copiedResults.has(declaration.name)) { return null; }
+		FeNativeCopiedResultBinding binding = self.state.copiedResults.get(declaration.name);
+		self.validateCopyQualifiers(declaration.signature.returnType);
+		NativeNode pointer = self.types.unqualifiedNative(declaration.signature.returnType);
+		if (pointer.kind != NNK_NATIVE_POINTER) { self.state.fail("copied-results requires a const character/byte pointer result"); }
+		NativeNode element = self.types.unqualifiedNative(pointer.pointee);
+		Vector<string> accepted = binding.kind == "string" ? ["char"] : ["char", "signed char", "unsigned char", "void"];
+		if (element.kind != NNK_NATIVE_BUILTIN || !accepted.contains(element.name) || !self.types.nativeIsConst(pointer.pointee)) { self.state.fail("copied-results requires a const character/byte pointer result"); }
+		int ownerIndex = -1;
+		if (!binding.owner.isEmpty()) {
+			for index in range(parameterNames.length) { if (parameterNames.get(index) == binding.owner) { ownerIndex = index; } }
+			if (ownerIndex < 0) { self.state.fail("copied-results names an unknown owner parameter"); }
+			string key = declaration.name + "." + binding.owner;
+			if (!self.state.resourceBorrows.has(key) || self.projectResourcePosition(key, declaration.signature.parameters.get(ownerIndex), false, false).isEmpty()) { self.state.fail("copied-results owner requires a borrowed native resource"); }
+		}
+		Vector<int> indices = [];
+		if (binding.kind == "bytes") {
+			if (!self.state.callbackExports.has(binding.lengthFunction) || self.state.resourceOperations.has(binding.lengthFunction)) { self.state.fail("copied-results length-function requires a selected non-consuming C function"); }
+			NativeNode lengthFunction = self.state.callbackExports.get(binding.lengthFunction);
+			if (lengthFunction.kind != NNK_NATIVE_FUNCTION || lengthFunction.signature.variadic) { self.state.fail("copied-results length-function requires a selected non-consuming C function"); }
+			for parameter in lengthFunction.parameterSemantics { if (parameter.cfConsumed || parameter.nsConsumed) { self.state.fail("copied-results length-function requires a selected non-consuming C function"); } }
+			NativeNode result = self.types.unqualifiedNative(lengthFunction.signature.returnType);
+			if (result.kind != NNK_NATIVE_BUILTIN || result.name != "int") { self.state.fail("copied-results length-function requires a signed int byte count"); }
+			if (binding.lengthArguments.length != lengthFunction.signature.parameters.length) { self.state.fail("copied-results length-arguments must match the length-function arity and parameters"); }
+			for index in range(binding.lengthArguments.length) {
+				int sourceIndex = -1;
+				for position in range(parameterNames.length) { if (parameterNames.get(position) == binding.lengthArguments.get(index)) { sourceIndex = position; } }
+				if (sourceIndex < 0) { self.state.fail("copied-results length-arguments must match the length-function arity and parameters"); }
+				if (self.types.typeIdentity(lengthFunction.signature.parameters.get(index)) != self.types.typeIdentity(declaration.signature.parameters.get(sourceIndex))) { self.state.fail("copied-results length argument has incompatible SDK type"); }
+				indices.push(sourceIndex);
+			}
+			if (!indices.contains(ownerIndex)) { self.state.fail("copied-results length-function must use the original owner"); }
+		}
+		self.state.copiedResults.remove(declaration.name);
+		return FeNativeCopiedResult(binding.kind, ownerIndex, binding.lengthFunction, indices);
+	}
+
+	private FeNativeOutputOffset? projectOutputOffset(NativeNode declaration, Vector<string> parameterNames, int ownedIndex) {
+		string selected = "";
+		for key in self.state.outputOffsets.keys() { if (key.startsWith(declaration.name + ".")) { selected = key; break; } }
+		if (selected.isEmpty()) { return null; }
+		FeNativeOutputOffsetBinding binding = self.state.outputOffsets.get(selected);
+		string outputName = selected.substring(declaration.name.length + 1, selected.length - declaration.name.length - 1);
+		int outputIndex = -1; int inputIndex = -1; int lengthIndex = -1;
+		for index in range(parameterNames.length) {
+			string name = parameterNames.get(index);
+			if (name == outputName) { outputIndex = index; }
+			if (name == binding.input) { inputIndex = index; }
+			if (name == binding.length) { lengthIndex = index; }
+		}
+		if (outputIndex < 0 || inputIndex < 0 || lengthIndex < 0) { self.state.fail("output-offsets names an unknown parameter"); }
+		if (ownedIndex == outputIndex || ownedIndex == inputIndex || ownedIndex == lengthIndex) { self.state.fail("output-offsets cannot reuse an owned resource output"); }
+		for index in [outputIndex, inputIndex, lengthIndex] { self.validateCopyQualifiers(declaration.signature.parameters.get(index)); }
+		NativeNode output = self.types.unqualifiedNative(declaration.signature.parameters.get(outputIndex));
+		if (output.kind != NNK_NATIVE_POINTER || self.types.unqualifiedNative(output.pointee).kind != NNK_NATIVE_POINTER || self.types.nativeIsConst(output.pointee)) { self.state.fail("output-offsets requires a mutable const-char-pointer output slot"); }
+		NativeNode pointer = self.types.unqualifiedNative(output.pointee);
+		NativeNode element = self.types.unqualifiedNative(pointer.pointee);
+		if (element.kind != NNK_NATIVE_BUILTIN || element.name != "char" || !self.types.nativeIsConst(pointer.pointee)) { self.state.fail("output-offsets requires a mutable const-char-pointer output slot"); }
+		NativeNode input = self.types.unqualifiedNative(declaration.signature.parameters.get(inputIndex));
+		if (input.kind != NNK_NATIVE_POINTER || !self.types.nativeIsConst(input.pointee)) { self.state.fail("output-offsets input requires a const char pointer"); }
+		NativeNode inputElement = self.types.unqualifiedNative(input.pointee);
+		if (inputElement.kind != NNK_NATIVE_BUILTIN || inputElement.name != "char") { self.state.fail("output-offsets input requires a const char pointer"); }
+		NativeNode length = self.types.unqualifiedNative(declaration.signature.parameters.get(lengthIndex));
+		if (length.kind != NNK_NATIVE_BUILTIN || length.name != "int") { self.state.fail("output-offsets length requires the supported signed int byte count"); }
+		if (!self.state.borrows.has(declaration.name + "." + binding.input)) { self.state.fail("output-offsets input requires read-only-borrows"); }
+		self.state.outputOffsets.remove(selected);
+		return FeNativeOutputOffset(outputIndex, inputIndex, lengthIndex, binding.field);
+	}
+
+	private FeNativeOwnedOutput? projectOwnedOutput(NativeNode declaration, Vector<string> parameterNames) {
+		if (self.state.initializers.has(declaration.name)) { return self.projectInitializer(declaration, parameterNames); }
+		string selected = ""; string resultName = "";
+		/* A dispatched COM method's "<R>.<method>.<parameter>" output is projected
+		 * with its table, not by a function of the same name. */
+		for key in self.state.ownedOutputs.keys() {
+			if (key.startsWith(declaration.name + ".") && Strings.split(key, ".").length == 2) { selected = key; resultName = self.state.ownedOutputs.get(key); break; }
+		}
+		if (selected.isEmpty() || self.state.ownedOutputResources.has(selected)) { return null; }
+		string parameterName = selected.substring(declaration.name.length + 1, selected.length - declaration.name.length - 1);
+		int position = -1;
+		for index in range(parameterNames.length) { if (parameterNames.get(index) == parameterName) { position = index; } }
+		if (position < 0) { self.state.fail("owned-outputs names an unknown parameter"); }
+		NativeNode pointer = self.types.unqualifiedNative(declaration.signature.parameters.get(position));
+		if (pointer.kind != NNK_NATIVE_POINTER || self.types.unqualifiedNative(pointer.pointee).kind != NNK_NATIVE_POINTER || self.types.nativeIsConst(pointer.pointee)) { self.state.fail("owned-outputs requires a mutable resource pointer output slot"); }
+		string resource = self.types.resourceName(pointer.pointee);
+		if (resource.isEmpty() || (self.state.resources.get(resource).ownership != "unique" && self.state.resources.get(resource).ownership != "com")) { self.state.fail("owned-outputs requires a declared unique resource"); }
+		if (!self.state.resources.get(resource).storage.isEmpty()) { self.state.fail("inline resources require checked initializers, not owned pointer outputs"); }
+		if (!self.types.resourcePointerAccepts(self.state.resourceTypes.get(resource), pointer.pointee) || !self.types.resourcePointerAccepts(pointer.pointee, self.state.resourceTypes.get(resource))) { self.state.fail("owned-outputs has incompatible resource pointer qualifiers"); }
+		NativeNode nativeStatus = self.types.unqualifiedNative(declaration.signature.returnType);
+		if (nativeStatus.kind == NNK_NATIVE_ENUM_TYPE) { nativeStatus = self.types.unqualifiedNative(nativeStatus.underlying); }
+		if (nativeStatus.kind != NNK_NATIVE_BUILTIN || !["bool", "_Bool", "char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned int", "long", "unsigned long", "long long", "unsigned long long"].contains(nativeStatus.name)) { self.state.fail("owned-outputs requires an integral or enum status result"); }
+		/* A COM [out] interface reports an HRESULT (native-interop-ownership.md section 2.4). */
+		bool hresult = self.state.ownedOutputStatuses.has(selected) && self.state.ownedOutputStatuses.get(selected) == "hresult";
+		if ((self.state.resources.get(resource).ownership == "com") != hresult) { self.state.fail("owned-outputs status = hresult pairs with a com interface output"); }
+		if (hresult && !self.com.comInteger(declaration.signature.returnType, "signed")) { self.state.fail(f"owned-outputs {selected}: status = hresult and status-results require a 32-bit signed result"); }
+		Node statusType = self.types.type(declaration.signature.returnType);
+		FeNativeOutputOffset? offset = self.projectOutputOffset(declaration, parameterNames, position);
+		self.types.ownedOutputClass(resultName, statusType, resource, offset);
+		self.state.ownedOutputs.remove(selected);
+		FeNativeOwnedOutput projected = FeNativeOwnedOutput(position, resultName, resource, statusType); projected.offset = offset;
+		return projected;
+	}
+
+	private FeNativeCopiedInput? projectCopiedInput(NativeNode declaration, Vector<string> names) {
+		string selected = "";
+		for key in self.state.copiedInputs.keys() { if (key.startsWith(declaration.name + ".")) { selected = key; break; } }
+		if (selected.isEmpty()) { return null; }
+		FeNativeCopiedInputBinding binding = self.state.copiedInputs.get(selected);
+		string input = Strings.split(selected, ".").get(1);
+		int ownerIndex = -1; int inputIndex = -1; int lengthIndex = -1;
+		for index in range(names.length) {
+			if (names.get(index) == binding.owner) { ownerIndex = index; }
+			if (names.get(index) == input) { inputIndex = index; }
+			if (names.get(index) == binding.length) { lengthIndex = index; }
+		}
+		NativeNode nativeReturn = self.types.unqualifiedNative(declaration.signature.returnType);
+		if (declaration.signature.variadic || names.length != 3 || ownerIndex < 0 || inputIndex < 0 || lengthIndex < 0 || nativeReturn.kind != NNK_NATIVE_BUILTIN || nativeReturn.name != "void") { self.state.fail("copied-inputs requires a void SDK setter with exactly owner, byte pointer and length"); }
+		string resource = self.types.resourceName(declaration.signature.parameters.get(ownerIndex));
+		if (resource.isEmpty() || self.state.resources.get(resource).storage != "inline" || !self.state.resourceInitializers.has(resource)) { self.state.fail("copied-inputs requires an initialized inline resource owner"); }
+		if (!self.state.resourceInitializers.get(resource).copiedInput.isEmpty() || self.state.attachedResources.has(resource)) { self.state.fail("copied-inputs requires one write-once attachment per resource without initializer input"); }
+		NativeNode pointer = self.types.unqualifiedNative(declaration.signature.parameters.get(inputIndex));
+		if (pointer.kind != NNK_NATIVE_POINTER || !self.types.nativeIsConst(pointer.pointee)) { self.state.fail("copied-inputs requires a const byte pointer"); }
+		NativeNode scalar = self.types.unqualifiedNative(pointer.pointee);
+		if (scalar.kind != NNK_NATIVE_BUILTIN || !["void", "char", "signed char", "unsigned char"].contains(scalar.name)) { self.state.fail("copied-inputs requires a const byte pointer"); }
+		self.validateCopyQualifiers(declaration.signature.parameters.get(inputIndex));
+		NativeNode size = self.types.unqualifiedNative(declaration.signature.parameters.get(lengthIndex));
+		if (size.kind != NNK_NATIVE_BUILTIN || !["unsigned int", "unsigned long", "unsigned long long"].contains(size.name)) { self.state.fail("copied-inputs requires an unsigned byte length"); }
+		self.state.attachedResources.put(resource, true); self.state.copiedInputs.remove(selected);
+		return FeNativeCopiedInput(ownerIndex, inputIndex, lengthIndex, resource);
+	}
+
+	private FeNativeOwnedOutput projectInitializer(NativeNode declaration, Vector<string> names) {
+		FeNativeInitializerBinding binding = self.state.initializers.get(declaration.name);
+		int position = -1; int copiedInput = -1; int length = -1;
+		for index in range(names.length) {
+			if (names.get(index) == binding.parameter) { position = index; }
+			if (names.get(index) == binding.copiedInput) { copiedInput = index; }
+			if (names.get(index) == binding.length) { length = index; }
+		}
+		if (position < 0) { self.state.fail("initializer names an unknown storage parameter"); }
+		NativeNode native = declaration.signature.parameters.get(position);
+		NativeNode resourceType = self.state.resourceTypes.get(binding.resource);
+		if (!self.types.resourcePointerAccepts(native, resourceType) || !self.types.resourcePointerAccepts(resourceType, native)) { self.state.fail("initializer requires exactly its mutable inline resource pointer"); }
+		NativeNode successType = declaration.signature.returnType;
+		if (!binding.success.isEmpty()) {
+			if (!self.state.callbackExports.has(binding.success)) { self.state.fail("initializer success requires a selected read-only SDK constant"); }
+			NativeNode success = self.state.callbackExports.get(binding.success);
+			if (success.kind != NNK_NATIVE_CONSTANT && !(success.kind == NNK_NATIVE_GLOBAL && success.readOnly)) { self.state.fail("initializer success requires a selected read-only SDK constant"); }
+			successType = success.valueType;
+		}
+		Vector<string> statuses = [];
+		for value in [declaration.signature.returnType, successType] {
+			NativeNode scalar = self.types.unqualifiedNative(value);
+			if (scalar.kind == NNK_NATIVE_ENUM_TYPE) { scalar = self.types.unqualifiedNative(scalar.underlying); }
+			if (scalar.kind != NNK_NATIVE_BUILTIN || !["bool", "_Bool", "char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned int", "long", "unsigned long", "long long", "unsigned long long"].contains(scalar.name)) { self.state.fail("initializer status and success require matching integral SDK types"); }
+			statuses.push(scalar.name);
+		}
+		if (statuses.get(0) != statuses.get(1)) { self.state.fail("initializer status and success require matching integral SDK types"); }
+		if (!binding.copiedInput.isEmpty()) {
+			if (copiedInput < 0 || length < 0) { self.state.fail("initializer copied input names an unknown parameter"); }
+			NativeNode pointer = self.types.unqualifiedNative(declaration.signature.parameters.get(copiedInput));
+			if (pointer.kind != NNK_NATIVE_POINTER || !self.types.nativeIsConst(pointer.pointee)) { self.state.fail("initializer copied input requires a const byte pointer"); }
+			NativeNode scalar = self.types.unqualifiedNative(pointer.pointee);
+			if (scalar.kind != NNK_NATIVE_BUILTIN || !["void", "char", "signed char", "unsigned char"].contains(scalar.name)) { self.state.fail("initializer copied input requires a const byte pointer"); }
+			self.validateCopyQualifiers(declaration.signature.parameters.get(copiedInput));
+			NativeNode nativeLength = self.types.unqualifiedNative(declaration.signature.parameters.get(length));
+			if (nativeLength.kind != NNK_NATIVE_BUILTIN || !["unsigned int", "unsigned long", "unsigned long long"].contains(nativeLength.name)) { self.state.fail("initializer copied input requires an unsigned byte length"); }
+			if (!self.state.borrows.has(declaration.name + "." + binding.copiedInput)) { self.state.fail("initializer copied input requires read-only-borrows"); }
+		}
+		for index in range(declaration.signature.parameters.length) {
+			if (index == position || index == copiedInput) { continue; }
+			NativeNode parameter = self.types.unqualifiedNative(declaration.signature.parameters.get(index));
+			string resource = self.types.resourceName(declaration.signature.parameters.get(index));
+			bool borrowed = !resource.isEmpty() && self.state.resourceBorrows.has(declaration.name + "." + names.get(index));
+			if (!borrowed && parameter.kind != NNK_NATIVE_BUILTIN && parameter.kind != NNK_NATIVE_ENUM_TYPE) { self.state.fail("initializer additional parameters require SDK scalars; retained dependencies need an explicit contract"); }
+		}
+		for existing in self.state.declarations { if (existing.declaration.name == binding.result) { self.state.fail("conflicting initializer result class"); } }
+		for existing in self.state.inputClasses { if (existing.declaration.name == binding.result) { self.state.fail("conflicting initializer result class"); } }
+		Node statusType = self.types.type(declaration.signature.returnType);
+		Node owner = self.types.node(NK_CLASS_DECL); owner.name = binding.result; owner.sourceFile = self.state.module;
+		Node called = self.types.node(NK_FIELD_DECL); called.name = "called"; called.access = "public"; called.type = self.types.node(NK_TYPE_EXPR); called.type.base = "bool";
+		Node status = self.types.node(NK_FIELD_DECL); status.name = "status"; status.access = "public"; status.type = statusType;
+		Node value = self.types.node(NK_FIELD_DECL); value.name = "value"; value.access = "public"; value.type = self.types.node(NK_TYPE_EXPR); value.type.base = binding.resource; value.type.isNullable = true; value.type.pointerDepth = 1;
+		owner.membersStorage = [called, status, value];
+		var generated = FeNativeImportedDeclaration(owner, self.state.module, self.state.header); generated.generatedInput = true; self.state.inputClasses.push(generated);
+		self.state.initializers.remove(declaration.name);
+		FeNativeOwnedOutput output = FeNativeOwnedOutput(position, binding.result, binding.resource, statusType);
+		output.initializer = FeNativeInitializer(binding.success, copiedInput, length);
+		return output;
+	}
+
+	private string variadicIntegerType(NativeNode native) {
+		while (native.kind == NNK_NATIVE_ALIAS || native.kind == NNK_NATIVE_QUALIFIED_TYPE || native.kind == NNK_NATIVE_ENUM_TYPE) { native = native.underlying; }
+		if (native.kind != NNK_NATIVE_BUILTIN || !["int", "unsigned int", "long", "unsigned long", "long long", "unsigned long long"].contains(native.name)) { self.state.fail("variadic-calls selector and value must be promoted integral SDK types"); }
+		return native.name;
+	}
+
+	private Vector<Node> projectVariadic(NativeNode declaration, Vector<string> parameterNames, FeNativeCallContract contract) {
+		string selected = "";
+		for key in self.state.variadicCalls.keys() { if (key == declaration.name || key.startsWith(declaration.name + ".")) { selected = key; break; } }
+		if (selected.isEmpty()) {
+			if (declaration.signature.variadic) { self.state.fail("variadic native calls require a selected variadic-calls shape"); }
+			Vector<Node> empty = [];
+			return empty;
+		}
+		if (!declaration.signature.variadic) { self.state.fail("variadic-calls requires an SDK variadic function"); }
+		FeNativeVariadicBinding binding = self.state.variadicCalls.get(selected);
+		/* A whole-function shape keeps every fixed parameter visible and
+		 * fixes the tail for every call, whatever the fixed arguments say. */
+		if (selected != declaration.name) {
+			string name = selected.substring(declaration.name.length + 1, selected.length - declaration.name.length - 1);
+			int position = -1;
+			for index in range(parameterNames.length) { if (parameterNames.get(index) == name) { position = index; } }
+			if (position < 0) { self.state.fail("variadic-calls names an unknown selector parameter"); }
+			if (!self.state.callbackExports.has(binding.value)) { self.state.fail("variadic-calls value must be a selected read-only SDK integer constant"); }
+			NativeNode constant = self.state.callbackExports.get(binding.value);
+			if (constant.kind != NNK_NATIVE_CONSTANT && !(constant.kind == NNK_NATIVE_GLOBAL && constant.readOnly)) { self.state.fail("variadic-calls value must be a selected read-only SDK integer constant"); }
+			if (self.variadicIntegerType(declaration.signature.parameters.get(position)) != self.variadicIntegerType(constant.valueType)) { self.state.fail("variadic-calls selector and value must have the same SDK integer type"); }
+			contract.boundParameter = position; contract.boundConstant = binding.value;
+		}
+		contract.variadicArguments = binding.arguments;
+		Vector<Node> parameters = [];
+		Map<string, bool> occupied = {};
+		for parameterName in parameterNames { occupied.put(parameterName, true); }
+		for index in range(binding.arguments.length) {
+			string spelling = binding.arguments.get(index);
+			bool pointer = spelling.endsWith("*");
+			string scalar = pointer ? spelling.substring(0, spelling.length - 1).trim() : spelling;
+			bool constantScalar = scalar.startsWith("const ");
+			Node parameter = self.types.node(NK_PARAM); parameter.name = f"variadicArgument{index}";
+			while (occupied.has(parameter.name)) { parameter.name = parameter.name + "_"; }
+			occupied.put(parameter.name, true);
+			parameter.type = self.types.node(NK_TYPE_EXPR);
+			parameter.type.base = constantScalar ? scalar.substring(6, scalar.length - 6) : scalar;
+			parameter.type.isConst = constantScalar; parameter.type.pointerDepth = pointer ? 1 : 0;
+			parameters.push(parameter);
+		}
+		self.state.variadicCalls.remove(selected);
+		return parameters;
+	}
+
+	/* The first member of a GNU transparent-union parameter, else null. GCC
+	 * passes such an argument with its first member's convention and converts
+	 * any member type at the call, so that member is the projected parameter
+	 * type (glibc's `__CONST_SOCKADDR_ARG` becomes the portable
+	 * `const struct sockaddr*`). Every other by-value union stays refused. */
+	private NativeNode? transparentUnionMember(NativeNode native) {
+		NativeNode record = self.types.unqualifiedNative(native);
+		if (record.kind != NNK_NATIVE_RECORD_TYPE || record.opaque || !self.state.layouts.has(record.identity)) { return null; }
+		NativeNode layout = self.state.layouts.get(record.identity);
+		if (!layout.transparentUnion) { return null; }
+		NativeNode member = layout.fields.get(0);
+		if (member.isAnonymous || member.isBitfield) { self.state.fail("transparent-union parameters require a named first member"); }
+		return member.fieldType;
+	}
+
+	private void importResourceOutput(NativeNode declaration, Node imported, FeNativeCallContract contract) {
+		string selected = "";
+		for key in self.state.ownedOutputResources.keys() { if (key.startsWith(declaration.name + ".")) { selected = key; break; } }
+		if (selected.isEmpty()) { return; }
+		var projection = self.state.ownedOutputResources.get(selected);
+		Vector<string> names = self.types.parameterNames(declaration);
+		string outputName = Strings.split(selected, ".").get(1);
+		int position = -1; int sizeIndex = -1;
+		for index in range(names.length) { if (names.get(index) == outputName) { position = index; } if (names.get(index) == projection.sizeParameter) { sizeIndex = index; } }
+		if (position < 0 || sizeIndex < 0) { self.state.fail("erased owned-outputs names an unknown output or size parameter"); }
+		NativeNode outputPointer = self.types.unqualifiedNative(declaration.signature.parameters.get(position));
+		NativeNode sizePointer = self.types.unqualifiedNative(declaration.signature.parameters.get(sizeIndex));
+		if (outputPointer.kind != NNK_NATIVE_POINTER || self.types.nativeIsConst(outputPointer.pointee) || self.types.unqualifiedNative(outputPointer.pointee).kind != NNK_NATIVE_BUILTIN || self.types.unqualifiedNative(outputPointer.pointee).name != "void") { self.state.fail("erased owned-outputs requires mutable void-pointer output storage"); }
+		if (sizePointer.kind != NNK_NATIVE_POINTER || self.types.nativeIsConst(sizePointer.pointee)) { self.state.fail("erased owned-outputs requires an unsigned integral mutable size pointer"); }
+		NativeNode sizeValue = self.types.unqualifiedNative(sizePointer.pointee);
+		if (sizeValue.kind != NNK_NATIVE_BUILTIN || !["unsigned char", "unsigned short", "unsigned int", "unsigned long", "unsigned long long"].contains(sizeValue.name)) { self.state.fail("erased owned-outputs requires an unsigned integral mutable size pointer"); }
+		NativeNode status = self.types.unqualifiedNative(declaration.signature.returnType);
+		if (status.kind == NNK_NATIVE_ENUM_TYPE) { status = self.types.unqualifiedNative(status.underlying); }
+		if (status.kind != NNK_NATIVE_BUILTIN || !["bool", "_Bool", "char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned int", "long", "unsigned long", "long long", "unsigned long long"].contains(status.name)) { self.state.fail("owned-outputs requires an integral or enum status result"); }
+		if (contract.callbacks.length > 0 || contract.realtimeSafe || contract.ownedOutput != null || contract.recordOutput != null) { self.state.fail("erased owned-outputs cannot combine callbacks, realtime, record outputs or output-offsets"); }
+		for input in contract.recordInputs { if (input != null) { self.state.fail("erased owned-outputs cannot combine record inputs"); } }
+		for offset in self.state.outputOffsets.keys() { if (offset.startsWith(declaration.name + ".")) { self.state.fail("erased owned-outputs cannot combine output-offsets"); } }
+		string resource = projection.resource;
+		if (!self.state.resources.has(resource) || self.state.resources.get(resource).ownership != "reference-counted") { self.state.fail("erased owned-outputs requires a declared reference-counted resource"); }
+		string resultName = self.state.ownedOutputs.get(selected);
+		for prior in self.state.declarations { if (prior.declaration.name == resultName || prior.declaration.name == projection.alias) { self.state.fail("conflicting erased owned-output alias or result class"); } }
+		for prior in self.state.inputClasses { if (prior.declaration.name == resultName || prior.declaration.name == projection.alias) { self.state.fail("conflicting erased owned-output alias or result class"); } }
+		Node sizeType = self.types.type(sizePointer.pointee);
+		Node owner = self.types.node(NK_CLASS_DECL); owner.name = resultName; owner.sourceFile = self.state.module;
+		Node valueType = self.types.node(NK_TYPE_EXPR); valueType.base = resource; valueType.isNullable = true; valueType.pointerDepth = 1;
+		Node boolType = self.types.node(NK_TYPE_EXPR); boolType.base = "bool";
+		Vector<string> fields = ["status", "size", "sizeValid", "value"];
+		Vector<Node> fieldTypes = [imported.returnType, sizeType, boolType, valueType];
+		for index in range(fields.length) { Node field = self.types.node(NK_FIELD_DECL); field.access = "public"; field.name = fields.get(index); field.type = fieldTypes.get(index); owner.membersMut().push(field); }
+		var generated = FeNativeImportedDeclaration(owner, self.state.module, self.state.header); generated.generatedInput = true;
+		self.state.inputClasses.push(generated);
+		var output = FeNativeOwnedOutput(position, resultName, resource, imported.returnType);
+		output.sizedResource = FeNativeSizedResourceOutput(sizeIndex, sizeType, declaration.name);
+		var aliasContract = FeNativeCallContract(); aliasContract.ownedOutput = output;
+		Node alias = self.types.node(NK_FUNCTION_DECL); alias.name = projection.alias; alias.returnType = self.types.node(NK_TYPE_EXPR); alias.returnType.base = resultName;
+		for index in range(names.length) {
+			if (output.hides(index)) { continue; }
+			alias.paramsMut().push(imported.params().get(index));
+			aliasContract.nonnullParameters.push(contract.nonnullParameters.get(index));
+			aliasContract.readOnlyBorrows.push(contract.readOnlyBorrows.get(index));
+			aliasContract.resourceParameters.push(contract.resourceParameters.get(index));
+		}
+		self.types.add(projection.alias, alias, "sized-resource-output:" + declaration.name + ":" + selected + ":" + resource + ":" + projection.sizeParameter, "", false, aliasContract);
+		self.state.ownedOutputs.remove(selected); self.state.ownedOutputResources.remove(selected);
+	}
+
+	public void importDeclaration(NativeNode declaration) {
+		if (self.state.callbackOperations.has(declaration.name)) { return; }
+		if (self.state.language == "objective-c" && declaration.kind == NNK_NATIVE_FUNCTION) {
+			for key in self.state.callbacks.keys() {
+				if (key.startsWith(declaration.name + ".") && self.state.callbacks.get(key).lifetime == "instantiated") {
+					self.objc.importInstantiatedEntry(declaration);
+					return;
+				}
+			}
+		}
+		if (self.state.language == "objective-c" && declaration.kind != NNK_NATIVE_OBJECTIVE_C_METHOD && declaration.kind != NNK_NATIVE_CONSTANT && declaration.kind != NNK_NATIVE_STRING_CONSTANT && declaration.kind != NNK_NATIVE_GLOBAL) { self.state.fail("Objective-C header declarations require adapter lowering"); }
+		Node imported = Node();
+		FeNativeCallContract? contract = null;
+		if (declaration.kind == NNK_NATIVE_FUNCTION) {
+			if (self.state.resourceOperations.has(declaration.name)) {
+				/* Only the binding that declares the operation hides it; an
+				 * ordinary selection elsewhere is the reserved conflict,
+				 * whichever binding is resolved first. */
+				if (!self.state.bindingOperations.has(declaration.name)) { self.state.fail("resource lifetime operations are reserved across native bindings"); }
+				return;
+			}
+			var callContract = FeNativeCallContract();
+			callContract.realtimeSafe = self.state.realtime.has(declaration.name);
+			self.state.realtime.remove(declaration.name);
+			NativeNode signature = declaration.signature;
+			self.types.requireQualifiedConvention(signature);
+			if (self.state.comBinding) {
+				for parameter in declaration.parameterSemantics { if (parameter.name == "pUnkOuter") { self.state.fail(f"{declaration.name}: COM aggregation is not supported; pUnkOuter must be hidden or null"); } }
+			}
+			/* The included SDK header owns asm labels. Calls use its source name,
+			 * never a reconstructed declaration or the native linker spelling. */
+			callContract.resourceResult = self.projectResourcePosition(declaration.name, signature.returnType, true);
+			Vector<string> parameterNames = self.types.parameterNames(declaration);
+			Vector<Node> variadicParameters = self.projectVariadic(declaration, parameterNames, callContract);
+			callContract.ownedOutput = self.projectOwnedOutput(declaration, parameterNames);
+			callContract.copiedInput = self.projectCopiedInput(declaration, parameterNames);
+			callContract.copiedResult = self.projectCopiedResult(declaration, parameterNames);
+			string borrowedOwner = self.state.borrowedResults.has(declaration.name) ? self.state.borrowedResults.get(declaration.name) : "";
+			int borrowedOwnerIndex = -1;
+			if (!borrowedOwner.isEmpty()) {
+				if (callContract.resourceResult.isEmpty() || self.state.resources.get(callContract.resourceResult).ownership != "reference-counted") { self.state.fail("borrowed-results requires a reference-counted result"); }
+				if (declaration.returnedOwnership != "unspecified" && declaration.returnedOwnership != "cf_not_retained") { self.state.fail("borrowed-results contradicts SDK retained ownership"); }
+				for index in range(declaration.parameterSemantics.length) {
+					if (parameterNames.get(index) != borrowedOwner) { continue; }
+					string ownerResource = self.projectResourcePosition(declaration.name + "." + parameterNames.get(index), signature.parameters.get(index), false, false);
+					if (ownerResource.isEmpty() || self.state.resources.get(ownerResource).ownership != "reference-counted") { self.state.fail("borrowed-results owner must be a borrowed reference-counted parameter"); }
+					borrowedOwnerIndex = index;
+				}
+				if (borrowedOwnerIndex < 0) { self.state.fail("borrowed-results names an unknown owner parameter"); }
+				self.state.borrowedResults.remove(declaration.name);
+			}
+			if (declaration.returnedOwnership != "unspecified" && callContract.resourceResult.isEmpty()) { self.state.fail("annotated native ownership requires managed native lowering"); }
+			if (!callContract.resourceResult.isEmpty() && borrowedOwner.isEmpty()) {
+				if (!self.state.resources.get(callContract.resourceResult).storage.isEmpty()) { self.state.fail("inline resources require checked initializers, not owned pointer results"); }
+				if (self.state.resources.get(callContract.resourceResult).ownership == "unique" && !self.types.resourcePointerAccepts(self.state.resourceTypes.get(callContract.resourceResult), signature.returnType)) { self.state.fail("unique resource result has incompatible pointer qualifiers"); }
+				if (declaration.returnedOwnership != "unspecified" && declaration.returnedOwnership != "cf_retained") { self.state.fail("resource result contradicts owned ownership; borrowed results require an owner"); }
+				if (!self.state.ownedResults.has(declaration.name) && declaration.returnedOwnership != "cf_retained") { self.state.fail("resource result requires owned-results or SDK retained ownership"); }
+				self.state.ownedResults.remove(declaration.name);
+			}
+			for semantics in declaration.parameterSemantics {
+				if (semantics.cfConsumed || semantics.nsConsumed) { self.state.fail("annotated native ownership requires managed native lowering"); }
+			}
+			imported = self.types.node(NK_FUNCTION_DECL);
+			imported.name = declaration.name;
+			callContract.callbacks = self.callbackImporter.projectCallbacks(declaration);
+			if (callContract.copiedInput != null && (callContract.callbacks.length > 0 || callContract.ownedOutput != null || callContract.copiedResult != null || !callContract.resourceResult.isEmpty() || callContract.realtimeSafe || callContract.variadicArguments.length > 0)) { self.state.fail("copied-inputs cannot combine callbacks, other result mappings or realtime calls"); }
+			if (callContract.copiedResult != null && (callContract.callbacks.length > 0 || callContract.ownedOutput != null || !callContract.resourceResult.isEmpty() || callContract.realtimeSafe || callContract.variadicArguments.length > 0)) { self.state.fail("copied-results does not support callbacks, other owned results, variadic, or realtime calls"); }
+			if (callContract.variadicArguments.length > 0 && (callContract.callbacks.length > 0 || callContract.ownedOutput != null || !callContract.resourceResult.isEmpty() || callContract.realtimeSafe)) { self.state.fail("variadic-calls does not support callbacks, owned outputs/results, or realtime calls"); }
+			if (callContract.ownedOutput != null && (callContract.callbacks.length > 0 || callContract.realtimeSafe)) { self.state.fail("owned-outputs does not support callbacks or realtime calls"); }
+			Map<int, FeNativeCallbackProjection> callbackParameters = {};
+			Map<int, bool> callbackContexts = {};
+			for callback in callContract.callbacks {
+				callbackParameters.put(callback.parameterIndex, callback);
+				if (callback.contextIndex >= 0) { callbackContexts.put(callback.contextIndex, true); }
+				for position in callback.registrationContexts { callbackContexts.put(position, true); }
+			}
+			for index in range(signature.parameters.length) {
+				if (callContract.ownedOutput != null && callContract.ownedOutput.hides(index)) { continue; }
+				string name = parameterNames.get(index);
+				Node parameter = self.types.node(NK_PARAM);
+				parameter.name = name;
+				string key = declaration.name + "." + name;
+				string resourceParameter = self.projectResourcePosition(key, signature.parameters.get(index));
+				if (index == callContract.boundParameter) {
+					if (self.state.borrows.has(key) || !resourceParameter.isEmpty()) { self.state.fail("variadic-calls selector cannot carry a resource or borrow mapping"); }
+					continue;
+				}
+				if (callbackContexts.has(index)) {
+					if (self.state.borrows.has(key) || !resourceParameter.isEmpty()) { self.state.fail("callback context cannot also declare a borrow or resource mapping"); }
+					continue;
+				}
+				if (!resourceParameter.isEmpty()) {
+					if (self.state.resources.get(resourceParameter).ownership == "unique" && !self.types.resourcePointerAccepts(signature.parameters.get(index), self.state.resourceTypes.get(resourceParameter))) { self.state.fail("unique resource parameter has incompatible pointer qualifiers"); }
+					if (!self.state.resourceBorrows.has(key)) { self.state.fail(f"resource parameter {key} requires borrowed-parameters"); }
+					self.state.resourceBorrows.remove(key);
+				}
+				callContract.resourceParameters.push(resourceParameter);
+				if (index == borrowedOwnerIndex) { callContract.borrowedResultOwner = imported.params().length; }
+				NativeNode? member = self.transparentUnionMember(signature.parameters.get(index));
+				callContract.transparentParameters.push(member != null);
+				if (callbackParameters.has(index) && callbackParameters.get(index).field.isEmpty()) {
+					parameter.type = self.types.node(NK_TYPE_EXPR);
+					parameter.type.base = callbackParameters.get(index).interfaceName;
+				} else if (!resourceParameter.isEmpty()) { parameter.type = self.types.resourceCallType(signature.parameters.get(index), resourceParameter); }
+				else if (member != null) { parameter.type = self.types.callType(member, true); }
+				else { parameter.type = self.types.callType(signature.parameters.get(index), true); }
+				bool borrowed = self.state.borrows.has(key);
+				if (borrowed) {
+					NativeNode scalar = signature.parameters.get(index);
+					while (scalar.kind == NNK_NATIVE_ALIAS || scalar.kind == NNK_NATIVE_QUALIFIED_TYPE) { scalar = scalar.underlying; }
+					if (scalar.kind == NNK_NATIVE_POINTER) { scalar = scalar.pointee; }
+					while (scalar.kind == NNK_NATIVE_ALIAS || scalar.kind == NNK_NATIVE_QUALIFIED_TYPE) { scalar = scalar.underlying; }
+					if (parameter.type.pointerDepth != 1 || !parameter.type.isConst || scalar.kind != NNK_NATIVE_BUILTIN) { self.state.fail("read-only-borrows requires a const scalar pointer parameter"); }
+					self.state.borrows.remove(key);
+				}
+				callContract.readOnlyBorrows.push(borrowed);
+				callContract.nonnullParameters.push(callbackParameters.has(index) || (!(callContract.copiedInput != null && index == callContract.copiedInput.inputIndex) && self.types.callNullability(signature.parameters.get(index)) == "nonnull"));
+				imported.paramsMut().push(parameter);
+			}
+			if (callContract.transparentParameters.contains(true)) {
+				bool borrowed = callContract.readOnlyBorrows.contains(true);
+				bool resource = false;
+				for value in callContract.resourceParameters { if (!value.isEmpty()) { resource = true; } }
+				if (callContract.callbacks.length > 0 || callContract.ownedOutput != null || callContract.copiedInput != null || callContract.copiedResult != null || !callContract.resourceResult.isEmpty() || borrowed || resource || callContract.realtimeSafe) { self.state.fail("transparent-union parameters do not support callbacks, borrows, resources, owned or copied results, or realtime calls"); }
+			}
+			for parameter in variadicParameters {
+				imported.paramsMut().push(parameter); callContract.resourceParameters.push(""); callContract.readOnlyBorrows.push(false); callContract.nonnullParameters.push(false); callContract.transparentParameters.push(false);
+			}
+			imported.returnType = self.types.resourceCallType(signature.returnType, callContract.resourceResult);
+			if (callContract.copiedInput != null) { imported.returnType = self.types.node(NK_TYPE_EXPR); imported.returnType.base = "bool"; }
+			var ownedOutput = callContract.ownedOutput;
+			if (ownedOutput != null) { imported.returnType = self.types.node(NK_TYPE_EXPR); imported.returnType.base = ownedOutput.resultName; }
+			var copiedResult = callContract.copiedResult;
+			if (copiedResult != null) { imported.returnType = self.types.node(NK_TYPE_EXPR); imported.returnType.base = copiedResult.kind == "string" ? "string" : "Bytes"; imported.returnType.isNullable = true; }
+			for callback in callContract.callbacks {
+				if (callback.registrationContexts.length == 0) { continue; }
+				/* A stored C registration returns its managed registration; the
+				 * native status is consumed by the generated adapter. */
+				if (!borrowedOwner.isEmpty() || !callContract.resourceResult.isEmpty() || callContract.callbacks.length != 1) { self.state.fail("a stored C registration takes exactly one callback and no result mapping"); }
+				Node receiver = self.types.node(NK_TYPE_EXPR);
+				receiver.base = callback.interfaceName;
+				Node voidResult = self.types.node(NK_TYPE_EXPR);
+				voidResult.base = "void";
+				Node voidPointer = self.types.node(NK_TYPE_EXPR);
+				voidPointer.base = "void";
+				voidPointer.pointerDepth = 1;
+				/* CFunction<void, void*>, in the parser's exact callback spelling. */
+				Node destroyType = self.types.node(NK_TYPE_EXPR);
+				destroyType.base = "__fn_ptr";
+				destroyType.genericArgsStorage = [voidResult, voidPointer];
+				Node token = self.types.node(NK_TYPE_EXPR);
+				token.base = "OwnedClosure";
+				token.genericArgsStorage = [destroyType];
+				imported.returnType = self.types.node(NK_TYPE_EXPR);
+				imported.returnType.base = "CallbackContext";
+				imported.returnType.genericArgsStorage = [receiver, token];
+				Node scope = self.types.node(NK_PARAM);
+				scope.name = "scope";
+				while (parameterNames.contains(scope.name)) { scope.name = scope.name + "_"; }
+				scope.type = self.types.node(NK_TYPE_EXPR);
+				scope.type.base = "CallbackScope";
+				imported.paramsMut().push(scope);
+				callContract.nonnullParameters.push(true);
+				callContract.readOnlyBorrows.push(false);
+				callContract.resourceParameters.push("");
+			}
+			for callback in callContract.callbacks {
+				if (!callback.oneShot) { continue; }
+				if (!borrowedOwner.isEmpty()) { self.state.fail("borrowed-results does not support one-shot callback registration"); }
+				if (callContract.callbacks.length != 1) { self.state.fail("one-shot currently requires exactly one callback"); }
+				Node receiver = self.types.node(NK_TYPE_EXPR);
+				receiver.base = callback.interfaceName;
+				Node requestType = self.types.node(NK_TYPE_EXPR);
+				requestType.base = "CallbackRequest";
+				requestType.genericArgsStorage = [receiver];
+				if (imported.returnType.base == "void") { imported.returnType = requestType; }
+				else {
+					Node pair = self.types.node(NK_TYPE_EXPR);
+					pair.base = "CallbackResult";
+					pair.genericArgsStorage = [imported.returnType, requestType];
+					imported.returnType = pair;
+				}
+				Node scope = self.types.node(NK_PARAM);
+				scope.name = "scope";
+				while (parameterNames.contains(scope.name)) { scope.name = scope.name + "_"; }
+				scope.type = self.types.node(NK_TYPE_EXPR);
+				scope.type.base = "CallbackScope";
+				imported.paramsMut().push(scope);
+				callContract.nonnullParameters.push(true);
+				callContract.readOnlyBorrows.push(false);
+				callContract.resourceParameters.push("");
+			}
+			if (callContract.realtimeSafe) {
+				if (callContract.callbacks.length > 0) { self.state.fail("managed callback adapters are not realtime-safe"); }
+				if (!callContract.resourceResult.isEmpty()) { self.state.fail("managed resource adapters are not realtime-safe"); }
+				for resource in callContract.resourceParameters { if (!resource.isEmpty()) { self.state.fail("managed resource adapters are not realtime-safe"); } }
+			}
+			callContract.nonnullReturn = self.types.callNullability(signature.returnType) == "nonnull";
+			contract = callContract;
+		} else if (declaration.kind == NNK_NATIVE_GLOBAL) {
+			string resourceGlobal = "";
+			if (self.state.staticGlobals.has(declaration.name)) {
+				resourceGlobal = self.types.resourceName(declaration.valueType);
+				if (resourceGlobal.isEmpty() || self.state.resources.get(resourceGlobal).ownership != "reference-counted") { self.state.fail("static-globals requires reference-counted resource globals"); }
+				if (!declaration.readOnly) { self.state.fail("static-globals requires read-only SDK storage"); }
+				contract = FeNativeCallContract(); contract.resourceResult = resourceGlobal;
+				contract.nonnullReturn = self.types.callNullability(declaration.valueType) == "nonnull";
+				self.state.staticGlobals.remove(declaration.name);
+			}
+			imported = self.types.node(NK_VAR_DECL_STMT);
+			imported.name = declaration.name;
+			NativeNode native = declaration.valueType;
+			while (native.kind == NNK_NATIVE_ALIAS || native.kind == NNK_NATIVE_QUALIFIED_TYPE) { native = native.underlying; }
+			bool objectGlobal = self.state.language == "objective-c" && native.kind == NNK_NATIVE_OBJECTIVE_C_OBJECT;
+			if (self.state.mainThreadGlobals.has(declaration.name)) {
+				if (!objectGlobal) { self.state.fail("main-thread-globals requires Objective-C object globals"); }
+				contract = FeNativeCallContract();
+				contract.executor = "main";
+				self.state.mainThreadGlobals.remove(declaration.name);
+			}
+			if (objectGlobal && !declaration.readOnly && contract == null) { self.state.fail("Mutable Objective-C object globals require managed storage lowering"); }
+			imported.type = !resourceGlobal.isEmpty() ? self.types.resourceCallType(declaration.valueType) : objectGlobal ? self.types.objectiveCType(declaration.valueType, false, "", true) : self.state.language == "objective-c" ? self.types.abiScalar(declaration.valueType) : self.types.type(declaration.valueType);
+			imported.type.isExtern = true;
+			if (declaration.readOnly && !objectGlobal && resourceGlobal.isEmpty() && native.kind != NNK_NATIVE_POINTER) { imported.type.isConst = true; }
+		} else if (declaration.kind == NNK_NATIVE_CONSTANT) {
+			imported = self.types.node(NK_VAR_DECL_STMT);
+			imported.name = declaration.name;
+			imported.type = self.state.language == "objective-c" ? self.types.abiScalar(declaration.valueType) : self.types.type(declaration.valueType);
+			imported.type.isConst = true;
+			NativeNode native = declaration.valueType;
+			while (native.kind == NNK_NATIVE_ALIAS || native.kind == NNK_NATIVE_QUALIFIED_TYPE || native.kind == NNK_NATIVE_ENUM_TYPE) { native = native.underlying; }
+			imported.initializer = self.types.integer(declaration.decimalValue, native.kind == NNK_NATIVE_BUILTIN && native.signedness == "unsigned" ? "U" : "");
+		} else if (declaration.kind == NNK_NATIVE_POINTER_CONSTANT) {
+			if (self.state.language != "c") { self.state.fail("native pointer constants require C header visibility"); }
+			// The SDK owns the value expression; the decimal address is identity,
+			// never an initializer or a synthesized storage declaration.
+			imported = self.types.node(NK_VAR_DECL_STMT);
+			imported.name = declaration.name;
+			imported.type = self.types.type(declaration.valueType);
+			imported.type.isExtern = true;
+		} else if (declaration.kind == NNK_NATIVE_STRING_CONSTANT) {
+			// The C use names the macro, whose literal decays to `const char*`: the
+			// same projection, and the same read-only protection, as an SDK
+			// `const char* const` global.
+			NativeNode? pointee = declaration.valueType.kind == NNK_NATIVE_POINTER ? declaration.valueType.pointee : null;
+			if (pointee == null || pointee.kind != NNK_NATIVE_BUILTIN || pointee.name != "char" || !pointee.qualifiers.isConst || declaration.valueType.qualifiers.isConst) { self.state.fail("native string constant requires its literal's const char pointer"); }
+			if (self.state.language == "objective-c") { self.state.fail("Objective-C string constants require adapter lowering"); }
+			imported = self.types.node(NK_VAR_DECL_STMT);
+			imported.name = declaration.name;
+			imported.type = self.types.type(declaration.valueType);
+			imported.type.isExtern = true;
+		} else if (declaration.kind == NNK_NATIVE_TYPEDEF) {
+			if (self.state.resources.has(declaration.name)) { return; }
+			self.types.alias(declaration.name, declaration.underlying);
+			if (self.state.unmanagedHandles.has(declaration.name)) {
+				bool marked = false;
+				for imported in self.state.declarations {
+					if (imported.module == self.state.module && imported.declaration.kind == NK_TYPEDEF_DECL && imported.declaration.alias == declaration.name) {
+						imported.unmanagedRelease = self.state.unmanagedHandles.get(declaration.name);
+						marked = true;
+					}
+				}
+				if (!marked) { self.state.fail(f"unmanaged-handles.{declaration.name} requires a selected record-pointer typedef that is not a resource"); }
+			}
+			return;
+		} else if (declaration.kind == NNK_NATIVE_RECORD_DECLARATION) {
+			if (self.state.resources.has(declaration.name)) { return; }
+			self.types.type(declaration.recordType);
+			return;
+		} else if (declaration.kind == NNK_NATIVE_OBJECTIVE_C_METHOD) { self.objc.importObjectiveCMethod(declaration); return; }
+		else { self.state.fail("selected native records require native-type lowering"); }
+		self.types.add(declaration.name, imported, self.types.declarationIdentity(declaration), "", declaration.kind == NNK_NATIVE_STRING_CONSTANT || declaration.kind == NNK_NATIVE_POINTER_CONSTANT || (declaration.kind == NNK_NATIVE_GLOBAL && (declaration.readOnly || contract != null)), contract, null, declaration.kind == NNK_NATIVE_POINTER_CONSTANT);
+		if (declaration.kind == NNK_NATIVE_FUNCTION) {
+			if (contract == null) { self.state.fail("internal compiler error: native function import has no call contract"); }
+			self.importResourceOutput(declaration, imported, contract);
+		}
+	}
+
+	private FeNativeImportedDeclaration selectedDeclaration(string module, string name) {
+		for imported in self.state.declarations {
+			if (imported.module == module && imported.declaration.name == name) { return imported; }
+		}
+		self.state.fail(f"missing selected native declaration '{name}'");
+		return (FeNativeImportedDeclaration)null;
+	}
+
+	private FeNativeRecordInput recordInput(FeNativeBinding binding, string name, Map<string, FeNativeRecordInput> projections, Map<string, string> objectFields, Map<string, FeNativeCallbackProjection> callbackFields, Vector<string> active) {
+		if (projections.has(name)) { return projections.get(name); }
+		if (active.contains(name)) { self.state.fail(f"cyclic native record input projection: {name}"); }
+		var imported = self.selectedDeclaration(binding.module, name);
+		Node declaration = imported.declaration;
+		if (declaration.kind != NK_STRUCT_DECL || declaration.isForward) { self.state.fail(f"owned-records requires a complete selected struct: {name}"); }
+		NativeNode layout = self.state.recordLayouts.get(binding.module + "\x1f" + name);
+		var projection = FeNativeRecordInput(name, imported.typeSpelling);
+		Vector<string> ancestors = [];
+		ancestors.extend(active);
+		ancestors.push(name);
+		Map<string, bool> hidden = {};
+		for key in callbackFields.keys() { var callback = callbackFields.get(key); if (callback.record == name) { for field in callback.contextFields { hidden.put(field, true); } } }
+		Map<string, Node> importedFields = {};
+		for field in declaration.fields() { importedFields.put(field.name, field); }
+		for index in range(layout.fields.length) {
+			string fieldName = layout.fields.get(index).name;
+			string key = name + "." + fieldName;
+			if (hidden.has(fieldName)) { continue; }
+			if (callbackFields.has(key)) {
+				Node type = self.types.node(NK_TYPE_EXPR);
+				type.base = callbackFields.get(key).interfaceName;
+				var mapped = FeNativeRecordInputField(fieldName, type);
+				mapped.callback = true;
+				projection.fields.push(mapped);
+				continue;
+			}
+			string resourceKey = binding.module + "\x1f" + layout.identity + "\x1f" + fieldName;
+			if (self.state.recordResourceFields.has(resourceKey)) {
+				if (objectFields.has(key)) { self.state.fail("resource field type/nullability comes from its SDK declaration"); }
+				projection.fields.push(self.state.recordResourceFields.get(resourceKey));
+				continue;
+			}
+			Node field = importedFields.get(fieldName);
+			NativeNode native = self.types.unqualifiedNative(layout.fields.get(index).fieldType);
+			string target = objectFields.has(key) ? objectFields.get(key) : "";
+			if (objectFields.has(key)) { objectFields.remove(key); }
+			if (target.isEmpty() && native.kind == NNK_NATIVE_RECORD_TYPE && binding.ownedRecords.contains(field.type.base)) { target = field.type.base; }
+			if (field.type.isArray || (field.type.isConst && field.type.pointerDepth == 0)) { self.state.fail(f"{key}: owning input requires assignable non-array fields"); }
+			if (target.isEmpty()) {
+				if (self.recordContainsResources(native)) { self.state.fail(f"{key}: embedded resource record requires owned-records"); }
+				projection.fields.push(FeNativeRecordInputField(field.name, field.type));
+				continue;
+			}
+			bool nullable = target.endsWith("?");
+			if (nullable) { target = target.substring(0, target.length - 1); }
+			bool byValue = native.kind == NNK_NATIVE_RECORD_TYPE;
+			if (native.kind != NNK_NATIVE_POINTER && !byValue) { self.state.fail(f"{key}: object projection requires a pointer field or record value"); }
+			NativeNode pointee = byValue ? native : self.types.unqualifiedNative(native.pointee);
+			Node valueType = self.types.node(NK_TYPE_EXPR);
+			valueType.isNullable = nullable;
+			valueType.pointerDepth = nullable ? 1 : 0;
+			if (binding.ownedRecords.contains(target)) {
+				if (byValue && nullable) { self.state.fail(f"{key}: embedded record input cannot be nullable"); }
+				var child = self.recordInput(binding, target, projections, objectFields, callbackFields, ancestors);
+				for field in child.fields { if (field.callback) { self.state.fail("callback fields currently require a root by-value record input"); } }
+				NativeNode childLayout = self.state.recordLayouts.get(binding.module + "\x1f" + target);
+				string prefix = "";
+				if (pointee.kind != NNK_NATIVE_RECORD_TYPE || pointee.identity != childLayout.identity) {
+					if (byValue) { self.state.fail(f"{key}: incompatible projected record value"); }
+					NativeNode first = childLayout.fields.get(0);
+					NativeNode firstType = self.types.unqualifiedNative(first.fieldType);
+					if (pointee.kind != NNK_NATIVE_RECORD_TYPE || firstType.kind != NNK_NATIVE_RECORD_TYPE || first.offsetBits != "0" || firstType.identity != pointee.identity) { self.state.fail(f"{key}: incompatible projected record pointer"); }
+					prefix = first.name;
+				}
+				valueType.base = child.inputName();
+				var mapped = FeNativeRecordInputField(field.name, valueType, child.name, prefix);
+				mapped.byValue = byValue;
+				projection.fields.push(mapped);
+			} else {
+				bool selected = false;
+				for owner in self.state.declarations { if (owner.language == "objective-c" && owner.declaration.kind == NK_CLASS_DECL && owner.declaration.name == target) { selected = true; } }
+				if (pointee.kind != NNK_NATIVE_BUILTIN || pointee.name != "void" || !selected) { self.state.fail(f"{key}: expected an erased pointer to a selected Objective-C object"); }
+				valueType.base = target;
+				projection.fields.push(FeNativeRecordInputField(field.name, valueType, "", "", target));
+			}
+		}
+		projections.put(name, projection);
+		return projection;
+	}
+
+	private NativeNode snapshotUnqualified(NativeNode native) {
+		while (native.kind == NNK_NATIVE_ALIAS || native.kind == NNK_NATIVE_QUALIFIED_TYPE) {
+			if (native.qualifiers.isVolatile || native.qualifiers.isRestrict) { self.state.fail("record snapshot paths cannot be volatile or restrict-qualified"); }
+			native = native.underlying;
+		}
+		if (native.qualifiers.isVolatile || native.qualifiers.isRestrict) { self.state.fail("record snapshot paths cannot be volatile or restrict-qualified"); }
+		return native;
+	}
+
+	private FeNativeRecordPath snapshotPath(string owner, string path, string kind = "scalar", bool guarded = false) {
+		NativeNode native = self.state.resourceTypes.get(owner);
+		var projected = FeNativeRecordPath();
+		Vector<string> visited = [];
+		for name in Strings.split(path, ".") {
+			native = self.snapshotUnqualified(native);
+			bool pointer = native.kind == NNK_NATIVE_POINTER;
+			NativeNode record = pointer ? self.snapshotUnqualified(native.pointee) : native;
+			if (record.kind != NNK_NATIVE_RECORD_TYPE || !self.state.layouts.has(record.identity)) { self.state.fail("record snapshot path requires a complete SDK record"); }
+			if (visited.contains(record.identity)) { self.state.fail("record snapshot path cannot traverse cyclic SDK records"); }
+			visited.push(record.identity);
+			NativeNode layout = self.state.layouts.get(record.identity);
+			NativeNode? selected = null;
+			for field in layout.fields { if (field.name == name) { if (selected != null) { self.state.fail("ambiguous record snapshot field"); } selected = field; } }
+			if ((layout.recordKind != "struct" && !(guarded && layout.recordKind == "union")) || selected == null || selected.isAnonymous || selected.isBitfield) { self.state.fail("record snapshot path names an unavailable SDK field"); }
+			projected.fields.push(name); projected.pointers.push(pointer);
+			native = selected.fieldType;
+		}
+		native = self.snapshotUnqualified(native);
+		if (native.kind == NNK_NATIVE_ENUM_TYPE) { projected.enumIdentity = native.identity; }
+		NativeNode scalar = native.kind == NNK_NATIVE_ENUM_TYPE ? self.snapshotUnqualified(native.underlying) : native;
+		if (kind == "pointer") {
+			NativeNode? element = native.kind == NNK_NATIVE_POINTER ? self.snapshotUnqualified(native.pointee) : null;
+			if (element == null || element.kind != NNK_NATIVE_BUILTIN || !["char", "signed char", "unsigned char"].contains(element.name)) { self.state.fail("record snapshot byte plane requires a byte pointer"); }
+			projected.valueType = self.types.node(NK_TYPE_EXPR); projected.valueType.base = "unsigned char"; projected.valueType.pointerDepth = 1; projected.valueType.isConst = true;
+		} else {
+			if (scalar.kind != NNK_NATIVE_BUILTIN || scalar.name == "void") { self.state.fail("record snapshot leaves must be scalar SDK fields"); }
+			if (["width", "rows", "pitch", "length"].contains(kind) && (["float", "double", "bool", "_Bool"].contains(scalar.name) || scalar.bits > 64)) { self.state.fail("record snapshot plane dimensions require integral fields of at most 64 bits"); }
+			if (kind == "pitch" && scalar.signedness != "signed") { self.state.fail("record snapshot pitch requires a signed integral field"); }
+			projected.valueType = self.types.type(scalar); projected.valueType.isConst = false;
+		}
+		return projected;
+	}
+
+	public void projectRecordSnapshots(FeNativeBinding binding) {
+		for selected in binding.recordSnapshots {
+			for imported in self.state.declarations { if (imported.declaration.name == selected.result || imported.declaration.name == selected.name) { self.state.fail("conflicting native record snapshot name"); } }
+			for imported in self.state.inputClasses { if (imported.declaration.name == selected.result || imported.declaration.name == selected.name) { self.state.fail("conflicting native record snapshot name"); } }
+			if (!self.state.resourceTypes.has(selected.owner)) { self.state.fail("record snapshot requires an authenticated selected native owner"); }
+			var projection = FeNativeRecordSnapshot(); projection.resultName = selected.result;
+			if (selected.guard.length > 0) {
+				var guardPath = self.snapshotPath(selected.owner, selected.guard.get(0));
+				projection.guardPath = guardPath;
+				projection.guardConstant = selected.guard.get(1);
+				NativeNode? constant = self.state.callbackExports.has(projection.guardConstant) ? self.state.callbackExports.get(projection.guardConstant) : null;
+				if (guardPath.enumIdentity.isEmpty() || constant == null || constant.kind != NNK_NATIVE_CONSTANT || constant.enumIdentity != guardPath.enumIdentity) { self.state.fail("record snapshot guard requires a selected constant of exactly the field's SDK enum"); }
+			}
+			Node owner = self.types.node(NK_CLASS_DECL); owner.name = selected.result; owner.sourceFile = self.state.module;
+			var fields = selected.fields.keys(); fields.sortBy((string left, string right) => Strings.lessThan(left, right));
+			for name in fields {
+				var path = self.snapshotPath(selected.owner, selected.fields.get(name), "scalar", projection.guardPath != null);
+				projection.paths.push(path); projection.fields.push(FeNativeRecordInputField(name, path.valueType));
+				Node field = self.types.node(NK_FIELD_DECL); field.name = name; field.access = "public"; field.type = path.valueType; owner.membersMut().push(field);
+			}
+			var stringNames = selected.strings.keys(); stringNames.sortBy((string left, string right) => Strings.lessThan(left, right));
+			for name in stringNames {
+				projection.strings.put(name, self.snapshotPath(selected.owner, selected.strings.get(name), "pointer", projection.guardPath != null));
+				Node field = self.types.node(NK_FIELD_DECL); field.name = name; field.access = "public"; field.type = self.types.node(NK_TYPE_EXPR); field.type.base = "string"; field.type.isNullable = true; owner.membersMut().push(field);
+			}
+			if (selected.bytePlane.length > 0) {
+				projection.byteField = selected.bytePlane.get(0);
+				Vector<string> kinds = ["pointer", "width", "rows", "pitch"];
+				for index in range(kinds.length) { projection.bytePaths.push(self.snapshotPath(selected.owner, selected.bytePlane.get(index + 1), kinds.get(index), projection.guardPath != null)); }
+			}
+			if (selected.byteSpan.length > 0) {
+				projection.byteField = selected.byteSpan.get(0); projection.byteSpan = true;
+				Vector<string> kinds = ["pointer", "length"];
+				for index in range(kinds.length) { projection.bytePaths.push(self.snapshotPath(selected.owner, selected.byteSpan.get(index + 1), kinds.get(index), projection.guardPath != null)); }
+			}
+			if (!projection.byteField.isEmpty()) {
+				Node field = self.types.node(NK_FIELD_DECL); field.name = projection.byteField; field.access = "public"; field.type = self.types.node(NK_TYPE_EXPR); field.type.base = "Bytes"; owner.membersMut().push(field);
+			}
+			var generated = FeNativeImportedDeclaration(owner, self.state.module, self.state.header); generated.generatedInput = true; self.state.inputClasses.push(generated);
+			Node declaration = self.types.node(NK_FUNCTION_DECL); declaration.name = selected.name; declaration.returnType = self.types.node(NK_TYPE_EXPR); declaration.returnType.base = selected.result; declaration.returnType.isNullable = true; declaration.returnType.pointerDepth = 1;
+			Node parameter = self.types.node(NK_PARAM); parameter.name = "owner"; parameter.type = self.types.node(NK_TYPE_EXPR); parameter.type.base = selected.owner; declaration.paramsMut().push(parameter);
+			var contract = FeNativeCallContract(); contract.nonnullParameters.push(true); contract.resourceParameters.push(selected.owner); contract.recordSnapshot = projection;
+			if (!projection.byteField.isEmpty() || projection.strings.length > 0) {
+				Node maximum = self.types.node(NK_PARAM); maximum.name = "maximumBytes"; maximum.type = self.types.node(NK_TYPE_EXPR); maximum.type.base = "int"; declaration.paramsMut().push(maximum);
+				contract.nonnullParameters.push(false); contract.resourceParameters.push("");
+			}
+			self.types.add(selected.name, declaration, "record-snapshot:" + projection.identity(), "", false, contract);
+		}
+	}
+
+	public void projectRecordInputs(Vector<FeNativeBinding> bindings) {
+		Map<string, bool> generated = {};
+		Map<string, FeNativeRecordOutput> outputs = {};
+		for binding in bindings {
+			if (binding.ownedRecords.length == 0 && binding.recordInputs.length == 0 && binding.recordOutputs.length == 0) { continue; }
+			/* C++ owned records are scalar factory results, already copied by the opaque-owner projection; they never become record inputs. */
+			if (binding.language == "c++") { continue; }
+			self.state.module = binding.module;
+			Map<string, FeNativeRecordInput> projections = {};
+			Map<string, string> objectFields = {};
+			for key in binding.objectFields.keys() { objectFields.put(key, binding.objectFields.get(key)); }
+			Map<string, FeNativeCallbackProjection> callbackFields = {};
+			for imported in self.state.declarations {
+				var callContract = imported.callContract;
+				if (imported.module != binding.module || imported.declaration.kind != NK_FUNCTION_DECL || callContract == null || !binding.symbols.contains(imported.declaration.name)) { continue; }
+				for callback in callContract.callbacks {
+					if (callback.field.isEmpty()) { continue; }
+					string parameter = imported.declaration.name + "." + imported.declaration.params().get(callback.parameterIndex).name;
+					if (!binding.ownedRecords.contains(callback.record) || !binding.recordInputs.contains(parameter)) { self.state.fail("callback fields require owned-records and record-inputs"); }
+					string key = callback.record + "." + callback.field;
+					if (callbackFields.has(key)) {
+						var previous = callbackFields.get(key);
+						if (previous.interfaceName != callback.interfaceName || previous.contextFields.length != callback.contextFields.length) { self.state.fail("conflicting callback field projection"); }
+						for position in range(previous.contextFields.length) { if (previous.contextFields.get(position) != callback.contextFields.get(position)) { self.state.fail("conflicting callback field projection"); } }
+					}
+					callbackFields.put(key, callback);
+				}
+			}
+			Vector<string> active = [];
+			for name in binding.ownedRecords { self.recordInput(binding, name, projections, objectFields, callbackFields, active); }
+			if (objectFields.length > 0) { self.state.fail("unknown projected object field"); }
+			Vector<string> projectionNames = projections.keys();
+			projectionNames.sort();
+			for name in projectionNames {
+				FeNativeRecordInput projection = projections.get(name);
+				string inputName = projection.inputName();
+				if (generated.has(inputName)) { self.state.fail(f"conflicting native input class '{inputName}'"); }
+				for imported in self.state.declarations { if (imported.declaration.name == inputName) { self.state.fail(f"conflicting native input class '{inputName}'"); } }
+				generated.put(inputName, true);
+				Node declaration = self.types.node(NK_CLASS_DECL);
+				declaration.name = inputName;
+				declaration.sourceFile = binding.module;
+				for field in projection.fields {
+					Node member = self.types.node(NK_FIELD_DECL);
+					member.access = "public";
+					member.name = field.name;
+					member.type = field.valueType;
+					declaration.membersMut().push(member);
+				}
+				var imported = FeNativeImportedDeclaration(declaration, binding.module, binding.header);
+				imported.generatedInput = true;
+				self.state.inputClasses.push(imported);
+			}
+			Map<string, Vector<string>> byFunction = {};
+			for input in binding.recordInputs {
+				var parts = Strings.split(input, ".");
+				if (!byFunction.has(parts.get(0))) { Vector<string> parameters = []; byFunction.put(parts.get(0), parameters); }
+				byFunction.get(parts.get(0)).push(parts.get(1));
+			}
+			for name in byFunction.keys() {
+				var imported = self.selectedDeclaration(binding.module, name);
+				Node declaration = imported.declaration;
+				if (declaration.kind != NK_FUNCTION_DECL) { self.state.fail(f"record-inputs requires a function: {name}"); }
+				FeNativeCallContract? contract = imported.callContract;
+				if (contract == null) { self.state.fail(f"internal compiler error: record-inputs function {name} has no call contract"); }
+				contract.recordTypes = projections;
+				if (contract.realtimeSafe) { self.state.fail("owning record input adapters are not realtime-safe"); }
+				Vector<string> selected = byFunction.get(name);
+				int found = 0;
+				for index in range(declaration.params().length) {
+					Node parameter = declaration.params().get(index);
+					if (!selected.contains(parameter.name)) { contract.recordInputs.push(null); continue; }
+					found++;
+					Node original = parameter.type;
+					if (!projections.has(original.base) || !(original.pointerDepth == 0 || (original.pointerDepth == 1 && original.isConst)) || original.isArray) { self.state.fail(f"{name}.{parameter.name}: record-inputs requires a const pointer to an owned record or a record value"); }
+					FeNativeRecordInput recordType = projections.get(original.base);
+					var projection = FeNativeRecordInput(recordType.name, recordType.nativeSpelling, original.pointerDepth == 0);
+					projection.fields = recordType.fields;
+					for field in projection.fields {
+						if (!field.callback) { continue; }
+						bool mapped = false;
+						for callback in contract.callbacks { if (callback.field == field.name && callback.parameterIndex == index) { mapped = true; } }
+						if (!mapped) { self.state.fail("record callback fields require a callback mapping on every input call"); }
+					}
+					Node valueType = self.types.node(NK_TYPE_EXPR);
+					valueType.base = projection.inputName();
+					valueType.isNullable = original.isNullable;
+					valueType.pointerDepth = original.isNullable ? 1 : 0;
+					parameter.type = valueType;
+					contract.nonnullParameters.set(index, !original.isNullable);
+					contract.recordInputs.push(projection);
+				}
+				if (found != selected.length) { self.state.fail(f"{name}: record-inputs names an unknown parameter"); }
+			}
+			self.projectRecordOutputs(binding, projections, outputs);
+		}
+	}
+
+	private void projectRecordOutputs(FeNativeBinding binding, Map<string, FeNativeRecordInput> projections, Map<string, FeNativeRecordOutput> outputs) {
+		Map<string, bool> functions = {};
+		for selected in binding.recordOutputs {
+			var parts = Strings.split(selected, ".");
+			string name = parts.get(0);
+			string parameterName = parts.get(1);
+			var imported = self.selectedDeclaration(binding.module, name);
+			Node declaration = imported.declaration;
+			if (declaration.kind != NK_FUNCTION_DECL || functions.has(name)) { self.state.fail("record-outputs requires one output parameter per selected function"); }
+			functions.put(name, true);
+			FeNativeCallContract? contract = imported.callContract;
+			if (contract == null) { self.state.fail(f"internal compiler error: record-outputs function {name} has no call contract"); }
+			if (contract.variadicArguments.length > 0) { self.state.fail("record-outputs cannot combine a selected variadic-calls shape"); }
+			if (contract.transparentParameters.contains(true)) { self.state.fail("record-outputs cannot combine transparent-union parameters"); }
+			if (contract.callbacks.length > 0 || contract.realtimeSafe || !contract.resourceResult.isEmpty()) { self.state.fail("record-outputs cannot combine callbacks, realtime or a managed native result"); }
+			int index = -1;
+			for position in range(declaration.params().length) { if (declaration.params().get(position).name == parameterName) { index = position; } }
+			if (index < 0) { self.state.fail("record-outputs names an unknown parameter"); }
+			Node original = declaration.params().get(index).type;
+			if (!projections.has(original.base) || original.pointerDepth != 1 || original.isConst || original.isArray) { self.state.fail("record-outputs requires a mutable pointer to an owned record"); }
+			FeNativeRecordInput projection = projections.get(original.base);
+			Vector<string> owned = [];
+			Vector<string> nulls = [];
+			for value in binding.ownedOutputFields { if (value.startsWith(selected + ".")) { owned.push(Strings.split(value, ".").get(2)); } }
+			for value in binding.nullOutputFields { if (value.startsWith(selected + ".")) { nulls.push(Strings.split(value, ".").get(2)); } }
+			nulls.sort();
+			int resourceCount = 0;
+			for field in projection.fields {
+				if (field.resourceType.isEmpty()) { continue; }
+				resourceCount++;
+				if (!owned.contains(field.name)) { self.state.fail("owned-output-fields must declare every resource field exactly"); }
+			}
+			if (owned.length != resourceCount) { self.state.fail("owned-output-fields must declare every resource field exactly"); }
+			NativeNode layout = self.state.recordLayouts.get(binding.module + "\x1f" + original.base);
+			Map<string, NativeNode> nativeFields = {};
+			for field in layout.fields { nativeFields.put(field.name, field.fieldType); }
+			var record = FeNativeRecordInput(projection.name, projection.nativeSpelling);
+			for field in projection.fields {
+				if (field.callback || !field.record.isEmpty() || !field.objectType.isEmpty()) { self.state.fail("record-outputs supports scalar fields and declared C resources"); }
+				NativeNode native = self.types.unqualifiedNative(nativeFields.get(field.name));
+				if (!field.resourceType.isEmpty()) { record.fields.push(field); }
+				else if (nulls.contains(field.name)) {
+					if (native.kind != NNK_NATIVE_POINTER) { self.state.fail("null-output-fields requires unmanaged pointer fields"); }
+				} else if (native.kind == NNK_NATIVE_BUILTIN || native.kind == NNK_NATIVE_ENUM_TYPE) { record.fields.push(field); }
+				else { self.state.fail("record-outputs requires null-output-fields for pointer storage; aggregates are unsupported"); }
+			}
+			for field in nulls { if (!nativeFields.has(field)) { self.state.fail("null-output-fields names an unknown field"); } }
+			Node nativeReturn = declaration.returnType;
+			if (nativeReturn.base != "void" || nativeReturn.pointerDepth > 0 || nativeReturn.isArray) { self.state.fail("record-outputs currently requires a void native result; managed tuple cleanup is not supported"); }
+			var output = FeNativeRecordOutput(index, record, nulls);
+			string outputName = output.outputName();
+			if (outputs.has(outputName)) {
+				if (outputs.get(outputName).record.identity() != record.identity()) { self.state.fail("conflicting native output class"); }
+			} else {
+				for candidate in self.state.declarations { if (candidate.declaration.name == outputName) { self.state.fail("conflicting native output class"); } }
+				outputs.put(outputName, output);
+				Node owner = self.types.node(NK_CLASS_DECL);
+				owner.name = outputName;
+				owner.sourceFile = binding.module;
+				for field in record.fields {
+					Node member = self.types.node(NK_FIELD_DECL);
+					member.access = "public";
+					member.name = field.name;
+					member.type = field.valueType;
+					owner.membersMut().push(member);
+				}
+				var generated = FeNativeImportedDeclaration(owner, binding.module, binding.header);
+				generated.generatedInput = true;
+				self.state.inputClasses.push(generated);
+			}
+			declaration.paramsMut().remove(index);
+			Node result = self.types.node(NK_TYPE_EXPR);
+			result.base = outputName;
+			declaration.returnType = result;
+			contract.nonnullParameters.remove(index);
+			contract.nonnullReturn = false;
+			contract.readOnlyBorrows.remove(index);
+			contract.resourceParameters.remove(index);
+			if (contract.recordInputs.length > 0) { contract.recordInputs.remove(index); }
+			contract.recordOutput = output;
+		}
+	}
+
+	public void validateRecordCallbacks() {
+		for imported in self.state.declarations {
+			if (imported.declaration.kind != NK_FUNCTION_DECL || imported.callContract == null) { continue; }
+			var contract = imported.callContract;
+			for callback in contract.callbacks {
+				if (callback.field.isEmpty() || callback.realtime != null) { continue; }
+				if (callback.parameterIndex >= contract.recordInputs.length || contract.recordInputs.get(callback.parameterIndex) == null) { self.state.fail("callback fields require owned-records and record-inputs"); }
+			}
+		}
+	}
+}

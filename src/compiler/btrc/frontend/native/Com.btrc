@@ -1,0 +1,403 @@
+/* COM declaration import owner. */
+
+import Library.Core.Text.Strings;
+
+import ../../generated/native_abi/Models.btrc;
+import ../../generated/ast/Node.btrc;
+import ../Models.btrc;
+import ../Packages.btrc;
+import ./State.btrc;
+import ./Types.btrc;
+
+/* Imports COM interfaces, their dispatched methods and COM sinks. */
+class ComNativeImporter {
+	private NativeBindingState state;
+	private NativeTypeImporter types;
+
+	public ComNativeImporter(NativeBindingState state, NativeTypeImporter types) {
+		self.state = state;
+		self.types = types;
+	}
+
+	/* COM's 32-bit integer: an HRESULT (signed) or a ULONG (unsigned). */
+	public bool comInteger(NativeNode native, string signedness) {
+		NativeNode value = self.types.unqualifiedNative(native);
+		return value.kind == NNK_NATIVE_BUILTIN && ["int", "unsigned int", "long", "unsigned long"].contains(value.name) && value.bits == 32 && value.signedness == signedness;
+	}
+
+	/* Whether a REFIID parameter is `const IID*`, a pointer to a const record. */
+	private bool comIidShaped(NativeNode native) {
+		NativeNode pointer = self.types.unqualifiedNative(native);
+		return pointer.kind == NNK_NATIVE_POINTER && self.types.nativeIsConst(pointer.pointee) && self.types.unqualifiedNative(pointer.pointee).kind == NNK_NATIVE_RECORD_TYPE;
+	}
+
+	/* Whether QueryInterface's last parameter is a mutable `void**`. */
+	private bool comVoidOutput(NativeNode native) {
+		NativeNode output = self.types.unqualifiedNative(native);
+		if (output.kind != NNK_NATIVE_POINTER || self.types.nativeIsConst(output.pointee)) { return false; }
+		NativeNode target = self.types.unqualifiedNative(output.pointee);
+		if (target.kind != NNK_NATIVE_POINTER) { return false; }
+		NativeNode value = self.types.unqualifiedNative(target.pointee);
+		return value.kind == NNK_NATIVE_BUILTIN && value.name == "void";
+	}
+
+	/* Whether slot `index` of a COM table is the named fixed-arity function-pointer field. */
+	private bool comSlotShaped(NativeNode table, int index, string name) {
+		if (index >= table.fields.length) { return false; }
+		NativeNode field = table.fields.get(index);
+		if (field.name != name || field.isBitfield) { return false; }
+		NativeNode pointer = self.types.unqualifiedNative(field.fieldType);
+		if (pointer.kind != NNK_NATIVE_POINTER) { return false; }
+		NativeNode signature = self.types.unqualifiedNative(pointer.pointee);
+		return signature.kind == NNK_NATIVE_FUNCTION_TYPE && !signature.variadic;
+	}
+
+	/* The signature of a COM table slot that comSlotShaped accepted. */
+	private NativeNode comSlotSignature(NativeNode table, int index) { return self.types.unqualifiedNative(self.types.unqualifiedNative(table.fields.get(index).fieldType).pointee); }
+
+	/* The COM interface an [out] `IFoo**` parameter receives, or empty. */
+	public string comOutput(NativeNode native) {
+		NativeNode pointer = self.types.unqualifiedNative(native);
+		if (pointer.kind != NNK_NATIVE_POINTER || self.types.nativeIsConst(pointer.pointee)) { return ""; }
+		NativeNode inner = self.types.unqualifiedNative(pointer.pointee);
+		if (inner.kind != NNK_NATIVE_POINTER || self.types.nativeIsConst(inner.pointee)) { return ""; }
+		string name = self.types.resourceName(pointer.pointee);
+		return !name.isEmpty() && self.state.resources.get(name).ownership == "com" ? name : "";
+	}
+
+	/* A derived table's slot repeats its base's: same name and signature except This. */
+	private bool comSlotMatches(NativeNode table, NativeNode baseTable, int index, NativeNode record, NativeNode baseRecord) {
+		string name = baseTable.fields.get(index).name;
+		if (!self.comSlotShaped(table, index, name) || !self.comSlotShaped(baseTable, index, name)) { return false; }
+		NativeNode mine = self.comSlotSignature(table, index);
+		NativeNode theirs = self.comSlotSignature(baseTable, index);
+		if (mine.parameters.length != theirs.parameters.length || theirs.parameters.length < 1 || mine.callingConvention != theirs.callingConvention) { return false; }
+		if (!self.types.dispatchReceiver(mine.parameters.get(0), record) || !self.types.dispatchReceiver(theirs.parameters.get(0), baseRecord)) { return false; }
+		if (self.types.typeIdentity(mine.returnType) != self.types.typeIdentity(theirs.returnType)) { return false; }
+		for position in range(1, mine.parameters.length) { if (self.types.typeIdentity(mine.parameters.get(position)) != self.types.typeIdentity(theirs.parameters.get(position))) { return false; } }
+		return true;
+	}
+
+	/* Whether `name` is a selected read-only global of the GUID record `identity`. */
+	private bool guidGlobal(string name, string identity) {
+		if (!self.state.callbackExports.has(name)) { return false; }
+		NativeNode selected = self.state.callbackExports.get(name);
+		if (selected.kind != NNK_NATIVE_GLOBAL || !selected.readOnly) { return false; }
+		NativeNode value = self.types.unqualifiedNative(selected.valueType);
+		return value.kind == NNK_NATIVE_RECORD_TYPE && value.identity == identity;
+	}
+
+	/* Check each COM interface's lpVtbl slots 0-2 against IUnknown, and its base
+	 * prefix. The importer reads the table's real layout: QueryInterface(This,
+	 * REFIID, void**) returning a 32-bit signed HRESULT, then AddRef(This) and
+	 * Release(This) returning a 32-bit unsigned ULONG. A declared base must be a
+	 * slot-by-slot prefix whose signatures differ only in This, so widening to
+	 * the base is static (native-interop-ownership.md section 2.4). */
+	public void projectComInterfaces(FeNativeBinding binding) {
+		Vector<string> interfaces = [];
+		for name in binding.resources.keys() { if (binding.resources.get(name).ownership == "com") { interfaces.push(name); } }
+		interfaces.sortBy((string left, string right) => Strings.lessThan(left, right));
+		Map<string, NativeNode> records = {};
+		Map<string, NativeNode> tables = {};
+		Map<string, NativeNode> firsts = {};
+		for name in interfaces {
+			NativeNode record = self.types.unqualifiedNative(self.state.resourceTypes.get(name).pointee);
+			if (self.state.layouts.has(record.identity) && self.state.layouts.get(record.identity).recordKind == "struct" && self.state.layouts.get(record.identity).fields.length > 0) {
+				NativeNode first = self.state.layouts.get(record.identity).fields.get(0);
+				NativeNode pointer = self.types.unqualifiedNative(first.fieldType);
+				if (first.name == "lpVtbl" && pointer.kind == NNK_NATIVE_POINTER) {
+					NativeNode tableRecord = self.types.unqualifiedNative(pointer.pointee);
+					if (tableRecord.kind == NNK_NATIVE_RECORD_TYPE && self.state.layouts.has(tableRecord.identity) && self.state.layouts.get(tableRecord.identity).recordKind == "struct") {
+						records.put(name, record); tables.put(name, self.state.layouts.get(tableRecord.identity)); firsts.put(name, first);
+					}
+				}
+			}
+			if (!tables.has(name)) { self.state.fail(f"resource {name}: com requires a complete record whose first field lpVtbl points to a complete SDK table"); }
+		}
+		/* COM sinks implement these tables (projectComSinks). */
+		self.state.comRecords = records; self.state.comTables = tables; self.state.comFirsts = firsts;
+		for name in interfaces {
+			FeNativeResourceBinding resource = binding.resources.get(name);
+			NativeNode record = records.get(name);
+			NativeNode table = tables.get(name);
+			bool shaped = self.comSlotShaped(table, 0, "QueryInterface") && self.comSlotShaped(table, 1, "AddRef") && self.comSlotShaped(table, 2, "Release");
+			if (shaped) {
+				NativeNode slotQuery = self.comSlotSignature(table, 0);
+				NativeNode slotAddRef = self.comSlotSignature(table, 1);
+				NativeNode slotRelease = self.comSlotSignature(table, 2);
+				shaped = slotQuery.parameters.length == 3 && slotAddRef.parameters.length == 1 && slotRelease.parameters.length == 1 && self.comIidShaped(slotQuery.parameters.get(1)) && self.comVoidOutput(slotQuery.parameters.get(2)) && self.types.dispatchReceiver(slotQuery.parameters.get(0), record) && self.types.dispatchReceiver(slotAddRef.parameters.get(0), record) && self.types.dispatchReceiver(slotRelease.parameters.get(0), record) && self.comInteger(slotQuery.returnType, "signed") && self.comInteger(slotAddRef.returnType, "unsigned") && self.comInteger(slotRelease.returnType, "unsigned");
+			}
+			if (!shaped) { self.state.fail(f"resource {name}: lpVtbl slots 0-2 are not IUnknown-shaped (QueryInterface, AddRef, Release)"); }
+			NativeNode query = self.comSlotSignature(table, 0);
+			for index in range(3) { self.types.requireQualifiedConvention(self.comSlotSignature(table, index)); }
+			string iidIdentity = self.types.unqualifiedNative(self.types.unqualifiedNative(query.parameters.get(1)).pointee).identity;
+			if (!self.guidGlobal(resource.iid, iidIdentity)) { self.state.fail(f"resource {name}: iid {resource.iid} is not a read-only GUID global"); }
+			if (!resource.base.isEmpty()) {
+				NativeNode baseTable = tables.get(resource.base);
+				bool prefix = baseTable.fields.length <= table.fields.length;
+				for index in range(baseTable.fields.length) { if (prefix && !self.comSlotMatches(table, baseTable, index, record, records.get(resource.base))) { prefix = false; } }
+				if (!prefix) { self.state.fail(f"resource {name}: base {resource.base} is not a slot-by-slot prefix of its lpVtbl table"); }
+			}
+			var owner = self.types.resourceDeclaration(name);
+			/* sameObject asks each object for its IUnknown identity. */
+			string unknown = self.guidGlobal("IID_IUnknown", iidIdentity) ? "IID_IUnknown" : "";
+			var projected = FeNativeComInterface(name, owner.typeSpelling, self.types.realtimeNativeSpelling(firsts.get(name).fieldType), self.types.realtimeNativeSpelling(query.returnType), self.types.realtimeNativeSpelling(query.parameters.get(1)), resource.iid, unknown);
+			var contract = FeNativeCallContract(); contract.comInterface = projected;
+			owner.methods.put("", contract);
+			if (!unknown.isEmpty()) {
+				Node member = self.types.node(NK_METHOD_DECL); member.access = "class"; member.name = "sameObject";
+				member.returnType = self.types.node(NK_TYPE_EXPR); member.returnType.base = "bool";
+				for parameterName in ["first", "second"] {
+					Node parameter = self.types.node(NK_PARAM); parameter.name = parameterName;
+					parameter.type = self.types.node(NK_TYPE_EXPR); parameter.type.base = name; parameter.type.isNullable = true; parameter.type.pointerDepth = 1;
+					member.paramsMut().push(parameter);
+				}
+				owner.declaration.membersMut().push(member);
+				var identity = FeNativeCallContract(); identity.comInterface = projected;
+				owner.methods.put("sameObject", identity);
+			}
+		}
+	}
+
+	/* How a COM method's HRESULT and its one [out] interface reach BTRC. With
+	 * status-results a failing (negative) HRESULT throws after the adopted
+	 * output is released, and the method returns that output, or else the
+	 * nonnegative HRESULT. An owned-outputs result class carries the HRESULT
+	 * and the adopted output instead. An [out] interface with neither form is
+	 * rejected (native-interop-ownership.md section 2.4). A copied [out]
+	 * string (copied-outputs) takes the status-results form. */
+	public void comMethodStatus(string resourceName, FeNativeDispatchMethod method, NativeNode signature, Vector<string> names, Vector<int> outputs, Vector<int> copies) {
+		string key = resourceName + "." + method.name;
+		bool throws = self.state.statusResults.has(key) && self.state.statusResults.get(key) == "hresult";
+		if (self.state.statusResults.has(key)) { self.state.statusResults.remove(key); }
+		if (outputs.length > 1) { self.state.fail(f"dispatch method {key} adopts at most one [out] interface"); }
+		string outputKey = "";
+		string resultClass = "";
+		if (outputs.length > 0) {
+			outputKey = key + "." + (names.length > 0 ? names.get(outputs.get(0)) : f"argument{outputs.get(0)}");
+			if (self.state.ownedOutputs.has(outputKey)) { resultClass = self.state.ownedOutputs.get(outputKey); self.state.ownedOutputs.remove(outputKey); }
+		}
+		if ((throws || !resultClass.isEmpty()) && !self.comInteger(signature.returnType, "signed")) { self.state.fail(f"dispatch method {key}: status = hresult and status-results require a 32-bit signed result"); }
+		if (copies.length > 0) {
+			if (outputs.length > 0 || copies.length > 1) { self.state.fail(f"dispatch method {key} adopts at most one [out] value"); }
+			self.comCopiedOutput(key, method, signature, copies.get(0), names, throws);
+			return;
+		}
+		if (outputs.length == 0) {
+			if (throws) { method.status = "throw"; }
+			return;
+		}
+		if (!throws && resultClass.isEmpty()) { self.state.fail(f"dispatch method {key}: an [out] interface requires status-results or owned-outputs"); }
+		NativeNode native = signature.parameters.get(outputs.get(0));
+		string output = self.comOutput(native);
+		method.outputPosition = outputs.get(0);
+		method.outputResource = output;
+		method.outputSpelling = self.types.realtimeNativeSpelling(self.types.unqualifiedNative(native).pointee);
+		if (throws) {
+			method.status = "throw";
+			Node value = self.types.node(NK_TYPE_EXPR); value.base = output; value.isNullable = true; value.pointerDepth = 1;
+			method.returnType = value;
+			return;
+		}
+		if (!self.state.ownedOutputStatuses.has(outputKey) || self.state.ownedOutputStatuses.get(outputKey) != "hresult") { self.state.fail("owned-outputs status = hresult pairs with a com interface output"); }
+		self.types.ownedOutputClass(resultClass, self.types.type(signature.returnType), output, null);
+		method.status = "result";
+		method.resultClass = resultClass;
+		Node result = self.types.node(NK_TYPE_EXPR); result.base = resultClass;
+		method.returnType = result;
+	}
+
+	/* A copied [out] UTF-16 string: a BSTR or CoTaskMemAlloc text the adapter
+	 * copies and frees. The slot writes a mutable 16-bit-unit string pointer;
+	 * the method returns its copy as `string?` (null when the slot left it
+	 * null), and the declared free function, which must take that pointer and
+	 * return void, releases it inside the adapter on every HRESULT. */
+	private void comCopiedOutput(string key, FeNativeDispatchMethod method, NativeNode signature, int index, Vector<string> names, bool throws) {
+		string parameter = names.length > 0 ? names.get(index) : f"argument{index}";
+		string free = self.state.copiedOutputs.get(key + "." + parameter);
+		self.state.copiedOutputs.remove(key + "." + parameter);
+		if (!throws) { self.state.fail(f"dispatch method {key}: a copied output requires status-results"); }
+		NativeNode outer = self.types.unqualifiedNative(signature.parameters.get(index));
+		bool shaped = outer.kind == NNK_NATIVE_POINTER && !self.types.nativeIsConst(outer.pointee);
+		if (shaped) {
+			NativeNode inner = self.types.unqualifiedNative(outer.pointee);
+			shaped = inner.kind == NNK_NATIVE_POINTER && !self.types.nativeIsConst(inner.pointee);
+			if (shaped) {
+				NativeNode unit = self.types.unqualifiedNative(inner.pointee);
+				shaped = unit.kind == NNK_NATIVE_BUILTIN && unit.bits == 16 && unit.signedness == "unsigned";
+			}
+		}
+		if (!shaped) { self.state.fail(f"copied-outputs {key}.{parameter} requires a mutable UTF-16 string pointer output"); }
+		bool matches = false;
+		bool voidResult = false;
+		NativeNode? freeSignature = null;
+		if (self.state.callbackExports.has(free) && self.state.callbackExports.get(free).kind == NNK_NATIVE_FUNCTION) {
+			NativeNode exported = self.state.callbackExports.get(free);
+			freeSignature = exported.signature;
+		}
+		if (freeSignature != null && !freeSignature.variadic && freeSignature.parameters.length == 1) {
+			NativeNode accepted = freeSignature.parameters.get(0);
+			NativeNode argument = self.types.unqualifiedNative(accepted);
+			NativeNode result = self.types.unqualifiedNative(freeSignature.returnType);
+			voidResult = result.kind == NNK_NATIVE_BUILTIN && result.name == "void";
+			/* SysFreeString takes the BSTR itself; CoTaskMemFree any task-allocated block as void*. */
+			if (free == "SysFreeString") { matches = self.types.typeIdentity(accepted) == self.types.typeIdentity(outer.pointee); }
+			else if (argument.kind == NNK_NATIVE_POINTER) {
+				NativeNode pointee = self.types.unqualifiedNative(argument.pointee);
+				matches = pointee.kind == NNK_NATIVE_BUILTIN && pointee.name == "void" && !self.types.nativeIsConst(argument.pointee);
+			}
+			if (matches && voidResult) { self.types.requireQualifiedConvention(freeSignature); }
+		}
+		if (!matches || !voidResult) { self.state.fail(f"copied-outputs free {free} must take the string and return void"); }
+		method.status = "throw";
+		method.outputPosition = index;
+		method.outputSpelling = self.types.realtimeNativeSpelling(outer.pointee);
+		method.outputFree = free;
+		Node text = self.types.node(NK_TYPE_EXPR); text.base = "string"; text.isNullable = true;
+		method.returnType = text;
+	}
+
+	/* The signature of a named slot of a COM resource's lpVtbl table. */
+	private NativeNode comNamedSlot(string resource, string slot, string what) {
+		NativeNode table = self.state.comTables.get(resource);
+		for index in range(table.fields.length) {
+			if (table.fields.get(index).name == slot && self.comSlotShaped(table, index, slot)) { return self.comSlotSignature(table, index); }
+		}
+		self.state.fail(f"{what}: slot {slot} is not a function pointer of {resource}'s table");
+		return null;
+	}
+
+	/* Generate each COM sink: its handler interface and its registration
+	 * factory (M2). The sink implements a selected `com` resource's table.
+	 * Every slot after IUnknown's becomes a method of the BTRC handler
+	 * interface, named by the slot with a lowercase first letter, and must
+	 * return a 32-bit signed HRESULT. QueryInterface answers IID_IUnknown, the
+	 * resource's IID and its bases'. `register` is the source's Advise(sink,
+	 * cookie*) and `unregister` its Unadvise(cookie)
+	 * (native-interop-ownership.md section 2.4). */
+	public void projectComSinks(FeNativeBinding binding) {
+		for sink in binding.comSinks {
+			string what = "com-sinks " + sink.resource;
+			NativeNode record = self.state.comRecords.get(sink.resource);
+			NativeNode table = self.state.comTables.get(sink.resource);
+			NativeNode first = self.state.comFirsts.get(sink.resource);
+			FeNativeComInterface? selected = self.types.resourceDeclaration(sink.resource).methods.get("").comInterface;
+			if (selected == null) { self.state.fail(f"{what}: the sink requires its com interface"); }
+			FeNativeComInterface comInterface = selected;
+			if (comInterface.unknownIid.isEmpty()) { self.state.fail(f"{what}: a com sink answers IID_IUnknown, which must be a read-only GUID global"); }
+			NativeNode tableRecord = self.types.unqualifiedNative(self.types.unqualifiedNative(first.fieldType).pointee);
+			if (tableRecord.tagName.isEmpty()) { self.state.fail(f"{what}: the sink's lpVtbl table must be a tagged struct"); }
+			NativeNode query = self.comSlotSignature(table, 0);
+			NativeNode addRef = self.comSlotSignature(table, 1);
+			var projection = FeNativeComSink(sink.resource, sink.handler);
+			Node handler = self.types.node(NK_INTERFACE_DECL); handler.name = sink.handler;
+			for index in range(3, table.fields.length) {
+				NativeNode field = table.fields.get(index);
+				if (!self.comSlotShaped(table, index, field.name)) { self.state.fail(f"{what}: sink slot {field.name} is not a fixed-arity function pointer"); }
+				NativeNode signature = self.comSlotSignature(table, index);
+				self.types.requireQualifiedConvention(signature);
+				string name = field.name.substring(0, 1).toLower() + field.name.substring(1, field.name.length - 1);
+				if (name == "queryInterface" || name == "addRef" || name == "release") { self.state.fail(f"{what}: sink method {field.name} collides with IUnknown"); }
+				for existing in projection.methods { if (existing.name == name) { self.state.fail(f"{what}: sink methods {name} must have distinct names"); } }
+				if (signature.parameters.length == 0 || !self.types.dispatchReceiver(signature.parameters.get(0), record)) { self.state.fail(f"{what}: sink method {field.name} must take the sink first"); }
+				if (!self.comInteger(signature.returnType, "signed")) { self.state.fail(f"{what}: sink method {field.name} must return a 32-bit signed HRESULT"); }
+				Vector<string> names = field.callbackParameters.length > 0 ? self.types.semanticNames(field.callbackParameters) : [];
+				Node member = self.types.node(NK_METHOD_SIG); member.name = name;
+				for position in range(1, signature.parameters.length) {
+					Node parameter = self.types.node(NK_PARAM);
+					parameter.type = self.types.tableParameter(signature.parameters.get(position), f"{what}: sink method {field.name}");
+					parameter.name = names.length > 0 ? names.get(position) : f"argument{position}";
+					member.paramsMut().push(parameter);
+				}
+				var method = FeNativeComSinkMethod(name, field.name, self.types.realtimeNativeSpelling(signature.returnType));
+				for value in signature.parameters { method.nativeParameters.push(self.types.realtimeNativeSpelling(value)); }
+				projection.methods.push(method);
+				member.returnType = self.types.callType(signature.returnType);
+				handler.methodsMut().push(member);
+			}
+			self.types.add(sink.handler, handler, "com-sink:" + sink.resource + ":" + self.types.typeIdentity(self.state.resourceTypes.get(sink.resource)));
+			/* QueryInterface answers IID_IUnknown, the sink's IID and its bases'. */
+			Vector<string> chain = [];
+			projection.iids.push("IID_IUnknown");
+			string current = sink.resource;
+			while (!current.isEmpty()) {
+				FeNativeResourceBinding link = binding.resources.get(current);
+				chain.push(link.name);
+				if (link.iid != "IID_IUnknown") { projection.iids.push(link.iid); }
+				current = link.base;
+			}
+			/* Advise(sink, cookie*) and Unadvise(cookie) on the source. */
+			var registerParts = Strings.split(sink.registerMethod, ".");
+			string sourceName = registerParts.get(0);
+			string registerName = registerParts.get(1);
+			string unregisterName = Strings.split(sink.unregisterMethod, ".").get(1);
+			var source = self.types.resourceDeclaration(sourceName);
+			FeNativeDispatchMethod? registerSelected = source.methods.get(registerName).dispatchMethod;
+			FeNativeDispatchMethod? unregisterSelected = source.methods.get(unregisterName).dispatchMethod;
+			if (registerSelected == null || unregisterSelected == null) { self.state.fail(f"{what}: register and unregister require dispatched methods"); }
+			FeNativeDispatchMethod registerMethod = registerSelected;
+			FeNativeDispatchMethod unregisterMethod = unregisterSelected;
+			Vector<int> sinks = [];
+			for position in range(registerMethod.resources.length) { if (!registerMethod.resources.get(position).isEmpty()) { sinks.push(position); } }
+			NativeNode advise = self.comNamedSlot(sourceName, registerMethod.slot, what);
+			int cookieIndex = registerMethod.parameters.length == 2 && sinks.length == 1 ? 1 - sinks.get(0) : -1;
+			bool registerShaped = registerMethod.outputPosition < 0 && cookieIndex >= 0;
+			NativeNode cookieValue = advise.returnType;
+			if (registerShaped) {
+				NativeNode cookie = self.types.unqualifiedNative(advise.parameters.get(cookieIndex + 1));
+				registerShaped = chain.contains(registerMethod.resources.get(sinks.get(0))) && cookie.kind == NNK_NATIVE_POINTER;
+				if (registerShaped) {
+					cookieValue = cookie.pointee;
+					NativeNode unit = self.types.unqualifiedNative(cookie.pointee);
+					registerShaped = unit.kind == NNK_NATIVE_BUILTIN && self.types.realtimeScalar(unit) && unit.name != "bool" && unit.name != "_Bool" && !self.types.nativeIsConst(cookie.pointee);
+				}
+			}
+			if (!registerShaped || !self.comInteger(advise.returnType, "signed")) { self.state.fail(f"{what}: register {sink.registerMethod} must take the sink and a cookie pointer and return an HRESULT"); }
+			NativeNode unadvise = self.comNamedSlot(sourceName, unregisterMethod.slot, what);
+			bool unregisterShaped = unregisterMethod.parameters.length == 1 && unregisterMethod.outputPosition < 0 && unadvise.parameters.length == 2;
+			for value in unregisterMethod.resources { if (!value.isEmpty()) { unregisterShaped = false; } }
+			if (!unregisterShaped || self.types.typeIdentity(cookieValue) != self.types.typeIdentity(unadvise.parameters.get(1)) || !self.comInteger(unadvise.returnType, "signed")) { self.state.fail(f"{what}: unregister {sink.unregisterMethod} must take the register's cookie and return an HRESULT"); }
+			FeNativeComInterface? sourceSelected = source.methods.get("").comInterface;
+			if (sourceSelected == null) { self.state.fail(f"{what}: the source requires its com interface"); }
+			FeNativeComInterface sourceInterface = sourceSelected;
+			projection.nativeType = comInterface.nativeType;
+			projection.tableType = comInterface.tableType;
+			projection.tableRecord = "struct " + tableRecord.tagName;
+			for value in query.parameters { projection.queryParameters.push(self.types.realtimeNativeSpelling(value)); }
+			projection.countParameter = self.types.realtimeNativeSpelling(addRef.parameters.get(0));
+			projection.countType = self.types.realtimeNativeSpelling(addRef.returnType);
+			projection.statusType = comInterface.statusType;
+			projection.source = sourceName;
+			projection.sourceType = sourceInterface.nativeType;
+			projection.sourceTable = sourceInterface.tableType;
+			projection.registerMethod = registerName;
+			projection.registerSlot = registerMethod.slot;
+			projection.registerStatus = registerMethod.nativeReturn;
+			projection.sinkPosition = sinks.get(0);
+			projection.sinkSpelling = registerMethod.nativeParameters.get(sinks.get(0));
+			projection.cookieType = self.types.realtimeNativeSpelling(cookieValue);
+			projection.unregisterMethod = unregisterName;
+			projection.unregisterSlot = unregisterMethod.slot;
+			projection.unregisterStatus = unregisterMethod.nativeReturn;
+			projection.activationFailure = sink.activationFailure;
+			Node voidResult = self.types.node(NK_TYPE_EXPR); voidResult.base = "void";
+			Node voidPointer = self.types.node(NK_TYPE_EXPR); voidPointer.base = "void"; voidPointer.pointerDepth = 1;
+			/* CFunction<void, void*>, in the parser's exact callback spelling. */
+			Node destroyType = self.types.node(NK_TYPE_EXPR); destroyType.base = "__fn_ptr"; destroyType.genericArgsStorage = [voidResult, voidPointer];
+			Node token = self.types.node(NK_TYPE_EXPR); token.base = "OwnedClosure"; token.genericArgsStorage = [destroyType];
+			Node receiver = self.types.node(NK_TYPE_EXPR); receiver.base = sink.handler;
+			Node factory = self.types.node(NK_FUNCTION_DECL); factory.name = sink.name;
+			factory.returnType = self.types.node(NK_TYPE_EXPR); factory.returnType.base = "CallbackContext"; factory.returnType.genericArgsStorage = [receiver, token];
+			var contract = FeNativeCallContract(); contract.nonnullReturn = true; contract.comSink = projection;
+			Vector<string> parameterNames = ["source", "receiver", "scope"];
+			Vector<string> parameterTypes = [sourceName, sink.handler, "CallbackScope"];
+			for index in range(3) {
+				Node parameter = self.types.node(NK_PARAM); parameter.name = parameterNames.get(index);
+				parameter.type = self.types.node(NK_TYPE_EXPR); parameter.type.base = parameterTypes.get(index);
+				factory.paramsMut().push(parameter);
+				contract.nonnullParameters.push(true); contract.readOnlyBorrows.push(false); contract.resourceParameters.push(""); contract.recordInputs.push(null);
+			}
+			self.types.add(sink.name, factory, "com-sink-factory:" + sink.resource, "", false, contract);
+		}
+	}
+}

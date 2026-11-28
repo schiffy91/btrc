@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from src.compiler.python.abi.declarations import ALIAS_EXACT, RETURN_ALIAS
 from src.compiler.python.abi.hosted import HOSTED_ABI
 from src.compiler.python.analyzer.program import STRING_CONSTANT_NODES, DeclarationIndex
-from src.compiler.python.frontend.native_imports import NativeHeaderSource
+from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.frontend.sources import CompilerStdlibSource
 from src.compiler.python.syntax.ast.generated import (
     AssignExpr,

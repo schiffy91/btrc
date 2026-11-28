@@ -33,7 +33,8 @@ from ..lexer.lexer import Lexer, LexerError, LiteralDecoder
 from ..parser.parser import Parser
 from ..syntax.ast.codec import AstJsonCodec
 from ..syntax.tokens import SourceSymbolDirective, Token, TokenKind, TokenVocabulary
-from .native_imports import NativeDeclarationImporter, NativeGeneratedSource, NativeHeaderSource
+from .native.models import NativeGeneratedSource, NativeHeaderSource
+from .native_imports import NativeDeclarationImporter
 from .packages import (
     IncludeResolutionError,
     NativeLinkPlan,

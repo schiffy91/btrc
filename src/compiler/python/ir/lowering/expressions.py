@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from src.compiler.python.analyzer.program import STRING_CONSTANT_NODES
 from src.compiler.python.analyzer.types import IndexedProtocolResolver, TypeIdentity, TypeSystem
-from src.compiler.python.frontend.native_imports import NativeHeaderSource
+from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.ir.nodes import (
     CType,
     IRAddressOf,

@@ -1298,7 +1298,7 @@ not change.
 | Readers | `tools/NativeHeaderReader.cpp` (C family); new `tools/JavaClassReader.c` | shared tools |
 | Codec and reader launch | `NativeHeaderCodec` and the reader launch code in `frontend/native_imports.py` | `frontend/NativeImports.btrc` |
 | Manifest keys | `frontend/packages.py` | `frontend/Packages.btrc` |
-| Projection and checks | `NativeDeclarationImporter` (`native_imports.py`), for example `_project_dispatch_tables` beside `_project_callback_tables` | `FeNativeDeclarationImporter` (`NativeImports.btrc`) |
+| Projection and checks | the owners in `frontend/native/`, for example `CNativeImporter.project_dispatch_tables` beside `project_callback_tables` | the same owners in `frontend/native/` |
 | Analyzer rules (private dispatch slots, direct R3 cycles, `spawn` capture) | `analyzer/expressions.py`, `analyzer/ownership.py` | the `analyzer/` and `analyzer/ownership/` owners |
 | Adapter lowering | `ir/lowering/native/` | `ir/lowering/native/` |
 | Verification | `ir/verifier.py` (`IRVerifier`) | a new validator class in `ir/optimization/Cleanup.btrc`, called from `ir/optimization/Optimizer.btrc` where `RealtimeIRVerifier` runs |

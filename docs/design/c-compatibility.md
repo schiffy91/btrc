@@ -1137,12 +1137,12 @@ Each lane changes Python first and then ports to btrc in the same commit. The li
   - Parser: `Parser._parse_top_level_item`; `Parser._parse_struct_decl` (record keyword; P1 and R8 in union bodies).
   - Analyzer: `TopLevelRegistrar.register_struct` and `claim_name` (kind `union`); `TypeSystem` (alias rows through `canonical_type`, `_is_known_declaration_type`, `is_realtime_pod`, `contains_realtime_function_storage`, `_aggregate_field_types`, the Atomic field-role check, the wrong-keyword validator); `AggregateAnalyzer` (member rule and complete-use checks); `InitializerAnalyzer.plan_aggregate` (first member).
   - Every `removeprefix("struct ")` reader canonicalizes first: analyzer `aggregates`, `types`, `expressions`, `storage`, `macros`, `ownership`; lowering `collections`, `calls`, `storage`, `ownership`.
-  - Frontend: `ImportReferenceCollector` (tag references); `NativeDeclarationImporter._record` (`is_union`, tag alias).
+  - Frontend: `ImportReferenceCollector` (tag references); `NativeTypeImporter._record` (`is_union`, tag alias).
   - Lowering and emission: `TranslationUnitLowerer._emit_forward_decls`; `ClassLowerer.emit_struct_decl`; `CollectionLowerer.plan_brace`; the Objective-C rebuild sites in `ir/lowering/native/objc.py`; `IRVerifier`; `CEmitter._emit_struct` and `_emit_struct_forward`.
 - **btrc:**
   - Parser: `Parser.parseTopLevelItem`, `parseStructDecl`.
   - Analyzer: `DeclarationRegistry` (alias rows); `SemanticTypeSystem.resolveAliases` and `structFieldFor`; `NameValidator` (message unification, claim kinds); `DeclarationValidator.orderedStructDefinitions` and the member rule; `TypeValidator.validateDeclaredType`, `explicitCTag`, `knownDeclarationType`; `StorageValidator.structTypeName`, `arrayTargetMember`, `structContainsConst`; the tag readers in `OwnershipValidator`, `realtimePodInner` and `ExpressionTypeResolver`; `ExpressionValidator.validateStructInitializer`.
-  - Frontend: `FeImportReferenceCollector`; `FeNativeDeclarationImporter.record`.
+  - Frontend: `FeImportReferenceCollector`; `NativeTypeImporter.record`.
   - Lowering and emission: `DeclarationLowerer.emitStructDecl`, its forward loop and `emitStructDefinitions`; `ObjcNativeLowerer.objectiveCUnit` and `objectiveCValue`; `ExpressionLowerer.lowerBraceInitPlain`; `AggregateValueLowerer`; `CEmitter.emitStructForward` and `emitStruct`.
 - **Tests, LSP and docs:**
   - LSP: `symbols.py` (a union is a Struct symbol).
@@ -1203,11 +1203,11 @@ Each lane changes Python first and then ports to btrc in the same commit. The li
 **Enum tags**
 - **Python:**
   - Analyzer: `EnumRegistrar.register_simple` (alias); per-file evidence from the source dependency graph and quoted `#include`s; `TypeSystem.validate_declared_type`, `validate_cast_target_name` and `_is_known_declaration_type` (an `enum ` prefix alone no longer makes a type known); `AggregateAnalyzer.validate_sizeof_operand`.
-  - Frontend: `NativeDeclarationImporter._enum` (alias).
+  - Frontend: `NativeTypeImporter._enum` (alias).
   - Emission: `CEmitter._emit_enum_def`.
 - **btrc:**
   - Analyzer: `DeclarationRegistry` (alias, evidence); `TypeValidator.validateDeclaredType`, `knownDeclarationType` and `explicitCTag`; `ExpressionValidator` cast and sizeof operands. Audit `isEnum(base)` callers that read non-canonical bases: `Operators.btrc`, `Realtime.btrc`, `validation/Constants.btrc`, `ir/lowering/Strings.btrc`.
-  - Frontend: native enum registration in `NativeImports.btrc`.
+  - Frontend: native enum registration in `frontend/native/Types.btrc`.
   - Emission: `CEmitter.emitEnum`.
 - **Tests and docs:**
   - Probes: the `c2.toml` x-enum-tag rows (the unknown tag rejected at 2:2); `KNOWN_DIVERGENCES` drops both.

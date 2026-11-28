@@ -374,7 +374,7 @@ prove the strict-import path.
 
 ### File Structure
 
-The exact 100-file production inventory, with each file's owner, is normative
+The exact 110-file production inventory, with each file's owner, is normative
 in [`docs/design/compiler-structure.md`](docs/design/compiler-structure.md);
 `src/tests/python/test_python_compiler_structure.py` checks it against the tree.
 
@@ -387,7 +387,7 @@ and their golden output live alongside the topic-organized corpus in
 ## btrc Compiler (src/compiler/btrc/)
 
 The self-hosted compiler implements the same six-stage pipeline with fat tagged
-AST and IR nodes. Its destination contains exactly 108 `.btrc` files: 105
+AST and IR nodes. Its destination contains exactly 116 `.btrc` files: 113
 compiler/generated files (including the three `cli/` host entries) and three
 stage-inspection tool files. Only
 `Compiler.btrc` and the thin `BtrccMain.btrc` process entry point remain at the
@@ -404,6 +404,7 @@ generated/native_abi/             ASDL-generated native-header semantic data
 generated/runtime/                generated runtime catalog data
 lexer/                            stage manifest and Lexer
 frontend/                         stage, models, source I/O, stdlib, resolver, visibility, native reader
+frontend/native/                  shared binding state, type and callback importers, and the C, COM, C++, Java and Objective-C importers
 parser/                           stage, Parser, SourceMacroDefinition
 analyzer/                         semantic composition and domain owners
 analyzer/ownership/               managed-value and cycle semantics
@@ -430,7 +431,7 @@ and the parse inspection tool calls that owner; generated `Node` data owns no
 formatting behavior. The unified generator check structurally verifies that
 the handwritten renderer covers every ASDL constructor and field.
 
-The exact 108-file inventory is normative in
+The exact 116-file inventory is normative in
 `docs/design/compiler-structure.md`. Stage manifests contain imports only;
 implementation behavior belongs to the concrete owner. The unified language
 runner executes the corpus through both compilers, and the bootstrap suite

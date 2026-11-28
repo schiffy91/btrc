@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from src.compiler.python.abi.generated import GeneratedTargetRow
-from src.compiler.python.frontend.native_imports import NativeHeaderSource
+from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 from src.compiler.python.syntax.ast.generated import Program, RichEnumDecl, TypedefDecl
 

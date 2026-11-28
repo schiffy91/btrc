@@ -23,7 +23,7 @@ from ..abi.hosted import HOSTED_ABI
 from ..analyzer.ownership import OwnershipAnalyzer
 from ..analyzer.reachability import StdlibReachability
 from ..backend.c_emitter import CEmitter
-from ..frontend.native_imports import NativeHeaderSource
+from ..frontend.native.models import NativeHeaderSource
 from ..frontend.packages import NativeLinkPlan
 from ..frontend.sources import CompilationGroups, ResolvedSource, SourceDependencyGraph
 from ..ir.lowering.exceptions import ExceptionLowerer, FunctionEffect, ParameterEffect, SetjmpUnitSolver
