@@ -2899,11 +2899,16 @@ class Parser {
 
 	public Node parsePostfix() { return self.parsePostfixTail(self.parsePrimary()); }
 
+	/* Postfix operators bind left to right. A call whose argument begins with
+	 * a name keeps that argument on an explicit stack of open calls instead of
+	 * recursing through the whole expression grammar, so call nesting costs
+	 * heap, not host stack. An argument that begins otherwise (a literal, a
+	 * group, a prefix operator) is parsed whole and recurses once. */
 	private Node parsePostfixTail(Node primary) {
 		Node expr = primary;
-
-		bool more = true;
-		while (more) {
+		Vector<Node> openCalls = [];
+		Vector<string> openNames = [];
+		while (true) {
 			Token tok = self.peek();
 			string tt = tok.type;
 
@@ -2913,8 +2918,22 @@ class Parser {
 			// bug: the loop-body scope cleanup destroys the freshly-allocated
 			// node that `expr` now aliases, leaving `expr` dangling. Returning
 			// it from a method keeps the reference with the caller.
+			bool argumentEnded = false;
 			if (tt == "LPAREN") {
-				expr = self.postfixCall(expr);
+				Node call = self.openCall(expr);
+				if (self.check("RPAREN")) {
+					self.advance();
+					expr = call;
+					continue;
+				}
+				openCalls.push(call);
+				openNames.push(self.argumentName());
+				if (self.check("IDENT")) {
+					expr = self.parsePrimary();
+					continue;
+				}
+				expr = self.parseExpression();
+				argumentEnded = true;
 			} else if (tt == "LBRACKET") {
 				expr = self.postfixIndex(expr);
 			} else if (tt == "DOT") {
@@ -2929,22 +2948,59 @@ class Parser {
 				expr = self.postfixIncDec(expr, "++");
 			} else if (tt == "MINUS_MINUS") {
 				expr = self.postfixIncDec(expr, "--");
+			} else if (openCalls.length == 0) {
+				return expr;
 			} else {
-				more = false;
+				expr = self.finishArgument(expr);
+				argumentEnded = true;
+			}
+			while (argumentEnded) {
+				argumentEnded = false;
+				Node pending = openCalls.get(openCalls.length - 1);
+				pending.argsMut().push(expr);
+				pending.argNamesMut().push(openNames.pop());
+				if (self.matchTok("COMMA")) {
+					openNames.push(self.argumentName());
+					if (self.check("IDENT")) {
+						expr = self.parsePrimary();
+					} else {
+						expr = self.parseExpression();
+						argumentEnded = true;
+					}
+				} else {
+					self.expect("RPAREN");
+					expr = openCalls.pop();
+				}
 			}
 		}
 		return expr;
 	}
 
-	public Node postfixCall(Node expr) {
+	/* The rest of an argument that began with an already parsed postfix
+	 * expression: binary operators, a conditional and assignments. */
+	private Node finishArgument(Node first) {
+		Node left = first;
+		if (self.grammar.binaryPrecedence.has(self.peek().type)) { left = self.parseBinaryTail([self.advance()], [left]); }
+		return self.finishAssignment(self.finishTernary(left));
+	}
+
+	/* The optional `name =` label of an argument; empty when absent. */
+	private string argumentName() {
+		if (self.check("IDENT") && self.peekAt(1).type == "EQ") {
+			string name = self.advance().value;
+			self.advance();
+			return name;
+		}
+		return "";
+	}
+
+	private Node openCall(Node callee) {
 		self.advance();
 		Node call = Node();
 		call.kind = NK_CALL_EXPR;
-		call.callee = expr;
-		call.line = expr.line;
-		call.col = expr.col;
-		self.parseArgListInto(call);
-		self.expect("RPAREN");
+		call.callee = callee;
+		call.line = callee.line;
+		call.col = callee.col;
 		return call;
 	}
 

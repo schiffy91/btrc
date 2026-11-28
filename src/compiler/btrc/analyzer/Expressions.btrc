@@ -1035,6 +1035,37 @@ class ExpressionTypeResolver {
 		self.memoEnabled = false;
 	}
 
+	/* A call, member or index infers its receiver before itself, and the
+	 * receiver of a long chain is another such expression, so inferring the
+	 * outermost one first would descend once per link on the host stack.
+	 * Infer the receivers of a deep chain from its far end instead: each then
+	 * finds the receiver below it already in the memo. Receivers are the only
+	 * nodes visited, in the order the recursive path first infers them. */
+	private void inferDeepReceiversFirst(Node node, Analyzed analyzed, OperatorSemantics operators, Map<string, Node> varTypes) {
+		Vector<Node> receivers = [];
+		Node? current = self.chainReceiver(node);
+		while (current != null && !self.memoKnown.has(current)) {
+			receivers.push(current);
+			current = self.chainReceiver(current);
+		}
+		if (receivers.length <= 24) { return; }
+		int index = receivers.length;
+		while (index > 0) {
+			index = index - 1;
+			self.inferSpecializationType(receivers.get(index), analyzed, operators, varTypes);
+		}
+	}
+
+	private Node? chainReceiver(Node node) {
+		if (node.kind == NK_CALL_EXPR) {
+			Node? callee = node.callee;
+			if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR) { return callee.obj; }
+			return null;
+		}
+		if (node.kind == NK_FIELD_ACCESS_EXPR || node.kind == NK_INDEX_EXPR) { return node.obj; }
+		return null;
+	}
+
 	private Node? inferSpecializationType(Node? node, Analyzed analyzed, OperatorSemantics operators, Map<string, Node> varTypes) {
 		if (node == null) { return null; }
 		if (!self.memoEnabled) {
@@ -1047,6 +1078,7 @@ class ExpressionTypeResolver {
 			}
 			return null;
 		}
+		self.inferDeepReceiversFirst(node, analyzed, operators, varTypes);
 		Node? result = self.inferSpecializationTypeUnmemoized(node, analyzed, operators, varTypes);
 		self.memoKnown.put(key, true);
 		if (result != null) {
@@ -1071,6 +1103,7 @@ class ExpressionTypeResolver {
 		Map<Node, bool> rawKnown = self.rawKnown;
 		Map<Node, Node> rawValues = self.rawValues;
 		self.beginExpressionInferenceMemo();
+		self.inferDeepReceiversFirst(node, analyzed, operators, varTypes);
 		Node? result = self.inferSpecializationTypeUnmemoized(node, analyzed, operators, varTypes);
 		self.memoKnown = known;
 		self.memoValues = values;

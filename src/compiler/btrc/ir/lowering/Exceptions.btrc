@@ -89,6 +89,39 @@ class GuardPlace {
 	}
 }
 
+enum GuardFrameKind {
+	GUARD_FRAME_VALUE = 0,
+	GUARD_FRAME_ELEMENT,
+	GUARD_FRAME_OPERANDS,
+};
+
+/* One step of ErrorGuardPlacement's iterative placement of a deeply nested
+ * expression: a value, an element or an operand list being placed, and how
+ * far it has run. */
+class GuardFrame {
+	public int kind;
+	public IRNode node;
+	public int stage;
+	public int index;
+	public Vector<GuardPlace> places;
+	public Vector<IRNode> earlier;
+	public int before;
+	public string cType;
+	public IRNode? residue;
+
+	public GuardFrame(int kind, IRNode node) {
+		self.kind = kind;
+		self.node = node;
+		self.stage = 0;
+		self.index = 0;
+		self.places = [];
+		self.earlier = [];
+		self.before = 0;
+		self.cType = "";
+		self.residue = null;
+	}
+}
+
 /* Put the guarded calls of lowered statements in statement position
  * (section 2.6; Python's ErrorGuardPlacement). Stage 4 lowers a statement
  * first. Then, only if the statement holds a call the callee table guards,
@@ -421,22 +454,33 @@ class ErrorGuardPlacement {
 		for place in ErrorGuardPlacement.shallowPlaces(statement) { self.hoist(place, declarations, strip); }
 	}
 
-	private void hoist(GuardPlace place, Vector<IRNode> declarations, bool strip) {
-		IRNode? node = ErrorGuardPlacement.placeValue(place);
-		if (node == null) { return; }
-		if (node.kind == IRK_STMT_EXPR) {
-			for statement in node.stmts() {
-				if (statement.kind == IRK_VAR_DECL) { declarations.push(statement); }
+	/* Visit places in print order on a worklist, since statement expressions
+	 * nest as deeply as the calls whose operands they stage. */
+	private void hoist(GuardPlace first, Vector<IRNode> declarations, bool strip) {
+		Vector<GuardPlace> pending = [first];
+		while (pending.length > 0) {
+			GuardPlace place = pending.pop();
+			IRNode? node = ErrorGuardPlacement.placeValue(place);
+			if (node == null) { continue; }
+			if (node.kind == IRK_STMT_EXPR) {
+				for statement in node.stmts() {
+					if (statement.kind == IRK_VAR_DECL) { declarations.push(statement); }
+				}
+				if (strip) {
+					ErrorGuardPlacement.setPlace(place, ((IRControlPayload)node.payload).result);
+					pending.push(place);
+				} else {
+					pending.push(GuardPlace(node, 0));
+				}
+				continue;
 			}
-			if (strip) {
-				ErrorGuardPlacement.setPlace(place, ((IRControlPayload)node.payload).result);
-				self.hoist(place, declarations, strip);
-			} else {
-				self.hoist(GuardPlace(node, 0), declarations, strip);
+			Vector<GuardPlace> children = ErrorGuardPlacement.childPlaces(node);
+			int index = children.length;
+			while (index > 0) {
+				index = index - 1;
+				pending.push(children.get(index));
 			}
-			return;
 		}
-		for child in ErrorGuardPlacement.childPlaces(node) { self.hoist(child, declarations, strip); }
 	}
 
 	/* -- statements ------------------------------------------------------ */
@@ -662,6 +706,14 @@ class ErrorGuardPlacement {
 	/* Place one comma element whose value is unused. */
 	private void element(IRNode? expression, Vector<IRNode> out) {
 		if (expression == null) { return; }
+		if (self.nestsDeeply(expression)) {
+			self.placeIteratively(GuardFrame(GUARD_FRAME_ELEMENT, expression), out);
+			return;
+		}
+		self.elementRecursive(expression, out);
+	}
+
+	private void elementRecursive(IRNode expression, Vector<IRNode> out) {
 		if (!self.holds(expression)) {
 			if (!ErrorGuardPlacement.inert(expression)) { out.push(IRNode.expressionStatement(expression)); }
 			return;
@@ -725,6 +777,7 @@ class ErrorGuardPlacement {
 	/* Place expression whose value is used; return what is left of it. */
 	private IRNode value(IRNode expression, Vector<IRNode> out) {
 		if (!self.holds(expression)) { return expression; }
+		if (self.nestsDeeply(expression)) { return self.placeIteratively(GuardFrame(GUARD_FRAME_VALUE, expression), out); }
 		if (expression.kind == IRK_COMMA_EXPR) {
 			Vector<IRNode> elements = expression.args();
 			int index = 0;
@@ -755,6 +808,198 @@ class ErrorGuardPlacement {
 		}
 		self.operands(expression, out);
 		return expression;
+	}
+
+	/* Whether expression nests deeper than the host stack should carry: the
+	 * expressions it evaluates first form a tree, walked here without
+	 * recursion. */
+	private bool nestsDeeply(IRNode expression) {
+		Vector<IRNode> pending = [expression];
+		Vector<int> depths = [0];
+		while (pending.length > 0) {
+			IRNode node = pending.pop();
+			int depth = depths.pop();
+			if (depth > 64) { return true; }
+			for child in ErrorGuardPlacement.evaluatedChildren(node) {
+				pending.push(child);
+				depths.push(depth + 1);
+			}
+		}
+		return false;
+	}
+
+	/* value, element and operands on an explicit stack of frames, for an
+	 * expression too deep to place by recursion. Each frame runs the steps of
+	 * the recursive procedure it stands for, in the same order; where that
+	 * procedure would recurse, the frame pushes a child frame and resumes
+	 * with the child's residue in the result register. Conditionals and
+	 * short-circuit operators still place their arms by recursion, which
+	 * nests only as deeply as those operators do. */
+	private IRNode placeIteratively(GuardFrame first, Vector<IRNode> out) {
+		Vector<GuardFrame> frames = [first];
+		IRNode result = first.node;
+		while (frames.length > 0) {
+			GuardFrame frame = frames.get(frames.length - 1);
+			GuardFrame? child = self.advanceGuardFrame(frame, result, out);
+			if (child != null) {
+				frames.push(child);
+				continue;
+			}
+			frames.pop();
+			IRNode? finished = frame.residue;
+			if (finished != null) { result = finished; }
+		}
+		return result;
+	}
+
+	private void finishGuardFrame(GuardFrame frame, IRNode residue) { frame.residue = residue; }
+
+	private GuardFrame? advanceGuardFrame(GuardFrame frame, IRNode result, Vector<IRNode> out) {
+		IRNode expression = frame.node;
+		if (frame.kind == GUARD_FRAME_OPERANDS) {
+			if (frame.stage == 0) {
+				frame.places = ErrorGuardPlacement.childPlaces(expression);
+				frame.stage = 1;
+			}
+			if (frame.stage == 2) {
+				IRNode residue = result;
+				if (out.length != frame.before) {
+					for previous in frame.earlier {
+						if (ErrorGuardPlacement.effect(previous)) { self.refuse(ErrorGuardPlacement.reorderText(), expression); }
+					}
+				}
+				ErrorGuardPlacement.setPlace(frame.places.get(frame.index), residue);
+				frame.earlier.push(residue);
+				frame.index = frame.index + 1;
+				frame.stage = 1;
+			}
+			while (frame.index < frame.places.length) {
+				IRNode? operand = ErrorGuardPlacement.placeValue(frame.places.get(frame.index));
+				if (operand == null) {
+					frame.index = frame.index + 1;
+					continue;
+				}
+				frame.before = out.length;
+				frame.stage = 2;
+				return GuardFrame(GUARD_FRAME_VALUE, operand);
+			}
+			self.finishGuardFrame(frame, expression);
+			return null;
+		}
+		if (frame.kind == GUARD_FRAME_VALUE) {
+			if (frame.stage == 0) {
+				if (!self.holds(expression)) {
+					self.finishGuardFrame(frame, expression);
+					return null;
+				}
+				if (expression.kind == IRK_COMMA_EXPR) {
+					frame.stage = 10;
+				} else if (self.scope.unplaced(expression)) {
+					frame.cType = self.scope.valueType(expression);
+					if (frame.cType == "") { self.refuse(ErrorGuardPlacement.untypedText(), expression); }
+					frame.stage = 20;
+					return GuardFrame(GUARD_FRAME_OPERANDS, expression);
+				} else if (self.held(expression)) {
+					frame.stage = 30;
+					return GuardFrame(GUARD_FRAME_ELEMENT, expression);
+				} else if (expression.kind == IRK_BINOP && (expression.op == "&&" || expression.op == "||") && self.holds(expression.right)) {
+					self.finishGuardFrame(frame, self.logical(expression, out));
+					return null;
+				} else if (expression.kind == IRK_TERNARY && (self.holds(((IRControlPayload)expression.payload).trueExpr) || self.holds(((IRControlPayload)expression.payload).falseExpr))) {
+					self.finishGuardFrame(frame, self.conditional(expression, out));
+					return null;
+				} else {
+					frame.stage = 40;
+					return GuardFrame(GUARD_FRAME_OPERANDS, expression);
+				}
+			}
+			if (frame.stage == 10) {
+				Vector<IRNode> elements = expression.args();
+				if (frame.index + 1 < elements.length) {
+					frame.index = frame.index + 1;
+					return GuardFrame(GUARD_FRAME_ELEMENT, elements.get(frame.index - 1));
+				}
+				frame.stage = 11;
+				return GuardFrame(GUARD_FRAME_VALUE, elements.get(elements.length - 1));
+			}
+			if (frame.stage == 11 || frame.stage == 40) {
+				self.finishGuardFrame(frame, frame.stage == 11 ? result : expression);
+				return null;
+			}
+			if (frame.stage == 20) {
+				string name = self.declare("__btrc_call_result", frame.cType, out);
+				out.push(IRNode.expressionStatement(IRNode.binary(IRNode.variable(name), "=", expression)));
+				out.push(self.scope.guard(expression, self.stage(expression)));
+				self.finishGuardFrame(frame, IRNode.variable(name));
+				return null;
+			}
+			self.finishGuardFrame(frame, expression.left);
+			return null;
+		}
+		if (frame.stage == 0) {
+			if (!self.holds(expression)) {
+				if (!ErrorGuardPlacement.inert(expression)) { out.push(IRNode.expressionStatement(expression)); }
+				self.finishGuardFrame(frame, expression);
+				return null;
+			}
+			if (expression.kind == IRK_CAST && ((IRConversionPayload)expression.payload).targetType.trim() == "void") {
+				frame.stage = 50;
+				return GuardFrame(GUARD_FRAME_ELEMENT, expression.expr);
+			}
+			if (self.scope.unplaced(expression)) {
+				frame.stage = 60;
+				return GuardFrame(GUARD_FRAME_OPERANDS, expression);
+			}
+			if (self.held(expression)) {
+				frame.stage = 70;
+				return GuardFrame(GUARD_FRAME_OPERANDS, expression.right);
+			}
+			if (expression.kind == IRK_TERNARY && (self.holds(((IRControlPayload)expression.payload).trueExpr) || self.holds(((IRControlPayload)expression.payload).falseExpr))) {
+				self.elementRecursive(expression, out);
+				self.finishGuardFrame(frame, expression);
+				return null;
+			}
+			if (expression.kind == IRK_COMMA_EXPR) {
+				frame.stage = 80;
+			} else {
+				frame.stage = 90;
+				return GuardFrame(GUARD_FRAME_VALUE, expression);
+			}
+		}
+		if (frame.stage == 50) {
+			self.finishGuardFrame(frame, expression);
+			return null;
+		}
+		if (frame.stage == 60) {
+			UnwindSlot? slot = self.scope.retainedSlot(expression);
+			if (slot != null) {
+				self.retainThroughScratch(expression, slot, out);
+			} else {
+				out.push(IRNode.expressionStatement(expression));
+				out.push(self.scope.guard(expression, self.stage(expression)));
+			}
+			self.finishGuardFrame(frame, expression);
+			return null;
+		}
+		if (frame.stage == 70) {
+			IRNode call = expression.right;
+			out.push(IRNode.expressionStatement(expression));
+			out.push(self.scope.guard(call, self.stage(call)));
+			self.finishGuardFrame(frame, expression);
+			return null;
+		}
+		if (frame.stage == 80) {
+			Vector<IRNode> elements = expression.args();
+			if (frame.index < elements.length) {
+				frame.index = frame.index + 1;
+				return GuardFrame(GUARD_FRAME_ELEMENT, elements.get(frame.index - 1));
+			}
+			self.finishGuardFrame(frame, expression);
+			return null;
+		}
+		if (!ErrorGuardPlacement.inert(result)) { out.push(IRNode.expressionStatement(result)); }
+		self.finishGuardFrame(frame, expression);
+		return null;
 	}
 
 	/* Place node's children left to right; an earlier child left with a side

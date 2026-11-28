@@ -37,6 +37,28 @@ import ./Types.btrc;
  * evaluates explicit operands before inward call/string/concurrency owners
  * materialize structured IR. */
 
+/* One call being lowered on the explicit stack of ExpressionLowerer's deep
+ * call path: how far its steps have run, and what they staged so far. */
+class CallLoweringFrame {
+	public Node call;
+	public int stage;
+	public int index;
+	public OwnershipCallPlan? plan;
+	public OwnershipBoundary? boundary;
+	public bool convertsHostedResult;
+	public IRNode? result;
+
+	public CallLoweringFrame(Node call) {
+		self.call = call;
+		self.stage = 0;
+		self.index = 0;
+		self.plan = null;
+		self.boundary = null;
+		self.convertsHostedResult = false;
+		self.result = null;
+	}
+}
+
 class ExpressionLowerer {
 	private Analyzed analyzed;
 	private HostedAbiRepository hostedAbi;
@@ -559,6 +581,15 @@ class ExpressionLowerer {
 	}
 
 	private void addCallOperand(OwnershipBoundary boundary, Node call, OwnershipCallPlan plan, int index, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		if (self.beginCallOperand(boundary, call, plan, index, varTypes, callableFlow)) {
+			self.finishCallOperand(boundary, plan, index, varTypes, callableFlow);
+		}
+	}
+
+	/* Everything an operand stages before its own value is lowered: its
+	 * projection root and the operands that carry no value (an opaque trailing
+	 * operand or a default). True when the value still has to be lowered. */
+	private bool beginCallOperand(OwnershipBoundary boundary, Node call, OwnershipCallPlan plan, int index, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		OwnershipCallOperand operand = plan.operands.get(index);
 		self.callProjectionRoot(boundary, operand.expression, varTypes, self.callOmitsBorrowedProjectionGuard(call, plan.operands, index, varTypes), callableFlow);
 		if (operand.typeExpr == null) {
@@ -566,14 +597,19 @@ class ExpressionLowerer {
 			if (!trailing) {
 				self.ownershipSemantics.failOpaqueOperand(operand.expression, "call arguments", true);
 			}
-			return;
+			return false;
 		}
 		if (operand.defaultArgument) {
 			Node effectiveType = self.operandPlanner.requireType(operand.targetType, operand.expression);
 			bool managed = self.managedValues.isManaged(self.cTypes.resolveBodyType(effectiveType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
 			boundary.addLoweredCallOperand(operand.expression, effectiveType, self.lowerDefaultArgumentCall(call, plan, operand, varTypes, callableFlow), managed, operand.keepValue, managed && operand.transferred);
-			return;
+			return false;
 		}
+		return true;
+	}
+
+	private void finishCallOperand(OwnershipBoundary boundary, OwnershipCallPlan plan, int index, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		OwnershipCallOperand operand = plan.operands.get(index);
 		PreparedValue prepared = self.prepareCallTargetValue(operand.expression, operand.targetType, varTypes, callableFlow);
 		Node storageType = self.operandStorageType(operand.expression, self.operandPlanner.requireType(prepared.effectiveType, operand.expression), varTypes);
 		boundary.addLoweredCallOperand(operand.expression, storageType, prepared.value, prepared.owned, operand.keepValue, prepared.owned && operand.transferred);
@@ -651,53 +687,37 @@ class ExpressionLowerer {
 		return boundary.finish(lowered, resultType, promoteResult, resultType == null, call);
 	}
 
-	/* The first operand is the only one whose lowering precedes every
-	 * temporary its consumer allocates, so lowering it ahead of time keeps
-	 * the temporaries' numbering. Later operands still lower in place. */
-	private Node? firstOperandCall(Node call, Map<string, Node> varTypes, CallableFlowState callableFlow) {
-		Node? callee = call.callee;
-		if (callee == null) { return null; }
-		if (callee.kind == NK_FIELD_ACCESS_EXPR) {
-			if (callee.optional || callee.obj == null || callee.obj.kind != NK_CALL_EXPR) { return null; }
-			Node? receiverType = self.resolvedExpressionType(callee.obj, varTypes);
-			if (receiverType == null || receiverType.base == "Mutex" || receiverType.base == "Atomic" || receiverType.base == "Thread") { return null; }
-		} else if (callee.kind == NK_IDENTIFIER) {
-			if (varTypes.has(callee.name) || !self.analyzed.funcTable.has(callee.name) || call.args().length == 0 || call.args().get(0).kind != NK_CALL_EXPR) { return null; }
-		} else { return null; }
-		OwnershipCallPlan plan = self.callOwnership.plan(call, self.context.ownershipEnvironment(varTypes), callableFlow);
-		self.completeCallPlan(plan, varTypes);
-		Node? first = plan.receiver;
-		if (first == null) {
-			if (plan.operands.length == 0 || plan.operands.get(0).defaultArgument) { return null; }
-			first = plan.operands.get(0).expression;
+	/* Whether calls nest deeper than the host stack should carry: the call
+	 * operands of a call, its receiver and its arguments, form a tree, and
+	 * this walks that tree without recursion. */
+	private bool callNestingIsDeep(Node root) {
+		Vector<Node> pending = [root];
+		Vector<int> depths = [0];
+		while (pending.length > 0) {
+			Node call = pending.pop();
+			int depth = depths.pop();
+			if (depth > 128) { return true; }
+			Node? callee = call.callee;
+			if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_CALL_EXPR) {
+				pending.push(callee.obj);
+				depths.push(depth + 1);
+			}
+			for argument in call.args() {
+				if (argument.kind == NK_CALL_EXPR) {
+					pending.push(argument);
+					depths.push(depth + 1);
+				}
+			}
 		}
-		return first.kind == NK_CALL_EXPR ? first : null;
+		return false;
 	}
 
-	/* The calls below root along first operands, deepest first, when the
-	 * nesting is deep enough that recursive descent would cost real stack. */
-	private Vector<Node> deepCallOperands(Node root, Map<string, Node> varTypes, CallableFlowState callableFlow) {
-		Vector<Node> chain = [];
-		if (self.context.unevaluatedDepth > 0) { return chain; }
-		Node? current = self.firstOperandCall(root, varTypes, callableFlow);
-		while (current != null && !self.preloweredCalls.has(AstIdentity.key(current))) {
-			chain.push(current);
-			current = self.firstOperandCall(current, varTypes, callableFlow);
-		}
-		Vector<Node> deepestFirst = [];
-		if (chain.length <= 128) { return deepestFirst; }
-		int index = chain.length;
-		while (index > 0) {
-			index = index - 1;
-			deepestFirst.push(chain.get(index));
-		}
-		return deepestFirst;
-	}
-
-	/* A deeply nested call lowers its operand calls first, deepest first and
-	 * one level at a time, and parks each for its consumer. The consumer then
-	 * runs its ordinary path, so the C matches the recursive path's while the
-	 * stack stays flat. */
+	/* A deeply nested call lowers on an explicit stack of frames. Each frame
+	 * runs lowerCallWithOwnership's steps in order; where the recursive path
+	 * would lower an operand that is itself a call, the frame instead waits
+	 * while a new frame lowers that call, then takes the result from the
+	 * parking map when it reaches the same step. Every temporary is therefore
+	 * allocated in the order of the recursive path, and the C matches it. */
 	private IRNode lowerCallWithDepthGuard(Node call, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		string key = AstIdentity.key(call);
 		if (self.preloweredCalls.has(key)) {
@@ -705,12 +725,137 @@ class ExpressionLowerer {
 			self.preloweredCalls.remove(key);
 			return parked;
 		}
-		Vector<Node> nested = self.deepCallOperands(call, varTypes, callableFlow);
-		if (nested.length == 0) { return self.lowerCallWithOwnership(call, varTypes, callableFlow); }
-		for operand in nested { self.preloweredCalls.put(AstIdentity.key(operand), self.lowerExpr(operand, varTypes, callableFlow)); }
-		IRNode lowered = self.lowerCallWithOwnership(call, varTypes, callableFlow);
-		for operand in nested { self.preloweredCalls.remove(AstIdentity.key(operand)); }
-		return lowered;
+		if (self.context.unevaluatedDepth > 0 || !self.callNestingIsDeep(call)) { return self.lowerCallWithOwnership(call, varTypes, callableFlow); }
+		Vector<CallLoweringFrame> frames = [CallLoweringFrame(call)];
+		Vector<string> parkedKeys = [];
+		IRNode? finished = null;
+		while (frames.length > 0) {
+			CallLoweringFrame frame = frames.get(frames.length - 1);
+			Node? operand = self.advanceCallFrame(frame, varTypes, callableFlow);
+			if (operand != null) {
+				frames.push(CallLoweringFrame(operand));
+				continue;
+			}
+			frames.pop();
+			if (frames.length == 0) {
+				finished = frame.result;
+			} else {
+				string parkedKey = AstIdentity.key(frame.call);
+				self.preloweredCalls.put(parkedKey, frame.result);
+				parkedKeys.push(parkedKey);
+			}
+		}
+		for parkedKey in parkedKeys { self.preloweredCalls.remove(parkedKey); }
+		if (finished == null) {
+			print("internal compiler error: a deeply nested call produced no value");
+			exit(1);
+		}
+		return finished;
+	}
+
+	private bool callOperandNeedsFrame(Node? operand) { return operand != null && operand.kind == NK_CALL_EXPR && !self.preloweredCalls.has(AstIdentity.key(operand)); }
+
+	/* Run a frame until it finishes, setting its result, or until it needs a
+	 * call operand lowered first, which is returned. */
+	private Node? advanceCallFrame(CallLoweringFrame frame, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		Node call = frame.call;
+		while (true) {
+			if (frame.stage == 0) {
+				self.rejectCallClosureEscapes(call, varTypes, callableFlow);
+				if ((call.callee != null && call.callee.kind == NK_LAMBDA_EXPR)) {
+					frame.result = self.lowerImmediateLambdaCallWithOwnership(call, varTypes, callableFlow);
+					return null;
+				}
+				if (call.callee != null && call.callee.kind == NK_FIELD_ACCESS_EXPR && call.callee.optional) {
+					frame.result = self.lowerCallCore(call, varTypes, callableFlow);
+					return null;
+				}
+				OwnershipCallPlan plan = self.callOwnership.plan(call, self.context.ownershipEnvironment(varTypes), callableFlow);
+				self.completeCallPlan(plan, varTypes);
+				frame.plan = plan;
+				frame.convertsHostedResult = self.context.hasHostedConversion(call);
+				bool projectionRoots = self.callHasProjectionRoots(call, plan, varTypes, callableFlow);
+				if (!plan.requiresBoundary() && !projectionRoots) {
+					frame.stage = 1;
+					continue;
+				}
+				frame.boundary = self.callOwnership.boundary();
+				frame.stage = 2;
+				continue;
+			}
+			OwnershipCallPlan? plan = frame.plan;
+			if (plan == null) { return null; }
+			if (frame.stage == 1) {
+				/* Without a boundary lowerCallCore lowers the operands itself:
+				 * an invocation's arguments, then its receiver. */
+				Vector<Node> operands = [];
+				for argument in call.args() { operands.push(argument); }
+				Node? callee = call.callee;
+				if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null) { operands.push(callee.obj); }
+				while (frame.index < operands.length) {
+					Node operand = operands.get(frame.index);
+					if (self.callOperandNeedsFrame(operand)) { return operand; }
+					frame.index = frame.index + 1;
+				}
+				frame.result = self.strings.lowerRequestedHostedStringResult(call, self.recordCallValue(self.lowerCallCore(call, varTypes, callableFlow), plan.resultType));
+				return null;
+			}
+			OwnershipBoundary? staged = frame.boundary;
+			if (staged == null) { return null; }
+			OwnershipBoundary boundary = staged;
+			if (frame.stage == 2) {
+				Node? receiver = plan.receiver;
+				if (receiver != null) {
+					self.callProjectionRoot(boundary, receiver, varTypes, false, callableFlow);
+					if (plan.receiverType == null) {
+						self.ownershipSemantics.failOpaqueOperand(receiver, "call arguments", true);
+					}
+					frame.stage = 3;
+				} else { frame.stage = 4; }
+				continue;
+			}
+			if (frame.stage == 3) {
+				Node? receiver = plan.receiver;
+				if (receiver != null) {
+					if (self.callOperandNeedsFrame(receiver)) { return receiver; }
+					Node? receiverType = plan.receiverType;
+					if (receiverType == null) { return null; }
+					Node concreteReceiverType = receiverType;
+					boundary.addLoweredOperand(receiver, concreteReceiverType, self.lowerExpr(receiver, varTypes, callableFlow), plan.receiverOwned, plan.receiverPinned);
+				}
+				frame.stage = 4;
+				frame.index = 0;
+				continue;
+			}
+			if (frame.stage == 4) {
+				if (frame.index >= plan.operands.length) {
+					frame.stage = 6;
+					continue;
+				}
+				if (self.beginCallOperand(boundary, call, plan, frame.index, varTypes, callableFlow)) {
+					frame.stage = 5;
+				} else { frame.index = frame.index + 1; }
+				continue;
+			}
+			if (frame.stage == 5) {
+				OwnershipCallOperand operand = plan.operands.get(frame.index);
+				if (self.callOperandNeedsFrame(operand.expression)) { return operand.expression; }
+				self.finishCallOperand(boundary, plan, frame.index, varTypes, callableFlow);
+				frame.index = frame.index + 1;
+				frame.stage = 4;
+				continue;
+			}
+			IRNode lowered = self.strings.lowerRequestedHostedStringResult(call, self.lowerCallCore(call, varTypes, callableFlow));
+			boundary.resultOwned = frame.convertsHostedResult || plan.resultOwned;
+			boundary.restore();
+			Node? resultType = plan.resultType;
+			if (frame.convertsHostedResult) {
+				resultType = SemanticTypeSystem.primitive("string");
+			}
+			frame.result = boundary.finish(lowered, resultType, false, resultType == null, call);
+			return null;
+		}
+		return null;
 	}
 
 	public IRNode lowerCallWithOwnership(Node call, Map<string, Node> varTypes, CallableFlowState callableFlow) {
