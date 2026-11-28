@@ -22,9 +22,11 @@ bool inspectUIKitMenu(void) {
                 if (sections.count != 2) return;
                 UIMenu *first = sections[0], *second = sections[1];
                 if (!(first.options & UIMenuOptionsDisplayInline) || !(second.options & UIMenuOptionsDisplayInline)) return;
-                UIAction *checked = first.children.firstObject;
-                UIMenu *nested = second.children.firstObject;
-                UIAction *disabled = nested.children.firstObject;
+                if (![first.children.firstObject isKindOfClass:[UIAction class]] || ![second.children.firstObject isKindOfClass:[UIMenu class]]) return;
+                UIAction *checked = (UIAction *)first.children.firstObject;
+                UIMenu *nested = (UIMenu *)second.children.firstObject;
+                if (![nested.children.firstObject isKindOfClass:[UIAction class]]) return;
+                UIAction *disabled = (UIAction *)nested.children.firstObject;
                 valid = [checked.title isEqual:@"Check"] && checked.state == UIMenuElementStateOn &&
                         [nested.title isEqual:@"Nested"] && (disabled.attributes & UIMenuElementAttributesDisabled);
                 return;
