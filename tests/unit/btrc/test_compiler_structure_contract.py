@@ -45,6 +45,7 @@ EXPECTED_BTRC_FILES = frozenset(
     analyzer/validation/Storage.btrc
     analyzer/validation/Types.btrc
     analyzer/validation/Validator.btrc
+    artifacts/PackageArchive.btrc
     BtrccMain.btrc
     cli/Driver.btrc
     cli/MacOSMain.btrc
@@ -76,11 +77,18 @@ EXPECTED_BTRC_FILES = frozenset(
     ir/lowering/Context.btrc
     ir/lowering/ControlFlow.btrc
     ir/lowering/Declarations.btrc
+    ir/lowering/Exceptions.btrc
     ir/lowering/Expressions.btrc
     ir/lowering/Functions.btrc
     ir/lowering/Generics.btrc
     analyzer/Reachability.btrc
     ir/lowering/Lowerer.btrc
+    ir/lowering/native/Boundary.btrc
+    ir/lowering/native/C.btrc
+    ir/lowering/native/Com.btrc
+    ir/lowering/native/Cpp.btrc
+    ir/lowering/native/Java.btrc
+    ir/lowering/native/Objc.btrc
     ir/lowering/ownership/Calls.btrc
     ir/lowering/ownership/CycleBoundaries.btrc
     ir/lowering/ownership/Lifetime.btrc
@@ -93,6 +101,9 @@ EXPECTED_BTRC_FILES = frozenset(
     ir/Model.btrc
     ir/RuntimeState.btrc
     ir/optimization/Cleanup.btrc
+    ir/optimization/exceptions/Effects.btrc
+    ir/optimization/exceptions/Guards.btrc
+    ir/optimization/JavaAdapters.btrc
     ir/optimization/Optimizer.btrc
     ir/optimization/Realtime.btrc
     ir/optimization/setjmp/Analysis.btrc
@@ -156,6 +167,7 @@ INTENTIONAL_DEFINITION_ONLY_METHODS = frozenset(
 REQUIRED_OWNER_BY_PATH = {
     "Compiler.btrc": "Compiler",
     "cli/Driver.btrc": "BtrccDriver",
+    "artifacts/PackageArchive.btrc": "PackageArtifactRepository",
     "pipeline/Pipeline.btrc": "CompilerPipeline",
     "pipeline/ModuleUnits.btrc": "ModuleUnitCompiler",
     "lexer/Lexer.btrc": "Lexer",
@@ -199,6 +211,7 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/lowering/Generics.btrc": "GenericLowerer",
     "ir/lowering/Functions.btrc": "FunctionLowerer",
     "ir/lowering/Statements.btrc": "StatementLowerer",
+    "ir/lowering/Exceptions.btrc": "ExceptionLowerer",
     "ir/lowering/ControlFlow.btrc": "ControlFlowLowerer",
     "ir/lowering/Expressions.btrc": "ExpressionLowerer",
     "ir/lowering/Calls.btrc": "CallLowerer",
@@ -208,6 +221,12 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/lowering/Aggregates.btrc": "AggregateValueLowerer",
     "ir/lowering/Strings.btrc": "StringLowerer",
     "ir/lowering/Concurrency.btrc": "ConcurrencyLowerer",
+    "ir/lowering/native/Boundary.btrc": "NativeBoundaryLowerer",
+    "ir/lowering/native/C.btrc": "CNativeLowerer",
+    "ir/lowering/native/Com.btrc": "ComNativeLowerer",
+    "ir/lowering/native/Cpp.btrc": "CppNativeLowerer",
+    "ir/lowering/native/Java.btrc": "JavaNativeLowerer",
+    "ir/lowering/native/Objc.btrc": "ObjcNativeLowerer",
     "ir/lowering/ownership/Semantics.btrc": "OwnershipSemantics",
     "ir/lowering/ownership/Operands.btrc": "OwnershipOperandPlanner",
     "ir/lowering/ownership/Calls.btrc": "CallOwnershipLowerer",
@@ -219,6 +238,9 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/optimization/Optimizer.btrc": "IROptimizer",
     "ir/optimization/Realtime.btrc": "RealtimeIRVerifier",
     "ir/optimization/Cleanup.btrc": "CleanupSlotValidator",
+    "ir/optimization/JavaAdapters.btrc": "JavaAdapterValidator",
+    "ir/optimization/exceptions/Effects.btrc": "ErrorEffectAnalysis",
+    "ir/optimization/exceptions/Guards.btrc": "ErrorGuardPruner",
     "ir/optimization/setjmp/Analysis.btrc": "SetjmpEffectAnalysis",
     "ir/optimization/setjmp/Safety.btrc": "SetjmpSafetyPlanner",
     "ir/RuntimeState.btrc": "RuntimeUnitState",
@@ -501,7 +523,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 97
+    assert len(actual) == 108
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 
@@ -1083,6 +1105,8 @@ def test_hosted_abi_is_pipeline_owned_and_injected_only_into_query_owners() -> N
         "ir/lowering/Statements.btrc",
         "ir/lowering/Strings.btrc",
         "ir/lowering/Types.btrc",
+        # Callee classification asks whether a hosted function is callback-capable.
+        "ir/optimization/exceptions/Effects.btrc",
         "ir/optimization/setjmp/Analysis.btrc",
         "ir/optimization/setjmp/Safety.btrc",
         "pipeline/Pipeline.btrc",
@@ -1194,12 +1218,53 @@ def test_pipeline_exposes_the_six_stage_ir_boundary_explicitly() -> None:
     optimize = optimizer[
         optimizer.index("public void optimize(") : optimizer.index("private void eliminateUnreachable(")
     ]
-    assert optimize.index("self.setjmpSafety.apply(module)") < optimize.index("CleanupSlotValidator(")
-    assert optimize.index("CleanupSlotValidator(") < optimize.index("self.eliminateUnreachable(module)")
-    assert optimize.index("CycleReturnBoundaryLowerer(") < optimize.index("self.normalizeUnusedParameters(module)")
-    assert optimize.index("self.normalizeUnusedParameters(module)") < optimize.index("materializeInto(")
-    assert "GpuPipeline.eliminateUnreachable(module);" in optimizer
+    # The normative Stage 5 order (error-return-exceptions.md section 4.6), which
+    # test_python_compiler_structure.py pins for the reference optimizer too.
+    stage_five = (
+        "RealtimeIRVerifier(module).validate(module);",
+        "self.setjmpSafety.apply(module)",
+        "CleanupSlotValidator(",
+        "self.eliminateUnreachable(module)",
+        # Step 3: error effects, then the program entries' cycle drains.
+        "self.applyErrorEffects(module)",
+        "self.deleteUnneededProgramBoundaries(module, ",
+        "self.eliminateDeadDeclarations(module)",
+        "self.normalizeUnusedParameters(module)",
+        "self.orderPrototypes(module)",
+        "self.renumberAdapters(module)",
+        "self.renumberTemporaries(module)",
+        "materializeInto(",
+    )
+    whole_program = optimize[: optimize.index("public void optimizeModuleUnit(")]
+    module_unit = optimize[
+        optimize.index("public void optimizeModuleUnit(") : optimize.index("public Vector<string> unavailableHosted")
+    ]
+    for cascade in (whole_program, module_unit.replace("applySolved(module, setjmpEffects)", "apply(module)")):
+        positions = [cascade.index(step) for step in stage_five]
+        assert positions == sorted(positions), cascade
+    reachability = optimizer[
+        optimizer.index("private void eliminateUnreachable(") : optimizer.index(
+            "private void eliminateDeadDeclarations("
+        )
+    ]
+    declarations = optimizer[
+        optimizer.index("private void eliminateDeadDeclarations(") : optimizer.index("class bool isUnitLocalAdapter(")
+    ]
+    assert "GpuPipeline.eliminateUnreachable(module);" in reachability
+    assert "eliminateDeadExterns" not in reachability and "eliminateDeadTypeDeclarations" not in reachability
+    assert declarations.index("self.eliminateDeadExterns(module);") < declarations.index(
+        "self.eliminateDeadTypeDeclarations(module);"
+    )
     assert "private GpuPipeline" not in optimizer
+
+    # Cycle boundaries are installed by lowering; Stage 5 only deletes a
+    # program entry's drains, and names no installer.
+    functions = _path("ir/lowering/Functions.btrc").read_text()
+    assert "self.cycleReturns.installProgramBoundary(fn);" in functions
+    assert "self.cycleReturns.installBatchedReleaseBoundary(fn, " in functions
+    assert "installProgramBoundary" not in optimizer
+    assert "installBatchedReleaseBoundary" not in optimizer
+    assert "public bool installProgramBoundary(IRFunction definition)" in cycle_boundaries
 
     assert "public void materializeInto(" in runtime_catalog
     assert "class CycleReturnBoundaryLowerer {" in cycle_boundaries

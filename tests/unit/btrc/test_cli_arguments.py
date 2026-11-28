@@ -881,7 +881,8 @@ def test_selfhost_recovers_reference_generation_then_retires_previous_layout(
     source.write_text("int main() { return 17; }\n")
     result = _run(immutable_btrcc, "--no-stdlib", str(source), "-o", str(primary))
     assert result.returncode == 0, result.stderr
-    assert "return 17;" in primary.read_text()
+    # A program entry returns through its cycle-boundary temporary.
+    assert "__btrc_cycle_return_1 = 17;" in primary.read_text()
     assert not (tmp_path / "secondary/part.c").exists()
     assert not (tmp_path / "changed-secondary/part.c").exists()
     assert not (tmp_path / "plan/plan.json").exists()

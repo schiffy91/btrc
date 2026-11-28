@@ -123,6 +123,7 @@ def test_runtime_assets_are_cohesive_domains_with_no_behavior_outside_markers() 
     assert {helper.asset for helper in manifest.helpers} == {
         "core.c",
         "cycles.c",
+        "errors.c",
         "gpu.c",
         "mutex.c",
         "process.c",
@@ -221,7 +222,7 @@ def test_manifest_rejects_an_undeclared_helper_source_reference(tmp_path: Path) 
     shutil.copytree(REPOSITORY_ROOT / "src/runtime/windows-win32", tmp_path / "windows-win32")
     manifest_path = runtime_root / "manifest.toml"
     source = manifest_path.read_text()
-    with_dependency = """name = "__btrc_arc_retain_edge"
+    with_dependency = """name = "__btrc_arc_retain_edge_checked"
 category = "cycles"
 asset = "cycles.c"
 dependencies = [
@@ -235,7 +236,7 @@ dependencies = [
     with pytest.raises(
         RuntimeManifestError,
         match=(
-            "helper __btrc_arc_retain_edge source references helpers outside "
+            "helper __btrc_arc_retain_edge_checked source references helpers outside "
             "its declared dependency closure: __btrc_arc_validate"
         ),
     ):
@@ -307,13 +308,26 @@ def test_required_runtime_dependency_edges_live_in_the_manifest() -> None:
         "__btrc_arc_register_incoming": "__btrc_arc_header_of",
         "__btrc_arc_unregister_incoming": "__btrc_arc_header_of",
         "__btrc_arc_reverse_proves_live": "__btrc_arc_reverse_state",
-        "__btrc_arc_retain_edge": "__btrc_arc_register_incoming",
-        "__btrc_arc_adopt_edge": "__btrc_arc_register_incoming",
+        "__btrc_arc_retain_edge_checked": "__btrc_arc_register_incoming",
+        "__btrc_arc_adopt_edge_checked": "__btrc_arc_register_incoming",
+        "__btrc_arc_retain": "__btrc_arc_retain_checked",
+        "__btrc_arc_retain_edge": "__btrc_arc_retain_edge_checked",
+        "__btrc_arc_adopt_edge": "__btrc_arc_adopt_edge_checked",
+        "__btrc_arc_replace_edge": "__btrc_arc_replace_edge_checked",
+        "__btrc_arc_try_retain": "__btrc_arc_retain_checked",
+        "__btrc_arc_try_retain_edge": "__btrc_arc_retain_edge_checked",
+        "__btrc_arc_try_adopt_edge": "__btrc_arc_adopt_edge_checked",
+        "__btrc_arc_try_replace_edge": "__btrc_arc_replace_edge_checked",
+        "__btrc_error_raise": "__btrc_copy_error_message",
+        "__btrc_error_caught": "__btrc_flush_cycles",
+        "__btrc_error_unhandled": "__btrc_flush_cycles",
+        "__btrc_arc_hook_guard": "__btrc_error_unhandled",
+        "__btrc_native_thread_invoke": "__btrc_error_guard",
         "__btrc_forget_suspect": "__btrc_suspect_state",
         "__btrc_suspect": "__btrc_suspect_locked",
         "__btrc_arc_release": "__btrc_arc_release_impl",
         "__btrc_arc_release_edge": "__btrc_arc_release_impl",
-        "__btrc_arc_replace_edge": "__btrc_arc_release_impl",
+        "__btrc_arc_replace_edge_checked": "__btrc_arc_release_impl",
         "__btrc_arc_release_acyclic": "__btrc_arc_validate",
         "__btrc_cycle_state_cleanup": "__btrc_flush_cycles",
         "__btrc_arc_thread_state_cleanup": "__btrc_arc_abandon_queue_drain",
@@ -335,6 +349,139 @@ def test_required_runtime_dependency_edges_live_in_the_manifest() -> None:
     for helper, dependency in required_edges.items():
         assert dependency in rows[helper].depends_on, helper
     assert "__btrc_arc_topology_depth_state" in rows["__btrc_arc_topology_begin"].depends_on
+
+
+RAISING_HELPERS = {
+    "__btrc_error_raise",
+    "__btrc_error_reraise",
+    "__btrc_arc_try_retain",
+    "__btrc_arc_try_retain_edge",
+    "__btrc_arc_try_adopt_edge",
+    "__btrc_arc_try_replace_edge",
+    "__btrc_arc_destroy_slot",
+    "__btrc_arc_destroy_edge",
+    "__btrc_thread_join",
+    "__btrc_thread_free",
+}
+CONTAINING_HELPERS = {
+    "__btrc_error_guard",
+    "__btrc_arc_hook_guard",
+    "__btrc_thread_spawn",
+    "__btrc_thread_finish",
+    "__btrc_thread_destroy_handle",
+    "__btrc_thread_box_dispose",
+    "__btrc_thread_arc_dispose",
+    "__btrc_thread_string_dispose",
+    "__btrc_thread_dispose_guarded",
+    "__btrc_native_thread_invoke",
+}
+
+
+def test_error_effects_name_exactly_the_helpers_that_reach_the_raise() -> None:
+    """error-return-exceptions.md 2.2: "raise" means a call can return with the thread's error pending."""
+
+    manifest = RuntimeManifest.load(MANIFEST_PATH)
+    effects = {helper.name: helper.error_effect for helper in manifest.helpers}
+    assert {name for name, effect in effects.items() if effect == ("raise",)} == RAISING_HELPERS
+    # These reach a raise and contain it: no call to one returns with the flag set.
+    assert {name for name, effect in effects.items() if effect == ()} == CONTAINING_HELPERS
+
+    rows = {row.name: row for row in RUNTIME_HELPER_ROWS}
+    assert {name for name, row in rows.items() if row.error_effect} == RAISING_HELPERS
+    catalog = RuntimeHelperCatalog()
+    assert all(catalog.raises(name) for name in RAISING_HELPERS)
+    assert not any(catalog.raises(name) for name in CONTAINING_HELPERS)
+    assert not catalog.raises("not_a_runtime_helper")
+    # A plain retain is fatal where it fails, and a release, a drain, a flush
+    # and a poll cannot raise: none is followed by a guard.
+    for name in (
+        "__btrc_arc_retain",
+        "__btrc_arc_retain_edge",
+        "__btrc_arc_adopt_edge",
+        "__btrc_arc_replace_edge",
+        "__btrc_arc_unlink_edge",
+        "__btrc_arc_release",
+        "__btrc_arc_release_edge",
+        "__btrc_arc_release_acyclic",
+        "__btrc_arc_drain",
+        "__btrc_flush_cycles",
+        "__btrc_poll_cycles",
+        "__btrc_collect_cycles",
+        "__btrc_arc_topology_cleanup",
+        "__btrc_arc_topology_complete",
+        "__btrc_arc_abandon_graph",
+        "__btrc_program_cycle_boundary",
+        "__btrc_error_caught",
+        "__btrc_error_unhandled",
+        "__btrc_mutex_val_create",
+        "__btrc_mutex_val_get",
+        "__btrc_mutex_val_set",
+    ):
+        assert effects[name] is None, name
+        assert not catalog.raises(name), name
+    assert "__btrc_error_reraise" in rows["__btrc_thread_join"].depends_on
+    assert "__btrc_error_reraise" in rows["__btrc_thread_free"].depends_on
+
+
+def _error_effects_with(**changes: dict[str, object]) -> None:
+    helpers = {helper.name: helper for helper in RuntimeManifest.load(MANIFEST_PATH).helpers}
+    for name, fields in changes.items():
+        helpers[name] = replace(helpers[name], **fields)
+    RuntimeManifest._validate_error_effects(helpers)
+
+
+def test_generator_rejects_error_effects_that_disagree_with_the_dependencies() -> None:
+    _error_effects_with()
+    drain = next(helper for helper in RuntimeManifest.load(MANIFEST_PATH).helpers if helper.name == "__btrc_arc_drain")
+
+    # D2 as a build check: no error leaves the drain, so nothing it depends on may raise.
+    with pytest.raises(
+        RuntimeManifestError,
+        match="__btrc_arc_drain reaches __btrc_error_raise through __btrc_error_raise: a release cannot raise",
+    ):
+        _error_effects_with(__btrc_arc_drain={"dependencies": (*drain.dependencies, "__btrc_error_raise")})
+    with pytest.raises(RuntimeManifestError, match="through __btrc_arc_drain: a release cannot raise"):
+        _error_effects_with(__btrc_arc_drain={"error_effect": ()})
+    with pytest.raises(
+        RuntimeManifestError,
+        match="helper __btrc_thread_finish reaches __btrc_error_raise and declares no error_effect",
+    ):
+        _error_effects_with(__btrc_thread_finish={"error_effect": None})
+    with pytest.raises(
+        RuntimeManifestError,
+        match="helper __btrc_strdup declares an error_effect and does not reach __btrc_error_raise",
+    ):
+        _error_effects_with(__btrc_strdup={"error_effect": ()})
+    # The thread record's row gives the lowering switch its default.
+    with pytest.raises(
+        RuntimeManifestError,
+        match="helper __btrc_arc_deferred_state tests BTRC_ERROR_RETURN and does not depend on __btrc_tls_state",
+    ):
+        _error_effects_with(__btrc_arc_deferred_state={"dependencies": ()})
+
+
+def test_manifest_rejects_an_unknown_error_effect(tmp_path: Path) -> None:
+    runtime_root = tmp_path / "core"
+    shutil.copytree(RUNTIME_ROOT, runtime_root)
+    shutil.copytree(REPOSITORY_ROOT / "src/runtime/windows-win32", tmp_path / "windows-win32")
+    manifest_path = runtime_root / "manifest.toml"
+    source = manifest_path.read_text()
+    row = 'name = "__btrc_error_reraise"'
+    start = source.index(row)
+    spelled = source.index('error_effect = ["raise"]', start)
+    manifest_path.write_text(source[:spelled] + 'error_effect = ["throw"]' + source[spelled + 24 :])
+
+    with pytest.raises(RuntimeManifestError, match=r"\.error_effect is invalid: throw"):
+        RuntimeManifest.load(manifest_path)
+
+
+def test_error_return_helpers_never_jump() -> None:
+    """The new runtime transfers no control: only the retired setjmp helpers name setjmp or longjmp."""
+
+    manifest = RuntimeManifest.load(MANIFEST_PATH)
+    jumping = {helper.name for helper in manifest.helpers if re.search(r"\b(setjmp|longjmp|jmp_buf)\b", helper.source)}
+    assert jumping <= {helper.name for helper in manifest.helpers if helper.category == "trycatch"}
+    assert not jumping & {helper.name for helper in manifest.helpers if helper.asset == "errors.c"}
 
 
 def test_python_selection_owns_dependency_closure() -> None:

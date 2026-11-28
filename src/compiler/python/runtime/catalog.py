@@ -136,6 +136,16 @@ class RuntimeHelperCatalog:
 
         return name in self._source_visible_names
 
+    def raises(self, name: str) -> bool:
+        """Whether a call to helper ``name`` can return with the thread's error pending.
+
+        Lowering follows such a call with a guard. A helper that reaches a raise
+        and contains it, like every helper that reaches none, does not.
+        """
+
+        definition = self._index.get(name)
+        return definition is not None and "raise" in definition.error_effect
+
     def helper_names_providing_types(self, type_names: Set[str]) -> frozenset[str]:
         """Return the catalog helpers that own any requested C type."""
 

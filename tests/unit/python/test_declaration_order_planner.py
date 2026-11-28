@@ -20,7 +20,7 @@ from src.compiler.python.ir.nodes import (
     IRTypedefDef,
     IRVar,
 )
-from src.compiler.python.ir.optimizer import IROptimizer
+from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.ir.verifier import IRVerifier
 
 

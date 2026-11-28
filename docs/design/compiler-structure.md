@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 89 production Python compiler files and 97
+normative inventory is exactly 100 production Python compiler files and 108
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -34,7 +34,7 @@ The dependency direction is:
 
 ```text
 syntax -> lexer/parser -> frontend -> analyzer -> ir.lowering
-                                              -> ir.optimizer -> backend
+                                              -> ir.optimization -> backend
                                   \-> abi/runtime
 
 application -> pipeline and stage composition
@@ -105,7 +105,7 @@ namespaces.
 
 ## Exact Python destination
 
-The Python compiler contains exactly 89 production `.py` files:
+The Python compiler contains exactly 100 production `.py` files:
 
 ```text
 src/compiler/python/
@@ -182,7 +182,14 @@ src/compiler/python/
     __init__.py
     nodes.py                     # complete typed IR model/IRModule
     verifier.py                  # IRVerifier
-    optimizer.py                 # IROptimizer
+
+    optimization/
+      __init__.py
+      optimizer.py               # IROptimizer: the normative Stage 5 order
+      exceptions/
+        __init__.py
+        effects.py               # ErrorEffectAnalysis: clauses and their least solution
+        guards.py                # ErrorGuardPruner: deletion and verification
 
     lowering/
       __init__.py
@@ -205,6 +212,15 @@ src/compiler/python/
       concurrency.py             # ConcurrencyLowerer
       generics.py                # GenericSpecializer only
       gpu.py                     # GpuLowerer
+
+      native/
+        __init__.py
+        boundary.py              # NativeBoundaryLowerer: shared managed/native boundary primitives
+        c.py                     # CNativeLowerer: C calls, callbacks, resources; contract dispatch
+        com.py                   # ComNativeLowerer
+        cpp.py                   # CppNativeLowerer
+        java.py                  # JavaNativeLowerer
+        objc.py                  # ObjcNativeLowerer
 
   backend/
     __init__.py
@@ -241,7 +257,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 97 `.btrc` files: 94
+The self-hosted compiler contains exactly 108 `.btrc` files: 105
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -253,15 +269,18 @@ src/compiler/btrc/
   Compiler.btrc                   # public Compiler application object
 
   cli/
-    Driver.btrc                   # BtrccDriver, command line, paths, output; Unix compile stack
+    Driver.btrc                   # BtrccDriver, command line, paths, output, publication; Unix compile stack
     WindowsMain.btrc              # Windows host composition without Unix SDK scanning
     MacOSMain.btrc                # Native macOS host with SDK-backed artifact hashing
+
+  artifacts/
+    PackageArchive.btrc           # PackageArchivePublisher, PackageArchiveManifest, PackageArtifactRepository
 
   pipeline/
     Stage.btrc                    # public package manifest
     Models.btrc                   # mutable options/results
     ModuleUnits.btrc              # ModuleUnitCompiler: per-group units and reuse
-    Pipeline.btrc                 # CompilerPipeline
+    Pipeline.btrc                 # CompilerPipeline; StdlibArchiveAdapter, PackageArchiveAdapter
 
   syntax/
     Grammar.btrc                  # GrammarInfo, EBNF parser
@@ -352,6 +371,7 @@ src/compiler/btrc/
       Generics.btrc               # specialization planning only
       Functions.btrc              # FunctionLowerer
       Statements.btrc             # StatementLowerer
+      Exceptions.btrc             # ExceptionLowerer: try, catch, finally, throw
       ControlFlow.btrc            # IRStatementSequence, ControlFlowLowerer
       Expressions.btrc             # ExpressionLowerer
       Calls.btrc                   # CallLowerer, CallTargetResolver
@@ -370,6 +390,14 @@ src/compiler/btrc/
         ManagedTypes.btrc         # ManagedTypeLowerer
         CycleBoundaries.btrc      # CycleBoundaryLowerer
 
+      native/
+        Boundary.btrc              # NativeBoundaryLowerer: shared managed/native boundary primitives
+        C.btrc                     # CNativeLowerer: C calls, callbacks, resources; contract dispatch
+        Com.btrc                   # ComNativeLowerer
+        Cpp.btrc                   # CppNativeLowerer
+        Java.btrc                  # JavaNativeLowerer
+        Objc.btrc                  # ObjcNativeLowerer
+
     gpu/
       Wgsl.btrc                    # GpuWgslEmitter
       Pipeline.btrc                # GPU lowering/dispatch/optimization
@@ -377,7 +405,11 @@ src/compiler/btrc/
     optimization/
       Optimizer.btrc               # IROptimizer and reachability
       Cleanup.btrc                 # CleanupSlotValidator
+      JavaAdapters.btrc            # JavaAdapterValidator: JNI adapter rule 2
       Realtime.btrc                # structured-IR realtime backstop
+      exceptions/
+        Effects.btrc               # ErrorEffectAnalysis: clauses and their least solution
+        Guards.btrc                # ErrorGuardPruner: deletion and verification
       setjmp/
         Analysis.btrc              # SetjmpEffectAnalysis
         Safety.btrc                # SetjmpSafetyPlanner
@@ -398,6 +430,44 @@ compilation. Analyzer indexes and shared semantic records belong to
 tool calls that owner, and generated `Node` owns no formatting behavior.
 The unified generator check structurally verifies that the handwritten
 renderer covers every ASDL constructor and field.
+
+## Native adapter lowering
+
+Both compilers lower foreign-language adapters in `ir/lowering/native/`: one
+owner per language and one shared boundary owner, with the same file and class
+names (snake_case modules in Python, PascalCase files in btrc):
+
+| Owner | Owns | Retains |
+| --- | --- | --- |
+| `NativeBoundaryLowerer` | Primitives every language shares: null guards, cleanup scopes, leases, callback thunks, stored callback contexts, unique-resource lifetimes, the resource table | no native owner |
+| `ComNativeLowerer` | COM interfaces, QueryInterface, sinks | boundary |
+| `CppNativeLowerer` | C++ class adapters and views | boundary |
+| `JavaNativeLowerer` | JNI classes, members, generated owners, native-method registration | boundary |
+| `ObjcNativeLowerer` | Objective-C adapters, blocks, delegates, actions, instantiated subclasses, globals | boundary |
+| `CNativeLowerer` | C call adapters, callbacks, callback and dispatch tables, record and resource results | boundary, COM, Java (and Objective-C in Python) |
+
+The boundary owner is the base of the package and imports no other native
+owner. The C owner sits above the others because a C call contract selects
+the adapter: `emit_native_adapter`/`emitNativeAdapter` hands a COM sink or a
+Java natives registration to that language's owner, and `emit_resource_lifetime`
+hands a COM interface to the COM owner. The Python C owner also dispatches the
+instantiated Objective-C adapter; the self-hosted `DeclarationLowerer` makes
+that call itself, so its C owner does not retain the Objective-C one.
+
+`TranslationUnitLowerer` (Python) and `DeclarationLowerer` (self-hosted) keep
+the per-declaration dispatch and retain the C, C++, Java and Objective-C
+owners. `FunctionLowerer` owns function, lambda and specialization lowering
+only. The self-hosted native owners append includes through
+`IRModule.appendPreprocessorDecl` and static functions through
+`CTypeLowerer.appendFunction`, which the declaration owner uses too.
+
+The frontend importers (`NativeDeclarationImporter`,
+`FeNativeDeclarationImporter`) are not split by language. Each is one
+recursive owner over binding-scoped state that every language's methods read
+and write: the C and Objective-C type importers call each other, C++ reuses
+the Objective-C scalar mapping, and one callback projector handles function
+pointers and blocks in the same method body. A language split there needs a
+shared state object and a base type importer first; it is not code motion.
 
 Self-host directories improve ownership and navigation but do not create a
 language namespace. Public class names therefore remain globally unique, and
@@ -449,7 +519,12 @@ with the shared `btrc_rt.h` header. Compilers select and materialize these
 assets; lowerers and emitters never assemble helper source.
 
 `src/language/hosted_abi.toml` owns hosted signatures, lifetime and realtime effects, names,
-platform subsets, runtime-adopting metadata, and provenance markers. Generated
+platform subsets, runtime-adopting metadata, and provenance markers. Its
+per-target availability tables are factored by OS family
+([`hosted-abi-families.md`](hosted-abi-families.md)); the generated modules
+carry the family and target rows, and each compiler's `HostedAbiRepository`
+expands a row along its family chain. The owned names are likewise not
+spelled: each owner takes the union of the four hosted namespaces. Generated
 Python rows use immutable value types. Generated btrc rows expose public fields
 required by the language and consumers treat them as read-only by convention.
 `src/language/intrinsic_effects.toml` owns the realtime effect and emitted C
@@ -680,3 +755,67 @@ The btrc ASDL schema owner and its dump and generation commands
 No test ran them, and the generator no longer reproduced `Node.btrc`'s lazy
 list storage; `tools/compiler_codegen/ast.py` is the one AST generator, and
 `compiler_codegen check` keeps both catalogs byte-identical to it.
+
+Checkpoint 2 moved the native adapter lowering out of the Python
+`FunctionLowerer` and the self-hosted `DeclarationLowerer` into
+`ir/lowering/native/` ("Native adapter lowering" above): seven Python files
+and six `.btrc` files, taking the inventories to 96 and 103. The move changed
+owners and receivers only; emitted C is unchanged.
+
+Precompiled package archives (`--build-package`, `--package-archive`) add
+`artifacts/PackageArchive.btrc`, the mirror of `artifacts/package_archive.py`
+under the same three class names, taking the inventory to 104. The application
+side mirrors `application/pipeline.py`: `IBtrccPackageArchive` in
+`pipeline/Models.btrc` is the persistence port, and `StdlibArchiveAdapter`
+(archive shaping only; the stdlib archive itself is not ported) and
+`PackageArchiveAdapter` sit beside `CompilerPipeline`. The repository
+publishes through `IArtifactPublisher`, which `BtrccArtifactPublisher` in the
+CLI owner file satisfies with the existing regular-file transaction. The
+process composition root injects the repository, stamped with the compiler
+build identity the module cache already shares between the two compilers.
+
+The error-return exceptions work (`error-return-exceptions.md`, step 3) moved
+the Python optimizer from `ir/optimizer.py` to `ir/optimization/optimizer.py`,
+the mirror of `ir/optimization/Optimizer.btrc`, and added the package's
+`__init__.py`, taking the Python inventory to 97. Both `IROptimizer.optimize`
+methods run one normative order: realtime verification, function and global
+reachability with GPU kernels, the program facts that edit surviving bodies,
+extern and type-declaration pruning, parameter and name normalization, then
+runtime helper materialization and headers. The self-hosted
+`eliminateUnreachable` was split so extern and type pruning runs fourth in
+both; each structure test pins the order.
+
+Step 4 of the same work installs every cycle boundary in Stage 4 in both
+compilers. `CycleReturnBoundaryLowerer` (`ir/lowering/ownership.py`,
+`ir/lowering/ownership/CycleBoundaries.btrc`) owns the return shape for a
+public collection method's batched release boundary and for a program entry,
+whose drain is the helper `__btrc_program_cycle_boundary`. Stage 5 installs
+nothing: it deletes a program entry's drains when the program releases no
+cyclable value, and `IRFunctionDef.requires_cycle_boundary` is gone.
+
+Step 7 adds the Stage 5 package `ir/optimization/exceptions/` to both
+compilers, three Python files and two `.btrc` files, taking the inventories to
+100 and 106. `ErrorEffectAnalysis` reads the guards Stage 4 placed back as
+error edges, builds Horn clauses over the atoms `T:f`, `L:f#k`, `I:d`, `R` and
+`E`, and solves them by unit propagation. `ErrorGuardPruner` deletes what the
+solution proves dead and verifies the rest; it rewrites no expression and
+creates no name. Both `IROptimizer.optimize` methods run the package third,
+after reachability and before the program entries' cycle drains are deleted.
+It is inert for a module lowered without error returns: nothing is read
+unless `--emit-error-effects` asks for the facts, which both compilers print
+as the true atoms other than `L`, one per line and sorted bytewise.
+
+Step 8 extracts `ir/lowering/Exceptions.btrc` from `Statements.btrc`, taking
+the self-hosted inventory to 107, so that it mirrors `ir/lowering/exceptions.py`.
+`ExceptionLowerer` owns `throw`, `try`, `catch` and `finally` lowering, the
+try-level pops and the return laundering, the escape scans, the try jump
+frames and their stack. `StatementLowerer` keeps statement recursion and the
+`return`, `break` and `continue` lowering a `finally` dispatches to; it hands
+itself to `lowerTryCatch` as the `ITryBodyLowering` the bodies are lowered
+through, which keeps the import graph acyclic. The move changes no emitted C.
+
+Step 13 moves `JavaFrameState` and `JavaAdapterValidator` from
+`ir/optimization/Cleanup.btrc` to `ir/optimization/JavaAdapters.btrc`, taking
+the self-hosted inventory to 108, so the JNI adapter checks outlive the
+cleanup registry `CleanupSlotValidator` checks; `Cleanup.btrc` goes with that
+registry at step 17. The move changes no emitted C.

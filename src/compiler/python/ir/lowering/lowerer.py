@@ -26,6 +26,12 @@ from .functions import FunctionLowerer
 from .generics import GenericSpecializer
 from .gpu import GpuLowerer
 from .iteration import IterationLowerer
+from .native.boundary import NativeBoundaryLowerer
+from .native.c import CNativeLowerer
+from .native.com import ComNativeLowerer
+from .native.cpp import CppNativeLowerer
+from .native.java import JavaNativeLowerer
+from .native.objc import ObjcNativeLowerer
 from .ownership import (
     CleanupScopeState,
     CleanupSlotRegistry,
@@ -63,6 +69,7 @@ class IRLowerer:
         unit_facts: ModuleLoweringFacts | None = None,
         declarations_elsewhere: bool = False,
         native_defines: tuple[tuple[str, str], ...] = (),
+        error_return: bool = False,
     ) -> None:
         if (groups is None) != (owned_group is None):
             raise ValueError("module-unit lowering needs both the groups and the owned group")
@@ -70,6 +77,7 @@ class IRLowerer:
         catalog = runtime_catalog or RuntimeHelperCatalog()
         module = IRModule(
             freestanding=freestanding,
+            error_return=error_return,
             debug=debug,
             realtime_safe_externals=set(realtime_safe_externals),
             realtime_intrinsic_targets=catalog.realtime_intrinsic_targets,
@@ -89,7 +97,9 @@ class IRLowerer:
         facts = program_facts if program_facts is not None else ProgramLoweringFacts()
         if facts.uses_trycatch is None:
             facts.uses_trycatch = TranslationUnitLowerer.program_uses_trycatch(analyzed.program)
-        program_has_exceptions = facts.uses_trycatch
+        # Under error returns the exception bit's readers take their "on" branch
+        # unconditionally (docs/design/error-return-exceptions.md, section 2.5).
+        program_has_exceptions = facts.uses_trycatch or error_return
 
         default_context = DefaultArgumentLoweringContext(identity)
         types = CTypeLowerer(
@@ -106,6 +116,7 @@ class IRLowerer:
         cleanup_scope = CleanupScopeState(
             session,
             cross_function_enabled=program_has_exceptions,
+            error_return=error_return,
         )
         lifetime = ManagedLifetimeLowerer(
             context=session,
@@ -234,6 +245,8 @@ class IRLowerer:
             types,
             expressions,
             ownership,
+            cleanup_scope,
+            lifetime,
         )
         iteration = IterationLowerer(
             session,
@@ -271,13 +284,28 @@ class IRLowerer:
             expressions,
             statements,
             ownership,
-            exceptions,
             concurrency,
             gpu,
             calls,
-            lifetime,
             control_flow,
             collections,
+        )
+        native_boundary = NativeBoundaryLowerer(session, analyzed, types, ownership, exceptions, lifetime)
+        native_com = ComNativeLowerer(session, types, signatures, exceptions, lifetime, native_boundary)
+        native_cpp = CppNativeLowerer(session, types, signatures, ownership, lifetime, native_boundary)
+        native_java = JavaNativeLowerer(session, analyzed, types, signatures, exceptions, lifetime, native_boundary)
+        native_objc = ObjcNativeLowerer(session, analyzed, types, signatures, exceptions, lifetime, native_boundary)
+        native_c = CNativeLowerer(
+            session,
+            analyzed,
+            types,
+            signatures,
+            exceptions,
+            lifetime,
+            native_boundary,
+            native_com,
+            native_java,
+            native_objc,
         )
         classes = ClassLowerer(
             session,
@@ -308,6 +336,10 @@ class IRLowerer:
             declarations,
             classes,
             functions,
+            native_c,
+            native_cpp,
+            native_java,
+            native_objc,
             specializer,
             gpu,
             exceptions,

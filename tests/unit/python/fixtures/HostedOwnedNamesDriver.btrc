@@ -1,0 +1,18 @@
+/* Prints the hosted-ABI owned names as each self-hosted owner takes them:
+ * "repository NAME" for HostedAbiRepository.ownedNameSet, which the compiler
+ * pipeline reads, and "frontend NAME" for
+ * FeConditionalEnvironment.hostedOwnedNames, which a compile without a
+ * repository reads. The generated tables spell the hosted functions, macros,
+ * objects and types, and not their union. */
+
+import ../../../../src/compiler/btrc/analyzer/HostedAbi.btrc;
+import ../../../../src/compiler/btrc/frontend/Resolver.btrc;
+import ../../../../src/compiler/btrc/generated/hosted_abi/Tables.btrc;
+
+int main() {
+	GeneratedHostedAbiData data = GeneratedHostedAbiData();
+	HostedAbiRepository abi = HostedAbiRepository(data);
+	for name in abi.ownedNameSet().keys() { print(f"repository {name}"); }
+	for name in FeConditionalEnvironment.hostedOwnedNames(data).keys() { print(f"frontend {name}"); }
+	return 0;
+}

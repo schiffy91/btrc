@@ -4,7 +4,7 @@
  * the same cases for the reference compiler and expects the same messages. */
 
 import ../../../../src/compiler/btrc/ir/Model.btrc;
-import ../../../../src/compiler/btrc/ir/optimization/Cleanup.btrc;
+import ../../../../src/compiler/btrc/ir/optimization/JavaAdapters.btrc;
 
 class JniAdapterCases {
 	public IRNode environment() { return IRNode.variable("__btrc_java_env"); }

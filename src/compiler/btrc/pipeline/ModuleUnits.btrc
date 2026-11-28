@@ -1003,7 +1003,8 @@ class ModuleUnitCompiler {
 	class string cacheContext(BtrccOptions options, string target, Map<string, string> nativeDefines) {
 		SHA256 digest = SHA256();
 		digest.appendText("btrc-module-context-v1\n");
-		for flag in [options.debug, options.runDce, options.strictImports, options.includeStdlib, options.stdlibStrict] {
+		/* The last flag is the exception lowering, while there are two of them. */
+		for flag in [options.debug, options.runDce, options.strictImports, options.includeStdlib, options.stdlibStrict, options.errorReturn] {
 			ModuleUnitCompiler.appendKeyField(digest, flag ? "1" : "0");
 		}
 		ModuleUnitCompiler.appendKeyField(digest, target);

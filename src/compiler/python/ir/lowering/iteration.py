@@ -85,6 +85,7 @@ class CForPlan:
     update: IRExpr | None = None
     backedge_states: tuple[CallableFlowSnapshot, ...] = ()
     cleanup_marker: str | None = None
+    cleanup_scope_active: bool = False
     managed_scope_active: bool = False
     local_scope_active: bool = False
     c_scope_active: bool = False
@@ -303,6 +304,7 @@ class IterationLowerer:
         try:
             if isinstance(node.init, ForInitVar):
                 plan.cleanup_marker = self._cleanup_scope.push()
+                plan.cleanup_scope_active = True
                 self._ownership.push_managed_scope()
                 plan.managed_scope_active = True
                 self._ownership.push_local_ownership_scope()
@@ -317,7 +319,7 @@ class IterationLowerer:
                 self._session.c_array_scopes.pop()
             if plan.local_scope_active:
                 self._ownership.pop_local_ownership_scope()
-            if plan.cleanup_marker is not None:
+            if plan.cleanup_scope_active:
                 self._cleanup_scope.pop()
             provenance.finish_scope(enclosing)
 
@@ -386,6 +388,8 @@ class IterationLowerer:
             scoped_statements.extend(self._lifetime.release_scope(managed))
             if marker_active and marker_referenced:
                 scoped_statements.extend(self._cleanup_scope.exit(plan.cleanup_marker))
+        if self._cleanup_scope.error_return:
+            scoped_statements.extend(self._lifetime.unwind_pad(falls_through))
         return IRBlock(stmts=scoped_statements)
 
     def iterable_result_is_owned(self, expression, type_expr, provenance: CallableProvenance) -> bool:

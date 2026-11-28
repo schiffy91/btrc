@@ -9,6 +9,9 @@ import ../Model.btrc;
 import ../runtime/Catalog.btrc;
 import ../runtime/References.btrc;
 import ./Cleanup.btrc;
+import ./JavaAdapters.btrc;
+import ./exceptions/Effects.btrc;
+import ./exceptions/Guards.btrc;
 import ./Realtime.btrc;
 import ./setjmp/Analysis.btrc;
 import ./setjmp/Safety.btrc;
@@ -16,6 +19,10 @@ import ./setjmp/Safety.btrc;
 class IROptimizer {
 	private SetjmpSafetyPlanner setjmpSafety;
 	private RuntimeHelperCatalog runtimeHelpers;
+	/* The error-effect owner; null for a caller that lowers without it. */
+	private ErrorEffectAnalysis? errorEffects;
+	/* --emit-error-effects asks for the effects of a module lowered either way. */
+	private bool errorEffectsRequested = false;
 	/* A module unit's externally linked definitions are reachable from other units. */
 	private bool moduleUnit = false;
 	/* Module unit: exported functions DCE dropped because they contain a
@@ -60,13 +67,50 @@ class IROptimizer {
 		return "";
 	}
 
-	public IROptimizer(SetjmpSafetyPlanner setjmpSafety, RuntimeHelperCatalog runtimeHelpers) {
+	public IROptimizer(SetjmpSafetyPlanner setjmpSafety, RuntimeHelperCatalog runtimeHelpers, ErrorEffectAnalysis? errorEffects = null) {
 		self.setjmpSafety = setjmpSafety;
 		self.runtimeHelpers = runtimeHelpers;
+		self.errorEffects = errorEffects;
+	}
+
+	public void requestErrorEffects() { self.errorEffectsRequested = true; }
+
+	/* Step 3: solve the module's error effects and delete what they prove
+	 * dead. Inert for a module lowered without error returns: nothing is read
+	 * unless --emit-error-effects asked for the facts, and nothing is ever
+	 * deleted. Under error returns Stage 4 guarded every call it could not
+	 * prove clean, and ErrorGuardPruner removes the guards, pads, handlers
+	 * and frame exits no error reaches
+	 * (docs/design/error-return-exceptions.md, sections 4.4 and 4.5). */
+	private void applyErrorEffects(IRModule module) {
+		module.errorEffects = null;
+		ErrorEffectAnalysis? analysis = self.errorEffects;
+		if (analysis == null || !(module.errorReturn || self.errorEffectsRequested)) { return; }
+		Vector<ErrorFunctionFlow> flows = analysis.flows(module);
+		ErrorEffectSolution solution = analysis.solve(flows);
+		if (module.errorReturn) { ErrorGuardPruner(module, analysis, solution).prune(flows); }
+		module.errorEffects = solution.lines();
 	}
 
 	/* Complete stage-five cascade.  Every operation consumes and mutates only
-     * structured IR plus immutable repositories supplied by the pipeline. */
+     * structured IR plus immutable repositories supplied by the pipeline.
+     *
+     * The order is normative and the reference IROptimizer.optimize runs the
+     * same one (error-return-exceptions.md section 4.6):
+     *
+     *  1. realtime verification, then the setjmp plan and its validators;
+     *  2. function and global reachability, including GPU kernels;
+     *  3. error effects (build clauses, solve, delete, verify), then the
+     *     other program fact that deletes statements from surviving bodies,
+     *     the program entries' cycle drains;
+     *  4. extern and type-declaration pruning;
+     *  5. unused parameters, prototype order, adapter numbering and the
+     *     renumbering of temporaries and labels;
+     *  6. runtime helper materialization and headers.
+     *
+     * Steps 2 and 4 are skipped without dead-code elimination; step 3 always
+     * runs. Externs and types are pruned after step 3 so a declaration only a
+     * removed statement named does not survive. */
 	public void optimize(IRModule module, bool eliminateDeadCode) {
 		/* Without DCE the module keeps the generic-instance callables the
 		 * reference lowers, and a deferred diagnostic one of them carries
@@ -89,8 +133,12 @@ class IROptimizer {
 		if (eliminateDeadCode) {
 			self.eliminateUnreachable(module);
 		}
+		self.applyErrorEffects(module);
+		self.deleteUnneededProgramBoundaries(module, CycleReturnBoundaryLowerer().releasesCyclableValues(module));
+		if (eliminateDeadCode) {
+			self.eliminateDeadDeclarations(module);
+		}
 		BtrccPhaseTimer.mark("o-dce");
-		CycleReturnBoundaryLowerer().installProgramBoundary(module);
 		self.normalizeUnusedParameters(module);
 		self.orderPrototypes(module);
 		self.renumberAdapters(module);
@@ -144,7 +192,12 @@ class IROptimizer {
 		for definition in module.functions {
 			if (self.droppedInvalid.has(definition.name)) { self.droppedInvalid.remove(definition.name); }
 		}
-		CycleReturnBoundaryLowerer().installProgramBoundaryWhen(module, programCyclableRelease);
+		/* Inert here until module units are lowered with error returns. */
+		self.applyErrorEffects(module);
+		self.deleteUnneededProgramBoundaries(module, programCyclableRelease);
+		if (eliminateDeadCode) {
+			self.eliminateDeadDeclarations(module);
+		}
 		self.normalizeUnusedParameters(module);
 		self.orderPrototypes(module);
 		self.renumberAdapters(module);
@@ -289,12 +342,86 @@ class IROptimizer {
 		for statement in node.stmts() { self.collectHostedNames(statement, unavailable, clean, named, referenced, declared); }
 	}
 
+	/* Step 3: drop the program entries' cycle drains from a program that needs
+	 * none. Lowering drains cycles at every exit of a program entry; a program
+	 * in which no surviving function releases a cyclable value has nothing to
+	 * drain there, which is known only after reachability, and a module unit
+	 * is told the program's answer. The calls go and nothing else moves: a
+	 * return keeps the temporary lowering gave it. Mirrors
+	 * IROptimizer._delete_unneeded_program_boundaries. */
+	private void deleteUnneededProgramBoundaries(IRModule module, bool programReleasesCyclableValues) {
+		if (programReleasesCyclableValues) { return; }
+		CycleReturnBoundaryLowerer boundaries = CycleReturnBoundaryLowerer();
+		for definition in module.functions {
+			if (definition.body != null && boundaries.isProgramEntry(definition.name)) { self.deleteProgramDrains(boundaries, definition.body); }
+		}
+	}
+
+	/* Remove the drains from each statement list the boundary lowerer rewrites. */
+	private void deleteProgramDrains(CycleReturnBoundaryLowerer boundaries, IRNode block) {
+		block.requirePayload(IR_PAYLOAD_CONTROL_SEQUENCE);
+		Vector<IRNode> kept = [];
+		for statement in block.stmts() {
+			if (!boundaries.isProgramDrain(statement)) { kept.push(statement); }
+		}
+		if (kept.length != block.stmts().length) { ((IRControlPayload)block.payload).stmtsStorage = kept; }
+		for statement in kept {
+			if (statement.kind == IRK_BLOCK || statement.kind == IRK_CASE) {
+				self.deleteProgramDrains(boundaries, statement);
+			} else if (statement.kind == IRK_IF) {
+				self.deleteProgramDrains(boundaries, ((IRControlPayload)statement.payload).thenBlock);
+				if (((IRControlPayload)statement.payload).elseBlock != null) { self.deleteProgramDrains(boundaries, ((IRControlPayload)statement.payload).elseBlock); }
+			} else if (statement.kind == IRK_WHILE || statement.kind == IRK_DO_WHILE || statement.kind == IRK_FOR) {
+				self.deleteProgramDrains(boundaries, ((IRControlPayload)statement.payload).body);
+			} else if (statement.kind == IRK_SWITCH) {
+				for switchCase in statement.args() { self.deleteProgramDrains(boundaries, switchCase); }
+			}
+		}
+	}
+
+	/* Step 2: unreachable globals, functions and GPU kernels. */
 	private void eliminateUnreachable(IRModule module) {
 		self.eliminateDeadGlobals(module);
 		self.eliminateDeadFunctions(module);
 		GpuPipeline.eliminateUnreachable(module);
+	}
+
+	/* Step 4: prototypes and type declarations the surviving code no longer
+	 * names. It follows every pass that removes statements from a live body. */
+	private void eliminateDeadDeclarations(IRModule module) {
 		self.eliminateDeadExterns(module);
 		self.eliminateDeadTypeDeclarations(module);
+	}
+
+	/* Whether `name` is a unit-numbered private helper that must keep internal
+	 * linkage in an archive (mirrors IROptimizer.is_unit_local_adapter). */
+	class bool isUnitLocalAdapter(string name) {
+		Vector<string> prefixes = ["__btrc_arc_slot_access_", "__btrc_mutex_value_access_", "__btrc_store_", "__btrc_cleanup_take_", "__btrc_lambda_", "__btrc_spawn_wrapper_"];
+		for prefix in prefixes {
+			if (!name.startsWith(prefix)) { continue; }
+			int index = prefix.length;
+			while (index < name.length && name[index] >= '0' && name[index] <= '9') { index = index + 1; }
+			if (index > prefix.length && (index == name.length || name[index] == '_')) { return true; }
+		}
+		return false;
+	}
+
+	/* Drop the definitions left unreachable once archives took their own
+	 * (mirrors IROptimizer.prune_post_archive). Without a program entry every
+	 * external definition stays a root, as in a module unit. The helpers in
+	 * `archiveHelpers` are the archives' to define, so the module keeps none. */
+	public void prunePostArchive(IRModule module, bool moduleUnit, Map<string, bool> archiveHelpers) {
+		self.moduleUnit = moduleUnit;
+		self.eliminateUnreachable(module);
+		self.eliminateDeadDeclarations(module);
+		self.renumberAdapters(module);
+		self.moduleUnit = false;
+		RuntimeReferenceCollector references = RuntimeReferenceCollector(self.runtimeHelpers);
+		Map<string, bool> requiredHelpers = references.requiredBy(module);
+		for name in archiveHelpers.keys() {
+			if (requiredHelpers.has(name)) { requiredHelpers.remove(name); }
+		}
+		self.runtimeHelpers.materializeInto(module, requiredHelpers, references.requiredHeaders());
 	}
 
 	/* A prototype with no definition in this module survives only while
@@ -1293,11 +1420,14 @@ class IROptimizer {
 		for statement in node.stmts() { self.collectAdapterUses(statement, members, firstUse); }
 	}
 
-	/* Number each function's compiler temporaries from 1, in allocation
-	 * order, skipping any number a non-temporary name in the function already
-	 * spells. Lowering draws every temporary from one counter, so without
-	 * this a function's names depended on how much else was lowered first,
-	 * including functions DCE later removed. Mirrors
+	/* Number each function's compiler temporaries and labels from 1, in
+	 * allocation order, skipping any number a non-generated name in the
+	 * function already spells. Lowering draws every temporary and every
+	 * generated label from one counter, so without this a function's names
+	 * depended on how much else was lowered first, including functions DCE
+	 * later removed. A label and the gotos that name it are one name in the
+	 * same sequence as the variables; a label the source wrote is not
+	 * generated and keeps its spelling. Mirrors
 	 * IROptimizer._renumber_temporaries in the Python owner. */
 	private int temporaryNumber(string name) {
 		int index = name.length - 1;
@@ -1306,10 +1436,14 @@ class IROptimizer {
 		return Strings.toInt(name.substring(index + 1, name.length - index - 1));
 	}
 
+	/* The nodes whose name takes part in renumbering: variables and their
+	 * declarations, and labels with the gotos that name them. */
+	private bool renumberedName(IRNode node) { return node.kind == IRK_VAR || node.kind == IRK_VAR_DECL || node.kind == IRK_LABEL || node.kind == IRK_GOTO; }
+
 	private void collectTemporaryNames(IRNode? node, Map<string, bool> generated, Map<string, int> temporaries, Vector<string> order, Map<string, bool> occupied) {
 		if (node == null) { return; }
 		int domain = node.payloadDomain();
-		if (node.kind == IRK_VAR || node.kind == IRK_VAR_DECL) {
+		if (self.renumberedName(node)) {
 			if (generated.has(node.name)) {
 				if (!temporaries.has(node.name)) {
 					temporaries.put(node.name, self.temporaryNumber(node.name));
@@ -1344,11 +1478,13 @@ class IROptimizer {
 	private void renameTemporaries(IRNode? node, Map<string, string> renamed) {
 		if (node == null) { return; }
 		int domain = node.payloadDomain();
-		if ((node.kind == IRK_VAR || node.kind == IRK_VAR_DECL) && renamed.has(node.name)) { node.name = renamed.get(node.name); }
+		if (self.renumberedName(node) && renamed.has(node.name)) { node.name = renamed.get(node.name); }
 		if (renamed.has(node.storageRoot)) { node.storageRoot = renamed.get(node.storageRoot); }
 		if (renamed.has(node.arrayStorageRoot)) { node.arrayStorageRoot = renamed.get(node.arrayStorageRoot); }
 		IRCleanupSlot? slot = (domain == IR_PAYLOAD_CALL ? ((IRCallPayload)node.payload).cleanupSlot : domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cleanupSlot : null);
 		if (slot != null && renamed.has(slot.name)) { slot.name = renamed.get(slot.name); }
+		/* A call's unwind names a label and follows it. */
+		if (domain == IR_PAYLOAD_CALL && renamed.has(((IRCallPayload)node.payload).unwind)) { ((IRCallPayload)node.payload).unwind = renamed.get(((IRCallPayload)node.payload).unwind); }
 		self.renameTemporaries(node.left, renamed);
 		self.renameTemporaries(node.right, renamed);
 		self.renameTemporaries((domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)node.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).operand : null), renamed);
@@ -1371,7 +1507,9 @@ class IROptimizer {
 		for statement in node.stmts() { self.renameTemporaries(statement, renamed); }
 	}
 
-	private void renumberBody(Vector<IRParam> params, IRNode? body, Map<string, bool> generated) {
+	/* `owner` is the function whose error exit and error state name a label
+	 * and a local of `body`; null for a body that has neither. */
+	private void renumberBody(Vector<IRParam> params, IRNode? body, Map<string, bool> generated, IRFunction? owner) {
 		Map<string, int> temporaries = {};
 		Vector<string> order = [];
 		Map<string, bool> occupied = {};
@@ -1405,14 +1543,18 @@ class IROptimizer {
 		}
 		self.renameTemporaries(body, placeholders);
 		self.renameTemporaries(body, finals);
+		if (owner != null) {
+			if (placeholders.has(owner.errorExit)) { owner.errorExit = finals.get(placeholders.get(owner.errorExit)); }
+			if (placeholders.has(owner.errorState)) { owner.errorState = finals.get(placeholders.get(owner.errorState)); }
+		}
 	}
 
 	private void renumberTemporaries(IRModule module) {
 		Map<string, bool> generated = module.temporaryNames.generated;
 		if (generated.length == 0) { return; }
-		for definition in module.functions { self.renumberBody(definition.params, definition.body, generated); }
+		for definition in module.functions { self.renumberBody(definition.params, definition.body, generated, definition); }
 		for declaration in module.objectiveCClasses {
-			for method in declaration.methods { self.renumberBody(method.params, method.body, generated); }
+			for method in declaration.methods { self.renumberBody(method.params, method.body, generated, null); }
 		}
 	}
 

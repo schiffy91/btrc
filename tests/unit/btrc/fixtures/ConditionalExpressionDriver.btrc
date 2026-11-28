@@ -20,8 +20,7 @@ class ConditionalBattery {
 
 	public ConditionalBattery(GrammarInfo grammar, FePackageTarget target) {
 		GeneratedHostedAbiData data = GeneratedHostedAbiData();
-		Map<string, bool> hosted = {};
-		for name in data.ownedNames() { hosted.put(name, true); }
+		Map<string, bool> hosted = FeConditionalEnvironment.hostedOwnedNames(data);
 		var rules = FeConditionalEnvironment.macroRulesFor(grammar.vocabulary, hosted, data);
 		Map<string, string> defines = {};
 		self.conditionals = FeSourceConditionals(FeConditionalEnvironment(target.operatingSystem, target.architecture, target.environment, rules, data, defines), grammar);

@@ -31,10 +31,13 @@ class CompilerCommand:
         *,
         file_io: CompilerFileIO | None = None,
         diagnostics: CompilerDiagnostics | None = None,
+        error_return: str | None = None,
     ) -> None:
         self.compiler = compiler
         self._diagnostics = diagnostics or CompilerDiagnostics()
         self._file_io = file_io or CompilerFileIO()
+        # The value of BTRC_ERROR_RETURN as the process entry read it.
+        self._error_return = error_return
 
     def argument_parser(self) -> argparse.ArgumentParser:
         parser = argparse.ArgumentParser(description="btrc transpiler")
@@ -104,6 +107,11 @@ class CompilerCommand:
             "--emit-optimized-ir",
             action="store_true",
             help="Print IR after optimization",
+        )
+        emit_group.add_argument(
+            "--emit-error-effects",
+            action="store_true",
+            help="Print the solved error effects: may-throw functions (T:), interface atoms (I:), R and E",
         )
         parser.add_argument(
             "--no-stdlib",
@@ -176,6 +184,8 @@ class CompilerCommand:
             return CompilerOutput.IR
         if args.emit_optimized_ir:
             return CompilerOutput.OPTIMIZED_IR
+        if args.emit_error_effects:
+            return CompilerOutput.ERROR_EFFECTS
         return CompilerOutput.C
 
     @staticmethod
@@ -227,6 +237,28 @@ class CompilerCommand:
         if result.message:
             print(result.message)
 
+    def _selected_error_return(self, *, module_units: bool = False, archives: bool = False) -> bool:
+        """Whether BTRC_ERROR_RETURN selects error-return exception lowering for this compile.
+
+        The switch exists while the compiler carries two lowerings
+        (docs/design/error-return-exceptions.md, sections 4.8 and 7.2); unset,
+        empty and 0 keep the setjmp one. A module-unit program and a
+        precompiled archive would link units of both lowerings against one
+        runtime, so each is refused until it is lowered under the switch too.
+        """
+
+        setting = self._error_return or "0"
+        if setting not in ("0", "1"):
+            print("error: BTRC_ERROR_RETURN must be 0 or 1", file=self._diagnostics.stderr)
+            raise SystemExit(1)
+        if setting == "1" and module_units:
+            print(f"error: {Compiler.ERROR_RETURN_MODULE_UNITS}", file=self._diagnostics.stderr)
+            raise SystemExit(1)
+        if setting == "1" and archives:
+            print(f"error: {Compiler.ERROR_RETURN_ARCHIVES}", file=self._diagnostics.stderr)
+            raise SystemExit(1)
+        return setting == "1"
+
     def _selected_target(self, requested: list[str] | None) -> str:
         """The canonical target label, checked after arguments and before any input is read."""
 
@@ -251,6 +283,7 @@ class CompilerCommand:
             if not self.compiler.stdlib_archive_available:
                 parser.error("--build-stdlib requires a configured stdlib archive repository")
             target = self._selected_target(args.target)
+            self._selected_error_return(archives=True)
             self._complete_action(self.compiler.build_stdlib_archive(args.build_stdlib, target))
             return 0
         if args.build_package is not None:
@@ -259,6 +292,7 @@ class CompilerCommand:
             if not args.output:
                 parser.error("--build-package requires -o/--output DIR")
             target = self._selected_target(args.target)
+            self._selected_error_return(archives=True)
             self._complete_action(self.compiler.build_package_archive(args.build_package, args.output, target))
             return 0
         if not args.input:
@@ -270,6 +304,9 @@ class CompilerCommand:
         if args.jobs is not None and not 1 <= args.jobs <= 64:
             parser.error("--jobs requires a worker count from 1 to 64")
         target = self._selected_target(args.target)
+        error_return = self._selected_error_return(
+            module_units=args.module_units, archives=args.stdlib is not None or bool(args.package_archive)
+        )
 
         output = self._requested_output(args)
         out_path = None if output is not CompilerOutput.C else self._file_io.output_path(args.input, args.output)
@@ -294,6 +331,7 @@ class CompilerCommand:
             module_units=args.module_units,
             module_jobs=args.jobs or ForkedModuleUnitWorkers.suggested_count(),
             target=target,
+            error_return=error_return,
         )
 
         result = self.compiler.compile(input_source, args.input, options)
@@ -334,6 +372,10 @@ class CompilerCommand:
             raise SystemExit(1)
         if output in (CompilerOutput.IR, CompilerOutput.OPTIMIZED_IR):
             self._diagnostics.dump_ir(result)
+            return 0
+        if output is CompilerOutput.ERROR_EFFECTS:
+            for line in result.error_effect_lines():
+                print(line, file=self._diagnostics.stdout)
             return 0
 
         if result.c_source is None or out_path is None:

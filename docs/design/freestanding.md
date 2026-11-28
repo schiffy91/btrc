@@ -68,7 +68,7 @@ unreached functions, helpers, GPU kernels, external declarations, and the
 transitive graph of unused enums/typedefs/function-pointer typedefs/tagged
 unions/structs/forwards. Thus an unused `popen`, `forkpty`, or native backend
 cannot drag its declarations or runtime feature into a freestanding unit. See
-[`src/compiler/python/ir/optimizer.py`](../../src/compiler/python/ir/optimizer.py).
+[`src/compiler/python/ir/optimization/optimizer.py`](../../src/compiler/python/ir/optimization/optimizer.py).
 
 ## Scope
 

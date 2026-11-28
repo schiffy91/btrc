@@ -40,7 +40,7 @@ from ..frontend.sources import (
 )
 from ..frontend.stage import FrontendParseResult, FrontendStage
 from ..ir.nodes import IRHelperDecl, IRInclude, IRMacroDef
-from ..ir.optimizer import HostedAvailabilityError, IROptimizer
+from ..ir.optimization.optimizer import HostedAvailabilityError, IROptimizer
 from ..ir.verifier import IRVerifier
 from ..lexer.lexer import Lexer, LexerError
 from ..parser.parser import ParseError, Parser
@@ -928,6 +928,7 @@ class CompilationPipeline:
             unit_facts=unit_facts,
             declarations_elsewhere=declarations_elsewhere,
             native_defines=native_defines,
+            error_return=options.error_return,
         )
 
     @staticmethod
@@ -956,6 +957,7 @@ class CompilationPipeline:
             dce=run_dce,
             runtime_catalog=self.runtime_catalog,
             freestanding_runtime=self.freestanding_runtime,
+            error_effects=options.output is CompilerOutput.ERROR_EFFECTS,
         )
         optimized = optimizer.optimize()
         self._finalize_optimized_ir(optimized)
@@ -1179,7 +1181,7 @@ class CompilationPipeline:
             # takes its own, so its program is checked after the partition.
             label = source.native_plan.target.label
             module = self.optimize(module, options, profile, None if uses_archive else label)
-            if options.output is CompilerOutput.OPTIMIZED_IR:
+            if options.output in (CompilerOutput.OPTIMIZED_IR, CompilerOutput.ERROR_EFFECTS):
                 return self._result(source, options, profile, ir_module=module, **common)
             if uses_archive:
                 start = time.perf_counter()

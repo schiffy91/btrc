@@ -1,0 +1,30 @@
+/* Drives the self-hosted package archive repository for its interchange
+ * tests: one JSON request names a publication or a load, and the answer is
+ * "ok" or the refusal. */
+
+import Library.Core.Data.JSON;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem.IO;
+
+import ../../../../src/compiler/btrc/artifacts/PackageArchive.btrc;
+import ../../../../src/compiler/btrc/cli/Driver.btrc;
+
+int main(int argc, char** argv) {
+	if (argc != 2) { return 2; }
+	JSONValue input = JSONValue.parse(Path.readAll(Strings.copy(argv[1])));
+	PackageArtifactRepository repository = PackageArtifactRepository(BtrccArtifactPublisher(), input.get("toolchain").asString());
+	try {
+		if (input.get("mode").asString() == "publish") {
+			Map<string, string> sources = {};
+			for path in input.get("sources").keys() { sources.put(path, input.get("sources").get(path).asString()); }
+			repository.publish(input.get("out_dir").asString(), input.get("package").asString(), input.get("package_root").asString(), sources, input.get("header").asString(), input.get("implementation").asString(), input.get("link_plan").asString(), input.get("metadata"), input.get("target").asString());
+		} else {
+			repository.load(input.get("archive").asString(), input.get("target").asString());
+		}
+	} catch (string error) {
+		print(error);
+		return 1;
+	}
+	print("ok");
+	return 0;
+}

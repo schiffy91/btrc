@@ -30,7 +30,7 @@ from ..ir.lowering.exceptions import ExceptionLowerer, FunctionEffect, Parameter
 from ..ir.lowering.session import ModuleLoweringFacts, ProgramLoweringFacts
 from ..ir.lowering.types import CodegenError
 from ..ir.nodes import CType, IRCall, IRFunctionRef, IRInclude, IRModule, IRNode, IRVar
-from ..ir.optimizer import IROptimizer
+from ..ir.optimization.optimizer import IROptimizer
 from ..ir.verifier import IRVerifier
 from ..runtime.catalog import RuntimeHelperCatalog
 from ..syntax.ast.codec import AstCanonicalRenderer
@@ -1109,7 +1109,15 @@ class ModuleUnitCompiler:
     @classmethod
     def _cache_context(cls, options: CompilerOptions, target: str, native_defines: Sequence[tuple[str, str]]) -> str:
         digest = hashlib.sha256(b"btrc-module-context-v1\n")
-        for flag in (options.debug, options.dce, options.strict_imports, options.include_stdlib, options.stdlib_strict):
+        for flag in (
+            options.debug,
+            options.dce,
+            options.strict_imports,
+            options.include_stdlib,
+            options.stdlib_strict,
+            # The exception lowering, while there are two of them.
+            options.error_return,
+        ):
             cls._append_key_field(digest, "1" if flag else "0")
         for value in (
             target,

@@ -110,6 +110,34 @@ immutable file snapshot in 64 KiB reads. The self-host writer revalidates resolv
 outputs after waiting for the generation owner, before persisting recovery intent;
 outputs redirected into private state are rejected without creating that intent.
 
+## Package archives
+
+`--build-package PKG_DIR -o DIR` compiles one package without dead-code
+elimination and publishes four files into `DIR`: `<name>.h`, `<name>.c`,
+`<name>.link.json` and, last, `<name>.manifest`. `--package-archive DIR`
+(repeatable) links a program against such an archive: the compiler
+authenticates the manifest, removes the archive's declarations from its own
+module, includes the archive header and prunes what only archive code reached.
+`btrc-native-plan --package-archive DIR=LIB` loads the same manifest when it
+links the static or shared library built from the archive.
+
+Both CLIs implement this, in `artifacts/package_archive.py` and
+`artifacts/PackageArchive.btrc`. The manifest is canonical JSON: sorted keys,
+no insignificant whitespace, UTF-8. It records the SHA-256 of each payload, the
+digest of every source that reached the compile, the canonical target label,
+the `targets.toml` fingerprint and a `toolchain` stamp. The stamp is the
+compiler build identity described under "Module record interchange" below: the
+reference compiler's `ToolchainFingerprint.compiler_identity()` and the
+identity `BtrccCompilerIdentity` resolves for the self-hosted binary. Two
+compilers built from one source tree with a valid build receipt stamp the same
+value and accept each other's archives; any other pairing is refused as a
+different compiler version. The payloads go through the regular-file
+transaction as publication `btrc-pkg-<name>`, and a reader refuses an archive
+whose journal is pending.
+
+The self-hosted compiler does not build or consume the stdlib archive
+(`--build-stdlib`, `--stdlib`).
+
 ## Module record interchange
 
 Compiler builds capture a source snapshot before transpilation and publish it

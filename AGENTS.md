@@ -24,7 +24,7 @@ The verification matrix last recorded green on `1cadaf4`: `make test` at
 bootstrap` reaching its byte-stable fixed point. Caveats when you read a green
 run:
 
-- The boundary manifest holds **319** records
+- The boundary manifest holds **365** records
   (`src/tests/fixtures/compiler_boundaries/manifest.toml`, checked by
   `test_boundary_manifest.py`).
   Some observed-behavior capabilities are skipped inside the nix shell as
@@ -205,6 +205,8 @@ PIPELINE:
   - String/collection methods → runtime helper calls
   - Operator overloading → method calls
   - Static inheritance/member lowering and interface-contract validation
+  - Cycle boundaries: a drain at each exit of a public collection method
+    that batched an explicit release, and of every program entry
 - **Produces structured IR nodes** (IRIf, IRCall, IRFor, IRBinOp, etc.)
 - **NEVER produces C text.** Runtime helpers are pre-authored as cohesive assets
   under `src/runtime/c/` and described by the shared runtime manifest; IR
@@ -214,8 +216,9 @@ PIPELINE:
 - Computes one structured function/global reachability graph
 - Removes unreachable functions, globals, helpers, GPU kernels, externs,
   and typed C declarations with their transitive dependencies
-- Installs required cycle boundaries, normalizes unused parameters, and
-  rematerializes live runtime dependencies
+- Deletes the program entries' cycle drains when the program releases no
+  cyclable value (lowering installs every cycle boundary), normalizes unused
+  parameters, and rematerializes live runtime dependencies
 
 #### Stage 6: C Emitter
 - Simple recursive tree walk over IR nodes
@@ -242,10 +245,16 @@ PIPELINE:
 
 ### Shared runtime and hosted ABI
 
-- `src/runtime/c/manifest.toml` is the single runtime-helper manifest.
+- `src/runtime/core/manifest.toml` is the single runtime-helper manifest.
 - The pre-authored runtime assets are `btrc_rt.h`, `core.c`,
   `cycles.c`, `mutex.c`, `process.c`, `strings.c`, `threads.c`, `trycatch.c`,
-  and `gpu.c` in `src/runtime/c/`.
+  `errors.c` and `gpu.c` in `src/runtime/core/`. `errors.c` is the
+  error-return exception runtime (`docs/design/error-return-exceptions.md`):
+  until the setjmp lowering is deleted, one runtime serves both, and a helper
+  whose behaviour differs tests `BTRC_ERROR_RETURN` with an ordinary `if`.
+  A helper row that can return with the thread's error pending says
+  `error_effect = ["raise"]`; the generator checks the key against the
+  manifest's dependencies.
 - Runtime metadata is generated into
   `src/compiler/python/runtime/generated.py` and
   `src/compiler/btrc/generated/runtime/Catalog.btrc`; handwritten catalog,
@@ -254,17 +263,25 @@ PIPELINE:
 - `src/language/hosted_abi.toml` generates
   `src/compiler/python/abi/generated.py` and
   `src/compiler/btrc/generated/hosted_abi/Tables.btrc`.
+- Its per-target availability tables are factored by OS family
+  (`[[platform_families]]`, `docs/design/hosted-abi-families.md`): a target
+  row lists only the `[platform]` names its family chain does not, and each
+  compiler's `HostedAbiRepository` expands a row along its chain. Never edit
+  that section, or its `family` and `parent` keys, by hand:
+  `python3 -m src.compiler.codegen.main fold-platform` merges an extracted
+  row (`--fragment`) and moves rows between families (`--family`,
+  `--parent`, `--remove`) without changing what any other target lacks.
 - `src/language/targets.toml` is the compilation-target spec:
   the target rows, the predefined-macro table that `#if` evaluates, and the
   reserved and foreign macro name lists. `TargetManifest` in
-  `tools/compiler_codegen/hosted_abi.py` validates it and renders it into the
+  `src/compiler/codegen/hosted_abi.py` validates it and renders it into the
   same two hosted-ABI modules (`TARGET_*` tables;
   `GeneratedHostedAbiData.targetRows()` and its siblings). Selection and
   classification belong to each compiler's conditional-environment owner.
 - Generated modules contain data/schema declarations only, with one
   exception: the self-hosted `generated/ast/Node.btrc` also carries generated
   `name()`/`nameMut()` accessors for the lazily allocated list fields named in
-  `_LAZY_LIST_FIELDS` (`tools/compiler_codegen/ast.py`, which rejects a name
+  `_LAZY_LIST_FIELDS` (`src/compiler/codegen/ast.py`, which rejects a name
   that is not an ASDL list field). Those accessors own only that storage's
   allocation and its shared-empty guard. Generated Python
   rows use immutable value types; generated btrc rows expose public fields
@@ -357,7 +374,7 @@ prove the strict-import path.
 
 ### File Structure
 
-The exact 89-file production inventory, with each file's owner, is normative
+The exact 100-file production inventory, with each file's owner, is normative
 in [`docs/design/compiler-structure.md`](docs/design/compiler-structure.md);
 `src/tests/python/test_python_compiler_structure.py` checks it against the tree.
 
@@ -370,7 +387,7 @@ and their golden output live alongside the topic-organized corpus in
 ## btrc Compiler (src/compiler/btrc/)
 
 The self-hosted compiler implements the same six-stage pipeline with fat tagged
-AST and IR nodes. Its destination contains exactly 97 `.btrc` files: 94
+AST and IR nodes. Its destination contains exactly 107 `.btrc` files: 104
 compiler/generated files (including the three `cli/` host entries) and three
 stage-inspection tool files. Only
 `Compiler.btrc` and the thin `BtrccMain.btrc` process entry point remain at the
@@ -378,6 +395,7 @@ package root. The owned packages are:
 
 ```text
 cli/                              BtrccDriver and Windows/macOS host entry points
+artifacts/                        package archive publisher, manifest and repository
 pipeline/                         stage manifest, mutable options/results, CompilerPipeline, ModuleUnitCompiler
 syntax/                           grammar, tokens, identity/canonical rendering, types, literals
 generated/ast/                    ASDL-generated Node data/schema plus lazy list accessors
@@ -394,8 +412,10 @@ ir/                               stage manifest, structured model, CEmitter
 ir/runtime/                       runtime catalog and reference collector
 ir/lowering/                      context, composition, and domain lowerers
 ir/lowering/ownership/            six ownership lowerers
+ir/lowering/native/               shared boundary owner and the C, COM, C++, Java and Objective-C adapter lowerers
 ir/gpu/                           WGSL emitter and GPU pipeline
 ir/optimization/                  optimizer, cleanup, and realtime validation
+ir/optimization/exceptions/       error effects and guard deletion
 ir/optimization/setjmp/           effect analysis and safety planning
 tools/                            lexer, parser and frontend inspection entry points
 ```
@@ -410,7 +430,7 @@ and the parse inspection tool calls that owner; generated `Node` data owns no
 formatting behavior. The unified generator check structurally verifies that
 the handwritten renderer covers every ASDL constructor and field.
 
-The exact 97-file inventory is normative in
+The exact 107-file inventory is normative in
 `docs/design/compiler-structure.md`. Stage manifests contain imports only;
 implementation behavior belongs to the concrete owner. The unified language
 runner executes the corpus through both compilers, and the bootstrap suite
@@ -449,6 +469,7 @@ and finish on the full matrix below.
 | `--emit-ast` | Canonical AST dump |
 | `--emit-ir` | IR tree dump (after IR gen, before optimizer) |
 | `--emit-optimized-ir` | IR tree dump (after optimizer) |
+| `--emit-error-effects` | Solved error effects: `T:` may-throw functions, `I:` interface atoms, `R`, `E` |
 | (default) | C source file |
 
 ### Test Categories

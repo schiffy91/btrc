@@ -130,7 +130,11 @@ static inline void __btrc_arc_validate(void* object) {
         exit(1);
     }
 }
-
+/* btrc-runtime-helper:end __btrc_arc_validate */
+/* The unlocked check is a row of its own: a unit can carry the collector,
+ * which validates headers, without any ARC mutation, the only code that
+ * checks them unlocked, and clang rejects an unused function. */
+/* btrc-runtime-helper:begin __btrc_arc_validate_unlocked */
 static inline void __btrc_arc_validate_unlocked(void* object) {
 #if !defined(__BTRC_ARC_CHECKS)
     (void)object;
@@ -156,7 +160,7 @@ static inline void __btrc_arc_validate_unlocked(void* object) {
         exit(1);
     }
 }
-/* btrc-runtime-helper:end __btrc_arc_validate */
+/* btrc-runtime-helper:end __btrc_arc_validate_unlocked */
 /* btrc-runtime-helper:begin __btrc_destroyed_tracking */
 /* ARC cascade-destroy tracking: avoid reading freed memory */
 /* __btrc_tls.tracking, __btrc_tls.destroyed and __btrc_tls.destroyed_count live in the thread-local record __btrc_tls. */
@@ -687,7 +691,10 @@ static void __btrc_arc_topology_complete(
 
 static _Noreturn void __btrc_arc_raise_unlocked(
         const __btrc_arc_type* type, const char* message) {
-    if (type && type->raise) type->raise(message);
+    /* An error return needs a guard after the call that raised, and none
+     * follows a helper that reaches this: under that lowering the failure is
+     * fatal where it happens. */
+    if (!BTRC_ERROR_RETURN && type && type->raise) type->raise(message);
     fprintf(stderr, "Unhandled exception: %s\n", message);
     exit(1);
 }
@@ -983,8 +990,11 @@ static int __btrc_arc_reverse_proves_live(void* object) {
     return 0;
 }
 /* btrc-runtime-helper:end __btrc_arc_reverse_proves_live */
-/* btrc-runtime-helper:begin __btrc_arc_retain */
-static inline int __btrc_arc_retain(void* object) {
+/* btrc-runtime-helper:begin __btrc_arc_retain_checked */
+/* The retain behind both forms. On a destroying object the plain form does not
+ * return; the try form (`recoverable`) unlocks and returns 1, and
+ * __btrc_arc_try_retain raises. */
+static inline int __btrc_arc_retain_checked(void* object, int recoverable) {
     if (!object) return 0;
     size_t stripe = __btrc_arc_my_stripe();
     __btrc_arc_mutator_enter(stripe);
@@ -995,6 +1005,7 @@ static inline int __btrc_arc_retain(void* object) {
     if (atomic_load_explicit(&header->state, memory_order_acquire) != __BTRC_ARC_LIVE) {
         __btrc_arc_obj_unlock(object);
         __btrc_arc_mutator_leave(stripe);
+        if (recoverable) return 1;
         __btrc_arc_raise_unlocked(
             type, "cannot retain destroying managed object");
     }
@@ -1011,10 +1022,16 @@ static inline int __btrc_arc_retain(void* object) {
     __btrc_arc_mutator_leave(stripe);
     return 0;
 }
+/* btrc-runtime-helper:end __btrc_arc_retain_checked */
+/* btrc-runtime-helper:begin __btrc_arc_retain */
+static inline int __btrc_arc_retain(void* object) {
+    return __btrc_arc_retain_checked(object, 0);
+}
 /* btrc-runtime-helper:end __btrc_arc_retain */
-/* btrc-runtime-helper:begin __btrc_arc_retain_edge */
-static inline int __btrc_arc_retain_edge(
-        void* object, void* owner) {
+/* btrc-runtime-helper:begin __btrc_arc_retain_edge_checked */
+/* The edge retain behind both forms: see __btrc_arc_retain_checked. */
+static inline int __btrc_arc_retain_edge_checked(
+        void* object, void* owner, int recoverable) {
     if (!object) return 0;
     size_t stripe = __btrc_arc_my_stripe();
     __btrc_arc_mutator_enter(stripe);
@@ -1029,6 +1046,7 @@ static inline int __btrc_arc_retain_edge(
         if (obj_state != __BTRC_ARC_LIVE || owner_bad) {
             if (owner_bad) error_type = __btrc_arc_header_of(owner)->type;
             __btrc_arc_mutator_leave(stripe);
+            if (recoverable) return 1;
             __btrc_arc_raise_unlocked(
                 error_type, "cannot retain destroying managed object");
         }
@@ -1056,6 +1074,7 @@ static inline int __btrc_arc_retain_edge(
         if (owner_bad) error_type = __btrc_arc_header_of(owner)->type;
         __btrc_arc_unlock_objs(locks, lock_count);
         __btrc_arc_mutator_leave(stripe);
+        if (recoverable) return 1;
         __btrc_arc_raise_unlocked(
             error_type, "cannot retain destroying managed object");
     }
@@ -1069,10 +1088,17 @@ static inline int __btrc_arc_retain_edge(
     __btrc_arc_mutator_leave(stripe);
     return 0;
 }
-/* btrc-runtime-helper:end __btrc_arc_retain_edge */
-/* btrc-runtime-helper:begin __btrc_arc_adopt_edge */
-static inline int __btrc_arc_adopt_edge(
+/* btrc-runtime-helper:end __btrc_arc_retain_edge_checked */
+/* btrc-runtime-helper:begin __btrc_arc_retain_edge */
+static inline int __btrc_arc_retain_edge(
         void* object, void* owner) {
+    return __btrc_arc_retain_edge_checked(object, owner, 0);
+}
+/* btrc-runtime-helper:end __btrc_arc_retain_edge */
+/* btrc-runtime-helper:begin __btrc_arc_adopt_edge_checked */
+/* The edge adoption behind both forms: see __btrc_arc_retain_checked. */
+static inline int __btrc_arc_adopt_edge_checked(
+        void* object, void* owner, int recoverable) {
     if (!object) return 0;
     size_t stripe = __btrc_arc_my_stripe();
     __btrc_arc_mutator_enter(stripe);
@@ -1095,6 +1121,7 @@ static inline int __btrc_arc_adopt_edge(
             if (owner_bad) error_type = __btrc_arc_header_of(owner)->type;
             if (lock_owner) __btrc_arc_obj_unlock(owner);
             __btrc_arc_mutator_leave(stripe);
+            if (recoverable) return 1;
             __btrc_arc_raise_unlocked(
                 error_type, "cannot retain destroying managed object");
         }
@@ -1126,6 +1153,7 @@ static inline int __btrc_arc_adopt_edge(
         if (owner_bad) error_type = __btrc_arc_header_of(owner)->type;
         __btrc_arc_unlock_objs(locks, lock_count);
         __btrc_arc_mutator_leave(stripe);
+        if (recoverable) return 1;
         __btrc_arc_raise_unlocked(
             error_type, "cannot retain destroying managed object");
     }
@@ -1141,6 +1169,12 @@ static inline int __btrc_arc_adopt_edge(
     __btrc_arc_unlock_objs(locks, lock_count);
     __btrc_arc_mutator_leave(stripe);
     return 0;
+}
+/* btrc-runtime-helper:end __btrc_arc_adopt_edge_checked */
+/* btrc-runtime-helper:begin __btrc_arc_adopt_edge */
+static inline int __btrc_arc_adopt_edge(
+        void* object, void* owner) {
+    return __btrc_arc_adopt_edge_checked(object, owner, 0);
 }
 /* btrc-runtime-helper:end __btrc_arc_adopt_edge */
 /* btrc-runtime-helper:begin __btrc_arc_unlink_edge */
@@ -1469,11 +1503,15 @@ static inline int __btrc_arc_release_locked_obj(
     return 0;
 }
 /* btrc-runtime-helper:end __btrc_arc_release_impl */
-/* btrc-runtime-helper:begin __btrc_arc_replace_edge */
-static inline int __btrc_arc_replace_edge(
+/* btrc-runtime-helper:begin __btrc_arc_replace_edge_checked */
+/* The edge replacement behind both forms. Publishing a replacement is a
+ * retain, so the try form may refuse it: `recoverable` unlocks and returns -1
+ * with the slot unchanged, and __btrc_arc_try_replace_edge raises. Clearing
+ * the slot (a NULL replacement) is a release and is never recoverable. */
+static inline int __btrc_arc_replace_edge_checked(
         volatile void* slot_storage, __btrc_arc_slot_access_fn access,
         void* replacement, void* owner,
-        const __btrc_arc_type* fallback, int adopt) {
+        const __btrc_arc_type* fallback, int adopt, int recoverable) {
     if (!slot_storage || !access || !owner) {
         fprintf(stderr, "btrc: managed edge replacement requires a slot and owner\n");
         exit(1);
@@ -1518,6 +1556,7 @@ static inline int __btrc_arc_replace_edge(
         __btrc_arc_unlock_objs(locks, lock_count);
         __btrc_arc_slot_unlock(slot_s);
         __btrc_arc_mutator_leave(stripe);
+        if (recoverable) return -1;
         __btrc_arc_raise_unlocked(
             error_type, "cannot retain destroying managed object");
         return -1;
@@ -1608,7 +1647,57 @@ static inline int __btrc_arc_replace_edge(
     if (__btrc_tls.arc_deferred_head) __btrc_arc_drain_deferred(0);
     return 0;
 }
+/* btrc-runtime-helper:end __btrc_arc_replace_edge_checked */
+/* btrc-runtime-helper:begin __btrc_arc_replace_edge */
+static inline int __btrc_arc_replace_edge(
+        volatile void* slot_storage, __btrc_arc_slot_access_fn access,
+        void* replacement, void* owner,
+        const __btrc_arc_type* fallback, int adopt) {
+    return __btrc_arc_replace_edge_checked(
+        slot_storage, access, replacement, owner, fallback, adopt, 0);
+}
 /* btrc-runtime-helper:end __btrc_arc_replace_edge */
+/* btrc-runtime-helper:begin __btrc_arc_try_retain */
+/* The try forms raise where the plain forms are fatal. Lowering calls one only
+ * in the body of a destructor hook or a generated destroy function, and always
+ * places a guard after it. Each returns non-zero when it raised. */
+static inline int __btrc_arc_try_retain(void* object) {
+    if (!__btrc_arc_retain_checked(object, 1)) return 0;
+    __btrc_error_raise("cannot retain destroying managed object");
+    return 1;
+}
+/* btrc-runtime-helper:end __btrc_arc_try_retain */
+/* btrc-runtime-helper:begin __btrc_arc_try_retain_edge */
+static inline int __btrc_arc_try_retain_edge(
+        void* object, void* owner) {
+    if (!__btrc_arc_retain_edge_checked(object, owner, 1)) return 0;
+    __btrc_error_raise("cannot retain destroying managed object");
+    return 1;
+}
+/* btrc-runtime-helper:end __btrc_arc_try_retain_edge */
+/* btrc-runtime-helper:begin __btrc_arc_try_adopt_edge */
+static inline int __btrc_arc_try_adopt_edge(
+        void* object, void* owner) {
+    if (!__btrc_arc_adopt_edge_checked(object, owner, 1)) return 0;
+    __btrc_error_raise("cannot retain destroying managed object");
+    return 1;
+}
+/* btrc-runtime-helper:end __btrc_arc_try_adopt_edge */
+/* btrc-runtime-helper:begin __btrc_arc_try_replace_edge */
+/* For a replacement that is not NULL. With NULL the call is a release and
+ * lowering uses __btrc_arc_replace_edge. */
+static inline int __btrc_arc_try_replace_edge(
+        volatile void* slot_storage, __btrc_arc_slot_access_fn access,
+        void* replacement, void* owner,
+        const __btrc_arc_type* fallback, int adopt) {
+    int status = __btrc_arc_replace_edge_checked(
+        slot_storage, access, replacement, owner, fallback, adopt,
+        replacement != NULL);
+    if (status == 0) return 0;
+    __btrc_error_raise("cannot retain destroying managed object");
+    return status;
+}
+/* btrc-runtime-helper:end __btrc_arc_try_replace_edge */
 /* btrc-runtime-helper:begin __btrc_arc_release */
 static inline int __btrc_arc_release(
         void* object, const __btrc_arc_type* type) {
@@ -1777,6 +1866,10 @@ static inline int __btrc_arc_destroy_slot(
         __btrc_arc_obj_unlock(object);
         __btrc_arc_slot_unlock(slot_s);
         __btrc_arc_mutator_leave(stripe);
+        if (BTRC_ERROR_RETURN) {
+            __btrc_error_raise("cannot delete shared managed object");
+            return 0;
+        }
         __btrc_arc_raise_unlocked(
             type, "cannot delete shared managed object");
     }
@@ -1840,6 +1933,10 @@ static inline int __btrc_arc_destroy_edge(
         __btrc_arc_unlock_objs(locks, lock_count);
         __btrc_arc_slot_unlock(slot_s);
         __btrc_arc_mutator_leave(stripe);
+        if (BTRC_ERROR_RETURN) {
+            __btrc_error_raise("cannot delete shared managed object");
+            return 0;
+        }
         __btrc_arc_raise_unlocked(
             type, "cannot delete shared managed object");
     }
@@ -2684,6 +2781,17 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
     first_error[0] = '\0';
     __btrc_raise_fn first_raise = NULL;
     int has_error = 0;
+    /* Under error returns, hooks, destroy functions and the foreign releases
+     * they make run with the flag clear: an error that is already propagating
+     * waits here for the whole drain. No error leaves the drain, so a release
+     * cannot raise. */
+    char parked_error[sizeof __btrc_tls.error_msg];
+    int has_parked = BTRC_ERROR_RETURN && __btrc_tls.error_pending;
+    parked_error[0] = '\0';
+    if (has_parked) {
+        memcpy(parked_error, __btrc_tls.error_msg, sizeof parked_error);
+        __btrc_tls.error_pending = 0;
+    }
     for (;;) {
         void* object = __btrc_tls.arc_deferred_head;
         if (object) {
@@ -2704,6 +2812,16 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
                 __btrc_arc_lock_relax();
 
             if (type->visit || type->hook) cascade = 1;
+            if (BTRC_ERROR_RETURN) {
+                /* A hook failure does not come back from the guard. An error
+                 * that leaves a destroy function is fatal in the same way. */
+                if (type->hook && !suppress_hook)
+                    (void)type->guard(type->hook, object, NULL, 0);
+                type->destroy(object);
+                if (__btrc_tls.error_pending)
+                    __btrc_arc_raise_unlocked(type, __btrc_tls.error_msg);
+                continue;
+            }
             if (type->hook && !suppress_hook) {
                 char error[1024];
                 error[0] = '\0';
@@ -2735,6 +2853,10 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
             &__btrc_arc_shared.stripes[stripe].drains, 1, memory_order_release) <= 0) {
         fprintf(stderr, "btrc: invalid ARC drain count\n");
         exit(1);
+    }
+    if (has_parked) {
+        memcpy(__btrc_tls.error_msg, parked_error, sizeof parked_error);
+        __btrc_tls.error_pending = 1;
     }
     if (has_error) {
         __btrc_arc_type transport = {
@@ -2877,3 +2999,10 @@ static inline void __btrc_cycle_state_cleanup(void) {
     __btrc_arc_unlock_raw();
 }
 /* btrc-runtime-helper:end __btrc_cycle_state_cleanup */
+/* btrc-runtime-helper:begin __btrc_program_cycle_boundary */
+/* The drain at each exit of a program entry. It has its own name so the
+ * optimizer can delete it when the program releases no cyclable value. */
+static void __btrc_program_cycle_boundary(void) {
+    (void)__btrc_flush_cycles();
+}
+/* btrc-runtime-helper:end __btrc_program_cycle_boundary */

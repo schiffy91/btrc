@@ -1780,7 +1780,7 @@ their documented backend runtimes through the emitted link plan.
 Runtime helper source has one shared home. `src/runtime/c/manifest.toml`
 describes names, dependencies, headers, features, source markers, and stable
 catalog order for the pre-authored `core.c`, `cycles.c`,
-`mutex.c`, `process.c`, `strings.c`, `threads.c`, `trycatch.c`, and `gpu.c`
+`mutex.c`, `process.c`, `strings.c`, `threads.c`, `trycatch.c`, `errors.c`, and `gpu.c`
 assets plus `btrc_rt.h` (about 5k lines in total). The unified generator emits
 immutable metadata to `src/compiler/python/runtime/generated.py` and
 `src/compiler/btrc/generated/runtime/Catalog.btrc`; retained catalog owners in
@@ -1840,7 +1840,7 @@ src/
       manifest.toml            # Helper metadata and deterministic catalog order
       btrc_rt.h                # Retargetable runtime seam
       core.c cycles.c mutex.c process.c
-      strings.c threads.c trycatch.c gpu.c
+      strings.c threads.c trycatch.c errors.c gpu.c
     windows/                   # MinGW-w64 POSIX compatibility layer
 
   compiler/
@@ -1859,7 +1859,7 @@ src/
       ir/
         nodes.py               # Complete typed IR model and IRModule
         verifier.py            # IR schema and invariant verification
-        optimizer.py           # Complete IROptimizer pass owner
+        optimization/          # IROptimizer: the complete Stage 5 pass owner
         lowering/              # Composition root plus one owner per domain
                                #   (declarations, classes, functions, types, expressions,
                                #   calls, storage, ownership, statements, control flow,

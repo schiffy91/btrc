@@ -1,0 +1,829 @@
+/* try, catch, finally and throw lowering (mirrors ExceptionLowerer in
+ * src/compiler/python/ir/lowering/exceptions.py). StatementLowerer owns
+ * recursive statement lowering and hands this owner the try statements and
+ * throws it meets; the bodies of a try come back through ITryBodyLowering. */
+
+import Library.Core.Text.Strings;
+
+import ../../analyzer/Models.btrc;
+import ../../analyzer/ownership/Values.btrc;
+import ../../analyzer/Types.btrc;
+import ../../analyzer/validation/ControlFlow.btrc;
+import ../../analyzer/validation/Types.btrc;
+import ../../generated/ast/Node.btrc;
+import ../Model.btrc;
+import ./CallableFlow.btrc;
+import ./Context.btrc;
+import ./ControlFlow.btrc;
+import ./Expressions.btrc;
+import ./ownership/Lifetime.btrc;
+import ./Strings.btrc;
+import ./Types.btrc;
+
+class TryJumpFrame {
+	public bool interceptReturn;
+	public bool interceptBreak;
+	public bool interceptContinue;
+	public bool hasReturnSlot;
+	public string actionName;
+	public string returnName;
+	public IRNode? returnDecl = null;
+	public string tryExitLabel;
+	public string catchExitLabel;
+	public int managedDepth;
+	public int cleanupDepth;
+	public int controlDepth;
+	public int callableDepth;
+	public bool inTryBranch = true;
+	public bool tryExitUsed = false;
+	public bool catchExitUsed = false;
+	public Vector<CallableFlowSnapshot> escapeFlows = [];
+	public Vector<CallableFlowSnapshot> returnFlows = [];
+	public Vector<CallableFlowSnapshot> breakFlows = [];
+	public Vector<CallableFlowSnapshot> continueFlows = [];
+
+	public TryJumpFrame(bool interceptReturn, bool interceptBreak, bool interceptContinue, bool hasReturnSlot, string actionName, string returnName, IRNode? returnDecl, string tryExitLabel, string catchExitLabel, int managedDepth, int cleanupDepth, int controlDepth, int callableDepth) {
+		self.interceptReturn = interceptReturn;
+		self.interceptBreak = interceptBreak;
+		self.interceptContinue = interceptContinue;
+		self.hasReturnSlot = hasReturnSlot;
+		self.actionName = actionName;
+		self.returnName = returnName;
+		if (returnDecl != null) { self.returnDecl = returnDecl; }
+		self.tryExitLabel = tryExitLabel;
+		self.catchExitLabel = catchExitLabel;
+		self.managedDepth = managedDepth;
+		self.cleanupDepth = cleanupDepth;
+		self.controlDepth = controlDepth;
+		self.callableDepth = callableDepth;
+	}
+}
+
+class TryJumpState {
+	public Vector<TryJumpFrame> frames = [];
+}
+
+/* What try lowering asks of the statement owner: the bodies a try wraps,
+ * and the exits it dispatches to once a `finally` has run. */
+interface ITryBodyLowering {
+	IRNode lowerBlock(Node block, Map<string, Node> varTypes, CallableFlowState callableFlow);
+	IRNode lowerBlockWithBindings(Node block, Map<string, Node> varTypes, Vector<IRNode> declarations, Vector<string> sourceNames, Vector<Node> types, Vector<bool> owned, CallableFlowState callableFlow, Vector<bool>? retainOnBind, Vector<IRNode>? bodyPrologue);
+	void emitCleanupScopeExit(string marker, Vector<IRNode> out);
+	void lowerPreparedReturn(IRNode? value, Vector<IRNode> output, CallableFlowState callableFlow);
+	void lowerBreakInto(Vector<IRNode> out, CallableFlowState callableFlow);
+	void lowerContinueInto(Vector<IRNode> out, CallableFlowState callableFlow);
+	string lexicalBindingCName(string name);
+	void releaseSlot(UnwindSlot slot, Vector<IRNode> out);
+}
+
+class ExceptionLowerer {
+	private Analyzed analyzed;
+	private ManagedValueSemantics managedValues;
+	private LoweringContext context;
+	private ManagedLifetimeLowerer managedLifetime;
+	private CTypeLowerer cTypes;
+	private ExpressionLowerer expressions;
+	private ControlFlowLowerer controlFlow;
+	/* The try statements with a `finally` that the statement being lowered
+	 * is inside of; StatementLowerer reads the innermost for return, break
+	 * and continue. */
+	public Vector<TryJumpFrame> tryJumpStack;
+
+	public ExceptionLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, LoweringContext context, ManagedLifetimeLowerer managedLifetime, CTypeLowerer cTypes, ExpressionLowerer expressions, ControlFlowLowerer controlFlow) {
+		self.analyzed = analyzed;
+		self.managedValues = managedValues;
+		self.context = context;
+		self.managedLifetime = managedLifetime;
+		self.cTypes = cTypes;
+		self.expressions = expressions;
+		self.controlFlow = controlFlow;
+		self.tryJumpStack = [];
+	}
+
+	class string tryUnsupported() { return "BTRC_ERROR_RETURN does not support try yet"; }
+
+	class string unwindArrayUnsupported() { return "BTRC_ERROR_RETURN does not support a runtime-sized array in a scope that unwinds yet"; }
+
+	/* __btrc_error_raise(message) and the jump to the pad stage covering this point. */
+	public void raiseError(IRNode message, Vector<IRNode> out) {
+		self.context.referenceHelper("__btrc_error_raise");
+		Vector<IRNode> args = [];
+		args.push(message);
+		out.push(IRNode.expressionStatement(IRNode.call("__btrc_error_raise", args)));
+		out.push(self.managedLifetime.unwindJump());
+	}
+
+	public IRNode unhandled() {
+		self.context.referenceHelper("__btrc_error_unhandled");
+		Vector<IRNode> args = [];
+		IRNode call = IRNode.call("__btrc_error_unhandled", args);
+		((IRCallPayload)call.payload).neverReturns = true;
+		return IRNode.expressionStatement(call);
+	}
+
+	/* What a function returns when an error leaves it (I2): nothing, NULL, 0
+	 * or (T){0}. */
+	class IRNode? frameZero(string returnType) {
+		string text = returnType.trim();
+		if (text == "void") { return null; }
+		if (text.endsWith("*")) { return IRNode.literal("NULL"); }
+		bool arithmetic = true;
+		for word in Strings.split(text, " ") {
+			if (word == "") { continue; }
+			if (!(word == "_Bool" || word == "bool" || word == "char" || word == "double" || word == "float" || word == "int" || word == "long" || word == "short" || word == "signed" || word == "unsigned")) {
+				arithmetic = false;
+			}
+		}
+		if (arithmetic) { return IRNode.literal("0"); }
+		Vector<string> names = [];
+		Vector<IRNode> values = [];
+		return IRNode.compoundLiteral(text, names, values);
+	}
+
+	/* Give each function its frame exit and error-state local (sections 2.5
+	 * and 3.3). Lowering left the jumps that reach a function's frame exit
+	 * naming the label its body allocated when it closed. Here, once every
+	 * rewrite of the body is done, the label, the releases of the slots a
+	 * rewrite added to the whole body, and the zero return follow the body.
+	 * A program entry's frame exit reports the error, and each of its normal
+	 * returns is preceded by a check of the flag no guard observed. */
+	public void finishErrorFrames(IRModule module, ITryBodyLowering statements) {
+		if (!self.managedLifetime.errorReturn) { return; }
+		Map<string, UnwindFrame> byExit = {};
+		Map<string, UnwindFrame> byState = {};
+		for frame in self.managedLifetime.closedFrames {
+			if (frame.exit != "") { byExit.put(frame.exit, frame); }
+			if (frame.state != "") { byState.put(frame.state, frame); }
+		}
+		for definition in module.functions {
+			if (definition.body == null) { continue; }
+			UnwindFrame? found = self.frameOf(definition.body, byExit, byState);
+			bool entry = definition.role == "program_entry";
+			if (found == null && !entry) { continue; }
+			string state = found != null ? found.state : "";
+			Vector<IRNode> body = definition.body.stmtsMut();
+			if (entry) {
+				if (state == "") { state = self.context.freshTemporary("__btrc_error_state"); }
+				self.checkBeforeReturns(body, state);
+				if (IRStatementSequence(body).mayFallThrough()) { body.push(self.epilogueCheck(state)); }
+			}
+			if (found != null && found.exit != "") {
+				if (IRStatementSequence(body).mayFallThrough()) { body.push(IRNode.returnStatement(ExceptionLowerer.frameZero(definition.returnType))); }
+				body.push(IRNode.labelStatement(found.exit));
+				if (self.managedLifetime.frameSlots.has(definition.name)) {
+					for slot in self.managedLifetime.frameSlots.get(definition.name) { statements.releaseSlot(slot, body); }
+				}
+				if (entry) { body.push(self.unhandled()); }
+				else { body.push(IRNode.returnStatement(ExceptionLowerer.frameZero(definition.returnType))); }
+				definition.errorExit = found.exit;
+			}
+			if (state != "") {
+				self.context.referenceHelper("__btrc_tls_state");
+				body.insert(0, IRNode.variableDeclaration("__btrc_tls_record*", state, IRNode.addressOf(IRNode.variable("__btrc_tls"))));
+				definition.errorState = state;
+			}
+		}
+	}
+
+	/* The closed frame whose exit label a goto of body names, or whose state
+	 * local body reads, in body order. */
+	private UnwindFrame? frameOf(IRNode node, Map<string, UnwindFrame> byExit, Map<string, UnwindFrame> byState) {
+		if (node.kind == IRK_GOTO && byExit.has(node.name)) { return byExit.get(node.name); }
+		if (node.kind == IRK_VAR && byState.has(node.name)) { return byState.get(node.name); }
+		for child in node.children() {
+			UnwindFrame? found = self.frameOf(child, byExit, byState);
+			if (found != null) { return found; }
+		}
+		return null;
+	}
+
+	/* if (state->error_pending) __btrc_error_unhandled(); */
+	private IRNode epilogueCheck(string state) {
+		Vector<IRNode> report = [];
+		report.push(self.unhandled());
+		return IRNode.ifStatement(IRNode.fieldAccess(IRNode.variable(state), "error_pending", true), IRNode.block(report), null);
+	}
+
+	/* Put a program entry's epilogue check before each of its returns. */
+	private void checkBeforeReturns(Vector<IRNode> statements, string state) {
+		int index = 0;
+		while (index < statements.length) {
+			IRNode statement = statements.get(index);
+			if (statement.kind == IRK_RETURN) {
+				statements.insert(index, self.epilogueCheck(state));
+				index = index + 2;
+				continue;
+			}
+			for nested in ExceptionLowerer.nestedLists(statement) { self.checkBeforeReturns(nested.stmtsMut(), state); }
+			index = index + 1;
+		}
+	}
+
+	/* The statement lists directly inside a block, an if, a loop or a switch. */
+	class Vector<IRNode> nestedLists(IRNode statement) {
+		Vector<IRNode> result = [];
+		if (statement.kind == IRK_BLOCK || statement.kind == IRK_CASE) {
+			result.push(statement);
+		} else if (statement.kind == IRK_IF) {
+			result.push(((IRControlPayload)statement.payload).thenBlock);
+			if (((IRControlPayload)statement.payload).elseBlock != null) { result.push(((IRControlPayload)statement.payload).elseBlock); }
+		} else if (statement.kind == IRK_WHILE || statement.kind == IRK_DO_WHILE || statement.kind == IRK_FOR) {
+			if (((IRControlPayload)statement.payload).body != null) { result.push(((IRControlPayload)statement.payload).body); }
+		} else if (statement.kind == IRK_SWITCH) {
+			for item in statement.args() { result.push(item); }
+		}
+		return result;
+	}
+
+	public void lowerThrow(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow) {
+		/* throw expr -> __btrc_throw(expr). An owned message stays
+		 * registered for cleanup until the throw unwinds it, as Python's
+		 * materialize_terminal_operand keeps it. Under error returns the
+		 * throw raises the message and jumps to the pad covering it, which
+		 * releases an owned message after the runtime copied it (2.7). */
+		if (!self.managedLifetime.errorReturn) { self.context.referenceHelper("__btrc_throw"); }
+		Node messageType = SemanticTypeSystem.primitive("string");
+		PreparedValue prepared = self.expressions.prepareTargetValue(node.expr, messageType, varTypes, callableFlow);
+		IRNode e = prepared.value;
+		if (prepared.owned) {
+			Node concreteMessage = messageType;
+			if (prepared.effectiveType != null) { concreteMessage = prepared.effectiveType; }
+			string terminalName = self.context.freshTemporary("__btrc_terminal_operand");
+			IRNode terminal = IRNode.variableDeclaration(self.cTypes.lower(concreteMessage), terminalName, e);
+			self.context.recordLocal(terminal);
+			Vector<IRNode> terminalDeclarations = [];
+			terminalDeclarations.push(terminal);
+			Vector<IRNode> registrations = [];
+			self.managedLifetime.protectTemporary(terminal, self.managedValues.runtimeType(concreteMessage), "__btrc_terminal_operand_cleanup", terminalDeclarations, registrations, true);
+			for declaration in terminalDeclarations { out.push(declaration); }
+			for registration in registrations { out.push(IRNode.expressionStatement(registration)); }
+			e = IRNode.variable(terminalName);
+		}
+		if (self.managedLifetime.errorReturn) {
+			self.raiseError(e, out);
+			return;
+		}
+		Vector<IRNode> targs = [];
+		targs.push(e);
+		IRNode throwCall = IRNode.call("__btrc_throw", targs);
+		((IRCallPayload)throwCall.payload).neverReturns = true;
+		out.push(IRNode.expressionStatement(throwCall));
+	}
+
+	/* When a `return` is lexically inside one or more open try blocks, emit the
+     * try-level cleanup DISCARD + try-stack pop that the try's normal-exit tail
+     * would otherwise run — but which a `return` jumps over, leaving them as dead
+     * code after the `return`. Without this, the returned object's cleanup entry
+     * stays registered (pointing at memory the caller will later own/free) and the
+     * try level stays on the stack; a subsequent __btrc_throw then runs that stale
+     * cleanup -> use-after-free. We DISCARD (not release) the cleanups: the
+     * returned object escapes and must stay alive, and the non-returned managed
+     * locals were already released by emitReturnRelease just before this.
+     *
+     * The function's open try levels occupy [base+1 .. __btrc_tls.try_top] where
+     * base = __btrc_tls.try_top - inTryDepth; so discard every cleanup at
+     * try_level >= base+1 (= __btrc_tls.try_top - (inTryDepth - 1)) and pop inTryDepth
+     * levels. Mirrors arc._emit_return_try_pop. */
+	public void emitReturnTryPop(Vector<IRNode> out) { self.emitTryPopDepth(self.context.tryDepth, out); }
+
+	public void emitTryPopDepth(int depth, Vector<IRNode> out) {
+		if (depth <= 0) { return; }
+		/* Only discard cleanups if any were registered (mirrors the gate the
+         * try's normal-exit tail uses); a try with no managed locals registers
+         * none. */
+		if (self.context.referencesHelper("__btrc_register_cleanup") || self.context.referencesHelper("__btrc_register_direct_cleanup")) {
+			self.context.referenceHelper("__btrc_discard_cleanups");
+			IRNode level = IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false);
+			if (depth != 1) {
+				level = IRNode.binary(level, "-", IRNode.literal(Strings.fromInt(depth - 1)));
+			}
+			Vector<IRNode> dargs = [];
+			dargs.push(level);
+			out.push(IRNode.expressionStatement(IRNode.call("__btrc_discard_cleanups", dargs)));
+		}
+		/* Pop this function's open try levels off the try stack. */
+		if (depth == 1) {
+			out.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		} else {
+			out.push(IRNode.expressionStatement(IRNode.binary(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), "-=", IRNode.literal(Strings.fromInt(depth)))));
+		}
+	}
+
+	/* Launder a class-pointer return value through __btrc_launder when the
+     * `return` is lowered inside a try/catch construct. gcc -O2 (notably nix's
+     * fortify hardening, which forces -O2) miscompiles the setjmp(...)==0 vs catch
+     * branches of a try/catch: for a freshly-built object that doesn't otherwise
+     * escape, its points-to / store-merging folds the two branches' field inits
+     * together and drops the catch object's initialization, so the returned
+     * object reads back the wrong field values. Routing the returned pointer
+     * through a volatile slot makes it escape, defeating that fold. Identity at
+     * runtime; only applied to managed class-pointer returns inside a try/catch.
+     * Mirrors arc._maybe_launder_return. */
+	public IRNode maybeLaunderReturn(IRNode value) {
+		if (self.context.tryCatchDepth <= 0) { return value; }
+		if (self.context.currentReturnType == null) { return value; }
+		if (!self.managedValues.isManaged(self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
+			return value;
+		}
+		self.context.referenceHelper("__btrc_launder");
+		Vector<IRNode> largs = [];
+		largs.push(value);
+		return IRNode.cast(self.context.currentReturnCType, IRNode.call("__btrc_launder", largs));
+	}
+
+	private bool escapesReturn(Node? node) {
+		if (node == null) { return false; }
+		int kind = node.kind;
+		if (kind == NK_RETURN_STMT) { return true; }
+		if (kind == NK_GOTO_STMT) { return false; }
+		if (kind == NK_BLOCK) {
+			for stmt in node.statements() {
+				if (self.escapesReturn(stmt)) { return true; }
+			}
+			return false;
+		}
+		if (kind == NK_IF_STMT) {
+			if (self.escapesReturn(node.thenBlock)) { return true; }
+			Node? other = node.elseBlock;
+			if (other != null && other.kind == NK_ELSE_BLOCK) { return self.escapesReturn(other.bodyNode); }
+			if (other != null && other.kind == NK_ELSE_IF) { return self.escapesReturn(other.ifStmt); }
+			return false;
+		}
+		if (kind == NK_WHILE_STMT || kind == NK_DO_WHILE_STMT || kind == NK_C_FOR_STMT || kind == NK_FOR_IN_STMT || kind == NK_PARALLEL_FOR_STMT) {
+			return self.escapesReturn(node.bodyNode);
+		}
+		if (kind == NK_SWITCH_STMT) {
+			for clause in node.cases() {
+				for stmt in clause.bodyNodeList() {
+					if (self.escapesReturn(stmt)) { return true; }
+				}
+			}
+			return false;
+		}
+		if (kind == NK_TRY_CATCH_STMT) {
+			return self.escapesReturn(node.tryBlock) || self.escapesReturn(node.catchBlock) || self.escapesReturn(node.finallyBlock);
+		}
+		return false;
+	}
+
+	private bool escapesBreak(Node? node) {
+		if (node == null) { return false; }
+		int kind = node.kind;
+		if (kind == NK_BREAK_STMT) { return true; }
+		if (kind == NK_GOTO_STMT) { return false; }
+		if (kind == NK_WHILE_STMT || kind == NK_DO_WHILE_STMT || kind == NK_C_FOR_STMT || kind == NK_FOR_IN_STMT || kind == NK_PARALLEL_FOR_STMT || kind == NK_SWITCH_STMT) {
+			return false;
+		}
+		if (kind == NK_BLOCK) {
+			for stmt in node.statements() {
+				if (self.escapesBreak(stmt)) { return true; }
+			}
+			return false;
+		}
+		if (kind == NK_IF_STMT) {
+			if (self.escapesBreak(node.thenBlock)) { return true; }
+			Node? other = node.elseBlock;
+			if (other != null && other.kind == NK_ELSE_BLOCK) { return self.escapesBreak(other.bodyNode); }
+			if (other != null && other.kind == NK_ELSE_IF) { return self.escapesBreak(other.ifStmt); }
+			return false;
+		}
+		if (kind == NK_TRY_CATCH_STMT) {
+			return self.escapesBreak(node.tryBlock) || self.escapesBreak(node.catchBlock) || self.escapesBreak(node.finallyBlock);
+		}
+		return false;
+	}
+
+	private bool escapesContinue(Node? node) {
+		if (node == null) { return false; }
+		int kind = node.kind;
+		if (kind == NK_CONTINUE_STMT) { return true; }
+		if (kind == NK_WHILE_STMT || kind == NK_DO_WHILE_STMT || kind == NK_C_FOR_STMT || kind == NK_FOR_IN_STMT || kind == NK_PARALLEL_FOR_STMT) {
+			return false;
+		}
+		if (kind == NK_SWITCH_STMT) {
+			for clause in node.cases() {
+				for stmt in clause.bodyNodeList() {
+					if (self.escapesContinue(stmt)) { return true; }
+				}
+			}
+			return false;
+		}
+		if (kind == NK_BLOCK) {
+			for stmt in node.statements() {
+				if (self.escapesContinue(stmt)) { return true; }
+			}
+			return false;
+		}
+		if (kind == NK_IF_STMT) {
+			if (self.escapesContinue(node.thenBlock)) { return true; }
+			Node? other = node.elseBlock;
+			if (other != null && other.kind == NK_ELSE_BLOCK) { return self.escapesContinue(other.bodyNode); }
+			if (other != null && other.kind == NK_ELSE_IF) { return self.escapesContinue(other.ifStmt); }
+			return false;
+		}
+		if (kind == NK_TRY_CATCH_STMT) {
+			return self.escapesContinue(node.tryBlock) || self.escapesContinue(node.catchBlock) || self.escapesContinue(node.finallyBlock);
+		}
+		return false;
+	}
+
+	/* Lower try/catch to setjmp/longjmp boilerplate (mirrors
+     * control_flow._lower_try_catch, common catch-present subset). */
+	public void lowerTryCatch(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow, ITryBodyLowering statements) {
+		if (self.managedLifetime.errorReturn) {
+			fprintf(stderr, "error: %s\n", ExceptionLowerer.tryUnsupported());
+			exit(1);
+		}
+		/* Mark that everything lowered for this construct (try body, catch,
+         * finally) lives inside a try/catch, so class-pointer returns get
+         * laundered against the gcc -O2 setjmp cross-branch miscompile (see
+         * maybeLaunderReturn). Mirrors control_flow._lower_try_catch's
+         * in_trycatch_depth bracket. */
+		self.context.tryCatchDepth = self.context.tryCatchDepth + 1;
+		self.lowerTryCatchInner(node, varTypes, out, callableFlow, statements);
+		self.context.tryCatchDepth = self.context.tryCatchDepth - 1;
+	}
+
+	private void lowerTryCatchInner(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow, ITryBodyLowering statements) {
+		self.context.referenceHelper("__btrc_trycatch_globals");
+		self.context.referenceHelper("__btrc_push_try");
+		self.context.referenceHelper("__btrc_throw");
+		/* Its setjmp call makes helper materialization include <setjmp.h>. */
+
+		bool finallyOnly = node.catchBlock == null && node.finallyBlock != null;
+		bool tryTerminates = finallyOnly && ControlFlowValidator.blockTerminates(node.tryBlock, self.controlFlow.targetedNames());
+		string pendingName = "";
+		string errorName = "";
+		if (finallyOnly) {
+			if (!tryTerminates) {
+				pendingName = self.context.freshTemporary("__btrc_finally_pending");
+			}
+			errorName = self.context.freshTemporary("__btrc_finally_error");
+		}
+		bool rawReturn = self.escapesReturn(node.tryBlock) || self.escapesReturn(node.catchBlock);
+		bool rawBreak = self.escapesBreak(node.tryBlock) || self.escapesBreak(node.catchBlock);
+		bool rawContinue = self.escapesContinue(node.tryBlock) || self.escapesContinue(node.catchBlock);
+		bool interceptReturn = false;
+		bool interceptBreak = false;
+		bool interceptContinue = false;
+		if (node.finallyBlock != null) {
+			interceptReturn = rawReturn;
+			interceptBreak = rawBreak && self.managedLifetime.nearestControlIndex(true) >= 0;
+			interceptContinue = rawContinue && self.managedLifetime.nearestControlIndex(false) >= 0;
+		} else if (self.tryJumpStack.length > 0) {
+			TryJumpFrame enclosing = self.tryJumpStack.get(self.tryJumpStack.length - 1);
+			int breakTarget = self.managedLifetime.nearestControlIndex(true);
+			int continueTarget = self.managedLifetime.nearestControlIndex(false);
+			interceptReturn = enclosing.interceptReturn && rawReturn;
+			interceptBreak = enclosing.interceptBreak && rawBreak && breakTarget >= 0 && breakTarget < enclosing.controlDepth;
+			interceptContinue = enclosing.interceptContinue && rawContinue && continueTarget >= 0 && continueTarget < enclosing.controlDepth;
+		}
+
+		Vector<IRNode> txStmts = [];
+		TryJumpFrame? jumpFrame = null;
+		bool returnSlotManaged = false;
+		bool returnSlotIsThread = false;
+		if (interceptReturn || interceptBreak || interceptContinue) {
+			string actionName = self.context.freshTemporary("__btrc_finally_action");
+			Node? returnType = self.context.currentReturnType;
+			Node? resolvedBodyReturn = null;
+			if (returnType != null) {
+				resolvedBodyReturn = self.cTypes.resolveBodyType(returnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+				returnType = SemanticTypeSystem.resolveTypedefType(resolvedBodyReturn, self.analyzed.typedefTable);
+			}
+			string returnCType = self.context.currentReturnCType;
+			bool hasReturnSlot = interceptReturn && returnType != null && !(returnType.base == "void" && returnType.pointerDepth == 0) && returnCType != "void";
+			string returnName = hasReturnSlot ? self.context.freshTemporary("__btrc_finally_return") : "";
+			string tryExitLabel = self.context.freshTemporary("__btrc_try_exit");
+			string catchExitLabel = self.context.freshTemporary("__btrc_catch_exit");
+			IRNode actionDecl = IRNode.variableDeclaration("int", actionName, IRNode.literal("0"));
+			self.context.recordLocal(actionDecl);
+			txStmts.push(actionDecl);
+			IRNode? returnDecl = null;
+			if (hasReturnSlot) {
+				returnSlotManaged = self.managedValues.isManaged(resolvedBodyReturn) && self.context.currentReturnOwned;
+				returnSlotIsThread = returnType != null && returnType.base == "Thread" && returnType.pointerDepth == 0 && !returnType.isArray;
+				IRNode? returnInit = (returnSlotManaged || returnSlotIsThread) ? IRNode.literal("NULL") : null;
+				IRNode decl = IRNode.variableDeclaration(returnCType, returnName, returnInit);
+				self.context.recordLocal(decl);
+				txStmts.push(decl);
+				returnDecl = decl;
+			}
+			jumpFrame = TryJumpFrame(interceptReturn, interceptBreak, interceptContinue, hasReturnSlot, actionName, returnName, returnDecl, tryExitLabel, catchExitLabel, self.managedLifetime.managedScopeDepth(), self.managedLifetime.cleanupDepth(), self.managedLifetime.controlDepth(), callableFlow.scopeDepth());
+		}
+
+		CallableFlowSnapshot incoming = callableFlow.snapshot();
+
+		Vector<IRNode> pushTryArgs = [];
+		txStmts.push(IRNode.expressionStatement(IRNode.call("__btrc_push_try", pushTryArgs)));
+
+		/* try block. */
+		self.context.tryDepth = self.context.tryDepth + 1;
+		self.managedLifetime.pushControl("try");
+		if (jumpFrame != null) {
+			TryJumpFrame active = jumpFrame;
+			active.inTryBranch = true;
+			self.tryJumpStack.push(active);
+		}
+		CallableExceptionalCapture exceptionalCapture = callableFlow.beginExceptionalCapture(varTypes, self.analyzed.typedefTable);
+		IRNode tryBody = statements.lowerBlock(node.tryBlock, varTypes, callableFlow);
+		CallableFlowSnapshot tryFlow = callableFlow.snapshot();
+		bool tryContinues = IRStatementSequence(tryBody.stmts()).mayFallThrough();
+		callableFlow.finishExceptionalCapture(exceptionalCapture);
+		callableFlow.restore(incoming);
+		if (jumpFrame != null) { self.tryJumpStack.pop(); }
+		self.managedLifetime.popControl();
+		self.context.tryDepth = self.context.tryDepth - 1;
+
+		Vector<IRNode> tryTail = [];
+		if (self.context.referencesHelper("__btrc_register_cleanup") || self.context.referencesHelper("__btrc_register_direct_cleanup")) {
+			self.context.referenceHelper("__btrc_discard_cleanups");
+			Vector<IRNode> dargs = [];
+			dargs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
+			tryTail.push(IRNode.expressionStatement(IRNode.call("__btrc_discard_cleanups", dargs)));
+		}
+		tryTail.push(IRNode.expressionStatement(IRNode.unary("--", IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false), false)));
+		if (jumpFrame != null && jumpFrame.tryExitUsed) {
+			TryJumpFrame active = jumpFrame;
+			Vector<IRNode> wrappedTry = [tryBody, IRNode.labelStatement(active.tryExitLabel)];
+			for tailStmt in tryTail { wrappedTry.push(tailStmt); }
+			tryBody = IRNode.block(wrappedTry);
+		} else {
+			for tailStmt in tryTail { tryBody.stmtsMut().push(tailStmt); }
+		}
+
+		Vector<CallableFlowSnapshot> exceptionalFlows = [];
+		int exceptionalFlow = 0;
+		while (exceptionalFlow < exceptionalCapture.states.length) {
+			exceptionalFlows.push(exceptionalCapture.states.get(exceptionalFlow));
+			exceptionalFlow = exceptionalFlow + 1;
+		}
+		exceptionalFlows.push(tryFlow);
+		callableFlow.join(exceptionalFlows);
+		CallableFlowSnapshot exceptionalEntry = callableFlow.snapshot();
+
+		/* Pending-exception flag + message buffer, declared before the if. */
+		if (finallyOnly) {
+			if (pendingName != "") {
+				txStmts.push(IRNode.variableDeclaration("bool", pendingName, IRNode.literal("false")));
+			}
+			txStmts.push(IRNode.arrayDeclaration("char", errorName, IRNode.literal("1024"), IRNode.literal("\"\"")));
+		}
+
+		/* catch block. */
+		Vector<IRNode> catchStmts = [];
+		IRNode catchBody = IRNode.block(catchStmts);
+		CallableFlowSnapshot catchFlow = exceptionalEntry;
+		bool catchContinues = true;
+		if (finallyOnly) {
+			Vector<IRNode> cstmts = [];
+			if (pendingName != "") {
+				cstmts.push(IRNode.assignment(IRNode.variable(pendingName), IRNode.literal("true")));
+			}
+			Vector<IRNode> copyArgs = [];
+			copyArgs.push(IRNode.cast("char*", IRNode.variable(errorName)));
+			copyArgs.push(IRNode.sizeofExpression(IRNode.variable(errorName)));
+			copyArgs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false));
+			cstmts.push(IRNode.expressionStatement(IRNode.call("__btrc_copy_error_message", copyArgs)));
+			catchBody = IRNode.block(cstmts);
+		} else if (node.catchBlock != null) {
+			Vector<IRNode> catchBindings = [];
+			Vector<string> catchSourceNames = [];
+			Vector<Node> catchTypes = [];
+			Vector<bool> catchOwned = [];
+			Map<string, Node> catchVarTypes = TypeValidator.cloneTypes(varTypes);
+			Vector<string> catchSourceBindings = self.context.snapshotSourceBindings();
+			string catchCName = node.catchVar;
+			if (node.catchVar != "") {
+				Node ctype = SemanticTypeSystem.primitive("string");
+				if (node.catchType != null) { ctype = node.catchType; }
+				catchVarTypes.put(node.catchVar, ctype);
+				self.context.activateSourceName(node.catchVar, statements.lexicalBindingCName(node.catchVar));
+				catchCName = self.context.sourceCName(node.catchVar);
+				self.context.referenceHelper("__btrc_strdup");
+				self.context.referenceHelper("__btrc_string_adopt");
+				Vector<IRNode> copyArgs = [];
+				copyArgs.push(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "error_msg", false));
+				Vector<IRNode> trackArgs = [];
+				trackArgs.push(IRNode.call("__btrc_strdup", copyArgs));
+				catchBindings.push(IRNode.variableDeclaration("char*", catchCName, IRNode.call("__btrc_string_adopt", trackArgs)));
+				catchSourceNames.push(node.catchVar);
+				catchTypes.push(ctype);
+				catchOwned.push(true);
+			}
+			if (jumpFrame != null) {
+				TryJumpFrame active = jumpFrame;
+				active.inTryBranch = false;
+				self.tryJumpStack.push(active);
+			}
+			catchBody = statements.lowerBlockWithBindings(node.catchBlock, catchVarTypes, catchBindings, catchSourceNames, catchTypes, catchOwned, callableFlow, null, null);
+			catchFlow = callableFlow.snapshot();
+			if (jumpFrame != null) { self.tryJumpStack.pop(); }
+			catchContinues = IRStatementSequence(catchBody.stmts()).mayFallThrough();
+			if (jumpFrame != null && jumpFrame.catchExitUsed) {
+				TryJumpFrame active = jumpFrame;
+				Vector<IRNode> wrappedCatch = [catchBody, IRNode.labelStatement(active.catchExitLabel)];
+				catchBody = IRNode.block(wrappedCatch);
+			}
+			callableFlow.restore(incoming);
+			self.context.restoreSourceBindings(catchSourceBindings);
+		}
+
+		IRNode frame = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_stack", false), IRNode.fieldAccess(IRNode.variable("__btrc_tls"), "try_top", false));
+		Vector<IRNode> setjmpArgs = [];
+		setjmpArgs.push(IRNode.fieldAccess(frame, "env", true));
+		IRNode tcIf = self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.call("setjmp", setjmpArgs), "==", IRNode.literal("0")), tryBody, catchBody));
+		txStmts.push(tcIf);
+
+		Vector<CallableFlowSnapshot> continuationFlows = [];
+		if (tryContinues) { continuationFlows.push(tryFlow); }
+		if (!finallyOnly && catchContinues) { continuationFlows.push(catchFlow); }
+		if (node.finallyBlock != null) {
+			Vector<CallableFlowSnapshot> finallyEntries = [];
+			if (tryContinues) { finallyEntries.push(tryFlow); }
+			if (finallyOnly || catchContinues) { finallyEntries.push(catchFlow); }
+			if (jumpFrame != null) {
+				for esc in jumpFrame.escapeFlows { finallyEntries.push(esc); }
+			}
+			callableFlow.restore(incoming);
+			if (finallyEntries.length > 0) {
+				callableFlow.join(finallyEntries);
+			} else {
+				Vector<CallableFlowSnapshot> both = [tryFlow, catchFlow];
+				callableFlow.join(both);
+			}
+		} else if (continuationFlows.length > 0) {
+			callableFlow.restore(incoming);
+			callableFlow.join(continuationFlows);
+		} else {
+			callableFlow.restore(incoming);
+		}
+
+		bool finallyFallsThrough = true;
+		CallableFlowSnapshot? finallyExit = null;
+		Vector<string> mutatedBindings = [];
+		IRNode? finBody = null;
+		Vector<IRNode> returnCleanupExit = [];
+		if (node.finallyBlock != null) {
+			bool guardReturn = jumpFrame != null && jumpFrame.hasReturnSlot && (returnSlotManaged || returnSlotIsThread);
+			string retCleanupMarker = "";
+			Vector<IRNode> regStmts = [];
+			if (guardReturn && jumpFrame != null) {
+				TryJumpFrame active = jumpFrame;
+				retCleanupMarker = self.managedLifetime.pushCleanupScope();
+				self.managedLifetime.pushManagedScope();
+				if (returnSlotManaged && self.context.currentReturnType != null) {
+					Node? resolvedRet = self.cTypes.resolveBodyType(self.context.currentReturnType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+					if (resolvedRet != null) {
+						string runtimeType = self.managedValues.runtimeType(resolvedRet);
+						self.managedLifetime.registerManaged(active.returnName, active.returnName, runtimeType, resolvedRet, self.context.currentReturnCType);
+						if (self.context.exceptionsAreEnabled() && active.returnDecl != null) {
+							Vector<IRNode> scratch = [active.returnDecl];
+							self.managedLifetime.maybeRegisterCleanup(active.returnName, runtimeType, scratch);
+							int ri = 1;
+							while (ri < scratch.length) { regStmts.push(scratch.get(ri)); ri++; }
+						}
+					}
+				} else {
+					self.managedLifetime.registerThread(active.returnName, active.returnName);
+					if (self.context.exceptionsAreEnabled() && active.returnDecl != null) {
+						self.context.referenceHelper("__btrc_thread_free");
+						Vector<IRNode> scratch = [active.returnDecl];
+						self.managedLifetime.maybeRegisterDirectCleanup(active.returnName, "__btrc_thread_free", scratch);
+						int ri = 1;
+						while (ri < scratch.length) { regStmts.push(scratch.get(ri)); ri++; }
+					}
+				}
+			}
+			CallableMutationCapture finallyMutations = callableFlow.beginMutationCapture(varTypes, self.analyzed.typedefTable);
+			IRNode fin = statements.lowerBlock(node.finallyBlock, varTypes, callableFlow);
+			finallyExit = callableFlow.snapshot();
+			mutatedBindings = callableFlow.finishMutationCapture(finallyMutations);
+			finBody = fin;
+			finallyFallsThrough = IRStatementSequence(fin.stmts()).mayFallThrough();
+			if (guardReturn) {
+				self.managedLifetime.popManagedScope();
+				bool markerActive = self.managedLifetime.cleanupScopeIsActive(retCleanupMarker);
+				bool markerReferenced = finallyFallsThrough || IRStatementSequence(fin.stmts()).referencesVariable(retCleanupMarker);
+				if (markerActive && markerReferenced) {
+					self.context.referenceHelper("__btrc_cleanup_mark");
+					Vector<IRNode> markArgs = [];
+					txStmts.push(IRNode.variableDeclaration("int", retCleanupMarker, IRNode.call("__btrc_cleanup_mark", markArgs)));
+				}
+				for rs in regStmts { txStmts.push(rs); }
+				if (finallyFallsThrough && markerActive) {
+					statements.emitCleanupScopeExit(retCleanupMarker, returnCleanupExit);
+				}
+				self.managedLifetime.popCleanupScope();
+			}
+		}
+
+		Vector<IRNode> dispatchStmts = [];
+		if (jumpFrame != null && (node.finallyBlock == null || finallyFallsThrough)) {
+			TryJumpFrame active = jumpFrame;
+			CallableFlowSnapshot savedDispatch = callableFlow.snapshot();
+			if (active.returnFlows.length > 0) {
+				CallableFlowSnapshot base = callableFlow.merged(active.returnFlows);
+				if (finallyExit != null) {
+					base = callableFlow.projectMutations(finallyExit, base, mutatedBindings);
+				}
+				callableFlow.restore(base);
+				Vector<IRNode> retStmts = [];
+				IRNode? retVal = active.hasReturnSlot ? IRNode.variable(active.returnName) : null;
+				statements.lowerPreparedReturn(retVal, retStmts, callableFlow);
+				dispatchStmts.push(self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.variable(active.actionName), "==", IRNode.literal("1")), IRNode.block(retStmts), null)));
+			}
+			if (active.breakFlows.length > 0) {
+				CallableFlowSnapshot base = callableFlow.merged(active.breakFlows);
+				if (finallyExit != null) {
+					base = callableFlow.projectMutations(finallyExit, base, mutatedBindings);
+				}
+				callableFlow.restore(base);
+				Vector<IRNode> brkStmts = [];
+				statements.lowerBreakInto(brkStmts, callableFlow);
+				dispatchStmts.push(self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.variable(active.actionName), "==", IRNode.literal("2")), IRNode.block(brkStmts), null)));
+			}
+			if (active.continueFlows.length > 0) {
+				CallableFlowSnapshot base = callableFlow.merged(active.continueFlows);
+				if (finallyExit != null) {
+					base = callableFlow.projectMutations(finallyExit, base, mutatedBindings);
+				}
+				callableFlow.restore(base);
+				Vector<IRNode> cntStmts = [];
+				statements.lowerContinueInto(cntStmts, callableFlow);
+				dispatchStmts.push(self.controlFlow.materializeConditional(ConditionalPlan(IRNode.binary(IRNode.variable(active.actionName), "==", IRNode.literal("3")), IRNode.block(cntStmts), null)));
+			}
+			callableFlow.restore(savedDispatch);
+		}
+
+		bool anyEscape = jumpFrame != null && (jumpFrame.returnFlows.length > 0 || jumpFrame.breakFlows.length > 0 || jumpFrame.continueFlows.length > 0);
+		if (node.finallyBlock != null && finBody != null) {
+			if (jumpFrame != null && (!finallyFallsThrough || !anyEscape)) {
+				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
+				if (jumpFrame.hasReturnSlot && !(returnSlotManaged || returnSlotIsThread)) {
+					txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.returnName))));
+				}
+			}
+			for fs in finBody.stmts() { txStmts.push(fs); }
+			for ce in returnCleanupExit { txStmts.push(ce); }
+			if (finallyFallsThrough) {
+				if (finallyOnly && tryTerminates) {
+					for ds in dispatchStmts { txStmts.push(ds); }
+					Vector<IRNode> targs = [IRNode.cast("const char*", IRNode.variable(errorName))];
+					IRNode rethrowCall = IRNode.call("__btrc_throw", targs);
+					((IRCallPayload)rethrowCall.payload).neverReturns = true;
+					txStmts.push(IRNode.expressionStatement(rethrowCall));
+				} else {
+					if (finallyOnly) {
+						Vector<IRNode> targs = [IRNode.cast("const char*", IRNode.variable(errorName))];
+						IRNode rethrowCall = IRNode.call("__btrc_throw", targs);
+						((IRCallPayload)rethrowCall.payload).neverReturns = true;
+						IRNode rethrow = IRNode.expressionStatement(rethrowCall);
+						if (pendingName == "") {
+							txStmts.push(rethrow);
+						} else {
+							Vector<IRNode> rethrowBody = [rethrow];
+							txStmts.push(self.controlFlow.materializeConditional(ConditionalPlan(IRNode.variable(pendingName), IRNode.block(rethrowBody), null)));
+						}
+					}
+					for ds in dispatchStmts { txStmts.push(ds); }
+					if (continuationFlows.length == 0) {
+						Vector<IRNode> abortArgs = [];
+						IRNode abortCall = IRNode.call("abort", abortArgs);
+						((IRCallPayload)abortCall.payload).neverReturns = true;
+						txStmts.push(IRNode.expressionStatement(abortCall));
+					}
+				}
+			} else if (finallyOnly && pendingName != "") {
+				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(pendingName))));
+			}
+			if (continuationFlows.length > 0 && IRStatementSequence(txStmts).mayFallThrough() && finallyExit != null) {
+				CallableFlowSnapshot continuationEntry = callableFlow.merged(continuationFlows);
+				CallableFlowSnapshot projected = callableFlow.projectMutations(finallyExit, continuationEntry, mutatedBindings);
+				callableFlow.restore(projected);
+			} else {
+				callableFlow.restore(incoming);
+			}
+			for ts in txStmts { out.push(ts); }
+			return;
+		}
+
+		if (jumpFrame != null) {
+			if (!anyEscape) {
+				txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.actionName))));
+				if (jumpFrame.hasReturnSlot && !(returnSlotManaged || returnSlotIsThread)) {
+					txStmts.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable(jumpFrame.returnName))));
+				}
+			} else {
+				for ds in dispatchStmts { txStmts.push(ds); }
+			}
+		}
+		if (continuationFlows.length == 0) {
+			Vector<IRNode> abortArgs = [];
+			IRNode abortCall = IRNode.call("abort", abortArgs);
+			((IRCallPayload)abortCall.payload).neverReturns = true;
+			txStmts.push(IRNode.expressionStatement(abortCall));
+		}
+		for ts in txStmts { out.push(ts); }
+	}
+}

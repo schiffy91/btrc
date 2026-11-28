@@ -10,6 +10,7 @@ from src.compiler.python.ir.nodes import (
     IRBlock,
     IRCall,
     IRCase,
+    IRCommaExpr,
     IRCxxExceptionBoundary,
     IRExprStmt,
     IRFunctionDef,
@@ -27,6 +28,7 @@ from src.compiler.python.ir.nodes import (
     IRStatementSequence,
     IRStmtExpr,
     IRSwitch,
+    IRVarDecl,
 )
 from src.compiler.python.ir.verifier import IRVerifier
 from tests.harness.c_toolchains import configured_c_compiler, requires_host_c_compiler
@@ -66,6 +68,53 @@ def _module(statements, *, language="c", realtime=False):
             ],
             False,
         ),
+        # A never-returning call ends its statement wherever it is evaluated:
+        # as the statement, an initializer, a comma element, or the result of
+        # a statement expression. btrcc's predicate is the same rule.
+        ([IRExprStmt(expr=IRCall("abort", [], never_returns=True))], False),
+        ([IRExprStmt(expr=IRCall("puts", [IRCall("abort", [], never_returns=True)]))], True),
+        ([IRVarDecl(c_type=CType("int"), name="x", init=IRCall("fail", [], never_returns=True))], False),
+        ([IRVarDecl(c_type=CType("int"), name="x", init=IRLiteral("0"))], True),
+        ([IRVarDecl(c_type=CType("int"), name="x")], True),
+        (
+            [
+                IRExprStmt(
+                    expr=IRCommaExpr(expressions=[IRLiteral("0"), IRCall("abort", [], never_returns=True)]),
+                )
+            ],
+            False,
+        ),
+        (
+            [
+                IRExprStmt(
+                    expr=IRCommaExpr(expressions=[IRCall("abort", [], never_returns=True), IRLiteral("0")]),
+                )
+            ],
+            False,
+        ),
+        ([IRExprStmt(expr=IRCommaExpr(expressions=[IRLiteral("0"), IRLiteral("1")]))], True),
+        (
+            [
+                IRVarDecl(
+                    c_type=CType("int"),
+                    name="x",
+                    init=IRStmtExpr(stmts=[], result=IRCall("abort", [], never_returns=True)),
+                )
+            ],
+            False,
+        ),
+        (
+            [
+                IRExprStmt(
+                    expr=IRStmtExpr(
+                        stmts=[IRExprStmt(expr=IRCall("abort", [], never_returns=True))],
+                        result=IRLiteral("0"),
+                    )
+                )
+            ],
+            False,
+        ),
+        ([IRExprStmt(expr=IRStmtExpr(stmts=[], result=IRLiteral("0")))], True),
     ],
 )
 def test_jump_sequence_fallthrough(statements, expected):

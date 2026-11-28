@@ -22,9 +22,11 @@ from src.compiler.python.ir.nodes import (
     IRCommaExpr,
     IRCompoundLiteral,
     IRDeref,
+    IRDoWhile,
     IRExpr,
     IRExprStmt,
     IRFieldAccess,
+    IRFor,
     IRFunctionDecl,
     IRFunctionDef,
     IRFunctionRef,
@@ -32,6 +34,7 @@ from src.compiler.python.ir.nodes import (
     IRGoto,
     IRIf,
     IRInitializerList,
+    IRLabel,
     IRLiteral,
     IRParam,
     IRReturn,
@@ -40,10 +43,12 @@ from src.compiler.python.ir.nodes import (
     IRStmt,
     IRStmtExpr,
     IRStructField,
+    IRSwitch,
     IRTernary,
     IRUnaryOp,
     IRVar,
     IRVarDecl,
+    IRWhile,
 )
 from src.compiler.python.syntax.ast.generated import (
     AssignExpr,
@@ -852,32 +857,93 @@ class CallableBodyFacts(Protocol):
     def source_binding_c_name(self, name: str) -> str: ...
 
 
+@dataclass(slots=True)
+class UnwindSlot:
+    """One slot of a lexical scope under error returns.
+
+    Its pad stage takes the value, clears the slot and releases the taken
+    value: through the emitted type's release when ``emitted_name`` is set,
+    otherwise by passing it to ``release_function``
+    (docs/design/error-return-exceptions.md, section 2.5).
+    """
+
+    name: str
+    c_type: str
+    emitted_name: str = ""
+    release_function: str = ""
+
+
+@dataclass(slots=True)
+class UnwindScope:
+    """The slots of one lexical scope and the unwind jumps that name its stages.
+
+    ``entry`` is the number of the enclosing scope's slots declared when this
+    scope opened, the stage its pad continues at. ``jumps[k]`` holds the gotos
+    of the guards and raises lowered while ``k`` of this scope's slots were
+    declared. They are named when the scope closes.
+    """
+
+    entry: int
+    slots: list[UnwindSlot]
+    jumps: dict[int, list[IRGoto]]
+
+
+@dataclass(slots=True)
+class UnwindFrame:
+    """The error exit of one function body under error returns.
+
+    ``exits`` are the jumps that reach the frame exit. ``exit`` names it and
+    ``state`` the local holding the thread record's address; each is
+    allocated when first needed and is "" until then.
+    """
+
+    exits: list[IRGoto]
+    exit: str = ""
+    state: str = ""
+
+
 class CleanupScopeState:
-    """Own lexical exception-cleanup markers for one lowering session."""
+    """Own lexical exception-cleanup markers for one lowering session.
+
+    Under error returns the same scopes own slots in place of runtime
+    markers: each registration site declares a slot of the innermost scope,
+    and a scope's pad releases its slots when an error leaves it
+    (docs/design/error-return-exceptions.md, section 2.5).
+    """
 
     def __init__(
         self,
         session: LoweringSession,
         *,
         cross_function_enabled: bool,
+        error_return: bool = False,
     ) -> None:
         self._session = session
         self._cross_function_enabled = cross_function_enabled
+        self.error_return = error_return
         self._markers: list[str | None] = []
         self._active_markers: set[str] = set()
         self._control_depths: list[int] = []
+        self._unwind: list[UnwindScope] = []
+        self._frame = UnwindFrame([])
+        # Every frame that reached its exit or read the flag, in close order.
+        self.closed_frames: list[UnwindFrame] = []
+        # The slots each function's frame exit releases, by function name.
+        self.frame_slots: dict[str, list[UnwindSlot]] = {}
 
     @contextmanager
     def isolated(self):
         """Isolate marker state while lowering a lifted function body."""
-        previous = (self._markers, self._active_markers, self._control_depths)
+        previous = (self._markers, self._active_markers, self._control_depths, self._unwind, self._frame)
         self._markers = []
         self._active_markers = set()
         self._control_depths = []
+        self._unwind = []
+        self._frame = UnwindFrame([])
         try:
             yield
         finally:
-            self._markers, self._active_markers, self._control_depths = previous
+            self._markers, self._active_markers, self._control_depths, self._unwind, self._frame = previous
 
     def push_control_context(self) -> None:
         self._control_depths.append(len(self._markers))
@@ -887,8 +953,11 @@ class CleanupScopeState:
             self._control_depths.pop()
 
     def push(self) -> str | None:
-        marker = self._session.fresh_temp("__btrc_cleanup_scope") if self.exception_cleanup_active() else None
+        active = self.exception_cleanup_active() and not self.error_return
+        marker = self._session.fresh_temp("__btrc_cleanup_scope") if active else None
         self._markers.append(marker)
+        if self.error_return:
+            self._unwind.append(UnwindScope(len(self._unwind[-1].slots) if self._unwind else 0, [], {}))
         return marker
 
     def pop(self) -> None:
@@ -897,6 +966,79 @@ class CleanupScopeState:
         marker = self._markers.pop()
         if marker is not None:
             self._active_markers.discard(marker)
+        if self.error_return and self._unwind:
+            self._unwind.pop()
+            if not self._unwind:
+                self._close_frame()
+
+    # -- slots, under error returns -----------------------------------------
+
+    @property
+    def unwind_scope(self) -> UnwindScope:
+        if not self._unwind:
+            raise CodegenError("internal compiler error: an error-return slot or jump outside any scope")
+        return self._unwind[-1]
+
+    def declare_slot(self, declaration: IRVarDecl, *, emitted_name: str = "", release_function: str = "") -> None:
+        """Make ``declaration`` a slot of the innermost scope: NULL or owned from here on."""
+        if declaration.is_static or declaration.is_extern or declaration.array_size is not None:
+            raise ValueError(f"cleanup slot {declaration.name!r} must be an automatic pointer object")
+        if declaration.init is None:
+            declaration.init = IRLiteral(text="NULL")
+        self.unwind_scope.slots.append(
+            UnwindSlot(declaration.name, declaration.c_type.text, emitted_name, release_function)
+        )
+
+    def declare_frame_slot(self, function: str, name: str, c_type: str, release_function: str) -> None:
+        """A slot of a whole function body that a rewrite after lowering added:
+        the frame exit releases it."""
+        self.frame_slots.setdefault(function, []).append(UnwindSlot(name, c_type, release_function=release_function))
+
+    def unwind_jump(self) -> IRGoto:
+        """The goto of a guard or raise at this point; its stage is named when the scope closes."""
+        scope = self.unwind_scope
+        jump = IRGoto(name="")
+        scope.jumps.setdefault(len(scope.slots), []).append(jump)
+        return jump
+
+    def continue_unwind(self, scope: UnwindScope, jumps: list[IRGoto]) -> None:
+        """Hand the jumps that leave ``scope`` to the stage it continues at.
+
+        ``scope`` is the innermost scope; its parent names the stage when it
+        closes, and the function body's scope hands them to the frame exit.
+        """
+        if not jumps:
+            return
+        if len(self._unwind) > 1:
+            self._unwind[-2].jumps.setdefault(scope.entry, []).extend(jumps)
+        else:
+            self._frame.exits.extend(jumps)
+
+    def name_frame_exit(self) -> str:
+        """Allocate the frame exit and name every jump that reaches it."""
+        frame = self._frame
+        if frame.exits and not frame.exit:
+            frame.exit = self._session.fresh_temp("__btrc_error_exit")
+        for jump in frame.exits:
+            jump.name = frame.exit
+        return frame.exit
+
+    def error_state(self) -> IRVar:
+        """The local holding this thread's record, through which the flag is read (D14)."""
+        if not self._frame.state:
+            self._frame.state = self._session.fresh_temp("__btrc_error_state")
+        return IRVar(name=self._frame.state)
+
+    def pending(self) -> IRFieldAccess:
+        """``state->error_pending`` through the function's error-state local."""
+        return IRFieldAccess(obj=self.error_state(), field="error_pending", arrow=True)
+
+    def _close_frame(self) -> None:
+        frame = self._frame
+        if frame.exits or frame.state:
+            self.name_frame_exit()
+            self.closed_frames.append(frame)
+        self._frame = UnwindFrame([])
 
     def mark_cleanup_registration(self) -> None:
         if not self._markers:
@@ -909,7 +1051,7 @@ class CleanupScopeState:
         return marker is not None and marker in self._active_markers
 
     def exception_cleanup_active(self) -> bool:
-        return self._session.in_try_depth > 0 or self._cross_function_enabled
+        return self._session.in_try_depth > 0 or self._cross_function_enabled or self.error_return
 
     def control_marker(self, targets: set[str]) -> str | None:
         for index in range(len(self._session.control_context) - 1, -1, -1):
@@ -964,6 +1106,139 @@ class CleanupScopeState:
                 )
             )
         ]
+
+
+class CycleReturnBoundaryLowerer:
+    """Drain cycles on every exit of one function body.
+
+    The structured-IR shape of a cycle boundary, shared by a public collection
+    method's batched release boundary and a program entry's boundary:
+    ``return v;`` becomes
+    ``T __btrc_cycle_return_N = v; <drain>; return __btrc_cycle_return_N;``,
+    a bare ``return;`` gets the drain before it, and a body that can fall off
+    its end gets one last. A return whose value an earlier boundary already
+    materialized keeps that temporary, and trailing cleanup exits stay after
+    the drain.
+
+    The transformation depends only on the function it rewrites, never on the
+    lowering session: each function numbers its return temporaries from 1,
+    skipping every name the function already declares. btrcc's
+    CycleReturnBoundaryLowerer is the same rule, so placement and names are
+    identical in both compilers.
+    """
+
+    PROGRAM_ENTRIES = frozenset({"btrc_main", "main"})
+    BATCHED_RELEASE_DRAIN = "__btrc_flush_cycles"
+    # A program entry's drain has its own helper so Stage 5 can delete it, by
+    # callee name, when the program releases no cyclable value.
+    PROGRAM_DRAIN = "__btrc_program_cycle_boundary"
+    _DRAINS = frozenset({BATCHED_RELEASE_DRAIN, PROGRAM_DRAIN})
+
+    def __init__(self, function: IRFunctionDef, drain: str) -> None:
+        self._function = function
+        self._drain = drain
+        self._counter = 0
+        self._local_names = {parameter.name for parameter in function.params}
+
+    @classmethod
+    def install_batched_release_boundary(cls, function: IRFunctionDef) -> bool:
+        """Flush at each exit of a public collection method that batched an explicit release."""
+        return cls(function, cls.BATCHED_RELEASE_DRAIN).install()
+
+    @classmethod
+    def install_program_boundary(cls, function: IRFunctionDef) -> bool:
+        """Drain at each exit of a program entry; Stage 5 deletes the calls a program does not need."""
+        return cls(function, cls.PROGRAM_DRAIN).install()
+
+    @classmethod
+    def is_program_drain(cls, statement: object) -> bool:
+        """Whether ``statement`` is one program-entry drain call."""
+        return (
+            isinstance(statement, IRExprStmt)
+            and isinstance(statement.expr, IRCall)
+            and statement.expr.callee == cls.PROGRAM_DRAIN
+        )
+
+    def install(self) -> bool:
+        body = self._function.body
+        if body is None:
+            return False
+        self._local_names.update(node.name for node in IRStmt.walk_value(body) if isinstance(node, IRVarDecl))
+        self._rewrite_block(body)
+        if IRStatementSequence(body.stmts).may_fall_through() and not self._ends_with_drain(body.stmts):
+            body.stmts.append(self._drain_statement())
+        return True
+
+    def _rewrite_block(self, block: IRBlock) -> None:
+        rewritten: list[IRStmt] = []
+        for statement in block.stmts:
+            self._rewrite_nested(statement)
+            if isinstance(statement, IRReturn):
+                cleanup_exits = IRStatementSequence(rewritten).take_cleanup_exits()
+                if statement.value is not None and not self._is_materialized_return(rewritten, statement):
+                    result = self._next_return_name()
+                    rewritten.append(
+                        IRVarDecl(
+                            c_type=self._function.return_type,
+                            name=result,
+                            init=statement.value,
+                            is_cycle_return_temp=True,
+                        )
+                    )
+                    statement.value = IRVar(name=result)
+                if not self._ends_with_drain(rewritten):
+                    rewritten.append(self._drain_statement())
+                rewritten.extend(cleanup_exits)
+            rewritten.append(statement)
+        block.stmts = rewritten
+
+    def _rewrite_nested(self, statement: IRStmt) -> None:
+        if isinstance(statement, IRBlock):
+            self._rewrite_block(statement)
+        elif isinstance(statement, IRIf):
+            self._rewrite_block(statement.then_block)
+            if statement.else_block is not None:
+                self._rewrite_block(statement.else_block)
+        elif isinstance(statement, (IRWhile, IRDoWhile, IRFor)):
+            self._rewrite_block(statement.body)
+        elif isinstance(statement, IRSwitch):
+            for case in statement.cases:
+                block = IRBlock(stmts=case.body)
+                self._rewrite_block(block)
+                case.body = block.stmts
+
+    def _next_return_name(self) -> str:
+        while True:
+            self._counter += 1
+            name = f"__btrc_cycle_return_{self._counter}"
+            if name not in self._local_names:
+                self._local_names.add(name)
+                return name
+
+    @staticmethod
+    def _is_materialized_return(statements: list[IRStmt], statement: IRReturn) -> bool:
+        if not isinstance(statement.value, IRVar):
+            return False
+        return any(
+            isinstance(declaration, IRVarDecl)
+            and declaration.is_cycle_return_temp
+            and declaration.name == statement.value.name
+            for declaration in statements
+        )
+
+    def _drain_statement(self) -> IRExprStmt:
+        return IRExprStmt(expr=IRCall(callee=self._drain, helper_ref=self._drain, args=[]))
+
+    @classmethod
+    def _ends_with_drain(cls, statements: list[IRStmt]) -> bool:
+        if not statements:
+            return False
+        statement = statements[-1]
+        return bool(
+            isinstance(statement, IRExprStmt)
+            and isinstance(statement.expr, IRCall)
+            and (statement.expr.helper_ref in cls._DRAINS or statement.expr.callee in cls._DRAINS)
+        )
 
 
 class ManagedLifetimeLowerer:
@@ -1287,10 +1562,17 @@ class ManagedLifetimeLowerer:
         return self._cycles.emitted_may_cycle(emitted_name)
 
     def cleanup_registration(self, declaration, type_expr, prefix, *, active: bool | None = None):
-        """Build one exception cleanup registration guarded by a local flag."""
+        """Build one exception cleanup registration guarded by a local flag.
+
+        Under error returns the declaration becomes a slot of the innermost
+        scope instead, and nothing is emitted.
+        """
         if active is None:
             active = self._cleanup_scope.exception_cleanup_active()
         if not active:
+            return ([], [])
+        if self._cleanup_scope.error_return:
+            self._cleanup_scope.declare_slot(declaration, emitted_name=self._values.runtime_name(type_expr))
             return ([], [])
         flag_decl = IRVarDecl(
             c_type=CType(text="bool"), name=self._session.fresh_temp(prefix), init=IRLiteral(text="false")
@@ -1321,12 +1603,99 @@ class ManagedLifetimeLowerer:
         )
         return self._cleanup_slots.register(declaration, destroy_callback, visitor=visitor, direct=direct_cleanup)
 
+    def cleanup_slot_expressions(self, declaration, type_expr) -> list[IRExpr]:
+        """Protect one initialized managed slot: its registration, or under
+        error returns nothing, the declaration being a slot of its scope."""
+        if self._cleanup_scope.error_return:
+            self._cleanup_scope.declare_slot(declaration, emitted_name=self._values.runtime_name(type_expr))
+            return []
+        return [self.register_cleanup_slot(declaration, type_expr)]
+
+    def declare_direct_slot(self, declaration: IRVarDecl, release_function: str) -> None:
+        """Under error returns: a slot whose pad passes its value to ``release_function``."""
+        self._session.require_helper(release_function)
+        self._cleanup_scope.declare_slot(declaration, release_function=release_function)
+
+    def unwind_pad(self, falls_through: bool) -> list[IRStmt]:
+        """Close the innermost scope's pad (docs/design/error-return-exceptions.md, 2.5).
+
+        Each stage some guard or raise names gets its label, and below the
+        highest named stage every slot is taken and released in reverse
+        declaration order; the last stage continues where the scope's own
+        slots end, in the enclosing scope or at the frame exit. A body that
+        may fall through skips the pad. A scope no jump names emits nothing,
+        and jumps made before its first slot go straight to its continuation.
+        """
+        scope = self._cleanup_scope.unwind_scope
+        staged = sorted(stage for stage, jumps in scope.jumps.items() if stage > 0 and jumps)
+        leaving = list(scope.jumps.get(0, ()))
+        statements: list[IRStmt] = []
+        if staged:
+            labels = {stage: self._session.fresh_temp("__btrc_unwind") for stage in staged}
+            end = self._session.fresh_temp("__btrc_scope_end") if falls_through else ""
+            if end:
+                statements.append(IRGoto(name=end))
+            for stage in range(staged[-1], 0, -1):
+                label = labels.get(stage)
+                if label is not None:
+                    statements.append(IRLabel(name=label))
+                    for jump in scope.jumps[stage]:
+                        jump.name = label
+                statements.extend(self.release_slot(scope.slots[stage - 1]))
+            continuation = IRGoto(name="")
+            statements.append(continuation)
+            leaving.append(continuation)
+            if end:
+                statements.append(IRLabel(name=end))
+        self._cleanup_scope.continue_unwind(scope, leaving)
+        return statements
+
+    def release_slot(self, slot: UnwindSlot) -> list[IRStmt]:
+        """Take one slot, clear it and release what it held, as an early return does."""
+        if slot.release_function == "__btrc_thread_free":
+            return [
+                IRExprStmt(
+                    expr=IRCall(
+                        callee="__btrc_thread_free",
+                        args=[self._take_thread_handle(IRVar(name=slot.name))],
+                        helper_ref="__btrc_thread_free",
+                    )
+                )
+            ]
+        value_type = self._values.emitted_value_c_type(slot.emitted_name) if slot.emitted_name else slot.c_type.rstrip()
+        value_decl = IRVarDecl(
+            c_type=CType(text=value_type),
+            name=self._session.fresh_temp("__btrc_scope_released"),
+            init=IRVar(name=slot.name),
+        )
+        self._session.record_declaration(value_decl)
+        value = IRVar(name=value_decl.name)
+        if slot.emitted_name:
+            release = self.release_emitted_value(value, slot.emitted_name)
+        else:
+            # A direct release is a runtime helper: a thread handle, a
+            # partially constructed object, a topology token.
+            release = IRCall(callee=slot.release_function, args=[value], helper_ref=slot.release_function)
+        return [
+            value_decl,
+            IRAssign(target=IRVar(name=slot.name), value=IRLiteral(text="NULL")),
+            IRExprStmt(expr=release),
+        ]
+
     def register_named_cleanup(
         self, var_name: str, emitted_name: str, statements: list[IRStmt]
     ) -> CleanupRegistration | None:
-        """Register one named managed local with the active cleanup scope."""
+        """Register one named managed local with the active cleanup scope.
+
+        Under error returns the local becomes a slot of its scope, and there
+        is no recipe: a slot never needs registering again.
+        """
         if not self._cleanup_scope.exception_cleanup_active():
             return
+        if self._cleanup_scope.error_return:
+            declaration = self._cleanup_slots.require_declaration(statements, var_name)
+            self._cleanup_scope.declare_slot(declaration, emitted_name=emitted_name)
+            return None
         self._cleanup_scope.mark_cleanup_registration()
         declaration = self._cleanup_slots.require_declaration(statements, var_name)
         destroy = self._values.cleanup_destroy_symbol(emitted_name)
@@ -1350,6 +1719,9 @@ class ManagedLifetimeLowerer:
     ) -> CleanupRegistration | None:
         if not self._cleanup_scope.exception_cleanup_active():
             return
+        if self._cleanup_scope.error_return:
+            self.declare_direct_slot(self._cleanup_slots.require_declaration(statements, var_name), cleanup_fn)
+            return None
         self._cleanup_scope.mark_cleanup_registration()
         declaration = self._cleanup_slots.require_declaration(statements, var_name)
         self._session.require_helper(cleanup_fn)
@@ -1358,6 +1730,9 @@ class ManagedLifetimeLowerer:
         return recipe
 
     def reissue_cleanup(self, recipe: CleanupRegistration) -> list[IRStmt]:
+        if self._cleanup_scope.error_return:
+            # A slot is declared once and stays one: nothing to register again.
+            return []
         destroy = IRFunctionRef(name=recipe.destroy) if recipe.destroy else IRLiteral(text="NULL")
         visitor = IRFunctionRef(name=recipe.visitor) if recipe.visitor else IRLiteral(text="NULL")
         return [
@@ -1549,17 +1924,17 @@ class OwnershipLowerer:
         else:
             statements.extend(self._take_clear_release(slot, resolved, managed=managed))
 
-        boundary = self._session.explicit_release_function
+        batch = self._session.explicit_release_batch
         flush = None
         if managed:
             flush = (
                 self._lifetime.poll_released_values(resolved)
-                if boundary is not None
+                if batch is not None
                 else self._lifetime.flush_released_values(resolved)
             )
         if flush is not None:
-            if boundary is not None:
-                boundary.requires_cycle_boundary = True
+            if batch is not None:
+                batch.deferred = True
             statements.append(IRExprStmt(expr=flush))
         return statements
 
@@ -2014,7 +2389,7 @@ class OwnershipLowerer:
         self._session.jump_index = None
         self._session.variable_length_declarations = set()
         try:
-            with self._cleanup_scope.isolated(), self._session.explicit_release_scope(None):
+            with self._cleanup_scope.isolated(), self._session.explicit_release_scope(False):
                 yield
         finally:
             (
@@ -2422,9 +2797,12 @@ class OwnershipLowerer:
         self._session.require_helper("__btrc_arc_callback_types")
         raise_name = None
         guard_name = None
+        # Under error returns a descriptor raises by setting the pending error,
+        # and an error that leaves a destructor hook is fatal at its guard (D2).
+        error_return = self._cleanup_scope.error_return
         if hook_name is not None:
-            guard_name = "__btrc_arc_guard_hook"
-            raise_name = "__btrc_throw"
+            guard_name = "__btrc_arc_hook_guard" if error_return else "__btrc_arc_guard_hook"
+            raise_name = "__btrc_error_raise" if error_return else "__btrc_throw"
             self._session.require_helper(guard_name)
             self._session.require_helper(raise_name)
             declaration = IRFunctionDecl(
@@ -2435,7 +2813,7 @@ class OwnershipLowerer:
             )
             self._session.declare_function_once(declaration)
         elif self.program_has_exceptions:
-            raise_name = "__btrc_throw"
+            raise_name = "__btrc_error_raise" if error_return else "__btrc_throw"
             self._session.require_helper(raise_name)
         self._session.module.global_decls.append(
             IRGlobalDecl(

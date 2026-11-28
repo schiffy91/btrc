@@ -25,6 +25,7 @@ class CompilerOutput(Enum):
     AST = "ast"
     IR = "ir"
     OPTIMIZED_IR = "optimized-ir"
+    ERROR_EFFECTS = "error-effects"
 
 
 class CompilerFailureKind(Enum):
@@ -108,6 +109,10 @@ class CompilerOptions:
     # which is what an embedding host with threads needs; the CLI, a process
     # of its own, asks for one per online CPU, at most four, as btrcc does.
     module_jobs: int = 1
+    # Transitional: lower exceptions as error returns in place of setjmp
+    # (docs/design/error-return-exceptions.md, section 7.2). The process entry
+    # reads it from BTRC_ERROR_RETURN.
+    error_return: bool = False
 
     @property
     def parses_program(self) -> bool:
@@ -219,6 +224,14 @@ class CompilerResult:
         if module is None:
             return ()
         return tuple(IRCanonicalRenderer().render(module).splitlines())
+
+    def error_effect_lines(self) -> tuple[str, ...]:
+        """What --emit-error-effects prints: Stage 5's true effect atoms, sorted bytewise."""
+
+        module = self.ir_module
+        if module is None or module.error_effects is None:
+            return ()
+        return module.error_effects
 
     @classmethod
     def profile_snapshot(cls, profile: dict[str, float] | None) -> Mapping[str, float]:

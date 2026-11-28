@@ -7,11 +7,12 @@ import re
 from collections.abc import Iterable
 from dataclasses import replace
 
-from ..abi.freestanding import FreestandingRuntime
-from ..abi.hosted import HOSTED_ABI
-from ..runtime.catalog import RuntimeHelperCatalog
-from .lowering.types import CodegenError
-from .nodes import (
+from ...abi.freestanding import FreestandingRuntime
+from ...abi.hosted import HOSTED_ABI
+from ...runtime.catalog import RuntimeHelperCatalog
+from ..lowering.ownership import CycleReturnBoundaryLowerer
+from ..lowering.types import CodegenError
+from ..nodes import (
     CType,
     IRBlock,
     IRCall,
@@ -27,9 +28,11 @@ from .nodes import (
     IRFunctionPointerTypedef,
     IRFunctionRef,
     IRGlobalDecl,
+    IRGoto,
     IRHelperDecl,
     IRIf,
     IRInclude,
+    IRLabel,
     IRLiteral,
     IRMacroDef,
     IRModule,
@@ -37,8 +40,6 @@ from .nodes import (
     IRObjectiveCBlock,
     IRObjectiveCMessage,
     IRParam,
-    IRReturn,
-    IRStatementSequence,
     IRStmtExpr,
     IRStructDef,
     IRSwitch,
@@ -49,9 +50,10 @@ from .nodes import (
     IRVarDecl,
     IRWhile,
 )
+from .exceptions.effects import ErrorEffectAnalysis
+from .exceptions.guards import ErrorGuardPruner
 
 PUBLIC_COLLECTION_BASES = frozenset({"Array", "List", "Map", "Set", "Vector"})
-_PROGRAM_ENTRIES = frozenset({"btrc_main", "main"})
 _ENTRY_POINTS = frozenset({"main", "btrc_main"})
 _CYCLABLE_RELEASE_HELPERS = frozenset({"__btrc_arc_release", "__btrc_arc_release_edge", "__btrc_arc_replace_edge"})
 _MUTATING_UNARY_OPERATORS = frozenset({"++", "--"})
@@ -87,6 +89,9 @@ _DECLARATION_GROUPS = (
 _AGGREGATE_TYPES = (IRStructDef, IRTaggedUnionDef)
 _COMPLETE_TYPE_CONTEXTS = (*_AGGREGATE_TYPES, IREnumDef)
 TypeDeclaration = IREnumDef | IRFunctionPointerTypedef | IRTypedefDef | IRTaggedUnionDef | IRStructDef
+# The nodes whose name takes part in per-function renumbering: variables and
+# their declarations, parameters, and labels with the gotos that name them.
+_RENUMBERED_NAME_NODES = (IRVar, IRVarDecl, IRParam, IRLabel, IRGoto)
 DeclarationKey = tuple[str, int]
 
 
@@ -114,9 +119,12 @@ class IROptimizer:
         module_unit: bool = False,
         program_cyclable_release: bool | None = None,
         unneeded_instances: frozenset[str] = frozenset(),
+        error_effects: bool = False,
     ) -> None:
         self._module = module
         self._dce = dce
+        # --emit-error-effects asks for the effects of a module lowered either way.
+        self._error_effects = error_effects
         # A module unit's external definitions are reachable from other units,
         # and whether any unit releases a cyclable value is a program fact.
         self._module_unit = module_unit
@@ -126,31 +134,48 @@ class IROptimizer:
         self._freestanding_runtime = freestanding_runtime or FreestandingRuntime()
 
     def optimize(self) -> IRModule:
-        """Apply optimization mutations and return the transformed module."""
+        """Apply optimization mutations and return the transformed module.
 
-        if self._dce and self._module_unit:
-            # A module unit declares the whole program; drop the prototypes
-            # its own definitions never reference before any full walk.
-            self._prune_externs()
+        The order is normative and btrcc's IROptimizer.optimize runs the same
+        one (error-return-exceptions.md section 4.6); realtime verification,
+        its first step, is IRVerifier.validate_schema, which the pipeline runs
+        before this method:
+
+        2. function and global reachability, including GPU kernels;
+        3. error effects (build clauses, solve, delete, verify), then the
+           other program fact that deletes statements from surviving bodies,
+           the program entries' cycle drains;
+        4. extern and type-declaration pruning;
+        5. unused parameters, prototype order, adapter numbering and the
+           renumbering of temporaries and labels;
+        6. runtime helper materialization and headers.
+
+        Steps 2 and 4 are skipped without dead-code elimination; step 3 always
+        runs. Externs and types are pruned after step 3, so a declaration only
+        a removed statement named does not survive. Step 4 reads the C of the helpers
+        the module would be emitted with, because a helper's source is text
+        that can name a prototype or a type; step 6 installs the helpers the
+        declarations that are left still need.
+        """
+
+        helpers: list[IRHelperDecl] | None = None
         if self._dce:
-            self._prune_program_reachability()
-        for function in self._module.function_defs:
-            if function.requires_cycle_boundary:
-                self.install_function_cycle_boundary(function, force=True)
-        self._install_program_cycle_boundary()
-        self._rematerialize_runtime_helpers()
+            if self._module_unit:
+                # A module unit declares the whole program; drop the prototypes
+                # its own definitions never reference before any full walk.
+                # Step 4 prunes again once the bodies are final.
+                self._prune_externs(self._module.helper_decls)
+            self._prune_reachability()
+        self._apply_error_effects()
+        self._delete_unneeded_program_boundaries()
         if self._dce:
-            self._prune_runtime_support()
-            self._prune_declarations()
-            # Type declarations participate in helper reachability too.  The
-            # first pass preserves providers for every candidate declaration;
-            # after type DCE, this pass removes providers owned only by dead
-            # structs/typedefs while retaining providers used by live CTypes.
-            self._prune_runtime_support()
+            helpers = self._live_helpers(self._rematerialized_helpers())
+            self._prune_declarations(helpers)
         self._normalize_unused_parameters()
         self._order_prototypes()
         self._renumber_adapters()
         self._renumber_temporaries()
+        self._materialize_runtime_support(helpers)
         if not self._module.freestanding:
             # Keep the standalone Stage-5 API complete; the application
             # finalizer repeats this idempotently while deriving the remaining
@@ -177,11 +202,11 @@ class IROptimizer:
 
     def prune_post_archive(self) -> None:
         """Drop unreachable definitions left behind after archive partitioning."""
-        self._prune_program_reachability()
-        self._prune_runtime_support()
-        self._prune_declarations()
-        self._prune_runtime_support()
+        self._prune_reachability()
+        helpers = self._live_helpers(self._module.helper_decls)
+        self._prune_declarations(helpers)
         self._renumber_adapters()
+        self._module.helper_decls = self._live_helpers(helpers)
 
     def refuse_unavailable_hosted(self, target: str) -> None:
         """Refuse surviving code that names a hosted name ``target``'s row does not declare.
@@ -637,9 +662,24 @@ class IROptimizer:
             live.add(reference)
             worklist.append((kind, reference))
 
-    def _prune_runtime_support(self) -> None:
+    def _prune_reachability(self) -> None:
+        """Step 2: unreachable functions, globals and GPU kernels."""
+        self._prune_program_reachability()
         self._prune_gpu_kernels()
-        self._prune_helpers()
+
+    def _materialize_runtime_support(self, candidates: list[IRHelperDecl] | None) -> None:
+        """Step 6: the catalog helpers the surviving module references, and no others.
+
+        ``candidates`` is the list step 4 read, or None without dead-code
+        elimination, when every helper a structured reference reaches stays.
+        Helper liveness reads the type declarations as well as the code, so it
+        is settled after declaration pruning: a provider only a dead struct or
+        typedef named is not kept.
+        """
+        if candidates is None:
+            self._module.helper_decls = self._rematerialized_helpers()
+        else:
+            self._module.helper_decls = self._live_helpers(candidates)
 
     def _prune_gpu_kernels(self) -> None:
         if not self._module.gpu_kernels:
@@ -655,10 +695,11 @@ class IROptimizer:
             kernel for kernel in self._module.gpu_kernels if f"{kernel.name}_wgsl" in live_symbols
         ]
 
-    def _prune_helpers(self) -> None:
-        if not self._module.helper_decls:
-            return
-        helpers_by_name = {helper.name: helper for helper in self._module.helper_decls}
+    def _live_helpers(self, helpers: list[IRHelperDecl]) -> list[IRHelperDecl]:
+        """The members of ``helpers`` the module references, closed over their dependencies."""
+        if not helpers:
+            return helpers
+        helpers_by_name = {helper.name: helper for helper in helpers}
         names = set(helpers_by_name)
         pattern = self._identifier_pattern(names)
         used = set(self._module.runtime_roots) & names
@@ -669,7 +710,7 @@ class IROptimizer:
         used.update(provider_helpers & names)
         self._scan_macro_replacements(pattern, self._module.preprocessor_decls, used)
         keep = self._helper_dependency_closure(used, helpers_by_name)
-        self._module.helper_decls = [helper for helper in self._module.helper_decls if helper.name in keep]
+        return [helper for helper in helpers if helper.name in keep]
 
     @staticmethod
     def _collect_helper_references(root: object, names: set[str], used: set[str]) -> None:
@@ -709,11 +750,16 @@ class IROptimizer:
                 worklist.append(dependency)
         return keep
 
-    def _prune_declarations(self) -> None:
-        self._prune_externs()
-        self._prune_types()
+    def _prune_declarations(self, helpers: list[IRHelperDecl]) -> None:
+        """Step 4: prototypes and type declarations the surviving code no longer names.
 
-    def _prune_externs(self) -> None:
+        ``helpers`` are the helpers whose C would be emitted for the module as
+        it stands; a dead helper's source roots nothing.
+        """
+        self._prune_externs(helpers)
+        self._prune_types(helpers)
+
+    def _prune_externs(self, helpers: list[IRHelperDecl]) -> None:
         defined = {function.name for function in self._module.function_defs}
         declarations_by_name = {
             declaration.name: declaration
@@ -728,7 +774,7 @@ class IROptimizer:
         for root in (*self._module.function_defs, *self._module.global_decls, *self._module.objective_c_classes):
             self._collect_callable_references(root, names, referenced)
         self._scan_macro_replacements(pattern, self._module.preprocessor_decls, referenced)
-        for helper in self._module.helper_decls:
+        for helper in helpers:
             # Canonical runtime assets own their dependencies in the catalog;
             # their local names do not reference application declarations.
             if self._runtime_catalog.contains(helper.name):
@@ -741,7 +787,7 @@ class IROptimizer:
             declaration for declaration in self._module.function_decls if declaration.name not in dead
         ]
 
-    def _prune_types(self) -> None:
+    def _prune_types(self, helpers: list[IRHelperDecl]) -> None:
         declarations = self._reachable_type_declarations()
         if not declarations:
             return
@@ -766,7 +812,7 @@ class IROptimizer:
         ):
             self._collect_c_type_references(root, type_pattern, referenced_types)
             self._collect_value_references(root, value_names, referenced_values)
-        for helper in self._module.helper_decls:
+        for helper in helpers:
             self._scan_identifiers(type_pattern, helper.c_source, referenced_types)
             self._scan_identifiers(value_pattern, helper.c_source, referenced_values)
         self._scan_macro_replacements(type_pattern, self._module.preprocessor_decls, referenced_types)
@@ -913,14 +959,16 @@ class IROptimizer:
                 node.cleanup_slot = renamed_slots[id(slot)]
 
     def _renumber_temporaries(self) -> None:
-        """Number each function's compiler temporaries from 1, in allocation order.
+        """Number each function's compiler temporaries and labels from 1, in allocation order.
 
-        Lowering draws every temporary from one counter, so a function's names
-        depended on how much else was lowered before it, including functions
-        dead-code elimination later removed. Renumbering per function keeps
-        each prefix and the allocation order and skips any number a
-        non-temporary name in the function already spells. btrcc's optimizer
-        applies the same rule.
+        Lowering draws every temporary and every generated label from one
+        counter, so a function's names depended on how much else was lowered
+        before it, including functions dead-code elimination later removed.
+        Renumbering per function keeps each prefix and the allocation order
+        and skips any number a non-generated name in the function already
+        spells. A label and the gotos that name it are one name in the same
+        sequence as the variables; a label the source wrote is not generated
+        and keeps its spelling. btrcc's optimizer applies the same rule.
         """
         generated = self._module.temporary_names
         if not generated:
@@ -933,7 +981,7 @@ class IROptimizer:
             temporaries: dict[str, int] = {}
             occupied: set[str] = set()
             for node in nodes:
-                name = getattr(node, "name", None) if isinstance(node, (IRVar, IRVarDecl, IRParam)) else None
+                name = getattr(node, "name", None) if isinstance(node, _RENUMBERED_NAME_NODES) else None
                 if not isinstance(name, str):
                     continue
                 if name in generated:
@@ -966,8 +1014,17 @@ class IROptimizer:
     def _rename_temporaries(nodes: tuple[object, ...], renamed: dict[str, str]) -> None:
         renamed_slots: dict[int, IRCleanupSlot] = {}
         for node in nodes:
-            if isinstance(node, (IRVar, IRVarDecl)) and node.name in renamed:
+            if isinstance(node, (IRVar, IRVarDecl, IRLabel, IRGoto)) and node.name in renamed:
                 node.name = renamed[node.name]
+            # A call's unwind and a function's error exit name labels, and its
+            # error state names a local: each follows the name it refers to.
+            if isinstance(node, IRCall) and node.unwind in renamed:
+                node.unwind = renamed[node.unwind]
+            elif isinstance(node, IRFunctionDef):
+                if node.error_exit in renamed:
+                    node.error_exit = renamed[node.error_exit]
+                if node.error_state in renamed:
+                    node.error_state = renamed[node.error_state]
             slot = getattr(node, "cleanup_slot", None)
             if isinstance(slot, IRCleanupSlot) and slot.name in renamed:
                 # A declaration and its registration share one slot record.
@@ -1159,79 +1216,6 @@ class IROptimizer:
                 features.add(feature)
         return features
 
-    @classmethod
-    def install_function_cycle_boundary(
-        cls,
-        function: IRFunctionDef,
-        *,
-        force: bool = False,
-    ) -> bool:
-        """Install a deterministic cycle drain on one observable function boundary."""
-
-        body = function.body
-        has_release = cls._contains_cyclable_release(body)
-        if body is None or (not force and not has_release):
-            return False
-        state = {
-            "counter": 0,
-            "local_names": {parameter.name for parameter in function.params},
-        }
-        state["local_names"].update(node.name for node in IRNode.walk_value(body) if isinstance(node, IRVarDecl))
-        cls._rewrite_cycle_block(function, body, state)
-        if IRStatementSequence(body.stmts).may_fall_through() and not cls._ends_with_cycle_flush(body.stmts):
-            body.stmts.append(cls._cycle_flush_statement())
-        return True
-
-    @classmethod
-    def _rewrite_cycle_block(cls, function: IRFunctionDef, block: IRBlock, state: dict) -> None:
-        rewritten = []
-        for statement in block.stmts:
-            cls._rewrite_cycle_nested(function, statement, state)
-            if isinstance(statement, IRReturn):
-                cleanup_exits = IRStatementSequence(rewritten).take_cleanup_exits()
-                materialized = cls._is_materialized_return(rewritten, statement)
-                if statement.value is not None and not materialized:
-                    result = cls._next_cycle_return_name(state)
-                    rewritten.append(
-                        IRVarDecl(
-                            c_type=function.return_type,
-                            name=result,
-                            init=statement.value,
-                            is_cycle_return_temp=True,
-                        )
-                    )
-                    statement.value = IRVar(name=result)
-                if not cls._ends_with_cycle_flush(rewritten):
-                    rewritten.append(cls._cycle_flush_statement())
-                rewritten.extend(cleanup_exits)
-            rewritten.append(statement)
-        block.stmts = rewritten
-
-    @classmethod
-    def _rewrite_cycle_nested(cls, function: IRFunctionDef, statement, state: dict) -> None:
-        if isinstance(statement, IRBlock):
-            cls._rewrite_cycle_block(function, statement, state)
-        elif isinstance(statement, IRIf):
-            cls._rewrite_cycle_block(function, statement.then_block, state)
-            if statement.else_block is not None:
-                cls._rewrite_cycle_block(function, statement.else_block, state)
-        elif isinstance(statement, (IRWhile, IRDoWhile, IRFor)):
-            cls._rewrite_cycle_block(function, statement.body, state)
-        elif isinstance(statement, IRSwitch):
-            for case in statement.cases:
-                block = IRBlock(stmts=case.body)
-                cls._rewrite_cycle_block(function, block, state)
-                case.body = block.stmts
-
-    @staticmethod
-    def _next_cycle_return_name(state: dict) -> str:
-        while True:
-            state["counter"] += 1
-            name = f"__btrc_cycle_return_{state['counter']}"
-            if name not in state["local_names"]:
-                state["local_names"].add(name)
-                return name
-
     @staticmethod
     def _contains_cyclable_release(value: object) -> bool:
         return any(
@@ -1243,57 +1227,74 @@ class IROptimizer:
             for node in IRNode.walk_value(value)
         )
 
-    @staticmethod
-    def _is_materialized_return(statements, statement: IRReturn) -> bool:
-        if not isinstance(statement.value, IRVar):
-            return False
-        return any(
-            isinstance(declaration, IRVarDecl)
-            and declaration.is_cycle_return_temp
-            and declaration.name == statement.value.name
-            for declaration in statements
-        )
-
-    @staticmethod
-    def _cycle_flush_statement() -> IRExprStmt:
-        return IRExprStmt(
-            expr=IRCall(
-                callee="__btrc_flush_cycles",
-                helper_ref="__btrc_flush_cycles",
-                args=[],
-            )
-        )
-
-    @staticmethod
-    def _ends_with_cycle_flush(statements) -> bool:
-        if not statements:
-            return False
-        statement = statements[-1]
-        return bool(
-            isinstance(statement, IRExprStmt)
-            and isinstance(statement.expr, IRCall)
-            and (statement.expr.helper_ref == "__btrc_flush_cycles" or statement.expr.callee == "__btrc_flush_cycles")
-        )
-
     @classmethod
     def releases_cyclable_values(cls, module: IRModule) -> bool:
         """Whether any function of `module` may release a cyclable value."""
         return any(cls._contains_cyclable_release(function.body) for function in module.function_defs)
 
-    def _install_program_cycle_boundary(self) -> bool:
+    def _apply_error_effects(self) -> None:
+        """Step 3: solve the module's error effects and delete what they prove dead.
+
+        Inert for a module lowered without error returns: nothing is read
+        unless --emit-error-effects asked for the facts, and nothing is ever
+        deleted. Under error returns Stage 4 guarded every call it could not
+        prove clean, and ErrorGuardPruner removes the guards, pads, handlers
+        and frame exits no error reaches
+        (docs/design/error-return-exceptions.md, sections 4.4 and 4.5).
+        """
+
+        module = self._module
+        module.error_effects = None
+        if not (module.error_return or self._error_effects):
+            return
+        analysis = ErrorEffectAnalysis(module, self._runtime_catalog, HOSTED_ABI)
+        flows = analysis.flows()
+        solution = analysis.solve(flows)
+        if module.error_return:
+            ErrorGuardPruner(module, analysis, solution).prune(flows)
+        module.error_effects = solution.lines()
+
+    def _delete_unneeded_program_boundaries(self) -> None:
+        """Step 3: drop the program entries' cycle drains from a program that needs none.
+
+        Lowering drains cycles at every exit of a program entry. A program in
+        which no surviving function releases a cyclable value has nothing to
+        drain there, which is known only after reachability; a module unit is
+        told the program's answer. The calls go and nothing else moves: a
+        return keeps the temporary lowering gave it.
+        """
         releases = self._program_cyclable_release
         if releases is None:
             releases = self.releases_cyclable_values(self._module)
-        if not releases:
-            return False
-        installed = False
+        if releases:
+            return
         for function in self._module.function_defs:
-            if function.name in _PROGRAM_ENTRIES:
-                installed = self.install_function_cycle_boundary(function, force=True) or installed
-        return installed
+            if function.name in CycleReturnBoundaryLowerer.PROGRAM_ENTRIES and function.body is not None:
+                self._delete_program_drains(function.body)
 
-    def _rematerialize_runtime_helpers(self) -> None:
-        """Close catalog helpers over every structured live reference."""
+    @classmethod
+    def _delete_program_drains(cls, block: IRBlock) -> None:
+        """Remove the drains from each statement list the boundary lowerer rewrites."""
+        block.stmts = [
+            statement for statement in block.stmts if not CycleReturnBoundaryLowerer.is_program_drain(statement)
+        ]
+        for statement in block.stmts:
+            if isinstance(statement, IRBlock):
+                cls._delete_program_drains(statement)
+            elif isinstance(statement, IRIf):
+                cls._delete_program_drains(statement.then_block)
+                if statement.else_block is not None:
+                    cls._delete_program_drains(statement.else_block)
+            elif isinstance(statement, (IRWhile, IRDoWhile, IRFor)):
+                cls._delete_program_drains(statement.body)
+            elif isinstance(statement, IRSwitch):
+                for case in statement.cases:
+                    body = IRBlock(stmts=case.body)
+                    cls._delete_program_drains(body)
+                    case.body = body.stmts
+
+    def _rematerialized_helpers(self) -> list[IRHelperDecl]:
+        """The module's helpers closed over every structured live reference to the catalog."""
 
         known_names = {definition.name for definition in self._runtime_catalog.definitions}
         roots = {helper.name for helper in self._module.helper_decls if helper.name in known_names}
@@ -1313,7 +1314,7 @@ class IROptimizer:
             for definition in self._runtime_catalog.definitions_for(roots)
         ]
         materialized_names = {helper.name for helper in materialized}
-        self._module.helper_decls = [
+        return [
             *materialized,
             *(helper for helper in self._module.helper_decls if helper.name not in materialized_names),
         ]

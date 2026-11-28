@@ -16,6 +16,7 @@ import ./Callables.btrc;
 import ./Calls.btrc;
 import ./Context.btrc;
 import ./ControlFlow.btrc;
+import ./Exceptions.btrc;
 import ./Statements.btrc;
 import ./ownership/CycleBoundaries.btrc;
 import ./ownership/Lifetime.btrc;
@@ -425,7 +426,7 @@ class FunctionLowerer {
 			Node returnStatement = Node();
 			returnStatement.kind = NK_RETURN_STMT;
 			returnStatement.valueNode = sourceBody.expression;
-			self.statements.lowerReturn(returnStatement, variableTypes, body, callableFlow);
+			self.statements.lowerExpressionBody(returnStatement, variableTypes, body, callableFlow);
 		}
 		self.exitIsolatedScope(scope);
 		return IRNode.block(body);
@@ -663,6 +664,11 @@ class FunctionLowerer {
 				fn.body = b;
 				self.context.restoreSourceBindings(sourceBindings);
 			}
+		}
+		if (self.cycleReturns.isProgramEntry(fn.name)) {
+			self.cycleReturns.installProgramBoundary(fn);
+			/* An error that reaches it is reported there (section 3.3). */
+			if (self.managedLifetime.errorReturn) { fn.role = "program_entry"; }
 		}
 		return fn;
 	}

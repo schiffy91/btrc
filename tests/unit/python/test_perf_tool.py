@@ -416,7 +416,7 @@ def test_owner_rules_cover_every_reference_compiler_file():
     assert set(perf.OWNER_PHASE_GROUPS.values()) <= set(perf.PHASE_GROUPS)
     assert perf.ProfileAttribution.owner_rule("frontend/packages.py", "NativeLinkPlan")[0] == "native-plan"
     assert perf.ProfileAttribution.owner_rule("frontend/packages.py", "PackageUniverse")[0] == "frontend"
-    assert perf.ProfileAttribution.owner_rule("ir/optimizer.py", "IROptimizer")[0] == "optimizer"
+    assert perf.ProfileAttribution.owner_rule("ir/optimization/optimizer.py", "IROptimizer")[0] == "optimizer"
     assert perf.ProfileAttribution.owner_rule("ir/lowering/calls.py", None)[0] == "lowering"
     assert perf.ProfileAttribution.owner_rule("application/modules.py", None)[0] == "module-units"
     assert perf.ProfileAttribution.owner_rule("mainly.py", None) is None

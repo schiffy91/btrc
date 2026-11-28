@@ -20,7 +20,7 @@ orchestration, and `pipeline/Pipeline.btrc` owns ordered compilation.
 `BtrccOptions` defaults to strict imports before any of those owners can observe
 it.
 
-The destination contains exactly 97 `.btrc` files: 94 compiler/generated files
+The destination contains exactly 107 `.btrc` files: 104 compiler/generated files
 and three stage-inspection tool files. `Compiler.btrc` and
 `BtrccMain.btrc` are the only `.btrc` files at this package root.
 
@@ -36,21 +36,24 @@ public stages.
 | Parser | `parser/Stage.btrc` |
 | Semantic analysis | `analyzer/Stage.btrc`, `analyzer/Analyzer.btrc` |
 | IR lowering | `ir/Stage.btrc`, `ir/lowering/Lowerer.btrc`, `ir/lowering/Context.btrc` |
-| IR optimization | `ir/optimization/Optimizer.btrc`, `ir/optimization/Cleanup.btrc` |
+| IR optimization | `ir/optimization/Optimizer.btrc`, `ir/optimization/Cleanup.btrc`, `ir/optimization/JavaAdapters.btrc` |
 | C and WGSL emission | `ir/Emitter.btrc`, `ir/gpu/Wgsl.btrc` |
 
 The exact owner packages are `cli/`, `pipeline/`, `syntax/`, `lexer/`,
 `frontend/`, `parser/`, `analyzer/`, `analyzer/ownership/`,
 `analyzer/validation/`, `ir/`, `ir/runtime/`, `ir/lowering/`,
-`ir/lowering/ownership/`, `ir/gpu/`, `ir/optimization/`,
-`ir/optimization/setjmp/`, `generated/`, and `tools/`. The complete 91-file
+`ir/lowering/ownership/`, `ir/lowering/native/`, `ir/gpu/`, `ir/optimization/`,
+`ir/optimization/exceptions/`, `ir/optimization/setjmp/`, `generated/`, and
+`tools/`. The complete 107-file
 inventory is recorded in
 [`docs/design/compiler-structure.md`](../../../docs/design/compiler-structure.md).
 
 `ir/lowering/` contains the retained context/composition owners and the type,
 declaration, generic, function, statement, control-flow, expression, call,
 callable, assignment, aggregate, string, and concurrency lowerers. Its
-`ownership/` package contains the six ownership lowerers. Ordinary and generic
+`ownership/` package contains the six ownership lowerers, and its `native/`
+package the shared boundary owner and the C, COM, C++, Java and Objective-C
+adapter lowerers. Ordinary and generic
 paths use these same owners; specialization supplies views rather than a second
 lowering stack.
 

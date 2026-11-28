@@ -45,7 +45,7 @@ EXCEPTIONS = {
     "btrc/analyzer/validation/ControlFlow.btrc:ControlFlowValidator.containsLoopBreak": "Finds only break targeting this loop; goto exits belong to the callable jump index.",
     "btrc/ir/gpu/Pipeline.btrc:GpuPipeline.planStatement": "Plans only kernel calls and CPU fallback returns; other statements remain unhandled for StatementLowerer.",
     "btrc/ir/gpu/Wgsl.btrc:GpuWgslEmitter.gpuWgslStmt": "The default arm calls gpuLoweringFail for every unsupported statement.",
-    "btrc/ir/optimization/Cleanup.btrc:JavaAdapterValidator.kindName": "Formats an already rejected JNI-adapter statement; unknown kinds retain the generic diagnostic.",
+    "btrc/ir/optimization/JavaAdapters.btrc:JavaAdapterValidator.kindName": "Formats an already rejected JNI-adapter statement; unknown kinds retain the generic diagnostic.",
 }
 
 
@@ -145,15 +145,15 @@ NAME_READ_CONTRACTS = {
         {"node"},
         "Serializes every node's raw fields; a label name remains label metadata.",
     ),
-    "btrc/ir/lowering/Declarations.btrc:DeclarationLowerer.nativeSnapshotPlane": (
+    "btrc/ir/lowering/native/C.btrc:CNativeLowerer.nativeSnapshotPlane": (
         {"dimension", "pointer", "span", "pitch", "stride", "address", "offset"},
         "All named nodes are local IRNode.variable products, including the dimensions vector.",
     ),
-    "btrc/ir/lowering/Declarations.btrc:DeclarationLowerer.nativeSnapshotSpan": (
+    "btrc/ir/lowering/native/C.btrc:CNativeLowerer.nativeSnapshotSpan": (
         {"length", "pointer"},
         "Both nodes are constructed locally with IRNode.variable.",
     ),
-    "btrc/ir/lowering/Declarations.btrc:DeclarationLowerer.nativeRecordSnapshot": (
+    "btrc/ir/lowering/native/C.btrc:CNativeLowerer.nativeRecordSnapshot": (
         {"pointer", "length", "owner"},
         "All three nodes are constructed locally with IRNode.variable.",
     ),
@@ -172,6 +172,25 @@ NAME_READ_CONTRACTS = {
     "btrc/ir/lowering/ownership/Lifetime.btrc:CleanupSlotRegistry.registerSlot": (
         {"declaration"},
         "An entry guard calls fail for every kind except IRK_VAR_DECL.",
+    ),
+    "btrc/ir/lowering/ownership/Lifetime.btrc:ManagedLifetimeLowerer.declareSlot": (
+        {"declaration"},
+        "An entry guard exits for every kind except IRK_VAR_DECL; the name becomes the slot's variable.",
+    ),
+    "btrc/ir/optimization/Optimizer.btrc:IROptimizer.collectTemporaryNames": (
+        {"node"},
+        "renumberedName admits only variables, declarations, labels and gotos: labels join the temporaries' "
+        "per-function sequence by design, and each name keeps its own namespace in the emitted C.",
+    ),
+    "btrc/ir/optimization/Optimizer.btrc:IROptimizer.renameTemporaries": (
+        {"node"},
+        "renumberedName admits only variables, declarations, labels and gotos, renamed through the one map "
+        "collectTemporaryNames built.",
+    ),
+    "btrc/ir/optimization/exceptions/Guards.btrc:ErrorGuardPruner.collectNames": (
+        {"node"},
+        "Callers pass IRK_GOTO, IRK_LABEL or IRK_VAR, and a name is read only from a node of that kind, "
+        "into a set that holds that kind's names alone.",
     ),
     "btrc/ir/optimization/setjmp/Analysis.btrc:SetjmpPointerFlow.declare": (
         {"declaration"},

@@ -36,7 +36,7 @@ from src.compiler.python.ir.nodes import (
     IRTypedefDef,
     IRVarDecl,
 )
-from src.compiler.python.ir.optimizer import IROptimizer
+from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.ir.verifier import IRVerifier
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
@@ -381,7 +381,7 @@ def test_freestanding_system_include_replacement_keeps_source_position():
         ],
     )
 
-    from src.compiler.python.ir.optimizer import IROptimizer
+    from src.compiler.python.ir.optimization.optimizer import IROptimizer
 
     IROptimizer.materialize_runtime_dependencies(module)
     emitted = CEmitter().emit(module)

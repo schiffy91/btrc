@@ -356,8 +356,11 @@ class CallBoundaryLowerer:
         # Without suffix cleanup the stored value is consumed immediately;
         # operand evaluation precedes the assignment. Managed result protection
         # below registers its own volatile slot, and the setjmp planner handles
-        # storage crossing an actual capture in this function.
-        result_decl.is_volatile = bool(suffix) and self._cleanup_scope.exception_cleanup_active()
+        # storage crossing an actual capture in this function. Under error
+        # returns nothing jumps back across a call, so no slot is volatile.
+        result_decl.is_volatile = (
+            bool(suffix) and self._cleanup_scope.exception_cleanup_active() and not self._cleanup_scope.error_return
+        )
         declarations.append(result_decl)
         result = IRVar(name=result_decl.name)
         sequence.append(IRBinOp(left=result, op="=", right=call))

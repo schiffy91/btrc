@@ -1,0 +1,260 @@
+/* Delete what the error effects prove dead, and verify what is left.
+ *
+ * Stage 5, step 3 (docs/design/error-return-exceptions.md, section 4.5).
+ * Stage 4 placed every guard, pad, handler and frame exit. Given the solved
+ * effects this owner only deletes: it rewrites no expression and creates no
+ * name. A function that cannot observe an error ends with no guard and no
+ * label Stage 4 introduced.
+ * Mirrors src/compiler/python/ir/optimization/exceptions/guards.py. */
+
+import ../../lowering/ControlFlow.btrc;
+import ../../Model.btrc;
+import ./Effects.btrc;
+
+/* Apply the deletion rules to one module and its native units. */
+class ErrorGuardPruner {
+	private IRModule module;
+	private ErrorEffectAnalysis analysis;
+	private ErrorEffectSolution solution;
+
+	public ErrorGuardPruner(IRModule module, ErrorEffectAnalysis analysis, ErrorEffectSolution solution) {
+		self.module = module;
+		self.analysis = analysis;
+		self.solution = solution;
+	}
+
+	/* Delete dead error structure from every function, then the forwarder
+	 * thunks, record each function's solved effect, and verify the result. */
+	public void prune(Vector<ErrorFunctionFlow> flows) {
+		for flow in flows {
+			if (flow.hasErrorStructure()) { self.pruneFunction(flow); }
+		}
+		self.deleteForwarderThunks(flows);
+		self.recordEffects();
+		self.verify();
+	}
+
+	private Vector<IRModule> units() {
+		Vector<IRModule> result = [self.module];
+		for name in self.module.nativeUnits.keys().sorted() { result.push(self.module.nativeUnits.get(name)); }
+		return result;
+	}
+
+	/* Set mayThrow on every definition and prototype. */
+	public void recordEffects() {
+		for unit in self.units() {
+			for definition in unit.functions { definition.mayThrow = self.solution.mayThrow(definition.name); }
+			for declaration in unit.functionDecls { declaration.mayThrow = self.solution.mayThrow(declaration.name); }
+		}
+	}
+
+	/* -- deletion ----------------------------------------------------- */
+
+	private void pruneFunction(ErrorFunctionFlow flow) {
+		IRFunction owner = flow.owner;
+		IRNode body = owner.body;
+		Map<IRNode, bool> dead = {};
+		for edge in flow.edges {
+			IRNode? guard = edge.guard;
+			if (guard == null || (self.solution.holds(edge.condition) && self.solution.holds(edge.region))) { continue; }
+			/* Rule 1: a guard whose callee cannot raise, or whose code no
+			 * error reaches, goes with its bracket, and the call is a plain
+			 * call. */
+			dead.put(guard, true);
+			IRNode? enter = edge.enter;
+			IRNode? leave = edge.leave;
+			IRNode? call = edge.call;
+			if (enter != null) { dead.put(enter, true); }
+			if (leave != null) { dead.put(leave, true); }
+			if (call != null) { ((IRCallPayload)call.payload).unwind = ""; }
+		}
+		/* The rethrow after a `finally` no error enters is dead with its handler. */
+		for (int index = 0; index < flow.rethrows.length; index++) {
+			if (!self.solution.holds(flow.rethrowAtoms.get(index))) { dead.put(flow.rethrows.get(index), true); }
+		}
+		if (!self.solution.holds("E")) {
+			/* Rule 7: nothing in the program can set the flag. */
+			for check in flow.epilogues { dead.put(check, true); }
+		}
+		Map<string, bool> onceReferenced = {};
+		self.collectNames(body, IRK_GOTO, onceReferenced);
+		if (dead.length > 0) { self.deleteStatements(body, dead); }
+		while (true) {
+			Map<string, bool> referenced = {};
+			self.collectNames(body, IRK_GOTO, referenced);
+			if (!self.sweep(body, referenced, onceReferenced)) { break; }
+		}
+		self.deleteUnreadErrorLocals(owner);
+		if (!owner.errorExit.isEmpty()) {
+			Map<string, bool> labels = {};
+			self.collectNames(body, IRK_LABEL, labels);
+			if (!labels.has(owner.errorExit)) { owner.errorExit = ""; }
+		}
+	}
+
+	private void deleteStatements(IRNode holder, Map<IRNode, bool> dead) {
+		Vector<IRNode> kept = [];
+		for statement in holder.stmts() {
+			if (!dead.has(statement)) { kept.push(statement); }
+		}
+		if (kept.length != holder.stmts().length) { ((IRControlPayload)holder.payload).stmtsStorage = kept; }
+		for statement in kept {
+			for nested in ErrorEffectAnalysis.nestedHolders(statement) { self.deleteStatements(nested, dead); }
+		}
+	}
+
+	/* The names of every node of `kind` (a goto, a label, a variable) under `node`. */
+	private void collectNames(IRNode node, int kind, Map<string, bool> names) {
+		if (node.kind == kind) { names.put(node.name, true); }
+		for child in node.children() { self.collectNames(child, kind, names); }
+	}
+
+	private bool namesVariable(Vector<IRNode> statements, int start, string name) {
+		Map<string, bool> names = {};
+		for (int index = start; index < statements.length; index++) { self.collectNames(statements.get(index), IRK_VAR, names); }
+		return names.has(name);
+	}
+
+	/* One pass of rules 2 to 4 over a statement list and the lists inside it.
+	 *
+	 * Rule 2: after a statement that cannot fall through, statements up to
+	 * the next label with an incoming edge are deleted. Rule 3: a goto whose
+	 * label is the next statement is deleted. Rule 4: a generated label, or
+	 * one whose gotos this pass deleted, with no incoming goto is deleted.
+	 * `referenced` is the labels some goto names now; `onceReferenced` the
+	 * labels a goto named before any deletion. */
+	private bool sweep(IRNode holder, Map<string, bool> referenced, Map<string, bool> onceReferenced) {
+		Vector<IRNode> statements = holder.stmts();
+		bool changed = false;
+		Vector<IRNode> kept = [];
+		bool reachable = true;
+		for (int index = 0; index < statements.length; index++) {
+			IRNode statement = statements.get(index);
+			if (statement.kind == IRK_LABEL) {
+				if (referenced.has(statement.name)) {
+					if (kept.length > 0 && kept.last().kind == IRK_GOTO && kept.last().name == statement.name) {
+						kept.pop();
+						changed = true;
+					}
+					kept.push(statement);
+					reachable = true;
+				} else if (statement.name.startsWith("__btrc_") || onceReferenced.has(statement.name)) {
+					changed = true;
+				} else {
+					kept.push(statement);
+					reachable = true;
+				}
+				continue;
+			}
+			if (!reachable) {
+				/* A local a later label's code still names keeps its declaration. */
+				if (statement.kind == IRK_VAR_DECL && self.namesVariable(statements, index + 1, statement.name)) { kept.push(statement); }
+				else { changed = true; }
+				continue;
+			}
+			kept.push(statement);
+			for nested in ErrorEffectAnalysis.nestedHolders(statement) {
+				if (self.sweep(nested, referenced, onceReferenced)) { changed = true; }
+			}
+			Vector<IRNode> single = [statement];
+			if (!IRStatementSequence(single).mayFallThrough()) { reachable = false; }
+		}
+		if (changed) { ((IRControlPayload)holder.payload).stmtsStorage = kept; }
+		return changed;
+	}
+
+	private void collectUnreadErrorLocals(IRFunction owner, IRNode node, Map<string, bool> read, Map<IRNode, bool> unread) {
+		if (node.kind == IRK_VAR_DECL && !read.has(node.name)) {
+			if (node.name == owner.errorState) {
+				owner.errorState = "";
+				unread.put(node, true);
+			} else if (ErrorEffectAnalysis.finallyState(node.name)) {
+				unread.put(node, true);
+			}
+		}
+		for child in node.children() { self.collectUnreadErrorLocals(owner, child, read, unread); }
+	}
+
+	/* Drop the locals only deleted error code read: the thread record's
+	 * address, and a `finally`'s pending flag and message buffer. */
+	private void deleteUnreadErrorLocals(IRFunction owner) {
+		IRNode body = owner.body;
+		Map<string, bool> read = {};
+		self.collectNames(body, IRK_VAR, read);
+		Map<IRNode, bool> unread = {};
+		self.collectUnreadErrorLocals(owner, body, read, unread);
+		if (unread.length > 0) { self.deleteStatements(body, unread); }
+	}
+
+	private void renameReferences(IRNode node, Map<string, string> aliases) {
+		if (node.kind == IRK_FUNCTION_REF && aliases.has(node.name)) { node.name = aliases.get(node.name); }
+		else if (node.kind == IRK_CALL && aliases.has(((IRCallPayload)node.payload).callee)) { ((IRCallPayload)node.payload).callee = aliases.get(((IRCallPayload)node.payload).callee); }
+		for child in node.children() { self.renameReferences(child, aliases); }
+	}
+
+	/* Rule 5: a foreign-entry thunk whose target cannot throw only forwards.
+	 * It is deleted and every reference to it names the target. */
+	private void deleteForwarderThunks(Vector<ErrorFunctionFlow> flows) {
+		Map<string, string> aliases = {};
+		for flow in flows {
+			if (flow.owner.role == "foreign_entry" && !flow.thunkTarget.isEmpty() && !self.solution.mayThrow(flow.thunkTarget)) { aliases.put(flow.owner.name, flow.thunkTarget); }
+		}
+		if (aliases.length == 0) { return; }
+		for unit in self.units() {
+			Vector<IRFunction> definitions = [];
+			for definition in unit.functions {
+				if (!aliases.has(definition.name)) { definitions.push(definition); }
+			}
+			unit.functions = definitions;
+			Vector<IRFunctionDecl> declarations = [];
+			for declaration in unit.functionDecls {
+				if (!aliases.has(declaration.name)) { declarations.push(declaration); }
+			}
+			unit.functionDecls = declarations;
+			for definition in unit.functions {
+				IRNode? body = definition.body;
+				if (body != null) { self.renameReferences(body, aliases); }
+			}
+			for global in unit.globalDecls {
+				IRNode? init = global.init;
+				if (init != null) { self.renameReferences(init, aliases); }
+			}
+			/* As the reference's module walk does, Objective-C method bodies too. */
+			for objectiveCClass in unit.objectiveCClasses {
+				for method in objectiveCClass.methods { self.renameReferences(method.body, aliases); }
+			}
+		}
+	}
+
+	/* -- verification ------------------------------------------------- */
+
+	private void verifyTryRetains(IRFunction owner, IRNode node) {
+		if (node.kind == IRK_CALL && ErrorEffectAnalysis.tryRetain(((IRCallPayload)node.payload).callee)) {
+			string callee = ((IRCallPayload)node.payload).callee;
+			if (((IRCallPayload)node.payload).unwind.isEmpty()) { throw ErrorEffectAnalysis.unpaired(callee, owner); }
+			if (owner.role != "destructor_hook" && owner.role != "destroy") { throw f"internal compiler error: try retain '{callee}' outside a destructor in '{owner.name}'"; }
+		}
+		for child in node.children() { self.verifyTryRetains(owner, child); }
+	}
+
+	/* Check the error-return protocol on the pruned module (section 4.5). */
+	public void verify() {
+		for owner in self.analysis.functions(self.module) {
+			/* Reading the flow again pairs every unwind with its guard. */
+			ErrorFunctionFlow flow = self.analysis.flowOf(owner);
+			IRNode? body = owner.body;
+			if (body == null) { continue; }
+			Map<string, bool> labels = {};
+			Map<string, bool> gotos = {};
+			self.collectNames(body, IRK_LABEL, labels);
+			self.collectNames(body, IRK_GOTO, gotos);
+			for name in labels.keys().sorted() {
+				if (!gotos.has(name) && name.startsWith("__btrc_")) { throw f"internal compiler error: unreferenced error label '{name}' in '{owner.name}'"; }
+			}
+			if (owner.isRealtime && (flow.edges.length > 0 || flow.raises)) { throw f"internal compiler error: realtime function '{owner.name}' has an error edge"; }
+			if (owner.role == "visit" && flow.edges.length > 0) { throw f"internal compiler error: visit function '{owner.name}' has an error edge"; }
+			self.verifyTryRetains(owner, body);
+			if (owner.role == "foreign_entry" && !self.solution.mayThrow(flow.thunkTarget)) { throw f"internal compiler error: foreign-entry thunk '{owner.name}' has a clean target"; }
+		}
+	}
+}

@@ -67,6 +67,10 @@ if TYPE_CHECKING:
     from .functions import FunctionLowerer
     from .generics import GenericSpecializer, SpecializedDeclarationView
     from .gpu import GpuLowerer
+    from .native.c import CNativeLowerer
+    from .native.cpp import CppNativeLowerer
+    from .native.java import JavaNativeLowerer
+    from .native.objc import ObjcNativeLowerer
     from .ownership import CleanupSlotRegistry
     from .session import LoweringSession, ProgramLoweringFacts
 _STANDARD_FEATURE_MACROS = ("_DEFAULT_SOURCE", "_DARWIN_C_SOURCE")
@@ -106,6 +110,10 @@ class TranslationUnitLowerer:
         declarations: DeclarationLowerer,
         classes: ClassLowerer,
         functions: FunctionLowerer,
+        native_c: CNativeLowerer,
+        native_cpp: CppNativeLowerer,
+        native_java: JavaNativeLowerer,
+        native_objc: ObjcNativeLowerer,
         specializer: GenericSpecializer,
         gpu: GpuLowerer,
         exceptions: ExceptionLowerer,
@@ -130,6 +138,10 @@ class TranslationUnitLowerer:
         self._declarations = declarations
         self._classes = classes
         self._functions = functions
+        self._native_c = native_c
+        self._native_cpp = native_cpp
+        self._native_java = native_java
+        self._native_objc = native_objc
         self._specializer = specializer
         self._gpu = gpu
         self._exceptions = exceptions
@@ -205,6 +217,7 @@ class TranslationUnitLowerer:
         self._emit_fn_ptr_typedefs()
         self._session.module.enum_defs = self._types.atomic_lock_free_proofs() + self._session.module.enum_defs
         self._cleanup_slots.finalize()
+        self._exceptions.finish_error_frames(self._session.module)
         if self._session.owned_group is None:
             self._exceptions.apply_setjmp_volatility(self._session.module)
         else:
@@ -505,22 +518,22 @@ class TranslationUnitLowerer:
                         # An integer constant carries an initializer; its references
                         # fold to the value, so nothing is declared under its name.
                         if decl.initializer is None:
-                            self._functions.emit_native_global(decl)
+                            self._native_objc.emit_native_global(decl)
                         emitted_globals.add(decl.name)
                     if isinstance(decl, ClassDecl):
                         if decl.source_file.invocation:
                             continue
                         elif decl.source_file.language == "c++":
-                            self._functions.emit_cxx_class(decl)
+                            self._native_cpp.emit_cxx_class(decl)
                         elif decl.source_file.language == "java":
-                            self._functions.emit_java_class(decl)
+                            self._native_java.emit_java_class(decl)
                         elif decl.source_file.resource is not None:
-                            self._functions.emit_resource_lifetime(decl)
+                            self._native_c.emit_resource_lifetime(decl)
                         else:
-                            self._functions.emit_objective_c_adapters(decl)
+                            self._native_objc.emit_objective_c_adapters(decl)
                     if isinstance(decl, FunctionDecl) and decl.name not in native_adapters:
                         self._session.module.native_external_names.add(decl.name)
-                        self._functions.emit_native_adapter(decl)
+                        self._native_c.emit_native_adapter(decl)
                         native_adapters.add(decl.name)
                     continue
                 if isinstance(decl, ImportDecl):

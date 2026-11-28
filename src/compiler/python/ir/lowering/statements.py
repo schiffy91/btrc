@@ -221,6 +221,8 @@ class StatementLowerer:
                 stmts.extend(self._lifetime.release_scope(managed))
                 if marker_active and marker_referenced:
                     stmts.extend(self._cleanup_scope.exit(marker))
+            if self._cleanup_scope.error_return:
+                stmts.extend(self._exceptions.close_block_scope(stmts, falls_through))
         finally:
             self._session.c_array_scopes.pop()
             self._ownership.pop_local_ownership_scope()
@@ -243,6 +245,22 @@ class StatementLowerer:
 
         self._session.consult_source(mapped[0])
         out.append(IRLineMarker(file=mapped[0], line=mapped[1]))
+
+    def lower_expression_body(self, node: ReturnStmt, provenance: CallableProvenance) -> list[IRStmt]:
+        """Lower an expression-bodied lambda's implicit return.
+
+        Under error returns its temporaries are slots, so the body is a scope
+        of its own with a pad, as a block body is.
+        """
+        if not self._cleanup_scope.error_return:
+            return self.lower_return(node, provenance)
+        self._cleanup_scope.push()
+        try:
+            statements = self.lower_return(node, provenance)
+            statements.extend(self._exceptions.close_block_scope(statements, False))
+        finally:
+            self._cleanup_scope.pop()
+        return statements
 
     def lower_return(
         self,

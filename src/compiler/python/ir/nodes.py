@@ -208,6 +208,9 @@ class IRCall(IRExpr):
     realtime_provenance: str = ""
     cleanup_slot: IRCleanupSlot | None = None
     never_returns: bool = False
+    # Error-return lowering: the label the guard after this call's statement
+    # jumps to; "" for a call with no guard. The emitter ignores it.
+    unwind: str = ""
 
 
 @dataclass
@@ -437,6 +440,8 @@ class IRFunctionDecl(IRNode):
     params: list[IRParam] = field(default_factory=list)
     is_static: bool = False
     c_linkage: bool = False
+    # Solved in Stage 5: an error can leave this function.
+    may_throw: bool = False
 
 
 @dataclass(frozen=True)
@@ -756,7 +761,31 @@ class IRFunctionDef(IRNode):
     is_realtime: bool = False
     c_linkage: bool = False
     source_file: str = ""  # the .btrc module this came from; "" for synthesized code
-    requires_cycle_boundary: bool = False
+    # Error-return lowering (docs/design/error-return-exceptions.md, section
+    # 2.3). Stage 4 sets every field but may_throw, which Stage 5 solves.
+    # role: what the function is to the error protocol, one of ROLES.
+    role: str = ""
+    # On an interface implementation thunk: the dispatcher it implements.
+    implements: str = ""
+    # The frame-exit label, where an error leaves the function.
+    error_exit: str = ""
+    # The local that holds the thread record's address: the function loads it
+    # once at entry and every guard reads error_pending through it.
+    error_state: str = ""
+    may_throw: bool = False
+
+    ROLES: ClassVar[frozenset[str]] = frozenset(
+        {
+            "",
+            "program_entry",
+            "foreign_entry",
+            "native_adapter",
+            "destructor_hook",
+            "destroy",
+            "visit",
+            "interface_dispatch",
+        }
+    )
 
 
 @dataclass
@@ -1116,11 +1145,30 @@ class IRStatementSequence:
         return any(isinstance(node, IRVar) and node.name == name for node in IRNode.walk_value(self.statements))
 
     @classmethod
+    def _expression_may_complete(cls, expression) -> bool:
+        """Whether evaluating ``expression`` can finish.
+
+        A never-returning call ends the statement that evaluates it as its
+        whole expression, as a comma element, or as the result of a statement
+        expression. btrcc's IRStatementSequence.expressionMayComplete is the
+        same rule.
+        """
+        if isinstance(expression, IRCall):
+            return not expression.never_returns
+        if isinstance(expression, IRStmtExpr):
+            return cls(expression.stmts).may_fall_through() and cls._expression_may_complete(expression.result)
+        if isinstance(expression, IRCommaExpr):
+            return all(cls._expression_may_complete(element) for element in expression.expressions)
+        return True
+
+    @classmethod
     def _statement_may_fall_through(cls, statement) -> bool:
         if isinstance(statement, (IRReturn, IRBreak, IRContinue, IRGoto)):
             return False
-        if isinstance(statement, IRExprStmt) and isinstance(statement.expr, IRCall) and statement.expr.never_returns:
-            return False
+        if isinstance(statement, IRExprStmt):
+            return cls._expression_may_complete(statement.expr)
+        if isinstance(statement, IRVarDecl):
+            return cls._expression_may_complete(statement.init)
         if isinstance(statement, IRBlock):
             return cls(statement.stmts).may_fall_through()
         if isinstance(statement, IRObjectiveCAutoreleasePool):
@@ -1156,8 +1204,16 @@ class IRModule(IRNode):
     consulted_sources: set[str] = field(
         default_factory=set, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
     )
+    # What Stage 5 solved for --emit-error-effects: the true effect atoms,
+    # sorted bytewise; None when the effects were not computed. Bookkeeping only.
+    error_effects: tuple[str, ...] | None = field(
+        default=None, repr=False, compare=False, metadata={"ir_traverse": False, "ir_render": False}
+    )
     preprocessor_decls: list[IRInclude | IRMacroDef | IRMacroUndef] = field(default_factory=list)
     freestanding: bool = False
+    # Transitional: lowered with error returns in place of setjmp. The emitter
+    # then defines BTRC_ERROR_RETURN on the unit's first line.
+    error_return: bool = False
     runtime_roots: set[str] = field(default_factory=set)
     native_external_names: set[str] = field(default_factory=set, metadata={"ir_traverse": False})
     realtime_safe_externals: set[str] = field(default_factory=set)

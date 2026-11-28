@@ -412,6 +412,8 @@ The LSP owner is `src/devex/lsp/workspace/workspace.py`:
 
 ### 2.2 Spec delta (`hosted_abi.toml`, schema 3)
 
+> Schema 5 factors these tables by OS family. A target row now lists only the names its family chain does not, the generated modules carry family rows and target rows, and each compiler's hosted-ABI owner expands them. [`hosted-abi-families.md`](hosted-abi-families.md) is the contract for that layer. The complete row shown here is still what the extractor writes and what a row means after expansion.
+
 ```toml
 [[platform_targets]]
 target = "android-aarch64"              # a targets.toml label
@@ -433,8 +435,8 @@ source = "ndk 29.0.14206865 sysroot, API 29, extracted <date> by tools/hosted_pl
 - A runtime helper (`origin = "runtime"`) may never be listed. The runtime is ported, not filtered.
 
 **Generated forms:**
-- **Python:** `HOSTED_PLATFORM_UNAVAILABLE`, a `dict[str, frozenset[str]]` keyed by label for each of the five kinds.
-- **btrc:** `GeneratedHostedAbiData.platformUnavailable(string label)` returns a memoized `Set<string>` per kind. It is emitted as small methods, like the existing tables (CLAUDE.md: one large constructor cost about 90% of compiling the compiler).
+- **Python:** `HOSTED_PLATFORM_FAMILIES` and `HOSTED_PLATFORM_TARGETS`, keyed by family name and by label, each row holding a `frozenset[str]` of its own names for each of the five kinds. `HostedAbiRepository.platform_unavailable(label)` expands a row along its family chain. (Schema 3 generated one complete row per label as `HOSTED_PLATFORM_UNAVAILABLE`.)
+- **btrc:** `GeneratedHostedAbiData.platformFamily(string name)` and `platformTarget(string label)` return a memoized row with a `Map<string, bool>` per kind, and `HostedAbiRepository.platformUnavailableNames(label)` expands it. They are emitted as small methods, like the existing tables (CLAUDE.md: one large constructor cost about 90% of compiling the compiler). (Schema 3: `platformUnavailable(string label)`.)
 - `HOSTED_ABI_FINGERPRINT` covers the new tables, so `ToolchainFingerprint('full')` and btrcc's identity follow them unchanged.
 
 ### 2.3 Extraction
@@ -461,7 +463,7 @@ The extraction is a read-only `tools/hosted_platform.py`, owned by the class `Ho
 
 The check runs in the **optimizer stage** (pipeline stage 5, not PLAN Stage 5), after reachability, not in the analyzer. A stdlib function that names a macOS-only symbol and is unreachable from a Linux program is removed before emission today, and the analyzer cannot know that.
 
-- **Python.** `ir/optimizer.py::IROptimizer` gains `refuse_unavailable_hosted(target)`. Once the reachability graph is final, it walks the reachable functions' calls and identifier references to hosted names, the reachable globals' initializers and the kept extern declarations. On references whose name is in `HOSTED_PLATFORM_UNAVAILABLE[label]`, it reports the one that sorts first by `(function, name)`. Emission order is not stable across whole-program and `--module-units` builds, where btrcc optimizes in forked worker groups, it raises a `CompilerFailureKind.ANALYSIS` failure:
+- **Python.** `ir/optimization/optimizer.py::IROptimizer` gains `refuse_unavailable_hosted(target)`. Once the reachability graph is final, it walks the reachable functions' calls and identifier references to hosted names, the reachable globals' initializers and the kept extern declarations. On references whose name is in `HOSTED_ABI.platform_unavailable_names(label)`, it reports the one that sorts first by `(function, name)`. Emission order is not stable across whole-program and `--module-units` builds, where btrcc optimizes in forked worker groups, it raises a `CompilerFailureKind.ANALYSIS` failure:
 
   ```text
   '<name>' is not available on target <label> (hosted ABI); referenced from <function>

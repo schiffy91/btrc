@@ -173,6 +173,13 @@ class CTypeLowerer {
 		return result;
 	}
 
+	public void appendFunction(IRFunction callable, IRModule module) {
+		var prototype = IRFunctionDecl(callable.name, callable.returnType, true);
+		prototype.params = self.copyParameters(callable.params);
+		module.functionDecls.push(prototype);
+		module.functions.push(callable);
+	}
+
 	public IRParam lowerNamedParameter(Node? typeExpr, string rendered, string name) {
 		IRParam result = IRParam(rendered, name);
 		result.isVolatile = typeExpr != null && typeExpr.isVolatile;

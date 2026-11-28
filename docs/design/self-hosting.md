@@ -9,7 +9,7 @@ Both consume `src/language/grammar.ebnf` and `src/language/ast.asdl`, then run
 lexer, parser, analyzer, IR generation, optimization, and C emission. Language
 tests share the same source fixtures and golden runtime output.
 
-The self-hosted destination is an exact 97-file `.btrc` inventory: 94
+The self-hosted destination is an exact 107-file `.btrc` inventory: 104
 compiler/generated files and three stage-inspection tool files. At the package
 root, `Compiler.btrc` is the public application object and `BtrccMain.btrc` is
 the portable Unix process entry point. `cli/WindowsMain.btrc` composes the

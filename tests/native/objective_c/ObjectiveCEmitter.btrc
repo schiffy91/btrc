@@ -46,7 +46,7 @@ void verifyContextRoots() {
 	unused.body = IRNode.block(noArguments);
 	module.functions = [releaseFunction, transitive, unused];
 	Vector<string> empty = [];
-	var row = GeneratedRuntimeHelperRow("native", "nativeCleanup", ["static void nativeCleanup(void) {}"], empty, empty, empty, empty, false, "unknown");
+	var row = GeneratedRuntimeHelperRow("native", "nativeCleanup", ["static void nativeCleanup(void) {}"], empty, empty, empty, empty, false, "unknown", null);
 	var runtime = RuntimeHelperCatalog([row]);
 	var hostedAbi = HostedAbiRepository(GeneratedHostedAbiData());
 	var safety = SetjmpSafetyPlanner(SetjmpEffectAnalysis(hostedAbi), hostedAbi);
