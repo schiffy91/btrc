@@ -161,6 +161,13 @@ class FeImportReferenceCollector {
 			self.add(node.name, node.line, node.col, false);
 			return;
 		}
+		if (node.kind == NK_SIZEOF_TYPE) {
+			/* `sizeof(x)` parses `x` as a type name; C11 reads it as the object
+			 * when a binding `x` is in scope, and that binding hides any
+			 * top-level symbol of the same name. */
+			string measured = TypeIdentity.ordinaryIdentifier(node.type);
+			if (measured != "" && self.isBound(measured)) { return; }
+		}
 		if (node.kind == NK_CLASS_DECL || node.kind == NK_INTERFACE_DECL) {
 			Vector<string> added = self.addGenericParameters(node.genericParams());
 			if (node.parent != null) {
