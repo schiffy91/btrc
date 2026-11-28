@@ -563,8 +563,9 @@ class GpuFunctionBuilder:
             return self.lazy(node)
         if op == "ternary":
             return self.ternary(node)
-        if op == "convert":
-            return self.emit(IRGpuOp.CONVERT, node.type, [self.value(node.children[0])], line=line)
+        if op in ("convert", "bitcast"):
+            opcode = IRGpuOp.BITCAST if op == "bitcast" else IRGpuOp.CONVERT
+            return self.emit(opcode, node.type, [self.value(node.children[0])], line=line)
         if op == "splat":
             return self.emit(IRGpuOp.SPLAT, node.type, [self.value(node.children[0])], line=line)
         if op == "construct":

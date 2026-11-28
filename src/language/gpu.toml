@@ -1147,6 +1147,26 @@ spirv = "OpIsInf"
 ptx = "inst:testp.infinite"
 
 [[functions]]
+name = "uintBitsToFloat"
+signatures = ["float(uint)"]
+stage = ""
+op = "bitcast"
+wgsl = "bitcast<f32>($0)"
+msl = "as_type<float>($0)"
+spirv = "OpBitcast"
+ptx = "inst:mov.b32"
+
+[[functions]]
+name = "floatBitsToUint"
+signatures = ["uint(float)"]
+stage = ""
+op = "bitcast"
+wgsl = "bitcast<u32>($0)"
+msl = "as_type<uint>($0)"
+spirv = "OpBitcast"
+ptx = "inst:mov.b32"
+
+[[functions]]
 name = "countOneBits"
 signatures = ["I(I)"]
 stage = ""

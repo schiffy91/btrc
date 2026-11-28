@@ -174,10 +174,10 @@ class GpuValueLowering:
     def involves_value(self, *type_exprs) -> bool:
         return any(self.value_type(type_expr) is not None for type_expr in type_exprs)
 
-    def _operand(self, type_expr) -> GpuType | None:
+    def _operand(self, type_expr, call_name: str = "") -> GpuType | None:
         base = self._plain_base(type_expr)
         # Analysis admitted the operation; a double operand there is a literal.
-        return self._catalog.cpu_operand(base, converting=True) if base else None
+        return self._catalog.cpu_operand(base, converting=True, call_name=call_name) if base else None
 
     def _call(self, helper: str, args: list[IRExpr]) -> IRCall:
         self._types.require_runtime_helper(helper)
@@ -244,7 +244,7 @@ class GpuValueLowering:
 
     def call(self, name: str, values: list[IRExpr], source_types) -> IRExpr:
         """A constructor or built-in function call Stage 3 recorded."""
-        operands = [self._operand(type_expr) for type_expr in source_types]
+        operands = [self._operand(type_expr, name) for type_expr in source_types]
         operation = None
         if None not in operands:
             if self._catalog.is_cpu_value_name(name):

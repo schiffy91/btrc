@@ -9358,5 +9358,31 @@ class GeneratedRuntimeCatalogData {
 			false,
 			"safe",
 			null));
+		self.rows.push(GeneratedRuntimeHelperRow(
+			"gpu",
+			"__btrc_gpu_uintBitsToFloat_uint",
+			[
+			"static inline float __btrc_gpu_uintBitsToFloat_uint(uint32_t value) {\n    float result;\n    _Static_assert(sizeof(result) == sizeof(value), \"bit reinterpretation requires a 32-bit float\");\n    memcpy(&result, &value, sizeof(result));\n    return result;\n}",
+		],
+			null,
+			["stdint.h", "string.h"],
+			null,
+			null,
+			false,
+			"safe",
+			null));
+		self.rows.push(GeneratedRuntimeHelperRow(
+			"gpu",
+			"__btrc_gpu_floatBitsToUint_float",
+			[
+			"static inline uint32_t __btrc_gpu_floatBitsToUint_float(float value) {\n    uint32_t result;\n    _Static_assert(sizeof(result) == sizeof(value), \"bit reinterpretation requires a 32-bit float\");\n    memcpy(&result, &value, sizeof(result));\n    return result;\n}",
+		],
+			null,
+			["stdint.h", "string.h"],
+			null,
+			null,
+			false,
+			"safe",
+			null));
 	}
 }

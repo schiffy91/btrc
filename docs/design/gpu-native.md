@@ -261,10 +261,13 @@ integer vector; `N` is `F` or `I`.
 | `F saturate(F)`, `F mix(F a, F b, F t)`, `F mix(F a, F b, float t)`, `F step(F edge, F x)`, `F smoothstep(F low, F high, F x)`, `F fma(F a, F b, F c)` | `mix` is `a + (b - a) * t` |
 | `float dot(F, F)`, `Float3 cross(Float3, Float3)`, `float length(F)`, `float distance(F, F)`, `F normalize(F)`, `F reflect(F incident, F normal)` | |
 | `bool isNan(float)`, `bool isInf(float)` | |
+| `float uintBitsToFloat(uint)`, `uint floatBitsToUint(float)` | Require the declared 32-bit scalar type. CPU calls copy its bytes. Shaders emit the target’s bit reinterpretation instruction. |
 | `I countOneBits(I)`, `I reverseBits(I)` | |
 | `Matrix transpose(Matrix)`, `float determinant(Matrix)` | both matrix types |
 | `void workgroupBarrier()` | compute entries only (D30) |
 | `void discardPixel()` | pixel entries and their helpers only (D31) |
+
+A shader that carries arbitrary words through a floating-point value inherits its target’s floating-point rules. In WGSL, an implementation may flush a subnormal bitcast result to zero, disregard the sign of zero, or produce an indeterminate result for a nonfinite runtime value. [WGSL floating-point evaluation](https://www.w3.org/TR/WGSL/#floating-point-evaluation)
 
 Resolution. When a call's name is in this table, no declaration of that name
 is visible (ordinary scope and import rules), and the arguments match a row,

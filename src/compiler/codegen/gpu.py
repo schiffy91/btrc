@@ -186,7 +186,7 @@ class GpuManifest:
     _RESOURCE_KINDS = frozenset({"buffer", "texture", "storage", "sampled", "sampler", "shared"})
     _ACCESSES = frozenset({"read", "write", "readwrite"})
     _ARGUMENTS = frozenset({"", "element", "texel", "format", "element_length"})
-    _FUNCTION_OPS = frozenset({"builtin", "barrier", "discard"})
+    _FUNCTION_OPS = frozenset({"builtin", "bitcast", "barrier", "discard"})
     _TYPE_CLASSES = frozenset({"F", "I", "N", "G", "M"})
     _OPERAND_CLASSES = frozenset({"default", "f", "fv", "i", "iv", "u", "uv", "m"})
     _MEMBER_PLACEHOLDERS = frozenset({"T", "C"})
@@ -586,11 +586,17 @@ class GpuManifest:
             signatures.append(GpuSignatureSpec(returns, params))
         if not signatures:
             raise GpuManifestError(f"{context}.signatures must not be empty")
+        op = cls._choice(value, "op", context, cls._FUNCTION_OPS)
+        if op == "bitcast" and any(
+            (signature.returns, signature.params) not in (("float", ("uint",)), ("uint", ("float",)))
+            for signature in signatures
+        ):
+            raise GpuManifestError(f"{context}: bitcast requires float(uint) or uint(float)")
         return GpuFunctionSpec(
             name=cls._identifier(value, "name", context),
             signatures=tuple(signatures),
             stage=cls._choice(value, "stage", context, cls._STAGES | {""}),
-            op=cls._choice(value, "op", context, cls._FUNCTION_OPS),
+            op=op,
             **{backend: cls._spelling(value, backend, context) for backend in cls._BACKENDS},
         )
 

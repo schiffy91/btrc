@@ -7031,3 +7031,23 @@ headers = ["math.h"]
 source_visible = false
 realtime_effect = "safe"
 order = { python = 676, btrc = 676 }
+
+[[helpers]]
+name = "__btrc_gpu_uintBitsToFloat_uint"
+category = "gpu"
+asset = "gpu.c"
+dependencies = []
+headers = ["stdint.h", "string.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 677, btrc = 677 }
+
+[[helpers]]
+name = "__btrc_gpu_floatBitsToUint_float"
+category = "gpu"
+asset = "gpu.c"
+dependencies = []
+headers = ["stdint.h", "string.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 678, btrc = 678 }

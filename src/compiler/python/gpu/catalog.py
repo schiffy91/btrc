@@ -421,6 +421,8 @@ class GpuCatalog:
             params = tuple(self._instantiate(param, bound) for param in signature.params)
             if any(param is None for param in params):
                 continue
+            if row.op == "bitcast" and params != tuple(arguments):
+                continue
             returns = self._instantiate(signature.returns, bound)
             if returns is None:
                 continue
@@ -545,7 +547,9 @@ class GpuCatalog:
             )
         return self.type_name(gpu_type)
 
-    def cpu_operand(self, base: str, *, converting: bool, float_literal: bool = False) -> GpuType | None:
+    def cpu_operand(
+        self, base: str, *, converting: bool, float_literal: bool = False, call_name: str = ""
+    ) -> GpuType | None:
         """The GPU type a plain CPU value of C type ``base`` takes part in a built-in operation as.
 
         Float16 and BFloat16 read as float. An integer narrower than ``int``
@@ -554,6 +558,9 @@ class GpuCatalog:
         otherwise only ``float`` and an unsuffixed floating literal do
         (operators, whose scalar must have the component type).
         """
+        row = self._functions.get(call_name) if call_name else None
+        if row is not None and row.op == "bitcast" and base != "float" and base not in self._CPU_UNSIGNED:
+            return None
         value = self._value_types.get(base)
         if value is not None and base in self._value_rows:
             return value
@@ -696,7 +703,7 @@ class GpuCatalog:
         first parameter's type); a scalar blend factor of ``mix`` is splatted.
         """
         match = self.resolve(name, arguments)
-        if match is None or match.row.op != "builtin":
+        if match is None or match.row.op not in ("builtin", "bitcast"):
             return None
         signature = match.row.signatures[match.signature]
         named = next(
@@ -714,7 +721,7 @@ class GpuCatalog:
     def is_gpu_only_function(self, name: str) -> bool:
         """``workgroupBarrier`` and ``discardPixel``: statements of a GPU stage with no CPU meaning."""
         row = self._functions.get(name)
-        return row is not None and row.op != "builtin"
+        return row is not None and row.op in ("barrier", "discard")
 
     def cpu_storage_helper(self, name: str, *, to_float: bool) -> str:
         """The conversion of a Float16 or BFloat16 value to or from float."""
