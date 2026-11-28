@@ -17,6 +17,7 @@ import Library.UI.Native.MacOS.MacOSContainer;
 import Library.UI.Native.MacOS.MacOSView;
 import Library.UI.Native.MacOS.MacOSActionQueue;
 import Library.UI.Native.MacOS.MacOSRunLoop;
+import Library.UI.Native.MacOS.CoreFoundation;
 import Library.UI.Native.MacOS.MacOSApplicationExecutor;
 import Library.UI.Native.IStack;
 import Library.UI.Native.MacOS.MacOSStack;
@@ -591,6 +592,14 @@ class MacOSApplication implements IMacOSApplication {
 	public IScrollView createScrollView() { self.requireCreation(); var view = MacOSScrollView(); self.rememberView(view); return view; }
 
 	public IGrid createGrid(int columns, int rows, double columnSpacing, double rowSpacing) { self.requireCreation(); var view = MacOSGrid(columns, rows, columnSpacing, rowSpacing); self.rememberView(view); return view; }
+
+	/* The session's hardware state, so a key pressed while another app was
+	 * active still counts. */
+	public AppKeyModifiers modifierState() {
+		self.requireMainThread();
+		var flags = CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+		return AppKeyModifiers((flags & kCGEventFlagMaskShift) != 0ULL, (flags & kCGEventFlagMaskControl) != 0ULL, (flags & kCGEventFlagMaskAlternate) != 0ULL, (flags & kCGEventFlagMaskCommand) != 0ULL);
+	}
 
 	public CallbackCancellation pollClose() {
 		self.requireMainThread();

@@ -328,6 +328,8 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 
 	public IGrid createGrid(int columns, int rows, double columnSpacing, double rowSpacing) { self.requireCreation(); var view = ShimGrid(self._context, columns, rows, columnSpacing, rowSpacing); self.rememberView(view); return view; }
 
+	public AppKeyModifiers modifierState() { self.requireUIThread(); return ShimKeys.modifiers((unsigned int)btrcShimModState()); }
+
 	public ShimWindow? firstWindow() { for window in self._windows { if (window.isOpen()) { return window; } } return null; }
 
 	public ShimWindow? windowOwning(IShimView view) {

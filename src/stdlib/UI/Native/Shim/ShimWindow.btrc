@@ -98,6 +98,39 @@ class ShimKeys {
 		if (scancode == (unsigned int)BTRC_SHIM_SCANCODE_Q) { return APP_KEY_Q; }
 		if (scancode == (unsigned int)BTRC_SHIM_SCANCODE_LEFTBRACKET) { return APP_KEY_LEFT_BRACKET; }
 		if (scancode == (unsigned int)BTRC_SHIM_SCANCODE_RIGHTBRACKET) { return APP_KEY_RIGHT_BRACKET; }
+		/* The other letters, digits and punctuation arrive as their unshifted character. */
+		if (scancode == (unsigned int)'b') { return APP_KEY_B; }
+		if (scancode == (unsigned int)'e') { return APP_KEY_E; }
+		if (scancode == (unsigned int)'f') { return APP_KEY_F; }
+		if (scancode == (unsigned int)'g') { return APP_KEY_G; }
+		if (scancode == (unsigned int)'h') { return APP_KEY_H; }
+		if (scancode == (unsigned int)'i') { return APP_KEY_I; }
+		if (scancode == (unsigned int)'j') { return APP_KEY_J; }
+		if (scancode == (unsigned int)'k') { return APP_KEY_K; }
+		if (scancode == (unsigned int)'l') { return APP_KEY_L; }
+		if (scancode == (unsigned int)'m') { return APP_KEY_M; }
+		if (scancode == (unsigned int)'n') { return APP_KEY_N; }
+		if (scancode == (unsigned int)'o') { return APP_KEY_O; }
+		if (scancode == (unsigned int)'p') { return APP_KEY_P; }
+		if (scancode == (unsigned int)'r') { return APP_KEY_R; }
+		if (scancode == (unsigned int)'t') { return APP_KEY_T; }
+		if (scancode == (unsigned int)'u') { return APP_KEY_U; }
+		if (scancode == (unsigned int)'y') { return APP_KEY_Y; }
+		if (scancode == (unsigned int)'0') { return APP_KEY_0; }
+		if (scancode == (unsigned int)'1') { return APP_KEY_1; }
+		if (scancode == (unsigned int)'2') { return APP_KEY_2; }
+		if (scancode == (unsigned int)'3') { return APP_KEY_3; }
+		if (scancode == (unsigned int)'4') { return APP_KEY_4; }
+		if (scancode == (unsigned int)'5') { return APP_KEY_5; }
+		if (scancode == (unsigned int)'6') { return APP_KEY_6; }
+		if (scancode == (unsigned int)'7') { return APP_KEY_7; }
+		if (scancode == (unsigned int)'8') { return APP_KEY_8; }
+		if (scancode == (unsigned int)'9') { return APP_KEY_9; }
+		if (scancode == (unsigned int)'-') { return APP_KEY_MINUS; }
+		if (scancode == (unsigned int)'=') { return APP_KEY_EQUAL; }
+		if (scancode == (unsigned int)',') { return APP_KEY_COMMA; }
+		if (scancode == (unsigned int)'.') { return APP_KEY_PERIOD; }
+		if (scancode == (unsigned int)'/') { return APP_KEY_SLASH; }
 		return APP_KEY_UNKNOWN;
 	}
 

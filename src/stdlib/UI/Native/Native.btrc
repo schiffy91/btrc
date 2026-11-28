@@ -74,6 +74,10 @@ class GUI {
 
 	class IGrid createGrid(int columns, int rows, double columnSpacing = 0.0, double rowSpacing = 0.0) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().createGrid(columns, rows, columnSpacing, rowSpacing); }
 
+	/* The modifier keys held now, for a click or a button that acts
+	 * differently with Option or Shift. */
+	class AppKeyModifiers modifierState() { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().modifierState(); }
+
 	/* Legacy nested loop: excluded from executor fairness and forbidden inside
 	 * close-decision handlers. */
 	class string? chooseDirectory(DirectoryPickerRequest request) { GUIProvider.requireUIThread(); return GUIProvider.chooseDirectory(GUIApplicationSlot.require(), request); }

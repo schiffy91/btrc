@@ -128,6 +128,16 @@ return true to consume an event. A consumed press captures drag/release until
 release, focus loss, detach, cancellation or close. Coordinates are view-local,
 top-left logical points. `IWindow.onKey` routes keys before the focused control.
 
+`GUI.modifierState()` returns the `AppKeyModifiers` held right now, outside
+any event (macOS reads the session's state; the shim provider its
+platform's). `Library.UI.Native.KeyChords` makes shortcuts configurable:
+`KeyChord.parse("Primary+Shift+Z")` reads a chord (`Primary` is Cmd on Apple
+targets and Ctrl elsewhere), and a `KeyChordMap` binds the caller's action
+numbers to chords, rebinds and unbinds them, and as an `IWindowKeyHandler`
+calls its `IKeyChordHandler` for the first chord a key press matches.
+`AppKeyCode` covers every letter and digit, `- = , . /` and the page keys
+(the page keys only on macOS for now).
+
 `IView.onTouch` delivers raw touch frames (`AppTouchEvent`): every touch on
 the surface with a stable id, its phase (began, moved, stationary, ended,
 cancelled), its normalized position and the same position in points of the

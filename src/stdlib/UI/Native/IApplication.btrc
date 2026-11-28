@@ -1,5 +1,6 @@
 import Library.Interop.Callback;
 import Library.Media.Image;
+import Library.UI.Native.App;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.IButton;
 import Library.UI.Native.ITextField;
@@ -83,6 +84,8 @@ interface IApplication {
 	ISelect createSelect();
 	IScrollView createScrollView();
 	IGrid createGrid(int columns, int rows, double columnSpacing, double rowSpacing);
+	/* The modifier keys held now, whatever event is being handled. */
+	AppKeyModifiers modifierState();
 	void post(IApplicationWork work);
 	/* UI-thread, never inline. Delayed work shares the application capacity,
 	 * may run later than its delay, and is canceled by application shutdown.

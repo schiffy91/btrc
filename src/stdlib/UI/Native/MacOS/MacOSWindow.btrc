@@ -97,6 +97,40 @@ class MacOSWindowKeys implements IAppKitEventMonitor {
 		if (code == kVK_ANSI_Q) { return APP_KEY_Q; }
 		if (code == kVK_ANSI_LeftBracket) { return APP_KEY_LEFT_BRACKET; }
 		if (code == kVK_ANSI_RightBracket) { return APP_KEY_RIGHT_BRACKET; }
+		if (code == kVK_ANSI_B) { return APP_KEY_B; }
+		if (code == kVK_ANSI_E) { return APP_KEY_E; }
+		if (code == kVK_ANSI_F) { return APP_KEY_F; }
+		if (code == kVK_ANSI_G) { return APP_KEY_G; }
+		if (code == kVK_ANSI_H) { return APP_KEY_H; }
+		if (code == kVK_ANSI_I) { return APP_KEY_I; }
+		if (code == kVK_ANSI_J) { return APP_KEY_J; }
+		if (code == kVK_ANSI_K) { return APP_KEY_K; }
+		if (code == kVK_ANSI_L) { return APP_KEY_L; }
+		if (code == kVK_ANSI_M) { return APP_KEY_M; }
+		if (code == kVK_ANSI_N) { return APP_KEY_N; }
+		if (code == kVK_ANSI_O) { return APP_KEY_O; }
+		if (code == kVK_ANSI_P) { return APP_KEY_P; }
+		if (code == kVK_ANSI_R) { return APP_KEY_R; }
+		if (code == kVK_ANSI_T) { return APP_KEY_T; }
+		if (code == kVK_ANSI_U) { return APP_KEY_U; }
+		if (code == kVK_ANSI_Y) { return APP_KEY_Y; }
+		if (code == kVK_ANSI_0) { return APP_KEY_0; }
+		if (code == kVK_ANSI_1) { return APP_KEY_1; }
+		if (code == kVK_ANSI_2) { return APP_KEY_2; }
+		if (code == kVK_ANSI_3) { return APP_KEY_3; }
+		if (code == kVK_ANSI_4) { return APP_KEY_4; }
+		if (code == kVK_ANSI_5) { return APP_KEY_5; }
+		if (code == kVK_ANSI_6) { return APP_KEY_6; }
+		if (code == kVK_ANSI_7) { return APP_KEY_7; }
+		if (code == kVK_ANSI_8) { return APP_KEY_8; }
+		if (code == kVK_ANSI_9) { return APP_KEY_9; }
+		if (code == kVK_ANSI_Minus) { return APP_KEY_MINUS; }
+		if (code == kVK_ANSI_Equal) { return APP_KEY_EQUAL; }
+		if (code == kVK_ANSI_Comma) { return APP_KEY_COMMA; }
+		if (code == kVK_ANSI_Period) { return APP_KEY_PERIOD; }
+		if (code == kVK_ANSI_Slash) { return APP_KEY_SLASH; }
+		if (code == kVK_PageUp) { return APP_KEY_PAGE_UP; }
+		if (code == kVK_PageDown) { return APP_KEY_PAGE_DOWN; }
 		if (code == kVK_Option) { return APP_KEY_LEFT_ALT; }
 		if (code == kVK_RightOption) { return APP_KEY_RIGHT_ALT; }
 		if (code == kVK_Shift) { return APP_KEY_LEFT_SHIFT; }
