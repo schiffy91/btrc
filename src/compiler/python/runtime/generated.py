@@ -1076,8 +1076,12 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
             ' {\n    if (!s || !sub) return -1;\n    int len = __btrc_string_length(s);'
             '\n    int sublen = __btrc_string_length(sub);\n    if (start < 0) start = '
             '0;\n    if (start > len) return -1;\n    if (sublen == 0) return start;\n  '
-            '  const char* found = strstr(s + start, sub);\n    return found ? (int)(f'
-            'ound - s) : -1;\n}'
+            '  /* The search starts back from the measured end, not forward from s. A'
+            '\n     * constant start past the end of a literal is already refused abov'
+            'e, but\n     * gcc cannot see that bound through the length helper, and `'
+            's + start`\n     * would then make it report -Warray-bounds on that dead '
+            'path. */\n    const char* end = s + len;\n    const char* found = strstr(e'
+            'nd - (len - start), sub);\n    return found ? (int)(found - s) : -1;\n}'
         ),
         depends_on=('__btrc_string_length',),
         required_headers=(),

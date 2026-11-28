@@ -1,0 +1,31 @@
+// A conditional whose arms are both bool is bool. C's usual arithmetic
+// conversion would promote the two _Bool arms to int, which btrc refuses to
+// store in a bool.
+#include <assert.h>
+
+bool fallback() { return true; }
+
+bool choose(bool useFlag, bool flag) { return useFlag ? flag : fallback(); }
+
+int main() {
+	bool on = true;
+	bool off = false;
+
+	bool literal = on ? true : false;
+	assert(literal);
+	bool variables = off ? on : off;
+	assert(!variables);
+	assert(choose(true, false) == false);
+	assert(choose(false, false) == true);
+
+	Map<int, bool> seen = {};
+	seen.put(1, true);
+	bool looked = on ? seen.get(1) : off;
+	assert(looked);
+
+	var inferred = off ? on : fallback();
+	print(f"{inferred} {on ? off : on}");
+
+	print("PASS: test_ternary_bool_result");
+	return 0;
+}

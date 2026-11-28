@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import math
 import struct
-from collections.abc import Callable, Iterable, Mapping, Set
+from collections import ChainMap
+from collections.abc import Callable, Container, Iterable, Mapping, Set
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from types import MappingProxyType
@@ -2602,11 +2603,9 @@ class TypeSystem:
 
         Canonicalizing first is insufficient here: flattening a typedef keeps
         the qualifier bit but loses the declarator layer that says whether it
-        belongs to the value or to a pointee.  Const and volatile also have
-        intentionally different source semantics.  ``const T*`` qualifies
-        ``T``, while an explicit ``volatile T*`` qualifies the pointer storage;
-        typedef-inherited qualifiers remain below any pointer shell applied at
-        the use site.
+        belongs to the value or to a pointee.  ``const T*`` and ``volatile T*``
+        both qualify ``T``, as in C; typedef-inherited qualifiers remain below
+        any pointer shell applied at the use site.
         """
         return self._declarator_has_outer_const(type_expr) or self._declarator_has_outer_volatile(type_expr)
 
@@ -2625,7 +2624,8 @@ class TypeSystem:
     def _declarator_has_outer_volatile(self, type_expr, seen=frozenset()) -> bool:
         if type_expr is None:
             return False
-        if type_expr.is_volatile:
+        classes = ChainMap(self.index.class_table, self.index.interface_table)
+        if type_expr.is_volatile and self.volatile_pointer_layers(type_expr, self.index.typedef_table, classes) == 0:
             return True
         target = self._qualifier_typedef_target(type_expr, seen)
         if target is None or self._qualifier_applied_pointer_layers(type_expr, target) > 0:
@@ -2636,6 +2636,27 @@ class TypeSystem:
         if type_expr.generic_args or type_expr.base in seen:
             return None
         return self.index.typedef_table.get(type_expr.base)
+
+    @staticmethod
+    def volatile_pointer_layers(type_expr: TypeExpr, typedefs: Mapping[str, TypeExpr], classes: Container[str]) -> int:
+        """The pointer layers spelled between an explicit ``volatile`` and the declared object.
+
+        btrc's ``volatile`` qualifies the type spelled before the ``*``s, as C's
+        does: ``volatile T* p`` points to a volatile ``T``. A reference base
+        (string, a class or interface, a pointer typedef) is that reference
+        itself, as C qualifies a typedef'd pointer, and ``?`` on it adds no
+        layer. A class reference's pointer is never spelled (``Foo*`` is
+        refused), so ``classes`` names the bases whose one layer is implicit.
+        """
+        if type_expr.base in classes:
+            return 0
+        target = None if type_expr.generic_args else typedefs.get(type_expr.base)
+        reference = type_expr.base in {"string", "Thread", "Mutex", "__fn_ptr", "__realtime_fn_ptr"} or bool(
+            target is not None and TypeSystem.resolved_reference_shape(target)
+        )
+        return type_expr.pointer_depth - int(
+            TypeSystem.nullable_collapses_reference_layer(type_expr, base_is_reference=reference)
+        )
 
     @staticmethod
     def _qualifier_applied_storage_layers(type_expr, target) -> int:
@@ -3769,6 +3790,15 @@ class TypeSystem:
         ):
             result = replace(result, is_nullable=False)
         return result
+
+    @staticmethod
+    def without_nullable(type_expr: TypeExpr) -> TypeExpr:
+        """The non-null form of a ``T?`` reference, dropping the layer its ``?`` sugar added."""
+        if not type_expr.is_nullable or type_expr.nullable_outer_depth:
+            return type_expr
+        intrinsic = type_expr.base in {"string", "Thread", "Mutex"} or type_expr.base in _FUNCTION_POINTER_BASES
+        collapsed = TypeSystem.nullable_collapses_reference_layer(type_expr, base_is_reference=intrinsic)
+        return replace(type_expr, is_nullable=False, pointer_depth=type_expr.pointer_depth - int(collapsed))
 
     @staticmethod
     def add_outer_pointer(type_expr: TypeExpr, *, clear_array: bool = False) -> TypeExpr:

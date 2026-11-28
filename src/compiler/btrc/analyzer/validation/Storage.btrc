@@ -350,7 +350,7 @@ class StorageValidator {
 	}
 
 	private void validateMethodAccess(string className, Node method, Node site) {
-		if (method.access != "private") { return; }
+		if (method.access != "private" && !method.isPrivateStatic) { return; }
 		string owner = className;
 		string current = className;
 		Map<string, bool> visited = {};
@@ -1407,7 +1407,7 @@ class StorageValidator {
 
 	public bool declaredQualifierAtDepth(Node? declared, int depth, bool constant) {
 		if (constant) { return SemanticTypeSystem.typeConstAtDepth(declared, self.state.analyzed.typedefTable, depth); }
-		return SemanticTypeSystem.typeVolatileAtDepth(declared, self.state.analyzed.typedefTable, depth);
+		return SemanticTypeSystem.typeVolatileAtDepth(declared, self.state.analyzed, depth);
 	}
 
 	public bool expressionQualifierAtDepth(Node? expression, int depth, Map<string, Node> vars, bool constant = false) {
@@ -1456,7 +1456,7 @@ class StorageValidator {
 		if (expression == null) { return -1; }
 		if (expression.kind == NK_INDEX_EXPR) {
 			if (!self.qualifierRawIndex(expression, vars)) {
-				return SemanticTypeSystem.typeVolatileMaxDepth(self.qualifierIndexResult(expression, vars), self.state.analyzed.typedefTable);
+				return SemanticTypeSystem.typeVolatileMaxDepth(self.qualifierIndexResult(expression, vars), self.state.analyzed);
 			}
 			int nested = self.expressionVolatileMaxDepth(expression.obj, vars);
 			return nested > 0 ? nested - 1 : -1;
@@ -1464,7 +1464,7 @@ class StorageValidator {
 		if (expression.kind == NK_UNARY_EXPR) {
 			Node? overloaded = self.qualifierOperatorResult(expression, vars);
 			if (overloaded != null) {
-				return SemanticTypeSystem.typeVolatileMaxDepth(overloaded, self.state.analyzed.typedefTable);
+				return SemanticTypeSystem.typeVolatileMaxDepth(overloaded, self.state.analyzed);
 			}
 			int nested = self.expressionVolatileMaxDepth(expression.operand, vars);
 			if (nested < 0) { return -1; }
@@ -1487,7 +1487,7 @@ class StorageValidator {
 		if (expression.kind == NK_BINARY_EXPR) {
 			Node? overloaded = self.qualifierOperatorResult(expression, vars);
 			if (overloaded != null) {
-				return SemanticTypeSystem.typeVolatileMaxDepth(overloaded, self.state.analyzed.typedefTable);
+				return SemanticTypeSystem.typeVolatileMaxDepth(overloaded, self.state.analyzed);
 			}
 			if (expression.op == "??") {
 				int left = self.expressionVolatileMaxDepth(expression.left, vars);
@@ -1495,7 +1495,7 @@ class StorageValidator {
 				return left > right ? left : right;
 			}
 		}
-		return SemanticTypeSystem.typeVolatileMaxDepth(self.qualifierDeclaredType(expression, vars), self.state.analyzed.typedefTable);
+		return SemanticTypeSystem.typeVolatileMaxDepth(self.qualifierDeclaredType(expression, vars), self.state.analyzed);
 	}
 
 	public void validateReferenceQualifiers(Node? target, Node? value, string subject, Map<string, Node> vars) {
@@ -1503,7 +1503,7 @@ class StorageValidator {
 		int depth = 1;
 		int maximum = self.expressionVolatileMaxDepth(value, vars);
 		while (depth <= maximum) {
-			if (self.expressionQualifierAtDepth(value, depth, vars) && !SemanticTypeSystem.typeVolatileAtDepth(target, self.state.analyzed.typedefTable, depth)) {
+			if (self.expressionQualifierAtDepth(value, depth, vars) && !SemanticTypeSystem.typeVolatileAtDepth(target, self.state.analyzed, depth)) {
 				TypeValidator.fail(subject + " would discard volatile storage qualification at pointer depth " + Strings.fromInt(depth) + "; use a typedef that preserves the qualified pointee instead of unsupported layered pointer qualifiers", value);
 			}
 			depth = depth + 1;

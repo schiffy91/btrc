@@ -202,6 +202,7 @@ class Node {
 	public Node default_;
 	public bool keep_;
 	public string access;
+	public bool isPrivateStatic;
 	public Node initializer;
 	public bool isConstructor;
 	public bool isOverride;
@@ -333,6 +334,7 @@ class Node {
 		self.arrayPointerDepth = 0;
 		self.keep_ = false;
 		self.access = "";
+		self.isPrivateStatic = false;
 		self.isConstructor = false;
 		self.isOverride = false;
 		self.hasGetter = false;

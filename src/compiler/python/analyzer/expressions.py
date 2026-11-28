@@ -1423,6 +1423,9 @@ class ExpressionAnalyzer:
             )
             if numeric is not None:
                 return numeric
+            if expression.op == "??" and left.is_nullable and not (right.is_nullable or right.base == "null"):
+                # The fallback runs only when the left operand is null, so a non-null fallback makes the result non-null.
+                return self.types.without_nullable(left)
         return left or right
 
     def _is_bool_scalar(self, type_expr: TypeExpr | None) -> bool:
@@ -1480,6 +1483,9 @@ class ExpressionAnalyzer:
             return replace(false_type, is_nullable=True)
         if false_is_null and self.types.is_pointer_value(true_type):
             return replace(true_type, is_nullable=True)
+        # C promotes two _Bool arms to int; a btrc conditional over two bools stays bool.
+        if self._is_bool_scalar(true_type) and self._is_bool_scalar(false_type):
+            return TypeExpr(base="bool")
         numeric = self.types.numeric_result_type(
             self.types.canonical_type(true_type),
             self.types.canonical_type(false_type),
@@ -1532,7 +1538,7 @@ class ExpressionAnalyzer:
                 # represent. Keep volatile scalar aliases too: taking their
                 # address must move that qualifier below the new pointer.
                 if value_type is not sym.type and (
-                    self.storage.volatile_qualifier_depths(sym.type, self.index.typedef_table)
+                    self.storage.volatile_depths(sym.type)
                     or (
                         self.storage.is_raw_pointer_value(value_type)
                         and self.storage.const_qualifier_depths(sym.type, self.index.typedef_table)
@@ -2803,7 +2809,7 @@ class ExpressionAnalyzer:
         )
 
     def _validate_private_member_access(self, member, owner, kind, name, expression):
-        if member.access == "private" and (
+        if (member.access == "private" or member.is_private_static) and (
             self.session.current_class is None or self.session.current_class.name != owner
         ):
             self.session.error(

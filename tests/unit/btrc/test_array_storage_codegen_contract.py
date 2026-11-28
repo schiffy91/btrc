@@ -213,11 +213,12 @@ def test_aggregate_fields_and_typedefs_preserve_object_qualifiers(
     for index, path in enumerate(generated):
         c_source = path.read_text()
         assert "typedef volatile int VolatileInt;" in c_source
-        assert "typedef int* volatile VolatilePointer;" in c_source
+        assert "typedef volatile int* VolatilePointer;" in c_source
         assert c_source.count("volatile int scalar;") >= 3
-        assert c_source.count("int* volatile pointer;") >= 3
+        assert c_source.count("volatile int* pointer;") >= 3
+        assert "int* volatile pointer;" not in c_source
         assert c_source.count("volatile int values[2];") >= 2
         assert "const int constant;" in c_source
         assert "volatile int _0;" in c_source
-        assert "int* volatile _1;" in c_source
+        assert "volatile int* _1;" in c_source
         strict_build_and_run(path, tmp_path / f"aggregate-qualifiers-{index}")

@@ -91,6 +91,18 @@ STDLIB_MODULES = {
     ),
 }
 
+# Names the Core prelude supplies, used without an import: a package build
+# composes the prelude as a program build does.
+PRELUDE_MODULES = {
+    "Tally": (
+        "class Tally {\n"
+        "    public Vector<int> items = [];\n\n"
+        "    public void add(int item) { self.items.push(item); }\n\n"
+        '    public string summary() { return Strings.join(["n", f"{self.items.length}"], "="); }\n'
+        "}\n"
+    ),
+}
+
 PLAIN_APP = (
     "import shapes.Shapes;\n"
     "import shapes.Totals;\n\n"
@@ -120,9 +132,20 @@ STDLIB_APP = (
     "}\n"
 )
 
+PRELUDE_APP = (
+    "import tally.Tally;\n\n"
+    "int main() {\n"
+    "    var tally = Tally();\n"
+    "    tally.add(3);\n"
+    "    print(tally.summary());\n"
+    "    return 0;\n"
+    "}\n"
+)
+
 WORKSPACES = {
     "plain": ("shapes", PLAIN_MODULES, PLAIN_APP),
     "stdlib": ("ledger", STDLIB_MODULES, STDLIB_APP),
+    "prelude": ("tally", PRELUDE_MODULES, PRELUDE_APP),
 }
 
 

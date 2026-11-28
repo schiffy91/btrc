@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import ChainMap
+from collections.abc import Container, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -56,6 +58,14 @@ class StorageModel:
         """Read a type fact produced by ExpressionAnalyzer."""
         return self.session.node_types.get(id(expression))
 
+    def reference_classes(self) -> Container[str]:
+        """The class and interface names whose values are references."""
+        return ChainMap(self.index.class_table, self.index.interface_table)
+
+    def volatile_depths(self, type_expr: TypeExpr | None) -> frozenset[int]:
+        """Every storage depth of ``type_expr`` that carries ``volatile`` in this program."""
+        return self.volatile_qualifier_depths(type_expr, self.index.typedef_table, self.reference_classes())
+
     def is_property_projection(self, expression: FieldAccessExpr) -> bool:
         receiver_type = self.types.canonical_type(self.type_of(expression.obj))
         class_info = self.index.class_table.get(receiver_type.base) if receiver_type else None
@@ -108,7 +118,7 @@ class StorageModel:
         if target is None or value is None:
             return True
         required = {depth for depth in self._expression_volatile_depths(value) if depth > 0}
-        available = self.volatile_qualifier_depths(target, self.index.typedef_table)
+        available = self.volatile_depths(target)
         missing = sorted(required - set(available))
         if not missing:
             return True
@@ -125,20 +135,17 @@ class StorageModel:
         if isinstance(expression, Identifier):
             symbol = self.session.scope.lookup(expression.name)
             declared = symbol.type if symbol is not None else None
-            return self.volatile_qualifier_depths(declared or self.type_of(expression), self.index.typedef_table)
+            return self.volatile_depths(declared or self.type_of(expression))
         if isinstance(expression, FieldAccessExpr):
-            return self.volatile_qualifier_depths(self.declared_projection_type(expression), self.index.typedef_table)
+            return self.volatile_depths(self.declared_projection_type(expression))
         if isinstance(expression, IndexExpr):
             if not self._raw_index_removes_storage_layer(expression):
-                return self.volatile_qualifier_depths(
-                    self.declared_projection_type(expression),
-                    self.index.typedef_table,
-                )
+                return self.volatile_depths(self.declared_projection_type(expression))
             return self._remove_volatile_storage_layer(self._expression_volatile_depths(expression.obj))
         if isinstance(expression, UnaryExpr):
             overloaded = self.types.operator_return_type(self.type_of(expression.operand), expression.op, unary=True)
             if overloaded is not None:
-                return self.volatile_qualifier_depths(overloaded, self.index.typedef_table)
+                return self.volatile_depths(overloaded)
             depths = self._expression_volatile_depths(expression.operand)
             if expression.op == "&":
                 return frozenset(depth + 1 for depth in depths)
@@ -148,7 +155,7 @@ class StorageModel:
                 return frozenset()
             return depths
         if isinstance(expression, CastExpr):
-            return self.volatile_qualifier_depths(expression.target_type, self.index.typedef_table)
+            return self.volatile_depths(expression.target_type)
         if isinstance(expression, TernaryExpr):
             return self._expression_volatile_depths(expression.true_expr) | self._expression_volatile_depths(
                 expression.false_expr
@@ -158,18 +165,18 @@ class StorageModel:
         if isinstance(expression, BinaryExpr):
             overloaded = self.types.operator_return_type(self.type_of(expression.left), expression.op)
             if overloaded is not None:
-                return self.volatile_qualifier_depths(overloaded, self.index.typedef_table)
+                return self.volatile_depths(overloaded)
             if expression.op == "??":
                 return self._expression_volatile_depths(expression.left) | self._expression_volatile_depths(
                     expression.right
                 )
             if expression.op in {"+", "-"}:
-                return self.volatile_qualifier_depths(self.type_of(expression), self.index.typedef_table)
+                return self.volatile_depths(self.type_of(expression))
             return frozenset()
         if isinstance(expression, CallExpr):
             declared = self._declared_call_result_type(expression)
-            return self.volatile_qualifier_depths(declared or self.type_of(expression), self.index.typedef_table)
-        return self.volatile_qualifier_depths(self.type_of(expression), self.index.typedef_table)
+            return self.volatile_depths(declared or self.type_of(expression))
+        return self.volatile_depths(self.type_of(expression))
 
     def _raw_index_removes_storage_layer(self, expression) -> bool:
         object_type = self.types.canonical_type(self.type_of(expression.obj))
@@ -329,25 +336,29 @@ class StorageModel:
 
     @staticmethod
     def volatile_qualifier_depths(
-        type_expr: TypeExpr | None, typedefs: dict[str, TypeExpr], seen: frozenset[str] = frozenset()
+        type_expr: TypeExpr | None,
+        typedefs: Mapping[str, TypeExpr],
+        classes: Container[str],
+        seen: frozenset[str] = frozenset(),
     ) -> frozenset[int]:
         """Return every storage depth carrying ``volatile``.
 
-        btrc's explicit ``volatile`` qualifies the represented storage object (or
-        each element of an array).  A qualifier inherited from a typedef is shifted
-        below any pointer/array shell added at the use site.
+        An explicit ``volatile`` sits below the pointer layers spelled after it
+        and, for an array, below the array (it qualifies each element). A
+        qualifier inherited from a typedef is shifted below any pointer/array
+        shell added at the use site.
         """
         if type_expr is None:
             return frozenset()
         depths: set[int] = set()
         if type_expr.is_volatile:
-            depths.add(1 if type_expr.is_array else 0)
+            depths.add(TypeSystem.volatile_pointer_layers(type_expr, typedefs, classes) + int(type_expr.is_array))
         target = StorageModel._typedef_target(type_expr, typedefs, seen)
         if target is not None:
             shift = StorageModel._applied_storage_layers(type_expr, target)
             depths.update(
                 depth + shift
-                for depth in StorageModel.volatile_qualifier_depths(target, typedefs, seen | {type_expr.base})
+                for depth in StorageModel.volatile_qualifier_depths(target, typedefs, classes, seen | {type_expr.base})
             )
         return frozenset(depths)
 
@@ -360,23 +371,26 @@ class StorageModel:
 
     @staticmethod
     def effective_outer_volatile(
-        type_expr: TypeExpr | None, typedefs: dict[str, TypeExpr], seen: frozenset[str] = frozenset()
+        type_expr: TypeExpr | None,
+        typedefs: Mapping[str, TypeExpr],
+        classes: Container[str],
+        seen: frozenset[str] = frozenset(),
     ) -> bool:
         """Whether this declarator's represented storage is volatile.
 
         An array declaration represents its elements, so it inherits volatility
         from an element alias.  A pointer shell is the boundary that makes the
-        inherited qualifier belong to a pointee instead (``V*`` is not itself
-        volatile when ``V`` aliases ``volatile int``).
+        qualifier belong to a pointee instead: ``volatile int* p`` and ``V*``
+        (``V`` aliasing ``volatile int``) are not themselves volatile.
         """
         if type_expr is None:
             return False
-        if type_expr.is_volatile:
+        if type_expr.is_volatile and TypeSystem.volatile_pointer_layers(type_expr, typedefs, classes) == 0:
             return True
         target = StorageModel._typedef_target(type_expr, typedefs, seen)
         if target is None or StorageModel._applied_pointer_layers(type_expr, target) > 0:
             return False
-        return StorageModel.effective_outer_volatile(target, typedefs, seen | {type_expr.base})
+        return StorageModel.effective_outer_volatile(target, typedefs, classes, seen | {type_expr.base})
 
     @staticmethod
     def effective_outer_const(type_expr: TypeExpr | None, typedefs: dict[str, TypeExpr]) -> bool:

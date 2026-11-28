@@ -201,7 +201,12 @@ def test_aggregate_fields_and_typedefs_keep_volatile_ir_metadata():
         int main() { return 0; }
     """)
 
-    assert all(definition.is_volatile for definition in module.typedef_defs)
+    # The object qualifier is declarator metadata; behind a pointer the
+    # qualifier belongs to the pointee and is spelled in the C type.
+    typedefs = {definition.name: definition for definition in module.typedef_defs}
+    assert typedefs["VolatileInt"].is_volatile
+    assert not typedefs["VolatilePointer"].is_volatile
+    assert typedefs["VolatilePointer"].target_type.text == "volatile int*"
     source_fields = [
         field
         for definition in (*module.struct_defs, *module.tagged_union_defs)
@@ -213,15 +218,20 @@ def test_aggregate_fields_and_typedefs_keep_volatile_ir_metadata():
         if field.name in {"scalar", "pointer", "values", "_0", "_1"}
     ]
     assert source_fields
-    assert all(field.is_volatile for field in source_fields)
+    for field in source_fields:
+        if field.name in {"pointer", "_1"}:
+            assert (field.is_volatile, field.c_type.text) == (False, "volatile int*")
+        else:
+            assert field.is_volatile
 
     IROptimizer.refresh_type_declarations(module)
     emitted = CEmitter().emit(module)
     assert "typedef volatile int VolatileInt;" in emitted
-    assert "typedef int* volatile VolatilePointer;" in emitted
+    assert "typedef volatile int* VolatilePointer;" in emitted
+    assert "volatile int* pointer;" in emitted
     assert "volatile int values[2];" in emitted
     assert "volatile int _0;" in emitted
-    assert "int* volatile _1;" in emitted
+    assert "volatile int* _1;" in emitted
 
 
 def test_generic_callable_prototypes_are_typed():

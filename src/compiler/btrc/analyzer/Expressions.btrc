@@ -191,6 +191,14 @@ class ExpressionTypeResolver {
 	/* On-demand type inference for an expression node, given a map of in-scope
      * variable name -> declared TypeExpr node. Returns a TypeExpr Node, or null if
      * the type is unknown (mirrors Python's node_types.get returning None). */
+	/* Whether `source` is a different class or interface that converts to the class or interface `target`. */
+	private bool classUpcastTarget(Node source, Node target, Analyzed analyzed) {
+		if (source.base == target.base || source.genericArgs().length > 0 || target.genericArgs().length > 0) { return false; }
+		bool sourceReference = analyzed.isClass(source.base) || analyzed.isInterface(source.base);
+		bool targetReference = analyzed.isClass(target.base) || analyzed.isInterface(target.base);
+		return sourceReference && targetReference && analyzed.isSubclass(source.base, target.base);
+	}
+
 	private bool boolScalar(Node? typeExpr, Analyzed analyzed) {
 		Node? resolved = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, analyzed.typedefTable);
 		return resolved != null && resolved.base == "bool" && NumericSemantics.isScalar(resolved);
@@ -210,6 +218,10 @@ class ExpressionTypeResolver {
 		if (pointerType != null) { return pointerType; }
 		Node? numericType = NumericSemantics.resultType(leftType, rightType, analyzed);
 		if (numericType != null) { return numericType; }
+		/* The fallback runs only when the left operand is null, so a non-null fallback makes the result non-null. */
+		if (expression.op == "??" && leftType != null && rightType != null && leftType.isNullable && !rightType.isNullable && rightType.base != "null") {
+			return TypeComposition.withoutNullable(leftType);
+		}
 		if (leftType != null) { return leftType; }
 		return rightType;
 	}
@@ -295,7 +307,7 @@ class ExpressionTypeResolver {
 		if (resolved == null || resolved == declared) { return declared; }
 		/* A volatile scalar alias must survive address-taking, which moves its
 		 * qualifier below the new pointer. Flattened types lose that layer. */
-		if (SemanticTypeSystem.typeVolatileMaxDepth(declared, analyzed.typedefTable) >= 0) { return declared; }
+		if (SemanticTypeSystem.typeVolatileMaxDepth(declared, analyzed) >= 0) { return declared; }
 		bool nominalReference = analyzed.isClass(resolved.base) || analyzed.isGenericClass(resolved.base) || analyzed.isInterface(resolved.base);
 		bool rawPointer = resolved.isArray || (resolved.pointerDepth > 0 && (!nominalReference || resolved.pointerDepth > 1));
 		if (rawPointer) {
@@ -600,6 +612,10 @@ class ExpressionTypeResolver {
 				/* Static method call ClassName.method(...) */
 				if (callee.obj != null && callee.obj.kind == NK_IDENTIFIER && !varTypes.has(callee.obj.name) && a.isClass(callee.obj.name)) {
 					Node? sm = a.classMethod(callee.obj.name, method);
+					if (sm != null && sm.kind == NK_METHOD_DECL && sm.genericParams().length > 0) {
+						Map<string, Node> noClassArgs = {};
+						return self.types.resolveGeneric(sm.returnType, self.types.callTypeMap(node, sm, noClassArgs));
+					}
 					if (sm != null && sm.kind == NK_METHOD_DECL) { return sm.returnType; }
 				}
 				/* Instance method call obj.method(...) */
@@ -681,6 +697,8 @@ class ExpressionTypeResolver {
 		if (node.kind == NK_TERNARY_EXPR) {
 			Node? trueType = self.inferTypeRawMemoized(node.trueExpr, a, operators, varTypes);
 			Node? falseType = self.inferTypeRawMemoized(node.falseExpr, a, operators, varTypes);
+			/* C promotes two _Bool arms to int; a btrc conditional over two bools stays bool. */
+			if (self.boolScalar(trueType, a) && self.boolScalar(falseType, a)) { return SemanticTypeSystem.primitive("bool"); }
 			Node? numericType = NumericSemantics.resultType(SemanticTypeSystem.resolveOuterTypedefType(trueType, a.typedefTable), SemanticTypeSystem.resolveOuterTypedefType(falseType, a.typedefTable), a);
 			if (numericType != null) { return numericType; }
 			if (operators.isNullType(trueType) && falseType != null) {
@@ -689,6 +707,11 @@ class ExpressionTypeResolver {
 			if (operators.isNullType(falseType) && trueType != null) {
 				return trueType;
 			}
+			/* A class arm and a parent class or interface it implements: the
+			 * conditional has the wider type, as the reference compiler's
+			 * assignment-compatibility choice gives it. */
+			if (trueType != null && falseType != null && self.classUpcastTarget(falseType, trueType, a)) { return trueType; }
+			if (trueType != null && falseType != null && self.classUpcastTarget(trueType, falseType, a)) { return falseType; }
 			if (trueType != null) { return trueType; }
 			return falseType;
 		}

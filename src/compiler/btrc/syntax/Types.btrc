@@ -140,6 +140,17 @@ class TypeComposition {
 		return innerStorage > 1 || (baseIsReference && innerStorage > 0);
 	}
 
+	/* The non-null form of a `T?` reference, dropping the layer its `?` sugar
+	 * added. The reference compiler's TypeSystem.without_nullable. */
+	class Node withoutNullable(Node typeExpr) {
+		if (!typeExpr.isNullable || typeExpr.nullableOuterDepth != 0) { return typeExpr; }
+		bool intrinsic = typeExpr.base == "string" || typeExpr.base == "Thread" || typeExpr.base == "Mutex" || typeExpr.base == "__fn_ptr" || typeExpr.base == "__realtime_fn_ptr";
+		Node result = TypeShape.copy(typeExpr);
+		if (TypeComposition.nullableCollapsesReferenceLayer(typeExpr, intrinsic)) { result.pointerDepth = result.pointerDepth - 1; }
+		result.isNullable = false;
+		return result;
+	}
+
 	/* The pointer depth an applied placeholder still contributes once its
      * nullable outer layer collapses into the resolved reference. This is the
      * single definition of that rule; compose() and every substitution

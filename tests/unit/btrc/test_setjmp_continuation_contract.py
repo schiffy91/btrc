@@ -157,13 +157,6 @@ def test_selfhost_preserves_aggregate_mutations_across_longjmp(
         int main() { return run(0); }
         """,
         """
-        int main() {
-            volatile int value = 0;
-            volatile int* alias = &value;
-            return alias[0];
-        }
-        """,
-        """
         class Box<T> {
             public Box() {}
             public int run(int value) {
@@ -187,7 +180,7 @@ def test_selfhost_rejects_volatile_storage_aliases(
     assert "unsupported layered pointer qualifiers" in result.stderr
 
 
-def test_selfhost_emits_outer_volatile_pointer_global(
+def test_selfhost_emits_volatile_pointee_global(
     semantic_btrcc: Path,
     tmp_path: Path,
 ) -> None:
@@ -200,7 +193,7 @@ def test_selfhost_emits_outer_volatile_pointer_global(
     result, generated = compile_source(semantic_btrcc, tmp_path, source)
 
     assert result.returncode == 0, result.stderr
-    assert "int* volatile pointer = (&value);" in generated.read_text()
+    assert "volatile int* pointer = (&value);" in generated.read_text()
     strict_build_and_run(
         generated,
         tmp_path / "volatile-pointer-global",

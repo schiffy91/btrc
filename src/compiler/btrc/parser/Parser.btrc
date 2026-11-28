@@ -521,7 +521,25 @@ class Parser {
 			self.failAt("Expected access specifier (public/private/static), got '" + tok.value + "'", tok);
 			return;
 		}
+		bool privateStatic = false;
+		if (access != "class" && (self.check("CLASS") || self.check("STATIC"))) {
+			/* `public class` and `private class` (or `static`) declare a static member with that visibility. */
+			privateStatic = access == "private";
+			access = "class";
+			self.advance();
+		}
+		int first = members.length;
+		self.parseClassMemberBodyInto(members, tok, access, allowAbstract);
+		int index = first;
+		while (index < members.length) {
+			Node member = members.get(index);
+			member.isPrivateStatic = privateStatic;
+			index = index + 1;
+		}
+	}
 
+	/* A class member after its access specifier. */
+	private void parseClassMemberBodyInto(Vector<Node> members, Token tok, string access, bool allowAbstract) {
 		if (self.startsRecordBody()) {
 			self.failAt("Anonymous struct and union members are only allowed in struct and union declarations", self.peek());
 			return;

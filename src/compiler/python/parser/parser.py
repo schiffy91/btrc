@@ -1559,7 +1559,19 @@ class Parser:
             self._advance()
         else:
             raise self._error(f"Expected access specifier (public/private/static), got '{tok.value}'")
+        private_static = False
+        if access != "class" and self._check(TokenKind.CLASS, TokenKind.STATIC):
+            # `public class` and `private class` (or `static`) declare a static member with that visibility.
+            private_static = access == "private"
+            access = "class"
+            self._advance()
+        members = self._parse_class_member_body(tok, access, allow_abstract)
+        for member in members:
+            member.is_private_static = private_static
+        return members
 
+    def _parse_class_member_body(self, tok, access: str, allow_abstract: bool) -> list:
+        """Parse a class member after its access specifier."""
         if self._starts_record_body():
             raise self._error("Anonymous struct and union members are only allowed in struct and union declarations")
         is_abstract_method = False

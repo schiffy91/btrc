@@ -15,7 +15,6 @@ from src.compiler.python.abi.declarations import DEALLOC_FREE, RETURN_ALIAS, RET
 from src.compiler.python.abi.hosted import HOSTED_ABI
 from src.compiler.python.analyzer.ownership import OwnershipAnalyzer
 from src.compiler.python.analyzer.program import AnalyzedProgram
-from src.compiler.python.analyzer.storage import StorageModel
 from src.compiler.python.analyzer.types import (
     STRING_CONVERSIONS,
     STRING_METHODS,
@@ -945,12 +944,9 @@ class CallableSignatureLowerer:
         return IRParam(
             c_type=c_type if isinstance(c_type, CType) else CType(text=c_type),
             name=self.source_binding_c_name(name),
-            is_volatile=bool(represented_type and represented_type.is_volatile),
+            is_volatile=self._types.volatile_qualifies_object(represented_type),
             is_register=bool(type_expr and type_expr.is_register),
-            effective_is_volatile=StorageModel.effective_outer_volatile(
-                represented_type,
-                self._analyzed.typedef_table,
-            ),
+            effective_is_volatile=self._types.effective_outer_volatile(represented_type),
         )
 
 
@@ -2446,6 +2442,19 @@ class CallLowerer:
             if class_info is not None and result_type is not None:
                 substitutions.update(zip(class_info.generic_params, result_type.generic_args))
             return substitutions
+        if (
+            isinstance(callee, FieldAccessExpr)
+            and isinstance(callee.obj, Identifier)
+            and not self._session.local_is_declared(callee.obj.name)
+            and callee.obj.name in self._analyzed.class_table
+        ):
+            # ClassName.method(...): only a generic static method has arguments to bind.
+            method = self._analyzed.class_table[callee.obj.name].methods.get(callee.field)
+            if method is not None and method.generic_params:
+                substitutions.update(
+                    zip(method.generic_params, self._analyzed.generic_method_call_args.get(id(node), ()))
+                )
+                return substitutions
         if not isinstance(callee, FieldAccessExpr) or receiver_type is None:
             return substitutions
         class_info = self._analyzed.class_table.get(receiver_type.base)
@@ -2521,6 +2530,15 @@ class CallLowerer:
                 method = class_info.methods.get(callee.field)
                 if method is None:
                     return None
+                method_args = self._analyzed.generic_method_call_args.get(id(node)) if method.generic_params else None
+                if method_args is not None:
+                    symbol = self._type_identity.method_instance_symbol(
+                        receiver.name,
+                        (),
+                        method.name,
+                        tuple(self._types.resolve_active_type(argument) or argument for argument in method_args),
+                    )
+                    return (symbol, method, None)
                 return (self._method_symbol(receiver.name, callee.field, receiver.name), method, None)
         if receiver_type is None:
             receiver_type = self._resolved_receiver_type(receiver)

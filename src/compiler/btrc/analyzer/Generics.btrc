@@ -715,11 +715,17 @@ class GenericSpecializer {
 		if (callee == null || callee.kind != NK_FIELD_ACCESS_EXPR) { return; }
 		Node objNode = callee.obj;
 		string method = callee.field;
-		/* Static (ClassName.method) calls are not receiver-instance method generics. */
+		Node? ot = null;
 		if (objNode != null && objNode.kind == NK_IDENTIFIER && a.isClass(objNode.name)) {
-			return;
+			/* ClassName.method(...): a generic static method is monomorphized per
+			 * call like an instance method, on its non-generic owner (static
+			 * methods of generic classes are refused at declaration). */
+			Node? staticMethod = a.classMethod(objNode.name, method);
+			if (vt.has(objNode.name) || staticMethod == null || staticMethod.kind != NK_METHOD_DECL || staticMethod.genericParams().length == 0) { return; }
+			ot = SemanticTypeSystem.namedClass(objNode.name);
+		} else {
+			ot = self.expressions.inferSpecialization(objNode, vt);
 		}
-		Node? ot = self.expressions.inferSpecialization(objNode, vt);
 		if (ot == null) { return; }
 		/* Resolve the owning method declaration (generic instance OR plain class).
          * `classArgs` is a FRESH copy of the receiver's generic args (never an alias
@@ -758,7 +764,14 @@ class GenericSpecializer {
 		Map<string, Node> methodSubs = {};
 		self.inferMethodTypeArgs(call, methodDecl, classSubs, a, operators, vt, methodSubs);
 		Vector<Node> methodArgs = [];
-		Map<string, bool> tparams = SemanticTypeSystem.genericParameterSet(methodDecl.genericParams());
+		/* An inferred argument naming one of the method's own parameters was
+		 * left unbound, unless the enclosing template declares that name: a
+		 * call site never sees the callee's parameters, so there it is the
+		 * template's own (`Util.first([self.value])` inside `Box<T>`). */
+		Map<string, bool> tparams = {};
+		for name in methodDecl.genericParams() {
+			if (!self.templateParameters.has(name)) { tparams.put(name, true); }
+		}
 		int mp = 0;
 		bool ok = true;
 		while (mp < methodDecl.genericParams().length) {

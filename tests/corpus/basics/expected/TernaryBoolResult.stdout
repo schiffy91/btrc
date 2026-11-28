@@ -1,0 +1,2 @@
+true false
+PASS: test_ternary_bool_result

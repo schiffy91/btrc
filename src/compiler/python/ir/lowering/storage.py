@@ -1161,8 +1161,8 @@ class StorageLowerer:
             "is_static": bool(getattr(type_expr, "is_static", False)),
             "is_extern": bool(getattr(type_expr, "is_extern", False)),
             "is_register": bool(getattr(type_expr, "is_register", False)),
-            "is_volatile": bool(getattr(type_expr, "is_volatile", False)),
-            "effective_is_volatile": StorageModel.effective_outer_volatile(type_expr, self._analyzed.typedef_table),
+            "is_volatile": self._types.volatile_qualifies_object(type_expr),
+            "effective_is_volatile": self._types.effective_outer_volatile(type_expr),
         }
 
     @staticmethod

@@ -96,18 +96,24 @@ module Btrc {
                    bool keep, int name_line, int name_col)
             attributes(int line, int col)
 
-    -- Class members
-    class_member = FieldDecl(string access, type_expr type,
+    -- Class members. access is "public", "private" or "class" (static:
+    -- `class`, `static`, `public class` and `private class` all spell it);
+    -- is_private_static marks a static member declared `private class` or
+    -- `private static`, which only its class may use, as a "private" one.
+    class_member = FieldDecl(string access, bool is_private_static,
+                             type_expr type,
                              identifier name, expr? initializer,
                              int name_line, int name_col)
-                 | MethodDecl(string access, type_expr return_type,
+                 | MethodDecl(string access, bool is_private_static,
+                              type_expr return_type,
                               identifier name, bool is_constructor,
                               identifier* generic_params,
                               param* params,
                               block? body, bool is_gpu, bool is_realtime,
                               bool is_abstract, bool is_override,
                               bool keep_return, int name_line, int name_col)
-                 | PropertyDecl(string access, type_expr type,
+                 | PropertyDecl(string access, bool is_private_static,
+                                type_expr type,
                                 identifier name, bool has_getter,
                                 bool has_setter, block? getter_body,
                                 block? setter_body,

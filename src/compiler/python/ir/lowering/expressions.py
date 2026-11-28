@@ -1606,6 +1606,7 @@ class ExpressionLowerer:
                 self._materialize_static_scalar(node.false_expr, provenance),
                 self._session.type_of(node.true_expr),
                 self._session.type_of(node.false_expr),
+                self._session.type_of(node),
             )
         if isinstance(node, SizeofExpr):
             return self._materialize_static_sizeof(node, provenance)
@@ -2135,6 +2136,7 @@ class ExpressionLowerer:
                 false_expr,
                 self._session.type_of(node.true_expr),
                 self._session.type_of(node.false_expr),
+                self._session.type_of(node),
             )
             self._record_value_type(ternary, self._session.type_of(node))
             return ternary

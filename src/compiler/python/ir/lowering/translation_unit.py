@@ -9,7 +9,6 @@ from dataclasses import fields, is_dataclass
 from typing import TYPE_CHECKING
 
 from src.compiler.python.analyzer.reachability import StdlibReachability
-from src.compiler.python.analyzer.storage import StorageModel
 from src.compiler.python.analyzer.types import TypeIdentity, TypeSystem
 from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.frontend.sources import CompilationGroups, SourceConditionals, SourceMacroRules
@@ -554,7 +553,7 @@ class TranslationUnitLowerer:
                         IRTypedefDef(
                             target_type=CType(text=self._types.render(decl.original)),
                             name=decl.alias,
-                            is_volatile=bool(decl.original.is_volatile),
+                            is_volatile=self._types.volatile_qualifies_object(decl.original),
                         )
                     )
                 elif isinstance(decl, VarDeclStmt):
@@ -613,10 +612,8 @@ class TranslationUnitLowerer:
                         IRStructField(
                             c_type=CType(text=self._types.render(argument)),
                             name=f"_{index}",
-                            is_volatile=bool(argument.is_volatile),
-                            effective_is_volatile=StorageModel.effective_outer_volatile(
-                                argument, self._analyzed.typedef_table
-                            ),
+                            is_volatile=self._types.volatile_qualifies_object(argument),
+                            effective_is_volatile=self._types.effective_outer_volatile(argument),
                         )
                         for index, argument in enumerate(arguments)
                     ],
@@ -851,8 +848,8 @@ class TranslationUnitLowerer:
                 else None,
                 is_static=not (is_extern or force_external),
                 is_extern=is_extern,
-                is_volatile=bool(type_expr and type_expr.is_volatile),
-                effective_is_volatile=StorageModel.effective_outer_volatile(type_expr, self._analyzed.typedef_table),
+                is_volatile=self._types.volatile_qualifies_object(type_expr),
+                effective_is_volatile=self._types.effective_outer_volatile(type_expr),
             )
         )
 
@@ -899,8 +896,8 @@ class TranslationUnitLowerer:
                 is_unsized_array=array_size is None,
                 is_static=not (is_extern or force_external),
                 is_extern=is_extern,
-                is_volatile=bool(type_expr.is_volatile),
-                effective_is_volatile=StorageModel.effective_outer_volatile(type_expr, self._analyzed.typedef_table),
+                is_volatile=self._types.volatile_qualifies_object(type_expr),
+                effective_is_volatile=self._types.effective_outer_volatile(type_expr),
             )
         )
 

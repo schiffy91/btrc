@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from src.compiler.python.analyzer.storage import StorageModel
 from src.compiler.python.ir.nodes import (
     CType,
     IRAssign,
@@ -134,10 +133,8 @@ class DeclarationLowerer:
                     IRStructField(
                         c_type=CType(text=self._types.render(param.type)),
                         name=self._signatures.payload_field_c_name(param.name),
-                        is_volatile=bool(param.type and param.type.is_volatile),
-                        effective_is_volatile=StorageModel.effective_outer_volatile(
-                            param.type, self._analyzed.typedef_table
-                        ),
+                        is_volatile=self._types.volatile_qualifies_object(param.type),
+                        effective_is_volatile=self._types.effective_outer_volatile(param.type),
                     )
                     for param in variant.params
                 ],

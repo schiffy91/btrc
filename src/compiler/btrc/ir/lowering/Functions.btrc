@@ -237,7 +237,9 @@ class FunctionLowerer {
 		string retC = self.cTypes.lowerGeneric(method.returnType, typeMap);
 
 		IRFunctionDecl declaration = IRFunctionDecl(fnName, retC, true);
-		declaration.params.push(IRParam(selfMangled + "*", "self"));
+		/* A static (class) method instance takes no receiver, as the reference's specialization_declaration. */
+		bool instanceMethod = method.access != "class";
+		if (instanceMethod) { declaration.params.push(IRParam(selfMangled + "*", "self")); }
 		int fp = 0;
 		while (fp < method.params().length) {
 			Node pp = method.params().get(fp);
@@ -276,7 +278,7 @@ class FunctionLowerer {
 		fn.name = fnName;
 		fn.returnType = retC;
 		fn.isStatic = true;
-		fn.params.push(IRParam(selfMangled + "*", "self"));
+		if (instanceMethod) { fn.params.push(IRParam(selfMangled + "*", "self")); }
 		int pp2 = 0;
 		while (pp2 < method.params().length) {
 			Node pp = method.params().get(pp2);
@@ -292,7 +294,7 @@ class FunctionLowerer {
 		selfT.base = inst.classBase;
 		selfT.genericArgsStorage = inst.classArgs;
 		selfT.pointerDepth = 1;
-		vt.put("self", selfT);
+		if (instanceMethod) { vt.put("self", selfT); }
 		int vp = 0;
 		while (vp < method.params().length) {
 			Node pp = method.params().get(vp);
@@ -309,7 +311,7 @@ class FunctionLowerer {
 			while (b < blk.stmts().length) { mbody.push(blk.stmts().get(b)); b = b + 1; }
 			self.context.restoreSourceBindings(methodSourceBindings);
 		}
-		if (mbody.length == 0) {
+		if (mbody.length == 0 && instanceMethod) {
 			mbody.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable("self"))));
 		}
 		fn.body = IRNode.block(mbody);

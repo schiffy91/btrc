@@ -5,7 +5,6 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
-from src.compiler.python.analyzer.storage import StorageModel
 from src.compiler.python.ir.nodes import (
     CType,
     IRBinOp,
@@ -489,10 +488,8 @@ class FunctionLowerer:
                     IRStructField(
                         c_type=CType(text=c_type),
                         name=provenance.source_binding_c_name(cap.name),
-                        is_volatile=bool(cap.type and cap.type.is_volatile),
-                        effective_is_volatile=StorageModel.effective_outer_volatile(
-                            cap.type, self._analyzed.typedef_table
-                        ),
+                        is_volatile=self._types.volatile_qualifies_object(cap.type),
+                        effective_is_volatile=self._types.effective_outer_volatile(cap.type),
                     )
                 )
             self._session.module.struct_defs.append(IRStructDef(name=env_name, fields=cap_fields))
@@ -518,10 +515,8 @@ class FunctionLowerer:
                     IRVarDecl(
                         c_type=CType(text=c_type),
                         name=provenance.source_binding_c_name(cap.name),
-                        is_volatile=bool(cap.type and cap.type.is_volatile),
-                        effective_is_volatile=StorageModel.effective_outer_volatile(
-                            cap.type, self._analyzed.typedef_table
-                        ),
+                        is_volatile=self._types.volatile_qualifies_object(cap.type),
+                        effective_is_volatile=self._types.effective_outer_volatile(cap.type),
                         init=IRFieldAccess(
                             obj=IRVar(name="__env"),
                             field=provenance.source_binding_c_name(cap.name),

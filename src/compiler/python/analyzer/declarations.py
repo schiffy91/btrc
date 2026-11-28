@@ -582,6 +582,18 @@ class HierarchyValidator:
             self.context.error(f"Interface '{interface_name}' not found", declaration.line, declaration.col)
             return
         interface = self.index.interface_table[interface_name]
+        if len(class_info.generic_params) < len(interface.generic_params):
+            # `implements` names an interface, never its arguments, so nothing else could bind them.
+            declared = len(class_info.generic_params)
+            self.context.error(
+                f"Class '{declaration.name}' cannot implement generic interface "
+                f"'{interface_name}<{', '.join(interface.generic_params)}>': an interface's type parameters bind "
+                f"to the implementing class's own, in order, and '{declaration.name}' declares "
+                + ("none" if declared == 0 else f"{declared} of the {len(interface.generic_params)}"),
+                declaration.line,
+                declaration.col,
+            )
+            return
         substitutions = {
             parameter: TypeExpr(base=class_info.generic_params[index])
             for index, parameter in enumerate(interface.generic_params)

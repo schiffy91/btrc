@@ -670,7 +670,12 @@ static inline int __btrc_find(const char* s, const char* sub, int start) {
     if (start < 0) start = 0;
     if (start > len) return -1;
     if (sublen == 0) return start;
-    const char* found = strstr(s + start, sub);
+    /* The search starts back from the measured end, not forward from s. A
+     * constant start past the end of a literal is already refused above, but
+     * gcc cannot see that bound through the length helper, and `s + start`
+     * would then make it report -Warray-bounds on that dead path. */
+    const char* end = s + len;
+    const char* found = strstr(end - (len - start), sub);
     return found ? (int)(found - s) : -1;
 }
 /* btrc-runtime-helper:end __btrc_find */

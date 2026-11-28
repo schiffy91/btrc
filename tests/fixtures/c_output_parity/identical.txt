@@ -72,6 +72,7 @@ basics/MixedRadixExpr.btrc
 basics/MultiwordIntTypes.btrc
 basics/NegativeTostring.btrc
 basics/NullCoalesceEvalOnce.btrc
+basics/NullCoalesceNonNullResult.btrc
 basics/NullCoalesceObject.btrc
 basics/NullCoalescing.btrc
 basics/Nullable.btrc
@@ -107,6 +108,7 @@ basics/String.btrc
 basics/StringConversions.btrc
 basics/StructBaseType.btrc
 basics/Ternary.btrc
+basics/TernaryBoolResult.btrc
 basics/ToDouble.btrc
 basics/ToLong.btrc
 basics/TypedefAliasLowering.btrc
@@ -214,6 +216,7 @@ classes/StaticMethods.btrc
 classes/SuperBasic.btrc
 classes/SuperChain.btrc
 classes/TernaryClassBranches.btrc
+classes/TernaryClassUpcast.btrc
 classes/TostringOverrideInheritance.btrc
 classes/UpcastFieldAccess.btrc
 classes/Vec2Add.btrc
@@ -374,6 +377,7 @@ enums/EnumAsMapKey.btrc
 enums/EnumBitwiseFlags.btrc
 enums/EnumComparisonOperators.btrc
 enums/EnumDuplicateExplicitValues.btrc
+enums/EnumExpectArguments.btrc
 enums/EnumExprAndNegativeValues.btrc
 enums/EnumInCollection.btrc
 enums/EnumInFstringRaw.btrc
