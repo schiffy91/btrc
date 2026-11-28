@@ -226,7 +226,10 @@ int main() {
 		scroll.scrollTo(100.0 * (double)step);
 		// Native frame (0, 400 + 50 * step) in the 800-point document: its top edge.
 		targetView.arrange(0.0, 0.0, 640.0 - 80.0 * (double)step, 400.0 - 50.0 * (double)step);
+		var position = CaptureProbe.layerPosition(target.nativeView());
 		target.refreshBackingSize();
+		var refreshedPosition = CaptureProbe.layerPosition(target.nativeView());
+		assert(position.x == refreshedPosition.x && position.y == refreshedPosition.y);
 		renderer.resize(target.pixelWidth(), target.pixelHeight());
 		if (step == 0) { NativeGpuChildTest.verifyReadbackFailures(renderer); NativeGpuChildTest.verifyResources(renderer, owner); }
 		assert(renderer.beginFrame(1.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);

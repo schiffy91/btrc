@@ -47,7 +47,8 @@ int main() {
 		var surface = MacOSGPUSurface();
 		var view = MacOSView(surface.nativeView());
 		scroll.attach(view);
-		assert(surface.nativeInstance() != null && surface.nativeSurface() != null);
+		var source = surface.surfaceSource();
+		assert(source.first != null);
 		for (int step = 0; step < 5; step++) {
 			double width = 320.25 + 40.0 * (double)step;
 			double height = 180.25 + 20.0 * (double)step;
@@ -71,7 +72,7 @@ int main() {
 			surface.close();
 			surface.close();
 			bool rejected = false;
-			try { surface.nativeSurface(); } catch (string error) { rejected = true; }
+			try { surface.surfaceSource(); } catch (string error) { rejected = true; }
 			assert(rejected);
 		}
 	}
