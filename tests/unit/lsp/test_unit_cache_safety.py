@@ -121,6 +121,7 @@ def test_unknown_schema_and_ast_node_are_rejected(tmp_path):
         "decls": [],
         "dependencies": [],
         "defined_names": [],
+        "doc_comments": [],
         "schema": 999,
     }
     Path(path).write_text(json.dumps(base))

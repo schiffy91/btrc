@@ -18,14 +18,21 @@ from src.compiler.python.frontend.packages import (
 )
 from src.compiler.python.frontend.sources import ConditionalEnvironment, FrontendCacheDirectory, SourceDependencyKind
 from src.compiler.python.syntax.ast.codec import AstJsonCodec
-from src.compiler.python.syntax.ast.generated import LibraryGlob, LibraryModules, PackagePath, QuotedPath, RelativePath
+from src.compiler.python.syntax.ast.generated import (
+    DocComment,
+    LibraryGlob,
+    LibraryModules,
+    PackagePath,
+    QuotedPath,
+    RelativePath,
+)
 from src.devex.lsp.workspace.units import _UNIT_CACHE_VERSION, FileDependencies, FileDependency, FileUnit
 
 
 class FileUnitCacheCodec:
     """Encode and validate the persistent subset of one parsed file unit."""
 
-    SCHEMA_VERSION = 2
+    SCHEMA_VERSION = 3
     _IMPORT_SPEC_TYPES = (LibraryGlob, LibraryModules, PackagePath, RelativePath, QuotedPath)
     _DEPENDENCY_KINDS = frozenset(kind.value for kind in SourceDependencyKind)
 
@@ -45,6 +52,7 @@ class FileUnitCacheCodec:
                 for dependency in unit.dependencies
             ],
             "defined_names": sorted(unit.defined_names),
+            "doc_comments": [self._ast_codec.encode(block) for block in unit.doc_comments],
             "schema": self.SCHEMA_VERSION,
         }
 
@@ -58,6 +66,9 @@ class FileUnitCacheCodec:
             absolute_path = os.path.abspath(source_path)
             for declaration in declarations:
                 declaration.source_file = absolute_path
+            doc_comments = tuple(self._ast_codec.decode(value) for value in payload["doc_comments"])
+            if not all(isinstance(block, DocComment) for block in doc_comments):
+                return None
             return FileUnit(
                 path=absolute_path,
                 source="",
@@ -65,6 +76,7 @@ class FileUnitCacheCodec:
                 decls=declarations,
                 dependencies=self._decode_dependencies(payload["dependencies"]),
                 defined_names=frozenset(payload["defined_names"]),
+                doc_comments=doc_comments,
             )
         except ValueError, TypeError, RecursionError:
             return None
@@ -73,7 +85,7 @@ class FileUnitCacheCodec:
     def _payload_is_valid(cls, payload, content_hash: str) -> bool:
         return (
             isinstance(payload, dict)
-            and set(payload) == {"content_hash", "decls", "dependencies", "defined_names", "schema"}
+            and set(payload) == {"content_hash", "decls", "dependencies", "defined_names", "doc_comments", "schema"}
             and (payload["schema"] == cls.SCHEMA_VERSION)
             and (payload["content_hash"] == content_hash)
             and isinstance(payload["decls"], list)
@@ -81,6 +93,7 @@ class FileUnitCacheCodec:
             and all(cls._dependency_is_valid(record) for record in payload["dependencies"])
             and isinstance(payload["defined_names"], list)
             and all(isinstance(name, str) for name in payload["defined_names"])
+            and isinstance(payload["doc_comments"], list)
         )
 
     @classmethod

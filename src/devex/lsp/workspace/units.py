@@ -40,6 +40,7 @@ from src.compiler.python.syntax.ast.generated import (
     import_spec,
 )
 from src.compiler.python.syntax.tokens import Token, TokenKind
+from src.devex.lsp.workspace.documentation import UnitDocumentation
 
 
 class FileUnitCacheSchema:
@@ -140,11 +141,15 @@ class FileUnit:
     decls: list = field(default_factory=list)
     dependencies: FileDependencies = field(default_factory=FileDependencies)
     defined_names: frozenset[str] = frozenset()
+    # The parse's Program.doc_comments: every /// and //! block with its target.
+    doc_comments: tuple = ()
     lex_error: LexerError | None = None
     parse_error: ParseError | None = None
     # Lazy line -> tokens index, excluded from equality so cached units compare
     # by content.
     _line_index: dict[int, list[Token]] | None = field(default=None, repr=False, compare=False)
+    # Lazy binding of the doc blocks to this unit's declaration nodes.
+    _documentation: UnitDocumentation | None = field(default=None, repr=False, compare=False)
 
     @property
     def error(self) -> Exception | None:
@@ -182,17 +187,19 @@ class FileUnit:
             unit.lex_error = LexerError(error.message, error.line, error.col)
             return unit
         unit.defined_names = frozenset((stdlib or StdlibRepository()).defined_names(unit.conditioned_source))
+        lexer = Lexer(unit.conditioned_source, os.path.basename(path))
         try:
-            unit.tokens = Lexer(unit.conditioned_source, os.path.basename(path)).tokenize()
+            unit.tokens = lexer.tokenize()
         except LexerError as error:
             unit.lex_error = error
             return unit
         try:
-            program = Parser(unit.tokens).parse()
+            program = Parser(unit.tokens, lexer.doc_comments).parse()
         except ParseError as error:
             unit.parse_error = error
             return unit
         unit.decls = program.declarations
+        unit.doc_comments = tuple(program.doc_comments)
         unit.dependencies = FileDependencies.from_declarations(
             unit.decls,
             directive_scanner or SourceDirectiveScanner(),
@@ -200,6 +207,13 @@ class FileUnit:
         for declaration in unit.decls:
             declaration.source_file = unit.path
         return unit
+
+    def documentation(self) -> UnitDocumentation:
+        """This unit's doc blocks bound to its declaration nodes, built once."""
+
+        if self._documentation is None:
+            self._documentation = UnitDocumentation(self.path, self.decls, self.doc_comments)
+        return self._documentation
 
     def token_index(self) -> dict[int, list[Token]]:
         """Return this unit's cached 1-based line-to-token index."""

@@ -6,6 +6,7 @@ from src.devex.lsp.catalog.generated import (
     BUILTIN_FUNCTIONS,
     KEYWORDS,
     MEMBER_TABLES,
+    OPERATORS,
     STDLIB_STATIC_METHODS,
     BuiltinMemberSpec,
     KeywordSpec,
@@ -20,6 +21,9 @@ class BuiltinCatalog:
         self._static_methods = {name: tuple(methods) for name, methods in STDLIB_STATIC_METHODS}
         self._functions = {function.name: function for function in BUILTIN_FUNCTIONS}
         self._keywords = {keyword.name: keyword for keyword in KEYWORDS}
+        self._operators: dict[str, frozenset[str]] = {}
+        for operator, role in OPERATORS:
+            self._operators[role] = self._operators.get(role, frozenset()) | {operator}
 
     @property
     def type_names(self) -> frozenset[str]:
@@ -43,6 +47,11 @@ class BuiltinCatalog:
 
     def keyword(self, name: str) -> KeywordSpec | None:
         return self._keywords.get(name)
+
+    def operators(self, role: str) -> frozenset[str]:
+        """The grammar's operators with one editor role: "assignment", "accessor", ..."""
+
+        return self._operators.get(role, frozenset())
 
     @staticmethod
     def base_type_name(type_name: str) -> str:
@@ -69,7 +78,14 @@ class BuiltinCatalog:
         member = self.member(type_name, member_name)
         if member is None:
             return None
-        return f"```btrc\n{self.signature(member)}\n```\n{member.doc}"
+        documentation = self.documentation(member)
+        return f"```btrc\n{self.signature(member)}\n```" + (f"\n{documentation}" if documentation else "")
+
+    @staticmethod
+    def documentation(member: BuiltinMemberSpec) -> str:
+        """A member's text; "" for a stdlib member still undocumented, whose text is its own name."""
+
+        return "" if member.doc == member.name else member.doc
 
     @staticmethod
     def signature(member: BuiltinMemberSpec) -> str:

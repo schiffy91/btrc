@@ -17,6 +17,7 @@ from src.compiler.python.frontend.imports import ImportVisibilityChecker, Import
 from src.compiler.python.frontend.sources import SourceDependencyGraph
 from src.compiler.python.syntax.ast.generated import Program
 from src.compiler.python.syntax.tokens import Token
+from src.devex.lsp.workspace.documentation import DocumentationIndex, PackageDocumentation
 from src.devex.lsp.workspace.units import FileUnit
 from src.devex.lsp.workspace.workspace import Workspace
 
@@ -107,6 +108,8 @@ class DocumentAnalysis:
     units: list[FileUnit] = field(default_factory=list)
     graph: SourceDependencyGraph = field(default_factory=SourceDependencyGraph)
     visibility_failures: tuple[ImportVisibilityFailure, ...] = ()
+    # The /// and //! blocks of every composed unit, the stdlib's included.
+    documentation: DocumentationIndex = field(default_factory=DocumentationIndex.empty, repr=False)
     snapshot_source: str | None = field(default=None, repr=False)
     _caches: dict = field(default_factory=dict, repr=False)
 
@@ -143,6 +146,7 @@ class DocumentAnalysis:
             units=self.units,
             graph=self.graph,
             visibility_failures=self.visibility_failures,
+            documentation=self.documentation,
             snapshot_source=self.source,
             _caches=self._caches,
         )
@@ -251,6 +255,10 @@ class DocumentAnalyzer:
         result.ast = composition.program
         result.units = composition.units_with_tokens()
         result.graph = composition.graph
+        result.documentation = DocumentationIndex(
+            [composition.active, *composition.imported, *composition.stdlib],
+            PackageDocumentation(self.workspace.get_file_unit),
+        )
         program_units = [composition.active, *composition.imported]
         visibility_failures = ImportVisibilityChecker(
             composition.program,

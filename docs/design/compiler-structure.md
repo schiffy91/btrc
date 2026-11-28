@@ -580,6 +580,7 @@ src/devex/
       units.py                    # FileUnit/dependency model
       cache.py                    # Workspace/Unit/Package caches
       workspace.py                # Workspace composition owner
+      documentation.py            # DocBlock/UnitDocumentation/DocumentationIndex
 
     features/
       __init__.py

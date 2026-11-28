@@ -344,6 +344,14 @@ number of placeholders left is the number of members still to document. A
 language built-in with no entry, or an entry for something that is not one,
 fails generation.
 
+The language server reads `///` blocks from the sources it parses, the stdlib
+included, so hover, completion and signature help show a declaration's whole
+block: its description, `@param`, `@returns` and `@throws` text, and every
+`partial` or `unsupported` `@platform` annotation in force on it (its own, its
+type's, its module's and its package's). The catalog strings serve what has no
+source: the language built-ins, and members the server meets only through the
+catalog.
+
 ## Authoring checklist
 
 1. Add `Package.btrc` with the package description and any package-wide

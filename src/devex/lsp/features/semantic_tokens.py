@@ -49,6 +49,7 @@ class SemanticTokenCollector:
     ):
         self.result = result
         self.tokens = resolver.nav_tokens(result)
+        self.type_keywords = resolver.catalog.type_keywords
         self.ast = result.ast
         self.analyzed = result.analyzed
         self.class_table = result.analyzed.class_table if result.analyzed else {}
@@ -138,18 +139,7 @@ class SemanticTokenCollector:
             if name in self.variable_names:
                 self._add(tok, "variable")
                 return
-        if tok.type in (
-            TokenKind.STRING,
-            TokenKind.BOOL,
-            TokenKind.INT,
-            TokenKind.FLOAT,
-            TokenKind.DOUBLE,
-            TokenKind.LONG,
-            TokenKind.SHORT,
-            TokenKind.CHAR,
-            TokenKind.VOID,
-            TokenKind.UNSIGNED,
-        ):
+        if tok.value in self.type_keywords:
             self._add(tok, "type", "defaultLibrary")
 
     def _add(self, tok: Token, type_name: str, *modifiers: str):

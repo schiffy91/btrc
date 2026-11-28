@@ -13,17 +13,22 @@ from src.compiler.python.syntax.tokens import Token, TokenKind
 from src.devex.lsp.analysis.document import DocumentAnalysis
 from src.devex.lsp.analysis.resolution import SemanticResolver
 from src.devex.lsp.catalog.builtins import BuiltinCatalog
+from src.devex.lsp.workspace.documentation import DocBlock, DocumentationIndex
 
 _CALLEE_RE = re.compile("((?:new\\s+)?[A-Za-z_]\\w*(?:(?:\\.|->|\\?\\.)[A-Za-z_]\\w*)*)\\s*$")
-_ACCESS_VALUES = frozenset({".", "->", "?."})
 
 
 class SignatureHelpProvider:
-    """Signature-context recognition and signature-help publication."""
+    """Signature-context recognition and signature-help publication.
+
+    A signature carries the callee's ``///`` documentation and each parameter
+    its ``@param`` text; a built-in carries its catalog text.
+    """
 
     def __init__(self, catalog: BuiltinCatalog, resolver: SemanticResolver) -> None:
         self.catalog = catalog
         self.resolver = resolver
+        self._accessors = catalog.operators("accessor")
 
     def _source_prefix(self, source: str, position: lsp.Position) -> str | None:
         lines = source.split("\n")
@@ -205,11 +210,15 @@ class SignatureHelpProvider:
         # An unnamed prototype parameter (`int f(int);`) is labelled by its type.
         return f"{ptype} {pname}" if pname else ptype
 
-    def _make_param_info(self, ptype: str, pname: str) -> lsp.ParameterInformation:
-        return lsp.ParameterInformation(label=self._param_label(ptype, pname), documentation=None)
+    def _make_param_info(self, ptype: str, pname: str, documentation: str | None = None) -> lsp.ParameterInformation:
+        return lsp.ParameterInformation(label=self._param_label(ptype, pname), documentation=documentation or None)
 
     def _make_signature(
-        self, label: str, params: list[lsp.ParameterInformation], active_param: int, documentation: str | None = None
+        self,
+        label: str,
+        params: list[lsp.ParameterInformation],
+        active_param: int,
+        documentation: str | lsp.MarkupContent | None = None,
     ) -> lsp.SignatureHelp:
         active = min(active_param, max(0, len(params) - 1)) if params else 0
         signature = lsp.SignatureInformation(
@@ -224,33 +233,76 @@ class SignatureHelpProvider:
         param_list: list[tuple[str, str]],
         active_param: int,
         context: str | None = None,
+        documentation: DocBlock | None = None,
+        caveats: tuple = (),
     ) -> lsp.SignatureHelp:
         params = ", ".join(self._param_label(ptype, name) for ptype, name in param_list)
         label = f"{func_name}({params})"
         if return_type and return_type != "void":
             label = f"{return_type} {label}"
+        text = (documentation or DocBlock()).markdown(caveats, examples=False)
+        summary: str | lsp.MarkupContent | None = context
+        if text:
+            summary = lsp.MarkupContent(kind=lsp.MarkupKind.Markdown, value=f"{text}\n\n{context}" if context else text)
         return self._make_signature(
             label,
-            [self._make_param_info(ptype, name) for ptype, name in param_list],
+            [
+                self._make_param_info(ptype, name, documentation.param(name) if documentation else None)
+                for ptype, name in param_list
+            ],
             active_param,
-            documentation=context,
+            documentation=summary,
         )
 
-    def _signature_from_function_decl(self, decl: FunctionDecl, active_param: int) -> lsp.SignatureHelp:
+    def _signature_from_function_decl(
+        self, decl: FunctionDecl, active_param: int, documentation: DocumentationIndex | None = None
+    ) -> lsp.SignatureHelp:
         params = [(self.resolver.type_repr(param.type), param.name) for param in decl.params]
         return self._signature_from_param_list(
-            decl.name, self.resolver.type_repr(decl.return_type), params, active_param
+            decl.name,
+            self.resolver.type_repr(decl.return_type),
+            params,
+            active_param,
+            **self._documentation(documentation, decl),
         )
 
     def _signature_from_method_decl(
-        self, class_name: str, method: MethodDecl, active_param: int, is_constructor: bool = False
+        self,
+        class_name: str,
+        method: MethodDecl,
+        active_param: int,
+        is_constructor: bool = False,
+        documentation: DocumentationIndex | None = None,
     ) -> lsp.SignatureHelp:
         params = [(self.resolver.type_repr(param.type), param.name) for param in method.params]
         name = class_name if is_constructor else method.name
         return_type = class_name if is_constructor else self.resolver.type_repr(method.return_type)
         kind = "Constructor" if is_constructor else "Method"
         return self._signature_from_param_list(
-            name, return_type, params, active_param, context=f"{kind} of {class_name}"
+            name,
+            return_type,
+            params,
+            active_param,
+            context=f"{kind} of {class_name}",
+            **self._documentation(documentation, method),
+        )
+
+    @staticmethod
+    def _documentation(documentation: DocumentationIndex | None, node: object) -> dict:
+        if documentation is None:
+            return {}
+        return {"documentation": documentation.block(node), "caveats": documentation.caveats(node)}
+
+    def _signature_from_catalog(self, label: str, member, active_param: int, context: str) -> lsp.SignatureHelp:
+        """A signature the catalog describes, with its text when it has one."""
+
+        text = self.catalog.documentation(member)
+        return self._signature_from_param_list(
+            label,
+            member.return_type if member.kind == "function" else "",
+            list(member.params),
+            active_param,
+            context=f"{text}\n\n{context}" if text else context,
         )
 
     def get_signature_help(self, result: DocumentAnalysis, position: lsp.Position) -> lsp.SignatureHelp | None:
@@ -272,7 +324,11 @@ class SignatureHelpProvider:
         if context is None:
             return None
         return self._resolve_raw_call(
-            context, class_table, function_table, self._count_active_parameter(result.source, position)
+            context,
+            class_table,
+            function_table,
+            self._count_active_parameter(result.source, position),
+            documentation=result.documentation,
         )
 
     def _resolve_token_call(
@@ -285,11 +341,14 @@ class SignatureHelpProvider:
         active_param: int,
     ) -> lsp.SignatureHelp | None:
         callee = tokens[callee_index]
-        if callee_index >= 2 and tokens[callee_index - 1].value in _ACCESS_VALUES:
+        documentation = result.documentation
+        if callee_index >= 2 and tokens[callee_index - 1].value in self._accessors:
             return self._resolve_member_call(result, tokens, callee_index - 2, callee.value, class_table, active_param)
         if callee_index >= 1 and tokens[callee_index - 1].value == "new":
-            return self._resolve_constructor(callee.value, class_table, active_param)
-        return self._resolve_plain_call(callee.value, class_table, function_table, active_param)
+            return self._resolve_constructor(callee.value, class_table, active_param, documentation=documentation)
+        return self._resolve_plain_call(
+            callee.value, class_table, function_table, active_param, documentation=documentation
+        )
 
     def _resolve_raw_call(
         self,
@@ -297,46 +356,58 @@ class SignatureHelpProvider:
         class_table: dict[str, ClassInfo],
         function_table: dict[str, FunctionDecl],
         active_param: int,
+        documentation: DocumentationIndex | None = None,
     ) -> lsp.SignatureHelp | None:
         new_match = re.fullmatch("new\\s+(\\w+)", context)
         if new_match:
-            return self._resolve_constructor(new_match.group(1), class_table, active_param)
+            return self._resolve_constructor(new_match.group(1), class_table, active_param, documentation=documentation)
         parts = re.split("(?:\\.|->|\\?\\.)", context)
         if len(parts) == 2:
             receiver, method = parts
             if receiver in class_table:
-                return self._resolve_method_on_type(receiver, method, class_table, active_param, require_static=True)
-            params = self.catalog.static_signature(receiver, method)
-            if params is not None:
-                return self._signature_from_param_list(
-                    f"{receiver}.{method}", "", params, active_param, context=f"Static method of {receiver}"
+                return self._resolve_method_on_type(
+                    receiver, method, class_table, active_param, require_static=True, documentation=documentation
+                )
+            static = self.catalog.static_method(receiver, method)
+            if static is not None:
+                return self._signature_from_catalog(
+                    f"{receiver}.{method}", static, active_param, f"Static method of {receiver}"
                 )
             return None
-        return self._resolve_plain_call(context, class_table, function_table, active_param)
+        return self._resolve_plain_call(context, class_table, function_table, active_param, documentation=documentation)
 
     def _resolve_plain_call(
-        self, name: str, class_table: dict[str, ClassInfo], function_table: dict[str, FunctionDecl], active_param: int
+        self,
+        name: str,
+        class_table: dict[str, ClassInfo],
+        function_table: dict[str, FunctionDecl],
+        active_param: int,
+        documentation: DocumentationIndex | None = None,
     ) -> lsp.SignatureHelp | None:
         if name in class_table:
-            return self._resolve_constructor(name, class_table, active_param)
+            return self._resolve_constructor(name, class_table, active_param, documentation=documentation)
         function = function_table.get(name)
         if function is not None:
-            return self._signature_from_function_decl(function, active_param)
-        builtin = self.catalog.function_signature(name)
-        if builtin:
-            return self._signature_from_param_list(
-                name, builtin[0], builtin[1], active_param, context="Built-in function"
-            )
+            return self._signature_from_function_decl(function, active_param, documentation)
+        builtin = self.catalog.function(name)
+        if builtin is not None:
+            return self._signature_from_catalog(name, builtin, active_param, "Built-in function")
         return None
 
     def _resolve_constructor(
-        self, class_name: str, class_table: dict[str, ClassInfo], active_param: int
+        self,
+        class_name: str,
+        class_table: dict[str, ClassInfo],
+        active_param: int,
+        documentation: DocumentationIndex | None = None,
     ) -> lsp.SignatureHelp | None:
         info = class_table.get(class_name)
         if info is None:
             return None
         if isinstance(info.constructor, MethodDecl):
-            return self._signature_from_method_decl(class_name, info.constructor, active_param, is_constructor=True)
+            return self._signature_from_method_decl(
+                class_name, info.constructor, active_param, is_constructor=True, documentation=documentation
+            )
         return self._signature_from_param_list(
             class_name, class_name, [], active_param, context=f"Constructor of {class_name}"
         )
@@ -358,6 +429,7 @@ class SignatureHelpProvider:
                 class_table,
                 active_param,
                 require_static=receiver.direct_type_reference,
+                documentation=result.documentation,
             )
             if signature is not None:
                 return signature
@@ -366,17 +438,17 @@ class SignatureHelpProvider:
         receiver_name = self._simple_receiver_name(tokens, receiver_end_idx)
         if receiver_name is None or receiver_name in class_table:
             return None
-        params = self.catalog.static_signature(receiver_name, method_name)
-        if params is None:
+        static = self.catalog.static_method(receiver_name, method_name)
+        if static is None:
             return None
-        return self._signature_from_param_list(
-            f"{receiver_name}.{method_name}", "", params, active_param, context=f"Static method of {receiver_name}"
+        return self._signature_from_catalog(
+            f"{receiver_name}.{method_name}", static, active_param, f"Static method of {receiver_name}"
         )
 
     def _simple_receiver_name(self, tokens: list[Token], index: int) -> str | None:
         if index < 0 or index >= len(tokens) or tokens[index].value == ")":
             return None
-        if index >= 2 and tokens[index - 1].value in _ACCESS_VALUES:
+        if index >= 2 and tokens[index - 1].value in self._accessors:
             return None
         return tokens[index].value
 
@@ -388,6 +460,7 @@ class SignatureHelpProvider:
         active_param: int,
         *,
         require_static: bool = False,
+        documentation: DocumentationIndex | None = None,
     ) -> lsp.SignatureHelp | None:
         current = type_name
         while current and current in class_table:
@@ -396,12 +469,12 @@ class SignatureHelpProvider:
             if isinstance(method, MethodDecl):
                 if (method.access == "class") != require_static:
                     return None
-                return self._signature_from_method_decl(current, method, active_param)
+                return self._signature_from_method_decl(current, method, active_param, documentation=documentation)
             current = info.parent
         if not require_static:
-            params = self.catalog.signature_parameters(type_name, method_name)
-            if params is not None:
-                return self._signature_from_param_list(
-                    f"{type_name}.{method_name}", "", params, active_param, context=f"Built-in {type_name} method"
+            member = self.catalog.member(type_name, method_name)
+            if member is not None and member.kind != "field":
+                return self._signature_from_catalog(
+                    f"{type_name}.{method_name}", member, active_param, f"Built-in {type_name} method"
                 )
         return None

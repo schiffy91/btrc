@@ -21,7 +21,7 @@ from src.compiler.python.syntax.ast.generated import ClassDecl, FieldDecl, Metho
 
 from . import GeneratedArtifact
 from .hosted_abi import TargetManifest, TargetUnion
-from .vocabulary import LanguageVocabulary, Word
+from .vocabulary import LanguageVocabulary, Symbol, Word
 
 # Parameter names of the string intrinsics. Names, return types and parameter
 # types come from the analyzer's STRING_METHODS table; the generator fails when
@@ -488,9 +488,11 @@ class BuiltinCatalogRenderer:
         self,
         documentation: BuiltinMemberDocumentation | None = None,
         keywords: tuple[Word, ...] = (),
+        operators: tuple[Symbol, ...] = (),
     ) -> None:
         self._documentation = documentation or BuiltinMemberDocumentation()
         self._keywords = keywords
+        self._operators = operators
 
     def render(self, catalog: BuiltinCatalogSpec) -> str:
         self._documentation.verify_intrinsic(
@@ -550,6 +552,11 @@ class BuiltinCatalogRenderer:
                 f'    KeywordSpec("{word.text}", "{word.role}", "{self._escape(self._documentation.keyword(word.text))}"),'
                 for word in self._keywords
             ),
+            ")",
+            "",
+            "# Every operator of src/language/grammar.ebnf and its editor role: (operator, role)",
+            "OPERATORS: tuple[tuple[str, str], ...] = (",
+            *(f'    ("{self._escape(symbol.text)}", "{symbol.role}"),' for symbol in self._operators),
             ")",
             "",
             "",
@@ -731,9 +738,9 @@ class BuiltinCatalogGenerator:
         if targets is None:
             targets = TargetManifest.load_repository(repository_root)
         self._scanner = BuiltinStdlibScanner(repository_root / "src/stdlib", targets)
+        vocabulary = LanguageVocabulary.load(repository_root)
         self._renderer = BuiltinCatalogRenderer(
-            BuiltinMemberDocumentation.load(repository_root),
-            LanguageVocabulary.load(repository_root).keywords,
+            BuiltinMemberDocumentation.load(repository_root), vocabulary.keywords, vocabulary.operators
         )
 
     def artifacts(self) -> tuple[GeneratedArtifact, ...]:

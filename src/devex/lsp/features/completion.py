@@ -3,68 +3,18 @@
 from __future__ import annotations
 
 import re
-from types import MappingProxyType
 
 from lsprotocol import types as lsp
 
 from src.compiler.python.analyzer.program import ClassInfo
 from src.compiler.python.syntax.ast.generated import FieldDecl, MethodDecl, PropertyDecl
-from src.compiler.python.syntax.tokens import Token, TokenKind, TokenVocabulary
+from src.compiler.python.syntax.tokens import Token, TokenKind
 from src.devex.lsp.analysis.document import DocumentAnalysis
 from src.devex.lsp.analysis.resolution import LexicalScopeIndex, SemanticResolver
 from src.devex.lsp.catalog.builtins import BuiltinCatalog
 from src.devex.lsp.catalog.generated import BuiltinMemberSpec
+from src.devex.lsp.workspace.documentation import DocumentationIndex
 
-_KEYWORD_DOCS = MappingProxyType(
-    {
-        "goto": "Jump to a label in this function, in the same block or an enclosing block.",
-        "abstract": "Declare a class or method that requires an implementation",
-        "break": "Exit the nearest loop or switch",
-        "case": "Declare a switch branch",
-        "catch": "Handle an error thrown by a try block",
-        "class": "Declare a class",
-        "continue": "Continue with the next loop iteration",
-        "default": "Declare the fallback switch branch",
-        "delete": "Free a heap-allocated object",
-        "else": "Declare an alternative conditional branch",
-        "extends": "Specify a parent class",
-        "finally": "Run cleanup after try/catch",
-        "for": "Declare a loop",
-        "function": "Declare a function type",
-        "implements": "Specify implemented interfaces",
-        "import": "Import declarations from another source file",
-        "in": "Iterate over a collection",
-        "interface": "Declare an interface contract",
-        "keep": "Retain an owned reference",
-        "new": "Allocate an object",
-        "parallel": "Run eligible loop iterations in parallel",
-        "private": "Restrict a member to its class",
-        "public": "Expose a member outside its class",
-        "release": "Release an owned reference",
-        "return": "Return from a function or method",
-        "self": "Refer to the current object",
-        "spawn": "Start concurrent work",
-        "static": "Declare class-level storage or behavior",
-        "super": "Refer to parent-class behavior",
-        "throw": "Raise an error",
-        "try": "Begin an error-handling region",
-        "typedef": "Declare a type alias",
-        "var": "Declare a variable with inferred type",
-    }
-)
-_PRIMITIVE_TYPES = (
-    ("int", "Integer type"),
-    ("float", "Floating-point type"),
-    ("double", "Double-precision floating-point type"),
-    ("string", "String type"),
-    ("bool", "Boolean type"),
-    ("char", "Character type"),
-    ("void", "No-value type"),
-    ("long", "Long integer type"),
-    ("short", "Short integer type"),
-    ("unsigned", "Unsigned integer modifier"),
-)
-_PRIMITIVE_NAMES = frozenset((name for name, _ in _PRIMITIVE_TYPES))
 _SNIPPETS = (
     (
         "class",
@@ -90,7 +40,6 @@ _SNIPPETS = (
         "public ${1:void} ${2:methodName}(${3:}) {\n\t$0\n}",
     ),
 )
-_ACCESS_VALUES = frozenset({".", "?.", "->"})
 _MEMBER_ACCESS_RE = re.compile(
     "([A-Za-z_]\\w*(?:\\s*(?:\\?\\.|->|\\.)\\s*[A-Za-z_]\\w*)*)\\s*(?:\\?\\.|->|\\.)\\s*(?:[A-Za-z_]\\w*)?\\s*$"
 )
@@ -102,23 +51,31 @@ class CompletionProvider:
     def __init__(self, catalog: BuiltinCatalog, resolver: SemanticResolver) -> None:
         self.catalog = catalog
         self.resolver = resolver
+        self._accessors = catalog.operators("accessor")
 
     def keyword_completions(self) -> list[lsp.CompletionItem]:
-        """Build completions from the grammar's authoritative keyword table."""
+        """The grammar's keywords that are not type names, each with its catalog text."""
         return [
             lsp.CompletionItem(
-                label=keyword,
+                label=keyword.name,
                 kind=lsp.CompletionItemKind.Keyword,
-                detail=_KEYWORD_DOCS.get(keyword, f"btrc keyword: {keyword}"),
-                insert_text=keyword,
+                detail=keyword.doc,
+                insert_text=keyword.name,
             )
-            for keyword in sorted(TokenVocabulary.canonical().keywords)
+            for keyword in sorted(self.catalog.keywords, key=lambda keyword: keyword.name)
+            if keyword.role != "type"
         ]
 
     def type_completions(self) -> list[lsp.CompletionItem]:
-        types = list(_PRIMITIVE_TYPES)
+        """The type keywords, then the built-in types the catalog describes."""
+        types = [
+            (keyword.name, keyword.doc)
+            for keyword in sorted(self.catalog.keywords, key=lambda keyword: keyword.name)
+            if keyword.role == "type"
+        ]
+        keywords = {name for name, _doc in types}
         types.extend(
-            (name, f"Built-in type: {name}") for name in self.catalog.type_names if name not in _PRIMITIVE_NAMES
+            (name, f"Built-in type: {name}") for name in sorted(self.catalog.type_names) if name not in keywords
         )
         return [
             lsp.CompletionItem(label=name, kind=lsp.CompletionItemKind.Class, detail=doc, insert_text=name)
@@ -163,54 +120,73 @@ class CompletionProvider:
                 )
         return items
 
+    @staticmethod
+    def _markdown(text: str) -> lsp.MarkupContent | None:
+        return lsp.MarkupContent(kind=lsp.MarkupKind.Markdown, value=text) if text else None
+
     def _builtin_member_items(self, members: tuple[BuiltinMemberSpec, ...]) -> list[lsp.CompletionItem]:
         items: list[lsp.CompletionItem] = []
         for member in members:
+            documentation = self.catalog.documentation(member) or None
             if member.kind == "field":
                 items.append(
                     lsp.CompletionItem(
                         label=member.name,
                         kind=lsp.CompletionItemKind.Field,
                         detail=f"{member.return_type} (field)",
-                        documentation=member.doc,
+                        documentation=documentation,
                         insert_text=member.name,
                     )
                 )
                 continue
-            params = ", ".join((f"{ptype} {name}" for ptype, name in member.params))
             items.append(
                 lsp.CompletionItem(
                     label=member.name,
                     kind=lsp.CompletionItemKind.Method,
-                    detail=f"{member.return_type} {member.name}({params}) -- {member.doc}",
+                    detail=self.catalog.signature(member),
+                    documentation=documentation,
                     insert_text=f"{member.name}($1)$0",
                     insert_text_format=lsp.InsertTextFormat.Snippet,
                 )
             )
         return items
 
-    def _field_item(self, class_name: str, name: str, field: FieldDecl) -> lsp.CompletionItem:
+    def _documentation(
+        self, documentation: DocumentationIndex | None, node: object, context: str
+    ) -> str | lsp.MarkupContent:
+        """A member's ``///`` documentation and caveats, then where it belongs."""
+
+        text = documentation.markdown(node, examples=False) if documentation is not None else ""
+        return self._markdown(f"{text}\n\n{context}") if text else context
+
+    def _field_item(
+        self, class_name: str, name: str, field: FieldDecl, documentation: DocumentationIndex | None = None
+    ) -> lsp.CompletionItem:
         return lsp.CompletionItem(
             label=name,
             kind=lsp.CompletionItemKind.Field,
             detail=f"{field.access} {self.resolver.type_repr(field.type)} {name}",
-            documentation=f"Field of {class_name}",
+            documentation=self._documentation(documentation, field, f"Field of {class_name}"),
             insert_text=name,
         )
 
-    def _method_item(self, class_name: str, name: str, method: MethodDecl) -> lsp.CompletionItem:
+    def _method_item(
+        self, class_name: str, name: str, method: MethodDecl, documentation: DocumentationIndex | None = None
+    ) -> lsp.CompletionItem:
         params = ", ".join(f"{self.resolver.type_repr(param.type)} {param.name}" for param in method.params)
         static = " (static)" if method.access == "class" else ""
         return lsp.CompletionItem(
             label=name,
             kind=lsp.CompletionItemKind.Method,
             detail=f"{method.access} {self.resolver.type_repr(method.return_type)} {name}({params}){static}",
-            documentation=f"Method of {class_name}",
+            documentation=self._documentation(documentation, method, f"Method of {class_name}"),
             insert_text=f"{name}($1)$0",
             insert_text_format=lsp.InsertTextFormat.Snippet,
         )
 
-    def _property_item(self, class_name: str, name: str, prop: PropertyDecl) -> lsp.CompletionItem:
+    def _property_item(
+        self, class_name: str, name: str, prop: PropertyDecl, documentation: DocumentationIndex | None = None
+    ) -> lsp.CompletionItem:
         accessors = ", ".join(
             (accessor for accessor, present in (("get", prop.has_getter), ("set", prop.has_setter)) if present)
         )
@@ -218,12 +194,17 @@ class CompletionProvider:
             label=name,
             kind=lsp.CompletionItemKind.Property,
             detail=f"{prop.access} {self.resolver.type_repr(prop.type)} {name} ({accessors})",
-            documentation=f"Property of {class_name}",
+            documentation=self._documentation(documentation, prop, f"Property of {class_name}"),
             insert_text=name,
         )
 
     def class_member_items(
-        self, class_name: str, class_table: dict[str, ClassInfo], *, static_only: bool
+        self,
+        class_name: str,
+        class_table: dict[str, ClassInfo],
+        *,
+        static_only: bool,
+        documentation: DocumentationIndex | None = None,
     ) -> list[lsp.CompletionItem]:
         """Build inherited live-class members for one access mode."""
         items: list[lsp.CompletionItem] = []
@@ -235,14 +216,14 @@ class CompletionProvider:
             for name, field in fields.items():
                 if name in seen or not isinstance(field, FieldDecl):
                     continue
-                items.append(self._field_item(current, name, field))
+                items.append(self._field_item(current, name, field, documentation))
                 seen.add(name)
             for name, prop in info.properties.items():
                 if name in seen or not isinstance(prop, PropertyDecl):
                     continue
                 if (prop.access == "class") != static_only:
                     continue
-                items.append(self._property_item(current, name, prop))
+                items.append(self._property_item(current, name, prop, documentation))
                 seen.add(name)
             for name, method in info.methods.items():
                 if name in seen or not isinstance(method, MethodDecl) or method is info.constructor:
@@ -250,7 +231,7 @@ class CompletionProvider:
                 is_static = method.access == "class"
                 if is_static != static_only:
                     continue
-                items.append(self._method_item(current, name, method))
+                items.append(self._method_item(current, name, method, documentation))
                 seen.add(name)
             current = info.parent
         return items
@@ -258,29 +239,38 @@ class CompletionProvider:
     def _static_method_items(self, class_name: str, methods: tuple[BuiltinMemberSpec, ...]) -> list[lsp.CompletionItem]:
         items: list[lsp.CompletionItem] = []
         for method in methods:
-            params = ", ".join((f"{ptype} {name}" for ptype, name in method.params))
+            text = self.catalog.documentation(method)
+            context = f"Static method of {class_name}"
             items.append(
                 lsp.CompletionItem(
                     label=method.name,
                     kind=lsp.CompletionItemKind.Method,
-                    detail=f"{method.return_type} {method.name}({params})",
-                    documentation=f"Static method of {class_name}",
+                    detail=self.catalog.signature(method),
+                    documentation=f"{text}\n\n{context}" if text else context,
                     insert_text=f"{method.name}($1)$0",
                     insert_text_format=lsp.InsertTextFormat.Snippet,
                 )
             )
         return items
 
-    def static_completions(self, class_name: str, class_table: dict[str, ClassInfo]) -> list[lsp.CompletionItem]:
+    def static_completions(
+        self, class_name: str, class_table: dict[str, ClassInfo], documentation: DocumentationIndex | None = None
+    ) -> list[lsp.CompletionItem]:
         """Return static members; a live class shadows generated stdlib metadata."""
         if class_name in class_table:
-            return self.class_member_items(class_name, class_table, static_only=True)
+            return self.class_member_items(class_name, class_table, static_only=True, documentation=documentation)
         methods = self.catalog.static_methods(class_name) or ()
         return self._static_method_items(class_name, methods)
 
-    def members_for_type(self, type_name: str, class_table: dict[str, ClassInfo]) -> list[lsp.CompletionItem]:
+    def members_for_type(
+        self, type_name: str, class_table: dict[str, ClassInfo], documentation: DocumentationIndex | None = None
+    ) -> list[lsp.CompletionItem]:
         """Return instance members, merging compiler intrinsics without duplicates."""
-        items = self.class_member_items(type_name, class_table, static_only=False) if type_name in class_table else []
+        items = (
+            self.class_member_items(type_name, class_table, static_only=False, documentation=documentation)
+            if type_name in class_table
+            else []
+        )
         seen = {item.label for item in items}
         base_name = self.catalog.base_type_name(type_name)
         if (
@@ -328,13 +318,14 @@ class CompletionProvider:
             return None
         owner_idx = access_idx - 1
         resolved = self.resolver.resolve_chain(result, tokens, owner_idx, class_table)
+        documentation = result.documentation
         if resolved is not None:
             if resolved.direct_type_reference:
-                return self.static_completions(resolved.type_name, class_table)
-            return self.members_for_type(resolved.type_name, class_table)
+                return self.static_completions(resolved.type_name, class_table, documentation)
+            return self.members_for_type(resolved.type_name, class_table, documentation)
         owner = tokens[owner_idx]
         if self._is_simple_receiver(tokens, owner_idx) and self.catalog.static_methods(owner.value) is not None:
-            return self.static_completions(owner.value, class_table)
+            return self.static_completions(owner.value, class_table, documentation)
         return []
 
     def _access_token_before_cursor(self, tokens: list[Token], position: lsp.Position) -> int | None:
@@ -346,11 +337,11 @@ class CompletionProvider:
                 continue
             token_end = token.col + len(token.value)
             if token.col <= caret_col <= token_end and index > 0:
-                if tokens[index - 1].value in _ACCESS_VALUES:
+                if tokens[index - 1].value in self._accessors:
                     return index - 1
         latest: tuple[int, int] | None = None
         for index, token in enumerate(tokens):
-            if token.line != line or token.value not in _ACCESS_VALUES:
+            if token.line != line or token.value not in self._accessors:
                 continue
             token_end = token.col + len(token.value)
             if token_end <= caret_col and (latest is None or token_end > latest[1]):
@@ -368,7 +359,7 @@ class CompletionProvider:
     def _is_simple_receiver(self, tokens: list[Token], index: int) -> bool:
         if index < 0 or index >= len(tokens) or tokens[index].value == ")":
             return False
-        return index < 1 or tokens[index - 1].value not in _ACCESS_VALUES
+        return index < 1 or tokens[index - 1].value not in self._accessors
 
     def _dot_completions(
         self, result: DocumentAnalysis, receiver: str, position: lsp.Position, class_table: dict[str, ClassInfo]
@@ -380,7 +371,7 @@ class CompletionProvider:
         receiver_is_type = False
         if not hops and current_type is None:
             if head in class_table or self.catalog.static_methods(head) is not None:
-                return self.static_completions(head, class_table)
+                return self.static_completions(head, class_table, result.documentation)
         if current_type is None and head in class_table:
             current_type = head
             receiver_is_type = True
@@ -391,7 +382,7 @@ class CompletionProvider:
                 current_type, hop, class_table, static_access=receiver_is_type
             )
             receiver_is_type = False
-        return self.members_for_type(current_type, class_table) if current_type else []
+        return self.members_for_type(current_type, class_table, result.documentation) if current_type else []
 
     def _resolve_var_type(self, result: DocumentAnalysis, var_name: str, position: lsp.Position) -> str | None:
         if not result.ast:

@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from types import MappingProxyType
-
 from lsprotocol import types as lsp
 
 from src.compiler.python.analyzer.program import ClassInfo
 from src.compiler.python.syntax.ast.generated import (
     CallExpr,
     FieldDecl,
+    FunctionDecl,
     Identifier,
     MethodDecl,
     NewExpr,
@@ -21,39 +20,21 @@ from src.devex.lsp.analysis.document import DocumentAnalysis
 from src.devex.lsp.analysis.resolution import SemanticResolver
 from src.devex.lsp.catalog.builtins import BuiltinCatalog
 
-_KEYWORD_DOCS = MappingProxyType(
-    {
-        "class": "Declares a class with fields and methods.",
-        "extends": "Specifies parent class for inheritance.",
-        "public": "Access modifier: visible outside the class.",
-        "private": "Access modifier: only visible within the class.",
-        "var": "Declares a variable with type inference.",
-        "new": "Allocates an object on the heap.",
-        "delete": "Frees a heap-allocated object.",
-        "self": "Reference to the current object instance.",
-        "for": "Loop construct. Use `for x in range(n)` or `for x in collection`.",
-        "in": "Used in for-in loops: `for x in iterable`.",
-        "try": "Begins a try/catch error handling block.",
-        "catch": "Catches an error thrown in a try block.",
-        "throw": "Throws an error (string value).",
-        "null": "Null value for nullable types.",
-        "parallel": "Marks a for loop for parallel execution.",
-        "sizeof": "Returns the size of a type or expression in bytes.",
-        "bool": "Boolean type: `true` or `false`.",
-        "keep": "Marks a parameter as stored (refcount incremented at call site) or a return type as transferring ownership to the caller.",
-        "release": "Decrements the reference count. If the count reaches zero, the object is destroyed and memory is freed. Sets the variable to NULL.",
-    }
-)
-
 
 class HoverProvider:
-    """Hover resolution and rendering."""
+    """Hover resolution and rendering.
+
+    A declaration's hover is its signature, where it belongs, and its ``///``
+    documentation with the platform caveats in force on it, read from the
+    source the analysis parsed. Keywords and the members and functions the
+    language defines without source take their text from the catalog.
+    """
 
     def __init__(self, catalog: BuiltinCatalog, resolver: SemanticResolver, navigation) -> None:
         self.catalog = catalog
         self.resolver = resolver
         self.navigation = navigation
-        self.keyword_docs = dict(_KEYWORD_DOCS)
+        self.keyword_docs = {keyword.name: keyword.doc for keyword in catalog.keywords}
         for type_name in catalog.type_names:
             if type_name in self.keyword_docs:
                 continue
@@ -69,8 +50,17 @@ class HoverProvider:
                 parts.append("Methods: " + ", ".join(f"{name}()" for name in preview) + suffix)
             self.keyword_docs[type_name] = f"Built-in type `{type_name}`. " + ". ".join(parts) + "."
 
-    def _format_class_info(self, name: str, info: ClassInfo, class_table: dict[str, ClassInfo]) -> str:
-        """Format hover content for a class."""
+    @staticmethod
+    def _documented(result: DocumentAnalysis, text: str, node: object) -> str:
+        """``text`` followed by the documentation of ``node``, when it has any."""
+
+        documentation = result.documentation.markdown(node)
+        return f"{text}\n\n{documentation}" if documentation else text
+
+    def _format_class_info(
+        self, name: str, info: ClassInfo, class_table: dict[str, ClassInfo], result: DocumentAnalysis | None = None
+    ) -> str:
+        """Format hover content for a class: its declaration, documentation and members."""
         lines = [f"```btrc\nclass {name}"]
         if info.generic_params:
             lines[0] += f"<{', '.join(info.generic_params)}>"
@@ -96,24 +86,47 @@ class HoverProvider:
                 f"{self.resolver.type_repr(p.type, class_table)} {p.name}" for p in info.constructor.params
             )
             lines.append(f"\n**Constructor:** `{name}({params})`")
+        if result is not None:
+            documentation = result.documentation.markdown(result.documentation.declaration(name))
+            if documentation:
+                lines.insert(1, f"\n{documentation}\n")
         return "\n".join(lines)
 
     def _format_method_info(
-        self, class_name: str, method_name: str, mdecl: MethodDecl, class_table: dict[str, ClassInfo]
+        self,
+        class_name: str,
+        method_name: str,
+        mdecl: MethodDecl,
+        class_table: dict[str, ClassInfo],
+        result: DocumentAnalysis | None = None,
     ) -> str:
         """Format hover content for a method."""
         params = ", ".join(f"{self.resolver.type_repr(p.type, class_table)} {p.name}" for p in mdecl.params)
         ret = self.resolver.type_repr(mdecl.return_type, class_table)
         access = mdecl.access
         static = " (static)" if access == "class" else ""
-        return f"```btrc\n{access} {ret} {method_name}({params})\n```\nMethod of `{class_name}`{static}"
+        text = f"```btrc\n{access} {ret} {method_name}({params})\n```\nMethod of `{class_name}`{static}"
+        return self._documented(result, text, mdecl) if result is not None else text
 
     def _format_field_info(
-        self, class_name: str, field_name: str, fdecl: FieldDecl, class_table: dict[str, ClassInfo]
+        self,
+        class_name: str,
+        field_name: str,
+        fdecl: FieldDecl,
+        class_table: dict[str, ClassInfo],
+        result: DocumentAnalysis | None = None,
     ) -> str:
         """Format hover content for a field."""
         ftype = self.resolver.type_repr(fdecl.type, class_table)
-        return f"```btrc\n{fdecl.access} {ftype} {field_name}\n```\nField of `{class_name}`"
+        text = f"```btrc\n{fdecl.access} {ftype} {field_name}\n```\nField of `{class_name}`"
+        return self._documented(result, text, fdecl) if result is not None else text
+
+    def _format_function_info(
+        self, function: FunctionDecl, class_table: dict[str, ClassInfo], result: DocumentAnalysis
+    ) -> str:
+        params = ", ".join(f"{self.resolver.type_repr(p.type, class_table)} {p.name}" for p in function.params)
+        ret = self.resolver.type_repr(function.return_type, class_table)
+        return self._documented(result, f"```btrc\n{ret} {function.name}({params})\n```\nFunction", function)
 
     def get_hover_info(self, result: DocumentAnalysis, position: lsp.Position) -> lsp.Hover | None:
         """Return hover information for the token at the given position."""
@@ -125,14 +138,17 @@ class HoverProvider:
             return None
         content: str | None = None
         class_table = result.analyzed.class_table if result.analyzed else {}
+        function_table = result.analyzed.function_table if result.analyzed else {}
         if token.value in class_table:
-            content = self._format_class_info(token.value, class_table[token.value], class_table)
+            content = self._format_class_info(token.value, class_table[token.value], class_table, result)
         elif token.value in self.keyword_docs:
             content = f"**`{token.value}`** — {self.keyword_docs[token.value]}"
         elif token.type == TokenKind.IDENT:
             content = self._try_member_hover(result, tokens, token, class_table)
             if content is None:
                 content = self._try_variable_hover(result, token, class_table, position)
+            if content is None:
+                content = self._try_function_hover(result, token, function_table, class_table)
         if content is None:
             return None
         return lsp.Hover(contents=lsp.MarkupContent(kind=lsp.MarkupKind.Markdown, value=content))
@@ -152,26 +168,24 @@ class HoverProvider:
         member_name = token.value
         target_type = self.resolver.resolve_chain_type(result, tokens, token_idx - 2, class_table)
         if target_type is None:
-            return None
-        builtin_doc = self.catalog.hover_markdown(target_type, member_name)
-        if builtin_doc:
-            return f"{builtin_doc}\nBuilt-in member of `{target_type}`"
-        cname = target_type
+            receiver = tokens[token_idx - 2]
+            method = self.catalog.static_method(receiver.value, member_name)
+            if method is None or receiver.value in class_table:
+                return None
+            return self._catalog_hover(method, f"Static method of `{receiver.value}`")
+        declared = self._declared_member_hover(
+            result, self.catalog.base_type_name(target_type), member_name, class_table
+        )
+        if declared is not None and result.documentation.block(declared[1]) is not None:
+            return declared[0]
+        builtin = self.catalog.member(target_type, member_name)
+        if builtin is not None:
+            return self._catalog_hover(builtin, f"Built-in member of `{target_type}`")
+        if declared is not None:
+            return declared[0]
+        cname = self.catalog.base_type_name(target_type)
         while cname and cname in class_table:
             cinfo = class_table[cname]
-            if member_name in cinfo.methods:
-                mdecl = cinfo.methods[member_name]
-                if isinstance(mdecl, MethodDecl):
-                    return self._format_method_info(cname, member_name, mdecl, class_table)
-            if member_name in cinfo.fields:
-                fdecl = cinfo.fields[member_name]
-                if isinstance(fdecl, FieldDecl):
-                    return self._format_field_info(cname, member_name, fdecl, class_table)
-            if member_name in cinfo.properties:
-                pdecl = cinfo.properties[member_name]
-                if isinstance(pdecl, PropertyDecl):
-                    ptype = self.resolver.type_repr(pdecl.type, class_table)
-                    return f"```btrc\n{pdecl.access} {ptype} {member_name}\n```\nProperty of `{cname}`"
             if (
                 member_name == "length"
                 and cname in {"Array", "List", "Map", "Set", "Vector", "Bytes", "StringBuilder"}
@@ -179,6 +193,52 @@ class HoverProvider:
             ):
                 return f"```btrc\nint length\n```\nLength of `{cname}`"
             cname = cinfo.parent
+        return None
+
+    def _declared_member_hover(
+        self, result: DocumentAnalysis, class_name: str, member_name: str, class_table: dict[str, ClassInfo]
+    ) -> tuple[str, object] | None:
+        """The hover of a member declared in source, inherited ones included, with its node."""
+
+        cname = class_name
+        while cname and cname in class_table:
+            cinfo = class_table[cname]
+            method = cinfo.methods.get(member_name)
+            if isinstance(method, MethodDecl):
+                return self._format_method_info(cname, member_name, method, class_table, result), method
+            field = cinfo.fields.get(member_name) or cinfo.static_fields.get(member_name)
+            if isinstance(field, FieldDecl):
+                return self._format_field_info(cname, member_name, field, class_table, result), field
+            prop = cinfo.properties.get(member_name)
+            if isinstance(prop, PropertyDecl):
+                ptype = self.resolver.type_repr(prop.type, class_table)
+                text = f"```btrc\n{prop.access} {ptype} {member_name}\n```\nProperty of `{cname}`"
+                return self._documented(result, text, prop), prop
+            cname = cinfo.parent
+        return None
+
+    def _catalog_hover(self, member, context: str) -> str:
+        """A member or function the catalog describes: its signature, its text, and where it comes from."""
+
+        documentation = self.catalog.documentation(member)
+        text = f"```btrc\n{self.catalog.signature(member)}\n```"
+        return f"{text}\n{documentation}\n{context}" if documentation else f"{text}\n{context}"
+
+    def _try_function_hover(
+        self,
+        result: DocumentAnalysis,
+        token: Token,
+        function_table: dict[str, FunctionDecl],
+        class_table: dict[str, ClassInfo],
+    ) -> str | None:
+        """Hover for a call to, or the declaration of, a free function."""
+
+        function = function_table.get(token.value)
+        if isinstance(function, FunctionDecl):
+            return self._format_function_info(function, class_table, result)
+        builtin = self.catalog.function(token.value)
+        if builtin is not None:
+            return self._catalog_hover(builtin, "Built-in function")
         return None
 
     def _try_variable_hover(
