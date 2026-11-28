@@ -755,9 +755,11 @@ class NativeLinkPlan:
     def _path_record(item: NativeDeclaration) -> dict[str, str]:
         return {"package": item.package, "path": item.value}
 
-    @staticmethod
-    def _name_record(item: NativeDeclaration) -> dict[str, str]:
-        return {"name": item.value, "package": item.package}
+    @classmethod
+    def _name_records(cls, selected: tuple[NativeDeclaration, ...], kind: str) -> list[dict[str, str]]:
+        """One record per package and name: a package may name a framework or library for several module sets."""
+        found = {(item.package, item.value) for item in selected if item.kind == kind}
+        return [{"name": name, "package": package} for package, name in sorted(found)]
 
     def target_record(self) -> dict[str, str]:
         """The schema-5 target identity: the selected row, never a host fact."""
@@ -808,10 +810,7 @@ class NativeLinkPlan:
         defines = sorted({(item.package, item.value, item.detail) for item in selected if item.kind == "define"})
         result = {
             "defines": [{"name": name, "package": package, "value": value} for package, name, value in defines],
-            "frameworks": sorted(
-                (self._name_record(item) for item in selected if item.kind == "framework"),
-                key=lambda item: (item["package"], item["name"]),
-            ),
+            "frameworks": self._name_records(selected, "framework"),
             "headers": sorted(
                 (self._path_record(item) for item in selected if item.kind == "header"),
                 key=lambda item: (item["package"], item["path"]),
@@ -829,10 +828,7 @@ class NativeLinkPlan:
                 }
                 for package in sorted(self.packages, key=lambda package: package.name)
             ],
-            "pkg-config": sorted(
-                (self._name_record(item) for item in selected if item.kind == "pkg-config"),
-                key=lambda item: (item["package"], item["name"]),
-            ),
+            "pkg-config": self._name_records(selected, "pkg-config"),
             "schema": NATIVE_LINK_PLAN_SCHEMA,
             "target": self.target_record(),
             "toolchain": self.toolchain_record(),
@@ -840,10 +836,7 @@ class NativeLinkPlan:
         }
         # System libraries the program links (`-l<name>`), present exactly when
         # a selected package declares one, so plans without them are unchanged.
-        libraries = sorted(
-            (self._name_record(item) for item in selected if item.kind == "library"),
-            key=lambda item: (item["package"], item["name"]),
-        )
+        libraries = self._name_records(selected, "library")
         if libraries:
             result["libraries"] = libraries
         auxiliaries = []

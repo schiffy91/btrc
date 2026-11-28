@@ -979,7 +979,8 @@ class ImageGrid {
 		GPUTexture2D? previewTex = (overrideTex != null && itemIdx == overrideItemIdx) ? overrideTex : previewCache.getTexture(itemIdx);
 		if (previewTex != null) {
 			var params = ImageGrid.previewParams(x0, y0, drawW, drawH, viewportW, viewportH, IMAGE_PREVIEW_PHOTO, 1.0f);
-			surface.pass().draw(self._previewPipeline, 6, 1, params, previewTex);
+			GPUTexture2D photo = previewTex;
+			surface.pass().draw(self._previewPipeline, 6, 1, params, photo);
 			return 0;
 		}
 		fallbackTiles.set(fallbackSlot, ImageGrid.tile(x0, y0, drawW, drawH, itemIdx, -1, source.itemAspectRatio(itemIdx)));
@@ -1156,7 +1157,8 @@ class ImageGrid {
 			float x0 = (viewportW - drawW) * 0.5f;
 			float y0 = (viewportH - drawH) * 0.5f;
 			var params = ImageGrid.previewParams(x0, y0, drawW, drawH, viewportW, viewportH, IMAGE_PREVIEW_PHOTO, 1.0f);
-			pass.draw(self._previewPipeline, 6, 1, params, previewTex);
+			GPUTexture2D photo = previewTex;
+			pass.draw(self._previewPipeline, 6, 1, params, photo);
 			pass.end();
 			batch.submitAndWait();
 			return IMAGE_TILE_PREVIEW;
