@@ -61,9 +61,9 @@ from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness import runner
-from tests.harness.toolchains import HOST_C_COMPILERS, HOST_CLANG, host_c_compiler
 from tests.harness.native import NativeBindingPackage
 from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS, HOST_CLANG, host_c_compiler
 from tests.unit.btrc.runtime_ownership_harness import require_sanitizers, sanitizer_environment
 from tests.unit.btrc.selfhost_snippet_harness import assert_runtime_exit
 from tests.unit.python.core_audio_fixtures import audio_provider_data_root, fault_package

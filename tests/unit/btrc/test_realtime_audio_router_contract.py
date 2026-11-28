@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import HOST_C_COMPILERS, sanitizer_clang
 from tests.harness.runner import BTRC_TRANSPILE_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS, sanitizer_clang
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 FIXTURES = Path(__file__).with_name("fixtures")

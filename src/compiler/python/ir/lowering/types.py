@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
+from src.compiler.python.analyzer.gpu import GpuCallTypes
 from src.compiler.python.analyzer.storage import StorageModel
 from src.compiler.python.analyzer.types import (
     GENERIC_COMPARISON_INTRINSICS,
@@ -20,7 +21,6 @@ from src.compiler.python.analyzer.types import (
     TypeSystem,
 )
 from src.compiler.python.frontend.native.models import NativeHeaderSource
-from src.compiler.python.analyzer.gpu import GpuCallTypes
 from src.compiler.python.gpu.catalog import GpuCatalog, GpuCpuOperation, GpuType
 from src.compiler.python.ir.nodes import (
     CType,

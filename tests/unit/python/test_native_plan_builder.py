@@ -31,9 +31,9 @@ from src.runtime.link_plan.native_plan import (
     _PreludeAccelerator,
     main,
 )
-from tests.harness.toolchains import HOST_CLANG, default_toolchain, host_c_compiler
 from tests.harness.native import cross_target_environment
 from tests.harness.process_limits import RUN_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import HOST_CLANG, default_toolchain, host_c_compiler
 from tests.unit.python.native_plan_fixtures import publish_native_generation
 
 REPO = Path(__file__).resolve().parents[3]

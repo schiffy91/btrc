@@ -24,9 +24,9 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from tests.harness.toolchains import configured_c_compiler
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.harness.cache import ENTRY
+from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import configured_c_compiler
 
 REPO = Path(__file__).resolve().parents[2]
 # One file's lines: line number -> how often it ran; 0 is a line that carries code and did not run.

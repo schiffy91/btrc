@@ -421,7 +421,6 @@ class ImageGrid {
 	private int _cacheOrderLen = -1;
 	private ImageGridLayout _cacheLayout = IMAGE_GRID_JUSTIFIED;
 	private bool _layoutDirty = true;
-
 	/// Runtime-mutable layout and styling properties (pixel units for GPU rendering).
 	public ImageGridLayout layout = IMAGE_GRID_JUSTIFIED;
 	/// How source images fit in their tile bounds.
@@ -448,10 +447,8 @@ class ImageGrid {
 	public int selectedItemIndex = -1;
 	/// Source index of the image under the pointer.
 	public int hoveredItemIndex = -1;
-
 	/// Screen-space rects of tiles drawn in the last frame (for O(visible) hit-testing).
 	public Vector<ImageGridTileRect> lastVisibleRects = [];
-
 	/// Screen-space rect of the active photo drawn in viewer mode (for overlays & interactive tools).
 	public float lastViewerPhotoX = 0.0f;
 	/// Vertical origin of the last viewer photo rectangle.

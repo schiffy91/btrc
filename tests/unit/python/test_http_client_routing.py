@@ -11,10 +11,9 @@ import pytest
 
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
-from tests.harness.toolchains import configured_c_compiler
 from tests.harness.dependencies import STDLIB, DependencyAudit
-from tests.harness.native import NativeCorpusBuild
-from tests.harness.native import stub_sysroot
+from tests.harness.native import NativeCorpusBuild, stub_sysroot
+from tests.harness.toolchains import configured_c_compiler
 from tests.native.http.socks_peer import SocksPeer
 
 PROBE = """import Library.Net.HTTP.HTTPClient;

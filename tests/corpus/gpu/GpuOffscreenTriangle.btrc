@@ -19,9 +19,7 @@ struct Varyings {
 	return out;
 }
 
-@gpu pixel Float4 shade(Varyings input) {
-	return input.tag == 7 ? Float4(0.0f, 1.0f, 0.0f, 1.0f) : Float4(1.0f, 0.0f, 0.0f, 1.0f);
-}
+@gpu pixel Float4 shade(Varyings input) { return input.tag == 7 ? Float4(0.0f, 1.0f, 0.0f, 1.0f) : Float4(1.0f, 0.0f, 0.0f, 1.0f); }
 
 int main() {
 	if (!GPUDevice.isAvailable()) {

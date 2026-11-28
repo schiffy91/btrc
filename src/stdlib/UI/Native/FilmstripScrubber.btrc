@@ -114,7 +114,6 @@ class FilmstripScrubber {
 	public double autoHideDelayMs = 420.0;
 	/// Whether the item accepts input.
 	public bool enabled = true;
-
 	/// Live animation and scroll state (in stage pixels).
 	public double openProgress = 0.0;    /* 0.0 = collapsed pill, 1.0 = expanded Dock bar */
 	/// Horizontal offset into the scrollable content.
@@ -144,7 +143,6 @@ class FilmstripScrubber {
 	/* Smooth centering target when active photo changes externally. */
 	private bool _hasTargetScroll = false;
 	private double _targetScrollX = 0.0;
-
 	/// Cached rects of visible thumbnails from the latest layout pass (for hit-testing).
 	public Vector<ScrubberTileSlot> visibleTiles = [];
 

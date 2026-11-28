@@ -9,9 +9,7 @@ struct Ramp {
 	int offset;
 }
 
-@gpu compute void run(ElementIndex element, Ramp ramp, ReadWriteBuffer<int> out) {
-	out[element.index] = ramp.slope * element.index + ramp.offset;
-}
+@gpu compute void run(ElementIndex element, Ramp ramp, ReadWriteBuffer<int> out) { out[element.index] = ramp.slope * element.index + ramp.offset; }
 
 int main() {
 	if (!GPUDevice.isAvailable()) {

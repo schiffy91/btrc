@@ -2773,9 +2773,7 @@ class Parser {
 		return value;
 	}
 
-	private bool isPrefixOperator(string tt) {
-		return tt == "BANG" || tt == "TILDE" || tt == "PLUS" || tt == "MINUS" || tt == "PLUS_PLUS" || tt == "MINUS_MINUS" || tt == "STAR" || tt == "AMP";
-	}
+	private bool isPrefixOperator(string tt) { return tt == "BANG" || tt == "TILDE" || tt == "PLUS" || tt == "MINUS" || tt == "PLUS_PLUS" || tt == "MINUS_MINUS" || tt == "STAR" || tt == "AMP"; }
 
 	public Node parseUnary() {
 		Token first = self.peek();

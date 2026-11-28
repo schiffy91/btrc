@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS
 
 
 def asan_environment(compiler: str) -> dict[str, str] | None:

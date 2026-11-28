@@ -24,7 +24,6 @@ import pytest
 from src.compiler.python.abi.generated import TARGET_ROWS
 from src.compiler.python.abi.hosted import TargetRepository
 from src.runtime.link_plan.native_plan import TargetToolchain
-from tests.harness.toolchains import host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.harness.target_runner import (
     BUNDLE_SCHEMA,
@@ -46,6 +45,7 @@ from tests.harness.target_runner import (
     TargetRows,
     TargetRunnerCommand,
 )
+from tests.harness.toolchains import host_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 HOST = TargetRepository.host()

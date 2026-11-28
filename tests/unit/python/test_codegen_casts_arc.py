@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.analyzer.generated_symbols import GeneratedSymbolRegistry
-from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.python.reference_pipeline import emit_c
 
 

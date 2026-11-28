@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.python.c11_runtime_sources import TYPED_OPERATOR_RUNTIME
 from tests.unit.python.reference_pipeline import emit_c
 

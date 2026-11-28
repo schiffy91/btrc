@@ -269,7 +269,9 @@ class ObjcNativeLowerer:
                 0,
                 IRIf(
                     condition=IRBinOp(
-                        left=self._exceptions.native_value(IRCall(callee="pthread_main_np", args=[]), "int"), op="==", right=IRLiteral(text="0")
+                        left=self._exceptions.native_value(IRCall(callee="pthread_main_np", args=[]), "int"),
+                        op="==",
+                        right=IRLiteral(text="0"),
                     ),
                     then_block=IRBlock(
                         stmts=[

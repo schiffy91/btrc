@@ -28,7 +28,6 @@ from src.compiler.python.ir.nodes import (
     IRVarDecl,
 )
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
-from src.compiler.python.syntax.ast.generated import Block
 
 
 def test_emit_typed_global_and_multifield_struct():

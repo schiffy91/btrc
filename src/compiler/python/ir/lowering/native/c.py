@@ -1813,7 +1813,9 @@ class CNativeLowerer:
         if returns_value:
             value_type = self._types.render(result_type.generic_args[0])
             body.append(
-                IRAssign(IRFieldAccess(result, "value", arrow=True), self._exceptions.native_value(native_call, value_type))
+                IRAssign(
+                    IRFieldAccess(result, "value", arrow=True), self._exceptions.native_value(native_call, value_type)
+                )
             )
         else:
             body.append(IRExprStmt(native_call))
@@ -2049,7 +2051,11 @@ class CNativeLowerer:
         if callback.registration_status:
             operator, bound = self._STATUS_SUCCESS[callback.registration_status]
             result_c = CType(self._types.render(callback.registration_result))
-            body.append(IRVarDecl(result_c, "registrationStatus", init=self._exceptions.native_value(registration, result_c.text)))
+            body.append(
+                IRVarDecl(
+                    result_c, "registrationStatus", init=self._exceptions.native_value(registration, result_c.text)
+                )
+            )
             body.append(
                 IRIf(
                     IRUnaryOp(op="!", operand=IRBinOp(IRVar("registrationStatus"), operator, IRLiteral(bound))),

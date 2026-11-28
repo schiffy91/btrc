@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python import Compiler, CompilerOptions
-from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = ROOT / "tests/fixtures/gpu/typed_calls"

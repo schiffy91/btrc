@@ -35,8 +35,8 @@ from src.compiler.python.abi.generated import (
     TARGET_UNDEFINED_MACRO_NAMES,
 )
 from src.compiler.python.frontend.packages import PackageTarget
-from tests.harness.toolchains import HOST_CLANG, HOST_GCC
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import HOST_CLANG, HOST_GCC
 from tests.unit.python.native_import_fixtures import apple_environment
 
 # Left out on purpose (c-preprocessor-conditionals.md, "Left out on purpose",

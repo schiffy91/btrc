@@ -59,31 +59,16 @@ class GpuModuleText:
         for name, module in modules.items():
             lines.append(f"module {cls._word(name)}")
             for struct in module.structs:
-                lines.append(
-                    f"struct {cls._word(struct.name)} {struct.size} {struct.align} {cls._word(struct.c_name)}"
-                )
+                lines.append(f"struct {cls._word(struct.name)} {struct.size} {struct.align} {cls._word(struct.c_name)}")
                 for field in struct.fields:
                     placement = f"{field.offset} {field.size} {field.align}"
-                    lines.append(
-                        f"field {cls._word(field.name)} {placement} {cls._type(field.type)}"
-                    )
+                    lines.append(f"field {cls._word(field.name)} {placement} {cls._type(field.type)}")
             for function in module.functions:
                 counts = f"{function.value_count} {function.label_count}"
-                lines.append(
-                    f"function {cls._word(function.name)} {counts} {cls._type(function.return_type)}"
-                )
-                lines.extend(
-                    f"param {cls._word(slot.name)} {cls._type(slot.type)}"
-                    for slot in function.params
-                )
-                lines.extend(
-                    f"local {cls._word(slot.name)} {cls._type(slot.type)}"
-                    for slot in function.locals
-                )
-                lines.extend(
-                    cls._instruction(instruction)
-                    for instruction in function.instructions
-                )
+                lines.append(f"function {cls._word(function.name)} {counts} {cls._type(function.return_type)}")
+                lines.extend(f"param {cls._word(slot.name)} {cls._type(slot.type)}" for slot in function.params)
+                lines.extend(f"local {cls._word(slot.name)} {cls._type(slot.type)}" for slot in function.locals)
+                lines.extend(cls._instruction(instruction) for instruction in function.instructions)
             for entry in module.entries:
                 lines.extend(cls._entry(entry))
             lines.append("end")
@@ -141,9 +126,7 @@ class GpuModuleText:
     @classmethod
     def _interface(cls, record: str, field: IRGpuInterfaceField) -> str:
         role = list(IRGpuInterfaceRole).index(field.role)
-        placement = (
-            f"{role} {field.location} {field.field_index} {field.buffer} {field.offset}"
-        )
+        placement = f"{role} {field.location} {field.field_index} {field.buffer} {field.offset}"
         return f"{record} {cls._word(field.name)} {placement} {cls._type(field.type)}"
 
     @classmethod
@@ -176,8 +159,7 @@ class GpuModuleText:
                 words.extend(["1", cls._type(resource.element)])
             lines.append(" ".join(words))
         lines.extend(
-            f"shared {cls._word(shared.name)} {shared.length} {cls._type(shared.element)}"
-            for shared in entry.shared
+            f"shared {cls._word(shared.name)} {shared.length} {cls._type(shared.element)}" for shared in entry.shared
         )
         lines.extend(cls._interface("input", field) for field in entry.inputs)
         lines.extend(cls._interface("output", field) for field in entry.outputs)
@@ -211,15 +193,11 @@ def hand_built() -> dict[str, IRGpuModule]:
     return modules
 
 
-def selfhost_outputs(
-    driver: Path, modules: dict[str, IRGpuModule], directory: Path
-) -> dict[str, tuple[str, str]]:
+def selfhost_outputs(driver: Path, modules: dict[str, IRGpuModule], directory: Path) -> dict[str, tuple[str, str]]:
     """`{module.entry: (status, text)}` from the self-hosted emitter and registry."""
     records = directory / "modules.txt"
     records.write_text(GpuModuleText.render(modules), encoding="utf-8")
-    result = subprocess.run(
-        [str(driver), str(records)], capture_output=True, text=True, timeout=300
-    )
+    result = subprocess.run([str(driver), str(records)], capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stderr
     outputs: dict[str, tuple[str, str]] = {}
     key = ""
@@ -239,9 +217,7 @@ def driver(reference_driver) -> Path:
 
 @pytest.fixture(scope="module")
 def hand_built_outputs(driver, tmp_path_factory) -> dict[str, tuple[str, str]]:
-    return selfhost_outputs(
-        driver, hand_built(), tmp_path_factory.mktemp("wgsl-parity")
-    )
+    return selfhost_outputs(driver, hand_built(), tmp_path_factory.mktemp("wgsl-parity"))
 
 
 def test_both_compilers_cover_the_same_entries(hand_built_outputs):
@@ -271,9 +247,7 @@ def test_selfhost_text_is_the_reference_text_for_what_stage_4_builds(driver, tmp
     assert all(status == "wgsl" for status, _ in expected.values())
 
 
-def corpus_wgsl(
-    compiler: list[str], source: Path, output: Path
-) -> dict[str, str] | None:
+def corpus_wgsl(compiler: list[str], source: Path, output: Path) -> dict[str, str] | None:
     """The WGSL payloads one compiler embeds for one program; None when D33 refuses it."""
     command = [
         *compiler,
@@ -284,18 +258,14 @@ def corpus_wgsl(
         "-o",
         str(output),
     ]
-    result = subprocess.run(
-        command, cwd=REPO, capture_output=True, text=True, timeout=300
-    )
+    result = subprocess.run(command, cwd=REPO, capture_output=True, text=True, timeout=300)
     if result.returncode != 0 and "--gpu-target wgsl: " in result.stderr:
         return None
     assert result.returncode == 0, result.stderr
     return WgslPayloads.read(output.read_text(encoding="utf-8"), source.stem)
 
 
-def test_both_compilers_embed_the_same_wgsl_for_the_gpu_corpus(
-    immutable_btrcc, tmp_path
-):
+def test_both_compilers_embed_the_same_wgsl_for_the_gpu_corpus(immutable_btrcc, tmp_path):
     corpus = REPO / "tests/corpus"
     reference = [sys.executable, "-m", "src.compiler.python.main"]
     compared = 0
@@ -304,9 +274,7 @@ def test_both_compilers_embed_the_same_wgsl_for_the_gpu_corpus(
             continue
         source = corpus / relative
         expected = corpus_wgsl(reference, source, tmp_path / f"{source.stem}.py.c")
-        selfhosted = corpus_wgsl(
-            [str(immutable_btrcc)], source, tmp_path / f"{source.stem}.btrc.c"
-        )
+        selfhosted = corpus_wgsl([str(immutable_btrcc)], source, tmp_path / f"{source.stem}.btrc.c")
         assert selfhosted == expected, relative
         if expected:
             compared += len(expected)

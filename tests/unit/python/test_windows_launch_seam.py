@@ -31,9 +31,9 @@ import pytest
 
 from src.compiler.codegen.runtime import RuntimeManifest, RuntimeManifestError
 from src.runtime.link_plan.native_plan import RuntimeObjects
-from tests.harness.toolchains import configured_c_compiler
 from tests.harness.gui import GUIProviderRoot
 from tests.harness.process_limits import RUN_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import configured_c_compiler
 from tests.unit.python.windows_evidence_fixtures import build_corpus_program
 
 REPO = Path(__file__).resolve().parents[3]

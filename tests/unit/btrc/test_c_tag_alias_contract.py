@@ -22,8 +22,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.dual_frontend_harness import build_and_run_strict, compile_both
 
 REPO = Path(__file__).resolve().parents[3]

@@ -24,8 +24,8 @@ from src.compiler.python.ir.nodes import (
     IRVar,
     IRVarDecl,
 )
-from tests.harness.toolchains import configured_c_compiler, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import configured_c_compiler, requires_host_c_compiler
 from tests.unit.python.test_jump_lowering import _emit
 
 

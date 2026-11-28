@@ -53,9 +53,7 @@ def test_wayland_menu_popup_pointer_keys_and_outside_dismissal(tmp_path, input_d
 def color_origin(rgb):
     deadline = time.monotonic() + 4
     while time.monotonic() < deadline:
-        image = subprocess.check_output(
-            ["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT
-        )
+        image = subprocess.check_output(["grim", "-t", "ppm", "-"], timeout=TOOL_TIMEOUT)
         header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", image)
         assert header
         data, stride = image[header.end() :], int(header[1]) * 3
@@ -75,16 +73,12 @@ def color_origin(rgb):
 def observe(program, probe):
     with (
         subprocess.Popen([program], stdout=subprocess.PIPE) as app,
-        subprocess.Popen(
-            [probe, "mouse"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
-        ) as mouse,
+        subprocess.Popen([probe, "mouse"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as mouse,
     ):
         try:
 
             def message():
-                assert select.select([app.stdout], [], [], 5)[0], (
-                    "menu application timed out"
-                )
+                assert select.select([app.stdout], [], [], 5)[0], "menu application timed out"
                 return app.stdout.readline().decode().strip()
 
             def send(command, x, y):
@@ -134,9 +128,7 @@ def observe(program, probe):
             mouse.terminate()
 
 
-@pytest.mark.skipif(
-    sys.platform != "linux", reason="the native Wayland transport requires Linux"
-)
+@pytest.mark.skipif(sys.platform != "linux", reason="the native Wayland transport requires Linux")
 def test_touch_and_gesture_wire_reports(tmp_path):
     binary = tmp_path / "touch-protocol"
     subprocess.run(
@@ -162,9 +154,7 @@ def test_touch_and_gesture_wire_reports(tmp_path):
 
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
 def test_application_menus(frontend, tmp_path, request, input_device):  # noqa: F811
-    program = build_app(
-        frontend, NATIVE / "WaylandApplicationMenus.btrc", tmp_path, request
-    )
+    program = build_app(frontend, NATIVE / "WaylandApplicationMenus.btrc", tmp_path, request)
     subprocess.run(
         [
             SESSION,

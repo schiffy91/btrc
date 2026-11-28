@@ -2102,7 +2102,9 @@ class ExpressionLowerer:
             return call
         if name in self._objective_c_globals:
             address = IRCall(callee=f"__btrc_objc_address_{name}", args=[])
-            self._cleanup_scope.record_value_type(address, self._types.render(self._analyzed.global_var_types[name]) + "*")
+            self._cleanup_scope.record_value_type(
+                address, self._types.render(self._analyzed.global_var_types[name]) + "*"
+            )
             return IRDeref(expr=address)
         if name in self._source_visible_helpers and (not self._session.local_is_declared(name)):
             self._session.require_helper(name)
@@ -2876,10 +2878,8 @@ class ExpressionLowerer:
 
     def _lower_numeric_tree(self, root: BinaryExpr, provenance: CallableProvenance) -> IRExpr | None:
         """Lower a tree of primitive reads in postorder, leaving each source grouping intact."""
-        if (
-            self._session.owning_overrides
-            or not isinstance(root.left, BinaryExpr)
-            and not isinstance(root.right, BinaryExpr)
+        if self._session.owning_overrides or (
+            not isinstance(root.left, BinaryExpr) and not isinstance(root.right, BinaryExpr)
         ):
             return None
         pending = [root]

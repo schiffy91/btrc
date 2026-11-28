@@ -4,8 +4,8 @@ import subprocess
 
 import pytest
 
-from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.python.test_gpu_struct_layout import SOURCE, check_layout
 
 

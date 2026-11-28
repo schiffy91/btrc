@@ -26,9 +26,9 @@ from src.compiler.python.frontend.packages import (
 )
 from src.compiler.python.frontend.sources import SourceDependencyGraph
 from src.compiler.python.main import main as compiler_main
-from tests.harness.toolchains import default_toolchain
 from tests.harness.native import cross_target_environment, plan_target
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import default_toolchain
 
 REPO = Path(__file__).resolve().parents[3]
 EXAMPLE = REPO / "tests/fixtures/native-package"

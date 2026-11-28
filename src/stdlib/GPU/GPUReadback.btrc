@@ -318,9 +318,7 @@ class GPUStorageReadbackPage {
 	private bool unread = false;
 
 	/// Creates a page for a fixed byte count on the specified device.
-	public GPUStorageReadbackPage(GPUDevice device, unsigned long long size) {
-		self.staging = GPUStagingBuffer.readback(device.driverDevice(), size);
-	}
+	public GPUStorageReadbackPage(GPUDevice device, unsigned long long size) { self.staging = GPUStagingBuffer.readback(device.driverDevice(), size); }
 
 	/// Reports whether the page's outstanding fence has completed.
 	public bool available() {

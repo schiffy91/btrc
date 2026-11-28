@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.toolchains import HOST_CLANG
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import HOST_CLANG
 
 RUNTIME_CATALOG = RuntimeHelperCatalog()
 ALLOC = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("alloc")}

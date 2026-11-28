@@ -40,8 +40,8 @@ from src.compiler.python.ir.nodes import (
     IRVarDecl,
 )
 from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanError
-from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.harness.cache import STRICT_DRIVER_FLAGS
+from tests.harness.process_limits import TOOL_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 

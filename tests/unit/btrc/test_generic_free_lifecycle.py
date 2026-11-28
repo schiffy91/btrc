@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.harness.runner import BTRC_TRANSPILE_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS
 from tests.unit.btrc.dual_frontend_harness import REPO, compile_snippet_pair, strict_c11_matrix
 from tests.unit.btrc.selfhost_snippet_harness import compile_source
 

@@ -109,7 +109,6 @@ class MediaPagerInteraction {
 	public double pageZoomLimit = 1.2;
 	/// Overscroll past a zoomed photo's edge: resistance grows with distance (fraction of the stage).
 	public double rubberBandFraction = 0.18;
-
 	/// Live transform state (pixels relative to stage center).
 	public double zoom = 1.0;
 	/// Horizontal position in the containing coordinate system.

@@ -33,9 +33,7 @@ from tests.unit.btrc.selfhost_snippet_harness import (
 
 
 def _source(*, generic: bool) -> str:
-    runner = (
-        "class Runner<T> { public int run() { return exercise(); } }" if generic else ""
-    )
+    runner = "class Runner<T> { public int run() { return exercise(); } }" if generic else ""
     invocation = (
         "Runner<int> runner = new Runner<int>(); assert(runner.run() == 171); delete runner;"
         if generic
@@ -120,15 +118,11 @@ def _source(*, generic: bool) -> str:
 
 
 def test_reference_projection_extent_uses_stable_physical_storage() -> None:
-    program = Parser(
-        Lexer(_source(generic=False), "<fixed-array-forin>").tokenize()
-    ).parse()
+    program = Parser(Lexer(_source(generic=False), "<fixed-array-forin>").tokenize()).parse()
     analyzed = SemanticAnalyzer().analyze(program)
     assert not analyzed.errors
     module = IRLowerer(analyzed).lower()
-    exercise = next(
-        function for function in module.function_defs if function.name == "exercise"
-    )
+    exercise = next(function for function in module.function_defs if function.name == "exercise")
     statements = exercise.body.stmts
 
     def call_names(value) -> list[str]:
@@ -138,34 +132,19 @@ def test_reference_projection_extent_uses_stable_physical_storage() -> None:
             if isinstance(node, IRCall) and isinstance(node.callee, str)
         ]
 
-    assert (
-        sum(call_names(statement).count("Holder_new") for statement in statements) == 1
-    )
-    assert (
-        sum(call_names(statement).count("makePacket") for statement in statements) == 1
-    )
+    assert sum(call_names(statement).count("Holder_new") for statement in statements) == 1
+    assert sum(call_names(statement).count("makePacket") for statement in statements) == 1
 
     projection_extents: dict[bool, tuple[int, IRFieldAccess]] = {}
     bare_extent_roots = set()
     for index, statement in enumerate(statements):
         if not isinstance(statement, IRVarDecl):
             continue
-        sizeofs = [
-            node
-            for node in IRNode.walk_value(statement.init)
-            if isinstance(node, IRSizeof)
-        ]
+        sizeofs = [node for node in IRNode.walk_value(statement.init) if isinstance(node, IRSizeof)]
         for sizeof in sizeofs:
-            assert not any(
-                isinstance(node, (IRCall, IRStmtExpr))
-                for node in IRNode.walk_value(sizeof.operand)
-            )
+            assert not any(isinstance(node, (IRCall, IRStmtExpr)) for node in IRNode.walk_value(sizeof.operand))
         direct = next(
-            (
-                sizeof.operand
-                for sizeof in sizeofs
-                if isinstance(sizeof.operand, (IRFieldAccess, IRVar))
-            ),
+            (sizeof.operand for sizeof in sizeofs if isinstance(sizeof.operand, (IRFieldAccess, IRVar))),
             None,
         )
         if isinstance(direct, IRVar):
@@ -181,14 +160,10 @@ def test_reference_projection_extent_uses_stable_physical_storage() -> None:
     assert isinstance(value_projection.obj, IRVar)
 
     managed_call_index = next(
-        index
-        for index, statement in enumerate(statements)
-        if "Holder_new" in call_names(statement)
+        index for index, statement in enumerate(statements) if "Holder_new" in call_names(statement)
     )
     value_call_index = next(
-        index
-        for index, statement in enumerate(statements)
-        if "makePacket" in call_names(statement)
+        index for index, statement in enumerate(statements) if "makePacket" in call_names(statement)
     )
     managed_loop_index = next(
         index
@@ -203,12 +178,9 @@ def test_reference_projection_extent_uses_stable_physical_storage() -> None:
     release_index = next(
         index
         for index, statement in enumerate(statements)
-        if index > managed_loop_index
-        and any(name.startswith("__btrc_arc_release") for name in call_names(statement))
+        if index > managed_loop_index and any(name.startswith("__btrc_arc_release") for name in call_names(statement))
     )
-    assert (
-        managed_call_index < managed_extent_index < managed_loop_index < release_index
-    )
+    assert managed_call_index < managed_extent_index < managed_loop_index < release_index
     assert value_call_index < value_extent_index < value_loop_index
 
 

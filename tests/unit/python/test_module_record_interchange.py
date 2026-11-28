@@ -23,8 +23,8 @@ from src.compiler.python.frontend.packages import NativeLinkPlan, PackageTarget
 from src.compiler.python.frontend.sources import ResolvedSource, SourceDependencyGraph, SourceDependencyKind
 from src.compiler.python.frontend.stage import FrontendStage
 from src.compiler.python.ir.lowering.exceptions import FunctionEffect, ParameterEffect
-from src.compiler.python.ir.optimization.exceptions.effects import ErrorClause
 from src.compiler.python.ir.nodes import CType, IRFunctionDecl, IRModule
+from src.compiler.python.ir.optimization.exceptions.effects import ErrorClause
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from src.compiler.python.syntax.ast.codec import AstCanonicalRenderer

@@ -1474,9 +1474,7 @@ class CallableProvenance:
             raise ValueError("callable call effect does not belong to this call")
         return effect.returns_owned
 
-    def _evaluate_binary(
-        self, root: BinaryExpr, entries: dict[int, CallableFlowSnapshot] | None
-    ) -> CallableReturnABI:
+    def _evaluate_binary(self, root: BinaryExpr, entries: dict[int, CallableFlowSnapshot] | None) -> CallableReturnABI:
         """Evaluate the two operands in order and join the skipped short-circuit path."""
         pending = [(root, 0)]
         skipped: list[tuple[CallableFlowSnapshot, CallableReturnABI]] = []

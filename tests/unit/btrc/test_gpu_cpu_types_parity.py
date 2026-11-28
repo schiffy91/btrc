@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import configured_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import configured_c_compiler
 from tests.unit.btrc.diagnostic_harness import diagnostic_identity
 from tests.unit.python.test_gpu_cpu_types import INVALID
 

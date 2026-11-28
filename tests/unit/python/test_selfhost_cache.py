@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
 from tests.harness.cache import (
     ENTRY,
     REFERENCE,
@@ -20,6 +19,7 @@ from tests.harness.cache import (
     SelfhostCompilerCache,
     reference_compiler_flags,
 )
+from tests.harness.process_limits import TRANSPILE_TIMEOUT
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="the stand-in compilers are shell scripts")
 

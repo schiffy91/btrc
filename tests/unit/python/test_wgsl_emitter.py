@@ -97,12 +97,8 @@ class GpuTypes:
     U32X2 = IRGpuType(kind=IRGpuTypeKind.VECTOR, scalar=IRGpuScalar.UINT, rows=2)
     U32X3 = IRGpuType(kind=IRGpuTypeKind.VECTOR, scalar=IRGpuScalar.UINT, rows=3)
     U32X4 = IRGpuType(kind=IRGpuTypeKind.VECTOR, scalar=IRGpuScalar.UINT, rows=4)
-    F32X3X3 = IRGpuType(
-        kind=IRGpuTypeKind.MATRIX, scalar=IRGpuScalar.FLOAT, rows=3, columns=3
-    )
-    F32X4X4 = IRGpuType(
-        kind=IRGpuTypeKind.MATRIX, scalar=IRGpuScalar.FLOAT, rows=4, columns=4
-    )
+    F32X3X3 = IRGpuType(kind=IRGpuTypeKind.MATRIX, scalar=IRGpuScalar.FLOAT, rows=3, columns=3)
+    F32X4X4 = IRGpuType(kind=IRGpuTypeKind.MATRIX, scalar=IRGpuScalar.FLOAT, rows=4, columns=4)
 
     @classmethod
     def array(cls, element: IRGpuType, length: int) -> IRGpuType:
@@ -175,9 +171,7 @@ class GpuLayout:
             largest = max(largest, align)
         size = (offset + largest - 1) // largest * largest
         size = (size + round_to - 1) // round_to * round_to
-        struct = IRGpuStruct(
-            name=name, fields=laid_out, size=size, align=largest, c_name=c_name or name
-        )
+        struct = IRGpuStruct(name=name, fields=laid_out, size=size, align=largest, c_name=c_name or name)
         self.structs[name] = struct
         return struct
 
@@ -194,9 +188,7 @@ class GpuLayout:
 class GpuFunctionBuilder:
     """Appends instructions to one function, numbering values and labels."""
 
-    def __init__(
-        self, name: str, return_type: IRGpuType = GpuTypes.VOID, params=()
-    ) -> None:
+    def __init__(self, name: str, return_type: IRGpuType = GpuTypes.VOID, params=()) -> None:
         self.function = IRGpuFunction(
             name=name,
             return_type=return_type,
@@ -241,9 +233,7 @@ class GpuFunctionBuilder:
         for _ in range(labels):
             self.function.label_count += 1
             owned.append(self.function.label_count)
-        instruction = IRGpuInstruction(
-            op=op, operands=list(operands), index=index, text=text, labels=owned
-        )
+        instruction = IRGpuInstruction(op=op, operands=list(operands), index=index, text=text, labels=owned)
         self.function.instructions.append(instruction)
         return instruction
 
@@ -269,11 +259,7 @@ class GpuFunctionBuilder:
         return self.value(IRGpuOp.PARAM, self.function.params[index].type, index=index)
 
     def input(self, name: str) -> int:
-        type = (
-            GpuTypes.U32
-            if name in ("vertex_index", "instance_index")
-            else GpuTypes.U32X3
-        )
+        type = GpuTypes.U32 if name in ("vertex_index", "instance_index") else GpuTypes.U32X3
         return self.value(IRGpuOp.INPUT, type, text=name)
 
     def op(self, op: IRGpuOp, type: IRGpuType, *operands: int) -> int:
@@ -289,9 +275,7 @@ class GpuFunctionBuilder:
         return self.value(IRGpuOp.CALL, type, *operands, index=function)
 
     def local_ref(self, index: int) -> int:
-        return self.value(
-            IRGpuOp.REF_LOCAL, self.function.locals[index].type, index=index
-        )
+        return self.value(IRGpuOp.REF_LOCAL, self.function.locals[index].type, index=index)
 
     def uniform_ref(self, field: int, type: IRGpuType) -> int:
         return self.value(IRGpuOp.REF_UNIFORM, type, index=field)
@@ -376,9 +360,7 @@ class GpuFunctionBuilder:
         """The guard Stage 4 lowers for an ElementIndex kernel: an invocation past the extent returns at once."""
         element = self.extract(GpuTypes.U32, self.input("global_id"), 0)
         dispatch = self.uniform_ref(header, GpuTypes.array(GpuTypes.U32, 4))
-        count = self.load(
-            GpuTypes.U32, self.index_ref(GpuTypes.U32, dispatch, self.int(0))
-        )
+        count = self.load(GpuTypes.U32, self.index_ref(GpuTypes.U32, dispatch, self.int(0)))
         self.if_(self.op(IRGpuOp.GE, GpuTypes.BOOL, element, count))
         self.ret()
         self.end_if()
@@ -423,11 +405,7 @@ class WgslFixtures:
     @classmethod
     def entries(cls) -> list[str]:
         """Every `module.entry` key, in fixture order."""
-        return [
-            name + "." + entry.name
-            for name, module in cls.all().items()
-            for entry in module.entries
-        ]
+        return [name + "." + entry.name for name, module in cls.all().items() for entry in module.entries]
 
     @classmethod
     def emitted(cls) -> dict[str, str]:
@@ -539,9 +517,7 @@ class WgslFixtures:
     def _saxpy(cls) -> IRGpuModule:
         t = GpuTypes
         layout = GpuLayout()
-        scale = layout.struct(
-            "Scale", [("factor", t.F32), ("offset", t.F32X3), ("bias", t.F32)]
-        )
+        scale = layout.struct("Scale", [("factor", t.F32), ("offset", t.F32X3), ("bias", t.F32)])
         uniforms = layout.uniforms(
             "saxpy",
             [cls.DISPATCH, ("btrc_length_y", t.U32), ("scale", t.struct("Scale"))],
@@ -556,9 +532,7 @@ class WgslFixtures:
         factor = f.load(t.F32, f.field_ref(t.F32, block, 0))
         scaled = f.op(IRGpuOp.MUL, t.F32, factor, x)
         summed = f.op(IRGpuOp.ADD, t.F32, scaled, y)
-        offset = f.load(
-            t.F32, f.component_ref(t.F32, f.field_ref(t.F32X3, block, 1), 2)
-        )
+        offset = f.load(t.F32, f.component_ref(t.F32, f.field_ref(t.F32X3, block, 1), 2))
         f.store(target, f.op(IRGpuOp.ADD, t.F32, summed, offset))
         f.ret()
         cls.compute_entry(
@@ -603,9 +577,7 @@ class WgslFixtures:
         f.end_if()
         signed_column = f.op(IRGpuOp.CONVERT, t.I32, column)
         signed_row = f.op(IRGpuOp.CONVERT, t.I32, row)
-        texel = f.value(
-            IRGpuOp.TEXTURE_LOAD, t.F32X4, signed_column, signed_row, index=1
-        )
+        texel = f.value(IRGpuOp.TEXTURE_LOAD, t.F32X4, signed_column, signed_row, index=1)
         size = f.value(IRGpuOp.TEXTURE_SIZE, t.I32X2, index=1)
         half = f.float(0.5)
         u = f.op(
@@ -621,15 +593,11 @@ class WgslFixtures:
             f.op(IRGpuOp.CONVERT, t.F32, f.extract(t.I32, size, 1)),
         )
         uv = f.op(IRGpuOp.CONSTRUCT, t.F32X2, u, v)
-        sampled = f.value(
-            IRGpuOp.TEXTURE_SAMPLE_LEVEL, t.F32X4, uv, f.float(0.0), index=3, text="4"
-        )
+        sampled = f.value(IRGpuOp.TEXTURE_SAMPLE_LEVEL, t.F32X4, uv, f.float(0.0), index=3, text="4")
         ones = f.op(IRGpuOp.SPLAT, t.F32X4, f.float(1.0))
         inverted = f.op(IRGpuOp.SUB, t.F32X4, ones, texel)
         gain = f.load(t.F32, f.uniform_ref(1, t.F32))
-        scaled = f.op(
-            IRGpuOp.MUL, t.F32X4, inverted, f.op(IRGpuOp.SPLAT, t.F32X4, gain)
-        )
+        scaled = f.op(IRGpuOp.MUL, t.F32X4, inverted, f.op(IRGpuOp.SPLAT, t.F32X4, gain))
         color = f.value(IRGpuOp.SWIZZLE, t.F32X3, scaled, text="xyz")
         result = f.op(
             IRGpuOp.CONSTRUCT,
@@ -697,23 +665,13 @@ class WgslFixtures:
         voxel = f.value(IRGpuOp.TEXTURE_LOAD, t.F32X4, column, row, layer, index=3)
         uv = f.op(IRGpuOp.SPLAT, t.F32X2, level)
         uvw = f.op(IRGpuOp.SPLAT, t.F32X3, level)
-        layered = f.value(
-            IRGpuOp.TEXTURE_SAMPLE_LEVEL, t.F32X4, uv, layer, level, index=1, text="2"
-        )
-        volumetric = f.value(
-            IRGpuOp.TEXTURE_SAMPLE_LEVEL, t.F32X4, uvw, level, index=3, text="4"
-        )
-        plain = f.value(
-            IRGpuOp.TEXTURE_SAMPLE_LEVEL, t.F32X4, uv, level, index=5, text="6"
-        )
+        layered = f.value(IRGpuOp.TEXTURE_SAMPLE_LEVEL, t.F32X4, uv, layer, level, index=1, text="2")
+        volumetric = f.value(IRGpuOp.TEXTURE_SAMPLE_LEVEL, t.F32X4, uvw, level, index=3, text="4")
+        plain = f.value(IRGpuOp.TEXTURE_SAMPLE_LEVEL, t.F32X4, uv, level, index=5, text="6")
         labels = f.value(IRGpuOp.TEXTURE_LOAD, t.I32X4, column, row, index=7)
         masks = f.value(IRGpuOp.TEXTURE_LOAD, t.U32X4, column, row, index=8)
-        total = f.op(
-            IRGpuOp.ADD, t.F32X4, f.op(IRGpuOp.ADD, t.F32X4, texel, voxel), layered
-        )
-        total = f.op(
-            IRGpuOp.ADD, t.F32X4, f.op(IRGpuOp.ADD, t.F32X4, total, volumetric), plain
-        )
+        total = f.op(IRGpuOp.ADD, t.F32X4, f.op(IRGpuOp.ADD, t.F32X4, texel, voxel), layered)
+        total = f.op(IRGpuOp.ADD, t.F32X4, f.op(IRGpuOp.ADD, t.F32X4, total, volumetric), plain)
         counted = f.op(
             IRGpuOp.ADD,
             t.I32,
@@ -737,23 +695,13 @@ class WgslFixtures:
             f.function,
             uniforms,
             [
-                cls.texture(
-                    "layers", 1, IRGpuResourceKind.SAMPLED_TEXTURE, dimension=2
-                ),
-                cls.texture(
-                    "volume", 3, IRGpuResourceKind.SAMPLED_TEXTURE, dimension=3
-                ),
+                cls.texture("layers", 1, IRGpuResourceKind.SAMPLED_TEXTURE, dimension=2),
+                cls.texture("volume", 3, IRGpuResourceKind.SAMPLED_TEXTURE, dimension=3),
                 cls.texture("plain", 5, IRGpuResourceKind.TEXTURE),
                 IRGpuResource(name="nearest", slot=6, kind=IRGpuResourceKind.SAMPLER),
-                cls.texture(
-                    "labels", 7, IRGpuResourceKind.TEXTURE, sample=IRGpuScalar.INT
-                ),
-                cls.texture(
-                    "masks", 8, IRGpuResourceKind.TEXTURE, sample=IRGpuScalar.UINT
-                ),
-                cls.buffer(
-                    "results", 9, IRGpuAccess.READ_WRITE, t.F32X4, indexed=False
-                ),
+                cls.texture("labels", 7, IRGpuResourceKind.TEXTURE, sample=IRGpuScalar.INT),
+                cls.texture("masks", 8, IRGpuResourceKind.TEXTURE, sample=IRGpuScalar.UINT),
+                cls.buffer("results", 9, IRGpuAccess.READ_WRITE, t.F32X4, indexed=False),
             ],
             IRGpuDispatchShape.GROUPS,
             (4, 4, 4),
@@ -769,9 +717,7 @@ class WgslFixtures:
     def _shared(cls) -> IRGpuModule:
         t = GpuTypes
         layout = GpuLayout()
-        uniforms = layout.uniforms(
-            "reverseTiles", [cls.DISPATCH, ("btrc_length_values", t.U32)]
-        )
+        uniforms = layout.uniforms("reverseTiles", [cls.DISPATCH, ("btrc_length_values", t.U32)])
         module = IRGpuModule(structs=[uniforms])
         f = GpuFunctionBuilder("reverseTiles")
         element = f.extract(t.U32, f.input("global_id"), 0)
@@ -780,9 +726,7 @@ class WgslFixtures:
         inside = f.op(IRGpuOp.LT, t.BOOL, element, length)
         first = f.op(IRGpuOp.EQ, t.BOOL, local, f.uint(0))
         f.if_(first)
-        f.run(
-            IRGpuOp.ATOMIC_STORE, f.shared_ref(1, t.atomic(t.I32), f.uint(0)), f.int(0)
-        )
+        f.run(IRGpuOp.ATOMIC_STORE, f.shared_ref(1, t.atomic(t.I32), f.uint(0)), f.int(0))
         f.end_if()
         f.if_(inside)
         f.store(
@@ -800,9 +744,7 @@ class WgslFixtures:
         f.store(f.shared_ref(0, t.F32, local), f.float(0.0))
         f.end_if()
         f.run(IRGpuOp.BARRIER)
-        live = f.value(
-            IRGpuOp.ATOMIC_LOAD, t.I32, f.shared_ref(1, t.atomic(t.I32), f.uint(0))
-        )
+        live = f.value(IRGpuOp.ATOMIC_LOAD, t.I32, f.shared_ref(1, t.atomic(t.I32), f.uint(0)))
         mirrored = f.op(IRGpuOp.SUB, t.U32, f.uint(63), local)
         value = f.load(t.F32, f.shared_ref(0, t.F32, mirrored))
         f.if_(inside)
@@ -822,9 +764,7 @@ class WgslFixtures:
             (64, 1, 1),
         )
         entry.shared.append(IRGpuSharedMemory(name="tile", element=t.F32, length=64))
-        entry.shared.append(
-            IRGpuSharedMemory(name="live", element=t.atomic(t.I32), length=1)
-        )
+        entry.shared.append(IRGpuSharedMemory(name="live", element=t.atomic(t.I32), length=1))
         return module
 
     # ------------------------------------------------------------------
@@ -834,9 +774,7 @@ class WgslFixtures:
     def _histogram(cls) -> IRGpuModule:
         t = GpuTypes
         layout = GpuLayout()
-        uniforms = layout.uniforms(
-            "histogram", [cls.DISPATCH, ("btrc_length_bins", t.U32)]
-        )
+        uniforms = layout.uniforms("histogram", [cls.DISPATCH, ("btrc_length_bins", t.U32)])
         module = IRGpuModule(structs=[uniforms])
         f = GpuFunctionBuilder("histogram")
         element = f.element_guard()
@@ -872,9 +810,7 @@ class WgslFixtures:
             uniforms,
             [
                 cls.buffer("samples", 1, IRGpuAccess.READ, t.U32),
-                cls.buffer(
-                    "bins", 2, IRGpuAccess.READ_WRITE, t.atomic(t.U32), indexed=False
-                ),
+                cls.buffer("bins", 2, IRGpuAccess.READ_WRITE, t.atomic(t.U32), indexed=False),
             ],
             IRGpuDispatchShape.ELEMENTS,
             (64, 1, 1),
@@ -930,9 +866,7 @@ class WgslFixtures:
         f.if_(f.op(IRGpuOp.GT, t.BOOL, f.load_local(steps), f.uint(50)))
         f.store_local(steps, f.uint(7))
         f.else_()
-        f.store_local(
-            steps, f.op(IRGpuOp.ADD, t.U32, f.load_local(steps), f.uint(1000))
-        )
+        f.store_local(steps, f.op(IRGpuOp.ADD, t.U32, f.load_local(steps), f.uint(1000)))
         f.end_if()
         f.default()
         f.end_switch()
@@ -1000,15 +934,11 @@ class WgslFixtures:
         mixed = poly.local("mixed", t.I32)
         seed = poly.param(1)
         scaled = poly.op(IRGpuOp.MUL, t.I32, seed, poly.int(1664525))
-        poly.store_local(
-            mixed, poly.op(IRGpuOp.ADD, t.I32, scaled, poly.int(1013904223))
-        )
+        poly.store_local(mixed, poly.op(IRGpuOp.ADD, t.I32, scaled, poly.int(1013904223)))
         low = poly.op(IRGpuOp.BIT_AND, t.I32, poly.load_local(mixed), poly.int(255))
         squared = poly.call(0, t.F32, poly.param(0))
         poly.run(IRGpuOp.CALL, squared, index=1)
-        poly.ret(
-            poly.op(IRGpuOp.ADD, t.F32, squared, poly.op(IRGpuOp.CONVERT, t.F32, low))
-        )
+        poly.ret(poly.op(IRGpuOp.ADD, t.F32, squared, poly.op(IRGpuOp.CONVERT, t.F32, low)))
         module.functions.append(poly.function)
 
         f = GpuFunctionBuilder("applyPoly")
@@ -1016,9 +946,7 @@ class WgslFixtures:
         target = f.buffer_ref(1, t.F32, element)
         f.store(
             target,
-            f.call(
-                2, t.F32, f.load(t.F32, target), f.op(IRGpuOp.CONVERT, t.I32, element)
-            ),
+            f.call(2, t.F32, f.load(t.F32, target), f.op(IRGpuOp.CONVERT, t.I32, element)),
         )
         f.ret()
         cls.compute_entry(
@@ -1044,19 +972,11 @@ class WgslFixtures:
         layout = GpuLayout()
         vertex = layout.struct("Vertex", [("position", t.F32X3), ("uv", t.F32X2)])
         instance = layout.struct("Instance", [("offset", t.F32X2)])
-        corner = layout.struct(
-            "Corner", [("position", t.F32X4), ("uv", t.F32X2), ("tint", t.I32)]
-        )
+        corner = layout.struct("Corner", [("position", t.F32X4), ("uv", t.F32X2), ("tint", t.I32)])
         targets = layout.struct("Targets", [("color", t.F32X4), ("ids", t.U32X4)])
-        place_uniforms = layout.uniforms(
-            "placeCorner", [("transform", t.F32X4X4), ("depth", t.F32)]
-        )
-        color_uniforms = layout.uniforms(
-            "colorCorner", [("tints", t.array(t.F32X4, 2))]
-        )
-        module = IRGpuModule(
-            structs=[vertex, instance, corner, targets, place_uniforms, color_uniforms]
-        )
+        place_uniforms = layout.uniforms("placeCorner", [("transform", t.F32X4X4), ("depth", t.F32)])
+        color_uniforms = layout.uniforms("colorCorner", [("tints", t.array(t.F32X4, 2))])
+        module = IRGpuModule(structs=[vertex, instance, corner, targets, place_uniforms, color_uniforms])
         varyings = [
             ("position", t.F32X4, IRGpuInterfaceRole.POSITION, 0, 0),
             ("uv", t.F32X2, IRGpuInterfaceRole.VARYING, 0, 1),
@@ -1072,9 +992,7 @@ class WgslFixtures:
         input_instance = place.param(1)
         corner_position = place.extract(t.F32X3, input_vertex, 0)
         flat = place.value(IRGpuOp.SWIZZLE, t.F32X2, corner_position, text="xy")
-        moved = place.op(
-            IRGpuOp.ADD, t.F32X2, flat, place.extract(t.F32X2, input_instance, 0)
-        )
+        moved = place.op(IRGpuOp.ADD, t.F32X2, flat, place.extract(t.F32X2, input_instance, 0))
         depth = place.load(t.F32, place.uniform_ref(1, t.F32))
         local = place.op(
             IRGpuOp.CONSTRUCT,
@@ -1117,15 +1035,9 @@ class WgslFixtures:
                 uniform_struct=place_uniforms.name,
                 resources=[cls.uniform_block(place_uniforms)],
                 inputs=[
-                    IRGpuInterfaceField(
-                        "position", t.F32X3, IRGpuInterfaceRole.ATTRIBUTE, 0, 0, 0, 0
-                    ),
-                    IRGpuInterfaceField(
-                        "uv", t.F32X2, IRGpuInterfaceRole.ATTRIBUTE, 1, 1, 0, 16
-                    ),
-                    IRGpuInterfaceField(
-                        "offset", t.F32X2, IRGpuInterfaceRole.ATTRIBUTE, 2, 0, 1, 0
-                    ),
+                    IRGpuInterfaceField("position", t.F32X3, IRGpuInterfaceRole.ATTRIBUTE, 0, 0, 0, 0),
+                    IRGpuInterfaceField("uv", t.F32X2, IRGpuInterfaceRole.ATTRIBUTE, 1, 1, 0, 16),
+                    IRGpuInterfaceField("offset", t.F32X2, IRGpuInterfaceRole.ATTRIBUTE, 2, 0, 1, 0),
                 ],
                 outputs=[IRGpuInterfaceField(*varying) for varying in varyings],
                 vertex_buffers=[
@@ -1138,17 +1050,13 @@ class WgslFixtures:
 
         keep = GpuFunctionBuilder("keepLeft", t.F32X2, [("uv", t.F32X2)])
         uv = keep.param(0)
-        keep.if_(
-            keep.op(IRGpuOp.GT, t.BOOL, keep.extract(t.F32, uv, 0), keep.float(0.75))
-        )
+        keep.if_(keep.op(IRGpuOp.GT, t.BOOL, keep.extract(t.F32, uv, 0), keep.float(0.75)))
         keep.run(IRGpuOp.DISCARD)
         keep.end_if()
         keep.ret(uv)
         module.functions.append(keep.function)
 
-        color = GpuFunctionBuilder(
-            "colorCorner", t.F32X4, [("corner", t.struct("Corner"))]
-        )
+        color = GpuFunctionBuilder("colorCorner", t.F32X4, [("corner", t.struct("Corner"))])
         input_corner = color.param(0)
         sampled = color.value(
             IRGpuOp.TEXTURE_SAMPLE,
@@ -1178,18 +1086,12 @@ class WgslFixtures:
                     cls.texture("image", 1, IRGpuResourceKind.SAMPLED_TEXTURE),
                 ],
                 inputs=[IRGpuInterfaceField(*varying) for varying in varyings],
-                outputs=[
-                    IRGpuInterfaceField(
-                        "color", t.F32X4, IRGpuInterfaceRole.COLOR, 0, 0
-                    )
-                ],
+                outputs=[IRGpuInterfaceField("color", t.F32X4, IRGpuInterfaceRole.COLOR, 0, 0)],
                 interface_hash=0x3C0FFEE5,
             )
         )
 
-        split = GpuFunctionBuilder(
-            "splitTargets", t.struct("Targets"), [("corner", t.struct("Corner"))]
-        )
+        split = GpuFunctionBuilder("splitTargets", t.struct("Targets"), [("corner", t.struct("Corner"))])
         input_corner = split.param(0)
         kept = split.call(1, t.F32X2, split.extract(t.F32X2, input_corner, 1))
         shaded = split.op(
@@ -1222,9 +1124,7 @@ class WgslFixtures:
                 structs=[2, 3],
                 inputs=[IRGpuInterfaceField(*varying) for varying in varyings],
                 outputs=[
-                    IRGpuInterfaceField(
-                        "color", t.F32X4, IRGpuInterfaceRole.COLOR, 0, 0
-                    ),
+                    IRGpuInterfaceField("color", t.F32X4, IRGpuInterfaceRole.COLOR, 0, 0),
                     IRGpuInterfaceField("ids", t.U32X4, IRGpuInterfaceRole.COLOR, 1, 1),
                 ],
                 interface_hash=0x3C0FFEE5,
@@ -1233,9 +1133,7 @@ class WgslFixtures:
 
         cut = GpuFunctionBuilder("cutAway", t.F32X4, [("corner", t.struct("Corner"))])
         input_corner = cut.param(0)
-        cut.if_(
-            cut.op(IRGpuOp.LT, t.BOOL, cut.extract(t.I32, input_corner, 2), cut.int(0))
-        )
+        cut.if_(cut.op(IRGpuOp.LT, t.BOOL, cut.extract(t.I32, input_corner, 2), cut.int(0)))
         cut.run(IRGpuOp.DISCARD)
         cut.end_if()
         cut.ret(cut.extract(t.F32X4, input_corner, 0))
@@ -1249,11 +1147,7 @@ class WgslFixtures:
                 function_index=4,
                 structs=[2],
                 inputs=[IRGpuInterfaceField(*varying) for varying in varyings],
-                outputs=[
-                    IRGpuInterfaceField(
-                        "color", t.F32X4, IRGpuInterfaceRole.COLOR, 0, 0
-                    )
-                ],
+                outputs=[IRGpuInterfaceField("color", t.F32X4, IRGpuInterfaceRole.COLOR, 0, 0)],
                 interface_hash=0x3C0FFEE5,
             )
         )
@@ -1267,9 +1161,7 @@ class WgslFixtures:
     def _coverage(cls) -> IRGpuModule:
         t = GpuTypes
         layout = GpuLayout()
-        pair = layout.struct(
-            "Pair", [("weights", t.array(t.F32, 2)), ("code", t.U32), ("axis", t.F32X3)]
-        )
+        pair = layout.struct("Pair", [("weights", t.array(t.F32, 2)), ("code", t.U32), ("axis", t.F32X3)])
         uniforms = layout.uniforms("everything", [cls.DISPATCH, ("camera", t.F32X4X4)])
         module = IRGpuModule(structs=[pair, uniforms])
 
@@ -1319,9 +1211,7 @@ class WgslFixtures:
         f.op(IRGpuOp.BIT_OR, t.U32, element, f.uint(1))
         f.op(IRGpuOp.BIT_XOR, t.U32, element, f.uint(1))
         f.op(IRGpuOp.SHL, t.U32, element, f.uint(3))
-        f.op(
-            IRGpuOp.SHL, t.I32, signed, f.op(IRGpuOp.BIT_AND, t.I32, signed, f.int(31))
-        )
+        f.op(IRGpuOp.SHL, t.I32, signed, f.op(IRGpuOp.BIT_AND, t.I32, signed, f.int(31)))
         f.op(
             IRGpuOp.SHR,
             t.I32X3,
@@ -1368,9 +1258,7 @@ class WgslFixtures:
         f.store(f.index_ref(t.F32X3, f.local_ref(basis), signed), vector)
         f.load(
             t.F32,
-            f.index_ref(
-                t.F32, f.index_ref(t.F32X3, f.local_ref(basis), f.int(2)), signed
-            ),
+            f.index_ref(t.F32, f.index_ref(t.F32X3, f.local_ref(basis), f.int(2)), signed),
         )
         f.store_local(direction, vector)
         f.store(f.component_ref(t.F32, f.local_ref(direction), 1), scalar)
@@ -1393,15 +1281,11 @@ class WgslFixtures:
         f.load(t.F32, f.index_ref(t.F32, f.local_ref(grid), f.int(1)))
         f.load(
             t.F32,
-            f.index_ref(
-                t.F32, f.field_ref(t.array(t.F32, 2), f.local_ref(packed), 0), signed
-            ),
+            f.index_ref(t.F32, f.field_ref(t.array(t.F32, 2), f.local_ref(packed), 0), signed),
         )
         f.store(f.field_ref(t.F32X3, f.local_ref(packed), 2), vector)
         f.store(f.buffer_ref(1, t.struct("Pair"), element), built)
-        f.store(
-            f.field_ref(t.U32, f.buffer_ref(1, t.struct("Pair"), element), 1), element
-        )
+        f.store(f.field_ref(t.U32, f.buffer_ref(1, t.struct("Pair"), element), 1), element)
 
         # Calls and built-ins, through every spelling form of gpu.toml.
         f.run(IRGpuOp.CALL, scalar, index=0)
@@ -1480,11 +1364,7 @@ class WgslFixtures:
             "everything",
             f.function,
             uniforms,
-            [
-                cls.buffer(
-                    "values", 1, IRGpuAccess.READ_WRITE, t.struct("Pair"), indexed=False
-                )
-            ],
+            [cls.buffer("values", 1, IRGpuAccess.READ_WRITE, t.struct("Pair"), indexed=False)],
             IRGpuDispatchShape.GROUPS,
             (4, 4, 4),
             helpers=(0,),
@@ -1502,9 +1382,7 @@ class WgslFixtures:
         layout = GpuLayout()
         sampler_struct = layout.struct("image_sampler", [("weight", t.F32)])
         corner = layout.struct("Corner", [("position", t.F32X4), ("uv", t.F32X2)])
-        uniforms = layout.uniforms(
-            "copyNames", [cls.DISPATCH, ("btrc_length_read", t.U32)]
-        )
+        uniforms = layout.uniforms("copyNames", [cls.DISPATCH, ("btrc_length_read", t.U32)])
         module = IRGpuModule(structs=[sampler_struct, corner, uniforms])
 
         copy = GpuFunctionBuilder("copyNames")
@@ -1543,9 +1421,7 @@ class WgslFixtures:
         )
         entry.structs = [2]
 
-        shade = GpuFunctionBuilder(
-            "shadeNames", t.F32X4, [("corner", t.struct("Corner"))]
-        )
+        shade = GpuFunctionBuilder("shadeNames", t.F32X4, [("corner", t.struct("Corner"))])
         stage_in = shade.local("stage_in", t.F32X2)
         input_corner = shade.param(0)
         shade.store_local(stage_in, shade.extract(t.F32X2, input_corner, 1))
@@ -1557,11 +1433,7 @@ class WgslFixtures:
             text="1",
         )
         weight = shade.load(t.F32, shade.uniform_ref(0, t.F32))
-        shade.ret(
-            shade.op(
-                IRGpuOp.MUL, t.F32X4, sampled, shade.op(IRGpuOp.SPLAT, t.F32X4, weight)
-            )
-        )
+        shade.ret(shade.op(IRGpuOp.MUL, t.F32X4, sampled, shade.op(IRGpuOp.SPLAT, t.F32X4, weight)))
         module.functions.append(shade.function)
         pixel_uniforms = layout.uniforms("shadeNames", [("workgroup", t.F32)])
         module.structs.append(pixel_uniforms)
@@ -1585,18 +1457,10 @@ class WgslFixtures:
                     ),
                 ],
                 inputs=[
-                    IRGpuInterfaceField(
-                        "position", t.F32X4, IRGpuInterfaceRole.POSITION, 0, 0
-                    ),
-                    IRGpuInterfaceField(
-                        "uv", t.F32X2, IRGpuInterfaceRole.VARYING, 0, 1
-                    ),
+                    IRGpuInterfaceField("position", t.F32X4, IRGpuInterfaceRole.POSITION, 0, 0),
+                    IRGpuInterfaceField("uv", t.F32X2, IRGpuInterfaceRole.VARYING, 0, 1),
                 ],
-                outputs=[
-                    IRGpuInterfaceField(
-                        "color", t.F32X4, IRGpuInterfaceRole.COLOR, 0, 0
-                    )
-                ],
+                outputs=[IRGpuInterfaceField("color", t.F32X4, IRGpuInterfaceRole.COLOR, 0, 0)],
                 interface_hash=0x5EED,
             )
         )
@@ -1626,11 +1490,7 @@ class WgslRejections:
             ),
             "flags.markAlive": (
                 [("alive", t.BOOL), ("weight", t.F32)],
-                [
-                    WgslFixtures.buffer(
-                        "cells", 1, IRGpuAccess.READ_WRITE, t.struct("Cell")
-                    )
-                ],
+                [WgslFixtures.buffer("cells", 1, IRGpuAccess.READ_WRITE, t.struct("Cell"))],
                 [],
                 FEATURE_STORAGE_8BIT,
                 "'markAlive' stores the 1-byte type 'bool' in a buffer or struct",
@@ -1854,14 +1714,8 @@ int main() {
     def module(cls, name: str) -> IRGpuModule:
         program = Parser(Lexer(cls.PROGRAMS[name]).tokenize()).parse()
         analyzed = SemanticAnalyzer().analyze(program)
-        errors = [
-            diagnostic
-            for diagnostic in analyzed.diags
-            if diagnostic.severity == "error"
-        ]
-        assert not errors, [
-            f"{error.message} at {error.line}:{error.col}" for error in errors
-        ]
+        errors = [diagnostic for diagnostic in analyzed.diags if diagnostic.severity == "error"]
+        assert not errors, [f"{error.message} at {error.line}:{error.col}" for error in errors]
         module = GpuModuleBuilder(analyzed.gpu_program).build()
         assert module is not None, name
         return module
@@ -1889,9 +1743,7 @@ class Naga:
         for key, text in texts.items():
             path = directory / f"{key}.wgsl"
             path.write_text(text, encoding="utf-8")
-            result = subprocess.run(
-                [tool, str(path)], capture_output=True, text=True, timeout=120
-            )
+            result = subprocess.run([tool, str(path)], capture_output=True, text=True, timeout=120)
             if result.returncode != 0:
                 failures[key] = result.stderr + result.stdout
         return failures
@@ -1921,9 +1773,7 @@ def test_emitted_text_equals_the_committed_text(emitted, key):
 def test_text_is_reproducible_and_well_formed(emitted, key):
     text = emitted[key]
     assert text == WgslFixtures.emitted()[key]
-    assert (
-        text.endswith("}\n") and not text.endswith("\n\n") and not text.startswith("\n")
-    )
+    assert text.endswith("}\n") and not text.endswith("\n\n") and not text.startswith("\n")
     assert "\t" not in text and "\r" not in text and "__" not in text
     for line in text.splitlines():
         assert line == line.rstrip()
@@ -1944,34 +1794,22 @@ def test_every_value_builtin_and_wgsl_spelling_is_emitted_by_some_fixture():
     reached: set[tuple[str, str]] = set()
     for module in WgslFixtures.all().values():
         for function in module.functions:
-            types = {
-                instruction.result: instruction.type
-                for instruction in function.instructions
-            }
+            types = {instruction.result: instruction.type for instruction in function.instructions}
             for instruction in function.instructions:
                 if instruction.op is not IRGpuOp.BUILTIN:
                     continue
                 row = catalog.function(instruction.text)
-                operand = (
-                    types[instruction.operands[0]] if instruction.operands else None
-                )
+                operand = types[instruction.operands[0]] if instruction.operands else None
                 keys = [key for key, _ in row.wgsl]
                 key = "default"
                 if operand is not None:
                     scalar = "" if operand.scalar is None else operand.scalar.value
                     candidate = catalog.operand_class(
-                        GpuType(
-                            operand.kind.value, scalar, operand.rows, operand.columns
-                        )
+                        GpuType(operand.kind.value, scalar, operand.rows, operand.columns)
                     )
                     key = candidate if candidate in keys else "default"
                 reached.add((instruction.text, key))
-    expected = {
-        (row.name, key)
-        for row in GPU_FUNCTION_ROWS
-        if row.op == "builtin"
-        for key, _ in row.wgsl
-    }
+    expected = {(row.name, key) for row in GPU_FUNCTION_ROWS if row.op == "builtin" for key, _ in row.wgsl}
     assert expected <= reached
 
 
@@ -1991,22 +1829,16 @@ def test_vector_and_matrix_spellings_are_the_catalogs():
         f = GpuFunctionBuilder("probe")
         f.local("held", GpuTypes.struct("Holder"))
         f.ret()
-        WgslFixtures.compute_entry(
-            module, "probe", f.function, None, [], IRGpuDispatchShape.GROUPS, (1, 1, 1)
-        )
+        WgslFixtures.compute_entry(module, "probe", f.function, None, [], IRGpuDispatchShape.GROUPS, (1, 1, 1))
         text = WgslEmitter.emit(module, module.entries[0])
-        assert re.search(
-            r"    (@size\(16\) )?value: " + re.escape(row.wgsl) + ",\n", text
-        ), (row.name, text)
+        assert re.search(r"    (@size\(16\) )?value: " + re.escape(row.wgsl) + ",\n", text), (row.name, text)
 
 
 def test_duty_table_rows(emitted):
     """Section 4.4, column WGSL: one assertion per row an emitter owns."""
 
     saxpy = emitted["saxpy.saxpy"]
-    assert (
-        "@group(0) @binding(0) var<storage, read> uniforms: saxpy_GpuUniforms;" in saxpy
-    )
+    assert "@group(0) @binding(0) var<storage, read> uniforms: saxpy_GpuUniforms;" in saxpy
     assert "@group(0) @binding(1) var<storage, read> x: array<f32>;" in saxpy
     assert "@group(0) @binding(2) var<storage, read_write> y: array<f32>;" in saxpy
     assert "    @size(16) offset: vec3<f32>,\n" in saxpy and "    bias: f32,\n" in saxpy
@@ -2015,28 +1847,16 @@ def test_duty_table_rows(emitted):
 
     textures = emitted["textures.invert"]
     assert "@group(0) @binding(1) var source: texture_2d<f32>;" in textures
-    assert (
-        "@group(0) @binding(2) var canvas: texture_storage_2d<rgba8unorm, write>;"
-        in textures
-    )
+    assert "@group(0) @binding(2) var canvas: texture_storage_2d<rgba8unorm, write>;" in textures
     assert "@group(0) @binding(3) var overlay: texture_2d<f32>;" in textures
     assert "@group(0) @binding(4) var overlay_sampler: sampler;" in textures
-    assert (
-        "@group(0) @binding(5) var counts: texture_storage_2d<r32uint, write>;"
-        in textures
-    )
+    assert "@group(0) @binding(5) var counts: texture_storage_2d<r32uint, write>;" in textures
     assert "textureSampleLevel(overlay, overlay_sampler, " in textures
     assert "@compute @workgroup_size(8, 8, 1)" in textures
 
     layers = emitted["layers.gather"]
-    assert (
-        "var layers: texture_2d_array<f32>;" in layers
-        and "var volume: texture_3d<f32>;" in layers
-    )
-    assert (
-        "var labels: texture_2d<i32>;" in layers
-        and "var masks: texture_2d<u32>;" in layers
-    )
+    assert "var layers: texture_2d_array<f32>;" in layers and "var volume: texture_3d<f32>;" in layers
+    assert "var labels: texture_2d<i32>;" in layers and "var masks: texture_2d<u32>;" in layers
     assert "@group(0) @binding(6) var nearest: sampler;" in layers
     assert "textureSampleLevel(plain, nearest, " in layers
     assert "@builtin(local_invocation_id) local_id: vec3<u32>" in layers
@@ -2048,10 +1868,7 @@ def test_duty_table_rows(emitted):
     assert "workgroupBarrier();" in shared
 
     histogram = emitted["histogram.histogram"]
-    assert (
-        "@group(0) @binding(2) var<storage, read_write> bins: array<atomic<u32>>;"
-        in histogram
-    )
+    assert "@group(0) @binding(2) var<storage, read_write> bins: array<atomic<u32>>;" in histogram
     for function in (
         "atomicAdd",
         "atomicSub",
@@ -2065,10 +1882,7 @@ def test_duty_table_rows(emitted):
     assert "atomicExchange(&bins[" in histogram
 
     vertex = emitted["render.placeCorner"]
-    assert (
-        "    @location(0) a0: vec3<f32>,\n" in vertex
-        and "    @location(2) a2: vec2<f32>,\n" in vertex
-    )
+    assert "    @location(0) a0: vec3<f32>,\n" in vertex and "    @location(2) a2: vec2<f32>,\n" in vertex
     assert "    @builtin(position) position: vec4<f32>,\n" in vertex
     assert "    @location(1) @interpolate(flat) v1: i32,\n" in vertex
     assert "@vertex\nfn btrc_placeCorner(stage_in: StageIn, " in vertex
@@ -2102,14 +1916,8 @@ def test_names_never_shadow_what_wgsl_resolves_by_name(emitted):
     assert "let v2_: " in names
     shade = emitted["names.shadeNames"]
     assert "struct image_sampler {" in shade and "var image_sampler_: sampler;" in shade
-    assert (
-        "var<storage, read> StageOut: shadeNames_GpuUniforms;" in shade
-        and "struct StageOut_ {" in shade
-    )
-    assert (
-        "    var stage_in: vec2<f32>;\n" in shade
-        and "(stage_in_: StageIn) -> StageOut_ {" in shade
-    )
+    assert "var<storage, read> StageOut: shadeNames_GpuUniforms;" in shade and "struct StageOut_ {" in shade
+    assert "    var stage_in: vec2<f32>;\n" in shade and "(stage_in_: StageIn) -> StageOut_ {" in shade
     assert "workgroup: f32," in shade
     helpers = emitted["helpers.applyPoly"]
     assert "fn note(read_: f32) {" in helpers
@@ -2144,26 +1952,16 @@ def test_wgsl_constructs_the_ir_leaves_to_the_backend(emitted):
     # WGSL's select takes no matrix, array or struct.
     for type in ("mat3x3<f32>", "Pair", r"array<f32, 2>"):
         assert re.search(
-            r"    var v\d+: "
-            + re.escape(type)
-            + r" = v\d+;\n    if \(v\d+\) \{\n        v\d+ = v\d+;\n    \}",
+            r"    var v\d+: " + re.escape(type) + r" = v\d+;\n    if \(v\d+\) \{\n        v\d+ = v\d+;\n    \}",
             coverage,
         )
     # A smaller matrix is the upper-left block.
-    assert re.search(
-        r"mat3x3<f32>\(v\d+\[0\]\.xyz, v\d+\[1\]\.xyz, v\d+\[2\]\.xyz\)", coverage
-    )
+    assert re.search(r"mat3x3<f32>\(v\d+\[0\]\.xyz, v\d+\[1\]\.xyz, v\d+\[2\]\.xyz\)", coverage)
     # Signed arithmetic wraps natively in WGSL (gpu.toml, signed_wrapping).
-    assert re.search(r": i32 = v\d+ \* v\d+;", coverage) and re.search(
-        r": vec3<i32> = -v\d+;", coverage
-    )
+    assert re.search(r": i32 = v\d+ \* v\d+;", coverage) and re.search(r": vec3<i32> = -v\d+;", coverage)
     # Built-ins through the catalog: identifiers called with their arguments, templates expanded.
-    assert re.search(
-        r": f32 = \(sign\(v\d+\) \* floor\(abs\(v\d+\) \+ 0\.5\)\);", coverage
-    )
-    assert re.search(r": f32 = abs\(v\d+\);", coverage) and re.search(
-        r": f32 = sign\(v\d+\);", coverage
-    )
+    assert re.search(r": f32 = \(sign\(v\d+\) \* floor\(abs\(v\d+\) \+ 0\.5\)\);", coverage)
+    assert re.search(r": f32 = abs\(v\d+\);", coverage) and re.search(r": f32 = sign\(v\d+\);", coverage)
     assert re.search(r": bool = \(v\d+ != v\d+\);", coverage)
     assert re.search(r": f32 = inverseSqrt\(v\d+\);", coverage)
 
@@ -2178,9 +1976,7 @@ def test_struct_offsets_are_checked_against_the_ir():
         WgslEmitter.emit(module, module.entries[0])
     module = WgslFixtures.module("saxpy")
     module.structs[0].size = 40
-    with pytest.raises(
-        GpuEmissionError, match="struct 'Scale' has size 48 in WGSL but 40 in the IR"
-    ):
+    with pytest.raises(GpuEmissionError, match="struct 'Scale' has size 48 in WGSL but 40 in the IR"):
         WgslEmitter.emit(module, module.entries[0])
 
 
@@ -2195,25 +1991,19 @@ def test_a_broken_invariant_is_an_internal_error():
     t = GpuTypes
 
     def undefined_value(function):
-        function.instructions.insert(
-            0, IRGpuInstruction(op=IRGpuOp.NEG, result=1, type=t.F32, operands=[9])
-        )
+        function.instructions.insert(0, IRGpuInstruction(op=IRGpuOp.NEG, result=1, type=t.F32, operands=[9]))
 
     def unknown_builtin(function):
         function.instructions.insert(
             0,
-            IRGpuInstruction(
-                op=IRGpuOp.BUILTIN, result=1, type=t.F32, text="frobnicate"
-            ),
+            IRGpuInstruction(op=IRGpuOp.BUILTIN, result=1, type=t.F32, text="frobnicate"),
         )
 
     def stray_close(function):
         function.instructions.insert(0, IRGpuInstruction(op=IRGpuOp.END_LOOP))
 
     def unclosed(function):
-        function.instructions.append(
-            IRGpuInstruction(op=IRGpuOp.LOOP, labels=[1, 2, 3, 4])
-        )
+        function.instructions.append(IRGpuInstruction(op=IRGpuOp.LOOP, labels=[1, 2, 3, 4]))
 
     def wide_local(function):
         function.locals.append(IRGpuSlot(name="wide", type=t.I64))
@@ -2222,9 +2012,7 @@ def test_a_broken_invariant_is_an_internal_error():
         function.value_count += 1
         function.instructions.insert(
             0,
-            IRGpuInstruction(
-                op=IRGpuOp.CALL, result=function.value_count, type=t.F32, index=7
-            ),
+            IRGpuInstruction(op=IRGpuOp.CALL, result=function.value_count, type=t.F32, index=7),
         )
 
     for mutate, message in (
@@ -2264,9 +2052,7 @@ def test_a_texel_of_another_component_type_is_refused():
         if instruction.op is IRGpuOp.TEXTURE_STORE and instruction.index == 5
     )
     store.index = 2
-    with pytest.raises(
-        GpuEmissionError, match="texture 'canvas' holds f32 texels but the IR moves u32"
-    ):
+    with pytest.raises(GpuEmissionError, match="texture 'canvas' holds f32 texels but the IR moves u32"):
         WgslEmitter.emit(module, module.entries[0])
 
 
@@ -2284,9 +2070,7 @@ def test_the_registry_drops_wgsl_silently_when_only_auto_added_it():
     for module, _ in WgslRejections.all().values():
         assert registry.payloads(module, module.entries[0]) == ()
     module = WgslFixtures.module("saxpy")
-    assert [
-        payload.suffix for payload in registry.payloads(module, module.entries[0])
-    ] == ["wgsl"]
+    assert [payload.suffix for payload in registry.payloads(module, module.entries[0])] == ["wgsl"]
 
 
 def test_the_registry_carries_the_emitted_text():
@@ -2346,19 +2130,13 @@ def corpus_payloads(source: Path, directory: Path) -> dict[str, str] | None:
 class WgslPayloads:
     """The WGSL byte arrays of an emitted C unit."""
 
-    PATTERN: ClassVar[re.Pattern[str]] = re.compile(
-        r"static const char (\w+)__wgsl\[\] = \{([^}]*)\};"
-    )
+    PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"static const char (\w+)__wgsl\[\] = \{([^}]*)\};")
 
     @classmethod
     def read(cls, text: str, stem: str) -> dict[str, str]:
         payloads = {}
         for match in cls.PATTERN.finditer(text):
-            values = [
-                int(value)
-                for value in match.group(2).replace("\n", " ").split(",")
-                if value.strip()
-            ]
+            values = [int(value) for value in match.group(2).replace("\n", " ").split(",") if value.strip()]
             assert values[-1] == 0
             payloads[f"{stem}.{match.group(1)}"] = bytes(values[:-1]).decode("utf-8")
         return payloads

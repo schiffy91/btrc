@@ -20,8 +20,8 @@ from xml.dom import minidom
 
 import pytest
 
-from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.targets.android.app import NativeActivityExecutor
 from tests.targets.android.avd import AvdManager
 from tests.targets.android.build import AndroidHostBuilder

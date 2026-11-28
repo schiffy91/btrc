@@ -98,18 +98,13 @@ class JavaFrameState:
     null_handles: frozenset[str] = frozenset()
 
     def stored(self, name, value, *, acquired=False):
-        is_null = (
-            isinstance(value, IRLiteral)
-            and value.text == "NULL"
-            or isinstance(value, IRVar)
-            and value.name in self.null_handles
+        is_null = (isinstance(value, IRLiteral) and value.text == "NULL") or (
+            isinstance(value, IRVar) and value.name in self.null_handles
         )
         valid = (
             acquired
-            or isinstance(value, IRVar)
-            and value.name in self.frame_handles
-            or self.pushed is False
-            and is_null
+            or (isinstance(value, IRVar) and value.name in self.frame_handles)
+            or (self.pushed is False and is_null)
         )
         return replace(
             self,
@@ -898,7 +893,9 @@ class IRVerifier:
                 isinstance(node, IRCall) and node.callee == "setjmp" for node in IRNode.walk_value(value.condition)
             ):
                 boundary_fields = {"then_block", "else_block"}
-            elif isinstance(value, (IRObjectiveCAutoreleasePool, IRObjectiveCExceptionBoundary, IRCxxExceptionBoundary)):
+            elif isinstance(
+                value, (IRObjectiveCAutoreleasePool, IRObjectiveCExceptionBoundary, IRCxxExceptionBoundary)
+            ):
                 boundary_fields = {"body", "failure", "allocation_failure"}
             for field in reversed(fields(value)):
                 if field.metadata.get("ir_traverse", True):

@@ -21,9 +21,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import HOST_COMPILER_DIAGNOSTICS
 from tests.harness.cache import REFERENCE, SELFHOST, SelfhostCompilerCache
 from tests.harness.skip_ledger import SkipLedger
+from tests.harness.toolchains import HOST_COMPILER_DIAGNOSTICS
 
 REPO = Path(__file__).resolve().parents[1]
 

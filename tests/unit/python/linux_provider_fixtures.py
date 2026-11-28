@@ -33,9 +33,7 @@ def transpile_provider_program(
     """`data_root` names a data root other than src/ (gui_provider_root for white-box provider fixtures)."""
     environment = {**os.environ, "BTRC_HOME": str(data_root or ROOT / "src")}
     if frontend == "python":
-        entry = (
-            ["src.compiler.python.main"] if data_root is None else ["tests.harness.gui", "provider", str(data_root)]
-        )
+        entry = ["src.compiler.python.main"] if data_root is None else ["tests.harness.gui", "provider", str(data_root)]
         command = [
             sys.executable,
             "-m",

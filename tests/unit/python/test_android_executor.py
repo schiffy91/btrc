@@ -21,11 +21,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.harness.target_runner import ExecutionRequest as RunnerRequest
 from tests.harness.target_runner import ExecutionResult as RunnerResult
 from tests.harness.target_runner import ExecutorRegistry
+from tests.harness.toolchains import host_c_compiler
 from tests.targets.android.check import HostFixtureCheck
 from tests.targets.android.executor import (
     STATUS_PREFIX,

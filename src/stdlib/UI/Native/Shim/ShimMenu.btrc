@@ -61,9 +61,7 @@ class ShimMenuSession implements ICallbackRegistration {
 	}
 
 	/* Action id zero ends a popup after its already queued choices. */
-	public void defer(IApplication application, IApplicationWork work) {
-		self.deliveries.track(application.postAfter(0.0, work));
-	}
+	public void defer(IApplication application, IApplicationWork work) { self.deliveries.track(application.postAfter(0.0, work)); }
 
 	public void enqueue(IApplication application, int id) {
 		if (self.isOpen()) {

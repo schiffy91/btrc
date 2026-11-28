@@ -141,9 +141,7 @@ class Blas {
 	class bool usesVendorKernel(GPUDevice device) { return device.supports(GPU_FEATURE_BLAS); }
 
 	/// Records C = alpha × op(A) × op(B) + beta × C for one matrix product. Submit the batch to execute it.
-	class void gemm(GPUCommandBatch batch, BlasType type, BlasMatrix a, BlasMatrix b, BlasMatrix c, float alpha = 1.0f, float beta = 0.0f) {
-		Blas.gemmBatched(batch, type, 1, a, 0, b, 0, c, 0, alpha, beta);
-	}
+	class void gemm(GPUCommandBatch batch, BlasType type, BlasMatrix a, BlasMatrix b, BlasMatrix c, float alpha = 1.0f, float beta = 0.0f) { Blas.gemmBatched(batch, type, 1, a, 0, b, 0, c, 0, alpha, beta); }
 
 	/// batchCount multiplications; each operand advances by its batch stride
 	/// in elements.

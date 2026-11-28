@@ -93,14 +93,10 @@ struct BroadcastSettings {
 @gpu compute void fillFloats(ElementIndex element, float value, ReadWriteBuffer<float> result) { result[element.index] = value; }
 
 /// result = input * scale + offset.
-@gpu compute void scaleAdd(ElementIndex element, float scale, float offset, ReadBuffer<float> input, ReadWriteBuffer<float> result) {
-	result[element.index] = input[element.index] * scale + offset;
-}
+@gpu compute void scaleAdd(ElementIndex element, float scale, float offset, ReadBuffer<float> input, ReadWriteBuffer<float> result) { result[element.index] = input[element.index] * scale + offset; }
 
 /// target += scale * source.
-@gpu compute void accumulate(ElementIndex element, float scale, ReadBuffer<float> source, ReadWriteBuffer<float> target) {
-	target[element.index] = target[element.index] + scale * source[element.index];
-}
+@gpu compute void accumulate(ElementIndex element, float scale, ReadBuffer<float> source, ReadWriteBuffer<float> target) { target[element.index] = target[element.index] + scale * source[element.index]; }
 
 /// target += scale * the fixed-point accumulator of the element: `bits`
 /// holds two words per element.
@@ -132,24 +128,16 @@ struct ReduceSettings {
 }
 
 /// Applies the SiLU activation to each input element.
-@gpu compute void siluForward(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> result) {
-	result[element.index] = mlSilu(input[element.index]);
-}
+@gpu compute void siluForward(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> result) { result[element.index] = mlSilu(input[element.index]); }
 
 /// Multiplies the upstream gradient by the SiLU derivative at each input.
-@gpu compute void siluBackward(ElementIndex element, ReadBuffer<float> input, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient) {
-	gradient[element.index] = upstream[element.index] * mlSiluDerivative(input[element.index]);
-}
+@gpu compute void siluBackward(ElementIndex element, ReadBuffer<float> input, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient) { gradient[element.index] = upstream[element.index] * mlSiluDerivative(input[element.index]); }
 
 /// Applies the tanh approximation to GELU elementwise.
-@gpu compute void geluForward(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> result) {
-	result[element.index] = mlGelu(input[element.index]);
-}
+@gpu compute void geluForward(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> result) { result[element.index] = mlGelu(input[element.index]); }
 
 /// Multiplies the upstream gradient by the derivative of the GELU approximation.
-@gpu compute void geluBackward(ElementIndex element, ReadBuffer<float> input, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient) {
-	gradient[element.index] = upstream[element.index] * mlGeluDerivative(input[element.index]);
-}
+@gpu compute void geluBackward(ElementIndex element, ReadBuffer<float> input, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient) { gradient[element.index] = upstream[element.index] * mlGeluDerivative(input[element.index]); }
 
 /// Row count, row width and numerical stability settings for row-wise kernels.
 struct NormSettings {
@@ -605,9 +593,7 @@ const float ML_SQUARE_SUM_SCALE = 0.00390625f;
 }
 
 /// Records each float as a rounded bfloat16 output element.
-@gpu compute void floatToBFloat16(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<BFloat16> result) {
-	result[element.index] = BFloat16(input[element.index]);
-}
+@gpu compute void floatToBFloat16(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<BFloat16> result) { result[element.index] = BFloat16(input[element.index]); }
 
 /// Expands packed bfloat16 operands into single-precision output values.
 @gpu compute void bfloat16ToFloat(ElementIndex element, ReadBuffer<BFloat16> input, ReadWriteBuffer<float> result) {
@@ -616,9 +602,7 @@ const float ML_SQUARE_SUM_SCALE = 0.00390625f;
 }
 
 /// Converts single-precision inputs to packed IEEE binary16 values.
-@gpu compute void floatToFloat16(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<Float16> result) {
-	result[element.index] = Float16(input[element.index]);
-}
+@gpu compute void floatToFloat16(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<Float16> result) { result[element.index] = Float16(input[element.index]); }
 
 /// Expands packed IEEE binary16 operands into single-precision output values.
 @gpu compute void float16ToFloat(ElementIndex element, ReadBuffer<Float16> input, ReadWriteBuffer<float> result) {

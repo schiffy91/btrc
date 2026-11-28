@@ -9,8 +9,8 @@ from src.compiler.python.abi.hosted import TargetRepository
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.runtime.link_plan.native_plan import RuntimeObjects
-from tests.harness.toolchains import configured_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
+from tests.harness.toolchains import configured_c_compiler
 from tests.unit.python.test_windows_process import TARGETS, build, transpile
 
 REPO = Path(__file__).resolve().parents[3]

@@ -17,7 +17,6 @@ from .intrinsic_effects import IntrinsicEffectManifest
 from .runtime import RuntimeCatalogGenerator, RuntimeManifest
 from .stdlib_symbols import StdlibSymbolIndexGenerator
 from .textmate import TextMateGrammarGenerator
-from .vocabulary import InfixOperatorGenerator
 from .verification import (
     BoundaryCheckReport,
     BoundaryManifest,
@@ -25,6 +24,7 @@ from .verification import (
     CompilerVerificationError,
     GeneratedSourceSet,
 )
+from .vocabulary import InfixOperatorGenerator
 
 
 class CompilerCodegenCommand:

@@ -16,8 +16,8 @@ import pytest
 
 from src.compiler.python.frontend.packages import NativeLinkPlan, PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.toolchains import HOST_CLANG
 from tests.harness.process_limits import RUN_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import HOST_CLANG
 
 REPO = Path(__file__).resolve().parents[3]
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="real POSIX compiler-parent fault injection")

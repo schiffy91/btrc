@@ -1723,8 +1723,7 @@ class ErrorGuardPlacement:
             value = statement.value
             if (call := self._assigned_call(value)) is not None and (
                 self._temporary(statement.target)
-                or isinstance(statement.target, IRVar)
-                and statement.target.name in self._slots[: self._declared]
+                or (isinstance(statement.target, IRVar) and statement.target.name in self._slots[: self._declared])
             ):
                 self._operands(call, out)
                 out.append(statement)

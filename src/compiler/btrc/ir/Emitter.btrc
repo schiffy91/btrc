@@ -995,9 +995,7 @@ class CEmitter {
 		if (field.recordFields != null || field.isUnsizedArray || field.bitWidth >= 0 || field.name.isEmpty()) { self.shapeError(owner + " fields cannot be anonymous members, flexible arrays or bit-fields"); }
 	}
 
-	private void shapeError(string message) {
-		throw "internal compiler error: " + message;
-	}
+	private void shapeError(string message) { throw "internal compiler error: " + message; }
 
 	/* An initializer-list element or a positional compound-literal value:
 	 * the only places a designation may appear. */

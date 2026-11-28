@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.python.metal_native_fixtures import STRICT
 from tests.unit.python.metal_native_fixtures import metal_build as metal_build
 from tests.unit.python.msl_module_fixtures import CTwinSource, MslFixtures

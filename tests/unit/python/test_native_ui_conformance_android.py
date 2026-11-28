@@ -268,7 +268,8 @@ def test_android_menu_and_contact_frames(android_device, tmp_path, request):  # 
             "-Wall",
             "-Wextra",
             "-Werror",
-            "-I", provider,
+            "-I",
+            provider,
             fixture / "MenuTouches.c",
             provider / "Shim/Menu.c",
             provider / "Android/Menus.c",
@@ -277,15 +278,21 @@ def test_android_menu_and_contact_frames(android_device, tmp_path, request):  # 
             "-landroid",
             "-Wl,-z,max-page-size=16384",
             "-Wl,--no-undefined",
-            "-o", library,
+            "-o",
+            library,
         ],
         check=True,
         timeout=120,
     )
     package = "dev.btrc.testhost.menus"
     apk = GUIAppBuilder(device.sdk, abi=abi).package(
-        program=library, libraries=[], package=package, label="Menus", output=tmp_path / "menus.apk",
-        work=tmp_path / "apk", java=[fixture],
+        program=library,
+        libraries=[],
+        package=package,
+        label="Menus",
+        output=tmp_path / "menus.apk",
+        work=tmp_path / "apk",
+        java=[fixture],
     )
     runner = GUIAppRunner(device.sdk, device.serial, package)
     runner.install(apk)
