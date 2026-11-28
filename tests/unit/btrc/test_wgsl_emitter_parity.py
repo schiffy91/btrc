@@ -32,7 +32,7 @@ from src.compiler.python.ir.nodes import (
     IRGpuType,
     IRGpuTypeKind,
 )
-from tests.harness.corpus_files import language_test_files
+from tests.harness.corpus import language_test_files
 from tests.unit.python.test_wgsl_emitter import (
     GpuTypes,
     WgslFixtures,

@@ -1,4 +1,4 @@
-"""Run and verify deterministic partitions of the complete GUI selection.
+"""Build native GUI fixtures and verify partitions of the complete GUI selection.
 
 Collection and execution run inside the same platform session. A partition is
 qualified only with exact JUnit/skip membership; a session requires the disjoint
@@ -11,8 +11,10 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -23,6 +25,72 @@ ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "btrc.gui-partition/2"
 LEGACY_SCHEMA = "btrc.gui-partition/1"
 NODE_PROPERTY = "btrc.gui-shard-nodeid"
+
+
+class GUIProviderRoot:
+    """Build and use the white-box data root for native provider fixtures."""
+
+    PROVIDERS = ("MacOS", "Shim")
+
+    @classmethod
+    def create(cls, root: Path) -> Path:
+        root.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(ROOT / "src/language", root / "language")
+        shutil.copytree(ROOT / "src/stdlib", root / "stdlib")
+        shutil.copytree(ROOT / "src/runtime", root / "runtime")
+        manifest = root / "stdlib/UI/Native/btrc.toml"
+        text = manifest.read_text(encoding="utf-8")
+        exported = set(tomllib.loads(text)["package"]["exports"])
+        # The providers stay private: fixtures reach them through GUI and WebView.
+        provider = [
+            f"{platform}.{path.stem}"
+            for platform in cls.PROVIDERS
+            for path in sorted((root / "stdlib/UI/Native" / platform).glob("*.btrc"))
+            if path.stem not in ("GUIProvider", "WebViewProvider") and f"{platform}.{path.stem}" not in exported
+        ]
+        # White-box fixtures inspect these private owners.
+        for name in (
+            "ControlEvents",
+            "ControlEventQueue",
+            "ActionMailbox",
+            "SliderValue",
+            "SliderInteraction",
+            "ApplicationPublisher",
+            "ApplicationScheduler",
+            "ApplicationNativeWake",
+        ):
+            if name not in exported:
+                provider.append(name)
+        assert text.count("exports = [") == 1, "the GUI manifest declares one export list"
+        manifest.write_text(
+            text.replace("exports = [", "exports = [" + "".join(f'"{name}", ' for name in provider)), encoding="utf-8"
+        )
+        for rel, extra in (
+            ("stdlib/Media/Image/btrc.toml", ("Apple.AppleEncodedImageDecoder",)),
+            ("stdlib/Media/Audio/btrc.toml", ("MacOS.MacOSAudioDevice",)),
+        ):
+            extra_manifest = root / rel
+            extra_text = extra_manifest.read_text(encoding="utf-8")
+            extra_exported = set(tomllib.loads(extra_text)["package"]["exports"])
+            missing = [name for name in extra if name not in extra_exported]
+            if missing:
+                extra_manifest.write_text(
+                    extra_text.replace("exports = [", "exports = [" + "".join(f'"{name}", ' for name in missing), 1),
+                    encoding="utf-8",
+                )
+        return root
+
+    @classmethod
+    def compile(cls, root: Path, arguments: list[str]) -> int:
+        """Run the reference compiler with the native provider fixture data root."""
+
+        from src.compiler.python.frontend import sources
+
+        sources._DEFAULT_STDLIB_DIRECTORY = str(root / "stdlib")
+        from src.compiler.python.main import main
+
+        sys.argv = [sys.argv[0], *arguments]
+        return main()
 
 
 class GUIPartition:
@@ -284,6 +352,9 @@ class GUIShardRun:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    provider = commands.add_parser("provider", help="run the compiler against a native GUI fixture data root")
+    provider.add_argument("root", type=Path)
+    provider.add_argument("arguments", nargs=argparse.REMAINDER)
     run = commands.add_parser("run")
     run.add_argument("--session", choices=("x11", "wayland", "macos"), required=True)
     run.add_argument("--index", type=int, default=0)
@@ -299,6 +370,8 @@ def main() -> int:
     aggregate.add_argument("--input", type=Path, required=True)
     aggregate.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.command == "provider":
+        return GUIProviderRoot.compile(args.root, args.arguments)
     try:
         if args.command == "run":
             GUIShardRun(

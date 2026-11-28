@@ -31,7 +31,7 @@ hardware = "Self-hosted runners and devices: never scheduled here; the ledger bu
 # change under tests/corpus/<directory>/, where that directory has expected/
 # goldens, selects that directory as well. "*" selects the whole corpus.
 [[corpus]]
-paths = ["tests/harness/runner.py", "tests/harness/corpus_files.py", "tests/harness/runner_capabilities.py", "tests/conftest.py", "tests/fixtures/**"]
+paths = ["tests/harness/runner.py", "tests/harness/corpus.py", "tests/harness/runner_capabilities.py", "tests/conftest.py", "tests/fixtures/**"]
 directories = ["*"]
 
 [[corpus]]
@@ -68,7 +68,6 @@ lane-linux = [
   "tests/targets/windows_toolchain/**",
   "!tests/harness/e40.py",
   "!tests/harness/gui_collection.py",
-  "!tests/harness/gui_shards.py",
   "!tests/harness/session_evidence.py",
   "!tests/harness/status_notifier_watcher.py",
   "!tests/harness/build_wayland_preview.py",
@@ -98,7 +97,7 @@ lane-linux-gui = [
   "tests/harness/build_wayland_preview.py",
   "tests/harness/e40.py",
   "tests/harness/gui_collection.py",
-  "tests/harness/gui_shards.py",
+  "tests/harness/gui.py",
   "tests/harness/session_evidence.py",
   "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
@@ -129,7 +128,7 @@ lane-macos = [
   "tests/harness/build_wayland_preview.py",
   "tests/harness/e40.py",
   "tests/harness/gui_collection.py",
-  "tests/harness/gui_shards.py",
+  "tests/harness/gui.py",
   "tests/harness/session_evidence.py",
   "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
@@ -224,7 +223,7 @@ changed_paths = [
   "tests/harness/build_wayland_preview.py",
   "tests/harness/e40.py",
   "tests/harness/gui_collection.py",
-  "tests/harness/gui_shards.py",
+  "tests/harness/gui.py",
   "tests/harness/session_evidence.py",
   "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
@@ -265,7 +264,7 @@ changed_paths = [
   "tests/harness/build_wayland_preview.py",
   "tests/harness/e40.py",
   "tests/harness/gui_collection.py",
-  "tests/harness/gui_shards.py",
+  "tests/harness/gui.py",
   "tests/harness/session_evidence.py",
   "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
@@ -306,7 +305,7 @@ changed_paths = [
   "tests/harness/build_wayland_preview.py",
   "tests/harness/e40.py",
   "tests/harness/gui_collection.py",
-  "tests/harness/gui_shards.py",
+  "tests/harness/gui.py",
   "tests/harness/session_evidence.py",
   "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
@@ -347,7 +346,7 @@ changed_paths = [
   "tests/harness/build_wayland_preview.py",
   "tests/harness/e40.py",
   "tests/harness/gui_collection.py",
-  "tests/harness/gui_shards.py",
+  "tests/harness/gui.py",
   "tests/harness/session_evidence.py",
   "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
@@ -390,7 +389,7 @@ changed_paths = [
   "tests/harness/build_wayland_preview.py",
   "tests/harness/e40.py",
   "tests/harness/gui_collection.py",
-  "tests/harness/gui_shards.py",
+  "tests/harness/gui.py",
   "tests/harness/session_evidence.py",
   "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
@@ -543,7 +542,7 @@ workflow = "ci.yml"
 job = "gpu-vulkan"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
-changed_paths = ["tests/unit/python/test_gpu_vulkan*.py"]
+changed_paths = ["tests/unit/python/test_gpu_vulkan*.py", "tests/harness/gpu.py"]
 tests = ["tests/unit/python/test_gpu_vulkan*.py"]
 reports = ["skip-report"]
 
@@ -722,7 +721,7 @@ workflow = "macos.yml"
 job = "gpu-metal"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
-changed_paths = ["tests/unit/python/test_gpu_metal*.py"]
+changed_paths = ["tests/unit/python/test_gpu_metal*.py", "tests/harness/gpu.py"]
 tests = ["tests/unit/python/test_gpu_metal*.py"]
 reports = ["skip-report"]
 

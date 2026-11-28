@@ -32,7 +32,7 @@ import pytest
 
 from src.compiler.python.backend.spirv_emitter import SpirvEmitter
 from src.compiler.python.ir.nodes import IRGpuEntry, IRGpuModule
-from tests.harness.corpus_files import language_test_files
+from tests.harness.corpus import language_test_files
 from tests.harness.process_limits import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.unit.python.gpu_spirv_fixtures import fixtures
 from tests.unit.python.gpu_vulkan_kernels import kernels

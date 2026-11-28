@@ -739,7 +739,7 @@ jobs:
           path: build/gui-partitions/${{ matrix.session }}
       - name: Prove the complete disjoint session coverage
         if: always()
-        run: python3 -m tests.harness.gui_shards aggregate --session ${{ matrix.session }} --count 4 --revision "$GITHUB_SHA" --input build/gui-partitions/${{ matrix.session }} --output build/gui-union-${{ matrix.session }}.json
+        run: python3 -m tests.harness.gui aggregate --session ${{ matrix.session }} --count 4 --revision "$GITHUB_SHA" --input build/gui-partitions/${{ matrix.session }} --output build/gui-union-${{ matrix.session }}.json
       - name: Retain the session coverage proof
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

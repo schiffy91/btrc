@@ -4,7 +4,7 @@ On a machine with both backends (this Mac, with MoltenVK in the dev shell)
 each compute kernel runs once through each driver table on the same inputs,
 and every output agrees within 1 ULP when the kernel uses only correctly
 rounded operations and within 4 ULP otherwise; an 8-bit texture within
-1/255 per channel (``gpu_backend_parity``). The kernels are the GPU corpus
+1/255 per channel (``tests.harness.gpu``). The kernels are the GPU corpus
 and the ML corpus, which reach the ``Library.ML.Kernels`` entries they
 dispatch, and the hand-built driver kernels.
 
@@ -28,19 +28,20 @@ from src.compiler.python.ir.nodes import (
     IRGpuStage,
     IRGpuTypeKind,
 )
-from tests.harness.corpus_files import language_test_files
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
-from tests.unit.python.gpu_backend_parity import (
+from tests.harness.corpus import language_test_files
+from tests.harness.gpu import (
     BackendComparison,
     EmittedDescriptors,
     GpuIrDump,
     Kernel,
     KernelRunner,
     RunnerHeader,
+    ShaderHeader,
     Ulp,
+    VulkanRuntime,
 )
+from tests.harness.process_limits import TRANSPILE_TIMEOUT
 from tests.unit.python.gpu_spirv_fixtures import fixtures
-from tests.unit.python.gpu_vulkan_harness import ShaderHeader, VulkanRuntime
 from tests.unit.python.gpu_vulkan_kernels import kernels
 
 NO_BOTH = "requires both a Metal and a Vulkan device"

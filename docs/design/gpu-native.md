@@ -2039,7 +2039,7 @@ editing the file. Merge order: 3A and 3B first (either order), then 3C, 3D and
 | `Makefile`, `src/runtime/link_plan/**` | 3B until 3B merges, then 3F | 3D and 3E need no target: their tests are pytest files |
 | `flake.nix`, `nix/**` | 3D until 3D merges (adds `spirv-tools`, and the Vulkan loader with MoltenVK for the Darwin shell), then 3F (removes `wgpu-native`) | 3B, 3C and 3E need nothing from nix |
 | `.github/**` (workflows, tiers, expected-skip manifests) | 3F | every slice's skip reasons are fixed in section 9.7, so 3F writes the rules without asking |
-| `tests/stdlib-dependencies.toml`, `tests/harness/**` | 3F, except `tests/harness/corpus_files.py` and `runner*.py` (3A) | 3E's new corpus directory `tests/corpus/ml` is discovered like any other |
+| `tests/stdlib-dependencies.toml`, `tests/harness/**` | 3F, except `tests/harness/corpus.py` and `runner*.py` (3A) | 3E's new corpus directory `tests/corpus/ml` is discovered like any other |
 | `src/devex/**` | 3A | formatter, LSP data and `migrate.py` follow the grammar |
 | `docs/design/gpu-native.md` | the coordinator | a slice proposes a change; it does not edit this file |
 

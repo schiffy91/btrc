@@ -247,7 +247,7 @@ def _selfhost_runtime_data():
 def gui_provider_root(tmp_path_factory) -> Path:
     """A data root exporting the native GUI providers to their conformance fixtures."""
 
-    from tests.harness.gui_provider_root import GUIProviderRoot
+    from tests.harness.gui import GUIProviderRoot
 
     return GUIProviderRoot.create(tmp_path_factory.mktemp("gui-provider") / "data")
 

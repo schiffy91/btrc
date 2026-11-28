@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.gui_shards import NODE_PROPERTY
+from tests.harness.gui import NODE_PROPERTY
 
 
 class GUICollection:

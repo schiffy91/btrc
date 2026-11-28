@@ -11,7 +11,7 @@ import pytest
 from tests.benchmarks import collection_release as diagnostic
 from tests.benchmarks.collection_release import CollectionReleaseDiagnostic
 from tests.benchmarks.suite import Program
-from tests.harness.corpus_files import language_test_files
+from tests.harness.corpus import language_test_files
 
 
 def owner(tmp_path: Path) -> CollectionReleaseDiagnostic:

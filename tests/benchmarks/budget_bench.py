@@ -2020,7 +2020,7 @@ class BudgetBench:
             )
 
     def run_corpus(self) -> None:
-        from tests.harness.corpus_files import language_test_files
+        from tests.harness.corpus import language_test_files
 
         root = REPO / "tests/corpus"
         files = language_test_files(root)

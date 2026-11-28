@@ -202,7 +202,7 @@
             + lib.optionalString isDarwin
               " -framework Metal -framework QuartzCore -framework Foundation";
           # The Khronos validation layer the Vulkan driver tests enable
-          # (tests/unit/python/gpu_vulkan_harness.py); not loaded otherwise.
+          # (tests/harness/gpu.py); not loaded otherwise.
           BTRC_VULKAN_LAYERS = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
         } // lib.optionalAttrs isDarwin {
           # The Vulkan backend's tests on a Mac: the loader the driver opens

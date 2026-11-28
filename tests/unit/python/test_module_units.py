@@ -624,7 +624,7 @@ def test_realtime_proofs_cross_units_into_native_adapters(compiler: str, tmp_pat
     ]
     data_root = audio_provider_data_root((tmp_path / "btrc-home").resolve())
     if compiler == "python":
-        command = [sys.executable, "-m", "tests.harness.gui_provider_root", str(data_root), *arguments]
+        command = [sys.executable, "-m", "tests.harness.gui", "provider", str(data_root), *arguments]
     else:
         command = [str(request.getfixturevalue("immutable_btrcc")), *arguments]
     environment = {

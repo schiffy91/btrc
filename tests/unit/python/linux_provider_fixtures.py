@@ -34,7 +34,7 @@ def transpile_provider_program(
     environment = {**os.environ, "BTRC_HOME": str(data_root or ROOT / "src")}
     if frontend == "python":
         entry = (
-            ["src.compiler.python.main"] if data_root is None else ["tests.harness.gui_provider_root", str(data_root)]
+            ["src.compiler.python.main"] if data_root is None else ["tests.harness.gui", "provider", str(data_root)]
         )
         command = [
             sys.executable,

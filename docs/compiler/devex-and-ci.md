@@ -41,7 +41,7 @@ tests/
 A corpus program is a PascalCase `.btrc` file. The runner compiles it with
 each compiler, builds the C, runs it and compares standard output with
 `expected/<Name>.stdout`. A source that another corpus source imports is a
-fixture and is not run by itself (`tests/harness/corpus_files.py`).
+fixture and is not run by itself (`tests/harness/corpus.py`).
 
 The harness builds the self-hosted compiler once per source revision and
 caches it under `build/test-btrcc/<fingerprint>/`
