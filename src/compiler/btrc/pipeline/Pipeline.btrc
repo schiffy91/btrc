@@ -720,7 +720,7 @@ class CompilerPipeline {
 	/* Compile and publish one BTRC package into a linkable archive (mirrors
 	 * CompilationPipeline.build_package_archive). A successful result's output
 	 * is the completion message. */
-	public BtrccCompilationResult buildPackageArchive(string packageDir, string outDir, string target, bool errorReturn = false) {
+	public BtrccCompilationResult buildPackageArchive(string packageDir, string outDir, string target, bool errorReturn = true) {
 		FeCanonicalPath.reset();
 		string packageRoot = PathTools.absolute(packageDir);
 		string manifestPath = PathTools.join(packageRoot, "btrc.toml");

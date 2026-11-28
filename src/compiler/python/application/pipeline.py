@@ -1307,7 +1307,7 @@ class CompilationPipeline:
         )
 
     def build_stdlib_archive(
-        self, out_dir: str, target: str | None = None, *, error_return: bool = False
+        self, out_dir: str, target: str | None = None, *, error_return: bool = True
     ) -> CompilerActionResult:
         """Compile and publish the canonical standard library through owned stages.
 
@@ -1399,7 +1399,7 @@ class CompilationPipeline:
         out_dir: str,
         target: str | None = None,
         *,
-        error_return: bool = False,
+        error_return: bool = True,
     ) -> CompilerActionResult:
         """Compile and publish one BTRC package into a linkable archive."""
 

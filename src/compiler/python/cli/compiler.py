@@ -268,10 +268,10 @@ class CompilerCommand:
 
         The switch exists while the compiler carries two lowerings
         (docs/design/error-return-exceptions.md, sections 4.8 and 7.2); unset,
-        empty and 0 keep the setjmp one.
+        empty and 1 select error returns. A value of 0 selects setjmp.
         """
 
-        setting = self._error_return or "0"
+        setting = self._error_return or "1"
         if setting not in ("0", "1"):
             print("error: BTRC_ERROR_RETURN must be 0 or 1", file=self._diagnostics.stderr)
             raise SystemExit(1)

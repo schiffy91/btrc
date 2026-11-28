@@ -2174,10 +2174,9 @@ class BtrccDriver {
 	 * lowerings (docs/design/error-return-exceptions.md, sections 4.8 and
 	 * 7.2); unset, empty and 0 keep the setjmp one. The selected ABI is recorded in module and archive artifacts. */
 	private string selectErrorReturn(BtrccOptions options) {
-		string setting = self.errorReturnSetting.isEmpty() ? "0" : self.errorReturnSetting;
+		string setting = self.errorReturnSetting.isEmpty() ? "1" : self.errorReturnSetting;
 		if (setting != "0" && setting != "1") { return "BTRC_ERROR_RETURN must be 0 or 1"; }
-		if (setting == "0") { return ""; }
-		options.errorReturn = true;
+		options.errorReturn = setting == "1";
 		return "";
 	}
 

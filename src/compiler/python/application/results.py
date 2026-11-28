@@ -114,7 +114,7 @@ class CompilerOptions:
     # Transitional: lower exceptions as error returns in place of setjmp
     # (docs/design/error-return-exceptions.md, section 7.2). The process entry
     # reads it from BTRC_ERROR_RETURN.
-    error_return: bool = False
+    error_return: bool = True
     # --gpu-unchecked: Stage 4 lowers no bounds guards in GPU code (section 2.9).
     gpu_unchecked: bool = False
     # --gpu-target and --gpu-metallib: the shader payloads Stage 6 embeds (section 4.2).

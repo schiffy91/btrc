@@ -145,17 +145,16 @@ def test_btrcc_reads_the_switch_at_its_entry(immutable_btrcc: Path) -> None:
     source = TEST_DIRECTORY / UNCHANGED_PROGRAM
     default = _btrcc(immutable_btrcc, None, str(source))
     assert default.returncode == 0, default.stderr
-    assert default.stdout.startswith(MARKER)
-    assert DEFINE not in default.stdout
+    assert default.stdout.startswith(DEFINE + MARKER)
 
-    for setting in ("", "0"):
+    for setting in ("", "1"):
         same = _btrcc(immutable_btrcc, setting, str(source))
         assert (same.returncode, same.stdout) == (0, default.stdout), setting
 
-    switched = _btrcc(immutable_btrcc, "1", str(source))
-    assert switched.returncode == 0, switched.stderr
+    legacy = _btrcc(immutable_btrcc, "0", str(source))
+    assert legacy.returncode == 0, legacy.stderr
     # Nothing in this program is a slot or can throw: only the first line differs.
-    assert switched.stdout == DEFINE + default.stdout
+    assert default.stdout == DEFINE + legacy.stdout
 
 
 def _reference_c(path: Path) -> str:
@@ -354,7 +353,7 @@ def test_btrcc_refuses_what_the_switch_does_not_lower_yet(
 
 def test_the_ir_dump_names_the_lowering_mode(immutable_btrcc: Path) -> None:
     source = TEST_DIRECTORY / UNCHANGED_PROGRAM
-    default = _btrcc(immutable_btrcc, None, str(source), "--emit-optimized-ir")
+    default = _btrcc(immutable_btrcc, "0", str(source), "--emit-optimized-ir")
     switched = _btrcc(immutable_btrcc, "1", str(source), "--emit-optimized-ir")
 
     assert default.returncode == 0 and switched.returncode == 0, default.stderr + switched.stderr
@@ -375,7 +374,7 @@ def test_the_ir_dump_names_the_lowering_mode(immutable_btrcc: Path) -> None:
     "program",
     ["classes/NewDelete.btrc", "threads/ThreadChainedJoin.btrc", "basics/BoolToString.btrc", PARITY_PROGRAM],
 )
-@pytest.mark.parametrize("setting", [None, "1"])
+@pytest.mark.parametrize("setting", [None, "0"])
 def test_both_compilers_print_the_same_error_effects(immutable_btrcc: Path, program: str, setting: str | None) -> None:
     """Step 7: --emit-error-effects is the one way to compare the Stage 5 analysis across compilers."""
 
@@ -384,7 +383,7 @@ def test_both_compilers_print_the_same_error_effects(immutable_btrcc: Path, prog
         map_stdlib_positions=True,
         use_cache=False,
         output=CompilerOutput.ERROR_EFFECTS,
-        error_return=setting == "1",
+        error_return=setting != "0",
     )
     reference = Compiler().compile(source.read_text(encoding="utf-8"), str(source), options)
     assert reference.failure is None, reference.failure
