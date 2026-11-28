@@ -164,7 +164,7 @@ MAP_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("values", "Vector<V>", "method", (), "values"),
     BuiltinMemberSpec("containsValue", "bool", "method", (("V", "value"),), "containsValue"),
     BuiltinMemberSpec("set", "void", "method", (("K", "key"), ("V", "value"),), "set"),
-    BuiltinMemberSpec("merge", "void", "method", (("Map<K, V>", "other"),), "merge"),
+    BuiltinMemberSpec("merge", "void", "method", (("Map<K, V>?", "other"),), "merge"),
     BuiltinMemberSpec("iterLen", "int", "method", (), "iterLen"),
     BuiltinMemberSpec("iterGet", "K", "method", (("int", "n"),), "iterGet"),
     BuiltinMemberSpec("iterValueAt", "V", "method", (("int", "n"),), "iterValueAt"),

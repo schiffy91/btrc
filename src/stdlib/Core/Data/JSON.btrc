@@ -112,9 +112,12 @@ class JSONValue {
 		return v;
 	}
 
-	/* An integral number outside int's range, kept exactly as a double. */
+	/* An integral number outside int's range, kept exactly as a double and
+	 * written without a fraction. A non-finite d gives the error value; a d
+	 * with a fraction throws rather than lose it (makeFloat keeps one). */
 	class JSONValue makeIntegral(double d) {
 		if (!Math.isFinite(d)) { return JSONValue.makeError(); }
+		if (Math.floorDouble(d) != d) { throw f"JSONValue.makeIntegral: {d} is not integral (makeFloat keeps a fraction)"; }
 		var v = JSONValue();
 		v.tag = JSON_NUMBER;
 		v.numVal = d;
@@ -143,9 +146,16 @@ class JSONValue {
 
 	/* ---- Builders (for constructing trees in code) --------------------- */
 
-	public void push(JSONValue child) { self.arr.push(child); }
+	/* Append to an array; throws for any other kind of value, which would
+	 * keep the element where nothing reads or writes it. */
+	public void push(JSONValue child) {
+		if (self.tag != JSON_ARRAY) { throw "JSONValue.push needs an array"; }
+		self.arr.push(child);
+	}
 
+	/* Add or replace an object member; throws for any other kind of value. */
 	public void set(string key, JSONValue value) {
+		if (self.tag != JSON_OBJECT) { throw "JSONValue.set needs an object"; }
 		int position = self.keyPosition(key);
 		if (position >= 0) {
 			self.objVals.set(position, value);

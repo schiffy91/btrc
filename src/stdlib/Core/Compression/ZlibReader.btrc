@@ -60,6 +60,13 @@ class ZlibReader {
 		}
 	}
 
+	/* End the stream after the caller's reads. Exact (the default), the
+	 * stream must end where the reads did: output left unread or input after
+	 * the trailer throws, and the Adler-32 is checked. With exact false, a
+	 * caller may stop early (a PNG raster at its size): output left unread is
+	 * allowed and then the Adler-32 is not checked, since it covers output
+	 * that was never decoded. A stream that does end where the reads did is
+	 * still checked, and input after its trailer is allowed. */
 	public void finish(bool exact = true) {
 		if (!self.stream.finish(exact)) { return; }
 		unsigned int check = 0u;

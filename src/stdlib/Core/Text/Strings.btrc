@@ -14,9 +14,10 @@
  * saturating toInt, fromInt/fromFloat, the char classifiers, copy,
  * checkedLength, and UTF8, the one owner of UTF-8 scalar
  * decoding, validation, boundaries and word navigation. join delegates to
- * Vector.join. repeat, replace, count and find are retained one-line
- * delegates to the built-in of the same meaning, so both spellings share one
- * implementation and one null contract; new code calls the built-ins. Every
+ * Vector.join. repeat, replace, count and find delegate to the built-in of
+ * the same meaning, so both spellings share one implementation and one null
+ * contract; repeat and replace first check the result's length, and throw
+ * where the built-ins stop the program. Every
  * other transform or classifier (capitalize, title, swapCase, padLeft,
  * padRight, lstrip, rstrip, removePrefix, isDigit, isAlpha, isBlank) is a
  * built-in string method only.
@@ -36,14 +37,23 @@
  *    "12ab" -> 12, "abc" -> 0, "" -> 0, "-7" -> -7. Overflow saturates at
  *    the signed 32-bit bounds instead of invoking C signed-overflow UB.
  *  - repeat(s, n): n <= 0 yields the empty string "".
+ *  - LENGTH: checkedLength, repeat and replace throw for a string longer
+ *    than 2147483647 bytes, the most an int counts.
  */
 
 import Library.Core.Collections.Vector;
 
 class Strings {
-	/* Raw C memory boundaries repeat this nonnegative postcondition locally so
-	 * strict optimizing compilers can prove every signed-to-size_t conversion. */
-	class int checkedLength(string s) { return __btrc_string_length(s); }
+	/* The byte length of `s`, 0 for null. Throws for a string longer than
+	 * 2147483647 bytes. Raw C memory boundaries repeat this nonnegative
+	 * postcondition locally so strict optimizing compilers can prove every
+	 * signed-to-size_t conversion. */
+	class int checkedLength(string s) {
+		if (s == null) { return 0; }
+		size_t length = strlen(s);
+		if (length > (size_t)2147483647) { throw "A string is longer than 2147483647 bytes"; }
+		return (int)length;
+	}
 
 	class string copy(string s) {
 		if (s == null) { s = ""; }
@@ -55,12 +65,30 @@ class Strings {
 		return __btrc_string_adopt(result);
 	}
 
-	class string repeat(string s, int count) { return s.repeat(count); }
+	/* `s` written `count` times over. */
+	class string repeat(string s, int count) {
+		if (s == null || count <= 0) { return ""; }
+		int length = Strings.checkedLength(s);
+		if (length > 0 && count > 2147483647 / length) { throw f"Strings.repeat: {count} copies of {length} bytes exceed 2147483647 bytes"; }
+		return s.repeat(count);
+	}
 
 	/* Vector.join owns joining; a null vector joins to "". */
 	class string join(Vector<string> items, string sep) { return items == null ? "" : items.join(sep); }
 
-	class string replace(string s, string old, string replacement) { return s.replace(old, replacement); }
+	/* `s` with every non-overlapping `old`, left to right, replaced. */
+	class string replace(string s, string old, string replacement) {
+		if (s != null) {
+			int length = Strings.checkedLength(s);
+			int oldLength = Strings.checkedLength(old);
+			int newLength = Strings.checkedLength(replacement);
+			if (oldLength > 0 && newLength > oldLength) {
+				long long total = (long long)length + (long long)s.count(old) * (long long)(newLength - oldLength);
+				if (total > 2147483647LL) { throw f"Strings.replace: the result would be {total} bytes, more than 2147483647"; }
+			}
+		}
+		return s.replace(old, replacement);
+	}
 
 	class Vector<string> split(string s, string delim) {
 		Vector<string> result = [];

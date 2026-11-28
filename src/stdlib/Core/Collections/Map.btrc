@@ -270,7 +270,10 @@ class Map<K, V> implements Iterable {
 
 	public void set(K key, V value) { self.put(key, value); }
 
-	public void merge(Map<K, V> other) {
+	/* Put every entry of `other` into this map, its values winning; a null
+	 * map adds nothing. */
+	public void merge(Map<K, V>? other) {
+		if (other == null) { return; }
 		if (self.len == 0 && other.len > 0) {
 			self.copySlots(other);
 			return;

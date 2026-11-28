@@ -28,7 +28,9 @@ class GzipCRC32 {
 
 /* RFC 1952 members, including optional header fields and concatenated
  * streams. Each member's CRC-32 and modulo-2^32 size are checked before
- * returning the complete, caller-bounded output. */
+ * returning the complete, caller-bounded output. Zero bytes after the last
+ * member are padding, as gzip treats them (a tape block's, say); any other
+ * trailing byte is refused. */
 class Gzip {
 	class Bytes decode(Bytes input, int maximum) {
 		if (input == null || input.length == 0 || maximum < 0) { throw "Invalid gzip input"; }
@@ -37,8 +39,15 @@ class Gzip {
 		var crc = GzipCRC32();
 		var result = Bytes();
 		var block = Bytes.zeros(32768);
+		bool first = true;
 		while (stream.more()) {
 			int header = stream.inputOffset();
+			if (!first) {
+				bool padding = true;
+				for (int i = header; padding && i < input.length; i++) { padding = input.get(i) == 0; }
+				if (padding) { break; }
+			}
+			first = false;
 			if (stream.byte() != 31 || stream.byte() != 139 || stream.byte() != 8) { throw "Invalid gzip member header"; }
 			int flags = stream.byte();
 			if ((flags & 224) != 0) { throw "Reserved gzip flags"; }

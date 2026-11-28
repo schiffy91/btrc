@@ -130,5 +130,9 @@ class Array<T> implements Iterable {
 
 	public int iterLen() { return self.len; }
 
-	public T iterGet(int i) { return self.data[i]; }
+	/* Bounds-checked like get. */
+	public T iterGet(int i) {
+		if (i < 0 || i >= self.len) { throw f"Array index out of bounds: {i} (length={self.len})"; }
+		return self.data[i];
+	}
 }

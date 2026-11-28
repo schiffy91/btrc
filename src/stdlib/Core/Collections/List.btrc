@@ -257,5 +257,8 @@ class List<T> implements Iterable {
 
 	public int iterLen() { return self.len; }
 
-	public T iterGet(int n) { return self.nodeAt(n).value; }
+	public T iterGet(int n) {
+		if (n < 0 || n >= self.len) { throw f"List index out of bounds: {n} (length={self.len})"; }
+		return self.nodeAt(n).value;
+	}
 }

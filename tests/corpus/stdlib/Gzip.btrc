@@ -12,11 +12,28 @@ int main() {
 		if (i == 0) { input.set(28, input.get(28) ^ 1); }
 		if (i == 1) { input.set(38, input.get(38) ^ 1); }
 		if (i == 2) { input.set(input.length - 1, 1); }
-		if (i == 3) { input.append(0); }
+		if (i == 3) { input.append(31); }
 		if (i == 4) { input = input.slice(0, 7); }
 		bool refused = false;
 		try { Gzip.decode(input, i == 5 ? 10 : 11); } catch (string error) { refused = true; }
 		if (!refused) { throw "Invalid gzip stream was accepted"; }
+	}
+
+	/* Zero bytes after the last member are padding, as gzip reads them; a
+	 * non-zero byte after the padding is not, and zeros alone are no member. */
+	for (int count = 1; count <= 512; count *= 8) {
+		var padded = source.slice(0, source.length);
+		for (int i = 0; i < count; i++) { padded.append(0); }
+		if (Gzip.decode(padded, 11).toString() != "hello world") { throw "Zero padding was refused"; }
+	}
+	for (int i = 0; i < 2; i++) {
+		var input = i == 0 ? source.slice(0, source.length) : Bytes();
+		input.append(0);
+		input.append(0);
+		if (i == 0) { input.append(1); }
+		bool refused = false;
+		try { Gzip.decode(input, 11); } catch (string error) { refused = true; }
+		if (!refused) { throw "Bytes after the padding were accepted"; }
 	}
 	print("PASS Gzip");
 	return 0;

@@ -80,10 +80,15 @@ class Bytes {
 		}
 	}
 
+	/* Zero the whole allocation, including the bytes past the length that
+	 * clear or a shrinking resize left behind; the length stays. The stores
+	 * go through a volatile view, so the optimizer keeps them even when the
+	 * buffer is freed next. A copy that an earlier growth's reallocation
+	 * left in freed memory is out of reach. */
 	public void wipe() {
-		if (self.data != null && self.len > 0) {
+		if (self.data != null && self.cap > 0) {
 			volatile unsigned char* p = (volatile unsigned char*)self.data;
-			for (int i = 0; i < self.len; i++) {
+			for (int i = 0; i < self.cap; i++) {
 				p[i] = 0;
 			}
 		}
