@@ -3771,6 +3771,15 @@ class TypeSystem:
         return result
 
     @staticmethod
+    def without_nullable(type_expr: TypeExpr) -> TypeExpr:
+        """The non-null form of a ``T?`` reference, dropping the layer its ``?`` sugar added."""
+        if not type_expr.is_nullable or type_expr.nullable_outer_depth:
+            return type_expr
+        intrinsic = type_expr.base in {"string", "Thread", "Mutex"} or type_expr.base in _FUNCTION_POINTER_BASES
+        collapsed = TypeSystem.nullable_collapses_reference_layer(type_expr, base_is_reference=intrinsic)
+        return replace(type_expr, is_nullable=False, pointer_depth=type_expr.pointer_depth - int(collapsed))
+
+    @staticmethod
     def add_outer_pointer(type_expr: TypeExpr, *, clear_array: bool = False) -> TypeExpr:
         """Add address-of storage outside any preserved nullable marker."""
         result = (

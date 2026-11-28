@@ -1,0 +1,39 @@
+// `a ?? b` is non-null when its fallback is, so a `var` initialized from it
+// takes the non-null type: storing it or reading a member needs no null check.
+#include <assert.h>
+
+class Name {
+	public string text;
+
+	public Name(string text) { self.text = text; }
+}
+
+string? lookup(int key) {
+	if (key > 0) { return "found"; }
+	return null;
+}
+
+Name? named(int key) {
+	if (key > 0) { return Name("given"); }
+	return null;
+}
+
+int main() {
+	var missing = lookup(0) ?? "fallback";
+	string stored = missing;
+	assert(stored == "fallback");
+	var present = lookup(1) ?? "unused";
+	assert(present.length == 5);
+
+	var person = named(0) ?? Name("default");
+	assert(person.text == "default");
+	Name kept = person;
+	assert(kept.text.length == 7);
+
+	// a nullable fallback keeps the result nullable
+	var maybe = lookup(0) ?? lookup(0);
+	assert(maybe == null);
+
+	print("PASS: test_null_coalesce_nonnull_result");
+	return 0;
+}

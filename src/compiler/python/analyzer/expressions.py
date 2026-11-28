@@ -1423,6 +1423,9 @@ class ExpressionAnalyzer:
             )
             if numeric is not None:
                 return numeric
+            if expression.op == "??" and left.is_nullable and not (right.is_nullable or right.base == "null"):
+                # The fallback runs only when the left operand is null, so a non-null fallback makes the result non-null.
+                return self.types.without_nullable(left)
         return left or right
 
     def _is_bool_scalar(self, type_expr: TypeExpr | None) -> bool:

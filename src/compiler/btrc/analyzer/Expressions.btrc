@@ -210,6 +210,10 @@ class ExpressionTypeResolver {
 		if (pointerType != null) { return pointerType; }
 		Node? numericType = NumericSemantics.resultType(leftType, rightType, analyzed);
 		if (numericType != null) { return numericType; }
+		/* The fallback runs only when the left operand is null, so a non-null fallback makes the result non-null. */
+		if (expression.op == "??" && leftType != null && rightType != null && leftType.isNullable && !rightType.isNullable && rightType.base != "null") {
+			return TypeComposition.withoutNullable(leftType);
+		}
 		if (leftType != null) { return leftType; }
 		return rightType;
 	}
